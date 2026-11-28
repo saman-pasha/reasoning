@@ -112,6 +112,7 @@ main :-
     quantified_possessors,
     joined_possessors,
     grades_and_denials,
+    rule_objects,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -152,7 +153,7 @@ why :-
     once(typology_read(english, 'The dog is not big and black.', IR1)),
     logic_why(IR1, W1),
     must('a negation of two atoms', W1, negation),
-    once(typology_read(english, 'Every boy sees a dog.', IR2)),
+    once(typology_read(english, 'Every boy has a dog that he loves.', IR2)),
     logic_why(IR2, W2),
     must('an object that is no constant', W2, object(generic)).
 
@@ -269,15 +270,18 @@ possessors :-
 
 %% 12. AN INDEFINITE OBJECT. In a statement it is an individual and its
 %% noun a fact of it; in a question or a condition a variable, as `a dog'
-%% there means some dog; in a rule's conclusion nothing yet: `Every boy
-%% sees a dog.' says each boy may see another dog.
+%% there means some dog; in a rule's conclusion (since 1.151.0) an
+%% individual, its facts first: `Every boy sees a dog.' says a(dog) of
+%% each boy, and does not say whether each boy sees another dog.
 objects :-
     logic_translate(english, cocolog, 'He received a letter.', C1),
     must('in a statement', C1, 'letter(a(letter)).\npast(receive(he, a(letter))).\n'),
     logic_translate(english, cocolog, 'Who sees a dog?', C2),
     must('in a question', C2, '?- see(A, B), dog(B).\n'),
     logic_translate(cocolog, english, 'happy(X) :- person(X), own(X, Y), dog(Y).', E3),
-    must('in a condition, back', E3, 'A person is happy if they own a dog.').
+    must('in a condition, back', E3, 'A person is happy if they own a dog.'),
+    logic_translate(english, cocolog, 'Every boy sees a dog.', C4),
+    must('in a rule\'s conclusion', C4, 'dog(a(dog)).\nsee(A, a(dog)) :-\n    boy(A).\n').
 
 %% 13. A PLURAL DEFINITE NOUN PHRASE. `the rebels' is one constant, the
 %% group: the(pl(rebel)), the meaning and its number, the same in every
@@ -1090,6 +1094,28 @@ grades_and_denials :-
     must('a phrase denied', C4, 'is_not(exist(A)) :-\n    dime(A),\n    blessed(A).\n'),
     logic_translate(cocolog, english, C4, E4),
     must('and back, a denied existence', E4, 'No blessed dime exists.').
+
+%% 83. AN INDEFINITE OBJECT IN A RULE'S CONCLUSION, A DENIED EXISTENCE WITH
+%% AN ADPOSITION PHRASE, MUCH (1.151.0). A rule's indefinite object is its
+%% individual a(T), as a statement's is, its facts first: one term for
+%% every X of the rule, and the rule does not say whether each X has
+%% another. A denied existence's adposition phrase is a condition of its
+%% variable. `much' is its predicate round what it grades, a comparative's
+%% predicate of two too.
+rule_objects :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'Every child needs a role model.', C1),
+    must('an indefinite object in a rule', C1, 'model(a(nn(role, model))).\nnn(role, a(nn(role, model))).\nneed(A, a(nn(role, model))) :-\n    child(A).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'Every child needs a role model.'),
+    logic_translate(english, cocolog, 'Not a policeman in sight.', C2),
+    must('a denied existence with an adposition phrase', C2, 'is_not(exist(A)) :-\n    policeman(A),\n    in(A, sight).\n'),
+    logic_translate(english, cocolog, 'The male fur seal is much larger than the female.', C3),
+    must('a graded comparative', C3, 'much(larger(the(male(nn(fur, seal))), the(female))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back, the comparative', E3, 'The male fur seal is much larger than the female.'),
+    ( logic_translate(english, cocolog, 'Every boy has a dog that he loves.', C4) -> true ; C4 = none ),
+    must('no rule where a pronoun may stand for its variable', C4, none).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

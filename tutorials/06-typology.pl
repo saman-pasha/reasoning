@@ -205,6 +205,7 @@ main :-
     split_particles,
     joined_possessors,
     grades_and_denials,
+    much_and_backs,
     format("~ndone~n", []).
 
 
@@ -1794,6 +1795,32 @@ grades_and_denials :-
     must('and written', W3, 'He repeated her remarks verbatim.'),
     once(typology_read(english, 'Not a blessed dime.', IR4)),
     must('a phrase denied', IR4, phrase(not(np(dime, sg, indef, [blessed])))).
+
+%% 116. MUCH AS A GRADE, A GRADED COMPARATIVE, AN ADVERB AFTER A COPULA'S
+%% ADJECTIVE, A LAST -LY WORD NO COMPOUND NOUN (1.151.0). `much' grades an
+%% adjective in a predicate, a participle or a comparative in a noun
+%% phrase, and an adverb that grades (`very much alive', `much heralded',
+%% `much too dear'), and before a noun it stays the article (`much
+%% water'); a comparative graded keeps its one word (`much larger than
+%% the female'); where the words read nothing else, an adverb last after a
+%% copula's adjective grades it, written before it (`The people are
+%% friendly hereabouts.'); and an adjective-adverb in -ly last is no
+%% compound noun's head (`We pay the rent monthly.').
+much_and_backs :-
+    typology_load(english),
+    once(typology_read(english, 'The volcano is very much alive.', IR1)),
+    must('much grades an adjective in a predicate', IR1, copula(present, pos, np(volcano, sg, def, []), adj([adv(very, adv(much, alive))]))),
+    once(typology_read(english, 'Much water.', IR2)),
+    must('much before a noun stays the article', IR2, phrase(np(water, sg, much, []))),
+    once(typology_read(english, 'The male fur seal is much larger than the female.', IR3)),
+    typology_write(english, IR3, W3),
+    must('a graded comparative, one word', W3, 'The male fur seal is much larger than the female.'),
+    once(typology_read(english, 'The people are friendly hereabouts.', IR4)),
+    typology_write(english, IR4, W4),
+    must('an adverb after the adjective, written before it', W4, 'The people are hereabouts friendly.'),
+    once(typology_read(english, 'We pay the rent monthly.', IR5)),
+    IR5 = clause(_, _, _, _, _, Js5),
+    must('a last -ly word no compound noun', Js5, [adv(monthly)]).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

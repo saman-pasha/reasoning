@@ -79,7 +79,8 @@
 %% AN INDEFINITE OBJECT (since 1.74.0): in a statement an individual
 %% (letter(a(letter)), receive(he, a(letter))), in a question or a
 %% condition a variable (`Who sees a dog?' is see(X, Y), dog(Y)); in a
-%% rule's conclusion none.
+%% rule's conclusion none through 1.150.0, and since 1.151.0 an individual
+%% (lg_rule_objs/4).
 %%
 %% AN INDEFINITE NOUN PHRASE (since 1.77.0) is so wherever a statement
 %% says it: an object, an adjunct's (`He sat on a chair.': on(sit(he),
@@ -217,6 +218,18 @@
 %% copula of something denied (`Not quite finished.'
 %% is_not(quite(finished(something)))).
 %%
+%% AN INDEFINITE OBJECT IN A RULE'S CONCLUSION (since 1.151.0) is its
+%% individual, its facts first (`Every child needs a role model.'
+%% model(a(nn(role, model))), need(A, a(nn(role, model))) :- child(A)),
+%% lg_rule_objs/4. A DENIED EXISTENCE'S ADPOSITION PHRASE is a condition of
+%% its variable (`Not a policeman in sight.' is_not(exist(A)) :-
+%% policeman(A), in(A, sight)). A GRADED COMPARATIVE is the grade round
+%% the comparative's predicate of two (`much larger than the female'
+%% much(larger(..., the(female)))), and a grade of a grade with an
+%% adjective's phrase is each grade's predicate round the adjective's
+%% (`Much too dear for my pocketbook.' for(much(too(dear(something))),
+%% of(pocketbook, i))). All four come back.
+%%
 %% NO, EVERY, ANY AND SOME (since 1.139.0): `no' is `every' and the clause
 %% denied (`No dog barks.' is_not(bark(X)) :- dog(X)); `any' is `every'; a
 %% noun phrase of `every', `no' or `any' that is a constant's object, an
@@ -226,7 +239,8 @@
 %% constants (cool(that)).
 %%
 %% WHAT HAS NO LOGIC FORM YET: a negation of several atoms, `because', a pronoun whose gender is not known, an indefinite noun
-%% phrase in a rule's conclusion, a generic subject with a possessor in
+%% phrase in a conditional's conclusion or one whose facts name the rule's
+%% variable (since 1.151.0 the rest are individuals), a generic subject with a possessor in
 %% the present (`Lilies of the valley are racemose.'), a noun phrase of
 %% `every', `no' or `any' that is the possessor of an indefinite noun phrase
 %% (`a percentage of every bet'), inside a joined term or
@@ -654,8 +668,16 @@ lg_statement(C, Items) :-
     lg_entity(S, ent(T, Conds, Q), SMs),
     lg_atoms(C, T, Pred, Atoms0),
     partition(lg_is_ind, SMs, Inds, SObjs),
+    lg_quantified_own(Q, SObjs),
     append(Atoms0, SObjs, Atoms),
     lg_assert(Q, T, Conds, Atoms, S, Inds, Items).
+
+%% A rule's subject of `every', `no' or `any' whose own phrase has an
+%% indefinite object (`All mammals except monotremes and marsupials are
+%% placental mammals.') has no rule yet (since 1.151.0, where a rule's own
+%% objects are individuals): the object is the subject's, not one.
+lg_quantified_own(Q, SObjs) :-
+    ( memberchk(Q, [every, no, any]), lg_has_obj(SObjs) -> lg_no(object(generic)) ; true ).
 
 lg_is_ind('$ind'(_, _)).
 
@@ -856,18 +878,77 @@ lg_has_q(X) :- compound(X), ( X = '$q'(_, _, _) -> true ; X =.. [_|As], member(A
 
 %% A generic subject's rules; none where its noun has a possessor
 %% (`Lilies of the valley are racemose.': the rule's variable would lose
-%% it).
+%% it). A GENERIC SUBJECT'S ADPOSITION PHRASE (since 1.151.0) is a
+%% condition of the rule's variable, the adposition's predicate (`Not a
+%% policeman in sight.' is_not(exist(A)) :- policeman(A), in(A, sight);
+%% `There is not a policeman in the house.'), in a denied existence
+%% alone (lg_denied_exist/1): through 1.150.0 the rule had none, its
+%% variable losing the phrase. Of any other clause the subject stays one
+%% individual (`A dog in the garden barks.'): made a rule, a worse first
+%% reading came first (`Hands in the starting position.', hands that
+%% position, in the starting). None where the phrase's noun is a possessed
+%% (`a drop of pity in that man') or `many' or `few' is among its
+%% adjectives (`not many fourth termers').
 lg_generic_rules(Inds, Atoms, T, Conds, Items) :-
     ( memberchk('$ind'(_, of(_, _)), Inds) -> lg_no(possessor(generic)) ; true ),
-    ( member('$ind'(_, S), Inds), lg_pp_term(S) -> lg_no(adposition(generic)) ; true ),
-    lg_rules(Atoms, T, Conds, Items).
+    (   member('$ind'(V, S), Inds), V == T, lg_pp_term(S), lg_denied_exist(Atoms)
+    ->  S =.. [P, S0, Xc],
+        ( nonvar(S0), S0 = of(_, _) -> lg_no(possessor(generic)) ; true ),
+        ( member(pred(Q, _), Conds), memberchk(Q, [many, few]) -> lg_no(determiner(Q)) ; true ),
+        append(Conds, [pred(P, [T, const(Xc)])], Conds1)
+    ;   member('$ind'(_, S), Inds), lg_pp_term(S) -> lg_no(adposition(generic))
+    ;   Conds1 = Conds
+    ),
+    lg_rules(Atoms, T, Conds1, Items).
 
 %% A conclusion of no variable is a fact (since 1.136.0): a constant's
 %% relative clause is said of the constant whatever the rule's variable is
 %% (`Every boy sees the man who sleeps.' says is_sleep(the(man))).
+%% AN INDEFINITE OBJECT IN A RULE'S CONCLUSION (since 1.151.0) is its
+%% individual a(T), as a statement's is, its facts first and then the rules
+%% (`Every child needs a role model.' model(a(nn(role, model))) and
+%% need(A, a(nn(role, model))) :- child(A)): one term for every X of the
+%% rule, as `He needs a role model.' says a(nn(role, model)) of him; the
+%% rule does not say whether each child needs another. None where the
+%% object's term or its facts name the rule's variable, or a pronoun of the
+%% third person that may stand for it (`Every boy has a dog that he
+%% loves.'), lg_rule_objs/4; and none in a conditional yet (a conditional's
+%% object made an individual let a worse reading of `We have to advance
+%% clocks and watches when we travel eastward.' come first, `have to' and
+%% the clocks' adjective `advance').
 lg_rules(Atoms, T, Conds, Items) :-
-    ( lg_has_obj(Atoms) -> lg_no(object(generic)) ; true ),
+    (   lg_has_obj(Atoms)
+    ->  lg_rule_objs(Atoms, Conds, Atoms1, Facts),
+        lg_rules_of(Atoms1, T, Conds, Rules),
+        append(Facts, Rules, Items)
+    ;   lg_rules_of(Atoms, T, Conds, Items)
+    ).
+
+lg_rules_of(Atoms, T, Conds, Items) :-
     findall(R, ( member(A, Atoms), ( A = '$rel'(A1) -> R = fact(A1) ; ground(A) -> R = fact(A) ; lg_rule(A, T, Conds, R) ) ), Items).
+
+%% A rule's object individuals: each object's term and its facts ground
+%% once all are made (no variable of the rule in them), and no pronoun of
+%% the third person among the facts, and no conclusion named by an
+%% adposition's word (a copula's adposition phrase, or a verb's word that
+%% is an adposition's too: `All mammals except monotremes and marsupials
+%% are placental mammals.' read as the verb `except' is none).
+lg_rule_objs(Atoms, Conds, Atoms1, Facts) :-
+    lg_inds_named(Conds, [], Used),
+    lg_obj_facts(Atoms, Used, Atoms1, OFacts),
+    (   forall(member('$obj'(_, _, R, _), Atoms), ground(R)), ground(OFacts),
+        \+ ( member(F, OFacts), lg_has_pron3(F) ),
+        \+ ( member(A, Atoms1), lg_core(A, pred(N, [_, _|_])), atom(N),
+             catch(typology_meaning(english, adposition, N), _, fail) )
+    ->  true
+    ;   lg_no(object(generic))
+    ),
+    findall(fact(F), member(F, OFacts), Facts).
+
+lg_has_pron3(T) :- atom(T), !, memberchk(T, [he, she, it, they]).
+lg_has_pron3(T) :- compound(T), T =.. [_|As], member(A, As), lg_has_pron3(A), !.
+
+lg_denied_exist(Atoms) :- member(A, Atoms), nonvar(A), A = not(P), nonvar(P), P = pred(exist, _), !.
 
 %% A rule whose conclusion is its only condition says nothing new; a rule
 %% with no condition is a fact of a variable (`Everything is mortal.').
@@ -928,6 +1009,7 @@ lg_when(K, Main, Cond, Items) :-
     lg_split_objs(Atoms0, As, AObjs),
     maplist(lg_wrap_when(K, B), As, Ws),
     partition(lg_is_ind, SMs, Inds, SObjs),
+    lg_quantified_own(Q, SObjs),
     exclude(lg_is_ind, SMs2, SObjs2),
     append([Ws, AObjs, SObjs, BObjs, SObjs2], Atoms),
     lg_assert(Q, T, Conds, Atoms, S, Inds, Items).
@@ -1510,6 +1592,14 @@ lg_ap_atoms([ap(adv(M, A), Inf)|Xs], T, [modified(adv(M), pred(A, [T, fun(to, [F
 %% happier than the first.' past(happier(of(second(marriage), he),
 %% the(first))); an irregular comparative's word read as an adjective too
 %% (`better than his digestion': better(..., of(digestion, he))).
+%% A GRADED COMPARATIVE (since 1.151.0) is the grade round the
+%% comparative's predicate of two: `The male fur seal is much larger than
+%% the female.' much(larger(the(male(nn(fur, seal))), the(female))).
+lg_ap_atoms([ap(adv(G, adv(M, A)), PP)|Xs], T, [modified(adv(G), pred(N, [T, To]))|As], Os) :-
+    atom(G), nonvar(PP), PP = pp(than, NP), lg_grade_adverb(G), lg_cmp_name(M, A, N), !,
+    lg_arg(adjunct, NP, To, _, Os1),
+    lg_ap_atoms(Xs, T, As, Os2),
+    append(Os1, Os2, Os).
 lg_ap_atoms([ap(A0, PP)|Xs], T, [pred(N, [T, To])|As], Os) :-
     nonvar(PP), PP = pp(than, NP),
     (   nonvar(A0), A0 = adv(M, A) -> lg_cmp_name(M, A, N)
@@ -1533,7 +1623,7 @@ lg_ap_atoms([ap(A, PP)|Xs], T, [modified(pp(P, To), At)|As], Os) :-
     append(Os1, Os2, Os).
 
 lg_ap_adj(A, T, pred(A, [T])) :- atom(A), !.
-lg_ap_adj(adv(M, A), T, modified(adv(M), pred(A, [T]))) :- atom(M), atom(A).
+lg_ap_adj(adv(M, A), T, modified(adv(M), P)) :- atom(M), nonvar(A), lg_ap_adj(A, T, P).
 
 %% A noun phrase's adjectives with an adposition phrase (since 1.91.0):
 %% each ap(A, pp(Prep, NP)) the item ap(A, Prep, V, X), V its noun phrase
@@ -3170,9 +3260,13 @@ lg_adjunct_ir(_, _, adv(M), adv(M)).
 %% (since 1.88.0: `The movie is unsuitable for children.').
 lg_ir_adjunct(clause(V, T, P, S, O), J, clause(V, T, P, S, O, [J])).
 lg_ir_adjunct(copula(T, P, S, adj([A])), pp(Pr, NP), copula(T, P, S, adj([ap(A, pp(Pr, NP))]))) :-
-    ( atom(A) -> true ; A = adv(_, A1), atom(A1) ).
+    lg_graded_adj(A).
 lg_ir_adjunct(copula(T, P, S, adj([A])), adv(M), copula(T, P, S, adj([adv(M, A)]))) :-
-    ( atom(A) -> true ; A = adv(_, A1), atom(A1) ), lg_grade_adverb(M).
+    lg_graded_adj(A), lg_grade_adverb(M).
+%% Round a comparative with `than' (since 1.151.0): the grade before it,
+%% `much larger than the female'.
+lg_ir_adjunct(copula(T, P, S, adj([ap(A, pp(than, O))])), adv(M), copula(T, P, S, adj([ap(adv(M, A), pp(than, O))]))) :-
+    nonvar(A), A = adv(_, A1), atom(A1), lg_grade_adverb(M).
 %% Round a copula's noun phrase (since 1.144.0): the adverb before it.
 lg_ir_adjunct(copula(T, P, S, NP), adv(M), copula(T, P, S, adv(M, NP))) :-
     nonvar(NP), ( NP = np(_, _, _, _) ; NP = of(_, _) ; NP = np_pp(_, _) ; NP = pp(_, _) ), !.

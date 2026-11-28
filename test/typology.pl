@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3209,6 +3209,40 @@ grades_and_denials :-
     ( typology_chance_adverb(english, very) -> A4 = yes ; A4 = no ),
     check('an adverb\'s word is none', A4, no).
 
+much_and_backs :-
+    section('much as a grade, a graded comparative, an adverb after a copula\'s adjective, a last -ly word no compound noun'),
+    forall(member(T-Want-Back, [
+               'The volcano is very much alive.'-copula(present, pos, np(volcano, sg, def, []), adj([adv(very, adv(much, alive))]))-same,
+               'The male fur seal is much larger than the female.'-copula(present, pos, np(seal, sg, def, [male, n(fur)]), adj([ap(adv(much, adv(more, large)), pp(than, np(female, sg, def, [])))]))-same,
+               'The seal is slightly larger than the female.'-copula(present, pos, np(seal, sg, def, []), adj([ap(adv(slightly, adv(more, large)), pp(than, np(female, sg, def, [])))]))-same,
+               'A much larger dog.'-phrase(np(dog, sg, indef, [adv(much, adv(more, large))]))-same,
+               'Much too dear for my pocketbook.'-phrase(adj([ap(adv(much, adv(too, dear)), pp(for, of(pron(1, sg, _), np(pocketbook, sg, def, []))))]))-same,
+               'The royal couple\'s much heralded world tour.'-phrase(of(np(couple, sg, def, [royal]), np(tour, sg, def, [adv(much, heralded), world])))-same,
+               'They were much in evidence.'-copula(past, pos, pron(3, pl, _), adv(much, pp(in, np(evidence, sg, mass, []))))-same,
+               'The people are friendly hereabouts.'-copula(present, pos, np(person, pl, def, []), adj([adv(hereabouts, friendly)]))-'The people are hereabouts friendly.',
+               'Closely related taxonomically.'-phrase(adj([adv(taxonomically, adv(closely, related))]))-'Taxonomically closely related.',
+               'We pay the rent monthly.'-clause(pay, present, pos, pron(1, pl, _), np(rent, sg, def, []), [adv(monthly)])-same,
+               'They visit their mother weekly.'-clause(visit, present, pos, pron(3, pl, _), of(pron(3, pl, _), np(mother, sg, def, [])), [adv(weekly)])-same,
+               'The tree is much taller.'-copula(present, pos, np(tree, sg, def, []), adj([adv(much, adv(more, tall))]))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'So little republican and so much aristocratic sentiment.', R1)) -> true ; R1 = none ),
+    check('in a noun phrase much grades no plain adjective', R1, phrase(and([np(republican, sg, mass, [adv(so, little)]), np(sentiment, sg, so_much, [aristocratic])]))),
+    ( once(typology_read(english, 'Much water.', R2)) -> true ; R2 = none ),
+    check('much before a noun stays the article', R2, phrase(np(water, sg, much, []))),
+    ( once(typology_read(english, 'He had a drop too much to drink.', R3)) -> true ; R3 = none ),
+    check('much is no clause\'s adverb', R3, none),
+    ( once(typology_read(english, 'He was manifestly too important to leave off the guest list.', R4)) -> true ; R4 = none ),
+    check('a grade of a grade takes no phrase of to', R4, none),
+    ( typology_write(english, copula(present, pos, np(seal, sg, def, []), adj([adv(much, adv(more, large))])), W5) -> true ; W5 = none ),
+    check('a graded comparative is written in one word', W5, 'The seal is much larger.').
+
 t_has_ger(T) :-
     compound(T),
     (   T = ger(_, _, _) -> true ; T =.. [_|As], member(A, As), t_has_ger(A) ), !.
@@ -3934,8 +3968,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6861 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 861 sentences read at 1.150.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6871 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 871 sentences read at 1.151.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

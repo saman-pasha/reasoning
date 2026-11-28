@@ -848,7 +848,7 @@ ty_adjective_list(english, group, [poor, rich, living, dead, young, old, new, el
 %% Adjectives' words that grade an adjective before it too, as an adverb
 %% (since 1.131.0): `The building is still unfinished.', `Her beauty is
 %% only skin-deep.'.
-ty_adjective_list(english, grading, [only, still, very]).
+ty_adjective_list(english, grading, [only, still, very, much]).
 %% `not' before an adjective where the words read nothing else (since
 %% 1.148.0: `The decree is nisi and not absolute.' adj([nisi, adv(not,
 %% absolute)])): a grading word of no adverb's row, in the denial's chance.
@@ -998,6 +998,11 @@ ty_adverb(english, most, most).
 %% `less' before an adjective or an adverb (since 1.137.0: `less
 %% important', `less quickly').
 ty_adverb(english, less, less).
+%% `much' before an adjective, an adverb that grades one or a copula's
+%% adposition phrase (since 1.151.0: `The volcano is very much alive.',
+%% `Much too dear for my pocketbook.', `They were much in evidence.');
+%% before a noun it stays the article (`much ornamental ironwork').
+ty_adverb(english, much, much).
 %% The adverbs of grammar (since 1.107.0): words ty_closed/2 keeps from the
 %% import, read where an adverb stands, inside or before the verb's words
 %% (`They always raise the audio for commercials.'), before an adjective

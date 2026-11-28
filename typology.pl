@@ -2379,6 +2379,10 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_aadv_chance(L, Lowered, W),
         ty_aadv_rows(L, W, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
         ty_aadv_used(W, IR1)
+    *-> true
+    ;   ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1),
+        ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
+        ty_cback_grade(M, IR0, IR1)
     ),
     ty_ir_out(IR1, IR).
 
@@ -2524,6 +2528,7 @@ ty_wnn_at(L, Ws, N) :-
     \+ ( After = [X|_], atom(X), ty_word_class(L, noun, X) ),
     \+ ( After = [X, V|_], atom(X), atom(V), ty_infinitive_mark(L, [X]), ty_word_class(L, verb, V) ),
     \+ ( ty_tense_form(L, _, _, _, Fs), memberchk(W, Fs) ),
+    \+ ( After == [], ty_nn_adverb_last(L, W) ),
     ty_wnn_word(L, W, N).
 
 %% A word of the chance's list, or (since 1.148.0) the plural
@@ -2651,6 +2656,24 @@ ty_cfront_chance(L, [_|Written1], [W0|Lowered1], W, Written1, Lowered1) :-
 
 ty_cfront_grade(W, copula(T, pos, S, adj([A])), copula(T, pos, S, adj([adv(W, A)]))) :-
     atom(A), memberchk(T, [present, past]).
+
+%% THE BACK ADVERB'S CHANCE (since 1.151.0), the seventeenth: where the
+%% words read nothing else, an adverb last whose word is no adjective's,
+%% after a copula's one adjective or an adjective phrase alone, grades that
+%% adjective (`He is pretty good.' is none, `good' an adjective; `The people are
+%% friendly hereabouts.', `Closely related taxonomically.'), read as the
+%% words before it are and written before the adjective (`The people are
+%% hereabouts friendly.'), as the front adverb's chance writes its adverb.
+ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1) :-
+    append(Lowered1, [W], Lowered), Lowered1 = [_, _|_], atom(W),
+    ty_adverb(L, M, W), \+ ty_word_class(L, adjective, W),
+    append(Written1, [_], Written).
+
+ty_cback_grade(M, copula(T, P, S, adj([A])), copula(T, P, S, adj([adv(M, A)]))) :- ty_cback_adj(A).
+ty_cback_grade(M, phrase(adj([A])), phrase(adj([adv(M, A)]))) :- ty_cback_adj(A).
+
+ty_cback_adj(A) :- atom(A), !.
+ty_cback_adj(A) :- nonvar(A), A = adv(_, A1), atom(A1).
 
 %% THE ADJECTIVE-ADVERB'S CHANCE (since 1.150.0), the sixteenth: where the
 %% words read nothing else, the last word, an adjective's word that no
@@ -2994,8 +3017,9 @@ ty_nn_passes(L, Bases, Goal) :-
 %% first chance it took `smoking' and `French', which the gerund's chance
 %% and the capitals' read.
 ty_massa_ahead(L, Bases) :-
-    member(W, Bases), atom(W),
-    ty_word_class(L, adjective, W), once(ty_noun(L, _, _, _, W, _)), !.
+    append(_, [W|Rest], Bases), atom(W),
+    ty_word_class(L, adjective, W), once(ty_noun(L, _, _, _, W, _)),
+    \+ ( Rest == [], ty_nn_adverb_last(L, W) ), !.
 
 %% In that chance a bare noun whose word is an adverb's too stands only as
 %% an adposition's noun (`from home', `at home'), and one whose word is a
@@ -3051,8 +3075,9 @@ ty_ir_massa(L, T) :-
 %% other way at first, 7.6 % more inferences).
 ty_massr_ahead(L, Bases) :-
     ty_order(L, np, O), append(_, [a|T], O), memberchk(n, T),
-    append(_, [W1, W2|_], Bases), atom(W1), atom(W2),
+    append(_, [W1, W2|Rest], Bases), atom(W1), atom(W2),
     ty_word_class(L, adjective, W2), once(ty_noun(L, _, _, _, W2, _)),
+    \+ ( Rest == [], ty_nn_adverb_last(L, W2) ),
     ( ty_word_class(L, adjective, W1) -> true ; once(ty_noun(L, _, _, _, W1, _)) ), !.
 
 ty_massp_ahead(L, Bases) :-
@@ -3061,13 +3086,22 @@ ty_massp_ahead(L, Bases) :-
 ty_nn_ahead(L, Bases) :-
     '$ty_nmod'(L, P),
     (   P == before
-    ->  append(_, [W1, W2|_], Bases), atom(W1), atom(W2),
+    ->  append(_, [W1, W2|Rest], Bases), atom(W1), atom(W2),
         once(ty_noun(L, _, _, _, W1, _)),
-        once(( ty_noun(L, _, _, _, W2, _) ; ty_noun(L, _, _, _, _, W2) ))
+        once(( ty_noun(L, _, _, _, W2, _) ; ty_noun(L, _, _, _, _, W2) )),
+        \+ ( Rest == [], ty_nn_adverb_last(L, W2) )
     ;   P = after(Ws)
     ->  append(Ws, [W2|_], Tail), append(_, Tail, Bases), atom(W2),
         once(ty_noun(L, _, _, _, W2, _))
     ), !.
+
+%% A noun's word last in -ly that is an adjective-adverb (since 1.151.0:
+%% `monthly', `weekly', `daily') is no compound noun's head and no noun of
+%% the WordNet noun's chance (ty_wnn_at/3): `We pay the rent monthly.' was
+%% the rent's monthly, nn(rent, monthly); neither pass that reads one is
+%% tried for it (nor ty_massr_ahead/2's and ty_massa_ahead/2's: `They
+%% visit their mother weekly.'), and the adjective-adverb's chance reads it.
+ty_nn_adverb_last(L, W) :- sub_atom(W, _, 2, 0, ly), typology_chance_adverb(L, W).
 
 %% The writer writes the very words read; in a repair, a fault.
 ty_sound_ok(L, Bases, Surface) :-
@@ -6551,7 +6585,7 @@ ty_adjunct_item(L, pp(Prep, NP)) --> ty_pp(L, Prep, NP), { ( '$ty_padv'(Prep, L)
 %% plant sprouted early this year.', `The Japanese were active last week.'
 ty_adjunct_item(L, time(NP)) --> { '$ty_time_made'(L), nb_current('$ty_time', on) }, ty_np_phrase(L, NP, _), { ty_time_np(L, NP) }.
 ty_adjunct_item(L, W) --> { nonvar(W), W = wh(M), ty_wh_adjunct(M) }, ty_wh_words(L, M).
-ty_adjunct_item(L, adv(M)) --> [W], { ty_adverb(L, M, W), ( '$ty_padv'(W, L) -> ty_padv_adverb_ok(L, W) ; true ) }, ty_meant(L, adverb(M), [W]).
+ty_adjunct_item(L, adv(M)) --> [W], { ty_adverb(L, M, W), ( '$ty_padv'(W, L) -> ty_padv_adverb_ok(L, W) ; true ), \+ ty_grade_only(L, W) }, ty_meant(L, adverb(M), [W]).
 
 %% ADVERBS JOINED (since 1.61.0): adv(and(Ms)), adv(or(Ms)) (`politically
 %% and economically'), written `A, B and C'; since 1.134.0 adv(but([A, B]))
@@ -6569,6 +6603,11 @@ ty_adjunct_item(L, inf(V, O, Js)) -->
     ty_infinitive_ahead(L),
     ty_infinitive(L, V, O, Js),
     { ty_inf_not_noun(L, V, O, Js) }.
+
+%% An adverb that only grades (since 1.151.0): a grading adjective's word
+%% that is an article's word too (English `much'), no clause's adverb:
+%% `He had a drop too much to drink.' is no drink of too and much.
+ty_grade_only(L, W) :- ty_word_class(L, article, W), ty_adjective_of(L, grading, W).
 
 %% The first words of a noun phrase of time (since 1.147.0, where a front
 %% adjunct may begin: `This time he succeeded.'): an article of all,
@@ -7892,8 +7931,9 @@ ty_copula_agreed(L, [X|Xs], [W|Ws]) :-
 ty_predicate(L, P, Rows) --> { ty_role_case(L, p) }, ty_predicate_in(L, P, Rows).
 
 ty_predicate_in(L, adj(As), Rows) -->
-    { As = [_|_] },
-    (   { ty_and(L, _) } -> ty_pred_adjs(L, As, Rows) ; ty_adjs(L, As, Rows) ).
+    { As = [_|_], b_setval('$ty_inpred', yes) },
+    (   { ty_and(L, _) } -> ty_pred_adjs(L, As, Rows) ; ty_adjs(L, As, Rows) ),
+    { b_setval('$ty_inpred', no) }.
 
 %% THE PREDICATE'S ADJECTIVES joined (ty_and/2): the last after the
 %% language's `and', each before it after a comma (`The dog is small and
@@ -10545,7 +10585,15 @@ ty_ap(L, A, P, NP, R, S0, S) :-
     '$ty_apc'(L, Place),
     ( nb_current('$ty_case', C0) -> true ; C0 = '$none' ),
     ty_ap_parts(Place, L, A, P, NP, R, C0, none, plain, S0, S),
-    ( atom(A) -> true ; A = adv(_, A1), atom(A1) ).
+    ty_ap_adj_ok(A),
+    \+ ( P == to, A = adv(_, A2), compound(A2) ).
+
+%% A copula's adjective with a phrase: plain, graded, or since 1.151.0
+%% graded twice (`much too dear for my pocketbook', `much larger than the
+%% female'), but not with a phrase of `to' (`manifestly too important to
+%% leave off the guest list' is no phrase of the noun `leave').
+ty_ap_adj_ok(A) :- atom(A), !.
+ty_ap_adj_ok(adv(_, A1)) :- ( atom(A1) -> true ; nonvar(A1), A1 = adv(_, A2), atom(A2) ).
 
 %% A noun phrase's adjective with an adposition phrase (since 1.91.0): one
 %% plain adjective, its form the phrase's (D), the last word of the phrase
@@ -10585,10 +10633,11 @@ ty_ap_back(C0) :-
     ( C0 == '$none' -> true ; b_setval('$ty_case', C0) ).
 
 %% A comparative adjective, of one word or of the comparative's adverb, or
-%% an irregular comparative's word (`better than his digestion').
+%% an irregular comparative's word (`better than his digestion'), or since
+%% 1.151.0 one graded (`much larger than the female').
 ty_cmp_item(L, A) :-
     nonvar(A),
-    (   A = adv(M, _) -> once(ty_comparative(L, M, _, _))
+    (   A = adv(M, X) -> ( once(ty_comparative(L, M, _, _)) -> true ; ty_cmp_item(L, X) )
     ;   atom(A), once(ty_irregular_comparative(L, _, A))
     ).
 
@@ -10776,7 +10825,7 @@ ty_cmp_maybe(L, W) :-
 ty_cmp_text_word(L, W) :-
     nb_current('$ty_cmp', on), once(ty_cmp_word(L, _, _, W)).
 
-ty_av_item(before, L, M, A, R, As, End, D) --> ty_av_word(L, M), ty_av_inner(L, A, R, As, End, D).
+ty_av_item(before, L, M, A, R, As, End, D) --> ty_av_word(L, M), ty_av_inner(L, A, R, As, End, D), { ty_av_grade_ok(L, M, A, End) }.
 ty_av_item(after, L, M, A, R, As, End, D) --> ty_av_adj(L, A, R, As, End, D), ty_av_word(L, M).
 
 %% The adverb's word is no adjective's and no verb's: `pretty good' and
@@ -10793,7 +10842,33 @@ ty_av_word(L, W) --> { nb_current('$ty_deny', on) }, [W], { atom(W), ty_adjectiv
 %% adverbs before the adjective (`She was rather indecently dressed.',
 %% `This building is aesthetically very pleasing.'), the outer first.
 ty_av_inner(L, A, R, As, End, D) --> ty_av_adj(L, A, R, As, End, D).
-ty_av_inner(L, adv(M2, A2), R, As, End, D) --> ty_av_word(L, M2), ty_av_adj(L, A2, R, As, End, D).
+%% A comparative of one word graded (since 1.151.0: `much larger',
+%% adv(much, adv(more, large))), and the comparative's adverb and its
+%% adjective's word never where one word says them (`much more large').
+ty_av_inner(L, adv(M2, A2), adj(G, N), _, _, _, S0, S) :-
+    '$ty_cmp_made'(L),
+    (   var(S0)
+    ->  nonvar(M2), nonvar(A2), ty_cmp_word(L, M2, A2, W), S0 = [W|S]
+    ;   S0 = [W|S], atom(W), ty_cmp_word(L, M2, A2, W)
+    ),
+    once(ty_adjective(L, A2, G, N, _)).
+ty_av_inner(L, adv(M2, A2), R, As, End, D) -->
+    ty_av_word(L, M2), ty_av_adj(L, A2, R, As, End, D),
+    { \+ ( '$ty_cmp_made'(L), ty_cmp_word(L, M2, A2, _) ), ty_av_grade_ok(L, M2, A2, End) }.
+
+%% An adverb that only grades (ty_grade_only/2, `much') grades a plain
+%% adjective in a predicate alone ('$ty_inpred', set by
+%% ty_predicate_in//3: `The volcano is very much alive.'); in a noun
+%% phrase only a participle's word in -ed or -en, a comparative or a grade
+%% (`The royal couple's much heralded world tour.'; `so much aristocratic
+%% sentiment' stays the article).
+ty_av_grade_ok(L, M, A, _) :-
+    (   nb_current('$ty_inpred', yes) -> true
+    ;   \+ ( ty_adverb(L, M, W), ty_grade_only(L, W) ) -> true
+    ;   nonvar(A), A = adv(_, _) -> true
+    ;   atom(A), once(ty_adjective(L, A, _, _, AW)), atom(AW),
+        ( sub_atom(AW, _, 2, 0, ed) -> true ; sub_atom(AW, _, 2, 0, en) )
+    ).
 
 ty_av_word_ok(L, W) :-
     (   \+ ty_adjective(L, _, _, _, W) -> \+ ty_word_class(L, verb, W), \+ '$ty_padv'(W, L)
@@ -10830,9 +10905,15 @@ ty_av_flag(L, Bases) :-
 ty_av_any([W|Ws], L) :- ( '$ty_avw'(W, L) -> true ; ty_av_any(Ws, L) ).
 
 ty_av_before([W|Ws], L) :-
-    (   '$ty_avw'(W, L), Ws = [W2|_], atom(W2), once(ty_adjective(L, _, _, _, W2)) -> true
+    (   '$ty_avw'(W, L), Ws = [W2|_], atom(W2),
+        ( once(ty_adjective(L, _, _, _, W2)) -> true ; ty_av_cmp_word(L, W2) )
+    ->  true
     ;   ty_av_before(Ws, L)
     ).
+
+%% A comparative of one word that is no adjective's (since 1.151.0:
+%% `much taller'), after an adverb's word.
+ty_av_cmp_word(L, W) :- '$ty_cmp_made'(L), once(ty_cmp_word(L, _, _, W)).
 
 ty_av_after([W1|Ws], L) :-
     (   Ws = [W2|_], '$ty_avw'(W2, L), atom(W1), once(ty_adjective(L, _, _, _, W1)) -> true

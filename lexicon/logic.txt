@@ -772,3 +772,14 @@ He drove the car backward.	past(backward(drive(he, the(car)))).
 Not a single word.	is_not(exist(A)) :- word(A), single(A).
 Not very happy.	is_not(very(happy(something))).
 Not the right answer.	is_not(same(something, the(right(answer)))).
+# an indefinite object in a rule's conclusion; a denied existence with an adposition phrase; much; an adverb after a copula's adjective; a last -ly word no compound noun (1.151.0)
+Every student needs a good teacher.	teacher(a(good(teacher))). good(a(good(teacher))). need(A, a(good(teacher))) :- student(A).
+Each player has a ball.	ball(a(ball)). have(A, a(ball)) :- player(A).
+Every house has a roof of tiles.	roof(a(of(roof, a(pl(tile))))). tile(a(pl(tile))). have(A, a(of(roof, a(pl(tile))))) :- house(A).
+Not a cloud in the sky.	is_not(exist(A)) :- cloud(A), in(A, the(sky)).
+The tree is much taller than the house.	much(taller(the(tree), the(house))).
+The boy is very much afraid.	very(much(afraid(the(boy)))).
+The water was much too cold.	past(much(too(cold(the(water))))).
+The town was quiet yesterday.	past(yesterday(quiet(the(town)))).
+They visit their mother weekly.	weekly(visit(they, of(mother, they))).
+He reads the paper daily.	daily(is_read(he, the(paper))).

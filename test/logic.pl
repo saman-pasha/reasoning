@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -83,7 +83,7 @@ diagnostics :-
     section('what has no logic form yet'),
     forall(member(T-Want, [
                'The dog is not big and black.'-negation,
-               'Every boy sees a dog.'-object(generic),
+               'Every boy has a dog that he loves.'-object(generic),
                'The boy sleeps because the dog sleeps.'-subordinate(because),
                'He did not read every book.'-negation,
                'Every boy sees no dog.'-object(quantifier),
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 731),
-    ( R >= 720 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 720 right', VR, ok),
-    ( K >= 722 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 722 kept', VK, ok).
+    check('the second measure: its sentences', N, 741),
+    ( R >= 730 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 730 right', VR, ok),
+    ( K >= 733 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 733 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -425,7 +425,8 @@ possessors :-
     check('a plural possessed has its plural word', W5, read).
 
 %% 1.74.0: AN INDEFINITE OBJECT is an individual in a statement, a variable
-%% in a question or a condition, and nothing in a rule's conclusion.
+%% in a question or a condition, and since 1.151.0 an individual in a
+%% rule's conclusion too (nothing there through 1.150.0).
 objects :-
     section('the indefinite objects'),
     forall(member(T-Want, [
@@ -450,9 +451,8 @@ objects :-
              check(L2, E2, Want2) )),
     ( logic_translate(cocolog, spanish, 'letter(a(letter)). past(receive(he, a(letter))).', S3) -> true ; S3 = none ),
     check('an object into Spanish', S3, 'Él recibió una carta.'),
-    once(typology_read(english, 'Every boy sees a dog.', IR4)),
-    logic_why(IR4, W4),
-    check('a rule\'s conclusion has no indefinite object', W4, object(generic)).
+    ( logic_translate(english, cocolog, 'Every boy sees a dog.', C4) -> true ; C4 = none ),
+    check('a rule\'s conclusion has its object\'s individual (since 1.151.0)', C4, 'dog(a(dog)).\nsee(A, a(dog)) :-\n    boy(A).\n').
 
 %% 1.75.0: A PLURAL DEFINITE NOUN PHRASE is a constant of the group,
 %% the(pl(rebel)) since 1.76.0: the meaning and its number.
@@ -513,7 +513,8 @@ terms :-
 %% 1.77.0: AN INDEFINITE NOUN PHRASE is an individual a(T) wherever a
 %% statement says it, T its term as in the(T) (a(pl(book)), a(big(dog))):
 %% an object, an adjunct's, a possessor and a possessed. In a question or a
-%% condition it is a variable, in a rule's conclusion nothing.
+%% condition it is a variable, in a rule's conclusion (since 1.151.0) an
+%% individual too.
 individuals :-
     section('the indefinite noun phrases'),
     forall(member(T-Want, [
@@ -547,7 +548,7 @@ individuals :-
           utterance(question, [query(and([pred(know, [var(1), fun(of, [const(father), var(2)])]),
                                           pred(student, [var(2)])]))])),
     forall(member(T6-Want6, ['Lilies of the valley are racemose.'-possessor(generic),
-                             'Every dog sleeps on a mat.'-object(generic)]),
+                             'Every man loves a woman who loves him.'-object(generic)]),
            ( once(typology_read(english, T6, IR6)), logic_why(IR6, W6),
              atomic_list_concat(['no individual: ', T6], L6),
              check(L6, W6, Want6) )),
@@ -1348,6 +1349,39 @@ joined_possessors :-
              check(Label, E, Back1) )),
     ( logic_translate(cocolog, english, 'happy(X) :- dog(X), fed(X).', E2) -> true ; E2 = none ),
     check('a participle is an adjective of a rule\'s noun (a general sentence through 1.148.0)', E2, 'Every fed dog is happy.').
+
+%% 1.151.0: an indefinite object in a rule's conclusion, a denied existence
+%% with an adposition phrase, much, an adverb after a copula's adjective,
+%% a last -ly word no compound noun.
+rule_objects :-
+    section('an indefinite object in a rule\'s conclusion, a denied existence with an adposition phrase, much, an adverb after an adjective'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'Every child needs a role model.'-'model(a(nn(role, model))).\nnn(role, a(nn(role, model))).\nneed(A, a(nn(role, model))) :-\n    child(A).\n'-same,
+               'Every good mechanic has a large bag of tricks.'-'bag(a(of(large(bag), a(pl(trick))))).\nlarge(a(of(large(bag), a(pl(trick))))).\ntrick(a(pl(trick))).\nhave(A, a(of(large(bag), a(pl(trick))))) :-\n    mechanic(A),\n    good(A).\n'-same,
+               'Every dog sleeps on a mat.'-'mat(a(mat)).\non(is_sleep(A), a(mat)) :-\n    dog(A).\n'-same,
+               'Each answer counts as three points.'-'point(a(pl(three(point)))).\nthree(a(pl(three(point)))).\nis_as(count(A), a(pl(three(point)))) :-\n    answer(A).\n'-'Every answer counts as three points.',
+               'Not a policeman in sight.'-'is_not(exist(A)) :-\n    policeman(A),\n    in(A, sight).\n'-'A policeman does not exist if they are in sight.',
+               'The male fur seal is much larger than the female.'-'much(larger(the(male(nn(fur, seal))), the(female))).\n'-same,
+               'Much too dear for my pocketbook.'-'for(much(too(dear(something))), of(pocketbook, i)).\n'-'Something is much too dear for my pocketbook.',
+               'The volcano is very much alive.'-'very(much(alive(the(volcano)))).\n'-same,
+               'The people are friendly hereabouts.'-'hereabouts(friendly(the(pl(person)))).\n'-'The people are hereabouts friendly.',
+               'We pay the rent monthly.'-'monthly(pay(we, the(rent))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    forall(member(S2-Why, [
+               'Every boy has a dog that he loves.'-'a pronoun that may stand for the rule\'s variable',
+               'All mammals except monotremes and marsupials are placental mammals.'-'a rule\'s conclusion named by an adposition\'s word',
+               'There is not a drop of pity in that man.'-'a possessed in the denied existence\'s phrase',
+               'There are not many fourth termers in the Senate.'-'many in the denied existence',
+               'When this product is not branded it sells for a lower price.'-'an indefinite object in a conditional' ]),
+           ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
+             atomic_list_concat(['no Cocolog yet: ', Why], Label3),
+             check(Label3, C2, none) )).
 
 %% 1.150.0: a grade of a graded adjective, an adverb before a copula's
 %% adposition phrase, an adjective's word as an adverb, a phrase denied.
