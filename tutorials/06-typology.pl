@@ -207,6 +207,7 @@ main :-
     grades_and_denials,
     much_and_backs,
     plurals_and_phrases,
+    rather_and_subordinators,
     format("~ndone~n", []).
 
 
@@ -1846,6 +1847,34 @@ plurals_and_phrases :-
     must('and written as its words', W4, 'He looked for her in vain.'),
     once(typology_read(english, 'A bona fide offer.', IR5)),
     must('a phrase word as one adjective', IR5, phrase(np(offer, sg, indef, [bona_fide]))).
+
+%% 118. RATHER THAN, THE ADPOSITION SAID AGAIN, SUBORDINATORS OF SEVERAL
+%% WORDS, A PHRASE WORD BEFORE A COMMA (1.153.0). `rather than' joins two
+%% noun phrases, rather([X, Y]), of the first's number; after an
+%% adposition the last noun phrase joined may say the adposition again
+%% (`by gravitation rather than by pumps'), which the writer leaves out;
+%% `as if', `as soon as' and `as long as' are subordinators, and every row
+%% of a kind reads (`although', `even though', `as though'); and a phrase
+%% word may carry the comma after it at the front (`Of course, she arrived
+%% late.').
+rather_and_subordinators :-
+    typology_load(english),
+    once(typology_read(english, 'The dog rather than the cat sleeps.', IR1)),
+    must('rather than between noun phrases', IR1, clause(sleep, present, pos, rather([np(dog, sg, def, []), np(cat, sg, def, [])]), none)),
+    once(typology_read(english, 'He walked to the park and to the river.', IR2)),
+    IR2 = clause(_, _, _, _, _, Js2),
+    must('the adposition said again', Js2, [pp(to, and([np(park, sg, def, []), np(river, sg, def, [])]))]),
+    typology_write(english, IR2, W2),
+    must('and written once', W2, 'He walked to the park and the river.'),
+    once(typology_read(english, 'The dog sleeps as if it is tired.', IR3)),
+    IR3 =.. [sub, K3|_],
+    must('a subordinator of two words', K3, as_if),
+    once(typology_read(english, 'The dog sleeps although the cat sleeps.', IR4)),
+    IR4 =.. [sub, K4|_],
+    must('a second row of a kind', K4, though),
+    once(typology_read(english, 'Of course, she arrived late.', IR5)),
+    IR5 = clause(_, _, _, _, _, Js5),
+    must('a phrase word before a comma', Js5, [adv(late), adv(of_course)]).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

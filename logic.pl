@@ -1031,7 +1031,9 @@ lg_individual(S, _, _) :- lg_no(determiner(S)).
 %% back as a subordinator where its clause is an atom, as `before' is.
 %% Since 1.146.0 `so' of a result and `so that' of a purpose too (`He
 %% left, so they stayed.' so(past(leave(he)), past(stay(they)))).
-lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that]).
+%% Since 1.153.0 `as if', `as soon as' and `as long as' too (`He felt as if
+%% he were ill.' as_if(past(feel(he)), past(ill(he)))).
+lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that, as_if, as_soon_as, as_long_as]).
 
 lg_when(Main, Cond, Items) :- lg_when(when, Main, Cond, Items).
 lg_when(K, Main, Cond, Items) :-
@@ -1843,6 +1845,12 @@ lg_rel_mark(A, '$rel'(A)).
 lg_entity(or(Xs), ent(const(T), [], const), Ms) :- is_list(Xs), Xs = [_, _|_], !,
     lg_or_items(Xs, Cs, Ms),
     ( Cs \== none -> T =.. [or|Cs] ; lg_no(shape(or(Xs))) ).
+%% `Rather than' between two noun phrases (since 1.153.0), the constant
+%% rather(T1, T2) of constants alone, as or's: `He bought tea rather than
+%% coffee.' past(buy(he, rather(tea, coffee))).
+lg_entity(rather(Xs), ent(const(T), [], const), Ms) :- is_list(Xs), Xs = [_, _], !,
+    lg_or_items(Xs, Cs, Ms),
+    ( Cs \== none -> T =.. [rather|Cs] ; lg_no(shape(rather(Xs))) ).
 lg_entity(np_pp(H, pp(P, X)), E, Ms) :- !, lg_np_pp(H, P, X, E, Ms).
 %% A NOUN AND ITS INFINITIVE (since 1.96.0) is a term as a noun and its
 %% adposition phrase is, to(T, Atom), the atom said of someone: `A knowing
@@ -2322,10 +2330,16 @@ lg_in_atom(A, modified(when(B), At)) :-
 %% is no constant's term: before(Atom, the(war)) is an adposition's. A
 %% tense's atom is a clause's whatever its words (`past' is an adjective
 %% too, so past(unavoidable(revolt)) read as a constant, `past unavoidable
-%% revolt').
+%% revolt'). A kind that is no adposition's meaning (since 1.153.0: though,
+%% because, as_if) has no other reading, so its second argument is an atom
+%% whatever its shape: though(work(she), tired(she)), `She works though
+%% she is tired.', where tired(she) is a constant's shape too.
 lg_in_atom(A, modified(sub(K, B), At)) :-
     compound(A), A =.. [N, Inner, Sub], lg_adjunct_inner(Inner), lg_adjunct_inner(Sub),
-    (   compound(Sub), functor(Sub, T, 1), lg_tense(T) -> true ; \+ lg_const_term(Sub) ),
+    (   compound(Sub), functor(Sub, T, 1), lg_tense(T) -> true
+    ;   \+ lg_const_term(Sub) -> true
+    ;   lg_code_meaning(N, 2, K1), lg_sub_kind(K1), \+ catch(typology_meaning(english, adposition, K1), _, fail)
+    ),
     lg_code_meaning(N, 2, K), lg_sub_kind(K), !,
     lg_in_atom(Inner, At),
     lg_in_atom(Sub, B).
@@ -2355,7 +2369,7 @@ lg_atom_subject(A, S) :-
 lg_in_atom(A, modified(adv(M), At)) :-
     compound(A), A =.. [N, Inner], lg_adjunct_inner(Inner),
     lg_code_meaning(N, 1, M), lg_adverb_meaning(M),
-    ( \+ lg_copula_atom(Inner) -> true ; lg_grade_adverb(M) ), !,
+    ( \+ lg_copula_atom(Inner) -> true ; lg_grade_adverb(M) -> true ; lg_pw_adverb(M) ), !,
     lg_in_atom(Inner, At).
 %% A verb's third argument said of its second is an object's complement
 %% (since 1.100.0), an atom, not a constant's term: consider(they,
@@ -2418,7 +2432,7 @@ lg_const_term(nn(M, X)) :- ground(X), atom(M), lg_np_shape(X).
 %% Noun phrases joined (since 1.135.0): and(music, excitement), each item
 %% a constant's term.
 lg_const_term(T) :-
-    compound(T), ground(T), T =.. [J|Ts], memberchk(J, [and, or]), Ts = [_, _|_], forall(member(X, Ts), lg_poss_term(X)).
+    compound(T), ground(T), T =.. [J|Ts], memberchk(J, [and, or, rather]), Ts = [_, _|_], forall(member(X, Ts), lg_poss_term(X)).
 
 lg_det_term(T) :-
     compound(T), ground(T),
@@ -3316,12 +3330,19 @@ lg_ir_adjunct(copula(T, P, S, adj([ap(A, Inf)])), adv(M), copula(T, P, S, adj([a
     atom(A), lg_inf_parts(Inf, _, _, _), lg_grade_adverb(M).
 lg_ir_adjunct(clause(V, T, P, S, O, Js), J, clause(V, T, P, S, O, Js1)) :- lg_add_adjunct(Js, J, Js1).
 
-%% Two adverbs side by side are joined (`slowly and quietly').
+%% Two adverbs side by side are joined (`slowly and quietly') where each
+%% is a word of -ly, the joined pair first; any other two are each their
+%% own first (since 1.153.0: `She arrived late as usual.', `He ran quickly
+%% again.'), as the reading back keeps the first IR that reads as the items.
 lg_add_adjunct(Js, adv(M), Js1) :-
     append(Init, [adv(M0)], Js), !,
     ( M0 = and(Ms0) -> append(Ms0, [M], Ms) ; Ms = [M0, M] ),
-    append(Init, [adv(and(Ms))], Js1).
+    append(Init, [adv(and(Ms))], Joined),
+    append(Js, [adv(M)], Apart),
+    (   maplist(lg_ly_adverb, Ms) -> member(Js1, [Joined, Apart]) ; member(Js1, [Apart, Joined]) ).
 lg_add_adjunct(Js, J, Js1) :- append(Js, [J], Js1).
+
+lg_ly_adverb(M) :- atom(M), sub_atom(M, _, 2, 0, ly), \+ sub_atom(M, _, _, _, '_').
 
 lg_unary_ir(_, P, S, copula(present, pos, S, adj([or(Bs)]))) :- lg_or_parts(P, Bs), !.
 lg_unary_ir(L, P, S, IR) :-
@@ -3466,7 +3487,7 @@ lg_const_np(L, Cs, more_than(T), more_than(NP)) :- nonvar(T), !, lg_const_np(L, 
 lg_const_np(L, Cs, T, part(Q, NP)) :- compound(T), T =.. [F, X], lg_part_fun(Q, F), !, lg_const_np(L, Cs, X, NP).
 lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !, lg_inf_parts(Inf, V, O, Js).
 lg_const_np(L, Cs, T, NP) :-
-    compound(T), T =.. [J|Ts], memberchk(J, [and, or]), Ts = [_, _|_], !,
+    compound(T), T =.. [J|Ts], ( memberchk(J, [and, or]) -> Ts = [_, _|_] ; J == rather, Ts = [_, _] ), !,
     maplist(lg_const_np(L, Cs), Ts, NPs), NP =.. [J, NPs].
 %% A possessor someone is the person no words name (since 1.115.0):
 %% of(breath, someone) is `one's breath'.
@@ -3628,6 +3649,11 @@ lg_cmp_meaning(N, M, A) :-
         catch(typology_meaning(english, adjective, A), _, fail),
         \+ catch(ty_cmp_word(english, M, A, _), _, fail)
     ).
+
+%% A phrase word's adverb (since 1.153.0) may stand round an adverb that is
+%% an adjective's word too: of_course(late(arrive(she))), `She arrived late
+%% of course.'
+lg_pw_adverb(M) :- catch(typology_phrase_word(english, adverb, M), _, fail).
 
 lg_grade_adverb(M) :-
     atom(M),

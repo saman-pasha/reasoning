@@ -1105,7 +1105,7 @@ ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, thi
 ty_values(quantifier, [some, every, no, any, this, that, those]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
-ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so]).
+ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as]).
 ty_values(predeterminer, [all, such, only, even, more_than]).
 ty_values(animacy, [person, animate, inanimate, unknown]).
 ty_values(place, [before, after]).
@@ -2708,19 +2708,29 @@ ty_pw_lists(L, Ks) :-
     findall(K-B, ( member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]), ty_adjective_list(L, Kind, B) ), Ks).
 
 ty_pw_join([], [], _, [], [], []).
-ty_pw_join([W|Ws], [V|Vs], Ks, [J|Out], [JW|OutW], [K-M-J|Js]) :-
-    ty_pw_at([W|Ws], [V|Vs], Ks, K, M, J, JW, Rest, RestW), !,
+ty_pw_join([W|Ws], [V|Vs], Ks, [J|Out], [JW|OutW], [K-M-J0|Js]) :-
+    ty_pw_at([W|Ws], [V|Vs], Ks, K, M, J0, J, JW, Rest, RestW), !,
     ty_pw_join(Rest, RestW, Ks, Out, OutW, Js).
 ty_pw_join([W|Ws], [V|Vs], Ks, [W|Out], [V|OutW], Js) :-
     ty_pw_join(Ws, Vs, Ks, Out, OutW, Js).
 
-ty_pw_at(Ws, Vs, Ks, K, M, J, JW, Rest, RestW) :-
-    member(N, [4, 3, 2]), length(Run, N), append(Run, Rest, Ws), maplist(atom, Run),
+ty_pw_at(Ws, Vs, Ks, K, M, J0, J, JW, Rest, RestW) :-
+    member(N, [4, 3, 2]), length(Run0, N), append(Run0, Rest, Ws), maplist(atom, Run0),
+    ty_pw_comma(Run0, Run, C),
     ty_pw_words_ok(Run),
     atomic_list_concat(Run, '_', M),
     member(K-B, Ks), ty_lex_base_read(B), '$ty_lexw'(B, M), !,
-    length(RunW, N), append(RunW, RestW, Vs),
-    atomic_list_concat(Run, ' ', J), atomic_list_concat(RunW, ' ', JW).
+    length(RunW0, N), append(RunW0, RestW, Vs), ty_pw_comma(RunW0, RunW, _),
+    atomic_list_concat(Run, ' ', J0), atomic_list_concat(RunW, ' ', JW0),
+    atom_concat(J0, C, J), atom_concat(JW0, C, JW).
+
+%% A run's last word may carry the comma after it (since 1.153.0: `Of
+%% course, she arrived late.'): the run is its words, the joined word
+%% keeps the comma, and the row is the words alone.
+ty_pw_comma(Run0, Run, C) :-
+    append(Front, [Z0], Run0),
+    (   atom_concat(Z, ',', Z0), Z \== '' -> C = ',' ; Z = Z0, C = '' ),
+    append(Front, [Z], Run).
 
 %% A phrase word's words: none first `too' (`He had a drop too much to
 %% drink.'), none last an article or a word of an adposition's kind (`Quite
@@ -2733,8 +2743,19 @@ ty_pw_rows(L, Js, G) :-
     setup_call_cleanup(forall(member(J, Js), ty_pw_row(L, J, assertz)), G,
                        forall(member(J, Js), ty_pw_row(L, J, retract))).
 
-ty_pw_row(L, adverb-M-W, Do) :- ignore(call(Do, ty_adverb(L, M, W))).
+ty_pw_row(L, adverb-M-W, Do) :-
+    ignore(call(Do, ty_adverb(L, M, W))),
+    ignore(( ty_adjunct_front(L, Kj), ty_pw_jfirst(Do, L, W, Kj) )).
 ty_pw_row(L, adjective-M-W, Do) :- ignore(call(Do, ty_adjective(L, M, any, any, W))).
+
+%% An adverb's phrase word may begin a front adjunct (since 1.153.0: `Of
+%% course, she arrived late.'), as the load's adverbs may ('$ty_jfirst'/3),
+%% for the read alone.
+ty_pw_jfirst(assertz, L, W, Kj) :-
+    \+ '$ty_jfirst'(L, W, _),
+    assertz('$ty_jfirst'(L, W, Kj)), assertz('$ty_pw_jf'(L, W)).
+ty_pw_jfirst(retract, L, W, Kj) :-
+    retract('$ty_pw_jf'(L, W)), retract('$ty_jfirst'(L, W, Kj)).
 
 ty_pw_used(Js, IR) :- forall(member(_-M-_, Js), ty_pw_in(M, IR)).
 
@@ -4824,6 +4845,7 @@ ty_coord_number(and, Xs, N) :-
     min_list(Ps, P1),
     ty_agreement(P1, pl, N).
 ty_coord_number(or, Xs, N) :- last(Xs, X), ty_subject_number(X, N).
+ty_coord_number(rather, [X|_], N) :- ty_subject_number(X, N).
 
 %% A verb the rule moved, in a language with question forms, is the
 %% question form if positive (`does see') and its negative if negative
@@ -5254,17 +5276,26 @@ ty_subord_statement(L, C) -->
 
 ty_subord_comma_mark(L) --> ( { ty_subordinate_comma(L) } -> ( [','] ; [] ) ; ( [] ; [','] ) ).
 
-ty_subordinator_words(L, K) -->
-    (   { nonvar(K) } -> { once(ty_subordinator(L, K, Ws)) }, ty_tokens(Ws)
-    ;   { ty_subordinator(L, K, Ws) }, ty_tokens(Ws)
-    ).
+%% Writing, a kind's first row; reading, any of its rows (since 1.153.0:
+%% through 1.152.0 the first alone, and `although', `as though' never read).
+ty_subordinator_words(L, K, S0, S) :-
+    (   nonvar(K), var(S0) -> once(ty_subordinator(L, K, Ws))
+    ;   ty_subordinator(L, K, Ws)
+    ),
+    ty_tokens(Ws, S0, S).
 
 %% THE SUBORDINATORS OF A TEXT: the kinds whose first word its words hold
-%% ('$ty_subord'), as the conjunctions'.
+%% ('$ty_subord'), as the conjunctions', and since 1.153.0 whose later
+%% words follow it there (ty_subord_words_in/2): `as' begins four kinds, and
+%% each kind the table held read the main clause again (`A palace
+%% guardsman stiff as a poker.' 2.4 times the inferences).
 ty_subord_flag(L, Words) :-
-    findall(K, ( ty_subordinator(L, K, [W|_]), memberchk(W, Words) ), Ks0),
+    findall(K, ( ty_subordinator(L, K, [W|Ws]), memberchk(W, Words), ty_subord_words_in([W|Ws], Words) ), Ks0),
     sort(Ks0, Ks),
     b_setval('$ty_subord', f(Ks)).
+
+ty_subord_words_in([_], _) :- !.
+ty_subord_words_in(Ws, Words) :- append(_, Rest, Words), append(Ws, _, Rest), !.
 
 ty_subord_here(S, S) :-
     (   var(S) -> true
@@ -6821,7 +6852,7 @@ ty_bare_nmod_head(NP) :-
     nonvar(NP),
     (   NP = np(_, N, D, [A|_]) -> nonvar(A), A = n(_), ( D == mass ; D == indef, N == pl )
     ;   NP = np_pp(H, _) -> ty_bare_nmod_head(H)
-    ;   NP =.. [K, [H|_]], memberchk(K, [and, or]) -> ty_bare_nmod_head(H)
+    ;   NP =.. [K, [H|_]], memberchk(K, [and, or, rather]) -> ty_bare_nmod_head(H)
     ).
 
 %% AN ADPOSITION BY ITS NOUN'S TOPIC (ty_adposition_topic/4: French `en' for
@@ -6869,7 +6900,18 @@ ty_pp_part(p, L, Prep, NP) -->
         { ty_case_after_words(L, Ws) }
     ).
 ty_pp_part(x, L, _, G) --> { nonvar(G), G = gap(_, F, R), R = r(j(_), _) }, ty_gap_words(L, F, R).
-ty_pp_part(x, L, _, NP) --> ty_np_phrase(L, NP, _).
+ty_pp_part(x, L, Prep, NP) -->
+    { ( nb_current('$ty_pagain', Old) -> true ; Old = none ), b_setval('$ty_pagain', Prep) },
+    ty_np_phrase(L, NP, _),
+    { b_setval('$ty_pagain', Old) }.
+
+%% THE ADPOSITION SAID AGAIN (since 1.153.0): reading, the last item of
+%% noun phrases joined after an adposition may begin with that adposition's
+%% words again (`Irrigation by gravitation rather than by pumps.' is
+%% pp(by, rather([np(gravitation, ...), np(pump, ...)])), `things pertaining
+%% to Caesar and to God'); never written.
+ty_pp_again(_) --> [].
+ty_pp_again(L) --> { nb_current('$ty_pagain', P), atom(P), ty_adposition(L, P, Ws) }, ty_tokens(Ws).
 
 %% A noun phrase where no role's marks stand (an adposition's, a copula's
 %% predicate): a noun phrase, or a noun phrase with a relative clause.
@@ -8581,6 +8623,7 @@ ty_coord_gn(L, and, Xs, G, pl) :-
     findall(G0, ( member(X, Xs), ty_subject_gn(L, X, G0, _) ), Gs),
     ( Gs \== [], forall(member(G1, Gs), G1 == f) -> G = f ; G = m ).
 ty_coord_gn(L, or, Xs, G, N) :- last(Xs, X), ty_subject_gn(L, X, G, N).
+ty_coord_gn(L, rather, [X|_], G, N) :- ty_subject_gn(L, X, G, N).
 
 ty_part_form(L, G, N, W0, W) :-
     (   ty_participle_ending(L, G, N, From, To),
@@ -9331,14 +9374,19 @@ ty_such_np(NP) :-
 
 %% What a coordination's slot may hold, reading (unbound: and, then or)
 %% or writing.
+%% `rather than' (since 1.153.0) joins two noun phrases, the first said
+%% and the second denied (`An adscititious habit rather than an inherent
+%% taste.' phrase(rather([np(habit, ...), np(taste, ...)]))), as it joins
+%% two adjectives.
 ty_coord_np_slot(C, K, Xs) :-
-    (   var(C) -> member(K, [and, or]), C =.. [K, Xs]
-    ;   C =.. [K, Xs], memberchk(K, [and, or]), is_list(Xs)
-    ).
+    (   var(C) -> member(K, [and, or, rather]), C =.. [K, Xs]
+    ;   C =.. [K, Xs], memberchk(K, [and, or, rather]), is_list(Xs)
+    ),
+    ( K == rather -> Xs = [_, _] ; true ).
 
 %% A coordination of noun phrases, as written: its kind and its items.
 ty_coord_np(C, K, Xs) :-
-    nonvar(C), C =.. [K, Xs], memberchk(K, [and, or]), is_list(Xs).
+    nonvar(C), C =.. [K, Xs], memberchk(K, [and, or, rather]), is_list(Xs).
 
 %% A coordination of noun phrases or of clauses, as written.
 ty_coord_any(C, K, Xs) :-
@@ -9377,6 +9425,7 @@ ty_coord_list(L, R, K, Ys, [F|Fs], S0, S) :-
 ty_coord_rest(L, R, K, At, [X], [F]) -->
     ty_serial_mark(L, At),
     ty_conjunction_words(L, K),
+    ty_pp_again(L),
     ty_coord_last(L, R, X, F).
 ty_coord_rest(L, R, K, _, [X, Y|Xs], [F|Fs]) -->
     [','],
@@ -9456,7 +9505,7 @@ ty_conjunct(L, role(R), X, F) -->
 %% where one is m (Spanish `el niño y la niña son pequeños'), else the
 %% first item's.
 ty_coord_features(K, Fs, [Def, N, Anim, Gen]) :-
-    last(Fs, [Def, N0, Anim, _]),
+    ( K == rather -> Fs = [[Def, N0, Anim, _]|_] ; last(Fs, [Def, N0, Anim, _]) ),
     ( K == and -> N = pl ; N = N0 ),
     findall(G, member([_, _, _, G], Fs), Gs),
     (   Gs = [G0|Gr], nonvar(G0), forall(member(G1, Gr), G1 == G0) -> Gen = G0
@@ -10090,6 +10139,7 @@ ty_feats_make(L) :-
 :- dynamic('$ty_cword'/3).
 :- dynamic('$ty_bare'/2).
 :- dynamic('$ty_jfirst'/3).
+:- dynamic('$ty_pw_jf'/2).
 :- dynamic('$ty_ofirst'/2).
 :- dynamic('$ty_ppw'/3).
 :- dynamic('$ty_ptopic'/1).

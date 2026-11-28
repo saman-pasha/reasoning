@@ -114,6 +114,7 @@ main :-
     grades_and_denials,
     rule_objects,
     no_existences,
+    adverbs_apart,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1136,6 +1137,23 @@ no_existences :-
     must('a phrase word', C3, 'past(in_vain(for(look(he), she))).\n'),
     logic_translate(cocolog, english, C3, E3),
     must('and back, the phrase word', E3, 'He looked for her in vain.').
+
+%% 85. RATHER THAN, A SUBORDINATOR OF SEVERAL WORDS, TWO ADVERBS APART
+%% (1.153.0). Noun phrases joined by `rather than' are one constant,
+%% rather(X, Y); `as if', `as soon as' and `as long as' are the predicate
+%% round the two clauses, as `if' is; and two adverbs come back as two
+%% (`She arrived late usually.'), where two of -ly come back joined
+%% (`slowly and quietly').
+adverbs_apart :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The dog rather than the cat sleeps.', C1),
+    must('rather than, one constant', C1, 'is_sleep(rather(the(dog), the(cat))).\n'),
+    logic_translate(english, cocolog, 'The dog sleeps as long as the cat sleeps.', C2),
+    must('a subordinator of three words', C2, 'as_long_as(is_sleep(the(dog)), is_sleep(the(cat))).\n'),
+    logic_translate(cocolog, english, 'past(usually(late(arrive(she)))).', E3),
+    must('two adverbs apart', E3, 'She arrived late usually.'),
+    logic_translate(cocolog, english, 'quietly(slowly(sing(mary))).', E4),
+    must('two adverbs of -ly joined', E4, 'Mary sings slowly and quietly.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

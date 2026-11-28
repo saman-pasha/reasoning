@@ -794,3 +794,14 @@ She sang a cappella.	past(a_cappella(sing(she))).
 He tried in vain.	past(in_vain(try(he))).
 They finished ahead of time.	past(ahead_of_time(finish(they))).
 He sat astride the wall.	past(astride(sit(he), the(wall))).
+# rather than between noun phrases; the adposition said again; as if, as soon as, as long as, although; a phrase word before a comma; two adverbs apart (1.153.0)
+The cat rather than the dog ran.	past(run(rather(the(cat), the(dog)))).
+He spoke to the boy and to the girl.	past(to(speak(he), and(the(boy), the(girl)))).
+She smiled as if she was happy.	as_if(past(smile(she)), past(happy(she))).
+He left as soon as the bell rang.	as_soon_as(past(leave(he)), past(ring(the(bell)))).
+We stay as long as the sun shines.	as_long_as(stay(we), shine(the(sun))).
+She works although she is tired.	though(work(she), tired(she)).
+He laughed even though he was sad.	though(past(laugh(he)), past(sad(he))).
+Of course, he won.	past(of_course(win(he))).
+As usual, they came late.	past(as_usual(late(come(they)))).
+She sang loudly again.	past(again(loudly(sing(she)))).

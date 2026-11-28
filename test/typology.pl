@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3281,6 +3281,39 @@ plurals_and_phrases :-
     ( once(typology_read(english, 'Quite a walk.', R1)) -> true ; R1 = none ),
     check('a phrase word with an article last is none', R1, none).
 
+%% 1.153.0: rather than between noun phrases, the adposition said again,
+%% the subordinators of several words and every row of a kind, a phrase
+%% word before a comma.
+rather_and_subordinators :-
+    section('rather than between noun phrases, the adposition said again, as if, as soon as, as long as, although, a phrase word before a comma'),
+    forall(member(T-Want-Back, [
+               'The dog rather than the cat sleeps.'-clause(sleep, present, pos, rather([np(dog, sg, def, []), np(cat, sg, def, [])]), none)-same,
+               'An adscititious habit rather than an inherent taste.'-phrase(rather([np(habit, sg, indef, [adscititious]), np(taste, sg, indef, [inherent])]))-same,
+               'The dog, the cat or the bird rather than the horse sleeps.'-clause(sleep, present, pos, or([np(dog, sg, def, []), np(cat, sg, def, []), rather([np(bird, sg, def, []), np(horse, sg, def, [])])]), none)-same,
+               'Irrigation by gravitation rather than by pumps.'-phrase(np_pp(np(irrigation, sg, mass, []), pp(by, rather([np(gravitation, sg, mass, []), np(pump, pl, indef, [])]))))-'Irrigation by gravitation rather than pumps.',
+               'He walked to the park and to the river.'-clause(walk, past, pos, pron(3, sg, m), none, [pp(to, and([np(park, sg, def, []), np(river, sg, def, [])]))])-'He walked to the park and the river.',
+               'The dog sleeps as if it is tired.'-sub(as_if, clause(sleep, present, pos, np(dog, sg, def, []), none), copula(present, pos, pron(3, sg, n), adj([tired])))-same,
+               'The dog sleeps as though it is tired.'-sub(as_if, clause(sleep, present, pos, np(dog, sg, def, []), none), copula(present, pos, pron(3, sg, n), adj([tired])))-'The dog sleeps as if it is tired.',
+               'The dog sleeps as long as the cat sleeps.'-sub(as_long_as, clause(sleep, present, pos, np(dog, sg, def, []), none), clause(sleep, present, pos, np(cat, sg, def, []), none))-same,
+               'The channel will be open to navigation as soon as the ice melts.'-sub(as_soon_as, copula(future, pos, np(channel, sg, def, []), adj([ap(open, pp(to, np(navigation, sg, mass, [])))])), clause(melt, present, pos, np(ice, sg, def, []), none))-same,
+               'The dog sleeps although the cat sleeps.'-sub(though, clause(sleep, present, pos, np(dog, sg, def, []), none), clause(sleep, present, pos, np(cat, sg, def, []), none))-'The dog sleeps though the cat sleeps.',
+               'The dog sleeps even though the cat sleeps.'-sub(though, clause(sleep, present, pos, np(dog, sg, def, []), none), clause(sleep, present, pos, np(cat, sg, def, []), none))-'The dog sleeps though the cat sleeps.',
+               'Of course, she arrived late.'-clause(arrive, past, pos, pron(3, sg, f), none, [adv(late), adv(of_course)])-'She arrived late of course.',
+               'As usual, she arrived late.'-clause(arrive, past, pos, pron(3, sg, f), none, [adv(late), adv(as_usual)])-'She arrived late as usual.',
+               'Then again, she might not go.'-clause(go, modal(might), neg, pron(3, sg, f), none, [adv(then_again)])-'She might not go then again.' ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( typology_write(english, clause(sleep, present, pos, rather([np(dog, sg, def, []), np(cat, sg, def, []), np(bird, sg, def, [])]), none), W1) -> true ; W1 = none ),
+    check('rather between noun phrases joins two alone', W1, none),
+    ( once(typology_read(english, 'A palace guardsman stiff as a poker.', R2)) -> R2 =.. [F2|_] ; F2 = none ),
+    check('a word of a subordinator alone is no subordinator of several words', F2, phrase).
+
 t_has_ger(T) :-
     compound(T),
     (   T = ger(_, _, _) -> true ; T =.. [_|As], member(A, As), t_has_ger(A) ), !.
@@ -4008,8 +4041,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6911 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 911 sentences read at 1.152.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6922 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 922 sentences read at 1.153.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

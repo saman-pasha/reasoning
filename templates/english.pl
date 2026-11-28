@@ -599,6 +599,13 @@ ty_subordinator(english, after, [after]).
 %% little money left over so she went to a movie.', `Inspissate the tar so
 %% that it becomes pitch.'.
 ty_subordinator(english, so_that, [so, that]).
+%% `as if' (`as though' read as it, `as if' written), `as soon as' and `as
+%% long as' (since 1.153.0: `He felt as if his whole body were on fire.',
+%% `The channel will be open to navigation as soon as the ice melts.').
+ty_subordinator(english, as_if, [as, if]).
+ty_subordinator(english, as_if, [as, though]).
+ty_subordinator(english, as_soon_as, [as, soon, as]).
+ty_subordinator(english, as_long_as, [as, long, as]).
 ty_subordinator(english, so, [so]).
 %% `all' before a definite noun phrase (since 1.118.0: `all the wildlife',
 %% `all his creditors'); before a bare noun it is the determiner (`All dogs

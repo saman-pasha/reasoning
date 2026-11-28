@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 751),
-    ( R >= 740 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 740 right', VR, ok),
-    ( K >= 743 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 743 kept', VK, ok).
+    check('the second measure: its sentences', N, 761),
+    ( R >= 750 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 750 right', VR, ok),
+    ( K >= 753 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 753 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1382,6 +1382,32 @@ rule_objects :-
            ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
              atomic_list_concat(['no Cocolog yet: ', Why], Label3),
              check(Label3, C2, none) )).
+
+%% 1.153.0: rather than, the subordinators of several words, two adverbs
+%% that come back apart, a phrase word round an adverb.
+adverbs_apart :-
+    section('rather than, as if, as soon as, as long as, although, two adverbs apart, a phrase word round an adverb'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'The dog rather than the cat sleeps.'-'is_sleep(rather(the(dog), the(cat))).\n'-same,
+               'The audience was held by the substance of the play rather than by the superficies of the production.'-'past(hold(rather(of(substance, the(play)), of(superficies, the(production))), the(audience))).\n'-'The play\'s substance rather than the production\'s superficies held the audience.',
+               'The dog sleeps as if it is tired.'-'as_if(is_sleep(the(dog)), tired(the(dog))).\n'-'The dog sleeps as if the dog is tired.',
+               'The dog sleeps as long as the cat sleeps.'-'as_long_as(is_sleep(the(dog)), is_sleep(the(cat))).\n'-same,
+               'The channel will be open to navigation as soon as the ice melts.'-'as_soon_as(future(to(open(the(channel)), navigation)), melt(the(ice))).\n'-'The channel will open to navigation as soon as the ice melts.',
+               'The dog sleeps although the cat sleeps.'-'though(is_sleep(the(dog)), is_sleep(the(cat))).\n'-'The dog sleeps though the cat sleeps.',
+               'She arrived late usually.'-'past(usually(late(arrive(she)))).\n'-same,
+               'He ran quickly again.'-'past(again(quickly(run(he)))).\n'-same,
+               'Of course, she arrived late.'-'past(of_course(late(arrive(she)))).\n'-'She arrived late of course.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(cocolog, english, 'quietly(slowly(sing(mary))).', E2) -> true ; E2 = none ),
+    check('two adverbs of -ly come back joined', E2, 'Mary sings slowly and quietly.'),
+    ( once(typology_read(english, 'An adscititious habit rather than an inherent taste.', IR3)), logic_why(IR3, W3) -> true ; W3 = none ),
+    check('rather between indefinites has no Cocolog yet', W3, phrase(rather)).
 
 %% 1.152.0: the existence of a noun phrase of no denied, a denied existence
 %% of an individual refused, and the phrase words.
