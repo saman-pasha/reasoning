@@ -388,6 +388,10 @@
 %%                                     it is equal to, ap(adv(Prep, A),
 %%                                     pp(Prep, NP)) (since 1.145.0:
 %%                                     English `as hard as stone')
+%%     ty_reciprocal(L, Words)         the words of a reciprocal pronoun,
+%%                                     which no text reads yet: a text
+%%                                     that holds them is none (since
+%%                                     1.147.0: English `each other')
 %%     ty_adjective_phrase_noun(L, Place)
 %%                                     where a noun phrase's adjective with
 %%                                     an adposition phrase stands, the last
@@ -988,7 +992,7 @@
                       typology_import/1, typology_import/2,
                       typology_references/2, typology_reason_ir/2,
                       typology_coverage/4, typology_meaning/3, typology_plural/3,
-                      typology_command_verb/2, typology_ing_noun/2 ]).
+                      typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2 ]).
 
 :- use_module(library(reasoning/reason), [ reason_base/2 ]).
 
@@ -1004,7 +1008,7 @@
            ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
            ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
            ty_possessive_pronoun/4, ty_possessive_clitic/1, ty_pronoun/4,
-           ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_subordinate_first/1, ty_subordinate_comma/1,
+           ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1,
            ty_answer_echo/3, ty_kind/2, ty_adjective_before/2, ty_pronoun_gender/2,
            ty_inversion/3, ty_wh_tonic/3,
            ty_tense_form/5, ty_participle/3, ty_participle_like/3, ty_existential/2,
@@ -1030,7 +1034,7 @@
                  ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
                  ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
                  ty_possessive_pronoun/4, ty_possessive_clitic/1, ty_pronoun/4,
-                 ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_subordinate_first/1, ty_subordinate_comma/1,
+                 ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1,
                  ty_answer_echo/3, ty_adjective_before/2, ty_pronoun_gender/2,
                  ty_inversion/3, ty_wh_tonic/3,
                  ty_tense_form/5, ty_participle/3, ty_participle_like/3,
@@ -1077,7 +1081,7 @@ ty_values(polarity, [pos, neg]).
 ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, this, that, mass,
                          one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
                          twenty, thirty, forty, fifty, hundred, thousand,
-                         many, much, few, most, both, a_few, too_many, too_much, so_many, so_much]).
+                         many, much, few, most, both, a_few, too_many, too_much, so_many, so_much, another]).
 %% A quantifier pronoun's quantifier and kind (since 1.63.0).
 %% `those' since 1.146.0, before a relative clause alone (`those who').
 ty_values(quantifier, [some, every, no, any, this, that, those]).
@@ -1329,7 +1333,7 @@ ty_tdoc_more(Ls, [], Ls).
 %% section blank_template holds them to the header's slots).
 ty_template_group('the orders of the levels', [ty_order]).
 ty_template_group('words', [ty_noun_class, ty_class_when, ty_noun_in, ty_noun, ty_adjective, ty_adjective_before, ty_article, ty_adposition,
-                            ty_adverb, ty_capital, ty_capital_nouns, ty_name, ty_quantifier_pronoun, ty_predeterminer, ty_floating, ty_partitive, ty_adjective_group, ty_hyphen_word, ty_comparative, ty_irregular_comparative, ty_equative, ty_definite_like, ty_subordinator, ty_subordinate_first, ty_subordinate_comma, ty_and, ty_conjunction, ty_serial_comma,
+                            ty_adverb, ty_capital, ty_capital_nouns, ty_name, ty_quantifier_pronoun, ty_predeterminer, ty_floating, ty_partitive, ty_adjective_group, ty_hyphen_word, ty_comparative, ty_irregular_comparative, ty_equative, ty_reciprocal, ty_definite_like, ty_subordinator, ty_subordinate_first, ty_subordinate_comma, ty_and, ty_conjunction, ty_serial_comma,
                             ty_conjunct_marks, ty_clause_comma, ty_comma, ty_sense, ty_closed]).
 ty_template_group('verbs and tenses', [ty_conjugation, ty_verb_in, ty_irregular_verb, ty_verb, ty_verb_list, ty_clause_mark, ty_adjective_list, ty_noun_list, ty_purpose_mark, ty_purpose_bare, ty_adverb_inside, ty_infinitive_after, ty_phrasal, ty_tense_form, ty_tense_like, ty_participle,
                                        ty_participle_like, ty_participle_ending, ty_participle_agrees,
@@ -1480,6 +1484,7 @@ ty_row_shape('ty_hyphen_word(L, Part).').
 ty_row_shape('ty_comparative(L, Adverb, Short, Endings).').
 ty_row_shape('ty_irregular_comparative(L, Adjective, Word).').
 ty_row_shape('ty_equative(L, Words, Prep).').
+ty_row_shape('ty_reciprocal(L, Words).').
 ty_row_shape('ty_subordinator(L, Kind, Words).').
 ty_row_shape('ty_subordinate_first(L).').
 ty_row_shape('ty_subordinate_comma(L).').
@@ -2298,6 +2303,7 @@ ty_read_one(L, Text, IR, Topics) :-
     ty_marks_fit(L, Mood, Open, Close),
     ty_surface_lower(Written, Lowered0),
     (   '$ty_hyph_made'(L), sub_atom(Text, _, 1, _, '-') -> ty_hyph_each(Lowered0, L, Lowered) ; Lowered = Lowered0 ),
+    \+ ty_recip_in(L, Lowered),
     (   ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)
     *-> true
     ;   ty_surface_kept(Written, Kept), Kept \== Lowered,
@@ -2332,8 +2338,24 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_float_chance(L, Lowered, I, K, Moved),
         ty_read_words(L, Text, Moved, Moved, Topics, Mood, IR1),
         ty_float_fits(L, Lowered, I, K, IR1)
+    *-> true
+    ;   ty_wnn_chance(L, Lowered, Ns),
+        ty_ingn_rows(L, Ns, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        \+ ty_ingn_stray(Ns, IR1)
     ),
     ty_ir_out(IR1, IR).
+
+%% A RECIPROCAL (since 1.147.0), the words of a ty_reciprocal(L, Words)
+%% row (English `each other'), is not read yet: a text that holds them is
+%% none, where its words would read as a noun phrase of `each' and the
+%% noun `other' (`The two sofas face each other.' np(other, sg, each, [])
+%% says every other thing). Each row is asked of a text only where its
+%% last word is there (memberchk/2, one step): walking the words cost the
+%% English round trips 0.2 % more inferences.
+ty_recip_in(L, Ws) :-
+    '$ty_recip_made'(L),
+    ty_reciprocal(L, Rs), last(Rs, K), memberchk(K, Ws),
+    append(_, T, Ws), append(Rs, _, T), !.
 
 %% THE FLOATING QUANTIFIER'S CHANCE (since 1.145.0), the ninth: where the
 %% words read nothing else, a predeterminer of a ty_floating(L, Kind) row
@@ -2411,13 +2433,72 @@ typology_ing_noun(L, N) :-
 ty_ingn_rows(L, Ns, G) :-
     setup_call_cleanup(forall(member(N, Ns), ty_ingn_add(L, N)), G, forall(member(N, Ns), ty_ingn_del(L, N))).
 
-ty_ingn_add(L, N) :- atom_concat(N, s, P), assertz(ty_noun(L, N, none, unknown, N, P)).
-ty_ingn_del(L, N) :- atom_concat(N, s, P), ignore(retract(ty_noun(L, N, none, unknown, N, P))).
+ty_ingn_add(L, N) :- ty_chance_plural(N, P), assertz(ty_noun(L, N, none, unknown, N, P)).
+ty_ingn_del(L, N) :- ty_chance_plural(N, P), ignore(retract(ty_noun(L, N, none, unknown, N, P))).
+
+%% A plural for a noun a chance gives: English's spelling (s, es after a
+%% sibilant, ies after a consonant and y), which no read of a singular asks.
+ty_chance_plural(N, P) :-
+    (   ( sub_atom(N, _, 1, 0, E), memberchk(E, [s, x, z]) ; sub_atom(N, _, 2, 0, E2), memberchk(E2, [ch, sh]) )
+    ->  atom_concat(N, es, P)
+    ;   sub_atom(N, B, 1, 0, y), B > 0, B1 is B - 1, sub_atom(N, B1, 1, _, C), \+ memberchk(C, [a, e, i, o, u])
+    ->  sub_atom(N, 0, B, _, St), atom_concat(St, ies, P)
+    ;   atom_concat(N, s, P)
+    ).
 
 %% An IR's nouns of such a word, writing.
 ty_ir_ingn(L, IR, Ns) :-
-    '$ty_ger_made'(L),
-    findall(N, ( ty_ir_np_head(IR, N), typology_ing_noun(L, N) ), Ns0), sort(Ns0, Ns), Ns \== [].
+    findall(N, ( ty_ir_np_head(IR, N), ty_chance_noun(L, N) ), Ns0), sort(Ns0, Ns), Ns \== [].
+
+ty_chance_noun(L, N) :-
+    (   '$ty_ger_made'(L), typology_ing_noun(L, N) -> true
+    ;   typology_wn_noun(L, N)
+    ).
+
+%% THE WORDNET NOUN'S CHANCE (since 1.147.0), the tenth: where the words
+%% read nothing else, a word of the language's ty_noun_list(L, chance,
+%% Base) nouns (English's lexicon/every_noun.txt, WordNet's) that no
+%% noun's row has, whose word is of no class but an adjective's or a
+%% verb's and no word of a tense's form (`Some have intimated ...': `have'
+%% is the perfect's), is a noun of its own word for the read alone, as a
+%% gerund noun is, where it stands
+%%   - after an article, a possessive or a possessor's word of a linking
+%%     suffix (`the evening's cool'), an adjective's word between them or
+%%     not, or a noun's word where it is no verb's (`His economics
+%%     textbook is in its tenth edition.'),
+%%   - before no noun's word, and no infinitive's mark before a verb's
+%%     word (`The British like to keep a stiff upper lip.').
+%% `A deep gash.' phrase(np(gash, sg, indef, [deep])), `Let him have his
+%% say.'. The writer writes such an IR the same way, and level 2 asks
+%% typology_wn_noun/2.
+ty_wnn_chance(L, Ws, Ns) :-
+    once(ty_noun_list(L, chance, _)),
+    findall(N, ty_wnn_at(L, Ws, N), Ns0), sort(Ns0, Ns), Ns \== [].
+
+ty_wnn_at(L, Ws, N) :-
+    append(_, [P, N|After], Ws), atom(N),
+    (   ty_ingn_det(L, P) -> true
+    ;   ty_wnn_possessor(L, P) -> true
+    ;   ty_word_class(L, adjective, P), append(_, [D, P, N|_], Ws), ty_ingn_det(L, D) -> true
+    ;   ty_word_class(L, noun, P), append(_, [D, P, N|_], Ws), ty_ingn_det(L, D),
+        \+ ty_word_class(L, verb, N)
+    ),
+    \+ ( After = [W|_], atom(W), ty_word_class(L, noun, W) ),
+    \+ ( After = [W, V|_], atom(W), atom(V), ty_infinitive_mark(L, [W]), ty_word_class(L, verb, V) ),
+    \+ ( ty_tense_form(L, _, _, _, Fs), memberchk(N, Fs) ),
+    typology_wn_noun(L, N).
+
+%% A possessor's word of a linking suffix (`the evening's cool', which the
+%% writer writes for phrase(of(np(evening, ...), np(cool, ...)))).
+ty_wnn_possessor(L, P) :-
+    atom(P), ty_linked(L, _, _, _, Suf), Suf \== '', atom_concat(B, Suf, P), B \== '', !.
+
+%% A noun of the language's chance list whose word no noun's row has and
+%% whose word is of no class but an adjective's or a verb's (since
+%% 1.147.0).
+typology_wn_noun(L, N) :-
+    atom(N), ty_noun_of(L, chance, N),
+    \+ ( ty_word_class(L, C, N), \+ memberchk(C, [adjective, verb]) ).
 
 ty_ir_np_head(T, N) :-
     compound(T),
@@ -5728,8 +5809,11 @@ ty_of_adjuncts(L, Js) -->
     ty_adjuncts(L, Js),
     { b_setval('$ty_of_ok', Old) }.
 
-%% An adjunct before the subject is an adposition phrase or an adverb.
+%% An adjunct before the subject is an adposition phrase or an adverb, and
+%% since 1.147.0 in the time's chance a noun phrase of time (`This time he
+%% succeeded.', `Every year she visits her aunt.').
 ty_front_item(L, pp(Prep, NP)) --> ty_pp(L, Prep, NP).
+ty_front_item(L, time(NP)) --> { '$ty_time_made'(L), nb_current('$ty_time', on) }, ty_np_phrase(L, NP, _), { ty_time_np(L, NP) }.
 ty_front_item(L, adv(M)) --> [W], { ty_adverb(L, M, W) }, ty_meant(L, adverb(M), [W]).
 
 %% ---- a verb's complement --------------------------------------------------------
@@ -6188,6 +6272,12 @@ ty_adjunct_item(L, inf(V, O, Js)) -->
     ty_infinitive(L, V, O, Js),
     { ty_inf_not_noun(L, V, O, Js) }.
 
+%% The first words of a noun phrase of time (since 1.147.0, where a front
+%% adjunct may begin: `This time he succeeded.'): an article of all,
+%% every, each, this or that, and the adjectives last and next.
+ty_time_first(L, W) :- member(D, [all, every, each, this, that]), ty_article(L, D, _, _, W), atom(W).
+ty_time_first(L, W) :- member(A, [last, next]), once(ty_adjective(L, A, _, _, W)).
+
 ty_time_np(L, NP) :-
     nonvar(NP),
     (   NP = all(NP1) -> nonvar(NP1), NP1 = np(N, sg, D, []), memberchk(D, [this, that])
@@ -6362,6 +6452,9 @@ ty_np_phrase(L, R, F) --> { ty_rel_slot(R) }, ty_rel(L, none, R, F).
 ty_np_phrase(L, P0, F) --> { ty_poss_tail_slot(L, P0, P, T) }, ty_poss(L, P, F), ty_pp_tail(L, T, P).
 ty_np_phrase(L, Nm, F) --> ty_name_here, { ty_name_slot(Nm) }, ty_name_words(L, Nm, F).
 ty_np_phrase(L, Qp, F) --> ty_qp_here, { ty_qp_slot(Qp) }, ty_qp_words(L, Qp, F), { Qp \= qp(those, _) }.
+ty_np_phrase(L, rel(qp(Q, K), copula(present, pos, gap, adj(As))), F) -->
+    ty_qp_here, ty_qp_words(L, qp(Q, K), F), { Q \== those },
+    ty_predicate_in(L, adj(As), _).
 %% A group after an adposition (since 1.129.0: `for the poor and disabled').
 ty_np_phrase(L, group(A), F) --> { ty_group_gate(A) }, ty_group_words(L, A, F, yes).
 %% A reflexive pronoun after an adposition (since 1.126.0: `in itself', `for
@@ -6743,6 +6836,17 @@ ty_name_here(S, S) :-
 
 ty_qp_slot(X) :- var(X), !, X = qp(_, _).
 ty_qp_slot(qp(_, _)).
+
+%% A quantifier pronoun's slot, or since 1.147.0 the relative clause of
+%% its adjectives (ty_role//4), and the pronoun's own.
+ty_qp_slot_adj(X, Q) :- var(X), !, Q = qp(_, _).
+ty_qp_slot_adj(qp(A, B), qp(A, B)).
+ty_qp_slot_adj(rel(Q, copula(present, pos, gap, adj(_))), Q) :- Q = qp(_, _).
+
+ty_qp_tail(_, Qp, Qp) --> [].
+ty_qp_tail(L, rel(Q, copula(present, pos, gap, adj(As))), Q) -->
+    { Q = qp(Qn, K), '$ty_qp_adj'(L, Qn, K) },
+    ty_predicate_in(L, adj(As), _).
 
 ty_qp_role(L, Role, Qp, F) -->
     { ty_role_case(L, Role) },
@@ -7334,6 +7438,8 @@ ty_predicate_kind(of(_, _), np).
 ty_predicate_kind(W, np) :- nonvar(W), W = such(_).
 ty_predicate_kind(W, np) :- nonvar(W), W = np_pp(_, _).
 ty_predicate_kind(W, np) :- nonvar(W), W = adv(_, _).
+%% A part (since 1.147.0: `He is one of the boys.').
+ty_predicate_kind(W, np) :- nonvar(W), W = part(_, _).
 
 %% The kind a copula's words are read for: a predicate's, and reading, such
 %% last, only in a language with a ty_predeterminer(L, such, Words) row (a
@@ -7347,6 +7453,12 @@ ty_copula_kind(L, Pred, np) :- var(Pred), '$ty_noun_pp'(L), nb_current('$ty_adp'
 %% An adverb before a noun phrase (since 1.144.0), reading, last, only in a
 %% text with an adverb's word.
 ty_copula_kind(_, Pred, np) :- var(Pred), \+ nb_current('$ty_padv', f(no)), Pred = adv(_, _).
+%% A part (since 1.147.0), reading, last, only where a part's first word is
+%% among the words.
+ty_copula_kind(L, Pred, np) :-
+    var(Pred), '$ty_part_made'(L), nb_current('$ty_words', Ws),
+    once(( member(W, Ws), atom(W), '$ty_partw'(W, L, _) )),
+    Pred = part(_, _).
 ty_predicate_kind(pp(_, _), pp).
 ty_predicate_kind(W, K) :- nonvar(W), W = wh(M), ty_wh_kind(M, K).
 
@@ -7490,6 +7602,17 @@ ty_predicate_in(L, such(NP), []) -->
     ty_predicate_in(L, NP, []),
     { ty_such_np(NP) }.
 ty_predicate_in(L, R, []) --> { ty_rel_slot(R) }, ty_rel(L, none, R, _).
+%% A PART AS A COPULA'S PREDICATE (since 1.147.0), part(Q, NP): `The family is
+%% one of the great stabilizing elements in society.'; reading, a kind of
+%% its own (ty_copula_kind/3) where a part's words stand ahead.
+ty_predicate_in(L, part(Q, NP), []) -->
+    { '$ty_part_made'(L) },
+    ty_here(S0),
+    { ty_part_ahead(L, Q, S0) },
+    ty_part_of(L, Q, NP, _).
+ty_predicate_in(L, rel(qp(Q, K), copula(present, pos, gap, adj(As))), []) -->
+    ty_qp_here, ty_qp_words(L, qp(Q, K), _), { Q \== those },
+    ty_predicate_in(L, adj(As), _).
 ty_predicate_in(L, P, []) --> { ty_poss_slot(P) }, ty_poss(L, P, _).
 ty_predicate_in(L, pp(Prep, NP), []) --> ty_here(S0), { ty_of_first(L, Prep, S0) }, ty_pp(L, Prep, NP).
 ty_predicate_in(L, W, []) --> { nonvar(W), W = wh(M) }, ty_wh_words(L, M).
@@ -8025,6 +8148,8 @@ ty_verb_row(L, V, T, N, P, Words) :-
 :- dynamic('$ty_cmd_made'/1).
 %% A language with a time list (since 1.140.0).
 :- dynamic('$ty_time_made'/1).
+:- dynamic('$ty_qp_adj'/3).
+:- dynamic('$ty_recip_made'/1).
 :- dynamic('$ty_cmdv'/2).
 %% The first words of a language's infinitives (since 1.97.0): its
 %% ty_verb/6 rows of the tense infinitive, its ty_tense_form/5 row's first
@@ -8135,6 +8260,8 @@ ty_vfirst_make(L) :-
     retractall('$ty_ger_made'(L)),
     retractall('$ty_cmd_made'(L)),
     retractall('$ty_time_made'(L)),
+    retractall('$ty_qp_adj'(L, _, _)),
+    retractall('$ty_recip_made'(L)),
     forall(retract('$ty_cmdv'(_, L)), true),
     retractall('$ty_vinf'(_, L)),
     retractall('$ty_pass_made'(L)),
@@ -8237,6 +8364,9 @@ ty_vfirst_make(L) :-
            assertz('$ty_cmdv'(CV, L))),
     ( once('$ty_cmdv'(_, L)) -> assertz('$ty_cmd_made'(L)) ; true ),
     ( once(ty_noun_list(L, time, _)) -> assertz('$ty_time_made'(L)) ; true ),
+    ( once(ty_reciprocal(L, _)) -> assertz('$ty_recip_made'(L)) ; true ),
+    forall(( ty_quantifier_pronoun(L, Q, K, [W|_]), \+ ty_word_class(L, article, W), \+ '$ty_qp_adj'(L, Q, K) ),
+           assertz('$ty_qp_adj'(L, Q, K))),
     findall(F, ( ty_tense_pattern(L, T, _, _, [I|_], _),
                  (   atom(I), nonvar(T), T = pass(_) -> F = pass(I)
                  ;   atom(I), nonvar(T), T = prog(_) -> F = prog(I)
@@ -8399,12 +8529,21 @@ ty_role(L, Role, Nm, Features) -->
     ty_name_role(L, Role, Nm, Features).
 
 %% A quantifier pronoun in its role (since 1.63.0), between the role's
-%% marks (Spanish `ve a alguien').
+%% marks (Spanish `ve a alguien'). A QUANTIFIER PRONOUN WITH ADJECTIVES
+%% AFTER IT (since 1.147.0) is the relative clause of a copula they would
+%% say, rel(Qp, copula(present, pos, gap, adj(As))): `Everyone involved in
+%% the bribery case has been identified.', `This weight of evidence is
+%% something mystical and unanalyzable.'; in the same clause, after the
+%% pronoun's words (ty_qp_tail//3), of a pronoun whose first word is no
+%% article's ('$ty_qp_adj'/3, made at load: German's `das' is both): a
+%% clause of its own cost every role the German round trips read 1.6 %
+%% more inferences.
 ty_role(L, Role, Qp, Features) -->
     ty_qp_here,
-    { ty_qp_slot(Qp) },
-    ty_qp_role(L, Role, Qp, Features),
-    { Qp \= qp(those, _) }.
+    { ty_qp_slot_adj(Qp, Qp1) },
+    ty_qp_role(L, Role, Qp1, Features),
+    { Qp1 \= qp(those, _) },
+    ty_qp_tail(L, Qp, Qp1).
 %% An adjective as a group, a subject (since 1.127.0), its words alone: the
 %% row is English's, whose roles take no marks (a language whose roles do
 %% has no row yet).
@@ -9278,7 +9417,8 @@ ty_feats_make(L) :-
            ( '$ty_ppw'(L, W1, Ws1) -> true ; assertz('$ty_ppw'(L, W1, Ws1)) )),
     retractall('$ty_jfirst'(L, _, _)),
     (   ty_adjunct_front(L, Kj)
-    ->  forall(( ty_adverb(L, _, W2) ; ty_adposition(L, _, [W2|_]) ; ty_contraction(L, _, W2) ),
+    ->  forall(( ty_adverb(L, _, W2) ; ty_adposition(L, _, [W2|_]) ; ty_contraction(L, _, W2)
+               ;   once(ty_noun_list(L, time, _)), ty_time_first(L, W2) ),
                ( '$ty_jfirst'(L, W2, _) -> true ; assertz('$ty_jfirst'(L, W2, Kj)) ))
     ;   true
     ),

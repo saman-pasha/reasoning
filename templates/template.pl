@@ -253,6 +253,13 @@ ty_capital_nouns(xx).
 %% ty_equative(xx, Words, Prep).
 %%   e.g. ty_equative(english, [as], as).
 
+%%     ty_reciprocal(L, Words)         the words of a reciprocal pronoun,
+%%                                     which no text reads yet: a text
+%%                                     that holds them is none (since
+%%                                     1.147.0: English `each other')
+%% ty_reciprocal(xx, Words).
+%%   e.g. ty_reciprocal(english, [each, other]).
+
 %%     ty_definite_like(L, Def, As)    the language writes the definiteness
 %%                                     Def as As, and never reads Def
 %%                                     (since 1.64.0: Persian writes mass

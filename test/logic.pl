@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 691),
-    ( R >= 681 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 681 right', VR, ok),
-    ( K >= 682 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 682 kept', VK, ok).
+    check('the second measure: its sentences', N, 701),
+    ( R >= 691 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 691 right', VR, ok),
+    ( K >= 692 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 692 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1293,7 +1293,35 @@ adverbs_and_articles :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back1) )),
     ( logic_translate(english, cocolog, 'Close the door if it rains.', C2) -> true ; C2 = none ),
-    check('a command under if has no form yet', C2, none).
+    check('since 1.147.0 a command under if keeps its own pronoun', C2, 'imperative(is_close(you, the(door))) :-\n    rain(it).\n').
+
+%% 1.147.0: a WordNet noun, a noun phrase of time first, other and
+%% another, a part as a copula's predicate, a command's condition, a
+%% pronoun of the if clause that agrees.
+chance_nouns :-
+    section('a WordNet noun, a time first, other and another, a part as a predicate, a command under if'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'A deep gash.'-'gash(a(deep(gash))).\ndeep(a(deep(gash))).\n'-same,
+               'He had a fierce wrestle.'-'wrestle(a(fierce(wrestle))).\nfierce(a(fierce(wrestle))).\npast(have(he, a(fierce(wrestle)))).\n'-same,
+               'The cool of early morning.'-'cool(of(cool, early(morning))).\n'-same,
+               'His economics textbook is in its tenth edition.'-'in(of(nn(economics, textbook), he), of(tenth(edition), it)).\n'-same,
+               'This time he succeeded.'-'past(at_time(succeed(he), this(time))).\n'-'He succeeded this time.',
+               'He saw others.'-'other(a(pl(other))).\npast(see(he, a(pl(other)))).\n'-same,
+               'A true virus cannot spread to another computer without human assistance.'-'virus(a(true(virus))).\ntrue(a(true(virus))).\ncomputer(a(another(computer))).\nanother(a(another(computer))).\nis_not(can(without(to(spread(a(true(virus))), a(another(computer))), human(assistance)))).\n'-same,
+               'This weight of evidence is something mystical and unanalyzable.'-'mystical(this(of(weight, evidence))).\nunanalyzable(this(of(weight, evidence))).\n'-'This weight of evidence is mystical. This weight of evidence is unanalyzable.',
+               'A limousine is one of the fringe benefits of the job.'-'one_of(A, of(pl(fringe(benefit)), the(job))) :-\n    limousine(A).\n'-'Every limousine is one of the job\'s fringe benefits.',
+               'Close the door if he sleeps.'-'imperative(is_close(you, the(door))) :-\n    is_sleep(he).\n'-same,
+               'If she sings, he sleeps.'-'is_sleep(he) :-\n    sing(she).\n'-'He sleeps if she sings.',
+               'If he is hungry, he eats.'-'eat(he) :-\n    hungry(he).\n'-'He eats if he is hungry.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(english, cocolog, 'The two sofas face each other.', C2) -> true ; C2 = none ),
+    check('a reciprocal has no form yet', C2, none).
 
 copula_tails :-
     section('a copula noun phrase with an adposition phrase, a gerund noun, a particle verb passive'),

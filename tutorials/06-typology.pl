@@ -201,6 +201,7 @@ main :-
     clause_objects,
     parts_and_equals,
     adverbs_and_articles,
+    chance_nouns,
     format("~ndone~n", []).
 
 
@@ -1695,6 +1696,27 @@ adverbs_and_articles :-
     once(typology_read(english, 'Refill my glass, please.', IR4)),
     typology_write(english, IR4, W4),
     must('please after a comma, written at the end', W4, 'Refill my glass please.').
+
+%% 112. A WORDNET NOUN, A NOUN PHRASE OF TIME FIRST, A PRONOUN WITH
+%% ADJECTIVES, A RECIPROCAL (1.147.0). Where the words read nothing else,
+%% a word of the ty_noun_list(L, chance, Base) nouns that no noun's row has
+%% is a noun after an article for that read alone (`A deep gash.'); a noun
+%% phrase of time may stand first (`This time he succeeded.'); a
+%% quantifier pronoun takes adjectives after it, the relative clause of a
+%% copula they would say; a ty_reciprocal/2 row's words are not read yet,
+%% so a text that holds them is none.
+chance_nouns :-
+    typology_load(english),
+    once(typology_read(english, 'A deep gash.', IR1)),
+    must('a WordNet noun after an article', IR1, phrase(np(gash, sg, indef, [deep]))),
+    once(typology_read(english, 'This time he succeeded.', IR2)),
+    typology_write(english, IR2, W2),
+    must('a noun phrase of time first, written last', W2, 'He succeeded this time.'),
+    once(typology_read(english, 'He saw something strange.', IR3)),
+    must('something with an adjective', IR3,
+         clause(see, past, pos, pron(3, sg, m), rel(qp(some, thing), copula(present, pos, gap, adj([strange]))))),
+    ( typology_read(english, 'The two sofas face each other.', _) -> R4 = read ; R4 = none ),
+    must('a reciprocal is not read yet', R4, none).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

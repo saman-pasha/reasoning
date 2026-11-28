@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -1951,7 +1951,7 @@ phrases :-
                'The portals of the cathedral.'-[phrase(of(np(cathedral, sg, def, []), np(portal, pl, def, [])))],
                'The dog sleeps.'-[clause(sleep, present, pos, np(dog, sg, def, []), none)],
                'Vital signs.'-[phrase(np(sign, pl, indef, [vital])), clause(sign, present, pos, name('Vital'), none)],
-               'This time he succeeded.'-[],
+               'This time he succeeded.'-[clause(succeed, past, pos, pron(3, sg, m), none, [time(np(time, sg, this, []))])],
                'A heavy coat?'-[],
                'Which dog.'-[] ]),
            ( findall(R, typology_read(english, T, R), Rs),
@@ -2915,11 +2915,14 @@ do_and_bare :-
     ( once(typology_read(english, 'Yes, he does.', R2)) -> true ; R2 = none ),
     ( R2 = answer(pos, pos, echo(clause(V2, present, pos, pron(3, sg, m), none))), var(V2) -> A2 = yes ; A2 = R2 ),
     check('Yes, he does. stays an answer, do with no object no clause', A2, yes),
-    forall(member(T3, ['He does.', 'The goalie made a brilliant save.', 'Puzzled that she left without saying goodbye.',
+    forall(member(T3, ['He does.', 'Puzzled that she left without saying goodbye.',
                        'He fell short of our expectations.']),
            ( ( once(typology_read(english, T3, R3)) -> true ; R3 = none ),
              atomic_list_concat(['no reading: ', T3], Label3),
-             check(Label3, R3, none) )).
+             check(Label3, R3, none) )),
+    %% since 1.147.0 `save' is a noun of the WordNet noun's chance
+    ( once(typology_read(english, 'The goalie made a brilliant save.', R4)) -> true ; R4 = none ),
+    check('a WordNet noun after an adjective', R4, clause(make, past, pos, np(goalie, sg, def, []), np(save, sg, indef, [brilliant]))).
 
 %% 1.143.0: a copula's noun phrase with an adposition phrase after it, a
 %% verb's form in -ing as a noun (the eighth chance), the passive of a
@@ -3053,6 +3056,45 @@ adverbs_and_articles :-
     check('a few before a noun alone', R4, none),
     ( once(typology_read(english, 'Those sleep.', R5)) -> true ; R5 = none ),
     check('those alone is no subject', R5, none).
+
+%% 1.147.0: the WordNet noun's chance, a noun phrase of time first, other
+%% and another, a quantifier pronoun with adjectives, a part as a copula's
+%% predicate, a reciprocal that no text reads.
+chance_nouns :-
+    section('a WordNet noun, a time first, other and another, something with adjectives, a part as a predicate'),
+    forall(member(T-Want-Back, [
+               'A deep gash.'-phrase(np(gash, sg, indef, [deep]))-same,
+               'He had a fierce wrestle.'-clause(have, past, pos, pron(3, sg, m), np(wrestle, sg, indef, [fierce]))-same,
+               'The cool of early morning.'-phrase(of(np(morning, sg, mass, [early]), np(cool, sg, def, [])))-same,
+               'Let him have his say.'-clause(let, imperative, pos, pron(2, sg, _), clause(have, infinitive, pos, pron(3, sg, m), of(pron(3, sg, m), np(say, sg, def, []))))-same,
+               'His economics textbook is in its tenth edition.'-copula(present, pos, of(pron(3, sg, m), np(textbook, sg, def, [n(economics)])), pp(in, of(pron(3, sg, n), np(edition, sg, def, [tenth]))))-same,
+               'This time he succeeded.'-clause(succeed, past, pos, pron(3, sg, m), none, [time(np(time, sg, this, []))])-'He succeeded this time.',
+               'Every year she visits her aunt.'-clause(visit, present, pos, pron(3, sg, f), of(pron(3, sg, f), np(aunt, sg, def, [])), [time(np(year, sg, every, []))])-'She visits her aunt every year.',
+               'He saw others.'-clause(see, past, pos, pron(3, sg, m), np(other, pl, indef, []))-same,
+               'A true virus cannot spread to another computer without human assistance.'-clause(spread, modal(can), neg, np(virus, sg, indef, [true]), none, [pp(to, np(computer, sg, another, [])), pp(without, np(assistance, sg, mass, [human]))])-same,
+               'Everyone involved in the bribery case has been identified.'-copula(perfect, pos, rel(qp(every, person), copula(present, pos, gap, adj([ap(involved, pp(in, np(case, sg, def, [n(bribery)])))]))), adj([identified]))-same,
+               'This weight of evidence is something mystical and unanalyzable.'-copula(present, pos, of(np(evidence, sg, mass, []), np(weight, sg, this, [])), rel(qp(some, thing), copula(present, pos, gap, adj([mystical, unanalyzable]))))-'This weight of evidence is something that is mystical and unanalyzable.',
+               'A limousine is one of the fringe benefits of the job.'-copula(present, pos, np(limousine, sg, indef, []), part(one, of(np(job, sg, def, []), np(benefit, pl, def, [fringe]))))-'A limousine is one of the job\'s fringe benefits.' ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( typology_wn_noun(english, gash) -> A1 = yes ; A1 = no ),
+    check('gash is a WordNet noun of the chance', A1, yes),
+    ( once(typology:ty_noun(english, gash, _, _, _, _)) -> A2 = left ; A2 = none ),
+    check('the chance leaves no row behind', A2, none),
+    ( typology_wn_noun(english, the) -> A3 = yes ; A3 = no ),
+    check('a word of grammar is no WordNet noun of the chance', A3, no),
+    ( once(typology_read(english, 'The two sofas face each other.', R4)) -> true ; R4 = none ),
+    check('a reciprocal is not read yet', R4, none),
+    ( once(typology_read(english, 'The British like to keep a stiff upper lip.', R5)) -> true ; R5 = none ),
+    check('no chance noun before an infinitive', R5, none),
+    ( once(typology_read(english, 'He saw something strange.', R6)) -> true ; R6 = none ),
+    check('something with an adjective as an object', R6, clause(see, past, pos, pron(3, sg, m), rel(qp(some, thing), copula(present, pos, gap, adj([strange]))))).
 
 t_has_ger(T) :-
     compound(T),
@@ -3779,8 +3821,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6711 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 711 sentences read at 1.146.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6773 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 773 sentences read at 1.147.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

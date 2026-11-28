@@ -105,6 +105,9 @@ ty_noun(english, foot, none, inanimate, foot, feet).
 ty_noun(english, tooth, none, inanimate, tooth, teeth).
 ty_noun(english, goose, none, animate, goose, geese).
 ty_noun(english, ox, none, animate, ox, oxen).
+%% `other' a person, its plural `others' (since 1.147.0: `He shared his
+%% catch with the others.', `What others think is indifferent to him.').
+ty_noun(english, other, none, person, other, others).
 
 %% The words of grammar, which typology_import(english) never takes from
 %% lexicon/ as a noun, a verb, an adjective or an adverb: each is the
@@ -503,6 +506,9 @@ ty_article(english, few, any, pl, few).
 %% np(remark, pl, a_few, [])), an article of two words as French's `tous
 %% les' is.
 ty_article(english, a_few, any, pl, 'a few').
+%% `another' before a singular (since 1.147.0: `A virus cannot spread to
+%% another computer.' np(computer, sg, another, [])).
+ty_article(english, another, any, sg, another).
 %% `too many', `too much', `so many' and `so much' (since 1.146.0: `He
 %% missed too many rehearsals.' np(rehearsal, pl, too_many, [])).
 ty_article(english, too_many, any, pl, 'too many').
@@ -849,6 +855,10 @@ ty_noun_list(english, singular_first, [archives, biceps, bounds, brakes, breeche
 %% The nouns of time a noun phrase of which is an adjunct (since 1.140.0:
 %% `He painted all day.', `She topped her class every year.').
 ty_noun_list(english, time, [day, week, year, month, night, morning, evening, afternoon, hour, minute, weekend, summer, winter, spring, autumn, season, decade, century, time]).
+%% The nouns a read may take where it reads nothing else, a word no
+%% noun's row has after an article (since 1.147.0: `A deep gash.'):
+%% WordNet's every noun.
+ty_noun_list(english, chance, every_noun).
 %% The words before an infinitive of purpose (since 1.96.0: `in order to').
 ty_purpose_mark(english, [in, order]).
 %% and `so as to' (since 1.145.0: `Juggle an account so as to hide a
@@ -945,6 +955,11 @@ ty_irregular_comparative(english, far, farther).
 %% `as' before an adjective whose phrase of `as' says what it is equal to
 %% (since 1.145.0: `Her face was as hard as stone.').
 ty_equative(english, [as], as).
+%% The reciprocal pronouns, which no text reads yet (since 1.147.0: a
+%% text that holds one is none, where `each other' would read as a noun
+%% phrase of `each' and the noun `other').
+ty_reciprocal(english, [each, other]).
+ty_reciprocal(english, [one, another]).
 ty_adverb(english, quickly, quickly).
 ty_adverb(english, slowly, slowly).
 ty_adverb(english, today, today).

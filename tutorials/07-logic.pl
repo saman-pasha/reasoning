@@ -108,6 +108,7 @@ main :-
     clause_objects,
     parts_and_equals,
     adverbs_and_articles,
+    chance_nouns,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1004,6 +1005,24 @@ adverbs_and_articles :-
     must('a possessor in a possessed head', C3, 'heritage(of(of(heritage, the(world)), knowledge)).\n'),
     logic_translate(cocolog, english, C3, E3),
     must('and back', E3, 'The world\'s heritage of knowledge.').
+
+%% 79. A WORDNET NOUN, A PART AS A PREDICATE, A COMMAND UNDER IF (1.147.0).
+%% A noun the reader's chance gives is a noun's predicate as any noun is;
+%% `one of' after a copula is the part's predicate, one_of(X, Group); a
+%% command's condition keeps its own pronoun, and a pronoun of an if
+%% clause stands for the main subject only where it agrees with it.
+chance_nouns :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'A deep gash.', C1),
+    must('a WordNet noun', C1, 'gash(a(deep(gash))).\ndeep(a(deep(gash))).\n'),
+    logic_translate(english, cocolog, 'A limousine is one of the fringe benefits of the job.', C2),
+    must('a part as a predicate', C2, 'one_of(A, of(pl(fringe(benefit)), the(job))) :-\n    limousine(A).\n'),
+    logic_translate(english, cocolog, 'Close the door if he sleeps.', C3),
+    must('a command under if', C3, 'imperative(is_close(you, the(door))) :-\n    is_sleep(he).\n'),
+    logic_translate(english, cocolog, 'If she sings, he sleeps.', C4),
+    must('a pronoun that does not agree keeps its own', C4, 'is_sleep(he) :-\n    sing(she).\n'),
+    logic_translate(cocolog, english, C4, E4),
+    must('and back', E4, 'He sleeps if she sings.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

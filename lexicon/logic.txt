@@ -728,3 +728,14 @@ The king's love of music is famous.	famous(of(of(love, the(king)), music)).
 She could no longer hear the music.	could(no_longer(hear(she, the(music)))).
 Close the window, please.	imperative(please(close(you, the(window)))).
 He ate too many apples.	apple(a(pl(too_many(apple)))). too_many(a(pl(too_many(apple)))). past(eat(he, a(pl(too_many(apple))))).
+# a WordNet noun; a noun phrase of time first; other and another; a part as a predicate; a command under if; a pronoun of the if clause that agrees (1.147.0)
+A sharp gash.	gash(a(sharp(gash))). sharp(a(sharp(gash))).
+She had a long wrestle.	wrestle(a(long(wrestle))). long(a(long(wrestle))). past(have(she, a(long(wrestle)))).
+The cool of the evening.	cool(of(cool, the(evening))).
+Her biology textbook is on the table.	on(of(nn(biology, textbook), she), the(table)).
+This time she won.	past(at_time(win(she), this(time))).
+They saw others.	other(a(pl(other))). past(see(they, a(pl(other)))).
+He moved to another city.	city(a(another(city))). another(a(another(city))). past(to(move(he), a(another(city)))).
+A rose is one of the flowers of the garden.	one_of(X, of(pl(flower), the(garden))) :- rose(X).
+Open the window if he sleeps.	imperative(open(you, the(window))) :- is_sleep(he).
+If she laughs, he smiles.	smile(he) :- laugh(she).

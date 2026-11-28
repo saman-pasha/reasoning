@@ -147,7 +147,7 @@
 %%
 %% SO (since 1.146.0) joins two clauses as `before' does, so(A, B), a
 %% command among them (`Treat the water so it can be drunk.'); `if' and
-%% `when' under a command have no form yet. `THOSE WHO' is everyone the
+%% `when' under a command have a form since 1.147.0. `THOSE WHO' is everyone the
 %% relative clause says, a rule (`He forgave those who had harmed him.'
 %% past(forgive(he, X)) :- pluperfect(harm(X, he))). ADJECTIVES JOINED BY
 %% `OR' are one predicate named by their words and `_or_' (`His hair was
@@ -156,6 +156,20 @@
 %% the outer one (`The world's heritage of knowledge.' of(of(heritage,
 %% the(world)), knowledge)). `A FEW' and `TOO MANY' are a count's modifier
 %% as `many' is. All but `those who', and back.
+%%
+%% A WORDNET NOUN (since 1.147.0), a word the reader's tenth chance gives
+%% as a noun (typology_wn_noun/2), is a noun's predicate as a gerund noun
+%% is (`A deep gash.' gash(a(deep(gash))), deep(a(deep(gash)))), and
+%% a predicate's class said back only where its word has no verb's meaning
+%% (`The bullet pinged.' ping(the(bullet)) stays a verb's). A PART AS
+%% A COPULA'S PREDICATE is one_of(X, Group) (`A limousine is one of the
+%% fringe benefits of the job.' one_of(X, of(pl(fringe(benefit)),
+%% the(job))) :- limousine(X)). A COMMAND UNDER `IF' OR `WHEN' keeps its
+%% condition's own pronoun (`Close the door if it rains.'
+%% imperative(is_close(you, the(door))) :- rain(it)), and a pronoun subject
+%% of an if clause stands for the main subject only where it agrees with
+%% it (`If she sings, he sleeps.' is_sleep(he) :- sing(she)). All, and
+%% back.
 %%
 %% NO, EVERY, ANY AND SOME (since 1.139.0): `no' is `every' and the clause
 %% denied (`No dog barks.' is_not(bark(X)) :- dog(X)); `any' is `every'; a
@@ -524,7 +538,7 @@ lg_active(X, X).
 lg_count_det(D) :-
     memberchk(D, [one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
                   twenty, thirty, forty, fifty, hundred, thousand, many, much, few, most, both, a_few,
-                  too_many, too_much, so_many, so_much]).
+                  too_many, too_much, so_many, so_much, another]).
 
 lg_count_back(np(N, Num, indef, [such|As]), such(np(N, Num, indef, As))) :- !.
 lg_count_back(np(N, Num, indef, [D|As]), np(N, Num, D, As)) :- atom(D), lg_back_det(D), !.
@@ -569,11 +583,6 @@ lg_statement(C, Items) :-
 lg_statement(C, Items) :-
     lg_joined(C, Cs), !,
     lg_statements(Cs, Items).
-%% A command's condition (since 1.146.0: `Close the door if it rains.') has
-%% no form yet: a pronoun in it would be the command's subject.
-lg_statement(sub(K, Main, _), _) :-
-    memberchk(K, [if, when]), lg_clause_tense(Main, T), T == imperative, !,
-    lg_no(subordinate(command)).
 lg_statement(sub(K, Main, Cond), Items) :- !,
     (   K == if -> lg_conditional(Main, Cond, Items)
     ;   K == when, lg_clause_tense(Main, present), lg_clause_tense(Cond, present)
@@ -874,7 +883,14 @@ lg_pron_kind(sg, G, M) :-
 %% IF: the conditional's conclusions are its main clause's atoms; its
 %% conditions the main subject's own (person(X)), then the if clause's
 %% atoms and their conditions. A pronoun subject of the if clause stands
-%% for the main clause's subject; something and someone are the variable.
+%% for the main clause's subject where that subject is of the third person,
+%% and since 1.147.0 where a pronoun subject agrees with it (`If it rains,
+%% he sleeps.' is_sleep(he) :- rain(it): through 1.146.0 rain(he));
+%% something and someone are the variable. A COMMAND'S CONDITION (since
+%% 1.147.0: `Close the door if it rains.' imperative(is_close(you,
+%% the(door))) :- rain(it)) keeps its own pronoun: through 1.146.0 `it' was
+%% the command's subject, rain(you), and the command under `if' or `when'
+%% had no form.
 lg_conditional(Main, Cond, Items) :-
     lg_parts(Main, S, Pred),
     lg_entity(S, ent(T, Conds, _), SMs),
@@ -883,7 +899,9 @@ lg_conditional(Main, Cond, Items) :-
     append(Atoms0, SObjs, Atoms),
     ( lg_has_obj(Atoms) -> lg_no(object(generic)) ; true ),
     lg_parts(Cond, S2, Pred2),
-    (   nonvar(S2), S2 = pron(3, _, _) -> T2 = T, Conds2 = [], SMs2 = []
+    (   nonvar(S2), S2 = pron(3, _, _), \+ ( nonvar(S), S = pron(PS, _, _), PS \== 3 ),
+        \+ ( nonvar(S), S = pron(3, _, _), \+ lg_pron_agrees(S2, S) )
+    ->  T2 = T, Conds2 = [], SMs2 = []
     ;   lg_entity(S2, ent(T2, Conds2, Q2), SMs2), ( Q2 == const -> true ; lg_no(determiner(Q2)) )
     ),
     lg_atoms(Cond, T2, Pred2, Atoms21),
@@ -1077,10 +1095,12 @@ lg_atoms_(C0, T, np_pp(H, pp(P, X)), Atoms) :-
 %% enjoy(he, of(comfort, he)); of a constant each in its own tense, of a
 %% rule's variable only in the present (`An integer is a number that is
 %% not a fraction.' number(X) :- integer(X), is_not(fraction(X)) :-
-%% integer(X)).
+%% integer(X)). A head of `some' says nothing of the subject (since 1.147.0:
+%% `It is something mystical.' mystical(it), `It is something that he saw.'
+%% past(see(he, it))).
 lg_atoms_(C0, T, rel(NP, Cl), Atoms) :-
     C0 = copula(Tn, Pol, _, _), nonvar(NP), !,
-    lg_atoms_(C0, T, NP, Atoms1),
+    ( NP = qp(some, _) -> Atoms1 = [] ; lg_atoms_(C0, T, NP, Atoms1) ),
     ( Atoms1 = [pred(same, [_, G])|_] -> true ; G = T ),
     lg_rel_atoms(Cl, G, RAs),
     lg_split_objs(RAs, RPlain, RObjs),
@@ -1106,6 +1126,12 @@ lg_atoms_(copula(_, _, _, _), T, np(N, _, D, As0), Atoms) :-
 %% the main source of his frustration.' main_source(of(pl(constant(complaint)),
 %% she), of(frustration, he)), `the most common type of glaucoma'
 %% most_common_type(X, glaucoma); back, the name taken apart.
+%% A PART AS A COPULA'S PREDICATE (since 1.147.0) is a predicate of two named
+%% as the part's constant is: `He is one of the boys.' one_of(he,
+%% the(pl(boy))).
+lg_atoms_(copula(_, _, _, _), T, part(Q, NP), [pred(F, [T, C])|Ms]) :-
+    atom(Q), lg_part_fun(Q, F), !,
+    lg_arg(part, NP, C, _, Ms).
 lg_atoms_(copula(_, _, _, _), T, of(P, NP), [pred(N, [T, Pc])|Ms]) :-
     nonvar(NP), NP = np(N0, _, D, As), memberchk(D, [def, indef, mass]), !,
     lg_relation_name(N0, As, N),
@@ -2684,6 +2710,12 @@ lg_atom_ir(L, pred(P, [A, B]), How, copula(present, pos, S, adj([ap(adv(M, Adj),
     lg_eqv_meaning(P, M, Adj), !,
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, O).
+%% A part as a predicate (since 1.147.0): one_of(he, the(pl(boy))) is `He is
+%% one of the boys.'
+lg_atom_ir(L, pred(P, [A, B]), How, copula(present, pos, S, part(Q, O))) :-
+    atom(P), lg_part_fun(Q, P), !,
+    lg_arg_np(L, How, A, S),
+    lg_arg_np(L, How, B, O).
 lg_atom_ir(L, pred(P, [A]), How, IR) :-
     lg_arg_np(L, How, A, S),
     lg_unary_ir(L, P, S, IR).
@@ -3139,7 +3171,7 @@ lg_pron_np(they, pron(3, pl, _)).
 lg_np_of_term(L, pl(T), N, pl, As) :- !, lg_np_of_term(L, T, N, sg, As).
 lg_np_of_term(L, T, N, sg, As) :-
     lg_np_parts(T, N, As),
-    ( typology_meaning(L, noun, N) -> true ; typology_ing_noun(L, N) ),
+    ( typology_meaning(L, noun, N) -> true ; typology_ing_noun(L, N) -> true ; typology_wn_noun(L, N) ),
     forall(member(A, As), lg_np_item_ok(L, A)).
 
 %% With the individuals a group brings in (Cs), an adjective's adposition
@@ -3259,7 +3291,7 @@ lg_capital(W, C) :-
 lg_class_ok(L, P/A, C) :-
     (   lg_code_class(cocolog, P/A, _)
     ->  lg_code_class(cocolog, P/A, C)
-    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, typology_ing_noun(L, P) -> true ; C == adjective, lg_or_parts(P, _) )
+    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == adjective, lg_or_parts(P, _) )
     ;   memberchk(C, [verb, adposition, noun]),
         (   typology_meaning(L, C, P) -> true
         ;   C == verb, typology_command_verb(L, P)
