@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3172,6 +3172,43 @@ joined_possessors :-
     ( typology_part_adjective(english, broken) -> A3 = yes ; A3 = no ),
     check('an adjective\'s word is none', A3, no).
 
+grades_and_denials :-
+    section('a grade of a graded adjective, an adverb before a copula\'s adposition phrase, an adjective\'s word as an adverb, a phrase denied'),
+    forall(member(T-Want-Back, [
+               'She was rather indecently dressed.'-copula(past, pos, pron(3, sg, f), adj([adv(rather, adv(indecently, dressed))]))-same,
+               'This building is aesthetically very pleasing.'-copula(present, pos, np(building, sg, this, []), adj([adv(aesthetically, adv(very, pleasing))]))-same,
+               'They had a most twirlingly magnificent time.'-clause(have, past, pos, pron(3, pl, _), np(time, sg, indef, [adv(most, adv(twirlingly, magnificent))]))-same,
+               'She was madly in love.'-copula(past, pos, pron(3, sg, f), adv(madly, pp(in, np(love, sg, mass, []))))-same,
+               'He is always in the know.'-copula(present, pos, pron(3, sg, m), adv(always, pp(in, np(know, sg, def, []))))-same,
+               'They meet monthly.'-clause(meet, present, pos, pron(3, pl, _), none, [adv(monthly)])-same,
+               'He repeated her remarks verbatim.'-clause(repeat, past, pos, pron(3, sg, m), of(pron(3, sg, f), np(remark, pl, def, [])), [adv(verbatim)])-same,
+               'She stood there akimbo.'-clause(stand, past, pos, pron(3, sg, f), none, [adv(there), adv(akimbo)])-same,
+               'Not a blessed dime.'-phrase(not(np(dime, sg, indef, [blessed])))-same,
+               'Not the most salubrious campsite.'-phrase(not(np(campsite, sg, def, [adv(most, salubrious)])))-same,
+               'Not quite finished.'-phrase(not(adj([adv(quite, finished)])))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'As the wedding day drew near.', R1)) -> true ; R1 = none ),
+    check('an adposition\'s word is no adjective-adverb of the chance', R1, none),
+    ( once(typology_read(english, 'Not not a dime.', R2)) -> true ; R2 = none ),
+    check('a phrase is denied once', R2, none),
+    ( once(typology_read(english, 'He is small.', R3)) -> true ; R3 = none ),
+    check('an adjective\'s word that reads as one is no adverb', R3, copula(present, pos, pron(3, sg, m), adj([small]))),
+    ( once(typology:ty_adverb(english, _, monthly)) -> A1 = left ; A1 = none ),
+    check('the adjective-adverb\'s chance leaves no row behind', A1, none),
+    ( typology_chance_adverb(english, monthly) -> A2 = yes ; A2 = no ),
+    check('an adjective\'s word WordNet gives as an adverb is a chance adverb', A2, yes),
+    ( typology_chance_adverb(english, near) -> A3 = yes ; A3 = no ),
+    check('an adposition\'s word is none', A3, no),
+    ( typology_chance_adverb(english, very) -> A4 = yes ; A4 = no ),
+    check('an adverb\'s word is none', A4, no).
+
 t_has_ger(T) :-
     compound(T),
     (   T = ger(_, _, _) -> true ; T =.. [_|As], member(A, As), t_has_ger(A) ), !.
@@ -3897,8 +3934,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6824 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 824 sentences read at 1.149.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6861 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 861 sentences read at 1.150.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

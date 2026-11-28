@@ -155,7 +155,10 @@
 %%                                     unfinished'; since 1.145.0 last: one
 %%                                     that stands right before its noun
 %%                                     alone, after any other, `the very
-%%                                     image', a list)
+%%                                     image', a list; since 1.150.0
+%%                                     adverb: an adjective's word that is
+%%                                     an adverb too where the words read
+%%                                     nothing else, `They meet monthly.')
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -290,6 +293,11 @@
 %%                                     another (`form(T, N)': English `does
 %%                                     not' before the present plural, `see');
 %%                                     Tense and Number may be any
+%%     ty_phrase_negation(L, Words)    a phrase alone is denied by Words
+%%                                     before it (since 1.150.0: English
+%%                                     [not]; `Not a blessed dime.' is
+%%                                     phrase(not(np(dime, sg, indef,
+%%                                     [blessed]))))
 %%     ty_letters(L, Class, Letters)   a class of letters a pattern names
 %%                                     (vowel, consonant)
 %%     ty_before(L, Word, Patterns, Form, Join)
@@ -995,7 +1003,7 @@
                       typology_references/2, typology_reason_ir/2,
                       typology_coverage/4, typology_meaning/3, typology_plural/3,
                       typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2,
-                      typology_phrasal_chance/2, typology_part_adjective/2 ]).
+                      typology_phrasal_chance/2, typology_part_adjective/2, typology_chance_adverb/2 ]).
 
 :- use_module(library(reasoning/reason), [ reason_base/2 ]).
 
@@ -1011,7 +1019,7 @@
            ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
            ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
            ty_possessive_pronoun/4, ty_possessive_clitic/1, ty_pronoun/4,
-           ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1,
+           ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
            ty_answer_echo/3, ty_kind/2, ty_adjective_before/2, ty_pronoun_gender/2,
            ty_inversion/3, ty_wh_tonic/3,
            ty_tense_form/5, ty_participle/3, ty_participle_like/3, ty_existential/2,
@@ -1037,7 +1045,7 @@
                  ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
                  ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
                  ty_possessive_pronoun/4, ty_possessive_clitic/1, ty_pronoun/4,
-                 ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1,
+                 ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
                  ty_answer_echo/3, ty_adjective_before/2, ty_pronoun_gender/2,
                  ty_inversion/3, ty_wh_tonic/3,
                  ty_tense_form/5, ty_participle/3, ty_participle_like/3,
@@ -1343,7 +1351,7 @@ ty_template_group('verbs and tenses', [ty_conjugation, ty_verb_in, ty_irregular_
                                        ty_participle_like, ty_participle_ending, ty_participle_agrees,
                                        ty_verb_class, ty_class_tense_form, ty_verb_person, ty_copula, ty_existential,
                                        ty_split_place, ty_verb_last]).
-ty_template_group('the negation', [ty_negation, ty_negation_place, ty_copula_negation,
+ty_template_group('the negation', [ty_negation, ty_negation_place, ty_copula_negation, ty_phrase_negation,
                                    ty_negative_article, ty_negative_article_roles,
                                    ty_negative_article_keeps]).
 ty_template_group('forms chosen by sound, and contractions', [ty_ending, ty_letters, ty_before,
@@ -1448,6 +1456,7 @@ ty_row_shape('ty_contraction(L, Words, Word).').
 ty_row_shape('ty_short_form(L, Words, Word).').
 ty_row_shape('ty_existential(L, Words).').
 ty_row_shape('ty_negation(L, Tense, Number, Words, Form).').
+ty_row_shape('ty_phrase_negation(L, Words).').
 ty_row_shape('ty_ending(L, Feature, From, To).').
 ty_row_shape('ty_letters(L, Class, Letters).').
 ty_row_shape('ty_before(L, Word, Patterns, Form, Join).').
@@ -2366,6 +2375,10 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_cfront_chance(L, Written, Lowered, W, Written1, Lowered1),
         ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
         ty_cfront_grade(W, IR0, IR1)
+    *-> true
+    ;   ty_aadv_chance(L, Lowered, W),
+        ty_aadv_rows(L, W, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_aadv_used(W, IR1)
     ),
     ty_ir_out(IR1, IR).
 
@@ -2639,6 +2652,40 @@ ty_cfront_chance(L, [_|Written1], [W0|Lowered1], W, Written1, Lowered1) :-
 ty_cfront_grade(W, copula(T, pos, S, adj([A])), copula(T, pos, S, adj([adv(W, A)]))) :-
     atom(A), memberchk(T, [present, past]).
 
+%% THE ADJECTIVE-ADVERB'S CHANCE (since 1.150.0), the sixteenth: where the
+%% words read nothing else, the last word, an adjective's word that no
+%% adverb's row has and that the template's ty_adjective_list(L, adverb,
+%% Base) names (English: lexicon/every_adverb.txt, WordNet's adverbs, which
+%% the import keeps no row of where the word is an adjective's), is an
+%% adverb of its own word for the read alone (a ty_adverb/3 row): `He
+%% repeated her remarks verbatim.' clause(repeat, ..., [adv(verbatim)]),
+%% `They meet monthly.', `He pointed heavenward.'. The reading is kept only
+%% where it says adv(W). The writer writes such an IR the same way, and
+%% level 2 asks typology_chance_adverb/2.
+ty_aadv_chance(L, Ws, W) :-
+    last(Ws, W), atom(W),
+    typology_chance_adverb(L, W).
+
+typology_chance_adverb(L, W) :-
+    atom(W), ty_word_class(L, adjective, W), \+ ty_adverb(L, _, W),
+    \+ ty_word_class(L, adposition, W),
+    ty_adjective_of(L, adverb, W).
+
+ty_aadv_rows(L, W, G) :-
+    setup_call_cleanup(assertz(ty_adverb(L, W, W)), G, ignore(retract(ty_adverb(L, W, W)))).
+
+ty_aadv_used(W, T) :-
+    compound(T),
+    (   T = adv(X), X == W -> true
+    ;   T =.. [_|Args], member(A, Args), ty_aadv_used(W, A) -> true
+    ).
+
+ty_ir_aadv(L, T, W) :-
+    compound(T),
+    (   T = adv(W), atom(W), typology_chance_adverb(L, W) -> true
+    ;   T =.. [_|Args], member(A, Args), ty_ir_aadv(L, A, W) -> true
+    ).
+
 %% A verb's participle (in -ed or -en) or its form in -ing whose word is no
 %% adjective's and no noun's.
 typology_part_adjective(L, W) :-
@@ -2787,7 +2834,9 @@ ty_read_words(L, Text, Written, Surface0, Topics, Mood, IR1) :-
 %% AN ADJECTIVE THAT STANDS RIGHT BEFORE ITS NOUN (since 1.145.0, the
 %% template's ty_adjective_list(L, last, Words): English `very') is no
 %% adjective before another: `a very good man' is np(man, sg, indef,
-%% [adv(very, good)]), not [very, good]. Asked of the reading where the
+%% [adv(very, good)]), not [very, good], nor graded (since 1.150.0: `a
+%% rather very large dog' is adv(rather, adv(very, large)), not
+%% [adv(rather, very), large]). Asked of the reading where the
 %% words hold such a word: asked at each adjective read, the check cost
 %% Spanish's and Italian's round trips 1.15 % more inferences.
 ty_adj_last_fits(L, Words, IR) :-
@@ -2795,7 +2844,8 @@ ty_adj_last_fits(L, Words, IR) :-
 
 ty_adj_last_bad(L, T) :-
     compound(T),
-    (   T = np(_, _, _, As), is_list(As), append(_, [A, _|_], As), atom(A), '$ty_adj_last'(A, L)
+    (   T = np(_, _, _, As), is_list(As), append(_, [X, _|_], As),
+        ( atom(X) -> A = X ; nonvar(X), X = adv(_, A), atom(A) ), '$ty_adj_last'(A, L)
     ->  true
     ;   arg(_, T, X), ty_adj_last_bad(L, X)
     ).
@@ -3073,6 +3123,8 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ->  once(ty_adjname_on(ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_padj(L, IR, As)
     ->  once(ty_padj_rows(L, As, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_adjective_list(L, adverb, _), ty_ir_aadv(L, IR, AW)
+    ->  once(ty_aadv_rows(L, AW, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   '$ty_hyph_made'(L),
         nb_setval('$ty_hyph_new', no),
         ty_hyph_ir(L, IR),
@@ -4908,6 +4960,21 @@ ty_sentence(L, phrase(adj(As))) -->
     { ty_adj_first(L, S0), b_setval('$ty_phrase', yes) },
     ty_predicate_in(L, adj(As), _),
     { b_setval('$ty_phrase', no) }.
+
+%% A PHRASE ALONE DENIED (since 1.150.0): phrase(not(X)), the template's
+%% ty_phrase_negation(L, Words) before a phrase alone that is a noun phrase
+%% or an adjective phrase (`Not a blessed dime.', `Not a policeman in
+%% sight.', `Not the most salubrious campsite.', `Not quite finished.'),
+%% read after every other reading.
+ty_sentence(L, phrase(not(X))) -->
+    ty_here(S0),
+    { ty_phrase_negation(L, Ws), ( nonvar(S0) -> append(Ws, S1, S0), S1 = [W1|_], \+ memberchk(W1, Ws) ; true ) },
+    ty_tokens(Ws),
+    ty_sentence(L, phrase(X)),
+    { nonvar(X), ( X = adj(_) -> true ; ty_phrase_denied_np(X) ) }.
+
+ty_phrase_denied_np(np(_, _, _, _)).
+ty_phrase_denied_np(np_pp(_, _)).
 
 ty_adj_first(L, S0) :-
     (   var(S0) -> true
@@ -7730,7 +7797,9 @@ ty_predicate_kind(of(_, _), np).
 %% such (since 1.125.0) is a noun phrase's kind.
 ty_predicate_kind(W, np) :- nonvar(W), W = such(_).
 ty_predicate_kind(W, np) :- nonvar(W), W = np_pp(_, _).
-ty_predicate_kind(W, np) :- nonvar(W), W = adv(_, _).
+%% An adverb before a noun phrase (since 1.144.0), or since 1.150.0 before
+%% an adposition phrase, its phrase's kind.
+ty_predicate_kind(W, K) :- nonvar(W), W = adv(_, P), ( nonvar(P), P = pp(_, _) -> K = pp ; K = np ).
 %% A part (since 1.147.0: `He is one of the boys.').
 ty_predicate_kind(W, np) :- nonvar(W), W = part(_, _).
 
@@ -7746,6 +7815,12 @@ ty_copula_kind(L, Pred, np) :- var(Pred), '$ty_noun_pp'(L), nb_current('$ty_adp'
 %% An adverb before a noun phrase (since 1.144.0), reading, last, only in a
 %% text with an adverb's word.
 ty_copula_kind(_, Pred, np) :- var(Pred), \+ nb_current('$ty_padv', f(no)), Pred = adv(_, _).
+%% An adverb before an adposition phrase (since 1.150.0: `She was madly in
+%% love.' adv(madly, pp(in, np(love, sg, mass, []))), `He is always in the
+%% know.'), reading, last, only in a text with an adverb's word, in a
+%% language whose adverbs stand inside a clause (the flag yes, not only
+%% set), and an adposition's word.
+ty_copula_kind(_, Pred, pp) :- var(Pred), nb_current('$ty_padv', f(yes)), nb_current('$ty_adp', f([_|_])), Pred = adv(_, pp(_, _)).
 %% A part (since 1.147.0), reading, last, only where a part's first word is
 %% among the words.
 ty_copula_kind(L, Pred, np) :-
@@ -10701,7 +10776,7 @@ ty_cmp_maybe(L, W) :-
 ty_cmp_text_word(L, W) :-
     nb_current('$ty_cmp', on), once(ty_cmp_word(L, _, _, W)).
 
-ty_av_item(before, L, M, A, R, As, End, D) --> ty_av_word(L, M), ty_av_adj(L, A, R, As, End, D).
+ty_av_item(before, L, M, A, R, As, End, D) --> ty_av_word(L, M), ty_av_inner(L, A, R, As, End, D).
 ty_av_item(after, L, M, A, R, As, End, D) --> ty_av_adj(L, A, R, As, End, D), ty_av_word(L, M).
 
 %% The adverb's word is no adjective's and no verb's: `pretty good' and
@@ -10713,6 +10788,12 @@ ty_av_word(L, M) --> [W], { ty_adverb(L, M, W), ty_av_word_ok(L, W) }, ty_meant(
 %% A denial's word before an adjective in the denial's chance (since
 %% 1.148.0, ty_adjective_list(L, denial, Words)), its meaning its word.
 ty_av_word(L, W) --> { nb_current('$ty_deny', on) }, [W], { atom(W), ty_adjective_of(L, denial, W) }.
+
+%% A GRADED ADJECTIVE GRADED (since 1.150.0): adv(M1, adv(M2, A)), two
+%% adverbs before the adjective (`She was rather indecently dressed.',
+%% `This building is aesthetically very pleasing.'), the outer first.
+ty_av_inner(L, A, R, As, End, D) --> ty_av_adj(L, A, R, As, End, D).
+ty_av_inner(L, adv(M2, A2), R, As, End, D) --> ty_av_word(L, M2), ty_av_adj(L, A2, R, As, End, D).
 
 ty_av_word_ok(L, W) :-
     (   \+ ty_adjective(L, _, _, _, W) -> \+ ty_word_class(L, verb, W), \+ '$ty_padv'(W, L)

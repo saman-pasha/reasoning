@@ -445,7 +445,10 @@ ty_conjunct_marks(xx).
 %%                                     unfinished'; since 1.145.0 last: one
 %%                                     that stands right before its noun
 %%                                     alone, after any other, `the very
-%%                                     image', a list)
+%%                                     image', a list; since 1.150.0
+%%                                     adverb: an adjective's word that is
+%%                                     an adverb too where the words read
+%%                                     nothing else, `They meet monthly.')
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
 
@@ -664,6 +667,14 @@ ty_verb_last(xx, rel).
 %%                                     [nicht] before(p))
 %% ty_copula_negation(xx, Words, Place).
 %%   e.g. ty_copula_negation(german, [nicht], before(p)).
+
+%%     ty_phrase_negation(L, Words)    a phrase alone is denied by Words
+%%                                     before it (since 1.150.0: English
+%%                                     [not]; `Not a blessed dime.' is
+%%                                     phrase(not(np(dime, sg, indef,
+%%                                     [blessed]))))
+%% ty_phrase_negation(xx, Words).
+%%   e.g. ty_phrase_negation(english, [not]).
 
 %%     ty_negative_article(L, Gender, Number, Case, Word)
 %%                                     the article that says a negation

@@ -204,6 +204,7 @@ main :-
     chance_nouns,
     split_particles,
     joined_possessors,
+    grades_and_denials,
     format("~ndone~n", []).
 
 
@@ -1770,6 +1771,29 @@ joined_possessors :-
     once(typology_read(english, 'Fortunately the pain was mild.', IR5)),
     typology_write(english, IR5, W5),
     must('an adverb before a copula clause', W5, 'The pain was fortunately mild.').
+
+%% 115. A GRADE OF A GRADED ADJECTIVE, AN ADVERB BEFORE A COPULA'S
+%% ADPOSITION PHRASE, AN ADJECTIVE'S WORD AS AN ADVERB, A PHRASE DENIED
+%% (1.150.0). An adverb grades an adjective an adverb grades already
+%% (`rather indecently dressed', adv(rather, adv(indecently, dressed)));
+%% an adverb stands before a copula's adposition phrase as before its noun
+%% phrase (`She was madly in love.'); where the words read nothing else,
+%% the last word, an adjective's word that WordNet gives as an adverb too,
+%% is an adverb (`They meet monthly.'); and `not' before a phrase alone
+%% denies it (`Not a blessed dime.').
+grades_and_denials :-
+    typology_load(english),
+    once(typology_read(english, 'She was rather indecently dressed.', IR1)),
+    must('a grade of a graded adjective', IR1, copula(past, pos, pron(3, sg, f), adj([adv(rather, adv(indecently, dressed))]))),
+    once(typology_read(english, 'She was madly in love.', IR2)),
+    must('an adverb before a copula\'s adposition phrase', IR2, copula(past, pos, pron(3, sg, f), adv(madly, pp(in, np(love, sg, mass, []))))),
+    once(typology_read(english, 'He repeated her remarks verbatim.', IR3)),
+    IR3 = clause(_, _, _, _, _, Js3),
+    must('an adjective\'s word as an adverb', Js3, [adv(verbatim)]),
+    typology_write(english, IR3, W3),
+    must('and written', W3, 'He repeated her remarks verbatim.'),
+    once(typology_read(english, 'Not a blessed dime.', IR4)),
+    must('a phrase denied', IR4, phrase(not(np(dime, sg, indef, [blessed])))).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

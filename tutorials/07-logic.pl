@@ -111,6 +111,7 @@ main :-
     chance_nouns,
     quantified_possessors,
     joined_possessors,
+    grades_and_denials,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1065,6 +1066,30 @@ joined_possessors :-
     must('and back, a participle', E3, 'We live in a cybernated age.'),
     logic_translate(english, cocolog, 'His diligence won him quick promotions.', C4),
     must('win with two objects', C4, 'promotion(a(pl(quick(promotion)))).\nquick(a(pl(quick(promotion)))).\npast(win(of(diligence, he), he, a(pl(quick(promotion))))).\n').
+
+%% 82. A GRADE OF A GRADED ADJECTIVE, AN ADVERB BEFORE A COPULA'S
+%% ADPOSITION PHRASE, AN ADJECTIVE'S WORD AS AN ADVERB, A PHRASE DENIED
+%% (1.150.0). Each grade is its adverb's predicate round the adjective's
+%% (rather(indecently(dressed(she)))); an adverb before a copula's
+%% adposition phrase is its predicate round the adposition's
+%% (madly(in(she, love))); an adjective's word read as an adverb is an
+%% adverb's predicate, and back; a phrase denied is a denied existence of
+%% an indefinite (`Not a blessed dime.' is_not(exist(A)) :- dime(A),
+%% blessed(A)) and else is denied of something.
+grades_and_denials :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'She was rather indecently dressed.', C1),
+    must('a grade of a graded adjective', C1, 'past(rather(indecently(dressed(she)))).\n'),
+    logic_translate(english, cocolog, 'She was madly in love.', C2),
+    must('an adverb before a copula\'s adposition phrase', C2, 'past(madly(in(she, love))).\n'),
+    logic_translate(english, cocolog, 'They meet monthly.', C3),
+    must('an adjective\'s word as an adverb', C3, 'monthly(meet(they)).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'They meet monthly.'),
+    logic_translate(english, cocolog, 'Not a blessed dime.', C4),
+    must('a phrase denied', C4, 'is_not(exist(A)) :-\n    dime(A),\n    blessed(A).\n'),
+    logic_translate(cocolog, english, C4, E4),
+    must('and back, a denied existence', E4, 'No blessed dime exists.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

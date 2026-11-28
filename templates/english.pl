@@ -615,6 +615,9 @@ ty_negation(english, past, any, [did, not], form(present, pl)).
 ty_negation(english, present, sg, ['doesn''t'], form(present, pl)).
 ty_negation(english, present, pl, ['don''t'], form(present, pl)).
 ty_negation(english, past, any, ['didn''t'], form(present, pl)).
+%% A phrase alone denied (since 1.150.0): `Not a blessed dime.', `Not
+%% quite finished.'
+ty_phrase_negation(english, [not]).
 
 %% The future and the perfect: words before another form, for every verb
 %% (`will see', `will not see', `has seen', `have not seen'; `I have
@@ -856,6 +859,11 @@ ty_adjective_list(english, denial, [not]).
 %% good man' is no man very and good).
 ty_adjective(english, very, any, any, very).
 ty_adjective_list(english, last, [very]).
+%% An adjective's word that WordNet gives as an adverb too, an adverb last
+%% where the words read nothing else (since 1.150.0: `He repeated her
+%% remarks verbatim.', `They meet monthly.'): the import keeps no adverb
+%% row of a word that is an adjective's (`small' is no adverb).
+ty_adjective_list(english, adverb, every_adverb).
 %% The nouns an infinitive may follow, its subject the one the noun's act
 %% is of (since 1.96.0: `a bid to gain attention', `the right to vote');
 %% after them an infinitive is the noun's, never one of purpose. WordNet

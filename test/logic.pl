@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 721),
-    ( R >= 711 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 711 right', VR, ok),
-    ( K >= 713 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 713 kept', VK, ok).
+    check('the second measure: its sentences', N, 731),
+    ( R >= 720 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 720 right', VR, ok),
+    ( K >= 722 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 722 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1348,6 +1348,30 @@ joined_possessors :-
              check(Label, E, Back1) )),
     ( logic_translate(cocolog, english, 'happy(X) :- dog(X), fed(X).', E2) -> true ; E2 = none ),
     check('a participle is an adjective of a rule\'s noun (a general sentence through 1.148.0)', E2, 'Every fed dog is happy.').
+
+%% 1.150.0: a grade of a graded adjective, an adverb before a copula's
+%% adposition phrase, an adjective's word as an adverb, a phrase denied.
+grades_and_denials :-
+    section('a grade of a graded adjective, an adverb before a copula\'s adposition phrase, an adjective\'s word as an adverb, a phrase denied'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'She was rather indecently dressed.'-'past(rather(indecently(dressed(she)))).\n'-same,
+               'This building is aesthetically very pleasing.'-'aesthetically(very(pleasing(this(building)))).\n'-same,
+               'She was madly in love.'-'past(madly(in(she, love))).\n'-same,
+               'His book is no longer in print.'-'no_longer(in(of(book, he), print)).\n'-same,
+               'They meet monthly.'-'monthly(meet(they)).\n'-same,
+               'He repeated her remarks verbatim.'-'past(verbatim(repeat(he, of(pl(remark), she)))).\n'-same,
+               'Not a blessed dime.'-'is_not(exist(A)) :-\n    dime(A),\n    blessed(A).\n'-'No blessed dime exists.',
+               'Not quite finished.'-'is_not(quite(finished(something))).\n'-'Something is not quite finished.',
+               'Not the most salubrious campsite.'-'is_not(same(something, the(most(salubrious(campsite))))).\n'-'Something is not the most salubrious campsite.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(cocolog, english, 'past(deadpan(tell(she, the(joke)))).', E2) -> true ; E2 = none ),
+    check('an adjective\'s word as an adverb, from Cocolog', E2, 'She told the joke deadpan.').
 
 %% 1.147.0: a WordNet noun, a noun phrase of time first, other and
 %% another, a part as a copula's predicate, a command's condition, a

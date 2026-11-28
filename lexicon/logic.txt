@@ -761,3 +761,14 @@ They live in a rented house.	house(a(rented(house))). rented(a(rented(house))). 
 Luckily the road was dry.	past(luckily(dry(the(road)))).
 Sometimes the sea is calm.	sometimes(calm(the(sea))).
 His talent won him fame.	past(win(of(talent, he), he, fame)).
+# a grade of a graded adjective; an adverb before a copula's adposition phrase; an adjective's word as an adverb; a phrase denied (1.150.0)
+She is still very young.	still(very(young(she))).
+The song is almost too long.	almost(too(long(the(song)))).
+She is never at home.	never(at(she, home)).
+The children were happily at play.	past(happily(at(the(pl(child)), play))).
+They walked homeward.	past(homeward(walk(they))).
+We pay the rent monthly.	monthly(pay(we, the(rent))).
+He drove the car backward.	past(backward(drive(he, the(car)))).
+Not a single word.	is_not(exist(A)) :- word(A), single(A).
+Not very happy.	is_not(very(happy(something))).
+Not the right answer.	is_not(same(something, the(right(answer)))).

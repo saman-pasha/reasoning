@@ -203,6 +203,20 @@
 %% clause grades its adjective (`Fortunately the pain was mild.'
 %% past(fortunately(mild(the(pain))))), and `win' takes two objects.
 %%
+%% A GRADE OF A GRADED ADJECTIVE (since 1.150.0) is each grade's predicate
+%% round the adjective's (`She was rather indecently dressed.'
+%% past(rather(indecently(dressed(she))))), in a noun phrase too (`a most
+%% twirlingly magnificent time'). AN ADVERB BEFORE A COPULA'S ADPOSITION
+%% PHRASE is its predicate round the adposition's (`She was madly in love.'
+%% past(madly(in(she, love)))). AN ADJECTIVE'S WORD THE READER'S CHANCE
+%% TOOK AS AN ADVERB is an adverb's predicate (`They meet monthly.'
+%% monthly(meet(they))), and back (lg_adverb_meaning/1 asks
+%% typology_chance_adverb/2). A PHRASE DENIED is, of an indefinite or bare
+%% noun phrase, its existence denied (`Not a blessed dime.'
+%% is_not(exist(A)) :- dime(A), blessed(A)), and of any other phrase the
+%% copula of something denied (`Not quite finished.'
+%% is_not(quite(finished(something)))).
+%%
 %% NO, EVERY, ANY AND SOME (since 1.139.0): `no' is `every' and the clause
 %% denied (`No dog barks.' is_not(bark(X)) :- dog(X)); `any' is `every'; a
 %% noun phrase of `every', `no' or `any' that is a constant's object, an
@@ -678,6 +692,18 @@ lg_phrase(pp(P, NP), Items) :- !,
 %% English `Something is potentially useful.'
 lg_phrase(adj(As), Items) :- !,
     lg_statement(copula(present, pos, qp(some, thing), adj(As)), Items).
+%% A PHRASE ALONE DENIED (since 1.150.0): of an indefinite or a bare noun
+%% phrase the existence denied, as `There is not ...' says it (`Not a
+%% blessed dime.' is is_not(exist(A)) :- dime(A), blessed(A), back into
+%% English `No blessed dime exists.'); of any other phrase the copula of
+%% something denied (`Not quite finished.' is is_not(quite(finished(
+%% something))), `Not the most salubrious campsite.'
+%% is_not(same(something, the(most(salubrious(campsite)))))).
+lg_phrase(not(X), Items) :- !,
+    (   lg_phrase_exists(X)
+    ->  lg_statement(clause(exist, present, neg, X, none), Items)
+    ;   lg_statement(copula(present, neg, qp(some, thing), X), Items)
+    ).
 lg_phrase(X0, Items) :-
     ( lg_phrase_noun(X0, N, As0) -> true ; functor(X0, F, _), lg_no(phrase(F)) ),
     lg_phrase_aps(X0, X, As0, As, XMs),
@@ -694,6 +720,9 @@ lg_phrases([X|Xs], Items) :-
     lg_phrase(X, Items1), lg_phrases(Xs, Items2), append(Items1, Items2, Items).
 
 lg_phrase_noun(np(N, _, _, As), N, As).
+
+lg_phrase_exists(np(_, _, D, _)) :- memberchk(D, [indef, mass]).
+lg_phrase_exists(np_pp(NP, _)) :- lg_phrase_exists(NP).
 
 %% A phrase's adjectives with an adposition phrase made items with their
 %% arguments (lg_np_aps/3) once, for its term and its facts alike.
@@ -1442,7 +1471,7 @@ lg_atom_of_fun(fun(N1, [F, T]), modified(pp(P, T), A)) :-
     lg_atom_of_fun(F, A).
 lg_atom_of_fun(fun(N1, [F]), modified(adv(M), A)) :-
     nonvar(F), F = fun(_, _),
-    lg_code_meaning(N1, 1, M), typology_meaning(english, adverb, M), !,
+    lg_code_meaning(N1, 1, M), lg_adverb_meaning(M), !,
     lg_atom_of_fun(F, A).
 lg_atom_of_fun(fun(N1, As), pred(N, As)) :-
     length(As, Ar), lg_code_meaning(N1, Ar, N).
@@ -1539,9 +1568,13 @@ lg_adjective(A, M) :-
     ;   nonvar(A), A = rather([B1, B2]) -> ( lg_adjective(B1, M) ; lg_adjective(B2, M2), M = not(M2) )
     ;   nonvar(A), A = or(Bs), lg_or_name(Bs, N) -> M = N
     ;   nonvar(A), A = n(X), atom(X) -> M = A
-    ;   nonvar(A), A = adv(Ad, B), atom(Ad), atom(B) -> M = A
+    ;   nonvar(A), A = adv(Ad, B), atom(Ad), lg_graded_adj(B) -> M = A
     ;   lg_no(predicate(adj(A)))
     ).
+
+%% An adjective, or one graded (since 1.150.0, adv(M, A) inside adv/2).
+lg_graded_adj(B) :- atom(B), !.
+lg_graded_adj(B) :- nonvar(B), B = adv(Ad, B1), atom(Ad), lg_graded_adj(B1).
 
 %% ---- noun phrases ---------------------------------------------------------------
 
@@ -1869,7 +1902,10 @@ lg_pred_of(not(A), T, not(P)) :- nonvar(A), !, lg_pred_of(A, T, P).
 lg_pred_of(adv(not, A), T, not(P)) :- nonvar(A), !, lg_pred_of(A, T, P).
 lg_pred_of(or(Bs), T, pred(N, [T])) :- lg_or_name(Bs, N), !.
 lg_pred_of(adv(M, A), T, pred(N, [T])) :- lg_cmp_name(M, A, N), !.
-lg_pred_of(adv(M, A), T, modified(adv(M), pred(A, [T]))) :- !.
+%% A graded adjective graded (since 1.150.0): adv(M1, adv(M2, A)) is
+%% M1(M2(A(T))), `She was rather indecently dressed.'
+%% past(rather(indecently(dressed(she)))).
+lg_pred_of(adv(M, A), T, modified(adv(M), P)) :- !, lg_pred_of(A, T, P).
 %% An adjective with an adposition phrase (since 1.91.0): the adjective's
 %% atom inside the phrase, `a calyx adnate to the ovary' to(adnate(T),
 %% the(ovary)).
@@ -1893,7 +1929,7 @@ lg_wrap1(not(_), _, _) :- !, lg_no(adjective(rather)).
 lg_wrap1(ap(A, P, _, Raw), X, T) :- !, T =.. [A, X, P, Raw].
 lg_wrap1(adv(M, A), X, T) :- !,
     ( lg_grade_adverb(M) -> true ; lg_no(adjective(adv(M, A))) ),
-    T0 =.. [A, X], T =.. [M, T0].
+    lg_wrap1(A, X, T0), T =.. [M, T0].
 lg_wrap1(M, X, T) :- T =.. [M, X].
 
 %% A POSSESSOR (since 1.73.0): the possessed and its possessor are one
@@ -2189,7 +2225,7 @@ lg_atom_subject(A, S) :-
     ).
 lg_in_atom(A, modified(adv(M), At)) :-
     compound(A), A =.. [N, Inner], lg_adjunct_inner(Inner),
-    lg_code_meaning(N, 1, M), typology_meaning(english, adverb, M),
+    lg_code_meaning(N, 1, M), lg_adverb_meaning(M),
     ( \+ lg_copula_atom(Inner) -> true ; lg_grade_adverb(M) ), !,
     lg_in_atom(Inner, At).
 %% A verb's third argument said of its second is an object's complement
@@ -2339,7 +2375,15 @@ lg_in_atom_term(X, fun(N, Ts)) :-
     X =.. [N|Xs], maplist(lg_in_term, Xs, Ts).
 
 lg_round_word(1, M) :- catch(typology_meaning(english, adposition, M), _, fail).
-lg_round_word(0, M) :- catch(typology_meaning(english, adverb, M), _, fail).
+lg_round_word(0, M) :- lg_adverb_meaning(M).
+
+%% An adverb's meaning: the template's, or (since 1.150.0) an adjective's
+%% word the adjective-adverb's chance reads as one (typology_chance_adverb/2:
+%% `They meet monthly.' monthly(meet(they))).
+lg_adverb_meaning(M) :-
+    (   catch(typology_meaning(english, adverb, M), _, fail) -> true
+    ;   catch(typology_chance_adverb(english, M), _, fail)
+    ).
 
 lg_np_shape(X) :- atom(X), !.
 lg_np_shape(pl(X)) :- !, lg_np_shape(X).
@@ -3127,10 +3171,11 @@ lg_adjunct_ir(_, _, adv(M), adv(M)).
 lg_ir_adjunct(clause(V, T, P, S, O), J, clause(V, T, P, S, O, [J])).
 lg_ir_adjunct(copula(T, P, S, adj([A])), pp(Pr, NP), copula(T, P, S, adj([ap(A, pp(Pr, NP))]))) :-
     ( atom(A) -> true ; A = adv(_, A1), atom(A1) ).
-lg_ir_adjunct(copula(T, P, S, adj([A])), adv(M), copula(T, P, S, adj([adv(M, A)]))) :- atom(A), lg_grade_adverb(M).
+lg_ir_adjunct(copula(T, P, S, adj([A])), adv(M), copula(T, P, S, adj([adv(M, A)]))) :-
+    ( atom(A) -> true ; A = adv(_, A1), atom(A1) ), lg_grade_adverb(M).
 %% Round a copula's noun phrase (since 1.144.0): the adverb before it.
 lg_ir_adjunct(copula(T, P, S, NP), adv(M), copula(T, P, S, adv(M, NP))) :-
-    nonvar(NP), ( NP = np(_, _, _, _) ; NP = of(_, _) ; NP = np_pp(_, _) ), !.
+    nonvar(NP), ( NP = np(_, _, _, _) ; NP = of(_, _) ; NP = np_pp(_, _) ; NP = pp(_, _) ), !.
 %% Round an adjective and its infinitive (since 1.138.0): the adverb grades
 %% the adjective, `too heartsick to fight back'.
 lg_ir_adjunct(copula(T, P, S, adj([ap(A, Inf)])), adv(M), copula(T, P, S, adj([ap(adv(M, A), Inf)]))) :-
@@ -3381,7 +3426,7 @@ lg_ir_aps(L, Cs, [X|Xs], [Y|Ys]) :-
 lg_np_item_ok(L, n(M)) :- !, typology_meaning(L, noun, M).
 lg_np_item_ok(L, or(Bs)) :- !, is_list(Bs), forall(member(B, Bs), typology_meaning(L, adjective, B)).
 lg_np_item_ok(L, ap(A, P, _, _)) :- !, typology_meaning(L, adjective, A), typology_meaning(L, adposition, P).
-lg_np_item_ok(L, adv(M, A)) :- !, typology_meaning(L, adverb, M), lg_np_adjective(L, A).
+lg_np_item_ok(L, adv(M, A)) :- !, typology_meaning(L, adverb, M), ( nonvar(A), A = adv(_, _) -> lg_np_item_ok(L, A) ; lg_np_adjective(L, A) ).
 lg_np_item_ok(L, A) :- lg_np_adjective(L, A).
 lg_np_item_ok(_, A) :- atom(A), lg_back_det(A).
 
@@ -3457,6 +3502,10 @@ lg_np_parts(N, N, []) :- atom(N), !.
 lg_np_parts(nn(M, X), N, [n(M)|As]) :- !, atom(M), lg_np_parts(X, N, As).
 lg_np_parts(T, N, [ap(A, P, const(R), R)|As]) :-
     compound(T), T =.. [A, X, P, R], atom(A), atom(P), !,
+    lg_np_parts(X, N, As).
+lg_np_parts(T, N, [adv(M, adv(M2, A))|As]) :-
+    compound(T), T =.. [M, Y], atom(M), compound(Y), Y =.. [M2, Z], atom(M2), compound(Z), Z =.. [A, X], atom(A),
+    lg_grade_adverb(M), lg_grade_adverb(M2), \+ lg_grade_adverb(A), !,
     lg_np_parts(X, N, As).
 lg_np_parts(T, N, [adv(M, A)|As]) :-
     compound(T), T =.. [M, Y], atom(M), compound(Y), Y =.. [A, X], atom(A),
