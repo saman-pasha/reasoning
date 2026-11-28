@@ -178,7 +178,9 @@ ty_capital_nouns(xx).
 %%                                     such (since 1.125.0: `such a
 %%                                     baby', `such problems'), or before
 %%                                     any of Kind only (since 1.131.0:
-%%                                     `only a crumb')
+%%                                     `only a crumb'), even or more_than
+%%                                     (since 1.148.0: `even atheists',
+%%                                     `more than an echo')
 %% ty_predeterminer(xx, Kind, Words).
 %%   e.g. ty_predeterminer(english, all, [all]).
 

@@ -739,3 +739,14 @@ He moved to another city.	city(a(another(city))). another(a(another(city))). pas
 A rose is one of the flowers of the garden.	one_of(X, of(pl(flower), the(garden))) :- rose(X).
 Open the window if he sleeps.	imperative(open(you, the(window))) :- is_sleep(he).
 If she laughs, he smiles.	smile(he) :- laugh(she).
+# a possessor of every or all; to be with adjectives joined; a passive's infinitive of purpose; no before a copula's noun; a particle after its object; an adjective before a name; a focus round an indefinite noun phrase; a denial before an adjective (1.148.0)
+She saw the roof of every house.	past(see(she, of(roof, X))) :- house(X).
+The judge ordered the release of all prisoners.	past(order(the(judge), of(release, all(pl(prisoner))))).
+He wants to be calm and patient.	want(he, to(and(calm(he), patient(he)))).
+A guard was posted to watch the gate.	guard(a(guard)). past(to(post(someone, a(guard)), watch(a(guard), the(gate)))).
+The bridge was built to carry trains.	past(to(build(someone, the(bridge)), carry(the(bridge), a(pl(train))))).
+She is no fool.	is_not(fool(she)).
+He turned it off.	past(turn_off(he, it)).
+She lives in northern Italy.	in(live(she), northern(italy)).
+He ate only a slice of bread.	slice(a(of(slice, bread))). past(eat(he, only(a(of(slice, bread))))).
+The answer is right and not wrong.	right(the(answer)). is_not(wrong(the(answer))).

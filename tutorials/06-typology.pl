@@ -202,6 +202,7 @@ main :-
     parts_and_equals,
     adverbs_and_articles,
     chance_nouns,
+    split_particles,
     format("~ndone~n", []).
 
 
@@ -1717,6 +1718,30 @@ chance_nouns :-
          clause(see, past, pos, pron(3, sg, m), rel(qp(some, thing), copula(present, pos, gap, adj([strange]))))),
     ( typology_read(english, 'The two sofas face each other.', _) -> R4 = read ; R4 = none ),
     must('a reciprocal is not read yet', R4, none).
+
+%% 113. A PARTICLE AFTER ITS OBJECT, A PARTICLE VERB'S CHANCE, AN ADJECTIVE
+%% BEFORE A NAME, EVEN AND MORE THAN (1.148.0). A phrasal verb's object may
+%% stand before its particle (`He picked them up.'), which the writer
+%% writes so for a pronoun alone; where the words read nothing else, a
+%% verb's word and a particle's word that no row joins are a particle verb
+%% for that read (`The ship sails on.'), and an adjective before a name its
+%% adjective (`the fens of eastern England'); `even' and `more than' stand
+%% before a noun phrase as `only' does.
+split_particles :-
+    typology_load(english),
+    once(typology_read(english, 'He picked them up.', IR1)),
+    typology_write(english, IR1, W1),
+    must('a pronoun before its particle', W1, 'He picked them up.'),
+    once(typology_read(english, 'Stack the books up.', IR2)),
+    typology_write(english, IR2, W2),
+    must('a noun phrase before its particle, written after it', W2, 'Stack up the books.'),
+    once(typology_read(english, 'The ship sails on.', IR3)),
+    must('a particle verb of the chance', IR3, clause(sail_on, present, pos, np(ship, sg, def, []), none)),
+    once(typology_read(english, 'He lived in rural Tennessee.', IR4)),
+    must('an adjective before a name', IR4, clause(live, past, pos, pron(3, sg, m), none, [pp(in, adjs([rural], name('Tennessee')))])),
+    once(typology_read(english, 'Even atheists can be eschatologically minded.', IR5)),
+    IR5 = copula(_, _, S5, _),
+    must('even before a noun phrase', S5, even(np(atheist, pl, indef, []))).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

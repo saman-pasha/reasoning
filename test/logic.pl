@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -87,7 +87,7 @@ diagnostics :-
                'The boy sleeps because the dog sleeps.'-subordinate(because),
                'He did not read every book.'-negation,
                'Every boy sees no dog.'-object(quantifier),
-               'He feared the decline of every man.'-possessor(every),
+               'He saw a cover of every book.'-possessor(every),
                'John sleeps with every dog and a cat.'-joined(quantifier),
                'Lilies of the valley are racemose.'-possessor(generic) ]),
            ( once(typology_read(english, T, IR)),
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 701),
-    ( R >= 691 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 691 right', VR, ok),
-    ( K >= 692 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 692 kept', VK, ok).
+    check('the second measure: its sentences', N, 711),
+    ( R >= 701 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 701 right', VR, ok),
+    ( K >= 702 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 702 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1295,6 +1295,33 @@ adverbs_and_articles :-
     ( logic_translate(english, cocolog, 'Close the door if it rains.', C2) -> true ; C2 = none ),
     check('since 1.147.0 a command under if keeps its own pronoun', C2, 'imperative(is_close(you, the(door))) :-\n    rain(it).\n').
 
+%% 1.148.0: a possessor of every or all, the infinitive of be with
+%% adjectives joined, a passive's infinitive of purpose, some and no before
+%% a copula's noun, a particle after its object, an adjective before a name,
+%% a focus round an indefinite noun phrase, a denial before an adjective.
+quantified_possessors :-
+    section('a possessor of every or all, to be with adjectives, a passive purpose, no slouch, a split particle'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'He saw the cover of every book.'-'past(see(he, of(cover, A))) :-\n    book(A).\n'-'He saw every book\'s cover.',
+               'The appellate court demanded the production of all documents.'-'past(demand(the(appellate(court)), of(production, all(pl(document))))).\n'-'The appellate court demanded all documents\' production.',
+               'He wants to be rich and famous.'-'want(he, to(and(rich(he), famous(he)))).\n'-same,
+               'An umpire was appointed to settle the tax case.'-'umpire(a(umpire)).\npast(to(appoint(someone, a(umpire)), settle(a(umpire), the(nn(tax, case))))).\n'-same,
+               'He was brought up to be aggressive.'-'past(to(bring_up(someone, he), aggressive(he))).\n'-same,
+               'He is no slouch.'-'is_not(slouch(he)).\n'-'He does not slouch.',
+               'He picked them up.'-'past(pick_up(he, they)).\n'-same,
+               'He lived in rural Tennessee.'-'past(in(live(he), rural(tennessee))).\n'-same,
+               'He gave only a crumb of information about his plans.'-'crumb(a(of(crumb, information))).\npast(about(give(he, only(a(of(crumb, information)))), of(pl(plan), he))).\n'-same,
+               'The decree is nisi and not absolute.'-'nisi(the(decree)).\nis_not(absolute(the(decree))).\n'-'The decree is nisi. The decree is not absolute.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(english, cocolog, 'He saw a cover of every book.', C2) -> true ; C2 = none ),
+    check('an indefinite possessed of every has no form yet', C2, none).
+
 %% 1.147.0: a WordNet noun, a noun phrase of time first, other and
 %% another, a part as a copula's predicate, a command's condition, a
 %% pronoun of the if clause that agrees.
@@ -1560,7 +1587,7 @@ grading_words :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back) )),
     ( logic_translate(english, cocolog, 'He gave only a crumb.', C2) -> true ; C2 = none ),
-    check('only before an indefinite noun phrase: none yet', C2, none).
+    check('since 1.148.0 only before an indefinite noun phrase keeps the individual', C2, 'crumb(a(crumb)).\npast(give(he, only(a(crumb)))).\n').
 
 %% 1.130.0: a particle as an adverb or an adposition, a plural first.
 particles :-

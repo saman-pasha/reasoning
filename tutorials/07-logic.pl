@@ -109,6 +109,7 @@ main :-
     parts_and_equals,
     adverbs_and_articles,
     chance_nouns,
+    quantified_possessors,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1023,6 +1024,24 @@ chance_nouns :-
     must('a pronoun that does not agree keeps its own', C4, 'is_sleep(he) :-\n    sing(she).\n'),
     logic_translate(cocolog, english, C4, E4),
     must('and back', E4, 'He sleeps if she sings.').
+
+%% 80. A POSSESSOR OF EVERY OR ALL, A PASSIVE'S PURPOSE, NO SLOUCH
+%% (1.148.0). A possessor of `every' or `each' is a rule's variable, as an
+%% object of theirs is; one of `all' is the group all(T); a passive's
+%% infinitive of purpose is said of the passive's subject, never of its
+%% agent; `no' before a copula's noun denies the noun's atom.
+quantified_possessors :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'He saw the cover of every book.', C1),
+    must('a possessor of every', C1, 'past(see(he, of(cover, A))) :-\n    book(A).\n'),
+    logic_translate(english, cocolog, 'The appellate court demanded the production of all documents.', C2),
+    must('a possessor of all', C2, 'past(demand(the(appellate(court)), of(production, all(pl(document))))).\n'),
+    logic_translate(english, cocolog, 'An umpire was appointed to settle the tax case.', C3),
+    must('a passive purpose', C3, 'umpire(a(umpire)).\npast(to(appoint(someone, a(umpire)), settle(a(umpire), the(nn(tax, case))))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back, a passive', E3, 'An umpire was appointed to settle the tax case.'),
+    logic_translate(english, cocolog, 'He is no slouch.', C4),
+    must('no before a copula noun', C4, 'is_not(slouch(he)).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

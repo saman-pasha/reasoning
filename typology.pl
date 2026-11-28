@@ -558,7 +558,9 @@
 %%                                     such (since 1.125.0: `such a
 %%                                     baby', `such problems'), or before
 %%                                     any of Kind only (since 1.131.0:
-%%                                     `only a crumb')
+%%                                     `only a crumb'), even or more_than
+%%                                     (since 1.148.0: `even atheists',
+%%                                     `more than an echo')
 %%     ty_partitive(L, Quantity, Words, Number)
 %%                                     the words of a part of a definite
 %%                                     noun phrase or a pronoun, before the
@@ -992,7 +994,8 @@
                       typology_import/1, typology_import/2,
                       typology_references/2, typology_reason_ir/2,
                       typology_coverage/4, typology_meaning/3, typology_plural/3,
-                      typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2 ]).
+                      typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2,
+                      typology_phrasal_chance/2 ]).
 
 :- use_module(library(reasoning/reason), [ reason_base/2 ]).
 
@@ -1081,14 +1084,15 @@ ty_values(polarity, [pos, neg]).
 ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, this, that, mass,
                          one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
                          twenty, thirty, forty, fifty, hundred, thousand,
-                         many, much, few, most, both, a_few, too_many, too_much, so_many, so_much, another]).
+                         many, much, few, most, both, a_few, too_many, too_much, so_many, so_much, another,
+                         more, less, fewer]).
 %% A quantifier pronoun's quantifier and kind (since 1.63.0).
 %% `those' since 1.146.0, before a relative clause alone (`those who').
 ty_values(quantifier, [some, every, no, any, this, that, those]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
 ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so]).
-ty_values(predeterminer, [all, such, only]).
+ty_values(predeterminer, [all, such, only, even, more_than]).
 ty_values(animacy, [person, animate, inanimate, unknown]).
 ty_values(place, [before, after]).
 ty_values(role, [s, o]).
@@ -2342,6 +2346,18 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_wnn_chance(L, Lowered, Ns),
         ty_ingn_rows(L, Ns, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
         \+ ty_ingn_stray(Ns, IR1)
+    *-> true
+    ;   ty_pvc_chance(L, Lowered, Ps),
+        ty_pvc_rows(L, Ps, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_pvc_used(Ps, IR1)
+    *-> true
+    ;   ty_deny_chance(L, Lowered),
+        ty_deny_on(ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_ir_denies(L, IR1)
+    *-> true
+    ;   ty_adjname_chance(L, Written),
+        ty_adjname_on(ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_ir_adjname(IR1)
     ),
     ty_ir_out(IR1, IR).
 
@@ -2476,17 +2492,123 @@ ty_wnn_chance(L, Ws, Ns) :-
     findall(N, ty_wnn_at(L, Ws, N), Ns0), sort(Ns0, Ns), Ns \== [].
 
 ty_wnn_at(L, Ws, N) :-
-    append(_, [P, N|After], Ws), atom(N),
+    append(Pre, [P, W|After], Ws), atom(W),
     (   ty_ingn_det(L, P) -> true
+    ;   Pre == [], ty_word_class(L, adjective, P) -> true
     ;   ty_wnn_possessor(L, P) -> true
-    ;   ty_word_class(L, adjective, P), append(_, [D, P, N|_], Ws), ty_ingn_det(L, D) -> true
-    ;   ty_word_class(L, noun, P), append(_, [D, P, N|_], Ws), ty_ingn_det(L, D),
-        \+ ty_word_class(L, verb, N)
+    ;   ty_word_class(L, adjective, P), append(_, [D, P, W|_], Ws), ty_ingn_det(L, D) -> true
+    ;   ty_word_class(L, noun, P), append(_, [D, P, W|_], Ws), ty_ingn_det(L, D),
+        \+ ty_word_class(L, verb, W)
     ),
-    \+ ( After = [W|_], atom(W), ty_word_class(L, noun, W) ),
-    \+ ( After = [W, V|_], atom(W), atom(V), ty_infinitive_mark(L, [W]), ty_word_class(L, verb, V) ),
-    \+ ( ty_tense_form(L, _, _, _, Fs), memberchk(N, Fs) ),
-    typology_wn_noun(L, N).
+    \+ ( After = [X|_], atom(X), ty_word_class(L, noun, X) ),
+    \+ ( After = [X, V|_], atom(X), atom(V), ty_infinitive_mark(L, [X]), ty_word_class(L, verb, V) ),
+    \+ ( ty_tense_form(L, _, _, _, Fs), memberchk(W, Fs) ),
+    ty_wnn_word(L, W, N).
+
+%% A word of the chance's list, or (since 1.148.0) the plural
+%% ty_chance_plural/2 spells of one (`The caramels.').
+ty_wnn_word(L, W, N) :-
+    (   typology_wn_noun(L, W) -> N = W
+    ;   member(E-R, [ies-y, es-'', s-'']), atom_concat(St, E, W), St \== '',
+        atom_concat(St, R, N), typology_wn_noun(L, N), ty_chance_plural(N, W)
+    ->  true
+    ).
+
+%% THE PARTICLE VERB'S CHANCE (since 1.148.0), the eleventh: where the
+%% words read nothing else, a verb's word and a particle's word right
+%% after it ('$ty_vfirst'/3, '$ty_particle'/2) that no ty_phrasal/5 row
+%% joins, and no adjective's word alone after the particle (`The amount
+%% was paid in full.' is no pay_in), are a verb of the two, its meaning
+%% Verb_Particle, for the read
+%% alone (ty_pvc_rows/3, a row of `any' object): `He emptied out a shoeful
+%% of water.' clause(empty_out, past, pos, pron(3, sg, m), ...), `Scoop out
+%% a melon.', `Knocked out by doped wine.'. The reading is kept only where
+%% it says such a verb (ty_pvc_used/2). The writer writes such an IR the
+%% same way, and level 2 asks typology_phrasal_chance/2.
+ty_pvc_chance(L, Ws, Ps) :-
+    '$ty_phrasal_made'(L),
+    findall(B-Pt, ty_pvc_at(L, Ws, B, Pt), Ps0), sort(Ps0, Ps), Ps \== [].
+
+ty_pvc_at(L, Ws, B, Pt) :-
+    append(_, [W, Pt|After], Ws), atom(W), atom(Pt),
+    '$ty_particle'(Pt, L), '$ty_vfirst'(W, L, B), atom(B),
+    \+ ( After = [A|_], atom(A), ty_word_class(L, adjective, A),
+         \+ ty_word_class(L, noun, A), \+ ty_word_class(L, article, A) ),
+    ty_pvc_new(L, B, Pt).
+
+ty_pvc_new(L, B, Pt) :-
+    \+ ty_phrasal(L, _, B, Pt, _),
+    atomic_list_concat([B, Pt], '_', M),
+    \+ typology_meaning(L, _, M).
+
+ty_pvc_rows(L, Ps, G) :-
+    setup_call_cleanup(forall(member(P, Ps), ty_pvc_add(L, P)), G, forall(member(P, Ps), ty_pvc_del(L, P))).
+
+ty_pvc_add(L, B-Pt) :- atomic_list_concat([B, Pt], '_', M), assertz(ty_phrasal(L, M, B, Pt, any)).
+ty_pvc_del(L, B-Pt) :- atomic_list_concat([B, Pt], '_', M), ignore(retract(ty_phrasal(L, M, B, Pt, any))).
+
+ty_pvc_used(Ps, IR) :-
+    member(B-Pt, Ps), atomic_list_concat([B, Pt], '_', M), ty_ir_verb(IR, M), !.
+
+%% THE DENIAL'S CHANCE (since 1.148.0), the twelfth: where the words read
+%% nothing else, a word of the ty_adjective_list(L, denial, Words) row
+%% grades the adjective after it ('$ty_deny' on: ty_av_word//2), adv(not,
+%% A), and the reading is kept only where it says one (ty_ir_denies/2): `The
+%% decree is nisi and not absolute.', `Not used to a city.'. Read first
+%% everywhere, `not' after a copula took the copula's own negation (8
+%% readings changed). The writer writes such an IR the same way.
+ty_deny_chance(L, Ws) :- member(W, Ws), atom(W), ty_adjective_of(L, denial, W), !.
+
+ty_deny_on(G) :- setup_call_cleanup(nb_setval('$ty_deny', on), G, nb_setval('$ty_deny', off)).
+
+ty_ir_denies(L, T) :-
+    compound(T),
+    (   T = adv(W, _), atom(W), ty_adjective_of(L, denial, W) -> true
+    ;   T =.. [_|As], member(A, As), ty_ir_denies(L, A) -> true
+    ).
+
+%% THE CHANCE OF AN ADJECTIVE BEFORE A NAME (since 1.148.0), the
+%% thirteenth: where the words read nothing else and an adjective's word
+%% stands right before a name's token, a name may have adjectives before it
+%% (ty_name_words//3), and the reading is kept only where it says one.
+ty_adjname_chance(L, Ws) :-
+    append(_, [A, N|_], Ws), atom(A), atom(N),
+    ty_name_token(L, N), ty_word_class(L, adjective, A), !.
+
+ty_adjname_on(G) :- setup_call_cleanup(nb_setval('$ty_adjname', on), G, nb_setval('$ty_adjname', off)).
+
+ty_ir_adjname(T) :-
+    compound(T),
+    (   T = adjs(_, Nm), nonvar(Nm), Nm = name(_) -> true
+    ;   T =.. [_|As], member(A, As), ty_ir_adjname(A) -> true
+    ).
+
+%% A clause's verb in an IR, at any depth.
+ty_ir_verb(T, V) :-
+    compound(T),
+    (   ( T = clause(V0, _, _, _, _) ; T = clause(V0, _, _, _, _, _) ), V0 == V -> true
+    ;   T =.. [_|As], member(A, As), ty_ir_verb(A, V) -> true
+    ).
+
+%% A verb's meaning of a verb and a particle that no row has (since
+%% 1.148.0), Verb_Particle.
+typology_phrasal_chance(L, M) :-
+    atom(M), '$ty_phrasal_made'(L),
+    atomic_list_concat([B, Pt], '_', M),
+    '$ty_particle'(Pt, L), typology_meaning(L, verb, B),
+    \+ ty_phrasal(L, M, _, _, _).
+
+%% An IR's verbs of such a meaning, writing.
+ty_ir_pvc(L, IR, Ps) :-
+    '$ty_phrasal_made'(L),
+    findall(B-Pt, ( ty_ir_verb_any(IR, M), typology_phrasal_chance(L, M), atomic_list_concat([B, Pt], '_', M) ), Ps0),
+    sort(Ps0, Ps), Ps \== [].
+
+ty_ir_verb_any(T, V) :-
+    compound(T),
+    (   ( T = clause(V, _, _, _, _) ; T = clause(V, _, _, _, _, _) ), atom(V)
+    ;   T =.. [_|As], member(A, As), ty_ir_verb_any(A, V)
+    ).
 
 %% A possessor's word of a linking suffix (`the evening's cool', which the
 %% writer writes for phrase(of(np(evening, ...), np(cool, ...)))).
@@ -2859,6 +2981,12 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ->  once(ty_cmd_rows(L, W, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_ingn(L, IR, Ns)
     ->  once(ty_ingn_rows(L, Ns, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_ir_pvc(L, IR, Ps)
+    ->  once(ty_pvc_rows(L, Ps, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_ir_denies(L, IR)
+    ->  once(ty_deny_on(ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_ir_adjname(IR)
+    ->  once(ty_adjname_on(ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   '$ty_hyph_made'(L),
         nb_setval('$ty_hyph_new', no),
         ty_hyph_ir(L, IR),
@@ -4422,7 +4550,10 @@ ty_subject_number(A, N) :- nonvar(A), ty_subject_wrapped(A, N).
 ty_subject_wrapped(all(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(such(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(only(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
+ty_subject_wrapped(even(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
+ty_subject_wrapped(more_than(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(emph(NP, _), N) :- nonvar(NP), ty_subject_number(NP, N).
+ty_subject_wrapped(adjs(_, NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(group(_), pl).
 ty_subject_wrapped(part(Q, NP), N) :- nonvar(Q), nonvar(NP), ty_part_number(Q, NP, N).
 ty_subject_number(of(_, P), N) :- nonvar(P), P = of(_, _), ty_subject_number(P, N).
@@ -4889,6 +5020,7 @@ ty_ir_features(L, np(M, N, D0, _), [D, N, A, G]) :- !,
     ( once(ty_noun(L, M, G, A, _, _)) -> true ; A = unknown ).
 ty_ir_features(L, Pr, F) :- Pr = pron(_, _, _), !, ty_pron_np_features(L, Pr, F).
 ty_ir_features(L, name(Nm), F) :- !, ty_name_features(L, Nm, F).
+ty_ir_features(L, adjs(_, NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(_, qp(Q, K), F) :- !, ty_qp_features(Q, K, F).
 ty_ir_features(L, of(_, NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, rel(NP, _), F) :- !, ty_ir_features(L, NP, F).
@@ -4897,6 +5029,8 @@ ty_ir_features(L, all(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, part(Q, NP), [D, N, A, G]) :- !, ty_ir_features(L, NP, [D, _, A, G]), ( ty_part_number(Q, NP, N) -> true ; true ).
 ty_ir_features(L, such(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, only(NP), F) :- !, ty_ir_features(L, NP, F).
+ty_ir_features(L, even(NP), F) :- !, ty_ir_features(L, NP, F).
+ty_ir_features(L, more_than(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, refl(Pr), F) :- !, ty_ir_features(L, Pr, F).
 ty_ir_features(L, emph(NP, _), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(_, group(_), [D, pl, unknown, _]) :- !, ty_def_feature(def, D).
@@ -5746,10 +5880,15 @@ ty_clause_part(v, L, clause(V, T, P, Sb, O, Js), _, W0, W) :-
 %% set back as each parse starts, ty_parse_reset/1). Asked with ty_here//1
 %% and nonvar/1 before the global, the part cost Spanish's round trips
 %% 0.14 % more inferences, the global alone 0.07 %.
+%% A phrasal verb's particle after its object (since 1.148.0, pt(Pt) in
+%% `$ty_vadv', ty_vg_phrasal/10) is read first, right after the object.
 ty_clause_part(j, L, clause(V, _, _, _, O, Js), _) -->
     { nb_current('$ty_vadv', v(J0, A)), J0 == Js }, !,
-    { Js = [A|Js1], b_setval('$ty_vadv', none), b_setval('$ty_jv', V/O) },
-    ty_verb_adjuncts(L, V, O, Js1).
+    { b_setval('$ty_vadv', none), b_setval('$ty_jv', V/O) },
+    (   { A = pt(Pt) }
+    ->  [Pt], { ty_split_object(O) }, ty_verb_adjuncts(L, V, O, Js)
+    ;   { Js = [A|Js1] }, ty_verb_adjuncts(L, V, O, Js1)
+    ).
 ty_clause_part(j, L, clause(V, _, _, _, O, Js), _) --> { atom(V), '$ty_ofv'(V, L, K), ty_of_fits(K, O) }, !, { b_setval('$ty_jv', V/O) }, ty_of_adjuncts(L, Js).
 ty_clause_part(j, L, clause(V, _, _, _, O, Js), _) --> { b_setval('$ty_jv', V/O) }, ty_adjuncts(L, Js).
 %% An adjunct before the subject (since 1.105.0, ty_front_order/4): jf(F)
@@ -5760,9 +5899,11 @@ ty_clause_part(jf(F), L, _, _) -->
     ( [M] ; [] ).
 ty_clause_part(jl(F), L, clause(V, _, _, _, O, Js), _) -->
     { nb_current('$ty_vadv', v(J0, A)), J0 == Js }, !,
-    { Js = [A|Js1], b_setval('$ty_vadv', none), b_setval('$ty_jv', V/O) },
-    ty_adjuncts(L, R),
-    { append(R, [F], Js1) }.
+    { b_setval('$ty_vadv', none), b_setval('$ty_jv', V/O) },
+    (   { A = pt(Pt) }
+    ->  [Pt], { ty_split_object(O) }, ty_adjuncts(L, R), { append(R, [F], Js) }
+    ;   { Js = [A|Js1] }, ty_adjuncts(L, R), { append(R, [F], Js1) }
+    ).
 ty_clause_part(jl(F), L, clause(V, _, _, _, O, Js), _) -->
     { b_setval('$ty_jv', V/O) },
     ty_adjuncts(L, R),
@@ -5774,6 +5915,10 @@ ty_clause_part(oh(X), L, clause(V, _, _, _, O, _), How) --> ty_object_head(L, V,
 ty_clause_part(ot(X), L, _, _) --> ty_rel_tail(L, X).
 ty_clause_part(sh(X), L, clause(_, _, _, S, _, _), _) --> ty_subject_head(L, S, X).
 ty_clause_part(st(X), L, _, _) --> ty_rel_tail(L, X).
+
+
+%% The object a particle after it stands after: no bare singular noun.
+ty_split_object(O) :- \+ ( nonvar(O), O = np(_, sg, mass, _) ).
 
 %% A verb that always takes an object (ty_role_animacy(V, o, some), since
 %% 1.142.0: `do') is refused with none as soon as it is read, not at the
@@ -6450,7 +6595,7 @@ ty_pp_part(x, L, _, NP) --> ty_np_phrase(L, NP, _).
 ty_np_phrase(L, NP0, F) --> { ty_np_tail_slot(L, NP0, NP, T) }, ty_np(L, NP, F), ty_pp_tail(L, T, NP).
 ty_np_phrase(L, R, F) --> { ty_rel_slot(R) }, ty_rel(L, none, R, F).
 ty_np_phrase(L, P0, F) --> { ty_poss_tail_slot(L, P0, P, T) }, ty_poss(L, P, F), ty_pp_tail(L, T, P).
-ty_np_phrase(L, Nm, F) --> ty_name_here, { ty_name_slot(Nm) }, ty_name_words(L, Nm, F).
+ty_np_phrase(L, Nm, F) --> ty_name_here, { ty_name_or_adjs(Nm) }, ty_name_words(L, Nm, F).
 ty_np_phrase(L, Qp, F) --> ty_qp_here, { ty_qp_slot(Qp) }, ty_qp_words(L, Qp, F), { Qp \= qp(those, _) }.
 ty_np_phrase(L, rel(qp(Q, K), copula(present, pos, gap, adj(As))), F) -->
     ty_qp_here, ty_qp_words(L, qp(Q, K), F), { Q \== those },
@@ -6565,13 +6710,11 @@ ty_np_phrase(L, such(NP), F) -->
     { ty_such_np(NP) }.
 %% Only before a noun phrase with no marks (since 1.131.0: `Only the crude
 %% vital statistics.'), as in a role.
-ty_np_phrase(L, only(NP), F) -->
-    { '$ty_predet_made'(L) },
-    ty_here(S0),
-    { ty_predet_ahead(L, only, S0) },
-    ty_predet_words(L, only),
-    ty_np_phrase(L, NP, F),
-    { ty_only_np(NP) }.
+ty_np_phrase(L, W, F, S0, S) :-
+    ty_focus_at(W, K, NP, L, S0),
+    ty_predet_words(L, K, S0, S1),
+    ty_np_phrase(L, NP, F, S1, S),
+    ty_only_np(NP).
 %% A GERUND WHERE NO ROLE'S MARKS STAND (since 1.138.0), an adposition's
 %% (`Stretch the soup by adding some more cream.', `Incapable of carrying
 %% a tune.') or a copula's predicate: read in the gerund's chance alone
@@ -6742,6 +6885,13 @@ ty_pp_pron_role(L, R) :- ( ty_case_now(L, acc) -> R = o ; R = j ).
 ty_name_slot(X) :- var(X), !, X = name(_).
 ty_name_slot(name(_)).
 
+%% A name's slot where a noun phrase or a role stands: since 1.148.0, in
+%% the chance of an adjective before a name ('$ty_adjname' on), a name
+%% with its adjectives too, adjs(As, name(N)).
+ty_name_or_adjs(X) :- var(X), !, ( nb_current('$ty_adjname', on) -> true ; X = name(_) ).
+ty_name_or_adjs(name(_)).
+ty_name_or_adjs(adjs(_, name(_))).
+
 ty_name_role(L, Role, Nm, F) -->
     { ty_role_case(L, Role) },
     ty_mark_slot(L, Role, before, Before),
@@ -6765,6 +6915,24 @@ ty_name_words(L, name(Nm), F) -->
           atomic_list_concat([A, W1|Ws], ' ', Nm) }
     ),
     { ty_name_features(L, Nm, F) }.
+%% AN ADJECTIVE BEFORE A NAME (since 1.148.0), adjs(As, name(N)), in its
+%% chance (the thirteenth: ty_adjname_chance/2): the adjectives' words,
+%% then the name's (`The dank climate of southern Wales.' of(adjs([southern],
+%% name('Wales')), np(climate, sg, def, [dank]))).
+ty_name_words(L, adjs([A|As], Nm), F) -->
+    { Nm = name(_) },
+    ty_name_adj(L, A),
+    ty_name_adjs(L, As),
+    ty_name_words(L, Nm, F).
+
+ty_name_adjs(_, []) --> [].
+ty_name_adjs(L, [A|As]) --> ty_name_adj(L, A), ty_name_adjs(L, As).
+
+ty_name_adj(L, A) -->
+    [W],
+    {   nonvar(A) -> once(ty_adjective(L, A, _, _, W))
+    ;   atom(W), ty_class_meaning(L, adjective, W, A)
+    }.
 
 %% A NAME WITH ITS ARTICLE (since 1.116.0): the definite article of no
 %% gender before a name's words is the name's (`the Rhone', `the Senate',
@@ -7002,6 +7170,13 @@ ty_possessor(L, G, Next, Depth) -->
     ty_poss(L, G, _, Next, Depth1).
 ty_possessor(L, G, Next, _) --> { Next == none, ty_rel_slot(G) }, ty_rel(L, none, G, _).
 ty_possessor(L, G, Next, _) --> ty_name_here, { ty_name_slot(G) }, ty_name_linked(L, G, Next).
+%% A name with adjectives before it (since 1.148.0, in its chance) where
+%% nothing links to its last word (`the fens of eastern England').
+%% Its shape in the head, so a writer's other possessor fails there (the
+%% writer writes one in the chance too, ty_write_any/5).
+ty_possessor(L, adjs(As, Nm), Next, _) -->
+    { nb_current('$ty_adjname', on), Next == none },
+    ty_name_words(L, adjs(As, Nm), _).
 %% A gerund as a possessor where nothing links to its last word (since
 %% 1.138.0: `The job of repairing the engine took several hours.'), in the
 %% gerund's chance alone.
@@ -7684,15 +7859,40 @@ ty_verb_group(L, V, T, N, P, O, Js, Ws, S0, S) :-
 %% (`$ty_vg_more'/1, made with the verb tables), whose verb group has one
 %% last clause for the two: as a clause each, the adverb's cost Spanish's
 %% round trips 0.08 % more inferences (1.99.0's first cut).
+%% A PHRASAL VERB'S OBJECT BEFORE ITS PARTICLE (since 1.148.0, Split the
+%% particle): reading, the verb's words and its object with the particle
+%% after it, where the sentence has the particle later (`Stack the books
+%% up.', `He picked them up.'); writing, an object pronoun alone (`picked
+%% them up', never `picked up them'). The particle waits in `$ty_vadv' as
+%% v(Js, pt(Pt)) for the clause's adjunct part, which reads it right after
+%% the object (ty_clause_part//4); a bare singular noun is no such object
+%% (`The walls came tumbling down.'). In the one clause, after the one
+%% lookup of the verb's rows: as a clause of its own, the bench's English
+%% cost 0.39 % more inferences.
 ty_vg_phrasal(L, V, T, N, P, O, Js, [], S0, S) :-
     '$ty_phrasal_made'(L),
     (   var(V)
     ->  \+ nb_current('$ty_pparticle', f(no)),
-        ty_verb_words(L, B, T, N, P, _, S0, [Pt|S]), ty_phrasal(L, V, B, Pt, K)
-    ;   ty_phrasal(L, V, B, Pt, K), ty_verb_words(L, B, T, N, P, _, S0, [Pt|S])
+        ty_verb_words(L, B, T, N, P, _, S0, S1), S1 = [W1|R1], atom(W1),
+        (   ty_phrasal(L, V, B, W1, K), Pt = W1, S = R1, Split = no
+        ;   O \== none, ty_phrasal(L, V, B, Pt, K), K \== none, W1 \== Pt, memberchk(Pt, R1),
+            S = S1, Split = yes
+        )
+    ;   ty_phrasal(L, V, B, Pt, K),
+        (   ty_verb_words(L, B, T, N, P, _, S0, [Pt|S]), Split = no
+        ;   K \== none, O \== none,
+            (   var(S0)
+            ->  nonvar(O), O = pron(_, _, _), ty_verb_words(L, B, T, N, P, _, S0, S)
+            ;   ty_verb_words(L, B, T, N, P, _, S0, S), S = [W1|R1], atom(W1), W1 \== Pt, memberchk(Pt, R1)
+            ),
+            Split = yes
+        )
     ),
-    (   nonvar(T), T = pass(_) -> K \== none, O == none
-    ;   ty_phrasal_ok(K, O)
+    (   Split == no
+    ->  (   nonvar(T), T = pass(_) -> K \== none, O == none
+        ;   ty_phrasal_ok(K, O)
+        )
+    ;   \+ ( nonvar(T), T = pass(_) ), b_setval('$ty_vadv', v(Js, pt(Pt)))
     ),
     \+ ( nonvar(Js), Js = gapped(Pt, _, _, _) ).
 
@@ -8525,7 +8725,7 @@ ty_role(L, Role, NP0, Features) -->
 %% `ve a Juan').
 ty_role(L, Role, Nm, Features) -->
     ty_name_here,
-    { ty_name_slot(Nm) },
+    { ty_name_or_adjs(Nm) },
     ty_name_role(L, Role, Nm, Features).
 
 %% A quantifier pronoun in its role (since 1.63.0), between the role's
@@ -8695,19 +8895,39 @@ ty_role(L, Role, such(NP), Features) -->
 %% stands, NP any noun phrase (`He gave only a crumb of information.',
 %% `The room had only a bed and chair.'), the words of a
 %% ty_predeterminer(L, only, Words) row before it. Asked only where the
-%% next word is one.
-ty_role(L, Role, only(NP), Features) -->
-    { '$ty_predet_made'(L) },
-    ty_here(S0),
-    { ty_predet_ahead(L, only, S0) },
-    ty_predet_words(L, only),
-    ty_role(L, Role, NP, Features),
-    { ty_only_np(NP) }.
+%% next word is one. Since 1.148.0 the same for each focus's row
+%% (ty_focus_kind/1): `even' (`Even atheists can be eschatologically
+%% minded.' even(np(atheist, pl, indef, []))) and `more than' (`His
+%% contention contains more than an echo of Rousseau.' more_than(...)).
+ty_role(L, Role, W, Features, S0, S) :-
+    ty_focus_at(W, K, NP, L, S0),
+    ty_predet_words(L, K, S0, S1),
+    ty_role(L, Role, NP, Features, S1, S),
+    ty_only_np(NP).
 
 %% The subject of a coordination's second clause that says none (since
 %% 1.60.0): same, with the first clause's subject's features.
 ty_role(L, s, S, F) -->
     { ty_same_subject(S1), ( var(S) -> S = same ; S == same ), ty_ir_features(L, S1, F) }.
+
+
+%% A focus's term (since 1.148.0), Kind(NP): reading, the kind a
+%% predeterminer's first word that is the next word names; writing, the
+%% term's own, so a noun phrase of another shape fails at the head. One
+%% call: through ty_here//1 and the check that the language has a
+%% predeterminer, the bench's German cost 0.23 % more inferences.
+ty_focus_at(W, K, NP, L, S0) :-
+    var(W), !,
+    S0 = [Wd|_], '$ty_pdw'(Wd, L, K), ty_focus_kind(K), W =.. [K, NP].
+ty_focus_at(only(NP), only, NP, _, _).
+ty_focus_at(even(NP), even, NP, _, _).
+ty_focus_at(more_than(NP), more_than, NP, _, _).
+
+%% The predeterminers that may stand before any noun phrase, its term
+%% Kind(NP) (all and such stand before some alone).
+ty_focus_kind(only).
+ty_focus_kind(even).
+ty_focus_kind(more_than).
 
 %% The words of a part (ty_role//4's part(Q, NP)), its number and what it
 %% may be a part of.
@@ -10301,6 +10521,9 @@ ty_av_item(after, L, M, A, R, As, End, D) --> ty_av_adj(L, A, R, As, End, D), ty
 %% but an adjective's word of the template's ty_adjective_list(L, grading,
 %% Base) row is an adverb's here too (since 1.131.0: `still unfinished').
 ty_av_word(L, M) --> [W], { ty_adverb(L, M, W), ty_av_word_ok(L, W) }, ty_meant(L, adverb(M), [W]).
+%% A denial's word before an adjective in the denial's chance (since
+%% 1.148.0, ty_adjective_list(L, denial, Words)), its meaning its word.
+ty_av_word(L, W) --> { nb_current('$ty_deny', on) }, [W], { atom(W), ty_adjective_of(L, denial, W) }.
 
 ty_av_word_ok(L, W) :-
     (   \+ ty_adjective(L, _, _, _, W) -> \+ ty_word_class(L, verb, W), \+ '$ty_padv'(W, L)
@@ -10324,7 +10547,8 @@ ty_av_adj(L, A, adj(G, N), As, End, D) -->
 %% append/3's pairs, each asking the adverb rows, cost the round trips 1 %
 %% more inferences.
 ty_av_flag(L, Bases) :-
-    (   '$ty_avp'(L, Place),
+    (   nb_current('$ty_deny', on) -> b_setval('$ty_av', on)
+    ;   '$ty_avp'(L, Place),
         (   '$ty_declines'(L) -> ty_av_any(Bases, L)
         ;   Place == before -> ty_av_before(Bases, L)
         ;   ty_av_after(Bases, L)

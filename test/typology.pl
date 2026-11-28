@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -2318,7 +2318,7 @@ phrasal_verbs :-
                'An opportunity opened up.'-clause(open_up, past, pos, np(opportunity, sg, indef, []), none),
                'The plane touched down at noon.'-clause(touch_down, past, pos, np(plane, sg, def, []), none, [pp(at, np(noon, sg, mass, []))]),
                'The dog sat on the mat.'-clause(sit, past, pos, np(dog, sg, def, []), none, [pp(on, np(mat, sg, def, []))]),
-               'He threw it out.'-none ]),
+               'He threw it out.'-clause(throw_out, past, pos, pron(3, sg, m), pron(3, sg, n)) ]),
            ( ( typology_read(english, T, R) -> true ; R = none ),
              atomic_list_concat(['English: ', T, ', the first reading'], Label),
              check(Label, R, Want) )),
@@ -2327,7 +2327,7 @@ phrasal_verbs :-
                clause(throw_out, past, pos, He, B)-'He threw out the ball.',
                clause(throw_out, future, neg, He, B)-'He will not throw out the ball.',
                clause(throw_out, perfect, pos, He, B)-'He has thrown out the ball.',
-               clause(throw_out, past, pos, He, pron(3, sg, n))-none,
+               clause(throw_out, past, pos, He, pron(3, sg, n))-'He threw it out.',
                clause(touch_down, past, pos, np(plane, sg, def, []), np(dog, sg, def, []))-none ]),
            ( ( typology_write(english, IR, W2) -> true ; W2 = none ),
              format(atom(Label2), 'English writes ~q', [IR]),
@@ -3096,6 +3096,41 @@ chance_nouns :-
     ( once(typology_read(english, 'He saw something strange.', R6)) -> true ; R6 = none ),
     check('something with an adjective as an object', R6, clause(see, past, pos, pron(3, sg, m), rel(qp(some, thing), copula(present, pos, gap, adj([strange]))))).
 
+%% 1.148.0: a particle verb's chance, a particle after its object, the
+%% denial's chance, an adjective before a name, even and more than, more
+%% and less as articles, a WordNet noun's plural and a first adjective.
+split_particles :-
+    section('a particle verb, a particle after its object, not before an adjective, an adjective before a name, even, more and less'),
+    forall(member(T-Want-Back, [
+               'The ship sails on.'-clause(sail_on, present, pos, np(ship, sg, def, []), none)-same,
+               'He emptied out a shoeful of water.'-clause(empty_out, past, pos, pron(3, sg, m), of(np(water, sg, mass, []), np(shoeful, sg, indef, [])))-same,
+               'He picked them up.'-clause(pick_up, past, pos, pron(3, sg, m), pron(3, pl, _))-same,
+               'Stack the books up.'-clause(stack_up, imperative, pos, pron(2, sg, _), np(book, pl, def, []))-'Stack up the books.',
+               'The decree is nisi and not absolute.'-copula(present, pos, np(decree, sg, def, []), adj([nisi, adv(not, absolute)]))-same,
+               'The fens of eastern England.'-phrase(of(adjs([eastern], name('England')), np(fen, pl, def, [])))-same,
+               'He lived in rural Tennessee.'-clause(live, past, pos, pron(3, sg, m), none, [pp(in, adjs([rural], name('Tennessee')))])-same,
+               'Even atheists can be eschatologically minded.'-copula(modal(can), pos, even(np(atheist, pl, indef, [])), adj([adv(eschatologically, minded)]))-same,
+               'His contention contains more than an echo of Rousseau.'-clause(contain, present, pos, of(pron(3, sg, m), np(contention, sg, def, [])), more_than(of(name('Rousseau'), np(echo, sg, indef, []))))-same,
+               'Came out flat for less work and more pay.'-clause(come_out, past, pos, pron(3, sg, zero), none, [adv(flat), pp(for, and([np(work, sg, less, []), np(pay, sg, more, [])]))])-same,
+               'The caramels.'-phrase(np(caramel, pl, def, []))-same,
+               'Chewy caramels.'-phrase(np(caramel, pl, indef, [chewy]))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'The walls came tumbling down.', R1)) -> true ; R1 = none ),
+    check('a bare singular noun is no object before a particle', R1, none),
+    ( once(typology_read(english, 'The amount was paid in full.', R2)) -> true ; R2 = none ),
+    check('no particle verb before an adjective alone', R2, none),
+    ( once(typology:ty_phrasal(english, sail_on, _, _, _)) -> A1 = left ; A1 = none ),
+    check('the particle verb chance leaves no row behind', A1, none),
+    ( once(typology:ty_noun(english, caramel, _, _, _, _)) -> A2 = left ; A2 = none ),
+    check('the plural chance leaves no row behind', A2, none).
+
 t_has_ger(T) :-
     compound(T),
     (   T = ger(_, _, _) -> true ; T =.. [_|As], member(A, As), t_has_ger(A) ), !.
@@ -3372,7 +3407,7 @@ comparatives :-
                'The water is colder.'-copula(present, pos, np(water, sg, def, []), adj([adv(more, cold)])),
                'A more clement judge reduced the sentence.'-clause(reduce, past, pos, np(judge, sg, indef, [adv(more, clement)]), np(sentence, sg, def, [])),
                'After full moon comes the waning moon.'-none,
-               'His contention contains more than an echo of Rousseau.'-none ]),
+               'Life is more than the pursuance of fame.'-none ]),
            ( ( typology_read(english, T, R) -> true ; R = none ),
              atomic_list_concat(['English, the first reading: ', T], Label),
              check(Label, R, Want) )),
@@ -3821,8 +3856,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6773 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 773 sentences read at 1.147.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6804 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 804 sentences read at 1.148.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

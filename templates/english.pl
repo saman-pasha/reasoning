@@ -518,6 +518,12 @@ ty_article(english, so_much, any, sg, 'so much').
 ty_article(english, most, any, pl, most).
 ty_article(english, both, any, pl, both).
 ty_article(english, much, any, sg, much).
+%% `more' before a noun of any number, `less' before a singular and
+%% `fewer' before a plural (since 1.148.0: `Let's Frenchify the restaurant
+%% and charge more money.' np(money, sg, more, [])).
+ty_article(english, more, any, any, more).
+ty_article(english, less, any, sg, less).
+ty_article(english, fewer, any, pl, fewer).
 ty_quantifier_pronoun(english, some, thing, [something]).
 ty_quantifier_pronoun(english, some, person, [someone]).
 ty_quantifier_pronoun(english, some, person, [somebody]).
@@ -590,6 +596,10 @@ ty_partitive(english, both, [both], pl).
 ty_predeterminer(english, such, [such]).
 %% `only' before any noun phrase (since 1.131.0): `He gave only a crumb.'
 ty_predeterminer(english, only, [only]).
+%% `even' and `more than' before any noun phrase, as `only' is (since
+%% 1.148.0: `Even atheists can be eschatologically minded.').
+ty_predeterminer(english, even, [even]).
+ty_predeterminer(english, more_than, [more, than]).
 %% An adjective after `the' alone (since 1.127.0), as a subject, is the
 %% people or things it describes: `The poor knew themselves.'
 ty_adjective_group(english, def).
@@ -836,6 +846,10 @@ ty_adjective_list(english, group, [poor, rich, living, dead, young, old, new, el
 %% (since 1.131.0): `The building is still unfinished.', `Her beauty is
 %% only skin-deep.'.
 ty_adjective_list(english, grading, [only, still, very]).
+%% `not' before an adjective where the words read nothing else (since
+%% 1.148.0: `The decree is nisi and not absolute.' adj([nisi, adv(not,
+%% absolute)])): a grading word of no adverb's row, in the denial's chance.
+ty_adjective_list(english, denial, [not]).
 %% `very' an adjective too (since 1.145.0: `She's the very image of her
 %% mother.', `the very stuff of narrative'), a word of grammar the import
 %% keeps out, and one that stands right before its noun alone (`a very
