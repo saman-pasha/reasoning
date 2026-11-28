@@ -158,7 +158,13 @@
 %%                                     image', a list; since 1.150.0
 %%                                     adverb: an adjective's word that is
 %%                                     an adverb too where the words read
-%%                                     nothing else, `They meet monthly.')
+%%                                     nothing else, `They meet monthly.';
+%%                                     since 1.152.0 phrase_adverb and
+%%                                     phrase_adjective: an adverb or an
+%%                                     adjective of several words, its
+%%                                     words joined by _, read as one word
+%%                                     where the words read nothing else,
+%%                                     `He looked for her in vain.')
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -1003,7 +1009,7 @@
                       typology_references/2, typology_reason_ir/2,
                       typology_coverage/4, typology_meaning/3, typology_plural/3,
                       typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2,
-                      typology_phrasal_chance/2, typology_part_adjective/2, typology_chance_adverb/2 ]).
+                      typology_phrasal_chance/2, typology_part_adjective/2, typology_chance_adverb/2, typology_phrase_word/3 ]).
 
 :- use_module(library(reasoning/reason), [ reason_base/2 ]).
 
@@ -2383,6 +2389,10 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1),
         ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
         ty_cback_grade(M, IR0, IR1)
+    *-> true
+    ;   ty_pw_chance(L, Written, Lowered, Written2, Lowered2, Js),
+        ty_pw_rows(L, Js, ty_read_words(L, Text, Written2, Lowered2, Topics, Mood, IR1)),
+        ty_pw_used(Js, IR1)
     ),
     ty_ir_out(IR1, IR).
 
@@ -2674,6 +2684,83 @@ ty_cback_grade(M, phrase(adj([A])), phrase(adj([adv(M, A)]))) :- ty_cback_adj(A)
 
 ty_cback_adj(A) :- atom(A), !.
 ty_cback_adj(A) :- nonvar(A), A = adv(_, A1), atom(A1).
+
+%% THE PHRASE WORD'S CHANCE (since 1.152.0), the eighteenth: where the
+%% words read nothing else, each run of two to four words that the
+%% template's ty_adjective_list(L, phrase_adverb, Base) or (L,
+%% phrase_adjective, Base) names, its words joined by _ (English:
+%% lexicon/phrase_adverb.txt and phrase_adjective.txt, WordNet's in_vain,
+%% a_cappella, bona_fide), is one word of that class for the read alone,
+%% its word the run's words (`He looked for her in vain.' clause(look,
+%% past, pos, pron(3, sg, m), none, [pp(for, pron(3, sg, f)),
+%% adv(in_vain)]), `A bona fide offer.', `Constant revision keeps the book
+%% au courant.'), the longest run first. The reading is kept only where
+%% it says each word joined. A run whose first word is `too' or whose last
+%% is an article or a word of an adposition's kind is none
+%% (ty_pw_words_ok/1). The writer writes such an IR with the same rows,
+%% and level 2 asks typology_phrase_word/3.
+ty_pw_chance(L, Written, Lowered, Written1, Lowered1, Js) :-
+    same_length(Written, Lowered),
+    ty_pw_lists(L, Ks), Ks \== [],
+    ty_pw_join(Lowered, Written, Ks, Lowered1, Written1, Js), Js \== [].
+
+ty_pw_lists(L, Ks) :-
+    findall(K-B, ( member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]), ty_adjective_list(L, Kind, B) ), Ks).
+
+ty_pw_join([], [], _, [], [], []).
+ty_pw_join([W|Ws], [V|Vs], Ks, [J|Out], [JW|OutW], [K-M-J|Js]) :-
+    ty_pw_at([W|Ws], [V|Vs], Ks, K, M, J, JW, Rest, RestW), !,
+    ty_pw_join(Rest, RestW, Ks, Out, OutW, Js).
+ty_pw_join([W|Ws], [V|Vs], Ks, [W|Out], [V|OutW], Js) :-
+    ty_pw_join(Ws, Vs, Ks, Out, OutW, Js).
+
+ty_pw_at(Ws, Vs, Ks, K, M, J, JW, Rest, RestW) :-
+    member(N, [4, 3, 2]), length(Run, N), append(Run, Rest, Ws), maplist(atom, Run),
+    ty_pw_words_ok(Run),
+    atomic_list_concat(Run, '_', M),
+    member(K-B, Ks), ty_lex_base_read(B), '$ty_lexw'(B, M), !,
+    length(RunW, N), append(RunW, RestW, Vs),
+    atomic_list_concat(Run, ' ', J), atomic_list_concat(RunW, ' ', JW).
+
+%% A phrase word's words: none first `too' (`He had a drop too much to
+%% drink.'), none last an article or a word of an adposition's kind (`Quite
+%% a walk.' would be a command, out_of an adposition already).
+ty_pw_words_ok(Run) :-
+    Run = [F|_], F \== too,
+    last(Run, Z), \+ memberchk(Z, [a, an, the, of, to, for, with, by, from, at, into, than, as, that]).
+
+ty_pw_rows(L, Js, G) :-
+    setup_call_cleanup(forall(member(J, Js), ty_pw_row(L, J, assertz)), G,
+                       forall(member(J, Js), ty_pw_row(L, J, retract))).
+
+ty_pw_row(L, adverb-M-W, Do) :- ignore(call(Do, ty_adverb(L, M, W))).
+ty_pw_row(L, adjective-M-W, Do) :- ignore(call(Do, ty_adjective(L, M, any, any, W))).
+
+ty_pw_used(Js, IR) :- forall(member(_-M-_, Js), ty_pw_in(M, IR)).
+
+ty_pw_in(M, T) :- T == M, !.
+ty_pw_in(M, T) :- compound(T), T =.. [_|As], member(A, As), ty_pw_in(M, A), !.
+
+%% The phrase words of an IR (the writer's), a row of each kind whose list
+%% has it: written as its words, where the words read back as the IR
+%% (`She was in love.' reads in(she, love) first, so the writer finds no
+%% words for adj([in_love]) alone).
+ty_ir_pw(L, IR, Js) :-
+    findall(K-M-W, ( ty_pw_atom(IR, M), typology_phrase_word(L, K, M),
+                     atomic_list_concat(Ps, '_', M), atomic_list_concat(Ps, ' ', W) ), Js0),
+    sort(Js0, Js), Js \== [].
+
+ty_pw_atom(T, M) :- atom(T), !, sub_atom(T, _, 1, _, '_'), M = T.
+ty_pw_atom(T, M) :- compound(T), T =.. [_|As], member(A, As), ty_pw_atom(A, M).
+
+%% A word of several words that the phrase word's chance reads as one, of
+%% Kind adverb or adjective (WordNet's in_vain, bona_fide), where no row
+%% of the kind has it.
+typology_phrase_word(L, K, M) :-
+    atom(M), member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]),
+    ty_adjective_list(L, Kind, B), ty_lex_base_read(B), '$ty_lexw'(B, M),
+    atomic_list_concat(Run, '_', M), ty_pw_words_ok(Run),
+    \+ typology_meaning(L, K, M).
 
 %% THE ADJECTIVE-ADVERB'S CHANCE (since 1.150.0), the sixteenth: where the
 %% words read nothing else, the last word, an adjective's word that no
@@ -3159,6 +3246,8 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ->  once(ty_padj_rows(L, As, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_adjective_list(L, adverb, _), ty_ir_aadv(L, IR, AW)
     ->  once(ty_aadv_rows(L, AW, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_ir_pw(L, IR, Js)
+    ->  once(ty_pw_rows(L, Js, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   '$ty_hyph_made'(L),
         nb_setval('$ty_hyph_new', no),
         ty_hyph_ir(L, IR),
@@ -11565,7 +11654,7 @@ ty_english_row(ty_noun_in(english, M, none, Anim, M, C)) :-
     \+ tyi_hand(ty_noun(english, M, _, _, _, _)),
     \+ tyi_hand(ty_noun_in(english, M, _, _, _, _)),
     ty_english_animacy(M, Anim),
-    ty_class_pick(english, noun, M, C).
+    ty_english_noun_class(M, C).
 %% An English adjective is one fact, its word its meaning (an English
 %% adjective has one form): the vocabularies' meanings and lexicon/'s
 %% (since 1.58.0), unless the hand template has it.
@@ -11851,6 +11940,26 @@ ty_english_verbs(Bs) :-
 %% The English nouns: the vocabularies' meanings and lexicon/'s, each once.
 ty_english_nouns(Ms) :-
     (   setof(M, G^W^A^( tyi_entry(noun, G, W, M) ; tyi_lex(noun, M, A) ), Ms0) -> Ms = Ms0 ; Ms = [] ).
+
+%% A NOUN OF A WORD AND `man' (since 1.152.0: fireman, policewoman,
+%% craftsman, ape-man) is of the hand template's class men where it has
+%% one, its plural firemen, else the first class: the word before `man' or
+%% `woman', a hyphen or an s after it taken off, is a word of the import of
+%% two letters or more (human, German and talisman have none).
+ty_english_noun_class(M, men) :-
+    tyi_hand(ty_noun_class(english, men, _)),
+    (   atom_concat(B0, woman, M) -> true ; atom_concat(B0, man, M) ),
+    ( atom_concat(B1, '-', B0) -> true ; B1 = B0 ),
+    (   ty_import_word(B1) -> true
+    ;   atom_concat(B2, s, B1), ty_import_word(B2)
+    ), !.
+ty_english_noun_class(M, C) :- ty_class_pick(english, noun, M, C).
+
+ty_import_word(W) :-
+    atom_length(W, N), N >= 2,
+    once(( tyi_lex(_, W, _) ; tyi_entry(_, _, _, W)
+         ; tyi_hand(ty_noun(english, W, _, _, _, _)) ; tyi_hand(ty_noun_in(english, W, _, _, _, _))
+         ; tyi_hand(ty_irregular_verb(english, W, _, _, _)) ; tyi_hand(ty_adjective(english, W, _, _, _)) )).
 
 %% An English noun's animacy: the vocabularies' (a person, animate), else
 %% lexicon/'s.

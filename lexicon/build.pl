@@ -152,7 +152,9 @@ main :-
     findall(V, ( member(V, AllVerbs), \+ memberchk(V, VCounted) ), Uncounted),
     append(VCounted, Uncounted, Verbs),
     findall(V, ( member(V, Verbs), lx_frames(V, Frames, Fs), lx_meets(Fs, [1, 2]) ), VI),
-    lx_every_write(Out, every_vi, VI).
+    lx_every_write(Out, every_vi, VI),
+    forall(member(Name2-File2, [phrase_adverb-'index.adv', phrase_adjective-'index.adj']),
+           ( lx_phrase_words(WN, File2, Ps), lx_every_write(Out, Name2, Ps) )).
 main :-
     current_prolog_flag(argv, [_|Args]),
     lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], Caps),
@@ -251,6 +253,19 @@ lx_every_keep(Forms, All, Low, P, W) :-
          ( get_assoc(Pl, All, _) ; lx_form_of_other(Forms, Pl, W) ) ).
 
 lx_form_of_other(Forms, F, W) :- get_assoc(F, Forms, Bs), member(B, Bs), B \== W, !.
+
+%% THE PHRASE WORDS (since reasoning 1.152.0): every lemma of index.adv and
+%% index.adj of two to four words, each of letters a to z (in_vain,
+%% a_cappella, bona_fide), a to z: phrase_adverb.txt and
+%% phrase_adjective.txt, which the typology's phrase word's chance reads.
+lx_phrase_words(WN, File, Words) :-
+    lx_lines(WN, File, Lines),
+    findall(W, ( member(L, Lines), \+ sub_string(L, 0, 1, _, ' '),
+                 split_string(L, [32], [32], [LemS|_]), LemS \== "",
+                 split_string(LemS, "_", "", Parts), length(Parts, N), N >= 2, N =< 4,
+                 forall(member(P, Parts), ( string_codes(P, Cs), Cs \== [], forall(member(C, Cs), lx_az(C)) )),
+                 atom_string(W, LemS) ), Ws),
+    sort(Ws, Words).
 
 lx_every_write(Out, Name, Words) :-
     lx_write(Out, Name, Words),

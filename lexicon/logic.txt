@@ -783,3 +783,14 @@ The water was much too cold.	past(much(too(cold(the(water))))).
 The town was quiet yesterday.	past(yesterday(quiet(the(town)))).
 They visit their mother weekly.	weekly(visit(they, of(mother, they))).
 He reads the paper daily.	daily(is_read(he, the(paper))).
+# the existence of a noun phrase of no; a noun of a word and man; a group noun with no -s; a phrase word of WordNet (1.152.0)
+There is no milk.	is_not(exist(A)) :- milk(A).
+There were no buses.	is_not(past(exist(A))) :- bus(A).
+There is no cat in the garden.	is_not(exist(A)) :- cat(A), in(A, the(garden)).
+The firemen were brave.	past(brave(the(pl(fireman)))).
+The policemen arrived.	past(arrive(the(pl(policeman)))).
+The police are busy.	busy(the(pl(police))).
+She sang a cappella.	past(a_cappella(sing(she))).
+He tried in vain.	past(in_vain(try(he))).
+They finished ahead of time.	past(ahead_of_time(finish(they))).
+He sat astride the wall.	past(astride(sit(he), the(wall))).

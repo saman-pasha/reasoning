@@ -448,7 +448,13 @@ ty_conjunct_marks(xx).
 %%                                     image', a list; since 1.150.0
 %%                                     adverb: an adjective's word that is
 %%                                     an adverb too where the words read
-%%                                     nothing else, `They meet monthly.')
+%%                                     nothing else, `They meet monthly.';
+%%                                     since 1.152.0 phrase_adverb and
+%%                                     phrase_adjective: an adverb or an
+%%                                     adjective of several words, its
+%%                                     words joined by _, read as one word
+%%                                     where the words read nothing else,
+%%                                     `He looked for her in vain.')
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
 

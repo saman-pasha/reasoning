@@ -185,7 +185,6 @@ ty_adverb(english, astern, astern).
 ty_adverb(english, astonishingly, astonishingly).
 ty_adverb(english, astraddle, astraddle).
 ty_adverb(english, astray, astray).
-ty_adverb(english, astride, astride).
 ty_adverb(english, astronomically, astronomically).
 ty_adverb(english, astutely, astutely).
 ty_adverb(english, asymmetrically, asymmetrically).

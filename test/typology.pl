@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3125,7 +3125,7 @@ split_particles :-
     ( once(typology_read(english, 'The walls came tumbling down.', R1)) -> true ; R1 = none ),
     check('a bare singular noun is no object before a particle', R1, none),
     ( once(typology_read(english, 'The amount was paid in full.', R2)) -> true ; R2 = none ),
-    check('no particle verb before an adjective alone', R2, none),
+    check('no particle verb before an adjective alone (since 1.152.0 in_full, the phrase word)', R2, clause(pay, pass(past), pos, np(amount, sg, def, []), none, [adv(in_full)])),
     ( once(typology:ty_phrasal(english, sail_on, _, _, _)) -> A1 = left ; A1 = none ),
     check('the particle verb chance leaves no row behind', A1, none),
     ( once(typology:ty_noun(english, caramel, _, _, _, _)) -> A2 = left ; A2 = none ),
@@ -3160,7 +3160,7 @@ joined_possessors :-
     ( once(typology_read(english, 'A cup of tea and a biscuit.', R1)) -> true ; R1 = none ),
     check('an item with an article is no bare noun phrase of a joined possessor', R1, phrase(and([of(np(tea, sg, mass, []), np(cup, sg, indef, [])), np(biscuit, sg, indef, [])]))),
     ( once(typology_read(english, 'An impressive array of food ready and waiting for the guests.', R2)) -> true ; R2 = none ),
-    check('no bare noun of an adjective\'s word after a noun\'s word read as an adjective', R2, none),
+    check('no bare noun of an adjective\'s word after a noun\'s word read as an adjective (since 1.152.0 ready_and_waiting, the phrase word)', R2, phrase(of(np(food, sg, mass, [ap(ready_and_waiting, pp(for, np(guest, pl, def, [])))]), np(array, sg, indef, [impressive])))),
     ( once(typology_read(english, 'Often drugs and crime are not dissociable.', R3)) -> true ; R3 = none ),
     check('no front adverb before a copula clause denied', R3, none),
     ( once(typology_read(english, 'Subdued lights and soft music.', R4)) -> true ; R4 = none ),
@@ -3242,6 +3242,44 @@ much_and_backs :-
     check('a grade of a grade takes no phrase of to', R4, none),
     ( typology_write(english, copula(present, pos, np(seal, sg, def, []), adj([adv(much, adv(more, large))])), W5) -> true ; W5 = none ),
     check('a graded comparative is written in one word', W5, 'The seal is much larger.').
+
+%% 1.152.0: a noun of a word and man, a group noun's plural, astride, and
+%% the phrase word's chance.
+plurals_and_phrases :-
+    section('the plural of a noun of man, a group noun with no -s, astride, a phrase word of WordNet'),
+    forall(member(T-Want-Back, [
+               'The firemen sleep.'-clause(sleep, present, pos, np(fireman, pl, def, []), none)-same,
+               'The policewomen sleep.'-clause(sleep, present, pos, np(policewoman, pl, def, []), none)-same,
+               'The craftsmen sleep.'-clause(sleep, present, pos, np(craftsman, pl, def, []), none)-same,
+               'The henchmen sleep.'-clause(sleep, present, pos, np(henchman, pl, def, []), none)-same,
+               'The humans sleep.'-clause(sleep, present, pos, np(human, pl, def, []), none)-same,
+               'The caymans sleep.'-clause(sleep, present, pos, np(cayman, pl, def, []), none)-same,
+               'Stout seamen.'-phrase(np(seaman, pl, indef, [stout]))-same,
+               'The police were hungry.'-copula(past, pos, np(police, pl, def, []), adj([hungry]))-same,
+               'Fresh fruit are railed from Italy to Belgium.'-clause(rail, pass(present), pos, np(fruit, pl, indef, [fresh]), none, [pp(from, name('Italy')), pp(to, name('Belgium'))])-'Fresh fruits are railed from Italy to Belgium.',
+               'He sat astride the horse.'-clause(sit, past, pos, pron(3, sg, m), none, [pp(astride, np(horse, sg, def, []))])-same,
+               'He looked for her in vain.'-clause(look, past, pos, pron(3, sg, m), none, [pp(for, pron(3, sg, f)), adv(in_vain)])-same,
+               'They performed a cappella.'-clause(perform, past, pos, pron(3, pl, _), none, [adv(a_cappella)])-same,
+               'The house was completed ahead of time.'-clause(complete, pass(past), pos, np(house, sg, def, []), none, [adv(ahead_of_time)])-same,
+               'A bona fide offer.'-phrase(np(offer, sg, indef, [bona_fide]))-same,
+               'Constant revision keeps the book au courant.'-clause(keep, present, pos, np(revision, sg, mass, [constant]), oc(np(book, sg, def, []), adj([au_courant])))-same,
+               'Found himself loaded down with responsibilities.'-clause(find, past, pos, pron(3, sg, zero), oc(refl(pron(3, sg, m)), adj([loaded_down])), [pp(with, np(responsibility, pl, indef, []))])-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    findall(M-P, ( member(M, [fireman, alderman, policewoman, henchman, human, cayman]), typology_plural(english, M, P) ), Ps),
+    check('the plurals of nouns of man', Ps, [fireman-firemen, alderman-aldermen, policewoman-policewomen, henchman-henchmen, human-humans, cayman-caymans]),
+    findall(K-M2-Y, ( member(K-M2, [adverb-in_vain, adjective-bona_fide, adverb-quickly, adverb-no_longer, adverb-quite_a, adverb-too_much]),
+                      ( typology_phrase_word(english, K, M2) -> Y = yes ; Y = no ) ), Ys),
+    check('the phrase words: WordNet\'s, of no row, no article last and no too first', Ys,
+          [adverb-in_vain-yes, adjective-bona_fide-yes, adverb-quickly-no, adverb-no_longer-no, adverb-quite_a-no, adverb-too_much-no]),
+    ( once(typology_read(english, 'Quite a walk.', R1)) -> true ; R1 = none ),
+    check('a phrase word with an article last is none', R1, none).
 
 t_has_ger(T) :-
     compound(T),
@@ -3339,7 +3377,9 @@ particles :-
     %% time's adjunct (commands_and_times), never the object; `The reviews
     %% were all positive.' since 1.145.0, a floating `all' read as before
     %% its subject (parts_and_equals), never np(positive, sg, all, []).
-    forall(member(T2, [ 'The stock market is down today.', 'Found himself loaded down with responsibilities.' ]),
+    %% `Found himself loaded down with responsibilities.' reads since
+    %% 1.152.0, loaded_down a phrase word (plurals_and_phrases).
+    forall(member(T2, [ 'The stock market is down today.' ]),
            ( ( once(typology_read(english, T2, R2)) -> true ; R2 = none ),
              atomic_list_concat(['English, no reading: ', T2], Label2),
              check(Label2, R2, none) )),
@@ -3968,8 +4008,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6871 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 871 sentences read at 1.151.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6911 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 911 sentences read at 1.152.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

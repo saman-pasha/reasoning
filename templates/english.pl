@@ -23,9 +23,32 @@ ty_noun_class(english, us_i, [us-i]).
 ty_noun_class(english, um_a, [um-a]).
 ty_noun_class(english, on_a, [on-a]).
 ty_noun_class(english, ices, [ix-ices, ex-ices]).
+%% A noun of a word and `man' or `woman' (since 1.152.0): typology_import
+%% puts one in this class where a word of its own comes before `man'
+%% (fireman, policewoman, craftsman, ape-man: firemen), and a hand row
+%% below names the rest.
+ty_noun_class(english, men, [man-men]).
 
 ty_noun_in(english, dog, none, animate, dog, regular).
 ty_noun_in(english, cat, none, animate, cat, regular).
+%% A noun of `man' that no word before it shows (the class men), and two
+%% that a word before `man' shows wrong (caymans, dolmans).
+ty_noun_in(english, henchman, none, unknown, henchman, men).
+ty_noun_in(english, yeoman, none, unknown, yeoman, men).
+ty_noun_in(english, midshipman, none, person, midshipman, men).
+ty_noun_in(english, ombudsman, none, person, ombudsman, men).
+ty_noun_in(english, merman, none, unknown, merman, men).
+ty_noun_in(english, plainclothesman, none, unknown, plainclothesman, men).
+ty_noun_in(english, 'he-man', none, unknown, 'he-man', men).
+ty_noun_in(english, 'yes-man', none, unknown, 'yes-man', men).
+ty_noun_in(english, 'ex-serviceman', none, unknown, 'ex-serviceman', men).
+ty_noun_in(english, boogeyman, none, unknown, boogeyman, men).
+ty_noun_in(english, dalesman, none, unknown, dalesman, men).
+ty_noun_in(english, bedesman, none, person, bedesman, men).
+ty_noun_in(english, fugleman, none, unknown, fugleman, men).
+ty_noun_in(english, lowerclassman, none, unknown, lowerclassman, men).
+ty_noun_in(english, cayman, none, unknown, cayman, regular).
+ty_noun_in(english, dolman, none, unknown, dolman, regular).
 %% March, the month: a meaning of its own (templates/topics.pl).
 ty_noun_in(english, march_month, none, unknown, 'March', regular).
 ty_noun_in(english, boy, none, person, boy, regular).
@@ -46,6 +69,11 @@ ty_noun_in(english, sheaf, none, inanimate, sheaf, ves).
 ty_noun_in(english, sheep, none, animate, sheep, same).
 ty_noun_in(english, fish, none, animate, fish, same).
 ty_noun_in(english, deer, none, animate, deer, same).
+%% A noun of a group that takes a plural verb with no -s (since 1.152.0:
+%% `Emergency police were on hand.').
+ty_noun_in(english, police, none, person, police, same).
+ty_noun_in(english, poultry, none, animate, poultry, same).
+ty_noun_in(english, clergy, none, person, clergy, same).
 ty_noun_in(english, moose, none, animate, moose, same).
 ty_noun_in(english, salmon, none, animate, salmon, same).
 ty_noun_in(english, trout, none, animate, trout, same).
@@ -105,6 +133,10 @@ ty_noun(english, foot, none, inanimate, foot, feet).
 ty_noun(english, tooth, none, inanimate, tooth, teeth).
 ty_noun(english, goose, none, animate, goose, geese).
 ty_noun(english, ox, none, animate, ox, oxen).
+%% fruit, whose plural is either (since 1.152.0: `Fresh fruit are railed
+%% from Italy.'); fruits is the one written.
+ty_noun(english, fruit, none, unknown, fruit, fruits).
+ty_noun(english, fruit, none, unknown, fruit, fruit).
 %% `other' a person, its plural `others' (since 1.147.0: `He shared his
 %% catch with the others.', `What others think is indifferent to him.').
 ty_noun(english, other, none, person, other, others).
@@ -127,7 +159,7 @@ ty_closed(english, [a, an, the, this, that, these, those, some, any, no, none, e
                     for, with, from, into, onto, upon, over, under, up, down, out, off, about,
                     above, across, after, against, along, among, amongst, around, before, behind,
                     below, beneath, beside, besides, between, beyond, during, except, inside, near,
-                    outside, through, throughout, toward, towards, underneath, unlike, via, within,
+                    outside, through, throughout, toward, towards, underneath, unlike, via, within, astride,
                     without, be, am, is, are, was, were, been, being, will, would, shall, should,
                     can, could, may, might, must, ought, do, does, did, have, has, had, very, too,
                     also, just, only, even, ever, never, always, often, still, already, again,
@@ -864,6 +896,8 @@ ty_adjective_list(english, last, [very]).
 %% remarks verbatim.', `They meet monthly.'): the import keeps no adverb
 %% row of a word that is an adjective's (`small' is no adverb).
 ty_adjective_list(english, adverb, every_adverb).
+ty_adjective_list(english, phrase_adverb, phrase_adverb).
+ty_adjective_list(english, phrase_adjective, phrase_adjective).
 %% The nouns an infinitive may follow, its subject the one the noun's act
 %% is of (since 1.96.0: `a bid to gain attention', `the right to vote');
 %% after them an infinitive is the noun's, never one of purpose. WordNet
@@ -931,6 +965,9 @@ ty_adposition(english, outside, [outside]).
 ty_adposition(english, throughout, [throughout]).
 ty_adposition(english, upon, [upon]).
 ty_adposition(english, within, [within]).
+%% `astride' (since 1.152.0): `Severe-looking policemen sat astride noble
+%% horses.'; WordNet's adverb of it read `astride noble' as a grade.
+ty_adposition(english, astride, [astride]).
 %% `as' (since 1.114.0): a role a noun phrase is in (`They used umbrellas
 %% as shades.', `Meek as a mouse.'); its Cocolog name is is_as, as/2 being
 %% an operator's.

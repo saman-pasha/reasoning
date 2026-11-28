@@ -230,6 +230,15 @@
 %% (`Much too dear for my pocketbook.' for(much(too(dear(something))),
 %% of(pocketbook, i))). All four come back.
 %%
+%% A NOUN PHRASE OF NO'S EXISTENCE (since 1.152.0) is the existence of its
+%% indefinite denied (`There is no dog.' is_not(exist(A)) :- dog(A), back
+%% `No dog exists.'), before an adposition phrase too (`There's no place
+%% like home.'). A DENIED EXISTENCE OF AN INDIVIDUAL has no form, as its
+%% facts would say the individual exists (lg_exist_kept/1: `There was not
+%% a meeting of minds.'). A PHRASE WORD of the typology's chance is its
+%% predicate as a word of its class is (`He looked for her in vain.'
+%% past(in_vain(for(look(he), she))), typology_phrase_word/3).
+%%
 %% NO, EVERY, ANY AND SOME (since 1.139.0): `no' is `every' and the clause
 %% denied (`No dog barks.' is_not(bark(X)) :- dog(X)); `any' is `every'; a
 %% noun phrase of `every', `no' or `any' that is a constant's object, an
@@ -482,13 +491,28 @@ logic_from_ir(IR, U) :- nonvar(IR), IR = dash(A, B), !,
     findall(It, ( member(utterance(_, Its), Us), member(It, Its) ), Items),
     U = utterance(Intent, Items).
 logic_from_ir(IR0, utterance(Intent, Items)) :-
-    catch(( lg_active(IR0, IR1), lg_refl(IR1, IR), lg_utterance(IR, Intent, Items0) ), lg_no(_), fail),
+    catch(( lg_active(IR0, IR1), lg_refl(IR1, IR), lg_utterance(IR, Intent, Items0), lg_exist_kept(Items0) ), lg_no(_), fail),
     maplist(lg_number, Items0, Items).
 
 logic_why(IR, Why) :- nonvar(IR), IR = dash(A, B), !,
     ( logic_why(A, Why) -> true ; logic_why(B, Why) ).
 logic_why(IR0, Why) :-
-    catch(( lg_active(IR0, IR1), lg_refl(IR1, IR), lg_utterance(IR, _, _) -> fail ; Why = shape(IR0) ), lg_no(Why), true).
+    catch(( lg_active(IR0, IR1), lg_refl(IR1, IR), lg_utterance(IR, _, Items), lg_exist_kept(Items) -> fail ; Why = shape(IR0) ), lg_no(Why), true).
+
+%% A DENIED EXISTENCE OF AN INDIVIDUAL (since 1.152.0) has no form: the
+%% facts of its individual would say what the atom denies (`There was not
+%% a meeting of minds.' was meeting(a(of(meeting, a(pl(mind))))) and
+%% is_not(past(exist(a(of(meeting, a(pl(mind))))))) through 1.151.0).
+lg_exist_kept(Items) :-
+    (   member(fact(F), Items), lg_denies_ind(F) -> lg_no(negation(exist)) ; true ).
+
+lg_denies_ind(F) :- compound(F), F = not(P), !, lg_exist_ind(P).
+lg_denies_ind(F) :- compound(F), F =.. [_|As], member(A, As), lg_denies_ind(A), !.
+
+lg_exist_ind(P) :- compound(P), P = pred(exist, [T|_]), !, lg_has_ind(T).
+lg_exist_ind(P) :- compound(P), P =.. [_|As], member(A, As), lg_exist_ind(A), !.
+
+lg_has_ind(T) :- compound(T), ( T = a(_) -> true ; T =.. [_|As], member(A, As), lg_has_ind(A) ), !.
 
 %% A REFLEXIVE PRONOUN (since 1.127.0) names its clause's subject: where
 %% the subject is a constant (a pronoun, a name, a definite, demonstrative
@@ -551,9 +575,15 @@ lg_active(X, X) :- var(X), !.
 %% garden.' in the present is the phrase alone, its individual's facts;
 %% in another tense or denied the clause of exist (`There was a salvo of
 %% approval.' is past(exist(a(of(salvo, approval))))).
+%% A NOUN PHRASE OF NO'S EXISTENCE (since 1.152.0) is the existence of
+%% its indefinite denied (lg_no_head/2): `There is no dog.' is `There is
+%% not a dog.', is_not(exist(A)) :- dog(A).
 lg_active(exist(T, P, NP0), C) :- !,
-    lg_active(NP0, NP),
-    ( T == present, P == pos -> C = phrase(NP) ; C = clause(exist, T, P, NP, none) ).
+    lg_active(NP0, NP1),
+    (   P == pos, lg_no_head(NP1, NP) -> C = clause(exist, T, neg, NP, none)
+    ;   T == present, P == pos -> C = phrase(NP1)
+    ;   C = clause(exist, T, P, NP1, none)
+    ).
 lg_active(clause(V, T, P, S, O), C) :- nonvar(T), T = pass(_), !,
     lg_active(clause(V, T, P, S, O, []), C).
 lg_active(clause(V, T, P, S, O), C) :- lg_pass_inf(O), !,
@@ -596,6 +626,15 @@ lg_active(such(NP0), np(N, Num, indef, [such|As])) :-
     maplist(lg_active, As0, As).
 lg_active(X, Y) :- compound(X), !, X =.. [F|As], maplist(lg_active, As, Bs), Y =.. [F|Bs].
 lg_active(X, X).
+
+%% The noun phrase whose head's determiner is no, with that head
+%% indefinite: before an adposition phrase or after a possessor too
+%% (`There was no occasion for complaint.', `There was no meeting of
+%% minds.').
+lg_no_head(NP, _) :- var(NP), !, fail.
+lg_no_head(np(N, Num, no, As), np(N, Num, indef, As)).
+lg_no_head(np_pp(H0, PP), np_pp(H, PP)) :- lg_no_head(H0, H).
+lg_no_head(of(P, H0), of(P, H)) :- lg_no_head(H0, H).
 
 
 %% A PASSIVE'S INFINITIVE OF PURPOSE (since 1.148.0) is said of the
@@ -2472,7 +2511,8 @@ lg_round_word(0, M) :- lg_adverb_meaning(M).
 %% `They meet monthly.' monthly(meet(they))).
 lg_adverb_meaning(M) :-
     (   catch(typology_meaning(english, adverb, M), _, fail) -> true
-    ;   catch(typology_chance_adverb(english, M), _, fail)
+    ;   catch(typology_chance_adverb(english, M), _, fail) -> true
+    ;   catch(typology_phrase_word(english, adverb, M), _, fail)
     ).
 
 lg_np_shape(X) :- atom(X), !.
@@ -3527,7 +3567,11 @@ lg_np_item_ok(_, A) :- atom(A), lg_back_det(A).
 %% An adjective of a noun phrase: one the template has, or (since 1.149.0)
 %% a verb's participle or form in -ing that the participle adjective's
 %% chance reads (typology_part_adjective/2: the(transplanted(liver))).
-lg_np_adjective(L, A) :- ( typology_meaning(L, adjective, A) -> true ; typology_part_adjective(L, A) ).
+lg_np_adjective(L, A) :-
+    (   typology_meaning(L, adjective, A) -> true
+    ;   typology_part_adjective(L, A) -> true
+    ;   typology_phrase_word(L, adjective, A)
+    ).
 
 %% An adverb that grades an adjective in a term: an adverb's word that is
 %% no adjective's (`incurably', `very'); one that is (`pretty') is the
@@ -3628,7 +3672,7 @@ lg_capital(W, C) :-
 lg_class_ok(L, P/A, C) :-
     (   lg_code_class(cocolog, P/A, _)
     ->  lg_code_class(cocolog, P/A, C)
-    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == verb, typology_phrasal_chance(L, P) -> true ; C == adjective, lg_or_parts(P, _) -> true ; C == adjective, typology_part_adjective(L, P) )
+    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == verb, typology_phrasal_chance(L, P) -> true ; C == adjective, lg_or_parts(P, _) -> true ; C == adjective, typology_part_adjective(L, P) -> true ; typology_phrase_word(L, C, P) )
     ;   memberchk(C, [verb, adposition, noun]),
         (   typology_meaning(L, C, P) -> true
         ;   C == verb, typology_command_verb(L, P) -> true

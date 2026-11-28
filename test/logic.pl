@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 741),
-    ( R >= 730 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 730 right', VR, ok),
-    ( K >= 733 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 733 kept', VK, ok).
+    check('the second measure: its sentences', N, 751),
+    ( R >= 740 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 740 right', VR, ok),
+    ( K >= 743 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 743 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1382,6 +1382,34 @@ rule_objects :-
            ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
              atomic_list_concat(['no Cocolog yet: ', Why], Label3),
              check(Label3, C2, none) )).
+
+%% 1.152.0: the existence of a noun phrase of no denied, a denied existence
+%% of an individual refused, and the phrase words.
+no_existences :-
+    section('the existence of a noun phrase of no, a denied individual, the phrase words'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'There is no dog.'-'is_not(exist(A)) :-\n    dog(A).\n'-'No dog exists.',
+               'There was no dog.'-'is_not(past(exist(A))) :-\n    dog(A).\n'-'No dog existed.',
+               'There\'s no place like home.'-'is_not(exist(A)) :-\n    place(A),\n    like(A, home).\n'-'A place does not exist if it is like home.',
+               'He looked for her in vain.'-'past(in_vain(for(look(he), she))).\n'-same,
+               'They performed a cappella.'-'past(a_cappella(perform(they))).\n'-same,
+               'A bona fide offer.'-'offer(a(bona_fide(offer))).\nbona_fide(a(bona_fide(offer))).\n'-same,
+               'The firemen sleep.'-'is_sleep(the(pl(fireman))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    forall(member(S2, ['There was not a meeting of minds.', 'There is not a dog in a house.', 'There was no meeting of minds.']),
+           ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
+             atomic_list_concat(['a denied existence of an individual has no Cocolog: ', S2], Label2),
+             check(Label2, C2, none),
+             once(typology_read(english, S2, IR2)),
+             ( logic_why(IR2, W2) -> true ; W2 = none ),
+             atomic_list_concat(['and why: ', S2], Label3),
+             check(Label3, W2, negation(exist)) )).
 
 %% 1.150.0: a grade of a graded adjective, an adverb before a copula's
 %% adposition phrase, an adjective's word as an adverb, a phrase denied.

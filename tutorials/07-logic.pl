@@ -113,6 +113,7 @@ main :-
     joined_possessors,
     grades_and_denials,
     rule_objects,
+    no_existences,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1116,6 +1117,25 @@ rule_objects :-
     must('and back, the comparative', E3, 'The male fur seal is much larger than the female.'),
     ( logic_translate(english, cocolog, 'Every boy has a dog that he loves.', C4) -> true ; C4 = none ),
     must('no rule where a pronoun may stand for its variable', C4, none).
+
+%% 84. THE EXISTENCE OF A NOUN PHRASE OF NO, A DENIED INDIVIDUAL, A PHRASE
+%% WORD (1.152.0). `There is no dog.' is `There is not a dog.', a rule of
+%% the denied existence; a denied existence whose noun phrase would be an
+%% individual has no Cocolog, as its facts would say the individual exists
+%% (`There was not a meeting of minds.'); and a phrase word of WordNet is
+%% its predicate round what it says (in_vain).
+no_existences :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'There is no dog.', C1),
+    must('the existence of a noun phrase of no', C1, 'is_not(exist(A)) :-\n    dog(A).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'No dog exists.'),
+    ( logic_translate(english, cocolog, 'There was not a meeting of minds.', C2) -> true ; C2 = none ),
+    must('no denied existence of an individual', C2, none),
+    logic_translate(english, cocolog, 'He looked for her in vain.', C3),
+    must('a phrase word', C3, 'past(in_vain(for(look(he), she))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back, the phrase word', E3, 'He looked for her in vain.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

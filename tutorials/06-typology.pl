@@ -206,6 +206,7 @@ main :-
     joined_possessors,
     grades_and_denials,
     much_and_backs,
+    plurals_and_phrases,
     format("~ndone~n", []).
 
 
@@ -1821,6 +1822,30 @@ much_and_backs :-
     once(typology_read(english, 'We pay the rent monthly.', IR5)),
     IR5 = clause(_, _, _, _, _, Js5),
     must('a last -ly word no compound noun', Js5, [adv(monthly)]).
+
+%% 117. A NOUN OF A WORD AND MAN, A GROUP NOUN WITH NO -S, A PHRASE WORD OF
+%% WORDNET (1.152.0). The import puts a noun of a word and `man' or
+%% `woman' in the class men, its plural in -men (`fireman', `policewoman',
+%% `craftsman'), where `human' and `talisman' keep -s; a group noun of the
+%% class same takes a plural verb with no -s (`The police were hungry.');
+%% and where the words read nothing else, a run of words WordNet has as
+%% one adverb or one adjective is that word for the read alone (`He looked
+%% for her in vain.', `A bona fide offer.'), written back as its words.
+plurals_and_phrases :-
+    typology_load(english),
+    typology_plural(english, fireman, P1),
+    must('the plural of fireman', P1, firemen),
+    typology_plural(english, human, P2),
+    must('the plural of human', P2, humans),
+    once(typology_read(english, 'The police were hungry.', IR3)),
+    must('a group noun with a plural verb', IR3, copula(past, pos, np(police, pl, def, []), adj([hungry]))),
+    once(typology_read(english, 'He looked for her in vain.', IR4)),
+    IR4 = clause(_, _, _, _, _, Js4),
+    must('a phrase word as one adverb', Js4, [pp(for, pron(3, sg, f)), adv(in_vain)]),
+    typology_write(english, IR4, W4),
+    must('and written as its words', W4, 'He looked for her in vain.'),
+    once(typology_read(english, 'A bona fide offer.', IR5)),
+    must('a phrase word as one adjective', IR5, phrase(np(offer, sg, indef, [bona_fide]))).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
