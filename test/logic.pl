@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -216,7 +216,7 @@ code_general :-
     forall(member(C-Want, [
                'append(a, b, c).'-'Append holds for a, b and c.',
                'size(the(box), 3).'-'Size holds for the(box) and 3.',
-               'happy(X) :- dog(X), fed(X).'-'Happy holds for X if dog holds for X and fed holds for X.',
+               'happy(X) :- dog(X), blorp(X).'-'Happy holds for X if dog holds for X and blorp holds for X.',
                '?- like(X, Y).'-'For which X and Y does it hold that like holds for X and Y?',
                '?- human(socrates), mortal(socrates).'-'Does it hold that human holds for socrates and mortal holds for socrates?',
                'name(t, "Ann").'-'Name holds for t and [65, 110, 110].',
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 711),
-    ( R >= 701 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 701 right', VR, ok),
-    ( K >= 702 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 702 kept', VK, ok).
+    check('the second measure: its sentences', N, 721),
+    ( R >= 711 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 711 right', VR, ok),
+    ( K >= 713 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 713 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1322,6 +1322,33 @@ quantified_possessors :-
     ( logic_translate(english, cocolog, 'He saw a cover of every book.', C2) -> true ; C2 = none ),
     check('an indefinite possessed of every has no form yet', C2, none).
 
+%% 1.149.0: all before a possessor, a determiner joined nouns share, bare
+%% noun phrases joined as a possessor (and back: each individual's facts
+%% after the possessed's), a participle as an adjective, an adverb before
+%% a copula clause, win with two objects.
+joined_possessors :-
+    section('all before a possessor, a shared determiner, bare nouns joined as a possessor, a participle as an adjective, a front adverb, win'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'His evasion of all his creditors.'-'evasion(of(of(evasion, he), all(of(pl(creditor), he)))).\n'-same,
+               'He saw the dog and cat.'-'past(see(he, the(dog))).\npast(see(he, the(cat))).\n'-'He saw the dog. He saw the cat.',
+               'He is remembered for his generosity and civilization.'-'for(remembered(he), and(of(generosity, he), of(civilization, he))).\n'-'He is remembered for his generosity and his civilization.',
+               'A crowd of sitters and standers.'-'crowd(a(of(crowd, and(a(pl(sitter)), a(pl(stander)))))).\nsitter(a(pl(sitter))).\nstander(a(pl(stander))).\n'-same,
+               'A woman of breeding and refinement.'-'woman(a(of(woman, and(breeding, refinement)))).\n'-same,
+               'The bank is on the corner of Nassau and Witherspoon.'-'on(the(bank), of(corner, and(nassau, witherspoon))).\n'-same,
+               'Rejection of the transplanted liver.'-'rejection(of(rejection, the(transplanted(liver)))).\n'-'The transplanted liver\'s rejection.',
+               'We live in a cybernated age.'-'age(a(cybernated(age))).\ncybernated(a(cybernated(age))).\nin(live(we), a(cybernated(age))).\n'-same,
+               'Fortunately the pain was mild.'-'past(fortunately(mild(the(pain)))).\n'-'The pain was fortunately mild.',
+               'His diligence won him quick promotions.'-'promotion(a(pl(quick(promotion)))).\nquick(a(pl(quick(promotion)))).\npast(win(of(diligence, he), he, a(pl(quick(promotion))))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(cocolog, english, 'happy(X) :- dog(X), fed(X).', E2) -> true ; E2 = none ),
+    check('a participle is an adjective of a rule\'s noun (a general sentence through 1.148.0)', E2, 'Every fed dog is happy.').
+
 %% 1.147.0: a WordNet noun, a noun phrase of time first, other and
 %% another, a part as a copula's predicate, a command's condition, a
 %% pronoun of the if clause that agrees.
@@ -1517,7 +1544,7 @@ joined_terms :-
              check(Label, E, Back) )),
     ( once(typology_read(english, 'Drive a car or bus.', IR)) -> true ; IR = none ),
     ( logic_from_ir(IR, _) -> W = read ; logic_why(IR, W) ),
-    check('an indefinite item of or has no logic form', W, shape(or([np(car, sg, indef, []), np(bus, sg, mass, [])]))).
+    check('an indefinite item of or has no logic form', W, shape(or([np(car, sg, indef, []), np(bus, sg, indef, [])]))).
 
 %% 1.134.0: two adjectives or adverbs `but' joins are each a predicate,
 %% as `and''s are; `Don't' is a command's negation.

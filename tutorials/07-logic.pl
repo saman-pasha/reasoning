@@ -110,6 +110,7 @@ main :-
     adverbs_and_articles,
     chance_nouns,
     quantified_possessors,
+    joined_possessors,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1042,6 +1043,28 @@ quantified_possessors :-
     must('and back, a passive', E3, 'An umpire was appointed to settle the tax case.'),
     logic_translate(english, cocolog, 'He is no slouch.', C4),
     must('no before a copula noun', C4, 'is_not(slouch(he)).\n').
+
+%% 81. BARE NOUNS JOINED AS A POSSESSOR, A SHARED DETERMINER, A PARTICIPLE
+%% AS AN ADJECTIVE, WIN WITH TWO OBJECTS (1.149.0). A possessor of bare
+%% noun phrases joined is one term, and(T1, ..., Tn), each individual's
+%% facts after the possessed's, and it comes back as one possessor; a
+%% shared possessive pronoun is each item's; a participle the chance read
+%% as an adjective is an adjective's predicate; `win' takes two objects
+%% as `give' does.
+joined_possessors :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'A crowd of sitters and standers.', C1),
+    must('bare nouns joined as a possessor', C1, 'crowd(a(of(crowd, and(a(pl(sitter)), a(pl(stander)))))).\nsitter(a(pl(sitter))).\nstander(a(pl(stander))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'A crowd of sitters and standers.'),
+    logic_translate(english, cocolog, 'He is remembered for his generosity and civilization.', C2),
+    must('a shared possessive pronoun', C2, 'for(remembered(he), and(of(generosity, he), of(civilization, he))).\n'),
+    logic_translate(english, cocolog, 'We live in a cybernated age.', C3),
+    must('a participle as an adjective', C3, 'age(a(cybernated(age))).\ncybernated(a(cybernated(age))).\nin(live(we), a(cybernated(age))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back, a participle', E3, 'We live in a cybernated age.'),
+    logic_translate(english, cocolog, 'His diligence won him quick promotions.', C4),
+    must('win with two objects', C4, 'promotion(a(pl(quick(promotion)))).\nquick(a(pl(quick(promotion)))).\npast(win(of(diligence, he), he, a(pl(quick(promotion))))).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

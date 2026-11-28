@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3131,6 +3131,47 @@ split_particles :-
     ( once(typology:ty_noun(english, caramel, _, _, _, _)) -> A2 = left ; A2 = none ),
     check('the plural chance leaves no row behind', A2, none).
 
+%% 1.149.0: all before a possessor, a determiner joined nouns share, bare
+%% noun phrases joined as a possessor, the participle adjective's chance,
+%% the chance of an adverb before a copula clause, win with two objects.
+joined_possessors :-
+    section('all before a possessor, a shared determiner, bare nouns joined as a possessor, a participle as an adjective, an adverb before a copula clause, win'),
+    forall(member(T-Want-Back, [
+               'His evasion of all his creditors.'-phrase(of(all(of(pron(3, sg, m), np(creditor, pl, def, []))), of(pron(3, sg, m), np(evasion, sg, def, []))))-same,
+               'He saw the dog and cat.'-clause(see, past, pos, pron(3, sg, m), and([np(dog, sg, def, []), np(cat, sg, def, [])]))-'He saw the dog and the cat.',
+               'The room had only a bed and chair.'-clause(have, past, pos, np(room, sg, def, []), only(and([np(bed, sg, indef, []), np(chair, sg, indef, [])])))-'The room had only a bed and a chair.',
+               'Her husband and mother-in-law tyrannize her.'-clause(tyrannize, present, pos, and([of(pron(3, sg, f), np(husband, sg, def, [])), of(pron(3, sg, f), np('mother-in-law', sg, def, []))]), pron(3, sg, f))-'Her husband and her mother-in-law tyrannize her.',
+               'The interaction of yin and yang.'-phrase(of(and([np(yin, sg, mass, []), np(yang, sg, mass, [])]), np(interaction, sg, def, [])))-same,
+               'A crowd of sitters and standers.'-phrase(of(and([np(sitter, pl, indef, []), np(stander, pl, indef, [])]), np(crowd, sg, indef, [])))-same,
+               'Rejection of the transplanted liver.'-phrase(of(np(liver, sg, def, [transplanted]), np(rejection, sg, mass, [])))-same,
+               'Colossal crumbling ruins of an ancient temple.'-phrase(of(np(temple, sg, indef, [ancient]), np(ruin, pl, indef, [colossal, crumbling])))-same,
+               'A confessed murderer.'-phrase(np(murderer, sg, indef, [confessed]))-same,
+               'Fortunately the pain was mild.'-copula(past, pos, np(pain, sg, def, []), adj([adv(fortunately, mild)]))-'The pain was fortunately mild.',
+               'Unfortunately, the house was small.'-copula(past, pos, np(house, sg, def, []), adj([adv(unfortunately, small)]))-'The house was unfortunately small.',
+               'His diligence won him quick promotions.'-clause(win, past, pos, of(pron(3, sg, m), np(diligence, sg, def, [])), io(pron(3, sg, m), np(promotion, pl, indef, [quick])))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'A cup of tea and a biscuit.', R1)) -> true ; R1 = none ),
+    check('an item with an article is no bare noun phrase of a joined possessor', R1, phrase(and([of(np(tea, sg, mass, []), np(cup, sg, indef, [])), np(biscuit, sg, indef, [])]))),
+    ( once(typology_read(english, 'An impressive array of food ready and waiting for the guests.', R2)) -> true ; R2 = none ),
+    check('no bare noun of an adjective\'s word after a noun\'s word read as an adjective', R2, none),
+    ( once(typology_read(english, 'Often drugs and crime are not dissociable.', R3)) -> true ; R3 = none ),
+    check('no front adverb before a copula clause denied', R3, none),
+    ( once(typology_read(english, 'Subdued lights and soft music.', R4)) -> true ; R4 = none ),
+    check('a bare plural shares no determiner', R4, phrase(and([np(light, pl, indef, [subdued]), np(music, sg, mass, [soft])]))),
+    ( once(typology:ty_adjective(english, transplanted, _, _, _)) -> A1 = left ; A1 = none ),
+    check('the participle adjective\'s chance leaves no row behind', A1, none),
+    ( typology_part_adjective(english, transplanted) -> A2 = yes ; A2 = no ),
+    check('a verb\'s participle is a participle adjective', A2, yes),
+    ( typology_part_adjective(english, broken) -> A3 = yes ; A3 = no ),
+    check('an adjective\'s word is none', A3, no).
+
 t_has_ger(T) :-
     compound(T),
     (   T = ger(_, _, _) -> true ; T =.. [_|As], member(A, As), t_has_ger(A) ), !.
@@ -3856,8 +3897,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6804 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 804 sentences read at 1.148.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6824 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 824 sentences read at 1.149.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

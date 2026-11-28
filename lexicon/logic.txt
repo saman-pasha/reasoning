@@ -750,3 +750,14 @@ He turned it off.	past(turn_off(he, it)).
 She lives in northern Italy.	in(live(she), northern(italy)).
 He ate only a slice of bread.	slice(a(of(slice, bread))). past(eat(he, only(a(of(slice, bread))))).
 The answer is right and not wrong.	right(the(answer)). is_not(wrong(the(answer))).
+# all before a possessor; a determiner joined nouns share; bare nouns joined as a possessor; a participle as an adjective; an adverb before a copula clause; win with two objects (1.149.0)
+The loss of all her friends.	loss(of(loss, all(of(pl(friend), she)))).
+He washed the cup and plate.	past(wash(he, the(cup))). past(wash(he, the(plate))).
+She is known for her courage and honesty.	for(known(she), and(of(courage, she), of(honesty, she))).
+A box of nails and screws.	box(a(of(box, and(a(pl(nail)), a(pl(screw)))))). nail(a(pl(nail))). screw(a(pl(screw))).
+The smell of smoke and oil.	smell(of(smell, and(smoke, oil))).
+She returned the borrowed book.	past(return(she, the(borrowed(book)))).
+They live in a rented house.	house(a(rented(house))). rented(a(rented(house))). in(live(they), a(rented(house))).
+Luckily the road was dry.	past(luckily(dry(the(road)))).
+Sometimes the sea is calm.	sometimes(calm(the(sea))).
+His talent won him fame.	past(win(of(talent, he), he, fame)).

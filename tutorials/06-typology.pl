@@ -203,6 +203,7 @@ main :-
     adverbs_and_articles,
     chance_nouns,
     split_particles,
+    joined_possessors,
     format("~ndone~n", []).
 
 
@@ -1742,6 +1743,33 @@ split_particles :-
     once(typology_read(english, 'Even atheists can be eschatologically minded.', IR5)),
     IR5 = copula(_, _, S5, _),
     must('even before a noun phrase', S5, even(np(atheist, pl, indef, []))).
+
+%% 114. ALL BEFORE A POSSESSOR, A SHARED DETERMINER, BARE NOUNS JOINED AS A
+%% POSSESSOR, A PARTICIPLE AS AN ADJECTIVE, AN ADVERB BEFORE A COPULA
+%% CLAUSE (1.149.0). `all' stands before a possessor as before any noun
+%% phrase (`His evasion of all his creditors.'); a bare singular noun after
+%% `and' takes the first item's article or possessive pronoun (`the dog
+%% and cat' is written `the dog and the cat'); bare noun phrases joined
+%% after `of' are one possessor (`the interaction of yin and yang'), never
+%% the possessed's phrase joined to the last of them; and where the words
+%% read nothing else, a verb's participle before a noun is an adjective
+%% (`the transplanted liver'), and an adverb before a copula clause grades
+%% its adjective (`Fortunately the pain was mild.').
+joined_possessors :-
+    typology_load(english),
+    once(typology_read(english, 'His evasion of all his creditors.', IR1)),
+    IR1 = phrase(of(P1, _)),
+    must('all before a possessor', P1, all(of(pron(3, sg, m), np(creditor, pl, def, [])))),
+    once(typology_read(english, 'He saw the dog and cat.', IR2)),
+    typology_write(english, IR2, W2),
+    must('a determiner the items share', W2, 'He saw the dog and the cat.'),
+    once(typology_read(english, 'The interaction of yin and yang.', IR3)),
+    must('bare nouns joined as a possessor', IR3, phrase(of(and([np(yin, sg, mass, []), np(yang, sg, mass, [])]), np(interaction, sg, def, [])))),
+    once(typology_read(english, 'Rejection of the transplanted liver.', IR4)),
+    must('a participle as an adjective', IR4, phrase(of(np(liver, sg, def, [transplanted]), np(rejection, sg, mass, [])))),
+    once(typology_read(english, 'Fortunately the pain was mild.', IR5)),
+    typology_write(english, IR5, W5),
+    must('an adverb before a copula clause', W5, 'The pain was fortunately mild.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

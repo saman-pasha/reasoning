@@ -995,7 +995,7 @@
                       typology_references/2, typology_reason_ir/2,
                       typology_coverage/4, typology_meaning/3, typology_plural/3,
                       typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2,
-                      typology_phrasal_chance/2 ]).
+                      typology_phrasal_chance/2, typology_part_adjective/2 ]).
 
 :- use_module(library(reasoning/reason), [ reason_base/2 ]).
 
@@ -2358,6 +2358,14 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_adjname_chance(L, Written),
         ty_adjname_on(ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
         ty_ir_adjname(IR1)
+    *-> true
+    ;   ty_padj_chance(L, Lowered, As),
+        ty_padj_rows(L, As, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_padj_used(As, IR1)
+    *-> true
+    ;   ty_cfront_chance(L, Written, Lowered, W, Written1, Lowered1),
+        ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
+        ty_cfront_grade(W, IR0, IR1)
     ),
     ty_ir_out(IR1, IR).
 
@@ -2521,8 +2529,11 @@ ty_wnn_word(L, W, N) :-
 %% was paid in full.' is no pay_in), are a verb of the two, its meaning
 %% Verb_Particle, for the read
 %% alone (ty_pvc_rows/3, a row of `any' object): `He emptied out a shoeful
-%% of water.' clause(empty_out, past, pos, pron(3, sg, m), ...), `Scoop out
-%% a melon.', `Knocked out by doped wine.'. The reading is kept only where
+%% of water.' clause(empty_out, past, pos, pron(3, sg, m), ...), `Winch up
+%% the slack line.', `He scraped away the accretions of paint.' (a noun's
+%% word alone is no verb of the chance: `Scoop out a melon.' stays unread,
+%% as does a passive with no subject, `Knocked out by doped wine.'). The
+%% reading is kept only where
 %% it says such a verb (ty_pvc_used/2). The writer writes such an IR the
 %% same way, and level 2 asks typology_phrasal_chance/2.
 ty_pvc_chance(L, Ws, Ps) :-
@@ -2581,6 +2592,79 @@ ty_ir_adjname(T) :-
     compound(T),
     (   T = adjs(_, Nm), nonvar(Nm), Nm = name(_) -> true
     ;   T =.. [_|As], member(A, As), ty_ir_adjname(A) -> true
+    ).
+
+%% THE PARTICIPLE ADJECTIVE'S CHANCE (since 1.149.0), the fourteenth: where
+%% the words read nothing else, a verb's participle or its form in -ing
+%% (typology_part_adjective/2) whose word is no adjective's and no noun's,
+%% standing before a noun's or an adjective's word (or a noun's of a
+%% possessor's suffix, `the transplanted liver's'), after an article, a
+%% possessive, an adjective's word or an adverb's, or first, is an
+%% adjective of its own word for the read alone (a ty_adjective/5 row of
+%% any gender and number): `Rejection of the transplanted liver.'
+%% phrase(of(np(liver, sg, def, [transplanted]), ...)), `Colossal crumbling
+%% ruins of an ancient temple.', `Glacially deposited material.'. The
+%% reading is kept only where a noun phrase holds one of the chance's
+%% adjectives (ty_padj_used/2; the rows stand while the read leaves a
+%% choice, so it asks the words, never their class). The writer writes such an IR the same way, and level 2
+%% asks typology_part_adjective/2.
+ty_padj_chance(L, Ws, As) :-
+    findall(W, ty_padj_at(L, Ws, W), As0), sort(As0, As), As \== [].
+
+ty_padj_at(L, Ws, W) :-
+    append(Pre, [W, X|_], Ws), atom(W), atom(X),
+    (   ty_word_class(L, noun, X) -> true
+    ;   ty_word_class(L, adjective, X) -> true
+    ;   ( atom_concat(X0, '\'s', X) -> true ; atom_concat(X0, '\'', X) ), ty_word_class(L, noun, X0)
+    ),
+    (   Pre == [] -> true
+    ;   last(Pre, P), atom(P),
+        ( ty_ingn_det(L, P) -> true ; ty_word_class(L, adjective, P) -> true ; ty_word_class(L, adverb, P) )
+    ),
+    typology_part_adjective(L, W).
+
+%% THE CHANCE OF AN ADVERB BEFORE A COPULA CLAUSE (since 1.149.0), the
+%% fifteenth: where the words read nothing else, an adverb's word first
+%% (a comma after it or not) before words that read as a copula clause of
+%% the present or the past, not denied, whose predicate is one adjective,
+%% grades that adjective (`Fortunately the pain was mild.' is copula(past,
+%% pos, np(pain, sg, def, []), adj([adv(fortunately, mild)])), written `The
+%% pain was fortunately mild.'). Before a verb clause such an adverb is an
+%% adjunct in every read (`Unfortunately he went home.').
+ty_cfront_chance(L, [_|Written1], [W0|Lowered1], W, Written1, Lowered1) :-
+    atom(W0), ( atom_concat(W, ',', W0) -> true ; W = W0 ),
+    ty_word_class(L, adverb, W),
+    Lowered1 = [_, _|_].
+
+ty_cfront_grade(W, copula(T, pos, S, adj([A])), copula(T, pos, S, adj([adv(W, A)]))) :-
+    atom(A), memberchk(T, [present, past]).
+
+%% A verb's participle (in -ed or -en) or its form in -ing whose word is no
+%% adjective's and no noun's.
+typology_part_adjective(L, W) :-
+    atom(W),
+    ( sub_atom(W, _, 2, 0, ed) -> true ; sub_atom(W, _, 2, 0, en) -> true ; sub_atom(W, _, 3, 0, ing) ),
+    \+ ty_word_class(L, adjective, W), \+ ty_word_class(L, noun, W),
+    (   sub_atom(W, _, 3, 0, ing) -> once(ty_ing_word(L, _, W))
+    ;   once(ty_participle_word(L, _, W))
+    ).
+
+ty_padj_rows(L, As, G) :-
+    setup_call_cleanup(forall(member(A, As), assertz(ty_adjective(L, A, any, any, A))), G,
+                       forall(member(A, As), ignore(retract(ty_adjective(L, A, any, any, A))))).
+
+ty_padj_used(Ws, T) :-
+    compound(T),
+    (   T = np(_, _, _, As), is_list(As), member(A, As), atom(A), memberchk(A, Ws) -> true
+    ;   T =.. [_|Args], member(X, Args), ty_padj_used(Ws, X) -> true
+    ).
+
+ty_ir_padj(L, T, As) :- findall(A, ty_ir_padj_one(L, T, A), As0), sort(As0, As), As \== [].
+
+ty_ir_padj_one(L, T, A) :-
+    compound(T),
+    (   T = np(_, _, _, As), is_list(As), member(A, As), atom(A), typology_part_adjective(L, A)
+    ;   T =.. [_|Args], member(X, Args), ty_ir_padj_one(L, X, A)
     ).
 
 %% A clause's verb in an IR, at any depth.
@@ -2987,6 +3071,8 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ->  once(ty_deny_on(ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_adjname(IR)
     ->  once(ty_adjname_on(ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_ir_padj(L, IR, As)
+    ->  once(ty_padj_rows(L, As, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   '$ty_hyph_made'(L),
         nb_setval('$ty_hyph_new', no),
         ty_hyph_ir(L, IR),
@@ -7177,6 +7263,38 @@ ty_possessor(L, G, Next, _) --> ty_name_here, { ty_name_slot(G) }, ty_name_linke
 ty_possessor(L, adjs(As, Nm), Next, _) -->
     { nb_current('$ty_adjname', on), Next == none },
     ty_name_words(L, adjs(As, Nm), _).
+%% ALL BEFORE A POSSESSOR (since 1.149.0), all(NP) where nothing links to
+%% its last word, NP what all may stand before (`His evasion of all his
+%% creditors.' of(all(of(pron(3, sg, m), np(creditor, pl, def, []))),
+%% ...), `of all the details'). Asked only where the next word is all's.
+ty_possessor(L, all(NP), Next, Depth) -->
+    { Next == none, '$ty_predet_made'(L) },
+    ty_here(S0),
+    { ty_predet_ahead(L, all, S0) },
+    ty_predet_words(L, all),
+    ty_possessor(L, NP, Next, Depth),
+    { ty_all_np(NP) }.
+%% BARE NOUN PHRASES JOINED AS A POSSESSOR (since 1.149.0), and(Xs) or
+%% or(Xs) where nothing links to the last word, each item a bare noun
+%% phrase or a name (ty_bare_item/2; no bare noun whose word is an
+%% adjective's too after an adjective whose word is a noun's, `food ready'):
+%% `The interaction of yin and yang.'
+%% of(and([np(yin, sg, mass, []), np(yang, sg, mass, [])]), np(interaction,
+%% sg, def, [])), `the corner of Nassau and Witherspoon'. Through 1.148.0
+%% such words were the possessed's phrase joined to the last item, and([of(
+%% np(yin, ...), np(interaction, ...)), np(yang, ...)]), which a
+%% coordination reads no more (ty_coord_list/7).
+%% Reading, only in a language with a definite article, where the next
+%% word is no article's and no possessive's and the conjunction's first
+%% word is among the words left (ty_bare_join/4). One clause: as two of
+%% its shapes in the head, and(Xs) and or(Xs), German's round trips cost
+%% 0.5 % more inferences.
+ty_possessor(L, C, Next, _, S0, S) :-
+    '$ty_barej_made'(L),
+    Next == none,
+    ty_coord_here(S0, S0),
+    ty_bare_start(L, S0),
+    ty_bare_join(L, C, S0, S).
 %% A gerund as a possessor where nothing links to its last word (since
 %% 1.138.0: `The job of repairing the engine took several hours.'), in the
 %% gerund's chance alone.
@@ -8308,6 +8426,9 @@ ty_verb_row(L, V, T, N, P, Words) :-
 :- dynamic('$ty_partw'/3).
 %% A language with a ty_predeterminer/3 row (since 1.118.0).
 :- dynamic('$ty_predet_made'/1).
+%% A language with a definite article (since 1.149.0), where bare noun
+%% phrases joined may be a possessor.
+:- dynamic('$ty_barej_made'/1).
 :- dynamic('$ty_pdw'/3).
 %% A language with a ty_pronoun(L, r, Words, Conditions) row (since 1.126.0).
 :- dynamic('$ty_refl_made'/1).
@@ -8434,6 +8555,7 @@ ty_vfirst_make(L) :-
     retractall('$ty_part_made'(L)),
     retractall('$ty_partw'(_, L, _)),
     retractall('$ty_predet_made'(L)),
+    retractall('$ty_barej_made'(L)),
     retractall('$ty_pdw'(_, L, _)),
     retractall('$ty_refl_made'(L)),
     retractall('$ty_pron_word'(L, _)),
@@ -8497,6 +8619,7 @@ ty_vfirst_make(L) :-
     forall(ty_partitive(L, PQ, [PQW|_], _), assertz('$ty_partw'(PQW, L, PQ))),
     forall(( ty_adjective_list(L, last, LAs), is_list(LAs), member(LA, LAs), \+ '$ty_adj_last'(LA, L) ), assertz('$ty_adj_last'(LA, L))),
     ( ty_predeterminer(L, _, _) -> assertz('$ty_predet_made'(L)) ; true ),
+    ( ty_article(L, def, _, _, _) -> assertz('$ty_barej_made'(L)) ; true ),
     forall(ty_predeterminer(L, PK, [PW|_]), assertz('$ty_pdw'(PW, L, PK))),
     ( ty_pronoun(L, r, _, _) -> assertz('$ty_refl_made'(L)) ; true ),
     forall(( ty_pronoun(L, _, PWs, _), member(PW, PWs), \+ '$ty_pron_word'(L, PW) ), assertz('$ty_pron_word'(L, PW))),
@@ -9019,9 +9142,33 @@ ty_coord_any(C, K, Xs) :-
 
 %% The items: the first, each after it but the last after a comma, the
 %% last after the conjunction's words.
-ty_coord_list(L, R, K, [X|Xs], [F|Fs]) -->
-    ty_conjunct(L, R, X, F),
-    ty_coord_rest(L, R, K, first, Xs, Fs).
+%% A DETERMINER THE ITEMS SHARE (since 1.149.0): reading, where the first
+%% item is a noun phrase of `the', `a', `this' or `that', or one of a
+%% possessive pronoun's (ty_share_of/2), each later item that is a bare
+%% singular noun takes it (`the dog and cat' is and([np(dog, sg, def, []),
+%% np(cat, sg, def, [])]), `his generosity and civilization' of(pron(3,
+%% sg, m), ...) twice), and such an item may be a person's or an animal's
+%% where the first item is one ('$ty_coshare' on: `He saw the dog and
+%% cat.'; `a small and black dog' is no `a small' and `a black dog'). Through 1.148.0 a later
+%% item was a bare noun, mass (`The room had only a bed and chair.' said
+%% chair in general), or none where it was a person's or an animal's. The
+%% writer writes each item's own determiner (`the dog and the cat').
+ty_coord_list(L, R, K, Ys, [F|Fs], S0, S) :-
+    (   var(Ys)
+    ->  ty_conjunct(L, R, X, F, S0, S1),
+        (   ty_share_of(X, Sh)
+        ->  ( ty_share_animate(L, X) -> b_setval('$ty_coshare', on) ; true ),
+            ty_coord_rest(L, R, K, first, Xs0, Fs, S1, S),
+            b_setval('$ty_coshare', off),
+            maplist(ty_share_item(Sh), Xs0, Xs)
+        ;   ty_coord_rest(L, R, K, first, Xs, Fs, S1, S)
+        ),
+        Ys = [X|Xs],
+        \+ ( X = of(P, _), ty_bare_item(L, P), maplist(ty_bare_item(L), Xs) )
+    ;   Ys = [X|Xs],
+        ty_conjunct(L, R, X, F, S0, S1),
+        ty_coord_rest(L, R, K, first, Xs, Fs, S1, S)
+    ).
 
 ty_coord_rest(L, R, K, At, [X], [F]) -->
     ty_serial_mark(L, At),
@@ -9043,6 +9190,47 @@ ty_coord_last(L, R, C, F) -->
     ty_coord_ahead(L, K),
     ty_coord_list(L, R, K, Xs, Fs),
     { ty_coord_features(K, Fs, F) }.
+
+ty_share_of(np(_, N, D, _), D) :- atom(D), ( memberchk(D, [def, this, that]) -> true ; D == indef, N == sg ).
+ty_share_of(of(P, np(_, _, def, _)), poss(P)) :- nonvar(P), P = pron(_, _, _).
+
+%% The first item is a person's or an animal's noun phrase.
+ty_share_animate(L, X) :-
+    ( X = of(_, np(M, _, _, _)) -> true ; X = np(M, _, _, _) ),
+    atom(M), once(ty_noun(L, M, _, A, _, _)), memberchk(A, [person, animate]).
+
+%% Reading, the conjunction's first word is among the words left: through
+%% ty_coord_ahead//2 alone, each possessor of a text with one read its
+%% first item twice (Persian's round trips 0.26 % more inferences).
+ty_coord_left(L, K, S0) :- ( var(S0) -> true ; ty_conjunction_first(L, K, W), memberchk(W, S0) -> true ).
+
+ty_bare_start(L, S0) :-
+    (   var(S0) -> true
+    ;   S0 = [W|_], atom(W), \+ ty_word_class(L, article, W), \+ ty_word_class(L, possessive, W)
+    ).
+
+ty_bare_join(L, C, S0, S) :-
+    ty_coord_np_slot(C, K, Xs),
+    ty_coord_ahead(L, K, S0, S0),
+    ty_coord_left(L, K, S0),
+    ty_coord_list(L, none, K, Xs, _, S0, S),
+    maplist(ty_bare_item(L), Xs).
+
+ty_bare_item(L, X) :-
+    nonvar(X),
+    (   X = np(M, N, D, As)
+    ->  (   D == mass
+        ->  \+ ( ty_mass_relaxed(L, M), member(A, As), atom(A), ty_word_class(L, noun, A) )
+        ;   D == indef, N == pl
+        )
+    ;   X = name(_)
+    ).
+
+ty_share_item(Sh, X0, X) :-
+    (   nonvar(X0), X0 = np(N, Num, D, As), Num == sg, D == mass
+    ->  ( Sh = poss(P) -> X = of(P, np(N, sg, def, As)) ; X = np(N, sg, Sh, As) )
+    ;   X = X0
+    ).
 
 %% An item: a noun phrase or a possessor's, with no marks (none) or with
 %% its role's (role(Role)).
@@ -10118,7 +10306,8 @@ ty_mass_ok(L, M, As) :-
     nonvar(M),
     once(ty_noun(L, M, _, A, Sg, _)),
     (   \+ memberchk(A, [person, animate]) -> true
-    ;   nb_current('$ty_phrase', yes), nonvar(As), As = [_|_]
+    ;   nb_current('$ty_phrase', yes), nonvar(As), As = [_|_] -> true
+    ;   nb_current('$ty_coshare', on)
     ),
     (   nb_current('$ty_mass_adj', yes) -> true
     ;   nb_current('$ty_massr', on), member(X, As), \+ ( compound(X), X = ap(_, _) ) -> true

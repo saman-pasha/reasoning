@@ -188,6 +188,21 @@
 %% and `NOT' BEFORE AN ADJECTIVE denies its atom (`The decree is nisi and
 %% not absolute.'). All but `even', and back.
 %%
+%% BARE NOUN PHRASES JOINED AS A POSSESSOR (since 1.149.0) are one term,
+%% and(T1, ..., Tn), each individual's facts after the possessed's (`A
+%% crowd of sitters and standers.' crowd(a(of(crowd, and(a(pl(sitter)),
+%% a(pl(stander)))))), sitter(...), stander(...)), and back as one possessor
+%% (lg_joined_terms/2). A POSSESSIVE PRONOUN THE ITEMS SHARE is each item's
+%% (`He is remembered for his generosity and civilization.' and(of(
+%% generosity, he), of(civilization, he))). A PARTICIPLE THE READER'S
+%% CHANCE TOOK AS AN ADJECTIVE is an adjective's predicate
+%% (`We live in a cybernated age.' cybernated(a(cybernated(age)))), and
+%% back (lg_np_adjective/2 asks typology_part_adjective/2). `ALL' BEFORE A
+%% POSSESSOR is all(T) (`His evasion of all his creditors.' evasion(of(of(
+%% evasion, he), all(of(pl(creditor), he))))). An adverb before a copula
+%% clause grades its adjective (`Fortunately the pain was mild.'
+%% past(fortunately(mild(the(pain))))), and `win' takes two objects.
+%%
 %% NO, EVERY, ANY AND SOME (since 1.139.0): `no' is `every' and the clause
 %% denied (`No dog barks.' is_not(bark(X)) :- dog(X)); `any' is `every'; a
 %% noun phrase of `every', `no' or `any' that is a constant's object, an
@@ -2510,7 +2525,11 @@ lg_shape_facts(of(T, P), K, Fs) :- !,
         append(FsA, FsB, Fs0)
     ;   lg_np_facts(T, K, Fs0)
     ),
-    (   nonvar(P), lg_ind_shape(P, _) -> lg_term_facts(P, Fs1) ; Fs1 = [] ),
+    (   nonvar(P), lg_ind_shape(P, _) -> lg_term_facts(P, Fs1)
+    ;   lg_joined_terms(P, Ps)
+    ->  findall(F, ( member(X, Ps), lg_ind_shape(X, _), lg_term_facts(X, Fx), member(F, Fx) ), Fs1)
+    ;   Fs1 = []
+    ),
     append(Fs0, Fs1, Fs).
 lg_shape_facts(S, K, Fs) :- lg_pp_term(S), !,
     S =.. [_, T, X],
@@ -2518,6 +2537,11 @@ lg_shape_facts(S, K, Fs) :- lg_pp_term(S), !,
     (   nonvar(X), lg_ind_shape(X, _) -> lg_term_facts(X, Fs1) ; Fs1 = [] ),
     append(Fs0, Fs1, Fs).
 lg_shape_facts(T, K, Fs) :- lg_np_facts(T, K, Fs).
+
+%% A possessor of joined terms (since 1.149.0: of(crowd, and(a(pl(sitter)),
+%% a(pl(stander)))) `a crowd of sitters and standers'): each individual's
+%% facts after the possessed's.
+lg_joined_terms(P, Ps) :- nonvar(P), compound(P), P =.. [J|Ps], memberchk(J, [and, or]), Ps = [_, _|_].
 
 %% A term of an adposition phrase after a noun (since 1.83.0): Prep(T, X),
 %% two arguments, any name but of.
@@ -3357,9 +3381,14 @@ lg_ir_aps(L, Cs, [X|Xs], [Y|Ys]) :-
 lg_np_item_ok(L, n(M)) :- !, typology_meaning(L, noun, M).
 lg_np_item_ok(L, or(Bs)) :- !, is_list(Bs), forall(member(B, Bs), typology_meaning(L, adjective, B)).
 lg_np_item_ok(L, ap(A, P, _, _)) :- !, typology_meaning(L, adjective, A), typology_meaning(L, adposition, P).
-lg_np_item_ok(L, adv(M, A)) :- !, typology_meaning(L, adverb, M), typology_meaning(L, adjective, A).
-lg_np_item_ok(L, A) :- typology_meaning(L, adjective, A).
+lg_np_item_ok(L, adv(M, A)) :- !, typology_meaning(L, adverb, M), lg_np_adjective(L, A).
+lg_np_item_ok(L, A) :- lg_np_adjective(L, A).
 lg_np_item_ok(_, A) :- atom(A), lg_back_det(A).
+
+%% An adjective of a noun phrase: one the template has, or (since 1.149.0)
+%% a verb's participle or form in -ing that the participle adjective's
+%% chance reads (typology_part_adjective/2: the(transplanted(liver))).
+lg_np_adjective(L, A) :- ( typology_meaning(L, adjective, A) -> true ; typology_part_adjective(L, A) ).
 
 %% An adverb that grades an adjective in a term: an adverb's word that is
 %% no adjective's (`incurably', `very'); one that is (`pretty') is the
@@ -3456,7 +3485,7 @@ lg_capital(W, C) :-
 lg_class_ok(L, P/A, C) :-
     (   lg_code_class(cocolog, P/A, _)
     ->  lg_code_class(cocolog, P/A, C)
-    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == verb, typology_phrasal_chance(L, P) -> true ; C == adjective, lg_or_parts(P, _) )
+    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == verb, typology_phrasal_chance(L, P) -> true ; C == adjective, lg_or_parts(P, _) -> true ; C == adjective, typology_part_adjective(L, P) )
     ;   memberchk(C, [verb, adposition, noun]),
         (   typology_meaning(L, C, P) -> true
         ;   C == verb, typology_command_verb(L, P) -> true
