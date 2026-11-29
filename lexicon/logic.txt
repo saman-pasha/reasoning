@@ -838,3 +838,14 @@ It is a mistake to sell the house.	mistake(to(sell(someone, the(house)))).
 It was her plan to win the race.	past(plan(to(win(someone, the(race))), she)).
 The dog was more and more tired.	past(more_and_more(tired(the(dog)))).
 Weed the garden.	imperative(weed(you, the(garden))).
+# or; not X but Y where a noun phrase stands; an adverb of an adjective's word; a cleft of not X but Y; at least; to before a verb's noun after it; fewer and fewer; first before a copula (1.157.0)
+The cat sleeps or the dog barks.	or(is_sleep(the(cat)), bark(the(dog))).
+Close the door or open the window.	or(imperative(is_close(you, the(door))), imperative(open(you, the(window)))).
+She bought not a hat but a coat.	coat(a(coat)). past(buy(she, a(coat))). hat(a(hat)). is_not(past(buy(she, a(hat)))).
+They saw not one but two birds.	bird(a(pl(two(bird)))). two(a(pl(two(bird)))). past(see(they, a(pl(two(bird))))). bird(a(one(bird))). one(a(one(bird))). is_not(past(see(they, a(one(bird))))).
+He is pretty tall.	pretty(tall(he)).
+It is not money but love that matters.	matter(love). is_not(matter(money)).
+He has at least two cars.	car(a(pl(at_least_two(car)))). at_least_two(a(pl(at_least_two(car)))). have(he, a(pl(at_least_two(car)))).
+It is a mistake to shout.	mistake(to(shout(someone))).
+Fewer and fewer people came.	person(a(pl(fewer_and_fewer(person)))). fewer_and_fewer(a(pl(fewer_and_fewer(person)))). past(come(a(pl(fewer_and_fewer(person))))).
+First he was angry, then he was calm.	past(first(angry(he))). past(then(calm(he))).

@@ -556,6 +556,30 @@ ty_article(english, much, any, sg, much).
 ty_article(english, more, any, any, more).
 ty_article(english, less, any, sg, less).
 ty_article(english, fewer, any, pl, fewer).
+%% `fewer and fewer' before a plural, and `at least' before a number
+%% (since 1.157.0: `Workers are finding fewer and fewer job
+%% opportunities.' np(opportunity, pl, fewer_and_fewer, [n(job)]), `A
+%% successful musical must have at least three good songs.' np(song, pl,
+%% at_least_three, [good])), articles of several words as `a few' is.
+ty_article(english, fewer_and_fewer, any, pl, 'fewer and fewer').
+ty_article(english, at_least_one, any, sg, 'at least one').
+ty_article(english, at_least_two, any, pl, 'at least two').
+ty_article(english, at_least_three, any, pl, 'at least three').
+ty_article(english, at_least_four, any, pl, 'at least four').
+ty_article(english, at_least_five, any, pl, 'at least five').
+ty_article(english, at_least_six, any, pl, 'at least six').
+ty_article(english, at_least_seven, any, pl, 'at least seven').
+ty_article(english, at_least_eight, any, pl, 'at least eight').
+ty_article(english, at_least_nine, any, pl, 'at least nine').
+ty_article(english, at_least_ten, any, pl, 'at least ten').
+ty_article(english, at_least_eleven, any, pl, 'at least eleven').
+ty_article(english, at_least_twelve, any, pl, 'at least twelve').
+ty_article(english, at_least_twenty, any, pl, 'at least twenty').
+ty_article(english, at_least_thirty, any, pl, 'at least thirty').
+ty_article(english, at_least_forty, any, pl, 'at least forty').
+ty_article(english, at_least_fifty, any, pl, 'at least fifty').
+ty_article(english, at_least_hundred, any, pl, 'at least hundred').
+ty_article(english, at_least_thousand, any, pl, 'at least thousand').
 ty_quantifier_pronoun(english, some, thing, [something]).
 ty_quantifier_pronoun(english, some, person, [someone]).
 ty_quantifier_pronoun(english, some, person, [somebody]).

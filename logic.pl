@@ -648,7 +648,10 @@ lg_pass_purpose(J, J).
 lg_count_det(D) :-
     memberchk(D, [one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
                   twenty, thirty, forty, fifty, hundred, thousand, many, much, few, most, both, a_few,
-                  too_many, too_much, so_many, so_much, another, more, less, fewer]).
+                  too_many, too_much, so_many, so_much, another, more, less, fewer, fewer_and_fewer]), !.
+%% `at least' before a number (since 1.157.0: at_least_three, `at least
+%% three good songs' a(pl(at_least_three(good(song))))).
+lg_count_det(D) :- atom(D), atom_concat(at_least_, N, D), lg_count_det(N).
 
 lg_count_back(np(N, Num, indef, [such|As]), such(np(N, Num, indef, As))) :- !.
 lg_count_back(np(N, Num, indef, [D|As]), np(N, Num, D, As)) :- atom(D), lg_back_det(D), !.
@@ -689,6 +692,21 @@ lg_statement(C, Items) :-
     lg_statement(C1, Items1),
     lg_same(C2, C1, C2a),
     lg_statement(C2a, Items2),
+    append(Items1, Items2, Items).
+%% STATEMENTS JOINED BY `OR' (since 1.157.0) are the atom or(A, B) of the
+%% first's atoms and the second's one atom, each of the first's its own
+%% (A1 and A2, or B is A1 or B and A2 or B): `The dog sleeps or the cat
+%% sleeps.' or(is_sleep(the(dog)), is_sleep(the(cat))), two commands too
+%% (`Sit down or go home.').
+lg_statement(or([C1, C2]), Items) :- !, lg_when(or, C1, C2, Items).
+%% NOT X BUT Y WHERE A NOUN PHRASE STANDS (since 1.157.0) is two
+%% statements: the clause of Y, and the clause of X denied (`He found not
+%% a cat but a dog.' past(find(he, a(dog))), is_not(past(find(he,
+%% a(cat))))).
+lg_statement(C, Items) :-
+    lg_notbut(C, CY, CX), !,
+    lg_statement(CY, Items1),
+    lg_statement(CX, Items2),
     append(Items1, Items2, Items).
 lg_statement(C, Items) :-
     lg_joined(C, Cs), !,
@@ -819,6 +837,21 @@ lg_in_tense(modified(sub(_, _), A)) :- lg_in_tense(A).
 
 %% A clause of a joined subject or object (`John and Mary sleep.') is a
 %% clause of each item.
+lg_notbut(C, CY, CX) :-
+    lg_object(C, O), nonvar(O), O = but([NX, Y]), nonvar(NX), NX = not(X), !,
+    lg_set_object(C, Y, CY),
+    lg_set_object(C, X, CX0),
+    lg_deny_clause(CX0, CX).
+lg_notbut(C, CY, CX) :-
+    lg_subject(C, S), nonvar(S), S = but([NX, Y]), nonvar(NX), NX = not(X), !,
+    lg_set_subject(C, Y, CY),
+    lg_set_subject(C, X, CX0),
+    lg_deny_clause(CX0, CX).
+
+lg_deny_clause(clause(V, T, pos, S, O), clause(V, T, neg, S, O)).
+lg_deny_clause(clause(V, T, pos, S, O, Js), clause(V, T, neg, S, O, Js)).
+lg_deny_clause(copula(T, pos, S, P), copula(T, neg, S, P)).
+
 lg_joined(C, Cs) :-
     lg_subject(C, S), nonvar(S), S = and(Xs), !,
     findall(C1, ( member(X, Xs), lg_set_subject(C, X, C1) ), Cs).
@@ -1048,7 +1081,7 @@ lg_individual(S, _, _) :- lg_no(determiner(S)).
 %% left, so they stayed.' so(past(leave(he)), past(stay(they)))).
 %% Since 1.153.0 `as if', `as soon as' and `as long as' too (`He felt as if
 %% he were ill.' as_if(past(feel(he)), past(ill(he)))).
-lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that, as_if, as_soon_as, as_long_as]).
+lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that, as_if, as_soon_as, as_long_as, or]).
 
 lg_when(Main, Cond, Items) :- lg_when(when, Main, Cond, Items).
 %% A gerund's subordinate clause (since 1.154.0) is its atom said of the
@@ -1464,11 +1497,36 @@ lg_atoms_(copula(_, _, _, _), _, Pred, _) :- nonvar(Pred), Pred = such(_), !, lg
 %% past(brief(the(nomination))), past(to(the(nomination), the(point))); `The
 %% factor is not nitrate but phosphate.' is_not(nitrate(the(factor))),
 %% phosphate(the(factor))). `Or' has none (level 2 says no choice).
+%% A CLEFT OF NOT X BUT Y (since 1.157.0): `it', a copula and not X but Y
+%% with a relative clause after Y say the relative clause's atoms of Y and
+%% its one atom of X denied (`It is not work but worry that kills.'
+%% kill(worry), is_not(kill(work))), not that `it' is worry.
+lg_atoms_(C0, _, J, Atoms) :-
+    C0 = copula(_, _, S, _), S == pron(3, sg, n),
+    nonvar(J), J = but([NX, R]), nonvar(NX), NX = not(X), nonvar(R), R = rel(Y, Cl), nonvar(Cl), !,
+    lg_arg(object, Y, Ty, _, My),
+    lg_rel_atoms(Cl, Ty, RY),
+    lg_arg(object, X, Tx, _, Mx),
+    lg_rel_atoms(Cl, Tx, RX),
+    lg_split_objs(RY, PY, OY),
+    lg_split_objs(RX, PX, OX),
+    ( PX = [B] -> true ; lg_no(cleft) ),
+    append([PY, [not(B)]], Plain),
+    maplist(lg_rel_mark, Plain, Marks),
+    append([Marks, OY, OX, My, Mx], Atoms).
 lg_atoms_(C0, T, J, Atoms) :-
     C0 = copula(_, _, _, _), nonvar(J), J =.. [K, [P1, P2]], memberchk(K, [and, but]), !,
     lg_jpred_atoms(C0, T, P1, A1),
     lg_jpred_atoms(C0, T, P2, A2),
     append(A1, A2, Atoms).
+%% A copula's two predicates joined by `or' (since 1.157.0): the atom
+%% or(A, B) of each one's one atom (`The talk was short or to the
+%% point.').
+lg_atoms_(C0, T, or([P1, P2]), [modified(sub(or, B), A)]) :-
+    C0 = copula(_, _, _, _), nonvar(P1), nonvar(P2), !,
+    lg_atoms_(C0, T, P1, A1),
+    lg_atoms_(C0, T, P2, A2),
+    ( A1 = [A], A2 = [B] -> true ; lg_no(or(predicate)) ).
 
 lg_atoms_(copula(_, _, _, _), _, Pred, _) :- !, lg_no(predicate(Pred)).
 lg_atoms_(_, T, verb(V, none), [pred(V, [T])]) :- !.
@@ -2470,7 +2528,7 @@ lg_atom_subject(A, S) :-
 lg_in_atom(A, modified(adv(M), At)) :-
     compound(A), A =.. [N, Inner], lg_adjunct_inner(Inner), \+ Inner = to(_),
     lg_code_meaning(N, 1, M), lg_adverb_meaning(M),
-    ( \+ lg_copula_atom(Inner) -> true ; lg_grade_adverb(M) -> true ; lg_pw_adverb(M) ), !,
+    ( \+ lg_copula_atom(Inner) -> true ; lg_grade_adverb(M) -> true ; lg_pw_adverb(M) -> true ; lg_adjword_adverb(M, Inner) ), !,
     lg_in_atom(Inner, At).
 %% A verb's third argument said of its second is an object's complement
 %% (since 1.100.0), an atom, not a constant's term: consider(they,
@@ -3121,6 +3179,10 @@ lg_atom_ir(L, at(T, A), How, IR) :- !,
 lg_atom_ir(L, modified(when(B), A), How, sub(when, IR1, IR2)) :- !,
     lg_atom_ir(L, A, How, IR1),
     lg_atom_ir(L, B, How, IR2).
+%% or(A, B) is two statements joined by `or' (since 1.157.0).
+lg_atom_ir(L, modified(sub(or, B), A), How, or([IR1, IR2])) :- !,
+    lg_atom_ir(L, A, How, IR1),
+    lg_atom_ir(L, B, How, IR2).
 lg_atom_ir(L, modified(sub(K, B), A), How, sub(K, IR1, IR2)) :- !,
     lg_atom_ir(L, A, How, IR1),
     lg_atom_ir(L, B, How, IR2).
@@ -3431,6 +3493,17 @@ lg_ir_adjunct(copula(T, P, S, adj([A])), pp(Pr, NP), copula(T, P, S, adj([ap(A, 
     lg_graded_adj(A).
 lg_ir_adjunct(copula(T, P, S, adj([A])), adv(M), copula(T, P, S, adj([adv(M, A)]))) :-
     lg_graded_adj(A), lg_grade_adverb(M).
+%% An adverb whose word is an adjective's (since 1.157.0) stands before the
+%% copula's adjectives: pretty(good(he)) is `He is pretty good.' A word of
+%% the grammar's (ty_closed/2: just, only, still) round a word that is a
+%% noun's too stands before the copula's noun phrase, as through 1.156.0:
+%% just(blind(the(...))) is `... was just a blind.'
+lg_ir_adjunct(copula(T, P, S, adj([A])), adv(M), copula(T, P, S, adv(M, adj([A])))) :-
+    lg_graded_adj(A), atom(M),
+    catch(typology_meaning(english, adjective, M), _, fail),
+    catch(typology_meaning(english, adverb, M), _, fail),
+    \+ ( catch(ty_closed(english, Ws), _, fail), memberchk(M, Ws),
+         catch(typology_meaning(english, noun, A), _, fail) ).
 %% Round a comparative with `than' (since 1.151.0): the grade before it,
 %% `much larger than the female'.
 lg_ir_adjunct(copula(T, P, S, adj([ap(A, pp(than, O))])), adv(M), copula(T, P, S, adj([ap(adv(M, A), pp(than, O))]))) :-
@@ -3775,6 +3848,16 @@ lg_grade_adverb(M) :-
     (   \+ catch(typology_meaning(english, adjective, M), _, fail) -> true
     ;   catch(ty_adjective_of(english, grading, M), _, fail)
     ).
+
+%% An adverb that is an adjective's word too (since 1.157.0) stands round
+%% a copula's adjective said of a pronoun or a determined term:
+%% pretty(tall(he)) is `He is pretty tall.', first(angry(he)) `First he
+%% was angry.'. Round an adjective of a bare noun it is the adjective's
+%% predicate still: good(good(taste)).
+lg_adjword_adverb(M, Inner) :-
+    atom(M), catch(typology_meaning(english, adjective, M), _, fail),
+    compound(Inner), Inner =.. [_, X],
+    (   atom(X) -> memberchk(X, [i, we, you, they, he, she, it, someone]) ; lg_det_term(X) ).
 
 lg_np_parts(N, N, []) :- atom(N), !.
 lg_np_parts(nn(M, X), N, [n(M)|As]) :- !, atom(M), lg_np_parts(X, N, As).

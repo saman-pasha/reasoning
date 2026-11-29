@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 791),
-    ( R >= 780 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 780 right', VR, ok),
-    ( K >= 780 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 780 kept', VK, ok).
+    check('the second measure: its sentences', N, 801),
+    ( R >= 790 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 790 right', VR, ok),
+    ( K >= 789 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 789 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1424,6 +1424,31 @@ phrases_at_level2 :-
              ( Back == same -> Back1 = S ; Back1 = Back ),
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back1) )).
+
+%% 1.157.0: or, not X but Y where a noun phrase stands, a cleft of not X
+%% but Y, an adverb whose word is an adjective's, at least.
+or_and_denied :-
+    section('or, not X but Y in an object, a cleft of not X but Y, first before a copula, at least'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'The dog sleeps or the cat sleeps.'-'or(is_sleep(the(dog)), is_sleep(the(cat))).\n'-same,
+               'Sit down or go home.'-'or(imperative(sit_down(you)), imperative(home(go(you)))).\n'-same,
+               'He is pretty tall.'-'pretty(tall(he)).\n'-same,
+               'The man was pretty tall.'-'past(pretty(tall(the(man)))).\n'-same,
+               'He found not a cat but a dog.'-'dog(a(dog)).\npast(find(he, a(dog))).\ncat(a(cat)).\nis_not(past(find(he, a(cat)))).\n'-'He found a dog. He did not find a cat.',
+               'A successful musical must have at least three good songs.'-'musical(a(successful(musical))).\nsuccessful(a(successful(musical))).\nsong(a(pl(at_least_three(good(song))))).\nat_least_three(a(pl(at_least_three(good(song))))).\ngood(a(pl(at_least_three(good(song))))).\nmust(have(a(successful(musical)), a(pl(at_least_three(good(song)))))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    forall(member(S2-Want2, [
+               'It is not work but worry that kills.'-'kill(worry).\nis_not(kill(work)).\n',
+               'First she was suspicious, then she became confiding.'-'past(first(suspicious(she))).\npast(then(become(she, confiding(she)))).\n',
+               'It is a mistake to wait.'-'mistake(to(wait(someone))).\n' ]),
+           ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
+             check(S2, C2, Want2) )).
 
 %% 1.156.0: two commands joined, a copula's two predicates joined, not X
 %% but Y, an infinitive after a copula's noun phrase.

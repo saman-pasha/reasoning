@@ -211,6 +211,7 @@ main :-
     participles_and_relatives,
     phrases_and_tails,
     joined_and_said,
+    said_twice_and_denied,
     format("~ndone~n", []).
 
 
@@ -1963,6 +1964,31 @@ joined_and_said :-
     once(typology_read(english, 'Grew more and more disgusted.', IR5)),
     IR5 = clause(_, _, _, _, sc(adj([A5]))),
     must('more and more grading an adjective', A5, adv(more_and_more, disgusted)).
+
+%% 122. AN ADVERB OF AN ADJECTIVE'S WORD, A WORD SAID TWICE, NOT X BUT Y
+%% WHERE A NOUN PHRASE STANDS, AT LEAST (1.157.0). An adverb whose word is an
+%% adjective's stands before a copula's adjectives, adv(M, adj(As)), where no
+%% grading adverb's word may (`He is pretty good.', `First she was
+%% suspicious.'). A word said twice around `and' that the phrase word lists
+%% name is one word before any other reading (`He grew more and more
+%% disgusted.'). Where the words read nothing else, not X but Y stands
+%% where a noun phrase stands, the first an article's word alone where its
+%% noun is the second's (`Scientists found not one but three viruses.').
+%% `At least' before a number and `fewer and fewer' are articles.
+said_twice_and_denied :-
+    typology_load(english),
+    once(typology_read(english, 'He is pretty good.', IR1)),
+    IR1 = copula(_, _, _, P1),
+    must('an adverb of an adjective\'s word', P1, adv(pretty, adj([good]))),
+    once(typology_read(english, 'He grew more and more disgusted.', IR2)),
+    IR2 = clause(V2, _, _, _, sc(adj([A2]))),
+    must('a word said twice', V2-A2, grow-adv(more_and_more, disgusted)),
+    once(typology_read(english, 'Scientists found not one but three viruses.', IR3)),
+    IR3 = clause(_, _, _, _, O3),
+    must('not X but Y in an object', O3, but([not(np(virus, sg, one, [])), np(virus, pl, three, [])])),
+    once(typology_read(english, 'A successful musical must have at least three good songs.', IR4)),
+    IR4 = clause(_, _, _, _, np(_, _, D4, _)),
+    must('at least', D4, at_least_three).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

@@ -118,6 +118,7 @@ main :-
     participles_at_level2,
     phrases_at_level2,
     joined_at_level2,
+    or_and_denied,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1209,6 +1210,27 @@ joined_at_level2 :-
     must('not X but Y', C3, 'is_not(nitrate(the(factor))).\nphosphate(the(factor)).\n'),
     logic_translate(english, cocolog, 'It is a crime to commit suicide.', C4),
     must('an infinitive after it', C4, 'crime(to(commit(someone, suicide))).\n').
+
+%% 89. OR, NOT X BUT Y, A CLEFT (1.157.0). Statements joined by `or' are
+%% the atom or(A, B); not X but Y where a noun phrase stands is two
+%% statements, the second denied; and `it', a copula and not X but Y with a
+%% relative clause say the relative clause's atoms of Y and its atom of X
+%% denied. An adverb that is an adjective's word too stands round a
+%% copula's adjective, and comes back into English as it was.
+or_and_denied :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The dog sleeps or the cat sleeps.', C1),
+    must('or', C1, 'or(is_sleep(the(dog)), is_sleep(the(cat))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'The dog sleeps or the cat sleeps.'),
+    logic_translate(english, cocolog, 'He found not a cat but a dog.', C2),
+    must('not X but Y', C2, 'dog(a(dog)).\npast(find(he, a(dog))).\ncat(a(cat)).\nis_not(past(find(he, a(cat)))).\n'),
+    logic_translate(english, cocolog, 'It is not work but worry that kills.', C3),
+    must('a cleft', C3, 'kill(worry).\nis_not(kill(work)).\n'),
+    logic_translate(english, cocolog, 'He is pretty tall.', C4),
+    must('an adjective\'s word as an adverb', C4, 'pretty(tall(he)).\n'),
+    logic_translate(cocolog, english, C4, E4),
+    must('and back', E4, 'He is pretty tall.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

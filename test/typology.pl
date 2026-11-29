@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3409,6 +3409,35 @@ joined_and_said :-
     ( once(typology_read(english, 'Successful negotiation is the meat and potatoes of arbitration.', R5)) -> true ; R5 = none ),
     check('a noun phrase with no article after one with an article is no second predicate', R5, none).
 
+%% 1.157.0: an adverb whose word is an adjective's before a copula's
+%% adjectives, a word said twice around `and', a copula denied with
+%% adjectives of `but', `to' before a verb's noun after `it', not X but Y
+%% where a noun phrase stands, `at least' and `fewer and fewer'.
+said_twice_and_denied :-
+    section('first before a copula, more and more first, not big but small, to before a verb\'s noun, not X but Y in an object, at least, fewer and fewer'),
+    forall(member(T-Want-Back, [
+               'First she was suspicious, then she became confiding.'-and([copula(past, pos, pron(3, sg, f), adv(first, adj([suspicious]))), clause(become, past, pos, pron(3, sg, f), sc(adj([confiding])), [adv(then)])])-'She was first suspicious and she became confiding then.',
+               'He is pretty good.'-copula(present, pos, pron(3, sg, m), adv(pretty, adj([good])))-same,
+               'He grew more and more disgusted.'-clause(grow, past, pos, pron(3, sg, m), sc(adj([adv(more_and_more, disgusted)])))-same,
+               'He works more and more.'-clause(work, present, pos, pron(3, sg, m), none, [adv(more_and_more)])-same,
+               'It is a mistake to wait.'-copula(present, pos, pron(3, sg, n), np_pp(np(mistake, sg, indef, []), inf(wait, none)))-same,
+               'Scientists found not one but three viruses.'-clause(find, past, pos, np(scientist, pl, indef, []), but([not(np(virus, sg, one, [])), np(virus, pl, three, [])]))-same,
+               'He found not a cat but a dog.'-clause(find, past, pos, pron(3, sg, m), but([not(np(cat, sg, indef, [])), np(dog, sg, indef, [])]))-same,
+               'A successful musical must have at least three good songs.'-clause(have, modal(must), pos, np(musical, sg, indef, [successful]), np(song, pl, at_least_three, [good]))-same,
+               'Workers are finding fewer and fewer job opportunities.'-clause(find, prog(present), pos, np(worker, pl, indef, []), np(opportunity, pl, fewer_and_fewer, [n(job)]))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( typology_read(english, 'The dog is not big but small.', R2), R2 = copula(_, neg, _, adj([B2])), nonvar(B2), B2 = but(_) -> V2 = R2 ; V2 = none ),
+    check('a copula denied takes no adjectives of but', V2, none),
+    ( typology_read(english, 'He grew more and more disgusted.', R3), R3 = and(_) -> V3 = R3 ; V3 = none ),
+    check('more and more is no two verbs of one subject', V3, none).
+
 t_has_ger(T) :-
     compound(T),
     (   T = ger(_, _, _) -> true ; T =.. [_|As], member(A, As), t_has_ger(A) ), !.
@@ -3476,7 +3505,7 @@ grading_words :-
              ( R = Want -> V = yes ; V = R ),
              atomic_list_concat(['English, the first reading: ', T], Label),
              check(Label, V, yes) )),
-    ( once(typology_read(english, 'He is pretty good.', R2)) -> true ; R2 = none ),
+    ( once(typology_read(english, 'He is red good.', R2)) -> true ; R2 = none ),
     check('an adjective of no grading list grades none', R2, none),
     forall(member(IR-Want2, [ copula(present, pos, np(building, sg, def, []), adj([adv(still, unfinished)]))-'The building is still unfinished.',
                               clause(give, past, pos, pron(3, sg, m), only(np(crumb, sg, indef, [])))-'He gave only a crumb.',
@@ -4136,8 +4165,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6979 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 968 sentences read at 1.155.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6983 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 983 sentences read at 1.157.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 
