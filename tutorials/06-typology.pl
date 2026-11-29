@@ -216,6 +216,7 @@ main :-
     asked_and_measured,
     known_and_inside,
     now_and_alone,
+    front_and_forms,
     format("~ndone~n", []).
 
 
@@ -2098,6 +2099,30 @@ now_and_alone :-
     once(typology_read(english, 'The problem was dealt with by the board.', IR4)),
     IR4 = clause(_, _, _, _, _, Js4),
     must('a stranded adposition and the agent', Js4, [pp(with, strand), pp(by, np(board, sg, def, []))]).
+
+%% 127. AN ADPOSITION PHRASE FIRST, A VERB'S FORM NO ROW HAS, A MODAL
+%% BEFORE THE PERFECT (1.162.0). An adposition phrase before a copula's
+%% clause is read as the phrase after the clause, and written there
+%% (`After the Civil War he was a free man.'). A verb of the command list
+%% that no row has is read in every form its class makes (`jotted',
+%% `etiolates', `convoyed'). A modal before the perfect is the tense
+%% modal_perfect(M) (`should have used'). After a linking verb, an
+%% adjective's word that is an adverb's too is the complement's (`The movie
+%% seemed new.').
+front_and_forms :-
+    typology_load(english),
+    once(typology_read(english, 'After the Civil War he was a free man.', IR1)),
+    typology_write(english, IR1, W1),
+    must('an adposition phrase first, written last', W1, 'He was a free man after the Civil War.'),
+    once(typology_read(english, 'He jotted a note in the margin.', IR2)),
+    IR2 = clause(V2, T2, _, _, _, _),
+    must('a verb\'s form no row has', V2-T2, jot-past),
+    once(typology_read(english, 'The carpenter should have used his tape measure.', IR3)),
+    IR3 = clause(_, T3, _, _, _),
+    must('a modal before the perfect', T3, modal_perfect(should)),
+    once(typology_read(english, 'The movie seemed new.', IR4)),
+    IR4 = clause(_, _, _, _, O4),
+    must('a linking verb\'s adjective', O4, sc(adj([new]))).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

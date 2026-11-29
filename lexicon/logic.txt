@@ -893,3 +893,14 @@ Ah, she smiled.	intj(ah). past(smile(she)).
 Two hundred birds flew.	bird(a(pl(two_hundred(bird)))). two_hundred(a(pl(two_hundred(bird)))). past(fly(a(pl(two_hundred(bird))))).
 They live here.	here(live(they)).
 The road closed because a truck crashed.	truck(a(truck)). because(past(is_close(the(road))), past(crash(a(truck)))).
+# an adposition phrase before a copula's clause; a verb's form no row has; a modal before the perfect; the conditional's perfect; a linking verb's adjective; a quantified object of a rule's subject (1.162.0)
+In the evening she was happy.	past(in(happy(she), the(evening))).
+After the storm the town was quiet.	past(after(quiet(the(town)), the(storm))).
+She jotted a word in the book.	word(a(word)). past(in(jot(she, a(word)), the(book))).
+They kayaked across the lake.	past(across(kayak(they), the(lake))).
+He should have called her.	should_have(is_call(he, she)).
+She must have heard the bell.	must_have(hear(she, the(bell))).
+They would have won the game.	conditional_perfect(win(they, the(game))).
+The room seemed empty.	past(seem(the(room), empty(the(room)))).
+The cake looked good.	past(look(the(cake), good(the(cake)))).
+A cat chases every mouse.	chase(A, B) :- cat(A), mouse(B).

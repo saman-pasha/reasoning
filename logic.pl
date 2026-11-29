@@ -954,16 +954,17 @@ lg_assert(const, _, [], Atoms, _, _, Items) :- !,
     ;   lg_facts([], Atoms, Items)
     ).
 lg_assert(every, T, Conds, Atoms, _, _, Items) :- !,
-    lg_rules(Atoms, T, Conds, Items).
+    lg_q_split(Atoms, Atoms1, QConds), append(Conds, QConds, Conds1),
+    lg_rules(Atoms1, T, Conds1, Items).
 lg_assert(generic, T, Conds, Atoms, S, Inds, Items) :- !,
     (   ( lg_has_obj(Atoms) -> true ; Atoms = [A0|_], lg_exist_atom(A0) )
-    ->  lg_individual(S, Inds, T), lg_facts(Conds, Atoms, Items)
+    ->  lg_individual(S, Inds, T), lg_ind_facts(Conds, Atoms, Items)
     ;   Atoms = [A1|_], lg_in_tense(A1)
-    ->  (   lg_individual(S, Inds, T), lg_facts(Conds, Atoms, Items)
-        ;   lg_generic_rules(Inds, Atoms, T, Conds, Items)
+    ->  (   lg_individual(S, Inds, T), lg_ind_facts(Conds, Atoms, Items)
+        ;   lg_generic_q_rules(Inds, Atoms, T, Conds, Items)
         )
-    ;   (   lg_generic_rules(Inds, Atoms, T, Conds, Items)
-        ;   lg_individual(S, Inds, T), lg_facts(Conds, Atoms, Items)
+    ;   (   lg_generic_q_rules(Inds, Atoms, T, Conds, Items)
+        ;   lg_individual(S, Inds, T), lg_ind_facts(Conds, Atoms, Items)
         )
     ).
 lg_assert(some, T, Conds, Atoms, S, Inds, Items) :- !,
@@ -1019,6 +1020,29 @@ lg_q_rule(Conds0, Atoms, Items) :-
 lg_q_heads(no, Plain, [not(A)]) :- !, ( Plain = [A], A \= not(_) -> true ; lg_no(negation) ).
 lg_q_heads(every, Plain, Plain) :- !, ( member(not(_), Plain) -> lg_no(negation) ; true ).
 lg_q_heads(any, Plain, Plain).
+
+%% A QUANTIFIED OBJECT OF A RULE'S SUBJECT (since 1.162.0): where the
+%% subject is `every' or a generic indefinite, the object's conditions join
+%% the subject's, one rule of two variables (`A truck sees every dog.'
+%% see(A, B) :- truck(A), dog(B)); where the generic subject is one
+%% individual, the object's rule is the constant's (lg_ind_facts/3 over
+%% lg_q_rule/3). A quantified noun phrase in an existence's adposition
+%% phrase has none yet (`There are six lines in every stanza.',
+%% object(quantifier)).
+lg_q_split(Atoms, Atoms, []) :- \+ memberchk('$q'(_, _, _), Atoms), !.
+lg_q_split(Atoms, Atoms3, QConds) :-
+    select('$q'(Q, _, QConds), Atoms, Atoms1),
+    ( memberchk('$q'(_, _, _), Atoms1) -> lg_no(object(Q)) ; true ),
+    partition(lg_is_mark, Atoms1, Ms, Plain),
+    lg_q_heads(Q, Plain, Hs),
+    append(Hs, Ms, Atoms3).
+
+lg_ind_facts(Conds, Atoms, Items) :-
+    (   memberchk('$q'(_, _, _), Atoms) -> lg_q_rule(Conds, Atoms, Items) ; lg_facts(Conds, Atoms, Items) ).
+
+lg_generic_q_rules(Inds, Atoms, T, Conds, Items) :-
+    lg_q_split(Atoms, Atoms1, QConds), append(Conds, QConds, Conds1),
+    lg_generic_rules(Inds, Atoms1, T, Conds1, Items).
 
 %% A quantified noun phrase's mark anywhere in a term: one no statement
 %% took up.
@@ -1256,6 +1280,10 @@ lg_present(T, P) :-
 lg_tense(T) :- atom(T), memberchk(T, [present, past, future, perfect, pluperfect, imperfect, imperative, conditional]).
 lg_tense(prog(T)) :- atom(T), memberchk(T, [present, past, future, perfect, pluperfect]).
 lg_tense(modal(M)) :- atom(M), memberchk(M, [can, could, may, might, must, ought, shall, should]).
+%% A modal before the perfect and the conditional's (since 1.162.0): `The
+%% carpenter should have used his tape measure.' is should_have(use(...)).
+lg_tense(modal_perfect(M)) :- atom(M), memberchk(M, [could, may, might, must, should]).
+lg_tense(conditional_perfect).
 
 %% A clause's tense, and its atoms in it: present as they are, any other
 %% each at(Tense, Atom).
@@ -3650,7 +3678,10 @@ lg_atom_ir(L, pred(P, [A, B]), How, IR) :-
 %% (`John is Mary's father.'): the noun first where the word is no
 %% adposition and its first sense is a person (class.txt: father, friend,
 %% owner) or it is no verb at all (known_verb.txt: source; not salt,
-%% form, love). The sentence is still kept only where it reads back.
+%% form, love), and (since 1.162.0) no verb of the command list no row
+%% has (typology_command_verb/2: `Boys who once pulled rickshaws now pedal
+%% pedicabs.' came back `Boys are pedicabs' pedals.'). The sentence is
+%% still kept only where it reads back.
 lg_binary_classes(L, P, Cs) :-
     (   typology_meaning(L, adposition, P) -> Order = [verb, adposition]
     ;   lg_noun_first2(L, P) -> Order = [noun, verb]
@@ -3659,7 +3690,7 @@ lg_binary_classes(L, P, Cs) :-
     findall(C, ( member(C, Order), lg_class_ok(L, P/2, C) ), Cs).
 
 lg_noun_first2(_, P) :- lg_lex(class, P, _), !.
-lg_noun_first2(_, P) :- \+ lg_lex(known_verb, P, _).
+lg_noun_first2(L, P) :- \+ lg_lex(known_verb, P, _), \+ typology_command_verb(L, P).
 
 lg_binary_shape(verb, P, _, S, O, clause(P, present, pos, S, O)).
 lg_binary_shape(adposition, P, _, S, O, copula(present, pos, S, pp(P, O))).
@@ -4149,7 +4180,7 @@ lg_capital(W, C) :-
 lg_class_ok(L, P/A, C) :-
     (   lg_code_class(cocolog, P/A, _)
     ->  lg_code_class(cocolog, P/A, C)
-    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == verb, typology_phrasal_chance(L, P) -> true ; C == adjective, lg_or_parts(P, _) -> true ; C == adjective, typology_part_adjective(L, P) -> true ; typology_phrase_word(L, C, P) )
+    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == verb, typology_phrasal_chance(L, P) -> true ; C == verb, typology_command_verb(L, P) -> true ; C == adjective, lg_or_parts(P, _) -> true ; C == adjective, typology_part_adjective(L, P) -> true ; typology_phrase_word(L, C, P) )
     ;   memberchk(C, [verb, adposition, noun]),
         (   typology_meaning(L, C, P) -> true
         ;   C == verb, typology_command_verb(L, P) -> true
@@ -4216,6 +4247,8 @@ lg_holds_tense(future, T0, T) :- !, format(atom(T), '~w in the future', [T0]).
 lg_holds_tense(conditional, T0, T) :- !, format(atom(T), 'it would be that ~w', [T0]).
 lg_holds_tense(modal(ought), T0, T) :- !, format(atom(T), 'it ought to be that ~w', [T0]).
 lg_holds_tense(modal(M), T0, T) :- !, format(atom(T), 'it ~w be that ~w', [M, T0]).
+lg_holds_tense(conditional_perfect, T0, T) :- !, format(atom(T), 'it would have been that ~w', [T0]).
+lg_holds_tense(modal_perfect(M), T0, T) :- !, format(atom(T), 'it ~w have been that ~w', [M, T0]).
 %% A command (since 1.140.0) is asked: `It is asked that tar holds for you
 %% and the(pl(road)).', where through 1.139.0 it was `in the past'.
 lg_holds_tense(imperative, T0, T) :- !, format(atom(T), 'it is asked that ~w', [T0]).

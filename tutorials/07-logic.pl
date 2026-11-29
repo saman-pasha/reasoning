@@ -123,6 +123,7 @@ main :-
     asked_at_level2,
     known_at_level2,
     now_at_level2,
+    front_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1314,6 +1315,24 @@ now_at_level2 :-
     must('and back', E3, 'Because he came.'),
     logic_translate(english, cocolog, 'He left because he came.', C4),
     must('because', C4, 'because(past(leave(he)), past(come(he))).\n').
+
+%% 94. A VERB'S FORM NO ROW HAS, A MODAL BEFORE THE PERFECT, A QUANTIFIED
+%% OBJECT OF A RULE (1.162.0). A verb of the command list that no row has
+%% is a verb on the way back too (`Boys pedal pedicabs.'). A modal before
+%% the perfect is its own name, M_have (must_have(see(she, he))). Where a
+%% rule's subject is generic or of every, a quantified object's conditions
+%% join the subject's (see(A, B) :- truck(A), dog(B)).
+front_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'Boys pedal pedicabs.', C1),
+    logic_translate(cocolog, english, C1, E1),
+    must('a verb no row has, back', E1, 'Boys pedal pedicabs.'),
+    logic_translate(english, cocolog, 'She must have seen him.', C2),
+    must('a modal before the perfect', C2, 'must_have(see(she, he)).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'She must have seen him.'),
+    logic_translate(english, cocolog, 'A truck sees every dog.', C3),
+    must('a quantified object of a rule', C3, 'see(A, B) :-\n    truck(A),\n    dog(B).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

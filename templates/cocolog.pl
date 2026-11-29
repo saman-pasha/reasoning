@@ -60,6 +60,14 @@ lg_code_tense(cocolog, modal(must), must).
 lg_code_tense(cocolog, modal(ought), ought).
 lg_code_tense(cocolog, modal(shall), shall).
 lg_code_tense(cocolog, modal(should), should).
+%% A modal before the perfect and the conditional's (since 1.162.0): `She
+%% must have seen him.' is must_have(see(she, he)).
+lg_code_tense(cocolog, modal_perfect(could), could_have).
+lg_code_tense(cocolog, modal_perfect(may), may_have).
+lg_code_tense(cocolog, modal_perfect(might), might_have).
+lg_code_tense(cocolog, modal_perfect(must), must_have).
+lg_code_tense(cocolog, modal_perfect(should), should_have).
+lg_code_tense(cocolog, conditional_perfect, conditional_perfect).
 
 %% The verbs of an animal's sound: each a noun too (the bark of a tree, a
 %% roar), and no list of lexicon/ says which a dog's bark is.

@@ -667,6 +667,9 @@ ty_quantifier_pronoun(english, those, person, [those]).
 %% the clause may stand.
 ty_subordinator(english, if, [if]).
 ty_subordinator(english, when, [when]).
+%% `whenever' reads as `when' (since 1.162.0: `Whenever he won we were
+%% exposed to his gasconade.'), `when' written.
+ty_subordinator(english, when, [whenever]).
 ty_subordinator(english, because, [because]).
 %% `as' before a clause (since 1.114.0: `She felt no discomfort as the
 %% dentist drilled her deadened tooth.'); level 2 has no form of it yet.
@@ -967,6 +970,11 @@ ty_verb_list(english, ing_double, [abhor, acquit, admit, allot, begin, commit, c
 %% said of its subject (`The situation became ugly.', `He remained
 %% faithful to his wife.').
 ty_verb_list(english, linking, [appear, become, feel, get, go, grow, look, prove, remain, seem, smell, sound, stay, taste, turn]).
+%% Of those, the ones whose adjective's word after them that is an
+%% adverb's too is the complement's (since 1.162.0: `The movie seemed
+%% new.'), not `go', `get', `grow', `stay' or `turn' (`She went back.',
+%% `She stayed longest.').
+ty_verb_list(english, linking_adjective, [appear, become, feel, look, prove, remain, seem, smell, sound, taste]).
 %% A clause as a verb's object (since 1.144.0), `that' before it, which
 %% reading may find left out (`He claimed that the evidence was a plant.',
 %% `He thinks she has a soul.'): the verbs of lexicon/vthat.txt, WordNet's
@@ -1437,6 +1445,59 @@ ty_tense_form(english, pass(modal(shall)), any, pos, [shall, be, participle]).
 ty_tense_form(english, pass(modal(shall)), any, neg, [shall, not, be, participle]).
 ty_tense_form(english, pass(modal(should)), any, pos, [should, be, participle]).
 ty_tense_form(english, pass(modal(should)), any, neg, [should, not, be, participle]).
+%% A MODAL BEFORE THE PERFECT (since 1.162.0): the tense modal_perfect(M)
+%% of could, may, might, must and should (`The carpenter should have used
+%% his tape measure.', `She must have seen him.'), and the conditional's,
+%% conditional_perfect (`She would have found some excuse.'); the
+%% copula's (`must have been') and the passive's (`may have been turned').
+ty_tense_form(english, modal_perfect(could), any, pos, [could, have, participle]).
+ty_tense_form(english, modal_perfect(could), any, neg, [could, not, have, participle]).
+ty_tense_form(english, modal_perfect(may), any, pos, [may, have, participle]).
+ty_tense_form(english, modal_perfect(may), any, neg, [may, not, have, participle]).
+ty_tense_form(english, modal_perfect(might), any, pos, [might, have, participle]).
+ty_tense_form(english, modal_perfect(might), any, neg, [might, not, have, participle]).
+ty_tense_form(english, modal_perfect(must), any, pos, [must, have, participle]).
+ty_tense_form(english, modal_perfect(must), any, neg, [must, not, have, participle]).
+ty_tense_form(english, modal_perfect(should), any, pos, [should, have, participle]).
+ty_tense_form(english, modal_perfect(should), any, neg, [should, not, have, participle]).
+ty_tense_form(english, conditional_perfect, any, pos, [would, have, participle]).
+ty_tense_form(english, conditional_perfect, any, neg, [would, not, have, participle]).
+ty_copula(english, any, modal_perfect(could), sg, pos, [could, have, been]).
+ty_copula(english, any, modal_perfect(could), sg, neg, [could, not, have, been]).
+ty_copula(english, any, modal_perfect(could), pl, pos, [could, have, been]).
+ty_copula(english, any, modal_perfect(could), pl, neg, [could, not, have, been]).
+ty_copula(english, any, modal_perfect(may), sg, pos, [may, have, been]).
+ty_copula(english, any, modal_perfect(may), sg, neg, [may, not, have, been]).
+ty_copula(english, any, modal_perfect(may), pl, pos, [may, have, been]).
+ty_copula(english, any, modal_perfect(may), pl, neg, [may, not, have, been]).
+ty_copula(english, any, modal_perfect(might), sg, pos, [might, have, been]).
+ty_copula(english, any, modal_perfect(might), sg, neg, [might, not, have, been]).
+ty_copula(english, any, modal_perfect(might), pl, pos, [might, have, been]).
+ty_copula(english, any, modal_perfect(might), pl, neg, [might, not, have, been]).
+ty_copula(english, any, modal_perfect(must), sg, pos, [must, have, been]).
+ty_copula(english, any, modal_perfect(must), sg, neg, [must, not, have, been]).
+ty_copula(english, any, modal_perfect(must), pl, pos, [must, have, been]).
+ty_copula(english, any, modal_perfect(must), pl, neg, [must, not, have, been]).
+ty_copula(english, any, modal_perfect(should), sg, pos, [should, have, been]).
+ty_copula(english, any, modal_perfect(should), sg, neg, [should, not, have, been]).
+ty_copula(english, any, modal_perfect(should), pl, pos, [should, have, been]).
+ty_copula(english, any, modal_perfect(should), pl, neg, [should, not, have, been]).
+ty_copula(english, any, conditional_perfect, sg, pos, [would, have, been]).
+ty_copula(english, any, conditional_perfect, sg, neg, [would, not, have, been]).
+ty_copula(english, any, conditional_perfect, pl, pos, [would, have, been]).
+ty_copula(english, any, conditional_perfect, pl, neg, [would, not, have, been]).
+ty_tense_form(english, pass(modal_perfect(could)), any, pos, [could, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(could)), any, neg, [could, not, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(may)), any, pos, [may, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(may)), any, neg, [may, not, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(might)), any, pos, [might, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(might)), any, neg, [might, not, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(must)), any, pos, [must, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(must)), any, neg, [must, not, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(should)), any, pos, [should, have, been, participle]).
+ty_tense_form(english, pass(modal_perfect(should)), any, neg, [should, not, have, been, participle]).
+ty_tense_form(english, pass(conditional_perfect), any, pos, [would, have, been, participle]).
+ty_tense_form(english, pass(conditional_perfect), any, neg, [would, not, have, been, participle]).
 %% THE SHORT FORMS OF not (since 1.108.0): `don't', `isn't', `couldn't',
 %% each a row after its long form's, so it is read and the long form is
 %% written (`He doesn't sleep.' is written `He does not sleep.').

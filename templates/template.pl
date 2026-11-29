@@ -442,7 +442,12 @@ ty_conjunct_marks(xx).
 %%                                     which a question mark that is also a
 %%                                     subordinator's word begins a
 %%                                     question, since 1.159.0: English
-%%                                     ask, `He asked if she came.'), or
+%%                                     ask, `He asked if she came.';
+%%                                     linking_adjective: a linking verb
+%%                                     after which an adjective's word that
+%%                                     is an adverb's too is its
+%%                                     complement's, since 1.162.0: English
+%%                                     seem, `The movie seemed new.'), or
 %%                                     Base is a list of verbs (since
 %%                                     1.95.0)
 %% ty_verb_list(xx, Kind, Base).
