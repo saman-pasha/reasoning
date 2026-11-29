@@ -126,7 +126,7 @@ main :-
 %% order uncapped. They are the typology's words, never the judge's: the
 %% known_* files stay SemCor's (lx_classes/7 says why). An uncounted lemma
 %% that is a form of another word, or that the data files write only with
-%% a capital (a name: socrates, paris), is left out (lx_every_keep/5).
+%% a capital (a name: socrates, paris), is left out (lx_every_keep/7).
 main :-
     current_prolog_flag(argv, [_|Args0]),
     select('--every', Args0, Args), !,
@@ -134,6 +134,8 @@ main :-
     lx_senses(WN, Groups),
     lx_verb_frames(WN, Frames),
     lx_inflected(WN, Forms, All),
+    lx_exc_forms(WN, Exc),
+    findall(W-1, member(g(W, 2, _, _), Groups), CV0), sort(CV0, CV), list_to_assoc(CV, CountedVerb),
     findall(W, ( member(F, ['data.adj', 'data.noun', 'data.verb', 'data.adv']),
                  lx_data_word(WN, F, W), \+ lx_capital_form(W) ), Low0),
     sort(Low0, Low1), findall(W-1, member(W, Low1), LowPairs), list_to_assoc(LowPairs, Low),
@@ -143,7 +145,7 @@ main :-
              lx_index_words(WN, File, Lemmas0),
              include(lx_every_word, Lemmas0, Lemmas),
              lx_uncounted(Lemmas, Counted, Rest0),
-             include(lx_every_keep(Forms, All, Low, P), Rest0, Rest),
+             include(lx_every_keep(Forms, Exc, CountedVerb, All, Low, P), Rest0, Rest),
              append(Counted, Rest, Words),
              lx_every_write(Out, Name, Words) )),
     findall(NC-W, ( member(g(W, 2, _, C), Groups), NC is -C ), Verb0),
@@ -233,26 +235,49 @@ lx_form(noun, B, F) :- lx_plural(B, F).
 lx_form(verb, B, F) :- lx_plural(B, F).
 lx_form(verb, B, F) :- member(S, [ed, ing]), lx_suffixed(B, S, F).
 
-lx_plural(B, F) :- atom_concat(B, s, F).
+%% A plural of a word that ends in s, x, z, ch or sh takes -es alone
+%% (since reasoning 1.156.0): boss is no form of bo, nor discus of
+%% discu.
+lx_plural(B, F) :- \+ lx_sibilant(B), atom_concat(B, s, F).
 lx_plural(B, F) :- atom_concat(B, es, F).
 lx_plural(B, F) :- atom_concat(B0, y, B), atom_concat(B0, ies, F).
 
 lx_suffixed(B, S, F) :- atom_concat(B, S, F).
-lx_suffixed(B, S, F) :- atom_concat(B0, e, B), atom_concat(B0, S, F).
+%% The e of a base of two letters before it stays (since 1.156.0): bed
+%% is no form of be.
+lx_suffixed(B, S, F) :- atom_concat(B0, e, B), atom_length(B0, N), N >= 2, atom_concat(B0, S, F).
 lx_suffixed(B, ed, F) :- atom_concat(B0, y, B), atom_concat(B0, ied, F).
 lx_suffixed(B, S, F) :- sub_atom(B, _, 1, 0, C), atomic_list_concat([B, C, S], F).
+
+lx_sibilant(B) :- member(E, [s, x, z, ch, sh]), atom_concat(_, E, B), !.
 
 %% An uncounted lemma is kept where the data files write it in small
 %% letters, and unless it is a form of another lemma (fields, teeth,
 %% twitching, drew, heaps), or, a noun, its plural is a lemma or another
-%% lemma's form (physic: physics; sens: senses).
-lx_every_keep(Forms, All, Low, P, W) :-
+%% lemma's form (physic: physics; sens: senses). A verb that is a
+%% regular form of other verbs only, none of them counted by SemCor, is
+%% kept (since 1.156.0: weed, which wee+ed makes; summons stays out, as
+%% summon is counted), and a form that an exc file names never is
+%% (felt, spat, slew).
+lx_every_keep(Forms, Exc, CountedVerb, All, Low, P, W) :-
     get_assoc(W, Low, _),
-    \+ lx_form_of_other(Forms, W, W),
+    (   \+ lx_form_of_other(Forms, W, W) -> true
+    ;   P == verb, \+ get_assoc(W, Exc, _),
+        get_assoc(W, Forms, Bs), forall(( member(B, Bs), B \== W ), \+ get_assoc(B, CountedVerb, _))
+    ),
     \+ ( P == noun, lx_plural(W, Pl),
          ( get_assoc(Pl, All, _) ; lx_form_of_other(Forms, Pl, W) ) ).
 
 lx_form_of_other(Forms, F, W) :- get_assoc(F, Forms, Bs), member(B, Bs), B \== W, !.
+
+%% The forms the exc files map to another base; a line that maps a word
+%% to itself (weed weed) says it is a lemma, and names no form.
+lx_exc_forms(WN, Exc) :-
+    findall(F-1, ( member(E, ['noun.exc', 'verb.exc', 'adj.exc', 'adv.exc']),
+                   lx_lines(WN, E, Lines), member(L, Lines),
+                   split_string(L, " ", " ", [FS|BS]), FS \== "",
+                   once(( member(B1, BS), B1 \== FS, B1 \== "" )), atom_string(F, FS) ), Ps0),
+    sort(Ps0, Ps), list_to_assoc(Ps, Exc).
 
 %% THE PHRASE WORDS (since reasoning 1.152.0): every lemma of index.adv and
 %% index.adj of two to four words, each of letters a to z (in_vain,

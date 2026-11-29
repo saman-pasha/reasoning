@@ -9642,6 +9642,7 @@ slaveholder
 thallophyte
 camash
 logion
+camass
 speculum
 sambur
 three-hitter
@@ -18546,6 +18547,7 @@ chronograph
 sendup
 amblygonite
 cross-pollination
+puss
 weakling
 radix
 positivity
@@ -22410,6 +22412,7 @@ centavo
 seafood
 rustic
 noiselessness
+canvass
 washtub
 fretfulness
 dumbass
@@ -26227,6 +26230,7 @@ rhetoric
 phytochemist
 barnstormer
 lacquerware
+succus
 antiseptic
 cephalometry
 copyist
@@ -26817,6 +26821,7 @@ chicle
 uvea
 mush
 musk
+muss
 must
 rejoinder
 behaviourism
@@ -31552,6 +31557,7 @@ sensationalism
 sensationalist
 grandiloquence
 cosmid
+sass
 nigella
 tubercular
 deuteranopia
@@ -32039,6 +32045,7 @@ font
 snailfish
 centrum
 forebear
+plexiglass
 mangler
 knickknackery
 hexagon
@@ -33590,6 +33597,7 @@ locus
 leptotene
 remise
 haematolysis
+ingress
 possessive
 palaeolithic
 kebab
@@ -38288,6 +38296,7 @@ corrective
 corollary
 animatronics
 druidism
+discus
 hypervolemia
 winkle
 stomatitis
@@ -38729,6 +38738,7 @@ fluorouracil
 escallop
 occidentalism
 sky-blue
+cutlas
 jabber
 downside
 tourmaline
@@ -40187,6 +40197,7 @@ profitableness
 antiestablishmentism
 embroidery
 parquetry
+camas
 witch-hunter
 habitability
 crankiness
@@ -40331,6 +40342,7 @@ corm
 drainboard
 cosh
 hooky
+coss
 cosy
 gypsy
 cleanser

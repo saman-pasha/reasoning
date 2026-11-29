@@ -117,6 +117,7 @@ main :-
     adverbs_apart,
     participles_at_level2,
     phrases_at_level2,
+    joined_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1192,6 +1193,22 @@ phrases_at_level2 :-
     must('and back', E3, 'Their answer was to sue me.'),
     logic_translate(english, cocolog, 'The dog is his friend from school.', C4),
     must('a noun of relation with a tail', C4, 'friend(the(dog), he).\nfrom(the(dog), school).\n').
+
+%% 88. THINGS JOINED, AN INFINITIVE AFTER A COPULA'S NOUN PHRASE (1.156.0).
+%% Two commands joined are two commands; a copula's two predicates joined
+%% are the atoms of each, said of the subject, and the denied first one of
+%% `but' its atom denied; an infinitive after a copula's noun phrase, where
+%% the subject is `it', is what the noun phrase is said of, to(Atom).
+joined_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'Upend the box and empty the contents.', C1),
+    must('two commands joined', C1, 'imperative(upend(you, the(box))).\nimperative(empty(you, the(pl(content)))).\n'),
+    logic_translate(english, cocolog, 'The nomination was brief and to the point.', C2),
+    must('a copula\'s predicates joined', C2, 'past(brief(the(nomination))).\npast(to(the(nomination), the(point))).\n'),
+    logic_translate(english, cocolog, 'The factor is not nitrate but phosphate.', C3),
+    must('not X but Y', C3, 'is_not(nitrate(the(factor))).\nphosphate(the(factor)).\n'),
+    logic_translate(english, cocolog, 'It is a crime to commit suicide.', C4),
+    must('an infinitive after it', C4, 'crime(to(commit(someone, suicide))).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

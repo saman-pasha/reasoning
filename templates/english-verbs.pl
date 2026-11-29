@@ -92,6 +92,7 @@ ty_phrasal(english, bog_down, bog, down, any).
 ty_phrasal(english, boil_down, boil, down, any).
 ty_phrasal(english, boil_over, boil, over, none).
 ty_phrasal(english, bollix_up, bollix, up, any).
+ty_phrasal(english, bollocks_up, bollocks, up, any).
 ty_phrasal(english, bolster_up, bolster, up, object).
 ty_phrasal(english, bolt_down, bolt, down, object).
 ty_phrasal(english, bolt_out, bolt, out, none).
@@ -374,6 +375,7 @@ ty_phrasal(english, do_up, do, up, object).
 ty_phrasal(english, doctor_up, doctor, up, object).
 ty_phrasal(english, dope_off, dope, off, none).
 ty_phrasal(english, dope_up, dope, up, object).
+ty_phrasal(english, doss_down, doss, down, none).
 ty_phrasal(english, double_back, double, back, none).
 ty_phrasal(english, double_over, double, over, none).
 ty_phrasal(english, double_up, double, up, any).
@@ -2219,6 +2221,7 @@ ty_verb_in(english, boggle, boggle, regular).
 ty_verb_in(english, boil, boil, regular).
 ty_verb_in(english, boldface, boldface, regular).
 ty_verb_in(english, bollix, bollix, regular).
+ty_verb_in(english, bollocks, bollocks, regular).
 ty_verb_in(english, bolshevise, bolshevise, regular).
 ty_verb_in(english, bolshevize, bolshevize, regular).
 ty_verb_in(english, bolster, bolster, regular).
@@ -2370,6 +2373,7 @@ ty_verb_in(english, burthen, burthen, regular).
 ty_verb_in(english, bury, bury, regular).
 ty_verb_in(english, bushwhack, bushwhack, regular).
 ty_verb_in(english, busk, busk, regular).
+ty_verb_in(english, buss, buss, regular).
 ty_verb_in(english, bust, bust, regular).
 ty_verb_in(english, bustle, bustle, regular).
 ty_verb_in(english, busy, busy, regular).
@@ -3706,6 +3710,7 @@ ty_verb_in(english, disregard, disregard, regular).
 ty_verb_in(english, disrespect, disrespect, regular).
 ty_verb_in(english, disrobe, disrobe, regular).
 ty_verb_in(english, disrupt, disrupt, regular).
+ty_verb_in(english, diss, diss, regular).
 ty_verb_in(english, dissatisfy, dissatisfy, regular).
 ty_verb_in(english, dissect, dissect, regular).
 ty_verb_in(english, dissemble, dissemble, regular).
@@ -3773,6 +3778,7 @@ ty_verb_in(english, doodle, doodle, regular).
 ty_verb_in(english, doom, doom, regular).
 ty_verb_in(english, dope, dope, regular).
 ty_verb_in(english, dose, dose, regular).
+ty_verb_in(english, doss, doss, regular).
 ty_verb_in(english, dot, dot, double).
 ty_verb_in(english, double, double, regular).
 ty_verb_in(english, 'double-check', 'double-check', regular).
@@ -5805,6 +5811,7 @@ ty_verb_in(english, murmur, murmur, regular).
 ty_verb_in(english, muse, muse, regular).
 ty_verb_in(english, mush, mush, regular).
 ty_verb_in(english, mushroom, mushroom, regular).
+ty_verb_in(english, muss, muss, regular).
 ty_verb_in(english, mussitate, mussitate, regular).
 ty_verb_in(english, muster, muster, regular).
 ty_verb_in(english, mutate, mutate, regular).
@@ -7296,6 +7303,7 @@ ty_verb_in(english, sanitize, sanitize, regular).
 ty_verb_in(english, sap, sap, double).
 ty_verb_in(english, saponify, saponify, regular).
 ty_verb_in(english, sashay, sashay, regular).
+ty_verb_in(english, sass, sass, regular).
 ty_verb_in(english, sate, sate, regular).
 ty_verb_in(english, satiate, satiate, regular).
 ty_verb_in(english, satirise, satirise, regular).
@@ -7575,6 +7583,7 @@ ty_verb_in(english, sinter, sinter, regular).
 ty_verb_in(english, sip, sip, double).
 ty_verb_in(english, siphon, siphon, regular).
 ty_verb_in(english, sire, sire, regular).
+ty_verb_in(english, siss, siss, regular).
 ty_verb_in(english, situate, situate, regular).
 ty_verb_in(english, sizz, sizz, regular).
 ty_verb_in(english, sizzle, sizzle, regular).
@@ -8021,6 +8030,7 @@ ty_verb_in(english, subvocalize, subvocalize, regular).
 ty_verb_in(english, succeed, succeed, regular).
 ty_verb_in(english, succour, succour, regular).
 ty_verb_in(english, succumb, succumb, regular).
+ty_verb_in(english, succuss, succuss, regular).
 ty_verb_in(english, suck, suck, regular).
 ty_verb_in(english, suckle, suckle, regular).
 ty_verb_in(english, sudate, sudate, regular).

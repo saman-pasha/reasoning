@@ -1432,6 +1432,24 @@ lg_atoms_(C0, T, np_pp(H, pp(P, X)), Atoms) :-
     (   Os == [] -> append(Atoms1, [pred(P, [T, Xc])], Atoms)
     ;   append([pred(P, [T, Xc])|Os], Atoms1, Atoms)
     ).
+%% AN INFINITIVE AFTER A COPULA'S NOUN PHRASE (since 1.156.0): where the
+%% subject is `it', the infinitive's term to(Atom) is what the noun phrase
+%% is said of (`It is a crime to commit suicide.' crime(to(commit(someone,
+%% suicide))), `It is their practice to give annual raises.'
+%% practice(to(give(someone, a(pl(annual(raise))))), they)); with another
+%% subject, an indefinite noun phrase's atoms and to(Subject, Atom), as a
+%% noun's adposition phrase says its own (`His power was a temptation to
+%% abuse it.' temptation(...), to(..., abuse(someone, it))), and a
+%% definite or possessed one the same thing as the constant of the noun
+%% and its infinitive (the(to(N, Atom)), of(to(N, Atom), P)).
+lg_atoms_(C0, T, np_pp(H, Inf), Atoms) :-
+    C0 = copula(_, _, S, _), nonvar(H), nonvar(Inf), Inf =.. [inf|_], lg_inf_parts(Inf, V2, O2, Js2), !,
+    lg_inf_fun(const(someone), V2, O2, Js2, F),
+    (   S == pron(3, sg, n) -> lg_atoms_(C0, fun(to, [F]), H, Atoms)
+    ;   H = np(_, _, D, _), memberchk(D, [indef, mass])
+    ->  lg_atoms_(C0, T, H, Atoms1), append(Atoms1, [pred(to, [T, F])], Atoms)
+    ;   lg_arg(object, np_pp(H, Inf), C, _, Ms), Atoms = [pred(same, [T, C])|Ms]
+    ).
 %% AN INFINITIVE AS A COPULA'S PREDICATE (since 1.155.0) is the same thing
 %% as the subject, its term to(Atom), the infinitive's atom said of
 %% someone: `Their answer was to sue me.' past(same(of(answer, they),
@@ -1440,6 +1458,17 @@ lg_atoms_(copula(_, _, _, _), T, Inf, [pred(same, [T, fun(to, [F])])]) :-
     nonvar(Inf), Inf =.. [inf|_], lg_inf_parts(Inf, V2, O2, Js2), !,
     lg_inf_fun(const(someone), V2, O2, Js2, F).
 lg_atoms_(copula(_, _, _, _), _, Pred, _) :- nonvar(Pred), Pred = such(_), !, lg_no(determiner(such)).
+%% A COPULA'S TWO PREDICATES JOINED (since 1.156.0) are the atoms of each,
+%% said of the subject; a denied first one of `but' its one atom denied, as
+%% `rather than' denies one (`The nomination was brief and to the point.'
+%% past(brief(the(nomination))), past(to(the(nomination), the(point))); `The
+%% factor is not nitrate but phosphate.' is_not(nitrate(the(factor))),
+%% phosphate(the(factor))). `Or' has none (level 2 says no choice).
+lg_atoms_(C0, T, J, Atoms) :-
+    C0 = copula(_, _, _, _), nonvar(J), J =.. [K, [P1, P2]], memberchk(K, [and, but]), !,
+    lg_jpred_atoms(C0, T, P1, A1),
+    lg_jpred_atoms(C0, T, P2, A2),
+    append(A1, A2, Atoms).
 
 lg_atoms_(copula(_, _, _, _), _, Pred, _) :- !, lg_no(predicate(Pred)).
 lg_atoms_(_, T, verb(V, none), [pred(V, [T])]) :- !.
@@ -1536,6 +1565,12 @@ lg_atoms_(_, T, verb(V, SC), [pred(V, [T, F])]) :-
     ).
 lg_atoms_(_, T, verb(V, O), [pred(V, [T, To])|Os]) :-
     lg_arg(object, O, To, _, Os).
+
+lg_jpred_atoms(C0, T, P, Atoms) :-
+    nonvar(P), P = not(P1), !,
+    lg_atoms_(C0, T, P1, As0),
+    (   As0 = [A], \+ A = '$obj'(_, _, _, _) -> Atoms = [not(A)] ; lg_no(negation) ).
+lg_jpred_atoms(C0, T, P, Atoms) :- lg_atoms_(C0, T, P, Atoms).
 
 %% The adposition's atom of a noun phrase's tail is no atom of the noun
 %% phrase, and the adverb is not round it (`She was clearly the gainer in

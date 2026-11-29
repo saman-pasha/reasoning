@@ -4239,6 +4239,7 @@ anthropomorphize
 crick
 arborise
 dish
+diss
 goggle
 protract
 knife
@@ -4688,6 +4689,7 @@ disassociate
 reforge
 crock
 spread-eagle
+doss
 dote
 insinuate
 profile
@@ -4979,6 +4981,7 @@ mess
 endeavour
 mewl
 isomerise
+bollocks
 lactate
 isomerize
 entrap
@@ -5649,6 +5652,7 @@ yoke
 regrow
 deflate
 baa
+bed
 dummy
 yowl
 bib
@@ -6305,6 +6309,7 @@ corset
 murk
 destruct
 mush
+muss
 mute
 immobilise
 intubate
@@ -7022,6 +7027,7 @@ nationalise
 pipe-clay
 bitter
 nosh
+sass
 air-cool
 repossess
 sate
@@ -7174,6 +7180,7 @@ gaol
 pother
 swelter
 sum
+boss
 garb
 pinnacle
 shoehorn
@@ -7393,6 +7400,7 @@ cooper
 containerise
 bowdlerize
 spree
+weed
 ensnare
 ensnarl
 fertilise
@@ -7410,6 +7418,7 @@ hypothesise
 inmarry
 second-guess
 empathize
+succuss
 parachute
 leaven
 saber
@@ -7733,6 +7742,7 @@ burp
 burr
 bush
 busk
+buss
 realine
 regenerate
 decalcify
@@ -7779,6 +7789,7 @@ silt
 grouch
 transduce
 reorientate
+siss
 site
 bachelor
 overpay

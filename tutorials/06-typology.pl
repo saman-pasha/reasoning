@@ -210,6 +210,7 @@ main :-
     rather_and_subordinators,
     participles_and_relatives,
     phrases_and_tails,
+    joined_and_said,
     format("~ndone~n", []).
 
 
@@ -1932,6 +1933,36 @@ phrases_and_tails :-
     once(typology_read(english, 'Their answer was to sue me.', IR6)),
     IR6 = copula(_, _, _, inf(V6, _)),
     must('an infinitive as a predicate', V6, sue).
+
+%% 121. AN ADJUNCT FIRST AFTER A COMMA, TWO COMMANDS JOINED, A COPULA'S
+%% PREDICATES JOINED, NOT X BUT Y, MORE AND MORE (1.156.0). Of two
+%% statements joined by a comma, the second may begin with an adjunct, as a
+%% sentence may (`He came home, then he ate.'). Where the words read
+%% nothing else and hold a conjunction: two commands may be joined (`Upend
+%% the box and empty the contents.'), and a copula may take two
+%% predicates joined, not both adjectives (`The nomination was brief and to
+%% the point.'), the first of `but' denied, not(P) (`The factor is not
+%% nitrate but phosphate.'). A phrase word may grade an adjective (`Grew
+%% more and more disgusted.').
+joined_and_said :-
+    typology_load(english),
+    once(typology_read(english, 'He came home, then he ate.', IR1)),
+    IR1 = and([_, clause(_, _, _, _, _, J1)]),
+    must('an adjunct first after a comma', J1, [adv(then)]),
+    once(typology_read(english, 'Upend the box and empty the contents.', IR2)),
+    IR2 = and([clause(V2a, T2, _, _, _), clause(V2b, _, _, _, _)]),
+    must('two commands joined', V2a-V2b-T2, upend-empty-imperative),
+    once(typology_read(english, 'The nomination was brief and to the point.', IR3)),
+    IR3 = copula(_, _, _, P3),
+    must('a copula\'s predicates joined', P3, and([adj([brief]), pp(to, np(point, sg, def, []))])),
+    once(typology_read(english, 'The factor is not nitrate but phosphate.', IR4)),
+    IR4 = copula(_, Pol4, _, P4),
+    must('not X but Y', Pol4-P4, pos-but([not(np(nitrate, sg, mass, [])), np(phosphate, sg, mass, [])])),
+    typology_write(english, IR4, W4),
+    must('and written', W4, 'The factor is not nitrate but phosphate.'),
+    once(typology_read(english, 'Grew more and more disgusted.', IR5)),
+    IR5 = clause(_, _, _, _, sc(adj([A5]))),
+    must('more and more grading an adjective', A5, adv(more_and_more, disgusted)).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

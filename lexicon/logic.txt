@@ -827,3 +827,14 @@ Happy and calm, she sang.	past(happy(she)). past(calm(she)). past(sing(she)).
 The boys were running fast, holding the flags.	past(hold(the(pl(boy)), the(pl(flag)))). past_progressive(fast(run(the(pl(boy))))).
 She is not a doctor, she is a nurse.	is_not(doctor(she)). nurse(she).
 Their answer was to wait.	past(same(of(answer, they), to(wait(someone)))).
+# an adjunct first after a comma; two commands joined; a copula's predicates joined; not X but Y; an infinitive after it is a noun; more and more; weed (1.156.0)
+She came home, then she slept.	past(home(come(she))). past(then(is_sleep(she))).
+Open the box and take the key.	imperative(open(you, the(box))). imperative(take(you, the(key))).
+The talk was short and to the point.	past(short(the(talk))). past(to(the(talk), the(point))).
+He is a teacher and a writer.	teacher(he). writer(he).
+The problem is not money but time.	is_not(money(the(problem))). time(the(problem)).
+The book is no longer on the shelf but on the desk.	no_longer(on(the(book), the(shelf))). on(the(book), the(desk)).
+It is a mistake to sell the house.	mistake(to(sell(someone, the(house)))).
+It was her plan to win the race.	past(plan(to(win(someone, the(race))), she)).
+The dog was more and more tired.	past(more_and_more(tired(the(dog)))).
+Weed the garden.	imperative(weed(you, the(garden))).

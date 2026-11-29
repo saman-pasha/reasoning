@@ -2423,6 +2423,12 @@ ty_read_one(L, Text, IR, Topics) :-
         b_setval('$ty_binf', on),
         ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
         b_setval('$ty_binf', off)
+    *-> true
+    ;   ty_cand_chance(L, Lowered),
+        b_setval('$ty_cand', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
+        \+ ty_neg_jpred(IR1),
+        b_setval('$ty_cand', off)
     ),
     ty_ir_out(IR1, IR).
 
@@ -2775,8 +2781,20 @@ ty_pw_rows(L, Js, G) :-
 
 ty_pw_row(L, adverb-M-W, Do) :-
     ignore(call(Do, ty_adverb(L, M, W))),
-    ignore(( ty_adjunct_front(L, Kj), ty_pw_jfirst(Do, L, W, Kj) )).
+    ignore(( ty_adjunct_front(L, Kj), ty_pw_jfirst(Do, L, W, Kj) )),
+    ty_pw_avw(Do, L, W).
 ty_pw_row(L, adjective-M-W, Do) :- ignore(call(Do, ty_adjective(L, M, any, any, W))).
+
+%% And grade an adjective (since 1.156.0: `Grew more and more
+%% disgusted.'), an adverb's word before one ('$ty_avw'/2), for the read
+%% alone.
+ty_pw_avw(assertz, L, W) :-
+    (   \+ '$ty_avw'(W, L), ty_av_word_ok(L, W)
+    ->  assertz('$ty_avw'(W, L)), assertz('$ty_pw_avw'(L, W))
+    ;   true
+    ).
+ty_pw_avw(retract, L, W) :-
+    ( retract('$ty_pw_avw'(L, W)) -> retract('$ty_avw'(W, L)) ; true ).
 
 %% An adverb's phrase word may begin a front adjunct (since 1.153.0: `Of
 %% course, she arrived late.'), as the load's adverbs may ('$ty_jfirst'/3),
@@ -2922,6 +2940,21 @@ ty_binf_chance(L, Ws) :-
     '$ty_inf_made'(L),
     ty_infinitive_mark(L, [M]),
     append(_, [W, M|_], Ws), memberchk(W, [is, was, are, were, be, 'it''s']), !.
+
+%% THE CHANCE OF THINGS JOINED (since 1.156.0), the twenty-fifth: where
+%% the words read nothing else and hold a conjunction's first word, a
+%% sentence may be two commands joined ('$ty_cand' on, ty_sentence//2:
+%% `Upend the box and empty the contents.') and a copula's predicate two
+%% predicates joined (ty_predicate_in//3: `The nomination was brief and to
+%% the point.', `The factor is not nitrate but phosphate.'). A copula
+%% denied is never a predicate of `but' there (ty_neg_jpred/1): `is not
+%% nitrate but phosphate' says not(nitrate) but phosphate.
+ty_cand_chance(L, Ws) :-
+    '$ty_commands'(L),
+    ty_cand_words(L, Ws).
+
+ty_cand_words(L, Ws) :-
+    \+ \+ ( member(K, [and, or, but]), ty_conjunction_first(L, K, W), memberchk(W, Ws) ).
 
 ty_it_inf(S0, S0) :-
     (   var(S0) -> true ; nb_current('$ty_itinf', on) ),
@@ -3458,6 +3491,7 @@ ty_write_parts(L, IR, Topics, Mood, Tokens) :-
     b_setval('$ty_massp', on),
     b_setval('$ty_av', on),
     b_setval('$ty_cmp', on),
+    b_setval('$ty_cand_w', off),
     ty_parse_reset(L),
     ty_write_massr(L, IR0, Massr),
     b_setval('$ty_massr', Massr),
@@ -3551,6 +3585,7 @@ ty_reads_as(Mood, L, IR0, Tokens, Topics, Massr) :-
            b_setval('$ty_cmp', on),
            ( ty_ir_ger(IR0) -> b_setval('$ty_ger', on), b_setval('$ty_words', Tokens) ; b_setval('$ty_ger', off) ),
            ( IR0 = dep(_, _) -> b_setval('$ty_dep', on) ; true ),
+           ( nb_current('$ty_cand_w', on) -> b_setval('$ty_cand', on) ; true ),
            ty_parse_reset(L),
            b_setval('$ty_rel_open', f([])),
            ty_poss_flag(L, Tokens),
@@ -3564,6 +3599,23 @@ ty_reads_as(Mood, L, IR0, Tokens, Topics, Massr) :-
                 ty_ir_senses(IR0, Ms),
                 ty_mood(Mood, L, IR2, C2, G2), phrase(G2, Tokens), C2 < C1,
                 ty_ir_senses(IR2, Ms) ) ).
+
+%% Two commands joined, or a copula's predicates joined (since 1.156.0),
+%% are read back in their chance: the writer marks that it wrote one
+%% ('$ty_cand_w', set by the rule, ty_write_parts/5 clearing it), which
+%% the read back asks. Asked of the IR, a walk of every IR read back cost
+%% the round trips 0.6 % more inferences, and 0.2 % where only an IR whose
+%% words hold a conjunction was walked.
+%%
+%% A copula denied with a predicate of `but', which the chance refuses
+%% (ty_read_one/7), and the shape of two predicates joined.
+ty_neg_jpred(T) :-
+    compound(T),
+    (   T = copula(_, P, _, J), P == neg, nonvar(J), J = but([_, _]) -> true
+    ;   T =.. [_|As], member(A, As), ty_neg_jpred(A)
+    ), !.
+
+ty_jp_shape(J) :- compound(J), J =.. [K, [_, _]], memberchk(K, [and, or, but]).
 
 %% An IR holds a gerund (since 1.137.0): its words are read back with the
 %% gerund's chance on ('$ty_ger', ty_read_one/7's fourth chance), as the
@@ -5189,13 +5241,18 @@ ty_sentence(L, dep(P, Main)) -->
 %% subject (`We've just finished painting the walls, so don't touch them.'
 %% is no statement that we do not touch them), and the first begins with
 %% no `however', a clause of its own (`However he did it, it was very
-%% clever.').
+%% clever.'). The second begins a sentence of its own (since 1.156.0): its
+%% words are the parse's ('$ty_words') while it is read, so an adjunct
+%% may stand before its subject (`then she became confiding').
 ty_sentence(L, and([C1, C2])) -->
     ty_here(S0),
     { nonvar(S0), nb_current('$ty_dep', on), S0 = [W0|_], W0 \== however, ty_comma_mark(L, M) },
     ty_statement(L, C1),
     [M],
-    ty_statement(L, C2).
+    ty_here(S1),
+    { ( nb_current('$ty_words', W1) -> true ; W1 = [] ), b_setval('$ty_words', S1) },
+    ty_statement(L, C2),
+    { b_setval('$ty_words', W1) }.
 
 
 %% A NOUN PHRASE ALONE (since 1.81.0): phrase(NP), a sentence that says no
@@ -5262,6 +5319,20 @@ ty_sentence(L, phrase(ger(V, O, Js))) -->
 %% problems.', `Secure from harm.': 7 of the 9 false commands with no
 %% object of lexicon/prose.txt, and none of the 13 true ones).
 ty_sentence(L, C) --> ty_command(L, C).
+%% TWO COMMANDS JOINED (since 1.156.0): and([C1, C2]), or([C1, C2]) and
+%% but([C1, C2]), each a command and the subject of both `you' (`Upend
+%% the box and empty the contents.'), read in their chance alone
+%% ('$ty_cand', ty_read_one/7's twenty-fifth), written always.
+ty_sentence(L, IR) -->
+    ty_here(S0),
+    { ( var(S0) -> b_setval('$ty_cand_w', on) ; nb_current('$ty_cand', on) ),
+      ty_coord_clauses(IR, K, C1, C2) },
+    ty_coord_ahead(L, K),
+    ty_command(L, C1),
+    { C1 = clause(_, _, _, S, _, _), C2 = clause(_, imperative, _, S, _, _) },
+    ty_clause_comma_mark(L, K),
+    ty_conjunction_words(L, K),
+    ty_command(L, C2).
 
 %% A CLAUSE WITH NO SUBJECT (since 1.86.0): a statement of the third
 %% person whose subject no words say, where the template has
@@ -8220,6 +8291,8 @@ ty_predicate_kind(W, np) :- nonvar(W), ty_np_kind(W).
 %% An adverb before a noun phrase (since 1.144.0), or since 1.150.0 before
 %% an adposition phrase, its phrase's kind.
 ty_predicate_kind(W, K) :- nonvar(W), W = adv(_, P), ( nonvar(P), P = pp(_, _) -> K = pp ; K = np ).
+%% Two predicates joined (since 1.156.0): the first one's kind.
+ty_predicate_kind(W, K) :- nonvar(W), ty_jp_shape(W), W =.. [_, [P1, _]], ( nonvar(P1), P1 = not(P) -> true ; P = P1 ), ty_predicate_kind(P, K).
 
 ty_np_kind(such(_)).
 ty_np_kind(np_pp(_, _)).
@@ -8247,6 +8320,9 @@ ty_copula_kind(_, Pred, pp) :- var(Pred), nb_current('$ty_padv', f(yes)), nb_cur
 %% An infinitive (since 1.155.0), reading, last, only in its chance
 %% ('$ty_binf').
 ty_copula_kind(_, Pred, np) :- var(Pred), nb_current('$ty_binf', on), Pred = inf(_, _, _).
+%% Two predicates joined (since 1.156.0), reading, last, only in their
+%% chance ('$ty_cand'); the copula's kind the form's.
+ty_copula_kind(_, Pred, _) :- var(Pred), nb_current('$ty_cand', on), ty_coord_clauses(Pred, _, _, _).
 %% A part (since 1.147.0), reading, last, only where a part's first word is
 %% among the words.
 ty_copula_kind(L, Pred, np) :-
@@ -8433,6 +8509,45 @@ ty_predicate_in(L, P, []) --> { ty_poss_slot(P) }, ty_poss(L, P, _).
 ty_predicate_in(L, pp(Prep, NP), []) --> ty_here(S0), { ty_of_first(L, Prep, S0) }, ty_pp(L, Prep, NP), { \+ ty_to_verb_np(L, Prep, NP) }.
 
 ty_predicate_in(L, W, []) --> { nonvar(W), W = wh(M) }, ty_wh_words(L, M).
+%% A COPULA'S TWO PREDICATES JOINED (since 1.156.0): and([P1, P2]),
+%% or([P1, P2]) and but([P1, P2]), each a predicate the copula has and not
+%% both adjectives (an adjective's coordination says those): `The
+%% nomination was brief and to the point.' and([adj([brief]), pp(to,
+%% np(point, sg, def, []))]), `The action is no longer in technology
+%% stocks but in municipal bonds.'; the first of `but' may be denied,
+%% not(P1) (`The factor is not nitrate but phosphate.' but([not(np(nitrate,
+%% sg, mass, [])), np(phosphate, sg, mass, [])])). Read in its chance
+%% alone ('$ty_cand'), written always.
+ty_predicate_in(L, and([P1, P2]), Rows) --> ty_jpred(L, and, P1, P2, Rows).
+ty_predicate_in(L, or([P1, P2]), Rows) --> ty_jpred(L, or, P1, P2, Rows).
+ty_predicate_in(L, but([P1, P2]), Rows) --> ty_jpred(L, but, P1, P2, Rows).
+
+ty_jpred(L, K, P1, P2, Rows) -->
+    ty_here(S0),
+    { ( var(S0) -> b_setval('$ty_cand_w', on) ; nb_current('$ty_cand', on) ) },
+    ty_jpred_item(L, K, P1, R1),
+    ty_conjunction_words(L, K),
+    ty_jpred_one(L, P2, R2),
+    { \+ ( P1 = adj(_), P2 = adj(_) ), \+ ty_jp_shared(P1, P2), append(R1, R2, Rows) }.
+
+%% A noun phrase with no article after one with an article shares that
+%% article, and the two are one noun phrase's (`the meat and potatoes of
+%% arbitration' is no meat and no potatoes of arbitration).
+ty_jp_shared(P1, P2) :- ty_jp_np(P1), \+ ty_jp_bare(P1), ty_jp_bare(P2).
+
+ty_jp_np(np(_, _, _, _)).
+ty_jp_np(of(_, _)).
+
+ty_jp_bare(np(_, pl, indef, _)).
+ty_jp_bare(np(_, _, mass, _)).
+ty_jp_bare(of(_, H)) :- nonvar(H), ty_jp_bare(H).
+
+ty_jpred_item(L, but, not(P), Rows) --> { ty_phrase_negation(L, Ws) }, ty_tokens(Ws), ty_jpred_one(L, P, Rows).
+ty_jpred_item(L, _, P, Rows) --> ty_jpred_one(L, P, Rows).
+
+ty_jpred_one(L, P, Rows) -->
+    { ty_copula_kind(L, P, _), \+ ty_jp_shape(P), P \= not(_) },
+    ty_predicate_in(L, P, Rows).
 
 %% `To' before a bare noun that is a verb's word (since 1.155.0), where the
 %% copula's subject is no pronoun, is an infinitive (`My only choice is to
@@ -8457,6 +8572,10 @@ ty_predicate_ok(adj(_), Rows, G, N) :- !,
     ;   ty_lenient,
         ty_fault(agreement(adjective))
     ).
+%% Two predicates joined (since 1.156.0): the rows of their adjectives.
+ty_predicate_ok(and(_), Rows, G, N) :- !, ty_predicate_ok(adj(_), Rows, G, N).
+ty_predicate_ok(or(_), Rows, G, N) :- !, ty_predicate_ok(adj(_), Rows, G, N).
+ty_predicate_ok(but(_), Rows, G, N) :- !, ty_predicate_ok(adj(_), Rows, G, N).
 ty_predicate_ok(_, _, _, _).
 
 %% Each adjective's gender and number the subject's; a subject whose
@@ -10444,6 +10563,7 @@ ty_feats_make(L) :-
 :- dynamic('$ty_bare'/2).
 :- dynamic('$ty_jfirst'/3).
 :- dynamic('$ty_pw_jf'/2).
+:- dynamic('$ty_pw_avw'/2).
 :- dynamic('$ty_ofirst'/2).
 :- dynamic('$ty_ppw'/3).
 :- dynamic('$ty_ptopic'/1).
