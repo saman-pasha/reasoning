@@ -262,6 +262,13 @@ ty_capital_nouns(xx).
 %% ty_reciprocal(xx, Words).
 %%   e.g. ty_reciprocal(english, [each, other]).
 
+%%     ty_measure_adverb(L, Meanings)  the adverbs a noun phrase of measure
+%%                                     may stand before (since 1.159.0:
+%%                                     English away, later, ago, `The
+%%                                     explosion was heard a mile away.')
+%% ty_measure_adverb(xx, Meanings).
+%%   e.g. ty_measure_adverb(english, [ago, ahead, apart, away, earlier, later]).
+
 %%     ty_definite_like(L, Def, As)    the language writes the definiteness
 %%                                     Def as As, and never reads Def
 %%                                     (since 1.64.0: Persian writes mass
@@ -421,8 +428,13 @@ ty_conjunct_marks(xx).
 %%                                     pronoun, a name or a definite noun
 %%                                     phrase, since 1.142.0; clause: one
 %%                                     whose object may be a clause, since
-%%                                     1.144.0), or Base is a list of verbs
-%%                                     (since 1.95.0)
+%%                                     1.144.0; question_only: one after
+%%                                     which a question mark that is also a
+%%                                     subordinator's word begins a
+%%                                     question, since 1.159.0: English
+%%                                     ask, `He asked if she came.'), or
+%%                                     Base is a list of verbs (since
+%%                                     1.95.0)
 %% ty_verb_list(xx, Kind, Base).
 %%   e.g. ty_verb_list(english, no_object, every_vi).
 
@@ -437,8 +449,10 @@ ty_conjunct_marks(xx).
 %%     ty_question_clause_mark(L, Words) the words before a yes or no
 %%                                     question that is a verb's object
 %%                                     (since 1.158.0: English [whether],
-%%                                     [if], `I wonder whether he came.'),
-%%                                     the first row's written
+%%                                     since 1.159.0 [if] after a verb of
+%%                                     ty_verb_list(L, question_only, Base),
+%%                                     `I wonder whether he came.'), the
+%%                                     first row's written
 %% ty_question_clause_mark(xx, Words).
 %%   e.g. ty_question_clause_mark(english, [whether]).
 
@@ -478,7 +492,10 @@ ty_conjunct_marks(xx).
 %%                                     other such word as the plural
 %%                                     first; since 1.140.0 time: a noun a
 %%                                     noun phrase of which is an adjunct,
-%%                                     `all day', `every year')
+%%                                     `all day', `every year'; since
+%%                                     1.159.0 measure: a noun of distance
+%%                                     or of time a ty_measure_adverb/2 row
+%%                                     may follow, `a mile away')
 %% ty_noun_list(xx, Kind, Base).
 %%   e.g. ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, bid, campaign, chance, compulsion, ...]).
 

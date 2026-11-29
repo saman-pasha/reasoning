@@ -213,6 +213,7 @@ main :-
     joined_and_said,
     said_twice_and_denied,
     fought_and_asked,
+    asked_and_measured,
     format("~ndone~n", []).
 
 
@@ -1729,7 +1730,7 @@ chance_nouns :-
          clause(see, past, pos, pron(3, sg, m), rel(qp(some, thing), copula(present, pos, gap, adj([strange]))))),
     once(typology_read(english, 'The two sofas face each other.', IR4)),
     IR4 = clause(_, _, _, _, O4),
-    must('a reciprocal, read since 1.158.0', O4, recip).
+    must('a reciprocal, read since 1.158.0', O4, recip(each_other)).
 
 %% 113. A PARTICLE AFTER ITS OBJECT, A PARTICLE VERB'S CHANCE, AN ADJECTIVE
 %% BEFORE A NAME, EVEN AND MORE THAN (1.148.0). A phrasal verb's object may
@@ -1995,7 +1996,7 @@ said_twice_and_denied :-
 
 %% 123. A RECIPROCAL, THE COPULA'S GERUND, A QUESTION AS A VERB'S OBJECT
 %% (1.158.0). `each other' stands where an object or an adposition's noun
-%% phrase stands, recip, its clause's subject plural (`The tribesmen fought
+%% phrase stands, recip(each_other), its clause's subject plural (`The tribesmen fought
 %% each other.'). The copula has a gerund, ger(be, Predicate, []), where a
 %% gerund stands (`He left without being angry.'). After a verb of the
 %% question list, a statement whose subject is a question word, or `whether'
@@ -2005,7 +2006,7 @@ fought_and_asked :-
     typology_load(english),
     once(typology_read(english, 'The tribesmen fought each other.', IR1)),
     IR1 = clause(_, _, _, _, O1),
-    must('a reciprocal', O1, recip),
+    must('a reciprocal', O1, recip(each_other)),
     once(typology_read(english, 'He left without being angry.', IR2)),
     IR2 = clause(_, _, _, _, _, [pp(_, G2)]),
     must('the copula\'s gerund', G2, ger(be, adj([angry]), [])),
@@ -2015,6 +2016,34 @@ fought_and_asked :-
     once(typology_read(english, 'I wonder whether he came.', IR4)),
     IR4 = clause(_, _, _, _, q(clause(V4, _, _, S4, _, _))),
     must('a yes or no question', V4-S4, come-pron(3, sg, m)).
+
+%% 124. IF AFTER ASK, A QUESTION WORD AS THE OBJECT, THE PASSIVE GERUND, A
+%% MEASURE BEFORE AN ADVERB (1.159.0). After a verb of ty_verb_list(L,
+%% question_only, Base) `if' begins a question (`He asked if she came.'),
+%% written `whether'; elsewhere it stays the subordinator. A question word
+%% that is the statement's object comes first, its place a gap (`I wonder
+%% what he saw.' q(clause(see, ..., wh(what), []))). `being' and a
+%% participle is the passive gerund ger(pass(Verb), none, Adjuncts) where
+%% an adposition phrase or an agent follows (`He hates being seen by the
+%% guard.'), never the noun `being'. A noun phrase of distance or time
+%% before an adverb of ty_measure_adverb/2 is meas(Adverb, NP) (`The
+%% explosion was heard a mile away.').
+asked_and_measured :-
+    typology_load(english),
+    once(typology_read(english, 'He asked if she came.', IR1)),
+    IR1 = clause(_, _, _, _, O1),
+    must('if after ask is a question', O1, q(clause(come, past, pos, pron(3, sg, f), none, []))),
+    once(typology_read(english, 'I wonder what he saw.', IR2)),
+    IR2 = clause(_, _, _, _, q(clause(_, _, _, _, O2, _))),
+    must('a question word as the object', O2, wh(what)),
+    once(typology_read(english, 'He hates being seen by the guard.', IR3)),
+    IR3 = clause(_, _, _, _, G3),
+    must('the passive gerund', G3, ger(pass(see), none, [pp(by, np(guard, sg, def, []))])),
+    once(typology_read(english, 'The explosion was heard a mile away.', IR4)),
+    IR4 = clause(_, _, _, _, _, [J4]),
+    must('a measure before away', J4, meas(away, np(mile, sg, indef, []))),
+    typology_write(english, clause(love, imperative, pos, pron(2, sg, _), recip(one_another)), W5),
+    must('a reciprocal keeps its words', W5, 'Love one another.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

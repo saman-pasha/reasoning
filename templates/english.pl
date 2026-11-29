@@ -140,6 +140,10 @@ ty_noun(english, fruit, none, unknown, fruit, fruit).
 %% `other' a person, its plural `others' (since 1.147.0: `He shared his
 %% catch with the others.', `What others think is indifferent to him.').
 ty_noun(english, other, none, person, other, others).
+%% `sales' a noun of its own (since 1.159.0), WordNet's lemma, its plural
+%% the same word: the noun before a noun of `the sales tax', `a sales
+%% manager', which the import's list leaves out as the plural of `sale'.
+ty_noun(english, sales, none, inanimate, sales, sales).
 
 %% The words of grammar, which typology_import(english) never takes from
 %% lexicon/ as a noun, a verb, an adjective or an adverb: each is the
@@ -737,6 +741,9 @@ ty_tense_form(english, pass(conditional), any, pos, [would, be, participle]).
 ty_tense_form(english, pass(conditional), any, neg, [would, not, be, participle]).
 %% A passive infinitive (since 1.99.0): `The machine needs to be serviced.'
 ty_tense_form(english, pass(infinitive), any, pos, [to, be, participle]).
+%% A passive gerund (since 1.159.0): `Peeved about being left out.'
+ty_tense_form(english, pass(gerund), any, pos, [being, participle]).
+ty_tense_form(english, pass(gerund), any, neg, [not, being, participle]).
 %% A progressive passive (since 1.103.0): `being' before the participle,
 %% the tense pass(prog(T)) (`The house is being built.').
 ty_tense_form(english, pass(prog(present)), sg, pos, [is, being, participle]).
@@ -910,6 +917,8 @@ ty_clause_mark(english, [that]).
 %% came.'), after a verb of this list.
 ty_verb_list(english, question, [ask, check, consider, decide, discover, doubt, explain, forget, guess, know, learn, notice, remember, see, show, tell, understand, wonder]).
 ty_question_clause_mark(english, [whether]).
+ty_question_clause_mark(english, [if]).
+ty_verb_list(english, question_only, [ask, check, doubt, see, wonder]).
 ty_verb_list(english, two_objects, [allow, ask, assign, award, bring, buy, cook, cost, deny, do, earn, envy, feed, fetch, forgive, get, give, grant, guarantee, hand, issue, lend, loan, mail, offer, owe, pass, pay, pour, promise, read, refuse, sell, send, serve, show, sing, spare, teach, tell, throw, toss, win, wish, write]).
 ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, dub, dye, elect, feel, find, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
 %% The adjectives an infinitive may follow, its subject the adjective's own
@@ -1066,6 +1075,12 @@ ty_equative(english, [as], as).
 %% of `each' and the noun `other' too.
 ty_reciprocal(english, [each, other]).
 ty_reciprocal(english, [one, another]).
+%% The adverbs a noun phrase of measure stands before (since 1.159.0): `a
+%% mile away', `three nights later', `eons ago'.
+ty_measure_adverb(english, [ago, ahead, apart, away, earlier, later]).
+%% The nouns of distance and of time, beside the time list, a noun phrase of
+%% which may stand before one (since 1.159.0).
+ty_noun_list(english, measure, [age, block, eon, foot, inch, kilometer, kilometre, length, meter, metre, mile, pace, step, while, yard]).
 ty_adverb(english, quickly, quickly).
 ty_adverb(english, slowly, slowly).
 ty_adverb(english, today, today).

@@ -860,3 +860,14 @@ He asked whether the door was open.	past(ask(he, whether(past(open(the(door)))))
 I know who won the race.	know(i, who(past(win(who, the(race))))).
 To win the game.	to(win(someone, the(game))).
 She's been busy for days.	day(a(pl(day))). perfect(for(busy(she), a(pl(day)))).
+# if after a verb that asks; a question word as the object; the passive gerund; a measure before an adverb; sales; one another (1.159.0)
+She asked if he was ready.	past(ask(she, whether(past(ready(he))))).
+I wonder if they left.	wonder(i, whether(past(leave(they)))).
+She knows what he wants.	know(she, what(want(he, what))).
+They forgot what she said.	past(forget(they, what(past(say(she, what))))).
+She hates being watched by strangers.	hate(she, ing(by(watch(someone, someone), a(pl(stranger))))).
+They escaped without being seen by the guards.	past(without(escape(they), ing(by(see(someone, someone), the(pl(guard)))))).
+He lives a mile away.	mile(a(mile)). away(live(he), a(mile)).
+Two days later she returned.	day(a(pl(two(day)))). two(a(pl(two(day)))). past(later(return(she), a(pl(two(day))))).
+They trusted one another.	past(trust(they, one_another)).
+He changed the sales plan.	past(change(he, the(nn(sales, plan)))).

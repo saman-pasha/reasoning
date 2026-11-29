@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 811),
-    ( R >= 800 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 800 right', VR, ok),
-    ( K >= 799 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 799 kept', VK, ok).
+    check('the second measure: its sentences', N, 821),
+    ( R >= 810 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 810 right', VR, ok),
+    ( K >= 809 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 809 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1418,6 +1418,28 @@ phrases_at_level2 :-
                'Mindful of these criticisms, I shall attempt to justify my action.'-'of(mindful(i), this(pl(criticism))).\nshall(attempt(i, to(justify(i, of(action, i))))).\n'-'I am mindful of these criticisms. I shall attempt to justify my action.',
                'The men were walking slowly, carrying the boxes.'-'past(carry(the(pl(man)), the(pl(box)))).\npast_progressive(slowly(walk(the(pl(man))))).\n'-'The men carried the boxes. The men were walking slowly.',
                'He\'s not a friend, he\'s an infliction.'-'is_not(friend(he)).\ninfliction(he).\n'-'He is not a friend. He is an infliction.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )).
+
+%% 1.159.0: if after a verb that asks, a question word as the object, the
+%% passive gerund, a noun phrase of measure before an adverb, sales, the
+%% reciprocal's words.
+asked_at_level2 :-
+    section('if after ask, a question word as the object, the passive gerund, a measure before away, sales'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'He asked if she came.'-'past(ask(he, whether(past(come(she))))).\n'-'He asked whether she came.',
+               'I know what he saw.'-'know(i, what(past(see(he, what)))).\n'-same,
+               'He hates being left out.'-'hate(he, ing(leave_out(someone, someone))).\n'-same,
+               'He hates being seen by the guard.'-'hate(he, ing(by(see(someone, someone), the(guard)))).\n'-same,
+               'They could hear the burglar alarm a mile away.'-'mile(a(mile)).\ncould(away(hear(they, the(nn(burglar, alarm))), a(mile))).\n'-same,
+               'Three nights later he collapsed.'-'night(a(pl(three(night)))).\nthree(a(pl(three(night)))).\npast(later(collapse(he), a(pl(three(night))))).\n'-'He collapsed three nights later.',
+               'The senator proposed to abolish the sales tax.'-'past(propose(the(senator), to(is_abolish(the(senator), the(nn(sales, tax)))))).\n'-same,
+               'They grappled with one another.'-'past(with(grapple(they), one_another)).\n'-same ]),
            ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
              check(S, C, Want),
              ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),

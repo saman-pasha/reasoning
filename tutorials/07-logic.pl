@@ -120,6 +120,7 @@ main :-
     joined_at_level2,
     or_and_denied,
     fought_at_level2,
+    asked_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1250,6 +1251,25 @@ fought_at_level2 :-
     must('an infinitive alone', C4, 'to(squarely(face(someone, a(problem)))).\n'),
     logic_translate(cocolog, english, C4, E4),
     must('and back', E4, 'To face a problem squarely.').
+
+%% 91. A QUESTION WORD AS THE OBJECT, THE PASSIVE GERUND, A MEASURE (1.159.0).
+%% A question word that is its statement's object is what(Atom) or
+%% who(Atom), the word the atom's object; a passive gerund is the active's
+%% ing(Atom), said by someone of someone, and read back so; a noun phrase
+%% of measure before an adverb is the adverb's predicate of two, as an
+%% adposition's.
+asked_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'I know what he saw.', C1),
+    must('a question word as the object', C1, 'know(i, what(past(see(he, what)))).\n'),
+    logic_translate(english, cocolog, 'He hates being left out.', C2),
+    must('the passive gerund', C2, 'hate(he, ing(leave_out(someone, someone))).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'He hates being left out.'),
+    logic_translate(english, cocolog, 'He lives a mile away.', C3),
+    must('a measure before away', C3, 'mile(a(mile)).\naway(live(he), a(mile)).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'He lives a mile away.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

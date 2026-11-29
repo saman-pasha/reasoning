@@ -1329,6 +1329,10 @@ lg_adjunct(adv(M), _, [adv(M)], []) :- atom(M), !.
 %% past(at_time(top(she, of(class, she)), A)) :- year(A)); `this', `that',
 %% `last', `next' a constant (this(year), last(week)).
 lg_adjunct(time(NP), _, [pp(at_time, T)], Os) :- !, lg_time_arg(NP, T, Os).
+%% A NOUN PHRASE OF MEASURE BEFORE AN ADVERB (since 1.159.0) is the adverb's
+%% predicate of two, as an adposition's: `The explosion was heard a mile
+%% away.' past(away(hear(someone, the(explosion)), a(mile))).
+lg_adjunct(meas(M, NP), _, [pp(M, T)], Os) :- atom(M), !, lg_arg(adjunct, NP, T, _, Os).
 lg_adjunct(adv(C), _, Ks, []) :- nonvar(C), ( C = and(Ms) ; C = but(Ms) ), is_list(Ms), forall(member(M, Ms), atom(M)), !,
     findall(adv(M), member(M, Ms), Ks).
 lg_adjunct(J, _, _, _) :- lg_no(adjunct(J)).
@@ -1564,7 +1568,9 @@ lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(that, [F])])]) :-
 %% of a yes or no question (`I wonder whether he came.' wonder(i,
 %% whether(past(come(he))))), and who(Atom) or what(Atom) of a question
 %% word, the word its atom's subject (`He wondered who had made the
-%% booking.' past(wonder(he, who(pluperfect(make(who, the(booking))))))).
+%% booking.' past(wonder(he, who(pluperfect(make(who, the(booking))))))),
+%% or (since 1.159.0) its object (`I know what he saw.' know(i,
+%% what(past(see(he, what))))).
 lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(K, [F])])]) :-
     nonvar(C), C = q(C2), !,
     (   lg_q_wh(C2, K0, C3) -> K = K0 ; K = whether, C3 = C2 ),
@@ -1945,9 +1951,10 @@ lg_entity(of(P, NP), E, Ms) :- !, lg_possessed(P, NP, E, Ms).
 %% past(pay(he, all(of(pl(bill), he)))).
 lg_entity(such(_), _, _) :- !, lg_no(determiner(such)).
 lg_entity(refl(_), _, _) :- !, lg_no(pronoun(reflexive)).
-%% A RECIPROCAL (since 1.158.0) is the constant each_other: `They fought
-%% each other.' is past(fight(they, each_other)).
-lg_entity(recip, ent(const(each_other), [], const), []) :- !.
+%% A RECIPROCAL (since 1.158.0) is the constant of its words, each_other or
+%% (since 1.159.0) one_another: `They fought each other.' is past(fight(they,
+%% each_other)).
+lg_entity(recip(M), ent(const(M), [], const), []) :- !.
 %% AN EMPHATIC REFLEXIVE (since 1.127.0) is its noun phrase's entity: `The
 %% law itself was unclear.' says unclear(the(law)).
 lg_entity(emph(NP, _), E, Ms) :- !, lg_entity(NP, E, Ms).
@@ -2029,7 +2036,13 @@ lg_entity(np_pp(H, pp(P, X)), E, Ms) :- !, lg_np_pp(H, P, X, E, Ms).
 %% A GERUND (since 1.137.0), ger(V, O, Js), is the constant ing(Atom), its
 %% atom said of someone as an infinitive's is: `Grading papers is a
 %% thankless task.' says task(ing(grade(someone, a(pl(paper))))) and
-%% thankless(...).
+%% thankless(...). A PASSIVE GERUND (since 1.159.0), ger(pass(V), none,
+%% Js), is the active's, said by someone of the gerund's unsaid subject,
+%% someone too: `He hates being left out.' says hate(he,
+%% ing(leave_out(someone, someone))); read back, a gerund whose object is
+%% someone is the passive's.
+lg_entity(ger(pass(V2), none, Js2), E, Ms) :- !,
+    lg_entity(ger(V2, pron(3, sg, zero), Js2), E, Ms).
 lg_entity(ger(V2, O2, Js2), ent(const(ing(Xc)), [], const), []) :- !,
     lg_inf_fun(const(someone), V2, O2, Js2, F),
     lg_out_term(F, [], _, Xc),
@@ -2528,7 +2541,9 @@ lg_in_atom(A, modified(pp(P, T), At)) :-
 
 %% An adjunct's predicate of two: an adposition's, or (since 1.140.0) the
 %% time's, at_time.
-lg_adjunct_name(P) :- ( P == at_time -> true ; typology_meaning(english, adposition, P) ).
+lg_adjunct_name(P) :- ( P == at_time -> true ; lg_measure_adverb(P) -> true ; typology_meaning(english, adposition, P) ).
+
+lg_measure_adverb(P) :- atom(P), catch(ty_measure_adverb(english, Ms), _, fail), memberchk(P, Ms), !.
 
 %% An infinitive of purpose's atom (since 1.96.0): said of the clause's own
 %% subject, so to(make(they, a(pl(arrangement))), in(meet(they), chicago))
@@ -3523,6 +3538,7 @@ lg_adjunct_ir(L, How, pp(to, F), Inf) :-
     lg_inf_ir(L, How, F, V2, _, O2, Js2), !,
     ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
 lg_adjunct_ir(L, How, pp(at_time, T), time(NP)) :- !, lg_arg_np(L, How, T, NP).
+lg_adjunct_ir(L, How, pp(M, T), meas(M, NP)) :- lg_measure_adverb(M), !, lg_arg_np(L, How, T, NP).
 lg_adjunct_ir(L, How, pp(P, T), pp(P, NP)) :- lg_arg_np(L, How, T, NP).
 lg_adjunct_ir(_, _, adv(M), adv(M)).
 
@@ -3673,7 +3689,7 @@ lg_fun_shape(fun(F, As), T) :- maplist(lg_fun_shape, As, Xs), T =.. [F|Xs].
 %% name no row has.
 lg_const_np(_, Cs, C, NP) :- member(sub(C1, NP0), Cs), C1 == C, !, NP = NP0.
 lg_const_np(_, _, C, P) :- atom(C), lg_pron_np(C, P).
-lg_const_np(_, _, each_other, recip) :- !.
+lg_const_np(L, _, M, recip(M)) :- atom(M), catch(( ty_reciprocal(L, Ws), atomic_list_concat(Ws, '_', M) ), _, fail), !.
 lg_const_np(_, _, something, qp(some, thing)).
 lg_const_np(_, _, this, qp(this, thing)).
 lg_const_np(_, _, that, qp(that, thing)).
@@ -3714,7 +3730,8 @@ lg_const_np(L, Cs, only(T), only(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP)
 lg_const_np(L, Cs, even(T), even(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, more_than(T), more_than(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, T, part(Q, NP)) :- compound(T), T =.. [F, X], lg_part_fun(Q, F), !, lg_const_np(L, Cs, X, NP).
-lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !, lg_inf_parts(Inf, V, O, Js).
+lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !, lg_inf_parts(Inf, V0, O0, Js),
+    ( O0 == qp(some, person) -> V = pass(V0), O = none ; V = V0, O = O0 ).
 lg_const_np(L, Cs, T, NP) :-
     compound(T), T =.. [J|Ts], ( memberchk(J, [and, or]) -> Ts = [_, _|_] ; J == rather, Ts = [_, _] ), !,
     maplist(lg_const_np(L, Cs), Ts, NPs), NP =.. [J, NPs].
@@ -4121,7 +4138,9 @@ logic_measure_cases(F, Cases) :-
                    atomic_list_concat([S, C], '\t', Line) ), Cases).
 
 %% A question word as a question's subject (since 1.158.0): the clause with
-%% the word as its subject's constant.
+%% the word as its subject's constant; or as its object (since 1.159.0).
 lg_q_wh(clause(V, T, P, S, O, Js), M, clause(V, T, P, '$const'(M), O, Js)) :- nonvar(S), S = wh(M), !.
 lg_q_wh(clause(V, T, P, S, O), M, clause(V, T, P, '$const'(M), O)) :- nonvar(S), S = wh(M), !.
 lg_q_wh(copula(T, P, S, X), M, copula(T, P, '$const'(M), X)) :- nonvar(S), S = wh(M), !.
+lg_q_wh(clause(V, T, P, S, O, Js), M, clause(V, T, P, S, '$const'(M), Js)) :- nonvar(O), O = wh(M), atom(M), !.
+lg_q_wh(clause(V, T, P, S, O), M, clause(V, T, P, S, '$const'(M))) :- nonvar(O), O = wh(M), atom(M), !.
