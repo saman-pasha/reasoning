@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -84,7 +84,7 @@ diagnostics :-
     forall(member(T-Want, [
                'The dog is not big and black.'-negation,
                'Every boy has a dog that he loves.'-object(generic),
-               'The boy sleeps because the dog sleeps.'-subordinate(because),
+               'The boy sleeps because a dog sleeps.'-determiner(generic),
                'He did not read every book.'-negation,
                'Every boy sees no dog.'-object(quantifier),
                'He saw a cover of every book.'-possessor(every),
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 831),
-    ( R >= 820 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 820 right', VR, ok),
-    ( K >= 819 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 819 kept', VK, ok).
+    check('the second measure: its sentences', N, 841),
+    ( R >= 830 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 830 right', VR, ok),
+    ( K >= 827 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 827 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1462,7 +1462,7 @@ known_at_level2 :-
                'He has always been a friend.'-'perfect(always(friend(he))).\n'-same,
                'He hardly ever goes fishing.'-'hardly_ever(go(he, fishing)).\n'-'He goes fishing hardly ever.',
                'The problem was dealt with.'-'past(with(deal(someone), the(problem))).\n'-'Someone dealt with the problem.',
-               'Oh, that happened eons ago.'-'eon(a(pl(eon))).\npast(ago(happen(that), a(pl(eon)))).\n'-'That happened eons ago.',
+               'Oh, that happened eons ago.'-'intj(oh).\neon(a(pl(eon))).\npast(ago(happen(that), a(pl(eon)))).\n'-same,
                'His mind was a million miles away.'-'mile(a(pl(a_million(mile)))).\na_million(a(pl(a_million(mile)))).\npast(away(of(mind, he), a(pl(a_million(mile))))).\n'-same,
                'Much is clear.'-'clear(much).\n'-same,
                'He made two sales.'-'sale(a(pl(two(sale)))).\ntwo(a(pl(two(sale)))).\npast(make(he, a(pl(two(sale))))).\n'-same ]),
@@ -1472,6 +1472,34 @@ known_at_level2 :-
              ( Back == same -> Back1 = S ; Back1 = Back ),
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back1) )).
+
+%% 1.161.0: an existential's adverb, the interjection kept, a stranded
+%% adposition with an agent after it and in a passive gerund, a
+%% subordinate clause alone, `because', an indefinite subject of a
+%% subordinate clause, an adverb before a noun's adposition phrase, `live'
+%% a verb, a number of two words.
+now_at_level2 :-
+    section('there is now, oh, dealt with by, being dealt with, now that, because, a cow, now in process, lives here, two hundred'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'There is now a dog.'-'dog(a(dog)).\nnow(exist(a(dog))).\n'-'A dog exists now.',
+               'The problem was dealt with by the board.'-'past(with(deal(the(board)), the(problem))).\n'-'The board dealt with the problem.',
+               'He hates being dealt with.'-'hate(he, ing(with(deal(someone), someone))).\n'-same,
+               'Now that my children are self-supporting.'-'now_that(something, \'self-supporting\'(of(pl(child), i))).\n'-same,
+               'Because he came.'-'because(something, past(come(he))).\n'-same,
+               'He left because he came.'-'because(past(leave(he)), past(come(he))).\n'-same,
+               'The train derailed because a cow was standing on the tracks.'-'cow(a(cow)).\nbecause(past(derail(the(train))), past(on(standing(a(cow)), the(pl(track))))).\n'-same,
+               'Events now in process.'-'event(a(now(in(pl(event), process)))).\n'-same,
+               'He lives here.'-'here(live(he)).\n'-same,
+               'Two hundred men came.'-'man(a(pl(two_hundred(man)))).\ntwo_hundred(a(pl(two_hundred(man)))).\npast(come(a(pl(two_hundred(man))))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(cocolog, english, 'before(something, the(war)).\n', E2) -> true ; E2 = none ),
+    check('an adposition phrase alone stays the general sentence of before', E2, 'Something is before the war.').
 
 %% 1.158.0: a reciprocal, the copula's gerund, a question as a verb's
 %% object, an infinitive alone.

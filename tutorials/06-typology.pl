@@ -215,6 +215,7 @@ main :-
     fought_and_asked,
     asked_and_measured,
     known_and_inside,
+    now_and_alone,
     format("~ndone~n", []).
 
 
@@ -2074,6 +2075,29 @@ known_and_inside :-
     once(typology_read(english, 'Oh, that happened eons ago.', IR5)),
     IR5 = intj(M5, _),
     must('an interjection', M5, oh).
+
+%% 126. AN EXISTENTIAL'S ADVERB, AN ADVERB BEFORE A NOUN'S ADPOSITION
+%% PHRASE, A SUBORDINATE CLAUSE ALONE (1.161.0). An adverb after the
+%% existential's copula is round its noun phrase, adv(M, NP) (`There is now
+%% a dog.'). An adverb between a noun and its adposition phrase is round
+%% the phrase, adv(M, pp(...)) (`Events now in process.'). A subordinator
+%% and a statement alone are sub(Kind, none, Clause) (`Because he came.').
+%% A stranded adposition may have adverbs and the agent after it.
+now_and_alone :-
+    typology_load(english),
+    once(typology_read(english, 'There is now a dog.', IR1)),
+    IR1 = exist(_, _, NP1),
+    must('an existential\'s adverb', NP1, adv(now, np(dog, sg, indef, []))),
+    once(typology_read(english, 'Events now in process.', IR2)),
+    IR2 = phrase(np_pp(_, P2)),
+    must('an adverb before a noun\'s adposition phrase', P2, adv(now, pp(in, np(process, sg, mass, [])))),
+    once(typology_read(english, 'Because he came.', IR3)),
+    must('a subordinate clause alone', IR3, sub(because, none, clause(come, past, pos, pron(3, sg, m), none))),
+    typology_write(english, IR3, W3),
+    must('and written so', W3, 'Because he came.'),
+    once(typology_read(english, 'The problem was dealt with by the board.', IR4)),
+    IR4 = clause(_, _, _, _, _, Js4),
+    must('a stranded adposition and the agent', Js4, [pp(with, strand), pp(by, np(board, sg, def, []))]).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

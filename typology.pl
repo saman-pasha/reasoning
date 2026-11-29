@@ -1138,7 +1138,7 @@ ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, thi
 ty_values(quantifier, [some, every, no, any, this, that, those, much]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
-ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as]).
+ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as, now_that]).
 ty_values(predeterminer, [all, such, only, even, more_than]).
 ty_values(animacy, [person, animate, inanimate, unknown]).
 ty_values(place, [before, after]).
@@ -1740,6 +1740,7 @@ typology_meaning(L, name, M) :- once(ty_name(L, M, _, _, _)).
 typology_meaning(L, person, M) :- once(ty_noun(L, M, _, person, _, _)).
 typology_meaning(L, adposition, M) :- once(ty_adposition(L, M, _)).
 typology_meaning(L, adverb, M) :- once(ty_adverb(L, M, _)).
+typology_meaning(L, interjection, M) :- once(ty_interjection(L, M, _)).
 
 %% typology_plural(+L, ?Meaning, ?Plural): a noun of L of that meaning and
 %% its plural word (since 1.75.0; library(reasoning/logic) named a plural
@@ -2447,8 +2448,12 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_aadv_used(W, IR1)
     *-> true
     ;   ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1),
-        ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
+        ty_cback_read(L, Text, Written1, Lowered1, Topics, Mood, IR0),
         ty_cback_grade(M, IR0, IR1)
+    *-> true
+    ;   ty_ppadv_chance(L, Written, Lowered, M, A, Written1, Lowered1),
+        ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
+        ty_ppadv_put(L, M, A, IR0, IR1)
     *-> true
     ;   ty_pw_chance(L, Written, Lowered, Written2, Lowered2, Js),
         ty_pw_rows(L, Js, ty_read_words(L, Text, Written2, Lowered2, Topics, Mood, IR1)),
@@ -2495,8 +2500,19 @@ ty_read_one(L, Text, IR, Topics) :-
     *-> true
     ;   ty_strand_chance(L, Lowered),
         b_setval('$ty_strand', on),
+        ( ty_ger_chance(L, Lowered) -> b_setval('$ty_ger', on) ; true ),
         ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
-        b_setval('$ty_strand', off)
+        b_setval('$ty_strand', off), b_setval('$ty_ger', off)
+    *-> true
+    ;   ty_cmdv_chance(L, Lowered, CW),
+        ty_cmd_rows(L, CW, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        nonvar(IR1), ( IR1 = clause(CW, present, _, _, _) ; IR1 = clause(CW, present, _, _, _, _) )
+    *-> true
+    ;   ty_suba_chance(L, Lowered),
+        b_setval('$ty_suba', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
+        b_setval('$ty_suba', off),
+        nonvar(IR1), IR1 = sub(_, none, _)
     *-> true
     ;   ty_intj_split(L, Text, M, T2),
         typology_read(L, T2, IR2, Topics),
@@ -2534,10 +2550,37 @@ ty_cmd_read(L, Text, Written, Lowered, Topics, Mood, IR) :-
 %% problem was dealt with.' clause(deal, pass(past), pos, np(problem, sg,
 %% def, []), none, [pp(with, strand)]). The writer writes the adposition
 %% after the clause.
+%% THE CHANCE OF A PRESENT VERB NO ROW HAS (since 1.161.0): where the
+%% words read nothing else, a word after the first that the command's
+%% chance would take (a verb of the command list no row has) is read with
+%% its base the present plural's row, and kept where the reading's verb is
+%% that word in the present (`Boys who once pulled rickshaws now pedal
+%% pedicabs.'); the writer writes such a present clause with the same row.
+ty_cmdv_chance(L, [_|Ws], W) :-
+    '$ty_cmd_made'(L),
+    member(W, Ws), atom(W), '$ty_cmdv'(W, L), \+ '$ty_vfirst'(W, L, _), !.
+
+%% THE CHANCE OF A SUBORDINATE CLAUSE ALONE (since 1.161.0): where the
+%% words read nothing else and begin with a subordinator's words and more.
+%% A subordinator whose words are an adposition's too is none (`After full
+%% moon comes the waning moon.' is no clause after `after').
+ty_suba_chance(L, Ws) :-
+    once(( ty_subordinator(L, _, Ks), is_list(Ks), append(Ks, [_|_], Ws), \+ ty_adposition(L, _, Ks) )).
+
+%% Since 1.161.0 adverbs and the agent may follow the adposition (`The
+%% problem was dealt with by the board.', `Angry at being dealt with so
+%% unequally.'; `referred to as a passing away' is none: `away' would be
+%% the clause's),
+%% pp(Prep, strand) then theirs, and the gerund's chance is on with it: an
+%% adposition's last word is last, or before an adverb's or an
+%% adposition's first word.
 ty_strand_chance(L, Ws) :-
     '$ty_pass_made'(L),
-    last(Ws, W), atom(W),
-    once(( ty_adposition(L, _, AWs), last(AWs, W) )).
+    append(_, [W|R], Ws), atom(W),
+    once(( ty_adposition(L, _, AWs), last(AWs, W) )),
+    (   R == [] -> true
+    ;   R = [N|_], atom(N), ( once(ty_adverb(L, _, N)) -> true ; once(ty_adposition(L, _, [N|_])) )
+    ), !.
 
 ty_recip_in(L, Ws) :-
     '$ty_recip_made'(L),
@@ -2846,11 +2889,45 @@ ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1) :-
     ty_adverb(L, M, W), \+ ty_word_class(L, adjective, W),
     append(Written1, [_], Written).
 
+%% THE CHANCE OF AN ADVERB BEFORE A NOUN'S ADPOSITION PHRASE (since
+%% 1.161.0), the seventeenth's next: where the words read nothing else, an
+%% adverb whose word is no adjective's or adposition's, after a word and
+%% before an adposition's first word, a noun's word before it, is taken
+%% out (a test of the words before reading: the reading cost a sentence of
+%% `over and over again in the text' 4.3 million inferences), and a noun
+%% phrase alone
+%% read so with its adposition phrase there has the adverb on the phrase,
+%% np_pp(NP, adv(Adverb, pp(Prep, X))) (`Events now in process.'); the
+%% writer writes the adverb before the phrase.
+ty_ppadv_chance(L, Written, Lowered, M, A, Written1, Lowered1) :-
+    '$ty_noun_pp'(L), '$ty_adp_made'(L),
+    append(B, [W, A|R], Lowered), B = [_|_], atom(W), atom(A),
+    '$ty_adpf'(A, L), \+ '$ty_adpf'(W, L),
+    last(B, N), atom(N), ty_word_class(L, noun, N),
+    ty_adverb(L, M, W), \+ ty_word_class(L, adjective, W),
+    append(B, [A|R], Lowered1),
+    same_length(B, BW), append(BW, [_|RW], Written), append(BW, RW, Written1).
+
+ty_ppadv_put(L, M, A, phrase(np_pp(H, pp(P, X))), phrase(np_pp(H, adv(M, pp(P, X))))) :-
+    atom(P), once(( ty_adposition(L, P, [A0|_]), A0 == A )).
+
+%% The words before the last adverb, read plainly or since 1.161.0 with
+%% their own last adverb taken off in the same way, once (`Things are right
+%% again now.' adj([adv(now, adv(again, right))]), written `Things are now
+%% again right.').
+ty_cback_read(L, Text, Written, Lowered, Topics, Mood, IR) :-
+    (   ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)
+    *-> true
+    ;   ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1),
+        ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
+        ty_cback_grade(M, IR0, IR)
+    ).
+
 ty_cback_grade(M, copula(T, P, S, adj([A])), copula(T, P, S, adj([adv(M, A)]))) :- ty_cback_adj(A).
 ty_cback_grade(M, phrase(adj([A])), phrase(adj([adv(M, A)]))) :- ty_cback_adj(A).
 
 ty_cback_adj(A) :- atom(A), !.
-ty_cback_adj(A) :- nonvar(A), A = adv(_, A1), atom(A1).
+ty_cback_adj(A) :- nonvar(A), A = adv(_, A1), ( atom(A1) -> true ; nonvar(A1), A1 = adv(_, A2), atom(A2) ).
 
 %% THE PHRASE WORD'S CHANCE (since 1.152.0), the eighteenth: where the
 %% words read nothing else, each run of two to four words that the
@@ -3325,7 +3402,7 @@ typology_command_verb(L, V) :-
 %% An IR's command of such a verb, writing.
 ty_ir_cmdv(L, IR, W) :-
     '$ty_cmd_made'(L), nonvar(IR),
-    ( IR = clause(W, T, _, _, _) ; IR = clause(W, T, _, _, _, _) ), T == imperative,
+    ( IR = clause(W, T, _, _, _) ; IR = clause(W, T, _, _, _, _) ), ( T == imperative -> true ; T == present ),
     atom(W), '$ty_cmdv'(W, L), \+ '$ty_vfirst'(W, L, _).
 
 %% THE GERUND'S CHANCE (since 1.137.0), the fourth: a gerund is read only
@@ -5416,7 +5493,14 @@ ty_sentence(L, sub(K, Main, C)) -->
         ty_subord_statement(L, C),
         [','],
         ty_command(L, Main)
+    ;   { Main == none -> true ; var(Main), nb_current('$ty_suba', on), Main = none },
+        ty_subordinator_words(L, K),
+        ty_subord_statement(L, C)
     ).
+%% A SUBORDINATE CLAUSE ALONE (since 1.161.0): sub(Kind, none, Clause),
+%% the kind's words and a statement (`Now that my children are
+%% self-supporting.', `Because he came.'), read in its chance alone
+%% ('$ty_suba', ty_suba_chance/2) and written always.
 
 %% A PHRASE BEFORE THE SUBJECT (since 1.155.0): dep(P, Main), an adjective
 %% phrase (`Mindful of these criticisms, I shall attempt to justify my
@@ -6043,27 +6127,31 @@ ty_passive(L, C) -->
 ty_pass_body(L, C, S0, S) :-
     (   nonvar(S0)
     ->  (   nb_current('$ty_strand', on)
-        ->  ty_strand_split(L, S0, Front, Prep, S),
+        ->  ty_strand_split(L, S0, Front, Prep, S1),
             C = clause(V, T, P, Sj, O, Js), C1 = clause(V, T, P, Sj, O, Js1),
-            ty_clause(L, C1, Front, []),
-            append(Js1, [pp(Prep, strand)], Js)
+            b_setval('$ty_strand', off),
+            ( ty_clause(L, C1, Front, []) -> b_setval('$ty_strand', on) ; b_setval('$ty_strand', on), fail ),
+            ty_adjuncts(L, Tail, S1, S), ( S == [] -> true ; S = [','|_] ),
+            forall(member(TJ, Tail), ( TJ = adv(_) -> true ; TJ = pp(by, _) )),
+            append(Js1, [pp(Prep, strand)|Tail], Js)
         ;   ty_clause(L, C, S0, S)
         )
-    ;   ty_strand_last(C, C1, Prep)
+    ;   ty_strand_last(C, C1, Prep, Tail)
     ->  b_setval('$ty_strand', on),
         ty_clause(L, C1, S0, S1),
-        once(ty_adposition(L, Prep, Ws)), append(Ws, S, S1)
+        once(ty_adposition(L, Prep, Ws)), append(Ws, S2, S1),
+        ty_adjuncts(L, Tail, S2, S)
     ;   ty_clause(L, C, S0, S)
     ).
 
 ty_strand_split(L, S0, Front, Prep, S) :-
     append(Front, Rest, S0), Front = [_|_],
-    ty_adposition(L, Prep, Ws), append(Ws, S, Rest),
-    ( S == [] -> true ; S = [','|_] ), !.
+    Rest = [W|_], atom(W),
+    ty_adposition(L, Prep, Ws), append(Ws, S, Rest).
 
-ty_strand_last(C, clause(V, T, P, S, O, Js1), Prep) :-
+ty_strand_last(C, clause(V, T, P, S, O, Js1), Prep, Tail) :-
     nonvar(C), C = clause(V, T, P, S, O, Js), nonvar(Js),
-    append(Js1, [X], Js), nonvar(X), X = pp(Prep, G), G == strand, !.
+    append(Js1, [X|Tail], Js), nonvar(X), X = pp(Prep, G), G == strand, !.
 
 %% Reading, a passive tries a progressive passive's rows only where one of
 %% their own words is ahead ('$ty_pprw'/2, English `being'; '$ty_pprog'),
@@ -7903,6 +7991,7 @@ ty_poss_tail_slot(L, P0, P, T) :-
 
 ty_pp_tail(_, none, _) --> [].
 ty_pp_tail(L, pp(pp(Prep, X)), _) --> { '$ty_noun_pp'(L), ty_of_pron_set(Prep, X) }, ty_pp(L, Prep, X).
+ty_pp_tail(L, pp(adv(M, pp(Prep, X))), _) --> { '$ty_noun_pp'(L), atom(M) }, [W], { once(ty_adverb(L, M, W)) }, ty_pp(L, Prep, X).
 ty_pp_tail(L, pp(inf(V, O, Js)), _) --> ty_infinitive(L, V, O, Js).
 %% AN EMPHATIC REFLEXIVE (since 1.127.0): emph(NP, Pronoun), a reflexive
 %% pronoun right after a noun phrase, of its person and number (`made by
@@ -8734,18 +8823,26 @@ ty_neg_but_ok(_, _).
 %% read as a phrase alone is (`There is a narrow line between sanity and
 %% insanity.', `There were millions of flies.', `When there is no wind,
 %% row.'). Reading, only where the words begin with the existence's.
-ty_exist_clause(L, exist(T, P, NP)) -->
+%% An adverb may stand after the copula's words (since 1.161.0),
+%% exist(T, P, adv(Adverb, NP)): `There is now a critical mass of
+%% successful women to take the lead.', `There is always the famous
+%% example of the Smiths.'
+ty_exist_clause(L, exist(T, P, NP0)) -->
     ty_here(S0),
     { ty_existential(L, Ws),
       ( var(S0) -> true ; append(Ws, _, S0) ),
-      ( nonvar(NP) -> ty_exist_number(NP, N) ; true ),
+      ( nonvar(NP0) -> ty_exist_number(NP0, N) ; true ),
       ty_copula_polarity(L, P, CP) },
     ty_tokens(Ws),
     ty_copula_words(L, np, T, N, CP),
+    ty_exist_adv(L, NP0, NP),
     { ty_role_case(L, s), b_setval('$ty_phrase', yes) },
     ty_np_phrase(L, NP, _),
     { b_setval('$ty_phrase', no),
       ty_exist_number(NP, N0), N0 == N, \+ ty_is_asked(NP) }.
+
+ty_exist_adv(_, NP, NP) --> { var(NP) -> true ; NP \= adv(_, _) }.
+ty_exist_adv(L, adv(M, NP), NP) --> [W], { atom(W) -> once(ty_adverb(L, M, W)) ; once(ty_adverb(L, M, W)) }.
 
 ty_exist_number(NP, _) :- var(NP), !, fail.
 ty_exist_number(np(_, N, _, _), N).
@@ -8754,6 +8851,7 @@ ty_exist_number(of(_, NP), N) :- ty_exist_number(NP, N).
 ty_exist_number(rel(NP, _), N) :- ty_exist_number(NP, N).
 ty_exist_number(and(_), pl).
 ty_exist_number(qp(_, _), sg).
+ty_exist_number(adv(_, NP), N) :- ty_exist_number(NP, N).
 
 ty_copula_parts([], _, _, _, _) --> [].
 ty_copula_parts([P|Ps], L, C, F, R) --> ty_copula_part(P, L, C, F, R), ty_copula_parts(Ps, L, C, F, R).
@@ -9957,6 +10055,9 @@ ty_vfirst_make(L) :-
     retractall('$ty_nobare'(L, _)),
     forall(( '$ty_ger_be'(L, NW) ; ty_noun_list(L, not_bare, NB), is_list(NB), member(NM, NB), ty_noun(L, NM, _, _, NW, _) ),
            ( '$ty_nobare'(L, NW) -> true ; assertz('$ty_nobare'(L, NW)) )),
+    retractall('$ty_nonn'(L, _)),
+    forall(( ty_noun_list(L, not_bare, NB2), is_list(NB2), member(NM2, NB2), ty_noun(L, NM2, _, _, NW2, _), \+ '$ty_nonn'(L, NW2) ),
+           assertz('$ty_nonn'(L, NW2))),
     ( once(ty_tense_form(L, gerund, _, _, _)) -> assertz('$ty_ger_made'(L)) ; true ),
     forall(( ty_verb_list(L, command, CB), ( is_list(CB) -> member(CV, CB) ; ty_lex_base_read(CB), '$ty_lexw'(CB, CV) ),
              atom(CV), \+ '$ty_vfirst'(CV, L, _), \+ '$ty_cmdv'(CV, L), \+ ty_adverb(L, _, CV),
@@ -10879,14 +10980,14 @@ ty_rel_part(h, L, Role, NP, F, _, _) --> ty_marked_np(L, Role, NP, F, r).
 %% A quantifier pronoun as the head (since 1.142.0: `Everything that comes
 %% into existence', `anyone who sees the parched fields'), one of some,
 %% every, no or any: `this' and `that' alone are none (`Puzzled that she
-%% left.'); since 1.146.0 `those', a head alone (`those who are ill'). Reading, only where the text holds such a pronoun's first word
+%% left.'); since 1.146.0 `those', a head alone (`those who are ill'); since 1.161.0 `much' (`Much that was dark is now quite clear to me.'). Reading, only where the text holds such a pronoun's first word
 %% ('$ty_qp'), asked first: each relative clause tried on a noun phrase
 %% tries this head too, and through ty_qp_slot/1 and ty_qp_here//0 it cost
 %% the English round trips 0.75 % more inferences.
 ty_rel_part(h, L, Role, Qp, F, _, _) -->
     { var(Qp) -> nb_current('$ty_qp', f(yes)), Qp = qp(_, _) ; Qp = qp(_, _) },
     ty_qp_role(L, Role, Qp, F),
-    { Qp = qp(Q, _), memberchk(Q, [some, every, no, any, those]) }.
+    { Qp = qp(Q, _), memberchk(Q, [some, every, no, any, those, much]) }.
 ty_rel_part(m, L, _, _, _, _, m(Ws, R)) -->
     { R = r(poss(Pl, NP2, F2), Rule), Rule == moves }, !,
     ty_rel_comma(L),
@@ -11250,6 +11351,7 @@ ty_feats_make(L) :-
 :- dynamic('$ty_cmax'/2).
 :- dynamic('$ty_cmid'/3).
 :- dynamic('$ty_nobare'/2).
+:- dynamic('$ty_nonn'/2).
 :- dynamic('$ty_pw2'/2).
 :- dynamic('$ty_redupw'/3).
 :- dynamic('$ty_intj'/4).
@@ -11862,10 +11964,15 @@ ty_adjs(L, [C|As], Rows, End, D) -->
 %% in a parse's second pass (ty_nn_passes/3), written always ('$ty_nn' on:
 %% typology_write/4, ty_reads_as/5); a plain clause, so a first pass asks
 %% the pass and nothing more.
+%% A noun of the template's not_bare row is no noun after one (since
+%% 1.161.0: `There is a dog now.' is no nn(dog, now)), asked of the word
+%% after the modifier where one is read (a test at each noun read cost
+%% each language's bench 0.4 % to 0.8 % more inferences).
 ty_adjs(L, [n(X)|As], Rows, End, D, S0, S) :-
     nb_current('$ty_nn', on),
     '$ty_nmod'(L, P),
     ty_nmod_item(P, L, X, As, End, S0, S1),
+    \+ ( nonvar(S1), S1 = [H|_], atom(H), '$ty_nonn'(L, H) ),
     ty_nmods(L, As, Rows, End, D, S1, S).
 
 %% AN ADJECTIVE WITH AN ADPOSITION PHRASE (since 1.88.0): ap(A, pp(Prep,
@@ -11884,12 +11991,17 @@ ty_ap(L, A, P, NP, R, S0, S) :-
     ( nb_current('$ty_case', C0) -> true ; C0 = '$none' ),
     ty_ap_parts(Place, L, A, P, NP, R, C0, none, plain, S0, S),
     ty_ap_adj_ok(A),
-    \+ ( P == to, A = adv(_, A2), compound(A2) ).
+    \+ ( P == to, A = adv(_, A2), compound(A2), ty_ap_too(A) ).
+
+%% Graded twice and one grade `too': a phrase of `to' after it is the
+%% infinitive's (since 1.161.0 only then: `It is now quite clear to me.').
+ty_ap_too(adv(M, X)) :- ( M == too -> true ; compound(X), ty_ap_too(X) ).
 
 %% A copula's adjective with a phrase: plain, graded, or since 1.151.0
 %% graded twice (`much too dear for my pocketbook', `much larger than the
-%% female'), but not with a phrase of `to' (`manifestly too important to
-%% leave off the guest list' is no phrase of the noun `leave').
+%% female'), but not with a phrase of `to' where a grade is `too'
+%% (`manifestly too important to leave off the guest list' is no phrase of
+%% the noun `leave').
 ty_ap_adj_ok(A) :- atom(A), !.
 ty_ap_adj_ok(adv(_, A1)) :- ( atom(A1) -> true ; nonvar(A1), A1 = adv(_, A2), atom(A2) ).
 

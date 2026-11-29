@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3510,6 +3510,39 @@ known_and_inside :-
     ( once(typology_read(italian, 'Il ragazzo vede il cane.', R5)) -> true ; R5 = none ),
     check('Italian keeps its plain reading', R5, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
 
+%% 1.161.0: an existential's adverb, two adverbs after a copula's
+%% adjective, `much that', an adverb before a noun's adposition phrase, a
+%% stranded adposition with adjuncts after it, a subordinate clause alone,
+%% `now that', a number of two words, a present verb no row has.
+now_and_alone :-
+    section('there is now, right again now, much that, now in process, dealt with by, being dealt with, now that, because alone, two hundred, pedal'),
+    forall(member(T-Want-Back, [
+               'There is now a dog.'-exist(present, pos, adv(now, np(dog, sg, indef, [])))-same,
+               'Things are right again now.'-copula(present, pos, np(thing, pl, indef, []), adj([adv(now, adv(again, right))]))-'Things are now again right.',
+               'Much that was dark is now quite clear to me.'-copula(present, pos, rel(qp(much, thing), copula(past, pos, gap, adj([dark]))), adj([ap(adv(now, adv(quite, clear)), pp(to, pron(1, sg, _)))]))-same,
+               'Events now in process.'-phrase(np_pp(np(event, pl, indef, []), adv(now, pp(in, np(process, sg, mass, [])))))-same,
+               'The problem was dealt with by the board.'-clause(deal, pass(past), pos, np(problem, sg, def, []), none, [pp(with, strand), pp(by, np(board, sg, def, []))])-same,
+               'Angry at being dealt with so unequally.'-phrase(adj([ap(angry, pp(at, ger(pass(deal), none, [pp(with, strand), adv(so), adv(unequally)])))]))-same,
+               'Now that my children are self-supporting.'-sub(now_that, none, copula(present, pos, of(pron(1, sg, _), np(child, pl, def, [])), adj(['self-supporting'])))-same,
+               'Because he came.'-sub(because, none, clause(come, past, pos, pron(3, sg, m), none))-same,
+               'He left now that she came.'-sub(now_that, clause(leave, past, pos, pron(3, sg, m), none), clause(come, past, pos, pron(3, sg, f), none))-same,
+               'Two hundred men came.'-clause(come, past, pos, np(man, pl, two_hundred, []), none)-same,
+               'Boys who once pulled rickshaws now pedal pedicabs.'-clause(pedal, present, pos, rel(np(boy, pl, indef, []), clause(pull, past, pos, gap, np(rickshaw, pl, indef, []), [adv(once)])), np(pedicab, pl, indef, []), [adv(now)])-'Boys that pulled rickshaws once pedal pedicabs now.' ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'There is a dog now.', R2)) -> true ; R2 = none ),
+    check('`now\' is no head of a noun before it', R2, none),
+    ( once(typology_read(english, 'The unknown word turned up over and over again in the text.', R3)) -> true ; R3 = none ),
+    check('an adverb before an adposition after no noun stays the clause\'s', R3, clause(turn_up, past, pos, np(word, sg, def, [unknown]), none, [adv(over_and_over_again), pp(in, np(text, sg, def, []))])),
+    ( once(typology_read(italian, 'Il ragazzo vede il cane.', R4)) -> true ; R4 = none ),
+    check('Italian keeps its plain reading', R4, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
+
 %% 1.157.0: an adverb whose word is an adjective's before a copula's
 %% adjectives, a word said twice around `and', a copula denied with
 %% adjectives of `but', `to' before a verb's noun after `it', not X but Y
@@ -4266,8 +4299,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7021 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 021 sentences read at 1.160.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7030 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 030 sentences read at 1.161.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

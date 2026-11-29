@@ -24,8 +24,8 @@ red) and lesson 01 pin the shape of the answer, deliberately not the number.
 The reasoning library translates ALL 8 000 sentences of `lexicon/prose.txt`
 from English into the IR, and ALL of that IR into Cocolog. Every step
 moves one of the two counts and reports both (`tools/logic/prose.pl`;
-STATUS.md keeps them): at 1.160.0, 7 045 into the IR, 6 916 of them into
-Cocolog (1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
+STATUS.md keeps them): at 1.161.0, 7 054 into the IR, 6 931 of them into
+Cocolog (1.160.0: 7 045 and 6 916; 1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
 count says so. **Measure what blocks the rest before choosing a step**:
 at 1.80.0 the words no table has looked like the gap, and 5 115 of the
 8 000 had none -- 2 130 of them a noun phrase alone, which one rule read.
@@ -1454,6 +1454,35 @@ the main clause's subject joined to the main clause (lg_dep_clause/4), in
 the past where the main clause's tense is one of the past's
 (lg_dep_past/1), and an infinitive as a predicate is same(Subject,
 to(Atom)).
+
+**Since 1.161.0** an existential's adverb is exist(T, P, adv(M, NP))
+(ty_exist_adv//3), and at level 2 an existence's atom says one
+individual's facts (lg_exist_atom/1 in lg_assert/7's generic case). The
+back adverb's chance reads the words before its adverb with their own
+last adverb taken off once more (ty_cback_read/7). An adverb between a
+noun's word and an adposition's first word in a phrase alone is
+np_pp(NP, adv(M, pp(...))) (ty_ppadv_chance/7, after the back adverb's
+chance: without the noun's word before it the chance read `over and over
+again in the text` again, 4.3 million inferences); at level 2 the adverb
+round the phrase's term, a constant's shape in Cocolog (lg_ppadv_shape/1
+in lg_det_term/1). The strand's chance takes adverbs and the agent after
+the adposition, and the gerund's flag with it (a passive gerund's
+strand); at level 2 the gerund's adposition takes its unsaid subject,
+read back as the passive. A subordinate clause alone is sub(K, none, C),
+a branch of the sub clause of ty_sentence//2 under '$ty_suba' (its
+chance: never a subordinator that is an adposition's words too); at level
+2 K(something, Term), the way back a clause of lg_group_ir/3 that asks the
+term's shape before its cut (`Before the war.` lost its general sentence
+to the first cut). `because` and `now_that` are lg_sub_kind/1's, and an
+indefinite subject of a subordinate clause in a tense is an individual
+(lg_when/4). The interjection is the fact intj(M) first, said again
+before the first sentence (logic_write/3, lg_intj_first/4). A noun of
+the not_bare row is no noun after a modifier ('$ty_nonn'/2, asked in
+ty_adjs/7's noun before a noun: at each noun read it cost every bench 0.4
+% to 0.8 %). A present verb no row has is the command's rows in a chance
+(ty_cmdv_chance/3), written by ty_write_any/5 for a present clause too.
+Numbers of two words are English article rows; lg_count_det/1 takes them.
+`live/1` is a verb in the Cocolog template (lg_code_class/3).
 
 **Since 1.160.0** a copula's question word may be its predicate,
 copula(T, P, S, wh(Word)) in q(...) (ty_q_pred_statement//2, a branch of

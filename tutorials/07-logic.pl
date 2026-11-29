@@ -122,6 +122,7 @@ main :-
     fought_at_level2,
     asked_at_level2,
     known_at_level2,
+    now_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1292,6 +1293,27 @@ known_at_level2 :-
     must('a stranded adposition', C3, 'past(with(deal(someone), the(problem))).\n'),
     logic_translate(cocolog, english, C3, E3),
     must('and back, the active', E3, 'Someone dealt with the problem.').
+
+%% 93. AN EXISTENCE'S ADVERB, THE INTERJECTION, A SUBORDINATE CLAUSE
+%% ALONE (1.161.0). A statement of existence with an adverb says one
+%% individual's facts (dog(a(dog)). now(exist(a(dog)))). An interjection is
+%% the fact intj(M) first, said again before the first sentence. A
+%% subordinate clause alone is the fact Kind(something, Term), and
+%% `because' links two clauses as `though' does.
+now_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'There is now a dog.', C1),
+    must('an existence\'s adverb', C1, 'dog(a(dog)).\nnow(exist(a(dog))).\n'),
+    logic_translate(english, cocolog, 'Oh, he came.', C2),
+    must('the interjection kept', C2, 'intj(oh).\npast(come(he)).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and said again', E2, 'Oh, he came.'),
+    logic_translate(english, cocolog, 'Because he came.', C3),
+    must('a subordinate clause alone', C3, 'because(something, past(come(he))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'Because he came.'),
+    logic_translate(english, cocolog, 'He left because he came.', C4),
+    must('because', C4, 'because(past(leave(he)), past(come(he))).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

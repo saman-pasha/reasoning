@@ -546,6 +546,54 @@ ty_article(english, billion, any, pl, billion).
 ty_article(english, a_hundred, any, pl, 'a hundred').
 ty_article(english, a_thousand, any, pl, 'a thousand').
 ty_article(english, a_million, any, pl, 'a million').
+%% A number of two words (since 1.161.0), two to twelve before hundred,
+%% thousand, million or billion: `Eleven million Jews are spread throughout
+%% Europe.' np(jew, pl, eleven_million, []), where `million' read as a noun
+%% before the noun.
+ty_article(english, two_hundred, any, pl, 'two hundred').
+ty_article(english, two_thousand, any, pl, 'two thousand').
+ty_article(english, two_million, any, pl, 'two million').
+ty_article(english, two_billion, any, pl, 'two billion').
+ty_article(english, three_hundred, any, pl, 'three hundred').
+ty_article(english, three_thousand, any, pl, 'three thousand').
+ty_article(english, three_million, any, pl, 'three million').
+ty_article(english, three_billion, any, pl, 'three billion').
+ty_article(english, four_hundred, any, pl, 'four hundred').
+ty_article(english, four_thousand, any, pl, 'four thousand').
+ty_article(english, four_million, any, pl, 'four million').
+ty_article(english, four_billion, any, pl, 'four billion').
+ty_article(english, five_hundred, any, pl, 'five hundred').
+ty_article(english, five_thousand, any, pl, 'five thousand').
+ty_article(english, five_million, any, pl, 'five million').
+ty_article(english, five_billion, any, pl, 'five billion').
+ty_article(english, six_hundred, any, pl, 'six hundred').
+ty_article(english, six_thousand, any, pl, 'six thousand').
+ty_article(english, six_million, any, pl, 'six million').
+ty_article(english, six_billion, any, pl, 'six billion').
+ty_article(english, seven_hundred, any, pl, 'seven hundred').
+ty_article(english, seven_thousand, any, pl, 'seven thousand').
+ty_article(english, seven_million, any, pl, 'seven million').
+ty_article(english, seven_billion, any, pl, 'seven billion').
+ty_article(english, eight_hundred, any, pl, 'eight hundred').
+ty_article(english, eight_thousand, any, pl, 'eight thousand').
+ty_article(english, eight_million, any, pl, 'eight million').
+ty_article(english, eight_billion, any, pl, 'eight billion').
+ty_article(english, nine_hundred, any, pl, 'nine hundred').
+ty_article(english, nine_thousand, any, pl, 'nine thousand').
+ty_article(english, nine_million, any, pl, 'nine million').
+ty_article(english, nine_billion, any, pl, 'nine billion').
+ty_article(english, ten_hundred, any, pl, 'ten hundred').
+ty_article(english, ten_thousand, any, pl, 'ten thousand').
+ty_article(english, ten_million, any, pl, 'ten million').
+ty_article(english, ten_billion, any, pl, 'ten billion').
+ty_article(english, eleven_hundred, any, pl, 'eleven hundred').
+ty_article(english, eleven_thousand, any, pl, 'eleven thousand').
+ty_article(english, eleven_million, any, pl, 'eleven million').
+ty_article(english, eleven_billion, any, pl, 'eleven billion').
+ty_article(english, twelve_hundred, any, pl, 'twelve hundred').
+ty_article(english, twelve_thousand, any, pl, 'twelve thousand').
+ty_article(english, twelve_million, any, pl, 'twelve million').
+ty_article(english, twelve_billion, any, pl, 'twelve billion').
 ty_article(english, many, any, pl, many).
 ty_article(english, few, any, pl, few).
 %% `a few' before a plural (since 1.146.0: `He made a few remarks.'
@@ -648,6 +696,8 @@ ty_subordinator(english, as_if, [as, though]).
 ty_subordinator(english, as_soon_as, [as, soon, as]).
 ty_subordinator(english, as_long_as, [as, long, as]).
 ty_subordinator(english, so, [so]).
+%% `now that' (since 1.161.0: `Now that my children are self-supporting.').
+ty_subordinator(english, now_that, [now, that]).
 %% `all' before a definite noun phrase (since 1.118.0: `all the wildlife',
 %% `all his creditors'); before a bare noun it is the determiner (`All dogs
 %% bark.').

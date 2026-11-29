@@ -70,3 +70,9 @@ lg_code_class(cocolog, roar/1, verb).
 lg_code_class(cocolog, howl/1, verb).
 lg_code_class(cocolog, growl/1, verb).
 lg_code_class(cocolog, bleat/1, verb).
+
+%% A verb of one argument whose word is an adjective's too, which the
+%% adjective's class would say back as a copula (since 1.161.0: `He lives
+%% here.' here(live(he)) was `He is here live.'); the adjective stays the
+%% noun phrase's (`A live bomb.').
+lg_code_class(cocolog, live/1, verb).

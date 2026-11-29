@@ -247,7 +247,7 @@
 %% noun is its first modifier (a(some(money))). `This' and `that' alone are
 %% constants (cool(that)).
 %%
-%% WHAT HAS NO LOGIC FORM YET: a negation of several atoms, `because', a pronoun whose gender is not known, an indefinite noun
+%% WHAT HAS NO LOGIC FORM YET: a negation of several atoms, a pronoun whose gender is not known, an indefinite noun
 %% phrase in a conditional's conclusion or one whose facts name the rule's
 %% variable (since 1.151.0 the rest are individuals), a generic subject with a possessor in
 %% the present (`Lilies of the valley are racemose.'), a noun phrase of
@@ -484,9 +484,13 @@ lg_distinct([U|Us], [U|Ds]) :-
 %% IR2): the utterance is the two sentences' items in order, as a text of
 %% the two is read (lg_text_items/4: a new individual of the second named
 %% apart from one of the first), a question if both are.
-%% AN INTERJECTION (since 1.160.0), intj(M, IR), says no fact: the
-%% utterance is its sentence's (`Oh, that happened eons ago.').
-logic_from_ir(IR, U) :- nonvar(IR), IR = intj(_, B), !, logic_from_ir(B, U).
+%% AN INTERJECTION (since 1.160.0), intj(M, IR): the utterance is its
+%% sentence's, and since 1.161.0 a statement's first item the fact
+%% intj(M) (`Oh, that happened eons ago.' intj(oh). past(...)), which
+%% logic_write/3 says before the first sentence again.
+logic_from_ir(IR, U) :- nonvar(IR), IR = intj(M, B), !,
+    logic_from_ir(B, utterance(Intent, Items)),
+    (   Intent == assertion -> U = utterance(Intent, [fact(pred(intj, [const(M)]))|Items]) ; U = utterance(Intent, Items) ).
 logic_from_ir(IR, U) :- nonvar(IR), IR = dash(A, B), !,
     lg_text_items([A, B], [], [], Us),
     findall(I, member(utterance(I, _), Us), Is),
@@ -515,6 +519,16 @@ lg_denies_ind(F) :- compound(F), F =.. [_|As], member(A, As), lg_denies_ind(A), 
 
 lg_exist_ind(P) :- compound(P), P = pred(exist, [T|_]), !, lg_has_ind(T).
 lg_exist_ind(P) :- compound(P), P =.. [_|As], member(A, As), lg_exist_ind(A), !.
+
+%% An existence's atom, under its adjuncts and its tense: a statement of
+%% it says one individual's facts, never a rule (since 1.161.0: `There is
+%% now a dog.' dog(a(dog)). now(exist(a(dog)))).
+lg_exist_atom(A) :-
+    compound(A),
+    (   A = pred(exist, _) -> true
+    ;   A = modified(_, B) -> lg_exist_atom(B)
+    ;   A = at(_, B) -> lg_exist_atom(B)
+    ).
 
 lg_has_ind(T) :- compound(T), ( T = a(_) -> true ; T =.. [_|As], member(A, As), lg_has_ind(A) ), !.
 
@@ -582,6 +596,13 @@ lg_active(X, X) :- var(X), !.
 %% A NOUN PHRASE OF NO'S EXISTENCE (since 1.152.0) is the existence of
 %% its indefinite denied (lg_no_head/2): `There is no dog.' is `There is
 %% not a dog.', is_not(exist(A)) :- dog(A).
+%% An adverb after the existence's copula (since 1.161.0) is the clause
+%% of exist's adjunct: `There is now a dog.' now(exist(a(dog))).
+lg_active(exist(T, P, adv(M, NP0)), C) :- !,
+    lg_active(NP0, NP1),
+    (   P == pos, lg_no_head(NP1, NP) -> C = clause(exist, T, neg, NP, none, [adv(M)])
+    ;   C = clause(exist, T, P, NP1, none, [adv(M)])
+    ).
 lg_active(exist(T, P, NP0), C) :- !,
     lg_active(NP0, NP1),
     (   P == pos, lg_no_head(NP1, NP) -> C = clause(exist, T, neg, NP, none)
@@ -605,10 +626,15 @@ lg_active(clause(V, T, P, S, O0, Js0), C) :- \+ ( nonvar(T), T = pass(_) ), lg_p
 %% problem was dealt with.' is past(with(deal(someone), the(problem))).
 %% The agent is an adjunct before it: the adposition `by' itself is none
 %% (`This money had been queerly come by.').
+%% Since 1.161.0 adjuncts may follow it, the agent among them (`The problem
+%% was dealt with by the board.' past(with(deal(the(board)), the(problem)))).
 lg_active(clause(V, pass(T), P, S, O0, Js0), C) :-
-    O0 == none, append(B, [J], Js0), nonvar(J), J = pp(Prep, G), G == strand, !,
-    (   select(J2, B, B2), nonvar(J2), J2 = pp(by, A0) -> true ; A0 = pron(3, sg, zero), B2 = B ),
-    append(B2, [pp(Prep, S)], Js2),
+    O0 == none, append(B, [J|Aft], Js0), nonvar(J), J = pp(Prep, G), G == strand, !,
+    (   select(J2, B, B2), nonvar(J2), J2 = pp(by, A0) -> Aft2 = Aft
+    ;   select(J2, Aft, Aft2), nonvar(J2), J2 = pp(by, A0) -> B2 = B
+    ;   A0 = pron(3, sg, zero), B2 = B, Aft2 = Aft
+    ),
+    append(B2, [pp(Prep, S)|Aft2], Js2),
     lg_active(A0, A), maplist(lg_active, Js2, Js),
     C = clause(V, T, P, A, none, Js).
 lg_active(clause(V, pass(T), P, S, O0, Js0), C) :- !,
@@ -668,6 +694,8 @@ lg_count_det(D) :-
 %% `at least' before a number (since 1.157.0: at_least_three, `at least
 %% three good songs' a(pl(at_least_three(good(song))))).
 lg_count_det(D) :- atom(D), atom_concat(at_least_, N, D), lg_count_det(N).
+%% A number of two words (since 1.161.0): two_million, `two million'.
+lg_count_det(D) :- atom(D), atomic_list_concat([C, B], '_', D), memberchk(B, [hundred, thousand, million, billion]), lg_count_det(C).
 
 lg_count_back(np(N, Num, indef, [such|As]), such(np(N, Num, indef, As))) :- !.
 lg_count_back(np(N, Num, indef, [D|As]), np(N, Num, D, As)) :- atom(D), lg_back_det(D), !.
@@ -727,6 +755,14 @@ lg_statement(C, Items) :-
 lg_statement(C, Items) :-
     lg_joined(C, Cs), !,
     lg_statements(Cs, Items).
+%% A SUBORDINATE CLAUSE ALONE (since 1.161.0), sub(K, none, Clause), is
+%% the fact K(something, Term), the clause's atom a term as a clause after
+%% a verb is (lg_that_fun/2): `Now that my children are self-supporting.'
+%% now_that(something, self_supporting(of(pl(child), i))). Its subject is
+%% a constant.
+lg_statement(sub(K, none, Cond), [fact(pred(K, [const(something), F]))]) :- !,
+    ( memberchk(K, [if, when]) -> true ; lg_sub_kind(K) -> true ; lg_no(subordinate(K)) ),
+    lg_that_fun(Cond, F).
 lg_statement(sub(K, Main, Cond), Items) :- !,
     (   K == if -> lg_conditional(Main, Cond, Items)
     ;   K == when, lg_clause_tense(Main, present), lg_clause_tense(Cond, present)
@@ -920,7 +956,7 @@ lg_assert(const, _, [], Atoms, _, _, Items) :- !,
 lg_assert(every, T, Conds, Atoms, _, _, Items) :- !,
     lg_rules(Atoms, T, Conds, Items).
 lg_assert(generic, T, Conds, Atoms, S, Inds, Items) :- !,
-    (   lg_has_obj(Atoms)
+    (   ( lg_has_obj(Atoms) -> true ; Atoms = [A0|_], lg_exist_atom(A0) )
     ->  lg_individual(S, Inds, T), lg_facts(Conds, Atoms, Items)
     ;   Atoms = [A1|_], lg_in_tense(A1)
     ->  (   lg_individual(S, Inds, T), lg_facts(Conds, Atoms, Items)
@@ -1106,7 +1142,9 @@ lg_individual(S, _, _) :- lg_no(determiner(S)).
 %% left, so they stayed.' so(past(leave(he)), past(stay(they)))).
 %% Since 1.153.0 `as if', `as soon as' and `as long as' too (`He felt as if
 %% he were ill.' as_if(past(feel(he)), past(ill(he)))).
-lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that, as_if, as_soon_as, as_long_as, or]).
+%% Since 1.161.0 `because' too (`He left because he came.' because(past(leave(he)),
+%% past(come(he)))).
+lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that, as_if, as_soon_as, as_long_as, or, because, now_that]).
 
 lg_when(Main, Cond, Items) :- lg_when(when, Main, Cond, Items).
 %% A gerund's subordinate clause (since 1.154.0) is its atom said of the
@@ -1117,11 +1155,17 @@ lg_when(K, Main, Cond0, Items) :-
     lg_entity(S, ent(T, Conds, Q), SMs),
     lg_atoms(Main, T, Pred, Atoms0),
     (   nonvar(Cond0), Cond0 = ger(GV, GO, GJs)
-    ->  Cond = clause(GV, present, pos, S, GO, GJs), lg_parts(Cond, _, Pred2), T2 = T, SMs2 = []
+    ->  Cond = clause(GV, present, pos, S, GO, GJs), lg_parts(Cond, _, Pred2), T2 = T, SMs2 = [], CAs2 = []
     ;   Cond = Cond0,
         lg_parts(Cond, S2, Pred2),
-        (   lg_pron_agrees(S2, S) -> T2 = T, SMs2 = []
-        ;   lg_entity(S2, ent(T2, _, Q2), SMs2), ( Q2 == const -> true ; lg_no(determiner(Q2)) )
+        (   lg_pron_agrees(S2, S) -> T2 = T, SMs2 = [], CAs2 = []
+        ;   lg_entity(S2, ent(T2, Conds2, Q2), SMs2),
+            (   Q2 == const -> CAs2 = []
+            ;   Q2 == generic, \+ lg_clause_tense(Cond, present),
+                member('$ind'(V2, Sh2), SMs2), V2 == T2
+            ->  T2 = const(a(Sh2)), CAs2 = Conds2
+            ;   lg_no(determiner(Q2))
+            )
         )
     ),
     lg_atoms(Cond, T2, Pred2, Atoms20),
@@ -1132,8 +1176,11 @@ lg_when(K, Main, Cond0, Items) :-
     partition(lg_is_ind, SMs, Inds, SObjs),
     lg_quantified_own(Q, SObjs),
     exclude(lg_is_ind, SMs2, SObjs2),
-    append([Ws, AObjs, SObjs, BObjs, SObjs2], Atoms),
+    append([CAs2, Ws, AObjs, SObjs, BObjs, SObjs2], Atoms),
     lg_assert(Q, T, Conds, Atoms, S, Inds, Items).
+%% An indefinite subject of a subordinate clause in a tense (since
+%% 1.161.0) is an individual, its facts first (`The train derailed because
+%% a cow was standing on the tracks.' cow(a(cow)). because(...)).
 
 % cocolint: X3 -- when/1 here is a term of the logic form, a when clause's atom, not SWI's when/2
 lg_wrap_when(when, B, A, modified(when(B), A)) :- !.
@@ -2073,6 +2120,16 @@ lg_entity(rather(Xs), ent(const(T), [], const), Ms) :- is_list(Xs), Xs = [_, _],
     lg_or_items(Xs, Cs, Ms),
     ( Cs \== none -> T =.. [rather|Cs] ; lg_no(shape(rather(Xs))) ).
 lg_entity(np_pp(H, pp(P, X)), E, Ms) :- !, lg_np_pp(H, P, X, E, Ms).
+%% An adverb before the phrase (since 1.161.0) is round its term:
+%% a(now(in(pl(event), process))), `Events now in process.'
+lg_entity(np_pp(H, adv(M, pp(P, X))), E, Ms) :- !,
+    ( atom(M) -> true ; lg_no(adverb(M)) ),
+    lg_np_pp(H, P, X, E0, Ms0),
+    (   E0 = ent(const(the(T)), [], const) -> MT =.. [M, T], E = ent(const(the(MT)), [], const), Ms = Ms0
+    ;   E0 = ent(const(T), [], const) -> MT =.. [M, T], E = ent(const(MT), [], const), Ms = Ms0
+    ;   E0 = ent(V, _, generic), Ms0 = ['$ind'(V0, S)|R], V0 == V -> MS =.. [M, S], E = E0, Ms = ['$ind'(V, MS)|R]
+    ;   lg_no(shape(np_pp(H, adv(M, pp(P, X)))))
+    ).
 %% A NOUN AND ITS INFINITIVE (since 1.96.0) is a term as a noun and its
 %% adposition phrase is, to(T, Atom), the atom said of someone: `A knowing
 %% attempt to defraud.' is the individual a(to(knowing(attempt),
@@ -2085,8 +2142,16 @@ lg_entity(np_pp(H, pp(P, X)), E, Ms) :- !, lg_np_pp(H, P, X, E, Ms).
 %% someone too: `He hates being left out.' says hate(he,
 %% ing(leave_out(someone, someone))); read back, a gerund whose object is
 %% someone is the passive's.
+%% With an adposition left after it (since 1.161.0) the adposition takes
+%% that subject: `Angry at being dealt with.' angry(..., at, ing(with(deal(someone),
+%% someone))); read back, a gerund with no object whose adposition phrase's
+%% noun phrase is someone is the passive's, the adposition left.
 lg_entity(ger(pass(V2), none, Js2), E, Ms) :- !,
-    lg_entity(ger(V2, pron(3, sg, zero), Js2), E, Ms).
+    (   append(B, [J|A], Js2), nonvar(J), J = pp(P, G), G == strand
+    ->  append(B, [pp(P, pron(3, sg, zero))|A], Js3),
+        lg_entity(ger(V2, none, Js3), E, Ms)
+    ;   lg_entity(ger(V2, pron(3, sg, zero), Js2), E, Ms)
+    ).
 lg_entity(ger(V2, O2, Js2), ent(const(ing(Xc)), [], const), []) :- !,
     lg_inf_fun(const(someone), V2, O2, Js2, F),
     lg_out_term(F, [], _, Xc),
@@ -2678,10 +2743,10 @@ lg_const_term(T) :-
 
 lg_det_term(T) :-
     compound(T), ground(T),
-    (   T = the(X) -> ( lg_np_shape(X) -> true ; lg_pp_shape(X) -> true ; lg_to_shape(X) )
+    (   T = the(X) -> ( lg_np_shape(X) -> true ; lg_pp_shape(X) -> true ; lg_to_shape(X) -> true ; lg_ppadv_shape(X) )
     ;   T = this(X) -> lg_dem_shape(X)
     ;   T = that(X) -> lg_dem_shape(X)
-    ;   T = a(X) -> ( X = of(Y, P) -> lg_np_shape(Y), lg_poss_term(P) ; lg_np_shape(X) -> true ; lg_pp_shape(X) -> true ; lg_to_shape(X) )
+    ;   T = a(X) -> ( X = of(Y, P) -> lg_np_shape(Y), lg_poss_term(P) ; lg_np_shape(X) -> true ; lg_pp_shape(X) -> true ; lg_to_shape(X) -> true ; lg_ppadv_shape(X) )
     ;   T = a(X, K) -> integer(K), K > 1, lg_det_term(a(X))
     ;   T = of(of(X, P0), P) -> lg_np_shape(X), lg_poss_term(P0), lg_poss_term(P)
     ;   T = of(X, P) -> lg_np_shape(X), \+ lg_ap_atom(X), lg_poss_term(P)
@@ -2725,6 +2790,13 @@ lg_ap_shape(S) :-
 %% Prep(T, X) where the English template's adposition is Prep, T a noun's
 %% term or a possessed's or one of these, X a constant (the(with(man,
 %% the(hat)))).
+%% An adverb round an adposition phrase's term (since 1.161.0), inside
+%% the(T) or a(T): a(now(in(pl(event), process))).
+lg_ppadv_shape(S) :-
+    compound(S), S =.. [M, S1], atom(M),
+    catch(typology_meaning(english, adverb, M), _, fail),
+    lg_pp_shape(S1).
+
 lg_pp_shape(S) :-
     compound(S), S =.. [P, T, X], P \== of,
     catch(typology_meaning(english, adposition, P), _, fail),
@@ -2871,6 +2943,18 @@ logic_translate(cocolog, To, Code, Text) :-
 %% else the language's tables (typology_meaning/3): an adjective, then a
 %% noun, then a verb of one argument, a verb of two.
 
+logic_write(L, utterance(I, [fact(pred(intj, [const(M)]))|Items]), Text) :-
+    atom(M), Items \== [], typology_meaning(L, interjection, M), !,
+    must_be(atom, L),
+    lg_code_loaded(cocolog),
+    lg_groups(Items, Groups),
+    lg_say_all(L, Groups, Said),
+    findall(S, member(S-_, Said), [S1|Ss]),
+    (   lg_intj_first(L, M, S1, S1b) -> true
+    ;   lg_capital(M, C), atomic_list_concat([C, '.', ' ', S1], S1b)
+    ),
+    atomic_list_concat([S1b|Ss], ' ', Text),
+    ignore(I = assertion).
 logic_write(L, utterance(_, Items), Text) :-
     must_be(atom, L),
     lg_code_loaded(cocolog),
@@ -2878,6 +2962,12 @@ logic_write(L, utterance(_, Items), Text) :-
     lg_say_all(L, Groups, Said),
     findall(S, member(S-_, Said), Ss),
     atomic_list_concat(Ss, ' ', Text).
+
+%% The interjection before the first sentence, the sentence read and
+%% written again with it (since 1.161.0: `Oh, that happened eons ago.').
+lg_intj_first(L, M, S1, S1b) :-
+    catch(typology_read(L, S1, IR), _, fail),
+    catch(typology_write(L, intj(M, IR), S1b), _, fail).
 
 %% Each group's sentence and how it was said (sentence, general). A group
 %% no sentence says alone that names an individual an earlier group
@@ -2968,6 +3058,10 @@ lg_shape_facts(S, K, Fs) :- lg_pp_term(S), !,
     lg_shape_facts(T, K, Fs0),
     (   nonvar(X), lg_ind_shape(X, _) -> lg_term_facts(X, Fs1) ; Fs1 = [] ),
     append(Fs0, Fs1, Fs).
+%% An adverb round an adposition phrase's term (since 1.161.0): the
+%% term's facts.
+lg_shape_facts(S, K, Fs) :- compound(S), S =.. [M, S1], atom(M), M \== pl, lg_pp_term(S1), !,
+    lg_shape_facts(S1, K, Fs).
 lg_shape_facts(T, K, Fs) :- lg_np_facts(T, K, Fs).
 
 %% A possessor of joined terms (since 1.149.0: of(crowd, and(a(pl(sitter)),
@@ -3114,6 +3208,16 @@ lg_group_ir(L, [query(and([A|Cs]))], question(IR)) :-
     lg_core(A, pred(_, _)),
     lg_var_map(L, Cs, Map), Map \== [],
     lg_atom_ir(L, A, vmap(Map, wh), IR).
+%% A subordinate clause alone (since 1.161.0): K(something, Term).
+lg_group_ir(L, [fact(pred(K, [const(something), F0]))], sub(K, none, IR)) :-
+    ( memberchk(K, [if, when]) -> true ; lg_sub_kind(K) ),
+    (   nonvar(F0), F0 = fun(_, _) -> F = F0
+    ;   nonvar(F0), F0 = const(T0), compound(T0), lg_that_shaped(T0) -> lg_in_atom_term(T0, F)
+    ),
+    lg_that_atom(F, A2),
+    lg_inf_how(map([]), F, How2),
+    lg_atom_ir(L, A2, How2, IR1), !,
+    ( IR1 = clause(V, T, Po, S1, O) -> IR = clause(V, T, Po, S1, O, []) ; IR = IR1 ).
 %% An infinitive alone (since 1.158.0): to(Atom), its atom of someone.
 lg_group_ir(L, [fact(pred(to, [F]))], phrase(Inf)) :-
     nonvar(F), F = fun(_, _),
@@ -3776,6 +3880,10 @@ lg_const_np(L, Cs, the(T), np_pp(np(N, Num, def, As), pp(P, XNP))) :-
     lg_pp_term(T), T =.. [P, T0, X], typology_meaning(L, adposition, P), !,
     lg_np_of_term(L, T0, N, Num, As),
     lg_const_np(L, Cs, X, XNP).
+lg_const_np(L, Cs, the(T), np_pp(np(N, Num, def, As), adv(M, pp(P, XNP)))) :-
+    lg_ppadv_term(L, T, M, P, T0, X), !,
+    lg_np_of_term(L, T0, N, Num, As),
+    lg_const_np(L, Cs, X, XNP).
 lg_const_np(L, Cs, the(T), np(N, Num, def, As)) :- !, lg_np_of_term(L, Cs, T, N, Num, As).
 lg_const_np(L, Cs, DT, NP) :-
     compound(DT), DT =.. [D, T], memberchk(D, [this, that]), !,
@@ -3799,8 +3907,12 @@ lg_const_np(L, Cs, only(T), only(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP)
 lg_const_np(L, Cs, even(T), even(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, more_than(T), more_than(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, T, part(Q, NP)) :- compound(T), T =.. [F, X], lg_part_fun(Q, F), !, lg_const_np(L, Cs, X, NP).
-lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !, lg_inf_parts(Inf, V0, O0, Js),
-    ( O0 == qp(some, person) -> V = pass(V0), O = none ; V = V0, O = O0 ).
+lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !, lg_inf_parts(Inf, V0, O0, Js0),
+    (   O0 == qp(some, person) -> V = pass(V0), O = none, Js = Js0
+    ;   O0 == none, append(B, [J|A], Js0), nonvar(J), J = pp(P, Q), Q == qp(some, person)
+    ->  V = pass(V0), O = none, append(B, [pp(P, strand)|A], Js)
+    ;   V = V0, O = O0, Js = Js0
+    ).
 lg_const_np(L, Cs, T, NP) :-
     compound(T), T =.. [J|Ts], ( memberchk(J, [and, or]) -> Ts = [_, _|_] ; J == rather, Ts = [_, _] ), !,
     maplist(lg_const_np(L, Cs), Ts, NPs), NP =.. [J, NPs].
@@ -3819,6 +3931,10 @@ lg_const_np(L, Cs, of(T, P), of(PNP, of(GNP, np(N, Num, def, As)))) :-
 lg_const_np(L, Cs, of(T, P), of(PNP, np(N, Num, def, As))) :- !,
     lg_np_of_term(L, T, N, Num, As),
     ( P == someone -> PNP = pron(3, sg, zero) ; lg_const_np(L, Cs, P, PNP) ).
+lg_const_np(L, Cs, C, np_pp(HNP, adv(M, pp(P, XNP)))) :-
+    lg_ppadv_term(L, C, M, P, T0, X), !,
+    lg_const_np(L, Cs, T0, HNP),
+    lg_const_np(L, Cs, X, XNP).
 lg_const_np(L, Cs, C, np_pp(HNP, Inf)) :-
     nonvar(C), C = to(T0, X), lg_inf_term(L, X, Inf), !,
     lg_const_np(L, Cs, T0, HNP).
@@ -3843,6 +3959,11 @@ lg_indef_np(L, Cs, S, np_pp(HNP, pp(P, XNP))) :-
     lg_pp_term(S), S =.. [P, T0, X], typology_meaning(L, adposition, P), !,
     lg_indef_np(L, Cs, T0, HNP),
     lg_const_np(L, Cs, X, XNP).
+lg_indef_np(L, Cs, S, np_pp(HNP, adv(M, pp(P, XNP)))) :-
+    lg_ppadv_term(L, S, M, P, T0, X), !,
+    lg_indef_np(L, Cs, T0, HNP),
+    lg_const_np(L, Cs, X, XNP).
+
 lg_indef_np(L, Cs, of(T, P), of(PNP, NP)) :- !,
     lg_np_of_term(L, T, N, Num, As),
     lg_count_back(np(N, Num, indef, As), NP),
@@ -3850,6 +3971,11 @@ lg_indef_np(L, Cs, of(T, P), of(PNP, NP)) :- !,
 lg_indef_np(L, Cs, T, NP) :-
     lg_np_of_term(L, Cs, T, N, Num, As),
     lg_count_back(np(N, Num, indef, As), NP).
+
+%% An adverb round an adposition phrase's term (since 1.161.0).
+lg_ppadv_term(L, C, M, P, T0, X) :-
+    compound(C), C =.. [M, C1], atom(M), typology_meaning(L, adverb, M),
+    lg_pp_term(C1), C1 =.. [P, T0, X], typology_meaning(L, adposition, P).
 
 %% A noun's infinitive in a term (since 1.96.0): an atom of a verb said of
 %% someone, inf(Verb, Object[, Adjuncts]).

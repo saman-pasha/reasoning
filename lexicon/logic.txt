@@ -878,7 +878,18 @@ It is clear that she left.	clear(that(past(leave(she)))).
 He will never be rich.	future(never(rich(he))).
 She has always been kind.	perfect(always(kind(she))).
 The matter was looked into.	past(into(look(someone), the(matter))).
-Oh, the train left.	past(leave(the(train))).
+Oh, the train left.	intj(oh). past(leave(the(train))).
 The town is a mile away.	mile(a(mile)). away(the(town), a(mile)).
 She hardly ever smiles.	hardly_ever(smile(she)).
 Much is unknown.	unknown(much).
+# an existence's adverb; two adverbs after a copula's adjective; a subordinate clause alone; now that; because; a stranded adposition and its agent; the interjection kept; a number of two words; live a verb; an indefinite subject of a subordinate clause (1.161.0)
+There is now a cat.	cat(a(cat)). now(exist(a(cat))).
+The lights are bright again now.	now(again(bright(the(pl(light))))).
+Because she smiled.	because(something, past(smile(she))).
+Now that the door is open.	now_that(something, open(the(door))).
+She stayed because he called.	because(past(stay(she)), past(is_call(he))).
+The case was dealt with by the court.	past(with(deal(the(court)), the(case))).
+Ah, she smiled.	intj(ah). past(smile(she)).
+Two hundred birds flew.	bird(a(pl(two_hundred(bird)))). two_hundred(a(pl(two_hundred(bird)))). past(fly(a(pl(two_hundred(bird))))).
+They live here.	here(live(they)).
+The road closed because a truck crashed.	truck(a(truck)). because(past(is_close(the(road))), past(crash(a(truck)))).
