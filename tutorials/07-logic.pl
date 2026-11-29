@@ -115,6 +115,7 @@ main :-
     rule_objects,
     no_existences,
     adverbs_apart,
+    participles_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1154,6 +1155,22 @@ adverbs_apart :-
     must('two adverbs apart', E3, 'She arrived late usually.'),
     logic_translate(cocolog, english, 'quietly(slowly(sing(mary))).', E4),
     must('two adverbs of -ly joined', E4, 'Mary sings slowly and quietly.').
+
+%% 86. A PARTICIPLE, A GERUND AFTER A SUBORDINATOR, AN INFINITIVE AFTER IT
+%% (1.154.0). A participle's relative clause is the present's, as `that
+%% eats' is; a gerund after a subordinator is its atom said of the main
+%% clause's subject; and `It is A to V' is the adjective said of the
+%% infinitive, whose atom someone does.
+participles_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The dog eating the bone sleeps.', C1),
+    must('a participle\'s relative clause', C1, 'eat(the(dog), the(bone)).\nis_sleep(the(dog)).\n'),
+    logic_translate(english, cocolog, 'The boy smiled while watching the dog.', C2),
+    must('a gerund after while', C2, 'while(past(smile(the(boy))), watch(the(boy), the(dog))).\n'),
+    logic_translate(english, cocolog, 'It is ludicrous to call a cottage a mansion.', C3),
+    must('an infinitive after it', C3, 'ludicrous(to(is_call(someone, a(cottage), mansion(a(cottage))))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'It is ludicrous to call a cottage a mansion.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

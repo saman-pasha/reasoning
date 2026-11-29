@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3314,6 +3314,35 @@ rather_and_subordinators :-
     ( once(typology_read(english, 'A palace guardsman stiff as a poker.', R2)) -> R2 =.. [F2|_] ; F2 = none ),
     check('a word of a subordinator alone is no subordinator of several words', F2, phrase).
 
+%% 1.154.0: a participle after a noun, a gerund after a subordinator, a
+%% relative clause of no marker in a phrase, an infinitive after it.
+participles_and_relatives :-
+    section('a participle after a noun, a gerund after a subordinator, a relative clause of no marker in a phrase, an infinitive after it'),
+    forall(member(T-Want-Back, [
+               'The balcony overlooking the ballroom.'-phrase(rel(np(balcony, sg, def, []), clause(overlook, gerund, pos, gap, np(ballroom, sg, def, []))))-same,
+               'He wrote a note expressing his regret.'-clause(write, past, pos, pron(3, sg, m), rel(np(note, sg, indef, []), clause(express, gerund, pos, gap, of(pron(3, sg, m), np(regret, sg, def, [])))))-same,
+               'The dog eating the bone sleeps.'-clause(sleep, present, pos, rel(np(dog, sg, def, []), clause(eat, gerund, pos, gap, np(bone, sg, def, []))), none)-same,
+               'A succession of stalls offering soft drinks.'-phrase(of(rel(np(stall, pl, indef, []), clause(offer, gerund, pos, gap, np(drink, pl, indef, [soft]))), np(succession, sg, indef, [])))-same,
+               'He died while undergoing surgery.'-sub(while, clause(die, past, pos, pron(3, sg, m), none), ger(undergo, np(surgery, sg, mass, []), []))-same,
+               'He sang while eating the apple.'-sub(while, clause(sing, past, pos, pron(3, sg, m), none), ger(eat, np(apple, sg, def, []), []))-same,
+               'The problem he faced.'-phrase(rel(np(problem, sg, def, []), clause(face, past, pos, pron(3, sg, m), gap)))-'The problem that he faced.',
+               'It is ludicrous to call a cottage a mansion.'-copula(present, pos, pron(3, sg, n), adj([ap(ludicrous, inf(call, oc(np(cottage, sg, indef, []), np(mansion, sg, indef, []))))]))-same,
+               'It was not possible to complete the computation in a single pass.'-copula(past, neg, pron(3, sg, n), adj([ap(possible, inf(complete, np(computation, sg, def, []), [pp(in, np(pass, sg, indef, [single]))]))]))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    forall(member(T2, ['The city fathers tried vainly to find a solution.', 'The army was in the field awaiting action.', 'Score the SAT essays.']),
+           ( ( once(typology_read(english, T2, R2)) -> true ; R2 = none ),
+             atomic_list_concat(['English, no reading of no marker or of a participle: ', T2], Label3),
+             check(Label3, R2, none) )),
+    ( once(typology_read(english, 'It is close to home.', R4)) -> true ; R4 = none ),
+    check('an adjective after it keeps its adposition phrase', R4, copula(present, pos, pron(3, sg, n), adj([ap(close, pp(to, np(home, sg, mass, [])))]))).
+
 t_has_ger(T) :-
     compound(T),
     (   T = ger(_, _, _) -> true ; T =.. [_|As], member(A, As), t_has_ger(A) ), !.
@@ -4041,8 +4070,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 6922 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 6 922 sentences read at 1.153.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 6946 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 6 946 sentences read at 1.154.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

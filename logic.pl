@@ -1036,13 +1036,20 @@ lg_individual(S, _, _) :- lg_no(determiner(S)).
 lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that, as_if, as_soon_as, as_long_as]).
 
 lg_when(Main, Cond, Items) :- lg_when(when, Main, Cond, Items).
-lg_when(K, Main, Cond, Items) :-
+%% A gerund's subordinate clause (since 1.154.0) is its atom said of the
+%% main clause's subject (`He died while undergoing surgery.'
+%% while(past(die(he)), undergo(he, surgery))).
+lg_when(K, Main, Cond0, Items) :-
     lg_parts(Main, S, Pred),
     lg_entity(S, ent(T, Conds, Q), SMs),
     lg_atoms(Main, T, Pred, Atoms0),
-    lg_parts(Cond, S2, Pred2),
-    (   lg_pron_agrees(S2, S) -> T2 = T, SMs2 = []
-    ;   lg_entity(S2, ent(T2, _, Q2), SMs2), ( Q2 == const -> true ; lg_no(determiner(Q2)) )
+    (   nonvar(Cond0), Cond0 = ger(GV, GO, GJs)
+    ->  Cond = clause(GV, present, pos, S, GO, GJs), lg_parts(Cond, _, Pred2), T2 = T, SMs2 = []
+    ;   Cond = Cond0,
+        lg_parts(Cond, S2, Pred2),
+        (   lg_pron_agrees(S2, S) -> T2 = T, SMs2 = []
+        ;   lg_entity(S2, ent(T2, _, Q2), SMs2), ( Q2 == const -> true ; lg_no(determiner(Q2)) )
+        )
     ),
     lg_atoms(Cond, T2, Pred2, Atoms20),
     lg_split_objs(Atoms20, Bs, BObjs),
@@ -1613,6 +1620,15 @@ lg_ap_split([A|As], Ps, Aps) :-
     ).
 
 lg_ap_atoms([], _, [], []).
+%% AN INFINITIVE AFTER IT (since 1.154.0): of the subject `it', an
+%% adjective no row gives an infinitive is said of the infinitive's term,
+%% its atom said by someone: `It is dangerous to tailgate another vehicle.'
+%% dangerous(to(tailgate(someone, a(another(vehicle))))).
+lg_ap_atoms([ap(A, Inf)|Xs], T, [pred(A, [fun(to, [F])])|As], Os) :-
+    T == const(it), atom(A), \+ catch(ty_adjective_of(english, infinitive, A), _, fail),
+    lg_inf_parts(Inf, V2, O2, Js2), !,
+    lg_inf_fun(const(someone), V2, O2, Js2, F),
+    lg_ap_atoms(Xs, T, As, Os).
 %% AN ADJECTIVE AND ITS INFINITIVE (since 1.96.0): a predicate of two, the
 %% adjective's, of the subject and the infinitive's term, its atom said of
 %% the subject: `She is liable to forget.' liable(she, to(forget(she))).
@@ -1966,8 +1982,11 @@ lg_arg(K, X, V, Raw, Ms) :-
 %% The atoms of a relative clause, its gap the head's term T: the gap the
 %% clause's subject, or (where the subject is a constant) its object, an
 %% adjunct's or a predicate's noun phrase. A relative clause inside it
-%% keeps its own gap.
-lg_rel_atoms(Cl0, T, Atoms) :-
+%% keeps its own gap. A relative clause of the participle (since 1.154.0:
+%% `a note expressing his regret', the tense gerund) is the present's, as
+%% `a note that expresses his regret' is.
+lg_rel_atoms(Cl00, T, Atoms) :-
+    lg_rel_present(Cl00, Cl0),
     lg_rel_fill(Cl0, T, Cl, 0, N),
     ( N >= 1 -> true ; lg_no(relative(gap)) ),
     lg_parts(Cl, S, Pred),
@@ -1978,6 +1997,10 @@ lg_rel_atoms(Cl0, T, Atoms) :-
     ),
     lg_atoms(Cl, TS, Pred, Atoms0),
     append(Atoms0, SMs, Atoms).
+
+lg_rel_present(C0, C) :- nonvar(C0), C0 = clause(V, T, P, S, O), T == gerund, !, C = clause(V, present, P, S, O).
+lg_rel_present(C0, C) :- nonvar(C0), C0 = clause(V, T, P, S, O, Js), T == gerund, !, C = clause(V, present, P, S, O, Js).
+lg_rel_present(C, C).
 
 lg_rel_fill(X, _, X, N, N) :- var(X), !.
 lg_rel_fill(gap, T, '$gapterm'(T), N0, N) :- !, N is N0 + 1.
@@ -2366,8 +2389,11 @@ lg_atom_subject(A, S) :-
     ->  lg_atom_subject(X1, S)
     ;   S = X1
     ).
+%% Never round to(Atom), an infinitive's term (since 1.154.0:
+%% easy(to(open(someone, the(door)))) is `It is easy to open the door.',
+%% `easy' an adverb's word too).
 lg_in_atom(A, modified(adv(M), At)) :-
-    compound(A), A =.. [N, Inner], lg_adjunct_inner(Inner),
+    compound(A), A =.. [N, Inner], lg_adjunct_inner(Inner), \+ Inner = to(_),
     lg_code_meaning(N, 1, M), lg_adverb_meaning(M),
     ( \+ lg_copula_atom(Inner) -> true ; lg_grade_adverb(M) -> true ; lg_pw_adverb(M) ), !,
     lg_in_atom(Inner, At).
@@ -3082,6 +3108,14 @@ lg_atom_ir(L, pred(P, [A]), How, IR) :-
 %% needs to be serviced.').
 %% A clause as a verb's object (since 1.144.0): that(Atom), the atom read
 %% back in its tense, as a clause of its own.
+%% An adjective of an infinitive said by someone (since 1.154.0) is `It is
+%% A to V': dangerous(to(tailgate(someone, a(another(vehicle))))).
+lg_atom_ir(L, pred(A, [fun(to, [F])]), How, copula(present, pos, pron(3, sg, n), adj([ap(A, Inf)]))) :-
+    atom(A), catch(typology_meaning(L, adjective, A), _, fail),
+    \+ catch(ty_adjective_of(english, infinitive, A), _, fail),
+    lg_inf_ir(L, How, F, V2, S2, O2, Js2),
+    ( S2 == pron(3, sg, zero) -> true ; S2 == qp(some, person) ), !,
+    ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
 lg_atom_ir(L, pred(P, [A, fun(that, [F])]), How, clause(P, present, pos, S, that(IR2))) :-
     nonvar(F), F = fun(_, _),
     catch(typology_meaning(L, verb, P), _, fail), !,

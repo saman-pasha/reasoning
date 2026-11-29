@@ -208,6 +208,7 @@ main :-
     much_and_backs,
     plurals_and_phrases,
     rather_and_subordinators,
+    participles_and_relatives,
     format("~ndone~n", []).
 
 
@@ -1875,6 +1876,30 @@ rather_and_subordinators :-
     once(typology_read(english, 'Of course, she arrived late.', IR5)),
     IR5 = clause(_, _, _, _, _, Js5),
     must('a phrase word before a comma', Js5, [adv(late), adv(of_course)]).
+
+%% 119. A PARTICIPLE AFTER A NOUN, A GERUND AFTER A SUBORDINATOR, A RELATIVE
+%% CLAUSE OF NO MARKER IN A PHRASE, AN INFINITIVE AFTER IT (1.154.0). Where
+%% the words read nothing else: a participle with an object after a noun is
+%% a relative clause in the tense gerund, its gap the subject and no marker
+%% (`The balcony overlooking the ballroom.'); a subordinator may stand
+%% before a gerund (`He died while undergoing surgery.'); a phrase alone may
+%% hold a relative clause of no marker whose subject is a pronoun (`The
+%% problem he faced.'); and after `it is' any adjective may take an
+%% infinitive (`It is ludicrous to call a cottage a mansion.').
+participles_and_relatives :-
+    typology_load(english),
+    once(typology_read(english, 'The balcony overlooking the ballroom.', IR1)),
+    must('a participle after a noun', IR1, phrase(rel(np(balcony, sg, def, []), clause(overlook, gerund, pos, gap, np(ballroom, sg, def, []))))),
+    typology_write(english, IR1, W1),
+    must('and written with no marker', W1, 'The balcony overlooking the ballroom.'),
+    once(typology_read(english, 'He died while undergoing surgery.', IR2)),
+    IR2 = sub(K2, _, G2),
+    must('a gerund after a subordinator', K2-G2, while-ger(undergo, np(surgery, sg, mass, []), [])),
+    once(typology_read(english, 'The problem he faced.', IR3)),
+    must('a relative clause of no marker in a phrase', IR3, phrase(rel(np(problem, sg, def, []), clause(face, past, pos, pron(3, sg, m), gap)))),
+    once(typology_read(english, 'It is ludicrous to call a cottage a mansion.', IR4)),
+    IR4 = copula(_, _, _, adj([ap(A4, _)])),
+    must('an infinitive after it', A4, ludicrous).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

@@ -2393,6 +2393,22 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_pw_chance(L, Written, Lowered, Written2, Lowered2, Js),
         ty_pw_rows(L, Js, ty_read_words(L, Text, Written2, Lowered2, Topics, Mood, IR1)),
         ty_pw_used(Js, IR1)
+    *-> true
+    ;   ty_ingrel_chance(L, Lowered),
+        b_setval('$ty_ingrel', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
+        \+ ty_ingrel_bad(IR1),
+        b_setval('$ty_ingrel', off)
+    *-> true
+    ;   ty_zrel_chance(L, Lowered),
+        b_setval('$ty_zrel', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
+        b_setval('$ty_zrel', off)
+    *-> true
+    ;   ty_itinf_chance(L, Lowered),
+        b_setval('$ty_itinf', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
+        b_setval('$ty_itinf', off)
     ),
     ty_ir_out(IR1, IR).
 
@@ -2782,6 +2798,89 @@ typology_phrase_word(L, K, M) :-
     ty_adjective_list(L, Kind, B), ty_lex_base_read(B), '$ty_lexw'(B, M),
     atomic_list_concat(Run, '_', M), ty_pw_words_ok(Run),
     \+ typology_meaning(L, K, M).
+
+%% THE PARTICIPLE'S CHANCE (since 1.154.0), the nineteenth: where the
+%% words read nothing else and hold a word in -ing after their first, a
+%% relative clause whose gap is its subject may have a marker of no words
+%% where its clause is in the tense gerund ('$ty_ingrel' on): `The balcony
+%% overlooking the ballroom.' is phrase(rel(np(balcony, sg, def, []),
+%% clause(overlook, gerund, pos, gap, np(ballroom, sg, def, [])))), `He
+%% wrote a note expressing his regret.' The writer writes such a clause
+%% with no marker (ty_rel_part//7, ty_ing_rel/2), whatever the chance.
+ty_ingrel_chance(L, [_|Ws]) :-
+    '$ty_ger_made'(L),
+    once(( member(W, Ws), atom(W), atom_concat(_, ing, W) )).
+
+%% THE CHANCE OF A RELATIVE CLAUSE OF NO MARKER IN A PHRASE (since 1.154.0),
+%% the twentieth: where the words read nothing else, a phrase alone or a
+%% copula's predicate may hold a relative clause of no marker ('$ty_zrel'
+%% on: `The problem he faced.' is phrase(rel(np(problem, sg, def, []),
+%% clause(face, past, pos, pron(3, sg, m), gap)))), which ty_rel//4 refuses
+%% in every other read: `The boy drinks water.' would be the boy that
+%% drinks water. Only in a language whose relative clause of an object
+%% takes a marker of no words (ty_relative/4 with []).
+ty_zrel_chance(L, [_, _, _|_]) :-
+    once(ty_relative(L, _, [], _)).
+
+%% Such a clause's subject is a personal pronoun other than `it', and its
+%% head no bare mass noun: `The city fathers tried vainly to find a
+%% solution.' was the city that fathers tried, `There's a slight chance it
+%% will work.' the chance that it will work, `Even firing at close range he
+%% missed.' the close range that he missed.
+ty_zrel_ok(NP, C) :-
+    nonvar(NP), NP = np(_, _, D, _), D \== mass,
+    nonvar(C), C = clause(_, _, _, S, _, _), nonvar(S),
+    S = pron(_, _, G), G \== n.
+
+%% THE CHANCE OF AN INFINITIVE AFTER IT (since 1.154.0), the twenty-first:
+%% where the words read nothing else, begin with `it' and hold `to', any
+%% adjective may take an infinitive where the copula's subject is pron(3,
+%% sg, n) ('$ty_itinf' on, ty_it_inf//2): `It is dangerous to tailgate
+%% another vehicle.' is copula(present, pos, pron(3, sg, n),
+%% adj([ap(dangerous, inf(tailgate, np(vehicle, sg, another, [])))])),
+%% where the adjective is said of the infinitive (logic.pl). The writer
+%% writes it whatever the chance. Only as a chance: in every read, `It is
+%% close to home.' would lose its adposition phrase (ty_to_verb_noun/3).
+ty_itinf_chance(L, [W|Ws]) :-
+    '$ty_inf_made'(L),
+    memberchk(W, [it, 'it''s']), memberchk(to, Ws).
+
+%% An IR of such an adjective (the writer reads its words back so): a
+%% copula, or a subordinate clause's two. Not a walk of the whole IR: asked
+%% of every IR written, one cost each language's bench 0.6 % more
+%% inferences.
+ty_ir_itinf(copula(_, _, S, adj(As))) :-
+    S == pron(3, sg, n),
+    member(X, As), nonvar(X), X = ap(_, I), nonvar(I), functor(I, inf, _), !.
+ty_ir_itinf(sub(_, A, B)) :- ( ty_ir_itinf(A) -> true ; ty_ir_itinf(B) ).
+
+ty_it_inf(S0, S0) :-
+    (   var(S0) -> true ; nb_current('$ty_itinf', on) ),
+    nb_current('$ty_csubj', S), S == pron(3, sg, n).
+
+%% A participle after a copula's adposition phrase is its subject's, not the
+%% phrase's noun's (`The army was in the field awaiting action.'): no such
+%% reading.
+ty_ingrel_bad(T) :-
+    compound(T),
+    (   T = copula(_, _, _, P), nonvar(P), P = pp(_, R), nonvar(R), R = rel(_, C),
+        nonvar(C), C =.. [clause, _, Tn|_], Tn == gerund
+    ->  true
+    ;   T =.. [_|Xs], member(X, Xs), ty_ingrel_bad(X)
+    ), !.
+
+%% A relative clause of the participle: no marker, its gap the subject (and
+%% its head no subordinator's first word: `He died while undergoing
+%% surgery.' read `while' as a noun),
+%% its clause in the tense gerund, with an object (`A succession of stalls
+%% offering soft drinks.' read `stalls offering', then `offering soft', and
+%% the verb `drinks'; `a period of fence mending to substantive changes'
+%% was the fence that mends), and its head no bare mass noun (`He had
+%% trouble expressing the affection he felt.').
+ty_ing_rel(C, Ws) :-
+    Ws == [], nonvar(C), C = clause(_, T, _, S, O, _), T == gerund,
+    nonvar(S), S = gap(_, _, r(s, _)),
+    O \== none.
 
 %% THE ADJECTIVE-ADVERB'S CHANCE (since 1.150.0), the sixteenth: where the
 %% words read nothing else, the last word, an adjective's word that no
@@ -3296,6 +3395,7 @@ ty_write_parts(L, IR, Topics, Mood, Tokens) :-
     ty_write_massa(L, IR0, Massa),
     b_setval('$ty_massa', Massa),
     ( '$ty_time_made'(L), ty_ir_time(IR0) -> b_setval('$ty_time', on) ; b_setval('$ty_time', off) ),
+    ( ty_ir_itinf(IR0) -> b_setval('$ty_itinf', on) ; b_setval('$ty_itinf', off) ),
     phrase(Goal, Tokens0),
     ty_reads_as(Mood, L, IR0, Tokens0, Topics, Massr), !,
     ty_write_tokens(L, Tokens0, Tokens).
@@ -5273,6 +5373,20 @@ ty_subord_kind(K) :- ( var(K) -> ty_values(subordinator, Ks), member(K, Ks) ; tr
 
 ty_subord_statement(L, C) -->
     (   { '$ty_sub_used'(L) } -> ty_sub(ty_statement(L, C)) ; ty_statement(L, C) ).
+%% A SUBORDINATOR BEFORE A GERUND (since 1.154.0): the subordinate clause
+%% may be a gerund, whose subject is the main clause's (`He died while
+%% undergoing surgery.' is sub(while, clause(die, past, pos, pron(3, sg,
+%% m), none), ger(undergo, np(surgery, sg, mass, []), [])), `Use care when
+%% going down the stairs.'); reading, in the participle's chance alone.
+ty_subord_statement(L, G) -->
+    { '$ty_ger_made'(L),
+      ( var(G) -> nb_current('$ty_ingrel', on) ; G = ger(_, _, _) ) },
+    ty_ger_word_first,
+    { G = ger(V, O, Js) },
+    ty_gerund(L, V, O, Js).
+
+ty_ger_word_first(S0, S0) :-
+    (   var(S0) -> true ; S0 = [W|_], atom(W), atom_concat(_, ing, W) ).
 
 ty_subord_comma_mark(L) --> ( { ty_subordinate_comma(L) } -> ( [','] ; [] ) ; ( [] ; [','] ) ).
 
@@ -9561,8 +9675,11 @@ ty_rel(L, Role, rel(NP, C), Features) -->
       ty_gap_place(L, NP, Features, R, C, C1),
       ty_gap_possible(L, R, Ahead) },
     ty_rel_parts(Order, L, Role, NP, Features, C1, m(Ws, R)),
-    { ty_rel_marker_ok(L, R, Features, Ws),
-      \+ ( Ws == [], nb_current('$ty_phrase', yes) ) }.
+    {   ty_rel_marker_ok(L, R, Features, Ws)
+    ->  \+ ( Ws == [], nb_current('$ty_phrase', yes), \+ ( nb_current('$ty_zrel', on), ty_zrel_ok(NP, C1) ) )
+    ;   ty_ing_rel(C1, Ws),
+        \+ ( NP = np(N, _, D, _), ( D == mass -> true ; atom(N), ty_subordinator(L, _, [N|_]) ) )
+    }.
 
 %% A relative clause after its verb (ty_extraposed//5): the marker and the
 %% clause, in the rel level's order less the head, which was read where
@@ -9822,6 +9939,13 @@ ty_rel_part(m, L, _, _, _, _, m(Ws, R)) -->
     { ty_marker_span(R, Min, Max) },
     ty_rel_comma(L),
     ty_words(Min, Max, Ws, ty_marker_words(L, R, Ws)).
+%% The participle's relative clause (since 1.154.0): a subject's gap and
+%% no marker, its clause in the tense gerund; reading, in the participle's
+%% chance alone (ty_ing_rel/2). The head holds what it asks: with its tests
+%% in the body, at every relative clause English tries after a noun, it
+%% cost the English bench 0.17 % more inferences.
+ty_rel_part(m, _, _, _, _, clause(_, T, pos, _, _, _), m([], r(s, _))) -->
+    { T == gerund -> true ; var(T), nb_current('$ty_ingrel', on), T = gerund }.
 ty_rel_part(c, L, _, _, _, C, m(Ws, _)) --> ty_rel_clause(L, C, Ws), ty_rel_close(L).
 
 %% THE COMMAS OF A RELATIVE CLAUSE (ty_relative_comma(L): German `Der Hund,
@@ -9887,6 +10011,12 @@ ty_gap_marker_role(poss(_, _, _), o).
 
 %% A relative clause is a subordinate one (`$ty_sub'), whose verb
 %% ty_verb_last/2 may put last.
+ty_rel_clause(L, C, []) -->
+    { C = clause(_, T, _, _, _, _), T == gerund }, !,
+    { ( nb_current('$ty_command', X0) -> true ; X0 = none ),
+      b_setval('$ty_command', g(C)) },
+    (   { '$ty_sub_used'(L) } -> ty_sub(ty_clause(L, C)) ; ty_clause(L, C) ),
+    { b_setval('$ty_command', X0) }.
 ty_rel_clause(L, C, _) -->
     { C = clause(_, _, _, _, _, _) },
     (   { '$ty_sub_used'(L) } -> ty_sub(ty_clause(L, C)) ; ty_clause(L, C) ).
@@ -10629,7 +10759,7 @@ ty_adjs(L, [ap(A, inf(V, O, Js))], [R]) -->
     { '$ty_inf_made'(L) },
     ty_flag_allows('$ty_pinf'),
     ty_adjs(L, [A], [R], none, plain),
-    { ty_adjective_inf(L, A) },
+    (   { ty_adjective_inf(L, A) } -> [] ; { atom(A) }, ty_it_inf ),
     ty_infinitive_ahead(L),
     ty_infinitive(L, V, O, Js).
 

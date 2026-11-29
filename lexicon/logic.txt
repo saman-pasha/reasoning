@@ -805,3 +805,14 @@ He laughed even though he was sad.	though(past(laugh(he)), past(sad(he))).
 Of course, he won.	past(of_course(win(he))).
 As usual, they came late.	past(as_usual(late(come(they)))).
 She sang loudly again.	past(again(loudly(sing(she)))).
+# a participle after a noun; a gerund after a subordinator; a relative clause of no marker in a phrase; an infinitive after it (1.154.0)
+The man holding the map waited.	hold(the(man), the(map)). past(wait(the(man))).
+The boy reading the book laughed.	is_read(the(boy), the(book)). past(laugh(the(boy))).
+The path crossing the river.	path(the(path)). cross(the(path), the(river)).
+She sang while washing the dishes.	while(past(sing(she)), wash(she, the(pl(dish)))).
+He whistled while painting the fence.	while(past(whistle(he)), paint(he, the(fence))).
+When opening the box, he smiled.	when(past(smile(he)), open(he, the(box))).
+The song she sang.	song(the(song)). past(sing(she, the(song))).
+The house we bought.	house(the(house)). past(buy(we, the(house))).
+It is easy to open the door.	easy(to(open(someone, the(door)))).
+It was hard to find the key.	past(hard(to(find(someone, the(key))))).

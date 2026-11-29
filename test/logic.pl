@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 761),
-    ( R >= 750 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 750 right', VR, ok),
-    ( K >= 753 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 753 kept', VK, ok).
+    check('the second measure: its sentences', N, 771),
+    ( R >= 760 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 760 right', VR, ok),
+    ( K >= 763 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 763 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1382,6 +1382,26 @@ rule_objects :-
            ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
              atomic_list_concat(['no Cocolog yet: ', Why], Label3),
              check(Label3, C2, none) )).
+
+%% 1.154.0: a participle's relative clause, a gerund after a subordinator,
+%% an infinitive after it.
+participles_at_level2 :-
+    section('a participle\'s relative clause in the present, a gerund after a subordinator said of the subject, an infinitive after it said by someone'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'The dog eating the bone sleeps.'-'eat(the(dog), the(bone)).\nis_sleep(the(dog)).\n'-'The dog eats the bone. The dog sleeps.',
+               'The boy smiled while watching the dog.'-'while(past(smile(the(boy))), watch(the(boy), the(dog))).\n'-'The boy smiled while the boy watches the dog.',
+               'It is ludicrous to call a cottage a mansion.'-'ludicrous(to(is_call(someone, a(cottage), mansion(a(cottage))))).\n'-same,
+               'It was not possible to complete the computation in a single pass.'-'is_not(past(possible(to(in(complete(someone, the(computation)), a(single(pass))))))).\n'-same,
+               'The problem he faced.'-'problem(the(problem)).\npast(face(he, the(problem))).\n'-'The problem. He faced the problem.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(english, cocolog, 'It is ready to use.', C2) -> true ; C2 = none ),
+    check('an adjective of the infinitive row keeps the subject', C2, 'ready(it, to(use(it))).\n').
 
 %% 1.153.0: rather than, the subordinators of several words, two adverbs
 %% that come back apart, a phrase word round an adverb.
