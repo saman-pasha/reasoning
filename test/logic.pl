@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 821),
-    ( R >= 810 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 810 right', VR, ok),
-    ( K >= 809 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 809 kept', VK, ok).
+    check('the second measure: its sentences', N, 831),
+    ( R >= 820 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 820 right', VR, ok),
+    ( K >= 819 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 819 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1440,6 +1440,32 @@ asked_at_level2 :-
                'Three nights later he collapsed.'-'night(a(pl(three(night)))).\nthree(a(pl(three(night)))).\npast(later(collapse(he), a(pl(three(night))))).\n'-'He collapsed three nights later.',
                'The senator proposed to abolish the sales tax.'-'past(propose(the(senator), to(is_abolish(the(senator), the(nn(sales, tax)))))).\n'-same,
                'They grappled with one another.'-'past(with(grapple(they), one_another)).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )).
+
+%% 1.160.0: a copula's question word as its predicate, a clause after `it
+%% is ADJ', an adverb inside a copula of two words, a phrase adverb, an
+%% adposition left after a passive, an interjection, a measure as a
+%% copula's predicate, `much' alone, sales.
+known_at_level2 :-
+    section('who the knocker is, it is not known who, will never be, hardly ever, dealt with, oh, a million miles away, much, sales'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'I know who the knocker is.'-'know(i, who(same(the(knocker), who))).\n'-same,
+               'It is not known who created this piece.'-'is_not(known(who(past(create(who, this(piece)))))).\n'-same,
+               'It is clear that he came.'-'clear(that(past(come(he)))).\n'-same,
+               'She will never be late.'-'future(never(late(she))).\n'-same,
+               'He has always been a friend.'-'perfect(always(friend(he))).\n'-same,
+               'He hardly ever goes fishing.'-'hardly_ever(go(he, fishing)).\n'-'He goes fishing hardly ever.',
+               'The problem was dealt with.'-'past(with(deal(someone), the(problem))).\n'-'Someone dealt with the problem.',
+               'Oh, that happened eons ago.'-'eon(a(pl(eon))).\npast(ago(happen(that), a(pl(eon)))).\n'-'That happened eons ago.',
+               'His mind was a million miles away.'-'mile(a(pl(a_million(mile)))).\na_million(a(pl(a_million(mile)))).\npast(away(of(mind, he), a(pl(a_million(mile))))).\n'-same,
+               'Much is clear.'-'clear(much).\n'-same,
+               'He made two sales.'-'sale(a(pl(two(sale)))).\ntwo(a(pl(two(sale)))).\npast(make(he, a(pl(two(sale))))).\n'-same ]),
            ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
              check(S, C, Want),
              ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),

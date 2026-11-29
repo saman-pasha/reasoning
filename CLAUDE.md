@@ -24,8 +24,8 @@ red) and lesson 01 pin the shape of the answer, deliberately not the number.
 The reasoning library translates ALL 8 000 sentences of `lexicon/prose.txt`
 from English into the IR, and ALL of that IR into Cocolog. Every step
 moves one of the two counts and reports both (`tools/logic/prose.pl`;
-STATUS.md keeps them): at 1.159.0, 7 027 into the IR, 6 900 of them into
-Cocolog (1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
+STATUS.md keeps them): at 1.160.0, 7 045 into the IR, 6 916 of them into
+Cocolog (1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
 count says so. **Measure what blocks the rest before choosing a step**:
 at 1.80.0 the words no table has looked like the gap, and 5 115 of the
 8 000 had none -- 2 130 of them a noun phrase alone, which one rule read.
@@ -1454,6 +1454,48 @@ the main clause's subject joined to the main clause (lg_dep_clause/4), in
 the past where the main clause's tense is one of the past's
 (lg_dep_past/1), and an infinitive as a predicate is same(Subject,
 to(Atom)).
+
+**Since 1.160.0** a copula's question word may be its predicate,
+copula(T, P, S, wh(Word)) in q(...) (ty_q_pred_statement//2, a branch of
+ty_q_body//4: the template's copula order less its predicate, the
+question word first); at level 2 the constant same/2 says the subject
+is. A clause after `it is ADJ` is the adjective's, ap(A, that(C)) or
+ap(A, q(C)): a ty_adjs//3 clause tried only under '$ty_itinf' (asked
+first: a test of the mode first cost German's bench 7 824), the chance of
+an infinitive after it, which also takes a text holding a clause mark or
+a question word (ty_itcl_word/2); the writer sets the flag from
+ty_ir_itinf/1. At level 2 the adjective's term; the way back reads a
+question's term as no adverb's (lg_in_atom/2: `clear` is an adverb's
+word too). An adverb of ty_adjective_list(L, inside, Base) between the
+two words of a copula form ('$ty_cmid'/3, made only where
+ty_adverb_inside(L)) is read in a chance that puts it after them
+(ty_cins_chance/5); the writer writes it there ('$ty_cins_w') and moves it
+back after the read-back (ty_cins_move/5): a reading clause of the
+copula's words cost Spanish's bench 26 880. A phrase adverb of
+ty_adjective_list(L, phrase_adverb, Base) is read in the chance of a word
+said twice ('$ty_redupw'/3, its way pw2). An adposition left after a
+passive is pp(Prep, strand), the reader's last chance
+(ty_strand_chance/2, '$ty_strand' on, ty_pass_body//2), written after
+the clause; at level 2 it takes the subject (lg_active/2), the agent an
+adjunct before it. An interjection (ty_interjection/3, '$ty_intj'/4 by
+the text's first letter) is intj(Meaning, IR), the last chance of
+ty_read_one/4, its IR handed out as '$ty_out'(IR), which ty_ir_map/3 maps
+out as it is (a test before every reading cost 4 896 a bench). A measure
+is a copula's predicate too (time(meas(...)) inside), and an absolute
+phrase is dep(abs(copula(...)), Main) after a clause with no subject
+(ty_dep_main//2; a clause with no subject before an absolute phrase
+alone), never of a pronoun or a bare singular noun. The load writes each
+language's ty_adp_flag/2 clause (ty_adp_flag_clause/3), first: of more
+than sixteen rows the text's words are asked of '$ty_adpf'/2, else the
+rows are walked; the clause in the file walks the rows of a language the
+load did not make ('$ty_adp_made'/1: a case's small language of asserted
+rows has no load, and with no clause for it its writes failed) (English's 61 rows walked twice a round trip were
+0.8 % of its bench; a test of the way at each text cost the others 4 a
+round trip); ty_class_meaning/4 asks '$ty_adpw'/3 by word. A multi-word
+article is read through '$ty_art_mrd'/5, its other words a difference
+list, so a row of another second word fails at its head. A helper of
+ty_sentence//2 goes after its last clause: three between its clauses
+made three load warnings.
 
 **Since 1.159.0** a reciprocal is recip(Words), its row's words joined
 (each_other, one_another), and `one another` is written back as it was.

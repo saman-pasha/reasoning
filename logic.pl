@@ -484,6 +484,9 @@ lg_distinct([U|Us], [U|Ds]) :-
 %% IR2): the utterance is the two sentences' items in order, as a text of
 %% the two is read (lg_text_items/4: a new individual of the second named
 %% apart from one of the first), a question if both are.
+%% AN INTERJECTION (since 1.160.0), intj(M, IR), says no fact: the
+%% utterance is its sentence's (`Oh, that happened eons ago.').
+logic_from_ir(IR, U) :- nonvar(IR), IR = intj(_, B), !, logic_from_ir(B, U).
 logic_from_ir(IR, U) :- nonvar(IR), IR = dash(A, B), !,
     lg_text_items([A, B], [], [], Us),
     findall(I, member(utterance(I, _), Us), Is),
@@ -494,6 +497,7 @@ logic_from_ir(IR0, utterance(Intent, Items)) :-
     catch(( lg_active(IR0, IR1), lg_refl(IR1, IR), lg_utterance(IR, Intent, Items0), lg_exist_kept(Items0) ), lg_no(_), fail),
     maplist(lg_number, Items0, Items).
 
+logic_why(IR, Why) :- nonvar(IR), IR = intj(_, B), !, logic_why(B, Why).
 logic_why(IR, Why) :- nonvar(IR), IR = dash(A, B), !,
     ( logic_why(A, Why) -> true ; logic_why(B, Why) ).
 logic_why(IR0, Why) :-
@@ -596,6 +600,17 @@ lg_active(clause(V, T, P, S, O0, Js0), C) :- \+ ( nonvar(T), T = pass(_) ), lg_p
     lg_active(S, S1), maplist(lg_active, Js2, Js3), maplist(lg_active, Js0, Js),
     ( Js3 == [] -> O = clause(V2, infinitive, pos, pron(3, sg, zero), S1) ; O = clause(V2, infinitive, pos, pron(3, sg, zero), S1, Js3) ),
     ( Js == [] -> C = clause(V, T, P, S1, O) ; C = clause(V, T, P, S1, O, Js) ).
+%% An adposition left after a passive (since 1.160.0), pp(Prep, strand), takes
+%% the subject for its noun phrase, and the active has no object: `The
+%% problem was dealt with.' is past(with(deal(someone), the(problem))).
+%% The agent is an adjunct before it: the adposition `by' itself is none
+%% (`This money had been queerly come by.').
+lg_active(clause(V, pass(T), P, S, O0, Js0), C) :-
+    O0 == none, append(B, [J], Js0), nonvar(J), J = pp(Prep, G), G == strand, !,
+    (   select(J2, B, B2), nonvar(J2), J2 = pp(by, A0) -> true ; A0 = pron(3, sg, zero), B2 = B ),
+    append(B2, [pp(Prep, S)], Js2),
+    lg_active(A0, A), maplist(lg_active, Js2, Js),
+    C = clause(V, T, P, A, none, Js).
 lg_active(clause(V, pass(T), P, S, O0, Js0), C) :- !,
     lg_active(S, S1),
     (   O0 == none -> O = S1
@@ -647,7 +662,8 @@ lg_pass_purpose(J, J).
 
 lg_count_det(D) :-
     memberchk(D, [one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
-                  twenty, thirty, forty, fifty, hundred, thousand, many, much, few, most, both, a_few,
+                  twenty, thirty, forty, fifty, hundred, thousand, million, billion, a_hundred, a_thousand,
+                  a_million, many, much, few, most, both, a_few,
                   too_many, too_much, so_many, so_much, another, more, less, fewer, fewer_and_fewer]), !.
 %% `at least' before a number (since 1.157.0: at_least_three, `at least
 %% three good songs' a(pl(at_least_three(good(song))))).
@@ -1201,6 +1217,10 @@ lg_dep_past(T) :- nonvar(T), T =.. [_, T1], lg_dep_past(T1).
 
 lg_dep_clause(P, T, S, copula(T, pos, S, P)) :- nonvar(P), P = adj(_), !.
 lg_dep_clause(P, T, S, clause(V, T, pos, S, O, Js)) :- nonvar(P), P = ger(V, O, Js), !.
+%% An absolute phrase (since 1.160.0) is its own subject's statement in the
+%% main clause's tense: `Replied offhand, his mind a million miles away.'
+%% past(away(of(mind, he), a(pl(a_million(mile))))).
+lg_dep_clause(P, T, _, copula(T, Pol, S2, Pred)) :- nonvar(P), P = abs(copula(_, Pol, S2, Pred)), !.
 lg_dep_clause(P, _, _, _) :- lg_no(dep(P)).
 
 lg_clause_tense(copula(T, _, _, _), T).
@@ -1358,6 +1378,10 @@ lg_atoms_(copula(_, _, _, _), T, adj(As), Atoms) :- !,
 %% subject: same(Subject, Term), `Leather is the latest vogue.'
 %% same(leather, the(latest(vogue))), `That was not the case.'
 %% is_not(past(same(that, the(case)))).
+%% A question word as the predicate of a question after a verb (since
+%% 1.160.0) is its constant: same(the(knocker), who).
+lg_atoms_(copula(_, _, _, _), T, NP, [pred(same, [T, const(M)])]) :-
+    nonvar(NP), NP = '$const'(M), atom(M), !.
 lg_atoms_(copula(_, _, _, _), T, NP, [pred(same, [T, C])|Ms]) :-
     nonvar(NP), NP = np(_, Num, def, _), memberchk(Num, [sg, pl]), !,
     lg_arg(object, NP, C, _, Ms).
@@ -1443,6 +1467,11 @@ lg_rel_mod_words(A, [A]) :- atom(A), A \== own, \+ lg_count_det(A), catch(typolo
 lg_rel_mod_words(adv(M, A), [M, A]) :- atom(M), atom(A), lg_grade_adverb(M), !.
 lg_rel_mod_words(_, _) :- lg_no(relation(adjective)).
 lg_atoms_(copula(_, _, _, _), T, pp(P, NP), [pred(P, [T, To])|Os]) :- atom(P), !,
+    lg_arg(object, NP, To, _, Os).
+%% A copula's noun phrase of measure before an adverb (since 1.160.0) is
+%% the adverb's predicate of two, as an adposition's: `The town is ten
+%% miles away.' away(the(town), a(pl(ten(mile)))).
+lg_atoms_(copula(_, _, _, _), T, meas(M, NP), [pred(M, [T, To])|Os]) :- atom(M), !,
     lg_arg(object, NP, To, _, Os).
 %% AN ADVERB BEFORE A COPULA'S NOUN PHRASE (since 1.144.0) is round each
 %% atom said of the subject, as a clause's adverb is round its verb's:
@@ -1786,6 +1815,18 @@ lg_ap_atoms([ap(A, Inf)|Xs], T, [pred(A, [fun(to, [F])])|As], Os) :-
     lg_inf_parts(Inf, V2, O2, Js2), !,
     lg_inf_fun(const(someone), V2, O2, Js2, F),
     lg_ap_atoms(Xs, T, As, Os).
+%% A CLAUSE AFTER IT (since 1.160.0): of the subject `it', the adjective
+%% is said of the clause's term, that(Atom), or a question's, whether(Atom),
+%% who(Atom) or what(Atom), as a verb's object is: `It is clear that he
+%% came.' clear(that(past(come(he)))), `It is not known who created this
+%% piece.' is_not(known(who(past(create(who, this(piece)))))).
+lg_ap_atoms([ap(A, X)|Xs], T, [pred(A, [fun(K, [F])])|As], Os) :-
+    T == const(it), atom(A), nonvar(X),
+    (   X = that(C) -> K = that, C3 = C
+    ;   X = q(C2) -> ( lg_q_wh(C2, K0, C3) -> K = K0 ; K = whether, C3 = C2 )
+    ), !,
+    lg_that_fun(C3, F),
+    lg_ap_atoms(Xs, T, As, Os).
 %% AN ADJECTIVE AND ITS INFINITIVE (since 1.96.0): a predicate of two, the
 %% adjective's, of the subject and the infinitive's term, its atom said of
 %% the subject: `She is liable to forget.' liable(she, to(forget(she))).
@@ -1932,6 +1973,9 @@ lg_entity(qp(those, _), ent(_, [], every), []) :- !.
 %% theirs is: `That's cool.' says cool(that), `This may land you in jail.'
 %% may(in(land(this, you), jail)).
 lg_entity(qp(D, thing), ent(const(D), [], const), []) :- memberchk(D, [this, that]), !.
+%% `much' alone (since 1.160.0) is the constant much, as `that' is: `Much
+%% is clear.' clear(much).
+lg_entity(qp(much, thing), ent(const(much), [], const), []) :- !.
 %% NO (since 1.139.0) is `every' and the clause denied: `No significant
 %% difference was found.' says is_not(past(found(A))) :- difference(A),
 %% significant(A), as `Every significant difference was not found.' does;
@@ -2560,9 +2604,12 @@ lg_atom_subject(A, S) :-
     ).
 %% Never round to(Atom), an infinitive's term (since 1.154.0:
 %% easy(to(open(someone, the(door)))) is `It is easy to open the door.',
-%% `easy' an adverb's word too).
+%% `easy' an adverb's word too), nor (since 1.160.0) a question's term
+%% (clear(who(past(take(who, the(key))))) is `It is clear who took the
+%% key.').
 lg_in_atom(A, modified(adv(M), At)) :-
     compound(A), A =.. [N, Inner], lg_adjunct_inner(Inner), \+ Inner = to(_),
+    \+ ( functor(Inner, Q, 1), memberchk(Q, [who, what, whether]) ),
     lg_code_meaning(N, 1, M), lg_adverb_meaning(M),
     ( \+ lg_copula_atom(Inner) -> true ; lg_grade_adverb(M) -> true ; lg_pw_adverb(M) -> true ; lg_adjword_adverb(M, Inner) ), !,
     lg_in_atom(Inner, At).
@@ -3289,6 +3336,18 @@ lg_atom_ir(L, pred(P, [A]), How, IR) :-
 %% needs to be serviced.').
 %% A clause as a verb's object (since 1.144.0): that(Atom), the atom read
 %% back in its tense, as a clause of its own.
+%% An adjective of a clause (since 1.160.0) is `It is A that S.', and of a
+%% question `It is A who S.' (or what, whether).
+lg_atom_ir(L, pred(A, [fun(K, [F])]), How, copula(present, pos, pron(3, sg, n), adj([ap(A, X)]))) :-
+    atom(A), memberchk(K, [that, whether, who, what]), nonvar(F), F = fun(_, _),
+    catch(typology_meaning(L, adjective, A), _, fail), !,
+    lg_that_atom(F, A2),
+    (   memberchk(K, [that, whether]) -> lg_inf_how(How, F, How2) ; How2 = sub(K, wh(K)) ),
+    lg_atom_ir(L, A2, How2, IR1),
+    ( IR1 = clause(V, T, Po, S1, O) -> IR2 = clause(V, T, Po, S1, O, []) ; IR2 = IR1 ),
+    (   K == that -> X = that(IR2)
+    ;   X = q(IR2), ( K == whether -> true ; lg_q_wh(IR2, K, _) )
+    ).
 %% An adjective of an infinitive said by someone (since 1.154.0) is `It is
 %% A to V': dangerous(to(tailgate(someone, a(another(vehicle))))).
 lg_atom_ir(L, pred(A, [fun(to, [F])]), How, copula(present, pos, pron(3, sg, n), adj([ap(A, Inf)]))) :-
@@ -3460,6 +3519,15 @@ lg_fun_first(fun(_, [Y|_]), X) :- ( nonvar(Y), Y = fun(_, _) -> lg_fun_first(Y, 
 %% The same thing (since 1.140.0): same(X, the(T)) is `X is the T.'
 lg_atom_ir(L, pred(same, [A, B]), How, copula(present, pos, S, NP)) :-
     nonvar(B), B = const(C), nonvar(C), C = the(_), !,
+    lg_arg_np(L, How, A, S),
+    lg_arg_np(L, How, B, NP).
+%% And same(X, who) inside who(...) (since 1.160.0): `who X is'.
+lg_atom_ir(L, pred(same, [A, B]), How, copula(present, pos, S, NP)) :-
+    nonvar(How), How = sub(K, _), nonvar(B), B = const(C), C == K, !,
+    lg_arg_np(L, How, A, S),
+    lg_arg_np(L, How, B, NP).
+lg_atom_ir(L, pred(M, [A, B]), How, copula(present, pos, S, meas(M, NP))) :-
+    lg_measure_adverb(M), !,
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, NP).
 lg_atom_ir(L, pred(P, [A, B]), How, IR) :-
@@ -3693,6 +3761,7 @@ lg_const_np(L, _, M, recip(M)) :- atom(M), catch(( ty_reciprocal(L, Ws), atomic_
 lg_const_np(_, _, something, qp(some, thing)).
 lg_const_np(_, _, this, qp(this, thing)).
 lg_const_np(_, _, that, qp(that, thing)).
+lg_const_np(_, _, much, qp(much, thing)).
 lg_const_np(_, _, someone, qp(some, person)).
 lg_const_np(_, _, C, qp(some, K)) :- atom(C), lg_numbered(C, W), memberchk(W-K, [something-thing, someone-person]), !.
 lg_const_np(L, _, the(group(T)), group(A)) :- !,
@@ -4138,9 +4207,12 @@ logic_measure_cases(F, Cases) :-
                    atomic_list_concat([S, C], '\t', Line) ), Cases).
 
 %% A question word as a question's subject (since 1.158.0): the clause with
-%% the word as its subject's constant; or as its object (since 1.159.0).
+%% the word as its subject's constant; or as its object (since 1.159.0);
+%% or as a copula's predicate (since 1.160.0: `I know who the knocker is.'
+%% know(i, who(same(the(knocker), who)))).
 lg_q_wh(clause(V, T, P, S, O, Js), M, clause(V, T, P, '$const'(M), O, Js)) :- nonvar(S), S = wh(M), !.
 lg_q_wh(clause(V, T, P, S, O), M, clause(V, T, P, '$const'(M), O)) :- nonvar(S), S = wh(M), !.
 lg_q_wh(copula(T, P, S, X), M, copula(T, P, '$const'(M), X)) :- nonvar(S), S = wh(M), !.
 lg_q_wh(clause(V, T, P, S, O, Js), M, clause(V, T, P, S, '$const'(M), Js)) :- nonvar(O), O = wh(M), atom(M), !.
 lg_q_wh(clause(V, T, P, S, O), M, clause(V, T, P, S, '$const'(M))) :- nonvar(O), O = wh(M), atom(M), !.
+lg_q_wh(copula(T, P, S, X), M, copula(T, P, S, '$const'(M))) :- nonvar(X), X = wh(M), atom(M), !.

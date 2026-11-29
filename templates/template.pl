@@ -161,7 +161,9 @@ ty_capital_nouns(xx).
 %%                                     a word of a quantifier and a kind
 %%                                     where a noun phrase stands (since
 %%                                     1.63.0): Quantifier some, every,
-%%                                     no, any, this or that, Kind thing
+%%                                     no, any, this, that, those (since
+%%                                     1.146.0) or much (since 1.160.0),
+%%                                     Kind thing
 %%                                     or person (`someone', `nothing',
 %%                                     `todo el mundo', `this' alone), one
 %%                                     word or several; singular, so a
@@ -268,6 +270,14 @@ ty_capital_nouns(xx).
 %%                                     explosion was heard a mile away.')
 %% ty_measure_adverb(xx, Meanings).
 %%   e.g. ty_measure_adverb(english, [ago, ahead, apart, away, earlier, later]).
+
+%%     ty_interjection(L, Meaning, Word)
+%%                                     an interjection, its word first in
+%%                                     a text with a comma after it (since
+%%                                     1.160.0: English oh, `Oh, that
+%%                                     happened eons ago.' intj(oh, IR))
+%% ty_interjection(xx, Meaning, Word).
+%%   e.g. ty_interjection(english, oh, oh).
 
 %%     ty_definite_like(L, Def, As)    the language writes the definiteness
 %%                                     Def as As, and never reads Def
@@ -476,7 +486,11 @@ ty_conjunct_marks(xx).
 %%                                     adjective of several words, its
 %%                                     words joined by _, read as one word
 %%                                     where the words read nothing else,
-%%                                     `He looked for her in vain.')
+%%                                     `He looked for her in vain.'; since
+%%                                     1.160.0 inside: an adverb a copula
+%%                                     of two words is written with
+%%                                     between them, `She will never be
+%%                                     late.', a list)
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
 
@@ -495,7 +509,10 @@ ty_conjunct_marks(xx).
 %%                                     `all day', `every year'; since
 %%                                     1.159.0 measure: a noun of distance
 %%                                     or of time a ty_measure_adverb/2 row
-%%                                     may follow, `a mile away')
+%%                                     may follow, `a mile away'; since
+%%                                     1.160.0 not_bare: a noun read with
+%%                                     a determiner alone, its word an
+%%                                     adverb's too, `the here and now')
 %% ty_noun_list(xx, Kind, Base).
 %%   e.g. ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, bid, campaign, chance, compulsion, ...]).
 

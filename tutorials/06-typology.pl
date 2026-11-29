@@ -214,6 +214,7 @@ main :-
     said_twice_and_denied,
     fought_and_asked,
     asked_and_measured,
+    known_and_inside,
     format("~ndone~n", []).
 
 
@@ -2044,6 +2045,35 @@ asked_and_measured :-
     must('a measure before away', J4, meas(away, np(mile, sg, indef, []))),
     typology_write(english, clause(love, imperative, pos, pron(2, sg, _), recip(one_another)), W5),
     must('a reciprocal keeps its words', W5, 'Love one another.').
+
+%% 125. A COPULA'S QUESTION WORD, A CLAUSE AFTER IT IS ADJ, AN ADVERB INSIDE
+%% A COPULA, A STRANDED ADPOSITION, AN INTERJECTION (1.160.0). A copula's
+%% question word may be its predicate, wh(Word) (`I know who the knocker
+%% is.'). After `it is ADJ' a clause is the adjective's, ap(A, that(C)) or
+%% ap(A, q(C)) (`It is not known who created this piece.'). An adverb of
+%% ty_adjective_list(L, inside, Base) between the two words of a copula is
+%% the predicate's (`She will never be late.'). An adposition left after a
+%% passive is pp(Prep, strand) (`The problem was dealt with.'). A word of
+%% ty_interjection(L, Meaning, Word) and a comma before a sentence is
+%% intj(Meaning, IR).
+known_and_inside :-
+    typology_load(english),
+    once(typology_read(english, 'I know who the knocker is.', IR1)),
+    IR1 = clause(_, _, _, _, O1),
+    must('a copula\'s question word', O1, q(copula(present, pos, np(knocker, sg, def, []), wh(who)))),
+    once(typology_read(english, 'It is not known who created this piece.', IR2)),
+    IR2 = copula(_, neg, _, adj([ap(A2, q(_))])),
+    must('a clause after it is ADJ', A2, known),
+    once(typology_read(english, 'She will never be late.', IR3)),
+    must('an adverb inside a copula', IR3, copula(future, pos, pron(3, sg, f), adj([adv(never, late)]))),
+    typology_write(english, IR3, W3),
+    must('and written inside it', W3, 'She will never be late.'),
+    once(typology_read(english, 'The problem was dealt with.', IR4)),
+    IR4 = clause(_, _, _, _, _, [J4]),
+    must('a stranded adposition', J4, pp(with, strand)),
+    once(typology_read(english, 'Oh, that happened eons ago.', IR5)),
+    IR5 = intj(M5, _),
+    must('an interjection', M5, oh).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

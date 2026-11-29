@@ -143,6 +143,8 @@ ty_noun(english, other, none, person, other, others).
 %% `sales' a noun of its own (since 1.159.0), WordNet's lemma, its plural
 %% the same word: the noun before a noun of `the sales tax', `a sales
 %% manager', which the import's list leaves out as the plural of `sale'.
+%% Since 1.160.0 the plural of `sale' is read first where both may stand
+%% (`He made two sales.' np(sale, pl, two, [])).
 ty_noun(english, sales, none, inanimate, sales, sales).
 
 %% The words of grammar, which typology_import(english) never takes from
@@ -536,6 +538,14 @@ ty_article(english, forty, any, pl, forty).
 ty_article(english, fifty, any, pl, fifty).
 ty_article(english, hundred, any, pl, hundred).
 ty_article(english, thousand, any, pl, thousand).
+%% `million' and `billion', and `a' before a hundred, a thousand or a
+%% million, an article of two words (since 1.160.0: `He knows a million
+%% gags.' np(gag, pl, a_million, [])).
+ty_article(english, million, any, pl, million).
+ty_article(english, billion, any, pl, billion).
+ty_article(english, a_hundred, any, pl, 'a hundred').
+ty_article(english, a_thousand, any, pl, 'a thousand').
+ty_article(english, a_million, any, pl, 'a million').
 ty_article(english, many, any, pl, many).
 ty_article(english, few, any, pl, few).
 %% `a few' before a plural (since 1.146.0: `He made a few remarks.'
@@ -598,6 +608,9 @@ ty_quantifier_pronoun(english, any, person, [anyone]).
 ty_quantifier_pronoun(english, any, person, [anybody]).
 ty_quantifier_pronoun(english, this, thing, [this]).
 ty_quantifier_pronoun(english, that, thing, [that]).
+%% `much' alone (since 1.160.0: `Much that was dark is now quite clear to
+%% me.').
+ty_quantifier_pronoun(english, much, thing, [much]).
 %% `those' the people a relative clause describes (since 1.146.0: `He
 %% forgave those who had harmed him.'), plural, and only as a relative
 %% clause's head.
@@ -949,7 +962,14 @@ ty_adjective_list(english, last, [very]).
 %% row of a word that is an adjective's (`small' is no adverb).
 ty_adjective_list(english, adverb, every_adverb).
 ty_adjective_list(english, phrase_adverb, phrase_adverb).
+%% Phrase adverbs WordNet has none of (since 1.160.0: `He hardly ever goes
+%% fishing.'), a list.
+ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever]).
 ty_adjective_list(english, phrase_adjective, phrase_adjective).
+%% The adverbs a copula of two words is written with between its words
+%% (since 1.160.0: `She will never be late.', `He has always been a
+%% friend.'); any adverb is read there.
+ty_adjective_list(english, inside, [always, ever, never, often, seldom, rarely, sometimes, usually, generally, normally, still, already, also, just, probably, certainly, surely, really, hardly, scarcely, merely, simply, even, actually, definitely]).
 %% The nouns an infinitive may follow, its subject the one the noun's act
 %% is of (since 1.96.0: `a bid to gain attention', `the right to vote');
 %% after them an infinitive is the noun's, never one of purpose. WordNet
@@ -1025,6 +1045,11 @@ ty_adposition(english, astride, [astride]).
 %% an operator's.
 ty_adposition(english, as, [as]).
 ty_adposition(english, until, [until]).
+%% `since' and `ever since' before a noun phrase (since 1.160.0: `Women
+%% have been blamed ever since the Fall.'); before a clause `since' is
+%% the subordinator.
+ty_adposition(english, since, [since]).
+ty_adposition(english, ever_since, [ever, since]).
 ty_adposition(english, despite, [despite]).
 ty_adposition(english, down, [down]).
 ty_adposition(english, off, [off]).
@@ -1078,9 +1103,16 @@ ty_reciprocal(english, [one, another]).
 %% The adverbs a noun phrase of measure stands before (since 1.159.0): `a
 %% mile away', `three nights later', `eons ago'.
 ty_measure_adverb(english, [ago, ahead, apart, away, earlier, later]).
+%% Interjections (since 1.160.0), first in a text and a comma after them.
+ty_interjection(english, oh, oh).
+ty_interjection(english, ah, ah).
+ty_interjection(english, alas, alas).
 %% The nouns of distance and of time, beside the time list, a noun phrase of
 %% which may stand before one (since 1.159.0).
 ty_noun_list(english, measure, [age, block, eon, foot, inch, kilometer, kilometre, length, meter, metre, mile, pace, step, while, yard]).
+%% A noun read with a determiner alone, its word an adverb's too (since
+%% 1.160.0: `Things are right now.' is no noun phrase `right now').
+ty_noun_list(english, not_bare, [now]).
 ty_adverb(english, quickly, quickly).
 ty_adverb(english, slowly, slowly).
 ty_adverb(english, today, today).

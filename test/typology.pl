@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3473,6 +3473,43 @@ asked_and_measured :-
     ( once(typology_read(english, 'A human being.', R5)) -> true ; R5 = none ),
     check('being after an article stays a noun', R5, phrase(np(being, sg, indef, [human]))).
 
+%% 1.160.0: a copula's question word as its predicate, a clause after `it
+%% is ADJ', an adverb inside a copula of two words, a phrase adverb, an
+%% adposition left after a passive, an interjection, a measure as a
+%% copula's predicate, an absolute phrase, `much' alone, `since', sales.
+known_and_inside :-
+    section('who the knocker is, it is not known who, will never be, hardly ever, dealt with, oh, a million miles away, much, since, sales'),
+    forall(member(T-Want-Back, [
+               'I know who the knocker is.'-clause(know, present, pos, pron(1, sg, _), q(copula(present, pos, np(knocker, sg, def, []), wh(who))))-same,
+               'It is not known who created this piece.'-copula(present, neg, pron(3, sg, n), adj([ap(known, q(clause(create, past, pos, wh(who), np(piece, sg, this, []), [])))]))-same,
+               'It is clear that he came.'-copula(present, pos, pron(3, sg, n), adj([ap(clear, that(clause(come, past, pos, pron(3, sg, m), none, [])))]))-same,
+               'She will never be late.'-copula(future, pos, pron(3, sg, f), adj([adv(never, late)]))-same,
+               'He has always been a friend.'-copula(perfect, pos, pron(3, sg, m), adv(always, np(friend, sg, indef, [])))-same,
+               'He hardly ever goes fishing.'-clause(go, present, pos, pron(3, sg, m), np(fishing, sg, mass, []), [adv(hardly_ever)])-'He goes fishing hardly ever.',
+               'The problem was dealt with.'-clause(deal, pass(past), pos, np(problem, sg, def, []), none, [pp(with, strand)])-same,
+               'Oh, that happened eons ago.'-intj(oh, clause(happen, past, pos, qp(that, thing), none, [meas(ago, np(eon, pl, indef, []))]))-same,
+               'His mind was a million miles away.'-copula(past, pos, of(pron(3, sg, m), np(mind, sg, def, [])), meas(away, np(mile, pl, a_million, [])))-same,
+               'Replied offhand, his mind a million miles away.'-dep(abs(copula(present, pos, of(pron(3, sg, m), np(mind, sg, def, [])), meas(away, np(mile, pl, a_million, [])))), clause(reply, past, pos, pron(3, sg, zero), none, [adv(offhand)]))-same,
+               'Much is clear.'-copula(present, pos, qp(much, thing), adj([clear]))-same,
+               'He has lived here since the war.'-clause(live, perfect, pos, pron(3, sg, m), none, [adv(here), pp(since, np(war, sg, def, []))])-same,
+               'He made two sales.'-clause(make, past, pos, pron(3, sg, m), np(sale, pl, two, []))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'Impossibility should never be confused with improbability.', R2)) -> true ; R2 = none ),
+    check('an adverb inside a passive stays the passive\'s', R2, clause(confuse, pass(modal(should)), pos, np(impossibility, sg, mass, []), none, [adv(never), pp(with, np(improbability, sg, mass, []))])),
+    ( once(typology_read(english, 'He tried to wait until the end.', R3)) -> true ; R3 = none ),
+    check('an adposition after an infinitive stays its adjunct', R3, clause(try, past, pos, pron(3, sg, m), inf(wait, none, [pp(until, np(end, sg, def, []))]))),
+    ( once(typology_read(english, 'Ah, the boy sees the dog.', R4)) -> true ; R4 = none ),
+    check('an interjection before a sentence that reads', R4, intj(ah, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, [])))),
+    ( once(typology_read(italian, 'Il ragazzo vede il cane.', R5)) -> true ; R5 = none ),
+    check('Italian keeps its plain reading', R5, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
+
 %% 1.157.0: an adverb whose word is an adjective's before a copula's
 %% adjectives, a word said twice around `and', a copula denied with
 %% adjectives of `but', `to' before a verb's noun after `it', not X but Y
@@ -4229,8 +4266,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7004 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 004 sentences read at 1.159.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7021 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 021 sentences read at 1.160.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

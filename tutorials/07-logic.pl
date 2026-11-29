@@ -121,6 +121,7 @@ main :-
     or_and_denied,
     fought_at_level2,
     asked_at_level2,
+    known_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1270,6 +1271,27 @@ asked_at_level2 :-
     must('a measure before away', C3, 'mile(a(mile)).\naway(live(he), a(mile)).\n'),
     logic_translate(cocolog, english, C3, E3),
     must('and back', E3, 'He lives a mile away.').
+
+%% 92. A COPULA'S QUESTION WORD, A CLAUSE AFTER IT IS ADJ, A STRANDED
+%% ADPOSITION (1.160.0). A copula's question word is the constant
+%% same/2 says its subject is (who(same(the(knocker), who))); a clause
+%% after `it is ADJ' is the adjective's term (clear(that(...)),
+%% is_not(known(who(...)))); an adposition left after a passive takes the
+%% subject for its noun phrase, and the way back is the active.
+known_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'I know who the knocker is.', C1),
+    must('a copula\'s question word', C1, 'know(i, who(same(the(knocker), who))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'I know who the knocker is.'),
+    logic_translate(english, cocolog, 'It is clear who took the key.', C2),
+    must('a clause after it is ADJ', C2, 'clear(who(past(take(who, the(key))))).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'It is clear who took the key.'),
+    logic_translate(english, cocolog, 'The problem was dealt with.', C3),
+    must('a stranded adposition', C3, 'past(with(deal(someone), the(problem))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back, the active', E3, 'Someone dealt with the problem.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
