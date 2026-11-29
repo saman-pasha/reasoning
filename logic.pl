@@ -774,6 +774,15 @@ lg_phrase(and(Xs), Items) :- !, lg_phrases(Xs, Items).
 %% prolix manuscript.'
 lg_phrase(ger(V, O, Js), Items) :- !,
     lg_statement(clause(V, prog(present), pos, pron(3, sg, zero), O, Js), Items).
+%% AN INFINITIVE ALONE (since 1.158.0) is the fact to(Atom), its atom said
+%% of someone as an infinitive's is, an indefinite noun phrase in it a
+%% term and no fact: `To face a problem squarely.' is
+%% to(squarely(face(someone, a(problem)))), back into English the
+%% infinitive alone.
+lg_phrase(Inf, [fact(pred(to, [F]))]) :-
+    nonvar(Inf), ( Inf = inf(_, _) ; Inf = inf(_, _, _) ), !,
+    lg_inf_parts(Inf, V, O, Js),
+    lg_inf_fun(const(someone), V, O, Js, F).
 %% AN ADPOSITION PHRASE ALONE (since 1.104.0) is said of something, as a
 %% copula's adposition phrase is of its subject: `In direct sunlight.' is
 %% in(something, direct(sunlight)), `With dry eyes.' eye(a(pl(dry(eye)))),
@@ -1551,6 +1560,15 @@ lg_atoms_(_, T, verb(V, Inf), [pred(V, [T, fun(to, [F])])]) :-
 lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(that, [F])])]) :-
     nonvar(C), C = that(C2), !,
     lg_that_fun(C2, F).
+%% A QUESTION AS A VERB'S OBJECT (since 1.158.0) is a term too: whether(Atom)
+%% of a yes or no question (`I wonder whether he came.' wonder(i,
+%% whether(past(come(he))))), and who(Atom) or what(Atom) of a question
+%% word, the word its atom's subject (`He wondered who had made the
+%% booking.' past(wonder(he, who(pluperfect(make(who, the(booking))))))).
+lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(K, [F])])]) :-
+    nonvar(C), C = q(C2), !,
+    (   lg_q_wh(C2, K0, C3) -> K = K0 ; K = whether, C3 = C2 ),
+    lg_that_fun(C3, F).
 %% AN OBJECT AND ITS INFINITIVE (since 1.96.0): the infinitive's atom said
 %% of the object's term, `Pressure causes plantar warts to develop a
 %% painful callus.' cause(pressure, to(develop(a(pl(plantar(wart))),
@@ -1927,6 +1945,9 @@ lg_entity(of(P, NP), E, Ms) :- !, lg_possessed(P, NP, E, Ms).
 %% past(pay(he, all(of(pl(bill), he)))).
 lg_entity(such(_), _, _) :- !, lg_no(determiner(such)).
 lg_entity(refl(_), _, _) :- !, lg_no(pronoun(reflexive)).
+%% A RECIPROCAL (since 1.158.0) is the constant each_other: `They fought
+%% each other.' is past(fight(they, each_other)).
+lg_entity(recip, ent(const(each_other), [], const), []) :- !.
 %% AN EMPHATIC REFLEXIVE (since 1.127.0) is its noun phrase's entity: `The
 %% law itself was unclear.' says unclear(the(law)).
 lg_entity(emph(NP, _), E, Ms) :- !, lg_entity(NP, E, Ms).
@@ -2710,6 +2731,8 @@ lg_in_term(to(X), fun(to, [F])) :- compound(X), !, lg_in_atom_term(X, F).
 %% subject's constant, told apart from a demonstrative's term
 %% (that(exchange)).
 lg_in_term(that(X), fun(that, [F])) :- compound(X), lg_that_shaped(X), !, lg_in_that_term(X, F).
+%% A question's term (since 1.158.0): whether(Atom), who(Atom), what(Atom).
+lg_in_term(Q, fun(K, [F])) :- compound(Q), Q =.. [K, X], memberchk(K, [whether, who, what]), compound(X), lg_that_shaped(X), !, lg_in_that_term(X, F).
 lg_in_term(T, const(T)) :- lg_const_term(T), !.
 lg_in_term(N, num(N)) :- number(N), !.
 lg_in_term(S, str(S)) :- string(S), !.
@@ -3029,6 +3052,12 @@ lg_group_ir(L, [query(and([A|Cs]))], question(IR)) :-
     lg_core(A, pred(_, _)),
     lg_var_map(L, Cs, Map), Map \== [],
     lg_atom_ir(L, A, vmap(Map, wh), IR).
+%% An infinitive alone (since 1.158.0): to(Atom), its atom of someone.
+lg_group_ir(L, [fact(pred(to, [F]))], phrase(Inf)) :-
+    nonvar(F), F = fun(_, _),
+    lg_inf_ir(L, every, F, V2, S2, O2, Js2),
+    ( S2 == pron(3, sg, zero) -> true ; S2 == qp(some, person) ), !,
+    ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
 %% A denied fact of a variable (since 1.139.0) is `nobody' or `nothing'
 %% (`No one can live forever.' is_not(can(forever(live(A))))).
 lg_group_ir(L, [fact(not(A))], IR) :- lg_has_var(A), lg_atom_ir(L, A, no, IR).
@@ -3253,6 +3282,18 @@ lg_atom_ir(L, pred(A, [fun(to, [F])]), How, copula(present, pos, pron(3, sg, n),
     lg_inf_ir(L, How, F, V2, S2, O2, Js2),
     ( S2 == pron(3, sg, zero) -> true ; S2 == qp(some, person) ), !,
     ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
+%% A question as a verb's object (since 1.158.0): whether(Atom) a yes or no
+%% question, who(Atom) and what(Atom) the question word its subject.
+lg_atom_ir(L, pred(P, [A, fun(K, [F])]), How, clause(P, present, pos, S, q(IR2))) :-
+    memberchk(K, [whether, who, what]),
+    nonvar(F), F = fun(_, _),
+    catch(typology_meaning(L, verb, P), _, fail), !,
+    lg_arg_np(L, How, A, S),
+    lg_that_atom(F, A2),
+    (   K == whether -> lg_inf_how(How, F, How2) ; How2 = sub(K, wh(K)) ),
+    lg_atom_ir(L, A2, How2, IR1),
+    ( IR1 = clause(V, T, Po, S1, O) -> IR2 = clause(V, T, Po, S1, O, []) ; IR2 = IR1 ),
+    (   K == whether -> true ; lg_q_wh(IR2, K, _) ).
 lg_atom_ir(L, pred(P, [A, fun(that, [F])]), How, clause(P, present, pos, S, that(IR2))) :-
     nonvar(F), F = fun(_, _),
     catch(typology_meaning(L, verb, P), _, fail), !,
@@ -3632,6 +3673,7 @@ lg_fun_shape(fun(F, As), T) :- maplist(lg_fun_shape, As, Xs), T =.. [F|Xs].
 %% name no row has.
 lg_const_np(_, Cs, C, NP) :- member(sub(C1, NP0), Cs), C1 == C, !, NP = NP0.
 lg_const_np(_, _, C, P) :- atom(C), lg_pron_np(C, P).
+lg_const_np(_, _, each_other, recip) :- !.
 lg_const_np(_, _, something, qp(some, thing)).
 lg_const_np(_, _, this, qp(this, thing)).
 lg_const_np(_, _, that, qp(that, thing)).
@@ -4077,3 +4119,9 @@ logic_measure_cases(F, Cases) :-
     atomic_list_concat(Lines, '\n', Text),
     findall(S-C, ( member(Line, Lines), Line \== '', \+ sub_atom(Line, 0, 1, _, '#'),
                    atomic_list_concat([S, C], '\t', Line) ), Cases).
+
+%% A question word as a question's subject (since 1.158.0): the clause with
+%% the word as its subject's constant.
+lg_q_wh(clause(V, T, P, S, O, Js), M, clause(V, T, P, '$const'(M), O, Js)) :- nonvar(S), S = wh(M), !.
+lg_q_wh(clause(V, T, P, S, O), M, clause(V, T, P, '$const'(M), O)) :- nonvar(S), S = wh(M), !.
+lg_q_wh(copula(T, P, S, X), M, copula(T, P, '$const'(M), X)) :- nonvar(S), S = wh(M), !.

@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 801),
-    ( R >= 790 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 790 right', VR, ok),
-    ( K >= 789 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 789 kept', VK, ok).
+    check('the second measure: its sentences', N, 811),
+    ( R >= 800 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 800 right', VR, ok),
+    ( K >= 799 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 799 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1425,6 +1425,27 @@ phrases_at_level2 :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back1) )).
 
+%% 1.158.0: a reciprocal, the copula's gerund, a question as a verb's
+%% object, an infinitive alone.
+fought_at_level2 :-
+    section('a reciprocal, the copula\'s gerund, a question as an object, an infinitive alone'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'The tribesmen fought each other.'-'past(fight(the(pl(tribesman)), each_other)).\n'-same,
+               'They grappled with each other.'-'past(with(grapple(they), each_other)).\n'-same,
+               'He left without being angry.'-'past(without(leave(he), ing(angry(someone)))).\n'-same,
+               'He denied being a teacher.'-'past(deny(he, ing(teacher(someone)))).\n'-same,
+               'He wondered who had made the booking.'-'past(wonder(he, who(pluperfect(make(who, the(booking)))))).\n'-same,
+               'I wonder whether he came.'-'wonder(i, whether(past(come(he)))).\n'-same,
+               'To face a problem squarely.'-'to(squarely(face(someone, a(problem)))).\n'-same,
+               'Bone the turkey before roasting it.'-'imperative(before(bone(you, the(turkey)), ing(roast(someone, it)))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )).
+
 %% 1.157.0: or, not X but Y where a noun phrase stands, a cleft of not X
 %% but Y, an adverb whose word is an adjective's, at least.
 or_and_denied :-
@@ -1578,7 +1599,7 @@ chance_nouns :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back1) )),
     ( logic_translate(english, cocolog, 'The two sofas face each other.', C2) -> true ; C2 = none ),
-    check('a reciprocal has no form yet', C2, none).
+    check('a reciprocal is the constant each_other (since 1.158.0)', C2, 'face(the(pl(two(sofa))), each_other).\n').
 
 copula_tails :-
     section('a copula noun phrase with an adposition phrase, a gerund noun, a particle verb passive'),
@@ -1799,7 +1820,7 @@ unsaid_copula :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back) )),
     ( logic_translate(english, cocolog, 'To face a problem squarely.', C2) -> true ; C2 = none ),
-    check('an infinitive alone: none yet', C2, none).
+    check('an infinitive alone is the fact to(Atom) (since 1.158.0)', C2, 'to(squarely(face(someone, a(problem)))).\n').
 
 %% 1.131.0: an adjective's word that grades one, most, only before a
 %% definite noun phrase.

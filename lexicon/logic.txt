@@ -849,3 +849,14 @@ He has at least two cars.	car(a(pl(at_least_two(car)))). at_least_two(a(pl(at_le
 It is a mistake to shout.	mistake(to(shout(someone))).
 Fewer and fewer people came.	person(a(pl(fewer_and_fewer(person)))). fewer_and_fewer(a(pl(fewer_and_fewer(person)))). past(come(a(pl(fewer_and_fewer(person))))).
 First he was angry, then he was calm.	past(first(angry(he))). past(then(calm(he))).
+# a reciprocal; the copula's gerund; a command's gerund; a question as a verb's object; an infinitive alone; 's before been (1.158.0)
+They helped each other.	past(help(they, each_other)).
+The boys talked to each other.	past(to(talk(the(pl(boy))), each_other)).
+He denied being a thief.	past(deny(he, ing(thief(someone)))).
+They admitted to being tired.	past(to(admit(they), ing(tired(someone)))).
+Peel the apple before eating it.	imperative(before(peel(you, the(apple)), ing(eat(someone, it)))).
+She wondered who had taken the key.	past(wonder(she, who(pluperfect(take(who, the(key)))))).
+He asked whether the door was open.	past(ask(he, whether(past(open(the(door)))))).
+I know who won the race.	know(i, who(past(win(who, the(race))))).
+To win the game.	to(win(someone, the(game))).
+She's been busy for days.	day(a(pl(day))). perfect(for(busy(she), a(pl(day)))).

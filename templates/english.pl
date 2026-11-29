@@ -805,6 +805,12 @@ ty_copula(english, any, infinitive, sg, pos, [to, be]).
 ty_copula(english, any, infinitive, pl, pos, [to, be]).
 ty_copula(english, any, infinitive, sg, neg, [not, to, be]).
 ty_copula(english, any, infinitive, pl, neg, [not, to, be]).
+%% The copula's gerund (since 1.158.0), read and written only inside a
+%% gerund (ty_gerund//4): `without being rude', `denied being an egghead'.
+ty_copula(english, any, gerund, sg, pos, [being]).
+ty_copula(english, any, gerund, pl, pos, [being]).
+ty_copula(english, any, gerund, sg, neg, [not, being]).
+ty_copula(english, any, gerund, pl, neg, [not, being]).
 
 %% Prepositions before their noun phrase; the adjuncts at the clause's end.
 ty_order(english, pp, [p, x]).
@@ -898,6 +904,12 @@ ty_verb_list(english, linking, [appear, become, feel, get, go, grow, look, prove
 ty_verb_list(english, clause, vthat).
 ty_verb_list(english, clause, [insist, mean]).
 ty_clause_mark(english, [that]).
+%% A question as a verb's object (since 1.158.0): a question word its
+%% clause's subject (`He wondered who had made the booking.'), or
+%% `whether' before a yes or no question (`I wonder whether he
+%% came.'), after a verb of this list.
+ty_verb_list(english, question, [ask, check, consider, decide, discover, doubt, explain, forget, guess, know, learn, notice, remember, see, show, tell, understand, wonder]).
+ty_question_clause_mark(english, [whether]).
 ty_verb_list(english, two_objects, [allow, ask, assign, award, bring, buy, cook, cost, deny, do, earn, envy, feed, fetch, forgive, get, give, grant, guarantee, hand, issue, lend, loan, mail, offer, owe, pass, pay, pour, promise, read, refuse, sell, send, serve, show, sing, spare, teach, tell, throw, toss, win, wish, write]).
 ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, dub, dye, elect, feel, find, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
 %% The adjectives an infinitive may follow, its subject the adjective's own
@@ -1008,6 +1020,9 @@ ty_adposition(english, despite, [despite]).
 ty_adposition(english, down, [down]).
 ty_adposition(english, off, [off]).
 ty_adposition(english, except, [except]).
+%% `except for' (since 1.158.0: `Cars identical except for their license
+%% plates.').
+ty_adposition(english, except_for, [except, for]).
 ty_adposition(english, out_of, [out, of]).
 ty_adposition(english, instead_of, [instead, of]).
 %% Adpositions of several words (since 1.138.0): `He left because of the
@@ -1045,9 +1060,10 @@ ty_irregular_comparative(english, far, farther).
 %% `as' before an adjective whose phrase of `as' says what it is equal to
 %% (since 1.145.0: `Her face was as hard as stone.').
 ty_equative(english, [as], as).
-%% The reciprocal pronouns, which no text reads yet (since 1.147.0: a
-%% text that holds one is none, where `each other' would read as a noun
-%% phrase of `each' and the noun `other').
+%% The reciprocal pronouns (since 1.147.0), read where an object stands
+%% since 1.158.0 (`The tribesmen fought each other.'); a text that holds
+%% one is read only as one, where `each other' would read as a noun phrase
+%% of `each' and the noun `other' too.
 ty_reciprocal(english, [each, other]).
 ty_reciprocal(english, [one, another]).
 ty_adverb(english, quickly, quickly).

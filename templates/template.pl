@@ -434,6 +434,14 @@ ty_conjunct_marks(xx).
 %% ty_clause_mark(xx, Words).
 %%   e.g. ty_clause_mark(english, [that]).
 
+%%     ty_question_clause_mark(L, Words) the words before a yes or no
+%%                                     question that is a verb's object
+%%                                     (since 1.158.0: English [whether],
+%%                                     [if], `I wonder whether he came.'),
+%%                                     the first row's written
+%% ty_question_clause_mark(xx, Words).
+%%   e.g. ty_question_clause_mark(english, [whether]).
+
 %%     ty_adjective_list(L, Kind, Base)
 %%                                     the adjectives of lexicon/Base.txt,
 %%                                     or of the list Base, are of Kind

@@ -212,6 +212,7 @@ main :-
     phrases_and_tails,
     joined_and_said,
     said_twice_and_denied,
+    fought_and_asked,
     format("~ndone~n", []).
 
 
@@ -1713,8 +1714,9 @@ adverbs_and_articles :-
 %% is a noun after an article for that read alone (`A deep gash.'); a noun
 %% phrase of time may stand first (`This time he succeeded.'); a
 %% quantifier pronoun takes adjectives after it, the relative clause of a
-%% copula they would say; a ty_reciprocal/2 row's words are not read yet,
-%% so a text that holds them is none.
+%% copula they would say; a ty_reciprocal/2 row's words are read as one
+%% reciprocal since 1.158.0 (through 1.157.0 a text that held them was
+%% none).
 chance_nouns :-
     typology_load(english),
     once(typology_read(english, 'A deep gash.', IR1)),
@@ -1725,8 +1727,9 @@ chance_nouns :-
     once(typology_read(english, 'He saw something strange.', IR3)),
     must('something with an adjective', IR3,
          clause(see, past, pos, pron(3, sg, m), rel(qp(some, thing), copula(present, pos, gap, adj([strange]))))),
-    ( typology_read(english, 'The two sofas face each other.', _) -> R4 = read ; R4 = none ),
-    must('a reciprocal is not read yet', R4, none).
+    once(typology_read(english, 'The two sofas face each other.', IR4)),
+    IR4 = clause(_, _, _, _, O4),
+    must('a reciprocal, read since 1.158.0', O4, recip).
 
 %% 113. A PARTICLE AFTER ITS OBJECT, A PARTICLE VERB'S CHANCE, AN ADJECTIVE
 %% BEFORE A NAME, EVEN AND MORE THAN (1.148.0). A phrasal verb's object may
@@ -1989,6 +1992,29 @@ said_twice_and_denied :-
     once(typology_read(english, 'A successful musical must have at least three good songs.', IR4)),
     IR4 = clause(_, _, _, _, np(_, _, D4, _)),
     must('at least', D4, at_least_three).
+
+%% 123. A RECIPROCAL, THE COPULA'S GERUND, A QUESTION AS A VERB'S OBJECT
+%% (1.158.0). `each other' stands where an object or an adposition's noun
+%% phrase stands, recip, its clause's subject plural (`The tribesmen fought
+%% each other.'). The copula has a gerund, ger(be, Predicate, []), where a
+%% gerund stands (`He left without being angry.'). After a verb of the
+%% question list, a statement whose subject is a question word, or `whether'
+%% and a statement, is a question, q(Clause) (`He wondered who had made the
+%% booking.', `I wonder whether he came.').
+fought_and_asked :-
+    typology_load(english),
+    once(typology_read(english, 'The tribesmen fought each other.', IR1)),
+    IR1 = clause(_, _, _, _, O1),
+    must('a reciprocal', O1, recip),
+    once(typology_read(english, 'He left without being angry.', IR2)),
+    IR2 = clause(_, _, _, _, _, [pp(_, G2)]),
+    must('the copula\'s gerund', G2, ger(be, adj([angry]), [])),
+    once(typology_read(english, 'He wondered who had made the booking.', IR3)),
+    IR3 = clause(_, _, _, _, q(clause(V3, _, _, S3, _, _))),
+    must('a question word as the subject', V3-S3, make-wh(who)),
+    once(typology_read(english, 'I wonder whether he came.', IR4)),
+    IR4 = clause(_, _, _, _, q(clause(V4, _, _, S4, _, _))),
+    must('a yes or no question', V4-S4, come-pron(3, sg, m)).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

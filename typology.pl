@@ -144,6 +144,11 @@
 %%                                     English [that], `He claimed that the
 %%                                     evidence was a plant.'), which
 %%                                     reading may find left out
+%%     ty_question_clause_mark(L, Words) the words before a yes or no
+%%                                     question that is a verb's object
+%%                                     (since 1.158.0: English [whether],
+%%                                     [if], `I wonder whether he came.'),
+%%                                     the first row's written
 %%     ty_adjective_list(L, Kind, Base)
 %%                                     the adjectives of lexicon/Base.txt,
 %%                                     or of the list Base, are of Kind
@@ -1025,7 +1030,7 @@
            ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
            ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
            ty_possessive_pronoun/4, ty_possessive_clitic/1, ty_pronoun/4,
-           ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
+           ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_question_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
            ty_answer_echo/3, ty_kind/2, ty_adjective_before/2, ty_pronoun_gender/2,
            ty_inversion/3, ty_wh_tonic/3,
            ty_tense_form/5, ty_participle/3, ty_participle_like/3, ty_existential/2,
@@ -1051,7 +1056,7 @@
                  ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
                  ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
                  ty_possessive_pronoun/4, ty_possessive_clitic/1, ty_pronoun/4,
-                 ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
+                 ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_question_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
                  ty_answer_echo/3, ty_adjective_before/2, ty_pronoun_gender/2,
                  ty_inversion/3, ty_wh_tonic/3,
                  ty_tense_form/5, ty_participle/3, ty_participle_like/3,
@@ -1353,7 +1358,7 @@ ty_template_group('the orders of the levels', [ty_order]).
 ty_template_group('words', [ty_noun_class, ty_class_when, ty_noun_in, ty_noun, ty_adjective, ty_adjective_before, ty_article, ty_adposition,
                             ty_adverb, ty_capital, ty_capital_nouns, ty_name, ty_quantifier_pronoun, ty_predeterminer, ty_floating, ty_partitive, ty_adjective_group, ty_hyphen_word, ty_comparative, ty_irregular_comparative, ty_equative, ty_reciprocal, ty_definite_like, ty_subordinator, ty_subordinate_first, ty_subordinate_comma, ty_and, ty_conjunction, ty_serial_comma,
                             ty_conjunct_marks, ty_clause_comma, ty_comma, ty_sense, ty_closed]).
-ty_template_group('verbs and tenses', [ty_conjugation, ty_verb_in, ty_irregular_verb, ty_verb, ty_verb_list, ty_clause_mark, ty_adjective_list, ty_noun_list, ty_purpose_mark, ty_purpose_bare, ty_adverb_inside, ty_infinitive_after, ty_phrasal, ty_tense_form, ty_tense_like, ty_participle,
+ty_template_group('verbs and tenses', [ty_conjugation, ty_verb_in, ty_irregular_verb, ty_verb, ty_verb_list, ty_clause_mark, ty_question_clause_mark, ty_adjective_list, ty_noun_list, ty_purpose_mark, ty_purpose_bare, ty_adverb_inside, ty_infinitive_after, ty_phrasal, ty_tense_form, ty_tense_like, ty_participle,
                                        ty_participle_like, ty_participle_ending, ty_participle_agrees,
                                        ty_verb_class, ty_class_tense_form, ty_verb_person, ty_copula, ty_existential,
                                        ty_split_place, ty_verb_last]).
@@ -1514,6 +1519,7 @@ ty_row_shape('ty_inversion(L, Join, VowelJoin).').
 ty_row_shape('ty_wh_tonic(L, Meaning, Words).').
 ty_row_shape('ty_verb_list(L, Kind, Base).').
 ty_row_shape('ty_clause_mark(L, Words).').
+ty_row_shape('ty_question_clause_mark(L, Words).').
 ty_row_shape('ty_adjective_list(L, Kind, Base).').
 ty_row_shape('ty_noun_list(L, Kind, Base).').
 ty_row_shape('ty_purpose_mark(L, Words).').
@@ -2322,7 +2328,7 @@ ty_read_one(L, Text, IR, Topics) :-
     ty_marks_fit(L, Mood, Open, Close),
     ty_surface_lower(Written, Lowered0),
     (   '$ty_hyph_made'(L), sub_atom(Text, _, 1, _, '-') -> ty_hyph_each(Lowered0, L, Lowered) ; Lowered = Lowered0 ),
-    \+ ty_recip_in(L, Lowered),
+    ( ty_recip_in(L, Lowered) -> Rc = yes ; Rc = no ),
     (   ty_redup_chance(L, Written, Lowered, Written0, Lowered0b, Js0),
         ty_pw_rows(L, Js0, ty_read_words(L, Text, Written0, Lowered0b, Topics, Mood, IR1)),
         ty_pw_used(Js0, IR1)
@@ -2341,7 +2347,7 @@ ty_read_one(L, Text, IR, Topics) :-
         b_setval('$ty_ger', off)
     *-> true
     ;   ty_cmd_chance(L, Mood, Lowered, W),
-        ty_cmd_rows(L, W, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1))
+        ty_cmd_rows(L, W, ty_cmd_read(L, Text, Written, Lowered, Topics, Mood, IR1))
     *-> true
     ;   ty_time_chance(L, Lowered),
         b_setval('$ty_time', on),
@@ -2434,19 +2440,48 @@ ty_read_one(L, Text, IR, Topics) :-
         \+ ty_neg_jpred(IR1),
         b_setval('$ty_cand', off)
     ),
+    ( Rc == yes -> ty_ir_has_recip(IR1) ; true ),
     ty_ir_out(IR1, IR).
 
+%% The command's chance reads a gerund too (since 1.158.0), where the
+%% words read nothing without one: `Disjoint the chicken before cooking
+%% it.', `disjoint' a verb of the command list no row has.
+ty_cmd_read(L, Text, Written, Lowered, Topics, Mood, IR) :-
+    (   ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)
+    *-> true
+    ;   ty_ger_chance(L, Lowered),
+        b_setval('$ty_ger', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR),
+        b_setval('$ty_ger', off)
+    ).
+
 %% A RECIPROCAL (since 1.147.0), the words of a ty_reciprocal(L, Words)
-%% row (English `each other'), is not read yet: a text that holds them is
-%% none, where its words would read as a noun phrase of `each' and the
-%% noun `other' (`The two sofas face each other.' np(other, sg, each, [])
-%% says every other thing). Each row is asked of a text only where its
-%% last word is there (memberchk/2, one step): walking the words cost the
-%% English round trips 0.2 % more inferences.
+%% row (English `each other'), is read only as one (since 1.158.0): a
+%% text that holds them is read only where its IR holds recip, where
+%% its words would read as a noun phrase of `each' and the noun `other'
+%% too (`The two sofas face each other.' np(other, sg, each, []) says
+%% every other thing; through 1.157.0 such a text was none). Each row is
+%% asked of a text only where its last word is there (memberchk/2, one
+%% step): walking the words cost the English round trips 0.2 % more
+%% inferences.
 ty_recip_in(L, Ws) :-
     '$ty_recip_made'(L),
     ty_reciprocal(L, Rs), last(Rs, K), memberchk(K, Ws),
     append(_, T, Ws), append(Rs, _, T), !.
+
+ty_ir_has_recip(X) :- X == recip, !.
+ty_ir_has_recip(X) :- compound(X), X =.. [_|As], member(A, As), ty_ir_has_recip(A), !.
+
+%% A reciprocal's words, the first row's when writing; its clause's
+%% subject is plural (`They fought each other.', `The two sofas face each
+%% other.'), a joined one, or a command's (`Love one another.').
+ty_recip_words(L) --> { ty_reciprocal(L, Ws) }, ty_tokens(Ws).
+
+ty_recip_agrees :-
+    (   nb_current('$ty_csubj', S), nonvar(S)
+    ->  ( S = pron(2, _, _) -> true ; ty_subject_number(S, N) -> N == pl )
+    ;   true
+    ).
 
 %% THE FLOATING QUANTIFIER'S CHANCE (since 1.145.0), the ninth: where the
 %% words read nothing else, a predeterminer of a ty_floating(L, Kind) row
@@ -4191,10 +4226,19 @@ ty_avjoin([W|Ws], L, Out) :-
 ty_unshort_([], _, []).
 ty_unshort_([W|Ws], L, Out) :-
     (   atom(W), '$ty_shortw'(W, L)
-    ->  ty_short_form(L, Parts, W), append(Parts, Rest, Out)
+    ->  ty_unshort_parts(L, W, Ws, Parts), append(Parts, Rest, Out)
     ;   Out = [W|Rest]
     ),
     ty_unshort_(Ws, L, Rest).
+
+%% A short form of the copula's present before the perfect's last word
+%% (since 1.158.0) stands for the perfect's first word: `He's been dry for
+%% ten years.' is `He has been dry ...' (English `'s' is or has).
+ty_unshort_parts(L, W, [B|_], Parts) :-
+    atom(B), once(ty_copula(L, _, perfect, sg, pos, [Has, B])),
+    ty_short_form(L, [P, Is], W), once(ty_copula(L, _, present, sg, pos, [Is])), !,
+    Parts = [P, Has].
+ty_unshort_parts(L, W, _, Parts) :- ty_short_form(L, Parts, W).
 
 %% A contraction opened, or the word as it is.
 ty_uncontract(_, [], []).
@@ -5695,6 +5739,7 @@ ty_ir_features(L, only(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, even(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, more_than(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, refl(Pr), F) :- !, ty_ir_features(L, Pr, F).
+ty_ir_features(_, recip, [def, pl, _, _]) :- !.
 ty_ir_features(L, emph(NP, _), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(_, group(_), [D, pl, unknown, _]) :- !, ty_def_feature(def, D).
 ty_ir_features(_, ger(_, _, _), [D, sg, unknown, _]) :- !, ty_def_feature(def, D).
@@ -6793,6 +6838,36 @@ ty_object(L, V, that(C), that) -->
     ty_subord_statement(L, C),
     ty_here(S),
     { R == write -> true ; S == [] -> true ; nonvar(S), S = [','|_] }.
+%% A QUESTION AS A VERB'S OBJECT (since 1.158.0): q(Clause), after a verb
+%% ty_verb_list(L, question, Base) names ('$ty_askv'/2), a statement read
+%% as a subordinate clause is, whose subject is a question word
+%% (`He wondered who had made the booking.' q(clause(make, pluperfect,
+%% pos, wh(who), np(booking, sg, def, []))), or a ty_question_clause_mark(L,
+%% Words) row's words before a statement of another subject, a yes or no
+%% question (`I wonder whether he came.'). The last reading of an object;
+%% reading, the clause ends where its words end or a comma stands.
+ty_object(L, V, q(C), q) -->
+    { nonvar(V), '$ty_askv'(V, L), ( var(C) -> R = read ; R = write ) },
+    (   { R == read -> member(C, [clause(_, _, _, wh(_), _, _), copula(_, _, wh(_), _)]) ; ty_q_subject(C, S0), nonvar(S0), S0 = wh(_) },
+        ty_q_wh_statement(L, C)
+    ;   { ty_question_clause_mark(L, Ws), ( R == read -> true ; ty_q_subject(C, S1), \+ ( nonvar(S1), S1 = wh(_) ) ) },
+        ty_tokens(Ws),
+        ty_subord_statement(L, C)
+    ),
+    ty_here(S),
+    { R == write -> true ; S == [] -> true ; nonvar(S), S = [','|_] }.
+
+%% A statement whose one question word is its subject.
+ty_q_wh_statement(L, C) -->
+    (   { '$ty_sub_used'(L) } -> ty_sub(ty_q_wh_clause(L, C)) ; ty_q_wh_clause(L, C) ),
+    { ty_wh_count(C, wh), findall(x, ty_wh_in(C), [_]) }.
+
+ty_q_wh_clause(L, C) --> { C = clause(_, _, _, _, _, _) }, ty_clause(L, C).
+ty_q_wh_clause(L, C) --> { C = copula(_, _, _, _) }, ty_copula_clause(L, C).
+
+ty_q_subject(clause(_, _, _, S, _), S).
+ty_q_subject(clause(_, _, _, S, _, _), S).
+ty_q_subject(copula(_, _, S, _), S).
 
 %% A bare infinitive's (since 1.142.0): the infinitive with its mark put
 %% before the words, and a known object.
@@ -6879,8 +6954,22 @@ ty_infinitive_ahead(L, S0, S0) :-
 %% subject (ty_role//4: `Grading papers is a thankless task.') and a
 %% phrase alone (`Doing a brisk business.'). Reading, only where the first
 %% word ends as a form in -ing does ('$ty_ger_made'/1, ty_ger_ahead//1).
+%% THE COPULA'S GERUND (since 1.158.0): ger(be, Predicate, []), the copula
+%% of no subject in the tense gerund (ty_copula/6: English [being]) and its
+%% predicate, wherever a gerund stands (`It is possible to be outspoken
+%% without being rude.', `In spite of her love of reading she denied being
+%% an egghead.'), read only where its word comes first.
+ty_gerund(L, be, P, []) -->
+    ty_here(S0),
+    { '$ty_ger_be'(L, W), ( var(S0) -> true ; S0 = [W|_] ),
+      C = copula(gerund, pos, pron(3, sg, zero), P),
+      ( nb_current('$ty_command', X0) -> true ; X0 = none ),
+      b_setval('$ty_command', g(C)) },
+    (   { ty_verb_last(L, rel) } -> ty_sub(ty_copula_clause(L, C)) ; ty_copula_clause(L, C) ),
+    { b_setval('$ty_command', X0) }.
 ty_gerund(L, V, O, Js) -->
-    { C = clause(V, gerund, pos, pron(3, sg, zero), O, Js),
+    { V \== be,
+      C = clause(V, gerund, pos, pron(3, sg, zero), O, Js),
       ( nb_current('$ty_command', X0) -> true ; X0 = none ),
       b_setval('$ty_command', g(C)) },
     (   { ty_verb_last(L, rel) } -> ty_sub(ty_clause(L, C)) ; ty_clause(L, C) ),
@@ -7391,9 +7480,12 @@ ty_np_phrase(L, such(NP), F) -->
 %% vital statistics.'), as in a role.
 ty_np_phrase(L, W, F, S0, S) :-
     ty_focus_at(W, K, NP, L, S0),
-    ty_predet_words(L, K, S0, S1),
-    ty_np_phrase(L, NP, F, S1, S),
-    ty_only_np(NP).
+    (   K == recip
+    ->  F = [def, pl, _, _], ty_recip_words(L, S0, S), ty_recip_agrees
+    ;   ty_predet_words(L, K, S0, S1),
+        ty_np_phrase(L, NP, F, S1, S),
+        ty_only_np(NP)
+    ).
 %% A GERUND WHERE NO ROLE'S MARKS STAND (since 1.138.0), an adposition's
 %% (`Stretch the soup by adding some more cream.', `Incapable of carrying
 %% a tune.') or a copula's predicate: read in the gerund's chance alone
@@ -8289,7 +8381,7 @@ ty_copula_part(c, L, copula(T, P, S, Pred), _, _) -->
       ty_copula_kind(L, Pred, K),
       ty_copula_polarity(L, P, CP) },
     ty_copula_words(L, K, T, N, CP),
-    { T \== infinitive -> true ; nb_current('$ty_command', i(_)) }.
+    { T == infinitive -> nb_current('$ty_command', i(_)) ; T == gerund -> nb_current('$ty_command', g(_)) ; true }.
 ty_copula_part(n(Ws), _, _, _, _) --> ty_tokens(Ws).
 ty_copula_part(vf(R), L, C, _, _) --> ty_split_first(R, L, C, none).
 ty_copula_part(vr(R), L, C, _, _) --> ty_split_rest(R, L, C, none).
@@ -9206,6 +9298,8 @@ ty_verb_row(L, V, T, N, P, Words) :-
 %% ty_purpose_mark/2's words (since 1.97.0), never in those places.
 :- dynamic('$ty_inf_made'/1).
 :- dynamic('$ty_inf_be'/1).
+%% A language with the copula's gerund (since 1.158.0), and its first word.
+:- dynamic('$ty_ger_be'/2).
 :- dynamic('$ty_ger_made'/1).
 %% A language with a command list (since 1.140.0), and each verb of it no
 %% row has, '$ty_cmdv'(Verb, L).
@@ -9240,6 +9334,8 @@ ty_verb_row(L, V, T, N, P, Words) :-
 %% complement ty_object//4 may read as a predicate of its subject.
 :- dynamic('$ty_scv'/2).
 :- dynamic('$ty_thatv'/2).
+%% A verb of ty_verb_list(L, question, Base) (since 1.158.0).
+:- dynamic('$ty_askv'/2).
 :- dynamic('$ty_vg_more'/1).
 %% The words a passive's participle follows in its patterns (English `is',
 %% `was', `be', `been'); a text with one ahead may hold a passive
@@ -9322,6 +9418,7 @@ ty_vfirst_make(L) :-
     retractall('$ty_both'(_, L)),
     retractall('$ty_inf_made'(L)),
     retractall('$ty_inf_be'(L)),
+    retractall('$ty_ger_be'(L, _)),
     retractall('$ty_ger_made'(L)),
     retractall('$ty_cmd_made'(L)),
     retractall('$ty_time_made'(L)),
@@ -9338,6 +9435,7 @@ ty_vfirst_make(L) :-
     retractall('$ty_iov'(_, L)),
     retractall('$ty_scv'(_, L)),
     retractall('$ty_thatv'(_, L)),
+    retractall('$ty_askv'(_, L)),
     retractall('$ty_pword'(_, L)),
     retractall('$ty_tact'(L, _, _, _, _, _)),
     retractall('$ty_pprog_made'(L)),
@@ -9364,6 +9462,7 @@ ty_vfirst_make(L) :-
     ( ty_predeterminer(L, _, _) -> assertz('$ty_predet_made'(L)) ; true ),
     ( ty_article(L, def, _, _, _) -> assertz('$ty_barej_made'(L)) ; true ),
     forall(ty_predeterminer(L, PK, [PW|_]), assertz('$ty_pdw'(PW, L, PK))),
+    forall(ty_reciprocal(L, [RW|_]), assertz('$ty_pdw'(RW, L, recip))),
     ( ty_pronoun(L, r, _, _) -> assertz('$ty_refl_made'(L)) ; true ),
     forall(( ty_pronoun(L, _, PWs, _), member(PW, PWs), \+ '$ty_pron_word'(L, PW) ), assertz('$ty_pron_word'(L, PW))),
     forall(( ty_pronoun(L, _, [PF|PR], _), \+ '$ty_pron_rowf'(L, PF, [PF|PR]) ), assertz('$ty_pron_rowf'(L, PF, [PF|PR]))),
@@ -9399,6 +9498,9 @@ ty_vfirst_make(L) :-
     forall(( ty_clause_mark(L, _), ty_verb_list(L, clause, CB), ( is_list(CB) -> member(CV, CB) ; ty_lex_base_read(CB), '$ty_lexw'(CB, CV) ),
              once(ty_verb(L, CV, _, _, _, _)), \+ '$ty_thatv'(CV, L) ),
            assertz('$ty_thatv'(CV, L))),
+    forall(( ty_verb_list(L, question, QB), ( is_list(QB) -> member(QV, QB) ; ty_lex_base_read(QB), '$ty_lexw'(QB, QV) ),
+             once(ty_verb(L, QV, _, _, _, _)), \+ '$ty_askv'(QV, L) ),
+           assertz('$ty_askv'(QV, L))),
     ( ( ty_phrasal(L, _, _, _, _) ; ty_adverb_inside(L) ) -> assertz('$ty_vg_more'(L)) ; true ),
     forall(ty_particle_of(L, Pt), assertz('$ty_particle'(Pt, L))),
     (   ty_closed(L, PCs)
@@ -9423,6 +9525,7 @@ ty_vfirst_make(L) :-
            assertz('$ty_vinf'(I, L))),
     ( ty_infinitive_mark(L, _) -> assertz('$ty_inf_made'(L)) ; true ),
     ( once(ty_copula(L, _, infinitive, _, _, _)) -> assertz('$ty_inf_be'(L)) ; true ),
+    ( once(ty_copula(L, _, gerund, _, pos, [GW|_])) -> assertz('$ty_ger_be'(L, GW)) ; true ),
     ( once(ty_tense_form(L, gerund, _, _, _)) -> assertz('$ty_ger_made'(L)) ; true ),
     forall(( ty_verb_list(L, command, CB), ( is_list(CB) -> member(CV, CB) ; ty_lex_base_read(CB), '$ty_lexw'(CB, CV) ),
              atom(CV), \+ '$ty_vfirst'(CV, L, _), \+ '$ty_cmdv'(CV, L), \+ ty_adverb(L, _, CV),
@@ -9765,11 +9868,20 @@ ty_role(L, Role, such(NP), Features) -->
 %% (ty_focus_kind/1): `even' (`Even atheists can be eschatologically
 %% minded.' even(np(atheist, pl, indef, []))) and `more than' (`His
 %% contention contains more than an echo of Rousseau.' more_than(...)).
+%% A RECIPROCAL PRONOUN (since 1.158.0): recip where an object stands
+%% (`The tribesmen fought each other.'), its words a ty_reciprocal(L,
+%% Words) row, read where the next word is a row's first
+%% ('$ty_pdw'(Word, L, recip), a focus's table): a clause of its own was
+%% tried at every role a reading reads, 27 108 inferences of the German
+%% bench.
 ty_role(L, Role, W, Features, S0, S) :-
     ty_focus_at(W, K, NP, L, S0),
-    ty_predet_words(L, K, S0, S1),
-    ty_role(L, Role, NP, Features, S1, S),
-    ty_only_np(NP).
+    (   K == recip
+    ->  Role \== s, Features = [def, pl, _, _], ty_recip_words(L, S0, S), ty_recip_agrees
+    ;   ty_predet_words(L, K, S0, S1),
+        ty_role(L, Role, NP, Features, S1, S),
+        ty_only_np(NP)
+    ).
 
 %% The subject of a coordination's second clause that says none (since
 %% 1.60.0): same, with the first clause's subject's features.
@@ -9784,7 +9896,8 @@ ty_role(L, s, S, F) -->
 %% predeterminer, the bench's German cost 0.23 % more inferences.
 ty_focus_at(W, K, NP, L, S0) :-
     var(W), !,
-    S0 = [Wd|_], '$ty_pdw'(Wd, L, K), ty_focus_kind(K), W =.. [K, NP].
+    S0 = [Wd|_], '$ty_pdw'(Wd, L, K), ty_focus_kind(K), ( K == recip -> W = recip ; W =.. [K, NP] ).
+ty_focus_at(recip, recip, _, _, _).
 ty_focus_at(only(NP), only, NP, _, _).
 ty_focus_at(even(NP), even, NP, _, _).
 ty_focus_at(more_than(NP), more_than, NP, _, _).
@@ -9792,6 +9905,7 @@ ty_focus_at(more_than(NP), more_than, NP, _, _).
 %% The predeterminers that may stand before any noun phrase, its term
 %% Kind(NP) (all and such stand before some alone).
 ty_focus_kind(only).
+ty_focus_kind(recip).
 ty_focus_kind(even).
 ty_focus_kind(more_than).
 

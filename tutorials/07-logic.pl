@@ -119,6 +119,7 @@ main :-
     phrases_at_level2,
     joined_at_level2,
     or_and_denied,
+    fought_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1231,6 +1232,24 @@ or_and_denied :-
     must('an adjective\'s word as an adverb', C4, 'pretty(tall(he)).\n'),
     logic_translate(cocolog, english, C4, E4),
     must('and back', E4, 'He is pretty tall.').
+
+%% 90. A RECIPROCAL, A QUESTION, AN INFINITIVE ALONE (1.158.0). A reciprocal
+%% is the constant each_other; the copula's gerund ing(Atom), its atom said
+%% of someone; a question as a verb's object whether(Atom), or who(Atom) with
+%% the question word the atom's subject; an infinitive alone the fact
+%% to(Atom), back into English the infinitive alone.
+fought_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The tribesmen fought each other.', C1),
+    must('a reciprocal', C1, 'past(fight(the(pl(tribesman)), each_other)).\n'),
+    logic_translate(english, cocolog, 'He wondered who had made the booking.', C2),
+    must('a question word', C2, 'past(wonder(he, who(pluperfect(make(who, the(booking)))))).\n'),
+    logic_translate(english, cocolog, 'I wonder whether he came.', C3),
+    must('whether', C3, 'wonder(i, whether(past(come(he)))).\n'),
+    logic_translate(english, cocolog, 'To face a problem squarely.', C4),
+    must('an infinitive alone', C4, 'to(squarely(face(someone, a(problem)))).\n'),
+    logic_translate(cocolog, english, C4, E4),
+    must('and back', E4, 'To face a problem squarely.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
