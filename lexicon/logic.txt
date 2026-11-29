@@ -816,3 +816,14 @@ The song she sang.	song(the(song)). past(sing(she, the(song))).
 The house we bought.	house(the(house)). past(buy(we, the(house))).
 It is easy to open the door.	easy(to(open(someone, the(door)))).
 It was hard to find the key.	past(hard(to(find(someone, the(key))))).
+# a possessed predicate with a tail; adjectives joined by a comma; a phrase before or after a statement; statements joined by a comma; an infinitive as a predicate (1.155.0)
+The cat is her friend from work.	friend(the(cat), she). from(the(cat), work).
+Her plan was to win the race.	past(same(of(plan, she), to(win(someone, the(race))))).
+The small, black cat sat.	past(sit(the(small(black(cat))))).
+He saw a big, red ball.	ball(a(big(red(ball)))). big(a(big(red(ball)))). red(a(big(red(ball)))). past(see(he, a(big(red(ball))))).
+Tired, she sat.	past(tired(she)). past(sit(she)).
+Opening the window, he smiled.	past(open(he, the(window))). past(smile(he)).
+Happy and calm, she sang.	past(happy(she)). past(calm(she)). past(sing(she)).
+The boys were running fast, holding the flags.	past(hold(the(pl(boy)), the(pl(flag)))). past_progressive(fast(run(the(pl(boy))))).
+She is not a doctor, she is a nurse.	is_not(doctor(she)). nurse(she).
+Their answer was to wait.	past(same(of(answer, they), to(wait(someone)))).

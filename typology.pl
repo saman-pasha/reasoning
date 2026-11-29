@@ -2409,6 +2409,20 @@ ty_read_one(L, Text, IR, Topics) :-
         b_setval('$ty_itinf', on),
         ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
         b_setval('$ty_itinf', off)
+    *-> true
+    ;   ty_acomma_chance(L, Lowered, Lowered1),
+        ty_read_words(L, Text, Written, Lowered1, Topics, Mood, IR1)
+    *-> true
+    ;   ty_dep_chance(L, Lowered),
+        b_setval('$ty_dep', on),
+        ( ty_ger_chance(L, Lowered) -> b_setval('$ty_ger', on) ; true ),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
+        b_setval('$ty_dep', off), b_setval('$ty_ger', off)
+    *-> true
+    ;   ty_binf_chance(L, Lowered),
+        b_setval('$ty_binf', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
+        b_setval('$ty_binf', off)
     ),
     ty_ir_out(IR1, IR).
 
@@ -2853,6 +2867,61 @@ ty_ir_itinf(copula(_, _, S, adj(As))) :-
     S == pron(3, sg, n),
     member(X, As), nonvar(X), X = ap(_, I), nonvar(I), functor(I, inf, _), !.
 ty_ir_itinf(sub(_, A, B)) :- ( ty_ir_itinf(A) -> true ; ty_ir_itinf(B) ).
+
+%% THE CHANCE OF ADJECTIVES JOINED BY A COMMA (since 1.155.0), the
+%% twenty-second: where the words read nothing else, the comma is taken
+%% off a word of an adjective that stands before another adjective's word,
+%% and the words are read so: `The big, red dog sleeps.' is the IR of `The
+%% big red dog sleeps.', np(dog, sg, def, [big, red]), which the writer
+%% writes with no comma. Only as a chance, and before the read: a comma
+%% read after each adjective of every text cost Spanish's round trips 0.4 %
+%% more inferences (the first cut, in ty_adjs//5).
+ty_acomma_chance(L, Ws, Ws1) :-
+    ty_comma_mark(L, M),
+    ty_acomma_drop(Ws, L, M, Ws1, F), F == yes.
+
+%% The adjectives stand before a noun: the word after them is there and
+%% begins no adposition phrase (`Sat completely still, sick with envy.' is
+%% no noun phrase of `sick').
+ty_acomma_noun_after([W|Ws], L, M) :-
+    atom(W), ( atom_concat(A, M, W) -> true ; A = W ),
+    (   ty_adjective(L, _, _, _, A), Ws = [_|_], ty_acomma_noun_after(Ws, L, M) -> true
+    ;   \+ ty_adjective(L, _, _, _, A), \+ ty_adposition(L, _, [A|_])
+    ).
+
+ty_acomma_drop([], _, _, [], no).
+ty_acomma_drop([W|Ws], L, M, [W1|Ws1], F) :-
+    (   Ws = [W2|_], atom(W), atom_concat(A1, M, W), A1 \== '', atom(W2),
+        ( atom_concat(A2, M, W2) -> true ; A2 = W2 ),
+        ty_adjective(L, _, _, _, A2), ty_adjective(L, _, _, _, A1),
+        \+ ty_adposition(L, _, [A2|_]), ty_acomma_noun_after(Ws, L, M)
+    ->  W1 = A1, F = yes, ty_acomma_drop(Ws, L, M, Ws1, _)
+    ;   W1 = W, ty_acomma_drop(Ws, L, M, Ws1, F)
+    ).
+
+%% THE CHANCE OF A PHRASE BEFORE THE SUBJECT (since 1.155.0), the
+%% twenty-third: where the words read nothing else and a comma stands
+%% after a word, a sentence may be dep(P, Main) or two statements joined
+%% by the comma
+%% ('$ty_dep' on, ty_sentence//2), and a gerund be read where its own
+%% chance would read one ('$ty_ger': `Stiffening his shoulders, he
+%% prepared to advance.', `Observant and thoughtful, he was given to
+%% asking sagacious questions.').
+ty_dep_chance(L, Ws) :-
+    ty_comma_mark(L, M),
+    once(( member(W, Ws), atom(W), atom_concat(_, M, W) )).
+
+%% THE CHANCE OF AN INFINITIVE AS A COPULA'S PREDICATE (since 1.155.0),
+%% the twenty-fourth: where the words read nothing else and a copula's
+%% word stands before the infinitive's mark, a copula's predicate may be
+%% an infinitive ('$ty_binf' on, ty_predicate_in//3): `Their answer was to
+%% sue me.' is copula(past, pos, of(pron(3, pl, _), np(answer, sg, def, [])),
+%% inf(sue, pron(1, sg, _))). Only as a chance: `He is to blame.' and `The
+%% meeting is to start at noon.' say no such thing.
+ty_binf_chance(L, Ws) :-
+    '$ty_inf_made'(L),
+    ty_infinitive_mark(L, [M]),
+    append(_, [W, M|_], Ws), memberchk(W, [is, was, are, were, be, 'it''s']), !.
 
 ty_it_inf(S0, S0) :-
     (   var(S0) -> true ; nb_current('$ty_itinf', on) ),
@@ -3422,6 +3491,7 @@ ty_ir_tw_(of(G, NP), L, of(G1, NP1)) :- !, ty_ir_tw(G, L, G1), ty_ir_tw(NP, L, N
 ty_ir_tw_(pp(M, NP), L, pp(M, NP1)) :- !, ty_ir_tw(NP, L, NP1).
 ty_ir_tw_(answer(P, A, C), L, answer(P, A, C1)) :- !, ty_ir_tw(C, L, C1).
 ty_ir_tw_(sub(K, M, C), L, sub(K, M1, C1)) :- !, ty_ir_tw(M, L, M1), ty_ir_tw(C, L, C1).
+ty_ir_tw_(dep(P, M), L, dep(P1, M1)) :- !, ty_ir_tw(P, L, P1), ty_ir_tw(M, L, M1).
 ty_ir_tw_(echo(C), L, echo(C1)) :- !, ty_ir_tw(C, L, C1).
 ty_ir_tw_(phrase(X), L, phrase(X1)) :- !, ty_ir_tw(X, L, X1).
 ty_ir_tw_(np_pp(X, P), L, np_pp(X1, P1)) :- !, ty_ir_tw(X, L, X1), ty_ir_tw(P, L, P1).
@@ -3480,6 +3550,7 @@ ty_reads_as(Mood, L, IR0, Tokens, Topics, Massr) :-
            b_setval('$ty_av', on),
            b_setval('$ty_cmp', on),
            ( ty_ir_ger(IR0) -> b_setval('$ty_ger', on), b_setval('$ty_words', Tokens) ; b_setval('$ty_ger', off) ),
+           ( IR0 = dep(_, _) -> b_setval('$ty_dep', on) ; true ),
            ty_parse_reset(L),
            b_setval('$ty_rel_open', f([])),
            ty_poss_flag(L, Tokens),
@@ -3603,6 +3674,7 @@ ty_ir_map(D, of(G, NP), of(G1, NP1)) :- !, ty_ir_map(D, G, G1), ty_ir_map(D, NP,
 ty_ir_map(D, pp(M, NP), pp(M, NP1)) :- !, ty_ir_map(D, NP, NP1).
 ty_ir_map(D, answer(P, A, C), answer(P, A, C1)) :- !, ty_ir_map(D, C, C1).
 ty_ir_map(D, sub(K, M, C), sub(K, M1, C1)) :- !, ty_ir_map(D, M, M1), ty_ir_map(D, C, C1).
+ty_ir_map(D, dep(P, M), dep(P1, M1)) :- !, ty_ir_map(D, P, P1), ty_ir_map(D, M, M1).
 ty_ir_map(D, echo(C), echo(C1)) :- !, ty_ir_map(D, C, C1).
 ty_ir_map(D, phrase(X), phrase(X1)) :- !, ty_ir_map(D, X, X1).
 ty_ir_map(D, np_pp(X, P), np_pp(X1, P1)) :- !, ty_ir_map(D, X, X1), ty_ir_map(D, P, P1).
@@ -5079,6 +5151,53 @@ ty_sentence(L, sub(K, Main, C)) -->
         ty_command(L, Main)
     ).
 
+%% A PHRASE BEFORE THE SUBJECT (since 1.155.0): dep(P, Main), an adjective
+%% phrase (`Mindful of these criticisms, I shall attempt to justify my
+%% action.' dep(adj([ap(mindful, pp(of, ...))]), Main)) or a participle's
+%% phrase (`Stiffening his shoulders, he prepared to advance.' dep(ger(stiffen,
+%% of(pron(3, sg, m), np(shoulder, pl, def, [])), []), Main)), a comma after it
+%% and a statement, the phrase said of the statement's subject (logic.pl);
+%% read after the statement too, a comma before it (`He was a good man,
+%% decent and sincere.', `Messengers were moving unobtrusively over the
+%% jet-black mountain ranges, bearing confidential tidings from sheikhdom
+%% to sheikhdom.'), and written first; after a copula, an adjective phrase
+%% only after a noun phrase (`The dog is small, black but old.' is none:
+%% a copula's adjectives are the predicate's list, and `but' joins two;
+%% `She had been ill for months, unbeknownst to the family.' read `ill'
+%% an adverb before `for months'). Read in its chance alone ('$ty_dep',
+%% ty_dep_chance/2), and by the writer's read-back where the IR is one
+%% (ty_reads_as/6): `Ironically, he lost money.' is an adverb's front
+%% adjunct, read before. `Geologically speaking' is no
+%% adjective phrase of `speaking'.
+ty_sentence(L, dep(P, Main)) -->
+    ty_here(S0),
+    { ( var(S0) -> true ; nb_current('$ty_dep', on) ), ty_comma_mark(L, M) },
+    (   ty_dep_phrase(L, P),
+        [M],
+        ty_statement(L, Main)
+    ;   ty_here(S0),
+        { nonvar(S0) },
+        ty_statement(L, Main),
+        [M],
+        ty_dep_phrase(L, P),
+        { \+ ( P = adj(_), Main = copula(_, _, _, Pr), \+ ty_dep_np_pred(Pr) ) }
+    ).
+%% TWO STATEMENTS JOINED BY A COMMA ALONE (since 1.155.0), in the same
+%% chance: and([C1, C2]), as two joined by `and' (`He's not a friend, he's
+%% an infliction.', `First she was suspicious, then she became
+%% confiding.'), which the writer writes with `and'. Each says its own
+%% subject (`We've just finished painting the walls, so don't touch them.'
+%% is no statement that we do not touch them), and the first begins with
+%% no `however', a clause of its own (`However he did it, it was very
+%% clever.').
+ty_sentence(L, and([C1, C2])) -->
+    ty_here(S0),
+    { nonvar(S0), nb_current('$ty_dep', on), S0 = [W0|_], W0 \== however, ty_comma_mark(L, M) },
+    ty_statement(L, C1),
+    [M],
+    ty_statement(L, C2).
+
+
 %% A NOUN PHRASE ALONE (since 1.81.0): phrase(NP), a sentence that says no
 %% clause (`A heavy coat.', `The portals of the cathedral.': some 2 100 of
 %% lexicon/prose.txt's 8 000), NP whatever ty_np_phrase//3 reads, in the
@@ -5220,6 +5339,19 @@ ty_sentence(L, phrase(not(X))) -->
 
 ty_phrase_denied_np(np(_, _, _, _)).
 ty_phrase_denied_np(np_pp(_, _)).
+
+%% The phrase before a statement's subject (since 1.155.0, dep(P, Main)):
+%% an adjective phrase or a participle's.
+ty_dep_np_pred(Pr) :- nonvar(Pr), ( Pr = np(_, _, _, _) ; Pr = of(_, _) ; Pr = np_pp(_, _) ; Pr = rel(_, _) ), !.
+ty_dep_phrase(L, adj(As)) -->
+    ty_here(S0),
+    { ty_adj_first(L, S0), b_setval('$ty_phrase', yes) },
+    ty_predicate_in(L, adj(As), _),
+    { b_setval('$ty_phrase', no), \+ memberchk(adv(_, speaking), As) }.
+ty_dep_phrase(L, ger(V, O, Js)) -->
+    { '$ty_ger_made'(L) },
+    ty_ger_ahead(L),
+    ty_gerund(L, V, O, Js).
 
 ty_adj_first(L, S0) :-
     (   var(S0) -> true
@@ -8078,14 +8210,21 @@ ty_predicate_kind(adj(_), adj).
 ty_predicate_kind(np(_, _, _, _), np).
 ty_predicate_kind(rel(_, _), np).
 ty_predicate_kind(of(_, _), np).
-%% such (since 1.125.0) is a noun phrase's kind.
-ty_predicate_kind(W, np) :- nonvar(W), W = such(_).
-ty_predicate_kind(W, np) :- nonvar(W), W = np_pp(_, _).
+%% such (since 1.125.0), a noun phrase with a tail, a part (since 1.147.0:
+%% `He is one of the boys.') and an infinitive (since 1.155.0: `Their
+%% answer was to sue me.') are a noun phrase's kind: one clause over
+%% ty_np_kind/1, so a predicate whose shape is not known yet pays one test
+%% where it paid one a shape (1.155.0: the infinitive's clause of its own
+%% cost Spanish's round trips 1 792 inferences more).
+ty_predicate_kind(W, np) :- nonvar(W), ty_np_kind(W).
 %% An adverb before a noun phrase (since 1.144.0), or since 1.150.0 before
 %% an adposition phrase, its phrase's kind.
 ty_predicate_kind(W, K) :- nonvar(W), W = adv(_, P), ( nonvar(P), P = pp(_, _) -> K = pp ; K = np ).
-%% A part (since 1.147.0: `He is one of the boys.').
-ty_predicate_kind(W, np) :- nonvar(W), W = part(_, _).
+
+ty_np_kind(such(_)).
+ty_np_kind(np_pp(_, _)).
+ty_np_kind(part(_, _)).
+ty_np_kind(inf(_, _, _)).
 
 %% The kind a copula's words are read for: a predicate's, and reading, such
 %% last, only in a language with a ty_predeterminer(L, such, Words) row (a
@@ -8105,6 +8244,9 @@ ty_copula_kind(_, Pred, np) :- var(Pred), \+ nb_current('$ty_padv', f(no)), Pred
 %% language whose adverbs stand inside a clause (the flag yes, not only
 %% set), and an adposition's word.
 ty_copula_kind(_, Pred, pp) :- var(Pred), nb_current('$ty_padv', f(yes)), nb_current('$ty_adp', f([_|_])), Pred = adv(_, pp(_, _)).
+%% An infinitive (since 1.155.0), reading, last, only in its chance
+%% ('$ty_binf').
+ty_copula_kind(_, Pred, np) :- var(Pred), nb_current('$ty_binf', on), Pred = inf(_, _, _).
 %% A part (since 1.147.0), reading, last, only where a part's first word is
 %% among the words.
 ty_copula_kind(L, Pred, np) :-
@@ -8246,6 +8388,27 @@ ty_predicate_in(L, NP0, []) -->
            ( ty_participle_word(L, _, W0) -> true ; ty_part_base(L, W0, B), ty_participle_word(L, _, B) ) ) },
     ty_pp_tail(L, T, NP),
     { NP0 = np_pp(_, _) }.
+%% AN INFINITIVE AS A COPULA'S PREDICATE (since 1.155.0), in its chance
+%% alone ('$ty_binf', ty_binf_chance/2), written where the IR has one: the
+%% subject is no pronoun (`He is to blame.').
+ty_predicate_in(L, inf(V, O, Js), []) -->
+    { nb_current('$ty_csubj', S), nonvar(S), S \= pron(_, _, _) },
+    ty_infinitive_ahead(L),
+    ty_infinitive(L, V, O, Js).
+%% A POSSESSED NOUN PHRASE WITH AN ADPOSITION PHRASE AS A COPULA'S PREDICATE
+%% (since 1.155.0): np_pp(of(P, NP), pp(Prep, X)), as a phrase alone has
+%% one (`Hard work was his escape from worry.', `Friendliness is the
+%% salesman's stock in trade.'), or an infinitive (`It is their practice
+%% to give raises.'), read as a phrase's possessed head reads its tail
+%% (ty_pp_tail//3); through 1.154.0 only a plain noun phrase took the tail
+%% there. The shape is the head's: tested in the body, at every predicate
+%% tried, it cost Spanish's reading of test/typology.pl 22 inferences
+%% more, and German's round trips 7 824 (German's orders try a predicate
+%% at more places than any other language's).
+ty_predicate_in(L, np_pp(H, PP), []) -->
+    { H = of(_, _) },
+    ty_poss(L, H, _),
+    ty_pp_tail(L, pp(PP), H).
 %% Such before a copula's noun phrase (since 1.125.0: `He is such a baby.').
 ty_predicate_in(L, such(NP), []) -->
     { '$ty_predet_made'(L) },
@@ -8267,8 +8430,19 @@ ty_predicate_in(L, rel(qp(Q, K), copula(present, pos, gap, adj(As))), []) -->
     ty_qp_here, ty_qp_words(L, qp(Q, K), _), { Q \== those },
     ty_predicate_in(L, adj(As), _).
 ty_predicate_in(L, P, []) --> { ty_poss_slot(P) }, ty_poss(L, P, _).
-ty_predicate_in(L, pp(Prep, NP), []) --> ty_here(S0), { ty_of_first(L, Prep, S0) }, ty_pp(L, Prep, NP).
+ty_predicate_in(L, pp(Prep, NP), []) --> ty_here(S0), { ty_of_first(L, Prep, S0) }, ty_pp(L, Prep, NP), { \+ ty_to_verb_np(L, Prep, NP) }.
+
 ty_predicate_in(L, W, []) --> { nonvar(W), W = wh(M) }, ty_wh_words(L, M).
+
+%% `To' before a bare noun that is a verb's word (since 1.155.0), where the
+%% copula's subject is no pronoun, is an infinitive (`My only choice is to
+%% refuse.', `Their answer was to wait.'), read in the infinitive's chance
+%% (ty_binf_chance/2); a pronoun's stays the adposition's (`He is to
+%% blame.').
+ty_to_verb_np(L, to, np(N, sg, mass, [])) :-
+    '$ty_inf_made'(L), ty_infinitive_mark(L, [to]),
+    nb_current('$ty_csubj', S), nonvar(S), S \= pron(_, _, _),
+    atom(N), ty_word_class(L, verb, N).
 
 ty_pred_adverb(L, M, S0, S) :-
     (   var(M)

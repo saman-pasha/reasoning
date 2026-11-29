@@ -702,6 +702,21 @@ lg_statement(sub(K, Main, Cond), Items) :- !,
     ;   lg_no(subordinate(K))
     ).
 lg_statement(phrase(X), Items) :- !, lg_phrase(X, Items).
+%% A PHRASE BEFORE THE SUBJECT (since 1.155.0), dep(P, Main), is two
+%% statements joined: the phrase said of the main clause's subject, and the
+%% main clause (`Tired, he left.' past(tired(he)), past(leave(he));
+%% `Stiffening his shoulders, he prepared to advance.' past(stiffen(he,
+%% of(pl(shoulder), he))), past(prepare(he, to(advance(he))))). The phrase
+%% is in the past where the main clause's tense is one of the past's (a
+%% progressive's too: in the present, `Messengers were moving ...,
+%% bearing confidential tidings' was a rule of every messenger), else in
+%% the present (`Mindful of these criticisms, I shall attempt to justify
+%% my action.' of(mindful(i), these(pl(criticism)))).
+lg_statement(dep(P, Main), Items) :- !,
+    (   lg_parts(Main, S, _), lg_clause_tense(Main, T0) -> true ; lg_no(shape(dep)) ),
+    ( lg_dep_past(T0) -> T = past ; T = present ),
+    lg_dep_clause(P, T, S, C1),
+    lg_statement(and([C1, Main]), Items).
 lg_statement(C, Items) :-
     lg_parts(C, S, Pred),
     lg_entity(S, ent(T, Conds, Q), SMs),
@@ -1139,6 +1154,13 @@ lg_tense(modal(M)) :- atom(M), memberchk(M, [can, could, may, might, must, ought
 
 %% A clause's tense, and its atoms in it: present as they are, any other
 %% each at(Tense, Atom).
+lg_dep_past(T) :- memberchk(T, [past, perfect, pluperfect, imperfect]), !.
+lg_dep_past(T) :- nonvar(T), T =.. [_, T1], lg_dep_past(T1).
+
+lg_dep_clause(P, T, S, copula(T, pos, S, P)) :- nonvar(P), P = adj(_), !.
+lg_dep_clause(P, T, S, clause(V, T, pos, S, O, Js)) :- nonvar(P), P = ger(V, O, Js), !.
+lg_dep_clause(P, _, _, _) :- lg_no(dep(P)).
+
 lg_clause_tense(copula(T, _, _, _), T).
 lg_clause_tense(clause(_, T, _, _, _), T).
 lg_clause_tense(clause(_, T, _, _, _, _), T).
@@ -1399,6 +1421,24 @@ lg_atoms_(C0, T, np_pp(H, pp(P, X)), Atoms) :-
     (   Os == [] -> append(Atoms1, [pred(P, [T, Xc])], Atoms)
     ;   append([pred(P, [T, Xc])|Os], Atoms1, Atoms)
     ).
+%% A NOUN OF RELATION WITH AN ADPOSITION PHRASE AFTER IT (since 1.155.0):
+%% the relation's atom and the adposition's, each said of the subject, as
+%% for a plain noun phrase: `The dog is his friend from school.'
+%% friend(the(dog), he), from(the(dog), school).
+lg_atoms_(C0, T, np_pp(H, pp(P, X)), Atoms) :-
+    C0 = copula(_, _, _, _), nonvar(H), H = of(_, _), atom(P), !,
+    lg_atoms_(C0, T, H, Atoms1),
+    lg_arg(object, X, Xc, _, Os),
+    (   Os == [] -> append(Atoms1, [pred(P, [T, Xc])], Atoms)
+    ;   append([pred(P, [T, Xc])|Os], Atoms1, Atoms)
+    ).
+%% AN INFINITIVE AS A COPULA'S PREDICATE (since 1.155.0) is the same thing
+%% as the subject, its term to(Atom), the infinitive's atom said of
+%% someone: `Their answer was to sue me.' past(same(of(answer, they),
+%% to(sue(someone, i)))).
+lg_atoms_(copula(_, _, _, _), T, Inf, [pred(same, [T, fun(to, [F])])]) :-
+    nonvar(Inf), Inf =.. [inf|_], lg_inf_parts(Inf, V2, O2, Js2), !,
+    lg_inf_fun(const(someone), V2, O2, Js2, F).
 lg_atoms_(copula(_, _, _, _), _, Pred, _) :- nonvar(Pred), Pred = such(_), !, lg_no(determiner(such)).
 
 lg_atoms_(copula(_, _, _, _), _, Pred, _) :- !, lg_no(predicate(Pred)).
@@ -3124,6 +3164,11 @@ lg_atom_ir(L, pred(P, [A, fun(that, [F])]), How, clause(P, present, pos, S, that
     lg_inf_how(How, F, How2),
     lg_atom_ir(L, A2, How2, IR1),
     ( IR1 = clause(V, T, Po, S1, O) -> IR2 = clause(V, T, Po, S1, O, []) ; IR2 = IR1 ).
+lg_atom_ir(L, pred(same, [A, fun(to, [F])]), How, copula(present, pos, S, Inf)) :- !,
+    lg_arg_np(L, How, A, S),
+    lg_inf_ir(L, How, F, V2, S2, O2, Js2),
+    ( S2 == pron(3, sg, zero) -> true ; S2 == qp(some, person) ),
+    ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
 lg_atom_ir(L, pred(P, [A, fun(to, [F])]), How, IR) :-
     lg_arg_np(L, How, A, S),
     lg_inf_ir(L, How, F, V2, S2, O2, Js2),

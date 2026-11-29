@@ -116,6 +116,7 @@ main :-
     no_existences,
     adverbs_apart,
     participles_at_level2,
+    phrases_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1171,6 +1172,26 @@ participles_at_level2 :-
     must('an infinitive after it', C3, 'ludicrous(to(is_call(someone, a(cottage), mansion(a(cottage))))).\n'),
     logic_translate(cocolog, english, C3, E3),
     must('and back', E3, 'It is ludicrous to call a cottage a mansion.').
+
+%% 87. A PHRASE SAID OF THE SUBJECT, AN INFINITIVE AS A PREDICATE (1.155.0).
+%% A phrase before or after a statement (dep(Phrase, Main)) is two
+%% statements: the phrase said of the main clause's subject, in the past
+%% where the main clause is in one of the past's tenses; an infinitive as a
+%% copula's predicate is the same thing as the subject, to(Atom), its atom
+%% said of someone; a noun of relation with an adposition phrase is the
+%% relation's atom and the adposition's, each said of the subject.
+phrases_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'Tired, he left.', C1),
+    must('a phrase before a statement', C1, 'past(tired(he)).\npast(leave(he)).\n'),
+    logic_translate(english, cocolog, 'The men were walking slowly, carrying the boxes.', C2),
+    must('a participle after a statement', C2, 'past(carry(the(pl(man)), the(pl(box)))).\npast_progressive(slowly(walk(the(pl(man))))).\n'),
+    logic_translate(english, cocolog, 'Their answer was to sue me.', C3),
+    must('an infinitive as a predicate', C3, 'past(same(of(answer, they), to(sue(someone, i)))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'Their answer was to sue me.'),
+    logic_translate(english, cocolog, 'The dog is his friend from school.', C4),
+    must('a noun of relation with a tail', C4, 'friend(the(dog), he).\nfrom(the(dog), school).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

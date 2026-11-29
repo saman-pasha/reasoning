@@ -209,6 +209,7 @@ main :-
     plurals_and_phrases,
     rather_and_subordinators,
     participles_and_relatives,
+    phrases_and_tails,
     format("~ndone~n", []).
 
 
@@ -1900,6 +1901,37 @@ participles_and_relatives :-
     once(typology_read(english, 'It is ludicrous to call a cottage a mansion.', IR4)),
     IR4 = copula(_, _, _, adj([ap(A4, _)])),
     must('an infinitive after it', A4, ludicrous).
+
+%% 120. A POSSESSED PREDICATE WITH A TAIL, ADJECTIVES JOINED BY A COMMA, A
+%% PHRASE BEFORE OR AFTER A STATEMENT, STATEMENTS JOINED BY A COMMA, AN
+%% INFINITIVE AS A PREDICATE (1.155.0). A copula's possessed noun phrase may
+%% take an adposition phrase or an infinitive (`Hard work was his escape
+%% from worry.'). Where the words read nothing else: a comma may stand
+%% between two adjectives before a noun (`The big, red dog sleeps.'); an
+%% adjective phrase or a participle's phrase may stand before a statement,
+%% or after it, a comma between (`Tired, he left.', dep(Phrase, Main));
+%% two statements may be joined by a comma alone; and a copula whose
+%% subject is no pronoun may take an infinitive (`Their answer was to sue
+%% me.').
+phrases_and_tails :-
+    typology_load(english),
+    once(typology_read(english, 'Hard work was his escape from worry.', IR1)),
+    IR1 = copula(_, _, _, P1),
+    must('a possessed predicate with a tail', P1, np_pp(of(pron(3, sg, m), np(escape, sg, def, [])), pp(from, np(worry, sg, mass, [])))),
+    once(typology_read(english, 'The big, red dog sleeps.', IR2)),
+    typology_write(english, IR2, W2),
+    must('adjectives joined by a comma, written with none', W2, 'The big red dog sleeps.'),
+    once(typology_read(english, 'Tired, he left.', IR3)),
+    must('a phrase before a statement', IR3, dep(adj([tired]), clause(leave, past, pos, pron(3, sg, m), none))),
+    once(typology_read(english, 'He was a good man, decent and sincere.', IR4)),
+    IR4 = dep(P4, _),
+    must('and after it', P4, adj([decent, sincere])),
+    once(typology_read(english, 'He\'s not a friend, he\'s an infliction.', IR5)),
+    typology_write(english, IR5, W5),
+    must('statements joined by a comma, written with and', W5, 'He is not a friend and he is an infliction.'),
+    once(typology_read(english, 'Their answer was to sue me.', IR6)),
+    IR6 = copula(_, _, _, inf(V6, _)),
+    must('an infinitive as a predicate', V6, sue).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
