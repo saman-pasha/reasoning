@@ -1539,6 +1539,13 @@ lg_atoms_(copula(_, _, _, _), T, NP, [pred(same, [T, const(M)])]) :-
 lg_atoms_(copula(_, _, _, _), T, NP, [pred(same, [T, C])|Ms]) :-
     nonvar(NP), NP = np(_, Num, def, _), memberchk(Num, [sg, pl]), !,
     lg_arg(object, NP, C, _, Ms).
+%% A NAME AS A COPULA'S PREDICATE (since 1.166.0) is the same thing too:
+%% `His home is New Jersey.' same(of(home, he), new_jersey), and so an
+%% object's complement (`They called him John.' past(is_call(they, he,
+%% same(he, john)))).
+lg_atoms_(copula(_, _, _, _), T, NP, [pred(same, [T, C])|Ms]) :-
+    nonvar(NP), NP = name(_), !,
+    lg_arg(object, NP, C, _, Ms).
 %% One with an adposition phrase after it (since 1.143.0): the same thing,
 %% and the adposition's atom said of the subject (`He was the hero in the
 %% war.' past(same(he, the(hero))), past(in(he, the(war)))); an individual
@@ -3870,6 +3877,10 @@ lg_atom_ir(L, pred(same, [A, B]), How, copula(present, pos, S, NP)) :-
     nonvar(B), B = const(C), nonvar(C), C = the(_), !,
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, NP).
+%% And since 1.166.0 same(X, Name) is `X is Name.'
+lg_atom_ir(L, pred(same, [A, B]), How, copula(present, pos, S, NP)) :-
+    nonvar(B), B = const(C), atom(C), lg_arg_np(L, How, B, NP), nonvar(NP), NP = name(_), !,
+    lg_arg_np(L, How, A, S).
 %% And same(X, who) inside who(...) (since 1.160.0): `who X is'.
 lg_atom_ir(L, pred(same, [A, B]), How, copula(present, pos, S, NP)) :-
     nonvar(How), How = sub(K, _), nonvar(B), B = const(C), C == K, !,
@@ -4325,7 +4336,8 @@ lg_np_adjective(L, A) :-
 %% adjective level 1 reads first.
 %% A comparative's name (since 1.120.0): the English template's word of one
 %% word (taller, better), else the adverb's and the adjective's joined
-%% (more_approachable); and back.
+%% (more_approachable); and back, of each row (since 1.166.0 the
+%% superlative's too: tallest, most_unattractive).
 lg_cmp_name(M, A, N) :-
     atom(M), atom(A),
     catch(once(ty_comparative(english, M, _, _)), _, fail),
@@ -4369,7 +4381,7 @@ lg_eqv_meaning(N, M, A) :-
 
 lg_cmp_meaning(N, M, A) :-
     atom(N),
-    catch(once(ty_comparative(english, M, _, _)), _, fail),
+    catch(ty_comparative(english, M, _, _), _, fail),
     (   catch(ty_cmp_word(english, M, A, N), _, fail) -> true
     ;   atomic_list_concat([M, A], '_', N),
         catch(typology_meaning(english, adjective, A), _, fail),

@@ -1044,8 +1044,11 @@ ty_adjective_list(english, result, [so]).
 ty_adjective_list(english, clause, [afraid, aware, glad, sure, certain, sorry, happy, puzzled, surprised, convinced, confident, proud, pleased, sad, angry, worried, amazed, relieved, thankful, grateful, disappointed, hopeful, unaware, conscious]).
 %% The adverbs a copula of two words is written with between its words
 %% (since 1.160.0: `She will never be late.', `He has always been a
-%% friend.'); any adverb is read there.
-ty_adjective_list(english, inside, [always, ever, never, often, seldom, rarely, sometimes, usually, generally, normally, still, already, also, just, probably, certainly, surely, really, hardly, scarcely, merely, simply, even, actually, definitely]).
+%% friend.'); any adverb is read there. Since 1.166.0 a verb's too, as a
+%% clause's first adjunct: before a verb of one word, after the first of
+%% two (`He never refused a dare.', `They have never coexisted.', `You
+%% will then be rich.').
+ty_adjective_list(english, inside, [always, ever, never, often, seldom, rarely, sometimes, usually, generally, normally, still, already, also, just, probably, certainly, surely, really, hardly, scarcely, merely, simply, even, actually, definitely, then]).
 %% The nouns an infinitive may follow, its subject the one the noun's act
 %% is of (since 1.96.0: `a bid to gain attention', `the right to vote');
 %% after them an infinitive is the noun's, never one of purpose. WordNet
@@ -1061,7 +1064,7 @@ ty_noun_list(english, singular_first, [archives, biceps, bounds, brakes, breeche
 %% The nouns a clause of `that' may follow (since 1.163.0: `He has an idea
 %% that we don't like him.', `the illusion that I am very wealthy').
 ty_noun_list(english, clause, [argument, assumption, attitude, belief, certainty, chance, claim, conclusion, conviction, doubt, evidence, fact, fear, feeling, guarantee, hope, idea, illusion, impression, knowledge, news, notion, possibility, premise, principle, promise, proof, proposition, realization, report, rumor, rumour, sign, statement, suggestion, theory, thought, view, warning]).
-ty_noun_list(english, time, [day, week, year, month, night, morning, evening, afternoon, hour, minute, weekend, summer, winter, spring, autumn, season, decade, century, time]).
+ty_noun_list(english, time, [day, week, year, month, night, morning, evening, afternoon, hour, minute, weekend, summer, winter, spring, autumn, season, decade, century, time, monday, tuesday, wednesday, thursday, friday, saturday, sunday]).
 %% The nouns a read may take where it reads nothing else, a word no
 %% noun's row has after an article (since 1.147.0: `A deep gash.'):
 %% WordNet's every noun.
@@ -1173,6 +1176,11 @@ ty_adposition(english, than, [than]).
 %% first of the endings that fits (happy happier, large larger, big
 %% bigger, tall taller); any other takes `more' (`more approachable').
 ty_comparative(english, more, [1-any, 2-[y, le, ow]], [y-ier, e-er, double-er, ''-er]).
+%% The superlative (since 1.166.0), a second row: the same adjectives'
+%% superlative is one word (happy happiest, large largest, big biggest,
+%% deep deepest), any other takes `most' (`most approachable');
+%% ty_irregular_comparative/3 is the first row's alone.
+ty_comparative(english, most, [1-any, 2-[y, le, ow]], [y-iest, e-est, double-est, ''-est]).
 ty_irregular_comparative(english, good, better).
 ty_irregular_comparative(english, bad, worse).
 ty_irregular_comparative(english, far, farther).
@@ -1664,3 +1672,12 @@ ty_capital(english, september, 'September').
 ty_capital(english, october, 'October').
 ty_capital(english, november, 'November').
 ty_capital(english, december, 'December').
+%% A day of the week is written with its capital too, and since 1.166.0 is
+%% a noun of time (`He dutifully visited his mother every Sunday.').
+ty_capital(english, monday, 'Monday').
+ty_capital(english, tuesday, 'Tuesday').
+ty_capital(english, wednesday, 'Wednesday').
+ty_capital(english, thursday, 'Thursday').
+ty_capital(english, friday, 'Friday').
+ty_capital(english, saturday, 'Saturday').
+ty_capital(english, sunday, 'Sunday').

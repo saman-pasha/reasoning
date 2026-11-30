@@ -937,3 +937,13 @@ The book should be here.	should(here(the(book))).
 He was through with school.	past(with(through(he), school)).
 The lights are on.	on(the(pl(light))).
 They tried to deal with the subject jocularly.	past(try(they, to(jocularly(with(deal(they), the(subject)))))).
+They have never coexisted.	perfect(never(coexist(they))).
+He could never refuse a dare.	dare(a(dare)). could(never(refuse(he, a(dare)))).
+The boy has just left the room.	perfect(just(leave(the(boy), the(room)))).
+The deepest values fell.	past(fall(the(pl(most(deep(value)))))).
+His home is New Jersey.	same(of(home, he), new_jersey).
+The Taiwanese capital is Taipeh.	same(the(taiwanese(capital)), taipeh).
+He sat down again, restively.	past(restively(again(sit_down(he)))).
+The stock market crashed on Black Friday.	past(on(crash(the(stock(market))), black_friday)).
+He secretly hoped that she would change her mind.	past(secretly(hope(he, that(conditional(change(she, of(mind, she))))))).
+They have left.	perfect(leave(they)).

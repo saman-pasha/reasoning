@@ -127,6 +127,7 @@ main :-
     that_at_level2,
     how_at_level2,
     here_at_level2,
+    never_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1391,6 +1392,25 @@ here_at_level2 :-
     must('an adverb made of an adjective', C2, 'past(hollowly(echo(the(ballroom)))).\n'),
     logic_translate(cocolog, english, C2, E2),
     must('and back', E2, 'The ballroom echoed hollowly.').
+
+%% 98. NEVER, IS NEW JERSEY (1.166.0). An adverb inside a verb's words is
+%% its atom's adverb as any is, and said back inside them (`They have never
+%% coexisted.' perfect(never(coexist(they)))); a name as a copula's
+%% predicate is the same thing as the subject (`His home is New Jersey.'
+%% same(of(home, he), new_jersey)); a superlative's predicate is named as a
+%% comparative's (tallest, most_unattractive).
+never_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'They have never coexisted.', C1),
+    must('an adverb inside the verb\'s words', C1, 'perfect(never(coexist(they))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'They have never coexisted.'),
+    logic_translate(english, cocolog, 'His home is New Jersey.', C2),
+    must('a name as a copula\'s predicate', C2, 'same(of(home, he), new_jersey).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'His home is New Jersey.'),
+    logic_translate(cocolog, english, 'tallest(the(boy)).\n', E3),
+    must('a superlative\'s predicate', E3, 'The boy is tallest.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

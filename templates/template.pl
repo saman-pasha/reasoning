@@ -238,7 +238,10 @@ ty_capital_nouns(xx).
 %%                                     Endings that fits (English [y-ier,
 %%                                     e-er, double-er, ''-er]; double: a
 %%                                     last consonant doubled after one
-%%                                     vowel, `bigger')
+%%                                     vowel, `bigger'); a second row is
+%%                                     the superlative (since 1.166.0:
+%%                                     English most, [y-iest, e-est,
+%%                                     double-est, ''-est]: `deepest')
 %% ty_comparative(xx, Adverb, Short, Endings).
 %%   e.g. ty_comparative(english, more, [1-any, 2-[y, le, ow]], [y-ier, e-er, double-er, ''-er]).
 

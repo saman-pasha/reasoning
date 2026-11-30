@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 881),
-    ( R >= 870 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 870 right', VR, ok),
-    ( K >= 867 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 867 kept', VK, ok).
+    check('the second measure: its sentences', N, 891),
+    ( R >= 880 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 880 right', VR, ok),
+    ( K >= 877 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 877 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1503,6 +1503,34 @@ that_at_level2 :-
     ( logic_translate(cocolog, english, 'always(same(of(mood, he))).\n', E2) -> true ; E2 = none ),
     check('an adverb before the same, back', E2, 'His mood is always the same.').
 
+%% 1.166.0: an adverb of a verb said back inside its words, a superlative,
+%% an adverb before a past verb with no subject, a name as a copula's
+%% predicate and as a complement, the days of the week.
+never_at_level2 :-
+    section('never refused, have never coexisted, the deepest values, a most unattractive prospect, highly influenced, is New Jersey, called him John, every Sunday, Black Friday, hoped secretly'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'He never refused a dare.'-'dare(a(dare)).\npast(never(refuse(he, a(dare)))).\n'-same,
+               'They have never coexisted.'-'perfect(never(coexist(they))).\n'-same,
+               'The deepest values fell.'-'past(fall(the(pl(most(deep(value)))))).\n'-same,
+               'Being unemployed is a most unattractive prospect.'-'prospect(nn(being, unemployed)).\nmost_unattractive(nn(being, unemployed)).\n'-'Being unemployed is a prospect. Being unemployed is most unattractive.',
+               'Highly influenced by his teacher.'-'past(by(highly(influence(someone)), of(teacher, he))).\n'-'Someone influenced highly by his teacher.',
+               'His home is New Jersey.'-'same(of(home, he), new_jersey).\n'-same,
+               'They called him John.'-'past(is_call(they, he, same(he, john))).\n'-same,
+               'He visited his mother every Sunday.'-'past(at_time(visit(he, of(mother, he)), A)) :-\n    sunday(A).\n'-same,
+               'The stock market crashed on Black Friday.'-'past(on(crash(the(stock(market))), black_friday)).\n'-same,
+               'He hoped secretly she would change her mind.'-'past(secretly(hope(he, that(conditional(change(she, of(mind, she))))))).\n'-'He secretly hoped that she would change her mind.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(cocolog, english, 'tallest(the(boy)).\n', E2) -> true ; E2 = none ),
+    check('a superlative\'s predicate, back', E2, 'The boy is tallest.'),
+    ( logic_translate(cocolog, english, 'same(the(capital), taipeh).\n', E3) -> true ; E3 = none ),
+    check('a name as the same thing, back', E3, 'The capital is Taipeh.').
+
 %% 1.165.0: an adverb as a copula's predicate, an adverb made of an
 %% adjective, a quantifier pronoun as a possessor, a front adverb before
 %% the future, an adverb before a clause object.
@@ -1518,7 +1546,7 @@ here_at_level2 :-
                'The ballroom echoed hollowly.'-'past(hollowly(echo(the(ballroom)))).\n'-same,
                'They tried to deal with the subject jocularly.'-'past(try(they, to(jocularly(with(deal(they), the(subject)))))).\n'-same,
                'Excuse someone\'s behavior.'-'imperative(excuse(you, of(behavior, someone))).\n'-'Excuse one\'s behavior.',
-               'Then he will be rich.'-'future(then(rich(he))).\n'-'He will be then rich.' ]),
+               'Then he will be rich.'-'future(then(rich(he))).\n'-'He will then be rich.' ]),
            ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
              check(S, C, Want),
              ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
@@ -1668,7 +1696,7 @@ joined_at_level2 :-
                'Upend the box and empty the contents.'-'imperative(upend(you, the(box))).\nimperative(empty(you, the(pl(content)))).\n'-'Upend the box. Empty the contents.',
                'The nomination was brief and to the point.'-'past(brief(the(nomination))).\npast(to(the(nomination), the(point))).\n'-'The nomination was brief. The nomination was to the point.',
                'The factor is not nitrate but phosphate.'-'is_not(nitrate(the(factor))).\nphosphate(the(factor)).\n'-'The factor is not a nitrate. The factor is a phosphate.',
-               'He came home, then he ate.'-'past(home(come(he))).\npast(then(eat(he))).\n'-'He came home. He ate then.',
+               'He came home, then he ate.'-'past(home(come(he))).\npast(then(eat(he))).\n'-'He came home. He then ate.',
                'Their answer was to sue me.'-'past(same(of(answer, they), to(sue(someone, i)))).\n'-same ]),
            ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
              check(S, C, Want),

@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -2633,7 +2633,8 @@ grammar_words :-
              check(Label, Rs, Want) )),
     forall(member(IR2-Want2, [
                clause(see, past, pos, np(boy, pl, two, []), np(dog, sg, one, []))-'Two boys saw one dog.',
-               clause(sleep, present, pos, np(dog, sg, def, []), none, [adv(never)])-'The dog sleeps never.' ]),
+               %% since 1.166.0 never is written inside the verb's words
+               clause(sleep, present, pos, np(dog, sg, def, []), none, [adv(never)])-'The dog never sleeps.' ]),
            ( ( typology_write(english, IR2, W2) -> true ; W2 = none ),
              atomic_list_concat(['written: ', Want2], Label2),
              check(Label2, W2, Want2) )).
@@ -3580,9 +3581,9 @@ here_and_made :-
                'Excuse someone\'s behavior.'-clause(excuse, imperative, pos, pron(2, sg, _), of(qp(some, person), np(behavior, sg, def, [])))-same,
                'Nobody\'s fault.'-phrase(of(qp(no, person), np(fault, sg, def, [])))-same,
                'Everything\'s fine.'-copula(present, pos, qp(every, thing), adj([fine]))-'Everything is fine.',
-               'Then you\'ll be rich.'-copula(future, pos, pron(2, sg, _), adj([adv(then, rich)]))-'You will be then rich.',
-               'He hoped secretly she would change her mind.'-clause(hope, past, pos, pron(3, sg, m), that(clause(change, conditional, pos, pron(3, sg, f), of(pron(3, sg, f), np(mind, sg, def, [])), [])), [adv(secretly)])-'He hoped that she would change her mind secretly.',
-               'Stated further that he would not cooperate with them.'-clause(state, past, pos, pron(3, sg, zero), that(clause(cooperate, conditional, neg, pron(3, sg, m), none, [pp(with, pron(3, pl, _))])), [adv(further)])-'Stated that he would not cooperate with them further.' ]),
+               'Then you\'ll be rich.'-copula(future, pos, pron(2, sg, _), adj([adv(then, rich)]))-'You will then be rich.',
+               'He hoped secretly she would change her mind.'-clause(hope, past, pos, pron(3, sg, m), that(clause(change, conditional, pos, pron(3, sg, f), of(pron(3, sg, f), np(mind, sg, def, [])), [])), [adv(secretly)])-'He secretly hoped that she would change her mind.',
+               'Stated further that he would not cooperate with them.'-clause(state, past, pos, pron(3, sg, zero), that(clause(cooperate, conditional, neg, pron(3, sg, m), none, [pp(with, pron(3, pl, _))])), [adv(further)])-'Further stated that he would not cooperate with them.' ]),
            ( ( once(typology_read(english, T, R)) -> true ; R = none ),
              ( R = Want -> V = yes ; V = R ),
              atomic_list_concat(['English, the first reading: ', T], Label),
@@ -3599,6 +3600,55 @@ here_and_made :-
     check('an adverb of no list is no predicate', R4, none),
     ( typology_made_adverb(spanish, 'rápidamente') -> A5 = yes ; A5 = no ),
     check('a language with no ending row makes no adverb', A5, no),
+    ( once(typology_read(italian, 'Il ragazzo vede il cane.', R6)) -> true ; R6 = none ),
+    check('Italian keeps its plain reading', R6, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
+
+%% 1.166.0: an adverb of a verb written inside its words, a superlative of
+%% one word, an adverb before a past verb with no subject, a last adverb
+%% after a comma, a name as a copula's predicate and as a complement, have
+%% and a participle, the days of the week.
+never_and_names :-
+    section('never refused, have never coexisted, could never refuse, the deepest values, the rarest stones, highly influenced, took the joke well, further stated, sat down again, restively, is John, called him John, have left, every Sunday, Black Friday'),
+    forall(member(T-Want-Back, [
+               'He never refused a dare.'-clause(refuse, past, pos, pron(3, sg, m), np(dare, sg, indef, []), [adv(never)])-same,
+               'They have never coexisted.'-clause(coexist, perfect, pos, pron(3, pl, _), none, [adv(never)])-same,
+               'He could never refuse a dare.'-clause(refuse, modal(could), pos, pron(3, sg, m), np(dare, sg, indef, []), [adv(never)])-same,
+               'The boy has just left the room.'-clause(leave, perfect, pos, np(boy, sg, def, []), np(room, sg, def, []), [adv(just)])-same,
+               'She will probably come tomorrow.'-clause(come, future, pos, pron(3, sg, f), none, [adv(probably), adv(tomorrow)])-same,
+               'The deepest values fell.'-clause(fall, past, pos, np(value, pl, def, [adv(most, deep)]), none)-same,
+               'The rarest stones fell.'-clause(fall, past, pos, np(stone, pl, def, [adv(most, rare)]), none)-same,
+               'The happiest man smiled.'-clause(smile, past, pos, np(man, sg, def, [adv(most, happy)]), none)-same,
+               %% the IR does not say where the adverb stood: with no subject it
+               %% is written after the verb, as `Took the joke well.' wants
+               'Highly influenced by his teacher.'-clause(influence, past, pos, pron(3, sg, zero), none, [adv(highly), pp(by, of(pron(3, sg, m), np(teacher, sg, def, [])))])-'Influenced highly by his teacher.',
+               'Linearly polarized radiation.'-clause(polarize, past, pos, pron(3, sg, zero), np(radiation, sg, mass, []), [adv(linearly)])-'Polarized radiation linearly.',
+               'Took the joke well.'-clause(take, past, pos, pron(3, sg, zero), np(joke, sg, def, []), [adv(well)])-same,
+               'Glanced away.'-clause(glance, past, pos, pron(3, sg, zero), none, [adv(away)])-same,
+               'Further stated that he would not cooperate with them.'-clause(state, past, pos, pron(3, sg, zero), that(clause(cooperate, conditional, neg, pron(3, sg, m), none, [pp(with, pron(3, pl, _))])), [adv(further)])-same,
+               'He sat down again, restively.'-clause(sit_down, past, pos, pron(3, sg, m), none, [adv(again), adv(restively)])-'He sat down again restively.',
+               'His home is New Jersey.'-copula(present, pos, of(pron(3, sg, m), np(home, sg, def, [])), name('New Jersey'))-same,
+               'They called him John.'-clause(call, past, pos, pron(3, pl, _), oc(pron(3, sg, m), name('John')))-same,
+               'The dog was named Rex.'-clause(name, pass(past), pos, np(dog, sg, def, []), oc(name('Rex')))-same,
+               'They have left.'-clause(leave, perfect, pos, pron(3, pl, _), none)-same,
+               'He visited his mother every Sunday.'-clause(visit, past, pos, pron(3, sg, m), of(pron(3, sg, m), np(mother, sg, def, [])), [time(np(sunday, sg, every, []))])-same,
+               'The stock market crashed on Black Friday.'-clause(crash, past, pos, np(market, sg, def, [stock]), none, [pp(on, name('Black Friday'))])-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'The biggest dog barked.', R1)) -> true ; R1 = none ),
+    check('an adjective of the lexicon\'s own word is read so first', R1, clause(bark, past, pos, np(dog, sg, def, [biggest]), none)),
+    ( once(typology_read(english, 'John is better than Mary.', R2)) -> true ; R2 = none ),
+    check('an irregular comparative is the first row\'s', R2, copula(present, pos, name('John'), adj([ap(better, pp(than, name('Mary')))]))),
+    ( once(typology_read(english, 'Regularly gives short weight.', R3)) -> true ; R3 = none ),
+    check('the chance of an adverb before a past verb keeps only such a clause', R3, clause(give, present, pos, pron(3, sg, zero), np(weight, sg, mass, [short]), [adv(regularly)])),
+    ( once(typology_read(english, 'They have enough.', R5)) -> true ; R5 = none ),
+    ( R5 = clause(have, present, pos, pron(3, pl, _), none, [adv(enough)]) -> V5 = yes ; V5 = R5 ),
+    check('an adverb of have that is no participle', V5, yes),
     ( once(typology_read(italian, 'Il ragazzo vede il cane.', R6)) -> true ; R6 = none ),
     check('Italian keeps its plain reading', R6, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
 
@@ -4234,7 +4284,9 @@ names :-
                'The boy sleeps with Mary.'-[clause(sleep, present, pos, B, none, [pp(with, name('Mary'))])],
                'Who sees Mary?'-[question(clause(see, present, pos, wh(who), name('Mary')))],
                'John swim.'-[], 'The John sleeps.'-[],
-               'Intellectually influenced.'-[], 'Zorblax is a short crumbly cookie.'-[],
+               %% no name: since 1.166.0 an adverb before a past verb with no subject
+               'Intellectually influenced.'-[clause(influence, past, pos, pron(3, sg, zero), none, [adv(intellectually)])],
+               'Zorblax is a short crumbly cookie.'-[],
                %% shortbread is no name: since 1.123.0 a noun (lexicon/every_noun.txt)
                'Shortbread is a short crumbly cookie.'-[copula(present, pos, np(shortbread, sg, mass, []), np(cookie, sg, indef, [short, crumbly]))] ]),
            ( findall(R, typology_read(english, T, R), Rs),
@@ -4471,8 +4523,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7102 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 102 sentences read at 1.165.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7115 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 115 sentences read at 1.166.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

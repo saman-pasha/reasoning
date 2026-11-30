@@ -220,6 +220,7 @@ main :-
     that_and_same,
     how_and_enough,
     here_and_made,
+    never_and_names,
     format("~ndone~n", []).
 
 
@@ -2203,6 +2204,33 @@ here_and_made :-
     once(typology_read(english, 'He hoped secretly she would change her mind.', IR4)),
     IR4 = clause(V4, _, _, _, _, J4),
     must('an adverb before a clause object', V4-J4, hope-[adv(secretly)]).
+
+%% 131. NEVER, THE DEEPEST, IS JOHN (1.166.0). An adverb of the template's
+%% inside list that is a clause's first adjunct is written before a verb of
+%% one word or after the first of two (`He never refused a dare.', `They
+%% have never coexisted.'), and so is any adverb of a clause whose object
+%% is a clause; a second ty_comparative/4 row is the superlative
+%% (`the deepest values' adv(most, deep)); where nothing else reads, an
+%% adverb before a past verb with no subject is its first adjunct (`Highly
+%% influenced by his teacher.'); a name is a copula's predicate (`His home
+%% is New Jersey.') and an object's complement (`They called him John.').
+never_and_names :-
+    typology_load(english),
+    IR1 = clause(refuse, modal(could), pos, pron(3, sg, m), np(dare, sg, indef, []), [adv(never)]),
+    typology_write(english, IR1, W1),
+    must('never written inside the verb\'s words', W1, 'He could never refuse a dare.'),
+    once(typology_read(english, 'The deepest values fell.', IR2)),
+    IR2 = clause(_, _, _, np(_, _, _, A2), _),
+    must('a superlative of one word', A2, [adv(most, deep)]),
+    once(typology_read(english, 'Highly influenced by his teacher.', IR3)),
+    IR3 = clause(V3, T3, _, _, _, [J3|_]),
+    must('an adverb before a past verb with no subject', V3-T3-J3, influence-past-adv(highly)),
+    once(typology_read(english, 'His home is New Jersey.', IR4)),
+    IR4 = copula(_, _, _, P4),
+    must('a name as a copula\'s predicate', P4, name('New Jersey')),
+    once(typology_read(english, 'They called him John.', IR5)),
+    IR5 = clause(_, _, _, _, oc(_, C5)),
+    must('a name as an object\'s complement', C5, name('John')).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
