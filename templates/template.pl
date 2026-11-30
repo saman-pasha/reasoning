@@ -536,7 +536,12 @@ ty_conjunct_marks(xx).
 %%                                     predicate: an adverb that may be a
 %%                                     copula's predicate, read as an
 %%                                     adjective of its own word, `The
-%%                                     book is here.', a list)
+%%                                     book is here.', a list; since
+%%                                     1.167.0 after_place: an adverb of
+%%                                     time written after such a word
+%%                                     when it grades it, as a word of
+%%                                     the predicate list is, `The stock
+%%                                     market is down today.', a list)
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
 

@@ -696,10 +696,11 @@ lg_no_head(of(P, H0), of(P, H)) :- lg_no_head(H0, H).
 lg_pass_purpose(J, '$pinf'(J, _)) :- nonvar(J), lg_inf_parts(J, _, _, _), !.
 lg_pass_purpose(J, J).
 
+%% `a billion' and `a zillion' since 1.167.0.
 lg_count_det(D) :-
     memberchk(D, [one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
                   twenty, thirty, forty, fifty, hundred, thousand, million, billion, a_hundred, a_thousand,
-                  a_million, many, much, few, most, both, a_few,
+                  a_million, a_billion, a_zillion, many, much, few, most, both, a_few,
                   too_many, too_much, so_many, so_much, another, more, less, fewer, fewer_and_fewer]), !.
 %% `at least' before a number (since 1.157.0: at_least_three, `at least
 %% three good songs' a(pl(at_least_three(good(song))))).

@@ -198,7 +198,12 @@
 %%                                     predicate: an adverb that may be a
 %%                                     copula's predicate, read as an
 %%                                     adjective of its own word, `The
-%%                                     book is here.', a list)
+%%                                     book is here.', a list; since
+%%                                     1.167.0 after_place: an adverb of
+%%                                     time written after such a word
+%%                                     when it grades it, as a word of
+%%                                     the predicate list is, `The stock
+%%                                     market is down today.', a list)
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -2609,6 +2614,15 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_padv_used(As, IR2),
         IR1 = '$ty_out'(IR2)
     *-> true
+    ;   \+ nb_current('$ty_madv', on),
+        ty_padv_chance(L, Lowered, As),
+        ty_padv_back(L, Text, Lowered, M, Text1),
+        b_setval('$ty_madv', on),
+        ty_padj_rows(L, As, ty_read_one(L, Text1, IR3, Topics)),
+        b_setval('$ty_madv', off),
+        ty_padv_used(As, IR3), ty_cback_grade(M, IR3, IR2),
+        IR1 = '$ty_out'(IR2)
+    *-> true
     ;   ty_intj_split(L, Text, M, T2),
         typology_read(L, T2, IR2, Topics),
         IR1 = '$ty_out'(intj(M, IR2))
@@ -3593,15 +3607,34 @@ typology_place_adjective(L, W) :-
 
 ty_padv_used(Ws, T) :-
     compound(T),
-    (   T = copula(_, _, _, adj(Xs)), is_list(Xs), member(X, Xs), ( atom(X) -> A = X ; nonvar(X), X = ap(A, _) ), memberchk(A, Ws) -> true
+    (   T = copula(_, _, _, adj(Xs)), is_list(Xs), member(X, Xs), ty_padv_head(X, A), memberchk(A, Ws) -> true
     ;   T =.. [_|Args], member(X, Args), ty_padv_used(Ws, X) -> true
     ).
+
+%% Since 1.167.0 the chance reads the words with their last adverb taken
+%% off where they read nothing so, and that adverb grades the predicate as
+%% the back adverb's chance's does (`The stock market is down today.'
+%% adj([adv(today, down)]), `You shouldn't be up here.'): under the rows
+%% the words with it read a wrong reading first (`down today' a noun
+%% phrase) and the back adverb's chance is never asked.
+ty_padv_back(L, Text, Lowered, M, Text1) :-
+    atom(Text), last(Lowered, W), atom(W),
+    ty_adverb(L, M, W), \+ ty_word_class(L, adjective, W),
+    atom_length(W, N), sub_atom(Text, Bf, N, Af, W), Af =< 2,
+    sub_atom(Text, _, Af, 0, P), \+ sub_atom(P, _, _, _, ' '),
+    Bf1 is Bf - 1, Bf1 > 0, sub_atom(Text, Bf1, 1, _, ' '), !,
+    sub_atom(Text, 0, Bf1, _, Pre), atom_concat(Pre, P, Text1).
+
+%% The predicate's word, under the adverbs that grade it (since 1.167.0:
+%% `The stock market is down today.' adj([adv(today, down)])).
+ty_padv_head(X, A) :- atom(X), !, A = X.
+ty_padv_head(X, A) :- nonvar(X), ( X = ap(A0, _) -> ty_padv_head(A0, A) ; X = adv(_, Y), ty_padv_head(Y, A) ).
 
 ty_ir_padv(L, T, As) :- findall(A, ty_ir_padv_one(L, T, A), As0), sort(As0, As), As \== [].
 
 ty_ir_padv_one(L, T, A) :-
     compound(T),
-    (   T = copula(_, _, _, adj(Xs)), is_list(Xs), member(X, Xs), ( atom(X) -> A = X ; nonvar(X), X = ap(A, _) ), typology_place_adjective(L, A)
+    (   T = copula(_, _, _, adj(Xs)), is_list(Xs), member(X, Xs), ty_padv_head(X, A), typology_place_adjective(L, A)
     ;   T =.. [_|Args], member(X, Args), ty_ir_padv_one(L, X, A)
     ).
 
@@ -3962,15 +3995,20 @@ ty_read_bases(L, Surface, Topics, Mood, IR0, C) :-
     b_setval('$ty_rel_open', f([])),
     ty_poss_flag(L, Bases),
     ty_coord_flag(L, Bases),
-    ty_name_flag(L, Bases),
-    ty_qp_flag(L, Bases),
+    %% ty_name_flag/2 and ty_qp_flag/2 written in place (since 1.167.0):
+    %% two calls less a read pay for the command first's article test
+    %% (ty_mood_read/6).
+    ( member(NfW, Bases), ty_name_token(L, NfW) -> NfF = yes ; NfF = no ),
+    b_setval('$ty_name', f(NfF)),
+    ( member(QfW, Bases), '$ty_qp_first'(L, QfW, _, _, _) -> QfF = yes ; QfF = no ),
+    b_setval('$ty_qp', f(QfF)),
     ty_subord_flag(L, Bases),
     ty_adp_flag(L, Bases),
     ty_cmp_flag(L, Bases),
     ty_ap_flag(L, Bases),
     ty_av_flag(L, Bases),
     ty_parse_reset(L),
-    ty_mood(Mood, L, IR0, C, Goal),
+    ty_mood_read(Mood, L, IR0, C, Bases, Goal),
     ty_nn_passes(L, Bases, Goal).
 
 %% A NOUN BEFORE A NOUN is read only where the words have no reading
@@ -4310,8 +4348,10 @@ ty_reads_as(Mood, L, IR0, Tokens, Topics, Massr) :-
            b_setval('$ty_rel_open', f([])),
            ty_poss_flag(L, Tokens),
            ty_coord_flag(L, Tokens),
-           ty_name_flag(L, Tokens),
-           ty_qp_flag(L, Tokens),
+           ( member(NfW, Tokens), ty_name_token(L, NfW) -> NfF = yes ; NfF = no ),
+           b_setval('$ty_name', f(NfF)),
+           ( member(QfW, Tokens), '$ty_qp_first'(L, QfW, _, _, _) -> QfF = yes ; QfF = no ),
+           b_setval('$ty_qp', f(QfF)),
            ty_subord_flag(L, Tokens),
            ty_adp_flag(L, Tokens),
            aggregate_all(min(C), ( ty_mood(Mood, L, IR0, C, G), phrase(G, Tokens) ), C1),
@@ -5902,6 +5942,25 @@ ty_wh_features(who, [def, sg, person]).
 ty_wh_features(what, [indef, sg, inanimate]).
 
 %% ---- statements ---------------------------------------------------------------------
+
+%% A COMMAND FIRST (since 1.167.0): where a read's first word is a verb's
+%% and the second an article's ('$ty_cmdart'/2, the template's def and
+%% indef articles in a language with commands, made at load), its
+%% statement's goal is ty_sentence_cf//2 (ty_mood_read/6, once a read): the
+%% command, and only where it reads nothing every other reading. A first
+%% word that is a noun's too was read as a subject first, with a relative
+%% clause of no marker after it, at every statement's and phrase's turn:
+%% `Graft the cherry tree branch onto the plum tree.' took 5.2 million
+%% inferences (`Attach ...' 0.3 million), past the measure's limit, 2.0
+%% now. The writer's check reads with ty_sentence//2 as before; asked at
+%% each ty_sentence//2 call, the test cost each language's bench 26 112
+%% inferences, and as a call of its own after ty_mood/5 4 896.
+ty_mood_read(statement, L, IR, 0, [W1, W2|_], ty_sentence_cf(L, IR)) :-
+    atom(W2), '$ty_cmdart'(W2, L), atom(W1), ty_word_class(L, verb, W1), !.
+ty_mood_read(statement, L, IR, 0, _, ty_sentence(L, IR)).
+ty_mood_read(question, L, IR, C, _, ty_ask(L, IR, C)).
+
+ty_sentence_cf(L, C, S0, S) :- ( ty_command(L, C, S0, S) *-> true ; ty_sentence(L, C, S0, S) ).
 
 %% A statement has no question word.
 ty_sentence(L, IR) --> ty_clause(L, IR), { ty_wh_count(IR, yes_no) }.
@@ -7989,9 +8048,15 @@ ty_ger_long(L, V, O, Js, S0, S) :-
 ty_ger_first(S0, S0) :-
     (   var(S0) -> true ; nb_current('$ty_words', W), S0 == W ).
 
+%% Since 1.167.0 an adverb's word may stand before the form in -ing, the
+%% gerund's first adjunct (`He was on trial for allegedly murdering his
+%% wife.' ger(murder, ..., [adv(allegedly)])).
 ty_ger_ahead(L, S0, S0) :-
     (   var(S0) -> '$ty_ger_made'(L)
-    ;   nb_current('$ty_ger', on), S0 = [W|_], atom(W), atom_concat(_, ing, W)
+    ;   nb_current('$ty_ger', on), S0 = [W|R], atom(W),
+        (   atom_concat(_, ing, W) -> true
+        ;   R = [W2|_], atom(W2), atom_concat(_, ing, W2), '$ty_avw'(W, L)
+        )
     ).
 
 %% THE COPULA'S INFINITIVE (since 1.137.0): inf(be, Predicate), the
@@ -9562,7 +9627,15 @@ ty_exist_number(np(_, N, _, _), N).
 ty_exist_number(np_pp(NP, _), N) :- ty_exist_number(NP, N).
 ty_exist_number(of(_, NP), N) :- ty_exist_number(NP, N).
 ty_exist_number(rel(NP, _), N) :- ty_exist_number(NP, N).
-ty_exist_number(and(_), pl).
+%% Noun phrases joined are plural; since 1.167.0 they take their first
+%% item's number first, as English agrees with the nearest (`There was
+%% anger and fear.', `There is a cat and a dog.'), and the plural is read
+%% too (`There were a cat and a dog.').
+ty_exist_number(and(Xs), N) :-
+    (   nonvar(Xs), Xs = [X|_], ty_exist_number(X, N1)
+    ->  ( N = N1 ; N1 \== pl, N = pl )
+    ;   N = pl
+    ).
 ty_exist_number(qp(_, _), sg).
 ty_exist_number(adv(_, NP), N) :- ty_exist_number(NP, N).
 
@@ -12052,6 +12125,7 @@ ty_feats_make(L) :-
     ( ty_subject_unsaid(L, 3) -> assertz('$ty_unsaid'(L)) ; true ),
     ( ty_noun_modifier(L, NmP) -> assertz('$ty_nmod'(L, NmP)) ; true ),
     ( once(ty_tense_form(L, imperative, _, _, _)) -> assertz('$ty_commands'(L)) ; true ),
+    ty_feats_cmdart(L),
     ( once(ty_case(L, _, _)) -> assertz('$ty_cased'(L)) ; true ),
     ( once(ty_adjective_ending(L, _, _, _, _, _)) -> assertz('$ty_declines'(L)) ; true ),
     ( once(ty_negative_article(L, _, _, _, _)) -> assertz('$ty_kein_lang'(L)) ; true ),
@@ -12169,6 +12243,12 @@ ty_feats_make(L) :-
 %% its own since 1.164.0, as one clause over a page is no row a store keeps).
 ty_feats_lists(L) :-
     retractall('$ty_defadj'(L, _)), retractall('$ty_avlast'(L, _)), retractall('$ty_whadj'(_, L, _)),
+    retractall('$ty_avpw'(_, L)), retractall('$ty_avlw'(_, L)),
+    (   ty_adjective_list(L, predicate, PlBs), is_list(PlBs)
+    ->  forall(member(PlW, PlBs), ( assertz('$ty_avpw'(PlW, L)), assertz('$ty_avlw'(PlW, L)) )),
+        ( ty_adjective_list(L, after_place, ApBs), is_list(ApBs) -> forall(member(ApW, ApBs), assertz('$ty_avlw'(ApW, L))) ; true )
+    ;   true
+    ),
     forall(( ty_wh_adjunct(WhK), ty_wh_word(L, WhK, [WhW|_]), atom(WhW), \+ '$ty_whadj'(WhW, L, WhK) ), assertz('$ty_whadj'(WhW, L, WhK))),
     ( ty_adjective_list(L, definite, DaBs), DaBs = [_|_] -> assertz('$ty_defadj'(L, DaBs)) ; true ),
     (   ty_adjective_list(L, after_grade, AgBs), AgBs = [_|_],
@@ -12179,6 +12259,18 @@ ty_feats_lists(L) :-
     (   ( ty_adjective_list(L, clause, [_|_]) ; ty_adjective_list(L, result, [_|_]) ; ty_noun_list(L, clause, [_|_]) ),
         once(ty_clause_mark(L, [CmW|_])), atom(CmW)
     ->  assertz('$ty_adjcl'(L)), assertz('$ty_clm1'(L, CmW))
+    ;   true
+    ).
+
+%% A command's article words ('$ty_cmdart'/2, since 1.167.0): the
+%% template's def and indef articles where it has commands, which
+%% ty_mood_read/6 asks of a sentence's second word. A clause of its own,
+%% as ty_feats_make/1 is one clause a page holds.
+ty_feats_cmdart(L) :-
+    retractall('$ty_cmdart'(_, L)),
+    (   '$ty_commands'(L)
+    ->  forall(( member(CaK, [def, indef]), ty_article(L, CaK, _, _, CaW), atom(CaW), \+ '$ty_cmdart'(CaW, L) ),
+               assertz('$ty_cmdart'(CaW, L)))
     ;   true
     ).
 
@@ -12199,6 +12291,13 @@ ty_feats_lists(L) :-
 :- dynamic('$ty_adjcl'/1).
 :- dynamic('$ty_defadj'/2).
 :- dynamic('$ty_avlast'/2).
+%% An article's word after which a verb's first word reads a command first
+%% (since 1.167.0, ty_mood_read/6's; ty_feats_cmdart/1 makes it).
+:- dynamic('$ty_cmdart'/2).
+%% The words of the predicate list and the words written after them
+%% (since 1.167.0, ty_av_item/10).
+:- dynamic('$ty_avpw'/2).
+:- dynamic('$ty_avlw'/2).
 :- dynamic('$ty_whadj'/3).
 :- dynamic('$ty_clm1'/2).
 :- dynamic('$ty_unsaid'/1).
@@ -13161,6 +13260,26 @@ ty_cmp_maybe(L, W) :-
 ty_cmp_text_word(L, W) :-
     nb_current('$ty_cmp', on), once(ty_cmp_word(L, _, _, W)).
 
+%% A PLACE'S OR A TIME'S ADVERB AFTER A WORD OF THE PREDICATE LIST (since
+%% 1.167.0), written: an adverb that grades a word of the template's
+%% ty_adjective_list(L, predicate, Bases) ('$ty_avpw'/2, the list's words,
+%% asked where typology_place_adjective/2 fails under the chance's rows) is
+%% written after it where its word is of that list or of the list
+%% ty_adjective_list(L, after_place, Bases) (English today, yesterday, ...):
+%% `The stock market is down today.' adj([adv(today, down)]), `You
+%% shouldn't be up here.', where `is today down' was written; and read so,
+%% where a word of the predicate list ('$ty_avpw'/2) has such a word after
+%% it ('$ty_avlw'/2, both made at load; ty_av_before/2 turns '$ty_av' on
+%% there).
+ty_av_item(before, L, M, A, R, As, End, D, S0, S) :-
+    (   var(S0)
+    ->  atom(A), atom(M), '$ty_avpw'(A, L),
+        once(ty_adverb(L, M, W)), '$ty_avlw'(W, L), !,
+        ty_av_adj(L, A, R, As, End, D, S0, [W|S])
+    ;   S0 = [W1, W|_], atom(W1), '$ty_avpw'(W1, L), atom(W), '$ty_avlw'(W, L),
+        ty_av_adj(L, A, R, As, End, D, S0, [W|S]),
+        atom(A), '$ty_avpw'(A, L), ty_adverb(L, M, W)
+    ).
 ty_av_item(before, L, M, A, R, As, End, D) --> ty_av_word(L, M), ty_av_inner(L, A, R, As, End, D), { ty_av_grade_ok(L, M, A, End) }.
 ty_av_item(after, L, M, A, R, As, End, D) --> ty_av_adj(L, A, R, As, End, D), ty_av_word(L, M).
 %% AN ADVERB THAT GRADES AFTER ITS ADJECTIVE (since 1.164.0), in a language
@@ -13260,6 +13379,8 @@ ty_av_before([W|Ws], L) :-
             ( once(ty_adjective(L, _, _, _, W2)) -> true ; ty_av_cmp_word(L, W2) )
         ->  true
         ;   '$ty_avlast'(L, AgWs), memberchk(W, AgWs)
+        ->  true
+        ;   '$ty_avpw'(W, L), Ws = [W2|_], atom(W2), '$ty_avlw'(W2, L)
         )
     ->  true
     ;   ty_av_before(Ws, L)

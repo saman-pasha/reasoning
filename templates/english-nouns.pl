@@ -7542,7 +7542,6 @@ ty_noun_in(english, closure, none, unknown, closure, regular).
 ty_noun_in(english, clot, none, unknown, clot, regular).
 ty_noun_in(english, clotbur, none, unknown, clotbur, regular).
 ty_noun_in(english, cloth, none, unknown, cloth, regular).
-ty_noun_in(english, clothes, none, unknown, clothes, regular).
 ty_noun_in(english, clothesbrush, none, unknown, clothesbrush, regular).
 ty_noun_in(english, clotheshorse, none, unknown, clotheshorse, regular).
 ty_noun_in(english, clothesline, none, unknown, clothesline, regular).
@@ -12089,7 +12088,6 @@ ty_noun_in(english, earmuff, none, unknown, earmuff, regular).
 ty_noun_in(english, earner, none, unknown, earner, regular).
 ty_noun_in(english, earnest, none, unknown, earnest, regular).
 ty_noun_in(english, earnestness, none, unknown, earnestness, regular).
-ty_noun_in(english, earnings, none, unknown, earnings, regular).
 ty_noun_in(english, earphone, none, unknown, earphone, regular).
 ty_noun_in(english, earpiece, none, unknown, earpiece, regular).
 ty_noun_in(english, earplug, none, unknown, earplug, regular).
@@ -33529,7 +33527,6 @@ ty_noun_in(english, sciolism, none, unknown, sciolism, regular).
 ty_noun_in(english, sciolist, none, unknown, sciolist, regular).
 ty_noun_in(english, scion, none, unknown, scion, regular).
 ty_noun_in(english, scission, none, unknown, scission, regular).
-ty_noun_in(english, scissors, none, unknown, scissors, regular).
 ty_noun_in(english, scissortail, none, unknown, scissortail, regular).
 ty_noun_in(english, scissure, none, unknown, scissure, regular).
 ty_noun_in(english, sciuromorpha, none, unknown, sciuromorpha, regular).
@@ -37402,7 +37399,6 @@ ty_noun_in(english, surrejoinder, none, unknown, surrejoinder, regular).
 ty_noun_in(english, surrender, none, unknown, surrender, regular).
 ty_noun_in(english, surrenderer, none, unknown, surrenderer, regular).
 ty_noun_in(english, surrey, none, unknown, surrey, regular).
-ty_noun_in(english, surroundings, none, unknown, surroundings, regular).
 ty_noun_in(english, surtax, none, unknown, surtax, regular).
 ty_noun_in(english, surtitle, none, unknown, surtitle, regular).
 ty_noun_in(english, surtout, none, unknown, surtout, regular).
@@ -38822,7 +38818,6 @@ ty_noun_in(english, tidemark, none, unknown, tidemark, regular).
 ty_noun_in(english, tidewater, none, unknown, tidewater, regular).
 ty_noun_in(english, tideway, none, unknown, tideway, regular).
 ty_noun_in(english, tidiness, none, unknown, tidiness, regular).
-ty_noun_in(english, tidings, none, unknown, tidings, regular).
 ty_noun_in(english, tidy, none, unknown, tidy, regular).
 ty_noun_in(english, tidytips, none, unknown, tidytips, regular).
 ty_noun_in(english, tie, none, unknown, tie, regular).
@@ -39086,7 +39081,6 @@ ty_noun_in(english, tonality, none, unknown, tonality, regular).
 ty_noun_in(english, tone, none, unknown, tone, regular).
 ty_noun_in(english, 'tone-beginning', none, unknown, 'tone-beginning', regular).
 ty_noun_in(english, toner, none, unknown, toner, regular).
-ty_noun_in(english, tongs, none, unknown, tongs, regular).
 ty_noun_in(english, tongue, none, unknown, tongue, regular).
 ty_noun_in(english, 'tongue-fish', none, unknown, 'tongue-fish', regular).
 ty_noun_in(english, 'tongue-flower', none, unknown, 'tongue-flower', regular).

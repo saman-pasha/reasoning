@@ -78,6 +78,16 @@ ty_noun_in(english, moose, none, animate, moose, same).
 ty_noun_in(english, salmon, none, animate, salmon, same).
 ty_noun_in(english, trout, none, animate, trout, same).
 ty_noun_in(english, swine, none, animate, swine, same).
+%% A noun of no singular whose word no singular noun makes (since 1.167.0:
+%% `The clothes were dry.', where WordNet's lemma `clothes' was a singular
+%% with a regular plural): singular too, as through 1.166.0, so a line that
+%% read keeps its reading.
+ty_noun_in(english, clothes, none, inanimate, clothes, same).
+ty_noun_in(english, scissors, none, inanimate, scissors, same).
+ty_noun_in(english, tongs, none, inanimate, tongs, same).
+ty_noun_in(english, surroundings, none, inanimate, surroundings, same).
+ty_noun_in(english, earnings, none, inanimate, earnings, same).
+ty_noun_in(english, tidings, none, inanimate, tidings, same).
 ty_noun_in(english, bison, none, animate, bison, same).
 ty_noun_in(english, species, none, inanimate, species, same).
 ty_noun_in(english, series, none, inanimate, series, same).
@@ -546,6 +556,10 @@ ty_article(english, billion, any, pl, billion).
 ty_article(english, a_hundred, any, pl, 'a hundred').
 ty_article(english, a_thousand, any, pl, 'a thousand').
 ty_article(english, a_million, any, pl, 'a million').
+%% since 1.167.0: `a billion' and `a zillion' (`A zillion people were
+%% there.' np(person, pl, a_zillion, []))
+ty_article(english, a_billion, any, pl, 'a billion').
+ty_article(english, a_zillion, any, pl, 'a zillion').
 %% A number of two words (since 1.161.0), two to twelve before hundred,
 %% thousand, million or billion: `Eleven million Jews are spread throughout
 %% Europe.' np(jew, pl, eleven_million, []), where `million' read as a noun
@@ -1034,6 +1048,9 @@ ty_adjective_list(english, definite, [same]).
 %% An adverb that grades after its adjective (since 1.164.0: `The box is
 %% small enough.', `small enough to carry').
 ty_adjective_list(english, after_grade, [enough]).
+%% since 1.167.0: a time's adverb written after a word of the predicate
+%% list it grades (`The stock market is down today.')
+ty_adjective_list(english, after_place, [today, yesterday, tomorrow, tonight, now, again]).
 ty_adjective_list(english, predicate, [here, there, out, up, down, in, on, off, over, through, abroad, ahead, behind, inside, outside, upstairs, downstairs, nearby, apart, aside, together, underway, aboard, ashore, around, about, overhead, afloat, astray, asleep, awake, alive, alone]).
 %% The adjectives a clause of `that' may follow (since 1.163.0: `Glad that
 %% they succeeded.', `She was afraid that her bloomers might have been

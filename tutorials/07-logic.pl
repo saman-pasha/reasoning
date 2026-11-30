@@ -128,6 +128,7 @@ main :-
     how_at_level2,
     here_at_level2,
     never_at_level2,
+    down_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1411,6 +1412,21 @@ never_at_level2 :-
     must('and back', E2, 'His home is New Jersey.'),
     logic_translate(cocolog, english, 'tallest(the(boy)).\n', E3),
     must('a superlative\'s predicate', E3, 'The boy is tallest.').
+
+%% 99. DOWN TODAY, A ZILLION (1.167.0). A word of the predicate list graded
+%% by a time's adverb is that adverb's atom (`The stock market is down
+%% today.' today(down(the(stock(market))))), said back with the adverb
+%% after it; `a zillion' counts its individual as `a million' does.
+down_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The stock market is down today.', C1),
+    must('a time\'s adverb after a predicate word', C1, 'today(down(the(stock(market)))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'The stock market is down today.'),
+    logic_translate(english, cocolog, 'A zillion people were there.', C2),
+    must('a zillion', C2, 'person(a(pl(a_zillion(person)))).\na_zillion(a(pl(a_zillion(person)))).\npast(there(a(pl(a_zillion(person))))).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'A zillion people were there.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

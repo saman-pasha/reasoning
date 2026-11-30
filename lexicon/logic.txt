@@ -947,3 +947,13 @@ He sat down again, restively.	past(restively(again(sit_down(he)))).
 The stock market crashed on Black Friday.	past(on(crash(the(stock(market))), black_friday)).
 He secretly hoped that she would change her mind.	past(secretly(hope(he, that(conditional(change(she, of(mind, she))))))).
 They have left.	perfect(leave(they)).
+The stock market is down today.	today(down(the(stock(market)))).
+He is up there.	there(up(he)).
+The book is here now.	now(here(the(book))).
+A zillion people were there.	person(a(pl(a_zillion(person)))). a_zillion(a(pl(a_zillion(person)))). past(there(a(pl(a_zillion(person))))).
+Graft the cherry tree branch onto the plum tree.	imperative(onto(graft(you, the(cherry(nn(tree, branch)))), the(nn(plum, tree)))).
+The clothes were dry.	past(dry(the(pl(clothes)))).
+Tamp the coffee grinds in the container to make espresso.	imperative(to(in(tamp(you, the(pl(nn(coffee, grind)))), the(container)), make(you, espresso))).
+The clothes were hung severally.	past(severally(hang(someone, the(pl(clothes))))).
+You shouldn't be up here.	is_not(should(here(up(you)))).
+The tailored clothes were harmonious with her military bearing.	past(with(harmonious(the(pl(tailored(clothes)))), of(military(bearing), she))).

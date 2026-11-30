@@ -221,6 +221,7 @@ main :-
     how_and_enough,
     here_and_made,
     never_and_names,
+    down_and_commands,
     format("~ndone~n", []).
 
 
@@ -2231,6 +2232,34 @@ never_and_names :-
     once(typology_read(english, 'They called him John.', IR5)),
     IR5 = clause(_, _, _, _, oc(_, C5)),
     must('a name as an object\'s complement', C5, name('John')).
+
+%% 132. DOWN TODAY, A ZILLION, GRAFT (1.167.0). A place's or a time's adverb
+%% after a word of the predicate list grades it and is written after it
+%% (`The stock market is down today.' adj([adv(today, down)])); `a zillion'
+%% is an article of two words, as `a million' is; an adverb may stand
+%% before a gerund (`for allegedly murdering his wife'); where a verb's
+%% word and an article's begin the words, the command is read first;
+%% noun phrases joined after `there' take their first item's number
+%% (`There was anger and fear.'); `clothes' is plural too.
+down_and_commands :-
+    typology_load(english),
+    once(typology_read(english, 'The stock market is down today.', IR1)),
+    IR1 = copula(_, _, _, P1),
+    must('a time\'s adverb after a word of the predicate list', P1, adj([adv(today, down)])),
+    typology_write(english, IR1, W1),
+    must('and written after it', W1, 'The stock market is down today.'),
+    once(typology_read(english, 'A zillion people were there.', IR2)),
+    IR2 = copula(_, _, np(_, _, D2, _), _),
+    must('a zillion', D2, a_zillion),
+    once(typology_read(english, 'Graft the cherry tree branch onto the plum tree.', IR3)),
+    IR3 = clause(V3, T3, _, _, _, _),
+    must('a command read first', V3-T3, graft-imperative),
+    once(typology_read(english, 'There was anger and fear.', IR4)),
+    IR4 = exist(T4, _, and(Xs4)), length(Xs4, N4),
+    must('a joined existence of its first item\'s number', T4-N4, past-2),
+    once(typology_read(english, 'The clothes were dry.', IR5)),
+    IR5 = copula(_, _, np(_, Num5, _, _), _),
+    must('a noun of no singular', Num5, pl).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
