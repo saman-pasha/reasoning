@@ -957,3 +957,13 @@ Tamp the coffee grinds in the container to make espresso.	imperative(to(in(tamp(
 The clothes were hung severally.	past(severally(hang(someone, the(pl(clothes))))).
 You shouldn't be up here.	is_not(should(here(up(you)))).
 The tailored clothes were harmonious with her military bearing.	past(with(harmonious(the(pl(tailored(clothes)))), of(military(bearing), she))).
+Her education was less important than his education.	past(less_important(of(education, she), of(education, he))).
+They gave him more money than he deserved.	money(a(than(more(money), that(past(deserve(he)))))). more(a(than(more(money), that(past(deserve(he)))))). past(give(they, he, a(than(more(money), that(past(deserve(he))))))).
+He came earlier than we expected.	past(than(earlier(come(he)), that(past(expect(we))))).
+He ran faster than his brother.	past(than(faster(run(he)), of(brother, he))).
+He tried not to laugh.	past(try(he, to(is_not(laugh(he))))).
+He decided not to go.	past(decide(he, to(is_not(go(he))))).
+A convenient excuse for not going.	excuse(a(for(convenient(excuse), ing(is_not(go(someone)))))). convenient(a(for(convenient(excuse), ing(is_not(go(someone)))))).
+Often the dog is not hungry.	often(is_not(hungry(the(dog)))).
+It is inconvenient not to have a telephone in the kitchen.	inconvenient(to(is_not(in(have(someone, a(telephone)), the(kitchen))))).
+He has more money than his brother.	money(a(than(more(money), of(brother, he)))). more(a(than(more(money), of(brother, he)))). have(he, a(than(more(money), of(brother, he)))).

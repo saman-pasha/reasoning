@@ -1903,6 +1903,13 @@ lg_that_fun(C, F) :-
 %% linking verb's complement's is: `Brought up to be aggressive and
 %% defiant.' past(to(bring_up(someone), and(aggressive(someone),
 %% defiant(someone)))).
+%% AN INFINITIVE OR A GERUND DENIED (since 1.168.0), its adjuncts' first
+%% item neg, is is_not round its atom's term: `He tried not to laugh.'
+%% past(try(he, to(is_not(laugh(he))))), `A convenient excuse for not
+%% going.' ... for(..., ing(is_not(go(someone)))); and back.
+lg_inf_fun(S, V2, O2, Js2, fun(is_not, [F])) :-
+    nonvar(Js2), Js2 = [N|Js3], N == neg, !,
+    lg_inf_fun(S, V2, O2, Js3, F).
 lg_inf_fun(S, be, P, _, F) :-
     nonvar(P), P = adj([_, _|_]),
     lg_atoms(copula(present, pos, none, P), S, P, As),
@@ -3758,6 +3765,9 @@ lg_atom_ir(L, pred(P, [A, fun(to, [F])]), How, IR) :-
 
 %% An infinitive's atom term read back: its verb, the noun phrase it is
 %% said of, its object and adjuncts.
+lg_inf_ir(L, How, F, V2, S2, O2, [neg|Js2]) :-
+    nonvar(F), F = fun(is_not, [F0]), !,
+    lg_inf_ir(L, How, F0, V2, S2, O2, Js2).
 lg_inf_ir(L, How, F, be, S2, adj(Ads), []) :-
     nonvar(F), F = fun(and, Fs0), Fs0 = [_, _|_],
     maplist(lg_and_atom_fun, Fs0, Fs), Fs = [fun(_, [A])|_],
@@ -3985,6 +3995,11 @@ lg_adjunct_ir(_, _, adv(M), adv(M)).
 %% adjective's atom inside an adposition phrase is the adjective's phrase
 %% (since 1.88.0: `The movie is unsuitable for children.').
 lg_ir_adjunct(clause(V, T, P, S, O), J, clause(V, T, P, S, O, [J])).
+%% A grade round a denied copula's adjective (since 1.168.0) grades the
+%% denial: often(is_not(hungry(the(dog)))) is `The dog is often not
+%% hungry.'
+lg_ir_adjunct(copula(T, neg, S, adj([A])), adv(M), copula(T, pos, S, adj([adv(M, adv(D, A))]))) :-
+    atom(A), lg_grade_adverb(M), catch(once(ty_adjective_of(english, denial, D)), _, fail), !.
 lg_ir_adjunct(copula(T, P, S, adj([A])), pp(Pr, NP), copula(T, P, S, adj([ap(A, pp(Pr, NP))]))) :-
     lg_graded_adj(A).
 lg_ir_adjunct(copula(T, P, S, adj([A])), adv(M), copula(T, P, S, adj([adv(M, A)]))) :-
@@ -4246,6 +4261,11 @@ lg_indef_np(L, Cs, S, np_pp(HNP, Inf)) :-
     lg_indef_np(L, Cs, T0, HNP).
 lg_indef_np(L, Cs, S, np_pp(HNP, that(IR))) :-
     nonvar(S), S = that(T0, X), lg_that_term_ir(L, X, IR), !,
+    lg_indef_np(L, Cs, T0, HNP).
+%% `Than' and a clause after a noun (since 1.168.0): than(T, that(Atom)) is
+%% `T than S' (`They gave him more money than he deserved.').
+lg_indef_np(L, Cs, S, np_pp(HNP, pp(than, cl(IR)))) :-
+    nonvar(S), S = than(T0, X), nonvar(X), X = that(A), lg_that_term_ir(L, A, IR), !,
     lg_indef_np(L, Cs, T0, HNP).
 lg_indef_np(L, Cs, S, np_pp(HNP, pp(P, XNP))) :-
     lg_pp_term(S), S =.. [P, T0, X], typology_meaning(L, adposition, P), !,

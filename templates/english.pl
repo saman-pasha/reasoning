@@ -1198,6 +1198,9 @@ ty_comparative(english, more, [1-any, 2-[y, le, ow]], [y-ier, e-er, double-er, '
 %% deep deepest), any other takes `most' (`most approachable');
 %% ty_irregular_comparative/3 is the first row's alone.
 ty_comparative(english, most, [1-any, 2-[y, le, ow]], [y-iest, e-est, double-est, ''-est]).
+%% `less' (since 1.168.0), a third row of no short adjective and no
+%% ending: its comparative is never one word (`less important than his').
+ty_comparative(english, less, [], []).
 ty_irregular_comparative(english, good, better).
 ty_irregular_comparative(english, bad, worse).
 ty_irregular_comparative(english, far, farther).
@@ -1224,6 +1227,10 @@ ty_noun_list(english, measure, [age, block, eon, foot, inch, kilometer, kilometr
 %% A noun read with a determiner alone, its word an adverb's too (since
 %% 1.160.0: `Things are right now.' is no noun phrase `right now').
 ty_noun_list(english, not_bare, [now]).
+%% A noun of a quantity (since 1.168.0): of an indefinite one with a plural
+%% possessor the subject is plural as well as singular (`Only a handful of
+%% responses were received.').
+ty_noun_list(english, quantity, [handful, number, lot, couple, majority, minority, host, multitude, bunch, dozen, variety]).
 ty_adverb(english, quickly, quickly).
 ty_adverb(english, slowly, slowly).
 ty_adverb(english, today, today).

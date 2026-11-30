@@ -2072,9 +2072,13 @@ ty_missing(L, bad(ty_subordinator(L, K, Ws))) :-
          forall(member(W, Ws), atom(W)) ).
 ty_missing(L, bad(ty_comparative(L, M, Sh, Es))) :-
     ty_comparative(L, M, Sh, Es),
-    \+ ( atom(M), is_list(Sh), Sh \== [],
-         forall(member(S, Sh), ( S = N-Ls, integer(N), N > 0, ( Ls == any -> true ; is_list(Ls), forall(member(X, Ls), atom(X)) ) )),
-         is_list(Es), Es \== [], forall(member(E, Es), ( E = B-W, atom(B), atom(W) )) ).
+    \+ ( atom(M),
+         (   Sh == [], Es == []
+         ->  true
+         ;   is_list(Sh), Sh \== [],
+             forall(member(S, Sh), ( S = N-Ls, integer(N), N > 0, ( Ls == any -> true ; is_list(Ls), forall(member(X, Ls), atom(X)) ) )),
+             is_list(Es), Es \== [], forall(member(E, Es), ( E = B-W, atom(B), atom(W) ))
+         ) ).
 ty_missing(L, bad(ty_irregular_comparative(L, A, W))) :-
     ty_irregular_comparative(L, A, W),
     \+ ( atom(A), atom(W) ).
@@ -3073,6 +3077,15 @@ ty_cfront_chance(L, [_|Written1], [W0|Lowered1], W, Written1, Lowered1) :-
 ty_cfront_grade(L, W, copula(T, pos, S, adj([A])), copula(T, pos, S, P)) :-
     atom(A), ty_cfront_tense(T),
     ty_cfront_pred(L, W, A, P).
+%% Since 1.168.0 a denied copula's one adjective takes the adverb round
+%% its denial, as the denial's chance reads `not' before an adjective
+%% (`Often drugs are not dissociable.' adj([adv(often, adv(not,
+%% dissociable))]), written `Drugs are often not dissociable.'): the
+%% adverb says how often the denial holds.
+ty_cfront_grade(L, W, copula(T, neg, S, adj([A])), copula(T, pos, S, adj([adv(W, adv(D, A))]))) :-
+    atom(A), ty_cfront_tense(T),
+    \+ ( ty_word_class(L, adjective, W), ty_adverb(L, W, W) ),
+    once(ty_adjective_of(L, denial, D)).
 %% Since 1.163.0 a predicate that is an adposition phrase or a noun phrase
 %% takes the adverb too, as the adverb before it is read (`Perhaps a
 %% million dollars are at stake.' copula(present, pos, np(dollar, pl,
@@ -5858,6 +5871,13 @@ ty_subject_wrapped(even(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(more_than(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(emph(NP, _), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(adjs(_, NP), N) :- nonvar(NP), ty_subject_number(NP, N).
+%% A noun of a quantity (ty_noun_list(L, quantity, Nouns), '$ty_qnoun'/2,
+%% since 1.168.0) with a plural possessor is singular and plural too (`Only
+%% a handful of responses were received.'): asked here, where only a
+%% subject given comes, the clause before every possessed subject's cost
+%% Persian's bench 1 440 inferences.
+ty_subject_wrapped(of(P, np(H, sg, indef, _)), pl) :-
+    nonvar(P), P = np(_, pl, _, _), atom(H), '$ty_qnoun'(H, _).
 ty_subject_wrapped(group(_), pl).
 ty_subject_wrapped(part(Q, NP), N) :- nonvar(Q), nonvar(NP), ty_part_number(Q, NP, N).
 ty_subject_number(of(_, P), N) :- nonvar(P), P = of(_, _), ty_subject_number(P, N).
@@ -7960,7 +7980,10 @@ ty_infinitive_words(L, V) -->
 %% infinitive's subject is the clause's own subject at level 2.
 ty_infinitive_ahead(L, S0, S0) :-
     (   var(S0) -> true
-    ;   ty_infinitive_mark(L, Ws) -> append(Ws, _, S0)
+    ;   ty_infinitive_mark(L, Ws)
+    ->  (   append(Ws, _, S0) -> true
+        ;   ty_phrase_negation(L, Ns), append(Ns, S1, S0), append(Ws, _, S1)
+        )
     ;   \+ nb_current('$ty_pinf', f(no))
     ).
 
@@ -8011,8 +8034,9 @@ ty_gerund(L, pass(V), none, Js) -->
     { ( var(S2) -> true ; S2 = [W2|_] -> \+ once(ty_adposition(L, _, [W2|_])) ; true ),
       b_setval('$ty_command', X0) }.
 ty_gerund(L, V, O, Js) -->
-    { V \== be, \+ ( nonvar(V), V = pass(_) ),
-      C = clause(V, gerund, pos, pron(3, sg, zero), O, Js),
+    { V \== be, \+ ( nonvar(V), V = pass(_) ) },
+    ty_inf_neg(L, Js, Js1),
+    { C = clause(V, gerund, pos, pron(3, sg, zero), O, Js1),
       ( nb_current('$ty_command', X0) -> true ; X0 = none ),
       b_setval('$ty_command', g(C)) },
     (   { ty_verb_last(L, rel) } -> ty_sub(ty_clause(L, C)) ; ty_clause(L, C) ),
@@ -8055,7 +8079,7 @@ ty_ger_ahead(L, S0, S0) :-
     (   var(S0) -> '$ty_ger_made'(L)
     ;   nb_current('$ty_ger', on), S0 = [W|R], atom(W),
         (   atom_concat(_, ing, W) -> true
-        ;   R = [W2|_], atom(W2), atom_concat(_, ing, W2), '$ty_avw'(W, L)
+        ;   R = [W2|_], atom(W2), atom_concat(_, ing, W2), ( '$ty_avw'(W, L) -> true ; ty_phrase_negation(L, [W]) )
         )
     ).
 
@@ -8065,7 +8089,8 @@ ty_ger_ahead(L, S0, S0) :-
 %% likely to be poor.', `It turned out to be a trojan horse.', `To be of
 %% any use.'. Tried after a verb's infinitive.
 ty_infinitive(L, be, P, Js) -->
-    { Js = [], '$ty_inf_be'(L),
+    ty_inf_neg(L, Js, Js1),
+    { Js1 = [], '$ty_inf_be'(L),
       C = copula(infinitive, pos, pron(3, sg, zero), P),
       ( nb_current('$ty_command', X0) -> true ; X0 = none ),
       b_setval('$ty_command', i(C)) },
@@ -8073,12 +8098,30 @@ ty_infinitive(L, be, P, Js) -->
     ty_infinitive_end(L),
     { b_setval('$ty_command', X0) }.
 ty_infinitive(L, V, O, Js) -->
-    { C = clause(V, infinitive, pos, pron(3, sg, zero), O, Js),
+    ty_inf_neg(L, Js, Js1),
+    { C = clause(V, infinitive, pos, pron(3, sg, zero), O, Js1),
       ( nb_current('$ty_command', X0) -> true ; X0 = none ),
       b_setval('$ty_command', i(C)) },
     (   { ty_verb_last(L, rel) } -> ty_sub(ty_clause(L, C)) ; ty_clause(L, C) ),
     ty_infinitive_end(L),
     { b_setval('$ty_command', X0) }.
+
+%% AN INFINITIVE OR A GERUND DENIED (since 1.168.0): the template's
+%% ty_phrase_negation(L, Words) before it, its adjuncts' first item neg
+%% (`He tried not to laugh.' inf(laugh, none, [neg]), `A convenient excuse
+%% for not going.' ger(go, none, [neg]), `It is inconvenient not to have a
+%% telephone in the kitchen.'). Reading, the words are taken where they
+%% stand before it; writing, an adjuncts' list whose first item is neg.
+ty_inf_neg(L, Js, Js1, S0, S) :-
+    (   nonvar(Js)
+    ->  (   Js = [N|Js2], N == neg
+        ->  Js1 = Js2, ty_phrase_negation(L, Ws), append(Ws, S, S0)
+        ;   Js1 = Js, S = S0
+        )
+    ;   nonvar(S0), S0 = [W|_], atom(W), ty_phrase_negation(L, Ws), append(Ws, S1, S0), S1 = [W1|_], atom(W1)
+    ->  Js = [neg|Js1], S = S1
+    ;   Js1 = Js, S = S0
+    ).
 
 %% An infinitive's clause takes the adjuncts after it (since 1.96.0): read,
 %% it ends where no adposition or adverb follows, so `He had to sell his
@@ -8234,7 +8277,11 @@ ty_adjunct_item(L, pp(Prep, NP)) --> ty_pp(L, Prep, NP), { ( '$ty_padv'(Prep, L)
 %% for both whose head took any item was tried at every adjunct written.
 ty_adjunct_item(L, time(NP)) --> { '$ty_time_made'(L), nb_current('$ty_time', on) }, ty_time_item(L, NP).
 ty_adjunct_item(L, W) --> { nonvar(W), W = wh(M), ty_wh_adjunct(M) }, ty_wh_words(L, M).
-ty_adjunct_item(L, adv(M)) --> [W], { ty_adverb(L, M, W), ( '$ty_padv'(W, L) -> ty_padv_adverb_ok(L, W) ; true ), \+ ty_grade_only(L, W) }, ty_here(S), { \+ ty_link_adjective(L, W, S), \+ ty_have_participle(L, W, S) }, ty_meant(L, adverb(M), [W]), { var(S) -> ty_vins_mark(L, M, W) ; true }.
+ty_adjunct_item(L, adv(M)) --> [W], { ty_adverb(L, M, W), ( '$ty_padv'(W, L) -> ty_padv_adverb_ok(L, W) ; true ), \+ ty_grade_only(L, W) }, ty_here(S), { \+ ty_link_adjective(L, W, S), \+ ty_have_participle(L, W, S) }, ty_meant(L, adverb(M), [W]),
+    { var(S) -> ty_vins_mark(L, M, W), ( ty_cmp_adverb(L, M) -> b_setval('$ty_than_ok', yes) ; true )
+    ; S = [TW|_], atom(TW), ty_adposition(L, than, [TW]), ty_cmp_adverb(L, M) -> b_setval('$ty_than_ok', yes)
+    ; true
+    }.
 
 %% ADVERBS JOINED (since 1.61.0): adv(and(Ms)), adv(or(Ms)) (`politically
 %% and economically'), written `A, B and C'; since 1.134.0 adv(but([A, B]))
@@ -8252,6 +8299,20 @@ ty_adjunct_item(L, inf(V, O, Js)) -->
     ty_infinitive_ahead(L),
     ty_infinitive(L, V, O, Js),
     { ty_inf_not_noun(L, V, O, Js) }.
+
+%% A COMPARATIVE ADVERB (since 1.168.0) takes `than' after it as an
+%% adjunct of its own ('$ty_than_ok' set for it): an irregular
+%% comparative (`better'), or the first row's comparative of one word of
+%% an adjective's word (`earlier', `faster', `harder': `He came earlier
+%% than we expected.' [adv(earlier), pp(than, cl(...))]). Not a
+%% ty_comparative/4 row's own adverb: `more than' before a noun phrase is
+%% the object's (`They offer more than one hundred channels.').
+ty_cmp_adverb(L, M) :-
+    atom(M),
+    (   ty_irregular_comparative(L, _, M) -> true
+    ;   sub_atom(M, _, 2, 0, CT), '$ty_cmp_end'(CT, L),
+        once(ty_comparative(L, C, _, _)), once(ty_cmp_word(L, C, _, M))
+    ).
 
 %% AN ADJECTIVE'S WORD AFTER A LINKING VERB (since 1.162.0): after a verb of
 %% ty_verb_list(L, linking_adjective, Base) with no object, a word that is
@@ -8685,11 +8746,13 @@ ty_pp_tail(L, pp(that(C)), _) --> { once(ty_clause_mark(L, Ws)) }, ty_tokens(Ws)
 %% AN EMPHATIC REFLEXIVE (since 1.127.0): emph(NP, Pronoun), a reflexive
 %% pronoun right after a noun phrase, of its person and number (`made by
 %% the president himself', `The law itself was unclear on that point.'),
-%% read where the text holds a reflexive's word ('$ty_prefl').
+%% read where the text holds a reflexive's word ('$ty_prefl'). Since
+%% 1.168.0 not after a bare noun (`Found himself saddled with more
+%% responsibility than power.' is no subject `found' and its reflexive).
 ty_pp_tail(L, emph(Pr), _) --> ty_words(1, 2, Ws, ty_pron_words(L, r, Pr, Ws)).
 ty_pp_tail(L, open(NP0), H) -->
     (   { NP0 = H }
-    ;   { nb_current('$ty_prefl', f(yes)), nonvar(H), H = np(_, N, _, _) },
+    ;   { nb_current('$ty_prefl', f(yes)), nonvar(H), H = np(_, N, HD, _), HD \== mass },
         ty_words(1, 2, Ws, ty_pron_words(L, r, Pr, Ws)),
         { Pr = pron(3, N, K), K \== one, NP0 = emph(H, Pr) }
     ;   ty_adp_next,
@@ -8764,9 +8827,17 @@ ty_ncl_chance(L, Ws) :-
 %% phrase whose adjectives hold a comparative (ty_cmp_item/2) takes the
 %% phrase of `than' after it ('$ty_than_ok' for that phrase alone): `A hinny
 %% has a gentler disposition than a mule.' np_pp(np(disposition, sg, indef,
-%% [adv(more, gentle)]), pp(than, np(mule, sg, indef, []))).
+%% [adv(more, gentle)]), pp(than, np(mule, sg, indef, []))). Since 1.168.0
+%% also a noun phrase whose determiner is a ty_comparative/4 row's (`more
+%% money than his brother', `more eclat than he really deserved'), where its
+%% noun is no adjective's word with a comparative of one word of that row:
+%% `Mary is more tall than John.' reads no noun `tall', as ty_av_item//8
+%% reads no `more tall'.
 ty_np_than(L, H, Old) :-
-    (   nonvar(H), H = np(_, _, _, As), is_list(As), member(A, As), ty_cmp_item(L, A)
+    (   nonvar(H), H = np(N, _, D, As),
+        (   is_list(As), member(A, As), ty_cmp_item(L, A) -> true
+        ;   atom(D), once(ty_comparative(L, D, _, _)), \+ ( atom(N), ty_cmp_word(L, D, N, _) )
+        )
     ->  ( nb_current('$ty_than_ok', Old0) -> Old = Old0 ; Old = no ), b_setval('$ty_than_ok', yes)
     ;   Old = '$none'
     ).
@@ -9638,6 +9709,10 @@ ty_exist_number(and(Xs), N) :-
     ).
 ty_exist_number(qp(_, _), sg).
 ty_exist_number(adv(_, NP), N) :- ty_exist_number(NP, N).
+%% `More than' before the noun phrase (since 1.168.0: `There are more than
+%% ten lawyers.', `There is more than a sufficiency of lawyers in this
+%% country.').
+ty_exist_number(more_than(NP), N) :- ty_exist_number(NP, N).
 
 ty_copula_parts([], _, _, _, _) --> [].
 ty_copula_parts([P|Ps], L, C, F, R) --> ty_copula_part(P, L, C, F, R), ty_copula_parts(Ps, L, C, F, R).
@@ -11441,11 +11516,17 @@ ty_coord_list(L, R, K, Ys, [F|Fs], S0, S) :-
         ;   ty_coord_rest(L, R, K, first, Xs, Fs, S1, S)
         ),
         Ys = [X|Xs],
-        \+ ( X = of(P, _), ty_bare_item(L, P), maplist(ty_bare_item(L), Xs) )
+        \+ ( X = of(P, _), ty_bare_item(L, P), maplist(ty_bare_item(L), Xs) ),
+        \+ ty_coord_mixed_ger(Ys)
     ;   Ys = [X|Xs],
         ty_conjunct(L, R, X, F, S0, S1),
         ty_coord_rest(L, R, K, first, Xs, Fs, S1, S)
     ).
+
+%% Gerunds joined only to gerunds (since 1.168.0, ty_conjunct//4).
+ty_coord_mixed_ger(Ys) :-
+    member(G, Ys), nonvar(G), G = ger(_, _, _), !,
+    member(X, Ys), \+ ( nonvar(X), X = ger(_, _, _) ), !.
 
 %% The first of not X but Y: an article's word alone, its noun the
 %% second's (`not one but three viruses'), or a noun phrase.
@@ -11528,6 +11609,20 @@ ty_share_item(Sh, X0, X) :-
 %% its role's (role(Role)).
 ty_conjunct(L, none, X, F) --> { ty_np_slot(X) }, ty_np(L, X, F).
 ty_conjunct(L, none, X, F) --> { ty_poss_slot(X) }, ty_poss(L, X, F).
+%% A gerund joined (since 1.168.0: `She was accused of cheating and
+%% stealing.' and([ger(cheat, none, []), ger(steal, none, [])])), in the
+%% gerund's chance as any gerund, inside an adposition phrase alone
+%% ('$ty_pagain' names its adposition) and where every item is a gerund
+%% (ty_coord_list//5): a gerund joined at a phrase's top or to a noun
+%% phrase read `Enjoying exterritorial privileges and rights.' as the
+%% gerund and the rights, and `Trying to sound offhanded and reassuring.'
+%% as two gerunds.
+ty_conjunct(L, none, G, [_, sg, inanimate, n]) -->
+    { nb_current('$ty_pagain', PA), atom(PA), PA \== none },
+    { var(G) -> true ; G = ger(_, _, _) },
+    ty_ger_ahead(L),
+    { G = ger(V, O, Js) },
+    ty_gerund(L, V, O, Js).
 ty_conjunct(L, none, X, F) --> ty_name_here, { ty_name_slot(X) }, ty_name_words(L, X, F).
 ty_conjunct(L, role(R), X, F) --> ty_name_here, { ty_name_slot(X) }, ty_name_role(L, R, X, F).
 ty_conjunct(L, role(R), X, F) --> { ty_np_slot(X) }, ty_marked_np(L, R, X, F, none).
@@ -12137,6 +12232,7 @@ ty_feats_make(L) :-
     ->  assertz('$ty_sub_used'(L))
     ;   true
     ),
+    ty_artfits_make(L),
     retractall('$ty_adpw'(_, L, _)), retractall('$ty_adpf'(_, L)),
     forall(( ty_adposition(L, PM, PWs), is_list(PWs), sort(PWs, PUs), member(PU, PUs), atom(PU) ),
            assertz('$ty_adpw'(PU, L, PM))),
@@ -12243,6 +12339,8 @@ ty_feats_make(L) :-
 %% its own since 1.164.0, as one clause over a page is no row a store keeps).
 ty_feats_lists(L) :-
     retractall('$ty_defadj'(L, _)), retractall('$ty_avlast'(L, _)), retractall('$ty_whadj'(_, L, _)),
+    retractall('$ty_qnoun'(_, L)),
+    ( ty_noun_list(L, quantity, QBs), is_list(QBs) -> forall(member(QB, QBs), assertz('$ty_qnoun'(QB, L))) ; true ),
     retractall('$ty_avpw'(_, L)), retractall('$ty_avlw'(_, L)),
     (   ty_adjective_list(L, predicate, PlBs), is_list(PlBs)
     ->  forall(member(PlW, PlBs), ( assertz('$ty_avpw'(PlW, L)), assertz('$ty_avlw'(PlW, L)) )),
@@ -12294,6 +12392,8 @@ ty_feats_cmdart(L) :-
 %% An article's word after which a verb's first word reads a command first
 %% (since 1.167.0, ty_mood_read/6's; ty_feats_cmdart/1 makes it).
 :- dynamic('$ty_cmdart'/2).
+%% The template's nouns of a quantity (since 1.168.0, ty_subject_number/2).
+:- dynamic('$ty_qnoun'/2).
 %% The words of the predicate list and the words written after them
 %% (since 1.167.0, ty_av_item/10).
 :- dynamic('$ty_avpw'/2).
@@ -12364,24 +12464,36 @@ ty_case_now(L, C) :-
 ty_case_fits(AC, C) :- ( AC == any -> true ; C == any -> true ; AC == C ).
 
 %% The article W fits the definiteness, the noun's gender and number, and
-%% the phrase's case where the language has cases.
-ty_article_fits(L, Def, G, N, W) :-
+%% the phrase's case where the language has cases. Since 1.168.0 a clause
+%% of each language's own, made at load (ty_artfits_make/1) of the
+%% language's kind: with cases, with a negative article, or neither; asked
+%% of '$ty_cased'/1 and '$ty_kein_lang'/1 at every article, the kind cost
+%% English's bench 2 inferences an article.
+:- dynamic(ty_article_fits/5).
+
+ty_artfits_make(L) :-
+    retractall(ty_article_fits(L, _, _, _, _)),
     (   '$ty_cased'(L)
-    ->  ty_case_now(L, C),
-        (   ty_kein_np
-        ->  Def == indef,
-            ty_negative_article(L, AG, AN, AC, W),
-            ty_fits(AG, G), ty_fits(AN, N), ty_case_fits(AC, C),
-            b_setval('$ty_kein_used', yes)
-        ;   ty_article_case(L, Def, AG, AN, AC, W),
-            ty_fits(AG, G), ty_fits(AN, N), ty_case_fits(AC, C)
-        )
-    ;   '$ty_kein_lang'(L), ty_kein_np, ( ty_negative_article_keeps(L) -> Def == indef ; true )
-    ->  Def == indef,
-        ty_negative_article(L, AG, AN, _, W),
-        ty_fits(AG, G), ty_fits(AN, N),
-        b_setval('$ty_kein_used', yes)
-    ;   ty_article(L, Def, AG, AN, W), ty_fits(AG, G), ty_fits(AN, N)
+    ->  assertz((ty_article_fits(L, Def, G, N, W) :-
+                    ( nb_current('$ty_case', C0) -> C = C0 ; C = any ),
+                    (   ty_kein_np
+                    ->  Def == indef,
+                        ty_negative_article(L, AG, AN, AC, W),
+                        ty_fits(AG, G), ty_fits(AN, N), ty_case_fits(AC, C),
+                        b_setval('$ty_kein_used', yes)
+                    ;   ty_article_case(L, Def, AG, AN, AC, W),
+                        ty_fits(AG, G), ty_fits(AN, N), ty_case_fits(AC, C)
+                    )))
+    ;   '$ty_kein_lang'(L)
+    ->  assertz((ty_article_fits(L, Def, G, N, W) :-
+                    (   ty_kein_np, ( ty_negative_article_keeps(L) -> Def == indef ; true )
+                    ->  Def == indef,
+                        ty_negative_article(L, AG, AN, _, W),
+                        ty_fits(AG, G), ty_fits(AN, N),
+                        b_setval('$ty_kein_used', yes)
+                    ;   ty_article(L, Def, AG, AN, W), ty_fits(AG, G), ty_fits(AN, N)
+                    )))
+    ;   assertz((ty_article_fits(L, Def, G, N, W) :- ty_article(L, Def, AG, AN, W), ty_fits(AG, G), ty_fits(AN, N)))
     ).
 
 %% A noun's word in the phrase's case: its case form where it has one,

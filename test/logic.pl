@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 901),
-    ( R >= 890 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 890 right', VR, ok),
-    ( K >= 887 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 887 kept', VK, ok).
+    check('the second measure: its sentences', N, 911),
+    ( R >= 900 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 900 right', VR, ok),
+    ( K >= 897 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 897 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1502,6 +1502,28 @@ that_at_level2 :-
              check(Label, E, Back1) )),
     ( logic_translate(cocolog, english, 'always(same(of(mood, he))).\n', E2) -> true ; E2 = none ),
     check('an adverb before the same, back', E2, 'His mood is always the same.').
+
+%% 1.168.0: less ... than, more N than with a clause, a comparative adverb
+%% and than, an infinitive or a gerund denied, a grade of a denial, gerunds
+%% joined.
+than_at_level2 :-
+    section('less important than, more money than he deserved, came earlier than, ran faster than, tried not to, for not going, often not hungry, cheating and stealing'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'Her education was less important than his education.'-'past(less_important(of(education, she), of(education, he))).\n'-same,
+               'They gave him more money than he deserved.'-'money(a(than(more(money), that(past(deserve(he)))))).\nmore(a(than(more(money), that(past(deserve(he)))))).\npast(give(they, he, a(than(more(money), that(past(deserve(he))))))).\n'-same,
+               'He came earlier than we expected.'-'past(than(earlier(come(he)), that(past(expect(we))))).\n'-same,
+               'He ran faster than his brother.'-'past(than(faster(run(he)), of(brother, he))).\n'-same,
+               'He tried not to laugh.'-'past(try(he, to(is_not(laugh(he))))).\n'-same,
+               'A convenient excuse for not going.'-'excuse(a(for(convenient(excuse), ing(is_not(go(someone)))))).\nconvenient(a(for(convenient(excuse), ing(is_not(go(someone)))))).\n'-same,
+               'Often the dog is not hungry.'-'often(is_not(hungry(the(dog)))).\n'-'The dog is often not hungry.',
+               'She was accused of cheating and stealing.'-'past(of(accuse(someone, she), and(ing(cheat(someone)), ing(steal(someone))))).\n'-'Someone accused her of cheating and stealing.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )).
 
 %% 1.167.0: a place's or a time's adverb after a word of the predicate
 %% list, a zillion, an adverb before a gerund, a command first, a joined

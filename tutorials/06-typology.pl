@@ -222,6 +222,7 @@ main :-
     here_and_made,
     never_and_names,
     down_and_commands,
+    than_and_denials,
     format("~ndone~n", []).
 
 
@@ -2260,6 +2261,35 @@ down_and_commands :-
     once(typology_read(english, 'The clothes were dry.', IR5)),
     IR5 = copula(_, _, np(_, Num5, _, _), _),
     must('a noun of no singular', Num5, pl).
+
+%% 133. LESS THAN, NOT TO, OFTEN NOT (1.168.0). `less' is a third
+%% comparative row, never one word (`less important than his education');
+%% a noun phrase of `more' or `less' takes `than' after it, a clause too
+%% (`more money than he deserved'); a comparative adverb takes `than' as an
+%% adjunct of its own (`He came earlier than we expected.'); `not' before
+%% an infinitive or a gerund is its adjuncts' first item neg (`He tried
+%% not to laugh.'); a front adverb before a denied copula grades the
+%% denial (`Often drugs are not dissociable.'); gerunds are joined inside
+%% an adposition phrase (`accused of cheating and stealing').
+than_and_denials :-
+    typology_load(english),
+    once(typology_read(english, 'Her education was less important than his education.', IR1)),
+    IR1 = copula(_, _, _, adj([ap(A1, _)])),
+    must('less before an adjective with than', A1, adv(less, important)),
+    once(typology_read(english, 'He came earlier than we expected.', IR2)),
+    IR2 = clause(_, _, _, _, _, [J2a, pp(P2, _)]),
+    must('a comparative adverb and than', J2a-P2, adv(earlier)-than),
+    once(typology_read(english, 'He tried not to laugh.', IR3)),
+    IR3 = clause(_, _, _, _, inf(V3, _, Js3)),
+    must('an infinitive denied', V3-Js3, laugh-[neg]),
+    typology_write(english, IR3, W3),
+    must('and written', W3, 'He tried not to laugh.'),
+    once(typology_read(english, 'Often drugs are not dissociable.', IR4)),
+    typology_write(english, IR4, W4),
+    must('a grade of a denial', W4, 'Drugs are often not dissociable.'),
+    once(typology_read(english, 'She was accused of cheating and stealing.', IR5)),
+    IR5 = clause(_, _, _, _, _, [pp(of, and(Xs5))]), length(Xs5, N5),
+    must('gerunds joined', N5, 2).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

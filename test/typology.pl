@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3176,7 +3176,7 @@ joined_possessors :-
     ( once(typology_read(english, 'An impressive array of food ready and waiting for the guests.', R2)) -> true ; R2 = none ),
     check('no bare noun of an adjective\'s word after a noun\'s word read as an adjective (since 1.152.0 ready_and_waiting, the phrase word)', R2, phrase(of(np(food, sg, mass, [ap(ready_and_waiting, pp(for, np(guest, pl, def, [])))]), np(array, sg, indef, [impressive])))),
     ( once(typology_read(english, 'Often drugs and crime are not dissociable.', R3)) -> true ; R3 = none ),
-    check('no front adverb before a copula clause denied', R3, none),
+    check('a front adverb before a copula clause denied (none through 1.167.0; since 1.168.0 it grades the denial and its adjective)', R3, copula(present, pos, and([np(drug, pl, indef, []), np(crime, sg, mass, [])]), adj([adv(often, adv(not, dissociable))]))),
     ( once(typology_read(english, 'Subdued lights and soft music.', R4)) -> true ; R4 = none ),
     check('a bare plural shares no determiner', R4, phrase(and([np(light, pl, indef, [subdued]), np(music, sg, mass, [soft])]))),
     ( once(typology:ty_adjective(english, transplanted, _, _, _)) -> A1 = left ; A1 = none ),
@@ -3613,6 +3613,44 @@ here_and_made :-
     check('a language with no ending row makes no adverb', A5, no),
     ( once(typology_read(italian, 'Il ragazzo vede il cane.', R6)) -> true ; R6 = none ),
     check('Italian keeps its plain reading', R6, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
+
+%% 1.168.0: less ... than, more N than, a comparative adverb and than, more
+%% than after there, an infinitive or a gerund denied, a front adverb before
+%% a denied copula, a noun of a quantity, gerunds joined.
+than_and_denials :-
+    section('less important than, more money than, came earlier than, there are more than, tried not to, for not going, often not, a handful of responses were, cheating and stealing'),
+    forall(member(T-Want-Back, [
+               'Her education was less important than his education.'-copula(past, pos, of(pron(3, sg, f), np(education, sg, def, [])), adj([ap(adv(less, important), pp(than, of(pron(3, sg, m), np(education, sg, def, []))))]))-same,
+               'He has more money than his brother.'-clause(have, present, pos, pron(3, sg, m), np_pp(np(money, sg, more, []), pp(than, of(pron(3, sg, m), np(brother, sg, def, [])))))-same,
+               'They gave him more money than he deserved.'-clause(give, past, pos, pron(3, pl, _), io(pron(3, sg, m), np_pp(np(money, sg, more, []), pp(than, cl(clause(deserve, past, pos, pron(3, sg, m), none, []))))))-same,
+               'He came earlier than we expected.'-clause(come, past, pos, pron(3, sg, m), none, [adv(earlier), pp(than, cl(clause(expect, past, pos, pron(1, pl, _), none, [])))])-same,
+               'He ran faster than his brother.'-clause(run, past, pos, pron(3, sg, m), none, [adv(faster), pp(than, of(pron(3, sg, m), np(brother, sg, def, [])))])-same,
+               %% `more' before `than' stays the object's
+               'They offer more than one hundred channels.'-clause(offer, present, pos, pron(3, pl, _), more_than(np(channel, pl, indef, [one_hundred])))-same,
+               'There are more than ten lawyers.'-exist(present, pos, more_than(np(lawyer, pl, ten, [])))-same,
+               'He tried not to laugh.'-clause(try, past, pos, pron(3, sg, m), inf(laugh, none, [neg]))-same,
+               'A convenient excuse for not going.'-phrase(np_pp(np(excuse, sg, indef, [convenient]), pp(for, ger(go, none, [neg]))))-same,
+               'It is inconvenient not to have a telephone in the kitchen.'-copula(present, pos, pron(3, sg, n), adj([ap(inconvenient, inf(have, np(telephone, sg, indef, []), [neg, pp(in, np(kitchen, sg, def, []))]))]))-same,
+               'Often drugs are not dissociable.'-copula(present, pos, np(drug, pl, indef, []), adj([adv(often, adv(not, dissociable))]))-'Drugs are often not dissociable.',
+               'Only a handful of responses were received.'-copula(past, pos, only(of(np(response, pl, indef, []), np(handful, sg, indef, []))), adj([received]))-'Only a handful of responses was received.',
+               'Found himself saddled with more responsibility than power.'-clause(find, past, pos, pron(3, sg, zero), oc(refl(pron(3, sg, m)), adj([saddled])), [pp(with, np_pp(np(responsibility, sg, more, []), pp(than, np(power, sg, mass, []))))])-same,
+               'She was accused of cheating and stealing.'-clause(accuse, pass(past), pos, pron(3, sg, f), none, [pp(of, and([ger(cheat, none, []), ger(steal, none, [])]))])-same,
+               %% a gerund is joined to gerunds alone, inside an adposition phrase
+               'Enjoying exterritorial privileges and rights.'-phrase(ger(enjoy, and([np(privilege, pl, indef, [exterritorial]), np(right, pl, indef, [])]), []))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'He tried to laugh.', R1)) -> true ; R1 = none ),
+    check('an infinitive not denied keeps its two arguments', R1, clause(try, past, pos, pron(3, sg, m), inf(laugh, none))),
+    ( once(typology_read(english, 'The law itself was unclear.', R2)) -> true ; R2 = none ),
+    check('an emphatic reflexive after a noun phrase with its article', R2, copula(past, pos, emph(np(law, sg, def, []), pron(3, sg, n)), adj([unclear]))),
+    ( once(typology_read(english, 'He came earlier.', R3)) -> true ; R3 = none ),
+    check('a comparative adverb with no than', R3, clause(come, past, pos, pron(3, sg, m), none, [adv(earlier)])).
 
 %% 1.167.0: a place's or a time's adverb after a word of the predicate list,
 %% a zillion, an adverb before a gerund, a command first, a joined
@@ -4572,8 +4610,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7123 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 123 sentences read at 1.167.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7133 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 133 sentences read at 1.168.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

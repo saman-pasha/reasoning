@@ -129,6 +129,7 @@ main :-
     here_at_level2,
     never_at_level2,
     down_at_level2,
+    than_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1427,6 +1428,22 @@ down_at_level2 :-
     must('a zillion', C2, 'person(a(pl(a_zillion(person)))).\na_zillion(a(pl(a_zillion(person)))).\npast(there(a(pl(a_zillion(person))))).\n'),
     logic_translate(cocolog, english, C2, E2),
     must('and back', E2, 'A zillion people were there.').
+
+%% 100. THAN AND NOT TO (1.168.0). A comparative adverb's `than' is an
+%% adposition round the clause's atom (`He came earlier than we
+%% expected.' past(than(earlier(come(he)), that(past(expect(we)))))); an
+%% infinitive or a gerund denied is is_not round its atom's term (`He tried
+%% not to laugh.' past(try(he, to(is_not(laugh(he)))))); each said back.
+than_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'He came earlier than we expected.', C1),
+    must('than after a comparative adverb', C1, 'past(than(earlier(come(he)), that(past(expect(we))))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'He came earlier than we expected.'),
+    logic_translate(english, cocolog, 'He tried not to laugh.', C2),
+    must('an infinitive denied', C2, 'past(try(he, to(is_not(laugh(he))))).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'He tried not to laugh.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
