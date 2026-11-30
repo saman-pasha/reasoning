@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -86,7 +86,7 @@ diagnostics :-
                'Every boy has a dog that he loves.'-object(generic),
                'The boy sleeps because a dog sleeps.'-determiner(generic),
                'He did not read every book.'-negation,
-               'There are six lines in every stanza.'-object(quantifier),
+               'Who sees every dog?'-object(quantifier),
                'He saw a cover of every book.'-possessor(every),
                'John sleeps with every dog and a cat.'-joined(quantifier),
                'Lilies of the valley are racemose.'-possessor(generic) ]),
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 851),
-    ( R >= 840 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 840 right', VR, ok),
-    ( K >= 836 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 836 kept', VK, ok).
+    check('the second measure: its sentences', N, 861),
+    ( R >= 850 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 850 right', VR, ok),
+    ( K >= 847 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 847 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1010,14 +1010,15 @@ passive :-
 %% 1.99.0: a passive infinitive's patient is the clause's own subject, and
 %% back into English the passive infinitive; a passive with no subject and
 %% an agent is said of someone, an object as a subject is; with neither it
-%% has no Cocolog; an adverb inside the verb's words is round its atom.
+%% had no Cocolog through 1.162.0, and since 1.163.0 its agent and its
+%% patient are someone; an adverb inside the verb's words is round its atom.
 passive_places :-
     section('the passive in more places, and an adverb inside the verb'),
     typology_load(english),
     forall(member(T-Want, [
                'The machine needs to be serviced.'-'need(the(machine), to(service(someone, the(machine)))).\n',
                'Was praised by the critics.'-'past(praise(the(pl(critic)), someone)).\n',
-               'Was fed.'-none,
+               'Was fed.'-'past(feed(someone, someone)).\n',
                'The area is well populated.'-'well(populate(someone, the(area))).\n',
                'He promptly forgot the address.'-'past(promptly(forget(he, the(address)))).\n' ]),
            ( ( logic_translate(english, cocolog, T, C) -> true ; C = none ),
@@ -1473,6 +1474,35 @@ known_at_level2 :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back1) )).
 
+%% 1.163.0: every in an existence's adposition phrase, a rule of two
+%% variables said back, a subordinate clause alone of a general subject, an
+%% adjective's clause and so ... that, the same and an adverb before it, a
+%% clause as a copula's predicate, neither ... nor, an object of or.
+that_at_level2 :-
+    section('six lines in every stanza, every boy sees no dog, when lovers, glad that, afraid that, so dirty that, the same, as ever, neither nor, the truth is that, a dog or a cat, was stolen'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'There are six lines in every stanza.'-'line(a(in(pl(six(line)), A))) :-\n    stanza(A).\nsix(a(in(pl(six(line)), A))) :-\n    stanza(A).\n'-'Line holds for a(in(pl(six(line)), X)) if stanza holds for X. Six holds for a(in(pl(six(line)), X)) if stanza holds for X.',
+               'Every boy sees no dog.'-'is_not(see(A, B)) :-\n    boy(A),\n    dog(B).\n'-same,
+               'When lovers prove untrue.'-'when(something, prove(A, untrue(A))) :-\n    lover(A).\n'-same,
+               'Glad that they succeeded.'-'glad(something, that(past(succeed(they)))).\n'-'Something is glad that they succeeded.',
+               'She was afraid that he left.'-'past(afraid(she, that(past(leave(he))))).\n'-same,
+               'So dirty that it smells.'-'so(dirty(something, that(smell(it)))).\n'-'Something is so dirty that it smells.',
+               'His attitude is the same.'-'same(of(attitude, he)).\n'-same,
+               'His attitude is the same as ever.'-'as_ever(same(of(attitude, he))).\n'-'His attitude is as ever the same.',
+               'The dog is neither big nor black.'-'is_not(big(the(dog))).\nis_not(black(the(dog))).\n'-'The dog is not big. The dog is not black.',
+               'The truth is that she left.'-'same(the(truth), that(past(leave(she)))).\n'-same,
+               'She saw a dog or a cat.'-'dog(a(dog)).\ncat(a(cat)).\nor(past(see(she, a(dog))), past(see(she, a(cat)))).\n'-'She saw a dog or she saw a cat.',
+               'The book was stolen.'-'past(steal(someone, the(book))).\n'-'Someone stole the book.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(cocolog, english, 'always(same(of(mood, he))).\n', E2) -> true ; E2 = none ),
+    check('an adverb before the same, back', E2, 'His mood is always the same.').
+
 %% 1.162.0: an adposition phrase before a copula's clause, a verb's form no
 %% row has a verb first on the way back, a modal before the perfect, a
 %% quantified object of a rule's subject, a linking verb's adjective.
@@ -1488,8 +1518,8 @@ front_at_level2 :-
                'He could not have known.'-'is_not(could_have(know(he))).\n'-same,
                'She would have found some excuse.'-'excuse(a(some(excuse))).\nsome(a(some(excuse))).\nconditional_perfect(find(she, a(some(excuse)))).\n'-same,
                'The truck stops by every week.'-'by(stop(the(truck)), A) :-\n    week(A).\n'-same,
-               'A truck sees every dog.'-'see(A, B) :-\n    truck(A),\n    dog(B).\n'-'See holds for X and Y if truck holds for X and dog holds for Y.',
-               'Every boy sees no dog.'-'is_not(see(A, B)) :-\n    boy(A),\n    dog(B).\n'-'It is not so that see holds for X and Y if boy holds for X and dog holds for Y.',
+               'A truck sees every dog.'-'see(A, B) :-\n    truck(A),\n    dog(B).\n'-'Every truck sees every dog.',
+               'Every boy sees no dog.'-'is_not(see(A, B)) :-\n    boy(A),\n    dog(B).\n'-same,
                'The dog looked sad.'-'past(look(the(dog), sad(the(dog)))).\n'-same ]),
            ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
              check(S, C, Want),
@@ -1870,8 +1900,9 @@ joined_terms :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back) )),
     ( once(typology_read(english, 'Drive a car or bus.', IR)) -> true ; IR = none ),
-    ( logic_from_ir(IR, _) -> W = read ; logic_why(IR, W) ),
-    check('an indefinite item of or has no logic form', W, shape(or([np(car, sg, indef, []), np(bus, sg, indef, [])]))).
+    ( logic_translate(english, cocolog, 'Drive a car or bus.', C2) -> true ; C2 = none ),
+    check('an indefinite item of or, two atoms under or/2 (since 1.163.0)', C2,
+          'car(a(car)).\nbus(a(bus)).\nor(imperative(drive(you, a(car))), imperative(drive(you, a(bus)))).\n').
 
 %% 1.134.0: two adjectives or adverbs `but' joins are each a predicate,
 %% as `and''s are; `Don't' is a command's negation.

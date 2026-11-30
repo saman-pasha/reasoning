@@ -217,6 +217,7 @@ main :-
     known_and_inside,
     now_and_alone,
     front_and_forms,
+    that_and_same,
     format("~ndone~n", []).
 
 
@@ -2123,6 +2124,32 @@ front_and_forms :-
     once(typology_read(english, 'The movie seemed new.', IR4)),
     IR4 = clause(_, _, _, _, O4),
     must('a linking verb\'s adjective', O4, sc(adj([new]))).
+
+%% 128. A CLAUSE OF THAT, THE SAME, NEITHER ... NOR (1.163.0). An adjective
+%% of the template's clause list takes a clause after it (`Glad that they
+%% succeeded.'), and so does one that `so' grades (`So dirty that it
+%% smells.'); a noun of the noun clause list does too, in its chance (`He
+%% has an idea that we don't like him.'); a copula's predicate may be a
+%% clause (`The truth is that she left.'). An adjective of the definite
+%% list is written with the article (`His attitude is the same.'), an
+%% adverb before it. `Neither' and `either' stand before two adjectives or
+%% adverbs joined by `nor' and `or'.
+that_and_same :-
+    typology_load(english),
+    once(typology_read(english, 'Glad that they succeeded.', IR1)),
+    IR1 = phrase(adj([ap(A1, that(C1))])), C1 = clause(V1, _, _, _, _, _),
+    must('an adjective\'s clause', A1-V1, glad-succeed),
+    once(typology_read(english, 'The truth is that she left.', IR2)),
+    IR2 = copula(_, _, _, that(C2)), C2 = clause(V2, _, _, _, _, _),
+    must('a clause as a copula\'s predicate', V2, leave),
+    once(typology_read(english, 'His attitude is always the same.', IR3)),
+    IR3 = copula(_, _, _, P3),
+    must('the same, an adverb before it', P3, adj([adv(always, same)])),
+    typology_write(english, IR3, W3),
+    must('and written', W3, 'His attitude is always the same.'),
+    once(typology_read(english, 'The dog is neither big nor black.', IR4)),
+    IR4 = copula(_, _, _, P4),
+    must('neither ... nor', P4, adj([nor([big, black])])).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

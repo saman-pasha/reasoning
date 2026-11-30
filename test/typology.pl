@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -2915,11 +2915,15 @@ do_and_bare :-
     ( once(typology_read(english, 'Yes, he does.', R2)) -> true ; R2 = none ),
     ( R2 = answer(pos, pos, echo(clause(V2, present, pos, pron(3, sg, m), none))), var(V2) -> A2 = yes ; A2 = R2 ),
     check('Yes, he does. stays an answer, do with no object no clause', A2, yes),
-    forall(member(T3, ['He does.', 'Puzzled that she left without saying goodbye.',
-                       'He fell short of our expectations.']),
+    forall(member(T3, ['He does.', 'He fell short of our expectations.']),
            ( ( once(typology_read(english, T3, R3)) -> true ; R3 = none ),
              atomic_list_concat(['no reading: ', T3], Label3),
              check(Label3, R3, none) )),
+    %% since 1.163.0 `that' after `puzzled' is the adjective's clause, still
+    %% no relative clause of `that' alone
+    ( once(typology_read(english, 'Puzzled that she left without saying goodbye.', R3b)) -> true ; R3b = none ),
+    ( R3b = phrase(adj([ap(puzzled, that(clause(leave, past, pos, pron(3, sg, f), none, _)))])) -> V3b = yes ; V3b = R3b ),
+    check('an adjective\'s clause, no relative clause of that alone', V3b, yes),
     %% since 1.147.0 `save' is a noun of the WordNet noun's chance
     ( once(typology_read(english, 'The goalie made a brilliant save.', R4)) -> true ; R4 = none ),
     check('a WordNet noun after an adjective', R4, clause(make, past, pos, np(goalie, sg, def, []), np(save, sg, indef, [brilliant]))).
@@ -3507,6 +3511,51 @@ known_and_inside :-
     check('an adposition after an infinitive stays its adjunct', R3, clause(try, past, pos, pron(3, sg, m), inf(wait, none, [pp(until, np(end, sg, def, []))]))),
     ( once(typology_read(english, 'Ah, the boy sees the dog.', R4)) -> true ; R4 = none ),
     check('an interjection before a sentence that reads', R4, intj(ah, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, [])))),
+    ( once(typology_read(italian, 'Il ragazzo vede il cane.', R5)) -> true ; R5 = none ),
+    check('Italian keeps its plain reading', R5, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
+
+%% 1.163.0: an adverb before or after a copula's noun phrase or
+%% adposition phrase, a subordinate clause first with no comma, one alone
+%% of a general subject, the same, neither ... nor and either ... or, an
+%% adjective's clause and so ... that, a noun's clause, a clause as a
+%% copula's predicate, an equative or a comparative alone.
+that_and_same :-
+    section('perhaps at stake, out there, when the tide came in, when lovers, the same, as ever, one and the same, neither nor, either or, glad that, so dirty that, an idea that, the truth is that, as unperceptive as, taller than'),
+    forall(member(T-Want-Back, [
+               'Perhaps a million dollars are at stake.'-copula(present, pos, np(dollar, pl, a_million, []), adv(perhaps, pp(at, np(stake, sg, mass, []))))-'A million dollars are perhaps at stake.',
+               'When the tide came in I was a maroon out there.'-sub(when, copula(past, pos, pron(1, sg, _), adv(out_there, np(maroon, sg, indef, []))), clause(come_in, past, pos, np(tide, sg, def, []), none))-'I was out there a maroon when the tide came in.',
+               'When lovers prove untrue.'-sub(when, none, clause(prove, present, pos, np(lover, pl, indef, []), sc(adj([untrue]))))-same,
+               'His attitude is the same.'-copula(present, pos, of(pron(3, sg, m), np(attitude, sg, def, [])), adj([same]))-same,
+               'His attitude is the same as ever.'-copula(present, pos, of(pron(3, sg, m), np(attitude, sg, def, [])), adj([adv(as_ever, same)]))-'His attitude is as ever the same.',
+               'His attitude is always the same.'-copula(present, pos, of(pron(3, sg, m), np(attitude, sg, def, [])), adj([adv(always, same)]))-same,
+               'The themes of his stories are one and the same.'-copula(present, pos, of(of(pron(3, sg, m), np(story, pl, def, [])), np(theme, pl, def, [])), adj([one_and_the_same]))-'His stories\' themes are one and the same.',
+               'The dog is neither big nor black.'-copula(present, pos, np(dog, sg, def, []), adj([nor([big, black])]))-same,
+               'The dog is either big or black.'-copula(present, pos, np(dog, sg, def, []), adj([either([big, black])]))-same,
+               'He sang either loudly or softly.'-clause(sing, past, pos, pron(3, sg, m), none, [adv(either([loudly, softly]))])-same,
+               'Glad that they succeeded.'-phrase(adj([ap(glad, that(clause(succeed, past, pos, pron(3, pl, _), none, [])))]))-same,
+               'She was afraid that he left.'-copula(past, pos, pron(3, sg, f), adj([ap(afraid, that(clause(leave, past, pos, pron(3, sg, m), none, [])))]))-same,
+               'So dirty that it smells.'-phrase(adj([ap(adv(so, dirty), that(clause(smell, present, pos, pron(3, sg, n), none, [])))]))-same,
+               'He has an idea that we don\'t like him.'-clause(have, present, pos, pron(3, sg, m), np_pp(np(idea, sg, indef, []), that(clause(like, present, neg, pron(1, pl, _), pron(3, sg, m), []))))-'He has an idea that we do not like him.',
+               'The truth is that she left.'-copula(present, pos, np(truth, sg, def, []), that(clause(leave, past, pos, pron(3, sg, f), none, [])))-same,
+               'The saving grace for both developments is that they are creating jobs.'-copula(present, pos, np_pp(np(grace, sg, def, [saving]), pp(for, np(development, pl, both, []))), that(clause(create, prog(present), pos, pron(3, pl, _), np(job, pl, indef, []), [])))-same,
+               'As unperceptive as a boulder.'-phrase(adj([ap(adv(as, unperceptive), pp(as, np(boulder, sg, indef, [])))]))-same,
+               'Taller than his brother.'-phrase(adj([ap(adv(more, tall), pp(than, of(pron(3, sg, m), np(brother, sg, def, []))))]))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'He feels that you are in the wrong.', R2)) -> true ; R2 = none ),
+    ( R2 = clause(feel, present, pos, pron(3, sg, m), that(copula(present, pos, pron(2, _, _), pp(in, np(wrong, sg, def, []))))) -> V2 = yes ; V2 = R2 ),
+    check('a linking verb\'s clause is its object, no complement', V2, yes),
+    ( once(typology_read(english, 'The amount was paid in full.', R3)) -> true ; R3 = none ),
+    check('a phrase adverb after a copula is the template\'s', R3, clause(pay, pass(past), pos, np(amount, sg, def, []), none, [adv(in_full)])),
+    ( once(typology_read(english, 'The dog is that big.', R4)) -> true ; R4 = none ),
+    ( R4 = copula(_, _, _, that(_)) -> V4 = R4 ; V4 = no ),
+    check('that before an adjective is no clause', V4, no),
     ( once(typology_read(italian, 'Il ragazzo vede il cane.', R5)) -> true ; R5 = none ),
     check('Italian keeps its plain reading', R5, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
 
@@ -4266,11 +4315,11 @@ coordination :-
     check('a coordination translates', T3, 'El niño y la niña ven al perro.'),
     ty_write_tokens(spanish, [perro, o, oso], T4),
     check('Spanish o is u before the sound o', T4, [perro, u, oso]),
-    assertz(ty_conjunction(tiny2, nor, [nor])), assertz(ty_clause_comma(tiny2, also)),
+    assertz(ty_conjunction(tiny2, plus, [plus])), assertz(ty_clause_comma(tiny2, also)),
     findall(X5, ( typology_check(tiny2, M5), member(X5, M5), X5 = bad(_) ), Xs5),
     retractall(ty_conjunction(tiny2, _, _)), retractall(ty_clause_comma(tiny2, _)),
     check('a conjunction no kind has, and a comma of none, are bad rows', Xs5,
-          [bad(ty_clause_comma(tiny2, also)), bad(ty_conjunction(tiny2, nor, [nor]))]).
+          [bad(ty_clause_comma(tiny2, also)), bad(ty_conjunction(tiny2, plus, [plus]))]).
 
 %% 1.58.0: the English adjectives and adverbs, one fact each in a file of
 %% its kind (templates/english-adjectives.pl, -adverbs.pl), from the
@@ -4338,8 +4387,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7055 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 055 sentences read at 1.162.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7072 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 072 sentences read at 1.163.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

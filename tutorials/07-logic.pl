@@ -124,6 +124,7 @@ main :-
     known_at_level2,
     now_at_level2,
     front_at_level2,
+    that_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1333,6 +1334,26 @@ front_at_level2 :-
     must('and back', E2, 'She must have seen him.'),
     logic_translate(english, cocolog, 'A truck sees every dog.', C3),
     must('a quantified object of a rule', C3, 'see(A, B) :-\n    truck(A),\n    dog(B).\n').
+
+%% 95. A CLAUSE OF THAT, THE SAME, A RULE SAID BACK (1.163.0). An
+%% adjective's clause is its second argument, that(Atom): `She was afraid
+%% that he left.' is past(afraid(she, that(past(leave(he))))); a clause as
+%% a copula's predicate is same(X, that(Atom)). `Neither A nor B' says that
+%% neither holds. A rule of two variables comes back as its sentence of
+%% every and no (`Every boy sees no dog.').
+that_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'She was afraid that he left.', C1),
+    must('an adjective\'s clause', C1, 'past(afraid(she, that(past(leave(he))))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'She was afraid that he left.'),
+    logic_translate(english, cocolog, 'The truth is that she left.', C2),
+    must('a clause as a copula\'s predicate', C2, 'same(the(truth), that(past(leave(she)))).\n'),
+    logic_translate(english, cocolog, 'The dog is neither big nor black.', C3),
+    must('neither ... nor', C3, 'is_not(big(the(dog))).\nis_not(black(the(dog))).\n'),
+    logic_translate(english, cocolog, 'Every boy sees no dog.', C4),
+    logic_translate(cocolog, english, C4, E4),
+    must('a rule of two variables, back', E4, 'Every boy sees no dog.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

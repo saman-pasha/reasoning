@@ -185,7 +185,13 @@
 %%                                     1.160.0 inside: an adverb a copula
 %%                                     of two words is written with
 %%                                     between them, `She will never be
-%%                                     late.', a list)
+%%                                     late.', a list; since 1.163.0
+%%                                     definite: one the definite article
+%%                                     stands before as a copula's
+%%                                     predicate, `is the same', and
+%%                                     clause: one a clause of the clause
+%%                                     mark may follow, `glad that they
+%%                                     succeeded', lists)
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -768,7 +774,13 @@
 %%     ty_conjunction(L, Kind, Words)  the words of another conjunction,
 %%                                     Kind or or but (`or', `o', `but',
 %%                                     `aber'), or since 1.145.0 rather, of
-%%                                     two adjectives (`rather than')
+%%                                     two adjectives (`rather than'), or
+%%                                     since 1.163.0 nor and either, of two
+%%                                     adjectives or adverbs
+%%     ty_correlative(L, Kind, Words)  the words before the first item of a
+%%                                     conjunction of two (since 1.163.0:
+%%                                     `neither' before nor's, `either'
+%%                                     before either's `or')
 %%     ty_serial_comma(L)              a comma may stand before the last
 %%                                     item's conjunction of a list of three
 %%                                     or more (`red, blue, and yellow'):
@@ -1073,7 +1085,7 @@
            ty_declension/3, ty_adjective_ending/6, ty_wh_case/4,
            ty_verb_last/2, ty_split_place/2, ty_copula_negation/3,
            ty_relative_comma/1, ty_negative_article/5, ty_negative_article_roles/2,
-           ty_negative_article_keeps/1, ty_and/2, ty_conjunction/3, ty_serial_comma/1,
+           ty_negative_article_keeps/1, ty_and/2, ty_conjunction/3, ty_correlative/3, ty_serial_comma/1,
            ty_conjunct_marks/1, ty_clause_comma/2, ty_comma/2, ty_bare_topic/2, ty_adposition_topic/4, ty_adjunct_front/2, ty_object_front/2, ty_capital_nouns/1,
            ty_reference/4, ty_meaning_sense/2, ty_tense_like/4, ty_definite_like/3.
 :- discontiguous ty_order/3, ty_noun/6, ty_noun_class/3, ty_noun_in/6, ty_closed/2,
@@ -1099,7 +1111,7 @@
                  ty_declension/3, ty_adjective_ending/6, ty_wh_case/4,
                  ty_verb_last/2, ty_split_place/2, ty_copula_negation/3,
                  ty_relative_comma/1, ty_negative_article/5, ty_negative_article_roles/2,
-                 ty_negative_article_keeps/1, ty_and/2, ty_conjunction/3, ty_serial_comma/1,
+                 ty_negative_article_keeps/1, ty_and/2, ty_conjunction/3, ty_correlative/3, ty_serial_comma/1,
            ty_conjunct_marks/1, ty_clause_comma/2, ty_comma/2, ty_bare_topic/2, ty_adposition_topic/4, ty_adjunct_front/2, ty_object_front/2, ty_capital_nouns/1,
                  ty_tense_like/4, ty_definite_like/3.
 
@@ -1392,7 +1404,7 @@ ty_tdoc_more(Ls, [], Ls).
 %% section blank_template holds them to the header's slots).
 ty_template_group('the orders of the levels', [ty_order]).
 ty_template_group('words', [ty_noun_class, ty_class_when, ty_noun_in, ty_noun, ty_adjective, ty_adjective_before, ty_article, ty_adposition,
-                            ty_adverb, ty_capital, ty_capital_nouns, ty_name, ty_quantifier_pronoun, ty_predeterminer, ty_floating, ty_partitive, ty_adjective_group, ty_hyphen_word, ty_comparative, ty_irregular_comparative, ty_equative, ty_reciprocal, ty_measure_adverb, ty_interjection, ty_definite_like, ty_subordinator, ty_subordinate_first, ty_subordinate_comma, ty_and, ty_conjunction, ty_serial_comma,
+                            ty_adverb, ty_capital, ty_capital_nouns, ty_name, ty_quantifier_pronoun, ty_predeterminer, ty_floating, ty_partitive, ty_adjective_group, ty_hyphen_word, ty_comparative, ty_irregular_comparative, ty_equative, ty_reciprocal, ty_measure_adverb, ty_interjection, ty_definite_like, ty_subordinator, ty_subordinate_first, ty_subordinate_comma, ty_and, ty_conjunction, ty_correlative, ty_serial_comma,
                             ty_conjunct_marks, ty_clause_comma, ty_comma, ty_sense, ty_closed]).
 ty_template_group('verbs and tenses', [ty_conjugation, ty_verb_in, ty_irregular_verb, ty_verb, ty_verb_list, ty_clause_mark, ty_question_clause_mark, ty_adjective_list, ty_noun_list, ty_purpose_mark, ty_purpose_bare, ty_adverb_inside, ty_infinitive_after, ty_phrasal, ty_tense_form, ty_tense_like, ty_participle,
                                        ty_participle_like, ty_participle_ending, ty_participle_agrees,
@@ -1587,6 +1599,7 @@ ty_row_shape('ty_negative_article_roles(L, Roles).').
 ty_row_shape('ty_negative_article_keeps(L).').
 ty_row_shape('ty_and(L, Words).').
 ty_row_shape('ty_conjunction(L, Kind, Words).').
+ty_row_shape('ty_correlative(L, Kind, Words).').
 ty_row_shape('ty_clause_comma(L, Kind).').
 ty_row_shape('ty_bare_topic(L, Topic).').
 ty_row_shape('ty_adjunct_front(L, Kind).').
@@ -2102,7 +2115,10 @@ ty_missing(L, bad(ty_and(L, Ws))) :-
     \+ ( is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
 ty_missing(L, bad(ty_conjunction(L, K, Ws))) :-
     ty_conjunction(L, K, Ws),
-    \+ ( memberchk(K, [or, but, rather]), is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
+    \+ ( memberchk(K, [or, but, rather, nor, either]), is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
+ty_missing(L, bad(ty_correlative(L, K, Ws))) :-
+    ty_correlative(L, K, Ws),
+    \+ ( memberchk(K, [nor, either]), ty_conjunction(L, K, _), is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
 ty_missing(L, bad(ty_clause_comma(L, K))) :-
     ty_clause_comma(L, K),
     \+ memberchk(K, [and, or, but]).
@@ -2452,7 +2468,7 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_padj_used(As, IR1)
     *-> true
     ;   ty_cfront_chance(L, Written, Lowered, W, Written1, Lowered1),
-        ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
+        ty_read_massa_too(L, Text, Written1, Lowered1, Topics, Mood, IR0),
         ty_cfront_grade(L, W, IR0, IR1)
     *-> true
     ;   ty_aadv_chance(L, Lowered, W),
@@ -2530,6 +2546,11 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
         b_setval('$ty_suba', off),
         nonvar(IR1), IR1 = sub(_, none, _)
+    *-> true
+    ;   ty_ncl_chance(L, Lowered),
+        b_setval('$ty_ncl', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
+        b_setval('$ty_ncl', off)
     *-> true
     ;   ty_intj_split(L, Text, M, T2),
         typology_read(L, T2, IR2, Topics),
@@ -2980,6 +3001,13 @@ ty_cfront_chance(L, [_|Written1], [W0|Lowered1], W, Written1, Lowered1) :-
 ty_cfront_grade(L, W, copula(T, pos, S, adj([A])), copula(T, pos, S, P)) :-
     atom(A), memberchk(T, [present, past]),
     ty_cfront_pred(L, W, A, P).
+%% Since 1.163.0 a predicate that is an adposition phrase or a noun phrase
+%% takes the adverb too, as the adverb before it is read (`Perhaps a
+%% million dollars are at stake.' copula(present, pos, np(dollar, pl,
+%% a_million, []), adv(perhaps, pp(at, np(stake, sg, mass, [])))), written
+%% `A million dollars are perhaps at stake.').
+ty_cfront_grade(_, W, copula(T, pos, S, X), copula(T, pos, S, adv(W, X))) :-
+    memberchk(T, [present, past]), ty_cback_np(X).
 
 %% An adverb whose word is an adjective's stands before the adjectives
 %% (since 1.157.0: `First she was suspicious.' adv(first, adj([suspicious]))),
@@ -2997,6 +3025,11 @@ ty_cfront_pred(L, W, A, P) :-
 %% friendly hereabouts.', `Closely related taxonomically.'), read as the
 %% words before it are and written before the adjective (`The people are
 %% hereabouts friendly.'), as the front adverb's chance writes its adverb.
+ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1) :-
+    append(Lowered1, [W1, W2], Lowered), Lowered1 = [_, _|_], atom(W1), atom(W2),
+    atomic_list_concat([W1, W2], '_', M),
+    ty_adjective_list(L, phrase_adverb, B), is_list(B), memberchk(M, B), !,
+    append(Written1, [_, _], Written).
 ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1) :-
     append(Lowered1, [W], Lowered), Lowered1 = [_, _|_], atom(W),
     ty_adverb(L, M, W), \+ ty_word_class(L, adjective, W),
@@ -3029,7 +3062,7 @@ ty_ppadv_put(L, M, A, phrase(np_pp(H, pp(P, X))), phrase(np_pp(H, adv(M, pp(P, X
 %% again now.' adj([adv(now, adv(again, right))]), written `Things are now
 %% again right.').
 ty_cback_read(L, Text, Written, Lowered, Topics, Mood, IR) :-
-    (   ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)
+    (   ty_read_massa_too(L, Text, Written, Lowered, Topics, Mood, IR)
     *-> true
     ;   ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1),
         ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
@@ -3037,7 +3070,36 @@ ty_cback_read(L, Text, Written, Lowered, Topics, Mood, IR) :-
     ).
 
 ty_cback_grade(M, copula(T, P, S, adj([A])), copula(T, P, S, adj([adv(M, A)]))) :- ty_cback_adj(A).
+%% Since 1.163.0 a copula's noun phrase or adposition phrase takes the
+%% adverb after it, as the adverb before it is read (`I was a maroon out
+%% there.' adv(out_there, np(maroon, sg, indef, [])), written `I was out
+%% there a maroon.').
+ty_cback_grade(M, copula(T, P, S, X), copula(T, P, S, adv(M, X))) :- ty_cback_np(X).
 ty_cback_grade(M, phrase(adj([A])), phrase(adj([adv(M, A)]))) :- ty_cback_adj(A).
+%% Since 1.163.0 the main clause after a subordinate clause first takes
+%% it, and a phrase adverb of two words is one adverb (`When the tide came
+%% in I was a maroon out there.').
+ty_cback_grade(M, sub(K, Main, S), sub(K, Main1, S)) :- nonvar(Main), Main = copula(_, _, _, _), ty_cback_grade(M, Main, Main1).
+
+%% A read of the words, and where it reads nothing, the read of a bare
+%% noun whose word is an adjective's too, then of a WordNet noun's chance
+%% (since 1.163.0, the front and the back adverb's chances: `Perhaps the
+%% dog is at home.', `I was a maroon out there.').
+ty_read_massa_too(L, Text, Written, Lowered, Topics, Mood, IR) :-
+    (   ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)
+    *-> true
+    ;   ty_massa_ahead(L, Lowered),
+        b_setval('$ty_massa_go', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR),
+        b_setval('$ty_massa_go', off),
+        \+ ty_massa_stray(L, IR)
+    *-> true
+    ;   ty_wnn_chance(L, Lowered, Ns),
+        ty_ingn_rows(L, Ns, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)),
+        \+ ty_ingn_stray(Ns, IR)
+    ).
+
+ty_cback_np(X) :- nonvar(X), ( X = np(_, _, _, _) -> true ; X = np_pp(_, _) -> true ; X = pp(_, _) ).
 
 ty_cback_adj(A) :- atom(A), !.
 ty_cback_adj(A) :- nonvar(A), A = adv(_, A1), ( atom(A1) -> true ; nonvar(A1), A1 = adv(_, A2), atom(A2) ).
@@ -3930,6 +3992,14 @@ typology_write(L, IR, Text, Topics) :-
     ty_write_any(L, IR, Topics, Mood, Tokens),
     ty_text(L, Mood, Tokens, Text).
 
+%% Under the rows of a noun no table has, a phrase word's rows too where
+%% the IR needs them (since 1.163.0: `I was a maroon out there.').
+ty_write_pw_too(L, IR, Topics, Mood, Tokens) :-
+    (   ty_write_parts(L, IR, Topics, Mood, Tokens) -> true
+    ;   ty_ir_pw(L, IR, Js),
+        once(ty_pw_rows(L, Js, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ).
+
 %% The tokens of an IR written; where none are, and the IR has a
 %% hyphenated meaning no table had, again with the rows made for it.
 ty_write_any(L, IR, Topics, Mood, Tokens) :-
@@ -3940,7 +4010,7 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ;   ty_ir_rvf(L, IR, RW)
     ->  once(ty_rvf_rows(L, RW, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_ingn(L, IR, Ns)
-    ->  once(ty_ingn_rows(L, Ns, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ->  once(ty_ingn_rows(L, Ns, ty_write_pw_too(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_pvc(L, IR, Ps)
     ->  once(ty_pvc_rows(L, Ps, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_denies(L, IR)
@@ -5991,10 +6061,12 @@ ty_dep_phrase(L, abs(C)) -->
     ty_copula_parts(Order, L, C, _, _),
     { nonvar(S), S \= pron(_, _, _), S \= np(_, sg, mass, _) }.
 
+%% Since 1.163.0 an equative's first word or a comparative's may begin it too
+%% (`As unperceptive as a boulder.', `Taller than his brother.').
 ty_adj_first(L, S0) :-
     (   var(S0) -> true
     ;   S0 = [W|_], atom(W),
-        ( ty_word_class(L, adjective, W) ; ty_word_class(L, adverb, W) ), !
+        ( ty_word_class(L, adjective, W) ; ty_word_class(L, adverb, W) ; ty_equative(L, [W|_], _) ; ty_cmp_maybe(L, W) ), !
     ).
 
 ty_said_passive(read, L, S0, S) :-
@@ -6453,9 +6525,12 @@ ty_coord_ahead(L, K, S, S) :-
 %% set once a reading ('$ty_coord'), so that a text with none tries no
 %% coordination at a role (ty_coord_here//0): asked at each, the tries
 %% cost the benchmark's sentences, which have none, 0.9 % to 3.2 % more
-%% inferences (1.59.0's first cut).
+%% inferences (1.59.0's first cut). Each kind's first word is a load's
+%% table ('$ty_conjw'/3, since 1.163.0): asked of the template at each
+%% text, the six kinds cost every round trip ten inferences more than the
+%% four had.
 ty_coord_flag(L, Words) :-
-    findall(K, ( member(K, [and, or, but, rather]), ty_conjunction_first(L, K, W), memberchk(W, Words) ), Ks),
+    findall(K, ( '$ty_conjw'(L, K, W), memberchk(W, Words) ), Ks),
     b_setval('$ty_coord', f(Ks)).
 
 ty_coord_here(S, S) :-
@@ -7527,7 +7602,7 @@ ty_ocomp_pred(L, NP, Pred) -->
     ty_here(S0),
     ty_predicate(L, Pred, _),
     ty_here(S),
-    { Pred \= pp(_, _), Pred \= wh(_), Pred \= rel(_, _), Pred \= adv(_, _),
+    { Pred \= pp(_, _), Pred \= wh(_), Pred \= rel(_, _), Pred \= adv(_, _), Pred \= that(_),
       (   nonvar(S0), S0 = [W|S1], S1 == S, atom(W),
           NP \== none, \+ ( nonvar(NP), NP = pron(_, _, _) ),
           ty_word_class(L, noun, W)
@@ -7969,7 +8044,7 @@ ty_to_bare(np_pp(np(W, sg, mass, []), _), W).
 
 ty_adv_one(L, M) --> [W], { ty_adverb(L, M, W) }, ty_meant(L, adverb(M), [W]).
 
-ty_adv_items(L, K, [M|Ms]) --> ty_adv_one(L, M), ty_adv_rest(L, K, Ms, first).
+ty_adv_items(L, K, [M|Ms]) --> ty_correlative_words(L, K), ty_adv_one(L, M), ty_adv_rest(L, K, Ms, first).
 
 ty_adv_rest(L, K, [M], At) --> ty_serial_mark(L, At), ty_conjunction_words(L, K), ty_adv_one(L, M).
 ty_adv_rest(L, K, [M, N|Ms], _) --> [','], ty_adv_one(L, M), ty_adv_rest(L, K, [N|Ms], later).
@@ -8244,6 +8319,7 @@ ty_pp_tail(_, none, _) --> [].
 ty_pp_tail(L, pp(pp(Prep, X)), H) --> { '$ty_noun_pp'(L), ty_of_pron_set(Prep, X), ty_np_than(L, H, Old) }, ty_pp(L, Prep, X), { ty_np_than_back(Old) }.
 ty_pp_tail(L, pp(adv(M, pp(Prep, X))), _) --> { '$ty_noun_pp'(L), atom(M) }, [W], { once(ty_adverb(L, M, W)) }, ty_pp(L, Prep, X).
 ty_pp_tail(L, pp(inf(V, O, Js)), _) --> ty_infinitive(L, V, O, Js).
+ty_pp_tail(L, pp(that(C)), _) --> { once(ty_clause_mark(L, Ws)) }, ty_tokens(Ws), ty_subord_statement(L, C).
 %% AN EMPHATIC REFLEXIVE (since 1.127.0): emph(NP, Pronoun), a reflexive
 %% pronoun right after a noun phrase, of its person and number (`made by
 %% the president himself', `The law itself was unclear on that point.'),
@@ -8269,7 +8345,28 @@ ty_pp_tail(L, open(NP0), H) -->
         { ( ty_head_noun(H, N), ty_noun_of(L, infinitive, N) -> true ; ty_inf_not_noun(L, V, O, Js) ),
           \+ ( H = np(N2, sg, mass, []), ty_purpose_mark(L, Ws2), last(Ws2, N2) ),
           NP0 = np_pp(H, inf(V, O, Js)) }
+    ;   { nb_current('$ty_ncl', on), ty_head_noun(H, N), ty_noun_of(L, clause, N), once(ty_clause_mark(L, Ws)) },
+        ty_tokens(Ws),
+        ty_subord_statement(L, C),
+        { NP0 = np_pp(H, that(C)) }
     ).
+%% THE CHANCE OF A NOUN'S CLAUSE (since 1.163.0), the last: where the words
+%% read nothing else and a noun of ty_noun_list(L, clause, Base) stands
+%% before the clause mark's first word, a noun phrase's tail may be a
+%% clause of the mark ('$ty_ncl' on, which opens the tail as an
+%% adposition's word does), np_pp(NP, that(Clause)): `He has an
+%% idea that we don't like him.' np_pp(np(idea, sg, indef, []),
+%% that(clause(like, present, neg, pron(1, pl, _), pron(3, sg, m)))). A
+%% relative clause of `that' is read first, in every read. The same chance
+%% reads a clause as a copula's predicate where a copula's word stands
+%% before the mark (`The truth is that she left.').
+ty_ncl_chance(L, Ws) :-
+    ty_noun_list(L, clause, _),
+    once(ty_clause_mark(L, [M|_])),
+    append(_, [W, M|_], Ws), atom(W),
+    (   once(( ty_noun(L, N, _, _, W, _) ; ty_noun(L, N, _, _, _, W) )), ty_noun_of(L, clause, N)
+    ;   ty_copula(L, _, _, _, _, [W])
+    ), !.
 %% `THAN' AFTER A NOUN OF A COMPARATIVE ADJECTIVE (since 1.162.0): a noun
 %% phrase whose adjectives hold a comparative (ty_cmp_item/2) takes the
 %% phrase of `than' after it ('$ty_than_ok' for that phrase alone): `A hinny
@@ -8318,14 +8415,18 @@ ty_adp_flag_clause(L, Many, (ty_adp_flag(L, Words) :- Body)) :-
              (   Ofs = [_|_], member(O, Ofs), nextto(O, P, Words), '$ty_pron_word'(L, P) -> Ws3 = [O|Ws2]
              ;   Ws3 = Ws2
              ),
-             ( nb_current('$ty_prefl', f(yes)) -> Ws = ['$refl'|Ws3] ; Ws = Ws3 ),
+             ( nb_current('$ty_prefl', f(yes)) -> Ws4 = ['$refl'|Ws3] ; Ws4 = Ws3 ),
+             ( nb_current('$ty_ncl', on) -> Ws = ['$ncl'|Ws4] ; Ws = Ws4 ),
              b_setval('$ty_adp', f(Ws)) ).
 
 %% A word whose rows are `of''s alone (English `of'; Spanish `de' is
 %% `from' too) opens no adposition phrase of a noun, but (since 1.127.0)
 %% before a pronoun, and a reflexive's word in the text ('$ty_prefl') opens
 %% a noun phrase's tail as an adposition does ('$refl' among the words, no
-%% word of the text: an emphatic reflexive, emph/2). `Of' opens one only
+%% word of the text: an emphatic reflexive, emph/2), and so does (since
+%% 1.163.0) the chance of a noun's clause ('$ncl' among them: asked at each
+%% noun phrase, the chance's flag cost German's round trips 62 inferences
+%% more). `Of' opens one only
 %% before a pronoun, which no possessor's `of' takes (`She lost control of
 %% herself.', `the size of it': np_pp(np(size, sg, def, []), pp(of,
 %% pron(3, sg, n))), ty_of_pron_ok/3).
@@ -9208,6 +9309,7 @@ ty_np_kind(such(_)).
 ty_np_kind(np_pp(_, _)).
 ty_np_kind(part(_, _)).
 ty_np_kind(inf(_, _, _)).
+ty_np_kind(that(_)).
 
 %% The kind a copula's words are read for: a predicate's, and reading, such
 %% last, only in a language with a ty_predeterminer(L, such, Words) row (a
@@ -9218,6 +9320,13 @@ ty_copula_kind(L, Pred, np) :- var(Pred), '$ty_predet_made'(L), ty_predeterminer
 %% A noun phrase with a tail (since 1.143.0), reading, last, only in a
 %% language with the row and a text with an adposition's word.
 ty_copula_kind(L, Pred, np) :- var(Pred), '$ty_noun_pp'(L), nb_current('$ty_adp', f([_|_])), Pred = np_pp(_, _).
+%% A clause (since 1.163.0), reading, only in a language whose template
+%% lists the adjectives or the nouns of a clause ('$ty_clm1'/2) and a text
+%% with the clause mark's first word ('$ty_words'): in the chance of a
+%% noun's clause alone, `The saving grace for both developments is that
+%% they are creating jobs.' took 7.5 million inferences, past the
+%% measure's limit.
+ty_copula_kind(L, Pred, np) :- var(Pred), '$ty_clm1'(L, M), nb_current('$ty_words', Ws), memberchk(M, Ws), Pred = that(_).
 %% An adverb before a noun phrase (since 1.144.0), reading, last, only in a
 %% text with an adverb's word.
 ty_copula_kind(_, Pred, np) :- var(Pred), \+ nb_current('$ty_padv', f(no)), Pred = adv(_, _).
@@ -9311,6 +9420,19 @@ ty_copula_agreed(L, [X|Xs], [W|Ws]) :-
 %% A predicate takes the case ty_case(L, p, Case) gives it.
 ty_predicate(L, P, Rows) --> { ty_role_case(L, p) }, ty_predicate_in(L, P, Rows).
 
+%% AN ADJECTIVE THE DEFINITE ARTICLE STANDS BEFORE AS A PREDICATE (since
+%% 1.163.0), one the template's ty_adjective_list(L, definite, Bases)
+%% names (English same): `His attitude is the same.' copula(present, pos,
+%% of(pron(3, sg, m), np(attitude, sg, def, [])), adj([same])), written
+%% with the article; an adverb that grades it stands before the article
+%% (`always the same', `as ever the same', a phrase adverb of two words).
+%% The list is a load's table ('$ty_defadj'/2).
+ty_predicate_in(L, adj([X]), []) -->
+    { '$ty_defadj'(L, Bs),
+      ( var(X) -> true ; atom(X) -> memberchk(X, Bs) ; X = adv(_, A0), atom(A0), memberchk(A0, Bs) ) },
+    ty_defadj_adverb(L, X, A),
+    [D, W],
+    { once(ty_article(L, def, _, _, D)), member(A, Bs), once(ty_adjective(L, A, _, _, W)) }.
 ty_predicate_in(L, adj(As), Rows) -->
     { As = [_|_], b_setval('$ty_inpred', yes) },
     (   { ty_and(L, _) } -> ty_pred_adjs(L, As, Rows) ; ty_adjs(L, As, Rows) ),
@@ -9341,6 +9463,19 @@ ty_pred_more(L, [A], [R], At) --> ty_serial_mark(L, At), ty_and_words(L), ty_adj
 ty_pred_more(L, [A, B|As], [R|Rs], _) --> [','], ty_adjs(L, [A], [R]), ty_pred_more(L, [B|As], Rs, later).
 
 ty_and_words(L, S0, S) :- ty_and(L, Ws), append(Ws, S, S0).
+%% A CLAUSE AS A COPULA'S PREDICATE (since 1.163.0), that(Clause): the
+%% clause mark's words and a statement (`The saving grace for both
+%% developments is that they are creating jobs.'); reading, tried only
+%% where the next word is the mark's first (the copula's kind asks the
+%% text, ty_copula_kind/3); a linking verb's complement and an object's
+%% take none
+%% (ty_ocomp_pred//3: `He feels that you are in the wrong.' is the verb's
+%% clause).
+ty_predicate_in(L, that(C), []) -->
+    ty_peek(W0),
+    { var(W0) -> true ; nonvar(C) -> true ; atom(W0), once(ty_clause_mark(L, [W0|_])) },
+    { once(ty_clause_mark(L, Ws)) }, ty_tokens(Ws),
+    ty_subord_statement(L, C).
 %% A bare noun (mass) is no predicate where its word is an adjective too
 %% (since 1.64.0: `is mortal' is the adjective's alone).
 ty_predicate_in(L, np(M, N, D, A), []) -->
@@ -9517,6 +9652,16 @@ ty_it_to_verb(L, np_pp(_, pp(to, X))) :-
     '$ty_inf_made'(L), ty_infinitive_mark(L, [to]),
     nb_current('$ty_csubj', S), S == pron(3, sg, n),
     nonvar(X), X = np(N, sg, mass, []), atom(N), ty_word_class(L, verb, N).
+
+ty_defadj_adverb(L, X, A, S0, S) :-
+    (   nonvar(X) -> ( X = adv(M, A) -> ty_pred_adverb(L, M, S0, S) ; A = X, S = S0 )
+    ;   nonvar(S0), S0 = [W1|S1], atom(W1), \+ once(ty_article(L, def, _, _, W1))
+    ->  (   ty_pred_adverb(L, M, S0, S)
+        ;   S1 = [W2|S], atom(W2), atomic_list_concat([W1, W2], '_', PM), '$ty_pw2'(PM, L), M = PM
+        ),
+        X = adv(M, A)
+    ;   A = X, S = S0
+    ).
 
 ty_pred_adverb(L, M, S0, S) :-
     (   var(M)
@@ -11470,6 +11615,17 @@ ty_feats_make(L) :-
     retractall('$ty_cased'(L)), retractall('$ty_declines'(L)),
     retractall('$ty_kein_lang'(L)), retractall('$ty_sub_used'(L)), retractall('$ty_commands'(L)),
     retractall('$ty_noun_pp'(L)), retractall('$ty_unsaid'(L)), retractall('$ty_nmod'(L, _)),
+    retractall('$ty_conjw'(L, _, _)), retractall('$ty_adjcl'(L)), retractall('$ty_clm1'(L, _)),
+    retractall('$ty_defadj'(L, _)),
+    ( ty_adjective_list(L, definite, DaBs), DaBs = [_|_] -> assertz('$ty_defadj'(L, DaBs)) ; true ),
+    (   ( ty_adjective_list(L, clause, [_|_]) ; ty_adjective_list(L, result, [_|_]) ; ty_noun_list(L, clause, [_|_]) ),
+        once(ty_clause_mark(L, [CmW|_])), atom(CmW)
+    ->  assertz('$ty_adjcl'(L)), assertz('$ty_clm1'(L, CmW))
+    ;   true
+    ),
+    forall(( member(CjK, [and, or, but, rather, nor, either]), ty_conjunction_first(L, CjK, CjW), atom(CjW),
+             \+ '$ty_conjw'(L, CjK, CjW) ),
+           assertz('$ty_conjw'(L, CjK, CjW))),
     retractall('$ty_apc'(L, _)), retractall('$ty_avp'(L, _)), retractall('$ty_avw'(_, L)),
     retractall('$ty_apn'(L, _)), retractall('$ty_aend'(L, _)),
     ( ty_adjective_phrase_noun(L, ApN) -> assertz('$ty_apn'(L, ApN)) ; true ),
@@ -11597,6 +11753,10 @@ ty_feats_make(L) :-
 :- dynamic('$ty_sub_used'/1).
 :- dynamic('$ty_commands'/1).
 :- dynamic('$ty_noun_pp'/1).
+:- dynamic('$ty_conjw'/3).
+:- dynamic('$ty_adjcl'/1).
+:- dynamic('$ty_defadj'/2).
+:- dynamic('$ty_clm1'/2).
 :- dynamic('$ty_unsaid'/1).
 :- dynamic('$ty_nmod'/2).
 :- dynamic('$ty_apc'/2).
@@ -12154,6 +12314,40 @@ ty_adjs(L, [ap(A, X)], [R]) -->
     ty_here(S),
     { var(S) -> true ; S == [] -> true ; S = [','|_] }.
 
+%% AN ADJECTIVE OF A CLAUSE (since 1.163.0), ap(A, that(Clause)) of any
+%% subject, for an adjective ty_adjective_list(L, clause, Bases) names:
+%% `Glad that they succeeded.', `She was afraid that her bloomers might
+%% have been showing.' The clause is read as a verb's object is, and ends
+%% where the words end or a comma stands. Reading, the next two words are
+%% asked first: the adjective's and the clause mark's first. An adjective
+%% an adverb of ty_adjective_list(L, result, Words) grades takes such a
+%% clause whatever its word (`So dirty that it smells.' ap(adv(so, dirty),
+%% that(...))). The language's lists and the mark's first word are a load's
+%% table ('$ty_adjcl'/1, '$ty_clm1'/2): asked of the template at each
+%% adjective, the reading cost German's round trips 266 inferences more.
+ty_adjs(L, [ap(A, that(C))], [R]) -->
+    { '$ty_adjcl'(L) },
+    ty_adjcl_ahead(L, A),
+    ty_adjs(L, [A], [R], none, plain),
+    { once(ty_clause_mark(L, Ws)) }, ty_tokens(Ws),
+    ty_subord_statement(L, C),
+    ty_here(S),
+    { var(S) -> true ; S == [] -> true ; S = [','|_] }.
+
+ty_adjcl_ahead(L, A, S0, S0) :-
+    (   var(S0)
+    ->  (   atom(A) -> ty_adjective_list(L, clause, Bs), is_list(Bs), memberchk(A, Bs)
+        ;   nonvar(A), A = adv(G, A0), atom(A0), ty_adjective_list(L, result, Gs), is_list(Gs), memberchk(G, Gs)
+        )
+    ;   S0 = [W, M|R], atom(M),
+        (   '$ty_clm1'(L, M), atom(W),
+            ty_adjective_list(L, clause, Bs), is_list(Bs), member(A, Bs), once(ty_adjective(L, A, _, _, W))
+        ;   R = [M2|_], atom(M2), '$ty_clm1'(L, M2), atom(W),
+            ty_adjective_list(L, result, Gs), is_list(Gs), member(G, Gs), once(ty_adverb(L, G, W)),
+            A = adv(G, _)
+        )
+    ).
+
 %% Reading and writing, the chance's flag first ('$ty_itinf', the writer's
 %% set by ty_ir_itinf/1): asked after a test of the mode, the clause cost
 %% German's round trips 7 824 inferences, three each time it was tried.
@@ -12167,13 +12361,20 @@ ty_it_clause(X, S0, S0) :-
 %% RATHER THAN JOINS TWO (since 1.145.0): rather([A, B]), the first said and
 %% the second denied (`Totem poles are modern rather than prehistoric.').
 ty_coord_adj_slot(C, K, Bs) :-
-    (   var(C) -> member(K, [and, or, but, rather]), ty_coord_adj_items(K, Bs), C =.. [K, Bs]
-    ;   C =.. [K, Bs], memberchk(K, [and, or, but, rather]), is_list(Bs), ty_coord_adj_items(K, Bs)
+    (   var(C) -> member(K, [and, or, but, rather, nor, either]), ty_coord_adj_items(K, Bs), C =.. [K, Bs]
+    ;   C =.. [K, Bs], memberchk(K, [and, or, but, rather, nor, either]), is_list(Bs), ty_coord_adj_items(K, Bs)
     ).
 
-ty_coord_adj_items(K, Bs) :- ( K == but -> Bs = [_, _] ; K == rather -> Bs = [_, _] ; true ).
+%% NEITHER ... NOR AND EITHER ... OR JOIN TWO (since 1.163.0): nor([A,
+%% B]), either([A, B]), the template's ty_correlative(L, Kind, Words) before
+%% the first item (`The dog is neither big nor black.', `either
+%% psychologically or physically').
+ty_coord_adj_items(K, Bs) :- ( memberchk(K, [but, rather, nor, either]) -> Bs = [_, _] ; true ).
+
+ty_correlative_words(L, K) --> ( { ty_correlative(L, K, Ws) } -> ty_tokens(Ws) ; [] ).
 
 ty_adj_items(L, K, [A|As], [R|Rs], D) -->
+    ty_correlative_words(L, K),
     ty_adjs(L, [A], [R], none, D),
     ty_adj_rest(L, K, As, Rs, D, first).
 

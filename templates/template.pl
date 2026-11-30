@@ -320,9 +320,18 @@ ty_subordinate_comma(xx).
 %%     ty_conjunction(L, Kind, Words)  the words of another conjunction,
 %%                                     Kind or or but (`or', `o', `but',
 %%                                     `aber'), or since 1.145.0 rather, of
-%%                                     two adjectives (`rather than')
+%%                                     two adjectives (`rather than'), or
+%%                                     since 1.163.0 nor and either, of two
+%%                                     adjectives or adverbs
 %% ty_conjunction(xx, Kind, Words).
 %%   e.g. ty_conjunction(english, or, [or]).
+
+%%     ty_correlative(L, Kind, Words)  the words before the first item of a
+%%                                     conjunction of two (since 1.163.0:
+%%                                     `neither' before nor's, `either'
+%%                                     before either's `or')
+%% ty_correlative(xx, Kind, Words).
+%%   e.g. ty_correlative(english, nor, [neither]).
 
 %%     ty_serial_comma(L)              a comma may stand before the last
 %%                                     item's conjunction of a list of three
@@ -495,7 +504,13 @@ ty_conjunct_marks(xx).
 %%                                     1.160.0 inside: an adverb a copula
 %%                                     of two words is written with
 %%                                     between them, `She will never be
-%%                                     late.', a list)
+%%                                     late.', a list; since 1.163.0
+%%                                     definite: one the definite article
+%%                                     stands before as a copula's
+%%                                     predicate, `is the same', and
+%%                                     clause: one a clause of the clause
+%%                                     mark may follow, `glad that they
+%%                                     succeeded', lists)
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
 

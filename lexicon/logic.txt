@@ -904,3 +904,14 @@ They would have won the game.	conditional_perfect(win(they, the(game))).
 The room seemed empty.	past(seem(the(room), empty(the(room)))).
 The cake looked good.	past(look(the(cake), good(the(cake)))).
 A cat chases every mouse.	chase(A, B) :- cat(A), mouse(B).
+# an adjective's clause; so ... that; a clause as a copula's predicate; the same; an adverb before the same; one and the same; neither ... nor; a subordinate clause alone of a general subject; an adverb before a copula's adposition phrase (1.163.0)
+Happy that she won.	happy(something, that(past(win(she)))).
+He was sure that she left.	past(sure(he, that(past(leave(she))))).
+The soup is so hot that it burns.	so(hot(the(soup), that(burn(it)))).
+The problem is that he left.	same(the(problem), that(past(leave(he)))).
+Her answer is the same.	same(of(answer, she)).
+His mood is always the same.	always(same(of(mood, he))).
+The plans are one and the same.	one_and_the_same(the(pl(plan))).
+The cat is neither old nor slow.	is_not(old(the(cat))). is_not(slow(the(cat))).
+When cats sleep.	when(something, is_sleep(A)) :- cat(A).
+Perhaps the keys are at home.	perhaps(at(the(pl(key)), home)).

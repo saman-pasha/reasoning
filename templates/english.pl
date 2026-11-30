@@ -1021,9 +1021,23 @@ ty_adjective_list(english, last, [very]).
 ty_adjective_list(english, adverb, every_adverb).
 ty_adjective_list(english, phrase_adverb, phrase_adverb).
 %% Phrase adverbs WordNet has none of (since 1.160.0: `He hardly ever goes
-%% fishing.'), a list.
-ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever]).
+%% fishing.'), a list; since 1.163.0 `out there' and `over there' (`When
+%% the tide came in I was a maroon out there.').
+ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever]).
 ty_adjective_list(english, phrase_adjective, phrase_adjective).
+%% Since 1.163.0 `one and the same' (`The themes of his stories are one
+%% and the same.').
+ty_adjective_list(english, phrase_adjective, [one_and_the_same]).
+%% The adjectives the definite article stands before as a copula's
+%% predicate (since 1.163.0: `His attitude is the same.').
+ty_adjective_list(english, definite, [same]).
+%% The adjectives a clause of `that' may follow (since 1.163.0: `Glad that
+%% they succeeded.', `She was afraid that her bloomers might have been
+%% showing.').
+%% The grades an adjective takes a clause of `that' after (since 1.163.0:
+%% `So dirty that it smells.').
+ty_adjective_list(english, result, [so]).
+ty_adjective_list(english, clause, [afraid, aware, glad, sure, certain, sorry, happy, puzzled, surprised, convinced, confident, proud, pleased, sad, angry, worried, amazed, relieved, thankful, grateful, disappointed, hopeful, unaware, conscious]).
 %% The adverbs a copula of two words is written with between its words
 %% (since 1.160.0: `She will never be late.', `He has always been a
 %% friend.'); any adverb is read there.
@@ -1040,6 +1054,9 @@ ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, bid, c
 ty_noun_list(english, singular_first, [archives, biceps, bounds, brakes, breeches, buttocks, cosmetics, crossroads, foothills, frills, handcuffs, headwaters, knickknacks, laurels, loins, means, mechanics, mittens, moccasins, nostrils, outskirts, pajamas, parings, proceedings, reserves, stairs, takings, teens, troops, trousers, twenties, woods]).
 %% The nouns of time a noun phrase of which is an adjunct (since 1.140.0:
 %% `He painted all day.', `She topped her class every year.').
+%% The nouns a clause of `that' may follow (since 1.163.0: `He has an idea
+%% that we don't like him.', `the illusion that I am very wealthy').
+ty_noun_list(english, clause, [argument, assumption, attitude, belief, certainty, chance, claim, conclusion, conviction, doubt, evidence, fact, fear, feeling, guarantee, hope, idea, illusion, impression, knowledge, news, notion, possibility, premise, principle, promise, proof, proposition, realization, report, rumor, rumour, sign, statement, suggestion, theory, thought, view, warning]).
 ty_noun_list(english, time, [day, week, year, month, night, morning, evening, afternoon, hour, minute, weekend, summer, winter, spring, autumn, season, decade, century, time]).
 %% The nouns a read may take where it reads nothing else, a word no
 %% noun's row has after an article (since 1.147.0: `A deep gash.'):
@@ -1600,6 +1617,13 @@ ty_conjunction(english, but, [but]).
 %% `rather than' between two adjectives (since 1.145.0: `Totem poles are
 %% modern rather than prehistoric.'), the second denied.
 ty_conjunction(english, rather, [rather, than]).
+%% `neither ... nor' and `either ... or' between two adjectives or adverbs
+%% (since 1.163.0: `Eternal truths will be neither true nor eternal.'), the
+%% first word before the first item.
+ty_conjunction(english, nor, [nor]).
+ty_conjunction(english, either, [or]).
+ty_correlative(english, nor, [neither]).
+ty_correlative(english, either, [either]).
 %% A comma may stand before the last item's `and' (`red, blue, and yellow'),
 %% read and not written.
 ty_serial_comma(english).
