@@ -926,3 +926,14 @@ We traveled via Paris.	past(via(travel(we), paris)).
 Something strange happened.	strange(something). past(happen(something)).
 Her sister is older than she is.	older(of(sister, she), she).
 He has a hope that they will win.	hope(a(that(hope, future(win(they))))). have(he, a(that(hope, future(win(they))))).
+# an adverb as a copula's predicate; an adverb made of an adjective (1.165.0)
+The book is here.	here(the(book)).
+He was out.	past(out(he)).
+The stock market is down.	down(the(stock(market))).
+The ballroom echoed hollowly.	past(hollowly(echo(the(ballroom)))).
+Explain the phenomenon neurobiologically.	imperative(neurobiologically(explain(you, the(phenomenon)))).
+It was off to a good start.	start(a(good(start))). good(a(good(start))). past(to(off(it), a(good(start)))).
+The book should be here.	should(here(the(book))).
+He was through with school.	past(with(through(he), school)).
+The lights are on.	on(the(pl(light))).
+They tried to deal with the subject jocularly.	past(try(they, to(jocularly(with(deal(they), the(subject)))))).

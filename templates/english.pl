@@ -1034,6 +1034,7 @@ ty_adjective_list(english, definite, [same]).
 %% An adverb that grades after its adjective (since 1.164.0: `The box is
 %% small enough.', `small enough to carry').
 ty_adjective_list(english, after_grade, [enough]).
+ty_adjective_list(english, predicate, [here, there, out, up, down, in, on, off, over, through, abroad, ahead, behind, inside, outside, upstairs, downstairs, nearby, apart, aside, together, underway, aboard, ashore, around, about, overhead, afloat, astray, asleep, awake, alive, alone]).
 %% The adjectives a clause of `that' may follow (since 1.163.0: `Glad that
 %% they succeeded.', `She was afraid that her bloomers might have been
 %% showing.').
@@ -1175,6 +1176,7 @@ ty_comparative(english, more, [1-any, 2-[y, le, ow]], [y-ier, e-er, double-er, '
 ty_irregular_comparative(english, good, better).
 ty_irregular_comparative(english, bad, worse).
 ty_irregular_comparative(english, far, farther).
+ty_adverb_ending(english, [y-ily, ic-ically, le-ly, ''-ly]).
 %% `as' before an adjective whose phrase of `as' says what it is equal to
 %% (since 1.145.0: `Her face was as hard as stone.').
 ty_equative(english, [as], as).
@@ -1591,6 +1593,10 @@ ty_short_form(english, [what, is], 'what''s').
 ty_short_form(english, [who, is], 'who''s').
 ty_short_form(english, [let, us], 'let''s').
 ty_short_form(english, [there, is], 'there''s').
+%% A quantifier pronoun's (since 1.165.0: `Everything's fine.').
+ty_short_form(english, [everything, is], 'everything''s').
+ty_short_form(english, [something, is], 'something''s').
+ty_short_form(english, [nothing, is], 'nothing''s').
 %% A NOUN PHRASE'S EXISTENCE (since 1.111.0): `there' and the copula that
 %% agrees with the noun phrase (`There is a drip through the roof.', `There
 %% were millions of flies.', `There will be signage.').

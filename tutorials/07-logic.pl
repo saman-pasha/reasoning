@@ -126,6 +126,7 @@ main :-
     front_at_level2,
     that_at_level2,
     how_at_level2,
+    here_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1373,6 +1374,23 @@ how_at_level2 :-
     must('enough', C3, 'enough(small(the(box), to(carry(the(box))))).\n'),
     logic_translate(english, cocolog, 'The car was faster than we expected.', C4),
     must('than and a clause', C4, 'past(faster(the(car), that(past(expect(we))))).\n').
+
+%% 97. HERE, HOLLOWLY (1.165.0). An adverb as a copula's predicate is a
+%% predicate of the subject, as an adjective is (`The book is here.'
+%% here(the(book))), said back where level 2 asks typology_place_adjective/2;
+%% an adverb made of an adjective modifies its atom as any adverb does
+%% (`The ballroom echoed hollowly.' past(hollowly(echo(the(ballroom))))),
+%% said back where level 2 asks typology_made_adverb/2.
+here_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The book is here.', C1),
+    must('an adverb as a predicate', C1, 'here(the(book)).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'The book is here.'),
+    logic_translate(english, cocolog, 'The ballroom echoed hollowly.', C2),
+    must('an adverb made of an adjective', C2, 'past(hollowly(echo(the(ballroom)))).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'The ballroom echoed hollowly.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

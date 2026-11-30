@@ -219,6 +219,7 @@ main :-
     front_and_forms,
     that_and_same,
     how_and_enough,
+    here_and_made,
     format("~ndone~n", []).
 
 
@@ -2176,6 +2177,32 @@ how_and_enough :-
     IR4 = copula(_, _, _, adj([ap(_, pp(than, X4))])),
     ( X4 = cl(echo(_)) -> K4 = echo ; K4 = X4 ),
     must('than and a clause', K4, echo).
+
+%% 130. HERE, HOLLOWLY, SOMEONE'S (1.165.0). Where nothing else reads, an
+%% adverb of the template's predicate list is a copula's predicate, read as
+%% an adjective of its own word (`The book is here.' adj([here])); a word no
+%% row has whose ending is an adverb's of the template's ty_adverb_ending/2
+%% row, an adjective with that ending in its place, is an adverb
+%% (`hollowly'); a quantifier pronoun of one word is a possessor
+%% (`someone's behavior'); and an adverb right after a verb before its
+%% clause is the main clause's (`He hoped secretly she would change her
+%% mind.').
+here_and_made :-
+    typology_load(english),
+    once(typology_read(english, 'The book is here.', IR1)),
+    IR1 = copula(_, _, _, P1),
+    must('an adverb as a copula\'s predicate', P1, adj([here])),
+    typology_write(english, IR1, W1),
+    must('and written', W1, 'The book is here.'),
+    once(typology_read(english, 'The ballroom echoed hollowly.', IR2)),
+    IR2 = clause(_, _, _, _, _, J2),
+    must('an adverb made of an adjective', J2, [adv(hollowly)]),
+    once(typology_read(english, 'Excuse someone\'s behavior.', IR3)),
+    IR3 = clause(_, _, _, _, of(G3, _)),
+    must('a quantifier pronoun as a possessor', G3, qp(some, person)),
+    once(typology_read(english, 'He hoped secretly she would change her mind.', IR4)),
+    IR4 = clause(V4, _, _, _, _, J4),
+    must('an adverb before a clause object', V4-J4, hope-[adv(secretly)]).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

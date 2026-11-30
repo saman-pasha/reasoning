@@ -346,6 +346,16 @@ ty_serial_comma(xx).
 %% ty_exclamation(xx, Words).
 %%   e.g. ty_exclamation(english, [how]).
 
+%%     ty_adverb_ending(L, Pairs)      an adverb made of an adjective
+%%                                     (since 1.165.0): the adjective's
+%%                                     last letters and the adverb's, the
+%%                                     first pair that fits (English
+%%                                     [y-ily, ic-ically, le-ly, ''-ly]:
+%%                                     `hollowly', `jocularly'), read
+%%                                     where no row has the word
+%% ty_adverb_ending(xx, Pairs).
+%%   e.g. ty_adverb_ending(english, [y-ily, ic-ically, le-ly, ''-ly]).
+
 %%     ty_conjunct_marks(L)            each item of a coordinated role takes
 %%                                     the role's marks (Spanish `al niño y
 %%                                     a la niña'); else the whole takes them
@@ -519,7 +529,11 @@ ty_conjunct_marks(xx).
 %%                                     succeeded', lists; since 1.164.0
 %%                                     after_grade: an adverb that grades
 %%                                     the adjective before it, `big
-%%                                     enough', a list)
+%%                                     enough', a list; since 1.165.0
+%%                                     predicate: an adverb that may be a
+%%                                     copula's predicate, read as an
+%%                                     adjective of its own word, `The
+%%                                     book is here.', a list)
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
 

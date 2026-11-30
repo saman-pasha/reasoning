@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3563,6 +3563,45 @@ that_and_same :-
     ( once(typology_read(italian, 'Il ragazzo vede il cane.', R5)) -> true ; R5 = none ),
     check('Italian keeps its plain reading', R5, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
 
+%% 1.165.0: an adverb as a copula's predicate, an adverb made of an
+%% adjective, a quantifier pronoun as a possessor, a quantifier pronoun's
+%% short form, a front adverb before the future, an adverb before a clause
+%% object.
+here_and_made :-
+    section('is here, was out, is down, off to a good start, hollowly, neurobiologically, someone\'s, nobody\'s, everything\'s, then you\'ll be, hoped secretly, stated further'),
+    forall(member(T-Want-Back, [
+               'The book is here.'-copula(present, pos, np(book, sg, def, []), adj([here]))-same,
+               'He was out.'-copula(past, pos, pron(3, sg, m), adj([out]))-same,
+               'The stock market is down.'-copula(present, pos, np(market, sg, def, [stock]), adj([down]))-same,
+               'It was off to a good start.'-copula(past, pos, pron(3, sg, n), adj([ap(off, pp(to, np(start, sg, indef, [good])))]))-same,
+               'The ballroom echoed hollowly.'-clause(echo, past, pos, np(ballroom, sg, def, []), none, [adv(hollowly)])-same,
+               'Explain the phenomenon neurobiologically.'-clause(explain, imperative, pos, pron(2, sg, _), np(phenomenon, sg, def, []), [adv(neurobiologically)])-same,
+               'This memo was circulated interdepartmentally.'-clause(circulate, pass(past), pos, np(memo, sg, this, []), none, [adv(interdepartmentally)])-same,
+               'Excuse someone\'s behavior.'-clause(excuse, imperative, pos, pron(2, sg, _), of(qp(some, person), np(behavior, sg, def, [])))-same,
+               'Nobody\'s fault.'-phrase(of(qp(no, person), np(fault, sg, def, [])))-same,
+               'Everything\'s fine.'-copula(present, pos, qp(every, thing), adj([fine]))-'Everything is fine.',
+               'Then you\'ll be rich.'-copula(future, pos, pron(2, sg, _), adj([adv(then, rich)]))-'You will be then rich.',
+               'He hoped secretly she would change her mind.'-clause(hope, past, pos, pron(3, sg, m), that(clause(change, conditional, pos, pron(3, sg, f), of(pron(3, sg, f), np(mind, sg, def, [])), [])), [adv(secretly)])-'He hoped that she would change her mind secretly.',
+               'Stated further that he would not cooperate with them.'-clause(state, past, pos, pron(3, sg, zero), that(clause(cooperate, conditional, neg, pron(3, sg, m), none, [pp(with, pron(3, pl, _))])), [adv(further)])-'Stated that he would not cooperate with them further.' ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    findall(W2, ( member(W2, [hollowly, decoratively, happily, jocularly, quickly, monthly, apply]), typology_made_adverb(english, W2) ), Ws2),
+    check('an adverb made of an adjective is a word no row has', Ws2, [hollowly, jocularly]),
+    findall(W3, ( member(W3, [here, there, out, away, home, quickly]), typology_place_adjective(english, W3) ), Ws3),
+    check('an adverb that may be a copula\'s predicate is no adjective of the lexicon', Ws3, [here, there, out]),
+    ( once(typology_read(english, 'The dog is quickly.', R4)) -> true ; R4 = none ),
+    check('an adverb of no list is no predicate', R4, none),
+    ( typology_made_adverb(spanish, 'rápidamente') -> A5 = yes ; A5 = no ),
+    check('a language with no ending row makes no adverb', A5, no),
+    ( once(typology_read(italian, 'Il ragazzo vede il cane.', R6)) -> true ; R6 = none ),
+    check('Italian keeps its plain reading', R6, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
+
 %% 1.164.0: than with a clause, more than as a predicate, a noun's clause,
 %% a gap in an infinitive, via and per, an exclamation of how, why and how
 %% as question words, a quantifier pronoun's adjective, enough after an
@@ -4432,8 +4471,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7085 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 072 sentences read at 1.163.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7102 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 102 sentences read at 1.165.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

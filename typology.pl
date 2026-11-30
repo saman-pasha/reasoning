@@ -194,7 +194,11 @@
 %%                                     succeeded', lists; since 1.164.0
 %%                                     after_grade: an adverb that grades
 %%                                     the adjective before it, `big
-%%                                     enough', a list)
+%%                                     enough', a list; since 1.165.0
+%%                                     predicate: an adverb that may be a
+%%                                     copula's predicate, read as an
+%%                                     adjective of its own word, `The
+%%                                     book is here.', a list)
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -791,6 +795,13 @@
 %%     ty_exclamation(L, Words)        the words before an exclamation's
 %%                                     adjectives or adverb (since 1.164.0:
 %%                                     `how', `How dull the world is.')
+%%     ty_adverb_ending(L, Pairs)      an adverb made of an adjective
+%%                                     (since 1.165.0): the adjective's
+%%                                     last letters and the adverb's, the
+%%                                     first pair that fits (English
+%%                                     [y-ily, ic-ically, le-ly, ''-ly]:
+%%                                     `hollowly', `jocularly'), read
+%%                                     where no row has the word
 %%     ty_conjunct_marks(L)            each item of a coordinated role takes
 %%                                     the role's marks (Spanish `al niño y
 %%                                     a la niña'); else the whole takes them
@@ -1065,7 +1076,7 @@
                       typology_references/2, typology_reason_ir/2,
                       typology_coverage/4, typology_meaning/3, typology_plural/3,
                       typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2,
-                      typology_phrasal_chance/2, typology_part_adjective/2, typology_chance_adverb/2, typology_phrase_word/3 ]).
+                      typology_phrasal_chance/2, typology_part_adjective/2, typology_chance_adverb/2, typology_phrase_word/3, typology_made_adverb/2, typology_place_adjective/2 ]).
 
 :- use_module(library(reasoning/reason), [ reason_base/2 ]).
 
@@ -1091,7 +1102,7 @@
            ty_declension/3, ty_adjective_ending/6, ty_wh_case/4,
            ty_verb_last/2, ty_split_place/2, ty_copula_negation/3,
            ty_relative_comma/1, ty_negative_article/5, ty_negative_article_roles/2,
-           ty_negative_article_keeps/1, ty_and/2, ty_conjunction/3, ty_correlative/3, ty_serial_comma/1, ty_exclamation/2,
+           ty_negative_article_keeps/1, ty_and/2, ty_conjunction/3, ty_correlative/3, ty_serial_comma/1, ty_exclamation/2, ty_adverb_ending/2,
            ty_conjunct_marks/1, ty_clause_comma/2, ty_comma/2, ty_bare_topic/2, ty_adposition_topic/4, ty_adjunct_front/2, ty_object_front/2, ty_capital_nouns/1,
            ty_reference/4, ty_meaning_sense/2, ty_tense_like/4, ty_definite_like/3.
 :- discontiguous ty_order/3, ty_noun/6, ty_noun_class/3, ty_noun_in/6, ty_closed/2,
@@ -1117,7 +1128,7 @@
                  ty_declension/3, ty_adjective_ending/6, ty_wh_case/4,
                  ty_verb_last/2, ty_split_place/2, ty_copula_negation/3,
                  ty_relative_comma/1, ty_negative_article/5, ty_negative_article_roles/2,
-                 ty_negative_article_keeps/1, ty_and/2, ty_conjunction/3, ty_correlative/3, ty_serial_comma/1, ty_exclamation/2,
+                 ty_negative_article_keeps/1, ty_and/2, ty_conjunction/3, ty_correlative/3, ty_serial_comma/1, ty_exclamation/2, ty_adverb_ending/2,
            ty_conjunct_marks/1, ty_clause_comma/2, ty_comma/2, ty_bare_topic/2, ty_adposition_topic/4, ty_adjunct_front/2, ty_object_front/2, ty_capital_nouns/1,
                  ty_tense_like/4, ty_definite_like/3.
 
@@ -1410,7 +1421,7 @@ ty_tdoc_more(Ls, [], Ls).
 %% section blank_template holds them to the header's slots).
 ty_template_group('the orders of the levels', [ty_order]).
 ty_template_group('words', [ty_noun_class, ty_class_when, ty_noun_in, ty_noun, ty_adjective, ty_adjective_before, ty_article, ty_adposition,
-                            ty_adverb, ty_capital, ty_capital_nouns, ty_name, ty_quantifier_pronoun, ty_predeterminer, ty_floating, ty_partitive, ty_adjective_group, ty_hyphen_word, ty_comparative, ty_irregular_comparative, ty_equative, ty_reciprocal, ty_measure_adverb, ty_interjection, ty_definite_like, ty_subordinator, ty_subordinate_first, ty_subordinate_comma, ty_and, ty_conjunction, ty_correlative, ty_serial_comma, ty_exclamation,
+                            ty_adverb, ty_capital, ty_capital_nouns, ty_name, ty_quantifier_pronoun, ty_predeterminer, ty_floating, ty_partitive, ty_adjective_group, ty_hyphen_word, ty_comparative, ty_irregular_comparative, ty_equative, ty_reciprocal, ty_measure_adverb, ty_interjection, ty_definite_like, ty_subordinator, ty_subordinate_first, ty_subordinate_comma, ty_and, ty_conjunction, ty_correlative, ty_serial_comma, ty_exclamation, ty_adverb_ending,
                             ty_conjunct_marks, ty_clause_comma, ty_comma, ty_sense, ty_closed]).
 ty_template_group('verbs and tenses', [ty_conjugation, ty_verb_in, ty_irregular_verb, ty_verb, ty_verb_list, ty_clause_mark, ty_question_clause_mark, ty_adjective_list, ty_noun_list, ty_purpose_mark, ty_purpose_bare, ty_adverb_inside, ty_infinitive_after, ty_phrasal, ty_tense_form, ty_tense_like, ty_participle,
                                        ty_participle_like, ty_participle_ending, ty_participle_agrees,
@@ -1607,6 +1618,7 @@ ty_row_shape('ty_and(L, Words).').
 ty_row_shape('ty_conjunction(L, Kind, Words).').
 ty_row_shape('ty_correlative(L, Kind, Words).').
 ty_row_shape('ty_exclamation(L, Words).').
+ty_row_shape('ty_adverb_ending(L, Pairs).').
 ty_row_shape('ty_clause_comma(L, Kind).').
 ty_row_shape('ty_bare_topic(L, Topic).').
 ty_row_shape('ty_adjunct_front(L, Kind).').
@@ -2129,6 +2141,9 @@ ty_missing(L, bad(ty_correlative(L, K, Ws))) :-
 ty_missing(L, bad(ty_exclamation(L, Ws))) :-
     ty_exclamation(L, Ws),
     \+ ( is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
+ty_missing(L, bad(ty_adverb_ending(L, Ps))) :-
+    ty_adverb_ending(L, Ps),
+    \+ ( is_list(Ps), Ps \== [], forall(member(P, Ps), ( P = B-A, atom(B), atom(A), A \== '' )) ).
 ty_missing(L, bad(ty_clause_comma(L, K))) :-
     ty_clause_comma(L, K),
     \+ memberchk(K, [and, or, but]).
@@ -2561,6 +2576,26 @@ ty_read_one(L, Text, IR, Topics) :-
         b_setval('$ty_ncl', on),
         ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
         b_setval('$ty_ncl', off)
+    *-> true
+    ;   ty_ocadv_chance(L, Written, Lowered, M, Written1, Lowered1),
+        ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
+        ty_ocadv_put(M, IR0, IR1)
+    *-> true
+    ;   \+ nb_current('$ty_madv', on),
+        ty_madv_chance(L, Lowered, Js),
+        b_setval('$ty_madv', on),
+        ty_pw_rows(L, Js, ty_read_one(L, Text, IR2, Topics)),
+        b_setval('$ty_madv', off),
+        ty_pw_used(Js, IR2),
+        IR1 = '$ty_out'(IR2)
+    *-> true
+    ;   \+ nb_current('$ty_madv', on),
+        ty_padv_chance(L, Lowered, As),
+        b_setval('$ty_madv', on),
+        ty_padj_rows(L, As, ty_read_one(L, Text, IR2, Topics)),
+        b_setval('$ty_madv', off),
+        ty_padv_used(As, IR2),
+        IR1 = '$ty_out'(IR2)
     *-> true
     ;   ty_intj_split(L, Text, M, T2),
         typology_read(L, T2, IR2, Topics),
@@ -2998,7 +3033,8 @@ ty_padj_at(L, Ws, W) :-
 %% THE CHANCE OF AN ADVERB BEFORE A COPULA CLAUSE (since 1.149.0), the
 %% fifteenth: where the words read nothing else, an adverb's word first
 %% (a comma after it or not) before words that read as a copula clause of
-%% the present or the past, not denied, whose predicate is one adjective,
+%% the present or the past (since 1.165.0 the future or a modal's too,
+%% ty_cfront_tense/1), not denied, whose predicate is one adjective,
 %% grades that adjective (`Fortunately the pain was mild.' is copula(past,
 %% pos, np(pain, sg, def, []), adj([adv(fortunately, mild)])), written `The
 %% pain was fortunately mild.'). Before a verb clause such an adverb is an
@@ -3009,7 +3045,7 @@ ty_cfront_chance(L, [_|Written1], [W0|Lowered1], W, Written1, Lowered1) :-
     Lowered1 = [_, _|_].
 
 ty_cfront_grade(L, W, copula(T, pos, S, adj([A])), copula(T, pos, S, P)) :-
-    atom(A), memberchk(T, [present, past]),
+    atom(A), ty_cfront_tense(T),
     ty_cfront_pred(L, W, A, P).
 %% Since 1.163.0 a predicate that is an adposition phrase or a noun phrase
 %% takes the adverb too, as the adverb before it is read (`Perhaps a
@@ -3017,7 +3053,12 @@ ty_cfront_grade(L, W, copula(T, pos, S, adj([A])), copula(T, pos, S, P)) :-
 %% a_million, []), adv(perhaps, pp(at, np(stake, sg, mass, [])))), written
 %% `A million dollars are perhaps at stake.').
 ty_cfront_grade(_, W, copula(T, pos, S, X), copula(T, pos, S, adv(W, X))) :-
-    memberchk(T, [present, past]), ty_cback_np(X).
+    ty_cfront_tense(T), ty_cback_np(X).
+
+%% The present and the past, and since 1.165.0 the future and a modal's
+%% (`Then you'll be rich.' copula(future, pos, pron(2, sg, _),
+%% adj([adv(then, rich)])), written `You will be then rich.').
+ty_cfront_tense(T) :- ( memberchk(T, [present, past, future]) -> true ; nonvar(T), T = modal(_) ).
 
 %% An adverb whose word is an adjective's stands before the adjectives
 %% (since 1.157.0: `First she was suspicious.' adv(first, adj([suspicious]))),
@@ -3452,6 +3493,104 @@ ty_ir_aadv(L, T, W) :-
     compound(T),
     (   T = adv(W), atom(W), typology_chance_adverb(L, W) -> true
     ;   T =.. [_|Args], member(A, Args), ty_ir_aadv(L, A, W) -> true
+    ).
+
+%% THE CHANCE OF AN ADVERB BEFORE A CLAUSE OBJECT (since 1.165.0): where the
+%% words read nothing else, an adverb whose word is no adposition's (an
+%% adjective's too: `further'), right after a verb's form ('$ty_vfirst'/3) that is not the
+%% first word but one, is taken out, and a clause read so whose object is a
+%% clause (that(C)) has the adverb as its own adjunct, first: `He hoped
+%% secretly she would change her mind.' clause(hope, past, pos, pron(3, sg,
+%% m), that(...), [adv(secretly)]), `Stated further that he would not
+%% cooperate with them.'. A test of the words before reading; asked of
+%% every clause object as a reading of its own (1.164.0's first cut), the
+%% adverb cost English's bench 18 500 inferences for two lines. The writer
+%% writes the adverb last, which reads as the inner clause's; such an IR
+%% is written where the words read back.
+ty_ocadv_chance(L, Written, Lowered, M, Written1, Lowered1) :-
+    append(B, [W|R], Lowered), B = [_|_], R = [_, _|_], atom(W),
+    last(B, V), atom(V), '$ty_vfirst'(V, L, _),
+    ty_adverb(L, M, W), \+ ty_word_class(L, adposition, W),
+    append(B, R, Lowered1),
+    same_length(B, BW), append(BW, [_|RW], Written), append(BW, RW, Written1).
+
+ty_ocadv_put(M, clause(V, T, P, S, O), clause(V, T, P, S, O, [adv(M)])) :- ty_ocadv_obj(O), !.
+ty_ocadv_put(M, clause(V, T, P, S, O, Js), clause(V, T, P, S, O, [adv(M)|Js])) :- ty_ocadv_obj(O).
+
+ty_ocadv_obj(O) :- nonvar(O), O = that(_).
+
+%% THE CHANCE OF AN ADVERB MADE OF AN ADJECTIVE (since 1.165.0), the last
+%% but one: where the words read nothing else, a word no row of any class
+%% has whose last letters are an adverb's ending of the template's
+%% ty_adverb_ending(L, Pairs) row, an adjective's word with the pair's
+%% ending in their place (English [y-ily, ic-ically, le-ly, ''-ly]), is an
+%% adverb of its own word for the read alone, as a phrase word's chance
+%% makes one (ty_pw_rows/3: an adverb's row, a front adjunct's first word,
+%% an adverb that grades an adjective), and the words are read again with
+%% every chance before it (once: '$ty_madv'): `The ballroom echoed
+%% hollowly.' clause(echo, past, pos, np(ballroom, sg, def, []), none,
+%% [adv(hollowly)]), `They tried to deal with this painful subject
+%% jocularly.', `Explain the phenomenon neurobiologically.'. WordNet's
+%% adverbs have none of these words. The reading is kept only where it
+%% says each such word. The
+%% writer writes such an IR with the same rows, and level 2 asks
+%% typology_made_adverb/2.
+ty_madv_chance(L, Ws, Js) :-
+    ty_adverb_ending(L, _),
+    findall(adverb-W-W, ( member(W0, Ws), atom(W0), ( atom_concat(W, ',', W0) -> true ; W = W0 ),
+                          typology_made_adverb(L, W) ), Js0),
+    sort(Js0, Js), Js \== [].
+
+typology_made_adverb(L, W) :-
+    atom(W), ty_adverb_ending(L, Pairs),
+    once(( member(BE-AE, Pairs), atom_concat(Stem, AE, W), atom_length(Stem, N), N >= 2,
+           atom_concat(Stem, BE, B), ty_word_class(L, adjective, B) )),
+    \+ ty_word_class(L, adverb, W), \+ ty_word_class(L, adjective, W),
+    \+ ty_word_class(L, noun, W), \+ ty_word_class(L, verb, W),
+    \+ ty_word_class(L, adposition, W).
+
+ty_ir_madv(L, IR, Js) :-
+    ty_adverb_ending(L, _),
+    findall(adverb-W-W, ( ty_madv_atom(IR, W), typology_made_adverb(L, W) ), Js0),
+    sort(Js0, Js), Js \== [].
+
+ty_madv_atom(T, W) :- atom(T), !, W = T.
+ty_madv_atom(T, W) :- compound(T), T =.. [_|As], member(A, As), ty_madv_atom(A, W).
+
+%% THE CHANCE OF AN ADVERB AS A COPULA'S PREDICATE (since 1.165.0), the
+%% last: where the words read nothing else, a word of the template's
+%% ty_adjective_list(L, predicate, Bases) whose word is no adjective's
+%% (English here, there, out, up, down, ...) is an adjective of its own
+%% word for the read alone, as `away' and `home' are adjectives of the
+%% lexicon, and the words are read again with every chance before it
+%% (once: '$ty_madv'); the reading is kept only where a copula's predicate
+%% holds one: `The book is here.' copula(present, pos, np(book, sg, def,
+%% []), adj([here])), `A zillion people were there.', `The runner was out on
+%% a play by the shortstop.' adj([ap(out, pp(on, ...))]). The writer writes
+%% such an IR with the same rows, and level 2 asks
+%% typology_place_adjective/2.
+ty_padv_chance(L, Ws, As) :-
+    ty_adjective_list(L, predicate, Bs), is_list(Bs),
+    findall(W, ( member(W0, Ws), atom(W0), ( atom_concat(W, ',', W0) -> true ; W = W0 ),
+                 memberchk(W, Bs), \+ ty_word_class(L, adjective, W) ), As0),
+    sort(As0, As), As \== [].
+
+typology_place_adjective(L, W) :-
+    atom(W), ty_adjective_list(L, predicate, Bs), is_list(Bs), memberchk(W, Bs),
+    \+ ty_word_class(L, adjective, W).
+
+ty_padv_used(Ws, T) :-
+    compound(T),
+    (   T = copula(_, _, _, adj(Xs)), is_list(Xs), member(X, Xs), ( atom(X) -> A = X ; nonvar(X), X = ap(A, _) ), memberchk(A, Ws) -> true
+    ;   T =.. [_|Args], member(X, Args), ty_padv_used(Ws, X) -> true
+    ).
+
+ty_ir_padv(L, T, As) :- findall(A, ty_ir_padv_one(L, T, A), As0), sort(As0, As), As \== [].
+
+ty_ir_padv_one(L, T, A) :-
+    compound(T),
+    (   T = copula(_, _, _, adj(Xs)), is_list(Xs), member(X, Xs), ( atom(X) -> A = X ; nonvar(X), X = ap(A, _) ), typology_place_adjective(L, A)
+    ;   T =.. [_|Args], member(X, Args), ty_ir_padv_one(L, X, A)
     ).
 
 %% A verb's participle (in -ed or -en) or its form in -ing whose word is no
@@ -4031,6 +4170,10 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ->  once(ty_padj_rows(L, As, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_adjective_list(L, adverb, _), ty_ir_aadv(L, IR, AW)
     ->  once(ty_aadv_rows(L, AW, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_ir_madv(L, IR, MJs)
+    ->  once(ty_pw_rows(L, MJs, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_adjective_list(L, predicate, _), ty_ir_padv(L, IR, PAs)
+    ->  once(ty_padj_rows(L, PAs, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_pw(L, IR, Js)
     ->  once(ty_pw_rows(L, Js, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   '$ty_hyph_made'(L),
@@ -4844,23 +4987,16 @@ ty_text_on(L, Mood, Tokens, Text) :-
 %% The context of a read, ctx(Id, Words, Given): the words read and the
 %% topics given. A writer's first parse has none, and its check the words
 %% it wrote; ty_meant//3 asks it after each word the grammar takes. What a
-%% check works out for a word is kept under the context's Id (ty_memo/4,
-%% in a global, not the knowledge base), so a parse that takes the same
-%% word many times as it backtracks works it out once.
+%% check works out for a word is kept under the context's Id (the memo
+%% '$ty_memo', a global, not the knowledge base: ty_meant_each/8), so a
+%% parse that takes the same word many times as it backtracks works it out
+%% once.
 
 ty_new_context(Words, Given, ctx(Id, Words, Given)) :-
     (   nb_current('$ty_context_n', N0) -> true ; N0 = 0 ),
     Id is N0 + 1,
     nb_setval('$ty_context_n', Id).
 
-ty_memo(ctx(Id, _, _), Key, Value, Goal) :-
-    (   nb_current('$ty_memo', memo(Id, A0)) -> true ; empty_assoc(A0) ),
-    (   get_assoc(Key, A0, V0)
-    ->  Value = V0
-    ;   once(Goal),
-        put_assoc(Key, A0, Value, A1),
-        nb_setval('$ty_memo', memo(Id, A1))
-    ).
 
 %% The meanings of a word in one class, looked up by the word (a linked
 %% Persian form by the word it is a form of: before an adjective, or as
@@ -4883,32 +5019,43 @@ ty_class_meaning(L, adposition, W, M) :-
 
 %% Ws, just taken (the words S follow), in the meaning Sense.
 ty_meant(L, Sense, Ws, S, S) :-
-    (   nb_current('$ty_context', Ctx), Ctx = ctx(_, Full, _)
+    (   nb_current('$ty_context', Ctx), Ctx = ctx(Id, Full, _)
     ->  length(Full, NF), length(Ws, NW), length(S, NS),
-        NP is NF - NW - NS,
-        length(Prefix, NP), append(Prefix, _, Full),
-        reverse(Prefix, Back),
-        ty_meant_each(Ws, Back, S, L, Sense, Ctx)
+        Pos is NF - NW - NS,
+        ty_meant_each(Ws, Pos, S, L, Sense, Id, Full, Ctx)
     ;   true
     ).
 
-ty_meant_each([], _, _, _, _, _).
-ty_meant_each([W|Ws], Back, S, L, Sense, Ctx) :-
-    append(Ws, S, Ahead),
-    ty_meaning_here(L, W, Sense, Back, Ahead, Ctx),
-    ty_meant_each(Ws, [W|Back], S, L, Sense, Ctx).
-
 %% The first row of the word that fits the words around it decides; with
-%% none, the topics.
-ty_meaning_here(L, W, Sense, Back, Ahead, Ctx) :-
-    length(Back, Pos),
-    ty_memo(Ctx, p(Pos, W), Fit, ty_sense_fit(L, W, Back, Ahead, Fit)),
+%% none, the topics. What is worked out is kept in the context's memo
+%% ('$ty_memo'), the word at a position by p(Pos, W): the
+%% words before it (Back, reversed) and after it (Ahead) are made only
+%% where the memo has no answer. Through 1.164.0 they were made for every
+%% word taken, its position counted from them, and the memo asked through
+%% a predicate of its own (ty_memo/4) twice a word: 546 452 inferences of
+%% English's round trips, 1 081 640 of Spanish's.
+ty_meant_each([], _, _, _, _, _, _, _).
+ty_meant_each([W|Ws], Pos, S, L, Sense, Id, Full, Ctx) :-
+    (   nb_current('$ty_memo', memo(Id, A0)) -> true ; empty_assoc(A0) ),
+    (   get_assoc(p(Pos, W), A0, Fit)
+    ->  A1 = A0
+    ;   length(Prefix, Pos), append(Prefix, _, Full), reverse(Prefix, Back),
+        append(Ws, S, Ahead),
+        ty_sense_fit(L, W, Back, Ahead, Fit),
+        put_assoc(p(Pos, W), A0, Fit, A1), nb_setval('$ty_memo', memo(Id, A1))
+    ),
     (   Fit = sense(Sense1)
     ->  Sense1 = Sense
     ;   Sense =.. [C, M],
-        ty_memo(Ctx, t(W, C), Best, ty_topic_best(L, W, C, Ctx, Best)),
+        (   get_assoc(t(W, C), A1, Best)
+        ->  true
+        ;   ty_topic_best(L, W, C, Ctx, Best),
+            put_assoc(t(W, C), A1, Best, A2), nb_setval('$ty_memo', memo(Id, A2))
+        ),
         ( Best == all -> true ; memberchk(M, Best) )
-    ).
+    ),
+    Pos1 is Pos + 1,
+    ty_meant_each(Ws, Pos1, S, L, Sense, Id, Full, Ctx).
 
 ty_sense_fit(L, W, Back, Ahead, Fit) :-
     (   ty_sense(L, W, Sense, B, A),
@@ -8855,6 +9002,19 @@ ty_possessor(L, G, Next, Depth) -->
     ty_poss(L, G, _, Next, Depth1).
 ty_possessor(L, G, Next, _) --> { Next == none, ty_rel_slot(G) }, ty_rel(L, none, G, _).
 ty_possessor(L, G, Next, _) --> ty_name_here, { ty_name_slot(G) }, ty_name_linked(L, G, Next).
+%% A QUANTIFIER PRONOUN OF ONE WORD AS A POSSESSOR (since 1.165.0), its
+%% word in the linked form the possessed asks (English 's): `Excuse
+%% someone's behavior.' of(qp(some, person), np(behavior, sg, def, [])),
+%% `everybody's dinner' (the text's flag of a quantifier pronoun,
+%% '$ty_qp', asks the words as they are, never their linked form). Only
+%% where the possessed asks the link (h in the head: a clause asked at
+%% every possessor cost Persian's round trips 49 248 inferences more); the
+%% linked words are a load's table ('$ty_qp_link'/4).
+ty_possessor(L, qp(Q, K), h, _) -->
+    (   { nonvar(Q) }
+    ->  { once(ty_quantifier_pronoun(L, Q, K, [W0])), ty_link_form(L, n, h, W0, W) }, [W]
+    ;   [W], { '$ty_qp_link'(W, L, Q, K) }
+    ).
 %% A name with adjectives before it (since 1.148.0, in its chance) where
 %% nothing links to its last word (`the fens of eastern England').
 %% Its shape in the head, so a writer's other possessor fails there (the
@@ -11796,6 +11956,9 @@ ty_feats_make(L) :-
     forall('$ty_art_multi'(L, MW1, MW, MRest), ( append(MRest, MS, MS1), assertz('$ty_art_mrd'(L, MW1, MW, MS1, MS)) )),
     retractall('$ty_qp_first'(L, _, _, _, _)),
     forall(ty_quantifier_pronoun(L, Q, K, [QW1|QWs]), assertz('$ty_qp_first'(L, QW1, Q, K, QWs))),
+    retractall('$ty_qp_link'(_, L, _, _)),
+    forall(( ty_quantifier_pronoun(L, Q, K, [QW]), ty_linked(L, n, h, _, _), ty_link_form(L, n, h, QW, QLW), QLW \== QW ),
+           assertz('$ty_qp_link'(QLW, L, Q, K))),
     retractall('$ty_ending'(L, _, _, _, _, _)),
     forall(ty_article_case(L, Def, G, N, _, W),
            ( ty_article(L, Def, G, N, W) -> true ; assertz(ty_article(L, Def, G, N, W)) )),
@@ -11913,6 +12076,7 @@ ty_feats_lists(L) :-
 :- dynamic('$ty_art_multi'/4), dynamic('$ty_artm_def'/5), dynamic('$ty_artm_made'/1), dynamic('$ty_poss_drop'/3).
 :- dynamic('$ty_art_defs'/3).
 :- dynamic('$ty_qp_first'/5).
+:- dynamic('$ty_qp_link'/4).
 :- dynamic('$ty_ending'/6).
 :- dynamic('$ty_cagree'/6).
 :- dynamic('$ty_cmax'/2).

@@ -3026,6 +3026,7 @@ lg_round_word(0, M) :- lg_adverb_meaning(M).
 lg_adverb_meaning(M) :-
     (   catch(typology_meaning(english, adverb, M), _, fail) -> true
     ;   catch(typology_chance_adverb(english, M), _, fail) -> true
+    ;   catch(typology_made_adverb(english, M), _, fail) -> true
     ;   catch(typology_phrase_word(english, adverb, M), _, fail)
     ).
 
@@ -4434,7 +4435,7 @@ lg_capital(W, C) :-
 lg_class_ok(L, P/A, C) :-
     (   lg_code_class(cocolog, P/A, _)
     ->  lg_code_class(cocolog, P/A, C)
-    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == verb, typology_phrasal_chance(L, P) -> true ; C == verb, typology_command_verb(L, P) -> true ; C == adjective, lg_or_parts(P, _) -> true ; C == adjective, typology_part_adjective(L, P) -> true ; typology_phrase_word(L, C, P) )
+    ;   A == 1 -> ( typology_meaning(L, C, P) -> true ; C == noun, ( typology_ing_noun(L, P) -> true ; typology_wn_noun(L, P), \+ typology_meaning(L, verb, P) ) -> true ; C == verb, typology_phrasal_chance(L, P) -> true ; C == verb, typology_command_verb(L, P) -> true ; C == adjective, lg_or_parts(P, _) -> true ; C == adjective, typology_part_adjective(L, P) -> true ; C == adjective, typology_place_adjective(L, P) -> true ; typology_phrase_word(L, C, P) )
     ;   memberchk(C, [verb, adposition, noun]),
         (   typology_meaning(L, C, P) -> true
         ;   C == verb, typology_command_verb(L, P) -> true
