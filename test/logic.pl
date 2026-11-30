@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -263,11 +263,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 861),
-    ( R >= 850 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 850 right', VR, ok),
-    ( K >= 847 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 847 kept', VK, ok).
+    check('the second measure: its sentences', N, 871),
+    ( R >= 860 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 860 right', VR, ok),
+    ( K >= 857 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 857 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1502,6 +1502,34 @@ that_at_level2 :-
              check(Label, E, Back1) )),
     ( logic_translate(cocolog, english, 'always(same(of(mood, he))).\n', E2) -> true ; E2 = none ),
     check('an adverb before the same, back', E2, 'His mood is always the same.').
+
+%% 1.164.0: than with a clause, a noun's clause denied, an exclamation of
+%% how, why and how as a question word, something with an adjective,
+%% enough after an adjective, from under, via.
+how_at_level2 :-
+    section('taller than he is, faster than we expected, an idea that, the feeling that, how dull, how quickly, why, how, something good, small enough, from under, via'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'His boy is taller than he is.'-'taller(of(boy, he), he).\n'-'His boy is taller than him.',
+               'The car was faster than we expected.'-'past(faster(the(car), that(past(expect(we))))).\n'-same,
+               'He has an idea that we do not like him.'-'idea(a(that(idea, is_not(like(we, he))))).\nhave(he, a(that(idea, is_not(like(we, he))))).\n'-same,
+               'He has the feeling that she won.'-'have(he, the(that(feeling, past(win(she))))).\n'-same,
+               'How dull the world was.'-'past(how(dull(the(world)))).\n'-same,
+               'How quickly the dog ran.'-'past(how(quickly(run(the(dog))))).\n'-same,
+               'He wondered why it happened.'-'past(wonder(he, why(past(happen(it))))).\n'-same,
+               'I know how she won.'-'know(i, how(past(win(she)))).\n'-same,
+               'Something good happened.'-'good(something).\npast(happen(something)).\n'-'Something is good. Something happened.',
+               'The box is small enough to carry.'-'enough(small(the(box), to(carry(the(box))))).\n'-same,
+               'The cat came out from under the bed.'-'past(from_under(come_out(the(cat)), the(bed))).\n'-same,
+               'They negotiated via a back channel.'-'channel(a(back(channel))).\nback(a(back(channel))).\npast(via(negotiate(they), a(back(channel)))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(cocolog, english, 'how(dull(the(world))).\n', E2) -> true ; E2 = none ),
+    check('how round a copula\'s atom, back', E2, 'How dull the world is.').
 
 %% 1.162.0: an adposition phrase before a copula's clause, a verb's form no
 %% row has a verb first on the way back, a modal before the perfect, a

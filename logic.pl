@@ -796,6 +796,13 @@ lg_statement(sub(K, Main, Cond), Items) :- !,
     ;   lg_no(subordinate(K))
     ).
 lg_statement(phrase(X), Items) :- !, lg_phrase(X, Items).
+%% AN EXCLAMATION (since 1.164.0), excl(C), is its statement's facts, each
+%% atom inside its tense with the adverb how round it: `How dull the world
+%% is.' how(dull(the(world))), `How cunningly the dress fitted her
+%% figure.' past(how(cunningly(fit(the(dress), of(figure, she))))).
+lg_statement(excl(C), Items) :- !,
+    lg_statement(C, Items0),
+    maplist(lg_excl_item, Items0, Items).
 %% A PHRASE BEFORE THE SUBJECT (since 1.155.0), dep(P, Main), is two
 %% statements joined: the phrase said of the main clause's subject, and the
 %% main clause (`Tired, he left.' past(tired(he)), past(leave(he));
@@ -819,6 +826,13 @@ lg_statement(C, Items) :-
     lg_quantified_own(Q, SObjs),
     append(Atoms0, SObjs, Atoms),
     lg_assert(Q, T, Conds, Atoms, S, Inds, Items).
+
+%% An exclamation's facts (since 1.164.0): each atom with how round it,
+%% inside its tense.
+lg_excl_item(I, fact(A)) :-
+    ( nonvar(I), I = fact(A0) -> lg_excl_atom(A0, A) ; lg_no(exclamation) ).
+lg_excl_atom(at(T, A0), at(T, A)) :- !, lg_excl_atom(A0, A).
+lg_excl_atom(A, modified(adv(how), A)).
 
 %% A rule's subject of `every', `no' or `any' whose own phrase has an
 %% indefinite object (`All mammals except monotremes and marsupials are
@@ -1201,6 +1215,9 @@ lg_body(Bs, and(Bs)).
 lg_individual(_, Inds, T) :- member('$ind'(V, Shape), Inds), V == T, !, T = const(a(Shape)).
 lg_individual(qp(_, thing), _, const(something)) :- !.
 lg_individual(qp(_, person), _, const(someone)) :- !.
+%% Of a relative clause or adjectives after it (since 1.164.0): `Something
+%% good happened.' past(happen(something)), good(something).
+lg_individual(rel(Qp, _), Inds, T) :- nonvar(Qp), Qp = qp(_, _), !, lg_individual(Qp, Inds, T).
 lg_individual(S, _, _) :- lg_no(determiner(S)).
 
 %% WHEN (since 1.79.0): in the present, a rule as `if' is (`When liberty
@@ -1913,8 +1930,12 @@ lg_fun_of_atom(modified(adv(M), A), fun(N1, [F])) :- !,
 lg_fun_of_atom(at(T, A), fun(W, [F])) :- !,
     lg_code_loaded(cocolog),
     lg_fun_of_atom(A, F), lg_code_tense(cocolog, T, W).
+%% A denied atom (since 1.164.0) is is_not round its term: `He said that
+%% she did not come.' say(he, that(is_not(past(come(she))))).
+lg_fun_of_atom(not(A), fun(is_not, [F])) :- !, lg_fun_of_atom(A, F).
 lg_fun_of_atom(A, _) :- lg_no(infinitive(A)).
 
+lg_that_shaped(X) :- compound(X), X = is_not(Y), compound(Y), !, lg_that_shaped(Y).
 lg_that_shaped(X) :-
     X =.. [W|As],
     (   As = [Y], compound(Y), lg_code_loaded(cocolog), lg_code_tense(cocolog, _, W) -> true
@@ -1922,11 +1943,13 @@ lg_that_shaped(X) :-
     ;   As = [A1], ( atom(A1), memberchk(A1, [i, we, you, he, she, it, they, someone, something]) -> true ; lg_det_term(A1) )
     ), !.
 
+lg_in_that_term(X, fun(is_not, [F])) :- X = is_not(Y), compound(Y), !, lg_in_that_term(Y, F).
 lg_in_that_term(X, fun(W, [F])) :-
     X =.. [W, Y], compound(Y), lg_code_tense(cocolog, _, W), !,
     lg_in_atom_term(Y, F).
 lg_in_that_term(X, F) :- lg_in_atom_term(X, F).
 
+lg_that_atom(fun(is_not, [F]), not(A)) :- nonvar(F), F = fun(_, _), !, lg_that_atom(F, A).
 lg_that_atom(fun(W, [F]), at(T, A)) :-
     nonvar(F), F = fun(_, _), lg_code_loaded(cocolog), lg_code_tense(cocolog, T, W), !,
     lg_that_atom(F, A).
@@ -2289,6 +2312,13 @@ lg_entity(np_pp(H, X), E, Ms) :- nonvar(X), X = that(C), !,
     lg_out_term(F, [], _, Xc),
     ( ground(Xc) -> true ; lg_no(shape(np_pp(H, X))) ),
     lg_np_pp_c(H, that, Xc, [], E, Ms).
+%% A CLAUSE AFTER `THAN' (since 1.164.0), cl(Clause): an echo is its
+%% subject's term (`His boy is taller than he is.' taller(of(boy, he), he)),
+%% a statement the clause's term, that(Atom) (`The car was faster than we
+%% expected.' past(faster(the(car), that(past(expect(we)))))).
+lg_entity(cl(X), E, Ms) :- nonvar(X), X = echo(C), !,
+    ( C = copula(_, _, S, _) -> true ; C = clause(_, _, _, S, _, _) -> true ; lg_no(shape(cl(X))) ),
+    lg_entity(S, E, Ms).
 lg_entity(pron(P, N, K), ent(const(C), [], const), []) :- lg_pron_const(pron(P, N, K), C), !.
 lg_entity(pron(_, _, _), _, _) :- !, lg_no(pronoun).
 lg_entity(np(_, _, D, _), _, _) :- !, lg_no(determiner(D)).
@@ -2344,6 +2374,10 @@ lg_arg(K, X, T, Raw, []) :-
     ;   memberchk(K, [possessor, adposition]) -> Why =.. [relative, K], lg_no(Why)
     ;   Raw = T
     ).
+lg_arg(_, X, fun(that, [F]), that(Xc), []) :-
+    nonvar(X), X = cl(C), nonvar(C), C \= echo(_), !,
+    lg_that_fun(C, F),
+    lg_out_term(F, [], _, Xc).
 lg_arg(K, X, const(T), T, Ms) :-
     nonvar(X), X = and(Xs), is_list(Xs), Xs = [_, _|_], !,
     lg_args_joined(Xs, K, Raws, Ms),
@@ -2817,6 +2851,11 @@ lg_atom_subject(A, S) :-
 %% `easy' an adverb's word too), nor (since 1.160.0) a question's term
 %% (clear(who(past(take(who, the(key))))) is `It is clear who took the
 %% key.').
+%% An exclamation's how (since 1.164.0) round a copula's atom or an
+%% adverb's: how(dull(the(world))).
+lg_in_atom(A, modified(adv(how), At)) :-
+    compound(A), A =.. [N, Inner], lg_code_meaning(N, 1, how), compound(Inner), !,
+    lg_in_atom(Inner, At).
 lg_in_atom(A, modified(adv(M), At)) :-
     compound(A), A =.. [N, Inner], lg_adjunct_inner(Inner), \+ Inner = to(_),
     \+ ( functor(Inner, Q, 1), memberchk(Q, [who, what, whether]) ),
@@ -2952,6 +2991,8 @@ lg_pp_shape(S) :-
 %% the infinitive's atom said of someone, its adjuncts around it
 %% (in(explain(someone, it), the(world))).
 lg_to_shape(to(Y, Z)) :- lg_np_shape(Y), lg_inf_shape(Z).
+%% A noun and its clause (since 1.164.0): that(Noun, Atom).
+lg_to_shape(that(Y, Z)) :- lg_np_shape(Y), compound(Z), lg_that_shaped(Z).
 
 lg_inf_shape(Z) :-
     compound(Z), functor(Z, F, _), \+ memberchk(F, [the, a, of, pl, nn, to]),
@@ -3011,7 +3052,7 @@ lg_in_term(to(X), fun(to, [F])) :- compound(X), !, lg_in_atom_term(X, F).
 %% (that(exchange)).
 lg_in_term(that(X), fun(that, [F])) :- compound(X), lg_that_shaped(X), !, lg_in_that_term(X, F).
 %% A question's term (since 1.158.0): whether(Atom), who(Atom), what(Atom).
-lg_in_term(Q, fun(K, [F])) :- compound(Q), Q =.. [K, X], memberchk(K, [whether, who, what]), compound(X), lg_that_shaped(X), !, lg_in_that_term(X, F).
+lg_in_term(Q, fun(K, [F])) :- compound(Q), Q =.. [K, X], memberchk(K, [whether, who, what, where, when, why, how]), compound(X), lg_that_shaped(X), !, lg_in_that_term(X, F).
 lg_in_term(T, const(T)) :- lg_const_term(T), !.
 lg_in_term(N, num(N)) :- number(N), !.
 lg_in_term(S, str(S)) :- string(S), !.
@@ -3561,6 +3602,14 @@ lg_atom_ir(L, modified(pp(to, F0), A), How, clause(V, pass(present), pos, S, non
     S0 == const(someone), X == O, \+ ( nonvar(O), O = fun(_, _) ),
     lg_atom_ir(L, A, How, clause(V, present, pos, qp(some, person), S)),
     lg_adjunct_ir(L, How, pp(to, F), Inf), !.
+%% An exclamation's atom (since 1.164.0): how(A) is excl(C), C the
+%% statement of A, a copula's adjectives or a clause whose first adjunct
+%% is an adverb.
+lg_atom_ir(L, modified(adv(how), A), How, excl(IR)) :- !,
+    lg_atom_ir(L, A, How, IR),
+    (   IR = copula(_, pos, _, adj(_)) -> true
+    ;   IR = clause(_, _, pos, _, _, [adv(_)|_])
+    ).
 lg_atom_ir(L, modified(J, A), How, IR) :- !,
     (   A = pred(P, [_]), J = pp(_, _), lg_lex(vi, P, _)
     ->  (   lg_atom_ir(L, A, How, IR0), IR0 \= copula(_, _, _, _),
@@ -3639,6 +3688,19 @@ lg_atom_ir(L, pred(P, [A, fun(K, [F])]), How, clause(P, present, pos, S, q(IR2))
     lg_atom_ir(L, A2, How2, IR1),
     ( IR1 = clause(V, T, Po, S1, O) -> IR2 = clause(V, T, Po, S1, O, []) ; IR2 = IR1 ),
     (   K == whether -> true ; lg_q_wh(IR2, K, _) ).
+%% Of an adjunct's question word (since 1.164.0), why(Atom) and how(Atom)
+%% (where, when): the word the clause's first adjunct.
+lg_atom_ir(L, pred(P, [A, fun(K, [F])]), How, clause(P, present, pos, S, q(IR2))) :-
+    memberchk(K, [where, when, why, how]),
+    nonvar(F), F = fun(_, _),
+    catch(typology_meaning(L, verb, P), _, fail), !,
+    lg_arg_np(L, How, A, S),
+    lg_that_atom(F, A2),
+    lg_inf_how(How, F, How2),
+    lg_atom_ir(L, A2, How2, IR1),
+    (   IR1 = clause(V, T, Po, S1, O) -> IR2 = clause(V, T, Po, S1, O, [wh(K)])
+    ;   IR1 = clause(V, T, Po, S1, O, Js) -> IR2 = clause(V, T, Po, S1, O, [wh(K)|Js])
+    ).
 %% A clause as a copula's predicate (since 1.163.0): same(X, that(Atom)) is
 %% `X is that S.' (`The truth is that she left.'); an adjective's clause,
 %% A(X, that(Atom)) of an adjective no verb's word, `X is A that S.' (`She
@@ -3882,6 +3944,7 @@ lg_ir_polarity(clause(V, T, _, S, O), P, clause(V, T, P, S, O)).
 lg_ir_polarity(clause(V, T, _, S, O, Js), P, clause(V, T, P, S, O, Js)).
 
 lg_ir_tense(copula(_, P, S, Pr), T, copula(T, P, S, Pr)).
+lg_ir_tense(excl(C0), T, excl(C)) :- lg_ir_tense(C0, T, C).
 lg_ir_tense(clause(V, T0, P, S, O), T, clause(V, T1, P, S, O)) :- lg_ir_voice(T0, T, T1).
 lg_ir_tense(clause(V, T0, P, S, O, Js), T, clause(V, T1, P, S, O, Js)) :- lg_ir_voice(T0, T, T1).
 
@@ -4035,6 +4098,9 @@ lg_arg_np(L, How, fun(of, [T, P]), of(PNP, np(N, Num, def, As))) :- !,
     lg_fun_shape(T, S),
     lg_np_of_term(L, S, N, Num, As),
     lg_arg_np(L, How, P, PNP).
+%% A clause's term where a noun phrase stands (since 1.164.0): cl(Clause),
+%% `than we expected'.
+lg_arg_np(L, How, fun(that, [F]), cl(IR)) :- !, lg_that_ir(L, How, F, IR).
 lg_arg_np(L, inds(Is, How), T, NP) :- !,
     (   T = const(C), nonvar(C), ( memberchk(C, Is) -> true ; member(I, Is), lg_names_in(I, C) )
     ->  lg_const_np(L, Is, C, NP)
@@ -4050,6 +4116,10 @@ lg_arg_np(_, wh, var(_), wh(W)) :- !, member(W, [who, what]).
 lg_arg_np(_, every, var(_), qp(every, K)) :- !, member(K, [thing, person]).
 lg_arg_np(_, no, var(_), qp(no, K)) :- !, member(K, [person, thing]).
 lg_arg_np(L, _, const(C), NP) :- lg_const_np(L, [], C, NP).
+%% A term the Cocolog reader made of a constant with an atom's term inside
+%% (since 1.164.0: the(that(attitude, past(fun(work))))) is that constant.
+lg_arg_np(L, _, fun(F, As), NP) :-
+    F \== that, lg_fun_shape(fun(F, As), C), ground(C), lg_const_np(L, [], C, NP).
 
 %% A shape read from the compound term a variable in it makes (lg_fix/2):
 %% fun(pl, [const(hand)]) is pl(hand).
@@ -4076,6 +4146,11 @@ lg_const_np(L, _, the(group(T)), group(A)) :- !,
     ).
 lg_const_np(L, _, the(T), np_pp(np(N, Num, def, As), Inf)) :-
     nonvar(T), T = to(T0, X), lg_inf_term(L, X, Inf), !,
+    lg_np_of_term(L, T0, N, Num, As).
+%% A noun and its clause (since 1.164.0): the(that(T, Atom)) is `the T
+%% that S'.
+lg_const_np(L, _, the(T), np_pp(np(N, Num, def, As), that(IR))) :-
+    nonvar(T), T = that(T0, X), lg_that_term_ir(L, X, IR), !,
     lg_np_of_term(L, T0, N, Num, As).
 lg_const_np(L, Cs, the(T), np_pp(np(N, Num, def, As), pp(P, XNP))) :-
     lg_pp_term(T), T =.. [P, T0, X], typology_meaning(L, adposition, P), !,
@@ -4156,6 +4231,9 @@ lg_const_np(L, _, C, name(W)) :- atom(C), lg_name_written(C, W), \+ typology_mea
 lg_indef_np(L, Cs, S, np_pp(HNP, Inf)) :-
     nonvar(S), S = to(T0, X), lg_inf_term(L, X, Inf), !,
     lg_indef_np(L, Cs, T0, HNP).
+lg_indef_np(L, Cs, S, np_pp(HNP, that(IR))) :-
+    nonvar(S), S = that(T0, X), lg_that_term_ir(L, X, IR), !,
+    lg_indef_np(L, Cs, T0, HNP).
 lg_indef_np(L, Cs, S, np_pp(HNP, pp(P, XNP))) :-
     lg_pp_term(S), S =.. [P, T0, X], typology_meaning(L, adposition, P), !,
     lg_indef_np(L, Cs, T0, HNP),
@@ -4172,6 +4250,11 @@ lg_indef_np(L, Cs, of(T, P), of(PNP, NP)) :- !,
 lg_indef_np(L, Cs, T, NP) :-
     lg_np_of_term(L, Cs, T, N, Num, As),
     lg_count_back(np(N, Num, indef, As), NP).
+
+lg_that_term_ir(L, X, IR) :-
+    compound(X), lg_that_shaped(X),
+    lg_in_that_term(X, F),
+    lg_that_ir(L, map([]), F, IR).
 
 %% An adverb round an adposition phrase's term (since 1.161.0).
 lg_ppadv_term(L, C, M, P, T0, X) :-
@@ -4301,7 +4384,8 @@ lg_grade_adverb(M) :-
     atom(M),
     catch(typology_meaning(english, adverb, M), _, fail),
     (   \+ catch(typology_meaning(english, adjective, M), _, fail) -> true
-    ;   catch(ty_adjective_of(english, grading, M), _, fail)
+    ;   catch(ty_adjective_of(english, grading, M), _, fail) -> true
+    ;   catch(ty_adjective_of(english, after_grade, M), _, fail)
     ).
 
 %% An adverb that is an adjective's word too (since 1.157.0) stands round
@@ -4545,3 +4629,8 @@ lg_q_wh(copula(T, P, S, X), M, copula(T, P, '$const'(M), X)) :- nonvar(S), S = w
 lg_q_wh(clause(V, T, P, S, O, Js), M, clause(V, T, P, S, '$const'(M), Js)) :- nonvar(O), O = wh(M), atom(M), !.
 lg_q_wh(clause(V, T, P, S, O), M, clause(V, T, P, S, '$const'(M))) :- nonvar(O), O = wh(M), atom(M), !.
 lg_q_wh(copula(T, P, S, X), M, copula(T, P, S, '$const'(M))) :- nonvar(X), X = wh(M), atom(M), !.
+%% A question word that is the clause's first adjunct (since 1.164.0):
+%% the clause without it, the word the term's name (`He wondered why it
+%% happened.' past(wonder(he, why(past(happen(it)))))).
+lg_q_wh(clause(V, T, P, S, O, Js), M, clause(V, T, P, S, O, Js1)) :-
+    nonvar(Js), Js = [W|Js1], nonvar(W), W = wh(M), atom(M), memberchk(M, [where, when, why, how]), !.

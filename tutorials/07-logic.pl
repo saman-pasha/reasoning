@@ -125,6 +125,7 @@ main :-
     now_at_level2,
     front_at_level2,
     that_at_level2,
+    how_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1354,6 +1355,24 @@ that_at_level2 :-
     logic_translate(english, cocolog, 'Every boy sees no dog.', C4),
     logic_translate(cocolog, english, C4, E4),
     must('a rule of two variables, back', E4, 'Every boy sees no dog.').
+
+%% 96. HOW, WHY, ENOUGH, THAN WITH A CLAUSE (1.164.0). An exclamation's
+%% atom has how round it, inside its tense (`How dull the world was.'
+%% past(how(dull(the(world))))); a question of why or how after a verb is
+%% the term why(Atom) or how(Atom); enough grades as very does; `than'
+%% before a clause compares with the clause's subject or with the clause.
+how_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'How dull the world was.', C1),
+    must('an exclamation', C1, 'past(how(dull(the(world)))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'How dull the world was.'),
+    logic_translate(english, cocolog, 'He wondered why it happened.', C2),
+    must('why after a verb', C2, 'past(wonder(he, why(past(happen(it))))).\n'),
+    logic_translate(english, cocolog, 'The box is small enough to carry.', C3),
+    must('enough', C3, 'enough(small(the(box), to(carry(the(box))))).\n'),
+    logic_translate(english, cocolog, 'The car was faster than we expected.', C4),
+    must('than and a clause', C4, 'past(faster(the(car), that(past(expect(we))))).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

@@ -915,3 +915,14 @@ The plans are one and the same.	one_and_the_same(the(pl(plan))).
 The cat is neither old nor slow.	is_not(old(the(cat))). is_not(slow(the(cat))).
 When cats sleep.	when(something, is_sleep(A)) :- cat(A).
 Perhaps the keys are at home.	perhaps(at(the(pl(key)), home)).
+# an exclamation of how; why and how as a question word; enough after an adjective; from under; via; a quantifier pronoun's adjective; than with a clause; a noun's clause (1.164.0)
+How tall the tree is.	how(tall(the(tree))).
+How slowly the river flowed.	past(how(slowly(flow(the(river))))).
+She asked why he left.	past(ask(she, why(past(leave(he))))).
+They know how the machine works.	know(they, how(work(the(machine)))).
+The bag is big enough to hold the books.	enough(big(the(bag), to(hold(the(bag), the(pl(book)))))).
+The dog crawled out from under the porch.	past(from_under(out(crawl(the(dog))), the(porch))).
+We traveled via Paris.	past(via(travel(we), paris)).
+Something strange happened.	strange(something). past(happen(something)).
+Her sister is older than she is.	older(of(sister, she), she).
+He has a hope that they will win.	hope(a(that(hope, future(win(they))))). have(he, a(that(hope, future(win(they))))).

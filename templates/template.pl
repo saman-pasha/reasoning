@@ -340,6 +340,12 @@ ty_subordinate_comma(xx).
 %%   (keep it where the language does this, else delete it)
 ty_serial_comma(xx).
 
+%%     ty_exclamation(L, Words)        the words before an exclamation's
+%%                                     adjectives or adverb (since 1.164.0:
+%%                                     `how', `How dull the world is.')
+%% ty_exclamation(xx, Words).
+%%   e.g. ty_exclamation(english, [how]).
+
 %%     ty_conjunct_marks(L)            each item of a coordinated role takes
 %%                                     the role's marks (Spanish `al niño y
 %%                                     a la niña'); else the whole takes them
@@ -510,7 +516,10 @@ ty_conjunct_marks(xx).
 %%                                     predicate, `is the same', and
 %%                                     clause: one a clause of the clause
 %%                                     mark may follow, `glad that they
-%%                                     succeeded', lists)
+%%                                     succeeded', lists; since 1.164.0
+%%                                     after_grade: an adverb that grades
+%%                                     the adjective before it, `big
+%%                                     enough', a list)
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
 

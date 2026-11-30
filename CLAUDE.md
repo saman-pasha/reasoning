@@ -24,8 +24,8 @@ red) and lesson 01 pin the shape of the answer, deliberately not the number.
 The reasoning library translates ALL 8 000 sentences of `lexicon/prose.txt`
 from English into the IR, and ALL of that IR into Cocolog. Every step
 moves one of the two counts and reports both (`tools/logic/prose.pl`;
-STATUS.md keeps them): at 1.163.0, 7 100 into the IR, 6 989 of them into
-Cocolog (1.162.0: 7 080 and 6 960; 1.161.0: 7 054 and 6 931; 1.160.0: 7 045 and 6 916; 1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
+STATUS.md keeps them): at 1.164.0, 7 114 into the IR, 7 006 of them into
+Cocolog (1.163.0: 7 100 and 6 989; 1.162.0: 7 080 and 6 960; 1.161.0: 7 054 and 6 931; 1.160.0: 7 045 and 6 916; 1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
 count says so. **Measure what blocks the rest before choosing a step**:
 at 1.80.0 the words no table has looked like the gap, and 5 115 of the
 8 000 had none -- 2 130 of them a noun phrase alone, which one rule read.
@@ -1454,6 +1454,40 @@ the main clause's subject joined to the main clause (lg_dep_clause/4), in
 the past where the main clause's tense is one of the past's
 (lg_dep_past/1), and an infinitive as a predicate is same(Subject,
 to(Atom)).
+
+**Since 1.164.0** `than` takes a clause (ty_np_phrase//3's cl(C) where
+`$ty_pagain` is than: the echo of a copula or an auxiliary,
+cl(echo(C)), or a statement), and `more than` is a copula's predicate
+(more_than(NP), no Cocolog yet). A noun of the clause list before the
+mark and a statement of its own is the noun's clause, not a relative
+clause (ty_rel_noun_clause/7, its marker's words its first argument so a
+relative clause of no marker asks nothing). A relative clause's gap may
+be its infinitive's object (ty_gap_place/7, which now takes the words
+ahead: ty_inf_gap_ahead/2 asks the text's infinitive flag and then a verb
+of the infinitive list right before `to`; asked of every relative clause
+it cost a line 1.1 to 2.2 million inferences). The template's new
+ty_exclamation(L, Words) row begins an exclamation, excl(C)
+(ty_excl_body//2: an adjective and ty_echo(copula, ...), or an adverb and
+a statement, the clause six arguments as the writer keeps them). `why`
+and `how` are question words of an adjunct (ty_wh_adjunct/1, the English
+rows), and a question after a verb may begin with one
+(ty_q_adj_statement//2, over the load's table '$ty_whadj'/3). No adverb
+before the verb whose word is an adjective's stands right after a
+quantifier pronoun that takes adjectives (ty_vadv_qp_adj/3: `Everything
+bad happened.`). An adverb of the new ty_adjective_list(L, after_grade,
+Bases) grades after its adjective (English enough: ty_av_item/10's third
+clause over '$ty_avlast'/2, its words in '$ty_avw'/2 so the flag's walk
+finds them), an infinitive after it too. The word lists' load tables are
+ty_feats_lists/1 (ty_feats_make/1 was over a page). The hot paths ask
+`$ty_lenient` themselves: each ty_lenient/0 call was one inference more
+(95 448 in the English bench), and that bought every language's bench
+fewer inferences than at 1.163.0. At level 2 an exclamation is how round
+each atom inside its tense (lg_excl_item/2, lg_excl_atom/2;
+lg_atom_ir/4's modified(adv(how), A) is excl(IR)); a question of an
+adjunct's word after a verb is the term why(Atom) or how(Atom) (lg_q_wh/3,
+and its way back in lg_atom_ir/4); `enough` is a grade (lg_grade_adverb/1);
+something with an adjective is the individual something
+(lg_individual/3).
 
 **Since 1.163.0** a copula's front adverb and back adverb take a noun
 phrase or an adposition phrase too (ty_cfront_grade/4, ty_cback_grade/3,

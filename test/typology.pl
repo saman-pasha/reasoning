@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -2952,10 +2952,14 @@ copula_tails :-
     ( once(typology_read(english, 'Carpenter bees are boring holes into the wall.', R2)) -> true ; R2 = none ),
     ( R2 = clause(bore, prog(present), pos, _, _, _) -> A2 = yes ; A2 = R2 ),
     check('a progressive stays a progressive, not a noun phrase of an -ing adjective', A2, yes),
-    forall(member(T3, ['He was bent double with pain.', 'The device is small enough to wear on your wrist.']),
+    forall(member(T3, ['He was bent double with pain.']),
            ( ( once(typology_read(english, T3, R3)) -> true ; R3 = none ),
              atomic_list_concat(['no reading: ', T3], Label3),
              check(Label3, R3, none) )),
+    %% 1.164.0: enough after its adjective, an infinitive after it.
+    ( once(typology_read(english, 'The device is small enough to wear on your wrist.', R6)) -> true ; R6 = none ),
+    ( R6 = copula(present, pos, np(device, sg, def, []), adj([ap(adv(enough, small), inf(wear, none, _))])) -> A6 = yes ; A6 = R6 ),
+    check('small enough and an infinitive', A6, yes),
     ( typology_ing_noun(english, harvesting) -> A4 = yes ; A4 = no ),
     check('harvesting is a verb\'s form in -ing no noun row has', A4, yes),
     ( typology_ing_noun(english, meeting) -> A5 = yes ; A5 = no ),
@@ -3559,6 +3563,47 @@ that_and_same :-
     ( once(typology_read(italian, 'Il ragazzo vede il cane.', R5)) -> true ; R5 = none ),
     check('Italian keeps its plain reading', R5, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
 
+%% 1.164.0: than with a clause, more than as a predicate, a noun's clause,
+%% a gap in an infinitive, via and per, an exclamation of how, why and how
+%% as question words, a quantifier pronoun's adjective, enough after an
+%% adjective, from under.
+how_and_enough :-
+    section('taller than he is, faster than we expected, more than a game, the feeling that, a gap in an infinitive, via, how dull, how quickly, why, how, everything bad, something good, small enough, from under, a chance that'),
+    forall(member(T-Want-Back, [
+               'His boy is taller than he is.'-copula(present, pos, of(pron(3, sg, m), np(boy, sg, def, [])), adj([ap(adv(more, tall), pp(than, cl(echo(copula(present, pos, pron(3, sg, m), _)))))]))-same,
+               'The car was faster than we expected.'-copula(past, pos, np(car, sg, def, []), adj([ap(adv(more, fast), pp(than, cl(clause(expect, past, pos, pron(1, pl, _), none, []))))]))-same,
+               'Life is more than a game.'-copula(present, pos, np(life, sg, mass, []), more_than(np(game, sg, indef, [])))-same,
+               'He has the feeling that she won.'-clause(have, present, pos, pron(3, sg, m), np_pp(np(feeling, sg, def, []), that(clause(win, past, pos, pron(3, sg, f), none, []))))-same,
+               'The belief that he left.'-phrase(np_pp(np(belief, sg, def, []), that(clause(leave, past, pos, pron(3, sg, m), none, []))))-same,
+               'The gizmo that you will want to use is new.'-copula(present, pos, rel(np(gizmo, sg, def, []), clause(want, future, pos, pron(2, sg, _), inf(use, gap))), adj([new]))-same,
+               'They negotiated via a back channel.'-clause(negotiate, past, pos, pron(3, pl, _), none, [pp(via, np(channel, sg, indef, [back]))])-same,
+               'How dull and dreary the world is.'-excl(copula(present, pos, np(world, sg, def, []), adj([dull, dreary])))-same,
+               'How quickly the dog ran.'-excl(clause(run, past, pos, np(dog, sg, def, []), none, [adv(quickly)]))-same,
+               'How happy she had been.'-excl(copula(pluperfect, pos, pron(3, sg, f), adj([happy])))-same,
+               'He wondered why it happened.'-clause(wonder, past, pos, pron(3, sg, m), q(clause(happen, past, pos, pron(3, sg, n), none, [wh(why)])))-same,
+               'I know how she won.'-clause(know, present, pos, pron(1, sg, _), q(clause(win, past, pos, pron(3, sg, f), none, [wh(how)])))-same,
+               'Why did he leave?'-question(clause(leave, past, pos, pron(3, sg, m), none, [wh(why)]))-same,
+               'Everything bad happened to him.'-clause(happen, past, pos, rel(qp(every, thing), copula(present, pos, gap, adj([bad]))), none, [pp(to, pron(3, sg, m))])-same,
+               'Something good happened.'-clause(happen, past, pos, rel(qp(some, thing), copula(present, pos, gap, adj([good]))), none)-same,
+               'The box is small enough to carry.'-copula(present, pos, np(box, sg, def, []), adj([ap(adv(enough, small), inf(carry, none))]))-same,
+               'Alert enough.'-phrase(adj([adv(enough, alert)]))-same,
+               'The cat came out from under the bed.'-clause(come_out, past, pos, np(cat, sg, def, []), none, [pp(from_under, np(bed, sg, def, []))])-same,
+               'There\'s slight chance that it will work.'-exist(present, pos, np_pp(np(chance, sg, mass, [slight]), that(clause(work, future, pos, pron(3, sg, n), none, []))))-'There is slight chance that it will work.' ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( once(typology_read(english, 'He said that she left quietly.', R2)) -> true ; R2 = none ),
+    check('an adverb after a clause of that is the clause\'s', R2, clause(say, past, pos, pron(3, sg, m), that(clause(leave, past, pos, pron(3, sg, f), none, [adv(quietly)])))),
+    ( once(typology_read(english, 'A big enough box.', R3)) -> true ; R3 = none ),
+    check('enough before a noun is an adjective', R3, phrase(np(box, sg, indef, [big, enough]))),
+    ( once(typology_read(italian, 'Il ragazzo vede il cane.', R5)) -> true ; R5 = none ),
+    check('Italian keeps its plain reading', R5, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
+
 %% 1.162.0: an adposition phrase before a copula's clause, a verb's form no
 %% row has, `than' after a noun of a comparative adjective, a modal before
 %% the perfect, an adjective after a linking verb, `may' small.
@@ -3938,7 +3983,7 @@ comparatives :-
                'The water is colder.'-copula(present, pos, np(water, sg, def, []), adj([adv(more, cold)])),
                'A more clement judge reduced the sentence.'-clause(reduce, past, pos, np(judge, sg, indef, [adv(more, clement)]), np(sentence, sg, def, [])),
                'After full moon comes the waning moon.'-none,
-               'Life is more than the pursuance of fame.'-none ]),
+               'Life is more than the pursuance of fame.'-copula(present, pos, np(life, sg, mass, []), more_than(of(np(fame, sg, mass, []), np(pursuance, sg, def, [])))) ]),
            ( ( typology_read(english, T, R) -> true ; R = none ),
              atomic_list_concat(['English, the first reading: ', T], Label),
              check(Label, R, Want) )),
@@ -4387,7 +4432,7 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7072 -> R1 = yes ; R1 = only(K) ),
+    ( K >= 7085 -> R1 = yes ; R1 = only(K) ),
     check('at least the 7 072 sentences read at 1.163.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).

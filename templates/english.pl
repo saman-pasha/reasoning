@@ -1031,6 +1031,9 @@ ty_adjective_list(english, phrase_adjective, [one_and_the_same]).
 %% The adjectives the definite article stands before as a copula's
 %% predicate (since 1.163.0: `His attitude is the same.').
 ty_adjective_list(english, definite, [same]).
+%% An adverb that grades after its adjective (since 1.164.0: `The box is
+%% small enough.', `small enough to carry').
+ty_adjective_list(english, after_grade, [enough]).
 %% The adjectives a clause of `that' may follow (since 1.163.0: `Glad that
 %% they succeeded.', `She was afraid that her bloomers might have been
 %% showing.').
@@ -1126,6 +1129,12 @@ ty_adposition(english, until, [until]).
 ty_adposition(english, since, [since]).
 ty_adposition(english, ever_since, [ever, since]).
 ty_adposition(english, despite, [despite]).
+%% `via' and `per' (since 1.164.0: `They negotiated via a back channel.',
+%% `Cost of lumber per running foot.').
+ty_adposition(english, via, [via]).
+ty_adposition(english, per, [per]).
+%% `from under' (since 1.164.0: `The cat came out from under the bed.').
+ty_adposition(english, from_under, [from, under]).
 ty_adposition(english, down, [down]).
 ty_adposition(english, off, [off]).
 ty_adposition(english, except, [except]).
@@ -1259,6 +1268,10 @@ ty_wh_word(english, who, [who]).
 ty_wh_word(english, what, [what]).
 ty_wh_word(english, where, [where]).
 ty_wh_word(english, when, [when]).
+%% `why' and `how' as an adjunct's question word (since 1.164.0: `He
+%% wondered why it happened.').
+ty_wh_word(english, why, [why]).
+ty_wh_word(english, how, [how]).
 
 %% Relative clauses: the head, the marker, the clause (`the dog that the
 %% boy sees'). The first marker that fits is written; `who' (a person or
@@ -1624,6 +1637,9 @@ ty_conjunction(english, nor, [nor]).
 ty_conjunction(english, either, [or]).
 ty_correlative(english, nor, [neither]).
 ty_correlative(english, either, [either]).
+%% An exclamation's first word (since 1.164.0: `How dull and dreary the
+%% world is.').
+ty_exclamation(english, [how]).
 %% A comma may stand before the last item's `and' (`red, blue, and yellow'),
 %% read and not written.
 ty_serial_comma(english).

@@ -218,6 +218,7 @@ main :-
     now_and_alone,
     front_and_forms,
     that_and_same,
+    how_and_enough,
     format("~ndone~n", []).
 
 
@@ -2150,6 +2151,31 @@ that_and_same :-
     once(typology_read(english, 'The dog is neither big nor black.', IR4)),
     IR4 = copula(_, _, _, P4),
     must('neither ... nor', P4, adj([nor([big, black])])).
+
+%% 129. HOW, WHY, ENOUGH, THAN WITH A CLAUSE (1.164.0). The template's
+%% ty_exclamation(L, Words) begins an exclamation: an adjective and the
+%% copula's echo (`How dull the world is.' excl(copula(...))), or an adverb
+%% and its statement. `Why' and `how' are question words of an adjunct,
+%% after a verb that takes a question too (`He wondered why it happened.').
+%% An adverb of the after_grade list grades after its adjective (`small
+%% enough to carry'), and `than' takes a clause (`taller than he is').
+how_and_enough :-
+    typology_load(english),
+    once(typology_read(english, 'How dull the world is.', IR1)),
+    IR1 = excl(copula(_, _, _, P1)),
+    must('an exclamation of how', P1, adj([dull])),
+    typology_write(english, IR1, W1),
+    must('and written', W1, 'How dull the world is.'),
+    once(typology_read(english, 'He wondered why it happened.', IR2)),
+    IR2 = clause(_, _, _, _, q(clause(V2, _, _, _, _, [J2]))),
+    must('why, an adjunct\'s question word', V2-J2, happen-wh(why)),
+    once(typology_read(english, 'The box is small enough to carry.', IR3)),
+    IR3 = copula(_, _, _, adj([ap(A3, _)])),
+    must('enough after its adjective', A3, adv(enough, small)),
+    once(typology_read(english, 'His boy is taller than he is.', IR4)),
+    IR4 = copula(_, _, _, adj([ap(_, pp(than, X4))])),
+    ( X4 = cl(echo(_)) -> K4 = echo ; K4 = X4 ),
+    must('than and a clause', K4, echo).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
