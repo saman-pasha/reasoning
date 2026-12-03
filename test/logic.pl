@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -265,11 +265,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 971),
-    ( R >= 960 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 960 right', VR, ok),
-    ( K >= 955 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 955 kept', VK, ok).
+    check('the second measure: its sentences', N, 981),
+    ( R >= 970 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 970 right', VR, ok),
+    ( K >= 965 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 965 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1636,6 +1636,25 @@ everyone_at_level2 :-
     check('logic_read/3 takes the second pass', C1, 'dream(A, hope) :-\n    man(A),\n    in(A, exile).\n'),
     ( once(( logic_read(english, 'Every man loves himself.', U2), cocolog_write(U2, C2) )) -> true ; C2 = none ),
     check('logic_read/3 as before where the first pass has a form', C2, 'love(A, A) :-\n    man(A).\n').
+
+%% 1.176.0: a quantifier pronoun's existence in the present, `too much' at
+%% the end, an adjunct before an existence, an infinitive of `do' with no
+%% object.
+nothing_at_level2 :-
+    section('there is nothing; there is something in the room; teach too much; then there was; he has nothing to do'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'There is nothing.'-'is_not(exist(_)).\n'-'Nothing exists.',
+               'There is something in the room.'-'exist(something).\nin(something, the(room)).\n'-'Something exists. Something is in the room.',
+               'The professors teach too much.'-'too_much(teach(the(pl(professor)))).\n'-same,
+               'Then there was a break in her voice.'-'break(a(in(break, of(voice, she)))).\npast(then(exist(a(in(break, of(voice, she)))))).\n'-'A break in her voice then existed.',
+               'He has nothing to do.'-'is_not(to(have(he, _), do(he))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )).
 
 %% 1.175.0: the article before a superlative (looked through), a copula
 %% after an adposition phrase, `no' with a comma, a second plural, `to

@@ -232,7 +232,8 @@ main :-
                particles_and_ones,
                of_kinds,
                leads_and_times,
-               the_and_among ]),
+               the_and_among,
+               nothing_and_there ]),
            once(Section)),
     format("~ndone~n", []).
 
@@ -2443,6 +2444,22 @@ the_and_among :-
     must('persons is person', IR3, phrase(np(person, pl, indef, [stateless]))),
     typology_write(english, IR3, W3),
     must('written with person\'s plural', W3, 'Stateless people.').
+
+
+%% 140. NOTHING TO DO, THERE WAS (1.176.0). An infinitive of `do' may have
+%% no object, the noun phrase before it its object; a quantifier pronoun
+%% takes an adposition phrase or an infinitive where a phrase stands; an
+%% adposition phrase before `there was' is read after its noun phrase.
+nothing_and_there :-
+    typology_load(english),
+    once(typology_read(english, 'He has nothing to do.', IR1)),
+    must('nothing to do', IR1, clause(have, present, pos, pron(3, sg, m), qp(no, thing), [inf(do, none)])),
+    once(typology_read(english, 'There was nothing to read.', IR2)),
+    must('a pronoun and its infinitive', IR2, exist(past, pos, np_pp(qp(no, thing), inf(read, none, [])))),
+    once(typology_read(english, 'In the room there was a dog.', IR3)),
+    must('the adjunct after the noun phrase', IR3, exist(past, pos, np_pp(np(dog, sg, indef, []), pp(in, np(room, sg, def, []))))),
+    typology_write(english, IR3, W3),
+    must('and written so', W3, 'There was a dog in the room.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

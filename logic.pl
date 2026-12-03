@@ -738,7 +738,7 @@ lg_active(exist(T, P, adv(M, NP0)), C) :- !,
 lg_active(exist(T, P, NP0), C) :- !,
     lg_active(NP0, NP1),
     (   P == pos, lg_no_head(NP1, NP) -> C = clause(exist, T, neg, NP, none)
-    ;   T == present, P == pos -> C = phrase(NP1)
+    ;   T == present, P == pos, \+ lg_qp_head(NP1) -> C = phrase(NP1)
     ;   C = clause(exist, T, P, NP1, none)
     ).
 lg_active(clause(V, T, P, S, O), C) :- nonvar(T), T = pass(_), !,
@@ -825,6 +825,12 @@ lg_shared_pass(C1, C2, C) :-
 %% indefinite: before an adposition phrase or after a possessor too
 %% (`There was no occasion for complaint.', `There was no meeting of
 %% minds.').
+%% A quantifier pronoun's existence in the present is its clause, as in
+%% another tense (since 1.176.0: `There is nothing.' is_not(exist(_)),
+%% `There is something in the room.' exist(something), in(something,
+%% the(room))): a phrase of it has no form.
+lg_qp_head(NP) :- nonvar(NP), ( NP = qp(_, _) -> true ; NP = np_pp(H, _), nonvar(H), H = qp(_, _) ).
+
 lg_no_head(NP, _) :- var(NP), !, fail.
 lg_no_head(np(N, Num, no, As), np(N, Num, indef, As)).
 lg_no_head(np_pp(H0, PP), np_pp(H, PP)) :- lg_no_head(H0, H).

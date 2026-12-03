@@ -136,6 +136,7 @@ main :-
     someone_at_level2,
     everyone_at_level2,
     the_at_level2,
+    nothing_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1576,6 +1577,21 @@ the_at_level2 :-
     must('no with a comma', C3, 'intj(no).\nwrong(you).\n'),
     logic_translate(cocolog, english, C3, E3),
     must('and back', E3, 'No, you are wrong.').
+
+
+%% 107. NOTHING, SOMETHING, TOO MUCH (1.176.0). A quantifier pronoun's
+%% existence in the present is its clause (`There is nothing.'
+%% is_not(exist(_))); `too much' at the end of a text is one adverb.
+nothing_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'There is nothing.', C1),
+    must('nothing exists', C1, 'is_not(exist(_)).\n'),
+    logic_translate(english, cocolog, 'There is something in the room.', C2),
+    must('something in the room', C2, 'exist(something).\nin(something, the(room)).\n'),
+    logic_translate(english, cocolog, 'The professors teach too much.', C3),
+    must('too much', C3, 'too_much(teach(the(pl(professor)))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'The professors teach too much.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

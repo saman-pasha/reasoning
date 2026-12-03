@@ -2541,9 +2541,7 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_read_words(L, Text, Moved, Moved, Topics, Mood, IR1),
         ty_float_fits(L, Lowered, I, K, IR1)
     *-> true
-    ;   ty_pinv_chance(L, Lowered, PMoved, PPrep),
-        ty_read_words(L, Text, PMoved, PMoved, Topics, Mood, IR1),
-        ty_pinv_fits(IR1, PPrep)
+    ;   ty_moved_read(L, Text, Lowered, Topics, Mood, IR1)
     *-> true
     ;   ty_wnn_chance(L, Lowered, Ns),
         ty_ingn_rows(L, Ns, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
@@ -2932,6 +2930,50 @@ ty_pinv_chance(L, [P|Ws], Moved, Prep) :-
     append(After, [C, P|Before], Moved).
 
 ty_pinv_fits(IR, Prep) :- nonvar(IR), IR = copula(_, pos, _, X), nonvar(X), X = pp(Prep, _).
+
+%% The two chances of words moved before they are read, a copula's after
+%% an adposition phrase and (since 1.176.0) an existence's after its
+%% adjunct, one goal of ty_read_one/4's chain (in the chain, the second
+%% passed the page a clause may fill).
+ty_moved_read(L, Text, Lowered, Topics, Mood, IR) :-
+    (   ty_pinv_chance(L, Lowered, M, Prep),
+        ty_read_words(L, Text, M, M, Topics, Mood, IR),
+        ty_pinv_fits(IR, Prep)
+    *-> true
+    ;   ty_xfront_chance(L, Lowered, M2, Fit),
+        ty_read_words(L, Text, M2, M2, Topics, Mood, IR),
+        ty_xfront_fits(IR, Fit)
+    ).
+
+%% AN ADJUNCT BEFORE AN EXISTENCE (since 1.176.0): a text whose words
+%% before the existence's word and a copula's (English `there was') are an
+%% adposition phrase, or an adverb's word and one, is read with them after
+%% the noun phrase, kept only where the existence's noun phrase takes them
+%% (`In the living room there was a tank of colorful fish.' exist(past,
+%% pos, np_pp(np(tank, ...), pp(in, ...))), written `There was a tank of
+%% colorful fish in the living room.'); an adverb's word alone is read
+%% after the copula (`Then there was a break in her voice.' exist(past,
+%% pos, adv(then, ...))).
+ty_xfront_chance(L, [F|Ws], Moved, Fit) :-
+    atom(F), ty_existential(L, [T]),
+    append(Before0, [T, C|After], [F|Ws]), Before0 = [_|_], After = [_|_],
+    atom(C), once(ty_copula(L, _, _, _, _, [C])), !,
+    append(Front, [Z0], Before0), ( atom_concat(Z, ',', Z0), Z \== '' -> true ; Z = Z0 ),
+    append(Front, [Z], Before),
+    (   Before = [A], ty_word_class(L, adverb, A)
+    ->  Moved = [T, C, A|After], Fit = adv
+    ;   (   ty_adposition(L, Prep, [F]) -> true
+        ;   ty_word_class(L, adverb, F), Before = [_, P2, _|_], atom(P2), ty_adposition(L, Prep, [P2])
+        ),
+        append([T, C|After], Before, Moved), Fit = pp(Prep)
+    ).
+
+ty_xfront_fits(IR, Fit) :-
+    nonvar(IR), IR = exist(_, _, NP), nonvar(NP),
+    (   Fit == adv -> NP = adv(_, _)
+    ;   Fit = pp(Prep), NP = np_pp(_, X), nonvar(X),
+        ( X = pp(Prep, _) -> true ; X = adv(_, Y), nonvar(Y), Y = pp(Prep, _) )
+    ).
 
 ty_float_fits(L, Ws, I, K, IR) :-
     Ws = [P|_], atom(P), ty_pronoun(L, s, [P], Fs),
@@ -3477,7 +3519,7 @@ ty_cback_adj(A) :- nonvar(A), A = adv(_, A1), ( atom(A1) -> true ; nonvar(A1), A
 %% au courant.'), the longest run first. The reading is kept only where
 %% it says each word joined. A run whose first word is `too' or whose last
 %% is an article or a word of an adposition's kind is none
-%% (ty_pw_words_ok/1). The writer writes such an IR with the same rows,
+%% (ty_pw_words_ok/2). The writer writes such an IR with the same rows,
 %% and level 2 asks typology_phrase_word/3.
 ty_pw_chance(L, Written, Lowered, Written1, Lowered1, Js) :-
     same_length(Written, Lowered),
@@ -3497,7 +3539,7 @@ ty_pw_join([W|Ws], [V|Vs], Ks, [W|Out], [V|OutW], Js) :-
 ty_pw_at(Ws, Vs, Ks, K, M, J0, J, JW, Rest, RestW) :-
     member(N, [4, 3, 2]), length(Run0, N), append(Run0, Rest, Ws), maplist(atom, Run0),
     ty_pw_comma(Run0, Run, C),
-    ty_pw_words_ok(Run),
+    ty_pw_words_ok(Run, Rest),
     atomic_list_concat(Run, '_', M),
     member(K-B, Ks), ty_lex_base_read(B), '$ty_lexw'(B, M), !,
     length(RunW0, N), append(RunW0, RestW, Vs), ty_pw_comma(RunW0, RunW, _),
@@ -3539,11 +3581,13 @@ ty_pw_comma(Run0, Run, C) :-
     (   atom_concat(Z, ',', Z0), Z \== '' -> C = ',' ; Z = Z0, C = '' ),
     append(Front, [Z], Run).
 
-%% A phrase word's words: none first `too' (`He had a drop too much to
-%% drink.'), none last an article or a word of an adposition's kind (`Quite
-%% a walk.' would be a command, out_of an adposition already).
-ty_pw_words_ok(Run) :-
-    Run = [F|_], F \== too,
+%% A phrase word's words: none first `too' but the last words (`He had a
+%% drop too much to drink.'; since 1.176.0 `The professors teach too
+%% much.' adv(too_much)), none last an article or a word of an
+%% adposition's kind (`Quite a walk.' would be a command, out_of an
+%% adposition already).
+ty_pw_words_ok(Run, Rest) :-
+    Run = [F|_], ( F == too -> Rest == [] ; true ),
     last(Run, Z), \+ memberchk(Z, [a, an, the, of, to, for, with, by, from, at, into, than, as, that]).
 
 ty_pw_rows(L, Js, G) :-
@@ -3599,7 +3643,7 @@ ty_pw_atom(T, M) :- compound(T), T =.. [_|As], member(A, As), ty_pw_atom(A, M).
 typology_phrase_word(L, K, M) :-
     atom(M), member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]),
     ty_adjective_list(L, Kind, B), ty_lex_base_read(B), '$ty_lexw'(B, M),
-    atomic_list_concat(Run, '_', M), ty_pw_words_ok(Run),
+    atomic_list_concat(Run, '_', M), ty_pw_words_ok(Run, []),
     \+ typology_meaning(L, K, M).
 
 %% THE PARTICIPLE'S CHANCE (since 1.154.0), the nineteenth: where the
@@ -7551,21 +7595,29 @@ ty_neg_placed(L) :- once(ty_negation_place(L, _, _)).
 %% sieht keinen Hund.', `Kein Hund schläft.', `Der Hund ist kein Tier.');
 %% it is tried first, the subject before the object. `$ty_kein' names the role whose phrase takes it,
 %% `$ty_kein_np' says the phrase being read is it, and ty_kein_ok holds a
-%% clause read so to a phrase that took one (`$ty_kein_used').
+%% clause read so to a phrase that took one (`$ty_kein_used'). Since
+%% 1.176.0 a loaded language has a clause of its own of ty_neg_clause/4
+%% and ty_kein_ok/1 before these, made at load (ty_feats_links/1, a cut
+%% first): the negation's order alone, and true, where the language has no
+%% negative article, else ty_neg_clause_k/4 and ty_kein_ok_k/1 (a test of
+%% the language's flag at each call cost 2 inferences a call, the cut one).
+%% These stay for a language of rows asserted with no load (lesson 06's
+%% invented one).
 ty_neg_clause(L, C, O0, O) :-
+    C = clause(_, _, P, _, _, _),
+    (   '$ty_kein_lang'(L) -> ty_neg_clause_k(L, C, O0, O) ; ty_negation_order(L, P, O0, O) ).
+
+ty_neg_clause_k(L, C, O0, O) :-
     C = clause(_, _, P, Subj, Obj, _),
-    (   '$ty_kein_lang'(L)
-    ->  b_setval('$ty_kein', none),
-        (   ty_negative_article_keeps(L)
-        ->  ty_negation_order(L, P, O0, O),
-            (   P == neg, ty_kein_role(L, s), ty_kein_phrase(Subj) -> ty_kein_here(L, s, Subj)
-            ;   P == neg, ty_kein_role(L, o), ty_kein_phrase(Obj) -> ty_kein_here(L, o, Obj)
-            ;   true
-            )
-        ;   P = neg, ty_kein_role(L, s), ty_kein_here(L, s, Subj), O = O0
-        ;   P = neg, ty_kein_role(L, o), ty_kein_here(L, o, Obj), O = O0
-        ;   ty_negation_order(L, P, O0, O)
+    b_setval('$ty_kein', none),
+    (   ty_negative_article_keeps(L)
+    ->  ty_negation_order(L, P, O0, O),
+        (   P == neg, ty_kein_role(L, s), ty_kein_phrase(Subj) -> ty_kein_here(L, s, Subj)
+        ;   P == neg, ty_kein_role(L, o), ty_kein_phrase(Obj) -> ty_kein_here(L, o, Obj)
+        ;   true
         )
+    ;   P = neg, ty_kein_role(L, s), ty_kein_here(L, s, Subj), O = O0
+    ;   P = neg, ty_kein_role(L, o), ty_kein_here(L, o, Obj), O = O0
     ;   ty_negation_order(L, P, O0, O)
     ).
 
@@ -7592,8 +7644,10 @@ ty_kein_phrase(X) :- var(X), !.
 ty_kein_phrase(np(_, _, D, _)) :- ( var(D) -> true ; D == indef ).
 ty_kein_phrase(rel(NP, _)) :- ty_kein_phrase(NP).
 
-ty_kein_ok(L) :-
-    (   '$ty_kein_lang'(L), \+ ty_negative_article_keeps(L), nb_current('$ty_kein', K), K \== none
+ty_kein_ok(L) :- ( '$ty_kein_lang'(L) -> ty_kein_ok_k(L) ; true ).
+
+ty_kein_ok_k(L) :-
+    (   \+ ty_negative_article_keeps(L), nb_current('$ty_kein', K), K \== none
     ->  nb_current('$ty_kein_used', yes)
     ;   true
     ).
@@ -7767,7 +7821,19 @@ ty_verb_polarity(L, P, VP) :-
 %% Spanish `Duerme el perro.' is no sleeping of a dog), and one whose
 %% object is some takes one (since 1.142.0: `He does.' is no clause of
 %% `do'), and in the passive none (`The work was done ten years ago.' has
-%% no object `ten years'), asked of the IR once the clause is read.
+%% no object `ten years'), asked of the IR once the clause is read. Since
+%% 1.176.0 an infinitive's may be none, its object the noun phrase before
+%% it (`He has nothing to do.', `It is the thing to do.'), where no adverb
+%% is among its adjuncts (`little power to do good' is no doing well): a
+%% clause of its own, whose head no other tense matches (a test of the
+%% tense in the one clause cost each language's bench 1 680 inferences).
+ty_roles_ok(L, clause(V, infinitive, _, S, O, Js)) :- !,
+    (   ty_role_animacy(V, s, A) -> ty_np_animacy(L, S, A) ; true ),
+    (   ty_role_animacy(V, o, none) -> O == none ; true ),
+    (   O == none, nonvar(V), ty_role_animacy(V, o, some)
+    ->  \+ ( is_list(Js), member(J, Js), nonvar(J), J = adv(_) )
+    ;   true
+    ).
 ty_roles_ok(L, clause(V, T, _, S, O, _)) :-
     (   ty_role_animacy(V, s, A) -> ty_np_animacy(L, S, A) ; true ),
     (   ty_role_animacy(V, o, none) -> O == none ; true ),
@@ -7969,7 +8035,9 @@ ty_split_object(O) :- \+ ( nonvar(O), O = np(_, sg, mass, _) ).
 %% (`does not'), which makes it the negation's: read to the end, each
 %% negative clause of the bench (`The boy does not see the dog.') read
 %% `does' as the main verb first, and the English round trips cost 8 % more
-%% inferences.
+%% inferences. Since 1.176.0 an infinitive's object may be none (its
+%% clause of ty_roles_ok/2), a clause of its own here too.
+ty_object_needed(_, infinitive, _, _, _) :- !.
 ty_object_needed(L, T, O, Ws, S) :-
     (   nonvar(T), T = pass(_) -> true
     ;   O \== none,
@@ -9048,7 +9116,12 @@ ty_np_phrase(L, NP0, F) --> { ty_np_tail_slot(L, NP0, NP, T) }, ty_np(L, NP, F),
 ty_np_phrase(L, R, F) --> { ty_rel_slot(R) }, ty_rel(L, none, R, F).
 ty_np_phrase(L, P0, F) --> { ty_poss_tail_slot(L, P0, P, T) }, ty_poss(L, P, F), ty_pp_tail(L, T, P).
 ty_np_phrase(L, Nm, F) --> ty_name_here, { ty_name_or_adjs(Nm) }, ty_name_words(L, Nm, F).
-ty_np_phrase(L, Qp, F) --> ty_qp_here, { ty_qp_slot(Qp) }, ty_qp_words(L, Qp, F), { Qp \= qp(those, _) }.
+%% Since 1.176.0 with an adposition phrase or an infinitive after it where
+%% a phrase stands (`There was something in the room.', `There is much to
+%% do.'), `much' with an infinitive alone, in the same clause after the
+%% pronoun's words: a clause of its own cost each noun phrase of the
+%% Spanish and French benches seven inferences.
+ty_np_phrase(L, X, F) --> ty_qp_here, { ty_qp_pslot(X, Qp) }, ty_qp_words(L, Qp, F), { Qp \= qp(those, _) }, ty_qp_ptail(L, X, Qp).
 %% Since 1.170.0 `those' with a participle's phrase after it (`stronger
 %% than those qualified by adverbs', `with those pertaining to the same
 %% case'), the participle no adjective but a verb's form.
@@ -9588,12 +9661,24 @@ ty_name_here(S, S) :-
 ty_qp_slot(X) :- var(X), !, X = qp(_, _).
 ty_qp_slot(qp(_, _)).
 
+%% A quantifier pronoun's slot where a phrase stands, with its tail
+%% (ty_qp_ptail//3) since 1.176.0: the pronoun, or np_pp(Pronoun, Tail).
+ty_qp_pslot(X, Q) :- var(X), !, Q = qp(_, _).
+ty_qp_pslot(qp(A, B), qp(A, B)).
+ty_qp_pslot(np_pp(Q, T), Q) :- nonvar(T), Q = qp(_, _).
+
+ty_qp_ptail(_, Q, Q) --> [].
+ty_qp_ptail(L, np_pp(Q, X), Q) -->
+    { Q = qp(Qn, K), ( '$ty_qp_adj'(L, Qn, K) -> true ; Qn == much, X = inf(_, _, _) ) },
+    ty_qp_more(L, np_pp(Q, X), Q, Qn).
+
 %% A quantifier pronoun's slot, or since 1.147.0 the relative clause of
 %% its adjectives (ty_role//4), and the pronoun's own.
 ty_qp_slot_adj(X, Q) :- var(X), !, Q = qp(_, _).
 ty_qp_slot_adj(qp(A, B), qp(A, B)).
 ty_qp_slot_adj(rel(Q, copula(present, pos, gap, adj(_))), Q) :- Q = qp(_, _).
 ty_qp_slot_adj(np_pp(Q, PP), Q) :- nonvar(PP), PP = pp(_, _), Q = qp(_, _).
+ty_qp_slot_adj(np_pp(Q, I), Q) :- nonvar(I), I = inf(_, _, _), Q = qp(_, _).
 
 ty_qp_tail(_, Qp, Qp) --> [].
 ty_qp_tail(L, T, Q) -->
@@ -9612,7 +9697,17 @@ ty_qp_more(L, np_pp(Q, pp(Prep, X)), Q, Qn) -->
     { Qn \== much, '$ty_noun_pp'(L) },
     ty_here(S0),
     { var(S0) -> true ; nb_current('$ty_adp', f([_|_])) },
-    ty_pp(L, Prep, X).
+    ty_pp(L, Prep, X),
+    { \+ ty_to_verb_noun(L, Prep, X) }.
+%% AN INFINITIVE AFTER A QUANTIFIER PRONOUN (since 1.176.0):
+%% np_pp(qp(Q, K), inf(V, O, Js)), as after a noun (`There was nothing to
+%% read.', `Something to do.'), its object the pronoun where it has none.
+ty_qp_more(L, np_pp(Q, inf(V, O, Js)), Q, _) -->
+    { '$ty_inf_made'(L) },
+    ty_flag_allows('$ty_pinf'),
+    ty_infinitive_ahead(L),
+    ty_infinitive(L, V, O, Js),
+    { ty_inf_not_noun(L, V, O, Js) }.
 
 ty_qp_role(L, Role, Qp, F) -->
     { ty_role_case(L, Role) },
@@ -12991,7 +13086,17 @@ ty_feats_cmdart(L) :-
 ty_feats_links(L) :-
     forall(retract((ty_linked_word(L, _, _, yes, W, W, G) :- !, call(G))), true),
     forall(( member(C1, [a, n]), member(C2, [a, r, g, h]), \+ ty_linked(L, C1, C2, _, _) ),
-           asserta((ty_linked_word(L, C1, C2, yes, W2, W2, G2) :- !, call(G2)))).
+           asserta((ty_linked_word(L, C1, C2, yes, W2, W2, G2) :- !, call(G2)))),
+    forall(retract((ty_neg_clause(L, _, _, _) :- !, _)), true),
+    forall(retract((ty_kein_ok(L) :- !, _)), true), forall(retract((ty_kein_ok(L) :- !)), true),
+    (   once(ty_negative_article(L, _, _, _, _))
+    ->  asserta((ty_neg_clause(L, C, O0, O) :- !, ty_neg_clause_k(L, C, O0, O))),
+        asserta((ty_kein_ok(L) :- !, ty_kein_ok_k(L)))
+    ;   asserta((ty_neg_clause(L, clause(_, _, P, _, _, _), O0, O) :- !, ty_negation_order(L, P, O0, O))),
+        asserta((ty_kein_ok(L) :- !))
+    ).
+:- dynamic(ty_neg_clause/4).
+:- dynamic(ty_kein_ok/1).
 :- dynamic('$ty_declines'/1).
 :- dynamic('$ty_kein_lang'/1).
 %% An article looked up by its case or as a negative one (since 1.166.0):

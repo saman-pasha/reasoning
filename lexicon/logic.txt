@@ -1027,3 +1027,13 @@ Stateless persons.	person(a(pl(stateless(person)))). stateless(a(pl(stateless(pe
 He walked to school every morning.	past(at_time(to(walk(he), school), X)) :- morning(X).
 He went to bed every night.	past(at_time(to(go(he), bed), X)) :- night(X).
 The rain may still come.	may(still(come(the(rain)))).
+There is nothing.	is_not(exist(_)).
+There is something in the room.	exist(something). in(something, the(room)).
+The professors teach too much.	too_much(teach(the(pl(professor)))).
+He drank too much.	past(too_much(drink(he))).
+Then there was a break in her voice.	break(a(in(break, of(voice, she)))). past(then(exist(a(in(break, of(voice, she)))))).
+He has nothing to do.	is_not(to(have(he, _), do(he))).
+In the room there was a dog.	dog(a(in(dog, the(room)))). past(exist(a(in(dog, the(room))))).
+There was nothing in the room.	is_not(past(exist(X))) :- in(X, the(room)).
+There is no one in the room.	is_not(exist(X)) :- person(X), in(X, the(room)).
+After the takeover there was a thorough reorganization.	reorganization(a(after(thorough(reorganization), the(takeover)))). thorough(a(after(thorough(reorganization), the(takeover)))). past(exist(a(after(thorough(reorganization), the(takeover))))).
