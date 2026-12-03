@@ -49,6 +49,25 @@ ty_noun_in(english, fugleman, none, unknown, fugleman, men).
 ty_noun_in(english, lowerclassman, none, unknown, lowerclassman, men).
 ty_noun_in(english, cayman, none, unknown, cayman, regular).
 ty_noun_in(english, dolman, none, unknown, dolman, regular).
+%% Nouns the vocabularies make animate by another meaning of their word
+%% (since 1.170.0): Italian `burro' butter, Spanish `burro' a donkey;
+%% `riccio' a curl and a hedgehog; `maiale' pork and a pig; Spanish `rata'
+%% a rat, Italian `rata' a rate; `porcile' a sty. Animate, `He likes
+%% butter.' had no reading (a bare noun is no animal's). And nouns whose
+%% first WordNet sense is a thing (lexicon/noun.txt) that the vocabularies
+%% make persons the same way.
+ty_noun_in(english, butter, none, unknown, butter, regular).
+ty_noun_in(english, cape, none, unknown, cape, regular).
+ty_noun_in(english, dam, none, unknown, dam, regular).
+ty_noun_in(english, dispenser, none, unknown, dispenser, regular).
+ty_noun_in(english, pool, none, unknown, pool, regular).
+ty_noun_in(english, rent, none, unknown, rent, regular).
+ty_noun_in(english, rental, none, unknown, rental, regular).
+ty_noun_in(english, shovel, none, unknown, shovel, regular).
+ty_noun_in(english, curl, none, unknown, curl, regular).
+ty_noun_in(english, pork, none, unknown, pork, regular).
+ty_noun_in(english, rate, none, unknown, rate, regular).
+ty_noun_in(english, sty, none, unknown, sty, regular).
 %% March, the month: a meaning of its own (templates/topics.pl).
 ty_noun_in(english, march_month, none, unknown, 'March', regular).
 ty_noun_in(english, boy, none, person, boy, regular).
@@ -1050,8 +1069,15 @@ ty_adjective_list(english, phrase_adjective, [one_and_the_same]).
 %% predicate (since 1.163.0: `His attitude is the same.').
 ty_adjective_list(english, definite, [same]).
 %% An adverb that grades after its adjective (since 1.164.0: `The box is
-%% small enough.', `small enough to carry').
-ty_adjective_list(english, after_grade, [enough]).
+%% small enough.', `small enough to carry'), and since 1.170.0 `though'
+%% after a copula's adjective (`It might be unpleasant though.'
+%% adj([adv(though, unpleasant)]), written after it), a comma before it
+%% too.
+ty_adjective_list(english, after_grade, [enough, though]).
+%% The adpositions whose object may be a noun phrase and the infinitive
+%% whose subject it is (since 1.170.0: `for an encyclical to be
+%% infallible').
+ty_adjective_list(english, infinitive_subject, [for]).
 %% since 1.167.0: a time's adverb written after a word of the predicate
 %% list it grades (`The stock market is down today.')
 ty_adjective_list(english, after_place, [today, yesterday, tomorrow, tonight, now, again]).

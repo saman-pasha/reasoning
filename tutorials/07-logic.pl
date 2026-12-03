@@ -131,6 +131,7 @@ main :-
     down_at_level2,
     than_at_level2,
     none_at_level2,
+    though_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1462,6 +1463,23 @@ none_at_level2 :-
     must('a generic possessed', C2, 'racemose(A) :-\n    lily(A),\n    of(A, the(valley)).\n'),
     logic_translate(cocolog, english, C2, E2),
     must('and back', E2, 'Lilies of the valley are racemose.').
+
+%% 102. FOR AN ENCYCLICAL TO BE INFALLIBLE, AN AGREEABLE ROOMMATE (1.170.0).
+%% A clause of an infinitive with its own subject is to(Atom) of that
+%% subject (`The pope must speak ex cathedra for an encyclical to be
+%% infallible.' for(speak(...), to(infallible(a(encyclical))))); `to be' and
+%% an indefinite noun phrase with adjectives in an infinitive are the
+%% noun's atom and the adjectives' joined by and(...); each said back.
+though_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The pope must speak ex cathedra for an encyclical to be infallible.', C1),
+    must('an infinitive with its own subject', C1, 'encyclical(a(encyclical)).\nmust(for(speak(the(pope), ex(cathedra)), to(infallible(a(encyclical))))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'The pope must speak ex cathedra for an encyclical to be infallible.'),
+    logic_translate(english, cocolog, 'She was too disorganized to be an agreeable roommate.', C2),
+    must('to be a noun phrase with an adjective', C2, 'past(too(disorganized(she, to(and(roommate(she), agreeable(she)))))).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'She was too disorganized to be an agreeable roommate.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

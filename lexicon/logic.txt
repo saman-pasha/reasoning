@@ -977,3 +977,13 @@ Lilies of the valley are racemose.	racemose(X) :- lily(X), of(X, the(valley)).
 Dogs of the farm bark.	bark(X) :- dog(X), of(X, the(farm)).
 Cats of the house sleep.	is_sleep(X) :- cat(X), of(X, the(house)).
 Men of the choleric type take to kicking and smashing.	to(take(X), and(ing(kick(someone)), ing(smash(someone)))) :- man(X), of(X, the(choleric(type))).
+It was cold, though.	past(though(cold(it))).
+He was tired, though.	past(though(tired(he))).
+It might be late, though.	might(though(late(it))).
+She was too tired to be a good teacher.	past(too(tired(she, to(and(teacher(she), good(she)))))).
+He turned out to be a good friend.	past(to(turn_out(he), and(friend(he), good(he)))).
+He was too young to be a good soldier.	past(too(young(he, to(and(soldier(he), good(he)))))).
+They watched the TV series.	past(watch(they, the(nn('TV', series)))).
+He fixed the TV antenna.	past(fix(he, the(nn('TV', antenna)))).
+She should avoid butter.	should(avoid(she, butter)).
+He bought butter.	past(buy(he, butter)).

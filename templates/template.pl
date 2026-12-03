@@ -541,7 +541,19 @@ ty_conjunct_marks(xx).
 %%                                     time written after such a word
 %%                                     when it grades it, as a word of
 %%                                     the predicate list is, `The stock
-%%                                     market is down today.', a list)
+%%                                     market is down today.', a list;
+%%                                     since 1.169.0 comparative_denial: a
+%%                                     word that grades a comparative
+%%                                     alone, `no heavier than a child',
+%%                                     a list; since 1.170.0
+%%                                     infinitive_subject: an adposition
+%%                                     whose object may be a noun phrase
+%%                                     and the infinitive whose subject it
+%%                                     is, `for us to leave', a list, and
+%%                                     after_grade's `though' grades the
+%%                                     copula's adjective after a comma
+%%                                     too, `It might be unpleasant,
+%%                                     though.')
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
 

@@ -203,7 +203,19 @@
 %%                                     time written after such a word
 %%                                     when it grades it, as a word of
 %%                                     the predicate list is, `The stock
-%%                                     market is down today.', a list)
+%%                                     market is down today.', a list;
+%%                                     since 1.169.0 comparative_denial: a
+%%                                     word that grades a comparative
+%%                                     alone, `no heavier than a child',
+%%                                     a list; since 1.170.0
+%%                                     infinitive_subject: an adposition
+%%                                     whose object may be a noun phrase
+%%                                     and the infinitive whose subject it
+%%                                     is, `for us to leave', a list, and
+%%                                     after_grade's `though' grades the
+%%                                     copula's adjective after a comma
+%%                                     too, `It might be unpleasant,
+%%                                     though.')
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -2555,6 +2567,12 @@ ty_read_one(L, Text, IR, Topics) :-
         ),
         b_setval('$ty_dep', off), b_setval('$ty_ger', off)
     *-> true
+    ;   ty_gcomma_chance(L, Written, Lowered, WrittenG, LoweredG),
+        b_setval('$ty_dep', on), b_setval('$ty_ger', on),
+        ty_read_words(L, Text, WrittenG, LoweredG, Topics, Mood, IR1),
+        b_setval('$ty_dep', off), b_setval('$ty_ger', off),
+        IR1 = dep(_, _)
+    *-> true
     ;   ty_binf_chance(L, Lowered),
         b_setval('$ty_binf', on),
         ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
@@ -3145,6 +3163,13 @@ ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1) :-
     append(Lowered1, [W], Lowered), Lowered1 = [_, _|_], atom(W),
     ty_adverb(L, M, W), \+ ty_word_class(L, adjective, W),
     append(Written1, [_], Written).
+%% Since 1.170.0 an adverb that grades after its adjective
+%% ('$ty_avlast'/2) is taken off with a comma before it (`It might be
+%% unpleasant, though.').
+ty_cback_chance(L, Written, Lowered, M, Written1, Lowered1) :-
+    append(Lowered1, [C, W], Lowered), C == ',', Lowered1 = [_, _|_], atom(W),
+    '$ty_avlast'(L, Ws), memberchk(W, Ws), ty_adverb(L, M, W),
+    append(Written1, [_, _], Written).
 
 %% THE CHANCE OF AN ADVERB BEFORE A NOUN'S ADPOSITION PHRASE (since
 %% 1.161.0), the seventeenth's next: where the words read nothing else, an
@@ -3465,6 +3490,34 @@ ty_dep_aadv(L, Ws, W) :-
     ty_comma_mark(L, M),
     member(W1, Ws), atom(W1), atom_concat(W, M, W1), W \== '',
     typology_chance_adverb(L, W), !.
+
+%% A gerund alone's last adjunct whose object is a relative clause of no
+%% marker with a personal pronoun's subject (since 1.170.0, ty_sentence//2).
+ty_ger_zrel(L, Js, Ws) :-
+    nonvar(Js), last(Js, J), nonvar(J), J = pp(_, R), nonvar(R), R = rel(_, C),
+    compound(C), arg(4, C, Sb), nonvar(Sb), Sb = pron(_, _, G), G \== n,
+    append(_, [B, P|_], Ws), atom(P), ty_pronoun(L, s, [P], _), atom(B),
+    \+ ty_relative(L, _, [B], _), !.
+
+%% THE CHANCE OF A PARTICIPLE'S PHRASE BEFORE THE SUBJECT WITH NO COMMA
+%% (since 1.170.0), the twenty-third's next: where the words read nothing
+%% else, the first or the second is in -ing and a subject's personal
+%% pronoun stands after a word later, the comma is put after that word and
+%% the words read as the twenty-third's chance reads them, a dep(P, Main)
+%% only (`Even firing at close range he missed.' dep(ger(fire, none,
+%% [adv(even), pp(at, np(range, sg, mass, [close]))]), clause(miss, past,
+%% pos, pron(3, sg, m), none))).
+ty_gcomma_chance(L, Written, Lowered, Written1, Lowered1) :-
+    '$ty_ger_made'(L),
+    Lowered = [W1, W2|_], atom(W1), atom(W2),
+    ( atom_concat(_, ing, W1) -> true ; atom_concat(_, ing, W2) ),
+    ty_comma_mark(L, M),
+    append(F, [B, P|R], Lowered), F = [_|_], atom(B), atom(P),
+    ty_pronoun(L, s, [P], _), \+ atom_concat(_, M, B),
+    atom_concat(B, M, BM),
+    append(F, [BM, P|R], Lowered1),
+    length(F, N), length(FW, N), append(FW, [BW, PW|RW], Written),
+    atom_concat(BW, M, BWM), append(FW, [BWM, PW|RW], Written1).
 
 %% THE CHANCE OF AN INFINITIVE AS A COPULA'S PREDICATE (since 1.155.0),
 %% the twenty-fourth: where the words read nothing else and a copula's
@@ -4045,7 +4098,11 @@ ty_read_bases(L, Surface, Topics, Mood, IR0, C) :-
     b_setval('$ty_name', f(NfF)),
     ( member(QfW, Bases), '$ty_qp_first'(L, QfW, _, _, _) -> QfF = yes ; QfF = no ),
     b_setval('$ty_qp', f(QfF)),
-    ty_subord_flag(L, Bases),
+    %% ty_subord_flag/2 written in place (since 1.170.0; the writer's check
+    %% calls it still): a call less a read.
+    findall(SfK, ( ty_subordinator(L, SfK, [SfW|SfWs]), memberchk(SfW, Bases), ty_subord_words_in([SfW|SfWs], Bases) ), SfKs0),
+    sort(SfKs0, SfKs),
+    b_setval('$ty_subord', f(SfKs)),
     ty_adp_flag(L, Bases),
     %% A TEXT'S COMPARATIVES OF ONE WORD: '$ty_cmp' on where the language
     %% has the row and a word of the text is one; a word with an
@@ -4181,7 +4238,9 @@ ty_nn_ahead(L, Bases) :-
     '$ty_nmod'(L, P),
     (   P == before
     ->  append(_, [W1, W2|Rest], Bases), atom(W1), atom(W2),
-        once(ty_noun(L, _, _, _, W1, _)),
+        (   once(ty_noun(L, _, _, _, W1, _)) -> b_setval('$ty_nmn', off)
+        ;   ty_name_mod(L, W1), b_setval('$ty_nmn', on)
+        ),
         once(( ty_noun(L, _, _, _, W2, _) ; ty_noun(L, _, _, _, _, W2) )),
         \+ ( Rest == [], ty_nn_adverb_last(L, W2) )
     ;   P = after(Ws)
@@ -4400,7 +4459,7 @@ ty_reads_as(Mood, L, IR0, Tokens, Topics, Massr) :-
            b_setval('$ty_rel_open', f([])),
            ty_poss_flag(L, Tokens),
            ty_coord_flag(L, Tokens),
-           ( member(NfW, Tokens), ty_name_token(L, NfW) -> NfF = yes ; NfF = no ),
+           ( member(NfW, Tokens), ty_name_token(L, NfW) -> NfF = yes, b_setval('$ty_nmn', on) ; NfF = no ),
            b_setval('$ty_name', f(NfF)),
            ( member(QfW, Tokens), '$ty_qp_first'(L, QfW, _, _, _) -> QfF = yes ; QfF = no ),
            b_setval('$ty_qp', f(QfF)),
@@ -5891,6 +5950,12 @@ ty_subject_number(G, sg) :- nonvar(G), G = ger(_, _, _).
 ty_subject_number(G, N) :- nonvar(G), G = gap(H, _, _), ty_subject_number(H, N).
 ty_subject_number(rel(np(_, N, _, _), _), N).
 ty_subject_number(rel(Qp, _), N) :- nonvar(Qp), Qp = qp(Q, _), ( Q == those -> N = pl ; N = sg ).
+%% A noun of a quantity (ty_noun_list(L, quantity, Nouns), '$ty_qnoun'/2,
+%% since 1.168.0) with a plural possessor is plural and singular (`Only a
+%% handful of responses were received.'), the plural first (since 1.170.0)
+%% so the writer writes it: after the singular, `was received'.
+ty_subject_number(of(P, np(H, sg, indef, _)), pl) :-
+    nonvar(P), P = np(_, pl, _, _), atom(H), '$ty_qnoun'(H, _).
 ty_subject_number(of(_, np(_, N, _, _)), N).
 ty_subject_number(np_pp(NP, _), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_number(pron(P, N0, _), N) :- ty_agreement(P, N0, N).
@@ -5910,13 +5975,6 @@ ty_subject_wrapped(even(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(more_than(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(emph(NP, _), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(adjs(_, NP), N) :- nonvar(NP), ty_subject_number(NP, N).
-%% A noun of a quantity (ty_noun_list(L, quantity, Nouns), '$ty_qnoun'/2,
-%% since 1.168.0) with a plural possessor is singular and plural too (`Only
-%% a handful of responses were received.'): asked here, where only a
-%% subject given comes, the clause before every possessed subject's cost
-%% Persian's bench 1 440 inferences.
-ty_subject_wrapped(of(P, np(H, sg, indef, _)), pl) :-
-    nonvar(P), P = np(_, pl, _, _), atom(H), '$ty_qnoun'(H, _).
 ty_subject_wrapped(group(_), pl).
 ty_subject_wrapped(part(Q, NP), N) :- nonvar(Q), nonvar(NP), ty_part_number(Q, NP, N).
 ty_subject_number(of(_, P), N) :- nonvar(P), P = of(_, _), ty_subject_number(P, N).
@@ -6187,10 +6245,16 @@ ty_sentence(L, phrase(inf(V, O, Js))) -->
 %% A GERUND ALONE (since 1.137.0): phrase(ger(V, O, Js)), read after the
 %% infinitive alone (`Doing a brisk business.', `Editing a prolix
 %% manuscript.').
+%% Reading (since 1.170.0), its last adjunct's object is no relative clause
+%% of no marker whose subject is a personal pronoun (ty_ger_zrel/3): `Even
+%% firing at close range he missed.' is the participle's phrase before the
+%% subject (ty_gcomma_chance/5), not the close range that he missed.
 ty_sentence(L, phrase(ger(V, O, Js))) -->
     { '$ty_ger_made'(L) },
     ty_ger_ahead(L),
-    ty_gerund(L, V, O, Js).
+    ty_here(S0),
+    ty_gerund(L, V, O, Js),
+    { var(S0) -> true ; \+ ty_ger_zrel(L, Js, S0) }.
 
 %% A COMMAND (since 1.82.0): a clause in the imperative, a tense whose verb
 %% forms the language's ty_tense_form/5 rows give (English: the present's
@@ -8570,6 +8634,25 @@ ty_pp_part(p, L, Prep, NP) -->
         { ty_case_after_words(L, Ws) }
     ).
 ty_pp_part(x, L, _, G) --> { nonvar(G), G = gap(_, F, R), R = r(j(_), _) }, ty_gap_words(L, F, R).
+%% A NOUN PHRASE AND ITS INFINITIVE AFTER `FOR' (since 1.170.0): where the
+%% template's ty_adjective_list(L, infinitive_subject, Ps) names the
+%% adposition, its object may be an infinitive's clause whose subject is
+%% the noun phrase read where an object stands (`The pope must speak ex
+%% cathedra for an encyclical to be infallible.' pp(for, clause(be,
+%% infinitive, pos, np(encyclical, sg, indef, []), adj([infallible]), [])),
+%% `It was time for her to go onstage.'), asked first where the words
+%% after it hold the infinitive's mark. An infinitive with no object has a
+%% pronoun for its subject: `for old buildings to restore' and `for the
+%% conclusions he wished to draw' are the noun phrase the infinitive's
+%% object.
+ty_pp_part(x, L, for, clause(V2, infinitive, pos, NP, O2, Js2)) -->
+    { '$ty_inf_made'(L), ty_adjective_list(L, infinitive_subject, Ps), memberchk(for, Ps) },
+    ty_here(S0),
+    { var(S0) -> true ; ty_infinitive_mark(L, [M|_]), memberchk(M, S0) },
+    ty_role(L, o, NP),
+    ty_infinitive_ahead(L),
+    ty_infinitive(L, V2, O2, Js2),
+    { O2 \== none -> true ; nonvar(NP), NP = pron(_, _, _) }.
 ty_pp_part(x, L, Prep, NP) -->
     { ( nb_current('$ty_pagain', Old) -> true ; Old = none ), b_setval('$ty_pagain', Prep) },
     ty_np_phrase(L, NP, _),
@@ -8590,9 +8673,13 @@ ty_np_phrase(L, R, F) --> { ty_rel_slot(R) }, ty_rel(L, none, R, F).
 ty_np_phrase(L, P0, F) --> { ty_poss_tail_slot(L, P0, P, T) }, ty_poss(L, P, F), ty_pp_tail(L, T, P).
 ty_np_phrase(L, Nm, F) --> ty_name_here, { ty_name_or_adjs(Nm) }, ty_name_words(L, Nm, F).
 ty_np_phrase(L, Qp, F) --> ty_qp_here, { ty_qp_slot(Qp) }, ty_qp_words(L, Qp, F), { Qp \= qp(those, _) }.
+%% Since 1.170.0 `those' with a participle's phrase after it (`stronger
+%% than those qualified by adverbs', `with those pertaining to the same
+%% case'), the participle no adjective but a verb's form.
 ty_np_phrase(L, rel(qp(Q, K), copula(present, pos, gap, adj(As))), F) -->
-    ty_qp_here, ty_qp_words(L, qp(Q, K), F), { Q \== those, Q \== much },
-    ty_predicate_in(L, adj(As), _).
+    ty_qp_here, ty_qp_words(L, qp(Q, K), F), { Q \== much },
+    ty_predicate_in(L, adj(As), _),
+    { Q \== those -> true ; As = [A1], nonvar(A1), A1 = ap(A2, _), atom(A2), ty_verb_form_adj(L, A2) }.
 %% A group after an adposition (since 1.129.0: `for the poor and disabled').
 ty_np_phrase(L, group(A), F) --> { ty_group_gate(A) }, ty_group_words(L, A, F, yes).
 %% A reflexive pronoun after an adposition (since 1.126.0: `in itself', `for
@@ -8915,7 +9002,7 @@ ty_adp_flag_clause(L, Many, (ty_adp_flag(L, Words) :- Body)) :-
     Body = ( Find,
              sort(Ws0, Ws1),
              partition(ty_of_word(L), Ws1, Ofs, Ws2),
-             (   Ofs = [_|_], member(O, Ofs), nextto(O, P, Words), '$ty_pron_word'(L, P) -> Ws3 = [O|Ws2]
+             (   Ofs = [_|_], member(O, Ofs), ( nextto(O, P, Words), '$ty_pron_word'(L, P) -> true ; last(Words, O) ) -> Ws3 = [O|Ws2]
              ;   Ws3 = Ws2
              ),
              ( nb_current('$ty_prefl', f(yes)) -> Ws4 = ['$refl'|Ws3] ; Ws4 = Ws3 ),
@@ -8924,7 +9011,8 @@ ty_adp_flag_clause(L, Many, (ty_adp_flag(L, Words) :- Body)) :-
 
 %% A word whose rows are `of''s alone (English `of'; Spanish `de' is
 %% `from' too) opens no adposition phrase of a noun, but (since 1.127.0)
-%% before a pronoun, and a reflexive's word in the text ('$ty_prefl') opens
+%% before a pronoun or (since 1.170.0) as the text's last word, a relative
+%% clause's gap after it (`every avenue they could think of'), and a reflexive's word in the text ('$ty_prefl') opens
 %% a noun phrase's tail as an adposition does ('$refl' among the words, no
 %% word of the text: an emphatic reflexive, emph/2), and so does (since
 %% 1.163.0) the chance of a noun's clause ('$ncl' among them: asked at each
@@ -13495,8 +13583,12 @@ ty_av_grade_ok(L, M, A, _) :-
         ( sub_atom(AW, _, 2, 0, ed) -> true ; sub_atom(AW, _, 2, 0, en) )
     ).
 
+%% An adverb that grades after its adjective grades none before it (since
+%% 1.170.0: `though').
 ty_av_word_ok(L, W) :-
-    (   \+ ty_adjective(L, _, _, _, W) -> \+ ty_word_class(L, verb, W), \+ '$ty_padv'(W, L)
+    (   \+ ty_adjective(L, _, _, _, W)
+    ->  \+ ty_word_class(L, verb, W), \+ '$ty_padv'(W, L),
+        \+ ( '$ty_avlast'(L, Ws), memberchk(W, Ws) )
     ;   ty_adjective_of(L, grading, W)
     ).
 
@@ -13566,6 +13658,18 @@ ty_nmods(L, [n(M)|As], Rows, End, D) --> ty_adjs(L, [n(M)|As], Rows, End, D).
 %% asks (the Persian ezafe).
 ty_nmod_item(before, L, X, _, _) -->
     [W], { ty_noun_form(L, X, _, _, sg, W), \+ ty_adjective(L, _, _, _, W) }, ty_meant(L, noun(X), [W]).
+%% A NAME BEFORE A NOUN (since 1.170.0): n(Name), a word of a capital the
+%% language's words have not, in small letters either, its own word (`A
+%% glossy TV series.' np(series, sg, indef, [glossy, n('TV')]), `the
+%% Lamaze method', `The Lorentz force'); `the Missouri basin' is the noun
+%% missouri's, read in small letters (in the first pass, n('Missouri') cost
+%% the line 1.6 million inferences more). Reading, asked only where the
+%% pass's gate found such a name before a noun ('$ty_nmn', ty_nn_ahead/2):
+%% asked at each modifier's place, the line took 2.6 million more.
+ty_nmod_item(before, L, X, _, _, S0, S) :-
+    (   var(S0) -> true ; nb_current('$ty_nmn', on) ),
+    S0 = [W|S], ( nonvar(X) -> W = X ; true ), atom(W), ty_name_mod(L, W), X = W.
+
 ty_nmod_item(compound, L, X, _, _) -->
     [jc(W)], { ty_noun_form(L, X, _, _, sg, W) }, ty_meant(L, noun(X), [W]).
 ty_nmod_item(after(Ws), L, X, As, End) -->
@@ -13576,6 +13680,10 @@ ty_nmod_item(after(Ws), L, X, As, End) -->
       ),
       ty_linked_word(L, n, C2, Linked, W0, W, ty_noun_form(L, X, _, _, sg, W0)) },
     ty_meant(L, noun(X), [W]).
+
+%% A name before a noun's word (since 1.170.0): a capital word whose small
+%% letters are no word of the language.
+ty_name_mod(L, W) :- ty_name_token(L, W), downcase_atom(W, D), \+ ty_word_class(L, _, D).
 
 %% An adjective's word: its row's; or, declined, the row's word (the
 %% predicate's, `klein') and an ending of the declension and the phrase's

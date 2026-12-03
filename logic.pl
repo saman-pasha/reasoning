@@ -1920,8 +1920,11 @@ lg_that_fun(C, F) :-
 lg_inf_fun(S, V2, O2, Js2, fun(is_not, [F])) :-
     nonvar(Js2), Js2 = [N|Js3], N == neg, !,
     lg_inf_fun(S, V2, O2, Js3, F).
+%% An indefinite singular noun phrase with adjectives (since 1.170.0) is
+%% and(Noun, Adjective, ...) too: `It turned out to be a trojan horse.'
+%% past(to(turn_out(it), and(horse(it), trojan(it)))).
 lg_inf_fun(S, be, P, _, F) :-
-    nonvar(P), P = adj([_, _|_]),
+    nonvar(P), ( P = adj([_, _|_]) ; P = np(_, sg, indef, [_|_]) ),
     lg_atoms(copula(present, pos, none, P), S, P, As),
     As = [_, _|_], forall(member(A, As), A = pred(_, [_])), !,
     lg_comp_fun(As, F).
@@ -2416,6 +2419,17 @@ lg_arg(K, X, T, Raw, []) :-
     ;   memberchk(K, [possessor, adposition]) -> Why =.. [relative, K], lg_no(Why)
     ;   Raw = T
     ).
+%% A NOUN PHRASE AND ITS INFINITIVE AFTER AN ADPOSITION (since 1.170.0),
+%% clause(V, infinitive, pos, NP, ...), is to(Atom), the atom said of the
+%% noun phrase: `The pope must speak ex cathedra for an encyclical to be
+%% infallible.' must(for(speak(the(pope), ex(cathedra)),
+%% to(infallible(a(encyclical))))), `He is eager for us to leave.'
+%% for(eager(he), to(leave(we))).
+lg_arg(_, X, fun(to, [F]), to(Xc), Os) :-
+    lg_oinf_parts(X, NP, V2, O2, Js2), !,
+    lg_arg(subject, NP, To, _, Os),
+    lg_inf_fun(To, V2, O2, Js2, F),
+    lg_out_term(F, [], _, Xc).
 lg_arg(_, X, fun(that, [F]), that(Xc), []) :-
     nonvar(X), X = cl(C), nonvar(C), C \= echo(_), !,
     lg_that_fun(C, F),
@@ -3519,7 +3533,7 @@ lg_cond_part(pred(P, [var(K0)]), K, P) :- K0 == K.
 lg_cond_part(modified(adv(M), pred(A, [var(K0)])), K, adv(M, A)) :- K0 == K.
 
 %% An adjective, or a noun before the noun (n(M)).
-lg_mod_ok(L, n(M)) :- !, atom(M), lg_class_ok(L, M/1, noun).
+lg_mod_ok(L, n(M)) :- !, atom(M), ( lg_class_ok(L, M/1, noun) -> true ; lg_name_mod(L, M) ).
 lg_mod_ok(L, adv(M, A)) :- !, lg_grade_adverb(M), lg_class_ok(L, A/1, adjective).
 lg_mod_ok(L, or(Bs)) :- !, is_list(Bs), forall(member(B, Bs), lg_class_ok(L, B/1, adjective)).
 lg_mod_ok(L, A) :- lg_class_ok(L, A/1, adjective).
@@ -3811,6 +3825,17 @@ lg_atom_ir(L, pred(P, [A, fun(to, [F])]), How, IR) :-
 lg_inf_ir(L, How, F, V2, S2, O2, [neg|Js2]) :-
     nonvar(F), F = fun(is_not, [F0]), !,
     lg_inf_ir(L, How, F0, V2, S2, O2, Js2).
+%% A noun's word first, a noun first in its classes (since 1.170.0), is
+%% the noun phrase's head and the rest its adjectives: and(horse(it),
+%% trojan(it)) is `to be a trojan horse'.
+lg_inf_ir(L, How, F, be, S2, np(N, sg, indef, Ads), []) :-
+    nonvar(F), F = fun(and, Fs0), Fs0 = [_, _|_],
+    maplist(lg_and_atom_fun, Fs0, Fs), Fs = [F1|Fs1], F1 = fun(_, [A]),
+    lg_atom_of_fun(F1, A1), A1 = pred(N, [_]),
+    lg_arg_np(L, How, A, S2),
+    lg_unary_classes(L, N, S2, [noun|_]),
+    lg_atom_ir(L, A1, How, copula(present, pos, _, np(N, sg, indef, []))),
+    maplist(lg_comp_adj(L, How, A), Fs1, Ads), !.
 lg_inf_ir(L, How, F, be, S2, adj(Ads), []) :-
     nonvar(F), F = fun(and, Fs0), Fs0 = [_, _|_],
     maplist(lg_and_atom_fun, Fs0, Fs), Fs = [fun(_, [A])|_],
@@ -4029,6 +4054,11 @@ lg_adjunct_ir(L, How, pp(to, F), Inf) :-
     nonvar(F), F = fun(_, _),
     lg_inf_ir(L, How, F, V2, _, O2, Js2), !,
     ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
+%% The reader takes and(...) after to(Atom, ...) for joined noun phrases'
+%% constant; of atoms (since 1.170.0) it is the infinitive's and(...).
+lg_adjunct_ir(L, How, pp(to, const(T)), Inf) :-
+    compound(T), T =.. [and, _, _|_], lg_in_atom_term(T, F),
+    lg_adjunct_ir(L, How, pp(to, F), Inf), !.
 lg_adjunct_ir(L, How, pp(at_time, T), time(NP)) :- !, lg_arg_np(L, How, T, NP).
 lg_adjunct_ir(L, How, pp(M, T), meas(M, NP)) :- lg_measure_adverb(M), !, lg_arg_np(L, How, T, NP).
 lg_adjunct_ir(L, How, pp(P, T), pp(P, NP)) :- lg_arg_np(L, How, T, NP).
@@ -4172,6 +4202,10 @@ lg_arg_np(L, How, fun(of, [T, P]), of(PNP, np(N, Num, def, As))) :- !,
 %% A clause's term where a noun phrase stands (since 1.164.0): cl(Clause),
 %% `than we expected'.
 lg_arg_np(L, How, fun(that, [F]), cl(IR)) :- !, lg_that_ir(L, How, F, IR).
+lg_arg_np(L, How, fun(to, [F]), C) :-
+    nonvar(F), F = fun(_, _),
+    lg_inf_ir(L, How, F, V2, S2, O2, Js2), !,
+    ( Js2 == [] -> C = clause(V2, infinitive, pos, S2, O2) ; C = clause(V2, infinitive, pos, S2, O2, Js2) ).
 lg_arg_np(L, inds(Is, How), T, NP) :- !,
     (   T = const(C), nonvar(C), ( memberchk(C, Is) -> true ; member(I, Is), lg_names_in(I, C) )
     ->  lg_const_np(L, Is, C, NP)
@@ -4379,12 +4413,16 @@ lg_ir_aps(L, Cs, [X|Xs], [Y|Ys]) :-
     ),
     lg_ir_aps(L, Cs, Xs, Ys).
 
-lg_np_item_ok(L, n(M)) :- !, typology_meaning(L, noun, M).
+lg_np_item_ok(L, n(M)) :- !, ( typology_meaning(L, noun, M) -> true ; lg_name_mod(L, M) ).
 lg_np_item_ok(L, or(Bs)) :- !, is_list(Bs), forall(member(B, Bs), typology_meaning(L, adjective, B)).
 lg_np_item_ok(L, ap(A, P, _, _)) :- !, typology_meaning(L, adjective, A), typology_meaning(L, adposition, P).
 lg_np_item_ok(L, adv(M, A)) :- !, typology_meaning(L, adverb, M), ( nonvar(A), A = adv(_, _) -> lg_np_item_ok(L, A) ; lg_np_adjective(L, A) ).
 lg_np_item_ok(L, A) :- lg_np_adjective(L, A).
 lg_np_item_ok(_, A) :- atom(A), lg_back_det(A).
+
+%% A name before a noun (since 1.170.0): nn('TV', series), a word of a
+%% capital no lexicon has.
+lg_name_mod(L, M) :- atom(M), catch(ty_name_mod(L, M), _, fail).
 
 %% An adjective of a noun phrase: one the template has, or (since 1.149.0)
 %% a verb's participle or form in -ing that the participle adjective's

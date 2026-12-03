@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3614,6 +3614,45 @@ here_and_made :-
     ( once(typology_read(italian, 'Il ragazzo vede il cane.', R6)) -> true ; R6 = none ),
     check('Italian keeps its plain reading', R6, clause(see, present, pos, np(boy, sg, def, []), np(dog, sg, def, []))).
 
+%% 1.170.0: `, though' at the end, a participle's phrase first with no
+%% comma, for + a noun phrase + an infinitive, those + a participle, a name
+%% before a noun, an adposition with no object at a relative clause's end,
+%% butter as a bare noun.
+though_and_names :-
+    section('unpleasant, though; even firing at close range he missed; for us to leave; those qualified by; a TV series; could think of; avoid butter'),
+    forall(member(T-Want-Back, [
+               'It might be unpleasant, though.'-copula(modal(might), pos, pron(3, sg, n), adj([adv(though, unpleasant)]))-'It might be unpleasant though.',
+               'Even firing at close range he missed.'-dep(ger(fire, none, [adv(even), pp(at, np(range, sg, mass, [close]))]), clause(miss, past, pos, pron(3, sg, m), none))-'Firing even at close range, he missed.',
+               'The obliging waiter was in no hurry for us to leave.'-copula(past, pos, np(waiter, sg, def, [obliging]), pp(in, np_pp(np(hurry, sg, no, []), pp(for, clause(leave, infinitive, pos, pron(1, pl, _), none)))))-same,
+               'It was time for her to go onstage.'-copula(past, pos, pron(3, sg, n), adj([ap(time, pp(for, clause(go, infinitive, pos, pron(3, sg, f), sc(adj([onstage])))))]))-same,
+               'The pope must speak ex cathedra for an encyclical to be infallible.'-clause(speak, modal(must), pos, np(pope, sg, def, []), np(cathedra, sg, mass, [ex]), [pp(for, clause(be, infinitive, pos, np(encyclical, sg, indef, []), adj([infallible])))])-same,
+               'Unrestricted verbs are usually stronger than those qualified by adverbs.'-copula(present, pos, np(verb, pl, indef, [unrestricted]), adj([ap(adv(usually, adv(more, strong)), pp(than, rel(qp(those, person), copula(present, pos, gap, adj([ap(qualified, pp(by, np(adverb, pl, indef, [])))])))))]))-same,
+               'A glossy TV series.'-phrase(np(series, sg, indef, [glossy, n('TV')]))-same,
+               'Extend the TV antenna.'-clause(extend, imperative, pos, pron(2, sg, _), np(antenna, sg, def, [n('TV')]))-same,
+               'They explored every avenue they could think of.'-clause(explore, past, pos, pron(3, pl, _), rel(np(avenue, sg, every, []), clause(think, modal(could), pos, pron(3, pl, _), none, [pp(of, gap)])))-'They explored every avenue that they could think of.',
+               'She can drink skimmed milk but should avoid butter.'-but([clause(drink, modal(can), pos, pron(3, sg, f), np(milk, sg, mass, [skimmed])), clause(avoid, modal(should), pos, same, np(butter, sg, mass, []))])-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    ( typology:ty_adjective_list(english, infinitive_subject, Ps) -> true ; Ps = none ),
+    check('the words before an infinitive\'s own subject', Ps, [for]),
+    ( typology:ty_adjective_list(english, after_grade, Gs) -> true ; Gs = none ),
+    check('the words that grade an adjective after it', Gs, [enough, though]),
+    %% an infinitive with no object has no noun phrase for its subject
+    ( once(typology_read(english, 'An insatiable demand for old buildings to restore.', R1)) -> true ; R1 = none ),
+    check('for + a noun phrase + an infinitive with no object is no clause', R1,
+          phrase(np_pp(np(demand, sg, indef, [insatiable]), pp(for, np_pp(np(building, pl, indef, [old]), inf(restore, none)))))),
+    %% a capital word that is a word of the language is that word
+    ( once(typology_read(english, 'The Missouri river.', R2)) -> true ; R2 = none ),
+    check('a capital word of a noun before a noun is the noun', R2, phrase(np(river, sg, def, [n(missouri)]))),
+    ( once(typology_read(english, 'He was rich enough.', R3)) -> true ; R3 = none ),
+    check('enough after its adjective still', R3, copula(past, pos, pron(3, sg, m), adj([adv(enough, rich)]))).
+
 %% 1.168.0: less ... than, more N than, a comparative adverb and than, more
 %% than after there, an infinitive or a gerund denied, a front adverb before
 %% a denied copula, a noun of a quantity, gerunds joined.
@@ -3663,7 +3702,8 @@ than_and_denials :-
                'A convenient excuse for not going.'-phrase(np_pp(np(excuse, sg, indef, [convenient]), pp(for, ger(go, none, [neg]))))-same,
                'It is inconvenient not to have a telephone in the kitchen.'-copula(present, pos, pron(3, sg, n), adj([ap(inconvenient, inf(have, np(telephone, sg, indef, []), [neg, pp(in, np(kitchen, sg, def, []))]))]))-same,
                'Often drugs are not dissociable.'-copula(present, pos, np(drug, pl, indef, []), adj([adv(often, adv(not, dissociable))]))-'Drugs are often not dissociable.',
-               'Only a handful of responses were received.'-copula(past, pos, only(of(np(response, pl, indef, []), np(handful, sg, indef, []))), adj([received]))-'Only a handful of responses was received.',
+               %% written with `was' through 1.169.0
+               'Only a handful of responses were received.'-copula(past, pos, only(of(np(response, pl, indef, []), np(handful, sg, indef, []))), adj([received]))-same,
                'Found himself saddled with more responsibility than power.'-clause(find, past, pos, pron(3, sg, zero), oc(refl(pron(3, sg, m)), adj([saddled])), [pp(with, np_pp(np(responsibility, sg, more, []), pp(than, np(power, sg, mass, []))))])-same,
                'She was accused of cheating and stealing.'-clause(accuse, pass(past), pos, pron(3, sg, f), none, [pp(of, and([ger(cheat, none, []), ger(steal, none, [])]))])-same,
                %% a gerund is joined to gerunds alone, inside an adposition phrase
@@ -4641,8 +4681,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7139 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 139 sentences read at 1.169.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7160 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 160 sentences read at 1.170.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

@@ -5422,7 +5422,6 @@ ty_noun_in(english, butene, none, unknown, butene, regular).
 ty_noun_in(english, butler, none, person, butler, regular).
 ty_noun_in(english, butt, none, unknown, butt, regular).
 ty_noun_in(english, 'butt-weld', none, unknown, 'butt-weld', regular).
-ty_noun_in(english, butter, none, animate, butter, regular).
 ty_noun_in(english, 'butter-and-eggs', none, unknown, 'butter-and-eggs', regular).
 ty_noun_in(english, 'butter-flower', none, unknown, 'butter-flower', regular).
 ty_noun_in(english, 'butter-print', none, unknown, 'butter-print', regular).
@@ -5881,7 +5880,6 @@ ty_noun_in(english, capacitance, none, unknown, capacitance, regular).
 ty_noun_in(english, capacitor, none, unknown, capacitor, regular).
 ty_noun_in(english, capacity, none, unknown, capacity, regular).
 ty_noun_in(english, caparison, none, unknown, caparison, regular).
-ty_noun_in(english, cape, none, person, cape, regular).
 ty_noun_in(english, capelan, none, unknown, capelan, regular).
 ty_noun_in(english, capelin, none, unknown, capelin, regular).
 ty_noun_in(english, caper, none, unknown, caper, regular).
@@ -9628,7 +9626,6 @@ ty_noun_in(english, curio, none, unknown, curio, regular).
 ty_noun_in(english, curiosity, none, unknown, curiosity, regular).
 ty_noun_in(english, curiousness, none, unknown, curiousness, regular).
 ty_noun_in(english, curium, none, unknown, curium, regular).
-ty_noun_in(english, curl, none, animate, curl, regular).
 ty_noun_in(english, curler, none, unknown, curler, regular).
 ty_noun_in(english, curlew, none, unknown, curlew, regular).
 ty_noun_in(english, curlicue, none, unknown, curlicue, regular).
@@ -9922,7 +9919,6 @@ ty_noun_in(english, dalmane, none, unknown, dalmane, regular).
 ty_noun_in(english, dalmatian, none, person, dalmatian, regular).
 ty_noun_in(english, dalo, none, unknown, dalo, regular).
 ty_noun_in(english, daltonism, none, unknown, daltonism, regular).
-ty_noun_in(english, dam, none, person, dam, regular).
 ty_noun_in(english, damage, none, unknown, damage, regular).
 ty_noun_in(english, damar, none, unknown, damar, regular).
 ty_noun_in(english, damascus, none, unknown, damascus, regular).
@@ -11290,7 +11286,6 @@ ty_noun_in(english, dispensability, none, unknown, dispensability, regular).
 ty_noun_in(english, dispensableness, none, unknown, dispensableness, regular).
 ty_noun_in(english, dispensary, none, unknown, dispensary, regular).
 ty_noun_in(english, dispensation, none, unknown, dispensation, regular).
-ty_noun_in(english, dispenser, none, person, dispenser, regular).
 ty_noun_in(english, dispersal, none, unknown, dispersal, regular).
 ty_noun_in(english, dispersion, none, unknown, dispersion, regular).
 ty_noun_in(english, dispiritedness, none, unknown, dispiritedness, regular).
@@ -29459,7 +29454,6 @@ ty_noun_in(english, pood, none, unknown, pood, regular).
 ty_noun_in(english, poodle, none, unknown, poodle, regular).
 ty_noun_in(english, poof, none, unknown, poof, regular).
 ty_noun_in(english, 'pooh-bah', none, unknown, 'pooh-bah', regular).
-ty_noun_in(english, pool, none, person, pool, regular).
 ty_noun_in(english, pooler, none, unknown, pooler, regular).
 ty_noun_in(english, poolroom, none, unknown, poolroom, regular).
 ty_noun_in(english, poon, none, unknown, poon, regular).
@@ -29504,7 +29498,6 @@ ty_noun_in(english, porcupinefish, none, unknown, porcupinefish, regular).
 ty_noun_in(english, pore, none, unknown, pore, regular).
 ty_noun_in(english, porgy, none, unknown, porgy, regular).
 ty_noun_in(english, poriferan, none, unknown, poriferan, regular).
-ty_noun_in(english, pork, none, animate, pork, regular).
 ty_noun_in(english, 'pork-barreling', none, unknown, 'pork-barreling', regular).
 ty_noun_in(english, 'pork-fish', none, unknown, 'pork-fish', regular).
 ty_noun_in(english, porkchop, none, unknown, porkchop, regular).
@@ -31333,7 +31326,6 @@ ty_noun_in(english, rataplan, none, unknown, rataplan, regular).
 ty_noun_in(english, ratatouille, none, unknown, ratatouille, regular).
 ty_noun_in(english, ratch, none, unknown, ratch, regular).
 ty_noun_in(english, ratchet, none, unknown, ratchet, regular).
-ty_noun_in(english, rate, none, animate, rate, regular).
 ty_noun_in(english, rateability, none, unknown, rateability, regular).
 ty_noun_in(english, rateables, none, unknown, rateables, regular).
 ty_noun_in(english, ratel, none, unknown, ratel, regular).
@@ -31898,11 +31890,9 @@ ty_noun_in(english, renovation, none, unknown, renovation, regular).
 ty_noun_in(english, renovator, none, person, renovator, regular).
 ty_noun_in(english, renown, none, unknown, renown, regular).
 ty_noun_in(english, rensselaerite, none, unknown, rensselaerite, regular).
-ty_noun_in(english, rent, none, person, rent, regular).
 ty_noun_in(english, 'rent-a-car', none, unknown, 'rent-a-car', regular).
 ty_noun_in(english, 'rent-rebate', none, unknown, 'rent-rebate', regular).
 ty_noun_in(english, 'rent-roll', none, unknown, 'rent-roll', regular).
-ty_noun_in(english, rental, none, person, rental, regular).
 ty_noun_in(english, renter, none, unknown, renter, regular).
 ty_noun_in(english, rentier, none, unknown, rentier, regular).
 ty_noun_in(english, renunciation, none, unknown, renunciation, regular).
@@ -34629,7 +34619,6 @@ ty_noun_in(english, shout, none, unknown, shout, regular).
 ty_noun_in(english, shouter, none, unknown, shouter, regular).
 ty_noun_in(english, shouting, none, unknown, shouting, regular).
 ty_noun_in(english, 'shove-halfpenny', none, unknown, 'shove-halfpenny', regular).
-ty_noun_in(english, shovel, none, person, shovel, regular).
 ty_noun_in(english, shovelboard, none, unknown, shovelboard, regular).
 ty_noun_in(english, shoveler, none, unknown, shoveler, regular).
 ty_noun_in(english, shovelful, none, unknown, shovelful, regular).
@@ -36894,7 +36883,6 @@ ty_noun_in(english, sturgeon, none, unknown, sturgeon, regular).
 ty_noun_in(english, stutter, none, unknown, stutter, regular).
 ty_noun_in(english, stutterer, none, unknown, stutterer, regular).
 ty_noun_in(english, stuttering, none, unknown, stuttering, regular).
-ty_noun_in(english, sty, none, animate, sty, regular).
 ty_noun_in(english, style, none, unknown, style, regular).
 ty_noun_in(english, stylemark, none, unknown, stylemark, regular).
 ty_noun_in(english, styler, none, unknown, styler, regular).
