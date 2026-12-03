@@ -967,3 +967,13 @@ A convenient excuse for not going.	excuse(a(for(convenient(excuse), ing(is_not(g
 Often the dog is not hungry.	often(is_not(hungry(the(dog)))).
 It is inconvenient not to have a telephone in the kitchen.	inconvenient(to(is_not(in(have(someone, a(telephone)), the(kitchen))))).
 He has more money than his brother.	money(a(than(more(money), of(brother, he)))). more(a(than(more(money), of(brother, he)))). have(he, a(than(more(money), of(brother, he)))).
+None of the girls sang.	is_not(past(sing(X))) :- one_of(X, the(pl(girl))).
+None of his friends came.	is_not(past(come(X))) :- one_of(X, of(pl(friend), he)).
+None of the dogs barked.	is_not(past(bark(X))) :- one_of(X, the(pl(dog))).
+He was no taller than his brother.	is_not(past(taller(he, of(brother, he)))).
+She is no older than her sister.	is_not(older(she, of(sister, she))).
+The box is no bigger than a book.	book(a(book)). is_not(bigger(the(box), a(book))).
+Lilies of the valley are racemose.	racemose(X) :- lily(X), of(X, the(valley)).
+Dogs of the farm bark.	bark(X) :- dog(X), of(X, the(farm)).
+Cats of the house sleep.	is_sleep(X) :- cat(X), of(X, the(house)).
+Men of the choleric type take to kicking and smashing.	to(take(X), and(ing(kick(someone)), ing(smash(someone)))) :- man(X), of(X, the(choleric(type))).

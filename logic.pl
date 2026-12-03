@@ -1121,9 +1121,9 @@ lg_generic_q_rules(Inds, Atoms, T, Conds, Items) :-
 %% took up.
 lg_has_q(X) :- compound(X), ( X = '$q'(_, _, _) -> true ; X =.. [_|As], member(A, As), lg_has_q(A) ), !.
 
-%% A generic subject's rules; none where its noun has a possessor
-%% (`Lilies of the valley are racemose.': the rule's variable would lose
-%% it). A GENERIC SUBJECT'S ADPOSITION PHRASE (since 1.151.0) is a
+%% A generic subject's rules; through 1.168.0 none where its noun has a
+%% possessor (`Lilies of the valley are racemose.': the rule's variable
+%% would lose it), since 1.169.0 the possessor a condition (below). A GENERIC SUBJECT'S ADPOSITION PHRASE (since 1.151.0) is a
 %% condition of the rule's variable, the adposition's predicate (`Not a
 %% policeman in sight.' is_not(exist(A)) :- policeman(A), in(A, sight);
 %% `There is not a policeman in the house.'), in a denied existence
@@ -1134,8 +1134,18 @@ lg_has_q(X) :- compound(X), ( X = '$q'(_, _, _) -> true ; X =.. [_|As], member(A
 %% position, in the starting). None where the phrase's noun is a possessed
 %% (`a drop of pity in that man') or `many' or `few' is among its
 %% adjectives (`not many fourth termers').
-lg_generic_rules(Inds, Atoms, T, Conds, Items) :-
-    ( memberchk('$ind'(_, of(_, _)), Inds) -> lg_no(possessor(generic)) ; true ),
+%% A GENERIC SUBJECT'S POSSESSOR (since 1.169.0) is a condition of the
+%% rule's variable, of(Var, Possessor), where the possessor is a constant
+%% and no other individual has one: `Men of the choleric type take to
+%% kicking and smashing.' to(take(A), and(...)) :- man(A), of(A,
+%% the(choleric(type))); `Lilies of the valley are racemose.'.
+lg_generic_rules(Inds, Atoms, T, Conds0, Items) :-
+    (   member('$ind'(V0, of(_, Pc0)), Inds), V0 == T, ground(Pc0),
+        \+ ( member('$ind'(V1, of(_, _)), Inds), V1 \== T )
+    ->  append(Conds0, [pred(of, [T, const(Pc0)])], Conds)
+    ;   memberchk('$ind'(_, of(_, _)), Inds) -> lg_no(possessor(generic))
+    ;   Conds = Conds0
+    ),
     (   member('$ind'(V, S), Inds), V == T, lg_pp_term(S), lg_denied_exist(Atoms)
     ->  S =.. [P, S0, Xc],
         ( nonvar(S0), S0 = of(_, _) -> lg_no(possessor(generic)) ; true ),
@@ -2052,6 +2062,18 @@ lg_ap_atoms([ap(adv(M, A), Inf)|Xs], T, [modified(adv(M), pred(A, [T, fun(to, [F
 %% A GRADED COMPARATIVE (since 1.151.0) is the grade round the
 %% comparative's predicate of two: `The male fur seal is much larger than
 %% the female.' much(larger(the(male(nn(fur, seal))), the(female))).
+%% A COMPARATIVE DENIED (since 1.169.0, the template's ty_adjective_list(L,
+%% comparative_denial, Words)) is the comparative's predicate of two
+%% denied: `He was no heavier than a child.' past(is_not(heavier(he,
+%% a(child)))).
+lg_ap_atoms([ap(adv(G, A0), PP)|Xs], T, [not(pred(N, [T, To]))|As], Os) :-
+    atom(G), nonvar(PP), PP = pp(than, NP), lg_cmp_denial(G), nonvar(A0),
+    (   A0 = adv(M, A) -> lg_cmp_name(M, A, N)
+    ;   atom(A0), catch(once(ty_irregular_comparative(english, _, A0)), _, fail) -> N = A0
+    ), !,
+    lg_arg(adjunct, NP, To, _, Os1),
+    lg_ap_atoms(Xs, T, As, Os2),
+    append(Os1, Os2, Os).
 lg_ap_atoms([ap(adv(G, adv(M, A)), PP)|Xs], T, [modified(adv(G), pred(N, [T, To]))|As], Os) :-
     atom(G), nonvar(PP), PP = pp(than, NP), lg_grade_adverb(G), lg_cmp_name(M, A, N), !,
     lg_arg(adjunct, NP, To, _, Os1),
@@ -2237,8 +2259,13 @@ lg_entity(more_than(NP), ent(const(more_than(C)), [], const), Ms) :- !,
 %% A PART OF A NOUN PHRASE (since 1.145.0) is the constant Q_of(T) round
 %% its term (lg_part_fun/2), the noun phrase's facts its own, as only(T)
 %% is: `One of the boys came.' says past(come(one_of(the(pl(boy))))); a
-%% part of all is all(T), as `all the boys'; of `none' and `any', which
-%% deny, no form yet.
+%% part of all is all(T), as `all the boys'; of `any' no form yet.
+%% A PART OF `NONE' (since 1.169.0) is `no' over the group's members: the
+%% clause denied of each one_of the group, `None of the boys left.'
+%% is_not(past(leave(A))) :- one_of(A, the(pl(boy))), and back.
+lg_entity(part(none, NP), ent(V, [pred(one_of, [V, T])], no), Ms) :- !,
+    lg_entity(NP, ent(T, Conds, K), Ms),
+    ( K == const, nonvar(T), T = const(_), Conds == [] -> true ; lg_no(determiner(part)) ).
 lg_entity(part(Q, NP), ent(const(C1), [], const), Ms) :- !,
     ( atom(Q), \+ memberchk(Q, [none, any]) -> true ; lg_no(determiner(part)) ),
     lg_entity(NP, ent(T, Conds, K), Ms),
@@ -2518,6 +2545,9 @@ lg_pred_of(not(A), T, not(P)) :- nonvar(A), !, lg_pred_of(A, T, P).
 %% So is an adjective after `not' (since 1.148.0: `The jury found him not
 %% guilty.' is_not(guilty(he)) of him).
 lg_pred_of(adv(not, A), T, not(P)) :- nonvar(A), !, lg_pred_of(A, T, P).
+%% So is a comparative after a word of the comparative's denial (since
+%% 1.169.0: `He was no heavier.' is_not(heavier(he))).
+lg_pred_of(adv(G, A), T, not(P)) :- atom(G), nonvar(A), lg_cmp_denial(G), !, lg_pred_of(A, T, P).
 lg_pred_of(or(Bs), T, pred(N, [T])) :- lg_or_name(Bs, N), !.
 lg_pred_of(adv(M, A), T, pred(N, [T])) :- lg_cmp_name(M, A, N), !.
 %% A graded adjective graded (since 1.150.0): adv(M1, adv(M2, A)) is
@@ -3515,6 +3545,11 @@ lg_rule_ir(L, H0, [pred(N, [V1])|Cs], IR) :-
     lg_adjective_conds(L, Cs1, As),
     ( nonvar(H0), H0 = not(H) -> D2 = no ; H = H0, D2 = every ),
     lg_atom_ir(L, H, vmap([2-np(N2, sg, D2, [])], var1(np(N, sg, every, As))), IR).
+%% Of a group's members (since 1.169.0): is_not(H) :- one_of(var(1), G) is
+%% H said of `none of' the group.
+lg_rule_ir(L, not(H), [pred(one_of, [V1, G])], IR) :-
+    V1 == var(1), G \= var(_), lg_arg_np(L, plain, G, GNP), !,
+    lg_atom_ir(L, H, var1(part(none, GNP)), IR).
 lg_rule_ir(L, not(H), [pred(N, [var(1)])|Cs], IR) :-
     lg_class_ok(L, N/1, noun),
     lg_adjective_conds(L, Cs, As),
@@ -3542,6 +3577,14 @@ lg_rule_ir(L, H, [pred(N, [var(1)])|Cs], IR) :-
 lg_rule_ir(L, H, [pred(N, [var(1)])], IR) :-
     lg_class_ok(L, N/1, noun),
     lg_atom_ir(L, H, var1(np(N, sg, every, [])), IR).
+%% A rule's variable with a possessor (since 1.169.0): of(var(1), P) among
+%% its conditions is the plural possessed of P, `Men of the choleric type'.
+lg_rule_ir(L, H, [pred(N, [V1])|Cs], IR) :-
+    V1 == var(1), select(pred(of, [V2, P]), Cs, Cs1), V2 == var(1), nonvar(P), P = const(_),
+    lg_class_ok(L, N/1, noun),
+    lg_adjective_conds(L, Cs1, As),
+    lg_arg_np(L, plain, P, PNP), !,
+    lg_atom_ir(L, H, var1(of(PNP, np(N, pl, indef, As))), IR).
 lg_rule_ir(L, H, [pred(N, [var(1)])|Cs], sub(if, Main, Cond)) :-
     Cs \== [], lg_class_ok(L, N/1, noun),
     lg_atom_ir(L, H, var1(np(N, sg, indef, [])), Main),
@@ -4414,6 +4457,12 @@ lg_cmp_meaning(N, M, A) :-
 %% of course.'
 lg_pw_adverb(M) :- catch(typology_phrase_word(english, adverb, M), _, fail).
 
+%% A word of the comparative's denial (since 1.169.0: `no', the template's
+%% ty_adjective_list(L, comparative_denial, Words)) stands round a term as
+%% a grade does: a(no(less(skillful(composer)))).
+lg_cmp_denial(G) :- catch(ty_adjective_of(english, comparative_denial, G), _, fail).
+
+lg_grade_adverb(M) :- atom(M), lg_cmp_denial(M), !.
 lg_grade_adverb(M) :-
     atom(M),
     catch(typology_meaning(english, adverb, M), _, fail),

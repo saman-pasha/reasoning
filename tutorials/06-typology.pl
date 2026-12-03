@@ -223,6 +223,7 @@ main :-
     never_and_names,
     down_and_commands,
     than_and_denials,
+    no_and_capitals,
     format("~ndone~n", []).
 
 
@@ -2290,6 +2291,27 @@ than_and_denials :-
     once(typology_read(english, 'She was accused of cheating and stealing.', IR5)),
     IR5 = clause(_, _, _, _, _, [pp(of, and(Xs5))]), length(Xs5, N5),
     must('gerunds joined', N5, 2).
+
+%% 134. NO HEAVIER, A ROMAN SETTLEMENT (1.169.0). A word of the template's
+%% ty_adjective_list(L, comparative_denial, Words) (English `no') grades a
+%% comparative alone (`He was no heavier than a child.' adv(no, adv(more,
+%% heavy))); a capital word after an adjective's word is read in small
+%% letters as after an article (`An extensive Roman settlement.'); `an'
+%% stands before a chance's noun as `a' does (`He took the dogs for an
+%% airing.').
+no_and_capitals :-
+    typology_load(english),
+    once(typology_read(english, 'He was no heavier than a child.', IR1)),
+    IR1 = copula(_, _, _, adj([ap(A1, _)])),
+    must('no before a comparative', A1, adv(no, adv(more, heavy))),
+    typology_write(english, IR1, W1),
+    must('and written', W1, 'He was no heavier than a child.'),
+    once(typology_read(english, 'An extensive Roman settlement.', IR2)),
+    IR2 = phrase(np(_, _, _, As2)),
+    must('a capital word after an adjective', As2, [extensive, roman]),
+    once(typology_read(english, 'He took the dogs for an airing.', IR3)),
+    IR3 = clause(_, _, _, _, _, [pp(for, NP3)]),
+    must('an before a chance noun', NP3, np(airing, sg, indef, [])).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

@@ -1022,6 +1022,10 @@ ty_adjective_list(english, grading, [only, still, very, much]).
 %% 1.148.0: `The decree is nisi and not absolute.' adj([nisi, adv(not,
 %% absolute)])): a grading word of no adverb's row, in the denial's chance.
 ty_adjective_list(english, denial, [not]).
+%% `no' before a comparative alone (since 1.169.0: `He was no heavier than
+%% a child.' adj([ap(adv(no, adv(more, heavy)), pp(than, ...))]), `a no
+%% less skillful composer'), a word of no adverb's row.
+ty_adjective_list(english, comparative_denial, [no]).
 %% `very' an adjective too (since 1.145.0: `She's the very image of her
 %% mother.', `the very stuff of narrative'), a word of grammar the import
 %% keeps out, and one that stands right before its noun alone (`a very
@@ -1238,6 +1242,10 @@ ty_adverb(english, here, here).
 %% `there' an adverb of place (since 1.137.0: `He went there.'); `There
 %% is' stays the existential, read first.
 ty_adverb(english, there, there).
+%% `though' an adverb too (since 1.169.0: `It might be unpleasant,
+%% though.' [adv(though)]); before a clause it stays the subordinator,
+%% read first.
+ty_adverb(english, though, though).
 ty_adverb(english, very, very).
 %% `more' grades an adjective as its comparative (since 1.120.0); a short
 %% adjective's comparative is one word (ty_comparative/4: `taller',

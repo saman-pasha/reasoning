@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3617,6 +3617,37 @@ here_and_made :-
 %% 1.168.0: less ... than, more N than, a comparative adverb and than, more
 %% than after there, an infinitive or a gerund denied, a front adverb before
 %% a denied copula, a noun of a quantity, gerunds joined.
+no_and_capitals :-
+    section('no heavier than, no less skillful, an extensive Roman settlement, an airing, an inhibiting discipline, a unique dining experience'),
+    forall(member(T-Want-Back, [
+               'He was no heavier than a child.'-copula(past, pos, pron(3, sg, m), adj([ap(adv(no, adv(more, heavy)), pp(than, np(child, sg, indef, [])))]))-same,
+               'He was no taller.'-copula(past, pos, pron(3, sg, m), adj([adv(no, adv(more, tall))]))-same,
+               'A lesser-known but no less skillful composer.'-phrase(np(composer, sg, indef, [but(['lesser-known', adv(no, adv(less, skillful))])]))-same,
+               %% a capital word after an adjective's word, and in small
+               %% letters before a name with an adjective
+               'A stiff-necked old Boston brahmin.'-phrase(np(brahmin, sg, indef, ['stiff-necked', old, n(boston)]))-'A stiff-necked old boston brahmin.',
+               'An extensive Roman settlement in northwest England.'-phrase(np_pp(np(settlement, sg, indef, [extensive, roman]), pp(in, adjs([northwest], name('England')))))-'An extensive roman settlement in northwest England.',
+               %% `an' before a chance's noun, and a chance's noun before a
+               %% noun written
+               'He took the dogs for an airing.'-clause(take, past, pos, pron(3, sg, m), np(dog, pl, def, []), [pp(for, np(airing, sg, indef, []))])-same,
+               'An inhibiting discipline.'-phrase(np(discipline, sg, indef, [n(inhibiting)]))-same,
+               'A unique dining experience.'-phrase(np(experience, sg, indef, [unique, n(dining)]))-same,
+               'None of the boys left.'-clause(leave, past, pos, part(none, np(boy, pl, def, [])), none)-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    %% `no' before a word that is no comparative stays the article
+    ( once(typology_read(english, 'There is no good reason.', R1)) -> true ; R1 = none ),
+    check('no before a plain adjective is the article', R1, exist(present, pos, np(reason, sg, no, [good]))),
+    findall(R2, typology_read(english, 'Mary is no tall.', R2), Rs2),
+    ( member(copula(_, _, _, adj([adv(no, _)])), Rs2) -> V2 = graded ; V2 = none ),
+    check('no grades a comparative alone (`no tall'' is the article and a noun)', V2, none).
+
 than_and_denials :-
     section('less important than, more money than, came earlier than, there are more than, tried not to, for not going, often not, a handful of responses were, cheating and stealing'),
     forall(member(T-Want-Back, [
@@ -4610,8 +4641,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7133 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 133 sentences read at 1.168.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7139 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 139 sentences read at 1.169.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

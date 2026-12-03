@@ -130,6 +130,7 @@ main :-
     never_at_level2,
     down_at_level2,
     than_at_level2,
+    none_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1444,6 +1445,23 @@ than_at_level2 :-
     must('an infinitive denied', C2, 'past(try(he, to(is_not(laugh(he))))).\n'),
     logic_translate(cocolog, english, C2, E2),
     must('and back', E2, 'He tried not to laugh.').
+
+%% 101. NONE OF, MEN OF THE TYPE (1.169.0). `none of' is `no' over the
+%% group's members, the clause denied of each one_of the group (`None of
+%% the boys left.' is_not(past(leave(A))) :- one_of(A, the(pl(boy)))); a
+%% generic subject's possessor is a condition of the rule's variable
+%% (`Lilies of the valley are racemose.' racemose(A) :- lily(A), of(A,
+%% the(valley))); each said back.
+none_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'None of the boys left.', C1),
+    must('none of', C1, 'is_not(past(leave(A))) :-\n    one_of(A, the(pl(boy))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'None of the boys left.'),
+    logic_translate(english, cocolog, 'Lilies of the valley are racemose.', C2),
+    must('a generic possessed', C2, 'racemose(A) :-\n    lily(A),\n    of(A, the(valley)).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'Lilies of the valley are racemose.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

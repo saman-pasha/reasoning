@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -89,7 +89,9 @@ diagnostics :-
                'Who sees every dog?'-object(quantifier),
                'He saw a cover of every book.'-possessor(every),
                'John sleeps with every dog and a cat.'-joined(quantifier),
-               'Lilies of the valley are racemose.'-possessor(generic) ]),
+               %% possessor(generic) through 1.168.0; since 1.169.0 the
+               %% possessor is a condition of the rule's variable
+               'Lilies of the valley are racemose.'-read ]),
            ( once(typology_read(english, T, IR)),
              ( logic_from_ir(IR, _) -> W = read ; logic_why(IR, W) ),
              atomic_list_concat(['English: ', T], Label),
@@ -263,11 +265,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 911),
-    ( R >= 900 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 900 right', VR, ok),
-    ( K >= 897 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 897 kept', VK, ok).
+    check('the second measure: its sentences', N, 921),
+    ( R >= 910 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 910 right', VR, ok),
+    ( K >= 907 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 907 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -547,8 +549,9 @@ individuals :-
     check('a variable inside a constant is a compound term', U5,
           utterance(question, [query(and([pred(know, [var(1), fun(of, [const(father), var(2)])]),
                                           pred(student, [var(2)])]))])),
-    forall(member(T6-Want6, ['Lilies of the valley are racemose.'-possessor(generic),
-                             'Every man loves a woman who loves him.'-object(generic)]),
+    %% `Lilies of the valley are racemose.' (possessor(generic)) reads
+    %% since 1.169.0: none_at_level2.
+    forall(member(T6-Want6, ['Every man loves a woman who loves him.'-object(generic)]),
            ( once(typology_read(english, T6, IR6)), logic_why(IR6, W6),
              atomic_list_concat(['no individual: ', T6], L6),
              check(L6, W6, Want6) )),
@@ -1272,7 +1275,7 @@ parts_and_equals :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back1) )),
     ( logic_translate(english, cocolog, 'None of her sisters would betray her.', C2) -> true ; C2 = none ),
-    check('a part of none has no form yet', C2, none).
+    check('a part of none (no form through 1.168.0; since 1.169.0 `no'' over the group''s members)', C2, 'is_not(conditional(betray(A, she))) :-\n    one_of(A, of(pl(sister), she)).\n').
 
 adverbs_and_articles :-
     section('so, those who, adjectives joined by or, a few, a possessor in a possessed head, no longer, please'),
@@ -1506,6 +1509,28 @@ that_at_level2 :-
 %% 1.168.0: less ... than, more N than with a clause, a comparative adverb
 %% and than, an infinitive or a gerund denied, a grade of a denial, gerunds
 %% joined.
+%% 1.169.0: none of, no before a comparative, a generic subject's
+%% possessor.
+none_at_level2 :-
+    section('none of the boys, no heavier than, lilies of the valley, men of the choleric type'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'None of the boys left.'-'is_not(past(leave(A))) :-\n    one_of(A, the(pl(boy))).\n'-same,
+               'None of her sisters would betray her.'-'is_not(conditional(betray(A, she))) :-\n    one_of(A, of(pl(sister), she)).\n'-same,
+               'He was no heavier than a child.'-'child(a(child)).\nis_not(past(heavier(he, a(child)))).\n'-'He was not heavier than a child.',
+               'He was no taller.'-'is_not(past(taller(he))).\n'-'He was not taller.',
+               'Lilies of the valley are racemose.'-'racemose(A) :-\n    lily(A),\n    of(A, the(valley)).\n'-same,
+               'Men of the choleric type take to kicking and smashing.'-'to(take(A), and(ing(kick(someone)), ing(smash(someone)))) :-\n    man(A),\n    of(A, the(choleric(type))).\n'-same,
+               'Dogs of the farm bark.'-'bark(A) :-\n    dog(A),\n    of(A, the(farm)).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(english, cocolog, 'A lesser-known but no less skillful composer.', C1) -> true ; C1 = none ),
+    check('no less round a term', C1, 'composer(a(\'lesser-known\'(no(less(skillful(composer)))))).\n\'lesser-known\'(a(\'lesser-known\'(no(less(skillful(composer)))))).\nis_not(less_skillful(a(\'lesser-known\'(no(less(skillful(composer))))))).\n').
+
 than_at_level2 :-
     section('less important than, more money than he deserved, came earlier than, ran faster than, tried not to, for not going, often not hungry, cheating and stealing'),
     typology_load(english),

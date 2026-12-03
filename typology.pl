@@ -2497,7 +2497,10 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_ir_denies(L, IR1)
     *-> true
     ;   ty_adjname_chance(L, Written),
-        ty_adjname_on(ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_adjname_on(( ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)
+                      *-> true
+                      ;   ty_surface_small(L, Lowered, Small1), Small1 \== Lowered,
+                          ty_read_words(L, Text, Written, Small1, Topics, Mood, IR1) )),
         ty_ir_adjname(IR1)
     *-> true
     ;   ty_padj_chance(L, Lowered, As),
@@ -2884,7 +2887,14 @@ ty_ir_np(T, NP) :-
     ;   T =.. [_|As], member(A, As), ty_ir_np(A, NP)
     ).
 
-ty_ingn_det(L, W) :- atom(W), ( ty_word_class(L, article, W) -> true ; ty_word_class(L, possessive, W) ).
+%% An article's word, an article's form before a sound (since 1.169.0:
+%% `an', ty_before/5: `An inhibiting discipline.'), or a possessive's.
+ty_ingn_det(L, W) :-
+    atom(W),
+    (   ty_word_class(L, article, W) -> true
+    ;   ty_word_class(L, possessive, W) -> true
+    ;   ty_before(L, B, _, W, _), ty_word_class(L, article, B) -> true
+    ).
 
 %% A verb's form in -ing that no noun's row has (since 1.143.0).
 typology_ing_noun(L, N) :-
@@ -2906,9 +2916,17 @@ ty_chance_plural(N, P) :-
     ;   atom_concat(N, s, P)
     ).
 
-%% An IR's nouns of such a word, writing.
+%% An IR's nouns of such a word, writing: a head's, and since 1.169.0 a
+%% noun's before a noun (`A unique dining experience.' n(dining), `An
+%% inhibiting discipline.', which no English was written for).
 ty_ir_ingn(L, IR, Ns) :-
-    findall(N, ( ty_ir_np_head(IR, N), ty_chance_noun(L, N) ), Ns0), sort(Ns0, Ns), Ns \== [].
+    findall(N, ( ( ty_ir_np_head(IR, N) ; ty_ir_nmod(IR, N) ), ty_chance_noun(L, N) ), Ns0), sort(Ns0, Ns), Ns \== [].
+
+ty_ir_nmod(T, N) :-
+    compound(T),
+    (   T = n(N0), atom(N0) -> N = N0
+    ;   T =.. [_|As], member(A, As), ty_ir_nmod(A, N)
+    ).
 
 ty_chance_noun(L, N) :-
     (   '$ty_ger_made'(L), typology_ing_noun(L, N) -> true
@@ -3019,6 +3037,9 @@ ty_ir_denies(L, T) :-
 %% thirteenth: where the words read nothing else and an adjective's word
 %% stands right before a name's token, a name may have adjectives before it
 %% (ty_name_words//3), and the reading is kept only where it says one.
+%% Where the words read nothing so, they are read with the capital words
+%% in small letters too (since 1.169.0, ty_surface_small/3: `An extensive
+%% Roman settlement in northwest England.').
 ty_adjname_chance(L, Ws) :-
     append(_, [A, N|_], Ws), atom(A), atom(N),
     ty_name_token(L, N), ty_word_class(L, adjective, A), !.
@@ -3964,8 +3985,10 @@ ty_surface_kept([FirstA|Rest1], [First|Rest]) :-
 %% nor one a name's row has, but after an article and before a noun's or
 %% an adjective's word that is no verb's, where no name stands (`The
 %% Julian calendar.'; `The John sleeps.' and `The Princess was gorgeously
-%% dressed.' stay none). A third chance, so it reads nothing that read
-%% before, and costs a text that reads nothing.
+%% dressed.' stay none). Since 1.169.0 also after an adjective's word
+%% (`An extensive Roman settlement.', `A stiff-necked old Boston
+%% brahmin.'). A third chance, so it reads nothing that read before, and
+%% costs a text that reads nothing.
 ty_surface_small(L, [First|Rest0], [First|Rest]) :-
     ty_small_words(Rest0, First, L, Rest).
 
@@ -3978,7 +4001,10 @@ ty_small_word(L, Prev, W0, Next, W) :-
     (   atom(W0), sub_atom(W0, 0, 1, _, C), char_type(C, upper),
         sub_atom(W0, 1, _, 0, T), T \== '', \+ ( sub_atom(T, _, 1, _, C2), char_type(C2, upper) ),
         (   \+ ty_name(L, _, W0, _, _) -> true
-        ;   atom(Prev), once(ty_article(L, _, _, _, Prev)),
+        ;   atom(Prev),
+            (   once(ty_article(L, _, _, _, Prev)) -> true
+            ;   downcase_atom(Prev, PrevL), ty_word_class(L, adjective, PrevL)
+            ),
             Next = [N1|_], atom(N1), \+ ty_word_class(L, verb, N1),
             ( ty_word_class(L, noun, N1) -> true ; ty_word_class(L, adjective, N1) )
         ),
@@ -4007,7 +4033,11 @@ ty_read_bases(L, Surface, Topics, Mood, IR0, C) :-
     b_setval('$ty_words', Bases),
     b_setval('$ty_rel_open', f([])),
     ty_poss_flag(L, Bases),
-    ty_coord_flag(L, Bases),
+    %% ty_coord_flag/2 written in place (since 1.169.0; the writer's check
+    %% calls it still), as ty_cmp_flag's body is below: two calls less a
+    %% read.
+    findall(CfK, ( '$ty_conjw'(L, CfK, CfW), memberchk(CfW, Bases) ), CfKs),
+    b_setval('$ty_coord', f(CfKs)),
     %% ty_name_flag/2 and ty_qp_flag/2 written in place (since 1.167.0):
     %% two calls less a read pay for the command first's article test
     %% (ty_mood_read/6).
@@ -4017,7 +4047,16 @@ ty_read_bases(L, Surface, Topics, Mood, IR0, C) :-
     b_setval('$ty_qp', f(QfF)),
     ty_subord_flag(L, Bases),
     ty_adp_flag(L, Bases),
-    ty_cmp_flag(L, Bases),
+    %% A TEXT'S COMPARATIVES OF ONE WORD: '$ty_cmp' on where the language
+    %% has the row and a word of the text is one; a word with an
+    %% adposition's right after it then counts as an adjective's for
+    %% '$ty_ap' (ty_cmp_text_word/2: `taller than Mary').
+    (   '$ty_cmp_made'(L), ty_cmp_in_text(L, Bases),
+        member(CmW, Bases), atom(CmW), ty_cmp_maybe(L, CmW),
+        once(ty_cmp_word(L, _, _, CmW))
+    ->  b_setval('$ty_cmp', on)
+    ;   b_setval('$ty_cmp', off)
+    ),
     ty_ap_flag(L, Bases),
     ty_av_flag(L, Bases),
     ty_parse_reset(L),
@@ -12181,6 +12220,14 @@ ty_cased(L) :- '$ty_cased'(L).
 %% and the adverb read inside a verb's words (`$ty_vadv', ty_vg_adverb/10)
 %% of every language: asked first whether the language has the row, the
 %% reset cost twice the inferences.
+%% The words that deny a comparative alone (since 1.169.0,
+%% ty_adjective_list(L, comparative_denial, Words)): '$ty_avn'/2, and a
+%% grading word's table too ('$ty_avw'/2) for the flag. A clause of its
+%% own: in ty_feats_make/1 the clause passed a page.
+ty_feats_avn(L) :-
+    forall(( ty_adjective_list(L, comparative_denial, NWs), member(NW, NWs), atom(NW) ),
+           ( assertz('$ty_avn'(NW, L)), ( '$ty_avw'(NW, L) -> true ; assertz('$ty_avw'(NW, L)) ) )).
+
 ty_parse_reset(L) :-
     b_setval('$ty_vadv', none),
     (   '$ty_cased'(L)
@@ -12204,7 +12251,7 @@ ty_feats_make(L) :-
     forall(( member(CjK, [and, or, but, rather, nor, either]), ty_conjunction_first(L, CjK, CjW), atom(CjW),
              \+ '$ty_conjw'(L, CjK, CjW) ),
            assertz('$ty_conjw'(L, CjK, CjW))),
-    retractall('$ty_apc'(L, _)), retractall('$ty_avp'(L, _)), retractall('$ty_avw'(_, L)),
+    retractall('$ty_apc'(L, _)), retractall('$ty_avp'(L, _)), retractall('$ty_avw'(_, L)), retractall('$ty_avn'(_, L)),
     retractall('$ty_apn'(L, _)), retractall('$ty_aend'(L, _)),
     ( ty_adjective_phrase_noun(L, ApN) -> assertz('$ty_apn'(L, ApN)) ; true ),
     forall(( ty_adjective_ending(L, _, _, _, _, AEnd), AEnd \== '', \+ '$ty_aend'(L, AEnd) ), assertz('$ty_aend'(L, AEnd))),
@@ -12212,7 +12259,8 @@ ty_feats_make(L) :-
     ->  assertz('$ty_avp'(L, AvP)),
         forall(( ty_adverb(L, _, AvW), atom(AvW), ty_av_word_ok(L, AvW), \+ '$ty_avw'(AvW, L) ),
                assertz('$ty_avw'(AvW, L))),
-        forall(( '$ty_avlast'(L, AgWs), member(AgW, AgWs), \+ '$ty_avw'(AgW, L) ), assertz('$ty_avw'(AgW, L)))
+        forall(( '$ty_avlast'(L, AgWs), member(AgW, AgWs), \+ '$ty_avw'(AgW, L) ), assertz('$ty_avw'(AgW, L))),
+        ty_feats_avn(L)
     ;   true
     ),
     ( ty_adjective_complement(L, ApP) -> assertz('$ty_apc'(L, ApP)) ; true ),
@@ -12407,6 +12455,7 @@ ty_feats_cmdart(L) :-
 :- dynamic('$ty_apn'/2).
 :- dynamic('$ty_aend'/2).
 :- dynamic('$ty_avw'/2).
+:- dynamic('$ty_avn'/2).
 :- dynamic('$ty_lexw'/2).
 :- dynamic('$ty_lexw_read'/1).
 :- dynamic('$ty_art_words'/4).
@@ -13332,18 +13381,6 @@ ty_cmp_groups([C|Cs], Prev, N0, N) :-
     ;   ty_cmp_groups(Cs, cons, N0, N)
     ).
 
-%% A TEXT'S COMPARATIVES OF ONE WORD: '$ty_cmp' on where the language has
-%% the row and a word of the text is one; a word with an adposition's
-%% right after it then counts as an adjective's for '$ty_ap'
-%% (ty_cmp_text_word/2: `taller than Mary').
-ty_cmp_flag(L, Bases) :-
-    (   '$ty_cmp_made'(L), ty_cmp_in_text(L, Bases),
-        member(W, Bases), atom(W), ty_cmp_maybe(L, W),
-        once(ty_cmp_word(L, _, _, W))
-    ->  b_setval('$ty_cmp', on)
-    ;   b_setval('$ty_cmp', off)
-    ).
-
 ty_cmp_keys_make(L) :-
     forall('$ty_cmp_end'(CT, L), ( atom_concat(CT, ' ', CK), assertz('$ty_cmp_key'(L, CK)) )),
     forall('$ty_cmp_irr'(CW, L), ( atomic_list_concat([' ', CW, ' '], CK), assertz('$ty_cmp_key'(L, CK)) )).
@@ -13393,6 +13430,16 @@ ty_av_item(before, L, M, A, R, As, End, D, S0, S) :-
         atom(A), '$ty_avpw'(A, L), ty_adverb(L, M, W)
     ).
 ty_av_item(before, L, M, A, R, As, End, D) --> ty_av_word(L, M), ty_av_inner(L, A, R, As, End, D), { ty_av_grade_ok(L, M, A, End) }.
+%% A COMPARATIVE DENIED (since 1.169.0): a word of the template's
+%% ty_adjective_list(L, comparative_denial, Words) ('$ty_avn'/2, made at
+%% load, and a word of '$ty_avw'/2 for the flag) grades a comparative alone,
+%% its meaning its word: `He was no heavier than a child.' adj([ap(adv(no,
+%% adv(more, heavy)), pp(than, np(child, sg, indef, [])))]), `He is no
+%% better today.', `a no less skillful composer'.
+ty_av_item(before, L, M, A, R, As, End, D) -->
+    [M], { atom(M), '$ty_avn'(M, L) },
+    ty_av_inner(L, A, R, As, End, D),
+    { ty_cmp_item(L, A) }.
 ty_av_item(after, L, M, A, R, As, End, D) --> ty_av_adj(L, A, R, As, End, D), ty_av_word(L, M).
 %% AN ADVERB THAT GRADES AFTER ITS ADJECTIVE (since 1.164.0), in a language
 %% whose grading adverb stands before it: one of the template's
