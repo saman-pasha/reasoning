@@ -135,6 +135,7 @@ main :-
     ones_at_level2,
     someone_at_level2,
     everyone_at_level2,
+    the_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1560,6 +1561,21 @@ everyone_at_level2 :-
     must('such before a mass noun', C4, 'past(aback(take(such(inhospitality), he))).\n'),
     logic_translate(cocolog, english, C4, E4),
     must('and back', E4, 'Such inhospitality took him aback.').
+
+%% 106. THE SMARTEST, AMONG, NO (1.175.0). The article's mark before a
+%% superlative is looked through (`She is the smartest.' smartest(she));
+%% a copula after an adposition phrase is that phrase's predicate of its
+%% subject; `No,' first is the fact intj(no).
+the_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'She is the smartest.', C1),
+    must('the superlative looked through', C1, 'smartest(she).\n'),
+    logic_translate(english, cocolog, 'Among her many admirable qualities are generosity and graciousness.', C2),
+    must('among her qualities', C2, 'among(generosity, of(pl(many(admirable(quality))), she)).\namong(graciousness, of(pl(many(admirable(quality))), she)).\n'),
+    logic_translate(english, cocolog, 'No, you are wrong.', C3),
+    must('no with a comma', C3, 'intj(no).\nwrong(you).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'No, you are wrong.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

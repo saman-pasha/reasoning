@@ -1017,3 +1017,13 @@ This house on the hill is old.	old(this(on(house, the(hill)))).
 He said that the plan was a good idea.	past(say(he, that(past(good_idea(the(plan)))))).
 He was a charter member of the club.	past(charter_member(he, the(club))).
 He read a book every night.	book(a(book)). past(at_time(is_read(he, a(book)), X)) :- night(X).
+She is the smartest.	smartest(she).
+The tower is the tallest in the city.	in(most(tall(the(tower))), the(city)).
+He is the most honest.	most_honest(he).
+Among his gifts is his kindness.	among(of(kindness, he), of(pl(gift), he)).
+Among her qualities are patience and grace.	among(patience, of(pl(quality), she)). among(grace, of(pl(quality), she)).
+No, you are wrong.	intj(no). wrong(you).
+Stateless persons.	person(a(pl(stateless(person)))). stateless(a(pl(stateless(person)))).
+He walked to school every morning.	past(at_time(to(walk(he), school), X)) :- morning(X).
+He went to bed every night.	past(at_time(to(go(he), bed), X)) :- night(X).
+The rain may still come.	may(still(come(the(rain)))).

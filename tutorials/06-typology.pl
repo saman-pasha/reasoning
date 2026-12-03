@@ -231,7 +231,8 @@ main :-
                though_and_names,
                particles_and_ones,
                of_kinds,
-               leads_and_times ]),
+               leads_and_times,
+               the_and_among ]),
            once(Section)),
     format("~ndone~n", []).
 
@@ -2418,6 +2419,30 @@ leads_and_times :-
     must('the object and the time', O3-J3, np(book, sg, def, [])-[time(np(night, sg, every, []))]),
     typology_write(english, IR3, W3),
     must('and written', W3, 'He read the book every night.').
+
+%% 139. SHE IS THE SMARTEST (1.175.0). The article before a comparative or
+%% a superlative in a copula's predicate is a mark on it, the(adv(M, A)),
+%% so `She is smartest.' and `She is the smartest.' are each written back
+%% as they were; a copula after an adposition phrase is read with its
+%% subject first (`Among his gifts is his capacity for true altruism.');
+%% `persons' is a second plural of person, written `people'.
+the_and_among :-
+    typology_load(english),
+    once(typology_read(english, 'She is the smartest.', IR1)),
+    IR1 = copula(_, _, _, adj([A1])),
+    must('the article before a superlative', A1, the(adv(most, smart))),
+    typology_write(english, IR1, W1),
+    must('and written', W1, 'She is the smartest.'),
+    once(typology_read(english, 'Among his gifts is his capacity for true altruism.', IR2)),
+    IR2 = copula(_, _, _, P2),
+    P2 = pp(Prep2, _),
+    must('the phrase is the predicate', Prep2, among),
+    typology_write(english, IR2, W2),
+    must('written with its subject first', W2, 'His capacity for true altruism is among his gifts.'),
+    once(typology_read(english, 'Stateless persons.', IR3)),
+    must('persons is person', IR3, phrase(np(person, pl, indef, [stateless]))),
+    typology_write(english, IR3, W3),
+    must('written with person\'s plural', W3, 'Stateless people.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

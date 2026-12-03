@@ -1706,7 +1706,18 @@ lg_adjuncted(Js, [A|As], [B|Bs]) :- foldl(lg_wrap_adjunct, Js, A, B), lg_adjunct
 
 lg_wrap_adjunct(J, A, modified(J, A)).
 
-lg_atoms_(copula(_, _, _, _), T, adj(As), Atoms) :- !,
+%% The definite article's mark before a copula's comparative or
+%% superlative (since 1.175.0, the(adv(M, A)), ap(the(adv(M, A)), PP)) is
+%% looked through: `She is the smartest.' smartest(she), as `She is
+%% smartest.'.
+lg_the_cmp(X, Y) :-
+    (   nonvar(X), X = the(A), nonvar(A), A = adv(_, _) -> Y = A
+    ;   nonvar(X), X = ap(T, P), nonvar(T), T = the(A), nonvar(A), A = adv(_, _) -> Y = ap(A, P)
+    ;   Y = X
+    ).
+
+lg_atoms_(copula(_, _, _, _), T, adj(As0), Atoms) :- !,
+    maplist(lg_the_cmp, As0, As),
     lg_ap_split(As, Ps, Aps),
     lg_adjectives(Ps, Ms),
     lg_preds_of(Ms, T, Atoms0),

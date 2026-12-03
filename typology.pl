@@ -2531,11 +2531,7 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_time_read(L, Text, Written, Lowered, Topics, Mood, IR1),
         b_setval('$ty_time', off), b_setval('$ty_meas', off), b_setval('$ty_ger', off)
     *-> true
-    ;   ty_massa_ahead(L, Lowered),
-        b_setval('$ty_massa_go', on),
-        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
-        b_setval('$ty_massa_go', off),
-        \+ ty_massa_stray(L, IR1)
+    ;   ty_massa_read(L, Text, Written, Lowered, Topics, Mood, IR1)
     *-> true
     ;   ty_ingn_chance(L, Lowered, Ns),
         ty_ingn_rows(L, Ns, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
@@ -2544,6 +2540,10 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_float_chance(L, Lowered, I, K, Moved),
         ty_read_words(L, Text, Moved, Moved, Topics, Mood, IR1),
         ty_float_fits(L, Lowered, I, K, IR1)
+    *-> true
+    ;   ty_pinv_chance(L, Lowered, PMoved, PPrep),
+        ty_read_words(L, Text, PMoved, PMoved, Topics, Mood, IR1),
+        ty_pinv_fits(IR1, PPrep)
     *-> true
     ;   ty_wnn_chance(L, Lowered, Ns),
         ty_ingn_rows(L, Ns, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
@@ -2916,6 +2916,22 @@ ty_float_chance(L, Ws, I, K, Moved) :-
     ->  ( append([W|Of], [O|Rest1], Moved) ; Moved = [W|Rest] )
     ;   Moved = [W|Rest]
     ).
+
+%% A COPULA AFTER AN ADPOSITION PHRASE (since 1.175.0): a text whose first
+%% word is an adposition's of one word, and a copula's word of one word
+%% later, with words before it and after it, is read with the words after
+%% the copula first, then the copula, then the phrase, and the reading is
+%% kept only where it is a copula whose predicate is that adposition's
+%% phrase: `Among his gifts is his capacity for true altruism.'
+%% copula(present, pos, np_pp(...capacity...), pp(among, ...)), written in
+%% that order (`His capacity for true altruism is among his gifts.').
+ty_pinv_chance(L, [P|Ws], Moved, Prep) :-
+    atom(P), ty_adposition(L, Prep, [P]),
+    append(Before, [C|After], Ws), Before = [_|_], After = [_|_],
+    atom(C), once(ty_copula(L, _, _, _, _, [C])), !,
+    append(After, [C, P|Before], Moved).
+
+ty_pinv_fits(IR, Prep) :- nonvar(IR), IR = copula(_, pos, _, X), nonvar(X), X = pp(Prep, _).
 
 ty_float_fits(L, Ws, I, K, IR) :-
     Ws = [P|_], atom(P), ty_pronoun(L, s, [P], Fs),
@@ -4475,6 +4491,24 @@ ty_nn_passes(L, Bases, Goal) :-
 %% written so only where the IR holds such a noun (ty_ir_massa/2): in the
 %% first chance it took `smoking' and `French', which the gerund's chance
 %% and the capitals' read.
+%% The chance's reads (ty_read_one/6's): the words, then with the time's
+%% flag too where they read nothing without it and the time's chance
+%% holds (since 1.175.0: `He walked to school every morning.', `school'
+%% an adjective's word too).
+ty_massa_read(L, Text, Written, Lowered, Topics, Mood, IR) :-
+    ty_massa_ahead(L, Lowered),
+    (   b_setval('$ty_massa_go', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR),
+        b_setval('$ty_massa_go', off),
+        \+ ty_massa_stray(L, IR)
+    *-> true
+    ;   ty_time_chance(L, Lowered),
+        b_setval('$ty_massa_go', on), b_setval('$ty_time', on),
+        ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR),
+        b_setval('$ty_massa_go', off), b_setval('$ty_time', off),
+        \+ ty_massa_stray(L, IR)
+    ).
+
 ty_massa_ahead(L, Bases) :-
     append(_, [W|Rest], Bases), atom(W),
     ty_word_class(L, adjective, W), once(ty_noun(L, _, _, _, W, _)),
@@ -5435,11 +5469,18 @@ ty_text(L, Mood, Tokens, Text) :-
 
 %% The tokens with their capitals (ty_capital/3), but a word that begins a
 %% tense's words before the next of them stays small (since 1.162.0: `The
-%% book may be lost.', where `may' is the month's `May' in `in May').
+%% book may be lost.', where `may' is the month's `May' in `in May'), and
+%% since 1.175.0 with an adverb's word between (`The rain may still
+%% come.', written `May' through 1.174.0).
 ty_capital_words([], _, []).
 ty_capital_words([W|Ws], L, [C|Cs]) :-
-    (   atom(W), ty_capital(L, W, C0), \+ ( Ws = [N|_], ty_tense_next(L, W, N) ) -> C = C0 ; C = W ),
+    (   atom(W), ty_capital(L, W, C0), \+ ty_tense_ahead(L, W, Ws) -> C = C0 ; C = W ),
     ty_capital_words(Ws, L, Cs).
+
+ty_tense_ahead(L, W, [N|Ns]) :-
+    (   ty_tense_next(L, W, N) -> true
+    ;   atom(N), ty_word_class(L, adverb, N), Ns = [N2|_], ty_tense_next(L, W, N2)
+    ).
 
 ty_tense_next(L, W, N) :-
     atom(N), \+ '$ty_pron_word'(L, W),
@@ -8807,9 +8848,14 @@ ty_meas_item(L, M, NP) -->
 
 %% An infinitive of purpose or after a noun is more than a verb that is a
 %% noun too: `He went to work.' is no going in order to work (the
-%% adposition phrase, `to work', is the reading).
+%% adposition phrase, `to work', is the reading). Nor one whose object is
+%% a time phrase of every or each (since 1.175.0, ty_time_pred/2), which
+%% the time's chance reads as a time, or that has no object and time
+%% adjuncts alone: `He walked to school every morning.' is pp(to,
+%% school) and the time, never the infinitive of `school'.
 ty_inf_not_noun(L, V, O, Js) :-
-    \+ ( O == none, Js == [], once(ty_noun(L, V, _, _, _, _)) ).
+    \+ ( O == none, \+ ( member(J, Js), \+ ( nonvar(J), J = time(_) ) ), once(ty_noun(L, V, _, _, _, _)) ),
+    \+ ( Js == [], ty_time_pred(O, L), once(ty_noun(L, V, _, _, _, _)) ).
 
 %% A PARTICLE AS AN ADVERB OR AN ADPOSITION (since 1.130.0): a particle's
 %% word that is a closed word of the language and has an adverb's row
@@ -10408,6 +10454,28 @@ ty_predicate_in(L, adj(As), Rows) -->
     { As = [_|_], b_setval('$ty_inpred', yes) },
     (   { ty_and(L, _) } -> ty_pred_adjs(L, As, Rows) ; ty_adjs(L, As, Rows) ),
     { b_setval('$ty_inpred', no) }.
+%% THE DEFINITE ARTICLE BEFORE A COMPARATIVE OR A SUPERLATIVE (since
+%% 1.175.0), the(adv(M, A)), M a ty_comparative/4 row's adverb, alone or
+%% with an adposition phrase, ap(the(adv(M, A)), PP): `She is the
+%% smartest.' copula(present, pos, pron(3, sg, f), adj([the(adv(most,
+%% smart))])), `The Eurasian landmass is the largest in the world.';
+%% written with the article (`She is smartest.' stays adv(most, smart)).
+%% Read where the text has a comparative's word or a graded adjective
+%% ('$ty_cmp', '$ty_av'); level 2 looks through the mark.
+ty_predicate_in(L, adj([X]), Rows) -->
+    { '$ty_cmp_made'(L), ( nb_current('$ty_cmp', on) -> true ; nb_current('$ty_av', on) ),
+      ( var(X) -> true ; ty_the_cmp(X, X1) ) },
+    [D], { once(ty_article(L, def, _, _, D)) },
+    ty_predicate_in(L, adj([X1]), Rows),
+    { ty_the_cmp(X, X1), ty_the_cmp_ok(L, X1) }.
+
+%% The mark and the item under it.
+ty_the_cmp(the(A), A) :- nonvar(A), A = adv(_, _), !.
+ty_the_cmp(ap(the(A), P), ap(A, P)) :- nonvar(A), A = adv(_, _), !.
+
+ty_the_cmp_ok(L, X) :-
+    ( X = ap(A, _) -> true ; A = X ),
+    A = adv(M, B), atom(M), atom(B), once(ty_comparative(L, M, _, _)).
 
 %% THE PREDICATE'S ADJECTIVES joined (ty_and/2): the last after the
 %% language's `and', each before it after a comma (`The dog is small and
@@ -11156,14 +11224,14 @@ ty_part_base(L, W, W0) :-
 %% at once, but its every other answer walked the rows -- 2.6 milliseconds
 %% for all the rows of Spanish `ve' with 76 000 rows loaded (1.40.0; 1.8 ms
 %% with 57 000 through 1.39.0), the reader's greatest cost -- and a miss
-%% walked them too.
+%% walked them too. Since 1.175.0 one test, the words ground: a reading
+%% whose last word is given and some other not asks the table as any other
+%% reading does (ty_last_given/1 and ground/1 at each lookup cost each
+%% language's bench 160 000 to 230 000 inferences).
 ty_verb_row(L, V, T, N, P, Words) :-
-    (   ty_last_given(Words)
-    ->  (   ground(Words), '$ty_vfirst_made'(L)
-        ->  atomic_list_concat(Words, ' ', Key),
-            '$ty_vrow'(Key, L, V, T1, N1, P1)
-        ;   ty_verb(L, V, T1, N1, P1, Words)
-        ),
+    (   ground(Words), '$ty_vfirst_made'(L), is_list(Words)
+    ->  atomic_list_concat(Words, ' ', Key),
+        '$ty_vrow'(Key, L, V, T1, N1, P1),
         T1 = T, N1 = N, P1 = P
     ;   ty_verb(L, V, T, N, P, Words)
     ).
@@ -12757,6 +12825,7 @@ ty_feats_make(L) :-
     ( once(ty_tense_form(L, imperative, _, _, _)) -> assertz('$ty_commands'(L)) ; true ),
     ty_feats_cmdart(L),
     ( once(ty_case(L, _, _)) -> assertz('$ty_cased'(L)) ; true ),
+    ty_feats_links(L),
     ( once(ty_adjective_ending(L, _, _, _, _, _)) -> assertz('$ty_declines'(L)) ; true ),
     ( once(ty_negative_article(L, _, _, _, _)) -> assertz('$ty_kein_lang'(L)) ; true ),
     (   '$ty_cased'(L) -> assertz('$ty_artk'(L))
@@ -12876,6 +12945,9 @@ ty_feats_lists(L) :-
     retractall('$ty_defadj'(L, _)), retractall('$ty_avlast'(L, _)), retractall('$ty_whadj'(_, L, _)),
     retractall('$ty_qnoun'(_, L)),
     ( ty_noun_list(L, quantity, QBs), is_list(QBs) -> forall(member(QB, QBs), assertz('$ty_qnoun'(QB, L))) ; true ),
+    forall(retract((ty_noun_form(L, _, _, _, pl, _) :- '$ty_pl2_noun'(L, _, _, _))), true),
+    forall(( ty_noun_list(L, second_plural, P2s), is_list(P2s), member(P2N-P2W, P2s) ),
+           assertz((ty_noun_form(L, P2N, P2G2, P2A2, pl, P2W) :- '$ty_pl2_noun'(L, P2N, P2G2, P2A2)))),
     retractall('$ty_avpw'(_, L)), retractall('$ty_avlw'(_, L)),
     (   ty_adjective_list(L, predicate, PlBs), is_list(PlBs)
     ->  forall(member(PlW, PlBs), ( assertz('$ty_avpw'(PlW, L)), assertz('$ty_avlw'(PlW, L)) )),
@@ -12912,6 +12984,14 @@ ty_feats_cmdart(L) :-
     ).
 
 :- dynamic('$ty_cased'/1).
+:- dynamic(ty_linked_word/7).
+
+%% A link of a kind no ty_linked/5 row names is none (since 1.175.0, the
+%% comment before ty_linked_word/7): a clause of its own a kind.
+ty_feats_links(L) :-
+    forall(retract((ty_linked_word(L, _, _, yes, W, W, G) :- !, call(G))), true),
+    forall(( member(C1, [a, n]), member(C2, [a, r, g, h]), \+ ty_linked(L, C1, C2, _, _) ),
+           asserta((ty_linked_word(L, C1, C2, yes, W2, W2, G2) :- !, call(G2)))).
 :- dynamic('$ty_declines'/1).
 :- dynamic('$ty_kein_lang'/1).
 %% An article looked up by its case or as a negative one (since 1.166.0):
@@ -13328,6 +13408,14 @@ ty_both_forms(L, W) :-
     forall(member(C, RCls), asserta(C)).
 ty_noun_form(L, M, G, A, sg, W) :- ty_noun(L, M, G, A, W, _).
 ty_noun_form(L, M, G, A, pl, W) :- ty_noun(L, M, G, A, _, W).
+%% A SECOND PLURAL (since 1.175.0), the template's ty_noun_list(L,
+%% second_plural, [Noun-Word, ...]): a clause of its own a row, its head
+%% the language, the noun and the word, made at load (ty_feats_lists/1),
+%% read alone, the noun's own plural written (`Stateless persons.' is
+%% np(person, pl, indef, [stateless]), written `Stateless people.'). One
+%% clause for every row, tried at each plural's lookup, cost the English
+%% bench 63 072 inferences.
+'$ty_pl2_noun'(L, M, G, A) :- ty_noun(L, M, G, A, _, _).
 
 %% The article: reading, the word's own; writing, the words of the
 %% definiteness the IR asks, of the phrase's case where the language has
@@ -14110,6 +14198,12 @@ ty_declined(L, Det, _, D0) :-
 %% word of class C2 follows it. Lookup finds W0; reading it runs after W0 is
 %% taken back from W, writing before W is made from it.
 ty_linked_word(_, _, _, no, W, W, Lookup) :- !, call(Lookup).
+%% A link of a kind no ty_linked/5 row names (since 1.175.0) is none, by a
+%% clause of its own a language and a kind, made at load (ty_feats_make/1),
+%% so a language with rows pays nothing: English has rows of a noun before
+%% the possessed alone, and each adjective asked the rows, a findall and a
+%% sort (each language's bench 190 000 to 380 000 inferences, Persian's
+%% none).
 ty_linked_word(L, C1, C2, yes, W0, W, Lookup) :-
     (   nonvar(W)
     ->  ty_unlinked(L, C1, C2, W, W0), call(Lookup), ty_link_form(L, C1, C2, W0, W1), W1 == W

@@ -1254,6 +1254,11 @@ ty_measure_adverb(english, [ago, ahead, apart, away, earlier, later]).
 ty_interjection(english, oh, oh).
 ty_interjection(english, ah, ah).
 ty_interjection(english, alas, alas).
+%% `no' with a comma after it (since 1.175.0: `No, you are wrong.'); `No
+%% dog barks.' has no comma. `yes' is no row: `Yes,' before a positive
+%% clause is an answer already, and a row would read it before a negative
+%% one, which the answers refuse.
+ty_interjection(english, no, no).
 %% The nouns of distance and of time, beside the time list, a noun phrase of
 %% which may stand before one (since 1.159.0).
 ty_noun_list(english, measure, [age, block, eon, foot, inch, kilometer, kilometre, length, meter, metre, mile, pace, step, while, yard]).
@@ -1268,6 +1273,9 @@ ty_noun_list(english, quantity, [handful, number, lot, couple, majority, minorit
 %% (since 1.172.0: `Trade in an old car for a new one.'): the WordNet
 %% noun's chance reads it as a noun of its own word.
 ty_noun_list(english, pro_form, [one]).
+%% A second plural of a noun, read alone (since 1.175.0): `Stateless
+%% persons.' is person's plural, written `people'.
+ty_noun_list(english, second_plural, [person-persons]).
 ty_adverb(english, quickly, quickly).
 ty_adverb(english, slowly, slowly).
 ty_adverb(english, today, today).
