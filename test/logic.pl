@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -265,11 +265,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 931),
-    ( R >= 920 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 920 right', VR, ok),
-    ( K >= 917 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 917 kept', VK, ok).
+    check('the second measure: its sentences', N, 941),
+    ( R >= 930 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 930 right', VR, ok),
+    ( K >= 927 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 927 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -749,7 +749,9 @@ noun_adpositions :-
     check('a query of what the old house is on', Ys5, [the(hill)]),
     once(typology_read(english, 'Every man with a hat sleeps.', IR6)),
     logic_why(IR6, W6),
-    check('every with an adposition phrase has no form yet', W6, determiner(every)).
+    %% 1.172.0: every before an adposition phrase is an entity of `every',
+    %% so the reason is the subject's adposition phrase now.
+    check('every with an adposition phrase has no form yet', W6, adposition(every)).
 
 %% 1.84.0: THE OTHER PREPOSITIONS are predicates of two as in/2 is: round
 %% the atom (an adjunct), between a copula's subject and its noun phrase,
@@ -1530,6 +1532,38 @@ none_at_level2 :-
              check(Label, E, Back1) )),
     ( logic_translate(english, cocolog, 'A lesser-known but no less skillful composer.', C1) -> true ; C1 = none ),
     check('no less round a term', C1, 'composer(a(\'lesser-known\'(no(less(skillful(composer)))))).\n\'lesser-known\'(a(\'lesser-known\'(no(less(skillful(composer)))))).\nis_not(less_skillful(a(\'lesser-known\'(no(less(skillful(composer))))))).\n').
+
+%% 1.172.0: a particle verb of a command verb, a technical one, all of a
+%% pronoun, a name alone, a denied existence in a tense, a passive's
+%% second participle, an infinitive's object with a relative clause, an
+%% indefinite noun phrase joined by `or'.
+ones_at_level2 :-
+    section('crank up, a technical one, they all left, the Catholic Church, there was no change in, impaled and left, the trains that carried, an accident or fortuity'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'Crank up the engine.'-'imperative(crank_up(you, the(engine))).\n'-same,
+               'The carpet rolled out.'-'past(roll_out(the(carpet))).\n'-same,
+               'The argument was essentially a technical one.'-'past(essentially(technical(the(argument)))).\n'-'The argument was essentially technical.',
+               'Trade in an old car for a new one.'-'car(a(old(car))).\nold(a(old(car))).\none(a(new(one))).\nnew(a(new(one))).\nimperative(for(trade_in(you, a(old(car))), a(new(one)))).\n'-same,
+               'They all left.'-'past(leave(all(they))).\n'-'All of them left.',
+               'We will all be dead.'-'future(dead(all(we))).\n'-'All of us will be dead.',
+               'The Catholic Church.'-'exist(the_catholic_church).\n'-'The Catholic Church exists.',
+               'There was no change in the mountains.'-'is_not(past(exist(A))) :-\n    change(A),\n    in(A, the(pl(mountain))).\n'-'A change did not exist if it is in the mountains.',
+               'The enemies were impaled and left to die.'-'past(impale(someone, the(pl(enemy)))).\npast(to(leave(someone, the(pl(enemy))), die)).\n'-'Someone impaled the enemies. Someone left the enemies to die.',
+               'They planned to derail the trains that carried atomic waste.'-'past(carry(the(pl(train)), atomic(waste))).\npast(plan(they, to(derail(they, the(pl(train)))))).\n'-'The trains carried atomic waste. They planned to derail the trains.',
+               'It was due to an accident or fortuity.'-'past(to(due(it), or(a(accident), a(fortuity)))).\n'-'It was due to an accident or a fortuity.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(english, cocolog, 'The enemies were impaled and died.', C1) -> true ; C1 = none ),
+    check('an intransitive second verb stays the subject\'s', C1, 'past(impale(someone, the(pl(enemy)))).\npast(die(the(pl(enemy)))).\n'),
+    ( logic_translate(english, cocolog, 'Predigested foods are a boon for those who are ill or have impaired digestion.', C2) -> true ; C2 = none ),
+    check('a generic subject is no subject to share', C2, none),
+    ( logic_translate(english, cocolog, 'He examined all sides of the crystal.', C3) -> true ; C3 = none ),
+    check('every before a possessed object', C3, 'past(examine(he, A)) :-\n    side(A),\n    of(A, the(crystal)).\n').
 
 %% 1.170.0: `, though', for + a noun phrase + an infinitive, `to be' and
 %% an indefinite noun phrase with adjectives, a name before a noun, a noun

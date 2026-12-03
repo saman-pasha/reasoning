@@ -589,6 +589,31 @@ lg_refl_inner(sub(_, _, _)).
 %% unsaid (since 1.99.0: `Was transferred up to headquarters.'), each of
 %% which would be someone.
 lg_active(X, X) :- var(X), !.
+%% CLAUSES JOINED WITH ONE SUBJECT (since 1.172.0): the second clause takes
+%% the first's subject before either is made active, so a passive second
+%% clause has its patient (`Common law originated in the unwritten laws of
+%% England and was later applied in the United States.' past(later(in(
+%% apply(someone, common(law)), the_united_states)))), and so has one of
+%% `or'. A generic subject (an indefinite plural) is no subject to share:
+%% the rule's variable would stand in one clause and its constant in the
+%% other (`Predigested foods are a boon for those who are ill or have
+%% impaired digestion.', whose IR joins the second clause to the first).
+%% After a passive, an active past of the same subject with no object is
+%% that passive's second participle, its auxiliary shared, where its verb
+%% is a transitive one (lexicon/vt.txt) or no intransitive one
+%% (lexicon/vi.txt): `The enemies were impaled and left to die.' says
+%% to(leave(someone, the(pl(enemy))), die), `The Bible should be
+%% demythologized and examined for its historical value.'; `died' stays
+%% the subject's.
+lg_active(C0, C) :-
+    compound(C0), C0 =.. [K, [C1, C20]], memberchk(K, [and, but, or]),
+    nonvar(C20), lg_subject(C20, S2), S2 == same,
+    nonvar(C1), lg_subject(C1, S1), S1 \== same,
+    \+ ( nonvar(S1), S1 = np(_, Num1, D1, _), D1 == indef, Num1 == pl ), !,
+    lg_shared_pass(C1, C20, C2),
+    lg_set_subject(C2, S1, C2a),
+    lg_active(C1, A1), lg_active(C2a, A2),
+    C =.. [K, [A1, A2]].
 %% A NOUN PHRASE'S EXISTENCE (since 1.111.0): `There is a dog in the
 %% garden.' in the present is the phrase alone, its individual's facts;
 %% in another tense or denied the clause of exist (`There was a salvo of
@@ -677,6 +702,17 @@ lg_active(such(NP0), np(N, Num, indef, [such|As])) :-
     maplist(lg_active, As0, As).
 lg_active(X, Y) :- compound(X), !, X =.. [F|As], maplist(lg_active, As, Bs), Y =.. [F|Bs].
 lg_active(X, X).
+
+%% A passive's second participle (lg_active/2 of clauses joined with one
+%% subject).
+lg_shared_pass(C1, C2, C) :-
+    (   ( C1 = clause(_, T1, _, _, _) ; C1 = clause(_, T1, _, _, _, _) ), nonvar(T1), T1 = pass(_),
+        ( C2 = clause(V, T2, P, S, O) -> Js = [] ; C2 = clause(V, T2, P, S, O, Js) ),
+        T2 == past, O == none, atom(V),
+        ( lg_lex(vt, V, _) -> true ; \+ lg_lex(vi, V, _) )
+    ->  C = clause(V, T1, P, S, none, Js)
+    ;   C = C2
+    ).
 
 %% The noun phrase whose head's determiner is no, with that head
 %% indefinite: before an adposition phrase or after a possessor too
@@ -854,11 +890,16 @@ lg_someone(thing, something).
 %% year(the(past(year)))), a bare noun its term (`Good taste.'
 %% taste(good(taste))), a possessed of(T, P) with an indefinite
 %% possessor's own facts after (`A severe case of flu.'); each item of a
-%% coordination its own (`Mines and traps.'). A name, a pronoun and a
-%% phrase of another determiner say nothing of a noun: none
-%% (phrase(Kind)).
+%% coordination its own (`Mines and traps.'). A pronoun and a phrase of
+%% another determiner say nothing of a noun: none (phrase(Kind)).
 lg_phrase(X, _) :- var(X), !, lg_no(phrase(X)).
 lg_phrase(and(Xs), Items) :- !, lg_phrases(Xs, Items).
+%% A NAME ALONE (since 1.172.0) says that what it names exists, as a
+%% denied phrase says its noun's existence: `The Catholic Church.' is
+%% exist(the_catholic_church), back into English `The Catholic Church
+%% exists.'
+lg_phrase(name(N), Items) :- !,
+    lg_statement(clause(exist, present, pos, name(N), none), Items).
 %% A GERUND ALONE (since 1.137.0) is its clause in the progressive, of
 %% someone: `Editing a prolix manuscript.' is progressive(edit(someone,
 %% a(prolix(manuscript)))), back into English `Someone is editing a
@@ -981,6 +1022,7 @@ lg_ored(C, C1, C2) :-
 
 %% An item that is an individual, no constant: constants joined by `or'
 %% are the constant or(T1, T2) (since 1.135.0: `Heckle hemp or flax.').
+lg_ored_ind(X) :- nonvar(X), X = np(_, _, D, _), D == indef, !.
 lg_ored_ind(X) :- \+ catch(lg_entity(or([X, X]), ent(const(_), [], const), _), _, fail).
 
 lg_ored_np(X) :- nonvar(X), functor(X, F, _), memberchk(F, [np, np_pp, name, of]).
@@ -1203,7 +1245,11 @@ lg_rule_objs(Atoms, Conds, Atoms1, Facts) :-
 lg_has_pron3(T) :- atom(T), !, memberchk(T, [he, she, it, they]).
 lg_has_pron3(T) :- compound(T), T =.. [_|As], member(A, As), lg_has_pron3(A), !.
 
-lg_denied_exist(Atoms) :- member(A, Atoms), nonvar(A), A = not(P), nonvar(P), P = pred(exist, _), !.
+%% A denied existence's atom, in a tense or not (since 1.172.0: `There was
+%% no change in the mountains.' not(at(past, ...)) has its rule too).
+lg_denied_exist(Atoms) :- member(A, Atoms), nonvar(A), A = not(P), nonvar(P), lg_tensed_exist(P), !.
+
+lg_tensed_exist(P) :- compound(P), ( P = pred(exist, _) -> true ; P = at(_, B) -> lg_tensed_exist(B) ).
 
 %% A rule whose conclusion is its only condition says nothing new; a rule
 %% with no condition is a fact of a variable (`Everything is mortal.').
@@ -1600,11 +1646,16 @@ lg_atoms_(copula(_, _, _, _), T, np(N, Num, some, As0), Atoms) :- !,
     lg_atoms_(copula(present, pos, none, none), T, np(N, Num, indef, As0), Atoms).
 lg_atoms_(copula(_, _, _, _), T, np(N, _, no, As), [not(pred(N, [T]))]) :- !,
     ( As == [] -> true ; lg_no(negation) ).
+%% `ONE' WITH ADJECTIVES AS A COPULA'S NOUN (since 1.172.0, the English
+%% template's pro_form noun) stands for a noun said before it, so only
+%% the adjectives are said: `The argument was essentially a technical
+%% one.' past(essentially(technical(the(argument)))).
 lg_atoms_(copula(_, _, _, _), T, np(N, _, D, As0), Atoms) :-
     memberchk(D, [indef, mass]), !,
     lg_np_aps(As0, As, XMs),
     lg_adjectives(As, Ms),
-    lg_preds_of([N|Ms], T, Atoms0),
+    ( N == one, Ms \== [] -> Ns = Ms ; Ns = [N|Ms] ),
+    lg_preds_of(Ns, T, Atoms0),
     append(Atoms0, XMs, Atoms).
 %% A NOUN OF RELATION (since 1.78.0): a copula's noun phrase with a
 %% possessor is a predicate of two, the noun's, of the subject and the
@@ -1758,10 +1809,16 @@ lg_atoms_(_, T, verb(V, none), [pred(V, [T])]) :- !.
 %% phrase in it is the term a(Shape) and no fact: the thing tried for
 %% need not be (`The company tried to project an altruistic image.' is
 %% past(try(the(company), to(project(the(company),
-%% a(altruistic(image)))))), and no image(...) fact).
-lg_atoms_(_, T, verb(V, Inf), [pred(V, [T, fun(to, [F])])]) :-
+%% a(altruistic(image)))))), and no image(...) fact). A CONSTANT'S
+%% RELATIVE CLAUSE IN IT (since 1.172.0) is said beside the verb's atom,
+%% as an object's is ('$lg_inf_rel' on: `They planned to derail the trains
+%% that carried atomic waste.' past(carry(the(pl(train)), atomic(waste)))
+%% and past(plan(they, to(derail(they, the(pl(train))))))).
+lg_atoms_(_, T, verb(V, Inf), [pred(V, [T, fun(to, [F])])|Rels]) :-
     lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(T, V2, O2, Js2, F).
+    b_setval('$lg_inf_rel', on), b_setval('$lg_inf_rels', []),
+    lg_inf_fun(T, V2, O2, Js2, F),
+    b_setval('$lg_inf_rel', off), b_getval('$lg_inf_rels', Rels).
 %% A CLAUSE AS A VERB'S OBJECT (since 1.144.0) is a term, that(Atom), the
 %% clause's one atom in its own tense, a constant its subject: `He claimed
 %% that the evidence was a plant.' past(claim(he, that(past(plant(the(evidence)))))).
@@ -1934,7 +1991,12 @@ lg_inf_fun(S, be, P, _, F) :- !,
     lg_fun_of_atom(A2, F).
 lg_inf_fun(S, V2, O2, Js2, F) :-
     lg_atoms(clause(V2, present, pos, none, O2, Js2), S, verb(V2, O2), [A2|Objs]),
-    ( maplist(lg_inf_obj, Objs) -> true ; lg_no(object(infinitive)) ),
+    (   maplist(lg_inf_obj, Objs) -> true
+    ;   nb_current('$lg_inf_rel', on),
+        partition(lg_inf_obj, Objs, _, Rest), Rest \== [], forall(member(R, Rest), R = '$rel'(_))
+    ->  b_getval('$lg_inf_rels', R0), append(R0, Rest, R1), b_setval('$lg_inf_rels', R1)
+    ;   lg_no(object(infinitive))
+    ),
     lg_fun_of_atom(A2, F).
 
 lg_oinf_parts(C, NP, V, O, Js) :-
@@ -2511,6 +2573,16 @@ lg_rel_fill(X, _, X, N, N).
 lg_rel_fill_arg(T, A, B, N0, N) :- lg_rel_fill(A, T, B, N0, N).
 
 lg_or_items([], [], []).
+%% An indefinite noun phrase among them (since 1.172.0) is its term a(Shape)
+%% and no fact, as an infinitive's object is: `or' says no one of them is
+%% there (`It was due to an accident or fortuity.' past(to(due(it),
+%% or(a(accident), a(fortuity))))).
+lg_or_items([X|Xs], Cs, Ms) :-
+    nonvar(X), X = np(N, Num, D, As), D == indef, memberchk(Num, [sg, pl]),
+    \+ lg_has_ap(As),
+    catch(lg_np_term(N, Num, As, T), lg_no(_), fail), !,
+    lg_or_items(Xs, Cs1, Ms),
+    ( Cs1 == none -> Cs = none ; Cs = [a(T)|Cs1] ).
 lg_or_items([X|Xs], Cs, Ms) :-
     lg_entity(X, ent(T, Conds, Q), Ms1),
     (   Q == const, T = const(C), Conds == []
@@ -2637,6 +2709,14 @@ lg_possessed(P, NP, E, Ms) :-
     ->  ( memberchk('$q'(_, _, _), PMs) -> lg_no(possessor(every)) ; true ),
         lg_np_term(N, Num, As, T), lg_noun_conds(N, As, V, Conds),
         E = ent(V, Conds, some), Ms = ['$ind'(V, of(T, Pc))|PMs]
+    %% Of `every', `each' or `all' (since 1.172.0) every one, its possessor
+    %% a condition of the rule's variable, as a generic subject's is (`He
+    %% examined all sides of the crystal.' past(examine(he, A)) :- side(A),
+    %% of(A, the(crystal))); the possessor a constant.
+    ;   memberchk(D, [every, each, all])
+    ->  ( PMs == [] -> true ; lg_no(possessor(every)) ),
+        lg_noun_conds(N, As, V, Conds0), append(Conds0, [pred(of, [V, const(Pc)])], Conds),
+        E = ent(V, Conds, every), Ms = []
     ;   lg_no(determiner(D))
     ).
 
@@ -2665,8 +2745,24 @@ lg_np_pp_c(H, P, Xc, XMs, E, Ms) :-
         ;   D == some
         ->  lg_noun_conds(N, As, V, Conds),
             E = ent(V, Conds, some), Ms = ['$ind'(V, T)|XMs]
+        %% Of `every', `each' or `all' (since 1.172.0) every one, the phrase a
+        %% condition of the rule's variable (`All points on the same meridian
+        %% have the same longitude.' have(A, the(same(longitude))) :- point(A),
+        %% on(A, the(same(meridian)))); its object a constant, and no
+        %% adposition that leaves things out (`all veins except the pulmonary
+        %% vein').
+        ;   memberchk(D, [every, each, all]), \+ memberchk(P, [except, besides, but, excluding, save])
+        ->  ( XMs == [] -> true ; lg_no(adposition(every)) ),
+            lg_noun_conds(N, As, V, Conds0), append(Conds0, [pred(P, [V, const(Xc)])], Conds),
+            E = ent(V, Conds, every), Ms = []
         ;   lg_no(determiner(D))
         )
+    %% A quantifier pronoun of every, no or any (since 1.172.0): the phrase
+    %% a condition of the rule's variable (`Everyone in the office laughed.'
+    %% past(laugh(A)) :- in(A, the(office))).
+    ;   nonvar(H), H = qp(Q, _), memberchk(Q, [every, no, any])
+    ->  ( XMs == [] -> true ; lg_no(adposition(every)) ),
+        E = ent(V, [pred(P, [V, const(Xc)])], Q), Ms = []
     ;   nonvar(H), H = of(Pr, NP)
     ->  lg_possessed(Pr, NP, E0, Ms0),
         (   E0 = ent(const(C0), [], const)
@@ -2993,7 +3089,7 @@ lg_det_term(T) :-
     ;   T = a(X, K) -> integer(K), K > 1, lg_det_term(a(X))
     ;   T = of(of(X, P0), P) -> lg_np_shape(X), lg_poss_term(P0), lg_poss_term(P)
     ;   T = of(X, P) -> lg_np_shape(X), \+ lg_ap_atom(X), lg_poss_term(P)
-    ;   T = all(X) -> ( lg_det_term(X), X \= a(_), X \= a(_, _) -> true ; atom(X) -> lg_np_shape(X) ; \+ lg_det_term(X), lg_np_shape(X) )
+    ;   T = all(X) -> ( lg_det_term(X), X \= a(_), X \= a(_, _) -> true ; atom(X) -> ( lg_np_shape(X) -> true ; lg_pron_np(X, _) ) ; \+ lg_det_term(X), lg_np_shape(X) )
     ;   T = only(X) -> lg_det_term(X)
     ;   T = even(X) -> lg_det_term(X)
     ;   T = more_than(X) -> lg_det_term(X)
@@ -4276,6 +4372,8 @@ lg_const_np(L, Cs, a(S), NP) :- !, memberchk(a(S), Cs), lg_indef_np(L, Cs, S, NP
 lg_const_np(L, Cs, a(S, K), NP) :- integer(K), !, memberchk(a(S, K), Cs), lg_indef_np(L, Cs, S, NP).
 %% `All' before a singular noun of time (since 1.140.0): all(day) is `all
 %% day'.
+%% All of a pronoun (since 1.172.0): all(they) is `all of them'.
+lg_const_np(_, _, all(P), part(all, NP)) :- atom(P), lg_pron_np(P, NP0), !, NP = NP0.
 lg_const_np(L, _, all(T), np(N, sg, all, As)) :-
     nonvar(T), \+ ( compound(T), functor(T, F, _), memberchk(F, [the, this, that, of, a]) ),
     lg_np_of_term(L, T, N, sg, As), !.
@@ -4296,7 +4394,9 @@ lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !
     ).
 lg_const_np(L, Cs, T, NP) :-
     compound(T), T =.. [J|Ts], ( memberchk(J, [and, or]) -> Ts = [_, _|_] ; J == rather, Ts = [_, _] ), !,
-    maplist(lg_const_np(L, Cs), Ts, NPs), NP =.. [J, NPs].
+    (   J == or -> maplist(lg_or_item_np(L, Cs), Ts, NPs) ; maplist(lg_const_np(L, Cs), Ts, NPs) ),
+    NP =.. [J, NPs].
+
 %% A possessor someone is the person no words name (since 1.115.0):
 %% of(breath, someone) is `one's breath'.
 lg_const_np(L, Cs, of(T, P), of(PNP, of(Pr, np(N, Num, def, As)))) :-
@@ -4329,6 +4429,13 @@ lg_const_np(L, _, T, adjs(As, name(W))) :-
     ( typology_meaning(L, name, W) -> true ; \+ typology_meaning(L, noun, C) ), !.
 lg_const_np(L, Cs, C, np(N, sg, mass, As)) :- lg_np_of_term(L, Cs, C, N, sg, As).
 lg_const_np(L, _, C, name(W)) :- atom(C), lg_name_written(C, W), \+ typology_meaning(L, name, W).
+
+%% An item of `or' that is a(Shape) with no fact (since 1.172.0) is its
+%% indefinite noun phrase.
+lg_or_item_np(L, Cs, X, NP) :-
+    (   nonvar(X), X = a(S), \+ memberchk(a(S), Cs) -> lg_indef_np(L, Cs, S, NP)
+    ;   lg_const_np(L, Cs, X, NP)
+    ).
 
 %% An individual's noun phrase, from its shape (since 1.77.0): a(pl(book))
 %% `books', a(of(book, a(pl(stamp)))) `a book of stamps'. Only the

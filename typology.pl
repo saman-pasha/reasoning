@@ -234,7 +234,12 @@
 %%                                     may follow, `a mile away'; since
 %%                                     1.160.0 not_bare: a noun read with
 %%                                     a determiner alone, its word an
-%%                                     adverb's too, `the here and now')
+%%                                     adverb's too, `the here and now';
+%%                                     since 1.168.0 quantity: a noun of
+%%                                     a quantity, `a handful of'; since
+%%                                     1.172.0 pro_form: a word that
+%%                                     stands for a noun said before it,
+%%                                     an article's word too, `a new one')
 %%     ty_purpose_mark(L, Words)       the words that may stand before an
 %%                                     infinitive of purpose (since 1.96.0:
 %%                                     English `in order'; since 1.97.0
@@ -2500,9 +2505,7 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_ingn_rows(L, Ns, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
         \+ ty_ingn_stray(Ns, IR1)
     *-> true
-    ;   ty_pvc_chance(L, Lowered, Ps),
-        ty_pvc_rows(L, Ps, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
-        ty_pvc_used(Ps, IR1)
+    ;   ty_pvc_read(row, L, Text, Written, Lowered, Topics, Mood, IR1)
     *-> true
     ;   ty_deny_chance(L, Lowered),
         ty_deny_on(ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
@@ -2598,6 +2601,8 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_rvf_rows(L, RB, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
         ty_ir_verb_in(RB, IR1),
         \+ ty_rvf_stray(L, IR1)
+    *-> true
+    ;   ty_late_phrasal(L, Text, Written, Lowered, Topics, Mood, IR1)
     *-> true
     ;   ty_suba_chance(L, Lowered),
         b_setval('$ty_suba', on),
@@ -2847,12 +2852,34 @@ ty_recip_agrees :-
 %% before the predeterminer, or those words less the copula's or an
 %% auxiliary's one or two words after it (ty_float_fits/5). The IR is the
 %% IR of the words with the predeterminer before the subject, and the
-%% writer writes them so.
-ty_float_chance(L, Ws, I, K, [W|Rest]) :-
+%% writer writes them so. Since 1.172.0 the subject may be a subject
+%% pronoun, the first word: the words are read with the predeterminer, the
+%% adposition `of' (ty_adposition(L, of, Words)) and the pronoun's object
+%% form before the rest, `They all left.' as `All of them left.'
+%% clause(leave, past, pos, part(all, pron(3, pl, _)), none), and the
+%% reading is kept only where the subject is that part of that pronoun
+%% (`It is all nonsense.', `We will all be dead.'): a plural pronoun or the
+%% third person's neuter, with no adverb's word and an adjective's word
+%% right after the predeterminer (`She is all too ready to accept the
+%% job.' is no part).
+ty_float_chance(L, Ws, I, K, Moved) :-
     '$ty_float_made'(L),
     ty_floating(L, K), ty_predeterminer(L, K, [W]),
-    nth1(I, Ws, W, Rest), I > 1.
+    nth1(I, Ws, W, Rest), I > 1,
+    (   Rest = [P|Rest1], atom(P), I =< 4, ty_pronoun(L, s, [P], Fs),
+        ( member([_, pl|_], Fs) -> true ; memberchk([3, sg, n], Fs) ),
+        \+ ( nth1(I, Rest, X), atom(X), ty_word_class(L, adverb, X),
+             I1 is I + 1, nth1(I1, Rest, Y), atom(Y), ty_word_class(L, adjective, Y) ),
+        ty_pronoun(L, o, [O], Fs), ty_adposition(L, of, Of), is_list(Of)
+    ->  ( append([W|Of], [O|Rest1], Moved) ; Moved = [W|Rest] )
+    ;   Moved = [W|Rest]
+    ).
 
+ty_float_fits(L, Ws, I, K, IR) :-
+    Ws = [P|_], atom(P), ty_pronoun(L, s, [P], Fs),
+    ty_float_subject(IR, S), nonvar(S), S = part(K, Pr), nonvar(Pr), Pr = pron(Pe, Nu, _),
+    \+ \+ member([Pe, Nu|_], Fs), !,
+    ( I =:= 2 -> true ; IR = copula(_, _, _, _) ).
 ty_float_fits(L, Ws, I, K, IR) :-
     ty_float_subject(IR, S), ty_float_inner(K, S, NP0),
     I0 is I - 1, length(Ws0, I0), append(Ws0, _, Ws),
@@ -2898,6 +2925,15 @@ ty_ingn_at(L, Ws, N) :-
 ty_ingn_stray(Ns, IR) :-
     ty_ir_np(IR, np(N, _, _, As)), memberchk(N, Ns), is_list(As),
     member(A, As), nonvar(A), A = ap(_, _), !.
+%% A word of the pro_form row (since 1.172.0) stands for a noun only with
+%% an adjective or `the' (`a new one', `the one I ordered'): no noun
+%% before a noun (`Just one remove from madness.'), and no bare or
+%% demonstrative one (`that one should identify').
+ty_ingn_stray(Ns, IR) :-
+    member(N, Ns), ty_noun_list(_, pro_form, Ps), memberchk(N, Ps),
+    (   ty_ir_nmod(IR, N) -> true
+    ;   ty_ir_np(IR, np(N, _, D, As)), As == [], D \== def
+    ), !.
 
 ty_ir_np(T, NP) :-
     compound(T),
@@ -2965,8 +3001,11 @@ ty_chance_noun(L, N) :-
 %%   - before no noun's word, and no infinitive's mark before a verb's
 %%     word (`The British like to keep a stiff upper lip.').
 %% `A deep gash.' phrase(np(gash, sg, indef, [deep])), `Let him have his
-%% say.'. The writer writes such an IR the same way, and level 2 asks
-%% typology_wn_noun/2.
+%% say.'. Since 1.172.0 a word of the template's ty_noun_list(L,
+%% pro_form, Words) row (English `one') is such a noun though it is an
+%% article's word too: `Trade in an old car for a new one.' np(one, sg,
+%% indef, [new]). The writer writes such an IR the same way, and level 2
+%% asks typology_wn_noun/2.
 ty_wnn_chance(L, Ws, Ns) :-
     once(ty_noun_list(L, chance, _)),
     findall(N, ty_wnn_at(L, Ws, N), Ns0), sort(Ns0, Ns), Ns \== [].
@@ -3004,18 +3043,24 @@ ty_wnn_word(L, W, N) :-
 %% alone (ty_pvc_rows/3, a row of `any' object): `He emptied out a shoeful
 %% of water.' clause(empty_out, past, pos, pron(3, sg, m), ...), `Winch up
 %% the slack line.', `He scraped away the accretions of paint.' (a noun's
-%% word alone is no verb of the chance: `Scoop out a melon.' stays unread,
-%% as does a passive with no subject, `Knocked out by doped wine.'). The
-%% reading is kept only where
+%% word alone is no verb of the chance, nor is a passive with no subject,
+%% `Knocked out by doped wine.'). Since 1.172.0 the verb's word may be a
+%% form of a verb of the command list no row has (ty_pvc_base/4, as the
+%% chance of a verb's form takes one), whose forms the rows add for the
+%% read alone (ty_pvc_rows/3), in a chance of its own after the chance of
+%% a verb's form (`The big ship wharfed in the evening.' is no wharf_in):
+%% `Crank up the engine.' clause(crank_up, imperative, ...), `Scoop out a
+%% melon.', `He souped up the old cars.'.
+%% The reading is kept only where
 %% it says such a verb (ty_pvc_used/2). The writer writes such an IR the
 %% same way, and level 2 asks typology_phrasal_chance/2.
-ty_pvc_chance(L, Ws, Ps) :-
+ty_pvc_chance(L, Ws, K, Ps) :-
     '$ty_phrasal_made'(L),
-    findall(B-Pt, ty_pvc_at(L, Ws, B, Pt), Ps0), sort(Ps0, Ps), Ps \== [].
+    findall(B-Pt, ty_pvc_at(L, Ws, K, B, Pt), Ps0), sort(Ps0, Ps), Ps \== [].
 
-ty_pvc_at(L, Ws, B, Pt) :-
+ty_pvc_at(L, Ws, K, B, Pt) :-
     append(_, [W, Pt|After], Ws), atom(W), atom(Pt),
-    '$ty_particle'(Pt, L), '$ty_vfirst'(W, L, B), atom(B),
+    '$ty_particle'(Pt, L), ty_pvc_base(K, L, W, B),
     \+ ( After = [A|_], atom(A), ty_word_class(L, adjective, A),
          \+ ty_word_class(L, noun, A), \+ ty_word_class(L, article, A) ),
     ty_pvc_new(L, B, Pt).
@@ -3025,14 +3070,92 @@ ty_pvc_new(L, B, Pt) :-
     atomic_list_concat([B, Pt], '_', M),
     \+ typology_meaning(L, _, M).
 
+ty_pvc_base(row, L, W, B) :- '$ty_vfirst'(W, L, B), atom(B).
+ty_pvc_base(command, L, W, B) :-
+    '$ty_cmd_made'(L), \+ '$ty_vfirst'(W, L, _),
+    (   '$ty_cmdv'(W, L) -> B = W ; ty_rvf_base(L, W, B, _) ).
+
+%% A particle verb's chance of a kind (row or command, ty_pvc_base/4): its
+%% rows for the read alone, kept where the reading says such a verb.
+ty_pvc_read(K, L, Text, Written, Lowered, Topics, Mood, IR) :-
+    ty_pvc_chance(L, Lowered, K, Ps),
+    ty_pvc_rows(L, Ps, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)),
+    ty_pvc_used(Ps, IR).
+
+%% The two particle verb chances after the chance of a verb's form (since
+%% 1.172.0): a command verb's particle, then a phrasal row's other object;
+%% a clause of their own, so ty_read_one/4 stays on a page.
+ty_late_phrasal(L, Text, Written, Lowered, Topics, Mood, IR) :-
+    '$ty_phrasal_made'(L),
+    (   ty_pvc_read(command, L, Text, Written, Lowered, Topics, Mood, IR)
+    *-> true
+    ;   ty_pvk_chance(L, Lowered, Ks),
+        ty_pvk_rows(L, Ks, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)),
+        ty_pvk_used(Ks, IR)
+    ).
+
 ty_pvc_rows(L, Ps, G) :-
-    setup_call_cleanup(forall(member(P, Ps), ty_pvc_add(L, P)), G, forall(member(P, Ps), ty_pvc_del(L, P))).
+    findall(B, ( member(B-_, Ps), typology_command_verb(L, B) ), Bs0), sort(Bs0, Bs),
+    ty_pvc_cmd_rows(Bs, L, setup_call_cleanup(forall(member(P, Ps), ty_pvc_add(L, P)), G, forall(member(P, Ps), ty_pvc_del(L, P)))).
+
+ty_pvc_cmd_rows([], _, G) :- call(G).
+ty_pvc_cmd_rows([B|Bs], L, G) :- ty_rvf_rows(L, B, ty_pvc_cmd_rows(Bs, L, G)).
 
 ty_pvc_add(L, B-Pt) :- atomic_list_concat([B, Pt], '_', M), assertz(ty_phrasal(L, M, B, Pt, any)).
 ty_pvc_del(L, B-Pt) :- atomic_list_concat([B, Pt], '_', M), ignore(retract(ty_phrasal(L, M, B, Pt, any))).
 
 ty_pvc_used(Ps, IR) :-
     member(B-Pt, Ps), atomic_list_concat([B, Pt], '_', M), ty_ir_verb(IR, M), !.
+
+%% THE CHANCE OF A PHRASAL VERB'S OTHER OBJECT (since 1.172.0): where the
+%% words read nothing else, a form of a verb with a particle's word right
+%% after it whose ty_phrasal/5 row says `object' or `none' (WordNet's
+%% frames: roll_out of an object, punch_out of none) has a row of the
+%% other kind for the read alone (ty_pvk_rows/3), and the reading is kept
+%% only where it says such a verb: `The carpet rolled out.'
+%% clause(roll_out, past, pos, np(carpet, ...), none), `The machine punched
+%% out metal circles.'. The row is added beside the template's, never put
+%% in its place, so no row's order moves; the chance comes after the
+%% participle adjective's (`Knocked out by doped wine.' stays one). The writer writes such an IR the
+%% same way (ty_write_any/5).
+ty_pvk_chance(L, Ws, Ks) :-
+    '$ty_phrasal_made'(L),
+    findall(M-B-Pt-K, ty_pvk_at(L, Ws, M, B, Pt, K), Ks0), sort(Ks0, Ks), Ks \== [].
+
+ty_pvk_at(L, Ws, M, B, Pt, K) :-
+    append(_, [W, Pt|_], Ws), atom(W), atom(Pt),
+    '$ty_particle'(Pt, L), '$ty_vfirst'(W, L, B), atom(B),
+    ty_phrasal(L, M, B, Pt, K0), ty_pvk_other(K0, K).
+
+ty_pvk_back(L, IR, Mood, Tokens) :-
+    ty_text(L, Mood, Tokens, Text), once(typology_read(L, Text, R)), \+ \+ R = IR.
+
+ty_pvk_other(object, none).
+ty_pvk_other(none, object).
+
+ty_pvk_rows(L, Ks, G) :-
+    setup_call_cleanup(forall(member(M-B-Pt-K, Ks), assertz(ty_phrasal(L, M, B, Pt, K))), G,
+                       forall(member(M-B-Pt-K, Ks), ignore(retract(ty_phrasal(L, M, B, Pt, K))))).
+
+%% No infinitive's own clause (`He wanted some acreage to build on.' is
+%% no clause of build_on whose subject is the acreage).
+ty_pvk_used(Ks, IR) :-
+    member(M-_-_-_, Ks), ty_ir_verb(IR, M), \+ ty_ir_clause_in(IR, M, infinitive), !.
+
+ty_ir_clause_in(T, V, Tn) :-
+    compound(T),
+    (   ( T = clause(V0, T0, _, _, _) ; T = clause(V0, T0, _, _, _, _) ), V0 == V, T0 == Tn -> true
+    ;   T =.. [_|As], member(A, As), ty_ir_clause_in(A, V, Tn)
+    ), !.
+
+%% An IR's verbs of a phrasal row of an object or none, writing. The words
+%% written are kept only where they read back as the IR (ty_pvk_back/4):
+%% the reader takes the other row only where the words read nothing else,
+%% and `The plane touched down the dog.' reads as a phrase.
+ty_ir_pvk(L, IR, Ks) :-
+    '$ty_phrasal_made'(L),
+    findall(M-B-Pt-K, ( ty_ir_verb_any(IR, M), ty_phrasal(L, M, B, Pt, K0), ty_pvk_other(K0, K) ), Ks0),
+    sort(Ks0, Ks), Ks \== [].
 
 %% THE DENIAL'S CHANCE (since 1.148.0), the twelfth: where the words read
 %% nothing else, a word of the ty_adjective_list(L, denial, Words) row
@@ -3761,11 +3884,13 @@ ty_ir_verb(T, V) :-
     ).
 
 %% A verb's meaning of a verb and a particle that no row has (since
-%% 1.148.0), Verb_Particle.
+%% 1.148.0), Verb_Particle; since 1.172.0 the verb may be one of the
+%% command list no row has.
 typology_phrasal_chance(L, M) :-
     atom(M), '$ty_phrasal_made'(L),
     atomic_list_concat([B, Pt], '_', M),
-    '$ty_particle'(Pt, L), typology_meaning(L, verb, B),
+    '$ty_particle'(Pt, L),
+    ( typology_meaning(L, verb, B) -> true ; typology_command_verb(L, B) ),
     \+ ty_phrasal(L, M, _, _, _).
 
 %% An IR's verbs of such a meaning, writing.
@@ -3789,8 +3914,12 @@ ty_wnn_possessor(L, P) :-
 %% whose word is of no class but an adjective's or a verb's (since
 %% 1.147.0).
 typology_wn_noun(L, N) :-
-    atom(N), ty_noun_of(L, chance, N),
-    \+ ( ty_word_class(L, C, N), \+ memberchk(C, [adjective, verb]) ).
+    atom(N),
+    (   ty_noun_of(L, chance, N),
+        \+ ( ty_word_class(L, C, N), \+ memberchk(C, [adjective, verb]) )
+    ->  true
+    ;   ty_noun_of(L, pro_form, N)
+    ).
 
 ty_ir_np_head(T, N) :-
     compound(T),
@@ -4002,7 +4131,10 @@ ty_adj_last_bad(L, T) :-
 %% verb's object and no copula's predicate: `He painted all day.' and
 %% `The reviews were all positive.' are none; and no noun of a person or
 %% an animal (`All dog swims.'). Asked of the reading where the words hold
-%% `all'.
+%% `all'. Since 1.172.0 the object is refused only of a noun of the time
+%% list or a word an adjective's meaning has (ty_all_sg_out/2): `They
+%% avoided all recreational activity.' reads; the predicate is refused
+%% still (`The water in the ocean is all saltwater.' is all the water).
 ty_all_sg_fits(L, Words, IR) :-
     (   memberchk(all, Words) -> \+ ty_all_sg_bad(L, IR) ; true ).
 
@@ -4010,16 +4142,28 @@ ty_all_sg_bad(L, T) :-
     compound(T),
     (   ty_all_sg_at(L, T) -> true ; arg(_, T, A), ty_all_sg_bad(L, A) ).
 
-ty_all_sg_at(_, clause(_, _, _, _, O)) :- ty_all_sg_np(O).
-ty_all_sg_at(_, clause(_, _, _, _, O, _)) :- ty_all_sg_np(O).
-ty_all_sg_at(_, copula(_, _, _, P)) :- ty_all_sg_np(P).
+ty_all_sg_at(L, clause(_, _, _, _, O)) :- ty_all_sg_np(L, O).
+ty_all_sg_at(L, clause(_, _, _, _, O, _)) :- ty_all_sg_np(L, O).
+ty_all_sg_at(_, copula(_, _, _, P)) :- ty_all_sg_any(P).
 ty_all_sg_at(L, np(M, sg, all, _)) :-
     atom(M), once(ty_noun(L, M, _, A, _, _)), memberchk(A, [person, animate]).
 
-ty_all_sg_np(NP) :-
+ty_all_sg_np(L, NP) :-
+    nonvar(NP),
+    (   NP = np(M, sg, all, _) -> ty_all_sg_out(L, M)
+    ;   NP = np_pp(H, _), ty_all_sg_np(L, H)
+    ).
+
+ty_all_sg_any(NP) :-
     nonvar(NP),
     (   NP = np(_, sg, all, _) -> true
-    ;   NP = np_pp(H, _), ty_all_sg_np(H)
+    ;   NP = np_pp(H, _), ty_all_sg_any(H)
+    ).
+
+ty_all_sg_out(L, M) :-
+    (   \+ atom(M) -> true
+    ;   ty_noun_list(L, time, Ts), memberchk(M, Ts) -> true
+    ;   typology_meaning(L, adjective, M)
     ).
 
 %% A WORD A CAPITAL ROW LOWERS (since 1.92.0) that is an adjective's is
@@ -4080,8 +4224,15 @@ ty_read_bases(L, Surface, Topics, Mood, IR0, C) :-
     ty_unjoin(L, T0, T1),
     ty_uncontract(L, T1, T2),
     ty_unsound(L, T2, Bases),
-    ty_sound_ok(L, Bases, Surface),
-    ty_new_context(Bases, Topics, Context),
+    %% The writer writes the very words read; in a repair, a fault. Written
+    %% in place, as ty_new_context/3's body after it (since 1.172.0): two
+    %% calls less a read.
+    ty_write_tokens(L, Bases, Again),
+    (   Again == Surface -> true ; ty_fault(sound(Again)) ),
+    (   nb_current('$ty_context_n', CxN0) -> true ; CxN0 = 0 ),
+    CxId is CxN0 + 1,
+    nb_setval('$ty_context_n', CxId),
+    Context = ctx(CxId, Bases, Topics),
     b_setval('$ty_context', Context),
     b_setval('$ty_words', Bases),
     b_setval('$ty_rel_open', f([])),
@@ -4256,11 +4407,6 @@ ty_nn_ahead(L, Bases) :-
 %% visit their mother weekly.'), and the adjective-adverb's chance reads it.
 ty_nn_adverb_last(L, W) :- sub_atom(W, _, 2, 0, ly), typology_chance_adverb(L, W).
 
-%% The writer writes the very words read; in a repair, a fault.
-ty_sound_ok(L, Bases, Surface) :-
-    ty_write_tokens(L, Bases, Again),
-    (   Again == Surface -> true ; ty_fault(sound(Again)) ).
-
 %% Of the readings Cost-IR, each that no reading of the same meanings
 %% (`ty_ir_senses/2': `vede' as see and as view are two) is under, once.
 ty_least(Pairs, Xs) :-
@@ -4323,6 +4469,9 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ->  once(ty_ingn_rows(L, Ns, ty_write_pw_too(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_pvc(L, IR, Ps)
     ->  once(ty_pvc_rows(L, Ps, ty_write_parts(L, IR, Topics, Mood, Tokens)))
+    ;   ty_ir_pvk(L, IR, Ks), once(ty_pvk_rows(L, Ks, ty_write_parts(L, IR, Topics, Mood, Tokens))),
+        ty_pvk_back(L, IR, Mood, Tokens)
+    ->  true
     ;   ty_ir_denies(L, IR)
     ->  once(ty_deny_on(ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_adjname(IR)
@@ -9217,11 +9366,26 @@ ty_qp_slot(qp(_, _)).
 ty_qp_slot_adj(X, Q) :- var(X), !, Q = qp(_, _).
 ty_qp_slot_adj(qp(A, B), qp(A, B)).
 ty_qp_slot_adj(rel(Q, copula(present, pos, gap, adj(_))), Q) :- Q = qp(_, _).
+ty_qp_slot_adj(np_pp(Q, PP), Q) :- nonvar(PP), PP = pp(_, _), Q = qp(_, _).
 
 ty_qp_tail(_, Qp, Qp) --> [].
-ty_qp_tail(L, rel(Q, copula(present, pos, gap, adj(As))), Q) -->
+ty_qp_tail(L, T, Q) -->
     { Q = qp(Qn, K), '$ty_qp_adj'(L, Qn, K) },
+    ty_qp_more(L, T, Q, Qn).
+
+ty_qp_more(L, rel(Q, copula(present, pos, gap, adj(As))), Q, _) -->
     ty_predicate_in(L, adj(As), _).
+%% AN ADPOSITION PHRASE AFTER A QUANTIFIER PRONOUN (since 1.172.0):
+%% np_pp(qp(Q, K), pp(Prep, X)), as after a noun phrase (`Everyone in the
+%% office laughed.', `Someone in the audience began to cough.'), tried
+%% after the pronoun alone, so after an object the phrase is the clause's
+%% adjunct first; reading, only where the text holds an adposition's word;
+%% behind the adjectives' one test of the pronoun ('$ty_qp_adj'/3).
+ty_qp_more(L, np_pp(Q, pp(Prep, X)), Q, Qn) -->
+    { Qn \== much, '$ty_noun_pp'(L) },
+    ty_here(S0),
+    { var(S0) -> true ; nb_current('$ty_adp', f([_|_])) },
+    ty_pp(L, Prep, X).
 
 ty_qp_role(L, Role, Qp, F) -->
     { ty_role_case(L, Role) },
@@ -11135,7 +11299,11 @@ ty_vfirst_make(L) :-
     ( once('$ty_cmdv'(_, L)) -> assertz('$ty_cmd_made'(L)) ; true ),
     ( once(ty_noun_list(L, time, _)) -> assertz('$ty_time_made'(L)) ; true ),
     ( once(ty_reciprocal(L, _)) -> assertz('$ty_recip_made'(L)) ; true ),
-    forall(( ty_quantifier_pronoun(L, Q, K, [W|_]), \+ ty_word_class(L, article, W), \+ '$ty_qp_adj'(L, Q, K) ),
+    %% an article's word of a case row too (since 1.172.0: German's `das',
+    %% which ty_word_class/3 does not ask, read both tails 2 608 times a
+    %% bench)
+    forall(( ty_quantifier_pronoun(L, Q, K, [W|_]), \+ ty_word_class(L, article, W),
+             \+ ty_article_case(L, _, _, _, _, W), \+ '$ty_qp_adj'(L, Q, K) ),
            assertz('$ty_qp_adj'(L, Q, K))),
     findall(F, ( ty_tense_pattern(L, T, _, _, [I|_], _),
                  (   atom(I), nonvar(T), T = pass(_) -> F = pass(I)

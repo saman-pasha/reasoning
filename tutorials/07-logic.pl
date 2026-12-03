@@ -132,6 +132,7 @@ main :-
     than_at_level2,
     none_at_level2,
     though_at_level2,
+    ones_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1480,6 +1481,28 @@ though_at_level2 :-
     must('to be a noun phrase with an adjective', C2, 'past(too(disorganized(she, to(and(roommate(she), agreeable(she)))))).\n'),
     logic_translate(cocolog, english, C2, E2),
     must('and back', E2, 'She was too disorganized to be an agreeable roommate.').
+
+%% 103. A TECHNICAL ONE, THE CATHOLIC CHURCH, IMPALED AND LEFT (1.172.0).
+%% `One' with adjectives as a copula's noun says the adjectives alone
+%% (`The argument was essentially a technical one.' technical(...)); a name
+%% alone says that what it names exists (exist(the_catholic_church)); after
+%% a passive, an active past of the same subject with no object is the
+%% passive's second participle (`The enemies were impaled and left to
+%% die.' leave(someone, the(pl(enemy)))); each said back.
+ones_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The argument was essentially a technical one.', C1),
+    must('one with an adjective', C1, 'past(essentially(technical(the(argument)))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'The argument was essentially technical.'),
+    logic_translate(english, cocolog, 'The Catholic Church.', C2),
+    must('a name alone', C2, 'exist(the_catholic_church).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'The Catholic Church exists.'),
+    logic_translate(english, cocolog, 'The enemies were impaled and left to die.', C3),
+    must('a passive\'s second participle', C3, 'past(impale(someone, the(pl(enemy)))).\npast(to(leave(someone, the(pl(enemy))), die)).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'Someone impaled the enemies. Someone left the enemies to die.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

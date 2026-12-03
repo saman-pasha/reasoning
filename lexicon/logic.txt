@@ -987,3 +987,13 @@ They watched the TV series.	past(watch(they, the(nn('TV', series)))).
 He fixed the TV antenna.	past(fix(he, the(nn('TV', antenna)))).
 She should avoid butter.	should(avoid(she, butter)).
 He bought butter.	past(buy(he, butter)).
+Crank up the radio.	imperative(crank_up(you, the(radio))).
+Snuff out the fire.	imperative(snuff_out(you, the(fire))).
+The rug rolled out.	past(roll_out(the(rug))).
+The plan was a good one.	past(good(the(plan))).
+They all laughed.	past(laugh(all(they))).
+We will all be happy.	future(happy(all(we))).
+The Roman Empire.	exist(the_roman_empire).
+There was no dog in the garden.	is_not(past(exist(X))) :- dog(X), in(X, the(garden)).
+He wanted to see the man who sold the car.	past(sell(the(man), the(car))). past(want(he, to(see(he, the(man))))).
+It was due to a mistake or accident.	past(to(due(it), or(a(mistake), a(accident)))).

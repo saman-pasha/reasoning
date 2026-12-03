@@ -228,7 +228,8 @@ main :-
                down_and_commands,
                than_and_denials,
                no_and_capitals,
-               though_and_names ]),
+               though_and_names,
+               particles_and_ones ]),
            once(Section)),
     format("~ndone~n", []).
 
@@ -2345,6 +2346,30 @@ though_and_names :-
     must('a name before a noun', As3, [glossy, n('TV')]),
     typology_write(english, IR3, W3),
     must('and written', W3, 'A glossy TV series.').
+
+%% 136. CRANK UP, A NEW ONE, THEY ALL LEFT (1.172.0). A verb of the command
+%% list no row has takes a particle after it in a chance of its own (`Crank
+%% up the engine.' clause(crank_up, ...)). A word of the template's list
+%% ty_noun_list(L, pro_form, Words) (English `one') is a noun of its own
+%% word after an adjective or an article (`Trade in an old car for a new
+%% one.' np(one, sg, indef, [new])). A floating `all' after a subject
+%% pronoun is read as `all of' the pronoun (`They all left.'
+%% part(all, pron(3, pl, _)), written `All of them left.').
+particles_and_ones :-
+    typology_load(english),
+    once(typology_read(english, 'Crank up the engine.', IR1)),
+    IR1 = clause(V1, _, _, _, _),
+    must('a particle verb of a command verb', V1, crank_up),
+    once(typology_read(english, 'Trade in an old car for a new one.', IR2)),
+    IR2 = clause(_, _, _, _, _, [pp(for, NP2)]),
+    must('one after an adjective', NP2, np(one, sg, indef, [new])),
+    typology_write(english, IR2, W2),
+    must('and written', W2, 'Trade in an old car for a new one.'),
+    once(typology_read(english, 'They all left.', IR3)),
+    IR3 = clause(_, _, _, part(Q3, pron(P3, N3, _)), _),
+    must('all after a pronoun', Q3-P3-N3, all-3-pl),
+    typology_write(english, IR3, W3),
+    must('and written', W3, 'All of them left.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

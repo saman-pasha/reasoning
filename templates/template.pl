@@ -575,7 +575,12 @@ ty_conjunct_marks(xx).
 %%                                     may follow, `a mile away'; since
 %%                                     1.160.0 not_bare: a noun read with
 %%                                     a determiner alone, its word an
-%%                                     adverb's too, `the here and now')
+%%                                     adverb's too, `the here and now';
+%%                                     since 1.168.0 quantity: a noun of
+%%                                     a quantity, `a handful of'; since
+%%                                     1.172.0 pro_form: a word that
+%%                                     stands for a noun said before it,
+%%                                     an article's word too, `a new one')
 %% ty_noun_list(xx, Kind, Base).
 %%   e.g. ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, bid, campaign, chance, compulsion, ...]).
 

@@ -1261,6 +1261,10 @@ ty_noun_list(english, not_bare, [now]).
 %% possessor the subject is plural as well as singular (`Only a handful of
 %% responses were received.').
 ty_noun_list(english, quantity, [handful, number, lot, couple, majority, minority, host, multitude, bunch, dozen, variety]).
+%% A word that stands for a noun said before it, an article's word too
+%% (since 1.172.0: `Trade in an old car for a new one.'): the WordNet
+%% noun's chance reads it as a noun of its own word.
+ty_noun_list(english, pro_form, [one]).
 ty_adverb(english, quickly, quickly).
 ty_adverb(english, slowly, slowly).
 ty_adverb(english, today, today).
