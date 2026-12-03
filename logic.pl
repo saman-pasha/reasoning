@@ -735,6 +735,14 @@ lg_active(exist(T, P, adv(M, NP0)), C) :- !,
     (   P == pos, lg_no_head(NP1, NP) -> C = clause(exist, T, neg, NP, none, [adv(M)])
     ;   C = clause(exist, T, P, NP1, none, [adv(M)])
     ).
+%% A time after the existence's noun phrase (since 1.177.0) is the clause
+%% of exist's adjunct: `There was a dog last year.'
+%% last(year, past(exist(a(dog)))).
+lg_active(exist(T, P, np_pp(NP0, X)), C) :- nonvar(X), X = time(_), !,
+    lg_active(NP0, NP1), lg_active(X, X1),
+    (   P == pos, lg_no_head(NP1, NP) -> C = clause(exist, T, neg, NP, none, [X1])
+    ;   C = clause(exist, T, P, NP1, none, [X1])
+    ).
 lg_active(exist(T, P, NP0), C) :- !,
     lg_active(NP0, NP1),
     (   P == pos, lg_no_head(NP1, NP) -> C = clause(exist, T, neg, NP, none)
@@ -1986,11 +1994,16 @@ lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(that, [F])])]) :-
 %% word, the word its atom's subject (`He wondered who had made the
 %% booking.' past(wonder(he, who(pluperfect(make(who, the(booking))))))),
 %% or (since 1.159.0) its object (`I know what he saw.' know(i,
-%% what(past(see(he, what))))).
+%% what(past(see(he, what))))). Of an infinitive (since 1.177.0) the term
+%% round to(Atom), its atom said of someone as an infinitive object's is
+%% (`He knew what to do.' past(know(he, what(to(do(someone, what)))))).
 lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(K, [F])])]) :-
     nonvar(C), C = q(C2), !,
     (   lg_q_wh(C2, K0, C3) -> K = K0 ; K = whether, C3 = C2 ),
-    lg_that_fun(C3, F).
+    (   C3 = clause(V3, T3, _, _, O3, Js3), T3 == infinitive
+    ->  lg_inf_fun(const(someone), V3, O3, Js3, F0), F = fun(to, [F0])
+    ;   lg_that_fun(C3, F)
+    ).
 %% AN OBJECT AND ITS INFINITIVE (since 1.96.0): the infinitive's atom said
 %% of the object's term, `Pressure causes plantar warts to develop a
 %% painful callus.' cause(pressure, to(develop(a(pl(plantar(wart))),
@@ -4100,6 +4113,20 @@ lg_atom_ir(L, pred(A, [fun(to, [F])]), How, copula(present, pos, pron(3, sg, n),
     lg_inf_ir(L, How, F, V2, S2, O2, Js2),
     ( S2 == pron(3, sg, zero) -> true ; S2 == qp(some, person) ), !,
     ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
+%% A question word's infinitive as a verb's object (since 1.177.0):
+%% K(to(Atom)), the atom said of someone, its object the word where the
+%% word stands for a noun phrase, else the word its first adjunct.
+lg_atom_ir(L, pred(P, [A, fun(K, [F])]), How, clause(P, present, pos, S, q(IR2))) :-
+    memberchk(K, [what, who, where, when, why, how]),
+    nonvar(F), F = fun(to, [F1]), nonvar(F1), F1 = fun(_, _),
+    catch(typology_meaning(L, verb, P), _, fail), !,
+    lg_arg_np(L, How, A, S),
+    lg_inf_ir(L, every, F1, V2, S2, O2, Js2),
+    S2 == qp(some, person),
+    (   memberchk(K, [what, who])
+    ->  O2 \== none, IR2 = clause(V2, infinitive, pos, pron(3, sg, zero), wh(K), Js2)
+    ;   IR2 = clause(V2, infinitive, pos, pron(3, sg, zero), O2, [wh(K)|Js2])
+    ).
 %% A question as a verb's object (since 1.158.0): whether(Atom) a yes or no
 %% question, who(Atom) and what(Atom) the question word its subject.
 lg_atom_ir(L, pred(P, [A, fun(K, [F])]), How, clause(P, present, pos, S, q(IR2))) :-

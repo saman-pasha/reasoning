@@ -1114,7 +1114,7 @@ ty_noun_list(english, singular_first, [archives, biceps, bounds, brakes, breeche
 %% The nouns a clause of `that' may follow (since 1.163.0: `He has an idea
 %% that we don't like him.', `the illusion that I am very wealthy').
 ty_noun_list(english, clause, [argument, assumption, attitude, belief, certainty, chance, claim, conclusion, conviction, doubt, evidence, fact, fear, feeling, guarantee, hope, idea, illusion, impression, knowledge, news, notion, possibility, premise, principle, promise, proof, proposition, realization, report, rumor, rumour, sign, statement, suggestion, theory, thought, view, warning]).
-ty_noun_list(english, time, [day, week, year, month, night, morning, evening, afternoon, hour, minute, weekend, summer, winter, spring, autumn, season, decade, century, time, monday, tuesday, wednesday, thursday, friday, saturday, sunday]).
+ty_noun_list(english, time, [day, week, year, month, night, morning, evening, afternoon, hour, minute, weekend, summer, winter, spring, autumn, season, decade, century, time, moment, instant, fortnight, monday, tuesday, wednesday, thursday, friday, saturday, sunday]).
 %% The nouns a read may take where it reads nothing else, a word no
 %% noun's row has after an article (since 1.147.0: `A deep gash.'):
 %% WordNet's every noun.

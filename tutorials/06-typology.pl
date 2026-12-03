@@ -233,7 +233,8 @@ main :-
                of_kinds,
                leads_and_times,
                the_and_among,
-               nothing_and_there ]),
+               nothing_and_there,
+               what_to_do_and_waits ]),
            once(Section)),
     format("~ndone~n", []).
 
@@ -2460,6 +2461,24 @@ nothing_and_there :-
     must('the adjunct after the noun phrase', IR3, exist(past, pos, np_pp(np(dog, sg, indef, []), pp(in, np(room, sg, def, []))))),
     typology_write(english, IR3, W3),
     must('and written so', W3, 'There was a dog in the room.').
+
+
+%% 141. WHAT TO DO, A YEAR, A MOMENT (1.177.0). A question word and an
+%% infinitive are a verb's object, a question of no subject; a time may
+%% follow an existence's noun phrase; an indefinite noun of time is a
+%% length of time; an adverb between two commas, or first beside another,
+%% is read last.
+what_to_do_and_waits :-
+    typology_load(english),
+    once(typology_read(english, 'He knew what to do.', IR1)),
+    must('what to do', IR1, clause(know, past, pos, pron(3, sg, m), q(clause(do, infinitive, pos, pron(3, sg, zero), wh(what), [])))),
+    once(typology_read(english, 'There was a dog last year.', IR2)),
+    must('a time after the noun phrase', IR2, exist(past, pos, np_pp(np(dog, sg, indef, []), time(np(year, sg, mass, [last]))))),
+    once(typology_read(english, 'He waited an hour.', IR3)),
+    must('a length of time', IR3, clause(wait, past, pos, pron(3, sg, m), none, [time(np(hour, sg, indef, []))])),
+    once(typology_read(english, 'The case, then, is closed.', IR4)),
+    typology_write(english, IR4, W4),
+    must('an adverb between commas, written last', W4, 'The case is closed then.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

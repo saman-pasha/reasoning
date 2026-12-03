@@ -1254,7 +1254,8 @@ typology_load(Name) :-
     ;   true
     ),
     ty_vfirst_make(Name),
-    ty_feats_make(Name).
+    ty_feats_make(Name),
+    ty_marked_make(Name).
 
 %% templates/Base.pl, found on the library path.
 ty_file(Base, File) :-
@@ -2695,6 +2696,10 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_padv_used(As, IR3), ty_cback_grade(M, IR3, IR2),
         IR1 = '$ty_out'(IR2)
     *-> true
+    ;   ty_fadv_chance(L, Lowered, M4, A4),
+        ty_read_words(L, Text, M4, M4, Topics, Mood, IR1),
+        ty_term_has(IR1, adv(A4))
+    *-> true
     ;   ty_read_first_word(L, Text, Topics, IR1)
     ),
     ( Rc == yes -> ty_ir_has_recip(IR1) ; true ),
@@ -2941,9 +2946,52 @@ ty_moved_read(L, Text, Lowered, Topics, Mood, IR) :-
         ty_pinv_fits(IR, Prep)
     *-> true
     ;   ty_xfront_chance(L, Lowered, M2, Fit),
+        ( Fit == time -> b_setval('$ty_time', on) ; true ),
         ty_read_words(L, Text, M2, M2, Topics, Mood, IR),
         ty_xfront_fits(IR, Fit)
+    *-> true
+    ;   ty_paren_chance(L, Lowered, M3),
+        ty_read_words(L, Text, M3, M3, Topics, Mood, IR)
     ).
+
+%% AN ADVERB FIRST BESIDE ANOTHER (since 1.177.0), the chain's last chance
+%% before the first word's: a text whose first word is an adverb's word (a
+%% comma after it or not) is read with it last, where the words read
+%% nothing else (`Indeed, the rain may still come.'
+%% read as `The rain may still come indeed.'; `Then he still came.'): one
+%% adverb first reads in the clause itself, but not beside an adverb
+%% before the verb. Only in a language that reads an adjunct first
+%% (ty_adjunct_front(L, first)): German's verb comes second; not before an
+%% adposition (`Deep in her breast lives the silent wound.', the adverb
+%% the phrase's), and kept only where the reading holds the adverb (`Half
+%% an hour.' is no compound `hour half').
+ty_fadv_chance(L, [A0|Rest], Moved, A) :-
+    ty_adjunct_front(L, first), atom(A0), ( atom_concat(A, ',', A0), A \== '' -> true ; A = A0 ),
+    ty_word_class(L, adverb, A), Rest = [R1, _|_],
+    \+ ( atom(R1), once(ty_adposition(L, _, [R1|_])) ),
+    append(Rest, [A], Moved).
+
+%% A term holds X (==) somewhere in it.
+ty_term_has(T, X) :- T == X, !.
+ty_term_has(T, X) :- compound(T), arg(_, T, A), ty_term_has(A, X), !.
+
+%% AN ADJUNCT BETWEEN TWO COMMAS (since 1.177.0): a text whose words after
+%% the first comma, up to the next, are an adverb's word, or an adposition
+%% phrase of three words at most, is read with them first and a comma
+%% after them, as a front adjunct is (`The case, then, is closed.' read as
+%% `Then, the case is closed.', written `The case is closed then.'; `He
+%% believed, naively, that she would leave him her money.'); in a
+%% language that reads an adjunct first, as the next chance.
+ty_paren_chance(L, Lowered, Moved) :-
+    ty_adjunct_front(L, first),
+    append(Pre, [X0|Rest], Lowered), Rest = [_|_], atom(X0), atom_concat(X, ',', X0), X \== '', !,
+    append(Adv, [Z0|Post], Rest), Post = [_|_], atom(Z0), atom_concat(Z, ',', Z0), Z \== '', !,
+    append(Adv, [Z], Ws), Ws = [A|_], atom(A), length(Ws, N), N =< 3,
+    (   Ws = [A], ty_word_class(L, adverb, A) -> true
+    ;   ty_adposition(L, _, [A]), N >= 2
+    ;   atomic_list_concat(Ws, '_', AW), ty_word_class(L, adverb, AW)
+    ),
+    append(Adv, [Z0|Pre], M1), append(M1, [X|Post], Moved).
 
 %% AN ADJUNCT BEFORE AN EXISTENCE (since 1.176.0): a text whose words
 %% before the existence's word and a copula's (English `there was') are an
@@ -2962,15 +3010,17 @@ ty_xfront_chance(L, [F|Ws], Moved, Fit) :-
     append(Front, [Z], Before),
     (   Before = [A], ty_word_class(L, adverb, A)
     ->  Moved = [T, C, A|After], Fit = adv
-    ;   (   ty_adposition(L, Prep, [F]) -> true
-        ;   ty_word_class(L, adverb, F), Before = [_, P2, _|_], atom(P2), ty_adposition(L, Prep, [P2])
+    ;   (   ty_adposition(L, Prep, [F]) -> Fit = pp(Prep)
+        ;   ty_word_class(L, adverb, F), Before = [_, P2, _|_], atom(P2), ty_adposition(L, Prep, [P2]) -> Fit = pp(Prep)
+        ;   '$ty_time_made'(L), Fit = time
         ),
-        append([T, C|After], Before, Moved), Fit = pp(Prep)
+        append([T, C|After], Before, Moved)
     ).
 
 ty_xfront_fits(IR, Fit) :-
     nonvar(IR), IR = exist(_, _, NP), nonvar(NP),
     (   Fit == adv -> NP = adv(_, _)
+    ;   Fit == time -> NP = np_pp(_, X), nonvar(X), X = time(_)
     ;   Fit = pp(Prep), NP = np_pp(_, X), nonvar(X),
         ( X = pp(Prep, _) -> true ; X = adv(_, Y), nonvar(Y), Y = pp(Prep, _) )
     ).
@@ -4765,6 +4815,44 @@ ty_write_parts(L, IR, Topics, Mood, Tokens) :-
     ty_reads_as(Mood, L, IR0, Tokens0, Topics, Massr), !,
     ( nb_current('$ty_cins_w', m(A, B, X)) -> ty_cins_move(A, B, X, Tokens0, Tokens1, w(Mood, L, IR0, Topics, Massr)) ; Tokens1 = Tokens0 ),
     ty_write_tokens(L, Tokens1, Tokens).
+%% Since 1.177.0, where no way to write the IR reads back, a way whose
+%% clause's first adjunct is an adverb of the verb reads back with the
+%% adverb moved inside the verb's words (ty_cins_move/6: `He never wanted
+%% to go.', where `He wanted to go never.' gives the adverb to the
+%% infinitive and no way was written). A clause of its own, which a text
+%% that reads back never reaches (in the first clause, the test cost each
+%% sentence written an inference).
+ty_write_parts(L, IR, Topics, Mood, Tokens) :-
+    ty_write_setup(L, IR, Mood, IR0, Goal, Massr),
+    phrase(Goal, Tokens0),
+    nb_current('$ty_cins_w', m('$v', B, X)),
+    ty_cins_move('$v', B, X, Tokens0, Tokens1, w(Mood, L, IR0, Topics, Massr)),
+    Tokens1 \== Tokens0, !,
+    ty_write_tokens(L, Tokens1, Tokens).
+
+%% The first clause's setting up, for the second (the first keeps its own
+%% copy: a call costs each sentence written an inference).
+ty_write_setup(L, IR, Mood, IR0, Goal, Massr) :-
+    ty_ir_in(IR, IR00),
+    ty_ir_tenses(L, IR00, IR0),
+    ( IR0 = question(_) -> Mood = question ; Mood = statement ),
+    ty_mood(Mood, L, IR0, _, Goal),
+    b_setval('$ty_context', none),
+    b_setval('$ty_nn', on),
+    b_setval('$ty_ap', on),
+    b_setval('$ty_apnp', off),
+    b_setval('$ty_massp', on),
+    b_setval('$ty_av', on),
+    b_setval('$ty_cmp', on),
+    b_setval('$ty_cand_w', off),
+    b_setval('$ty_cins_w', none),
+    ty_parse_reset(L),
+    ty_write_massr(L, IR0, Massr),
+    b_setval('$ty_massr', Massr),
+    ty_write_massa(L, IR0, Massa),
+    b_setval('$ty_massa', Massa),
+    ( '$ty_time_made'(L), ty_ir_time(IR0) -> b_setval('$ty_time', on), b_setval('$ty_meas', on) ; b_setval('$ty_time', off) ),
+    ( ty_ir_itinf(IR0) -> b_setval('$ty_itinf', on) ; b_setval('$ty_itinf', off) ).
 
 %% A TENSE WRITTEN AS ANOTHER (ty_tense_like/4): each clause's and each
 %% copula's tense the language has no form of becomes the tense it is
@@ -8269,6 +8357,8 @@ ty_object(L, V, q(C), q) -->
 ty_q_body(L, V, C, R) -->
     (   { R == read -> member(C, [clause(_, _, _, wh(_), _, _), copula(_, _, wh(_), _)]) ; ty_q_subject(C, S0), nonvar(S0), S0 = wh(_) },
         ty_q_wh_statement(L, C)
+    ;   { R == read -> true ; ty_q_inf_wh(C, _) },
+        ty_q_inf_statement(L, C)
     ;   { R == read -> true ; ty_q_obj_wh(C, _) },
         ty_q_obj_statement(L, C)
     ;   { R == read -> true ; ty_q_pred_wh(C, _) },
@@ -8314,6 +8404,32 @@ ty_q_obj_statement(L, C) -->
 ty_q_obj_wh(C, K) :-
     nonvar(C), ( C = clause(_, _, _, _, O, _) -> true ; C = clause(_, _, _, _, O) ),
     nonvar(O), O = wh(K), atom(K).
+
+%% A QUESTION WORD BEFORE AN INFINITIVE (since 1.177.0): the word, then
+%% the infinitive, q(clause(V, infinitive, pos, pron(3, sg, zero), O,
+%% Js)): one that stands for a noun phrase its object, the infinitive's
+%% own none (`He never knew what to do in an emergency.' wh(what)), an
+%% adjunct's its first adjunct (`Car thieves know how to bypass the
+%% ignition interlock.' [wh(how)|...]). Reading, only where `to' and a verb
+%% follow the word (ty_infinitive//4).
+ty_q_inf_wh(C, K) :-
+    nonvar(C), C = clause(_, T, _, _, O, Js), T == infinitive,
+    ( nonvar(O), O = wh(K) -> true ; nonvar(Js), Js = [W|_], nonvar(W), W = wh(K) ), atom(K).
+
+ty_q_inf_statement(L, C) -->
+    (   { var(C) -> member(K, [what, who]) ; C = clause(_, _, _, _, O0, _), nonvar(O0), O0 = wh(K) },
+        { C = clause(V, infinitive, pos, pron(3, sg, zero), wh(K), Js) },
+        ty_wh_words(L, K),
+        ty_infinitive(L, V, none, Js)
+    ;   ty_here(S0),
+        (   { var(C) }
+        ->  { nonvar(S0), S0 = [W1|_], atom(W1), '$ty_whadj'(W1, L, K) }
+        ;   { C = clause(_, _, _, _, O1, [W2|_]), \+ ( nonvar(O1), O1 = wh(_) ), nonvar(W2), W2 = wh(K) }
+        ),
+        { C = clause(V, infinitive, pos, pron(3, sg, zero), O, [wh(K)|Js]) },
+        ty_wh_words(L, K),
+        ty_infinitive(L, V, O, Js)
+    ).
 
 %% A copula statement whose predicate is its question word (since
 %% 1.160.0): the word first, then the copula's parts in the template's
@@ -8894,9 +9010,12 @@ ty_time_np(L, NP) :-
     ;   NP = np(N, _, D, As),
         (   memberchk(D, [all, every, each, this, that]) -> As == []
         ;   D == mass, As = [A], memberchk(A, [last, next])
+        ;   D == indef, As == [], NP = np(_, sg, _, _)
         )
     ),
     ty_noun_of(L, time, N).
+%% (since 1.177.0 an indefinite singular of time with no adjective, a
+%% length of time: `He waited a moment.' time(np(moment, sg, indef, [])))
 
 ty_time_item(L, NP) -->
     (   { var(NP) -> true ; NP \= meas(_, _) },
@@ -10298,10 +10417,25 @@ ty_exist_clause(L, exist(T, P, NP0)) -->
     ty_tokens(Ws),
     ty_copula_words(L, np, T, N, CP),
     ty_exist_adv(L, NP0, NP),
-    { ty_role_case(L, s), b_setval('$ty_phrase', yes) },
-    ty_np_phrase(L, NP, _),
-    { b_setval('$ty_phrase', no),
-      ty_exist_number(NP, N0), N0 == N, \+ ty_is_asked(NP) }.
+    { ty_role_case(L, s), b_setval('$ty_phrase', yes), ty_exist_time_slot(NP, NP1, Tm) },
+    ty_np_phrase(L, NP1, _),
+    { b_setval('$ty_phrase', no) },
+    ty_exist_time(L, Tm),
+    { ty_exist_number(NP, N0), N0 == N, \+ ty_is_asked(NP) }.
+
+%% A TIME AFTER AN EXISTENCE'S NOUN PHRASE (since 1.177.0), np_pp(NP,
+%% time(T)), read in the time's chance as a clause's time adjunct is (`There
+%% was a dog last year.'; `Last year there was a serious budgetary
+%% deficit.' through ty_xfront_chance/4).
+ty_exist_time_slot(NP, NP1, Tm) :- var(NP), !,
+    (   nb_current('$ty_time', on) -> ( NP = NP1, Tm = none ; NP = np_pp(NP1, time(X)), Tm = time(X) )
+    ;   NP = NP1, Tm = none
+    ).
+ty_exist_time_slot(np_pp(NP1, X), NP1, X) :- nonvar(X), X = time(_), !.
+ty_exist_time_slot(NP, NP, none).
+
+ty_exist_time(_, none) --> [].
+ty_exist_time(L, time(X)) --> ty_adjunct_item(L, time(X)).
 
 ty_exist_adv(_, NP, NP) --> { var(NP) -> true ; NP \= adv(_, _) }.
 ty_exist_adv(L, adv(M, NP), NP) --> [W], { atom(W) -> once(ty_adverb(L, M, W)) ; once(ty_adverb(L, M, W)) }.
@@ -10309,6 +10443,7 @@ ty_exist_adv(L, adv(M, NP), NP) --> [W], { atom(W) -> once(ty_adverb(L, M, W)) ;
 ty_exist_number(NP, _) :- var(NP), !, fail.
 ty_exist_number(np(_, N, _, _), N).
 ty_exist_number(np_pp(NP, _), N) :- ty_exist_number(NP, N).
+%% (a time after it, np_pp(NP, time(T)), the same clause)
 ty_exist_number(of(_, NP), N) :- ty_exist_number(NP, N).
 ty_exist_number(rel(NP, _), N) :- ty_exist_number(NP, N).
 %% Noun phrases joined are plural; since 1.167.0 they take their first
@@ -12835,8 +12970,18 @@ ty_rel_marker_ok(L, r(Pl, Rule), Features, Ws) :-
 
 %% The marks read are the ones the features need; in a repair, a mark
 %% missing or too many is a fault.
+%% A role and a place no ty_mark/5 row names need no mark: the load
+%% notes those that have one ('$ty_marked'/3, since 1.177.0), and only
+%% they are searched (Persian's and Spanish's objects).
+ty_marked_make(L) :-
+    retractall('$ty_marked'(L, _, _)),
+    forall(( ty_mark(L, R, P, _, _), \+ '$ty_marked'(L, R, P) ), assertz('$ty_marked'(L, R, P))).
+
 ty_marks_ok(L, Role, Place, Features, Marks) :-
-    ty_marks_needed(L, Role, Place, Features, Needed),
+    (   '$ty_marked'(L, Role, Place)
+    ->  ty_marks_needed(L, Role, Place, Features, Needed)
+    ;   Needed = []
+    ),
     (   Needed = Marks
     ->  true
     ;   nb_current('$ty_lenient', yes),
@@ -13144,6 +13289,7 @@ ty_feats_links(L) :-
 :- dynamic('$ty_art_multi'/4), dynamic('$ty_artm_def'/5), dynamic('$ty_artm_made'/1), dynamic('$ty_poss_drop'/3).
 :- dynamic('$ty_art_defs'/3).
 :- dynamic('$ty_qp_first'/5).
+:- dynamic('$ty_marked'/3).
 :- dynamic('$ty_qp_link'/4).
 :- dynamic('$ty_ending'/6).
 :- dynamic('$ty_cagree'/6).

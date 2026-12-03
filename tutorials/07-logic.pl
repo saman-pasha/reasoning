@@ -137,6 +137,7 @@ main :-
     everyone_at_level2,
     the_at_level2,
     nothing_at_level2,
+    what_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1592,6 +1593,23 @@ nothing_at_level2 :-
     must('too much', C3, 'too_much(teach(the(pl(professor)))).\n'),
     logic_translate(cocolog, english, C3, E3),
     must('and back', E3, 'The professors teach too much.').
+
+
+%% 108. WHAT TO DO, A YEAR, AN HOUR (1.177.0). A question word and an
+%% infinitive are the verb's object, the question word's function of the
+%% infinitive's (`He knew what to do.' know(he, what(to(do(someone,
+%% what))))); a time after an existence's noun phrase, and a length of
+%% time, are at_time/2's.
+what_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'He knew what to do.', C1),
+    must('what to do', C1, 'past(know(he, what(to(do(someone, what))))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'He knew what to do.'),
+    logic_translate(english, cocolog, 'There was a dog last year.', C2),
+    must('a dog last year', C2, 'dog(a(dog)).\npast(at_time(exist(a(dog)), last(year))).\n'),
+    logic_translate(english, cocolog, 'He waited an hour.', C3),
+    must('an hour', C3, 'hour(a(hour)).\npast(at_time(wait(he), a(hour))).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

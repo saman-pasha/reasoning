@@ -1037,3 +1037,13 @@ In the room there was a dog.	dog(a(in(dog, the(room)))). past(exist(a(in(dog, th
 There was nothing in the room.	is_not(past(exist(X))) :- in(X, the(room)).
 There is no one in the room.	is_not(exist(X)) :- person(X), in(X, the(room)).
 After the takeover there was a thorough reorganization.	reorganization(a(after(thorough(reorganization), the(takeover)))). thorough(a(after(thorough(reorganization), the(takeover)))). past(exist(a(after(thorough(reorganization), the(takeover))))).
+He knew what to do.	past(know(he, what(to(do(someone, what))))).
+He knew where to go.	past(know(he, where(to(go(someone))))).
+He never knew what to do.	past(never(know(he, what(to(do(someone, what)))))).
+There was a dog last year.	dog(a(dog)). past(at_time(exist(a(dog)), last(year))).
+That year there was a crop failure.	failure(a(nn(crop, failure))). nn(crop, a(nn(crop, failure))). past(at_time(exist(a(nn(crop, failure))), that(year))).
+He waited an hour.	hour(a(hour)). past(at_time(wait(he), a(hour))).
+Wait a moment.	moment(a(moment)). imperative(at_time(wait(you), a(moment))).
+Then he still came.	past(then(still(come(he)))).
+Indeed, the rain may still come.	may(indeed(still(come(the(rain))))).
+He believed, naively, that she would leave.	past(naively(believe(he, that(conditional(leave(she)))))).
