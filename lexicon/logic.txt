@@ -115,8 +115,8 @@ Who loves Mary?	?- love(X, mary).
 Everything is mortal.	mortal(X).
 Something is mortal.	mortal(something).
 Someone sleeps.	sleep(someone).
-Everyone is happy.	happy(X).
-Everybody likes music.	like(X, music).
+Everyone is happy.	happy(X) :- person(X).
+Everybody likes music.	like(X, music) :- person(X).
 Some dogs bark.	dog(a(pl(dog))). bark(a(pl(dog))).
 Some dog is hungry.	dog(a(dog)). hungry(a(dog)).
 # the tenses (since 1.70.0): an atom said in a tense is Tense(Atom)
@@ -679,7 +679,7 @@ He did a stretch in the federal penitentiary.	stretch(a(stretch)). past(in(do(he
 Let's review your situation.	imperative(let(you, to(review(we, of(situation, you))))).
 An adviser helped students select their courses.	adviser(a(adviser)). student(a(pl(student))). past(help(a(adviser), to(select(a(pl(student)), of(pl(course), they))))).
 Angular momentum makes the world go round.	make(angular(momentum), to(round(go(the(world))))).
-The effects of the drought are apparent to anyone who sees the parched fields.	to(apparent(of(pl(effect), the(drought))), X) :- see(X, the(pl(parched(field)))).
+The effects of the drought are apparent to anyone who sees the parched fields.	to(apparent(of(pl(effect), the(drought))), X) :- person(X), see(X, the(pl(parched(field)))).
 The widow wore black.	past(wear(the(widow), black)).
 Iron is absolutely necessary.	absolutely(necessary(iron)).
 Beg money and food.	imperative(beg(you, money)). imperative(beg(you, food)).
@@ -1007,3 +1007,13 @@ No path through the forest.	is_not(exist(X)) :- path(X), through(X, the(forest))
 He wants to visit every museum.	want(he, to(visit(he, X))) :- museum(X).
 Something in the box rattled.	past(rattle(something)). in(something, the(box)).
 The Napoleonic Wars.	exist(the_napoleonic_wars).
+Everybody smiled.	past(smile(X)) :- person(X).
+Nobody spoke.	is_not(past(speak(X))) :- person(X).
+Everyone in the house slept.	past(is_sleep(X)) :- person(X), in(X, the(house)).
+Every girl admires herself.	admire(X, X) :- girl(X).
+But the dog barked.	conj(but). past(bark(the(dog))).
+He was surprised by such kindness.	past(surprise(such(kindness), he)).
+This house on the hill is old.	old(this(on(house, the(hill)))).
+He said that the plan was a good idea.	past(say(he, that(past(good_idea(the(plan)))))).
+He was a charter member of the club.	past(charter_member(he, the(club))).
+He read a book every night.	book(a(book)). past(at_time(is_read(he, a(book)), X)) :- night(X).

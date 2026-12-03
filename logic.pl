@@ -263,7 +263,10 @@
 %%     logic_from_ir(+IR, -Utterance)  a typology IR's logic forms, each
 %%                                     reading on backtracking
 %%     logic_read(+Lang, +Text, -Utterance)
-%%                                     typology_read/3, then logic_from_ir/2
+%%                                     typology_read/3, then logic_from_ir/2;
+%%                                     where no reading has a form, since
+%%                                     1.174.0 logic_readings/3's second
+%%                                     pass
 %%     logic_readings(+Lang, +Text, -Utterances)
 %%                                     every distinct logic form of a text,
 %%                                     in the order read (two senses of a
@@ -295,9 +298,20 @@
 
 :- use_module(library(reasoning/typology)).
 
+%% Since 1.174.0 with the second pass of logic_readings/3 (lg_gpp/1) where
+%% the text reads and no reading has a logic form, so the first reading
+%% is the first of logic_readings/3's: `Men in exile dream of hope.'
+%% dream(A, hope) :- man(A), in(A, exile). Whether a reading was read is
+%% kept as the readings are tried ('$lg_seen'): a text that reads
+%% nothing is not read again.
 logic_read(L, Text, U) :-
-    typology_read(L, Text, IR),
-    logic_from_ir(IR, U).
+    nb_setval('$lg_seen', no),
+    (   typology_read(L, Text, IR), nb_setval('$lg_seen', yes), logic_from_ir(IR, U)
+    *-> true
+    ;   nb_current('$lg_seen', yes),
+        findall(U0, ( typology_read(L, Text, IR), lg_gpp(logic_from_ir(IR, U0)) ), Us),
+        member(U, Us)
+    ).
 
 logic_readings(L, Text, Us) :-
     (   lg_sentences(Text, Ss), Ss = [_, _|_],
@@ -505,6 +519,13 @@ lg_distinct([U|Us], [U|Ds]) :-
 logic_from_ir(IR, U) :- nonvar(IR), IR = intj(M, B), !,
     logic_from_ir(B, utterance(Intent, Items)),
     (   Intent == assertion -> U = utterance(Intent, [fact(pred(intj, [const(M)]))|Items]) ; U = utterance(Intent, Items) ).
+%% A CONJUNCTION FIRST (since 1.174.0), lead(K, IR): the utterance is its
+%% sentence's, a statement's first item the fact conj(K) (`But there is no
+%% choice.' conj(but). is_not(exist(A)) :- choice(A).), which
+%% logic_write/3 says before the first sentence again.
+logic_from_ir(IR, U) :- nonvar(IR), IR = lead(K, B), !,
+    logic_from_ir(B, utterance(Intent, Items)),
+    (   Intent == assertion -> U = utterance(Intent, [fact(pred(conj, [const(K)]))|Items]) ; U = utterance(Intent, Items) ).
 logic_from_ir(IR, U) :- nonvar(IR), IR = dash(A, B), !,
     lg_text_items([A, B], [], [], Us),
     findall(I, member(utterance(I, _), Us), Is),
@@ -516,6 +537,7 @@ logic_from_ir(IR0, utterance(Intent, Items)) :-
     maplist(lg_number, Items0, Items).
 
 logic_why(IR, Why) :- nonvar(IR), IR = intj(_, B), !, logic_why(B, Why).
+logic_why(IR, Why) :- nonvar(IR), IR = lead(_, B), !, logic_why(B, Why).
 logic_why(IR, Why) :- nonvar(IR), IR = dash(A, B), !,
     ( logic_why(A, Why) -> true ; logic_why(B, Why) ).
 logic_why(IR0, Why) :-
@@ -610,7 +632,34 @@ lg_refl_of(L, S, R) :-
     (   S = pron(_, _, _) -> R = S
     ;   ( S = np(_, pl, _, _) ; S = group(_) ) -> R = pron(3, pl, _)
     ;   S = np(N, sg, _, _)
-    ->  ( typology_meaning(L, person, N) -> member(G, [m, f]) ; G = n ), R = pron(3, sg, G)
+    ->  lg_noun_sex(L, N, G), R = pron(3, sg, G)
+    ).
+
+%% A NOUN'S SEX (since 1.174.0): f for a noun of a woman or a girl
+%% (lg_female/1), whether or not the lexicon says it is a person's (`The
+%% queen saw herself.'); else m and then f for a person's noun, the first
+%% that reads back; else n. `Every woman admires herself.', where the plain
+%% choice said `himself'. The English nouns have no gender (their rows say
+%% none), so the nouns that say a sex are named here, by meaning.
+lg_noun_sex(L, N, G) :-
+    (   lg_female(N) -> G = f
+    ;   typology_meaning(L, person, N) -> member(G, [m, f])
+    ;   G = n
+    ).
+
+lg_female(N) :-
+    (   memberchk(N, [woman, girl, mother, daughter, sister, wife, queen, lady, aunt, niece,
+                      grandmother, granddaughter, bride, nun, princess, actress, waitress, widow,
+                      heroine, hostess, mistress, goddess, duchess, empress, stepmother,
+                      stepdaughter, stepsister, girlfriend, maid, maiden, damsel, madam, lass, mom,
+                      mum, mommy, mummy, grandma, granny, ballerina, landlady, housewife, countess,
+                      baroness, abbess, priestess, schoolgirl, cowgirl, fiancee, matron, spinster,
+                      heiress, stewardess, seamstress, sorceress, enchantress, songstress,
+                      governess, dame, sultana, czarina, tsarina, wench, gal, auntie, mama,
+                      matriarch, dowager, debutante, starlet, chambermaid, milkmaid, barmaid,
+                      handmaid, housemaid])
+    ->  true
+    ;   atom(N), sub_atom(N, _, 5, 0, woman)
     ).
 
 lg_refl_subject(S) :- nonvar(S), lg_refl_subject_(S), !.
@@ -1770,6 +1819,10 @@ lg_relation_name(N, As, Name) :-
 
 lg_rel_mod_words(A, [A]) :- atom(A), A \== own, \+ lg_count_det(A), catch(typology_meaning(english, adjective, A), _, fail), !.
 lg_rel_mod_words(adv(M, A), [M, A]) :- atom(M), atom(A), lg_grade_adverb(M), !.
+%% A noun before the noun of relation (since 1.174.0): `He was a charter
+%% member of the movement.' charter_member(he, the(movement)), `Her book
+%% was a treasure trove of new ideas.'
+lg_rel_mod_words(n(M), [M]) :- atom(M), !.
 lg_rel_mod_words(_, _) :- lg_no(relation(adjective)).
 lg_atoms_(copula(_, _, _, _), T, pp(P, NP), [pred(P, [T, To])|Os]) :- atom(P), !,
     lg_arg(object, NP, To, _, Os).
@@ -2046,12 +2099,24 @@ lg_that_fun(C, F) :-
     (   catch(lg_parts(C, S, Pred), _, fail) -> true ; lg_no(clause(shape)) ),
     lg_entity(S, ent(T, Conds, Q), SMs),
     ( Q == const, Conds == [] -> true ; lg_no(clause(determiner)) ),
-    lg_atoms(C, T, Pred, Atoms0),
+    lg_that_pred(C, Pred, C1, Pred1),
+    lg_atoms(C1, T, Pred1, Atoms0),
     append(Atoms0, SMs, Atoms),
     lg_split_objs(Atoms, Bs, Objs),
     ( Bs = [B] -> true ; lg_no(clause(atoms)) ),
     ( maplist(lg_inf_obj, Objs) -> true ; lg_no(clause(object)) ),
     lg_fun_of_atom(B, F).
+
+%% A COPULA'S NOUN PHRASE WITH ADJECTIVES in a clause that is a term (since
+%% 1.174.0) is one atom named by the adjectives and the noun, as a denied
+%% one is (lg_joined_name/3): `The police decided that the crime was an
+%% inside job.' past(decide(the(police), that(past(inside_job(the(crime))))));
+%% its atoms apart would be several, which no term holds.
+lg_that_pred(C, Pred, C1, np(M, Num, D, [])) :-
+    nonvar(Pred), Pred = np(N, Num, D, As), memberchk(D, [indef, mass]), As = [_|_],
+    nonvar(C), C =.. [copula|_], lg_joined_name(N, As, M), !,
+    C =.. [copula|Args0], append(Args1, [_], Args0), append(Args1, [np(M, Num, D, [])], Args), C1 =.. [copula|Args].
+lg_that_pred(C, Pred, C, Pred).
 
 %% Of adjectives joined (since 1.148.0) its term is and(F1, ..., Fn), as a
 %% linking verb's complement's is: `Brought up to be aggressive and
@@ -2350,7 +2415,11 @@ lg_entity(np(N, Num, D, As), ent(V, Conds, generic), ['$ind'(V, T)]) :- D == ind
 lg_entity(np(N, Num, some, As), ent(V, Conds, some), ['$ind'(V, T)]) :- !,
     lg_noun_conds(N, As, V, Conds),
     lg_np_term(N, Num, As, T).
-lg_entity(qp(every, _), ent(_, [], every), []) :- !.
+%% A QUANTIFIER PRONOUN OF A PERSON (since 1.174.0) has its kind as a
+%% condition: `Everyone laughed.' is past(laugh(A)) :- person(A), where it
+%% said past(laugh(_)), said back `Everything laughed.'; `Nobody came.'
+%% is_not(past(come(A))) :- person(A). One of a thing has none.
+lg_entity(qp(every, K), ent(V, Conds, every), []) :- !, lg_kind_conds(K, V, Conds).
 %% `Those' as a relative clause's head (since 1.146.0) is every one the
 %% clause describes: `He forgave those who had harmed him.' is a rule, as
 %% `everyone who' is.
@@ -2370,7 +2439,7 @@ lg_entity(qp(much, thing), ent(const(much), [], const), []) :- !.
 %% dog(A).
 lg_entity(np(N, _, D, As), ent(V, Conds, D), []) :- memberchk(D, [no, any]), !,
     lg_noun_conds(N, As, V, Conds).
-lg_entity(qp(D, _), ent(_, [], D), []) :- memberchk(D, [no, any]), !.
+lg_entity(qp(D, K), ent(V, Conds, D), []) :- memberchk(D, [no, any]), !, lg_kind_conds(K, V, Conds).
 lg_entity(qp(some, _), ent(_, [], some), []) :- !.
 lg_entity(wh(_), ent(_, [], wh), []) :- !.
 lg_entity('$const'(C), ent(const(C), [], const), []) :- !.
@@ -2379,6 +2448,15 @@ lg_entity(of(P, NP), E, Ms) :- !, lg_possessed(P, NP, E, Ms).
 %% noun phrase names, the constant all(T) round its term: `Chemicals could
 %% kill all the wildlife.' says all(the(wildlife)), `He paid all his bills.'
 %% past(pay(he, all(of(pl(bill), he)))).
+%% SUCH BEFORE A MASS NOUN (since 1.174.0) is the constant such(T) round
+%% its term, as only(T) is: `He was taken aback by such inhospitality.'
+%% says past(by(take_aback(he), such(inhospitality))), `Such land is
+%% practical ...' practical(such(land)); before an indefinite noun phrase
+%% it is its first modifier (lg_active/2).
+lg_entity(such(NP), ent(const(such(C)), [], const), Ms) :-
+    nonvar(NP), NP = np(_, sg, mass, _), !,
+    lg_entity(NP, ent(T, Conds, Q), Ms),
+    ( Q == const, T = const(C), Conds == [] -> true ; lg_no(determiner(such)) ).
 lg_entity(such(_), _, _) :- !, lg_no(determiner(such)).
 lg_entity(refl(_), _, _) :- !, lg_no(pronoun(reflexive)).
 %% A RECIPROCAL (since 1.158.0) is the constant of its words, each_other or
@@ -2829,6 +2907,10 @@ lg_possessed(P, NP, E, Ms) :-
 %% 1.173.0: `No escape from the ghetto.'), every, each and all every.
 lg_every_q(D, Q) :- ( memberchk(D, [no, any]) -> Q = D ; Q = every ).
 
+%% The conditions of a quantifier pronoun's kind (since 1.174.0): a
+%% person's, person(V); a thing's, none.
+lg_kind_conds(K, V, Conds) :- ( K == person -> Conds = [pred(person, [V])] ; Conds = [] ).
+
 lg_np_pp(H, P, X, E, Ms) :-
     ( atom(P) -> true ; lg_no(adposition(P)) ),
     lg_arg(adposition, X, _, Xc, XMs),
@@ -2838,6 +2920,10 @@ lg_np_pp_c(H, P, Xc, XMs, E, Ms) :-
     (   nonvar(H), H = np(N, Num, D, As)
     ->  lg_np_term(N, Num, As, T0), T =.. [P, T0, Xc],
         (   D == def -> E = ent(const(the(T)), [], const), Ms = XMs
+        %% Of a demonstrative (since 1.174.0) its determiner round the
+        %% phrase's term, as a definite one's the(T) (`these approaches to
+        %% understanding history' this(to(pl(approach), ...))).
+        ;   memberchk(D, [this, that]) -> DT =.. [D, T], E = ent(const(DT), [], const), Ms = XMs
         ;   D == mass -> E = ent(const(T), [], const), Ms = XMs
         ;   D == indef
         ->  lg_noun_conds(N, As, V, Conds),
@@ -2860,11 +2946,13 @@ lg_np_pp_c(H, P, Xc, XMs, E, Ms) :-
         ;   lg_no(determiner(D))
         )
     %% A quantifier pronoun of every, no or any (since 1.172.0): the phrase
-    %% a condition of the rule's variable (`Everyone in the office laughed.'
-    %% past(laugh(A)) :- in(A, the(office))).
-    ;   nonvar(H), H = qp(Q, _), memberchk(Q, [every, no, any])
+    %% a condition of the rule's variable after its kind's (since 1.174.0)
+    %% (`Everyone in the office laughed.' past(laugh(A)) :- person(A), in(A,
+    %% the(office))).
+    ;   nonvar(H), H = qp(Q, K), memberchk(Q, [every, no, any])
     ->  ( XMs == [] -> true ; lg_no(adposition(every)) ),
-        E = ent(V, [pred(P, [V, const(Xc)])], Q), Ms = []
+        lg_kind_conds(K, V, KConds), append(KConds, [pred(P, [V, const(Xc)])], Conds),
+        E = ent(V, Conds, Q), Ms = []
     %% Of `some' (since 1.173.0) the one individual, someone or something,
     %% the phrase a fact of it, as an adjective after it is (`Someone in the
     %% audience coughed.' past(cough(someone)), in(someone, the(audience))).
@@ -3190,14 +3278,15 @@ lg_const_term(T) :-
 lg_det_term(T) :-
     compound(T), ground(T),
     (   T = the(X) -> ( lg_np_shape(X) -> true ; lg_pp_shape(X) -> true ; lg_to_shape(X) -> true ; lg_ppadv_shape(X) )
-    ;   T = this(X) -> lg_dem_shape(X)
-    ;   T = that(X) -> lg_dem_shape(X)
+    ;   T = this(X) -> ( lg_dem_shape(X) -> true ; lg_pp_shape(X) )
+    ;   T = that(X) -> ( lg_dem_shape(X) -> true ; lg_pp_shape(X) )
     ;   T = a(X) -> ( X = of(Y, P) -> lg_np_shape(Y), lg_poss_term(P) ; lg_np_shape(X) -> true ; lg_pp_shape(X) -> true ; lg_to_shape(X) -> true ; lg_ppadv_shape(X) )
     ;   T = a(X, K) -> integer(K), K > 1, lg_det_term(a(X))
     ;   T = of(of(X, P0), P) -> lg_np_shape(X), lg_poss_term(P0), lg_poss_term(P)
     ;   T = of(X, P) -> lg_np_shape(X), \+ lg_ap_atom(X), lg_poss_term(P)
     ;   T = all(X) -> ( lg_det_term(X), X \= a(_), X \= a(_, _) -> true ; atom(X) -> ( lg_np_shape(X) -> true ; lg_pron_np(X, _) ) ; \+ lg_det_term(X), lg_np_shape(X) )
     ;   T = only(X) -> lg_det_term(X)
+    ;   T = such(X) -> ( lg_det_term(X) -> true ; lg_np_shape(X) )
     ;   T = even(X) -> lg_det_term(X)
     ;   T = more_than(X) -> lg_det_term(X)
     ;   T = ing(X) -> lg_inf_shape(X)
@@ -3404,6 +3493,20 @@ logic_write(L, utterance(I, [fact(pred(intj, [const(M)]))|Items]), Text) :-
     ),
     atomic_list_concat([S1b|Ss], ' ', Text),
     ignore(I = assertion).
+logic_write(L, utterance(I, [fact(pred(conj, [const(K)]))|Items]), Text) :-
+    atom(K), Items \== [], memberchk(K, [and, but, or]), !,
+    must_be(atom, L),
+    lg_code_loaded(cocolog),
+    lg_groups(Items, Groups),
+    lg_say_all(L, Groups, Said),
+    findall(S, member(S-_, Said), [S1|Ss]),
+    (   catch(typology_read(L, S1, IR), _, fail),
+        catch(typology_write(L, lead(K, IR), S1b), _, fail)
+    ->  true
+    ;   lg_capital(K, C), atomic_list_concat([C, '.', ' ', S1], S1b)
+    ),
+    atomic_list_concat([S1b|Ss], ' ', Text),
+    ignore(I = assertion).
 logic_write(L, utterance(_, Items), Text) :-
     must_be(atom, L),
     lg_code_loaded(cocolog),
@@ -3440,7 +3543,7 @@ lg_say_all(L, [G|Gs], Ss0, Done, [S-How|Said]) :-
 lg_say_again(L, [fact(A)], Ss0, Done, S) :-
     member(F, Done), lg_individual_fact(F, N, C),
     lg_core(A, pred(_, Args)), lg_names_in(C, Args),
-    (   typology_meaning(L, person, N) -> member(P, [pron(3, sg, m), pron(3, sg, f)]) ; P = pron(3, sg, n) ),
+    lg_noun_sex(L, N, G), P = pron(3, sg, G),
     lg_atom_ir(L, A, sub(C, P), IR),
     catch(typology_write(L, IR, S), _, fail),
     append(Ss0, [S], Ss1), atomic_list_concat(Ss1, ' ', Text),
@@ -3483,6 +3586,7 @@ lg_term_facts(all(X), Fs) :- nonvar(X), !,
     ;   X = of(T, P) -> lg_shape_facts(of(T, P), const(all(X)), Fs)
     ).
 lg_term_facts(only(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
+lg_term_facts(such(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(even(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(more_than(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(T, Fs) :- compound(T), T =.. [F, X], lg_part_fun(_, F), !, lg_term_facts(X, Fs).
@@ -3767,6 +3871,24 @@ lg_rule_ir(L, H0, [pred(N, [V1])|Cs], IR) :-
 lg_rule_ir(L, not(H), [pred(one_of, [V1, G])], IR) :-
     V1 == var(1), G \= var(_), lg_arg_np(L, plain, G, GNP), !,
     lg_atom_ir(L, H, var1(part(none, GNP)), IR).
+%% A RULE OVER ONE PERSON ALONE (since 1.174.0) says var(1) by `everyone',
+%% or `nobody' where the conclusion is denied, first: `past(laugh(A)) :-
+%% person(A).' is `Everyone laughed.', `is_not(past(come(A))) :-
+%% person(A).' `Nobody came.'.
+lg_rule_ir(L, not(H), [pred(person, [V1])], IR) :-
+    V1 == var(1), lg_atom_ir(L, H, var1(qp(no, person)), IR).
+lg_rule_ir(L, H, [pred(person, [V1])], IR) :-
+    V1 == var(1), H \= not(_), lg_atom_ir(L, H, var1(qp(every, person)), IR).
+%% ... and with one adposition phrase, the person's subject noun phrase
+%% with the phrase after it: `past(laugh(A)) :- person(A), in(A,
+%% the(office)).' is `Everyone in the office laughed.', `is_not(past(speak(A)))
+%% :- person(A), in(A, the(room)).' `Nobody in the room spoke.'.
+lg_rule_ir(L, H0, [pred(person, [V1]), pred(P, [V2, const(R)])], IR) :-
+    V1 == var(1), V2 == var(1), atom(P),
+    catch(typology_meaning(L, adposition, P), _, fail),
+    lg_const_np(L, [], R, NP),
+    ( nonvar(H0), H0 = not(H) -> Q = no ; H = H0, Q = every ),
+    lg_atom_ir(L, H, var1(np_pp(qp(Q, person), pp(P, NP))), IR).
 lg_rule_ir(L, not(H), [pred(N, [var(1)])|Cs], IR) :-
     lg_class_ok(L, N/1, noun),
     lg_adjective_conds(L, Cs, As),
@@ -4122,10 +4244,15 @@ lg_atom_ir(L, pred(P, [A, B, F]), How, IR) :-
     IR = clause(P, present, pos, S, oc(O, Pred)).
 %% Two objects (since 1.117.0): the three arguments of a verb that may
 %% take two, the subject and the two objects (give(john, mary, the(book))
-%% `John gives Mary the book.').
+%% `John gives Mary the book.'); since 1.174.0 any verb's whose second
+%% argument is a personal pronoun's constant, as the reader's chance of
+%% two objects reads it (`past(\'e-mail\'(she, i, the(good(news)))).' `She
+%% e-mailed me the good news.').
 lg_atom_ir(L, pred(P, [A, B, C]), How, IR) :-
     \+ ( nonvar(C), C = fun(_, _) ),
-    catch(ty_verb_of(L, two_objects, P), _, fail),
+    (   catch(ty_verb_of(L, two_objects, P), _, fail) -> true
+    ;   nonvar(B), B = const(BC), atom(BC), lg_pron_np(BC, _), typology_meaning(L, verb, P)
+    ),
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, IO),
     lg_arg_np(L, How, C, DO), !,
@@ -4236,6 +4363,9 @@ lg_rel_mods_back(L, [M, A|Ws], [adv(M, A)|As]) :-
     lg_rel_mods_back(L, Ws, As).
 lg_rel_mods_back(L, [A|Ws], [A|As]) :-
     typology_meaning(L, adjective, A),
+    lg_rel_mods_back(L, Ws, As).
+lg_rel_mods_back(L, [M|Ws], [n(M)|As]) :-
+    \+ typology_meaning(L, adjective, M), typology_meaning(L, noun, M),
     lg_rel_mods_back(L, Ws, As).
 
 %% A noun of relation is definite first (`the father of'), and indefinite
@@ -4491,6 +4621,11 @@ lg_const_np(L, Cs, the(T), np_pp(np(N, Num, def, As), adv(M, pp(P, XNP)))) :-
     lg_np_of_term(L, T0, N, Num, As),
     lg_const_np(L, Cs, X, XNP).
 lg_const_np(L, Cs, the(T), np(N, Num, def, As)) :- !, lg_np_of_term(L, Cs, T, N, Num, As).
+lg_const_np(L, Cs, DT, np_pp(np(N, Num, D, As), pp(P, XNP))) :-
+    compound(DT), DT =.. [D, T], memberchk(D, [this, that]),
+    lg_pp_term(T), T =.. [P, T0, X], typology_meaning(L, adposition, P),
+    lg_np_of_term(L, T0, N, Num, As),
+    lg_const_np(L, Cs, X, XNP), !.
 lg_const_np(L, Cs, DT, NP) :-
     compound(DT), DT =.. [D, T], memberchk(D, [this, that]), !,
     (   nonvar(T), T = of(T0, P), lg_poss_term(P)
@@ -4512,6 +4647,7 @@ lg_const_np(L, _, all(T), np(N, pl, all, As)) :-
     nonvar(T), T = pl(_), lg_np_of_term(L, T, N, pl, As), !.
 lg_const_np(L, Cs, all(T), all(NP)) :- nonvar(T), compound(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, only(T), only(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
+lg_const_np(L, Cs, such(T), such(NP)) :- nonvar(T), lg_const_np(L, Cs, T, NP), nonvar(NP), NP = np(_, sg, mass, _), !.
 lg_const_np(L, Cs, even(T), even(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, more_than(T), more_than(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, T, part(Q, NP)) :- compound(T), T =.. [F, X], lg_part_fun(Q, F), !, lg_const_np(L, Cs, X, NP).

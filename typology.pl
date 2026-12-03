@@ -977,6 +977,12 @@
 %%                                     1.104.0 an adposition phrase alone
 %%                                     is phrase(pp(Prep, NP)) (`In direct
 %%                                     sunlight.')
+%%     lead(Kind, IR)                  a sentence that begins with a
+%%                                     conjunction's word (since 1.174.0):
+%%                                     Kind and (ty_and/2's word), or but or
+%%                                     or (ty_conjunction/3's), the
+%%                                     sentence after it IR (`But there is
+%%                                     no choice.' is lead(but, exist(...)))
 %%
 %% WHAT IS PUBLIC:
 %%
@@ -2336,6 +2342,41 @@ ty_intj_split(L, Text, M, T2) :-
     sub_atom(Text, 0, 1, _, C), '$ty_intj'(L, C, P, M),
     atom_concat(P, T2, Text), T2 \== ''.
 
+%% A CONJUNCTION FIRST (since 1.174.0), the one word of ty_and(L, Words)
+%% or of a ty_conjunction(L, Kind, Words) row of but or or, then a space,
+%% before a sentence that reads on its own: lead(Kind, IR) (`But there is
+%% no choice.', `And in softness almost beyond hearing.'), the sentence
+%% given a capital where the language writes one. The chance after the
+%% interjection's, the last of a text that reads nothing else, so a text
+%% that reads with the word inside it reads so. Writing, the conjunction's
+%% word with a capital, then the sentence with none the writer gave it.
+ty_lead_split(L, Text, K, T2) :-
+    sub_atom(Text, B, 1, _, ' '), !,
+    sub_atom(Text, 0, B, _, W0), downcase_atom(W0, W),
+    (   ty_and(L, [W]) -> K = and
+    ;   ty_conjunction(L, K, [W]), memberchk(K, [but, or])
+    ), !,
+    B1 is B + 1, sub_atom(Text, B1, _, 0, R),
+    sub_atom(R, 0, 1, _, C0), upcase_atom(C0, C), sub_atom(R, 1, _, 0, RR),
+    atom_concat(C, RR, T2), T2 \== ''.
+
+%% The last chances of ty_read_one/4, a predicate of their own (since
+%% 1.174.0: in the clause, the conjunction's passed a row's page): an
+%% interjection first, then a conjunction first.
+ty_read_first_word(L, Text, Topics, IR1) :-
+    (   ty_intj_split(L, Text, M, T2),
+        typology_read(L, T2, IR2, Topics),
+        IR1 = '$ty_out'(intj(M, IR2))
+    *-> true
+    ;   ty_lead_split(L, Text, K, T2),
+        typology_read(L, T2, IR2, Topics),
+        IR1 = '$ty_out'(lead(K, IR2))
+    ).
+
+ty_lead_word(L, K, W) :-
+    (   K == and -> once(ty_and(L, Ws)) ; once(ty_conjunction(L, K, Ws)) ),
+    atomic_list_concat(Ws, ' ', W).
+
 %% TWO HYPHENS, A DASH (since 1.129.0), join two sentences of one text: the
 %% words before the dash a sentence of their own, a statement, and the
 %% words after it a sentence with the text's end mark, dash(IR1, IR2)
@@ -2487,8 +2528,8 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_time_chance(L, Lowered),
         b_setval('$ty_time', on),
         ( member(MW, Lowered), atom(MW), '$ty_measw'(MW, L, _) -> b_setval('$ty_meas', on) ; b_setval('$ty_meas', off) ),
-        ty_time_front(L, Lowered, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
-        b_setval('$ty_time', off), b_setval('$ty_meas', off)
+        ty_time_read(L, Text, Written, Lowered, Topics, Mood, IR1),
+        b_setval('$ty_time', off), b_setval('$ty_meas', off), b_setval('$ty_ger', off)
     *-> true
     ;   ty_massa_ahead(L, Lowered),
         b_setval('$ty_massa_go', on),
@@ -2656,9 +2697,7 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_padv_used(As, IR3), ty_cback_grade(M, IR3, IR2),
         IR1 = '$ty_out'(IR2)
     *-> true
-    ;   ty_intj_split(L, Text, M, T2),
-        typology_read(L, T2, IR2, Topics),
-        IR1 = '$ty_out'(intj(M, IR2))
+    ;   ty_read_first_word(L, Text, Topics, IR1)
     ),
     ( Rc == yes -> ty_ir_has_recip(IR1) ; true ),
     ty_ir_out(IR1, IR).
@@ -3087,15 +3126,59 @@ ty_pvc_read(K, L, Text, Written, Lowered, Topics, Mood, IR) :-
 
 %% The two particle verb chances after the chance of a verb's form (since
 %% 1.172.0): a command verb's particle, then a phrasal row's other object;
-%% a clause of their own, so ty_read_one/4 stays on a page.
+%% a clause of their own, so ty_read_one/4 stays on a page. Then (since
+%% 1.174.0) the chance of two objects (ty_ioc_read/7).
 ty_late_phrasal(L, Text, Written, Lowered, Topics, Mood, IR) :-
-    '$ty_phrasal_made'(L),
-    (   ty_pvc_read(command, L, Text, Written, Lowered, Topics, Mood, IR)
+    (   '$ty_phrasal_made'(L),
+        (   ty_pvc_read(command, L, Text, Written, Lowered, Topics, Mood, IR)
+        *-> true
+        ;   ty_pvk_chance(L, Lowered, Ks),
+            ty_pvk_rows(L, Ks, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)),
+            ty_pvk_used(Ks, IR)
+        )
     *-> true
-    ;   ty_pvk_chance(L, Lowered, Ks),
-        ty_pvk_rows(L, Ks, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)),
-        ty_pvk_used(Ks, IR)
+    ;   ty_ioc_read(L, Text, Written, Lowered, Topics, Mood, IR)
     ).
+
+%% THE CHANCE OF TWO OBJECTS (since 1.174.0): where the words read nothing
+%% else, a form of a verb with an object pronoun right after it (one that
+%% is no subject's: English `me', `him', `us', `them') and a word after the
+%% pronoun may take two objects, io(Pronoun, Object), as a verb of the
+%% ty_verb_list(L, two_objects, Base) row does ('$ty_iov'/2 rows for the
+%% read alone, ty_ioc_rows/3), and the reading is kept only where such a
+%% verb takes such a pronoun first: `She e-mailed me the good news.',
+%% `Reserve me a seat on a flight.', `She shot him an impatient
+%% side-glance.'. A pronoun's word that is a possessive's word too is no
+%% such pronoun (`Her love of music remains her one saving grace.'). The
+%% writer writes such an IR the same way (ty_write_any/5).
+ty_ioc_read(L, Text, Written, Lowered, Topics, Mood, IR) :-
+    ty_ioc_chance(L, Lowered, Vs),
+    ty_ioc_rows(L, Vs, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR)),
+    ty_ir_io_verb(IR, V), memberchk(V, Vs), !.
+
+ty_ioc_chance(L, Ws, Vs) :-
+    findall(B, ty_ioc_at(L, Ws, B), Vs0), sort(Vs0, Vs), Vs \== [].
+
+ty_ioc_at(L, Ws, B) :-
+    append(_, [W, P, _|_], Ws), atom(W), atom(P),
+    ty_pronoun(L, o, [P], _), \+ ty_pronoun(L, s, [P], _), \+ ty_possessive_pronoun(L, [P], _, _),
+    '$ty_vfirst'(W, L, B), atom(B), \+ '$ty_iov'(B, L).
+
+ty_ioc_rows(L, Vs, G) :-
+    setup_call_cleanup(forall(member(V, Vs), assertz('$ty_iov'(V, L))), G,
+                       forall(member(V, Vs), ignore(retract('$ty_iov'(V, L))))).
+
+%% A verb of the IR whose two objects' first is a personal pronoun.
+ty_ir_io_verb(T, V) :-
+    compound(T),
+    (   ( T = clause(V, _, _, _, O) ; T = clause(V, _, _, _, O, _) ), atom(V),
+        nonvar(O), O = io(P, _), nonvar(P), P = pron(_, _, _)
+    ;   T =.. [_|As], member(A, As), ty_ir_io_verb(A, V)
+    ).
+
+%% Writing, the IR's verbs of two objects no row names.
+ty_ir_ioc(L, IR, Vs) :-
+    findall(V, ( ty_ir_io_verb(IR, V), \+ '$ty_iov'(V, L) ), Vs0), sort(Vs0, Vs), Vs \== [].
 
 ty_pvc_rows(L, Ps, G) :-
     findall(B, ( member(B-_, Ps), typology_command_verb(L, B) ), Bs0), sort(Bs0, Bs),
@@ -3949,6 +4032,25 @@ ty_time_front(_, _, G) :- call(G).
 %% An adverb of the template's ty_measure_adverb/2 row (since 1.159.0).
 ty_measure_word(L, W) :- '$ty_measw'(W, L, _), !.
 
+%% The time's chance's reads: the words, then with the gerund's flag too
+%% where they read nothing without it and hold a time phrase of every or
+%% each (since 1.174.0: `He read a chapter every night before falling
+%% asleep.', whose time phrase is no second object now; with the gerund's
+%% flag at every time phrase, `After fishing for an hour he still had not
+%% had a bite.' took 4.9 million inferences).
+ty_time_read(L, Text, Written, Lowered, Topics, Mood, IR1) :-
+    (   ty_time_front(L, Lowered, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1))
+    *-> true
+    ;   ty_time_each(L, Lowered), ty_ger_chance(L, Lowered), b_setval('$ty_ger', on),
+        ty_time_front(L, Lowered, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1))
+    ).
+
+%% A time phrase of every or each in the words (since 1.174.0).
+ty_time_each(L, Ws) :-
+    append(_, [D, N|_], Ws), atom(D), atom(N),
+    ( ty_article(L, every, _, _, D) -> true ; ty_article(L, each, _, _, D) ),
+    ty_time_word(L, N), !.
+
 ty_time_word(L, W) :-
     (   ty_noun_of(L, time, W) -> true
     ;   once(ty_noun(L, N, _, _, _, W)), ty_noun_of(L, time, N)
@@ -4246,7 +4348,8 @@ ty_read_bases(L, Surface, Topics, Mood, IR0, C) :-
     (   nb_current('$ty_context_n', CxN0) -> true ; CxN0 = 0 ),
     CxId is CxN0 + 1,
     nb_setval('$ty_context_n', CxId),
-    Context = ctx(CxId, Bases, Topics),
+    length(Bases, CxNF),
+    Context = ctx(CxId, Bases, Topics, CxNF),
     b_setval('$ty_context', Context),
     b_setval('$ty_words', Bases),
     b_setval('$ty_rel_open', f([])),
@@ -4488,6 +4591,14 @@ typology_write(L, dash(A, B), Text, Topics) :- !,
     ty_write_any(L, B, Topics, Mood2, Ts2),
     ty_text_on(L, Mood2, Ts2, Text2),
     atomic_list_concat([P1, '--', Text2], Text).
+typology_write(L, lead(K, B), Text, Topics) :- !,
+    must_be(atom, L),
+    must_be(list, Topics),
+    ty_lead_word(L, K, W),
+    ty_write_any(L, B, Topics, Mood, Ts),
+    ty_text_on(L, Mood, Ts, T2),
+    sub_atom(W, 0, 1, _, C0), upcase_atom(C0, C), sub_atom(W, 1, _, 0, WR),
+    atomic_list_concat([C, WR, ' ', T2], Text).
 typology_write(L, intj(M, B), Text, Topics) :- !,
     must_be(atom, L),
     must_be(list, Topics),
@@ -4525,6 +4636,8 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ->  once(ty_pvc_rows(L, Ps, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_pvk(L, IR, Ks), once(ty_pvk_rows(L, Ks, ty_write_parts(L, IR, Topics, Mood, Tokens))),
         ty_pvk_back(L, IR, Mood, Tokens)
+    ->  true
+    ;   ty_ir_ioc(L, IR, Vs), once(ty_ioc_rows(L, Vs, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ->  true
     ;   ty_ir_denies(L, IR)
     ->  once(ty_deny_on(ty_write_parts(L, IR, Topics, Mood, Tokens)))
@@ -4645,7 +4758,13 @@ ty_ir_massr(L, T) :-
 %% wrote under (a bare noun's modifier before it, '$ty_massr', with that
 %% pass's '$ty_apnp').
 ty_reads_as(Mood, L, IR0, Tokens, Topics, Massr) :-
-    ty_new_context(Tokens, Topics, Context),
+    %% The context's making, written in place (since 1.174.0, when
+    %% ty_new_context/3 went): a call less a write.
+    (   nb_current('$ty_context_n', CxN0) -> true ; CxN0 = 0 ),
+    CxId is CxN0 + 1,
+    nb_setval('$ty_context_n', CxId),
+    length(Tokens, CxNF),
+    Context = ctx(CxId, Tokens, Topics, CxNF),
     ( Massr == on -> APNP = on ; APNP = off ),
     \+ \+ ( b_setval('$ty_context', Context),
            b_setval('$ty_nn', on),
@@ -5341,18 +5460,19 @@ ty_text_on(L, Mood, Tokens, Text) :-
 
 %% ---- the meaning of a word with several -----------------------------------------
 %%
-%% The context of a read, ctx(Id, Words, Given): the words read and the
-%% topics given. A writer's first parse has none, and its check the words
-%% it wrote; ty_meant//3 asks it after each word the grammar takes. What a
+%% The context of a read, ctx(Id, Words, Given, N): the words read, the
+%% topics given and the number of the words (since 1.174.0: ty_meant/5
+%% counted them at each word taken, a length/2 of the sentence each
+%% time). A writer's first parse has none, and its check the words it
+%% wrote; ty_meant//3 asks it after each word the grammar takes. What a
 %% check works out for a word is kept under the context's Id (the memo
 %% '$ty_memo', a global, not the knowledge base: ty_meant_each/8), so a
 %% parse that takes the same word many times as it backtracks works it out
 %% once.
 
-ty_new_context(Words, Given, ctx(Id, Words, Given)) :-
-    (   nb_current('$ty_context_n', N0) -> true ; N0 = 0 ),
-    Id is N0 + 1,
-    nb_setval('$ty_context_n', Id).
+%% A context is made in the two places that read (ty_read_words/7) and
+%% check a write (ty_reads_as/6), each its body in place: ty_new_context/3
+%% is gone since 1.174.0, when its last caller wrote it in place.
 
 
 %% The meanings of a word in one class, looked up by the word (a linked
@@ -5376,8 +5496,8 @@ ty_class_meaning(L, adposition, W, M) :-
 
 %% Ws, just taken (the words S follow), in the meaning Sense.
 ty_meant(L, Sense, Ws, S, S) :-
-    (   nb_current('$ty_context', Ctx), Ctx = ctx(Id, Full, _)
-    ->  length(Full, NF), length(Ws, NW), length(S, NS),
+    (   nb_current('$ty_context', Ctx), Ctx = ctx(Id, Full, _, NF)
+    ->  length(Ws, NW), length(S, NS),
         Pos is NF - NW - NS,
         ty_meant_each(Ws, Pos, S, L, Sense, Id, Full, Ctx)
     ;   true
@@ -5390,24 +5510,28 @@ ty_meant(L, Sense, Ws, S, S) :-
 %% where the memo has no answer. Through 1.164.0 they were made for every
 %% word taken, its position counted from them, and the memo asked through
 %% a predicate of its own (ty_memo/4) twice a word: 546 452 inferences of
-%% English's round trips, 1 081 640 of Spanish's.
+%% English's round trips, 1 081 640 of Spanish's. The memo is a list of
+%% Key-Value pairs since 1.174.0, asked by memberchk/2, one inference: an
+%% AVL tree (library(assoc)) cost some sixteen steps a put and two a look,
+%% 640 000 of English's round trips, and the list of one sentence's words
+%% is short.
 ty_meant_each([], _, _, _, _, _, _, _).
 ty_meant_each([W|Ws], Pos, S, L, Sense, Id, Full, Ctx) :-
-    (   nb_current('$ty_memo', memo(Id, A0)) -> true ; empty_assoc(A0) ),
-    (   get_assoc(p(Pos, W), A0, Fit)
+    (   nb_current('$ty_memo', memo(Id, A0)) -> true ; A0 = [] ),
+    (   memberchk(p(Pos, W)-Fit, A0)
     ->  A1 = A0
     ;   length(Prefix, Pos), append(Prefix, _, Full), reverse(Prefix, Back),
         append(Ws, S, Ahead),
         ty_sense_fit(L, W, Back, Ahead, Fit),
-        put_assoc(p(Pos, W), A0, Fit, A1), nb_setval('$ty_memo', memo(Id, A1))
+        A1 = [p(Pos, W)-Fit|A0], nb_setval('$ty_memo', memo(Id, A1))
     ),
     (   Fit = sense(Sense1)
     ->  Sense1 = Sense
     ;   Sense =.. [C, M],
-        (   get_assoc(t(W, C), A1, Best)
+        (   memberchk(t(W, C)-Best, A1)
         ->  true
         ;   ty_topic_best(L, W, C, Ctx, Best),
-            put_assoc(t(W, C), A1, Best, A2), nb_setval('$ty_memo', memo(Id, A2))
+            nb_setval('$ty_memo', memo(Id, [t(W, C)-Best|A1]))
         ),
         ( Best == all -> true ; memberchk(M, Best) )
     ),
@@ -5483,8 +5607,8 @@ ty_topic_count(L, W, M, Ctx, N) :-
 %% are found from the topic, by meaning, and not each word of the sentence
 %% by its form: a table of thousands of verbs is not walked for every word
 %% read.
-ty_context_has(_, _, T, ctx(_, _, Given)) :- memberchk(T, Given), !.
-ty_context_has(L, W, T, ctx(_, Words, _)) :-
+ty_context_has(_, _, T, ctx(_, _, Given, _)) :- memberchk(T, Given), !.
+ty_context_has(L, W, T, ctx(_, Words, _, _)) :-
     ty_topic_meaning(T, M),
     ty_meaning_word(L, M, C, W1),
     W1 \== W,
@@ -7964,7 +8088,8 @@ ty_object(L, V, O, How) -->
         ty_ocomp_pred(L, none, Pred)
     ;   { O = oc(NP, Pred), How = ocomp },
         ty_role(L, o, NP),
-        ty_ocomp_pred(L, NP, Pred)
+        ty_ocomp_pred(L, NP, Pred),
+        { \+ ty_time_pred(Pred, L) }
     ).
 %% A VERB WITH TWO OBJECTS (since 1.117.0: `He gave the customer a
 %% demonstration.' is clause(give, past, pos, pron(3, sg, m),
@@ -7977,7 +8102,7 @@ ty_object(L, V, io(IO, DO), io) -->
     { nonvar(V), '$ty_iov'(V, L) },
     ty_role(L, o, IO),
     ty_role(L, o, DO),
-    { ty_io_ok(IO, DO) }.
+    { ty_io_ok(IO, DO), \+ ty_time_pred(DO, L) }.
 %% A LINKING VERB'S COMPLEMENT (since 1.122.0: `The situation became
 %% ugly.' is clause(become, past, pos, np(situation, sg, def, []),
 %% sc(adj([ugly])))): after a verb ty_verb_list(L, linking, Base) names,
@@ -8204,6 +8329,15 @@ ty_meas_ok(clause(_, _, _, _, O, [J|_]), L) :-
     ty_measure_adverb(L, Ms), memberchk(M, Ms), ty_meas_noun(L, N), !,
     fail.
 ty_meas_ok(_, _).
+
+%% A TIME PHRASE OF `EVERY' OR `EACH' (since 1.174.0) is no second object
+%% and no object's complement (ty_object//4): `He read the book every
+%% night.' and `They held a meeting every month.' are read as a time
+%% ('$ty_time', ty_time_chance/2), not the night read to the book or the
+%% meeting held to be a month.
+ty_time_pred(P, L) :-
+    nonvar(P), ( P = np(N, _, D, _) -> true ; P = np_pp(H, _), nonvar(H), H = np(N, _, D, _) ),
+    memberchk(D, [every, each]), ty_noun_of(L, time, N).
 
 ty_meas_noun(L, N) :- ( ty_noun_of(L, time, N) -> true ; ty_noun_of(L, measure, N) ).
 

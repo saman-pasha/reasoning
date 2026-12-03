@@ -31,16 +31,16 @@ example sentences, none of the first's, spread over WordNet's 45 topics
 `lexicon/SOURCES.md` says how). Every step reports both sets' counts:
 `tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4` measures the second
 as the first is measured, and test/typology.pl's english_topics holds the
-first 2 000 of it to a floor. At 1.173.0 the second set: 13 967 of the
-16 000 into the IR, 13 799 of them into Cocolog (1.172.0: 13 950 and
-13 752; 1.171.0: 13 911 and 13 656). A change must lose no
+first 2 000 of it to a floor. At 1.174.0 the second set: 13 977 of the
+16 000 into the IR, 13 837 of them into Cocolog (1.173.0: 13 967 and
+13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set.
 
 The reasoning library translates ALL 8 000 sentences of `lexicon/prose.txt`
 from English into the IR, and ALL of that IR into Cocolog. Every step
 moves one of the two counts and reports both (`tools/logic/prose.pl`;
-STATUS.md keeps them): at 1.173.0, 7 203 into the IR, 7 120 of them into
-Cocolog (1.172.0: 7 197 and 7 102; 1.170.0 and 1.171.0: 7 192 and 7 089; 1.169.0: 7 171 and 7 066; 1.168.0: 7 165 and 7 053; 1.167.0: 7 155 and 7 045; 1.166.0: 7 144 and 7 034; 1.165.0: 7 131 and 7 022; 1.164.0: 7 114 and 7 006; 1.163.0: 7 100 and 6 989; 1.162.0: 7 080 and 6 960; 1.161.0: 7 054 and 6 931; 1.160.0: 7 045 and 6 916; 1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
+STATUS.md keeps them): at 1.174.0, 7 206 into the IR, 7 128 of them into
+Cocolog (1.173.0: 7 203 and 7 120; 1.172.0: 7 197 and 7 102; 1.170.0 and 1.171.0: 7 192 and 7 089; 1.169.0: 7 171 and 7 066; 1.168.0: 7 165 and 7 053; 1.167.0: 7 155 and 7 045; 1.166.0: 7 144 and 7 034; 1.165.0: 7 131 and 7 022; 1.164.0: 7 114 and 7 006; 1.163.0: 7 100 and 6 989; 1.162.0: 7 080 and 6 960; 1.161.0: 7 054 and 6 931; 1.160.0: 7 045 and 6 916; 1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
 count says so. **Measure what blocks the rest before choosing a step**:
 at 1.80.0 the words no table has looked like the gap, and 5 115 of the
 8 000 had none -- 2 130 of them a noun phrase alone, which one rule read.
@@ -1469,6 +1469,43 @@ the main clause's subject joined to the main clause (lg_dep_clause/4), in
 the past where the main clause's tense is one of the past's
 (lg_dep_past/1), and an infinitive as a predicate is same(Subject,
 to(Atom)).
+
+**Since 1.174.0** the memo of ty_meant_each/8 ('$ty_memo') is a list of
+Key-Value pairs asked by memberchk/2, no AVL tree: each language's bench
+is 3 to 6 % fewer inferences (English 1 056 234, Spanish 1 248 320); the
+context is ctx(Id, Words, Given, N), N the number of the words, so
+ty_meant/5 counts no sentence again, and ty_new_context/3 is gone (its
+body written in place in ty_read_words/7 and ty_reads_as/6). Two new
+chances of a text that reads nothing else: two objects
+(ty_ioc_read/7 in ty_late_phrasal/7: a verb's word before a personal
+pronoun of the object role that is no subject's and no possessive's word
+(`her`), its '$ty_iov'/2 row for the read alone, kept
+where the IR's io/2 has that verb and a pronoun first; the writer's
+ty_ir_ioc/3 branch the same), and a conjunction first
+(ty_read_first_word/4, after the interjection's: ty_lead_split/4,
+lead(Kind, IR), written by typology_write/4's own clause). ty_object//4
+refuses a time phrase of every or each as io/2's second object and as
+oc/2's predicate (ty_time_pred/2), so ty_time_chance/2 reads it as a
+time; that chance's ty_time_read/7 reads the words again with
+'$ty_ger' on where they read nothing without it and ty_time_each/2
+finds a time phrase of every or each (`He read a chapter every night
+before falling asleep.`): with the flag on at every time phrase, `After
+fishing for an hour he still had not had a bite.` took 4.9 million
+inferences, past the measure's limit. At level 2: lg_entity/3 gives qp(every|no|any, person) the
+condition person(V) (lg_kind_conds/3), and lg_np_pp_c/6 the same before
+its phrase; lg_rule_ir/4 says a rule over person(var(1)) alone, or with
+one adposition phrase, by everyone or nobody; lg_atom_ir/4 takes three
+arguments of any verb whose second is a pronoun's constant as two
+objects; lg_noun_sex/3 chooses herself for a noun of lg_female/1;
+logic_from_ir/2 makes lead(K, IR) the fact conj(K) first, which
+logic_write/3 says again before the first sentence; such(T) round a mass
+noun's constant (lg_entity/3, lg_const_np/4, lg_det_term/1,
+lg_term_facts/2); a demonstrative's np_pp is DT round the phrase's term,
+lg_det_term/1 taking it as the(T)'s; lg_that_fun/2 joins a copula noun's
+plain adjectives into its name (lg_that_pred/4); lg_rel_mod_words/2 takes
+a noun before a noun of relation, and lg_rel_mods_back/3 reads it back;
+logic_read/3 takes logic_readings/3's second pass (lg_gpp/1) where the
+text reads and no reading has a form ('$lg_seen').
 
 **Since 1.173.0** the predeterminer kind `not' (the template's
 ty_predeterminer(L, not, Words), English `not') is a focus of a subject

@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -191,7 +191,7 @@ code_english :-
                '?- human(X).'-'Who is human?',
                '?- human(socrates).'-'Is Socrates human?',
                'happy(X) :- person(X), healthy(X), safe(X).'-'A person is happy if they are healthy and safe.',
-               'like(X, music) :- person(X).'-'Every person likes music.',
+               'like(X, music) :- person(X).'-'Everyone likes music.',
                'see(john, the(dog)).'-'John sees the dog.',
                'like(mary, john).'-'Mary likes John.',
                'is_sleep(john).'-'John sleeps.',
@@ -265,11 +265,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 951),
-    ( R >= 940 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 940 right', VR, ok),
-    ( K >= 937 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 937 kept', VK, ok).
+    check('the second measure: its sentences', N, 961),
+    ( R >= 950 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 950 right', VR, ok),
+    ( K >= 946 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 946 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1602,6 +1602,41 @@ someone_at_level2 :-
     ( C3 \== none, logic_translate(cocolog, english, C3, E3) -> true ; E3 = none ),
     check('a singular name alone is said back with exists', E3, 'The Catholic Church exists.').
 
+%% 1.174.0: a quantifier pronoun of a person with its kind, alone and
+%% with an adposition phrase; herself of a noun of a woman; a conjunction
+%% first; such before a mass noun; a demonstrative with a phrase; a joined
+%% copula name in a clause; a noun before a noun of relation; a generic
+%% plural's phrase through logic_read/3; a time phrase of every; a pronoun
+%% as the first of two objects.
+everyone_at_level2 :-
+    section('everyone, nobody, everyone in the office, herself, the queen, But there is, such inhospitality, this book on the table, a dead duck, a charter member, men in exile, every night, e-mailed me'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'Everyone laughed.'-'past(laugh(A)) :-\n    person(A).\n'-same,
+               'Nobody came.'-'is_not(past(come(A))) :-\n    person(A).\n'-same,
+               'Everyone in the office laughed.'-'past(laugh(A)) :-\n    person(A),\n    in(A, the(office)).\n'-same,
+               'Nobody in the room spoke.'-'is_not(past(speak(A))) :-\n    person(A),\n    in(A, the(room)).\n'-same,
+               'Every woman admires herself.'-'admire(A, A) :-\n    woman(A).\n'-same,
+               'The queen saw herself.'-'past(see(the(queen), the(queen))).\n'-same,
+               'But there is no choice.'-'conj(but).\nis_not(exist(A)) :-\n    choice(A).\n'-'But no choice exists.',
+               'And the dog barked.'-'conj(and).\npast(bark(the(dog))).\n'-same,
+               'He was taken aback by such inhospitality.'-'past(aback(take(such(inhospitality), he))).\n'-'Such inhospitality took him aback.',
+               'This book on the table is red.'-'red(this(on(book, the(table)))).\n'-same,
+               'He finally admitted that the legislation was a dead duck.'-'past(finally(admit(he, that(past(dead_duck(the(legislation))))))).\n'-same,
+               'He was a charter member of the movement.'-'past(charter_member(he, the(movement))).\n'-'He was the movement\'s charter member.',
+               'He read the book every night.'-'past(at_time(is_read(he, the(book)), A)) :-\n    night(A).\n'-same,
+               'She e-mailed me the good news.'-'past(\'e-mail\'(she, i, the(good(news)))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( once(( logic_read(english, 'Men in exile dream of hope.', U1), cocolog_write(U1, C1) )) -> true ; C1 = none ),
+    check('logic_read/3 takes the second pass', C1, 'dream(A, hope) :-\n    man(A),\n    in(A, exile).\n'),
+    ( once(( logic_read(english, 'Every man loves himself.', U2), cocolog_write(U2, C2) )) -> true ; C2 = none ),
+    check('logic_read/3 as before where the first pass has a form', C2, 'love(A, A) :-\n    man(A).\n').
+
 %% 1.170.0: `, though', for + a noun phrase + an infinitive, `to be' and
 %% an indefinite noun phrase with adjectives, a name before a noun, a noun
 %% of a quantity's plural verb, butter as a bare noun.
@@ -2029,7 +2064,7 @@ quantified_args :-
                'That is cool.'-'cool(that).\n'-same,
                'This immediately concerns your future.'-'immediately(concern(this, of(future, you))).\n'-'This concerns your future immediately.',
                'No dog barks.'-'is_not(bark(A)) :-\n    dog(A).\n'-same,
-               'No one heard him.'-'is_not(past(hear(_, he))).\n'-'Nobody heard him.',
+               'No one heard him.'-'is_not(past(hear(A, he))) :-\n    person(A).\n'-'Nobody heard him.',
                'We have no bananas.'-'is_not(have(we, A)) :-\n    banana(A).\n'-'We have no banana.',
                'You are in no danger.'-'is_not(in(you, A)) :-\n    danger(A).\n'-same,
                'He reads every big book.'-'is_read(he, A) :-\n    book(A),\n    big(A).\n'-same,

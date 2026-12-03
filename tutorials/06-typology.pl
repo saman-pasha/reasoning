@@ -230,7 +230,8 @@ main :-
                no_and_capitals,
                though_and_names,
                particles_and_ones,
-               of_kinds ]),
+               of_kinds,
+               leads_and_times ]),
            once(Section)),
     format("~ndone~n", []).
 
@@ -2392,6 +2393,31 @@ of_kinds :-
     must('not before everyone', P3-S3, pos-not(qp(every, person))),
     typology_write(english, IR3, W3),
     must('and written', W3, 'Not everyone agrees.').
+
+%% 138. BUT THERE IS NO CHOICE (1.174.0). A sentence that begins with a
+%% conjunction's word is lead(Kind, IR), read where nothing else reads
+%% (`But there is no choice.' lead(but, exist(...))); a personal pronoun
+%% and a noun phrase after a verb no row names with two objects are the two
+%% objects, where nothing else reads (`She e-mailed me the good news.'); a
+%% time phrase of `every' is no second object and no complement (`He read
+%% the book every night.' [time(np(night, sg, every, []))]).
+leads_and_times :-
+    typology_load(english),
+    once(typology_read(english, 'But there is no choice.', IR1)),
+    IR1 = lead(K1, _),
+    must('a conjunction first', K1, but),
+    typology_write(english, IR1, W1),
+    must('and written', W1, 'But there is no choice.'),
+    once(typology_read(english, 'She e-mailed me the good news.', IR2)),
+    IR2 = clause(_, _, _, _, io(pron(Pe2, Nu2, _), _)),
+    must('a pronoun as the first of two objects', Pe2-Nu2, 1-sg),
+    typology_write(english, IR2, W2),
+    must('and written', W2, 'She e-mailed me the good news.'),
+    once(typology_read(english, 'He read the book every night.', IR3)),
+    IR3 = clause(_, _, _, _, O3, J3),
+    must('the object and the time', O3-J3, np(book, sg, def, [])-[time(np(night, sg, every, []))]),
+    typology_write(english, IR3, W3),
+    must('and written', W3, 'He read the book every night.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3673,6 +3673,34 @@ of_kinds :-
              atomic_list_concat(['English, written: ', T], Label2),
              check(Label2, W, Back) )).
 
+%% 1.174.0: a conjunction first (lead/2), a pronoun as the first of two
+%% objects where no row names the verb, a time phrase of `every' that is no
+%% second object and no complement, a gerund after it in the time's chance.
+leads_and_times :-
+    section('But there is no choice; And the dog barked; she e-mailed me the good news; riddle me a riddle; read the book every night; held a meeting every week'),
+    forall(member(T-Want, [
+               'But there is no choice.'-lead(but, exist(present, pos, np(choice, sg, no, []))),
+               'And the dog barked.'-lead(and, clause(bark, past, pos, np(dog, sg, def, []), none)),
+               'She e-mailed me the good news.'-clause('e-mail', past, pos, pron(3, sg, f), io(pron(1, sg, _), np(news, sg, def, [good]))),
+               'Riddle me a riddle.'-clause(riddle, imperative, pos, pron(2, sg, _), io(pron(1, sg, _), np(riddle, sg, indef, []))),
+               'He read the book every night.'-clause(read, past, pos, pron(3, sg, m), np(book, sg, def, []), [time(np(night, sg, every, []))]),
+               'They held a meeting every week.'-clause(hold, past, pos, pron(3, pl, _), np(meeting, sg, indef, []), [time(np(week, sg, every, []))]),
+               'He read a chapter every night before falling asleep.'-clause(read, past, pos, pron(3, sg, m), np(chapter, sg, indef, []), [time(np(night, sg, every, [])), pp(before, ger(fall, none, [adv(asleep)]))]),
+               'He gave the customer a demonstration.'-clause(give, past, pos, pron(3, sg, m), io(np(customer, sg, def, []), np(demonstration, sg, indef, []))) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )),
+    %% the two-objects chance: a verb's word before an object pronoun, never
+    %% one that is a possessive's word too
+    ( typology:ty_ioc_chance(english, [drop, me, a, line], Vs1) -> true ; Vs1 = none ),
+    check('the two-objects chance before me', Vs1, [drop]),
+    ( typology:ty_ioc_chance(english, [her, love, of, music, remains, her, one, saving, grace], Vs2) -> true ; Vs2 = none ),
+    check('no two-objects chance before her', Vs2, none).
+
 %% 1.170.0: `, though' at the end, a participle's phrase first with no
 %% comma, for + a noun phrase + an infinitive, those + a participle, a name
 %% before a noun, an adposition with no object at a relative clause's end,
@@ -4740,8 +4768,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7171 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 171 sentences read at 1.173.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7175 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 175 sentences read at 1.174.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 

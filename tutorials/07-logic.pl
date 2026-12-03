@@ -134,6 +134,7 @@ main :-
     though_at_level2,
     ones_at_level2,
     someone_at_level2,
+    everyone_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1533,6 +1534,32 @@ someone_at_level2 :-
     must('not before all', C4, 'is_not(past(bark(all(pl(dog))))).\n'),
     logic_translate(cocolog, english, C4, E4),
     must('and back', E4, 'Not all dogs barked.').
+
+%% 105. EVERYONE IN THE OFFICE, HERSELF, BUT, SUCH (1.174.0). A quantifier
+%% pronoun of a person has its kind as a condition (`Everyone in the office
+%% laughed.' laugh(A) :- person(A), in(A, the(office))), and the rule is
+%% said back with `everyone' or `nobody'; a noun of a woman says
+%% `herself' (`Every woman admires herself.'); a conjunction first is the
+%% fact conj(K) (`But there is no choice.'); `such' before a mass noun is
+%% the constant such(T) (`He was taken aback by such inhospitality.').
+everyone_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'Everyone in the office laughed.', C1),
+    must('everyone with an adposition phrase', C1, 'past(laugh(A)) :-\n    person(A),\n    in(A, the(office)).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'Everyone in the office laughed.'),
+    logic_translate(english, cocolog, 'Every woman admires herself.', C2),
+    must('herself of a woman', C2, 'admire(A, A) :-\n    woman(A).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'Every woman admires herself.'),
+    logic_translate(english, cocolog, 'But there is no choice.', C3),
+    must('a conjunction first', C3, 'conj(but).\nis_not(exist(A)) :-\n    choice(A).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'But no choice exists.'),
+    logic_translate(english, cocolog, 'He was taken aback by such inhospitality.', C4),
+    must('such before a mass noun', C4, 'past(aback(take(such(inhospitality), he))).\n'),
+    logic_translate(cocolog, english, C4, E4),
+    must('and back', E4, 'Such inhospitality took him aback.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
