@@ -8,6 +8,41 @@ moves to the typology template system (`typology.pl` and `templates/`).
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## THE GOAL'S TWO SETS (the owner, 2026-12-03)
+
+**The reasoning library translates both sets from English into the IR,
+and all of that IR into Cocolog: the 8 000 sentences of
+`lexicon/prose.txt` (the goal below) and the 16 000 of
+`lexicon/prose16k.txt`.** The second set (since 1.171.0) is 16 000 more
+of WordNet 3.0's example sentences, of the same kind as the first's and
+none of them, spread over WordNet's 45 topics, its lexicographer files
+(`noun.animal`, `noun.food`, `noun.body`, `verb.motion`,
+`verb.communication`, `adj.all`, ...): every example of 41 topics that the
+first set does not have, and the first 1 720 in hash order of `adj.all`
+and of `adv.all` (`lexicon/SOURCES.md`; `lexicon/build.pl -- --topics`
+writes it). Every step reports both sets' counts and loses no line of
+either: `tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4 table=OUT`
+measures the second as the first is measured, each sentence given
+4 000 000 inferences at each level; test/typology.pl's english_topics
+holds its first 2 000 to a floor.
+
+| version | into the IR | of 16 000 | IR, then English (the same) | IR, then Cocolog |
+|---|---|---|---|---|
+| 1.171.0 | 13 911 | 86.9 % | 13 857 (11 334) | 13 656 (85.4 %) |
+
+At 1.171.0, the first measure of the second set: 13 911 of the 16 000
+read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
+of those into Cocolog (98.2 %). 2 089 read nothing. Of the 255 read with
+no Cocolog the first reasons are a name as a phrase 21, an infinitive as
+an object 17, an IR shape with no rule 17, a generic noun phrase in an
+adposition phrase 16, `no` 15 and a predicate 14. Under 2 000 000
+inferences a sentence (`typology_coverage/4`) 13 839 read, and the words
+no table has that the unread sentences hold most are `nothing` 29,
+`something` 21, `everyone` 21, `someone` 16, `whether` 12, `having` 12,
+`father's` 12, `company's` 12, `getting` 11, `anything` 11 and
+`everything` 10: the quantifier pronouns, a gerund of `have` and `get`,
+and a noun's possessive `'s` in these sentences.
+
 ## THE GOAL (the owner, 2026-11-24)
 
 **The reasoning library translates all 8 000 sentences of

@@ -7,7 +7,9 @@
 %%     COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
 %%         ../cocolog/cocolog -s tools/logic/prose.pl [-- [FILE] [jobs=N] [table=OUT]]
 %%
-%% FILE is lexicon/prose.txt unless named, a sentence a line. Prints the
+%% FILE is lexicon/prose.txt unless named, a sentence a line; since 1.171.0
+%% the goal's second set is lexicon/prose16k.txt (16 000 more of WordNet's
+%% example sentences, over its 45 topics), measured the same way. Prints the
 %% count read into level 1, the counts written back into English and the
 %% same, the count translated into Cocolog, and why the others read
 %% into level 1 have no Cocolog (logic_why/2's reason for the first IR, by

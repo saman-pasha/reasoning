@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -4685,6 +4685,28 @@ english_coverage :-
     check('at least the 7 160 sentences read at 1.170.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
+
+%% 1.171.0: the goal's second set, lexicon/prose16k.txt: 16 000 more of
+%% WordNet's example sentences, over its 45 topics, none of prose.txt's.
+%% The first 2 000 (the file is in hash order, so they are a sample of
+%% every topic) are held to a floor; tools/logic/prose.pl measures all.
+english_topics :-
+    section('the second set: lexicon/prose16k.txt, 16 000 sentences of every topic'),
+    read_file_to_codes('lexicon/prose16k.txt', Codes), atom_codes(Text, Codes),
+    atomic_list_concat(Lines0, '\n', Text), exclude(==(''), Lines0, Lines),
+    length(Lines, N),
+    check('the second set has its 16 000 sentences', N, 16000),
+    sort(Lines, Unique), length(Unique, NU),
+    check('each once', NU, 16000),
+    read_file_to_codes('lexicon/prose.txt', Codes8), atom_codes(Text8, Codes8),
+    atomic_list_concat(Lines8, '\n', Text8), exclude(==(''), Lines8, First),
+    sort(First, First8), ord_intersection(Unique, First8, Both),
+    check('none of them is one of prose.txt\'s', Both, []),
+    length(Slice, 2000), append(Slice, _, Lines),
+    typology_coverage(english, Slice, Read, _),
+    length(Read, K),
+    ( K >= 1763 -> R1 = yes ; R1 = only(K) ),
+    check('of its first 2 000, at least the 1 763 read at 1.171.0 within 2 000 000 inferences each are read', R1, yes).
 
 %% 1.53.0: Phase 6, the bridge to translate.pl. typology_reason_ir/2 maps
 %% the typology IR to translate.pl's ir(S, Stop) and back, for the shapes

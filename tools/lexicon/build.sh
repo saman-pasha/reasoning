@@ -5,7 +5,8 @@
 # writes lexicon/capital.txt alone (the four data.* files are enough), and
 # with --phrasal lexicon/phrasal.txt alone (data.verb is enough), and
 # with --infinitive lexicon/vinf.txt and lexicon/vtinf.txt alone
-# (data.verb too).
+# (data.verb too), and with --topics lexicon/prose16k.txt alone (the four
+# data.* files: 16 000 more example sentences, over WordNet's 45 topics).
 #
 # The module names are library(reasoning/...), so this repository's PARENT
 # directory goes on the library path; the cocolog checkout beside it (or a

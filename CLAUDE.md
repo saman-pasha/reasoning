@@ -19,7 +19,21 @@ documentation-only commit does not bump; a message names the number that
 moved (`reasoning X.Y.Z`). `test/reason.pl` (section `version`, four arms
 red) and lesson 01 pin the shape of the answer, deliberately not the number.
 
-## The goal (the owner, 2026-11-24)
+## The goal (the owner, 2026-11-24; two sets since 2026-12-03)
+
+**Since 2026-12-03 (1.171.0) the goal has two sets** (the owner: "Collect
+16k english sentences from different topics and put it beside 8k
+sentences and from now our goal is typology be able to translate both 8k
+and 16k to ir and that ir to cocolog"): `lexicon/prose.txt`'s 8 000 and
+`lexicon/prose16k.txt`'s 16 000, the second 16 000 more of WordNet 3.0's
+example sentences, none of the first's, spread over WordNet's 45 topics
+(its lexicographer files; `lexicon/build.pl -- --topics` writes it,
+`lexicon/SOURCES.md` says how). Every step reports both sets' counts:
+`tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4` measures the second
+as the first is measured, and test/typology.pl's english_topics holds the
+first 2 000 of it to a floor. At 1.171.0 the second set: 13 911 of the
+16 000 into the IR, 13 656 of them into Cocolog. A change must lose no
+line of either set.
 
 The reasoning library translates ALL 8 000 sentences of `lexicon/prose.txt`
 from English into the IR, and ALL of that IR into Cocolog. Every step

@@ -5,6 +5,7 @@
 %%     ./cocolog -s lexicon/build.pl -- --every --wordnet DIR [--out DIR]
 %%     ./cocolog -s lexicon/build.pl -- --phrasal --wordnet DIR [--out DIR]
 %%     ./cocolog -s lexicon/build.pl -- --infinitive --wordnet DIR [--out DIR]
+%%     ./cocolog -s lexicon/build.pl -- --topics --wordnet DIR [--out DIR]
 %%     sh tools/lexicon/build.sh                         the same, from this repository's root
 %%
 %% THE LEXICON IS DATA, NOT SOURCE. library(reasoning/normalise) generates
@@ -113,6 +114,33 @@ main :-
     lx_write(Out, vthat, Vs),
     length(Vs, N), lx_take(6, Vs, First),
     format("   vthat ~w  ~w~nwrote ~w/vthat.txt~n", [N, First, Out]).
+%% --topics writes prose16k.txt alone (since reasoning 1.171.0): 16 000 more
+%% of WordNet 3.0's example sentences, of the same kind as prose.txt's and
+%% none of prose.txt's (prose.txt is the first 8 000 of the hash order), spread
+%% over WordNet's 45 TOPICS, its lexicographer files (noun.animal, noun.food,
+%% verb.motion, adj.all, ...), as evenly as the topics allow: each topic gives
+%% its first sentences in hash order up to one count, the least that makes
+%% 16 000 (1 720), and every sentence of a topic that has fewer. A
+%% sentence's topic is the first synset that quotes it (data.noun, then
+%% data.verb, data.adj, data.adv). The file is in hash order too, so a slice
+%% is a sample of every topic.
+main :-
+    current_prolog_flag(argv, [_|Args0]),
+    select('--topics', Args0, Args), !,
+    lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], Caps),
+    lx_prose_topics(WN, Keyed),
+    lx_cap(prose, Caps, N8),
+    lx_take(N8, Keyed, First), length(First, NF), append(First, Rest, Keyed),
+    lx_cap(prose16k, Caps, N16),
+    lx_spread(Rest, N16, Cap, Chosen),
+    findall(S, member(S-_, Chosen), Ss),
+    lx_write(Out, prose16k, Ss),
+    length(Ss, N), length(Keyed, NK), NR is NK - NF,
+    findall(T, member(_-T, Chosen), Ts0), msort(Ts0, Ts), clumped(Ts, Counts),
+    length(Counts, NT),
+    format("   prose16k ~w of the ~w not in prose.txt (~w in all), ~w topics, at most ~w a topic~n", [N, NR, NK, NT, Cap]),
+    forall(member(T-C, Counts), format("   ~w ~w~n", [T, C])),
+    format("wrote ~w/prose16k.txt~n", [Out]).
 %% --every writes every_noun.txt, every_verb.txt, every_adverb.txt and
 %% every_vi.txt alone (since reasoning 1.123.0), and every_adjective.txt
 %% (since 1.124.0): every lemma index.noun, index.verb, index.adv and
@@ -320,6 +348,7 @@ lx_cap(place, _, 800).
 lx_cap(unit, _, 400).
 lx_cap(language, _, 150).
 lx_cap(prose, _, 8000).
+lx_cap(prose16k, _, 16000).
 lx_cap(known_noun, _, 20000).
 lx_cap(known_verb, _, 8000).
 lx_cap(known_adj, _, 20000).
@@ -709,6 +738,82 @@ lx_prose(WN, Prose) :-
     findall(H-S, ( member(S, Unique), lx_hash(S, H) ), Keyed),
     keysort(Keyed, Sorted),
     findall(S, member(_-S, Sorted), Prose).
+
+%% The same sentences as lx_prose/2, in the same order, each with its
+%% topic: Sentence-Topic, the name of the lexicographer file of the first
+%% synset that quotes it.
+lx_prose_topics(WN, Pairs) :-
+    findall(S-Lex,
+            ( member(F, ['data.noun', 'data.verb', 'data.adj', 'data.adv']),
+              lx_lines(WN, F, Lines), member(L, Lines), \+ sub_string(L, 0, 1, _, ' '),
+              split_string(L, [124], [], [Head, GlossS|_]),
+              split_string(Head, " ", "", [_, LexS|_]), number_string(Lex, LexS),
+              split_string(GlossS, [34], [], Parts), lx_odd(Parts, Quoted),
+              member(Q, Quoted), lx_sentence(Q, S) ),
+            All),
+    empty_assoc(A0),
+    foldl(lx_first_topic, All, A0, A),
+    assoc_to_list(A, Unique),
+    findall(H-(S-T), ( member(S-Lex, Unique), lx_lexfile(Lex, T), lx_hash(S, H) ), Keyed),
+    keysort(Keyed, Sorted),
+    findall(P, member(_-P, Sorted), Pairs).
+
+lx_first_topic(S-Lex, A0, A) :- ( get_assoc(S, A0, _) -> A = A0 ; put_assoc(S, A0, Lex, A) ).
+
+%% The least count C a topic may give that makes N of Pairs (or all of
+%% them), and the N: each topic's first C - 1 in Pairs' order, then the
+%% C-th of the topics that have one, in Pairs' order, as many as N wants.
+lx_spread(Pairs, N, C, Chosen) :-
+    findall(T, member(_-T, Pairs), Ts0), msort(Ts0, Ts), clumped(Ts, Counts),
+    length(Pairs, All),
+    (   All =< N
+    ->  C = All, Chosen = Pairs
+    ;   lx_spread_cap(Counts, N, 1, C),
+        empty_assoc(R0),
+        lx_ranked(Pairs, R0, Ranked),
+        C1 is C - 1,
+        findall(I, ( member(I-r(_, K), Ranked), K < C1 ), Below),
+        length(Below, NB), Want is N - NB,
+        findall(I, ( member(I-r(_, K), Ranked), K =:= C1 ), AtCap),
+        lx_take(Want, AtCap, More),
+        append(Below, More, Is0), msort(Is0, Is),
+        lx_pick(Is, 0, Pairs, Chosen)
+    ).
+
+%% The pairs at the places Is (ascending, from 0), in order.
+lx_pick([], _, _, []) :- !.
+lx_pick([I|Is], J, [P|Ps], Chosen) :-
+    J1 is J + 1,
+    (   I =:= J
+    ->  Chosen = [P|Chosen1], lx_pick(Is, J1, Ps, Chosen1)
+    ;   lx_pick([I|Is], J1, Ps, Chosen)
+    ).
+
+lx_spread_cap(Counts, N, C0, C) :-
+    foldl(lx_capped(C0), Counts, 0, Sum),
+    ( Sum >= N -> C = C0 ; C1 is C0 + 1, lx_spread_cap(Counts, N, C1, C) ).
+
+lx_capped(C, _-K, S0, S) :- S is S0 + min(K, C).
+
+%% I-r(Topic, K): the I-th pair is its topic's K-th, from 0.
+lx_ranked(Pairs, R0, Ranked) :- lx_ranked(Pairs, 0, R0, Ranked).
+lx_ranked([], _, _, []).
+lx_ranked([_-T|Ps], I, R0, [I-r(T, K)|Rs]) :-
+    ( get_assoc(T, R0, K) -> true ; K = 0 ),
+    K1 is K + 1, put_assoc(T, R0, K1, R1),
+    I1 is I + 1, lx_ranked(Ps, I1, R1, Rs).
+
+%% WordNet's lexicographer files, by number (lexnames).
+lx_lexfile(N, T) :-
+    nth0(N, ['adj.all', 'adj.pert', 'adv.all', 'noun.Tops', 'noun.act', 'noun.animal', 'noun.artifact',
+             'noun.attribute', 'noun.body', 'noun.cognition', 'noun.communication', 'noun.event',
+             'noun.feeling', 'noun.food', 'noun.group', 'noun.location', 'noun.motive', 'noun.object',
+             'noun.person', 'noun.phenomenon', 'noun.plant', 'noun.possession', 'noun.process',
+             'noun.quantity', 'noun.relation', 'noun.shape', 'noun.state', 'noun.substance', 'noun.time',
+             'verb.body', 'verb.change', 'verb.cognition', 'verb.communication', 'verb.competition',
+             'verb.consumption', 'verb.contact', 'verb.creation', 'verb.emotion', 'verb.motion',
+             'verb.perception', 'verb.possession', 'verb.social', 'verb.stative', 'verb.weather',
+             'adj.ppl'], T), !.
 
 lx_odd([], []).
 lx_odd([_], []) :- !.
