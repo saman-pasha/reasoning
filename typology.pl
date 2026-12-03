@@ -648,7 +648,10 @@
 %%                                     any of Kind only (since 1.131.0:
 %%                                     `only a crumb'), even or more_than
 %%                                     (since 1.148.0: `even atheists',
-%%                                     `more than an echo')
+%%                                     `more than an echo'), or before a
+%%                                     subject of all or every of Kind
+%%                                     not (since 1.173.0: `not all
+%%                                     organisms', `not everyone')
 %%     ty_partitive(L, Quantity, Words, Number)
 %%                                     the words of a part of a definite
 %%                                     noun phrase or a pronoun, before the
@@ -1201,7 +1204,7 @@ ty_values(quantifier, [some, every, no, any, this, that, those, much]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
 ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as, now_that]).
-ty_values(predeterminer, [all, such, only, even, more_than]).
+ty_values(predeterminer, [all, such, only, even, more_than, not]).
 ty_values(animacy, [person, animate, inanimate, unknown]).
 ty_values(place, [before, after]).
 ty_values(role, [s, o]).
@@ -4096,7 +4099,18 @@ ty_ger_chance(L, Ws) :-
 
 ty_read_words(L, Text, Written, Surface0, Topics, Mood, IR1) :-
     ty_first_written(L, Written, Surface0, Surface),
-    ty_live_topics(L, Text, Surface),
+    %% Live mode's topics (the comment before ty_open_meanings/3), written
+    %% in place (since 1.173.0): a call less a read pays for the test of a
+    %% relative clause of no marker after a possessor's bare noun.
+    (   rv_live([]),
+        ty_open_meanings(L, Surface, LtMs),
+        LtMs \== [],
+        setof(LtT, LtM^ty_topic(LtM, LtT), LtKnown)
+    ->  use_module(library(reasoning/live)),
+        text_to_string(Text, LtS),
+        reason_live_topics(L, LtS, LtMs, LtKnown)
+    ;   true
+    ),
     (   Mood == question
     ->  findall(C-IR0, ( ty_unshort(L, Surface, Surface1), ty_read_bases(L, Surface1, Topics, Mood, IR0, C), ty_all_sg_fits(L, Surface1, IR0), ty_adj_last_fits(L, Surface1, IR0) ), All),
         ty_least(All, IRs),
@@ -4265,9 +4279,49 @@ ty_read_bases(L, Surface, Topics, Mood, IR0, C) :-
     ->  b_setval('$ty_cmp', on)
     ;   b_setval('$ty_cmp', off)
     ),
-    ty_ap_flag(L, Bases),
-    ty_av_flag(L, Bases),
-    ty_parse_reset(L),
+    %% A TEXT'S ADJECTIVE PHRASES: '$ty_ap' on where the language has the
+    %% row and the text an adjective's word and an adposition's
+    %% ('$ty_adp'), with the adposition's right after an adjective's where
+    %% the phrase stands after it. Written in place, as the graded
+    %% adjectives' flag and ty_parse_reset/1's body after it (since
+    %% 1.173.0): three calls less a read pay for the mass noun's test of a
+    %% possessor's word (ty_mass_ok/3).
+    (   '$ty_apc'(L, ApPlace),
+        nb_current('$ty_adp', f(ApPs0)),
+        findall(ApO, ( ty_adposition(L, of, [ApO|_]), memberchk(ApO, Bases) ), ApOs),
+        append(ApPs0, ApOs, ApPs), ApPs = [_|_],
+        (   ApPlace == after
+        ->  append(_, [ApW, ApP|_], Bases), atom(ApW), memberchk(ApP, ApPs),
+            ( once(ty_adjective(L, _, _, _, ApW)) -> true ; ty_cmp_text_word(L, ApW) )
+        ;   member(ApW, Bases), atom(ApW), ty_ap_adj_word(L, ApW)
+        )
+    ->  b_setval('$ty_ap', on)
+    ;   b_setval('$ty_ap', off)
+    ),
+    %% A TEXT'S GRADED ADJECTIVES: '$ty_av' on where the language has the
+    %% row and the text an adverb's word right before (or, after: after) an
+    %% adjective's, or, in a language that declines its adjectives, any
+    %% adverb's word. One walk over the words by '$ty_avw'(Word, L), the
+    %% adverbs' words that are no adjective's, which ty_feats_make/1 keeps
+    %% by the word: a walk of append/3's pairs, each asking the adverb
+    %% rows, cost the round trips 1 % more inferences.
+    (   nb_current('$ty_deny', on) -> b_setval('$ty_av', on)
+    ;   '$ty_avp'(L, AvPlace),
+        (   '$ty_declines'(L) -> ty_av_any(Bases, L)
+        ;   AvPlace == before -> ty_av_before(Bases, L)
+        ;   ty_av_after(Bases, L)
+        )
+    ->  b_setval('$ty_av', on)
+    ;   b_setval('$ty_av', off)
+    ),
+    b_setval('$ty_vadv', none),
+    (   '$ty_cased'(L)
+    ->  b_setval('$ty_case', any), b_setval('$ty_sub', no),
+        b_setval('$ty_kein', none), b_setval('$ty_kein_np', no)
+    ;   '$ty_kein_lang'(L)
+    ->  b_setval('$ty_kein', none), b_setval('$ty_kein_np', no)
+    ;   true
+    ),
     ty_mood_read(Mood, L, IR0, C, Bases, Goal),
     ty_nn_passes(L, Bases, Goal).
 
@@ -4963,17 +5017,8 @@ ty_meaning_topic(M, T) :- reason_live_topics(M, Ts), member(T, Ts).
 %% sentence's words that has no topic and was never asked goes to the
 %% model in ONE call, and the answer is kept as reason_live_topics(Meaning,
 %% Topics), which a meaning's topics then include. Static mode, and live
-%% mode's own reads, ask nothing.
-ty_live_topics(L, Text, Surface) :-
-    (   rv_live([]),
-        ty_open_meanings(L, Surface, Ms),
-        Ms \== [],
-        setof(T, M^ty_topic(M, T), Known)
-    ->  use_module(library(reasoning/live)),
-        text_to_string(Text, S),
-        reason_live_topics(L, S, Ms, Known)
-    ;   true
-    ).
+%% mode's own reads, ask nothing. Asked in ty_read_words/7 (since 1.173.0
+%% written in place there).
 
 %% Of the sentence's words, the meanings with no topic and never asked
 %% (forty at most), where one of the words has several in one class; else
@@ -6122,6 +6167,7 @@ ty_subject_wrapped(such(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(only(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(even(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(more_than(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
+ty_subject_wrapped(not(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(emph(NP, _), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(adjs(_, NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(group(_), pl).
@@ -6821,6 +6867,7 @@ ty_ir_features(L, such(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, only(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, even(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, more_than(NP), F) :- !, ty_ir_features(L, NP, F).
+ty_ir_features(L, not(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, refl(Pr), F) :- !, ty_ir_features(L, Pr, F).
 ty_ir_features(_, recip(_), [def, pl, _, _]) :- !.
 ty_ir_features(L, emph(NP, _), F) :- !, ty_ir_features(L, NP, F).
@@ -11638,6 +11685,12 @@ ty_role(L, Role, such(NP), Features) -->
 %% (ty_focus_kind/1): `even' (`Even atheists can be eschatologically
 %% minded.' even(np(atheist, pl, indef, []))) and `more than' (`His
 %% contention contains more than an echo of Rousseau.' more_than(...)).
+%% NOT BEFORE ALL OR EVERY (since 1.173.0): not(NP) where a subject stands,
+%% NP a noun phrase of all, every, many or much, or a quantifier pronoun
+%% of every (`Not all organisms are utilizers of oxygen.' not(np(organism,
+%% pl, all, [])), `Not everyone agrees.' not(qp(every, person))), the
+%% words of a ty_predeterminer(L, not, Words) row before it; the clause
+%% says the statement of them all denied, and its own polarity is pos.
 %% A RECIPROCAL PRONOUN (since 1.158.0): recip(Words) where an object stands
 %% (`The tribesmen fought each other.'), its words a ty_reciprocal(L,
 %% Words) row, read where the next word is a row's first
@@ -11648,6 +11701,12 @@ ty_role(L, Role, W, Features, S0, S) :-
     ty_focus_at(W, K, NP, L, S0),
     (   K == recip
     ->  W = recip(M), Role \== s, Features = [def, pl, _, _], ty_recip_words(L, M, S0, S), ty_recip_agrees
+    ;   K == not
+    ->  Role == s,
+        ty_predet_words(L, K, S0, S1),
+        ty_not_ahead(L, S1),
+        ty_role(L, Role, NP, Features, S1, S),
+        ty_not_np(NP)
     ;   ty_predet_words(L, K, S0, S1),
         ty_role(L, Role, NP, Features, S1, S),
         ty_only_np(NP)
@@ -11671,6 +11730,7 @@ ty_focus_at(recip(_), recip, _, _, _).
 ty_focus_at(only(NP), only, NP, _, _).
 ty_focus_at(even(NP), even, NP, _, _).
 ty_focus_at(more_than(NP), more_than, NP, _, _).
+ty_focus_at(not(NP), not, NP, _, _).
 
 %% The predeterminers that may stand before any noun phrase, its term
 %% Kind(NP) (all and such stand before some alone).
@@ -11678,6 +11738,30 @@ ty_focus_kind(only).
 ty_focus_kind(recip).
 ty_focus_kind(even).
 ty_focus_kind(more_than).
+ty_focus_kind(not).
+
+%% Reading, the word after `not' is an article's of all, every, many or
+%% much, or a quantifier pronoun's of every: a reading of any subject
+%% there cost `Stunned scientists found not one but at least three
+%% viruses.' a million inferences more, past the measure's limit.
+ty_not_ahead(L, S1) :-
+    (   var(S1) -> true
+    ;   S1 = [W|_], atom(W),
+        (   ty_article(L, D, _, _, W), memberchk(D, [all, every, many, much]) -> true
+        ;   ty_quantifier_pronoun(L, every, _, [W|_])
+        )
+    ).
+
+%% What `not' may stand before (since 1.173.0, ty_role//4's not(NP)): a
+%% noun phrase of all, every, many or much, with an adposition phrase or
+%% a relative clause after its noun too, or a quantifier pronoun of every.
+ty_not_np(NP) :-
+    nonvar(NP),
+    (   NP = np(_, _, D, _) -> memberchk(D, [all, every, many, much])
+    ;   NP = qp(Q, _) -> Q == every
+    ;   NP = np_pp(H, _) -> ty_not_np(H)
+    ;   NP = rel(H, _) -> ty_not_np(H)
+    ).
 
 %% The words of a part (ty_role//4's part(Q, NP)), its number and what it
 %% may be a part of.
@@ -11992,11 +12076,24 @@ ty_rel(L, Role, rel(NP, C), Features) -->
     ty_rel_parts(Order, L, Role, NP, Features, C1, m(Ws, R)),
     ty_here(S9),
     {   ty_rel_marker_ok(L, R, Features, Ws)
-    ->  \+ ( Ws == [], nb_current('$ty_phrase', yes), \+ ( nb_current('$ty_zrel', on), ty_zrel_ok(NP, C1) ) ),
+    ->  \+ ( Ws == [],
+              (   nb_current('$ty_phrase', yes), \+ ( nb_current('$ty_zrel', on), ty_zrel_ok(NP, C1) )
+              ;   nb_current('$ty_mass_adj', yes), ty_rel_bare_kind(L, NP)
+              ) ),
         \+ ty_rel_noun_clause(Ws, L, NP, C1, R, Ahead, S9)
     ;   ty_ing_rel(C1, Ws),
         \+ ( NP = np(N, _, D, _), ( D == mass -> true ; atom(N), ty_subordinator(L, _, [N|_]) ) )
     }.
+
+%% A bare noun of a person or an animal after a possessor's word (since
+%% 1.173.0, ty_mass_ok/3) takes no relative clause of no marker: `the area
+%% of teacher training concerned with ...' was the teacher whom training
+%% concerned. Asked in the test a phrase's relative clause of no marker
+%% makes: a test of its own cost the English bench 1 872 inferences, and
+%% one after each possessor read Persian's 5 376.
+ty_rel_bare_kind(L, NP) :-
+    nonvar(NP), NP = np(N, _, mass, _),
+    once(ty_noun(L, N, _, A, _, _)), memberchk(A, [person, animate]).
 
 %% A NOUN OF THE CLAUSE LIST BEFORE THE CLAUSE MARK (since 1.164.0): reading,
 %% a relative clause whose gap is the object of a verb that may take none
@@ -12669,6 +12766,10 @@ ty_feats_lists(L) :-
 %% ty_mood_read/6 asks of a sentence's second word. A clause of its own,
 %% as ty_feats_make/1 is one clause a page holds.
 ty_feats_cmdart(L) :-
+    %% '$ty_kind_of'/1 here (since 1.173.0): in ty_feats_make/1 the
+    %% clause passed a page.
+    retractall('$ty_kind_of'(L)),
+    ( ty_noun_modifier(L, after([_|_])) -> true ; assertz('$ty_kind_of'(L)) ),
     retractall('$ty_cmdart'(_, L)),
     (   '$ty_commands'(L)
     ->  forall(( member(CaK, [def, indef]), ty_article(L, CaK, _, _, CaW), atom(CaW), \+ '$ty_cmdart'(CaW, L) ),
@@ -12706,6 +12807,10 @@ ty_feats_cmdart(L) :-
 :- dynamic('$ty_clm1'/2).
 :- dynamic('$ty_unsaid'/1).
 :- dynamic('$ty_nmod'/2).
+%% A language whose bare noun after a possessor's word may be a person's
+%% or an animal's (since 1.173.0, ty_mass_ok/3): one that writes no noun
+%% before a noun after it with a word.
+:- dynamic('$ty_kind_of'/1).
 :- dynamic('$ty_apc'/2).
 :- dynamic('$ty_avp'/2).
 :- dynamic('$ty_apn'/2).
@@ -13177,12 +13282,20 @@ ty_det_word(L, Def, GN, W) :-
 %% passive gerund, never the noun `being' and a participle; and since
 %% 1.160.0 one of the template's ty_noun_list(L, not_bare, Words) row
 %% (English `now': `Things are right now.' was a noun phrase `right now'),
-%% the two in one table, '$ty_nobare'/2.
+%% the two in one table, '$ty_nobare'/2. AFTER A POSSESSOR'S WORD (since
+%% 1.173.0) a person's or an animal's too, the kind it names: `A breed of
+%% dog.', `He is a man of character.', `the perfectibility of man'; not
+%% in a language that writes a noun before a noun after it with a word
+%% (ty_noun_modifier(L, after(Words)): Spanish `una casa grande de
+%% perro' is n(perro)), '$ty_kind_of'/1 asked in the flag's own branch:
+%% a condition of the two cost the English bench 1 824 inferences.
 ty_mass_ok(L, M, As) :-
     nonvar(M),
     once(ty_noun(L, M, _, A, Sg, _)),
     (   \+ memberchk(A, [person, animate]) -> true
     ;   nb_current('$ty_phrase', yes), nonvar(As), As = [_|_] -> true
+    ;   nb_current('$ty_mass_adj', yes)
+    ->  ( '$ty_kind_of'(L) -> true ; nb_current('$ty_coshare', on) )
     ;   nb_current('$ty_coshare', on)
     ),
     (   nb_current('$ty_mass_adj', yes) -> true
@@ -13410,7 +13523,7 @@ ty_adjs(L, [n(X)|As], Rows, End, D, S0, S) :-
 %% have none), agreeing as any does, and the phrase's case is put back
 %% after it (a noun phrase in it sets it). Read where the plain predicate
 %% is not, and the text has an adjective's word and an adposition's
-%% ('$ty_ap', ty_ap_flag/2); written always. The phrase may be of `of'
+%% ('$ty_ap', set by ty_read_bases/6); written always. The phrase may be of `of'
 %% (ty_pp_of/1).
 ty_ap(L, A, P, NP, R, S0, S) :-
     nb_current('$ty_ap', on),
@@ -13505,24 +13618,6 @@ ty_of_first(L, Prep, S0) :-
     ;   true
     ).
 
-%% A TEXT'S ADJECTIVE PHRASES: '$ty_ap' on where the language has the row
-%% and the text an adjective's word and an adposition's (`$ty_adp'), with
-%% the adposition's right after an adjective's where the phrase stands
-%% after it.
-ty_ap_flag(L, Bases) :-
-    (   '$ty_apc'(L, Place),
-        nb_current('$ty_adp', f(Ps0)),
-        findall(W, ( ty_adposition(L, of, [W|_]), memberchk(W, Bases) ), Os),
-        append(Ps0, Os, Ps), Ps = [_|_],
-        (   Place == after
-        ->  append(_, [W, P|_], Bases), atom(W), memberchk(P, Ps),
-            ( once(ty_adjective(L, _, _, _, W)) -> true ; ty_cmp_text_word(L, W) )
-        ;   member(W, Bases), atom(W), ty_ap_adj_word(L, W)
-        )
-    ->  b_setval('$ty_ap', on)
-    ;   b_setval('$ty_ap', off)
-    ).
-
 %% An adjective's word, or where the language declines one an adjective's
 %% with an ending (since 1.91.0: German `der im Haus große Hund').
 ty_ap_adj_word(L, W) :- once(ty_adjective(L, _, _, _, W)), !.
@@ -13538,7 +13633,7 @@ ty_ap_adj_word(L, W) :-
 %% item is, linked as the items after it ask (the Persian ezafe), declined
 %% where the phrase declines (German `eine vollkommen natürliche
 %% Erklärung'). Read where the text has an adverb's word right before an
-%% adjective's ('$ty_av', ty_av_flag/2), written always; a plain clause,
+%% adjective's ('$ty_av', set by ty_read_bases/6), written always; a plain clause,
 %% so a phrase with none asks the flag and nothing more.
 ty_adjs(L, [adv(M, A)|As], [adj(G, N)|Rows], End, D, S0, S) :-
     nb_current('$ty_cmp', on),
@@ -13767,25 +13862,6 @@ ty_av_adj(L, A, adj(G, N), As, End, D) -->
       ),
       ty_linked_word(L, a, C2, Linked, W0, W, ty_adjective_in(D, L, A, G, N, W0)) },
     ty_meant(L, adjective(A), [W]).
-
-%% A TEXT'S GRADED ADJECTIVES: '$ty_av' on where the language has the row
-%% and the text an adverb's word right before (or, after: after) an
-%% adjective's, or, in a language that declines its adjectives, any
-%% adverb's word.
-%% One walk over the words by '$ty_avw'(Word, L), the adverbs' words that
-%% are no adjective's, which ty_feats_make/1 keeps by the word: a walk of
-%% append/3's pairs, each asking the adverb rows, cost the round trips 1 %
-%% more inferences.
-ty_av_flag(L, Bases) :-
-    (   nb_current('$ty_deny', on) -> b_setval('$ty_av', on)
-    ;   '$ty_avp'(L, Place),
-        (   '$ty_declines'(L) -> ty_av_any(Bases, L)
-        ;   Place == before -> ty_av_before(Bases, L)
-        ;   ty_av_after(Bases, L)
-        )
-    ->  b_setval('$ty_av', on)
-    ;   b_setval('$ty_av', off)
-    ).
 
 ty_av_any([W|Ws], L) :- ( '$ty_avw'(W, L) -> true ; ty_av_any(Ws, L) ).
 

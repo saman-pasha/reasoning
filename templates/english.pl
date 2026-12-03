@@ -766,6 +766,9 @@ ty_predeterminer(english, only, [only]).
 %% 1.148.0: `Even atheists can be eschatologically minded.').
 ty_predeterminer(english, even, [even]).
 ty_predeterminer(english, more_than, [more, than]).
+%% `not' before a subject of `all' or `every' (since 1.173.0: `Not all
+%% organisms are utilizers of oxygen.', `Not everyone agrees.').
+ty_predeterminer(english, not, [not]).
 %% An adjective after `the' alone (since 1.127.0), as a subject, is the
 %% people or things it describes: `The poor knew themselves.'
 ty_adjective_group(english, def).

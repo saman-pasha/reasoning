@@ -997,3 +997,13 @@ The Roman Empire.	exist(the_roman_empire).
 There was no dog in the garden.	is_not(past(exist(X))) :- dog(X), in(X, the(garden)).
 He wanted to see the man who sold the car.	past(sell(the(man), the(car))). past(want(he, to(see(he, the(man))))).
 It was due to a mistake or accident.	past(to(due(it), or(a(mistake), a(accident)))).
+Someone in the crowd laughed.	past(laugh(someone)). in(someone, the(crowd)).
+He is not a good driver.	is_not(good_driver(he)).
+Every boy washes himself.	wash(X, X) :- boy(X).
+Every dog scratches itself.	scratch(X, X) :- dog(X).
+A cat in the house sleeps.	is_sleep(X) :- cat(X), in(X, the(house)).
+Birds in the garden sing.	sing(X) :- bird(X), in(X, the(garden)).
+No path through the forest.	is_not(exist(X)) :- path(X), through(X, the(forest)).
+He wants to visit every museum.	want(he, to(visit(he, X))) :- museum(X).
+Something in the box rattled.	past(rattle(something)). in(something, the(box)).
+The Napoleonic Wars.	exist(the_napoleonic_wars).

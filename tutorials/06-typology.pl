@@ -229,7 +229,8 @@ main :-
                than_and_denials,
                no_and_capitals,
                though_and_names,
-               particles_and_ones ]),
+               particles_and_ones,
+               of_kinds ]),
            once(Section)),
     format("~ndone~n", []).
 
@@ -2370,6 +2371,27 @@ particles_and_ones :-
     must('all after a pronoun', Q3-P3-N3, all-3-pl),
     typology_write(english, IR3, W3),
     must('and written', W3, 'All of them left.').
+
+%% 137. A BREED OF DOG (1.173.0). After `of' a bare noun of a person or an
+%% animal is the kind it names, as a bare noun of a thing is there (`A
+%% breed of dog.' of(np(dog, sg, mass, []), np(breed, sg, indef, []))); as
+%% a clause's subject it is still none (`Boy sees the dog.'). `Not' before
+%% a subject of all or every is not(NP), and the clause is positive (`Not
+%% all organisms are utilizers of oxygen.', `Not everyone agrees.').
+of_kinds :-
+    typology_load(english),
+    once(typology_read(english, 'A breed of dog.', IR1)),
+    IR1 = phrase(of(NP1, _)),
+    must('a bare animal noun after of', NP1, np(dog, sg, mass, [])),
+    typology_write(english, IR1, W1),
+    must('and written', W1, 'A breed of dog.'),
+    ( once(typology_read(english, 'Boy sees the dog.', IR2)) -> true ; IR2 = none ),
+    must('not as a subject', IR2, none),
+    once(typology_read(english, 'Not everyone agrees.', IR3)),
+    IR3 = clause(_, _, P3, S3, _),
+    must('not before everyone', P3-S3, pos-not(qp(every, person))),
+    typology_write(english, IR3, W3),
+    must('and written', W3, 'Not everyone agrees.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

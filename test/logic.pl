@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -265,11 +265,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 941),
-    ( R >= 930 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 930 right', VR, ok),
-    ( K >= 927 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 927 kept', VK, ok).
+    check('the second measure: its sentences', N, 951),
+    ( R >= 940 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 940 right', VR, ok),
+    ( K >= 937 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 937 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1564,6 +1564,43 @@ ones_at_level2 :-
     check('a generic subject is no subject to share', C2, none),
     ( logic_translate(english, cocolog, 'He examined all sides of the crystal.', C3) -> true ; C3 = none ),
     check('every before a possessed object', C3, 'past(examine(he, A)) :-\n    side(A),\n    of(A, the(crystal)).\n').
+
+%% 1.173.0: a verb of no object said back as a noun of relation, someone
+%% with an adposition phrase, a plural name alone said back, no before a
+%% possessed noun or a phrase, no alone, a denied noun phrase with
+%% adjectives, every in an infinitive, a generic subject's adposition
+%% phrase, a reflexive of a rule's variable.
+someone_at_level2 :-
+    section('a matter of degree, someone in the audience, the Punic Wars, no escape from, not a good swimmer, to jog every morning, a dog in the garden, loves himself, not all, not everyone'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'It is all a matter of degree.'-'matter(all(it), degree).\n'-'All of it is degree\'s matter.',
+               'Someone in the audience coughed.'-'past(cough(someone)).\nin(someone, the(audience)).\n'-'Someone coughed. Someone is in the audience.',
+               'The Punic Wars.'-'exist(the_punic_wars).\n'-same,
+               'No escape from the ghetto.'-'is_not(exist(A)) :-\n    escape(A),\n    from(A, the(ghetto)).\n'-'An escape does not exist if it is from the ghetto.',
+               'He is not a good swimmer.'-'is_not(good_swimmer(he)).\n'-same,
+               'He\'s no plaster saint.'-'is_not(plaster_saint(he)).\n'-'He is not a plaster saint.',
+               'The President likes to jog every morning.'-'like(the_president, to(jog(the_president, A))) :-\n    morning(A).\n'-same,
+               'A dog in the garden barks.'-'bark(A) :-\n    dog(A),\n    in(A, the(garden)).\n'-'A dog barks if it is in the garden.',
+               'Every man loves himself.'-'love(A, A) :-\n    man(A).\n'-same,
+               'They sat on the hearth and warmed themselves before the fire.'-'past(on(sit(they), the(hearth))).\npast(before(warm(they, they), the(fire))).\n'-'They sat on the hearth. They warmed themselves before the fire.',
+               'Not all organisms are utilizers of oxygen.'-'is_not(utilizer(all(pl(organism)), oxygen)).\n'-'Not all organisms are oxygen\'s utilizers.',
+               'Not everyone agrees.'-'is_not(agree(everyone)).\n'-same,
+               'Not every dog barks.'-'is_not(bark(all(pl(dog)))).\n'-'Not all dogs bark.',
+               'Not all dogs barked.'-'is_not(past(bark(all(pl(dog))))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )),
+    ( logic_translate(english, cocolog, 'He had no awareness of his mistakes.', C1) -> true ; C1 = none ),
+    check('no before a possessed object', C1, 'is_not(past(have(he, A))) :-\n    awareness(A),\n    of(A, of(pl(mistake), he)).\n'),
+    ( logic_translate(english, cocolog, 'He had no money.', C2) -> true ; C2 = none ),
+    check('no before a plain object, as before', C2, 'is_not(past(have(he, A))) :-\n    money(A).\n'),
+    ( logic_translate(english, cocolog, 'The Catholic Church.', C3) -> true ; C3 = none ),
+    ( C3 \== none, logic_translate(cocolog, english, C3, E3) -> true ; E3 = none ),
+    check('a singular name alone is said back with exists', E3, 'The Catholic Church exists.').
 
 %% 1.170.0: `, though', for + a noun phrase + an infinitive, `to be' and
 %% an indefinite noun phrase with adjectives, a name before a noun, a noun

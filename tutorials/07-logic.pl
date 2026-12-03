@@ -133,6 +133,7 @@ main :-
     none_at_level2,
     though_at_level2,
     ones_at_level2,
+    someone_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1503,6 +1504,35 @@ ones_at_level2 :-
     must('a passive\'s second participle', C3, 'past(impale(someone, the(pl(enemy)))).\npast(to(leave(someone, the(pl(enemy))), die)).\n'),
     logic_translate(cocolog, english, C3, E3),
     must('and back', E3, 'Someone impaled the enemies. Someone left the enemies to die.').
+
+%% 104. SOMEONE IN THE AUDIENCE, NOT A GOOD SWIMMER, LOVES HIMSELF, NOT
+%% ALL (1.173.0). `Someone' with an adposition phrase is the one individual,
+%% the phrase a fact of it (`Someone in the audience coughed.'
+%% cough(someone), in(someone, the(audience))); a denied noun phrase with
+%% adjectives is one atom named by its words (`He is not a good swimmer.'
+%% is_not(good_swimmer(he))); a reflexive object is the subject's term, a
+%% rule's variable too (`Every man loves himself.' love(A, A) :- man(A));
+%% `not' before a subject of all or every denies the statement of them
+%% all, the subject the constant all(T) (`Not all dogs barked.'
+%% is_not(past(bark(all(pl(dog)))))); each said back.
+someone_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'Someone in the audience coughed.', C1),
+    must('someone with an adposition phrase', C1, 'past(cough(someone)).\nin(someone, the(audience)).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'Someone coughed. Someone is in the audience.'),
+    logic_translate(english, cocolog, 'He is not a good swimmer.', C2),
+    must('a denied noun phrase with an adjective', C2, 'is_not(good_swimmer(he)).\n'),
+    logic_translate(cocolog, english, C2, E2),
+    must('and back', E2, 'He is not a good swimmer.'),
+    logic_translate(english, cocolog, 'Every man loves himself.', C3),
+    must('a reflexive of a rule\'s variable', C3, 'love(A, A) :-\n    man(A).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'Every man loves himself.'),
+    logic_translate(english, cocolog, 'Not all dogs barked.', C4),
+    must('not before all', C4, 'is_not(past(bark(all(pl(dog))))).\n'),
+    logic_translate(cocolog, english, C4, E4),
+    must('and back', E4, 'Not all dogs barked.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

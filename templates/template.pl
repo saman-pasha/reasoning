@@ -182,7 +182,10 @@ ty_capital_nouns(xx).
 %%                                     any of Kind only (since 1.131.0:
 %%                                     `only a crumb'), even or more_than
 %%                                     (since 1.148.0: `even atheists',
-%%                                     `more than an echo')
+%%                                     `more than an echo'), or before a
+%%                                     subject of all or every of Kind
+%%                                     not (since 1.173.0: `not all
+%%                                     organisms', `not everyone')
 %% ty_predeterminer(xx, Kind, Words).
 %%   e.g. ty_predeterminer(english, all, [all]).
 

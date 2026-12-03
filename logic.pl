@@ -303,9 +303,23 @@ logic_readings(L, Text, Us) :-
     (   lg_sentences(Text, Ss), Ss = [_, _|_],
         findall(U, lg_text_read(L, Ss, U), Us0), Us0 \== []
     ->  true
-    ;   findall(U, logic_read(L, Text, U), Us0)
+    ;   findall(IR, typology_read(L, Text, IR), IRs),
+        findall(U, ( member(IR, IRs), logic_from_ir(IR, U) ), Us1),
+        (   Us1 == [], IRs \== []
+        ->  findall(U, ( member(IR, IRs), lg_gpp(logic_from_ir(IR, U)) ), Us0)
+        ;   Us0 = Us1
+        )
     ),
     lg_distinct(Us0, Us).
+
+%% A GENERIC SUBJECT'S ADPOSITION PHRASE in any clause (since 1.173.0) is
+%% a condition of the rule's variable only where no reading of the text
+%% has a logic form without it ('$lg_gpp' on, lg_generic_rules/5): the
+%% first readings keep their forms (`Hands in the starting position.' a
+%% phrase, `A violent fight over the bill is expected in the Senate.' an
+%% individual), and `A dog in the garden barks.' is bark(A) :- dog(A),
+%% in(A, the(garden)).
+lg_gpp(G) :- setup_call_cleanup(nb_setval('$lg_gpp', on), G, nb_setval('$lg_gpp', off)).
 
 %% A TEXT OF SEVERAL SENTENCES (since 1.72.0) is read by
 %% typology_read_text/3, whose pronouns of the third person name the noun
@@ -498,14 +512,14 @@ logic_from_ir(IR, U) :- nonvar(IR), IR = dash(A, B), !,
     findall(It, ( member(utterance(_, Its), Us), member(It, Its) ), Items),
     U = utterance(Intent, Items).
 logic_from_ir(IR0, utterance(Intent, Items)) :-
-    catch(( lg_active(IR0, IR1), lg_refl(IR1, IR), lg_utterance(IR, Intent, Items0), lg_exist_kept(Items0) ), lg_no(_), fail),
+    catch(( lg_notall(IR0, IRa), lg_active(IRa, IR1), lg_refl(IR1, IR), lg_utterance(IR, Intent, Items0), lg_exist_kept(Items0) ), lg_no(_), fail),
     maplist(lg_number, Items0, Items).
 
 logic_why(IR, Why) :- nonvar(IR), IR = intj(_, B), !, logic_why(B, Why).
 logic_why(IR, Why) :- nonvar(IR), IR = dash(A, B), !,
     ( logic_why(A, Why) -> true ; logic_why(B, Why) ).
 logic_why(IR0, Why) :-
-    catch(( lg_active(IR0, IR1), lg_refl(IR1, IR), lg_utterance(IR, _, Items), lg_exist_kept(Items) -> fail ; Why = shape(IR0) ), lg_no(Why), true).
+    catch(( lg_notall(IR0, IRa), lg_active(IRa, IR1), lg_refl(IR1, IR), lg_utterance(IR, _, Items), lg_exist_kept(Items) -> fail ; Why = shape(IR0) ), lg_no(Why), true).
 
 %% A DENIED EXISTENCE OF AN INDIVIDUAL (since 1.152.0) has no form: the
 %% facts of its individual would say what the atom denies (`There was not
@@ -551,9 +565,53 @@ lg_refl_parts(clause(V, T, P, S, O), S, [O], [O1], clause(V, T, P, S, O1)).
 lg_refl_parts(clause(V, T, P, S, O, Js), S, [O, Js], [O1, Js1], clause(V, T, P, S, O1, Js1)).
 lg_refl_parts(copula(T, P, S, X), S, [X], [X1], copula(T, P, S, X1)).
 
+%% NOT BEFORE ALL OR EVERY AS A SUBJECT (since 1.173.0), not(NP): the
+%% statement of them all denied, its subject the constant all(T) of the
+%% noun phrase (every's noun said in the plural), everyone or everything:
+%% `Not all organisms are utilizers of oxygen.' is
+%% is_not(utilizer(all(pl(organism)), oxygen)), `Not everyone agrees.'
+%% is_not(agree(everyone)); a clause denied already, and `many' or
+%% `much', have no form. Back from Cocolog a denied atom whose subject is
+%% such a constant is said with `not' before it where the plain denial
+%% does not read back (lg_atom_ir/4).
+lg_notall(clause(V, T, pos, S, O), clause(V, T, neg, '$const'(C), O)) :-
+    nonvar(S), S = not(NP), !, lg_notall_const(NP, C).
+lg_notall(clause(V, T, pos, S, O, Js), clause(V, T, neg, '$const'(C), O, Js)) :-
+    nonvar(S), S = not(NP), !, lg_notall_const(NP, C).
+lg_notall(copula(T, pos, S, X), copula(T, neg, '$const'(C), X)) :-
+    nonvar(S), S = not(NP), !, lg_notall_const(NP, C).
+lg_notall(IR, IR).
+
+lg_notall_const(NP, C) :-
+    (   nonvar(NP), NP = np(N, Num0, D, As), memberchk(D, [all, every])
+    ->  ( D == every -> Num = pl ; Num = Num0 ),
+        lg_np_term(N, Num, As, T), C = all(T)
+    ;   nonvar(NP), NP = qp(every, K), lg_every_const(K, C0)
+    ->  C = C0
+    ;   lg_no(determiner(not))
+    ).
+
+lg_every_const(person, everyone).
+lg_every_const(thing, everything).
+
+lg_notall_back(copula(T, pos, S, X), copula(T, pos, not(S), X)) :- lg_notall_np(S).
+lg_notall_back(clause(V, T, pos, S, O), clause(V, T, pos, not(S), O)) :- lg_notall_np(S).
+lg_notall_back(clause(V, T, pos, S, O, Js), clause(V, T, pos, not(S), O, Js)) :- lg_notall_np(S).
+
+lg_notall_np(S) :- nonvar(S), ( S = np(_, _, all, _) -> true ; S = qp(every, _) ).
+
 %% Back from Cocolog, the reflexive of a subject: a pronoun's own, a
-%% plural noun phrase's `themselves'.
-lg_refl_of(S, R) :- nonvar(S), ( S = pron(_, _, _) -> R = S ; ( S = np(_, pl, _, _) ; S = group(_) ) -> R = pron(3, pl, _) ).
+%% plural noun phrase's `themselves', and (since 1.173.0) a singular noun
+%% phrase's: of a person's noun `himself' or `herself', the first that
+%% reads back, as a pronoun said again is chosen (`Every man loves
+%% himself.'), of any other noun `itself'.
+lg_refl_of(L, S, R) :-
+    nonvar(S),
+    (   S = pron(_, _, _) -> R = S
+    ;   ( S = np(_, pl, _, _) ; S = group(_) ) -> R = pron(3, pl, _)
+    ;   S = np(N, sg, _, _)
+    ->  ( typology_meaning(L, person, N) -> member(G, [m, f]) ; G = n ), R = pron(3, sg, G)
+    ).
 
 lg_refl_subject(S) :- nonvar(S), lg_refl_subject_(S), !.
 lg_refl_subject_(pron(_, _, _)).
@@ -934,6 +992,11 @@ lg_phrase(adj(As), Items) :- !,
 %% something denied (`Not quite finished.' is is_not(quite(finished(
 %% something))), `Not the most salubrious campsite.'
 %% is_not(same(something, the(most(salubrious(campsite)))))).
+%% A PHRASE OF `NO' ALONE (since 1.173.0) says what `There is no ...' says:
+%% `No escape from the ghetto.' is is_not(exist(A)) :- escape(A), from(A,
+%% the(ghetto)).
+lg_phrase(X, Items) :- lg_no_phrase(X), !,
+    lg_statement(clause(exist, present, pos, X, none), Items).
 lg_phrase(not(X), Items) :- !,
     (   lg_phrase_exists(X)
     ->  lg_statement(clause(exist, present, neg, X, none), Items)
@@ -950,6 +1013,8 @@ lg_phrase(X0, Items) :-
     ;   lg_noun_conds(N, As, V, Cs),
         lg_phrase_items(Q, Cs, Ms, Items)
     ).
+
+lg_no_phrase(X) :- nonvar(X), ( X = np(_, _, D, _) -> D == no ; X = np_pp(H, _) -> lg_no_phrase(H) ).
 
 %% A NOUN PHRASE OF EVERY IN A PHRASE'S ADPOSITION PHRASE (since 1.163.0):
 %% the phrase's facts that name its variable are rules over it, the
@@ -1171,9 +1236,11 @@ lg_has_q(X) :- compound(X), ( X = '$q'(_, _, _) -> true ; X =.. [_|As], member(A
 %% `There is not a policeman in the house.'), in a denied existence
 %% alone (lg_denied_exist/1): through 1.150.0 the rule had none, its
 %% variable losing the phrase. Of any other clause the subject stays one
-%% individual (`A dog in the garden barks.'): made a rule, a worse first
-%% reading came first (`Hands in the starting position.', hands that
-%% position, in the starting). None where the phrase's noun is a possessed
+%% individual: made a rule, a worse first reading came first (`Hands in
+%% the starting position.', hands that position, in the starting); since
+%% 1.173.0 it is a rule where no reading of the text has a form without it
+%% (logic_readings/3, '$lg_gpp': `A dog in the garden barks.'). None
+%% where the phrase's noun is a possessed
 %% (`a drop of pity in that man') or `many' or `few' is among its
 %% adjectives (`not many fourth termers').
 %% A GENERIC SUBJECT'S POSSESSOR (since 1.169.0) is a condition of the
@@ -1188,7 +1255,8 @@ lg_generic_rules(Inds, Atoms, T, Conds0, Items) :-
     ;   memberchk('$ind'(_, of(_, _)), Inds) -> lg_no(possessor(generic))
     ;   Conds = Conds0
     ),
-    (   member('$ind'(V, S), Inds), V == T, lg_pp_term(S), lg_denied_exist(Atoms)
+    (   member('$ind'(V, S), Inds), V == T, lg_pp_term(S),
+        ( lg_denied_exist(Atoms) -> true ; nb_current('$lg_gpp', on) )
     ->  S =.. [P, S0, Xc],
         ( nonvar(S0), S0 = of(_, _) -> lg_no(possessor(generic)) ; true ),
         ( member(pred(Q, _), Conds), memberchk(Q, [many, few]) -> lg_no(determiner(Q)) ; true ),
@@ -1466,6 +1534,16 @@ lg_patient_named(_, _).
 
 lg_patient_of(To, J) :- ( nonvar(J), J = '$pinf'(_, X) -> X = To ; true ).
 
+%% The name of a noun and its plain adjectives joined (since 1.173.0):
+%% good_swimmer, plaster_saint; not of `one', which stands for a noun, nor
+%% of a comparative (`He is no better today.', `today' read as a noun).
+lg_joined_name(N, As, M) :-
+    atom(N), N \== one, maplist(lg_joined_word, As, Ws),
+    append(Ws, [N], Parts), atomic_list_concat(Parts, '_', M).
+
+lg_joined_word(A, A) :- atom(A), !, \+ catch(ty_cmp_word(english, _, _, A), _, fail).
+lg_joined_word(n(A), A) :- atom(A).
+
 %% A NEGATION (since 1.109.0) is said round the clause's one atom, outside
 %% its tense: `John did not sleep.' is not(at(past, sleep(john))), Cocolog
 %% is_not(past(is_sleep(john))) (not/1 is Cocolog's). A clause of several
@@ -1640,12 +1718,16 @@ lg_atoms_(copula(_, _, _, _), _, np(_, _, indef, [such|_]), _) :- !, lg_no(deter
 %% `SOME' OR `NO' BEFORE A COPULA'S NOUN (since 1.148.0): some is a's
 %% (`The only growth was some salt grass.' grass(of(only(growth), ...)) and
 %% nn(salt, ...)), no the noun's one atom denied (`He is no slouch.'
-%% not(slouch(he))); no with an adjective would deny several atoms, which
-%% has no form yet.
+%% not(slouch(he))); no with an adjective would deny several atoms, so
+%% (since 1.173.0) it denies one atom named by the adjectives and the noun,
+%% as a noun of relation with adjectives is named (`He's no plaster saint.'
+%% not(plaster_saint(he)), `He is not a good swimmer.' not(good_swimmer(he))).
 lg_atoms_(copula(_, _, _, _), T, np(N, Num, some, As0), Atoms) :- !,
     lg_atoms_(copula(present, pos, none, none), T, np(N, Num, indef, As0), Atoms).
-lg_atoms_(copula(_, _, _, _), T, np(N, _, no, As), [not(pred(N, [T]))]) :- !,
-    ( As == [] -> true ; lg_no(negation) ).
+lg_atoms_(copula(_, _, _, _), T, np(N, _, no, As), [not(pred(M, [T]))]) :- !,
+    ( As == [] -> M = N ; lg_joined_name(N, As, M) -> true ; lg_no(negation) ).
+lg_atoms_(copula(_, Pol, _, _), T, np(N, _, D, As), [pred(M, [T])]) :-
+    Pol == neg, memberchk(D, [indef, mass]), As = [_|_], lg_joined_name(N, As, M), !.
 %% `ONE' WITH ADJECTIVES AS A COPULA'S NOUN (since 1.172.0, the English
 %% template's pro_form noun) stands for a noun said before it, so only
 %% the adjectives are said: `The argument was essentially a technical
@@ -1909,6 +1991,11 @@ lg_atoms_(_, T, verb(V, SC), [pred(V, [T, F])]) :-
     ->  true
     ;   lg_no(complement(Pred))
     ).
+%% A REFLEXIVE OBJECT (since 1.173.0) is the clause's own subject term, a
+%% rule's variable too, where lg_refl/2 found no constant to put in its
+%% place: `Every man loves himself.' love(A, A) :- man(A); `They sat on the
+%% hearth and warmed themselves before the fire.'
+lg_atoms_(_, T, verb(V, O), [pred(V, [T, T])]) :- nonvar(O), O = refl(_), !.
 lg_atoms_(_, T, verb(V, O), [pred(V, [T, To])|Os]) :-
     lg_arg(object, O, To, _, Os).
 
@@ -1993,11 +2080,19 @@ lg_inf_fun(S, V2, O2, Js2, F) :-
     lg_atoms(clause(V2, present, pos, none, O2, Js2), S, verb(V2, O2), [A2|Objs]),
     (   maplist(lg_inf_obj, Objs) -> true
     ;   nb_current('$lg_inf_rel', on),
-        partition(lg_inf_obj, Objs, _, Rest), Rest \== [], forall(member(R, Rest), R = '$rel'(_))
+        partition(lg_inf_obj, Objs, _, Rest), Rest \== [], forall(member(R, Rest), lg_inf_out(R))
     ->  b_getval('$lg_inf_rels', R0), append(R0, Rest, R1), b_setval('$lg_inf_rels', R1)
     ;   lg_no(object(infinitive))
     ),
     lg_fun_of_atom(A2, F).
+
+%% What an infinitive's clause passes out to the verb's statement: a
+%% constant's relative clause (since 1.172.0) and (since 1.173.0) the mark
+%% of a noun phrase of `every', `each', `all' or `any', so the statement is
+%% a rule over its variable (`The President likes to jog every morning.'
+%% like(the_president, to(jog(the_president, A))) :- morning(A)).
+lg_inf_out('$rel'(_)).
+lg_inf_out('$q'(Q, _, _)) :- memberchk(Q, [every, any]).
 
 lg_oinf_parts(C, NP, V, O, Js) :-
     nonvar(C),
@@ -2712,11 +2807,14 @@ lg_possessed(P, NP, E, Ms) :-
     %% Of `every', `each' or `all' (since 1.172.0) every one, its possessor
     %% a condition of the rule's variable, as a generic subject's is (`He
     %% examined all sides of the crystal.' past(examine(he, A)) :- side(A),
-    %% of(A, the(crystal))); the possessor a constant.
-    ;   memberchk(D, [every, each, all])
+    %% of(A, the(crystal))); the possessor a constant. Of `no' and `any'
+    %% (since 1.173.0) the same, as their noun phrase's is (`He had no
+    %% awareness of his mistakes.' is_not(past(have(he, A))) :- awareness(A),
+    %% of(A, of(pl(mistake), he))).
+    ;   memberchk(D, [every, each, all, no, any])
     ->  ( PMs == [] -> true ; lg_no(possessor(every)) ),
         lg_noun_conds(N, As, V, Conds0), append(Conds0, [pred(of, [V, const(Pc)])], Conds),
-        E = ent(V, Conds, every), Ms = []
+        lg_every_q(D, Q), E = ent(V, Conds, Q), Ms = []
     ;   lg_no(determiner(D))
     ).
 
@@ -2727,6 +2825,10 @@ lg_possessed(P, NP, E, Ms) :-
 %% temperature in the afternoon' in(of(elevation, the(temperature)),
 %% the(afternoon))), X a constant or an indefinite noun phrase, whose
 %% individual's facts come after; a head of `every' or `some' has none.
+%% The quantifier of a phrase's variable: no and any their own (since
+%% 1.173.0: `No escape from the ghetto.'), every, each and all every.
+lg_every_q(D, Q) :- ( memberchk(D, [no, any]) -> Q = D ; Q = every ).
+
 lg_np_pp(H, P, X, E, Ms) :-
     ( atom(P) -> true ; lg_no(adposition(P)) ),
     lg_arg(adposition, X, _, Xc, XMs),
@@ -2751,10 +2853,10 @@ lg_np_pp_c(H, P, Xc, XMs, E, Ms) :-
         %% on(A, the(same(meridian)))); its object a constant, and no
         %% adposition that leaves things out (`all veins except the pulmonary
         %% vein').
-        ;   memberchk(D, [every, each, all]), \+ memberchk(P, [except, besides, but, excluding, save])
+        ;   memberchk(D, [every, each, all, no, any]), \+ memberchk(P, [except, besides, but, excluding, save])
         ->  ( XMs == [] -> true ; lg_no(adposition(every)) ),
             lg_noun_conds(N, As, V, Conds0), append(Conds0, [pred(P, [V, const(Xc)])], Conds),
-            E = ent(V, Conds, every), Ms = []
+            lg_every_q(D, Q), E = ent(V, Conds, Q), Ms = []
         ;   lg_no(determiner(D))
         )
     %% A quantifier pronoun of every, no or any (since 1.172.0): the phrase
@@ -2763,6 +2865,11 @@ lg_np_pp_c(H, P, Xc, XMs, E, Ms) :-
     ;   nonvar(H), H = qp(Q, _), memberchk(Q, [every, no, any])
     ->  ( XMs == [] -> true ; lg_no(adposition(every)) ),
         E = ent(V, [pred(P, [V, const(Xc)])], Q), Ms = []
+    %% Of `some' (since 1.173.0) the one individual, someone or something,
+    %% the phrase a fact of it, as an adjective after it is (`Someone in the
+    %% audience coughed.' past(cough(someone)), in(someone, the(audience))).
+    ;   nonvar(H), H = qp(some, K), lg_someone(K, C)
+    ->  E = ent(const(C), [], const), Ms = [pred(P, [const(C), const(Xc)])|XMs]
     ;   nonvar(H), H = of(Pr, NP)
     ->  lg_possessed(Pr, NP, E0, Ms0),
         (   E0 = ent(const(C0), [], const)
@@ -3743,7 +3850,9 @@ lg_pronoun(L, N, P) :-
 %% fact (`Everything is mortal.'), wh a query's (`Who is human?').
 lg_atom_ir(L, not(A), How, IR) :- !,
     lg_atom_ir(L, A, How, IR0),
-    lg_ir_polarity(IR0, neg, IR).
+    (   lg_ir_polarity(IR0, neg, IR)
+    ;   lg_notall_back(IR0, IR)
+    ).
 lg_atom_ir(L, at(T, A), How, IR) :- !,
     lg_atom_ir(L, A, How, IR0),
     lg_ir_tense(IR0, T, IR).
@@ -3811,6 +3920,13 @@ lg_atom_ir(L, pred(P, [A, B]), How, copula(present, pos, S, part(Q, O))) :-
     atom(P), lg_part_fun(Q, P), !,
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, O).
+%% A name alone whose last word is a plural noun's (since 1.173.0) is said
+%% back as the phrase: exist(the_punic_wars) is `The Punic Wars.', where
+%% the verb's number made it `The Punic Wars exists.'
+lg_atom_ir(L, pred(exist, [A]), How, phrase(name(N))) :-
+    lg_arg_np(L, How, A, NP), nonvar(NP), NP = name(N), atom(N),
+    atomic_list_concat(Ws, ' ', N), last(Ws, W0), downcase_atom(W0, W),
+    typology_plural(L, _, W), !.
 lg_atom_ir(L, pred(P, [A]), How, IR) :-
     lg_arg_np(L, How, A, S),
     lg_unary_ir(L, P, S, IR).
@@ -4069,7 +4185,7 @@ lg_atom_ir(L, pred(P, [A, B]), How, IR) :-
     lg_binary_classes(L, P, Cs),
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, O0),
-    (   A == B, lg_refl_of(S, R) -> ( O = refl(R) ; O = O0 ) ; O = O0 ),
+    (   A == B, lg_refl_of(L, S, R) -> ( O = refl(R) ; O = O0 ) ; O = O0 ),
     (   member(C, Cs),
         lg_binary_shape(C, P, How, S, O, IR)
     ;   Cs == [],
@@ -4083,8 +4199,10 @@ lg_atom_ir(L, pred(P, [A, B]), How, IR) :-
 %% owner) or it is no verb at all (known_verb.txt: source; not salt,
 %% form, love), and (since 1.162.0) no verb of the command list no row
 %% has (typology_command_verb/2: `Boys who once pulled rickshaws now pedal
-%% pedicabs.' came back `Boys are pedicabs' pedals.'). The sentence is
-%% still kept only where it reads back.
+%% pedicabs.' came back `Boys are pedicabs' pedals.'), and (since 1.173.0)
+%% no verb of lexicon/vi.txt that lexicon/vt.txt does not have (`It is all a
+%% matter of degree.' came back `All of it matters degree.'). The sentence
+%% is still kept only where it reads back.
 lg_binary_classes(L, P, Cs) :-
     (   typology_meaning(L, adposition, P) -> Order = [verb, adposition]
     ;   lg_noun_first2(L, P) -> Order = [noun, verb]
@@ -4093,6 +4211,7 @@ lg_binary_classes(L, P, Cs) :-
     findall(C, ( member(C, Order), lg_class_ok(L, P/2, C) ), Cs).
 
 lg_noun_first2(_, P) :- lg_lex(class, P, _), !.
+lg_noun_first2(_, P) :- lg_lex(vi, P, _), \+ lg_lex(vt, P, _), !.
 lg_noun_first2(L, P) :- \+ lg_lex(known_verb, P, _), \+ typology_command_verb(L, P).
 
 lg_binary_shape(verb, P, _, S, O, clause(P, present, pos, S, O)).
@@ -4222,10 +4341,19 @@ lg_add_adjunct(Js, J, Js1) :- append(Js, [J], Js1).
 lg_ly_adverb(M) :- atom(M), sub_atom(M, _, 2, 0, ly), \+ sub_atom(M, _, _, _, '_').
 
 lg_unary_ir(_, P, S, copula(present, pos, S, adj([or(Bs)]))) :- lg_or_parts(P, Bs), !.
+%% A name of a noun and its adjectives joined (since 1.173.0): good_swimmer
+%% is `a good swimmer', plaster_saint `a plaster saint'.
+lg_unary_ir(L, P, S, copula(present, pos, S, np(N, Num, indef, As))) :-
+    atom(P), atomic_list_concat(Parts, '_', P), Parts = [_, _|_],
+    append(Ws, [N], Parts), lg_class_ok(L, N/1, noun),
+    maplist(lg_joined_back(L), Ws, As),
+    ( lg_plural_np(S) -> Num = pl ; Num = sg ).
 lg_unary_ir(L, P, S, IR) :-
     lg_unary_classes(L, P, S, Cs),
     member(C, Cs),
     lg_unary_shape(C, P, S, IR).
+
+lg_joined_back(L, W, A) :- ( typology_meaning(L, adjective, W) -> A = W ; typology_meaning(L, noun, W) -> A = n(W) ).
 
 lg_unary_shape(adjective, P, S, copula(present, pos, S, adj([P]))).
 lg_unary_shape(noun, P, S, copula(present, pos, S, np(P, Num, indef, []))) :-
@@ -4339,6 +4467,7 @@ lg_const_np(_, _, this, qp(this, thing)).
 lg_const_np(_, _, that, qp(that, thing)).
 lg_const_np(_, _, much, qp(much, thing)).
 lg_const_np(_, _, someone, qp(some, person)).
+lg_const_np(_, _, C, qp(every, K)) :- lg_every_const(K, C).
 lg_const_np(_, _, C, qp(some, K)) :- atom(C), lg_numbered(C, W), memberchk(W-K, [something-thing, someone-person]), !.
 lg_const_np(L, _, the(group(T)), group(A)) :- !,
     (   atom(T) -> A = T, typology_meaning(L, adjective, A)
