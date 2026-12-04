@@ -1150,8 +1150,7 @@ lv_ty_rows(L, Items, As, Kept) :-
         partition(lv_ty_row_holds(L), RWs, Kept, Dropped),
         (   Dropped == []
         ->  true
-        ;   with_local_clauses(forall(member(R-_, Dropped), ignore(retract(R)))),
-            lv_ty_remake(L)
+        ;   lv_ty_rows_drop(L, Dropped)
         ),
         forall(( member(R-_, Kept), \+ reason_live_row(L, R) ),
                ( assertz(reason_live_row(L, R)), lv_count(typology_rows) )),
@@ -1180,6 +1179,19 @@ lv_ty_row_had(ty_participle(L, M, _)) :- once(ty_participle(L, M, _)).
 lv_ty_remake(L) :-
     with_local_clauses(( ty_unexpand(L), ty_expand(L),
                          ty_vfirst_make(L), ty_feats_make(L), ty_marked_make(L) )).
+
+%% ROWS REFUSED GO WITH THEIR FORMS (since 1.186.0): the forms the classes
+%% made go first, while their rows are there for ty_unexpand/1 to find
+%% them by, then the rows, then the tables are made again (as
+%% lv_rows_forget/0 does). Through 1.185.0 the rows went first, and their
+%% forms stayed in the process: the model's noun row of `mailing' was
+%% refused (it made a read sentence read otherwise), `mailings' still read,
+%% and the answer said its IR was the grammar's with rows no store kept --
+%% 8 of the 253 lines asked in 1.186.0's run, none of which a fresh process
+%% read back.
+lv_ty_rows_drop(L, Dropped) :-
+    with_local_clauses(( ty_unexpand(L), forall(member(R-_, Dropped), ignore(retract(R))) )),
+    lv_ty_remake(L).
 
 %% One sentence's answer: its IR (the one it has, the grammar's with the
 %% rows, the model's, the rewrite's), its Cocolog (level 2's, the model's,
@@ -1810,10 +1822,10 @@ lv_tools_one(rows, t(L, _, _, Us, _, _, _, _), In, Text, B, B, no) :- !,
         lv_ty_remake(L),
         partition(lv_ty_row_holds(L), RWs, Kept, Dropped),
         (   Dropped == [] -> true
-        ;   with_local_clauses(forall(member(R-_, Dropped), ignore(retract(R)))), lv_ty_remake(L)
+        ;   lv_ty_rows_drop(L, Dropped)
         ),
         forall(( member(R-_, Kept), \+ reason_live_row(L, R) ), ( assertz(reason_live_row(L, R)), lv_count(typology_rows) )),
-        nb_setval('$lv_tools_kept', yes)
+        ( Kept == [] -> true ; nb_setval('$lv_tools_kept', yes) )
     ),
     findall(R, member(R-_, Kept), KRs),
     ( Us == [] -> UT = none ; atomic_list_concat(Us, ', ', UT) ),

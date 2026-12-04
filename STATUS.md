@@ -415,16 +415,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path |
-|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first |
+|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -609,6 +609,78 @@ where `when` names the moments). 2 336 of the 2 883 have a Cocolog made
 from their IR (1.184.0: 2 315), and with the 21 117 read lines **23 713 of
 the 24 000 (98.8 %) have an IR and 23 453 (97.7 %) a Cocolog made from
 it**. 260 lines with an IR still have no Cocolog.
+
+**1.186.0: the lines with no IR asked again, and a saved IR first** (the
+owner, 2026-12-04: "You have 7189 IR from 8k now, ask the llm for ir of
+other sentences without ir and consult them dynamically so will be
+remained in embed store", then "Do the 16k set's lines with no IR too").
+Of the 287 lines with no IR, 34 had an IR saved that the grammar's first
+try kept from reading back, and 253 had none (57 of the first set, 196
+of the second).
+
+1. THE 253 ASKED AGAIN, each alone with the grammar as the model's tools
+   (`tools/logic/live.pl -- tools`), 16 turns where 1.181.0 and 1.183.0
+   gave 8: REASON_LIVE_TURNS is a limit and no part of a request, so a
+   line's first 8 turns came from `cache/` with no call. Eight lines a
+   process, five processes, each over an `--embed` store of its own (the
+   first set's lines in one, the second's in four), so a part's answers
+   were in its store as its process ended; the stores were made one with
+   `import=`. 2 598 turns, 1 390 of them calls and the rest from `cache/`;
+   $18.40 at $4 and $20 a million tokens in and out (the processes
+   counted $17.60: a first try, its processes stopped and run again,
+   spent $0.80, and its replies were kept and replayed). 209 of the 253
+   have an IR now.
+2. A SAVED IR FIRST: typology_read/4 asks the IR live mode saved for a
+   text (reason_live_ir/3) before the grammar. The grammar could spend
+   more than 60 000 000 inferences before it failed on such a text, so
+   the 34 lines' IRs were never reached; now each of the 2 883 lines
+   reads at once. The question costs a language with no saved IR one
+   inference a read: each language's bench is 4 896 inferences more than
+   1.185.0's (English 17 087 718, 0.03 %). An answer's IR and its source
+   agree now: 90 answers whose source said the model's IR were the
+   grammar's reading of the line through 1.185.0 (the grammar had come
+   to read them), and their Cocolog is the model's IR's now. The change
+   goes both ways: `The Holy Spirit is the indweller of the church and
+   its members.` is the members' indweller now, where it was "its
+   member", and `Top fermentation uses a yeast that ferments at higher
+   temperatures than that used for bottom fermentation.` is right now;
+   `Litmus paper turns red on contact with an acid.` lost `red` and
+   `Bread the pork chops before frying them.` is wrong now. One line has
+   no Cocolog now (`In some Islamic nations Tazir crimes are set by
+   legislation.`: the model's IR has no form at level 2).
+3. ROWS REFUSED GO WITH THEIR FORMS (`live.pl`'s lv_ty_rows_drop/2): a row
+   the model gave that makes a read sentence read otherwise is refused,
+   and through 1.185.0 the forms the classes made of it stayed in the
+   process, so the line read with them and its answer said its IR was
+   the grammar's with rows no store kept. The run found it: 8 lines said
+   so, and the recount, in a fresh process, read none of them. The rows
+   go after their forms now, and the tools say a row was kept only where
+   one was. Asked again with the fix, 6 of the 8 have an IR
+   ($0.70 of the cost above).
+4. The recount: an answer with no IR whose sentence has a saved IR takes
+   it, its source `saved`; 32 of the 34 had their source from 1.182.0's
+   file given back first (24 the rewrite's, 8 the model's), and 2 have
+   `saved`.
+
+2 839 of the 2 883 lines have an IR (1.185.0: 2 596) and 2 568 a Cocolog
+made from it (2 336); 44 have none. With the 21 117 read lines, **23 956
+of the 24 000 (99.8 %) have an IR and 23 685 (98.7 %) a Cocolog made from
+it**: the first set 7 987 of its 8 000 and 7 891 (1.185.0: 7 936 and
+7 842), the second 15 969 of its 16 000 and 15 794 (15 777 and 15 611).
+The two measures (the grammar alone) are 1.185.0's. The answers are
+`lexicon/prose-live.pl`; `--embed KB -s tools/logic/live.pl --
+import=lexicon/prose-live.pl` puts them in a store, and a typology_read/3
+of each of those lines then answers from the store, with no call.
+
+The IRs are the model's, held to the checks live mode has: four in five
+of the sentence's words kept, the words that turn the meaning kept, the
+IR written back. They let through IRs that say less or more than the
+sentence: of the 211 the five workers made, 62 leave out a word of the
+sentence, 78 add one, and 4 leave out a number (`Four times three equals
+twelve.` was written back as `Four times equal twelve eggs.`). Many are
+paraphrases (`They argued whether or not Adam had a navel.` as three
+sentences); a check of the numbers and of the nouns an IR adds is not
+done.
 
 ## THE GOAL (the owner, 2026-11-24)
 

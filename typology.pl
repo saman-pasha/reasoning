@@ -1020,12 +1020,14 @@
 %%                                     an adjective form the grammar may
 %%                                     need, a row with a value no slot
 %%                                     takes. [] is a complete template
-%%     typology_read(+Name, +Text, -IR)   a sentence into the IR; each
+%%     typology_read(+Name, +Text, -IR)   a sentence into the IR: the IR
+%%                                     live mode saved for it
+%%                                     (reason_live_ir/3; since 1.186.0
+%%                                     first, since 1.180.0 where the
+%%                                     grammar read none), else each
 %%                                     reading on backtracking; where the
-%%                                     grammar reads none, since 1.180.0
-%%                                     the IR live mode saved for it
-%%                                     (reason_live_ir/3), and in live
-%%                                     mode the model's, asked once
+%%                                     grammar reads none, in live mode
+%%                                     the model's, asked once
 %%                                     (library(reasoning/live))
 %%     typology_read(+Name, +Text, -IR, +Topics)
 %%                                     and Topics the context's topics
@@ -2374,13 +2376,19 @@ typology_read(L, Text, IR) :-
 %% WHERE THE GRAMMAR READS NOTHING (since 1.180.0) the answer is the IR
 %% live mode saved for the text, reason_live_ir(L, Text, IR), in either
 %% mode, and in live mode the model's, asked once (ty_live_answer/3).
-%% Only a text no reading of the grammar reads comes to it, so a read that
-%% the grammar reads pays nothing for it; the type checks are tests in
-%% place, cheaper than must_be/2, and raise its errors.
+%% A SAVED IR IS ASKED FIRST (since 1.186.0): live mode saves one only
+%% for a text the grammar did not read, and the grammar can spend more
+%% than 60 000 000 inferences before it fails on such a text (34 of the
+%% 2 883 unread lines did, so their saved IRs were never reached). The
+%% question costs a language with no saved IR one inference a read
+%% (reason_live_ir(L, _, _)); the type checks are tests in place, cheaper
+%% than must_be/2, and raise its errors.
 typology_read(L, Text, IR, Topics) :-
     ( atom(L) -> true ; must_be(atom, L) ),
     ( is_list(Topics) -> true ; must_be(list, Topics) ),
-    (   ty_read_static(L, Text, IR, Topics)
+    (   reason_live_ir(L, _, _), ty_live_key(Text, S), reason_live_ir(L, S, IR0)
+    ->  IR = IR0
+    ;   ty_read_static(L, Text, IR, Topics)
     *-> true
     ;   ty_live_answer(L, Text, IR)
     ).

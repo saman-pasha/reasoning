@@ -66,7 +66,9 @@
 %% answer of the lines is made to say what the path gives, the text, the
 %% IR, the Cocolog -- its Cocolog level 2's from the IR the store reads
 %% the line into, or none; a Cocolog the model wrote stays a reference
-%% (reason_live_code/3, logic_reference/3), and is counted as none.
+%% (reason_live_code/3, logic_reference/3), and is counted as none. An
+%% answer with no IR whose sentence has a saved IR (since 1.186.0, when
+%% typology_read/4 asks the saved IR first) takes it, its source `saved'.
 %% lexicon/prose-live.pl is such a file: the answers of the 2 883 lines of
 %% lexicon/prose-unread.tsv, which import=lexicon/prose-live.pl puts into
 %% a store with no call.
@@ -159,9 +161,16 @@ lt_limit(G) :-
     catch(call_with_inference_limit(once(G), 60000000, R), _, fail),
     R \== inference_limit_exceeded.
 
+%% An answer with no IR whose sentence has a saved IR (since 1.186.0, when
+%% typology_read/4 asks a saved IR first) takes it, its source `saved':
+%% the source it had is not kept once an answer says none.
 lt_recount_one(L, S, c(A0, I0, C0, R0, H0), c(A, I, C, R, H)) :-
-    (   reason_live_asked(L, S, Old), Old = live(F, _, T1, _)
+    (   reason_live_asked(L, S, Old), Old = live(F0, _, T10, _)
     ->  A is A0 + 1,
+        (   F0 == none, reason_live_ir(L, S, _)
+        ->  F = saved, ( lv_ty_limit(typology_read(L, S, IR0)), lv_ty_limit(typology_write(L, IR0, T1)) -> true ; T1 = '' )
+        ;   F = F0, T1 = T10
+        ),
         (   F \== none, lt_limit(typology_read(L, S, IR))
         ->  I is I0 + 1, F1 = F, T11 = T1,
             (   lv_ty_logic_any(IR, U)
