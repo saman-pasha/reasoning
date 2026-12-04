@@ -302,6 +302,17 @@
 %%                where a word has several; the model gives each 0 to 3
 %%                of the topics the tables know, saved as
 %%                reason_live_topics(Meaning, Topics), once a meaning.
+%%   a typology   (since 1.180.0) a sentence the grammar reads nothing of,
+%%   sentence     or whose IR level 2 has no logic form for: the model
+%%   the grammar  gives the template rows its words lack, its IR and its
+%%   does not     Cocolog. A row is kept where the sentence then reads
+%%   read         and no sentence of lexicon/prose-read.tsv with its
+%%                word reads otherwise: reason_live_row(Lang, Row). An IR
+%%                is kept where the typology writes it into the language:
+%%                reason_live_ir(Lang, Sentence, IR). A Cocolog is kept
+%%                where level 2 reads it and writes it into the language:
+%%                reason_live_code(Lang, Sentence, Cocolog). Each sentence
+%%                is asked once: reason_live_asked(Lang, Sentence, What).
 %%
 %% Each verdict is saved as reason_live_verdict(Kind, Item, Reading,
 %% right | wrong(Minor)), so a reading the model judged is not sent again:
@@ -601,7 +612,7 @@
 %% made from it, and no code, test or lesson in the tree spells the number.
 %% Bump it in the commit that changes this repository, never afterwards.
 
-reason_version(1, 179, 0).
+reason_version(1, 180, 0).
 
 reason_version(Version) :-
     reason_version(Major, Minor, Patch),
@@ -620,6 +631,10 @@ reason_version(Version) :-
 :- dynamic reason_live_lesson/2.
 :- dynamic reason_live_restatement/2.
 :- dynamic reason_live_topics/2.
+:- dynamic reason_live_row/2.
+:- dynamic reason_live_ir/3.
+:- dynamic reason_live_code/3.
+:- dynamic reason_live_asked/3.
 :- dynamic reason_live_stub/3.
 
 %% THE MODE IS A GLOBAL, NEVER A FACT: an assert under `--embed' would be

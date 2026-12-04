@@ -996,11 +996,16 @@
 %%
 %% WHAT IS PUBLIC:
 %%
-%%     typology_load(+Name)            consult templates/Name.pl, then
+%%     typology_load(+Name)            load templates/Name.pl, then
 %%                                     templates/Name-words.pl if it exists,
 %%                                     and templates/topics.pl (with
 %%                                     topics-words.pl) and
-%%                                     templates/roles.pl once
+%%                                     templates/roles.pl once; since
+%%                                     1.180.0 as this machine's own
+%%                                     clauses (a store keeps none of
+%%                                     them), the rows live mode saved
+%%                                     for Name (reason_live_row/2)
+%%                                     added
 %%     typology_import(+Name)          write templates/Name-words.pl;
 %%                                     topics writes topics-words.pl
 %%     typology_import(+Name, +File)   or File, and report the counts
@@ -1016,7 +1021,12 @@
 %%                                     need, a row with a value no slot
 %%                                     takes. [] is a complete template
 %%     typology_read(+Name, +Text, -IR)   a sentence into the IR; each
-%%                                     reading on backtracking
+%%                                     reading on backtracking; where the
+%%                                     grammar reads none, since 1.180.0
+%%                                     the IR live mode saved for it
+%%                                     (reason_live_ir/3), and in live
+%%                                     mode the model's, asked once
+%%                                     (library(reasoning/live))
 %%     typology_read(+Name, +Text, -IR, +Topics)
 %%                                     and Topics the context's topics
 %%                                     (the sentences before)
@@ -1245,29 +1255,54 @@ ty_values(negation_place, [start, end, before(s), after(s), before(v), after(v),
 
 %% ---- loading --------------------------------------------------------------------
 
+%% THE TABLES ARE THIS MACHINE'S (since 1.180.0). A knowledge base keeps
+%% what a program learns, not the template: under `cocolog --embed' a
+%% consult wrote every row of the template files into the store, 42 MB at
+%% each load, and a second process's load read the stored rows and added
+%% its own (ty_noun_in/6 twice). The files are read as modules, which the
+%% store does not keep, and every row the load makes is made with the
+%% store muted (with_local_clauses/1). A file is read once a process; a
+%% second load makes the derived rows again from the rows it has.
+%% THE SAVED ROWS ARE READ BEFORE THE STORE IS MUTED: a stored predicate
+%% first read with the store muted comes in as this machine's clauses, and
+%% the next write of the predicate writes those of the process alone -- the
+%% rows earlier processes saved were lost (cocolog 3.78.21).
 typology_load(Name) :-
     must_be(atom, Name),
+    findall(Row, reason_live_row(Name, Row), Rows),
+    with_local_clauses(ty_load_local(Name, Rows)).
+
+ty_load_local(Name, Rows) :-
     ty_unexpand(Name),
-    consult(library(reasoning/templates/Name)),
+    use_module(library(reasoning/templates/Name)),
     forall(( member(Kind, ['-words', '-nouns', '-verbs', '-adjectives', '-adverbs', '-names']), atom_concat(Name, Kind, Base), ty_file(Base, File) ),
-           consult(File)),
+           use_module(File)),
+    ty_live_rows_add(Rows),
     ty_expand(Name),
     (   \+ ty_topic(_, _), ty_file(topics, Topics)
-    ->  consult(Topics),
-        (   ty_file('topics-words', TopicWords) -> consult(TopicWords) ; true )
+    ->  use_module(Topics),
+        (   ty_file('topics-words', TopicWords) -> use_module(TopicWords) ; true )
     ;   true
     ),
     (   \+ ty_role_animacy(_, _, _), ty_file(roles, Roles)
-    ->  consult(Roles)
+    ->  use_module(Roles)
     ;   true
     ),
     (   \+ ty_reference(_, _, _, _), ty_file(references, Refs)
-    ->  consult(Refs)
+    ->  use_module(Refs)
     ;   true
     ),
     ty_vfirst_make(Name),
     ty_feats_make(Name),
     ty_marked_make(Name).
+
+%% THE ROWS LIVE MODE SAVED (since 1.180.0; library(reasoning/live)'s
+%% reason_live_typology/2): each reason_live_row(Name, Row) a fact of the
+%% template's own kinds, added to this machine's tables where it is not
+%% there yet, before the load makes the rows the classes make and the
+%% derived tables. The facts are the store's, the rows the machine's.
+ty_live_rows_add(Rows) :-
+    forall(member(Row, Rows), ( call(Row) -> true ; assertz(Row) )).
 
 %% templates/Base.pl, found on the library path.
 ty_file(Base, File) :-
@@ -1288,9 +1323,11 @@ ty_expand(L) :-
 %% (forall/2's own walk of the rows, since 1.59.0): taken one key at a time
 %% by retractall/1, 20 010 nouns took 10 s on cocolog 3.73.2 and 53 s on
 %% 3.78.14, and the verbs 4.6 s and 48 s; this way each kind takes 0.1 s.
+%% A noun two class rows make (a row live mode added beside the table's)
+%% is taken once a row made, not once a class row (since 1.180.0).
 ty_unexpand(L) :-
     (   once(ty_noun_in(L, _, _, _, _, _))
-    ->  forall(( ty_noun(L, M, G, A, Sg, P), ty_noun_in(L, M, G, A, Sg, _) ),
+    ->  forall(( ty_noun(L, M, G, A, Sg, P), once(ty_noun_in(L, M, G, A, Sg, _)) ),
                retract(ty_noun(L, M, G, A, Sg, P)))
     ;   true
     ),
@@ -2334,15 +2371,52 @@ ty_gender(L, G) :- setof(G0, M^A^S^P^ty_noun(L, M, G0, A, S, P), Gs), member(G, 
 typology_read(L, Text, IR) :-
     typology_read(L, Text, IR, []).
 
+%% WHERE THE GRAMMAR READS NOTHING (since 1.180.0) the answer is the IR
+%% live mode saved for the text, reason_live_ir(L, Text, IR), in either
+%% mode, and in live mode the model's, asked once (ty_live_answer/3).
+%% Only a text no reading of the grammar reads comes to it, so a read that
+%% the grammar reads pays nothing for it; the type checks are tests in
+%% place, cheaper than must_be/2, and raise its errors.
 typology_read(L, Text, IR, Topics) :-
+    ( atom(L) -> true ; must_be(atom, L) ),
+    ( is_list(Topics) -> true ; must_be(list, Topics) ),
+    (   ty_read_static(L, Text, IR, Topics)
+    *-> true
+    ;   ty_live_answer(L, Text, IR)
+    ).
+
+ty_read_static(L, Text, IR, Topics) :-
     ty_dash_split(Text, T1, T2), !,
-    typology_read(L, T1, IR1, Topics),
-    typology_read(L, T2, IR2, Topics),
+    ty_read_static(L, T1, IR1, Topics),
+    ty_read_static(L, T2, IR2, Topics),
     IR = dash(IR1, IR2).
-typology_read(L, Text, IR, Topics) :-
-    must_be(atom, L),
-    must_be(list, Topics),
+ty_read_static(L, Text, IR, Topics) :-
     ty_read_one(L, Text, IR, Topics).
+
+%% The saved IR of a text, or in live mode the model's (library(reasoning/
+%% live)'s reason_live_typology/2, which saves it, or saves that it gave
+%% none, so a text is asked once); where the rows the model gave made the
+%% grammar read the text, the grammar's reading. The text is its atom,
+%% trimmed.
+ty_live_answer(L, Text, IR) :-
+    ty_live_key(Text, S),
+    (   reason_live_ir(L, S, IR0)
+    ->  IR = IR0
+    ;   rv_live([]),
+        \+ reason_live_asked(L, S, _),
+        use_module(library(reasoning/live)),
+        reason_live_typology(L, [S]),
+        (   reason_live_ir(L, S, IR0)
+        ->  IR = IR0
+        ;   reason_live_asked(L, S, live(rows, _, _, _)),
+            ty_read_static(L, S, IR, [])
+        )
+    ).
+
+ty_live_key(Text, S) :-
+    catch(text_to_string(Text, S0), _, fail),
+    split_string(S0, "", " \t\n", [S1]),
+    atom_string(S, S1).
 
 %% AN INTERJECTION (since 1.160.0), the word of a ty_interjection(L,
 %% Meaning, Word) row first and a comma after it, before a sentence that
@@ -2440,7 +2514,7 @@ ty_hyph_each([W0|Ws0], L, [W|Ws]) :-
         ;   ty_hyph_capital(W0), downcase_atom(W0, Wl), ty_az_word(Wl),
             \+ '$ty_hyph_done'(L, Wl), \+ ty_hyph_known(L, Wl),
             ty_hyph_word(L, Wl), ty_hyph_known(L, Wl)
-        ->  assertz(ty_capital(L, Wl, W0)), W = Wl
+        ->  ty_local(assertz(ty_capital(L, Wl, W0))), W = Wl
         ;   W = W0
         )
     ;   W = W0
@@ -2454,27 +2528,30 @@ ty_hyph_capital(W) :-
 
 ty_hyph_word(L, W) :-
     (   '$ty_hyph_done'(L, W) -> true
-    ;   assertz('$ty_hyph_done'(L, W)),
-        (   ty_az_word(W),
-            atomic_list_concat(Ps, '-', W), Ps = [_, _|_],
-            \+ memberchk('', Ps),
-            \+ ty_hyph_known(L, W)
-        ->  append(Hs, [Last], Ps),
-            atomic_list_concat(Hs, '-', Head),
-            (   ty_hyph_adjective(L, Last) -> assertz(ty_adjective(L, W, any, any, W)), nb_setval('$ty_hyph_new', yes) ; true ),
-            (   once(( ty_noun(L, _, G, A, Last, LP), LS = Last
-                     ; ty_noun(L, _, G, A, LS, Last), atom(LS), LP = Last )),
-                atom(LS), atom(LP)
-            ->  atomic_list_concat([Head, '-', LS], Sg),
-                atomic_list_concat([Head, '-', LP], Pl),
-                (   ty_noun(L, Sg, _, _, _, _) -> true ; assertz(ty_noun(L, Sg, G, A, Sg, Pl)), nb_setval('$ty_hyph_new', yes) )
-            ;   atom_concat(_, ing, Last), once(ty_ing_word(L, _, Last))
-            ->  atom_concat(W, s, Pl),
-                assertz(ty_noun(L, W, none, unknown, W, Pl)), nb_setval('$ty_hyph_new', yes)
-            ;   true
-            )
+    ;   ty_local(ty_hyph_add(L, W))
+    ).
+
+ty_hyph_add(L, W) :-
+    assertz('$ty_hyph_done'(L, W)),
+    (   ty_az_word(W),
+        atomic_list_concat(Ps, '-', W), Ps = [_, _|_],
+        \+ memberchk('', Ps),
+        \+ ty_hyph_known(L, W)
+    ->  append(Hs, [Last], Ps),
+        atomic_list_concat(Hs, '-', Head),
+        (   ty_hyph_adjective(L, Last) -> assertz(ty_adjective(L, W, any, any, W)), nb_setval('$ty_hyph_new', yes) ; true ),
+        (   once(( ty_noun(L, _, G, A, Last, LP), LS = Last
+                 ; ty_noun(L, _, G, A, LS, Last), atom(LS), LP = Last )),
+            atom(LS), atom(LP)
+        ->  atomic_list_concat([Head, '-', LS], Sg),
+            atomic_list_concat([Head, '-', LP], Pl),
+            (   ty_noun(L, Sg, _, _, _, _) -> true ; assertz(ty_noun(L, Sg, G, A, Sg, Pl)), nb_setval('$ty_hyph_new', yes) )
+        ;   atom_concat(_, ing, Last), once(ty_ing_word(L, _, Last))
+        ->  atom_concat(W, s, Pl),
+            assertz(ty_noun(L, W, none, unknown, W, Pl)), nb_setval('$ty_hyph_new', yes)
         ;   true
         )
+    ;   true
     ).
 
 ty_hyph_known(L, W) :-
@@ -3135,8 +3212,18 @@ ty_ingn_det(L, W) :-
 typology_ing_noun(L, N) :-
     atom(N), atom_concat(_, ing, N), \+ once(ty_noun(L, N, _, _, _, _)), once(ty_ing_word(L, _, N)).
 
+%% ROWS A READ ADDS FOR A MOMENT ARE THIS MACHINE'S (since 1.180.0): the
+%% chances below add template rows around a read and take them back, and
+%% under a store each change marked the whole predicate written, so one
+%% sentence that read nothing wrote 18 MB (ty_noun/6's 42 870 rows, again
+%% and again). ty_local/1 makes the change with the store muted, and
+%% gives the store back whether the change succeeds or fails; so do the
+%% caches a read makes once and keeps (a hyphenated word's rows, a word
+%% list of lexicon/).
+ty_local(G) :- '$store_mute', ( call(G) -> R = true ; R = false ), '$store_unmute', R == true.
+
 ty_ingn_rows(L, Ns, G) :-
-    setup_call_cleanup(forall(member(N, Ns), ty_ingn_add(L, N)), G, forall(member(N, Ns), ty_ingn_del(L, N))).
+    setup_call_cleanup(ty_local(forall(member(N, Ns), ty_ingn_add(L, N))), G, ty_local(forall(member(N, Ns), ty_ingn_del(L, N)))).
 
 ty_ingn_add(L, N) :- ty_chance_plural(N, P), assertz(ty_noun(L, N, none, unknown, N, P)).
 ty_ingn_del(L, N) :- ty_chance_plural(N, P), ignore(retract(ty_noun(L, N, none, unknown, N, P))).
@@ -3329,8 +3416,8 @@ ty_ioc_at(L, Ws, B) :-
     '$ty_vfirst'(W, L, B), atom(B), \+ '$ty_iov'(B, L).
 
 ty_ioc_rows(L, Vs, G) :-
-    setup_call_cleanup(forall(member(V, Vs), assertz('$ty_iov'(V, L))), G,
-                       forall(member(V, Vs), ignore(retract('$ty_iov'(V, L))))).
+    setup_call_cleanup(ty_local(forall(member(V, Vs), assertz('$ty_iov'(V, L)))), G,
+                       ty_local(forall(member(V, Vs), ignore(retract('$ty_iov'(V, L)))))).
 
 %% A verb of the IR whose two objects' first is a personal pronoun.
 ty_ir_io_verb(T, V) :-
@@ -3346,7 +3433,7 @@ ty_ir_ioc(L, IR, Vs) :-
 
 ty_pvc_rows(L, Ps, G) :-
     findall(B, ( member(B-_, Ps), typology_command_verb(L, B) ), Bs0), sort(Bs0, Bs),
-    ty_pvc_cmd_rows(Bs, L, setup_call_cleanup(forall(member(P, Ps), ty_pvc_add(L, P)), G, forall(member(P, Ps), ty_pvc_del(L, P)))).
+    ty_pvc_cmd_rows(Bs, L, setup_call_cleanup(ty_local(forall(member(P, Ps), ty_pvc_add(L, P))), G, ty_local(forall(member(P, Ps), ty_pvc_del(L, P))))).
 
 ty_pvc_cmd_rows([], _, G) :- call(G).
 ty_pvc_cmd_rows([B|Bs], L, G) :- ty_rvf_rows(L, B, ty_pvc_cmd_rows(Bs, L, G)).
@@ -3384,8 +3471,8 @@ ty_pvk_other(object, none).
 ty_pvk_other(none, object).
 
 ty_pvk_rows(L, Ks, G) :-
-    setup_call_cleanup(forall(member(M-B-Pt-K, Ks), assertz(ty_phrasal(L, M, B, Pt, K))), G,
-                       forall(member(M-B-Pt-K, Ks), ignore(retract(ty_phrasal(L, M, B, Pt, K))))).
+    setup_call_cleanup(ty_local(forall(member(M-B-Pt-K, Ks), assertz(ty_phrasal(L, M, B, Pt, K)))), G,
+                       ty_local(forall(member(M-B-Pt-K, Ks), ignore(retract(ty_phrasal(L, M, B, Pt, K)))))).
 
 %% No infinitive's own clause (`He wanted some acreage to build on.' is
 %% no clause of build_on whose subject is the acreage).
@@ -3697,8 +3784,8 @@ ty_pw_words_ok(Run, Rest) :-
     last(Run, Z), \+ memberchk(Z, [a, an, the, of, to, for, with, by, from, at, into, than, as, that]).
 
 ty_pw_rows(L, Js, G) :-
-    setup_call_cleanup(forall(member(J, Js), ty_pw_row(L, J, assertz)), G,
-                       forall(member(J, Js), ty_pw_row(L, J, retract))).
+    setup_call_cleanup(ty_local(forall(member(J, Js), ty_pw_row(L, J, assertz))), G,
+                       ty_local(forall(member(J, Js), ty_pw_row(L, J, retract)))).
 
 ty_pw_row(L, adverb-M-W, Do) :-
     ignore(call(Do, ty_adverb(L, M, W))),
@@ -3969,7 +4056,7 @@ typology_chance_adverb(L, W) :-
     ty_adjective_of(L, adverb, W).
 
 ty_aadv_rows(L, W, G) :-
-    setup_call_cleanup(assertz(ty_adverb(L, W, W)), G, ignore(retract(ty_adverb(L, W, W)))).
+    setup_call_cleanup(ty_local(assertz(ty_adverb(L, W, W))), G, ty_local(ignore(retract(ty_adverb(L, W, W))))).
 
 ty_aadv_used(W, T) :-
     compound(T),
@@ -4111,8 +4198,8 @@ typology_part_adjective(L, W) :-
     ).
 
 ty_padj_rows(L, As, G) :-
-    setup_call_cleanup(forall(member(A, As), assertz(ty_adjective(L, A, any, any, A))), G,
-                       forall(member(A, As), ignore(retract(ty_adjective(L, A, any, any, A))))).
+    setup_call_cleanup(ty_local(forall(member(A, As), assertz(ty_adjective(L, A, any, any, A)))), G,
+                       ty_local(forall(member(A, As), ignore(retract(ty_adjective(L, A, any, any, A)))))).
 
 ty_padj_used(Ws, T) :-
     compound(T),
@@ -4192,7 +4279,7 @@ ty_time_chance(L, Ws) :-
 ty_time_front(L, [W|_], G) :-
     nb_current('$ty_meas', on),
     ty_adjunct_front(L, Kj), atom(W), '$ty_count_word'(L, W, _, _), \+ '$ty_jfirst'(L, W, _), !,
-    setup_call_cleanup(ty_pw_jfirst(assertz, L, W, Kj), G, ty_pw_jfirst(retract, L, W, Kj)).
+    setup_call_cleanup(ty_local(ty_pw_jfirst(assertz, L, W, Kj)), G, ty_local(ty_pw_jfirst(retract, L, W, Kj))).
 ty_time_front(_, _, G) :- call(G).
 
 %% An adverb of the template's ty_measure_adverb/2 row (since 1.159.0).
@@ -4237,7 +4324,7 @@ ty_cmd_chance(L, statement, [W|_], W) :-
     '$ty_cmd_made'(L), atom(W), '$ty_cmdv'(W, L), \+ '$ty_vfirst'(W, L, _).
 
 ty_cmd_rows(L, W, G) :-
-    setup_call_cleanup(ty_cmd_add(L, W), G, ty_cmd_del(L, W)).
+    setup_call_cleanup(ty_local(ty_cmd_add(L, W)), G, ty_local(ty_cmd_del(L, W))).
 
 ty_cmd_add(L, W) :-
     assertz(ty_verb(L, W, present, pl, pos, [W])),
@@ -4300,7 +4387,7 @@ ty_rvf_fit(L, [K|Ps], [C|Cs]) :-
 
 ty_rvf_rows(L, B, G) :-
     ty_rvf_forms(L, B, Fs),
-    setup_call_cleanup(ty_rvf_each(Fs, assertz, L, B), G, ty_rvf_each(Fs, retract, L, B)).
+    setup_call_cleanup(ty_local(ty_rvf_each(Fs, assertz, L, B)), G, ty_local(ty_rvf_each(Fs, retract, L, B))).
 
 ty_rvf_each([], _, _, _).
 ty_rvf_each([P-F|Fs], Do, L, B) :- ty_rvf_row(Do, L, B, P, F), ty_rvf_each(Fs, Do, L, B).
@@ -7073,14 +7160,17 @@ ty_noun_of(L, Kind, N) :-
 
 ty_lex_base_read(Base) :-
     (   '$ty_lexw_read'(Base) -> true
-    ;   assertz('$ty_lexw_read'(Base)),
-        (   is_list(Base) -> forall(member(W, Base), assertz('$ty_lexw'(Base, W)))
-        ;   ty_lexicon_file(Base, File)
-        ->  read_file_to_codes(File, Codes), atom_codes(Text, Codes),
-            atomic_list_concat(Lines, '\n', Text),
-            forall(( member(W, Lines), W \== '' ), assertz('$ty_lexw'(Base, W)))
-        ;   true
-        )
+    ;   ty_local(ty_lex_base_add(Base))
+    ).
+
+ty_lex_base_add(Base) :-
+    assertz('$ty_lexw_read'(Base)),
+    (   is_list(Base) -> forall(member(W, Base), assertz('$ty_lexw'(Base, W)))
+    ;   ty_lexicon_file(Base, File)
+    ->  read_file_to_codes(File, Codes), atom_codes(Text, Codes),
+        atomic_list_concat(Lines, '\n', Text),
+        forall(( member(W, Lines), W \== '' ), assertz('$ty_lexw'(Base, W)))
+    ;   true
     ).
 
 %% The words a phrase read (ty_sentence//2 above), and the command they

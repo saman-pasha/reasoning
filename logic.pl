@@ -266,7 +266,11 @@
 %%                                     typology_read/3, then logic_from_ir/2;
 %%                                     where no reading has a form, since
 %%                                     1.174.0 logic_readings/3's second
-%%                                     pass
+%%                                     pass; and where that has none,
+%%                                     since 1.180.0 the Cocolog live mode
+%%                                     saved for the text
+%%                                     (reason_live_code/3), or in live
+%%                                     mode the model's, asked once
 %%     logic_readings(+Lang, +Text, -Utterances)
 %%                                     every distinct logic form of a text,
 %%                                     in the order read (two senses of a
@@ -310,8 +314,27 @@ logic_read(L, Text, U) :-
     *-> true
     ;   nb_current('$lg_seen', yes),
         findall(U0, ( typology_read(L, Text, IR), lg_gpp(logic_from_ir(IR, U0)) ), Us),
-        member(U, Us)
+        Us \== []
+    ->  member(U, Us)
+    ;   lg_live_code(L, Text, U)
     ).
+
+%% THE COCOLOG LIVE MODE SAVED (since 1.180.0), where no reading has a
+%% logic form: reason_live_code(Lang, Text, Cocolog), read in either mode;
+%% in live mode the model's, asked once (library(reasoning/live)'s
+%% reason_live_typology/2, which keeps a Cocolog only where cocolog_read/2
+%% reads it and logic_write/3 writes it into the language).
+lg_live_code(L, Text, U) :-
+    ty_live_key(Text, S),
+    (   reason_live_code(L, S, C)
+    ->  true
+    ;   rv_live([]),
+        \+ reason_live_asked(L, S, _),
+        use_module(library(reasoning/live)),
+        reason_live_typology(L, [S]),
+        reason_live_code(L, S, C)
+    ),
+    cocolog_read(C, U).
 
 logic_readings(L, Text, Us) :-
     (   lg_sentences(Text, Ss), Ss = [_, _|_],

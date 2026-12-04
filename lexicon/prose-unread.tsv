@@ -1,0 +1,2883 @@
+The brush provided a covert for game.	none
+Whatever the evenings be--frosty and frore or warm and wet.	none
+Believed the profession of a peregrine typist would have a happy future.	none
+More than adequate as a secretary.	none
+Some art forms schematise designs into geometrical patterns.	clause(design,present,pos,rel(np(art,sg,some,[]),clause(schematise,present,pos,np(form,pl,indef,[]),gap)),none,[pp(into,np(pattern,pl,indef,[geometrical]))])
+All due respect.	phrase(np(respect,sg,all,[due]))
+Force equals mass times acceleration.	clause(time,present,pos,rel(np(force,sg,mass,[]),clause(mass,present,pos,np(equal,pl,indef,[]),gap)),np(acceleration,sg,mass,[]))
+It was more than dubitable whether the friend was as influential as she thought.	none
+New blood vessels bud out from the already dilated vascular bed to make up the nutritional deficit.	none
+Most criminal cases are handled by a tribal Jirga rather than by laws or police.	none
+They are further along in their research than we expected.	none
+Representative government as defined by Abraham Lincoln is government of the people, by the people, for the people.	none
+A nation's balance of trade is favorable when its exports exceed its imports.	sub(when,copula(present,pos,of(np(trade,sg,mass,[]),of(np(nation,sg,indef,[]),np(balance,sg,def,[]))),adj([favorable])),clause(exceed,present,pos,of(pron(3,sg,n),np(export,pl,def,[])),of(pron(3,sg,n),np(import,pl,def,[]))))
+Used decoratively at Christmas.	none
+The judges all wigged and robed.	none
+Getting admitted to the college of your choice has become a crapshoot.	none
+What seemed corporal melted as breath into the wind.	none
+Sometimes she wished she were back in England.	none
+If my partner has a spade stopper I can bid no trump.	sub(if,clause(bid,modal(can),pos,pron(1,sg,A),np(trump,sg,no,[])),clause(have,present,pos,of(pron(1,sg,B),np(partner,sg,def,[])),np(stopper,sg,indef,[n(spade)])))
+May the Stars and Stripes forever wave.	none
+The President's wife is an eminence grise in matters of education.	none
+People knew how to stain glass a beautiful blue in the middle ages.	clause(know,past,pos,np(person,pl,indef,[]),q(clause(stain,infinitive,pos,pron(3,sg,zero),rel(np(glass,sg,mass,[]),clause(age,present,pos,np_pp(np(blue,sg,indef,[beautiful]),pp(in,np(middle,sg,def,[]))),gap,[])),[wh(how)])))
+There was no meeting of minds.	exist(past,pos,of(np(mind,pl,indef,[]),np(meeting,sg,no,[])))
+He is one hell of a jumper.	copula(present,pos,pron(3,sg,m),of(np(jumper,sg,indef,[]),np(hell,sg,one,[])))
+Dedicated to the proposition that all men are created equal.	none
+Stretch the soup by adding some more cream.	none
+The teacher gave him a talking to.	none
+According to quantum theory only certain energy levels are possible.	none
+Where never is heard a discouraging word.	none
+The car bottomed out where the driveway meets the road.	none
+Aphids are transmitters of plant diseases.	none
+Grown lank with fasting.	none
+Chok'd with ambition of the meaner sort.	none
+You can be dead sure of my innocence.	none
+Pretty if not actually beautiful.	none
+A favorable balance of payments exists when more payments are coming in than going out.	none
+The court found divestiture to be necessary in preventing a monopoly.	clause(find,past,pos,np(court,sg,def,[]),np(divestiture,sg,mass,[]),[inf(be,adj([ap(necessary,pp(in,ger(prevent,np(monopoly,sg,indef,[]),[])))]))])
+The election was a nip and tuck affair.	none
+Jolly decent of him.	none
+Leave off where you started.	none
+The twigs hereof are physic.	none
+Strawberries are hardy and easy to grow.	none
+It is said that opposite characters make a union happiest.	copula(present,pos,pron(3,sg,n),adj([ap(said,that(clause(make,present,pos,np(character,pl,indef,[opposite]),oc(np(union,sg,indef,[]),adj([adv(most,happy)])),[])))]))
+In intelligence he was head and shoulders above the others in his class.	none
+He has very conservatives values.	none
+With its sails afoul.	none
+It is cheaper to buy it in bulk.	none
+Quite a walk.	none
+An even application of varnish.	none
+They hoped it would act as a spiritual dynamic on all churches.	clause(hope,past,pos,pron(3,pl,A),that(clause(act,conditional,pos,pron(3,sg,n),none,[pp(as,np(spiritual,sg,indef,[ap(dynamic,pp(on,np(church,pl,all,[])))]))])))
+He was at bat when it happened.	none
+He got a phone call from his lawyer that tensed him up.	none
+A cum laude graduate.	none
+The poor, and the maimed, and the halt, and the blind.	none
+It was a strong argument that his hypothesis was true.	copula(past,pos,pron(3,sg,n),np_pp(np(argument,sg,indef,[strong]),that(copula(past,pos,of(pron(3,sg,m),np(hypothesis,sg,def,[])),adj([true])))))
+Glad to get out of the house with my throat uncut.	none
+Wherever he went in the camp the men were grumbling.	none
+Ironically, he ended up losing money under his own plan.	none
+More presciently than they superiors, these workers grasped the economic situation.	none
+Hear our prayers, Heavenly Father.	none
+He could sing all of Gilbert and Sullivan.	none
+The data have been uniformized.	none
+The bluejay's insistent cry.	none
+The Lutheran doctrine of justification by faith alone.	none
+Was big with child.	none
+An adscititious habit rather than an inherent taste.	phrase(rather([np(habit,sg,indef,[adscititious]),np(taste,sg,indef,[inherent])]))
+An overly strict and inhibiting discipline.	none
+He is his own boss now.	copula(present,pos,pron(3,sg,m),of(pron(3,sg,m),np(now,sg,def,[own,boss])))
+They eat more than they should.	none
+He could feel the shimmy in the steering wheel.	none
+It is almost a waste of time painstakingly to learn the routines of selling.	none
+A flat cola.	none
+Clearly indisposed to grant their request.	none
+A city in which communism and democracy had to live side by side.	clause(have,past,pos,np_pp(np(city,sg,indef,[]),pp(in,and([np(communism,sg,which,[]),np(democracy,sg,mass,[])]))),none,[pp(to,np(side,sg,mass,[live])),pp(by,np(side,sg,mass,[]))])
+Nurses clad in white.	none
+The blasting force of the wind blowing sharp needles of sleet in our faces.	none
+The article was a very good read.	none
+After cautious sashays into the field.	none
+Had been ostensibly frank as to his purpose while really concealing it.	none
+There's dirty weather in the offing.	none
+It is possible to be outspoken without being rude.	none
+One idea squares with another.	none
+Impatient to begin.	none
+Despite of some mishaps, everything went swimmingly.	none
+Progressing in severity as though a cascade of genetic damage was occurring.	none
+A few more wagons than usual.	none
+After the scare about foot-and-mouth disease a lot of people started eating fish instead of meat.	none
+Whose beard with age is hoar.	none
+Neither national nor continental but planetary.	none
+Our salaries put together couldn't pay for the damage.	none
+Obsessed by things elfin and small.	none
+A circle is an ellipse with zero eccentricity.	none
+It may peradventure be thought that there never was such a time.	none
+Happiness is the aim of all men and the motor of all action.	none
+Her new name and passport are cover for her next assignment.	none
+Life is more than the pursuance of fame.	copula(present,pos,np(life,sg,mass,[]),more_than(of(np(fame,sg,mass,[]),np(pursuance,sg,def,[]))))
+A federal district is one set aside as the seat of the national government.	none
+See who could jump the farthest.	none
+The sketch was so largely drawn that you could see it from the back row.	none
+We were lucky to be safe when the floodheads hit.	none
+To close one's eyes like a complaisant husband whose wife has taken a lover.	phrase(inf(close,of(pron(3,sg,zero),np(eye,pl,def,[])),[pp(like,rel(np(husband,sg,indef,[complaisant]),clause(take,perfect,pos,of(gap,np(wife,sg,def,[])),np(lover,sg,indef,[]))))]))
+The city fathers tried vainly to find a solution.	none
+Electricity from the harnessed Colorado River.	none
+A study in spiccato bowing.	none
+Something demonic in him--something that could be cruel.	dash(phrase(rel(qp(some,thing),copula(present,pos,gap,adj([ap(demonic,pp(in,pron(3,sg,m)))])))),phrase(rel(qp(some,thing),copula(modal(could),pos,gap,adj([cruel])))))
+Too acquiescent to challenge authority.	none
+Temporal matters of but fleeting moment.	none
+A wad of money.	none
+He flicked his Bic.	none
+She thinks she has no soul, no interior life, but the truth is that she has no access to it.	none
+Let's have more work and less talk around here.	none
+An archiepiscopal see.	none
+The visual deception of trompe-l'oeil art.	none
+A man whose name is permanently stamped on our maps.	phrase(rel(np(man,sg,indef,[]),clause(stamp,pass(present),pos,of(gap,np(name,sg,def,[])),none,[adv(permanently),pp(on,of(pron(1,pl,A),np(map,pl,def,[])))])))
+A contumaceous witness is subject to punishment.	none
+Buoyant balsawood boats.	none
+His long face lugubriously reflecting a hidden and unexpressed compassion.	none
+At that early age she had been gullible and in love.	none
+Outre and affected stage antics.	none
+He ran flat out to catch the bus.	none
+A five-pound beef heart will serve six.	none
+Stark staring mad.	none
+The articulation of the radius and ulna in the arm is a pivot joint.	none
+He wanted his portrait painted but couldn't spare time for the sitting.	none
+She did her work, but she did so complainingly.	none
+An advanced country technologically.	none
+So many head of cattle.	none
+Their understanding of the world is not so dissimilar from our own.	none
+Most vertebrates are stereospondylous.	none
+The sight of that bland, impregnably righteous face has been enough to make their blood run cold.	none
+The Victorian era redux.	none
+A fissionable nucleous.	none
+If you drop a match in there the whole place will explode.	none
+When a student made a stupid mistake he spared them no abuse.	sub(when,clause(spare,past,pos,pron(3,sg,m),io(pron(3,pl,A),np(abuse,sg,no,[]))),clause(make,past,pos,np(student,sg,indef,[]),np(mistake,sg,indef,[stupid])))
+Daily, hourly, I grew stronger.	none
+To say they have priority is not to say they have complete hegemony.	none
+The actual attained achievement test score.	none
+Stewed in its petty provincialism untouched by the brisk debates that stirred the old world.	clause(stew,past,pos,pron(3,sg,zero),none,[pp(in,of(pron(3,sg,n),np(provincialism,sg,def,[petty,ap(untouched,pp(by,rel(np(debate,pl,def,[brisk]),clause(stir,past,pos,gap,np(world,sg,def,[old]),[]))))])))])
+For years tobacco companies have contended that tobacco is nonaddictive.	clause(contend,past,pos,rel(np(tobacco,sg,mass,[]),clause(have,present,pos,np(company,pl,indef,[]),gap)),that(copula(present,pos,np(tobacco,sg,mass,[]),adj([nonaddictive]))),[pp(for,np(year,pl,indef,[]))])
+Not many calls for buggywhips.	none
+A tougher and more redoubtable adversary than the heel-clicking, jackbooted fanatic.	none
+Flighting wild geese.	none
+Enlarged adenoids may restrict the breathing of children.	none
+The coach sent in a passing play on third and long.	none
+No idea how overweening he would be.	none
+Sorrow made the eyes of many grow liquid.	none
+He tried to talk between munches on the sandwich.	none
+His Utopia is not a chimerical commonwealth but a practical improvement on what already exists.	none
+Four and four make eight.	none
+So far as it is reasonably practical he should practice restraint.	none
+Something unnerving and prisonlike about high grey wall.	phrase(rel(qp(some,thing),copula(present,pos,gap,adj([unnerving,ap(prisonlike,pp(about,np(wall,sg,mass,[high,grey])))]))))
+A girl's education was less important than a boy's.	none
+In Holland he lived incognito as a carpenter in the shipyards of the East India company.	none
+When there is no wind, row.	sub(when,clause(row,imperative,pos,pron(2,sg,A),none),exist(present,pos,np(wind,sg,no,[])))
+Fat waddlers who walk like pigeons.	none
+Direct your anger towards others, not towards yourself.	none
+Scrotal testes.	none
+As I said before.	none
+Baseball is a team sport by golf is not.	none
+Disenfrenchised masses took to the streets.	none
+Described by an admiring nonresident as a green and pleasant land.	none
+The tower of Pisa is far out of plumb.	none
+It's a good thing that I wasn't there.	none
+A desert nomad's austere life.	none
+My straitlaced Aunt Anna doesn't approve of my miniskirts.	none
+Immune from taxation as long as he resided in Bermuda.	none
+We recommenced his reading after a short nap.	none
+The last issue of penicillin was over a month ago.	none
+The Princess was gorgeously dressed.	none
+A one-candidate pro forma election.	none
+A mind so innovational, so original.	none
+The disappointments of the here and now.	none
+So overconfident and impudent as to speak to the queen.	none
+The abaxial surface of a leaf is the underside or side facing away from the stem.	none
+An inner lahne.	none
+Breathless at thought of what I had done.	none
+Accept your wakefulness and sleep in its own contrary way is more likely to come.	none
+The pain is as if sharp points pinch your back.	none
+A jester dressed in motley.	none
+The break seems to have been caused by a fall.	none
+It's all over but the shouting.	none
+Seminal ideas of one discipline can influence the growth of another.	none
+The lower the standard of living the easier it is to introduce an autocratic production system.	none
+They moved forward from a period of fence mending to substantive changes in the country.	none
+Felt all shivery.	none
+The decaying vegetative layer covering a forest floor.	none
+Madness, an ironic fate for such a clear thinker.	none
+The small-town bar was all tarted up.	none
+These magnificent achievements were only incidentally influenced by Oriental models.	none
+When bending the elbow the triceps are the antagonist.	none
+Chimeras are nonexistent.	none
+The rhythm of physiological time is not modifiable except by interference with certain fundamental processes.	none
+She couldn't shelter behind him all the time and in any case he wasn't always with her.	none
+Continued to have severe headaches and accordingly returned to the doctor.	none
+More quickly.	none
+Many black people preferred to be called African-American or Afro-American.	none
+The cards were face upward.	none
+Reinforced concrete contains steel bars or metal netting.	none
+An avid sports fan.	none
+A skunk's aposematic coloration.	none
+She nickeled-and-dimed together a small house for her family.	none
+The ancient Greeks believed that nymphs inhabited forests and bodies of water.	clause(believe,past,pos,np(greek,pl,def,[ancient]),that(clause(inhabit,past,pos,np(nymph,pl,indef,[]),and([np(forest,pl,indef,[]),of(np(water,sg,mass,[]),np(body,pl,indef,[]))]),[])))
+He looked at her, not wrathfully now, but quizzically.	none
+Lathe operators use an emulsion of oil and water as a coolant for the cutting tool.	none
+A reliable sourcSFLe of information.	none
+The binary number system has two as its base.	none
+An empirical treatment of a disease about which little is known.	copula(present,pos,np_pp(of(np(disease,sg,indef,[]),np(treatment,sg,indef,[empirical])),pp(about,np(little,sg,which,[]))),adj([known]))
+A merely verbal writer who sacrifices content to sound.	phrase(rel(np(writer,sg,indef,[adv(merely,verbal)]),clause(content,present,pos,np(sacrifice,pl,indef,[]),none,[pp(to,gap),adv(sound)])))
+In the circumstances it was expedient to express loyalty.	none
+Close kin.	none
+For thousands of years the chair was an appanage of state and dignity rather than an article of ordinary use.	none
+The house gets a percentage of every bet.	clause(get,present,pos,np(house,sg,def,[]),of(np(bet,sg,every,[]),np(percentage,sg,indef,[])))
+At the present time the transmission is very often done hydraulically or pneumatically.	none
+The Pakistan government decided to close down madrasas that provided military training for their students.	none
+They hoed up weeds industriously all morning.	none
+Its was a brief and intense courtship.	none
+The men were sitting in the cafe and shooting the breeze.	none
+There as a trail of blood.	none
+Swinish slavering over food.	none
+He was held on charges of corruption and racketeering.	none
+A tide in the affairs of men which, taken at the flood, leads on to fortune.	none
+He serves as den mother to all the freshmen in this dormitory.	none
+Hasty marriage seldom proveth well.	none
+The waiters were unflurried and good natured.	none
+But wroth as he was, a short struggle ended in reconciliation.	none
+For uniform color and texture tailors cut velvet with the pile running the same direction.	none
+Heedful of what they were doing.	none
+Attendant members of the congreation.	none
+He did with the book still unended.	none
+There were many children whose deservingness he recognized and rewarded.	none
+Where there's a will there's a way.	none
+A clever wheeze probably succeeded in neutralizing the German espionage threat.	none
+Speech in this circle, if not always decent, never became lewd.	none
+Professional women have developed an old boy network of their own.	none
+Fated to be the scene of Kennedy's assassination.	none
+Uneasy lies the head that wears the crown.	none
+Waste not, want not.	none
+Today isn't any other day.	copula(present,neg,np(today,sg,mass,[]),np(day,sg,any,[other]))
+The reason that the agency is doomed to inaction has something to do with the FBI culture.	none
+The young girls are in a state of possession--blind and deaf and anesthetic.	none
+A few spectators standing about.	none
+The idea of motion was always to the forefront of his mind and central to his philosophy.	none
+His ribbing was gentle but persistent.	none
+The knife was too dull to be of any use.	copula(past,pos,np(knife,sg,def,[]),adj([ap(adv(too,dull),inf(be,pp(of,np(use,sg,any,[]))))]))
+The term Muhammadanism is offensive to Muslims who believe that Allah, not Muhammad, founded their religion.	none
+The Kudzu plant infests much of the South and is spreading to the North.	none
+A major overhal of the healthcare system was proposed.	none
+We must secure the benefits of freedom for ourselves and our posterity.	none
+He goosed the unsuspecting girl.	none
+He argued that the controlling factor in eutrophication is not nitrate but phosphate.	none
+Our rent increased threefold in the past five years.	none
+Her blouse had come undone at the neck.	none
+Respect for law which every right-minded citizen ought to have.	phrase(np_pp(np(respect,sg,mass,[]),pp(for,rel(np(law,sg,mass,[]),clause(have,modal(ought),pos,np(citizen,sg,every,['right-minded']),gap)))))
+Protons, neutrons, electrons and all their exotic variants.	none
+Alert enough to spot the opportunity when it came.	none
+Many Hungarians refused to take part in the Stalinization of their country.	none
+The farmers overcropped the land.	none
+Poetry is something to which words are the accidental, not by any means the essential form.	none
+Successful negotiation is the meat and potatoes of arbitration.	none
+They were carrying two keys of heroin.	none
+Be prepared for emergencies.	none
+The belief that classes and organizations are secondary and derived.	phrase(np_pp(np(belief,sg,def,[]),that(copula(present,pos,and([np(class,pl,indef,[]),np(organization,pl,indef,[])]),adj([secondary,derived])))))
+A gifted painter but an indifferent actor.	none
+The Mississippi River delta.	none
+They were heartbroken when they learned their child was abnormal.	none
+The richness all around unsettled him for he had expected to find poverty.	none
+Unkindly ancts.	none
+A vast desert all adust.	none
+Such imponderable human factors as aesthetic sensibility.	phrase(such(np_pp(np(factor,pl,indef,[imponderable,human]),pp(as,np(sensibility,sg,mass,[aesthetic])))))
+He wasn't going to admit his mistake.	none
+One mistake and you're toast.	none
+She beat some tough competition for the number one slot.	none
+The less he knows the more positive he gets.	none
+Some reform-minded Islamic scholars believe that reopening ijtihad is a prerequisite for the survival of Islam.	clause(believe,present,pos,np(scholar,pl,some,['reform-minded',islamic]),that(copula(present,pos,np(ijtihad,sg,mass,[n(reopening)]),np_pp(np(prerequisite,sg,indef,[]),pp(for,of(name('Islam'),np(survival,sg,def,[])))))))
+Conversion from Fahrenheit to Centigrade.	none
+Several matters to attend to.	none
+She used rolling r's as in Spanish.	none
+Use care when going down the stairs.	none
+Calling a meeting is a political act in itself.	copula(present,pos,ger(call,np(meeting,sg,indef,[]),[]),np_pp(np(act,sg,indef,[political]),pp(in,refl(pron(3,sg,n)))))
+Most colorectal cancers arise from adenomatous polyps.	none
+This unpleasant situation isn't going to work itself out.	none
+They expected the drop would be successful.	none
+Most states have replaced the common law definition of rape with statutes defining sexual assault.	none
+An exiguity of cloth that would only allow of miniature capes.	none
+Persisting unaltered through time.	none
+A live ball is one in play.	none
+Brash immodest boasting.	none
+They moved the meeting date up.	none
+He was so tall I thought he was on stilts.	none
+Most Igbo are farmers.	none
+Perfectly poised and sure of himself.	phrase(adj([adv(perfectly,poised),ap(sure,pp(of,refl(pron(3,sg,m))))]))
+With arms spread wide.	none
+The evidence that smoking causes lung cancer is very compelling.	none
+Their intelligence and general knowingness was impressive.	none
+Less quickly.	none
+Left their clothes dirty looking.	none
+He plays chess day in and day out.	none
+Generally unsociable except with intimate friends.	none
+Mind has become self-reproducing through man's capacity to transmit experience and its products cumulatively.	none
+Term insurance is most often associated with life insurance policies.	none
+Haphazardly arranged interlobular septa.	none
+Form was treated as something intrinsic, as the very essence of the thing.	none
+Non-paying bidders on eBay.	none
+In chess your should take care of your development before moving your queen.	none
+Hoped his departure had passed unnoticed.	none
+We had a hard time getting here.	none
+The whole country worshipped him.	none
+Blue paint dashed with white.	none
+His testimony was just a contrivance to throw us off the track.	none
+The audience consisted largely of repeaters who had seen the movie many times.	none
+Hesitates to be explicit on so ticklish a matter.	none
+The in basket.	none
+He was fatally ill equipped for the climb.	none
+They took vows of poverty.	none
+With an hour's start he will be hard to catch.	none
+Two old ladies, neatly hatted and gloved.	none
+Let's Frenchify the restaurant and charge more money.	none
+Let her be.	none
+A rectangular figure twice as long as it is wide.	none
+He complacently lived out his life as a village school teacher.	none
+The brothers were called Felix and Max, respectively.	none
+The policy so far is all stick and no carrot.	none
+Volumes of the best plays, unexpurgated.	none
+The dollar is the United States unit of currency.	none
+He is professor of surgery at the Harvard Medical School.	none
+As the wedding day drew near.	none
+How much of the story is fact and how much fiction is hard to tell.	none
+Have, throw, or make a party.	none
+The team's kicking was excellent.	none
+There will be signage displayed at each post.	none
+If there are any defects you should send it back to the manufacturer.	sub(if,clause(send,modal(should),pos,pron(2,sg,A),pron(3,sg,n),[adv(back),pp(to,np(manufacturer,sg,def,[]))]),exist(present,pos,np(defect,pl,any,[])))
+The room had only a bed and chair.	clause(have,past,pos,np(room,sg,def,[]),only(and([np(bed,sg,indef,[]),np(chair,sg,indef,[])])))
+He felt as if his whole body were on fire.	none
+Such doctrines, if true, would be absolutely fatal to my theory.	none
+The lawyer argued spuriously that his client knew nothing of the burglary.	none
+The Earl of Warwick was the first kingmaker.	none
+They blew the trumpet and the walls came tumbling down.	none
+It took much longer to find the fault than to fix it.	none
+The Dead Sea Scrolls provide information about Judaism and the Bible around the time of Jesus.	none
+He lived on a knife-edge between genius and insanity.	none
+Teenagers slopping around in unlaced sneakers.	none
+She lives in a Chelsea mews.	none
+More than a facelift, the new model marks a fundamental change of direction.	none
+Refloating the sunken ship proved impracticable because of its fragility.	none
+The cut-out pieces of the dress.	none
+The Treasury will find some clawback for the extra benefits members received.	clause(find,future,pos,name('the Treasury'),np(clawback,sg,some,[]),[pp(for,rel(np(benefit,pl,def,[extra]),clause(receive,past,pos,np(member,pl,indef,[]),gap)))])
+A morsel of paper was all he needed.	none
+He recorded all the little haps and mishaps of his life.	none
+Every third seat.	phrase(np(seat,sg,every,[third]))
+Only indistinct notions of what to do.	none
+May the force be with you.	none
+People strolling about in an unhurried way.	none
+He was so pumped he couldn't sleep.	none
+An off year for tennis.	none
+Like a wild young colt, very inquisitive but very coy and not to be easily cajoled.	none
+Their competitors went under.	none
+Give me the gen on your new line of computers.	none
+Every airhead on a big salary rushed out to buy one.	none
+Soliton waves can travel long distances with little loss of energy or structure.	clause(distance,present,pos,rel(np(soliton,sg,mass,[]),clause(travel,modal(can),pos,np(wave,pl,indef,[]),gap)),none,[adv(long),pp(with,of(or([np(energy,sg,mass,[]),np(structure,sg,mass,[])]),np(loss,sg,mass,[little])))])
+When this product is not branded it sells for a lower price.	sub(when,clause(sell,present,pos,pron(3,sg,n),none,[pp(for,np(price,sg,indef,[lower]))]),copula(present,neg,np(product,sg,this,[]),adj([branded])))
+A school of small glittering fish swam by.	none
+It is an endemic found only this island.	none
+Any day now.	none
+A channel is typically what you rent from a telephone company.	none
+And in softness almost beyond hearing.	none
+Reduced to nil all the work we had done.	none
+The untreated wounded lay on makeshift cots.	none
+Its brothels, its opium parlors, its depravity.	none
+In sooth.	none
+An eerie feeling of deja vu.	none
+Endemic folkways.	none
+She'll do okay on her own.	none
+We invited several young marrieds.	none
+From the sixth century onward.	none
+He was bent double with pain.	none
+Polio is no longer the dreaded disease it once was.	none
+Surfing through the channels.	none
+Stone containing many embedded fossils.	none
+An under secretary.	none
+A prisoner held incommunicado.	none
+Wait till I get my hooks on him.	none
+Looked him squarely in the eye.	none
+He drank some sherry, his eyes disconcertingly keen as he watched her.	none
+The association should get rid of its elderly members--not by euthanasia, of course, but by Coventry.	none
+Students with pens and notebooks at the ready.	none
+Rugae of the stomach.	none
+Each town has a quality all its own.	none
+One day when I was at a suitable jumping-off place I decided to see if I could find him.	none
+To be sure, he is no Einstein.	none
+In all perfectly beautiful objects there is found the opposition of one part to another and a reciprocal balance.	none
+Stood hatless in the rain with water dripping down his neck.	none
+How gloriously happy she had been during those few fleeting moments of time.	none
+Going to school and holding a job at the same time.	none
+Her enhanced beauty was the result of a good night's sleep rather than makeup.	none
+The gizzards macerates the food in the digestive system.	none
+Constantly alert and vigilant, like a sentinel on duty.	none
+For my wedding I had my mother's wedding dress altered to fit me.	none
+A born-again Christian.	none
+Actually, we all help clear up after a meal.	none
+Makes many a sharp comparison but never a mean or snide one.	none
+Search as he would, the memory was lost.	none
+He lived on the thin slops that food kitchens provided.	clause(live,past,pos,pron(3,sg,m),none,[pp(on,rel(np(slop,pl,def,[thin]),clause(provide,past,pos,np(kitchen,pl,indef,[food]),gap)))])
+It is easier to work in metric.	none
+Such semiprecious stones as amethyst, garnet, jade, and tourmaline.	none
+This problem has me completely stuck.	none
+It is dangerous to tailgate another vehicle.	none
+Agreed to provide essentials but nothing beyond.	none
+Two coats of arms borne quarterly.	none
+An anamorphic lense.	none
+All they had left was a bit of bread.	none
+He's going to the store but he'll be back here later.	none
+They were naked, unshy, and unselfconsciously beautiful.	none
+Ex gratia payments made to nonstriking workers.	none
+Academic education is the gold standard against which other educational activity is pejoratively judged.	none
+The army was in the field awaiting action.	none
+His work is based on only original, not secondary, sources.	none
+For instructions refer to the above.	none
+Diet cola.	none
+He loved to solve chessmate puzzles.	none
+He saw the rewards but not the risks of crime.	none
+A striking resemblance between parent and child.	none
+A raw drizzing rain.	none
+Richy loamy soil.	none
+Take for granted.	none
+The convicted killer listened unblinkingly to the reading of his sentence.	none
+We talked strictly business.	none
+Something essentially vulgar and meanspirited in politics.	phrase(rel(qp(some,thing),copula(present,pos,gap,adj([adv(essentially,vulgar),ap(meanspirited,pp(in,np(politics,sg,mass,[])))]))))
+Mediate between the old and the new.	none
+A sup of ale.	none
+In order to avoid food poisoning be sure the meat is well cooked.	none
+Having one's hackles or dander up.	none
+The death sentence was commutable to life imprisonment.	none
+He reminded Mao that the paper tiger had nuclear teeth.	none
+The money vanished in las Vegas.	none
+Tricky Dick.	none
+Youth everywhere rises in revolt.	none
+The teacher keeps harshing on the same kid.	none
+Wealthy by inheritance but saving by constitution.	none
+There is more at stake than your modesty.	none
+Father knows best.	none
+She looked rearward out the window of the car.	none
+The duties of citizenship are lost sight of in the wilderness of interests of individuals and groups.	none
+He is the beneficiary of a generous trust set up by his father.	none
+Going into the ninth they were a run ahead.	none
+What a rum fellow.	none
+Shone among the mediocrities who surrounded him.	none
+We rehearsed frenziedly the last few days before the premiere.	none
+Resentful at the way he was treated.	none
+Injustice can make us tolerant and forgiving.	clause(make,modal(can),pos,np(injustice,sg,mass,[]),oc(pron(1,pl,A),adj([tolerant,forgiving])))
+His brag is worse than his fight.	none
+All this duncical nonsense has my brains metagrobolized.	none
+Paying Blacks less and charging them more is a form of victimization.	none
+He taught his children to keep strictly to the straight and narrow.	none
+With all the appurtenances fitting thereto.	none
+It was the kind of duster not experienced in years.	none
+A pedunculate barnacle is attached to the substrate by a fleshy foot or stalk.	none
+He opened the window a crack.	none
+This naive simple creature with wide friendly eyes so eager to believe appearances.	none
+There was a pertness about her that attracted him.	none
+Give priority to.	none
+Trace major population movements for the Pueblo groups in particular.	none
+Interchange this screw for one of a smaller size.	none
+His hopes were so high he was doomed to disappointment.	none
+A maxidress.	none
+Pretty big.	none
+A dextral gastropod shell with the apex upward has its opening on the right when facing the observer.	none
+The toilet bowl ws blown to smithereens.	none
+It is fit and proper that you be there.	none
+The professor's lectures were so abstruse that students tended to avoid them.	copula(past,pos,of(np(professor,sg,def,[]),np(lecture,pl,def,[])),adj([ap(adv(so,abstruse),that(clause(tend,past,pos,np(student,pl,indef,[]),inf(avoid,pron(3,pl,A),[]),[])))]))
+Passersby were dead to our plea for help.	none
+The addition of a leap day every four years.	none
+Unhappy caravans, straggling afoot through swamps and canebrakes.	none
+A Moroccan guestworker in Canada was accused of aiding terrorists.	none
+In contrast to.	none
+Stuccoed ceilings.	none
+They took him to the vet for neutering.	none
+Even with his head start she caught up with him.	none
+Only winners need apply.	none
+Either too unsophisticated or too honest to promise more than he could deliver.	none
+He had thoughtfully brought with him some food to share.	none
+As cacophonous as a henyard.	none
+Naked from the waist up.	none
+He had trouble expressing the affection he felt.	none
+The living room was pure camp.	none
+The plow lay sidelong on the ground.	none
+Ten days after the bloodletting Hitler gave the action its name.	none
+The strange metallic note of the meadow lark, suggesting the clash of vibrant blades.	none
+Any measure tending to fuse invalids into a class with special privileges should be discountenanced.	none
+He came dangerously close to falling off the ledge.	none
+An uncomfortable way of surprising me just when I felt surest.	none
+The most desirable feature of the park are the beautiful views.	none
+Prescriptive grammar is concerned with norms of or rules for correct usage.	none
+Unaware of the danger they were in.	none
+Unlike champerty, criminal maintenance does not necessarily involve personal profit.	none
+She forbore a snicker.	none
+The floor around the tree was littered with gifts already unwrapped.	none
+He had a kidney transplant.	none
+When you want something done get a doer.	none
+This proves beyond peradventure that he is innocent.	none
+We are flying nonstop form New York to Tokyo.	none
+He sat bolt upright.	none
+He seemed more content in death than he had ever been in life.	none
+His smile said that everything was copacetic.	clause(say,past,pos,of(pron(3,sg,m),np(smile,sg,def,[])),that(copula(past,pos,qp(every,thing),adj([copacetic]))))
+The British like to keep a stiff upper lip.	none
+The richly endowed but underpopulated Ivory Coast.	none
+Sat completely still, sick with envy.	none
+Tripped when he stepped backward.	none
+Give me whatever peaches you don't want.	none
+Dipping each his bread into a communal dish of stew.	none
+He refused to put the initials FRS after his name.	none
+Daffodils galore.	none
+Shop til you drop.	none
+The characters in Henry James' novels are forever paying calls on each other, usually in the parlor of some residence.	none
+Dumping his garbage on my land was a case of continuing trespass.	none
+Drainage here is imperfect.	none
+He received thanks but no pecuniary compensation for his services.	none
+The barrens of central Africa.	none
+A little less posh but every bit as stylish as Lord Peter Wimsey.	none
+Accepted two or three verbal and rhetorical changes I suggested.	none
+Platoons of tourists poured out of the busses.	none
+Atomic formulas and all compounds thence constructible.	none
+Men have decreed that their women must be pure and virginal.	clause(decree,perfect,pos,np(man,pl,indef,[]),that(copula(modal(must),pos,of(pron(3,pl,A),np(woman,pl,def,[])),adj([pure,virginal]))))
+The last time I saw Paris.	none
+A fire left unattended.	none
+The sun shone aslant into his face.	none
+Let's call heads a success and tails a failure.	none
+He was never one to keep a low profile.	none
+The drug is intended to be administered parenterally.	none
+Was interested to hear about her family.	clause(interest,pass(past),pos,pron(3,sg,zero),none,[inf(hear,none,[pp(about,of(pron(3,sg,f),np(family,sg,def,[])))])])
+He became ill from overwork.	none
+Stock prices are drifting higher.	none
+All of human history.	none
+The Fed seeks to control the United States economy by raising and lowering short-term interest rates and the money supply.	none
+The Alpha and the Omega, the first and the last, the beginning and the end.	none
+The Spanish Inquisition was administered by both civil and church authorities which gave it ultimate power.	none
+To create a notional world for oneself.	phrase(inf(create,np(world,sg,indef,[notional]),[pp(for,refl(pron(3,sg,one)))]))
+Problems of this type are very difficult to solve.	none
+Don't be greedy with the cookies.	none
+Hypertrophied myocardial fibers.	none
+Fragments of a nearly complete jug, skillfully restored at the institute of archaeology.	none
+He gave the hood a quick rub.	none
+Let it be no detraction from his merits to say he is plainspoken.	clause(let,imperative,pos,pron(2,sg,A),clause(be,infinitive,pos,pron(3,sg,n),np_pp(np(detraction,sg,no,[]),pp(from,np_pp(of(pron(3,sg,m),np(merit,pl,def,[])),inf(say,that(copula(present,pos,pron(3,sg,m),adj([plainspoken])))))))))
+His other arm lay across his chest, unnaturally, as if placed there deliberately, for a purpose.	none
+Could be seen clearly under the microscope.	clause(see,pass(modal(could)),pos,pron(3,sg,zero),none,[adv(clearly),pp(under,np(microscope,sg,def,[]))])
+He was my pick for mayor.	none
+The casings had rotted away and had to be replaced.	none
+Two subjects on which he was eminently qualified to make an original contribution.	none
+A Daniel come to judgment.	none
+Damask is a double-faced fabric.	none
+He kept wondering profanely why everything bad happened to him.	none
+Nobody, least of all Joe, agreed with me.	none
+Vigorous worrying finally loosened the saw.	none
+There has been talk about you lately.	none
+Pretending she is on an intimate footing with those she slanders.	phrase(ger(pretend,that(copula(present,pos,pron(3,sg,f),pp(on,np_pp(np(footing,sg,indef,[intimate]),pp(with,rel(qp(those,person),clause(slander,present,pos,pron(3,sg,f),gap,[]))))))),[]))
+Now my sworn friend and then mine enemy.	none
+After full moon comes the waning moon.	none
+The landscape unit drawn diagrammatically illustrates the gentle rolling relief, with a peat-filled basin.	none
+The Japanese were active last week on the diplomatic front.	none
+Roast beef au jus.	none
+What others think is altogether indifferent to him.	none
+The rock star was quietly led out the back door.	none
+They made inroads in the United States market.	none
+There is not a drop of pity in that man.	exist(present,neg,np_pp(of(np(pity,sg,mass,[]),np(drop,sg,indef,[])),pp(in,np(man,sg,that,[]))))
+A COD parcel.	none
+He could pursue his studies undisturbed.	none
+Dike the land to protect it from water.	none
+Quite soon.	none
+Drop-force the metal.	none
+A contribution so small as to be laughable.	none
+He longed for the flowers that were yet to show themselves.	none
+Ox-eyed Juno.	none
+He is apt to ignore matters he considers unimportant.	none
+Things obscurely felt surged up from unknown depths.	none
+There is no greater sadness that the dwindling away of a family.	none
+Pay attention to.	none
+No one can be a poet without a certain unsoundness of mind.	copula(modal(can),pos,qp(no,person),np_pp(np(poet,sg,indef,[]),pp(without,of(np(mind,sg,mass,[]),np(unsoundness,sg,indef,[certain])))))
+Certified as unfit for army service.	none
+He smiled at them both impartially.	none
+Up to no good.	none
+Taken in by high-sounding talk.	none
+The subjects' set led them to solve problems the familiar way and to overlook the simpler solution.	none
+Out to win every event.	none
+She had been ill for months, unbeknownst to the family.	none
+A summa cum laude graduate.	none
+However he did it, it was very clever.	none
+The emperor's tomb had his image carved in stone.	clause(have,past,pos,of(np(emperor,sg,def,[]),np(tomb,sg,def,[])),of(pron(3,sg,m),np(image,sg,def,[ap(carved,pp(in,np(stone,sg,mass,[])))])))
+Although I'm a little afraid, however I'd like to try it.	none
+A Utopian believes in the ultimate perfectibility of man.	none
+Things left unsaid.	none
+It's a pity he couldn't do it.	none
+He was quick to point out his wife's failings.	none
+Names are called categorems.	none
+Given the engine's condition, it is a wonder that it started.	none
+There was a sag in the chair seat.	none
+Women ovulate about once every month.	none
+A convict still at large.	none
+Step lively.	none
+An ambiguous situation with no frame of reference.	phrase(np_pp(np(situation,sg,indef,[ambiguous]),pp(with,of(np(reference,sg,mass,[]),np(frame,sg,no,[])))))
+Thousands of dolphins and porpoises and whales are killed as part of the by-catch each year.	none
+He fell short of our expectations.	none
+Bracket bookshelves.	none
+There are not many fourth termers in the Senate.	exist(present,neg,np_pp(np(termer,pl,many,[fourth]),pp(in,name('the Senate'))))
+She walked to a point where she could survey the whole street.	none
+Demonstrates a surefooted storytelling talent.	none
+The whole office was late the morning of the blizzard.	none
+Plainspoken and to the point.	none
+He had so rapaciously desired and so obtusely expected to find her alone.	none
+She certainly is a hard worker.	none
+Went to bed supperless.	none
+His voice had no trace of the drawl that you would expect to find in a fashionably dressed young man.	clause(have,past,pos,of(pron(3,sg,m),np(voice,sg,def,[])),of(rel(np(drawl,sg,def,[]),clause(expect,conditional,pos,pron(2,sg,A),inf(find,gap,[pp(in,np(man,sg,indef,[adv(fashionably,dressed),young]))]))),np(trace,sg,no,[])))
+Hear in a roundabout way that her ex-husband was marrying her best friend.	none
+Ye cannot serve God and Mammon.	none
+On the other hand, she is too ambitious for her own good.	none
+Carnivorous plants are capable of trapping and digesting small animals especially insects.	none
+Everything sounded very peaceful and domestic.	clause(sound,past,pos,qp(every,thing),sc(adj([adv(very,peaceful),domestic])))
+The idea of having enough money to retire at fifty is very appealing.	none
+Our manifold failings.	none
+She's better in math than in history.	none
+From the plane we saw the city below agleam with lights.	none
+It was as if fortune guided his hand.	none
+Ancient transalpine Gaul was an area northwest of the Alps and included modern France and Belgium.	none
+Hemophilia is determined by a gene defect on an X chromosome.	none
+The forwardness of the harvest this year.	none
+It is necessary to remove the adulterants before use.	none
+After watching TV with her husband she had a bad case of football fatigue.	none
+A far from peaceful Christmas.	none
+The left bank of a river is bank on your left side when you are facing downstream.	none
+Five feet tall.	none
+Some people want to Christianize ancient pagan sites.	none
+The fenders had fallen off that old bus.	none
+An unidentified species.	none
+An omelet flavored with fines herbes.	none
+Torn asunder.	none
+One unfortunately sees historic features carelessly lost when estates fall into unsympathetic hands.	none
+Wide grass-covered plains as far as the eye could see.	none
+The separation of wheat from chaff.	none
+Unleavened bread is often simply flour mixed with water.	none
+My ear will not accept such violent accelerandos.	none
+Spectators were not allowed past the bar.	none
+The horse was three lengths ahead going into the home stretch.	none
+Hard dry rolls left over from the day before.	none
+The problem of absorbing immigrants harmoniously into British society is as important to the immigrants as to the British.	none
+All hands on deck.	phrase(np_pp(np(hand,pl,all,[]),pp(on,np(deck,sg,mass,[]))))
+A book so serious that it sometimes subsided into ponderousness.	none
+Erratic winds are the bane of a sailor.	none
+Before a woman gives birth her waters break.	sub(before,clause(break,present,pos,of(pron(3,sg,f),np(water,pl,def,[])),none),clause(give,present,pos,np(woman,sg,indef,[]),np(birth,sg,mass,[])))
+Don't give me any of that jazz.	clause(give,imperative,neg,pron(2,sg,A),io(pron(1,sg,B),part(any,np(jazz,sg,that,[]))))
+He is such a sprawler he needs a bed to himself.	none
+He dealt with the problem of evil theologically, not philosophically.	none
+The costs of reducing hardness depend on the relative amounts of calcium and magnesium compounds that are present.	none
+The anesthetic left her completely disoriented.	none
+Faint heart ne'er won fair lady.	none
+Behaved naughtily when they had guests and was sent to his room.	none
+They explored several Roman ruins.	none
+A book that is must reading.	none
+A continuous bout of illness lasting six months.	none
+Flaws in the above interpretation.	none
+Surprisingly the curtain started to rise while the houselights were still undimmed.	none
+Care must be exercised when this substance is to be deflagrated.	none
+It will take money, good planning and, above all, teamwork.	none
+Winnow chaff.	none
+The architecture was a kind of bastard suggesting Gothic but not true Gothic.	none
+The living knew themselves just sentient puppets on God's stage.	none
+The five-speed manual gearbox is smoothness personified.	none
+Today computers calculate the ephemerides.	none
+Litmus paper turns red on contact with an acid.	none
+Fifty dollars or under.	none
+Angina pectoris can cause referred pain in the left shoulder.	none
+Disingenuously, he asked leading questions abut his opponent's work.	none
+Mummified ideas and institutions should be gotten rid of.	none
+An impressive array of food ready and waiting for the guests.	none
+The late afternoon light coming through the el tracks fell in pale oblongs on the street.	none
+Whoever is the closer has to turn out the lights and lock up.	none
+He was in such a state you just couldn't reason with him.	copula(past,pos,pron(3,sg,m),pp(in,such(rel(np(state,sg,indef,[]),clause(reason,modal(could),neg,pron(2,sg,A),gap,[adv(just),pp(with,pron(3,sg,m))])))))
+The man began quaveringly to question the soldier.	none
+He's got the fidgets.	none
+A round red twinkly Santa Claus.	none
+Too facile a solution for so complex a problem.	none
+Even before noon there was a considerable patronage.	none
+He had a drop too much to drink.	none
+He was manifestly too important to leave off the guest list.	none
+Many casualties were lying unattended.	none
+Continental Europe.	none
+It was immediately and indubitably apparent that I had interrupted a scene of lovers.	none
+A mind not gifted to discover truth but tenacious to hold it.	none
+Told me straight out.	none
+Among Biblical critics a tralatitious interpretation is one received by expositor from expositor.	none
+Inscribed around its base is a charm in Balinese.	none
+There wasn't time for a nap.	none
+Unfortunately the statement was simply untrue.	none
+He had to overcome his inertia and get back to work.	none
+Is better off than his classmate.	none
+The transmission screen shows the picture that is actually on the air.	none
+She quit her job cold turkey.	none
+There is no way out other than the fire escape.	none
+Raindrops caught in a sunbeam seem to opalesce.	none
+The answer was at first unapparent.	none
+Chemistry is not my cup of tea.	copula(present,neg,np(chemistry,sg,mass,[]),of(np(tea,sg,mass,[]),of(pron(1,sg,A),np(cup,sg,def,[]))))
+They were assigned the leviathan of textbooks.	none
+Do as you see fit to.	none
+The skyline is easily discernible even at a distance of several miles.	none
+Mimetic coloring of a butterfly.	none
+The real value of the trust capital may be disastrously less than when the trust began.	none
+There I was back on the hook.	none
+A supersonic bomber flies so fast that it must release its bombs while the target is still over the horizon.	none
+Say what comes uppermost.	none
+The gene encoding ADA was one of the earlier human genes to be isolated and cloned for study.	none
+Animals with protective coloring.	none
+People came from far and near.	none
+Glacially deposited material.	none
+They live two doors up the street from us.	none
+It's time he had a real job.	none
+Tried to explain away the affair of the letter.	none
+Units of nucleic acids.	none
+He played baseball in class D for two years.	none
+We are set to go at any time.	clause(set,pass(present),pos,pron(1,pl,A),none,[inf(go,none,[pp(at,np(time,sg,any,[]))])])
+He insisted that we give him the last cut before every deal.	clause(insist,past,pos,pron(3,sg,m),that(clause(give,present,pos,pron(1,pl,A),io(pron(3,sg,m),np(cut,sg,def,[last])),[pp(before,np(deal,sg,every,[]))])))
+Looked him over with an appraising eye.	none
+They heard a violent report followed by silence.	none
+They escaped by a hair's-breadth.	none
+She was with him heart and soul.	none
+A mere dream, neither substantial nor practical.	none
+Hot summer pavements are anything but kind to the feet.	none
+There were two women and six men on the bus.	none
+A refund therefor.	none
+From the depths of darkest Africa.	none
+The historical Jesus.	none
+Daycare that is educational and not just custodial.	none
+You can finish the job of painting faster with a roller than with a brush.	none
+Would have scarce arrived before she would have found some excuse to leave.	none
+Postings on a blog are usually in chronological order.	none
+Equatorial Africa.	none
+A place where the requisites of water fuel and fodder can be obtained.	none
+A resting adult has a cardiac output of about three quarts a minute.	none
+Lived in heroic if something distressful isolation.	none
+Chose the better of the two.	none
+The alchemists believed that there were four elements.	clause(believe,past,pos,np(alchemist,pl,def,[]),that(exist(past,pos,np(element,pl,four,[]))))
+The out islands.	none
+Seemed none too pleased with his dinner.	none
+He played uncle to lonely students.	none
+Not used to a city and worried about small things.	phrase(not(adj([ap(used,pp(to,np(city,sg,indef,[]))),ap(worried,pp(about,np(thing,pl,indef,[small])))])))
+For all his bluster he is in essence a shy person.	none
+He saw Jess charging at him with a pitchfork.	none
+A book with its leaves still uncut.	none
+She started studying snakes in earnest.	none
+The pleasures of the table, never of much consequence to one naturally abstemious.	none
+The investment banker who handles a rights offering usually agrees to buy any shares not bought by shareholders.	none
+The army girl, tall and demurely pretty, threw a quick side-glance at her.	none
+The infielder's snap and throw was a single motion.	none
+Rote memorization has been the educator's standard operating procedure for centuries.	none
+The distance from New York to Chicago.	none
+Debauch the young people with wine and women.	none
+The first Secretary of Health and Human Services was Patricia Roberts Harris who was appointed by Carter.	none
+Such weeping.	phrase(such(np(weeping,sg,mass,[])))
+A steadily escalating sense of foreboding.	none
+The professor wrote the text that he assigned students to buy.	none
+In Japan most fish is eaten raw.	none
+This is exactly what the composer had set down on paper.	none
+He prepared for teaching while still in college.	none
+The might have repercussions of unimaginable largeness.	none
+There's no weeping at an Irish wake.	exist(present,pos,np_pp(np(weeping,sg,no,[]),pp(at,np(wake,sg,indef,[irish]))))
+A dry Bordeaux.	none
+We've just finished painting the walls, so don't touch them.	none
+His no was loud and clear.	none
+Socks worn wrong side out.	none
+The disheartened instructor tried vainly to arouse their interest.	none
+Blasphemous rites of a witches' Sabbath.	none
+White-bread America.	none
+He was a dunker--he couldn't eat a doughnut without a cup of coffee to dunk it in.	none
+One paper scurrilously described how Edward was neglecting a bereaved mother to dance attendance on Wally.	none
+The inexpungible scent of a bottle of perfume he had broken.	none
+He remained impassive, showing neither interest in nor concern for our plight.	none
+He fell behind with his mortgage payments.	none
+Everyone was aware of the approaching doom but was helpless to avoid it.	none
+A Druze is permitted to conform outwardly to the faith of the unbelievers among whom he lives.	none
+Block the signals emitted by this station.	none
+Left the house at three in the morning for inexplicable reasons.	none
+Felt unwilling entangled in their affairs.	none
+The film ends with the middle-aged romancers respectably married.	none
+Quaint streets of New Orleans, that most foreign of American cities.	none
+A spot of bother.	none
+A signal too loud to be erasable in a single pass through the erase head.	none
+Clean it well, preferably with warm water.	none
+Score the SAT essays.	none
+These terms were used with a vagueness that suggested little or no thought about what each might convey.	none
+The restaurant is top-notch, but a little out of the way.	none
+Long thought to be an impossibly difficult operation.	clause(long,imperative,pos,pron(2,sg,A),np(thought,sg,mass,[]),[inf(be,np(operation,sg,indef,[adv(impossibly,difficult)]))])
+Most insects are metamorphic as witness the stages as a butterfly develops from a caterpillar.	none
+The spinning wheel was as symbolic of colonical Massachusetts as the codfish.	none
+To ask at that particular time was the ultimate in bad taste.	none
+Most fishes have fins.	none
+What is more, there's no sign of a change.	none
+That's the way it is.	none
+A young man sure to get ahead.	none
+The assistant masters formed a committee of their own to consider what could be done educationally for the town.	none
+The divine Shakespeare.	none
+In Hindu folklore Rama is the epitome of chivalry and courage and obedience to sacred law.	none
+Animals as various as the jaguar and the cavy and the sloth.	none
+Senior professors' wives no longer make afternoon calls on newcomers.	clause(make,present,pos,of(np(professor,pl,indef,[senior]),np(wife,pl,def,[])),oc(np(afternoon,sg,mass,[]),np_pp(np(call,pl,indef,[]),pp(on,np(newcomer,pl,indef,[])))),[adv(no_longer)])
+He huffed and puffed as he made his way up the mountain.	none
+Predigested foods are a boon for those who are ill or have impaired digestion.	or([copula(present,pos,np(food,pl,indef,[predigested]),np_pp(np(boon,sg,indef,[]),pp(for,rel(qp(those,person),copula(present,pos,gap,adj([ill])))))),clause(have,present,pos,same,np(digestion,sg,mass,[impaired]))])
+There's a slight chance it will work.	none
+Ancient Greece.	none
+Instant replay caused too long a delay.	none
+The summation of four and three gives seven.	none
+A network army of software programmers contribute free software to those who want it.	none
+They split the loot three ways.	none
+Fingers so badly frozen they had to be amputated.	none
+The privileged few.	none
+The social agencies and their utilizers both objected to the budget cut.	none
+Doesn't know when he's well-off.	none
+The bull was worth good money in servicing fees.	none
+The faster a jet plane goes the greater its propulsive efficiency.	none
+Preserved because they inhabited a place apart.	none
+The sums of the distances from the foci to any point on an ellipse is constant.	none
+Parsnips and carrots are biennial plants often grown as annuals.	none
+His violent death was euphemistically referred to as a passing away.	none
+He didn't think to find her in the kitchen.	none
+All mammals except monotremes and marsupials are placental mammals.	copula(present,pos,np_pp(np(mammal,pl,all,[]),pp(except,and([np(monotreme,pl,indef,[]),np(marsupial,pl,indef,[])]))),np(mammal,pl,indef,[placental]))
+The farm house, though in itself a small one, is delightfully situated.	none
+No eggs left and no money to buy any.	none
+He was scared shitless.	none
+Some have intimated that the Superfund's money may have turned into a political slush fund.	none
+They sold the business because it lacked critical mass.	none
+They were perfectly comfortable together without speech.	none
+He sent a short message requesting an abort due to extreme winds in the area.	none
+They say luck is a lady.	none
+Chloroform was the first inhalation anesthetic.	none
+What they are asking for gas these days is highway robbery.	none
+He is such a baby.	copula(present,pos,pron(3,sg,m),such(np(baby,sg,indef,[])))
+Right a wrongs done to the victims of the Holocaust.	none
+The preface contained an acknowledgment of those who had helped her.	clause(contain,past,pos,np(preface,sg,def,[]),of(rel(qp(those,person),clause(help,pluperfect,pos,gap,pron(3,sg,f))),np(acknowledgment,sg,indef,[])))
+The transmutation of base metals into gold proved to be impossible.	none
+The local gentry and professional classes had held aloof for the school had accepted their sons readily enough.	none
+A hidden room or place of concealment such as a priest hole.	none
+He sprayed the garden to get rid of pests.	none
+There was too much for one person to do.	none
+A transcultural ideal of freedom embracing all the peoples of the world.	none
+Boiling mad.	none
+He submitted his resignation as of next month.	none
+His black heart has concocted yet another black deed.	none
+The reason a steady state was never reached was that the back pressure built up too slowly.	none
+Postexposure prophylaxis is an integral part of the pharmacopeia in preventing severe disease after acute infections.	none
+A prolix lecturer telling you more than you want to know.	none
+From Monday to Friday inclusive.	none
+The popularity of his books among young people continued unabated.	none
+The doctor goes on his rounds first thing every morning.	none
+Thrifty because they remember the great Depression.	none
+The Gaelic language being uncommonly vocalic.	none
+He demurred at my suggestion to work on Saturday.	none
+Enhansive makeup.	none
+It is not good form to brag about winning.	none
+They have plenty of stonewashed jeans in stock.	none
+Spirally fluted handles.	none
+The country--the flat agricultural surround.	none
+Each rune had its own magical significance.	none
+Accused of cheating and lying and worse.	none
+With heads close together.	none
+Communications is his major field of study.	none
+Man created God in his own likeness.	none
+Syllabic characters each represent a syllable.	none
+Delegates elected on a functional rather than a geographical basis.	none
+They had to decide whether his misconduct was adventitious or the result of a flaw in his character.	clause(have,past,pos,pron(3,pl,A),inf(decide,q(copula(past,pos,of(pron(3,sg,m),np(misconduct,sg,def,[])),or([adj([adventitious]),np_pp(of(np(flaw,sg,indef,[]),np(result,sg,def,[])),pp(in,of(pron(3,sg,m),np(character,sg,def,[]))))])))))
+Gracious even to unexpected visitors.	none
+He has total recall of the episode.	none
+What he said was mostly bull.	none
+They will probably give you a lot of static about your editorial.	none
+They will schedule the operation as soon as an operating room is available.	sub(as_soon_as,clause(schedule,future,pos,pron(3,pl,A),np(operation,sg,def,[])),copula(present,pos,np(room,sg,indef,[operating]),adj([available])))
+A chaste border of conventionalized flowers.	none
+Astounded viewers wept at the pictures from the Oklahoma City bombing.	none
+Loyal even unto death.	none
+Be sure to lock the doors.	none
+Described in unprofessional language so that high school students could understand it.	none
+There are still a few kinks to iron out.	none
+We may be facing a hydra that defies any easy solution.	none
+When medical scientists talk about vectors they are usually talking about insects.	sub(when,clause(talk,prog(present),pos,pron(3,pl,A),none,[adv(usually),pp(about,np(insect,pl,indef,[]))]),clause(talk,present,pos,np(scientist,pl,indef,[medical]),none,[pp(about,np(vector,pl,indef,[]))]))
+Hypertrophy of the pharyngeal tonsils is called adenoids.	none
+Our positions here at the university are rather insecurely supported by grant money.	none
+Would be imprudent for a noneconomist to talk about the details of economic policy.	none
+The better-known book of the two.	none
+Propagate sound or light through air.	none
+Raptorial claws and bill for seizing prey.	none
+Work equals force times distance.	clause(equal,present,pos,np(work,sg,mass,[]),rel(np(force,sg,mass,[]),clause(distance,present,pos,np(time,pl,indef,[]),gap)))
+You may accuse me of being and old fuddy-duddy trying to stop young people having fun.	none
+They were doubtful that the cord would hold.	none
+He viewed it as a balanced polarity between good and evil.	none
+Something cheerless about the room.	phrase(rel(qp(some,thing),copula(present,pos,gap,adj([ap(cheerless,pp(about,np(room,sg,def,[])))]))))
+Gay young blades bragged of their amorous adventures.	none
+Delinquents retarded by their negative outlook on life.	none
+His gross income was enough that he had to file a tax return.	none
+The titles go by faster than I can read.	none
+Some salts sublime when heated.	none
+Gained valuable experience in amateur theatricals.	none
+The required influence lines are found by subjecting the model to small displacements horizontally, vertically and rotationally.	none
+He caught her staring out the window.	none
+A problem consisting of two separate issues.	none
+He measure the dissolubility of sugar in water.	none
+His grazed and bleeding arm proved he had been in the line of fire.	none
+The crash occurred during a thunderstorm and the system has been down ever since.	none
+We couldn't pay for the damages with all our salaries put together.	none
+A drop of each sample was analyzed.	copula(past,pos,of(np(sample,sg,each,[]),np(drop,sg,indef,[])),adj([analyzed]))
+Don't be a silly.	none
+Whatever my fortune may be.	none
+The contents of a trojan can be a virus or a worm.	none
+Raring to go.	none
+The complex civilization of which Rome was the kinetic center.	none
+The fiercest and most treacherous of foes.	none
+He had me dead to rights but somehow I got away with it.	none
+Prophetic texts so enigmatic that their meaning has been disputed for centuries.	none
+A successful graft or transplant requires a high degree of histocompatibility.	none
+Considered such depravity offensive against all laws of humanity.	clause(consider,past,pos,pron(3,sg,zero),oc(such(np(depravity,sg,mass,[])),adj([ap(offensive,pp(against,of(np(humanity,sg,mass,[]),np(law,pl,all,[]))))])))
+That queer, cosmopolitan, rather sinister crowd found around the Marseilles docks.	none
+There are probably more unreconstructed Southerners than one would like to admit.	none
+The two of them were in close sympathy.	none
+Oxygen free radicals are normally removed in our bodies by the superoxide dismutase enzymes.	none
+A race against hail or cold rains or some other elemental catastrophe.	phrase(np_pp(np(race,sg,indef,[]),pp(against,or([np(hail,sg,mass,[]),or([np(rain,pl,indef,[cold]),np(catastrophe,sg,some,[other,elemental])])]))))
+He had drunk more than he could carry.	none
+A brilliant man but so practically inept that he needed help to cross the road safely.	none
+The helpings were all small.	none
+Boards rotten through and through.	none
+Soldiers driven mad by superhuman misery.	none
+After that mistake he was under a cloud.	none
+According to his statement he was in London on that day.	none
+Requests for character references are all too often answered evasively.	none
+A convertible coupe.	none
+Returnable bottles and cans.	none
+He swam the furthest.	none
+A microprocessor functions as the central processing unit of a microcomputer.	none
+A name unfamiliar to most.	none
+He couldn't get the top off of the bottle.	none
+The common people determine the group character and preserve its customs from one generation to the next.	none
+Another minute I'd have been fine.	none
+In vivo techniques.	none
+So squeamish he would only touch the toilet handle with his elbow.	none
+It's no penny-ante job--he's making real money.	none
+In the long run we will all be dead.	none
+She was vice-presidential material.	none
+So good to feel wanted.	none
+A book well worth reading.	none
+Worked their arduous way up the mining valley.	none
+A sonic boom follows an aircraft as a wake follows a ship.	sub(as,clause(follow,present,pos,np(boom,sg,indef,[sonic]),np(aircraft,sg,indef,[])),clause(follow,present,pos,np(wake,sg,indef,[]),np(ship,sg,indef,[])))
+When he died he left much unfinished work behind.	none
+A man who wishes to make a particular woman fall in love with him.	none
+He wanted to die and end his troubles.	none
+What is the meaning of this sentence.	none
+The house had its large windows oriented toward the ocean view.	clause(have,past,pos,np(house,sg,def,[]),of(pron(3,sg,n),np(window,pl,def,[large,ap(oriented,pp(toward,np(view,sg,def,[n(ocean)])))])))
+The workers spell every four hours.	none
+Treated natives as subhuman.	none
+Children are custosby-the-waymarily expected to be seen but not heard.	none
+An unembarrassed greeting as if nothing untoward had happened.	none
+He was no spurner of rules.	copula(past,pos,pron(3,sg,m),of(np(rule,pl,indef,[]),np(spurner,sg,no,[])))
+A witches' brew of gangsters and terrorists.	none
+A by-election at a time highly unpropitious for the Government.	none
+He had trouble deciding which branch of engineering to study.	none
+The fierce.	none
+There are few Manx speakers alive today.	none
+He acted believably sincere.	none
+After the accounting scandal there was an erosion of confidence in the auditors.	none
+She didn't realize the upset she caused me.	none
+He hasn't a sou to his name.	none
+He lives high up the river.	none
+Wait till the cows come home.	none
+The mystery has been heightened by many embellishments in subsequent retellings.	none
+Initial 'l' in 'little' is nonsyllabic.	none
+The loneliest night of the week.	none
+Man is both polymorphic and polytypic.	none
+The proverbially dour New England Puritan.	none
+Wanted to get away from there.	none
+Greatly concerned not to disappoint a small child.	none
+An idea so daring and yet so audaciously tempting that a shiver of excitement quivered through him.	none
+The two were thick as thieves for months.	none
+Was a communicative person and quickly told all she knew.	none
+Birds flew zigzag across the blue sky.	none
+When the recovered patient tries to remember what occurred during his delirium.	none
+Adding lead makes the alloy easier to cast because the melting point is reduced and the fluidity is increased.	none
+It was every man for himself.	copula(past,pos,pron(3,sg,n),np_pp(np(man,sg,every,[]),pp(for,refl(pron(3,sg,m)))))
+He felt leanings toward frivolity.	none
+A land bridge over which man and beasts could have crossed dry-shod.	none
+Hungry children with bloated stomachs.	none
+When they saw how things were going everybody jumped on the bandwagon.	none
+They were soullessly grubbing for profit.	none
+By diplomatic conduct he avoided antagonizing anyone.	clause(avoid,past,pos,pron(3,sg,m),ger(antagonize,qp(any,person),[]),[pp(by,np(conduct,sg,mass,[diplomatic]))])
+Above all, you must be independent.	none
+Behavior befitting a father.	none
+He had memorized the many minutiae of the legal code.	none
+Never been so happy.	none
+He counted on the coattails effect to win him the election.	none
+The new industry's economic shakedown.	none
+Handwriting can be slow and painful for one with arthritis.	none
+He had trouble phrasing his interrogations.	none
+Bread the pork chops before frying them.	none
+Getting a little uppity and needed to be slapped down.	none
+The candy looked overwhelmingly desirable to the dieting man.	none
+Moved onward into the forest.	none
+He proposed a fresh theory of alkalis that later was accepted in chemical practices.	none
+Not ideology but pragmatic politics.	phrase(but([not(np(ideology,sg,mass,[])),np(politics,sg,mass,[pragmatic])]))
+A strapping boy of eighteen.	none
+Combustion of leaded gasoline released lead into the air where it could cause lead poisoning.	none
+The brilliant court life at Versailles.	none
+The labour movement allowed itself to be run out of power tamely.	none
+Arches and vaulting.	none
+Misused words are often laughable but one weeps for misused talents.	none
+Instructional designers are trained in something that might be called tradecraft.	copula(present,pos,np(designer,pl,indef,[instructional]),adj([ap(trained,pp(in,rel(qp(some,thing),clause(call,pass(modal(might)),pos,gap,oc(np(tradecraft,sg,mass,[]))))))]))
+Not worth one red cent.	none
+He was too politic to quarrel with so important a personage.	none
+Palpitant movements rather than violent eruptions.	phrase(rather([np(movement,pl,indef,[palpitant]),np(eruption,pl,indef,[violent])]))
+He was such a strider that she couldn't keep up without running.	copula(past,pos,pron(3,sg,m),such(rel(np(strider,sg,indef,[]),clause(keep_up,modal(could),neg,pron(3,sg,f),gap,[pp(without,ger(run,none,[]))]))))
+He ordered a whiskey neat.	none
+A plan abstract and conceptional.	none
+A dealer in stolen goods.	none
+The moral of the story is to love thy neighbor.	none
+A woman with her head full of curlers is not a pretty sight.	copula(present,neg,np_pp(np(woman,sg,indef,[]),pp(with,of(pron(3,sg,f),np(head,sg,def,[ap(full,pp(of,np(curler,pl,indef,[])))])))),np(sight,sg,indef,[pretty]))
+He inspected several changes before selecting one.	none
+He believed the information was retrievable.	none
+A friend in New Mexico said that the order caused no trouble out there.	clause(say,past,pos,np_pp(np(friend,sg,indef,[]),pp(in,name('New Mexico'))),that(clause(cause,past,pos,np(order,sg,def,[]),np(trouble,sg,no,[]),[adv(out_there)])))
+Predicate nominative.	none
+Many have doubts about giving him a free hand to attack.	none
+A sinistral gastropod shell with the apex upward has its opening on the left when facing the observer.	none
+What he did was beyond the bounds of acceptable behavior.	none
+A spirit which true men have always admired.	clause(admire,past,pos,rel(np(spirit,sg,indef,[]),clause(have,present,pos,np(man,pl,which,[true]),gap)),none,[adv(always)])
+An even floor.	none
+A confused puddingheaded, muddleheaded fellow.	none
+A mouse takes much more room than a trackball.	none
+Forgave us our sins and cleansed us of all unrighteousness.	none
+That liberal obedience without which your army would be a base rabble.	none
+The gears locked in second and would not come unstuck.	none
+Stayed huffy a good while.	none
+Consciousness during wakefulness in a sane person is pretty well ordered and familiar.	none
+So pure of heart that his worst is another man's best.	none
+Let her children grow up uncorrected.	none
+It was all a snare and delusion.	none
+A few weeks ago.	none
+It was a heavy play and the actors tried in vain to give life to it.	and([copula(past,pos,pron(3,sg,n),np(play,sg,indef,[heavy])),clause(give,present,pos,rel(np(actor,pl,def,[]),clause(try,past,pos,same,none,[adv(in_vain),pp(to,gap)])),np(life,sg,mass,[]),[adv(to_it)])])
+It's going to be a good day for sure.	none
+Take up the slack.	none
+A sensational concert--one never to be forgotten.	none
+Dying to hear who won.	none
+The Canadian Hansard is published in both English and French.	none
+The quiescent level of centimeter wave-length solar radiation.	none
+In the body free radicals are high-energy particles that ricochet wildly and damage cells.	none
+The White House press corps.	none
+Proper toasting should brown both sides of a piece of bread.	none
+His labors haven't ended there--not by a long shot.	none
+A specific stain is one having a specific affinity for particular structural elements.	none
+They used the elephants to help put up the circus.	none
+She asked for money and then the fun began.	none
+His landing on his feet was catlike.	none
+The town is five miles inland.	none
+Rugs lying askew.	none
+A not felicitously chosen word.	phrase(np(word,sg,indef,[adv(not,adv(felicitously,chosen))]))
+A complexion that had been pastelike was now chalky white.	none
+He was able to get into the building unspotted and unsuspected.	none
+He played the first cut on the cd.	none
+Mother's attic was a treasure trove when we were looking for antiques.	none
+A thermobaric bomb can create overpressures equal to an atomic bomb.	none
+Thirsty for informaton.	none
+Don't fuss too much over the grandchildren--they are quite big now.	none
+They set up camp next to the dig.	none
+The attraction of the book is precisely its narrowness of focus.	copula(present,pos,of(np(book,sg,def,[]),np(attraction,sg,def,[])),adv(precisely,of(np(focus,sg,mass,[]),of(pron(3,sg,n),np(narrowness,sg,def,[])))))
+The hard thing about name-dropping is to avoid being too obvious about it.	none
+What he disliked about teaching was all the grading he had to do.	none
+He arrived accompanied by two muscle-bound body guards.	none
+A particular bird, exactly and tersely described in the book of birds.	none
+A colorless person quite indistinguishable from the colorless mass of humanity.	none
+His constant moralizing drove me mad.	none
+The teacher asked how many people made up his home.	clause(ask,past,pos,np(teacher,sg,def,[]),q(clause(make_up,past,pos,np(person,pl,many,[]),of(pron(3,sg,m),np(home,sg,def,[])),[wh(how)])))
+A quicksilver character, cool and willful at one moment, utterly fragile the next.	none
+Altogether, I'm sorry it happened.	none
+He was previously president of a bank.	none
+Seemed untroubled by doubts of any kind.	clause(seem,past,pos,pron(3,sg,zero),sc(adj([untroubled])),[pp(by,of(np(kind,sg,any,[]),np(doubt,pl,indef,[])))])
+Police used a sternutatory to subdue the mob.	none
+The remote past or future.	phrase(or([np(past,sg,def,[remote]),np(future,sg,def,[])]))
+Contemporaneously, or possibly a little later, there developed a great Sumerian civilisation.	none
+The Balkans are the tinderbox of Europe.	none
+The winning goal came with less than a minute left to play.	none
+Our unfenced and largely unpoliced border inevitably has been very porous.	none
+Two years ago.	none
+Dummy up the books that are to be published.	none
+It was going to take in the region of two or three months to finish the job.	none
+Imagination reveals what the world could be.	none
+Feeling sad because his dog had died.	none
+Trust magnates who felt themselves superior to law.	none
+Perplexing to someone who knew nothing about it.	phrase(adj([ap(perplexing,pp(to,rel(qp(some,person),clause(know,past,pos,gap,qp(no,thing),[pp(about,pron(3,sg,n))]))))]))
+Firm and irrevocable is my doom.	none
+The faintness or potency of the feeling.	phrase(or([np(faintness,sg,def,[]),of(np(feeling,sg,def,[]),np(potency,sg,mass,[]))]))
+There was standing room for thousands more people.	none
+Take a shufti while you're out there.	none
+Hell hath no fury like a woman scorned.	none
+Cheerfully bearing reproaches but shamefaced at praise.	none
+The boat ran aground on a submerged bar in the river.	none
+Home is where the heart is.	none
+The bonds were transmitted by carrier.	none
+A social gathering that became rambunctious and out of hand.	none
+She spends her time frivolously enjoying the easy life of a rich and spoiled girl.	none
+The old man's skin hung loose and grey.	none
+Virtue is its own reward.	copula(present,pos,np(virtue,sg,mass,[]),of(pron(3,sg,n),np(reward,sg,def,[own])))
+Power-assisted steering.	none
+He can do any sort of work requiring handiness and dexterity.	none
+Physical rather than ethereal forms.	phrase(np(form,pl,indef,[rather([physical,ethereal])]))
+He took off with a squeal of tires and left the other cars far behind.	none
+Want nothing from you but to get away from your uncivil tongue.	none
+In fact, it was a wonder anyone survived.	none
+The schizophrenic loses ability to abstract or do conceptual thinking.	none
+That beautiful but temperamental instrument the flute.	none
+You dirty dog.	none
+Words that introduce particulars of the speaker's and hearer's shared cognitive field into the message.	none
+Conceptually, the idea is quite simple.	none
+She is an extremely voluble young woman who engages in soliloquies not conversations.	none
+He could hear them uttering merry speeches.	none
+These voices are meagerly represented at the conference.	none
+Tenderly she placed her arms round him.	none
+Pull the old soup cans from the supermarket shelf.	none
+Differences of opinion are quite expectable given the present information.	none
+Fireman learn several different raises for getting ladders up.	none
+It is down the road a piece.	none
+They can read therein what our plans are.	none
+The expanded window will give us time to catch the thieves.	none
+In most museums such articles are untouchable.	none
+That smoking causes health problems is an accomplished fact.	none
+Your intended trip abroad.	none
+You can take it from there.	none
+It is paradoxical that standing is more tiring than walking.	none
+Over there.	none
+They collected mushrooms in the wild.	none
+It required unnatural torturing to extract a confession.	none
+Such disparate attractions as grand opera and game fishing.	phrase(such(np_pp(np(attraction,pl,indef,[disparate]),pp(as,and([np(opera,sg,mass,[grand]),np(fishing,sg,mass,[game])])))))
+Not a day's difference between the emergence of the andrenas and the opening of the willow catkins.	phrase(not(np_pp(of(np(day,sg,indef,[]),np(difference,sg,def,[])),pp(between,and([of(np(andrena,pl,def,[]),np(emergence,sg,def,[])),of(np(catkin,pl,def,[n(willow)]),np(opening,sg,def,[]))])))))
+Tape the shipping label to the box.	none
+Pelagic whaling.	none
+Had scarcely rung the bell when the door flew open.	none
+Found the task disagreeable and decided to abandon it.	clause(find,past,pos,pron(3,sg,zero),oc(np(task,sg,def,[]),adj([disagreeable,decided])),[inf(abandon,pron(3,sg,n))])
+All his kith and kin.	none
+He considers prostitution to be a victimless crime.	none
+All that bowing and scraping did not impress him.	none
+It is undesirable to believe a proposition when there is no ground whatever for supposing it true.	none
+He had seen how in their dances the white men and women held one another obscenely.	none
+It always came on, faithfully, like the radio.	none
+He voluntarily submitted to the fingerprinting.	none
+A hostile witness can be asked leading questions and cross-examined.	none
+Whitewater rafting is not for the timid.	none
+Keep cool.	none
+You are bloody right.	none
+Many birds feed their young by regurgitating what they have swallowed and carried to the nest.	none
+Instruction as to when and where a silk hat is de rigueur.	none
+Every politician fears to touch that holy of holies, the Social Security System.	none
+Uncoordinated scheduling often resulted in conflicting games.	none
+Inwardness is what an Englishman quite simply has, painlessly, as a birthright.	none
+She intended her remarks to be interpreted positively.	none
+The relentlessness or their pursuit.	phrase(or([np(relentlessness,sg,def,[]),of(pron(3,pl,A),np(pursuit,sg,def,[]))]))
+A weak, nerveless fool, devoid of energy and promptitude.	none
+The general's headquarters were a couple of large tents.	none
+He fell sheer into the water.	none
+He lived without a reason progressing toward no-goal.	none
+Left his family unprovided for.	none
+Flour fish or meat before frying it.	none
+It is difficult for a woman to understand a man's sensitivity to any slur on his virility.	copula(present,pos,pron(3,sg,n),adj([ap(difficult,pp(for,clause(understand,infinitive,pos,np(woman,sg,indef,[]),of(np(man,sg,indef,[]),np(sensitivity,sg,def,[])),[pp(to,np(slur,sg,any,[])),pp(on,of(pron(3,sg,m),np(virility,sg,def,[])))])))]))
+A unexceptional an incident as can be found in a lawyer's career.	none
+His son would never be the achiever that his father was.	none
+Bluejays called to one another.	none
+Afraid even to turn his head.	none
+Her husband always chimes in, even when he is not involved in the conversation.	none
+A deer needs to eat twenty pounds of browse every day.	none
+The least preponderance in either pan will unbalance the scale.	none
+Brought to you live from Lincoln Center.	none
+The traditional controversy between the nativistic and empiristic theories.	none
+The controversy brought clearly into focus an important difference of opinion.	none
+The right tackle is a straight A student.	none
+South-central London.	none
+He did splendidly in the exam.	none
+He took the redeye in order to get home the next morning.	none
+The Dutch are famous for their tulips.	none
+Everyone was fair game.	none
+The pilot ran through the check-out procedure.	none
+There's no work on the land any more.	none
+Prices were lower back then.	none
+The growing medium should be equal parts of sand and loam with an admixture of peat moss and cow manure.	none
+As we drove along, the beautiful scenery now and then attracted his attention.	none
+Vide infra.	none
+The new musical was visually and aurally appealing.	none
+Play it cool.	none
+The prefect of Paris police.	none
+An insect's versatile antennae can move up and down or laterally.	none
+Practices entirely antithetical to her professed beliefs.	none
+His disconcerting habit of greeting friends ferociously and strangers charmingly.	none
+Don't shoot until they come near.	none
+The absence of fences created a mysterious intimacy in which no one knew privacy.	clause(create,past,pos,of(np(fence,pl,indef,[]),np(absence,sg,def,[])),rel(np(intimacy,sg,indef,[mysterious]),clause(know,past,pos,qp(no,person),np(privacy,sg,mass,[]),[pp(in,gap)])))
+Nonproprietary products are in the public domain and anyone can produce or distribute them.	none
+The papillae of the tongue.	none
+A grade of B minus.	none
+What is morally wrong can never be politically right.	none
+Neglected his health and paid the penalty.	none
+Dyslexics are unable to learn to read adequately.	none
+From the bow she stared at the mesmerising onrush of the sea where it split and foamed.	none
+The most vocal and pertinacious of all the critics.	none
+Performances varied from acceptable to excellent.	none
+The young Mozart's prodigious talents.	none
+Two or more parhelia are usually seen at once.	none
+Along with the package came a bill.	none
+Heroics are for those epic films they make in Hollywood.	none
+An exclusive restaurants and shops.	none
+The proper amount and distribution of electrolytes in the body is essential for health.	none
+Her stockings had several mends.	none
+She knew from the get-go that he was the man for her.	none
+Tinea corporis is a fungal infection of the nonhairy parts of the skin.	none
+A jeremiad against any form of government.	phrase(np_pp(np(jeremiad,sg,indef,[]),pp(against,of(np(government,sg,mass,[]),np(form,sg,any,[])))))
+The uniting influence was stronger than the separative.	none
+The comfortable thought that nothing could go wrong.	phrase(rel(np(thought,sg,def,[comfortable]),clause(go,modal(could),pos,qp(no,thing),gap,[adv(wrong)])))
+They went to a movie every Saturday night.	none
+The swagman filled his tuckerbag.	none
+A chest of drawers all scratched underneath.	none
+The even rhythm of his breathing.	none
+What the devil.	none
+His elevation to cardinal.	none
+Gullible tourists taken in by the shell game.	none
+Towel your hair dry.	none
+Helpless and desperate--as if at the end of his tether.	none
+She went about her chores on automatic pilot.	none
+Flood victims wanting food and shelter.	none
+He is every bit as mean as she is.	none
+Make merry.	none
+The umpire called it a no ball.	none
+Don't give me any flak.	none
+The boss hired three more men for the new job.	none
+Mother's milk is one apocrine secretion.	none
+It takes a big man to play tackle.	none
+Shigella is one of the most toxic substances known to man.	none
+We will arrive before then.	none
+Suspected only too well what might be going on.	none
+Reality provides the jumping-off point for his illusions.	none
+The message was addressed not just to employees but to every member of the company family.	none
+Suddenly they were in a slack and the water was motionless.	none
+Landward, miles of rough grass marshes melt into low uplands.	none
+His mastering the art of cooking took a long time.	none
+An unstructured situation with no one in authority.	none
+Street children beg or steal in order to survive.	or([clause(beg,present,pos,np(child,pl,indef,[street]),none),clause(steal,present,pos,same,none,[inf(survive,none)])])
+After the treatment, the patient is through except for follow-up.	none
+The cold helped clear his head.	none
+Ironshod hooves.	none
+An uninvolved bystander.	none
+They were friends and it was no matter who won the games.	none
+Seat belts are an absolute must.	none
+The Earth revolves around the Sun.	none
+The armless Venus de Milo.	none
+The quaking child asked for more.	none
+The yawning in the audience told him it was time to stop.	none
+His reaction to the news was to start planning what to do.	none
+Something frantic in their gaiety.	phrase(rel(qp(some,thing),copula(present,pos,gap,adj([ap(frantic,pp(in,of(pron(3,pl,A),np(gaiety,sg,def,[]))))]))))
+Let's stock coffee as long as prices are low.	none
+A dragonfly hovered, vibrating and iridescent.	none
+A tortuous road up the mountain.	none
+The final runners were far behind.	none
+Th' inaudible and noiseless foot of time.	none
+What a dinky little hat.	none
+Talk of invading Iraq stirred up a political hornets' nest.	none
+A point of view gradually coming into being.	none
+She went peddling furiously up the narrow street.	none
+He objected strenuously to the stand his party was taking.	none
+Turn about is fair play.	none
+The ewe lambed.	none
+There is no objective evidence of anything of the kind.	none
+Reform, in fact, is, rather feebly, on the win.	none
+This snake swims through the soil where it lives.	none
+The people deified their King.	none
+We have to do what is right confidently.	none
+Indurated customs.	none
+An arteriovenus shunt.	none
+The IBM main frame computers have been the workhorse of the business world.	none
+He had coarse manners but a first-rate mind.	none
+She complained about bundling the children off to school.	none
+An apparantly insolvable problem.	none
+We accomplished nothing, simply because of the large number of people involved.	none
+The shaman sics sorcerers on the evil spirits.	none
+Re-write a play for use in schools.	none
+He said it was sinful to wear lipstick.	none
+A discreet, finely wrought gold necklace.	none
+He walked up and down the locker room.	none
+The hard disk in you computer is magnetic storage.	none
+Insiders said the company's stock was in play.	none
+A reputation as yet unestablished.	none
+The papers we found shed some valuable light on this question, wholesomely contradicting all lies.	none
+A series of death struggles with small time in between.	none
+They said the car would break down and indeed it did.	none
+He lost his faith but not his morality.	none
+It was a joint operation of the navy and air force.	copula(past,pos,pron(3,sg,n),rel(np(joint,sg,indef,[]),clause(force,present,pos,and([of(np(navy,sg,def,[]),np(operation,sg,mass,[])),np(air,sg,mass,[])]),gap)))
+The larvae of some moths spin a web that resembles a carpet.	none
+View as important.	none
+Such a change is gloomily foreseen by many.	none
+An unimpressionable mind.	none
+True north is geographic north.	none
+A snag can provide food and a habitat for insects and birds.	none
+As late as yesterday she was fine.	none
+At the expense of.	none
+In French certain letters are often unsounded.	none
+Archaized craftwork.	none
+The raw and theumy damp of night air.	none
+Changes of great if uncertain consequences.	none
+They set up a group with a remit to suggest ways for strengthening family life.	none
+What a sodding mess.	none
+Too yielding to make a stand against any encroachments.	phrase(adj([ap(adv(too,yielding),inf(make,np(stand,sg,indef,[]),[pp(against,np(encroachment,pl,any,[]))]))]))
+How you can do that is beyond my comprehension.	none
+High-technology sunrise industries.	none
+Our inability to see everything minutely and clearly is due merely to the infirmity of our senses.	none
+Quibbling over doctrinal minutiae.	none
+A dress too schoolgirlish for office wear.	none
+Business still pending.	none
+Herbal tea, herbal medicine.	none
+The Los Angeles aqueduct winds like an immense snake along the base of the mountains.	none
+Both oil and coal are there but not in getatable locations.	none
+The body must cared for hygienically.	none
+Mother and son have the same blue eyes.	none
+The antique fear that days would dwindle away to complete darkness.	none
+They spent an hour together, talking nostalgically as they wandered slowly down the coast road.	none
+Let's demystify the event by explaining what it is all about.	none
+The jeweler's mind game is to convince lovers that the size of a gemstone reflects the depth of their feelings.	none
+He worked here and there but never for long in one town.	none
+The boat wasset adrift.	none
+An act for which there is no reparation.	none
+Soul was politically significant during the Civil Rights movement.	none
+Ships coursing the Atlantic.	none
+Some call the mujahidin international warriors but others just call them terrorists.	none
+The car engine was running at idle.	none
+It is powerful humid.	none
+The frame was much more valuable than the miror it held.	none
+Art does not need to be innovative to be good.	none
+Pep up your paper.	none
+For a career in corrections turn to the web site of the New Jersey Department of Corrections.	none
+Through the valley and beyond.	none
+The price of gasoline has increased fourfold over the past two years.	none
+Warts and polyps can vegetate if not removed.	none
+Boot-up instructions are written on the hard disk.	none
+The ultimate in luxury.	none
+It is solely by their language that the upper classes nowadays are distinguished.	none
+Silence broken by dogs barking ferociously.	none
+The old boat was moving along creakily.	none
+From childhood upward.	none
+Meantime he was attentive to his other interests.	none
+The moment he arrived the party began.	none
+That man there.	none
+The haul up the hill went very slowly.	none
+His failing the course led to his disqualification.	none
+He waited a long time.	none
+Planning is an area where lead time can be reduced.	none
+A government has not the vitality and forcefulness of a living man.	none
+The painting that others found so beautiful was a horror to him.	none
+There were Turk's head lilies and patches of iris , islands of brilliant blue set capriciously in the green sea.	none
+As dirtily drunk as usual.	none
+The firing line is where the action is.	none
+We were struck dumb by the candidate's announcement.	none
+The processing of newly arrived immigrants.	none
+He dealt the cards face down.	none
+The constitution of a PTA group last year.	none
+The spruce bark beetle is the major tree-killing insect pest of Alaska spruce forests.	none
+She is two years my junior.	none
+The boss's behavior demoralized everyone in the office.	none
+The Supreme Court has the power to stay an injunction pending an appeal to the whole Court.	none
+The winds blew easterly all night.	none
+The situation brought home to us the blunt truth of the military threat.	none
+For greater clarity choose a plain Saxon term instead of a latinate one.	none
+They are far apart socioeconomically.	none
+Children six and under will be admitted free.	none
+Eskimos of the eastern Arctic have a system of syllabic writing.	none
+Desperadoes from the hills regularly roared in to take over the town.	none
+Retrograding planets.	none
+You could always take a day off.	none
+He is fun to have around.	none
+The luxury and corruption among the upper classes.	none
+An ocular spot is a pigmented organ or part believed to be sensitive to light.	none
+A ratcheting lopping tool.	none
+They painted all four sides of the house.	clause(paint,past,pos,pron(3,pl,A),all(of(np(house,sg,def,[]),np(side,pl,four,[]))))
+She tried unsuccessfully to persuade him to buy a new car.	none
+The imputation that my success was due to nepotism meant that I was not taken seriously.	none
+A white color is made up of many different wavelengths of light.	none
+Let's get down to basics.	none
+Goose the car.	none
+The Moon was bright enough to read by.	none
+Every mother's son who could walk was there.	none
+Deal equally with rich and poor.	none
+He still holds to the old mumpsimus that a woman's place is in the kitchen.	none
+He resolved never to drink again.	none
+Non-Euclidean geometries discard or replace one or more of the Euclidean axioms.	none
+The Genoese sailor we call Columbus.	none
+A usage borrowed from French.	none
+He paid his last respects by standing quietly at the graveside.	none
+The car slipped sideways into the ditch.	none
+Expressed nonlexically.	none
+He wanted some acreage to build on.	none
+Full the cloth.	none
+If we lose the election the whole legislative merry-go-round will have to start over.	none
+Arrived long before he was expected.	none
+The easiness we feel when sleeping.	none
+They are traders out to make a fast buck.	none
+He is lusting after his secretary.	none
+The committee recommended, inter alia, that he be promoted.	none
+He isn't stupid, but he isn't exactly a genius either.	none
+This building is colloquially referred to as The Barn.	none
+He is a lawyer with a sports background.	none
+The conception of grace developed alongside the conception of sin.	none
+Missionaries have tried to Christianize native people all over the world.	none
+So many highest superlatives achieved by man.	none
+A month behind in the rent.	none
+Get out of my way, boy.	none
+Frictional gearing.	none
+To the eighth grade but not beyond.	none
+He has a strong German accent.	none
+Awaking in me, sublimely unconscious, interest and energy for tackling these tasks.	none
+Nihil habet.	none
+Facial profiling is a new form of airport security.	none
+Marine vertebrates have their weight supported distributively by the water.	none
+He putted the ball several feet past the hole.	none
+A figure moving sidewise in the shadows.	none
+Angel of death.	none
+The geological environment is the primary factor in determining the character of a country not only topographically but historically.	none
+There's a new brand of hero in the movies now.	none
+A Lippizan is black or brown when born but turns white by the time it is five years old.	none
+The sensitiveness of James's characters, their seeming inwardness.	none
+The swiftest of foot.	none
+Booze will be the finish of him.	none
+Under Islamic law there is no separation of church and state.	exist(present,pos,np_pp(of(and([np(church,sg,mass,[]),np(state,sg,mass,[])]),np(separation,sg,no,[])),pp(under,np(law,sg,mass,[islamic]))))
+Logically, you should now do the same to him.	none
+The request left some wiggle room for future restructuring.	none
+Sold in haste and at a sacrifice.	none
+In neutral, the gears disengage.	none
+Shrewd purchasing requires considerable knowledge.	none
+We've got to get that story into print.	none
+Ride tandem on a bicycle built for two.	none
+The majority of Irani are Persian Shiite Muslims.	none
+For better or for worse.	none
+He said his voices told him to do it.	none
+Although he didn't win the prize he did get special mention.	none
+Shudderingly, she acknowledged to herself that she dared not face what lay before her.	none
+They had lunch at one.	none
+Calcium carbonate occurs in the allomorphs calcite and aragonite.	none
+The fool got his tie caught in the geartrain.	none
+Whether he praised or cursed me depended on his temper at the time.	none
+It was the worst he had ever done on a test.	none
+Winning is not everything.	none
+Leave it as is.	none
+Come at noon or thereabouts.	none
+He is, after all, our president.	none
+The primary focus of the Mossad is on Arab nations.	none
+Shirt looked none the worse for having been slept in.	none
+They lost the election by a whisker.	none
+The doctrine of sovereign immunity originated with the maxim that the king can do no wrong.	none
+Was well aware of the difficulties ahead.	none
+She grumbles when she feels overworked.	none
+The cub licked the milk from its mother's breast.	none
+Wouldst not play false and yet would wrongly win.	none
+When two nations both resort to nuclear deterrence the consequence could be mutual destruction.	none
+The socialists are further handicapped if they believe that capitalists are not only wicked but also devilishly clever.	sub(if,clause(handicap,pass(present),pos,np(socialist,pl,def,[]),none,[adv(further)]),clause(believe,present,pos,pron(3,pl,A),that(copula(present,pos,np(capitalist,pl,indef,[]),adj([but([adv(not,adv(only,wicked)),adv(also,adv(devilishly,clever))])])))))
+The proposal faces tough sledding.	none
+Efficient housecleaning should proceed one room at a time.	none
+For such a plan to work requires discipline.	none
+He smoothely released the clutch with one foot and stepped on the gas with the other.	none
+The president was concerned about the property across from the White House.	none
+He was in the dark concerning their intentions.	none
+The first scatterings of green.	none
+You can count on me to help you any time.	none
+It's a toss-up whether he will win or lose.	none
+It isn't any better.	copula(present,neg,pron(3,sg,n),np(better,sg,any,[]))
+Some invertebrates can regrow limbs or their tail after they lost it due to an injury.	none
+The hornof an anvil.	none
+The sun went under.	none
+A ten day's leave to visit his mother.	none
+The British have tea breaks.	none
+Screen savers prevent the damage that occurs when the same areas of light and dark are displayed too long.	sub(when,clause(prevent,present,pos,np(saver,pl,indef,[n(screen)]),rel(np(damage,sg,def,[]),clause(occur,present,pos,gap,none))),clause(display,pass(present),pos,of(and([np(light,sg,mass,[]),np(dark,sg,mass,[])]),np(area,pl,def,[same])),none,[adv(too),adv(long)]))
+The irony of Ireland's copying the nation she most hated.	none
+Entropy increases as matter and energy in the universe degrade to an ultimate state of inert uniformity.	none
+If I had the chance I'd do it in a flash.	sub(if,clause(do,conditional,pos,pron(1,sg,A),pron(3,sg,n),[pp(in,np(flash,sg,indef,[]))]),clause(have,past,pos,pron(1,sg,B),np(chance,sg,def,[])))
+Flamingoes walk majestically through the marshes.	none
+Pull the tab to open the can.	none
+Under Roman law addiction was the justification for slavery.	none
+Working along with his father.	none
+A concern with what may have happened anciently.	none
+The girl was frightened by her first petit mal.	none
+Sauce the roast.	none
+Nerve impulses cross a synapse through the action of neurotransmitters.	none
+Belabor the obvious.	none
+Business brisked up.	none
+Even out the surface.	none
+They came like angels out the unknown.	none
+The laborers drift from one town to the next.	none
+Insolated paper may turn yellow and crumble.	none
+The door gave access to a tidily furnished sitting-room where chintz and oak predominated.	none
+It was love at first sight.	none
+Tell me what is bothering you.	none
+Each core has three wires passing through it, providing the means to select and detect the contents of each bit.	none
+It sounds simple, but when you have your own baby it is all so different.	none
+Venous blood as contrasted with arterial blood.	none
+The lecturer shot off a pistol as a demonstration of the startle response.	none
+The principles by which societies cohere.	clause(cohere,present,pos,np_pp(np(principle,pl,def,[]),pp(by,np(society,pl,which,[]))),none)
+Jump from one thing to another.	none
+The great problem for jurisprudence to allow freedom while enforcing order.	none
+It was so funny it was a circus.	none
+He's a doctor in name only.	none
+Every year, hundreds of people jump off the Golden Gate bridge.	clause(bridge,present,pos,np_pp(of(np(jump,sg,mass,[n(people)]),np(hundred,pl,indef,[])),pp(off,name('the Golden Gate'))),none,[adv(every_year)])
+The Alabamas were members of the Creek Confederacy.	none
+She lives here, as it were.	none
+Car theives know how to bypass the ignition interlock.	none
+Sat far away from each other.	none
+All in all, it's not so bad.	none
+The library was a member of the interlibrary loan association.	none
+Their preparation was more than adequate.	none
+Eunuchs guarded the harem.	none
+The smart money said Truman would lose the election.	none
+His attorney argued for the relation back of the amended complaint to the time the initial complaint was filed.	none
+He fell flop on his face.	none
+An Interpol Red Notice is the closest instrument to an international arrest warrant in use today.	none
+He got an A on his composition.	none
+Not much.	none
+He gets by largely on pure spiff.	none
+The planets orbiting nearby are Venus and Mars.	none
+We got married, rather unromantically, in a dingy office in the town hall.	none
+They used to do the threshing by hand but now there are machines to do it.	none
+We've known each other for ages.	none
+He didn't fully understand.	none
+He complained that school was just memorization and regurgitation.	none
+Rioters running amuck and throwing sticks and bottles and stones.	none
+A ship sailing large.	none
+Was dead tired.	none
+He knew the stock was a speculation when he bought it.	none
+A playwright specializing in tragicomic drama.	none
+The set of red hats is the intersection of the set of hats and the set of red things.	none
+He made a backup in case the original was accidentally damaged or erased.	none
+We must guard against the acquisition of unwarranted influence, whether sought or unsought, by the military-industrial complex.	none
+They really believed that the treaty of Versailles was iniquitously injust.	none
+He went from grunt to chairman in six years.	none
+The uvular r.	none
+He hasn't got the sense God gave little green apples.	none
+They debated whether nature or nurture was more important.	none
+They announced a two-for-one split of the common stock.	none
+He tried to make is someway acceptable.	none
+An equally gallant little wife and mother uncomplainingly keeping up the production of tasty and nourishing meals.	none
+If I'd known he was her boyfriend I wouldn't have asked.	none
+She might have succeeded in her ambition, had not circumstances been in her way.	none
+A scarf was tied round her head but the rebellious curl had escaped and hung damply over her left eye.	none
+The heart valve's leakiness.	none
+She had snags in her stockings.	none
+It was the deliberation of his act that was insulting.	none
+Throw a frisbee.	none
+The second baseman made a bobble but still had time to throw the runner out.	none
+Fell behind in his studies.	none
+The office next door.	none
+The ampleness of her servings more than satisfied his hunger.	none
+The Battle of Kerbala is the basis for the Ta'ziyehs that are performed annually.	none
+This poison is a thousand-fold more toxic.	none
+He was never slow to express his dissatisfaction with the service he received.	none
+All this is most prettily done.	none
+A counter may be used to stiffen the material around the heel and to give support to the foot.	none
+The Holy Spirit is the indweller of the church and its members.	none
+Once a nation is embarked on a course of action it becomes extremely difficult for any retraction to take place.	none
+The lake shallowed over time.	none
+Second place was no consolation to him.	copula(past,pos,np(place,sg,mass,[second]),np_pp(np(consolation,sg,no,[]),pp(to,pron(3,sg,m))))
+The preponderance of good over evil.	none
+Years afterward, they would pay the blood-money, driblet by driblet.	none
+Insurance companies are exposed to a moral hazard if the insured party is not honest.	sub(if,copula(present,pos,np(company,pl,indef,[insurance]),adj([ap(exposed,pp(to,np(hazard,sg,indef,[moral])))])),copula(present,neg,np(party,sg,def,[insured]),adj([honest])))
+Stir-fry the vegetables in a wok.	none
+Quite the rage.	none
+In a normal eye the optic axis is the direction in which objects are seen most distinctly.	none
+The CIA chief of station accepted responsibility for his agents' failures of tradecraft.	none
+The terrible Bairava.	none
+The object being control or moderation of economic depressions.	phrase(or([np(control,sg,def,[n(object),n(being)]),of(np(depression,pl,indef,[economic]),np(moderation,sg,mass,[]))]))
+A distastefully explicit report on the Royal couple's marital life.	none
+He was playing perfidiously one side against the other.	none
+The compnay is headquartered in New Jersey.	none
+When he saw that I was angry he hit the panic button.	none
+His challenge of the assumption that Japan is still our enemy.	none
+In all armies there were officers who needed to prove their bravery by single combat.	none
+Concealed snugly in his hideout.	none
+The facts were familiar but it was in the organization of them that he was original.	none
+He lived in the wild.	none
+Liberty--perfect liberty--to think or feel or do just as one pleases.	none
+The acquisition of one company by another.	none
+The Post Office issued a series commemorating famous American entertainers.	none
+Under the Mercury program each flight had one astronaut.	none
+There was a brief period of conciliation but the fighting soon resumed.	none
+Take into account the shallowness at that end of the pool before you dive.	none
+He silenced the whisperings which connected her, untruly and unfairly, with his separation from his wife.	none
+And that isn't all, not by a long sight.	none
+This receptiveness is the key feature in oestral behavior, enabling natural mating to occur.	none
+Only an automaton wouldn't have noticed.	none
+The Doctors of the Church greatly influenced Christian thought down to the late Middle Ages.	none
+Repeaters can be used in computer networks to extend cabling distances.	none
+There will always be a few people who, through macho perversity, gain satisfaction from bullying and terrorism.	none
+He practiced his drumming several hours every day.	none
+Equal temperament is the system commonly used in keyboard instruments.	none
+She resolutely refused to look at him or speak to him.	none
+The cost overrun necessitated an additional allocation of funds in the budget.	none
+Renal calculi can be very painful.	none
+They live upcountry.	none
+Better suited to the job.	none
+The announcement of the election recount caused a lot of noise.	none
+Really, you shouldn't have done it.	none
+Except for the pulmonary artery the arterial blood is rich in oxygen.	none
+He was university material.	none
+He is busy at present writing a new novel.	none
+He took time out to recuperate.	none
+But there is still a twilight zone, the tantalizing occurrences that are probably noise but might possibly be a signal.	none
+Allowed his children considerable latitude in how they spent their money.	none
+A lean, swarthy fellow was peering through the window, grinning impudently.	none
+The stunner was what happened on Saturday.	none
+He was thrown in the brig for missing muster.	none
+The were evicted from the premises.	none
+This store sells only objets d'art.	none
+The company's products were in such demand that they got more orders than their call center could handle.	none
+Ever hoping to strike it rich.	none
+He tumbled flop into the mud.	none
+His mother looked at him dolefully when he told her he had joined the Army.	none
+He craftily arranged to be there when the decision was announced.	none
+A news reporter has to have a good Rolodex.	none
+The flip side of your positive qualities sometimes get out of control.	none
+Falling trees make a sound in the forest even when no one is there to hear them.	none
+The economy has been on a roller coaster all year.	none
+The children promised not to quarrel any more.	none
+It's a good thing that New Year's was a holiday because everyone had a hangover.	sub(because,copula(present,pos,pron(3,sg,n),np_pp(np(thing,sg,indef,[good]),that(copula(past,pos,name('New Year\'s'),np(holiday,sg,indef,[]))))),clause(have,past,pos,qp(every,person),np(hangover,sg,indef,[])))
+The largest drug bust yet.	none
+They debated the policy or impolicy of the proposed legislation.	none
+He used a bill to prune branches off of the tree.	none
+The pitching and tossing was quite exciting.	none
+The dog was taught to fetch and carry.	none
+He was so tired he could hardly stand.	none
+The countries agreed to conduct their bilateral trade in hard currency, replacing previous barter arrangements.	none
+The shipwrecked boat drifted away from the shore.	none
+While we disliked each other, nevertheless we agreed.	none
+Gone was the casually dressed Canadian she had thought a backwoodsman--this man was immaculately tailored.	none
+The next morning they carried out a strafe of enemy airfields.	none
+A commercial attache.	none
+Where others had failed he had gloriously succeeded.	none
+There are horizontal rotors on a helicopter or compressor rotors in a jet engine.	none
+They had a window of less than an hour when an attack would have succeeded.	none
+Effective language learning is a partnership between school, teacher and student.	none
+That style is in favor this season.	none
+The Zionist leader Theodor Herzl.	none
+You will have to work comparably harder.	none
+For magnificence and personal service there is the Queen's hotel.	none
+A Roman nose.	none
+The car salesman threw in the radio, for good measure.	none
+Nitroglycerin is obtained by nitrating glycerol.	none
+He picked up the little girl and plopped her down in his lap.	none
+The car couldn't make it up the rise.	none
+She loosened the half-hoop of diamonds on her left hand third finger and held it out to him playfully.	none
+He feared that mentioning it might reopen the wound.	clause(fear,past,pos,pron(3,sg,m),that(ger(mention,that(clause(reopen,modal(might),pos,pron(3,sg,n),np(wound,sg,def,[]),[])),[])))
+What some people take for rudeness is really straightforwardness.	none
+The arts are in no kind of forwardness in this matter.	copula(present,pos,np(art,pl,def,[]),pp(in,np_pp(of(np(forwardness,sg,mass,[]),np(kind,sg,no,[])),pp(in,np(matter,sg,this,[])))))
+He uses other people's ideas as a springboard for his own.	none
+The range and variety of his work is amazing.	none
+Quarterback is the most important position on the team.	none
+Text and commentary thereon.	none
+Probably was so masted when she set forth.	none
+We export less than we import and have a negative trade balance.	none
+Her performance surpasses that of any other student I know.	none
+Crush an aluminum can.	none
+The voted settled the argument decisively.	none
+She was reading to herself and merely subvocalized.	and([clause(read,prog(past),pos,pron(3,sg,f),none,[pp(to,refl(pron(3,sg,f)))]),clause(subvocalize,past,pos,same,none,[adv(merely)])])
+The British call Z zed and the Scots call it ezed but Americans call it zee.	none
+The coach said the offensive unit did a good job.	none
+Historians can only point out those lines for which evidence is available.	none
+Atheist leanings.	none
+She prepared a three course meal.	none
+Fish usually goes with white wine.	none
+Allegro con brio.	none
+They're just country folk.	none
+The shaking of his fingers as he lit his pipe.	none
+He hoped his claims would have a semblance of authenticity.	none
+The huge desert voids.	none
+The hostage was blindfolded and driven away.	none
+He was Brentford's defensive star in pluckily holding out the determined Reading raids for long periods.	none
+With all that smoke there must be a fire somewhere.	none
+Possible distribution channels are wholesalers or small retailers or retail chains or direct mailers or your own stores.	or([copula(present,pos,np(channel,pl,indef,[possible,n(distribution)]),or([np(wholesaler,pl,indef,[]),np(retailer,pl,indef,[small])])),clause(retail,present,pos,same,or([np(chain,pl,indef,[]),or([np(mailer,pl,indef,[direct]),of(pron(2,A,B),np(store,pl,def,[own]))])]))])
+Leaning sideways.	none
+Get it done anyway you can.	none
+In this race, I managed to outran everybody else.	none
+A rambling argument that lacked any consistency.	phrase(rel(np(argument,sg,indef,[rambling]),clause(lack,past,pos,gap,np(consistency,sg,any,[]))))
+She was a dancer once.	none
+A p-n junction has marked rectifying characteristics.	none
+The car's momentum carried it off the road.	none
+He was deathly pale.	none
+The candidate needs to be externally evaluated.	none
+He said he had the crud and needed a doctor.	none
+There was a ground swell of antiwar sentiment.	none
+He pronounced his R's with a distinct trill.	none
+One trouble after another delayed the job.	none
+Spoon the sauce over the roast.	none
+A political system with no place for the less prominent groups.	phrase(np_pp(np(system,sg,indef,[political]),pp(with,np_pp(np(place,sg,no,[]),pp(for,np(group,pl,def,[adv(less,prominent)]))))))
+Then we embarked on the second stage of our Caribbean cruise.	none
+He wrote several plays but only one was produced on Broadway.	none
+He fell prey to muggers.	none
+A gelatin dessert made in a mold.	none
+Feet sturdily apart.	none
+A task well done.	none
+The harder the conflict the more glorious the triumph.	none
+Psychopharmacologists discovered that amine reuptake is a process that inactivates monoamine neurotransmitters.	none
+The winning score came with less than a minute left to play.	none
+He then so resoundingly denounced his former friend.	none
+A state of undress.	none
+Something going flip-flap in the night.	phrase(rel(qp(some,thing),clause(go_in,gerund,pos,gap,np(night,sg,def,[]),[adv('flip-flap')])))
+Optimization requires processes that are more complex than those needed to merely satisfice.	none
+Practically the first thing I saw when I got off the train.	none
+He was consecutively ill, then well, then ill again.	none
+The stuff of heros.	none
+A double-blind procedure is used to guard against both experimenter bias and placebo effects.	none
+Sensuously delighting in the wine and food.	none
+Glaze the bread with eggwhite.	none
+The bureaucrats explained smugly that the facts provided by their own experts show no cause for concern.	none
+Every man jack.	phrase(np(jack,sg,every,[n(man)]))
+Coordinate his actions with that of his colleagues.	none
+The hope had been there all along.	none
+Grade A milk.	none
+The law gives little protection to whistleblowers who feel the public has a right to know what is going on.	none
+People were rushing about.	none
+He loved the mare and all her mates.	none
+She unscrupulously uses her charm to make men do what she wants.	none
+He spoke calmly to the rioting students.	none
+The bluntness of a Yorkshireman.	none
+If this were known it would be the kiss of death for my political career.	none
+The dentist gave her a local anesthetic prior to the extraction.	none
+The improbability of such rare coincidences.	none
+Consider the following, just as a hypothetical.	none
+He writes extremely musical music, of which the sound is fastidiously calculated and yet agreeably spontaneous and imaginative.	none
+He stayed in London or thereabouts for several weeks.	clause(stay,past,pos,pron(3,sg,m),sc(or([pp(in,name('London')),adv(thereabouts,pp(for,np(week,pl,indef,[several])))])))
+His cheerfulness made everyone feel better.	none
+There is a tension created between narrative time and movie time.	none
+When it rained water would fall from the drip loop before it reached the building.	none
+Sorrow comes to all, and to the young it comes with bittered agony because it takes them unawares.	none
+He took a pee.	none
+The people concerned have a deficit in verbal memory.	none
+He has a Mercedes, too.	none
+The nearest approach to genius.	none
+She stood there ironing.	none
+He didn't get no invite to the party.	none
+Furthest removed from reality.	none
+An al-Qaeda sleeper cell may have used Arizona as its base.	none
+He looked like he had seen a ghost.	none
+A land line can be wire or fiber optics or microwave.	none
+The Cotswolds were once at the forefront of woollen manufacturing in England.	none
+A child had a multiple organ transplant two months ago.	none
+See above.	none
+Talked on and on ad infinitum.	none
+He showed off his new sports car.	none
+Logical quantifiers, adverbs, prepositions, and conjunctions are called syncategoremes.	none
+The house yonder.	none
+A cosmological argument is an argument that the universe demands the admission of an adequate external cause which is God.	none
+One of the elect who have power inside the government.	none
+The outcome of expansion in the sixties and seventies will be an academic hierarchy securely supported by scholastic selection.	none
+Although not the inventor he must be recognized as the perfecter of this technique.	none
+Rather primitively operated foundries.	none
+The river rolls turbulently boiling.	none
+He was above all wishing and desire.	copula(past,pos,pron(3,sg,m),pp(above,and([np(wishing,sg,all,[]),np(desire,sg,mass,[])])))
+The prosm disperses light.	none
+Quarrels and dissensions ensued among the cast, most of whom hurriedly and shamefacedly handed over their parts to understudies.	none
+He extolled her virtues sky-high.	none
+The two spoke in unison.	none
+In careful usage the noun enormity is not used to express the idea of great size.	none
+Hopes that last but a moment.	none
+Without my reading glasses I can hardly see things close up.	none
+The ship arrived at the dock more than a day late.	none
+Make way for.	none
+The British call a tv set a telly.	none
+See below.	none
+They are poles apart.	none
+Painters who are in fact anything but unsophisticated.	none
+His future depended on his passing that test.	none
+Frigid weather the year around.	none
+Her imagination forced images upon her too awful to contemplate.	none
+The orchestra omitted the last twelve bars of the song.	none
+Rounding up vagrants and drunks and other undesirables.	none
+You had to show your ID in order to get in.	none
+A Manichaean conflict between good and evil.	none
+Much was written pro and con.	none
+The countryside rolled greenly down into the valley.	none
+He said so in one of his more offensively intellectually arrogant sentences.	none
+He did not even try to confirm his preconceptions.	none
+They had to treat with the King.	none
+If I didn't have bad luck I wouldn't have any luck at all.	sub(if,clause(have,conditional,neg,pron(1,sg,A),np(luck,sg,any,[]),[adv(at_all)]),clause(have,past,neg,pron(1,sg,B),np(luck,sg,mass,[bad])))
+A regular right-down bad 'un.	none
+Lonely creeks are opal in the dawn, sword-blue in the sun, greyly silver under misty moons.	none
+She was now of school age.	none
+A bipara is a woman who has given birth to two children.	none
+The signifier is linked to the signified.	none
+During the Great Depression going-out-of-business sales were very common.	none
+The valley is no stranger to bloodshed and murder.	copula(present,pos,np(valley,sg,def,[]),np_pp(np(stranger,sg,no,[]),pp(to,and([np(bloodshed,sg,mass,[]),np(murder,sg,mass,[])]))))
+Many marine fishes inhabit the mid-waters.	none
+He stated his opinion flat-out.	none
+The population of this town increased sixfold when gold was found in the surrounding hills.	none
+Beta software is usually available only to particular users who will test it.	none
+The soldiers GIed the barracks.	none
+Seagrass provides a protective environment in which young fish can develop.	clause(provide,present,pos,np(seagrass,sg,mass,[]),np(environment,sg,indef,[protective]),[pp(in,rel(np(young,sg,which,[]),clause(develop,modal(can),pos,np(fish,pl,indef,[]),gap)))])
+They never did achieve a final resolution of their differences.	none
+You have to look both ways crossing a two-way street.	none
+The majority of his customers prefer it.	none
+A dizzying pace.	none
+The English judiciary wear their traditional horsehair wigs.	none
+He smiled boyishly at his fiancee.	none
+He was surprised to discover that green cards are no longer green.	clause(surprise,pass(past),pos,pron(3,sg,m),none,[inf(discover,that(copula(present,pos,np(card,pl,indef,[green]),adj([adv(no_longer,green)]))))])
+Loves Bach, particularly his partitas.	none
+This computer can perform a million flops per second.	none
+He wanted to hear all about my flying visit to his old stamping grounds.	none
+Heavy metal guitar players use vacuum tube amplifiers to produce extreme distortion.	none
+If you have any proof for what you say, now is the time to produce it.	none
+Narrow-mindedly, the authorities closed down the cafe where teenagers used to hang out.	none
+He stuck his head out the window.	none
+The planning was more fun than the trip itself.	none
+Access time is the sum of seek time and rotational latency and command processing overhead.	none
+A woman does not take the gout unless her menses be stopped.	none
+The frame enhances but is not itself the subject of attention.	none
+Wandering about with no place to go.	none
+So great was his harassment that he wanted to destroy his tormentors.	none
+Bombs are a terrorist's calling cards.	none
+This paper trail consisted mainly of electronically stored information.	none
+The employers, initially taken by surprise at the pace of developments, regained their second wind.	none
+His sister would have looked beautiful in that dress, he thought wistfully, just like an angel.	none
+The club issues a list of members, both the actives and the retirees.	none
+The Azores are strategically located on transatlantic air and shipping routes.	none
+The body is spindle-shaped and only slightly compressed laterally.	none
+Food producers use hydrogenation to keep fat from becoming rancid.	none
+He acted as a backstop in case anything went wrong.	clause(act,past,pos,pron(3,sg,m),none,[pp(as,np(backstop,sg,indef,[])),pp(in,rel(np(case,sg,mass,[]),clause(go,past,pos,qp(any,thing),gap))),adv(wrong)])
+The students had to research the history of the Second World War for their history project.	none
+It wasn't much, but don't look a gift horse in the mouth.	none
+Doubling with a computer took no time at all.	none
+They think a meteor cause the extinction of the dinosaurs.	none
+Concurrently with the conference an exhibition of things associated with Rutherford was held.	none
+Al-Gama'a al-Islamiyya uses force to push Egyptian society toward Islamic rule.	none
+Since no combination of nerves serve this area a glove anesthesia is clearly psychogenic in origin.	none
+Shore and buttress an old building.	none
+So far every road that we've been down has turned out to be a blind alley.	none
+Deep-freeze the food.	none
+The rate of change was faster than expected.	none
+The second baseman sharpened his spikes before every game.	none
+He is fitted with an identically similar one.	none
+We meet about once a month.	none
+Chordal rather than contrapuntal music.	phrase(np(music,sg,mass,[rather([chordal,contrapuntal])]))
+It is all patently nonsense.	none
+The victor's grace in treating the vanquished.	none
+She was yakking away about her grandchildren.	none
+The population seemed to be well fed and clothed.	none
+Shaped concavely.	none
+He expected his contribution to be repaid with interest.	none
+Properly speaking, they are not husband and wife.	none
+His bluff succeeded in getting him accepted.	none
+A joint venture between the film companies to produce TV shows.	none
+The caput humeri is the head of the humerus which fits into a cavity in the scapula.	none
+Plunged straightway to the rocks below.	none
+Wrench oneself free from somebody's grip.	none
+It didn't happen until afterward.	none
+His Roman bearing in adversity.	none
+Rural people show more devotion and unselfishness than do their urban cousins.	none
+Since pregnancy cannot happen if sperm are kept out of the vagina, outercourse is one method of birth control.	none
+True up the cylinder of an engine.	none
+Quite a film.	none
+He built himself a cabin in a hollow high up in the Appalachians.	none
+We could see the original painting underneath.	none
+All joking aside, I think you're crazy.	none
+He had no clear picture of himself or his world.	none
+Her manner assumed a dispassion and dryness very unlike her usual tone.	none
+He was romancing the old bag for her money.	none
+He is plain stubborn.	none
+The Russians called their astronauts cosmonauts.	none
+Upon your decease the capital will pass to your grandchildren.	none
+A nickel deck of heroin.	none
+He has compiled a record second to none in its wretchedness.	none
+Irrigation often produces bumper crops from apparently desert land.	none
+His stock was so high he could have been elected mayor.	none
+Told her friend privily that she was planning to be married.	none
+The insect larva pupate.	none
+He took up the slack.	none
+This will put the patient under.	none
+Curare acts by blocking cholinergic transmission at the myoneural junction.	none
+Careful tinning of the ends of wires results in a better joint when you solder them.	none
+A dead drop avoids the need for an intelligence officer and a spy to be present at the same time.	none
+It was one of the best numbers he ever did.	none
+Some people have little power to do good, and have likewise little strength to resist evil.	none
+The assignment was to make a construction that could be used in proving the Pythagorean theorem.	none
+He found it in the Sears catalog.	none
+Do right by him.	none
+Public opinion turned when it was revealed that the president had an affair with a White House intern.	none
+Let it be.	none
+He wants a bicycle so bad he can taste it.	none
+In a relational database the data are organized as a number of differently sized tables.	none
+Sit here as quiet as you can.	none
+He was up two breaks in the second set.	none
+A volcanic cone is a conical mountain or hill built up of material from volcanic eruptions.	none
+Pan-roast that meat.	none
+The human genome contains approximately three billion chemical base pairs.	none
+Be taken drunk.	none
+As theories go, that's a dead duck.	sub(as,copula(present,pos,qp(that,thing),np(duck,sg,indef,[dead])),clause(go,present,pos,np(theory,pl,indef,[]),none))
+The best doctors would stay resentfully out of the national service, refusing to become the minions of a Minister.	none
+During the war they turned the bowling alleys into rifle ranges.	none
+Throwing a ball underarm.	none
+Her dog likes to tree squirrels.	none
+The hum of distant traffic.	none
+Run a new program on the Mac.	none
+Ganoid fishes swarmed during the earlier geological periods.	none
+First came lightning, then thunder.	none
+The gravity gradient of the moon causes the ocean tides on Earth.	none
+He obstinates himself against all rational arguments.	none
+The Buddha is considered an avatar of the god Vishnu.	none
+He wanted to feel a part of something bigger than himself.	none
+He knew his own faults much better than she did.	none
+Sent the children away to boarding school.	none
+She wept thinking she had been left behind.	none
+The accordance to Canada of rights of access.	none
+New entrants to the country must go though immigration procedures.	none
+In the bar, a youngish, sharp-eyed man was staring moodily into a gin and tonic.	none
+The war left him immeasurably fearful of what man can do to man.	none
+Judge held that the defendant was innocent.	none
+People come and go, but the population of this town has remained approximately constant for the past decade.	none
+Shingling is a craft very different from carpentry.	none
+It signalled the ushering in of a new era.	none
+Hydriodic acid is a strong acid.	none
+After so many suicide bombings the Israelis have to resist developing a bunker mentality.	none
+Wavelength and frequency are, of course, related reciprocally.	none
+In an instant all the deadness and withdrawal were wiped away.	none
+Give thought to.	none
+Time for rest and refreshment by the pool.	none
+All the suits care about is the bottom line.	none
+He missed the brass ring at the Miami convention.	none
+He was sorry he had to sever his ties with other members of the team.	none
+In most people the speech center is in the left hemisphere.	none
+People are needed who have experience in cookery.	none
+The students turned out en masse.	none
+Misfortunes come fast and thick.	none
+Lie dormant.	none
+The disturbing thing about the Minister's behavior is that far from being artificial, it too often rings frighteningly true.	none
+He started a school for the retarded.	none
+Consider the advantages along with the disadvantages.	none
+Went the furthest of all the children in her education.	none
+The machinery of command labored and brought forth an order.	none
+The tree was bent almost double by the gust.	none
+You could see the tumor in the CAT scan.	none
+It was all done in play.	none
+Reports began to dribble in.	none
+Bin Laden issued three fatwahs calling upon Muslims to take up arms against the United States.	none
+Bees hive honey and pollen.	none
+A crawl was all that the injured man could manage.	none
+Negative identification can only be accomplished through biometric identification.	none
+The Dow Jones Industrial Average is the most widely cited indicator of how the stock market is doing.	none
+No one took it amiss when she spoke frankly.	none
+Carcinoma in situ.	none
+The radioactivity was being swept upwards by the air current and out into the atmosphere.	none
+We must exploit the resources we are given wisely.	none
+Any line joining two points on a plane lies wholly on that plane.	none
+Members of the fringe believe we should be armed with guns at all times.	clause(believe,present,pos,of(np(fringe,sg,def,[]),np(member,pl,indef,[])),that(copula(modal(should),pos,pron(1,pl,A),adj([ap(armed,pp(with,np_pp(np(gun,pl,indef,[]),pp(at,np(time,pl,all,[])))))]))))
+Sticks leaning against the wall endways.	none
+You have four downs to gain ten yards.	none
+He had his picture taken with a standee of the president.	clause(have,past,pos,pron(3,sg,m),of(pron(3,sg,m),np(picture,sg,def,[ap(taken,pp(with,of(np(president,sg,def,[]),np(standee,sg,indef,[]))))])))
+Reaching the crest was a real clamber.	none
+A personality inventory is a direct test of personality, as contrasted with a projective test.	none
+It was luridly described in the book as the place where mystics took refuge.	none
+A person's appropriation of property belonging to another is dishonest.	none
+The alae of a maple seed.	none
+Look here, junior, it's none of your business.	none
+Prohibition of unrestricted intercorporate stockholding.	none
+It's a long haul from New York to Los Angeles.	none
+The object of life is to satisfy as many appetencies as possible.	none
+A body will continue in a state of rest until acted upon.	none
+Hopefully the weather will be fine on Sunday.	none
+The child is said to be innately disposed to learn language.	none
+When she came back Sophie and Esther were sitting dejectedly in the kitchen.	sub(when,clause(sit,prog(past),pos,and([name('Sophie'),name('Esther')]),none,[adv(dejectedly),pp(in,np(kitchen,sg,def,[]))]),clause(come,past,pos,pron(3,sg,f),none,[adv(back)]))
+His perseveration continued to the point where it was no longer appropriate.	none
+The heading seemed to have little to do with the text.	none
+Having said her say Peggy manfully shouldered her burden and prepared to break up yet another home.	none
+The leaves were tinged red in November.	none
+Notably in the social sciences, the professors teach too much.	none
+Taxable males as revealed by the nominal rolls.	none
+Having arrived unannounced we had to take potluck.	none
+It was a mere glance, but the eye contact was enough to tell her that he was desperate to leave.	none
+He's smart but he's no Einstein.	none
+That boy is powerful big now.	none
+Quite the opposite.	none
+The coastline of Chile and Argentina and Brazil forms two legs of a triangle.	none
+Until then, front line troops will be supplied by airdrop.	none
+Economically the country is worse off.	none
+Parting is such sweet sorrow.	copula(present,pos,ger(part,none,[]),such(np(sorrow,sg,mass,[sweet])))
+Without competition there would be no market.	none
+Given my druthers, I'd eat cake.	none
+After all, she is your boss, so invite her.	none
+The mental strain of staying alert hour after hour was too much for him.	none
+The prostitute had a record a mile long.	none
+The plane turned away from the sea and moved back over land.	none
+He was hardly more than sixteen years old.	none
+The drag up the hill exhausted him.	none
+This painting was nothing more but an unexcitingly grey canvas with a few red speckles.	none
+The third baseman made some remarkable stops.	none
+If a pin or password is lost or forgotten it can be changed and reissued but a biometric identification cannot.	none
+She seems to avoid much in the way of recognition or acknowledgement of feminist work prior to her own.	none
+If that happens it will be at some distance in the future.	sub(if,copula(future,pos,pron(3,sg,n),pp(at,np_pp(np(distance,sg,some,[]),pp(in,np(future,sg,def,[]))))),clause(happen,present,pos,qp(that,thing),none))
+We quaffed a bumper of ale.	none
+Ribonucleic acid is the genetic material of some viruses.	none
+After an hour of waiting I was at the boiling point.	none
+In the South a snipe hunt is practically a rite of passage.	none
+The Germans were desperately trying to contain the Anzio beachhead.	clause(try,prog(past),pos,np(german,pl,def,[]),inf(contain,np(beachhead,sg,def,[n('Anzio')])),[adv(desperately)])
+A promotion long overdue.	none
+An estimate of what it would cost.	none
+Rather than disappoint the children, he did two quick tricks before he left.	none
+A smartly managed business.	none
+After he discovered he had AIDS he drew up a living will.	none
+Baseball rightfully is the nation's pastime.	none
+The Magi came from afar.	none
+This building is ugly, but architecturally interesting.	none
+An X-linked mutation.	none
+Another schism like that and they will wind up in bankruptcy.	none
+There were distinguishing disfigurements on the suspect's back.	none
+They said nothing of great interest.	none
+Top fermentation uses a yeast that ferments at higher temperatures than that used for bottom fermentation.	none
+He predicted that although it is of small account now it will rapidly increase in importance.	none
+Big business is growing so powerful it is difficult to regulate it effectively.	none
+Does her shopping at the mall rather than down town.	none
+Quail are hunted either afoot or on horseback.	none
+His Utopia is not as chimeric commonwealth but a practical improvement on what already exists.	none
+The other side of the hill is right smart steeper than the side we are on.	none
+Applicants may qualify to take the New York bar examination by graduating from an approved law school.	none
+Thanks to that quack I am a human wreck.	none
+This proverbially bitter plant, wormwood.	none
+Even a schoolboy's jape is supposed to have some ascertainable point.	none
+We can't do it unless we establish some system around here.	none
+Taken individually, the rooms were, in fact, square.	none
+Thou shalt not make unto thee any graven image.	none
+He was administered the drug orally.	none
+All his exes live in Texas.	none
+He's got plenty of brains but no common sense.	none
+He complained about the length of time required.	none
+There was a grain of truth in what he said.	none
+An inspired performance of Mozart's C minor concerto.	none
+Adenomatous polyps are visible protrusions that can develop on the mucosal surface of the colon or rectum.	none
+There's enough for two servings each.	none
+Sonar is an acronym for sound navigation ranging.	none
+We are safely out of there.	none
+Be sure to give my respects to the dean.	none
+The subtraction of three from four leaves one.	none
+His proposal was nothing but a house of cards.	none
+There no other alternative.	none
+At first blush the idea possesses considerable intuitive appeal but on closer examination it fails.	none
+The clock is almost an hour slow.	none
+Worked like hell to get the job done.	none
+Mixing dope and alcohol creates a witches' brew.	none
+A problem and the solution thereof.	none
+No one knows how large the black economy really is.	none
+Repeated hitting raised a large bruise.	none
+The shot buzzed past his ear.	none
+With the cross of Jesus marching on before.	none
+He got a quick rush from injecting heroin.	none
+Coffee production last year broke all previous records.	none
+Distributing food and clothing to the flood victims was an act of mercy.	none
+It may rain in which case the picnic will be canceled.	none
+There were indications that it was time to leave.	none
+We could see the ship afar off.	none
+Some say the Tule tree is the world's largest single biomass.	none
+Let faith be your cynosure to walk by.	none
+We were friends from then on.	none
+Slip into something comfortable.	clause(slip,imperative,pos,pron(2,sg,A),none,[pp(into,rel(qp(some,thing),copula(present,pos,gap,adj([comfortable]))))])
+The captain looked astern to see what the fuss was about.	none
+The Russians had to pull off a Dunkirk to get out of there.	none
+The cheap wine had no body, no mellowness.	none
+Several line in the report were blanked out.	none
+The filing cards were organized by cards having indexed tabs.	none
+She spoke with authority.	none
+He felt a compulsion to babble on about the accident.	none
+The blue wall cracked when some officers refused to take part in the cover-up.	sub(when,clause(crack,past,pos,np(wall,sg,def,[blue]),none),clause(refuse,past,pos,np(officer,pl,some,[]),inf(take,none,[adv(part),pp(in,np('cover-up',sg,def,[]))])))
+Imprudently, he downed tools and ran home to make his wife happy.	none
+Go left first, then right.	none
+We was innocent of stratagems and polity.	none
+He could equally well be trying to deceive us.	none
+Not openly liberal but that is the trend of the book.	none
+The automobile reduced the demand for buggywhips.	none
+A common remedy is uncommonly difficult to find.	none
+You do not have to be a rocket scientist to figure that out.	clause(have,present,neg,pron(2,sg,A),inf(be,np_pp(np(scientist,sg,indef,[n(rocket)]),inf(figure_out,qp(that,thing)))))
+All the random mingling and idle talk made him hate literary parties.	none
+You can wet the bed till kingdom come, for all I care.	none
+Always a step behind.	none
+The flight was delayed due to trouble with the airplane.	none
+His delight to see her was obvious to all.	none
+See under for further discussion.	none
+It's expensive all right.	none
+It was a small economy to walk to work every day.	copula(past,pos,pron(3,sg,n),np_pp(np(economy,sg,indef,[small]),inf(walk,none,[pp(to,np(work,sg,mass,[])),time(np(day,sg,every,[]))])))
+The boss hoped the plan would succeed but he wasn't willing to do the heavy lifting.	none
+To steal is to act badly.	none
+He walked heavily up the three flights to his room.	none
+The tactically useful province is still firmly in the rebels' hands.	none
+The bump threw him off the bicycle.	none
+The plain manner of its style all the more tellingly points up the horror of the case.	none
+You'd have to go to the back of beyond to find one of those.	none
+He had stupidly bought a one way ticket.	none
+All of the planets rotate the sun in approximately the same ecliptic.	none
+Engraved the trophy cupt with the winner's.	none
+It was a miracle that he survived the drop from that height.	copula(past,pos,pron(3,sg,n),np_pp(np(miracle,sg,indef,[]),that(clause(survive,past,pos,pron(3,sg,m),np(drop,sg,def,[]),[pp(from,np(height,sg,that,[]))]))))
+Let's not discuss it further.	none
+Deep in her breast lives the silent wound.	none
+Some biologists doubt that there are important genetic differences between races of human beings.	clause(doubt,present,pos,np(biologist,pl,some,[]),that(exist(present,pos,np_pp(np(difference,pl,indef,[important,genetic]),pp(between,of(np(being,pl,indef,[human]),np(race,pl,indef,[])))))))
+For recreation he wrote poetry and solved crossword puzzles.	and([clause(write,past,pos,pron(3,sg,m),np(poetry,sg,mass,[]),[pp(for,np(recreation,sg,mass,[]))]),clause(solve,past,pos,same,rel(np(crossword,sg,mass,[]),clause(puzzle,present,pos,same,gap)))])
+Water is the element of fishes.	none
+Implicational language universals.	none
+Thanks to hard work it was a great success.	none
+She needed the pickup that coffee always gave her.	none
+There is a constant hum of military preparation.	none
+He is six feet tall.	none
+Its luminosity is measured relative to that of our sun.	none
+All veins except the pulmonary vein carry unaerated blood.	clause(carry,present,pos,np_pp(np(vein,pl,all,[]),pp(except,np(vein,sg,def,[pulmonary]))),np(blood,sg,mass,[unaerated]))
+In behalf of.	none
+No vote was taken, but after each discussion the chair summed up the sense of the meeting.	none
+Was appointed provisionally.	clause(appoint,pass(past),pos,pron(3,sg,zero),none,[adv(provisionally)])
+Partition a room off.	none
+Ears open to catch every sound.	clause(open,present,pos,np(ear,pl,indef,[]),none,[inf(catch,np(sound,sg,every,[]))])
+Even as he lay dying they argued over his estate.	none
+There were more than a thousand words of text.	exist(past,pos,more_than(of(np(text,sg,mass,[]),np(word,pl,a_thousand,[]))))
+She is no more.	none
+She tried ineffectually to light the primus, and Thomas came to help her.	none
+Think good thoughts.	none
+This thing has got to end.	none
+People who seem stand-offish are in reality often simply nervous.	none
+We tried to collect the money he owed us.	none
+Business is good today.	none
+Instead of the war ending quickly, it became bogged down in trench warfare.	none
+What is the origin of the outwardness of our sensations of sound, smell, or taste.	none
+His importunity left me no alternative but to agree.	none
+Gently pattering rain.	none
+They were multiply checked for errors.	none
+My spies tell me that you had a good time last night.	none
+Someone sedated with scopolamine has difficulty lying.	none
+Demands for some form of separatism on grounds of religion have been perceived as a threat to mainstream education.	none
+They measured the fluvial fulvic acid.	none
+Not many.	none
+You haven't got the heart for baseball.	none
+She can't boil potatoes, let alone cook a meal.	none
+He gave the ball a shy to the first baseman.	none
+The work is moving along.	none
+There came ten thousand horsemen and as many fully-armed foot.	none
+Whatever the flavor or color of your local paper, do remember that these are read avidly for local information.	none
+His first job was a crash course in survival and in learning how to get along with people.	none
+Worked hard and so did she.	none
+String up these songs and you'll have a musical.	none
+He sat in someone else's place.	none
+An end-of-the year crunch.	none
+You don't have the stuff to be a United States Marine.	none
+They spend hours and hours just playing the slots.	none
+The exercise of their volition we construe as revolt.	none
+He went ahead disobediently and did what his supervisor had warned him not to do.	none
+Predicting his success was a slam dunk.	none
+Put something by for her old age.	none
+She talked and he dozed and my mind went on autopilot.	none
+The batter flied out to left.	none
+The electric range had one large burner and three smaller one.	none
+Wanton one's money away.	none
+The spelling was first affected, but latterly the meaning also.	none
+They had to wait a generation for that prejudice to fade.	none
+Ordering goods and enclosing payment therefor.	none
+You lucky dog.	none
+Any derogation of the common law is to be strictly construed.	none
+A theory that was simply added on by some anonymous tagger.	phrase(rel(np(theory,sg,indef,[]),clause(add_on,pass(past),pos,gap,none,[adv(simply),pp(by,np(tagger,sg,some,[anonymous]))])))
+There cannot be a directed verdict of guilty in a criminal trial.	none
+After the expose he had to take it on the lam.	none
+Scattered here and yon.	none
+The expectation was spread both by word and by implication.	none
+Left a large family behind.	none
+Established a unitary distance on which to base subsequent calculations.	none
+If the effort brings no compensating gain it is a waste.	sub(if,copula(present,pos,pron(3,sg,n),np(waste,sg,indef,[])),clause(bring,present,pos,np(effort,sg,def,[]),np(gain,sg,no,[n(compensating)])))
+Got soaked through in the rain.	none
+Relativistic increase in mass.	none
+Quarks have not been observed directly but theoretical predictions based on their existence have been confirmed experimentally.	but([clause(observe,pass(perfect),neg,np(quark,pl,indef,[]),none,[adv(directly)]),clause(confirm,pass(perfect),pos,rel(np(prediction,pl,indef,[theoretical]),clause(base,past,pos,same,gap,[pp(on,of(pron(3,pl,A),np(existence,sg,def,[])))])),none,[adv(experimentally)])])
+He is known the world over.	none
+He spoke as if he thought his claims were immune to contradiction.	none
+Synonyms can be interchanged without a changing the context's meaning.	none
+The child worked at the multiplication table until she had it down cold.	none
+When the finish is too thin it is difficult to apply evenly.	none
+She is all too ready to accept the job.	none
+The bill was payable bimonthly.	none
+The much imitated arch and column compositions known as the Palladian motif.	none
+No-one had ever thought of such a clever piece of software.	none
+It was hell on earth.	none
+He has a genius for interior decorating.	none
+Play it safe.	none
+The streets are restfully sunny and still for the town is at mass.	none
+Each flavor of quarks comes in three colors.	clause(come,present,pos,of(np(quark,pl,indef,[]),np(flavor,sg,each,[])),none,[pp(in,np(color,pl,three,[]))])
+Nothing came of his grandiose plans.	none
+The president didn't have time to be a model so the artist worked from photos.	none
+The lighthouse, flashing feebly against the sleet-blurred, rocky backdrop of the coast of north west Norway.	none
+Inside, the car is a mess.	none
+Physicists study both the nature of matter and the forces which govern it.	none
+It is not safe to look directly at the sun with the naked eye.	none
+Weeds grew rampantly around here.	none
+While there's life there's hope.	sub(while,exist(present,pos,np(hope,sg,mass,[])),exist(present,pos,np(life,sg,mass,[])))
+The way they buried him so hurriedly was disgraceful.	none
+The discoverer of argon, Sir William Ramsay, looked disappointingly ordinary.	none
+After he saw the latest development he changed his mind and became a supporter.	none
+The auditor did not attend the stocktake or check the valuations.	none
+The stress was more on accuracy than on speed.	none
+The insult passed as if unnoticed.	none
+Drive home a point or an argument.	none
+In just about a minute.	none
+Agnosticism holds that you can neither prove nor disprove God's existence.	none
+Birds were singing and the child sang as sweetly.	none
+The cold castle walls were covered with hangings.	none
+He put on quite an act for her benefit.	none
+His effort was testimony to his devotion.	none
+The federal government replaced the powerfully pro-settler Sir Godfrey Huggins with the even tougher and more determined ex-trade unionist.	none
+His wife, always palely appealing.	none
+An artists' colony.	none
+An enervation of mind greater than any fatigue.	none
+The rest are for all practical purposes useless.	none
+How it got out is a mystery.	none
+The purpose was to promote homes, clubs, visiting, and other services.	none
+He took a course in Russian lit.	none
+They got a subpoena to examine our books.	none
+The law seems to give more protection to the mugger than to the muggee.	none
+With the throttle wide open.	none
+A heavily constructed car.	none
+The fireplace was so large you could walk inside it.	none
+We must keep our disappointment under.	none
+Almost an inspiration which gives to all work that finish which is almost art.	none
+That new Broadway show is a real smasher.	none
+You will stop all bloom if you let the flowers go to seed.	sub(if,clause(stop,future,pos,pron(2,sg,A),np(bloom,sg,all,[])),clause(let,present,pos,pron(2,sg,B),clause(go,infinitive,pos,np(flower,pl,def,[]),none,[pp(to,np(seed,sg,mass,[]))])))
+There were so many callers that he finally disconnected the telephone.	none
+Take off your shirt--it's very hot in here.	none
+It contains approximately a third of the minimum daily requirement.	none
+The doctrine of the procession of the Holy Spirit from the Father and the Son.	none
+A movie is a series of images projected so rapidly that the eye integrates them.	none
+The huge dog bore down on them with bared fangs and barking murderously.	none
+Located inaccessibly on the top of a mountain.	none
+Dole out some money.	none
+Human males normally have one X chromosome and one Y chromosome.	none
+The artists and repertoire department of a recording label is responsible for finding new talent.	none
+In a world where financial probity may not be widespread.	none
+You would be a dingbat even to try it.	none
+He had to undergo one humiliation after another.	none
+Juice up a party.	none
+Language tapes and videocassettes and other audiovisuals.	none
+Public opinion to the contrary he is not guilty.	none
+Unlawful to carry hunting rifles afield until the season opens.	none
+He looks nothing like his father.	none
+Made fun of her being so social and high-toned.	none
+The subject matter is sexual activity of any overt kind, which is depicted as inherently desirable and exciting.	none
+This is the best so far.	none
+They had the big top up in less than an hour.	none
+The prisoner's ankles were so chained together that they could only march in lockstep.	none
+The story was passed down from father to son.	none
+Mum's the word.	none
+Although he was looking at the other girl, he did so dispassionately.	none
+These two are inseparably linked.	none
+You are biasing my choice by telling me yours.	none
+For a thousand years the Roman Catholic Church was the principal church of Christendom.	none
+To his rue, the error cost him the game.	none
+Muscles can hypertrophy when people take steroids.	none
+Brazen it out.	none
+Damage to ganglion cells in the retina may play a role in the development of glaucoma.	none
+He has virtually no understanding of social cause and effect.	none
+It was a mercy we got out alive.	none
+You may actually be doing the right thing by walking out.	none
+Not out of the ordinary.	none
+For them demons were as much a part of reality as trees were.	none
+Declined even to consider the idea.	none
+He told the painter that he wanted a yellow base with just a hint of green.	none
+In common law any degree of contributory negligence would bar the plaintiff from collecting damages.	clause(damage,present,pos,np_pp(np(plaintiff,sg,def,[]),pp(from,np(collecting,sg,mass,[]))),none,[pp(in,rel(np(law,sg,mass,[common]),clause(bar,conditional,pos,of(np(negligence,sg,mass,[contributory]),np(degree,sg,any,[])),gap)))])
+Born two years apart.	none
+Four minus three equals one.	none
+The long repression of Christian sects.	none
+When you add in all the computer accessories you are going to need the computer gets pretty expensive.	none
+These days it is not unusual.	none
+My intention changed once I saw her.	none
+A President is elected every four years.	none
+The doctors had to suction the water from the patient's lungs.	none
+The con artist replaced the original with a fake Rembrandt.	none
+The person most nearly concerned.	none
+Frankly, my dear, I don't give a damn.	none
+Up to Canada for a vacation.	none
+The person who posted an inflammatory message got flamed.	none
+Uncouthly, he told stories that made everybody at the table wince.	none
+Glycerinated gelatin is used as a base for many ointments.	none
+They published a collection of Elizabethan bawdy.	none
+Get someone mad.	clause(get,imperative,pos,pron(2,sg,A),rel(qp(some,person),copula(present,pos,gap,adj([mad]))))
+There was an addition to property taxes this year.	none
+Due to the rockiness of the land it was quickly dry even after a heavy rain.	none
+He stood foursquare for religious liberty and toleration.	none
+For that matter I don't care either.	none
+My hyacinths and orchids are spiking now.	none
+He played a shtik Beethoven.	none
+She tends to make a big production out of nothing.	clause(tend,present,pos,pron(3,sg,f),inf(make,np(production,sg,indef,[big]),[pp(out_of,qp(no,thing))]))
+He showed batters nothing but smoke.	none
+Lard was also used, though its congener, butter, was more frequently employed.	none
+He tumped over his beer.	none
+Black smoke coiling up into the sky.	none
+It takes time to learn the setup around here.	none
+Their devotion to each other was beautiful.	copula(past,pos,np_pp(of(pron(3,pl,A),np(devotion,sg,def,[])),pp(to,recip(each_other))),adj([beautiful]))
+Transubstantiate one element into another.	none
+The buzz of a bumble bee.	none
+The Union action of emancipating Southern slaves.	none
+The company had to transition the old practices to modern technology.	none
+Be careful crossing the street.	none
+There is little or no promise that he will recover.	none
+The east coast benefits from a Bermuda high.	none
+Stand by to repel boarders.	none
+He told me that time heals all wounds but that was cold comfort to me.	none
+Workers in AI hope to imitate or duplicate intelligence in computers and robots.	or([clause(hope,present,pos,np_pp(np(worker,pl,indef,[]),pp(in,name('AI'))),inf(imitate,none)),clause(duplicate,present,pos,same,np(intelligence,sg,mass,[]),[pp(in,and([np(computer,pl,indef,[]),np(robot,pl,indef,[])]))])])
+He said he was looking for the way out.	none
+Friendlies came to their rescue.	none
+Make love, not war.	none
+It is easier to make the repairs in the daytime.	none
+Milch goats, milch camels.	none
+Woman is the glory of creation.	none
+Fundamentals include a company's growth, revenues, earnings, management, and capital structure.	none
+Her love of music remains her one saving grace.	none
+The liquid in this can lubricates well.	none
+The flat petals of a pea blossom are alae.	none
+Enough is as good as a feast.	none
+She wanted neither favor nor despite.	none
+A Utopian novel.	none
+At that juncture he had no idea what to do.	none
+One of his cardinal convictions was that Britain was not run as a democracy but as an oligarchy.	none
+He's much more interested in the getting than in the giving.	none
+Hold all calls to the President's office while he is in a meeting.	none
+They moved to somewhere in Spain.	none
+There was a danger he would do the wrong thing.	none
+He claimed that the interception of one missile by another would be impossible.	none
+The bombing was a wake-up call to strengthen domestic security.	none
+Drag this icon to the lower right hand corner of the screen.	none
+He has the one but will need a two and three to go with it.	none
+Purse ones's lips.	none
+He gave it a good looking at.	none
+He told the doctor that he had been taking his prescription regularly.	none
+The widow leapt into the funeral pyre.	none
+He fought on, broken-bladed but unbowed.	none
+He had to rely less on reason than on rousing their emotions.	none
+We must not let our civil liberties be subverted by the current crisis.	none
+A component or constituent element of a system.	phrase(or([np(component,sg,indef,[]),of(np(system,sg,indef,[]),np(element,sg,mass,[constituent]))]))
+It imitates at many removes a Shakespearean tragedy.	none
+He withdrew to his sanctum sanctorum, where the children could never go.	none
+The Englishman said he had a good bathe.	none
+He doesn't have a home to go to.	none
+An idea is not a unit that can be moved from one brain to another.	none
+Even in the pulpit there are moments when mildness of manner is not enough.	none
+In addition to accounting and auditing, CPAs also prepare tax returns for individuals and corporations.	none
+He got the polarity of the battery reversed.	none
+It was not dull grey as distance had suggested, but a mottle of khaki and black and olive-green.	none
+There was a wedding in the offing.	none
+Yet here he was with an upper class dingbat who just happened to be married to his sister.	none
+Sumo wrestlers are large heavy men.	none
+She has been suffering from petit mal since childhood.	none
+A public force is necessary to give security to the rights of citizens.	none
+An habitue of the racetrack.	none
+The election of Makarios III to archbishop gave him the status of the ethnarch of Cyprus.	none
+The Uzi is used throughout the world as a police and special forces firearm.	none
+Profit is the be-all and end-all of business.	none
+When Adonis died Zeus decreed that he should spend winters in the underworld with Persephone and spend summers with Aphrodite.	none
+The sight of flowers every morning was my morale builder.	none
+He nearly blew us to kingdom come.	none
+An important requirement is suitability for long trips.	none
+The candidate sent out three large mailings.	none
+He had his flaws, but he was great nonetheless.	none
+He used a wad of cotton to wipe the counter.	none
+The dancers toes pointed outward.	none
+The car did not have proper restraints fitted.	none
+She coops herself up in the library all day.	none
+The scenario is France during the Reign of Terror.	none
+Beyond compare.	none
+Violence is the rule not the exception.	none
+It takes several years before a magazine starts to break even or make money.	none
+Don't give me any of your sass.	clause(give,imperative,neg,pron(2,sg,A),io(pron(1,sg,B),part(any,of(pron(2,C,D),np(sass,sg,def,[])))))
+It was an accident, officer.	none
+Hectograph the hand-outs.	none
+Our parents represented to us the need for more caution.	none
+Nothing disturbed the even tenor of her ways.	none
+The lawyer had a presentiment that the judge would dismiss the case.	none
+He tried vainly to impress his neglecters.	none
+All the noise in his speech concealed the fact that he didn't have anything to say.	clause(conceal,past,pos,all(np_pp(np(noise,sg,def,[]),pp(in,of(pron(3,sg,m),np(speech,sg,def,[]))))),np_pp(np(fact,sg,def,[]),that(clause(have,past,neg,pron(3,sg,m),qp(any,thing),[]))),[inf(say,none)])
+The more remote the body the less the gravity.	none
+He failed to get the Black vote.	none
+My father's philosophy of child-rearing was to let mother do it.	none
+The waves reverberate as far away as the end of the building.	none
+In engineering the margin of safety is the strength of the material minus the anticipated stress.	none
+After we solved that problem the rest was plain sailing.	none
+He dropped by for a visit.	none
+Igneous fusion is fusion by heat alone.	none
+Always before he had been able to outwit his pursuers.	none
+It was his area of specialization.	copula(past,pos,pron(3,sg,n),of(np(specialization,sg,mass,[]),of(pron(3,sg,m),np(area,sg,def,[]))))
+Bacterial infection of a Meibomian gland produces a stye.	none
+Her weight fell to under a hundred pounds.	none
+We don't want the likes of you around here.	none
+Suck the poison from the place where the snake bit.	none
+There wasn't a trace of evidence for the claim.	exist(past,neg,np_pp(of(np(evidence,sg,mass,[]),np(trace,sg,indef,[])),pp(for,np(claim,sg,def,[]))))
+The same source code can be compiled to produce different binaries for different operating systems.	none
+A cheap promotions gimmick for greedy businessmen.	none
+The gave the green light for construction to begin.	none
+Cowboys know not to squat with their spurs on.	none
+Advertisers capitalize on the grandness and elegance it brings to their products.	none
+The dominant character of the cityscape is it poverty.	none
+She's in show biz.	none
+We worked up an as of an appetite.	none
+Birds are nesting outside my window every Spring.	none
+Instead of working on the problem at home he devoted face time to it at the office.	none
+He is waiting to be drafted.	none
+They did a moonlight flit.	none
+Businessmen of every stripe joined in opposition to the proposal.	clause(join,past,pos,of(np(stripe,sg,every,[]),np(businessman,pl,indef,[])),none,[pp(in,np(opposition,sg,mass,[])),pp(to,np(proposal,sg,def,[]))])
+In some Islamic nations Tazir crimes are set by legislation.	none
+A craving for barbaric splendor, for savagery and color and the throb of drums.	none
+Her salary is peanuts compared to his.	none
+He gave me his conge.	none
+We became mortgagors when the bank accepted our mortgage and loaned us the money to buy our new home.	none
+To avoid the yips he changed his style of putting.	none
+Send me an account of what I owe.	none
+According to Marx, treating labor as a commodity exemplified the reification of the individual.	none
+The medulla oblongata is the most vital part of the brain because it contains centers controlling breathing and heart functioning.	none
+Don't be such an apologetic shnook.	none
+An person who has been declared incompetent should have legal representation.	none
+The drill sergeant's intent was to convince all the recruits of their worthlessness.	none
+They smoked up the room with their ceaseless puffing.	none
+That's a fine how-d'ye-do.	none
+In her third pregnancy a woman is said to be gravida three.	none
+Don't get him started on his hobbyhorse.	none
+He accepted the little they gave him.	none
+Too much of the writing seems to have been done on automatic pilot.	none
+The pull up the hill had him breathing harder.	none
+How can I make amends.	none
+He was divested of his rights and his title.	none
+Memes are the cultural counterpart of genes.	none
+A common syntax error is to omit a parenthesis.	none
+You can compute the area of a square if you know the length of its sides.	sub(if,clause(compute,modal(can),pos,pron(2,sg,A),of(np(square,sg,indef,[]),np(area,sg,def,[]))),clause(know,present,pos,pron(2,sg,B),of(of(pron(3,sg,n),np(side,pl,def,[])),np(length,sg,def,[]))))
+She drove but well but her reckless passing of every car on the road frightened me.	none
+The bane of my life.	none
+Farmers most affected by the drought hope that there may yet be sufficient rain early in the growing season.	none
+Scramble the message so that nobody can understand it.	sub(so_that,clause(scramble,imperative,pos,pron(2,sg,A),np(message,sg,def,[])),clause(understand,modal(can),pos,qp(no,person),pron(3,sg,n)))
+He has always been honest is his dealings with me.	none
+His bookcases were filled with nothing but novels.	copula(past,pos,of(pron(3,sg,m),np(bookcase,pl,def,[])),but([adj([ap(filled,pp(with,qp(no,thing)))]),np(novel,pl,indef,[])]))
+The swimmer's kicking left a wake behind him.	none
+Automobile tires are usually made of rubber and filled with compressed air.	none
+Common male fetishes are breasts, legs, hair, shoes, and underwear.	none
+They threw the tea into Boston harbor.	none
+The violinist's stopping was excellent.	none
+His constant punning irritated her.	none
+Four times three equals twelve.	none
+Macadam the road.	none
+Some twelve millions immigrants passed through Ellis Island.	none
+He quit smoking cold turkey.	none
+Except in the pulmonary vein venous blood is rich in carbon dioxide and poor in oxygen.	none
+His life was all fun and games.	none
+Block the graphs so one can see the results clearly.	none
+The trees fruited early this year.	none
+She wanted to quit her job but her mother told her not to go off half-cocked.	none
+They built small mounds to hide behind.	none
+Not a breath of scandal ever touched her.	none
+A charming host without any touch of stiffness or pomposity.	phrase(np_pp(np(host,sg,indef,[charming]),pp(without,of(or([np(stiffness,sg,mass,[]),np(pomposity,sg,mass,[])]),np(touch,sg,any,[])))))
+The gas expanded to twice its original volume.	none
+He has a job meter reading for the gas company.	none
+Onions, leeks, garlic, chives are alliaceous plants.	none
+A twenty gun salute.	none
+The wrestler's charge carried him past his adversary.	none
+A tad too expensive.	none
+A politician whose recall of names was as remarkable as his recognition of faces.	none
+Injunction were formerly obtained by writ but now by a judicial order.	none
+Four plus three equals seven.	none
+If you forget your password, it can be changed and reissued.	none
+The containment of the AIDS epidemic.	none
+There must be a skeleton somewhere in that family's closet.	none
+An owner of many things and needer of none.	none
+Genius usually follows a revolutionary path.	none
+He had an intuition that something had gone wrong.	clause(have,past,pos,pron(3,sg,m),rel(np(intuition,sg,indef,[]),clause(go,pluperfect,pos,qp(some,thing),gap)),[adv(wrong)])
+A tot of rum.	none
+The alae of the nose.	none
+A simulation should imitate the internal processes and not merely the results of the thing being simulated.	none
+They worked either in collaboration or independently.	none
+A mellowness of light and shade not attainable in marble.	none
+The snowfall this month is below average.	none
+A good lecture was my father's idea of discipline.	copula(past,pos,np(lecture,sg,indef,[good]),of(np(discipline,sg,mass,[]),of(of(pron(1,sg,A),np(father,sg,def,[])),np(idea,sg,def,[]))))
+The British call a railroad tie a sleeper.	none
+Set forth one's reasons.	none
+An assurance of help when needed.	none
+The Alpha and Omega, the first and the last, the beginning and the end.	none
+A slew of journalists.	none
+A statistician has to be something of a generalist.	none
+Some remember better than others.	none
+The imprisonment of captured soldiers.	none
+He loved her only in the abstract--not in person.	none
+They brought about the boat when they saw a storm approaching.	none
+She wan not ready to put the brakes on her life with a marriage.	none
+In lieu of.	none
+They took their girlfriends for joyrides in stolen cars.	none
+To the victor belong the spoils of the enemy.	none
+He was fun to be with.	none
+They say that three moves equal one fire.	clause(say,present,pos,pron(3,pl,A),that(clause(equal,present,pos,np(move,pl,three,[]),np(fire,sg,one,[]),[])))
+It was my good luck to be there.	none
+He gave his biceps a flex to impress the ladies.	none
+Don't be late for church.	none
+Fragmentation slows system performance because it takes extra time to locate and assemble the parts of the fragmented file.	none
+Let's equalize the duties among all employees in this office.	clause(let,imperative,pos,pron(2,sg,A),clause(equalize,infinitive,pos,pron(1,pl,B),np(duty,pl,def,[]),[pp(among,np(employee,pl,all,[])),pp(in,np(office,sg,this,[]))]))
+The models show by analogy how matter is built up.	none
+He took a course in basket weaving.	none
+He had no inkling what was about to happen.	none
+The French treat food with gentle reverence.	none
+The established a baseline for the budget.	none
+The architect has a theory that more is less.	none
+Not breathe a word.	none
+Analysts predicted rough sledding for handset makers.	none
+Assaults on nuclear power plants is one form of nuclear terrorism.	none
+Wondered how such a state of affairs had come about.	none
+It's a far cry from here.	none
+His ancestors were not just British, they were Anglo-Saxons.	none
+They were assigned to kitchen fatigues.	none
+He got an A for effort.	none
+For actors, memorizing lines is no game.	none
+In the wake of the accident no one knew how many had been injured.	none
+It was in London that he made his mark.	none
+She tried to think of some killer of an argument, a real zinger that would disarm all opposition.	none
+At liberty to choose whatever occupation one wishes.	none
+A crystal may have either one or two optic axes.	none
+He deserved the berating that the coach gave him.	none
+The general tone of articles appearing in the newspapers is that the government should withdraw.	none
+He played only draw and stud.	none
+Retirement meant dropping out of a whole network of people who had been part of my life.	none
+The internees were enemy aliens and suspected terrorists.	none
+Several different calisthenics were illustrated in the video.	none
+Seven thin and ill-favored kine.	none
+A detailed record on both a chronological and a topical basis.	none
+The public address system in the hospital was used for paging.	none
+Softness is not something permitted of good leaders.	none
+He requested time off to attend his grandmother's funeral.	none
+The greater the number of pixels per inch the greater the resolution.	none
+Let's hoof it to the disco.	none
+The impregnation, whatever it was, had turned the rock blue.	none
+The company still believes the chip is a leapfrog in integration and will pay huge dividends.	none
+She said her son thought Hillary was a bitch.	none
+The United Nations must have the power to propose and organize action without being hobbled by irrelevant issues.	none
+Wield power and authority.	none
+They say that every politician has a price.	clause(say,present,pos,pron(3,pl,A),that(clause(have,present,pos,np(politician,sg,every,[]),np(price,sg,indef,[]),[])))
+Geneticists only recently discovered the identity of the gene that causes it.	none
+He grabbed the woman in a chokehold, demanded her cash and jewelry, and then fled.	none
+His determination showed in his every movement.	none
+Carbo loading is used by endurance athletes just before competing.	none
+The Irish have a penchant for blarney.	none
+The devotion of his time and wealth to science.	none
+It looked like nothing I had ever seen before.	none
+Her greying hair was tinged blond.	none
+There was no mistaking her meaning.	none
+The monitoring of enemy communications plays an important role in war times.	none
+He enjoyed Beethoven most of all.	none
+After the crisis the patient either dies or gets better.	none
+The directionality of written English is from left to right.	none
+Our cat kittened again this year.	none
+His wealth was not a passport into the exclusive circles of society.	copula(past,neg,of(pron(3,sg,m),np(wealth,sg,def,[])),np_pp(np(passport,sg,indef,[]),pp(into,of(np(society,sg,mass,[]),np(circle,pl,def,[exclusive])))))
+For him, life is all fun and games.	none
+He kept drifting off the topic.	none
+Embargoed publications.	none
+He made a small fortune in the commodities market.	none
+Any good golf club will have a range where you can practice.	none
+Distance was marked by standards every mile.	none
+Some astronomers believe that the solar system was formed by spallation when the sun was a very young star.	none
+His title is Director of Communications but he is just a spin doctor.	none
+Folks around here drink moonshine.	none
+Go to bed early because tomorrow is a school day.	sub(because,clause(go,imperative,pos,pron(2,sg,A),none,[pp(to,np(bed,sg,mass,[])),adv(early)]),copula(present,pos,np(tomorrow,sg,mass,[]),np(day,sg,indef,[school])))
+The operation of a computer presents and interesting analogy to the working of the brain.	none
+Women's pay rate is lower than men's.	none
+Fictile ware.	none
+The flower arrangement was created as an echo of a client's still life.	none
+Most churches baptize infants but some insist on adult baptism.	none
+The Pennsylvania Dutch tole watering can might be a reproduction but it looks convincing.	none
+You can learn a lot by just listening.	none
+The only city of any size in that area.	phrase(np_pp(of(np(size,sg,any,[]),np(city,sg,def,[only])),pp(in,np(area,sg,that,[]))))
+Nature has seen to it that men are stronger than women.	none
+The course was less than a mile.	none
+They claimed that acrylamide is produced when certain carbohydrates are baked or fried at high temperatures.	none
+The Republican nomination for Governor.	none
+The tintinnabulation that so voluminously swells from the ringing and the dinging of the bells.	none
+It's my go.	none
+The yung filly bucked.	none
+Blood carries oxygen and nutrients to the tissues and carries away waste products.	none
+Many radical Muslims believe a Khalifah will unite all Islamic lands and people and subjugate the rest of the world.	none
+She takes a dig at me every chance she gets.	none
+He offered odds of two to one.	none
+We would have understood the play better if there had been some initial exposition of the background.	sub(if,clause(understand,conditional_perfect,pos,pron(1,pl,A),np(play,sg,def,[]),[adv(better)]),exist(pluperfect,pos,of(np(background,sg,def,[]),np(exposition,sg,some,[initial]))))
+He stood still, his heart thumping wildly.	none
+It was a small house with almost no yard.	none
+His manner of expression showed how much he cared.	none
+He answered the first question willingly, the second reluctantly, and the third with resentment.	none
+It was designed for the discriminating few.	none
+He thought she was really hot stuff.	clause(think,past,pos,pron(3,sg,m),that(copula(past,pos,pron(3,sg,f),np(stuff,sg,mass,[adv(really,hot)]))))
+The boss's son had the inside track for that job.	none
+Our forefathers brought forth a great nation.	none
+The sperm count is used as an indicator of male fertility.	none
+A brush small enough to clean every dental surface.	none
+Lumbar vertebrae.	none
+He gave us the results in round numbers, but their roundness didn't affect the point he was making.	none
+When Ghandi was asked what he thought of Western civilization he said he thought it would be a good idea.	none
+In the characteristic New York style.	none
+The French Academy sets standards for the use of the French language.	none
+Fling the frisbee.	none
+He put more trust in his own two legs than in the gun.	none
+His charge was deliver a message.	none
+There is nothing unthematic in this composition.	exist(present,pos,rel(qp(no,thing),copula(present,pos,gap,adj([ap(unthematic,pp(in,np(composition,sg,this,[])))]))))
+Inflate a balloons.	none
+Tensions exist on both sides of the demilitarized zone separating North Korea and South Korea.	none
+He was held in solitary.	none
+To American soldiers, the hajji are the alien people from whom the enemy emerges.	none
+The reduced the number of units and installations.	none
+The meeting was a dud as far as new business was concerned.	none
+The ball rolled across the green and into the bunker.	none
+He is two heads taller than his little sister.	none
+A social gossip colum.	none
+The platoon ran into a pack of hostiles.	none
+A rough idea how long it would take.	none
+In those days the hanging of criminals was a public entertainment.	none
+All the jars and jolts were smoothed out by the shock absorbers.	none
+Make sure the gear is engaged.	none
+A sample for ten days free trial.	none
+The misery and wretchedness of those slums is intolerable.	none
+The bereaved do not always need to be taken care of.	none
+My horse was several lengths behind at the finish.	none
+The new start-up company carved out a large chunk of the market within a year.	none
+A score were sent out but only one returned.	none
+Many shops in Japan now carry neon signs with Romanized names.	none
+The language introduced is standard throughout the text.	none
+She is someone you can really rely on when times get rough.	sub(when,copula(present,pos,pron(3,sg,f),rel(qp(some,person),clause(rely_on,modal(can),pos,pron(2,sg,A),gap,[adv(really)]))),clause(get,present,pos,np(time,pl,indef,[]),none,[adv(rough)]))
+The winner is the team with the most points at the finish.	none
+You can obtain a transcript of this radio program by sending a self-addressed envelope to the station.	none
+A place where the company of others must be accepted with good grace.	none
+He tried to memorizes all the dates for his history class.	none
+He avoided the capital gains tax by short selling.	clause(avoid,past,pos,pron(3,sg,m),rel(np(capital,sg,def,[]),clause(tax,present,pos,np(gain,pl,indef,[]),gap)),[pp(by,np(selling,sg,mass,[short]))])
+She disliked fatness in herself as well as in others.	none
+The papillary muscles contract during systole to prevent regurgitation of blood into the atria.	none
+The book met with modest acclaim.	none
+Don't drill here, there's a gas pipe.	none
+There are many vowers of chastity but few who observe it.	none
+The capsular ligament is a sac surrounding the articular cavity of a freely movable joint and attached to the bones.	none
+The busbar in this computer can transmit data either way between any two components of the system.	none
+For the benefit of all.	none
+It was the Roman Inquisition that put Galileo on trial.	none
+They killed him on the theory that dead men tell no tales.	clause(kill,past,pos,pron(3,pl,A),pron(3,sg,m),[pp(on,np_pp(np(theory,sg,def,[]),that(clause(tell,present,pos,np(man,pl,indef,[dead]),np(tale,pl,no,[]),[]))))])
+The point of the arrow was due north.	none
+Be careful not to solarize the photographic film.	none
+They acted with such obvious shadiness that they were instantly recognizable.	none
+Some people have much higher pain thresholds than do other people.	none
+Ships operating in United States waters must adhere to United States laws and regulations.	none
+It was a far cry from what he had expected.	none
+People with type O blood are universal donors.	none
+He walked with a kind of saunter as if he hadn't a care in the world.	none
+His roar made the infernals quake.	none
+Four-year-olds have an overabundance of energy.	none
+The battle for the computer market has now reached critical mass.	none
+Her hopes evaporated after years of waiting for her fiance.	none
+The small bird was tweeting in the tree.	none
+It was not what it appeared to be on the surface.	none
+Many comedians learned their trade playing the borscht circuit.	none
+There was a ship in the offing.	none
+The cashier gypped me when he gave me too little change.	none
+They argued whether or not Adam had a navel.	none
+The wailing and jumping up and down exhausted him.	none
+Assenting to the Congressional determination.	none
+The put the car in park and got out.	none
+Our prisoner was just a private and knew nothing of value.	none
+Police tried to control the battle between the pro- and anti-abortion mobs.	none
+The ascription to me of honors I had not earned.	none
+The title and author were printed on the spine of the book.	none
+Only a Black can call another Black a nigga.	none
+In New England they call sodas tonics.	none
+He grounded to the second baseman.	none
+They run things by the book around here.	none
+Small type is hard to read.	none
+The opening of his arms was the sign I was waiting for.	none
+On behalf of.	none
+The violinist's bowing was excellent.	none
+In the Odyssey Homer tells of lotus-eaters who live in dreamy indolence.	none
+Still the fears.	none
+In repeated sets of five shots his numbers of bull's-eyes varied.	none
+Next year the meeting will be in Chicago.	none
+The sudden hammer of fists caught him off guard.	none
+Immigrants of the same nationality often seek each other out.	none
+Half-timbered Tudor houses.	none
+There is a downside even to motherhood.	none
+Up the ante.	none
+Some personal expenses are tax deductible.	none
+They used cattle prods to administer electric shocks.	none
+Ten demerits and he loses his privileges.	none
+Attacks on stash houses is the most frequently used method of counterterrorism.	none
+The bullet sang past his ear.	none
+The British are more aware of social status than Americans are.	none
+Steam-clean the upholstered sofa.	none
+Pastoral seminomadic people.	none
+At such junctures he always had an impulse to leave.	none
+He took what he wanted and I got the balance.	none
+The breakfast nook had a built in table and seats.	none
+Skiing is hot stuff in New Hampshire.	none
+He came all the way around on Williams' hit.	none
+A prospectus should contain the facts that an investor needs to make an informed decision.	clause(contain,modal(should),pos,np(prospectus,sg,indef,[]),rel(np(fact,pl,def,[]),clause(need,present,pos,np(investor,sg,indef,[]),gap)),[inf(make,np(decision,sg,indef,[informed]))])
+The slenderness of the chances that anything would be done.	none
+Many Farsi emigrated to India near Bombay.	none
+The inaccessible Durga.	none
+They have a chef who specializes in fish.	none
+The desiderata for a vacation are time and money.	none
+Bullets snapped past us.	none
+Cut from one scene to another.	none
+Planetary rumblings and eructations.	none
+On the assumption that he has been injured we can infer that he will not to play.	none
+No evidence that the choking was done by the accused.	none
+The heart and soul of the Republican Party.	none
+They called the first World War an Armageddon.	none
+The metamorphosis of the old house into something new and exciting.	phrase(np_pp(of(np(house,sg,def,[old]),np(metamorphosis,sg,def,[])),pp(into,rel(qp(some,thing),copula(present,pos,gap,adj([new,exciting]))))))
+He sent a runner over with the contract.	none
+My boss is a dictator who makes everyone work overtime.	none
+He appointed himself emperor for life.	none
+Now is your chance.	none
+The Mull of Kintyre.	none
+The newspaper published charges that Jones was guilty of drunken driving.	none
+Plea bargaining helps to stop the courts becoming congested.	none
+Solve for x.	none
+The etchings, drypoints, lithographs, and engravings which together form his graphic work.	none
+The bank became our mortgagee when it accepted our mortgage on our new home.	none
+He's the one who sends out all the new orders and reorders.	none
+They had to leave the wounded where they fell.	none
+Heart attacks are accompanied by distruction of heart tissue.	none
+Among the highest goods of all are happiness and self-realization.	none
+He swore as the ball rimmed the cup and rolled away.	none
+The team was off form last night.	none
+The treasure found int he ancient tomb was reposited in the museum.	none
+Going by past experience there was a high probability that the visitors were lost.	copula(past,pos,ger(go,none,[pp(by,np(experience,sg,mass,[past])),adv(there)]),np_pp(np(probability,sg,indef,[high]),that(copula(past,pos,np(visitor,pl,def,[]),adj([lost])))))
+In the dark he had to depend on touch and on his senses of smell and hearing.	none
+The networks compete to broadcast important sports events.	none
+If you've time to spare go by air.	none
+The guy's only doing it for some doll.	none
+They criticised his performance as mayor.	none
+There wasn't a breath of air in the room.	exist(past,neg,np_pp(of(np(air,sg,mass,[]),np(breath,sg,indef,[])),pp(in,np(room,sg,def,[]))))
+Inject heroin.	none
+The plaintiff claimed that under color of law the officer had deprived him of his civil rights.	none
+Working in a foreign country takes a bit of getting used to.	none
+In line with.	none
+In that no man's land between negotiation and aggression.	none
+He's a beer guzzler every night.	none
+He searched through piles of letters and clippings.	none
+Only the whiteness of her cheeks gave any indication of the stress from which she was suffering.	none
+We were part of a caravan of almost a thousand camels.	none
+He resented the meaninglessness of the tasks they assigned him.	none
+Crop rotation makes a balanced demand on the fertility of the soil.	none
+The lakes of Minnesota began when Paul Bunyan and Babe's footprints filled with water.	sub(when,clause(begin,past,pos,of(name('Minnesota'),np(lake,pl,def,[])),none),clause(fill,past,pos,and([name('Paul Bunyan'),of(name('Babe'),np(footprint,pl,def,[]))]),none,[pp(with,np(water,sg,mass,[]))]))
+Getting it off his conscience gave him some ease.	none
+Anticipation produced in me a sensation somewhere between hope and fear.	none
+Cut and paste the sentence in the text.	none
+Young American women believe that a bare midriff is fashionable.	clause(believe,present,pos,np(woman,pl,indef,[young,american]),that(copula(present,pos,np(midriff,sg,indef,[bare]),adj([fashionable]))))
+Build a defense on nothing but the accused person's reputation.	none
+We ran into each other by pure chance.	none
+Nine is the second power of three.	none
+He was on guard that night.	none
+We made inquiries of all those who were present.	clause(make,past,pos,pron(1,pl,A),of(all(rel(qp(those,person),copula(past,pos,gap,adj([present])))),np(inquiry,pl,indef,[])))
+That old Broadway play really has legs.	none
+After the battle the soldier had trouble rejoining his unit.	none
+He convened a Loya Jirga that persuaded tribal leaders to acquiesce.	none
+This method looks to significant wavings.	none
+The old Roman wall.	none
+The contract specified forfeits if the work was not completed on time.	none
+Stamp down on littering.	none
+Surgeons must scrub prior to an operation.	none
+A gradual slack in output.	none
+He expects to find in us the common honesty and integrity of men of business.	none
+He went about his work as if in a dream.	none
+An inordinate proportion of the book is given over to quotations.	none
+The school kept the cups is a special glass case.	none
+In some countries, people with genetically transmissible disabilites are sterilized.	none
+His name really is George Washington.	none
+He took along a dozen tapes to record the interview.	none
+He and his wife shared a common purse.	none
+His vigorous backing of the conservatives got him in trouble with progressives.	none
+He valued glory above life itself.	none
+It is illegal for a fiduciary to misappropriate money for personal gain.	none
+He confused the enemy with feints and demonstrations.	none
+A thick-skinned bruiser ready to give as good as he got.	none
+Cows were strawed to weather the snowstorm.	none
+Modern music is just noise to me.	none
+First was the lightning and then its thunderous associate.	none
+So absorbed by the movement that she lost all sense of individuality.	none
+When he learned who I was he became all sweetness and light.	none
+The argument over foreign aid goes on and on.	none
+Overheard snatches of their conversation.	none
+Telomeres act as caps to keep the sticky ends of chromosomes from randomly clumping together.	none
+Piece the broken pieces of thread, slivers, and rovings.	none
+The majority of Iraqi are Arab Shiite Muslims although Sunni Muslims control the government.	none
+Firm up one's plans.	none
+On the geological time scale mankind has existed but for a brief moment.	none
+The ancient Greek philosophers Democritus and Epicurus held atomic theories of the universe.	none
+Assume that the topological space is finite dimensional.	none
+Hence the minuteness of detail in the painting.	none
+They put out quite a spread.	none
+Genius and insanity spring from the same taproot.	none
+The unkindest cut of all.	none
+The reason that war was declared.	none
+Children should do well by their parents.	none
+While the spoken word stands for something, the written word stands for something that stands for something.	sub(while,clause(stand,present,pos,np(word,sg,def,[written]),none,[pp(for,rel(qp(some,thing),clause(stand,present,pos,gap,none))),pp(for,qp(some,thing))]),clause(stand,present,pos,np(word,sg,def,[spoken]),none,[pp(for,qp(some,thing))]))
+A tendency to turn from collegial to one-man management.	none
+Come here and give me a big hug.	none
+Spot the areas that one should clearly identify.	none
+The cyclist went for broke at the end of the race.	none
+Associates in the law firm bill at a lower rate than do partners.	none
+Consolidate the companies various operations.	none
+Many foods must be refrigerated or else they will spoil.	none
+She is the global watchdog for human rights abuses.	none
+They allowed just one vote per person.	none
+She holds a United States passport.	none
+Various immunotherapeutic techniques have been employed with AIDS patients.	none
+His stewing over the fight kept him awake most of the night.	none
+Reinsurance enables a client to get coverage that would be too great for any one company to assume.	none
+He has played every position except pitcher.	none
+It was several days after the storm before they could repair the washout and open the road.	none
+Paralysis is one of the sequelae of poliomyelitis.	none
+Ironing gets rid of most wrinkles.	none
+He accepted their problems with composure and she with equanimity.	none
+Had little trouble in taking a unanimous decision over his opponent.	none
+They collected a urine specimen for urinalysis.	none
+He looked the other direction.	none
+We are told that man is endowed with reason and capable of distinguishing good from evil.	none
+Showed his true dignity when under pressure.	none
+She and her husband are having problems.	none
+The black and yellow banding of bees and wasps.	none
+We had a word or two about it.	none
+In some species of coelenterate, polyps are a phase in the life cycle that alternates with a medusoid phase.	none
+Draw away the cloth that is covering the cheese.	none
+Southern Tunisia is mostly desert.	none
+Education has for its object the formation of character.	none
+Drive the ball far out into the field.	none
+The multiplication of four by three gives twelve.	none
+One college athlete recently called beer a gateway drug for young people.	none
+Sound and light propagate in this medium.	none
+Black walnut kernels are difficult to get out of the shell.	none
+Show me where the business was today.	none
+The simplest concealment is to match perfectly the color of the background.	none
+Her litmus test for good breeding is whether you split infinitives.	none
+The latest crop of fashions is about to hit the stores.	none
+Assumption that nature operates only according to a providential plan.	none
+The humors are blood and phlegm and yellow and black bile.	none
+Her spoiling my dress was deliberate.	none
+The lightness of balsa wood.	none
+The shelling went on for hours without pausing.	none
+He is starving her of love.	none
+He whispered sweet nothings into her ear.	none
+He wanted to hear trained voices sing it.	none
+To make sourdough you need a starter.	phrase(inf(make,oc(rel(np(sourdough,sg,mass,[]),clause(need,present,pos,pron(2,sg,A),gap,[])),np(starter,sg,indef,[]))))
+The Romans had no pity for the defeated.	none
+Work your way through every problem or task.	clause(work,imperative,pos,pron(2,sg,A),of(pron(2,B,C),np(way,sg,def,[])),[pp(through,or([np(problem,sg,every,[]),np(task,sg,mass,[])]))])
+He works for the United States mail service.	none
+Human females normally have two X chromosomes.	none
+The Rangers outfought the Maple Leafs.	none
+When automobiles first replaced horse-drawn carriages they were called horseless carriages.	none
+Our church is hosting a picnic next week.	none
+The process of calcification begins later for boys than for girls.	none
+It happened so fast it was just a blur.	none
+He felt a gulf between himself and his former friends.	clause(feel,past,pos,pron(3,sg,m),oc(np(gulf,sg,indef,[]),and([pp(between,refl(pron(3,sg,m))),of(pron(3,sg,m),np(friend,pl,def,[former]))])))
+A Cadillac makes a statement about who you are.	none
+The Japanese use many honorifics.	none
+He said the space is the most important character in the alphabet.	none
+In the best sense charity is really a duty.	none
+A bipolar world with the hookah and Turkish coffee versus hamburgers and Coca Cola.	none
+Criminal records need regular updating.	none
+His promise is not worth a damn.	none
+The account of his speech that was given on the evening news made the governor furious.	none
+An inventory may be necessary to see if anything is missing.	none
+The sentence was one of transportation for life.	none
+Peonies can be blighted by the laying on of a finger.	none
+He gave notice two months before he moved.	none
+Terrestrial carnivores have four or five clawed digits on each limb.	none
+Where is she heading.	none
+The growing inequality between rich and poor.	none
+The blind are too often objects of pity.	none
+The mongoloid epicanthic fold.	none
+It was all the rage that season.	none
+It was debated whether saving grace could be obtained outside the membership of the church.	none
+Her mood changed and she was all lightness and joy.	none
+The events today were a repeat of yesterday's.	none
+The ceremony of smelling the cork and tasting the wine.	none
+Write your name in the space provided.	none
+Movers and shakers in the business world.	none
+Deductible losses on sales or exchanges of property are allowable.	copula(present,pos,np_pp(np(loss,pl,indef,[deductible]),pp(on,or([np(sale,pl,indef,[]),of(np(property,sg,mass,[]),np(exchange,pl,indef,[]))]))),adj([allowable]))
+The problem was to match receivables and payables in the same currency.	none
+Slip into something more comfortable after work.	clause(slip,imperative,pos,pron(2,sg,A),none,[pp(into,rel(qp(some,thing),copula(present,pos,gap,adj([adv(more,comfortable)])))),pp(after,np(work,sg,mass,[]))])
+Add it to my score and I'll settle later.	none
+It has been said that a language is a dialect with an army and navy.	copula(perfect,pos,pron(3,sg,n),adj([ap(said,that(copula(present,pos,np(language,sg,indef,[]),np_pp(np(dialect,sg,indef,[]),pp(with,and([np(army,sg,indef,[]),np(navy,sg,indef,[])]))))))]))
+Greater inaptness of expression would be hard to imagine.	none
+He cannot button his shirt with his slinged arm.	none
+She followed him in his wanderings and looked after him.	none
+A nominal lists of priests.	none
+It was the waking up he hated most.	none
+Two constituents of a musical composition are melody and harmony.	none
+He could do many things if he pleased.	sub(if,clause(do,modal(could),pos,pron(3,sg,m),np(thing,pl,many,[])),clause(please,past,pos,pron(3,sg,m),none))
+In a mo.	none
+Deposits of sediment in gulfs and seas rather than in the ocean proper are known as thalassic deposits.	none
+He deserved nothing but condemnation.	none
+It looked like a sphere but on closer examination I saw it was really a spheroid.	none
+Authority for the program was renewed several times.	none
+They used to think that intelligence is what an intelligence test tests.	none
+The concert was mostly Mozart.	none
+Pain in the right shoulder can be referred pain from gallbladder disease.	none
+You must dung the land.	none
+We thought Sue was older than Bill but just the reverse was true.	none
+In cahoots with.	none

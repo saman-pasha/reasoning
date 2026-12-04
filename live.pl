@@ -36,6 +36,14 @@
 %%         twice. A meaning's topics are kept only where the reference
 %%         sentences of Lang (typology_references/2) still hold with
 %%         them; else it is saved with [] (`topics_refused' in the stats).
+%%     reason_live_typology(+Lang, +Sentences)
+%%         (since 1.180.0) the sentences of Lang the typology reads
+%%         nothing of, or level 2 has no Cocolog for, in ONE call, each
+%%         asked once: the template rows of the words no table has, the
+%%         IR and the Cocolog, each kept where it reads and writes back
+%%         (the section A TYPOLOGY SENTENCE below). typology_read/3,4 and
+%%         logic_read/3 call it in live mode; tools/logic/live.pl for a
+%%         file.
 %%     reason_live_ready
 %%         There is a model to ask (or a stub, below).
 %%     reason_live_stats(-Pairs)
@@ -43,7 +51,11 @@
 %%         This process's counts: calls, prompt and completion tokens,
 %%         verdicts, lessons, rewrites, kinds, verb forms, restatements
 %%         the meanings given topics saved, and the meanings whose topics
-%%         a reference sentence refused (topics_refused).
+%%         a reference sentence refused (topics_refused); and since
+%%         1.180.0 the typology's: the sentences answered (typology_items),
+%%         read with their Cocolog and not sent (typology_read), the rows
+%%         kept and refused (typology_rows, typology_rows_refused), and
+%%         the IRs and Cocologs saved (typology_irs, typology_codes).
 %%     reason_live_forget
 %%         Every saved fact taken back: the verdicts, the rewrites, the
 %%         kinds, the verb forms, the topics, and the lexicon facts and
@@ -122,6 +134,7 @@
 :- use_module(library(json)).
 :- use_module(library(curl)).
 :- use_module(library(reasoning/reason)).
+:- use_module(library(reasoning/logic)).
 
 %% ---- the entry points ---------------------------------------------------
 
@@ -742,6 +755,779 @@ Answer with one JSON object and nothing else, one entry a meaning:
     format(atom(User), 'The language: ~w~nThe sentence: ~w~n~nThe topics: ~w~n~nThe meanings:~n~w',
            [Lang, Text, KnownText, MeaningText]).
 
+%% ---- a typology sentence the grammar does not read (since 1.180.0) ----------------
+%%
+%% reason_live_typology(+Lang, +Sentences): the sentences of Lang the
+%% grammar reads nothing of, or reads into an IR level 2 has no logic form
+%% for, in ONE call, each asked once. typology_read/3,4 and logic_read/3
+%% call it in live mode for a text they read nothing of; tools/logic/
+%% live.pl calls it for a file of them, some at a time. The model is shown
+%% the read sentences nearest each one (lexicon/prose-read.tsv: a sentence,
+%% its IR and its Cocolog) and the words no table of Lang has, and gives
+%% for each sentence the template rows of those words, its IR, its Cocolog
+%% and a REWRITE: the same meaning in one or more plain sentences. What is
+%% kept:
+%%
+%%   a row        a fact of the template's own kinds (a noun, an
+%%                adjective, an adverb, a verb, a name) for a word the
+%%                sentence has and no table has, and no row of its kind
+%%                has its meaning and its word; added to this machine's
+%%                tables (the store muted) and kept where no read sentence
+%%                with its word (ten at most) then reads otherwise:
+%%                reason_live_row(Lang, Row). typology_load/1 adds the
+%%                rows saved. In a language other than English a row
+%%                gives its meaning, a word of an open class (no adverb
+%%                `sin' meaning `without'), a noun its gender where the
+%%                template's nouns have one, a verb a row a form
+%%                (ty_verb/6, ty_participle/3), and an adposition no
+%%                table has is a row too (ty_adposition/3); a German noun
+%%                keeps its capital, and is a word no table has, not a
+%%                name; the read sentences are English, so no row of
+%%                another language is held to them.
+%%   an IR        where the grammar still reads nothing: the model's IR,
+%%                where typology_write/3 writes it into Lang and the text
+%%                written keeps the sentence's words (lv_ty_faithful/2);
+%%                else the grammar's reading of the rewrite, where every
+%%                sentence of it reads (several joined, and([...])), it
+%%                keeps the sentence's words, and the reading writes:
+%%                reason_live_ir(Lang, Sentence, IR).
+%%   a Cocolog    where level 2 has no logic form for the IR the sentence
+%%                has: the model's Cocolog, where it keeps the sentence's
+%%                words (in another language, where the sentences it is
+%%                said back as keep them: its words are the meanings),
+%%                cocolog_read/2 reads it and every group of its
+%%                items is said as a sentence of Lang that reads back to
+%%                them (no general sentence: `zzqq holds for force.' is
+%%                none); else level 2's Cocolog of the rewrite's reading,
+%%                said back the same way: reason_live_code(Lang, Sentence,
+%%                Cocolog).
+%%   the answer   reason_live_asked(Lang, Sentence, live(IRFrom, CodeFrom,
+%%                IRText, CodeText)): IRFrom grammar, rows, model, rewrite
+%%                or none; CodeFrom logic, model, rewrite or none; the two
+%%                texts what the IR and the Cocolog were written back as
+%%                ('' for none). A sentence with this fact is never sent
+%%                again. A sentence the grammar reads into an IR level 2
+%%                has a Cocolog for is not sent, and nothing is saved.
+%%
+%% A SECOND ROUND (REASON_LIVE_ROUNDS, 2 unless set) sends the sentences
+%% with no IR or no Cocolog again, in one call, each with what was wrong:
+%% the IR that did not write, or the words its text left out; the rewrite
+%% sentence that did not read, or the words it left out; the Cocolog that
+%% did not read or say back. What the first round kept stands. A reply
+%% that will not parse saves nothing for its round, and a sentence no
+%% round answered is asked again at its next read. Each read and write the
+%% checks make has 4 000 000 inferences.
+
+reason_live_typology(L, Ss) :- lv_busy(lv_typology(L, Ss)).
+
+lv_typology(L, Ss0) :-
+    findall(S, ( member(S0, Ss0), ty_live_key(S0, S), \+ reason_live_asked(L, S, _) ), Ss1),
+    list_to_set(Ss1, Ss),
+    (   Ss == [] -> true
+    ;   \+ reason_live_ready -> true
+    ;   lv_ty_items(L, Ss, 1, Items0),
+        partition(lv_ty_reads, Items0, Read, Items1),
+        length(Read, NR), lv_count(typology_read, NR),
+        lv_ty_renumber(Items1, 1, Items),
+        Items \== [],
+        lv_ty_round(L, Items, 1, Outs)
+    ->  forall(member(S-Out, Outs),
+               ( assertz(reason_live_asked(L, S, Out)), lv_count(typology_items) ))
+    ;   true
+    ).
+
+%% A sentence the grammar reads into an IR level 2 has a Cocolog for is
+%% not sent: nothing is saved for it, and nothing need be.
+lv_ty_reads(item(_, _, IR, _, _, _)) :-
+    IR \== none,
+    lv_ty_logic_any(IR, _).
+
+%% item(N, Sentence, IR, From, Unknown, Why): IR the grammar's first
+%% reading, or what a round before kept, or none; From where it came from
+%% (grammar, model, rewrite, none); Unknown the words no table has; Why
+%% what was wrong in the round before ([] in the first).
+lv_ty_items(_, [], _, []).
+lv_ty_items(L, [S|Ss], N, [item(N, S, IR, From, Us, [])|Is]) :-
+    lv_ty_static(L, S, IR),
+    ( IR == none -> From = none ; From = grammar ),
+    lv_ty_unknown(L, S, Us),
+    N1 is N + 1,
+    lv_ty_items(L, Ss, N1, Is).
+
+%% One round: the call, the rows, each sentence's answer; then, for the
+%% sentences with no IR or no Cocolog, the next round, whose answers stand
+%% in their place where it gave any.
+lv_ty_round(L, Items, Round, Outs) :-
+    lv_ty_prompt(L, Items, System, User),
+    lv_ask(typology, System, User, Reply),
+    lv_json(Reply, J),
+    lv_get(J, sentences, As), is_list(As),
+    lv_ty_rows(L, Items, As, Kept),
+    findall(S-Out-Why, ( member(I, Items), arg(2, I, S), lv_ty_one(L, I, As, Kept, Out, Why) ), R1),
+    lv_int('REASON_LIVE_ROUNDS', 2, Max),
+    findall(I2, ( Round < Max,
+                  member(S-live(F, C, _, _)-Why, R1), once(( F == none ; C == none )),
+                  member(I, Items), arg(2, I, S),
+                  lv_ty_again(L, I, F, Why, I2) ), Again0),
+    lv_ty_renumber(Again0, 1, Again),
+    (   Again == []
+    ->  Outs2 = []
+    ;   Round1 is Round + 1,
+        ( lv_ty_round(L, Again, Round1, Outs2) -> true ; Outs2 = [] )
+    ),
+    findall(S-Out, ( member(S-Out1-_, R1), ( memberchk(S-Out2, Outs2) -> Out = Out2 ; Out = Out1 ) ), Outs).
+
+%% The item of a sentence asked again: the IR a round kept, where it kept
+%% one, and what was wrong.
+lv_ty_again(L, item(N, S, IR0, From0, Us, _), F, Why, item(N, S, IR, From, Us, Why)) :-
+    (   F \== none, reason_live_ir(L, S, IR1) -> IR = IR1, From = F
+    ;   F \== none -> IR = IR0, From = From0
+    ;   IR = IR0, From = From0
+    ).
+
+lv_ty_renumber([], _, []).
+lv_ty_renumber([item(_, S, IR, F, Us, W)|Is], N, [item(N, S, IR, F, Us, W)|Js]) :-
+    N1 is N + 1,
+    lv_ty_renumber(Is, N1, Js).
+
+lv_ty_limit(G) :-
+    catch(call_with_inference_limit(once(G), 4000000, R), _, fail),
+    R \== inference_limit_exceeded.
+
+lv_ty_static(L, S, IR) :-
+    ( lv_ty_limit(ty_read_static(L, S, IR0, [])) -> IR = IR0 ; IR = none ).
+
+lv_ty_logic(IR, U) :- lv_ty_limit(logic_from_ir(IR, U)).
+
+%% A joined reading's logic form: the whole's, else its parts' items in
+%% one utterance.
+lv_ty_logic_any(IR, U) :-
+    (   lv_ty_logic(IR, U) -> true
+    ;   nonvar(IR), IR = and(IRs), is_list(IRs),
+        maplist(lv_ty_logic, IRs, Us),
+        findall(I, ( member(utterance(_, Is), Us), member(I, Is) ), Items),
+        U = utterance(assertion, Items)
+    ).
+
+lv_ty_unknown(L, S, Us) :-
+    findall(W, ( catch(( ty_surface(S, _, _, _, Ws0), ty_uncomma(L, Ws0, Ws) ), _, fail),
+                 member(W, Ws), atom(W), W \== ',',
+                 \+ ty_known_token(L, W), \+ lv_ty_name_word(L, W) ), Us0),
+    list_to_set(Us0, Us).
+
+%% A word with a capital is a name, where no name row has it, but in a
+%% template whose nouns keep their capital (German): there it may be a
+%% noun no table has.
+lv_ty_name_word(L, W) :-
+    ty_name_token(L, W),
+    (   ty_capital_nouns(L) -> once(ty_name(L, _, W, _, _)) ; true ).
+
+%% ---- the examples: the read sentences nearest a sentence ----
+
+%% lexicon/prose-read.tsv, read once a process into '$lv_ex'(Id, Sentence,
+%% IR, Cocolog) and '$lv_exw'(Word, Id), this machine's own (the store
+%% muted). A sentence's words are its letters' runs in lower case, three
+%% letters or more, less the commonest words.
+lv_ex_ready :-
+    (   nb_current('$lv_ex_made', yes) -> true
+    ;   with_local_clauses(lv_ex_make),
+        nb_setval('$lv_ex_made', yes)
+    ).
+
+lv_ex_make :-
+    retractall('$lv_ex'(_, _, _, _)),
+    retractall('$lv_exw'(_, _)),
+    retractall('$lv_exk'(_, _)),
+    (   catch(absolute_file_name(library('reasoning/lexicon/prose-read.tsv'), F, [access(read)]), _, fail)
+    ->  read_file_to_codes(F, Cs), atom_codes(A, Cs),
+        atomic_list_concat(Ls, '\n', A),
+        lv_ex_lines(Ls, 1)
+    ;   true
+    ).
+
+lv_ex_lines([], _).
+lv_ex_lines([Line|Ls], Id) :-
+    (   atomic_list_concat([S, IR, C], '\t', Line)
+    ->  assertz('$lv_ex'(Id, S, IR, C)),
+        (   sub_atom(IR, B, 1, _, '('), sub_atom(IR, 0, B, _, K), \+ '$lv_exk'(K, _)
+        ->  assertz('$lv_exk'(K, Id))
+        ;   true
+        ),
+        lv_words(S, Ws),
+        forall(member(W, Ws), assertz('$lv_exw'(W, Id)))
+    ;   true
+    ),
+    Id1 is Id + 1,
+    lv_ex_lines(Ls, Id1).
+
+:- dynamic('$lv_ex'/4).
+:- dynamic('$lv_exw'/2).
+:- dynamic('$lv_exk'/2).
+
+lv_words(S, Ws) :-
+    atom_codes(S, Cs),
+    maplist(lv_word_code, Cs, Cs1),
+    atom_codes(A, Cs1),
+    atomic_list_concat(Ws0, ' ', A),
+    findall(W, ( member(W, Ws0), atom_length(W, N), N >= 3, \+ lv_common(W) ), Ws1),
+    list_to_set(Ws1, Ws).
+
+lv_word_code(C, D) :-
+    (   C >= 0'A, C =< 0'Z -> D is C + 32
+    ;   C >= 0'a, C =< 0'z -> D = C
+    ;   C > 127 -> D = C
+    ;   D = 32
+    ).
+
+lv_common(W) :-
+    memberchk(W, [the, and, for, with, was, were, are, his, her, him, she, they, them,
+                  their, this, that, from, into, not, but, has, had, have, its, our,
+                  you, your, who, which, what, all, one, will, would, can, could,
+                  los, las, una, unos, unas, del, por, para, les, des, une, aux, dans, sur, avec,
+                  pour, gli, della, delle, dei, degli, nel, nella, nei, sul, sulla, per, uno,
+                  der, das, dem, ein, eine, einen, einem, einer, und, mit, von, zum, zur, sie,
+                  ist, sind, est, sont, che, que, qui, wie]).
+
+%% The examples of a batch: the first read sentence of each kind of IR
+%% (its functor's name, '$lv_exk'/2, twelve at most), then for each sentence the three read
+%% sentences that share the most of its words; each once.
+lv_ty_examples(Items, Exs) :-
+    lv_ex_ready,
+    findall(Id, '$lv_exk'(_, Id), Base0),
+    lv_take(12, Base0, Base),
+    findall(Id, ( member(item(_, S, _, _, _), Items), lv_nearest(S, 3, Ids), member(Id, Ids) ), Near),
+    append(Base, Near, All0),
+    list_to_set(All0, All),
+    findall(ex(S, IR, C), ( member(Id, All), '$lv_ex'(Id, S, IR, C) ), Exs).
+
+lv_take(N, Xs, Ys) :- ( length(Xs, L), L =< N -> Ys = Xs ; length(Ys, N), append(Ys, _, Xs) ).
+
+lv_nearest(S, K, Ids) :-
+    lv_words(S, Ws),
+    findall(Id, ( member(W, Ws), '$lv_exw'(W, Id) ), Hits),
+    msort(Hits, Sorted),
+    clumped(Sorted, Counts),
+    findall(Neg-Id, ( member(Id-C, Counts), Neg is -C ), Ps),
+    keysort(Ps, Best),
+    findall(Id, member(_-Id, Best), Ids0),
+    lv_take(K, Ids0, Ids).
+
+%% ---- the prompt ----
+lv_ty_prompt(L, Items, System, User) :-
+    lv_ty_system(System),
+    lv_ty_examples(Items, Exs),
+    findall(Line, ( member(ex(S, IR, C), Exs),
+                    format(atom(Line), 'Sentence: ~w~nIR: ~w~nCocolog: ~w~n', [S, IR, C]) ), ExLines),
+    atomic_list_concat(ExLines, '\n', ExText),
+    findall(Line, ( member(I, Items), lv_ty_item_text(I, Line) ), ItemLines),
+    atomic_list_concat(ItemLines, '\n', ItemText),
+    (   member(item(_, _, _, _, _, W), Items), W \== []
+    ->  Head = '== The sentences, asked again: give what was wrong anew =='
+    ;   Head = '== The sentences =='
+    ),
+    format(atom(User), 'The language: ~w~n~n== Examples: sentences the translator reads, with their IR and Cocolog ==~n~n~w~n~w~n~n~w',
+           [L, ExText, Head, ItemText]).
+
+lv_ty_item_text(item(N, S, IR, From, Us, Why), Line) :-
+    (   Us == [] -> UT = 'none' ; atomic_list_concat(Us, ', ', UT) ),
+    (   IR == none
+    ->  Note = 'The grammar reads nothing of it.'
+    ;   From == grammar
+    ->  format(atom(Note), 'The grammar reads its IR as ~q, but level 2 has no Cocolog for that IR.', [IR])
+    ;   format(atom(Note), 'Its IR is kept: ~q; level 2 has no Cocolog for it.', [IR])
+    ),
+    (   Why == []
+    ->  WT = ''
+    ;   atomic_list_concat(Why, '\n   ', W0),
+        format(atom(WT), '   What was wrong:~n   ~w~n', [W0])
+    ),
+    format(atom(Line), '~w. ~w~n   Words no table has: ~w~n   ~w~n~w', [N, S, UT, Note, WT]).
+
+lv_ty_system('You help a rule-based translator. It reads a sentence into an IR (level 1: one Prolog term) and the IR into Cocolog (level 2: Prolog facts and rules). The sentences below are ones it cannot read, or whose IR has no Cocolog. For each sentence give:
+
+1. "rows": a template row for each word in its list of words no table has, so the translator knows the word. Give a row only for a listed word. The kinds:
+   {"kind": "noun", "word": "tiger", "plural": "tigers", "animacy": "animate"}   (animacy: person, animate or inanimate)
+   {"kind": "adjective", "word": "devilled"}
+   {"kind": "adverb", "word": "straightaway"}
+   {"kind": "verb", "base": "dynamize", "past": "dynamized", "participle": "dynamized"}
+   {"kind": "name", "written": "Hollywood", "gender": "none", "animacy": "inanimate"}   (gender: m, f or none)
+   For a language other than English: every row adds "meaning", the English word for it; a noun row adds "gender" (m or f; in German also n); a verb row gives, in place of base, past and participle, "forms": every form of the verb the sentence has and its other forms of the same tense, each {"tense": T, "person": P, "form": F} with T present, past, imperfect, future, conditional or infinitive and P sg, pl, sg(1), sg(2), pl(1) or pl(2) (sg alone is the third person; an infinitive is sg), and "participle"; and an adposition no table has is a row too: {"kind": "adposition", "word": "sin", "meaning": "without"}.
+2. "ir": the sentence as ONE IR term, in exactly the shapes and argument orders the examples use. A meaning is the English base word in lower case (a noun in the singular, a verb in its base form); a meaning of several words is joined by _ (no_longer, round_off). A variable is a capital letter. Use only functors the examples use. The translator writes the IR back into the language, and the IR is kept only where that text keeps the sentence\'s words.
+3. "cocolog": the sentence in Cocolog, in the shapes the examples use: facts and rules, each ending with a full stop, separated by a space. Keep the sentence\'s words in it.
+4. "rewrite": the WHOLE meaning said again in plain sentences of the language, in the forms the example sentences have (a subject, a verb and its objects, common words): one sentence where one will do, else two or three short ones. Keep every content word of the sentence (its nouns, verbs, adjectives and adverbs); leave nothing out. The translator reads each sentence of the rewrite, and keeps it only where every one reads and the rewrite keeps the sentence\'s words. For a sentence that is already plain, the sentence itself.
+
+Answer with one JSON object and nothing else, one entry a sentence, n its number:
+{"sentences": [{"n": 1, "rows": [], "ir": "phrase(np(egg,pl,indef,[devilled]))", "cocolog": "egg(a(pl(devilled(egg)))). devilled(a(pl(devilled(egg)))).", "rewrite": "Devilled eggs."}]}').
+
+%% ---- the answer ----
+
+%% The rows of the reply: built, added, and kept where no read sentence
+%% with the word reads otherwise.
+lv_ty_rows(L, Items, As, Kept) :-
+    findall(R-W, ( member(I, Items), I = item(N, _, _, _, Us, _),
+                   member(A, As), lv_get(A, n, N),
+                   lv_get(A, rows, Rs), is_list(Rs),
+                   member(Rj, Rs), lv_ty_row(L, Us, Rj, R, W) ), RWs0),
+    list_to_set(RWs0, RWs1),
+    include(lv_ty_row_new, RWs1, RWs),
+    (   RWs == []
+    ->  Kept = []
+    ;   with_local_clauses(forall(member(R-_, RWs), assertz(R))),
+        lv_ty_remake(L),
+        partition(lv_ty_row_holds(L), RWs, Kept, Dropped),
+        (   Dropped == []
+        ->  true
+        ;   with_local_clauses(forall(member(R-_, Dropped), ignore(retract(R)))),
+            lv_ty_remake(L)
+        ),
+        forall(( member(R-_, Kept), \+ reason_live_row(L, R) ),
+               ( assertz(reason_live_row(L, R)), lv_count(typology_rows) )),
+        length(Dropped, ND), lv_count(typology_rows_refused, ND)
+    ).
+
+%% A row is new where no row of its kind has its meaning and its word: the
+%% model gave `hero' the regular class beside the table's `oes' row, and
+%% the two made one plural twice.
+lv_ty_row_new(R-_) :-
+    \+ call(R),
+    \+ lv_ty_row_had(R).
+
+lv_ty_row_had(ty_noun_in(L, M, _, _, W, _)) :-
+    once(( ty_noun_in(L, M, _, _, W, _) ; ty_noun(L, M, _, _, W, _) )).
+lv_ty_row_had(ty_noun(L, M, _, _, W, _)) :-
+    once(( ty_noun_in(L, M, _, _, W, _) ; ty_noun(L, M, _, _, W, _) )).
+lv_ty_row_had(ty_adjective(L, M, _, _, W)) :- once(ty_adjective(L, M, _, _, W)).
+lv_ty_row_had(ty_adverb(L, M, W)) :- once(ty_adverb(L, M, W)).
+lv_ty_row_had(ty_verb_in(L, M, B, _)) :-
+    once(( ty_verb_in(L, M, B, _) ; ty_irregular_verb(L, M, B, _, _) )).
+lv_ty_row_had(ty_irregular_verb(L, M, B, _, _)) :-
+    once(( ty_verb_in(L, M, B, _) ; ty_irregular_verb(L, M, B, _, _) )).
+lv_ty_row_had(ty_participle(L, M, _)) :- once(ty_participle(L, M, _)).
+
+lv_ty_remake(L) :-
+    with_local_clauses(( ty_unexpand(L), ty_expand(L),
+                         ty_vfirst_make(L), ty_feats_make(L), ty_marked_make(L) )).
+
+%% One sentence's answer: its IR (the one it has, the grammar's with the
+%% rows, the model's, the rewrite's), its Cocolog (level 2's, the model's,
+%% the rewrite's), the IR and the Cocolog saved where they are new, and
+%% Why, what was wrong with each part that was refused.
+lv_ty_one(L, item(N, S, IR0, From0, _, _), As, Kept, live(From, Code, T1, T2), Why) :-
+    (   member(A, As), lv_get(A, n, N) -> true ; A = json([]) ),
+    (   IR0 \== none
+    ->  IR = IR0, From = From0, WI = []
+    ;   Kept \== [], lv_ty_static(L, S, IR1), IR1 \== none
+    ->  IR = IR1, From = rows, WI = []
+    ;   lv_ty_model_ir(L, S, A, IR2, W1), W1 == ok
+    ->  IR = IR2, From = model, WI = [],
+        assertz(reason_live_ir(L, S, IR2)), lv_count(typology_irs)
+    ;   lv_ty_model_ir(L, S, A, _, W1),
+        lv_ty_rewrite_ir(L, S, A, IR3, W2),
+        (   W2 == ok
+        ->  IR = IR3, From = rewrite, WI = [],
+            assertz(reason_live_ir(L, S, IR3)), lv_count(typology_irs)
+        ;   IR = none, From = none, WI = [W1, W2]
+        )
+    ),
+    (   IR \== none, lv_ty_limit(typology_write(L, IR, T10)) -> T1 = T10 ; T1 = '' ),
+    (   IR \== none, lv_ty_logic_any(IR, U0)
+    ->  Code = logic, WC = [],
+        ( lv_ty_limit(logic_write(L, U0, T20)) -> T2 = T20 ; T2 = '' )
+    ;   lv_ty_model_code(L, S, A, C, T21, W3), W3 == ok
+    ->  Code = model, T2 = T21, WC = [],
+        assertz(reason_live_code(L, S, C)), lv_count(typology_codes)
+    ;   lv_ty_model_code(L, S, A, _, _, W3),
+        lv_ty_rewrite_code(L, S, A, C4, T40, W4),
+        (   W4 == ok
+        ->  Code = rewrite, T2 = T40, WC = [],
+            assertz(reason_live_code(L, S, C4)), lv_count(typology_codes)
+        ;   Code = none, T2 = '', WC = [W3, W4]
+        )
+    ),
+    append(WI, WC, Why0),
+    exclude(==(ok), Why0, Why1),
+    list_to_set(Why1, Why).
+
+%% The model's IR: ok, or what was wrong with it.
+lv_ty_model_ir(L, S, A, IR, Why) :-
+    (   lv_get(A, ir, IRt0), atom(IRt0) -> IRt = IRt0 ; IRt = '' ),
+    (   IRt == ''
+    ->  Why = 'You gave no IR.'
+    ;   \+ ( catch(term_to_atom(IR0, IRt), _, fail), nonvar(IR0) )
+    ->  Why = 'Your IR is no Prolog term.'
+    ;   term_to_atom(IR, IRt),
+        (   lv_ty_limit(typology_write(L, IR, TW))
+        ->  lv_ty_lost(S, TW, Lost),
+            (   Lost == [], lv_ty_logic_kept(S, TW, Why0)
+            ->  Why = Why0
+            ;   atomic_list_concat(Lost, ', ', LT),
+                format(atom(Why), 'Your IR is written back as "~w", which leaves out: ~w.', [TW, LT])
+            )
+        ;   Why = 'The translator cannot write your IR: it has a shape or a meaning with no rule. Use only the shapes of the examples.'
+        )
+    ).
+
+%% The rewrite: every sentence of it read by the grammar, one IR, or
+%% and([...]) of several where the writer writes it; ok, or what was wrong.
+lv_ty_rewrite_ir(L, S, A, IR, Why) :-
+    (   \+ ( lv_get(A, rewrite, RW0), atom(RW0), RW0 \== '' )
+    ->  Why = 'You gave no rewrite.'
+    ;   lv_get(A, rewrite, RW0),
+        rv_split(RW0, Rs0),
+        findall(R, ( member(R0, Rs0), lv_sentence(R0, R) ), Rs),
+        Rs \== [],
+        atomic_list_concat(Rs, ' ', RW),
+        (   RW == S
+        ->  Why = 'Your rewrite is the sentence itself, which the translator cannot read.'
+        ;   member(R1, Rs), lv_ty_static(L, R1, none)
+        ->  format(atom(Why), 'The translator cannot read "~w" of your rewrite: use shorter sentences in the forms of the examples.', [R1])
+        ;   lv_ty_lost(S, RW, Lost), Lost \== []
+        ->  atomic_list_concat(Lost, ', ', LT),
+            format(atom(Why), 'Your rewrite "~w" leaves out: ~w.', [RW, LT])
+        ;   lv_ty_logic_kept(S, RW, W0), W0 \== ok
+        ->  Why = W0
+        ;   maplist(lv_ty_static(L), Rs, IRs),
+            ( IRs = [IR] -> true ; IR = and(IRs) ),
+            lv_ty_limit(typology_write(L, IR, _))
+        ->  Why = ok
+        ;   format(atom(Why), 'The translator reads your rewrite "~w" but cannot write it as one sentence: give one sentence.', [RW])
+        )
+    ).
+
+%% The model's Cocolog: ok and its text said back, or what was wrong. A
+%% Cocolog of a language other than English has the meanings, English
+%% words, and not the sentence's: it is kept where it is said back as
+%% sentences of the language that keep the sentence's words.
+lv_ty_model_code(L, S, A, C, T, Why) :-
+    L \== english,
+    !,
+    (   lv_get(A, cocolog, C0), atom(C0) -> C = C0 ; C = '' ),
+    (   C == ''
+    ->  Why = 'You gave no Cocolog.', T = ''
+    ;   \+ lv_ty_limit(cocolog_read(C, _))
+    ->  Why = 'Your Cocolog does not read as Cocolog.', T = ''
+    ;   lv_ty_limit(cocolog_read(C, U)),
+        \+ lv_ty_limit(lv_ty_code_back(L, U, _))
+    ->  Why = 'Your Cocolog is not said back as sentences of the language: give a row for each word, and the shapes of the examples.', T = ''
+    ;   lv_ty_limit(cocolog_read(C, U)),
+        lv_ty_limit(lv_ty_code_back(L, U, T0)),
+        lv_ty_lost(S, T0, Lost), Lost \== []
+    ->  atomic_list_concat(Lost, ', ', LT),
+        format(atom(Why), 'Your Cocolog is said back as "~w", which leaves out: ~w.', [T0, LT]), T = ''
+    ;   lv_ty_limit(cocolog_read(C, U)),
+        lv_ty_limit(lv_ty_code_back(L, U, T0)),
+        lv_ty_logic_kept(S, T0, W0), W0 \== ok
+    ->  Why = W0, T = ''
+    ;   lv_ty_limit(cocolog_read(C, U)),
+        lv_ty_limit(lv_ty_code_back(L, U, T)),
+        Why = ok
+    ).
+lv_ty_model_code(L, S, A, C, T, Why) :-
+    (   lv_get(A, cocolog, C0), atom(C0) -> C = C0 ; C = '' ),
+    (   C == ''
+    ->  Why = 'You gave no Cocolog.', T = ''
+    ;   lv_ty_lost(S, C, Lost), Lost \== []
+    ->  atomic_list_concat(Lost, ', ', LT),
+        format(atom(Why), 'Your Cocolog leaves out: ~w.', [LT]), T = ''
+    ;   \+ lv_ty_limit(cocolog_read(C, _))
+    ->  Why = 'Your Cocolog does not read as Cocolog.', T = ''
+    ;   lv_ty_limit(cocolog_read(C, U)),
+        lv_ty_limit(lv_ty_code_back(L, U, T)),
+        lv_ty_logic_kept(S, T, ok)
+    ->  Why = ok
+    ;   lv_ty_code_logic_kept(S, C),
+        lv_ty_limit(cocolog_read(C, U)),
+        lv_ty_limit(logic_write(L, U, T))
+    ->  Why = ok
+    ;   T = '',
+        Why = 'Your Cocolog leaves out the words that turn the meaning (if as a rule, not as is_not).'
+    ).
+
+%% A Cocolog no group of which is said as a sentence of the language is
+%% kept where its own text keeps the logic words: a condition (if, unless,
+%% because, when) as a rule's `:-' or the word, a negation as not, is_not
+%% or never, a choice as or. Its text said back is logic_write/3's, a
+%% general sentence where no other is.
+lv_ty_code_logic_kept(S, C) :-
+    lv_logic_words(S, Ws),
+    forall(member(W, Ws), lv_ty_code_has(W, C)).
+
+lv_ty_code_has(W, C) :-
+    (   memberchk(W, [if, unless, because]) -> sub_atom(C, _, _, _, ':-')
+    ;   memberchk(W, [not, no, never, nor, neither, nobody, nothing, without])
+    ->  once(( member(X, [not, is_not, never, no, nobody, nothing, without]), sub_atom(C, _, _, _, X) ))
+    ;   sub_atom(C, _, _, _, W)
+    ).
+
+%% Level 2's Cocolog of the rewrite's reading, said back as sentences.
+lv_ty_rewrite_code(L, S, A, C, T, Why) :-
+    (   lv_ty_rewrite_ir(L, S, A, IR, ok),
+        lv_ty_logic_any(IR, U),
+        cocolog_write(U, C),
+        lv_ty_limit(lv_ty_code_back(L, U, T)),
+        lv_ty_logic_kept(S, T, ok)
+    ->  Why = ok
+    ;   Why = 'The rewrite has no Cocolog that says back as sentences.', C = '', T = ''
+    ).
+
+%% WHAT THE MODEL GIVES KEEPS THE SENTENCE'S WORDS: four in five of the
+%% sentence's words (lv_words/2: three letters or more, the commonest
+%% left out) are in the text it is checked against -- the model's IR
+%% written back, its rewrite, its Cocolog -- a word matching one that
+%% begins with the same four letters (`admitted', `admission'). An IR the
+%% writer writes is not yet an IR of the sentence: the writer passes by a
+%% shape it has no rule for (that(clause(...)) after `believe'), and the
+%% first test of the model's IRs wrote `Sometimes she wished she were back
+%% in England.' as `She sometimes wished in England.' Lost is the words
+%% the text leaves out where it leaves out more than one in five, else [].
+lv_ty_lost(S, T, Lost) :-
+    lv_words(S, Ws),
+    lv_words(T, Ts),
+    findall(W, ( member(W, Ws), \+ ( member(X, Ts), lv_word_match(W, X) ) ), Lost0),
+    length(Ws, N), length(Lost0, K),
+    (   K * 5 =< N -> Lost = [] ; Lost = Lost0 ).
+
+%% THE WORDS OF THE LOGIC ARE KEPT TOO: a word of the sentence that turns
+%% its meaning (if, not, or, every, ...) is in the text said back, or the
+%% answer is refused: the first test with a second round kept `If my
+%% partner has a spade stopper I can bid no trump.' as two facts, its
+%% Cocolog said back as `My partner has a spade stopper. I can bid no
+%% trump.' Why is ok, or what was left out.
+lv_ty_logic_kept(S, T, Why) :-
+    lv_logic_words(S, Ws),
+    lv_logic_words(T, Ts),
+    subtract(Ws, Ts, Lost),
+    (   Lost == [] -> Why = ok
+    ;   atomic_list_concat(Lost, ', ', LT),
+        format(atom(Why), '"~w" leaves out the words that turn the meaning: ~w.', [T, LT])
+    ).
+
+lv_logic_words(S, Ws) :-
+    downcase_atom(S, D),
+    atom_codes(D, Cs),
+    maplist(lv_logic_code, Cs, Cs1),
+    atom_codes(A, Cs1),
+    atomic_list_concat(Ws0, ' ', A),
+    findall(W1, ( member(W, Ws0), lv_logic_word(W, W1) ), Ws1),
+    sort(Ws1, Ws).
+
+lv_logic_code(C, D) :- ( C >= 0'a, C =< 0'z -> D = C ; C == 0'' -> D = C ; D = 32 ).
+
+lv_logic_word(W, W1) :-
+    (   memberchk(W, [if, unless, not, no, never, nor, or, because, without, every, nobody, nothing, neither])
+    ->  W1 = W
+    ;   lv_logic_other(W, W0)
+    ->  W1 = W0
+    ;   atom_concat(_, 'n\'t', W)
+    ->  W1 = not
+    ;   W == cannot
+    ->  W1 = not
+    ).
+
+%% The same words of the other templates (letters a to z alone: a word
+%% with an accent is not one).
+lv_logic_other(W, W1) :-
+    memberchk(W-W1, [si-if, wenn-if, falls-if,
+                     non-not, pas-not, nicht-not, kein-not, keine-not, keinen-not, keinem-not,
+                     keiner-not, keines-not,
+                     nunca-never, mai-never, jamais-never, nie-never, niemals-never,
+                     ni-nor, weder-nor, o-or, ou-or, oder-or,
+                     porque-because, weil-because, parce-because,
+                     sin-without, senza-without, sans-without, ohne-without,
+                     nadie-nobody, nessuno-nobody, niemand-nobody,
+                     nada-nothing, niente-nothing, nulla-nothing, rien-nothing, nichts-nothing,
+                     cada-every, ogni-every, chaque-every, jeder-every, jede-every, jedes-every,
+                     jeden-every, jedem-every]).
+
+lv_word_match(W, X) :-
+    (   W == X -> true
+    ;   atom_length(W, LW), atom_length(X, LX),
+        LW >= 4, LX >= 4,
+        sub_atom(W, 0, 4, _, P), sub_atom(X, 0, 4, _, P)
+    ).
+
+%% A Cocolog said back: every group of its items a sentence of the
+%% language that reads back to them (logic.pl's lg_say_all/3), none a
+%% general sentence.
+lv_ty_code_back(L, utterance(_, Items), T) :-
+    lg_code_loaded(cocolog),
+    lg_groups(Items, Gs),
+    lg_say_all(L, Gs, Said),
+    \+ memberchk(_-general, Said),
+    findall(S, member(S-_, Said), Ss),
+    atomic_list_concat(Ss, ' ', T).
+
+%% A row holds where the read sentences with its word (ten at most) read
+%% as lexicon/prose-read.tsv says they read. Those are English sentences:
+%% a row of another language has no read sentences to hold to (the French
+%% noun `bus' is no English sentence's word).
+lv_ty_row_holds(L, _) :-
+    L \== english,
+    !.
+lv_ty_row_holds(L, _-W) :-
+    lv_ex_ready,
+    findall(Id, '$lv_exw'(W, Id), Ids0),
+    lv_take(10, Ids0, Ids),
+    forall(( member(Id, Ids), '$lv_ex'(Id, S, IRt, _) ),
+           (   catch(term_to_atom(IRf, IRt), _, fail),
+               lv_ty_static(L, S, IR2),
+               IR2 =@= IRf
+           )).
+
+%% A row from the reply: the word one of the sentence's words no table
+%% has; its meaning the "meaning" given, else the word.
+lv_ty_row(L, Us, J, Row, W) :-
+    lv_get(J, kind, K),
+    lv_ty_row_(K, L, Us, J, Row, W).
+
+lv_ty_row_(noun, L, Us, J, Row, W) :-
+    lv_ty_noun_word(L, J, word, W),
+    ( lv_ty_noun_word(L, J, plural, P) -> true ; atom_concat(W, s, P) ),
+    once(( memberchk(W, Us) ; memberchk(P, Us)
+         ; atom_concat(W, '\'s', X1), memberchk(X1, Us)
+         ; atom_concat(P, '\'', X2), memberchk(X2, Us)
+         ; member(U, Us), lv_ty_elided(U, W) )),
+    lv_ty_meaning(J, W, M),
+    lv_ty_other(L, J, M),
+    ( lv_get(J, animacy, A0), atom(A0), memberchk(A0, [person, animate, inanimate]) -> A = A0 ; A = unknown ),
+    lv_ty_gender(J, G),
+    ( lv_ty_genders(L) -> G \== none ; true ),
+    (   ty_noun_class(L, C, Es), ty_class_form(Es, W, P1), P1 == P
+    ->  Row = ty_noun_in(L, M, G, A, W, C)
+    ;   Row = ty_noun(L, M, G, A, W, P)
+    ).
+lv_ty_row_(adjective, L, Us, J, ty_adjective(L, M, any, any, W), W) :-
+    lv_ty_word(J, word, W), memberchk(W, Us),
+    lv_ty_meaning(J, W, M),
+    lv_ty_other(L, J, M).
+lv_ty_row_(adverb, L, Us, J, ty_adverb(L, M, W), W) :-
+    lv_ty_word(J, word, W), memberchk(W, Us),
+    lv_ty_meaning(J, W, M),
+    lv_ty_other(L, J, M).
+lv_ty_row_(verb, L, Us, J, Row, W) :-
+    \+ ty_conjugation(L, _, _),
+    !,
+    lv_get(J, forms, Fs), is_list(Fs),
+    findall(T-P-F, ( member(Fj, Fs), lv_ty_form(L, Fj, T, P, F) ), TPFs),
+    once(( member(_-_-F1, TPFs), memberchk(F1, Us) )),
+    lv_ty_meaning_given(J, _),
+    lv_ty_meaning(J, F1, M),
+    lv_ty_meaning_open(M),
+    (   member(T-P-W, TPFs), Row = ty_verb(L, M, T, P, pos, [W])
+    ;   lv_ty_word(J, participle, W), \+ ty_participle(L, M, _), Row = ty_participle(L, M, W)
+    ).
+lv_ty_row_(verb, L, Us, J, Row, B) :-
+    lv_ty_word(J, base, B),
+    ( lv_ty_word(J, past, Pa) -> true ; atom_concat(B, ed, Pa) ),
+    ( lv_ty_word(J, participle, Pp) -> true ; Pp = Pa ),
+    once(( member(F, [B, Pa, Pp]), memberchk(F, Us)
+         ; member(U, Us), atom_concat(B, _, U) )),
+    lv_ty_meaning(J, B, M),
+    (   ty_conjugation(L, C, Parts),
+        ty_verb_part(past(sg), Parts, [], B, Pa1, 0), Pa1 == Pa,
+        ty_verb_part(participle, Parts, [], B, Pp1, 0), Pp1 == Pp
+    ->  Row = ty_verb_in(L, M, B, C)
+    ;   once(ty_conjugation(L, C0, _)),
+        Row = ty_irregular_verb(L, M, B, C0, [past(sg)-Pa, participle-Pp])
+    ).
+lv_ty_row_(adposition, L, Us, J, ty_adposition(L, M, [W]), W) :-
+    L \== english,
+    lv_ty_word(J, word, W), memberchk(W, Us),
+    lv_ty_meaning_given(J, M),
+    lv_ty_preposition(M),
+    \+ ty_adposition(L, M, _).
+lv_ty_row_(name, L, Us, J, ty_name(L, M, Wr, G, A), W) :-
+    lv_get(J, written, Wr), atom(Wr), Wr \== '',
+    downcase_atom(Wr, W0),
+    atomic_list_concat(Parts, ' ', W0),
+    once(( member(W, Parts), memberchk(W, Us) )),
+    atomic_list_concat(Parts, '_', M),
+    lv_ty_gender(J, G0), ( memberchk(G0, [m, f]) -> G = G0 ; G = none ),
+    ( lv_get(J, animacy, A0), atom(A0), memberchk(A0, [person, animate, inanimate]) -> A = A0 ; A = inanimate ).
+
+lv_ty_form(L, Fj, T, P, F) :-
+    lv_get(Fj, tense, T), atom(T),
+    memberchk(T, [present, past, imperfect, future, conditional, infinitive]),
+    once(ty_verb(L, _, T, _, _, _)),
+    lv_get(Fj, person, P0), atom(P0),
+    catch(term_to_atom(P, P0), _, fail),
+    memberchk(P, [sg, pl, sg(1), sg(2), pl(1), pl(2)]),
+    ( T == infinitive -> P == sg ; true ),
+    lv_ty_word(Fj, form, F).
+
+%% A row's meaning is a word of an open class: a model that gives the
+%% Spanish `sin' as an adverb meaning `without', or `nadie' as one meaning
+%% `nobody', gives a word the grammar has rows of its own for.
+lv_ty_meaning_open(M) :-
+    \+ lv_ty_preposition(M),
+    \+ memberchk(M, [nobody, nothing, someone, something, somebody, everyone, everything, everybody,
+                     anyone, anything, none, no, not, never, nor, neither, either, and, or, but, if,
+                     because, unless, although, though, while, the, a, an, this, that, these, those,
+                     he, she, it, they, we, you, i, me, him, her, them, us, my, your, his, its, our,
+                     their, who, whom, whose, which, what, where, when, why, how, all, every, each,
+                     some, any, many, much, few, more, most, less, least, very, too, also, only]).
+
+lv_ty_preposition(M) :-
+    memberchk(M, [about, above, across, after, against, along, among, around, at, before, behind,
+                  below, beneath, beside, between, beyond, by, despite, during, except, for, from,
+                  in, inside, into, like, near, of, off, on, onto, outside, over, past, since,
+                  through, throughout, to, toward, towards, under, until, upon, with, within,
+                  without]).
+
+%% A row's word: letters and hyphens, no possessive form (`nation's' is
+%% the noun `nation'), and no word of a closed class the grammar has rows
+%% of its own for (whether, whatever, than, ...).
+lv_ty_word(J, K, W) :-
+    lv_get(J, K, W0), atom(W0), W0 \== '',
+    downcase_atom(W0, W),
+    atom_codes(W, Cs),
+    forall(member(C, Cs), ( C >= 0'a, C =< 0'z ; C == 0'- ; C > 127 )),
+    \+ memberchk(W, [whether, whatever, whoever, whomever, whichever, wherever, whenever,
+                     if, unless, than, that, which, who, whom, whose, what, where, when]).
+
+%% A token of an elided article and a noun (French and Italian `l'orchestre').
+lv_ty_elided(U, W) :-
+    atom_concat(Pre, W, U),
+    atom_length(Pre, N), N >= 2, N =< 3,
+    sub_atom(Pre, _, 1, 0, '\'').
+
+%% A noun's word, with its capital where the template's nouns keep theirs.
+lv_ty_noun_word(L, J, K, W) :-
+    lv_ty_word(J, K, W1),
+    (   ty_capital_nouns(L)
+    ->  sub_atom(W1, 0, 1, _, C), upcase_atom(C, U), sub_atom(W1, 1, _, 0, R), atom_concat(U, R, W)
+    ;   W = W1
+    ).
+
+%% A row's meaning: the "meaning" given, its words joined by _ (`almond
+%% tree' and `almond_tree' are almond_tree), else the word.
+lv_ty_meaning(J, W, M) :-
+    (   lv_ty_meaning_given(J, M0) -> M = M0 ; M = W ).
+
+lv_ty_meaning_given(J, M) :-
+    lv_get(J, meaning, M0), atom(M0), M0 \== '',
+    downcase_atom(M0, M1),
+    atomic_list_concat(Ps0, ' ', M1), exclude(==(''), Ps0, Ps),
+    atomic_list_concat(Ps, '_', M),
+    atom_codes(M, Cs),
+    forall(member(C, Cs), ( C >= 0'a, C =< 0'z ; C == 0'_ ; C == 0'- )).
+
+%% A row of a language other than English gives its meaning, a word of
+%% an open class.
+lv_ty_other(english, _, _) :- !.
+lv_ty_other(_, J, M) :-
+    lv_ty_meaning_given(J, _),
+    lv_ty_meaning_open(M).
+
+%% A template whose nouns have a gender: a noun row with none is refused.
+lv_ty_genders(L) :-
+    L \== english,
+    once(( ty_noun(L, _, G, _, _, _), G \== none )).
+
+lv_ty_gender(J, G) :-
+    ( lv_get(J, gender, G0), atom(G0), memberchk(G0, [m, f, n]) -> G = G0 ; G = none ).
+
+
 %% ---- the model ---------------------------------------------------------------------
 
 reason_live_ready :-
@@ -925,7 +1711,8 @@ lv_count(K, N) :-
 reason_live_stats(Pairs) :-
     findall(K-V, ( member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                               lessons, rewrites, kinds, thirds, restatements, topics,
-                              topics_refused]),
+                              topics_refused, typology_items, typology_read, typology_rows,
+                              typology_rows_refused, typology_irs, typology_codes]),
                    atom_concat('$reason_live_', K, G),
                    ( catch(nb_getval(G, V0), _, fail), integer(V0) -> V = V0 ; V = 0 ) ),
             Pairs).
@@ -933,7 +1720,8 @@ reason_live_stats(Pairs) :-
 reason_live_stats_reset :-
     forall(member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                       lessons, rewrites, kinds, thirds, restatements, topics,
-                      topics_refused]),
+                      topics_refused, typology_items, typology_read, typology_rows,
+                      typology_rows_refused, typology_irs, typology_codes]),
            ( atom_concat('$reason_live_', K, G), nb_setval(G, 0) )).
 
 reason_live_forget :-
@@ -945,7 +1733,22 @@ reason_live_forget :-
     retractall(reason_live_kind(_, _)),
     retractall(reason_live_third(_, _)),
     retractall(reason_live_restatement(_, _)),
-    retractall(reason_live_topics(_, _)).
+    retractall(reason_live_topics(_, _)),
+    lv_rows_forget,
+    retractall(reason_live_ir(_, _, _)),
+    retractall(reason_live_code(_, _, _)),
+    retractall(reason_live_asked(_, _, _)).
+
+%% The rows live mode saved, out of the tables: the forms the classes made
+%% go first (ty_unexpand/1 finds them by their rows), then the rows, then
+%% the forms and the derived tables are made again.
+lv_rows_forget :-
+    findall(L-Row, reason_live_row(L, Row), LRs),
+    findall(L, member(L-_, LRs), Ls0), sort(Ls0, Ls),
+    forall(member(L, Ls), with_local_clauses(catch(ty_unexpand(L), _, true))),
+    forall(member(_-Row, LRs), with_local_clauses(ignore(retract(Row)))),
+    retractall(reason_live_row(_, _)),
+    forall(member(L, Ls), catch(lv_ty_remake(L), _, true)).
 
 lv_unteach(ir(From), Line) :- !,
     (   atom(Line), catch(reason_text(Line, Terms), _, fail)

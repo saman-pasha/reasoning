@@ -14,12 +14,15 @@
 :- use_module(library(reasoning/reason)).
 :- use_module(library(reasoning/live)).
 :- use_module(library(reasoning/translate)).
+:- use_module(library(reasoning/typology)).
+:- use_module(library(reasoning/logic)).
 
 main :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'REASON_MODE']),
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
-    second_round, context, bad_reply, kinds, explanation, translator, tagger, restate, forget,
+    second_round, context, bad_reply, kinds, explanation, translator, tagger, restate,
+    typology_live, typology_other, rows_kept, forget,
     checks_done.
 
 %% the model's sections run with the grammar alone in front of it; the
@@ -375,6 +378,144 @@ restate :-
     check('a reply that is no answer fails', R10, no),
     fresh.
 
+%% ---- a typology sentence the grammar does not read (since 1.180.0) -------------
+
+typology_live :-
+    section('a typology sentence the grammar does not read'),
+    fresh,
+    typology_load(english),
+    S1 = 'The brush provided a covert for game.',
+    IR1 = clause(provide, past, pos, np(brush, sg, def, []), np(covert, sg, indef, []), [pp(for, np(game, sg, mass, []))]),
+    yes_no(typology_read(english, S1, _), R0),
+    check('static mode reads nothing of it', R0, no),
+    calls(C0),
+    check('and asks nothing', C0, 0),
+    reason_set_mode(live),
+    assertz(reason_live_stub('The brush provided', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "clause(provide,past,pos,np(brush,sg,def,[]),np(covert,sg,indef,[]),[pp(for,np(game,sg,mass,[]))])", "cocolog": ""}]}')),
+    ( typology_read(english, S1, G1) -> true ; G1 = none ),
+    check('live mode keeps the model\'s IR, which the typology writes back', G1, IR1),
+    ( logic_read(english, S1, U1), cocolog_write(U1, K1) -> true ; K1 = none ),
+    check('and level 2 has a Cocolog for it', K1, 'covert(a(covert)).\npast(for(provide(the(brush), a(covert)), game)).\n'),
+    ( typology_read(english, S1, _) -> true ; true ),
+    calls(C1),
+    check('the sentence is asked once', C1, 1),
+    findall(W1, reason_live_asked(english, S1, W1), Ws1),
+    check('the answer saved, with the IR and the Cocolog written back',
+          Ws1, [live(model, logic, 'The brush provided a covert for game.', 'The brush provided a covert for game.')]),
+    S2 = 'Aphids are transmitters of plant diseases.',
+    assertz(reason_live_stub('Aphids are', typology,
+        '{"sentences": [{"n": 1, "rows": [{"kind": "noun", "word": "aphid", "plural": "aphids", "animacy": "animate"}, {"kind": "noun", "word": "plant", "plural": "plants"}], "ir": "", "cocolog": ""}]}')),
+    ( typology_read(english, S2, G2) -> true ; G2 = none ),
+    check('a row the model gives a word no table has makes the grammar read the sentence',
+          G2, copula(present, pos, np(aphid, pl, indef, []), of(np(disease, pl, indef, [n(plant)]), np(transmitter, pl, indef, [])))),
+    findall(Row, reason_live_row(english, Row), Rows),
+    check('the row saved, and none for a word a table has', Rows, [ty_noun_in(english, aphid, none, animate, aphid, regular)]),
+    findall(F2, reason_live_asked(english, S2, live(F2, _, _, _)), Fs2),
+    check('the IR is the grammar\'s, with the row', Fs2, [rows]),
+    S3 = 'Force equals mass times acceleration.',
+    assertz(reason_live_stub('Force equals', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "", "cocolog": "equal(force, mass_times_acceleration)."}]}')),
+    ( logic_read(english, S3, U3), cocolog_write(U3, K3) -> true ; K3 = none ),
+    check('where level 2 has no form for the grammar\'s IR, the model\'s Cocolog, which keeps the sentence\'s words and says back as a sentence',
+          K3, 'equal(force, mass_times_acceleration).\n'),
+    findall(W3, reason_live_asked(english, S3, W3), Ws3),
+    check('saved with its source and its text', Ws3, [live(grammar, model, 'Force that equals mass times acceleration.', 'Force is Mass Times Acceleration\'s equal.')]),
+    S5 = 'The judges all wigged and robed.',
+    assertz(reason_live_stub('leaves out: robed', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "", "cocolog": "", "rewrite": "The judges were wigged and robed."}]}')),
+    assertz(reason_live_stub('The judges all wigged', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "", "cocolog": "", "rewrite": "The judges were wigged."}]}')),
+    calls(C50),
+    ( typology_read(english, S5, G5) -> true ; G5 = none ),
+    calls(C51), C5d is C51 - C50,
+    check('a rewrite that leaves a word out is sent back with the word, and the second round\'s is kept', C5d, 2),
+    check('its IR the grammar\'s reading of the rewrite', G5, copula(past, pos, np(judge, pl, def, []), adj([wigged, robed]))),
+    findall(W5, reason_live_asked(english, S5, W5), Ws5),
+    check('and its Cocolog level 2\'s', Ws5, [live(rewrite, logic, 'The judges were wigged and robed.', 'The judges were wigged. The judges were robed.')]),
+    S4 = 'The twigs hereof are physic.',
+    assertz(reason_live_stub('The twigs hereof', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "phrase(np(zzqqx,sg,def,[]))", "cocolog": "zzqq(twig)."}]}')),
+    yes_no(typology_read(english, S4, _), R4),
+    check('an IR the typology cannot write is refused', R4, no),
+    findall(W4, reason_live_asked(english, S4, W4), Ws4),
+    check('and a Cocolog said back only as a general sentence too, the answer saved as none', Ws4, [live(none, none, '', '')]),
+    calls(C4), yes_no(typology_read(english, S4, _), _), calls(C5),
+    check('and not asked again', C5, C4),
+    reason_set_mode(static),
+    retractall(reason_live_stub(_, _, _)),
+    yes_no(typology_read(english, S1, _), R5),
+    check('static mode reads the saved IR', R5, yes),
+    yes_no(( logic_read(english, S3, _) ), R6),
+    check('and the saved Cocolog', R6, yes),
+    with_local_clauses(( ty_unexpand(english), forall(reason_live_row(english, Rw), ignore(retract(Rw))) )),
+    typology_load(english),
+    yes_no(typology_read(english, S2, _), R7),
+    check('typology_load/1 adds the rows saved', R7, yes),
+    reason_live_forget,
+    typology_load(english),
+    yes_no(typology_read(english, S1, _), R8),
+    check('forgetting takes the IR back', R8, no),
+    yes_no(typology_read(english, S2, _), R9),
+    check('and the row', R9, no).
+
+%% the other templates: a noun's gender, a verb's forms a row each, the
+%% capital of a German noun, a meaning of a closed class refused
+typology_other :-
+    section('a sentence of another template the grammar does not read'),
+    fresh,
+    typology_load(spanish),
+    reason_set_mode(live),
+    S1 = 'El dron sobrevoló el invernadero.',
+    assertz(reason_live_stub('El dron sobrevol', typology,
+      '{"sentences": [{"n": 1, "rows": [{"kind": "noun", "word": "dron", "plural": "drones", "gender": "m", "meaning": "drone"}, {"kind": "noun", "word": "invernadero", "plural": "invernaderos", "gender": "m", "meaning": "greenhouse"}, {"kind": "verb", "meaning": "overfly", "forms": [{"tense": "past", "person": "sg", "form": "sobrevoló"}, {"tense": "past", "person": "pl", "form": "sobrevolaron"}], "participle": "sobrevolado"}, {"kind": "adverb", "word": "sobrevoló", "meaning": "over"}], "ir": "", "cocolog": ""}]}')),
+    ( typology_read(spanish, S1, G1) -> true ; G1 = none ),
+    check('Spanish: the rows the model gives make the grammar read it',
+          G1, clause(overfly, past, pos, np(drone, sg, def, []), np(greenhouse, sg, def, []))),
+    ( logic_read(spanish, S1, U1), cocolog_write(U1, K1) -> true ; K1 = none ),
+    check('and level 2 has its Cocolog', K1, 'past(overfly(the(drone), the(greenhouse))).\n'),
+    findall(R1, reason_live_row(spanish, R1), Rs1),
+    check('a noun with its gender, each form of a verb a row, and no adverb meaning a preposition',
+          Rs1, [ty_noun(spanish, drone, m, unknown, dron, drones),
+                ty_noun(spanish, greenhouse, m, unknown, invernadero, invernaderos),
+                ty_verb(spanish, overfly, past, sg, pos, ['sobrevoló']),
+                ty_verb(spanish, overfly, past, pl, pos, [sobrevolaron]),
+                ty_participle(spanish, overfly, sobrevolado)]),
+    typology_load(german),
+    S2 = 'Die Bienen bestäuben die Mandelbäume.',
+    assertz(reason_live_stub('Die Bienen', typology,
+      '{"sentences": [{"n": 1, "rows": [{"kind": "noun", "word": "Biene", "plural": "Bienen", "gender": "f", "meaning": "bee"}, {"kind": "noun", "word": "Mandelbaum", "plural": "Mandelbäume", "gender": "m", "meaning": "almond tree"}, {"kind": "noun", "word": "Gewächs", "plural": "Gewächse", "meaning": "plant"}, {"kind": "verb", "meaning": "pollinate", "forms": [{"tense": "present", "person": "pl", "form": "bestäuben"}, {"tense": "present", "person": "sg", "form": "bestäubt"}], "participle": "bestäubt"}], "ir": "", "cocolog": ""}]}')),
+    ( typology_read(german, S2, G2) -> true ; G2 = none ),
+    check('German: a noun with a capital is a noun no table has, not a name',
+          G2, clause(pollinate, present, pos, np(bee, pl, def, []), np(almond_tree, pl, def, []))),
+    findall(N2, reason_live_row(german, ty_noun(german, N2, _, _, _, _)), Ns2),
+    check('a meaning of two words joined by _, and no noun with no gender', Ns2, [bee, almond_tree]),
+    reason_live_forget,
+    typology_load(spanish),
+    typology_load(german).
+
+%% THE SAVED ROWS OUTLIVE THE PROCESS THAT SAVED THEM: three processes over
+%% one store, each loading the template and saving a row; through the first
+%% cut of 1.180.0 the load read the stored rows with the store muted, and
+%% each process's write kept its own row alone
+rows_kept :-
+    section('rows saved by several processes over one store'),
+    scratch(Dir),
+    atomic_list_concat([Dir, '/rows.pl'], F),
+    atomic_list_concat([Dir, '/kb'], KB),
+    setup_call_cleanup(open(F, write, S),
+        format(S, "~w~n~w~n~w~n~w~n",
+               [':- use_module(library(reasoning/reason)).',
+                ':- use_module(library(reasoning/typology)).',
+                'main :- current_prolog_flag(argv, [_, N]), typology_load(german), atom_concat(w, N, W), assertz(reason_live_row(german, ty_adverb(german, W, W))),',
+                '    aggregate_all(count, reason_live_row(german, _), C), format("rows ~d~n", [C]).']),
+        close(S)),
+    findall(O, ( member(N, ['1', '2', '3']),
+                 atomic_list_concat(['--embed ', KB, ' -s ', F, ' -- ', N], Args),
+                 cocolog_out(Args, Cs), atom_codes(O0, Cs),
+                 ( sub_atom(O0, B, _, _, 'rows ') -> sub_atom(O0, B, 6, _, O) ; O = O0 ) ), Os),
+    check('each process sees the rows of those before it', Os, ['rows 1', 'rows 2', 'rows 3']).
+
 %% ---- forgetting --------------------------------------------------------------------
 
 forget :-
@@ -382,7 +523,8 @@ forget :-
     fresh,
     findall(x, ( reason_live_verdict(_, _, _, _) ; reason_live_rewrite(_, _, _) ; reason_live_kind(_, _)
                ; reason_live_third(_, _) ; reason_live_lesson(_, _)
-               ; reason_live_restatement(_, _) ), Left),
+               ; reason_live_restatement(_, _) ; reason_live_row(_, _) ; reason_live_ir(_, _, _)
+               ; reason_live_code(_, _, _) ; reason_live_asked(_, _, _) ), Left),
     check('reason_live_forget/0 leaves nothing saved', Left, []),
     reason_mode(M),
     check('and the tests leave the mode static', M, static).

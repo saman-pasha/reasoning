@@ -106,6 +106,7 @@ main :-
     ),
     reason_live_forget,
     restate,
+    typology_live,
     format("~ndone~n", []).
 
 %% 9. A TEXT SAID AGAIN (since 1.18.0). reason_restate/2,3 gives a text in
@@ -130,6 +131,43 @@ restate :-
     retractall(reason_live_stub(_, _, _)),
     reason_restate('Carol and Dan own a car.', S9c),
     must('and static mode reads what was saved', S9c, S9b),
+    reason_live_forget.
+
+%% 10. A TYPOLOGY SENTENCE THE GRAMMAR DOES NOT READ (since 1.180.0).
+%% typology_read/3 reads a sentence into the IR (lesson 06), logic_read/3
+%% into Cocolog (lesson 07). Where the grammar reads nothing, live mode asks
+%% the model ONCE for the template rows of the words no table has, the
+%% IR, the Cocolog and a rewrite in plain sentences, and keeps each only
+%% where it checks: a row where the read sentences with its word read as
+%% before, an IR where the typology writes it back with the sentence's
+%% words, a rewrite where the grammar reads every sentence of it and it
+%% keeps the sentence's words, a Cocolog where level 2 reads it. What it
+%% keeps, static mode reads too, and under `cocolog --embed' the next
+%% process. tools/logic/live.pl asks for a file of such sentences.
+
+typology_live :-
+    use_module(library(reasoning/typology)),
+    use_module(library(reasoning/logic)),
+    typology_load(english),
+    reason_set_mode(static),
+    S = 'The judges all wigged and robed.',
+    ( typology_read(english, S, _) -> R10 = read ; R10 = refused ),
+    must('static mode: the grammar reads nothing of it', R10, refused),
+    assertz(reason_live_stub('The judges all wigged', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "", "cocolog": "", "rewrite": "The judges were wigged and robed."}]}')),
+    reason_set_mode(live),
+    typology_read(english, S, IR10),
+    must('live mode: the grammar\'s reading of the model\'s rewrite', IR10,
+         copula(past, pos, np(judge, pl, def, []), adj([wigged, robed]))),
+    logic_read(english, S, U10),
+    cocolog_write(U10, C10),
+    show('its Cocolog', C10),
+    reason_live_asked(english, S, W10),
+    show('the answer saved', W10),
+    retractall(reason_live_stub(_, _, _)),
+    reason_set_mode(static),
+    ( typology_read(english, S, _) -> R11 = read ; R11 = refused ),
+    must('static mode reads what was saved', R11, read),
     reason_live_forget.
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

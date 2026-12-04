@@ -37,6 +37,7 @@ holds its first 2 000 to a floor.
 | 1.177.0 | 14 028 | 87.7 % | 13 978 (11 412) | 13 888 (86.8 %) |
 | 1.178.0 | 14 075 | 88.0 % | 14 025 (11 441) | 13 931 (87.1 %) |
 | 1.179.0 | 14 090 | 88.1 % | 14 040 (11 451) | 13 952 (87.2 %) |
+| 1.180.0 | 14 090 | 88.1 % | 14 040 (11 451) | 13 952 (87.2 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -253,12 +254,101 @@ phrase and an infinitive of the subject's) and `Holistic medicine treats
 the mind as well as the body.` (`as well as` read as two adposition
 phrases of `as`). 138 IRs have no Cocolog.
 
+At 1.180.0 the counts are 1.179.0's, on both sets (0 lines gained, lost
+or changed): the release adds no rule to the grammar. It sends the
+sentences the grammar does not read to a model, once, and keeps what
+the checks accept (THE SENTENCES THE LIBRARY DOES NOT READ, below).
+
+## THE SENTENCES THE LIBRARY DOES NOT READ (the owner, 2026-12-04)
+
+The owner: "goal is to read all remained sentences and translate them to
+IR and to cocolog and read back using asking api and store in kb only
+once. Second goal is it can read all other templates and new sentences
+which aren't in templates."
+
+**Two files** (since 1.180.0; `tools/logic/split.pl`, from the tables
+`tools/logic/prose.pl` writes): of the two sets' 24 000 sentences,
+21 117 read into the IR and into Cocolog (`lexicon/prose-read.tsv`: the
+sentence, its IR and its Cocolog), and 2 883 do not
+(`lexicon/prose-unread.tsv`: 2 668 with no IR, 215 with an IR that level
+2 has no Cocolog for). Each sentence is in one file, once.
+
+**Live mode asks a model about a sentence the grammar does not read**
+(`library(reasoning/live)`'s reason_live_typology/2: typology_read/3,4
+and logic_read/3 call it in live mode, `tools/logic/live.pl` calls it
+for a file, some sentences a call). The model is shown the nearest read
+sentences of `prose-read.tsv` and the words no table has, and gives the
+template rows of those words, the IR, the Cocolog and a rewrite in plain
+sentences. A row is kept where the read sentences with its word read as
+before; an IR where the typology writes it back with the sentence's
+words; a rewrite where the grammar reads each of its sentences and it
+keeps the sentence's words and its logic words (if, not, or, every,
+...); a Cocolog where level 2 reads it and says it back as sentences.
+A second round sends what was refused again, with the reason. Each
+sentence is asked once: its answer is saved in the knowledge base
+(reason_live_asked/3, and the rows, the IRs and the Cocologs), which is
+durable under `cocolog --embed` or the server, and static mode reads
+what was saved.
+
+**The run** (2026-12-04): all 2 883 sentences, 15 a call, in six
+processes over six stores, made one store by `tools/logic/live.pl`'s
+export= and import=; 400 calls, 1 328 452 input and 586 462 output
+tokens, $17.04. `lexicon/prose-live.pl` holds every answer, so a store
+imports them with no call.
+
+| of the 2 883 | sentences | from |
+|---|---|---|
+| answered | 2 879 | and 4 the grammar reads with their Cocolog once the rows are there, not asked |
+| an IR | 1 684 | the grammar's reading of the model's rewrite 862, the model's IR 328, the grammar's reading with the model's rows 273, the grammar's own 221 (its Cocolog asked) |
+| a Cocolog | 2 345 | level 2's 1 451, the model's 861, level 2's of the rewrite 33 |
+| both | 1 649 | 57.2 % |
+| no IR | 1 199 | the model's IR did not write, or its text or its rewrite left words out |
+
+With the 21 117 read lines, 22 801 of the 24 000 sentences (95.0 %) have
+an IR, 23 462 (97.8 %) a Cocolog and 22 766 (94.9 %) both. 386 rows are
+kept (nouns, verbs, adjectives, adverbs, names), so the grammar reads
+more sentences that have those words. A saved IR is the IR static mode
+reads, where the grammar reads nothing in its own way first: with the
+rows some sentences read by the grammar alone, past the 4 000 000
+inferences the measure gives a line (`The President's wife is an
+eminence grise in matters of education.` reads in 13.8 million).
+
+**Two faults the run found**, both fixed in 1.180.0:
+
+* a stored predicate first read with the store muted (with_local_clauses/1,
+  '$store_mute'/0) comes in as the process's own clauses, and the next
+  write of the predicate writes the process's alone: the rows earlier
+  processes saved were lost from the store (cocolog 3.78.21; three
+  processes over one store, test/live.pl's rows_kept). typology_load/1
+  reads the saved rows before it mutes the store. The rows of the run
+  were made again from its log, with the same checks.
+* a row the model gave for a noun a table has (`hero`, the regular class
+  beside the table's `oes` row) made the plural twice, ty_unexpand/1
+  failed, and a call of 15 sentences saved nothing (in two processes).
+  ty_unexpand/1 takes each row made once, and a row whose meaning and
+  word a table has is no new row.
+
+**New sentences and the other templates** (the second goal, 2026-12-04):
+of 15 English sentences in neither set, the grammar reads 13 with their
+Cocolog and asks nothing; live mode reads one more ($0.13). The other
+templates have small tables, and live mode gives them the rows: a noun
+with its gender, a verb a row a form (ty_verb/6, ty_participle/3), an
+adposition no table has (ty_adposition/3), a German noun with its
+capital (a word no table has, not a name), a meaning of an open class
+only (no adverb `sin' that means `without'). Of 18 sentences: German 4
+of 4, Italian 4 of 5, Spanish 3 of 5 (one with no call), French 2 of 4
+($0.29). Not right yet: `Der Detektiv traute dem Hinweis nicht.` is
+written back with `den Hinweis' (the dative of `trauen' is not in the
+template), and the Spanish and Italian `Si llueve, ...' has a Cocolog
+whose subject of `rain' is the buses (level 2 gives a verb with no
+subject the subject of the clause before it).
+
 ## THE GOAL (the owner, 2026-11-24)
 
 **The reasoning library translates all 8 000 sentences of
 `lexicon/prose.txt` from English into the IR, and all of that IR into
 Cocolog.** Every step is measured against it, both counts
-(`tools/logic/prose.pl`, the tables below). At 1.179.0: 7 242 of the 8 000
+(`tools/logic/prose.pl`, the tables below). At 1.180.0, as at 1.179.0: 7 242 of the 8 000
 read into the IR (90.5 %), 7 165 of those 7 242 into Cocolog (98.9 %);
 at 1.178.0 7 236 and 7 155, at 1.177.0 7 219 and 7 139, at 1.176.0 7 212 and 7 133, at 1.175.0 7 210 and 7 131, at 1.174.0 7 206 and 7 128, at 1.173.0 7 203 and 7 120, at 1.172.0 7 197 and 7 102, at 1.170.0 and 1.171.0 7 192 and 7 089, at 1.169.0 7 171 and 7 066, at 1.168.0 7 165 and 7 053, at 1.167.0 7 155 and 7 045, at 1.166.0 7 144 and 7 034, at 1.165.0 7 131 and 7 022, at 1.164.0 7 114 and 7 006, at 1.163.0 7 100 and 6 989, at 1.162.0 7 080 and 6 960, at 1.161.0 7 054 and 6 931, at 1.160.0 7 045 and 6 916, at 1.159.0 7 027 and 6 900, at 1.158.0 7 018 and 6 891, at 1.157.0 7 006 and 6 876, at 1.156.0 7 000 and 6 870, at 1.155.0 6 988 and 6 852, at 1.154.0 6 964 and 6 832, at 1.153.0 6 938 and 6 806, at 1.152.0 6 927 and 6 798, at 1.151.0 6 885 and 6 755, at 1.150.0 6 875 and 6 736, at 1.149.0 6 838 and 6 701, at 1.148.0 6 818 and 6 681, at 1.147.0 6 786 and 6 633, at 1.146.0 6 724 and 6 572, at 1.145.0 6 682 and 6 533, at 1.144.0 6 641 and 6 496, at 1.143.0 6 600 and 6 466, at 1.142.0 6 538 and 6 408, at 1.141.0 6 441 and 6 316, at 1.140.0 6 441 and 6 287, at 1.139.0 6 388 and 6 220, at 1.138.0 6 388 and 6 162, at 1.137.0 6 323 and 6 102, at 1.136.0 6 257 and 6 046, at 1.135.0 6 257 and 5 992, at 1.134.0 6 257 and 5 944, at 1.133.0 6 241 and 5 931, at 1.132.0 6 203 and 5 894, at 1.131.0 6 174 and 5 869, at 1.130.0 6 151 and 5 856, at 1.129.0 6 130 and 5 841, at 1.128.0 6 073 and 5 785, at 1.127.0 5 854 and 5 571, at 1.126.0 5 837 and 5 549, at 1.125.0 5 829 and 5 549, at 1.124.0 5 814 and 5 544, at 1.123.0 5 633 and 5 371, at 1.122.0 5 100 and 4 872, at 1.121.0 5 060 and 4 841, at 1.120.0 5 060 and 4 796, at 1.119.0 5 047 and 4 783, at 1.118.0 5 017 and 4 755, at 1.117.0 5 002 and 4 741, at 1.116.0 4 977 and 4 717, at 1.115.0 4 932 and 4 678, at 1.114.0 4 918 and 4 664, at 1.113.0 4 897 and 4 648, at 1.112.0 4 771 and 4 525, at 1.111.0 4 677 and 4 437, at 1.110.0 4 652 and 4 422, at 1.109.0 4 640 and 4 413, at 1.108.0 4 640 and 4 389, at 1.107.0 4 580 and 4 360, at 1.105.0 and 1.106.0 4 479 and 4 275, at 1.104.0 4 456 and 4 256, at 1.103.0 4 405 and 4 209, at 1.102.0 4 405 and 4 206, at 1.100.0 and 1.101.0 4 377 and 4 179, at 1.99.0 4 358 and 4 165, at 1.98.0 4 325 and 4 141, at 1.96.0 and 1.97.0 4 295 and 4 111, at 1.95.0 4 243 and 4 063, at 1.94.0 4 218 and 4 040, at 1.93.0 4 167 and 3 990, at 1.92.0 4 129 and 3 954, at 1.91.0 4 108 and 3 933, at 1.90.0 4 055 and 3 884, at 1.88.0 and 1.89.0 3 952 and 3 789, at 1.87.0 3 849 and 3 704, at 1.86.0 3 644 and 3 508, at 1.84.0 and 1.85.0 3 550 and 3 415, at 1.83.0 3 268 and 3 155, at 1.82.0 3 118 and 3 015, at 1.81.0 2 813 and 2 723, at 1.80.0 678 and 609. The two goals below are its two halves: the first
 the IR, the second Cocolog.
@@ -839,6 +929,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.177.0 | 7 219 | 7 197 (6 168) | 7 139 (89.2 %) |
 | 1.178.0 | 7 236 | 7 214 (6 179) | 7 155 (89.4 %) |
 | 1.179.0 | 7 242 | 7 220 (6 184) | 7 165 (89.6 %) |
+| 1.180.0 | 7 242 | 7 220 (6 184) | 7 165 (89.6 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -948,6 +1039,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.177.0 | 7 139 | 89.2 % | of the 7 new IRs 6 have Cocolog (a length of time: `He seldom got three square meals a day.` past(at_time(seldom(get(he, ...)), a(day))); an adjunct between two commas: `He believed, naively, that she would leave him her money.`, `My hand grasped the gun that was, miraculously, lying on the ground beside my finger tips.`, whose `lying` reads as an adjective; an adverb first beside another: `Historically they have never coexisted peacefully.`, `Too often the significant episode deteriorates into sententious conversation.`, `Even when he is sick, he works.` even(work(he)) :- sick(he)), and one is a wrong reading with no Cocolog (`People knew how to stain glass a beautiful blue in the middle ages.`: the infinitive's object read as a relative clause of a verb `age`); 0 IRs lost, 0 changed, 0 Cocolog lost, 0 changed. 80 IRs have no Cocolog. 8 more IRs are written into English (7 197). MEASURED ON BOTH SETS of the goal (the 16 000's row is in THE GOAL'S TWO SETS): the 1.176.0 not-done list, then more unread lines of both sets. A QUESTION WORD AND AN INFINITIVE as a verb's object, q(clause(V, infinitive, pos, pron(3, sg, zero), wh(what), [])) (`He knew what to do.`, `He knew where to go.`), at level 2 the question word's function of to(...): know(he, what(to(do(someone, what)))). THE WRITER'S SECOND TRY: an adverb after the subject where the first clause writes nothing (`He never knew what to do.`, `He never told her to go.`). A TIME AFTER AN EXISTENCE'S NOUN PHRASE, np_pp(NP, time(T)), and before the existence (`There was a dog last year.`, `Last year there was ...`), at level 2 at_time(exist(...), T). A LENGTH OF TIME: an indefinite singular noun of time with no adjective is a time (`He waited an hour.`, `Wait a moment.`; `moment`, `instant` and `fortnight` are nouns of time now); a verb with an object keeps it (`He took a moment.`). AN ADJUNCT BETWEEN TWO COMMAS, one adverb or an adposition phrase, read first (`The case, then, is closed.`). AN ADVERB FIRST BESIDE ANOTHER, read last, the chain's last chance, not before an adposition and kept only where the reading holds the adverb (`Then he still came.`); both chances only in a language that reads an adjunct first. COST: the marks are searched only for a role and a place a ty_mark/5 row names ('$ty_marked'/3): each language's bench is fewer inferences than at 1.176.0 (English 146 232, Spanish 117 312, Italian 93 888, Persian 64 080, French 89 712, German 148 800). |
 | 1.178.0 | 7 155 | 89.4 % | of the 17 new IRs 16 have Cocolog (a verb whose last l is doubled before -ed: `They had never travelled abroad.` pluperfect(abroad(never(travel(they)))), `He shovelled in the backyard all afternoon long.`; nouns the lexicon keeps now: `The shingles were weathered by the sun and wind.`, `She gave me a sharp dig in the ribs.`, `The houses had much ornamental ironwork.`, `Pan-fry the dumplings.`, `Crustose lichens.`), and `Merely a dull rehash of his first novel.` has none (level 2 has no form of phrase(only(NP))); 0 IRs lost, 0 changed, 0 Cocolog lost, 0 changed. One new reading is not right: `She was afraid that her bloomers might have been showing.` (`showing` read as a noun, not the progressive). 81 IRs have no Cocolog. 17 more IRs are written into English (7 214). MEASURED ON BOTH SETS of the goal (the 16 000's row is in THE GOAL'S TWO SETS): more unread lines of both sets. A PASSIVE THAT KEEPS THE DIRECT OBJECT: a verb of a two-objects row ('$ty_iov'/2) in the passive takes the active's direct object after it, a noun phrase, a possessed one, a name, a quantifier phrase, a relative clause's or a joined one (`He was given a book.` clause(give, pass(past), pos, pron(3, sg, m), np(book, sg, indef, []))); an object the reading leaves open only where the participle is a two-objects verb's ('$ty_iovp'/2, noted at the load) and the word after it no adverb and no adposition (`The last of a series of BBC specials on Iran is being shown tonight.` stays a passive of no object), and not in a relative clause's passive that ends the sentence with a bare plural whose word is a finite verb's form (`The dog that was fed sleeps.`, the main clause's verb); at level 2 the active's two objects, someone the subject (give(someone, he, a(book))), said back as the active (`Someone gave him a book.`). A DOUBLED L: the template's new list ty_verb_list(L, double_l, Words) (English: 39 verbs that end in one l, `cancel` to `yodel`), and a chance after the plain read: a word of -lled or -lling of a verb of the list is read as its -led or -ling form, a capital and the punctuation kept (`He travelled.` clause(travel, past, ...)), and written as the American (`He traveled.`). WHERE AS A PREDICATE: `somewhere`, `elsewhere`, `everywhere`, `nowhere`, `anywhere`, `away`, `back`, `home`, `indoors`, `outdoors` and `overseas` are predicate words (`She must be somewhere.`, `He is home.`). `JUST` AND `MERELY` are predeterminers of `only`, and a predeterminer's words are found by the word in hand (ty_predet_words/4), not by the kind's first row alone (`Just a scratch.` phrase(only(np(scratch, sg, indef, [])))). NOUNS THE LEXICON KEEPS: `lexicon/build.pl` keeps 233 more WordNet nouns in `lexicon/every_noun.txt` (a noun whose plural is a lemma, where the plural is no noun's lemma or SemCor does not count it: `sunglass`, `canary`; a plural of other words only: `amends`), and the English import writes 121 more rows in `templates/english-nouns.pl`. COST: a role no ty_mark/5 row names is read with no mark search ('$ty_munmarked'/2, noted at the load): each language's bench is fewer inferences than at 1.177.0 (English 197 232, Spanish 191 904, Italian 151 584, Persian 51 648, French 131 568, German 167 330). ty_read_one/4's three chances of an adverb read again are a predicate of their own (ty_madv_read/5), which keeps the clause in a page. |
 | 1.179.0 | 7 165 | 89.6 % | of the 6 new IRs all 6 have Cocolog (a possessive pronoun alone: `My opinion differs from yours.` from(differ(of(opinion, i)), of(one, you)), `Let them match their best athletes against ours.`, `Some people in publishing think of theirs as a glamorous medium so they copy the glitter of Hollywood.`; `half` before a noun phrase: `It took more than half my time.` past(take(it, more_than(half(of(time, i))))); `these` alone: `In modern times like these.`; `devilled`: `Devilled eggs.`), and 4 IRs of before have Cocolog now (a phrase of `merely` or `only`: `Merely a dull rehash of his first novel.`, `Only the crude vital statistics.`; an existence of `more than`: `There is more than a sufficiency of lawyers in this country.`; and `Only the very rich benefit from this legislation.`, a wrong reading of before, `benefit` a noun); 0 IRs lost, 4 changed: `Found a hopeful way of attacking the problem.` (the past of find with no subject, where it was a command of `found`), `His theory is the antithesis of mine.` (of(one, i), where `mine` was a noun), and two kept objects whose infinitive is written as an infinitive of two arguments (inf(V, O)); 0 Cocolog lost, 2 changed (the first two). 77 IRs have no Cocolog. 6 more IRs are written into English (7 220). MEASURED ON BOTH SETS of the goal (the 16 000's row is in THE GOAL'S TWO SETS): the 1.178.0 not-done list. A POSSESSIVE PRONOUN ALONE, the template's new row kind ty_possessive_alone(L, [Word], Possessor) (English `mine`, `yours`, `his`, `hers`, `ours`, `theirs`), is the possessed noun phrase whose noun the text leaves unsaid, of(Pronoun, np(one, N, def, [])) (`The book is mine.`, `Mine is red.`), read after a pronoun possessor's gate and only where such a word is next; `his`, a possessive pronoun before a noun too, stands alone only before the end, a stop mark, a copula's word or a conjunction's (`His professed intentions.` keeps its noun phrase); `mine` is still a noun after a noun (`a coal mine`); at level 2 the constant of(one, P), a copula's predicate same/2 (`same(the(book), of(one, i))`). `THESE` AND `THOSE` ALONE are quantifier pronouns of things (`These are good.` good(these)); the relative clause's head `those` stays a person's (`those who are ill`). `HALF` is a predeterminer, a focus as `only` (`Half an hour.` phrase(half(np(hour, sg, indef, []))), hour(half(a(hour)))), and at level 2 a focus round a phrase's constant is said back (`Just a scratch.` scratch(only(a(scratch))), `Only a scratch.`). `'S` BEFORE A PARTICIPLE that is no verb's past and has a word after it is `has` first (`He's always gotten a long leash.` the perfect; `It's done.` stays `It is done.`). A PASSIVE WITH A NOUN AND ITS INFINITIVE KEPT: the nouns of permission take an infinitive (`authority`, `authorization`, `clearance`, `invitation`, `leave`, `mandate`), so `The plane was given clearance to land.` keeps np_pp(np(clearance, ...), inf(land, none)), level 2 give(someone, the(plane), to(clearance, land(someone))), said back as the active (`Someone gave the plane clearance to land.`; a two-objects atom whose second object is to(T, Atom) or that(T, Atom) goes back, and the writer maps io(X, Y)). A COPULA'S BARE NOUN PHRASE AFTER A PARTICIPLE OF TWO OBJECTS is refused, so the passive reads (`They were given orders.`, `The dog that was given food sleeps.`). `FOUND` AND `BORE` FIRST are the pasts of find and bear with no subject, never commands (the template's new list ty_verb_list(L, past_first, Words): `Found an answer straightaway.`). `DEVILLED` is an adjective (`Devilled eggs.`, `Deviled eggs.` read too) and `medicine` no person's noun (`He likes medicine.`). COST: the possessive words are in the pronoun gate's table ('$ty_ppw'/3), and the writer has ty_parse_reset/1's body in place: each language's bench is fewer inferences than at 1.178.0 (English 1 632, Spanish 1 632, Italian 1 632, Persian 1 632, French 1 632, German 6 866). |
+| 1.180.0 | 7 165 | 89.6 % | no rule is added to the grammar: the sentences it does not read go to live mode, which asks a model once a sentence and keeps what the checks accept (THE SENTENCES THE LIBRARY DOES NOT READ). 0 IRs and 0 Cocolog gained, lost or changed. COST: typology_load/1 reads the saved rows before it mutes the store; each language's bench is 8 160 inferences fewer than at 1.179.0. |
 
 ## What "parked" means
 
