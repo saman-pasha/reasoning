@@ -40,9 +40,10 @@ and 13 952; 1.178.0: 14 075 and
 13 853; 1.174.0: 13 977 and 13 837; 1.173.0: 13 967 and 13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set. The sentences neither reads go to live mode once
 (since 1.180.0; `lexicon/prose-unread.tsv`, 2 883): with the model's
-answers, 23 956 of the 24 000 have an IR and 23 685 a Cocolog made from
-that IR at 1.186.0, the first set 7 987 and 7 891, the second 15 969 and
-15 794 (1.185.0: 23 713 and 23 453; 1.184.0: 23 713 and 23 432; 1.183.0: 23 713 and 23 412; since 1.183.0 a Cocolog
+answers, 23 950 of the 24 000 have an IR and 23 677 a Cocolog made from
+that IR at 1.187.0, the first set 7 983 and 7 886, the second 15 967 and
+15 791, each model IR held to the sentence's numbers and nouns (1.186.0:
+23 956 and 23 685; 1.185.0: 23 713 and 23 453; 1.184.0: 23 713 and 23 432; 1.183.0: 23 713 and 23 412; since 1.183.0 a Cocolog
 counts only through the IR;
 1.181.0 counted the model's too: 23 704 and 23 795; 1.180.0: 22 801 and
 23 462; STATUS.md, THE SENTENCES THE LIBRARY DOES NOT READ).

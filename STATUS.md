@@ -415,16 +415,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first |
-|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked |
+|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -681,6 +681,51 @@ twelve.` was written back as `Four times equal twelve eggs.`). Many are
 paraphrases (`They argued whether or not Adam had a navel.` as three
 sentences); a check of the numbers and of the nouns an IR adds is not
 done.
+
+**1.187.0: the numbers and the nouns of an IR are the sentence's** (the
+owner, 2026-12-04: "Yes, add the check and ask those lines again", my
+estimate $1-3). live.pl's lv_ty_ir_kept/5, asked of the model's IR, of
+its rewrite's reading and by the `write` tool: the number words of the
+text written back (two to a billion, a dozen as twelve, a run of
+digits; not `one`, also a pronoun) are the sentence's, none left out
+and none added; and each noun of the IR (a noun phrase's head, a noun
+before its noun) is a word of the sentence -- its meaning or a form its
+rows give, as lv_word_match/2 matches words, or that word and `s`, `es`
+or `ses` (`vows`, `busses`), or a part of a meaning of several words
+(`Los Angeles`) -- or a general noun (thing, something, way, place,
+...). `tools/logic/live.pl -- recheck` holds the saved answers to it
+(dry=yes says which fail): 81 of the 2 330 answers with the model's IR
+failed, 10 for a number (`Four times three equals twelve.` written back
+as `Four times equal twelve eggs.`) and 71 for a noun the sentence has
+not, most of them an idiom explained (`Their competitors went under.`
+with `water`, `He's smart but he's no Einstein.` with `genius`,
+`Take up the slack.` with `rope`).
+
+Asked again, the number lines first, then the lines of 1.186.0's run,
+then the older ones, two lines a process in four processes over four
+stores, stopped once they had spent $2.60 together: 46 asked, 266 calls,
+$3.18 (the four processes' last chunks ran when the stop came). 40 have
+an IR that passes the check, among them every number line but one (`He
+played baseball in class D for two years.`, `Human females normally
+have two X chromosomes.`, `The human genome contains approximately
+three billion chemical base pairs.`), and two the grammar reads now that
+their wrong IR is gone (`The cub licked the milk from its mother's
+breast.` was `The young licked ...`). 6 have none (`In her third
+pregnancy a woman is said to be gravida three.`, `Their competitors went
+under.`, `They eat more than they should.`, ...). Passing the check is no
+proof: `Children six and under will be admitted free.` is now `Six
+children will be admitted free.`, and `Four times three equals twelve.`
+equal(four times, twelve times) with three times. **35 older answers
+fail the check and keep their IR until they are asked** (about $2.50
+more at this run's rate).
+
+2 833 of the 2 883 lines have an IR (1.186.0: 2 839) and 2 560 a Cocolog
+made from it (2 568): 6 lost their IR, and 2 have an IR now that level 2
+has no form for (`There was too much for one person to do.`). With the
+21 117 read lines, **23 950 of the 24 000 (99.8 %) have an IR and 23 677
+(98.7 %) a Cocolog**: the first set 7 983 of 8 000 and 7 886, the second
+15 967 of 16 000 and 15 791. The two measures are 1.186.0's, line for
+line, and each language's bench is 1.186.0's to the inference.
 
 ## THE GOAL (the owner, 2026-11-24)
 

@@ -1257,8 +1257,10 @@ lv_ty_model_ir(L, S, A, IR, Why) :-
         ->  lv_ty_lost(S, TW, Lost),
             (   Lost == [], lv_ty_logic_kept(S, TW, Why0), Why0 \== ok
             ->  Why = Why0
+            ;   Lost == [], lv_ty_logic_added(S, TW, Why1), Why1 \== ok
+            ->  Why = Why1
             ;   Lost == []
-            ->  lv_ty_logic_added(S, TW, Why)
+            ->  lv_ty_ir_kept(L, S, TW, IR, Why)
             ;   atomic_list_concat(Lost, ', ', LT),
                 format(atom(Why), 'Your IR is written back as "~w", which leaves out: ~w.', [TW, LT])
             )
@@ -1327,6 +1329,98 @@ lv_ty_logic_added(S, T, Why) :-
     ;   Why = ok
     ).
 
+%% THE NUMBERS AND THE NOUNS ARE THE SENTENCE'S (since 1.187.0): the
+%% number words of the text written back (two to a billion and a dozen,
+%% a run of digits; not `one', also a pronoun) are the sentence's, none
+%% left out and none added, and each noun of the IR (a noun phrase's head,
+%% a noun before its noun) is a word of the sentence -- its meaning or a
+%% form its rows give, as lv_word_match/2 matches words -- or a general
+%% noun (thing, something, someone, way, place, ...). Four in five of the
+%% sentence's words kept (lv_ty_lost/3) let through `Four times three
+%% equals twelve.' as equal(four times, twelve eggs) and `A Cadillac makes
+%% a statement about who you are.' as a statement about identity: of the
+%% 211 IRs 1.186.0's run kept, 4 left out a number and 78 added a word.
+%% Why is ok, or what was wrong.
+lv_ty_ir_kept(L, S, T, IR, Why) :-
+    lv_number_words(S, Ns),
+    lv_number_words(T, Nt),
+    subtract(Ns, Nt, Lost),
+    subtract(Nt, Ns, Added),
+    (   Lost \== []
+    ->  atomic_list_concat(Lost, ', ', LT),
+        format(atom(Why), '"~w" leaves out the numbers: ~w.', [T, LT])
+    ;   Added \== []
+    ->  atomic_list_concat(Added, ', ', AT),
+        format(atom(Why), '"~w" adds numbers the sentence has not: ~w.', [T, AT])
+    ;   lv_sentence_words(S, Ws),
+        findall(M, ( lv_ir_noun(IR, M), \+ lv_noun_said(L, M, Ws) ), Ms0),
+        sort(Ms0, Ms),
+        Ms \== []
+    ->  atomic_list_concat(Ms, ', ', MT),
+        format(atom(Why), 'Your IR has nouns the sentence has not: ~w. Use the sentence\'s own nouns.', [MT])
+    ;   Why = ok
+    ).
+
+lv_number_words(S, Ns) :-
+    downcase_atom(S, D),
+    atom_codes(D, Cs),
+    maplist(lv_number_code, Cs, Cs1),
+    atom_codes(A, Cs1),
+    atomic_list_concat(Ws, ' ', A),
+    findall(N, ( member(W, Ws), lv_number_word(W, N) ), Ns0),
+    msort(Ns0, Ns).
+
+lv_number_code(C, D) :- ( C >= 0'a, C =< 0'z -> D = C ; C >= 0'0, C =< 0'9 -> D = C ; D = 32 ).
+
+lv_number_word(W, N) :-
+    (   W == dozen -> N = twelve
+    ;   W == dozens -> N = twelve
+    ;   atom_concat(W0, s, W), lv_number(W0) -> N = W0
+    ;   lv_number(W) -> N = W
+    ;   W \== '', atom_codes(W, Cs), forall(member(C, Cs), ( C >= 0'0, C =< 0'9 )) -> N = W
+    ).
+
+lv_number(W) :-
+    memberchk(W, [two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
+                  thirteen, fourteen, fifteen, sixteen, seventeen, eighteen, nineteen,
+                  twenty, thirty, forty, fifty, sixty, seventy, eighty, ninety,
+                  hundred, thousand, million, billion, dozen]).
+
+%% the words of a sentence, of any length, a hyphen's parts and the whole
+lv_sentence_words(S, Ws) :-
+    downcase_atom(S, D),
+    atom_codes(D, Cs),
+    maplist(lv_hyphen_code, Cs, Cs1),
+    atom_codes(A, Cs1),
+    atomic_list_concat(Ws0, ' ', A),
+    findall(W, ( member(W0, Ws0), W0 \== '', ( W = W0 ; atomic_list_concat(Ps, '-', W0), Ps = [_, _|_], member(W, Ps), W \== '' ) ), Ws1),
+    sort(Ws1, Ws).
+
+lv_hyphen_code(C, D) :- ( C >= 0'a, C =< 0'z -> D = C ; C == 0'- -> D = C ; C > 127 -> D = C ; D = 32 ).
+
+%% a noun of an IR: a noun phrase's head, a noun before its noun
+lv_ir_noun(IR, M) :-
+    lv_ty_sub_np(IR, np(M0, _, _, Ms)),
+    (   atom(M0), M = M0
+    ;   is_list(Ms), member(n(M1), Ms), atom(M1), M = M1
+    ).
+
+lv_noun_said(L, M, Ws) :-
+    (   lv_general_noun(M)
+    ->  true
+    ;   ( F0 = M ; ty_noun(L, M, _, _, Sg, Pl), ( F0 = Sg ; F0 = Pl ) ),
+        atom(F0),
+        downcase_atom(F0, F1),
+        ( F = F1 ; split_string(F1, " _-", " _-", Ps), Ps = [_, _|_], member(P, Ps), atom_string(F, P), F \== '' ),
+        member(W, Ws),
+        ( lv_word_match(F, W) -> true ; atom_concat(F, R, W), memberchk(R, [s, es, ses, zes]) )
+    ->  true
+    ).
+
+lv_general_noun(M) :-
+    memberchk(M, [thing, something, anything, nothing, everything, someone, somebody, anyone,
+                  anybody, everyone, everybody, nobody, one, way, place, time, person, people, kind]).
+
 %% The rewrite: every sentence of it read by the grammar, one IR, or
 %% and([...]) of several where the writer writes it; ok, or what was wrong.
 lv_ty_rewrite_ir(L, S, A, IR, Why) :-
@@ -1350,7 +1444,7 @@ lv_ty_rewrite_ir(L, S, A, IR, Why) :-
         ->  Why = W1
         ;   maplist(lv_ty_static(L), Rs, IRs),
             lv_ty_text_ir(L, IRs, IR)
-        ->  Why = ok
+        ->  lv_ty_ir_kept(L, S, RW, IR, Why)
         ;   format(atom(Why), 'The translator reads your rewrite "~w" but cannot write it back.', [RW])
         )
     ).
@@ -1804,9 +1898,9 @@ lv_tools_one(write, t(L, S, _, _, _, _, _, _), In, Text, B, B, no) :- !,
         (   lv_ty_variant(IR0, IR), lv_ty_limit(typology_write(L, IR, TW))
         ->  lv_ty_lost(S, TW, Lost),
             ( Lost == [] -> LT = 'it keeps the sentence\'s words' ; atomic_list_concat(Lost, ', ', L0), format(atom(LT), 'it leaves out: ~w', [L0]) ),
-            lv_ty_logic_kept(S, TW, K), lv_ty_logic_added(S, TW, A),
+            lv_ty_logic_kept(S, TW, K), lv_ty_logic_added(S, TW, A), lv_ty_ir_kept(L, S, TW, IR, NN),
             ( IR == IR0 -> VT = '' ; format(atom(VT), ' (written as ~q)', [IR]) ),
-            format(atom(Text), 'It writes: "~w"~w; ~w; logic words: ~w ~w', [TW, VT, LT, K, A])
+            format(atom(Text), 'It writes: "~w"~w; ~w; logic words: ~w ~w; numbers and nouns: ~w', [TW, VT, LT, K, A, NN])
         ;   lv_ty_write_why(L, IR0, Text)
         )
     ).

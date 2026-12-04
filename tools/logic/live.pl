@@ -5,7 +5,7 @@
 %%         ../cocolog/cocolog --embed KB -s tools/logic/live.pl -- \
 %%             [FILE] [from=I] [to=J] [batch=N] [lang=L] [price=IN/OUT] [report]
 %%             [export=OUT] [import=IN] [again=LOG,LOG...] [tools [max=N] [budget=D]]
-%%             [cache=LOG,LOG...]
+%%             [cache=LOG,LOG...] [recheck [dry=yes]]
 %%
 %% FILE is lexicon/prose-unread.tsv unless named (tools/logic/split.pl
 %% writes it): a sentence a line, anything after a tab passed by. Lines I
@@ -69,6 +69,11 @@
 %% (reason_live_code/3, logic_reference/3), and is counted as none. An
 %% answer with no IR whose sentence has a saved IR (since 1.186.0, when
 %% typology_read/4 asks the saved IR first) takes it, its source `saved'.
+%% recheck (since 1.187.0), with import= or export=, asks nothing: each
+%% answer of the lines whose IR the model gave is held to the checks a new
+%% answer passes now (the numbers and the nouns of the sentence, live.pl's
+%% lv_ty_ir_kept/5), and one that fails loses its IR and says none, so
+%% `tools' asks it again; dry=yes only says which fail, and why.
 %% lexicon/prose-live.pl is such a file: the answers of the 2 883 lines of
 %% lexicon/prose-unread.tsv, which import=lexicon/prose-live.pl puts into
 %% a store with no call.
@@ -90,11 +95,13 @@ main :-
     ->  lt_cache(Args, Logs)
     ;   lt_import_arg(Args, In)
     ->  lt_import(In),
+        ( memberchk(recheck, Args) -> lt_recheck(Args, Ss) ; true ),
         ( memberchk(recount, Args) -> lt_recount(Args, Ss) ; true )
     ;   lt_again_arg(Args, Logs)
     ->  lt_again(Args, Ss, Logs)
     ;   lt_export_arg(Args, _)
-    ->  ( memberchk(recount, Args) -> lt_recount(Args, Ss) ; true )
+    ->  ( memberchk(recheck, Args) -> lt_recheck(Args, Ss) ; true ),
+        ( memberchk(recount, Args) -> lt_recount(Args, Ss) ; true )
     ;   lt_main(Args, F, Ss, B, L, PIn, POut, Mode)
     ),
     (   lt_export_arg(Args, Out) -> lt_export(Out) ; true ).
@@ -138,6 +145,40 @@ lt_main(Args, _, Ss, B, L, PIn, POut, Mode) :-
 
 lt_import_arg(Args, In) :- member(A, Args), atom_concat('import=', In, A), !.
 lt_cache_arg(Args, Logs) :- member(A, Args), atom_concat('cache=', V, A), !, atomic_list_concat(Logs, ',', V).
+
+%% recheck (since 1.187.0): each answer of the lines whose IR the model
+%% gave (its own, its rewrite's reading, or a saved one) held to the
+%% checks a new answer has to pass now (library(reasoning/live)'s
+%% lv_ty_ir_kept/5: the numbers and the nouns are the sentence's); an
+%% answer that fails loses its IR and says none, so `tools' asks it again.
+%% Prints each, and why. dry=yes says them and changes nothing.
+lt_recheck(Args, Ss) :-
+    lt_args(Args, o(x, 1, inf, 10, english, 2, 10, ask), o(_, _, _, _, L, _, _, _)),
+    typology_load(L),
+    reason_set_mode(static),
+    ( memberchk('dry=yes', Args) -> Dry = yes ; Dry = no ),
+    foldl(lt_recheck_one(L, Dry), Ss, 0-0, NC-NF),
+    format("rechecked ~d answers with the model's IR: ~d fail~n", [NC, NF]).
+
+lt_recheck_one(L, Dry, S, C0-F0, C-F) :-
+    (   reason_live_asked(L, S, live(Src, _, _, _)),
+        memberchk(Src, [model, rewrite, saved]),
+        reason_live_ir(L, S, IR)
+    ->  C is C0 + 1,
+        (   lv_ty_limit(typology_write(L, IR, TW)),
+            lv_ty_ir_kept(L, S, TW, IR, Why), Why \== ok
+        ->  F is F0 + 1,
+            format("FAIL ~w\t~w\t~w~n", [S, Src, Why]),
+            (   Dry == yes
+            ->  true
+            ;   retractall(reason_live_ir(L, S, _)),
+                retractall(reason_live_asked(L, S, _)),
+                assertz(reason_live_asked(L, S, live(none, none, '', '')))
+            )
+        ;   F = F0
+        )
+    ;   C = C0, F = F0
+    ).
 
 %% recount (since 1.183.0): each answer of the lines made to say what the
 %% path gives -- the IR the store reads the line into, and the Cocolog
@@ -469,7 +510,7 @@ lt_args([A|As], o(F, Fr, T, B, L, PI, PO, M), O) :-
         lt_args(As, o(F, Fr, T, B, L, I1, O1, M), O)
     ;   A == report -> lt_args(As, o(F, Fr, T, B, L, PI, PO, report), O)
     ;   A == tools -> lt_args(As, o(F, Fr, T, B, L, PI, PO, tools), O)
-    ;   A == recount -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
+    ;   ( A == recount ; A == recheck ; A == 'dry=yes' ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
     ;   ( atom_concat('export=', _, A) ; atom_concat('import=', _, A) ; atom_concat('again=', _, A)
         ; atom_concat('cache=', _, A)
         ; atom_concat('max=', _, A) ; atom_concat('budget=', _, A) ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
