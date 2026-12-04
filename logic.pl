@@ -248,7 +248,10 @@
 %% constants (cool(that)).
 %%
 %% WHAT HAS NO LOGIC FORM YET: a negation of several atoms, a pronoun whose gender is not known, an indefinite noun
-%% phrase in a conditional's conclusion or one whose facts name the rule's
+%% phrase in a conditional's conclusion of a subject that is no constant,
+%% or of the subject's own possessor (since 1.185.0 the rest are individuals
+%% whose facts hold where the conclusion does), a condition's indefinite
+%% subject under a denial, or one whose facts name the rule's
 %% variable (since 1.151.0 the rest are individuals), a generic subject with a possessor in
 %% the present (`Lilies of the valley are racemose.'), a noun phrase of
 %% `no', `any' or `all' that is the possessor of an indefinite noun phrase
@@ -1552,6 +1555,25 @@ lg_when(K, Main, Cond0, Items) :-
 lg_wrap_when(when, B, A, modified(when(B), A)) :- !.
 lg_wrap_when(K, B, A, modified(sub(K, B), A)).
 
+%% A conditional's pronoun subject stands for the main clause's subject: a
+%% pronoun subject where it agrees with it, any other where it does not
+%% clash (since 1.185.0: `it' never stands for a name or a person, and the
+%% `it' of a verb of the weather for nothing; through 1.184.0 `If it rains,
+%% John sleeps.' said rain(john), and `If it rains, the dog sleeps.'
+%% rain(the(dog))).
+lg_cond_refers(P, S, Cond) :-
+    \+ ( P = pron(3, sg, n), nonvar(Cond), functor(Cond, clause, _), arg(1, Cond, V), atom(V), lg_weather_verb(V) ),
+    (   nonvar(S), S = pron(3, _, _) -> lg_pron_agrees(P, S)
+    ;   \+ lg_pron_clash(P, S)
+    ).
+
+lg_pron_clash(pron(3, sg, n), S) :-
+    nonvar(S), ( S = name(_) -> true ; S = np(M, sg, _, _), atom(M), typology_meaning(english, person, M) ).
+
+lg_weather_verb(V) :- memberchk(V, [rain, snow, hail, drizzle, sleet, pour, thunder, freeze, storm]).
+
+lg_atom_denied(A) :- compound(A), ( A = not(_) -> true ; ( A = at(_, B) ; A = modified(_, B) ), lg_atom_denied(B) ).
+
 %% A pronoun of the third person agrees with a noun phrase of its number
 %% and its kind: `it' with a thing's, `he' and `she' with a person's or a
 %% name, `they' with any plural.
@@ -1579,20 +1601,39 @@ lg_pron_kind(sg, G, M) :-
 %% the(door))) :- rain(it)) keeps its own pronoun: through 1.146.0 `it' was
 %% the command's subject, rain(you), and the command under `if' or `when'
 %% had no form.
+%% AN INDEFINITE NOUN PHRASE IN A CONDITIONAL (since 1.185.0): the
+%% condition's subject a variable of the rule's body, its noun a condition,
+%% as an indefinite object of the condition always was (`If a dog barks,
+%% John wakes.' wake(john) :- dog(A), bark(A)); the conclusion's object, of
+%% a constant subject, one individual whose facts hold where the
+%% conclusion does, rules of the same body (`If it rains, John buys an
+%% umbrella.' umbrella(a(umbrella)) :- rain(it). buy(john, a(umbrella)) :-
+%% rain(it)), as an individual of `every''s rule is (lg_q_rule/3).
 lg_conditional(Main, Cond, Items) :-
     lg_parts(Main, S, Pred),
     lg_entity(S, ent(T, Conds, _), SMs),
     lg_atoms(Main, T, Pred, Atoms0),
     exclude(lg_is_ind, SMs, SObjs),
-    append(Atoms0, SObjs, Atoms),
-    ( lg_has_obj(Atoms) -> lg_no(object(generic)) ; true ),
+    append(Atoms0, SObjs, Atoms1),
+    (   lg_has_obj(Atoms1)
+    ->  ( nonvar(T), T = const(_), Conds == [], \+ lg_has_obj(SObjs) -> true ; lg_no(object(generic)) ),
+        lg_obj_facts(Atoms1, [], AtomsP, OFacts), append(OFacts, AtomsP, Atoms)
+    ;   Atoms = Atoms1
+    ),
     lg_parts(Cond, S2, Pred2),
     (   nonvar(S2), S2 = pron(3, _, _), \+ ( nonvar(S), S = pron(PS, _, _), PS \== 3 ),
-        \+ ( nonvar(S), S = pron(3, _, _), \+ lg_pron_agrees(S2, S) )
+        lg_cond_refers(S2, S, Cond)
     ->  T2 = T, Conds2 = [], SMs2 = []
-    ;   lg_entity(S2, ent(T2, Conds2, Q2), SMs2), ( Q2 == const -> true ; lg_no(determiner(Q2)) )
+    ;   lg_entity(S2, ent(T2, Conds2, Q2), SMs0),
+        (   Q2 == const -> SMs2 = SMs0
+        ;   Q2 == generic, SMs0 = ['$ind'(V2, _)|SMs2], V2 == T2 -> true
+        ;   lg_no(determiner(Q2))
+        )
     ),
     lg_atoms(Cond, T2, Pred2, Atoms21),
+    %% a variable of the body under a denial would say that one is there
+    %% and is not (`when there is no rain' is no rain(A), is_not(exist(A)))
+    ( var(T2), member(A21, Atoms21), lg_atom_denied(A21) -> lg_no(negation) ; true ),
     append(Atoms21, SMs2, Atoms20),
     lg_obj_conds(Atoms20, Atoms2, OConds2),
     append([Conds, Conds2, Atoms2, OConds2], Body),
@@ -1603,8 +1644,12 @@ lg_conditional(Main, Cond, Items) :-
 lg_parts(C, _, _) :- var(C), !, lg_no(shape(C)).
 lg_parts(copula(T, P, S, Pred), S, Pred) :- !, lg_present(T, P).
 lg_parts(clause(V, T, P, S, O), S, verb(V, O)) :- !, lg_present(T, P).
-lg_parts(clause(V, T, P, S, O, _), S, verb(V, O)) :- !,
-    lg_present(T, P).
+lg_parts(clause(V, T, P, S, O, Js), S, verb(V, O)) :- !,
+    lg_present(T, P),
+    %% `have' with no object and a phrase of `to' is `have to' read apart
+    %% (since 1.185.0: `We have to advance clocks ...' read as have(we) to
+    %% the clocks): no statement of having
+    ( V == have, O == none, is_list(Js), memberchk(pp(to, _), Js) -> lg_no(shape(have_to)) ; true ).
 lg_parts(C, _, _) :- lg_no(shape(C)).
 
 lg_present(T, P) :-
@@ -2212,8 +2257,8 @@ lg_that_gen(C, F, Conds) :-
 
 lg_that_fun(C, F) :-
     (   catch(lg_parts(C, S, Pred), _, fail) -> true ; lg_no(clause(shape)) ),
-    lg_entity(S, ent(T, Conds, Q), SMs),
-    ( Q == const, Conds == [] -> true ; lg_no(clause(determiner)) ),
+    lg_entity(S, ent(T, Conds, Q), SMs0),
+    lg_that_subject(Q, T, Conds, SMs0, SMs),
     lg_that_pred(C, Pred, C1, Pred1),
     lg_atoms(C1, T, Pred1, Atoms0),
     append(Atoms0, SMs, Atoms),
@@ -2221,6 +2266,21 @@ lg_that_fun(C, F) :-
     ( Bs = [B] -> true ; lg_no(clause(atoms)) ),
     ( maplist(lg_inf_obj, Objs) -> true ; lg_no(clause(object)) ),
     lg_fun_of_atom(B, F).
+
+%% A clause that is a term has a constant as its subject, or (since
+%% 1.185.0) an indefinite noun phrase's individual, its term and no fact, as
+%% an infinitive's indefinite object is (lg_inf_obj/1): what a clause of
+%% `that' says is said of the clause, never that its individual is there
+%% (`The ancient Greeks believed that nymphs inhabited forests.'
+%% past(believe(the(pl(ancient(greek))), that(past(inhabit(a(pl(nymph)),
+%% a(pl(forest)))))))). A quantifier's noun phrase (`that every politician
+%% has a price') has none yet.
+lg_that_subject(Q, T, Conds, SMs0, SMs) :-
+    (   Q == const, Conds == [] -> SMs = SMs0
+    ;   memberchk(Q, [generic, some]), SMs0 = ['$ind'(V, Shape)|SMs], V == T
+    ->  T = const(a(Shape))
+    ;   lg_no(clause(determiner))
+    ).
 
 %% A COPULA'S NOUN PHRASE WITH ADJECTIVES in a clause that is a term (since
 %% 1.174.0) is one atom named by the adjectives and the noun, as a denied

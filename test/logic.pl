@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -1386,7 +1386,9 @@ rule_objects :-
                'All mammals except monotremes and marsupials are placental mammals.'-'a rule\'s conclusion named by an adposition\'s word',
                'There is not a drop of pity in that man.'-'a possessed in the denied existence\'s phrase',
                'There are not many fourth termers in the Senate.'-'many in the denied existence',
-               'When this product is not branded it sells for a lower price.'-'an indefinite object in a conditional' ]),
+               %% an indefinite object in a conditional is an individual of
+               %% the rule's body since 1.185.0; of the subject's possessor not
+               'A nation\'s balance of trade is favorable when its exports exceed its imports.'-'an individual of a conditional subject\'s possessor' ]),
            ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
              atomic_list_concat(['no Cocolog yet: ', Why], Label3),
              check(Label3, C2, none) )).
@@ -2633,6 +2635,32 @@ each_at_level2 :-
              check(Label, E, Back) )),
     ( logic_from_ir(phrase(adjs([terrible], name('Bairava'))), U), cocolog_write(U, C2) -> true ; C2 = none ),
     check('a name with adjectives alone', C2, 'exist(terrible(bairava)).\n').
+
+%% 1.185.0: an indefinite subject of a clause of `that' its individual's term
+%% and no fact; an indefinite subject of a condition a variable of the
+%% body (not under a denial); an indefinite object of a conclusion one
+%% individual whose facts are rules of the same body; a condition's pronoun
+%% the conclusion's subject only where it agrees, never the weather's `it'.
+that_if_at_level2 :-
+    section('that nymphs inhabited forests, if a dog barks, if it rains John buys an umbrella, not when there is no rain'),
+    typology_load(english),
+    forall(member(S-Want, [
+               'The ancient Greeks believed that nymphs inhabited forests.'-'past(believe(the(pl(ancient(greek))), that(past(inhabit(a(pl(nymph)), a(pl(forest))))))).\n',
+               'He said that a dog barked.'-'past(say(he, that(past(bark(a(dog)))))).\n',
+               'They say that every politician has a price.'-none,
+               'If a dog barks, John wakes.'-'wake(john) :-\n    dog(A),\n    bark(A).\n',
+               'If it rains, John buys an umbrella.'-'umbrella(a(umbrella)) :-\n    rain(it).\nbuy(john, a(umbrella)) :-\n    rain(it).\n',
+               'If it rains, John sleeps.'-'is_sleep(john) :-\n    rain(it).\n',
+               'If he is hungry, John eats.'-'eat(john) :-\n    hungry(john).\n',
+               'A dog barks if it is hungry.'-'bark(A) :-\n    dog(A),\n    hungry(A).\n',
+               'John is happy when there is no rain.'-none,
+               'If a dog does not bark, John sleeps.'-none ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want) )),
+    forall(member(S2, ['He said that a dog barked.', 'A dog barks if it is hungry.']),
+           ( ( logic_translate(english, cocolog, S2, C2), logic_translate(cocolog, english, C2, E2) -> true ; E2 = none ),
+             atomic_list_concat(['and back: ', S2], Label2),
+             check(Label2, E2, S2) )).
 
 %% Each clause of a Cocolog text asserted.
 assert_text(P) :-

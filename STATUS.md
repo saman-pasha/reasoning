@@ -277,6 +277,17 @@ game on every empty lot.`, `The palace issued an order binding on all
 subjects.`, `His library was a cluttered room with piles of books on
 every chair.`).
 
+At 1.185.0 level 2 makes a Cocolog of 5 more IRs of the first set (7 189)
+and 9 more of the second (13 989): that clauses and conditions whose
+subject is an indefinite or a generic noun phrase (below); the IRs are
+1.181.0's. 0 lines lost. 3 changed: `When a match is found an entry is
+made in the notebook.` and `Diplopia often disappears when one eye is
+covered.` are right now (1.184.0 read the passive's subject as an object
+of the clause before it: find(A, B), cover(diplopia, A)), and `You take
+a chance when you let her drive.` is a rule over `let` in the present,
+where it was when(..., past(let(...))) (the IR's `her drive` is still a
+possessed noun).
+
 ## THE SENTENCES THE LIBRARY DOES NOT READ (the owner, 2026-12-04)
 
 The owner: "goal is to read all remained sentences and translate them to
@@ -404,16 +415,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path |
-|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 |
-| from the model's IR | 328 | 767 | 799 | 799 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 |
-| from the grammar alone | 221 | 228 | 223 | 223 |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path |
+|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -546,6 +557,58 @@ each, and many of those IRs are readings the grammar must get right
 first. logic_read/3's second pass gives 7 more lines (2 322), not
 counted, most of them wrong (`He didn't get no invite to the party.`
 is_not(past(to(get(he, is_not(invite(he))), the(party))))).
+
+**1.185.0: that clauses and conditions with an indefinite** (step 3 of
+the path, its second part; the owner, 2026-12-04: "Next"). Of the lines
+with an IR and no Cocolog, the most reasons left were a that clause's or a condition's
+subject (`clause(determiner)`, `determiner(generic)`) and an object in a
+rule's head (`object(generic)`). Six rules:
+
+1. A that clause whose subject is an indefinite or a generic noun phrase
+   says that one individual, as a statement's subject of it does: `The
+   ancient Greeks believed that nymphs inhabited forests and bodies of
+   water.` past(believe(the(pl(ancient(greek))), that(past(inhabit(
+   a(pl(nymph)), ...))))). Not a quantifier (`They say that every
+   politician has a price.` has none).
+2. A condition (`if`, `when`) whose subject is a generic noun phrase is a
+   rule over that noun: `If a dog barks, John wakes.` wake(john) :-
+   dog(A), bark(A). A passive's subject is its own variable: `When a
+   match is found an entry is made in the notebook.` in(made(A),
+   the(notebook)) :- entry(A), match(B), found(B).
+3. The conclusion's object is an individual where the conclusion's
+   subject is one constant with no conditions: `If it rains, John buys an
+   umbrella.` umbrella(a(umbrella)) :- rain(it). buy(john, a(umbrella))
+   :- rain(it). Not where an object of the subject would need the rule's
+   variable (`A nation's balance of trade is favorable when its exports
+   exceed its imports.`).
+4. A pronoun of one clause refers to the other clause's subject where it
+   agrees with a pronoun there and clashes with no name or person noun
+   (`it` refers to no name and no noun of a person): `If he is hungry,
+   John eats.` eat(john) :- hungry(john). `A dog barks if it is hungry.`
+   bark(A) :- dog(A), hungry(A). The `it` of a weather verb (rain, snow,
+   hail, ...) refers to nothing: `If it rains, John sleeps.`
+   is_sleep(john) :- rain(it).
+5. A condition that denies something of its variable is refused: such
+   a rule would say that one is there and is not (`John is happy when
+   there is no rain.` would be rain(A), is_not(exist(A))), and `If a dog
+   does not bark, John sleeps.` is refused with it (the two are not told
+   apart yet). A denial of a constant stands: `When this product is not
+   branded it sells for a lower price.` ... :- is_not(branded(this(product))).
+6. `have` with `to` and no object is refused (the first cut gave `We
+   have to advance clocks and watches when we go on daylight saving
+   time.` a possession; the measure showed it).
+
+The two measures count 14 lines more with a Cocolog (above). Of the 281
+lines of `lexicon/prose-unread.tsv` with an IR and no Cocolog, 21 have one
+now (lexicon/prose-live.pl was recounted: 21 answers changed, 0 lost): 13
+of them are sentences of those 14, and of the 8 more two follow a reading
+that is not right (`Changes of great if uncertain consequences.`, an IR
+already wrong at 1.184.0, is a rule over `if uncertain`; `Even in the
+pulpit there are moments when mildness of manner is not enough.` a rule
+where `when` names the moments). 2 336 of the 2 883 have a Cocolog made
+from their IR (1.184.0: 2 315), and with the 21 117 read lines **23 713 of
+the 24 000 (98.8 %) have an IR and 23 453 (97.7 %) a Cocolog made from
+it**. 260 lines with an IR still have no Cocolog.
 
 ## THE GOAL (the owner, 2026-11-24)
 
