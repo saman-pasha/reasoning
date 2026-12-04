@@ -2020,7 +2020,22 @@ commands :-
     ( typology_write(spanish, clause(sleep, imperative, pos, pron(2, _, _), none), W4) -> true ; W4 = none ),
     check('a language with no imperative rows writes no command', W4, none),
     ( typology_write(english, clause(construct, imperative, pos, np(boy, sg, def, []), none), W5) -> true ; W5 = none ),
-    check('a command\'s subject is you', W5, none).
+    check('a command\'s subject is you', W5, none),
+    %% 1.189.0: a command of the copula, its rows `be', `do not be',
+    %% `don't be'; no other clause takes the copula's imperative.
+    forall(member(T6-Want6-Back6, [
+               'Be quiet.'-copula(imperative, pos, Y, adj([quiet]))-'Be quiet.',
+               'Don\'t be late for church.'-copula(imperative, neg, Y, adj([ap(late, pp(for, np(church, sg, mass, [])))]))-'Do not be late for church.',
+               'Be a man.'-copula(imperative, pos, Y, np(man, sg, indef, []))-'Be a man.' ]),
+           ( ( typology_read(english, T6, R6) -> copy_term(R6, R6c), numbervars(R6c, 0, _) ; R6 = none, R6c = none ),
+             copy_term(Want6, W6c), numbervars(W6c, 0, _),
+             atomic_list_concat(['a command of the copula: ', T6], Label6),
+             check(Label6, R6c, W6c),
+             ( R6 \== none, typology_write(english, R6, B6) -> true ; B6 = none ),
+             atomic_list_concat(['and written: ', T6], Label6b),
+             check(Label6b, B6, Back6) )),
+    ( typology_read(english, 'The dog be quiet.', R7) -> true ; R7 = none ),
+    check('no statement takes the copula\'s imperative', R7, none).
 
 %% 1.83.0: A NOUN PHRASE WITH AN ADPOSITION PHRASE AFTER IT, np_pp(NP,
 %% pp(Prep, X)), in a language whose template keeps the phrase after its

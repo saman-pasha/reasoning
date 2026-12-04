@@ -39,6 +39,7 @@ holds its first 2 000 to a floor.
 | 1.179.0 | 14 090 | 88.1 % | 14 040 (11 451) | 13 952 (87.2 %) |
 | 1.180.0 | 14 090 | 88.1 % | 14 040 (11 451) | 13 952 (87.2 %) |
 | 1.181.0 | 14 107 | 88.2 % | 14 056 (11 463) | 13 969 (87.3 %) |
+| 1.189.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -415,16 +416,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked |
-|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list |
+|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -754,6 +755,86 @@ made from it (2 560). With the 21 117 read lines, **23 946 of the 24 000
 of 8 000 and 7 886 (as at 1.187.0), the second 15 963 of 16 000 and
 15 785. No code changed but the version: the measures and the bench are
 1.187.0's.
+
+**1.189.0: the not-done list** (the owner, 2026-12-04: "Do the not
+done", after 1.188.0's list: the check sees words, not meaning; 54 lines
+have no IR; 275 have an IR and no Cocolog). No model was asked. Of the
+275, logic_why/2's reasons were spread thin (an infinitive's object 21,
+a relative clause's subject that is no constant 15, a quantifier's
+object 11, a clause of several atoms 11, ...), so the rules taken are
+the ones whose IRs are right:
+
+1. AN INFINITIVE OR A GERUND THAT IS NO VERB'S OBJECT passes its marks
+   out as a verb's object did since 1.172.0 and 1.173.0
+   (lg_inf_fun_out/7, over lg_marks_out/3): a purpose's, an
+   adjective's, a copula's noun phrase's, an object's infinitive passes
+   a noun phrase of `every' or `any' (the statement a rule over its
+   variable: `Ears open to catch every sound.' to(open(A), catch(A, B))
+   :- ear(A), sound(B); `The knife was too dull to be of any use.') and
+   a constant's relative clause; a gerund and a noun's infinitive, made a
+   constant there and then, the relative clause alone (`He had trouble
+   expressing the affection he felt.' past(feel(he, the(affection))) and
+   the statement).
+2. A CLAUSE OF `THAT' OF SEVERAL ATOMS is the term and(F1, ..., Fn)
+   (lg_that_atoms_fun/2): `Men have decreed that their women must be
+   pure and virginal.' perfect(decree(a(pl(man)),
+   that(and(must(pure(...)), must(virginal(...)))))).
+3. ITS NOUN PHRASE OF `EVERY' OR `ANY' is passed out as an infinitive's
+   is (lg_that_objs/1; `He insisted that we give him the last cut before
+   every deal.'); never `no', whose denial would be the statement's
+   (`said that the order caused no trouble'), and never a relative
+   clause, whose atom would be said as a fact.
+4. A COMMAND OF THE COPULA (typology.pl, the English template's
+   imperative rows `be', `do not be', `don't be'): `Be quiet.'
+   copula(imperative, pos, pron(2, sg, _), adj([quiet])), Cocolog
+   imperative(quiet(you)); `Don't be late for church.'
+   is_not(imperative(for(late(you), church))), each read back. It is the
+   one line of the 54 the grammar reads now; `tools/logic/live.pl --
+   recount' asks the grammar again for an answer with no IR and no saved
+   IR. Back from Cocolog a command's atom is a copula of adjectives
+   first, then a clause, then any other copula (lg_command_ir/4): with
+   the copula's imperative there and no order, imperative(bracket(you,
+   ...)) was said `Be bookshelfs' bracket.'.
+
+The cost was found and paid back. The sentence clause and a third test
+of the tense at every copula cost a line of the second set its
+4 000 000 inferences (`There was footprint evidence that he had been at
+the scene of the crime.', 4 258 821 in a process of its own at 1.188.0,
+4 259 325 with them); the clause is now two plain clauses whose heads
+take a copula alone and whose body asks a table made at load
+(`$ty_cbe'/2), and the copula's tense one call by the tense's index
+(ty_copula_tense_ok/1): the line costs 4 258 230, and each language's
+bench is 1.188.0's to the inference but Spanish's, 384 more.
+
+Most of the 15 relative clauses whose subject is no constant are a
+compound noun read as a relative clause (`For years tobacco companies
+have contended ...' as `tobacco that companies have', `Force equals
+mass times acceleration.'): their IR is wrong, and level 2 still makes
+nothing of them. The 4 right ones (`He lived on the thin slops that
+food kitchens provided.') wait with them.
+
+Counts. The grammar alone: the first set 7 260 into the IR (1.185.0 to
+1.188.0: 7 258) and 7 198 into Cocolog (7 189); the second 14 113
+(14 107) and 14 002 (13 989); 0 lost on either, line by line. The
+answers, recounted with the old code first (its own recount changes 16
+answers' text said back, by what the process has read before them, not
+by any code) and then the new: 27 answers changed, every one a gain, 26
+a new Cocolog and `Don't be late for church.' an IR and a Cocolog; the
+16 said-back texts are kept as committed. 2 830 of the 2 883 lines have
+an IR and 2 581 a Cocolog made from it. With the 21 117 read lines,
+**23 947 of the 24 000 (99.8 %) have an IR and 23 698 (98.7 %) a
+Cocolog**: the first set 7 983 of 8 000 and 7 896, the second 15 964 of
+16 000 and 15 802.
+
+Not done: the check still sees words, not meaning (a check of meaning
+needs a reader of meaning, a person or a model, for each of the 2 317
+model IRs); 53 lines have no IR (idioms: `Where there's a will there's a
+way.', `Their competitors went under.'; a comparative with a clause:
+`They eat more than they should.'; `both' and `neither' before
+adjectives: `Man is both polymorphic and polytypic.'; `Man' with no
+article as mankind); 249 lines have an IR and no Cocolog, most of them
+an IR that is wrong or a shape of one or two lines (`no' inside a clause
+of `that', a quantifier inside a gerund).
 
 ## THE GOAL (the owner, 2026-11-24)
 
@@ -1343,6 +1424,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.179.0 | 7 242 | 7 220 (6 184) | 7 165 (89.6 %) |
 | 1.180.0 | 7 242 | 7 220 (6 184) | 7 165 (89.6 %) |
 | 1.181.0 | 7 258 | 7 236 (6 198) | 7 180 (89.8 %) |
+| 1.189.0 | 7 260 | 7 238 (6 199) | 7 198 (90.0 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -1454,6 +1536,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.179.0 | 7 165 | 89.6 % | of the 6 new IRs all 6 have Cocolog (a possessive pronoun alone: `My opinion differs from yours.` from(differ(of(opinion, i)), of(one, you)), `Let them match their best athletes against ours.`, `Some people in publishing think of theirs as a glamorous medium so they copy the glitter of Hollywood.`; `half` before a noun phrase: `It took more than half my time.` past(take(it, more_than(half(of(time, i))))); `these` alone: `In modern times like these.`; `devilled`: `Devilled eggs.`), and 4 IRs of before have Cocolog now (a phrase of `merely` or `only`: `Merely a dull rehash of his first novel.`, `Only the crude vital statistics.`; an existence of `more than`: `There is more than a sufficiency of lawyers in this country.`; and `Only the very rich benefit from this legislation.`, a wrong reading of before, `benefit` a noun); 0 IRs lost, 4 changed: `Found a hopeful way of attacking the problem.` (the past of find with no subject, where it was a command of `found`), `His theory is the antithesis of mine.` (of(one, i), where `mine` was a noun), and two kept objects whose infinitive is written as an infinitive of two arguments (inf(V, O)); 0 Cocolog lost, 2 changed (the first two). 77 IRs have no Cocolog. 6 more IRs are written into English (7 220). MEASURED ON BOTH SETS of the goal (the 16 000's row is in THE GOAL'S TWO SETS): the 1.178.0 not-done list. A POSSESSIVE PRONOUN ALONE, the template's new row kind ty_possessive_alone(L, [Word], Possessor) (English `mine`, `yours`, `his`, `hers`, `ours`, `theirs`), is the possessed noun phrase whose noun the text leaves unsaid, of(Pronoun, np(one, N, def, [])) (`The book is mine.`, `Mine is red.`), read after a pronoun possessor's gate and only where such a word is next; `his`, a possessive pronoun before a noun too, stands alone only before the end, a stop mark, a copula's word or a conjunction's (`His professed intentions.` keeps its noun phrase); `mine` is still a noun after a noun (`a coal mine`); at level 2 the constant of(one, P), a copula's predicate same/2 (`same(the(book), of(one, i))`). `THESE` AND `THOSE` ALONE are quantifier pronouns of things (`These are good.` good(these)); the relative clause's head `those` stays a person's (`those who are ill`). `HALF` is a predeterminer, a focus as `only` (`Half an hour.` phrase(half(np(hour, sg, indef, []))), hour(half(a(hour)))), and at level 2 a focus round a phrase's constant is said back (`Just a scratch.` scratch(only(a(scratch))), `Only a scratch.`). `'S` BEFORE A PARTICIPLE that is no verb's past and has a word after it is `has` first (`He's always gotten a long leash.` the perfect; `It's done.` stays `It is done.`). A PASSIVE WITH A NOUN AND ITS INFINITIVE KEPT: the nouns of permission take an infinitive (`authority`, `authorization`, `clearance`, `invitation`, `leave`, `mandate`), so `The plane was given clearance to land.` keeps np_pp(np(clearance, ...), inf(land, none)), level 2 give(someone, the(plane), to(clearance, land(someone))), said back as the active (`Someone gave the plane clearance to land.`; a two-objects atom whose second object is to(T, Atom) or that(T, Atom) goes back, and the writer maps io(X, Y)). A COPULA'S BARE NOUN PHRASE AFTER A PARTICIPLE OF TWO OBJECTS is refused, so the passive reads (`They were given orders.`, `The dog that was given food sleeps.`). `FOUND` AND `BORE` FIRST are the pasts of find and bear with no subject, never commands (the template's new list ty_verb_list(L, past_first, Words): `Found an answer straightaway.`). `DEVILLED` is an adjective (`Devilled eggs.`, `Deviled eggs.` read too) and `medicine` no person's noun (`He likes medicine.`). COST: the possessive words are in the pronoun gate's table ('$ty_ppw'/3), and the writer has ty_parse_reset/1's body in place: each language's bench is fewer inferences than at 1.178.0 (English 1 632, Spanish 1 632, Italian 1 632, Persian 1 632, French 1 632, German 6 866). |
 | 1.180.0 | 7 165 | 89.6 % | no rule is added to the grammar: the sentences it does not read go to live mode, which asks a model once a sentence and keeps what the checks accept (THE SENTENCES THE LIBRARY DOES NOT READ). 0 IRs and 0 Cocolog gained, lost or changed. COST: typology_load/1 reads the saved rows before it mutes the store; each language's bench is 8 160 inferences fewer than at 1.179.0. |
 | 1.181.0 | 7 180 | 89.8 % | of the 16 new IRs 15 have Cocolog: a noun's and an adjective's word as the last modifier after a noun before a noun (`The actual attained achievement test score.` np(score, sg, def, [actual, attained, n(achievement), test]), `He complacently lived out his life as a village school teacher.`), and the 261 WordNet nouns `lexicon/every_noun.txt` had left out (`Close kin.`, `There was a sag in the chair seat.`, `His brag is worse than his fight.`, `Aphids are transmitters of plant diseases.`). 0 lost, 0 changed; on the second set 17 gained, 0 lost and 3 changed (`Shoot craps.` and `Cleat running shoes for better traction.` right now, `Tank animal refuse.` a phrase where it was a command). Not right: `She quit her job cold turkey.` (the idiom read as a noun phrase, cold an adjective), `Names are called categorems.` (called an adjective). COST: each language's bench is 1.180.0's to the inference (no bench text has such a word). |
+| 1.189.0 | 7 198 | 90.0 % | level 2 since 1.181.0: 1.184.0 and 1.185.0 (7 184, 7 189; THE SENTENCES THE LIBRARY DOES NOT READ), and 1.189.0 the not-done list there: an infinitive's or a gerund's marks passed out where it is no verb's object, a clause of `that' of several atoms and its `every', and the copula's command (`Be prepared for emergencies.', `Don't be greedy with the cookies.'). 2 new IRs and 9 new Cocolog, 0 lost, 0 changed; on the second set 6 new IRs and 13 new Cocolog, 0 lost. COST: each language's bench is 1.188.0's to the inference but Spanish's, 384 more; a reading's copula asks its tense in one call, which paid for the command's clause. |
 
 ## What "parked" means
 

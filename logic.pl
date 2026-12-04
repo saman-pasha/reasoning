@@ -259,8 +259,15 @@
 %% individual for each, `a percentage of every bet'), inside a joined term or
 %% beside another quantified one, `not every', a noun of relation with a
 %% number word (`one hell of a jumper'), `such' as a copula's noun phrase,
-%% and a determiner other than the ones above. logic_why/2 names the first
-%% reason.
+%% a noun phrase of `no' inside an infinitive, a gerund or a clause of
+%% `that' (`said that the order caused no trouble': its denial would be
+%% the statement's), one of `every' or `any' inside a gerund or a noun's
+%% infinitive (the rule's variable would be inside a constant; since
+%% 1.189.0 an infinitive's elsewhere, and a clause of `that''s, pass it
+%% out), a relative clause's subject that is no constant (`the slops that
+%% food kitchens provided'; most such IRs of the lexicon are a compound
+%% noun read as a relative clause, `tobacco companies'), and a determiner
+%% other than the ones above. logic_why/2 names the first reason.
 %%
 %% WHAT IS PUBLIC:
 %%
@@ -1807,10 +1814,10 @@ lg_adjunct(J, _, _, _) :- var(J), !, lg_no(adjunct(J)).
 %% AN INFINITIVE OF PURPOSE (since 1.96.0) is the adjunct pp(to, Atom), its
 %% atom said of the clause's subject: `He used pressure to stop the
 %% bleeding.' is to(use(he, pressure), stop(he, the(bleeding))).
-lg_adjunct(Inf, S, [pp(to, F)], []) :- lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(S, V2, O2, Js2, F).
-lg_adjunct('$pinf'(Inf, To), _, [pp(to, F)], []) :- lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(To, V2, O2, Js2, F).
+lg_adjunct(Inf, S, [pp(to, F)], Rels) :- lg_inf_parts(Inf, V2, O2, Js2), !,
+    lg_inf_fun_out(on, S, V2, O2, Js2, F, Rels).
+lg_adjunct('$pinf'(Inf, To), _, [pp(to, F)], Rels) :- lg_inf_parts(Inf, V2, O2, Js2), !,
+    lg_inf_fun_out(on, To, V2, O2, Js2, F, Rels).
 lg_adjunct(pp(P, NP), _, [pp(P, T)], Os) :- atom(P), !,
     lg_arg(adjunct, NP, T, _, Os).
 lg_adjunct(adv(M), _, [adv(M)], []) :- atom(M), !.
@@ -2032,25 +2039,25 @@ lg_atoms_(C0, T, np_pp(H, pp(P, X)), Atoms) :-
 %% and its infinitive (the(to(N, Atom)), of(to(N, Atom), P)).
 lg_atoms_(C0, T, np_pp(H, Inf), Atoms) :-
     C0 = copula(_, _, S, _), nonvar(H), nonvar(Inf), Inf =.. [inf|_], lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(const(someone), V2, O2, Js2, F),
-    (   S == pron(3, sg, n) -> lg_atoms_(C0, fun(to, [F]), H, Atoms)
+    lg_inf_fun_out(on, const(someone), V2, O2, Js2, F, Rels),
+    (   S == pron(3, sg, n) -> lg_atoms_(C0, fun(to, [F]), H, Atoms0), append(Atoms0, Rels, Atoms)
     ;   H = np(_, _, D, _), memberchk(D, [indef, mass])
-    ->  lg_atoms_(C0, T, H, Atoms1), append(Atoms1, [pred(to, [T, F])], Atoms)
+    ->  lg_atoms_(C0, T, H, Atoms1), append(Atoms1, [pred(to, [T, F])|Rels], Atoms)
     ;   lg_arg(object, np_pp(H, Inf), C, _, Ms), Atoms = [pred(same, [T, C])|Ms]
     ).
 %% A CLAUSE AS A COPULA'S PREDICATE (since 1.163.0) is the same thing as
 %% the subject, its term that(Atom): `The truth is that she left.'
 %% same(the(truth), that(past(leave(she)))).
-lg_atoms_(copula(_, _, _, _), T, X, [pred(same, [T, fun(that, [F])])]) :-
+lg_atoms_(copula(_, _, _, _), T, X, [pred(same, [T, fun(that, [F])])|Rels]) :-
     nonvar(X), X = that(C), !,
-    lg_that_fun(C, F).
+    lg_marks_out(on, lg_that_fun(C, F), Rels).
 %% AN INFINITIVE AS A COPULA'S PREDICATE (since 1.155.0) is the same thing
 %% as the subject, its term to(Atom), the infinitive's atom said of
 %% someone: `Their answer was to sue me.' past(same(of(answer, they),
 %% to(sue(someone, i)))).
-lg_atoms_(copula(_, _, _, _), T, Inf, [pred(same, [T, fun(to, [F])])]) :-
+lg_atoms_(copula(_, _, _, _), T, Inf, [pred(same, [T, fun(to, [F])])|Rels]) :-
     nonvar(Inf), Inf =.. [inf|_], lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(const(someone), V2, O2, Js2, F).
+    lg_inf_fun_out(on, const(someone), V2, O2, Js2, F, Rels).
 lg_atoms_(copula(_, _, _, _), _, Pred, _) :- nonvar(Pred), Pred = such(_), !, lg_no(determiner(such)).
 %% A COPULA'S TWO PREDICATES JOINED (since 1.156.0) are the atoms of each,
 %% said of the subject; a denied first one of `but' its one atom denied, as
@@ -2106,18 +2113,16 @@ lg_atoms_(_, T, verb(V, none), [pred(V, [T])]) :- !.
 %% and past(plan(they, to(derail(they, the(pl(train))))))).
 lg_atoms_(_, T, verb(V, Inf), [pred(V, [T, fun(to, [F])])|Rels]) :-
     lg_inf_parts(Inf, V2, O2, Js2), !,
-    b_setval('$lg_inf_rel', on), b_setval('$lg_inf_rels', []),
-    lg_inf_fun(T, V2, O2, Js2, F),
-    b_setval('$lg_inf_rel', off), b_getval('$lg_inf_rels', Rels).
+    lg_inf_fun_out(on, T, V2, O2, Js2, F, Rels).
 %% A CLAUSE AS A VERB'S OBJECT (since 1.144.0) is a term, that(Atom), the
 %% clause's one atom in its own tense, a constant its subject: `He claimed
 %% that the evidence was a plant.' past(claim(he, that(past(plant(the(evidence)))))).
 %% An indefinite noun phrase in it is the term a(Shape) and no fact, as in
 %% an infinitive (`He believes that she has a soul.' believe(he,
 %% that(have(she, a(soul))))).
-lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(that, [F])])]) :-
+lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(that, [F])])|Rels]) :-
     nonvar(C), C = that(C2), !,
-    lg_that_fun(C2, F).
+    lg_marks_out(on, lg_that_fun(C2, F), Rels).
 %% A QUESTION AS A VERB'S OBJECT (since 1.158.0) is a term too: whether(Atom)
 %% of a yes or no question (`I wonder whether he came.' wonder(i,
 %% whether(past(come(he))))), and who(Atom) or what(Atom) of a question
@@ -2140,8 +2145,9 @@ lg_atoms_(_, T, verb(V, C), [pred(V, [T, fun(K, [F])])]) :-
 %% a(painful(callus))))), the object's facts beside it.
 lg_atoms_(_, T, verb(V, C2), [pred(V, [T, fun(to, [F])])|Os]) :-
     lg_oinf_parts(C2, NP, V2, O2, Js2), !,
-    lg_arg(object, NP, To, _, Os),
-    lg_inf_fun(To, V2, O2, Js2, F).
+    lg_arg(object, NP, To, _, Os1),
+    lg_inf_fun_out(on, To, V2, O2, Js2, F, Rels),
+    append(Os1, Rels, Os).
 
 lg_inf_obj('$obj'(S, const(a(S)), a(S), _)).
 %% AN OBJECT AND ITS COMPLEMENT (since 1.100.0): the complement's atom, a
@@ -2263,9 +2269,33 @@ lg_that_fun(C, F) :-
     lg_atoms(C1, T, Pred1, Atoms0),
     append(Atoms0, SMs, Atoms),
     lg_split_objs(Atoms, Bs, Objs),
-    ( Bs = [B] -> true ; lg_no(clause(atoms)) ),
-    ( maplist(lg_inf_obj, Objs) -> true ; lg_no(clause(object)) ),
-    lg_fun_of_atom(B, F).
+    ( Bs = [_|_] -> true ; lg_no(clause(atoms)) ),
+    lg_that_objs(Objs),
+    lg_that_atoms_fun(Bs, F).
+
+%% A CLAUSE OF SEVERAL ATOMS (since 1.189.0) is the term and(F1, ..., Fn),
+%% each atom's in its tense, as an infinitive's adjectives joined are:
+%% `Men have decreed that their women must be pure and virginal.'
+%% perfect(decree(a(pl(man)), that(and(must(pure(of(pl(woman), they))),
+%% must(virginal(of(pl(woman), they))))))).
+lg_that_atoms_fun([B], F) :- !, lg_fun_of_atom(B, F).
+lg_that_atoms_fun(Bs, fun(and, Fs)) :- maplist(lg_fun_of_atom, Bs, Fs).
+
+%% A clause's objects: each an indefinite noun phrase's term; or (since
+%% 1.189.0), where its caller takes them (lg_marks_out/3 of on), the mark
+%% of a noun phrase of `every', `each', `all' or `any', passed out so the
+%% statement is a rule over its variable, as an infinitive's is (`He
+%% insisted that we give him the last cut before every deal.'). Never
+%% `no', whose denial would be the statement's, and never a relative
+%% clause, whose atom would be said as a fact.
+lg_that_objs(Objs) :-
+    (   maplist(lg_inf_obj, Objs) -> true
+    ;   nb_current('$lg_inf_rel', on),
+        partition(lg_inf_obj, Objs, _, Rest), Rest \== [],
+        forall(member(R, Rest), ( R = '$q'(Q, _, _), memberchk(Q, [every, any]) ))
+    ->  b_getval('$lg_inf_rels', R0), append(R0, Rest, R1), b_setval('$lg_inf_rels', R1)
+    ;   lg_no(clause(object))
+    ).
 
 %% A clause that is a term has a constant as its subject, or (since
 %% 1.185.0) an indefinite noun phrase's individual, its term and no fact, as
@@ -2314,25 +2344,55 @@ lg_inf_fun(S, be, P, _, F) :-
     lg_comp_fun(As, F).
 lg_inf_fun(S, be, P, _, F) :- !,
     lg_atoms(copula(present, pos, none, P), S, P, [A2|Objs]),
-    ( maplist(lg_inf_obj, Objs) -> true ; lg_no(object(infinitive)) ),
+    lg_inf_objs(Objs),
     lg_fun_of_atom(A2, F).
 lg_inf_fun(S, V2, O2, Js2, F) :-
     lg_atoms(clause(V2, present, pos, none, O2, Js2), S, verb(V2, O2), [A2|Objs]),
+    lg_inf_objs(Objs),
+    lg_fun_of_atom(A2, F).
+
+%% An infinitive's or a gerund's objects: each an indefinite noun phrase's
+%% term (lg_inf_obj/1), or, where its caller takes them
+%% (lg_inf_fun_out/7), a mark it passes out (lg_inf_out/2).
+lg_inf_objs(Objs) :-
     (   maplist(lg_inf_obj, Objs) -> true
-    ;   nb_current('$lg_inf_rel', on),
-        partition(lg_inf_obj, Objs, _, Rest), Rest \== [], forall(member(R, Rest), lg_inf_out(R))
+    ;   nb_current('$lg_inf_rel', K), K \== off,
+        partition(lg_inf_obj, Objs, _, Rest), Rest \== [], forall(member(R, Rest), lg_inf_out(K, R))
     ->  b_getval('$lg_inf_rels', R0), append(R0, Rest, R1), b_setval('$lg_inf_rels', R1)
     ;   lg_no(object(infinitive))
-    ),
-    lg_fun_of_atom(A2, F).
+    ).
 
 %% What an infinitive's clause passes out to the verb's statement: a
 %% constant's relative clause (since 1.172.0) and (since 1.173.0) the mark
 %% of a noun phrase of `every', `each', `all' or `any', so the statement is
 %% a rule over its variable (`The President likes to jog every morning.'
-%% like(the_president, to(jog(the_president, A))) :- morning(A)).
-lg_inf_out('$rel'(_)).
-lg_inf_out('$q'(Q, _, _)) :- memberchk(Q, [every, any]).
+%% like(the_president, to(jog(the_president, A))) :- morning(A)). A caller
+%% that makes a constant of the infinitive or the gerund there and then
+%% (rel: a gerund, a noun and its infinitive) takes the relative clause
+%% alone: the rule's variable would be inside the constant.
+lg_inf_out(_, '$rel'(_)).
+lg_inf_out(on, '$q'(Q, _, _)) :- memberchk(Q, [every, any]).
+
+%% AN INFINITIVE OR A GERUND THAT IS NO VERB'S OBJECT (since 1.189.0)
+%% passes its marks out as one that is does: a purpose's, an adjective's,
+%% a copula's, an object's, a noun's and a gerund's (`Ears open to catch
+%% every sound.' to(open(a(pl(ear))), catch(a(pl(ear)), A)) :- sound(A);
+%% `He had trouble expressing the affection he felt.' past(feel(he,
+%% the(affection))) and the statement of `had trouble'). K is on (both
+%% kinds) or rel (the relative clause alone); the caller's own marks are
+%% put back after.
+lg_inf_fun_out(K, S, V2, O2, Js2, F, Rels) :-
+    lg_marks_out(K, lg_inf_fun(S, V2, O2, Js2, F), Rels).
+
+%% Goal run with the marks it passes out collected, K the kinds it may pass
+%% (on, rel, or off: none); the caller's own put back after.
+lg_marks_out(K, Goal, Rels) :-
+    ( nb_current('$lg_inf_rel', K0) -> true ; K0 = off ),
+    ( nb_current('$lg_inf_rels', Rs0) -> true ; Rs0 = [] ),
+    b_setval('$lg_inf_rel', K), b_setval('$lg_inf_rels', []),
+    call(Goal),
+    b_getval('$lg_inf_rels', Rels),
+    b_setval('$lg_inf_rel', K0), b_setval('$lg_inf_rels', Rs0).
 
 lg_oinf_parts(C, NP, V, O, Js) :-
     nonvar(C),
@@ -2412,8 +2472,9 @@ lg_ap_atoms([], _, [], []).
 lg_ap_atoms([ap(A, Inf)|Xs], T, [pred(A, [fun(to, [F])])|As], Os) :-
     T == const(it), atom(A), \+ catch(ty_adjective_of(english, infinitive, A), _, fail),
     lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(const(someone), V2, O2, Js2, F),
-    lg_ap_atoms(Xs, T, As, Os).
+    lg_inf_fun_out(on, const(someone), V2, O2, Js2, F, Rels),
+    lg_ap_atoms(Xs, T, As, Os1),
+    append(Rels, Os1, Os).
 %% A CLAUSE AFTER IT (since 1.160.0): of the subject `it', the adjective
 %% is said of the clause's term, that(Atom), or a question's, whether(Atom),
 %% who(Atom) or what(Atom), as a verb's object is: `It is clear that he
@@ -2424,35 +2485,40 @@ lg_ap_atoms([ap(A, X)|Xs], T, [pred(A, [fun(K, [F])])|As], Os) :-
     (   X = that(C) -> K = that, C3 = C
     ;   X = q(C2) -> ( lg_q_wh(C2, K0, C3) -> K = K0 ; K = whether, C3 = C2 )
     ), !,
-    lg_that_fun(C3, F),
-    lg_ap_atoms(Xs, T, As, Os).
+    lg_marks_out(on, lg_that_fun(C3, F), Rels),
+    lg_ap_atoms(Xs, T, As, Os1),
+    append(Rels, Os1, Os).
 %% AN ADJECTIVE OF A CLAUSE (since 1.163.0), of any other subject: a
 %% predicate of two, the adjective's, of the subject and the clause's term
 %% (`Glad that they succeeded.' glad(someone, that(past(succeed(they))))).
 lg_ap_atoms([ap(A, X)|Xs], T, [pred(A, [T, fun(that, [F])])|As], Os) :-
     T \== const(it), atom(A), nonvar(X), X = that(C), !,
-    lg_that_fun(C, F),
-    lg_ap_atoms(Xs, T, As, Os).
+    lg_marks_out(on, lg_that_fun(C, F), Rels),
+    lg_ap_atoms(Xs, T, As, Os1),
+    append(Rels, Os1, Os).
 %% A GRADED ADJECTIVE OF A CLAUSE (since 1.163.0): the grade round it (`So
 %% dirty that it smells.' so(dirty(something, that(smell(it))))).
 lg_ap_atoms([ap(adv(M, A), X)|Xs], T, [modified(adv(M), pred(A, [T, fun(that, [F])]))|As], Os) :-
     atom(M), atom(A), nonvar(X), X = that(C), !,
-    lg_that_fun(C, F),
-    lg_ap_atoms(Xs, T, As, Os).
+    lg_marks_out(on, lg_that_fun(C, F), Rels),
+    lg_ap_atoms(Xs, T, As, Os1),
+    append(Rels, Os1, Os).
 %% AN ADJECTIVE AND ITS INFINITIVE (since 1.96.0): a predicate of two, the
 %% adjective's, of the subject and the infinitive's term, its atom said of
 %% the subject: `She is liable to forget.' liable(she, to(forget(she))).
 lg_ap_atoms([ap(A, Inf)|Xs], T, [pred(A, [T, fun(to, [F])])|As], Os) :-
     atom(A), lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(T, V2, O2, Js2, F),
-    lg_ap_atoms(Xs, T, As, Os).
+    lg_inf_fun_out(on, T, V2, O2, Js2, F, Rels),
+    lg_ap_atoms(Xs, T, As, Os1),
+    append(Rels, Os1, Os).
 %% An adjective an adverb grades with its infinitive (since 1.138.0): the
 %% adverb round the adjective's predicate of two, `Too heartsick to fight
 %% back.' too(heartsick(someone, to(back(fight(someone))))).
 lg_ap_atoms([ap(adv(M, A), Inf)|Xs], T, [modified(adv(M), pred(A, [T, fun(to, [F])]))|As], Os) :-
     atom(M), atom(A), lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(T, V2, O2, Js2, F),
-    lg_ap_atoms(Xs, T, As, Os).
+    lg_inf_fun_out(on, T, V2, O2, Js2, F, Rels),
+    lg_ap_atoms(Xs, T, As, Os1),
+    append(Rels, Os1, Os).
 %% A COMPARATIVE WITH WHAT IT IS COMPARED WITH (since 1.120.0): a predicate
 %% of two, the comparative's, of the subject and the term `than' names:
 %% `John is taller than Mary.' taller(john, mary), `His second marriage was
@@ -2754,21 +2820,21 @@ lg_entity(ger(pass(V2), none, Js2), E, Ms) :- !,
         lg_entity(ger(V2, none, Js3), E, Ms)
     ;   lg_entity(ger(V2, pron(3, sg, zero), Js2), E, Ms)
     ).
-lg_entity(ger(V2, O2, Js2), ent(const(ing(Xc)), [], const), []) :- !,
-    lg_inf_fun(const(someone), V2, O2, Js2, F),
+lg_entity(ger(V2, O2, Js2), ent(const(ing(Xc)), [], const), Rels) :- !,
+    lg_inf_fun_out(rel, const(someone), V2, O2, Js2, F, Rels),
     lg_out_term(F, [], _, Xc),
     ( ground(Xc) -> true ; lg_no(shape(ger(V2, O2, Js2))) ).
 lg_entity(np_pp(H, Inf), E, Ms) :- lg_inf_parts(Inf, V2, O2, Js2), !,
-    lg_inf_fun(const(someone), V2, O2, Js2, F),
+    lg_inf_fun_out(rel, const(someone), V2, O2, Js2, F, Rels),
     lg_out_term(F, [], _, Xc),
     ( ground(Xc) -> true ; lg_no(shape(np_pp(H, Inf))) ),
-    lg_np_pp_c(H, to, Xc, [], E, Ms).
+    lg_np_pp_c(H, to, Xc, Rels, E, Ms).
 %% A NOUN AND ITS CLAUSE (since 1.163.0), np_pp(NP, that(Clause)), is a
 %% term as a noun and its infinitive is, that(T, Atom): `He has an idea
 %% that we don't like him.' have(he, a(that(idea, is_not(like(we,
 %% he))))).
 lg_entity(np_pp(H, X), E, Ms) :- nonvar(X), X = that(C), !,
-    lg_that_fun(C, F),
+    lg_marks_out(off, lg_that_fun(C, F), _),
     lg_out_term(F, [], _, Xc),
     ( ground(Xc) -> true ; lg_no(shape(np_pp(H, X))) ),
     lg_np_pp_c(H, that, Xc, [], E, Ms).
@@ -2843,12 +2909,13 @@ lg_arg(K, X, T, Raw, []) :-
 %% for(eager(he), to(leave(we))).
 lg_arg(_, X, fun(to, [F]), to(Xc), Os) :-
     lg_oinf_parts(X, NP, V2, O2, Js2), !,
-    lg_arg(subject, NP, To, _, Os),
-    lg_inf_fun(To, V2, O2, Js2, F),
-    lg_out_term(F, [], _, Xc).
+    lg_arg(subject, NP, To, _, Os1),
+    lg_inf_fun_out(rel, To, V2, O2, Js2, F, Rels),
+    lg_out_term(F, [], _, Xc),
+    append(Os1, Rels, Os).
 lg_arg(_, X, fun(that, [F]), that(Xc), []) :-
     nonvar(X), X = cl(C), nonvar(C), C \= echo(_), !,
-    lg_that_fun(C, F),
+    lg_marks_out(off, lg_that_fun(C, F), _),
     lg_out_term(F, [], _, Xc).
 lg_arg(K, X, const(T), T, Ms) :-
     nonvar(X), X = and(Xs), is_list(Xs), Xs = [_, _|_], !,
@@ -4197,7 +4264,10 @@ lg_atom_ir(L, not(A), How, IR) :- !,
     ;   lg_notall_back(IR0, IR)
     ).
 lg_atom_ir(L, at(T, A), How, IR) :- !,
-    lg_atom_ir(L, A, How, IR0),
+    (   T == imperative
+    ->  lg_command_ir(L, A, How, IR0)
+    ;   lg_atom_ir(L, A, How, IR0)
+    ),
     lg_ir_tense(IR0, T, IR).
 % cocolint: X3 -- when/1 here is a term of the logic form, a when clause's atom, not SWI's when/2
 lg_atom_ir(L, modified(when(B), A), How, sub(when, IR1, IR2)) :- !,
@@ -4557,6 +4627,22 @@ lg_atom_ir(L, pred(P, [A, B]), How, IR) :-
         lg_binary_shape(C, P, How, S, O, IR)
     ;   Cs == [],
         lg_relation_ir(L, P, How, S, O, IR)
+    ).
+
+%% A COMMAND'S ATOM (since 1.189.0, when the copula took the imperative):
+%% a copula of adjectives first, then every clause, then any other copula
+%% (a noun phrase, a noun of relation's): imperative(bracket(you,
+%% a(pl(bookshelf)))) is `Bracket bookshelves.', never `Be bookshelves'
+%% bracket.', and imperative(quiet(you)) `Be quiet.'.
+lg_command_ir(L, A, How, IR) :-
+    member(R, [0, 1, 2]),
+    lg_atom_ir(L, A, How, IR),
+    lg_command_rank(IR, R).
+
+lg_command_rank(IR, R) :-
+    (   nonvar(IR), IR = copula(_, _, _, P)
+    ->  ( nonvar(P), P = adj(_) -> R = 0 ; R = 2 )
+    ;   R = 1
     ).
 
 %% A predicate of two said as a verb (`John likes Mary.'), an adposition

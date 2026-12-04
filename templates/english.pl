@@ -939,6 +939,15 @@ ty_copula(english, any, gerund, sg, pos, [being]).
 ty_copula(english, any, gerund, pl, pos, [being]).
 ty_copula(english, any, gerund, sg, neg, [not, being]).
 ty_copula(english, any, gerund, pl, neg, [not, being]).
+%% The copula's command (since 1.189.0), read and written only as a
+%% command's own clause (ty_sentence//2's command of the copula): `Be
+%% quiet.', `Don't be late for church.'
+ty_copula(english, any, imperative, sg, pos, [be]).
+ty_copula(english, any, imperative, pl, pos, [be]).
+ty_copula(english, any, imperative, sg, neg, [do, not, be]).
+ty_copula(english, any, imperative, pl, neg, [do, not, be]).
+ty_copula(english, any, imperative, sg, neg, ['don''t', be]).
+ty_copula(english, any, imperative, pl, neg, ['don''t', be]).
 
 %% Prepositions before their noun phrase; the adjuncts at the clause's end.
 ty_order(english, pp, [p, x]).

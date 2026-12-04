@@ -899,7 +899,10 @@
 %%                                     Adjuncts a list of pp(Meaning, NP)
 %%                                     and adv(Meaning)
 %%     copula(Tense, Polarity, Subject, Predicate)  Predicate adj(As),
-%%                                     an np/4 or a pp/2
+%%                                     an np/4 or a pp/2; Tense imperative
+%%                                     a command of the copula (since
+%%                                     1.189.0: `Be quiet.'), its Subject
+%%                                     pron(2, _, _) said by no words
 %%     question(Clause)                a question: Clause a clause or a
 %%                                     copula clause, with no wh(M) (yes or
 %%                                     no) or one, where a subject, an
@@ -6950,6 +6953,22 @@ ty_sentence(L, phrase(ger(V, O, Js))) -->
 %% problems.', `Secure from harm.': 7 of the 9 false commands with no
 %% object of lexicon/prose.txt, and none of the 13 true ones).
 ty_sentence(L, C) --> ty_command(L, C).
+%% A COMMAND OF THE COPULA (since 1.189.0): copula(imperative, P,
+%% pron(2, _, _), Predicate), its subject `you' said by no words as a
+%% command's is, the copula the template's imperative rows (English `be',
+%% `do not be', `don't be'): `Be quiet.', `Don't be late for church.'.
+%% Reading, only where the words begin with a word of those rows
+%% ('$ty_cbe'/2, made at load), writing only a copula in the imperative:
+%% the clause is asked at every reading's every chance, and its first
+%% form, which asked the rows, cost a line of the second set its 4 000 000
+%% inferences.
+ty_sentence(L, copula(T, P, Sb, Pr), S0, S) :-
+    nonvar(S0), S0 = [W|_], '$ty_cbe'(W, L), T = imperative,
+    ty_copula_command(L, copula(T, P, Sb, Pr), S0, S).
+ty_sentence(L, copula(T, P, Sb, Pr), S0, S) :-
+    T == imperative, var(S0),
+    ty_copula_command(L, copula(T, P, Sb, Pr), S0, S).
+
 %% AN EXCLAMATION (since 1.164.0): excl(C), the template's
 %% ty_exclamation(L, Words) first, then a copula's adjectives and the
 %% copula's subject and words as an echo says them (`How dull and dreary
@@ -7044,6 +7063,14 @@ ty_sentence(L, phrase(not(X))) -->
 
 ty_phrase_denied_np(np(_, _, _, _)).
 ty_phrase_denied_np(np_pp(_, _)).
+
+%% The copula's command, read and written (since 1.189.0): its subject `you'
+%% said by no words, as a command's clause's is.
+ty_copula_command(L, C) -->
+    { '$ty_commands'(L), C = copula(imperative, _, Sb, _), Sb = pron(2, _, _),
+      b_setval('$ty_command', c(C)) },
+    ty_copula_clause(L, C),
+    { b_setval('$ty_command', none) }.
 
 ty_excl_body(L, C) -->
     { C = copula(T, pos, S, adj(As)) },
@@ -10773,8 +10800,9 @@ ty_copula_part(c, L, copula(T, P, S, Pred), _, _) -->
       ty_copula_kind(L, Pred, K),
       ty_copula_polarity(L, P, CP) },
     ty_copula_words(L, K, T, N, CP),
-    { T == infinitive -> nb_current('$ty_command', i(_)) ; T == gerund -> nb_current('$ty_command', g(_)) ; true }.
+    { ty_copula_tense_ok(T) }.
 ty_copula_part(n(Ws), _, _, _, _) --> ty_tokens(Ws).
+
 ty_copula_part(vf(R), L, C, _, _) --> ty_split_first(R, L, C, none).
 ty_copula_part(vr(R), L, C, _, _) --> ty_split_rest(R, L, C, none).
 ty_copula_part(p, L, copula(_, _, _, Pred), _, Rows) --> ty_predicate(L, Pred, Rows).
@@ -10783,6 +10811,16 @@ ty_copula_part(pt(X), L, _, _, _) --> ty_rel_tail(L, X).
 ty_copula_part(sh(X), L, copula(_, _, S, _), Features, _) -->
     { X = x(_, Features, _) }, ty_subject_head(L, S, X).
 ty_copula_part(st(X), L, _, _, _) --> ty_rel_tail(L, X).
+
+%% The copula's tense a row gives (bound by then): the infinitive's, the
+%% gerund's and (since 1.189.0) the imperative's only inside their own
+%% clause. One call, by the tense's index: three tests of == in a row,
+%% asked at every copula a reading tries, cost a line of the second set
+%% its 4 000 000 inferences.
+ty_copula_tense_ok(infinitive) :- !, nb_current('$ty_command', i(_)).
+ty_copula_tense_ok(gerund) :- !, nb_current('$ty_command', g(_)).
+ty_copula_tense_ok(imperative) :- !, nb_current('$ty_command', c(_)).
+ty_copula_tense_ok(_).
 
 %% THE COPULA'S NEGATION AT A PLACE: ty_copula_negation(L, Words, Place), as
 %% ty_negation_place/3 is for a verb clause, puts the negation's Words in
@@ -13460,6 +13498,8 @@ ty_feats_make(L) :-
            ( '$ty_bare'(L, M) -> true ; assertz('$ty_bare'(L, M)) )),
     retractall('$ty_cmax'(L, _)),
     retractall('$ty_cmid'(_, _, L)),
+    retractall('$ty_cbe'(_, L)),
+    forall(ty_copula(L, _, imperative, _, _, [CW|_]), ( '$ty_cbe'(CW, L) -> true ; assertz('$ty_cbe'(CW, L)) )),
     retractall('$ty_pw2'(_, L)), retractall('$ty_redupw'(L, _, _)),
     forall(( ty_adjective_list(L, phrase_adverb, PB), is_list(PB), member(PM, PB),
              atomic_list_concat([PX, PY], '_', PM), once(ty_adverb(L, _, PX)), once(ty_adverb(L, _, PY)) ),
@@ -13610,6 +13650,7 @@ ty_feats_links(L) :-
 :- dynamic('$ty_ending'/6).
 :- dynamic('$ty_cagree'/6).
 :- dynamic('$ty_cmax'/2).
+:- dynamic('$ty_cbe'/2).
 :- dynamic('$ty_cmid'/3).
 :- dynamic('$ty_nobare'/2).
 :- dynamic('$ty_nonn'/2).
