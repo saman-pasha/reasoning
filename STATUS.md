@@ -415,16 +415,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked |
-|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked |
+|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -726,6 +726,34 @@ has no form for (`There was too much for one person to do.`). With the
 (98.7 %) a Cocolog**: the first set 7 983 of 8 000 and 7 886, the second
 15 967 of 16 000 and 15 791. The two measures are 1.186.0's, line for
 line, and each language's bench is 1.186.0's to the inference.
+
+**1.188.0: the 35 answers left asked again** (the owner, 2026-12-04:
+"Yes, ask the 35 remaining lines", my estimate $2.50). The older
+answers 1.187.0's budget did not reach, rechecked and asked the same
+way (two lines a process, four processes over four stores, a stop at
+$3.50 that did not come): 35 asked, 202 calls, $2.35. 31 have an IR that
+passes the check, 4 have none (`It's my go.`, `This will put the patient
+under.`, `Ironing gets rid of most wrinkles.`, `He had drunk more than he
+could carry.`). The new IRs go both ways again: better where the grammar
+reads the line now that the model's IR is gone (`There is a constant hum
+of military preparation.`, where it was `noise`) or the IR says the
+sentence's own words (`He is two heads taller than his little sister.`
+taller by two heads); worse where the model kept the numbers or the
+nouns and lost the sense (`He is six feet tall.` is `six tall feet`,
+`Whoever is the closer has to turn out the lights and lock up.` locks
+the lights). **Every one of the 2 317 answers with the model's IR passes
+the check now** (`recheck dry=yes`: 0 fail). Two rows the run kept make
+17 Cocologs say back as plain sentences (`Sunrise industries are
+high-technology.` said back as `An industry is a high-technology if it is
+a sunrise.`), and one line has a Cocolog it had not (`Small type is hard
+to read.`).
+
+2 829 of the 2 883 lines have an IR (1.187.0: 2 833) and 2 554 a Cocolog
+made from it (2 560). With the 21 117 read lines, **23 946 of the 24 000
+(99.8 %) have an IR and 23 671 (98.6 %) a Cocolog**: the first set 7 983
+of 8 000 and 7 886 (as at 1.187.0), the second 15 963 of 16 000 and
+15 785. No code changed but the version: the measures and the bench are
+1.187.0's.
 
 ## THE GOAL (the owner, 2026-11-24)
 
