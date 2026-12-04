@@ -267,6 +267,16 @@ WordNet nouns the noun list had left out. 0 lines lost; 3 changed, 2 of
 them right now (`Shoot craps.`, `Cleat running shoes for better
 traction.`) and `Tank animal refuse.` a phrase where it was a command.
 
+At 1.184.0 level 2 makes a Cocolog of 4 more IRs of the first set (7 184)
+and 11 more of the second (13 980), lines of the 301 that had an IR and
+no Cocolog (below); the IRs are 1.181.0's. 0 lines lost. 4 changed, each
+right now: a fact with a free variable became a rule over the quantified
+noun (`There was a light at every corner.` light(a(at(light, A))) :-
+corner(A), where it was light(a(at(light, _))); `There was a baseball
+game on every empty lot.`, `The palace issued an order binding on all
+subjects.`, `His library was a cluttered room with piles of books on
+every chair.`).
+
 ## THE SENTENCES THE LIBRARY DOES NOT READ (the owner, 2026-12-04)
 
 The owner: "goal is to read all remained sentences and translate them to
@@ -394,16 +404,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path |
-|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 |
-| from the model's IR | 328 | 767 | 799 |
-| from the grammar with the model's rows | 273 | 294 | 285 |
-| from the grammar alone | 221 | 228 | 223 |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR |
-| both | 1 649 | 2 529 | 2 295 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path |
+|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 |
+| from the model's IR | 328 | 767 | 799 | 799 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 |
+| from the grammar alone | 221 | 228 | 223 | 223 |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -474,7 +484,7 @@ pass gives two lines more (2 297), both wrong: `A joint venture between
 the film companies to produce TV shows.` and `People with type O blood
 are universal donors.` export= now names a clause's variables, so the
 file loads with no warning (through 1.182.0, 512 warnings). And the 4 512 turns of 1.181.0's
-twelve tool workers are filed there from their logs
+twelve tool workers are filed in `cache/` from their logs
 (`tools/logic/live.pl -- cache=LOG,...`): a log keeps each turn's last
 message and the reply's content blocks, the run's system text and tools
 are this code's (their SHA-256s are the same), and the messages of a
@@ -488,6 +498,54 @@ of 1.180.0 and 1.181.0 (their system text is not this code's, so no
 request of this code could ever match them). The endpoint's chat route
 keeps its replies too where `CODING_ENDPOINT_CACHE=on` (off by default:
 a benchmark's trial must be a new sample).
+
+**1.184.0: level 2 for lines with an IR and no Cocolog** (step 3 of the
+path; the owner, 2026-12-04: "Yes, do 1 and 2, then 3"). Of the 301
+lines, level 2 named its reason for each (logic_why/2), of 19 kinds
+(`object`, `determiner`, `shape`, `clause`, `predicate`, `phrase`, ...),
+the most lines `object(infinitive)` (20), `relative(generic)` (16),
+`clause(determiner)` (15), `object(generic)` (14); 216 of the 301 IRs
+are the grammar's, and many of those are readings that are not right
+(`Force equals mass times acceleration.` a relative clause), which level
+2 must refuse, not take. Four rules, each a shape whose IR is right:
+
+1. An indefinite possessed of `every` or `each` is one individual for
+   each, its term holding the rule's variable, as 1.163.0's `six lines in
+   every stanza` is: `The house gets a percentage of every bet.`
+   percentage(a(of(percentage, A))) :- bet(A). get(the(house),
+   a(of(percentage, A))) :- bet(A). Not of `all` or `those who`: `an
+   acknowledgment of those who had helped her` is one acknowledgment.
+   The same rule (lg_q_rule/3) made rules of four facts that had a free
+   variable in the sets (above).
+2. `someone` or `something` with a relative clause or adjectives where no
+   subject stands is that one individual, as a subject of it is: `Slip
+   into something comfortable.` comfortable(something).
+   imperative(into(slip(you), something)). Not where the clause holds a
+   quantifier (`someone who knew nothing about it`: its rule took the
+   statement in), and not adjectives after an object, which
+   logic_read/3's second pass reads as the object's complement (`Find
+   someone guilty.` imperative(find(you, someone, guilty(someone))); the
+   first cut made it the fact guilty(someone), and the measure showed it).
+   Alone, such a phrase says what `There is something ...` says:
+   `Something cheerless about the room.` exist(something),
+   about(cheerless(something), the(room)).
+3. A reflexive in clauses joined is each clause's subject: `She was
+   reading to herself and merely subvocalized.`
+4. A name with adjectives alone says its existence, as a name alone does
+   (1.172.0): `The terrible Bairava.` exist(terrible(bairava)).
+
+20 of the 301 lines have a Cocolog now: 2 315 of the 2 883 lines have one
+made from their IR, and with the 21 117 read lines **23 713 of the 24 000
+(98.8 %) have an IR and 23 432 (97.6 %) a Cocolog made from it**. Of the
+20, three follow an IR that is not right (`Something going flip-flap in
+the night.` read with a verb `go_in`; `While the spoken word stands for
+something, the written word stands for something that stands for
+something.` the last `for something` the main clause's). 281 lines with
+an IR still have no Cocolog; most of the reasons have one to five lines
+each, and many of those IRs are readings the grammar must get right
+first. logic_read/3's second pass gives 7 more lines (2 322), not
+counted, most of them wrong (`He didn't get no invite to the party.`
+is_not(past(to(get(he, is_not(invite(he))), the(party))))).
 
 ## THE GOAL (the owner, 2026-11-24)
 

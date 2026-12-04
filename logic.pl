@@ -251,8 +251,9 @@
 %% phrase in a conditional's conclusion or one whose facts name the rule's
 %% variable (since 1.151.0 the rest are individuals), a generic subject with a possessor in
 %% the present (`Lilies of the valley are racemose.'), a noun phrase of
-%% `every', `no' or `any' that is the possessor of an indefinite noun phrase
-%% (`a percentage of every bet'), inside a joined term or
+%% `no', `any' or `all' that is the possessor of an indefinite noun phrase
+%% (`a share of no profit'; of `every' or `each' since 1.184.0 one
+%% individual for each, `a percentage of every bet'), inside a joined term or
 %% beside another quantified one, `not every', a noun of relation with a
 %% number word (`one hell of a jumper'), `such' as a copula's noun phrase,
 %% and a determiner other than the ones above. logic_why/2 names the first
@@ -609,6 +610,11 @@ lg_has_ind(T) :- compound(T), ( T = a(_) -> true ; T =.. [_|As], member(A, As), 
 %% it stays, and has no form (pronoun(reflexive)). Back from Cocolog an
 %% atom of two whose arguments are one pronoun's constant says the second
 %% as a reflexive first (lg_atom_ir/4).
+%% Clauses joined (since 1.184.0), and([...]): each clause's own (`She was
+%% reading to herself and merely subvocalized.' to(read(she), she)).
+lg_refl(IR0, IR) :-
+    nonvar(IR0), IR0 = and(IRs0), is_list(IRs0), !,
+    maplist(lg_refl, IRs0, IRs), IR = and(IRs).
 lg_refl(IR0, IR) :-
     (   nonvar(IR0), lg_refl_parts(IR0, S, Xs0, Xs, IR), lg_refl_subject(S)
     ->  lg_refl_put(Xs0, S, Xs)
@@ -1058,6 +1064,16 @@ lg_phrase(and(Xs), Items) :- !, lg_phrases(Xs, Items).
 %% exists.'
 lg_phrase(name(N), Items) :- !,
     lg_statement(clause(exist, present, pos, name(N), none), Items).
+%% So does a name with adjectives before it (since 1.184.0): `The terrible
+%% Bairava.' exist(terrible(bairava)).
+lg_phrase(X, Items) :- nonvar(X), X = adjs(_, Nm), nonvar(Nm), Nm = name(_), !,
+    lg_statement(clause(exist, present, pos, X, none), Items).
+%% SOMETHING OR SOMEONE WITH A RELATIVE CLAUSE OR ADJECTIVES ALONE (since
+%% 1.184.0) says what `There is something ...' says: `Something cheerless
+%% about the room.' exist(something), about(cheerless(something),
+%% the(room)).
+lg_phrase(X, Items) :- nonvar(X), X = rel(Qp, _), nonvar(Qp), Qp = qp(some, _), !,
+    lg_statement(clause(exist, present, pos, X, none), Items).
 %% A GERUND ALONE (since 1.137.0) is its clause in the progressive, of
 %% someone: `Editing a prolix manuscript.' is progressive(edit(someone,
 %% a(prolix(manuscript)))), back into English `Someone is editing a
@@ -1304,13 +1320,23 @@ lg_q_rule(Conds0, Atoms, Items) :-
     ( memberchk('$q'(_, _, _), Atoms1) -> lg_no(object(Q)) ; true ),
     lg_inds_named(Conds0, [], Used),
     lg_obj_facts(Atoms1, Used, Atoms2, OFacts0),
-    append(Conds0, OFacts0, OFacts),
+    append(Conds0, OFacts0, OFacts1),
+    %% an individual's facts that name the variable (an indefinite
+    %% possessed of `every', since 1.184.0) are rules over it
+    partition(lg_names_q(V), OFacts1, VFacts, OFacts),
     partition(lg_is_mark, Atoms2, Ms, Plain),
     lg_q_heads(Q, Plain, Hs),
     append(Hs, Ms, Atoms3),
     lg_rules(Atoms3, V, Conds, Rules),
     findall(fact(A), member(A, OFacts), Facts),
-    append(Facts, Rules, Items).
+    lg_rules_of(VFacts, V, Conds, VRules),
+    append([Facts, VRules, Rules], Items).
+
+lg_names_q(V, F) :- var(V), lg_names_var(F, V).
+
+%% A noun phrase of `every' or `each', a relative clause after it or not.
+lg_each_np(P) :- nonvar(P), P = rel(NP, _), !, lg_each_np(NP).
+lg_each_np(P) :- nonvar(P), P = np(_, _, D, _), memberchk(D, [every, each]).
 
 lg_q_heads(no, Plain, [not(A)]) :- !, ( Plain = [A], A \= not(_) -> true ; lg_no(negation) ).
 lg_q_heads(every, Plain, Plain) :- !, ( member(not(_), Plain) -> lg_no(negation) ; true ).
@@ -2794,6 +2820,20 @@ lg_arg(K, X, V, Raw, Ms) :-
     ->  V = T, T = const(Raw), Ms = Ms0
     ;   Q == some, nonvar(X), X = qp(_, Kind), lg_someone(Kind, Raw)
     ->  V = const(Raw), Ms = Ms0
+    %% `someone' or `something' with a relative clause or adjectives
+    %% after it (since 1.184.0) is that one individual where it is no
+    %% subject too, the clause's atoms facts of it, as a subject's are
+    %% (lg_individual/3): `Slip into something comfortable.'
+    %% imperative(into(slip(you), something)), comfortable(something). Not
+    %% where the clause has a noun phrase of a quantifier (`someone who knew
+    %% nothing'): its rule would take the statement in; and not adjectives
+    %% after an object, which logic_readings/3's second pass reads as the
+    %% object's complement (`Find someone guilty.' imperative(find(you,
+    %% someone, guilty(someone))), never the fact guilty(someone)).
+    ;   Q == some, nonvar(X), X = rel(Qp, Cl), nonvar(Qp), Qp = qp(some, Kind), lg_someone(Kind, Raw),
+        \+ memberchk('$q'(_, _, _), Ms0),
+        \+ ( K == object, nonvar(Cl), Cl = copula(_, _, _, _) )
+    ->  V = const(Raw), T = V, maplist(lg_rel_mark, Conds, RMs), append(Ms0, RMs, Ms)
     ;   Q == generic, Ms0 = ['$ind'(V0, Shape)|Rest]
     ->  V = V0, Ms = ['$obj'(Shape, V, Raw, Conds)|Rest]
     ;   Q == some, nonvar(X), X = np(N, Num, some, As)
@@ -2966,8 +3006,16 @@ lg_possessed(P, NP, E, Ms) :-
     ->  lg_np_term(N, Num, As, T), E = ent(const(of(T, Pc)), [], const), Ms = PMs
     ;   D == mass
     ->  lg_np_term(N, sg, As, T), E = ent(const(of(T, Pc)), [], const), Ms = PMs
+    %% Of an indefinite possessed whose possessor is a noun phrase of
+    %% `every' or `each' (since 1.184.0) one individual for each, its term
+    %% holding the rule's variable, as an adposition phrase's is in a
+    %% phrase (lg_phrase_q/3): `The house gets a percentage of every bet.'
+    %% percentage(a(of(percentage, A))) :- bet(A). get(the(house),
+    %% a(of(percentage, A))) :- bet(A). lg_q_rule/3 makes its facts rules.
+    %% Not of `all' or `those who': `an acknowledgment of those who had
+    %% helped her' is one acknowledgment, not one for each.
     ;   D == indef
-    ->  ( memberchk('$q'(_, _, _), PMs) -> lg_no(possessor(every)) ; true ),
+    ->  ( memberchk('$q'(_, _, _), PMs), \+ lg_each_np(P) -> lg_no(possessor(every)) ; true ),
         lg_np_term(N, Num, As, T), lg_noun_conds(N, As, V, Conds),
         E = ent(V, Conds, generic), Ms = ['$ind'(V, of(T, Pc))|PMs]
     %% Of `some' (since 1.163.0) one individual, as a noun phrase of `some'

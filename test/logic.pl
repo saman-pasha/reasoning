@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -87,7 +87,8 @@ diagnostics :-
                'The boy sleeps because a dog sleeps.'-determiner(generic),
                'He did not read every book.'-negation,
                'Who sees every dog?'-object(quantifier),
-               'He saw a cover of every book.'-possessor(every),
+               %% of `every' one individual for each since 1.184.0
+               'He saw a cover of no book.'-possessor(every),
                'John sleeps with every dog and a cat.'-joined(quantifier),
                %% possessor(generic) through 1.168.0; since 1.169.0 the
                %% possessor is a condition of the rule's variable
@@ -1327,7 +1328,8 @@ quantified_possessors :-
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back1) )),
     ( logic_translate(english, cocolog, 'He saw a cover of every book.', C2) -> true ; C2 = none ),
-    check('an indefinite possessed of every has no form yet', C2, none).
+    check('an indefinite possessed of every is one individual for each (since 1.184.0)', C2,
+          'cover(a(of(cover, A))) :-\n    book(A).\npast(see(he, a(of(cover, A)))) :-\n    book(A).\n').
 
 %% 1.149.0: all before a possessor, a determiner joined nouns share, bare
 %% noun phrases joined as a possessor (and back: each individual's facts
@@ -2606,6 +2608,31 @@ existential :-
            ( ( logic_translate(english, cocolog, T, C) -> true ; C = none ),
              one_line(['into Cocolog: ', T], Label),
              check(Label, C, Want) )).
+
+%% 1.184.0: an indefinite possessed of `every' or `each', one individual
+%% for each (not of `those who'); someone or something with a relative
+%% clause or adjectives where no subject stands, and alone (not where the
+%% clause holds a quantifier); a reflexive in clauses joined; a name with
+%% adjectives alone.
+each_at_level2 :-
+    section('a percentage of every bet, slip into something comfortable, reading to herself and, something cheerless about the room, the terrible Bairava'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'The house gets a percentage of every bet.'-'percentage(a(of(percentage, A))) :-\n    bet(A).\nget(the(house), a(of(percentage, A))) :-\n    bet(A).\n'-'Percentage holds for a(of(percentage, X)) if bet holds for X. Get holds for the(house) and a(of(percentage, X)) if bet holds for X.',
+               'He examined a side of each crystal.'-'side(a(of(side, A))) :-\n    crystal(A).\npast(examine(he, a(of(side, A)))) :-\n    crystal(A).\n'-'Side holds for a(of(side, X)) if crystal holds for X. Examine holds for he and a(of(side, X)) in the past if crystal holds for X.',
+               'The preface contained an acknowledgment of those who had helped her.'-none-none,
+               'Slip into something comfortable.'-'comfortable(something).\nimperative(into(slip(you), something)).\n'-'Something is comfortable. Slip into something.',
+               'He talked to someone who knew him.'-'past(know(someone, he)).\npast(to(talk(he), someone)).\n'-'Someone knew him. He talked to someone.',
+               'Perplexing to someone who knew nothing about it.'-none-none,
+               'She was reading to herself and merely subvocalized.'-'past_progressive(to(is_read(she), she)).\npast(merely(subvocalize(she))).\n'-'She was reading to her. She merely subvocalized.',
+               'Something cheerless about the room.'-'about(cheerless(something), the(room)).\nexist(something).\n'-'Something is cheerless about the room. Something exists.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back) )),
+    ( logic_from_ir(phrase(adjs([terrible], name('Bairava'))), U), cocolog_write(U, C2) -> true ; C2 = none ),
+    check('a name with adjectives alone', C2, 'exist(terrible(bairava)).\n').
 
 %% Each clause of a Cocolog text asserted.
 assert_text(P) :-
