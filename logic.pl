@@ -1070,6 +1070,16 @@ lg_phrase(not(X), Items) :- !,
     ->  lg_statement(clause(exist, present, neg, X, none), Items)
     ;   lg_statement(copula(present, neg, qp(some, thing), X), Items)
     ).
+%% A PHRASE OF A FOCUS'S NOUN PHRASE (since 1.179.0) is the noun phrase's
+%% phrase, its term inside the focus (`Just a scratch.' scratch(only(a(scratch))),
+%% `Half an hour.' hour(half(a(hour)))), as all's is (`All the time.'
+%% time(all(the(time)))); back, lg_group_ir/3.
+lg_phrase(X, Items) :- compound(X), X =.. [F, NP], lg_focus_fun(F), nonvar(NP), !,
+    lg_phrase(NP, Items0),
+    (   Items0 = [fact(pred(_, [const(T)]))|_], nonvar(T)
+    ->  T2 =.. [F, T], maplist(lg_item_on(T, T2), Items0, Items)
+    ;   lg_no(phrase(F))
+    ).
 lg_phrase(X0, Items) :-
     ( lg_phrase_noun(X0, N, As0) -> true ; functor(X0, F, _), lg_no(phrase(F)) ),
     lg_phrase_aps(X0, X, As0, As, XMs),
@@ -1083,6 +1093,12 @@ lg_phrase(X0, Items) :-
     ).
 
 lg_no_phrase(X) :- nonvar(X), ( X = np(_, _, D, _) -> D == no ; X = np_pp(H, _) -> lg_no_phrase(H) ).
+
+%% An item with a term's constant put in another's place (a focus's).
+lg_item_on(T, T2, fact(pred(P, As0)), fact(pred(P, As))) :- !, maplist(lg_arg_on(T, T2), As0, As).
+lg_item_on(_, _, I, I).
+
+lg_arg_on(T, T2, A, B) :- ( A == const(T) -> B = const(T2) ; B = A ).
 
 %% A NOUN PHRASE OF EVERY IN A PHRASE'S ADPOSITION PHRASE (since 1.163.0):
 %% the phrase's facts that name its variable are rules over it, the
@@ -1834,6 +1850,12 @@ lg_atoms_(copula(_, _, _, _), T, np(N, _, D, As0), Atoms) :-
 lg_atoms_(copula(_, _, _, _), T, part(Q, NP), [pred(F, [T, C])|Ms]) :-
     atom(Q), lg_part_fun(Q, F), !,
     lg_arg(part, NP, C, _, Ms).
+%% A POSSESSIVE PRONOUN ALONE AS A COPULA'S PREDICATE (since 1.179.0) is
+%% no noun of relation: the subject is the possessor's one, same/2 (`The
+%% book is his.' same(the(book), of(one, he))).
+lg_atoms_(copula(_, _, _, _), T, of(P, NP), [pred(same, [T, C])|Ms]) :-
+    nonvar(NP), NP = np(one, _, def, As), As == [], !,
+    lg_arg(object, of(P, NP), C, _, Ms).
 lg_atoms_(copula(_, _, _, _), T, of(P, NP), [pred(N, [T, Pc])|Ms]) :-
     nonvar(NP), NP = np(N0, _, D, As), memberchk(D, [def, indef, mass]), !,
     lg_relation_name(N0, As, N),
@@ -2458,11 +2480,12 @@ lg_entity(qp(every, K), ent(V, Conds, every), []) :- !, lg_kind_conds(K, V, Cond
 %% `Those' as a relative clause's head (since 1.146.0) is every one the
 %% clause describes: `He forgave those who had harmed him.' is a rule, as
 %% `everyone who' is.
-lg_entity(qp(those, _), ent(_, [], every), []) :- !.
+lg_entity(qp(those, person), ent(_, [], every), []) :- !.
 %% THIS AND THAT ALONE (since 1.139.0) are constants, as a noun phrase of
 %% theirs is: `That's cool.' says cool(that), `This may land you in jail.'
-%% may(in(land(this, you), jail)).
-lg_entity(qp(D, thing), ent(const(D), [], const), []) :- memberchk(D, [this, that]), !.
+%% may(in(land(this, you), jail)). Since 1.179.0 `these' and `those' alone too:
+%% `These are good.' good(these).
+lg_entity(qp(D, thing), ent(const(D), [], const), []) :- memberchk(D, [this, that, these, those]), !.
 %% `much' alone (since 1.160.0) is the constant much, as `that' is: `Much
 %% is clear.' clear(much).
 lg_entity(qp(much, thing), ent(const(much), [], const), []) :- !.
@@ -2526,6 +2549,10 @@ lg_entity(only(NP), ent(const(only(C)), [], const), Ms) :- !,
 lg_entity(even(NP), ent(const(even(C)), [], const), Ms) :- !,
     lg_entity(NP, ent(T, Conds, Q), Ms),
     ( Q == const, T = const(C), Conds == [] -> true ; lg_no(determiner(even)) ).
+%% And `half' (since 1.179.0): half(T), `half an hour' half(a(hour)).
+lg_entity(half(NP), ent(const(half(C)), [], const), Ms) :- !,
+    lg_entity(NP, ent(T, Conds, Q), Ms),
+    ( Q == const, T = const(C), Conds == [] -> true ; lg_no(determiner(half)) ).
 lg_entity(more_than(NP), ent(const(more_than(C)), [], const), Ms) :- !,
     lg_entity(NP, ent(T, Conds, Q), Ms),
     ( Q == const, T = const(C), Conds == [] -> true ; lg_no(determiner(more_than)) ).
@@ -2659,6 +2686,7 @@ lg_adjname_term(L, T, [A|As], C) :-
 lg_focus_fun(only).
 lg_focus_fun(even).
 lg_focus_fun(more_than).
+lg_focus_fun(half).
 
 %% A NOUN PHRASE AS AN ARGUMENT (an object, an adjunct's, a copula's
 %% adposition phrase's, a possessor): a constant, or (since 1.77.0 where
@@ -3324,6 +3352,7 @@ lg_det_term(T) :-
     ;   T = such(X) -> ( lg_det_term(X) -> true ; lg_np_shape(X) )
     ;   T = even(X) -> lg_det_term(X)
     ;   T = more_than(X) -> lg_det_term(X)
+    ;   T = half(X) -> lg_det_term(X)
     ;   T = ing(X) -> lg_inf_shape(X)
     ;   T =.. [F, X], lg_part_fun(_, F) -> ( lg_det_term(X) -> true ; memberchk(X, [we, you, they]) )
     ).
@@ -3603,9 +3632,17 @@ lg_groups([I|Is], [[I]|Gs]) :- lg_groups(Is, Gs).
 %% big dog barked.', `A person likes a dog.').
 lg_phrase_group([F|Is], G, Rest) :-
     F = fact(pred(_, [const(C)])), nonvar(C),
-    lg_term_facts(C, G),
+    lg_phrase_facts(C, G),
     append(G, Rest, [F|Is]),
     \+ ( lg_ind_shape(C, _), member(I, Rest), lg_names_in(C, I) ).
+
+%% A phrase's facts: a focus's (since 1.179.0) the facts of the term
+%% inside it, the focus's constant in the term's place; else the term's.
+lg_phrase_facts(C, G) :-
+    (   compound(C), C =.. [F, X], lg_focus_fun(F), nonvar(X)
+    ->  lg_term_facts(X, G0), maplist(lg_item_on(X, C), G0, G)
+    ;   lg_term_facts(C, G)
+    ).
 
 %% The facts a noun phrase alone says of its term (as lg_phrase/2 makes
 %% them): its noun's, its adjectives' (the first the outermost), and an
@@ -3624,6 +3661,7 @@ lg_term_facts(only(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(such(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(even(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(more_than(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
+lg_term_facts(half(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(T, Fs) :- compound(T), T =.. [F, X], lg_part_fun(_, F), !, lg_term_facts(X, Fs).
 lg_term_facts(T, Fs) :- lg_shape_facts(T, const(T), Fs).
 
@@ -3777,6 +3815,14 @@ lg_const_of(X, C) :- nonvar(X), X = const(C).
 %% A group's level-1 IRs, the likeliest first: a noun phrase alone first
 %% where the group is its facts (`The past year.', not `The past year is
 %% a year. The past year is past.').
+%% A focus's phrase (since 1.179.0): the facts of the term inside it, the
+%% focus's constant in the term's place (`scratch(only(a(scratch))).' is
+%% `Only a scratch.').
+lg_group_ir(L, Group, phrase(NP)) :-
+    Group = [fact(pred(_, [const(C)]))|_], compound(C), C =.. [F, X], lg_focus_fun(F), nonvar(X),
+    lg_phrase_facts(C, G), G == Group, !,
+    lg_term_individuals(X, Cs),
+    lg_const_np(L, Cs, C, NP).
 lg_group_ir(L, Group, phrase(NP)) :-
     Group = [fact(pred(_, [const(C)]))|_], nonvar(C),
     lg_term_facts(C, G), G == Group, !,
@@ -4296,9 +4342,13 @@ lg_atom_ir(L, pred(P, [A, B, F]), How, IR) :-
 %% `John gives Mary the book.'); since 1.174.0 any verb's whose second
 %% argument is a personal pronoun's constant, as the reader's chance of
 %% two objects reads it (`past(\'e-mail\'(she, i, the(good(news)))).' `She
-%% e-mailed me the good news.').
+%% e-mailed me the good news.'). A second object that is a noun's
+%% infinitive or clause (since 1.179.0), to(T, Atom) or that(T, Atom), the
+%% Cocolog reader's term of two arguments, is its noun phrase: `The plane
+%% was given clearance to land.' past(give(someone, the(plane),
+%% to(clearance, land(someone)))).
 lg_atom_ir(L, pred(P, [A, B, C]), How, IR) :-
-    \+ ( nonvar(C), C = fun(_, _) ),
+    \+ ( nonvar(C), C = fun(K, Ks), \+ ( memberchk(K, [to, that]), Ks = [_, _] ) ),
     (   catch(ty_verb_of(L, two_objects, P), _, fail) -> true
     ;   nonvar(B), B = const(BC), atom(BC), lg_pron_np(BC, _), typology_meaning(L, verb, P)
     ),
@@ -4339,9 +4389,10 @@ lg_comp_adj(L, How, A, F, Ad) :-
 %% The innermost first argument of an atom's term: unaware(someone) inside
 %% of(unaware(someone), the(scrutiny)).
 lg_fun_first(fun(_, [Y|_]), X) :- ( nonvar(Y), Y = fun(_, _) -> lg_fun_first(Y, X) ; X = Y ).
-%% The same thing (since 1.140.0): same(X, the(T)) is `X is the T.'
+%% The same thing (since 1.140.0): same(X, the(T)) is `X is the T.', and
+%% since 1.179.0 same(X, of(one, P)) `X is P's' (`The book is mine.').
 lg_atom_ir(L, pred(same, [A, B]), How, copula(present, pos, S, NP)) :-
-    nonvar(B), B = const(C), nonvar(C), C = the(_), !,
+    nonvar(B), B = const(C), nonvar(C), ( C = the(_) -> true ; C = of(One, _), One == one ), !,
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, NP).
 %% And since 1.166.0 same(X, Name) is `X is Name.'
@@ -4644,6 +4695,8 @@ lg_const_np(L, _, M, recip(M)) :- atom(M), catch(( ty_reciprocal(L, Ws), atomic_
 lg_const_np(_, _, something, qp(some, thing)).
 lg_const_np(_, _, this, qp(this, thing)).
 lg_const_np(_, _, that, qp(that, thing)).
+lg_const_np(_, _, these, qp(these, thing)).
+lg_const_np(_, _, those, qp(those, thing)).
 lg_const_np(_, _, much, qp(much, thing)).
 lg_const_np(_, _, someone, qp(some, person)).
 lg_const_np(_, _, C, qp(every, K)) :- lg_every_const(K, C).
@@ -4699,6 +4752,7 @@ lg_const_np(L, Cs, only(T), only(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP)
 lg_const_np(L, Cs, such(T), such(NP)) :- nonvar(T), lg_const_np(L, Cs, T, NP), nonvar(NP), NP = np(_, sg, mass, _), !.
 lg_const_np(L, Cs, even(T), even(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, more_than(T), more_than(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
+lg_const_np(L, Cs, half(T), half(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, T, part(Q, NP)) :- compound(T), T =.. [F, X], lg_part_fun(Q, F), !, lg_const_np(L, Cs, X, NP).
 lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !, lg_inf_parts(Inf, V0, O0, Js0),
     (   O0 == qp(some, person) -> V = pass(V0), O = none, Js = Js0

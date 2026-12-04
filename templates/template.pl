@@ -478,8 +478,12 @@ ty_conjunct_marks(xx).
 %%                                     after which an adjective's word that
 %%                                     is an adverb's too is its
 %%                                     complement's, since 1.162.0: English
-%%                                     seem, `The movie seemed new.'), or
-%%                                     Base is a list of verbs (since
+%%                                     seem, `The movie seemed new.';
+%%                                     past_first: one whose base is
+%%                                     another verb's past, which no
+%%                                     command reads, since 1.179.0:
+%%                                     English found, `Found an answer.'),
+%%                                     or Base is a list of verbs (since
 %%                                     1.95.0)
 %% ty_verb_list(xx, Kind, Base).
 %%   e.g. ty_verb_list(english, no_object, every_vi).
@@ -585,7 +589,7 @@ ty_conjunct_marks(xx).
 %%                                     stands for a noun said before it,
 %%                                     an article's word too, `a new one')
 %% ty_noun_list(xx, Kind, Base).
-%%   e.g. ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, bid, campaign, chance, compulsion, ...]).
+%%   e.g. ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, authority, authorization, bid, campaign, ...]).
 
 %%     ty_purpose_mark(L, Words)       the words that may stand before an
 %%                                     infinitive of purpose (since 1.96.0:
@@ -1288,6 +1292,15 @@ ty_relative_bare(xx, indef).
 %%                                     `sus', `la sua')
 %% ty_possessive_pronoun(xx, Words, Possessor, Possessed).
 %%   e.g. ty_possessive_pronoun(english, [my], [[1, sg]], [[]]).
+
+%%     ty_possessive_alone(L, Words, Possessor)
+%%                                     a possessive pronoun's words that
+%%                                     stand for a possessed noun phrase,
+%%                                     where the pronoun fits a Possessor
+%%                                     condition (`mine', `hers': of(pron,
+%%                                     np(one, N, def, [])), since 1.179.0)
+%% ty_possessive_alone(xx, Words, Possessor).
+%%   e.g. ty_possessive_alone(english, [mine], [[1, sg]]).
 
 %%     ty_possessive_clitic(L)         the pronoun is a clitic on the
 %%                                     possessed (Persian `سگش')

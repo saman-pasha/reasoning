@@ -23329,7 +23329,6 @@ ty_noun_in(english, mediatrix, none, unknown, mediatrix, regular).
 ty_noun_in(english, medic, none, person, medic, regular).
 ty_noun_in(english, medicament, none, unknown, medicament, regular).
 ty_noun_in(english, medication, none, unknown, medication, regular).
-ty_noun_in(english, medicine, none, person, medicine, regular).
 ty_noun_in(english, medick, none, unknown, medick, regular).
 ty_noun_in(english, mediety, none, unknown, mediety, regular).
 ty_noun_in(english, medieval, none, person, medieval, regular).

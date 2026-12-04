@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -265,11 +265,11 @@ measure :-
     absolute_file_name(library(reasoning/'lexicon/logic.txt'), F, [access(read)]),
     logic_measure_cases(F, Cases),
     logic_measure(english, Cases, measure(N, R, _, K, _, _, _)),
-    check('the second measure: its sentences', N, 1001),
-    ( R >= 990 -> VR = ok ; VR = R ),
-    check('the second measure: English into Cocolog, at least 990 right', VR, ok),
-    ( K >= 985 -> VK = ok ; VK = K ),
-    check('the second measure: Cocolog into English and back, at least 985 kept', VK, ok).
+    check('the second measure: its sentences', N, 1011),
+    ( R >= 1000 -> VR = ok ; VR = R ),
+    check('the second measure: English into Cocolog, at least 1000 right', VR, ok),
+    ( K >= 995 -> VK = ok ; VK = K ),
+    check('the second measure: Cocolog into English and back, at least 995 kept', VK, ok).
 
 %% 1.70.0: A TENSE other than the present is said of each atom its clause
 %% says, at(Tense, Atom), never of a subject's noun, and Cocolog writes it
@@ -1636,6 +1636,33 @@ everyone_at_level2 :-
     check('logic_read/3 takes the second pass', C1, 'dream(A, hope) :-\n    man(A),\n    in(A, exile).\n'),
     ( once(( logic_read(english, 'Every man loves himself.', U2), cocolog_write(U2, C2) )) -> true ; C2 = none ),
     check('logic_read/3 as before where the first pass has a form', C2, 'love(A, A) :-\n    man(A).\n').
+
+%% 1.179.0: a possessive pronoun alone, `these' and `those' alone, `half'
+%% and `just' before a noun phrase alone, a passive that keeps a noun and
+%% its infinitive, `'s' as `has', a past with no subject of `found'.
+mine_at_level2 :-
+    section('the book is mine; these are good; half an hour; just a scratch; clearance to land; he\'s gotten'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'The book is mine.'-'same(the(book), of(one, i)).\n'-same,
+               'Mine is red.'-'red(of(one, i)).\n'-same,
+               'These are good.'-'good(these).\n'-same,
+               'Those are cheap.'-'cheap(those).\n'-same,
+               'Half an hour.'-'hour(half(a(hour))).\n'-same,
+               'It took more than half my time.'-'past(take(it, more_than(half(of(time, i))))).\n'-same,
+               'Just a scratch.'-'scratch(only(a(scratch))).\n'-'Only a scratch.',
+               'They were given orders.'-'order(a(pl(order))).\npast(give(someone, they, a(pl(order)))).\n'-'Someone gave them orders.',
+               'The plane was given clearance to land.'-'past(give(someone, the(plane), to(clearance, land(someone)))).\n'-'Someone gave the plane clearance to land.',
+               'He\'s always gotten a long leash.'-'leash(a(long(leash))).\nlong(a(long(leash))).\nperfect(always(get(he, a(long(leash))))).\n'-'He has always gotten a long leash.',
+               'Found an answer straightaway.'-'answer(a(answer)).\npast(straightaway(find(someone, a(answer)))).\n'-'Someone found an answer straightaway.',
+               'He likes medicine.'-'like(he, medicine).\n'-same,
+               'Devilled eggs.'-'egg(a(pl(devilled(egg)))).\ndevilled(a(pl(devilled(egg)))).\n'-same ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             ( Back == same -> Back1 = S ; Back1 = Back ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back1) )).
 
 %% 1.178.0: a passive that keeps an object, a plural noun of WordNet's,
 %% a verb's form with its l doubled, a place word as a predicate.

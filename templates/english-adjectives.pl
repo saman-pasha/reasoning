@@ -8490,7 +8490,6 @@ ty_adjective(english, hermitic, any, any, hermitic).
 ty_adjective(english, hermitical, any, any, hermitical).
 ty_adjective(english, heroic, any, any, heroic).
 ty_adjective(english, heroical, any, any, heroical).
-ty_adjective(english, hers, any, any, hers).
 ty_adjective(english, hertzian, any, any, hertzian).
 ty_adjective(english, hesitant, any, any, hesitant).
 ty_adjective(english, hesitating, any, any, hesitating).
@@ -11419,7 +11418,6 @@ ty_adjective(english, 'mind-expanding', any, any, 'mind-expanding').
 ty_adjective(english, minded, any, any, minded).
 ty_adjective(english, mindful, any, any, mindful).
 ty_adjective(english, mindless, any, any, mindless).
-ty_adjective(english, mine, any, any, mine).
 ty_adjective(english, mined, any, any, mined).
 ty_adjective(english, mineral, any, any, mineral).
 ty_adjective(english, mineralized, any, any, mineralized).
@@ -12955,7 +12953,6 @@ ty_adjective(english, otic, any, any, otic).
 ty_adjective(english, otiose, any, any, otiose).
 ty_adjective(english, ototoxic, any, any, ototoxic).
 ty_adjective(english, ottoman, any, any, ottoman).
-ty_adjective(english, ours, any, any, ours).
 ty_adjective(english, 'out-and-out', any, any, 'out-and-out').
 ty_adjective(english, 'out-of-bounds', any, any, 'out-of-bounds').
 ty_adjective(english, 'out-of-date', any, any, 'out-of-date').
@@ -18258,7 +18255,6 @@ ty_adjective(english, thankless, any, any, thankless).
 ty_adjective(english, thawed, any, any, thawed).
 ty_adjective(english, theatrical, any, any, theatrical).
 ty_adjective(english, theban, any, any, theban).
-ty_adjective(english, theirs, any, any, theirs).
 ty_adjective(english, theist, any, any, theist).
 ty_adjective(english, theistic, any, any, theistic).
 ty_adjective(english, theistical, any, any, theistical).
@@ -21575,7 +21571,6 @@ ty_adjective(english, 'young-bearing', any, any, 'young-bearing').
 ty_adjective(english, 'young-begetting', any, any, 'young-begetting').
 ty_adjective(english, younger, any, any, younger).
 ty_adjective(english, youngish, any, any, youngish).
-ty_adjective(english, yours, any, any, yours).
 ty_adjective(english, youthful, any, any, youthful).
 ty_adjective(english, yucky, any, any, yucky).
 ty_adjective(english, yugoslav, any, any, yugoslav).

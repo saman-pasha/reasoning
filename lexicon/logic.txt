@@ -1057,3 +1057,13 @@ The whistle signalled the end of the game.	past(signal(the(whistle), of(end, the
 She must be somewhere.	must(somewhere(she)).
 Paw prints were everywhere.	is_print(a(pl(nn(paw, print)))). nn(paw, a(pl(nn(paw, print)))). past(everywhere(a(pl(nn(paw, print))))).
 He is home.	home(he).
+The book is mine.	same(the(book), of(one, i)).
+Mine is red.	red(of(one, i)).
+These are good.	good(these).
+Those are cheap.	cheap(those).
+Half an hour.	hour(half(a(hour))).
+They were given orders.	order(a(pl(order))). past(give(someone, they, a(pl(order)))).
+The plane was given clearance to land.	past(give(someone, the(plane), to(clearance, land(someone)))).
+He's always gotten a long leash.	leash(a(long(leash))). long(a(long(leash))). perfect(always(get(he, a(long(leash))))).
+He likes medicine.	like(he, medicine).
+Devilled eggs.	egg(a(pl(devilled(egg)))). devilled(a(pl(devilled(egg)))).

@@ -139,6 +139,7 @@ main :-
     nothing_at_level2,
     what_at_level2,
     given_at_level2,
+    mine_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1624,6 +1625,24 @@ given_at_level2 :-
     must('and back', E1, 'Someone gave him a book.'),
     logic_translate(english, cocolog, 'Paw prints were everywhere.', C2),
     must('everywhere', C2, 'is_print(a(pl(nn(paw, print)))).\nnn(paw, a(pl(nn(paw, print)))).\npast(everywhere(a(pl(nn(paw, print))))).\n').
+
+%% 110. MINE, HALF, CLEARANCE TO LAND (1.179.0). A possessive pronoun
+%% alone is the constant of(one, P), the possessed whose noun the text
+%% leaves unsaid; `half' and `just' before a noun phrase alone stand round
+%% its constant; a passive that keeps a noun and its infinitive is the
+%% active's two objects, the second to(N, Atom).
+mine_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'The book is mine.', C1),
+    must('mine', C1, 'same(the(book), of(one, i)).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'The book is mine.'),
+    logic_translate(english, cocolog, 'Half an hour.', C2),
+    must('half an hour', C2, 'hour(half(a(hour))).\n'),
+    logic_translate(english, cocolog, 'The plane was given clearance to land.', C3),
+    must('clearance to land', C3, 'past(give(someone, the(plane), to(clearance, land(someone)))).\n'),
+    logic_translate(cocolog, english, C3, E3),
+    must('and back', E3, 'Someone gave the plane clearance to land.').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

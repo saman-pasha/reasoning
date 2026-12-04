@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3701,6 +3701,49 @@ leads_and_times :-
     ( typology:ty_ioc_chance(english, [her, love, of, music, remains, her, one, saving, grace], Vs2) -> true ; Vs2 = none ),
     check('no two-objects chance before her', Vs2, none).
 
+%% 1.179.0: a possessive pronoun alone, `these' and `those' alone,
+%% `half', `'s' before a participle as `has', a kept object after a verb
+%% of two objects, a noun's infinitive as a kept object, a verb whose base
+%% is another's past, `devilled', `medicine' no person's, `his' before a
+%% noun phrase.
+mine_and_has :-
+    section('the book is mine; these are good; half an hour; he\'s gotten; they were given orders; found an answer'),
+    forall(member(T-Want-Back, [
+               'The book is mine.'-copula(present, pos, np(book, sg, def, []), of(pron(1, sg, _), np(one, _, def, [])))-same,
+               'Mine is red.'-copula(present, pos, of(pron(1, sg, _), np(one, sg, def, [])), adj([red]))-same,
+               'My opinion differs from yours.'-clause(differ, present, pos, of(pron(1, sg, _), np(opinion, sg, def, [])), none, [pp(from, of(pron(2, _, _), np(one, _, def, [])))])-same,
+               'The book is his.'-copula(present, pos, np(book, sg, def, []), of(pron(3, sg, m), np(one, _, def, [])))-same,
+               'His professed intentions.'-phrase(of(pron(3, sg, m), np(intention, pl, def, [professed])))-same,
+               'These are good.'-copula(present, pos, qp(these, thing), adj([good]))-same,
+               'Half an hour.'-phrase(half(np(hour, sg, indef, [])))-same,
+               'He\'s always gotten a long leash.'-clause(get, perfect, pos, pron(3, sg, m), np(leash, sg, indef, [long]), [adv(always)])-'He has always gotten a long leash.',
+               'It\'s done.'-copula(present, pos, pron(3, sg, n), adj([done]))-'It is done.',
+               'They were given orders.'-clause(give, pass(past), pos, pron(3, pl, _), np(order, pl, indef, []))-same,
+               'The dog that was given food sleeps.'-clause(sleep, present, pos, rel(np(dog, sg, def, []), clause(give, pass(past), pos, gap, np(food, sg, mass, []))), none)-same,
+               'The plane was given clearance to land.'-clause(give, pass(past), pos, np(plane, sg, def, []), np_pp(np(clearance, sg, mass, []), inf(land, none)))-same,
+               'Found an answer straightaway.'-clause(find, past, pos, pron(3, sg, zero), np(answer, sg, indef, []), [adv(straightaway)])-same,
+               'Devilled eggs.'-phrase(np(egg, pl, indef, [devilled]))-same,
+               'Deviled eggs.'-phrase(np(egg, pl, indef, [devilled]))-'Devilled eggs.',
+               'He likes medicine.'-clause(like, present, pos, pron(3, sg, m), np(medicine, sg, mass, []))-same,
+               'A truck carries coal from a coal mine.'-clause(carry, present, pos, np(truck, sg, indef, []), np(coal, sg, mass, []), [pp(from, np(mine, sg, indef, [n(coal)]))])-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> Back1 = T ; Back1 = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back1) )),
+    %% the participle before a noun stays an adjective where a noun stands
+    %% before the noun; a command of `found' is never read
+    ( once(typology_read(english, 'Lay the books on the table.', R1)) -> true ; R1 = none ),
+    ( R1 = clause(lay, imperative, pos, pron(2, sg, _), np(book, pl, def, []), [pp(on, np(table, sg, def, []))]) -> V1 = yes ; V1 = R1 ),
+    check('a command of lay stays a command', V1, yes),
+    ( typology:ty_verb_of(english, past_first, found) -> R2 = yes ; R2 = no ),
+    check('found is a past first', R2, yes),
+    findall(W3-P3, typology:'$ty_pabs'(W3, english, P3), Ps0), msort(Ps0, Ps),
+    check('the possessive pronouns alone', Ps, [hers-[[3, sg, f]], his-[[3, sg, m]], mine-[[1, sg]], ours-[[1, pl]], theirs-[[3, pl]], yours-[[2], [polite]]]).
+
 %% 1.178.0: a passive that keeps an object, nouns WordNet's filter kept
 %% out (a noun whose plural is a lemma), a verb's form with its l doubled,
 %% place words as a copula's predicate, `just' before a noun phrase; the
@@ -4509,7 +4552,7 @@ two_objects :-
                'She gave him a level look.'-clause(give, past, pos, pron(3, sg, f), io(pron(3, sg, m), np(look, sg, indef, [level]))),
                'He gave the book to Mary.'-clause(give, past, pos, pron(3, sg, m), np(book, sg, def, []), [pp(to, name('Mary'))]),
                'He got an estimate from the car repair shop.'-clause(get, past, pos, pron(3, sg, m), np(estimate, sg, indef, []), [pp(from, np(shop, sg, def, [car, n(repair)]))]),
-               'The holiday gave us the opportunity to visit Washington.'-clause(give, past, pos, np(holiday, sg, def, []), io(pron(1, pl, _), np_pp(np(opportunity, sg, def, []), inf(visit, name('Washington'), [])))) ]),
+               'The holiday gave us the opportunity to visit Washington.'-clause(give, past, pos, np(holiday, sg, def, []), io(pron(1, pl, _), np_pp(np(opportunity, sg, def, []), inf(visit, name('Washington'))))) ]),
            ( ( typology_read(english, T, R) -> true ; R = none ),
              atomic_list_concat(['English, the first reading: ', T], Label),
              ( R = Want -> R1 = Want ; R1 = R ),
@@ -4902,8 +4945,8 @@ english_coverage :-
     check('the measure has its 8 000 sentences', N, 8000),
     typology_coverage(english, Lines, Read, Unknown),
     length(Read, K),
-    ( K >= 7203 -> R1 = yes ; R1 = only(K) ),
-    check('at least the 7 203 sentences read at 1.178.0 within 2 000 000 inferences each are read', R1, yes),
+    ( K >= 7209 -> R1 = yes ; R1 = only(K) ),
+    check('at least the 7 209 sentences read at 1.179.0 within 2 000 000 inferences each are read', R1, yes),
     ( Unknown = [_-C2|_], integer(C2) -> R2 = counted ; R2 = Unknown ),
     check('the words no table has, counted', R2, counted).
 
@@ -4926,8 +4969,8 @@ english_topics :-
     length(Slice, 2000), append(Slice, _, Lines),
     typology_coverage(english, Slice, Read, _),
     length(Read, K),
-    ( K >= 1779 -> R1 = yes ; R1 = only(K) ),
-    check('of its first 2 000, at least the 1 779 read at 1.178.0 within 2 000 000 inferences each are read', R1, yes).
+    ( K >= 1780 -> R1 = yes ; R1 = only(K) ),
+    check('of its first 2 000, at least the 1 780 read at 1.179.0 within 2 000 000 inferences each are read', R1, yes).
 
 %% 1.53.0: Phase 6, the bridge to translate.pl. typology_reason_ir/2 maps
 %% the typology IR to translate.pl's ir(S, Stop) and back, for the shapes

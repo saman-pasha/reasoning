@@ -146,8 +146,12 @@
 %%                                     after which an adjective's word that
 %%                                     is an adverb's too is its
 %%                                     complement's, since 1.162.0: English
-%%                                     seem, `The movie seemed new.'), or
-%%                                     Base is a list of verbs (since
+%%                                     seem, `The movie seemed new.';
+%%                                     past_first: one whose base is
+%%                                     another verb's past, which no
+%%                                     command reads, since 1.179.0:
+%%                                     English found, `Found an answer.'),
+%%                                     or Base is a list of verbs (since
 %%                                     1.95.0)
 %%     ty_clause_mark(L, Words)        the words before a clause that is a
 %%                                     verb's object (since 1.144.0:
@@ -592,6 +596,12 @@
 %%                                     fits a Possessor condition and the
 %%                                     possessed a Possessed one (`his',
 %%                                     `sus', `la sua')
+%%     ty_possessive_alone(L, Words, Possessor)
+%%                                     a possessive pronoun's words that
+%%                                     stand for a possessed noun phrase,
+%%                                     where the pronoun fits a Possessor
+%%                                     condition (`mine', `hers': of(pron,
+%%                                     np(one, N, def, [])), since 1.179.0)
 %%     ty_possessive_clitic(L)         the pronoun is a clitic on the
 %%                                     possessed (Persian `سگش')
 %%     ty_pronoun(L, Role, Words, Conditions)
@@ -1125,7 +1135,7 @@
            ty_answer/3, ty_answer_system/2, ty_answer_mark/2, ty_gap/3,
            ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
            ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
-           ty_possessive_pronoun/4, ty_possessive_clitic/1, ty_pronoun/4,
+           ty_possessive_pronoun/4, ty_possessive_alone/3, ty_possessive_clitic/1, ty_pronoun/4,
            ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_question_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_measure_adverb/2, ty_interjection/3, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
            ty_answer_echo/3, ty_kind/2, ty_adjective_before/2, ty_pronoun_gender/2,
            ty_inversion/3, ty_wh_tonic/3,
@@ -1151,7 +1161,7 @@
                  ty_answer_system/2, ty_answer_mark/2, ty_gap/3,
                  ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
                  ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
-                 ty_possessive_pronoun/4, ty_possessive_clitic/1, ty_pronoun/4,
+                 ty_possessive_pronoun/4, ty_possessive_alone/3, ty_possessive_clitic/1, ty_pronoun/4,
                  ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_question_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_measure_adverb/2, ty_interjection/3, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
                  ty_answer_echo/3, ty_adjective_before/2, ty_pronoun_gender/2,
                  ty_inversion/3, ty_wh_tonic/3,
@@ -1205,12 +1215,14 @@ ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, thi
                          many, much, few, most, both, a_few, too_many, too_much, so_many, so_much, another,
                          more, less, fewer]).
 %% A quantifier pronoun's quantifier and kind (since 1.63.0).
-%% `those' since 1.146.0, before a relative clause alone (`those who').
-ty_values(quantifier, [some, every, no, any, this, that, those, much]).
+%% `those' since 1.146.0, before a relative clause alone (`those who'), and
+%% since 1.179.0 `these' and `those' alone, things and plural (`These are
+%% good.').
+ty_values(quantifier, [some, every, no, any, this, that, those, much, these]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
 ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as, now_that]).
-ty_values(predeterminer, [all, such, only, even, more_than, not]).
+ty_values(predeterminer, [all, such, only, even, more_than, not, half]).
 ty_values(animacy, [person, animate, inanimate, unknown]).
 ty_values(place, [before, after]).
 ty_values(role, [s, o]).
@@ -1478,7 +1490,7 @@ ty_template_group('questions and answers', [ty_question, ty_inversion, ty_questi
 ty_template_group('relative clauses', [ty_relative, ty_relative_comma, ty_gap, ty_relative_pronoun,
                                        ty_resumptive, ty_relative_after, ty_relative_bare,
                                        ty_relative_possessive]).
-ty_template_group('possessors and pronouns', [ty_possessive, ty_possessive_pronoun,
+ty_template_group('possessors and pronouns', [ty_possessive, ty_possessive_pronoun, ty_possessive_alone,
                                               ty_possessive_clitic, ty_pronoun, ty_pronoun_gender,
                                               ty_polite, ty_pro_drop, ty_subject_unsaid, ty_clitic]).
 
@@ -1592,6 +1604,7 @@ ty_row_shape('ty_relative_bare(L, Definiteness).').
 ty_row_shape('ty_possessive(L, Order, Words, Article).').
 ty_row_shape('ty_relative_possessive(L, Words, Conditions).').
 ty_row_shape('ty_possessive_pronoun(L, Words, Possessor, Possessed).').
+ty_row_shape('ty_possessive_alone(L, Words, Possessor).').
 ty_row_shape('ty_possessive_clitic(L).').
 ty_row_shape('ty_pronoun(L, Role, Words, Conditions).').
 ty_row_shape('ty_pro_drop(L, Persons).').
@@ -2058,6 +2071,9 @@ ty_missing(L, bad(ty_pronoun(L, R, Ws, Cs))) :-
 ty_missing(L, bad(ty_possessive_pronoun(L, Ws, A, B))) :-
     ty_possessive_pronoun(L, Ws, A, B),
     is_list(A), \+ forall(member(C, A), ty_pron_condition(C)).
+ty_missing(L, bad(ty_possessive_alone(L, Ws, A))) :-
+    ty_possessive_alone(L, Ws, A),
+    \+ ( is_list(Ws), Ws = [_], is_list(A), forall(member(C, A), ty_pron_condition(C)) ).
 ty_missing(L, bad(ty_pro_drop(L, Ps))) :-
     ty_pro_drop(L, Ps),
     \+ ( is_list(Ps), ty_values(person, Ks), forall(member(P, Ps), memberchk(P, Ks)) ).
@@ -4829,7 +4845,9 @@ ty_write_any(L, IR, Topics, Mood, Tokens) :-
     ).
 
 %% The tokens of the first way to write the IR whose words, read in their
-%% context, give the IR back, and its mood.
+%% context, give the IR back, and its mood. ty_parse_reset/1's body is
+%% written in place (since 1.179.0), as the reader's is: a call less each
+%% sentence written.
 ty_write_parts(L, IR, Topics, Mood, Tokens) :-
     ty_ir_in(IR, IR00),
     ty_ir_tenses(L, IR00, IR0),
@@ -4844,7 +4862,14 @@ ty_write_parts(L, IR, Topics, Mood, Tokens) :-
     b_setval('$ty_cmp', on),
     b_setval('$ty_cand_w', off),
     b_setval('$ty_cins_w', none),
-    ty_parse_reset(L),
+    b_setval('$ty_vadv', none),
+    (   '$ty_cased'(L)
+    ->  b_setval('$ty_case', any), b_setval('$ty_sub', no),
+        b_setval('$ty_kein', none), b_setval('$ty_kein_np', no)
+    ;   '$ty_kein_lang'(L)
+    ->  b_setval('$ty_kein', none), b_setval('$ty_kein_np', no)
+    ;   true
+    ),
     ty_write_massr(L, IR0, Massr),
     b_setval('$ty_massr', Massr),
     ty_write_massa(L, IR0, Massa),
@@ -5136,6 +5161,7 @@ ty_ir_map(in, meas(M, NP), time(meas(M, NP))) :- !.
 ty_ir_map(out, time(meas(M, NP)), meas(M, NP)) :- !.
 ty_ir_map(D, phrase(X), phrase(X1)) :- !, ty_ir_map(D, X, X1).
 ty_ir_map(D, np_pp(X, P), np_pp(X1, P1)) :- !, ty_ir_map(D, X, X1), ty_ir_map(D, P, P1).
+ty_ir_map(D, io(X, Y), io(X1, Y1)) :- !, ty_ir_map(D, X, X1), ty_ir_map(D, Y, Y1).
 ty_ir_map(D, C, C1) :- ty_coord_any(C, K, Xs), !, maplist(ty_ir_map(D), Xs, Ys), C1 =.. [K, Ys].
 ty_ir_map(_, X, X).
 
@@ -5571,6 +5597,18 @@ ty_unshort_parts(L, W, [B|_], Parts) :-
     atom(B), once(ty_copula(L, _, perfect, sg, pos, [Has, B])),
     ty_short_form(L, [P, Is], W), once(ty_copula(L, _, present, sg, pos, [Is])), !,
     Parts = [P, Has].
+%% Before a word that is a verb's participle and no verb's past form (since
+%% 1.179.0: `gotten', `taken', `done'), the short form stands for the
+%% perfect's first word first and for the copula's present after it: `He's
+%% always gotten a long leash.' is `He has always gotten ...', where the
+%% passive `is gotten' read first. A word must stand after the participle
+%% (`It's known.' is `It is known.'), and an adverb may stand before it.
+ty_unshort_parts(L, W, Ws, Parts) :-
+    ty_short_form(L, [P, Is], W), once(ty_copula(L, _, present, sg, pos, [Is])),
+    ( Ws = [B, X|_] ; Ws = [M, B, X|_], atom(M), ty_adverb(L, _, M) ),
+    atom(B), atom(X), \+ memberchk(X, ['.', '!', '?', ',', ';']), once(ty_participle_word(L, _, B)), \+ ty_verb_row(L, _, past, _, pos, [B]),
+    once(ty_tense_form(L, perfect, sg, pos, [Has, participle])), !,
+    ( Parts = [P, Has] ; Parts = [P, Is] ).
 ty_unshort_parts(L, W, _, Parts) :- ty_short_form(L, Parts, W).
 
 %% A contraction opened, or the word as it is.
@@ -6475,12 +6513,12 @@ ty_ask_words(L, copula(T, P, Subj, Pred), _, Ws) :-
 %% something put them.
 ty_subject_number(np(_, N, _, _), N).
 ty_subject_number(Nm, sg) :- nonvar(Nm), Nm = name(_).
-ty_subject_number(Qp, N) :- nonvar(Qp), Qp = qp(Q, _), ( Q == those -> N = pl ; N = sg ).
+ty_subject_number(Qp, N) :- nonvar(Qp), Qp = qp(Q, _), ty_qp_number(Q, N).
 ty_subject_number(W, sg) :- nonvar(W), W = wh(_).
 ty_subject_number(G, sg) :- nonvar(G), G = ger(_, _, _).
 ty_subject_number(G, N) :- nonvar(G), G = gap(H, _, _), ty_subject_number(H, N).
 ty_subject_number(rel(np(_, N, _, _), _), N).
-ty_subject_number(rel(Qp, _), N) :- nonvar(Qp), Qp = qp(Q, _), ( Q == those -> N = pl ; N = sg ).
+ty_subject_number(rel(Qp, _), N) :- nonvar(Qp), Qp = qp(Q, _), ty_qp_number(Q, N).
 %% A noun of a quantity (ty_noun_list(L, quantity, Nouns), '$ty_qnoun'/2,
 %% since 1.168.0) with a plural possessor is plural and singular (`Only a
 %% handful of responses were received.'), the plural first (since 1.170.0)
@@ -6510,6 +6548,12 @@ ty_subject_wrapped(adjs(_, NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(group(_), pl).
 ty_subject_wrapped(part(Q, NP), N) :- nonvar(Q), nonvar(NP), ty_part_number(Q, NP, N).
 ty_subject_number(of(_, P), N) :- nonvar(P), P = of(_, _), ty_subject_number(P, N).
+
+%% A quantifier pronoun's number: plural `those', and since 1.179.0
+%% `these'.
+ty_qp_number(those, pl) :- !.
+ty_qp_number(these, pl) :- !.
+ty_qp_number(_, sg).
 
 ty_coord_number(and, Xs, N) :-
     findall(P, ( member(X, Xs), ( X = pron(P0, _, _), integer(P0) -> P = P0 ; P = 3 ) ), Ps),
@@ -7070,7 +7114,9 @@ ty_command(L, C) -->
     ),
     { b_setval('$ty_command', none),
       ty_command_inner_ok(C),
-      \+ ty_command_adjective(L, C) }.
+      \+ ty_command_adjective(L, C) },
+    ty_here(S),
+    { var(S) -> true ; \+ ty_verb_of(L, past_first, V) }.
 
 %% AN ADVERB BEFORE A COMMAND, OR AFTER IT AND A COMMA (since 1.146.0:
 %% `Please read the passage aloud.', `Refill my glass, please.', `Then
@@ -7440,6 +7486,17 @@ ty_passive_ap(L, adj(As)) :-
     '$ty_pass_made'(L),
     member(A, As), nonvar(A), A = ap(M, X), nonvar(X), X = pp(by, _),
     ty_adjective(L, M, _, _, W), ty_participle_word(L, _, W), !.
+%% Nor a noun phrase of no article whose first adjective is the participle
+%% of a verb of two objects, and no noun before its noun (`groundwork that
+%% was done ten years ago' keeps its reading) (since 1.179.0: `They were given orders.' is
+%% the passive with its object kept, clause(give, pass(past), ...), not
+%% they are orders that were given).
+ty_passive_ap(L, np(_, N, D, [A|As])) :-
+    '$ty_pass_made'(L),
+    ( D == mass -> true ; D == indef, N == pl ),
+    \+ ( member(X, As), compound(X), X = n(_) ),
+    atom(A), ty_adjective(L, A, _, _, W), ty_participle_word(L, V, W),
+    '$ty_iov'(V, L), !.
 
 ty_coord_clauses(IR, K, C1, C2) :-
     (   var(IR) -> member(K, [and, or, but]), IR =.. [K, [C1, C2]]
@@ -9311,7 +9368,7 @@ ty_np_phrase(L, Nm, F) --> ty_name_here, { ty_name_or_adjs(Nm) }, ty_name_words(
 %% do.'), `much' with an infinitive alone, in the same clause after the
 %% pronoun's words: a clause of its own cost each noun phrase of the
 %% Spanish and French benches seven inferences.
-ty_np_phrase(L, X, F) --> ty_qp_here, { ty_qp_pslot(X, Qp) }, ty_qp_words(L, Qp, F), { Qp \= qp(those, _) }, ty_qp_ptail(L, X, Qp).
+ty_np_phrase(L, X, F) --> ty_qp_here, { ty_qp_pslot(X, Qp) }, ty_qp_words(L, Qp, F), { Qp \= qp(those, person) }, ty_qp_ptail(L, X, Qp).
 %% Since 1.170.0 `those' with a participle's phrase after it (`stronger
 %% than those qualified by adverbs', `with those pertaining to the same
 %% case'), the participle no adjective but a verb's form.
@@ -9917,7 +9974,7 @@ ty_qp_words(L, qp(Q, K), F) -->
     { ty_qp_features(Q, K, F) }.
 
 ty_qp_features(Q, K, [D, N, A, _]) :-
-    ( Q == those -> N = pl ; N = sg ),
+    ty_qp_number(Q, N),
     ty_def_feature(Q, D),
     ( K == person -> A = person ; A = inanimate ).
 
@@ -9965,7 +10022,12 @@ ty_poss(L, P, F, _, _) -->
     ty_poss_gap(L, Rule, NP, F, HF).
 ty_poss(L, of(Pr, NP), F, Next, _) -->
     { ty_pron_slot(Pr) },
-    ty_poss_pronoun(L, Pr, NP, F, Next).
+    (   ty_here(S0),
+        { var(S0) -> true ; S0 = [W|_], atom(W), '$ty_pabs'(W, L, _) },
+        { ty_poss_alone_slot(NP) },
+        ty_poss_alone(L, Pr, NP, F)
+    ;   ty_poss_pronoun(L, Pr, NP, F, Next)
+    ).
 ty_poss(L, of(G, NP), F, Next, Depth) -->
     ty_ahead(Ahead),
     { ty_poss_depth_ok(Ahead, Depth),
@@ -10177,6 +10239,42 @@ ty_poss_pronoun(L, Pr, NP, F, Next) -->
       ty_pron_here(L, Pr, Pr1),
       member(N1, PrC), ty_pron_fits(N1, Pr1),
       once(( member(N2, PdC), ty_poss_features(L, N2, F) )) }.
+
+%% A POSSESSIVE PRONOUN ALONE (since 1.179.0) stands for a possessed noun
+%% phrase whose noun the text leaves unsaid, of(Pronoun, np(one, N, def,
+%% [])): English `mine', `yours', `his', `hers', `ours', `theirs'
+%% (ty_possessive_alone(L, [Word], Possessor), '$ty_pabs'/3 made at
+%% load): `The book is mine.', `My opinion differs from yours.' Reading,
+%% only where such a word is next, asked after a pronoun's possessor's
+%% gate (ty_pron_slot/1, whose table holds the words: a clause of its own,
+%% or a flag the read set, cost the English round trips 0.2 % more
+%% inferences); writing, only for that IR. A
+%% word that is a possessive pronoun before a noun too (`his') stands alone
+%% only before the end, a stop mark, a copula's word or a conjunction's
+%% (`The book is his.', `his and hers'): before any other word it is the
+%% noun phrase's (`His professed intentions.', `He breathed his last.').
+ty_poss_alone_slot(NP) :- ( var(NP) -> true ; NP = np(one, _, def, As), As == [] ).
+
+ty_poss_alone(L, Pr, np(one, N, def, []), [def, N, _, _]) -->
+    (   { nonvar(Pr), Pr = pron(P, _, _), nonvar(P) }
+    ->  { once(( '$ty_pabs'(W, L, PrC), member(N1, PrC), ty_pron_fits(N1, Pr) )) },
+        [W]
+    ;   [W], { atom(W), '$ty_pabs'(W, L, PrC), Pr = pron(_, _, _),
+               ty_pron_here(L, Pr, Pr1), member(N1, PrC), ty_pron_fits(N1, Pr1) },
+        ty_here(S),
+        { ty_poss_alone_end(L, W, S) }
+    ).
+
+ty_poss_alone_end(L, W, S) :-
+    (   \+ ( ty_possessive_pronoun(L, Ws, _, _), memberchk(W, Ws) ) -> true
+    ;   var(S) -> true
+    ;   S = [] -> true
+    ;   S = [X|_], atom(X),
+        (   memberchk(X, ['.', ',', ';', '!', '?']) -> true
+        ;   ty_word_class(L, copula, X) -> true
+        ;   ty_conjunction_first(L, _, X)
+        )
+    ).
 
 %% The possessed's features, and in a language with cases the phrase's
 %% case where the condition names one (German `meinen' [m, sg, acc]).
@@ -10392,7 +10490,8 @@ ty_poss_counts(L, Words, Count, W, P) :-
 %% A clitic form counts where the word without it is a noun or an
 %% adjective (Persian `موش', a mouse, ends in ش and is no one's `مو'); a
 %% possessive pronoun's words are asked by their first word (`$ty_ppw'/3,
-%% made at load).
+%% made at load, since 1.179.0 a possessive pronoun alone's word too,
+%% `mine').
 ty_pron_in(L, Words) :-
     (   ty_possessive_clitic(L)
     ->  once(( member(W, Words), atom(W), ty_unlinked(L, C1, clitic(_), W, W0), W0 \== W,
@@ -11843,7 +11942,8 @@ ty_vfirst_make(L) :-
     forall(( '$ty_ger_be'(L, NW) ; ty_noun_list(L, not_bare, NB), is_list(NB), member(NM, NB), ty_noun(L, NM, _, _, NW, _) ),
            ( '$ty_nobare'(L, NW) -> true ; assertz('$ty_nobare'(L, NW)) )),
     retractall('$ty_nonn'(L, _)),
-    forall(( ty_noun_list(L, not_bare, NB2), is_list(NB2), member(NM2, NB2), ty_noun(L, NM2, _, _, NW2, _), \+ '$ty_nonn'(L, NW2) ),
+    forall(( ty_noun_list(L, not_bare, NB2), is_list(NB2), member(NM2, NB2), ty_noun(L, NM2, _, _, NW2, _), \+ '$ty_nonn'(L, NW2),
+             \+ ty_possessive_alone(L, [NW2], _) ),
            assertz('$ty_nonn'(L, NW2))),
     ( once(ty_tense_form(L, gerund, _, _, _)) -> assertz('$ty_ger_made'(L)) ; true ),
     forall(( ty_verb_list(L, command, CB), ( is_list(CB) -> member(CV, CB) ; ty_lex_base_read(CB), '$ty_lexw'(CB, CV) ),
@@ -12035,7 +12135,7 @@ ty_role(L, Role, Qp, Features) -->
     ty_qp_here,
     { ty_qp_slot_adj(Qp, Qp1) },
     ty_qp_role(L, Role, Qp1, Features),
-    { Qp1 \= qp(those, _) },
+    { Qp1 \= qp(those, person) },
     ty_qp_tail(L, Qp, Qp1).
 %% An adjective as a group, a subject (since 1.127.0), its words alone: the
 %% row is English's, whose roles take no marks (a language whose roles do
@@ -12216,13 +12316,18 @@ ty_role(L, Role, W, Features, S0, S) :-
         ty_not_np(NP)
     ;   ty_predet_words(L, K, S0, S1),
         ty_role(L, Role, NP, Features, S1, S),
-        ty_only_np(NP)
+        ty_only_np(NP),
+        \+ ty_half_inf(K, NP)
     ).
 
 %% The subject of a coordination's second clause that says none (since
 %% 1.60.0): same, with the first clause's subject's features.
 ty_role(L, s, S, F) -->
     { ty_same_subject(S1), ( var(S) -> S = same ; S == same ), ty_ir_features(L, S1, F) }.
+
+%% `half' takes no noun phrase with an infinitive after it (since 1.179.0:
+%% `It caused half the class to fail.' is the object's infinitive).
+ty_half_inf(half, NP) :- nonvar(NP), NP = np_pp(_, I), nonvar(I), functor(I, inf, _).
 
 
 %% A focus's term (since 1.148.0), Kind(NP): reading, the kind a
@@ -12238,6 +12343,7 @@ ty_focus_at(only(NP), only, NP, _, _).
 ty_focus_at(even(NP), even, NP, _, _).
 ty_focus_at(more_than(NP), more_than, NP, _, _).
 ty_focus_at(not(NP), not, NP, _, _).
+ty_focus_at(half(NP), half, NP, _, _).
 
 %% The predeterminers that may stand before any noun phrase, its term
 %% Kind(NP) (all and such stand before some alone).
@@ -12246,6 +12352,9 @@ ty_focus_kind(recip).
 ty_focus_kind(even).
 ty_focus_kind(more_than).
 ty_focus_kind(not).
+%% `half' before a noun phrase (since 1.179.0: `Half an hour.' half(np(hour,
+%% sg, indef, [])), `It took more than half my time.').
+ty_focus_kind(half).
 
 %% Reading, the word after `not' is an article's of all, every, many or
 %% much, or a quantifier pronoun's of every: a reading of any subject
@@ -12337,6 +12446,7 @@ ty_only_np(NP) :-
     ;   NP = group(_) -> true
     ;   NP = and(_) -> true
     ;   NP = or(_) -> true
+    ;   NP = half(_) -> true
     ;   NP = all(_)
     ).
 
@@ -12894,7 +13004,7 @@ ty_rel_part(h, L, Role, NP, F, _, _) --> ty_marked_np(L, Role, NP, F, r).
 ty_rel_part(h, L, Role, Qp, F, _, _) -->
     { var(Qp) -> nb_current('$ty_qp', f(yes)), Qp = qp(_, _) ; Qp = qp(_, _) },
     ty_qp_role(L, Role, Qp, F),
-    { Qp = qp(Q, _), memberchk(Q, [some, every, no, any, those, much]) }.
+    { Qp = qp(Q, K), memberchk(Q, [some, every, no, any, those, much]), ( Q == those -> K == person ; true ) }.
 ty_rel_part(m, L, _, _, _, _, m(Ws, R)) -->
     { R = r(poss(Pl, NP2, F2), Rule), Rule == moves }, !,
     ty_rel_comma(L),
@@ -13062,6 +13172,8 @@ ty_rel_marker_ok(L, r(Pl, Rule), Features, Ws) :-
 %% notes those that have one ('$ty_marked'/3, since 1.177.0), and only
 %% they are searched (Persian's and Spanish's objects).
 ty_marked_make(L) :-
+    retractall('$ty_pabs'(_, L, _)),
+    forall(ty_possessive_alone(L, [W], PrC), assertz('$ty_pabs'(W, L, PrC))),
     retractall('$ty_marked'(L, _, _)), retractall('$ty_munmarked'(L, _)),
     forall(( ty_mark(L, R, P, _, _), \+ '$ty_marked'(L, R, P) ), assertz('$ty_marked'(L, R, P))),
     forall(( ty_values(role, Rs), member(R, Rs), \+ '$ty_marked'(L, R, _) ), assertz('$ty_munmarked'(L, R))).
@@ -13121,6 +13233,13 @@ ty_parse_reset(L) :-
     ->  b_setval('$ty_kein', none), b_setval('$ty_kein_np', no)
     ;   true
     ).
+
+%% A possessive pronoun's words by their first word, and since 1.179.0 a
+%% possessive pronoun alone's word ('$ty_ppw'/3, ty_pron_in/2's table).
+ty_ppw_make(L) :-
+    retractall('$ty_ppw'(L, _, _)),
+    forall(( ty_possessive_pronoun(L, Ws1, _, _), Ws1 = [W1|_] ; ty_possessive_alone(L, Ws1, _), Ws1 = [W1] ),
+           ( '$ty_ppw'(L, W1, Ws1) -> true ; assertz('$ty_ppw'(L, W1, Ws1)) )).
 
 %% THE LANGUAGE'S FEATURES the hot paths ask, as facts typology_load/1
 %% makes: a call of one is a step, where asking the rows was a once/1 that
@@ -13214,9 +13333,7 @@ ty_feats_make(L) :-
     ( once('$ty_tlike'(L, _, _, _)) -> assertz('$ty_tlikes'(L)) ; true ),
     retractall('$ty_ptopic'(L)),
     ( once(ty_adposition_topic(L, _, _, _)) -> assertz('$ty_ptopic'(L)) ; true ),
-    retractall('$ty_ppw'(L, _, _)),
-    forall(( ty_possessive_pronoun(L, Ws1, _, _), Ws1 = [W1|_] ),
-           ( '$ty_ppw'(L, W1, Ws1) -> true ; assertz('$ty_ppw'(L, W1, Ws1)) )),
+    ty_ppw_make(L),
     retractall('$ty_jfirst'(L, _, _)),
     (   ty_adjunct_front(L, Kj)
     ->  forall(( ty_adverb(L, _, W2) ; ty_adposition(L, _, [W2|_]) ; ty_contraction(L, _, W2)
@@ -13380,6 +13497,7 @@ ty_feats_links(L) :-
 :- dynamic('$ty_qp_first'/5).
 :- dynamic('$ty_marked'/3).
 :- dynamic('$ty_munmarked'/2).
+:- dynamic('$ty_pabs'/3).
 :- dynamic('$ty_qp_link'/4).
 :- dynamic('$ty_ending'/6).
 :- dynamic('$ty_cagree'/6).
@@ -14068,7 +14186,8 @@ ty_adjs(L, [C|As], Rows, End, D) -->
 %% typology_write/4, ty_reads_as/5); a plain clause, so a first pass asks
 %% the pass and nothing more.
 %% A noun of the template's not_bare row is no noun after one (since
-%% 1.161.0: `There is a dog now.' is no nn(dog, now)), asked of the word
+%% 1.161.0: `There is a dog now.' is no nn(dog, now)), but one whose word
+%% is a possessive pronoun's alone (since 1.179.0: `a coal mine'), asked of the word
 %% after the modifier where one is read (a test at each noun read cost
 %% each language's bench 0.4 % to 0.8 % more inferences).
 ty_adjs(L, [n(X)|As], Rows, End, D, S0, S) :-
@@ -15128,6 +15247,7 @@ ty_english_row(ty_adjective(english, M, any, any, M)) :-
     setof(M0, G^W^A^( tyi_entry(adjective, G, W, M0) ; tyi_lex(adjective, M0, A) ), Ms),
     member(M, Ms),
     ty_single(M),
+    \+ tyi_hand(ty_possessive_alone(english, [M], _)),
     \+ tyi_hand(ty_adjective(english, M, _, _, _)).
 %% A WORD WordNet writes only with a capital (since 1.92.0: lexicon/capital.txt,
 %% `American', `Guyanese', `Gallic') is a ty_capital/3 row where a table of

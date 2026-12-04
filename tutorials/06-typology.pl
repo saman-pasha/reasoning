@@ -235,7 +235,8 @@ main :-
                the_and_among,
                nothing_and_there,
                what_to_do_and_waits,
-               given_and_travelled ]),
+               given_and_travelled,
+               mine_and_has ]),
            once(Section)),
     format("~ndone~n", []).
 
@@ -2497,6 +2498,23 @@ given_and_travelled :-
     must('and written so', W2, 'He traveled.'),
     once(typology_read(english, 'She must be somewhere.', IR3)),
     must('somewhere as a predicate', IR3, copula(modal(must), pos, pron(3, sg, f), adj([somewhere]))).
+
+%% 143. MINE, HE'S GOTTEN, FOUND (1.179.0). A possessive pronoun alone is
+%% the possessed noun phrase whose noun the text leaves unsaid, of(Pronoun,
+%% np(one, N, def, [])); `'s' before a verb's participle that is no past
+%% is `has'; `found' first in a sentence is the past of find with no
+%% subject, never a command.
+mine_and_has :-
+    typology_load(english),
+    once(typology_read(english, 'Mine is red.', IR1)),
+    IR1 = copula(_, _, of(pron(P1, N1, _), One), _),
+    must('a possessive pronoun alone', P1-N1-One, 1-sg-np(one, sg, def, [])),
+    once(typology_read(english, 'He\'s always gotten a long leash.', IR2)),
+    must('has before a participle', IR2, clause(get, perfect, pos, pron(3, sg, m), np(leash, sg, indef, [long]), [adv(always)])),
+    typology_write(english, IR2, W2),
+    must('and written so', W2, 'He has always gotten a long leash.'),
+    once(typology_read(english, 'Found an answer straightaway.', IR3)),
+    must('found, the past of find', IR3, clause(find, past, pos, pron(3, sg, zero), np(answer, sg, indef, []), [adv(straightaway)])).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

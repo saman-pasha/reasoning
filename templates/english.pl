@@ -150,6 +150,10 @@ ty_noun_in(english, matrix, none, inanimate, matrix, ices).
 ty_noun_in(english, vertex, none, inanimate, vertex, ices).
 ty_noun_in(english, appendix, none, inanimate, appendix, ices).
 ty_noun_in(english, vortex, none, inanimate, vortex, ices).
+%% `medicine' no person's noun (since 1.179.0): a vocabulary's word of it
+%% means `doctor' too and is a person (Italian `medicina'), and the import
+%% made `medicine' one, so `He likes medicine.' had no reading.
+ty_noun_in(english, medicine, none, unknown, medicine, regular).
 
 %% The irregular nouns: one fact each, the plural in it.
 ty_noun(english, mouse, none, animate, mouse, mice).
@@ -205,6 +209,10 @@ ty_adjective(english, big, any, any, big).
 ty_adjective(english, small, any, any, small).
 ty_adjective(english, black, any, any, black).
 ty_adjective(english, red, any, any, red).
+%% `devilled', an adjective of cooking no table has (since 1.179.0:
+%% `Devilled eggs.'), `deviled' its other spelling, read and never written.
+ty_adjective(english, devilled, any, any, devilled).
+ty_adjective(english, devilled, any, any, deviled).
 
 %% THE VERBS: the classes of the conjugation first, then the verbs. A class
 %% is one fact, ty_conjugation(english, Class, Parts): each part --
@@ -696,6 +704,10 @@ ty_quantifier_pronoun(english, much, thing, [much]).
 %% forgave those who had harmed him.'), plural, and only as a relative
 %% clause's head.
 ty_quantifier_pronoun(english, those, person, [those]).
+%% `these' and `those' alone, things and plural (since 1.179.0: `These are
+%% real problems.', `Those were the days.').
+ty_quantifier_pronoun(english, these, thing, [these]).
+ty_quantifier_pronoun(english, those, thing, [those]).
 %% SUBORDINATE CLAUSES (since 1.65.0): the words of each kind, and where
 %% the clause may stand.
 ty_subordinator(english, if, [if]).
@@ -769,6 +781,9 @@ ty_predeterminer(english, only, [merely]).
 %% `even' and `more than' before any noun phrase, as `only' is (since
 %% 1.148.0: `Even atheists can be eschatologically minded.').
 ty_predeterminer(english, even, [even]).
+%% `half' before any noun phrase (since 1.179.0: `Half an hour.', `half the
+%% class', `half my time'), half(NP).
+ty_predeterminer(english, half, [half]).
 ty_predeterminer(english, more_than, [more, than]).
 %% `not' before a subject of `all' or `every' (since 1.173.0: `Not all
 %% organisms are utilizers of oxygen.', `Not everyone agrees.').
@@ -990,6 +1005,12 @@ ty_verb_list(english, to_noun, [come, get, run]).
 %% nothing else reads (`Tar the roads.', `Button the dress.'): the import
 %% takes no rare verb sense of a known noun.
 ty_verb_list(english, command, every_verb).
+%% The verbs whose base is another verb's past, which no command reads
+%% (since 1.179.0): `Found an answer straightaway.' is someone found
+%% (find) an answer, `Bore the brunt of the attack.' someone bore (bear)
+%% it. So no command of the verb is written either: it would not read
+%% back.
+ty_verb_list(english, past_first, [found, bore]).
 %% The verbs a gerund may be the object of (since 1.138.0: `He hated
 %% painting the ceiling.', `She could not forbear weeping.'); of another
 %% verb a word in -ing after it is no gerund object (`Stone containing
@@ -1110,8 +1131,9 @@ ty_adjective_list(english, inside, [always, ever, never, often, seldom, rarely, 
 %% The nouns an infinitive may follow, its subject the one the noun's act
 %% is of (since 1.96.0: `a bid to gain attention', `the right to vote');
 %% after them an infinitive is the noun's, never one of purpose. WordNet
-%% gives nouns no frames.
-ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, bid, campaign, chance, compulsion, decision, demand, desire, determination, drive, eagerness, effort, failure, freedom, impulse, inability, incentive, intention, license, motion, need, offer, opportunity, permission, plan, plot, power, promise, proposal, readiness, refusal, reluctance, right, struggle, temptation, tendency, time, urge, way, willingness, wish]).
+%% gives nouns no frames. Since 1.179.0 the nouns of permission too
+%% (`clearance to land', `leave to speak', `authorization to make arrests').
+ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, authority, authorization, bid, campaign, chance, clearance, compulsion, decision, demand, desire, determination, drive, eagerness, effort, failure, freedom, impulse, inability, incentive, intention, invitation, leave, license, mandate, motion, need, offer, opportunity, permission, plan, plot, power, promise, proposal, readiness, refusal, reluctance, right, struggle, temptation, tendency, time, urge, way, willingness, wish]).
 %% A noun's own word that is another noun's plural is read as the plural
 %% first (`All hands on deck.'), but these are read as their own noun
 %% first: the words whose own noun lexicon/known_noun.txt (SemCor) ranks
@@ -1272,7 +1294,7 @@ ty_interjection(english, no, no).
 ty_noun_list(english, measure, [age, block, eon, foot, inch, kilometer, kilometre, length, meter, metre, mile, pace, step, while, yard]).
 %% A noun read with a determiner alone, its word an adverb's too (since
 %% 1.160.0: `Things are right now.' is no noun phrase `right now').
-ty_noun_list(english, not_bare, [now]).
+ty_noun_list(english, not_bare, [now, mine]).
 %% A noun of a quantity (since 1.168.0): of an indefinite one with a plural
 %% possessor the subject is plural as well as singular (`Only a handful of
 %% responses were received.').
@@ -1426,6 +1448,16 @@ ty_possessive_pronoun(english, [their], [[3, pl]], [[]]).
 %% `one's' (since 1.115.0) is the possessive of the person no words name,
 %% pron(3, sg, zero), as a clause's with no subject: `Catch one's breath.'
 ty_possessive_pronoun(english, ['one\'s'], [[3, sg, zero]], [[]]).
+%% A possessive pronoun alone (since 1.179.0: `The book is mine.', `My
+%% opinion differs from yours.'), for a possessed noun phrase whose noun
+%% is unsaid: of(pron, np(one, N, def, [])). The import takes no adjective
+%% of these words (the vocabularies' `mio' means `mine').
+ty_possessive_alone(english, [mine], [[1, sg]]).
+ty_possessive_alone(english, [yours], [[2], [polite]]).
+ty_possessive_alone(english, [his], [[3, sg, m]]).
+ty_possessive_alone(english, [hers], [[3, sg, f]]).
+ty_possessive_alone(english, [ours], [[1, pl]]).
+ty_possessive_alone(english, [theirs], [[3, pl]]).
 
 %% Personal pronouns (`he sees her'): a subject's, and an object's, which an
 %% adposition takes too (`with him'); `I' is written with its capital. The
