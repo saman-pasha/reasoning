@@ -117,6 +117,7 @@ main :-
     test_ir_repair,
     test_ir_check,
     test_ir_store,
+    test_ir_kept,
     unsetenv('CODING_ENDPOINT_TOKEN'),
     unsetenv('CODING_ENDPOINT_RESTATE'),
     checks_done.
@@ -1428,6 +1429,44 @@ test_ir_store :-
     check('the store holds the lesson taught, not the English lesson, and the two verdicts',
           A3, '1-2\n'),
     format(atom(Clean), 'rm -rf ~w ~w ~w', [Dir, Learn, Read]),
+    proc_run(Clean, 60000, _, _),
+    !.
+
+%% 1.182.0: the model's reply to a request asked before is read from the
+%% file library(reasoning/reason) keeps it in, with no call and no tokens.
+%% The URL here answers nothing, so only the file can answer.
+test_ir_kept :-
+    os_pid(Pid),
+    format(atom(Dir), '/tmp/ep_ir_kept_~w', [Pid]),
+    setenv('REASON_API_CACHE', Dir),
+    Url = 'http://127.0.0.1:9/v1/chat/completions',
+    setenv('CODING_ENDPOINT_IR_BACKEND', Url),
+    setenv('CODING_ENDPOINT_IR_API', openai),
+    setenv('CODING_ENDPOINT_IR_KEY', 'test-ir-key'),
+    setenv('CODING_ENDPOINT_IR_MODEL', 'test-ir-model'),
+    %% the body ep_ir_backend/3 sends on the OpenAI wire
+    json_codes(json([reasoning_effort-none, temperature-0,
+                     model-'test-ir-model', max_tokens-8000, stream- @(false),
+                     messages-[json([role-system, content-'S kept']),
+                               json([role-user, content-'U kept'])]]), Codes),
+    (   reason_api_cache_file(Url, Codes, File)
+    ->  atom_codes('{"choices":[{"message":{"role":"assistant","content":"a kept reply é"}}],"usage":{"prompt_tokens":5,"completion_tokens":7}}', Kept),
+        reason_api_cache_put(File, Kept),
+        ep_ir_stats_reset,
+        (   ep_ir_backend('S kept', 'U kept', Reply)
+        ->  true
+        ;   Reply = none
+        ),
+        check('the IR check''s request asked before is answered from its file', Reply, 'a kept reply é'),
+        ep_ir_stats(ir(_, _, _, _, _, _, _, P, C, _, _)),
+        check('a reply from the file counts no tokens', P-C, 0-0)
+    ;   check('the IR check''s request names a file (library(sha) is there)', none, file)
+    ),
+    forall(member(V, ['REASON_API_CACHE', 'CODING_ENDPOINT_IR_BACKEND',
+                      'CODING_ENDPOINT_IR_API', 'CODING_ENDPOINT_IR_KEY',
+                      'CODING_ENDPOINT_IR_MODEL']),
+           unsetenv(V)),
+    format(atom(Clean), 'rm -rf ~w', [Dir]),
     proc_run(Clean, 60000, _, _),
     !.
 

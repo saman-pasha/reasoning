@@ -1547,6 +1547,27 @@ lg_phrase_facts/2's (`Half an hour.` hour(half(a(hour)))); and a verb
 of two objects whose second is to(T, Atom) or that(T, Atom) goes back
 as its noun phrase (lg_atom_ir/4).
 
+**Since 1.182.0** every reply a model API gives this library is KEPT,
+keyed by its request (the owner, 2026-12-04: "Store API call results in
+repo tree, we shouldn't call an API for repeated result again"):
+reason.pl's section "the API's replies, kept" -- reason_api_cache_file/3
+names the file, cache/XX/HASH.json beside reason.pl (HASH the SHA-256 of
+the URL, a newline and the body's JSON text; never the key, a header),
+reason_api_cache_get/2 and reason_api_cache_put/2 read and write the
+reply as it came (written beside and renamed, so no reader sees half of
+one). live.pl's lv_post/5 asks it before each call, counts a hit as
+cache_hits and no tokens, and keeps a 2xx reply that parses;
+coding/endpoint/ir_repair.pl's ep_ir_wire/5 does the same for the IR
+check, a hit counting no tokens ('$ep_ir_kept'). REASON_API_CACHE names
+another directory, `off' none; library(sha) is loaded at reason.pl's
+load (catch: without it every request is a call). A TEST THAT POSTS sets
+REASON_API_CACHE to a scratch directory, or it writes into the tree
+(test/live.pl's api_cache and api_cache_served, the endpoint test's
+test_ir_kept). Not cached, on purpose: the endpoint's chat route
+(httpd_core.pl's ep_forward/4), whose requests are an agent's turns and a
+benchmark's trials, each a new sample. Commit cache/ with the run that
+filled it.
+
 **Since 1.181.0** a sentence the batch left with no IR is asked once
 more, ALONE, with the grammar as the model's tools
 (reason_live_typology_tools/3, live.pl's section "the grammar as the

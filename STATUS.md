@@ -416,6 +416,23 @@ eleven chunks of 40 lines, and the last chunk's write took minutes; the
 merge was done in one process with no store (import= of each export,
 again=, export=).
 
+**1.182.0: the API's replies, kept** (the owner, 2026-12-04: "Store API
+call results in repo tree, we shouldn't call an API for repeated result
+again"). Every reply a model API gives this library is written to
+`cache/XX/HASH.json` in the repository's tree, HASH the SHA-256 of the
+call's URL and its request body (never the key), and the same request
+again is answered from the file with no call and no tokens
+(`reason_api_cache_file/3`, `REASON_API_CACHE`, `cache/README.md`). Live
+mode (`live.pl`, the typology answers and the tools conversations) and
+the coding endpoint's IR check (`coding/endpoint/ir_repair.pl`) use it;
+the endpoint's chat route does not, as its requests are an agent's turns
+and a benchmark's trials, each a new sample. The cache starts empty:
+1.180.0's and 1.181.0's answers are kept by sentence in
+`lexicon/prose-live.pl` already (a sentence with an answer is not asked
+again), but their requests were not logged whole, so their replies cannot
+be filed by request. No call was made for this release. Each language's
+bench is 1.181.0's to the inference.
+
 ## THE GOAL (the owner, 2026-11-24)
 
 **The reasoning library translates all 8 000 sentences of

@@ -748,9 +748,12 @@ ep_ir_backend(System, User, Reply) :-
         integer(Status), Status >= 200, Status < 300,
         ep_reply_text(Resp, Reply),
         Reply \== ''
-    ->  ep_usage(Resp, usage(P, C, _, _, _)),
-        ep_ir_count(prompt_tokens, P),
-        ep_ir_count(completion_tokens, C)
+    ->  (   catch(nb_getval('$ep_ir_kept', yes), _, fail)
+        ->  true                                    % from the cache: no tokens
+        ;   ep_usage(Resp, usage(P, C, _, _, _)),
+            ep_ir_count(prompt_tokens, P),
+            ep_ir_count(completion_tokens, C)
+        )
     ;   ep_ir_say_failed(E, Status, Resp),
         get_time(Now),
         nb_setval('$ep_ir_rest_until', Now),
@@ -784,20 +787,44 @@ ep_ir_post(anthropic, Url, Key, Timeout, Body, Status, Resp) :- !,
     ep_ir_effort_field(Url, Pairs0, Pairs),
     json_codes(json(Pairs), Codes),
     format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
-    curl_post(Url, 'application/json', Codes,
-              [ header(KeyHeader),
-                header('anthropic-version: 2023-06-01'),
-                timeout(Timeout), max_size(16777216) ],
-              Status0, AnthropicResp),
+    ep_ir_wire(Url, Codes,
+               [ header(KeyHeader),
+                 header('anthropic-version: 2023-06-01'),
+                 timeout(Timeout), max_size(16777216) ],
+               Status0, AnthropicResp),
     ep_anthropic_reply(Status0, AnthropicResp, Status, Resp).
 %% The OpenAI wire takes temperature 0 for one answer a prompt; Anthropic's
 %% newer models refuse the field, so its body has none.
 ep_ir_post(_, Url, Key, Timeout, json(Pairs), Status, Resp) :-
     json_codes(json([reasoning_effort-none, temperature-0|Pairs]), Codes),
     format(atom(Auth), 'Authorization: Bearer ~w', [Key]),
-    curl_post(Url, 'application/json', Codes,
-              [header(Auth), timeout(Timeout), max_size(16777216)],
-              Status, Resp).
+    ep_ir_wire(Url, Codes,
+               [header(Auth), timeout(Timeout), max_size(16777216)],
+               Status, Resp).
+
+%% THE REPLIES ARE KEPT (since 1.182.0): a request asked before is answered
+%% from the file library(reasoning/reason) keeps its reply in
+%% (reason_api_cache_file/3: the SHA-256 of the URL and the body, never the
+%% key; REASON_API_CACHE, default cache/ in the repository's tree), with no
+%% call and no tokens counted; a reply of status 2xx is kept.
+ep_ir_wire(Url, Codes, Opts, Status, Resp) :-
+    nb_setval('$ep_ir_kept', no),
+    (   catch(reason_api_cache_file(Url, Codes, File), _, fail)
+    ->  true
+    ;   File = none
+    ),
+    (   File \== none,
+        reason_api_cache_get(File, Kept)
+    ->  nb_setval('$ep_ir_kept', yes),
+        Status = 200,
+        Resp = Kept
+    ;   curl_post(Url, 'application/json', Codes, Opts, Status, Resp),
+        (   File \== none,
+            integer(Status), Status >= 200, Status < 300
+        ->  reason_api_cache_put(File, Resp)
+        ;   true
+        )
+    ).
 
 %% THE MODEL THINKS UNLESS IT IS TOLD HOW MUCH. claude-sonnet-5-5 thinks by
 %% default at effort high, the thinking is billed as output and counts

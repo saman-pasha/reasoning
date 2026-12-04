@@ -371,6 +371,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_IR_LOG` | none; a file each round's prompt and reply are appended to |
 | `CODING_ENDPOINT_IR_SENTENCES` | `6`; the request's first sentences the translator reads |
 | `CODING_ENDPOINT_IR_MAX_TOKENS` | `8000`; the repair reply's limit, thinking included |
+| `REASON_API_CACHE` | `cache/` in the repository's tree; where the IR check's and the restatement's replies are kept, keyed by the request (since 1.182.0), `off` for none. The chat route's backend call is not kept |
 | `COCOLOG_LIBRARY` | set by `run-httpd.sh` |
 | `COCOLOG_SKILL` | `coding/cocolog/SKILL.md`, this repository's copy of the guide |
 

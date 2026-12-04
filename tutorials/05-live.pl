@@ -108,6 +108,7 @@ main :-
     restate,
     typology_live,
     typology_tools,
+    api_kept,
     format("~ndone~n", []).
 
 %% 9. A TEXT SAID AGAIN (since 1.18.0). reason_restate/2,3 gives a text in
@@ -204,6 +205,38 @@ typology_tools :-
     ( typology_read(english, S, IR13) -> true ; IR13 = none ),
     must('static mode reads what was saved', IR13, copula(past, pos, np(judge, pl, def, []), adj([wigged, robed]))),
     reason_live_forget.
+
+%% 12. THE API'S REPLIES, KEPT (since 1.182.0). A request is never paid
+%% for twice: before each call live mode asks reason_api_cache_file/3 for
+%% the request's file -- the SHA-256 of the URL and the body, never the
+%% key -- and a reply it finds there is the answer, with no call. Each
+%% reply of status 2xx is written there. The directory is cache/ in the
+%% repository's tree unless REASON_API_CACHE names another (`off', none);
+%% this section keeps its file in a directory of its own.
+
+api_kept :-
+    tmp_file(kept, Dir),
+    make_directory(Dir),
+    setenv('REASON_API_CACHE', Dir),
+    Url = 'https://api.anthropic.com/v1/messages',
+    atom_codes('{"model":"m","messages":[{"role":"user","content":"Read it."}]}', Body),
+    (   reason_api_cache_file(Url, Body, File)
+    ->  ( reason_api_cache_get(File, _) -> R14 = kept ; R14 = none ),
+        must('a request asked for the first time: no reply kept', R14, none),
+        atom_codes('{"content":[{"type":"text","text":"read"}]}', Reply),
+        reason_api_cache_put(File, Reply),
+        ( reason_api_cache_get(File, Got) -> atom_codes(A14, Got) ; A14 = none ),
+        must('the same request again: the reply, from its file', A14,
+             '{"content":[{"type":"text","text":"read"}]}'),
+        atom_codes('{"model":"m","messages":[{"role":"user","content":"Read this."}]}', Body2),
+        reason_api_cache_file(Url, Body2, File2),
+        ( File2 == File -> R15 = same ; R15 = another ),
+        must('another request, another file', R15, another),
+        catch(( delete_file(File), file_directory_name(File, Sub),
+                delete_directory(Sub), delete_directory(Dir) ), _, true)
+    ;   show('the replies kept', 'library(sha) is not built here, and every request is a call')
+    ),
+    unsetenv('REASON_API_CACHE').
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support

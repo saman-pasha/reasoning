@@ -612,7 +612,7 @@
 %% made from it, and no code, test or lesson in the tree spells the number.
 %% Bump it in the commit that changes this repository, never afterwards.
 
-reason_version(1, 181, 0).
+reason_version(1, 182, 0).
 
 reason_version(Version) :-
     reason_version(Major, Minor, Patch),
@@ -636,6 +636,81 @@ reason_version(Version) :-
 :- dynamic reason_live_code/3.
 :- dynamic reason_live_asked/3.
 :- dynamic reason_live_stub/3.
+
+%% ---- the API's replies, kept -------------------------------------------
+%%
+%% A MODEL CALL OF THIS LIBRARY IS ASKED HERE FIRST (since 1.182.0): live
+%% mode's (library(reasoning/live)) and the coding endpoint's check of its
+%% IR note (coding/endpoint/ir_repair.pl). The SHA-256 of the call's URL, a
+%% newline and its request body's text -- never the key, which is a header
+%% -- names a file of the cache directory, DIR/XX/HASH.json (XX the hash's
+%% first two characters), which holds the reply the API gave, as it came.
+%% The same request again is answered from the file, with no call and no
+%% tokens. A request is the same where its model, its prompt, its limits
+%% and, in a conversation, every turn before it are. REASON_API_CACHE names
+%% the directory; unset or empty it is cache/ beside this file, in the
+%% repository's tree, and `off' keeps nothing and finds nothing. It needs
+%% library(sha) (cocolog's `make modules', with ZiguratIP built); without it
+%% every request is a call.
+%%
+%%     reason_api_cache_file(+Url, +Codes, -File)
+%%         the file of a request whose body is Codes; fails where the cache
+%%         is off or library(sha) is not there.
+%%     reason_api_cache_get(+File, -Codes)
+%%         the reply kept in File; fails where none is.
+%%     reason_api_cache_put(+File, +Codes)
+%%         keeps a reply: written beside File and moved in place, so a
+%%         reader never sees half of one. A directory that will not take
+%%         it is passed by.
+
+:- catch(use_module(library(sha)), _, true).
+
+reason_api_cache_file(Url, Codes, File) :-
+    rv_api_cache_dir(Dir),
+    atom_codes(Url, UCs),
+    append(UCs, [0'\n|Codes], Text),
+    catch(sha_hash(sha256, Text, Hex), _, fail),
+    sub_atom(Hex, 0, 2, _, XX),
+    atomic_list_concat([Dir, '/', XX, '/', Hex, '.json'], File).
+
+rv_api_cache_dir(Dir) :-
+    (   getenv('REASON_API_CACHE', D0), D0 \== ''
+    ->  atom_string(D, D0)
+    ;   D = ''
+    ),
+    (   D == off
+    ->  fail
+    ;   D \== ''
+    ->  Dir = D
+    ;   rv_home(Home),
+        atom_concat(Home, '/cache', Dir)
+    ).
+
+%% The directory this file is in: where its clauses were read from, else
+%% where the library path finds it.
+rv_home(Home) :-
+    (   predicate_property(reason_version(_, _, _), file(F))
+    ->  true
+    ;   absolute_file_name(library(reasoning/reason), F,
+                           [file_type(prolog), access(read)])
+    ),
+    file_directory_name(F, Home).
+
+reason_api_cache_get(File, Codes) :-
+    exists_file(File),
+    catch(read_file_to_codes(File, Codes), _, fail),
+    Codes \== [].
+
+reason_api_cache_put(File, Codes) :-
+    file_directory_name(File, Dir),
+    catch(( ( exists_directory(Dir) -> true ; make_directory_path(Dir) ),
+            R is random(1000000000),
+            format(atom(Tmp), '~w.~d.tmp', [File, R]),
+            open(Tmp, write, S, [encoding(utf8)]),
+            format(S, "~s", [Codes]),
+            close(S),
+            rename_file(Tmp, File) ),
+          _, true).
 
 %% THE MODE IS A GLOBAL, NEVER A FACT: an assert under `--embed' would be
 %% written into the store, and the next process would start live.

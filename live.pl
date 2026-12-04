@@ -121,6 +121,23 @@
 %%     REASON_LIVE_RESTATE_ROUNDS  calls at most a restatement (3)
 %%     REASON_LIVE_LOG         a file each call's prompt and reply are
 %%                             appended to (default none)
+%%     REASON_API_CACHE        the directory the API's replies are kept in
+%%                             (default cache/ beside this file, in the
+%%                             repository's tree; `off' keeps none)
+%%
+%% EACH REPLY IS KEPT, KEYED BY ITS REQUEST (since 1.182.0;
+%% library(reasoning/reason)'s reason_api_cache_file/3): the SHA-256 of
+%% the URL and the request's body (never the key) names a file of the
+%% cache directory, cache/XX/HASH.json (XX the hash's first two
+%% characters), which holds the reply the API gave; the same request
+%% again is answered from the file, with no call and no tokens counted
+%% (the stats' cache_hits counts it). A request is the same where its
+%% model, its prompt, its limits and, in a conversation, every turn
+%% before it are, so a run asked again replays from the files. Only a
+%% reply of status 2xx that parses is kept; one the directory will not
+%% take is passed by. It needs library(sha) (cocolog's `make modules',
+%% with ZiguratIP built); without it nothing is kept, and every request
+%% is a call.
 %%
 %% With no key or no model nothing is asked, and live mode reads as static
 %% mode does. A call that fails says why on stderr, once, and rests the
@@ -1905,22 +1922,33 @@ lv_backend(System, User, Reply) :-
         fail
     ).
 
-%% one request: the reply parsed, its tokens counted; a failure said once
+%% one request: the reply parsed, its tokens counted; a failure said once.
+%% A request asked before is answered from the cache with no call.
 lv_post(Api, Url, Key, Body, J) :-
-    lv_int('REASON_LIVE_TIMEOUT', 120, Timeout),
     json_codes(Body, Codes),
-    lv_headers(Api, Key, Headers),
-    append(Headers, [timeout(Timeout), max_size(16777216)], Opts),
-    (   catch(curl_post(Url, 'application/json', Codes, Opts, Status, Resp), E, true)
+    (   reason_api_cache_file(Url, Codes, File)
     ->  true
-    ;   E = post_failed
+    ;   File = none
     ),
-    (   var(E),
-        integer(Status), Status >= 200, Status < 300,
-        catch(json_parse(Resp, J), _, fail)
-    ->  lv_usage(Api, J)
-    ;   lv_failed(E, Status, Resp),
-        fail
+    (   File \== none,
+        reason_api_cache_get(File, Kept),
+        catch(json_parse(Kept, J), _, fail)
+    ->  lv_count(cache_hits)
+    ;   lv_int('REASON_LIVE_TIMEOUT', 120, Timeout),
+        lv_headers(Api, Key, Headers),
+        append(Headers, [timeout(Timeout), max_size(16777216)], Opts),
+        (   catch(curl_post(Url, 'application/json', Codes, Opts, Status, Resp), E, true)
+        ->  true
+        ;   E = post_failed
+        ),
+        (   var(E),
+            integer(Status), Status >= 200, Status < 300,
+            catch(json_parse(Resp, J), _, fail)
+        ->  lv_usage(Api, J),
+            ( File \== none -> reason_api_cache_put(File, Resp) ; true )
+        ;   lv_failed(E, Status, Resp),
+            fail
+        )
     ).
 
 lv_body(anthropic, Url, Model, Max, System, User, json(Pairs)) :- !,
@@ -2056,7 +2084,7 @@ lv_count(K, N) :-
 reason_live_stats(Pairs) :-
     findall(K-V, ( member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                               lessons, rewrites, kinds, thirds, restatements, topics,
-                              topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, agent_turns, agent_sentences,
+                              topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, cache_hits, agent_turns, agent_sentences,
                               typology_rows_refused, typology_irs, typology_codes]),
                    atom_concat('$reason_live_', K, G),
                    ( catch(nb_getval(G, V0), _, fail), integer(V0) -> V = V0 ; V = 0 ) ),
@@ -2065,7 +2093,7 @@ reason_live_stats(Pairs) :-
 reason_live_stats_reset :-
     forall(member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                       lessons, rewrites, kinds, thirds, restatements, topics,
-                      topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, agent_turns, agent_sentences,
+                      topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, cache_hits, agent_turns, agent_sentences,
                       typology_rows_refused, typology_irs, typology_codes]),
            ( atom_concat('$reason_live_', K, G), nb_setval(G, 0) )).
 

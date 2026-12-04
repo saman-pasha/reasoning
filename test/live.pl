@@ -18,11 +18,11 @@
 :- use_module(library(reasoning/logic)).
 
 main :-
-    forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'REASON_MODE']),
+    forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'REASON_MODE', 'REASON_API_CACHE']),
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
     second_round, context, bad_reply, kinds, explanation, translator, tagger, restate,
-    typology_live, typology_other, rows_kept, typology_tools, forget,
+    typology_live, typology_other, rows_kept, typology_tools, api_cache, forget,
     checks_done.
 
 %% the model's sections run with the grammar alone in front of it; the
@@ -551,6 +551,83 @@ typology_tools :-
     reason_set_mode(static),
     reason_live_forget,
     typology_load(english).
+
+%% ---- the replies kept --------------------------------------------------------------
+
+%% 1.182.0: each reply of the API is kept in a file named by the SHA-256 of
+%% its request, and the same request again is answered from it, with no
+%% call. The URL here answers nothing: a request the cache does not answer
+%% would fail.
+api_cache :-
+    section('the replies kept, keyed by the request'),
+    fresh,
+    scratch(Dir),
+    setenv('REASON_API_CACHE', Dir),
+    Url = 'http://127.0.0.1:9/v1/messages',
+    Body = json([model-m, max_tokens-10, messages-[json([role-user, content-'Is a kept reply a call?'])]]),
+    json_codes(Body, Codes),
+    ( reason_api_cache_file(Url, Codes, File) -> true ; File = none ),
+    yes_no(( atom(File), atom_concat(Dir, Rest, File), sub_atom(Rest, _, 5, 0, '.json') ), R1),
+    check('a request names a file of the cache directory', R1, yes),
+    atom_codes('{"content":[{"type":"text","text":"kept"}],"usage":{"input_tokens":5,"output_tokens":7}}', Resp),
+    reason_api_cache_put(File, Resp),
+    yes_no(exists_file(File), R2),
+    check('a reply is written to its file', R2, yes),
+    ( lv_post(anthropic, Url, k, Body, J), lv_reply_text(anthropic, J, T3) -> true ; T3 = none ),
+    check('the same request is answered from its file, with no call', T3, kept),
+    reason_live_stats(St), memberchk(cache_hits-H4, St), memberchk(prompt_tokens-P4, St),
+    check('counted as a hit, and no tokens', H4-P4, 1-0),
+    Body5 = json([model-m, max_tokens-10, messages-[json([role-user, content-'Is a kept reply a call? '])]]),
+    json_codes(Body5, Codes5),
+    ( reason_api_cache_file(Url, Codes5, File5) -> true ; File5 = none ),
+    yes_no(( atom(File5), File5 \== File ), R5),
+    check('another request, another file', R5, yes),
+    ( reason_api_cache_file('http://127.0.0.1:9/v2/messages', Codes, File6) -> true ; File6 = none ),
+    yes_no(( atom(File6), File6 \== File ), R6),
+    check('another URL, another file', R6, yes),
+    setenv('REASON_API_CACHE', off),
+    yes_no(\+ reason_api_cache_file(Url, Codes, _), R7),
+    check('REASON_API_CACHE=off keeps none', R7, yes),
+    unsetenv('REASON_API_CACHE'),
+    rv_home(Home),
+    atom_concat(Home, '/cache/', Pre),
+    ( reason_api_cache_file(Url, Codes, File8) -> true ; File8 = none ),
+    yes_no(( atom(File8), sub_atom(File8, 0, _, _, Pre) ), R8),
+    check('by default the files are under cache/ beside reason.pl, in the tree', R8, yes),
+    fresh,
+    api_cache_served.
+
+%% A request the files do not have goes to the API once, and its reply is
+%% kept: the API here is a server of one request, so the same request
+%% again can only be answered from the file.
+api_cache_served :-
+    scratch(Dir),
+    setenv('REASON_API_CACHE', Dir),
+    atomic_list_concat([Dir, '/server.pl'], Srv),
+    Reply = '{"content":[{"type":"text","text":"from the server"}],"usage":{"input_tokens":3,"output_tokens":4}}',
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [httpd_page('/v1/messages', _, reply(200, [], Reply))]),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 1).']) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    cocolog(C),
+    sh_join(['timeout 25 ', C, ' -s ', Srv, ' -- ', Port, ' >/dev/null 2>&1'], Cmd),
+    spawn(Cmd, Pid),
+    sh_join(['lsof -iTCP:', Port, ' -sTCP:LISTEN >/dev/null 2>&1'], Listening),
+    ( proc_until(sh_exit(Listening, 0), 8000, 100) -> true ; true ),
+    format(atom(Url), 'http://127.0.0.1:~d/v1/messages', [Port]),
+    Body = json([model-m, max_tokens-10, messages-[json([role-user, content-'Asked once?'])]]),
+    ( lv_post(anthropic, Url, k, Body, J1), lv_reply_text(anthropic, J1, T1) -> true ; T1 = none ),
+    check('a request the files do not have is asked, and answered', T1, 'from the server'),
+    ( proc_wait(Pid, 10000, _) -> true ; proc_stop(Pid) ),
+    ( lv_post(anthropic, Url, k, Body, J2), lv_reply_text(anthropic, J2, T2) -> true ; T2 = none ),
+    check('asked again, it is answered from its file: the server has gone', T2, 'from the server'),
+    reason_live_stats(St), memberchk(cache_hits-H3, St), memberchk(prompt_tokens-P3, St),
+    check('one hit, and the tokens of the one call', H3-P3, 1-3),
+    unsetenv('REASON_API_CACHE'),
+    nb_setval('$reason_live_rest', 0),
+    fresh.
 
 %% ---- forgetting --------------------------------------------------------------------
 
