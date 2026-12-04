@@ -995,7 +995,7 @@ lv_ty_examples(Items, Exs) :-
     lv_ex_ready,
     findall(Id, '$lv_exk'(_, Id), Base0),
     lv_take(12, Base0, Base),
-    findall(Id, ( member(item(_, S, _, _, _), Items), lv_nearest(S, 3, Ids), member(Id, Ids) ), Near),
+    findall(Id, ( member(item(_, S, _, _, _, _), Items), lv_nearest(S, 3, Ids), member(Id, Ids) ), Near),
     append(Base, Near, All0),
     list_to_set(All0, All),
     findall(ex(S, IR, C), ( member(Id, All), '$lv_ex'(Id, S, IR, C) ), Exs).
@@ -1013,8 +1013,52 @@ lv_nearest(S, K, Ids) :-
     lv_take(K, Ids0, Ids).
 
 %% ---- the prompt ----
+
+%% THE SYSTEM PROMPT HAS EVERY SHAPE OF THE IR (since 1.181.0): each
+%% functor/arity the read sentences' IRs have, how many of them have it,
+%% and the shortest with it; and the tenses and determiners they have. It
+%% is made once a process from lexicon/prose-read.tsv, and the API keeps
+%% it in its cache (lv_body/7), so a call after the first pays a tenth for
+%% it. Through 1.180.0 the model saw twelve examples and the three nearest
+%% a sentence, and made up shapes the writer has no rule for.
+lv_ty_system_all(System) :-
+    lv_ty_system(S0),
+    lv_ty_shapes(Shapes),
+    atomic_list_concat([S0, '\n\n', Shapes], System).
+
+lv_ty_shapes(Text) :-
+    (   nb_current('$lv_shapes', T0), atom(T0)
+    ->  Text = T0
+    ;   lv_ex_ready,
+        findall(F/A-Len-S-IRt, ( '$lv_ex'(_, S, IRt, _), catch(term_to_atom(IR, IRt), _, fail),
+                                 atom_length(IRt, Len), lv_sub(IR, X), compound(X), X \= [_|_], functor(X, F, A) ), Rs),
+        findall(K, member(K-_-_-_, Rs), Ks0), msort(Ks0, Ks1), clumped(Ks1, KC0),
+        findall(N-K, ( member(K-C, KC0), N is -C ), KC1), keysort(KC1, KC),
+        findall(Line, ( member(N-K, KC), C is -N,
+                        findall(Len-S-IRt, member(K-Len-S-IRt, Rs), Es), msort(Es, [_-S1-I1|_]),
+                        format(atom(Line), '~w (~d): ~w  =>  ~w', [K, C, S1, I1]) ), Lines),
+        atomic_list_concat(Lines, '\n', ShapeText),
+        lv_ty_values(tense, TT), lv_ty_values(det, DT),
+        format(atom(Text), '== Every shape of the IR the translator writes: functor/arity (how many read sentences have it): the shortest of them  =>  its IR ==~n~w~n~n== The tenses (a clause\'s second argument, a copula\'s and an existence\'s first) ==~n~w~n~n== The determiners (np/4\'s third argument) ==~n~w~n~nAn IR with a functor, a tense or a determiner not in these lists does not write.',
+               [ShapeText, TT, DT]),
+        nb_setval('$lv_shapes', Text)
+    ).
+
+lv_ty_values(Kind, Text) :-
+    findall(V, ( '$lv_ex'(_, _, IRt, _), catch(term_to_atom(IR, IRt), _, fail), lv_sub(IR, X), lv_ty_value(Kind, X, V) ), Vs0),
+    msort(Vs0, Vs1), clumped(Vs1, VC0),
+    findall(N-V, ( member(V-C, VC0), N is -C ), VC1), keysort(VC1, VC),
+    findall(T, ( member(N-V, VC), C is -N, format(atom(T), '~q (~d)', [V, C]) ), Ts),
+    atomic_list_concat(Ts, ', ', Text).
+
+lv_ty_value(tense, X, V) :- compound(X), ( X = clause(_, V, _, _, _) ; X = clause(_, V, _, _, _, _) ; X = copula(V, _, _, _) ; X = exist(V, _, _) ), ground(V).
+lv_ty_value(det, X, V) :- compound(X), X = np(_, _, V, _), ground(V).
+
+lv_sub(T, T).
+lv_sub(T, X) :- compound(T), T =.. [_|As], member(A, As), lv_sub(A, X).
+
 lv_ty_prompt(L, Items, System, User) :-
-    lv_ty_system(System),
+    lv_ty_system_all(System),
     lv_ty_examples(Items, Exs),
     findall(Line, ( member(ex(S, IR, C), Exs),
                     format(atom(Line), 'Sentence: ~w~nIR: ~w~nCocolog: ~w~n', [S, IR, C]) ), ExLines),
@@ -1155,16 +1199,79 @@ lv_ty_model_ir(L, S, A, IR, Why) :-
     ->  Why = 'You gave no IR.'
     ;   \+ ( catch(term_to_atom(IR0, IRt), _, fail), nonvar(IR0) )
     ->  Why = 'Your IR is no Prolog term.'
-    ;   term_to_atom(IR, IRt),
-        (   lv_ty_limit(typology_write(L, IR, TW))
+    ;   term_to_atom(IR0, IRt),
+        (   lv_ty_variant(IR0, IR), lv_ty_limit(typology_write(L, IR, TW))
         ->  lv_ty_lost(S, TW, Lost),
-            (   Lost == [], lv_ty_logic_kept(S, TW, Why0)
+            (   Lost == [], lv_ty_logic_kept(S, TW, Why0), Why0 \== ok
             ->  Why = Why0
+            ;   Lost == []
+            ->  lv_ty_logic_added(S, TW, Why)
             ;   atomic_list_concat(Lost, ', ', LT),
                 format(atom(Why), 'Your IR is written back as "~w", which leaves out: ~w.', [TW, LT])
             )
-        ;   Why = 'The translator cannot write your IR: it has a shape or a meaning with no rule. Use only the shapes of the examples.'
+        ;   IR = IR0,
+            lv_ty_write_why(L, IR, Why)
         )
+    ).
+
+%% AN IR'S OTHER FORM (since 1.181.0): a noun before a noun is n(M) where
+%% M stands alone as no other word, and the bare M where it does (`a gold
+%% necklace' np(necklace, sg, indef, [gold]), `rag ore' [n(rag)]); a model
+%% cannot tell which. The IR as given, then each n(M) bare, then each
+%% bare modifier of a noun phrase that is a noun's meaning n(M); the first
+%% the writer writes is the IR kept.
+lv_ty_variant(IR, IR).
+lv_ty_variant(IR, IR2) :- lv_ty_map_mods(unn, IR, IR2), IR2 \== IR.
+lv_ty_variant(IR, IR2) :- lv_ty_map_mods(ton, IR, IR2), IR2 \== IR.
+
+lv_ty_map_mods(_, T, T) :- \+ compound(T), !.
+lv_ty_map_mods(K, np(M, N, D, Ms), np(M, N, D, Ms2)) :- is_list(Ms), !,
+    maplist(lv_ty_map_mod(K), Ms, Ms1),
+    maplist(lv_ty_map_mods(K), Ms1, Ms2).
+lv_ty_map_mods(K, T, T2) :-
+    T =.. [F|As], maplist(lv_ty_map_mods(K), As, As2), T2 =.. [F|As2].
+
+lv_ty_map_mod(unn, n(M), M) :- atom(M), !.
+lv_ty_map_mod(ton, M, n(M)) :- atom(M), once(( ty_noun(english, M, _, _, _, _) ; ty_noun_in(english, M, _, _, _, _) )), !.
+lv_ty_map_mod(_, X, X).
+
+%% WHY AN IR DOES NOT WRITE (since 1.181.0): the part the writer stops at,
+%% so the model knows what to change -- the first noun phrase that does not
+%% write alone (its meaning no noun row has, or a modifier no rule writes),
+%% else a clause's adjuncts (it writes without them), else its shape.
+lv_ty_write_why(L, IR, Why) :-
+    (   lv_ty_sub_np(IR, NP), \+ lv_ty_writes(L, phrase(NP))
+    ->  NP = np(M, _, _, Ms),
+        (   \+ ty_noun(L, M, _, _, _, _), \+ ty_noun_in(L, M, _, _, _, _)
+        ->  format(atom(Why), 'The translator cannot write your IR: no noun row has the meaning ~q (in ~q). Give a noun row for its word, or a meaning a table has.', [M, NP])
+        ;   Ms \== [], lv_ty_writes(L, phrase(np(M, sg, def, [])))
+        ->  format(atom(Why), 'The translator cannot write your IR: no rule writes the modifiers ~q of ~q. Use only modifiers of the shapes the examples use.', [Ms, NP])
+        ;   format(atom(Why), 'The translator cannot write your IR: no rule writes the noun phrase ~q.', [NP])
+        )
+    ;   IR = clause(V, T, P, Su, O, As), As \== [],
+        lv_ty_writes(L, clause(V, T, P, Su, O, []))
+    ->  format(atom(Why), 'The translator cannot write your IR: no rule writes its adjuncts ~q. Use only adjuncts of the shapes the examples use.', [As])
+    ;   functor(IR, N, A),
+        format(atom(Why), 'The translator cannot write your IR: no rule writes ~w/~w with these arguments. Use only the shapes the examples use, with their argument orders.', [N, A])
+    ).
+
+lv_ty_writes(L, IR) :- lv_ty_limit(typology_write(L, IR, _)).
+
+lv_ty_sub_np(T, T) :- compound(T), T = np(_, _, _, _).
+lv_ty_sub_np(T, X) :- compound(T), T =.. [_|As], member(A, As), lv_ty_sub_np(A, X).
+
+%% NO NEGATION IS ADDED (since 1.181.0): a text said back that has a word
+%% of negation (not, no, never, nobody, nothing, neither, nor, without)
+%% where the sentence has none is refused -- a rewrite of `He had so
+%% rapaciously desired and so obtusely expected to find her alone.' said
+%% `He did not find her alone.'
+lv_ty_logic_added(S, T, Why) :-
+    lv_logic_words(S, Ws),
+    lv_logic_words(T, Ts),
+    Neg = [not, no, never, nobody, nothing, neither, nor, without],
+    (   member(N, Ts), memberchk(N, Neg), \+ ( member(N2, Ws), memberchk(N2, Neg) )
+    ->  format(atom(Why), '"~w" adds a word that turns the meaning: ~w.', [T, N])
+    ;   Why = ok
     ).
 
 %% The rewrite: every sentence of it read by the grammar, one IR, or
@@ -1186,12 +1293,24 @@ lv_ty_rewrite_ir(L, S, A, IR, Why) :-
             format(atom(Why), 'Your rewrite "~w" leaves out: ~w.', [RW, LT])
         ;   lv_ty_logic_kept(S, RW, W0), W0 \== ok
         ->  Why = W0
+        ;   lv_ty_logic_added(S, RW, W1), W1 \== ok
+        ->  Why = W1
         ;   maplist(lv_ty_static(L), Rs, IRs),
-            ( IRs = [IR] -> true ; IR = and(IRs) ),
-            lv_ty_limit(typology_write(L, IR, _))
+            lv_ty_text_ir(L, IRs, IR)
         ->  Why = ok
-        ;   format(atom(Why), 'The translator reads your rewrite "~w" but cannot write it as one sentence: give one sentence.', [RW])
+        ;   format(atom(Why), 'The translator reads your rewrite "~w" but cannot write it back.', [RW])
         )
+    ).
+
+%% A rewrite's IR (since 1.181.0): its one sentence's; of several,
+%% and([...]) where the writer writes them as one sentence, else
+%% text([...]), each sentence written as it was read.
+lv_ty_text_ir(L, [IR0], IR) :- !,
+    IR = IR0,
+    lv_ty_limit(typology_write(L, IR, _)).
+lv_ty_text_ir(L, IRs, IR) :-
+    (   lv_ty_limit(typology_write(L, and(IRs), _)) -> IR = and(IRs)
+    ;   lv_ty_limit(typology_write(L, text(IRs), _)) -> IR = text(IRs)
     ).
 
 %% The model's Cocolog: ok and its text said back, or what was wrong. A
@@ -1528,6 +1647,221 @@ lv_ty_gender(J, G) :-
     ( lv_get(J, gender, G0), atom(G0), memberchk(G0, [m, f, n]) -> G = G0 ; G = none ).
 
 
+%% ---- the grammar as the model's tools (since 1.181.0) -----------------------------
+%%
+%% reason_live_typology_tools(+Lang, +Sentence, -Answer): ONE sentence the
+%% grammar reads nothing of, asked of the model in a conversation where the
+%% grammar is the model's tools -- `read' a sentence (its IR, or the words
+%% no table has), `write' an IR (the text, the sentence's words it leaves
+%% out, or the part no rule writes), `rows' for the words no table has
+%% (kept as a batch keeps them), and `answer' (an IR, a rewrite, a
+%% Cocolog: the batch's checks, lv_ty_one/6; refused, the reasons go back
+%% as the tool's result). The conversation ends at the first answer with
+%% an IR, or after REASON_LIVE_TURNS calls (8 unless set); Answer is
+%% live(IRFrom, CodeFrom, IRText, CodeText), the best answer given, and
+%% what it kept is saved as a batch saves it. The batch (reason_live_
+%% typology/2) asks each sentence once with twelve examples; here the
+%% model tries a shape and is told at once whether the grammar takes it.
+%% A stub, reason_live_tools_stub(Key, Turn, Content) -- Key a part of the
+%% sentence, Turn the call's number, Content the reply's content blocks
+%% as JSON text -- answers where there is one.
+
+:- dynamic(reason_live_tools_stub/3).
+
+reason_live_typology_tools(L, S0, Out) :-
+    lv_busy(lv_tools(L, S0, Out0)),
+    ( nonvar(Out0) -> Out = Out0 ; Out = live(none, none, '', '') ).
+
+lv_tools(L, S0, Out) :-
+    ty_live_key(S0, S),
+    lv_ty_items(L, [S], 1, [Item]),
+    Item = item(_, _, IR0, From0, Us, _),
+    lv_ty_system_tools(Sys),
+    lv_tools_defs(Tools),
+    lv_tools_first(Item, U0),
+    lv_int('REASON_LIVE_TURNS', 8, Max),
+    findall(X, reason_live_ir(L, S, X), Irs0),
+    findall(X, reason_live_code(L, S, X), Cs0),
+    nb_setval('$lv_tools_kept', no),
+    lv_count(agent_sentences),
+    ( IR0 == none -> F0 = none ; F0 = From0 ),
+    lv_tools_loop(t(L, S, Item, Us, Sys, Tools, Max, Irs0-Cs0), [json([role-user, content-U0])], 1,
+                  best(live(F0, none, '', ''), Irs0, Cs0), Out).
+
+lv_tools_loop(Ctx, Msgs, T, Best, Out) :-
+    Ctx = t(L, S, _, _, Sys, Tools, Max, _),
+    (   T > Max
+    ->  lv_tools_end(L, S, Best, Out)
+    ;   lv_tools_call(S, T, Sys, Tools, Msgs, J)
+    ->  lv_count(agent_turns),
+        ( lv_get(J, content, Blocks), is_list(Blocks) -> true ; Blocks = [] ),
+        findall(B, ( member(B, Blocks), lv_get(B, type, tool_use) ), Uses),
+        (   Uses == []
+        ->  Res = [json([type-text, text-'Call a tool: answer with your IR, or read, write or rows first.'])],
+            Best1 = Best, Done = no
+        ;   lv_tools_run(Ctx, Uses, Res, Best, Best1, Done)
+        ),
+        (   Done = yes(Out0)
+        ->  Out = Out0
+        ;   append(Msgs, [json([role-assistant, content-Blocks]), json([role-user, content-Res])], Msgs1),
+            T1 is T + 1,
+            lv_tools_loop(Ctx, Msgs1, T1, Best1, Out)
+        )
+    ;   lv_tools_end(L, S, Best, Out)
+    ).
+
+%% no answer took: the best given stands, with what it saved
+lv_tools_end(L, S, best(Out, Irs, Cs), Out) :-
+    retractall(reason_live_ir(L, S, _)), retractall(reason_live_code(L, S, _)),
+    forall(member(X, Irs), assertz(reason_live_ir(L, S, X))),
+    forall(member(X, Cs), assertz(reason_live_code(L, S, X))).
+
+lv_tools_run(_, [], [], Best, Best, no).
+lv_tools_run(Ctx, [U|Us], [R|Rs], Best0, Best, Done) :-
+    lv_get(U, id, Id),
+    ( lv_get(U, name, Name) -> true ; Name = '' ),
+    ( lv_get(U, input, In) -> true ; In = json([]) ),
+    (   catch(lv_tools_one(Name, Ctx, In, Text, Best0, Best1, D1), E, ( format(atom(Text), 'The tool failed: ~q', [E]), Best1 = Best0, D1 = no ))
+    ->  true
+    ;   Text = 'The tool failed.', Best1 = Best0, D1 = no
+    ),
+    R = json([type-tool_result, tool_use_id-Id, content-Text]),
+    (   D1 = yes(_)
+    ->  Done = D1, Best = Best1, Rs = []
+    ;   lv_tools_run(Ctx, Us, Rs, Best1, Best, Done)
+    ).
+
+lv_tools_one(read, t(L, S, _, _, _, _, _, _), In, Text, B, B, no) :- !,
+    ( lv_get(In, sentence, S1), atom(S1) -> true ; S1 = '' ),
+    (   lv_sentence(S1, S2), lv_ty_static(L, S2, IR), IR \== none
+    ->  ( lv_ty_limit(typology_write(L, IR, TW)) -> true ; TW = '' ),
+        ( lv_ty_logic_any(IR, _) -> CT = 'level 2 has a Cocolog for it' ; CT = 'level 2 has no Cocolog for it' ),
+        ( lv_ty_lost(S, S2, Lost), Lost \== [] -> atomic_list_concat(Lost, ', ', LT), format(atom(LW), ' It leaves out of the sentence: ~w.', [LT]) ; LW = '' ),
+        format(atom(Text), 'It reads: ~q. Written back: "~w"; ~w.~w', [IR, TW, CT, LW])
+    ;   lv_sentence(S1, S2)
+    ->  lv_ty_unknown(L, S2, Us), ( Us == [] -> UT = none ; atomic_list_concat(Us, ', ', UT) ),
+        format(atom(Text), 'It does not read. Words no table has: ~w.', [UT])
+    ;   Text = 'Give one sentence, with its full stop.'
+    ).
+lv_tools_one(write, t(L, S, _, _, _, _, _, _), In, Text, B, B, no) :- !,
+    ( lv_get(In, ir, IRt), atom(IRt) -> true ; IRt = '' ),
+    (   \+ ( catch(term_to_atom(IR, IRt), _, fail), nonvar(IR) )
+    ->  Text = 'It is no Prolog term.'
+    ;   term_to_atom(IR0, IRt),
+        (   lv_ty_variant(IR0, IR), lv_ty_limit(typology_write(L, IR, TW))
+        ->  lv_ty_lost(S, TW, Lost),
+            ( Lost == [] -> LT = 'it keeps the sentence\'s words' ; atomic_list_concat(Lost, ', ', L0), format(atom(LT), 'it leaves out: ~w', [L0]) ),
+            lv_ty_logic_kept(S, TW, K), lv_ty_logic_added(S, TW, A),
+            ( IR == IR0 -> VT = '' ; format(atom(VT), ' (written as ~q)', [IR]) ),
+            format(atom(Text), 'It writes: "~w"~w; ~w; logic words: ~w ~w', [TW, VT, LT, K, A])
+        ;   lv_ty_write_why(L, IR0, Text)
+        )
+    ).
+lv_tools_one(rows, t(L, _, _, Us, _, _, _, _), In, Text, B, B, no) :- !,
+    ( lv_get(In, rows, Rs), is_list(Rs) -> true ; Rs = [] ),
+    findall(R-W, ( member(Rj, Rs), lv_ty_row(L, Us, Rj, R, W) ), RWs0),
+    list_to_set(RWs0, RWs1),
+    include(lv_ty_row_new, RWs1, RWs),
+    length(Rs, NG), length(RWs, NN),
+    (   RWs == []
+    ->  Kept = []
+    ;   with_local_clauses(forall(member(R-_, RWs), assertz(R))),
+        lv_ty_remake(L),
+        partition(lv_ty_row_holds(L), RWs, Kept, Dropped),
+        (   Dropped == [] -> true
+        ;   with_local_clauses(forall(member(R-_, Dropped), ignore(retract(R)))), lv_ty_remake(L)
+        ),
+        forall(( member(R-_, Kept), \+ reason_live_row(L, R) ), ( assertz(reason_live_row(L, R)), lv_count(typology_rows) )),
+        nb_setval('$lv_tools_kept', yes)
+    ),
+    findall(R, member(R-_, Kept), KRs),
+    ( Us == [] -> UT = none ; atomic_list_concat(Us, ', ', UT) ),
+    format(atom(Text), 'Of ~d rows, ~d are new rows of the words no table has (~w), and kept: ~q. A row of another word, of a word a table has, or that makes a read sentence read otherwise, is not kept.', [NG, NN, UT, KRs]).
+lv_tools_one(answer, t(L, S, Item, _, _, _, _, _), In, Text, best(B0, Bi, Bc), Best, Done) :- !,
+    ( lv_get(In, ir, IRt), atom(IRt) -> true ; IRt = '' ),
+    ( lv_get(In, rewrite, RW), atom(RW) -> true ; RW = '' ),
+    ( lv_get(In, cocolog, C), atom(C) -> true ; C = '' ),
+    A = json([n-1, rows-[], ir-IRt, cocolog-C, rewrite-RW]),
+    ( nb_getval('$lv_tools_kept', yes) -> Kept = [x] ; Kept = [] ),
+    lv_ty_one(L, Item, [A], Kept, Out, Why),
+    Out = live(F, Code, _, _),
+    findall(X, reason_live_ir(L, S, X), Irs),
+    findall(X, reason_live_code(L, S, X), Cs),
+    (   F \== none
+    ->  Done = yes(Out), Best = best(Out, Irs, Cs),
+        format(atom(Text), 'Taken: the IR from ~w, the Cocolog from ~w.', [F, Code])
+    ;   Done = no,
+        ( lv_tools_better(Out, B0) -> Best = best(Out, Irs, Cs) ; Best = best(B0, Bi, Bc) ),
+        atomic_list_concat(Why, '\n', WT),
+        format(atom(Text), 'Not taken: no IR passed.~n~w', [WT])
+    ).
+lv_tools_one(Name, _, _, Text, B, B, no) :-
+    format(atom(Text), 'There is no tool ~w.', [Name]).
+
+lv_tools_better(New, Old) :- lv_tools_score(New, N), lv_tools_score(Old, O), N > O.
+lv_tools_score(live(F, C, _, _), N) :- ( F == none -> A = 0 ; A = 2 ), ( C == none -> B0 = 0 ; B0 = 1 ), N is A + B0.
+
+%% the first message: the sentence, the words no table has, what the
+%% grammar has of it
+lv_tools_first(item(_, S, IR, _, Us, _), Text) :-
+    ( Us == [] -> UT = none ; atomic_list_concat(Us, ', ', UT) ),
+    (   IR == none -> Note = 'The grammar reads nothing of it.'
+    ;   format(atom(Note), 'The grammar reads its IR as ~q, but level 2 has no Cocolog for it.', [IR])
+    ),
+    format(atom(Text), 'The sentence: ~w~nWords no table has: ~w~n~w~nFind an IR of the whole sentence that the translator writes back with its words, or a rewrite whose every sentence reads; then call answer.', [S, UT, Note]).
+
+lv_ty_system_tools(System) :-
+    lv_ty_shapes(Shapes),
+    atomic_list_concat(['You help a rule-based translator read ONE English sentence into its IR (level 1: one Prolog term), the IR into Cocolog (level 2). The grammar cannot read the sentence. Use the tools: `read\' tries a sentence on the grammar (its IR, or the words no table has); `write\' tries an IR on the writer (the text it writes, or the part no rule writes); `rows\' adds template rows for the words no table has; `answer\' gives your final IR, rewrite and Cocolog, which the translator checks.
+
+The goal is an IR of the WHOLE sentence: the translator writes the IR back into English and keeps it only where that text keeps four in five of the sentence\'s words (nouns, verbs, adjectives, adverbs) and its logic words (if, unless, not, no, never, or, because, without, every, nobody, nothing, neither, nor), and adds no negation. Two ways:
+1. An IR in the shapes below. A meaning is the English base word in lower case (a noun singular, a verb\'s base form); a meaning of several words is joined by _. Try it with write until it writes and keeps the words.
+2. A rewrite: the same meaning in plain sentences, each of which read accepts; together they keep the sentence\'s words. Try each sentence with read first. Then answer with "rewrite" (and "ir" empty).
+Rows: a noun {"kind": "noun", "word": "tiger", "plural": "tigers", "animacy": "animate"}, {"kind": "adjective", "word": "devilled"}, {"kind": "adverb", "word": "straightaway"}, {"kind": "verb", "base": "dynamize", "past": "dynamized", "participle": "dynamized"}, {"kind": "name", "written": "Hollywood", "gender": "none", "animacy": "inanimate"}; only for a word the sentence has and no table has.
+Answer as soon as write shows an IR that keeps the words, or every sentence of a rewrite reads. Keep each tool call short.
+
+', Shapes], System).
+
+lv_tools_defs([
+    json([name-read, description-'Try a sentence on the grammar: its IR, written back, whether level 2 has a Cocolog for it; or the words no table has.',
+          input_schema-json([type-object, properties-json([sentence-json([type-string])]), required-[sentence]])]),
+    json([name-write, description-'Try an IR on the writer: the text it writes and the sentence\'s words it leaves out; or the part of the IR no rule writes.',
+          input_schema-json([type-object, properties-json([ir-json([type-string])]), required-[ir]])]),
+    json([name-rows, description-'Add template rows for words of the sentence no table has; says which are kept.',
+          input_schema-json([type-object, properties-json([rows-json([type-array, items-json([type-object])])]), required-[rows]])]),
+    json([name-answer, description-'Give the final answer: an IR (or empty), a rewrite in plain sentences (or empty), a Cocolog (or empty). Says whether it is taken, and why not.',
+          input_schema-json([type-object, properties-json([ir-json([type-string]), rewrite-json([type-string]), cocolog-json([type-string])])]),
+          cache_control-json([type-ephemeral])])
+]).
+
+%% one call of the conversation: the stub's reply for this turn, or the API's
+lv_tools_call(S, T, Sys, Tools, Msgs, J) :-
+    (   reason_live_tools_stub(_, _, _)
+    ->  reason_live_tools_stub(Key, T, Content),
+        sub_atom(S, _, _, _, Key),
+        !,
+        atom_codes(Content, CCs),
+        json_parse(CCs, Blocks),
+        J = json([content-Blocks, stop_reason-tool_use])
+    ;   lv_api(anthropic),
+        lv_key(anthropic, Key),
+        lv_model(Model),
+        lv_url(anthropic, Url),
+        lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max),
+        lv_effort(Url, Effort),
+        Pairs0 = [model-Model, max_tokens-Max,
+                  system-[json([type-text, text-Sys, cache_control-json([type-ephemeral])])],
+                  tools-Tools, messages-Msgs],
+        ( Effort == none -> Pairs = Pairs0 ; append(Pairs0, [output_config-json([effort-Effort])], Pairs) ),
+        lv_post(anthropic, Url, Key, json(Pairs), J)
+    ),
+    lv_count(calls),
+    last(Msgs, json([role-user, content-Last])),
+    ( atom(Last) -> LT = Last ; json_codes(Last, LC), atom_codes(LT, LC) ),
+    ( lv_get(J, content, Bl) -> json_codes(Bl, RC), atom_codes(RT, RC) ; RT = '' ),
+    format(atom(Head), 'tools ~w turn ~d', [S, T]),
+    lv_log(Head, LT, RT).
+
 %% ---- the model ---------------------------------------------------------------------
 
 reason_live_ready :-
@@ -1562,8 +1896,18 @@ lv_backend(System, User, Reply) :-
     lv_model(Model),
     lv_url(Api, Url),
     lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max),
-    lv_int('REASON_LIVE_TIMEOUT', 120, Timeout),
     lv_body(Api, Url, Model, Max, System, User, Body),
+    lv_post(Api, Url, Key, Body, J),
+    (   lv_reply_text(Api, J, Reply),
+        Reply \== ''
+    ->  true
+    ;   lv_failed(_, 200, 'a reply with no text'),
+        fail
+    ).
+
+%% one request: the reply parsed, its tokens counted; a failure said once
+lv_post(Api, Url, Key, Body, J) :-
+    lv_int('REASON_LIVE_TIMEOUT', 120, Timeout),
     json_codes(Body, Codes),
     lv_headers(Api, Key, Headers),
     append(Headers, [timeout(Timeout), max_size(16777216)], Opts),
@@ -1573,16 +1917,15 @@ lv_backend(System, User, Reply) :-
     ),
     (   var(E),
         integer(Status), Status >= 200, Status < 300,
-        catch(json_parse(Resp, J), _, fail),
-        lv_reply_text(Api, J, Reply),
-        Reply \== ''
+        catch(json_parse(Resp, J), _, fail)
     ->  lv_usage(Api, J)
     ;   lv_failed(E, Status, Resp),
         fail
     ).
 
 lv_body(anthropic, Url, Model, Max, System, User, json(Pairs)) :- !,
-    Pairs0 = [model-Model, max_tokens-Max, system-System,
+    Pairs0 = [model-Model, max_tokens-Max,
+              system-[json([type-text, text-System, cache_control-json([type-ephemeral])])],
               messages-[json([role-user, content-User])]],
     lv_effort(Url, Effort),
     (   Effort == none
@@ -1614,7 +1957,9 @@ lv_usage(Api, J) :-
     (   lv_get(J, usage, U)
     ->  (   Api == anthropic
         ->  ( lv_get(U, input_tokens, P) -> true ; P = 0 ),
-            ( lv_get(U, output_tokens, C) -> true ; C = 0 )
+            ( lv_get(U, output_tokens, C) -> true ; C = 0 ),
+            ( lv_get(U, cache_creation_input_tokens, CW), integer(CW) -> lv_count(cache_write_tokens, CW) ; true ),
+            ( lv_get(U, cache_read_input_tokens, CR), integer(CR) -> lv_count(cache_read_tokens, CR) ; true )
         ;   ( lv_get(U, prompt_tokens, P) -> true ; P = 0 ),
             ( lv_get(U, completion_tokens, C) -> true ; C = 0 )
         ),
@@ -1711,7 +2056,7 @@ lv_count(K, N) :-
 reason_live_stats(Pairs) :-
     findall(K-V, ( member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                               lessons, rewrites, kinds, thirds, restatements, topics,
-                              topics_refused, typology_items, typology_read, typology_rows,
+                              topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, agent_turns, agent_sentences,
                               typology_rows_refused, typology_irs, typology_codes]),
                    atom_concat('$reason_live_', K, G),
                    ( catch(nb_getval(G, V0), _, fail), integer(V0) -> V = V0 ; V = 0 ) ),
@@ -1720,7 +2065,7 @@ reason_live_stats(Pairs) :-
 reason_live_stats_reset :-
     forall(member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                       lessons, rewrites, kinds, thirds, restatements, topics,
-                      topics_refused, typology_items, typology_read, typology_rows,
+                      topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, agent_turns, agent_sentences,
                       typology_rows_refused, typology_irs, typology_codes]),
            ( atom_concat('$reason_live_', K, G), nb_setval(G, 0) )).
 

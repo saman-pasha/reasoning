@@ -4,7 +4,7 @@
 %%     COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
 %%         ../cocolog/cocolog --embed KB -s tools/logic/live.pl -- \
 %%             [FILE] [from=I] [to=J] [batch=N] [lang=L] [price=IN/OUT] [report]
-%%             [export=OUT] [import=IN]
+%%             [export=OUT] [import=IN] [again=LOG,LOG...] [tools [max=N] [budget=D]]
 %%
 %% FILE is lexicon/prose-unread.tsv unless named (tools/logic/split.pl
 %% writes it): a sentence a line, anything after a tab passed by. Lines I
@@ -33,8 +33,24 @@
 %% reason_live_asked/3 facts -- to OUT, a term a line, and asks nothing
 %% (after import=IN where both are named); import=IN reads such
 %% a file into the store, each sentence's answers where the store has no
-%% answer for the sentence and each row where the store does not have it,
+%% answer for the sentence, the part it has more of where the store has
+%% one (an IR, a Cocolog; since 1.181.0), and each row where the store does not have it,
 %% and asks nothing: so stores filled apart, a process each, become one.
+%% again=LOG,... (since 1.181.0) asks nothing either: LOG is a log of an
+%% earlier run (REASON_LIVE_LOG's file), and the replies in it are checked
+%% again with what the store and the code have now -- the rows of every
+%% reply first, kept as a run keeps them, then for each line whose answer
+%% has no IR or no Cocolog the last reply that names its sentence; an
+%% answer is replaced where the new one has more (an IR, a Cocolog). A
+%% line the grammar now reads with its Cocolog, by the rows, is answered
+%% so.
+%% tools (since 1.181.0) asks each line whose answer has no IR (or that
+%% has no answer) ONCE MORE, alone, in a conversation where the grammar is
+%% the model's tools (library(reasoning/live)'s reason_live_typology_tools/3:
+%% read, write, rows, answer; REASON_LIVE_TURNS calls at most, 8 unless
+%% set), and keeps its answer where it has more. A line a line; max=N
+%% asks the first N such lines, budget=D stops before a line once the
+%% calls have cost D dollars.
 %% lexicon/prose-live.pl is such a file: the answers of the 2 883 lines of
 %% lexicon/prose-unread.tsv, which import=lexicon/prose-live.pl puts into
 %% a store with no call.
@@ -54,16 +70,33 @@ main :-
                  atomic_list_concat([S|_], '\t', Line) ), Ss),
     (   lt_import_arg(Args, In)
     ->  lt_import(In)
+    ;   lt_again_arg(Args, Logs)
+    ->  lt_again(Args, Ss, Logs)
     ;   lt_export_arg(Args, _)
     ->  true
     ;   lt_main(Args, F, Ss, B, L, PIn, POut, Mode)
     ),
     (   lt_export_arg(Args, Out) -> lt_export(Out) ; true ).
 
-lt_main(_, _, Ss, B, L, PIn, POut, Mode) :-
+lt_main(Args, _, Ss, B, L, PIn, POut, Mode) :-
     typology_load(L),
     (   Mode == report
     ->  lt_report(L, Ss, yes)
+    ;   Mode == tools
+    ->  reason_set_mode(live),
+        reason_live_stats_reset,
+        findall(S, ( member(S, Ss), \+ ( reason_live_asked(L, S, live(F, _, _, _)), F \== none ) ), Open0),
+        ( member(MA, Args), atom_concat('max=', MV, MA), atom_number(MV, Mx) -> lt_first(Mx, Open0, Open, _) ; Open = Open0 ),
+        ( member(BA, Args), atom_concat('budget=', BV, BA), atom_number(BV, Bud) -> nb_setval('$lt_budget', Bud-PIn-POut) ; nb_setval('$lt_budget', none) ),
+        length(Open, NO),
+        format("lines with no IR ~d, each asked alone with the grammar as tools~n", [NO]),
+        flush_output,
+        foldl(lt_tools_one(L), Open, 0-1, NT-_),
+        reason_set_mode(static),
+        lt_report(L, Ss, no),
+        lt_price(PIn, POut, Calls, Dollars),
+        lt_stat(agent_turns, Turns),
+        format("an IR now for ~d of ~d; calls ~d (turns ~d), $~4f~n", [NT, NO, Calls, Turns, Dollars])
     ;   reason_set_mode(live),
         reason_live_stats_reset,
         exclude(lt_asked(L), Ss, Open),
@@ -76,12 +109,160 @@ lt_main(_, _, Ss, B, L, PIn, POut, Mode) :-
         reason_live_stats(St),
         memberchk(calls-Calls, St), memberchk(prompt_tokens-PT, St), memberchk(completion_tokens-CT, St),
         memberchk(typology_read-NRead, St),
-        Dollars is (PT * PIn + CT * POut) / 1000000,
+        lt_price(PIn, POut, _, Dollars),
+        lt_stat(cache_write_tokens, CW), lt_stat(cache_read_tokens, CR),
         format("read by the grammar with their Cocolog, so not asked: ~d~n", [NRead]),
-        format("calls ~d, input tokens ~d, output tokens ~d, $~4f~n", [Calls, PT, CT, Dollars])
+        format("calls ~d, input tokens ~d (cache written ~d, read ~d), output tokens ~d, $~4f~n", [Calls, PT, CW, CR, CT, Dollars])
     ).
 
 lt_import_arg(Args, In) :- member(A, Args), atom_concat('import=', In, A), !.
+lt_again_arg(Args, Logs) :- member(A, Args), atom_concat('again=', V, A), !, atomic_list_concat(Logs, ',', V).
+
+%% again=LOG,...: the logged replies checked again, no call.
+lt_again(Args, Ss, Logs) :-
+    lt_args(Args, o(x, 1, inf, 10, english, 2, 10, ask), o(_, _, _, _, L, _, _, _)),
+    typology_load(L),
+    reason_set_mode(static),
+    findall(Items-As, ( member(Log, Logs), lt_log_pair(Log, User-Reply),
+                        catch(lv_json(Reply, J), _, fail), lv_get(J, sentences, As), is_list(As),
+                        lt_log_items(User, Items) ), Pairs),
+    length(Pairs, NP),
+    retractall('$lt_reply'(_, _)),
+    forall(( member(Items-As, Pairs), member(N-S-_, Items), member(A, As), lv_get(A, n, N) ),
+           ( retractall('$lt_reply'(S, _)), assertz('$lt_reply'(S, A)) )),
+    retractall('$lt_cand'(_, _)),
+    forall(( member(Log, Logs), lt_tools_cand(Log, S, A) ), assertz('$lt_cand'(S, A))),
+    aggregate_all(count, '$lt_cand'(_, _), NCand),
+    format("tries of the tool conversations ~d~n", [NCand]),
+    findall(R-W, ( member(Items-As, Pairs),
+                   member(N-_-Us, Items), member(A, As), lv_get(A, n, N),
+                   lv_get(A, rows, Rs), is_list(Rs), member(Rj, Rs),
+                   lv_ty_row(L, Us, Rj, R, W) ), RWs0),
+    list_to_set(RWs0, RWs1),
+    include(lv_ty_row_new, RWs1, RWs),
+    with_local_clauses(forall(member(R-_, RWs), assertz(R))),
+    lv_ty_remake(L),
+    partition(lv_ty_row_holds(L), RWs, Kept, Dropped),
+    with_local_clauses(forall(member(R-_, Dropped), ignore(retract(R)))),
+    lv_ty_remake(L),
+    forall(( member(R-_, Kept), \+ reason_live_row(L, R) ), assertz(reason_live_row(L, R))),
+    length(Kept, NK),
+    format("replies ~d, rows new and kept ~d~n", [NP, NK]),
+    flush_output,
+    findall(S, ( member(S, Ss), reason_live_asked(L, S, live(F, C, _, _)), ( F == none ; C == none ) ), Open),
+    length(Open, NO),
+    format("lines with no IR or no Cocolog ~d~n", [NO]),
+    flush_output,
+    foldl(lt_again_one(L), Open, 0, Better),
+    format("answers with more ~d~n", [Better]).
+
+lt_again_one(L, S, B0, B) :-
+    reason_live_asked(L, S, Old),
+    lv_ty_items(L, [S], 1, [Item]),
+    (   lv_ty_reads(Item)
+    ->  Item = item(_, _, IR, _, _, _),
+        ( lv_ty_limit(typology_write(L, IR, T1)) -> true ; T1 = '' ),
+        ( lv_ty_logic_any(IR, U), lv_ty_limit(logic_write(L, U, T2)) -> true ; T2 = '' ),
+        New = live(rows, logic, T1, T2)
+    ;   findall(A, ( '$lt_reply'(S, A0), lt_renumber(A0, A) ), As1),
+        findall(A, '$lt_cand'(S, A), As2),
+        append(As1, As2, As),
+        As \== []
+    ->  lt_again_try(L, S, Item, As, Old, New)
+    ;   New = Old
+    ),
+    (   lt_better(New, Old)
+    ->  ( New = live(rows, _, _, _) -> retractall(reason_live_asked(L, S, _)), assertz(reason_live_asked(L, S, New)) ; true ),
+        B is B0 + 1
+    ;   B = B0
+    ).
+
+%% each reply in turn until the answer has an IR
+lt_again_try(_, _, _, [], Old, Old).
+lt_again_try(L, S, Item, [A|As], Old, New) :-
+    findall(X, reason_live_ir(L, S, X), Irs0),
+    findall(X, reason_live_code(L, S, X), Cs0),
+    (   catch(lv_ty_one(L, Item, [A], [x], New0, _), _, fail) -> true ; New0 = Old ),
+    lt_keep(L, S, Old, Irs0, Cs0, New0, Kept),
+    (   Kept = live(F, _, _, _), F \== none
+    ->  New = Kept
+    ;   lt_again_try(L, S, Item, As, Kept, New)
+    ).
+
+%% THE TRIES OF A TOOL CONVERSATION (REASON_LIVE_LOG's `tools' rounds): each
+%% IR the model wrote and each answer it gave, a reply of the batch's shape
+lt_tools_cand(Log, S, A) :-
+    read_file_to_codes(Log, Cs), atom_codes(T, Cs),
+    atomic_list_concat([_|Rounds], '== round tools ', T),
+    member(Rd, Rounds),
+    atomic_list_concat([Head|_], '\n', Rd),
+    atomic_list_concat(Parts, ' turn ', Head), append(SParts, [_], Parts), atomic_list_concat(SParts, ' turn ', S),
+    atomic_list_concat([_, Reply0|_], '\n-- reply\n', Rd),
+    atomic_list_concat([Reply|_], '\n\n', Reply0),
+    atom_codes(Reply, RC), catch(json_parse(RC, Blocks), _, fail), is_list(Blocks),
+    member(B, Blocks), lv_get(B, type, tool_use), lv_get(B, name, Name), lv_get(B, input, In),
+    lt_tools_try(Name, In, A).
+
+lt_tools_try(write, In, json([n-1, rows-[], ir-I, cocolog-'', rewrite-''])) :- lv_get(In, ir, I), atom(I).
+lt_tools_try(answer, In, json([n-1, rows-[], ir-I, cocolog-C, rewrite-RW])) :-
+    ( lv_get(In, ir, I), atom(I) -> true ; I = '' ),
+    ( lv_get(In, cocolog, C), atom(C) -> true ; C = '' ),
+    ( lv_get(In, rewrite, RW), atom(RW) -> true ; RW = '' ).
+
+:- dynamic('$lt_cand'/2).
+
+%% THE PARTS AN ANSWER HAS ARE KEPT: the IR and the Cocolog each the new
+%% answer's where it has one, else the old answer's, and the facts saved
+%% with it the same (the new fact the last one saved).
+lt_keep(L, S, Old, Irs0, Cs0, New, Kept) :-
+    Old = live(OF, OC, OT1, OT2),
+    New = live(NF, NC, NT1, NT2),
+    findall(X, reason_live_ir(L, S, X), Irs1),
+    findall(X, reason_live_code(L, S, X), Cs1),
+    (   NF \== none, last(Irs1, NI), \+ memberchk(NI, Irs0) -> KF = NF, KT1 = NT1, KIrs = [NI]
+    ;   NF \== none, OF == none -> KF = NF, KT1 = NT1, KIrs = Irs0
+    ;   KF = OF, KT1 = OT1, KIrs = Irs0
+    ),
+    (   NC \== none, last(Cs1, NCo), \+ memberchk(NCo, Cs0) -> KC = NC, KT2 = NT2, KCs = [NCo]
+    ;   NC \== none, OC == none -> KC = NC, KT2 = NT2, KCs = Cs0
+    ;   KC = OC, KT2 = OT2, KCs = Cs0
+    ),
+    Kept = live(KF, KC, KT1, KT2),
+    retractall(reason_live_ir(L, S, _)), retractall(reason_live_code(L, S, _)),
+    forall(member(X, KIrs), assertz(reason_live_ir(L, S, X))),
+    forall(member(X, KCs), assertz(reason_live_code(L, S, X))),
+    retractall(reason_live_asked(L, S, _)), assertz(reason_live_asked(L, S, Kept)).
+
+%% an answer has more where it has an IR the old has not, or a Cocolog
+%% the old has not
+lt_better(live(NF, NC, _, _), live(OF, OC, _, _)) :-
+    ( NF \== none, OF == none -> true ; NC \== none, OC == none ).
+
+lt_renumber(json(Ps0), json(Ps)) :-
+    ( selectchk(n-_, Ps0, Ps1) -> true ; Ps1 = Ps0 ),
+    Ps = [n-1|Ps1].
+
+%% the last logged reply that names a sentence
+:- dynamic('$lt_reply'/2).
+
+%% the prompts and replies of a log
+lt_log_pair(Log, User-Reply) :-
+    read_file_to_codes(Log, Cs), atom_codes(T, Cs),
+    atomic_list_concat([_|Rounds], '== round typology\n-- prompt\n', T),
+    member(Rd, Rounds),
+    atomic_list_concat([User, Reply0|_], '\n-- reply\n', Rd),
+    ( atomic_list_concat([Reply|_], '\n== round', Reply0) -> true ; Reply = Reply0 ).
+
+%% N-Sentence-Unknown of each item of a prompt: "N. Sentence", then its
+%% "Words no table has:" line
+lt_log_items(User, Items) :-
+    atomic_list_concat(Ls, '\n', User),
+    findall(N-S-Us, ( nth1(I, Ls, Line), atomic_list_concat([N0|Rest], '. ', Line), Rest \== [],
+                      atom_number(N0, N), integer(N),
+                      atomic_list_concat(Rest, '. ', S),
+                      I1 is I + 1, nth1(I1, Ls, Next),
+                      atom_concat('   Words no table has: ', UT, Next),
+                      ( UT == none -> Us = [] ; atomic_list_concat(Us, ', ', UT) ) ), Items).
 lt_export_arg(Args, Out) :- member(A, Args), atom_concat('export=', Out, A), !.
 
 %% Every answer the store holds, a term a line.
@@ -106,8 +287,31 @@ lt_import(In) :-
     sort(New0, New),
     forall(( member(T, Ts), lt_import_take(T, New) ), assertz(T)),
     length(New, NN),
+    findall(L-X, ( member(reason_live_asked(L, X, W), Ts), \+ memberchk(L-X, New),
+                   reason_live_asked(L, X, W0), lt_better(W, W0) ), More0),
+    sort(More0, More),
+    forall(member(L-X, More), lt_import_more(L, X, Ts)),
+    length(More, NM),
     aggregate_all(count, reason_live_asked(_, _, _), NA),
-    format("imported the answers of ~d sentences; the store has ~d~n", [NN, NA]).
+    format("imported the answers of ~d sentences, and ~d answers with more; the store has ~d~n", [NN, NM, NA]).
+
+%% an imported answer with more (since 1.181.0): each part the import has
+%% that the store's has not, with its facts
+lt_import_more(L, X, Ts) :-
+    reason_live_asked(L, X, live(OF, OC, OT1, OT2)),
+    memberchk(reason_live_asked(L, X, live(NF, NC, NT1, NT2)), Ts),
+    (   NF \== none, OF == none
+    ->  KF = NF, KT1 = NT1, retractall(reason_live_ir(L, X, _)),
+        forall(member(reason_live_ir(L, X, I), Ts), assertz(reason_live_ir(L, X, I)))
+    ;   KF = OF, KT1 = OT1
+    ),
+    (   NC \== none, OC == none
+    ->  KC = NC, KT2 = NT2, retractall(reason_live_code(L, X, _)),
+        forall(member(reason_live_code(L, X, C), Ts), assertz(reason_live_code(L, X, C)))
+    ;   KC = OC, KT2 = OT2
+    ),
+    retractall(reason_live_asked(L, X, _)),
+    assertz(reason_live_asked(L, X, live(KF, KC, KT1, KT2))).
 
 lt_import_terms(_, end_of_file, []) :- !.
 lt_import_terms(S, T, [T|Ts]) :- read_term(S, T1, []), lt_import_terms(S, T1, Ts).
@@ -126,7 +330,9 @@ lt_args([A|As], o(F, Fr, T, B, L, PI, PO, M), O) :-
     ;   atom_concat('price=', V, A) -> atomic_list_concat([I0, O0], '/', V), atom_number(I0, I1), atom_number(O0, O1),
         lt_args(As, o(F, Fr, T, B, L, I1, O1, M), O)
     ;   A == report -> lt_args(As, o(F, Fr, T, B, L, PI, PO, report), O)
-    ;   ( atom_concat('export=', _, A) ; atom_concat('import=', _, A) ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
+    ;   A == tools -> lt_args(As, o(F, Fr, T, B, L, PI, PO, tools), O)
+    ;   ( atom_concat('export=', _, A) ; atom_concat('import=', _, A) ; atom_concat('again=', _, A)
+        ; atom_concat('max=', _, A) ; atom_concat('budget=', _, A) ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
     ;   lt_args(As, o(A, Fr, T, B, L, PI, PO, M), O)
     ).
 
@@ -151,6 +357,33 @@ lt_batches(Ss, B, L, K) :-
     ).
 
 lt_stat(K, V) :- reason_live_stats(St), memberchk(K-V, St).
+
+%% the price of this process's calls: a token written to the cache at 1.25
+%% times the input price, one read from it at a tenth
+lt_price(PIn, POut, Calls, Dollars) :-
+    lt_stat(calls, Calls), lt_stat(prompt_tokens, PT), lt_stat(completion_tokens, CT),
+    lt_stat(cache_write_tokens, CW), lt_stat(cache_read_tokens, CR),
+    Dollars is (PT * PIn + CW * PIn * 1.25 + CR * PIn * 0.1 + CT * POut) / 1000000.
+
+%% one line asked with the grammar as tools; its answer kept where it has more
+lt_tools_one(_, S, N0-K, N0-K) :-
+    nb_getval('$lt_budget', Bud-PIn-POut),
+    lt_price(PIn, POut, _, D),
+    D >= Bud,
+    !,
+    format("~d. ~w: not asked, the budget is spent~n", [K, S]).
+lt_tools_one(L, S, N0-K, N-K1) :-
+    K1 is K + 1,
+    ( reason_live_asked(L, S, Old) -> true ; Old = live(none, none, '', '') ),
+    findall(X, reason_live_ir(L, S, X), Irs0),
+    findall(X, reason_live_code(L, S, X), Cs0),
+    lt_stat(calls, C0),
+    reason_live_typology_tools(L, S, New),
+    lt_stat(calls, C1), DC is C1 - C0,
+    lt_keep(L, S, Old, Irs0, Cs0, New, _),
+    ( New = live(F, _, _, _), F \== none -> N is N0 + 1, V = 'an IR' ; N = N0, V = 'no IR' ),
+    format("~d. ~w: ~w (~d calls)~n", [K, S, V, DC]),
+    flush_output.
 
 lt_first(N, Xs, Ys, Rest) :-
     (   length(Xs, Len), Len =< N -> Ys = Xs, Rest = []

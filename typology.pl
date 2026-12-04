@@ -4862,6 +4862,16 @@ typology_write(L, dash(A, B), Text, Topics) :- !,
     ty_write_any(L, B, Topics, Mood2, Ts2),
     ty_text_on(L, Mood2, Ts2, Text2),
     atomic_list_concat([P1, '--', Text2], Text).
+%% A TEXT OF SEVERAL SENTENCES (since 1.181.0), text(IRs): one sentence's
+%% meaning said in several, live mode's rewrite read sentence by sentence
+%% where no IR writes it as one; written as each sentence is, with the
+%% topics of those before it (ty_write_text/4), a space between.
+typology_write(L, text(IRs), Text, Topics) :- !,
+    must_be(atom, L),
+    must_be(list, Topics),
+    is_list(IRs), IRs = [_, _|_],
+    ty_write_text(IRs, L, Topics, Ts),
+    atomic_list_concat(Ts, ' ', Text).
 typology_write(L, lead(K, B), Text, Topics) :- !,
     must_be(atom, L),
     must_be(list, Topics),
@@ -14285,7 +14295,9 @@ ty_adjs(L, [n(X)|As], Rows, End, D, S0, S) :-
     '$ty_nmod'(L, P),
     ty_nmod_item(P, L, X, As, End, S0, S1),
     \+ ( nonvar(S1), S1 = [H|_], atom(H), '$ty_nonn'(L, H) ),
-    ty_nmods(L, As, Rows, End, D, S1, S).
+    (   ty_nmods(L, As, Rows, End, D, S1, S)
+    ;   P == before, ty_nmod_bare(L, X, As, Rows, End, D, S1, S)
+    ).
 
 %% AN ADJECTIVE WITH AN ADPOSITION PHRASE (since 1.88.0): ap(A, pp(Prep,
 %% NP)), an item of a copula's predicate's adjectives, the phrase
@@ -14665,6 +14677,28 @@ ty_av_after([W1|Ws], L) :-
 %% After a noun before a noun, only another.
 ty_nmods(_, [], [], _, _) --> [].
 ty_nmods(L, [n(M)|As], Rows, End, D) --> ty_adjs(L, [n(M)|As], Rows, End, D).
+
+%% A NOUN'S AND AN ADJECTIVE'S WORD AFTER A NOUN BEFORE A NOUN (since
+%% 1.181.0): n(X) and then the item the template reads such a word as
+%% before a noun (`the test score' [test]), the last modifier, right
+%% before the noun (`The achievement test score was high.' np(score, sg,
+%% def, [n(achievement), test]), `a village school teacher', `life
+%% insurance policies'); through 1.180.0 nothing came after n(X) but
+%% n(Y). Never after an -ing word, which is a gerund with its object
+%% there (`capable of launching major attacks', `from holding public
+%% office'), never a verb's participle (`The court found divestiture to be
+%% necessary'), never an adverb's word, nor before one (`dinner last night',
+%% `a brush small enough'), and never before another modifier (`an acerbic tone
+%% piercing otherwise flowery prose').
+ty_nmod_bare(L, X, [A], Rows, End, D, S0, S) :-
+    atom(X), \+ sub_atom(X, _, _, 0, ing),
+    (   nonvar(S0)
+    ->  S0 = [W, H|_], atom(W), atom(H), \+ ty_participle(L, _, W), \+ ty_adverb(L, _, W), \+ ty_adverb(L, _, H),
+        ty_adjective(L, _, _, _, W), once(ty_noun_form(L, _, _, _, sg, W))
+    ;   atom(A)
+    ),
+    ty_adjs(L, [A], Rows, End, D, S0, S),
+    atom(A).
 
 %% before: the word, no adjective's word (an adjective reads it: `black
 %% leather jackets' is [black, n(leather)], never [n(black), n(leather)]);

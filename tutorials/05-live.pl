@@ -107,6 +107,7 @@ main :-
     reason_live_forget,
     restate,
     typology_live,
+    typology_tools,
     format("~ndone~n", []).
 
 %% 9. A TEXT SAID AGAIN (since 1.18.0). reason_restate/2,3 gives a text in
@@ -168,6 +169,40 @@ typology_live :-
     reason_set_mode(static),
     ( typology_read(english, S, _) -> R11 = read ; R11 = refused ),
     must('static mode reads what was saved', R11, read),
+    reason_live_forget.
+
+%% 11. THE GRAMMAR AS THE MODEL'S TOOLS (since 1.181.0). One question a
+%% sentence is not always enough: the model may give an IR the typology
+%% cannot write, or a rewrite with a word the grammar does not read.
+%% reason_live_typology_tools/3 lets the model use the grammar itself, a
+%% sentence at a time, in a conversation of a few turns: `read' a sentence
+%% (its IR, or why not), `write' an IR (its English, or the part no rule
+%% writes), `rows' for the words no table has, and `answer'. The answer is
+%% checked as section 10's is, and kept only where it checks. A text of
+%% several sentences is one IR too, text(IRs), written sentence by
+%% sentence.
+
+typology_tools :-
+    use_module(library(reasoning/typology)),
+    use_module(library(reasoning/logic)),
+    typology_load(english),
+    W12 = copula(past, pos, np(judge, pl, def, []), adj([wigged])),
+    R12 = copula(past, pos, np(judge, pl, def, []), adj([robed])),
+    typology_write(english, text([W12, R12]), T12),
+    must('a text of two sentences, written', T12, 'The judges were wigged. The judges were robed.'),
+    S = 'The judges all wigged and robed.',
+    assertz(reason_live_tools_stub('The judges all', 1,
+        '[{"type":"tool_use","id":"t1","name":"read","input":{"sentence":"The judges were wigged and robed."}}]')),
+    assertz(reason_live_tools_stub('The judges all', 2,
+        '[{"type":"tool_use","id":"t2","name":"answer","input":{"ir":"","rewrite":"The judges were wigged and robed.","cocolog":""}}]')),
+    reason_set_mode(live),
+    reason_live_typology_tools(english, S, O12),
+    must('the model read a sentence with the grammar, then answered', O12,
+         live(rewrite, logic, 'The judges were wigged and robed.', 'The judges were wigged. The judges were robed.')),
+    retractall(reason_live_tools_stub(_, _, _)),
+    reason_set_mode(static),
+    ( typology_read(english, S, IR13) -> true ; IR13 = none ),
+    must('static mode reads what was saved', IR13, copula(past, pos, np(judge, pl, def, []), adj([wigged, robed]))),
     reason_live_forget.
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

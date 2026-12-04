@@ -22,13 +22,14 @@ main :-
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
     second_round, context, bad_reply, kinds, explanation, translator, tagger, restate,
-    typology_live, typology_other, rows_kept, forget,
+    typology_live, typology_other, rows_kept, typology_tools, forget,
     checks_done.
 
 %% the model's sections run with the grammar alone in front of it; the
 %% tagger's own section turns it on
 fresh :-
     retractall(reason_live_stub(_, _, _)),
+    retractall(reason_live_tools_stub(_, _, _)),
     reason_live_forget,
     reason_live_stats_reset,
     reason_set_mode(static),
@@ -403,14 +404,14 @@ typology_live :-
     findall(W1, reason_live_asked(english, S1, W1), Ws1),
     check('the answer saved, with the IR and the Cocolog written back',
           Ws1, [live(model, logic, 'The brush provided a covert for game.', 'The brush provided a covert for game.')]),
-    S2 = 'Aphids are transmitters of plant diseases.',
-    assertz(reason_live_stub('Aphids are', typology,
-        '{"sentences": [{"n": 1, "rows": [{"kind": "noun", "word": "aphid", "plural": "aphids", "animacy": "animate"}, {"kind": "noun", "word": "plant", "plural": "plants"}], "ir": "", "cocolog": ""}]}')),
+    S2 = 'Quokkas are transmitters of plant diseases.',
+    assertz(reason_live_stub('Quokkas are', typology,
+        '{"sentences": [{"n": 1, "rows": [{"kind": "noun", "word": "quokka", "plural": "quokkas", "animacy": "animate"}, {"kind": "noun", "word": "plant", "plural": "plants"}], "ir": "", "cocolog": ""}]}')),
     ( typology_read(english, S2, G2) -> true ; G2 = none ),
     check('a row the model gives a word no table has makes the grammar read the sentence',
-          G2, copula(present, pos, np(aphid, pl, indef, []), of(np(disease, pl, indef, [n(plant)]), np(transmitter, pl, indef, [])))),
+          G2, copula(present, pos, np(quokka, pl, indef, []), of(np(disease, pl, indef, [n(plant)]), np(transmitter, pl, indef, [])))),
     findall(Row, reason_live_row(english, Row), Rows),
-    check('the row saved, and none for a word a table has', Rows, [ty_noun_in(english, aphid, none, animate, aphid, regular)]),
+    check('the row saved, and none for a word a table has', Rows, [ty_noun_in(english, quokka, none, animate, quokka, regular)]),
     findall(F2, reason_live_asked(english, S2, live(F2, _, _, _)), Fs2),
     check('the IR is the grammar\'s, with the row', Fs2, [rows]),
     S3 = 'Force equals mass times acceleration.',
@@ -515,6 +516,41 @@ rows_kept :-
                  cocolog_out(Args, Cs), atom_codes(O0, Cs),
                  ( sub_atom(O0, B, _, _, 'rows ') -> sub_atom(O0, B, 6, _, O) ; O = O0 ) ), Os),
     check('each process sees the rows of those before it', Os, ['rows 1', 'rows 2', 'rows 3']).
+
+%% since 1.181.0: a text of several sentences, no negation added, the part
+%% of an IR no rule writes, and the grammar as the model's tools
+typology_tools :-
+    section('the grammar as the model\'s tools'),
+    fresh,
+    typology_load(english),
+    W1 = copula(past, pos, np(judge, pl, def, []), adj([wigged])),
+    R1 = copula(past, pos, np(judge, pl, def, []), adj([robed])),
+    ( typology_write(english, text([W1, R1]), T1) -> true ; T1 = none ),
+    check('a text of several sentences is written sentence by sentence', T1, 'The judges were wigged. The judges were robed.'),
+    ( logic_from_ir(text([W1, R1]), U1), cocolog_write(U1, C1) -> true ; C1 = none ),
+    check('and level 2 has its sentences\' items', C1, 'past(wigged(the(pl(judge)))).\npast(robed(the(pl(judge)))).\n'),
+    lv_ty_logic_added('He had so obtusely expected to find her alone.', 'He did not find her alone.', A2),
+    yes_no(A2 \== ok, R2),
+    check('a text said back with a negation the sentence has not is refused', R2, yes),
+    lv_ty_write_why(english, phrase(np(zzqqx, sg, def, [])), W3),
+    yes_no(sub_atom(W3, _, _, _, 'no noun row has the meaning zzqqx'), R3),
+    check('an IR that does not write is refused with the part no rule writes', R3, yes),
+    reason_set_mode(live),
+    S4 = 'The judges all wigged and robed.',
+    assertz(reason_live_tools_stub('The judges all', 1, '[{"type":"tool_use","id":"t1","name":"read","input":{"sentence":"The judges were wigged and robed."}}]')),
+    assertz(reason_live_tools_stub('The judges all', 2, '[{"type":"tool_use","id":"t2","name":"write","input":{"ir":"phrase(np(zzqqx,sg,def,[]))"}}]')),
+    assertz(reason_live_tools_stub('The judges all', 3, '[{"type":"tool_use","id":"t3","name":"answer","input":{"ir":"","rewrite":"The judges were wigged. The judges were robed.","cocolog":""}}]')),
+    reason_live_typology_tools(english, S4, O4),
+    check('the model reads with the grammar as its tools, and the third call\'s answer is taken',
+          O4, live(rewrite, logic, 'The judges were wigged and the judges were robed.', 'The judges were wigged. The judges were robed.')),
+    calls(C4),
+    check('three calls', C4, 3),
+    findall(X4, reason_live_ir(english, S4, X4), Xs4),
+    check('its IR saved', Xs4, [and([W1, R1])]),
+    retractall(reason_live_tools_stub(_, _, _)),
+    reason_set_mode(static),
+    reason_live_forget,
+    typology_load(english).
 
 %% ---- forgetting --------------------------------------------------------------------
 

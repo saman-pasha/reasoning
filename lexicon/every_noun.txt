@@ -8994,6 +8994,7 @@ roentgenium
 inadvisability
 lychee
 semitone
+ampul
 cephaloglycin
 quicklime
 whipper-in
@@ -9099,6 +9100,7 @@ nonresistance
 bioelectricity
 anticholinesterase
 ganoid
+ganoin
 chauffeur
 fanatism
 decimetre
@@ -9390,6 +9392,7 @@ footbath
 fasciolosis
 banteng
 grab
+grad
 gran
 whitehead
 measurability
@@ -9631,6 +9634,8 @@ hypostatization
 incorruptness
 woodhewer
 mastopexy
+cran
+crap
 left-winger
 craw
 minefield
@@ -9640,6 +9645,7 @@ timberman
 acataphasia
 upbraider
 potbelly
+capon
 gravidness
 basidium
 sheeprun
@@ -9728,6 +9734,7 @@ peel
 peen
 peep
 crown-of-the-field
+crud
 crux
 condescendingness
 leukocytosis
@@ -9773,6 +9780,7 @@ burette
 daisybush
 stab
 campstool
+stag
 partsong
 cannulization
 forge
@@ -9890,6 +9898,7 @@ obfuscation
 acridid
 banderillero
 swampland
+milliped
 hypodermic
 hypodermis
 keratomycosis
@@ -10011,6 +10020,7 @@ ashbin
 messiness
 productiveness
 serif
+serin
 stodge
 nothingness
 periodontitis
@@ -10320,6 +10330,7 @@ mousse
 herm
 caucus
 seiche
+citrin
 dampener
 evert
 laryngospasm
@@ -10465,6 +10476,7 @@ nephrology
 downspin
 anecdotist
 patzer
+karat
 reassertion
 bosie
 ceras
@@ -10474,6 +10486,7 @@ borshch
 physiotherapy
 deco
 pet-food
+marri
 flagellant
 scleritis
 despite
@@ -10589,6 +10602,7 @@ peroneus
 cadastre
 heartsickness
 napkin
+goodby
 schlemiel
 contentment
 oogenesis
@@ -10669,6 +10683,7 @@ potty
 threnody
 angiocarp
 bathyscape
+bathyscaph
 bloodsucker
 crap-shooter
 clinocephaly
@@ -11065,6 +11080,7 @@ handmaid
 demulcent
 tideland
 taskmaster
+toupe
 rhombus
 apercu
 ecoterrorism
@@ -11143,6 +11159,7 @@ hell-rooster
 spaghettini
 autogiro
 benzine
+indigen
 thiodiphenylamine
 externalization
 cymene
@@ -11428,6 +11445,7 @@ pro-lifer
 purplish-red
 pounce
 mastalgia
+glycerin
 plowboy
 comedo
 selectivity
@@ -11492,12 +11510,14 @@ episperm
 onomatomania
 swab
 barley-sugar
+swag
 swap
 swat
 hypnagogue
 mobster
 electrologist
 dapple-gray
+phon
 reflexive
 phot
 brutalisation
@@ -11512,6 +11532,7 @@ iridokeratitis
 offal
 scrambler
 telegnosis
+cirriped
 beeswax
 ballistocardiograph
 dapple-grey
@@ -11557,6 +11578,7 @@ yobibit
 amalgam
 elastase
 call-out
+hyalin
 metastability
 assertiveness
 annexa
@@ -11679,6 +11701,7 @@ fallal
 vol-au-vent
 pearlfish
 flapcake
+bourn
 outsize
 prodigality
 rover
@@ -11832,6 +11855,7 @@ urarthritis
 desipramine
 vernacular
 norther
+ting
 pocketknife
 solute
 wishbone
@@ -11940,6 +11964,7 @@ evaporite
 typographer
 sanitisation
 angiopteris
+wannabe
 mundanity
 watercolour
 suborner
@@ -12011,6 +12036,7 @@ factorisation
 drudgery
 silverback
 hemlock
+syncategorem
 algorism
 gantry
 razbliuto
@@ -12205,6 +12231,7 @@ dhal
 allopathy
 bovid
 self-analysis
+olefin
 shrimper
 nightspot
 unassertiveness
@@ -12276,6 +12303,7 @@ rosewood
 egalitarianism
 lick
 falconry
+kauri
 dueller
 cryptologist
 lido
@@ -12827,6 +12855,7 @@ animalcule
 plier
 rolypoliness
 beta-adrenoceptor
+ding
 dink
 dint
 onomasticon
@@ -12839,6 +12868,7 @@ prostate
 babyminder
 keelson
 frequenter
+djinni
 latecomer
 backbencher
 hegemony
@@ -12882,6 +12912,7 @@ floxuridine
 balanitis
 isometropia
 ngwee
+hepatica
 hobbyhorse
 mediation
 lomatia
@@ -13032,6 +13063,7 @@ haggard
 forepart
 imponderable
 pauper
+invite
 adenovirus
 soupiness
 stagnancy
@@ -13302,6 +13334,7 @@ crampbark
 knightliness
 mineralocorticoid
 bling
+blini
 blink
 pea-souper
 self-regard
@@ -13586,6 +13619,7 @@ falangist
 overexertion
 gnathion
 backdown
+nitroglycerin
 silver-worker
 freethinker
 telephotograph
@@ -13627,6 +13661,7 @@ meninx
 samite
 neurolysin
 dashboard
+graham
 heterocycle
 tombola
 two-dimensionality
@@ -13681,6 +13716,7 @@ insightfulness
 injectant
 undine
 parturition
+plat
 brotula
 participation
 houseman
@@ -13695,6 +13731,7 @@ subaltern
 bawbee
 wraith
 plea
+pleb
 palliation
 bakehouse
 gregarine
@@ -13762,6 +13799,7 @@ inductee
 re-introduction
 nakedwood
 disownment
+plum
 plus
 aptness
 apparel
@@ -13972,6 +14010,7 @@ ingratiation
 microgliacyte
 pilotage
 classicism
+nitril
 spymaster
 hierocracy
 profligacy
@@ -14951,6 +14990,7 @@ cordage
 inexorability
 toil
 lordliness
+polyurethan
 etiology
 hallstand
 posterior
@@ -14959,6 +14999,7 @@ harpooneer
 colpoxerosis
 toke
 fireclay
+marlin
 microglia
 cowbarn
 tole
@@ -15004,6 +15045,7 @@ liposuction
 gudgeon
 neighborliness
 torr
+tort
 hypnosis
 tosh
 summit
@@ -15211,6 +15253,7 @@ desalinisation
 poke
 poky
 jolliness
+detent
 encomium
 earlap
 polo
@@ -15486,6 +15529,7 @@ plosive
 landfall
 software
 osteoclast
+loir
 ribband
 outdoorsman
 seigniory
@@ -15561,6 +15605,7 @@ disparagement
 mountaineer
 paviour
 swain
+gondolier
 oxidation-reduction
 cascara
 regent
@@ -15596,6 +15641,7 @@ hemoglobinopathy
 grunge
 nyala
 beagling
+swath
 asclepiad
 merchantability
 database
@@ -15726,6 +15772,7 @@ puffin
 ignobleness
 eardrop
 bergall
+main
 deaf-muteness
 litigiousness
 advisement
@@ -15789,6 +15836,7 @@ mash
 antielectron
 enterolithiasis
 hessonite
+matt
 ozonide
 home-farm
 rondelet
@@ -15805,6 +15853,7 @@ tictac
 atavism
 atavist
 hoya
+safranin
 maxi
 solitary
 bioattack
@@ -16080,6 +16129,7 @@ negatron
 knout
 rhymester
 hepatoma
+croup
 ascariasis
 palaeopathology
 slipperwort
@@ -16176,6 +16226,7 @@ angrecum
 hassium
 choanocyte
 jugular
+calamari
 barosaur
 austral
 rijstafel
@@ -16196,6 +16247,7 @@ magnanimity
 myelinization
 kuvasz
 counterfeiter
+orpin
 asceticism
 allotrope
 saltpeter
@@ -16352,6 +16404,7 @@ propylthiouracil
 anole
 antisemitism
 self-starter
+international
 bloodiness
 bookmaker
 ungratefulness
@@ -16371,6 +16424,7 @@ azoturia
 eisteddfod
 logicism
 teleconference
+refuge
 yobbo
 booger
 ormolu
@@ -16443,6 +16497,7 @@ sargassum
 gooseneck
 devilfish
 catechu
+blond
 cardsharp
 caliche
 congenialness
@@ -16585,6 +16640,7 @@ gummite
 goal-kick
 picometer
 rudderstock
+trad
 tram
 kwanza
 disappointment
@@ -16851,6 +16907,7 @@ sportiveness
 nonacceptance
 pram
 boarder
+prat
 gargoyle
 tramontana
 tramontane
@@ -17300,6 +17357,7 @@ gibberellin
 acridness
 hemodialyzer
 hairdresser
+piperin
 moonwalk
 profanation
 tablefork
@@ -17419,11 +17477,13 @@ chauvinism
 chauvinist
 absorptivity
 swagger
+alizarin
 shakedown
 make-believe
 zygotene
 vernonia
 scrappiness
+mastoidal
 quarantine
 entryway
 somberness
@@ -17779,6 +17839,7 @@ carillonneur
 mahlstick
 organicism
 octoroon
+marque
 tracheotomy
 throb
 metallic
@@ -17885,6 +17946,7 @@ saurel
 superficiality
 biogeny
 chemosis
+mead
 northerly
 tedium
 scurvy
@@ -17963,6 +18025,7 @@ prehensor
 cocksucker
 broadness
 mere
+merl
 mazurka
 caprimulgid
 anglewing
@@ -18000,6 +18063,7 @@ regimentation
 lactase
 dicot
 hemipteron
+iodin
 sundae
 transactinide
 baboo
@@ -18616,6 +18680,7 @@ putt
 putz
 cognomen
 changelessness
+choral
 dock-walloper
 kingwood
 ecumenicalism
@@ -19078,6 +19143,7 @@ smirker
 diachrony
 swordfish
 scarer
+leporid
 myxedema
 innocense
 krubi
@@ -19302,6 +19368,7 @@ iglu
 catmint
 gratefulness
 dunk
+lavalier
 indetermination
 respecter
 otitis
@@ -19441,6 +19508,7 @@ tiresomeness
 trainmaster
 hassock
 atmometer
+absinth
 malmsey
 lobbyism
 lobbyist
@@ -19948,6 +20016,7 @@ outlier
 logistician
 propylene
 dahlia
+mesquit
 pablum
 cocktail
 swift
@@ -20071,6 +20140,7 @@ colorist
 lustrelessness
 courlan
 progressivity
+eosinophil
 oftenness
 polyhidrosis
 pianissimo
@@ -20098,6 +20168,8 @@ continency
 sheepshead
 safekeeping
 ringtail
+envoi
+envoy
 staddle
 chumminess
 willfulness
@@ -20122,6 +20194,7 @@ musher
 unstableness
 miff
 moniliasis
+sloven
 lacteal
 hardheartedness
 groundsman
@@ -20489,6 +20562,7 @@ time-fuse
 ghatti
 divination
 cinnabar
+dichromat
 suggestibility
 listeriosis
 signorina
@@ -20558,6 +20632,7 @@ balloonist
 plastique
 saucepan
 pinole
+parole
 oestrone
 fornication
 resister
@@ -20612,6 +20687,7 @@ co-optation
 chariness
 hologram
 peccadillo
+jupati
 wisecrack
 fagot
 contrarian
@@ -20647,6 +20723,7 @@ dagga
 wastrel
 marriageability
 fourteenth
+epigon
 megalith
 mortarboard
 rotunda
@@ -20701,6 +20778,7 @@ skink
 swagman
 bagel
 koine
+heroin
 neoconservative
 lacrimation
 charlotte
@@ -20893,6 +20971,7 @@ minelayer
 watercourse
 headrace
 underclassman
+coign
 antihero
 periosteum
 farmhand
@@ -21072,6 +21151,7 @@ machinator
 zaire
 impermeableness
 hopelessness
+fiance
 squinter
 agrobiology
 pacificism
@@ -21388,6 +21468,7 @@ methylene
 arbitration
 tinfoil
 postponement
+caviar
 euchre
 paisa
 luciferin
@@ -21433,6 +21514,7 @@ budgereegah
 feint
 hemoglobinuria
 dyke
+troche
 supernatant
 selectwoman
 herbalist
@@ -21697,6 +21779,7 @@ seaway
 sapphirine
 metencephalon
 carina
+automat
 hegari
 glucagon
 gemmation
@@ -21718,6 +21801,7 @@ bobolink
 cybercafe
 rootage
 muskat
+bicorn
 tankard
 sunporch
 hydrologist
@@ -21882,6 +21966,7 @@ prongbuck
 equitation
 lentisk
 coralroot
+creatin
 almandite
 lockstitch
 mumpsimus
@@ -22024,6 +22109,7 @@ crepitation
 tintinnabulation
 presenter
 grease-gun
+cyanamid
 gum-lac
 fistmele
 seventy-eight
@@ -22185,6 +22271,7 @@ enthronisation
 caramel
 asp
 footlights
+hawthorn
 deification
 blowhole
 tummy
@@ -22438,6 +22525,7 @@ criticalness
 lumma
 harrow
 mortgagor
+alga
 polydactyly
 relinquishment
 go-kart
@@ -22750,6 +22838,7 @@ enormousness
 long-windedness
 boa
 bob
+bod
 boo
 bop
 bot
@@ -22771,6 +22860,7 @@ foxberry
 teacup
 caranda
 enjoinment
+bra
 attestator
 fakir
 guayule
@@ -22967,6 +23057,7 @@ scullion
 veneer
 haploidy
 panegyrist
+pledge
 swallowwort
 zany
 hiccup
@@ -23212,6 +23303,7 @@ vale
 limen
 limey
 vamp
+beldam
 anthelminthic
 palatine
 euronithopod
@@ -23241,6 +23333,7 @@ idolater
 well-wisher
 buyback
 theogony
+preterit
 funny
 tricker
 self-consciousness
@@ -23347,10 +23440,13 @@ predisposition
 stairhead
 scrutiniser
 cob
+cod
 cog
 xanthine
+col
 coo
 cos
+cot
 cox
 shadberry
 reductionism
@@ -23376,6 +23472,7 @@ councillor
 dermatomyositis
 guideword
 penultima
+cub
 cul
 cum
 jokester
@@ -23472,6 +23569,7 @@ anklet
 rodent
 spanker
 mola
+moll
 molt
 rake
 peacetime
@@ -23491,6 +23589,7 @@ baldy
 non-discrimination
 ceftazidime
 representation
+moor
 moot
 crosscheck
 rand
@@ -23631,6 +23730,7 @@ fertilization
 ramus
 occurrent
 oilman
+pastoral
 acaridiasis
 ayapana
 betatron
@@ -23719,6 +23819,7 @@ pinny
 arethusa
 nagi
 conga
+conge
 pinfold
 pinon
 sapropel
@@ -23846,6 +23947,7 @@ wirehair
 by-election
 exoticness
 neuroplasty
+sooth
 stash
 devitalisation
 sherlock
@@ -23889,6 +23991,7 @@ applecart
 dag
 dah
 dak
+dal
 das
 daw
 jingo
@@ -23956,6 +24059,7 @@ utterness
 doc
 ceaselessness
 doh
+dol
 pengo
 tupik
 trave
@@ -23989,6 +24093,7 @@ myotomy
 waterside
 main-topsail
 dub
+dud
 duo
 stretcher
 telecommunication
@@ -23997,6 +24102,7 @@ preciousness
 humanization
 melanoblast
 bearskin
+penni
 teredinid
 hinny
 microphallus
@@ -24009,6 +24115,7 @@ quadratic
 rabbiteye
 decarboxylase
 anchorage
+final
 courser
 sonography
 damar
@@ -24131,6 +24238,7 @@ silliness
 albuterol
 accreditation
 brinjal
+ephemerid
 ephemeris
 improbableness
 serendipity
@@ -24241,6 +24349,7 @@ nucleotide
 weigher
 bollworm
 ring-around-the-rosy
+lupin
 hydrochlorofluorocarbon
 eudiometer
 polytechnic
@@ -24382,6 +24491,7 @@ drogue
 octopus
 unitization
 troponym
+etamin
 holmium
 knitter
 vizier
@@ -24432,6 +24542,7 @@ aneuploidy
 benne
 samarium
 seriema
+benni
 loafer
 pentamethylenetetrazol
 infinitude
@@ -24544,6 +24655,7 @@ bravo
 pneumogastric
 helleborine
 erg
+ern
 marlinespike
 beebalm
 brawl
@@ -24557,6 +24669,7 @@ ethician
 naturism
 naturist
 vinegariness
+bard
 barf
 barm
 variolization
@@ -24564,6 +24677,7 @@ digitalisation
 cannibal
 upstroke
 battledore
+bast
 buddleia
 scoff
 oceanic
@@ -24976,6 +25090,7 @@ nauseant
 dietetics
 canticle
 hashish
+lipid
 polarisation
 rickettsiosis
 sistership
@@ -25041,8 +25156,10 @@ coontie
 newborn
 semivowel
 loanblend
+fad
 fag
 abiogenesis
+far
 fax
 fay
 unbecomingness
@@ -25072,6 +25189,8 @@ circular
 amenia
 bioweapon
 fib
+fin
+fir
 abnegation
 notepad
 chafe
@@ -25113,6 +25232,7 @@ catarrh
 brassiere
 insider
 chant
+fry
 baguet
 informer
 breeziness
@@ -25412,6 +25532,7 @@ pedicab
 ornithology
 cut-and-thrust
 funiculus
+acetanilid
 towline
 encyclopedism
 encyclopedist
@@ -25496,6 +25617,7 @@ federalism
 myriapod
 federalist
 salientian
+furan
 angwantibo
 polariscope
 cretonne
@@ -25541,6 +25663,7 @@ bandleader
 volatile
 endospore
 sorus
+blastocoel
 diathesis
 propoxyphene
 heterogeneousness
@@ -25582,6 +25705,7 @@ sagacity
 picornavirus
 gab
 gad
+gam
 gar
 gat
 pricker
@@ -25611,6 +25735,7 @@ murmuration
 woollen
 furze
 gel
+gen
 get
 half-moon
 cabaret
@@ -25619,6 +25744,7 @@ nonstarter
 nitrobacterium
 overestimation
 self-justification
+tricorn
 agnate
 kasbah
 stopper
@@ -25631,6 +25757,7 @@ noblewoman
 prickle
 puzzle
 stomate
+gib
 amphitheater
 gin
 git
@@ -25663,6 +25790,7 @@ burgomaster
 spiculum
 durum
 greenfly
+anglophil
 gob
 goo
 goy
@@ -25673,6 +25801,7 @@ mycelium
 radiophone
 slapshot
 moray
+lysin
 lysis
 septectomy
 indaba
@@ -25715,6 +25844,7 @@ deipnosophist
 mahjong
 gyp
 finial
+domine
 domino
 burqa
 globin
@@ -25741,6 +25871,7 @@ fieldmouse
 smasher
 poriferan
 eros
+moron
 reluctance
 read
 real
@@ -25841,6 +25972,7 @@ chlamydia
 intoxication
 corncrib
 make-work
+virtu
 conchology
 capitol
 stockpile
@@ -25930,6 +26062,7 @@ picovolt
 stepper
 transformation
 maverick
+cocain
 coziness
 synchro
 neurolinguist
@@ -26060,6 +26193,7 @@ backsaw
 electrostatics
 hilliness
 newt
+caffein
 plaice
 thermoacidophile
 swan-neck
@@ -26229,6 +26363,7 @@ scree
 sensitizer
 screw
 hug
+hum
 glareole
 phytoplankton
 protanopia
@@ -26272,6 +26407,7 @@ scholiast
 grillroom
 in-tray
 scrod
+cantaloup
 sanctimony
 blackfish
 dictation
@@ -26640,6 +26776,7 @@ vespertilionid
 metical
 egg-and-tongue
 quid
+quin
 quip
 velvet-leaf
 wolfman
@@ -26743,6 +26880,7 @@ ampoule
 ampere-second
 birdfeeder
 ovotestis
+resid
 irreversibility
 resin
 pictograph
@@ -26844,6 +26982,7 @@ traducer
 illogicalness
 iva
 sheen
+beth
 place-worship
 crosscurrent
 omentum
@@ -26895,6 +27034,7 @@ commercialisation
 depressive
 wittol
 centralization
+ratlin
 scorecard
 tuille
 etui
@@ -27012,6 +27152,7 @@ alcoholism
 cherrystone
 yearly
 denotatum
+intern
 clotbur
 lakeshore
 panzer
@@ -27074,6 +27215,7 @@ trustor
 thrombocyte
 elemi
 atar
+thyroxin
 pasha
 ununtrium
 dot-com
@@ -27110,6 +27252,7 @@ casework
 caseworm
 murkiness
 frivolousness
+nasal
 clegg
 ticktacktoe
 ticktacktoo
@@ -27348,6 +27491,7 @@ jak
 jay
 limekiln
 emigrant
+perigon
 vermin
 vermis
 transexual
@@ -27356,6 +27500,7 @@ valvelet
 histone
 inmarriage
 planetarium
+ptomain
 calendula
 antiemetic
 umbellifer
@@ -27373,6 +27518,7 @@ somaesthesia
 somaesthesis
 pecker
 pullover
+epinephrin
 eparch
 silverspot
 acrogen
@@ -27382,6 +27528,7 @@ propionaldehyde
 thumbscrew
 largemouth
 cheep
+jib
 jig
 inopportuneness
 shufti
@@ -27428,6 +27575,7 @@ portraiture
 hostage
 chrysalis
 cinerarium
+jut
 floriculture
 glycogenesis
 arpent
@@ -27891,6 +28039,7 @@ eraser
 passionflower
 viva
 quizzer
+acidophil
 easygoingness
 coprophagy
 jibboom
@@ -27923,6 +28072,7 @@ meteorology
 commixture
 kat
 sifter
+arcsin
 scruff
 gluiness
 vernix
@@ -27951,6 +28101,7 @@ khi
 deflector
 microcomputer
 phalarope
+kin
 kip
 spillage
 acarid
@@ -27971,6 +28122,8 @@ rhinitis
 twiner
 underscore
 caraway
+kob
+kor
 kos
 gamete
 premie
@@ -28225,6 +28378,7 @@ rappeller
 crossheading
 mealtime
 thyrocalcitonin
+narwhal
 ostentatiousness
 newswriter
 ontology
@@ -28466,7 +28620,10 @@ hold-down
 seraglio
 disrespect
 husbandman
+lac
 lah
+lam
+lav
 bailiff
 curvet
 orphanhood
@@ -28491,6 +28648,7 @@ lek
 let
 leu
 lev
+ley
 trike
 goulash
 aortitis
@@ -28533,6 +28691,7 @@ mezzanine
 cryptorchism
 swarthiness
 revue
+lob
 loo
 low
 lox
@@ -28551,6 +28710,7 @@ ewer
 parterre
 mower
 phillipsite
+lug
 lux
 batfish
 fauld
@@ -28659,6 +28819,7 @@ conceptuality
 swordsman
 sapphism
 inoculum
+aphid
 depressor
 kegful
 chaeta
@@ -28777,6 +28938,7 @@ kappa-meson
 hypertension
 lysosome
 tympan
+pavan
 prance
 arthrogram
 morphophoneme
@@ -28830,6 +28992,7 @@ enflurane
 diddly-squat
 monopolizer
 fusain
+categorem
 humblebee
 fice
 fresher
@@ -29067,7 +29230,9 @@ conveyancing
 pawpaw
 monogamousness
 nonresident
+mac
 mag
+mar
 maw
 max
 printout
@@ -29080,6 +29245,7 @@ polack
 fire-worship
 meg
 mei
+mem
 mew
 osteopath
 whirr
@@ -29102,6 +29268,7 @@ biff
 frontlet
 myxosporidian
 vicarage
+mil
 gunpoint
 mix
 flutist
@@ -29139,9 +29306,12 @@ ringdove
 ringlet
 motile
 moa
+mod
+mol
 mom
 moo
 mop
+mot
 mow
 antineutrino
 intoxicant
@@ -29480,6 +29650,7 @@ pipeclay
 politesse
 hyoscyamine
 tubercle
+axon
 climb
 clime
 discriminator
@@ -29609,6 +29780,7 @@ booklet
 doojigger
 ozocerite
 caesarean
+tamper
 crassitude
 crackdown
 preteen
@@ -29674,6 +29846,7 @@ bestowment
 jurywoman
 nag
 nan
+nap
 trainband
 familiar
 reorientation
@@ -29684,6 +29857,7 @@ rascality
 bowdleriser
 get-up-and-go
 viricide
+neb
 workaholism
 oophoritis
 catamaran
@@ -29703,6 +29877,7 @@ drugget
 good-neighborliness
 ipsedixitism
 nib
+nil
 nim
 nip
 nit
@@ -30548,6 +30723,7 @@ semiparasite
 igniter
 chiffon
 flab
+flak
 flan
 fescue
 flax
@@ -30625,6 +30801,7 @@ fascia
 cheater
 neighbourhood
 hyssop
+phylloclad
 availableness
 preemptor
 microbiologist
@@ -30639,6 +30816,7 @@ paygrade
 swindler
 resurgence
 warhead
+neuropil
 phantasma
 proctor
 applewood
@@ -30774,12 +30952,15 @@ chin-up
 ferret
 assassination
 deviate
+pal
 pas
+pat
 pax
 ape-man
 specification
 antiparticle
 prochlorperazine
+halophil
 chukka
 agoraphobia
 milliradian
@@ -30812,6 +30993,7 @@ necrophagy
 pia
 pic
 knapweed
+pip
 multiplicand
 pix
 crosier
@@ -30837,6 +31019,8 @@ embalmer
 pogrom
 pod
 poi
+pol
+pom
 lyophilization
 pox
 contiguousness
@@ -30861,6 +31045,7 @@ venison
 pub
 pud
 pug
+pul
 pus
 put
 butter-flower
@@ -31406,6 +31591,7 @@ ratter
 pintado
 sainthood
 blackseed
+trollop
 free-liver
 shipworm
 assemblywoman
@@ -31488,6 +31674,7 @@ thralldom
 roue
 quartette
 tanekaha
+rout
 roux
 geopolitics
 cedarwood
@@ -31578,6 +31765,7 @@ colonizer
 tangram
 gimlet
 arishth
+kaolin
 yeshiva
 copepod
 bullpen
@@ -31931,6 +32119,7 @@ sewellel
 geometrician
 falsetto
 exode
+rub
 newsperson
 rum
 carcase
@@ -31971,6 +32160,7 @@ fogginess
 inutility
 luxation
 diethylstilbesterol
+patchouli
 sooner
 sepulcher
 jook
@@ -32033,6 +32223,7 @@ frogman
 trochlearis
 demurrage
 strengthener
+rational
 airman
 parchisi
 spoof
@@ -32044,6 +32235,7 @@ spoor
 diesel
 prowl
 shimmy
+chilli
 adelgid
 proxy
 spermatogenesis
@@ -32213,6 +32405,7 @@ eupnea
 fakery
 font
 snailfish
+rosacea
 centrum
 forebear
 plexiglass
@@ -32402,6 +32595,7 @@ hyperboloid
 roach
 sac
 colpocele
+sag
 duplicity
 sap
 say
@@ -32418,6 +32612,7 @@ guano
 invisibility
 unchangeability
 broil
+sen
 bock
 antiperspirant
 harpulla
@@ -32438,10 +32633,13 @@ coral-wood
 sib
 cubicle
 naupathia
+pectin
+gaff
 longer
 vulcanisation
 supergrass
 gammon
+ski
 cuticula
 boil
 camomile
@@ -32469,6 +32667,7 @@ determinism
 determinist
 castaway
 soh
+sol
 som
 sop
 sot
@@ -32509,6 +32708,7 @@ pother
 coriander
 acceptableness
 hang-up
+sty
 nephelite
 willies
 pineweed
@@ -32523,6 +32723,7 @@ bosk
 exploiter
 smack
 upper
+gari
 outback
 pectus
 non-engagement
@@ -32676,6 +32877,7 @@ distillment
 glogg
 skunkweed
 crawler
+good-by
 hematogenesis
 stateroom
 antihistamine
@@ -32741,6 +32943,7 @@ lingua
 peacoat
 codetalker
 artificer
+signor
 hyphen
 sertraline
 rancidity
@@ -32798,6 +33001,7 @@ shrewishness
 hector
 kickback
 rocketry
+caul
 dongle
 bronchoscope
 thaumatolatry
@@ -32910,6 +33114,7 @@ yeast
 scud
 scum
 scup
+scut
 martensite
 guenon
 underdrawers
@@ -33012,6 +33217,8 @@ embossment
 nonsensicality
 tab
 tad
+tam
+tat
 tau
 stercobilinogen
 taw
@@ -33082,6 +33289,9 @@ cesspool
 choke
 choky
 tod
+tom
+tor
+tot
 wilding
 dubiety
 clinic
@@ -33110,6 +33320,7 @@ sawpit
 crewman
 cubby
 tum
+tun
 tup
 tux
 foothold
@@ -33718,6 +33929,7 @@ papilledema
 legerdemain
 sprog
 ridgling
+devise
 trickiness
 ostiarius
 sudor
@@ -33821,6 +34033,7 @@ pluralism
 pluralist
 plurality
 tastiness
+sabin
 amblyopia
 indomitability
 rectoplasty
@@ -34008,6 +34221,7 @@ aldehyde
 prostration
 bocce
 elucidation
+bocci
 chondrin
 kudzu
 handclap
@@ -34076,6 +34290,7 @@ cryaesthesia
 thripid
 tweet
 vac
+van
 var
 vat
 uncommonness
@@ -34084,6 +34299,7 @@ licence
 bowlful
 smidgen
 phoronid
+brag
 osteomalacia
 bran
 brat
@@ -34393,6 +34609,7 @@ declination
 skinflint
 interception
 puffery
+chaperon
 tentorium
 birthrate
 aerobiosis
@@ -34539,6 +34756,7 @@ implicitness
 millibar
 vampirism
 balancer
+matric
 porousness
 avocation
 macho
@@ -34562,6 +34780,7 @@ salmagundi
 tenableness
 sylvanite
 disunion
+frijol
 she-goat
 transcriber
 tetrasaccharide
@@ -34621,6 +34840,7 @@ warder
 astrologer
 perambulator
 roadkill
+wan
 waw
 trunkfish
 eligibility
@@ -34696,6 +34916,7 @@ windup
 wpm
 undersurface
 citizenry
+gent
 suppertime
 solder
 chrysolite
@@ -34754,6 +34975,7 @@ dunker
 endonuclease
 fibroblast
 dewberry
+pyroxylin
 nonparticipant
 iodoform
 ordainer
@@ -35259,6 +35481,7 @@ bibliothec
 quasiparticle
 kopeck
 gaddi
+xxi
 xxv
 xxx
 sunniness
@@ -35285,6 +35508,7 @@ geophyte
 sharia
 jump
 hellgrammiate
+secretariat
 adjuration
 unappetizingness
 streptodornase
@@ -35341,6 +35565,7 @@ dickeybird
 showiness
 sherbert
 sarcophagus
+whin
 weakfish
 bolivia
 edutainment
@@ -35505,6 +35730,7 @@ bemusement
 one-half
 lymphangiectasia
 lymphangiectasis
+fugu
 interlanguage
 holloa
 vinifera
@@ -35576,6 +35802,7 @@ cholesterin
 thought-image
 flavivirus
 myelography
+alidad
 accession
 multiflora
 anatoxin
@@ -35588,6 +35815,7 @@ cuddle
 acuteness
 astereognosis
 metagenesis
+fuze
 immunotherapy
 vent-hole
 creationism
@@ -35920,6 +36148,7 @@ libertarianism
 self-sacrifice
 coldheartedness
 patronymic
+wild
 wilt
 streaker
 baldhead
@@ -36039,6 +36268,7 @@ hogan
 transvestism
 jailer
 formalization
+static
 statin
 transvestite
 self-pride
@@ -36457,6 +36687,7 @@ moderationism
 moderationist
 backstitch
 flimsy
+isogon
 panpipe
 oligarch
 masquer
@@ -36882,6 +37113,7 @@ pumpkin
 tolazamide
 limiter
 frypan
+complin
 acropolis
 associationism
 osteitis
@@ -37173,6 +37405,7 @@ six-pack
 hypercholesterolemia
 bezant
 joist
+emigre
 energid
 freakishness
 rewriter
@@ -37886,6 +38119,7 @@ cadger
 sanyasi
 niblick
 individualisation
+neglige
 club-moss
 filicide
 oneiromancer
@@ -38029,6 +38263,7 @@ coalman
 affirmer
 sassaby
 stoutheartedness
+legate
 quietude
 interstice
 ceriman
@@ -38150,6 +38385,7 @@ marinara
 sully
 yellowwood
 spandrel
+bacchant
 niobite
 bonbon
 homogenization
@@ -38294,6 +38530,7 @@ balefire
 acariosis
 resurrection
 leitmotif
+methadon
 hyphema
 weed-whacker
 mother-of-pearl
@@ -38500,6 +38737,7 @@ pastrami
 peacemaker
 eyebath
 anarchism
+glad
 aphaeresis
 hosiery
 corrective
@@ -38555,6 +38793,7 @@ aliment
 conversationalist
 cheesemonger
 kolkhoz
+glob
 sheepwalk
 toiletry
 glop
@@ -38578,11 +38817,13 @@ dosimeter
 antibiosis
 iproclozide
 harvester
+glut
 sixty-nine
 spillikin
 blacksnake
 cheilosis
 rectory
+tyrocidin
 post-mortem
 blue-blindness
 yellowtail
@@ -38759,6 +39000,7 @@ pentaerythritol
 phenoplast
 technicolor
 achromaticity
+zombi
 metarule
 clit
 stolidness
@@ -38790,6 +39032,7 @@ handover
 clog
 fairy-slipper
 coarctation
+clon
 clop
 watchtower
 dysphemism
@@ -39462,6 +39705,7 @@ labyrinthodont
 billy-ho
 jeerer
 intensification
+myelin
 flashbulb
 angelfish
 calosoma
@@ -39538,6 +39782,7 @@ gangsta
 keratosis
 swindle
 folderol
+tryptophan
 foster
 kainite
 subtotal
@@ -39728,6 +39973,7 @@ scrub-bird
 framboesia
 galea
 alluvium
+silicon
 welsher
 brush-off
 tortuousness
@@ -39994,6 +40240,7 @@ macrencephaly
 pneumonitis
 floodlight
 firmware
+fondu
 haematohiston
 leopardess
 pall
@@ -40007,6 +40254,7 @@ washables
 kook
 terrorisation
 spam
+spar
 bug-hunter
 hatefulness
 grapnel
@@ -40041,6 +40289,10 @@ anaphrodisia
 sinus
 snowman
 cocklebur
+spic
+spik
+spin
+spit
 spiv
 popcorn
 pave
@@ -40297,6 +40549,7 @@ flitch
 compassionateness
 gamba
 cunctation
+dentin
 papermaking
 aiglet
 lard
@@ -40310,6 +40563,7 @@ stickler
 cacogenics
 nominee
 parroket
+lath
 urate
 thyrotropin
 chequebook
@@ -40349,6 +40603,7 @@ meatman
 willow-pattern
 coldcream
 actomyosin
+premier
 poove
 foamflower
 sissiness
@@ -40357,6 +40612,7 @@ headful
 hypoxia
 arctiid
 receivables
+margarin
 mammon
 perigonium
 harvestman
@@ -40389,6 +40645,7 @@ uraemia
 altoist
 fundraiser
 methotrexate
+gelatin
 mealie
 jaybird
 gunnel
@@ -40475,6 +40732,7 @@ balcony
 ejaculate
 totipotence
 totipotency
+orang
 coax
 bodywork
 tweeter
@@ -40576,6 +40834,7 @@ coss
 cosy
 gypsy
 cleanser
+hart
 pigboat
 demantoid
 hash
@@ -40645,6 +40904,7 @@ insecticide
 catchall
 squawk
 self-pity
+basophil
 teamwork
 liftman
 cymbalist
@@ -41103,6 +41363,7 @@ neologist
 ureterocele
 rhapsody
 gadolinite
+canna
 milkwort
 castration
 linksman

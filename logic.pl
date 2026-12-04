@@ -555,6 +555,14 @@ logic_from_ir(IR, U) :- nonvar(IR), IR = dash(A, B), !,
     ( forall(member(I, Is), I == question) -> Intent = question ; Intent = assertion ),
     findall(It, ( member(utterance(_, Its), Us), member(It, Its) ), Items),
     U = utterance(Intent, Items).
+%% A TEXT OF SEVERAL SENTENCES (since 1.181.0), text(IRs): the items of
+%% its sentences read as a text's, as dash(A, B)'s two.
+logic_from_ir(IR, U) :- nonvar(IR), IR = text(IRs), is_list(IRs), !,
+    lg_text_items(IRs, [], [], Us),
+    findall(I, member(utterance(I, _), Us), Is),
+    ( forall(member(I, Is), I == question) -> Intent = question ; Intent = assertion ),
+    findall(It, ( member(utterance(_, Its), Us), member(It, Its) ), Items),
+    U = utterance(Intent, Items).
 logic_from_ir(IR0, utterance(Intent, Items)) :-
     catch(( lg_notall(IR0, IRa), lg_active(IRa, IR1), lg_refl(IR1, IR), lg_utterance(IR, Intent, Items0), lg_exist_kept(Items0) ), lg_no(_), fail),
     maplist(lg_number, Items0, Items).

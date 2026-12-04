@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -3700,6 +3700,29 @@ leads_and_times :-
     check('the two-objects chance before me', Vs1, [drop]),
     ( typology:ty_ioc_chance(english, [her, love, of, music, remains, her, one, saving, grace], Vs2) -> true ; Vs2 = none ),
     check('no two-objects chance before her', Vs2, none).
+
+%% 1.181.0: a noun's and an adjective's word after a noun before a noun,
+%% the last modifier; never after an -ing word, a participle, an adverb's
+%% word, or before another modifier.
+test_score :-
+    section('the achievement test score; a village school teacher'),
+    forall(member(T-Want, [
+               'The achievement test score was high.'-copula(past, pos, np(score, sg, def, [n(achievement), test]), adj([high])),
+               'The actual attained achievement test score.'-phrase(np(score, sg, def, [actual, attained, n(achievement), test])),
+               'He lived out his life as a village school teacher.'-clause(live_out, past, pos, pron(3, sg, m), of(pron(3, sg, m), np(life, sg, def, [])), [pp(as, np(teacher, sg, indef, [n(village), school]))]),
+               'They achieved his debarment from holding public office.'-clause(achieve, past, pos, pron(3, pl, _), of(pron(3, sg, m), np(debarment, sg, def, [])), [pp(from, ger(hold, np(office, sg, mass, [public]), []))]),
+               'They call life insurance life assurance in England.'-clause(call, present, pos, pron(3, pl, _), oc(np(life, sg, mass, []), np(assurance, sg, mass, [insurance, n(life)])), [pp(in, name('England'))]),
+               'He had leftovers for dinner last night.'-clause(have, past, pos, pron(3, sg, m), np(leftover, pl, indef, []), [pp(for, np(dinner, sg, mass, [])), time(np(night, sg, mass, [last]))]),
+               'A bus stop sign.'-phrase(np(sign, sg, indef, [n(bus), n(stop)])) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )),
+    ( once(typology_write(english, phrase(np(score, sg, def, [n(launching), test])), W1)) -> true ; W1 = none ),
+    check('no such word after an -ing noun', W1, none).
 
 %% 1.179.0: a possessive pronoun alone, `these' and `those' alone,
 %% `half', `'s' before a participle as `has', a kept object after a verb

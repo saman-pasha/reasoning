@@ -295,7 +295,11 @@ lx_sibilant(B) :- member(E, [s, x, z, ch, sh]), atom_concat(_, E, B), !.
 %% form): where neither form is counted the noun is kept, and its plural
 %% is its form (sunglass: sunglasses, written np(sunglass, pl, ...)); and
 %% a noun that is the regular plural of other words only, none of them a
-%% noun's lemma or counted, is kept (amends: amend is a verb).
+%% noun's lemma or counted, is kept (amends: amend is a verb). The
+%% noun's own plural is the one its ending makes (since reasoning
+%% 1.181.0, lx_own_plural/2): through 1.180.0 every word's -es too, and
+%% sag was left out because sages is sage's plural (kin: kine, tot:
+%% tote; 261 nouns, with cod, cub, fad and fin).
 lx_every_keep(Forms, Exc, CountedVerb, CountedP-LemmaA, All, Low, P, W) :-
     get_assoc(W, Low, _),
     (   \+ lx_form_of_other(Forms, W, W) -> true
@@ -305,13 +309,20 @@ lx_every_keep(Forms, Exc, CountedVerb, CountedP-LemmaA, All, Low, P, W) :-
         get_assoc(W, Forms, Bs),
         forall(( member(B, Bs), B \== W ), ( lx_plural(B, W), \+ get_assoc(B, CountedP, _), \+ get_assoc(B, LemmaA, _) ))
     ),
-    \+ ( P == noun, lx_plural(W, Pl),
+    \+ ( P == noun, lx_own_plural(W, Pl),
          (   get_assoc(Pl, All, _), get_assoc(Pl, Low, _),
              ( get_assoc(Pl, CountedP, _) ; \+ get_assoc(Pl, LemmaA, _) )
          ;   \+ get_assoc(Pl, LemmaA, _), lx_form_of_other(Forms, Pl, W)
          ) ).
 
 lx_form_of_other(Forms, F, W) :- get_assoc(F, Forms, Bs), member(B, Bs), B \== W, !.
+
+%% A noun's own plural: -es after s, x, z, ch or sh, -s or -es after o,
+%% -ies for a y after a consonant, and -s after anything else.
+lx_own_plural(B, F) :- lx_sibilant(B), !, atom_concat(B, es, F).
+lx_own_plural(B, F) :- atom_concat(_, o, B), !, ( atom_concat(B, s, F) ; atom_concat(B, es, F) ).
+lx_own_plural(B, F) :- atom_concat(B0, y, B), sub_atom(B0, _, 1, 0, C), \+ memberchk(C, [a, e, i, o, u]), !, atom_concat(B0, ies, F).
+lx_own_plural(B, F) :- atom_concat(B, s, F).
 
 %% The forms the exc files map to another base; a line that maps a word
 %% to itself (weed weed) says it is a lemma, and names no form.
