@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01FxqJbz5N5T8a49Q64BMHpt","name":"answer","input":{"ir":"","rewrite":"There was no idea. How overweening he would be.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

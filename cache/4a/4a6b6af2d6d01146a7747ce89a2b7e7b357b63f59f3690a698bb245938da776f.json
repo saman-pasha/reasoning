@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Likely typo for \"source\". Try IR with source."},{"type":"tool_use","id":"toolu_01Ha8adqGCCieRrJtLXs4XSs","name":"write","input":{"ir":"phrase(of(np(information,sg,mass,[]),np(source,sg,indef,[reliable])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

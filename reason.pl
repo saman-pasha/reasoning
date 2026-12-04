@@ -309,9 +309,14 @@
 %%   read         and no sentence of lexicon/prose-read.tsv with its
 %%                word reads otherwise: reason_live_row(Lang, Row). An IR
 %%                is kept where the typology writes it into the language:
-%%                reason_live_ir(Lang, Sentence, IR). A Cocolog is kept
-%%                where level 2 reads it and writes it into the language:
-%%                reason_live_code(Lang, Sentence, Cocolog). Each sentence
+%%                reason_live_ir(Lang, Sentence, IR). Its Cocolog is level
+%%                2's, from that IR, or none: the path is the text, the
+%%                IR, the Cocolog (since 1.183.0). The model's Cocolog,
+%%                where level 2 reads it and writes it into the language,
+%%                is kept as a REFERENCE only, what level 2 should make of
+%%                the sentence: reason_live_code(Lang, Sentence, Cocolog)
+%%                (1.180.0 to 1.182.0 counted it as the translation). A
+%%                sentence the grammar reads is not sent. Each sentence
 %%                is asked once: reason_live_asked(Lang, Sentence, What).
 %%
 %% Each verdict is saved as reason_live_verdict(Kind, Item, Reading,
@@ -612,7 +617,7 @@
 %% made from it, and no code, test or lesson in the tree spells the number.
 %% Bump it in the commit that changes this repository, never afterwards.
 
-reason_version(1, 182, 0).
+reason_version(1, 183, 0).
 
 reason_version(Version) :-
     reason_version(Major, Minor, Patch),

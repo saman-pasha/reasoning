@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR: clause(feel,past,pos,pron(3,sg,zero),sc(adj([adv(all,shivery)])),[])"},{"type":"tool_use","id":"toolu_01AvkWdiHNHhnS7pgdVae4pq","name":"write","input":{"ir":"clause(feel,past,pos,pron(3,sg,zero),sc(adj([adv(all,shivery)])),[])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

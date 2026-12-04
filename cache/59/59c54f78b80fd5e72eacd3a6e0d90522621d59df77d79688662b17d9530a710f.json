@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01LdNYDzzmtuhPa471Jzx6mz","name":"write","input":{"ir":"clause(live,present,pos,pron(3,pl,A),none,[adv(upcountry)])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01PtYqjrAs7ibaDT9eoWRhQU","name":"read","input":{"sentence":"The mental strain was too great for him."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

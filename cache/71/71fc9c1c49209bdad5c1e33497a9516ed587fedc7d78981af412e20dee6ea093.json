@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR with adverb day_in_and_day_out."},{"type":"tool_use","id":"toolu_01MWK1yBNXWuHgXPQQxFK5Gt","name":"write","input":{"ir":"clause(play,present,pos,pron(3,sg,m),np(chess,sg,mass,[]),[adv(day_in_and_day_out)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

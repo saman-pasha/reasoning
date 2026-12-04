@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_015EhSLU7w8J21xYT7Y813DL","name":"read","input":{"sentence":"The shot was a demonstration of the startle response."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

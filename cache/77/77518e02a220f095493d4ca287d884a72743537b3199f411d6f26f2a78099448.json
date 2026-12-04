@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Mq1sy4G57JWiACaYvhoLM5","name":"read","input":{"sentence":"He said mostly bull."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

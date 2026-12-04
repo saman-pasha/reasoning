@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Y6v8KPJ9Z25A8CorxrysmW","name":"read","input":{"sentence":"The announcement struck us."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_012o8WpZWDNaNhmGQVSUHVQZ","name":"read","input":{"sentence":"We were dumb."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

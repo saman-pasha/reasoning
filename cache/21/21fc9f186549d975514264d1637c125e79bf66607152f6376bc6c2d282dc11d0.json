@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01PMyNg5hm77xBYGRxeSrz92","name":"write","input":{"ir":"clause(ovulate,present,pos,np(woman,pl,indef,[]),none,[adv(once),time(np(month,sg,every,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

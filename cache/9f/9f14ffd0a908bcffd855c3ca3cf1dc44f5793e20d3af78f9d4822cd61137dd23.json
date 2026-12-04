@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01FvfVcfAqeEuE7E5Xx6kDJx","name":"write","input":{"ir":"clause(make,present,pos,name('A Cadillac'),np_pp(np(statement,sg,indef,[]),pp(about,cl(copula(present,pos,pron(2,sg,A),wh(who))))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Dy6n287gP1GFj3JCdVfGSE","name":"read","input":{"sentence":"The gears disengage."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01YUytiPPHAzBNQQTcjF1B6g","name":"read","input":{"sentence":"The gear is neutral."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

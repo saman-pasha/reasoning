@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Adjunct wh(where) works."},{"type":"tool_use","id":"toolu_011LRHxdoS5k8F56bd8bijgE","name":"write","input":{"ir":"clause(head,prog(present),pos,pron(3,sg,f),none,[wh(where)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

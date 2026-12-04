@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0141pQvfaME3zRdRDeaXLh2L","name":"answer","input":{"ir":"clause(call,pass(past),pos,np(brother,pl,def,[]),oc(name('Felix and Max')),[adv(respectively)])","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

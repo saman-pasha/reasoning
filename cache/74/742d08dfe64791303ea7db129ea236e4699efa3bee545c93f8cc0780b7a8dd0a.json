@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01SLCrQBtud2PCZv2WrwKYAa","name":"answer","input":{"ir":"clause(hold,present,pos,pron(3,sg,f),np(passport,sg,indef,[n('United States')]))","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01XR6SZsWGiX7yP8MqVECU7t","name":"read","input":{"sentence":"Business is good."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01LtTQpWZi63pD1wXsCLa2nd","name":"read","input":{"sentence":"Today business is good."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01HPTugBpckPpMDhAF4jT2Wz","name":"write","input":{"ir":"clause(know,past,pos,np(one,sg,no,[]),q(clause(injure,pass(pluperfect),pos,np(one,pl,how_many,[]),none)),[pp(in,of(np(accident,sg,def,[]),np(wake,sg,def,[])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

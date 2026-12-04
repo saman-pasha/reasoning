@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01E6rjh7wgBLixoyZ97VJq8L","name":"write","input":{"ir":"clause(drift,prog(present),pos,np(price,pl,indef,[stock]),none,[adv(high)])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

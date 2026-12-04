@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Btr2wduYoRQ9F8bvLCjRrf","name":"write","input":{"ir":"sub(because,clause(unsettle,past,pos,np(richness,sg,def,[]),pron(3,sg,m),[adv(around)]),clause(expect,pluperfect,pos,pron(3,sg,m),inf(find,np(poverty,sg,mass,[])),[]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

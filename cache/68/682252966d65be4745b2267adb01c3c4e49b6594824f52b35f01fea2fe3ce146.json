@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Mg35cqRsfqs6CD9vxW37Rs","name":"rows","input":{"rows":[{"kind":"name","written":"Juno","gender":"f","animacy":"animate"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

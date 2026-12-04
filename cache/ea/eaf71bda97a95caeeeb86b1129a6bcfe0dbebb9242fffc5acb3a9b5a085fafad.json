@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01ER5t2pkNW5GbJ4ez3aZmWj","name":"answer","input":{"ir":"clause(emigrate,past,pos,name('Many Farsi'),none,[pp(to,name('India')),pp(near,name('Bombay'))])","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

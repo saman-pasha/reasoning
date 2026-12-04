@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01ScGNj3nqTwGwCR4qMTNzUH","name":"answer","input":{"ir":"","rewrite":"You must be prepared for emergencies.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

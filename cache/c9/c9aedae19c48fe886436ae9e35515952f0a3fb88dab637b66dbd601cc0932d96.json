@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_016dSdZQPXh6toHZMTSXmP3E","name":"read","input":{"sentence":"Stand."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

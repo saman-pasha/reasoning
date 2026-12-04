@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01T53L2f1D3DVtTuPLpAqQqd","name":"read","input":{"sentence":"It is not worth a red cent."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_013iCBm2WtaypoxJ86dYUf6C","name":"read","input":{"sentence":"Not one red cent."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

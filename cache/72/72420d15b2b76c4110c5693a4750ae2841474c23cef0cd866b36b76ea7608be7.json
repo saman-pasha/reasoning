@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01AH9FJeo8sMer9AV3NVPbK6","name":"write","input":{"ir":"clause(wanton,imperative,pos,pron(2,sg,A),of(pron(2,B,C),np(money,sg,def,[])),[adv(away)])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

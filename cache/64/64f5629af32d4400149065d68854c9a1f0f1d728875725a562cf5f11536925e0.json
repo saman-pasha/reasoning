@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Fnb4yAbU2x9NcxWNxVvpoW","name":"rows","input":{"rows":[{"kind":"noun","word":"lotus-eater","plural":"lotus-eaters","animacy":"animate"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

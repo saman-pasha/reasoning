@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_018qjd5eJnzA4bvUxB1gytU5","name":"answer","input":{"ir":"","rewrite":"The bout of illness was continuous. It lasted six months.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

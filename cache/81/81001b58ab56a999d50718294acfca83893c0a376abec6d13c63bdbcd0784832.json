@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01R1UF2bYFtDAEtEmPUgWuwL","name":"read","input":{"sentence":"Put it away for her old age."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01Tm4ANZNovsgzGEb6kSf2ah","name":"read","input":{"sentence":"Put by some money."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

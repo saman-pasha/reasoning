@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01NQGZhQDyDvK4WRAwvQnFan","name":"write","input":{"ir":"copula(present,pos,np(woman,sg,mass,[]),of(np(creation,sg,mass,[]),np(glory,sg,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

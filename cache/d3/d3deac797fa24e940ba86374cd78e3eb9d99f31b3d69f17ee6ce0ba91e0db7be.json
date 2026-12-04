@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Y1McrEKz5DLfnX322VEu97","name":"read","input":{"sentence":"They live up country."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

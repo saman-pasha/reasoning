@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Mf1a3ipZo81iZpoAkN2gZw","name":"answer","input":{"ir":"clause(brag,past,pos,np(blade,pl,indef,[gay,young]),none,[pp(about,of(pron(3,pl,A),np(adventure,pl,def,[amorous])))])","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

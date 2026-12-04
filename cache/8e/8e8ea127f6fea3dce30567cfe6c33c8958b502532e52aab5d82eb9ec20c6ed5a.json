@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01FKo98rnm94DfAiPW9fD4rb","name":"write","input":{"ir":"clause(run,prog(past),pos,np(engine,sg,def,[n(car)]),none,[pp(at,np(idle,sg,mass,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

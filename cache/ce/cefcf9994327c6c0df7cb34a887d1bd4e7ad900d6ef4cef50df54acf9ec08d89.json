@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01AGEt2keJLkU9ehkGcaZQc4","name":"answer","input":{"ir":"copula(present,pos,of(name('the Mossad'),np(focus,sg,def,[primary])),pp(on,np(nation,pl,indef,[arab])))","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

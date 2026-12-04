@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0124Gi4gcXS22wxrUbctFhhp","name":"write","input":{"ir":"dep(phrase(np('toss-up',sg,indef,[])),clause(wonder,present,pos,pron(3,sg,zero),q(clause(win,future,pos,pron(3,sg,m),none))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

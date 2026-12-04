@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_014h9ptJyHpLJvd12vjN51xX","name":"answer","input":{"ir":"","rewrite":"He drank some sherry. His eyes were disconcertingly keen as he watched her.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

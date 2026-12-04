@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01EwyhTV9vFWcesmc4hxRboU","name":"write","input":{"ir":"clause(eat,present,pos,pron(3,pl,A),none,[adv(more),pp(than,cl(clause(eat,modal(should),pos,pron(3,pl,A),none)))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

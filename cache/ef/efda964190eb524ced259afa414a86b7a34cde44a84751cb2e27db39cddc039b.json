@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01XTjJKUmoyho4rF2bxPNmKm","name":"write","input":{"ir":"clause(know,present,pos,np(theif,pl,indef,[n(car)]),q(inf(bypass,np(interlock,sg,def,[n(ignition)]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

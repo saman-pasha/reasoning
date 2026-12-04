@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_019uXjfzEDP1aqndgJRyZetm","name":"answer","input":{"ir":"","rewrite":"Put sauce on the roast.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -20,5 +20,13 @@ here, so the same request is never paid for twice. Live mode
 * It needs cocolog's `library(sha)` (`make modules`, with ZiguratIP
   built). Without it every request is a call.
 
+A file with a `rebuilt` field was not written by the call itself:
+`tools/logic/live.pl -- cache=LOG,...` (since 1.183.0) made it from a run's
+log. The log keeps each turn's last message and the reply's content
+blocks, so the request is rebuilt byte for byte where the run had this
+code's system text and tools, and the file holds the content blocks
+alone (no usage, no id). The 4 512 tool turns of 1.181.0's run are such
+files.
+
 Commit the files: they are what the API was paid for, and the next
 machine's run reads them.

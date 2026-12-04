@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01SyTkmjsX8SYHwwRetxwjCo","name":"answer","input":{"ir":"","rewrite":"There was a land bridge. Men could cross the bridge. Beasts could have crossed the bridge over the land. They were dry-shod.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

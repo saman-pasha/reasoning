@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_019AmJXUHireHj4GR1U3y8Z4","name":"write","input":{"ir":"clause(argue,past,pos,pron(3,pl,A),q(clause(have,past,pos,name('Adam'),np(navel,sg,indef,[]),[])),[])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

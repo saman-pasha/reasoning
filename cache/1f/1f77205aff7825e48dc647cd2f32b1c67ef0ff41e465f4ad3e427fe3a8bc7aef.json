@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01JCjo9L1By373FfwuQKRY5W","name":"read","input":{"sentence":"We should have less talk."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01B4ffVPsGJyM7o3gv3c3wCB","name":"read","input":{"sentence":"Let us work here."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR."},{"type":"tool_use","id":"toolu_01PUDZvezzDGNA9nnad6g9ti","name":"write","input":{"ir":"phrase(of(of(name('Mozart'),np(concerto,sg,def,[c_minor])),np(performance,sg,indef,[inspired])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

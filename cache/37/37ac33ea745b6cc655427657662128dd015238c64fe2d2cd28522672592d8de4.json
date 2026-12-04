@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR."},{"type":"tool_use","id":"toolu_018hLnN2RmXp2cdC7Teipmh8","name":"write","input":{"ir":"clause(ovulate,present,pos,np(woman,pl,indef,[]),none,[adv(about),adv(once),time(np(month,sg,every,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try rewrite."},{"type":"tool_use","id":"toolu_012cw8pBaZ4bbicCoqViqLov","name":"read","input":{"sentence":"She lives in a mews in Chelsea."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

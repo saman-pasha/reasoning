@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01BgAQyQAnoX8jkngLMqTFVU","name":"read","input":{"sentence":"We should make the restaurant French."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01EBzsXnz8YG2KBanYKgTuGr","name":"read","input":{"sentence":"The yard was almost nonexistent."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

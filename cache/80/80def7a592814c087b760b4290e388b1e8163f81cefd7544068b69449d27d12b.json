@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: quit with gerund object, adv cold_turkey."},{"type":"tool_use","id":"toolu_01RiEXyeqTVEBjYaEpgNm6h8","name":"write","input":{"ir":"clause(quit,past,pos,pron(3,sg,m),ger(smoke,none,[]),[adv(cold_turkey)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

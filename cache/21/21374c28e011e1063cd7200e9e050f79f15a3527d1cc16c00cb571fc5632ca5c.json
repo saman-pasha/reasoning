@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01LLz8BsXU1PbCZuzHnkanps","name":"read","input":{"sentence":"Most fish is raw in Japan."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01DQSGjH1uVQUBd8m6xWEYct","name":"read","input":{"sentence":"Most fish is eaten."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

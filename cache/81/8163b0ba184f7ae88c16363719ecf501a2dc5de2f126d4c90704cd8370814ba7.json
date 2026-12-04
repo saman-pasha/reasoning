@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01YCY5n1S1LoHGHTvXWZUy8Y","name":"rows","input":{"rows":[{"kind":"noun","word":"objet d'art","plural":"objets d'art","animacy":"inanimate"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

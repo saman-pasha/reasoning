@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Imperative negative copula with an adjective phrase."},{"type":"tool_use","id":"toolu_015z81Q2o5o6SvJWbp8jQSVf","name":"write","input":{"ir":"copula(imperative,neg,pron(2,sg,A),adj([ap(greedy,pp(with,np(cookie,pl,def,[])))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Kp19NneFGAPNTZDqY3dx8J","name":"answer","input":{"ir":"","rewrite":"The distance runs from New York to Chicago.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

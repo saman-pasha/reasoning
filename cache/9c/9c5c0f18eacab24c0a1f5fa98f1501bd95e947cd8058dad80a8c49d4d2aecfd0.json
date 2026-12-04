@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01VXDdbtmFGad99tesgBqNV8","name":"read","input":{"sentence":"Her heart was with him."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01BFA1Dvuoin1bST4EifxAMk","name":"read","input":{"sentence":"Her soul was with him."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

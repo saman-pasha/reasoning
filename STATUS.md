@@ -394,20 +394,24 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 |
-|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 |
-| from the model's IR | 328 | 767 |
-| from the grammar with the model's rows | 273 | 294 |
-| from the grammar alone | 221 | 228 |
-| a Cocolog | 2 345 | 2 678 |
-| both | 1 649 | 2 529 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path |
+|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 |
+| from the model's IR | 328 | 767 | 799 |
+| from the grammar with the model's rows | 273 | 294 | 285 |
+| from the grammar alone | 221 | 228 | 223 |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR |
+| both | 1 649 | 2 529 | 2 295 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences |
 
-With the 21 117 read lines, 23 704 of the 24 000 sentences (98.8 %) have
-an IR, 23 795 (99.1 %) a Cocolog and 23 646 (98.5 %) both; 392 rows are
-kept. `lexicon/prose-live.pl` holds every answer. The model's cost in
+The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
+Cocolog of any source, the model's too; the column of 1.183.0 counts what
+the path gives (below): the IR the library reads the line into, and the
+Cocolog level 2 makes of that IR. With the 21 117 read lines, 23 704 of
+the 24 000 sentences (98.8 %) have an IR, 23 795 (99.1 %) a Cocolog and
+23 646 (98.5 %) both at 1.181.0; 392 rows are kept (at 1.183.0, by the
+path: 23 713 an IR and 23 412 a Cocolog, below). `lexicon/prose-live.pl` holds every answer. The model's cost in
 1.181.0 is $38.54 (1.180.0's run $17.04, and its tests about $1.40).
 **A store an answer is kept in grows by the whole answer table**: under
 `--embed` each process that keeps answers writes reason_live_asked/3
@@ -432,6 +436,58 @@ and a benchmark's trials, each a new sample. The cache starts empty:
 again), but their requests were not logged whole, so their replies cannot
 be filed by request. No call was made for this release. Each language's
 bench is 1.181.0's to the inference.
+
+**1.183.0: the 73 lines asked, and the replies filed** (the owner,
+2026-12-04: "Yes and do the not done tasks"). The 73 lines with no IR
+that 1.181.0's budget did not reach were asked with the grammar as the
+model's tools, three processes over three stores (each with
+`lexicon/prose-live.pl` imported), 376 calls, $3.09. By the path (the
+next paragraph), 55 have an IR now (40 the model's, 15 the grammar's
+reading of the rewrite) and 53 of them a Cocolog level 2 makes of it; 18
+have none (`The soldiers GIed the barracks.`, `Dole out some money.`, `We
+don't want the likes of you around here.`, `Don't be such an apologetic
+shnook.`: idioms, words no table has, comparatives with a clause). The
+run's 376 replies are the first files of `cache/`.
+
+**The path is the text, the IR, the Cocolog** (the owner, 2026-12-04:
+"The correct path from english or any language to cocolog or other
+language should go through IR: English->IR->Cocolog"). Through 1.182.0
+live mode kept the model's Cocolog for a line level 2 had no form for,
+and for a line with no IR at all, so the count of Cocologs (23 795 at
+1.181.0) passed the count of IRs (23 704). Since 1.183.0 a line's
+Cocolog is level 2's, made from the IR the library reads the line into,
+or none: logic_read/3 gives no other, and live mode keeps no other. The
+model's Cocolog, or level 2's of the model's rewrite where that checks,
+is a REFERENCE (reason_live_code/3, logic_reference/3: 1 179 lines), what
+level 2 should make of the line, and counts as none. A sentence the
+grammar reads into an IR is no longer sent for the model's Cocolog.
+`tools/logic/live.pl`'s new `recount` wrote every answer again by the
+rule (944 answers changed): of the 2 883 lines, 2 596 have an IR and
+2 295 a Cocolog from it; 287 have no IR (48 of them a saved IR the
+library does not read back within 60 million inferences: the grammar
+tries the line first, and can spend more than 4 million on a text it does
+not read). **With the 21 117 read lines, 23 713 of the 24 000 (98.8 %)
+have an IR and 23 412 (97.6 %) a Cocolog made from their IR.** 301 lines
+have an IR level 2 makes nothing of: step 3 (1.184.0) teaches level 2
+their shapes, with the references as its targets. logic_read/3's second
+pass gives two lines more (2 297), both wrong: `A joint venture between
+the film companies to produce TV shows.` and `People with type O blood
+are universal donors.` export= now names a clause's variables, so the
+file loads with no warning (through 1.182.0, 512 warnings). And the 4 512 turns of 1.181.0's
+twelve tool workers are filed there from their logs
+(`tools/logic/live.pl -- cache=LOG,...`): a log keeps each turn's last
+message and the reply's content blocks, the run's system text and tools
+are this code's (their SHA-256s are the same), and the messages of a
+turn are the turns before it, so each request is rebuilt byte for byte --
+checked on this run's own logs, where the 376 rebuilt names are the 376
+the run wrote and every reply's content is the same. A filed reply is
+its content blocks, marked `rebuilt` (no usage, no id). Not filed: the
+50 sentences' trial of 1.181.0 (310 turns: which copy of the code it ran
+is not recorded, so its system text cannot be checked), and the batch calls
+of 1.180.0 and 1.181.0 (their system text is not this code's, so no
+request of this code could ever match them). The endpoint's chat route
+keeps its replies too where `CODING_ENDPOINT_CACHE=on` (off by default:
+a benchmark's trial must be a new sample).
 
 ## THE GOAL (the owner, 2026-11-24)
 

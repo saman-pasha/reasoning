@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR."},{"type":"tool_use","id":"toolu_015f9Wtz8agZ9X5PfHrkjtSd","name":"write","input":{"ir":"clause(rotate,present,pos,part(all,np(planet,pl,def,[])),np(sun,sg,def,[]),[pp(in,np(ecliptic,sg,def,[adv(approximately,same)]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an oc clause with zero subject."},{"type":"tool_use","id":"toolu_019YV1dPWwNQwKzbodCPXYdG","name":"write","input":{"ir":"clause(leave,past,pos,pron(3,sg,zero),oc(of(pron(3,sg,m),np(family,sg,def,[])),adj([unprovided_for])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

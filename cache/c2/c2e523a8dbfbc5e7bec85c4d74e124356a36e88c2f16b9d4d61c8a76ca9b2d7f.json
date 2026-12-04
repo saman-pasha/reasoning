@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01KqMdnCkTg7cnvNvHY8VBCT","name":"read","input":{"sentence":"He requested a time off."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_013vz1t48Jtupu4RHzG6ezWi","name":"read","input":{"sentence":"He requested time."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

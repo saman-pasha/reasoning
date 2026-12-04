@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01G6fRoh3CDSiTBdwX9Ky7RJ","name":"write","input":{"ir":"clause(know,present,pos,np(one,sg,no,[]),q(copula(present,pos,np(economy,sg,def,[black]),adj([adv(how,large)]))),[])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

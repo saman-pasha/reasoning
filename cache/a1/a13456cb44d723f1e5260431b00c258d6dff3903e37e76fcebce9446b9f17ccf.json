@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01PyTY7NTMiqz96jJTrFUxMe","name":"answer","input":{"rewrite":"They saluted with a gun. They saluted with twenty guns.","ir":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

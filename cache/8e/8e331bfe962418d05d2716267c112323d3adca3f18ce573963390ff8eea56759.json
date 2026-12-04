@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR with objet_d_art as noun meaning."},{"type":"tool_use","id":"toolu_01TeHXMBNf8JZVGW9Yn36fu5","name":"write","input":{"ir":"clause(sell,present,pos,np(store,sg,this,[]),only(np(objet_d_art,pl,indef,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

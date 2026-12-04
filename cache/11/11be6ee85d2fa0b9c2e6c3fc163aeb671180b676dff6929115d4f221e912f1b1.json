@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01XBqFNqxYg3HgGR1gWXjdaY","name":"read","input":{"sentence":"One has one's hackles up or one's dander up."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

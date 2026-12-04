@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01JkuwJRuNr4G3vY2jskBBUF","name":"write","input":{"ir":"clause(have,present,neg,pron(2,sg,A),np_pp(np(stuff,sg,def,[]),inf(be,np(marine,sg,indef,[n(united_states)]))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

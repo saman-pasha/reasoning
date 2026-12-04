@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try writing an IR directly."},{"type":"tool_use","id":"toolu_015wuGodMmMcCjAfAMqrp3ZC","name":"write","input":{"ir":"sub(when,copula(present,pos,name('a Lippizan'),adj([or([black,brown])])),clause(bear,pass(present),pos,pron(3,sg,n),none))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01TVkxWdeKeHgms4RJTamqk8","name":"read","input":{"sentence":"She will be okay."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01DojYHgzoGBZqkTZXFLTwwF","name":"read","input":{"sentence":"She will do it on her own."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

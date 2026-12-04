@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011s2pJMKa7ZLxhqPAegSGSG","name":"write","input":{"ir":"copula(perfect,pos,np(computer,pl,def,[n(frame)]),of(np(world,sg,def,[n(business)]),np(workhorse,sg,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

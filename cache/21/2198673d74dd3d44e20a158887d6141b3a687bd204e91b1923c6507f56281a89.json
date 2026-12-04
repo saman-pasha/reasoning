@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: subjectless past like \"Came earlier...\" uses pron(3,sg,zero)."},{"type":"tool_use","id":"toolu_019PmG8x86SBzkUHxZDAnfNU","name":"write","input":{"ir":"clause(choose,past,pos,pron(3,sg,zero),part(better,np(two,pl,def,[])),[])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

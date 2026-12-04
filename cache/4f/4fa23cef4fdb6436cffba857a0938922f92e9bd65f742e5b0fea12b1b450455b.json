@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Xsv7cEZhF7yDdQPdHDNnCw","name":"answer","input":{"ir":"clause(fly,prog(present),pos,pron(1,pl,A),none,[adv(nonstop),pp(from,name('New York')),pp(to,name('Tokyo'))])","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

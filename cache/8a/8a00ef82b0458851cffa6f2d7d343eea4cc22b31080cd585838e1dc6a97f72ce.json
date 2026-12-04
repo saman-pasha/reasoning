@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01JG7LjephTHdZjWmiDMMkDW","name":"write","input":{"ir":"copula(past,pos,of(np(infielder,sg,def,[]),np(snap,sg,def,[n(throw)])),np(motion,sg,indef,[single]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

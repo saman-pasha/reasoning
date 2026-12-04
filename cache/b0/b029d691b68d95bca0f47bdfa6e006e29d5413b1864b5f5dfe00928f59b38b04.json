@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_016nWkGmGQh5sYLLUwhbr8KL","name":"write","input":{"ir":"clause(wear,pass(past),pos,np(sock,pl,indef,[]),none,[adv(wrong_side_out)])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

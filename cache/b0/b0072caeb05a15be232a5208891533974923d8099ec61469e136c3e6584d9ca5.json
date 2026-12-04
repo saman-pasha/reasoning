@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try copula with predicate np."},{"type":"tool_use","id":"toolu_01XGwzsx67RpdW7rnixURLDE","name":"write","input":{"ir":"copula(past,pos,of(pron(3,sg,m),np(life,sg,def,[])),all(np(fun_and_games,sg,mass,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

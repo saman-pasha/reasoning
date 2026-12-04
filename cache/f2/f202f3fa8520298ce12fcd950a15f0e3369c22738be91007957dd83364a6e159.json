@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an imperative with possessive \"one's\"."},{"type":"tool_use","id":"toolu_01FBvyPUfCEizE1vJmNoTvUx","name":"write","input":{"ir":"clause(purse,imperative,pos,pron(2,sg,A),of(pron(2,sg,B),np(lip,pl,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

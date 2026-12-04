@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a name."},{"type":"tool_use","id":"toolu_019RLmPRNj2PpcLiD4TWtEzB","name":"write","input":{"ir":"clause(benefit,present,pos,np(coast,sg,def,[east]),none,[pp(from,name('a Bermuda high'))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

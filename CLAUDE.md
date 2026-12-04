@@ -38,9 +38,10 @@ and 13 952; 1.178.0: 14 075 and
 13 853; 1.174.0: 13 977 and 13 837; 1.173.0: 13 967 and 13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set. The sentences neither reads go to live mode once
 (since 1.180.0; `lexicon/prose-unread.tsv`, 2 883): with the model's
-answers, 23 704 of the 24 000 have an IR and 23 795 a Cocolog at 1.181.0
-(1.180.0: 22 801 and 23 462; STATUS.md, THE SENTENCES THE LIBRARY DOES
-NOT READ).
+answers, 23 713 of the 24 000 have an IR and 23 412 a Cocolog made from
+that IR at 1.183.0 (since 1.183.0 a Cocolog counts only through the IR;
+1.181.0 counted the model's too: 23 704 and 23 795; 1.180.0: 22 801 and
+23 462; STATUS.md, THE SENTENCES THE LIBRARY DOES NOT READ).
 
 The reasoning library translates ALL 8 000 sentences of `lexicon/prose.txt`
 from English into the IR, and ALL of that IR into Cocolog. Every step
@@ -1547,6 +1548,49 @@ lg_phrase_facts/2's (`Half an hour.` hour(half(a(hour)))); and a verb
 of two objects whose second is to(T, Atom) or that(T, Atom) goes back
 as its noun phrase (lg_atom_ir/4).
 
+**Since 1.183.0 THE PATH IS THE TEXT, THE IR, THE COCOLOG** (the owner,
+2026-12-04: "The correct path from english or any language to cocolog or
+other language should go through IR: English->IR->Cocolog"). A line's
+Cocolog is level 2's, made from the IR the library reads the line into,
+or none: logic_read/3 no longer answers with a Cocolog the model wrote
+(lg_live_code/3 is gone), and live mode's lv_ty_one/6 keeps CodeFrom
+`logic' or `none', never `model' or `rewrite'. The model's Cocolog, or
+level 2's of the model's rewrite, where it checks, is a REFERENCE --
+reason_live_code/3, read by logic_reference/3, kept once
+(lv_ty_reference/3) -- what level 2 should make of the line, and counts as
+no Cocolog; step 3 teaches level 2 those lines. A sentence the grammar
+reads into an IR is not sent (lv_ty_reads/1: through 1.182.0 one level 2
+had no form for was sent, for the model's Cocolog), and a second round
+asks again only the sentences with no IR. tools/logic/live.pl's
+`recount' (with import= or export=) makes each saved answer say what the
+path gives: the IR the library reads the line into within 60 000 000
+inferences (lt_limit/1: a text the grammar does not read can cost it
+more than 4 000 000 before the saved IR answers), the Cocolog level 2
+makes of that IR; a line that does not read back is IR `none', its saved
+IR kept. COUNT A COCOLOG ONLY THROUGH THE IR, in every report. export=
+names a clause's variables (A, B, ... and `_' for one it says once), so
+lexicon/prose-live.pl loads with no warning (through 1.182.0 its 512
+`_G' names a clause said twice were 512 warnings).
+
+**Since 1.183.0** a log's tool turns can be FILED in the cache:
+`tools/logic/live.pl -- cache=LOG,...` (lt_cache/2) rebuilds each turn's
+request from the log -- turn 1 the logged prompt, a later turn the turns
+before it, the assistant's blocks and the tool results as logged -- with
+the one predicate that builds a turn's body, lv_tools_body/7 (live.pl:
+lv_tools_call/6 uses it, so the two cannot drift), under REASON_LIVE_MODEL
+and REASON_LIVE_MAX_TOKENS, and writes the reply's content blocks marked
+`rebuilt'. It is exact only where the log's run had this code's system
+text and tools (lv_ty_system_tools/1, lv_tools_defs/1) and that model and
+limit: check their SHA-256 against the run's code copy first. The chat
+system text must not hang on the process's state: lv_ty_shapes/1 writes
+each functor as text (~a/~d), as ~w bracketed `(abs)/1' in a process that
+had loaded library(tensor_expr), whose op/3 makes abs an operator, and
+test/live.pl's tools_cache found it. The chat
+route (httpd_core.pl's ep_forward/4) posts through ep_backend_post/5,
+which asks the cache (ep_ir_wire/5) only where CODING_ENDPOINT_CACHE is
+on. test/live.pl's tools_cache and the endpoint test's test_chat_kept
+hold them.
+
 **Since 1.182.0** every reply a model API gives this library is KEPT,
 keyed by its request (the owner, 2026-12-04: "Store API call results in
 repo tree, we shouldn't call an API for repeated result again"):
@@ -1563,10 +1607,10 @@ another directory, `off' none; library(sha) is loaded at reason.pl's
 load (catch: without it every request is a call). A TEST THAT POSTS sets
 REASON_API_CACHE to a scratch directory, or it writes into the tree
 (test/live.pl's api_cache and api_cache_served, the endpoint test's
-test_ir_kept). Not cached, on purpose: the endpoint's chat route
-(httpd_core.pl's ep_forward/4), whose requests are an agent's turns and a
-benchmark's trials, each a new sample. Commit cache/ with the run that
-filled it.
+test_ir_kept). Not cached by default, on purpose: the endpoint's chat
+route (httpd_core.pl's ep_forward/4), whose requests are an agent's turns
+and a benchmark's trials, each a new sample (CODING_ENDPOINT_CACHE=on
+since 1.183.0). Commit cache/ with the run that filled it.
 
 **Since 1.181.0** a sentence the batch left with no IR is asked once
 more, ALONE, with the grammar as the model's tools

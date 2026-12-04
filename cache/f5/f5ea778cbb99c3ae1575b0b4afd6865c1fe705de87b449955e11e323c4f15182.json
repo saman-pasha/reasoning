@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Need \"last week\". Try time."},{"type":"tool_use","id":"toolu_01TNJdidpfVxLkqfoF7NkpcM","name":"write","input":{"ir":"clause(be_active,past,pos,name('the Japanese'),none,[time(np(week,sg,def,[last])),pp(on,np(front,sg,def,[diplomatic]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

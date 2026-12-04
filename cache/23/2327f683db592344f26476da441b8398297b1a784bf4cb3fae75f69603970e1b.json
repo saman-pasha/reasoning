@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011o44zVv2uBS96oRmChb19Q","name":"write","input":{"ir":"copula(present,pos,np(blood,sg,mass,[venous]),adj([ap(rich,pp(in,np(dioxide,sg,mass,[n(carbon)]))),ap(poor,pp(in,np(oxygen,sg,mass,[])))]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

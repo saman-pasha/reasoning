@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Keeps 3 of 4 words... need 4/5. Try adv as clause modifier."},{"type":"tool_use","id":"toolu_01P5MgLsVr9VzvZzKchRJPiR","name":"write","input":{"ir":"clause(be,past,pos,np(runner,pl,def,[final]),none,[adv(far),adv(behind)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

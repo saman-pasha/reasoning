@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Bull may not be in a noun table as mass; add a row?"},{"type":"tool_use","id":"toolu_01TQMG9916mx7tEqRvtHjPky","name":"rows","input":{"rows":[{"kind":"adjective","word":"bull"}]},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

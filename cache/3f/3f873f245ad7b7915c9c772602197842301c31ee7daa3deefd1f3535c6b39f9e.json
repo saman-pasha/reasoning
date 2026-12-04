@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01TFZPcjMZiAm7y9CY8Km9Yk","name":"write","input":{"ir":"clause(sell,present,pos,np(store,sg,this,[]),only(np(art,sg,mass,[n(objet)])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

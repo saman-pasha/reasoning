@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01HDGCE1JYEGRfYw5KFFfKqT","name":"write","input":{"ir":"clause(equal,present,pos,np_pp(np(four,sg,mass,[]),pp(plus,np(three,sg,mass,[]))),np(seven,sg,mass,[]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

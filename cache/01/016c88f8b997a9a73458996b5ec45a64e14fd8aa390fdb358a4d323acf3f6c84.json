@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01V18uxDA4cNnuHW3tJzkamX","name":"write","input":{"ir":"clause(vary,past,pos,of(pron(3,sg,m),np_pp(np(number,pl,def,[]),pp(of,np(bullseye,pl,indef,[])))),none,[pp(in,np_pp(np(set,pl,indef,[repeated]),pp(of,np(shot,pl,five,[]))))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

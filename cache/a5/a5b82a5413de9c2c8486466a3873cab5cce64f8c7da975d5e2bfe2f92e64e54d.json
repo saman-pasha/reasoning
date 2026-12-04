@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_015jejKG68ZFJ4uTy5uu8eSi","name":"rows","input":{"rows":[{"kind":"adjective","word":"even"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

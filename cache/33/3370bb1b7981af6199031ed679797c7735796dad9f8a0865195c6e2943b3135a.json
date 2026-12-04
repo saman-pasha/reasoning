@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01BfNSv3NBMZF2LiuMhTodZX","name":"write","input":{"ir":"clause(be,present,pos,ger(ski,none,[]),np(stuff,sg,mass,[hot]),[pp(in,name('New Hampshire'))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

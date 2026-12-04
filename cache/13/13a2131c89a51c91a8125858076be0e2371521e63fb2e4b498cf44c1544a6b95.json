@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Rewrite: \"You will work comparably.\" + \"You will work hard.\"?"},{"type":"tool_use","id":"toolu_01UZDaAcv7iHLLTovD5t4SWz","name":"read","input":{"sentence":"You will work harder."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

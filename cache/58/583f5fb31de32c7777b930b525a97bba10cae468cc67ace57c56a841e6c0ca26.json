@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR."},{"type":"tool_use","id":"toolu_01QW7P1KGAxpRQXq6Yr55Lac","name":"write","input":{"ir":"copula(past,pos,np(sentence,sg,def,[]),part(one,np_pp(np(transportation,sg,mass,[]),pp(for,np(life,sg,mass,[])))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01XuTr6aRhrLDAApcVnrBNMs","name":"write","input":{"ir":"clause(go,present,pos,np(fish,sg,mass,[]),none,[adv(usually),pp(with,np(wine,sg,mass,[white]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

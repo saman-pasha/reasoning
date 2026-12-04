@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe predicate needs np directly."},{"type":"tool_use","id":"toolu_018FHQiUzj8fddsgPpS86pq8","name":"write","input":{"ir":"copula(present,pos,pron(3,pl,A),np(folk,pl,indef,[country]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

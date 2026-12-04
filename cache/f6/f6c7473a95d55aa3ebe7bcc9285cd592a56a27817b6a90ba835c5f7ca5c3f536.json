@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: gerund phrase with inf complement."},{"type":"tool_use","id":"toolu_019vU48GBnCfTg7VXYShH7TW","name":"write","input":{"ir":"phrase(ger(hope,inf(strike_it_rich,none),[adv(ever)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

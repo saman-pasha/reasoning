@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"\"where\" isn't a logic word; content words home, heart kept."},{"type":"tool_use","id":"toolu_017KzsF1PijN67nUvpXBNTn1","name":"answer","input":{"ir":"","rewrite":"The heart is at home.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

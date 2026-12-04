@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_015ydARMnxQGhqbfb7fNvf9p","name":"write","input":{"ir":"copula(present,pos,np_pp(np(consciousness,sg,mass,[]),pp(during,np(wakefulness,sg,mass,[]))),adj([well_ordered,familiar]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

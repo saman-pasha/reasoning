@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Now try with adjs subject."},{"type":"tool_use","id":"toolu_012e3JUiDUSzKUX4VYqDB8LN","name":"write","input":{"ir":"copula(present,pos,adjs([southern],name('Tunisia')),adv(mostly,np(desert,sg,mass,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

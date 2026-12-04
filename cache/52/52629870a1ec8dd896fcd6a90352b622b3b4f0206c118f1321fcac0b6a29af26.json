@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR: phrase(not(np(much...)))? \"much\" as determiner needs a noun. Maybe phrase(adj([adv(not,much)]))."},{"type":"tool_use","id":"toolu_01YENiyfAaTaBxVdSWgv6218","name":"write","input":{"ir":"phrase(adj([adv(not,much)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

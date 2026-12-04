@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01T849nNWGeTaDW55wdgXcoq","name":"write","input":{"ir":"clause(use,pass(present),pos,name('The Uzi'),none,[pp(throughout,np(world,sg,def,[])),pp(as,np(firearm,sg,indef,[n(police),special,n(force)]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

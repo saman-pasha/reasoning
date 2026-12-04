@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_018CHEdM4fPw9gmPe5zdWEEm","name":"answer","input":{"ir":"","rewrite":"The body is spindle-shaped. The body is compressed only slightly and laterally.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

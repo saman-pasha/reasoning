@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR with sub(as_if, ...)."},{"type":"tool_use","id":"toolu_01UVgaAgzHF5V5vWWbwKZVXf","name":"write","input":{"ir":"sub(as_if,none,clause(guide,past,pos,np(fortune,sg,mass,[]),of(pron(3,sg,m),np(hand,sg,def,[]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

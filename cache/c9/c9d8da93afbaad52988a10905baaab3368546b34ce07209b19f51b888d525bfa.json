@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_013easANXyFMLULfYGXoy8iY","name":"write","input":{"ir":"clause(eat,pass(present),pos,np(fish,pl,most,[]),oc(adj([raw])),[pp(in,name('Japan'))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01JEjzy3masW7z4K37MkEa4g","name":"read","input":{"sentence":"He quit cold."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01NwwKUsr63E2qotCo6Jj4cU","name":"read","input":{"sentence":"It was cold turkey."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

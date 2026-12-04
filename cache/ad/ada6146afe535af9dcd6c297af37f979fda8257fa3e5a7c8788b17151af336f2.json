@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR: phrase(of(adjs([young],name('Mozart')),np(talent,pl,def,[prodigious])))"},{"type":"tool_use","id":"toolu_01KE9WUUd6PhTfeVYrSR1Eht","name":"write","input":{"ir":"phrase(of(adjs([young],name('Mozart')),np(talent,pl,def,[prodigious])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

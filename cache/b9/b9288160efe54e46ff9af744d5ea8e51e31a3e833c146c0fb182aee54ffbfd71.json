@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01ABLb2srpnEgVaww2sgK5K8","name":"read","input":{"sentence":"They come near."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

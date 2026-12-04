@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01N7GvUDgu164sn5f6RrkT4Z","name":"read","input":{"sentence":"When and where is a silk hat de rigueur?"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

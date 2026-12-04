@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_018eZc9HpnJyYbcTmmPrwsNA","name":"write","input":{"ir":"copula(present,pos,name('Shigella'),part(one,np_pp(np(substance,pl,def,[adv(most,toxic)]),pp(to,np(man,sg,mass,[known])))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

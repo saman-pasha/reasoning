@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR directly."},{"type":"tool_use","id":"toolu_01Bq9msN9JjahMr328mJfaYL","name":"write","input":{"ir":"copula(present,pos,np(body,sg,def,[]),adj([spindle_shaped,adv(only,adv(slightly,adv(laterally,compressed)))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

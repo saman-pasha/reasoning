@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01RMeYFLduKhggP8uzhmPPsb","name":"write","input":{"ir":"clause(prepare,present,pos,name('CPAs'),of(np(tax,sg,mass,[]),np(return,pl,indef,[])),[adv(also),pp(for,np(individual,pl,indef,[])),pp(for,np(corporation,pl,indef,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

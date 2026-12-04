@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a rewrite."},{"type":"tool_use","id":"toolu_01YSWZ9PrpF9tjXnrmGJqQiV","name":"read","input":{"sentence":"The material was deposited glacially."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

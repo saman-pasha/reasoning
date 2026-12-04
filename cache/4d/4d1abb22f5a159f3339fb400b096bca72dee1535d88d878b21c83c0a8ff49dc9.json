@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01UaASoixLDtUak27MvzAR7J","name":"write","input":{"ir":"copula(imperative,pos,pron(2,sg,A),adj([ap(sure,that(copula(present,pos,np(meat,sg,def,[]),adj([adv(well,cooked)])))),pp(in_order_to,inf(avoid,np(poisoning,sg,mass,[food])))]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

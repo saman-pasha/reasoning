@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_015GDhRmGP73FEmFFa6MEkkC","name":"write","input":{"ir":"clause(know,present,pos,qp(no,person),q(copula(present,pos,np(economy,sg,def,[black]),adj([adv(how,large)]))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

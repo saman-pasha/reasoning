@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01FaVJ1VQMt4KVZFHtjaY3Ly","name":"read","input":{"sentence":"Pour the sauce over the roast."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

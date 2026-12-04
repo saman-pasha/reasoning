@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_013Ph6Ck1hrHvthoWkU3UnNV","name":"answer","input":{"ir":"copula(past,pos,of(pron(1,sg,A),np(horse,sg,def,[])),adj([ap(behind,pp(at,np_pp(np(finish,sg,def,[]),pp(by,np(length,pl,indef,[several])))))]))","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

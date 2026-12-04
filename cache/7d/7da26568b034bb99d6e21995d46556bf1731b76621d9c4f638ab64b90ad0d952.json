@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try oc with adj."},{"type":"tool_use","id":"toolu_012SwyUc8iii8q7z2pR52a3s","name":"write","input":{"ir":"clause(play,imperative,pos,pron(2,sg,A),oc(pron(3,sg,n),adj([cool])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Apfx7EvvQGAWxP4BYMP7e7","name":"read","input":{"sentence":"He said bull."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01McdY7Zr98g3Bf5Pjp7SFgJ","name":"read","input":{"sentence":"It was bull."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

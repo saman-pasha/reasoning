@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0143aNhPeSGNX9VCQRRavUKS","name":"write","input":{"ir":"dash(clause(fight_on,past,pos,pron(3,sg,m),none),phrase(adj([but([broken_bladed,unbowed])])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

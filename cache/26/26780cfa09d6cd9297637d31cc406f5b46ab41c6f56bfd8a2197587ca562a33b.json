@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR."},{"type":"tool_use","id":"toolu_015BgzTvzx7U76uEj3L3DgnG","name":"write","input":{"ir":"lead(and,dep(copula(present,neg,qp(that,thing),adj([all])),phrase(not(pp(by,np(sight,sg,indef,[long]))))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

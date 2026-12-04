@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01Xow4iYhEni9pwxPEThuvvs","name":"write","input":{"ir":"copula(present,pos,np(line,sg,def,[n(firing)]),pp(where,cl(copula(present,pos,np(action,sg,def,[]),adj([there])))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

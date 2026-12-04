@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe inf object issue; try plain."},{"type":"tool_use","id":"toolu_01PUrntSeEQx1e8BQgbzg2Ad","name":"write","input":{"ir":"clause(have,present,neg,pron(2,sg,A),np_pp(np(stuff,sg,def,[]),inf(be,np(marine,sg,indef,[]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: copula with pp."},{"type":"tool_use","id":"toolu_01YSqA8fLHsfjVpkKUuDKUmR","name":"write","input":{"ir":"copula(present,pos,pron(1,pl,A),adj([adv(safely,out_of_there)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

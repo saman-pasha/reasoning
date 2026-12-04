@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: phrase of pp with \"but not beyond\"... Maybe lead/2? Try writing."},{"type":"tool_use","id":"toolu_01TZs94VbAJvdQmi1vfNENav","name":"write","input":{"ir":"dep(phrase(pp(to,np(grade,sg,def,[eighth]))),phrase(not(adj([beyond]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

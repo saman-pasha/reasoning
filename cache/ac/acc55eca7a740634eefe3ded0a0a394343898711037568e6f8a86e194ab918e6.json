@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01SGTpBiqGSCkkqEeaPKsETM","name":"write","input":{"ir":"phrase(np(material,sg,mass,[adv(glacially,deposited)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

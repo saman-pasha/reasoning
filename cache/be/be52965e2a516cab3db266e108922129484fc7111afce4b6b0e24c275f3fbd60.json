@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01JXFbPdLg8aWPH6wekCZ7Cc","name":"write","input":{"ir":"clause(look,past,pos,pron(3,sg,n),none,[pp(like,rel(np(thing,sg,no,[]),clause(see,pluperfect,pos,pron(1,sg,A),gap,[adv(ever),adv(before)])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

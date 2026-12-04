@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Words: largest, drug, bust, yet → 3/4 = 75% < 80%. Try rewrite."},{"type":"tool_use","id":"toolu_01BJTymKw77M61NakUCL6Zjp","name":"read","input":{"sentence":"It is the largest drug bust yet."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

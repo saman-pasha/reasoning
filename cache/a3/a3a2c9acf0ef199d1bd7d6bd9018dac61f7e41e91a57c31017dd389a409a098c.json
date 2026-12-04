@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01UJXweiGckMd65rZhtAgC8u","name":"read","input":{"sentence":"The fiercest foes."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_011mJKQ1oJxWDjEwHKvgs75n","name":"read","input":{"sentence":"The most treacherous foes."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

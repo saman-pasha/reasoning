@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an exist IR."},{"type":"tool_use","id":"toolu_01SrEepZ3f9BPwQwt9VZPE4u","name":"write","input":{"ir":"exist(past,pos,np_pp(np(room,sg,mass,[n(standing)]),pp(for,np(people,pl,indef,[thousands,more]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

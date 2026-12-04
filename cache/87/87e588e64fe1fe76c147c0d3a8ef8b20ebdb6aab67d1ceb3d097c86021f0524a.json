@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01TJKdrApXRRiHZ6j4ca8Eny","name":"write","input":{"ir":"copula(present,pos,np(notice,sg,indef,[red]),np_pp(np(instrument,sg,def,[close]),pp(to,np(warrant,sg,indef,[international,n(arrest)]))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

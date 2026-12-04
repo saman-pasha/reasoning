@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_014wzKzSdHast8cZiSWvJiMm","name":"answer","input":{"ir":"","rewrite":"Have a party. Throw a party. Or make a party.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

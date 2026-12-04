@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01Lfs5p1AdzWyD4kazUo4ZHv","name":"write","input":{"ir":"clause(offer,past,pos,pron(3,sg,m),of(np(two_to_one,sg,mass,[]),np(odds,pl,indef,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

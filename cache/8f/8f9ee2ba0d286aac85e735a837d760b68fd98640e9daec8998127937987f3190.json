@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011F47qnNizNppWqLvtjpYKf","name":"answer","input":{"ir":"clause(have,present,neg,pron(2,sg,A),np_pp(np(stuff,sg,def,[]),inf(be,of(name('the United States'),np(marine,sg,indef,[])))))","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

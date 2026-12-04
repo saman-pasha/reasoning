@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Example of wh used clause/6."},{"type":"tool_use","id":"toolu_01JRY23MQutSTrHe6JJSgafJ","name":"write","input":{"ir":"clause(say,imperative,pos,pron(2,sg,A),q(clause(come,present,pos,wh(what),none,[adv(uppermost)])),[])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

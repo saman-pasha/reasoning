@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01PzT1AFGuEF3ZNYHwSPAZ4Q","name":"answer","input":{"ir":"","rewrite":"There is smoke. A fire must be somewhere.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

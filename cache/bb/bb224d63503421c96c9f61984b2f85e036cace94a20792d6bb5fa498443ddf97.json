@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR: passive with oc."},{"type":"tool_use","id":"toolu_01F6v2eP59SQLUuRPjjsFhiw","name":"write","input":{"ir":"clause(call,pass(past),pos,np(brother,pl,def,[]),oc(name('Felix and Max')),[adv(respectively)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

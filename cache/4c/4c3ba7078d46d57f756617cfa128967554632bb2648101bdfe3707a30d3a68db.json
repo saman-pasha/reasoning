@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe romanized needs a row as adjective."},{"type":"tool_use","id":"toolu_01VP9SVAbahiL95bgkRWRjpg","name":"rows","input":{"rows":[{"kind":"adjective","word":"romanized"}]},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01BFf7yvFWPSDFp56LBhwgiQ","name":"write","input":{"ir":"clause(have,past,pos,np(russian,pl,def,[]),inf(pull_off,name('a Dunkirk')),[inf(get_out_of,none,[adv(there)])])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

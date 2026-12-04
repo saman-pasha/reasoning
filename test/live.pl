@@ -22,7 +22,7 @@ main :-
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
     second_round, context, bad_reply, kinds, explanation, translator, tagger, restate,
-    typology_live, typology_other, rows_kept, typology_tools, api_cache, forget,
+    typology_live, typology_other, rows_kept, typology_tools, api_cache, tools_cache, forget,
     checks_done.
 
 %% the model's sections run with the grammar alone in front of it; the
@@ -414,14 +414,31 @@ typology_live :-
     check('the row saved, and none for a word a table has', Rows, [ty_noun_in(english, quokka, none, animate, quokka, regular)]),
     findall(F2, reason_live_asked(english, S2, live(F2, _, _, _)), Fs2),
     check('the IR is the grammar\'s, with the row', Fs2, [rows]),
+    %% 1.183.0: THE PATH IS THE TEXT, THE IR, THE COCOLOG. A sentence the
+    %% grammar reads is not sent, and where level 2 has no form for its IR
+    %% it has no Cocolog; a Cocolog the model wrote is a reference only.
     S3 = 'Force equals mass times acceleration.',
     assertz(reason_live_stub('Force equals', typology,
         '{"sentences": [{"n": 1, "rows": [], "ir": "", "cocolog": "equal(force, mass_times_acceleration)."}]}')),
+    calls(C30),
     ( logic_read(english, S3, U3), cocolog_write(U3, K3) -> true ; K3 = none ),
-    check('where level 2 has no form for the grammar\'s IR, the model\'s Cocolog, which keeps the sentence\'s words and says back as a sentence',
-          K3, 'equal(force, mass_times_acceleration).\n'),
+    calls(C31),
+    check('where level 2 has no form for the grammar\'s IR, there is no Cocolog, and the model is not asked',
+          K3-C31, none-C30),
     findall(W3, reason_live_asked(english, S3, W3), Ws3),
-    check('saved with its source and its text', Ws3, [live(grammar, model, 'Force that equals mass times acceleration.', 'Force is Mass Times Acceleration\'s equal.')]),
+    check('and nothing is saved', Ws3, []),
+    S6 = 'Mum\'s the word.',
+    assertz(reason_live_stub('Mum\'s the', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "", "cocolog": "word(mum)."}]}')),
+    ( typology_read(english, S6, _) -> true ; true ),
+    findall(W6, reason_live_asked(english, S6, W6), Ws6),
+    check('a sentence with no IR whose Cocolog the model wrote has no Cocolog', Ws6, [live(none, none, '', '')]),
+    yes_no(logic_read(english, S6, _), R61),
+    check('logic_read/3 gives none for it', R61, no),
+    ( logic_reference(english, S6, U62), cocolog_write(U62, K62) -> true ; K62 = none ),
+    check('the model\'s Cocolog is kept once, a reference: what level 2 should make of it', K62, 'word(mum).\n'),
+    findall(X63, reason_live_code(english, S6, X63), Xs63),
+    check('once', Xs63, ['word(mum).']),
     S5 = 'The judges all wigged and robed.',
     assertz(reason_live_stub('leaves out: robed', typology,
         '{"sentences": [{"n": 1, "rows": [], "ir": "", "cocolog": "", "rewrite": "The judges were wigged and robed."}]}')),
@@ -447,8 +464,8 @@ typology_live :-
     retractall(reason_live_stub(_, _, _)),
     yes_no(typology_read(english, S1, _), R5),
     check('static mode reads the saved IR', R5, yes),
-    yes_no(( logic_read(english, S3, _) ), R6),
-    check('and the saved Cocolog', R6, yes),
+    yes_no(( logic_read(english, S6, _) ), R6),
+    check('and no Cocolog of the model\'s', R6, no),
     with_local_clauses(( ty_unexpand(english), forall(reason_live_row(english, Rw), ignore(retract(Rw))) )),
     typology_load(english),
     yes_no(typology_read(english, S2, _), R7),
@@ -628,6 +645,46 @@ api_cache_served :-
     unsetenv('REASON_API_CACHE'),
     nb_setval('$reason_live_rest', 0),
     fresh.
+
+%% 1.183.0: tools/logic/live.pl's cache= files a log's tool turns under
+%% the requests that asked them. A conversation the stub answers writes the
+%% log; the filed turns then answer the same conversation with no call (the
+%% URL answers nothing, so a turn the files miss would end it).
+tools_cache :-
+    section('a log\'s tool turns filed in the cache'),
+    fresh,
+    typology_load(english),
+    scratch(Dir),
+    atomic_list_concat([Dir, '/run.log'], Log),
+    setenv('REASON_API_CACHE', Dir),
+    setenv('REASON_LIVE_LOG', Log),
+    setenv('REASON_LIVE_URL', 'http://127.0.0.1:9/v1/messages'),
+    setenv('REASON_LIVE_MODEL', m),
+    setenv('REASON_LIVE_KEY', k),
+    S = 'The judges all wigged and robed.',
+    reason_set_mode(live),
+    assertz(reason_live_tools_stub('The judges all', 1, '[{"type":"tool_use","id":"t1","name":"read","input":{"sentence":"The judges were wigged and robed."}}]')),
+    assertz(reason_live_tools_stub('The judges all', 2, '[{"type":"tool_use","id":"t2","name":"answer","input":{"ir":"","rewrite":"The judges were wigged. The judges were robed.","cocolog":""}}]')),
+    reason_live_typology_tools(english, S, O1),
+    retractall(reason_live_tools_stub(_, _, _)),
+    reason_live_forget,
+    unsetenv('REASON_LIVE_LOG'),
+    cocolog(C),
+    sh_join([C, ' -s tools/logic/live.pl -- cache=', Log, ' 2>/dev/null | tail -1'], Cmd),
+    shell(Cmd, Out2, _),
+    check('the two turns of the log are filed', Out2, 'turns 2: filed 2, there already 0, passed by 0'),
+    reason_live_stats_reset,
+    reason_live_typology_tools(english, S, O3),
+    check('the same conversation again, from the files', O3, O1),
+    reason_live_stats(St), memberchk(cache_hits-H3, St), memberchk(calls-K3, St), memberchk(prompt_tokens-P3, St),
+    check('two hits, two calls answered, no tokens', H3-K3-P3, 2-2-0),
+    shell(Cmd, Out4, _),
+    check('filed again, both are there already', Out4, 'turns 2: filed 0, there already 2, passed by 0'),
+    forall(member(V, ['REASON_API_CACHE', 'REASON_LIVE_URL', 'REASON_LIVE_MODEL', 'REASON_LIVE_KEY']), unsetenv(V)),
+    nb_setval('$reason_live_rest', 0),
+    reason_set_mode(static),
+    reason_live_forget,
+    typology_load(english).
 
 %% ---- forgetting --------------------------------------------------------------------
 

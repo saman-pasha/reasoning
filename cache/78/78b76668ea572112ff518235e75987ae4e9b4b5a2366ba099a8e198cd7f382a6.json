@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_017GPF5j79TzZjBpRnQBgSpD","name":"read","input":{"sentence":"You will work hard."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

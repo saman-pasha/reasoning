@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe refer requires to-pp as object."},{"type":"tool_use","id":"toolu_01SkPBUQy9mtG1wt5EuwfvBa","name":"write","input":{"ir":"clause(refer,imperative,pos,pron(2,sg,A),pp(to,np(text,sg,def,[above])),[pp(for,np(instruction,pl,indef,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

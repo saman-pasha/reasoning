@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try phrase(adj([adv(quite,soon)])) or adv."},{"type":"tool_use","id":"toolu_01TFeY9afDqrmDtopaRdMhcf","name":"write","input":{"ir":"phrase(adj([adv(quite,soon)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR directly."},{"type":"tool_use","id":"toolu_019k9QZJdkdNS23hidy9vNyZ","name":"write","input":{"ir":"phrase(of(np(and([np(gangster,pl,indef,[]),np(terrorist,pl,indef,[])]),pl,indef,[]),np(brew,sg,indef,[n(witch)])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

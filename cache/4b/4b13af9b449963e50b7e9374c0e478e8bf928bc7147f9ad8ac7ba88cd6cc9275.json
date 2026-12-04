@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01A8kfygG37iKWPEXMr9qFZg","name":"read","input":{"sentence":"His name is really George Washington."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

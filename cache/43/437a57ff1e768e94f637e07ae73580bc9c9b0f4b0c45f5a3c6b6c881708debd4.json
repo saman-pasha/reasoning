@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a relative clause."},{"type":"tool_use","id":"toolu_01BBMgHqL7GwcSvAx2yT6QtJ","name":"write","input":{"ir":"phrase(of(rel(np(immigrant,pl,indef,[]),clause(arrive,past,pos,gap,none,[adv(newly)])),np(processing,sg,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

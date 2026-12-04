@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_018BdnE5zJccp9Hntaspf6Vn","name":"answer","input":{"ir":"clause(march_on,prog(past),pos,of(name('Jesus'),np(cross,sg,def,[])),none,[pp(before,pron(1,pl,A))])","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

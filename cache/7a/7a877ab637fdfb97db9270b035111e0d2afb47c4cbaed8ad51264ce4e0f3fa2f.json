@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01KrynDgPewP8KZfwdN5eTay","name":"write","input":{"ir":"dash(copula(present,pos,pron(3,sg,m),pp(now,of(pron(1,sg,A),np(friend,sg,def,[sworn])))),phrase(np(enemy,sg,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

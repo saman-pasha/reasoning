@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01SYax7ehkSkhgohRDVaEmMt","name":"read","input":{"sentence":"It is dead certain."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01F4weAbDmGXDh5Cb1Zayxws","name":"read","input":{"sentence":"You can be dead certain."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

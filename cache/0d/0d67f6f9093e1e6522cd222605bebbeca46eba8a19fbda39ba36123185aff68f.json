@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0171GmM3ksUDyzGBo2fUKu31","name":"read","input":{"sentence":"A skeleton must be somewhere in the closet of that family."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

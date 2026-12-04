@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: phrase(adj([ap(loyal,pp(unto,even(np(death,sg,mass,[]))))]))."},{"type":"tool_use","id":"toolu_01V9rLiHQTVs7EZNd5faTQU5","name":"write","input":{"ir":"phrase(adj([ap(loyal,pp(unto,even(np(death,sg,mass,[]))))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

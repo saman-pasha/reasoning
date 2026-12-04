@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_013r1deoZsQHNcNnsx2FmnHk","name":"write","input":{"ir":"phrase(adj([but([adv(a_little_less,posh),adv(every_bit_as,ap(stylish,pp(as,name('Lord Peter Wimsey'))))])]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

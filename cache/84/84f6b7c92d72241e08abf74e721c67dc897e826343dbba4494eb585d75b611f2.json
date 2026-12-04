@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01CZJaKHmCN39tgVRzLZE542","name":"read","input":{"sentence":"You would go to the back of beyond."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

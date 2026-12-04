@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01HjQfb4PpGrZxPYJRgME2G2","name":"read","input":{"sentence":"She worked hard."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01Eif8vfFsqo52TitJ3WDsQQ","name":"read","input":{"sentence":"She did it."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

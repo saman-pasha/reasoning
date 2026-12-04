@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try copula with name complement."},{"type":"tool_use","id":"toolu_01RhxDEFTp1BPJFfvigLHC4q","name":"write","input":{"ir":"copula(present,pos,of(pron(3,sg,m),np(name,sg,def,[])),name('George Washington'))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

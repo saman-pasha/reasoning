@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01SP7L2eTgpz668jVhU4YR84","name":"rows","input":{"rows":[{"kind":"noun","word":"eBay","plural":"eBays","animacy":"inanimate"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01UGdE5bKDNFW41tmXANnBrf","name":"write","input":{"ir":"sub(if,clause(have,future,pos,np(merry-go-round,sg,def,[whole,legislative]),inf(start_over,none)),clause(lose,present,pos,pron(1,pl,A),np(election,sg,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

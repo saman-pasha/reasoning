@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0166Ghs6uHMFpdauciK9vFbG","name":"write","input":{"ir":"copula(past,pos,of(np(table,sg,def,[]),np(pleasure,pl,def,[])),adj([adv(never,ap(of_much_consequence,pp(to,np(one,sg,indef,[adv(naturally,abstemious)])))) ]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

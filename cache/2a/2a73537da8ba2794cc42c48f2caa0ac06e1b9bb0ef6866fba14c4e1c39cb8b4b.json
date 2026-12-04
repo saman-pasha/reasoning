@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01TURKH1zpLq37duEuUbvRkZ","name":"answer","input":{"ir":"","rewrite":"Ride tandem on a bicycle. The bicycle was built for two people.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

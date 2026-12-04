@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01RYRsbPi8r2mjs4yDZnEa7Z","name":"write","input":{"ir":"dep(exist(past,pos,np(lily,pl,indef,[and([n(turk_s_head)])])),phrase(np(island,pl,indef,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

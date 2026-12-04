@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a copula IR."},{"type":"tool_use","id":"toolu_01D4Z1sABCoVDHrCQXUhqMyc","name":"write","input":{"ir":"copula(past,pos,pron(1,sg,A),pp(on,np(hook,sg,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

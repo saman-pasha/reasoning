@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01EQRZPjAVg312RoiAqZt3dT","name":"answer","input":{"ir":"exist(past,pos,np_pp(np(room,sg,mass,[standing]),pp(for,np(person,pl,more,[n(thousand)]))))","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

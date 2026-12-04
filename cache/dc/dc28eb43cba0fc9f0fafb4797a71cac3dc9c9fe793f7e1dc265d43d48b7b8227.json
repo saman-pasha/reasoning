@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01CLUWpMouKpD7WVQ7xe3Fno","name":"answer","input":{"ir":"","rewrite":"Accept your wakefulness. Sleep comes in its own contrary way. Sleep is more likely.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

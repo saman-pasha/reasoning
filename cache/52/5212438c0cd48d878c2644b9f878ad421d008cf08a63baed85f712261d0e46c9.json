@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01L8No7qWWkb1v1A6i2jBoQM","name":"write","input":{"ir":"phrase(adj([mad]))"},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01L6BvK63xNFkpyE5VoNjDq3","name":"write","input":{"ir":"phrase(adj([adv(boilingly,mad)]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

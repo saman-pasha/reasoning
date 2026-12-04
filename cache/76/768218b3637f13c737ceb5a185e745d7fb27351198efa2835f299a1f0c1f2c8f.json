@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011M2HHDuUDGvuZHMzue8JMT","name":"read","input":{"sentence":"An automaton would not have noticed."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

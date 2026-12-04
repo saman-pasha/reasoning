@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01V6rwJHoT9h6tb9mkLkRxaC","name":"write","input":{"ir":"clause(think,present,pos,pron(1,sg,A),that(copula(present,pos,pron(2,sg,B),adj([crazy]))),[adv(all_joking_aside)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

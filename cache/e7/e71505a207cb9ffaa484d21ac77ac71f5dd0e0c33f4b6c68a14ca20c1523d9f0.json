@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR: clause(take_for_granted,imperative,pos,pron(2,sg,A),none)."},{"type":"tool_use","id":"toolu_01FPq1QbFeHWaG9rBVqziegW","name":"write","input":{"ir":"clause(take_for_granted,imperative,pos,pron(2,sg,A),none)"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

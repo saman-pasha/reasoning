@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: copula with gerund subject."},{"type":"tool_use","id":"toolu_01HPFtH22ggd8XtuvUYVij5a","name":"write","input":{"ir":"copula(present,pos,ger(ski,none,[]),np_pp(np(stuff,sg,mass,[hot]),pp(in,name('New Hampshire'))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

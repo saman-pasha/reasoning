@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0167AFaJfwsUTtdfkh6pYHg5","name":"answer","input":{"ir":"","rewrite":"There is no more work on the land.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

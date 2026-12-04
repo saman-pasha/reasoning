@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try adv(off_guard)."},{"type":"tool_use","id":"toolu_01TpXcrqjJGP2Z8tRLtuGbBQ","name":"write","input":{"ir":"clause(catch,past,pos,of(np(fist,pl,indef,[]),np(hammer,sg,def,[sudden])),pron(3,sg,m),[adv(off_guard)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

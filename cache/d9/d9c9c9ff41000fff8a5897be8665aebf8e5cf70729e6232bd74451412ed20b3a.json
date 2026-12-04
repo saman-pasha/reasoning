@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_017G6KwEr9dx6u4vyoiAvDN7","name":"answer","input":{"ir":"clause(work_up,past,pos,pron(3,sg,zero),of(pron(3,pl,A),np(way,sg,def,[arduous])),[pp(through,np(valley,sg,def,[mining]))])","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

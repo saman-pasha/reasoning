@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try off_year as noun or adj off via adj list."},{"type":"tool_use","id":"toolu_011Q127szobdpwYiSGY3pAf6","name":"write","input":{"ir":"phrase(np_pp(np(off_year,sg,indef,[]),pp(for,np(tennis,sg,mass,[]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

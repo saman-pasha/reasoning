@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"\"next\" is lost; try adding it."},{"type":"tool_use","id":"toolu_01Fj2Gka9Ja7WepbZ9cHA1MW","name":"read","input":{"sentence":"The common people preserve its customs for the next generation."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

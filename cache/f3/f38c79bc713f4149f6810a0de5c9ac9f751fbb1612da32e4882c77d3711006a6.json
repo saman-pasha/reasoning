@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01QEMdQdJZgLv9da7ugraaDM","name":"write","input":{"ir":"copula(present,pos,wh(what),of(of(pron(1,pl,A),np_pp(np(sensation,pl,def,[]),pp(of,np(sound,sg,mass,[or([smell,taste])])))),np(origin,sg,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

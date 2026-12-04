@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR: phrase(adj([adv(boiling,mad)]))."},{"type":"tool_use","id":"toolu_017dGmTU2DJQ9dbrJwr33CsW","name":"write","input":{"ir":"phrase(adj([adv(boiling,mad)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

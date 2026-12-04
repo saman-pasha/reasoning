@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try adj in pp."},{"type":"tool_use","id":"toolu_01CVztsQcZRvE6ZMAeBeTJHc","name":"write","input":{"ir":"clause(vary,past,pos,np(performance,pl,indef,[]),none,[pp(from,adj([acceptable])),pp(to,adj([excellent]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

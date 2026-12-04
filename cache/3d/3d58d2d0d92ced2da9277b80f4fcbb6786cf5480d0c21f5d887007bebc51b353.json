@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01PXN7x84uPKmVLUK5EmRj8L","name":"answer","input":{"ir":"","rewrite":"A supersonic bomber flies very fast. It must release its bombs while the target is still over the horizon.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

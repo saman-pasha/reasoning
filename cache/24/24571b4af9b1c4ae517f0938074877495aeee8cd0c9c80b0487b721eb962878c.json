@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Ra3Cr8rcCWCZ8S3s3SsuAL","name":"read","input":{"sentence":"My sworn friend."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01HhnXbyanL4A3mUoXoE85QU","name":"read","input":{"sentence":"Then he became my enemy."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

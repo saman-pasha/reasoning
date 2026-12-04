@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Need \"more likely\". Try IR."},{"type":"tool_use","id":"toolu_01GtURRPG1GVsV8pec2jG6x9","name":"write","input":{"ir":"copula(present,pos,np(sleep,sg,mass,[]),adj([ap(adv(more,likely),inf(come,none))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

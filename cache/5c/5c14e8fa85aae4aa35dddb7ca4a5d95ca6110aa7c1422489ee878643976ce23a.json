@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01HYoRKnfznBJNTAzN4UrRX8","name":"write","input":{"ir":"clause(use,pass(present),pos,np(loading,sg,mass,[n(carbo)]),none,[pp(by,np(athlete,pl,indef,[n(endurance)])),adv(just),pp(before,ger(compete,none,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

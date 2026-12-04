@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe soul as name."},{"type":"tool_use","id":"toolu_01GuKZVGEquDS56628ESnwgo","name":"write","input":{"ir":"copula(past,pos,name('Soul'),adj([ap(adv(politically,significant),pp(during,np(movement,sg,def,[name('Civil Rights')])))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

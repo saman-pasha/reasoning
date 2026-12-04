@@ -597,17 +597,33 @@ ep_forward(Body0, Alias, Status, Resp) :-
     ->  ep_anthropic_body(Body4, AnthropicBody),
         json_codes(AnthropicBody, AnthropicCodes),
         format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
-        curl_post(Url, 'application/json', AnthropicCodes,
-                  [ header(KeyHeader),
-                    header('anthropic-version: 2023-06-01'),
-                    timeout(Timeout), max_size(16777216) ],
-                  Status0, AnthropicResp),
+        ep_backend_post(Url, AnthropicCodes,
+                        [ header(KeyHeader),
+                          header('anthropic-version: 2023-06-01'),
+                          timeout(Timeout), max_size(16777216) ],
+                        Status0, AnthropicResp),
         ep_anthropic_reply(Status0, AnthropicResp, Status, Resp)
     ;   json_codes(Body4, Codes),
         format(atom(Auth), 'Authorization: Bearer ~w', [Key]),
-        curl_post(Url, 'application/json', Codes,
-                  [header(Auth), timeout(Timeout), max_size(16777216)],
-                  Status, Resp)
+        ep_backend_post(Url, Codes,
+                        [header(Auth), timeout(Timeout), max_size(16777216)],
+                        Status, Resp)
+    ).
+
+%% THE CHAT ROUTE'S REPLIES ARE KEPT ONLY WHERE A USER SAYS SO (since
+%% 1.183.0): CODING_ENDPOINT_CACHE=on answers a request asked before from
+%% the file library(reasoning/reason) keeps its reply in, as the IR check
+%% does (ep_ir_wire/5), and keeps each reply of status 2xx. Off by default:
+%% an agent's turn and a benchmark's trial are each a new sample, and with
+%% it on a trial run again is the first one's replay, the usage the first
+%% call's ('$ep_ir_kept' says a reply came from a file).
+ep_backend_post(Url, Codes, Opts, Status, Resp) :-
+    (   ep_env('CODING_ENDPOINT_CACHE', off, On0),
+        downcase_atom(On0, On),
+        memberchk(On, [on, true, yes, '1'])
+    ->  ep_ir_wire(Url, Codes, Opts, Status, Resp)
+    ;   nb_setval('$ep_ir_kept', no),
+        curl_post(Url, 'application/json', Codes, Opts, Status, Resp)
     ).
 
 %% ---- the Anthropic backend --------------------------------------------

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Coop_up likely unknown as verb. Add row."},{"type":"tool_use","id":"toolu_01FaJxaQp1qyKnmZuQCVQ9id","name":"rows","input":{"rows":[{"kind":"verb","base":"coop_up","past":"cooped up","participle":"cooped up"}]},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

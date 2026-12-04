@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01SZYiQtQmdbLiqgSSg8uVnS","name":"write","input":{"ir":"clause(nickel_and_dime,past,pos,pron(3,sg,f),np(house,sg,indef,[small]),[adv(together),pp(for,of(pron(3,sg,f),np(family,sg,def,[])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try meas shape as phrase."},{"type":"tool_use","id":"toolu_01VHwXLCcqRWySQuhV69Gv2J","name":"write","input":{"ir":"phrase(meas(ago,np(year,pl,two,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

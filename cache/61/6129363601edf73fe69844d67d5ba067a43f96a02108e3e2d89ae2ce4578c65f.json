@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_015zwUT2XRFgRWCvZLj2qJMc","name":"answer","input":{"ir":"","rewrite":"Some people call the mujahidin international warriors. But others just call them terrorists.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

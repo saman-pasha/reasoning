@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0121qqtMya2P2qCrv6qRzRkL","name":"write","input":{"ir":"phrase(pp(from,np(century,sg,def,[sixth])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -266,11 +266,18 @@
 %%                                     typology_read/3, then logic_from_ir/2;
 %%                                     where no reading has a form, since
 %%                                     1.174.0 logic_readings/3's second
-%%                                     pass; and where that has none,
-%%                                     since 1.180.0 the Cocolog live mode
-%%                                     saved for the text
-%%                                     (reason_live_code/3), or in live
-%%                                     mode the model's, asked once
+%%                                     pass. THE PATH IS THE TEXT, THE IR,
+%%                                     THE COCOLOG: where no IR of the
+%%                                     text has a logic form, there is
+%%                                     none (since 1.183.0; 1.180.0 to
+%%                                     1.182.0 answered with the Cocolog
+%%                                     the model wrote, saved by live mode)
+%%     logic_reference(+Lang, +Text, -Utterance)
+%%                                     the Cocolog the model wrote for the
+%%                                     text, which live mode kept as a
+%%                                     REFERENCE (reason_live_code/3):
+%%                                     what level 2 should make of it,
+%%                                     never a translation (since 1.183.0)
 %%     logic_readings(+Lang, +Text, -Utterances)
 %%                                     every distinct logic form of a text,
 %%                                     in the order read (two senses of a
@@ -296,7 +303,7 @@
 %%                                     items, else a general sentence
 %%                                     (since 1.68.0)
 
-:- module(logic, [logic_from_ir/2, logic_read/3, logic_readings/3, logic_why/2,
+:- module(logic, [logic_from_ir/2, logic_read/3, logic_reference/3, logic_readings/3, logic_why/2,
                   cocolog_write/2, cocolog_read/2, logic_translate/4, logic_write/3,
                   logic_measure/3, logic_measure_cases/2]).
 
@@ -316,24 +323,18 @@ logic_read(L, Text, U) :-
         findall(U0, ( typology_read(L, Text, IR), lg_gpp(logic_from_ir(IR, U0)) ), Us),
         Us \== []
     ->  member(U, Us)
-    ;   lg_live_code(L, Text, U)
     ).
 
-%% THE COCOLOG LIVE MODE SAVED (since 1.180.0), where no reading has a
-%% logic form: reason_live_code(Lang, Text, Cocolog), read in either mode;
-%% in live mode the model's, asked once (library(reasoning/live)'s
-%% reason_live_typology/2, which keeps a Cocolog only where cocolog_read/2
-%% reads it and logic_write/3 writes it into the language).
-lg_live_code(L, Text, U) :-
+%% THE MODEL'S COCOLOG, A REFERENCE (since 1.183.0): what live mode kept
+%% where level 2 has no logic form for the text's IR, or the text has none
+%% -- reason_live_code(Lang, Text, Cocolog), the model's Cocolog where it
+%% checks, or level 2's of the model's rewrite -- read in either mode,
+%% never asked for. It is what level 2 should make of the text, and no
+%% translation of it: logic_read/3 never answers with it (1.180.0 to
+%% 1.182.0 did, and counted it).
+logic_reference(L, Text, U) :-
     ty_live_key(Text, S),
-    (   reason_live_code(L, S, C)
-    ->  true
-    ;   rv_live([]),
-        \+ reason_live_asked(L, S, _),
-        use_module(library(reasoning/live)),
-        reason_live_typology(L, [S]),
-        reason_live_code(L, S, C)
-    ),
+    reason_live_code(L, S, C),
     cocolog_read(C, U).
 
 logic_readings(L, Text, Us) :-

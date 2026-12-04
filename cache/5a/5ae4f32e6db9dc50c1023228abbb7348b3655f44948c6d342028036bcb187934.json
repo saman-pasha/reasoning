@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01UznFtQnzQivnJR5hSbYGsC","name":"read","input":{"sentence":"He is fun around."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_019xTujD668sQ3ZUF3Kv3YGT","name":"read","input":{"sentence":"We have him around."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

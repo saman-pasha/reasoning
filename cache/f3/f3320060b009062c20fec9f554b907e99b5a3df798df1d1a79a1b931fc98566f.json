@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01BGegj3SUKF8q3LrhwZULuG","name":"answer","input":{"ir":"","rewrite":"He gave the hood a quick rubbing. He was quick to rub the hood.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

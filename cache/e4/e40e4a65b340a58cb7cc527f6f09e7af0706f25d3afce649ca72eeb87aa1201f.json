@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try adjective."},{"type":"tool_use","id":"toolu_014LpU3ZQ31mue8yyTsvf2vx","name":"write","input":{"ir":"clause(have,present,neg,pron(2,sg,A),np_pp(np(stuff,sg,def,[]),inf(be,np(marine,sg,indef,[united_states]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

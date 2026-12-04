@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01HJyD8Ws5XSCASLh9dSbt7G","name":"rows","input":{"rows":[{"kind":"adverb","word":"half-cocked"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

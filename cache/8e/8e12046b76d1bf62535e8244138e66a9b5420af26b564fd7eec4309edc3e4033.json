@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe pron one not valid. Try with pron(2,sg,B) i.e. \"your plans\"."},{"type":"tool_use","id":"toolu_01EBAtz8FJLwe7gxLJrqBRU5","name":"write","input":{"ir":"clause(firm_up,imperative,pos,pron(2,sg,A),of(pron(2,sg,B),np(plan,pl,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

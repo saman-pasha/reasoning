@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01Bv6zCXPqWvQ7Ki9Axm51hz","name":"write","input":{"ir":"clause(come,past,pos,np(goal,sg,def,[winning]),none,[pp(with,np_pp(np(minute,sg,less,[]),inf(play,none)))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

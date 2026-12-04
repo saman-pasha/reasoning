@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Wzqen9JDD6Fo6he8kKdHew","name":"answer","input":{"ir":"","rewrite":"Someone had slept in the shirt. The shirt was none the worse. The shirt looked good.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

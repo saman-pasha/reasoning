@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try imperative clause with verb wanton_away."},{"type":"tool_use","id":"toolu_01LnoPgWy3RDp9kh8b2MjAed","name":"write","input":{"ir":"clause(wanton_away,imperative,pos,pron(2,sg,A),of(pron(indef,sg,one),np(money,sg,mass,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

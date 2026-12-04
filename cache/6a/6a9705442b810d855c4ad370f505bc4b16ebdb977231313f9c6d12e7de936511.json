@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_019TcLrLdq5zewXz1hjJaUDA","name":"write","input":{"ir":"copula(past,pos,name('Soul'),adj([ap(adv(politically,significant),pp(during,np(movement,sg,def,[civil])))]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01JqhLBVKNnAfNTM4fKYkdP3","name":"answer","input":{"ir":"clause(deal,imperative,pos,pron(2,sg,A),none,[adv(equally),pp(with,np(people,pl,indef,[and([rich,poor])]))])","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

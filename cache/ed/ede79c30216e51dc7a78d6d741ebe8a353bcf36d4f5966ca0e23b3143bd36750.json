@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01YbJmLToeQk1CeexTFccuzh","name":"read","input":{"sentence":"You must work harder."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_015xwP11ENynbAPoHpdovj83","name":"read","input":{"sentence":"You will work comparably."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Ffd5jCbkBTGopAkQ9W2nmg","name":"write","input":{"ir":"clause(lick,past,pos,np(young,sg,def,[]),np(milk,sg,def,[]),[pp(from,of(of(pron(3,sg,n),np(mother,sg,def,[])),np(breast,sg,def,[])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

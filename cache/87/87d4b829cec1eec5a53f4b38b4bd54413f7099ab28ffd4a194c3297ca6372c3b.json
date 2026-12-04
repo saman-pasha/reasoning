@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01RDdF9Rb9BeJBFpMSXfMxKM","name":"write","input":{"ir":"copula(present,pos,name('the Battle of Kerbala'),np_pp(np(basis,sg,def,[]),pp(for,rel(name('the Ta\\'ziyehs'),clause(perform,pass(present),pos,gap,none,[adv(annually)])))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

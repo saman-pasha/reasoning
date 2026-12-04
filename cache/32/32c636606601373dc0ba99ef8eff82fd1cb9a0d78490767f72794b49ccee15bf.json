@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a rewrite directly."},{"type":"tool_use","id":"toolu_01H4EfDG8XKD8pT7NXcdXu8t","name":"read","input":{"sentence":"An Englishman quite simply has inwardness painlessly as a birthright."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

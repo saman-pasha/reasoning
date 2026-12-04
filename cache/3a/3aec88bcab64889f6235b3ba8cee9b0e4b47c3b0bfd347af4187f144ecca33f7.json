@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01X5uWi4Su9Px8MoQsZMsb7s","name":"write","input":{"ir":"dep(phrase(not(np(much,sg,mass,[]))),lead(but,clause(look,imperative,neg,pron(2,sg,A),np(horse,sg,indef,[n(gift)]),[pp(in,np(mouth,sg,def,[]))])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

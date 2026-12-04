@@ -5,6 +5,7 @@
 %%         ../cocolog/cocolog --embed KB -s tools/logic/live.pl -- \
 %%             [FILE] [from=I] [to=J] [batch=N] [lang=L] [price=IN/OUT] [report]
 %%             [export=OUT] [import=IN] [again=LOG,LOG...] [tools [max=N] [budget=D]]
+%%             [cache=LOG,LOG...]
 %%
 %% FILE is lexicon/prose-unread.tsv unless named (tools/logic/split.pl
 %% writes it): a sentence a line, anything after a tab passed by. Lines I
@@ -51,6 +52,21 @@
 %% set), and keeps its answer where it has more. A line a line; max=N
 %% asks the first N such lines, budget=D stops before a line once the
 %% calls have cost D dollars.
+%% cache=LOG,... (since 1.183.0) asks nothing and touches no store: each
+%% turn of the tool conversations a log holds (its `tools' rounds) is
+%% filed in the reply cache (reason_api_cache_file/3) under the request
+%% this code sends for it -- the model REASON_LIVE_MODEL names, its
+%% REASON_LIVE_MAX_TOKENS, this code's system text and tools
+%% (lv_tools_body/7), and the messages the log gives, turn by turn -- the
+%% reply its content blocks, marked `rebuilt' (a log keeps no usage). A
+%% turn whose file is there is passed by. Use it only with a log a run
+%% of the same system text and tools wrote, and with that run's model and
+%% limit: the request is the run's only then.
+%% recount (since 1.183.0), with import= or export=, asks nothing: each
+%% answer of the lines is made to say what the path gives, the text, the
+%% IR, the Cocolog -- its Cocolog level 2's from the IR the store reads
+%% the line into, or none; a Cocolog the model wrote stays a reference
+%% (reason_live_code/3, logic_reference/3), and is counted as none.
 %% lexicon/prose-live.pl is such a file: the answers of the 2 883 lines of
 %% lexicon/prose-unread.tsv, which import=lexicon/prose-live.pl puts into
 %% a store with no call.
@@ -68,12 +84,15 @@ main :-
     exclude(==(''), Lines0, Lines1),
     findall(S, ( nth1(I, Lines1, Line), I >= From, ( To == inf -> true ; I =< To ),
                  atomic_list_concat([S|_], '\t', Line) ), Ss),
-    (   lt_import_arg(Args, In)
-    ->  lt_import(In)
+    (   lt_cache_arg(Args, Logs)
+    ->  lt_cache(Args, Logs)
+    ;   lt_import_arg(Args, In)
+    ->  lt_import(In),
+        ( memberchk(recount, Args) -> lt_recount(Args, Ss) ; true )
     ;   lt_again_arg(Args, Logs)
     ->  lt_again(Args, Ss, Logs)
     ;   lt_export_arg(Args, _)
-    ->  true
+    ->  ( memberchk(recount, Args) -> lt_recount(Args, Ss) ; true )
     ;   lt_main(Args, F, Ss, B, L, PIn, POut, Mode)
     ),
     (   lt_export_arg(Args, Out) -> lt_export(Out) ; true ).
@@ -116,6 +135,111 @@ lt_main(Args, _, Ss, B, L, PIn, POut, Mode) :-
     ).
 
 lt_import_arg(Args, In) :- member(A, Args), atom_concat('import=', In, A), !.
+lt_cache_arg(Args, Logs) :- member(A, Args), atom_concat('cache=', V, A), !, atomic_list_concat(Logs, ',', V).
+
+%% recount (since 1.183.0): each answer of the lines made to say what the
+%% path gives -- the IR the store reads the line into, and the Cocolog
+%% level 2 makes from THAT IR, or none (live(F, logic|none, ...)); a
+%% Cocolog the model wrote stays a reference (reason_live_code/3), no
+%% translation. Counts the answers, the IRs, the Cocologs from the IR, and
+%% the lines logic_read/3 gives a Cocolog for.
+lt_recount(Args, Ss) :-
+    lt_args(Args, o(x, 1, inf, 10, english, 2, 10, ask), o(_, _, _, _, L, _, _, _)),
+    typology_load(L),
+    reason_set_mode(static),
+    foldl(lt_recount_one(L), Ss, c(0, 0, 0, 0, 0), c(NA, NI, NC, NR, NCh)),
+    format("recounted ~d answers: an IR ~d, a Cocolog from the IR ~d (logic_read/3 ~d); answers changed ~d~n",
+           [NA, NI, NC, NR, NCh]).
+
+%% A line's read is the library's, the grammar's reading else the saved
+%% IR; a text the grammar does not read can cost it more than live mode's
+%% 4 000 000 inferences before the saved IR answers (365 of the 2 883
+%% lines did), so a recount allows 60 000 000.
+lt_limit(G) :-
+    catch(call_with_inference_limit(once(G), 60000000, R), _, fail),
+    R \== inference_limit_exceeded.
+
+lt_recount_one(L, S, c(A0, I0, C0, R0, H0), c(A, I, C, R, H)) :-
+    (   reason_live_asked(L, S, Old), Old = live(F, _, T1, _)
+    ->  A is A0 + 1,
+        (   F \== none, lt_limit(typology_read(L, S, IR))
+        ->  I is I0 + 1, F1 = F, T11 = T1,
+            (   lv_ty_logic_any(IR, U)
+            ->  Code = logic, C is C0 + 1,
+                ( lv_ty_limit(logic_write(L, U, T2)) -> true ; T2 = '' )
+            ;   Code = none, T2 = '', C = C0
+            )
+        ;   %% no IR the library reads back: none, though an IR is saved
+            %% (reason_live_ir/3 stays, and reads again once the grammar
+            %% fails sooner or reads the line)
+            I = I0, C = C0, F1 = none, T11 = '', Code = none, T2 = ''
+        ),
+        ( lt_limit(logic_read(L, S, _)) -> R is R0 + 1 ; R = R0 ),
+        New = live(F1, Code, T11, T2),
+        (   New == Old
+        ->  H = H0
+        ;   H is H0 + 1,
+            retractall(reason_live_asked(L, S, _)),
+            assertz(reason_live_asked(L, S, New))
+        )
+    ;   A = A0, I = I0, C = C0, R = R0, H = H0
+    ).
+
+%% cache=LOG,...: each logged turn of a tool conversation filed in the
+%% reply cache under the request that asked it.
+lt_cache(Args, Logs) :-
+    lt_args(Args, o(x, 1, inf, 10, english, 2, 10, ask), o(_, _, _, _, L, _, _, _)),
+    typology_load(L),
+    lv_model(Model),
+    lv_url(anthropic, Url),
+    lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max),
+    lv_ty_system_tools(Sys),
+    lv_tools_defs(Tools),
+    findall(Turns, ( member(Log, Logs), lt_log_turns(Log, Turns) ), Tss),
+    append(Tss, Turns),
+    foldl(lt_cache_turn(c(Url, Model, Max, Sys, Tools)), Turns, s(none, [], [], 0, 0, 0), s(_, _, _, NF, NT, NB)),
+    format("turns ~d: filed ~d, there already ~d, passed by ~d~n", [NF + NT + NB, NF, NT, NB]).
+
+%% S-T-Prompt-Reply of each `tools' round of a log, in its order
+lt_log_turns(Log, Turns) :-
+    read_file_to_codes(Log, Cs), atom_codes(T, Cs),
+    atomic_list_concat([_|Rounds], '== round tools ', T),
+    findall(S-N-P-R, ( member(Rd, Rounds),
+                       atomic_list_concat([Head, Rest0], '\n-- prompt\n', Rd),
+                       atomic_list_concat(Parts, ' turn ', Head), append(SParts, [NT], Parts),
+                       atomic_list_concat(SParts, ' turn ', S), atom_number(NT, N),
+                       atomic_list_concat([P, R0|_], '\n-- reply\n', Rest0),
+                       atomic_list_concat([R|_], '\n\n', R0) ), Turns).
+
+%% s(Sentence, Messages, Blocks, Filed, There, Passed): the conversation so
+%% far -- the messages the last turn sent and the blocks it got back
+lt_cache_turn(C, S-N-P-R, s(S0, Msgs0, Bl0, F0, T0, B0), s(S1, Msgs1, Bl1, F, T, B)) :-
+    C = c(Url, Model, Max, Sys, Tools),
+    (   N == 1
+    ->  Msgs = [json([role-user, content-P])]
+    ;   S == S0, Msgs0 \== [],
+        atom_codes(P, PC), catch(json_parse(PC, Res), _, fail), is_list(Res)
+    ->  append(Msgs0, [json([role-assistant, content-Bl0]), json([role-user, content-Res])], Msgs)
+    ;   Msgs = none
+    ),
+    atom_codes(R, RC),
+    (   Msgs \== none, catch(json_parse(RC, Blocks), _, fail), is_list(Blocks)
+    ->  lv_tools_body(Url, Model, Max, Sys, Tools, Msgs, Body),
+        json_codes(Body, Codes),
+        (   reason_api_cache_file(Url, Codes, File)
+        ->  (   exists_file(File)
+            ->  F = F0, T is T0 + 1
+            ;   ( memberchk(json(BP), Blocks), memberchk(type-tool_use, BP) -> SR = tool_use ; SR = end_turn ),
+                json_codes(json([content-Blocks, stop_reason-SR, rebuilt-'a run log, tools/logic/live.pl cache=']), Kept),
+                reason_api_cache_put(File, Kept),
+                F is F0 + 1, T = T0
+            ),
+            B = B0
+        ;   F = F0, T = T0, B is B0 + 1
+        ),
+        S1 = S, Msgs1 = Msgs, Bl1 = Blocks
+    ;   F = F0, T = T0, B is B0 + 1, S1 = none, Msgs1 = [], Bl1 = []
+    ).
 lt_again_arg(Args, Logs) :- member(A, Args), atom_concat('again=', V, A), !, atomic_list_concat(Logs, ',', V).
 
 %% again=LOG,...: the logged replies checked again, no call.
@@ -162,8 +286,11 @@ lt_again_one(L, S, B0, B) :-
     (   lv_ty_reads(Item)
     ->  Item = item(_, _, IR, _, _, _),
         ( lv_ty_limit(typology_write(L, IR, T1)) -> true ; T1 = '' ),
-        ( lv_ty_logic_any(IR, U), lv_ty_limit(logic_write(L, U, T2)) -> true ; T2 = '' ),
-        New = live(rows, logic, T1, T2)
+        (   lv_ty_logic_any(IR, U)
+        ->  C = logic, ( lv_ty_limit(logic_write(L, U, T2)) -> true ; T2 = '' )
+        ;   C = none, T2 = ''
+        ),
+        New = live(rows, C, T1, T2)
     ;   findall(A, ( '$lt_reply'(S, A0), lt_renumber(A0, A) ), As1),
         findall(A, '$lt_cand'(S, A), As2),
         append(As1, As2, As),
@@ -265,13 +392,15 @@ lt_log_items(User, Items) :-
                       ( UT == none -> Us = [] ; atomic_list_concat(Us, ', ', UT) ) ), Items).
 lt_export_arg(Args, Out) :- member(A, Args), atom_concat('export=', Out, A), !.
 
-%% Every answer the store holds, a term a line.
+%% Every answer the store holds, a term a line, its variables named A,
+%% B, ... and a variable it says once `_' (since 1.183.0: a `_G' name
+%% a clause says twice is a warning at each load).
 lt_export(Out) :-
     open(Out, write, S, [encoding(utf8)]),
     forall(( member(G, [reason_live_row(_, _), reason_live_ir(_, _, _), reason_live_code(_, _, _),
                         reason_live_asked(_, _, _)]),
              call(G) ),
-           format(S, "~q.~n", [G])),
+           \+ \+ ( numbervars(G, 0, _, [singletons(true)]), format(S, "~q.~n", [G]) )),
     close(S),
     aggregate_all(count, reason_live_asked(_, _, _), N),
     format("exported the answers of ~d sentences to ~w~n", [N, Out]).
@@ -331,7 +460,9 @@ lt_args([A|As], o(F, Fr, T, B, L, PI, PO, M), O) :-
         lt_args(As, o(F, Fr, T, B, L, I1, O1, M), O)
     ;   A == report -> lt_args(As, o(F, Fr, T, B, L, PI, PO, report), O)
     ;   A == tools -> lt_args(As, o(F, Fr, T, B, L, PI, PO, tools), O)
+    ;   A == recount -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
     ;   ( atom_concat('export=', _, A) ; atom_concat('import=', _, A) ; atom_concat('again=', _, A)
+        ; atom_concat('cache=', _, A)
         ; atom_concat('max=', _, A) ; atom_concat('budget=', _, A) ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
     ;   lt_args(As, o(A, Fr, T, B, L, PI, PO, M), O)
     ).

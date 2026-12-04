@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe coop as verb with none object."},{"type":"tool_use","id":"toolu_0195KmuXFnzTD4gkxGMHW8R5","name":"write","input":{"ir":"clause(coop,present,pos,pron(3,sg,f),refl(pron(3,sg,f)),[pp(in,np(library,sg,def,[])),time(np(day,sg,all,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01MECJeGKWSAQDx6GbGKcJQR","name":"answer","input":{"ir":"","rewrite":"The president was concerned about the property. The property was across the street from the White House.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

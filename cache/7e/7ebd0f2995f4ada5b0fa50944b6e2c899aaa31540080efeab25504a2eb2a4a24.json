@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try copula with np predicate."},{"type":"tool_use","id":"toolu_01G2wSS8T4mG4JKMSURWNpwE","name":"write","input":{"ir":"copula(present,pos,pron(3,pl,A),only(np(folk,pl,indef,[n(country)])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

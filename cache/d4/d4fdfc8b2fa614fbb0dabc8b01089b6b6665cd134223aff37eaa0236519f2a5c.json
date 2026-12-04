@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01F55Hs5RkT7qGRA8XvEeMTS","name":"answer","input":{"ir":"sub(if,clause(have,future,pos,pron(2,sg,A),np(musical,sg,indef,[])),clause(string_up,present,pos,pron(2,sg,B),np(song,pl,this,[])))","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

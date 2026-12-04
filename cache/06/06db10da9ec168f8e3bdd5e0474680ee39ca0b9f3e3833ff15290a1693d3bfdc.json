@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_018jYB2LM8S8aBoCnbBDesNA","name":"write","input":{"ir":"phrase(adj([ap(the(adv(most,fierce)),pp(of,np(foe,pl,indef,[]))),ap(the(adv(most,treacherous)),pp(of,np(foe,pl,indef,[])))]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

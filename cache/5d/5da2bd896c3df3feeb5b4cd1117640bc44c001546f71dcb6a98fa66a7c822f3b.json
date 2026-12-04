@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try wh as subject-like in q form."},{"type":"tool_use","id":"toolu_01UiF5PUU4JCQB38wnEt9cdp","name":"write","input":{"ir":"copula(present,pos,pron(3,sg,f),adj([heading_where]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

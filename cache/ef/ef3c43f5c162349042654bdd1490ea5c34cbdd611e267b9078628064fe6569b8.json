@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01D9xBiGWYAqsHv6DjAxVKA1","name":"write","input":{"ir":"exist(modal(can),neg,np_pp(np(verdict,sg,indef,[directed]),pp(of,adj([guilty]))),[pp(in,np(trial,sg,indef,[criminal]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

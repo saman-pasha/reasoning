@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Become is likely a copula-like verb; try clause with sc."},{"type":"tool_use","id":"toolu_01Mqzcrv8LbDtYnHnSBdWV2c","name":"write","input":{"ir":"clause(become,past,pos,pron(3,sg,m),sc(adj([ill])),[pp(from,np(overwork,sg,mass,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try sub(when, ...) with a gerund clause."},{"type":"tool_use","id":"toolu_01Nb47S3bHT7eD1KAMJm9Z9Z","name":"write","input":{"ir":"sub(when,none,copula(present,pos,np(tricep,pl,def,[]),np(antagonist,sg,def,[])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01G181CLU62rHCL3dxQyJPJy","name":"write","input":{"ir":"clause(use,modal_perfect(may),pos,np(cell,sg,indef,[al_qaeda,n(sleeper)]),name('Arizona'),[pp(as,of(pron(3,sg,n),np(base,sg,def,[])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

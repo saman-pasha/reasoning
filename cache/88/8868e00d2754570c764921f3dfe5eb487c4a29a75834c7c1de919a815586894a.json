@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01KcZXB5wTtVfAzxeyYfaMSV","name":"write","input":{"ir":"copula(modal(can),pos,pron(2,sg,A),adj([ap(adv(dead,sure),pp(of,of(pron(1,sg,B),np(innocence,sg,def,[]))))]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

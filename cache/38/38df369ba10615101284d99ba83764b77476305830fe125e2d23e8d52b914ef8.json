@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe wh(what) not allowed; try rel."},{"type":"tool_use","id":"toolu_01J7xsubxrx5TRQyp44tKo74","name":"write","input":{"ir":"clause(say,imperative,pos,pron(2,sg,A),rel(qp(that,thing),clause(come,present,pos,gap,none,[adv(uppermost)])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

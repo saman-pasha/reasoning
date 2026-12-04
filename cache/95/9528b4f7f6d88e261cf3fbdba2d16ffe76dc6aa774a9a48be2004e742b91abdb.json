@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_017Qh5zpM9Amsa7wa3AYVMLU","name":"write","input":{"ir":"clause(desire,pluperfect,pos,pron(3,sg,m),inf(find,oc(pron(3,sg,f),adj([alone]))),[adv(adv(so,rapaciously)),adv(adv(so,obtusely)),adv(expect)])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

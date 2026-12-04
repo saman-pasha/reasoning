@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_012d1CkEJ4PRJKecJX4cWQMU","name":"write","input":{"ir":"exist(present,pos,or([np_pp(np(rotor,pl,indef,[horizontal]),pp(on,np(helicopter,sg,indef,[]))),np_pp(np(rotor,pl,indef,[n(compressor)]),pp(in,np(engine,sg,indef,[n(jet)])))]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

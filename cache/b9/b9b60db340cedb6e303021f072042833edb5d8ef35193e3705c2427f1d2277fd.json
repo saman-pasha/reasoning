@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try sub with while."},{"type":"tool_use","id":"toolu_011yWBc9bA6SzNrccqTeQkAw","name":"write","input":{"ir":"sub(while,clause(agree,past,pos,pron(1,pl,A),none,[adv(nevertheless)]),clause(dislike,past,pos,pron(1,pl,B),recip(each_other)))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

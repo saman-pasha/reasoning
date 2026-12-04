@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a copula with np predicate."},{"type":"tool_use","id":"toolu_013WsDkhUqU6C8CmPm7ykLUX","name":"write","input":{"ir":"copula(present,pos,pron(3,sg,f),np_pp(np(watchdog,sg,def,[global]),pp(for,np(abuse,pl,indef,[n(human_rights)]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

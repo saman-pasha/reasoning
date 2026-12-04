@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: prog of modal could."},{"type":"tool_use","id":"toolu_015i2dpHCLKjrSo94pwiPmnj","name":"write","input":{"ir":"clause(try,prog(modal(could)),pos,pron(3,sg,m),inf(deceive,pron(1,pl,A)),[adv(equally),adv(well)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

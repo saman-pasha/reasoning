@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_016Kv6U6kr4cnvdpmUzA9EXx","name":"write","input":{"ir":"clause(agree,past,pos,pron(3,sg,zero),none,[inf(provide,np(essential,pl,indef,[]),[]),pp(but,np(nothing,sg,mass,[adv(beyond)]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

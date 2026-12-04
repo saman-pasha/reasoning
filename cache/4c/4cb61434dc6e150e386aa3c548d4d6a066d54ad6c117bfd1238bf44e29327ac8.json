@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Combined rewrite keeps 6/7 content words."},{"type":"tool_use","id":"toolu_01HEXjpNKeBtFKoCCyfAXiFb","name":"answer","input":{"ir":"","rewrite":"The winning goal came late. A minute was left to play.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01EwfVCgGWShe2n23uBxurZo","name":"write","input":{"ir":"clause(quit,past,pos,pron(3,sg,m),ger(smoke,none,[adv(cold_turkey)]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

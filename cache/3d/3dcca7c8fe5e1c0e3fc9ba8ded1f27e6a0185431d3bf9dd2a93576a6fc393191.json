@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Copula is /4. Try adj list with adv."},{"type":"tool_use","id":"toolu_0111mxuwpbjAdj7xprZhP3PK","name":"write","input":{"ir":"copula(present,pos,np(business,sg,mass,[]),adj([good,adv(today)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

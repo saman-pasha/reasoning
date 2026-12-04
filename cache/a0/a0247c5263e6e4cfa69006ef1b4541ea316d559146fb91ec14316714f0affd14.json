@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try of/2 form."},{"type":"tool_use","id":"toolu_01XbwG4ctgS1ZWLeJLnVjq7W","name":"write","input":{"ir":"clause(have,present,pos,pron(3,sg,m),np(recall,sg,mass,[total]),[pp(of,np(episode,sg,def,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

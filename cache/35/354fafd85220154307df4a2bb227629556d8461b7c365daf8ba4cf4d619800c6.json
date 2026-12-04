@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Need adjuncts; exist/3 has no slot. Try rewrite via read."},{"type":"tool_use","id":"toolu_01VVagg5dqf352CmuxV6NPV7","name":"read","input":{"sentence":"There must be a skeleton somewhere in the closet of that family."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

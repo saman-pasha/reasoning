@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01VqVVT62hC2KjQLKCRVQaB1","name":"write","input":{"ir":"clause(clean,imperative,pos,pron(2,sg,A),np(sofa,sg,def,[upholstered]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

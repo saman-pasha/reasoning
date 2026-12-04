@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011Xph39R8zMaCCnKR3twSAe","name":"write","input":{"ir":"sub(until,clause(shoot,imperative,neg,pron(2,sg,A),none,[]),clause(come,present,pos,pron(3,pl,B),none,[adv(near)]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

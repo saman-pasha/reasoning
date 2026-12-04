@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_0154Hw5vyvcXgLgS7UQrTXRp","name":"write","input":{"ir":"copula(present,neg,of(pron(3,sg,m),np(promise,sg,def,[])),adj([ap(worth,np(damn,sg,indef,[]))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: copula with subject inf."},{"type":"tool_use","id":"toolu_01EESkYucDCovBj38eUwqV2f","name":"write","input":{"ir":"copula(present,pos,pron(3,sg,n),adj([ap(easier,inf(work,none,[pp(in,np(metric,sg,mass,[]))]))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

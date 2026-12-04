@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try phrase(adj([adv(more,quickly)]))."},{"type":"tool_use","id":"toolu_01SmyPDbUd8hyhhjcgr4gv79","name":"write","input":{"ir":"phrase(adj([adv(more,quickly)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

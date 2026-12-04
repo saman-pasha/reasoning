@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_013yoASBc64E4t6u8uKJP2AJ","name":"read","input":{"sentence":"He said he had the crud."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

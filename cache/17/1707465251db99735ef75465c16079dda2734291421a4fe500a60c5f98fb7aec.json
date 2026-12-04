@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01AnYS4iiTYfRJ1i8obj92xj","name":"write","input":{"ir":"clause(have,present,pos,np(carnivore,pl,indef,[terrestrial]),np(digit,pl,indef,[or([four,five]),clawed]),[pp(on,np(limb,sg,each,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

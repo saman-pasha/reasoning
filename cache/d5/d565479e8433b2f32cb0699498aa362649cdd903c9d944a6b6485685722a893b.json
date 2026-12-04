@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01MGXBT9RAiskC9aAkz5F1mt","name":"write","input":{"ir":"clause(increase,perfect,pos,of(np(gasoline,sg,mass,[]),np(price,sg,def,[])),none,[adv(fourfold),pp(over,np(year,pl,def,[past,two]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

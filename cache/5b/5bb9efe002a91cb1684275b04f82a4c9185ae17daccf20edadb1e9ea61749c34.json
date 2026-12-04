@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_019ux68zjDPLxrJeDd4tiQ57","name":"write","input":{"ir":"clause(have,future,pos,np(club,sg,any,[good,n(golf)]),np(range,sg,indef,[]),[pp(where,cl(clause(practice,modal(can),pos,pron(2,sg,A),none,[])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

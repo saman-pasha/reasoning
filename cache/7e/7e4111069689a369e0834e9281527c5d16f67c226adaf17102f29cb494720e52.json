@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try clause/6."},{"type":"tool_use","id":"toolu_01KmnvfGSU1kGHvScrPTLVPP","name":"write","input":{"ir":"clause(exhaust,past,pos,np_pp(np(drag,sg,def,[]),pp(up,np(hill,sg,def,[]))),pron(3,sg,m),[])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

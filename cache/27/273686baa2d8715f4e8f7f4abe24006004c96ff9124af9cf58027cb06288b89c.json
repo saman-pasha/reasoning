@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR directly."},{"type":"tool_use","id":"toolu_01SRdvdoBSr6fpva2a4xTXtN","name":"write","input":{"ir":"phrase(np_pp(of(np(victor,sg,def,[]),np(grace,sg,mass,[])),pp(in,ger(treat,np(vanquished,sg,def,[]),[]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

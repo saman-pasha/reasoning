@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Subjectless like \"Came earlier than I expected.\" which uses pron(3,sg,zero)."},{"type":"tool_use","id":"toolu_01NbGhf6C7YFua7Bj8afm7ud","name":"write","input":{"ir":"clause(tell,past,pos,pron(3,sg,zero),pron(1,sg,A),[adv(straight_out)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

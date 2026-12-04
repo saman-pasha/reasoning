@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Hgm5UheE7MF7HHmki77GFq","name":"answer","input":{"ir":"","rewrite":"Ten thousand horsemen came. Many soldiers on foot came. The soldiers were fully armed.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

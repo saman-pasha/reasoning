@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01A3DNgAM3j7fzdRwATgTPrM","name":"write","input":{"ir":"phrase(np_pp(np_pp(np(venture,sg,indef,[joint]),pp(between,np(company,pl,def,[n(film)]))),inf(produce,np(show,pl,indef,[n(tv)]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

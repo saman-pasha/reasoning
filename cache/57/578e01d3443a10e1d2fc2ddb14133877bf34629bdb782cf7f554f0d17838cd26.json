@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Kay9Y8sRmGvs7KpCVWrriY","name":"write","input":{"ir":"clause(associate,pass(present),pos,np(insurance,sg,mass,[n(term)]),none,[adv(most_often),pp(with,np(policy,pl,indef,[n(life),n(insurance)]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

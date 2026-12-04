@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01PzjVgBmqmngdhjLtiK5WFG","name":"read","input":{"sentence":"He played only draw."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01K7fTNhBCpRQm5pVYsCWSPg","name":"read","input":{"sentence":"He played only stud."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

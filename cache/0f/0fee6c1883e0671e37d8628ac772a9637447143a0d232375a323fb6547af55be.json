@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01U1cyjGhk5kU1CNkc5LuFAz","name":"answer","input":{"ir":"","rewrite":"Profit is the whole purpose of business. Profit is the end of all business.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

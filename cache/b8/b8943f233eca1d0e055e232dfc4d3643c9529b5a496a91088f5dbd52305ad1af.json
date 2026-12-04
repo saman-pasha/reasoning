@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01V6djk6Dgig7kcvEUmvi5zy","name":"read","input":{"sentence":"I retire at sixty."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_015wNrnCnMTCbC58Qdgq5g7G","name":"read","input":{"sentence":"I have enough money to retire."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

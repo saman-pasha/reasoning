@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_019ivSwZzrFMp1Eg1L1jfbdF","name":"read","input":{"sentence":"Many Farsi emigrated to India."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: phrase with np step, adverb always, pp behind? \"behind\" as adverb."},{"type":"tool_use","id":"toolu_017ZsbD9PbcP5uRFYZtZSxH5","name":"write","input":{"ir":"phrase(np(step,sg,indef,[adv(always,behind)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011Xwyjvbph4LsCcmvSF73Y5","name":"answer","input":{"ir":"","rewrite":"Big business is growing very powerful. It is difficult to regulate it effectively.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

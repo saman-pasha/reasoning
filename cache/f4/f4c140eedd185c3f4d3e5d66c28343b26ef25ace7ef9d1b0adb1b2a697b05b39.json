@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: np_pp with q clause."},{"type":"tool_use","id":"toolu_01JzcEUEbH3yTtbB6rHfPDCR","name":"write","input":{"ir":"phrase(np_pp(np(idea,sg,indef,[rough]),q(clause(take,conditional,pos,pron(3,sg,n),none,[adv(how_long)]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a copula with np predicate."},{"type":"tool_use","id":"toolu_01N63CrbkhLYQmh2qm1stYyG","name":"write","input":{"ir":"copula(present,pos,np(belt,pl,indef,[n(seat)]),np(must,sg,indef,[absolute]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

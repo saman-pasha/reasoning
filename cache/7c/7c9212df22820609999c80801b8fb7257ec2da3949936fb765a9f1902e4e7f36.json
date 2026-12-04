@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Akj4BiU7xoiHA4bDRB95bR","name":"answer","input":{"ir":"","rewrite":"He was so pumped. He couldn't sleep.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01E8H8ySWCGDU7PktPC3z691","name":"write","input":{"ir":"clause(hath,past,pos,name('the Russians'),none,[inf(pull_off,name('Dunkirk')),inf(get_out_of,name('there'))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

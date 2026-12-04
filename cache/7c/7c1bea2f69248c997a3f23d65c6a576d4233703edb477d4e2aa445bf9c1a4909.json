@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011U6vUWpd82uf49rjkFcarY","name":"read","input":{"sentence":"The British call it zed."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_018PmSFDSFz4tEVBFFsGYh7m","name":"answer","input":{"ir":"copula(present,pos,np(country,sg,def,[]),adj([adv(off,adv(economically,worse))]))","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

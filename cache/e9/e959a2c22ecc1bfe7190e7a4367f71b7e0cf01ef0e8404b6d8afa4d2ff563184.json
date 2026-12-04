@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01UubL7PgwnhJYEtJqDwyAQh","name":"rows","input":{"rows":[{"kind":"noun","word":"off year","plural":"off years","animacy":"inanimate"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

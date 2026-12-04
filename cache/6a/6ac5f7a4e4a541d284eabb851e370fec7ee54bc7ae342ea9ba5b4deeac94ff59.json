@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Jn5f82JukxpC6yZhqBxp41","name":"write","input":{"ir":"copula(present,pos,np(hunt,sg,indef,[n(snipe)]),pp(in,np_pp(of(np(passage,sg,mass,[]),np(rite,sg,indef,[practical])),name('the South'))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

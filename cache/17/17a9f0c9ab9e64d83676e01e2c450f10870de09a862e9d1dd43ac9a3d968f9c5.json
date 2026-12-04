@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Passive with agent \"by carrier\". Try clause with pp(by,...)."},{"type":"tool_use","id":"toolu_01KUzTU3fDtXXrMw3zDdwfdV","name":"write","input":{"ir":"clause(transmit,pass(past),pos,np(bond,pl,def,[]),none,[pp(by,np(carrier,sg,mass,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

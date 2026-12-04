@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Use clause/6 with inf/3 adjunct."},{"type":"tool_use","id":"toolu_01FhMeK1SmTbX7cDHqDvVpqf","name":"write","input":{"ir":"clause(require,past,pos,pron(3,sg,n),np(torturing,sg,mass,[unnatural]),[inf(extract,np(confession,sg,indef,[]),[])])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

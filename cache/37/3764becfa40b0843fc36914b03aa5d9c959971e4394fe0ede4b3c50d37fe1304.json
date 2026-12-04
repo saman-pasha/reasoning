@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_014QE3Ji3EMEeFeJCAmojAoi","name":"write","input":{"ir":"dep(copula(present,neg,qp(that,thing),adj([all])),phrase(not(pp(by,np(sight,sg,indef,[long])))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

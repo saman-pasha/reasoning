@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01AqocqNfAuySR3K1aBejLKS","name":"answer","input":{"ir":"","rewrite":"The United Nations must have the power to propose and organize action. It must act without being hobbled by irrelevant issues.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

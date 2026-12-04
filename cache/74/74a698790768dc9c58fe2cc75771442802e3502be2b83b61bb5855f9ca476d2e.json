@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01RvUG4QRvWcVsB2Y7BKCCS4","name":"read","input":{"sentence":"It was cold turkey."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

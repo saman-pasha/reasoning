@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: imperative stand_by with purpose inf."},{"type":"tool_use","id":"toolu_01RucFJGJcsg4EPLYi5mmEbn","name":"write","input":{"ir":"clause(stand_by,imperative,pos,pron(2,sg,A),none,[inf(repel,np(boarder,pl,indef,[]),[])])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

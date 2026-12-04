@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01GtYCHzigW1ebJTvo23fQgG","name":"read","input":{"sentence":"The distance runs from New York to Chicago."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

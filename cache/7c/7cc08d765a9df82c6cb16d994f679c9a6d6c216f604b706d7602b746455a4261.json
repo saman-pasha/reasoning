@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011Z93EThYYVYJ2BYhQgh9cn","name":"answer","input":{"ir":"","rewrite":"They used to do the threshing by hand. But now there are machines to do it.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

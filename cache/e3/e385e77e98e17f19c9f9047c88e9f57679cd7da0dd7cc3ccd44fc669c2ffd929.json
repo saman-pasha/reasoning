@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_012Y4U5JQeVTYATCmz8YqPyR","name":"answer","input":{"ir":"clause(come,perfect,pos,name('Daniel'),none,[pp(to,np(judgment,sg,mass,[]))])","rewrite":"Daniel has come to judgment."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

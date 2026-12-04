@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01PQcPumHuU8cspMJwpvXgG2","name":"write","input":{"ir":"copula(present,pos,np_pp(np(person,pl,indef,[]),pp(with,np(blood,sg,mass,[n(type_o)]))),np(donor,pl,indef,[universal]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

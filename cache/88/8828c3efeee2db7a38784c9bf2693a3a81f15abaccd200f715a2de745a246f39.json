@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a rewrite."},{"type":"tool_use","id":"toolu_01GXW2By8duYgDANPprcLcjN","name":"read","input":{"sentence":"A snipe hunt is practically a rite of passage in the South."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

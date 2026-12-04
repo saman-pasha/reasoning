@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01WghRxomVxpBjG2gYRgrH9a","name":"read","input":{"sentence":"He sat upright like a bolt."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

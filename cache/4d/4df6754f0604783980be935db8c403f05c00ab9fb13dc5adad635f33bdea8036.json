@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01DHCvj6xx5oU6fjpzVzT5RS","name":"answer","input":{"ir":"clause(equal,present,pos,name('Four plus three'),name('seven'))","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

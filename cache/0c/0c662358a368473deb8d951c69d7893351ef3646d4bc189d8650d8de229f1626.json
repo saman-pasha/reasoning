@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011g7ZGKHcf3PyK9Bn7m7DZF","name":"answer","input":{"ir":"","rewrite":"He worked hard. She worked hard.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

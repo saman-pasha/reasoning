@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Kv1DKvZF649H8ge2eXKbJi","name":"read","input":{"sentence":"His hackles were up."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01RMeLXUHT4K3xS4gP8iwzid","name":"read","input":{"sentence":"One has hackles up."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

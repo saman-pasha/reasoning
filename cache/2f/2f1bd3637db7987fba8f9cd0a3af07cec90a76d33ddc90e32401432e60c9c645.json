@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_013hsubK8rp9qTAFYr8XuJV3","name":"write","input":{"ir":"phrase(rel(name('A Daniel'),clause(come,past,pos,gap,none,[pp(to,np(judgment,sg,mass,[]))])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

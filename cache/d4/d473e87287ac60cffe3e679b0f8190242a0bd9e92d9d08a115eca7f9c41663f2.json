@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe name in pp fails; try np."},{"type":"tool_use","id":"toolu_01NMA53qsGMSDaU33iJwwnvB","name":"write","input":{"ir":"phrase(np_pp(np(conversion,sg,mass,[]),pp(from,np_pp(np(fahrenheit,sg,mass,[]),pp(to,np(centigrade,sg,mass,[]))))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

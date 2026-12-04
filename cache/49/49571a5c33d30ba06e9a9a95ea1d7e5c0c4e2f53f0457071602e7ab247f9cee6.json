@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01NBsucpFPzBhch7GuPUXSt1","name":"write","input":{"ir":"clause(come,past,pos,name('the Magi'),none,[adv(afar)])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

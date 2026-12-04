@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Vm8AAtbgdLpEKC7VFZyetL","name":"read","input":{"sentence":"The rocks lay below."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Y9LhvWztDz2LqxLzQXtQEF","name":"answer","input":{"ir":"","rewrite":"Avoid food poisoning. Make sure that the meat is well cooked.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

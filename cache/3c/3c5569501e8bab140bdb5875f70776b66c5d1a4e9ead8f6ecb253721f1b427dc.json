@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a rewrite."},{"type":"tool_use","id":"toolu_01GHZznXUyoh6fdGkdoRPjaT","name":"read","input":{"sentence":"The rocks were below."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

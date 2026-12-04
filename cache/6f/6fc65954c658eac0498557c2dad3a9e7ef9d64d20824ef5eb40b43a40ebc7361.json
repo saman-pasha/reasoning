@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR with meas."},{"type":"tool_use","id":"toolu_01S7Zrfst7JWsR5oy8YD5zcA","name":"write","input":{"ir":"clause(putt,past,pos,pron(3,sg,m),np(ball,sg,def,[]),[meas(past(np(hole,sg,def,[])),np(foot,pl,several,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

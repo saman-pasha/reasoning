@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR directly."},{"type":"tool_use","id":"toolu_018WSi2Kc8RT64pJguuExau9","name":"write","input":{"ir":"copula(present,pos,np(poison,sg,this,[]),adj([adv(a_thousand_fold,adv(more,toxic))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

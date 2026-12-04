@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01HuWtLJ8rVqxbKWBaQfnx66","name":"answer","input":{"ir":"","rewrite":"Criminal maintenance is unlike champerty. Criminal maintenance does not involve personal profit necessarily.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

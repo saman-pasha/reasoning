@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01WfGwio3r9VjDWiT1fjCNZc","name":"answer","input":{"ir":"clause(have,present,pos,name('Hell'),np(fury,sg,no,[]),[pp(like,np(woman,sg,indef,[scorned]))])","rewrite":"","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

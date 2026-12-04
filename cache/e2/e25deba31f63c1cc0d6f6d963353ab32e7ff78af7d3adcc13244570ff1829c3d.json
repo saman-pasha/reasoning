@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try copula with zero subject."},{"type":"tool_use","id":"toolu_01NEt6KuNnE1J5xmBrxhazeY","name":"write","input":{"ir":"copula(past,pos,pron(3,sg,zero),adj([adv(dead,tired)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

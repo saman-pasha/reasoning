@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_012mYfse2kQjTQ7LJG9z619v","name":"write","input":{"ir":"phrase(rel(np(land_bridge,sg,indef,[]),clause(cross,modal_perfect(could),pos,np(beast,pl,indef,[n(man)]),none,[pp(over,gap),adv(dry_shod)])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

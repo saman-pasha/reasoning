@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try copula with pp and adverbial."},{"type":"tool_use","id":"toolu_015HSowufSHyXXY1UFiiPz7T","name":"write","input":{"ir":"copula(past,pos,pron(3,sg,f),pp(with,np_pp(pron(3,sg,m),np(heart_and_soul,sg,mass,[]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

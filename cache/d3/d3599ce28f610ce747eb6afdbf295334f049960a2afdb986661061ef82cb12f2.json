@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01X51oNgsdjVphGn7Jy2o5ES","name":"write","input":{"ir":"clause(go_for_broke,past,pos,np(cyclist,sg,def,[]),none,[pp(at,of(np(race,sg,def,[]),np(end,sg,def,[])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Use rewrite approach with synonyms."},{"type":"tool_use","id":"toolu_01LqzuRiZLozL5ABWfWk972E","name":"read","input":{"sentence":"Profit is the whole purpose of business."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

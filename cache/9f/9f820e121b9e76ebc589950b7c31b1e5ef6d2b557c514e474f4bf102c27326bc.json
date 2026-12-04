@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Ksgk8e54sjd4FVM97imZvj","name":"write","input":{"ir":"clause(give,present,pos,np(summation,sg,def,[]),name('seven'),[pp(of,name('four and three'))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

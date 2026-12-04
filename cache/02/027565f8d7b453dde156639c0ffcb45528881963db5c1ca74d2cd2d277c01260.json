@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Use of-phrase: \"The proverbially dour puritan of New England.\""},{"type":"tool_use","id":"toolu_016WjaFUbVvKsHzgNi3StwYD","name":"write","input":{"ir":"phrase(of(name('New England'),np(puritan,sg,def,[adv(proverbially,dour)])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

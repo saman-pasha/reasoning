@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe name objects fail. Try simpler."},{"type":"tool_use","id":"toolu_01VePPJu7k5Z7v4HFzcpmhMt","name":"write","input":{"ir":"clause(leave,present,pos,np(subtraction,sg,def,[]),name('one'),[pp(of,name('three')),pp(from,name('four'))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

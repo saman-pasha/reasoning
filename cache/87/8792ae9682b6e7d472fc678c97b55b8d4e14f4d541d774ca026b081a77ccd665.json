@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_012xFBbHzZ4m3zUeYaYoy38Y","name":"write","input":{"ir":"clause(seek,present,pos,name('the Fed'),inf(control,of(name('the United States'),np(economy,sg,def,[]))),[pp(by,ger(raise,np(rate,pl,indef,['short-term',n(interest)]),[]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

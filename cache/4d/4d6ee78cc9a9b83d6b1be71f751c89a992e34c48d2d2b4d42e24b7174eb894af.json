@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01D6tD3BDmGkAh1koKvCEhnL","name":"read","input":{"sentence":"The boards are rotten through and through."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a rewrite."},{"type":"tool_use","id":"toolu_01PbAmxBjWVmuTdnXn8QpWe5","name":"read","input":{"sentence":"Two parhelia or more parhelia are usually seen at once."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

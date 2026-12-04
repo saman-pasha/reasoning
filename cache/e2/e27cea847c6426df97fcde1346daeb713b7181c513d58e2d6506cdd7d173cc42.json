@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try dash with sub as_if."},{"type":"tool_use","id":"toolu_01DR6ScDxFDsahq7ppMiS4VN","name":"write","input":{"ir":"dash(phrase(adj([and([helpless,desperate])])),phrase(pp(as_if,pp(at,of(pron(3,sg,m),np(end,sg,def,[]))))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

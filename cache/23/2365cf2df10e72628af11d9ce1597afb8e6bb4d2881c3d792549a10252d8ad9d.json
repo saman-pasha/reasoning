@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try a dash IR."},{"type":"tool_use","id":"toolu_01PZTmyHuYzRyCnXzr9ZubJY","name":"write","input":{"ir":"dash(phrase(np(concert,sg,indef,[sensational])),phrase(np_pp(np(one,sg,indef,[]),inf(forget,none,[adv(never)]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

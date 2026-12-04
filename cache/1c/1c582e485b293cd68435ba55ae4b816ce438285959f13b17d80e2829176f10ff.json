@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR."},{"type":"tool_use","id":"toolu_01JNtMf8BbxYzSUvWcVUTBtf","name":"write","input":{"ir":"dash(phrase(np(liberty,sg,mass,[])),phrase(np_pp(np(liberty,sg,mass,[perfect]),inf(or([think,feel,do]),none))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

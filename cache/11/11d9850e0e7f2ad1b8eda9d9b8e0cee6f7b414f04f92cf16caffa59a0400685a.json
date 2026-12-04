@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0128Lh41i7dYBmvcCt5bck4B","name":"write","input":{"ir":"clause(emigrate,past,pos,np(farsi,pl,many,[]),none,[pp(to,name('India')),pp(near,name('Bombay'))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

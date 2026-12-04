@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR: passive \"bend\" with oc adj double, pp with pain."},{"type":"tool_use","id":"toolu_01SpvPEzHGA83CgESMSrNW1J","name":"write","input":{"ir":"clause(bend,pass(past),pos,pron(3,sg,m),oc(adj([double])),[pp(with,np(pain,sg,mass,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

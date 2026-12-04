@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01ECVKVCqaRk3xFnt1HVfPae","name":"write","input":{"ir":"clause(have,conditional,pos,pron(2,sg,A),inf(go,none),[pp(to,np(back_of_beyond,sg,def,[])),inf(find,part(one,np(those,pl,def,[])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

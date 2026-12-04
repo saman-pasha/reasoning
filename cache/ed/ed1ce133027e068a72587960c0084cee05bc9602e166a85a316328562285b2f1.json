@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: name with adjectives."},{"type":"tool_use","id":"toolu_01Gd1NCa1dy2Ji19z7tBpDNT","name":"write","input":{"ir":"phrase(adjs([round,red,twinkly],name('Santa Claus')))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

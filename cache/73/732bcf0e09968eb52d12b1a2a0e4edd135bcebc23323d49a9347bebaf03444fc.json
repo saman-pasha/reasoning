@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01UASXxzkP6HjX6SKuMGLY68","name":"rows","input":{"rows":[{"kind":"adjective","word":"x_linked"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

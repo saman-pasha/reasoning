@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe np_pp subject not allowed; use adjs with names."},{"type":"tool_use","id":"toolu_01U8A9i1nfuNnG3DC37vSS7y","name":"write","input":{"ir":"copula(present,pos,adjs([initial],name('l')),adj([ap(nonsyllabic,pp(in,name('little')))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

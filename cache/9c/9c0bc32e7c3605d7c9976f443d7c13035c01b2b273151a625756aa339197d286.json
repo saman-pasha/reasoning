@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try IR with sub(when,...)."},{"type":"tool_use","id":"toolu_01NpRse9PW4LwDxkXFNa15gg","name":"write","input":{"ir":"sub(when,clause(grumble,present,pos,pron(3,sg,f),none),clause(feel,present,pos,pron(3,sg,f),sc(adj([overworked]))))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

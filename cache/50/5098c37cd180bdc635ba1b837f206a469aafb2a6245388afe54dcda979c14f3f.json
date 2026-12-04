@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0135KLeCd8vXshge5TXnnoKx","name":"write","input":{"ir":"phrase(of(np(group,sg,indef,[n(pta)]),np(constitution,sg,def,[time(np(year,sg,def,[last]))])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

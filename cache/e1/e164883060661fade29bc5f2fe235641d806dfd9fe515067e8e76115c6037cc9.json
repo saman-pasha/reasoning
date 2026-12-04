@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try sub with while."},{"type":"tool_use","id":"toolu_011ksnMXp8trc5kywjMopjT8","name":"write","input":{"ir":"sub(while,clause(take,imperative,pos,pron(2,sg,A),np(shufti,sg,indef,[])),copula(present,pos,pron(2,sg,B),adj([out_there])))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

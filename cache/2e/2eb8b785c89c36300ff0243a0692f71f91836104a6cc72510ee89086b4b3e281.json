@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR with time adjunct."},{"type":"tool_use","id":"toolu_014MKS7dCFoV2XKqFAsMsHbT","name":"write","input":{"ir":"clause(spell,present,pos,np(worker,pl,def,[]),none,[time(np(hour,pl,every,[four]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

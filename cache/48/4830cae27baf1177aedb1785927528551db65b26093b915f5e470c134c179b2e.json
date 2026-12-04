@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01ARtYECUJirmHvb1R56ErZD","name":"write","input":{"ir":"clause(draw_near,past,pos,np(day,sg,def,[n(wedding)]),none)"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01CWRJ7NkkFVCXHpTPhGE2Aj","name":"write","input":{"ir":"clause(put,future,pos,qp(this,thing),np(patient,sg,def,[]),[adv(under)])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

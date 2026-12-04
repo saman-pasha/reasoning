@@ -808,26 +808,33 @@ Answer with one JSON object and nothing else, one entry a meaning:
 %%                sentence of it reads (several joined, and([...])), it
 %%                keeps the sentence's words, and the reading writes:
 %%                reason_live_ir(Lang, Sentence, IR).
-%%   a Cocolog    where level 2 has no logic form for the IR the sentence
-%%                has: the model's Cocolog, where it keeps the sentence's
-%%                words (in another language, where the sentences it is
-%%                said back as keep them: its words are the meanings),
-%%                cocolog_read/2 reads it and every group of its
-%%                items is said as a sentence of Lang that reads back to
-%%                them (no general sentence: `zzqq holds for force.' is
-%%                none); else level 2's Cocolog of the rewrite's reading,
-%%                said back the same way: reason_live_code(Lang, Sentence,
-%%                Cocolog).
+%%   a Cocolog    level 2's, from the IR the sentence has, and nothing
+%%                else (since 1.183.0: the path is the text, the IR, the
+%%                Cocolog). Where level 2 has no logic form for the IR,
+%%                or there is no IR, a REFERENCE is kept, which is no
+%%                translation: the model's Cocolog, where it keeps the
+%%                sentence's words (in another language, where the
+%%                sentences it is said back as keep them: its words are
+%%                the meanings), cocolog_read/2 reads it and every group
+%%                of its items is said as a sentence of Lang that reads
+%%                back to them (no general sentence: `zzqq holds for
+%%                force.' is none); else level 2's Cocolog of the
+%%                rewrite's reading, said back the same way:
+%%                reason_live_code(Lang, Sentence, Cocolog), what level 2
+%%                should make of the sentence (logic_reference/3).
 %%   the answer   reason_live_asked(Lang, Sentence, live(IRFrom, CodeFrom,
 %%                IRText, CodeText)): IRFrom grammar, rows, model, rewrite
-%%                or none; CodeFrom logic, model, rewrite or none; the two
+%%                or none; CodeFrom logic or none (through 1.182.0 model
+%%                and rewrite too, the reference counted); the two
 %%                texts what the IR and the Cocolog were written back as
 %%                ('' for none). A sentence with this fact is never sent
-%%                again. A sentence the grammar reads into an IR level 2
-%%                has a Cocolog for is not sent, and nothing is saved.
+%%                again. A sentence the grammar reads into an IR is not
+%%                sent, and nothing is saved (since 1.183.0; through
+%%                1.182.0 only one level 2 had a Cocolog for).
 %%
 %% A SECOND ROUND (REASON_LIVE_ROUNDS, 2 unless set) sends the sentences
-%% with no IR or no Cocolog again, in one call, each with what was wrong:
+%% with no IR again (through 1.182.0 those with no Cocolog too), in one
+%% call, each with what was wrong:
 %% the IR that did not write, or the words its text left out; the rewrite
 %% sentence that did not read, or the words it left out; the Cocolog that
 %% did not read or say back. What the first round kept stands. A reply
@@ -853,11 +860,13 @@ lv_typology(L, Ss0) :-
     ;   true
     ).
 
-%% A sentence the grammar reads into an IR level 2 has a Cocolog for is
-%% not sent: nothing is saved for it, and nothing need be.
+%% A sentence the grammar reads into an IR is not sent: nothing is saved
+%% for it, and nothing need be. ITS COCOLOG IS LEVEL 2'S, FROM THAT IR, OR
+%% NONE (since 1.183.0: the path is the text, the IR, the Cocolog; through
+%% 1.182.0 one level 2 had no form for was sent, and the model's Cocolog
+%% was kept as its translation).
 lv_ty_reads(item(_, _, IR, _, _, _)) :-
-    IR \== none,
-    lv_ty_logic_any(IR, _).
+    IR \== none.
 
 %% item(N, Sentence, IR, From, Unknown, Why): IR the grammar's first
 %% reading, or what a round before kept, or none; From where it came from
@@ -872,7 +881,7 @@ lv_ty_items(L, [S|Ss], N, [item(N, S, IR, From, Us, [])|Is]) :-
     lv_ty_items(L, Ss, N1, Is).
 
 %% One round: the call, the rows, each sentence's answer; then, for the
-%% sentences with no IR or no Cocolog, the next round, whose answers stand
+%% sentences with no IR, the next round, whose answers stand
 %% in their place where it gave any.
 lv_ty_round(L, Items, Round, Outs) :-
     lv_ty_prompt(L, Items, System, User),
@@ -883,7 +892,7 @@ lv_ty_round(L, Items, Round, Outs) :-
     findall(S-Out-Why, ( member(I, Items), arg(2, I, S), lv_ty_one(L, I, As, Kept, Out, Why) ), R1),
     lv_int('REASON_LIVE_ROUNDS', 2, Max),
     findall(I2, ( Round < Max,
-                  member(S-live(F, C, _, _)-Why, R1), once(( F == none ; C == none )),
+                  member(S-live(F, _, _, _)-Why, R1), F == none,
                   member(I, Items), arg(2, I, S),
                   lv_ty_again(L, I, F, Why, I2) ), Again0),
     lv_ty_renumber(Again0, 1, Again),
@@ -1051,9 +1060,12 @@ lv_ty_shapes(Text) :-
                                  atom_length(IRt, Len), lv_sub(IR, X), compound(X), X \= [_|_], functor(X, F, A) ), Rs),
         findall(K, member(K-_-_-_, Rs), Ks0), msort(Ks0, Ks1), clumped(Ks1, KC0),
         findall(N-K, ( member(K-C, KC0), N is -C ), KC1), keysort(KC1, KC),
-        findall(Line, ( member(N-K, KC), C is -N,
+        %% F/A written as text (~a/~d), never ~w: an operator a library the
+        %% process loaded declares would be bracketed, `(abs)/1', and the
+        %% system text -- a cached request's bytes -- would hang on the libraries
+        findall(Line, ( member(N-K, KC), C is -N, K = F1/A1,
                         findall(Len-S-IRt, member(K-Len-S-IRt, Rs), Es), msort(Es, [_-S1-I1|_]),
-                        format(atom(Line), '~w (~d): ~w  =>  ~w', [K, C, S1, I1]) ), Lines),
+                        format(atom(Line), '~a/~d (~d): ~w  =>  ~w', [F1, A1, C, S1, I1]) ), Lines),
         atomic_list_concat(Lines, '\n', ShapeText),
         lv_ty_values(tense, TT), lv_ty_values(det, DT),
         format(atom(Text), '== Every shape of the IR the translator writes: functor/arity (how many read sentences have it): the shortest of them  =>  its IR ==~n~w~n~n== The tenses (a clause\'s second argument, a copula\'s and an existence\'s first) ==~n~w~n~n== The determiners (np/4\'s third argument) ==~n~w~n~nAn IR with a functor, a tense or a determiner not in these lists does not write.',
@@ -1194,20 +1206,32 @@ lv_ty_one(L, item(N, S, IR0, From0, _, _), As, Kept, live(From, Code, T1, T2), W
     (   IR \== none, lv_ty_logic_any(IR, U0)
     ->  Code = logic, WC = [],
         ( lv_ty_limit(logic_write(L, U0, T20)) -> T2 = T20 ; T2 = '' )
-    ;   lv_ty_model_code(L, S, A, C, T21, W3), W3 == ok
-    ->  Code = model, T2 = T21, WC = [],
-        assertz(reason_live_code(L, S, C)), lv_count(typology_codes)
-    ;   lv_ty_model_code(L, S, A, _, _, W3),
-        lv_ty_rewrite_code(L, S, A, C4, T40, W4),
-        (   W4 == ok
-        ->  Code = rewrite, T2 = T40, WC = [],
-            assertz(reason_live_code(L, S, C4)), lv_count(typology_codes)
-        ;   Code = none, T2 = '', WC = [W3, W4]
+    ;   %% NO TRANSLATION (since 1.183.0): the Cocolog is level 2's, from
+        %% the IR, or none. The model's Cocolog, or level 2's of the
+        %% rewrite's reading, where it checks, is kept as a REFERENCE --
+        %% what level 2 should make of this sentence (reason_live_code/3,
+        %% logic's logic_reference/3) -- and counts as no Cocolog.
+        Code = none, T2 = '',
+        (   lv_ty_model_code(L, S, A, C, _, W3), W3 == ok
+        ->  WC = [], lv_ty_reference(L, S, C)
+        ;   lv_ty_model_code(L, S, A, _, _, W3),
+            lv_ty_rewrite_code(L, S, A, C4, _, W4),
+            (   W4 == ok
+            ->  WC = [], lv_ty_reference(L, S, C4)
+            ;   WC = [W3, W4]
+            )
         )
     ),
     append(WI, WC, Why0),
     exclude(==(ok), Why0, Why1),
     list_to_set(Why1, Why).
+
+%% a reference kept once (a second round asks a sentence with no IR again)
+lv_ty_reference(L, S, C) :-
+    (   reason_live_code(L, S, C)
+    ->  true
+    ;   assertz(reason_live_code(L, S, C)), lv_count(typology_codes)
+    ).
 
 %% The model's IR: ok, or what was wrong with it.
 lv_ty_model_ir(L, S, A, IR, Why) :-
@@ -1851,6 +1875,15 @@ lv_tools_defs([
           cache_control-json([type-ephemeral])])
 ]).
 
+%% A turn's request body: ONE place builds it, so tools/logic/live.pl's
+%% cache= files a logged turn under the very request this code sends.
+lv_tools_body(Url, Model, Max, Sys, Tools, Msgs, json(Pairs)) :-
+    lv_effort(Url, Effort),
+    Pairs0 = [model-Model, max_tokens-Max,
+              system-[json([type-text, text-Sys, cache_control-json([type-ephemeral])])],
+              tools-Tools, messages-Msgs],
+    ( Effort == none -> Pairs = Pairs0 ; append(Pairs0, [output_config-json([effort-Effort])], Pairs) ).
+
 %% one call of the conversation: the stub's reply for this turn, or the API's
 lv_tools_call(S, T, Sys, Tools, Msgs, J) :-
     (   reason_live_tools_stub(_, _, _)
@@ -1865,12 +1898,8 @@ lv_tools_call(S, T, Sys, Tools, Msgs, J) :-
         lv_model(Model),
         lv_url(anthropic, Url),
         lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max),
-        lv_effort(Url, Effort),
-        Pairs0 = [model-Model, max_tokens-Max,
-                  system-[json([type-text, text-Sys, cache_control-json([type-ephemeral])])],
-                  tools-Tools, messages-Msgs],
-        ( Effort == none -> Pairs = Pairs0 ; append(Pairs0, [output_config-json([effort-Effort])], Pairs) ),
-        lv_post(anthropic, Url, Key, json(Pairs), J)
+        lv_tools_body(Url, Model, Max, Sys, Tools, Msgs, Body),
+        lv_post(anthropic, Url, Key, Body, J)
     ),
     lv_count(calls),
     last(Msgs, json([role-user, content-Last])),

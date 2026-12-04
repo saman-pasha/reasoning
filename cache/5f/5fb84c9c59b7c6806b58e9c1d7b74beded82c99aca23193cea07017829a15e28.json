@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_019KQiLxUv9oMiKqwk8aUGNF","name":"read","input":{"sentence":"The desiderata for a vacation are time and money."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

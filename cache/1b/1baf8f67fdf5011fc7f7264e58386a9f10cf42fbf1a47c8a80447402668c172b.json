@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01RBwivSSe2ZjkyWBcVCybsa","name":"read","input":{"sentence":"There are horizontal rotors on a helicopter or compressor rotors in a jet."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

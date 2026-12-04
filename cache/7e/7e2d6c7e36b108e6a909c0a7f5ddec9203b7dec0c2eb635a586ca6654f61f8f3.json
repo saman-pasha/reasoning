@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Imperative clause with verb drop_force."},{"type":"tool_use","id":"toolu_013dvN3JJG6guEi36p2G8Foj","name":"write","input":{"ir":"clause(drop_force,imperative,pos,pron(2,sg,A),np(metal,sg,def,[]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

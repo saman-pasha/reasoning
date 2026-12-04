@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_012cLd2FGU35UvuJghCU72p6","name":"read","input":{"sentence":"Thanks to that quack."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_011q45x4GifXEkNWQ1ChKMP8","name":"read","input":{"sentence":"I am a human wreck."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_011esXKp6r4J8tjzKMwRYXYc","name":"write","input":{"ir":"clause(request,past,pos,pron(3,sg,m),np(time,sg,mass,[]),[adv(off),inf(attend,of(of(pron(3,sg,m),np(grandmother,sg,def,[])),np(funeral,sg,def,[])))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

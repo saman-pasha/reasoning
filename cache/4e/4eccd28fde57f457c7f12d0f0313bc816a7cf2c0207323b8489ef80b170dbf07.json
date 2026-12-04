@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Probably \"full\" isn't a verb in the tables; add it."},{"type":"tool_use","id":"toolu_01AqPMKHpDASVk7nF9iht2Hp","name":"rows","input":{"rows":[{"kind":"verb","base":"full","past":"fulled","participle":"fulled"}]},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

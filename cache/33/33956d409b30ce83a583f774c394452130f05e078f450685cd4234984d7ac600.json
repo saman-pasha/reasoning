@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe wanton_away unknown as a verb. Try wanton with adv(away)."},{"type":"tool_use","id":"toolu_01R7APGjRAFVtVf5X3y4n5wr","name":"write","input":{"ir":"clause(wanton,imperative,pos,pron(2,sg,A),np(money,sg,mass,[]),[adv(away)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

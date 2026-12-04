@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try passive clause."},{"type":"tool_use","id":"toolu_013EurNSrjUpBRwTrk6USWQN","name":"write","input":{"ir":"clause(prepare,pass(imperative),pos,pron(2,sg,A),none,[pp(for,np(emergency,pl,indef,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

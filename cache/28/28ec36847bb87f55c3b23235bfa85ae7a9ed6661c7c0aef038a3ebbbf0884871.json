@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01JMs7F5476Ho9X3Me9wSVwN","name":"rows","input":{"rows":[{"kind":"noun","word":"wad","plural":"wads","animacy":"inanimate"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

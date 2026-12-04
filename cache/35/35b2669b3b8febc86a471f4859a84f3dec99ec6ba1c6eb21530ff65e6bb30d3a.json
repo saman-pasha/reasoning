@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: \"have got to\" ~ modal(must)."},{"type":"tool_use","id":"toolu_01VCBScFxN7UexguhwUvFG7u","name":"write","input":{"ir":"clause(get,modal(must),pos,pron(1,pl,A),np(story,sg,that,[]),[pp(into,np(print,sg,mass,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

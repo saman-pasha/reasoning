@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: copula with pluperfect, adj there, adv all_along."},{"type":"tool_use","id":"toolu_01MygGZ6PuE8DuMKUonFzEBP","name":"write","input":{"ir":"copula(pluperfect,pos,np(hope,sg,def,[]),adj([adv(all_along,there)]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

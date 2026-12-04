@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01WABMrHzzmXUtSkgADH65jy","name":"write","input":{"ir":"clause(get,perfect,neg,pron(3,sg,m),rel(np(sense,sg,def,[]),clause(give,past,pos,name('God'),io(np(apple,pl,indef,[little,green]),gap),[])))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

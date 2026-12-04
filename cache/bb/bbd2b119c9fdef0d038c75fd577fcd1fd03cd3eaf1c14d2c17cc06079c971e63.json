@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Let me try an IR directly."},{"type":"tool_use","id":"toolu_01Hb11xrRarJoD1CRKiSfVgp","name":"write","input":{"ir":"clause(get,imperative,pos,pron(2,sg,A),oc(pron(3,sg,n),adj([done])),[adv(anyway),sub(you_can)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

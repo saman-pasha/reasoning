@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe of/2 with a name head fails. Simplify to test."},{"type":"tool_use","id":"toolu_01Mz77DeM3riSeEGYGBBV27H","name":"write","input":{"ir":"clause(refuse,past,pos,np(person,pl,many,[hungarian]),inf(take_part,none),[])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

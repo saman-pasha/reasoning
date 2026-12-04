@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe and/1 inside of isn't allowed; try with 6 args."},{"type":"tool_use","id":"toolu_01S1fqb3JB4FSZHb8g73Wniw","name":"write","input":{"ir":"clause(give,present,pos,of(name('four and three'),np(summation,sg,def,[])),name('seven'),[])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

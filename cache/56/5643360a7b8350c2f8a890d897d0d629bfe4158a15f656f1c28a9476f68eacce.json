@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try rewrite sentences."},{"type":"tool_use","id":"toolu_01J2BnLpkAzcnDuKBqP7QX1n","name":"read","input":{"sentence":"Finishing the job was going to take two or three months."},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

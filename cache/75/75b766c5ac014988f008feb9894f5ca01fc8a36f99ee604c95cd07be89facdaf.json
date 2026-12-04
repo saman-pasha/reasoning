@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01BQ4WVsQVJoDPX1781dATVr","name":"rows","input":{"rows":[{"kind":"adverb","word":"whatever"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

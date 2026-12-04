@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_014xDZhv6YbkLUMZ7kqojTEb","name":"write","input":{"ir":"phrase(np_pp(np(book,sg,def,[adv(better,known)]),pp(of,np(two,pl,def,[]))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

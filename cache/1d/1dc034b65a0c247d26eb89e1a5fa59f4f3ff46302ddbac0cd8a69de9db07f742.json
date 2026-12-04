@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01HtzAijmoVMyrGBHwyrJx1k","name":"write","input":{"ir":"copula(present,pos,name('Man'),adj([and([polymorphic,polytypic]),both]))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0111ZP2mfnB7FGvHCw3mx8zG","name":"rows","input":{"rows":[{"kind":"adjective","word":"non-paying"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

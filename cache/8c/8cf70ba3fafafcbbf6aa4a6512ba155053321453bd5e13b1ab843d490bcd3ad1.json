@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try adv."},{"type":"tool_use","id":"toolu_01BjMZkqfHjJmi3vQ5ohokjj","name":"write","input":{"ir":"clause(happen,past,neg,pron(3,sg,n),none,[adv(until_afterward)])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

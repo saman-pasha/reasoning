@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try writing an IR directly."},{"type":"tool_use","id":"toolu_01KvQDToBQUnB48898F4oif6","name":"write","input":{"ir":"clause(need,future,pos,pron(3,sg,m),np_pp(np(two,sg,indef,[]),inf(go,none)),[])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

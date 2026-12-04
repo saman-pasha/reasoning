@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01JHjgQuZ6Jyx5edgskxZX1Q","name":"write","input":{"ir":"copula(present,pos,np(shigella,sg,mass,[]),part(one,np_pp(np(substance,pl,def,[adv(most,toxic)]),pp(to,np(man,sg,mass,[])))))"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

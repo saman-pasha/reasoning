@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_019sj8JkgBisytgffSAqjua8","name":"read","input":{"sentence":"We are safe."},"caller":{"type":"direct"}},{"type":"tool_use","id":"toolu_01QptswF8SobjbAa1L8THPYN","name":"read","input":{"sentence":"We are out of there."},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01A9kBUvE5xvux9nfcojNCrx","name":"answer","input":{"ir":"","rewrite":"The common people determine the group character. The common people preserve its customs from generation to generation.","cocolog":""},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

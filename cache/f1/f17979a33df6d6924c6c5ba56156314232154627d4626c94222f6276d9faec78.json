@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_01Kgg5SPMGaSSvFWuSV9Ywgt","name":"write","input":{"ir":"clause(employ,pass(perfect),pos,np(technique,pl,indef,[various,immunotherapeutic]),none,[pp(with,np(patient,pl,indef,[n(aid)]))])"},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

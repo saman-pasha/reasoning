@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Maybe tense present with clause/6 unusual; try past to test."},{"type":"tool_use","id":"toolu_019E8APKnAqeot5Pgg7SakCD","name":"write","input":{"ir":"clause(coop_up,present,pos,pron(3,sg,f),refl(pron(3,sg,f)),[pp(in,np(library,sg,def,[]))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

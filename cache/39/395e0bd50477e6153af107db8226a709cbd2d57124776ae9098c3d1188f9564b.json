@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR directly."},{"type":"tool_use","id":"toolu_01Bw3igNDWxK7Hsi3wMTKGMF","name":"write","input":{"ir":"clause(make,present,pos,name('Cadillac'),np(statement,sg,indef,[]),[pp(about,q(clause(be,present,pos,pron(2,sg,A),wh(who),[])))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR directly."},{"type":"tool_use","id":"toolu_01FURqinu3SY3uJXj63oAhPU","name":"write","input":{"ir":"clause(use,past,pos,pron(3,sg,f),np(r,pl,indef,[rolling]),[pp(as_in,name('Spanish'))])"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}

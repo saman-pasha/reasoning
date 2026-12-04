@@ -1,0 +1,1 @@
+{"content":[{"type":"tool_use","id":"toolu_0115YAs57V6UoghBDpEA8pwg","name":"rows","input":{"rows":[{"kind":"adjective","word":"al-Qaeda"}]},"caller":{"type":"direct"}}],"stop_reason":"tool_use","rebuilt":"a run log, tools/logic/live.pl cache="}

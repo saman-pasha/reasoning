@@ -1,0 +1,1 @@
+{"content":[{"type":"text","text":"Try an IR: copula with zero subject."},{"type":"tool_use","id":"toolu_019JiFtTjiecorLKXhSu9KeG","name":"write","input":{"ir":"copula(present,pos,pron(3,sg,zero),adj([ap(better_off,pp(than,of(pron(3,sg,m),np(classmate,sg,def,[]))))]))"},"caller":{"type":"direct"}}],"stop_reason":"end_turn","rebuilt":"a run log, tools/logic/live.pl cache="}
