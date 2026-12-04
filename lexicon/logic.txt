@@ -1047,3 +1047,13 @@ Wait a moment.	moment(a(moment)). imperative(at_time(wait(you), a(moment))).
 Then he still came.	past(then(still(come(he)))).
 Indeed, the rain may still come.	may(indeed(still(come(the(rain))))).
 He believed, naively, that she would leave.	past(naively(believe(he, that(conditional(leave(she)))))).
+He was given a book.	book(a(book)). past(give(someone, he, a(book))).
+He was given credit for his work.	past(for(give(someone, he, credit), of(work, he))).
+They were sent a letter.	letter(a(letter)). past(send(someone, they, a(letter))).
+The sunglasses are dark.	dark(the(pl(sunglass))).
+Her sunglasses reflected his image.	past(reflect(of(pl(sunglass), she), of(image, he))).
+He travelled.	past(travel(he)).
+The whistle signalled the end of the game.	past(signal(the(whistle), of(end, the(game)))).
+She must be somewhere.	must(somewhere(she)).
+Paw prints were everywhere.	is_print(a(pl(nn(paw, print)))). nn(paw, a(pl(nn(paw, print)))). past(everywhere(a(pl(nn(paw, print))))).
+He is home.	home(he).

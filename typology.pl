@@ -2505,6 +2505,10 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
         ty_meas_ok(IR1, L)
     *-> true
+    ;   ty_dbl_text(L, Text, Lowered, Text1),
+        ty_read_one(L, Text1, IR2, Topics),
+        IR1 = '$ty_out'(IR2)
+    *-> true
     ;   ty_fpp_chance(L, Mood, Written, Lowered, Pl, WrittenM, LoweredM),
         once(ty_fpp_read(L, Text, WrittenM, LoweredM, Topics, Mood, IR1)),
         ty_fpp_fits(L, Pl, IR1)
@@ -2672,28 +2676,7 @@ ty_read_one(L, Text, IR, Topics) :-
         ty_ocadv_put(M, IR0, IR1)
     *-> true
     ;   \+ nb_current('$ty_madv', on),
-        ty_madv_chance(L, Lowered, Js),
-        b_setval('$ty_madv', on),
-        ty_pw_rows(L, Js, ty_read_one(L, Text, IR2, Topics)),
-        b_setval('$ty_madv', off),
-        ty_pw_used(Js, IR2),
-        IR1 = '$ty_out'(IR2)
-    *-> true
-    ;   \+ nb_current('$ty_madv', on),
-        ty_padv_chance(L, Lowered, As),
-        b_setval('$ty_madv', on),
-        ty_padj_rows(L, As, ty_read_one(L, Text, IR2, Topics)),
-        b_setval('$ty_madv', off),
-        ty_padv_used(As, IR2),
-        IR1 = '$ty_out'(IR2)
-    *-> true
-    ;   \+ nb_current('$ty_madv', on),
-        ty_padv_chance(L, Lowered, As),
-        ty_padv_back(L, Text, Lowered, M, Text1),
-        b_setval('$ty_madv', on),
-        ty_padj_rows(L, As, ty_read_one(L, Text1, IR3, Topics)),
-        b_setval('$ty_madv', off),
-        ty_padv_used(As, IR3), ty_cback_grade(M, IR3, IR2),
+        ty_madv_read(L, Text, Lowered, Topics, IR2),
         IR1 = '$ty_out'(IR2)
     *-> true
     ;   ty_fadv_chance(L, Lowered, M4, A4),
@@ -2918,6 +2901,38 @@ ty_float_chance(L, Ws, I, K, Moved) :-
         ty_pronoun(L, o, [O], Fs), ty_adposition(L, of, Of), is_list(Of)
     ->  ( append([W|Of], [O|Rest1], Moved) ; Moved = [W|Rest] )
     ;   Moved = [W|Rest]
+    ).
+
+%% A VERB'S FORM THAT DOUBLES ITS L (since 1.178.0): a text with a word
+%% that is the past or the -ing form of a verb of the template's
+%% ty_verb_list(L, double_l, Bases) row written with its last l twice
+%% (English British `travelled', `signalled', `marvelling') is read as
+%% the text with the form of one l (`traveled'), where the words read
+%% nothing as they are; the writer writes the form of one l.
+ty_dbl_text(L, Text, Lowered, Text1) :-
+    once(ty_verb_list(L, double_l, _)),
+    once(( member(W, Lowered), atom(W), ty_dbl_word(L, W, _) )),
+    atomic_list_concat(Parts, ' ', Text),
+    maplist(ty_dbl_part(L), Parts, Parts1),
+    atomic_list_concat(Parts1, ' ', Text1), Text1 \== Text.
+
+ty_dbl_word(L, W0, W1) :-
+    ( sub_atom(W0, B, 1, 0, C), memberchk(C, [',', '.', ';', ':', '!', '?']) -> sub_atom(W0, 0, B, 1, W) ; W = W0 ),
+    (   atom_concat(V, led, W), S = ed
+    ;   atom_concat(V, ling, W), S = ing
+    ),
+    atom_concat(_, l, V), ty_verb_of(L, double_l, V), !,
+    atom_concat(V, S, W1).
+
+ty_dbl_part(L, P, P1) :-
+    (   downcase_atom(P, Low), ty_dbl_word(L, Low, W1)
+    ->  ( sub_atom(P, B, 1, 0, C), memberchk(C, [',', '.', ';', ':', '!', '?']) -> sub_atom(P, B, 1, 0, Tail) ; Tail = '' ),
+        (   sub_atom(P, 0, 1, _, F), upcase_atom(F, F), downcase_atom(F, Fl), F \== Fl
+        ->  sub_atom(W1, 0, 1, _, F1), sub_atom(W1, 1, _, 0, R1), upcase_atom(F1, F2), atom_concat(F2, R1, W2)
+        ;   W2 = W1
+        ),
+        atom_concat(W2, Tail, P1)
+    ;   P1 = P
     ).
 
 %% A COPULA AFTER AN ADPOSITION PHRASE (since 1.175.0): a text whose first
@@ -3236,6 +3251,31 @@ ty_pvc_read(K, L, Text, Written, Lowered, Topics, Mood, IR) :-
 %% 1.172.0): a command verb's particle, then a phrasal row's other object;
 %% a clause of their own, so ty_read_one/4 stays on a page. Then (since
 %% 1.174.0) the chance of two objects (ty_ioc_read/7).
+%% THE THREE CHANCES OF AN ADVERB READ AGAIN (since 1.178.0 a predicate of
+%% their own, which keeps ty_read_one/4 in a page): the adverbs a row may
+%% take, the participle adjectives read as adverbs, and the same with the
+%% graded word put back. Each reads the whole sentence again, once.
+ty_madv_read(L, Text, Lowered, Topics, IR) :-
+    (   ty_madv_chance(L, Lowered, Js),
+        b_setval('$ty_madv', on),
+        ty_pw_rows(L, Js, ty_read_one(L, Text, IR, Topics)),
+        b_setval('$ty_madv', off),
+        ty_pw_used(Js, IR)
+    *-> true
+    ;   ty_padv_chance(L, Lowered, As),
+        b_setval('$ty_madv', on),
+        ty_padj_rows(L, As, ty_read_one(L, Text, IR, Topics)),
+        b_setval('$ty_madv', off),
+        ty_padv_used(As, IR)
+    *-> true
+    ;   ty_padv_chance(L, Lowered, As),
+        ty_padv_back(L, Text, Lowered, M, Text1),
+        b_setval('$ty_madv', on),
+        ty_padj_rows(L, As, ty_read_one(L, Text1, IR3, Topics)),
+        b_setval('$ty_madv', off),
+        ty_padv_used(As, IR3), ty_cback_grade(M, IR3, IR)
+    ).
+
 ty_late_phrasal(L, Text, Written, Lowered, Topics, Mood, IR) :-
     (   '$ty_phrasal_made'(L),
         (   ty_pvc_read(command, L, Text, Written, Lowered, Topics, Mood, IR)
@@ -7276,15 +7316,46 @@ ty_passive(L, C) -->
     { C = clause(V, pass(_), _, _, O, _), '$ty_pass_made'(L) },
     ty_pass_ahead(L),
     ty_here(S0),
-    { ( O = inf(_, _, _) ; O = none ; O = oc(_), ty_ocp_ahead(L, S0) ),
+    { ( O = inf(_, _, _), Kp = no ; O = none, Kp = no ; O = oc(_), ty_ocp_ahead(L, S0), Kp = no ; ty_pass_kept_slot(L, C, S0), Kp = yes ),
       ( nb_current('$ty_pass', Old) -> true ; Old = off ),
       b_setval('$ty_pass', on),
       ( nb_current('$ty_pprog', OldP) -> true ; OldP = on ),
       ty_pprog_ahead(L, S0) },
     ty_pass_body(L, C),
+    ty_here(S1),
     { b_setval('$ty_pass', Old), b_setval('$ty_pprog', OldP), ty_wh_count(C, yes_no),
-      ( O == none -> true ; O = oc(_) -> true ; ty_object_infinitive(L, V) ),
+      ( Kp == yes -> ty_pass_kept(L, V, O), \+ ty_pass_kept_verb(L, C, S0, S1) ; O == none -> true ; O = oc(_) -> true ; ty_pass_kept(L, V, O) -> true ; ty_object_infinitive(L, V) ),
       ty_agent_first(L, S0, C) }.
+
+%% A PASSIVE THAT KEEPS AN OBJECT (since 1.178.0): a verb of two objects
+%% (ty_verb_list(L, two_objects, Base), '$ty_iov'/2), its subject the one
+%% the thing goes to and its object the thing, a noun phrase (`He was
+%% given a book.' clause(give, pass(past), pos, pron(3, sg, m), np(book,
+%% sg, indef, []))). Tried after the passive's other objects. Reading,
+%% the object is tried only where the words hold a participle of such a
+%% verb ('$ty_iovp'/2, made at load) and the word after it is no adverb
+%% and begins no adposition (`is being shown tonight' has no object):
+%% with the object open at every passive, a long line's passive cost 1.5
+%% million inferences more. The reading is kept only where the branch's
+%% object is one (Kp: never none, which would read no object a second
+%% time), and not where a relative clause's passive (its subject the gap)
+%% ends the words with a bare plural whose word is a finite verb's form
+%% (ty_pass_kept_verb/4: `The dog that was fed sleeps.', the main clause's
+%% verb). Writing, only for such an object (ty_pass_kept/3).
+ty_pass_kept_slot(L, clause(V, _, _, _, O, _), S0) :-
+    (   var(O) ->
+        nonvar(S0), append(_, [W, X|_], S0), atom(W), '$ty_iovp'(W, L), atom(X),
+        \+ ty_word_class(L, adverb, X), \+ once(ty_adposition(L, _, [X|_])), !
+    ;   ty_pass_kept(L, V, O)
+    ).
+
+ty_pass_kept_verb(L, clause(_, _, _, S, O, _), S0, S1) :-
+    S1 == [], nonvar(S), functor(S, gap, _), nonvar(O), O = np(_, pl, indef, _),
+    last(S0, W), atom(W), '$ty_vfirst'(W, L, B), B \== W.
+
+ty_pass_kept(L, V, O) :-
+    nonvar(V), '$ty_iov'(V, L), nonvar(O), functor(O, F, A),
+    memberchk(F/A, [np/4, of/2, np_pp/2, name/1, qp/2, rel/2, and/1, pron/3]).
 
 %% A passive's clause; in the chance of an adposition left after it
 %% (ty_strand_chance/2), the clause of the words before the adposition's
@@ -11554,6 +11625,7 @@ ty_verb_row(L, V, T, N, P, Words) :-
 %% A verb of a ty_verb_list(L, two_objects, Base) row (since 1.117.0),
 %% whose objects ty_object//4 may read as two.
 :- dynamic('$ty_iov'/2).
+:- dynamic('$ty_iovp'/2).
 %% A verb of a ty_verb_list(L, linking, Base) row (since 1.122.0), whose
 %% complement ty_object//4 may read as a predicate of its subject.
 :- dynamic('$ty_scv'/2).
@@ -11725,6 +11797,9 @@ ty_vfirst_make(L) :-
     forall(( ty_verb_list(L, two_objects, _), ty_verb(L, IoV, _, _, _, _), \+ '$ty_iov'(IoV, L),
              ty_verb_of(L, two_objects, IoV) ),
            assertz('$ty_iov'(IoV, L))),
+    retractall('$ty_iovp'(_, L)),
+    forall(( '$ty_iov'(IoV2, L), ty_participle_word(L, IoV2, IoW), atom(IoW), \+ '$ty_iovp'(IoW, L) ),
+           assertz('$ty_iovp'(IoW, L))),
     forall(( ty_verb_list(L, linking, _), ty_verb(L, ScV, _, _, _, _), \+ '$ty_scv'(ScV, L),
              ty_verb_of(L, linking, ScV) ),
            assertz('$ty_scv'(ScV, L))),
@@ -12228,7 +12303,14 @@ ty_predet_ahead(L, K, S0) :-
     ;   S0 = [W|_], '$ty_pdw'(W, L, K)
     ).
 
-ty_predet_words(L, K) --> { once(ty_predeterminer(L, K, Ws)) }, ty_tokens(Ws).
+%% Reading, the row whose first word is the next word (since 1.178.0:
+%% English `just' and `merely' are rows of only); writing, the first row.
+ty_predet_words(L, K, S0, S) :-
+    (   nonvar(S0), S0 = [W|_], atom(W)
+    ->  ty_predeterminer(L, K, Ws), Ws = [W|_]
+    ;   once(ty_predeterminer(L, K, Ws))
+    ),
+    ty_tokens(Ws, S0, S).
 
 %% What all may stand before: a definite noun phrase, or one with a
 %% demonstrative, a possessed one, and either with a relative clause or an
@@ -12460,13 +12542,19 @@ ty_coord_features(K, Fs, [Def, N, Anim, Gen]) :-
 
 %% A noun phrase between the marks its role asks for. Next is r when a
 %% relative clause follows it (its last word may take a linked form).
+%% A role no ty_mark/5 row names ('$ty_munmarked'/2, since 1.178.0) is
+%% its noun phrase alone: its slots and checks cost each noun phrase of
+%% the round trips twelve inferences.
 ty_marked_np(L, Role, NP, Features, Next) -->
     { ty_role_case(L, Role) },
-    ty_mark_slot(L, Role, before, Before),
-    ty_np(L, NP, Features, Next),
-    ty_mark_slot(L, Role, after, After),
-    { ty_marks_ok(L, Role, before, Features, Before),
-      ty_marks_ok(L, Role, after, Features, After) }.
+    (   { nonvar(Role), '$ty_munmarked'(L, Role) }
+    ->  ty_np(L, NP, Features, Next)
+    ;   ty_mark_slot(L, Role, before, Before),
+        ty_np(L, NP, Features, Next),
+        ty_mark_slot(L, Role, after, After),
+        { ty_marks_ok(L, Role, before, Features, Before),
+          ty_marks_ok(L, Role, after, Features, After) }
+    ).
 
 %% What a slot may hold, reading (unbound) or writing.
 ty_np_slot(X) :- var(X), !.
@@ -12974,8 +13062,9 @@ ty_rel_marker_ok(L, r(Pl, Rule), Features, Ws) :-
 %% notes those that have one ('$ty_marked'/3, since 1.177.0), and only
 %% they are searched (Persian's and Spanish's objects).
 ty_marked_make(L) :-
-    retractall('$ty_marked'(L, _, _)),
-    forall(( ty_mark(L, R, P, _, _), \+ '$ty_marked'(L, R, P) ), assertz('$ty_marked'(L, R, P))).
+    retractall('$ty_marked'(L, _, _)), retractall('$ty_munmarked'(L, _)),
+    forall(( ty_mark(L, R, P, _, _), \+ '$ty_marked'(L, R, P) ), assertz('$ty_marked'(L, R, P))),
+    forall(( ty_values(role, Rs), member(R, Rs), \+ '$ty_marked'(L, R, _) ), assertz('$ty_munmarked'(L, R))).
 
 ty_marks_ok(L, Role, Place, Features, Marks) :-
     (   '$ty_marked'(L, Role, Place)
@@ -13290,6 +13379,7 @@ ty_feats_links(L) :-
 :- dynamic('$ty_art_defs'/3).
 :- dynamic('$ty_qp_first'/5).
 :- dynamic('$ty_marked'/3).
+:- dynamic('$ty_munmarked'/2).
 :- dynamic('$ty_qp_link'/4).
 :- dynamic('$ty_ending'/6).
 :- dynamic('$ty_cagree'/6).

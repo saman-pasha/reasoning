@@ -762,6 +762,10 @@ ty_partitive(english, both, [both], pl).
 ty_predeterminer(english, such, [such]).
 %% `only' before any noun phrase (since 1.131.0): `He gave only a crumb.'
 ty_predeterminer(english, only, [only]).
+%% `just' and `merely' read as `only' there (since 1.178.0: `Just a
+%% scratch.' only(np(scratch, sg, indef, []))), `only' written.
+ty_predeterminer(english, only, [just]).
+ty_predeterminer(english, only, [merely]).
 %% `even' and `more than' before any noun phrase, as `only' is (since
 %% 1.148.0: `Even atheists can be eschatologically minded.').
 ty_predeterminer(english, even, [even]).
@@ -999,6 +1003,9 @@ ty_verb_list(english, gerund, [admit, advise, anticipate, appreciate, avoid, ban
 %% The verbs whose last consonant doubles before -ing though they have two
 %% syllables (since 1.102.0: `beginning', `preferring').
 ty_verb_list(english, ing_double, [abhor, acquit, admit, allot, begin, commit, compel, concur, confer, control, defer, deter, emit, equip, excel, expel, forget, incur, infer, occur, omit, outwit, patrol, permit, prefer, propel, rebel, recur, refer, regret, submit, transfer, transmit, upset]).
+%% The verbs whose British past and -ing forms double the last l (since
+%% 1.178.0: `travelled', `signalled'), read as the forms of one l.
+ty_verb_list(english, double_l, [cancel, channel, counsel, devil, dial, duel, equal, fuel, funnel, gravel, grovel, jewel, kennel, label, level, libel, marshal, marvel, model, panel, pedal, pencil, quarrel, ravel, revel, rival, shovel, shrivel, signal, snorkel, spiral, stencil, swivel, total, towel, travel, tunnel, unravel, yodel]).
 %% The verbs that may take two objects, the one a thing goes to and the
 %% thing (since 1.117.0: `He gave the customer a demonstration.'): the
 %% verbs of giving, sending and telling, none of the complement list's.
@@ -1084,7 +1091,8 @@ ty_adjective_list(english, infinitive_subject, [for]).
 %% since 1.167.0: a time's adverb written after a word of the predicate
 %% list it grades (`The stock market is down today.')
 ty_adjective_list(english, after_place, [today, yesterday, tomorrow, tonight, now, again]).
-ty_adjective_list(english, predicate, [here, there, out, up, down, in, on, off, over, through, abroad, ahead, behind, inside, outside, upstairs, downstairs, nearby, apart, aside, together, underway, aboard, ashore, around, about, overhead, afloat, astray, asleep, awake, alive, alone]).
+%% somewhere to overseas since 1.178.0 (`She must be somewhere.').
+ty_adjective_list(english, predicate, [here, there, out, up, down, in, on, off, over, through, abroad, ahead, behind, inside, outside, upstairs, downstairs, nearby, apart, aside, together, underway, aboard, ashore, around, about, overhead, afloat, astray, asleep, awake, alive, alone, somewhere, elsewhere, everywhere, nowhere, anywhere, away, back, home, indoors, outdoors, overseas]).
 %% The adjectives a clause of `that' may follow (since 1.163.0: `Glad that
 %% they succeeded.', `She was afraid that her bloomers might have been
 %% showing.').

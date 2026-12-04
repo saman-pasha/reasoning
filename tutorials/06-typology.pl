@@ -234,7 +234,8 @@ main :-
                leads_and_times,
                the_and_among,
                nothing_and_there,
-               what_to_do_and_waits ]),
+               what_to_do_and_waits,
+               given_and_travelled ]),
            once(Section)),
     format("~ndone~n", []).
 
@@ -2479,6 +2480,23 @@ what_to_do_and_waits :-
     once(typology_read(english, 'The case, then, is closed.', IR4)),
     typology_write(english, IR4, W4),
     must('an adverb between commas, written last', W4, 'The case is closed then.').
+
+
+%% 142. GIVEN A BOOK, TRAVELLED, SOMEWHERE (1.178.0). A passive whose
+%% subject was the active's indirect object keeps the direct object; a verb
+%% that ends in one l doubles it before -ed and -ing in British spelling,
+%% and is written as the American; somewhere, home and the like are a
+%% copula's predicate.
+given_and_travelled :-
+    typology_load(english),
+    once(typology_read(english, 'He was given a book.', IR1)),
+    must('a passive that keeps its object', IR1, clause(give, pass(past), pos, pron(3, sg, m), np(book, sg, indef, []))),
+    once(typology_read(english, 'He travelled.', IR2)),
+    must('travelled', IR2, clause(travel, past, pos, pron(3, sg, m), none)),
+    typology_write(english, IR2, W2),
+    must('and written so', W2, 'He traveled.'),
+    once(typology_read(english, 'She must be somewhere.', IR3)),
+    must('somewhere as a predicate', IR3, copula(modal(must), pos, pron(3, sg, f), adj([somewhere]))).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

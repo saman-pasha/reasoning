@@ -1168,6 +1168,7 @@ ty_noun_in(english, aloneness, none, unknown, aloneness, regular).
 ty_noun_in(english, aloofness, none, unknown, aloofness, regular).
 ty_noun_in(english, alopecia, none, unknown, alopecia, regular).
 ty_noun_in(english, alouatta, none, unknown, alouatta, regular).
+ty_noun_in(english, alp, none, unknown, alp, regular).
 ty_noun_in(english, alpaca, none, unknown, alpaca, regular).
 ty_noun_in(english, alpenstock, none, unknown, alpenstock, regular).
 ty_noun_in(english, alpha, none, unknown, alpha, regular).
@@ -1248,6 +1249,7 @@ ty_noun_in(english, amaurosis, none, unknown, amaurosis, regular).
 ty_noun_in(english, amazement, none, unknown, amazement, regular).
 ty_noun_in(english, amazon, none, unknown, amazon, regular).
 ty_noun_in(english, amazonite, none, unknown, amazonite, regular).
+ty_noun_in(english, ambage, none, unknown, ambage, regular).
 ty_noun_in(english, ambassador, none, person, ambassador, regular).
 ty_noun_in(english, ambassadorship, none, unknown, ambassadorship, regular).
 ty_noun_in(english, ambassadress, none, unknown, ambassadress, regular).
@@ -1293,6 +1295,7 @@ ty_noun_in(english, amen, none, unknown, amen, regular).
 ty_noun_in(english, amenability, none, unknown, amenability, regular).
 ty_noun_in(english, amenableness, none, unknown, amenableness, regular).
 ty_noun_in(english, amendment, none, unknown, amendment, regular).
+ty_noun_in(english, amends, none, unknown, amends, regular).
 ty_noun_in(english, amenia, none, unknown, amenia, regular).
 ty_noun_in(english, amenity, none, unknown, amenity, regular).
 ty_noun_in(english, amenorrhea, none, unknown, amenorrhea, regular).
@@ -1348,6 +1351,7 @@ ty_noun_in(english, ammunition, none, unknown, ammunition, regular).
 ty_noun_in(english, amnesia, none, unknown, amnesia, regular).
 ty_noun_in(english, amnesic, none, person, amnesic, regular).
 ty_noun_in(english, amnesty, none, unknown, amnesty, regular).
+ty_noun_in(english, amnio, none, unknown, amnio, regular).
 ty_noun_in(english, amniocentesis, none, unknown, amniocentesis, regular).
 ty_noun_in(english, amnion, none, unknown, amnion, regular).
 ty_noun_in(english, amniote, none, unknown, amniote, regular).
@@ -1435,6 +1439,7 @@ ty_noun_in(english, amyotonia, none, unknown, amyotonia, regular).
 ty_noun_in(english, amyotrophia, none, unknown, amyotrophia, regular).
 ty_noun_in(english, amyotrophy, none, unknown, amyotrophy, regular).
 ty_noun_in(english, amyxia, none, unknown, amyxia, regular).
+ty_noun_in(english, ana, none, unknown, ana, regular).
 ty_noun_in(english, anabantidae, none, unknown, anabantidae, regular).
 ty_noun_in(english, anabaptist, none, person, anabaptist, regular).
 ty_noun_in(english, anabiosis, none, unknown, anabiosis, regular).
@@ -1675,6 +1680,7 @@ ty_noun_in(english, anisotropy, none, unknown, anisotropy, regular).
 ty_noun_in(english, anjou, none, unknown, anjou, regular).
 ty_noun_in(english, ankle, none, unknown, ankle, regular).
 ty_noun_in(english, anklebone, none, unknown, anklebone, regular).
+ty_noun_in(english, anklet, none, unknown, anklet, regular).
 ty_noun_in(english, ankus, none, unknown, ankus, regular).
 ty_noun_in(english, ankyloglossia, none, unknown, ankyloglossia, regular).
 ty_noun_in(english, ankylosaur, none, unknown, ankylosaur, regular).
@@ -1911,6 +1917,7 @@ ty_noun_in(english, antisyphilitic, none, unknown, antisyphilitic, regular).
 ty_noun_in(english, antitauon, none, unknown, antitauon, regular).
 ty_noun_in(english, antithesis, none, unknown, antithesis, regular).
 ty_noun_in(english, antitoxin, none, unknown, antitoxin, regular).
+ty_noun_in(english, antitrade, none, unknown, antitrade, regular).
 ty_noun_in(english, antitrust, none, unknown, antitrust, regular).
 ty_noun_in(english, antitussive, none, unknown, antitussive, regular).
 ty_noun_in(english, antitype, none, unknown, antitype, regular).
@@ -2477,6 +2484,7 @@ ty_noun_in(english, asclepias, none, unknown, asclepias, regular).
 ty_noun_in(english, ascocarp, none, unknown, ascocarp, regular).
 ty_noun_in(english, ascolichen, none, unknown, ascolichen, regular).
 ty_noun_in(english, ascoma, none, unknown, ascoma, regular).
+ty_noun_in(english, ascomycete, none, unknown, ascomycete, regular).
 ty_noun_in(english, ascomycetes, none, unknown, ascomycetes, regular).
 ty_noun_in(english, ascospore, none, unknown, ascospore, regular).
 ty_noun_in(english, ascot, none, unknown, ascot, regular).
@@ -2573,6 +2581,7 @@ ty_noun_in(english, assimilator, none, unknown, assimilator, regular).
 ty_noun_in(english, assist, none, unknown, assist, regular).
 ty_noun_in(english, assistance, none, unknown, assistance, regular).
 ty_noun_in(english, assistant, none, person, assistant, regular).
+ty_noun_in(english, assize, none, unknown, assize, regular).
 ty_noun_in(english, associability, none, unknown, associability, regular).
 ty_noun_in(english, associableness, none, unknown, associableness, regular).
 ty_noun_in(english, associate, none, person, associate, regular).
@@ -3003,6 +3012,7 @@ ty_noun_in(english, aztreonam, none, unknown, aztreonam, regular).
 ty_noun_in(english, azurite, none, unknown, azurite, regular).
 ty_noun_in(english, azymia, none, unknown, azymia, regular).
 ty_noun_in(english, 'b-meson', none, unknown, 'b-meson', regular).
+ty_noun_in(english, baa, none, unknown, baa, regular).
 ty_noun_in(english, 'baa-lamb', none, unknown, 'baa-lamb', regular).
 ty_noun_in(english, babassu, none, unknown, babassu, regular).
 ty_noun_in(english, babbiting, none, unknown, babbiting, regular).
@@ -3464,6 +3474,7 @@ ty_noun_in(english, bashfulness, none, unknown, bashfulness, regular).
 ty_noun_in(english, basicity, none, unknown, basicity, regular).
 ty_noun_in(english, basidiocarp, none, unknown, basidiocarp, regular).
 ty_noun_in(english, basidiolichen, none, unknown, basidiolichen, regular).
+ty_noun_in(english, basidiomycete, none, unknown, basidiomycete, regular).
 ty_noun_in(english, basidiospore, none, unknown, basidiospore, regular).
 ty_noun_in(english, basidium, none, unknown, basidium, regular).
 ty_noun_in(english, basil, none, unknown, basil, regular).
@@ -3575,6 +3586,7 @@ ty_noun_in(english, bayou, none, unknown, bayou, regular).
 ty_noun_in(english, bazaar, none, unknown, bazaar, regular).
 ty_noun_in(english, bazooka, none, unknown, bazooka, regular).
 ty_noun_in(english, bbl, none, unknown, bbl, regular).
+ty_noun_in(english, bbs, none, unknown, bbs, regular).
 ty_noun_in(english, bdellium, none, unknown, bdellium, regular).
 ty_noun_in(english, beach, none, unknown, beach, regular).
 ty_noun_in(english, beachball, none, unknown, beachball, regular).
@@ -3959,6 +3971,7 @@ ty_noun_in(english, bilberry, none, unknown, bilberry, regular).
 ty_noun_in(english, bilby, none, unknown, bilby, regular).
 ty_noun_in(english, bile, none, unknown, bile, regular).
 ty_noun_in(english, bilestone, none, unknown, bilestone, regular).
+ty_noun_in(english, bilge, none, unknown, bilge, regular).
 ty_noun_in(english, bilgewater, none, unknown, bilgewater, regular).
 ty_noun_in(english, bilharzia, none, unknown, bilharzia, regular).
 ty_noun_in(english, bilharziasis, none, unknown, bilharziasis, regular).
@@ -4204,6 +4217,7 @@ ty_noun_in(english, bladderwort, none, unknown, bladderwort, regular).
 ty_noun_in(english, bladderwrack, none, unknown, bladderwrack, regular).
 ty_noun_in(english, blade, none, unknown, blade, regular).
 ty_noun_in(english, blaeberry, none, unknown, blaeberry, regular).
+ty_noun_in(english, blah, none, unknown, blah, regular).
 ty_noun_in(english, blain, none, unknown, blain, regular).
 ty_noun_in(english, blame, none, unknown, blame, regular).
 ty_noun_in(english, blamelessness, none, unknown, blamelessness, regular).
@@ -4340,6 +4354,7 @@ ty_noun_in(english, bloodthirstiness, none, unknown, bloodthirstiness, regular).
 ty_noun_in(english, bloodworm, none, unknown, bloodworm, regular).
 ty_noun_in(english, bloodwort, none, unknown, bloodwort, regular).
 ty_noun_in(english, bloom, none, unknown, bloom, regular).
+ty_noun_in(english, bloomer, none, unknown, bloomer, regular).
 ty_noun_in(english, blooming, none, unknown, blooming, regular).
 ty_noun_in(english, blooper, none, unknown, blooper, regular).
 ty_noun_in(english, blossom, none, unknown, blossom, regular).
@@ -4440,6 +4455,7 @@ ty_noun_in(english, bobbin, none, unknown, bobbin, regular).
 ty_noun_in(english, bobble, none, unknown, bobble, regular).
 ty_noun_in(english, bobby, none, unknown, bobby, regular).
 ty_noun_in(english, 'bobby-socker', none, unknown, 'bobby-socker', regular).
+ty_noun_in(english, bobbysock, none, unknown, bobbysock, regular).
 ty_noun_in(english, bobbysoxer, none, person, bobbysoxer, regular).
 ty_noun_in(english, bobcat, none, unknown, bobcat, regular).
 ty_noun_in(english, bobfloat, none, unknown, bobfloat, regular).
@@ -5031,6 +5047,7 @@ ty_noun_in(english, bristle, none, unknown, bristle, regular).
 ty_noun_in(english, bristlegrass, none, unknown, bristlegrass, regular).
 ty_noun_in(english, bristletail, none, unknown, bristletail, regular).
 ty_noun_in(english, bristliness, none, unknown, bristliness, regular).
+ty_noun_in(english, brit, none, unknown, brit, regular).
 ty_noun_in(english, britain, none, unknown, britain, regular).
 ty_noun_in(english, britches, none, unknown, britches, regular).
 ty_noun_in(english, british, none, person, british, regular).
@@ -5797,6 +5814,7 @@ ty_noun_in(english, candleberry, none, unknown, candleberry, regular).
 ty_noun_in(english, candlelight, none, unknown, candlelight, regular).
 ty_noun_in(english, candlemaker, none, unknown, candlemaker, regular).
 ty_noun_in(english, candlenut, none, unknown, candlenut, regular).
+ty_noun_in(english, candlepin, none, unknown, candlepin, regular).
 ty_noun_in(english, candlepower, none, unknown, candlepower, regular).
 ty_noun_in(english, candlesnuffer, none, unknown, candlesnuffer, regular).
 ty_noun_in(english, candlestick, none, unknown, candlestick, regular).
@@ -5857,6 +5875,7 @@ ty_noun_in(english, cantata, none, unknown, cantata, regular).
 ty_noun_in(english, canteen, none, unknown, canteen, regular).
 ty_noun_in(english, canter, none, unknown, canter, regular).
 ty_noun_in(english, canthus, none, unknown, canthus, regular).
+ty_noun_in(english, canticle, none, unknown, canticle, regular).
 ty_noun_in(english, cantilever, none, unknown, cantilever, regular).
 ty_noun_in(english, cantillation, none, unknown, cantillation, regular).
 ty_noun_in(english, cantle, none, unknown, cantle, regular).
@@ -6533,6 +6552,7 @@ ty_noun_in(english, ceratosaurus, none, unknown, ceratosaurus, regular).
 ty_noun_in(english, ceratozamia, none, unknown, ceratozamia, regular).
 ty_noun_in(english, cercaria, none, unknown, cercaria, regular).
 ty_noun_in(english, cercospora, none, unknown, cercospora, regular).
+ty_noun_in(english, cere, none, unknown, cere, regular).
 ty_noun_in(english, cereal, none, unknown, cereal, regular).
 ty_noun_in(english, cerebellum, none, unknown, cerebellum, regular).
 ty_noun_in(english, cerebration, none, unknown, cerebration, regular).
@@ -6718,6 +6738,7 @@ ty_noun_in(english, character, none, person, character, regular).
 ty_noun_in(english, characterisation, none, unknown, characterisation, regular).
 ty_noun_in(english, characteristic, none, unknown, characteristic, regular).
 ty_noun_in(english, characterization, none, unknown, characterization, regular).
+ty_noun_in(english, charade, none, unknown, charade, regular).
 ty_noun_in(english, charadrii, none, unknown, charadrii, regular).
 ty_noun_in(english, charcoal, none, unknown, charcoal, regular).
 ty_noun_in(english, charcuterie, none, unknown, charcuterie, regular).
@@ -6917,6 +6938,7 @@ ty_noun_in(english, chigger, none, unknown, chigger, regular).
 ty_noun_in(english, chiggerflower, none, unknown, chiggerflower, regular).
 ty_noun_in(english, chignon, none, unknown, chignon, regular).
 ty_noun_in(english, chigoe, none, unknown, chigoe, regular).
+ty_noun_in(english, chilblain, none, unknown, chilblain, regular).
 ty_noun_in(english, childbed, none, unknown, childbed, regular).
 ty_noun_in(english, childbirth, none, unknown, childbirth, regular).
 ty_noun_in(english, childcare, none, unknown, childcare, regular).
@@ -7450,6 +7472,7 @@ ty_noun_in(english, clerkship, none, unknown, clerkship, regular).
 ty_noun_in(english, cleveland, none, unknown, cleveland, regular).
 ty_noun_in(english, cleverness, none, unknown, cleverness, regular).
 ty_noun_in(english, clevis, none, unknown, clevis, regular).
+ty_noun_in(english, clew, none, unknown, clew, regular).
 ty_noun_in(english, clianthus, none, unknown, clianthus, regular).
 ty_noun_in(english, cliche, none, unknown, cliche, regular).
 ty_noun_in(english, click, none, unknown, click, regular).
@@ -8759,6 +8782,7 @@ ty_noun_in(english, cornsilk, none, unknown, cornsilk, regular).
 ty_noun_in(english, cornsmut, none, unknown, cornsmut, regular).
 ty_noun_in(english, cornstalk, none, unknown, cornstalk, regular).
 ty_noun_in(english, cornstarch, none, unknown, cornstarch, regular).
+ty_noun_in(english, cornu, none, unknown, cornu, regular).
 ty_noun_in(english, cornucopia, none, unknown, cornucopia, regular).
 ty_noun_in(english, corokia, none, unknown, corokia, regular).
 ty_noun_in(english, corolla, none, unknown, corolla, regular).
@@ -8833,6 +8857,7 @@ ty_noun_in(english, coryphantha, none, unknown, coryphantha, regular).
 ty_noun_in(english, corythosaur, none, unknown, corythosaur, regular).
 ty_noun_in(english, corythosaurus, none, unknown, corythosaurus, regular).
 ty_noun_in(english, coryza, none, unknown, coryza, regular).
+ty_noun_in(english, cos, none, unknown, cos, regular).
 ty_noun_in(english, coscoroba, none, unknown, coscoroba, regular).
 ty_noun_in(english, cosec, none, unknown, cosec, regular).
 ty_noun_in(english, cosecant, none, unknown, cosecant, regular).
@@ -9232,6 +9257,7 @@ ty_noun_in(english, creel, none, unknown, creel, regular).
 ty_noun_in(english, creep, none, person, creep, regular).
 ty_noun_in(english, creeper, none, unknown, creeper, regular).
 ty_noun_in(english, creepiness, none, unknown, creepiness, regular).
+ty_noun_in(english, 'creepy-crawly', none, unknown, 'creepy-crawly', regular).
 ty_noun_in(english, creese, none, unknown, creese, regular).
 ty_noun_in(english, cremains, none, unknown, cremains, regular).
 ty_noun_in(english, cremation, none, unknown, cremation, regular).
@@ -9991,6 +10017,7 @@ ty_noun_in(english, dartboard, none, unknown, dartboard, regular).
 ty_noun_in(english, darter, none, unknown, darter, regular).
 ty_noun_in(english, darwin, none, unknown, darwin, regular).
 ty_noun_in(english, darwinism, none, unknown, darwinism, regular).
+ty_noun_in(english, das, none, unknown, das, regular).
 ty_noun_in(english, dash, none, unknown, dash, regular).
 ty_noun_in(english, 'dash-pot', none, unknown, 'dash-pot', regular).
 ty_noun_in(english, dashboard, none, unknown, dashboard, regular).
@@ -10087,6 +10114,7 @@ ty_noun_in(english, deathblow, none, unknown, deathblow, regular).
 ty_noun_in(english, deathrate, none, unknown, deathrate, regular).
 ty_noun_in(english, deathtrap, none, unknown, deathtrap, regular).
 ty_noun_in(english, deathwatch, none, unknown, deathwatch, regular).
+ty_noun_in(english, deb, none, unknown, deb, regular).
 ty_noun_in(english, debacle, none, unknown, debacle, regular).
 ty_noun_in(english, debarkation, none, unknown, debarkation, regular).
 ty_noun_in(english, debarment, none, unknown, debarment, regular).
@@ -10568,6 +10596,7 @@ ty_noun_in(english, derma, none, unknown, derma, regular).
 ty_noun_in(english, dermabrasion, none, unknown, dermabrasion, regular).
 ty_noun_in(english, dermaptera, none, unknown, dermaptera, regular).
 ty_noun_in(english, dermatitis, none, unknown, dermatitis, regular).
+ty_noun_in(english, dermatoglyphic, none, unknown, dermatoglyphic, regular).
 ty_noun_in(english, dermatologist, none, unknown, dermatologist, regular).
 ty_noun_in(english, dermatology, none, unknown, dermatology, regular).
 ty_noun_in(english, dermatome, none, unknown, dermatome, regular).
@@ -11155,6 +11184,7 @@ ty_noun_in(english, discomfited, none, unknown, discomfited, regular).
 ty_noun_in(english, discomfiture, none, unknown, discomfiture, regular).
 ty_noun_in(english, discomfort, none, unknown, discomfort, regular).
 ty_noun_in(english, discomposure, none, unknown, discomposure, regular).
+ty_noun_in(english, discomycete, none, unknown, discomycete, regular).
 ty_noun_in(english, disconcertion, none, unknown, disconcertion, regular).
 ty_noun_in(english, disconcertment, none, unknown, disconcertment, regular).
 ty_noun_in(english, disconnectedness, none, unknown, disconnectedness, regular).
@@ -11539,6 +11569,7 @@ ty_noun_in(english, dominatrix, none, person, dominatrix, regular).
 ty_noun_in(english, domineeringness, none, unknown, domineeringness, regular).
 ty_noun_in(english, dominie, none, unknown, dominie, regular).
 ty_noun_in(english, dominion, none, unknown, dominion, regular).
+ty_noun_in(english, domino, none, unknown, domino, regular).
 ty_noun_in(english, dominus, none, unknown, dominus, regular).
 ty_noun_in(english, domotics, none, unknown, domotics, regular).
 ty_noun_in(english, don, none, person, don, regular).
@@ -11898,6 +11929,7 @@ ty_noun_in(english, duck, none, animate, duck, regular).
 ty_noun_in(english, duckboard, none, unknown, duckboard, regular).
 ty_noun_in(english, ducking, none, unknown, ducking, regular).
 ty_noun_in(english, duckling, none, unknown, duckling, regular).
+ty_noun_in(english, duckpin, none, unknown, duckpin, regular).
 ty_noun_in(english, duckweed, none, unknown, duckweed, regular).
 ty_noun_in(english, ducky, none, unknown, ducky, regular).
 ty_noun_in(english, duct, none, unknown, duct, regular).
@@ -11941,6 +11973,7 @@ ty_noun_in(english, dump, none, unknown, dump, regular).
 ty_noun_in(english, dumpcart, none, unknown, dumpcart, regular).
 ty_noun_in(english, dumper, none, unknown, dumper, regular).
 ty_noun_in(english, dumpiness, none, unknown, dumpiness, regular).
+ty_noun_in(english, dumpling, none, unknown, dumpling, regular).
 ty_noun_in(english, dumpsite, none, unknown, dumpsite, regular).
 ty_noun_in(english, dumpster, none, unknown, dumpster, regular).
 ty_noun_in(english, dun, none, unknown, dun, regular).
@@ -11951,6 +11984,7 @@ ty_noun_in(english, dung, none, unknown, dung, regular).
 ty_noun_in(english, dungaree, none, unknown, dungaree, regular).
 ty_noun_in(english, dungeon, none, unknown, dungeon, regular).
 ty_noun_in(english, dunghill, none, unknown, dunghill, regular).
+ty_noun_in(english, dunker, none, unknown, dunker, regular).
 ty_noun_in(english, dunlin, none, unknown, dunlin, regular).
 ty_noun_in(english, dunnock, none, unknown, dunnock, regular).
 ty_noun_in(english, duo, none, unknown, duo, regular).
@@ -13594,6 +13628,7 @@ ty_noun_in(english, eyecup, none, unknown, eyecup, regular).
 ty_noun_in(english, eyedness, none, unknown, eyedness, regular).
 ty_noun_in(english, eyedrop, none, unknown, eyedrop, regular).
 ty_noun_in(english, eyeful, none, unknown, eyeful, regular).
+ty_noun_in(english, eyeglass, none, unknown, eyeglass, regular).
 ty_noun_in(english, eyehole, none, unknown, eyehole, regular).
 ty_noun_in(english, eyelash, none, unknown, eyelash, regular).
 ty_noun_in(english, eyelessness, none, unknown, eyelessness, regular).
@@ -15482,6 +15517,7 @@ ty_noun_in(english, gasometer, none, unknown, gasometer, regular).
 ty_noun_in(english, gasometry, none, unknown, gasometry, regular).
 ty_noun_in(english, gasp, none, unknown, gasp, regular).
 ty_noun_in(english, gassing, none, unknown, gassing, regular).
+ty_noun_in(english, gasteromycete, none, unknown, gasteromycete, regular).
 ty_noun_in(english, gasteropod, none, unknown, gasteropod, regular).
 ty_noun_in(english, gastralgia, none, unknown, gastralgia, regular).
 ty_noun_in(english, gastrectomy, none, unknown, gastrectomy, regular).
@@ -15495,6 +15531,7 @@ ty_noun_in(english, gastroenterostomy, none, unknown, gastroenterostomy, regular
 ty_noun_in(english, gastrogavage, none, unknown, gastrogavage, regular).
 ty_noun_in(english, gastrolobium, none, unknown, gastrolobium, regular).
 ty_noun_in(english, gastromy, none, unknown, gastromy, regular).
+ty_noun_in(english, gastromycete, none, unknown, gastromycete, regular).
 ty_noun_in(english, gastronome, none, person, gastronome, regular).
 ty_noun_in(english, gastronomy, none, unknown, gastronomy, regular).
 ty_noun_in(english, gastropod, none, unknown, gastropod, regular).
@@ -15504,6 +15541,7 @@ ty_noun_in(english, gastrostomy, none, unknown, gastrostomy, regular).
 ty_noun_in(english, gastrula, none, unknown, gastrula, regular).
 ty_noun_in(english, gastrulation, none, unknown, gastrulation, regular).
 ty_noun_in(english, gasworks, none, unknown, gasworks, regular).
+ty_noun_in(english, gat, none, unknown, gat, regular).
 ty_noun_in(english, gate, none, unknown, gate, regular).
 ty_noun_in(english, gateau, none, unknown, gateau, regular).
 ty_noun_in(english, gatecrasher, none, unknown, gatecrasher, regular).
@@ -15770,6 +15808,7 @@ ty_noun_in(english, gibbousness, none, unknown, gibbousness, regular).
 ty_noun_in(english, gibbsite, none, unknown, gibbsite, regular).
 ty_noun_in(english, gibibit, none, unknown, gibibit, regular).
 ty_noun_in(english, gibibyte, none, unknown, gibibyte, regular).
+ty_noun_in(english, giblet, none, unknown, giblet, regular).
 ty_noun_in(english, gibraltarian, none, unknown, gibraltarian, regular).
 ty_noun_in(english, giddiness, none, unknown, giddiness, regular).
 ty_noun_in(english, gidgee, none, unknown, gidgee, regular).
@@ -15875,6 +15914,7 @@ ty_noun_in(english, glassful, none, unknown, glassful, regular).
 ty_noun_in(english, glasshouse, none, unknown, glasshouse, regular).
 ty_noun_in(english, glassmaker, none, person, glassmaker, regular).
 ty_noun_in(english, glassware, none, unknown, glassware, regular).
+ty_noun_in(english, glasswork, none, unknown, glasswork, regular).
 ty_noun_in(english, glassworker, none, unknown, glassworker, regular).
 ty_noun_in(english, glasswort, none, unknown, glasswort, regular).
 ty_noun_in(english, glaswegian, none, person, glaswegian, regular).
@@ -16039,6 +16079,7 @@ ty_noun_in(english, goatsbeard, none, unknown, goatsbeard, regular).
 ty_noun_in(english, goatsfoot, none, unknown, goatsfoot, regular).
 ty_noun_in(english, goatskin, none, unknown, goatskin, regular).
 ty_noun_in(english, goatsucker, none, unknown, goatsucker, regular).
+ty_noun_in(english, gob, none, unknown, gob, regular).
 ty_noun_in(english, gobbet, none, unknown, gobbet, regular).
 ty_noun_in(english, gobbledygook, none, unknown, gobbledygook, regular).
 ty_noun_in(english, gobbler, none, unknown, gobbler, regular).
@@ -16081,6 +16122,7 @@ ty_noun_in(english, goldenbush, none, unknown, goldenbush, regular).
 ty_noun_in(english, goldeneye, none, unknown, goldeneye, regular).
 ty_noun_in(english, goldenrod, none, unknown, goldenrod, regular).
 ty_noun_in(english, goldenseal, none, unknown, goldenseal, regular).
+ty_noun_in(english, goldfield, none, unknown, goldfield, regular).
 ty_noun_in(english, goldfinch, none, unknown, goldfinch, regular).
 ty_noun_in(english, goldfish, none, unknown, goldfish, regular).
 ty_noun_in(english, goldilocks, none, unknown, goldilocks, regular).
@@ -16473,6 +16515,7 @@ ty_noun_in(english, grissino, none, unknown, grissino, regular).
 ty_noun_in(english, grist, none, unknown, grist, regular).
 ty_noun_in(english, gristle, none, unknown, gristle, regular).
 ty_noun_in(english, gristmill, none, unknown, gristmill, regular).
+ty_noun_in(english, grit, none, unknown, grit, regular).
 ty_noun_in(english, gritrock, none, unknown, gritrock, regular).
 ty_noun_in(english, grits, none, unknown, grits, regular).
 ty_noun_in(english, gritstone, none, unknown, gritstone, regular).
@@ -16755,6 +16798,7 @@ ty_noun_in(english, gynophobia, none, unknown, gynophobia, regular).
 ty_noun_in(english, gynophore, none, unknown, gynophore, regular).
 ty_noun_in(english, gynostegium, none, unknown, gynostegium, regular).
 ty_noun_in(english, gynura, none, unknown, gynura, regular).
+ty_noun_in(english, gyp, none, unknown, gyp, regular).
 ty_noun_in(english, gyps, none, unknown, gyps, regular).
 ty_noun_in(english, gypsum, none, unknown, gypsum, regular).
 ty_noun_in(english, gypsy, none, unknown, gypsy, regular).
@@ -16798,6 +16842,7 @@ ty_noun_in(english, hackberry, none, unknown, hackberry, regular).
 ty_noun_in(english, hackbut, none, unknown, hackbut, regular).
 ty_noun_in(english, hackee, none, unknown, hackee, regular).
 ty_noun_in(english, hacker, none, person, hacker, regular).
+ty_noun_in(english, hackle, none, unknown, hackle, regular).
 ty_noun_in(english, hackmatack, none, unknown, hackmatack, regular).
 ty_noun_in(english, hackney, none, unknown, hackney, regular).
 ty_noun_in(english, hacksaw, none, unknown, hacksaw, regular).
@@ -17075,6 +17120,7 @@ ty_noun_in(english, hangman, none, unknown, hangman, men).
 ty_noun_in(english, hangnail, none, unknown, hangnail, regular).
 ty_noun_in(english, hangout, none, unknown, hangout, regular).
 ty_noun_in(english, hangover, none, unknown, hangover, regular).
+ty_noun_in(english, hank, none, unknown, hank, regular).
 ty_noun_in(english, hankey, none, unknown, hankey, regular).
 ty_noun_in(english, hanoverian, none, person, hanoverian, regular).
 ty_noun_in(english, hansom, none, unknown, hansom, regular).
@@ -17773,6 +17819,7 @@ ty_noun_in(english, hindfoot, none, unknown, hindfoot, regular).
 ty_noun_in(english, hindgut, none, unknown, hindgut, regular).
 ty_noun_in(english, hindi, none, unknown, hindi, regular).
 ty_noun_in(english, hindlimb, none, unknown, hindlimb, regular).
+ty_noun_in(english, hindquarter, none, unknown, hindquarter, regular).
 ty_noun_in(english, hindrance, none, unknown, hindrance, regular).
 ty_noun_in(english, hindshank, none, unknown, hindshank, regular).
 ty_noun_in(english, hindsight, none, unknown, hindsight, regular).
@@ -17787,6 +17834,7 @@ ty_noun_in(english, hipbone, none, unknown, hipbone, regular).
 ty_noun_in(english, hipflask, none, unknown, hipflask, regular).
 ty_noun_in(english, hipline, none, unknown, hipline, regular).
 ty_noun_in(english, hippeastrum, none, unknown, hippeastrum, regular).
+ty_noun_in(english, hippie, none, unknown, hippie, regular).
 ty_noun_in(english, hippo, none, unknown, hippo, regular).
 ty_noun_in(english, hippobosca, none, unknown, hippobosca, regular).
 ty_noun_in(english, hippoboscid, none, unknown, hippoboscid, regular).
@@ -17794,6 +17842,8 @@ ty_noun_in(english, hippocampus, none, unknown, hippocampus, regular).
 ty_noun_in(english, hippocrepis, none, unknown, hippocrepis, regular).
 ty_noun_in(english, hippodrome, none, unknown, hippodrome, regular).
 ty_noun_in(english, hippopotamus, none, animate, hippopotamus, regular).
+ty_noun_in(english, hippy, none, unknown, hippy, regular).
+ty_noun_in(english, hipster, none, unknown, hipster, regular).
 ty_noun_in(english, hire, none, person, hire, regular).
 ty_noun_in(english, 'hire-purchase', none, unknown, 'hire-purchase', regular).
 ty_noun_in(english, hireling, none, unknown, hireling, regular).
@@ -18268,6 +18318,7 @@ ty_noun_in(english, https, none, unknown, https, regular).
 ty_noun_in(english, hualapai, none, person, hualapai, regular).
 ty_noun_in(english, hualpai, none, person, hualpai, regular).
 ty_noun_in(english, huamachil, none, unknown, huamachil, regular).
+ty_noun_in(english, huarache, none, unknown, huarache, regular).
 ty_noun_in(english, hub, none, unknown, hub, regular).
 ty_noun_in(english, 'hub-and-spoke', none, unknown, 'hub-and-spoke', regular).
 ty_noun_in(english, 'hubble-bubble', none, unknown, 'hubble-bubble', regular).
@@ -18752,6 +18803,7 @@ ty_noun_in(english, ideography, none, unknown, ideography, regular).
 ty_noun_in(english, ideologist, none, person, ideologist, regular).
 ty_noun_in(english, ideologue, none, person, ideologue, regular).
 ty_noun_in(english, ideology, none, unknown, ideology, regular).
+ty_noun_in(english, ides, none, unknown, ides, regular).
 ty_noun_in(english, idesia, none, unknown, idesia, regular).
 ty_noun_in(english, idiocy, none, unknown, idiocy, regular).
 ty_noun_in(english, idiolatry, none, unknown, idiolatry, regular).
@@ -19901,9 +19953,11 @@ ty_noun_in(english, ironman, none, unknown, ironman, men).
 ty_noun_in(english, ironmonger, none, unknown, ironmonger, regular).
 ty_noun_in(english, ironmongery, none, unknown, ironmongery, regular).
 ty_noun_in(english, irons, none, unknown, irons, regular).
+ty_noun_in(english, ironside, none, unknown, ironside, regular).
 ty_noun_in(english, ironware, none, unknown, ironware, regular).
 ty_noun_in(english, ironweed, none, unknown, ironweed, regular).
 ty_noun_in(english, ironwood, none, unknown, ironwood, regular).
+ty_noun_in(english, ironwork, none, unknown, ironwork, regular).
 ty_noun_in(english, ironworker, none, person, ironworker, regular).
 ty_noun_in(english, irony, none, unknown, irony, regular).
 ty_noun_in(english, irradiation, none, unknown, irradiation, regular).
@@ -20035,6 +20089,7 @@ ty_noun_in(english, jaboticaba, none, unknown, jaboticaba, regular).
 ty_noun_in(english, jacamar, none, unknown, jacamar, regular).
 ty_noun_in(english, jacaranda, none, unknown, jacaranda, regular).
 ty_noun_in(english, jacinth, none, unknown, jacinth, regular).
+ty_noun_in(english, jack, none, unknown, jack, regular).
 ty_noun_in(english, 'jack-a-lantern', none, unknown, 'jack-a-lantern', regular).
 ty_noun_in(english, 'jack-by-the-hedge', none, unknown, 'jack-by-the-hedge', regular).
 ty_noun_in(english, 'jack-in-the-box', none, unknown, 'jack-in-the-box', regular).
@@ -20057,6 +20112,7 @@ ty_noun_in(english, jackscrew, none, unknown, jackscrew, regular).
 ty_noun_in(english, jacksmelt, none, unknown, jacksmelt, regular).
 ty_noun_in(english, jacksnipe, none, unknown, jacksnipe, regular).
 ty_noun_in(english, jackstones, none, unknown, jackstones, regular).
+ty_noun_in(english, jackstraw, none, unknown, jackstraw, regular).
 ty_noun_in(english, jacobin, none, person, jacobin, regular).
 ty_noun_in(english, jacobinism, none, unknown, jacobinism, regular).
 ty_noun_in(english, jacobite, none, unknown, jacobite, regular).
@@ -20084,6 +20140,7 @@ ty_noun_in(english, jailbreak, none, unknown, jailbreak, regular).
 ty_noun_in(english, jailer, none, unknown, jailer, regular).
 ty_noun_in(english, jailhouse, none, unknown, jailhouse, regular).
 ty_noun_in(english, jailor, none, unknown, jailor, regular).
+ty_noun_in(english, jak, none, unknown, jak, regular).
 ty_noun_in(english, jalapeno, none, unknown, jalapeno, regular).
 ty_noun_in(english, jalopy, none, unknown, jalopy, regular).
 ty_noun_in(english, jalousie, none, unknown, jalousie, regular).
@@ -20219,6 +20276,7 @@ ty_noun_in(english, jinx, none, unknown, jinx, regular).
 ty_noun_in(english, jiqui, none, unknown, jiqui, regular).
 ty_noun_in(english, jird, none, unknown, jird, regular).
 ty_noun_in(english, jitney, none, unknown, jitney, regular).
+ty_noun_in(english, jitter, none, unknown, jitter, regular).
 ty_noun_in(english, jitterbug, none, unknown, jitterbug, regular).
 ty_noun_in(english, jitteriness, none, unknown, jitteriness, regular).
 ty_noun_in(english, jiujitsu, none, unknown, jiujitsu, regular).
@@ -20236,6 +20294,7 @@ ty_noun_in(english, jocosity, none, unknown, jocosity, regular).
 ty_noun_in(english, jocote, none, unknown, jocote, regular).
 ty_noun_in(english, jocularity, none, unknown, jocularity, regular).
 ty_noun_in(english, jocundity, none, unknown, jocundity, regular).
+ty_noun_in(english, jodhpur, none, unknown, jodhpur, regular).
 ty_noun_in(english, joewood, none, unknown, joewood, regular).
 ty_noun_in(english, jogger, none, unknown, jogger, regular).
 ty_noun_in(english, joggle, none, unknown, joggle, regular).
@@ -20860,6 +20919,7 @@ ty_noun_in(english, 'kuri-chiku', none, unknown, 'kuri-chiku', regular).
 ty_noun_in(english, kurrajong, none, unknown, kurrajong, regular).
 ty_noun_in(english, kurrat, none, unknown, kurrat, regular).
 ty_noun_in(english, kurta, none, unknown, kurta, regular).
+ty_noun_in(english, kuru, none, unknown, kuru, regular).
 ty_noun_in(english, kurus, none, unknown, kurus, regular).
 ty_noun_in(english, kusan, none, person, kusan, regular).
 ty_noun_in(english, kutch, none, unknown, kutch, regular).
@@ -21029,6 +21089,7 @@ ty_noun_in(english, lampyridae, none, unknown, lampyridae, regular).
 ty_noun_in(english, lanai, none, unknown, lanai, regular).
 ty_noun_in(english, lance, none, unknown, lance, regular).
 ty_noun_in(english, lancelet, none, unknown, lancelet, regular).
+ty_noun_in(english, lancer, none, unknown, lancer, regular).
 ty_noun_in(english, lancet, none, unknown, lancet, regular).
 ty_noun_in(english, lancetfish, none, unknown, lancetfish, regular).
 ty_noun_in(english, lancewood, none, unknown, lancewood, regular).
@@ -21609,6 +21670,7 @@ ty_noun_in(english, licentiate, none, unknown, licentiate, regular).
 ty_noun_in(english, licentiousness, none, unknown, licentiousness, regular).
 ty_noun_in(english, lichanura, none, unknown, lichanura, regular).
 ty_noun_in(english, lichee, none, unknown, lichee, regular).
+ty_noun_in(english, lichen, none, unknown, lichen, regular).
 ty_noun_in(english, lichenales, none, unknown, lichenales, regular).
 ty_noun_in(english, lichgate, none, unknown, lichgate, regular).
 ty_noun_in(english, lichi, none, unknown, lichi, regular).
@@ -22093,6 +22155,7 @@ ty_noun_in(english, longways, none, unknown, longways, regular).
 ty_noun_in(english, longwool, none, unknown, longwool, regular).
 ty_noun_in(english, longyi, none, unknown, longyi, regular).
 ty_noun_in(english, lontar, none, unknown, lontar, regular).
+ty_noun_in(english, loo, none, unknown, loo, regular).
 ty_noun_in(english, loofa, none, unknown, loofa, regular).
 ty_noun_in(english, loofah, none, unknown, loofah, regular).
 ty_noun_in(english, look, none, unknown, look, regular).
@@ -22237,6 +22300,7 @@ ty_noun_in(english, lucre, none, unknown, lucre, regular).
 ty_noun_in(english, lucubration, none, unknown, lucubration, regular).
 ty_noun_in(english, lucuma, none, unknown, lucuma, regular).
 ty_noun_in(english, ludo, none, unknown, ludo, regular).
+ty_noun_in(english, lues, none, unknown, lues, regular).
 ty_noun_in(english, luff, none, unknown, luff, regular).
 ty_noun_in(english, luffa, none, unknown, luffa, regular).
 ty_noun_in(english, luger, none, unknown, luger, regular).
@@ -22980,6 +23044,7 @@ ty_noun_in(english, marriageability, none, unknown, marriageability, regular).
 ty_noun_in(english, marrow, none, unknown, marrow, regular).
 ty_noun_in(english, marrowbone, none, unknown, marrowbone, regular).
 ty_noun_in(english, mars, none, unknown, mars, regular).
+ty_noun_in(english, marseille, none, unknown, marseille, regular).
 ty_noun_in(english, marsh, none, unknown, marsh, regular).
 ty_noun_in(english, marshal, none, person, marshal, regular).
 ty_noun_in(english, marshaling, none, unknown, marshaling, regular).
@@ -23144,6 +23209,7 @@ ty_noun_in(english, matzah, none, unknown, matzah, regular).
 ty_noun_in(english, matzo, none, unknown, matzo, regular).
 ty_noun_in(english, matzoh, none, unknown, matzoh, regular).
 ty_noun_in(english, maul, none, unknown, maul, regular).
+ty_noun_in(english, mauler, none, unknown, mauler, regular).
 ty_noun_in(english, maulstick, none, unknown, maulstick, regular).
 ty_noun_in(english, maund, none, unknown, maund, regular).
 ty_noun_in(english, mausoleum, none, unknown, mausoleum, regular).
@@ -23334,6 +23400,7 @@ ty_noun_in(english, megestrol, none, unknown, megestrol, regular).
 ty_noun_in(english, megillah, none, unknown, megillah, regular).
 ty_noun_in(english, megilp, none, unknown, megilp, regular).
 ty_noun_in(english, megohm, none, unknown, megohm, regular).
+ty_noun_in(english, megrim, none, unknown, megrim, regular).
 ty_noun_in(english, mei, none, unknown, mei, regular).
 ty_noun_in(english, meiosis, none, unknown, meiosis, regular).
 ty_noun_in(english, meitnerium, none, unknown, meitnerium, regular).
@@ -24476,6 +24543,7 @@ ty_noun_in(english, 'moose-wood', none, unknown, 'moose-wood', regular).
 ty_noun_in(english, moosewood, none, unknown, moosewood, regular).
 ty_noun_in(english, mop, none, unknown, mop, regular).
 ty_noun_in(english, mopboard, none, unknown, mopboard, regular).
+ty_noun_in(english, mope, none, unknown, mope, regular).
 ty_noun_in(english, moped, none, unknown, moped, regular).
 ty_noun_in(english, mopper, none, unknown, mopper, regular).
 ty_noun_in(english, moppet, none, unknown, moppet, regular).
@@ -25008,6 +25076,7 @@ ty_noun_in(english, myxobacterium, none, unknown, myxobacterium, regular).
 ty_noun_in(english, myxoedema, none, unknown, myxoedema, regular).
 ty_noun_in(english, myxoma, none, unknown, myxoma, regular).
 ty_noun_in(english, myxomatosis, none, unknown, myxomatosis, regular).
+ty_noun_in(english, myxomycete, none, unknown, myxomycete, regular).
 ty_noun_in(english, myxosporidian, none, unknown, myxosporidian, regular).
 ty_noun_in(english, myxovirus, none, unknown, myxovirus, regular).
 ty_noun_in(english, naan, none, unknown, naan, regular).
@@ -25969,6 +26038,7 @@ ty_noun_in(english, nyctophobia, none, unknown, nyctophobia, regular).
 ty_noun_in(english, nycturia, none, unknown, nycturia, regular).
 ty_noun_in(english, nylghai, none, unknown, nylghai, regular).
 ty_noun_in(english, nylghau, none, unknown, nylghau, regular).
+ty_noun_in(english, nylon, none, unknown, nylon, regular).
 ty_noun_in(english, nylons, none, unknown, nylons, regular).
 ty_noun_in(english, nymph, none, person, nymph, regular).
 ty_noun_in(english, nymphaeaceae, none, unknown, nymphaeaceae, regular).
@@ -26827,6 +26897,7 @@ ty_noun_in(english, overcapitalisation, none, unknown, overcapitalisation, regul
 ty_noun_in(english, overcapitalization, none, unknown, overcapitalization, regular).
 ty_noun_in(english, overcast, none, unknown, overcast, regular).
 ty_noun_in(english, overcharge, none, unknown, overcharge, regular).
+ty_noun_in(english, overclothes, none, unknown, overclothes, regular).
 ty_noun_in(english, overcoat, none, unknown, overcoat, regular).
 ty_noun_in(english, overcoating, none, unknown, overcoating, regular).
 ty_noun_in(english, overcomer, none, unknown, overcomer, regular).
@@ -27543,6 +27614,7 @@ ty_noun_in(english, partygoer, none, unknown, partygoer, regular).
 ty_noun_in(english, parvis, none, unknown, parvis, regular).
 ty_noun_in(english, parvo, none, unknown, parvo, regular).
 ty_noun_in(english, parvovirus, none, unknown, parvovirus, regular).
+ty_noun_in(english, pas, none, unknown, pas, regular).
 ty_noun_in(english, pasang, none, unknown, pasang, regular).
 ty_noun_in(english, pascal, none, unknown, pascal, regular).
 ty_noun_in(english, pasha, none, unknown, pasha, regular).
@@ -27560,6 +27632,7 @@ ty_noun_in(english, 'passe-partout', none, unknown, 'passe-partout', regular).
 ty_noun_in(english, passel, none, unknown, passel, regular).
 ty_noun_in(english, passementerie, none, unknown, passementerie, regular).
 ty_noun_in(english, passenger, none, person, passenger, regular).
+ty_noun_in(english, passer, none, unknown, passer, regular).
 ty_noun_in(english, 'passer-by', none, unknown, 'passer-by', regular).
 ty_noun_in(english, passerby, none, person, passerby, regular).
 ty_noun_in(english, passeridae, none, unknown, passeridae, regular).
@@ -28190,6 +28263,7 @@ ty_noun_in(english, perversion, none, unknown, perversion, regular).
 ty_noun_in(english, perversity, none, unknown, perversity, regular).
 ty_noun_in(english, pervert, none, unknown, pervert, regular).
 ty_noun_in(english, perviousness, none, unknown, perviousness, regular).
+ty_noun_in(english, pes, none, unknown, pes, regular).
 ty_noun_in(english, pesantran, none, unknown, pesantran, regular).
 ty_noun_in(english, pesantren, none, unknown, pesantren, regular).
 ty_noun_in(english, peseta, none, unknown, peseta, regular).
@@ -28995,9 +29069,11 @@ ty_noun_in(english, platter, none, unknown, platter, regular).
 ty_noun_in(english, platy, none, unknown, platy, regular).
 ty_noun_in(english, platycerium, none, unknown, platycerium, regular).
 ty_noun_in(english, platyctenean, none, unknown, platyctenean, regular).
+ty_noun_in(english, platyhelminth, none, unknown, platyhelminth, regular).
 ty_noun_in(english, platypus, none, unknown, platypus, regular).
 ty_noun_in(english, platyrrhinian, none, unknown, platyrrhinian, regular).
 ty_noun_in(english, platysma, none, unknown, platysma, regular).
+ty_noun_in(english, plaudit, none, unknown, plaudit, regular).
 ty_noun_in(english, plausibility, none, unknown, plausibility, regular).
 ty_noun_in(english, plausibleness, none, unknown, plausibleness, regular).
 ty_noun_in(english, play, none, unknown, play, regular).
@@ -29167,6 +29243,7 @@ ty_noun_in(english, pluviometer, none, unknown, pluviometer, regular).
 ty_noun_in(english, pluviometry, none, unknown, pluviometry, regular).
 ty_noun_in(english, ply, none, unknown, ply, regular).
 ty_noun_in(english, plyboard, none, unknown, plyboard, regular).
+ty_noun_in(english, plyer, none, unknown, plyer, regular).
 ty_noun_in(english, plywood, none, unknown, plywood, regular).
 ty_noun_in(english, pneumatics, none, unknown, pneumatics, regular).
 ty_noun_in(english, pneumatophore, none, unknown, pneumatophore, regular).
@@ -29844,6 +29921,7 @@ ty_noun_in(english, prejudice, none, unknown, prejudice, regular).
 ty_noun_in(english, prelacy, none, unknown, prelacy, regular).
 ty_noun_in(english, prelate, none, unknown, prelate, regular).
 ty_noun_in(english, prelature, none, unknown, prelature, regular).
+ty_noun_in(english, prelim, none, unknown, prelim, regular).
 ty_noun_in(english, prelude, none, unknown, prelude, regular).
 ty_noun_in(english, prematureness, none, unknown, prematureness, regular).
 ty_noun_in(english, prematurity, none, unknown, prematurity, regular).
@@ -30457,6 +30535,7 @@ ty_noun_in(english, pseudopod, none, unknown, pseudopod, regular).
 ty_noun_in(english, pseudopodium, none, unknown, pseudopodium, regular).
 ty_noun_in(english, pseudorubella, none, unknown, pseudorubella, regular).
 ty_noun_in(english, pseudoscience, none, unknown, pseudoscience, regular).
+ty_noun_in(english, pseudoscorpion, none, unknown, pseudoscorpion, regular).
 ty_noun_in(english, pseudosmallpox, none, unknown, pseudosmallpox, regular).
 ty_noun_in(english, pseudotsuga, none, unknown, pseudotsuga, regular).
 ty_noun_in(english, pseudovariola, none, unknown, pseudovariola, regular).
@@ -30732,6 +30811,7 @@ ty_noun_in(english, puss, none, unknown, puss, regular).
 ty_noun_in(english, pussley, none, unknown, pussley, regular).
 ty_noun_in(english, pussly, none, unknown, pussly, regular).
 ty_noun_in(english, pussy, none, unknown, pussy, regular).
+ty_noun_in(english, 'pussy-paw', none, unknown, 'pussy-paw', regular).
 ty_noun_in(english, pussycat, none, unknown, pussycat, regular).
 ty_noun_in(english, pussytoes, none, unknown, pussytoes, regular).
 ty_noun_in(english, pustule, none, unknown, pustule, regular).
@@ -30786,6 +30866,7 @@ ty_noun_in(english, pyralis, none, unknown, pyralis, regular).
 ty_noun_in(english, pyramid, none, unknown, pyramid, regular).
 ty_noun_in(english, pyranometer, none, unknown, pyranometer, regular).
 ty_noun_in(english, pyre, none, unknown, pyre, regular).
+ty_noun_in(english, pyrene, none, unknown, pyrene, regular).
 ty_noun_in(english, pyrenoid, none, unknown, pyrenoid, regular).
 ty_noun_in(english, pyrethrum, none, unknown, pyrethrum, regular).
 ty_noun_in(english, pyrex, none, unknown, pyrex, regular).
@@ -30796,6 +30877,7 @@ ty_noun_in(english, pyridoxamine, none, unknown, pyridoxamine, regular).
 ty_noun_in(english, pyridoxine, none, unknown, pyridoxine, regular).
 ty_noun_in(english, pyrilamine, none, unknown, pyrilamine, regular).
 ty_noun_in(english, pyrimidine, none, unknown, pyrimidine, regular).
+ty_noun_in(english, pyrite, none, unknown, pyrite, regular).
 ty_noun_in(english, pyrocellulose, none, unknown, pyrocellulose, regular).
 ty_noun_in(english, pyrocephalus, none, unknown, pyrocephalus, regular).
 ty_noun_in(english, pyrochemistry, none, unknown, pyrochemistry, regular).
@@ -31035,6 +31117,7 @@ ty_noun_in(english, quizmaster, none, unknown, quizmaster, regular).
 ty_noun_in(english, quizzer, none, unknown, quizzer, regular).
 ty_noun_in(english, quodlibet, none, unknown, quodlibet, regular).
 ty_noun_in(english, quoin, none, unknown, quoin, regular).
+ty_noun_in(english, quoit, none, unknown, quoit, regular).
 ty_noun_in(english, quorum, none, unknown, quorum, regular).
 ty_noun_in(english, quota, none, unknown, quota, regular).
 ty_noun_in(english, quotability, none, unknown, quotability, regular).
@@ -31157,6 +31240,7 @@ ty_noun_in(english, radula, none, unknown, radula, regular).
 ty_noun_in(english, raetam, none, unknown, raetam, regular).
 ty_noun_in(english, raffia, none, unknown, raffia, regular).
 ty_noun_in(english, raffinose, none, unknown, raffinose, regular).
+ty_noun_in(english, raffle, none, unknown, raffle, regular).
 ty_noun_in(english, raft, none, unknown, raft, regular).
 ty_noun_in(english, rafter, none, unknown, rafter, regular).
 ty_noun_in(english, raftman, none, unknown, raftman, men).
@@ -31296,6 +31380,7 @@ ty_noun_in(english, rapport, none, unknown, rapport, regular).
 ty_noun_in(english, rapporteur, none, unknown, rapporteur, regular).
 ty_noun_in(english, rapprochement, none, unknown, rapprochement, regular).
 ty_noun_in(english, rapscallion, none, person, rapscallion, regular).
+ty_noun_in(english, raptor, none, unknown, raptor, regular).
 ty_noun_in(english, rapture, none, unknown, rapture, regular).
 ty_noun_in(english, raptus, none, unknown, raptus, regular).
 ty_noun_in(english, rarebit, none, unknown, rarebit, regular).
@@ -31381,6 +31466,7 @@ ty_noun_in(english, ravishment, none, unknown, ravishment, regular).
 ty_noun_in(english, rawhide, none, unknown, rawhide, regular).
 ty_noun_in(english, rawness, none, unknown, rawness, regular).
 ty_noun_in(english, ray, none, unknown, ray, regular).
+ty_noun_in(english, rayon, none, unknown, rayon, regular).
 ty_noun_in(english, razbliuto, none, unknown, razbliuto, regular).
 ty_noun_in(english, razmataz, none, unknown, razmataz, regular).
 ty_noun_in(english, razor, none, unknown, razor, regular).
@@ -32501,6 +32587,7 @@ ty_noun_in(english, 'rock-and-roll', none, unknown, 'rock-and-roll', regular).
 ty_noun_in(english, rockabilly, none, unknown, rockabilly, regular).
 ty_noun_in(english, rockchuck, none, unknown, rockchuck, regular).
 ty_noun_in(english, rockcress, none, unknown, rockcress, regular).
+ty_noun_in(english, rocker, none, unknown, rocker, regular).
 ty_noun_in(english, rockery, none, unknown, rockery, regular).
 ty_noun_in(english, rocket, none, unknown, rocket, regular).
 ty_noun_in(english, rocketry, none, unknown, rocketry, regular).
@@ -32662,6 +32749,7 @@ ty_noun_in(english, roundabout, none, unknown, roundabout, regular).
 ty_noun_in(english, roundedness, none, unknown, roundedness, regular).
 ty_noun_in(english, roundel, none, unknown, roundel, regular).
 ty_noun_in(english, roundelay, none, unknown, roundelay, regular).
+ty_noun_in(english, rounder, none, unknown, rounder, regular).
 ty_noun_in(english, roundhead, none, unknown, roundhead, regular).
 ty_noun_in(english, roundhouse, none, unknown, roundhouse, regular).
 ty_noun_in(english, roundness, none, unknown, roundness, regular).
@@ -32730,7 +32818,9 @@ ty_noun_in(english, rudderfish, none, unknown, rudderfish, regular).
 ty_noun_in(english, rudderpost, none, unknown, rudderpost, regular).
 ty_noun_in(english, rudderstock, none, unknown, rudderstock, regular).
 ty_noun_in(english, ruddiness, none, unknown, ruddiness, regular).
+ty_noun_in(english, ruddle, none, unknown, ruddle, regular).
 ty_noun_in(english, rudeness, none, unknown, rudeness, regular).
+ty_noun_in(english, rudiment, none, unknown, rudiment, regular).
 ty_noun_in(english, ruefulness, none, unknown, ruefulness, regular).
 ty_noun_in(english, ruff, none, unknown, ruff, regular).
 ty_noun_in(english, ruffian, none, person, ruffian, regular).
@@ -33318,6 +33408,7 @@ ty_noun_in(english, scabies, none, unknown, scabies, regular).
 ty_noun_in(english, scabiosa, none, unknown, scabiosa, regular).
 ty_noun_in(english, scabious, none, unknown, scabious, regular).
 ty_noun_in(english, scablands, none, unknown, scablands, regular).
+ty_noun_in(english, scad, none, unknown, scad, regular).
 ty_noun_in(english, scaffold, none, unknown, scaffold, regular).
 ty_noun_in(english, scaffolding, none, unknown, scaffolding, regular).
 ty_noun_in(english, scag, none, unknown, scag, regular).
@@ -34294,6 +34385,7 @@ ty_noun_in(english, shabbiness, none, unknown, shabbiness, regular).
 ty_noun_in(english, shabu, none, unknown, shabu, regular).
 ty_noun_in(english, shack, none, unknown, shack, regular).
 ty_noun_in(english, shackle, none, unknown, shackle, regular).
+ty_noun_in(english, shad, none, unknown, shad, regular).
 ty_noun_in(english, 'shad-flower', none, unknown, 'shad-flower', regular).
 ty_noun_in(english, shadberry, none, unknown, shadberry, regular).
 ty_noun_in(english, shadblow, none, unknown, shadblow, regular).
@@ -34319,6 +34411,7 @@ ty_noun_in(english, shaitan, none, unknown, shaitan, regular).
 ty_noun_in(english, shake, none, unknown, shake, regular).
 ty_noun_in(english, 'shake-up', none, unknown, 'shake-up', regular).
 ty_noun_in(english, shakeout, none, unknown, shakeout, regular).
+ty_noun_in(english, shaker, none, unknown, shaker, regular).
 ty_noun_in(english, shakespeare, none, unknown, shakespeare, regular).
 ty_noun_in(english, shakeup, none, unknown, shakeup, regular).
 ty_noun_in(english, shakiness, none, unknown, shakiness, regular).
@@ -34480,6 +34573,7 @@ ty_noun_in(english, shindig, none, unknown, shindig, regular).
 ty_noun_in(english, shindy, none, unknown, shindy, regular).
 ty_noun_in(english, shine, none, unknown, shine, regular).
 ty_noun_in(english, shiner, none, unknown, shiner, regular).
+ty_noun_in(english, shingle, none, unknown, shingle, regular).
 ty_noun_in(english, shingler, none, unknown, shingler, regular).
 ty_noun_in(english, shininess, none, unknown, shininess, regular).
 ty_noun_in(english, shining, none, unknown, shining, regular).
@@ -34848,6 +34942,7 @@ ty_noun_in(english, silverbush, none, unknown, silverbush, regular).
 ty_noun_in(english, silverfish, none, unknown, silverfish, regular).
 ty_noun_in(english, silverpoint, none, unknown, silverpoint, regular).
 ty_noun_in(english, silverrod, none, unknown, silverrod, regular).
+ty_noun_in(english, silverside, none, unknown, silverside, regular).
 ty_noun_in(english, silversmith, none, unknown, silversmith, regular).
 ty_noun_in(english, silverspot, none, unknown, silverspot, regular).
 ty_noun_in(english, silversword, none, unknown, silversword, regular).
@@ -35041,6 +35136,7 @@ ty_noun_in(english, 'skin-diver', none, unknown, 'skin-diver', regular).
 ty_noun_in(english, skincare, none, unknown, skincare, regular).
 ty_noun_in(english, skinflint, none, unknown, skinflint, regular).
 ty_noun_in(english, skinful, none, unknown, skinful, regular).
+ty_noun_in(english, skinhead, none, unknown, skinhead, regular).
 ty_noun_in(english, skink, none, unknown, skink, regular).
 ty_noun_in(english, skinner, none, unknown, skinner, regular).
 ty_noun_in(english, skinniness, none, unknown, skinniness, regular).
@@ -35056,6 +35152,7 @@ ty_noun_in(english, skirt, none, unknown, skirt, regular).
 ty_noun_in(english, skit, none, unknown, skit, regular).
 ty_noun_in(english, skittishness, none, unknown, skittishness, regular).
 ty_noun_in(english, skittle, none, unknown, skittle, regular).
+ty_noun_in(english, skivvy, none, unknown, skivvy, regular).
 ty_noun_in(english, skua, none, unknown, skua, regular).
 ty_noun_in(english, skulduggery, none, unknown, skulduggery, regular).
 ty_noun_in(english, skulker, none, person, skulker, regular).
@@ -35294,6 +35391,7 @@ ty_noun_in(english, smuggler, none, person, smuggler, regular).
 ty_noun_in(english, smuggling, none, unknown, smuggling, regular).
 ty_noun_in(english, smugness, none, unknown, smugness, regular).
 ty_noun_in(english, smurf, none, unknown, smurf, regular).
+ty_noun_in(english, smut, none, unknown, smut, regular).
 ty_noun_in(english, smuttiness, none, unknown, smuttiness, regular).
 ty_noun_in(english, smyrnium, none, unknown, smyrnium, regular).
 ty_noun_in(english, snack, none, unknown, snack, regular).
@@ -35611,6 +35709,7 @@ ty_noun_in(english, soot, none, unknown, soot, regular).
 ty_noun_in(english, soothsayer, none, person, soothsayer, regular).
 ty_noun_in(english, soothsaying, none, unknown, soothsaying, regular).
 ty_noun_in(english, sootiness, none, unknown, sootiness, regular).
+ty_noun_in(english, sop, none, unknown, sop, regular).
 ty_noun_in(english, soph, none, unknown, soph, regular).
 ty_noun_in(english, sophism, none, unknown, sophism, regular).
 ty_noun_in(english, sophist, none, person, sophist, regular).
@@ -35801,6 +35900,7 @@ ty_noun_in(english, 'spear-point', none, unknown, 'spear-point', regular).
 ty_noun_in(english, spearfish, none, unknown, spearfish, regular).
 ty_noun_in(english, spearmint, none, unknown, spearmint, regular).
 ty_noun_in(english, spearpoint, none, unknown, spearpoint, regular).
+ty_noun_in(english, spec, none, unknown, spec, regular).
 ty_noun_in(english, special, none, unknown, special, regular).
 ty_noun_in(english, specialisation, none, unknown, specialisation, regular).
 ty_noun_in(english, specialiser, none, unknown, specialiser, regular).
@@ -35933,6 +36033,7 @@ ty_noun_in(english, spile, none, unknown, spile, regular).
 ty_noun_in(english, spill, none, unknown, spill, regular).
 ty_noun_in(english, spillage, none, unknown, spillage, regular).
 ty_noun_in(english, spiller, none, unknown, spiller, regular).
+ty_noun_in(english, spillikin, none, unknown, spillikin, regular).
 ty_noun_in(english, spillover, none, unknown, spillover, regular).
 ty_noun_in(english, spillway, none, unknown, spillway, regular).
 ty_noun_in(english, spin, none, unknown, spin, regular).
@@ -36137,6 +36238,8 @@ ty_noun_in(english, sprinkles, none, unknown, sprinkles, regular).
 ty_noun_in(english, sprinkling, none, unknown, sprinkling, regular).
 ty_noun_in(english, sprint, none, unknown, sprint, regular).
 ty_noun_in(english, sprinter, none, person, sprinter, regular).
+ty_noun_in(english, sprit, none, unknown, sprit, regular).
+ty_noun_in(english, sprite, none, unknown, sprite, regular).
 ty_noun_in(english, spritsail, none, unknown, spritsail, regular).
 ty_noun_in(english, spritz, none, unknown, spritz, regular).
 ty_noun_in(english, spritzer, none, unknown, spritzer, regular).
@@ -36593,6 +36696,7 @@ ty_noun_in(english, stockcar, none, unknown, stockcar, regular).
 ty_noun_in(english, stocker, none, unknown, stocker, regular).
 ty_noun_in(english, stockfish, none, unknown, stockfish, regular).
 ty_noun_in(english, stockholder, none, person, stockholder, regular).
+ty_noun_in(english, stockholding, none, unknown, stockholding, regular).
 ty_noun_in(english, stockhorn, none, unknown, stockhorn, regular).
 ty_noun_in(english, stockinet, none, unknown, stockinet, regular).
 ty_noun_in(english, stockinette, none, unknown, stockinette, regular).
@@ -36713,6 +36817,7 @@ ty_noun_in(english, strangeness, none, unknown, strangeness, regular).
 ty_noun_in(english, stranger, none, person, stranger, regular).
 ty_noun_in(english, stranglehold, none, unknown, stranglehold, regular).
 ty_noun_in(english, strangler, none, unknown, strangler, regular).
+ty_noun_in(english, strangles, none, unknown, strangles, regular).
 ty_noun_in(english, strangulation, none, unknown, strangulation, regular).
 ty_noun_in(english, strap, none, unknown, strap, regular).
 ty_noun_in(english, strapado, none, unknown, strapado, regular).
@@ -37173,11 +37278,13 @@ ty_noun_in(english, summarization, none, unknown, summarization, regular).
 ty_noun_in(english, summary, none, unknown, summary, regular).
 ty_noun_in(english, summation, none, unknown, summation, regular).
 ty_noun_in(english, summer, none, unknown, summer, regular).
+ty_noun_in(english, summercater, none, unknown, summercater, regular).
 ty_noun_in(english, summerhouse, none, unknown, summerhouse, regular).
 ty_noun_in(english, summersault, none, unknown, summersault, regular).
 ty_noun_in(english, summerset, none, unknown, summerset, regular).
 ty_noun_in(english, summertime, none, unknown, summertime, regular).
 ty_noun_in(english, summit, none, unknown, summit, regular).
+ty_noun_in(english, summons, none, unknown, summons, regular).
 ty_noun_in(english, sump, none, unknown, sump, regular).
 ty_noun_in(english, sumpsimus, none, unknown, sumpsimus, regular).
 ty_noun_in(english, sumpter, none, unknown, sumpter, regular).
@@ -37208,6 +37315,7 @@ ty_noun_in(english, sundries, none, unknown, sundries, regular).
 ty_noun_in(english, sundrops, none, unknown, sundrops, regular).
 ty_noun_in(english, sunfish, none, unknown, sunfish, regular).
 ty_noun_in(english, sunflower, none, unknown, sunflower, regular).
+ty_noun_in(english, sunglass, none, unknown, sunglass, regular).
 ty_noun_in(english, sunhat, none, unknown, sunhat, regular).
 ty_noun_in(english, sunlamp, none, unknown, sunlamp, regular).
 ty_noun_in(english, sunlight, none, unknown, sunlight, regular).
@@ -37482,6 +37590,7 @@ ty_noun_in(english, sweeper, none, unknown, sweeper, regular).
 ty_noun_in(english, sweeping, none, unknown, sweeping, regular).
 ty_noun_in(english, sweepstakes, none, unknown, sweepstakes, regular).
 ty_noun_in(english, sweet, none, unknown, sweet, regular).
+ty_noun_in(english, sweetbread, none, unknown, sweetbread, regular).
 ty_noun_in(english, sweetbriar, none, unknown, sweetbriar, regular).
 ty_noun_in(english, sweetbrier, none, unknown, sweetbrier, regular).
 ty_noun_in(english, sweetener, none, unknown, sweetener, regular).
@@ -37695,6 +37804,7 @@ ty_noun_in(english, tabasco, none, unknown, tabasco, regular).
 ty_noun_in(english, tabbouleh, none, unknown, tabbouleh, regular).
 ty_noun_in(english, tabby, none, unknown, tabby, regular).
 ty_noun_in(english, tabernacle, none, unknown, tabernacle, regular).
+ty_noun_in(english, tabi, none, unknown, tabi, regular).
 ty_noun_in(english, tabis, none, unknown, tabis, regular).
 ty_noun_in(english, tablature, none, unknown, tablature, regular).
 ty_noun_in(english, table, none, unknown, table, regular).
@@ -38258,6 +38368,7 @@ ty_noun_in(english, tenorist, none, unknown, tenorist, regular).
 ty_noun_in(english, tenoroon, none, unknown, tenoroon, regular).
 ty_noun_in(english, tenosynovitis, none, unknown, tenosynovitis, regular).
 ty_noun_in(english, tenpence, none, unknown, tenpence, regular).
+ty_noun_in(english, tenpin, none, unknown, tenpin, regular).
 ty_noun_in(english, tenpounder, none, unknown, tenpounder, regular).
 ty_noun_in(english, tenrec, none, unknown, tenrec, regular).
 ty_noun_in(english, tense, none, unknown, tense, regular).
@@ -38669,6 +38780,7 @@ ty_noun_in(english, thriftlessness, none, unknown, thriftlessness, regular).
 ty_noun_in(english, thriftshop, none, unknown, thriftshop, regular).
 ty_noun_in(english, thrill, none, unknown, thrill, regular).
 ty_noun_in(english, thriller, none, unknown, thriller, regular).
+ty_noun_in(english, thrip, none, unknown, thrip, regular).
 ty_noun_in(english, thripid, none, unknown, thripid, regular).
 ty_noun_in(english, thrips, none, unknown, thrips, regular).
 ty_noun_in(english, throat, none, unknown, throat, regular).
@@ -39725,6 +39837,7 @@ ty_noun_in(english, trochanter, none, unknown, trochanter, regular).
 ty_noun_in(english, trochlear, none, unknown, trochlear, regular).
 ty_noun_in(english, trochlearis, none, unknown, trochlearis, regular).
 ty_noun_in(english, trochoid, none, unknown, trochoid, regular).
+ty_noun_in(english, troglodyte, none, unknown, troglodyte, regular).
 ty_noun_in(english, troglodytes, none, unknown, troglodytes, regular).
 ty_noun_in(english, trogon, none, unknown, trogon, regular).
 ty_noun_in(english, troika, none, unknown, troika, regular).
@@ -39889,6 +40002,7 @@ ty_noun_in(english, tulipa, none, unknown, tulipa, regular).
 ty_noun_in(english, tulipwood, none, unknown, tulipwood, regular).
 ty_noun_in(english, tulle, none, unknown, tulle, regular).
 ty_noun_in(english, tulostoma, none, unknown, tulostoma, regular).
+ty_noun_in(english, tum, none, unknown, tum, regular).
 ty_noun_in(english, tumble, none, unknown, tumble, regular).
 ty_noun_in(english, 'tumble-dryer', none, unknown, 'tumble-dryer', regular).
 ty_noun_in(english, tumblebug, none, unknown, tumblebug, regular).
@@ -41002,6 +41116,7 @@ ty_noun_in(english, vesicopapule, none, unknown, vesicopapule, regular).
 ty_noun_in(english, vesiculation, none, unknown, vesiculation, regular).
 ty_noun_in(english, vesiculitis, none, unknown, vesiculitis, regular).
 ty_noun_in(english, vesiculovirus, none, unknown, vesiculovirus, regular).
+ty_noun_in(english, vesper, none, unknown, vesper, regular).
 ty_noun_in(english, vespertilionid, none, unknown, vespertilionid, regular).
 ty_noun_in(english, vespid, none, unknown, vespid, regular).
 ty_noun_in(english, vessel, none, unknown, vessel, regular).
@@ -41032,6 +41147,7 @@ ty_noun_in(english, vial, none, unknown, vial, regular).
 ty_noun_in(english, viand, none, unknown, viand, regular).
 ty_noun_in(english, viatication, none, unknown, viatication, regular).
 ty_noun_in(english, viaticus, none, unknown, viaticus, regular).
+ty_noun_in(english, vibe, none, unknown, vibe, regular).
 ty_noun_in(english, vibes, none, unknown, vibes, regular).
 ty_noun_in(english, vibist, none, unknown, vibist, regular).
 ty_noun_in(english, vibraharp, none, unknown, vibraharp, regular).
@@ -41074,6 +41190,7 @@ ty_noun_in(english, victimizer, none, unknown, victimizer, regular).
 ty_noun_in(english, victor, none, person, victor, regular).
 ty_noun_in(english, victory, none, unknown, victory, regular).
 ty_noun_in(english, victrola, none, unknown, victrola, regular).
+ty_noun_in(english, victual, none, unknown, victual, regular).
 ty_noun_in(english, victualer, none, person, victualer, regular).
 ty_noun_in(english, victualler, none, unknown, victualler, regular).
 ty_noun_in(english, vicuna, none, unknown, vicuna, regular).
@@ -41377,6 +41494,7 @@ ty_noun_in(english, vuvuzela, none, unknown, vuvuzela, regular).
 ty_noun_in(english, wacko, none, unknown, wacko, regular).
 ty_noun_in(english, waddle, none, unknown, waddle, regular).
 ty_noun_in(english, waddler, none, unknown, waddler, regular).
+ty_noun_in(english, wader, none, unknown, wader, regular).
 ty_noun_in(english, wadi, none, unknown, wadi, regular).
 ty_noun_in(english, wads, none, unknown, wads, regular).
 ty_noun_in(english, wafer, none, unknown, wafer, regular).
@@ -41426,6 +41544,7 @@ ty_noun_in(english, wakefulness, none, unknown, wakefulness, regular).
 ty_noun_in(english, waker, none, unknown, waker, regular).
 ty_noun_in(english, walapai, none, person, walapai, regular).
 ty_noun_in(english, waldmeister, none, unknown, waldmeister, regular).
+ty_noun_in(english, wale, none, unknown, wale, regular).
 ty_noun_in(english, walk, none, unknown, walk, regular).
 ty_noun_in(english, 'walk-in', none, unknown, 'walk-in', regular).
 ty_noun_in(english, 'walk-on', none, unknown, 'walk-on', regular).
@@ -42091,6 +42210,7 @@ ty_noun_in(english, withdrawal, none, unknown, withdrawal, regular).
 ty_noun_in(english, withdrawer, none, unknown, withdrawer, regular).
 ty_noun_in(english, withdrawnness, none, unknown, withdrawnness, regular).
 ty_noun_in(english, withe, none, unknown, withe, regular).
+ty_noun_in(english, withers, none, unknown, withers, regular).
 ty_noun_in(english, withholder, none, unknown, withholder, regular).
 ty_noun_in(english, withholding, none, unknown, withholding, regular).
 ty_noun_in(english, withstander, none, unknown, withstander, regular).
@@ -42459,6 +42579,7 @@ ty_noun_in(english, yid, none, unknown, yid, regular).
 ty_noun_in(english, yield, none, unknown, yield, regular).
 ty_noun_in(english, yielder, none, person, yielder, regular).
 ty_noun_in(english, yin, none, unknown, yin, regular).
+ty_noun_in(english, yip, none, unknown, yip, regular).
 ty_noun_in(english, 'ylang-ylang', none, unknown, 'ylang-ylang', regular).
 ty_noun_in(english, ylem, none, unknown, ylem, regular).
 ty_noun_in(english, 'yo-yo', none, unknown, 'yo-yo', regular).

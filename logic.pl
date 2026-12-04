@@ -691,8 +691,9 @@ lg_refl_inner(sub(_, _, _)).
 %% the(pl(monk)), he)))). A passive's infinitive object is the patient's,
 %% as an object's infinitive is (`The auditor was required to produce his
 %% working papers.' is past(require(someone, to(produce(the(auditor),
-%% ...))))). A passive with another object (`He was given a book.') has
-%% none, and so has one whose patient and agent the text both leaves
+%% ...))))). A passive that keeps an object (since 1.178.0: `He was given
+%% a book.') is the active's two objects, io(S, O): past(give(someone, he,
+%% a(book))). One whose patient and agent the text both leaves
 %% unsaid (since 1.99.0: `Was transferred up to headquarters.'), each of
 %% which would be someone.
 lg_active(X, X) :- var(X), !.
@@ -781,6 +782,7 @@ lg_active(clause(V, pass(T), P, S, O0, Js0), C) :- !,
     lg_active(S, S1),
     (   O0 == none -> O = S1
     ;   nonvar(O0), O0 = oc(Pred) -> O = oc(S1, Pred)
+    ;   nonvar(O0), lg_pass_kept(O0) -> lg_active(O0, O1), O = io(S1, O1)
     ;   nonvar(O0), ( O0 = inf(V2, O2) -> Js3 = [] ; O0 = inf(V2, O2, Js3) )
     ->  lg_active(O2, O3), maplist(lg_active, Js3, Js4),
         ( Js4 == [] -> O = clause(V2, infinitive, pos, S1, O3) ; O = clause(V2, infinitive, pos, S1, O3, Js4) )
@@ -876,6 +878,9 @@ lg_count_back(NP, NP).
 lg_back_det(D) :- lg_count_det(D), !.
 lg_back_det(some).
 lg_back_det(such).
+
+%% A passive's kept object (since 1.178.0): a noun phrase.
+lg_pass_kept(O) :- functor(O, F, A), memberchk(F/A, [np/4, of/2, np_pp/2, name/1, qp/2, rel/2, and/1, pron/3]).
 
 lg_pass_inf(O) :-
     nonvar(O), ( O = clause(_, T, _, Z, _) ; O = clause(_, T, _, Z, _, _) ),

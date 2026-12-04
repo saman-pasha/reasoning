@@ -138,6 +138,7 @@ main :-
     the_at_level2,
     nothing_at_level2,
     what_at_level2,
+    given_at_level2,
     format("~ndone~n", []).
 
 %% 1. A FACT. A name, a definite noun phrase and a bare noun are constants,
@@ -1610,6 +1611,19 @@ what_at_level2 :-
     must('a dog last year', C2, 'dog(a(dog)).\npast(at_time(exist(a(dog)), last(year))).\n'),
     logic_translate(english, cocolog, 'He waited an hour.', C3),
     must('an hour', C3, 'hour(a(hour)).\npast(at_time(wait(he), a(hour))).\n').
+
+
+%% 109. GIVEN A BOOK (1.178.0). A passive that keeps an object is the
+%% active's two objects, someone the subject (`He was given a book.'
+%% give(someone, he, a(book))), and back as the active.
+given_at_level2 :-
+    typology_load(english),
+    logic_translate(english, cocolog, 'He was given a book.', C1),
+    must('given a book', C1, 'book(a(book)).\npast(give(someone, he, a(book))).\n'),
+    logic_translate(cocolog, english, C1, E1),
+    must('and back', E1, 'Someone gave him a book.'),
+    logic_translate(english, cocolog, 'Paw prints were everywhere.', C2),
+    must('everywhere', C2, 'is_print(a(pl(nn(paw, print)))).\nnn(paw, a(pl(nn(paw, print)))).\npast(everywhere(a(pl(nn(paw, print))))).\n').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

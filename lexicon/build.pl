@@ -173,7 +173,9 @@ main :-
              lx_index_words(WN, File, Lemmas0),
              include(lx_every_word, Lemmas0, Lemmas),
              lx_uncounted(Lemmas, Counted, Rest0),
-             include(lx_every_keep(Forms, Exc, CountedVerb, All, Low, P), Rest0, Rest),
+             findall(CW-1, member(CW, Counted), CP0), sort(CP0, CP1), list_to_assoc(CP1, CountedP),
+             findall(LW-1, member(LW, Lemmas), LA0), sort(LA0, LA1), list_to_assoc(LA1, LemmaA),
+             include(lx_every_keep(Forms, Exc, CountedVerb, CountedP-LemmaA, All, Low, P), Rest0, Rest),
              append(Counted, Rest, Words),
              lx_every_write(Out, Name, Words) )),
     findall(NC-W, ( member(g(W, 2, _, C), Groups), NC is -C ), Verb0),
@@ -286,15 +288,28 @@ lx_sibilant(B) :- member(E, [s, x, z, ch, sh]), atom_concat(_, E, B), !.
 %% regular form of other verbs only, none of them counted by SemCor, is
 %% kept (since 1.156.0: weed, which wee+ed makes; summons stays out, as
 %% summon is counted), and a form that an exc file names never is
-%% (felt, spat, slew).
-lx_every_keep(Forms, Exc, CountedVerb, All, Low, P, W) :-
+%% (felt, spat, slew). Since reasoning 1.178.0 a noun's plural that is a
+%% lemma leaves the noun out only where the data files write the plural
+%% in small letters (canary stays: Canaries is a name) and SemCor counts
+%% the plural, or the plural is no noun's lemma (sens: senses, a verb's
+%% form): where neither form is counted the noun is kept, and its plural
+%% is its form (sunglass: sunglasses, written np(sunglass, pl, ...)); and
+%% a noun that is the regular plural of other words only, none of them a
+%% noun's lemma or counted, is kept (amends: amend is a verb).
+lx_every_keep(Forms, Exc, CountedVerb, CountedP-LemmaA, All, Low, P, W) :-
     get_assoc(W, Low, _),
     (   \+ lx_form_of_other(Forms, W, W) -> true
     ;   P == verb, \+ get_assoc(W, Exc, _),
         get_assoc(W, Forms, Bs), forall(( member(B, Bs), B \== W ), \+ get_assoc(B, CountedVerb, _))
+    ;   P == noun, \+ get_assoc(W, Exc, _),
+        get_assoc(W, Forms, Bs),
+        forall(( member(B, Bs), B \== W ), ( lx_plural(B, W), \+ get_assoc(B, CountedP, _), \+ get_assoc(B, LemmaA, _) ))
     ),
     \+ ( P == noun, lx_plural(W, Pl),
-         ( get_assoc(Pl, All, _) ; lx_form_of_other(Forms, Pl, W) ) ).
+         (   get_assoc(Pl, All, _), get_assoc(Pl, Low, _),
+             ( get_assoc(Pl, CountedP, _) ; \+ get_assoc(Pl, LemmaA, _) )
+         ;   \+ get_assoc(Pl, LemmaA, _), lx_form_of_other(Forms, Pl, W)
+         ) ).
 
 lx_form_of_other(Forms, F, W) :- get_assoc(F, Forms, Bs), member(B, Bs), B \== W, !.
 
