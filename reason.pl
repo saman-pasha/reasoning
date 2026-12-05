@@ -318,6 +318,12 @@
 %%                (1.180.0 to 1.182.0 counted it as the translation). A
 %%                sentence the grammar reads is not sent. Each sentence
 %%                is asked once: reason_live_asked(Lang, Sentence, What).
+%%   a refused    (since 1.190.0) an IR a reader of meaning refused for
+%%   IR           its sentence (tools/logic/meaning.pl's verdict, put in
+%%                by tools/logic/live.pl's recheck): reason_live_refused(
+%%                Lang, Sentence, IR, Why). It is no saved IR, and
+%%                typology_read/4 passes by a reading of the grammar that
+%%                is a variant of it.
 %%
 %% Each verdict is saved as reason_live_verdict(Kind, Item, Reading,
 %% right | wrong(Minor)), so a reading the model judged is not sent again:
@@ -617,7 +623,7 @@
 %% made from it, and no code, test or lesson in the tree spells the number.
 %% Bump it in the commit that changes this repository, never afterwards.
 
-reason_version(1, 189, 0).
+reason_version(1, 190, 0).
 
 reason_version(Version) :-
     reason_version(Major, Minor, Patch),
@@ -640,6 +646,8 @@ reason_version(Version) :-
 :- dynamic reason_live_ir/3.
 :- dynamic reason_live_code/3.
 :- dynamic reason_live_asked/3.
+:- dynamic reason_live_refused/4.
+:- dynamic reason_live_refused/4.
 :- dynamic reason_live_stub/3.
 
 %% ---- the API's replies, kept -------------------------------------------

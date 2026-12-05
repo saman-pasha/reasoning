@@ -5,7 +5,8 @@
 %%         ../cocolog/cocolog --embed KB -s tools/logic/live.pl -- \
 %%             [FILE] [from=I] [to=J] [batch=N] [lang=L] [price=IN/OUT] [report]
 %%             [export=OUT] [import=IN] [again=LOG,LOG...] [tools [max=N] [budget=D]]
-%%             [cache=LOG,LOG...] [recheck [dry=yes]]
+%%             [cache=LOG,LOG...] [recheck [dry=yes] [meaning=FILE]]
+%%             [refused [none=yes] [max=N] [budget=D]]
 %%
 %% FILE is lexicon/prose-unread.tsv unless named (tools/logic/split.pl
 %% writes it): a sentence a line, anything after a tab passed by. Lines I
@@ -76,6 +77,12 @@
 %% answer passes now (the numbers and the nouns of the sentence, live.pl's
 %% lv_ty_ir_kept/5), and one that fails loses its IR and says none, so
 %% `tools' asks it again; dry=yes only says which fail, and why.
+%% recheck's meaning=FILE (since 1.190.0) takes tools/logic/meaning.pl's
+%% verdicts too: an answer whose IR a reader of meaning refused loses it,
+%% the IR kept as refused (reason_live_refused/4), so the grammar's reading
+%% passes it by. refused (since 1.190.0) asks those lines again in
+%% batches, each item saying what was refused and why (none=yes: every
+%% line with no IR).
 %% lexicon/prose-live.pl is such a file: the answers of the 2 883 lines of
 %% lexicon/prose-unread.tsv, which import=lexicon/prose-live.pl puts into
 %% a store with no call.
@@ -112,6 +119,23 @@ lt_main(Args, _, Ss, B, L, PIn, POut, Mode) :-
     typology_load(L),
     (   Mode == report
     ->  lt_report(L, Ss, yes)
+    ;   Mode == refused
+    ->  reason_set_mode(live),
+        reason_live_stats_reset,
+        ( memberchk('none=yes', Args) -> Any = yes ; Any = no ),
+        findall(S, ( member(S, Ss), reason_live_asked(L, S, live(none, _, _, _)),
+                     ( Any == yes -> true ; once(reason_live_refused(L, S, _, _)) ) ), Open0),
+        ( member(MA, Args), atom_concat('max=', MV, MA), atom_number(MV, Mx) -> lt_first(Mx, Open0, Open, _) ; Open = Open0 ),
+        ( member(BA, Args), atom_concat('budget=', BV, BA), atom_number(BV, Bud) -> true ; Bud = inf ),
+        length(Open, NO),
+        format("lines with a refused IR and none now ~d, asked again ~d a call~n", [NO, B]),
+        flush_output,
+        lt_refused_batches(Open, B, L, 1, Bud-PIn-POut),
+        reason_set_mode(static),
+        lt_report(L, Ss, no),
+        lt_price(PIn, POut, Calls, Dollars),
+        include(lt_has_ir(L), Open, Got), length(Got, NG),
+        format("an IR now for ~d of ~d; calls ~d, $~4f~n", [NG, NO, Calls, Dollars])
     ;   Mode == tools
     ->  reason_set_mode(live),
         reason_live_stats_reset,
@@ -160,7 +184,11 @@ lt_recheck(Args, Ss) :-
     reason_set_mode(static),
     ( memberchk('dry=yes', Args) -> Dry = yes ; Dry = no ),
     foldl(lt_recheck_one(L, Dry), Ss, 0-0, NC-NF),
-    format("rechecked ~d answers with the model's IR: ~d fail~n", [NC, NF]).
+    format("rechecked ~d answers with the model's IR: ~d fail~n", [NC, NF]),
+    (   member(MA, Args), atom_concat('meaning=', MF, MA)
+    ->  lt_meaning(L, Dry, MF, Ss)
+    ;   true
+    ).
 
 lt_recheck_one(L, Dry, S, C0-F0, C-F) :-
     (   reason_live_asked(L, S, live(Src, _, _, _)),
@@ -181,6 +209,55 @@ lt_recheck_one(L, Dry, S, C0-F0, C-F) :-
         )
     ;   C = C0, F = F0
     ).
+
+%% THE MEANING CHECK'S VERDICTS (since 1.190.0), recheck's meaning=FILE:
+%% FILE holds tools/logic/meaning.pl's verdicts, and an answer whose IR --
+%% the one the store reads the line into, of any source -- has a verdict
+%% no(Why) for that IR loses it: the IR is kept as refused
+%% (reason_live_refused/4, which typology_read/4 passes by), a saved one
+%% is taken back, and the answer says none, so `tools' asks the line
+%% again, and recount takes the grammar's next reading, if any. dry=yes
+%% only says which.
+lt_meaning(L, Dry, File, Ss) :-
+    open(File, read, In, [encoding(utf8)]),
+    call_cleanup(lt_meaning_read(In, L, Nos), close(In)),
+    list_to_assoc(Nos, No),
+    foldl(lt_meaning_one(L, Dry, No), Ss, 0-0, NC-NR),
+    format("checked the meaning of ~d answers' IRs: ~d refused~n", [NC, NR]).
+
+lt_meaning_read(In, L, Nos) :-
+    read_term(In, T, []),
+    (   T == end_of_file
+    ->  Nos = []
+    ;   T = reason_live_meaning(L, S, IRt, no(Why)), atom(IRt)
+    ->  Nos = [(S-IRt)-Why|Nos1], lt_meaning_read(In, L, Nos1)
+    ;   lt_meaning_read(In, L, Nos)
+    ).
+
+lt_meaning_one(L, Dry, No, S, C0-R0, C-R) :-
+    (   reason_live_asked(L, S, live(Src, _, _, _)), Src \== none,
+        lt_limit(typology_read(L, S, IR))
+    ->  C is C0 + 1,
+        lt_ir_text(IR, IRt),
+        (   get_assoc(S-IRt, No, Why)
+        ->  R is R0 + 1,
+            format("REFUSED ~w\t~w\t~w~n", [S, Src, Why]),
+            (   Dry == yes
+            ->  true
+            ;   ( reason_live_refused(L, S, R1, _), R1 =@= IR -> true ; assertz(reason_live_refused(L, S, IR, Why)) ),
+                retractall(reason_live_ir(L, S, _)),
+                retractall(reason_live_asked(L, S, _)),
+                assertz(reason_live_asked(L, S, live(none, none, '', '')))
+            )
+        ;   R = R0
+        )
+    ;   C = C0, R = R0
+    ).
+
+%% an IR as text, its variables lettered: tools/logic/meaning.pl's key
+lt_ir_text(IR, IRt) :-
+    copy_term(IR, C), numbervars(C, 0, _),
+    format(atom(IRt), '~W', [C, [quoted(true), numbervars(true)]]).
 
 %% recount (since 1.183.0): each answer of the lines made to say what the
 %% path gives -- the IR the store reads the line into, and the Cocolog
@@ -454,7 +531,7 @@ lt_export_arg(Args, Out) :- member(A, Args), atom_concat('export=', Out, A), !.
 lt_export(Out) :-
     open(Out, write, S, [encoding(utf8)]),
     forall(( member(G, [reason_live_row(_, _), reason_live_ir(_, _, _), reason_live_code(_, _, _),
-                        reason_live_asked(_, _, _)]),
+                        reason_live_asked(_, _, _), reason_live_refused(_, _, _, _)]),
              call(G) ),
            \+ \+ ( numbervars(G, 0, _, [singletons(true)]), format(S, "~q.~n", [G]) )),
     close(S),
@@ -502,6 +579,7 @@ lt_import_terms(_, end_of_file, []) :- !.
 lt_import_terms(S, T, [T|Ts]) :- read_term(S, T1, []), lt_import_terms(S, T1, Ts).
 
 lt_import_take(reason_live_row(L, R), _) :- !, \+ reason_live_row(L, R).
+lt_import_take(reason_live_refused(L, X, I, _), _) :- !, \+ ( reason_live_refused(L, X, I0, _), I0 =@= I ).
 lt_import_take(T, New) :-
     T =.. [_, L, X|_],
     memberchk(L-X, New).
@@ -516,10 +594,11 @@ lt_args([A|As], o(F, Fr, T, B, L, PI, PO, M), O) :-
         lt_args(As, o(F, Fr, T, B, L, I1, O1, M), O)
     ;   A == report -> lt_args(As, o(F, Fr, T, B, L, PI, PO, report), O)
     ;   A == tools -> lt_args(As, o(F, Fr, T, B, L, PI, PO, tools), O)
-    ;   ( A == recount ; A == recheck ; A == 'dry=yes' ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
+    ;   A == refused -> lt_args(As, o(F, Fr, T, B, L, PI, PO, refused), O)
+    ;   ( A == recount ; A == recheck ; A == 'dry=yes' ; A == 'none=yes' ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
     ;   ( atom_concat('export=', _, A) ; atom_concat('import=', _, A) ; atom_concat('again=', _, A)
         ; atom_concat('cache=', _, A)
-        ; atom_concat('max=', _, A) ; atom_concat('budget=', _, A) ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
+        ; atom_concat('max=', _, A) ; atom_concat('budget=', _, A) ; atom_concat('meaning=', _, A) ) -> lt_args(As, o(F, Fr, T, B, L, PI, PO, M), O)
     ;   lt_args(As, o(A, Fr, T, B, L, PI, PO, M), O)
     ).
 
@@ -542,6 +621,42 @@ lt_batches(Ss, B, L, K) :-
     ->  format("no model to ask: stopped~n", [])
     ;   lt_batches(Rest, B, L, K1)
     ).
+
+%% refused (since 1.190.0): the lines whose answer has no IR and an IR a
+%% reader of meaning refused (reason_live_refused/4, recheck's meaning=)
+%% asked again in batches, as a first ask asks them (reason_live_
+%% typology/2): their answers are taken back first, each item says what
+%% was refused and why (live.pl's lv_ty_refused_note/2), and a refused
+%% IR is refused again (lv_ty_ir_kept/5). A line the batch leaves with no
+%% answer -- the grammar reads it now (its next reading), or no model --
+%% takes the grammar's reading, or none. budget=D stops before a batch
+%% once the calls have cost D dollars; none=yes takes every line whose
+%% answer has no IR, a refused one or not.
+lt_refused_batches([], _, _, _, _) :- !.
+lt_refused_batches(_, _, _, K, Bud-PIn-POut) :-
+    lt_price(PIn, POut, _, D), D >= Bud, !,
+    format("batch ~d: not asked, the budget is spent ($~4f)~n", [K, D]).
+lt_refused_batches(Ss, B, L, K, Budget) :-
+    lt_first(B, Ss, Batch, Rest),
+    forall(member(S, Batch), retractall(reason_live_asked(L, S, _))),
+    reason_live_typology(L, Batch),
+    forall(( member(S, Batch), \+ reason_live_asked(L, S, _) ),
+           (   lv_ty_static(L, S, IR), IR \== none
+           ->  ( lv_ty_limit(typology_write(L, IR, T1)) -> true ; T1 = '' ),
+               assertz(reason_live_asked(L, S, live(grammar, none, T1, '')))
+           ;   assertz(reason_live_asked(L, S, live(none, none, '', '')))
+           )),
+    include(lt_has_ir(L), Batch, Got),
+    length(Batch, NB), length(Got, NG),
+    format("batch ~d: ~d sentences, an IR now for ~d~n", [K, NB, NG]),
+    flush_output,
+    K1 is K + 1,
+    (   \+ reason_live_ready
+    ->  format("no model to ask: stopped~n", [])
+    ;   lt_refused_batches(Rest, B, L, K1, Budget)
+    ).
+
+lt_has_ir(L, S) :- reason_live_asked(L, S, live(F, _, _, _)), F \== none.
 
 lt_stat(K, V) :- reason_live_stats(St), memberchk(K-V, St).
 

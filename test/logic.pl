@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2, marks_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2, marks_at_level2, refused_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -2691,6 +2691,34 @@ marks_at_level2 :-
            ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
              atomic_list_concat(['no form yet: ', S2], Label2),
              check(Label2, C2, none) )).
+
+%% 1.190.0: an indefinite subject of a constant's relative clause is an
+%% individual, out of the present; a reading a reader of meaning refused
+%% (reason_live_refused/4) is no reading of typology_read/3.
+refused_at_level2 :-
+    section('the thin slops that food kitchens provided, a refused reading'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'He lived on the thin slops that food kitchens provided.'-'kitchen(a(pl(food(kitchen)))).\nfood(a(pl(food(kitchen)))).\npast(provide(a(pl(food(kitchen))), the(pl(thin(slop))))).\npast(on(live(he), the(pl(thin(slop))))).\n'-'Food kitchens provided the thin slops. He lived on the thin slops.',
+               'He liked the book a friend wrote.'-'friend(a(friend)).\npast(is_write(a(friend), the(book))).\npast(like(he, the(book))).\n'-'A friend wrote the book. He liked the book.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back) )),
+    forall(member(S2, ['A prospectus should contain the facts that an investor needs.', 'Dogs that cats chased are fast.']),
+           ( ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
+             atomic_list_concat(['no form yet: ', S2], Label2),
+             check(Label2, C2, none) )),
+    T = 'The dog sleeps.',
+    ( typology_read(english, T, IR0) -> true ; IR0 = none ),
+    check('read before a refusal', IR0, clause(sleep, present, pos, np(dog, sg, def, []), none)),
+    setup_call_cleanup(assertz(reason_live_refused(english, T, IR0, 'a test')),
+                       ( typology_read(english, T, IR1) -> true ; IR1 = none ),
+                       retractall(reason_live_refused(english, T, _, _))),
+    check('a refused reading is no reading', IR1, none),
+    ( typology_read(english, T, IR2) -> true ; IR2 = none ),
+    check('read once the refusal is gone', IR2, IR0).
 
 %% Each clause of a Cocolog text asserted.
 assert_text(P) :-

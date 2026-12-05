@@ -22,7 +22,7 @@ main :-
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
     second_round, context, bad_reply, kinds, explanation, translator, tagger, restate,
-    typology_live, typology_other, rows_kept, typology_tools, api_cache, tools_cache, forget,
+    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, tools_cache, forget,
     checks_done.
 
 %% the model's sections run with the grammar alone in front of it; the
@@ -484,6 +484,41 @@ typology_live :-
     check('forgetting takes the IR back', R8, no),
     yes_no(typology_read(english, S2, _), R9),
     check('and the row', R9, no).
+
+%% 1.190.0: an IR a reader of meaning refused (reason_live_refused/4) is
+%% no reading of the grammar's, the item asked again says so, the model's
+%% same IR is refused again, and another one is kept.
+typology_refused :-
+    section('an IR a reader of meaning refused'),
+    fresh,
+    typology_load(english),
+    S = 'The dog barks.',
+    IR0 = clause(bark, present, pos, np(dog, sg, def, []), none),
+    assertz(reason_live_refused(english, S, IR0, 'a test reason')),
+    yes_no(typology_read(english, S, _), R1),
+    check('the grammar\'s one reading, refused, is no reading', R1, no),
+    lv_ty_static(english, S, IR1),
+    check('nor the reading a batch shows the model', IR1, none),
+    lv_ty_item_text(item(1, S, none, none, [], []), Line),
+    yes_no(sub_atom(Line, _, _, _, 'A reader of meaning refused the IR clause(bark,present,pos,np(dog,sg,def,[]),none): a test reason'), R2),
+    check('the item says what was refused, and why', R2, yes),
+    reason_set_mode(live),
+    assertz(reason_live_stub('refused this IR', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "clause(bark,present,pos,np(dog,sg,def,[]),none,[adv(loudly)])", "cocolog": ""}]}')),
+    assertz(reason_live_stub('The dog barks', typology,
+        '{"sentences": [{"n": 1, "rows": [], "ir": "clause(bark,present,pos,np(dog,sg,def,[]),none)", "cocolog": ""}]}')),
+    calls(C0),
+    reason_live_typology(english, [S]),
+    calls(C1), DC is C1 - C0,
+    check('the same IR given back is refused, and the line asked a second round', DC, 2),
+    findall(I3, reason_live_ir(english, S, I3), Is3),
+    check('the second round\'s IR is kept', Is3, [clause(bark, present, pos, np(dog, sg, def, []), none, [adv(loudly)])]),
+    reason_set_mode(static),
+    reason_live_forget,
+    findall(R4, reason_live_refused(english, S, R4, _), Rs4),
+    check('forgetting takes the refusal back', Rs4, []),
+    yes_no(typology_read(english, S, _), R5),
+    check('and the grammar reads the line again', R5, yes).
 
 %% the other templates: a noun's gender, a verb's forms a row each, the
 %% capital of a German noun, a meaning of a closed class refused

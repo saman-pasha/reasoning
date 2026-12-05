@@ -31,7 +31,7 @@ example sentences, none of the first's, spread over WordNet's 45 topics
 `lexicon/SOURCES.md` says how). Every step reports both sets' counts:
 `tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4` measures the second
 as the first is measured, and test/typology.pl's english_topics holds the
-first 2 000 of it to a floor. At 1.189.0 the second set: 14 113 of the
+first 2 000 of it to a floor. At 1.189.0 and 1.190.0 the second set: 14 113 of the
 16 000 into the IR, 14 002 of them into Cocolog (1.185.0 to 1.188.0: 14 107
 and 13 989; 1.184.0: 14 107 and 13 980;
 1.181.0 to 1.183.0: 14 107
@@ -41,9 +41,13 @@ and 13 952; 1.178.0: 14 075 and
 13 853; 1.174.0: 13 977 and 13 837; 1.173.0: 13 967 and 13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set. The sentences neither reads go to live mode once
 (since 1.180.0; `lexicon/prose-unread.tsv`, 2 883): with the model's
-answers, 23 947 of the 24 000 have an IR and 23 698 a Cocolog made from
-that IR at 1.189.0, the first set 7 983 and 7 896, the second 15 964 and
-15 802, every model IR held to the sentence's numbers and nouns (1.188.0:
+answers, 22 904 of the 24 000 have an IR and 22 749 a Cocolog made from
+that IR at 1.190.0, the first set 7 716 and 7 658, the second 15 188 and
+15 091, every IR of the answers held to a reader of meaning (a model; the
+21 117 lines the grammar reads alone are not checked: a sample of 400 has
+8.5 % wrong) (1.189.0: 23 947 and 23 698, every model IR held to the
+sentence's numbers and nouns alone, which passed 1 278 IRs the reader
+refused; 1.188.0:
 23 946 and 23 671; 1.187.0:
 23 950 and 23 677; 1.186.0:
 23 956 and 23 685; 1.185.0: 23 713 and 23 453; 1.184.0: 23 713 and 23 432; 1.183.0: 23 713 and 23 412; since 1.183.0 a Cocolog
@@ -54,8 +58,8 @@ counts only through the IR;
 The reasoning library translates ALL 8 000 sentences of `lexicon/prose.txt`
 from English into the IR, and ALL of that IR into Cocolog. Every step
 moves one of the two counts and reports both (`tools/logic/prose.pl`;
-STATUS.md keeps them): at 1.189.0, 7 260 into the IR, 7 198 of them into
-Cocolog (1.185.0 to 1.188.0: 7 258 and 7 189; 1.184.0: 7 258 and 7 184; 1.181.0 to 1.183.0: 7 258 and 7 180; 1.180.0 and 1.179.0: 7 242 and 7 165; 1.178.0: 7 236 and 7 155; 1.177.0: 7 219 and 7 139; 1.176.0: 7 212 and 7 133; 1.175.0: 7 210 and 7 131; 1.174.0: 7 206 and 7 128; 1.173.0: 7 203 and 7 120; 1.172.0: 7 197 and 7 102; 1.170.0 and 1.171.0: 7 192 and 7 089; 1.169.0: 7 171 and 7 066; 1.168.0: 7 165 and 7 053; 1.167.0: 7 155 and 7 045; 1.166.0: 7 144 and 7 034; 1.165.0: 7 131 and 7 022; 1.164.0: 7 114 and 7 006; 1.163.0: 7 100 and 6 989; 1.162.0: 7 080 and 6 960; 1.161.0: 7 054 and 6 931; 1.160.0: 7 045 and 6 916; 1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
+STATUS.md keeps them): at 1.190.0, 7 260 into the IR, 7 200 of them into
+Cocolog (1.189.0: 7 260 and 7 198; 1.185.0 to 1.188.0: 7 258 and 7 189; 1.184.0: 7 258 and 7 184; 1.181.0 to 1.183.0: 7 258 and 7 180; 1.180.0 and 1.179.0: 7 242 and 7 165; 1.178.0: 7 236 and 7 155; 1.177.0: 7 219 and 7 139; 1.176.0: 7 212 and 7 133; 1.175.0: 7 210 and 7 131; 1.174.0: 7 206 and 7 128; 1.173.0: 7 203 and 7 120; 1.172.0: 7 197 and 7 102; 1.170.0 and 1.171.0: 7 192 and 7 089; 1.169.0: 7 171 and 7 066; 1.168.0: 7 165 and 7 053; 1.167.0: 7 155 and 7 045; 1.166.0: 7 144 and 7 034; 1.165.0: 7 131 and 7 022; 1.164.0: 7 114 and 7 006; 1.163.0: 7 100 and 6 989; 1.162.0: 7 080 and 6 960; 1.161.0: 7 054 and 6 931; 1.160.0: 7 045 and 6 916; 1.159.0: 7 027 and 6 900; 1.158.0: 7 018 and 6 891; 1.157.0: 7 006 and 6 876; 1.156.0: 7 000 and 6 870; 1.155.0: 6 988 and 6 852; 1.154.0: 6 964 and 6 832; 1.153.0: 6 938 and 6 806; 1.152.0: 6 927 and 6 798; 1.151.0: 6 885 and 6 755; 1.150.0: 6 875 and 6 736; 1.149.0: 6 838 and 6 701; 1.148.0: 6 818 and 6 681; 1.147.0: 6 786 and 6 633; 1.146.0: 6 724 and 6 572; 1.145.0: 6 682 and 6 533; 1.144.0: 6 641 and 6 496; 1.143.0: 6 600 and 6 466; 1.142.0: 6 538 and 6 408; 1.141.0: 6 441 and 6 316; 1.140.0: 6 441 and 6 287; 1.139.0: 6 388 and 6 220; 1.138.0: 6 388 and 6 162; 1.137.0: 6 323 and 6 102; 1.136.0: 6 257 and 6 046; 1.135.0: 6 257 and 5 992; 1.134.0: 6 257 and 5 944; 1.133.0: 6 241 and 5 931; 1.132.0: 6 203 and 5 894; 1.131.0: 6 174 and 5 869; 1.130.0: 6 151 and 5 856; 1.129.0: 6 130 and 5 841; 1.128.0: 6 073 and 5 785; 1.127.0: 5 854 and 5 571; 1.126.0: 5 837 and 5 549; 1.125.0: 5 829 and 5 549; 1.124.0: 5 814 and 5 544; 1.123.0: 5 633 and 5 371; 1.122.0: 5 100 and 4 872; 1.121.0: 5 060 and 4 841; 1.120.0: 5 060 and 4 796; 1.119.0: 5 047 and 4 783; 1.118.0: 5 017 and 4 755; 1.117.0: 5 002 and 4 741; 1.116.0: 4 977 and 4 717; 1.115.0: 4 932 and 4 678; 1.114.0: 4 918 and 4 664; 1.113.0: 4 897 and 4 648; 1.112.0: 4 771 and 4 525; 1.111.0: 4 677 and 4 437; 1.110.0: 4 652 and 4 422; 1.109.0: 4 640 and 4 413; 1.108.0: 4 640 and 4 389; 1.107.0: 4 580 and 4 360; 1.105.0 and 1.106.0: 4 479 and 4 275; 1.104.0: 4 456 and 4 256; 1.103.0: 4 405 and 4 209; 1.102.0: 4 405 and 4 206; 1.100.0 and 1.101.0: 4 377 and 4 179; 1.99.0: 4 358 and 4 165; 1.98.0: 4 325 and 4 141; 1.96.0 and 1.97.0: 4 295 and 4 111; 1.95.0: 4 243 and 4 063; 1.94.0: 4 218 and 4 040; 1.93.0: 4 167 and 3 990; 1.92.0: 4 129 and 3 954; 1.91.0: 4 108 and 3 933; 1.90.0: 4 055 and 3 884; 1.88.0 and 1.89.0: 3 952 and 3 789; 1.87.0: 3 849 and 3 704; 1.86.0: 3 644 and 3 508; 1.84.0 and 1.85.0: 3 550 and 3 415; 1.83.0: 3 268 and 3 155; 1.82.0: 3 118 and 3 015; 1.81.0: 2 813 and 2 723; 1.80.0: 678 and 609). A step that adds no sentence to either
 count says so. **Measure what blocks the rest before choosing a step**:
 at 1.80.0 the words no table has looked like the gap, and 5 115 of the
 8 000 had none -- 2 130 of them a noun phrase alone, which one rule read.
@@ -1555,6 +1559,33 @@ i))); a focus function round a phrase's constant is lg_phrase/2's and
 lg_phrase_facts/2's (`Half an hour.` hour(half(a(hour)))); and a verb
 of two objects whose second is to(T, Atom) or that(T, Atom) goes back
 as its noun phrase (lg_atom_ir/4).
+
+**Since 1.190.0 A READER OF MEANING CHECKS AN IR** (the owner,
+2026-12-04: "Do the not done list"). The numbers and nouns check of
+1.187.0 sees an IR's words, not their roles, and passed every model IR;
+`tools/logic/meaning.pl` asks a model, 40 lines a call, whether each
+answer's IR reads its sentence right (the rules are its system text with
+lv_ty_shapes/1), and keeps each verdict once a line and an IR's text
+(`lexicon/prose-meaning.pl`, reason_live_meaning/4; a reply that gives
+two answers is read by its last `{"wrong"' object, mn_json/2). It
+refused 1 278 of the 2 830 IRs at its first check (STATUS.md). A refused
+IR is a fact, reason_live_refused(Lang, Sentence, IR, Why) (reason.pl),
+which `tools/logic/live.pl -- recheck meaning=FILE` writes and which
+export= and import= carry: typology_read/4 passes by a grammar reading
+that is a variant of one (ty_live_refused/3, asked only where a language
+has a refusal at all: two inferences a read), and so do lv_ty_static/3
+and lv_ty_ir_kept/5 (a model's IR that is a variant of a refused one is
+refused with the reader's reason); an item asked again carries the
+refusal and its reason (lv_ty_refused_note/2), and `-- refused
+[none=yes] [max=N] [budget=D]` asks again the lines left with no IR. A
+refusal can uncover the grammar's next reading, which recount gives the
+line and the reader has not seen: CHECK, RECHECK AND RECOUNT GO ROUND
+until no reading is new. A count of IRs since 1.190.0 is a count of IRs
+the reader did not refuse; the lines the grammar reads alone are not
+checked (a sample of 400 has one wrong in twelve). Level 2 takes an
+indefinite subject of a constant's relative clause as an individual out
+of the present (lg_rel_atoms/5, lg_rel_tense/2), its marks before the
+clause's atoms (lg_is_objmark/1).
 
 **Since 1.183.0 THE PATH IS THE TEXT, THE IR, THE COCOLOG** (the owner,
 2026-12-04: "The correct path from english or any language to cocolog or

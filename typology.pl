@@ -1028,7 +1028,10 @@
 %%                                     (reason_live_ir/3; since 1.186.0
 %%                                     first, since 1.180.0 where the
 %%                                     grammar read none), else each
-%%                                     reading on backtracking; where the
+%%                                     reading on backtracking (one a
+%%                                     reader of meaning refused for the
+%%                                     text passed by, reason_live_
+%%                                     refused/4; since 1.190.0); where the
 %%                                     grammar reads none, in live mode
 %%                                     the model's, asked once
 %%                                     (library(reasoning/live))
@@ -2391,10 +2394,26 @@ typology_read(L, Text, IR, Topics) :-
     ( is_list(Topics) -> true ; must_be(list, Topics) ),
     (   reason_live_ir(L, _, _), ty_live_key(Text, S), reason_live_ir(L, S, IR0)
     ->  IR = IR0
+    ;   reason_live_refused(L, _, _, _)
+    ->  (   ty_read_static(L, Text, IR, Topics), \+ ty_live_refused(L, Text, IR)
+        *-> true
+        ;   ty_live_answer(L, Text, IR)
+        )
     ;   ty_read_static(L, Text, IR, Topics)
     *-> true
     ;   ty_live_answer(L, Text, IR)
     ).
+
+%% A READING A READER OF MEANING REFUSED IS NONE (since 1.190.0): a
+%% reading of the grammar that is a variant of an IR refused for the text
+%% (reason_live_refused/4, tools/logic/meaning.pl's verdict) is passed by,
+%% and the grammar's next reading, if any, is the text's. Asked only in a
+%% language with a refused IR: a language with none pays one inference a
+%% read, as for a saved IR.
+ty_live_refused(L, Text, IR) :-
+    ty_live_key(Text, S),
+    reason_live_refused(L, S, R, _),
+    R =@= IR, !.
 
 ty_read_static(L, Text, IR, Topics) :-
     ty_dash_split(Text, T1, T2), !,

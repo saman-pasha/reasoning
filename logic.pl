@@ -264,9 +264,11 @@
 %% the statement's), one of `every' or `any' inside a gerund or a noun's
 %% infinitive (the rule's variable would be inside a constant; since
 %% 1.189.0 an infinitive's elsewhere, and a clause of `that''s, pass it
-%% out), a relative clause's subject that is no constant (`the slops that
-%% food kitchens provided'; most such IRs of the lexicon are a compound
-%% noun read as a relative clause, `tobacco companies'), and a determiner
+%% out), a relative clause's subject that is no constant but in a clause
+%% of the past or another tense under a head of `the' (since 1.190.0 an
+%% individual: `the slops that food kitchens provided'; in the present it
+%% is generic, and under a bare noun most such IRs of the lexicon are a
+%% compound noun read as a relative clause, `tobacco companies'), and a determiner
 %% other than the ones above. logic_why/2 names the first reason.
 %%
 %% WHAT IS PUBLIC:
@@ -2768,9 +2770,15 @@ lg_entity(rel(NP, Cl), ent(T, Conds, Q), Ms) :- !,
     lg_rel_atoms(Cl, T, RAs),
     lg_split_objs(RAs, RPlain, RObjs),
     (   Q == const
-    ->  Conds = Conds0, maplist(lg_rel_mark, RPlain, RMarks), append([Ms0, RMarks, RObjs], Ms)
+    ->  Conds = Conds0, maplist(lg_rel_mark, RPlain, RMarks),
+        partition(lg_is_objmark, RObjs, RInds, ROther),
+        append([Ms0, RInds, RMarks, ROther], Ms)
     ;   append(Conds0, RPlain, Conds), append(Ms0, RObjs, Ms)
     ).
+
+%% The marks of the clause's individuals go before its atoms (since
+%% 1.190.0), so each individual is named before the atom that says it.
+lg_is_objmark(M) :- nonvar(M), M = '$obj'(_, _, _, _).
 
 %% A constant's relative clause's atom travels as '$rel'(Atom), beside the
 %% marks of the individuals (lg_split_objs/3), so no tense and no adjunct
@@ -2988,11 +2996,31 @@ lg_rel_atoms(Cl00, T, Atoms) :-
     lg_parts(Cl, S, Pred),
     (   nonvar(S), S = '$gapterm'(T1)
     ->  TS = T1, SMs = []
-    ;   lg_entity(S, ent(TS, CS, QS), SMs),
-        ( QS == const, CS == [] -> true ; Why =.. [relative, QS], lg_no(Why) )
+    ;   lg_entity(S, ent(TS0, CS, QS), SMs0),
+        (   QS == const, CS == [] -> TS = TS0, SMs = SMs0
+        %% AN INDEFINITE SUBJECT (since 1.190.0) is an individual, as an
+        %% indefinite object of the clause is ('$obj'/4): `He lived on the
+        %% thin slops that food kitchens provided.' says past(provide(
+        %% a(pl(food(kitchen))), the(pl(thin(slop))))) and the
+        %% individual's facts. Not
+        %% in the present, where the subject is generic: `the facts that an
+        %% investor needs' is no one investor's need; and only of a head
+        %% of `the': a rule's head would be read as an individual, and a
+        %% bare noun's clause of no marker is most often a compound read
+        %% apart (`Soliton waves can travel long distances' as the soliton
+        %% that waves can travel).
+        ;   memberchk(QS, [generic, some]), SMs0 = ['$ind'(V0, Shape)|Rest],
+            lg_rel_tense(Cl, Tn), Tn \== present, nonvar(T), T = const(the(_))
+        ->  TS = V0, SMs = ['$obj'(Shape, V0, _, CS)|Rest]
+        ;   Why =.. [relative, QS], lg_no(Why)
+        )
     ),
     lg_atoms(Cl, TS, Pred, Atoms0),
     append(Atoms0, SMs, Atoms).
+
+lg_rel_tense(clause(_, T, _, _, _), T) :- !.
+lg_rel_tense(clause(_, T, _, _, _, _), T) :- !.
+lg_rel_tense(copula(T, _, _, _), T).
 
 lg_rel_present(C0, C) :- nonvar(C0), C0 = clause(V, T, P, S, O), T == gerund, !, C = clause(V, present, P, S, O).
 lg_rel_present(C0, C) :- nonvar(C0), C0 = clause(V, T, P, S, O, Js), T == gerund, !, C = clause(V, present, P, S, O, Js).

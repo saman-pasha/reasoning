@@ -920,8 +920,13 @@ lv_ty_limit(G) :-
     catch(call_with_inference_limit(once(G), 4000000, R), _, fail),
     R \== inference_limit_exceeded.
 
+%% The grammar's first reading, a refused one passed by (since 1.190.0,
+%% typology.pl's ty_live_refused/3, as typology_read/4 passes it by).
 lv_ty_static(L, S, IR) :-
-    ( lv_ty_limit(ty_read_static(L, S, IR0, [])) -> IR = IR0 ; IR = none ).
+    (   lv_ty_limit(( ty_read_static(L, S, IR0, []), \+ ty_live_refused(L, S, IR0) ))
+    ->  IR = IR0
+    ;   IR = none
+    ).
 
 lv_ty_logic(IR, U) :- lv_ty_limit(logic_from_ir(IR, U)).
 
@@ -1114,7 +1119,17 @@ lv_ty_item_text(item(N, S, IR, From, Us, Why), Line) :-
     ;   atomic_list_concat(Why, '\n   ', W0),
         format(atom(WT), '   What was wrong:~n   ~w~n', [W0])
     ),
-    format(atom(Line), '~w. ~w~n   Words no table has: ~w~n   ~w~n~w', [N, S, UT, Note, WT]).
+    lv_ty_refused_note(S, RN0),
+    ( RN0 == '' -> RN = '' ; format(atom(RN), '   ~w', [RN0]) ),
+    format(atom(Line), '~w. ~w~n   Words no table has: ~w~n   ~w~n~w~w', [N, S, UT, Note, RN, WT]).
+
+%% WHAT A READER OF MEANING REFUSED (since 1.190.0): each IR refused for
+%% the sentence (reason_live_refused/4) and why, a line each, so the model
+%% asked the line again reads it otherwise; '' where none was.
+lv_ty_refused_note(S, Note) :-
+    findall(Line, ( reason_live_refused(_, S, R, W),
+                    format(atom(Line), 'A reader of meaning refused the IR ~q: ~w~n', [R, W]) ), Lines),
+    atomic_list_concat(Lines, '', Note).
 
 lv_ty_system('You help a rule-based translator. It reads a sentence into an IR (level 1: one Prolog term) and the IR into Cocolog (level 2: Prolog facts and rules). The sentences below are ones it cannot read, or whose IR has no Cocolog. For each sentence give:
 
@@ -1340,7 +1355,13 @@ lv_ty_logic_added(S, T, Why) :-
 %% equals twelve.' as equal(four times, twelve eggs) and `A Cadillac makes
 %% a statement about who you are.' as a statement about identity: of the
 %% 211 IRs 1.186.0's run kept, 4 left out a number and 78 added a word.
-%% Why is ok, or what was wrong.
+%% Why is ok, or what was wrong. AN IR A READER OF MEANING REFUSED FOR
+%% THE SENTENCE (since 1.190.0: reason_live_refused/4, tools/logic/
+%% meaning.pl's verdict) is refused again, with that reader's reason: the
+%% model asked the line again gave the same IR back.
+lv_ty_ir_kept(L, S, _, IR, Why) :-
+    reason_live_refused(L, S, R, W), R =@= IR, !,
+    format(atom(Why), 'A reader of meaning refused this IR: ~w', [W]).
 lv_ty_ir_kept(L, S, T, IR, Why) :-
     lv_number_words(S, Ns),
     lv_number_words(T, Nt),
@@ -1955,7 +1976,8 @@ lv_tools_first(item(_, S, IR, _, Us, _), Text) :-
     (   IR == none -> Note = 'The grammar reads nothing of it.'
     ;   format(atom(Note), 'The grammar reads its IR as ~q, but level 2 has no Cocolog for it.', [IR])
     ),
-    format(atom(Text), 'The sentence: ~w~nWords no table has: ~w~n~w~nFind an IR of the whole sentence that the translator writes back with its words, or a rewrite whose every sentence reads; then call answer.', [S, UT, Note]).
+    lv_ty_refused_note(S, RN),
+    format(atom(Text), 'The sentence: ~w~nWords no table has: ~w~n~w~n~wFind an IR of the whole sentence that the translator writes back with its words, or a rewrite whose every sentence reads; then call answer.', [S, UT, Note, RN]).
 
 lv_ty_system_tools(System) :-
     lv_ty_shapes(Shapes),
@@ -2245,7 +2267,8 @@ reason_live_forget :-
     lv_rows_forget,
     retractall(reason_live_ir(_, _, _)),
     retractall(reason_live_code(_, _, _)),
-    retractall(reason_live_asked(_, _, _)).
+    retractall(reason_live_asked(_, _, _)),
+    retractall(reason_live_refused(_, _, _, _)).
 
 %% The rows live mode saved, out of the tables: the forms the classes made
 %% go first (ty_unexpand/1 finds them by their rows), then the rows, then
