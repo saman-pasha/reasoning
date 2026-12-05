@@ -22,7 +22,7 @@ main :-
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
     second_round, context, bad_reply, kinds, explanation, translator, tagger, restate,
-    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, tools_cache, forget,
+    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, tools_cache, forget,
     checks_done.
 
 %% the model's sections run with the grammar alone in front of it; the
@@ -716,6 +716,51 @@ api_cache_served :-
     unsetenv('REASON_API_CACHE'),
     nb_setval('$reason_live_rest', 0),
     fresh.
+
+%% 1.191.0: a host of the OpenAI API's form (the owner's, 2026-12-05): its
+%% reply streamed and made one, a busy host asked again, the cost it says
+%% counted, the effort sent as reasoning_effort.
+api_host :-
+    section('a host: a stream made one reply, its cost, a busy host asked again, the effort'),
+    fresh,
+    host_sse(Lines),
+    atomic_list_concat(Lines, '\n', SSE), atom_codes(SSE, Codes),
+    ( lv_sse_done(Codes) -> B1 = yes ; B1 = no ),
+    check('a stream that ends with [DONE] is whole', B1, yes),
+    length(Cut, 120), append(Cut, _, Codes),
+    ( lv_sse_done(Cut) -> B2 = yes ; B2 = no ),
+    check('one cut on the way is not', B2, no),
+    ( lv_sse_json(Codes, J3), lv_reply_text(openai, J3, T3) -> true ; T3 = none ),
+    check('its text is its pieces joined, the reasoning left out', T3, '{"wrong": []}'),
+    lv_reply_json(yes, Codes, J4, Kept4),
+    ( lv_reply_json(no, Kept4, J4b, _) -> true ; J4b = none ),
+    check('what the cache keeps is that one reply, which reads back the same', J4b, J4),
+    reason_live_stats_reset,
+    lv_usage(openai, J4),
+    reason_live_stats(St5), memberchk(prompt_tokens-P5, St5), memberchk(cost_nanodollars-C5, St5),
+    check('its usage is counted, and the cost the host says', P5-C5, 10-2000),
+    findall(S6, ( member(S6, [200, 400, 408, 429, 500, 503]), lv_retry_due(_, S6) ), Due6),
+    check('a busy host is asked again, a refusal is not', Due6, [408, 429, 500, 503]),
+    ( lv_retry_due(timeout, none) -> B7 = yes ; B7 = no ),
+    check('nor is a call that failed on the way left', B7, yes),
+    setenv('REASON_LIVE_EFFORT', max), setenv('REASON_LIVE_STREAM', yes),
+    lv_body(openai, 'https://example.invalid/v1/chat/completions', m, 10, sys, user, json(P8)),
+    unsetenv('REASON_LIVE_EFFORT'), unsetenv('REASON_LIVE_STREAM'),
+    ( memberchk(reasoning_effort-E8, P8) -> true ; E8 = none ),
+    ( memberchk(stream-St8, P8) -> true ; St8 = none ),
+    check('the effort is reasoning_effort, and the stream is asked for', E8-St8, max- @(true)),
+    lv_body(openai, 'https://example.invalid/v1/chat/completions', m, 10, sys, user, json(P9)),
+    ( memberchk(stream-_, P9) -> B9 = yes ; memberchk(reasoning_effort-_, P9) -> B9 = yes ; B9 = no ),
+    check('with neither set, the body is as it was', B9, no),
+    fresh.
+
+host_sse([': ping', '',
+          'data: {"choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}', '',
+          'data: {"choices":[{"index":0,"delta":{"reasoning":"one line, read it"},"finish_reason":null}]}', '',
+          'data: {"choices":[{"index":0,"delta":{"content":"{\\"wrong\\": "},"finish_reason":null}]}', '',
+          'data: {"choices":[{"index":0,"delta":{"content":"[]}"},"finish_reason":"stop"}]}', '',
+          'data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"cost":0.000002}}', '',
+          'data: [DONE]', '']).
 
 %% 1.183.0: tools/logic/live.pl's cache= files a log's tool turns under
 %% the requests that asked them. A conversation the stub answers writes the

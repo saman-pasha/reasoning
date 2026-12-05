@@ -217,7 +217,8 @@ lt_recheck_one(L, Dry, S, C0-F0, C-F) :-
 %% (reason_live_refused/4, which typology_read/4 passes by), a saved one
 %% is taken back, and the answer says none, so `tools' asks the line
 %% again, and recount takes the grammar's next reading, if any. dry=yes
-%% only says which.
+%% only says which. A verdict overruled(no(Why), Reason) (since 1.191.0, a
+%% refusal withdrawn by hand, with the reason) refuses nothing.
 lt_meaning(L, Dry, File, Ss) :-
     open(File, read, In, [encoding(utf8)]),
     call_cleanup(lt_meaning_read(In, L, Nos), close(In)),
@@ -660,12 +661,17 @@ lt_has_ir(L, S) :- reason_live_asked(L, S, live(F, _, _, _)), F \== none.
 
 lt_stat(K, V) :- reason_live_stats(St), memberchk(K-V, St).
 
-%% the price of this process's calls: a token written to the cache at 1.25
-%% times the input price, one read from it at a tenth
+%% the price of this process's calls: what the host said they cost, where
+%% it says (since 1.191.0), else a token written to the cache at 1.25 times
+%% the input price, one read from it at a tenth
 lt_price(PIn, POut, Calls, Dollars) :-
     lt_stat(calls, Calls), lt_stat(prompt_tokens, PT), lt_stat(completion_tokens, CT),
     lt_stat(cache_write_tokens, CW), lt_stat(cache_read_tokens, CR),
-    Dollars is (PT * PIn + CW * PIn * 1.25 + CR * PIn * 0.1 + CT * POut) / 1000000.
+    lt_stat(cost_nanodollars, ND),
+    (   ND > 0
+    ->  Dollars is ND / 1000000000
+    ;   Dollars is (PT * PIn + CW * PIn * 1.25 + CR * PIn * 0.1 + CT * POut) / 1000000
+    ).
 
 %% one line asked with the grammar as tools; its answer kept where it has more
 lt_tools_one(_, S, N0-K, N0-K) :-

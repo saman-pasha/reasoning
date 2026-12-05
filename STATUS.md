@@ -41,6 +41,7 @@ holds its first 2 000 to a floor.
 | 1.181.0 | 14 107 | 88.2 % | 14 056 (11 463) | 13 969 (87.3 %) |
 | 1.189.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
 | 1.190.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
+| 1.191.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -417,16 +418,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked |
-|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -939,6 +940,129 @@ success was 148 of 510); 155 lines have an IR and no Cocolog; and the
 reader of meaning is a model whose verdicts no person has checked: a
 person's check of a sample would say how often it refuses a right IR
 and how often it passes a wrong one.
+
+**1.191.0: the not-done list with a new host, a network that reads
+English into the IR, and 156 lines answered in the session** (the owner,
+2026-12-05: "Do the not done list use new API sessings", then "write a
+nn by tensor_expr library which gets english and returns IR", then
+"First finish 8k" and "You are a llm you answer those and finish the
+goal").
+
+1. A NEW HOST (library(reasoning/live)): the owner's new endpoint serves
+   several models behind an OpenAI and an Anthropic form, at capacity
+   much of the time. A call it refuses as busy (408, 429, 5xx) or that
+   fails on the way is asked again (REASON_LIVE_RETRIES, 4; the K-th
+   try after K times REASON_LIVE_RETRY_WAIT seconds, 30); a reply can
+   come as a stream (REASON_LIVE_STREAM=yes), so a call that thinks for
+   minutes is not cut at the gateway's 60 seconds; REASON_LIVE_JSON=yes
+   asks for one JSON object; the effort goes to the OpenAI form as
+   reasoning_effort; a reply the token limit cut before its text is not
+   kept in the cache (kept, it would answer every later try of the same
+   request with nothing); and where the host says what a call cost, the
+   tools report that cost, not a price a token.
+2. A SECOND READER OF MEANING (tools/logic/meaning.pl again=VERDICTS,
+   prompt=strict): 40 lines of the 1.190.0 reader's verdicts, half it
+   refused and half it passed, asked again of three of the new host's
+   models, at the most effort and at none, with a prompt of three steps
+   (what the IR says, what the sentence says, the same or not). The
+   second readers agree with the first on 50 % to 100 % of each part,
+   about 80 % in all, and where they differ they differ both ways. No
+   verdict is changed by them: two readers that agree on four lines in
+   five do not say which of the two is right on the fifth.
+3. THE LINES ASKED AGAIN with the new host, eight processes over the 284
+   lines of the first set with no IR: the host refused many calls as
+   busy or let them time out, a call of the most effort thought for
+   50 000 tokens before it answered, and the processes were stopped at
+   the owner's word before their stores committed. What they answered
+   is not kept; the replies are in `cache/` (392 of them, 16 million
+   tokens out, most of them thinking; the host reported a cost on 68 of
+   them, $0.10).
+4. 156 LINES ANSWERED IN THE SESSION (the owner: "You are a llm you
+   answer those and finish the goal"): the coding assistant that works
+   on this repository wrote the rows, the IR and the rewrite of each of
+   the 284 open lines of the first set itself, as a model's reply would
+   be written, and live mode took each through ALL of its checks, by
+   the stub (reason_live_stub/3: a reply for the item's text, so no call
+   is made): the IR writes back, keeps the sentence's words, logic words
+   and numbers, adds no negation, names no noun the sentence does not
+   have, and is no variant of a refused IR; a rewrite is read by the
+   grammar; a row is new and holds for the read sentences. 156 of the
+   284 passed: the IR from the model's form 107, from the grammar's
+   reading of the rewrite 35 (ten of them a rewrite alone, `Only
+   winners need to apply.` for `Only winners need apply.`), from the
+   grammar with the new rows 11, from the grammar alone 3, and 142 of
+   them with the Cocolog level 2 makes of the IR. Five of 1.190.0's refusals were withdrawn first,
+   each an IR the old reader refused against the IR's own conventions
+   (`of(P, H)` is `the H of P`, `let's` is a command to the hearer):
+   their lines now have the IR the reader refused, and their verdicts in
+   `lexicon/prose-meaning.pl` are overruled(no(Why), Reason), so a recheck
+   does not apply them again. **These 156 IRs are
+   held to the checks alone: no reader of meaning has checked them**,
+   and some keep the sentence's words and shift its meaning a little
+   (`So far as it is reasonably practical he should practice
+   restraint.` read with `if`; `She used rolling r's as in Spanish.`
+   read with `like Spanish`). The 128 lines left are constructions
+   the writer or the grammar has no shape for (a comparative with a
+   clause after `than` that is not the adverb's, `the more ... the
+   more`, a `where` clause, `till`, a subordinate clause inside `and`,
+   an adverb before an adjective with an infinitive), a subject the
+   sentence does not say before a subordinate clause (`Tripped when he
+   stepped backward.`), `has got` (`He's got the fidgets.`), and
+   refusals of the old reader that are right.
+5. LIVE MODE'S CHECKS, three fixes these answers found: a contraction's
+   verb is no word to keep (`wasn't` is `wasn` and `t` once its quote
+   is a space, and the writer says `was not`: `He wasn't going to admit
+   his mistake.` lost one word in four); `ne'er` is `never` among the
+   logic words (`Faint heart ne'er won fair lady.` said back with
+   `never` was an added negation); and a row may name any word of the
+   sentence, not only one no table has, so a word a table has in
+   another class only gets its class (`tailgate`, a noun of noun.txt,
+   the verb of `It is dangerous to tailgate another vehicle.`). 18 new
+   rows (416 kept).
+6. A NETWORK THAT READS ENGLISH INTO THE IR (library(reasoning/neural),
+   `neural.pl`; `tools/neural/train.pl`; `test/neural.pl`; lesson
+   `tutorials/09-neural.pl`): a transformer over library(tensor_expr),
+   an encoder of the sentence's tokens and a decoder that writes the IR
+   as a PREFIX SEQUENCE -- a compound its name and arity, a list its
+   length, a leaf a(X) -- so it knows at each step how many places are
+   open and stops at one complete term. A word is COPIED: each token
+   offers up to four candidates (as written, in small letters, the
+   lemmas of the endings and of the typology's irregular forms), and the
+   decoder points at one as well as it picks a token of its own, so a
+   word no training line had is read (`Zed owns a bicycle.`). Trained on
+   the grammar's readings of `lexicon/prose-read.tsv` (19 516 pairs, the
+   split by a hash of the sentence: 5 % to test, 2.5 % to the dev set),
+   d 128, two layers each side, dropout 0.1, 12 000 steps of 32 (56
+   minutes on the box's four cores): on the 1 052 test lines it never
+   saw, 70.1 % exact and every one a complete term. The rows it ships
+   with are `neural.rows` (19 MB), which neural_pretrained/1 reads. It
+   is a reader of the grammar's sentences, not yet of the ones the
+   grammar does not read: its exact readings are the grammar's, and a
+   reading of a line the grammar refuses is a guess to check, as a
+   model's IR is.
+
+COST: no change to the grammar, and the measure of each set is
+1.190.0's line for line. The calls: the host's, above.
+
+Counts. The grammar alone: the first set 7 260 into the IR and 7 200
+into Cocolog, the second 14 113 and 14 002 -- 1.190.0's, line for line.
+The answers: of the 2 883 lines, 1 943 have an IR (1.190.0: 1 787) and
+1 774 a Cocolog level 2 makes of it (1 632); 940 have no IR. With the
+21 117 read lines, **23 060 of the 24 000 (96.1 %) have an IR and 22 891
+(95.4 %) a Cocolog**: the first set 7 872 of 8 000 (98.4 %) and 7 800
+(97.5 %), the second 15 188 and 15 091 (1.190.0's).
+
+Not done: the 128 lines of the first set with no IR (above); the 812
+of the second set; the 156 IRs of this release and the 21 117 lines the
+grammar reads alone, not checked by a reader of meaning; 169 lines of
+the 2 883 with an IR and no Cocolog; and the network reads only what the
+grammar taught it.
+
+THE NEXT GOAL, after both sets: runnable Cocolog -- each sentence's
+clauses loaded and its question form asked, yes expected; one name for
+one meaning across a text; and a dialogue that takes a statement into
+the store, a question to an answer, and `why` to the proof said in
+English.
 
 ## THE GOAL (the owner, 2026-11-24)
 
@@ -1530,6 +1654,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.181.0 | 7 258 | 7 236 (6 198) | 7 180 (89.8 %) |
 | 1.189.0 | 7 260 | 7 238 (6 199) | 7 198 (90.0 %) |
 | 1.190.0 | 7 260 | 7 238 (6 199) | 7 200 (90.0 %) |
+| 1.191.0 | 7 260 | 7 238 (6 199) | 7 200 (90.0 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -1643,6 +1768,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.181.0 | 7 180 | 89.8 % | of the 16 new IRs 15 have Cocolog: a noun's and an adjective's word as the last modifier after a noun before a noun (`The actual attained achievement test score.` np(score, sg, def, [actual, attained, n(achievement), test]), `He complacently lived out his life as a village school teacher.`), and the 261 WordNet nouns `lexicon/every_noun.txt` had left out (`Close kin.`, `There was a sag in the chair seat.`, `His brag is worse than his fight.`, `Aphids are transmitters of plant diseases.`). 0 lost, 0 changed; on the second set 17 gained, 0 lost and 3 changed (`Shoot craps.` and `Cleat running shoes for better traction.` right now, `Tank animal refuse.` a phrase where it was a command). Not right: `She quit her job cold turkey.` (the idiom read as a noun phrase, cold an adjective), `Names are called categorems.` (called an adjective). COST: each language's bench is 1.180.0's to the inference (no bench text has such a word). |
 | 1.189.0 | 7 198 | 90.0 % | level 2 since 1.181.0: 1.184.0 and 1.185.0 (7 184, 7 189; THE SENTENCES THE LIBRARY DOES NOT READ), and 1.189.0 the not-done list there: an infinitive's or a gerund's marks passed out where it is no verb's object, a clause of `that' of several atoms and its `every', and the copula's command (`Be prepared for emergencies.', `Don't be greedy with the cookies.'). 2 new IRs and 9 new Cocolog, 0 lost, 0 changed; on the second set 6 new IRs and 13 new Cocolog, 0 lost. COST: each language's bench is 1.188.0's to the inference but Spanish's, 384 more; a reading's copula asks its tense in one call, which paid for the command's clause. |
 | 1.190.0 | 7 200 | 90.0 % | level 2: an indefinite subject of a constant's relative clause is an individual out of the present (`He lived on the thin slops that food kitchens provided.' kitchen(a(pl(food(kitchen)))) ... past(provide(...))), its marks before the clause's atoms. 2 new Cocolog, 0 lost, 1 line's atoms in another order; on the second set none new, 0 lost, 4 in another order. And a reader of meaning checks the answers' IRs: 1 512 refused, and a refused grammar reading passed by (THE SENTENCES THE LIBRARY DOES NOT READ). COST: each language's bench is 1.189.0's and 3 264 more, the question whether a language has a refused IR. |
+| 1.191.0 | 7 200 | 90.0 % | no change to the grammar or to level 2, and 0 lost on either set: the answers move (THE SENTENCES THE LIBRARY DOES NOT READ, 1.191.0), 156 of the 284 lines of the first set with no IR answered in the session and held to live mode's checks, 142 of them with a Cocolog; with the answers 7 872 of the 8 000 have an IR and 7 800 a Cocolog |
 
 ## What "parked" means
 

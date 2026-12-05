@@ -114,9 +114,20 @@
 %%     REASON_LIVE_URL         the complete URL (default the API's own)
 %%     REASON_LIVE_EFFORT      output_config.effort (default low for
 %%                             api.anthropic.com, none elsewhere; `none'
-%%                             sends no field)
+%%                             sends no field); with openai, reasoning_effort
+%%                             (since 1.191.0)
 %%     REASON_LIVE_MAX_TOKENS  the reply's limit, thinking included (8000)
 %%     REASON_LIVE_TIMEOUT     seconds a call may take (120)
+%%     REASON_LIVE_RETRIES     tries more of a call the host refused as busy
+%%                             (429, 5xx) or that failed on the way (4; since
+%%                             1.191.0)
+%%     REASON_LIVE_RETRY_WAIT  seconds before the first of them, the K-th
+%%                             waiting K times as long (30)
+%%     REASON_LIVE_STREAM      yes: with openai, the reply streamed and made
+%%                             one (no; since 1.191.0): a call that thinks
+%%                             past a gateway's time limit
+%%     REASON_LIVE_JSON        yes: with openai, response_format json_object,
+%%                             the reply one JSON object (no; since 1.191.0)
 %%     REASON_LIVE_ROUNDS      rounds at most a text (2)
 %%     REASON_LIVE_RESTATE_ROUNDS  calls at most a restatement (3)
 %%     REASON_LIVE_LOG         a file each call's prompt and reply are
@@ -946,6 +957,15 @@ lv_ty_unknown(L, S, Us) :-
                  \+ ty_known_token(L, W), \+ lv_ty_name_word(L, W) ), Us0),
     list_to_set(Us0, Us).
 
+%% The words a row may name (since 1.191.0): the ones no table has first,
+%% then every other word of the sentence, as written and in small letters.
+lv_ty_row_words(L, S, Us0, Us) :-
+    findall(W, ( catch(( ty_surface(S, _, _, _, Ws0), ty_uncomma(L, Ws0, Ws) ), _, fail),
+                 member(W0, Ws), atom(W0), W0 \== ',',
+                 ( W = W0 ; downcase_atom(W0, W), W \== W0 ) ), Ws1),
+    append(Us0, Ws1, Us2),
+    list_to_set(Us2, Us).
+
 %% A word with a capital is a name, where no name row has it, but in a
 %% template whose nouns keep their capital (German): there it may be a
 %% noun no table has.
@@ -1000,8 +1020,18 @@ lv_words(S, Ws) :-
     maplist(lv_word_code, Cs, Cs1),
     atom_codes(A, Cs1),
     atomic_list_concat(Ws0, ' ', A),
-    findall(W, ( member(W, Ws0), atom_length(W, N), N >= 3, \+ lv_common(W) ), Ws1),
+    lv_uncontract(Ws0, Ws2),
+    findall(W, ( member(W, Ws2), atom_length(W, N), N >= 3, \+ lv_common(W) ), Ws1),
     list_to_set(Ws1, Ws).
+
+%% A CONTRACTION'S VERB IS NO WORD TO KEEP (since 1.191.0): `wasn't' is
+%% `wasn' and `t' once its quote is a space, and the writer says `was not',
+%% so `He wasn't going to admit his mistake.' lost `wasn' and one word in
+%% four. The verb before n't is an auxiliary (was, could, do, can, would);
+%% its `not' is the logic words' (lv_logic_word/2), which hold it.
+lv_uncontract([W, t|R], R1) :- sub_atom(W, _, 1, 0, n), !, lv_uncontract(R, R1).
+lv_uncontract([W|R], [W|R1]) :- !, lv_uncontract(R, R1).
+lv_uncontract([], []).
 
 lv_word_code(C, D) :-
     (   C >= 0'A, C =< 0'Z -> D is C + 32
@@ -1150,9 +1180,16 @@ Answer with one JSON object and nothing else, one entry a sentence, n its number
 %% ---- the answer ----
 
 %% The rows of the reply: built, added, and kept where no read sentence
-%% with the word reads otherwise.
+%% with the word reads otherwise. A ROW MAY NAME ANY WORD OF THE SENTENCE
+%% (since 1.191.0), not only one no table has: a word a table has in
+%% another class only (`tailgate', a noun of noun.txt, the verb of `It is
+%% dangerous to tailgate another vehicle.'; `Hungarians', an adjective's
+%% word) had no way in. A row must still be new for its kind
+%% (lv_ty_row_new/1) and hold for the read sentences with its word
+%% (lv_ty_row_holds/2), as a row of a word no table has must.
 lv_ty_rows(L, Items, As, Kept) :-
-    findall(R-W, ( member(I, Items), I = item(N, _, _, _, Us, _),
+    findall(R-W, ( member(I, Items), I = item(N, S, _, _, Us0, _),
+                   lv_ty_row_words(L, S, Us0, Us),
                    member(A, As), lv_get(A, n, N),
                    lv_get(A, rows, Rs), is_list(Rs),
                    member(Rj, Rs), lv_ty_row(L, Us, Rj, R, W) ), RWs0),
@@ -1612,12 +1649,14 @@ lv_logic_word(W, W1) :-
     ).
 
 %% The same words of the other templates (letters a to z alone: a word
-%% with an accent is not one).
+%% with an accent is not one), and English's poetic `ne'er' (since 1.191.0:
+%% `Faint heart ne'er won fair lady.' said back with `never' added one).
 lv_logic_other(W, W1) :-
     memberchk(W-W1, [si-if, wenn-if, falls-if,
                      non-not, pas-not, nicht-not, kein-not, keine-not, keinen-not, keinem-not,
                      keiner-not, keines-not,
                      nunca-never, mai-never, jamais-never, nie-never, niemals-never,
+                     'ne\'er'-never,
                      ni-nor, weder-nor, o-or, ou-or, oder-or,
                      porque-because, weil-because, parce-because,
                      sin-without, senza-without, sans-without, ohne-without,
@@ -2094,19 +2133,95 @@ lv_post(Api, Url, Key, Body, J) :-
     ;   lv_int('REASON_LIVE_TIMEOUT', 120, Timeout),
         lv_headers(Api, Key, Headers),
         append(Headers, [timeout(Timeout), max_size(16777216)], Opts),
-        (   catch(curl_post(Url, 'application/json', Codes, Opts, Status, Resp), E, true)
-        ->  true
-        ;   E = post_failed
-        ),
+        lv_int('REASON_LIVE_RETRIES', 4, Tries),
+        ( Api \== anthropic, lv_stream -> Stream = yes ; Stream = no ),
+        lv_post_try(Url, Codes, Opts, Stream, Tries, 1, E, Status, Resp),
         (   var(E),
             integer(Status), Status >= 200, Status < 300,
-            catch(json_parse(Resp, J), _, fail)
+            lv_reply_json(Stream, Resp, J, Kept)
         ->  lv_usage(Api, J),
-            ( File \== none -> reason_api_cache_put(File, Resp) ; true )
+            ( File \== none, \+ lv_reply_cut(Api, J) -> reason_api_cache_put(File, Kept) ; true )
         ;   lv_failed(E, Status, Resp),
             fail
         )
     ).
+
+%% A HOST THAT IS BUSY IS ASKED AGAIN (since 1.191.0): a reply of 408, 429
+%% or 5xx, or a call that failed on the way (a timeout, a broken
+%% connection), is tried again after REASON_LIVE_RETRY_WAIT seconds, the
+%% K-th time after K times as many, REASON_LIVE_RETRIES times at most; the
+%% last answer is the call's. A host that serves many (`at capacity')
+%% refuses one call in a few, and a run of hundreds of calls stopped at the
+%% first.
+lv_post_try(Url, Codes, Opts, Stream, Tries, K, E, Status, Resp) :-
+    (   catch(curl_post(Url, 'application/json', Codes, Opts, S1, R0), E1, true)
+    ->  true
+    ;   E1 = post_failed
+    ),
+    (   var(E1), Stream == yes, integer(S1), S1 >= 200, S1 < 300,
+        \+ lv_sse_done(R0)
+    ->  E0 = stream_cut, S0 = S1
+    ;   E0 = E1, S0 = S1
+    ),
+    (   K =< Tries,
+        lv_retry_due(E0, S0)
+    ->  lv_int('REASON_LIVE_RETRY_WAIT', 30, W0),
+        W is W0 * K,
+        (   var(S0) -> Why = E0 ; Why = S0 ),
+        catch(format(user_error, "reason live: the call failed (~w); trying again in ~d s~n", [Why, W]), _, true),
+        sleep(W),
+        K1 is K + 1,
+        lv_post_try(Url, Codes, Opts, Stream, Tries, K1, E, Status, Resp)
+    ;   E = E0, Status = S0, Resp = R0
+    ).
+
+%% A STREAMED REPLY (since 1.191.0, REASON_LIVE_STREAM=yes, the OpenAI
+%% API's form): the host sends the reply in pieces as it is made, so a
+%% call that thinks for minutes is not cut at a gateway's time limit (60 s
+%% at the host the owner gave, where one line at the most effort took
+%% longer). The pieces are made one reply, the form a reply that is no
+%% stream has, and that reply is what the cache keeps; a stream with no
+%% end (`data: [DONE]') is a call that failed on the way.
+lv_stream :-
+    lv_env('REASON_LIVE_STREAM', no, V0),
+    downcase_atom(V0, V),
+    memberchk(V, [yes, on, true, '1']).
+
+lv_reply_json(no, Resp, J, Resp) :-
+    catch(json_parse(Resp, J), _, fail).
+lv_reply_json(yes, Resp, J, Kept) :-
+    lv_sse_json(Resp, J),
+    json_codes(J, Kept).
+
+lv_sse_done(Resp) :-
+    is_list(Resp),
+    append(_, [0'[, 0'D, 0'O, 0'N, 0'E, 0']|_], Resp), !.
+
+%% the events' data, each a piece: the text's pieces joined, the last
+%% finish reason and usage kept
+lv_sse_json(Resp, J) :-
+    atom_codes(A, Resp),
+    atomic_list_concat(Lines, '\n', A),
+    findall(C, ( member(L, Lines),
+                 atom_concat('data: ', D, L), D \== '[DONE]',
+                 catch(json_parse(D, C), _, fail) ), Chunks),
+    Chunks \== [],
+    findall(T, ( member(C, Chunks), lv_get(C, choices, [Ch|_]),
+                 lv_get(Ch, delta, Dl), lv_get(Dl, content, T), atom(T) ), Ts),
+    atomic_list_concat(Ts, '', Text),
+    findall(F, ( member(C, Chunks), lv_get(C, choices, [Ch|_]),
+                 lv_get(Ch, finish_reason, F), atom(F), F \== null ), Fs),
+    ( last(Fs, Fin) -> true ; Fin = stop ),
+    findall(U, ( member(C, Chunks), lv_get(C, usage, U), U = json(_) ), Us),
+    Msg = json([role-assistant, content-Text]),
+    Choice = json([index-0, message-Msg, finish_reason-Fin]),
+    (   last(Us, U0)
+    ->  J = json([object-'chat.completion', choices-[Choice], usage-U0])
+    ;   J = json([object-'chat.completion', choices-[Choice]])
+    ).
+
+lv_retry_due(E, _) :- nonvar(E), !.
+lv_retry_due(_, S) :- integer(S), ( memberchk(S, [408, 429]) -> true ; S >= 500 ).
 
 lv_body(anthropic, Url, Model, Max, System, User, json(Pairs)) :- !,
     Pairs0 = [model-Model, max_tokens-Max,
@@ -2117,15 +2232,39 @@ lv_body(anthropic, Url, Model, Max, System, User, json(Pairs)) :- !,
     ->  Pairs = Pairs0
     ;   append(Pairs0, [output_config-json([effort-Effort])], Pairs)
     ).
-lv_body(_, _, Model, Max, System, User,
-        json([model-Model, max_tokens-Max,
+lv_body(_, Url, Model, Max, System, User, json(Pairs)) :-
+    Pairs0 = [model-Model, max_tokens-Max,
               messages-[json([role-system, content-System]),
-                        json([role-user, content-User])]])).
+                        json([role-user, content-User])]],
+    lv_effort(Url, Effort),
+    (   Effort == none
+    ->  Pairs1 = Pairs0
+    ;   append(Pairs0, [reasoning_effort-Effort], Pairs1)
+    ),
+    (   lv_stream
+    ->  append(Pairs1, [stream- @(true), stream_options-json([include_usage- @(true)])], Pairs2)
+    ;   Pairs2 = Pairs1
+    ),
+    (   lv_env('REASON_LIVE_JSON', no, J0), downcase_atom(J0, J1), memberchk(J1, [yes, on, true, '1'])
+    ->  append(Pairs2, [response_format-json([type-json_object])], Pairs)
+    ;   Pairs = Pairs2
+    ).
 
 lv_headers(anthropic, Key, [header(H), header('anthropic-version: 2023-06-01')]) :- !,
     format(atom(H), 'x-api-key: ~w', [Key]).
 lv_headers(_, Key, [header(H)]) :-
     format(atom(H), 'Authorization: Bearer ~w', [Key]).
+
+%% A REPLY THE LIMIT CUT BEFORE ITS TEXT IS NOT KEPT (since 1.191.0): a model
+%% at its most effort can think past max_tokens and stop with no text
+%% (stop_reason max_tokens, finish_reason length), and kept, the reply
+%% would answer every later try of the same request with nothing.
+lv_reply_cut(anthropic, J) :- !,
+    lv_get(J, stop_reason, max_tokens),
+    \+ ( lv_reply_text(anthropic, J, T), T \== '' ).
+lv_reply_cut(_, J) :-
+    lv_get(J, choices, [C|_]), lv_get(C, finish_reason, length),
+    \+ ( lv_reply_text(openai, J, T), T \== '' ).
 
 %% A REPLY'S TEXT IS ITS TEXT BLOCKS. A reply with only a thinking block, or
 %% none -- a refusal reads so -- has no text, and is no answer.
@@ -2146,7 +2285,13 @@ lv_usage(Api, J) :-
             ( lv_get(U, cache_creation_input_tokens, CW), integer(CW) -> lv_count(cache_write_tokens, CW) ; true ),
             ( lv_get(U, cache_read_input_tokens, CR), integer(CR) -> lv_count(cache_read_tokens, CR) ; true )
         ;   ( lv_get(U, prompt_tokens, P) -> true ; P = 0 ),
-            ( lv_get(U, completion_tokens, C) -> true ; C = 0 )
+            ( lv_get(U, completion_tokens, C) -> true ; C = 0 ),
+            %% a host that says what the call cost (since 1.191.0): the
+            %% tools price the calls by it, not by a price a token
+            (   lv_get(U, cost, Cost), number(Cost)
+            ->  ND is round(Cost * 1000000000), lv_count(cost_nanodollars, ND)
+            ;   true
+            )
         ),
         lv_count(prompt_tokens, P),
         lv_count(completion_tokens, C)
@@ -2242,7 +2387,7 @@ reason_live_stats(Pairs) :-
     findall(K-V, ( member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                               lessons, rewrites, kinds, thirds, restatements, topics,
                               topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, cache_hits, agent_turns, agent_sentences,
-                              typology_rows_refused, typology_irs, typology_codes]),
+                              typology_rows_refused, typology_irs, typology_codes, cost_nanodollars]),
                    atom_concat('$reason_live_', K, G),
                    ( catch(nb_getval(G, V0), _, fail), integer(V0) -> V = V0 ; V = 0 ) ),
             Pairs).
@@ -2251,7 +2396,7 @@ reason_live_stats_reset :-
     forall(member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                       lessons, rewrites, kinds, thirds, restatements, topics,
                       topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, cache_hits, agent_turns, agent_sentences,
-                      typology_rows_refused, typology_irs, typology_codes]),
+                      typology_rows_refused, typology_irs, typology_codes, cost_nanodollars]),
            ( atom_concat('$reason_live_', K, G), nb_setval(G, 0) )).
 
 reason_live_forget :-
