@@ -1058,7 +1058,10 @@ ty_verb_list(english, double_l, [cancel, channel, counsel, devil, dial, duel, eq
 %% A linking verb (since 1.122.0): its complement is a copula's predicate
 %% said of its subject (`The situation became ugly.', `He remained
 %% faithful to his wife.').
-ty_verb_list(english, linking, [appear, become, feel, get, go, grow, look, prove, remain, seem, smell, sound, stay, taste, turn]).
+%% Since 1.196.0 `act', `continue', `lie' and `sit' too (`He acted believably
+%% sincere.', `The popularity of his books continued unabated.', `Lie
+%% dormant.', `He sat upright.'), none of them of linking_adjective below.
+ty_verb_list(english, linking, [act, appear, become, continue, feel, get, go, grow, lie, look, prove, remain, seem, sit, smell, sound, stay, taste, turn]).
 %% Of those, the ones whose adjective's word after them that is an
 %% adverb's too is the complement's (since 1.162.0: `The movie seemed
 %% new.'), not `go', `get', `grow', `stay' or `turn' (`She went back.',
@@ -1079,16 +1082,29 @@ ty_verb_list(english, question, [argue, ask, check, consider, debate, decide, de
 ty_question_clause_mark(english, [whether]).
 ty_question_clause_mark(english, [if]).
 ty_verb_list(english, question_only, [ask, check, doubt, see, wonder]).
+%% The verbs whose objects may be a person and a clause of `that' or a
+%% question (since 1.196.0: `He told me that she was here.', `Tell me what
+%% is bothering you.', `He reminded Mao that the paper tiger had nuclear
+%% teeth.').
+ty_verb_list(english, person_clause, [assure, convince, inform, notify, persuade, promise, remind, show, teach, tell, warn]).
 ty_verb_list(english, two_objects, [allow, ask, assign, award, bring, buy, cook, cost, deny, do, earn, envy, feed, fetch, forgive, get, give, grant, guarantee, hand, issue, lend, loan, mail, offer, owe, pass, pay, pour, promise, read, refuse, sell, send, serve, show, sing, spare, teach, tell, throw, toss, win, wish, write]).
 ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, dub, dye, elect, feel, find, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
 %% The adjectives an infinitive may follow, its subject the adjective's own
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
-%% adjectives no frames.
-ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless]).
+%% adjectives no frames; `raring' since 1.196.0 (`Raring to go.').
+ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless, raring]).
 %% The adjectives whose infinitive may have its object in the copula's
 %% subject (since 1.195.0: `Problems are difficult to solve.' is `It is
 %% difficult to solve problems.').
 ty_adjective_list(english, tough, [easy, difficult, hard, impossible, tough, simple]).
+%% WORDS OF GRAMMAR THAT ARE ADJECTIVES AFTER A DETERMINER (since 1.196.0):
+%% `even', an adverb and a predeterminer of the closed words, is an
+%% adjective between an article or a possessive and a noun's or an
+%% adjective's word, in the participle adjective's chance (`An even
+%% floor.', `An even application of varnish.', `Nothing disturbed her
+%% ways' even tenor.'), and nowhere else: as a row it read `Even atheists
+%% can be eschatologically minded.' with `even' an adjective.
+ty_adjective_list(english, after_determiner, [even]).
 %% The adjectives a group's may be where an object or an adposition's noun
 %% phrase stands, and though they are nouns' words too (since 1.129.0: `for
 %% the poor', `The living knew themselves.').
@@ -1145,11 +1161,12 @@ ty_adjective_list(english, after_place, [today, yesterday, tomorrow, tonight, no
 ty_adjective_list(english, predicate, [here, there, out, up, down, in, on, off, over, through, abroad, ahead, behind, inside, outside, upstairs, downstairs, nearby, apart, aside, together, underway, aboard, ashore, around, about, overhead, afloat, astray, asleep, awake, alive, alone, somewhere, elsewhere, everywhere, nowhere, anywhere, away, back, home, indoors, outdoors, overseas]).
 %% The adjectives a clause of `that' may follow (since 1.163.0: `Glad that
 %% they succeeded.', `She was afraid that her bloomers might have been
-%% showing.').
+%% showing.'); `doubtful' since 1.196.0 (`They were doubtful that the
+%% cord would hold.').
 %% The grades an adjective takes a clause of `that' after (since 1.163.0:
 %% `So dirty that it smells.').
 ty_adjective_list(english, result, [so]).
-ty_adjective_list(english, clause, [afraid, aware, glad, sure, certain, sorry, happy, puzzled, surprised, convinced, confident, proud, pleased, sad, angry, worried, amazed, relieved, thankful, grateful, disappointed, hopeful, unaware, conscious]).
+ty_adjective_list(english, clause, [afraid, aware, glad, sure, certain, sorry, happy, puzzled, surprised, convinced, confident, proud, pleased, sad, angry, worried, amazed, relieved, thankful, grateful, disappointed, hopeful, unaware, conscious, doubtful]).
 %% The adverbs a copula of two words is written with between its words
 %% (since 1.160.0: `She will never be late.', `He has always been a
 %% friend.'); any adverb is read there. Since 1.166.0 a verb's too, as a
@@ -1793,6 +1810,14 @@ ty_read_as(english, [has, not, got], [does, not, have]).
 ty_read_as(english, [have, not, got], [do, not, have]).
 ty_read_as(english, ['hasn''t', got], ['doesn''t', have]).
 ty_read_as(english, ['haven''t', got], ['don''t', have]).
+%% Since 1.196.0 the words of `there' or `here' and an adposition, after a
+%% noun or a participle (`A refund therefor.', `The solution thereof.',
+%% `With all the appurtenances fitting thereto.', `The twigs hereof are
+%% physic.'), read as the adposition and `it' or `this'.
+ty_read_as(english, [thereof], [of, it]).
+ty_read_as(english, [thereto], [to, it]).
+ty_read_as(english, [therefor], [for, it]).
+ty_read_as(english, [hereof], [of, this]).
 
 %% The word before the last item of a list: a predicate's adjectives
 %% (`small and black'), noun phrases (`the boy and the girl'), clauses.

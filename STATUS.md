@@ -46,6 +46,7 @@ holds its first 2 000 to a floor.
 | 1.193.0 | 14 128 | 88.3 % | 14 077 (11 479) | 14 015 (87.6 %) |
 | 1.194.0 | 14 134 | 88.3 % | 14 083 (11 484) | 14 021 (87.6 %) |
 | 1.195.0 | 14 146 | 88.4 % | 14 095 (11 492) | 14 033 (87.7 %) |
+| 1.196.0 | 14 165 | 88.5 % | 14 114 (11 502) | 14 052 (87.8 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -422,16 +423,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1067,6 +1068,140 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.196.0: `even` after a determiner, four more linking verbs, a person
+and a clause after `tell`, `under` as a particle, `thereof` and its kin,
+a plural noun first, and a modal's word that is no noun** (the owner,
+2026-12-05: "Next").
+
+1. `even` is an adjective between a determiner and a noun's or an
+   adjective's word, and nowhere else (the template's new row
+   ty_adjective_list(english, after_determiner, [even]), read in the
+   participle adjective's chance, ty_padj_at/3): `An even floor.`
+   phrase(np(floor, sg, indef, [even])), `An even application of
+   varnish.`, `Nothing disturbed the even tenor of her ways.`, `The even
+   rhythm of his breathing.`; a possessor's word is a determiner there
+   too (`her ways' even tenor`). `Even children know this.` keeps `even`
+   before the noun phrase. A first cut with `even` a plain adjective read
+   `Even atheists can be eschatologically minded.` with atheists that are
+   even.
+2. `act`, `continue`, `lie` and `sit` are linking verbs (ty_verb_list(english,
+   linking, ...), none of them of linking_adjective): `He acted believably
+   sincere.` clause(act, past, pos, pron(3, sg, m), sc(adj([adv(believably,
+   sincere)]))), `The popularity of his books among young people continued
+   unabated.`, `Lie dormant.`, `Rugs lying askew.`, `They sat opposite at
+   the table.` (through 1.195.0 `opposite` a noun, the object). AN -ING
+   WORD AFTER A VERB THAT TAKES A GERUND IS THE GERUND (ty_object//4's sc):
+   `They continued living.` keeps ger(live, none, []), which a first cut
+   read as an adjective `living`.
+3. `doubtful` takes a clause of `that` (`They were doubtful that the cord
+   would hold.`), `raring` an infinitive (`Raring to go.` phrase(adj([ap(raring,
+   inf(go, none))])), `Something is raring to go.` at level 2), and a
+   superlative of an adjective in `-ely` of more than two syllables takes
+   `-iest` (`The loneliest night of the week.` adv(most, lonely)).
+4. `under` is a particle (lexicon/build.pl's eighteenth, six new rows of
+   lexicon/phrasal.txt, five of templates/english-verbs.pl): `Their
+   competitors went under.` clause(go_under, past, pos, ...), `The sun went
+   under.`, `See under for further discussion.`, `This will put the patient
+   under.`; `The boat went under the bridge.` keeps the adposition.
+5. Words read as other words (ty_read_as/3, since 1.195.0): `thereof` is
+   `of it`, `thereto` `to it`, `therefor` `for it`, `hereof` `of this`: `A
+   refund therefor.` phrase(np_pp(np(refund, sg, indef, []), pp(for,
+   pron(3, sg, n)))), `With all the appurtenances fitting thereto.`.
+6. A PERSON AND A CLAUSE (the template's new row ty_verb_list(english,
+   person_clause, [assure, convince, inform, notify, persuade, promise,
+   remind, show, teach, tell, warn])): io(Person, that(Clause)) and
+   io(Person, q(Clause)), read as the clause of `that` or the question is
+   after a verb of one object: `He reminded Mao that the paper tiger had
+   nuclear teeth.` past(remind(he, mao, that(past(have(the(nn(paper,
+   tiger)), a(pl(nuclear(tooth)))))))), `He told the doctor that he had
+   been taking his prescription regularly.`, `He told me whether she
+   came.`, `His mother looked at him dolefully when he told her he had
+   joined the Army.`. Level 2 makes it pred(Verb, [Subject, Person,
+   fun(that|whether|Wh, [Clause])]) and the way back the IR.
+7. A PLURAL NOUN FIRST (ty_said_phrase/5): no clause in the present with
+   no subject where its first word is the plural of the noun that heads a
+   noun phrase alone of the same words, and the second word is an
+   adjective's, an adverb's or an -ing word: `Acts contrary to our code of
+   ethics.` phrase(np(act, pl, indef, [ap(contrary, ...)])), which with
+   `act` a linking verb was someone who acts contrary; `Experiences new to
+   him.` (through 1.195.0 someone who experiences new). The phrase is read
+   with the flags of the pass that reads an adjective after its noun
+   ('$ty_apnp', '$ty_massp'), as the reader takes a clause before a
+   phrase. `Thanks heaps.` and `Likes a drink before dinner.` keep their
+   clauses. Asked of every present clause with no subject, the phrase's
+   read cost `Holds a firm position as the country's leading poet.` 1.4
+   million inferences, past the measure's limit.
+8. A MODAL'S WORD BEFORE A VERB'S PLAIN FORM IS NO NOUN (ty_modal_noun_fits/3,
+   '$ty_modalw'/2 from the template's modal, future and conditional rows):
+   `Men from the fraternal order will staff the soup kitchen today.` is
+   future(staff(...)), where through 1.195.0 it was a present `staff` of
+   men from the fraternal will; `Wind and sea may displace the ship's
+   center of gravity along three orthogonal axes.` (no sea may); `This
+   will put the patient under.` qp(this, thing) and the future. `The will
+   of God`, `at will.` and `the middle of May.` keep their nouns.
+9. 18 LINES OF THE FIRST SET ANSWERED IN THE SESSION, by rewrites the
+   grammar reads that keep the line's words (`More quickly.` `Someone did
+   it more quickly.`, `Speech in this circle, if not always decent, never
+   became lewd.` `Even if speech in this circle was not always decent, it
+   never became lewd.`), 15 of them with a Cocolog; no reader of meaning
+   has checked them. Of the 93 open lines tried, the others were refused by
+   live mode's checks: a rewrite may add no noun (`The in basket.` as `The
+   basket for incoming papers.`) and no word that turns the meaning (`Hot
+   summer pavements are anything but kind to the feet.` with `not`), keeps
+   the numbers (`every four years`), and an IR a reader of meaning refused
+   before stays refused (`Women ovulate about once every month.`).
+
+COST: each language's bench reads more: English 17 194 518 inferences
+(1.195.0: 17 144 838, +0.29 %), German 27 854 884 (27 806 236), Spanish
+28 940 190 (28 898 358), Italian 17 069 742 (17 035 974), French
+14 720 050 (14 679 730), Persian 18 832 098 (18 775 386): every read
+walks its words once for a modal's word before a verb's plain form
+(ty_modal_noun_fits/3), and the new rows are asked where a reading may
+take them (test/typology.pl's even_and_linking and test/logic.pl's
+even_and_linking_at_level2 are the checks).
+
+Counts. The grammar alone: the first set 7 280 into the IR and 7 217 into
+Cocolog (1.195.0: 7 274 and 7 211), the second 14 165 and 14 052 (14 146
+and 14 033). Line by line: on the first set 7 new IRs, all with
+Cocolog, 2 lines read otherwise for the better (`Experiences new to
+him.`, `This street lay uphill.` clause(lie, past, ...), where `lay` was
+the street's noun), and 1 line lost, whose reading was wrong (`Counter
+conditioning lies behind many of the procedures used in behavior
+therapy.`, with `lies` a noun and `used` the verb: 3.93 million
+inferences at 1.195.0, 4.08 million now, past the measure's 4 million);
+on the second set 19 new IRs, all with Cocolog, 4 read otherwise for the
+better (`He acted very wise after the event.`, `They sat opposite at the
+table.` and the two modal lines of item 8), 0 lost. Two of the second
+set's new readings are wrong by a fault older than this release, which
+the new rules reach: `My spies tell me that you had a good time last
+night.` reads `a good time last night` as one noun phrase, and `The
+yawning in the audience told him it was time to stop.` reads `time` as an
+adjective with a phrase of `to`; `You had a good time last night.` and
+`It was time to stop.` read so at 1.195.0. The answers recounted
+(tools/logic/live.pl recount): 22 changed, 20 lines the grammar reads
+now (5 of the first set, 15 of the second) and 2 rewrites read otherwise,
+both with a Cocolog; with the 18 of the session, of the 2 883 lines
+2 080 have an IR (1.195.0: 2 042) and 1 902 a Cocolog (1 867); 803 have
+none; 435 rows are kept. With the answers, **the first set 7 925 of
+8 000 into the IR (99.1 %) and 7 848 into Cocolog (98.1 %)** (1.195.0:
+7 902 and 7 828), the second 15 272 and 15 171 (15 257 and 15 156);
+together 23 197 of the 24 000 (96.7 %) and 23 019 (95.9 %).
+
+Not done: 75 lines of the first set with no IR, 728 of the second; a
+noun phrase of measure before an adjective (`Five feet tall.`, `He is six
+feet tall.`); a name after `no` (`He is no Einstein.`, which `He is not
+Einstein.` reads); `bolt` before `upright` (WordNet's adverb, a noun
+alone in the tables); a compound noun whose last word is a verb's
+(`Practice makes perfect.` reads `practice makes` as one noun and
+`perfect` as the verb, and so do `prehistoric man shows` and `Counter
+conditioning lies`); `time` as an adjective (above); a present clause
+with no subject whose first word is a plural noun the grammar reads with
+a participle after it as no phrase (`Stars shining faintly through the
+overcast.`, `Stems bearing slender wands of flowers.`, `Eyes far too
+close together.`); `indisposed` and its kin with an infinitive (`Clearly
+indisposed to grant their request.` reads with the row, but `clearly`
+then stands inside the infinitive); and the 1.195.0 list.
 
 **1.195.0: a clause with no subject before a subordinate clause, `have
 got` read as `have`, an adjective whose infinitive's object is the
@@ -1985,6 +2120,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.193.0 | 7 267 | 7 245 (6 204) | 7 205 (90.1 %) |
 | 1.194.0 | 7 269 | 7 247 (6 207) | 7 207 (90.1 %) |
 | 1.195.0 | 7 274 | 7 252 (6 210) | 7 211 (90.1 %) |
+| 1.196.0 | 7 280 | 7 258 (6 214) | 7 217 (90.2 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -2103,6 +2239,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.193.0 | 7 205 | 90.1 % | `more` and `less` before `than` and a clause (`He had drunk more than he could carry.` pluperfect(than(more(drink(he)), that(could(carry(he)))))), `less than` before a noun phrase, `one hundred` an article: 1 new IR (`They eat more than they should.`), no new Cocolog (an echo of a modal has no form at level 2)
 | 1.194.0 | 7 207 | 90.1 % | `near` an adverb and a verb (`The ship sailed near.`, `They neared the town.`), a front `as` before a noun, a participle after an adverb (`Glacially deposited material.` np(material, sg, mass, [adv(glacially, deposited)])): 2 new IRs, both with Cocolog, 0 lost, 1 line read better (`Linearly polarized radiation.` a noun phrase); on the second set 6 new IRs, all 6 with Cocolog, 0 lost, 1 read better |
 | 1.195.0 | 7 211 | 90.1 % | a main clause with no subject before a subordinate clause (`Tripped when he stepped backward.`), `has got` read as `has` (`He's got the fidgets.`), an adjective whose infinitive's object is the subject (`Problems of this type are very difficult to solve.` ap(adv(very, difficult), inf(solve, gap))), a graded adjective before an infinitive after `it`, six verbs that take a question, `either` before `or`: 5 new IRs, 4 with Cocolog, 0 lost, 0 read otherwise; on the second set 12 new IRs, all 12 with Cocolog, 0 lost, 1 read better (`Processed cheeses are easy to spread.`) |
+| 1.196.0 | 7 217 | 90.2 % | `even` after a determiner (`An even application of varnish.`), `act`, `continue`, `lie` and `sit` linking verbs (`The plow lay sidelong on the ground.`), a person and a clause after `remind` and `tell` (`He reminded Mao that the paper tiger had nuclear teeth.`), `under` a particle (`Their competitors went under.`), `therefor` and its kin, a plural noun first (`Acts contrary to our code of ethics.` the acts), a modal's word no noun: 7 new IRs, 7 with Cocolog, 2 lines read otherwise for the better; 1 line lost, whose reading was wrong (`Counter conditioning lies behind many of the procedures used in behavior therapy.` with `lies` a noun, past the measure's limit now); on the second set 19 new IRs, 19 with Cocolog, 0 lost, 4 read otherwise for the better |
 
 ## What "parked" means
 

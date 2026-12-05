@@ -87,6 +87,7 @@ ty_phrasal(english, blurt_out, blurt, out, object).
 ty_phrasal(english, board_up, board, up, object).
 ty_phrasal(english, bob_about, bob, about, none).
 ty_phrasal(english, bob_around, bob, around, none).
+ty_phrasal(english, bob_under, bob, under, none).
 ty_phrasal(english, bob_up, bob, up, none).
 ty_phrasal(english, bog_down, bog, down, any).
 ty_phrasal(english, boil_down, boil, down, any).
@@ -147,6 +148,7 @@ ty_phrasal(english, bubble_over, bubble, over, none).
 ty_phrasal(english, bubble_up, bubble, up, none).
 ty_phrasal(english, buck_up, buck, up, none).
 ty_phrasal(english, buckle_down, buckle, down, none).
+ty_phrasal(english, buckle_under, buckle, under, none).
 ty_phrasal(english, bug_out, bug, out, none).
 ty_phrasal(english, bugger_off, bugger, off, none).
 ty_phrasal(english, build_in, build, in, object).
@@ -459,6 +461,7 @@ ty_phrasal(english, fall_off, fall, off, none).
 ty_phrasal(english, fall_out, fall, out, none).
 ty_phrasal(english, fall_over, fall, over, none).
 ty_phrasal(english, fall_through, fall, through, none).
+ty_phrasal(english, fall_under, fall, under, object).
 ty_phrasal(english, fan_out, fan, out, any).
 ty_phrasal(english, fancy_up, fancy, up, any).
 ty_phrasal(english, farm_out, farm, out, object).
@@ -583,6 +586,7 @@ ty_phrasal(english, go_on, go, on, none).
 ty_phrasal(english, go_out, go, out, any).
 ty_phrasal(english, go_over, go, over, any).
 ty_phrasal(english, go_through, go, through, object).
+ty_phrasal(english, go_under, go, under, any).
 ty_phrasal(english, go_up, go, up, any).
 ty_phrasal(english, gobble_up, gobble, up, object).
 ty_phrasal(english, gouge_out, gouge, out, object).
@@ -949,6 +953,7 @@ ty_phrasal(english, put_out, put, out, any).
 ty_phrasal(english, put_over, put, over, object).
 ty_phrasal(english, put_through, put, through, any).
 ty_phrasal(english, put_together, put, together, object).
+ty_phrasal(english, put_under, put, under, object).
 ty_phrasal(english, put_up, put, up, any).
 ty_phrasal(english, putter_around, putter, around, none).
 ty_phrasal(english, puzzle_out, puzzle, out, object).

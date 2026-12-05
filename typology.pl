@@ -142,6 +142,11 @@
 %%                                     subordinator's word begins a
 %%                                     question, since 1.159.0: English
 %%                                     ask, `He asked if she came.';
+%%                                     person_clause: one whose objects
+%%                                     may be a person and a clause of
+%%                                     `that' or a question, since
+%%                                     1.196.0: English tell, `He told me
+%%                                     that she was here.';
 %%                                     linking_adjective: a linking verb
 %%                                     after which an adjective's word that
 %%                                     is an adverb's too is its
@@ -3603,6 +3608,15 @@ ty_padj_at(L, Ws, W) :-
         ( ty_ingn_det(L, P) -> true ; ty_word_class(L, adjective, P) -> true ; ty_word_class(L, adverb, P) )
     ),
     typology_part_adjective(L, W).
+%% A word of grammar of ty_adjective_list(L, after_determiner, Words)
+%% (since 1.196.0: `even') between a determiner (or a possessor's word with
+%% its suffix, as the writer writes `her ways' even tenor') and a noun's or an
+%% adjective's word.
+ty_padj_at(L, Ws, W) :-
+    ty_adjective_list(L, after_determiner, Ds), is_list(Ds),
+    append(Pre, [W, X|_], Ws), atom(W), memberchk(W, Ds), atom(X),
+    ( ty_word_class(L, noun, X) -> true ; ty_word_class(L, adjective, X) ),
+    last(Pre, P), atom(P), ( ty_ingn_det(L, P) -> true ; atom_concat(_, '\'s', P) -> true ; atom_concat(_, '\'', P) ).
 
 %% THE CHANCE OF AN ADVERB BEFORE A COPULA CLAUSE (since 1.149.0), the
 %% fifteenth: where the words read nothing else, an adverb's word first
@@ -4241,6 +4255,10 @@ typology_part_adjective(L, W) :-
     (   sub_atom(W, _, 3, 0, ing) -> once(ty_ing_word(L, _, W))
     ;   once(ty_participle_word(L, _, W))
     ).
+%% Or (since 1.196.0) a word of grammar that is an adjective after a
+%% determiner, ty_adjective_list(L, after_determiner, Words).
+typology_part_adjective(L, W) :-
+    atom(W), ty_adjective_list(L, after_determiner, Ds), is_list(Ds), memberchk(W, Ds).
 
 ty_padj_rows(L, As, G) :-
     setup_call_cleanup(ty_local(forall(member(A, As), assertz(ty_adjective(L, A, any, any, A)))), G,
@@ -4518,14 +4536,29 @@ ty_read_words(L, Text, Written, Surface0, Topics, Mood, IR1) :-
     ;   true
     ),
     (   Mood == question
-    ->  findall(C-IR0, ( ty_unshort(L, Surface, Surface1), ty_read_bases(L, Surface1, Topics, Mood, IR0, C), ty_all_sg_fits(L, Surface1, IR0), ty_adj_last_fits(L, Surface1, IR0) ), All),
+    ->  findall(C-IR0, ( ty_unshort(L, Surface, Surface1), ty_read_bases(L, Surface1, Topics, Mood, IR0, C), ty_all_sg_fits(L, Surface1, IR0), ty_adj_last_fits(L, Surface1, IR0), ty_modal_noun_fits(L, Surface1, IR0) ), All),
         ty_least(All, IRs),
         member(IR1, IRs)
     ;   ty_unshort(L, Surface, Surface1),
         ty_read_bases(L, Surface1, Topics, Mood, IR1, _),
         ty_all_sg_fits(L, Surface1, IR1),
-        ty_adj_last_fits(L, Surface1, IR1)
+        ty_adj_last_fits(L, Surface1, IR1),
+        ty_modal_noun_fits(L, Surface1, IR1)
     ).
+
+%% A MODAL'S WORD BEFORE A VERB'S PLAIN FORM IS NO NOUN (since 1.196.0):
+%% where the words hold a word of '$ty_modalw'/2 (English `will', `may')
+%% right before a verb's present plural word, no reading has a noun of
+%% that word: `This will put the patient under.' is no will that put the
+%% patient under, `Wind and sea may displace the ship's center of gravity.'
+%% no sea may; `the will of God' and `at will.' keep their noun.
+ty_modal_noun_fits(L, Words, IR) :-
+    \+ ( append(_, [W, V|_], Words), atom(W), '$ty_modalw'(W, L), atom(V),
+         once(ty_verb_row(L, _, present, pl, pos, [V])), ty_np_of_word(W, IR) ).
+
+ty_np_of_word(W, T) :-
+    compound(T),
+    (   T = np(N, _, _, _), N == W -> true ; arg(_, T, A), ty_np_of_word(W, A) ).
 
 %% AN ADJECTIVE THAT STANDS RIGHT BEFORE ITS NOUN (since 1.145.0, the
 %% template's ty_adjective_list(L, last, Words): English `very') is no
@@ -7194,7 +7227,30 @@ ty_unsaid_clause(L, C) -->
     ty_here(S),
     { b_setval('$ty_command', none), T \== imperative,
       \+ ty_unsaid_participle(L, C),
-      \+ ty_said_subject(Rd, L, S0, S) }.
+      \+ ty_said_subject(Rd, L, S0, S),
+      \+ ty_said_phrase(Rd, L, T, S0, S) }.
+
+%% Reading, no clause in the present with no subject where its first word
+%% is the plural of the noun that heads a noun phrase alone of the same
+%% words (since 1.196.0): `Acts contrary to our code of ethics.' is acts
+%% that are contrary, `Stars shining faintly through the overcast.' stars
+%% that shine; `Thanks heaps.' keeps its clause (the phrase's head is
+%% heap), and so does `Likes a drink before dinner.' (no phrase). Asked only
+%% where the second word is an adjective's, an adverb's or an -ing word
+%% (the phrase's read cost `Holds a firm position as the country's leading
+%% poet.' 1.4 million inferences, past the measure's limit).
+ty_said_phrase(read, L, T, S0, S) :-
+    T == present, S0 = [W, X|_], atom(W), atom(X),
+    ( ty_word_class(L, adjective, X) -> true ; ty_word_class(L, adverb, X) -> true ; atom_concat(_, ing, X) ),
+    ty_noun(L, N, _, _, _, W),
+    b_setval('$ty_apnp', on), b_setval('$ty_massp', on),
+    ty_sentence(L, phrase(NP), S0, S),
+    ty_phrase_head(NP, N), !.
+
+ty_phrase_head(NP, N) :- nonvar(NP), ty_phrase_head_(NP, N).
+ty_phrase_head_(np(N0, pl, _, _), N) :- N0 == N.
+ty_phrase_head_(np_pp(X, _), N) :- ty_phrase_head(X, N).
+ty_phrase_head_(rel(X, _), N) :- ty_phrase_head(X, N).
 
 %% Each statement joined by a comma alone, or (since 1.157.0) an adverb
 %% before a copula clause, as the front adverb's chance reads one (`First
@@ -8670,7 +8726,8 @@ ty_object(L, V, io(IO, DO), io) -->
 ty_object(L, V, sc(Pred), sc) -->
     { nonvar(V), '$ty_scv'(V, L) },
     ty_ocomp_pred(L, none, Pred),
-    { \+ ( nonvar(Pred), Pred = adj([A]), atom(A), ty_adjective_of(L, grading, A) ) }.
+    { \+ ( nonvar(Pred), Pred = adj([A]), atom(A), ty_adjective_of(L, grading, A) ),
+      \+ ( nonvar(Pred), Pred = adj([G]), atom(G), atom_concat(_, ing, G), ty_verb_of(L, gerund, V), once(ty_ing_word(L, _, G)) ) }.
 %% A CLAUSE AS A VERB'S OBJECT (since 1.144.0): that(Clause), after a verb
 %% ty_verb_list(L, clause, Base) names ('$ty_thatv'/2), a statement read
 %% as a subordinate clause is, the ty_clause_mark(L, Words) row's words
@@ -8707,6 +8764,30 @@ ty_object(L, V, that(C), that) -->
 %% reading, the clause ends where its words end or a comma stands.
 ty_object(L, V, q(C), q) -->
     { nonvar(V), '$ty_askv'(V, L), ( var(C) -> R = read ; R = write ) },
+    ty_q_body(L, V, C, R),
+    ty_here(S),
+    { R == write -> true ; S == [] -> true ; nonvar(S), S = [','|_] }.
+%% A PERSON AND A CLAUSE AS A VERB'S OBJECTS (since 1.196.0):
+%% io(Person, that(Clause)) or io(Person, q(Clause)), after a verb
+%% ty_verb_list(L, person_clause, Base) names ('$ty_pcv'/2), the person a
+%% role's noun phrase and the clause read as a verb's clause or question
+%% object is (`He told me that she was here.' clause(tell, past, pos,
+%% pron(3, sg, m), io(pron(1, sg, _), that(...))), `Tell me what is
+%% bothering you.', `He reminded Mao that the paper tiger had nuclear
+%% teeth.'). The last readings of an object.
+ty_object(L, V, io(IO, that(C)), pthat) -->
+    { nonvar(V), '$ty_pcv'(V, L), once(ty_clause_mark(L, Ws)) },
+    ty_role(L, o, IO),
+    (   ty_tokens(Ws)
+    ;   { var(C) }, ty_peek(W), { atom(W), ty_pronoun(L, s, [W], _) }
+    ),
+    { var(C) -> R = read ; R = write },
+    ty_subord_statement(L, C),
+    ty_here(S),
+    { R == write -> true ; S == [] -> true ; nonvar(S), S = [','|_] }.
+ty_object(L, V, io(IO, q(C)), pq) -->
+    { nonvar(V), '$ty_pcv'(V, L), ( var(C) -> R = read ; R = write ) },
+    ty_role(L, o, IO),
     ty_q_body(L, V, C, R),
     ty_here(S),
     { R == write -> true ; S == [] -> true ; nonvar(S), S = [','|_] }.
@@ -12020,6 +12101,13 @@ ty_verb_row(L, V, T, N, P, Words) :-
 %% complement ty_object//4 may read as a predicate of its subject.
 :- dynamic('$ty_scv'/2).
 :- dynamic('$ty_thatv'/2).
+%% A verb of a ty_verb_list(L, person_clause, Base) row (since 1.196.0),
+%% whose objects ty_object//4 may read as a person and a clause.
+:- dynamic('$ty_pcv'/2).
+%% The word of a modal or of the future or the conditional before a verb's
+%% plain form (since 1.196.0: English `will', `can', `may'), which
+%% ty_modal_noun_fits/3 asks.
+:- dynamic('$ty_modalw'/2).
 %% A verb of ty_verb_list(L, question, Base) (since 1.158.0).
 :- dynamic('$ty_askv'/2).
 %% A verb of ty_verb_list(L, question_only, Base) (since 1.159.0).
@@ -12130,6 +12218,7 @@ ty_vfirst_make(L) :-
     retractall('$ty_thatv'(_, L)),
     retractall('$ty_askv'(_, L)),
     retractall('$ty_askonly'(_, L)),
+    retractall('$ty_pcv'(_, L)), retractall('$ty_modalw'(_, L)),
     retractall('$ty_measw'(_, L, _)),
     retractall('$ty_pword'(_, L)),
     retractall('$ty_tact'(L, _, _, _, _, _)),
@@ -12207,6 +12296,12 @@ ty_vfirst_make(L) :-
     forall(( ty_verb_list(L, question_only, QOB), ( is_list(QOB) -> member(QOV, QOB) ; ty_lex_base_read(QOB), '$ty_lexw'(QOB, QOV) ),
              once(ty_verb(L, QOV, _, _, _, _)), \+ '$ty_askonly'(QOV, L) ),
            assertz('$ty_askonly'(QOV, L))),
+    forall(( ty_clause_mark(L, _), ty_verb_list(L, person_clause, PCB), is_list(PCB), member(PCV, PCB),
+             once(ty_verb(L, PCV, _, _, _, _)), \+ '$ty_pcv'(PCV, L) ),
+           assertz('$ty_pcv'(PCV, L))),
+    forall(( ty_tense_form(L, MT, _, pos, [MDW, form(present, pl)]), atom(MDW), ( MT = modal(_) -> true ; memberchk(MT, [future, conditional]) ),
+             \+ '$ty_modalw'(MDW, L) ),
+           assertz('$ty_modalw'(MDW, L))),
     forall(( ty_measure_adverb(L, MAs), member(MA, MAs), ty_adverb(L, MA, MW), \+ '$ty_measw'(MW, L, MA) ),
            assertz('$ty_measw'(MW, L, MA))),
     ( ( ty_phrasal(L, _, _, _, _) ; ty_adverb_inside(L) ) -> assertz('$ty_vg_more'(L)) ; true ),
@@ -14750,7 +14845,12 @@ ty_cmp_short(Short, B) :-
 ty_cmp_syllables(B, N) :-
     atom_chars(B, Cs),
     ty_cmp_groups(Cs, start, 0, N0),
-    (   append(_, [X, e], Cs), \+ ty_cmp_vowel(X), X \== l, X \== y, N0 > 1 -> N is N0 - 1 ; N = N0 ).
+    (   append(_, [X, e], Cs), \+ ty_cmp_vowel(X), X \== l, X \== y, N0 > 1 -> N is N0 - 1
+    %% a silent `e' before `ly' (since 1.196.0: `lonely', `lovely', `lively',
+    %% of two syllables, `the loneliest night')
+    ;   append(_, [X, e, l, y], Cs), \+ ty_cmp_vowel(X), N0 > 2 -> N is N0 - 1
+    ;   N = N0
+    ).
 
 ty_cmp_groups([], _, N, N).
 ty_cmp_groups([C|Cs], Prev, N0, N) :-

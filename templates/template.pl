@@ -476,6 +476,11 @@ ty_conjunct_marks(xx).
 %%                                     subordinator's word begins a
 %%                                     question, since 1.159.0: English
 %%                                     ask, `He asked if she came.';
+%%                                     person_clause: one whose objects
+%%                                     may be a person and a clause of
+%%                                     `that' or a question, since
+%%                                     1.196.0: English tell, `He told me
+%%                                     that she was here.';
 %%                                     linking_adjective: a linking verb
 %%                                     after which an adjective's word that
 %%                                     is an adverb's too is its

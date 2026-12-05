@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -5515,3 +5515,42 @@ strand_reset :-
     check('a passive read after it', R2, clause(fumble, pass(past), pos, np(pass, sg, def, []), none)),
     ( once(typology_read(english, W1, R3)) -> true ; R3 = none ),
     check('the written words read back', R3, R1).
+
+%% Since 1.196.0 `even' is an adjective between a determiner and a noun
+%% (in the participle adjective's chance), `act', `continue', `lie' and
+%% `sit' are linking verbs, `doubtful' takes a clause of `that', `raring'
+%% an infinitive, and a silent `e' before `ly' is no syllable of a short
+%% adjective (`the loneliest night').
+even_and_linking :-
+    section('even after a determiner, four linking verbs, doubtful, raring, loneliest, under as a particle, a person and a clause, a plural noun first, a modal word, a gerund after continue'),
+    forall(member(T-Want, [
+               'An even floor.'-phrase(np(floor, sg, indef, [even])),
+               'Nothing disturbed her ways\' even tenor.'-clause(disturb, past, pos, qp(no, thing), of(of(pron(3, sg, f), np(way, pl, def, [])), np(tenor, sg, def, [even]))),
+               'Even children know this.'-clause(know, present, pos, even(np(child, pl, indef, [])), qp(this, thing)),
+               'He acted believably sincere.'-clause(act, past, pos, pron(3, sg, m), sc(adj([adv(believably, sincere)]))),
+               'The popularity continued unabated.'-clause(continue, past, pos, np(popularity, sg, def, []), sc(adj([unabated]))),
+               'He sat upright.'-clause(sit, past, pos, pron(3, sg, m), sc(adj([upright]))),
+               'He acted quickly.'-clause(act, past, pos, pron(3, sg, m), none, [adv(quickly)]),
+               'They were doubtful that the cord would hold.'-copula(past, pos, pron(3, pl, _), adj([ap(doubtful, that(clause(hold, conditional, pos, np(cord, sg, def, []), none, [])))])),
+               'Raring to go.'-phrase(adj([ap(raring, inf(go, none))])),
+               'The loneliest night.'-phrase(np(night, sg, def, [adv(most, lonely)])),
+               'Their competitors went under.'-clause(go_under, past, pos, of(pron(3, pl, _), np(competitor, pl, def, [])), none),
+               'The boat went under the bridge.'-clause(go, past, pos, np(boat, sg, def, []), none, [pp(under, np(bridge, sg, def, []))]),
+               'He told me that she was here.'-clause(tell, past, pos, pron(3, sg, m), io(pron(1, sg, _), that(copula(past, pos, pron(3, sg, f), adj([here]))))),
+               'He told me whether she came.'-clause(tell, past, pos, pron(3, sg, m), io(pron(1, sg, _), q(clause(come, past, pos, pron(3, sg, f), none, [])))),
+               'He told her the truth.'-clause(tell, past, pos, pron(3, sg, m), io(pron(3, sg, f), np(truth, sg, def, []))),
+               'Acts contrary to our code.'-phrase(np(act, pl, indef, [ap(contrary, pp(to, of(pron(1, pl, _), np(code, sg, def, []))))])),
+               'Experiences new to him.'-phrase(np(experience, pl, indef, [ap(new, pp(to, pron(3, sg, m)))])),
+               'Thanks heaps.'-clause(thank, present, pos, pron(3, sg, zero), np(heap, pl, indef, [])),
+               'Likes a drink before dinner.'-clause(like, present, pos, pron(3, sg, zero), np(drink, sg, indef, []), [pp(before, np(dinner, sg, mass, []))]),
+               'This will hurt the patient.'-clause(hurt, future, pos, qp(this, thing), np(patient, sg, def, [])),
+               'The sea may displace the ship.'-clause(displace, modal(may), pos, np(sea, sg, def, []), np(ship, sg, def, [])),
+               'He can roam the neighborhood at will.'-clause(roam, modal(can), pos, pron(3, sg, m), np(neighborhood, sg, def, []), [pp(at, np(will, sg, mass, []))]),
+               'They continued living.'-clause(continue, past, pos, pron(3, pl, _), ger(live, none, [])) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )).

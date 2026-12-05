@@ -419,7 +419,7 @@ lx_phrasals(WN, Rows) :-
 lx_phrasal_lemma(V) :-
     atomic_list_concat([B, P], '_', V),
     memberchk(P, [about, along, apart, around, aside, away, back, down, forward,
-                  in, off, on, out, over, through, together, up]),
+                  in, off, on, out, over, through, together, under, up]),
     atom_codes(B, Cs), length(Cs, N), N >= 2, N =< 12,
     forall(member(C, Cs), ( C >= 0'a, C =< 0'z )).
 

@@ -94,6 +94,7 @@ blurt_out object
 board_up object
 bob_about none
 bob_around none
+bob_under none
 bob_up none
 bog_down any
 boil_down any
@@ -167,6 +168,7 @@ bubble_up none
 buck_up none
 bucket_along none
 buckle_down none
+buckle_under none
 bug_out none
 bugger_off none
 build_in object
@@ -525,6 +527,7 @@ fall_off none
 fall_out none
 fall_over none
 fall_through none
+fall_under object
 fan_out any
 fancy_up any
 farm_out object
@@ -668,6 +671,7 @@ go_on none
 go_out any
 go_over any
 go_through object
+go_under any
 go_up any
 gobble_up object
 gouge_out object
@@ -809,6 +813,7 @@ knock_over object
 knock_up object
 know_apart object
 knuckle_down none
+knuckle_under none
 lace_up object
 land_up object
 lap_up object
@@ -1106,6 +1111,7 @@ put_out any
 put_over object
 put_through any
 put_together object
+put_under object
 put_up any
 putter_around none
 puzzle_out object

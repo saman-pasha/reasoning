@@ -2160,6 +2160,9 @@ lg_atoms_(_, T, verb(V, C2), [pred(V, [T, fun(to, [F])])|Os]) :-
     lg_inf_fun_out(on, To, V2, O2, Js2, F, Rels),
     append(Os1, Rels, Os).
 
+lg_pc_kind(that(C), that, C).
+lg_pc_kind(q(C), q, C).
+
 lg_inf_obj('$obj'(S, const(a(S)), a(S), _)).
 %% AN OBJECT AND ITS COMPLEMENT (since 1.100.0): the complement's atom, a
 %% copula's of the object (lg_atoms_/4 of copula(present, pos, Object,
@@ -2180,6 +2183,19 @@ lg_inf_obj('$obj'(S, const(a(S)), a(S), _)).
 %% beside it: `John gives Mary the book.' is give(john, mary, the(book)),
 %% `He gave the customer a demonstration.' past(give(he, the(customer),
 %% a(demonstration))) and demonstration(a(demonstration)).
+%% A PERSON AND A CLAUSE (since 1.196.0), io(Person, that(C)) or
+%% io(Person, q(C)): a predicate of three too, the clause's term the third
+%% as a clause object's or a question object's is (`He told me that she
+%% was here.' past(tell(he, i, that(past(here(she)))))).
+lg_atoms_(_, T, verb(V, IO2), [pred(V, [T, Ti, fun(K, [F])])|Os]) :-
+    nonvar(IO2), IO2 = io(IO, X), nonvar(X), lg_pc_kind(X, K0, C2), !,
+    lg_arg(object, IO, Ti, _, Os1),
+    (   K0 == that
+    ->  K = that, lg_marks_out(on, lg_that_fun(C2, F), Rels)
+    ;   ( lg_q_wh(C2, K1, C3) -> K = K1 ; K = whether, C3 = C2 ),
+        lg_that_fun(C3, F), Rels = []
+    ),
+    append(Os1, Rels, Os).
 lg_atoms_(_, T, verb(V, IO2), [pred(V, [T, Ti, Td])|Os]) :-
     nonvar(IO2), IO2 = io(IO, DO), !,
     lg_arg(object, IO, Ti, _, Os1),
@@ -4626,6 +4642,22 @@ lg_atom_ir(L, pred(P, [A, B, F]), How, IR) :-
 %% Cocolog reader's term of two arguments, is its noun phrase: `The plane
 %% was given clearance to land.' past(give(someone, the(plane),
 %% to(clearance, land(someone)))).
+%% A person and a clause (since 1.196.0): a verb's third argument that(Atom)
+%% or a question's term, of a verb of ty_verb_list(L, person_clause, _),
+%% is io(Person, that(C)) or io(Person, q(C)): past(tell(he, i,
+%% that(past(here(she))))) is `He told me that she was here.'
+lg_atom_ir(L, pred(P, [A, B, fun(K, [F])]), How, clause(P, present, pos, S, io(IO, X))) :-
+    memberchk(K, [that, whether, who, what]), nonvar(F), F = fun(_, _),
+    catch(ty_verb_of(L, person_clause, P), _, fail), !,
+    lg_arg_np(L, How, A, S),
+    lg_arg_np(L, How, B, IO),
+    lg_that_atom(F, A2),
+    (   memberchk(K, [that, whether]) -> lg_inf_how(How, F, How2) ; How2 = sub(K, wh(K)) ),
+    lg_atom_ir(L, A2, How2, IR1),
+    ( IR1 = clause(V, T, Po, S1, O) -> IR2 = clause(V, T, Po, S1, O, []) ; IR2 = IR1 ),
+    (   K == that -> X = that(IR2)
+    ;   X = q(IR2), ( K == whether -> true ; lg_q_wh(IR2, K, _) )
+    ).
 lg_atom_ir(L, pred(P, [A, B, C]), How, IR) :-
     \+ ( nonvar(C), C = fun(K, Ks), \+ ( memberchk(K, [to, that]), Ks = [_, _] ) ),
     (   catch(ty_verb_of(L, two_objects, P), _, fail) -> true

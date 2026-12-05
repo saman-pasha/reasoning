@@ -31,8 +31,9 @@ example sentences, none of the first's, spread over WordNet's 45 topics
 `lexicon/SOURCES.md` says how). Every step reports both sets' counts:
 `tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4` measures the second
 as the first is measured, and test/typology.pl's english_topics holds the
-first 2 000 of it to a floor. At 1.195.0 the second set: 14 146 of the
-16 000 into the IR, 14 033 of them into Cocolog (1.194.0: 14 134 and
+first 2 000 of it to a floor. At 1.196.0 the second set: 14 165 of the
+16 000 into the IR, 14 052 of them into Cocolog (1.195.0: 14 146 and
+14 033; 1.194.0: 14 134 and
 14 021; 1.193.0: 14 128 and
 14 015; 1.192.0: 14 125 and
 14 013; 1.189.0 to 1.191.0: 14 113
@@ -45,11 +46,11 @@ and 13 952; 1.178.0: 14 075 and
 13 853; 1.174.0: 13 977 and 13 837; 1.173.0: 13 967 and 13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set. The sentences neither reads go to live mode once
 (since 1.180.0; `lexicon/prose-unread.tsv`, 2 883): with the model's
-answers, 23 159 of the 24 000 have an IR and 22 984 a Cocolog made from
-that IR at 1.195.0, the first set 7 902 and 7 828, the second 15 257 and
-15 156 (1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
+answers, 23 197 of the 24 000 have an IR and 23 019 a Cocolog made from
+that IR at 1.196.0, the first set 7 925 and 7 848, the second 15 272 and
+15 171 (1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
 21 117 lines the grammar reads alone are not checked: a sample of 400 has
-8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0 and the 8 of 1.195.0, which the session wrote and held to
+8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0, the 8 of 1.195.0 and the 18 of 1.196.0, which the session wrote and held to
 live mode's checks alone (1.191.0: 23 060 and 22 891, the first set 7 872
 and 7 800; 1.190.0: 22 904 and 22 749, the first set 7 716 and 7 658; 1.189.0: 23 947 and 23 698, every model IR held to the
 sentence's numbers and nouns alone, which passed 1 278 IRs the reader
@@ -1590,6 +1591,26 @@ begins: a new flag a read asks is set by the read, never left to the
 last write. **Never change a copy's code while a measure or a recount
 reads it**: tools/logic/prose.pl starts processes as it goes, and each
 reads the files at its start; work in a new copy.
+
+**Since 1.196.0 A TEST THAT READS THE WORDS AGAIN INSIDE A READ SETS THE
+PASS'S FLAGS ITSELF, AND IS ASKED ONLY OF THE WORDS IT IS FOR**: the
+reader takes a statement before a phrase, and its passes (ty_nn_passes/3)
+turn readings on one pass at a time, so ty_said_phrase/5 (no clause in
+the present with no subject where the words are a noun phrase of its
+first word's noun: `Acts contrary to our code of ethics.`) sets
+'$ty_apnp' and '$ty_massp' under its negation, or it never sees an
+adjective after its noun; asked of every present clause with no subject,
+its read cost `Holds a firm position as the country's leading poet.` 1.4
+million inferences and lost the line at the measure's limit, so it asks
+the second word first. A check after the read (ty_all_sg_fits/3,
+ty_adj_last_fits/3, since 1.196.0 ty_modal_noun_fits/3: no noun of a
+modal's word before a verb's plain form) goes in both of ty_read_words/7's
+branches, the question's and the statement's. A linking verb that takes a
+gerund keeps the gerund (`They continued living.`): a new linking verb is
+checked against the -ing words after it. prose.pl's N processes start
+together and read the files then (`ps -o lstart`): a change after they
+load reaches none of them, but it does reach a recount or a test started
+after it.
 
 **Since 1.194.0 `near` IS AN ADVERB AND A VERB OF ENGLISH**, and a word
 that gets a table's row in one class loses WordNet's chance in another:
