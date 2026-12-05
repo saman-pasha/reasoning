@@ -881,6 +881,13 @@ ty_verb_last(xx, rel).
 %% ty_short_form(xx, Words, Word).
 %%   e.g. ty_short_form(english, [he, is], 'he\'s').
 
+%%     ty_read_as(L, Words, As)        words read as the words As, which
+%%                                     are written (since 1.195.0: English
+%%                                     `has got' is [has], `hasn't got'
+%%                                     `doesn't have')
+%% ty_read_as(xx, Words, As).
+%%   e.g. ty_read_as(english, [has, got], [has]).
+
 %% ==== roles, marks and cases ====
 
 %%     ty_mark(L, Role, Place, Word, Conditions)

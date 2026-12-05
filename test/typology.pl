@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -5432,3 +5432,86 @@ near_and_participles :-
     check('a front as before a noun is no front: As the wedding day drew near.', R2, none),
     ( typology_write(english, sub(as, none, clause(draw, past, pos, np(day, sg, def, [n(wedding)]), none, [adv(near)])), W3) -> true ; W3 = none ),
     check('a subordinate clause alone, written', W3, 'As the wedding day drew near.').
+
+unsaid_before_sub :-
+    section('a clause with no subject before a subordinate clause'),
+    forall(member(T-Want, [
+               'Tripped when he stepped backward.'-sub(when, clause(trip, past, pos, pron(3, sg, zero), none), clause(step, past, pos, pron(3, sg, m), none, [adv(backward)])),
+               'Arrived long before he was expected.'-sub(before, clause(arrive, past, pos, pron(3, sg, zero), none, [adv(long)]), copula(past, pos, pron(3, sg, m), adj([expected]))),
+               'Left before he came.'-sub(before, clause(leave, past, pos, pron(3, sg, zero), none), clause(come, past, pos, pron(3, sg, m), none)) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )),
+    ( once(typology_read(english, 'Wondered if she could ever be untidy.', R2)) -> true ; R2 = none ),
+    ( R2 = clause(wonder, past, pos, pron(3, sg, zero), q(_)) -> V2 = yes ; V2 = R2 ),
+    check('a verb that takes a question keeps it as its object', V2, yes),
+    ( once(typology_read(english, 'Let\'s stock coffee as long as prices are low.', R3)) -> true ; R3 = none ),
+    check('no past of let with no subject', R3, none).
+
+%% Since 1.195.0 `have got' is read as `have' (ty_read_as/3), and written so.
+have_got :-
+    section('have got read as have'),
+    forall(member(T-Want-Back, [
+               'He\'s got the fidgets.'-clause(have, present, pos, pron(3, sg, m), np(fidget, pl, def, []))-'He has the fidgets.',
+               'He has got the fidgets.'-clause(have, present, pos, pron(3, sg, m), np(fidget, pl, def, []))-'He has the fidgets.',
+               'This thing has got to end.'-clause(have, present, pos, np(thing, sg, this, []), inf(end, none))-'This thing has to end.',
+               'You haven\'t got the heart for baseball.'-clause(have, present, neg, pron(2, sg, _), np(heart, sg, def, []), [pp(for, np(baseball, sg, mass, []))])-'You do not have the heart for baseball.',
+               'They have not got a car.'-clause(have, present, neg, pron(3, pl, _), np(car, sg, indef, []))-'They do not have a car.' ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Back) )),
+    ( once(typology_read(english, 'He\'s been dry for ten years.', R2)) -> true ; R2 = none ),
+    ( R2 = copula(perfect, pos, pron(3, sg, m), _) -> V2 = yes ; V2 = R2 ),
+    ( once(typology_read(english, 'He\'s not a friend, he\'s an infliction.', R3)) -> true ; R3 = none ),
+    ( R3 = and([copula(present, neg, pron(3, sg, m), _), _]) -> V3 = yes ; V3 = R3 ),
+    check('a short form before not and no got is still the copula', V3, yes),
+    check('a short form before been is still the perfect', V2, yes).
+
+%% Since 1.195.0 an adjective of ty_adjective_list(english, tough, _) takes
+%% an infinitive whose object is the copula's subject, inf(V, gap), and an
+%% adjective an adverb grades takes an infinitive after `it'.
+tough_infinitives :-
+    section('an adjective whose infinitive\'s object is the subject, a graded adjective after it, either before or, debate and a question'),
+    forall(member(T-Want, [
+               'Problems are difficult to solve.'-copula(present, pos, np(problem, pl, indef, []), adj([ap(difficult, inf(solve, gap))])),
+               'A common remedy is uncommonly difficult to find.'-copula(present, pos, np(remedy, sg, indef, [common]), adj([ap(adv(uncommonly, difficult), inf(find, gap))])),
+               'The book is easy to read.'-copula(present, pos, np(book, sg, def, []), adj([ap(easy, inf(read, gap))])),
+               'It is very difficult to solve problems.'-copula(present, pos, pron(3, sg, n), adj([ap(adv(very, difficult), inf(solve, np(problem, pl, indef, [])))])) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )),
+    ( once(typology_read(english, 'He is glad to help.', R2)) -> true ; R2 = none ),
+    check('an adjective of no such row keeps its subject\'s infinitive', R2, copula(present, pos, pron(3, sg, m), adj([ap(glad, inf(help, none))]))),
+    ( once(typology_read(english, 'She wanted either favor or despite.', R3)) -> true ; R3 = none ),
+    check('either before noun phrases joined by or', R3, clause(want, past, pos, pron(3, sg, f), or([np(favor, sg, mass, []), np(despite, sg, mass, [])]))),
+    ( R3 \== none, typology_write(english, R3, W3) -> true ; W3 = none ),
+    check('either is not written', W3, 'She wanted favor or despite.'),
+    ( once(typology_read(english, 'They debated whether nature was more important.', R4)) -> true ; R4 = none ),
+    ( R4 = clause(debate, past, pos, _, q(_)) -> V4 = yes ; V4 = R4 ),
+    check('debate takes a question', V4, yes).
+
+%% Since 1.195.0 a read begins with no adposition left after a passive: a
+%% write of pp(Prep, strand) set '$ty_strand' on, and every read after it
+%% in the same process read a passive only with an adposition left after
+%% it.
+strand_reset :-
+    section('a read after a written passive with an adposition left after it'),
+    ( once(typology_read(english, 'This money had been queerly come by.', R1)) -> true ; R1 = none ),
+    ( R1 \== none, once(typology_write(english, R1, W1)) -> true ; W1 = none ),
+    check('a passive with an adposition left after it, written', W1, 'This money had been come queerly by.'),
+    ( once(typology_read(english, 'The pass was fumbled.', R2)) -> true ; R2 = none ),
+    check('a passive read after it', R2, clause(fumble, pass(past), pos, np(pass, sg, def, []), none)),
+    ( once(typology_read(english, W1, R3)) -> true ; R3 = none ),
+    check('the written words read back', R3, R1).

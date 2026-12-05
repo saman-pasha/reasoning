@@ -45,6 +45,7 @@ holds its first 2 000 to a floor.
 | 1.192.0 | 14 125 | 88.3 % | 14 074 (11 476) | 14 013 (87.6 %) |
 | 1.193.0 | 14 128 | 88.3 % | 14 077 (11 479) | 14 015 (87.6 %) |
 | 1.194.0 | 14 134 | 88.3 % | 14 083 (11 484) | 14 021 (87.6 %) |
+| 1.195.0 | 14 146 | 88.4 % | 14 095 (11 492) | 14 033 (87.7 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -421,16 +422,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1066,6 +1067,123 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.195.0: a clause with no subject before a subordinate clause, `have
+got` read as `have`, an adjective whose infinitive's object is the
+subject, a graded adjective before an infinitive after `it`, more verbs
+that take a question, and `either` before `or`** (the owner, 2026-12-05:
+"Next").
+
+1. A main clause with no subject before a subordinate clause
+   (ty_unsaid_clause//2 in ty_sentence//2's sub(K, Main, C)): `Tripped
+   when he stepped backward.` sub(when, clause(trip, past, pos, pron(3,
+   sg, zero), none), clause(step, past, pos, pron(3, sg, m), none,
+   [adv(backward)])), when(past(trip(someone)), past(backward(step(he)))),
+   `Arrived long before he was expected.`, `Had scarcely rung the bell
+   when the door flew open.`. It is tried after a command, of no verb
+   `let` (`Let's stock coffee as long as prices are low.` is a command's)
+   and of no verb of no object that takes a question (`Wondered if she
+   could ever be untidy.` keeps the question as the verb's object).
+2. WORDS READ AS OTHER WORDS (ty_read_as/3, a new row of the template):
+   English `has got` is `has`, `have got` `have`, `hasn't got` `doesn't
+   have`, `have not got` `do not have`, read once the short forms are
+   opened and written as the words they stand for; `'s` before a row's
+   words after `has` is `has`: `He's got the fidgets.` clause(have,
+   present, pos, pron(3, sg, m), np(fidget, pl, def, [])), written `He has
+   the fidgets.`; `This thing has got to end.` `This thing has to end.`;
+   `You haven't got the heart for baseball.` `You do not have the heart
+   for baseball.`. The row's words must all stand there: a first cut took
+   `'s not` for `has not` (from the row `has not got`) and lost `He's not
+   a friend, he's an infliction.`.
+3. An adjective of a new row, ty_adjective_list(english, tough, [easy,
+   difficult, hard, impossible, tough, simple]), graded or not, takes an
+   infinitive whose object is the copula's subject, ap(A, inf(V, gap)),
+   read as a relative clause's infinitive is, its object a gap of no
+   words: `Problems of this type are very difficult to solve.`, `A common
+   remedy is uncommonly difficult to find.`, `Black walnut kernels are
+   difficult to get out of the shell.`, `Greater inaptness of expression
+   would be hard to imagine.`. Level 2 makes it the infinitive of that
+   object after `it` (lg_active/2): `Problems are difficult to solve.` is
+   `It is difficult to solve problems.`, difficult(to(solve(someone,
+   a(pl(problem))))). A subject `it` keeps the reading it had, and so do the
+   adjective, `to` and the verb that are one word of the phrase word's
+   chance (`Was very hard to please.` adj([adv(very, hard_to_please)]),
+   which a first cut read as `hard` and an infinitive).
+4. An adjective an adverb grades takes an infinitive after `it`
+   (ty_it_adj/1): `It is very difficult to solve problems.`
+   copula(present, pos, pron(3, sg, n), adj([ap(adv(very, difficult),
+   inf(solve, ...))])), very(difficult(to(solve(someone, a(pl(problem)))))),
+   where the grade was round the whole predicate, adv(very, adj(...)), and
+   level 2 dropped it; the way back writes it. Not of `too`, whose
+   infinitive says what the grade keeps from happening (`It was too dark
+   to determine his identity.` past(too(dark(it, to(determine(it, of(identity,
+   he)))))), as at 1.194.0; a first cut made it `To determine his identity
+   was too dark.`).
+5. `argue`, `debate`, `determine`, `discuss`, `investigate` and `reveal`
+   take a question as their object: `They debated whether nature was more
+   important.`, `Imagination reveals what the world could be.`.
+6. `either` before noun phrases joined by `or`, read and not written
+   (ty_either_word/3, the template's ty_correlative(L, either, Words)):
+   `She wanted either favor or despite.` or([np(favor, ...), np(despite,
+   ...)]), written `She wanted favor or despite.`; `either` before a noun
+   with no `or` after it stays a determiner (`in either pan`).
+7. A READ AFTER A WRITE WAS NOT A READ OF ITS OWN: the writer sets
+   '$ty_strand' on where it writes an adposition left after a passive
+   (pp(Prep, strand), ty_pass_body/4), so that the words it wrote read
+   back, and nothing set it off. Every read after such a write in a run
+   that goes forward read a passive only with an adposition left after it:
+   in one process over the first set, after `This money had been queerly
+   come by.` was written, none of `The pass was fumbled.`, `He was fined
+   for littering.`, `His name has long been forgotten.` read (224 lines
+   lost). typology_read/4 sets the flag off as a read begins, and the
+   reader's own chance (ty_strand_chance/2) reads the words the writer
+   wrote. The measure of four processes was not touched (each process
+   reads its lines in a forall/2, which undoes the flag after each line:
+   1.194.0 with this fix alone reads both sets line for line as 1.194.0
+   did); the recount reads the 2 883 lines in one foldl/4, where the flag
+   could stay on, and with the fix changed no answer for it.
+8. 8 LINES OF THE SECOND SET ANSWERED IN THE SESSION, as in 1.194.0, all
+   with an IR and 6 with a Cocolog (`For recreation he wrote poetry and
+   solved crossword puzzles.`, `He said his voices told him to do it.` by
+   the rewrite `He said that his voices told him to do it.`, `The fireplace
+   was so large you could walk inside it.`, `If the effort brings no
+   compensating gain it is a waste.`, which has no Cocolog yet); no reader
+   of meaning has checked them. Two tries were not kept: `A news reporter
+   has to have a good Rolodex.` with `news` an adjective said `if they are
+   newses`, and `In those days the hanging of criminals was a public
+   entertainment.` rewritten with `in those days` after `criminals` is the
+   IR the reader of 1.190.0 refused.
+
+COST: each language's bench reads more: English 17 144 838 inferences
+(1.194.0: 17 100 774, +0.26 %), German 27 806 236 (27 775 498), Spanish,
+Italian and French 11 424 more each, Persian 6 528: every read sets the
+writer's flag off, and the new rules ask their tables (the words read as
+others, the tough list, `either`) where a reading may take them
+(test/typology.pl's unsaid_before_sub, have_got, tough_infinitives and
+strand_reset, test/logic.pl's unsaid_sub_at_level2, have_got_at_level2
+and tough_at_level2 are the checks).
+
+Counts. The grammar alone: the first set 7 274 into the IR and 7 211 into
+Cocolog (1.194.0: 7 269 and 7 207), the second 14 146 and 14 033 (14 134
+and 14 021); 0 lost on either, line by line, and 1 line read otherwise,
+for the better (`Processed cheeses are easy to spread.` was `easy` with
+an adposition phrase of the noun `spread`). The answers recounted
+(tools/logic/live.pl recount): 22 changed, the 8 of the session and 14
+lines the grammar reads now (4 of the first set, 10 of the second). Of
+the 2 883 lines, 2 042 have an IR (1.194.0: 2 020) and 1 867 a Cocolog
+(1 847); 841 have none; 435 rows are kept. With the answers, **the first
+set 7 902 of 8 000 into the IR (98.8 %) and 7 828 into Cocolog (97.9 %)**
+(1.194.0: 7 898 and 7 824), the second 15 257 and 15 156 (15 239 and
+15 140); together 23 159 of the 24 000 (96.5 %) and 22 984 (95.8 %).
+
+Not done: 98 lines of the first set with no IR, 743 of the second;
+`even` as an adjective (`An even floor.`, which a row of it reads and
+which then reads `Even atheists can be eschatologically minded.` with
+`even` an adjective); a noun phrase of measure before an adjective (`He
+is six feet tall.`, `Five feet tall.`); a denied existence whose noun
+phrase holds an indefinite (`There was no time for a nap.`: the nap is
+an individual of its facts, and the denial is refused); and the 1.194.0
+list.
 
 **1.194.0: `near` as an adverb and a verb, a front `as` before a noun, a
 participle after an adverb, and 55 lines answered in the session** (the
@@ -1866,6 +1984,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.192.0 | 7 266 | 7 244 (6 203) | 7 205 (90.1 %) |
 | 1.193.0 | 7 267 | 7 245 (6 204) | 7 205 (90.1 %) |
 | 1.194.0 | 7 269 | 7 247 (6 207) | 7 207 (90.1 %) |
+| 1.195.0 | 7 274 | 7 252 (6 210) | 7 211 (90.1 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -1983,6 +2102,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.192.0 | 7 205 | 90.1 % | `where` and `till` before a clause (`Leave off where you started.` where(imperative(leave_off(you)), past(start(you)))): 6 new IRs, 5 with Cocolog (`Where there's a will there's a way.` none: an existence on each side), 0 lost; on the second set 12 new IRs, 11 with Cocolog, 0 lost |
 | 1.193.0 | 7 205 | 90.1 % | `more` and `less` before `than` and a clause (`He had drunk more than he could carry.` pluperfect(than(more(drink(he)), that(could(carry(he)))))), `less than` before a noun phrase, `one hundred` an article: 1 new IR (`They eat more than they should.`), no new Cocolog (an echo of a modal has no form at level 2)
 | 1.194.0 | 7 207 | 90.1 % | `near` an adverb and a verb (`The ship sailed near.`, `They neared the town.`), a front `as` before a noun, a participle after an adverb (`Glacially deposited material.` np(material, sg, mass, [adv(glacially, deposited)])): 2 new IRs, both with Cocolog, 0 lost, 1 line read better (`Linearly polarized radiation.` a noun phrase); on the second set 6 new IRs, all 6 with Cocolog, 0 lost, 1 read better |
+| 1.195.0 | 7 211 | 90.1 % | a main clause with no subject before a subordinate clause (`Tripped when he stepped backward.`), `has got` read as `has` (`He's got the fidgets.`), an adjective whose infinitive's object is the subject (`Problems of this type are very difficult to solve.` ap(adv(very, difficult), inf(solve, gap))), a graded adjective before an infinitive after `it`, six verbs that take a question, `either` before `or`: 5 new IRs, 4 with Cocolog, 0 lost, 0 read otherwise; on the second set 12 new IRs, all 12 with Cocolog, 0 lost, 1 read better (`Processed cheeses are easy to spread.`) |
 
 ## What "parked" means
 

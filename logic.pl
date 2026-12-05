@@ -772,6 +772,15 @@ lg_active(C0, C) :-
     lg_set_subject(C2, S1, C2a),
     lg_active(C1, A1), lg_active(C2a, A2),
     C =.. [K, [A1, A2]].
+%% AN ADJECTIVE'S INFINITIVE WHOSE OBJECT IS THE SUBJECT (since 1.195.0),
+%% ap(A, inf(V, gap)), is the infinitive of that object after `it':
+%% `Problems are difficult to solve.' is `It is difficult to solve
+%% problems.', difficult(to(solve(someone, a(pl(problem))))).
+lg_active(copula(T, P, S0, adj([ap(A, I0)])), C) :-
+    nonvar(I0), ( I0 = inf(V, G) -> Js0 = [] ; I0 = inf(V, G, Js0) ), G == gap, !,
+    lg_active(S0, S), maplist(lg_active, Js0, Js),
+    ( Js == [] -> I = inf(V, S) ; I = inf(V, S, Js) ),
+    C = copula(T, P, pron(3, sg, n), adj([ap(A, I)])).
 %% A NOUN PHRASE'S EXISTENCE (since 1.111.0): `There is a dog in the
 %% garden.' in the present is the phrase alone, its individual's facts;
 %% in another tense or denied the clause of exist (`There was a salvo of
@@ -2477,6 +2486,19 @@ lg_ap_atoms([ap(A, Inf)|Xs], T, [pred(A, [fun(to, [F])])|As], Os) :-
     lg_inf_fun_out(on, const(someone), V2, O2, Js2, F, Rels),
     lg_ap_atoms(Xs, T, As, Os1),
     append(Rels, Os1, Os).
+%% A GRADED ADJECTIVE AND AN INFINITIVE AFTER IT (since 1.195.0): the
+%% grade round it, `Problems are very difficult to solve.' (the
+%% infinitive's object the subject, lg_active/2)
+%% very(difficult(to(solve(someone, a(pl(problem)))))).
+%% Not of `too', whose infinitive says what the grade keeps from
+%% happening, as through 1.194.0 (`It was too dark to determine his
+%% identity.' past(too(dark(it, to(determine(it, ...)))))).
+lg_ap_atoms([ap(adv(M, A), Inf)|Xs], T, [modified(adv(M), pred(A, [fun(to, [F])]))|As], Os) :-
+    T == const(it), atom(M), M \== too, atom(A), \+ catch(ty_adjective_of(english, infinitive, A), _, fail),
+    lg_inf_parts(Inf, V2, O2, Js2), !,
+    lg_inf_fun_out(on, const(someone), V2, O2, Js2, F, Rels),
+    lg_ap_atoms(Xs, T, As, Os1),
+    append(Rels, Os1, Os).
 %% A CLAUSE AFTER IT (since 1.160.0): of the subject `it', the adjective
 %% is said of the clause's term, that(Atom), or a question's, whether(Atom),
 %% who(Atom) or what(Atom), as a verb's object is: `It is clear that he
@@ -4113,6 +4135,14 @@ lg_group_ir(L, [rule(pred(K, [const(something), F0]), B)], sub(K, none, IR)) :-
 lg_group_ir(L, [fact(pred(to, [F]))], phrase(Inf)) :-
     nonvar(F), F = fun(_, _),
     lg_inf_ir(L, every, F, V2, S2, O2, Js2),
+    ( S2 == pron(3, sg, zero) -> true ; S2 == qp(some, person) ), !,
+    ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
+%% The same graded (since 1.195.0): very(difficult(to(solve(someone,
+%% a(pl(problem)))))) is `It is very difficult to solve problems.'
+lg_atom_ir(L, modified(adv(M), pred(A, [fun(to, [F])])), How, copula(present, pos, pron(3, sg, n), adj([ap(adv(M, A), Inf)]))) :-
+    atom(M), M \== too, atom(A), catch(typology_meaning(L, adjective, A), _, fail),
+    \+ catch(ty_adjective_of(english, infinitive, A), _, fail),
+    lg_inf_ir(L, How, F, V2, S2, O2, Js2),
     ( S2 == pron(3, sg, zero) -> true ; S2 == qp(some, person) ), !,
     ( Js2 == [] -> Inf = inf(V2, O2) ; Inf = inf(V2, O2, Js2) ).
 %% A denied fact of a variable (since 1.139.0) is `nobody' or `nothing'

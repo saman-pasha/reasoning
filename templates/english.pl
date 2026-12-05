@@ -1075,7 +1075,7 @@ ty_clause_mark(english, [that]).
 %% clause's subject (`He wondered who had made the booking.'), or
 %% `whether' before a yes or no question (`I wonder whether he
 %% came.'), after a verb of this list.
-ty_verb_list(english, question, [ask, check, consider, decide, discover, doubt, explain, forget, guess, know, learn, notice, remember, see, show, tell, understand, wonder]).
+ty_verb_list(english, question, [argue, ask, check, consider, debate, decide, determine, discover, discuss, doubt, explain, forget, guess, investigate, know, learn, notice, remember, reveal, see, show, tell, understand, wonder]).
 ty_question_clause_mark(english, [whether]).
 ty_question_clause_mark(english, [if]).
 ty_verb_list(english, question_only, [ask, check, doubt, see, wonder]).
@@ -1085,6 +1085,10 @@ ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
 %% adjectives no frames.
 ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless]).
+%% The adjectives whose infinitive may have its object in the copula's
+%% subject (since 1.195.0: `Problems are difficult to solve.' is `It is
+%% difficult to solve problems.').
+ty_adjective_list(english, tough, [easy, difficult, hard, impossible, tough, simple]).
 %% The adjectives a group's may be where an object or an adposition's noun
 %% phrase stands, and though they are nouns' words too (since 1.129.0: `for
 %% the poor', `The living knew themselves.').
@@ -1779,6 +1783,16 @@ ty_short_form(english, [he, would], 'he''d').
 ty_short_form(english, [she, would], 'she''d').
 ty_short_form(english, [we, would], 'we''d').
 ty_short_form(english, [they, would], 'they''d').
+%% WORDS READ AS OTHER WORDS (since 1.195.0): `have got' is `have', and its
+%% negative the negative of `have' (`You haven't got the heart for
+%% baseball.' is `You don't have the heart ...'); `has got to' is `has to'.
+%% `'s' before `got' is `has' (`He's got the fidgets.').
+ty_read_as(english, [has, got], [has]).
+ty_read_as(english, [have, got], [have]).
+ty_read_as(english, [has, not, got], [does, not, have]).
+ty_read_as(english, [have, not, got], [do, not, have]).
+ty_read_as(english, ['hasn''t', got], ['doesn''t', have]).
+ty_read_as(english, ['haven''t', got], ['don''t', have]).
 
 %% The word before the last item of a list: a predicate's adjectives
 %% (`small and black'), noun phrases (`the boy and the girl'), clauses.

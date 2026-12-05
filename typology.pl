@@ -358,6 +358,10 @@
 %%                                     `he's' is [he, is],
 %%                                     `I'm' [i, am]); the words are
 %%                                     written
+%%     ty_read_as(L, Words, As)        words read as the words As, which
+%%                                     are written (since 1.195.0: English
+%%                                     `has got' is [has], `hasn't got'
+%%                                     `doesn't have')
 %%     ty_negation(L, Tense, Number, Words, Form)
 %%                                     a negative the template does not list
 %%                                     is Words before a positive form: the
@@ -1147,7 +1151,7 @@
 :- dynamic ty_order/3, ty_noun/6, ty_noun_class/3, ty_noun_in/6, ty_closed/2,
            ty_conjugation/3, ty_class_when/4, ty_verb_in/4, ty_irregular_verb/5,
            ty_adjective/5, ty_verb/6, ty_article/5,
-           ty_mark/5, ty_contraction/3, ty_short_form/3, ty_negation/5, ty_ending/4,
+           ty_mark/5, ty_contraction/3, ty_short_form/3, ty_read_as/3, ty_negation/5, ty_ending/4,
            ty_letters/3, ty_before/5, ty_linked/5, ty_copula/6, ty_adposition/3,
            ty_adverb/3, ty_adjunct/2, ty_noun_adposition/2, ty_sense/5, ty_topic/2, ty_question/4,
            ty_question_form/5, ty_wh/2, ty_wh_word/3, ty_question_mark/3,
@@ -1172,7 +1176,7 @@
 :- discontiguous ty_order/3, ty_noun/6, ty_noun_class/3, ty_noun_in/6, ty_closed/2,
                  ty_conjugation/3, ty_class_when/4, ty_verb_in/4, ty_irregular_verb/5,
                  ty_adjective/5, ty_verb/6,
-                 ty_article/5, ty_mark/5, ty_contraction/3, ty_short_form/3, ty_negation/5,
+                 ty_article/5, ty_mark/5, ty_contraction/3, ty_short_form/3, ty_read_as/3, ty_negation/5,
                  ty_ending/4, ty_letters/3, ty_before/5, ty_linked/5, ty_copula/6,
                  ty_adposition/3, ty_adverb/3, ty_adjunct/2, ty_noun_adposition/2, ty_sense/5,
                  ty_question/4, ty_question_form/5, ty_wh/2, ty_wh_word/3,
@@ -1525,7 +1529,7 @@ ty_template_group('the negation', [ty_negation, ty_negation_place, ty_copula_neg
                                    ty_negative_article, ty_negative_article_roles,
                                    ty_negative_article_keeps]).
 ty_template_group('forms chosen by sound, and contractions', [ty_ending, ty_letters, ty_before,
-                                                               ty_linked, ty_contraction, ty_short_form]).
+                                                               ty_linked, ty_contraction, ty_short_form, ty_read_as]).
 ty_template_group('roles, marks and cases', [ty_mark, ty_case, ty_case_after, ty_article_case,
                                              ty_noun_case, ty_declension, ty_adjective_ending]).
 ty_template_group('adjuncts and complements', [ty_adjunct, ty_noun_adposition, ty_noun_modifier, ty_infinitive_mark, ty_adjective_complement, ty_adjective_adverb, ty_adjective_phrase_noun, ty_adjunct_front, ty_object_front,
@@ -1624,6 +1628,7 @@ ty_row_shape('ty_article(L, Definiteness, Gender, Number, Word).').
 ty_row_shape('ty_mark(L, Role, Place, Word, Conditions).').
 ty_row_shape('ty_contraction(L, Words, Word).').
 ty_row_shape('ty_short_form(L, Words, Word).').
+ty_row_shape('ty_read_as(L, Words, As).').
 ty_row_shape('ty_existential(L, Words).').
 ty_row_shape('ty_negation(L, Tense, Number, Words, Form).').
 ty_row_shape('ty_phrase_negation(L, Words).').
@@ -2391,9 +2396,17 @@ typology_read(L, Text, IR) :-
 %% question costs a language with no saved IR one inference a read
 %% (reason_live_ir(L, _, _)); the type checks are tests in place, cheaper
 %% than must_be/2, and raise its errors.
+%% A READ BEGINS WITH NO ADPOSITION LEFT AFTER A PASSIVE (since 1.195.0):
+%% the writer sets '$ty_strand' on for the words it writes to read back
+%% (ty_pass_body/4), and nothing set it off, so every read after a write
+%% of pp(Prep, strand) in the same process read a passive only with an
+%% adposition left after it (`The pass was fumbled.' read nothing after
+%% `This money had been queerly come by.' was written). A read finds the
+%% adposition by its own chance (ty_strand_chance/2).
 typology_read(L, Text, IR, Topics) :-
     ( atom(L) -> true ; must_be(atom, L) ),
     ( is_list(Topics) -> true ; must_be(list, Topics) ),
+    b_setval('$ty_strand', off),
     (   reason_live_ir(L, _, _), ty_live_key(Text, S), reason_live_ir(L, S, IR0)
     ->  IR = IR0
     ;   reason_live_refused(L, _, _, _)
@@ -5698,8 +5711,26 @@ ty_joinable0(L, C) :-
 ty_unshort(L, Ws, Out) :-
     (   '$ty_short_made'(L) -> ty_unshort_(Ws, L, Out0) ; Out0 = Ws ),
     (   '$ty_avj_made'(L), once(( '$ty_avj'(AW, L, _, _), memberchk(AW, Out0) ))
-    ->  ty_avjoin(Out0, L, Out)
-    ;   Out = Out0
+    ->  ty_avjoin(Out0, L, Out1)
+    ;   Out1 = Out0
+    ),
+    (   '$ty_readas_made'(L), once(( '$ty_readas'(RW, L, _, _), memberchk(RW, Out1) ))
+    ->  ty_readas(Out1, L, Out)
+    ;   Out = Out1
+    ).
+
+%% WORDS READ AS OTHER WORDS (since 1.195.0, ty_read_as/3: English `has
+%% got' is `has', `hasn't got' `doesn't have') once the short forms are
+%% opened and an adverb's words joined, so `He's got the fidgets.' reads
+%% as `He has the fidgets.' and `This thing has got to end.' as `This
+%% thing has to end.', written so. The first words are a table made with
+%% the verb tables ('$ty_readas'/4, '$ty_readas_made'/1), walked only
+%% where one of them stands among the words.
+ty_readas([], _, []).
+ty_readas([W|Ws], L, Out) :-
+    (   atom(W), '$ty_readas'(W, L, More, As), append(More, Rest0, Ws)
+    ->  append(As, Rest, Out), ty_readas(Rest0, L, Rest)
+    ;   Out = [W|Rest], ty_readas(Ws, L, Rest)
     ).
 
 %% AN ADVERB OF SEVERAL WORDS (since 1.146.0: English `no longer', its
@@ -5744,6 +5775,16 @@ ty_unshort_parts(L, W, Ws, Parts) :-
     atom(B), atom(X), \+ memberchk(X, ['.', '!', '?', ',', ';']), once(ty_participle_word(L, _, B)), \+ ty_verb_row(L, _, past, _, pos, [B]),
     once(ty_tense_form(L, perfect, sg, pos, [Has, participle])), !,
     ( Parts = [P, Has] ; Parts = [P, Is] ).
+%% Before a word a row of ty_read_as/3 reads after the perfect's first
+%% word (since 1.195.0: English `got' after `has'), all of the row's words
+%% after it standing there, the short form stands
+%% for that word: `He's got the fidgets.' is `He has got ...'.
+ty_unshort_parts(L, W, Ws, Parts) :-
+    Ws = [B|_], atom(B), '$ty_readas_made'(L),
+    once(ty_tense_form(L, perfect, sg, pos, [Has, participle])),
+    '$ty_readas'(Has, L, More, _), More = [B|_], append(More, _, Ws),
+    ty_short_form(L, [P, Is], W), once(ty_copula(L, _, present, sg, pos, [Is])), !,
+    Parts = [P, Has].
 ty_unshort_parts(L, W, _, Parts) :- ty_short_form(L, Parts, W).
 
 %% A contraction opened, or the word as it is.
@@ -6825,6 +6866,13 @@ ty_sentence(L, IR) -->
 %% subordinate clause only past a comma (`If you are cold, turn up the
 %% heat.'), or `As he called the role he put a check mark' is a command to
 %% mark.
+%% Since 1.195.0 the main clause may be a clause with no subject
+%% (ty_unsaid_clause//2: `Tripped when he stepped backward.' sub(when,
+%% clause(trip, past, pos, pron(3, sg, zero), none), ...)), tried after the
+%% command, of no verb `let' (`Let's stock coffee as long as prices are
+%% low.' is a command's) and of no verb of no object that takes a question
+%% (`Wondered if she could ever be untidy ...' reads the question as the
+%% verb's object, after this rule).
 ty_sentence(L, sub(K, Main, C)) -->
     ty_subord_here,
     { ty_subord_kind(K) },
@@ -6849,6 +6897,14 @@ ty_sentence(L, sub(K, Main, C)) -->
         ty_subord_statement(L, C),
         [','],
         ty_command(L, Main)
+    ;   { '$ty_unsaid'(L), ty_subw_set(L, K, W0) },
+        ty_unsaid_clause(L, Main),
+        { b_setval('$ty_subw', W0),
+          Main = clause(V, _, _, _, O, _), V \== let,
+          \+ ( O == none, ty_verb_of(L, question, V) ) },
+        ty_subord_comma_mark(L),
+        ty_subordinator_words(L, K),
+        ty_subord_statement(L, C)
     ;   { Main == none -> true ; var(Main), nb_current('$ty_suba', on), Main = none },
         ty_subordinator_words(L, K),
         ty_subord_statement(L, C)
@@ -9658,6 +9714,7 @@ ty_np_phrase(L, C, F) -->
     ty_coord_here,
     { ty_coord_np_slot(C, K, Xs) },
     ty_coord_ahead(L, K),
+    ty_either_word(L, K),
     ty_coord_list(L, none, K, Xs, Fs),
     { ty_coord_features(K, Fs, F) }.
 %% All before a noun phrase with no marks (since 1.118.0: `His evasion of
@@ -12006,6 +12063,7 @@ ty_phrasal_particle(L, Pt) :- ty_phrasal(L, _, _, Pt, _).
 :- dynamic('$ty_tfirst'/2).
 :- dynamic('$ty_tpw'/8), dynamic('$ty_tpk'/2), dynamic('$ty_tpw_made'/1), dynamic('$ty_tcheck'/2), dynamic('$ty_short_made'/1), dynamic('$ty_shortw'/2).
 :- dynamic('$ty_avj'/4), dynamic('$ty_avj_made'/1).
+:- dynamic('$ty_readas'/4), dynamic('$ty_readas_made'/1).
 
 %% Whether a verb's form may begin with W (the words around a word with
 %% several meanings).
@@ -12091,6 +12149,10 @@ ty_vfirst_make(L) :-
     forall(( ty_adverb(L, _, AJ), atom(AJ), atomic_list_concat([AJ1, AJ2|AJs], ' ', AJ), \+ '$ty_avj'(AJ1, L, [AJ2|AJs], AJ) ),
            assertz('$ty_avj'(AJ1, L, [AJ2|AJs], AJ))),
     ( '$ty_avj'(_, L, _, _) -> assertz('$ty_avj_made'(L)) ; true ),
+    retractall('$ty_readas'(_, L, _, _)),
+    retractall('$ty_readas_made'(L)),
+    forall(ty_read_as(L, [RA1|RAs], RAAs), assertz('$ty_readas'(RA1, L, RAs, RAAs))),
+    ( '$ty_readas'(_, L, _, _) -> assertz('$ty_readas_made'(L)) ; true ),
     ( ty_phrasal(L, _, _, _, _) -> assertz('$ty_phrasal_made'(L)) ; true ),
     ( ty_floating(L, _) -> assertz('$ty_float_made'(L)) ; true ),
     ( ty_partitive(L, _, _, _) -> assertz('$ty_part_made'(L)) ; true ),
@@ -12463,6 +12525,7 @@ ty_role(L, Role, C, Features) -->
     ty_coord_here,
     { ty_coord_np_slot(C, K, Xs) },
     ty_coord_ahead(L, K),
+    ty_either_word(L, K),
     { ty_role_case(L, Role) },
     (   { ty_conjunct_marks(L) }
     ->  ty_coord_list(L, role(Role), K, Xs, Fs),
@@ -12715,6 +12778,17 @@ ty_coord_np_slot(C, K, Xs) :-
 ty_coord_np_slot(C, but, [not(X), Y]) :-
     (   var(C) -> nb_current('$ty_cand', on) ; b_setval('$ty_cand_w', on) ),
     C = but([not(X), Y]).
+
+%% EITHER BEFORE NOUN PHRASES JOINED BY OR (since 1.195.0): reading, the
+%% template's ty_correlative(L, either, Words) may stand before the first
+%% item of or(Xs), which it does not change (`She wanted either favor or
+%% despite.' or([np(favor, ...), np(despite, ...)])); writing, it is not
+%% written.
+ty_either_word(L, K, S0, S) :-
+    (   K == or, nonvar(S0), ty_correlative(L, either, Ws), append(Ws, S1, S0)
+    ->  S = S1
+    ;   S = S0
+    ).
 
 %% A coordination of noun phrases, as written: its kind and its items.
 ty_coord_np(C, K, Xs) :-
@@ -14285,9 +14359,39 @@ ty_adjs(L, [ap(A, inf(V, O, Js))], [R]) -->
     { '$ty_inf_made'(L) },
     ty_flag_allows('$ty_pinf'),
     ty_adjs(L, [A], [R], none, plain),
-    (   { ty_adjective_inf(L, A) } -> [] ; { atom(A) }, ty_it_inf ),
+    (   { ty_adjective_inf(L, A) } -> [] ; { ty_it_adj(A) }, ty_it_inf ),
     ty_infinitive_ahead(L),
     ty_infinitive(L, V, O, Js).
+%% AN ADJECTIVE AND AN INFINITIVE WHOSE OBJECT IS THE SUBJECT (since
+%% 1.195.0), ap(A, inf(Verb, gap[, Adjuncts])), of an adjective
+%% ty_adjective_list(L, tough, Base) names, graded or not, after a subject
+%% that is no pronoun of no person: `Problems of this type are very
+%% difficult to solve.', `A common remedy is uncommonly difficult to
+%% find.' The infinitive is read as a relative clause's is, its object a
+%% gap of no words. Not where the adjective, `to' and the verb are one
+%% word of the phrase word's chance (`Was very hard to please.'
+%% adj([adv(very, hard_to_please)]), WordNet's hard_to_please).
+ty_adjs(L, [ap(A, inf(V, gap, Js))], [R]) -->
+    { '$ty_inf_made'(L), ty_adjective_list(L, tough, Ts), is_list(Ts) },
+    ty_flag_allows('$ty_pinf'),
+    ty_adjs(L, [A], [R], none, plain),
+    { ty_tough_base(A, B), memberchk(B, Ts),
+      \+ ( nb_current('$ty_csubj', S), S == pron(3, sg, n) ) },
+    ty_infinitive_ahead(L),
+    ty_infinitive(L, V, gap(_, _, r(o, gap)), Js),
+    { \+ ( Js == [], ty_tough_phrase(L, B, V) ) }.
+
+%% An adjective of an infinitive after `it': an adjective, or (since
+%% 1.195.0) one an adverb grades, adv(M, A), as `It is very difficult to
+%% solve problems.' is written from level 2.
+ty_it_adj(A) :- atom(A), !.
+ty_it_adj(A) :- nonvar(A), A = adv(M, A1), atom(M), atom(A1).
+
+ty_tough_base(A, B) :- atom(A), !, B = A.
+ty_tough_base(A, B) :- nonvar(A), A = adv(_, A1), ty_tough_base(A1, B).
+ty_tough_phrase(L, B, V) :-
+    atom(V), atomic_list_concat([B, to, V], '_', M),
+    catch(typology_phrase_word(L, adjective, M), _, fail).
 %% AN ADJECTIVE AND A CLAUSE AFTER IT (since 1.160.0): ap(A, that(Clause))
 %% or ap(A, q(Clause)), the copula's subject pron(3, sg, n), read in the
 %% chance of an infinitive after it (ty_itinf_chance/2): `It is clear that

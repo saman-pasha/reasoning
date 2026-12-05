@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2, marks_at_level2, refused_at_level2, where_at_level2, than_clause_at_level2, near_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2, marks_at_level2, refused_at_level2, where_at_level2, than_clause_at_level2, near_at_level2, unsaid_sub_at_level2, have_got_at_level2, tough_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -2780,3 +2780,45 @@ near_at_level2 :-
     check(S2, C2, 'is_as(past(grow(she, nervous(she))), past(near(draw(the(day))))).\n'),
     ( C2 \== none, logic_translate(cocolog, english, C2, E2) -> true ; E2 = none ),
     check('and back, the main clause first', E2, 'She grew nervous as the day drew near.').
+
+unsaid_sub_at_level2 :-
+    section('a clause with no subject before a subordinate clause, at level 2'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'Tripped when he stepped backward.'-'when(past(trip(someone)), past(backward(step(he)))).\n'-'Someone tripped when he stepped backward.',
+               'Left before he came.'-'before(past(leave(someone)), past(come(he))).\n'-'Someone left before he came.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             atomic_list_concat(['and back, someone said: ', S], Label),
+             check(Label, E, Back) )).
+
+%% Since 1.195.0 `have got' is `have' at level 2.
+have_got_at_level2 :-
+    section('have got at level 2'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'He\'s got the fidgets.'-'have(he, the(pl(fidget))).\n'-'He has the fidgets.',
+               'This thing has got to end.'-'have(this(thing), to(end(this(thing)))).\n'-'This thing has to end.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back) )).
+
+%% Since 1.195.0 an adjective's infinitive whose object is the subject is
+%% that infinitive after `it' at level 2.
+tough_at_level2 :-
+    section('an adjective whose infinitive\'s object is the subject, at level 2'),
+    typology_load(english),
+    forall(member(S-Want-Back, [
+               'Problems are difficult to solve.'-'difficult(to(solve(someone, a(pl(problem))))).\n'-'It is difficult to solve problems.',
+               'A common remedy is uncommonly difficult to find.'-'uncommonly(difficult(to(find(someone, a(common(remedy)))))).\n'-'It is uncommonly difficult to find a common remedy.',
+               'It is very difficult to solve problems.'-'very(difficult(to(solve(someone, a(pl(problem)))))).\n'-'It is very difficult to solve problems.',
+               'It was too dark to determine his identity.'-'past(too(dark(it, to(determine(it, of(identity, he)))))).\n'-'It was too dark to determine his identity.',
+               'Was very hard to please.'-'past(very(hard_to_please(someone))).\n'-'Someone was very hard to please.' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, Back) )).
