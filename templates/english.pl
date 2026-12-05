@@ -732,6 +732,13 @@ ty_subordinator(english, while, [while]).
 ty_subordinator(english, unless, [unless]).
 ty_subordinator(english, before, [before]).
 ty_subordinator(english, after, [after]).
+%% `till' and `where' before a clause (since 1.192.0: `Wait till I get my
+%% hooks on him.', `Leave off where you started.', `Where there's a will
+%% there's a way.'); before a noun phrase `till' is an adposition.
+ty_subordinator(english, till, [till]).
+%% `til' is its spelling too, `till' written (`Shop til you drop.').
+ty_subordinator(english, till, [til]).
+ty_subordinator(english, where, [where]).
 %% `so' of a result and `so that' of a purpose (since 1.146.0): `She had a
 %% little money left over so she went to a movie.', `Inspissate the tar so
 %% that it becomes pitch.'.

@@ -42,6 +42,7 @@ holds its first 2 000 to a floor.
 | 1.189.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
 | 1.190.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
 | 1.191.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
+| 1.192.0 | 14 125 | 88.3 % | 14 074 (11 476) | 14 013 (87.6 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -418,16 +419,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1064,6 +1065,61 @@ one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
 
+**1.192.0: `where` and `till` before a clause** (the owner, 2026-12-05:
+"First finish 8k"). Of the 128 lines of the first set with no IR at
+1.191.0, `where` and `till` before a clause stopped four; the grammar
+had no subordinator of either.
+
+1. `where` and `till` are subordinators of English
+   (`ty_subordinator(english, where, [where])`, `till` with `til` read
+   as it, `till` written), and kinds of level 2 (lg_sub_kind/1:
+   where(Main, Clause), till(Main, Clause)): `Leave off where you
+   started.` where(imperative(leave_off(you)), past(start(you))), `Wait
+   till I get my hooks on him.` till(imperative(wait(you)), on(get(i,
+   of(pl(hook), i)), he)), `Shop til you drop.`. `Where there's a will
+   there's a way.` reads, and has no Cocolog yet: level 2 has no form of
+   an existence on each side of a subordinator.
+2. A `where` after a noun of place is read as the clause's subordinate
+   clause, not yet as a relative clause of the noun: `She walked to a
+   point where she could survey the whole street.` sub(where, walk(...
+   to a point), survey(...)), which says where she walked to, not which
+   point. And `Show me where the business was today.` is read wrong: the
+   copula `was` with `today` as its predicate, where `where` is a
+   question as the verb's object. No reader of meaning has checked these
+   readings, as none has checked the other lines the grammar reads alone.
+
+COST: two rows and two kinds; each language's bench is 1.191.0's
+(test/typology.pl's where_and_till and test/logic.pl's where_at_level2
+are the checks).
+
+Counts. The grammar alone: the first set 7 266 into the IR and 7 205
+into Cocolog (1.191.0: 7 260 and 7 200), the second 14 125 and 14 013
+(14 113 and 14 002); 0 lost on either, line by line, and no other line
+read otherwise. The answers recounted (tools/logic/live.pl recount):
+29 changed -- 11 lines with no IR read by the grammar now (the `where`
+and `till` lines, and lines 1.191.0's rows read: `He used a wad of cotton
+to wipe the counter.`, `He said he was looking for the way out.`, and
+`Was dead tired.` read poorly, `dead` an adverb of the clause, said back
+`Was tired dead.`), 3 of the 1.191.0 lines whose refusal was withdrawn
+given their Cocolog, and 16 answers whose Cocolog is now said back in the
+general sentence (`An X-linked mutation.`: `Mutation holds for
+a(x-linked(mutation)).`) where the stub runs had said it as English: the
+say-back's read check with the saved IRs loaded does so with 1.190.0's
+code too, in a plain process; the counts do not move. Of the 2 883
+lines, 1 954 have an IR (1.191.0: 1 943) and 1 786 a Cocolog (1 774); 929
+have none. With the answers, **the first set 7 876 of 8 000 into the IR
+(98.5 %) and 7 806 into Cocolog (97.6 %)** (1.191.0: 7 872 and 7 800),
+the second 15 195 and 15 097 (15 188 and 15 091); together 23 071 of the
+24 000 (96.1 %) and 22 903 (95.4 %).
+
+Not done: 124 lines of the first set with no IR, 805 of the second;
+a free relative `what` (`He took what he wanted.`, `What he said was mostly bull.`: some
+20 lines of the two sets, a row of `what` as a pronoun of things did not
+read them); a comparative with a clause after `than` where the clause is
+not the adverb's (`He had drunk more than he could carry.`, `The titles
+go by faster than I can read.`: some 30 lines); `where` after a noun as
+a relative clause.
+
 ## THE GOAL (the owner, 2026-11-24)
 
 **The reasoning library translates all 8 000 sentences of
@@ -1655,6 +1711,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.189.0 | 7 260 | 7 238 (6 199) | 7 198 (90.0 %) |
 | 1.190.0 | 7 260 | 7 238 (6 199) | 7 200 (90.0 %) |
 | 1.191.0 | 7 260 | 7 238 (6 199) | 7 200 (90.0 %) |
+| 1.192.0 | 7 266 | 7 244 (6 203) | 7 205 (90.1 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -1769,6 +1826,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.189.0 | 7 198 | 90.0 % | level 2 since 1.181.0: 1.184.0 and 1.185.0 (7 184, 7 189; THE SENTENCES THE LIBRARY DOES NOT READ), and 1.189.0 the not-done list there: an infinitive's or a gerund's marks passed out where it is no verb's object, a clause of `that' of several atoms and its `every', and the copula's command (`Be prepared for emergencies.', `Don't be greedy with the cookies.'). 2 new IRs and 9 new Cocolog, 0 lost, 0 changed; on the second set 6 new IRs and 13 new Cocolog, 0 lost. COST: each language's bench is 1.188.0's to the inference but Spanish's, 384 more; a reading's copula asks its tense in one call, which paid for the command's clause. |
 | 1.190.0 | 7 200 | 90.0 % | level 2: an indefinite subject of a constant's relative clause is an individual out of the present (`He lived on the thin slops that food kitchens provided.' kitchen(a(pl(food(kitchen)))) ... past(provide(...))), its marks before the clause's atoms. 2 new Cocolog, 0 lost, 1 line's atoms in another order; on the second set none new, 0 lost, 4 in another order. And a reader of meaning checks the answers' IRs: 1 512 refused, and a refused grammar reading passed by (THE SENTENCES THE LIBRARY DOES NOT READ). COST: each language's bench is 1.189.0's and 3 264 more, the question whether a language has a refused IR. |
 | 1.191.0 | 7 200 | 90.0 % | no change to the grammar or to level 2, and 0 lost on either set: the answers move (THE SENTENCES THE LIBRARY DOES NOT READ, 1.191.0), 156 of the 284 lines of the first set with no IR answered in the session and held to live mode's checks, 142 of them with a Cocolog; with the answers 7 872 of the 8 000 have an IR and 7 800 a Cocolog |
+| 1.192.0 | 7 205 | 90.1 % | `where` and `till` before a clause (`Leave off where you started.` where(imperative(leave_off(you)), past(start(you)))): 6 new IRs, 5 with Cocolog (`Where there's a will there's a way.` none: an existence on each side), 0 lost; on the second set 12 new IRs, 11 with Cocolog, 0 lost |
 
 ## What "parked" means
 

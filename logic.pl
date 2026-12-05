@@ -1522,7 +1522,7 @@ lg_individual(S, _, _) :- lg_no(determiner(S)).
 %% he were ill.' as_if(past(feel(he)), past(ill(he)))).
 %% Since 1.161.0 `because' too (`He left because he came.' because(past(leave(he)),
 %% past(come(he)))).
-lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that, as_if, as_soon_as, as_long_as, or, because, now_that]).
+lg_sub_kind(K) :- memberchk(K, [though, since, until, while, unless, before, after, as, so, so_that, as_if, as_soon_as, as_long_as, or, because, now_that, till, where]).
 
 lg_when(Main, Cond, Items) :- lg_when(when, Main, Cond, Items).
 %% A gerund's subordinate clause (since 1.154.0) is its atom said of the

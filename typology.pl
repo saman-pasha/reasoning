@@ -1239,7 +1239,7 @@ ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, thi
 ty_values(quantifier, [some, every, no, any, this, that, those, much, these]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
-ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as, now_that]).
+ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as, now_that, till, where]).
 ty_values(predeterminer, [all, such, only, even, more_than, not, half]).
 ty_values(animacy, [person, animate, inanimate, unknown]).
 ty_values(place, [before, after]).
