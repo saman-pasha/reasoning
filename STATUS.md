@@ -43,6 +43,7 @@ holds its first 2 000 to a floor.
 | 1.190.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
 | 1.191.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
 | 1.192.0 | 14 125 | 88.3 % | 14 074 (11 476) | 14 013 (87.6 %) |
+| 1.193.0 | 14 128 | 88.3 % | 14 077 (11 479) | 14 015 (87.6 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -419,16 +420,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1064,6 +1065,71 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.193.0: `more` and `less` before `than` and a clause, `less than` before
+a noun phrase** (the owner, 2026-12-05: "Next"). Some 30 lines of the two
+sets with no IR have a comparative with a clause after `than`; the
+grammar read `than` and a clause after a comparative adverb (`faster`,
+`taller`), not after `more` or `less`.
+
+1. `more` and `less` as a clause's adverb take `than` and a clause
+   (ty_cmp_own/2, ty_than_clause_ahead/2): `He drank more than she did.`
+   [adv(more), pp(than, cl(echo(clause(_, past, pos, pron(3, sg, f),
+   none, []))))], `We export less than we import.`, `He had drunk more
+   than he could carry.` pluperfect(than(more(drink(he)),
+   that(could(carry(he))))). The clause goes to the words' end or a
+   comma, its subject is a pronoun, a name or a definite noun phrase, and
+   the words after `than` are no noun phrase: so `They offer more than one
+   hundred channels.` stays more_than(NP), and `The strike lasted more
+   than a month before it was settled.` is no `a month before it` that was
+   settled.
+2. `one hundred`, `one thousand`, `one million` and `one billion` are
+   articles, as `two hundred` is: `They offer more than one hundred
+   channels.` np(channel, pl, one_hundred, []), where the adjective
+   one_hundred was (test/typology.pl's check of 1.164.0 holds the article
+   now; the Cocolog is the same).
+3. `less than` before a noun phrase, as `more than` (ty_predeterminer(
+   english, less_than, [less, than]), less_than(T) at level 2): `He drank
+   less than a liter.` past(drink(he, less_than(a(liter)))), `The course
+   was less than a mile.` (no Cocolog yet: level 2 has no form of more_than
+   or less_than as a copula's predicate or round an indefinite subject).
+4. A copula reads a predeterminer's kind (such, more_than, less_than)
+   only in a text with the row's first word ('$ty_words'): a third kind
+   cost every copula one reading more, and `There was footprint evidence
+   that he had been at the scene of the crime.` passed the measure's limit
+   of 4 000 000 inferences (4 275 818; now 4 225 217, 1.192.0's 4 258 231).
+5. Level 2 gives an echo of a modal or of a denial after `than` no form
+   yet (lg_no(echo(modal))): its subject alone drops what it says (`He
+   drank more than he could.` is no drink(he) more than he).
+
+COST: each language's bench is 1.192.0's, inference for inference
+(test/typology.pl's than_clauses and test/logic.pl's than_clause_at_level2
+are the checks).
+
+Counts. The grammar alone: the first set 7 267 into the IR and 7 205 into
+Cocolog (1.192.0: 7 266 and 7 205), the second 14 128 and 14 015 (14 125
+and 14 013); 0 lost on either, line by line, and 2 other lines read
+otherwise (the article one_hundred). The answers recounted
+(tools/logic/live.pl recount): 5 changed, each a line with no IR that the
+grammar reads now (`They eat more than they should.`, `The course was
+less than a mile.`, `He had drunk more than he could carry.`, `A prolix
+lecturer telling you more than you want to know.`, `The winning goal came
+with less than a minute left to play.`). Of the 2 883 lines, 1 959 have an
+IR (1.192.0: 1 954) and 1 789 a Cocolog (1 786); 924 have none. With the
+answers, **the first set 7 877 of 8 000 into the IR (98.5 %) and 7 806
+into Cocolog (97.6 %)** (1.192.0: 7 876 and 7 806), the second 15 199 and
+15 100 (15 195 and 15 097); together 23 076 of the 24 000 (96.2 %) and
+22 906 (95.4 %).
+
+Not done: 123 lines of the first set with no IR, 801 of the second; a
+comparative whose clause after `than` is the adverb's only through a
+particle or a participle (`The titles go by faster than I can read.`,
+`The rate of change was faster than expected.`); more_than and less_than
+as a copula's predicate or round an indefinite subject at level 2; an echo
+of a modal at level 2; and the say-back of a predicate of one argument
+whose name is a noun and a verb: `He drank.` is past(drink(he)), as `He
+was a drink.` is, and is said back `He was a drink.` (level 2 gives the
+two one form).
 
 **1.192.0: `where` and `till` before a clause** (the owner, 2026-12-05:
 "First finish 8k"). Of the 128 lines of the first set with no IR at
@@ -1712,6 +1778,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.190.0 | 7 260 | 7 238 (6 199) | 7 200 (90.0 %) |
 | 1.191.0 | 7 260 | 7 238 (6 199) | 7 200 (90.0 %) |
 | 1.192.0 | 7 266 | 7 244 (6 203) | 7 205 (90.1 %) |
+| 1.193.0 | 7 267 | 7 245 (6 204) | 7 205 (90.1 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -1827,6 +1894,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.190.0 | 7 200 | 90.0 % | level 2: an indefinite subject of a constant's relative clause is an individual out of the present (`He lived on the thin slops that food kitchens provided.' kitchen(a(pl(food(kitchen)))) ... past(provide(...))), its marks before the clause's atoms. 2 new Cocolog, 0 lost, 1 line's atoms in another order; on the second set none new, 0 lost, 4 in another order. And a reader of meaning checks the answers' IRs: 1 512 refused, and a refused grammar reading passed by (THE SENTENCES THE LIBRARY DOES NOT READ). COST: each language's bench is 1.189.0's and 3 264 more, the question whether a language has a refused IR. |
 | 1.191.0 | 7 200 | 90.0 % | no change to the grammar or to level 2, and 0 lost on either set: the answers move (THE SENTENCES THE LIBRARY DOES NOT READ, 1.191.0), 156 of the 284 lines of the first set with no IR answered in the session and held to live mode's checks, 142 of them with a Cocolog; with the answers 7 872 of the 8 000 have an IR and 7 800 a Cocolog |
 | 1.192.0 | 7 205 | 90.1 % | `where` and `till` before a clause (`Leave off where you started.` where(imperative(leave_off(you)), past(start(you)))): 6 new IRs, 5 with Cocolog (`Where there's a will there's a way.` none: an existence on each side), 0 lost; on the second set 12 new IRs, 11 with Cocolog, 0 lost |
+| 1.193.0 | 7 205 | 90.1 % | `more` and `less` before `than` and a clause (`He had drunk more than he could carry.` pluperfect(than(more(drink(he)), that(could(carry(he)))))), `less than` before a noun phrase, `one hundred` an article: 1 new IR (`They eat more than they should.`), no new Cocolog (an echo of a modal has no form at level 2)
 
 ## What "parked" means
 

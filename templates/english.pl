@@ -635,6 +635,12 @@ ty_article(english, twelve_hundred, any, pl, 'twelve hundred').
 ty_article(english, twelve_thousand, any, pl, 'twelve thousand').
 ty_article(english, twelve_million, any, pl, 'twelve million').
 ty_article(english, twelve_billion, any, pl, 'twelve billion').
+%% `one' before hundred, thousand, million or billion (since 1.193.0: `They
+%% offer more than one hundred channels.' np(channel, pl, one_hundred, [])).
+ty_article(english, one_hundred, any, pl, 'one hundred').
+ty_article(english, one_thousand, any, pl, 'one thousand').
+ty_article(english, one_million, any, pl, 'one million').
+ty_article(english, one_billion, any, pl, 'one billion').
 ty_article(english, many, any, pl, many).
 ty_article(english, few, any, pl, few).
 %% `a few' before a plural (since 1.146.0: `He made a few remarks.'
@@ -792,6 +798,9 @@ ty_predeterminer(english, even, [even]).
 %% class', `half my time'), half(NP).
 ty_predeterminer(english, half, [half]).
 ty_predeterminer(english, more_than, [more, than]).
+%% `less than' before a noun phrase (since 1.193.0: `The course was less than
+%% a mile.', `They had the big top up in less than an hour.').
+ty_predeterminer(english, less_than, [less, than]).
 %% `not' before a subject of `all' or `every' (since 1.173.0: `Not all
 %% organisms are utilizers of oxygen.', `Not everyone agrees.').
 ty_predeterminer(english, not, [not]).

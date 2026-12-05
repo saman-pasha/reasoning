@@ -182,7 +182,9 @@ ty_capital_nouns(xx).
 %%                                     any of Kind only (since 1.131.0:
 %%                                     `only a crumb'), even or more_than
 %%                                     (since 1.148.0: `even atheists',
-%%                                     `more than an echo'), or before a
+%%                                     `more than an echo') or less_than
+%%                                     (since 1.193.0: `less than a
+%%                                     mile'), or before a
 %%                                     subject of all or every of Kind
 %%                                     not (since 1.173.0: `not all
 %%                                     organisms', `not everyone')

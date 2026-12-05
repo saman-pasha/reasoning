@@ -1240,7 +1240,7 @@ ty_values(quantifier, [some, every, no, any, this, that, those, much, these]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
 ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as, now_that, till, where]).
-ty_values(predeterminer, [all, such, only, even, more_than, not, half]).
+ty_values(predeterminer, [all, such, only, even, more_than, less_than, not, half]).
 ty_values(animacy, [person, animate, inanimate, unknown]).
 ty_values(place, [before, after]).
 ty_values(role, [s, o]).
@@ -6669,6 +6669,7 @@ ty_subject_wrapped(such(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(only(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(even(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(more_than(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
+ty_subject_wrapped(less_than(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(not(NP), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(emph(NP, _), N) :- nonvar(NP), ty_subject_number(NP, N).
 ty_subject_wrapped(adjs(_, NP), N) :- nonvar(NP), ty_subject_number(NP, N).
@@ -7404,6 +7405,7 @@ ty_ir_features(L, such(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, only(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, even(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, more_than(NP), F) :- !, ty_ir_features(L, NP, F).
+ty_ir_features(L, less_than(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, not(NP), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(L, refl(Pr), F) :- !, ty_ir_features(L, Pr, F).
 ty_ir_features(_, recip(_), [def, pl, _, _]) :- !.
@@ -9218,8 +9220,9 @@ ty_adjunct_item(L, pp(Prep, NP)) --> ty_pp(L, Prep, NP), { ( '$ty_padv'(Prep, L)
 ty_adjunct_item(L, time(NP)) --> { '$ty_time_made'(L), nb_current('$ty_time', on) }, ty_time_item(L, NP).
 ty_adjunct_item(L, W) --> { nonvar(W), W = wh(M), ty_wh_adjunct(M) }, ty_wh_words(L, M).
 ty_adjunct_item(L, adv(M)) --> [W], { ty_adverb(L, M, W), ( '$ty_padv'(W, L) -> ty_padv_adverb_ok(L, W) ; true ), \+ ty_grade_only(L, W) }, ty_here(S), { \+ ty_link_adjective(L, W, S), \+ ty_have_participle(L, W, S) }, ty_meant(L, adverb(M), [W]),
-    { var(S) -> ty_vins_mark(L, M, W), ( ty_cmp_adverb(L, M) -> b_setval('$ty_than_ok', yes) ; true )
+    { var(S) -> ty_vins_mark(L, M, W), ( ( ty_cmp_adverb(L, M) ; ty_cmp_own(L, M) ) -> b_setval('$ty_than_ok', yes) ; true )
     ; S = [TW|_], atom(TW), ty_adposition(L, than, [TW]), ty_cmp_adverb(L, M) -> b_setval('$ty_than_ok', yes)
+    ; S = [TW|S1], atom(TW), ty_cmp_own(L, M), ty_adposition(L, than, [TW]), ty_than_clause_ahead(L, S1) -> b_setval('$ty_than_ok', yes)
     ; true
     }.
 
@@ -9253,6 +9256,31 @@ ty_cmp_adverb(L, M) :-
     ;   sub_atom(M, _, 2, 0, CT), '$ty_cmp_end'(CT, L),
         once(ty_comparative(L, C, _, _)), once(ty_cmp_word(L, C, _, M))
     ).
+
+%% THE COMPARATIVE'S OWN ADVERB BEFORE A CLAUSE OF `THAN' (since 1.193.0):
+%% `more' and `less' as a clause's adverb take `than' where a clause
+%% follows it to the words' end or a comma (`He drank more than she did.'
+%% [adv(more), pp(than, cl(echo(...)))], `We export less than we
+%% import.'), and where the words are no noun phrase to that end: before
+%% a noun phrase `more than' stays the object's (`They offer more than one
+%% hundred channels.', not `one hundred' that `channels'), and where the
+%% clause's subject is a pronoun, a name or a definite noun phrase (`The
+%% strike lasted more than a month before it was settled.' is no `a month
+%% before it' that was settled). Writing, the IR says which.
+ty_cmp_own(L, M) :- atom(M), M \== most, once(ty_comparative(L, M, _, _)).
+ty_than_own_subject(C) :-
+    (   C = echo(_) -> true
+    ;   ( C = clause(_, _, _, S, _, _) -> true ; C = copula(_, _, S, _) ),
+        nonvar(S),
+        (   S = pron(_, _, _) -> true
+        ;   S = name(_) -> true
+        ;   S = of(_, _) -> true
+        ;   S = np(_, _, D, _), memberchk(D, [def, this, that, these, those])
+        )
+    ).
+ty_than_clause_ahead(L, S0) :-
+    \+ \+ ( phrase(ty_than_clause(L, C), S0, S), ( S == [] -> true ; S = [','|_] ), ty_than_own_subject(C) ),
+    \+ \+ ( b_setval('$ty_pagain', none), \+ ( phrase(ty_np_phrase(L, _, _), S0, S2), ( S2 == [] -> true ; S2 = [','|_] ) ) ).
 
 %% AN ADJECTIVE'S WORD AFTER A LINKING VERB (since 1.162.0): after a verb of
 %% ty_verb_list(L, linking_adjective, Base) with no object, a word that is
@@ -10785,6 +10813,7 @@ ty_exist_number(adv(_, NP), N) :- ty_exist_number(NP, N).
 %% ten lawyers.', `There is more than a sufficiency of lawyers in this
 %% country.').
 ty_exist_number(more_than(NP), N) :- ty_exist_number(NP, N).
+ty_exist_number(less_than(NP), N) :- ty_exist_number(NP, N).
 
 ty_copula_parts([], _, _, _, _) --> [].
 ty_copula_parts([P|Ps], L, C, F, R) --> ty_copula_part(P, L, C, F, R), ty_copula_parts(Ps, L, C, F, R).
@@ -10888,14 +10917,26 @@ ty_np_kind(part(_, _)).
 ty_np_kind(inf(_, _, _)).
 ty_np_kind(that(_)).
 ty_np_kind(more_than(_)).
+ty_np_kind(less_than(_)).
 ty_np_kind(name(_)).
 
 %% The kind a copula's words are read for: a predicate's, and reading, such
 %% last, only in a language with a ty_predeterminer(L, such, Words) row (a
 %% kind for it in every language cost Spanish's round trips 0.8 % more
 %% inferences, its copula's words read once more).
+%% Since 1.193.0 a kind is read only in a text with its row's first word
+%% ('$ty_words'): `less than' as a third kind cost every copula a reading
+%% more, and `There was footprint evidence that he had been at the scene of
+%% the crime.' passed the measure's limit.
 ty_copula_kind(_, Pred, K) :- ty_predicate_kind(Pred, K).
-ty_copula_kind(L, Pred, np) :- var(Pred), '$ty_predet_made'(L), ty_predeterminer(L, K, _), memberchk(K, [such, more_than]), Pred =.. [K, _].
+ty_copula_kind(L, Pred, np) :-
+    var(Pred), '$ty_predet_made'(L),
+    member(K, [such, more_than, less_than]),
+    (   nb_current('$ty_words', Ws)
+    ->  once(( ty_predeterminer(L, K, [W|_]), memberchk(W, Ws) ))
+    ;   once(ty_predeterminer(L, K, _))
+    ),
+    Pred =.. [K, _].
 %% A noun phrase with a tail (since 1.143.0), reading, last, only in a
 %% language with the row and a text with an adposition's word.
 ty_copula_kind(L, Pred, np) :- var(Pred), '$ty_noun_pp'(L), nb_current('$ty_adp', f([_|_])), Pred = np_pp(_, _).
@@ -11181,6 +11222,15 @@ ty_predicate_in(L, more_than(NP), []) -->
     ty_here(S0),
     { ty_predet_ahead(L, more_than, S0) },
     ty_predet_words(L, more_than),
+    ty_predicate_in(L, NP, []),
+    { nonvar(NP), ( NP = np(_, _, _, _) -> true ; NP = np_pp(_, _) -> true ; NP = of(_, _) -> true ; NP = rel(_, _) ) }.
+%% And less than (since 1.193.0: `The course was less than a mile.'
+%% less_than(np(mile, sg, indef, []))).
+ty_predicate_in(L, less_than(NP), []) -->
+    { '$ty_predet_made'(L) },
+    ty_here(S0),
+    { ty_predet_ahead(L, less_than, S0) },
+    ty_predet_words(L, less_than),
     ty_predicate_in(L, NP, []),
     { nonvar(NP), ( NP = np(_, _, _, _) -> true ; NP = np_pp(_, _) -> true ; NP = of(_, _) -> true ; NP = rel(_, _) ) }.
 ty_predicate_in(L, R, []) --> { ty_rel_slot(R) }, ty_rel(L, none, R, _).
@@ -12506,6 +12556,7 @@ ty_focus_at(W, K, NP, L, S0) :-
 ty_focus_at(recip(_), recip, _, _, _).
 ty_focus_at(only(NP), only, NP, _, _).
 ty_focus_at(even(NP), even, NP, _, _).
+ty_focus_at(less_than(NP), less_than, NP, _, _).
 ty_focus_at(more_than(NP), more_than, NP, _, _).
 ty_focus_at(not(NP), not, NP, _, _).
 ty_focus_at(half(NP), half, NP, _, _).
@@ -12516,6 +12567,7 @@ ty_focus_kind(only).
 ty_focus_kind(recip).
 ty_focus_kind(even).
 ty_focus_kind(more_than).
+ty_focus_kind(less_than).
 ty_focus_kind(not).
 %% `half' before a noun phrase (since 1.179.0: `Half an hour.' half(np(hour,
 %% sg, indef, [])), `It took more than half my time.').

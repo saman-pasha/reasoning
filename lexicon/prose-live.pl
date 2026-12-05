@@ -4754,7 +4754,6 @@ reason_live_asked(english,'They will probably give you a lot of static about you
 reason_live_asked(english,'Whose beard with age is hoar.',live(model,logic,'The one whose beard is hoar with age.','The one. Hoar holds for of(beard,the(one)) with age.')).
 reason_live_asked(english,'Left the house at three in the morning for inexplicable reasons.',live(model,logic,'Left the house at Three in the morning for inexplicable reasons.','Someone left the house at Three in the morning for inexplicable reasons.')).
 reason_live_asked(english,'See below.',live(model,logic,'See below it.','See below it.')).
-reason_live_asked(english,'He had drunk more than he could carry.',live(none,none,'','')).
 reason_live_asked(english,'This will put the patient under.',live(none,none,'','')).
 reason_live_asked(english,'It\'s my go.',live(none,none,'','')).
 reason_live_asked(english,'Ironing gets rid of most wrinkles.',live(none,none,'','')).
@@ -4845,7 +4844,6 @@ reason_live_asked(english,'A hidden room or place of concealment such as a pries
 reason_live_asked(english,'He sprayed the garden to get rid of pests.',live(none,none,'','')).
 reason_live_asked(english,'There was too much for one person to do.',live(none,none,'','')).
 reason_live_asked(english,'Boiling mad.',live(none,none,'','')).
-reason_live_asked(english,'A prolix lecturer telling you more than you want to know.',live(none,none,'','')).
 reason_live_asked(english,'The doctor goes on his rounds first thing every morning.',live(none,none,'','')).
 reason_live_asked(english,'They have plenty of stonewashed jeans in stock.',live(none,none,'','')).
 reason_live_asked(english,'What he said was mostly bull.',live(none,none,'','')).
@@ -4903,7 +4901,6 @@ reason_live_asked(english,'A colorless person quite indistinguishable from the c
 reason_live_asked(english,'His constant moralizing drove me mad.',live(none,none,'','')).
 reason_live_asked(english,'Police used a sternutatory to subdue the mob.',live(none,none,'','')).
 reason_live_asked(english,'Contemporaneously, or possibly a little later, there developed a great Sumerian civilisation.',live(none,none,'','')).
-reason_live_asked(english,'The winning goal came with less than a minute left to play.',live(none,none,'','')).
 reason_live_asked(english,'Two years ago.',live(none,none,'','')).
 reason_live_asked(english,'Dummy up the books that are to be published.',live(none,none,'','')).
 reason_live_asked(english,'It was going to take in the region of two or three months to finish the job.',live(none,none,'','')).
@@ -5372,7 +5369,6 @@ reason_live_asked(english,'Folks around here drink moonshine.',live(none,none,''
 reason_live_asked(english,'Fictile ware.',live(none,none,'','')).
 reason_live_asked(english,'The Pennsylvania Dutch tole watering can might be a reproduction but it looks convincing.',live(none,none,'','')).
 reason_live_asked(english,'You can learn a lot by just listening.',live(none,none,'','')).
-reason_live_asked(english,'The course was less than a mile.',live(none,none,'','')).
 reason_live_asked(english,'They claimed that acrylamide is produced when certain carbohydrates are baked or fried at high temperatures.',live(none,none,'','')).
 reason_live_asked(english,'The tintinnabulation that so voluminously swells from the ringing and the dinging of the bells.',live(none,none,'','')).
 reason_live_asked(english,'Many radical Muslims believe a Khalifah will unite all Islamic lands and people and subjugate the rest of the world.',live(none,none,'','')).
@@ -5605,7 +5601,6 @@ reason_live_asked(english,'An even application of varnish.',live(none,none,'',''
 reason_live_asked(english,'He was at bat when it happened.',live(model,logic,'He was at the bat when it happened.','He was at the bat when it happened.')).
 reason_live_asked(english,'He got a phone call from his lawyer that tensed him up.',live(model,logic,'He got a phone call that tensed him up from his lawyer.','A phone call tensed him up. He got it from his lawyer.')).
 reason_live_asked(english,'He is his own boss now.',live(model,none,'He is now his own boss.','')).
-reason_live_asked(english,'They eat more than they should.',live(none,none,'','')).
 reason_live_asked(english,'Clearly indisposed to grant their request.',live(none,none,'','')).
 reason_live_asked(english,'He is one hell of a jumper.',live(none,none,'','')).
 reason_live_asked(english,'She quit her job cold turkey.',live(none,none,'','')).
@@ -6075,6 +6070,11 @@ reason_live_asked(english,'She wanted to quit her job but her mother told her no
 reason_live_asked(english,'His ancestors were not just British, they were Anglo-Saxons.',live(rewrite,logic,'His ancestors were not just British and they were Anglo-Saxons.','His ancestors were not just britishes. Anglo-saxon holds for they in the past.')).
 reason_live_asked(english,'They had to leave the wounded where they fell.',live(grammar,logic,'They had to leave the wounded where they fell.','They had to leave the wounded where they fell.')).
 reason_live_asked(english,'Show me where the business was today.',live(grammar,logic,'Show me where the business was today.','Show me where the business was a today.')).
+reason_live_asked(english,'They eat more than they should.',live(grammar,none,'They eat more than they should.','')).
+reason_live_asked(english,'A prolix lecturer telling you more than you want to know.',live(grammar,logic,'A prolix lecturer telling you more than you want to know.','Lecturer holds for a(prolix(lecturer)). Prolix holds for a(prolix(lecturer)). Tell holds for a(prolix(lecturer)) and you more than that(want(you, to(know(you)))).')).
+reason_live_asked(english,'He had drunk more than he could carry.',live(grammar,logic,'He had drunk more than he could carry.','He had drunk more than he could carry.')).
+reason_live_asked(english,'The winning goal came with less than a minute left to play.',live(grammar,logic,'The winning goal came with less than a minute left to play.','The winning goal came with less than a minute left to Play.')).
+reason_live_asked(english,'The course was less than a mile.',live(grammar,none,'The course was less than a mile.','')).
 reason_live_refused(english,'Believed the profession of a peregrine typist would have a happy future.',and([clause(believe,past,pos,qp(some,person),pron(3,sg,n)),clause(have,conditional,pos,of(np(typist,sg,indef,[peregrine]),np(profession,sg,def,[])),np(future,sg,indef,[happy]))]),'what someone believed (the profession would have a happy future) is read as a fact of its own').
 reason_live_refused(english,'More than adequate as a secretary.',text([phrase(adj([ap(adequate,pp(as,np(secretary,sg,indef,[])))])),phrase(adj([ap(adv(more,adequate),pp(than,qp(that,thing)))]))]),'more than adequate is one comparative; it is split into adequate and more adequate than that').
 reason_live_refused(english,'Some art forms schematise designs into geometrical patterns.',clause(design,present,pos,rel(np(art,sg,some,[]),clause(schematise,present,pos,np(form,pl,indef,[]),gap)),none,[pp(into,np(pattern,pl,indef,[geometrical]))]),'art forms is a compound subject and schematise is the verb with designs as object; the IR makes design the verb and schematise a relative clause').

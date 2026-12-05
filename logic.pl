@@ -2742,6 +2742,10 @@ lg_entity(half(NP), ent(const(half(C)), [], const), Ms) :- !,
 lg_entity(more_than(NP), ent(const(more_than(C)), [], const), Ms) :- !,
     lg_entity(NP, ent(T, Conds, Q), Ms),
     ( Q == const, T = const(C), Conds == [] -> true ; lg_no(determiner(more_than)) ).
+%% And `less than' (since 1.193.0): less_than(T).
+lg_entity(less_than(NP), ent(const(less_than(C)), [], const), Ms) :- !,
+    lg_entity(NP, ent(T, Conds, Q), Ms),
+    ( Q == const, T = const(C), Conds == [] -> true ; lg_no(determiner(less_than)) ).
 %% A PART OF A NOUN PHRASE (since 1.145.0) is the constant Q_of(T) round
 %% its term (lg_part_fun/2), the noun phrase's facts its own, as only(T)
 %% is: `One of the boys came.' says past(come(one_of(the(pl(boy))))); a
@@ -2850,8 +2854,12 @@ lg_entity(np_pp(H, X), E, Ms) :- nonvar(X), X = that(C), !,
 %% subject's term (`His boy is taller than he is.' taller(of(boy, he), he)),
 %% a statement the clause's term, that(Atom) (`The car was faster than we
 %% expected.' past(faster(the(car), that(past(expect(we)))))).
+%% An echo of a modal or a denial has no form yet (since 1.193.0): its
+%% subject alone would drop what it says (`He drank more than he could.'
+%% is no drink(he) more than he).
 lg_entity(cl(X), E, Ms) :- nonvar(X), X = echo(C), !,
-    ( C = copula(_, _, S, _) -> true ; C = clause(_, _, _, S, _, _) -> true ; lg_no(shape(cl(X))) ),
+    ( C = copula(T, P, S, _) -> true ; C = clause(_, T, P, S, _, _) -> true ; lg_no(shape(cl(X))) ),
+    ( nonvar(T), T = modal(_) -> lg_no(echo(modal)) ; P == neg -> lg_no(echo(neg)) ; true ),
     lg_entity(S, E, Ms).
 lg_entity(pron(P, N, K), ent(const(C), [], const), []) :- lg_pron_const(pron(P, N, K), C), !.
 lg_entity(pron(_, _, _), _, _) :- !, lg_no(pronoun).
@@ -2878,6 +2886,7 @@ lg_adjname_term(L, T, [A|As], C) :-
 lg_focus_fun(only).
 lg_focus_fun(even).
 lg_focus_fun(more_than).
+lg_focus_fun(less_than).
 lg_focus_fun(half).
 
 %% A NOUN PHRASE AS AN ARGUMENT (an object, an adjunct's, a copula's
@@ -3587,6 +3596,7 @@ lg_det_term(T) :-
     ;   T = such(X) -> ( lg_det_term(X) -> true ; lg_np_shape(X) )
     ;   T = even(X) -> lg_det_term(X)
     ;   T = more_than(X) -> lg_det_term(X)
+    ;   T = less_than(X) -> lg_det_term(X)
     ;   T = half(X) -> lg_det_term(X)
     ;   T = ing(X) -> lg_inf_shape(X)
     ;   T =.. [F, X], lg_part_fun(_, F) -> ( lg_det_term(X) -> true ; memberchk(X, [we, you, they]) )
@@ -3896,6 +3906,7 @@ lg_term_facts(only(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(such(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(even(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(more_than(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
+lg_term_facts(less_than(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(half(X), Fs) :- nonvar(X), !, lg_term_facts(X, Fs).
 lg_term_facts(T, Fs) :- compound(T), T =.. [F, X], lg_part_fun(_, F), !, lg_term_facts(X, Fs).
 lg_term_facts(T, Fs) :- lg_shape_facts(T, const(T), Fs).
@@ -5006,6 +5017,7 @@ lg_const_np(L, Cs, only(T), only(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP)
 lg_const_np(L, Cs, such(T), such(NP)) :- nonvar(T), lg_const_np(L, Cs, T, NP), nonvar(NP), NP = np(_, sg, mass, _), !.
 lg_const_np(L, Cs, even(T), even(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, more_than(T), more_than(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
+lg_const_np(L, Cs, less_than(T), less_than(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, half(T), half(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, T, part(Q, NP)) :- compound(T), T =.. [F, X], lg_part_fun(Q, F), !, lg_const_np(L, Cs, X, NP).
 lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !, lg_inf_parts(Inf, V0, O0, Js0),
