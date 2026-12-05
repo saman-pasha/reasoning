@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -4083,7 +4083,7 @@ never_and_names :-
                %% the IR does not say where the adverb stood: with no subject it
                %% is written after the verb, as `Took the joke well.' wants
                'Highly influenced by his teacher.'-clause(influence, past, pos, pron(3, sg, zero), none, [adv(highly), pp(by, of(pron(3, sg, m), np(teacher, sg, def, [])))])-'Influenced highly by his teacher.',
-               'Linearly polarized radiation.'-clause(polarize, past, pos, pron(3, sg, zero), np(radiation, sg, mass, []), [adv(linearly)])-'Polarized radiation linearly.',
+               'Linearly polarized radiation.'-phrase(np(radiation, sg, mass, [adv(linearly, polarized)]))-same,
                'Took the joke well.'-clause(take, past, pos, pron(3, sg, zero), np(joke, sg, def, []), [adv(well)])-same,
                'Glanced away.'-clause(glance, past, pos, pron(3, sg, zero), none, [adv(away)])-same,
                'Further stated that he would not cooperate with them.'-clause(state, past, pos, pron(3, sg, zero), that(clause(cooperate, conditional, neg, pron(3, sg, m), none, [pp(with, pron(3, pl, _))])), [adv(further)])-same,
@@ -5407,3 +5407,28 @@ than_clauses :-
              ( R \== none, typology_write(english, R, W) -> true ; W = none ),
              atomic_list_concat(['English, written: ', T], Label2),
              check(Label2, W, T) )).
+
+near_and_participles :-
+    section('near as an adverb and a verb, a front as before a noun, a participle after an adverb'),
+    forall(member(T-Want, [
+               'Do not shoot until they come near.'-sub(until, clause(shoot, imperative, neg, pron(2, sg, _), none), clause(come, present, pos, pron(3, pl, _), none, [adv(near)])),
+               'The ship sailed near.'-clause(sail, past, pos, np(ship, sg, def, []), none, [adv(near)]),
+               'They neared the town.'-clause(near, past, pos, pron(3, pl, _), np(town, sg, def, [])),
+               'A heavily constructed car.'-phrase(np(car, sg, indef, [adv(heavily, constructed)])),
+               'Glacially deposited material.'-phrase(np(material, sg, mass, [adv(glacially, deposited)])) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )),
+    ( once(typology_read(english, 'As the wedding day drew near.', R2)) -> true ; R2 = none ),
+    ( once(typology_read(english, 'As the day drew near she grew nervous.', R4)) -> true ; R4 = none ),
+    ( R4 = sub(as, clause(grow, past, pos, pron(3, sg, f), sc(adj([nervous]))), clause(draw, past, pos, np(day, sg, def, []), none, [adv(near)])) -> V4 = yes ; V4 = R4 ),
+    check('English, the first reading: As the day drew near she grew nervous.', V4, yes),
+    ( R4 \== none, typology_write(english, R4, W4) -> true ; W4 = none ),
+    check('written with the main clause first', W4, 'She grew nervous as the day drew near.'),
+    check('a front as before a noun is no front: As the wedding day drew near.', R2, none),
+    ( typology_write(english, sub(as, none, clause(draw, past, pos, np(day, sg, def, [n(wedding)]), none, [adv(near)])), W3) -> true ; W3 = none ),
+    check('a subordinate clause alone, written', W3, 'As the wedding day drew near.').

@@ -658,7 +658,9 @@
 %%                                     any of Kind only (since 1.131.0:
 %%                                     `only a crumb'), even or more_than
 %%                                     (since 1.148.0: `even atheists',
-%%                                     `more than an echo'), or before a
+%%                                     `more than an echo') or less_than
+%%                                     (since 1.193.0: `less than a
+%%                                     mile'), or before a
 %%                                     subject of all or every of Kind
 %%                                     not (since 1.173.0: `not all
 %%                                     organisms', `not everyone')
@@ -4233,7 +4235,7 @@ ty_padj_rows(L, As, G) :-
 
 ty_padj_used(Ws, T) :-
     compound(T),
-    (   T = np(_, _, _, As), is_list(As), member(A, As), atom(A), memberchk(A, Ws) -> true
+    (   T = np(_, _, _, As), is_list(As), member(A, As), ty_padj_mod(A, A1), memberchk(A1, Ws) -> true
     ;   T =.. [_|Args], member(X, Args), ty_padj_used(Ws, X) -> true
     ).
 
@@ -4241,9 +4243,15 @@ ty_ir_padj(L, T, As) :- findall(A, ty_ir_padj_one(L, T, A), As0), sort(As0, As),
 
 ty_ir_padj_one(L, T, A) :-
     compound(T),
-    (   T = np(_, _, _, As), is_list(As), member(A, As), atom(A), typology_part_adjective(L, A)
+    (   T = np(_, _, _, As), is_list(As), member(A0, As), ty_padj_mod(A0, A), typology_part_adjective(L, A)
     ;   T =.. [_|Args], member(X, Args), ty_ir_padj_one(L, X, A)
     ).
+
+%% A noun phrase's modifier that is the chance's adjective: the adjective
+%% itself, or since 1.194.0 graded by an adverb (`A heavily constructed
+%% car.' np(car, sg, indef, [adv(heavily, constructed)])).
+ty_padj_mod(A, A) :- atom(A), !.
+ty_padj_mod(adv(_, A), A) :- atom(A).
 
 %% A clause's verb in an IR, at any depth.
 ty_ir_verb(T, V) :-
@@ -8377,7 +8385,18 @@ ty_clause_part(j, L, clause(V, _, _, _, O, Js), _) --> { b_setval('$ty_jv', V/O)
 ty_clause_part(jf(F), L, _, _) -->
     ty_front_item(L, F),
     { ty_comma_mark(L, M) },
-    ( [M] ; [] ).
+    ( [M] ; ty_here(S), { \+ ty_front_noun_next(L, F, S) } ).
+
+%% With no comma, a phrase of `as' with an article takes no subject that
+%% begins with a singular noun right after the phrase's noun (since
+%% 1.194.0): `As the wedding day drew near.' is no `as the wedding' and a
+%% subject `day' (`as' before a clause is the subordinator); after another
+%% adposition the noun is a subject (`In a static system oil cannot be
+%% replaced by water on a surface.').
+ty_front_noun_next(L, pp(as, NP), [W|_]) :-
+    nonvar(NP), NP = np(_, Num, D, _),
+    ( memberchk(D, [def, this, that, these, those]) -> true ; D == indef, Num == sg ),
+    atom(W), once(ty_noun(L, _, _, _, W, _)).
 ty_clause_part(jl(F), L, clause(V, _, _, _, O, Js), _) -->
     { nb_current('$ty_vadv', v(J0, A)), J0 == Js }, !,
     { b_setval('$ty_vadv', none), b_setval('$ty_jv', V/O) },

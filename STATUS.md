@@ -44,6 +44,7 @@ holds its first 2 000 to a floor.
 | 1.191.0 | 14 113 | 88.2 % | 14 062 (11 466) | 14 002 (87.5 %) |
 | 1.192.0 | 14 125 | 88.3 % | 14 074 (11 476) | 14 013 (87.6 %) |
 | 1.193.0 | 14 128 | 88.3 % | 14 077 (11 479) | 14 015 (87.6 %) |
+| 1.194.0 | 14 134 | 88.3 % | 14 083 (11 484) | 14 021 (87.6 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -420,16 +421,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1065,6 +1066,91 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.194.0: `near` as an adverb and a verb, a front `as` before a noun, a
+participle after an adverb, and 55 lines answered in the session** (the
+owner, 2026-12-05: "Next").
+
+1. `near` is an adverb of English (`The ship sailed near.` [adv(near)],
+   `Don't shoot until they come near.`) and a verb (`They neared the
+   town.` past(near(they, the(town)))): WordNet's chance read `neared`
+   as a verb before, and with `near` in a table as an adverb the chance
+   no longer reads it, so the verb has its row too.
+2. A front `as` before an article's noun phrase is no front item when a
+   noun comes next and no comma (ty_front_noun_next/3): with `near` an
+   adverb, `As the wedding day drew near.` was `as the wedding` before a
+   clause of the bare noun `day`. A noun phrase of `as` with no article
+   (`As children they lived in Paris.`) stays a front item.
+3. A participle after an adverb before a noun has the participle
+   adjective's chance (ty_padj_mod/2): `A heavily constructed car.`
+   np(car, sg, indef, [adv(heavily, constructed)]), `Glacially deposited
+   material.`, `A smartly managed business.`; and two lines the grammar
+   read as a clause with no subject are noun phrases now (`Linearly
+   polarized radiation.`, `Volcanically created landscape.`). One line it
+   reads wrong: `The much imitated arch and column compositions known as
+   the Palladian motif.` is two noun phrases joined, `much imitated arch`
+   and `column compositions known as ...`.
+4. 55 LINES ANSWERED IN THE SESSION, as in 1.191.0: the coding assistant
+   wrote the rows, the IR or the rewrite of each, and live mode took
+   each through all of its checks by the stub; 21 of the first set (19
+   with a Cocolog: `As the wedding day drew near.` sub(as, none, ...),
+   `The evidence that smoking causes lung cancer is very compelling.`, `A
+   Druze is permitted to conform outwardly to the faith of the unbelievers
+   among whom he lives.`, `For all his bluster he is in essence a shy
+   person.`, `He came dangerously close to falling off the ledge.` by a
+   rewrite) and 34 of the second, all with a Cocolog (`Pelagic whaling.`
+   with a row of `whaling`, `Spoon the sauce over the roast.` with a row
+   of the verb `spoon`, `Paralysis is one of the sequelae of
+   poliomyelitis.`). **No reader of meaning has checked these IRs**; 11
+   of the tries were IRs the reader of 1.190.0 had refused, and none of
+   the 55 is answered so. Some keep the sentence's words and shift its
+   meaning a little (`Even before noon there was a considerable
+   patronage.` written `before even noon`; `The costs of reducing hardness
+   depend on the relative amounts of calcium and magnesium compounds that
+   are present.` without `that are present`). TWO ROWS WERE TAKEN BACK
+   with their answers: a row is the whole store's, and a row of a common
+   word changes the reading of lines it was not written for. A row of
+   `no` as a noun (for `His no was loud and clear.`) read `She is no
+   more.` as `She is more no.` and took the denial out of `If the effort
+   brings no compensating gain it is a waste.`; a row of `go` as a noun
+   (for `It's my go.`) read `Raring to go.` with `to` an adposition. The
+   recount found both; without them those lines are as at 1.193.0.
+5. test/typology.pl's `reproduced` was red at 1.193.0: typology.pl's
+   comment of ty_predeterminer's `less_than` was not in its copy in
+   templates/template.pl, which typology_import(template) writes from it.
+   The comment is mended, and never_and_names holds `Linearly polarized
+   radiation.` to the noun phrase it is now.
+
+COST: each language's bench is 1.193.0's, inference for inference
+(test/typology.pl's near_and_participles and test/logic.pl's
+near_at_level2 are the checks).
+
+Counts. The grammar alone: the first set 7 269 into the IR and 7 207 into
+Cocolog (1.193.0: 7 267 and 7 205), the second 14 134 and 14 021 (14 128
+and 14 015); 0 lost on either, line by line, and 2 other lines read
+otherwise (above). The answers recounted (tools/logic/live.pl recount):
+61 changed, the 55 of the session and 6 lines of the second set the
+grammar reads now: 4 by its new rules (`A heavily constructed car.`,
+`Don't shoot until they come near.`) and 2 with a row the session gave
+(`He took up the slack.` and `A gradual slack in output.` with the noun
+`slack` of `Take up the slack.`). Of the 2 883 lines, 2 020
+have an IR (1.193.0: 1 959) and 1 847 a Cocolog (1 789); 863 have none;
+435 rows are kept (416). With the answers, **the first set 7 898 of
+8 000 into the IR (98.7 %) and 7 824 into Cocolog (97.8 %)** (1.193.0:
+7 877 and 7 806), the second 15 239 and 15 140 (15 199 and 15 100);
+together 23 137 of the 24 000 (96.4 %) and 22 964 (95.7 %).
+
+Not done: 102 lines of the first set with no IR, 761 of the second; a
+copula with a time phrase after it (`He was on guard that night.`, `The
+team was off form last night.`: 12 lines), which the grammar reads wrong
+where it reads it (`He was happy last night.` is a copula of a noun
+phrase `happy last night`) and the IR has no shape for; a time phrase
+after a verb of no object (`He will come next week.` reads `next week` as
+the object); `off` and `past` before a noun phrase after a verb that has
+`off` as a particle (`The bump threw him off the bicycle.`); an adverb the
+tables do not have as one, which no IR of the session can give (`Their
+competitors went under.`, `He sat bolt upright.`: the writer writes no
+adverb of no row); and the 1.193.0 list.
 
 **1.193.0: `more` and `less` before `than` and a clause, `less than` before
 a noun phrase** (the owner, 2026-12-05: "Next"). Some 30 lines of the two
@@ -1779,6 +1865,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.191.0 | 7 260 | 7 238 (6 199) | 7 200 (90.0 %) |
 | 1.192.0 | 7 266 | 7 244 (6 203) | 7 205 (90.1 %) |
 | 1.193.0 | 7 267 | 7 245 (6 204) | 7 205 (90.1 %) |
+| 1.194.0 | 7 269 | 7 247 (6 207) | 7 207 (90.1 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -1895,6 +1982,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.191.0 | 7 200 | 90.0 % | no change to the grammar or to level 2, and 0 lost on either set: the answers move (THE SENTENCES THE LIBRARY DOES NOT READ, 1.191.0), 156 of the 284 lines of the first set with no IR answered in the session and held to live mode's checks, 142 of them with a Cocolog; with the answers 7 872 of the 8 000 have an IR and 7 800 a Cocolog |
 | 1.192.0 | 7 205 | 90.1 % | `where` and `till` before a clause (`Leave off where you started.` where(imperative(leave_off(you)), past(start(you)))): 6 new IRs, 5 with Cocolog (`Where there's a will there's a way.` none: an existence on each side), 0 lost; on the second set 12 new IRs, 11 with Cocolog, 0 lost |
 | 1.193.0 | 7 205 | 90.1 % | `more` and `less` before `than` and a clause (`He had drunk more than he could carry.` pluperfect(than(more(drink(he)), that(could(carry(he)))))), `less than` before a noun phrase, `one hundred` an article: 1 new IR (`They eat more than they should.`), no new Cocolog (an echo of a modal has no form at level 2)
+| 1.194.0 | 7 207 | 90.1 % | `near` an adverb and a verb (`The ship sailed near.`, `They neared the town.`), a front `as` before a noun, a participle after an adverb (`Glacially deposited material.` np(material, sg, mass, [adv(glacially, deposited)])): 2 new IRs, both with Cocolog, 0 lost, 1 line read better (`Linearly polarized radiation.` a noun phrase); on the second set 6 new IRs, all 6 with Cocolog, 0 lost, 1 read better |
 
 ## What "parked" means
 

@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2, marks_at_level2, refused_at_level2, where_at_level2, than_clause_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2, marks_at_level2, refused_at_level2, where_at_level2, than_clause_at_level2, near_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -2762,3 +2762,21 @@ than_clause_at_level2 :-
              check(Label, E, S) )),
     ( logic_translate(english, cocolog, 'He drank more than he could.', C2) -> true ; C2 = none ),
     check('no form yet: an echo of a modal', C2, none).
+
+near_at_level2 :-
+    section('near as an adverb and a verb, a participle after an adverb, at level 2'),
+    typology_load(english),
+    forall(member(S-Want, [
+               'The ship sailed near.'-'past(near(sail(the(ship)))).\n',
+               'They neared the town.'-'past(near(they, the(town))).\n',
+               'A heavily constructed car.'-'car(a(heavily(constructed(car)))).\nheavily(constructed(a(heavily(constructed(car))))).\n' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             atomic_list_concat(['and back: ', S], Label),
+             check(Label, E, S) )),
+    S2 = 'As the day drew near she grew nervous.',
+    ( logic_translate(english, cocolog, S2, C2) -> true ; C2 = none ),
+    check(S2, C2, 'is_as(past(grow(she, nervous(she))), past(near(draw(the(day))))).\n'),
+    ( C2 \== none, logic_translate(cocolog, english, C2, E2) -> true ; E2 = none ),
+    check('and back, the main clause first', E2, 'She grew nervous as the day drew near.').

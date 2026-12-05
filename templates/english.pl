@@ -1365,6 +1365,13 @@ ty_adverb(english, up, up).
 ty_adverb(english, down, down).
 ty_adverb(english, out, out).
 ty_adverb(english, off, off).
+%% `near' as an adverb (since 1.194.0: `The wedding day drew near.', `Don't
+%% shoot until they come near.'), as `up' is: before a noun phrase it stays
+%% the adposition. A table has `near' now, so the verb, which the WordNet
+%% chance read, is a row too (`As the jumper neared the ground he lost
+%% control.').
+ty_adverb(english, near, near).
+ty_verb_in(english, near, near, regular).
 ty_adverb(english, always, always).
 ty_adverb(english, often, often).
 ty_adverb(english, ever, ever).
