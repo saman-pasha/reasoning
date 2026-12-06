@@ -567,7 +567,18 @@ ty_conjunct_marks(xx).
 %%                                     after_grade's `though' grades the
 %%                                     copula's adjective after a comma
 %%                                     too, `It might be unpleasant,
-%%                                     though.')
+%%                                     though.'); since 1.202.0
+%%                                     grade_adverb: an adverb of two
+%%                                     words, read as one word where it
+%%                                     grades the adjective after it,
+%%                                     `more than likely', `far from
+%%                                     clean', `anything but kind', a
+%%                                     list, and rank: the
+%%                                     adjectives of lexicon/Base.txt in
+%%                                     their rank order, the most frequent
+%%                                     first, which such a run asks of a
+%%                                     word a noun's row has too, `far
+%%                                     from clean' but `far from home')
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, ...]).
 
@@ -594,7 +605,11 @@ ty_conjunct_marks(xx).
 %%                                     a quantity, `a handful of'; since
 %%                                     1.172.0 pro_form: a word that
 %%                                     stands for a noun said before it,
-%%                                     an article's word too, `a new one')
+%%                                     an article's word too, `a new one';
+%%                                     since 1.202.0 rank: the nouns of
+%%                                     lexicon/Base.txt in their rank
+%%                                     order, the most frequent first,
+%%                                     which a grading run asks)
 %% ty_noun_list(xx, Kind, Base).
 %%   e.g. ty_noun_list(english, ves_compound, [shelf, knife, wife, wolf, loaf, thief, sheaf]).
 

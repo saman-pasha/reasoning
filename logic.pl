@@ -2554,6 +2554,16 @@ lg_ap_atoms([ap(A, X)|Xs], T, [pred(A, [fun(K, [F])])|As], Os) :-
     lg_marks_out(on, lg_that_fun(C3, F), Rels),
     lg_ap_atoms(Xs, T, As, Os1),
     append(Rels, Os1, Os).
+%% A GRADED ADJECTIVE OF A QUESTION AFTER IT (since 1.202.0): the grade
+%% round the adjective said of the question's term (`It was more than
+%% dubitable whether the friend was influential.'
+%% past(more_than(dubitable(whether(past(influential(the(friend)))))))).
+lg_ap_atoms([ap(adv(M, A), X)|Xs], T, [modified(adv(M), pred(A, [fun(K, [F])]))|As], Os) :-
+    T == const(it), atom(M), atom(A), nonvar(X), X = q(C2), lg_grade_adverb(M), !,
+    ( lg_q_wh(C2, K0, C3) -> K = K0 ; K = whether, C3 = C2 ),
+    lg_marks_out(on, lg_that_fun(C3, F), Rels),
+    lg_ap_atoms(Xs, T, As, Os1),
+    append(Rels, Os1, Os).
 %% AN ADJECTIVE OF A CLAUSE (since 1.163.0), of any other subject: a
 %% predicate of two, the adjective's, of the subject and the clause's term
 %% (`Glad that they succeeded.' glad(someone, that(past(succeed(they))))).
@@ -4914,6 +4924,11 @@ lg_ir_adjunct(copula(T, P, S, adj([A])), adv(M), copula(T, P, S, adj([adv(M, A)]
 %% is `X is so dirty that ...'.
 lg_ir_adjunct(copula(T, P, S, adj([ap(A, that(C))])), adv(M), copula(T, P, S, adj([ap(adv(M, A), that(C))]))) :-
     atom(A), ( lg_grade_adverb(M) -> true ; catch(ty_adjective_list(english, result, Gs), _, fail), memberchk(M, Gs) ).
+%% Round an adjective and its question after it (since 1.202.0):
+%% more_than(dubitable(whether(...))) is `It is more than dubitable whether
+%% ...'.
+lg_ir_adjunct(copula(T, P, S, adj([ap(A, q(C))])), adv(M), copula(T, P, S, adj([ap(adv(M, A), q(C))]))) :-
+    atom(A), lg_grade_adverb(M).
 %% An adverb whose word is an adjective's (since 1.157.0) stands before the
 %% copula's adjectives: pretty(good(he)) is `He is pretty good.' A word of
 %% the grammar's (ty_closed/2: just, only, still) round a word that is a
@@ -5381,6 +5396,10 @@ lg_pw_adverb(M) :- catch(typology_phrase_word(english, adverb, M), _, fail).
 lg_cmp_denial(G) :- catch(ty_adjective_of(english, comparative_denial, G), _, fail).
 
 lg_grade_adverb(M) :- atom(M), lg_cmp_denial(M), !.
+%% A grading run (since 1.202.0: the template's ty_adjective_list(L,
+%% grade_adverb, List), `more than', `far from') grades as an adverb does:
+%% more_than(dubitable(it)).
+lg_grade_adverb(M) :- atom(M), catch(( ty_adjective_list(english, grade_adverb, Gs), memberchk(M, Gs) ), _, fail), !.
 lg_grade_adverb(M) :-
     atom(M),
     catch(typology_meaning(english, adverb, M), _, fail),

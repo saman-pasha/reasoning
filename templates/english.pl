@@ -1162,9 +1162,20 @@ ty_adjective_list(english, adverb, every_adverb).
 ty_adjective_list(english, phrase_adverb, phrase_adverb).
 %% Phrase adverbs WordNet has none of (since 1.160.0: `He hardly ever goes
 %% fishing.'), a list; since 1.163.0 `out there' and `over there' (`When
-%% the tide came in I was a maroon out there.').
-ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever]).
+%% the tide came in I was a maroon out there.'); since 1.202.0 `straight
+%% out' (`Told me straight out.') and `wrong side out' (`Socks worn wrong
+%% side out.').
+ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out]).
 ty_adjective_list(english, phrase_adjective, phrase_adjective).
+%% Adverbs of two words that grade the adjective after them (since 1.202.0:
+%% `It was more than dubitable.', `The room was far from clean.', `Hot
+%% summer pavements are anything but kind to the feet.'), a list.
+ty_adjective_list(english, grade_adverb, [more_than, less_than, far_from, anything_but]).
+%% SemCor's adjectives and nouns in their rank order (since 1.202.0: a
+%% grading run grades a word a noun's row has too where it ranks higher as
+%% an adjective, `far from clean').
+ty_adjective_list(english, rank, known_adj).
+ty_noun_list(english, rank, known_noun).
 %% Since 1.163.0 `one and the same' (`The themes of his stories are one
 %% and the same.').
 ty_adjective_list(english, phrase_adjective, [one_and_the_same]).

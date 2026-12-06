@@ -224,7 +224,18 @@
 %%                                     after_grade's `though' grades the
 %%                                     copula's adjective after a comma
 %%                                     too, `It might be unpleasant,
-%%                                     though.')
+%%                                     though.'); since 1.202.0
+%%                                     grade_adverb: an adverb of two
+%%                                     words, read as one word where it
+%%                                     grades the adjective after it,
+%%                                     `more than likely', `far from
+%%                                     clean', `anything but kind', a
+%%                                     list, and rank: the
+%%                                     adjectives of lexicon/Base.txt in
+%%                                     their rank order, the most frequent
+%%                                     first, which such a run asks of a
+%%                                     word a noun's row has too, `far
+%%                                     from clean' but `far from home')
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -248,7 +259,11 @@
 %%                                     a quantity, `a handful of'; since
 %%                                     1.172.0 pro_form: a word that
 %%                                     stands for a noun said before it,
-%%                                     an article's word too, `a new one')
+%%                                     an article's word too, `a new one';
+%%                                     since 1.202.0 rank: the nouns of
+%%                                     lexicon/Base.txt in their rank
+%%                                     order, the most frequent first,
+%%                                     which a grading run asks)
 %%     ty_purpose_mark(L, Words)       the words that may stand before an
 %%                                     infinitive of purpose (since 1.96.0:
 %%                                     English `in order'; since 1.97.0
@@ -2652,6 +2667,18 @@ ty_read_one(L, Text, IR, Topics) :-
     ty_marks_fit(L, Mood, Open, Close),
     ty_surface_lower(Written, Lowered0),
     (   '$ty_hyph_made'(L), sub_atom(Text, _, 1, _, '-') -> ty_hyph_each(Lowered0, L, Lowered) ; Lowered = Lowered0 ),
+    (   '$ty_gradey'(L, Y), memberchk(Y, Lowered),
+        once(ty_grade_join(L, Lowered, Written, LoweredG, WrittenG, M, J))
+    ->  (   ty_pw_rows(L, [adverb-M-J], ty_read_one_words(L, Text, Mood, WrittenG, LoweredG, Topics, IR)),
+            ty_pw_used([adverb-M-J], IR)
+        *-> true
+        ;   ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR)
+        )
+    ;   ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR)
+    ).
+
+%% The words of a sentence read, each chance in its turn.
+ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR) :-
     ( ty_recip_in(L, Lowered) -> Rc = yes ; Rc = no ),
     (   ty_redup_chance(L, Written, Lowered, Written0, Lowered0b, Js0),
         ty_pw_rows(L, Js0, ty_read_words(L, Text, Written0, Lowered0b, Topics, Mood, IR1)),
@@ -3845,6 +3872,53 @@ ty_redup_way(and, A, L, Written, Lowered, Written1, Lowered1, Js) :-
     ty_pw_chance(L, Written, Lowered, Written1, Lowered1, Js),
     once(( member(_-Mj-_, Js), atomic_list_concat([X, A, X], '_', Mj) )).
 
+%% A GRADING RUN (since 1.202.0): a run of the template's
+%% ty_adjective_list(L, grade_adverb, List) row before an adjective's word
+%% (ty_grade_adj/3) is one adverb that grades it, for every chance of the
+%% read (ty_read_one/4), the words read as written where it reads nothing:
+%% `It was more than dubitable.' read none, and `The room was far from
+%% clean.' ap(far, pp(from, np(clean, sg, mass, []))), where the words are
+%% adj([adv(far_from, clean)]); `It was more than dubitable whether the
+%% friend was as influential as she thought.' An adposition's word is no
+%% phrase word's last (ty_pw_words_ok/2), so `more than an echo' and `far
+%% from home' read as they did ('$ty_gradey'/2, the runs' last words,
+%% asked first).
+ty_grade_join(L, Lo, Wr, Lo1, Wr1, M, J) :-
+    append(F, [X, Y, A0|R], Lo), '$ty_gradew'(L, Y, X, M), atom(A0),
+    ( atom_concat(A, ',', A0) -> true ; A = A0 ),
+    ty_word_class(L, adjective, A), ty_grade_adj(L, Y, A), !,
+    length(F, N), length(FW, N), append(FW, [VX, VY|RW], Wr),
+    atomic_list_concat([X, Y], ' ', J), atomic_list_concat([VX, VY], ' ', JW),
+    append(F, [J, A0|R], Lo1), append(FW, [JW|RW], Wr1).
+
+%% The adjective a grading run grades: after a run whose last word is no
+%% adposition's, any (`anything but kind'); else a word no noun's row has,
+%% or one the template's rank lists (ty_adjective_list(L, rank, Base) and
+%% ty_noun_list(L, rank, Base), English: SemCor's lexicon/known_adj.txt and
+%% known_noun.txt) rank higher as an adjective than as a noun: `far from
+%% clean', `far from tidy', but `far from home' (a noun of rank 77, an
+%% adjective of 609) an adposition phrase.
+ty_grade_adj(L, Y, _) :- \+ ty_adposition(L, _, [Y]), !.
+ty_grade_adj(L, _, A) :- \+ ty_word_class(L, noun, A), !.
+ty_grade_adj(L, _, A) :-
+    ty_adjective_list(L, rank, AB), ty_noun_list(L, rank, NB), !,
+    ty_lex_rank(AB, A, RA), ty_lex_rank(NB, A, RN), RA @< RN.
+
+%% A word's rank in lexicon/Base.txt, its line (none: inf), the file read
+%% once, at its first ask.
+ty_lex_rank(Base, W, R) :-
+    (   '$ty_lexr_read'(Base) -> true ; ty_local(ty_lex_rank_add(Base)) ),
+    ( '$ty_lexr'(Base, W, R0) -> R = R0 ; R = inf ).
+
+ty_lex_rank_add(Base) :-
+    assertz('$ty_lexr_read'(Base)),
+    (   ty_lexicon_file(Base, File)
+    ->  read_file_to_codes(File, Codes), atom_codes(Text, Codes),
+        atomic_list_concat(Lines, '\n', Text),
+        forall(( nth1(I, Lines, W), W \== '' ), ( '$ty_lexr'(Base, W, _) -> true ; assertz('$ty_lexr'(Base, W, I)) ))
+    ;   true
+    ).
+
 %% A run's last word may carry the comma after it (since 1.153.0: `Of
 %% course, she arrived late.'): the run is its words, the joined word
 %% keeps the comma, and the row is the words alone.
@@ -3913,9 +3987,12 @@ ty_pw_atom(T, M) :- compound(T), T =.. [_|As], member(A, As), ty_pw_atom(A, M).
 %% Kind adverb or adjective (WordNet's in_vain, bona_fide), where no row
 %% of the kind has it.
 typology_phrase_word(L, K, M) :-
-    atom(M), member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]),
-    ty_adjective_list(L, Kind, B), ty_lex_base_read(B), '$ty_lexw'(B, M),
-    atomic_list_concat(Run, '_', M), ty_pw_words_ok(Run, []),
+    atom(M),
+    (   member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]),
+        ty_adjective_list(L, Kind, B), ty_lex_base_read(B), '$ty_lexw'(B, M),
+        atomic_list_concat(Run, '_', M), ty_pw_words_ok(Run, [])
+    ;   K = adverb, ty_adjective_list(L, grade_adverb, Gs), memberchk(M, Gs)
+    ),
     \+ typology_meaning(L, K, M).
 
 %% THE PARTICIPLE'S CHANCE (since 1.154.0), the nineteenth: where the
@@ -14104,6 +14181,11 @@ ty_feats_make(L) :-
              atomic_list_concat([PX, PY], '_', PM), once(ty_adverb(L, _, PX)), once(ty_adverb(L, _, PY)) ),
            assertz('$ty_pw2'(PM, L))),
     ( ty_and(L, [RA]) -> assertz('$ty_redupw'(L, RA, and)) ; true ),
+    retractall('$ty_gradew'(L, _, _, _)), retractall('$ty_gradey'(L, _)),
+    forall(( ty_adjective_list(L, grade_adverb, GB), is_list(GB), member(GM, GB),
+             atomic_list_concat([GX, GY], '_', GM) ),
+           ( assertz('$ty_gradew'(L, GY, GX, GM)),
+             ( '$ty_gradey'(L, GY) -> true ; assertz('$ty_gradey'(L, GY)) ) )),
     forall(( '$ty_pw2'(PM2, L), atomic_list_concat([_, PY2], '_', PM2), \+ '$ty_redupw'(L, PY2, _) ),
            assertz('$ty_redupw'(L, PY2, pw2))),
     retractall('$ty_intj'(L, _, _, _)),
@@ -14255,6 +14337,10 @@ ty_feats_links(L) :-
 :- dynamic('$ty_nonn'/2).
 :- dynamic('$ty_pw2'/2).
 :- dynamic('$ty_redupw'/3).
+:- dynamic('$ty_gradew'/4).
+:- dynamic('$ty_gradey'/2).
+:- dynamic('$ty_lexr'/3).
+:- dynamic('$ty_lexr_read'/1).
 :- dynamic('$ty_intj'/4).
 :- dynamic('$ty_crow'/6).
 :- dynamic('$ty_cword'/3).
