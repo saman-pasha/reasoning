@@ -663,6 +663,7 @@ ty_adverb_inside(xx).
 %%                                     the ball'); Object says what it
 %%                                     takes: object, none or any
 %% ty_phrasal(xx, Meaning, Verb, Particle, Object).
+%%   e.g. ty_phrasal(english, lock_up, lock, up, any).
 
 %%     ty_tense_form(L, Tense, Number, Polarity, Pattern)
 %%                                     a verb in Tense with no row of its

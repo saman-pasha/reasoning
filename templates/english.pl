@@ -1144,6 +1144,10 @@ ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color
 %% adverb's word too (since reasoning 1.200.0: `drove me mad', and `drive me
 %% home' keeps `home' an adverb).
 ty_verb_list(english, complement_adjective, [drive, eat, have]).
+%% A verb and a particle that takes no object too (since reasoning 1.207.0:
+%% WordNet's lock_up has an object; `He has to turn out the lights and lock
+%% up.'), over the import's row of the word.
+ty_phrasal(english, lock_up, lock, up, any).
 %% The adjectives an infinitive may follow, its subject the adjective's own
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
 %% adjectives no frames; `raring' since 1.196.0 (`Raring to go.'); `out' and
@@ -1281,6 +1285,10 @@ ty_noun_list(english, time, [day, week, year, month, night, morning, evening, af
 %% noun's row has after an article (since 1.147.0: `A deep gash.'):
 %% WordNet's every noun.
 ty_noun_list(english, chance, every_noun).
+%% and (since reasoning 1.207.0) WordNet nouns whose word is a verb's that
+%% the list leaves out, read only where nothing else reads (`An
+%% archiepiscopal see.').
+ty_noun_list(english, chance, [see]).
 %% The words before an infinitive of purpose (since 1.96.0: `in order to').
 ty_purpose_mark(english, [in, order]).
 %% and `so as to' (since 1.145.0: `Juggle an account so as to hide a

@@ -8052,7 +8052,11 @@ ty_agent_first(L, S0, clause(_, _, _, _, _, Js)) :-
 %% Reading, a passive with a complement (since 1.100.0, oc(Predicate)) is
 %% tried only where a complement verb's participle is among the words
 %% ('$ty_ocpw'/2: `considered', `deemed'): tried in every passive, its
-%% clause read a third time, the long passives cost a fifth more.
+%% clause read a third time, the long passives cost a fifth more. Not
+%% `had' (since 1.207.0): `have' takes a complement, and its participle,
+%% which every perfect says, made each passive near a perfect read a
+%% third time (`After fishing for an hour he still had not had a bite.'
+%% 4.4 million inferences, past the limit of a line).
 ty_ocp_ahead(L, S0) :-
     (   var(S0) -> true
     ;   member(X, S0), atom(X), '$ty_ocpw'(X, L) -> true
@@ -8981,6 +8985,25 @@ ty_object(L, V, inf(V2, O2, Js2), inf) -->
     { nonvar(V), ty_verb_of(L, infinitive, V) },
     ty_infinitive_words(L, V),
     ty_infinitive(L, V2, O2, Js2).
+%% Two infinitives joined by `and' (since 1.207.0), the second with no
+%% mark: and([inf(V1, O1, Js1), inf(V2, O2, Js2)]) (`He has to turn out the
+%% lights and lock up.'); reading, the last reading of the infinitives, only
+%% where the text holds `and'.
+ty_object(L, V, and([inf(V1, O1, Js1), inf(V2, O2, Js2)]), inf) -->
+    ty_infinitive_ahead(L),
+    ty_and_ahead(L),
+    { nonvar(V), ty_verb_of(L, infinitive, V) },
+    ty_infinitive_words(L, V),
+    ty_infinitive(L, V1, O1, Js1),
+    ty_and_words(L),
+    ty_bare_infinitive(L, V2, O2, Js2).
+%% Reading, a word of `and' among the words ahead (since 1.207.0, asked
+%% after the infinitive's mark: asked first, the scan cost every object
+%% read).
+ty_and_ahead(L, S0, S0) :-
+    (   var(S0) -> true
+    ;   ty_and(L, [AW]), memberchk(AW, S0) -> true
+    ).
 %% A GERUND AS A VERB'S OBJECT (since 1.138.0: `He hated painting the
 %% ceiling.'), of a verb ty_verb_list(L, gerund, Base) names, in the
 %% gerund's chance alone: of any verb, `He wrote a note expressing his
@@ -9064,10 +9087,72 @@ ty_object(L, V, O, How) -->
         ty_ocomp_pred(L, none, Pred),
         { ty_ocomp_fits(L, V, Pred) }
     ;   { O = oc(NP, Pred), How = ocomp },
+        ty_ocomp_no_perfect(L, V),
         ty_role(L, o, NP),
+        ty_ocomp_word_here(L, V),
         ty_ocomp_pred(L, NP, Pred),
         { \+ ty_time_pred(Pred, L), ty_ocomp_fits(L, V, Pred) }
     ).
+
+%% Reading, the complement of a verb whose complement is an adjective alone
+%% begins with an adjective's, an adverb's or a participle's word (since
+%% 1.207.0, a test before the predicate is read: `have' with a complement
+%% cost `Every day he had a new alibi for not getting a job.' 6.6 million
+%% inferences, 4.0 without it).
+%% An object of `have' begins with no participle's word: `have made' is
+%% the perfect (since 1.207.0: `Should have made reservations beforehand.'
+%% read `have' with the object `made reservations' and its complement).
+ty_ocomp_no_perfect(L, V) -->
+    ty_here(S),
+    { V \== have -> true
+    ; var(S) -> true
+    ; S = [W|_], atom(W), \+ once(ty_participle_word(L, _, W)),
+      \+ sub_atom(W, _, 2, 0, ed), \+ sub_atom(W, _, 2, 0, en),
+      ty_have_comp_ahead(L, S)
+    }.
+
+%% Reading, `have' with an object and its complement wants a word of the
+%% complement after the object's first word: an adjective's, an adverb's
+%% or a participle's word with the clause's end, a mark, `to' or an
+%% adposition after it (since 1.207.0, a scan before the object is read:
+%% the readings of the object cost `Every day he had a new alibi for not
+%% getting a job.' 5.6 million inferences, past the limit of a line).
+ty_have_comp_ahead(L, [_|S]) :-
+    ty_have_comp_scan(L, S).
+
+ty_have_comp_scan(L, [W|R]) :-
+    (   atom(W), ty_have_comp_after(L, R), ty_have_comp_word(L, W)
+    ->  true
+    ;   ty_have_comp_scan(L, R)
+    ).
+
+ty_have_comp_word(L, W) :-
+    (   ty_word_class(L, adjective, W) -> true
+    ;   ty_word_class(L, adverb, W) -> true
+    ;   sub_atom(W, _, 2, 0, ed) -> true
+    ;   sub_atom(W, _, 2, 0, en) -> true
+    ;   once(ty_participle_word(L, _, W))
+    ).
+
+ty_have_comp_after(_, []) :- !.
+ty_have_comp_after(L, [N|_]) :-
+    atom(N),
+    (   N == to -> true
+    ;   sub_atom(N, 0, 1, _, C), \+ char_type(C, alpha) -> true
+    ;   ty_word_class(L, adposition, N)
+    ).
+
+ty_ocomp_word_here(L, V) -->
+    ty_here(S),
+    { var(S) -> true
+    ; \+ ( ty_verb_list(L, complement_adjective, Vs), is_list(Vs), memberchk(V, Vs) ) -> true
+    ; S = [W|_], atom(W),
+      (   ty_word_class(L, adjective, W) -> true
+      ;   ty_word_class(L, adverb, W) -> true
+      ;   sub_atom(W, _, 2, 0, ed) -> true
+      ;   sub_atom(W, _, 2, 0, en)
+      )
+    }.
 
 %% A VERB WHOSE COMPLEMENT IS AN ADJECTIVE ALONE (since 1.200.0), of the
 %% template's ty_verb_list(L, complement_adjective, Verbs): its complement
@@ -9076,15 +9161,17 @@ ty_object(L, V, O, How) -->
 %% me home last night.' keeps `home' an adverb and the night a time, and
 %% `Drive the ball far out into the field.' takes no `out' as one). Since
 %% 1.206.0 `have' too (`He had his eyes open.', `She has the door open.'),
-%% whose adjective may be an adverb's or a particle's word, never an
-%% adposition's (`Having one's hackles up.'; a phrasal verb of `have' is
-%% read first: `He had his coat on.' is have_on).
+%% whose adjective may be an adverb's or a particle's word of the
+%% template's predicate list (`Having one's hackles up.'), no other
+%% adverb's (since 1.207.0: `Should have made reservations beforehand.' read
+%% `have' with the reservations beforehand), never an adposition's (a
+%% phrasal verb of `have' is read first: `He had his coat on.' is have_on).
 ty_ocomp_fits(L, V, Pred) :-
     (   ty_verb_list(L, complement_adjective, Vs), is_list(Vs), memberchk(V, Vs)
     ->  nonvar(Pred), Pred = adj(As), is_list(As),
         \+ ( member(A, As), atom(A),
               (   ty_word_class(L, adposition, A) -> true
-              ;   V == have -> fail
+              ;   V == have, ty_adjective_list(L, predicate, Bs), is_list(Bs), memberchk(A, Bs) -> fail
               ;   ty_word_class(L, adverb, A) -> true
               ;   ty_phrasal_particle(L, A) ) )
     ;   true
@@ -9153,6 +9240,17 @@ ty_object(L, V, q(C), q) -->
     ty_q_body(L, V, C, R),
     ty_here(S),
     { R == write -> true ; S == [] -> true ; nonvar(S), S = [','|_] }.
+%% Two questions joined by `and' (since 1.207.0): and([q(C1), q(C2)])
+%% (`It is hard to tell how much of the story is fact and how much of the
+%% story is fiction.').
+ty_object(L, V, and([q(C1), q(C2)]), q) -->
+    { nonvar(V), '$ty_askv'(V, L), ( var(C1) -> R = read ; R = write ) },
+    ty_and_ahead(L),
+    ty_q_body(L, V, C1, R),
+    ty_and_words(L),
+    ty_q_body(L, V, C2, R),
+    ty_here(S),
+    { R == write -> true ; S == [] -> true ; nonvar(S), S = [','|_] }.
 %% A PERSON AND A CLAUSE AS A VERB'S OBJECTS (since 1.196.0):
 %% io(Person, that(Clause)) or io(Person, q(Clause)), after a verb
 %% ty_verb_list(L, person_clause, Base) names ('$ty_pcv'/2), the person a
@@ -9189,6 +9287,10 @@ ty_q_body(L, V, C, R) -->
         ty_q_obj_statement(L, C)
     ;   { R == read -> true ; ty_q_pred_wh(C, _) },
         ty_q_pred_statement(L, C)
+    ;   { R == read -> true ; ty_q_degree(C, _) },
+        ty_q_degree_statement(L, C)
+    ;   { R == read -> true ; ty_q_much(C, _, _) },
+        ty_q_much_statement(L, C)
     ;   { R == read -> true ; ty_q_adj_wh(C, _) },
         ty_q_adj_statement(L, C)
     ;   { ty_question_clause_mark(L, Ws), ( R == read -> ( Ws = [W1|_], ty_subordinator(L, _, [W1|_]) -> '$ty_askonly'(V, L) ; true ) ; ty_q_subject(C, S1), \+ ( nonvar(S1), S1 = wh(_) ), \+ ty_q_obj_wh(C, _) ) },
@@ -9276,6 +9378,61 @@ ty_q_pred_statement(L, C) -->
     { nonvar(S), S \= wh(_) }.
 
 ty_q_pred_wh(C, K) :- nonvar(C), C = copula(_, _, _, W), nonvar(W), W = wh(K), atom(K).
+
+%% A COPULA STATEMENT ASKED OF ITS ADJECTIVE'S DEGREE (since 1.207.0): the
+%% question word `how' and the adjective first, then the copula's parts
+%% with no predicate, q(copula(T, P, S, adj([adv(how, A)]))) (`No idea how
+%% overweening he would be.', `I wonder how tall he is.'); reading, only
+%% where an adjective's word follows the question word.
+ty_q_degree(C, A) :-
+    nonvar(C), C = copula(_, _, _, Pr), nonvar(Pr), Pr = adj([X]), nonvar(X), X = adv(how, A), atom(A).
+
+%% A STATEMENT ASKED OF HOW MUCH OF ITS SUBJECT (since 1.207.0): `how'
+%% and a statement whose subject is a part of `much', the subject
+%% part(wh(how_much), NP) (`It is hard to tell how much of the story is
+%% fact.' q(copula(present, pos, part(wh(how_much), np(story, sg, def,
+%% [])), np(fact, sg, mass, [])))).
+ty_q_much(C, C0, NP) :-
+    nonvar(C), C =.. [F|As], memberchk(F, [clause, copula]),
+    ty_q_much_subj(F, As, S, As0, S0), nonvar(S), S = part(W, NP), nonvar(W), W = wh(how_much),
+    S0 = part(much, NP), C0 =.. [F|As0].
+
+ty_q_much_subj(clause, [V, T, P, S|R], S, [V, T, P, S0|R], S0).
+ty_q_much_subj(copula, [T, P, S|R], S, [T, P, S0|R], S0).
+
+ty_q_much_statement(L, C) -->
+    ty_here(S0),
+    { (   var(C)
+      ->  nonvar(S0), S0 = [HW, much|_], ty_wh_word(L, how, [HW])
+      ;   true
+      ) },
+    ty_wh_words(L, how),
+    (   { var(C) }
+    ->  ty_subord_statement(L, C0),
+        { nonvar(C0), C0 =.. [F|As0], memberchk(F, [clause, copula]),
+          ty_q_much_subj(F, As, S, As0, Sb), nonvar(Sb), Sb = part(much, NP),
+          S = part(wh(how_much), NP), C =.. [F|As] }
+    ;   { ty_q_much(C, C0, _) },
+        ty_subord_statement(L, C0)
+    ).
+
+ty_q_degree_statement(L, C) -->
+    ty_here(S0),
+    { (   var(C)
+      ->  nonvar(S0), S0 = [HW, AW|_], atom(HW), atom(AW), ty_wh_word(L, how, [HW]), ty_word_class(L, adjective, AW),
+          C = copula(_, _, S, adj([adv(how, A)]))
+      ;   ty_q_degree(C, A), C = copula(_, _, S, _)
+      ),
+      ty_order_at(L, copula, O0),
+      ty_copula_neg_order(L, C, O0, O1),
+      ty_verb_final(L, c, O1, O2),
+      ty_copula_split(L, C, O2, O3),
+      once(select(p, O3, Order)) },
+    ty_wh_words(L, how),
+    ty_adjs(L, [A], _),
+    { atom(A) },
+    ty_copula_parts(Order, L, C, _, _),
+    { nonvar(S), S \= wh(_) }.
 
 %% A statement whose question word is its first adjunct (since 1.164.0):
 %% the word first, then the statement (`He wondered why everything bad
@@ -12855,7 +13012,7 @@ ty_vfirst_make(L) :-
     forall(( ty_verb_list(L, complement, _), ty_verb(L, OcV, _, _, _, _), \+ '$ty_ocv'(OcV, L),
              ty_verb_of(L, complement, OcV) ),
            assertz('$ty_ocv'(OcV, L))),
-    forall(( '$ty_ocv'(OcV2, L), ty_participle_word(L, OcV2, OcW), \+ '$ty_ocpw'(OcW, L) ),
+    forall(( '$ty_ocv'(OcV2, L), OcV2 \== have, ty_participle_word(L, OcV2, OcW), \+ '$ty_ocpw'(OcW, L) ),
            assertz('$ty_ocpw'(OcW, L))),
     forall(( ty_verb_list(L, two_objects, _), ty_verb(L, IoV, _, _, _, _), \+ '$ty_iov'(IoV, L),
              ty_verb_of(L, two_objects, IoV) ),

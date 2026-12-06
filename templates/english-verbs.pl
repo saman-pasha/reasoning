@@ -829,7 +829,6 @@ ty_phrasal(english, load_up, load, up, any).
 ty_phrasal(english, lock_away, lock, away, object).
 ty_phrasal(english, lock_in, lock, in, object).
 ty_phrasal(english, lock_out, lock, out, object).
-ty_phrasal(english, lock_up, lock, up, object).
 ty_phrasal(english, lodge_in, lodge, in, object).
 ty_phrasal(english, log_in, log, in, none).
 ty_phrasal(english, log_off, log, off, none).

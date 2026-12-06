@@ -2014,6 +2014,11 @@ reason_live_ir(english,'Among Biblical critics a tralatitious interpretation is 
 reason_live_ir(english,'Stunned scientists found not one but at least three viruses.',clause(find,past,pos,np(scientist,pl,indef,[stunned]),but([not(np(virus,sg,one,[])),np(virus,pl,at_least_three,[])]))).
 reason_live_ir(english,'Counter conditioning lies behind many of the procedures used in behavior therapy.',clause(lie,present,pos,np(conditioning,sg,mass,[counter]),none,[pp(behind,part(many,np(procedure,pl,def,[ap(used,pp(in,np(therapy,sg,mass,[n(behavior)])))])))])).
 reason_live_ir(english,'The setting sun showed the outlined figure of a man standing on the hill.',clause(show,past,pos,np(sun,sg,def,[n(setting)]),of(np(man,sg,indef,[ap(standing,pp(on,np(hill,sg,def,[])))]),np(figure,sg,def,[outlined])))).
+reason_live_ir(english,'No idea how overweening he would be.',phrase(np_pp(np(idea,sg,no,[]),pp(of,q(copula(conditional,pos,pron(3,sg,m),adj([adv(how,overweening)]))))))).
+reason_live_ir(english,'How much of the story is fact and how much fiction is hard to tell.',copula(present,pos,pron(3,sg,n),adj([ap(hard,inf(tell,and([q(copula(present,pos,part(wh(how_much),np(story,sg,def,[])),np(fact,sg,mass,[]))),q(copula(present,pos,part(wh(how_much),np(story,sg,def,[])),np(fiction,sg,mass,[])))])))]))).
+reason_live_ir(english,'Whoever is the closer has to turn out the lights and lock up.',clause(have,present,pos,rel(qp(any,person),copula(present,pos,gap,np(closer,sg,def,[]))),and([inf(turn_out,np(light,pl,def,[])),inf(lock_up,none)]))).
+reason_live_ir(english,'Let it be no detraction from his merits to say he is plainspoken.',copula(present,pos,inf(say,that(copula(present,pos,pron(3,sg,m),adj([plainspoken])))),np_pp(np(detraction,sg,no,[]),pp(from,of(pron(3,sg,m),np(merit,pl,def,[])))))).
+reason_live_ir(english,'Every day he had a new alibi for not getting a job.',clause(have,past,pos,pron(3,sg,m),np(alibi,sg,indef,[new]),[pp(for,ger(get,np(job,sg,indef,[]),[neg])),time(np(day,sg,every,[]))])).
 reason_live_code(english,'Some art forms schematise designs into geometrical patterns.','form(some(pl(nn(art, form)))). design(a(pl(design))). into(schematise(some(pl(nn(art, form))), a(pl(design))), a(pl(geometrical(pattern)))).').
 reason_live_code(english,'All due respect.','respect(due(respect)). due(due(respect)).').
 reason_live_code(english,'Force equals mass times acceleration.','force(force). acceleration(nn(mass, nn(time, acceleration))). equal(force, nn(mass, nn(time, acceleration))).').
@@ -4879,7 +4884,6 @@ reason_live_asked(english,'The winning score came with less than a minute left t
 reason_live_asked(english,'There is a constant hum of military preparation.',live(grammar,logic,'There is a constant hum of military preparation.','A constant hum of military preparation.')).
 reason_live_asked(english,'We must keep our disappointment under.',live(rewrite,logic,'We must keep our disappointment and our disappointment must be kept under.','We must keep our disappointment. Someone must keep under our disappointment.')).
 reason_live_asked(english,'Small type is hard to read.',live(model,logic,'Reading small type is hard.','Reading small type is hard.')).
-reason_live_asked(english,'Whoever is the closer has to turn out the lights and lock up.',live(none,none,'','')).
 reason_live_asked(english,'There was too much for one person to do.',live(none,none,'','')).
 reason_live_asked(english,'Boiling mad.',live(none,none,'','')).
 reason_live_asked(english,'The doctor goes on his rounds first thing every morning.',live(none,none,'','')).
@@ -5544,11 +5548,9 @@ reason_live_asked(english,'One college athlete recently called beer a gateway dr
 reason_live_asked(english,'After cautious sashays into the field.',live(model,logic,'After cautious sashays into the field.','Sashay holds for a(into(pl(cautious(sashay)),the(field))). Cautious holds for a(into(pl(cautious(sashay)),the(field))). After holds for something and a(into(pl(cautious(sashay)),the(field))).')).
 reason_live_asked(english,'Obsessed by things elfin and small.',live(rewrite,logic,'Obsessed by elfin and small things.','Thing holds for a(pl(elfin(small(thing)))). Elfin holds for a(pl(elfin(small(thing)))). Small holds for a(pl(elfin(small(thing)))). Obsessed holds for something by a(pl(elfin(small(thing)))).')).
 reason_live_asked(english,'See who could jump the farthest.',live(model,logic,'See who could jump farthest.','See who could jump farthest.')).
-reason_live_asked(english,'An archiepiscopal see.',live(none,none,'','')).
 reason_live_asked(english,'He ran flat out to catch the bus.',live(rewrite,logic,'He ran flat out and he tried to catch the bus.','He ran flat out. He tried to catch the bus.')).
 reason_live_asked(english,'Their understanding of the world is not so dissimilar from our own.',live(model,logic,'Their understanding of the world is not so dissimilar from our own understanding.','Their understanding of the world is not so dissimilar from our own understanding.')).
 reason_live_asked(english,'For years tobacco companies have contended that tobacco is nonaddictive.',live(model,logic,'Tobacco companies have contended that tobacco is nonaddictive for years.','Company holds for a(pl(nn(tobacco,company))). Nn holds for tobacco and a(pl(nn(tobacco,company))). Year holds for a(pl(year)). Contend holds for a(pl(nn(tobacco,company))) and that(nonaddictive(tobacco)) for a(pl(year)) in the past.')).
-reason_live_asked(english,'No idea how overweening he would be.',live(none,none,'','')).
 reason_live_asked(english,'He tried to talk between munches on the sandwich.',live(model,logic,'He tried to talk between munches on the sandwich.','He tried to talk between munches on the sandwich.')).
 reason_live_asked(english,'Fat waddlers who walk like pigeons.',live(model,logic,'Fat waddlers that walk like pigeons.','Waddler holds for a(pl(fat(waddler))). Fat holds for a(pl(fat(waddler))). Walk holds for a(pl(fat(waddler))) like a(pl(pigeon)). Pigeons.')).
 reason_live_asked(english,'Immune from taxation as long as he resided in Bermuda.',live(model,logic,'He was immune from taxation as long as he resided in Bermuda.','He was immune from taxation as long as he resided in Bermuda.')).
@@ -5573,7 +5575,6 @@ reason_live_asked(english,'They expected the drop would be successful.',live(mod
 reason_live_asked(english,'Form was treated as something intrinsic, as the very essence of the thing.',live(model,logic,'Form was treated as an intrinsic thing as the thing\'s very essence.','Someone treated form as an intrinsic thing as the thing\'s very essence.')).
 reason_live_asked(english,'Hesitates to be explicit on so ticklish a matter.',live(model,logic,'Hesitates to be explicit on a so ticklish matter.','Someone hesitates to be explicit on a so ticklish matter.')).
 reason_live_asked(english,'The dollar is the United States unit of currency.',live(model,none,'The dollar is currency\'s unit of the United States.','')).
-reason_live_asked(english,'How much of the story is fact and how much fiction is hard to tell.',live(none,none,'','')).
 reason_live_asked(english,'They blew the trumpet and the walls came tumbling down.',live(rewrite,logic,'They blew the trumpet. The walls came down. The walls were tumbling.','They blew the trumpet. The walls came down. The walls were tumbling.')).
 reason_live_asked(english,'And in softness almost beyond hearing.',live(rewrite,logic,'And in softness. It was almost beyond hearing.','And something is in softness. It was almost beyond hearing.')).
 reason_live_asked(english,'The untreated wounded lay on makeshift cots.',live(model,logic,'The untreated woundeds lay on makeshift cots.','The untreated woundeds lay on makeshift cots.')).
@@ -5683,7 +5684,6 @@ reason_live_asked(english,'Unlawful to carry hunting rifles afield until the sea
 reason_live_asked(english,'We don\'t want the likes of you around here.',live(rewrite,logic,'We do not want the likes of you around this place.','It is not so that want holds for we and the(of(pl(like),you)) around this(place).')).
 reason_live_asked(english,'With the throttle wide open.',live(rewrite,logic,'With the throttle. The throttle is wide open.','Something is with the throttle. The throttle is wide open.')).
 reason_live_asked(english,'You may actually be doing the right thing by walking out.',live(model,logic,'You may actually do the right thing by walking out.','You may actually do the right thing by walking out.')).
-reason_live_asked(english,'Let it be no detraction from his merits to say he is plainspoken.',live(none,none,'','')).
 reason_live_asked(english,'Syllabic characters each represent a syllable.',live(none,none,'','')).
 reason_live_asked(english,'Raptorial claws and bill for seizing prey.',live(none,none,'','')).
 reason_live_asked(english,'Work equals force times distance.',live(none,none,'','')).
@@ -6208,6 +6208,12 @@ reason_live_asked(english,'He had an intuition that something had gone wrong.',l
 reason_live_asked(english,'In that no man\'s land between negotiation and aggression.',live(none,none,'','')).
 reason_live_asked(english,'We had a word or two about it.',live(none,none,'','')).
 reason_live_asked(english,'Terrestrial carnivores have four or five clawed digits on each limb.',live(none,none,'','')).
+reason_live_asked(english,'No idea how overweening he would be.',live(model,none,'No idea of how overweening he would be.','')).
+reason_live_asked(english,'How much of the story is fact and how much fiction is hard to tell.',live(model,none,'It is hard to tell how much of the story is fact and how much of the story is fiction.','')).
+reason_live_asked(english,'Whoever is the closer has to turn out the lights and lock up.',live(model,logic,'Anyone that is the closer has to turn out the lights and lock up.','Have holds for X and to(turn_out(X, the(pl(light)))) if person holds for X and same holds for X and the(closer). Have holds for X and to(lock_up(X)) if person holds for X and same holds for X and the(closer).')).
+reason_live_asked(english,'Let it be no detraction from his merits to say he is plainspoken.',live(model,none,'To say that he is plainspoken is no detraction from his merits.','')).
+reason_live_asked(english,'Every day he had a new alibi for not getting a job.',live(model,logic,'He had a new alibi for not getting a job every day.','He had a new alibi for not getting a job every day.')).
+reason_live_asked(english,'An archiepiscopal see.',live(grammar,logic,'An archiepiscopal see.','An archiepiscopal see.')).
 reason_live_refused(english,'Believed the profession of a peregrine typist would have a happy future.',and([clause(believe,past,pos,qp(some,person),pron(3,sg,n)),clause(have,conditional,pos,of(np(typist,sg,indef,[peregrine]),np(profession,sg,def,[])),np(future,sg,indef,[happy]))]),'what someone believed (the profession would have a happy future) is read as a fact of its own').
 reason_live_refused(english,'More than adequate as a secretary.',text([phrase(adj([ap(adequate,pp(as,np(secretary,sg,indef,[])))])),phrase(adj([ap(adv(more,adequate),pp(than,qp(that,thing)))]))]),'more than adequate is one comparative; it is split into adequate and more adequate than that').
 reason_live_refused(english,'Some art forms schematise designs into geometrical patterns.',clause(design,present,pos,rel(np(art,sg,some,[]),clause(schematise,present,pos,np(form,pl,indef,[]),gap)),none,[pp(into,np(pattern,pl,indef,[geometrical]))]),'art forms is a compound subject and schematise is the verb with designs as object; the IR makes design the verb and schematise a relative clause').

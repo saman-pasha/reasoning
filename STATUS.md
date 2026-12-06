@@ -57,6 +57,7 @@ holds its first 2 000 to a floor.
 | 1.204.0 | 14 245 | 89.0 % | 14 194 (11 566) | 14 132 (88.3 %) |
 | 1.205.0 | 14 255 | 89.1 % | 14 203 (11 575) | 14 139 (88.4 %) |
 | 1.206.0 | 14 257 | 89.1 % | 14 205 (11 578) | 14 139 (88.4 %) |
+| 1.207.0 | 14 260 | 89.1 % | 14 208 (11 579) | 14 141 (88.4 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -433,16 +434,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session | 1.201.0, 3 answered in the session | 1.202.0, 2 answered in the session | 1.203.0 | 1.204.0, 9 answered in the session | 1.205.0, 3 answered in the session | 1.206.0, 18 answered in the session (2 886 lines) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) | 2 119 (73.5 %) | 2 127 (73.8 %) | 2 145 (74.4 %) | 2 157 (74.8 %) | 2 178 (75.5 %) | 2 202 (76.3 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 | 776 | 777 | 777 | 777 | 777 | 777 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 | 772 | 773 | 773 | 782 | 785 | 801 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) | 318 (and 1 saved) | 324 (and 1 saved) | 342 (and 1 saved) | 345 (and 1 saved) | 363 (and 1 saved) | 371 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 | 2 006 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 | 2 006 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 | 764 | 756 | 738 | 726 | 705 | 684 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session | 1.201.0, 3 answered in the session | 1.202.0, 2 answered in the session | 1.203.0 | 1.204.0, 9 answered in the session | 1.205.0, 3 answered in the session | 1.206.0, 18 answered in the session (2 886 lines) | 1.207.0, 5 answered in the session (2 887 lines) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) | 2 119 (73.5 %) | 2 127 (73.8 %) | 2 145 (74.4 %) | 2 157 (74.8 %) | 2 178 (75.5 %) | 2 202 (76.3 %) | 2 208 (76.5 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 | 776 | 777 | 777 | 777 | 777 | 777 | 777 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 | 772 | 773 | 773 | 782 | 785 | 801 | 806 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) | 318 (and 1 saved) | 324 (and 1 saved) | 342 (and 1 saved) | 345 (and 1 saved) | 363 (and 1 saved) | 371 (and 1 saved) | 372 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 | 2 006 | 2 009 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 | 2 006 | 2 009 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 | 764 | 756 | 738 | 726 | 705 | 684 | 679 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1078,6 +1079,83 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.207.0: every line of the first set has an IR: a question of a
+degree, `how much of', questions and infinitives joined by `and', `lock
+up', `see' as a chance noun, `have' with a complement made cheaper, and
+the IRs of 5 lines written in the session** (the owner, 2026-12-06:
+"Finish the goal 8k to ir and don't waste time").
+
+1. A QUESTION OF A DEGREE as a verb's question object: `how' and an
+   adjective (`I wonder how tall he is.' clause(wonder, present, pos,
+   pron(1, sg, _), q(copula(present, pos, pron(3, sg, m), adj([adv(how,
+   tall)]))))).
+2. `HOW MUCH OF' A SUBJECT: part(wh(how_much), NP) (`I know how much of
+   the money went.').
+3. TWO QUESTIONS JOINED BY `AND' as a verb's object: and([q(C1), q(C2)])
+   (`I know what is fact and what is fiction.'), read only where the
+   words hold `and'.
+4. TWO INFINITIVES JOINED BY `AND', the second with no mark: and([inf(V1,
+   O1, Js1), inf(V2, O2, Js2)]) (`He has to eat and sleep.', `He had to
+   overcome his inertia and get back to work.', `He wanted to die and end
+   his troubles.'); `People came to see the candidates and hear the
+   speechmaking.' reads so, where it was two clauses with `hear' in the
+   present.
+5. `LOCK UP' (the template's ty_phrasal(english, lock_up, lock, up, any),
+   with an object or none: `He has to lock up.'), and `SEE' as a noun in
+   the WordNet noun's chance alone (ty_noun_list(english, chance, [see]):
+   `An archiepiscopal see.' phrase(np(see, sg, indef, [archiepiscopal]));
+   `to see' elsewhere stays the verb).
+6. `HAVE' WITH AN OBJECT AND ITS COMPLEMENT (1.206.0) is tried only where a
+   complement's word (an adjective's, an adverb's or a participle's) comes
+   after the object's first word with the clause's end, a mark, `to' or an
+   adposition after it (ty_have_comp_ahead/2), never before a participle
+   (`have made' is the perfect: `Should have made reservations
+   beforehand.' reads as at 1.205.0), its adverb one of the predicate list
+   alone; and `had' is no word of a passive's complement any more
+   (ty_ocp_ahead/2: the participle of `have' made each passive near a
+   perfect read a third time). `After fishing for an hour he still had not
+   had a bite.' (4 494 760 inferences at 1.206.0) reads in 3 752 958 again;
+   on the second set `If I didn't have bad luck I wouldn't have any luck at
+   all.' and `There was footprint evidence that he had been at the scene of
+   the crime.' read again.
+7. THE SESSION'S ANSWERS: the IRs of 5 first-set lines, each checked as the
+   model's answers are: `No idea how overweening he would be.', `How much
+   of the story is fact and how much fiction is hard to tell.' and `Let it
+   be no detraction from his merits to say he is plainspoken.' with an IR,
+   `Whoever is the closer has to turn out the lights and lock up.' with its
+   Cocolog, and `Every day he had a new alibi for not getting a job.', the
+   grammar's own reading (as at 1.205.0) with its Cocolog: the grammar
+   reads it in 4 010 634 inferences, past the 4 000 000 of a line.
+
+COST: the six benches read as 1.206.0 did or under 0.25 % more (English
+17 628 326, Spanish 29 748 114, Italian 17 509 594, Persian 19 136 178,
+French 15 147 034, German 28 371 342). test/typology.pl's
+degree_and_joined_infinitives is the check.
+
+Counts. The grammar alone: the first set 7 329 into the IR and 7 259 into
+Cocolog (1.206.0: 7 326 and 7 256), 3 new, each with its Cocolog (`After
+fishing for an hour he still had not had a bite.', `An archiepiscopal
+see.', `He had to overcome his inertia and get back to work.'), 1 read
+otherwise (above), none lost; the second set 14 260 and 14 141 (14 257 and
+14 139), 3 new (the two lines above, with one Cocolog, and `He wanted to
+die and end his troubles.'), 1 read otherwise (`Should have made
+reservations beforehand.', above), none lost. The answers recounted: 1
+changed (`An archiepiscopal see.', the grammar's now); of the 2 887 lines
+(1 new: the alibi line) 2 208 have an IR (1.206.0: 2 202 of 2 886) and
+2 009 a Cocolog (2 006); 679 have none; 437 rows are kept.
+
+With the answers, counted line by line: **the first set 8 000 of 8 000
+into the IR (100 %) and 7 906 into Cocolog (98.8 %)** (1.206.0: 7 993 and
+7 902), the second 15 317 and 15 209 (15 316 and 15 208); together 23 317
+of the 24 000 (97.2 %) and 23 115 (96.3 %).
+
+Not done: no line of the first set is without an IR; 94 of them have no
+Cocolog. 683 lines of the second set have no IR. `Every day he had a new
+alibi for not getting a job.' is read by the grammar only past the limit
+of a line, and `Should have made reservations beforehand.' is read with
+`beforehand' as the complement of `make'; and the 1.206.0 list but its
+items this release reads.
 
 **1.206.0: verbs joined before a subordinate clause, `rather than'
 between a copula's predicates, `as' and an adjective, adjectives joined
@@ -3296,6 +3374,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.204.0 | 7 308 | 7 286 (6 238) | 7 245 (90.6 %) |
 | 1.205.0 | 7 322 | 7 300 (6 249) | 7 254 (90.7 %) |
 | 1.206.0 | 7 326 | 7 303 (6 253) | 7 256 (90.7 %) |
+| 1.207.0 | 7 329 | 7 306 (6 255) | 7 259 (90.7 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -3425,6 +3504,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.204.0 | 7 245 | 90.6 % | `other than` as an adposition (`There is no way out other than the fire escape.`), `cold turkey` as a phrase adverb, a phrase adverb's words first (`Of course, he was late.`), `out` and `tenacious` before an infinitive: 1 new IR with its Cocolog, 0 lost, 0 read otherwise; on the second set 1 new IR with its Cocolog (`Above all, you must be independent.`), 1 wrong reading lost, 1 Cocolog lost (`At long last the winter was over.`); and 9 lines answered in the session |
 | 1.205.0 | 7 254 | 90.7 % | `on her own` and its kin, `eat` with an adjective of its food, `most`, `whatever` and `one hell of a` before a noun, an adjective and its infinitive after a noun, a question after `of` or `about`, `say` before a question, a number's word and `no` as a noun alone: 15 new IRs, 9 with a Cocolog, 1 lost past the inference limit (`Stunned scientists found not one but at least three viruses.`), 2 read otherwise; on the second set 13 new IRs, 3 lost, 4 read otherwise; and 3 lines answered in the session |
 | 1.206.0 | 7 256 | 90.7 % | verbs joined before a subordinate clause, `rather than` between a copula's predicates, `as` and an adjective, adjectives joined before an infinitive and by `if`, `have` with an object and its complement, `one day`, `hereof`, the number words' guard: 7 new IRs, 5 with a Cocolog, 3 lost (2 past the inference limit), 4 read otherwise; on the second set 9 new IRs, 7 lost (5 wrong readings taken away), 6 read otherwise; and 18 lines answered in the session |
+| 1.207.0 | 7 259 | 90.7 % | a question of a degree, `how much of`, questions and infinitives joined by `and`, `lock up`, `see` as a chance noun, `have` with a complement asked of the words ahead: 3 new IRs, each with a Cocolog, 1 read otherwise, none lost; on the second set 3 new, 1 read otherwise; and 5 lines answered in the session: every line of the first set has an IR |
 
 ## What "parked" means
 
