@@ -4899,7 +4899,6 @@ reason_live_asked(english,'When he died he left much unfinished work behind.',li
 reason_live_asked(english,'What is the meaning of this sentence.',live(none,none,'','')).
 reason_live_asked(english,'Treated natives as subhuman.',live(none,none,'','')).
 reason_live_asked(english,'An unembarrassed greeting as if nothing untoward had happened.',live(none,none,'','')).
-reason_live_asked(english,'He lives high up the river.',live(none,none,'','')).
 reason_live_asked(english,'Initial \'l\' in \'little\' is nonsyllabic.',live(none,none,'','')).
 reason_live_asked(english,'Adding lead makes the alloy easier to cast because the melting point is reduced and the fluidity is increased.',live(none,none,'','')).
 reason_live_asked(english,'A land bridge over which man and beasts could have crossed dry-shod.',live(none,none,'','')).
@@ -4932,7 +4931,6 @@ reason_live_asked(english,'Want nothing from you but to get away from your unciv
 reason_live_asked(english,'In fact, it was a wonder anyone survived.',live(none,none,'','')).
 reason_live_asked(english,'The schizophrenic loses ability to abstract or do conceptual thinking.',live(none,none,'','')).
 reason_live_asked(english,'She is an extremely voluble young woman who engages in soliloquies not conversations.',live(none,none,'','')).
-reason_live_asked(english,'Tenderly she placed her arms round him.',live(none,none,'','')).
 reason_live_asked(english,'Your intended trip abroad.',live(none,none,'','')).
 reason_live_asked(english,'It required unnatural torturing to extract a confession.',live(none,none,'','')).
 reason_live_asked(english,'Found the task disagreeable and decided to abandon it.',live(none,none,'','')).
@@ -4963,14 +4961,12 @@ reason_live_asked(english,'From the bow she stared at the mesmerising onrush of 
 reason_live_asked(english,'The most vocal and pertinacious of all the critics.',live(none,none,'','')).
 reason_live_asked(english,'Performances varied from acceptable to excellent.',live(none,none,'','')).
 reason_live_asked(english,'She knew from the get-go that he was the man for her.',live(none,none,'','')).
-reason_live_asked(english,'Tinea corporis is a fungal infection of the nonhairy parts of the skin.',live(none,none,'','')).
 reason_live_asked(english,'The comfortable thought that nothing could go wrong.',live(none,none,'','')).
 reason_live_asked(english,'A chest of drawers all scratched underneath.',live(none,none,'','')).
 reason_live_asked(english,'What the devil.',live(none,none,'','')).
 reason_live_asked(english,'Towel your hair dry.',live(none,none,'','')).
 reason_live_asked(english,'Helpless and desperate--as if at the end of his tether.',live(none,none,'','')).
 reason_live_asked(english,'Flood victims wanting food and shelter.',live(none,none,'','')).
-reason_live_asked(english,'The umpire called it a no ball.',live(none,none,'','')).
 reason_live_asked(english,'The boss hired three more men for the new job.',live(none,none,'','')).
 reason_live_asked(english,'Mother\'s milk is one apocrine secretion.',live(none,none,'','')).
 reason_live_asked(english,'We will arrive before then.',live(none,none,'','')).
@@ -5011,7 +5007,6 @@ reason_live_asked(english,'Pep up your paper.',live(none,none,'','')).
 reason_live_asked(english,'Through the valley and beyond.',live(none,none,'','')).
 reason_live_asked(english,'The moment he arrived the party began.',live(none,none,'','')).
 reason_live_asked(english,'That man there.',live(none,none,'','')).
-reason_live_asked(english,'The haul up the hill went very slowly.',live(none,none,'','')).
 reason_live_asked(english,'There were Turk\'s head lilies and patches of iris , islands of brilliant blue set capriciously in the green sea.',live(none,none,'','')).
 reason_live_asked(english,'As dirtily drunk as usual.',live(none,none,'','')).
 reason_live_asked(english,'We were struck dumb by the candidate\'s announcement.',live(none,none,'','')).
@@ -5150,7 +5145,6 @@ reason_live_asked(english,'It was a mere glance, but the eye contact was enough 
 reason_live_asked(english,'He\'s smart but he\'s no Einstein.',live(none,none,'','')).
 reason_live_asked(english,'The mental strain of staying alert hour after hour was too much for him.',live(none,none,'','')).
 reason_live_asked(english,'The prostitute had a record a mile long.',live(none,none,'','')).
-reason_live_asked(english,'The drag up the hill exhausted him.',live(none,none,'','')).
 reason_live_asked(english,'This painting was nothing more but an unexcitingly grey canvas with a few red speckles.',live(none,none,'','')).
 reason_live_asked(english,'If a pin or password is lost or forgotten it can be changed and reissued but a biometric identification cannot.',live(none,none,'','')).
 reason_live_asked(english,'She seems to avoid much in the way of recognition or acknowledgement of feminist work prior to her own.',live(none,none,'','')).
@@ -5168,7 +5162,6 @@ reason_live_asked(english,'The subtraction of three from four leaves one.',live(
 reason_live_asked(english,'The clock is almost an hour slow.',live(none,none,'','')).
 reason_live_asked(english,'Worked like hell to get the job done.',live(none,none,'','')).
 reason_live_asked(english,'A problem and the solution thereof.',live(none,none,'','')).
-reason_live_asked(english,'The shot buzzed past his ear.',live(none,none,'','')).
 reason_live_asked(english,'With the cross of Jesus marching on before.',live(none,none,'','')).
 reason_live_asked(english,'There were indications that it was time to leave.',live(none,none,'','')).
 reason_live_asked(english,'Some say the Tule tree is the world\'s largest single biomass.',live(none,none,'','')).
@@ -5183,7 +5176,6 @@ reason_live_asked(english,'Always a step behind.',live(none,none,'','')).
 reason_live_asked(english,'The flight was delayed due to trouble with the airplane.',live(none,none,'','')).
 reason_live_asked(english,'The boss hoped the plan would succeed but he wasn\'t willing to do the heavy lifting.',live(none,none,'','')).
 reason_live_asked(english,'The plain manner of its style all the more tellingly points up the horror of the case.',live(none,none,'','')).
-reason_live_asked(english,'You\'d have to go to the back of beyond to find one of those.',live(none,none,'','')).
 reason_live_asked(english,'Engraved the trophy cupt with the winner\'s.',live(none,none,'','')).
 reason_live_asked(english,'Thanks to hard work it was a great success.',live(none,none,'','')).
 reason_live_asked(english,'Its luminosity is measured relative to that of our sun.',live(none,none,'','')).
@@ -5219,7 +5211,6 @@ reason_live_asked(english,'Relativistic increase in mass.',live(none,none,'','')
 reason_live_asked(english,'Quarks have not been observed directly but theoretical predictions based on their existence have been confirmed experimentally.',live(none,none,'','')).
 reason_live_asked(english,'Synonyms can be interchanged without a changing the context\'s meaning.',live(none,none,'','')).
 reason_live_asked(english,'The bill was payable bimonthly.',live(none,none,'','')).
-reason_live_asked(english,'It was hell on earth.',live(none,none,'','')).
 reason_live_asked(english,'Play it safe.',live(none,none,'','')).
 reason_live_asked(english,'The streets are restfully sunny and still for the town is at mass.',live(none,none,'','')).
 reason_live_asked(english,'Inside, the car is a mess.',live(none,none,'','')).
@@ -5292,7 +5283,6 @@ reason_live_asked(english,'Block the graphs so one can see the results clearly.'
 reason_live_asked(english,'They built small mounds to hide behind.',live(none,none,'','')).
 reason_live_asked(english,'The gas expanded to twice its original volume.',live(none,none,'','')).
 reason_live_asked(english,'A twenty gun salute.',live(none,none,'','')).
-reason_live_asked(english,'The wrestler\'s charge carried him past his adversary.',live(none,none,'','')).
 reason_live_asked(english,'A politician whose recall of names was as remarkable as his recognition of faces.',live(none,none,'','')).
 reason_live_asked(english,'A mellowness of light and shade not attainable in marble.',live(none,none,'','')).
 reason_live_asked(english,'The snowfall this month is below average.',live(none,none,'','')).
@@ -5317,7 +5307,6 @@ reason_live_asked(english,'It was in London that he made his mark.',live(none,no
 reason_live_asked(english,'He played only draw and stud.',live(none,none,'','')).
 reason_live_asked(english,'Retirement meant dropping out of a whole network of people who had been part of my life.',live(none,none,'','')).
 reason_live_asked(english,'Softness is not something permitted of good leaders.',live(none,none,'','')).
-reason_live_asked(english,'He requested time off to attend his grandmother\'s funeral.',live(none,none,'','')).
 reason_live_asked(english,'The greater the number of pixels per inch the greater the resolution.',live(none,none,'','')).
 reason_live_asked(english,'She said her son thought Hillary was a bitch.',live(none,none,'','')).
 reason_live_asked(english,'The United Nations must have the power to propose and organize action without being hobbled by irrelevant issues.',live(none,none,'','')).
@@ -5356,7 +5345,6 @@ reason_live_asked(english,'For the benefit of all.',live(none,none,'','')).
 reason_live_asked(english,'He walked with a kind of saunter as if he hadn\'t a care in the world.',live(none,none,'','')).
 reason_live_asked(english,'The battle for the computer market has now reached critical mass.',live(none,none,'','')).
 reason_live_asked(english,'They argued whether or not Adam had a navel.',live(none,none,'','')).
-reason_live_asked(english,'The wailing and jumping up and down exhausted him.',live(none,none,'','')).
 reason_live_asked(english,'Assenting to the Congressional determination.',live(none,none,'','')).
 reason_live_asked(english,'The put the car in park and got out.',live(none,none,'','')).
 reason_live_asked(english,'Our prisoner was just a private and knew nothing of value.',live(none,none,'','')).
@@ -5446,7 +5434,6 @@ reason_live_asked(english,'His promise is not worth a damn.',live(none,none,'','
 reason_live_asked(english,'The account of his speech that was given on the evening news made the governor furious.',live(none,none,'','')).
 reason_live_asked(english,'An inventory may be necessary to see if anything is missing.',live(none,none,'','')).
 reason_live_asked(english,'The sentence was one of transportation for life.',live(none,none,'','')).
-reason_live_asked(english,'Peonies can be blighted by the laying on of a finger.',live(none,none,'','')).
 reason_live_asked(english,'Terrestrial carnivores have four or five clawed digits on each limb.',live(none,none,'','')).
 reason_live_asked(english,'Where is she heading.',live(none,none,'','')).
 reason_live_asked(english,'The growing inequality between rich and poor.',live(none,none,'','')).
@@ -5459,7 +5446,6 @@ reason_live_asked(english,'The ceremony of smelling the cork and tasting the win
 reason_live_asked(english,'It has been said that a language is a dialect with an army and navy.',live(none,none,'','')).
 reason_live_asked(english,'He cannot button his shirt with his slinged arm.',live(none,none,'','')).
 reason_live_asked(english,'A nominal lists of priests.',live(none,none,'','')).
-reason_live_asked(english,'It was the waking up he hated most.',live(none,none,'','')).
 reason_live_asked(english,'Deposits of sediment in gulfs and seas rather than in the ocean proper are known as thalassic deposits.',live(none,none,'','')).
 reason_live_asked(english,'It looked like a sphere but on closer examination I saw it was really a spheroid.',live(none,none,'','')).
 reason_live_asked(english,'Authority for the program was renewed several times.',live(none,none,'','')).
@@ -5583,7 +5569,6 @@ reason_live_asked(english,'Fat waddlers who walk like pigeons.',live(model,logic
 reason_live_asked(english,'Immune from taxation as long as he resided in Bermuda.',live(model,logic,'He was immune from taxation as long as he resided in Bermuda.','He was immune from taxation as long as he resided in Bermuda.')).
 reason_live_asked(english,'The last issue of penicillin was over a month ago.',live(model,logic,'Penicillin\'s last issue was ago over a month.','Penicillin\'s last issue was ago over a month.')).
 reason_live_asked(english,'A one-candidate pro forma election.',live(rewrite,logic,'A pro forma election. The election has one candidate.','A pro forma election. The election has one candidate.')).
-reason_live_asked(english,'The disappointments of the here and now.',live(none,none,'','')).
 reason_live_asked(english,'So overconfident and impudent as to speak to the queen.',live(rewrite,logic,'He is so overconfident and impudent and he speaks to the queen.','He is so overconfident. He is impudent. He speaks to the queen.')).
 reason_live_asked(english,'A jester dressed in motley.',live(model,logic,'A dressed jester in motley.','A dressed jester in Motley.')).
 reason_live_asked(english,'When bending the elbow the triceps are the antagonist.',live(model,logic,'The tricepses are the antagonist when bending the elbow.','Same holds for the(pl(triceps)) and the(antagonist) when bend holds for the(pl(triceps)) and the(elbow).')).
@@ -5737,7 +5722,6 @@ reason_live_asked(english,'The common people determine the group character and p
 reason_live_asked(english,'So squeamish he would only touch the toilet handle with his elbow.',live(none,none,'','')).
 reason_live_asked(english,'So good to feel wanted.',live(none,none,'','')).
 reason_live_asked(english,'A book well worth reading.',live(none,none,'','')).
-reason_live_asked(english,'Worked their arduous way up the mining valley.',live(none,none,'','')).
 reason_live_asked(english,'A man who wishes to make a particular woman fall in love with him.',live(none,none,'','')).
 reason_live_asked(english,'He had trouble deciding which branch of engineering to study.',live(none,none,'','')).
 reason_live_asked(english,'There are few Manx speakers alive today.',live(none,none,'','')).
@@ -5762,7 +5746,6 @@ reason_live_asked(english,'Falling trees make a sound in the forest even when no
 reason_live_asked(english,'The economy has been on a roller coaster all year.',live(none,none,'','')).
 reason_live_asked(english,'It\'s a good thing that New Year\'s was a holiday because everyone had a hangover.',live(none,none,'','')).
 reason_live_asked(english,'That style is in favor this season.',live(none,none,'','')).
-reason_live_asked(english,'Fish usually goes with white wine.',live(none,none,'','')).
 reason_live_asked(english,'Possible distribution channels are wholesalers or small retailers or retail chains or direct mailers or your own stores.',live(none,none,'','')).
 reason_live_asked(english,'A rambling argument that lacked any consistency.',live(none,none,'','')).
 reason_live_asked(english,'He then so resoundingly denounced his former friend.',live(none,none,'','')).
@@ -6049,7 +6032,6 @@ reason_live_asked(english,'Fictile ware.',live(rows,logic,'Fictile ware.','Ficti
 reason_live_asked(english,'It\'s my go.',live(none,none,'','')).
 reason_live_asked(english,'There is a downside even to motherhood.',live(model,logic,'There is a downside to even motherhood.','A downside to even motherhood.')).
 reason_live_asked(english,'Paralysis is one of the sequelae of poliomyelitis.',live(model,logic,'Paralysis is one of poliomyelitis\' sequelas.','Paralysis is one of poliomyelitis\' sequelas.')).
-reason_live_asked(english,'Southern Tunisia is mostly desert.',live(model,logic,'Southern tunisia is mostly desert.','Desert holds for southern(tunisia) mostly.')).
 reason_live_asked(english,'An under secretary.',live(rewrite,logic,'An under-secretary.','Under-secretary holds for a(under-secretary).')).
 reason_live_asked(english,'Don\'t shoot until they come near.',live(grammar,logic,'Do not shoot until they come near.','Do not shoot until they come near.')).
 reason_live_asked(english,'He took up the slack.',live(grammar,logic,'He took up the slack.','He took up the slack.')).
@@ -6161,7 +6143,6 @@ reason_live_asked(english,'He sat bolt upright.',live(grammar,logic,'He sat bolt
 reason_live_asked(english,'Bracket bookshelves.',live(grammar,logic,'Bracket bookshelves.','Bracket bookshelves.')).
 reason_live_asked(english,'The car\'s momentum carried it off the road.',live(grammar,logic,'The car\'s momentum carried it off the road.','The car\'s momentum carried it off the road.')).
 reason_live_asked(english,'The bump threw him off the bicycle.',live(grammar,logic,'The bump threw him off the bicycle.','The bump threw him off the bicycle.')).
-reason_live_asked(english,'He said he was looking for the way out.',live(none,none,'','')).
 reason_live_asked(english,'He kept drifting off the topic.',live(grammar,logic,'He kept drifting off the topic.','He kept drifting off the topic.')).
 reason_live_asked(english,'Getting it off his conscience gave him some ease.',live(grammar,logic,'Getting it off his conscience gave him some ease.','Getting it off his conscience gave him some ease.')).
 reason_live_asked(english,'Drive the ball far out into the field.',live(none,none,'','')).
@@ -6175,6 +6156,25 @@ reason_live_asked(english,'Told me straight out.',live(grammar,logic,'Told me st
 reason_live_asked(english,'Hot summer pavements are anything but kind to the feet.',live(grammar,logic,'Hot summer pavements are anything but kind to the feet.','Every hot summer pavement is anything but kind to the feet.')).
 reason_live_asked(english,'Painters who are in fact anything but unsophisticated.',live(grammar,logic,'Painters that are in fact anything but unsophisticated.','Painter holds for a(pl(painter)). Unsophisticated holds for a(pl(painter)) anything_but in_fact.')).
 reason_live_asked(english,'He was hardly more than sixteen years old.',live(grammar,logic,'He was hardly more than sixteen years old.','Year holds for a(pl(hardly(more_than(sixteen(year))))). Sixteen holds for a(pl(hardly(more_than(sixteen(year))))) more_than hardly. Old holds for he and a(pl(hardly(more_than(sixteen(year))))) in the past.')).
+reason_live_asked(english,'The disappointments of the here and now.',live(grammar,logic,'The here and now\'s disappointments.','Disappointment holds for of(pl(disappointment),the(here_and_now)).')).
+reason_live_asked(english,'Worked their arduous way up the mining valley.',live(grammar,logic,'Worked their arduous way up the mining valley.','Someone worked their arduous way up the mining valley.')).
+reason_live_asked(english,'He lives high up the river.',live(grammar,logic,'He lives high up the river.','He lives high up the river.')).
+reason_live_asked(english,'Tenderly she placed her arms round him.',live(grammar,logic,'She placed her arms round him tenderly.','She placed her arms round him tenderly.')).
+reason_live_asked(english,'Tinea corporis is a fungal infection of the nonhairy parts of the skin.',live(grammar,logic,'Tinea corporis is a fungal infection of the skin\'s nonhairy parts.','Tinea corporis is the skin\'s nonhairy parts\' fungal infection.')).
+reason_live_asked(english,'The umpire called it a no ball.',live(grammar,logic,'The umpire called it a no ball.','The umpire called it a no ball.')).
+reason_live_asked(english,'The haul up the hill went very slowly.',live(grammar,logic,'The haul up the hill went very slowly.','The haul up the hill went very slowly.')).
+reason_live_asked(english,'Fish usually goes with white wine.',live(grammar,logic,'Fish usually goes with white wine.','Fish usually goes with white wine.')).
+reason_live_asked(english,'The drag up the hill exhausted him.',live(grammar,logic,'The drag up the hill exhausted him.','The drag up the hill exhausted him.')).
+reason_live_asked(english,'The shot buzzed past his ear.',live(grammar,logic,'The shot buzzed past his ear.','The shot buzzed past his ear.')).
+reason_live_asked(english,'You\'d have to go to the back of beyond to find one of those.',live(grammar,logic,'You would have to go to the back of beyond to find one of those.','You would have to go to the back of beyond to find one of those.')).
+reason_live_asked(english,'It was hell on earth.',live(grammar,logic,'It was hell on earth.','It was hell on earth.')).
+reason_live_asked(english,'He said he was looking for the way out.',live(grammar,logic,'He said that he was looking for the way out.','He said that he was looking for the way out.')).
+reason_live_asked(english,'The wrestler\'s charge carried him past his adversary.',live(grammar,logic,'The wrestler\'s charge carried him past his adversary.','The wrestler\'s charge carried him past his adversary.')).
+reason_live_asked(english,'He requested time off to attend his grandmother\'s funeral.',live(grammar,logic,'He requested time off to attend his grandmother\'s funeral.','He requested time off to attend his grandmother\'s funeral.')).
+reason_live_asked(english,'The wailing and jumping up and down exhausted him.',live(grammar,logic,'The wailing and the jumping up and down exhausted him.','The wailing exhausted him. The jumping up and down exhausted him.')).
+reason_live_asked(english,'Southern Tunisia is mostly desert.',live(model,logic,'Southern tunisia is mostly desert.','Southern Tunisia is mostly desert.')).
+reason_live_asked(english,'Peonies can be blighted by the laying on of a finger.',live(grammar,logic,'Peonies can be blighted by a finger\'s laying on.','A finger\'s laying on can be peonies\' blight.')).
+reason_live_asked(english,'It was the waking up he hated most.',live(grammar,logic,'It was the waking up that he hated most.','He hated the waking up most. It was the waking up.')).
 reason_live_refused(english,'Believed the profession of a peregrine typist would have a happy future.',and([clause(believe,past,pos,qp(some,person),pron(3,sg,n)),clause(have,conditional,pos,of(np(typist,sg,indef,[peregrine]),np(profession,sg,def,[])),np(future,sg,indef,[happy]))]),'what someone believed (the profession would have a happy future) is read as a fact of its own').
 reason_live_refused(english,'More than adequate as a secretary.',text([phrase(adj([ap(adequate,pp(as,np(secretary,sg,indef,[])))])),phrase(adj([ap(adv(more,adequate),pp(than,qp(that,thing)))]))]),'more than adequate is one comparative; it is split into adequate and more adequate than that').
 reason_live_refused(english,'Some art forms schematise designs into geometrical patterns.',clause(design,present,pos,rel(np(art,sg,some,[]),clause(schematise,present,pos,np(form,pl,indef,[]),gap)),none,[pp(into,np(pattern,pl,indef,[geometrical]))]),'art forms is a compound subject and schematise is the verb with designs as object; the IR makes design the verb and schematise a relative clause').

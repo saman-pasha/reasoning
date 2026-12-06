@@ -4989,6 +4989,11 @@ lg_joined_back(L, W, A) :- ( typology_meaning(L, adjective, W) -> A = W ; typolo
 lg_unary_shape(adjective, P, S, copula(present, pos, S, adj([P]))).
 lg_unary_shape(noun, P, S, copula(present, pos, S, np(P, Num, indef, []))) :-
     ( lg_plural_np(S) -> member(Num, [pl, sg]) ; member(Num, [sg, pl]) ).
+%% A noun of no article (since 1.203.0), tried after the article's: what
+%% `It is a hell on earth.' does not read back as, `It is hell on earth.'
+%% may, a phrase noun's (typology_phrase_word/3) the first.
+lg_unary_shape(noun, P, S, copula(present, pos, S, np(P, sg, mass, []))) :-
+    \+ lg_plural_np(S).
 lg_unary_shape(verb, P, S, clause(P, present, pos, S, none)).
 
 %% A noun phrase of a group: a noun's plural, a plural pronoun, a joined
@@ -5287,7 +5292,7 @@ lg_pron_np(they, pron(3, pl, _)).
 lg_np_of_term(L, pl(T), N, pl, As) :- !, lg_np_of_term(L, T, N, sg, As).
 lg_np_of_term(L, T, N, sg, As) :-
     lg_np_parts(T, N, As),
-    ( typology_meaning(L, noun, N) -> true ; typology_ing_noun(L, N) -> true ; typology_wn_noun(L, N) ),
+    ( typology_meaning(L, noun, N) -> true ; typology_ing_noun(L, N) -> true ; typology_wn_noun(L, N) -> true ; typology_phrase_word(L, noun, N) ),
     forall(member(A, As), lg_np_item_ok(L, A)).
 
 %% With the individuals a group brings in (Cs), an adjective's adposition

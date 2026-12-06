@@ -186,7 +186,8 @@ main :-
     findall(V, ( member(V, Verbs), lx_frames(V, Frames, Fs), lx_meets(Fs, [1, 2]) ), VI),
     lx_every_write(Out, every_vi, VI),
     forall(member(Name2-File2, [phrase_adverb-'index.adv', phrase_adjective-'index.adj']),
-           ( lx_phrase_words(WN, File2, Ps), lx_every_write(Out, Name2, Ps) )).
+           ( lx_phrase_words(WN, File2, Ps), lx_every_write(Out, Name2, Ps) )),
+    lx_phrase_nouns(WN, Low, PNs), lx_every_write(Out, phrase_noun, PNs).
 main :-
     current_prolog_flag(argv, [_|Args]),
     lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], Caps),
@@ -345,6 +346,34 @@ lx_phrase_words(WN, File, Words) :-
                  forall(member(P, Parts), ( string_codes(P, Cs), Cs \== [], forall(member(C, Cs), lx_az(C)) )),
                  atom_string(W, LemS) ), Ws),
     sort(Ws, Words).
+
+%% THE PHRASE NOUNS (since reasoning 1.203.0): every lemma of index.noun of
+%% two to four words, each of letters a to z, that no reading of its words
+%% makes: one of them a word of the grammar (of, and, on, out, off, up,
+%% ...), or a word that is no lemma of index.noun or index.adj (hell_on_earth,
+%% house_of_cards, way_out, here_and_now, petit_mal); not one whose first
+%% word is an article or whose last word is an adposition's, nor one the
+%% data files never write in small letters (a name: las_vegas, which a
+%% term of level 2 wrote back as `las vegas') (phrase_noun.txt, which the
+%% typology's phrase word's chance reads).
+lx_phrase_nouns(WN, Low, Words) :-
+    lx_phrase_words(WN, 'index.noun', Ps),
+    lx_index_words(WN, 'index.noun', Ns), lx_index_words(WN, 'index.adj', As),
+    findall(X-1, ( member(X, Ns) ; member(X, As) ), KV0), sort(KV0, KV), list_to_assoc(KV, NA),
+    include(lx_phrase_noun_odd(NA), Ps, Words0),
+    include(lx_low_word(Low), Words0, Words).
+
+lx_low_word(Low, W) :- get_assoc(W, Low, _).
+
+lx_phrase_noun_odd(NA, W) :-
+    atomic_list_concat(Parts, '_', W),
+    Parts = [F|_], \+ memberchk(F, [the, a, an]),
+    last(Parts, Z), \+ memberchk(Z, [a, an, the, of, to, for, with, by, from, at, into, than, as, that]),
+    (   member(P, Parts), memberchk(P, [of, and, on, in, out, off, up, the, a, an, to, at, by, for, from, with, down, over, or, no, under, into, upon, as])
+    ->  true
+    ;   member(P, Parts), \+ get_assoc(P, NA, _)
+    ->  true
+    ).
 
 lx_every_write(Out, Name, Words) :-
     lx_write(Out, Name, Words),

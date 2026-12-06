@@ -578,7 +578,12 @@ ty_conjunct_marks(xx).
 %%                                     their rank order, the most frequent
 %%                                     first, which such a run asks of a
 %%                                     word a noun's row has too, `far
-%%                                     from clean' but `far from home')
+%%                                     from clean' but `far from home');
+%%                                     since 1.203.0 late_adposition: an
+%%                                     adverb's word read as an adposition
+%%                                     only where the words read nothing
+%%                                     else, `The haul up the hill went
+%%                                     very slowly.', a list)
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, ...]).
 
@@ -609,7 +614,12 @@ ty_conjunct_marks(xx).
 %%                                     since 1.202.0 rank: the nouns of
 %%                                     lexicon/Base.txt in their rank
 %%                                     order, the most frequent first,
-%%                                     which a grading run asks)
+%%                                     which a grading run asks; since
+%%                                     1.203.0 phrase_noun: a noun of
+%%                                     several words, its words joined by
+%%                                     _, read as one word where the words
+%%                                     read nothing else, `It was hell on
+%%                                     earth.')
 %% ty_noun_list(xx, Kind, Base).
 %%   e.g. ty_noun_list(english, ves_compound, [shelf, knife, wife, wolf, loaf, thief, sheaf]).
 

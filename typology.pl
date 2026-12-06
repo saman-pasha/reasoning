@@ -235,7 +235,12 @@
 %%                                     their rank order, the most frequent
 %%                                     first, which such a run asks of a
 %%                                     word a noun's row has too, `far
-%%                                     from clean' but `far from home')
+%%                                     from clean' but `far from home');
+%%                                     since 1.203.0 late_adposition: an
+%%                                     adverb's word read as an adposition
+%%                                     only where the words read nothing
+%%                                     else, `The haul up the hill went
+%%                                     very slowly.', a list)
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -263,7 +268,12 @@
 %%                                     since 1.202.0 rank: the nouns of
 %%                                     lexicon/Base.txt in their rank
 %%                                     order, the most frequent first,
-%%                                     which a grading run asks)
+%%                                     which a grading run asks; since
+%%                                     1.203.0 phrase_noun: a noun of
+%%                                     several words, its words joined by
+%%                                     _, read as one word where the words
+%%                                     read nothing else, `It was hell on
+%%                                     earth.')
 %%     ty_purpose_mark(L, Words)       the words that may stand before an
 %%                                     infinitive of purpose (since 1.96.0:
 %%                                     English `in order'; since 1.97.0
@@ -1898,7 +1908,7 @@ typology_meaning(L, adjective, M) :- once(ty_adjective(L, M, _, _, _)).
 typology_meaning(L, verb, M) :- once(( ty_verb(L, M, _, _, _, _) ; ty_phrasal(L, M, _, _, _) )).
 typology_meaning(L, name, M) :- once(ty_name(L, M, _, _, _)).
 typology_meaning(L, person, M) :- once(ty_noun(L, M, _, person, _, _)).
-typology_meaning(L, adposition, M) :- once(ty_adposition(L, M, _)).
+typology_meaning(L, adposition, M) :- ( once(ty_adposition(L, M, _)) -> true ; ty_late_adp(L, M) ).
 typology_meaning(L, adverb, M) :- once(ty_adverb(L, M, _)).
 typology_meaning(L, interjection, M) :- once(ty_interjection(L, M, _)).
 
@@ -2870,10 +2880,83 @@ ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR) :-
         ty_read_words(L, Text, M4, M4, Topics, Mood, IR1),
         ty_term_has(IR1, adv(A4))
     *-> true
+    ;   ty_ladp_chance(L, Lowered, LMs),
+        ty_ladp_rows(L, LMs, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_ladp_used(LMs, IR1)
+    *-> true
     ;   ty_read_first_word(L, Text, Topics, IR1)
     ),
     ( Rc == yes -> ty_ir_has_recip(IR1) ; true ),
     ty_ir_out(IR1, IR).
+
+%% THE CHANCE OF A LATE ADPOSITION (since 1.203.0), the last: an adverb's
+%% word the template's ty_adjective_list(L, late_adposition, Words) names
+%% (English `up', `past' and `round') is an adposition of its own meaning
+%% where the words read nothing else, and the reading is kept only where
+%% it holds the adposition phrase: `The haul up the hill went very
+%% slowly.' np_pp(np(haul, sg, def, []), pp(up, np(hill, sg, def, []))),
+%% `Worked their arduous way up the mining valley.', `He lives high up the
+%% river.', `The shot buzzed past his ear.', `She placed her arms round
+%% him.' (`the past week', `in the past', `He came round.' read as they
+%% did). A row of `up' read
+%% everywhere doubled the inferences of `The unknown word turned up over
+%% and over again in the text.' and read phrasal verbs wrong (1.201.0). Not
+%% where the word before it is the text's first (`Dummy up the books.' is
+%% a command of the verb dummy_up), a noun of measure (`two doors up the
+%% street' read `two doors' as live's object), or a verb's word with a
+%% phrasal row of the adposition's word, unless an article stands before
+%% it (`put up the circus', `points up the horror', `keeping up the
+%% production'; but `The pull up the hill'), or before a word in -ing
+%% (`he ended up losing money' read `losing' as money's adjective). The writer writes an IR with
+%% such a phrase with the same rows (ty_ir_ladp/3), and level 2 asks
+%% typology_meaning/3, which answers for it.
+ty_late_adp(L, M) :-
+    ty_adjective_list(L, late_adposition, Ms), is_list(Ms), memberchk(M, Ms).
+
+ty_ladp_chance(L, Lowered, Ms) :-
+    ty_adjective_list(L, late_adposition, Ms0), is_list(Ms0),
+    findall(M, ( member(M, Ms0), once(ty_ladp_at(L, Lowered, M)) ), Ms),
+    Ms \== [].
+
+ty_ladp_at(L, Lowered, M) :-
+    append(Pre, [B, M|Post], Lowered), Pre = [_|_], atom(B),
+    \+ ( Post = [N1|_], atom(N1), atom_concat(_, ing, N1) ),
+    \+ ty_ladp_measure(L, B),
+    \+ ty_ladp_phrasal(L, Pre, B, M).
+
+ty_ladp_measure(L, B) :-
+    ty_noun_list(L, measure, Ns), is_list(Ns),
+    ty_class_meaning(L, noun, B, N), memberchk(N, Ns), !.
+
+ty_ladp_phrasal(L, Pre, B, M) :-
+    last(Pre, P0), \+ ( atom(P0), once(ty_article(L, _, _, _, P0)) ),
+    ( ty_class_meaning(L, verb, B, V) ; ty_ing_word(L, V, B) ),
+    ty_phrasal(L, _, V, M, _), !.
+
+ty_ladp_rows(L, Ms, G) :-
+    setup_call_cleanup(ty_local(forall(member(M, Ms), ty_ladp_row(L, M, assertz))), G,
+                       ty_local(forall(member(M, Ms), ty_ladp_row(L, M, retract)))).
+
+ty_ladp_row(L, M, assertz) :-
+    assertz(ty_adposition(L, M, [M])), assertz('$ty_adpw'(M, L, M)),
+    ( '$ty_adpf'(M, L) -> true ; assertz('$ty_adpf'(M, L)), assertz('$ty_ladpf'(M, L)) ).
+ty_ladp_row(L, M, retract) :-
+    ignore(retract(ty_adposition(L, M, [M]))), ignore(retract('$ty_adpw'(M, L, M))),
+    ( retract('$ty_ladpf'(M, L)) -> ignore(retract('$ty_adpf'(M, L))) ; true ).
+
+ty_ladp_used(Ms, IR) :- member(M, Ms), ty_ladp_in(IR, M), !.
+
+ty_ladp_in(T, M) :-
+    compound(T),
+    (   T = pp(P, _), P == M -> true
+    ;   arg(_, T, A), ty_ladp_in(A, M)
+    ), !.
+
+%% The late adpositions of an IR (the writer's), where no row has them.
+ty_ir_ladp(L, IR, Ms) :-
+    ty_adjective_list(L, late_adposition, Ms0), is_list(Ms0),
+    findall(M, ( member(M, Ms0), \+ ty_adposition(L, M, _), ty_ladp_in(IR, M) ), Ms),
+    Ms \== [].
 
 %% THE CHANCE OF AN ADPOSITION PHRASE FIRST (since 1.162.0), the first: in
 %% a language that reads an adjunct before the subject (ty_adjunct_front(L,
@@ -3815,8 +3898,13 @@ ty_cback_adj(A) :- nonvar(A), A = adv(_, A1), ( atom(A1) -> true ; nonvar(A1), A
 %% its word the run's words (`He looked for her in vain.' clause(look,
 %% past, pos, pron(3, sg, m), none, [pp(for, pron(3, sg, f)),
 %% adv(in_vain)]), `A bona fide offer.', `Constant revision keeps the book
-%% au courant.'), the longest run first. The reading is kept only where
-%% it says each word joined. A run whose first word is `too' or whose last
+%% au courant.'), the longest run first; since 1.203.0 a noun of the
+%% template's ty_noun_list(L, phrase_noun, Base) too (English:
+%% lexicon/phrase_noun.txt, WordNet's hell_on_earth, house_of_cards,
+%% way_out: `It was hell on earth.' copula(past, pos, pron(3, sg, n),
+%% np(hell_on_earth, sg, mass, [])), a noun row of its words and a
+%% plural no text has (ty_chance_plural/2), after the adverbs and the
+%% adjectives. The reading is kept only where it says each word joined. A run whose first word is `too' or whose last
 %% is an article or a word of an adposition's kind is none
 %% (ty_pw_words_ok/2). The writer writes such an IR with the same rows,
 %% and level 2 asks typology_phrase_word/3.
@@ -3826,7 +3914,8 @@ ty_pw_chance(L, Written, Lowered, Written1, Lowered1, Js) :-
     ty_pw_join(Lowered, Written, Ks, Lowered1, Written1, Js), Js \== [].
 
 ty_pw_lists(L, Ks) :-
-    findall(K-B, ( member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]), ty_adjective_list(L, Kind, B) ), Ks).
+    findall(K-B, ( member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]), ty_adjective_list(L, Kind, B)
+                 ; K = noun, ty_noun_list(L, phrase_noun, B) ), Ks).
 
 ty_pw_join([], [], _, [], [], []).
 ty_pw_join([W|Ws], [V|Vs], Ks, [J|Out], [JW|OutW], [K-M-J0|Js]) :-
@@ -3945,6 +4034,7 @@ ty_pw_row(L, adverb-M-W, Do) :-
     ignore(( ty_adjunct_front(L, Kj), ty_pw_jfirst(Do, L, W, Kj) )),
     ty_pw_avw(Do, L, W).
 ty_pw_row(L, adjective-M-W, Do) :- ignore(call(Do, ty_adjective(L, M, any, any, W))).
+ty_pw_row(L, noun-M-W, Do) :- ty_chance_plural(W, P), ignore(call(Do, ty_noun(L, M, none, unknown, W, P))).
 
 %% And grade an adjective (since 1.156.0: `Grew more and more
 %% disgusted.'), an adverb's word before one ('$ty_avw'/2), for the read
@@ -3990,6 +4080,8 @@ typology_phrase_word(L, K, M) :-
     atom(M),
     (   member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]),
         ty_adjective_list(L, Kind, B), ty_lex_base_read(B), '$ty_lexw'(B, M),
+        atomic_list_concat(Run, '_', M), ty_pw_words_ok(Run, [])
+    ;   K = noun, ty_noun_list(L, phrase_noun, B), ty_lex_base_read(B), '$ty_lexw'(B, M),
         atomic_list_concat(Run, '_', M), ty_pw_words_ok(Run, [])
     ;   K = adverb, ty_adjective_list(L, grade_adverb, Gs), memberchk(M, Gs)
     ),
@@ -4982,8 +5074,11 @@ ty_massa_read(L, Text, Written, Lowered, Topics, Mood, IR) :-
 
 ty_massa_ahead(L, Bases) :-
     append(_, [W|Rest], Bases), atom(W),
-    ty_word_class(L, adjective, W), once(ty_noun(L, _, _, _, W, _)),
-    \+ ( Rest == [], ty_nn_adverb_last(L, W) ), !.
+    (   ty_word_class(L, adjective, W), once(ty_noun(L, _, _, _, W, _)),
+        \+ ( Rest == [], ty_nn_adverb_last(L, W) )
+    ->  true
+    ;   once(ty_noun(L, _, _, animate, W, W))
+    ), !.
 
 %% In that chance a bare noun whose word is an adverb's too stands only as
 %% an adposition's noun (`from home', `at home'), and one whose word is a
@@ -5019,7 +5114,8 @@ ty_massa_bad(L, T, Where) :-
     ), !.
 
 %% The writer tries without it first, and with it only where the IR holds
-%% such a noun: asked of every IR written, the walk cost the English round
+%% such a noun (since 1.203.0 an animal's of one form too, `Fish is
+%% good.'): asked of every IR written, the walk cost the English round
 %% trips 0.6 % more inferences.
 ty_write_massa(_, _, off).
 ty_write_massa(L, IR, on) :- ty_ir_massa(L, IR), \+ ty_massa_stray(L, IR).
@@ -5027,7 +5123,7 @@ ty_write_massa(L, IR, on) :- ty_ir_massa(L, IR), \+ ty_massa_stray(L, IR).
 ty_ir_massa(L, T) :-
     compound(T),
     (   T = np(M, N, D, As), N == sg, D == mass, As == [], nonvar(M),
-        ty_mass_relaxed(L, M)
+        ( ty_mass_relaxed(L, M) -> true ; once(ty_noun(L, M, _, animate, W, W)) )
     ->  true
     ;   T =.. [_|Args], member(A, Args), ty_ir_massa(L, A)
     ), !.
@@ -5140,6 +5236,8 @@ ty_write_pw_too(L, IR, Topics, Mood, Tokens) :-
 %% hyphenated meaning no table had, again with the rows made for it.
 ty_write_any(L, IR, Topics, Mood, Tokens) :-
     (   ty_write_parts(L, IR, Topics, Mood, Tokens) -> true
+    ;   ty_ir_ladp(L, IR, LMs)
+    ->  once(ty_ladp_rows(L, LMs, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_cmdv(L, IR, W)
     ->  once(( ty_cmd_rows(L, W, ty_write_parts(L, IR, Topics, Mood, Tokens))
              ; ty_rvf_rows(L, W, ty_write_parts(L, IR, Topics, Mood, Tokens)) ))
@@ -14338,6 +14436,7 @@ ty_feats_links(L) :-
 :- dynamic('$ty_pw2'/2).
 :- dynamic('$ty_redupw'/3).
 :- dynamic('$ty_gradew'/4).
+:- dynamic('$ty_ladpf'/2).
 :- dynamic('$ty_gradey'/2).
 :- dynamic('$ty_lexr'/3).
 :- dynamic('$ty_lexr_read'/1).
@@ -14841,10 +14940,15 @@ ty_det_word(L, Def, GN, W) :-
 %% (ty_noun_modifier(L, after(Words)): Spanish `una casa grande de
 %% perro' is n(perro)), '$ty_kind_of'/1 asked in the flag's own branch:
 %% a condition of the two cost the English bench 1 824 inferences.
+%% AN ANIMAL'S WHOSE PLURAL IS ITS OWN WORD (since 1.203.0: `fish', `deer',
+%% its meat) in the chance of a bare noun (ty_massa_read/7, '$ty_massa'):
+%% `Fish is eaten.', `Fish usually goes with white wine.', which read none;
+%% the plain passes keep the plural, `He caught fish.'.
 ty_mass_ok(L, M, As) :-
     nonvar(M),
-    once(ty_noun(L, M, _, A, Sg, _)),
+    once(ty_noun(L, M, _, A, Sg, Pl)),
     (   \+ memberchk(A, [person, animate]) -> true
+    ;   A == animate, Pl == Sg, nb_current('$ty_massa', on) -> true
     ;   nb_current('$ty_phrase', yes), nonvar(As), As = [_|_] -> true
     ;   nb_current('$ty_mass_adj', yes)
     ->  ( '$ty_kind_of'(L) -> true ; nb_current('$ty_coshare', on) )

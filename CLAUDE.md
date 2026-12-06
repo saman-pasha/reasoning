@@ -31,8 +31,9 @@ example sentences, none of the first's, spread over WordNet's 45 topics
 `lexicon/SOURCES.md` says how). Every step reports both sets' counts:
 `tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4` measures the second
 as the first is measured, and test/typology.pl's english_topics holds the
-first 2 000 of it to a floor. At 1.202.0 the second set: 14 200 of the
-16 000 into the IR, 14 087 of them into Cocolog (1.201.0: 14 197 and
+first 2 000 of it to a floor. At 1.203.0 the second set: 14 245 of the
+16 000 into the IR, 14 132 of them into Cocolog (1.202.0: 14 200 and
+14 087; 1.201.0: 14 197 and
 14 084; 1.200.0: 14 193 and
 14 080; 1.199.0: 14 180 and
 14 067; 1.198.0: 14 180 and
@@ -52,9 +53,9 @@ and 13 952; 1.178.0: 14 075 and
 13 853; 1.174.0: 13 977 and 13 837; 1.173.0: 13 967 and 13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set. The sentences neither reads go to live mode once
 (since 1.180.0; `lexicon/prose-unread.tsv`, 2 883): with the model's
-answers, 23 244 of the 24 000 have an IR and 23 066 a Cocolog made from
-that IR at 1.202.0, the first set 7 954 and 7 876, the second 15 290 and
-15 190 (1.201.0: 23 236 and 23 059, the first set 7 948 and 7 871; 1.200.0: 23 229 and 23 051, the first set 7 943 and 7 866; 1.199.0: 23 218 and 23 040, the first set 7 936 and 7 859; 1.198.0: 23 217 and 23 038, the first set 7 934 and 7 857; 1.197.0: 23 211 and 23 033, the first set 7 931 and 7 854; 1.196.0: 23 197 and 23 019, the first set 7 925 and 7 848; 1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
+answers, 23 262 of the 24 000 have an IR and 23 084 a Cocolog made from
+that IR at 1.203.0, the first set 7 955 and 7 877, the second 15 307 and
+15 207 (1.202.0: 23 244 and 23 066, the first set 7 954 and 7 876; 1.201.0: 23 236 and 23 059, the first set 7 948 and 7 871; 1.200.0: 23 229 and 23 051, the first set 7 943 and 7 866; 1.199.0: 23 218 and 23 040, the first set 7 936 and 7 859; 1.198.0: 23 217 and 23 038, the first set 7 934 and 7 857; 1.197.0: 23 211 and 23 033, the first set 7 931 and 7 854; 1.196.0: 23 197 and 23 019, the first set 7 925 and 7 848; 1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
 21 117 lines the grammar reads alone are not checked: a sample of 400 has
 8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0, the 8 of 1.195.0, the 18 of 1.196.0, the 2 of 1.197.0, the 2 of 1.198.0, the 2 of 1.199.0, the 7 of 1.200.0, the 3 of 1.201.0 and the 2 of 1.202.0, which the session wrote and held to
 live mode's checks alone (1.191.0: 23 060 and 22 891, the first set 7 872
@@ -1597,6 +1598,19 @@ begins: a new flag a read asks is set by the read, never left to the
 last write. **Never change a copy's code while a measure or a recount
 reads it**: tools/logic/prose.pl starts processes as it goes, and each
 reads the files at its start; work in a new copy.
+
+**Since 1.203.0 A LIST MADE FROM WORDNET'S index.* FILES LEAVES OUT NAMES**
+(lexicon/build.pl's lx_low_word/2 for phrase_noun.txt): the index files
+write every lemma in small letters, so `las_vegas' looks like any other
+noun there. Keep a lemma only where a data.* file writes it in small
+letters (the `Low' assoc of the `--every' main); the first phrase-noun
+list held 14 643 nouns, 10 433 of them names, and level 2 wrote a name
+back in small letters. A new chance that reads a line right may turn a
+check that held the line to `none' red (test/typology.pl's `the meat and
+potatoes'): change the check to want the new reading, after you read it.
+Level 2 writes a predicate noun with no article only after the article's
+does not read back (lg_unary_shape/4), so a mass noun of a table keeps
+`It is a water.'; the shape is there for what has no other way back.
 
 **Since 1.202.0 A JOIN OF WORDS THAT EVERY CHANCE MAY NEED IS MADE AT THE
 READ'S START** (ty_read_one/4, the grading run): each chance after the

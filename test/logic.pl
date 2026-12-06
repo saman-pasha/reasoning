@@ -12,7 +12,7 @@ main :-
     forall(member(S, [milestone, constants, generic, joined, diagnostics, languages,
                       code_write, code_read, code_round_trip,
                       code_english, code_general, round_trips, measure, tenses,
-                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2, marks_at_level2, refused_at_level2, where_at_level2, than_clause_at_level2, near_at_level2, unsaid_sub_at_level2, have_got_at_level2, tough_at_level2, even_and_linking_at_level2, idioms_and_measures_at_level2, counts_and_subjects_at_level2, grading_runs_at_level2]), once(S)),
+                      adjuncts, pronouns, possessors, objects, plurals, terms, individuals, relations, whens, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, meanings_apart, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, progressive, adjunct_first, passive_perfect, count_words, modals, negation, existential, adjective_alone, operator_names, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, demonstratives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, joined_terms, relatives, more_grammar_words, gerund_places, quantified_args, copula_names, relation_names, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, quantified_possessors, joined_possessors, grades_and_denials, rule_objects, no_existences, adverbs_apart, participles_at_level2, phrases_at_level2, joined_at_level2, or_and_denied, fought_at_level2, asked_at_level2, known_at_level2, now_at_level2, front_at_level2, that_at_level2, how_at_level2, here_at_level2, never_at_level2, down_at_level2, than_at_level2, none_at_level2, though_at_level2, ones_at_level2, someone_at_level2, everyone_at_level2, the_at_level2, nothing_at_level2, what_at_level2, given_at_level2, mine_at_level2, each_at_level2, that_if_at_level2, marks_at_level2, refused_at_level2, where_at_level2, than_clause_at_level2, near_at_level2, unsaid_sub_at_level2, have_got_at_level2, tough_at_level2, even_and_linking_at_level2, idioms_and_measures_at_level2, counts_and_subjects_at_level2, grading_runs_at_level2, late_adpositions_at_level2]), once(S)),
     checks_done.
 
 %% The seven sentences of the first milestone, each its logic forms in order.
@@ -2891,6 +2891,21 @@ grading_runs_at_level2 :-
                'He was more than happy to help.'-'past(more_than(happy(he, to(help(he))))).\n',
                'It was more than dubitable whether the friend was influential.'-'past(more_than(dubitable(whether(past(influential(the(friend))))))).\n',
                'It was very doubtful whether the friend was influential.'-'past(very(doubtful(whether(past(influential(the(friend))))))).\n' ]),
+           ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
+             check(S, C, Want),
+             ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
+             atomic_list_concat(['back: ', S], Label),
+             check(Label, E, S) )).
+
+late_adpositions_at_level2 :-
+    section('late adpositions, a phrase noun and an animal noun as a mass noun at level 2'),
+    typology_load(english),
+    forall(member(S-Want, [
+               'He walked past the house.'-'past(past(walk(he), the(house))).\n',
+               'She placed her arms round him.'-'past(round(place(she, of(pl(arm), she)), he)).\n',
+               'The haul up the hill went very slowly.'-'past(slowly(very(go(the(up(haul, the(hill))))))).\n',
+               'It was hell on earth.'-'past(hell_on_earth(it)).\n',
+               'Fish is good.'-'good(fish).\n' ]),
            ( ( logic_translate(english, cocolog, S, C) -> true ; C = none ),
              check(S, C, Want),
              ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),

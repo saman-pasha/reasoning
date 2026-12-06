@@ -1176,6 +1176,14 @@ ty_adjective_list(english, grade_adverb, [more_than, less_than, far_from, anythi
 %% an adjective, `far from clean').
 ty_adjective_list(english, rank, known_adj).
 ty_noun_list(english, rank, known_noun).
+%% `up', `past' and `round' adpositions only where the words read nothing
+%% else (since 1.203.0: `The haul up the hill went very slowly.', `The shot
+%% buzzed past his ear.', `She placed her arms round him.').
+ty_adjective_list(english, late_adposition, [up, past, round]).
+%% WordNet's nouns of several words no reading of their words makes (since
+%% 1.203.0: `It was hell on earth.', `His proposal was nothing but a house
+%% of cards.').
+ty_noun_list(english, phrase_noun, phrase_noun).
 %% Since 1.163.0 `one and the same' (`The themes of his stories are one
 %% and the same.').
 ty_adjective_list(english, phrase_adjective, [one_and_the_same]).
