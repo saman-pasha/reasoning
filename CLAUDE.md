@@ -31,8 +31,9 @@ example sentences, none of the first's, spread over WordNet's 45 topics
 `lexicon/SOURCES.md` says how). Every step reports both sets' counts:
 `tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4` measures the second
 as the first is measured, and test/typology.pl's english_topics holds the
-first 2 000 of it to a floor. At 1.197.0 the second set: 14 176 of the
-16 000 into the IR, 14 063 of them into Cocolog (1.196.0: 14 165 and
+first 2 000 of it to a floor. At 1.198.0 the second set: 14 180 of the
+16 000 into the IR, 14 066 of them into Cocolog (1.197.0: 14 176 and
+14 063; 1.196.0: 14 165 and
 14 052; 1.195.0: 14 146 and
 14 033; 1.194.0: 14 134 and
 14 021; 1.193.0: 14 128 and
@@ -47,11 +48,11 @@ and 13 952; 1.178.0: 14 075 and
 13 853; 1.174.0: 13 977 and 13 837; 1.173.0: 13 967 and 13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set. The sentences neither reads go to live mode once
 (since 1.180.0; `lexicon/prose-unread.tsv`, 2 883): with the model's
-answers, 23 211 of the 24 000 have an IR and 23 033 a Cocolog made from
-that IR at 1.197.0, the first set 7 931 and 7 854, the second 15 280 and
-15 179 (1.196.0: 23 197 and 23 019, the first set 7 925 and 7 848; 1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
+answers, 23 217 of the 24 000 have an IR and 23 038 a Cocolog made from
+that IR at 1.198.0, the first set 7 934 and 7 857, the second 15 283 and
+15 181 (1.197.0: 23 211 and 23 033, the first set 7 931 and 7 854; 1.196.0: 23 197 and 23 019, the first set 7 925 and 7 848; 1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
 21 117 lines the grammar reads alone are not checked: a sample of 400 has
-8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0, the 8 of 1.195.0, the 18 of 1.196.0 and the 2 of 1.197.0, which the session wrote and held to
+8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0, the 8 of 1.195.0, the 18 of 1.196.0, the 2 of 1.197.0 and the 2 of 1.198.0, which the session wrote and held to
 live mode's checks alone (1.191.0: 23 060 and 22 891, the first set 7 872
 and 7 800; 1.190.0: 22 904 and 22 749, the first set 7 716 and 7 658; 1.189.0: 23 947 and 23 698, every model IR held to the
 sentence's numbers and nouns alone, which passed 1 278 IRs the reader
@@ -1592,6 +1593,19 @@ begins: a new flag a read asks is set by the read, never left to the
 last write. **Never change a copy's code while a measure or a recount
 reads it**: tools/logic/prose.pl starts processes as it goes, and each
 reads the files at its start; work in a new copy.
+
+**Since 1.198.0 THE COUNT PART OF A NOUN PHRASE ASKS ONE TABLE**
+('$ty_cnt'/3, a number's word and an ordinal's by the word): the part is
+read some 40 000 times in a long line, so a second branch there, or a test
+at each noun phrase's end, costs the lines near the measure's 4 million
+their reading (a test of `every' at each noun phrase cost 7 600). An
+infinitive as a subject is read in the gerund's chance alone (ty_ger_ahead//1
+lets the infinitive's mark through), and the WordNet noun's chance opens it
+where the mark is the first word; a clause of its own at each subject cost
+5 000. A line's count depends on the lines its process read before it (lazy
+tables): the same line counted 3.97 million third in a file and 4.22 million
+alone, so count a line near the limit after the lines the measure puts before
+it, or compare two trees on the same file.
 
 **Since 1.197.0 A PARTICLE MAY BE TWO WORDS** (a WordNet verb of three,
 `get rid of': ty_phrasal(english, get_rid_of, get, rid_of, object)): a

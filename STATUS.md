@@ -48,6 +48,7 @@ holds its first 2 000 to a floor.
 | 1.195.0 | 14 146 | 88.4 % | 14 095 (11 492) | 14 033 (87.7 %) |
 | 1.196.0 | 14 165 | 88.5 % | 14 114 (11 502) | 14 052 (87.8 %) |
 | 1.197.0 | 14 176 | 88.6 % | 14 125 (11 512) | 14 063 (87.9 %) |
+| 1.198.0 | 14 180 | 88.6 % | 14 129 (11 514) | 14 066 (87.9 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -424,16 +425,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1069,6 +1070,130 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.198.0: an ordinal and `every' before a number, an infinitive as a
+subject, `do' with an adverb of manner, `neither ... nor', and an adverb
+before an adjective with a clause of `that'** (the owner, 2026-12-05:
+"Next").
+
+1. AN ORDINAL BEFORE A NUMBER: the template's new row
+   ty_adjective_list(english, ordinal_count, [final, first, last, next,
+   past]) between the definite article and a number, both the first items
+   of the IR's adjectives ('$ty_ordcount'/3): `The last few days.'
+   phrase(np(day, pl, def, [last, few])), `The first two chapters were
+   dull.', `He read the next three pages.'; at level 2 the(pl(last(few(day))))
+   as the number's constant was. Reading, a number's word and such an
+   adjective's are one table by the word ('$ty_cnt'/3): the part is read
+   some 40 000 times in a long line, and a second branch that asked the
+   adjective's table cost `Every day he had a new alibi for not getting a
+   job.' 41 000 inferences, past the measure's 4 million.
+2. `EVERY' BEFORE A NUMBER (ty_every_count/4): `every four years'
+   np(year, pl, every, [four]); the article's row stays singular, and is
+   asked of the singular where a number was read, so `Every weeks.' is no
+   reading. Both are time phrases (ty_time_np/2): `We rehearsed frenziedly
+   the last few days before the premiere.' [..., time(np(day, pl, def,
+   [last, few])), ...], `They added a day every four years.'. At level 2 the
+   number is a condition of the rule (`He came every two weeks.'
+   past(come(he, A)) :- week(A), two(A)), and the way back says the noun in
+   the plural (lg_every_count/3, lg_adjective_conds/3), never of a rule's
+   subject (lg_every_count_subject/1): `fish(X), many(X)' is no `every many
+   fish', and the rule is said with its if clause as before (the first cut
+   said 3 answers back so: `Every two old ladies are neatly hatted.').
+3. AN INFINITIVE AS A SUBJECT, inf(V, O, Js), singular, where its mark
+   is the sentence's first word: `To err is human.' copula(present, pos,
+   inf(err, none), adj([human])), human(to(err(someone))); `To ask at that
+   particular time was the ultimate in bad taste.'. At level 2 it is the
+   constant to(Atom), as a gerund is ing(Atom), and back the infinitive
+   (lg_entity/3, lg_const_np/4); `It is human to err.' says the same
+   Cocolog. It is read in the gerund's chance (ty_ger_ahead//1, whose
+   mark's first word now opens it too) and, where its noun needs one, in the
+   WordNet noun's chance: a clause of its own, tried at each subject of
+   every read, cost the long lines 5 000 inferences. The writer reads such
+   an IR's words back in that chance too (ty_ir_inf_subject/1), or it
+   writes none.
+4. `DO' WITH AN ADVERB OF MANNER IN ITS OBJECT'S PLACE: the template's
+   new row ty_adjective_list(english, do_manner, [badly, fine, okay,
+   poorly, well]) (ty_do_manner/2, ty_object_needed/5) and `okay' an
+   adverb: `She does well.' clause(do, present, pos, pron(3, sg, f), none,
+   [adv(well)]), well(do(she)); `She'll do okay.', `They did badly in the
+   exam.'. `He does.' stays none, and `Children should do well by their
+   parents.' keeps do_well_by: no such adverb where it begins a particle of
+   several words.
+5. NEITHER X NOR Y where a noun phrase stands, nor([X, Y]), read where the
+   text holds `nor' and written with `neither' (ty_coord_np_slot/3,
+   ty_either_word//2): `She wanted neither favor nor despite.' and at level
+   2 each item denied, is_not(past(want(she, favor))),
+   is_not(past(want(she, despite))) (lg_nored/2); adverbs too (`He spoke
+   neither loudly nor softly.'), and in a gerund before a clause (`He
+   remained impassive, showing neither interest nor concern.').
+6. AN ADVERB BEFORE AN ADJECTIVE WITH A CLAUSE AFTER `IT' (ty_it_adj/1 in
+   the chance of an infinitive after it): `It was clearly apparent that I
+   had interrupted a scene.' ap(adv(clearly, apparent), that(...)),
+   past(clearly(apparent(it, that(...)))).
+7. 2 LINES OF THE FIRST SET ANSWERED IN THE SESSION: `The addition of a
+   leap day every four years.' as `A leap day is added every four years.',
+   and `It was immediately and indubitably apparent that I had interrupted
+   a scene of lovers.' as `It was immediately apparent and indubitably
+   apparent that I had interrupted a scene of lovers.', both with a
+   Cocolog; no reader of meaning has checked them. Live mode's check
+   refused `She'll do okay by herself.' for `She'll do okay on her own.'
+   (a rewrite leaves out no word: `own').
+
+COST: each language's bench reads more: English 17 271 186 inferences
+(1.197.0: 17 232 366, +0.23 %), German 27 900 116 (27 859 780), Spanish
+29 069 258 (28 946 238, +0.42 %), Italian 17 145 458 (17 074 638), French
+14 757 114 (14 726 866), Persian 18 860 394 (18 836 994): every noun
+phrase's count part asks one table, a subject asks for the infinitive's
+mark in the gerund's chance, a clause with no object asks for `do' and its
+adverb, and the read back asks whether the IR's subject is an infinitive.
+The first cuts lost 4 lines of the first set past the measure's 4 million
+inferences (`Every day he had a new alibi for not getting a job.', `The
+setting sun showed the outlined figure of a man standing on the hill.'):
+the ordinal's table asked in a branch of its own at each count part cost
+41 000 inferences, and the infinitive subject's clause of its own 5 000.
+The writer wrote no infinitive subject until it read the words back in the
+gerund's chance (test/typology.pl's counts_and_subjects found it).
+test/typology.pl's counts_and_subjects and test/logic.pl's
+counts_and_subjects_at_level2 are the checks.
+
+Counts. The grammar alone: the first set 7 287 into the IR and 7 224 into
+Cocolog (1.197.0: 7 285 and 7 222), the second 14 180 and 14 066 (14 176
+and 14 063). Line by line: on the first set 2 new IRs, both with Cocolog
+(`To ask at that particular time was the ultimate in bad taste.', `We
+rehearsed frenziedly the last few days before the premiere.'), 0 lost, 0
+read otherwise; on the second set 4 new IRs, 3 with Cocolog (`She wanted
+neither favor nor despite.', `The orchestra omitted the last twelve bars
+of the song.'), 0 lost, 0 read otherwise. 2 of the 4 read `every' with a
+number as the verb's object, as 1.197.0 reads `She reads every day.': `The
+workers spell every four hours.' with the hours as what is spelled, and `A
+President is elected every four years.' with the years as an object
+complement (no Cocolog). The answers recounted (tools/logic/live.pl
+recount): 4 changed, 4 lines the grammar reads now (1 of the first set, 3
+of the second), 3 with a Cocolog; with the 2 of the session, of the 2 883
+lines 2 100 have an IR (1.197.0: 2 094) and 1 921 a Cocolog (1 916); 783
+have none; 435 rows are kept. With the answers, **the first set 7 934 of
+8 000 into the IR (99.2 %) and 7 857 into Cocolog (98.2 %)** (1.197.0:
+7 931 and 7 854), the second 15 283 and 15 181 (15 280 and 15 179);
+together 23 217 of the 24 000 (96.7 %) and 23 038 (96.0 %).
+
+Not done: 66 lines of the first set with no IR, 717 of the second; `every'
+with a number, and any time phrase of `every', where a verb's object or an
+object complement stands, which is read as that object (`She reads every
+day.', `The workers spell every four hours.', `A President is elected
+every four years.'), and a noun phrase of time as an object (`They added a
+day every four years.' reads `a day' as a time); `on one's own' (`She'll
+do okay on her own.'); a noun with a clause of a question word (`No idea
+how overweening he would be.', `A rough idea how long it would take.') and
+`no matter who' (`it was no matter who won the games'); an equative after
+a noun (`A rectangular figure twice as long as it is wide.'); `neither ...
+nor' joining adpositions or verbs (`showing neither interest in nor
+concern for our plight', `you can neither prove nor disprove God's
+existence'); adverbs joined before a participle (`exactly and tersely
+described'); `about once every month'; a superlative of `of' in apposition
+(`that most foreign of American cities'); `In Hindu folklore Rama is the
+epitome of chivalry and courage and obedience to sacred law.', past 60
+million inferences; and the 1.197.0 list but its items this release
+reads.
 
 **1.197.0: WordNet's verbs of three words, an equative with a clause or
 a grade, a noun phrase of measure before an adjective, and a graded
@@ -2250,6 +2375,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.195.0 | 7 274 | 7 252 (6 210) | 7 211 (90.1 %) |
 | 1.196.0 | 7 280 | 7 258 (6 214) | 7 217 (90.2 %) |
 | 1.197.0 | 7 285 | 7 263 (6 218) | 7 222 (90.3 %) |
+| 1.198.0 | 7 287 | 7 265 (6 220) | 7 224 (90.3 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -2370,6 +2496,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.195.0 | 7 211 | 90.1 % | a main clause with no subject before a subordinate clause (`Tripped when he stepped backward.`), `has got` read as `has` (`He's got the fidgets.`), an adjective whose infinitive's object is the subject (`Problems of this type are very difficult to solve.` ap(adv(very, difficult), inf(solve, gap))), a graded adjective before an infinitive after `it`, six verbs that take a question, `either` before `or`: 5 new IRs, 4 with Cocolog, 0 lost, 0 read otherwise; on the second set 12 new IRs, all 12 with Cocolog, 0 lost, 1 read better (`Processed cheeses are easy to spread.`) |
 | 1.196.0 | 7 217 | 90.2 % | `even` after a determiner (`An even application of varnish.`), `act`, `continue`, `lie` and `sit` linking verbs (`The plow lay sidelong on the ground.`), a person and a clause after `remind` and `tell` (`He reminded Mao that the paper tiger had nuclear teeth.`), `under` a particle (`Their competitors went under.`), `therefor` and its kin, a plural noun first (`Acts contrary to our code of ethics.` the acts), a modal's word no noun: 7 new IRs, 7 with Cocolog, 2 lines read otherwise for the better; 1 line lost, whose reading was wrong (`Counter conditioning lies behind many of the procedures used in behavior therapy.` with `lies` a noun, past the measure's limit now); on the second set 19 new IRs, 19 with Cocolog, 0 lost, 4 read otherwise for the better |
 | 1.197.0 | 7 222 | 90.3 % | WordNet's verbs of three words (`He fell short of our expectations.` fall_short_of, `The duties of citizenship are lost sight of ...`), an equative with a clause or a grade (`He is every bit as mean as she is.`), a noun phrase of measure before an adjective and alone (`Five feet tall.`), a graded adjective before its infinitive (`Clearly indisposed to grant their request.`): 5 new IRs, 5 with Cocolog, 0 lost, 0 read otherwise; on the second set 11 new IRs, 11 with Cocolog, 0 lost, 1 read otherwise for the better |
+| 1.198.0 | 7 224 | 90.3 % | an ordinal before a number (`The first two chapters were dull.`), `every` before a number (`He came every two weeks.`), an infinitive as a subject (`To err is human.`), `do` with an adverb of manner (`She does well.`), `neither ... nor` between noun phrases (`She wanted neither favor nor despite.`), an adverb before an adjective with a clause after `it`: 2 new IRs, 2 with Cocolog, 0 lost, 0 read otherwise; on the second set 4 new IRs, 3 with Cocolog, 0 lost, 2 of them `every` with a number read as the verb's object |
 
 ## What "parked" means
 

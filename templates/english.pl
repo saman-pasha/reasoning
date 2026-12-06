@@ -1109,6 +1109,9 @@ ty_adjective_list(english, after_determiner, [even]).
 %% `as': `He is every bit as mean as she is.' adj([ap(adv(every_bit,
 %% adv(as, mean)), pp(as, ...))]), `twice as long as it is wide'.
 ty_adjective_list(english, equative_grade, [about, almost, every_bit, exactly, fully, half, just, nearly, quite, twice]).
+%% Adjectives that may stand between a definite article and its number
+%% (since 1.198.0): `the last few days', `the first two chapters'.
+ty_adjective_list(english, ordinal_count, [final, first, last, next, past]).
 %% The adjectives a group's may be where an object or an adposition's noun
 %% phrase stands, and though they are nouns' words too (since 1.129.0: `for
 %% the poor', `The living knew themselves.').
@@ -1371,6 +1374,13 @@ ty_adverb(english, there, there).
 %% though.' [adv(though)]); before a clause it stays the subordinator,
 %% read first.
 ty_adverb(english, though, though).
+%% `okay' an adverb (since 1.198.0, WordNet's: `She did okay.').
+ty_adverb(english, okay, okay).
+%% The adverbs of manner a verb that always takes an object takes in its
+%% object's place (since 1.198.0, ty_roles_ok/2): `She does well.',
+%% `She'll do okay on her own.' clause(do, future, pos, ..., none,
+%% [adv(okay), ...]); `He does.' stays none.
+ty_adjective_list(english, do_manner, [badly, fine, okay, poorly, well]).
 ty_adverb(english, very, very).
 %% `more' grades an adjective as its comparative (since 1.120.0); a short
 %% adjective's comparative is one word (ty_comparative/4: `taller',

@@ -984,6 +984,12 @@ lg_statement(C, Items) :-
     lg_statement(CY, Items1),
     lg_statement(CX, Items2),
     append(Items1, Items2, Items).
+%% NEITHER X NOR Y (since 1.198.0) where an object or a subject stands is
+%% the clause of each item denied: `She wanted neither favor nor despite.'
+%% is_not(past(want(she, favor))), is_not(past(want(she, despite))).
+lg_statement(C, Items) :-
+    lg_nored(C, Cs), !,
+    lg_statements(Cs, Items).
 lg_statement(C, Items) :-
     lg_joined(C, Cs), !,
     lg_statements(Cs, Items).
@@ -1233,6 +1239,21 @@ lg_notbut(C, CY, CX) :-
     lg_set_subject(C, Y, CY),
     lg_set_subject(C, X, CX0),
     lg_deny_clause(CX0, CX).
+
+lg_nored(C, Cs) :-
+    lg_object(C, O), nonvar(O), O = nor(Xs), is_list(Xs), !,
+    findall(C1, ( member(X, Xs), lg_set_object(C, X, C0), lg_deny_clause(C0, C1) ), Cs),
+    Cs = [_, _|_].
+%% ... and adverbs (`He spoke neither loudly nor softly.'
+%% is_not(past(loudly(speak(he)))), is_not(past(softly(speak(he))))).
+lg_nored(clause(V, T, pos, S, O, Js), Cs) :-
+    is_list(Js), append(B, [J|A], Js), nonvar(J), J = adv(N), nonvar(N), N = nor(Ms), is_list(Ms), !,
+    findall(clause(V, T, neg, S, O, Js1), ( member(M, Ms), append(B, [adv(M)|A], Js1) ), Cs),
+    Cs = [_, _|_].
+lg_nored(C, Cs) :-
+    lg_subject(C, S), nonvar(S), S = nor(Xs), is_list(Xs), !,
+    findall(C1, ( member(X, Xs), lg_set_subject(C, X, C0), lg_deny_clause(C0, C1) ), Cs),
+    Cs = [_, _|_].
 
 lg_deny_clause(clause(V, T, pos, S, O), clause(V, T, neg, S, O)).
 lg_deny_clause(clause(V, T, pos, S, O, Js), clause(V, T, neg, S, O, Js)).
@@ -2884,6 +2905,14 @@ lg_entity(ger(pass(V2), none, Js2), E, Ms) :- !,
         lg_entity(ger(V2, none, Js3), E, Ms)
     ;   lg_entity(ger(V2, pron(3, sg, zero), Js2), E, Ms)
     ).
+%% AN INFINITIVE AS A SUBJECT (since 1.198.0), inf(V, O, Js), is the
+%% constant to(Atom), its atom said of someone, as a gerund's ing(Atom):
+%% `To err is human.' human(to(err(someone))); and back.
+lg_entity(Inf, ent(const(to(Xc)), [], const), Rels) :-
+    nonvar(Inf), functor(Inf, inf, _), lg_inf_parts(Inf, V2, O2, Js2), !,
+    lg_inf_fun_out(rel, const(someone), V2, O2, Js2, F, Rels),
+    lg_out_term(F, [], _, Xc),
+    ( ground(Xc) -> true ; lg_no(shape(Inf)) ).
 lg_entity(ger(V2, O2, Js2), ent(const(ing(Xc)), [], const), Rels) :- !,
     lg_inf_fun_out(rel, const(someone), V2, O2, Js2, F, Rels),
     lg_out_term(F, [], _, Xc),
@@ -3656,6 +3685,7 @@ lg_det_term(T) :-
     ;   T = less_than(X) -> lg_det_term(X)
     ;   T = half(X) -> lg_det_term(X)
     ;   T = ing(X) -> lg_inf_shape(X)
+    ;   T = to(X) -> lg_inf_shape(X)
     ;   T =.. [F, X], lg_part_fun(_, F) -> ( lg_det_term(X) -> true ; memberchk(X, [we, you, they]) )
     ).
 
@@ -4135,7 +4165,8 @@ lg_group_ir(L, [F|Run], IR) :-
     Run = [_|_], append(Init, [rule(H, B)], [F|Run]), !,
     lg_ind_map(L, Init, Map),
     lg_body_list(B, Cs),
-    lg_rule_ir_inds(L, Map, H, Cs, IR).
+    lg_rule_ir_inds(L, Map, H, Cs, IR),
+    \+ lg_every_count_subject(IR).
 lg_group_ir(L, [F|Run], IR) :-
     Run = [_|_], !,
     append(Init, [fact(A)], [F|Run]),
@@ -4192,7 +4223,7 @@ lg_group_ir(L, [query(A)], question(IR)) :- lg_core(A, pred(_, _)), lg_atom_ir(L
 lg_core(at(_, P), C) :- !, lg_core(P, C).
 lg_core(modified(_, P), C) :- !, lg_core(P, C).
 lg_core(P, P).
-lg_group_ir(L, [rule(H, B)], IR) :- lg_body_list(B, Cs), lg_rule_ir(L, H, Cs, IR).
+lg_group_ir(L, [rule(H, B)], IR) :- lg_body_list(B, Cs), lg_rule_ir(L, H, Cs, IR), \+ lg_every_count_subject(IR).
 
 %% The individuals a group brings in, each said as its term's indefinite
 %% noun phrase (lg_const_np/4: a(big(dog)) `a big dog', a(pl(book))
@@ -4333,6 +4364,11 @@ lg_rule_ir(L, H, Cs, sub(if, Main, Cond)) :-
 lg_adjective_conds(_, [], []).
 lg_adjective_conds(L, [pred(A, [V])|Cs], [A|As]) :-
     V == var(1), lg_class_ok(L, A/1, adjective),
+    lg_adjective_conds(L, Cs, As).
+%% A number of a plural first (since 1.198.0, `every four years': year(A),
+%% four(A)).
+lg_adjective_conds(L, [pred(C, [V])|Cs], [C|As]) :-
+    V == var(1), atom(C), '$ty_count_word'(L, _, C, pl), \+ lg_class_ok(L, C/1, adjective),
     lg_adjective_conds(L, Cs, As).
 lg_adjective_conds(L, [pred(nn, [const(M), V])|Cs], [n(M)|As]) :-
     V == var(1), atom(M), lg_class_ok(L, M/1, noun),
@@ -5020,11 +5056,24 @@ lg_arg_np(L, vmap(Map, How), T, NP) :- !,
 lg_arg_np(L, map(Cs), const(C), NP) :- !, lg_const_np(L, Cs, C, NP).
 lg_arg_np(_, sub(C, NP), const(C1), NP) :- C1 == C, !.
 lg_arg_np(L, sub(C, NP), const(C1), NP1) :- !, lg_const_np(L, [sub(C, NP)], C1, NP1).
-lg_arg_np(_, var1(NP), var(1), NP) :- !.
+lg_arg_np(L, var1(NP0), var(1), NP) :- !, lg_every_count(L, NP0, NP).
 lg_arg_np(_, wh, var(_), wh(W)) :- !, member(W, [who, what]).
 lg_arg_np(_, every, var(_), qp(every, K)) :- !, member(K, [thing, person]).
 lg_arg_np(_, no, var(_), qp(no, K)) :- !, member(K, [person, thing]).
 lg_arg_np(L, _, const(C), NP) :- lg_const_np(L, [], C, NP).
+%% A noun phrase of `every' whose first adjective is a number of a plural
+%% (since 1.198.0) is said in the plural: `meet(they, A) :- year(A),
+%% four(A).' is `They meet every four years.'.
+lg_every_count(L, NP0, NP) :-
+    (   nonvar(NP0), NP0 = np(N, sg, every, [C|As]), atom(C), '$ty_count_word'(L, _, C, pl)
+    ->  NP = np(N, pl, every, [C|As])
+    ;   NP = NP0
+    ).
+%% `Every' with a number is said of no rule's subject (since 1.198.0):
+%% `fish(X), many(X)' is no `every many fish', nor `lady(X), two(X)'
+%% `every two ladies'; the rule is said with its if clause, as before.
+lg_every_count_subject(IR) :-
+    lg_subject(IR, S), nonvar(S), S = np(_, pl, every, _).
 %% A term the Cocolog reader made of a constant with an atom's term inside
 %% (since 1.164.0: the(that(attitude, past(fun(work))))) is that constant.
 lg_arg_np(L, _, fun(F, As), NP) :-
@@ -5105,6 +5154,8 @@ lg_const_np(L, Cs, more_than(T), more_than(NP)) :- nonvar(T), !, lg_const_np(L, 
 lg_const_np(L, Cs, less_than(T), less_than(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, half(T), half(NP)) :- nonvar(T), !, lg_const_np(L, Cs, T, NP).
 lg_const_np(L, Cs, T, part(Q, NP)) :- compound(T), T =.. [F, X], lg_part_fun(Q, F), !, lg_const_np(L, Cs, X, NP).
+lg_const_np(L, _, to(X), Inf) :- nonvar(X), lg_inf_term(L, X, Inf0), !,
+    lg_inf_parts(Inf0, V, O, Js), ( Js == [] -> Inf = inf(V, O) ; Inf = inf(V, O, Js) ).
 lg_const_np(L, _, ing(X), ger(V, O, Js)) :- nonvar(X), lg_inf_term(L, X, Inf), !, lg_inf_parts(Inf, V0, O0, Js0),
     (   O0 == qp(some, person) -> V = pass(V0), O = none, Js = Js0
     ;   O0 == none, append(B, [J|A], Js0), nonvar(J), J = pp(P, Q), Q == qp(some, person)

@@ -2692,7 +2692,11 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_moved_read(L, Text, Lowered, Topics, Mood, IR1)
     *-> true
     ;   ty_wnn_chance(L, Lowered, Ns),
+        %% an infinitive as a subject here too (since 1.198.0: `To ask at
+        %% that particular time was the ultimate in bad taste.')
+        ( Lowered = [IW|_], atom(IW), '$ty_infm1'(IW, L, _) -> b_setval('$ty_ger', on) ; true ),
         ty_ingn_rows(L, Ns, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        b_setval('$ty_ger', off),
         \+ ty_ingn_stray(Ns, IR1)
     *-> true
     ;   ty_pvc_read(row, L, Text, Written, Lowered, Topics, Mood, IR1)
@@ -4065,7 +4069,7 @@ ty_cand_chance(L, Ws) :-
     ty_cand_words(L, Ws).
 
 ty_cand_words(L, Ws) :-
-    \+ \+ ( member(K, [and, or, but]), ty_conjunction_first(L, K, W), memberchk(W, Ws) ).
+    \+ \+ ( member(K, [and, or, but, nor]), ty_conjunction_first(L, K, W), memberchk(W, Ws) ).
 
 ty_it_inf(S0, S0) :-
     (   var(S0) -> true ; nb_current('$ty_itinf', on) ),
@@ -4536,6 +4540,10 @@ ty_ir_cmdv(L, IR, W) :-
 ty_ger_chance(L, Ws) :-
     '$ty_ger_made'(L),
     once(( member(W, Ws), atom(W), atom_concat(_, ing, W) )).
+%% Since 1.198.0 the chance of an infinitive as a subject too, where its
+%% mark is the first word (`To err is human.').
+ty_ger_chance(L, [W|_]) :-
+    '$ty_ger_made'(L), atom(W), '$ty_infm1'(W, L, _), !.
 
 ty_read_words(L, Text, Written, Surface0, Topics, Mood, IR1) :-
     ty_first_written(L, Written, Surface0, Surface),
@@ -5202,7 +5210,7 @@ ty_reads_as(Mood, L, IR0, Tokens, Topics, Massr) :-
            b_setval('$ty_massr', Massr),
            b_setval('$ty_av', on),
            b_setval('$ty_cmp', on),
-           ( ty_ir_ger(IR0) -> b_setval('$ty_ger', on), b_setval('$ty_words', Tokens) ; b_setval('$ty_ger', off) ),
+           ( ( ty_ir_ger(IR0) -> true ; ty_ir_inf_subject(IR0) ) -> b_setval('$ty_ger', on), b_setval('$ty_words', Tokens) ; b_setval('$ty_ger', off) ),
            ( IR0 = dep(_, _) -> b_setval('$ty_dep', on) ; true ),
            ( nb_current('$ty_cand_w', on) -> b_setval('$ty_cand', on) ; true ),
            ty_parse_reset(L),
@@ -5246,6 +5254,13 @@ ty_ir_ger(T) :-
     (   T = ger(_, _, _) -> true
     ;   T =.. [_|As], member(A, As), ty_ir_ger(A)
     ), !.
+
+%% An IR whose subject is an infinitive (since 1.198.0): its words are read
+%% back with the gerund's chance on too, where the reader reads such a
+%% subject (ty_role_verbal/5). Asked of the IR's top alone: the subject
+%% begins the sentence.
+ty_ir_inf_subject(clause(_, _, _, S, _, _)) :- nonvar(S), S = inf(_, _, _).
+ty_ir_inf_subject(copula(_, _, S, _)) :- nonvar(S), S = inf(_, _, _).
 
 %% An IR holds a noun phrase of time as an adjunct (since 1.140.0), or
 %% (since 1.159.0) one of measure, meas(Adverb, NP): its words are read back
@@ -6741,6 +6756,7 @@ ty_subject_number(Nm, sg) :- nonvar(Nm), Nm = name(_).
 ty_subject_number(Qp, N) :- nonvar(Qp), Qp = qp(Q, _), ty_qp_number(Q, N).
 ty_subject_number(W, sg) :- nonvar(W), W = wh(_).
 ty_subject_number(G, sg) :- nonvar(G), G = ger(_, _, _).
+ty_subject_number(G, sg) :- nonvar(G), G = inf(_, _, _).
 ty_subject_number(G, N) :- nonvar(G), G = gap(H, _, _), ty_subject_number(H, N).
 ty_subject_number(rel(np(_, N, _, _), _), N).
 ty_subject_number(rel(Qp, _), N) :- nonvar(Qp), Qp = qp(Q, _), ty_qp_number(Q, N).
@@ -6787,6 +6803,7 @@ ty_coord_number(and, Xs, N) :-
     ty_agreement(P1, pl, N).
 ty_coord_number(or, Xs, N) :- last(Xs, X), ty_subject_number(X, N).
 ty_coord_number(rather, [X|_], N) :- ty_subject_number(X, N).
+ty_coord_number(nor, Xs, N) :- last(Xs, X), ty_subject_number(X, N).
 
 %% A verb the rule moved, in a language with question forms, is the
 %% question form if positive (`does see') and its negative if negative
@@ -7557,6 +7574,7 @@ ty_ir_features(_, recip(_), [def, pl, _, _]) :- !.
 ty_ir_features(L, emph(NP, _), F) :- !, ty_ir_features(L, NP, F).
 ty_ir_features(_, group(_), [D, pl, unknown, _]) :- !, ty_def_feature(def, D).
 ty_ir_features(_, ger(_, _, _), [D, sg, unknown, _]) :- !, ty_def_feature(def, D).
+ty_ir_features(_, inf(_, _, _), [D, sg, unknown, _]) :- !, ty_def_feature(def, D).
 ty_ir_features(L, C, F) :-
     ty_coord_np(C, K, Xs), !,
     findall(F1, ( member(X, Xs), ty_ir_features(L, X, F1) ), Fs),
@@ -8351,13 +8369,20 @@ ty_roles_ok(L, clause(V, infinitive, _, S, O, Js)) :- !,
     ->  \+ ( is_list(Js), member(J, Js), nonvar(J), J = adv(_) )
     ;   true
     ).
-ty_roles_ok(L, clause(V, T, _, S, O, _)) :-
+ty_roles_ok(L, clause(V, T, _, S, O, Js)) :-
     (   ty_role_animacy(V, s, A) -> ty_np_animacy(L, S, A) ; true ),
     (   ty_role_animacy(V, o, none) -> O == none ; true ),
     (   nonvar(V), ty_role_animacy(V, o, some)
-    ->  ( nonvar(T), T = pass(_) -> O == none ; O \== none )
+    ->  ( nonvar(T), T = pass(_) -> O == none ; O \== none -> true ; ty_do_manner(L, Js) )
     ;   true
     ).
+
+%% A clause of such a verb with no object, an adverb of the template's
+%% ty_adjective_list(L, do_manner, Adverbs) among its adjuncts (since
+%% 1.198.0): `She does well.'.
+ty_do_manner(L, Js) :-
+    is_list(Js), member(J, Js), nonvar(J), J = adv(M), atom(M),
+    ty_adjective_list(L, do_manner, Ms), memberchk(M, Ms), !.
 
 %% A question of `do' as the main verb has no adverb whose word begins a
 %% verb's form (since 1.142.0): `What did the boy see?' is no doing with
@@ -8499,7 +8524,10 @@ ty_clause_part(v, L, clause(V, T, P, Sb, O, Js), _, W0, W) :-
     b_setval('$ty_csubj', Sb),
     ty_verb_polarity(L, P, VP),
     ty_verb_group(L, V, T, N, VP, O, Js, Ws, W0, W1),
-    ( atom(V), ty_role_animacy(V, o, some) -> ty_object_needed(L, T, O, Ws, W1) ; true ),
+    (   atom(V), ty_role_animacy(V, o, some)
+    ->  ( O == none, var(W1), ty_do_manner(L, Js) -> true ; ty_object_needed(L, T, O, Ws, W1) )
+    ;   true
+    ),
     ty_meant(L, verb(V), Ws, W1, W).
 %% An adverb ty_vg_adverb/10 read inside the verb's words is the first of
 %% the clause's adjuncts (`$ty_vadv' holds it with the list's variable,
@@ -8568,6 +8596,8 @@ ty_split_object(O) :- \+ ( nonvar(O), O = np(_, sg, mass, _) ).
 ty_object_needed(_, infinitive, _, _, _) :- !.
 ty_object_needed(L, T, O, Ws, S) :-
     (   nonvar(T), T = pass(_) -> true
+    ;   O == none, nonvar(S), S = [X|R], atom(X), ty_adjective_list(L, do_manner, Ms), memberchk(X, Ms),
+        \+ ( '$ty_pmulti'(X, L, _, More), append(More, _, R) ) -> true
     ;   O \== none,
         \+ ( Ws = [W], nonvar(S), S = [X|_], atom(X), ty_negation(L, _, _, [W, X], _) )
     ).
@@ -9202,6 +9232,7 @@ ty_ger_ahead(L, S0, S0) :-
     (   var(S0) -> '$ty_ger_made'(L)
     ;   nb_current('$ty_ger', on), S0 = [W|R], atom(W),
         (   atom_concat(_, ing, W) -> true
+        ;   '$ty_infm1'(W, L, _) -> true
         ;   R = [W2|_], atom(W2), atom_concat(_, ing, W2), ( '$ty_avw'(W, L) -> true ; ty_phrase_negation(L, [W]) )
         )
     ).
@@ -9499,14 +9530,18 @@ ty_time_np(L, NP) :-
     nonvar(NP),
     (   NP = all(NP1) -> nonvar(NP1), NP1 = np(N, sg, D, []), memberchk(D, [this, that])
     ;   NP = np(N, _, D, As),
-        (   memberchk(D, [all, every, each, this, that]) -> As == []
+        (   memberchk(D, [all, every, each, this, that]) -> ( As == [] -> true ; D == every, As = [C], atom(C), '$ty_count_word'(L, _, C, pl) )
         ;   D == mass, As = [A], memberchk(A, [last, next])
+        ;   D == def, As = [O, C], atom(O), atom(C), '$ty_ordcount'(_, L, O), '$ty_count_word'(L, _, C, _)
         ;   D == indef, As == [], NP = np(_, sg, _, _)
         )
     ),
     ty_noun_of(L, time, N).
 %% (since 1.177.0 an indefinite singular of time with no adjective, a
-%% length of time: `He waited a moment.' time(np(moment, sg, indef, [])))
+%% length of time: `He waited a moment.' time(np(moment, sg, indef, [])));
+%% since 1.198.0 `every' and a number (`every four years'), and the
+%% definite article, an ordinal's adjective and a number (`the last few
+%% days').
 
 ty_time_item(L, NP) -->
     (   { var(NP) -> true ; NP \= meas(_, _) },
@@ -12096,6 +12131,9 @@ ty_verb_row(L, V, T, N, P, Words) :-
 :- dynamic('$ty_pron_rowf'/3).
 %% A number's article word, its number and its noun's (since 1.127.0).
 :- dynamic('$ty_count_word'/4).
+:- dynamic('$ty_ordcount'/3).
+:- dynamic('$ty_cnt'/3).
+:- dynamic('$ty_infm1'/3).
 %% A language with a ty_adjective_group/2 row (since 1.127.0), and the
 %% article words of its definiteness of a plural.
 :- dynamic('$ty_group_made'/1).
@@ -12247,6 +12285,9 @@ ty_vfirst_make(L) :-
     retractall('$ty_pron_word'(L, _)),
     retractall('$ty_pron_rowf'(L, _, _)),
     retractall('$ty_count_word'(L, _, _, _)),
+    retractall('$ty_ordcount'(_, L, _)),
+    retractall('$ty_cnt'(_, L, _)),
+    retractall('$ty_infm1'(_, L, _)),
     retractall('$ty_group_made'(L)),
     retractall('$ty_hyph_made'(L)),
     retractall('$ty_group_listed'(L, _)),
@@ -12325,6 +12366,11 @@ ty_vfirst_make(L) :-
     forall(( ty_pronoun(L, _, [PF|PR], _), \+ '$ty_pron_rowf'(L, PF, [PF|PR]) ), assertz('$ty_pron_rowf'(L, PF, [PF|PR]))),
     forall(( ty_article(L, CD, _, CN, CW), ty_count_det(CD), atom(CW), \+ sub_atom(CW, _, _, _, ' '), \+ '$ty_count_word'(L, CW, CD, CN) ),
            assertz('$ty_count_word'(L, CW, CD, CN))),
+    forall(( ty_adjective_list(L, ordinal_count, OCs), is_list(OCs), member(OC, OCs), once(ty_adjective(L, OC, _, _, OCW)), atom(OCW) ),
+           assertz('$ty_ordcount'(OCW, L, OC))),
+    forall('$ty_count_word'(L, CW1, CD1, CN1), assertz('$ty_cnt'(CW1, L, c(CD1, CN1)))),
+    forall('$ty_ordcount'(OCW1, L, OC1), assertz('$ty_cnt'(OCW1, L, o(OC1)))),
+    forall(ty_infinitive_mark(L, [IM1|IMs]), assertz('$ty_infm1'(IM1, L, [IM1|IMs]))),
     ( ty_adjective_group(L, _) -> assertz('$ty_group_made'(L)) ; true ),
     ( ty_hyphen_word(L, last) -> assertz('$ty_hyph_made'(L)) ; true ),
     forall(( ty_adjective_list(L, group, GB), ( is_list(GB) -> member(GA, GB) ; ty_lex_base_read(GB), '$ty_lexw'(GB, GA) ),
@@ -12615,14 +12661,34 @@ ty_role(L, s, group(A), F) --> ty_group_words(L, A, F, no).
 %% with no gerund row fails the clause at its first goal ('$ty_ger_made'/1),
 %% one inference a subject: the gerund's own test cost every subject three,
 %% and a Spanish reading passed test/typology.pl's 20 000.
+%% Since 1.198.0 the gerund and the infinitive below are one clause after
+%% the gerund's chance (ty_ger_ahead//1, which the infinitive's mark first
+%% passes too): a clause of the infinitive's own, tried at each subject of
+%% every read, cost the long lines 5 000 inferences.
 ty_role(L, s, G, F) -->
     { '$ty_ger_made'(L) },
     ty_ger_ahead(L),
     ty_ger_first,
+    ty_role_verbal(L, G, F).
+
+ty_role_verbal(L, G, F) -->
     { var(G) -> true ; G = ger(_, _, _) },
     { G = ger(V, O, Js) },
     ty_gerund(L, V, O, Js),
     { ty_ir_features(L, G, F) }.
+%% AN INFINITIVE AS A SUBJECT (since 1.198.0), inf(V, O, Js), singular:
+%% read only where its mark begins the sentence, as the gerund's
+%% (`To err is human.' copula(present, pos, inf(err, none, []),
+%% adj([human])), `To ask at that time was rude.'), and only in a language
+%% whose infinitive has a mark of its own, asked first by the word
+%% ('$ty_infm1'/3, made at load): the clause is tried at each subject.
+ty_role_verbal(L, G, F, S0, S) :-
+    (   var(S0) -> nonvar(G), G = inf(_, _, _)
+    ;   S0 = [W|_], '$ty_infm1'(W, L, Ms), append(Ms, _, S0)
+    ),
+    G = inf(V, O, Js),
+    ty_infinitive(L, V, O, Js, S0, S),
+    ty_ir_features(L, G, F).
 ty_role(L, o, group(A), F) --> { ty_group_gate(A) }, ty_group_words(L, A, F, yes).
 
 %% A personal pronoun in its role; an object clitic's words stood in the
@@ -12940,6 +13006,14 @@ ty_coord_np_slot(C, K, Xs) :-
     ;   C =.. [K, Xs], memberchk(K, [and, or, rather]), is_list(Xs)
     ),
     ( K == rather -> Xs = [_, _] ; true ).
+%% NEITHER X NOR Y (since 1.198.0): nor([X, Y]) where a noun phrase
+%% stands, both denied (`She wanted neither favor nor despite.'), the
+%% template's ty_correlative(L, nor, Words) before the first item, read
+%% and written (ty_either_word//2); tried only where the text holds `nor'
+%% (ty_coord_ahead//2).
+ty_coord_np_slot(C, nor, [X, Y]) :-
+    (   var(C) -> true ; C = nor(_) ),
+    C = nor([X, Y]).
 %% NOT X BUT Y (since 1.157.0): but([not(X), Y]) where a noun phrase
 %% stands, the first denied and the second said (`Stunned scientists found
 %% not one but at least three viruses.'), read in the chance of things
@@ -12955,14 +13029,15 @@ ty_coord_np_slot(C, but, [not(X), Y]) :-
 %% despite.' or([np(favor, ...), np(despite, ...)])); writing, it is not
 %% written.
 ty_either_word(L, K, S0, S) :-
-    (   K == or, nonvar(S0), ty_correlative(L, either, Ws), append(Ws, S1, S0)
+    (   K == nor -> ty_correlative(L, nor, Ws), append(Ws, S, S0)
+    ;   K == or, nonvar(S0), ty_correlative(L, either, Ws), append(Ws, S1, S0)
     ->  S = S1
     ;   S = S0
     ).
 
 %% A coordination of noun phrases, as written: its kind and its items.
 ty_coord_np(C, K, Xs) :-
-    nonvar(C), C =.. [K, Xs], memberchk(K, [and, or, rather]), is_list(Xs).
+    nonvar(C), C =.. [K, Xs], memberchk(K, [and, or, rather, nor]), is_list(Xs).
 
 %% A coordination of noun phrases or of clauses, as written.
 ty_coord_any(C, K, Xs) :-
@@ -14113,8 +14188,12 @@ ty_np(L, NP0, [FDef, N, Anim, G], Next) -->
       ),
       ( var(As) -> append(Bs, As2, As) ; true ),
       ( var(BRows) -> Adjs = Adjs1 ; append(BRows, Adjs1, Adjs) ),
-      ty_np_ok(L, NP, Det, Noun, Adjs, Anim, Next),
-      ( K = [_] -> ty_count_def(Def) ; true ),
+      (   K = [_|_]
+      ->  ty_every_count(L, NP, Det, NPa),
+          ty_np_ok(L, NPa, Det, Noun, Adjs, Anim, Next),
+          ty_count_def(Def)
+      ;   ty_np_ok(L, NP, Det, Noun, Adjs, Anim, Next)
+      ),
       ty_def_feature(Def, FDef) }.
 
 %% ty_adjective_before(L, Meaning): the adjective stands before the noun
@@ -14184,15 +14263,34 @@ ty_np_part(d, _, L, np(M, N, Def, _), got(Det, Noun, _, b(_, _, w([C])), _), Nex
     ;   ty_det(L, Def, Noun-N, Det)
     ),
     { ty_count_def(Def), once('$ty_count_word'(L, W, C, N)) }, [W].
+ty_np_part(d, _, L, np(M, N, Def, _), got(Det, Noun, _, b(_, _, w([O, C])), _), Next) -->
+    (   { ty_no_article(Next, L, Def) ; Def == def, nonvar(M), '$ty_bare'(L, M) }
+    ->  { Det = none }
+    ;   ty_det(L, Def, Noun-N, Det)
+    ),
+    { ty_count_def(Def), once('$ty_ordcount'(OW, L, O)), once('$ty_count_word'(L, W, C, N)) }, [OW, W].
 ty_np_part(d, _, L, np(M, N, Def, _), got(Det, Noun, _, b(_, _, r(K, AsK, As)), _), Next) -->
     (   { ty_no_article(Next, L, Def) ; Def == def, nonvar(M), '$ty_bare'(L, M) }
     ->  { Det = none }
     ;   ty_det(L, Def, Noun-N, Det)
     ),
-    (   [W], { '$ty_count_word'(L, W, C, N), ( var(Def) -> true ; ty_count_def(Def) ) },
-        { K = [C], AsK = [C|As] }
+    (   [W1], { '$ty_cnt'(W1, L, X) },
+        (   { X = c(C, N), ( var(Def) -> true ; ty_count_def(Def) ), K = [C], AsK = [C|As] }
+        ;   { X = o(O) }, [W], { '$ty_count_word'(L, W, C, N), ( var(Def) -> true ; ty_count_def(Def) ) },
+            { K = [O, C], AsK = [O, C|As] }
+        )
     ;   { K = [], AsK = As }
     ).
+
+%% Since 1.198.0 an adjective of the template's ty_adjective_list(L,
+%% ordinal_count, Bases) may stand between the article and the number
+%% ('$ty_ordcount'/3), both the list's first items: `the last few days'
+%% np(day, pl, def, [last, few]), `the first two chapters'. Reading, a
+%% number's word and such an adjective's are one table by the word
+%% ('$ty_cnt'/3, made at load): the part is read some 40 000 times in a
+%% long line, and a second branch that asked the adjective's table cost
+%% `Every day he had a new alibi for not getting a job.' 41 000
+%% inferences, past the measure's 4 million.
 
 %% A NUMBER AFTER A DEFINITE DETERMINER (since 1.127.0): `the two lovers',
 %% `these three books', `his two sons' (English's: the other five
@@ -14206,11 +14304,25 @@ ty_np_part(d, _, L, np(M, N, Def, _), got(Det, Noun, _, b(_, _, r(K, AsK, As)), 
 %% their heads: writing with no number w([]), with one w([C]), reading
 %% r(K, AsK, As), which binds the IR's list (AsK) where the number is read
 %% or not. A call more for each noun phrase costs the round trips 0.2 %.
-ty_count_def(Def) :- nonvar(Def), memberchk(Def, [def, this, that]).
+ty_count_def(Def) :- nonvar(Def), memberchk(Def, [def, this, that, every]).
+
+%% `every' before a number and a plural noun (since 1.198.0: `every four
+%% years' np(year, pl, every, [four])): its article's row is singular, and
+%% the article is asked of the singular where a number was read; a test of
+%% `every' at each noun phrase cost the long lines 7 600 inferences.
+ty_every_count(L, np(M, N, Def, As), Det, NPa) :-
+    (   N == pl, nonvar(Det), Det = art(W), atom(W), ty_article(L, every, _, sg, W)
+    ->  NPa = np(M, sg, Def, As)
+    ;   NPa = np(M, N, Def, As)
+    ).
 
 %% Writing, the IR's list of adjectives as its number and the rest.
 ty_count_split([], [], []).
-ty_count_split([C|As1], K, As) :- ( atom(C), ty_count_det(C) -> K = [C], As = As1 ; K = [], As = [C|As1] ).
+ty_count_split([C|As1], K, As) :-
+    (   atom(C), ty_count_det(C) -> K = [C], As = As1
+    ;   atom(C), As1 = [C2|As2], atom(C2), ty_count_det(C2), '$ty_ordcount'(_, _, C) -> K = [C, C2], As = As2
+    ;   K = [], As = [C|As1]
+    ).
 
 ty_count_det(C) :-
     memberchk(C, [two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
@@ -14579,7 +14691,7 @@ ty_tough_phrase(L, B, V) :-
 ty_adjs(L, [ap(A, X)], [R]) -->
     { nb_current('$ty_itinf', on) }, ty_it_clause(X),
     ty_adjs(L, [A], [R], none, plain),
-    { atom(A) }, ty_it_inf,
+    { ty_it_adj(A) }, ty_it_inf,
     (   { X = that(C), once(ty_clause_mark(L, Ws)) }, ty_tokens(Ws),
         ty_subord_statement(L, C)
     ;   { X = q(C), ( var(C) -> Rd = read ; Rd = write ) },

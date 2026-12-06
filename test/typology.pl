@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -5559,6 +5559,34 @@ even_and_linking :-
              ( R \== none, typology_write(english, R, W) -> true ; W = none ),
              atomic_list_concat(['English, written: ', T], Label2),
              check(Label2, W, T) )).
+
+counts_and_subjects :-
+    section('an ordinal and every before a number, an infinitive as a subject, do with an adverb, neither and nor, a graded adjective with a clause'),
+    forall(member(T-Want, [
+               'The last few days.'-phrase(np(day, pl, def, [last, few])),
+               'The first two chapters were dull.'-copula(past, pos, np(chapter, pl, def, [first, two]), adj([dull])),
+               'Every two weeks.'-phrase(np(week, pl, every, [two])),
+               'We rehearsed frenziedly the last few days before the premiere.'-clause(rehearse, past, pos, pron(1, pl, _), none, [adv(frenziedly), time(np(day, pl, def, [last, few])), pp(before, np(premiere, sg, def, []))]),
+               'To err is human.'-copula(present, pos, inf(err, none), adj([human])),
+               'To ask at that time was rude.'-copula(past, pos, inf(ask, none, [pp(at, np(time, sg, that, []))]), adj([rude])),
+               'She does well.'-clause(do, present, pos, pron(3, sg, f), none, [adv(well)]),
+               'She did okay.'-clause(do, past, pos, pron(3, sg, f), none, [adv(okay)]),
+               'Children should do well by their parents.'-clause(do_well_by, modal(should), pos, np(child, pl, indef, []), of(pron(3, pl, _), np(parent, pl, def, []))),
+               'She wanted neither favor nor despite.'-clause(want, past, pos, pron(3, sg, f), nor([np(favor, sg, mass, []), np(despite, sg, mass, [])])),
+               'He spoke neither loudly nor softly.'-clause(speak, past, pos, pron(3, sg, m), none, [adv(nor([loudly, softly]))]),
+               'He is neither tall nor short.'-copula(present, pos, pron(3, sg, m), adj([nor([tall, short])])),
+               'It was clearly apparent that I had interrupted a scene.'-copula(past, pos, pron(3, sg, n), adj([ap(adv(clearly, apparent), that(clause(interrupt, pluperfect, pos, pron(1, sg, _), np(scene, sg, indef, []), [])))])) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )),
+    forall(member(T3, ['Every weeks.', 'He does.']),
+           ( ( once(typology_read(english, T3, R3)) -> true ; R3 = none ),
+             atomic_list_concat(['no reading: ', T3], Label3),
+             check(Label3, R3, none) )).
 
 idioms_and_measures :-
     section('a graded infinitive adjective, an equative with a clause or a grade, verbs of three words, a measure before an adjective'),
