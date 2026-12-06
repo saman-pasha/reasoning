@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey, own_and_numbers, joined_and_rather, have_and_if, degree_and_joined_infinitives, recip_and_progressive_questions,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey, own_and_numbers, joined_and_rather, have_and_if, degree_and_joined_infinitives, recip_and_progressive_questions, operators_and_old_words,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -5789,6 +5789,31 @@ degree_and_joined_infinitives :-
              ( R \== none, typology_write(english, R, W) -> true ; W = none ),
              atomic_list_concat(['English, written: ', T], Label2),
              check(Label2, W, T) )).
+
+operators_and_old_words :-
+    section('minus and plus between two numbers, a number before equals, thou, thee, shalt, a word without its space, an interjection alone, fair play and turn about'),
+    forall(member(T-Want-Said, [
+               'Four minus three.'-phrase(np_pp(np(four, sg, mass, []), pp(minus, np(three, sg, mass, []))))-'Four minus three.',
+               'Four plus three equals seven.'-clause(equal, present, pos, np_pp(np(four, sg, mass, []), pp(plus, np(three, sg, mass, []))), np(seven, sg, mass, []))-'Four plus three equals seven.',
+               'The price minus the tax is high.'-copula(present, pos, np_pp(np(price, sg, def, []), pp(minus, np(tax, sg, def, []))), adj([high]))-'The price minus the tax is high.',
+               'Thou shalt not kill.'-clause(kill, modal(shall), neg, pron(2, sg, _), none)-'You shall not kill.',
+               'The boat wasset adrift.'-clause(set, pass(past), pos, np(boat, sg, def, []), oc(adj([adrift])))-'The boat was set adrift.',
+               'What the devil.'-intj(what_the_devil, none)-'What the devil.',
+               'Alas.'-intj(alas, none)-'Alas.',
+               'Turn about is fair play.'-copula(present, pos, np(turn_about, sg, mass, []), np(fair_play, sg, mass, []))-'Turn about is fair play.' ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, Said) )),
+    %% `four times' is no phrase adverb before a number's word
+    ( once(typology_read(english, 'Four times three equals twelve.', R2)) -> true ; R2 = none ),
+    check('English, no reading of four_times before a number: Four times three equals twelve.', R2, none),
+    %% a number's word written before `minus' and `equals'
+    ( typology_write(english, clause(equal, present, pos, np_pp(np(four, sg, mass, []), pp(minus, np(three, sg, mass, []))), np(one, sg, mass, [])), W3) -> true ; W3 = none ),
+    check('English, written: Four minus three equals one.', W3, 'Four minus three equals one.').
 
 recip_and_progressive_questions :-
     section('each other after we, a question in the progressive, unto, along with, face down, before then, bloody, firm up'),

@@ -2520,6 +2520,13 @@ ty_intj_split(L, Text, M, T2) :-
     sub_atom(Text, 0, 1, _, C), '$ty_intj'(L, C, P, M),
     atom_concat(P, T2, Text), T2 \== ''.
 
+%% AN INTERJECTION ALONE (since 1.210.0), a row's words and the end mark
+%% alone, intj(Meaning, none) (`What the devil.'), written so.
+ty_intj_alone(L, Text, M) :-
+    sub_atom(Text, _, 1, 0, E), memberchk(E, ['.', '!']),
+    sub_atom(Text, 0, _, 1, W0), downcase_atom(W0, W),
+    ty_interjection(L, M, W), !.
+
 %% A CONJUNCTION FIRST (since 1.174.0), the one word of ty_and(L, Words)
 %% or of a ty_conjunction(L, Kind, Words) row of but or or, then a space,
 %% before a sentence that reads on its own: lead(Kind, IR) (`But there is
@@ -2546,6 +2553,8 @@ ty_read_first_word(L, Text, Topics, IR1) :-
         typology_read(L, T2, IR2, Topics),
         IR1 = '$ty_out'(intj(M, IR2))
     *-> true
+    ;   ty_intj_alone(L, Text, M)
+    ->  IR1 = '$ty_out'(intj(M, none))
     ;   ty_lead_split(L, Text, K, T2),
         typology_read(L, T2, IR2, Topics),
         IR1 = '$ty_out'(lead(K, IR2))
@@ -4041,10 +4050,12 @@ ty_pw_comma(Run0, Run, C) :-
 %% drop too much to drink.'; since 1.176.0 `The professors teach too
 %% much.' adv(too_much)), none last an article or a word of an
 %% adposition's kind (`Quite a walk.' would be a command, out_of an
-%% adposition already).
+%% adposition already), and since 1.210.0 none that ends in `times' before a
+%% number's word (`Four times three equals twelve.' is no four_times).
 ty_pw_words_ok(Run, Rest) :-
     Run = [F|_], ( F == too -> Rest == [] ; true ),
-    last(Run, Z), \+ memberchk(Z, [a, an, the, of, to, for, with, by, from, at, into, than, as, that]).
+    last(Run, Z), \+ memberchk(Z, [a, an, the, of, to, for, with, by, from, at, into, than, as, that]),
+    \+ ( Z == times, nonvar(Rest), Rest = [N|_], atom(N), ( ty_number_noun(N) -> true ; N == one ) ).
 
 ty_pw_rows(L, Js, G) :-
     setup_call_cleanup(ty_local(forall(member(J, Js), ty_pw_row(L, J, assertz))), G,
@@ -5236,6 +5247,12 @@ typology_write(L, lead(K, B), Text, Topics) :- !,
     ty_text_on(L, Mood, Ts, T2),
     sub_atom(W, 0, 1, _, C0), upcase_atom(C0, C), sub_atom(W, 1, _, 0, WR),
     atomic_list_concat([C, WR, ' ', T2], Text).
+typology_write(L, intj(M, none), Text, Topics) :- !,
+    must_be(atom, L),
+    must_be(list, Topics),
+    once(ty_interjection(L, M, W)),
+    sub_atom(W, 0, 1, _, C0), upcase_atom(C0, C), sub_atom(W, 1, _, 0, WR),
+    atomic_list_concat([C, WR, '.'], Text).
 typology_write(L, intj(M, B), Text, Topics) :- !,
     must_be(atom, L),
     must_be(list, Topics),
@@ -15017,6 +15034,9 @@ ty_np_part(n, Ps, L, np(M, N, _, As), got(_, noun(G, A), _, _, PG), Next) -->
 %% decades (`In his middle thirties.'): `on all fours' is a phrase adverb;
 %% and none before `or' or `to' and a number's word (`in the region
 %% of two or three months' is no region of two).
+%% Since 1.210.0 a number's word is a noun before `minus', `plus' and `equals'
+%% (`Four minus three equals one.'), the two adpositions of their own:
+%% np_pp(np(four, sg, mass, []), pp(minus, np(three, sg, mass, []))).
 %% `no' as a noun (since 1.205.0) only before a copula's word (`His no was
 %% loud and clear.').
 ty_number_noun_ok(_, no, S, S) :- !,
@@ -15024,6 +15044,7 @@ ty_number_noun_ok(_, no, S, S) :- !,
 ty_number_noun_ok(L, M, S, S) :-
     (   atom(M), ty_number_noun(M),
         nonvar(S), S = [W|S1], atom(W),
+        \+ memberchk(W, [minus, plus, equals]),
         (   ty_word_class(L, noun, W) -> true
         ;   ty_word_class(L, adjective, W) -> true
         ;   ty_word_class(L, adverb, W) -> true

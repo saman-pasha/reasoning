@@ -1233,6 +1233,8 @@ ty_adjective_list(english, late_adposition, [up, past, round]).
 %% 1.203.0: `It was hell on earth.', `His proposal was nothing but a house
 %% of cards.').
 ty_noun_list(english, phrase_noun, phrase_noun).
+%% and two of no WordNet file (since 1.210.0: `Turn about is fair play.').
+ty_noun_list(english, phrase_noun, [fair_play, turn_about]).
 %% Since 1.163.0 `one and the same' (`The themes of his stories are one
 %% and the same.').
 ty_adjective_list(english, phrase_adjective, [one_and_the_same]).
@@ -1344,6 +1346,8 @@ ty_adposition(english, outside, [outside]).
 ty_adposition(english, throughout, [throughout]).
 ty_adposition(english, upon, [upon]).
 ty_adposition(english, unto, [unto]).
+ty_adposition(english, minus, [minus]).
+ty_adposition(english, plus, [plus]).
 ty_adposition(english, within, [within]).
 %% `astride' (since 1.152.0): `Severe-looking policemen sat astride noble
 %% horses.'; WordNet's adverb of it read `astride noble' as a grade.
@@ -1438,6 +1442,8 @@ ty_adjective_list(english, measure, [broad, deep, high, long, old, tall, thick, 
 ty_interjection(english, oh, oh).
 ty_interjection(english, ah, ah).
 ty_interjection(english, alas, alas).
+%% `what the devil' (since 1.210.0), first or alone (`What the devil.').
+ty_interjection(english, what_the_devil, 'what the devil').
 %% `no' with a comma after it (since 1.175.0: `No, you are wrong.'); `No
 %% dog barks.' has no comma. `yes' is no row: `Yes,' before a positive
 %% clause is an answer already, and a row would read it before a negative
@@ -1935,6 +1941,14 @@ ty_read_as(english, [thereof], [of, it]).
 ty_read_as(english, [thereto], [to, it]).
 ty_read_as(english, [therefor], [for, it]).
 ty_read_as(english, [hereof], [of, it]).
+%% Since 1.210.0 the old second person, read as `you' and `shall' (`Thou
+%% shalt not make unto thee any graven image.'), and a word of WordNet's
+%% examples written without its space, read as its two words (`The boat
+%% wasset adrift.').
+ty_read_as(english, [thou], [you]).
+ty_read_as(english, [thee], [you]).
+ty_read_as(english, [shalt], [shall]).
+ty_read_as(english, [wasset], [was, set]).
 
 %% The word before the last item of a list: a predicate's adjectives
 %% (`small and black'), noun phrases (`the boy and the girl'), clauses.

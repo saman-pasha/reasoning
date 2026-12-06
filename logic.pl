@@ -552,7 +552,11 @@ lg_distinct([U|Us], [U|Ds]) :-
 %% AN INTERJECTION (since 1.160.0), intj(M, IR): the utterance is its
 %% sentence's, and since 1.161.0 a statement's first item the fact
 %% intj(M) (`Oh, that happened eons ago.' intj(oh). past(...)), which
-%% logic_write/3 says before the first sentence again.
+%% logic_write/3 says before the first sentence again; since 1.210.0 an
+%% interjection alone, intj(M, none), is the fact alone (`What the
+%% devil.' intj(what_the_devil)).
+logic_from_ir(IR, U) :- nonvar(IR), IR = intj(M, none), !,
+    U = utterance(assertion, [fact(pred(intj, [const(M)]))]).
 logic_from_ir(IR, U) :- nonvar(IR), IR = intj(M, B), !,
     logic_from_ir(B, utterance(Intent, Items)),
     (   Intent == assertion -> U = utterance(Intent, [fact(pred(intj, [const(M)]))|Items]) ; U = utterance(Intent, Items) ).
@@ -581,6 +585,7 @@ logic_from_ir(IR0, utterance(Intent, Items)) :-
     catch(( lg_notall(IR0, IRa), lg_active(IRa, IR1), lg_refl(IR1, IR), lg_utterance(IR, Intent, Items0), lg_exist_kept(Items0) ), lg_no(_), fail),
     maplist(lg_number, Items0, Items).
 
+logic_why(IR, _) :- nonvar(IR), IR = intj(_, none), !, fail.
 logic_why(IR, Why) :- nonvar(IR), IR = intj(_, B), !, logic_why(B, Why).
 logic_why(IR, Why) :- nonvar(IR), IR = lead(_, B), !, logic_why(B, Why).
 logic_why(IR, Why) :- nonvar(IR), IR = dash(A, B), !,
@@ -3900,6 +3905,10 @@ logic_translate(cocolog, To, Code, Text) :-
 %% else the language's tables (typology_meaning/3): an adjective, then a
 %% noun, then a verb of one argument, a verb of two.
 
+logic_write(L, utterance(I, [fact(pred(intj, [const(M)]))]), Text) :-
+    atom(M), typology_meaning(L, interjection, M),
+    catch(typology_write(L, intj(M, none), Text), _, fail), !,
+    ignore(I = assertion).
 logic_write(L, utterance(I, [fact(pred(intj, [const(M)]))|Items]), Text) :-
     atom(M), Items \== [], typology_meaning(L, interjection, M), !,
     must_be(atom, L),

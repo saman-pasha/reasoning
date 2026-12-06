@@ -2697,6 +2697,9 @@ reason_live_ir(english,'We are safely out of there.',dash(copula(present,pos,pro
 reason_live_ir(english,'When you add in all the computer accessories you are going to need the computer gets pretty expensive.',sub(when,clause(get,present,pos,np(computer,sg,def,[]),inf(be,adv(pretty,adj([expensive])))),clause(add_in,present,pos,pron(2,sg,_),all(rel(np(accessory,pl,def,[computer]),clause(need,future,pos,pron(2,sg,_),gap,[])))))).
 reason_live_ir(english,'Whether he praised or cursed me depended on his temper at the time.',dash(or([clause(praise,past,pos,pron(3,sg,m),pron(1,sg,A)),clause(curse,past,pos,same,pron(1,sg,A))]),clause(depend,past,pos,pron(3,sg,n),of(pron(3,sg,m),np(temper,sg,def,[])),[pp(at,np(time,sg,def,[]))]))).
 reason_live_ir(english,'Where is she heading.',question(clause(head,prog(present),pos,pron(3,sg,f),none,[wh(where)]))).
+reason_live_ir(english,'Four minus three equals one.',clause(equal,present,pos,np_pp(np(four,sg,mass,[]),pp(minus,np(three,sg,mass,[]))),np(one,sg,mass,[]))).
+reason_live_ir(english,'Thou shalt not make unto thee any graven image.',clause(make,modal(shall),neg,pron(2,sg,_),np(image,sg,any,[graven]),[pp(unto,pron(2,sg,_))])).
+reason_live_ir(english,'He dealt the cards face down.',clause(deal,past,pos,pron(3,sg,m),np(card,pl,def,[]),[adv(face_down)])).
 reason_live_code(english,'Some art forms schematise designs into geometrical patterns.','form(some(pl(nn(art, form)))). design(a(pl(design))). into(schematise(some(pl(nn(art, form))), a(pl(design))), a(pl(geometrical(pattern)))).').
 reason_live_code(english,'All due respect.','respect(due(respect)). due(due(respect)).').
 reason_live_code(english,'Force equals mass times acceleration.','force(force). acceleration(nn(mass, nn(time, acceleration))). equal(force, nn(mass, nn(time, acceleration))).').
@@ -5534,15 +5537,9 @@ reason_live_asked(english,'The winning score came with less than a minute left t
 reason_live_asked(english,'There is a constant hum of military preparation.',live(grammar,logic,'There is a constant hum of military preparation.','A constant hum of military preparation.')).
 reason_live_asked(english,'We must keep our disappointment under.',live(rewrite,logic,'We must keep our disappointment and our disappointment must be kept under.','We must keep our disappointment. Someone must keep under our disappointment.')).
 reason_live_asked(english,'Small type is hard to read.',live(model,logic,'Reading small type is hard.','Reading small type is hard.')).
-reason_live_asked(english,'What the devil.',live(none,none,'','')).
-reason_live_asked(english,'Turn about is fair play.',live(none,none,'','')).
-reason_live_asked(english,'The boat wasset adrift.',live(none,none,'','')).
-reason_live_asked(english,'He dealt the cards face down.',live(none,none,'','')).
 reason_live_asked(english,'Get it done anyway you can.',live(none,none,'','')).
 reason_live_asked(english,'The other side of the hill is right smart steeper than the side we are on.',live(none,none,'','')).
-reason_live_asked(english,'Thou shalt not make unto thee any graven image.',live(none,none,'','')).
 reason_live_asked(english,'With the cross of Jesus marching on before.',live(none,none,'','')).
-reason_live_asked(english,'Four minus three equals one.',live(none,none,'','')).
 reason_live_asked(english,'The architect has a theory that more is less.',live(none,none,'','')).
 reason_live_asked(english,'The actual attained achievement test score.',live(grammar,logic,'The actual attained achievement test score.','The actual attained achievement test score.')).
 reason_live_asked(english,'Not many calls for buggywhips.',live(grammar,none,'Not many calls for buggywhips.','')).
@@ -6896,6 +6893,12 @@ reason_live_asked(english,'We will arrive before then.',live(grammar,logic,'We w
 reason_live_asked(english,'Working along with his father.',live(grammar,logic,'Working along with his father.','Something is working along with his father.')).
 reason_live_asked(english,'We\'ve known each other for ages.',live(grammar,logic,'We have known each other for ages.','We have known each other for ages.')).
 reason_live_asked(english,'Firm up one\'s plans.',live(grammar,logic,'Firm up one\'s plans.','Firm up one\'s plans.')).
+reason_live_asked(english,'Four minus three equals one.',live(model,logic,'Four minus three equals one.','Four minus three equals one.')).
+reason_live_asked(english,'Thou shalt not make unto thee any graven image.',live(model,logic,'You shall not make any graven image unto you.','You shall make no graven image unto you.')).
+reason_live_asked(english,'He dealt the cards face down.',live(model,logic,'He dealt the cards face down.','He dealt the cards face down.')).
+reason_live_asked(english,'What the devil.',live(grammar,logic,'What the devil.','What the devil.')).
+reason_live_asked(english,'Turn about is fair play.',live(grammar,logic,'Turn about is fair play.','Turn about is a fair play.')).
+reason_live_asked(english,'The boat wasset adrift.',live(grammar,logic,'The boat was set adrift.','Someone set the boat adrift.')).
 reason_live_refused(english,'Believed the profession of a peregrine typist would have a happy future.',and([clause(believe,past,pos,qp(some,person),pron(3,sg,n)),clause(have,conditional,pos,of(np(typist,sg,indef,[peregrine]),np(profession,sg,def,[])),np(future,sg,indef,[happy]))]),'what someone believed (the profession would have a happy future) is read as a fact of its own').
 reason_live_refused(english,'More than adequate as a secretary.',text([phrase(adj([ap(adequate,pp(as,np(secretary,sg,indef,[])))])),phrase(adj([ap(adv(more,adequate),pp(than,qp(that,thing)))]))]),'more than adequate is one comparative; it is split into adequate and more adequate than that').
 reason_live_refused(english,'Some art forms schematise designs into geometrical patterns.',clause(design,present,pos,rel(np(art,sg,some,[]),clause(schematise,present,pos,np(form,pl,indef,[]),gap)),none,[pp(into,np(pattern,pl,indef,[geometrical]))]),'art forms is a compound subject and schematise is the verb with designs as object; the IR makes design the verb and schematise a relative clause').
