@@ -4635,7 +4635,7 @@ ty_noun_in(english, bookmarker, none, unknown, bookmarker, regular).
 ty_noun_in(english, bookmobile, none, unknown, bookmobile, regular).
 ty_noun_in(english, bookplate, none, unknown, bookplate, regular).
 ty_noun_in(english, bookseller, none, person, bookseller, regular).
-ty_noun_in(english, bookshelf, none, unknown, bookshelf, regular).
+ty_noun_in(english, bookshelf, none, unknown, bookshelf, ves).
 ty_noun_in(english, bookshop, none, unknown, bookshop, regular).
 ty_noun_in(english, bookstall, none, unknown, bookstall, regular).
 ty_noun_in(english, bookstore, none, unknown, bookstore, regular).
@@ -6366,7 +6366,6 @@ ty_noun_in(english, cattail, none, unknown, cattail, regular).
 ty_noun_in(english, cattalo, none, unknown, cattalo, regular).
 ty_noun_in(english, cattie, none, unknown, cattie, regular).
 ty_noun_in(english, cattiness, none, unknown, cattiness, regular).
-ty_noun_in(english, cattle, none, unknown, cattle, regular).
 ty_noun_in(english, cattleman, none, person, cattleman, men).
 ty_noun_in(english, cattleship, none, unknown, cattleship, regular).
 ty_noun_in(english, cattleya, none, unknown, cattleya, regular).
@@ -11821,7 +11820,7 @@ ty_noun_in(english, drawbridge, none, unknown, drawbridge, regular).
 ty_noun_in(english, drawee, none, unknown, drawee, regular).
 ty_noun_in(english, drawer, none, unknown, drawer, regular).
 ty_noun_in(english, drawing, none, person, drawing, regular).
-ty_noun_in(english, drawknife, none, unknown, drawknife, regular).
+ty_noun_in(english, drawknife, none, unknown, drawknife, ves).
 ty_noun_in(english, drawl, none, unknown, drawl, regular).
 ty_noun_in(english, drawler, none, unknown, drawler, regular).
 ty_noun_in(english, drawnwork, none, unknown, drawnwork, regular).
@@ -13396,7 +13395,7 @@ ty_noun_in(english, 'ex-husband', none, unknown, 'ex-husband', regular).
 ty_noun_in(english, 'ex-mayor', none, unknown, 'ex-mayor', regular).
 ty_noun_in(english, 'ex-president', none, unknown, 'ex-president', regular).
 ty_noun_in(english, 'ex-spouse', none, unknown, 'ex-spouse', regular).
-ty_noun_in(english, 'ex-wife', none, unknown, 'ex-wife', regular).
+ty_noun_in(english, 'ex-wife', none, unknown, 'ex-wife', ves).
 ty_noun_in(english, exabit, none, unknown, exabit, regular).
 ty_noun_in(english, exabyte, none, unknown, exabyte, regular).
 ty_noun_in(english, exacerbation, none, unknown, exacerbation, regular).
@@ -14385,7 +14384,7 @@ ty_noun_in(english, fishpaste, none, unknown, fishpaste, regular).
 ty_noun_in(english, fishplate, none, unknown, fishplate, regular).
 ty_noun_in(english, fishpond, none, unknown, fishpond, regular).
 ty_noun_in(english, fishtank, none, unknown, fishtank, regular).
-ty_noun_in(english, fishwife, none, person, fishwife, regular).
+ty_noun_in(english, fishwife, none, person, fishwife, ves).
 ty_noun_in(english, fishworm, none, unknown, fishworm, regular).
 ty_noun_in(english, fission, none, unknown, fission, regular).
 ty_noun_in(english, fissiparity, none, unknown, fissiparity, regular).
@@ -14558,7 +14557,7 @@ ty_noun_in(english, flexor, none, unknown, flexor, regular).
 ty_noun_in(english, flexure, none, unknown, flexure, regular).
 ty_noun_in(english, flibbertigibbet, none, unknown, flibbertigibbet, regular).
 ty_noun_in(english, flick, none, unknown, flick, regular).
-ty_noun_in(english, 'flick-knife', none, unknown, 'flick-knife', regular).
+ty_noun_in(english, 'flick-knife', none, unknown, 'flick-knife', ves).
 ty_noun_in(english, flickertail, none, unknown, flickertail, regular).
 ty_noun_in(english, flier, none, person, flier, regular).
 ty_noun_in(english, flight, none, unknown, flight, regular).
@@ -18360,7 +18359,7 @@ ty_noun_in(english, houseplant, none, unknown, houseplant, regular).
 ty_noun_in(english, houseroom, none, unknown, houseroom, regular).
 ty_noun_in(english, housetop, none, unknown, housetop, regular).
 ty_noun_in(english, housewarming, none, unknown, housewarming, regular).
-ty_noun_in(english, housewife, none, person, housewife, regular).
+ty_noun_in(english, housewife, none, person, housewife, ves).
 ty_noun_in(english, housewifery, none, unknown, housewifery, regular).
 ty_noun_in(english, housework, none, unknown, housework, regular).
 ty_noun_in(english, housewrecker, none, person, housewrecker, regular).
@@ -20174,7 +20173,7 @@ ty_noun_in(english, jackdaw, none, unknown, jackdaw, regular).
 ty_noun_in(english, jacket, none, unknown, jacket, regular).
 ty_noun_in(english, jackfruit, none, unknown, jackfruit, regular).
 ty_noun_in(english, jackhammer, none, unknown, jackhammer, regular).
-ty_noun_in(english, jackknife, none, unknown, jackknife, regular).
+ty_noun_in(english, jackknife, none, unknown, jackknife, ves).
 ty_noun_in(english, 'jackknife-fish', none, unknown, 'jackknife-fish', regular).
 ty_noun_in(english, jacklight, none, unknown, jacklight, regular).
 ty_noun_in(english, jackpot, none, unknown, jackpot, regular).
@@ -23377,7 +23376,7 @@ ty_noun_in(english, measurer, none, unknown, measurer, regular).
 ty_noun_in(english, measuring, none, unknown, measuring, regular).
 ty_noun_in(english, meat, none, unknown, meat, regular).
 ty_noun_in(english, meatball, none, unknown, meatball, regular).
-ty_noun_in(english, meatloaf, none, unknown, meatloaf, regular).
+ty_noun_in(english, meatloaf, none, unknown, meatloaf, ves).
 ty_noun_in(english, meatman, none, unknown, meatman, men).
 ty_noun_in(english, meatpacking, none, unknown, meatpacking, regular).
 ty_noun_in(english, meatus, none, unknown, meatus, regular).
@@ -23973,7 +23972,7 @@ ty_noun_in(english, midterm, none, unknown, midterm, regular).
 ty_noun_in(english, midvein, none, unknown, midvein, regular).
 ty_noun_in(english, midwatch, none, unknown, midwatch, regular).
 ty_noun_in(english, midwest, none, unknown, midwest, regular).
-ty_noun_in(english, midwife, none, person, midwife, regular).
+ty_noun_in(english, midwife, none, person, midwife, ves).
 ty_noun_in(english, midwifery, none, unknown, midwifery, regular).
 ty_noun_in(english, midwinter, none, unknown, midwinter, regular).
 ty_noun_in(english, mien, none, unknown, mien, regular).
@@ -26421,7 +26420,7 @@ ty_noun_in(english, oldness, none, unknown, oldness, regular).
 ty_noun_in(english, oldster, none, person, oldster, regular).
 ty_noun_in(english, oldtimer, none, unknown, oldtimer, regular).
 ty_noun_in(english, oldwench, none, unknown, oldwench, regular).
-ty_noun_in(english, oldwife, none, unknown, oldwife, regular).
+ty_noun_in(english, oldwife, none, unknown, oldwife, ves).
 ty_noun_in(english, oleaginousness, none, unknown, oleaginousness, regular).
 ty_noun_in(english, oleander, none, unknown, oleander, regular).
 ty_noun_in(english, oleaster, none, unknown, oleaster, regular).
@@ -27473,7 +27472,7 @@ ty_noun_in(english, paperclip, none, unknown, paperclip, regular).
 ty_noun_in(english, paperer, none, unknown, paperer, regular).
 ty_noun_in(english, paperhanger, none, unknown, paperhanger, regular).
 ty_noun_in(english, paperhanging, none, unknown, paperhanging, regular).
-ty_noun_in(english, paperknife, none, unknown, paperknife, regular).
+ty_noun_in(english, paperknife, none, unknown, paperknife, ves).
 ty_noun_in(english, papermaking, none, unknown, papermaking, regular).
 ty_noun_in(english, papers, none, unknown, papers, regular).
 ty_noun_in(english, paperweight, none, unknown, paperweight, regular).
@@ -28068,7 +28067,7 @@ ty_noun_in(english, penis, none, unknown, penis, regular).
 ty_noun_in(english, penitence, none, unknown, penitence, regular).
 ty_noun_in(english, penitent, none, person, penitent, regular).
 ty_noun_in(english, penitentiary, none, unknown, penitentiary, regular).
-ty_noun_in(english, penknife, none, unknown, penknife, regular).
+ty_noun_in(english, penknife, none, unknown, penknife, ves).
 ty_noun_in(english, penlight, none, unknown, penlight, regular).
 ty_noun_in(english, penman, none, unknown, penman, men).
 ty_noun_in(english, penmanship, none, unknown, penmanship, regular).
@@ -29378,7 +29377,7 @@ ty_noun_in(english, 'pocket-handkerchief', none, unknown, 'pocket-handkerchief',
 ty_noun_in(english, pocketbook, none, unknown, pocketbook, regular).
 ty_noun_in(english, pocketcomb, none, unknown, pocketcomb, regular).
 ty_noun_in(english, pocketful, none, unknown, pocketful, regular).
-ty_noun_in(english, pocketknife, none, unknown, pocketknife, regular).
+ty_noun_in(english, pocketknife, none, unknown, pocketknife, ves).
 ty_noun_in(english, pockmark, none, unknown, pockmark, regular).
 ty_noun_in(english, pod, none, unknown, pod, regular).
 ty_noun_in(english, podalgia, none, unknown, podalgia, regular).
@@ -30765,8 +30764,8 @@ ty_noun_in(english, pud, none, unknown, pud, regular).
 ty_noun_in(english, 'pudden-head', none, unknown, 'pudden-head', regular).
 ty_noun_in(english, pudding, none, unknown, pudding, regular).
 ty_noun_in(english, 'pudding-face', none, unknown, 'pudding-face', regular).
-ty_noun_in(english, 'pudding-wife', none, unknown, 'pudding-wife', regular).
-ty_noun_in(english, puddingwife, none, unknown, puddingwife, regular).
+ty_noun_in(english, 'pudding-wife', none, unknown, 'pudding-wife', ves).
+ty_noun_in(english, puddingwife, none, unknown, puddingwife, ves).
 ty_noun_in(english, puddle, none, unknown, puddle, regular).
 ty_noun_in(english, puddler, none, unknown, puddler, regular).
 ty_noun_in(english, pudendum, none, unknown, pudendum, regular).
@@ -37349,7 +37348,7 @@ ty_noun_in(english, 'sugar-bush', none, unknown, 'sugar-bush', regular).
 ty_noun_in(english, sugarberry, none, unknown, sugarberry, regular).
 ty_noun_in(english, sugarcane, none, unknown, sugarcane, regular).
 ty_noun_in(english, sugariness, none, unknown, sugariness, regular).
-ty_noun_in(english, sugarloaf, none, unknown, sugarloaf, regular).
+ty_noun_in(english, sugarloaf, none, unknown, sugarloaf, ves).
 ty_noun_in(english, sugarplum, none, unknown, sugarplum, regular).
 ty_noun_in(english, suggester, none, unknown, suggester, regular).
 ty_noun_in(english, suggestibility, none, unknown, suggestibility, regular).

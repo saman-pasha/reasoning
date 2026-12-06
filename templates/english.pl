@@ -28,6 +28,12 @@ ty_noun_class(english, ices, [ix-ices, ex-ices]).
 %% (fireman, policewoman, craftsman, ape-man: firemen), and a hand row
 %% below names the rest.
 ty_noun_class(english, men, [man-men]).
+%% A noun of a word and a noun of the class ves (since 1.201.0):
+%% typology_import puts one in the class ves where a word of its own comes
+%% before a noun of this row (bookshelf, penknife, housewife, aardwolf,
+%% meatloaf: bookshelves). Not leaf, life, half and self, whose compounds
+%% take -s as often (cloverleafs, lowlifes, behalf).
+ty_noun_list(english, ves_compound, [shelf, knife, wife, wolf, loaf, thief, sheaf]).
 
 ty_noun_in(english, dog, none, animate, dog, regular).
 ty_noun_in(english, cat, none, animate, cat, regular).
@@ -88,6 +94,9 @@ ty_noun_in(english, sheaf, none, inanimate, sheaf, ves).
 ty_noun_in(english, sheep, none, animate, sheep, same).
 ty_noun_in(english, fish, none, animate, fish, same).
 ty_noun_in(english, deer, none, animate, deer, same).
+%% `cattle', a plural with no other form (since 1.201.0: `So many head of
+%% cattle.', where `cattles' was written).
+ty_noun_in(english, cattle, none, animate, cattle, same).
 %% A noun of a group that takes a plural verb with no -s (since 1.152.0:
 %% `Emergency police were on hand.').
 ty_noun_in(english, police, none, person, police, same).
@@ -1128,8 +1137,9 @@ ty_adjective_list(english, ordinal_count, [final, first, last, next, past]).
 ty_adjective_list(english, group, [poor, rich, living, dead, young, old, new, elderly, sick, wounded, injured, blind, deaf, disabled, unemployed, homeless, hungry, weak, strong, innocent, guilty, brave, accused, deceased, needy, wealthy, meek, faithful, righteous, wicked, unborn, privileged, underprivileged, mighty, lame, halt, maimed, damned, dying, unknown, supernatural, impossible]).
 %% Adjectives' words that grade an adjective before it too, as an adverb
 %% (since 1.131.0): `The building is still unfinished.', `Her beauty is
-%% only skin-deep.'.
-ty_adjective_list(english, grading, [only, still, very, much]).
+%% only skin-deep.'; and a verb's word that does (since 1.201.0: `He sat
+%% bolt upright.').
+ty_adjective_list(english, grading, [only, still, very, much, bolt]).
 %% `not' before an adjective where the words read nothing else (since
 %% 1.148.0: `The decree is nisi and not absolute.' adj([nisi, adv(not,
 %% absolute)])): a grading word of no adverb's row, in the denial's chance.
@@ -1207,7 +1217,7 @@ ty_noun_list(english, singular_first, [archives, biceps, bounds, brakes, breeche
 %% The nouns a clause of `that' may follow (since 1.163.0: `He has an idea
 %% that we don't like him.', `the illusion that I am very wealthy').
 ty_noun_list(english, clause, [argument, assumption, attitude, belief, certainty, chance, claim, conclusion, conviction, doubt, evidence, fact, fear, feeling, guarantee, hope, idea, illusion, impression, knowledge, news, notion, possibility, premise, principle, promise, proof, proposition, realization, report, rumor, rumour, sign, statement, suggestion, theory, thought, view, warning]).
-ty_noun_list(english, time, [day, week, year, month, night, morning, evening, afternoon, hour, minute, weekend, summer, winter, spring, autumn, season, decade, century, time, moment, instant, fortnight, monday, tuesday, wednesday, thursday, friday, saturday, sunday]).
+ty_noun_list(english, time, [day, week, year, month, night, morning, evening, afternoon, hour, minute, weekend, summer, winter, spring, autumn, season, decade, century, time, moment, instant, fortnight, while, monday, tuesday, wednesday, thursday, friday, saturday, sunday]).
 %% The nouns a read may take where it reads nothing else, a word no
 %% noun's row has after an article (since 1.147.0: `A deep gash.'):
 %% WordNet's every noun.
@@ -1357,8 +1367,9 @@ ty_interjection(english, alas, alas).
 %% one, which the answers refuse.
 ty_interjection(english, no, no).
 %% The nouns of distance and of time, beside the time list, a noun phrase of
-%% which may stand before one (since 1.159.0).
-ty_noun_list(english, measure, [age, block, eon, foot, inch, kilometer, kilometre, length, meter, metre, mile, pace, step, while, yard]).
+%% which may stand before one (since 1.159.0), and `door' (since 1.201.0:
+%% `They live two doors up the street from us.').
+ty_noun_list(english, measure, [age, block, door, eon, foot, inch, kilometer, kilometre, length, meter, metre, mile, pace, step, while, yard]).
 %% A noun read with a determiner alone, its word an adverb's too (since
 %% 1.160.0: `Things are right now.' is no noun phrase `right now').
 ty_noun_list(english, not_bare, [now, mine]).

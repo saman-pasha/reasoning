@@ -1692,7 +1692,6 @@ ty_verb_in(english, acetify, acetify, regular).
 ty_verb_in(english, acetylate, acetylate, regular).
 ty_verb_in(english, acetylise, acetylise, regular).
 ty_verb_in(english, acetylize, acetylize, regular).
-ty_verb_in(english, ach, ach, regular).
 ty_verb_in(english, ache, ache, regular).
 ty_verb_in(english, achieve, achieve, regular).
 ty_verb_in(english, achromatise, achromatise, regular).
@@ -1833,7 +1832,6 @@ ty_verb_in(english, aluminise, aluminise, regular).
 ty_verb_in(english, aluminize, aluminize, regular).
 ty_verb_in(english, amalgamate, amalgamate, regular).
 ty_verb_in(english, amass, amass, regular).
-ty_verb_in(english, amaz, amaz, regular).
 ty_verb_in(english, amaze, amaze, regular).
 ty_verb_in(english, amble, amble, regular).
 ty_verb_in(english, ambulate, ambulate, regular).
@@ -2571,7 +2569,6 @@ ty_verb_in(english, capitulate, capitulate, regular).
 ty_verb_in(english, caponise, caponise, regular).
 ty_verb_in(english, caponize, caponize, regular).
 ty_verb_in(english, capriole, capriole, regular).
-ty_verb_in(english, capsiz, capsiz, regular).
 ty_verb_in(english, capsize, capsize, regular).
 ty_verb_in(english, capsulise, capsulise, regular).
 ty_verb_in(english, capsulize, capsulize, regular).
@@ -2651,7 +2648,6 @@ ty_verb_in(english, censor, censor, regular).
 ty_verb_in(english, censure, censure, regular).
 ty_verb_in(english, center, center, regular).
 ty_verb_in(english, centralise, centralise, regular).
-ty_verb_in(english, centraliz, centraliz, regular).
 ty_verb_in(english, centralize, centralize, regular).
 ty_verb_in(english, centre, centre, regular).
 ty_verb_in(english, centrifugate, centrifugate, regular).
@@ -3806,7 +3802,6 @@ ty_verb_in(english, dismount, dismount, regular).
 ty_verb_in(english, disobey, disobey, regular).
 ty_verb_in(english, disoblige, disoblige, regular).
 ty_verb_in(english, disorganise, disorganise, regular).
-ty_verb_in(english, disorganiz, disorganiz, regular).
 ty_verb_in(english, disorganize, disorganize, regular).
 ty_verb_in(english, disorient, disorient, regular).
 ty_verb_in(english, disorientate, disorientate, regular).
@@ -4064,7 +4059,6 @@ ty_verb_in(english, empanel, empanel, regular).
 ty_verb_in(english, empathise, empathise, regular).
 ty_verb_in(english, empathize, empathize, regular).
 ty_verb_in(english, emphasise, emphasise, regular).
-ty_verb_in(english, emphasiz, emphasiz, regular).
 ty_verb_in(english, emphasize, emphasize, regular).
 ty_verb_in(english, emplace, emplace, regular).
 ty_verb_in(english, emplane, emplane, regular).
@@ -4366,7 +4360,6 @@ ty_verb_in(english, fan, fan, double).
 ty_verb_in(english, fancify, fancify, regular).
 ty_verb_in(english, fancy, fancy, regular).
 ty_verb_in(english, fantasise, fantasise, regular).
-ty_verb_in(english, fantasiz, fantasiz, regular).
 ty_verb_in(english, fantasize, fantasize, regular).
 ty_verb_in(english, fare, fare, regular).
 ty_verb_in(english, farm, farm, regular).
@@ -4593,7 +4586,6 @@ ty_verb_in(english, 'free-associate', 'free-associate', regular).
 ty_verb_in(english, 'free-base', 'free-base', regular).
 ty_verb_in(english, freeload, freeload, regular).
 ty_verb_in(english, freewheel, freewheel, regular).
-ty_verb_in(english, freez, freez, regular).
 ty_verb_in(english, 'freeze-dry', 'freeze-dry', regular).
 ty_verb_in(english, 'french-fry', 'french-fry', regular).
 ty_verb_in(english, frequent, frequent, regular).
@@ -4731,7 +4723,6 @@ ty_verb_in(english, glamourise, glamourise, regular).
 ty_verb_in(english, glamourize, glamourize, regular).
 ty_verb_in(english, glance, glance, regular).
 ty_verb_in(english, glare, glare, regular).
-ty_verb_in(english, glaz, glaz, regular).
 ty_verb_in(english, glaze, glaze, regular).
 ty_verb_in(english, gleam, gleam, regular).
 ty_verb_in(english, glean, glean, regular).
@@ -4796,7 +4787,6 @@ ty_verb_in(english, grasp, grasp, regular).
 ty_verb_in(english, grass, grass, regular).
 ty_verb_in(english, gratify, gratify, regular).
 ty_verb_in(english, gravitate, gravitate, regular).
-ty_verb_in(english, graz, graz, regular).
 ty_verb_in(english, graze, graze, regular).
 ty_verb_in(english, grease, grease, regular).
 ty_verb_in(english, greet, greet, regular).
@@ -5723,7 +5713,6 @@ ty_verb_in(english, melodise, melodise, regular).
 ty_verb_in(english, melodize, melodize, regular).
 ty_verb_in(english, melt, melt, regular).
 ty_verb_in(english, memorialise, memorialise, regular).
-ty_verb_in(english, memorializ, memorializ, regular).
 ty_verb_in(english, memorialize, memorialize, regular).
 ty_verb_in(english, memorise, memorise, regular).
 ty_verb_in(english, memorize, memorize, regular).
@@ -5856,7 +5845,6 @@ ty_verb_in(english, mock, mock, regular).
 ty_verb_in(english, model, model, regular).
 ty_verb_in(english, moderate, moderate, regular).
 ty_verb_in(english, modernise, modernise, regular).
-ty_verb_in(english, moderniz, moderniz, regular).
 ty_verb_in(english, modernize, modernize, regular).
 ty_verb_in(english, modify, modify, regular).
 ty_verb_in(english, modulate, modulate, regular).
@@ -6071,7 +6059,6 @@ ty_verb_in(english, oil, oil, regular).
 ty_verb_in(english, oink, oink, regular).
 ty_verb_in(english, 'one-step', 'one-step', regular).
 ty_verb_in(english, ooh, ooh, regular).
-ty_verb_in(english, ooz, ooz, regular).
 ty_verb_in(english, ooze, ooze, regular).
 ty_verb_in(english, opacify, opacify, regular).
 ty_verb_in(english, opalesce, opalesce, regular).
@@ -6512,7 +6499,6 @@ ty_verb_in(english, polarize, polarize, regular).
 ty_verb_in(english, pole, pole, regular).
 ty_verb_in(english, poleax, poleax, regular).
 ty_verb_in(english, polemicise, polemicise, regular).
-ty_verb_in(english, polemiciz, polemiciz, regular).
 ty_verb_in(english, polemicize, polemicize, regular).
 ty_verb_in(english, polemise, polemise, regular).
 ty_verb_in(english, polemize, polemize, regular).
@@ -6882,7 +6868,6 @@ ty_verb_in(english, reaffirm, reaffirm, regular).
 ty_verb_in(english, realign, realign, regular).
 ty_verb_in(english, realine, realine, regular).
 ty_verb_in(english, realise, realise, regular).
-ty_verb_in(english, realiz, realiz, regular).
 ty_verb_in(english, realize, realize, regular).
 ty_verb_in(english, reallocate, reallocate, regular).
 ty_verb_in(english, reallot, reallot, regular).
@@ -7543,7 +7528,6 @@ ty_verb_in(english, seesaw, seesaw, regular).
 ty_verb_in(english, seethe, seethe, regular).
 ty_verb_in(english, segregate, segregate, regular).
 ty_verb_in(english, seine, seine, regular).
-ty_verb_in(english, seiz, seiz, regular).
 ty_verb_in(english, seize, seize, regular).
 ty_verb_in(english, select, select, regular).
 ty_verb_in(english, 'self-destroy', 'self-destroy', regular).
@@ -7972,7 +7956,6 @@ ty_verb_in(english, squawk, squawk, regular).
 ty_verb_in(english, squeak, squeak, regular).
 ty_verb_in(english, squeal, squeal, regular).
 ty_verb_in(english, squeegee, squeegee, regular).
-ty_verb_in(english, squeez, squeez, regular).
 ty_verb_in(english, squeeze, squeeze, regular).
 ty_verb_in(english, squelch, squelch, regular).
 ty_verb_in(english, squinch, squinch, regular).

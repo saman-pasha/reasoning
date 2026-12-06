@@ -2429,11 +2429,23 @@ typology_read(L, Text, IR, Topics) :-
 %% (reason_live_refused/4, tools/logic/meaning.pl's verdict) is passed by,
 %% and the grammar's next reading, if any, is the text's. Asked only in a
 %% language with a refused IR: a language with none pays one inference a
-%% read, as for a saved IR.
+%% read, as for a saved IR. Since 1.201.0 a second person's number is no
+%% part of the reading (ty_you_fold/2): the text does not say it, so a
+%% refused command of `you' singular refuses the command of `you' plural,
+%% which the grammar's next reading was (`Bracket bookshelves.').
 ty_live_refused(L, Text, IR) :-
     ty_live_key(Text, S),
     reason_live_refused(L, S, R, _),
-    R =@= IR, !.
+    (   R =@= IR -> true
+    ;   ty_you_fold(R, R1), ty_you_fold(IR, IR1), R1 =@= IR1
+    ), !.
+
+ty_you_fold(T, T) :- var(T), !.
+ty_you_fold(pron(2, _, _), pron(2, _, _)) :- !.
+ty_you_fold(T, T1) :-
+    compound(T), !,
+    T =.. [F|As], maplist(ty_you_fold, As, As1), T1 =.. [F|As1].
+ty_you_fold(T, T).
 
 ty_read_static(L, Text, IR, Topics) :-
     ty_dash_split(Text, T1, T2), !,
@@ -3319,8 +3331,11 @@ ty_chance_noun(L, N) :-
 %% gerund noun is, where it stands
 %%   - after an article, a possessive or a possessor's word of a linking
 %%     suffix (`the evening's cool'), an adjective's word between them or
-%%     not, or a noun's word where it is no verb's (`His economics
-%%     textbook is in its tenth edition.'),
+%%     not, or a noun's word where it is no verb's and (since 1.201.0) no
+%%     adverb's (`His economics textbook is in its tenth edition.'; `Drive
+%%     the ball far out into the field.' read `the ball far' a compound of
+%%     the WordNet noun `far': ty_word_class/3 stops at a word's first
+%%     class, so typology_wn_noun/2 sees `far' an adjective's word alone),
 %%   - before no noun's word, and no infinitive's mark before a verb's
 %%     word (`The British like to keep a stiff upper lip.').
 %% `A deep gash.' phrase(np(gash, sg, indef, [deep])), `Let him have his
@@ -3340,7 +3355,7 @@ ty_wnn_at(L, Ws, N) :-
     ;   ty_wnn_possessor(L, P) -> true
     ;   ty_word_class(L, adjective, P), append(_, [D, P, W|_], Ws), ty_ingn_det(L, D) -> true
     ;   ty_word_class(L, noun, P), append(_, [D, P, W|_], Ws), ty_ingn_det(L, D),
-        \+ ty_word_class(L, verb, W)
+        \+ ty_word_class(L, verb, W), \+ ty_word_class(L, adverb, W)
     ),
     \+ ( After = [X|_], atom(X), ty_word_class(L, noun, X) ),
     \+ ( After = [X, V|_], atom(X), atom(V), ty_infinitive_mark(L, [X]), ty_word_class(L, verb, V) ),
@@ -9500,7 +9515,7 @@ ty_adjunct_item(L, inf(V, O, Js), S0, S) :-
     S0 = [W|S2], append(Ws, S1, S2),
     ty_infinitive_ahead(L, S1, S1),
     ty_infinitive(L, V, O, Js, S1, S).
-ty_adjunct_item(L, pp(Prep, NP)) --> ty_pp(L, Prep, NP), { ( '$ty_padv'(Prep, L) -> ty_padv_ok(L, Prep) ; true ) }.
+ty_adjunct_item(L, pp(Prep, NP)) --> ty_pp(L, Prep, NP), { ( '$ty_padv'(Prep, L) -> ty_padv_ok(L, Prep), \+ ty_padv_inner(NP) ; true ) }.
 %% A NOUN PHRASE OF TIME AS AN ADJUNCT (since 1.140.0), time(NP): a noun of
 %% the template's time list (ty_noun_list(L, time, Nouns)) with `all',
 %% `every', `each', `this' or `that', or with no article after `last' or
@@ -9622,22 +9637,39 @@ ty_time_np(L, NP) :-
         ;   D == mass, As = [A], memberchk(A, [last, next])
         ;   D == def, As = [O, C], atom(O), atom(C), '$ty_ordcount'(_, L, O), '$ty_count_word'(L, _, C, _)
         ;   D == indef, As == [], NP = np(_, sg, _, _)
+        ;   D == indef, As = [G], memberchk(G, [long, short]), NP = np(_, sg, _, _)
+        ;   D == indef, As == [several], NP = np(_, pl, _, _)
+        ;   D == a_few, As == [], NP = np(_, pl, _, _)
+        ;   atom(D), As == [], NP = np(_, pl, _, _), '$ty_count_word'(L, _, D, pl)
         )
     ),
     ty_noun_of(L, time, N).
 %% (since 1.177.0 an indefinite singular of time with no adjective, a
-%% length of time: `He waited a moment.' time(np(moment, sg, indef, [])));
+%% length of time: `He waited a moment.' time(np(moment, sg, indef, [])),
+%% and since 1.201.0 one of `long' or `short', a plural of a number,
+%% `many', `a few' or `several': `He waited a long time.', `He waited two
+%% hours.', `He practiced several hours every day.'), a time phrase a
+%% measure may take before no measure's word (`Her parents had died four
+%% years earlier.' is meas(earlier, ...), `He shovelled in the backyard
+%% all afternoon long.' a time and an adverb);
 %% since 1.198.0 `every' and a number (`every four years'), and the
 %% definite article, an ordinal's adjective and a number (`the last few
 %% days').
 
 ty_time_item(L, NP) -->
     (   { var(NP) -> true ; NP \= meas(_, _) },
-        ty_np_phrase(L, NP, _), { ty_time_np(L, NP) }
+        ty_np_phrase(L, NP, _), { ty_time_np(L, NP) },
+        ty_here(S), { \+ ( nonvar(S), S = [W|_], atom(W), '$ty_measw'(W, L, _), ty_time_measurable(NP) ) }
     ;   { var(NP) -> nb_current('$ty_meas', on) ; NP = meas(_, _) }, { NP = meas(M, NP2) },
         ty_meas_item(L, M, NP2),
         { ty_measure_adverb(L, Ms), memberchk(M, Ms) }
     ).
+
+%% A time phrase a measure may take (ty_meas_item//3: no definite article,
+%% no mass noun), and of none of the time's own articles: `all afternoon
+%% long' stays a time and an adverb.
+ty_time_measurable(np(_, _, D, _)) :-
+    \+ memberchk(D, [all, every, each, this, that, def, mass]).
 
 ty_meas_item(L, M, NP) -->
     ty_here(S0),
@@ -9680,8 +9712,34 @@ ty_inf_not_noun(L, V, O, Js) :-
 %% a clause with no object (`Found himself loaded down with
 %% responsibilities.' is none), and as an adposition its noun phrase has
 %% an article (ty_pp//3: `The stock market is down today.' is none).
+%% Since 1.201.0 the phrasal verb keeps the particle only where the clause
+%% has no object: after an object the particle is an adposition still
+%% (`An incautious step sent her headlong down the stairs.' pp(down,
+%% ...), `She swept the vase off the table.', though send_down and
+%% sweep_off are phrasal verbs). `up' is no adposition: as one it doubled
+%% the inferences of `The unknown word turned up over and over again in
+%% the text.' (past the measure's 4 million) and read `to draw up a list'
+%% as `to' before a noun.
 ty_padv_ok(L, W) :-
-    \+ ( nb_current('$ty_jv', V/_), atom(V), ty_phrasal(L, _, V, W, _) ).
+    \+ ( nb_current('$ty_jv', V/O), atom(V), ( var(O) ; O == none ), ty_phrasal(L, _, V, W, _) ).
+%% A particle's adposition phrase whose noun phrase ends in a clause of
+%% its own (since 1.201.0): the clause set '$ty_jv' to its own verb and
+%% object as it was read, so ty_padv_ok/2, asked after the phrase, cannot
+%% see the verb the phrase follows, and the particle is no adposition
+%% there (`They chipped off bark to mark the trail with blazes.' is
+%% chip_off, not chip and `off bark to mark the trail'). Asked only of a
+%% particle's phrase: read before every adposition phrase, the clause's
+%% flag cost `The setting sun showed the outlined figure of a man
+%% standing on the hill.' 192 inferences, past the measure's 4 million.
+ty_padv_inner(NP) :-
+    nonvar(NP), nb_current('$ty_jv', V/_), atom(V),
+    ty_np_inner_verb(NP, V).
+
+ty_np_inner_verb(np_pp(_, inf(V, _)), V).
+ty_np_inner_verb(np_pp(_, inf(V, _, _)), V).
+ty_np_inner_verb(ger(V, _), V).
+ty_np_inner_verb(ger(V, _, _), V).
+
 ty_padv_adverb_ok(L, W) :-
     ty_padv_ok(L, W),
     \+ ( nb_current('$ty_jv', _/O), nonvar(O), O \== none ).
@@ -9735,6 +9793,10 @@ ty_to_verb_noun(L, P, NP) :-
 
 ty_to_bare(np(W, sg, mass, []), W).
 ty_to_bare(np_pp(np(W, sg, mass, []), _), W).
+%% and with a relative clause of no marker after it (since 1.201.0: `They
+%% used to drive the cattle across the open range every spring.' is no
+%% drive that the cattle range across).
+ty_to_bare(rel(np(W, sg, mass, []), _), W).
 
 ty_adv_one(L, M) --> [W], { ty_adverb(L, M, W) }, ty_meant(L, adverb(M), [W]).
 
@@ -15311,10 +15373,13 @@ ty_av_grade_ok(L, M, A, _) :-
     ).
 
 %% An adverb that grades after its adjective grades none before it (since
-%% 1.170.0: `though').
+%% 1.170.0: `though'). A verb's word of the template's ty_adjective_list(L,
+%% grading, Words) row grades one (since 1.201.0: `He sat bolt upright.'
+%% sc(adj([adv(bolt, upright)]))).
 ty_av_word_ok(L, W) :-
     (   \+ ty_adjective(L, _, _, _, W)
-    ->  \+ ty_word_class(L, verb, W), \+ '$ty_padv'(W, L),
+    ->  ( \+ ty_word_class(L, verb, W) -> true ; ty_adjective_of(L, grading, W) ),
+        \+ '$ty_padv'(W, L),
         \+ ( '$ty_avlast'(L, Ws), memberchk(W, Ws) )
     ;   ty_adjective_of(L, grading, W)
     ).
@@ -16321,13 +16386,25 @@ ty_verb_bases :-
     ).
 
 %% The English verbs: the vocabularies' (their base) and lexicon/'s, each
-%% once.
+%% once. A vocabulary's base that lexicon/ has not, where lexicon/ has it
+%% with an e after it, is none (since 1.201.0: a meaning `realized' made
+%% the verb `realiz' beside `realize', and `The cattle grazed.' read
+%% graz; 17 such verbs, `seiz', `squeez', `amaz' among them), where the
+%% base ends in z, v, c or ch (`twin' stays, beside `twine').
 ty_english_verbs(Bs) :-
-    (   setof(B, G^W3^M3^A^( ( tyi_entry(verb, G, W3, M3), ty_single(M3), reason_base(M3, B) )
+    (   setof(B, G^W3^M3^A^( ( tyi_entry(verb, G, W3, M3), ty_single(M3), reason_base(M3, B),
+                               \+ ty_e_less_base(B) )
                            ; tyi_lex(verb, B, A) ), Bs0)
     ->  Bs = Bs0
     ;   Bs = []
     ).
+
+ty_e_less_base(B) :-
+    (   sub_atom(B, _, 1, 0, C), memberchk(C, [z, v, c]) -> true
+    ;   sub_atom(B, _, 2, 0, ch)
+    ),
+    \+ tyi_lex(verb, B, _),
+    atom_concat(B, e, Be), once(tyi_lex(verb, Be, _)).
 
 %% The English nouns: the vocabularies' meanings and lexicon/'s, each once.
 ty_english_nouns(Ms) :-
@@ -16345,6 +16422,17 @@ ty_english_noun_class(M, men) :-
     (   ty_import_word(B1) -> true
     ;   atom_concat(B2, s, B1), ty_import_word(B2)
     ), !.
+%% A NOUN OF A WORD AND A NOUN OF THE CLASS ves (since 1.201.0: bookshelf,
+%% penknife, housewife, meatloaf) is of that class where the hand
+%% template's ty_noun_list(english, ves_compound, Words) row names the
+%% noun at its end, its plural bookshelves: the word before it, a hyphen
+%% taken off, is a word of the import of two letters or more.
+ty_english_noun_class(M, ves) :-
+    tyi_hand(ty_noun_list(english, ves_compound, Hs)), is_list(Hs),
+    tyi_hand(ty_noun_class(english, ves, _)),
+    member(H, Hs), atom_concat(B0, H, M), B0 \== '',
+    ( atom_concat(B1, '-', B0) -> true ; B1 = B0 ),
+    ty_import_word(B1), !.
 ty_english_noun_class(M, C) :- ty_class_pick(english, noun, M, C).
 
 ty_import_word(W) :-

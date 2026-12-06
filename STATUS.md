@@ -51,6 +51,7 @@ holds its first 2 000 to a floor.
 | 1.198.0 | 14 180 | 88.6 % | 14 129 (11 514) | 14 066 (87.9 %) |
 | 1.199.0 | 14 180 | 88.6 % | 14 129 (11 514) | 14 067 (87.9 %) |
 | 1.200.0 | 14 193 | 88.7 % | 14 142 (11 526) | 14 080 (88.0 %) |
+| 1.201.0 | 14 197 | 88.7 % | 14 146 (11 531) | 14 084 (88.0 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -427,16 +428,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session | 1.201.0, 3 answered in the session |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) | 2 119 (73.5 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 | 776 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 | 772 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) | 318 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 | 764 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1072,6 +1073,153 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.201.0: a time phrase of a length with no adposition, a particle as an
+adposition after an object, `bolt' before an adjective, `door' a noun of
+measure, plurals in -ves of compounds and `cattle', no verb bases with
+their e cut off, a refused command of either number, an adverb's word no
+WordNet noun after a noun, a refusal withdrawn, and 3 lines of the first
+set answered in the session** (the owner, 2026-12-06: "Next").
+
+1. A TIME PHRASE OF A LENGTH where no adposition stands (ty_time_np/2):
+   besides `a moment', a singular of `long' or `short', a plural of a
+   number, `a few' or `several' (and `many', a count word of the plural):
+   `He waited a long time.' clause(wait, past, pos, pron(3, sg, m), none,
+   [time(np(time, sg, indef, [long]))]), `He waited two hours.'. A time
+   phrase stands before no measure's word (ty_time_item//2: `Her parents
+   had died four years earlier.' stays meas(earlier, np(year, pl, four,
+   [])), which the plural of a number first read as a time and an adverb),
+   where the measure may take it (ty_time_measurable/1: no `the', no mass
+   noun, no `all', `every', `each', `this' or `that'): `He shovelled in
+   the backyard all afternoon long.' stays [..., time(np(afternoon, sg,
+   all, [])), adv(long)], which the first cut lost.
+2. A PARTICLE AS AN ADPOSITION AFTER AN OBJECT (ty_padv_ok/2): a phrasal
+   verb keeps its particle only where the clause has no object, so `An
+   incautious step sent her headlong down the stairs.' is pp(down, np(stairs,
+   sg, def, [])) (it was the adverb `down_the_stairs'), `She swept the vase
+   off the table.' and `His testimony was just a contrivance to throw us
+   off the track.' read. A clause inside the adposition phrase sets the
+   verb and object the rule asks after the phrase ('$ty_jv'), so a
+   particle's phrase whose noun phrase ends in an infinitive or is a
+   gerund of the verb the rule sees is no adjunct (ty_padv_inner/1): the
+   first cut read `They chipped off bark to mark the trail with blazes.'
+   as chip with pp(off, ...), and the rule saw `mark'; now chip_off, and
+   `The museum sold off its collection of French impressionists to raise
+   money.' sell_off (it was sell with pp(off, ...)). The verb and object
+   read before every adposition phrase cost `The setting sun showed the
+   outlined figure of a man standing on the hill.' 192 inferences, past
+   the measure's 4 million. `up' is
+   no adposition: tried as one, it doubled the inferences of `The unknown
+   word turned up over and over again in the text.' (past the measure's 4
+   million), read `to draw up a list' as `to' before a noun and `Winch up
+   the slack line.' as no phrasal verb.
+3. `BOLT' BEFORE AN ADJECTIVE: a verb's word of the template's
+   ty_adjective_list(english, grading, ...) row grades an adjective
+   (ty_av_word_ok/2): `He sat bolt upright.' clause(sit, past, pos, pron(3,
+   sg, m), sc(adj([adv(bolt, upright)]))).
+4. `DOOR' A NOUN OF MEASURE (the template's ty_noun_list(english,
+   measure, ...)): `She lives two doors away.' meas(away, np(door, pl,
+   two, [])).
+5. PLURALS: a noun of a word and a noun of the class ves that the
+   template's new row ty_noun_list(english, ves_compound, [shelf, knife,
+   wife, wolf, loaf, thief, sheaf]) names is of the class ves
+   (ty_english_noun_class/2, typology_import(english)): 16 nouns,
+   `bookshelves', `housewives', `midwives', `penknives', `meatloaves';
+   `cattle' a hand row of the class same, its plural `cattle' (`So many
+   cattle.', where `cattles' was written).
+6. NO VERB BASE WITH ITS e CUT OFF: a vocabulary's meaning in -ed made a
+   base without its e (`realized' the verb `realiz' beside `realize'), so
+   `The cattle grazed.' read graz and `Roads and trees glazed with an icy
+   film.' glaz; the import leaves out such a base where lexicon/ has it
+   with an e and it ends in z, v, c or ch (ty_e_less_base/1): 17 verbs,
+   `realiz', `seiz', `squeez', `freez', `amaz' among them.
+7. `to' BEFORE A BARE NOUN THAT IS A VERB TOO, with a relative clause of
+   no marker after it, is the infinitive after a verb that takes one
+   (ty_to_bare/2): `They used to drive the cattle across the open range
+   every spring.' inf(drive, np(cattle, ...), ...), which the plural
+   `cattle' had read as a drive that the cattle range across.
+8. AN ADVERB'S WORD IS NO WORDNET NOUN AFTER A NOUN'S WORD (ty_wnn_at/3):
+   the WordNet noun's chance took `far', an adjective's word and an
+   adverb's, for a noun, because ty_word_class/3 with its class unbound
+   answers a word's first class alone; `Drive the ball far out into the
+   field.' read `the ball far' as a compound. 1.200.0's answer for the
+   line was that reading, and it has none now; nor has `He said he was
+   looking for the way out.', whose answer, read with the store's rows,
+   was `the way out' a compound of the WordNet noun `out'.
+9. A REFUSED READING REFUSES ITS OTHER NUMBER OF `you'
+   (ty_live_refused/3, ty_you_fold/2): the text does not say the number
+   of a command's `you', and after a reader of meaning refused `Bracket
+   bookshelves.' as a command of `you' singular, the grammar's next
+   reading, newly read with the plural `bookshelves', was the same command
+   of `you' plural.
+10. A REFUSAL WITHDRAWN: a reader of meaning refused `Bracket
+   bookshelves.' clause(bracket, imperative, pos, pron(2, sg, _),
+   np(bookshelf, pl, indef, [])) as `a compound noun phrase, read as an
+   imperative'; WordNet gives the line as its example of the verb
+   `bracket' (support with brackets), so the verdict is
+   overruled(no(Why), Reason) in lexicon/prose-meaning.pl, the sixth
+   withdrawn, and the line has the grammar's reading.
+11. 3 LINES OF THE FIRST SET ANSWERED IN THE SESSION, their IRs written:
+   `Roast beef au jus.' (the phrase adjective `au_jus'), `Women ovulate
+   about once every month.' (`approximately' for `about') and `The answer
+   was at first unapparent.' (`first' an adverb of the predicate); each
+   with a Cocolog; no reader of meaning has checked them. A fourth, `The
+   twigs hereof are physic.', has none: the store holds a model's
+   adjective row for `physic' beside its noun row, and the written text
+   `The twigs are hereof physic.' reads back as the adjective, the reading
+   a reader of meaning refused. Live mode's checks refused more: an IR that
+   leaves out a word not common enough (`there' in `There I was back on
+   the hook.', `here and now', `out' of `straight out'), and shapes the
+   writer has no rule for (a clause of `as' inside `and', `worth' with a
+   noun phrase, `right' as a verb, which has an adverb's row).
+
+COST: the six benches read the same as 1.200.0's (English 17 310 678
+inferences, Spanish 29 153 066, Italian 17 197 010, Persian 18 900 690,
+French 14 785 914, German 27 937 328). `The setting sun showed the outlined
+figure of a man standing on the hill.' reads at 3 999 871 of the
+measure's 4 000 000 (1.200.0: 3 999 767). test/typology.pl's
+particles_and_plurals is the check; templates/template.pl is written
+again by typology_import(template), whose example of a noun list is now
+the ves_compound row.
+
+Counts. The grammar alone: the first set 7 293 into the IR and 7 230 into
+Cocolog (1.200.0: 7 290 and 7 227), the second 14 197 and 14 084 (14 193
+and 14 080). Line by line: on the first set 3 new IRs, all with Cocolog
+(`Bracket bookshelves.', `He sat bolt upright.', `His testimony was just
+a contrivance to throw us off the track.'), 0 lost, 5 read otherwise
+(`down the stairs' and `off the table' adposition phrases, `off the cuff'
+an adjunct of the clause, `cattle' a plural, `glaze' with its e); on the
+second set 6 new IRs, all with Cocolog (`He waited a long time.', `The
+bump threw him off the bicycle.', `The car's momentum carried it off the
+road.', `He kept drifting off the topic.', `He gave notice two months
+before he moved.', `Getting it off his conscience gave him some ease.'),
+2 lost, both wrong readings (`the ball far' of item 8, and `The
+scientists held off announcing their results until they repeated the
+experiment.', which read `off announcing ...' as an adposition phrase),
+and 12 read otherwise: 8 verbs with their e (`capsize' twice,
+`fantasize' twice, `ache', `seize', `glaze', `amaze'), `Rustle cattle.'
+a plural, `three times' a time of `He did his act three times every
+evening.' (it was a second object), `She tried to keep her children off
+the street.' an adjunct, and `The museum sold off its collection of
+French impressionists to raise money.' sell_off. The answers recounted
+(tools/logic/live.pl recount): 10 changed: 7 lines the grammar reads now, each with a Cocolog (`Bracket bookshelves.' of item 10 and `He sat bolt upright.' on the first set; `The bump threw him off the bicycle.', `The car's momentum carried it off the road.', `He kept drifting off the topic.', `He gave notice two months before he moved.' and `Getting it off his conscience gave him some ease.' on the second), and 3 lose a wrong reading: `Drive the ball far out into the field.' and `He said he was looking for the way out.' (item 8), and `Work your way through every problem or task.', an IR with no Cocolog, whose last reading was a refused one in the other number of `you' (item 9); with the 3 of the session,
+of the 2 883 lines 2 119 have an IR (1.200.0: 2 112) and 1 942 a
+Cocolog (1 934); 764 have none; 435 rows are kept. With the answers,
+**the first set 7 948 of 8 000 into the IR (99.4 %) and
+7 871 into Cocolog (98.4 %)** (1.200.0: 7 943 and 7 866), the
+second 15 288 and 15 188 (15 286 and 15 185); together 23 236 of
+the 24 000 (96.8 %) and 23 059 (96.1 %).
+
+Not done: 52 lines of the first set with no IR, 712 of
+the second; `up' as an adposition after an object (`They live two doors
+up the street from us.'); an adverb's word as a WordNet noun after an
+article (`A far from peaceful Christmas.' reads `a far' as a noun phrase)
+and `far from' before an adjective; an adjective's word as a compound's
+head of the WordNet noun's chance (`He ate the meat raw.' reads `the meat
+raw' as a compound); a noun of the class same as a mass noun (`Fish is
+eaten.'); `most' before a mass noun (`Most bread is eaten.' reads `most'
+an adverb); a model's adjective row beside its noun row (`physic'); and
+the 1.200.0 list but its items this release reads.
 
 **1.200.0: a participle of a verb only WordNet has, a quantifier pronoun
 after `of', an adverb before an existence's copula, `drive' with an
@@ -2588,6 +2736,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.198.0 | 7 287 | 7 265 (6 220) | 7 224 (90.3 %) |
 | 1.199.0 | 7 287 | 7 265 (6 220) | 7 224 (90.3 %) |
 | 1.200.0 | 7 290 | 7 268 (6 223) | 7 227 (90.3 %) |
+| 1.201.0 | 7 293 | 7 271 (6 226) | 7 230 (90.4 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -2711,6 +2860,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.198.0 | 7 224 | 90.3 % | an ordinal before a number (`The first two chapters were dull.`), `every` before a number (`He came every two weeks.`), an infinitive as a subject (`To err is human.`), `do` with an adverb of manner (`She does well.`), `neither ... nor` between noun phrases (`She wanted neither favor nor despite.`), an adverb before an adjective with a clause after `it`: 2 new IRs, 2 with Cocolog, 0 lost, 0 read otherwise; on the second set 4 new IRs, 3 with Cocolog, 0 lost, 2 of them `every` with a number read as the verb's object |
 | 1.199.0 | 7 224 | 90.3 % | a time of `every`, `each` or `all` is no object (`She reads every day.`), a capital noun of time after a time's first word (`Our dog sheds every Spring.`), bare noun phrases joined inside an item (`The coastline of Chile and Argentina and Brazil forms two legs of a triangle.`): 0 new IRs, 0 lost, 1 read otherwise; on the second set 2 new IRs, both with Cocolog, 2 lost (both wrong readings) and 4 read otherwise, times that were objects |
 | 1.200.0 | 7 227 | 90.3 % | a participle of a verb only WordNet has (`A dizzying pace.`), a quantifier pronoun after `of` (`The end of everything.`), an adverb before an existence's copula (`There never was such a time.`), `drive` with an adjective complement (`They drove him crazy.`), `do` with an adverb in -ly (`He did splendidly in the exam.`): 3 new IRs, all with Cocolog, 0 lost, 0 read otherwise; on the second set 13 new IRs, all with Cocolog (1 a wrong reading), 0 lost, 1 read otherwise |
+| 1.201.0 | 7 230 | 90.4 % | a time phrase of a length (`He waited a long time.`), a particle as an adposition after an object (`She swept the vase off the table.`), `bolt` before an adjective (`He sat bolt upright.`), `door` a noun of measure, plurals in -ves of compounds and `cattle`, no verb base with its e cut off (`glaze`), a refused command of either number of `you`, an adverb's word no WordNet noun after a noun: 3 new IRs, all with Cocolog, 0 lost, 5 read otherwise; on the second set 6 new IRs, all with Cocolog, 2 lost (both wrong readings) and 12 read otherwise, 8 of them verbs with their e |
 
 ## What "parked" means
 

@@ -596,7 +596,7 @@ ty_conjunct_marks(xx).
 %%                                     stands for a noun said before it,
 %%                                     an article's word too, `a new one')
 %% ty_noun_list(xx, Kind, Base).
-%%   e.g. ty_noun_list(english, infinitive, [ability, appeal, arrangement, attempt, authority, authorization, bid, campaign, ...]).
+%%   e.g. ty_noun_list(english, ves_compound, [shelf, knife, wife, wolf, loaf, thief, sheaf]).
 
 %%     ty_purpose_mark(L, Words)       the words that may stand before an
 %%                                     infinitive of purpose (since 1.96.0:
