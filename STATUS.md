@@ -55,6 +55,7 @@ holds its first 2 000 to a floor.
 | 1.202.0 | 14 200 | 88.8 % | 14 149 (11 533) | 14 087 (88.0 %) |
 | 1.203.0 | 14 245 | 89.0 % | 14 194 (11 566) | 14 132 (88.3 %) |
 | 1.204.0 | 14 245 | 89.0 % | 14 194 (11 566) | 14 132 (88.3 %) |
+| 1.205.0 | 14 255 | 89.1 % | 14 203 (11 575) | 14 139 (88.4 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -431,16 +432,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session | 1.201.0, 3 answered in the session | 1.202.0, 2 answered in the session | 1.203.0 | 1.204.0, 9 answered in the session |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) | 2 119 (73.5 %) | 2 127 (73.8 %) | 2 145 (74.4 %) | 2 157 (74.8 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 | 776 | 777 | 777 | 777 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 | 772 | 773 | 773 | 782 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) | 318 (and 1 saved) | 324 (and 1 saved) | 342 (and 1 saved) | 345 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 | 764 | 756 | 738 | 726 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session | 1.201.0, 3 answered in the session | 1.202.0, 2 answered in the session | 1.203.0 | 1.204.0, 9 answered in the session | 1.205.0, 3 answered in the session |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) | 2 119 (73.5 %) | 2 127 (73.8 %) | 2 145 (74.4 %) | 2 157 (74.8 %) | 2 178 (75.5 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 | 776 | 777 | 777 | 777 | 777 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 | 772 | 773 | 773 | 782 | 785 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) | 318 (and 1 saved) | 324 (and 1 saved) | 342 (and 1 saved) | 345 (and 1 saved) | 363 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 | 764 | 756 | 738 | 726 | 705 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1076,6 +1077,136 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.205.0: `on her own' and its kin, `eat' with an adjective of its
+food, `most', `whatever' and `one hell of a' before a noun, an adjective
+and its infinitive after a noun, a question after `of' or `about', `say'
+before a question, a number's word and `no' as a noun alone, noun phrases
+joined by `but' written, and the IRs of 3 first-set lines written in the
+session**
+(the owner, 2026-12-06: "Finish the goal 8k to ir and don't waste time").
+
+1. `ON HER OWN' AND ITS KIN (WordNet's `on one's own' with each
+   possessive: on_my_own, on_your_own, on_his_own, on_her_own, on_its_own,
+   on_our_own, on_their_own) join the template's phrase adverbs: `She'll do
+   okay on her own.' clause(do, future, pos, pron(3, sg, f), none,
+   [adv(okay), adv(on_her_own)]); `She stood on her own feet.' reads as it
+   did.
+2. `EAT' WITH AN ADJECTIVE OF ITS FOOD: `eat' joins the verbs of a
+   complement and the verbs whose complement is an adjective alone, so its
+   passive takes the adjective as the patient's (`In Japan most fish is
+   eaten raw.' clause(eat, pass(present), pos, np(fish, sg, most, []),
+   oc(adj([raw])), [pp(in, name('Japan'))]), level 2 eat(someone,
+   a(most(fish)), raw(...))), and its active the object's (`They ate the
+   fish raw.', which was a compound noun `fish raw').
+3. ARTICLES: `most' before a singular (`Most water is clean.' np(water,
+   sg, most, []), which was water graded `most clean'), `whatever' before a
+   noun of any number (`Give me whatever peaches you don't want.'), and
+   `one hell of a' before a singular (`He is one hell of a jumper.'
+   np(jumper, sg, one_hell_of_a, [])).
+4. AN ADJECTIVE AND ITS INFINITIVE AFTER A NOUN (a new clause of
+   ty_np_aps//4, asked where an adjective's or an adverb's word follows the
+   noun): np(mind, sg, indef, [ap(tenacious, inf(hold, pron(3, sg, n)))])
+   for `a mind tenacious to hold it', `A young man sure to get ahead.',
+   `wide friendly eyes so eager to believe appearances'; `a man eager to
+   help' was `eager' with the adposition phrase `to help'. `gifted' joins
+   the adjectives of an infinitive. The IR's mapping now goes into a noun
+   phrase's adjectives (ty_ir_map/3), so the infinitive's IR is inf/2 there
+   as in a copula's.
+5. A QUESTION AFTER `OF' OR `ABOUT' (ty_pp_part//4, asked where a
+   question word comes next; `of' before a question word now opens a
+   noun's adposition phrase as before a pronoun): `Only indistinct notions
+   of what to do.' phrase(np_pp(np(notion, pl, indef, [only, indistinct]),
+   pp(of, q(clause(do, infinitive, pos, pron(3, sg, zero), wh(what),
+   []))))), `Heedful of what they were doing.', `Breathless at thought of
+   what I had done.', `They argued about how it began.'.
+6. `SAY' joins the verbs of a question object: `Say what comes uppermost.'
+   clause(say, imperative, pos, pron(2, sg, _), q(clause(come, present,
+   pos, wh(what), none, [adv(uppermost)]))).
+7. A NUMBER'S WORD AS A NOUN ALONE (the template's noun rows of `two' to
+   `twelve' and `twenty' to `fifty', as the import's row of `ten'): read
+   only where no noun's, adjective's or adverb's word comes after it, and
+   never as a noun before a noun (ty_number_noun_ok//2, ty_number_noun/1):
+   `The binary number system has two as its base.', `to retire at fifty',
+   `Left the house at three in the morning for inexplicable reasons.',
+   `Chose the better of the two.', `A five-pound beef heart will serve
+   six.'; `Tee two pipes.', `two actors of the contemporary stage' and
+   `three quarters of the Earth' keep the article. The guard also takes
+   `ten' out of a noun before a noun: `groundwork that was done ten years
+   ago' is meas(ago, np(year, pl, ten, [])) (it was a noun `done ten
+   years').
+8. NOUN PHRASES JOINED BY `BUT', written only (ty_coord_np_slot/3):
+   phrase(but([np(dog, sg, indef, []), np(cat, sg, indef, [])])) is `A dog
+   but a cat.'; reading takes no `but' between noun phrases.
+9. `NO' AS A NOUN (the template's noun row of `no', plural `noes'), read
+   only before a copula's word: `His no was loud and clear.' copula(past,
+   pos, of(pron(3, sg, m), np(no, sg, def, [])), adj([loud, clear])); `She
+   is no more.' and `no eggs' keep the article.
+10. THE SESSION'S ANSWERS: `She quit her job cold turkey.' clause(quit,
+   past, pos, pron(3, sg, f), of(pron(3, sg, f), np(job, sg, def, [])),
+   [adv(cold_turkey)]), `There I was back on the hook.' copula(past, pos,
+   pron(1, sg, _), adj([ap(adv(there, back), pp(on, np(hook, sg, def,
+   []))]))) and `Now my sworn friend and then mine enemy.', each with its
+   Cocolog. A fourth, `A mind not gifted to discover truth but tenacious to
+   hold it.', is not kept: the writer had no rule for an adjective graded
+   by `not' with its infinitive after a noun (1.206.0 has one).
+11. templates/english-nouns.pl is written again by typology_import(english):
+   the template's row of `twenty' takes the place of the import's.
+   test/logic.pl asks its relation with a number word of `He is one devil
+   of a jumper.', as `one hell of a' is an article now.
+
+COST: the six benches read about 1 % more inferences (English 17 490 582,
++0.93 %; Spanish 29 468 754, +1.06 %; Italian 17 367 210, +0.95 %; Persian
+19 030 050, +0.65 %; French 14 988 634, +1.32 %; German 28 136 286,
++0.67 %): the new clause of a noun's adjective and infinitive, the
+question after `of' and the number words' guard are asked at each noun
+phrase. Three lines pass the 4 000 000 inferences of a line and are lost:
+`Stunned scientists found not one but at least three viruses.' (the
+number words' rows, 3.5 to 5.4 million), `Under Islamic law there is no
+separation of church and state.' (the row of `no', 3.6 to 6.1 million)
+and `The setting sun showed the outlined figure of a man standing on the
+hill.' (4 000 000 to 4 067 349). test/typology.pl's own_and_numbers is the
+check.
+
+Counts. The grammar alone: the first set 7 322 into the IR and 7 254 into
+Cocolog (1.204.0: 7 308 and 7 245): 15 new IRs, 9 of them with a Cocolog;
+`Stunned scientists found not one but at least three viruses.' lost
+(above); `He is one hell of a jumper.' and `Stewed in its petty
+provincialism ...' read otherwise; `We are prepared today because of
+groundwork that was done ten years ago.' read better (meas(ago, np(year,
+pl, ten, [])), where `done ten years' was a noun). The second set 14 255
+and 14 139 (14 245 and 14 132): 13 new, 3 lost (a wrong reading of `A
+heavy chap who must have weighed more than twenty stone.', and the two
+lines past the limit above), 4 read otherwise -- `A coiled snake ready to
+strike.' and `In his middle thirties.' better, `The umpire called it a no
+ball.' (np(ball, sg, indef, [n(no)]) where it was no_ball) and `He got
+down on all fours to play with his grandson.' (pp(on, np(four, pl, all,
+[])) where it was on_all_fours) worse. The answers recounted
+(tools/logic/live.pl recount): 22 changed, each from no IR to an IR -- the
+3 session answers and 19 lines the grammar reads now, 13 of them with a
+Cocolog; of the 2 883 lines 2 178 have an IR (1.204.0: 2 157) and 1 993 a
+Cocolog (1 979); 705 have none; 436 rows are kept.
+
+With the answers, counted line by line from 1.205.0 (a stored answer as
+recounted, any other line as the grammar alone reads it; the count of
+earlier releases took every line the grammar read at 1.180.0 as still
+read, and at 1.204.0 says 7 966 and 7 888 where this count says 7 965 and
+7 887): **the first set 7 976 of 8 000 into the IR (99.7 %) and 7 895
+into Cocolog (98.7 %)**, the second 15 313 and 15 208 (1.204.0: 15 306
+and 15 205); together 23 289 of the 24 000 (97.0 %) and 23 103 (96.3 %).
+
+Not done: 24 lines of the first set with no IR, 687 of the second; the
+three lines past the inference limit (above); `Counter conditioning lies
+behind many of the procedures used in behavior therapy.', read at 1.180.0
+and past the limit since (4 186 884); two wrong readings of a number's
+noun, `We had a word or two about it.' (or([np(word, ...), np(two, sg,
+indef, [])])) and the grammar alone's `It was going to take in the region
+of two or three months to finish the job.' (the recount, with the stored
+rows, reads two_or_three); `a no ball' and `on all fours' (above); `Give
+me whatever peaches you don't want.' and `Only indistinct notions of what
+to do.' have no Cocolog (level 2 has no `whatever' and no question after
+a noun); and the 1.204.0 list but its items this release reads (`His no
+was loud and clear.').
 
 **1.204.0: `other than' as an adposition, `cold turkey' as a phrase
 adverb, a phrase adverb's words first, `out' and `tenacious' before an
@@ -3026,6 +3157,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.202.0 | 7 298 | 7 276 (6 230) | 7 235 (90.4 %) |
 | 1.203.0 | 7 307 | 7 285 (6 237) | 7 244 (90.6 %) |
 | 1.204.0 | 7 308 | 7 286 (6 238) | 7 245 (90.6 %) |
+| 1.205.0 | 7 322 | 7 300 (6 249) | 7 254 (90.7 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -3153,6 +3285,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.202.0 | 7 235 | 90.4 % | a grading run of two words before an adjective (`It was more than dubitable.`, `The room was far from clean.`, `anything but kind`), joined for every chance of the read, SemCor's ranks for a word of two classes after `than` or `from`, `straight out` and `wrong side out`: 5 new IRs, all with Cocolog, 0 lost, 0 read otherwise; on the second set 3 new IRs, all with Cocolog, 0 lost and 0 read otherwise |
 | 1.203.0 | 7 244 | 90.6 % | `up`, `past` and `round` as late adpositions where the words read nothing else (`The haul up the hill went very slowly.`), WordNet's phrase nouns (`It was hell on earth.`, `the meat and potatoes`), an animal's noun of one form as a mass noun (`Fish usually goes with white wine.`): 9 new IRs, all with Cocolog, 0 lost, 0 read otherwise; on the second set 45 new IRs, all with Cocolog, 0 lost and 0 read otherwise (one of them wrong: `time off` as the subject of `attend`) |
 | 1.204.0 | 7 245 | 90.6 % | `other than` as an adposition (`There is no way out other than the fire escape.`), `cold turkey` as a phrase adverb, a phrase adverb's words first (`Of course, he was late.`), `out` and `tenacious` before an infinitive: 1 new IR with its Cocolog, 0 lost, 0 read otherwise; on the second set 1 new IR with its Cocolog (`Above all, you must be independent.`), 1 wrong reading lost, 1 Cocolog lost (`At long last the winter was over.`); and 9 lines answered in the session |
+| 1.205.0 | 7 254 | 90.7 % | `on her own` and its kin, `eat` with an adjective of its food, `most`, `whatever` and `one hell of a` before a noun, an adjective and its infinitive after a noun, a question after `of` or `about`, `say` before a question, a number's word and `no` as a noun alone: 15 new IRs, 9 with a Cocolog, 1 lost past the inference limit (`Stunned scientists found not one but at least three viruses.`), 2 read otherwise; on the second set 13 new IRs, 3 lost, 4 read otherwise; and 3 lines answered in the session |
 
 ## What "parked" means
 

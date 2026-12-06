@@ -5618,6 +5618,10 @@ ty_ir_map(out, time(meas(M, NP)), meas(M, NP)) :- !.
 ty_ir_map(D, phrase(X), phrase(X1)) :- !, ty_ir_map(D, X, X1).
 ty_ir_map(D, np_pp(X, P), np_pp(X1, P1)) :- !, ty_ir_map(D, X, X1), ty_ir_map(D, P, P1).
 ty_ir_map(D, io(X, Y), io(X1, Y1)) :- !, ty_ir_map(D, X, X1), ty_ir_map(D, Y, Y1).
+%% A noun phrase's adjectives (since 1.205.0: an adjective's infinitive
+%% after the noun, np(mind, sg, indef, [ap(tenacious, inf(hold, pron(3, sg,
+%% n)))])).
+ty_ir_map(D, np(M, N, Def, As), np(M, N, Def, As1)) :- is_list(As), !, maplist(ty_ir_map_ap(D), As, As1).
 ty_ir_map(D, C, C1) :- ty_coord_any(C, K, Xs), !, maplist(ty_ir_map(D), Xs, Ys), C1 =.. [K, Ys].
 ty_ir_map(_, X, X).
 
@@ -10073,9 +10077,16 @@ ty_pp_part(p, L, Prep, NP) -->
     (   { ty_gap_moved_from(NP, AWs) }
     ->  { ty_adposition(L, Prep, AWs), Prep \== of }
     ;   ty_words(1, 3, Ws, ty_pp_words(L, Prep, NP, Ws)),
-        { ty_pp_of(Prep) },
+        (   { ty_pp_of(Prep) } -> [] ; ty_pp_of_q(Prep, NP) ),
         ty_meant(L, adposition(Prep), Ws),
         { ty_case_after_words(L, Ws) }
+    ).
+
+%% `of' before a question (since 1.205.0) where no `of' would be read
+%% (the possessive's own, ty_pp_of/1): its object is the question.
+ty_pp_of_q(of, NP, S, S) :-
+    (   nonvar(NP) -> NP = q(_)
+    ;   nonvar(S), S = [W|_], memberchk(W, [what, how, where, when, why, who, whether]), NP = q(_)
     ).
 ty_pp_part(x, L, _, G) --> { nonvar(G), G = gap(_, F, R), R = r(j(_), _) }, ty_gap_words(L, F, R).
 %% A NOUN PHRASE AND ITS INFINITIVE AFTER `FOR' (since 1.170.0): where the
@@ -10097,6 +10108,17 @@ ty_pp_part(x, L, for, clause(V2, infinitive, pos, NP, O2, Js2)) -->
     ty_infinitive_ahead(L),
     ty_infinitive(L, V2, O2, Js2),
     { O2 \== none -> true ; nonvar(NP), NP = pron(_, _, _) }.
+%% A QUESTION AFTER `OF' OR `ABOUT' (since 1.205.0), pp(Prep, q(Clause)),
+%% read as a verb's question object is (ty_q_body//4), asked where a
+%% question word comes next (`Only indistinct notions of what to do.'
+%% phrase(np_pp(np(notion, pl, indef, [only, indistinct]), pp(of,
+%% q(clause(do, infinitive, pos, pron(3, sg, zero), wh(what), []))))),
+%% `They argued about how it began.').
+ty_pp_part(x, L, Prep, q(C)) -->
+    { memberchk(Prep, [of, about]) },
+    ty_here(S0),
+    { var(C) -> nonvar(S0), S0 = [W|_], memberchk(W, [what, how, where, when, why, who, whether]), Rd = read ; Rd = write },
+    ty_q_body(L, none, C, Rd).
 ty_pp_part(x, L, Prep, NP) -->
     { ( nb_current('$ty_pagain', Old) -> true ; Old = none ), b_setval('$ty_pagain', Prep) },
     ty_np_phrase(L, NP, _),
@@ -10461,7 +10483,7 @@ ty_adp_flag_clause(L, Many, (ty_adp_flag(L, Words) :- Body)) :-
     Body = ( Find,
              sort(Ws0, Ws1),
              partition(ty_of_word(L), Ws1, Ofs, Ws2),
-             (   Ofs = [_|_], member(O, Ofs), ( nextto(O, P, Words), '$ty_pron_word'(L, P) -> true ; last(Words, O) ) -> Ws3 = [O|Ws2]
+             (   Ofs = [_|_], member(O, Ofs), ( nextto(O, P, Words), ( '$ty_pron_word'(L, P) -> true ; memberchk(P, [what, how, where, when, why, who, whether]) ) -> true ; last(Words, O) ) -> Ws3 = [O|Ws2]
              ;   Ws3 = Ws2
              ),
              ( nb_current('$ty_prefl', f(yes)) -> Ws4 = ['$refl'|Ws3] ; Ws4 = Ws3 ),
@@ -10508,7 +10530,7 @@ ty_of_pron_set(Prep, X) :-
 
 ty_of_pron_ok(L, Prep, X) :-
     (   Prep == of, ty_adposition(L, of, [W|_]), ty_of_word(L, W)
-    ->  nonvar(X), ( X = pron(_, _, _) ; X = refl(_) ), !
+    ->  nonvar(X), ( X = pron(_, _, _) ; X = refl(_) ; X = q(_) ), !
     ;   true
     ).
 
@@ -13403,6 +13425,12 @@ ty_coord_np_slot(C, nor, [X, Y]) :-
 ty_coord_np_slot(C, but, [not(X), Y]) :-
     (   var(C) -> nb_current('$ty_cand', on) ; b_setval('$ty_cand_w', on) ),
     C = but([not(X), Y]).
+%% X BUT Y (since 1.205.0), written alone: but([X, Y]) of two noun phrases,
+%% the first no denied one (`A mind not gifted to discover truth but a mind
+%% tenacious to hold it.'); reading takes `but' between noun phrases as no
+%% joining word (`nothing but trees').
+ty_coord_np_slot(C, but, [X, Y]) :-
+    nonvar(C), C = but([X, Y]), \+ ( nonvar(X), X = not(_) ).
 
 %% EITHER BEFORE NOUN PHRASES JOINED BY OR (since 1.195.0): reading, the
 %% template's ty_correlative(L, either, Words) may stand before the first
@@ -14730,7 +14758,43 @@ ty_np_part(n, Ps, L, np(M, N, _, As), got(_, noun(G, A), _, _, PG), Next) -->
     [W],
     { ty_linked_here(Ps, As, PG, Next, C2, Linked),
       ty_linked_word(L, n, C2, Linked, W0, W, ty_noun_lookup(L, M, G, A, N, W0)) },
+    ty_number_noun_ok(L, M),
     ty_meant(L, noun(M), [W]).
+
+%% A number's word is a noun alone (since 1.205.0: `two as its base', `at
+%% three in the morning', `Four and four make eight.'): reading, no noun's,
+%% adjective's or adverb's word after it, where it is the article (`two
+%% actors of the contemporary stage', `three quarters of the Earth', `two
+%% bitterly opposed schools').
+%% `no' as a noun (since 1.205.0) only before a copula's word (`His no was
+%% loud and clear.').
+ty_number_noun_ok(_, no, S, S) :- !,
+    (   var(S) -> true ; S = [W|_], memberchk(W, [was, is, were, are]) ).
+ty_number_noun_ok(L, M, S, S) :-
+    (   atom(M), ty_number_noun(M),
+        nonvar(S), S = [W|_], atom(W),
+        ( ty_word_class(L, noun, W) -> true ; ty_word_class(L, adjective, W) -> true ; ty_word_class(L, adverb, W) )
+    ->  fail
+    ;   true
+    ).
+
+%% Reading, no number's word is a noun before a noun (`Tee two pipes.' is no
+%% pipes of tee and two).
+ty_number_noun(two).
+ty_number_noun(three).
+ty_number_noun(four).
+ty_number_noun(five).
+ty_number_noun(six).
+ty_number_noun(seven).
+ty_number_noun(eight).
+ty_number_noun(nine).
+ty_number_noun(ten).
+ty_number_noun(eleven).
+ty_number_noun(twelve).
+ty_number_noun(twenty).
+ty_number_noun(thirty).
+ty_number_noun(forty).
+ty_number_noun(fifty).
 %% Part a's adjectives with an adjective's adposition phrase last where
 %% ty_np//4 found one may be there (p(_, _, yes), ty_np_adjs//5), told by
 %% the clause's head, which costs a call nothing.
@@ -14761,9 +14825,26 @@ ty_np_part(b, _, L, np(_, N, _, _), got(Det, Noun, _, b(Bs, Rows, _), _), Next) 
 ty_np_part(p, _, L, _, got(_, _, _, _, p(Aps, Rows, _)), Next) --> ty_np_aps(L, Aps, Rows, Next).
 
 ty_np_aps(_, [], [], _) --> [].
+%% Since 1.205.0 an adjective and its infinitive after the noun, of an
+%% adjective ty_adjective_list(L, infinitive, Base) names, graded or not
+%% (`A mind not gifted to discover truth but tenacious to hold it.' np(mind,
+%% sg, indef, [ap(tenacious, inf(hold, pron(3, sg, n)))]), `a man eager to
+%% help'), read before the adjective's adposition phrase of `to' that the
+%% verb's noun would make (`eager to help' was pp(to, np(help, sg, mass,
+%% []))).
+ty_np_aps(L, [ap(A, inf(V, O, Js))], [R], Next) -->
+    { '$ty_inf_made'(L), ty_next_link(Next, C), ( C == none ; C == r ) },
+    ty_here(S0),
+    { var(S0) -> true ; S0 = [W|_], atom(W), ( ty_word_class(L, adjective, W) -> true ; ty_word_class(L, adverb, W) ) },
+    ty_flag_allows('$ty_pinf'),
+    ty_adjs(L, [A], [R], none, plain),
+    { ty_adjective_inf(L, A) },
+    ty_infinitive_ahead(L),
+    ty_infinitive(L, V, O, Js).
 ty_np_aps(L, [ap(A, pp(P, NP))], [R], Next) -->
     { ty_next_link(Next, C), ( C == none ; C == r ) },
-    ty_ap_item(L, A, P, NP, R, none, plain).
+    ty_ap_item(L, A, P, NP, R, none, plain),
+    { \+ ( ty_to_verb_noun(L, P, NP), ty_adjective_inf(L, A) ) }.
 
 %% A noun phrase's adjectives in part a: where the template has
 %% ty_adjective_phrase_noun(L, with) the last may be an adjective with an
@@ -15227,6 +15308,7 @@ ty_adjs(L, [n(X)|As], Rows, End, D, S0, S) :-
     '$ty_nmod'(L, P),
     ty_nmod_item(P, L, X, As, End, S0, S1),
     \+ ( nonvar(S1), S1 = [H|_], atom(H), '$ty_nonn'(L, H) ),
+    \+ ( nonvar(S0), atom(X), ty_number_noun(X) ),
     (   ty_nmods(L, As, Rows, End, D, S1, S)
     ;   P == before, ty_nmod_bare(L, X, As, Rows, End, D, S1, S)
     ).

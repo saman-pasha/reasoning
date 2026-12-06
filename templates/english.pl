@@ -188,6 +188,27 @@ ty_noun(english, other, none, person, other, others).
 %% Since 1.160.0 the plural of `sale' is read first where both may stand
 %% (`He made two sales.' np(sale, pl, two, [])).
 ty_noun(english, sales, none, inanimate, sales, sales).
+%% A number's word as a noun alone (since 1.205.0: `The binary number system
+%% has two as its base.', `to retire at fifty'), as the import's row of
+%% `ten' makes it; before a noun the word is the article (`two doors').
+ty_noun(english, two, none, unknown, two, twos).
+ty_noun(english, three, none, unknown, three, threes).
+ty_noun(english, four, none, unknown, four, fours).
+ty_noun(english, five, none, unknown, five, fives).
+ty_noun(english, six, none, unknown, six, sixes).
+ty_noun(english, seven, none, unknown, seven, sevens).
+ty_noun(english, eight, none, unknown, eight, eights).
+ty_noun(english, nine, none, unknown, nine, nines).
+ty_noun(english, eleven, none, unknown, eleven, elevens).
+ty_noun(english, twelve, none, unknown, twelve, twelves).
+ty_noun(english, twenty, none, unknown, twenty, twenties).
+ty_noun(english, thirty, none, unknown, thirty, thirties).
+ty_noun(english, forty, none, unknown, forty, forties).
+ty_noun(english, fifty, none, unknown, fifty, fifties).
+%% `no' as a noun (since 1.205.0), read only before a copula's word (`His
+%% no was loud and clear.'; `She is no more.' and `no eggs' keep the
+%% article).
+ty_noun(english, no, none, inanimate, no, noes).
 
 %% The words of grammar, which typology_import(english) never takes from
 %% lexicon/ as a noun, a verb, an adjective or an adverb: each is the
@@ -656,6 +677,9 @@ ty_article(english, few, any, pl, few).
 %% np(remark, pl, a_few, [])), an article of two words as French's `tous
 %% les' is.
 ty_article(english, a_few, any, pl, 'a few').
+%% `one hell of a' before a singular (since 1.205.0: `He is one hell of a
+%% jumper.' np(jumper, sg, one_hell_of_a, [])), a great one of its kind.
+ty_article(english, one_hell_of_a, any, sg, 'one hell of a').
 %% `another' before a singular (since 1.147.0: `A virus cannot spread to
 %% another computer.' np(computer, sg, another, [])).
 ty_article(english, another, any, sg, another).
@@ -666,6 +690,12 @@ ty_article(english, too_much, any, sg, 'too much').
 ty_article(english, so_many, any, pl, 'so many').
 ty_article(english, so_much, any, sg, 'so much').
 ty_article(english, most, any, pl, most).
+%% `whatever' before a noun of any number (since 1.205.0: `Give me whatever
+%% peaches you don't want.' rel(np(peach, pl, whatever, []), ...)).
+ty_article(english, whatever, any, any, whatever).
+%% `most' before a mass noun (since 1.205.0: `In Japan most fish is eaten
+%% raw.' np(fish, sg, most, [])).
+ty_article(english, most, any, sg, most).
 ty_article(english, both, any, pl, both).
 ty_article(english, much, any, sg, much).
 %% `more' before a noun of any number, `less' before a singular and
@@ -1091,8 +1121,9 @@ ty_clause_mark(english, [that]).
 %% A question as a verb's object (since 1.158.0): a question word its
 %% clause's subject (`He wondered who had made the booking.'), or
 %% `whether' before a yes or no question (`I wonder whether he
-%% came.'), after a verb of this list.
-ty_verb_list(english, question, [argue, ask, check, consider, debate, decide, determine, discover, discuss, doubt, explain, forget, guess, investigate, know, learn, notice, remember, reveal, see, show, tell, understand, wonder]).
+%% came.'), after a verb of this list; `say' since 1.205.0 (`Say what comes
+%% uppermost.', `Say what you think.').
+ty_verb_list(english, question, [argue, ask, check, consider, debate, decide, determine, discover, discuss, doubt, explain, forget, guess, investigate, know, learn, notice, remember, reveal, say, see, show, tell, understand, wonder]).
 ty_question_clause_mark(english, [whether]).
 ty_question_clause_mark(english, [if]).
 ty_verb_list(english, question_only, [ask, check, doubt, see, wonder]).
@@ -1102,18 +1133,20 @@ ty_verb_list(english, question_only, [ask, check, doubt, see, wonder]).
 %% teeth.').
 ty_verb_list(english, person_clause, [assure, convince, inform, notify, persuade, promise, remind, show, teach, tell, warn]).
 ty_verb_list(english, two_objects, [allow, ask, assign, award, bring, buy, cook, cost, deny, do, earn, envy, feed, fetch, forgive, get, give, grant, guarantee, hand, issue, lend, loan, mail, offer, owe, pass, pay, pour, promise, read, refuse, sell, send, serve, show, sing, spare, teach, tell, throw, toss, win, wish, write]).
-%% Since reasoning 1.200.0 `drive' too (`His constant moralizing drove me mad.').
-ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, drive, dub, dye, elect, feel, find, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
+%% Since reasoning 1.200.0 `drive' too (`His constant moralizing drove me mad.');
+%% since 1.205.0 `eat', an adjective of the food alone (`In Japan most fish
+%% is eaten raw.', the row of complement_adjective below).
+ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, drive, dub, dye, eat, elect, feel, find, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
 %% Of those, the ones whose complement is an adjective alone, none an
 %% adverb's word too (since reasoning 1.200.0: `drove me mad', and `drive me
 %% home' keeps `home' an adverb).
-ty_verb_list(english, complement_adjective, [drive]).
+ty_verb_list(english, complement_adjective, [drive, eat]).
 %% The adjectives an infinitive may follow, its subject the adjective's own
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
 %% adjectives no frames; `raring' since 1.196.0 (`Raring to go.'); `out' and
 %% `tenacious' since 1.204.0 (`Out to win every event.', `tenacious to
-%% hold it').
-ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless, raring, out, tenacious]).
+%% hold it'); `gifted' since 1.205.0 (`not gifted to discover truth').
+ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless, raring, out, tenacious, gifted]).
 %% The adjectives whose infinitive may have its object in the copula's
 %% subject (since 1.195.0: `Problems are difficult to solve.' is `It is
 %% difficult to solve problems.').
@@ -1166,8 +1199,10 @@ ty_adjective_list(english, phrase_adverb, phrase_adverb).
 %% fishing.'), a list; since 1.163.0 `out there' and `over there' (`When
 %% the tide came in I was a maroon out there.'); since 1.202.0 `straight
 %% out' (`Told me straight out.') and `wrong side out' (`Socks worn wrong
-%% side out.').
-ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out, cold_turkey]).
+%% side out.'); since 1.204.0 `cold turkey' (`He stopped cold turkey.');
+%% since 1.205.0 `on her own' and its kin, WordNet's `on one's own' with
+%% each possessive (`She'll do okay on her own.').
+ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out, cold_turkey, on_my_own, on_your_own, on_his_own, on_her_own, on_its_own, on_our_own, on_their_own]).
 ty_adjective_list(english, phrase_adjective, phrase_adjective).
 %% Adverbs of two words that grade the adjective after them (since 1.202.0:
 %% `It was more than dubitable.', `The room was far from clean.', `Hot

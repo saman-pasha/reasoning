@@ -40294,7 +40294,6 @@ ty_noun_in(english, tweezer, none, unknown, tweezer, regular).
 ty_noun_in(english, twelvemonth, none, unknown, twelvemonth, regular).
 ty_noun_in(english, twenties, none, unknown, twenties, regular).
 ty_noun_in(english, twentieth, none, unknown, twentieth, regular).
-ty_noun_in(english, twenty, none, unknown, twenty, regular).
 ty_noun_in(english, 'twenty-eight', none, unknown, 'twenty-eight', regular).
 ty_noun_in(english, 'twenty-five', none, unknown, 'twenty-five', regular).
 ty_noun_in(english, 'twenty-four', none, unknown, 'twenty-four', regular).

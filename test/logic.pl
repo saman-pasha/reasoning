@@ -588,7 +588,7 @@ relations :-
              check(L2, E2, Want2) )),
     ( logic_translate(cocolog, spanish, 'father(john, mary).', S3) -> true ; S3 = none ),
     check('a relation into Spanish', S3, 'John es el padre de Mary.'),
-    once(typology_read(english, 'He is one hell of a jumper.', IR4)),
+    once(typology_read(english, 'He is one devil of a jumper.', IR4)),
     logic_why(IR4, W4),
     check('a relation with a number word has no form (one with an adjective since 1.141.0)', W4, relation(adjective)),
     forall(member(T5, ['John is Mary\'s father.', 'Bob is the father of John.']),
