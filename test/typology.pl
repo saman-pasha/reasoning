@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -2936,7 +2936,9 @@ do_and_bare :-
     ( once(typology_read(english, 'Yes, he does.', R2)) -> true ; R2 = none ),
     ( R2 = answer(pos, pos, echo(clause(V2, present, pos, pron(3, sg, m), none))), var(V2) -> A2 = yes ; A2 = R2 ),
     check('Yes, he does. stays an answer, do with no object no clause', A2, yes),
-    forall(member(T3, ['He does.', 'He fell short of our expectations.']),
+    %% since 1.197.0 `He fell short of our expectations.' reads, fall_short_of
+    %% (idioms_and_measures)
+    forall(member(T3, ['He does.']),
            ( ( once(typology_read(english, T3, R3)) -> true ; R3 = none ),
              atomic_list_concat(['no reading: ', T3], Label3),
              check(Label3, R3, none) )),
@@ -3665,8 +3667,11 @@ particles_and_ones :-
     ( once(typology_read(english, 'Knocked out by doped wine.', R2)) -> true ; R2 = none ),
     check('a participle adjective before a phrasal row\'s other object', R2,
           phrase(adj([ap(knocked_out, pp(by, np(wine, sg, mass, [doped])))]))),
+    %% since 1.197.0 it reads, `all too' grading the adjective of the
+    %% infinitive (ty_adjective_inf/2), and still no floating all
     ( once(typology_read(english, 'She is all too ready to accept the job.', R3)) -> true ; R3 = none ),
-    check('no floating all of a singular person', R3, none).
+    check('no floating all of a singular person', R3,
+          copula(present, pos, pron(3, sg, f), adj([ap(adv(all_too, ready), inf(accept, np(job, sg, def, [])))]))).
 
 %% 1.173.0: a person's or an animal's bare noun after `of', the kind it
 %% names; not as a clause's subject.
@@ -5547,6 +5552,35 @@ even_and_linking :-
                'The sea may displace the ship.'-clause(displace, modal(may), pos, np(sea, sg, def, []), np(ship, sg, def, [])),
                'He can roam the neighborhood at will.'-clause(roam, modal(can), pos, pron(3, sg, m), np(neighborhood, sg, def, []), [pp(at, np(will, sg, mass, []))]),
                'They continued living.'-clause(continue, past, pos, pron(3, pl, _), ger(live, none, [])) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )).
+
+idioms_and_measures :-
+    section('a graded infinitive adjective, an equative with a clause or a grade, verbs of three words, a measure before an adjective'),
+    forall(member(T-Want, [
+               'Clearly indisposed to grant their request.'-phrase(adj([ap(adv(clearly, indisposed), inf(grant, of(pron(3, pl, _), np(request, sg, def, []))))])),
+               'He was clearly eager to help.'-copula(past, pos, pron(3, sg, m), adj([ap(adv(clearly, eager), inf(help, none))])),
+               'He is as mean as she is.'-copula(present, pos, pron(3, sg, m), adj([ap(adv(as, mean), pp(as, cl(echo(copula(present, pos, pron(3, sg, f), _)))))])),
+               'He is as tall as his brother.'-copula(present, pos, pron(3, sg, m), adj([ap(adv(as, tall), pp(as, of(pron(3, sg, m), np(brother, sg, def, []))))])),
+               'He is every bit as mean as she is.'-copula(present, pos, pron(3, sg, m), adj([ap(adv(every_bit, adv(as, mean)), pp(as, cl(echo(copula(present, pos, pron(3, sg, f), _)))))])),
+               'The figure is twice as long as it is wide.'-copula(present, pos, np(figure, sg, def, []), adj([ap(adv(twice, adv(as, long)), pp(as, cl(copula(present, pos, pron(3, sg, n), adj([wide])))))])),
+               'Every bit as stylish as his brother.'-phrase(adj([ap(adv(every_bit, adv(as, stylish)), pp(as, of(pron(3, sg, m), np(brother, sg, def, []))))])),
+               'They got rid of the ideas.'-clause(get_rid_of, past, pos, pron(3, pl, _), np(idea, pl, def, [])),
+               'He fell short of our expectations.'-clause(fall_short_of, past, pos, pron(3, sg, m), of(pron(1, pl, _), np(expectation, pl, def, []))),
+               'They took it for granted.'-clause(take_for_granted, past, pos, pron(3, pl, _), pron(3, sg, n)),
+               'Mummified ideas should be gotten rid of.'-clause(get_rid_of, pass(modal(should)), pos, np(idea, pl, indef, [mummified]), none),
+               'He caught up with her.'-clause(catch_up, past, pos, pron(3, sg, m), none, [pp(with, pron(3, sg, f))]),
+               'He is six feet tall.'-copula(present, pos, pron(3, sg, m), meas(tall, np(foot, pl, six, []))),
+               'The child is five years old.'-copula(present, pos, np(child, sg, def, []), meas(old, np(year, pl, five, []))),
+               'Five feet tall.'-phrase(meas(tall, np(foot, pl, five, []))),
+               'A mile away.'-phrase(meas(away, np(mile, sg, indef, []))),
+               'He lives a mile away.'-clause(live, present, pos, pron(3, sg, m), none, [meas(away, np(mile, sg, indef, []))]),
+               'He is tall.'-copula(present, pos, pron(3, sg, m), adj([tall])) ]),
            ( ( once(typology_read(english, T, R)) -> true ; R = none ),
              ( R = Want -> V = yes ; V = R ),
              atomic_list_concat(['English, the first reading: ', T], Label),

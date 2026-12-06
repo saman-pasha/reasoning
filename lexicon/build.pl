@@ -396,7 +396,10 @@ lx_capitals(WN, Caps) :-
 
 %% ---- phrasal.txt: the verbs of a verb and a particle ------------------------------
 %% A lemma of data.verb that is a verb's word, `_' and a particle
-%% (`throw_out', `set_up', `come_up'), and what its synsets' frames let it
+%% (`throw_out', `set_up', `come_up'), or since reasoning 1.197.0 a verb's
+%% word and two more words, none of them an article or a pronoun
+%% (`get_rid_of', `fall_short_of', `take_for_granted': the particle is the
+%% two words, `rid_of'), and what its synsets' frames let it
 %% take: `object' where every frame has an object (8 `Somebody ----s
 %% something' and the like), `none' where none has (1 `Something ----s', 22
 %% `Somebody ----s PP'), `any' where both stand; a lemma of neither kind of
@@ -417,10 +420,20 @@ lx_phrasals(WN, Rows) :-
                    atomic_list_concat([V, K], ' ', Row) ), Rows).
 
 lx_phrasal_lemma(V) :-
-    atomic_list_concat([B, P], '_', V),
-    memberchk(P, [about, along, apart, around, aside, away, back, down, forward,
-                  in, off, on, out, over, through, together, under, up]),
-    atom_codes(B, Cs), length(Cs, N), N >= 2, N =< 12,
+    atomic_list_concat(Ws, '_', V),
+    (   Ws = [B, P]
+    ->  memberchk(P, [about, along, apart, around, aside, away, back, down, forward,
+                      in, off, on, out, over, through, together, under, up])
+    ;   Ws = [B, X, Y], B \== be,
+        \+ memberchk(X, [a, an, and, it, one, oneself, onself, someone, something, the]),
+        \+ memberchk(Y, [a, an, it, one, oneself, onself, the]),
+        lx_azw(X), lx_azw(Y)
+    ),
+    lx_azw(B).
+
+%% a word of two to twelve letters a to z
+lx_azw(W) :-
+    atom_codes(W, Cs), length(Cs, N), N >= 2, N =< 12,
     forall(member(C, Cs), ( C >= 0'a, C =< 0'z )).
 
 lx_phrasal_takes(Fs, K) :-

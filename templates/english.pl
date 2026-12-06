@@ -1092,7 +1092,7 @@ ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color
 %% The adjectives an infinitive may follow, its subject the adjective's own
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
 %% adjectives no frames; `raring' since 1.196.0 (`Raring to go.').
-ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless, raring]).
+ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless, raring]).
 %% The adjectives whose infinitive may have its object in the copula's
 %% subject (since 1.195.0: `Problems are difficult to solve.' is `It is
 %% difficult to solve problems.').
@@ -1105,6 +1105,10 @@ ty_adjective_list(english, tough, [easy, difficult, hard, impossible, tough, sim
 %% ways' even tenor.'), and nowhere else: as a row it read `Even atheists
 %% can be eschatologically minded.' with `even' an adjective.
 ty_adjective_list(english, after_determiner, [even]).
+%% The adverbs that grade an equative (since 1.197.0), before its first
+%% `as': `He is every bit as mean as she is.' adj([ap(adv(every_bit,
+%% adv(as, mean)), pp(as, ...))]), `twice as long as it is wide'.
+ty_adjective_list(english, equative_grade, [about, almost, every_bit, exactly, fully, half, just, nearly, quite, twice]).
 %% The adjectives a group's may be where an object or an adposition's noun
 %% phrase stands, and though they are nouns' words too (since 1.129.0: `for
 %% the poor', `The living knew themselves.').
@@ -1326,6 +1330,10 @@ ty_reciprocal(english, [one, another]).
 %% The adverbs a noun phrase of measure stands before (since 1.159.0): `a
 %% mile away', `three nights later', `eons ago'.
 ty_measure_adverb(english, [ago, ahead, apart, away, earlier, later]).
+%% The adjectives a noun phrase of measure stands before, read and written
+%% as such an adverb (since 1.197.0): `He is six feet tall.', `five years
+%% old'.
+ty_adjective_list(english, measure, [broad, deep, high, long, old, tall, thick, wide]).
 %% Interjections (since 1.160.0), first in a text and a comma after them.
 ty_interjection(english, oh, oh).
 ty_interjection(english, ah, ah).

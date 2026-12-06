@@ -4340,7 +4340,17 @@ ty_ir_np_head(T, N) :-
 %% nothing else, so `He loves every day.' keeps its object.
 ty_time_chance(L, Ws) :-
     '$ty_time_made'(L),
-    once(( member(W, Ws), atom(W), ( ty_time_word(L, W) -> true ; ty_measure_word(L, W) ) )).
+    once(( member(W, Ws), atom(W), ( ty_time_word(L, W) -> true ; ty_measure_word(L, W), ty_meas_chance(L, W, Ws) ) )).
+
+%% A measure's adverb opens the chance; a measure's adjective (since
+%% 1.197.0) only right after a noun of time or of measure (ty_meas_ahead/2):
+%% `ranged as high as a million dollars' is no measure, and the chance's
+%% read of it cost 2.1 million inferences.
+ty_meas_chance(L, W, Ws) :-
+    '$ty_measw'(W, L, M),
+    (   ty_measure_adverb(L, Ms), memberchk(M, Ms) -> true
+    ;   ty_meas_ahead(L, Ws)
+    ).
 
 %% A noun phrase of measure first (since 1.159.0): in the time's chance a
 %% number's word ('$ty_count_word'/4) may begin a front adjunct, for the
@@ -4351,8 +4361,14 @@ ty_time_front(L, [W|_], G) :-
     setup_call_cleanup(ty_local(ty_pw_jfirst(assertz, L, W, Kj)), G, ty_local(ty_pw_jfirst(retract, L, W, Kj))).
 ty_time_front(_, _, G) :- call(G).
 
-%% An adverb of the template's ty_measure_adverb/2 row (since 1.159.0).
+%% An adverb of the template's ty_measure_adverb/2 row (since 1.159.0), or
+%% since 1.197.0 an adjective of its ty_adjective_list(L, measure,
+%% Adjectives) row (`He is six feet tall.' copula(present, pos, pron(3,
+%% sg, m), meas(tall, np(foot, pl, six, []))), read and written as the
+%% adverb's).
 ty_measure_word(L, W) :- '$ty_measw'(W, L, _), !.
+ty_measure_meaning(L, M) :- ty_measure_adverb(L, Ms), memberchk(M, Ms), !.
+ty_measure_meaning(L, M) :- ty_adjective_of(L, measure, M), !.
 
 %% The time's chance's reads: the words, then with the gerund's flag too
 %% where they read nothing without it and hold a time phrase of every or
@@ -7166,6 +7182,14 @@ ty_sentence(L, phrase(adj(As))) -->
     ty_predicate_in(L, adj(As), _),
     { b_setval('$ty_phrase', no) }.
 
+%% A NOUN PHRASE OF MEASURE ALONE (since 1.197.0): phrase(meas(M, NP)), in
+%% the reader and the writer phrase(time(meas(M, NP))) (ty_ir_map/3), read
+%% in the time's chance alone ('$ty_meas' on): `Five feet tall.'
+%% phrase(meas(tall, np(foot, pl, five, []))), `A mile away.'.
+ty_sentence(L, phrase(time(meas(M, NP)))) -->
+    { nb_current('$ty_meas', on) },
+    ty_meas_item(L, M, NP).
+
 %% A PHRASE ALONE DENIED (since 1.150.0): phrase(not(X)), the template's
 %% ty_phrase_negation(L, Words) before a phrase alone that is a noun phrase
 %% or an adjective phrase (`Not a blessed dime.', `Not a policeman in
@@ -7287,11 +7311,12 @@ ty_dep_phrase(L, abs(C)) -->
     { nonvar(S), S \= pron(_, _, _), S \= np(_, sg, mass, _) }.
 
 %% Since 1.163.0 an equative's first word or a comparative's may begin it too
-%% (`As unperceptive as a boulder.', `Taller than his brother.').
+%% (`As unperceptive as a boulder.', `Taller than his brother.'), and since
+%% 1.197.0 an equative's grade (`Every bit as stylish as his brother.').
 ty_adj_first(L, S0) :-
     (   var(S0) -> true
     ;   S0 = [W|_], atom(W),
-        ( ty_word_class(L, adjective, W) ; ty_word_class(L, adverb, W) ; ty_equative(L, [W|_], _) ; ty_cmp_maybe(L, W) ), !
+        ( ty_word_class(L, adjective, W) ; ty_word_class(L, adverb, W) ; ty_equative(L, [W|_], _) ; ty_cmp_maybe(L, W) ; '$ty_eqgrade'(W, L, _, _) ), !
     ).
 
 ty_said_passive(read, L, S0, S) :-
@@ -8487,7 +8512,7 @@ ty_clause_part(j, L, clause(V, _, _, _, O, Js), _) -->
     { nb_current('$ty_vadv', v(J0, A)), J0 == Js }, !,
     { b_setval('$ty_vadv', none), b_setval('$ty_jv', V/O) },
     (   { A = pt(Pt) }
-    ->  [Pt], { ty_split_object(O) }, ty_verb_adjuncts(L, V, O, Js)
+    ->  { ty_pt_seq(L, Pt, PtWs) }, ty_tokens(PtWs), { ty_split_object(O) }, ty_verb_adjuncts(L, V, O, Js)
     ;   { Js = [A|Js1] }, ty_verb_adjuncts(L, V, O, Js1)
     ).
 ty_clause_part(j, L, clause(V, _, _, _, O, Js), _) --> { atom(V), '$ty_ofv'(V, L, K), ty_of_fits(K, O) }, !, { b_setval('$ty_jv', V/O) }, ty_of_adjuncts(L, Js).
@@ -8513,7 +8538,7 @@ ty_clause_part(jl(F), L, clause(V, _, _, _, O, Js), _) -->
     { nb_current('$ty_vadv', v(J0, A)), J0 == Js }, !,
     { b_setval('$ty_vadv', none), b_setval('$ty_jv', V/O) },
     (   { A = pt(Pt) }
-    ->  [Pt], { ty_split_object(O) }, ty_adjuncts(L, R), { append(R, [F], Js) }
+    ->  { ty_pt_seq(L, Pt, PtWs) }, ty_tokens(PtWs), { ty_split_object(O) }, ty_adjuncts(L, R), { append(R, [F], Js) }
     ;   { Js = [A|Js1] }, ty_adjuncts(L, R), { append(R, [F], Js1) }
     ).
 ty_clause_part(jl(F), L, clause(V, _, _, _, O, Js), _) -->
@@ -9487,17 +9512,27 @@ ty_time_item(L, NP) -->
     (   { var(NP) -> true ; NP \= meas(_, _) },
         ty_np_phrase(L, NP, _), { ty_time_np(L, NP) }
     ;   { var(NP) -> nb_current('$ty_meas', on) ; NP = meas(_, _) }, { NP = meas(M, NP2) },
-        ty_meas_item(L, M, NP2)
+        ty_meas_item(L, M, NP2),
+        { ty_measure_adverb(L, Ms), memberchk(M, Ms) }
     ).
 
 ty_meas_item(L, M, NP) -->
     ty_here(S0),
-    { ( nonvar(M) -> ty_measure_adverb(L, Ms), memberchk(M, Ms) ; true ),
-      ( var(S0) -> true ; member(X, S0), atom(X), '$ty_measw'(X, L, _) -> true ) },
+    { ( nonvar(M) -> ty_measure_meaning(L, M) ; true ),
+      ( var(S0) -> true ; ty_meas_ahead(L, S0) ) },
     ty_np_phrase(L, NP, _),
     { nonvar(NP), NP = np(N, _, D, _), D \== mass, D \== def, ty_meas_noun(L, N) },
     [W],
     { '$ty_measw'(W, L, M) }.
+
+%% A measure's word right after a word of a noun of time or of measure
+%% (since 1.197.0; through 1.196.0 a measure's word anywhere after): with
+%% `old', `long' and `high' measure words, the noun phrase asked at every
+%% place cost `The new model is a shade better than the old one.' 2.5
+%% million inferences more.
+ty_meas_ahead(L, S0) :-
+    append(_, [NW, X|_], S0), atom(X), '$ty_measw'(X, L, _), atom(NW),
+    once(( ( ty_noun(L, N, _, _, NW, _) ; ty_noun(L, N, _, _, _, NW) ), ty_meas_noun(L, N) )), !.
 
 %% An infinitive of purpose or after a noun is more than a verb that is a
 %% noun too: `He went to work.' is no going in order to work (the
@@ -9850,8 +9885,17 @@ ty_np_phrase(L, G, F) -->
 %% an auxiliary's echo, echo(Clause), as an answer's (`His boy is taller
 %% than he is.' pp(than, cl(echo(copula(present, pos, pron(3, sg, m),
 %% _)))), `than they should'), or a statement (`than we expected').
+%% Since 1.197.0 so after an equative's second word ('$ty_eq_cl', set by
+%% ty_ap_eq/9 around its phrase), where a subject pronoun begins the
+%% clause: `He is as mean as she is.' ap(adv(as, mean), pp(as,
+%% cl(echo(copula(present, pos, pron(3, sg, f), _))))). `As long as the
+%% lighting was good.' keeps the subordinator `as long as', and asked
+%% after every equative, the clause cost `They had to carry a ramrod as
+%% well as powder and ball.' 4.7 million inferences.
 ty_np_phrase(L, cl(C), F) -->
-    { nb_current('$ty_pagain', than) },
+    { nb_current('$ty_pagain', P0), ( P0 == than -> true ; atom(P0), P0 \== none, nb_current('$ty_eq_cl', P0) ) },
+    ty_here(S1),
+    { P0 == than -> true ; var(S1) -> true ; S1 = [W1|_], atom(W1), once(ty_pronoun(L, s, [W1], _)) },
     ty_than_clause(L, C),
     ty_here(S),
     { var(S) -> true ; S == [] -> true ; S = [','|_] },
@@ -10787,7 +10831,10 @@ ty_poss_flag(L, Words) :-
     ;   ty_poss_counts(L, Words, Count, W, P),
         ( ty_ppron_in(L, Words) -> PP = yes ; PP = no ),
         ( PP == yes, '$ty_refl_made'(L), member(X3, Words), atom(X3), ty_pronoun(L, r, [X3|_], _) -> PR = yes ; PR = no ),
-        ( '$ty_phrasal_made'(L), member(X, Words), atom(X), '$ty_particle'(X, L) -> PT = yes ; PT = no ),
+        ( '$ty_phrasal_made'(L), member(X, Words), atom(X), '$ty_particle'(X, L) -> PT = yes
+        ; '$ty_phrasal_made'(L), append(_, [X|XR], Words), atom(X), '$ty_pmulti'(X, L, _, XM), append(XM, _, XR) -> PT = yes
+        ; PT = no
+        ),
         ( ty_inf_in(L, Words) -> PI = yes ; PI = no ),
         ( ty_adverb_inside(L), member(X2, Words), atom(X2), ty_adverb(L, _, X2) -> PV = yes ; PV = no ),
         ( '$ty_group_made'(L), ty_group_in(Words, L) -> PG = yes ; PG = no ),
@@ -11577,15 +11624,17 @@ ty_vg_phrasal(L, V, T, N, P, O, Js, [], S0, S) :-
     ->  \+ nb_current('$ty_pparticle', f(no)),
         ty_verb_words(L, B, T, N, P, _, S0, S1), S1 = [W1|R1], atom(W1),
         (   ty_phrasal(L, V, B, W1, K), Pt = W1, S = R1, Split = no
-        ;   O \== none, ty_phrasal(L, V, B, Pt, K), K \== none, W1 \== Pt, memberchk(Pt, R1),
+        ;   '$ty_pmulti'(W1, L, Pt, More), append(More, S, R1), ty_phrasal(L, V, B, Pt, K), Split = no
+        ;   O \== none, ty_phrasal(L, V, B, Pt, K), K \== none, ty_pt_later(L, Pt, W1, R1),
             S = S1, Split = yes
         )
     ;   ty_phrasal(L, V, B, Pt, K),
-        (   ty_verb_words(L, B, T, N, P, _, S0, [Pt|S]), Split = no
+        ty_pt_seq(L, Pt, PtWs),
+        (   ty_verb_words(L, B, T, N, P, _, S0, S1), append(PtWs, S, S1), Split = no
         ;   K \== none, O \== none,
             (   var(S0)
             ->  nonvar(O), O = pron(_, _, _), ty_verb_words(L, B, T, N, P, _, S0, S)
-            ;   ty_verb_words(L, B, T, N, P, _, S0, S), S = [W1|R1], atom(W1), W1 \== Pt, memberchk(Pt, R1)
+            ;   ty_verb_words(L, B, T, N, P, _, S0, S), S = [W1|R1], atom(W1), ty_pt_later(L, Pt, W1, R1)
             ),
             Split = yes
         )
@@ -11597,6 +11646,17 @@ ty_vg_phrasal(L, V, T, N, P, O, Js, [], S0, S) :-
     ;   \+ ( nonvar(T), T = pass(_) ), b_setval('$ty_vadv', v(Js, pt(Pt)))
     ),
     \+ ( nonvar(Js), Js = gapped(Pt, _, _, _) ).
+
+%% A particle's words (since 1.197.0: two for a WordNet verb of three,
+%% `get rid of'), and whether they stand later than the word after the
+%% verb, W1, which is not their first (a split object, `Take it for
+%% granted.').
+ty_pt_seq(L, Pt, Ws) :- ( '$ty_pwords'(Pt, L, Ws0) -> Ws = Ws0 ; Ws = [Pt] ).
+ty_pt_later(L, Pt, W1, R1) :-
+    (   '$ty_pwords'(Pt, L, [F|More])
+    ->  W1 \== F, append(_, [F|R2], R1), append(More, _, R2), !
+    ;   W1 \== Pt, memberchk(Pt, R1)
+    ).
 
 %% AN ADVERB INSIDE A VERB'S WORDS OR BEFORE THEM (since 1.99.0,
 %% ty_adverb_inside/1: English `The area is well populated.', `The
@@ -12115,6 +12175,10 @@ ty_verb_row(L, V, T, N, P, Words) :-
 %% A word of a ty_measure_adverb/2 row's adverb, and its meaning (since
 %% 1.159.0).
 :- dynamic('$ty_measw'/3).
+%% An adverb that grades an equative and its words, by its first word
+%% (since 1.197.0, the template's ty_adjective_list(L, equative_grade,
+%% Adverbs)).
+:- dynamic('$ty_eqgrade'/4).
 :- dynamic('$ty_vg_more'/1).
 %% The words a passive's participle follows in its patterns (English `is',
 %% `was', `be', `been'); a text with one ahead may hold a passive
@@ -12134,6 +12198,9 @@ ty_verb_row(L, V, T, N, P, Words) :-
 :- dynamic('$ty_tnpp'/6).
 :- dynamic('$ty_pprw'/2).
 :- dynamic('$ty_particle'/2).
+%% A particle of two words (since 1.197.0, a WordNet verb of three words:
+%% get_rid_of's rid_of), its words, and by its first word.
+:- dynamic('$ty_pwords'/3), dynamic('$ty_pmulti'/4).
 %% A particle's word that is an adverb's or an adposition's of the closed
 %% words (since 1.130.0), gated by the clause's verb (ty_padv_ok/2).
 :- dynamic('$ty_padv'/2).
@@ -12192,6 +12259,7 @@ ty_vfirst_make(L) :-
     retractall('$ty_cmp_key'(L, _)),
     retractall('$ty_vg_more'(L)),
     retractall('$ty_particle'(_, L)),
+    retractall('$ty_pwords'(_, L, _)), retractall('$ty_pmulti'(_, L, _, _)),
     retractall('$ty_padv'(_, L)),
     forall('$ty_both'(BW, L),
            ( forall(retract(ty_noun_form(L, _, _, _, _, BW)), true),
@@ -12220,6 +12288,7 @@ ty_vfirst_make(L) :-
     retractall('$ty_askonly'(_, L)),
     retractall('$ty_pcv'(_, L)), retractall('$ty_modalw'(_, L)),
     retractall('$ty_measw'(_, L, _)),
+    retractall('$ty_eqgrade'(_, L, _, _)),
     retractall('$ty_pword'(_, L)),
     retractall('$ty_tact'(L, _, _, _, _, _)),
     retractall('$ty_pprog_made'(L)),
@@ -12304,8 +12373,14 @@ ty_vfirst_make(L) :-
            assertz('$ty_modalw'(MDW, L))),
     forall(( ty_measure_adverb(L, MAs), member(MA, MAs), ty_adverb(L, MA, MW), \+ '$ty_measw'(MW, L, MA) ),
            assertz('$ty_measw'(MW, L, MA))),
+    forall(( ty_adjective_list(L, measure, MJs), is_list(MJs), member(MJ, MJs), ty_adjective(L, MJ, _, _, MJW), atom(MJW), \+ '$ty_measw'(MJW, L, MJ) ),
+           assertz('$ty_measw'(MJW, L, MJ))),
+    forall(( ty_adjective_list(L, equative_grade, EGs), is_list(EGs), member(EG, EGs), atomic_list_concat(EGWs, '_', EG) ),
+           ( EGWs = [EGW|_], assertz('$ty_eqgrade'(EGW, L, EG, EGWs)) )),
     ( ( ty_phrasal(L, _, _, _, _) ; ty_adverb_inside(L) ) -> assertz('$ty_vg_more'(L)) ; true ),
     forall(ty_particle_of(L, Pt), assertz('$ty_particle'(Pt, L))),
+    forall(( '$ty_particle'(Pt, L), atomic_list_concat([F|More], '_', Pt), More \== [] ),
+           ( assertz('$ty_pwords'(Pt, L, [F|More])), assertz('$ty_pmulti'(F, L, Pt, More)) )),
     (   ty_closed(L, PCs)
     ->  forall(( '$ty_particle'(PW, L), memberchk(PW, PCs), ty_adverb(L, _, PW), \+ '$ty_padv'(PW, L) ),
                assertz('$ty_padv'(PW, L)))
@@ -14430,10 +14505,17 @@ ty_case_words(L, Def, C, Ws) :-
     ).
 
 %% An adjective an infinitive may follow: one of ty_adjective_list(L,
-%% infinitive, Base), or since 1.138.0 any adjective `too' grades.
+%% infinitive, Base), or since 1.138.0 any adjective `too' grades, and
+%% since 1.197.0 one of the list any adverb grades (`Clearly indisposed to
+%% grant their request.' ap(adv(clearly, indisposed), inf(grant, ...)),
+%% where the adverb was the infinitive's).
 ty_adjective_inf(L, A) :-
     (   atom(A) -> ty_adjective_of(L, infinitive, A)
-    ;   nonvar(A), A = adv(M, A1), atom(A1), ( M == too -> true ; '$ty_avlast'(L, Ws), ty_adverb(L, M, W), memberchk(W, Ws) )
+    ;   nonvar(A), A = adv(M, A1), atom(A1),
+        (   M == too -> true
+        ;   '$ty_avlast'(L, Ws), ty_adverb(L, M, W), memberchk(W, Ws) -> true
+        ;   ty_adjective_of(L, infinitive, A1)
+        )
     ).
 
 %% A copula's predicate's adjectives (ty_adjs//3 is the predicate's alone),
@@ -14679,15 +14761,18 @@ ty_ap_item(L, A, P, NP, R, End, D, S0, S) :-
 %% AN EQUATIVE (since 1.145.0, ty_equative/3): the row's words, one plain
 %% adjective and the adposition phrase of the row's Prep, ap(adv(Prep, A),
 %% pp(Prep, NP)): `Her face was as hard as stone.' adj([ap(adv(as, hard),
-%% pp(as, np(stone, sg, mass, [])))]).
+%% pp(as, np(stone, sg, mass, [])))]). Since 1.197.0 an adverb of the
+%% template's ty_adjective_list(L, equative_grade, Adverbs) may grade it
+%% ('$ty_eqgrade'/4): `He is every bit as mean as she is.' ap(adv(every_bit,
+%% adv(as, mean)), pp(as, cl(...))), `twice as long as it is wide'.
+ty_ap_parts(after, L, adv(G, adv(M, A1)), M, NP, R, C0, _, D, S0, S) :-
+    (   var(S0) -> '$ty_eqgrade'(_, L, G, GWs)
+    ;   S0 = [GW|_], atom(GW), '$ty_eqgrade'(GW, L, G, GWs)
+    ),
+    append(GWs, S1, S0),
+    ty_ap_eq(L, M, A1, NP, R, C0, D, S1, S).
 ty_ap_parts(after, L, adv(M, A1), M, NP, R, C0, _, D, S0, S) :-
-    ty_equative(L, Ws, M),
-    ( var(S0) -> true ; append(Ws, _, S0) ),
-    append(Ws, S1, S0),
-    ty_adjs(L, [A1], [R], none, D, S1, S2), atom(A1),
-    b_setval('$ty_of_ok', no),
-    ty_pp(L, M, NP, S2, S),
-    ty_ap_back(C0).
+    ty_ap_eq(L, M, A1, NP, R, C0, D, S0, S).
 ty_ap_parts(after, L, A, P, NP, R, C0, _, D) -->
     ty_adjs(L, [A], [R], none, D),
     { b_setval('$ty_of_ok', yes),
@@ -14703,6 +14788,18 @@ ty_ap_parts(before, L, A, P, NP, R, C0, End, D) -->
 ty_ap_back(C0) :-
     b_setval('$ty_of_ok', no), b_setval('$ty_than_ok', no),
     ( C0 == '$none' -> true ; b_setval('$ty_case', C0) ).
+
+%% The equative's words, its adjective and its phrase (ty_ap_parts/11).
+ty_ap_eq(L, M, A1, NP, R, C0, D, S0, S) :-
+    ty_equative(L, Ws, M),
+    ( var(S0) -> true ; append(Ws, _, S0) ),
+    append(Ws, S1, S0),
+    ty_adjs(L, [A1], [R], none, D, S1, S2), atom(A1),
+    b_setval('$ty_of_ok', no),
+    b_setval('$ty_eq_cl', M),
+    ty_pp(L, M, NP, S2, S),
+    b_setval('$ty_eq_cl', none),
+    ty_ap_back(C0).
 
 %% A comparative adjective, of one word or of the comparative's adverb, or
 %% an irregular comparative's word (`better than his digestion'), or since
@@ -15738,13 +15835,15 @@ ty_english_row(ty_capital(english, W, C)) :-
 %% A VERB OF A VERB AND A PARTICLE (since 1.94.0: lexicon/phrasal.txt,
 %% WordNet's throw_out, set_up) is a ty_phrasal/5 row where its verb is one
 %% of the import's, a regular verb or the hand template's irregular one,
-%% unless the hand template has a row of it.
+%% unless the hand template has a row of it. Since 1.197.0 a lemma of three
+%% words is a verb and a particle of two (`get_rid_of': get, rid_of).
 ty_english_row(ty_phrasal(english, M, B, P, K)) :-
     ( ty_lexicon_file(phrasal, F) -> ty_lexicon_lines(F, Ls) ; Ls = [] ),
     ty_english_verbs(Bs0), sort(Bs0, Bs),
     member(Line, Ls),
     atomic_list_concat([M, K], ' ', Line),
-    atomic_list_concat([B, P], '_', M),
+    atomic_list_concat([B|Ps], '_', M), Ps \== [],
+    atomic_list_concat(Ps, '_', P),
     (   ord_memberchk(B, Bs) -> true ; tyi_hand(ty_irregular_verb(english, B, _, _, _)) ),
     \+ tyi_hand(ty_phrasal(english, M, _, _, _)).
 %% An English adverb is one fact, its word its meaning: lexicon/'s (the

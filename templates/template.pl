@@ -569,7 +569,7 @@ ty_conjunct_marks(xx).
 %%                                     too, `It might be unpleasant,
 %%                                     though.')
 %% ty_adjective_list(xx, Kind, Base).
-%%   e.g. ty_adjective_list(english, infinitive, [able, unable, glad, eager, willing, unwilling, ready, likely, ...]).
+%%   e.g. ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, ...]).
 
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since

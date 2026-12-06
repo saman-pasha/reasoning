@@ -1122,6 +1122,11 @@ lg_phrase(pp(P, NP), Items) :- !,
 %% English `Something is potentially useful.'
 lg_phrase(adj(As), Items) :- !,
     lg_statement(copula(present, pos, qp(some, thing), adj(As)), Items).
+%% A NOUN PHRASE OF MEASURE ALONE (since 1.197.0) is said of something too:
+%% `Five feet tall.' is tall(something, a(pl(five(foot)))), back into
+%% English `Something is five feet tall.'
+lg_phrase(meas(M, NP), Items) :- !,
+    lg_statement(copula(present, pos, qp(some, thing), meas(M, NP)), Items).
 %% A PHRASE ALONE DENIED (since 1.150.0): of an indefinite or a bare noun
 %% phrase the existence denied, as `There is not ...' says it (`Not a
 %% blessed dime.' is is_not(exist(A)) :- dime(A), blessed(A), back into
@@ -2596,6 +2601,15 @@ lg_ap_atoms([ap(A0, PP)|Xs], T, [pred(N, [T, To])|As], Os) :-
 %% AN EQUATIVE (since 1.145.0, ty_equative/3) is a predicate of two of its
 %% own, named by its adverb's word and the adjective's (lg_eqv_name/3):
 %% `He is as tall as his father.' as_tall(he, of(father, he)), and back.
+%% A GRADED EQUATIVE (since 1.197.0, the template's ty_adjective_list(L,
+%% equative_grade, Adverbs)) is the grade round the equative's predicate,
+%% as a graded comparative's: `He is every bit as mean as his brother.'
+%% every_bit(as_mean(he, of(brother, he))).
+lg_ap_atoms([ap(adv(G, adv(M, A)), PP)|Xs], T, [modified(adv(G), pred(N, [T, To]))|As], Os) :-
+    atom(G), nonvar(PP), PP = pp(M, NP), lg_eqv_grade(G), lg_eqv_name(M, A, N), !,
+    lg_arg(adjunct, NP, To, _, Os1),
+    lg_ap_atoms(Xs, T, As, Os2),
+    append(Os1, Os2, Os).
 lg_ap_atoms([ap(adv(M, A), PP)|Xs], T, [pred(N, [T, To])|As], Os) :-
     nonvar(PP), PP = pp(M, NP), lg_eqv_name(M, A, N), !,
     lg_arg(adjunct, NP, To, _, Os1),
@@ -3527,6 +3541,11 @@ lg_in_atom(A, modified(pp(P, T), At)) :-
 lg_adjunct_name(P) :- ( P == at_time -> true ; lg_measure_adverb(P) -> true ; typology_meaning(english, adposition, P) ).
 
 lg_measure_adverb(P) :- atom(P), catch(ty_measure_adverb(english, Ms), _, fail), memberchk(P, Ms), !.
+%% A copula's measure (since 1.197.0): an adverb of the row, or an adjective
+%% of the template's measure list (`He is six feet tall.'); no adjunct's
+%% name, so `At long last' keeps `long' an adjective.
+lg_measure_word(P) :- lg_measure_adverb(P), !.
+lg_measure_word(P) :- atom(P), catch(ty_adjective_of(english, measure, P), _, fail), !.
 
 %% An infinitive of purpose's atom (since 1.96.0): said of the clause's own
 %% subject, so to(make(they, a(pl(arrangement))), in(meet(they), chicago))
@@ -4716,7 +4735,7 @@ lg_atom_ir(L, pred(same, [A, B]), How, copula(present, pos, S, NP)) :-
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, NP).
 lg_atom_ir(L, pred(M, [A, B]), How, copula(present, pos, S, meas(M, NP))) :-
-    lg_measure_adverb(M), !,
+    lg_measure_word(M), !,
     lg_arg_np(L, How, A, S),
     lg_arg_np(L, How, B, NP).
 lg_atom_ir(L, pred(P, [A, B]), How, IR) :-
@@ -4874,6 +4893,10 @@ lg_ir_adjunct(copula(T, P, S, adj([A])), adv(M), copula(T, P, S, adv(M, adj([A])
 %% `much larger than the female'.
 lg_ir_adjunct(copula(T, P, S, adj([ap(A, pp(than, O))])), adv(M), copula(T, P, S, adj([ap(adv(M, A), pp(than, O))]))) :-
     nonvar(A), A = adv(_, A1), atom(A1), lg_grade_adverb(M).
+%% Round an equative (since 1.197.0): its grade before it, `every bit as
+%% mean as she'.
+lg_ir_adjunct(copula(T, P, S, adj([ap(A, pp(Q, O))])), adv(M), copula(T, P, S, adj([ap(adv(M, A), pp(Q, O))]))) :-
+    nonvar(A), A = adv(Q, A1), atom(A1), lg_eqv_grade(M).
 %% Round a copula's noun phrase (since 1.144.0): the adverb before it.
 lg_ir_adjunct(copula(T, P, S, NP), adv(M), copula(T, P, S, adv(M, NP))) :-
     nonvar(NP), ( NP = np(_, _, _, _) ; NP = of(_, _) ; NP = np_pp(_, _) ; NP = pp(_, _) ), !.
@@ -5277,6 +5300,9 @@ lg_eqv_name(M, A, N) :-
     atom(M), atom(A),
     catch(once(ty_equative(english, _, M)), _, fail),
     atomic_list_concat([M, A], '_', N).
+
+%% An adverb that grades an equative (since 1.197.0).
+lg_eqv_grade(G) :- catch(ty_adjective_of(english, equative_grade, G), _, fail).
 
 lg_eqv_meaning(N, M, A) :-
     atom(N),
