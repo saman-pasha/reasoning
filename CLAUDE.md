@@ -31,8 +31,9 @@ example sentences, none of the first's, spread over WordNet's 45 topics
 `lexicon/SOURCES.md` says how). Every step reports both sets' counts:
 `tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4` measures the second
 as the first is measured, and test/typology.pl's english_topics holds the
-first 2 000 of it to a floor. At 1.198.0 the second set: 14 180 of the
-16 000 into the IR, 14 066 of them into Cocolog (1.197.0: 14 176 and
+first 2 000 of it to a floor. At 1.199.0 the second set: 14 180 of the
+16 000 into the IR, 14 067 of them into Cocolog (1.198.0: 14 180 and
+14 066; 1.197.0: 14 176 and
 14 063; 1.196.0: 14 165 and
 14 052; 1.195.0: 14 146 and
 14 033; 1.194.0: 14 134 and
@@ -48,11 +49,11 @@ and 13 952; 1.178.0: 14 075 and
 13 853; 1.174.0: 13 977 and 13 837; 1.173.0: 13 967 and 13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set. The sentences neither reads go to live mode once
 (since 1.180.0; `lexicon/prose-unread.tsv`, 2 883): with the model's
-answers, 23 217 of the 24 000 have an IR and 23 038 a Cocolog made from
-that IR at 1.198.0, the first set 7 934 and 7 857, the second 15 283 and
-15 181 (1.197.0: 23 211 and 23 033, the first set 7 931 and 7 854; 1.196.0: 23 197 and 23 019, the first set 7 925 and 7 848; 1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
+answers, 23 218 of the 24 000 have an IR and 23 040 a Cocolog made from
+that IR at 1.199.0, the first set 7 936 and 7 859, the second 15 282 and
+15 181 (1.198.0: 23 217 and 23 038, the first set 7 934 and 7 857; 1.197.0: 23 211 and 23 033, the first set 7 931 and 7 854; 1.196.0: 23 197 and 23 019, the first set 7 925 and 7 848; 1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
 21 117 lines the grammar reads alone are not checked: a sample of 400 has
-8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0, the 8 of 1.195.0, the 18 of 1.196.0, the 2 of 1.197.0 and the 2 of 1.198.0, which the session wrote and held to
+8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0, the 8 of 1.195.0, the 18 of 1.196.0, the 2 of 1.197.0, the 2 of 1.198.0 and the 2 of 1.199.0, which the session wrote and held to
 live mode's checks alone (1.191.0: 23 060 and 22 891, the first set 7 872
 and 7 800; 1.190.0: 22 904 and 22 749, the first set 7 716 and 7 658; 1.189.0: 23 947 and 23 698, every model IR held to the
 sentence's numbers and nouns alone, which passed 1 278 IRs the reader
@@ -1593,6 +1594,17 @@ begins: a new flag a read asks is set by the read, never left to the
 last write. **Never change a copy's code while a measure or a recount
 reads it**: tools/logic/prose.pl starts processes as it goes, and each
 reads the files at its start; work in a new copy.
+
+**Since 1.199.0 A TEST IN ty_roles_ok/2 IS INDEXED ON THE OBJECT**
+(ty_time_object/3, its object the first argument): ty_roles_ok/2 is asked
+of each clause a read tries, some 150 times a sentence of the bench, so a
+test there that walks every object costs each language's bench 0.2 % to
+0.6 % more inferences, and one that the first argument's index answers
+(an object of no noun phrase fails at once, no guard for an unbound one)
+0.1 % to 0.3 %. A noun phrase of time with `every' after a verb is an
+object only after a verb that needs one or one of the template's
+ty_verb_list(L, time_object, Verbs); test/typology.pl has held `He loves
+every day.' an object since 1.140.0.
 
 **Since 1.198.0 THE COUNT PART OF A NOUN PHRASE ASKS ONE TABLE**
 ('$ty_cnt'/3, a number's word and an ordinal's by the word): the part is

@@ -2848,7 +2848,8 @@ counts_and_subjects_at_level2 :-
     typology_load(english),
     forall(member(S-Want-Back, [
                'The last few days.'-'day(the(pl(last(few(day))))).\nlast(the(pl(last(few(day))))).\nfew(the(pl(last(few(day))))).\n'-'The last few days.',
-               'He came every two weeks.'-'past(come(he, A)) :-\n    week(A),\n    two(A).\n'-'He came every two weeks.',
+               'He came every two weeks.'-'past(at_time(come(he), A)) :-\n    week(A),\n    two(A).\n'-'He came every two weeks.',
+               'She reads every day.'-'at_time(is_read(she), A) :-\n    day(A).\n'-'She reads every day.',
                'Two old ladies are neatly hatted.'-'neatly(hatted(A)) :-\n    lady(A),\n    two(A),\n    old(A).\n'-'Hatted holds for X neatly if lady holds for X, two holds for X and old holds for X.',
                'To err is human.'-'human(to(err(someone))).\n'-'It is human to err.',
                'She does well.'-'well(do(she)).\n'-'She does well.',

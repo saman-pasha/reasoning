@@ -1970,6 +1970,8 @@ reason_live_ir(english,'Take for granted.',clause(take_for_granted,imperative,po
 reason_live_ir(english,'We rehearsed frenziedly the last few days before the premiere.',clause(rehearse,past,pos,pron(1,pl,_),none,[adv(frenziedly),pp(during,np(day,pl,def,[last])),pp(before,np(premiere,sg,def,[]))])).
 reason_live_ir(english,'The addition of a leap day every four years.',clause(add,pass(present),pos,np(day,sg,indef,[n(leap)]),none,[time(np(year,pl,every,[four]))])).
 reason_live_ir(english,'It was immediately and indubitably apparent that I had interrupted a scene of lovers.',copula(past,pos,pron(3,sg,n),adj([adv(immediately,apparent),ap(adv(indubitably,apparent),that(clause(interrupt,pluperfect,pos,pron(1,sg,_),of(np(lover,pl,indef,[]),np(scene,sg,indef,[])),[])))]))).
+reason_live_ir(english,'The in basket.',phrase(np('in-basket',sg,def,[]))).
+reason_live_ir(english,'One unfortunately sees historic features carelessly lost when estates fall into unsympathetic hands.',sub(when,copula(present,pos,np(feature,pl,indef,[historic]),adj([adv(carelessly,lost)])),clause(fall,present,pos,np(estate,pl,indef,[]),none,[pp(into,np(hand,pl,indef,[unsympathetic]))]))).
 reason_live_code(english,'Some art forms schematise designs into geometrical patterns.','form(some(pl(nn(art, form)))). design(a(pl(design))). into(schematise(some(pl(nn(art, form))), a(pl(design))), a(pl(geometrical(pattern)))).').
 reason_live_code(english,'All due respect.','respect(due(respect)). due(due(respect)).').
 reason_live_code(english,'Force equals mass times acceleration.','force(force). acceleration(nn(mass, nn(time, acceleration))). equal(force, nn(mass, nn(time, acceleration))).').
@@ -4407,7 +4409,6 @@ reason_live_asked(english,'More than a facelift, the new model marks a fundament
 reason_live_asked(english,'Every third seat.',live(grammar,none,'Every third seat.','')).
 reason_live_asked(english,'May the force be with you.',live(model,logic,'The force may be with you.','The force may be with you.')).
 reason_live_asked(english,'Every airhead on a big salary rushed out to buy one.',live(model,none,'Every airhead on a big salary rushed out to buy it.','')).
-reason_live_asked(english,'Any day now.',live(rewrite,logic,'It will happen any day now.','It will happen every day now.')).
 reason_live_asked(english,'From the sixth century onward.',live(rewrite,logic,'It went onward from the sixth century.','It went onward from the sixth century.')).
 reason_live_asked(english,'He was bent double with pain.',live(model,logic,'He was bent double with pain.','Bend holds for someone and he double with pain in the past.')).
 reason_live_asked(english,'Her enhanced beauty was the result of a good night\'s sleep rather than makeup.',live(model,logic,'Her enhanced beauty was the result of a good night of sleep rather than makeup.','Her enhanced beauty resulted a good night of sleep rather than makeup.')).
@@ -4852,7 +4853,6 @@ reason_live_asked(english,'Out to win every event.',live(none,none,'','')).
 reason_live_asked(english,'Women ovulate about once every month.',live(none,none,'','')).
 reason_live_asked(english,'Bracket bookshelves.',live(none,none,'','')).
 reason_live_asked(english,'A far from peaceful Christmas.',live(none,none,'','')).
-reason_live_asked(english,'One unfortunately sees historic features carelessly lost when estates fall into unsympathetic hands.',live(none,none,'','')).
 reason_live_asked(english,'Whoever is the closer has to turn out the lights and lock up.',live(none,none,'','')).
 reason_live_asked(english,'He had a drop too much to drink.',live(none,none,'','')).
 reason_live_asked(english,'A mind not gifted to discover truth but tenacious to hold it.',live(none,none,'','')).
@@ -5488,7 +5488,6 @@ reason_live_asked(english,'The teacher keeps harshing on the same kid.',live(gra
 reason_live_asked(english,'His brag is worse than his fight.',live(grammar,logic,'His brag is worse than his fight.','His brag is worse than his fight.')).
 reason_live_asked(english,'Don\'t be greedy with the cookies.',live(grammar,logic,'Do not be greedy with the cookies.','Do not be greedy with the cookies.')).
 reason_live_asked(english,'Names are called categorems.',live(grammar,logic,'Names are called categorems.','Name holds for a(pl(name)). Call holds for someone, a(pl(name)) and categorem(a(pl(name))).')).
-reason_live_asked(english,'Thousands of dolphins and porpoises and whales are killed as part of the by-catch each year.',live(grammar,logic,'Thousands of dolphins and porpoises and whales are killed as part of the by-catch each year.','Someone kills thousands of dolphins as the by-catch\'s part every year. Someone kills porpoises as the by-catch\'s part every year. Someone kills whales as the by-catch\'s part every year.')).
 reason_live_asked(english,'After watching TV with her husband she had a bad case of football fatigue.',live(grammar,logic,'She had a bad case of football fatigue after watching TV with her husband.','Case holds for a(of(bad(case),football(fatigue))). Bad holds for a(of(bad(case),football(fatigue))). Have holds for she and a(of(bad(case),football(fatigue))) after ing(with(watch(someone,tv),of(husband,she))) in the past.')).
 reason_live_asked(english,'An impressive array of food ready and waiting for the guests.',live(grammar,logic,'An impressive array of food ready and waiting for the guests.','Array holds for a(of(impressive(array),ready_and_waiting(food,for,the(pl(guest))))). Impressive holds for a(of(impressive(array),ready_and_waiting(food,for,the(pl(guest))))).')).
 reason_live_asked(english,'The late afternoon light coming through the el tracks fell in pale oblongs on the street.',live(grammar,logic,'The late afternoon light coming through the el tracks fell in pale oblongs on the street.','Oblong holds for a(pl(pale(oblong))). Pale holds for a(pl(pale(oblong))). Fall holds for the(late(nn(afternoon,coming(light,through,the(pl(nn(el,track))))))) in a(pl(pale(oblong))) on the(street) in the past.')).
@@ -5620,7 +5619,6 @@ reason_live_asked(english,'She beat some tough competition for the number one sl
 reason_live_asked(english,'They expected the drop would be successful.',live(model,logic,'They expected that the drop would be successful.','They expected that the drop would be successful.')).
 reason_live_asked(english,'Form was treated as something intrinsic, as the very essence of the thing.',live(model,logic,'Form was treated as an intrinsic thing as the thing\'s very essence.','Someone treated form as an intrinsic thing as the thing\'s very essence.')).
 reason_live_asked(english,'Hesitates to be explicit on so ticklish a matter.',live(model,logic,'Hesitates to be explicit on a so ticklish matter.','Someone hesitates to be explicit on a so ticklish matter.')).
-reason_live_asked(english,'The in basket.',live(none,none,'','')).
 reason_live_asked(english,'The dollar is the United States unit of currency.',live(model,none,'The dollar is currency\'s unit of the United States.','')).
 reason_live_asked(english,'How much of the story is fact and how much fiction is hard to tell.',live(none,none,'','')).
 reason_live_asked(english,'They blew the trumpet and the walls came tumbling down.',live(rewrite,logic,'They blew the trumpet. The walls came down. The walls were tumbling.','They blew the trumpet. The walls came down. The walls were tumbling.')).
@@ -6159,8 +6157,12 @@ reason_live_asked(english,'The addition of a leap day every four years.',live(re
 reason_live_asked(english,'It was immediately and indubitably apparent that I had interrupted a scene of lovers.',live(rewrite,logic,'It was immediately apparent and indubitably apparent that I had interrupted a scene of lovers.','It was immediately apparent. Apparent holds for it and that(pluperfect(interrupt(i, a(of(scene,a(pl(lover))))))) indubitably in the past.')).
 reason_live_asked(english,'To ask at that particular time was the ultimate in bad taste.',live(grammar,logic,'To ask at that particular time was the ultimate in bad taste.','To ask at that particular time was the ultimate. To ask at that particular time was in bad taste.')).
 reason_live_asked(english,'The workers spell every four hours.',live(grammar,logic,'The workers spell every four hours.','The workers spell every four hours.')).
-reason_live_asked(english,'A President is elected every four years.',live(grammar,none,'A president is elected every four years.','')).
 reason_live_asked(english,'She wanted neither favor nor despite.',live(grammar,logic,'She wanted neither favor nor despite.','She did not want favor. She did not want despite.')).
+reason_live_asked(english,'The in basket.',live(rewrite,logic,'The in-basket.','The in-basket.')).
+reason_live_asked(english,'One unfortunately sees historic features carelessly lost when estates fall into unsympathetic hands.',live(rewrite,logic,'Historic features are carelessly lost when estates fall into unsympathetic hands.','Lost holds for X carelessly if feature holds for X, historic holds for X, estate holds for Y, fall holds for Y into Z, hand holds for Z and unsympathetic holds for Z.')).
+reason_live_asked(english,'Any day now.',live(rewrite,logic,'It will happen any day now.','Happen holds for it and X now in the future if day holds for X.')).
+reason_live_asked(english,'Thousands of dolphins and porpoises and whales are killed as part of the by-catch each year.',live(grammar,logic,'Thousands of dolphins and porpoises and whales are killed as part of the by-catch each year.','Someone kills thousands of dolphins and porpoises and whales as the by-catch\'s part every year.')).
+reason_live_asked(english,'A President is elected every four years.',live(none,none,'','')).
 reason_live_refused(english,'Believed the profession of a peregrine typist would have a happy future.',and([clause(believe,past,pos,qp(some,person),pron(3,sg,n)),clause(have,conditional,pos,of(np(typist,sg,indef,[peregrine]),np(profession,sg,def,[])),np(future,sg,indef,[happy]))]),'what someone believed (the profession would have a happy future) is read as a fact of its own').
 reason_live_refused(english,'More than adequate as a secretary.',text([phrase(adj([ap(adequate,pp(as,np(secretary,sg,indef,[])))])),phrase(adj([ap(adv(more,adequate),pp(than,qp(that,thing)))]))]),'more than adequate is one comparative; it is split into adequate and more adequate than that').
 reason_live_refused(english,'Some art forms schematise designs into geometrical patterns.',clause(design,present,pos,rel(np(art,sg,some,[]),clause(schematise,present,pos,np(form,pl,indef,[]),gap)),none,[pp(into,np(pattern,pl,indef,[geometrical]))]),'art forms is a compound subject and schematise is the verb with designs as object; the IR makes design the verb and schematise a relative clause').

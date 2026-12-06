@@ -2673,10 +2673,11 @@ ty_read_one(L, Text, IR, Topics) :-
     ;   ty_cmd_chance(L, Mood, Lowered, W),
         ty_cmd_rows(L, W, ty_cmd_read(L, Text, Written, Lowered, Topics, Mood, IR1))
     *-> true
-    ;   ty_time_chance(L, Lowered),
+    ;   ty_time_lower(L, Lowered, LoweredT),
+        ty_time_chance(L, LoweredT),
         b_setval('$ty_time', on),
-        ( member(MW, Lowered), atom(MW), '$ty_measw'(MW, L, _) -> b_setval('$ty_meas', on) ; b_setval('$ty_meas', off) ),
-        ty_time_read(L, Text, Written, Lowered, Topics, Mood, IR1),
+        ( member(MW, LoweredT), atom(MW), '$ty_measw'(MW, L, _) -> b_setval('$ty_meas', on) ; b_setval('$ty_meas', off) ),
+        ty_time_read(L, Text, Written, LoweredT, Topics, Mood, IR1),
         b_setval('$ty_time', off), b_setval('$ty_meas', off), b_setval('$ty_ger', off)
     *-> true
     ;   ty_massa_read(L, Text, Written, Lowered, Topics, Mood, IR1)
@@ -4385,6 +4386,17 @@ ty_time_read(L, Text, Written, Lowered, Topics, Mood, IR1) :-
     *-> true
     ;   ty_time_each(L, Lowered), ty_ger_chance(L, Lowered), b_setval('$ty_ger', on),
         ty_time_front(L, Lowered, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1))
+    ).
+
+%% A noun of time with a capital letter after a time phrase's first word
+%% is read in small letters in the time's chance (since 1.199.0): `Our dog
+%% sheds every Spring.'.
+ty_time_lower(L, Ws0, Ws) :-
+    (   append(A, [D, N0|B], Ws0), atom(D), atom(N0), ty_time_first(L, D),
+        atom_codes(N0, [C|_]), C >= 0'A, C =< 0'Z,
+        downcase_atom(N0, N), ty_time_word(L, N)
+    ->  append(A, [D, N|B], Ws1), ty_time_lower(L, Ws1, Ws)
+    ;   Ws = Ws0
     ).
 
 %% A time phrase of every or each in the words (since 1.174.0).
@@ -8372,10 +8384,40 @@ ty_roles_ok(L, clause(V, infinitive, _, S, O, Js)) :- !,
 ty_roles_ok(L, clause(V, T, _, S, O, Js)) :-
     (   ty_role_animacy(V, s, A) -> ty_np_animacy(L, S, A) ; true ),
     (   ty_role_animacy(V, o, none) -> O == none ; true ),
+    \+ ty_time_object(O, L, V),
     (   nonvar(V), ty_role_animacy(V, o, some)
     ->  ( nonvar(T), T = pass(_) -> O == none ; O \== none -> true ; ty_do_manner(L, Js) )
     ;   true
     ).
+
+%% A noun phrase of time with `every', `each' or `all' is no object
+%% complement, and no object of a verb that may have none, alone or with
+%% an adposition phrase after it (since 1.199.0): `She reads every day.',
+%% `The ghost manifests each year on the same day.' and `A President is
+%% elected every four years.' read it as a time, where through 1.198.0 it
+%% was what is read or what the president is elected. A verb that needs
+%% an object keeps it, and so does a verb of the template's
+%% ty_verb_list(L, time_object, Verbs), which takes a time as its object:
+%% `He loves every day.', `He spent every day in the garden.'.
+%% The object first, for its index: an object of no noun phrase (none, a
+%% pronoun, a clause) fails at once; the test is asked at each clause a
+%% read tries, and a walk of every object cost each language's bench 0.2 %
+%% to 0.6 % more inferences. A free object fails each clause at its first
+%% test (atom/1, nonvar/1), so no guard asks for one.
+ty_time_object(np(N, Nb, D, As), L, V) :-
+    atom(D), ty_time_det(D),
+    \+ ( atom(V), ( ty_role_animacy(V, o, some) -> true ; ty_verb_list(L, time_object, Vs), memberchk(V, Vs) ) ),
+    ty_time_np(L, np(N, Nb, D, As)).
+ty_time_object(np_pp(NP, _), L, V) :-
+    nonvar(NP), NP = np(_, _, _, _),
+    ty_time_object(NP, L, V).
+ty_time_object(oc(NP), L, _) :-
+    nonvar(NP), NP = np(_, _, D, _), ty_time_det(D),
+    ty_time_np(L, NP).
+
+ty_time_det(every).
+ty_time_det(each).
+ty_time_det(all).
 
 %% A clause of such a verb with no object, an adverb of the template's
 %% ty_adjective_list(L, do_manner, Adverbs) among its adjuncts (since
@@ -13154,8 +13196,12 @@ ty_bare_item(L, X) :-
         ->  \+ ( ty_mass_relaxed(L, M), member(A, As), atom(A), ty_word_class(L, noun, A) )
         ;   D == indef, N == pl
         )
-    ;   X = name(_)
+    ;   X = name(_) -> true
+    ;   ty_coord_np(X, K, Ys), K \== rather, maplist(ty_bare_item(L), Ys)
     ).
+%% (since 1.199.0 an item may be bare items joined itself: `the epitome of
+%% chivalry and courage and obedience' and([chivalry, and([courage,
+%% obedience])]).)
 
 ty_share_item(Sh, X0, X) :-
     (   nonvar(X0), X0 = np(N, Num, D, As), Num == sg, D == mass

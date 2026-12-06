@@ -1040,6 +1040,11 @@ ty_verb_list(english, past_first, [found, bore]).
 %% painting the ceiling.', `She could not forbear weeping.'); of another
 %% verb a word in -ing after it is no gerund object (`Stone containing
 %% many embedded fossils.', `He wrote a note expressing his regret.').
+%% Verbs that take a time as their object (since reasoning 1.199.0): a
+%% noun phrase of time with every, each or all after another verb is a time
+%% (`She reads every day.'), after these an object (`He loves every day.',
+%% `They spent every day in the garden.').
+ty_verb_list(english, time_object, [celebrate, cherish, dread, enjoy, fill, hate, kill, like, love, mark, miss, pass, recall, regret, relish, remember, savor, spend, treasure, waste]).
 ty_verb_list(english, gerund, [admit, advise, anticipate, appreciate, avoid, ban, begin, celebrate, consider, continue, delay, deny, detest, discuss, dislike, dread, endure, enjoy, escape, fancy, fear, finish, forbear, forget, hate, imagine, involve, justify, keep, learn, like, love, mention, mind, miss, need, postpone, practice, practise, prefer, prevent, prohibit, propose, quit, recall, recommend, regret, remember, require, resent, resist, risk, start, stop, suggest, teach, tolerate, try, give_up, put_off, carry_on, keep_on]).
 %% The verbs whose object may be followed by a predicate said of it (since
 %% 1.100.0: `They considered colonialism immoral.', `They call a fender a
