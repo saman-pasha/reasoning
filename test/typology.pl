@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -5684,6 +5684,26 @@ grading_runs :-
              ( R \== none, typology_write(english, R, W) -> true ; W = none ),
              atomic_list_concat(['English, written: ', T], Label2),
              check(Label2, W, T) )).
+
+other_than_and_cold_turkey :-
+    section('other than as an adposition, cold turkey as a phrase adverb, a phrase adverb first, out and tenacious before an infinitive'),
+    forall(member(T-Want, [
+               'There is no way out other than the fire escape.'-exist(present, pos, np_pp(np(way_out, sg, no, []), pp(other_than, np(escape, sg, def, [n(fire)])))),
+               'Nothing other than money matters.'-clause(matter, present, pos, np_pp(qp(no, thing), pp(other_than, np(money, sg, mass, []))), none),
+               'He stopped cold turkey.'-clause(stop, past, pos, pron(3, sg, m), none, [adv(cold_turkey)]),
+               'He is out to win.'-copula(present, pos, pron(3, sg, m), adj([ap(out, inf(win, none))])),
+               'He was tenacious to hold it.'-copula(past, pos, pron(3, sg, m), adj([ap(tenacious, inf(hold, pron(3, sg, n)))])) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )),
+    ( once(typology_read(english, 'Of course, he was late.', R1)) -> true ; R1 = none ),
+    check('English, a phrase adverb first: Of course, he was late.', R1, copula(past, pos, pron(3, sg, m), adj([adv(of_course, late)]))),
+    ( R1 \== none, typology_write(english, R1, W1) -> true ; W1 = none ),
+    check('English, written: Of course, he was late.', W1, 'He was of course late.').
 
 late_adpositions_and_phrase_nouns :-
     section('up, past and round as late adpositions, phrase nouns, an animal noun of one form as a mass noun'),

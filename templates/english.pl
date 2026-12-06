@@ -1110,8 +1110,10 @@ ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color
 ty_verb_list(english, complement_adjective, [drive]).
 %% The adjectives an infinitive may follow, its subject the adjective's own
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
-%% adjectives no frames; `raring' since 1.196.0 (`Raring to go.').
-ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless, raring]).
+%% adjectives no frames; `raring' since 1.196.0 (`Raring to go.'); `out' and
+%% `tenacious' since 1.204.0 (`Out to win every event.', `tenacious to
+%% hold it').
+ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, unwilling, ready, likely, unlikely, liable, welcome, quick, slow, happy, sorry, afraid, careful, free, sure, certain, apt, prone, keen, anxious, determined, prepared, reluctant, inclined, due, bound, content, proud, ashamed, fit, unfit, careless, raring, out, tenacious]).
 %% The adjectives whose infinitive may have its object in the copula's
 %% subject (since 1.195.0: `Problems are difficult to solve.' is `It is
 %% difficult to solve problems.').
@@ -1165,7 +1167,7 @@ ty_adjective_list(english, phrase_adverb, phrase_adverb).
 %% the tide came in I was a maroon out there.'); since 1.202.0 `straight
 %% out' (`Told me straight out.') and `wrong side out' (`Socks worn wrong
 %% side out.').
-ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out]).
+ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out, cold_turkey]).
 ty_adjective_list(english, phrase_adjective, phrase_adjective).
 %% Adverbs of two words that grade the adjective after them (since 1.202.0:
 %% `It was more than dubitable.', `The room was far from clean.', `Hot
@@ -1317,6 +1319,9 @@ ty_adposition(english, except, [except]).
 %% `except for' (since 1.158.0: `Cars identical except for their license
 %% plates.').
 ty_adposition(english, except_for, [except, for]).
+%% `other than' (since 1.204.0: `There is no way out other than the fire
+%% escape.').
+ty_adposition(english, other_than, [other, than]).
 ty_adposition(english, out_of, [out, of]).
 ty_adposition(english, instead_of, [instead, of]).
 %% Adpositions of several words (since 1.138.0): `He left because of the

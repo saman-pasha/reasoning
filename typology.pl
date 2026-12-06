@@ -2770,6 +2770,10 @@ ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR) :-
         ty_read_massa_too(L, Text, Written1, Lowered1, Topics, Mood, IR0),
         ty_cfront_grade(L, W, IR0, IR1)
     *-> true
+    ;   ty_cfront_pw_chance(L, Written, Lowered, Wp, Jp, Written1, Lowered1),
+        ty_pw_rows(L, [adverb-Wp-Jp], ( ty_read_massa_too(L, Text, Written1, Lowered1, Topics, Mood, IR0),
+                                         ty_cfront_grade(L, Wp, IR0, IR1) ))
+    *-> true
     ;   ty_aadv_chance(L, Lowered, W),
         ty_aadv_rows(L, W, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
         ty_aadv_used(W, IR1)
@@ -3761,6 +3765,22 @@ ty_cfront_chance(L, [_|Written1], [W0|Lowered1], W, Written1, Lowered1) :-
     atom(W0), ( atom_concat(W, ',', W0) -> true ; W = W0 ),
     ty_word_class(L, adverb, W),
     Lowered1 = [_, _|_].
+
+%% Since 1.204.0 a phrase adverb's words first, two to four, the last
+%% with its comma or not (`Of course, he was late.', `To be sure, he is no
+%% Einstein.'), a word of the phrase word's lists (ty_pw_lists/2), read
+%% with its rows (ty_pw_rows/3) as the one word's: the rows of the phrase
+%% word's chance come too late for it, as that chance reads the words
+%% with no front adverb's chance.
+ty_cfront_pw_chance(L, Written, Lowered, M, J, Written1, Lowered1) :-
+    ty_pw_lists(L, Ks), Ks \== [],
+    member(N, [4, 3, 2]), length(Run0, N), append(Run0, Lowered1, Lowered), maplist(atom, Run0),
+    Lowered1 = [_, _|_],
+    ty_pw_comma(Run0, Run, _),
+    atomic_list_concat(Run, '_', M),
+    member(adverb-B, Ks), ty_lex_base_read(B), '$ty_lexw'(B, M), !,
+    length(Written0, N), append(Written0, Written1, Written),
+    atomic_list_concat(Run, ' ', J).
 
 ty_cfront_grade(L, W, copula(T, pos, S, adj([A])), copula(T, pos, S, P)) :-
     atom(A), ty_cfront_tense(T),
