@@ -1021,8 +1021,15 @@ lv_words(S, Ws) :-
     atom_codes(A, Cs1),
     atomic_list_concat(Ws0, ' ', A),
     lv_uncontract(Ws0, Ws2),
-    findall(W, ( member(W, Ws2), atom_length(W, N), N >= 3, \+ lv_common(W) ), Ws1),
+    findall(W, ( member(W, Ws2), atom_length(W, N), N >= 3, \+ lv_common(W), \+ lv_read_as_word(W) ), Ws1),
     list_to_set(Ws1, Ws).
+
+%% A WORD THE GRAMMAR READS AS OTHER WORDS IS NO WORD TO KEEP (since
+%% 1.206.0): a row of ty_read_as/3 of one word (`hereof' read as `of
+%% this', `thereof' as `of it') is written back as its words, so `The twigs
+%% hereof are physic.' is said back as `The twigs of this are physic.'.
+lv_read_as_word(W) :-
+    catch(typology:'$ty_readas'(W, _, [], _), _, fail), !.
 
 %% A CONTRACTION'S VERB IS NO WORD TO KEEP (since 1.191.0): `wasn't' is
 %% `wasn' and `t' once its quote is a space, and the writer says `was not',
@@ -1619,12 +1626,22 @@ lv_ty_lost(S, T, Lost) :-
 %% trump.' Why is ok, or what was left out.
 lv_ty_logic_kept(S, T, Why) :-
     lv_logic_words(S, Ws),
-    lv_logic_words(T, Ts),
+    lv_logic_words(T, Ts0),
+    (   lv_has_whether(T) -> Ts = [if|Ts0] ; Ts = Ts0 ),
     subtract(Ws, Ts, Lost),
     (   Lost == [] -> Why = ok
     ;   atomic_list_concat(Lost, ', ', LT),
         format(atom(Why), '"~w" leaves out the words that turn the meaning: ~w.', [T, LT])
     ).
+
+%% (since 1.206.0 a text that says `whether' keeps an `if' of the
+%% sentence: the writer writes a yes or no question after a verb with
+%% `whether', so `I decided to see if I could find him.' is said back as
+%% `... to see whether I could find him.')
+lv_has_whether(T) :-
+    downcase_atom(T, D),
+    atomic_list_concat(Ws, ' ', D),
+    memberchk(whether, Ws).
 
 lv_logic_words(S, Ws) :-
     downcase_atom(S, D),

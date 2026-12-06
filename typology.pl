@@ -1272,7 +1272,7 @@ ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, thi
 %% `those' since 1.146.0, before a relative clause alone (`those who'), and
 %% since 1.179.0 `these' and `those' alone, things and plural (`These are
 %% good.').
-ty_values(quantifier, [some, every, no, any, this, that, those, much, these]).
+ty_values(quantifier, [some, every, no, any, this, that, those, much, these, each]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
 ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as, now_that, till, where]).
@@ -2271,7 +2271,7 @@ ty_missing(L, bad(ty_and(L, Ws))) :-
     \+ ( is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
 ty_missing(L, bad(ty_conjunction(L, K, Ws))) :-
     ty_conjunction(L, K, Ws),
-    \+ ( memberchk(K, [or, but, rather, nor, either]), is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
+    \+ ( memberchk(K, [or, but, rather, nor, either, if]), is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
 ty_missing(L, bad(ty_correlative(L, K, Ws))) :-
     ty_correlative(L, K, Ws),
     \+ ( memberchk(K, [nor, either]), ty_conjunction(L, K, _), is_list(Ws), Ws \== [], forall(member(W, Ws), atom(W)) ).
@@ -4274,7 +4274,7 @@ ty_cand_chance(L, Ws) :-
     ty_cand_words(L, Ws).
 
 ty_cand_words(L, Ws) :-
-    \+ \+ ( member(K, [and, or, but, nor]), ty_conjunction_first(L, K, W), memberchk(W, Ws) ).
+    \+ \+ ( member(K, [and, or, but, nor, rather]), ty_conjunction_first(L, K, W), memberchk(W, Ws) ).
 
 ty_it_inf(S0, S0) :-
     (   var(S0) -> true ; nb_current('$ty_itinf', on) ),
@@ -4422,9 +4422,11 @@ typology_place_adjective(L, W) :-
     atom(W), ty_adjective_list(L, predicate, Bs), is_list(Bs), memberchk(W, Bs),
     \+ ty_word_class(L, adjective, W).
 
+%% (since 1.206.0 an object's complement too: `Having one's hackles up.'
+%% ger(have, oc(..., adj([up])), []))
 ty_padv_used(Ws, T) :-
     compound(T),
-    (   T = copula(_, _, _, adj(Xs)), is_list(Xs), member(X, Xs), ty_padv_head(X, A), memberchk(A, Ws) -> true
+    (   ty_padv_adjs(T, Xs), is_list(Xs), member(X, Xs), ty_padv_head(X, A), memberchk(A, Ws) -> true
     ;   T =.. [_|Args], member(X, Args), ty_padv_used(Ws, X) -> true
     ).
 
@@ -4449,9 +4451,12 @@ ty_padv_head(X, A) :- nonvar(X), ( X = ap(A0, _) -> ty_padv_head(A0, A) ; X = ad
 
 ty_ir_padv(L, T, As) :- findall(A, ty_ir_padv_one(L, T, A), As0), sort(As0, As), As \== [].
 
+ty_padv_adjs(copula(_, _, _, adj(Xs)), Xs).
+ty_padv_adjs(oc(_, adj(Xs)), Xs).
+
 ty_ir_padv_one(L, T, A) :-
     compound(T),
-    (   T = copula(_, _, _, adj(Xs)), is_list(Xs), member(X, Xs), ty_padv_head(X, A), typology_place_adjective(L, A)
+    (   ty_padv_adjs(T, Xs), is_list(Xs), member(X, Xs), ty_padv_head(X, A), typology_place_adjective(L, A)
     ;   T =.. [_|Args], member(X, Args), ty_ir_padv_one(L, X, A)
     ).
 
@@ -5488,7 +5493,7 @@ ty_neg_jpred(T) :-
     ;   T =.. [_|As], member(A, As), ty_neg_jpred(A)
     ), !.
 
-ty_jp_shape(J) :- compound(J), J =.. [K, [_, _]], memberchk(K, [and, or, but]).
+ty_jp_shape(J) :- compound(J), J =.. [K, [_, _]], memberchk(K, [and, or, but, rather]).
 
 %% An IR holds a gerund (since 1.137.0): its words are read back with the
 %% gerund's chance on ('$ty_ger', ty_read_one/7's fourth chance), as the
@@ -7187,6 +7192,10 @@ ty_sentence(L, IR) -->
 %% low.' is a command's) and of no verb of no object that takes a question
 %% (`Wondered if she could ever be untidy ...' reads the question as the
 %% verb's object, after this rule).
+%% Since 1.206.0 the main clause may be verbs of one subject joined
+%% (and([C1, C2]), C2's subject `same', as ty_sentence//2 reads them: `He
+%% huffed and puffed as he made his way up the mountain.'), tried after the
+%% statement.
 ty_sentence(L, sub(K, Main, C)) -->
     ty_subord_here,
     { ty_subord_kind(K) },
@@ -7194,6 +7203,21 @@ ty_sentence(L, sub(K, Main, C)) -->
     (   { ty_subw_set(L, K, W0) },
         ty_statement(L, Main),
         { b_setval('$ty_subw', W0) },
+        ty_subord_comma_mark(L),
+        ty_subordinator_words(L, K),
+        ty_subord_statement(L, C)
+    ;   ty_coord_here,
+        { ty_coord_clauses(Main, K2, C1, C2),
+          ( var(C2) -> true ; C2 = clause(_, _, _, same, _, _) ) },
+        ty_coord_ahead(L, K2),
+        { ty_subw_set(L, K, W0) },
+        ty_statement(L, C1),
+        ty_clause_comma_mark(L, K2),
+        ty_conjunction_words(L, K2),
+        { ty_ir_subject(C1, S1), b_setval('$ty_same', s(S1)) },
+        ty_statement(L, C2),
+        { b_setval('$ty_same', none), b_setval('$ty_subw', W0),
+          C2 = clause(_, _, _, same, _, _) },
         ty_subord_comma_mark(L),
         ty_subordinator_words(L, K),
         ty_subord_statement(L, C)
@@ -9050,14 +9074,19 @@ ty_object(L, V, O, How) -->
 %% is adjectives, none of them an adverb's, an adposition's or a particle's
 %% word too (`His constant moralizing drove me mad.'; `Someone had to drive
 %% me home last night.' keeps `home' an adverb and the night a time, and
-%% `Drive the ball far out into the field.' takes no `out' as one).
+%% `Drive the ball far out into the field.' takes no `out' as one). Since
+%% 1.206.0 `have' too (`He had his eyes open.', `She has the door open.'),
+%% whose adjective may be an adverb's or a particle's word, never an
+%% adposition's (`Having one's hackles up.'; a phrasal verb of `have' is
+%% read first: `He had his coat on.' is have_on).
 ty_ocomp_fits(L, V, Pred) :-
     (   ty_verb_list(L, complement_adjective, Vs), is_list(Vs), memberchk(V, Vs)
     ->  nonvar(Pred), Pred = adj(As), is_list(As),
         \+ ( member(A, As), atom(A),
-              ( ty_word_class(L, adverb, A) -> true
-              ; ty_word_class(L, adposition, A) -> true
-              ; ty_phrasal_particle(L, A) ) )
+              (   ty_word_class(L, adposition, A) -> true
+              ;   V == have -> fail
+              ;   ty_word_class(L, adverb, A) -> true
+              ;   ty_phrasal_particle(L, A) ) )
     ;   true
     ).
 %% A VERB WITH TWO OBJECTS (since 1.117.0: `He gave the customer a
@@ -9715,6 +9744,27 @@ ty_adjunct_item(L, inf(V, O, Js), S0, S) :-
     ty_infinitive_ahead(L, S1, S1),
     ty_infinitive(L, V, O, Js, S1, S).
 ty_adjunct_item(L, pp(Prep, NP)) --> ty_pp(L, Prep, NP), { ( '$ty_padv'(Prep, L) -> ty_padv_ok(L, Prep), \+ ty_padv_inner(NP) ; true ) }.
+%% AN ADJECTIVE PHRASE AFTER `AS' AS AN ADJUNCT (since 1.206.0), pp(as,
+%% adj(As)): the adposition's word and an adjective's word first, the
+%% adjective's phrase after it (`Certified as unfit for army service.'
+%% pp(as, adj([ap(unfit, pp(for, ...))])), `He was regarded as unfit.'),
+%% an adjective with its adposition phrase tried first; not before a
+%% second `as' (an equative's `as tall as'), and no adjective whose phrase
+%% is the second `as' (`as well as the body' is no `well' as the body); a
+%% list of one adjective at least (the first measure read `as long as' as
+%% pp(as, adj([])) and the adverb `long').
+ty_adjunct_item(L, pp(as, adj(As)), S0, S) :-
+    ty_adposition(L, as, [AW]),
+    (   var(S0) -> true
+    ;   S0 = [AW, W|S2], atom(W), ty_word_class(L, adjective, W),
+        \+ memberchk(AW, S2)
+    ),
+    S0 = [AW|S1],
+    (   var(As) -> ( As = [ap(_, pp(_, _))] ; true ) ; true ),
+    ty_adjs(L, As, _, S1, S),
+    As = [_|_],
+    \+ ( member(ap(_, pp(P, _)), As), P == as ),
+    \+ ( nonvar(S), S = [AW|_] ).
 %% A NOUN PHRASE OF TIME AS AN ADJUNCT (since 1.140.0), time(NP): a noun of
 %% the template's time list (ty_noun_list(L, time, Nouns)) with `all',
 %% `every', `each', `this' or `that', or with no article after `last' or
@@ -9836,6 +9886,7 @@ ty_time_np(L, NP) :-
         ;   D == mass, As = [A], memberchk(A, [last, next])
         ;   D == def, As = [O, C], atom(O), atom(C), '$ty_ordcount'(_, L, O), '$ty_count_word'(L, _, C, _)
         ;   D == indef, As == [], NP = np(_, sg, _, _)
+        ;   D == one, As == [], NP = np(_, sg, _, _)
         ;   D == indef, As = [G], memberchk(G, [long, short]), NP = np(_, sg, _, _)
         ;   D == indef, As == [several], NP = np(_, pl, _, _)
         ;   D == a_few, As == [], NP = np(_, pl, _, _)
@@ -10367,14 +10418,20 @@ ty_pp_tail(L, open(NP0), H) -->
         { ty_np_than(L, H, Old) },
         ty_pp(L, Prep, X),
         { ty_np_than_back(Old),
-          \+ ( ty_to_verb_noun(L, Prep, X), ty_head_noun(H, N), ty_noun_of(L, infinitive, N) ),
+          \+ ( ty_to_verb_noun(L, Prep, X),
+               ( ty_head_noun(H, N), ty_noun_of(L, infinitive, N) -> true
+               ; nonvar(H), H = np(_, _, HD, _), memberchk(HD, [too_many, too_much, enough])
+               ) ),
           ty_of_pron_ok(L, Prep, X),
           NP0 = np_pp(H, pp(Prep, X)) }
     ;   { '$ty_inf_made'(L) },
         ty_flag_allows('$ty_pinf'),
         ty_infinitive_ahead(L),
         ty_infinitive(L, V, O, Js),
-        { ( ty_head_noun(H, N), ty_noun_of(L, infinitive, N) -> true ; ty_inf_not_noun(L, V, O, Js) ),
+        { ( ty_head_noun(H, N), ty_noun_of(L, infinitive, N) -> true
+          ; nonvar(H), H = np(_, _, HD, _), memberchk(HD, [too_many, too_much, enough]) -> true
+          ; ty_inf_not_noun(L, V, O, Js)
+          ),
           \+ ( H = np(N2, sg, mass, []), ty_purpose_mark(L, Ws2), last(Ws2, N2) ),
           NP0 = np_pp(H, inf(V, O, Js)) }
     ;   { nb_current('$ty_ncl', on), ty_head_noun(H, N), ty_noun_of(L, clause, N), once(ty_clause_mark(L, Ws)) },
@@ -11607,7 +11664,7 @@ ty_copula_kind(_, Pred, np) :- var(Pred), nb_current('$ty_binf', on), Pred = inf
 ty_copula_kind(_, Pred, pp) :- var(Pred), nb_current('$ty_meas', on), Pred = time(meas(_, _)).
 %% Two predicates joined (since 1.156.0), reading, last, only in their
 %% chance ('$ty_cand'); the copula's kind the form's.
-ty_copula_kind(_, Pred, _) :- var(Pred), nb_current('$ty_cand', on), ty_coord_clauses(Pred, _, _, _).
+ty_copula_kind(_, Pred, _) :- var(Pred), nb_current('$ty_cand', on), ( ty_coord_clauses(Pred, _, _, _) ; Pred = rather([_, _]) ).
 %% A part (since 1.147.0), reading, last, only where a part's first word is
 %% among the words.
 ty_copula_kind(L, Pred, np) :-
@@ -11741,9 +11798,9 @@ ty_pred_adjs(L, [C], Rows) -->
     ty_coord_here,
     { \+ nb_current('$ty_adj_items', yes), ty_coord_adj_slot(C, K, Bs), K \== and },
     ty_coord_ahead(L, K),
-    { b_setval('$ty_adj_items', yes) },
+    { b_setval('$ty_adj_items', yes), b_setval('$ty_adj_pred', yes) },
     ty_adj_items(L, K, Bs, Rows, plain),
-    { b_setval('$ty_adj_items', no) }.
+    { b_setval('$ty_adj_items', no), b_setval('$ty_adj_pred', no) }.
 
 ty_pred_more(_, [], [], _) --> [].
 ty_pred_more(L, [A], [R], At) --> ty_serial_mark(L, At), ty_and_words(L), ty_adjs(L, [A], [R]).
@@ -11904,6 +11961,10 @@ ty_predicate_in(L, W, []) --> { nonvar(W), W = wh(M) }, ty_wh_words(L, M).
 ty_predicate_in(L, and([P1, P2]), Rows) --> ty_jpred(L, and, P1, P2, Rows).
 ty_predicate_in(L, or([P1, P2]), Rows) --> ty_jpred(L, or, P1, P2, Rows).
 ty_predicate_in(L, but([P1, P2]), Rows) --> ty_jpred(L, but, P1, P2, Rows).
+%% Since 1.206.0 rather([P1, P2]) too, the first said and the second
+%% denied (`The chair was an appanage of state and dignity rather than an
+%% article of ordinary use.').
+ty_predicate_in(L, rather([P1, P2]), Rows) --> ty_jpred(L, rather, P1, P2, Rows).
 
 ty_jpred(L, K, P1, P2, Rows) -->
     ty_here(S0),
@@ -13479,7 +13540,8 @@ ty_coord_list(L, R, K, Ys, [F|Fs], S0, S) :-
         ->  ( ty_share_animate(L, X) -> b_setval('$ty_coshare', on) ; true ),
             ty_coord_rest(L, R, K, first, Xs0, Fs, S1, S),
             b_setval('$ty_coshare', off),
-            maplist(ty_share_item(Sh), Xs0, Xs)
+            maplist(ty_share_item(Sh), Xs0, Xs),
+            \+ ty_share_number(X, Xs)
         ;   ty_coord_rest(L, R, K, first, Xs, Fs, S1, S)
         ),
         Ys = [X|Xs],
@@ -13489,6 +13551,13 @@ ty_coord_list(L, R, K, Ys, [F|Fs], S0, S) :-
         ty_conjunct(L, R, X, F, S0, S1),
         ty_coord_rest(L, R, K, first, Xs, Fs, S1, S)
     ).
+
+%% A number's noun takes a shared article only after a number's noun (since
+%% 1.206.0): `a two and three' is two numbers, `a word or two' no word or
+%% number two.
+ty_share_number(X, Xs) :-
+    \+ ( nonvar(X), X = np(M0, _, _, _), atom(M0), ty_number_noun(M0) ),
+    member(Y, Xs), nonvar(Y), Y = np(M, _, _, _), atom(M), ty_number_noun(M), !.
 
 %% Gerunds joined only to gerunds (since 1.168.0, ty_conjunct//4).
 ty_coord_mixed_ger(Ys) :-
@@ -14219,7 +14288,7 @@ ty_feats_make(L) :-
     retractall('$ty_noun_pp'(L)), retractall('$ty_unsaid'(L)), retractall('$ty_nmod'(L, _)),
     retractall('$ty_conjw'(L, _, _)), retractall('$ty_adjcl'(L)), retractall('$ty_clm1'(L, _)),
     ty_feats_lists(L),
-    forall(( member(CjK, [and, or, but, rather, nor, either]), ty_conjunction_first(L, CjK, CjW), atom(CjW),
+    forall(( member(CjK, [and, or, but, rather, nor, either, if]), ty_conjunction_first(L, CjK, CjW), atom(CjW),
              \+ '$ty_conjw'(L, CjK, CjW) ),
            assertz('$ty_conjw'(L, CjK, CjW))),
     retractall('$ty_apc'(L, _)), retractall('$ty_avp'(L, _)), retractall('$ty_avw'(_, L)), retractall('$ty_avn'(_, L)),
@@ -14757,7 +14826,8 @@ ty_no_article(r, L, Def) :- nonvar(Def), ty_relative_bare(L, Def).
 ty_np_part(n, Ps, L, np(M, N, _, As), got(_, noun(G, A), _, _, PG), Next) -->
     [W],
     { ty_linked_here(Ps, As, PG, Next, C2, Linked),
-      ty_linked_word(L, n, C2, Linked, W0, W, ty_noun_lookup(L, M, G, A, N, W0)) },
+      ty_linked_word(L, n, C2, Linked, W0, W, ty_noun_lookup(L, M, G, A, N, W0)),
+      \+ ( N == pl, ty_number_noun(M), \+ memberchk(M, [twenty, thirty, forty, fifty]) ) },
     ty_number_noun_ok(L, M),
     ty_meant(L, noun(M), [W]).
 
@@ -14765,15 +14835,22 @@ ty_np_part(n, Ps, L, np(M, N, _, As), got(_, noun(G, A), _, _, PG), Next) -->
 %% three in the morning', `Four and four make eight.'): reading, no noun's,
 %% adjective's or adverb's word after it, where it is the article (`two
 %% actors of the contemporary stage', `three quarters of the Earth', `two
-%% bitterly opposed schools').
+%% bitterly opposed schools'). Since 1.206.0 the plural only of the
+%% decades (`In his middle thirties.'): `on all fours' is a phrase adverb;
+%% and none before `or' or `to' and a number's word (`in the region
+%% of two or three months' is no region of two).
 %% `no' as a noun (since 1.205.0) only before a copula's word (`His no was
 %% loud and clear.').
 ty_number_noun_ok(_, no, S, S) :- !,
     (   var(S) -> true ; S = [W|_], memberchk(W, [was, is, were, are]) ).
 ty_number_noun_ok(L, M, S, S) :-
     (   atom(M), ty_number_noun(M),
-        nonvar(S), S = [W|_], atom(W),
-        ( ty_word_class(L, noun, W) -> true ; ty_word_class(L, adjective, W) -> true ; ty_word_class(L, adverb, W) )
+        nonvar(S), S = [W|S1], atom(W),
+        (   ty_word_class(L, noun, W) -> true
+        ;   ty_word_class(L, adjective, W) -> true
+        ;   ty_word_class(L, adverb, W) -> true
+        ;   memberchk(W, [or, to]), S1 = [W2|_], atom(W2), ( ty_number_noun(W2) -> true ; W2 == one )
+        )
     ->  fail
     ;   true
     ).
@@ -14835,7 +14912,7 @@ ty_np_aps(_, [], [], _) --> [].
 ty_np_aps(L, [ap(A, inf(V, O, Js))], [R], Next) -->
     { '$ty_inf_made'(L), ty_next_link(Next, C), ( C == none ; C == r ) },
     ty_here(S0),
-    { var(S0) -> true ; S0 = [W|_], atom(W), ( ty_word_class(L, adjective, W) -> true ; ty_word_class(L, adverb, W) ) },
+    { var(S0) -> true ; S0 = [W|_], atom(W), ( ty_word_class(L, adjective, W) -> true ; ty_word_class(L, adverb, W) -> true ; nb_current('$ty_deny', on), ty_adjective_of(L, denial, W) ) },
     ty_flag_allows('$ty_pinf'),
     ty_adjs(L, [A], [R], none, plain),
     { ty_adjective_inf(L, A) },
@@ -15110,6 +15187,13 @@ ty_adjective_inf(L, A) :-
         ;   ty_adjective_of(L, infinitive, A1)
         )
     ).
+%% Since 1.206.0 adjectives joined, each one an infinitive may follow
+%% (`Either too unsophisticated or too honest to promise more than he could
+%% deliver.' ap(either([adv(too, unsophisticated), adv(too, honest)]),
+%% inf(promise, ...))).
+ty_adjective_inf(L, C) :-
+    compound(C), C =.. [K, Bs], memberchk(K, [and, or, but, either, nor]), is_list(Bs),
+    forall(member(B, Bs), ty_adjective_inf(L, B)).
 
 %% A copula's predicate's adjectives (ty_adjs//3 is the predicate's alone),
 %% one of them (each item of a joined pair is read alone) with an
@@ -15128,7 +15212,7 @@ ty_adjs(L, [ap(A, pp(P, NP))], [R]) -->
 ty_adjs(L, [ap(A, inf(V, O, Js))], [R]) -->
     { '$ty_inf_made'(L) },
     ty_flag_allows('$ty_pinf'),
-    ty_adjs(L, [A], [R], none, plain),
+    ty_adjs(L, [A], [R|_], none, plain),
     (   { ty_adjective_inf(L, A) } -> [] ; { ty_it_adj(A) }, ty_it_inf ),
     ty_infinitive_ahead(L),
     ty_infinitive(L, V, O, Js).
@@ -15227,16 +15311,18 @@ ty_it_clause(X, S0, S0) :-
 %% accurate', `gradually but imperceptibly'.
 %% RATHER THAN JOINS TWO (since 1.145.0): rather([A, B]), the first said and
 %% the second denied (`Totem poles are modern rather than prehistoric.').
+%% IF JOINS TWO (since 1.206.0): if([A, B]), the second conceded (`heroic if
+%% somewhat distressful'), where the template has ty_conjunction(L, if, Ws).
 ty_coord_adj_slot(C, K, Bs) :-
-    (   var(C) -> member(K, [and, or, but, rather, nor, either]), ty_coord_adj_items(K, Bs), C =.. [K, Bs]
-    ;   C =.. [K, Bs], memberchk(K, [and, or, but, rather, nor, either]), is_list(Bs), ty_coord_adj_items(K, Bs)
+    (   var(C) -> member(K, [and, or, but, rather, nor, either, if]), ty_coord_adj_items(K, Bs), C =.. [K, Bs]
+    ;   C =.. [K, Bs], memberchk(K, [and, or, but, rather, nor, either, if]), is_list(Bs), ty_coord_adj_items(K, Bs)
     ).
 
 %% NEITHER ... NOR AND EITHER ... OR JOIN TWO (since 1.163.0): nor([A,
 %% B]), either([A, B]), the template's ty_correlative(L, Kind, Words) before
 %% the first item (`The dog is neither big nor black.', `either
 %% psychologically or physically').
-ty_coord_adj_items(K, Bs) :- ( memberchk(K, [but, rather, nor, either]) -> Bs = [_, _] ; true ).
+ty_coord_adj_items(K, Bs) :- ( memberchk(K, [but, rather, nor, either, if]) -> Bs = [_, _] ; true ).
 
 ty_correlative_words(L, K) --> ( { ty_correlative(L, K, Ws) } -> ty_tokens(Ws) ; [] ).
 
@@ -15249,6 +15335,17 @@ ty_adj_rest(L, K, [A], [R], D, At) -->
     ty_serial_mark(L, At),
     ty_conjunction_words(L, K),
     ty_adjs(L, [A], [R], none, D).
+%% Since 1.206.0 the last item of a predicate's adjectives joined
+%% ('$ty_adj_pred') may be an adjective with its adposition phrase (`A
+%% little less posh but every bit as stylish as Lord Peter Wimsey.'); a
+%% noun's adjectives before it take none (the first measure read
+%% `Breathing air fouled and darkened with factory soot.' as soot with the
+%% adjectives `breathing', `air' and `fouled and darkened with factory').
+ty_adj_rest(L, K, [ap(A, pp(P, NP))], [R], plain, At) -->
+    { nb_current('$ty_adj_pred', yes) },
+    ty_serial_mark(L, At),
+    ty_conjunction_words(L, K),
+    ty_adjs(L, [ap(A, pp(P, NP))], [R]).
 ty_adj_rest(L, K, [A, B|As], [R|Rs], D, _) -->
     [','],
     ty_adjs(L, [A], [R], none, D),
@@ -15308,7 +15405,7 @@ ty_adjs(L, [n(X)|As], Rows, End, D, S0, S) :-
     '$ty_nmod'(L, P),
     ty_nmod_item(P, L, X, As, End, S0, S1),
     \+ ( nonvar(S1), S1 = [H|_], atom(H), '$ty_nonn'(L, H) ),
-    \+ ( nonvar(S0), atom(X), ty_number_noun(X) ),
+    \+ ( nonvar(S0), atom(X), ( ty_number_noun(X) -> true ; X == no ) ),
     (   ty_nmods(L, As, Rows, End, D, S1, S)
     ;   P == before, ty_nmod_bare(L, X, As, Rows, End, D, S1, S)
     ).

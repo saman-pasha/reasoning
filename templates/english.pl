@@ -753,6 +753,9 @@ ty_quantifier_pronoun(english, those, person, [those]).
 %% real problems.', `Those were the days.').
 ty_quantifier_pronoun(english, these, thing, [these]).
 ty_quantifier_pronoun(english, those, thing, [those]).
+%% `each' alone (since 1.206.0: `These terms were used with a vagueness
+%% that suggested little or no thought about what each might convey.').
+ty_quantifier_pronoun(english, each, thing, [each]).
 %% SUBORDINATE CLAUSES (since 1.65.0): the words of each kind, and where
 %% the clause may stand.
 ty_subordinator(english, if, [if]).
@@ -1136,11 +1139,11 @@ ty_verb_list(english, two_objects, [allow, ask, assign, award, bring, buy, cook,
 %% Since reasoning 1.200.0 `drive' too (`His constant moralizing drove me mad.');
 %% since 1.205.0 `eat', an adjective of the food alone (`In Japan most fish
 %% is eaten raw.', the row of complement_adjective below).
-ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, drive, dub, dye, eat, elect, feel, find, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
+ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, drive, dub, dye, eat, elect, feel, find, have, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
 %% Of those, the ones whose complement is an adjective alone, none an
 %% adverb's word too (since reasoning 1.200.0: `drove me mad', and `drive me
 %% home' keeps `home' an adverb).
-ty_verb_list(english, complement_adjective, [drive, eat]).
+ty_verb_list(english, complement_adjective, [drive, eat, have]).
 %% The adjectives an infinitive may follow, its subject the adjective's own
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
 %% adjectives no frames; `raring' since 1.196.0 (`Raring to go.'); `out' and
@@ -1911,11 +1914,11 @@ ty_read_as(english, ['haven''t', got], ['don''t', have]).
 %% Since 1.196.0 the words of `there' or `here' and an adposition, after a
 %% noun or a participle (`A refund therefor.', `The solution thereof.',
 %% `With all the appurtenances fitting thereto.', `The twigs hereof are
-%% physic.'), read as the adposition and `it' or `this'.
+%% physic.'), read as the adposition and `it'.
 ty_read_as(english, [thereof], [of, it]).
 ty_read_as(english, [thereto], [to, it]).
 ty_read_as(english, [therefor], [for, it]).
-ty_read_as(english, [hereof], [of, this]).
+ty_read_as(english, [hereof], [of, it]).
 
 %% The word before the last item of a list: a predicate's adjectives
 %% (`small and black'), noun phrases (`the boy and the girl'), clauses.
@@ -1931,6 +1934,9 @@ ty_conjunction(english, rather, [rather, than]).
 %% first word before the first item.
 ty_conjunction(english, nor, [nor]).
 ty_conjunction(english, either, [or]).
+%% `if' between two adjectives (since 1.206.0: `Lived in heroic if
+%% somewhat distressful isolation.'), the second conceded.
+ty_conjunction(english, if, [if]).
 ty_correlative(english, nor, [neither]).
 ty_correlative(english, either, [either]).
 %% An exclamation's first word (since 1.164.0: `How dull and dreary the

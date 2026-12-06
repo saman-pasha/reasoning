@@ -22,8 +22,23 @@ main :-
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
     second_round, context, bad_reply, kinds, explanation, translator, tagger, restate,
-    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, tools_cache, forget,
+    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, tools_cache, forget, kept_words,
     checks_done.
+
+%% ---- the words an answer keeps (since 1.206.0) --------------------------------
+%% `whether' in the text keeps an `if' of the sentence (the writer writes a
+%% yes or no question after a verb with it), and a word the grammar reads
+%% as other words (`hereof', `of it') is no word to keep.
+kept_words :-
+    section('the words an answer keeps'),
+    typology_load(english),
+    live:lv_ty_logic_kept('I decided to see if I could find him.', 'I decided to see whether I could find him.', W1),
+    check('whether keeps an if', W1, ok),
+    live:lv_ty_logic_kept('If he comes, I go.', 'He comes. I go.', W2),
+    ( W2 == ok -> V2 = kept ; V2 = refused ),
+    check('a text with no if or whether keeps no if', V2, refused),
+    live:lv_words('The twigs hereof are physic.', Ws3),
+    check('a word read as other words is no word to keep', Ws3, [twigs, physic]).
 
 %% the model's sections run with the grammar alone in front of it; the
 %% tagger's own section turns it on

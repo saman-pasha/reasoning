@@ -1015,6 +1015,19 @@ lg_statement(sub(K, none, Cond), Items) :- !,
     ->  lg_body(Conds, B), Items = [rule(pred(K, [const(something), F]), B)]
     ;   lg_that_fun(Cond, F), Items = [fact(pred(K, [const(something), F]))]
     ).
+%% VERBS OF ONE SUBJECT JOINED BEFORE A SUBORDINATE CLAUSE (since
+%% 1.206.0), sub(K, and([C1, C2]), Cond), two clauses (the reader's C2
+%% says `same', which lg_refl/2 has made the first's subject): each
+%% clause's statement under the subordinate clause (`He huffed and puffed as he made his way up the
+%% mountain.' as(past(huff(he)), past(make(he, ...))), as(past(puff(he)),
+%% past(make(he, ...)))).
+lg_statement(sub(K, Main, Cond), Items) :-
+    nonvar(Main), Main = and([C1, C2]), K \== if,
+    nonvar(C1), functor(C1, clause, _), nonvar(C2), functor(C2, clause, _), !,
+    lg_same(C2, C1, C2a),
+    lg_statement(sub(K, C1, Cond), Items1),
+    lg_statement(sub(K, C2a, Cond), Items2),
+    append(Items1, Items2, Items).
 lg_statement(sub(K, Main, Cond), Items) :- !,
     (   K == if -> lg_conditional(Main, Cond, Items)
     ;   K == when, lg_clause_tense(Main, present), lg_clause_tense(Cond, present)
