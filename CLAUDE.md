@@ -31,8 +31,9 @@ example sentences, none of the first's, spread over WordNet's 45 topics
 `lexicon/SOURCES.md` says how). Every step reports both sets' counts:
 `tools/logic/prose.pl -- lexicon/prose16k.txt jobs=4` measures the second
 as the first is measured, and test/typology.pl's english_topics holds the
-first 2 000 of it to a floor. At 1.207.0 the second set: 14 260 of the
-16 000 into the IR, 14 141 of them into Cocolog (1.206.0: 14 257 and
+first 2 000 of it to a floor. At 1.208.0 the second set: 14 260 of the
+16 000 into the IR, 14 141 of them into Cocolog (1.207.0: 14 260 and
+14 141; 1.206.0: 14 257 and
 14 139; 1.205.0: 14 255 and
 14 139; 1.204.0: 14 245 and
 14 132; 1.203.0: 14 245 and
@@ -57,11 +58,11 @@ and 13 952; 1.178.0: 14 075 and
 13 853; 1.174.0: 13 977 and 13 837; 1.173.0: 13 967 and 13 799; 1.172.0: 13 950 and 13 752; 1.171.0: 13 911 and 13 656). A change must lose no
 line of either set. The sentences neither reads go to live mode once
 (since 1.180.0; `lexicon/prose-unread.tsv`, 2 883): with the model's
-answers, 23 317 of the 24 000 have an IR and 23 115 a Cocolog made from
-that IR at 1.207.0, counted line by line, the first set 8 000 (every line) and 7 906, the second 15 317 and
-15 209 (1.206.0: 23 309 and 23 110, the first set 7 993 and 7 902; 1.205.0: 23 289 and 23 103, the first set 7 976 and 7 895; 1.204.0: 23 274 and 23 096, the first set 7 966 and 7 888, by the count of 1.180.0's lines; 1.203.0: 23 262 and 23 084, the first set 7 955 and 7 877; 1.202.0: 23 244 and 23 066, the first set 7 954 and 7 876; 1.201.0: 23 236 and 23 059, the first set 7 948 and 7 871; 1.200.0: 23 229 and 23 051, the first set 7 943 and 7 866; 1.199.0: 23 218 and 23 040, the first set 7 936 and 7 859; 1.198.0: 23 217 and 23 038, the first set 7 934 and 7 857; 1.197.0: 23 211 and 23 033, the first set 7 931 and 7 854; 1.196.0: 23 197 and 23 019, the first set 7 925 and 7 848; 1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
+answers, 23 957 of the 24 000 have an IR and 23 685 a Cocolog made from
+that IR at 1.208.0, counted line by line, the first set 8 000 (every line) and 7 906, the second 15 957 and
+15 779 (1.207.0: 23 317 and 23 115, the second set 15 317 and 15 209; 1.206.0: 23 309 and 23 110, the first set 7 993 and 7 902; 1.205.0: 23 289 and 23 103, the first set 7 976 and 7 895; 1.204.0: 23 274 and 23 096, the first set 7 966 and 7 888, by the count of 1.180.0's lines; 1.203.0: 23 262 and 23 084, the first set 7 955 and 7 877; 1.202.0: 23 244 and 23 066, the first set 7 954 and 7 876; 1.201.0: 23 236 and 23 059, the first set 7 948 and 7 871; 1.200.0: 23 229 and 23 051, the first set 7 943 and 7 866; 1.199.0: 23 218 and 23 040, the first set 7 936 and 7 859; 1.198.0: 23 217 and 23 038, the first set 7 934 and 7 857; 1.197.0: 23 211 and 23 033, the first set 7 931 and 7 854; 1.196.0: 23 197 and 23 019, the first set 7 925 and 7 848; 1.195.0: 23 159 and 22 984, the first set 7 902 and 7 828; 1.194.0: 23 137 and 22 964, the first set 7 898 and 7 824; 1.193.0: 23 076 and 22 906, the first set 7 877 and 7 806; 1.192.0: 23 071 and 22 903, the first set 7 876 and 7 806), every IR of the answers held to a reader of meaning (a model; the
 21 117 lines the grammar reads alone are not checked: a sample of 400 has
-8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0, the 8 of 1.195.0, the 18 of 1.196.0, the 2 of 1.197.0, the 2 of 1.198.0, the 2 of 1.199.0, the 7 of 1.200.0, the 3 of 1.201.0, the 2 of 1.202.0, the 9 of 1.204.0, the 3 of 1.205.0, the 18 of 1.206.0 and the 5 of 1.207.0, which the session wrote and held to
+8.5 % wrong) but the 156 of 1.191.0, the 55 of 1.194.0, the 8 of 1.195.0, the 18 of 1.196.0, the 2 of 1.197.0, the 2 of 1.198.0, the 2 of 1.199.0, the 7 of 1.200.0, the 3 of 1.201.0, the 2 of 1.202.0, the 9 of 1.204.0, the 3 of 1.205.0, the 18 of 1.206.0, the 5 of 1.207.0 and the 640 of 1.208.0, which the session wrote and held to
 live mode's checks alone (1.191.0: 23 060 and 22 891, the first set 7 872
 and 7 800; 1.190.0: 22 904 and 22 749, the first set 7 716 and 7 658; 1.189.0: 23 947 and 23 698, every model IR held to the
 sentence's numbers and nouns alone, which passed 1 278 IRs the reader
@@ -1602,6 +1603,22 @@ begins: a new flag a read asks is set by the read, never left to the
 last write. **Never change a copy's code while a measure or a recount
 reads it**: tools/logic/prose.pl starts processes as it goes, and each
 reads the files at its start; work in a new copy.
+
+**Since 1.208.0 A ROUND OF THE SESSION'S ANSWERS MAY BE SHARED BY
+HELPERS**: seven helpers of the session wrote the second set's 683 open
+lines in batches of about 98 (a brief, the model's own guide of every IR
+shape, the read and write probes and the answer check, each in a frozen
+copy of the tree), then one merge kept the first answer of each position,
+dropped the ones a review found to change the meaning, and checked all of
+them again in four parallel parts. What a helper learns that a next round
+must keep: the check judges the first a/3 of a position only; a stored
+refusal of a reader of meaning is matched exactly, so an answer that
+differs by a term only gets past it -- withdraw a refusal whose reason
+does not hold by hand, overruled(no(Why), Reason) in
+lexicon/prose-meaning.pl and the reason_live_refused/4 fact taken out of
+the store, never by a changed term; the check is word-based and accepts an
+answer that loses up to a fifth of the content words, so a helper's
+answer is read again for meaning before it goes in.
 
 **Since 1.207.0 A READING TRIED AT A COMMON WORD ASKS THE WORDS AHEAD
 FIRST**: `have' with a complement, added at 1.206.0, put two first-set
