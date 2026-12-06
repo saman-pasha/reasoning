@@ -474,6 +474,8 @@ reason_live_row(english,ty_noun_in(english,id,none,inanimate,id,regular)).
 reason_live_row(english,ty_adjective(english,bull,any,any,bull)).
 reason_live_row(english,ty_noun_in(english,once,none,inanimate,once,regular)).
 reason_live_row(english,ty_adjective(english,stonewashed,any,any,stonewashed)).
+reason_live_row(english,ty_adjective(english,erased,any,any,erased)).
+reason_live_row(english,ty_verb_in(english,fly_out,fly,regular)).
 reason_live_ir(english,'The brush provided a covert for game.',clause(provide,past,pos,np(brush,sg,def,[]),np(covert,sg,indef,[]),[pp(for,np(game,sg,mass,[]))])).
 reason_live_ir(english,'Used decoratively at Christmas.',clause(use,past,pos,qp(some,person),pron(3,sg,n),[adv(decoratively),pp(at,name('Christmas'))])).
 reason_live_ir(english,'The judges all wigged and robed.',phrase(np(judge,pl,def,[wigged,robed]))).
@@ -2670,6 +2672,31 @@ reason_live_ir(english,'A heavy chap who must have weighed more than twenty ston
 reason_live_ir(english,'A vast system of production and distribution and consumption keep the country going.',clause(keep,present,pos,of(and([np(production,sg,mass,[]),and([np(distribution,sg,mass,[]),np(consumption,sg,mass,[])])]),np(system,sg,indef,[vast])),np(going,sg,def,[country]))).
 reason_live_ir(english,'The scientists held off announcing their results until they repeated the experiment.',sub(until,clause(hold_off,past,pos,np(scientist,pl,def,[]),none,[pp(on,ger(announce,of(pron(3,pl,_),np(result,pl,def,[])),[]))]),clause(repeat,past,pos,pron(3,pl,_),np(experiment,sg,def,[])))).
 reason_live_ir(english,'We went out of town together by stage about ten or twelve miles.',clause(go,past,pos,pron(1,pl,_),none,[pp(out_of,np(town,sg,mass,[])),adv(together),pp(by,np(stage,sg,mass,[])),pp(about,or([np(mile,pl,ten,[]),np(mile,pl,twelve,[])]))])).
+reason_live_ir(english,'His cheerfulness made everyone feel better.',clause(make,past,pos,of(pron(3,sg,m),np(cheerfulness,sg,def,[])),qp(every,person),[inf(feel,sc(adj([better])))])).
+reason_live_ir(english,'Dying to hear who won.',phrase(ger(die,inf(hear,none,[pp(about,q(clause(win,past,pos,wh(who),none,[])))]),[]))).
+reason_live_ir(english,'He said it was sinful to wear lipstick.',clause(say,past,pos,pron(3,sg,m),that(copula(past,pos,of(np(lipstick,sg,mass,[]),np(wearing,sg,def,[])),adj([sinful]))))).
+reason_live_ir(english,'Get out of my way, boy.',dash(phrase(np(boy,sg,def,[])),clause(get,imperative,pos,pron(2,sg,_),none,[pp(out_of,of(pron(1,sg,_),np(way,sg,def,[])))]))).
+reason_live_ir(english,'He made a backup in case the original was accidentally damaged or erased.',clause(make,past,pos,pron(3,sg,m),np(backup,sg,indef,[]),[pp(in,np_pp(np(case,sg,mass,[]),that(copula(past,pos,np(original,sg,def,[]),adj([or([adv(accidentally,damaged),erased])])))))])).
+reason_live_ir(english,'He could equally well be trying to deceive us.',dep(adj([adv(equally,well)]),copula(modal(could),pos,pron(3,sg,n),that(clause(try,prog(present),pos,pron(3,sg,m),inf(deceive,pron(1,pl,_),[]),[]))))).
+reason_live_ir(english,'He got the polarity of the battery reversed.',clause(get,past,pos,pron(3,sg,m),of(np(battery,sg,def,[]),np(polarity,sg,def,[])),[inf(be,adj([reversed]),[])])).
+reason_live_ir(english,'Four times three equals twelve.',copula(present,pos,np(twelve,sg,mass,[]),adv(four_times,np(three,sg,mass,[])))).
+reason_live_ir(english,'He had no inkling what was about to happen.',clause(have,past,pos,pron(3,sg,m),np_pp(np(inkling,sg,no,[]),pp(about,q(clause(happen,conditional,pos,wh(what),none,[adv(soon)])))))).
+reason_live_ir(english,'He put more trust in his own two legs than in the gun.',clause(put,past,pos,pron(3,sg,m),np_pp(np(trust,sg,more,[]),pp(in,np_pp(of(pron(3,sg,m),np(leg,pl,def,[two,own])),pp(than,np(gun,sg,def,[]))))))).
+reason_live_ir(english,'He is two heads taller than his little sister.',copula(present,pos,pron(3,sg,m),adj([ap(adv(more,tall),pp(than,of(pron(3,sg,m),np(sister,sg,def,[little])))),ap(adv(more,tall),pp(by,np(head,pl,two,[])))]))).
+reason_live_ir(english,'He had trouble deciding which branch of engineering to study.',clause(have,past,pos,pron(3,sg,m),np_pp(np(trouble,sg,mass,[]),inf(decide,np_pp(of(np(engineering,sg,mass,[]),np(branch,sg,which,[])),inf(study,none)))))).
+reason_live_ir(english,'He knew the stock was a speculation when he bought it.',clause(know,past,pos,pron(3,sg,m),that(clause(buy,past,pos,pron(3,sg,m),np(stock,sg,def,[]),[pp(as,np(speculation,sg,indef,[]))])))).
+reason_live_ir(english,'He felt a gulf between himself and his former friends.',clause(feel,past,pos,pron(3,sg,m),oc(refl(pron(3,sg,m)),adj([ap(separated,pp(by,np_pp(np(gulf,sg,indef,[]),pp(from,of(pron(3,sg,m),np(friend,pl,def,[former]))))))])))).
+reason_live_ir(english,'Loyal even unto death.',phrase(adj([ap(loyal,pp(unto,even(np(death,sg,mass,[]))))]))).
+reason_live_ir(english,'Liberty--perfect liberty--to think or feel or do just as one pleases.',dash(phrase(np(liberty,sg,mass,[])),phrase(np_pp(np(liberty,sg,def,[perfect]),pp(in,or([ger(think,none,[]),or([ger(feel,none,[]),ger(do,rel(qp(any,thing),clause(please,present,pos,np(one,sg,mass,[]),gap,[])),[])])])))))).
+reason_live_ir(english,'Still the fears.',clause(make,imperative,pos,pron(2,sg,_),oc(np(fear,pl,def,[]),adj([still])))).
+reason_live_ir(english,'The heading seemed to have little to do with the text.',clause(seem,past,pos,np(heading,sg,def,[]),inf(have,np(little,sg,mass,[very]),[inf(do,none,[pp(with,np(text,sg,def,[]))])]))).
+reason_live_ir(english,'The hope had been there all along.',dash(copula(pluperfect,pos,np(hope,sg,def,[]),adj([there])),clause(remain,pluperfect,pos,np(hope,sg,def,[]),none,[adv(there),adv(all_along)]))).
+reason_live_ir(english,'They are far apart socioeconomically.',dash(copula(present,pos,pron(3,pl,_),adv(far,adj([apart]))),copula(present,pos,pron(3,pl,_),adj([adv(socioeconomically,apart)])))).
+reason_live_ir(english,'They were friends and it was no matter who won the games.',dash(and([copula(past,pos,pron(3,pl,_),np(friend,pl,indef,[])),copula(past,pos,pron(3,sg,n),np(matter,sg,no,[]))]),copula(past,pos,pron(3,sg,n),adj([ap(unimportant,q(clause(win,past,pos,wh(who),np(game,pl,def,[]),[])))])))).
+reason_live_ir(english,'We are safely out of there.',dash(copula(present,pos,pron(1,pl,_),adj([adv(safely,out)])),clause(leave,perfect,pos,pron(1,pl,_),none,[adv(there)]))).
+reason_live_ir(english,'When you add in all the computer accessories you are going to need the computer gets pretty expensive.',sub(when,clause(get,present,pos,np(computer,sg,def,[]),inf(be,adv(pretty,adj([expensive])))),clause(add_in,present,pos,pron(2,sg,_),all(rel(np(accessory,pl,def,[computer]),clause(need,future,pos,pron(2,sg,_),gap,[])))))).
+reason_live_ir(english,'Whether he praised or cursed me depended on his temper at the time.',dash(or([clause(praise,past,pos,pron(3,sg,m),pron(1,sg,A)),clause(curse,past,pos,same,pron(1,sg,A))]),clause(depend,past,pos,pron(3,sg,n),of(pron(3,sg,m),np(temper,sg,def,[])),[pp(at,np(time,sg,def,[]))]))).
+reason_live_ir(english,'Where is she heading.',question(clause(head,prog(present),pos,pron(3,sg,f),none,[wh(where)]))).
 reason_live_code(english,'Some art forms schematise designs into geometrical patterns.','form(some(pl(nn(art, form)))). design(a(pl(design))). into(schematise(some(pl(nn(art, form))), a(pl(design))), a(pl(geometrical(pattern)))).').
 reason_live_code(english,'All due respect.','respect(due(respect)). due(due(respect)).').
 reason_live_code(english,'Force equals mass times acceleration.','force(force). acceleration(nn(mass, nn(time, acceleration))). equal(force, nn(mass, nn(time, acceleration))).').
@@ -5156,7 +5183,6 @@ reason_live_asked(english,'He demurred at my suggestion to work on Saturday.',li
 reason_live_asked(english,'Man created God in his own likeness.',live(model,logic,'Man created God in his own likeness.','Man created God in his own likeness.')).
 reason_live_asked(english,'He has total recall of the episode.',live(model,logic,'He has total recall of the episode.','Have holds for he and of(total(recall),the(episode)).')).
 reason_live_asked(english,'They will schedule the operation as soon as an operating room is available.',live(grammar,none,'They will schedule the operation as soon as an operating room is available.','')).
-reason_live_asked(english,'Loyal even unto death.',live(none,none,'','')).
 reason_live_asked(english,'Considered such depravity offensive against all laws of humanity.',live(grammar,none,'Considered such depravity offensive against all laws of humanity.','')).
 reason_live_asked(english,'Oxygen free radicals are normally removed in our bodies by the superoxide dismutase enzymes.',live(model,logic,'Free oxygen radicals are removed normally in our bodies by the superoxide dismutase enzymes.','The superoxide dismutase enzymes normally remove free oxygen radicals in our bodies.')).
 reason_live_asked(english,'Boards rotten through and through.',live(model,logic,'Boards are through and through rotten.','Rotten holds for X through_and_through if board holds for X.')).
@@ -5485,7 +5511,6 @@ reason_live_asked(english,'Two constituents of a musical composition are melody 
 reason_live_asked(english,'He whispered sweet nothings into her ear.',live(model,logic,'He whispered sweet nothings into her ear.','He whispered sweet nothings into her ear.')).
 reason_live_asked(english,'The candidate sent out three large mailings.',live(model,logic,'The candidate sent out three large mailings.','The candidate sent out three large mailings.')).
 reason_live_asked(english,'They said nothing of great interest.',live(model,logic,'They said nothing of great interest.','They said great interest\'s nothing.')).
-reason_live_asked(english,'He could equally well be trying to deceive us.',live(none,none,'','')).
 reason_live_asked(english,'Fifty dollars or under.',live(model,logic,'It is fifty dollars or it is under fifty dollars.','It is a dollar or it is under fifty dollars. Fifty holds for it or under holds for it and a(pl(fifty(dollar))).')).
 reason_live_asked(english,'See under for further discussion.',live(model,logic,'See under this for further discussion.','See under this for further discussion.')).
 reason_live_asked(english,'Their preparation was more than adequate.',live(model,logic,'Their preparation was more adequate than it was.','Their preparation was more adequate than it.')).
@@ -5509,40 +5534,16 @@ reason_live_asked(english,'The winning score came with less than a minute left t
 reason_live_asked(english,'There is a constant hum of military preparation.',live(grammar,logic,'There is a constant hum of military preparation.','A constant hum of military preparation.')).
 reason_live_asked(english,'We must keep our disappointment under.',live(rewrite,logic,'We must keep our disappointment and our disappointment must be kept under.','We must keep our disappointment. Someone must keep under our disappointment.')).
 reason_live_asked(english,'Small type is hard to read.',live(model,logic,'Reading small type is hard.','Reading small type is hard.')).
-reason_live_asked(english,'Dying to hear who won.',live(none,none,'','')).
-reason_live_asked(english,'You are bloody right.',live(none,none,'','')).
 reason_live_asked(english,'What the devil.',live(none,none,'','')).
-reason_live_asked(english,'We will arrive before then.',live(none,none,'','')).
-reason_live_asked(english,'They were friends and it was no matter who won the games.',live(none,none,'','')).
 reason_live_asked(english,'Turn about is fair play.',live(none,none,'','')).
-reason_live_asked(english,'He said it was sinful to wear lipstick.',live(none,none,'','')).
 reason_live_asked(english,'The boat wasset adrift.',live(none,none,'','')).
 reason_live_asked(english,'He dealt the cards face down.',live(none,none,'','')).
-reason_live_asked(english,'They are far apart socioeconomically.',live(none,none,'','')).
-reason_live_asked(english,'Get out of my way, boy.',live(none,none,'','')).
-reason_live_asked(english,'Whether he praised or cursed me depended on his temper at the time.',live(none,none,'','')).
-reason_live_asked(english,'Working along with his father.',live(none,none,'','')).
-reason_live_asked(english,'We\'ve known each other for ages.',live(none,none,'','')).
-reason_live_asked(english,'Liberty--perfect liberty--to think or feel or do just as one pleases.',live(none,none,'','')).
 reason_live_asked(english,'Get it done anyway you can.',live(none,none,'','')).
-reason_live_asked(english,'The hope had been there all along.',live(none,none,'','')).
-reason_live_asked(english,'The heading seemed to have little to do with the text.',live(none,none,'','')).
 reason_live_asked(english,'The other side of the hill is right smart steeper than the side we are on.',live(none,none,'','')).
 reason_live_asked(english,'Thou shalt not make unto thee any graven image.',live(none,none,'','')).
-reason_live_asked(english,'We are safely out of there.',live(none,none,'','')).
 reason_live_asked(english,'With the cross of Jesus marching on before.',live(none,none,'','')).
-reason_live_asked(english,'The batter flied out to left.',live(none,none,'','')).
 reason_live_asked(english,'Four minus three equals one.',live(none,none,'','')).
-reason_live_asked(english,'When you add in all the computer accessories you are going to need the computer gets pretty expensive.',live(none,none,'','')).
-reason_live_asked(english,'He got the polarity of the battery reversed.',live(none,none,'','')).
-reason_live_asked(english,'Four times three equals twelve.',live(none,none,'','')).
-reason_live_asked(english,'He had no inkling what was about to happen.',live(none,none,'','')).
 reason_live_asked(english,'The architect has a theory that more is less.',live(none,none,'','')).
-reason_live_asked(english,'He put more trust in his own two legs than in the gun.',live(none,none,'','')).
-reason_live_asked(english,'He is two heads taller than his little sister.',live(none,none,'','')).
-reason_live_asked(english,'Still the fears.',live(none,none,'','')).
-reason_live_asked(english,'Firm up one\'s plans.',live(none,none,'','')).
-reason_live_asked(english,'Where is she heading.',live(none,none,'','')).
 reason_live_asked(english,'The actual attained achievement test score.',live(grammar,logic,'The actual attained achievement test score.','The actual attained achievement test score.')).
 reason_live_asked(english,'Not many calls for buggywhips.',live(grammar,none,'Not many calls for buggywhips.','')).
 reason_live_asked(english,'We recommenced his reading after a short nap.',live(grammar,logic,'We recommenced his reading after a short nap.','We recommenced his reading after a short nap.')).
@@ -5623,7 +5624,6 @@ reason_live_asked(english,'Stretch the soup by adding some more cream.',live(mod
 reason_live_asked(english,'He was at bat when it happened.',live(model,logic,'He was at the bat when it happened.','He was at the bat when it happened.')).
 reason_live_asked(english,'He got a phone call from his lawyer that tensed him up.',live(model,logic,'He got a phone call that tensed him up from his lawyer.','A phone call tensed him up. He got it from his lawyer.')).
 reason_live_asked(english,'He is his own boss now.',live(model,none,'He is now his own boss.','')).
-reason_live_asked(english,'He felt a gulf between himself and his former friends.',live(none,none,'','')).
 reason_live_asked(english,'Described by an admiring nonresident as a green and pleasant land.',live(grammar,logic,'Described by an admiring nonresident as a green and pleasant land.','Nonresident holds for a(admiring(nonresident)as a(green(pleasant(land)))). Admiring holds for a(admiring(nonresident)as a(green(pleasant(land)))). Land holds for a(green(pleasant(land))). Green holds for a(green(pleasant(land))). Pleasant holds for a(green(pleasant(land))). Described holds for something by a(admiring(nonresident)as a(green(pleasant(land)))).')).
 reason_live_asked(english,'Hypertrophy of the pharyngeal tonsils is called adenoids.',live(grammar,logic,'Hypertrophy of the pharyngeal tonsils is called adenoids.','Someone calls the pharyngeal tonsils\' hypertrophy an adenoid.')).
 reason_live_asked(english,'He didn\'t get no invite to the party.',live(grammar,logic,'He did not get no invite to the party.','It is not so that get holds for he and is_not(invite(he)) to the(party) in the past.')).
@@ -5770,10 +5770,6 @@ reason_live_asked(english,'Unlawful to carry hunting rifles afield until the sea
 reason_live_asked(english,'We don\'t want the likes of you around here.',live(rewrite,logic,'We do not want the likes of you around this place.','It is not so that want holds for we and the(of(pl(like),you)) around this(place).')).
 reason_live_asked(english,'With the throttle wide open.',live(rewrite,logic,'With the throttle. The throttle is wide open.','Something is with the throttle. The throttle is wide open.')).
 reason_live_asked(english,'You may actually be doing the right thing by walking out.',live(model,logic,'You may actually do the right thing by walking out.','You may actually do the right thing by walking out.')).
-reason_live_asked(english,'He had trouble deciding which branch of engineering to study.',live(none,none,'','')).
-reason_live_asked(english,'He knew the stock was a speculation when he bought it.',live(none,none,'','')).
-reason_live_asked(english,'He made a backup in case the original was accidentally damaged or erased.',live(none,none,'','')).
-reason_live_asked(english,'His cheerfulness made everyone feel better.',live(none,none,'','')).
 reason_live_asked(english,'They moved forward from a period of fence mending to substantive changes in the country.',live(grammar,logic,'They moved forward from a period of fence mending to substantive changes in the country.','They moved forward from a period of fence mending to substantive changes in the country.')).
 reason_live_asked(english,'When medical scientists talk about vectors they are usually talking about insects.',live(grammar,none,'They are talking about insects usually when medical scientists talk about vectors.','')).
 reason_live_asked(english,'The papers we found shed some valuable light on this question, wholesomely contradicting all lies.',live(grammar,logic,'Contradicting all lies wholesomely, the papers that we found shed some valuable light on this question.','We found the papers. The papers contradicted every lie wholesomely. Some valuable light. We found the papers. Shed holds for the(pl(paper)) and a(some(valuable(light))) on this(question) in the past.')).
@@ -6869,6 +6865,37 @@ reason_live_asked(english,'My father\'s philosophy of child-rearing was to let m
 reason_live_asked(english,'A twenty gun salute.',live(model,logic,'A twenty-gun salute.','Salute holds for a(nn(twenty-gun,salute)). Nn holds for twenty-gun and a(nn(twenty-gun,salute)).')).
 reason_live_asked(english,'In repeated sets of five shots his numbers of bull\'s-eyes varied.',live(model,logic,'His numbers of bulls-eyes varied in repeated sets of five shots.','His numbers of Bulls-eyes varied in repeated sets of five shots.')).
 reason_live_asked(english,'It is illegal for a fiduciary to misappropriate money for personal gain.',live(rewrite,logic,'A fiduciary must not misappropriate money for personal gain and it is illegal.','Something must not misappropriate money for personal gain if it is fiduciary. It is illegal.')).
+reason_live_asked(english,'His cheerfulness made everyone feel better.',live(model,logic,'His cheerfulness made everyone to feel better.','His cheerfulness made everyone to feel better.')).
+reason_live_asked(english,'Dying to hear who won.',live(model,none,'Dying to hear about who won.','')).
+reason_live_asked(english,'He said it was sinful to wear lipstick.',live(model,logic,'He said that lipstick\'s wearing was sinful.','Say holds for he and that(past(sinful(of(wearing,lipstick)))) in the past.')).
+reason_live_asked(english,'Get out of my way, boy.',live(model,logic,'The boy--get out of my way.','The boy. Get out of my way.')).
+reason_live_asked(english,'He made a backup in case the original was accidentally damaged or erased.',live(model,none,'He made a backup in case that the original was accidentally damaged or erased.','')).
+reason_live_asked(english,'He could equally well be trying to deceive us.',live(model,logic,'Equally well, it could be that he is trying to deceive us.','It is equally well. It could be that same holds for it and that(progressive(try(he, to(deceive(he, we))))).')).
+reason_live_asked(english,'He got the polarity of the battery reversed.',live(model,logic,'He got the battery\'s polarity to be reversed.','He got the battery\'s polarity to be reversed.')).
+reason_live_asked(english,'Four times three equals twelve.',live(model,logic,'Twelve is four times three.','Twelve is four times a three.')).
+reason_live_asked(english,'He had no inkling what was about to happen.',live(model,none,'He had no inkling about what would happen soon.','')).
+reason_live_asked(english,'He put more trust in his own two legs than in the gun.',live(model,logic,'He put more trust in his two own legs than the gun.','He put more trust in his two own legs than the gun.')).
+reason_live_asked(english,'He is two heads taller than his little sister.',live(model,logic,'He is taller than his little sister and taller by two heads.','Two heads. He is taller than his little sister. Tall holds for he more by a(pl(two(head))).')).
+reason_live_asked(english,'He had trouble deciding which branch of engineering to study.',live(model,none,'He had trouble to decide which branch of engineering to study.','')).
+reason_live_asked(english,'He knew the stock was a speculation when he bought it.',live(model,logic,'He knew that he bought the stock as a speculation.','He knew that he bought the stock as a speculation.')).
+reason_live_asked(english,'He felt a gulf between himself and his former friends.',live(model,none,'He felt himself separated by a gulf from his former friends.','')).
+reason_live_asked(english,'Loyal even unto death.',live(model,logic,'Loyal unto even death.','Something is loyal unto even death.')).
+reason_live_asked(english,'Liberty--perfect liberty--to think or feel or do just as one pleases.',live(model,none,'Liberty--the perfect liberty in thinking or feeling or doing anything that one pleases.','')).
+reason_live_asked(english,'The batter flied out to left.',live(rows,logic,'The batter flied out to left.','The batter flied out to left.')).
+reason_live_asked(english,'Still the fears.',live(model,logic,'Make the fears still.','Make the fears still.')).
+reason_live_asked(english,'The heading seemed to have little to do with the text.',live(model,logic,'The heading seemed to have very little to do with the text.','The heading seemed to have very little to do with the text.')).
+reason_live_asked(english,'The hope had been there all along.',live(model,logic,'The hope had been there--the hope had remained there all along.','The hope had been there. The hope had remained there all along.')).
+reason_live_asked(english,'They are far apart socioeconomically.',live(model,logic,'They are far apart--they are socioeconomically apart.','They are far apart. They are socioeconomically apart.')).
+reason_live_asked(english,'They were friends and it was no matter who won the games.',live(model,logic,'They were friends and it was no matter--it was unimportant who won the games.','They were friends. It was not a matter. It was unimportant who won the games.')).
+reason_live_asked(english,'We are safely out of there.',live(model,logic,'We are safely out--we have left there.','We are safely out. We have left there.')).
+reason_live_asked(english,'When you add in all the computer accessories you are going to need the computer gets pretty expensive.',live(model,logic,'The computer gets to be pretty expensive when you add in all the computer accessories that you will need.','Get holds for the(computer) and to(pretty(expensive(the(computer)))) if add_in holds for you and all(the(pl(computer(accessory)))) and need holds for you and the(pl(computer(accessory))) in the future.')).
+reason_live_asked(english,'Whether he praised or cursed me depended on his temper at the time.',live(model,logic,'He praised me or cursed me--it depended on his temper at the time.','He praised me or he cursed me. It depended on his temper at the time.')).
+reason_live_asked(english,'Where is she heading.',live(model,none,'Where is she heading?','')).
+reason_live_asked(english,'You are bloody right.',live(grammar,logic,'You are bloody right.','You are bloody right.')).
+reason_live_asked(english,'We will arrive before then.',live(grammar,logic,'We will arrive before then.','We will arrive before then.')).
+reason_live_asked(english,'Working along with his father.',live(grammar,logic,'Working along with his father.','Something is working along with his father.')).
+reason_live_asked(english,'We\'ve known each other for ages.',live(grammar,logic,'We have known each other for ages.','We have known each other for ages.')).
+reason_live_asked(english,'Firm up one\'s plans.',live(grammar,logic,'Firm up one\'s plans.','Firm up one\'s plans.')).
 reason_live_refused(english,'Believed the profession of a peregrine typist would have a happy future.',and([clause(believe,past,pos,qp(some,person),pron(3,sg,n)),clause(have,conditional,pos,of(np(typist,sg,indef,[peregrine]),np(profession,sg,def,[])),np(future,sg,indef,[happy]))]),'what someone believed (the profession would have a happy future) is read as a fact of its own').
 reason_live_refused(english,'More than adequate as a secretary.',text([phrase(adj([ap(adequate,pp(as,np(secretary,sg,indef,[])))])),phrase(adj([ap(adv(more,adequate),pp(than,qp(that,thing)))]))]),'more than adequate is one comparative; it is split into adequate and more adequate than that').
 reason_live_refused(english,'Some art forms schematise designs into geometrical patterns.',clause(design,present,pos,rel(np(art,sg,some,[]),clause(schematise,present,pos,np(form,pl,indef,[]),gap)),none,[pp(into,np(pattern,pl,indef,[geometrical]))]),'art forms is a compound subject and schematise is the verb with designs as object; the IR makes design the verb and schematise a relative clause').

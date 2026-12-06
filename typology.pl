@@ -3131,7 +3131,8 @@ ty_ir_has_recip(X) :- compound(X), X =.. [_|As], member(A, As), ty_ir_has_recip(
 %% 1.159.0: each_other, one_another), and writing the first row's where
 %% the language has none of that name; its clause's subject is plural
 %% (`They fought each other.', `The two sofas face each other.'), a joined
-%% one, or a command's (`Love one another.').
+%% one, or a command's (`Love one another.'), the first person's too (since
+%% 1.209.0: `We've known each other for ages.'; its number is pl(1)).
 ty_recip_words(L, M) -->
     {   var(M) -> ty_reciprocal(L, Ws), atomic_list_concat(Ws, '_', M)
     ;   ty_reciprocal(L, Ws), atomic_list_concat(Ws, '_', M) -> true
@@ -3141,7 +3142,7 @@ ty_recip_words(L, M) -->
 
 ty_recip_agrees :-
     (   nb_current('$ty_csubj', S), nonvar(S)
-    ->  ( S = pron(2, _, _) -> true ; ty_subject_number(S, N) -> N == pl )
+    ->  ( S = pron(2, _, _) -> true ; ty_subject_number(S, N) -> memberchk(N, [pl, pl(1), pl(2)]) )
     ;   true
     ).
 
@@ -6580,6 +6581,26 @@ ty_wh_at(L, Place) :-
 
 ty_ask(L, question(C), Cost) --> ty_ask_clause(L, C, Cost).
 ty_ask(L, question(C), Cost) --> ty_ask_copula(L, C, Cost).
+%% A QUESTION IN THE PROGRESSIVE (since 1.209.0: `Where is she heading?'
+%% question(clause(head, prog(present), pos, pron(3, sg, f), none,
+%% [wh(where)]))): the clause's question with '$ty_prog' on, as the
+%% statement's progressive (ty_progressive//2); reading, only where a word
+%% the rows put before ing and, later, a word in -ing stand in the words.
+ty_ask(L, question(C), Cost) -->
+    { C = clause(_, T, _, _, _, _), ( var(T) -> true ; T = prog(_) ), '$ty_prog_made'(L) },
+    ty_prog_q_ahead(L),
+    { T = prog(_),
+      ( nb_current('$ty_prog', Old) -> true ; Old = off ),
+      b_setval('$ty_prog', on) },
+    ty_ask_clause(L, C, Cost),
+    { b_setval('$ty_prog', Old) }.
+
+ty_prog_q_ahead(L, S0, S0) :-
+    (   var(S0) -> true
+    ;   append(_, [A|R], S0), atom(A), '$ty_ingw'(A, L),
+        member(X, R), atom(X), atom_concat(_, ing, X)
+    ->  true
+    ).
 
 ty_ask_clause(L, C, Cost) -->
     { C = clause(_, _, _, _, O, Js),

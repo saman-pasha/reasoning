@@ -278,6 +278,10 @@ ty_class_when(english, verb, double, [star(consonant), vowel, doubling]).
 
 %% The verbs of a class the import cannot tell from the base.
 ty_verb_in(english, admit, admit, double).
+ty_verb_in(english, firm, firm, regular).
+%% bloody is an adverb row (You are bloody right.), and a row hides
+%% WordNet's verb of the word: the verb is said here.
+ty_verb_in(english, bloody, bloody, regular).
 ty_verb_in(english, commit, commit, double).
 ty_verb_in(english, permit, permit, double).
 ty_verb_in(english, omit, omit, double).
@@ -1148,6 +1152,7 @@ ty_verb_list(english, complement_adjective, [drive, eat, have]).
 %% WordNet's lock_up has an object; `He has to turn out the lights and lock
 %% up.'), over the import's row of the word.
 ty_phrasal(english, lock_up, lock, up, any).
+ty_phrasal(english, firm_up, firm, up, any).
 %% The adjectives an infinitive may follow, its subject the adjective's own
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
 %% adjectives no frames; `raring' since 1.196.0 (`Raring to go.'); `out' and
@@ -1209,7 +1214,7 @@ ty_adjective_list(english, phrase_adverb, phrase_adverb).
 %% side out.'); since 1.204.0 `cold turkey' (`He stopped cold turkey.');
 %% since 1.205.0 `on her own' and its kin, WordNet's `on one's own' with
 %% each possessive (`She'll do okay on her own.').
-ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out, cold_turkey, on_my_own, on_your_own, on_his_own, on_her_own, on_its_own, on_our_own, on_their_own]).
+ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out, cold_turkey, on_my_own, on_your_own, on_his_own, on_her_own, on_its_own, on_our_own, on_their_own, face_down, before_then]).
 ty_adjective_list(english, phrase_adjective, phrase_adjective).
 %% Adverbs of two words that grade the adjective after them (since 1.202.0:
 %% `It was more than dubitable.', `The room was far from clean.', `Hot
@@ -1338,6 +1343,7 @@ ty_adposition(english, near, [near]).
 ty_adposition(english, outside, [outside]).
 ty_adposition(english, throughout, [throughout]).
 ty_adposition(english, upon, [upon]).
+ty_adposition(english, unto, [unto]).
 ty_adposition(english, within, [within]).
 %% `astride' (since 1.152.0): `Severe-looking policemen sat astride noble
 %% horses.'; WordNet's adverb of it read `astride noble' as a grade.
@@ -1369,6 +1375,7 @@ ty_adposition(english, except_for, [except, for]).
 %% escape.').
 ty_adposition(english, other_than, [other, than]).
 ty_adposition(english, out_of, [out, of]).
+ty_adposition(english, along_with, [along, with]).
 ty_adposition(english, instead_of, [instead, of]).
 %% Adpositions of several words (since 1.138.0): `He left because of the
 %% rain.', `According to his own testimony he can't do it.', `in front of
@@ -1473,6 +1480,7 @@ ty_adverb(english, okay, okay).
 %% [adv(okay), ...]); `He does.' stays none.
 ty_adjective_list(english, do_manner, [badly, fine, okay, poorly, well]).
 ty_adverb(english, very, very).
+ty_adverb(english, bloody, bloody).
 %% `more' grades an adjective as its comparative (since 1.120.0); a short
 %% adjective's comparative is one word (ty_comparative/4: `taller',
 %% `happier', `bigger', `larger'), a few of their own (`better').
