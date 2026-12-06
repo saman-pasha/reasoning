@@ -1093,7 +1093,12 @@ ty_verb_list(english, question_only, [ask, check, doubt, see, wonder]).
 %% teeth.').
 ty_verb_list(english, person_clause, [assure, convince, inform, notify, persuade, promise, remind, show, teach, tell, warn]).
 ty_verb_list(english, two_objects, [allow, ask, assign, award, bring, buy, cook, cost, deny, do, earn, envy, feed, fetch, forgive, get, give, grant, guarantee, hand, issue, lend, loan, mail, offer, owe, pass, pay, pour, promise, read, refuse, sell, send, serve, show, sing, spare, teach, tell, throw, toss, win, wish, write]).
-ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, dub, dye, elect, feel, find, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
+%% Since reasoning 1.200.0 `drive' too (`His constant moralizing drove me mad.').
+ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, drive, dub, dye, elect, feel, find, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
+%% Of those, the ones whose complement is an adjective alone, none an
+%% adverb's word too (since reasoning 1.200.0: `drove me mad', and `drive me
+%% home' keeps `home' an adverb).
+ty_verb_list(english, complement_adjective, [drive]).
 %% The adjectives an infinitive may follow, its subject the adjective's own
 %% (since 1.96.0: `able to walk', `glad to help'); WordNet gives
 %% adjectives no frames; `raring' since 1.196.0 (`Raring to go.').

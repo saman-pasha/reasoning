@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -4189,7 +4189,9 @@ front_and_forms :-
              atomic_list_concat(['English, written: ', T], Label2),
              check(Label2, W, Back1) )),
     ( once(typology_read(english, 'Stuccoed ceilings.', R2)) -> true ; R2 = none ),
-    check('a verb\'s form no row has makes no clause of no subject', R2, none),
+    %% since 1.200.0 a phrase, the participle of a verb only WordNet has
+    ( R2 = phrase(np(ceiling, pl, indef, [stuccoed])) -> V2 = yes ; V2 = R2 ),
+    check('a verb\'s form no row has makes no clause of no subject: a phrase', V2, yes),
     ( once(typology_read(english, 'In the circumstances it was expedient to express loyalty.', R3)) -> true ; R3 = none ),
     check('a front phrase read deeper than the clause\'s is none', R3, none),
     ( once(typology_read(english, 'She felt right at home.', R4)) -> true ; R4 = none ),
@@ -5587,6 +5589,37 @@ counts_and_subjects :-
            ( ( once(typology_read(english, T3, R3)) -> true ; R3 = none ),
              atomic_list_concat(['no reading: ', T3], Label3),
              check(Label3, R3, none) )).
+
+pronouns_and_participles :-
+    section('a quantifier pronoun after of, an adverb before an existence\'s copula, drive with a complement, do with an adverb in -ly, a participle of a verb only WordNet has'),
+    forall(member(T-Want, [
+               'He wanted to feel a part of something bigger than himself.'-clause(want, past, pos, pron(3, sg, m), inf(feel, oc(of(qp(some, thing), np(part, sg, indef, [])), adj([ap(adv(more, big), pp(than, refl(pron(3, sg, m))))])))),
+               'His constant moralizing drove me mad.'-clause(drive, past, pos, of(pron(3, sg, m), np(moralizing, sg, def, [constant])), oc(pron(1, sg, _), adj([mad]))),
+               'He did splendidly in the exam.'-clause(do, past, pos, pron(3, sg, m), none, [adv(splendidly), pp(in, np(exam, sg, def, []))]),
+               'A dizzying pace.'-phrase(np(pace, sg, indef, [dizzying])),
+               'Gently pattering rain.'-phrase(np(rain, sg, mass, [adv(gently, pattering)])),
+               'Embargoed publications.'-phrase(np(publication, pl, indef, [embargoed])) ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, T) )),
+    ( once(typology_read(english, 'The end of everything.', R0)) -> true ; R0 = none ),
+    ( R0 = phrase(of(qp(every, thing), np(end, sg, def, []))) -> V0 = yes ; V0 = R0 ),
+    check('English, a quantifier pronoun after of: The end of everything.', V0, yes),
+    ( R0 \== none, typology_write(english, R0, W0) -> true ; W0 = none ),
+    check('English, written with the possessor\'s suffix: The end of everything.', W0, 'Everything\'s end.'),
+    ( once(typology_read(english, 'There never was such a time.', R1)) -> true ; R1 = none ),
+    ( R1 = exist(past, pos, adv(never, such(np(time, sg, indef, [])))) -> V1 = yes ; V1 = R1 ),
+    check('English, an adverb before an existence\'s copula: There never was such a time.', V1, yes),
+    ( once(typology_read(english, 'The interplay of these conjoined yet opposed factors.', R2)) -> true ; R2 = none ),
+    ( R2 = phrase(_) -> V2 = yes ; V2 = R2 ),
+    check('English, `of these\' is no quantifier pronoun\'s possessor: The interplay of these conjoined yet opposed factors.', V2, yes),
+    ( once(typology_read(english, 'Keep food for a week in the pantry.', R3)) -> true ; R3 = none ),
+    ( R3 = clause(keep, imperative, pos, _, np(food, sg, mass, []), _) -> V3 = yes ; V3 = R3 ),
+    check('English, keep is no linking verb: Keep food for a week in the pantry.', V3, yes).
 
 time_objects :-
     section('a time phrase of every where an object stands, a capital noun of time, noun phrases joined inside an item'),

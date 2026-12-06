@@ -4257,9 +4257,31 @@ typology_part_adjective(L, W) :-
     atom(W),
     ( sub_atom(W, _, 2, 0, ed) -> true ; sub_atom(W, _, 2, 0, en) -> true ; sub_atom(W, _, 3, 0, ing) ),
     \+ ty_word_class(L, adjective, W), \+ ty_word_class(L, noun, W),
-    (   sub_atom(W, _, 3, 0, ing) -> once(ty_ing_word(L, _, W))
-    ;   once(ty_participle_word(L, _, W))
+    (   (   sub_atom(W, _, 3, 0, ing) -> once(ty_ing_word(L, _, W))
+        ;   once(ty_participle_word(L, _, W))
+        )
+    ->  true
+    ;   ty_wn_participle(L, W)
     ).
+%% A PARTICIPLE OF A VERB NO ROW HAS (since 1.200.0): a word in -ing or -ed
+%% whose verb is of the template's command list, WordNet's verbs that no
+%% row has ('$ty_cmdv'/2: the import takes no rare verb sense of a known
+%% word), its base the word less -ing or -ed, less -d, with an e before
+%% -ing, with a doubled last letter or y for -ied: `A dizzying pace.',
+%% `Embargoed publications.', `Gently pattering rain.', `Archaized
+%% craftwork.'.
+ty_wn_participle(L, W) :-
+    '$ty_cmd_made'(L),
+    (   atom_concat(B0, ing, W) -> ( B = B0 ; atom_concat(B0, e, B) ; ty_undouble(B0, B) )
+    ;   atom_concat(B0, ed, W) -> ( B = B0 ; atom_concat(B0, e, B) ; ty_undouble(B0, B) ; atom_concat(B1, i, B0), atom_concat(B1, y, B) )
+    ),
+    atom_length(B, N), N >= 3,
+    '$ty_cmdv'(B, L), !.
+
+ty_undouble(B0, B) :-
+    atom_length(B0, N), N >= 3,
+    sub_atom(B0, _, 1, 0, C), N1 is N - 2, sub_atom(B0, N1, 1, _, C),
+    sub_atom(B0, 0, _, 1, B).
 %% Or (since 1.196.0) a word of grammar that is an adjective after a
 %% determiner, ty_adjective_list(L, after_determiner, Words).
 typology_part_adjective(L, W) :-
@@ -8424,7 +8446,13 @@ ty_time_det(all).
 %% 1.198.0): `She does well.'.
 ty_do_manner(L, Js) :-
     is_list(Js), member(J, Js), nonvar(J), J = adv(M), atom(M),
-    ty_adjective_list(L, do_manner, Ms), memberchk(M, Ms), !.
+    ( ty_adjective_list(L, do_manner, Ms), memberchk(M, Ms) -> true ; ty_do_manner_ly(L, M) ), !.
+
+%% Since 1.200.0 an adverb of manner in -ly too, one whose adjective the
+%% tables have (`He did splendidly in the exam.': splendid).
+ty_do_manner_ly(L, M) :-
+    atom_concat(A, ly, M), atom_length(A, N), N >= 3,
+    once(ty_adjective(L, A, _, _, _)).
 
 %% A question of `do' as the main verb has no adverb whose word begins a
 %% verb's form (since 1.142.0): `What did the boy see?' is no doing with
@@ -8638,7 +8666,8 @@ ty_split_object(O) :- \+ ( nonvar(O), O = np(_, sg, mass, _) ).
 ty_object_needed(_, infinitive, _, _, _) :- !.
 ty_object_needed(L, T, O, Ws, S) :-
     (   nonvar(T), T = pass(_) -> true
-    ;   O == none, nonvar(S), S = [X|R], atom(X), ty_adjective_list(L, do_manner, Ms), memberchk(X, Ms),
+    ;   O == none, nonvar(S), S = [X|R], atom(X),
+        ( ty_adjective_list(L, do_manner, Ms), memberchk(X, Ms) -> true ; ty_do_manner_ly(L, X) ),
         \+ ( '$ty_pmulti'(X, L, _, More), append(More, _, R) ) -> true
     ;   O \== none,
         \+ ( Ws = [W], nonvar(S), S = [X|_], atom(X), ty_negation(L, _, _, [W, X], _) )
@@ -8794,11 +8823,28 @@ ty_object(L, V, O, How) -->
     { nonvar(V), '$ty_ocv'(V, L) },
     (   { nonvar(O), O = oc(Pred) }
     ->  { How = pcomp },
-        ty_ocomp_pred(L, none, Pred)
+        ty_ocomp_pred(L, none, Pred),
+        { ty_ocomp_fits(L, V, Pred) }
     ;   { O = oc(NP, Pred), How = ocomp },
         ty_role(L, o, NP),
         ty_ocomp_pred(L, NP, Pred),
-        { \+ ty_time_pred(Pred, L) }
+        { \+ ty_time_pred(Pred, L), ty_ocomp_fits(L, V, Pred) }
+    ).
+
+%% A VERB WHOSE COMPLEMENT IS AN ADJECTIVE ALONE (since 1.200.0), of the
+%% template's ty_verb_list(L, complement_adjective, Verbs): its complement
+%% is adjectives, none of them an adverb's, an adposition's or a particle's
+%% word too (`His constant moralizing drove me mad.'; `Someone had to drive
+%% me home last night.' keeps `home' an adverb and the night a time, and
+%% `Drive the ball far out into the field.' takes no `out' as one).
+ty_ocomp_fits(L, V, Pred) :-
+    (   ty_verb_list(L, complement_adjective, Vs), is_list(Vs), memberchk(V, Vs)
+    ->  nonvar(Pred), Pred = adj(As), is_list(As),
+        \+ ( member(A, As), atom(A),
+              ( ty_word_class(L, adverb, A) -> true
+              ; ty_word_class(L, adposition, A) -> true
+              ; ty_phrasal_particle(L, A) ) )
+    ;   true
     ).
 %% A VERB WITH TWO OBJECTS (since 1.117.0: `He gave the customer a
 %% demonstration.' is clause(give, past, pos, pron(3, sg, m),
@@ -10588,6 +10634,32 @@ ty_possessor(L, qp(Q, K), h, _) -->
     ->  { once(ty_quantifier_pronoun(L, Q, K, [W0])), ty_link_form(L, n, h, W0, W) }, [W]
     ;   [W], { '$ty_qp_link'(W, L, Q, K) }
     ).
+%% A QUANTIFIER PRONOUN AFTER `of' (since 1.200.0), where nothing links to
+%% its last word: `The end of everything.' of(qp(every, thing), np(end,
+%% sg, def, [])), `There is no evidence of anything.'. Reading, only where
+%% the text holds a quantifier pronoun's first word, the flag asked first
+%% ('$ty_qp'): through ty_qp_here//0, after `Next == none', each possessor
+%% of a line with none cost 8 inferences, and a line near the measure's 4
+%% million 364 (`The setting sun showed the outlined figure of a man
+%% standing on the hill.'). Writing, a clause of its own.
+ty_possessor(L, qp(Q, K), Next, _, S0, S) :-
+    nb_current('$ty_qp', f(yes)),
+    nonvar(S0),
+    Next == none,
+    ty_qp_words(L, qp(Q, K), _, S0, S),
+    ty_qp_of_word(Q).
+ty_possessor(L, qp(Q, K), Next, _, S0, S) :-
+    var(S0),
+    Next == none,
+    ty_qp_words(L, qp(Q, K), _, S0, S),
+    ty_qp_of_word(Q).
+%% Only the pronouns of `some', `every', `no' and `any': `of these' stays
+%% the determiner of a noun phrase (`The interplay of these conjoined yet
+%% opposed factors.').
+ty_qp_of_word(some).
+ty_qp_of_word(every).
+ty_qp_of_word(no).
+ty_qp_of_word(any).
 %% A name with adjectives before it (since 1.148.0, in its chance) where
 %% nothing links to its last word (`the fens of eastern England').
 %% Its shape in the head, so a writer's other possessor fails there (the
@@ -11048,8 +11120,9 @@ ty_exist_clause(L, exist(T, P, NP0)) -->
       ( nonvar(NP0) -> ty_exist_number(NP0, N) ; true ),
       ty_copula_polarity(L, P, CP) },
     ty_tokens(Ws),
+    ty_exist_pre(L, NP0, NPb),
     ty_copula_words(L, np, T, N, CP),
-    ty_exist_adv(L, NP0, NP),
+    ty_exist_adv(L, NPb, NP),
     { ty_role_case(L, s), b_setval('$ty_phrase', yes), ty_exist_time_slot(NP, NP1, Tm) },
     ty_np_phrase(L, NP1, _),
     { b_setval('$ty_phrase', no) },
@@ -11070,6 +11143,13 @@ ty_exist_time_slot(NP, NP, none).
 ty_exist_time(_, none) --> [].
 ty_exist_time(L, time(X)) --> ty_adjunct_item(L, time(X)).
 
+%% Reading, an adverb may stand before the copula's words too (since
+%% 1.200.0: `There never was such a time.', the IR of `There was never
+%% such a time.', which the writer writes).
+ty_exist_pre(_, NP, NP) --> [].
+ty_exist_pre(L, adv(M, NP), NP, S0, S) :-
+    nonvar(S0), S0 = [W|S], atom(W), once(ty_adverb(L, M, W)).
+
 ty_exist_adv(_, NP, NP) --> { var(NP) -> true ; NP \= adv(_, _) }.
 ty_exist_adv(L, adv(M, NP), NP) --> [W], { atom(W) -> once(ty_adverb(L, M, W)) ; once(ty_adverb(L, M, W)) }.
 
@@ -11089,6 +11169,8 @@ ty_exist_number(and(Xs), N) :-
     ;   N = pl
     ).
 ty_exist_number(qp(_, _), sg).
+%% `Such' before the noun phrase (since 1.200.0: `There was such a time.').
+ty_exist_number(such(NP), N) :- ty_exist_number(NP, N).
 ty_exist_number(adv(_, NP), N) :- ty_exist_number(NP, N).
 %% `More than' before the noun phrase (since 1.168.0: `There are more than
 %% ten lawyers.', `There is more than a sufficiency of lawyers in this

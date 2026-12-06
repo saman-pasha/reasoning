@@ -50,6 +50,7 @@ holds its first 2 000 to a floor.
 | 1.197.0 | 14 176 | 88.6 % | 14 125 (11 512) | 14 063 (87.9 %) |
 | 1.198.0 | 14 180 | 88.6 % | 14 129 (11 514) | 14 066 (87.9 %) |
 | 1.199.0 | 14 180 | 88.6 % | 14 129 (11 514) | 14 067 (87.9 %) |
+| 1.200.0 | 14 193 | 88.7 % | 14 142 (11 526) | 14 080 (88.0 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -426,16 +427,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1071,6 +1072,123 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.200.0: a participle of a verb only WordNet has, a quantifier pronoun
+after `of', an adverb before an existence's copula, `drive' with an
+adjective complement, `do' with an adverb in -ly, and 7 lines of the first
+set answered in the session** (the owner, 2026-12-06: "Next").
+
+1. A PARTICIPLE OF A VERB NO ROW HAS (ty_wn_participle/2, asked by
+   typology_part_adjective/2 in the participle adjective's chance): a word
+   in -ing or -ed whose verb is of the template's command list, WordNet's
+   verbs that the import gave no row (the rare verb sense of a known word:
+   `dizzy', `embargo', `patter'), its base the word less -ing or -ed, less
+   -d, with an e, with its last letter doubled or y for -ied: `A dizzying
+   pace.' phrase(np(pace, sg, indef, [dizzying])), `Gently pattering
+   rain.', `Embargoed publications.', `Retrograding planets.', and on the
+   first set `Flighting wild geese.', `Stuccoed ceilings.', `Hypertrophied
+   myocardial fibers.'. Through 1.199.0 the chance asked the verb tables
+   alone, which hold no verb sense of a word another class has.
+2. A QUANTIFIER PRONOUN AFTER `of' where nothing links to its last word,
+   of `some', `every', `no' and `any' alone (ty_qp_of_word/1: `of these'
+   stays a determiner, `The interplay of these conjoined yet opposed
+   factors.'): `He wanted to feel a part of something bigger than
+   himself.', `The end of everything.' phrase(of(qp(every, thing), np(end,
+   sg, def, []))), written `Everything's end.'. Reading, the text's flag of
+   a quantifier pronoun is asked first ('$ty_qp'), in a clause of its own;
+   the writer has a clause of its own.
+3. AN ADVERB BEFORE AN EXISTENCE'S COPULA (ty_exist_pre//3): `There never
+   was such a time.' exist(past, pos, adv(never, such(np(time, sg, indef,
+   [])))), the IR of `There was never such a time.', which the writer
+   writes.
+4. `DRIVE' WITH AN OBJECT COMPLEMENT, an adjective alone and none an
+   adverb's, an adposition's or a particle's word too: the template's rows
+   ty_verb_list(english, complement, ...) and ty_verb_list(english,
+   complement_adjective, [drive]) (ty_ocomp_fits/3): `His constant
+   moralizing drove me mad.' clause(drive, past, pos, ..., oc(pron(1, sg,
+   _), adj([mad]))), `They drove him crazy.'. `Someone had to drive me home
+   last night' keeps `home' an adverb and the night a time, where the first
+   cut read `home last night' as the complement. In `Drive the ball far out
+   into the field.', after the readings a reader of meaning refused, the
+   recount reads `out into the field' as the complement, an adjective with
+   an adposition phrase, over `the ball far' as a compound of the WordNet
+   noun `far': the test keeps an adposition's word out of an adjective
+   alone, not out of an adjective phrase. That answer of this release is
+   wrong, and 1.201.0 takes it back.
+5. `DO' WITH AN ADVERB IN -ly of an adjective's word (ty_do_manner_ly/2,
+   beside the template's do_manner row): `He did splendidly in the exam.'
+   clause(do, past, pos, pron(3, sg, m), none, [adv(splendidly), pp(in,
+   np(exam, sg, def, []))]).
+6. 7 LINES OF THE FIRST SET ANSWERED IN THE SESSION, their IRs written: `A
+   favorable balance of payments exists when more payments are coming in
+   than going out.', `It may peradventure be thought that there never was
+   such a time.' (someone may think it), `A rectangular figure twice as
+   long as it is wide.' (a figure that is twice as long), `The association
+   should get rid of its elderly members--not by euthanasia, of course, but
+   by Coventry.' (two clauses, the second denied), `He had a drop too much
+   to drink.', `A tougher and more redoubtable adversary than the
+   heel-clicking, jackbooted fanatic.' (two adjective rows), and the
+   rewrite `He remained impassive, showing neither interest nor concern for
+   our plight.'; each with a Cocolog; no reader of meaning has checked
+   them. Live mode's checks refused 6 more: an IR that leaves out a word of
+   one in five (`It was more than dubitable whether ...' without `more
+   than', `He did with the book still unended.' as `died', `To be sure, he
+   is no Einstein.' without `sure'), one a reader of meaning refused before
+   (`So many head of cattle.', `The answer was at first unapparent.'), and
+   adverbs of two words no row may give (`Told me straight out.', `She quit
+   her job cold turkey.').
+
+Tried and not kept: `keep' as a linking verb (`Keep cool.') read `Keep
+food for a week in the pantry.' with `food' as an adjective, `kept time'
+and `kept fighting' as complements: 1 new line and 4 better readings
+against 5 wrong ones.
+
+COST: three of the six benches read more: English 17 310 678 inferences
+(1.199.0: 17 304 150, +0.04 %), German 27 937 328 (27 933 216, +0.01 %),
+Persian 18 900 690 (18 889 746, +0.06 %); Spanish 29 153 066, Italian
+17 197 010 and French 14 785 914 read the same. The quantifier pronoun's
+rule, asked at every possessor through ty_qp_here//0, first cost `The
+setting sun showed the outlined figure of a man standing on the hill.'
+364 inferences, past the measure's 4 million, which lost it on the second
+set; the flag asked first costs it 52 (CLAUDE.md). A participle of a
+WordNet verb is asked in the participle adjective's chance alone, where
+nothing else reads. test/typology.pl's pronouns_and_participles is the
+check, and its `a verb's form no row has' check wants `Stuccoed ceilings.'
+a phrase now (through 1.199.0 it held the line read as nothing, no clause
+of no subject).
+
+Counts. The grammar alone: the first set 7 290 into the IR and 7 227 into
+Cocolog (1.199.0: 7 287 and 7 224), the second 14 193 and 14 080 (14 180
+and 14 067). Line by line: on the first set 3 new IRs, all with Cocolog
+(the participles of item 1), 0 lost, 0 read otherwise; on the second set
+13 new IRs, all with Cocolog, 0 lost, 1 read otherwise (`The organization
+was driven underground.' oc(adj([underground])), where it was an adverb).
+1 of the 13 is a wrong reading: `During the war they turned the bowling
+alleys into rifle ranges.' reads `bowling' as a participle, rightly, and
+then `rifle ranges' as a noun and a verb after a relative clause of no
+marker. The answers recounted (tools/logic/live.pl recount): 4 changed: three lines this release's grammar reads (`His constant moralizing drove me mad.', `He did splendidly in the exam.', `He wanted to feel a part of something bigger than himself.', said back with `him'), and `Drive the ball far out into the field.', the wrong reading of item 4;
+with the 7 of the session, of the 2 883 lines 2 112 have an IR
+(1.199.0: 2 101) and 1 934 a Cocolog (1 923); 771 have none; 435
+rows are kept. With the answers, **the first set 7 943 of 8 000 into
+the IR (99.3 %) and 7 866 into Cocolog (98.3 %)**
+(1.199.0: 7 936 and 7 859), the second 15 286 and 15 185 (15 282
+and 15 181); together 23 229 of the 24 000 (96.8 %) and 23 051
+(96.0 %).
+
+Not done: 57 lines of the first set with no IR, 714 of the
+second; a noun phrase of time with no adposition after a verb of no object
+(`He waited a long time.'); `all' after a copula (`The helpings were all
+small.'); a noun's plural in -ae, which the noun tables give as regular
+(`vertebrae', `larvae': WordNet's noun.exc has 232 such plurals); a
+coordination item with an adposition phrase after its noun (`obedience to
+sacred law'); `if' before a question after a verb that no row gives one
+(`I decided to see if I could find him.' is written with `whether', which
+live mode's check refuses as `if' left out); a noun with a clause of a
+question word and `how' with an adjective (`No idea how overweening he
+would be.'); lines the reader reads past the measure's 4 million
+inferences (`A microprocessor functions as the central processing unit of
+a microcomputer.' at 4.57 million); and the 1.199.0 list but its items
+this release reads.
 
 **1.199.0: a time phrase of `every' is no object, a capital noun of time,
 and bare noun phrases joined inside an item** (the owner, 2026-12-06:
@@ -2469,6 +2587,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.197.0 | 7 285 | 7 263 (6 218) | 7 222 (90.3 %) |
 | 1.198.0 | 7 287 | 7 265 (6 220) | 7 224 (90.3 %) |
 | 1.199.0 | 7 287 | 7 265 (6 220) | 7 224 (90.3 %) |
+| 1.200.0 | 7 290 | 7 268 (6 223) | 7 227 (90.3 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -2591,6 +2710,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.197.0 | 7 222 | 90.3 % | WordNet's verbs of three words (`He fell short of our expectations.` fall_short_of, `The duties of citizenship are lost sight of ...`), an equative with a clause or a grade (`He is every bit as mean as she is.`), a noun phrase of measure before an adjective and alone (`Five feet tall.`), a graded adjective before its infinitive (`Clearly indisposed to grant their request.`): 5 new IRs, 5 with Cocolog, 0 lost, 0 read otherwise; on the second set 11 new IRs, 11 with Cocolog, 0 lost, 1 read otherwise for the better |
 | 1.198.0 | 7 224 | 90.3 % | an ordinal before a number (`The first two chapters were dull.`), `every` before a number (`He came every two weeks.`), an infinitive as a subject (`To err is human.`), `do` with an adverb of manner (`She does well.`), `neither ... nor` between noun phrases (`She wanted neither favor nor despite.`), an adverb before an adjective with a clause after `it`: 2 new IRs, 2 with Cocolog, 0 lost, 0 read otherwise; on the second set 4 new IRs, 3 with Cocolog, 0 lost, 2 of them `every` with a number read as the verb's object |
 | 1.199.0 | 7 224 | 90.3 % | a time of `every`, `each` or `all` is no object (`She reads every day.`), a capital noun of time after a time's first word (`Our dog sheds every Spring.`), bare noun phrases joined inside an item (`The coastline of Chile and Argentina and Brazil forms two legs of a triangle.`): 0 new IRs, 0 lost, 1 read otherwise; on the second set 2 new IRs, both with Cocolog, 2 lost (both wrong readings) and 4 read otherwise, times that were objects |
+| 1.200.0 | 7 227 | 90.3 % | a participle of a verb only WordNet has (`A dizzying pace.`), a quantifier pronoun after `of` (`The end of everything.`), an adverb before an existence's copula (`There never was such a time.`), `drive` with an adjective complement (`They drove him crazy.`), `do` with an adverb in -ly (`He did splendidly in the exam.`): 3 new IRs, all with Cocolog, 0 lost, 0 read otherwise; on the second set 13 new IRs, all with Cocolog (1 a wrong reading), 0 lost, 1 read otherwise |
 
 ## What "parked" means
 
