@@ -53,8 +53,8 @@
 %%                     definition(Word, Sense, Gloss), is_a(Word, Kind, Path),
 %%                     consistent, model(Reply)
 %%   false(Items)      disproved(Text), conflict(Text)
-%%   done(Items)       stored(Cocolog), queued(Kind, Text), reply(Text),
-%%                     fired(Expanded)
+%%   done(Items)       stored(Cocolog), alternative(Cocolog), queued(Kind,
+%%                     Text), reply(Text), fired(Expanded)
 %%   none(Why)         nothing found: not_known, no_entry, no_logic, ...
 %%   waiting(Text)     a condition that is not known to be true yet
 %%   error(E)          the tool raised E
@@ -71,7 +71,21 @@
 %%            individual that has the body's properties; an indefinite
 %%            one (`Can a calculator draw graphs?') for some individual. A
 %%            fact is_not(P) disproves P. A condition that waits (when/2)
-%%            is fired by the store that makes it true.
+%%            is fired by the store that makes it true. Since 1.221.0: a
+%%            fact also says what it holds inside an adjunct (`The dog
+%%            barked yesterday.': the dog barked), a perfect the past, a
+%%            reason given with because (both clauses), and one name what
+%%            the other says where same(X, Y) is kept; a statement's other
+%%            logic readings are kept apart (alternative(Cocolog)) and tried
+%%            where the first prove nothing; `where', `when', `how' and
+%%            `why' are answered by the adjunct of that kind that holds the
+%%            question's clause, written as a phrase (`in the house',
+%%            `yesterday', `because the dog is hungry').
+%%   number   (since 1.221.0) number words joined by plus, minus or times:
+%%            find_definition and find_explanation work one out (`What is
+%%            five minus two?'), check_consistency, verify and check_truth
+%%            check a statement of one (`Two plus two is four.'); a false
+%%            one is not kept by the knowledge base.
 %%   wordnet  WordNet 3.0's nouns (/usr/share/wordnet, or expand_set(
 %%            wordnet, Dir)): find_definition and find_explanation give the
 %%            glosses of a noun's senses; verify and check_truth of `X is a
@@ -110,6 +124,7 @@
 :- dynamic '$ex_wait'/3.        % N, Condition, Action
 :- dynamic '$ex_count'/1.
 :- dynamic '$ex_lastq'/1.       % the claim of the last yes/no question
+:- dynamic '$ex_alt'/3.         % Head, Body, Text: a statement's other readings
 
 %% ---- options ---------------------------------------------------------------
 
@@ -137,6 +152,7 @@ expand_reset :-
     retractall('$ex_agenda'(_, _, _)),
     retractall('$ex_wait'(_, _, _)),
     retractall('$ex_lastq'(_)),
+    retractall('$ex_alt'(_, _, _)),
     retractall('$ex_count'(_)).
 
 ex_next(N) :-
@@ -148,6 +164,8 @@ ex_next(N) :-
 %% ex_builtin(Name, Accepts, Run, Description), in the order they are called.
 ex_builtin(kb, ex_kb_takes, ex_kb_run,
            'a knowledge base of the session: keeps level 2''s clauses, proves claims and questions against them').
+ex_builtin(number, ex_nb_takes, ex_nb_run,
+           'numbers said in words: a sum, a difference or a product worked out, and a statement of one checked').
 ex_builtin(wordnet, ex_wn_takes, ex_wn_run,
            'WordNet''s nouns: the senses of a noun, and whether a thing is a kind of another').
 ex_builtin(agenda, ex_ag_takes, ex_ag_run,
@@ -197,6 +215,7 @@ ex_call(Run, A, O) :-
 
 %% ---- expanding ---------------------------------------------------------------
 
+% cocolint: X3 -- when/2 here is a mined action's term (a condition and its action), not SWI's when/2
 expand_action(when(C, A), expanded(when(C, A), Rs)) :- !,
     (   ex_holds(C)
     ->  expand_action(A, X), Rs = [expander-done([fired(X)])]
@@ -274,10 +293,10 @@ ex_kb_run(match_answer(P), O) :-
 %% A claim's clauses: level 2's first logic reading, as Cocolog text, each
 %% clause read back as a term.
 ex_clauses(C0, Cls) :-
-    ex_unref(C0, C),
+    ex_unref_each(C0, C),
     catch(once(logic_from_ir(C, U)), _, fail),
     U = utterance(assertion, Items),
-    ex_items_clauses(Items, Cls).
+    ex_items_clauses(Items, Cls), !.
 
 ex_items_clauses(Items, Cls) :-
     catch(cocolog_write(utterance(assertion, Items), Text), _, fail),
@@ -305,17 +324,45 @@ ex_strip([C|Cs], R) :- C =< 32, !, ex_strip(Cs, R).
 ex_strip(Cs, Cs).
 
 ex_store(C, O) :-
-    (   ex_clauses(C, Cls)
+    (   ex_nb_takes(check_consistency(C)), ex_nb_run(check_consistency(C), false(Is))
+    ->  O = false(Is)
+    ;   ex_clauses(C, Cls)
     ->  findall(S, ( member(T-Cl, Cls), ex_clause_parts(Cl, H, B), atom_concat(T, '.', T1),
-                         (   '$ex_kb'(N0, H0, B0, _), N0 \== hyp, (H0 :- B0) =@= (H :- B)
+                         (   '$ex_kb'(N0, H0, B0, _), N0 \== hyp, N0 \== alt, (H0 :- B0) =@= (H :- B)
                          ->  S = known(T1)
                          ;   ex_next(N), assertz('$ex_kb'(N, H, B, T1)), S = stored(T1)
                          ) ), Ss),
+        ex_store_alts(C, As),
         ex_fire_waits(Fs),
-        append(Ss, Fs, Done),
+        append([Ss, As, Fs], Done),
         O = done(Done)
     ;   O = none(no_logic)
     ).
+
+%% THE OTHER READINGS (since 1.221.0): a statement's logic readings after
+%% its first (four at most) are kept apart ('$ex_alt'/3: `A cat barks.' is
+%% the rule bark(A) :- cat(A) first, and cat(a(cat)), bark(a(cat)) after),
+%% and a claim the first readings do not prove is tried with them too
+%% (proved(Text, other(How))). They are not in expand_kb/1 nor saved.
+ex_store_alts(C0, As) :-
+    (   once(( ex_unref_each(C0, C), catch(once(findnsols(4, U, logic_from_ir(C, U), Us)), _, fail), Us = [_|_] )),
+        Us = [_|More]
+    ->  findall(alternative(T1),
+                ( member(utterance(assertion, Items), More),
+                  ex_items_clauses(Items, Cls), member(T-Cl, Cls),
+                  ex_clause_parts(Cl, H, B), atom_concat(T, '.', T1),
+                  \+ ( '$ex_kb'(N0, H0, B0, _), N0 \== hyp, (H0 :- B0) =@= (H :- B) ),
+                  \+ ( '$ex_alt'(H1, B1, _), (H1 :- B1) =@= (H :- B) ),
+                  assertz('$ex_alt'(H, B, T1)) ), As)
+    ;   As = []
+    ).
+
+%% A goal proved with the other readings beside the knowledge base.
+ex_with_alts(G) :-
+    once('$ex_alt'(_, _, _)),
+    setup_call_cleanup(forall('$ex_alt'(H, B, T), assertz('$ex_kb'(alt, H, B, T))),
+                       G,
+                       retractall('$ex_kb'(alt, _, _, _))).
 
 ex_clause_parts((H :- B), H, B) :- !.
 ex_clause_parts(H, H, true).
@@ -347,6 +394,74 @@ ex_prove(G, D) :-
     D > 0, D1 is D - 1,
     '$ex_kb'(_, G, B, _),
     ex_prove(B, D1).
+ex_prove(G, D) :-
+    D > 0, D1 is D - 1,
+    compound(G),
+    ex_entailed(G, D1).
+
+%% WHAT A FACT SAYS BESIDE ITSELF (since 1.221.0): a fact with an adjunct
+%% says the fact without it (`The dog barked yesterday.' past(yesterday(
+%% bark(the(dog)))) says past(bark(the(dog))): `Did the dog bark?'), a
+%% perfect or a pluperfect says the past (`The dog has barked.'), and one
+%% name of an individual stands for another the knowledge base says is the
+%% same (`John is the boy.' same(john, the(boy)): `John sees the dog.' says
+%% see(the(boy), the(dog))). Each is one step of the prover's depth.
+ex_entailed(G, _) :-
+    '$ex_kb'(_, F, true, _),
+    ex_unlayer(F, G).
+ex_entailed(G, _) :-
+    '$ex_kb'(_, F, true, _),
+    ex_layer(F, _, pp(because, R)),
+    ( G = R ; ex_unlayer(R, G) ).
+ex_entailed(G, D) :-
+    G =.. [past, C],
+    ( ex_prove(perfect(C), D) ; ex_prove(pluperfect(C), D) ).
+ex_entailed(G, D) :-
+    \+ G = same(_, _),
+    ex_same_variant(G, G2),
+    ex_prove(G2, D).
+
+ex_same(A, B) :- '$ex_kb'(_, same(X, Y), true, _), ( X == A -> B = Y ; Y == A -> B = X ).
+
+%% The goal with one of its constants put for another the knowledge base
+%% says is the same (`John sleeps in the garden.' is in(is_sleep(the(boy)),
+%% the(garden)) where same(john, the(boy))), each place the constant
+%% stands.
+ex_same_variant(G, G2) :-
+    ex_term_const(G, A), ex_same(A, B),
+    ex_replace(G, A, B, G2).
+
+ex_term_const(T, C) :- compound(T), ex_formula(T), !, arg(_, T, A), nonvar(A), ex_term_const(A, C).
+ex_term_const(T, T) :- ground(T).
+
+ex_replace(T, A, B, R) :-
+    (   T == A -> R = B
+    ;   compound(T) -> T =.. [F|As], maplist([X, Y]>>ex_replace(X, A, B, Y), As, Bs), R =.. [F|Bs]
+    ;   R = T
+    ).
+
+%% A fact less one or more of its adjuncts: a layer M(Inner) or M(Inner,
+%% Arg) whose Inner is a formula, not a constant, and whose M is no tense,
+%% modal or denial; inside a tense, the same tense.
+ex_unlayer(F, G) :-
+    compound(F), F =.. [M, Inner|Rest], ( Rest == [] ; Rest = [_] ),
+    ex_mod_name(M), ex_formula(Inner),
+    ( Inner = G ; ex_unlayer(Inner, G) ).
+ex_unlayer(F, G) :-
+    compound(F), F =.. [T, FI], ex_tense_name(T),
+    compound(G), G =.. [T, GI],
+    ex_unlayer(FI, GI).
+
+ex_mod_name(M) :-
+    atom(M), \+ ex_tense_name(M),
+    \+ memberchk(M, [is_not, same, not, and, or, if, can, could, may, might, must, should, would,
+                     will, shall, ought, need, dare, modal, prog, someone, new]).
+
+ex_tense_name(T) :- memberchk(T, [past, perfect, pluperfect, future, conditional, imperfect, future_perfect]).
+
+ex_formula(X) :-
+    compound(X), functor(X, N, A),
+    \+ memberchk(N/A, [the/1, a/1, pl/1, of/2, nn/2, plus/2, minus/2, new/1, '$VAR'/1]).
 
 ex_kind_goal(G) :-
     compound(G), functor(G, N, 1), arg(1, G, X),
@@ -366,24 +481,36 @@ ex_sub_const(T, C) :- compound(T), ( ( T = the(_) ; T = a(_) ) -> C = T ; arg(_,
 %% A pronoun the text linked to a noun (pron(3, sg, ref(calculator)): `It
 %% can draw graphs.' after `A calculator is a device.') is that noun,
 %% indefinite, for level 2 has no form for the link; the `it' of a verb of
-%% weather (`It rains.') is no thing's.
-ex_unref(X, X) :- var(X), !.
-ex_unref(X, Y) :-
+%% weather (`It rains.') is no thing's. Where level 2 has no form for the
+%% indefinite (`The dog barks because a dog is hungry.'), the claim is that
+%% noun DEFINITE (since 1.221.0: `because the dog is hungry'):
+%% ex_unref_each/2 gives the indefinite, then the definite where a pronoun
+%% was linked, and a claim's readings are those of both.
+ex_unref(X, Y) :- ex_unref_as(indef, X, Y).
+
+ex_unref_each(X, Y) :-
+    ex_unref_as(indef, X, Y0),
+    (   Y = Y0
+    ;   ex_unref_as(def, X, Y1), Y1 \== Y0, Y = Y1
+    ).
+
+ex_unref_as(_, X, X) :- var(X), !.
+ex_unref_as(D, X, Y) :-
     compound(X), X =.. [clause, V, T, P, S|R], atom(V), ex_weather(V),
     nonvar(S), S = pron(Pe, N, K), nonvar(K), K = ref(_), !,
-    ex_unref_list(R, R1), Y =.. [clause, V, T, P, pron(Pe, N, n)|R1].
-ex_unref(pron(_, N, K), np(M, N, indef, [])) :- nonvar(K), K = ref(M), atom(M), !.
-ex_unref(X, Y) :- compound(X), !, X =.. [F|As], ex_unref_list(As, Bs), Y =.. [F|Bs].
-ex_unref(X, X).
+    ex_unref_list(D, R, R1), Y =.. [clause, V, T, P, pron(Pe, N, n)|R1].
+ex_unref_as(D, pron(_, N, K), np(M, N, D, [])) :- nonvar(K), K = ref(M), atom(M), !.
+ex_unref_as(D, X, Y) :- compound(X), !, X =.. [F|As], ex_unref_list(D, As, Bs), Y =.. [F|Bs].
+ex_unref_as(_, X, X).
 
-ex_unref_list([], []).
-ex_unref_list([X|Xs], [Y|Ys]) :- ex_unref(X, Y), ex_unref_list(Xs, Ys).
+ex_unref_list(_, [], []).
+ex_unref_list(D, [X|Xs], [Y|Ys]) :- ex_unref_as(D, X, Y), ex_unref_list(D, Xs, Ys).
 
 ex_weather(V) :- memberchk(V, [rain, snow, hail, sleet, drizzle, thunder, pour, freeze, storm]).
 
 ex_readings(C0, Rs) :-
-    ex_unref(C0, C),
-    findall(R, ( catch(once(findnsols(4, U, logic_from_ir(C, U), Us)), _, Us = []),
+    findall(R, ( ex_unref_each(C0, C),
+                 catch(once(findnsols(4, U, logic_from_ir(C, U), Us)), _, Us = []),
                  member(utterance(assertion, Items), Us),
                  ex_reading(Items, R) ), Rs0),
     ex_dedup(Rs0, Rs).
@@ -394,7 +521,7 @@ ex_reading(Items, R) :-
     ->  member(_-(H :- B), Cls), R = rule(H, B)
     ;   findall(G, member(_-G, Cls), Gs0),
         ex_indef_vars(Gs0, Gs),
-        ex_conj(Gs, G), R = goal(G)
+        ex_list_conj(Gs, G), R = goal(G)
     ).
 
 ex_dedup([], []).
@@ -412,9 +539,9 @@ ex_indef(T, V, M0, M) :-
 ex_indef_list([], [], M, M).
 ex_indef_list([X|Xs], [Y|Ys], M0, M) :- ex_indef(X, Y, M0, M1), ex_indef_list(Xs, Ys, M1, M).
 
-ex_conj([], true).
-ex_conj([G], G) :- !.
-ex_conj([G|Gs], (G, C)) :- ex_conj(Gs, C).
+ex_list_conj([], true).
+ex_list_conj([G], G) :- !.
+ex_list_conj([G|Gs], (G, C)) :- ex_list_conj(Gs, C).
 
 %% A reading proved, and how: a goal as it is (the fact proved, its
 %% variables bound), a rule for a new individual, the body's facts kept
@@ -443,6 +570,8 @@ ex_verify(C, O) :-
     ->  ex_ir_text(C, T), O = found([proved(T, How)])
     ;   member(R, Rs), ex_reading_denied(R, G)
     ->  ex_ir_text(C, T), ex_goal_code(G, Code), O = false([disproved(T, fact(Code))])
+    ;   ex_with_alts(once(( member(R, Rs), ex_reading_proved(R, How) )))
+    ->  ex_ir_text(C, T), O = found([proved(T, other(How))])
     ;   O = none(not_known)
     ).
 
@@ -501,10 +630,114 @@ ex_conflict(rule(H, B), is_not(H)) :- ex_reading_proved(rule(is_not(H), B), _).
 %% in English. `how many' and `how much' count them.
 ex_find_answer(S, Q, O) :-
     (   S == quantity -> ex_count(Q, O)
+    ;   memberchk(S, [place, time, manner, reason]) -> ex_adjunct_answer(S, Q, O)
     ;   ex_question_goal(Q, G)
     ->  ex_answers(G, O)
     ;   O = none(no_logic)
     ).
+
+%% WHERE, WHEN, HOW AND WHY (since 1.221.0): level 2 has no query of them,
+%% so the question's clause without its question word is the core asked
+%% (`Where does the dog sleep?': is_sleep(the(dog))), and each known fact
+%% that holds it inside an adjunct of the kind asked answers: a place's
+%% adposition phrase (in, on, at, under, near, ...) whose noun is no time's,
+%% a time's (an adverb of time, an adposition phrase of a time's noun, or
+%% before, after, during, since, until), a manner's adverb, a reason
+%% (because). Each answer is the adjunct written in the session's
+%% language (`in the house'), else the fact said.
+ex_adjunct_answer(K, Q0, O) :-
+    ( Q0 = question(Q) -> true ; Q = Q0 ),
+    (   ex_core_ir(Q, C), ex_readings(C, Rs), member(goal(G), Rs)
+    ->  expand_get(answers, Max),
+        findall(answer(Code, T),
+                ( '$ex_kb'(N, F, true, FT), N \== hyp,
+                  copy_term(G, G0), ( G1 = G0 ; ex_same_variant(G0, G1) ),
+                  ex_layer(F, G1, Mod), ex_mod_kind(Mod, K),
+                  ex_mod_code(Mod, Code), ex_mod_text(Mod, FT, T) ), As0),
+        ex_dedup(As0, As1), ex_take(Max, As1, As),
+        ( As == [] -> O = none(not_known) ; O = found(As) )
+    ;   O = none(no_logic)
+    ).
+
+ex_core_ir(Q, C) :-
+    compound(Q), Q =.. [clause, V, T, P, S, Ob, Js],
+    exclude([J]>>( nonvar(J), J = wh(_) ), Js, Js1),
+    (   Js1 == [] -> C =.. [clause, V, T, P, S, Ob] ; C =.. [clause, V, T, P, S, Ob, Js1] ).
+
+%% Each adjunct layer of a fact whose inside holds the goal.
+ex_layer(F, G, Mod) :-
+    compound(F), F =.. [M, Inner|Rest], ( Rest == [] ; Rest = [_] ),
+    ex_mod_name(M), ex_formula(Inner),
+    ( Rest = [Arg] -> Mod0 = pp(M, Arg) ; Mod0 = adv(M) ),
+    (   ( Inner = G ; ex_unlayer(Inner, G) ), Mod = Mod0
+    ;   ex_layer(Inner, G, Mod)
+    ).
+ex_layer(F, G, Mod) :-
+    compound(F), F =.. [T, FI], ex_tense_name(T),
+    compound(G), G =.. [T, GI],
+    ex_layer(FI, GI, Mod).
+
+ex_mod_kind(pp(because, R), reason) :- !, ex_formula(R).
+ex_mod_kind(pp(P, A), time) :- memberchk(P, [before, after, during, since, until, till]), !, \+ ex_formula(A).
+ex_mod_kind(pp(P, A), K) :-
+    \+ ex_formula(A),
+    (   ex_time_const(A) -> memberchk(P, [at, on, in, by, from, to]), K = time
+    ;   memberchk(P, [in, on, at, under, near, behind, inside, outside, beside, above, below, over,
+                     into, onto, across, around, between, among, by, from, to, through, along, beyond]),
+        K = place
+    ).
+ex_mod_kind(adv(M), time) :- ex_time_adverb(M), !.
+ex_mod_kind(adv(M), place) :- memberchk(M, [here, there, home, abroad, outside, inside, upstairs, downstairs, everywhere, nowhere, somewhere, away, nearby]), !.
+ex_mod_kind(adv(_), manner).
+
+ex_time_adverb(M) :-
+    memberchk(M, [yesterday, today, tomorrow, now, then, later, soon, early, late, recently, already,
+                  tonight, once, afterwards, again, always, never, often, sometimes, daily, weekly,
+                  monthly, yearly, nightly, lately, earlier, still, yet, before, ago]).
+
+ex_time_const(A) :-
+    (   atom(A) -> N = A ; ex_const_noun(A, N) ),
+    memberchk(N, [noon, night, midnight, morning, evening, afternoon, dawn, dusk, day, week, month, year,
+                  hour, minute, moment, time, weekend, monday, tuesday, wednesday, thursday, friday,
+                  saturday, sunday, january, february, march, april, may, june, july, august,
+                  september, october, november, december, spring, summer, autumn, fall, winter,
+                  christmas, easter, today, tomorrow, yesterday, century, decade, season]).
+
+ex_mod_code(pp(P, A), Code) :- format(atom(Code), '~q', [P-A]).
+ex_mod_code(adv(M), M).
+
+ex_mod_text(pp(because, R), _, T) :- !,
+    ex_goal_code(R, C), ex_code_english(C, T0), ex_drop_stop(T0, T1), ex_lower_first(T1, T2),
+    atom_concat('because ', T2, T).
+ex_mod_text(adv(M), _, T) :-
+    expand_get(lang, L), once(ty_adverb(L, M, W)), !,
+    ( atom(W) -> T = W ; atomic_list_concat(W, ' ', T) ).
+ex_mod_text(pp(P, A), _, T) :-
+    expand_get(lang, L),
+    ex_const_np(A, NP),
+    catch(typology_write(L, phrase(pp(P, NP)), T0), _, fail), !,
+    ex_drop_stop(T0, T1), ex_lower_first(T1, T).
+ex_mod_text(_, FT, T) :- ex_code_english(FT, T).
+
+ex_lower_first(A, B) :-
+    (   sub_atom(A, 0, 1, _, C0), sub_atom(A, 1, _, 0, R) -> downcase_atom(C0, C), atom_concat(C, R, B) ; B = A ).
+
+%% A constant made a noun phrase again: the(T) definite, a(T) indefinite,
+%% pl(T) plural, an adjective's layer an adjective (the(nearest(dollar))),
+%% an atom a mass noun, or a name where no noun has it.
+ex_const_np(the(X), np(N, Nb, def, Ms)) :- !, ex_noun_mods(X, N, Nb, Ms).
+ex_const_np(a(X), np(N, Nb, D, Ms)) :- !, ex_noun_mods(X, N, Nb, Ms), ( Nb == pl -> D = indef ; D = indef ).
+ex_const_np(X, NP) :-
+    atom(X),
+    (   expand_get(lang, L), catch(typology_write(L, phrase(np(X, sg, mass, [])), _), _, fail)
+    ->  NP = np(X, sg, mass, [])
+    ;   sub_atom(X, 0, 1, _, C0), upcase_atom(C0, C), sub_atom(X, 1, _, 0, R), atom_concat(C, R, Nm),
+        NP = name(Nm)
+    ).
+
+ex_noun_mods(X, X, sg, []) :- atom(X), !.
+ex_noun_mods(pl(X), N, pl, Ms) :- !, ex_noun_mods(X, N, _, Ms).
+ex_noun_mods(X, N, Nb, [A|Ms]) :- compound(X), X =.. [A, Y], atom(A), ex_noun_mods(Y, N, Nb, Ms).
 
 ex_question_goal(Q0, G) :-
     ex_unref(Q0, Q),
@@ -524,7 +757,8 @@ ex_query_text(Q, O) :-
 
 ex_answers(G, O) :-
     expand_get(answers, Max),
-    findall(G, ex_prove(G), Gs0),
+    findall(G, ex_prove(G), Gs00),
+    (   Gs00 == [], ex_with_alts(findall(G, ex_prove(G), Gs01)) -> Gs0 = Gs01 ; Gs0 = Gs00 ),
     ex_dedup(Gs0, Gs1),
     ex_take(Max, Gs1, Gs),
     (   Gs == []
@@ -586,6 +820,82 @@ ex_code_english(Code, T) :-
     expand_get(lang, L),
     (   catch(logic_translate(cocolog, L, Code, T0), _, fail) -> T = T0 ; T = Code ).
 
+
+%% ---- numbers -----------------------------------------------------------------
+
+%% THE NUMBER TOOL (since 1.221.0): a noun phrase of number words joined by
+%% plus, minus or times (`five minus two': np_pp(np(five, ...), pp(minus,
+%% np(two, ...)))) is worked out: `What is five minus two?' answers `Five
+%% minus two is three.', and `Two plus two is four.' agrees with it where
+%% `Two plus two is five.' does not. The words are English's, from zero to
+%% ninety-nine; a number past them is written in digits.
+ex_nb_takes(A) :-
+    (   A = find_definition(NP) ; A = find_explanation(NP) ), !,
+    ex_nb_expr(NP).
+ex_nb_takes(A) :-
+    A =.. [F, C], memberchk(F, [check_consistency, verify, check_truth]),
+    ex_nb_claim(C, _, _, _, _), !.
+
+ex_nb_expr(np_pp(_, pp(Op, _))) :- memberchk(Op, [plus, minus, times]).
+
+ex_nb_claim(C0, Pol, X, VX, VY) :-
+    ex_unref(C0, C),
+    C = copula(present, Pol, X, Y),
+    ( ex_nb_expr(X) ; ex_nb_expr(Y) ), !,
+    ex_nb_value(X, VX), ex_nb_value(Y, VY).
+
+ex_nb_run(A, O) :-
+    (   A = find_definition(NP) ; A = find_explanation(NP) ), !,
+    (   ex_nb_value(NP, V)
+    ->  ex_nb_np(V, VNP), expand_get(lang, L),
+        (   catch(typology_write(L, copula(present, pos, NP, VNP), T0), _, fail) -> T = T0 ; ex_nb_text(V, T) ),
+        O = found([answer(V, T)])
+    ;   O = none(not_a_number)
+    ).
+ex_nb_run(A, O) :-
+    A =.. [_, C],
+    ex_nb_claim(C, Pol, _, VX, VY), ex_ir_text(C, T),
+    format(atom(E), '~w = ~w', [VX, VY]),
+    (   ( VX =:= VY -> Pol == pos ; Pol == neg )
+    ->  O = found([proved(T, number(E))])
+    ;   format(atom(E1), '~w, not ~w', [VX, VY]),
+        O = false([disproved(T, number(E1))])
+    ).
+
+ex_nb_value(np(W, sg, _, []), V) :- !, ex_nb_word(W, V).
+ex_nb_value(np_pp(X, pp(Op, Y)), V) :-
+    ex_nb_value(X, VX), ex_nb_value(Y, VY),
+    (   Op == plus -> V is VX + VY
+    ;   Op == minus -> V is VX - VY
+    ;   Op == times -> V is VX * VY
+    ).
+
+ex_nb_word(W, V) :- ex_nb_unit(W, V), !.
+ex_nb_word(W, V) :-
+    atom(W), ( sub_atom(W, B, 1, A, '-') ; sub_atom(W, B, 1, A, '_') ), !,
+    sub_atom(W, 0, B, _, T), sub_atom(W, _, A, 0, U),
+    ex_nb_unit(T, VT), VT >= 20, VT mod 10 =:= 0, ex_nb_unit(U, VU), VU >= 1, VU =< 9,
+    V is VT + VU.
+
+ex_nb_unit(zero, 0). ex_nb_unit(one, 1). ex_nb_unit(two, 2). ex_nb_unit(three, 3).
+ex_nb_unit(four, 4). ex_nb_unit(five, 5). ex_nb_unit(six, 6). ex_nb_unit(seven, 7).
+ex_nb_unit(eight, 8). ex_nb_unit(nine, 9). ex_nb_unit(ten, 10). ex_nb_unit(eleven, 11).
+ex_nb_unit(twelve, 12). ex_nb_unit(thirteen, 13). ex_nb_unit(fourteen, 14).
+ex_nb_unit(fifteen, 15). ex_nb_unit(sixteen, 16). ex_nb_unit(seventeen, 17).
+ex_nb_unit(eighteen, 18). ex_nb_unit(nineteen, 19). ex_nb_unit(twenty, 20).
+ex_nb_unit(thirty, 30). ex_nb_unit(forty, 40). ex_nb_unit(fifty, 50). ex_nb_unit(sixty, 60).
+ex_nb_unit(seventy, 70). ex_nb_unit(eighty, 80). ex_nb_unit(ninety, 90).
+
+%% A number's words: one of the table, a ten and a unit joined by a hyphen,
+%% `minus' before a number under zero, digits past ninety-nine.
+ex_nb_text(V, T) :- V < 0, !, V1 is -V, ex_nb_text(V1, T1), atom_concat('minus ', T1, T).
+ex_nb_text(V, T) :- ex_nb_unit(T, V), !.
+ex_nb_text(V, T) :-
+    V < 100, !, VT is V - V mod 10, VU is V mod 10,
+    ex_nb_unit(TT, VT), ex_nb_unit(TU, VU), atomic_list_concat([TT, '-', TU], T).
+ex_nb_text(V, T) :- atom_number(T, V).
+
+ex_nb_np(V, np(W, sg, mass, [])) :- ex_nb_text(V, W).
 
 %% ---- WordNet -----------------------------------------------------------------
 
@@ -872,10 +1182,13 @@ ex_item_text(stored(T), X) :- format(atom(X), 'kept: ~w', [T]).
 ex_item_text(queued(K, T), X) :- format(atom(X), 'on the agenda (~w): ~w', [K, T]).
 ex_item_text(reply(T), X) :- format(atom(X), 'the reply: ~w', [T]).
 ex_item_text(known(T), X) :- format(atom(X), 'known already: ~w', [T]).
+ex_item_text(alternative(T), X) :- format(atom(X), 'kept apart, another reading: ~w', [T]).
 ex_item_text(I, X) :- format(atom(X), '~q', [I]).
 
 ex_how_text(fact(C), T) :- format(atom(T), 'shown by ~w', [C]).
 ex_how_text(rule(C), T) :- format(atom(T), 'shown for any individual of ~w', [C]).
+ex_how_text(other(H), T) :- ex_how_text(H, T0), format(atom(T), '~w, in another reading of a statement', [T0]).
+ex_how_text(number(E), T) :- format(atom(T), 'worked out: ~w', [E]).
 
 ex_why(not_known, 'nothing known proves it or its denial').
 ex_why(no_logic, 'level 2 has no logic form for it').

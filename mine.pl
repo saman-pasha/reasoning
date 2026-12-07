@@ -399,14 +399,16 @@ mn_one(phrase(X), R) :- !,
     ;   mn_result(phrase, mention, [note_topic(X)], [], R)
     ).
 
-%% A clause and a subordinate clause.
+%% A clause and a subordinate clause. A reason keeps the whole statement
+%% (since 1.221.0: store_fact(sub(because, Main, C)), so the expander's
+%% knowledge base knows why).
 mn_one(sub(K, Main, C), R) :- !,
     mine_ir(Main, R0),
     (   R0 = mined(Form, tell, Act0, _, Ns0)
     ->  (   K == if
         ->  mn_result(Form, rule, [store_rule(sub(K, Main, C)), check_consistency(sub(K, Main, C))], Ns0, R)
         ;   K == because
-        ->  mn_result(Form, reason, [store_fact(Main), verify(C)], Ns0, R)
+        ->  mn_result(Form, reason, [store_fact(sub(K, Main, C)), verify(C)], Ns0, R)
         ;   mn_result(Form, Act0, [store_fact(sub(K, Main, C)), check_consistency(sub(K, Main, C))],
                       [sub(K)|Ns0], R)
         )

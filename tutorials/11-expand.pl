@@ -15,7 +15,10 @@
 %% their results: a knowledge base that keeps level 2's clauses and proves
 %% claims against them, WordNet's nouns, an agenda of what is asked to be
 %% done, a model (when a program turns it on), and any tool a program
-%% registers.
+%% registers. Since 1.221.0 a fact also says what it holds inside (`The
+%% dog barked yesterday.' says that the dog barked), `where', `when', `how'
+%% and `why' are answered from the adjuncts kept, and a number tool works
+%% out sums said in words.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -28,6 +31,8 @@ main :-
     wordnet,
     own_tool,
     said,
+    beside_itself,
+    numbers,
     format("~ndone~n", []).
 
 %% The outcomes of one action of a text's last sentence, by tool.
@@ -43,7 +48,9 @@ outcomes(Text, I, Rs) :-
 keep_and_prove :-
     expand_reset,
     outcomes('A calculator is a device.', 1, R1),
-    must('the definition kept as a rule', R1, [kb-done([stored('device(A) :- calculator(A).')])]),
+    must('the definition kept as a rule, its other readings apart', R1,
+         [kb-done([stored('device(A) :- calculator(A).'), alternative('calculator(a(calculator)).'),
+                   alternative('device(a(calculator)).')])]),
     outcomes('Is a calculator a device?', 1, R2),
     (   memberchk(kb-found([proved(T2, rule(_))]), R2) -> true ; T2 = R2 ),
     must('proved for any calculator', T2, 'A calculator is a device.'),
@@ -94,7 +101,7 @@ own_tool :-
     outcomes('When does the train leave?', 1, R),
     expand_unregister(timetable),
     must('the knowledge base and the timetable both asked', R,
-         [kb-none(no_logic), timetable-found([answer(noon, 'It leaves at noon.')])]).
+         [kb-none(not_known), timetable-found([answer(noon, 'It leaves at noon.')])]).
 
 timetable(find_answer(time, _), found([answer(noon, 'It leaves at noon.')])).
 
@@ -107,6 +114,36 @@ said :-
     expand_say(Out, T),
     must('said', T,
          'Hello.\n  greet: It greets.\n  1. Answer politely (greeting).\n     agenda: the reply: Hello.\nI want a coffee.\n  ask_for: It asks for a thing.\n  1. Give the speaker a coffee.\n     agenda: on the agenda (provide): a coffee\n  2. Check the availability of a coffee.\n     kb: nothing known proves it or its denial').
+
+
+%% 7. WHAT A FACT SAYS BESIDE ITSELF (since 1.221.0). A fact with an adjunct
+%% says the fact without it, a perfect says the past, and one name stands
+%% for another the knowledge base says is the same. A question of where,
+%% when, how or why is answered by the adjunct of that kind, written as a
+%% phrase.
+beside_itself :-
+    expand_reset,
+    outcomes('The dog barked yesterday. Did the dog bark?', 1, R1),
+    (   memberchk(kb-found([proved(T1, _)]), R1) -> true ; T1 = R1 ),
+    must('the fact without its adverb', T1, 'The dog barked.'),
+    outcomes('When did the dog bark?', 1, R2),
+    must('when', R2, [kb-found([answer('yesterday', yesterday)])]),
+    expand_reset,
+    outcomes('John is the boy. The boy sleeps in the garden. Where does John sleep?', 1, R3),
+    (   R3 = [kb-found([answer(_, A3)])] -> true ; A3 = R3 ),
+    must('where, John being the boy', A3, 'in the garden').
+
+%% 8. NUMBERS (since 1.221.0). The number tool works out a sum, a
+%% difference or a product of number words, and a statement of a false sum
+%% is not kept.
+numbers :-
+    expand_reset,
+    outcomes('What is five minus two?', 1, R1),
+    (   memberchk(number-found([answer(_, T1)]), R1) -> true ; T1 = R1 ),
+    must('worked out', T1, 'Five minus two is three.'),
+    outcomes('Two plus two is five.', 1, R2),
+    (   R2 = [kb-false([disproved(_, number(E2))])] -> true ; E2 = R2 ),
+    must('a false sum, refused', E2, '4, not 5').
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

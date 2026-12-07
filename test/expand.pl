@@ -8,17 +8,23 @@
 %% agenda and the replies, an answer to the question before it, WordNet
 %% (skipped where its files are not there), the model tool through a stub
 %% (no call is made), a program's own tool, a result said to the letter,
-%% the knowledge base kept in a file, and a Spanish text.
+%% the knowledge base kept in a file, and a Spanish text. Since 1.221.0:
+%% what a fact says beside itself, the other readings kept apart, where,
+%% when, how and why answered, and the number tool; library(reasoning/
+%% explain) is loaded beside, as one namespace holds both (1.219.0's
+%% ex_conj/2 was explain.pl's name too).
 
 :- use_module('test/prelude.pl').
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
 :- use_module(library(reasoning/reason)).
+:- use_module(library(reasoning/explain)).
 
 main :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']), unsetenv(V)),
     typology_load(english),
-    forall(member(S, [tools, kb, conditions, agenda, answers, wordnet, model, program, said, files, languages]),
+    forall(member(S, [tools, kb, entailed, adjuncts, others, numbers, conditions, agenda, answers, wordnet,
+                      model, program, said, files, languages]),
            ( expand_reset, once(S) )),
     checks_done.
 
@@ -31,9 +37,9 @@ last_outcomes(Text, I, Rs) :-
 tools :-
     section('the tools'),
     expand_tools(T1), pairs_keys(T1, N1),
-    check('the built-in tools, the model off', N1, [kb, wordnet, agenda]),
+    check('the built-in tools, the model off', N1, [kb, number, wordnet, agenda]),
     expand_set(model, on), expand_tools(T2), pairs_keys(T2, N2), expand_set(model, off),
-    check('the model on', N2, [kb, wordnet, agenda, model]),
+    check('the model on', N2, [kb, number, wordnet, agenda, model]),
     catch(expand_set(colour, red), E, true),
     ( nonvar(E), E = error(domain_error(expand_option, colour), _) -> R3 = refused ; R3 = E ),
     check('an option no tool has', R3, refused).
@@ -65,6 +71,79 @@ kb :-
           ['device(A) :- calculator(A).', 'see(the(dog), the(cat)).', 'is_not(bark(the(dog))).',
            'bark(the(dog)).', 'bark(A) :- cat(A).', 'calculator(a(calculator)).', 'graph(a(pl(graph))).',
            'can(draw(a(calculator), a(pl(graph)))).']).
+
+%% A fact says the fact less its adjuncts, a perfect the past, one name what
+%% another the knowledge base says is the same says, and a reason given
+%% with because holds (since 1.221.0).
+entailed :-
+    section('what a fact says beside itself'),
+    forall(member(N-T-Want,
+                  [1-'The dog barked yesterday. Did the dog bark?'-past,
+                   2-'The cat sleeps on the mat. Does the cat sleep?'-adjunct,
+                   3-'The cat has slept. Did the cat sleep?'-perfect,
+                   4-'John is the boy. John sees the cat. Does the boy see the cat?'-same,
+                   5-'John is the boy. The boy sleeps in the garden. Does John sleep in the garden?'-same_deep,
+                   6-'The dog barks because it is hungry. Is the dog hungry?'-reason,
+                   7-'The dog barks because it is hungry. Does the dog bark?'-reason_main]),
+           ( expand_reset, last_outcomes(T, 1, Rs),
+             ( memberchk(kb-found([proved(_, _)]), Rs) -> V = Want ; V = Rs ),
+             format(atom(L), 'proved: ~w (~w)', [T, N]), check(L, V, Want) )),
+    expand_reset,
+    last_outcomes('The dog barked yesterday. Did the cat bark?', 1, Rs8),
+    check('a fact of another thing proves nothing', Rs8, [kb-none(not_known)]).
+
+%% Where, when, how and why: the adjunct of the kind asked that holds the
+%% question's clause, written as a phrase (since 1.221.0).
+adjuncts :-
+    section('where, when, how and why'),
+    forall(member(T-Want,
+                  ['The dog sleeps in the house. Where does the dog sleep?'-'in the house',
+                   'The dog barked yesterday. When did the dog bark?'-yesterday,
+                   'The cat sleeps on the mat at night. When does the cat sleep?'-'at night',
+                   'The cat sleeps on the mat at night. Where does the cat sleep?'-'on the mat',
+                   'The dog runs quickly. How does the dog run?'-quickly,
+                   'The dog barks because it is hungry. Why does the dog bark?'-'because the dog is hungry',
+                   'John is the boy. The boy sleeps in the garden. Where does John sleep?'-'in the garden']),
+           ( expand_reset, last_outcomes(T, 1, Rs),
+             ( Rs = [kb-found([answer(_, A)])] -> true ; A = Rs ),
+             check(T, A, Want) )),
+    expand_reset,
+    last_outcomes('The dog runs quickly. Where does the dog run?', 1, Rs1),
+    check('no adjunct of the kind asked', Rs1, [kb-none(not_known)]).
+
+%% A statement's other readings, kept apart and tried where the first prove
+%% nothing (since 1.221.0).
+others :-
+    section('the other readings'),
+    last_outcomes('A cat purrs.', 1, Rs1),
+    check('the rule kept, the individual''s facts apart', Rs1,
+          [kb-done([stored('purr(A) :- cat(A).'), alternative('cat(a(cat)).'), alternative('purr(a(cat)).')])]),
+    expand_kb(K1),
+    check('the other readings are not the knowledge base', K1, ['purr(A) :- cat(A).']),
+    last_outcomes('What purrs?', 1, Rs2),
+    ( Rs2 = [kb-found([answer(C2, _)])] -> true ; C2 = Rs2 ),
+    check('a question word answered by another reading', C2, 'purr(a(cat)).'),
+    expand_reset,
+    last_outcomes('What purrs?', 1, Rs3),
+    check('the reset takes them', Rs3, [kb-none(not_known)]).
+
+%% The number tool (since 1.221.0).
+numbers :-
+    section('the number tool'),
+    last_outcomes('What is five minus two?', 1, Rs1),
+    ( memberchk(number-X1, Rs1) -> true ; X1 = Rs1 ),
+    check('a difference worked out', X1, found([answer(3, 'Five minus two is three.')])),
+    last_outcomes('What is two plus three?', 1, Rs2),
+    ( memberchk(number-found([answer(V2, _)]), Rs2) -> true ; V2 = Rs2 ),
+    check('a sum worked out', V2, 5),
+    last_outcomes('Two plus two is four.', 2, Rs3),
+    ( memberchk(number-found([proved(_, number(E3))]), Rs3) -> true ; E3 = Rs3 ),
+    check('a sum that agrees', E3, '4 = 4'),
+    last_outcomes('Two plus two is five.', 1, Rs4),
+    ( Rs4 = [kb-false([disproved(_, number(E4))])] -> true ; E4 = Rs4 ),
+    check('a false sum is not kept', E4, '4, not 5'),
+    expand_kb(K5),
+    check('the knowledge base keeps the true one alone', K5, ['four(plus(two, two)).']).
 
 conditions :-
     section('a condition that waits'),
@@ -140,10 +219,10 @@ program :-
     section('a program''s own tool'),
     expand_register(clock, [find_answer/2], test_clock, 'the time of day'),
     expand_tools(T1), pairs_keys(T1, N1),
-    check('registered after the built-in tools', N1, [kb, wordnet, agenda, clock]),
+    check('registered after the built-in tools', N1, [kb, number, wordnet, agenda, clock]),
     last_outcomes('When does the train leave?', 1, R1),
     check('called beside the others, its results gathered', R1,
-          [kb-none(no_logic), clock-found([answer(noon, 'It leaves at noon.')])]),
+          [kb-none(not_known), clock-found([answer(noon, 'It leaves at noon.')])]),
     expand_register(broken, test_broken_takes, test_broken, 'a tool that raises'),
     last_outcomes('When does the train leave?', 1, R2),
     ( memberchk(broken-error(boom), R2) -> V2 = kept ; V2 = R2 ),

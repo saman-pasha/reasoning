@@ -44,7 +44,7 @@ that takes an action is in its results. expand_kb_save/1 and
 expand_kb_load/1 keep the knowledge base in a file, a clause a line
 (tools/mine/expand.pl's `kb=FILE`).
 
-**Not done** (1.219.0):
+**Not done** (1.219.0), items 1 and 2 done in 1.221.0:
 
 1. The knowledge base keeps a statement's FIRST logic reading only (`A
    cat barks.' is the rule bark(A) :- cat(A)), and nothing of a statement
@@ -62,6 +62,60 @@ expand_kb_load/1 keep the knowledge base in a file, a clause a line
 5. The model's reply is said as it came, not checked against the
    knowledge base or read back into the IR.
 6. The agenda is a list: nothing performs a command or provides a thing.
+
+**1.221.0: the 1.219.0 not-done list, items 1 and 2** (the owner: "when
+miner is done continue on expander"):
+
+- A statement's OTHER LOGIC READINGS are kept apart (`'$ex_alt'/3`,
+  alternative(Cocolog) in the store's result: `A cat purrs.' keeps the rule
+  purr(A) :- cat(A), and cat(a(cat)) and purr(a(cat)) apart); a claim or a
+  question word the first readings do not answer is tried with them too
+  (proved(Text, other(How)); `What purrs?' answers purr(a(cat))). They are
+  not in expand_kb/1 nor saved; expand_reset/0 takes them.
+- WHERE, WHEN, HOW AND WHY are answered (`ex_adjunct_answer/3`): the
+  question's clause without its question word is the core, and each kept
+  fact that holds it inside an adjunct of the kind asked answers, the
+  adjunct written as a phrase in the session's language: a place's
+  adposition phrase (`in the house'), a time's (an adverb of time, an
+  adposition phrase of a time's noun, before, after, ...: `yesterday', `at
+  night'), a manner's adverb (`quickly'), a reason (`because the dog is
+  hungry'). The miner's reason act keeps the whole statement now
+  (store_fact(sub(because, Main, C))), so the reason is in the knowledge
+  base: because(bark(the(dog)), hungry(the(dog))).
+- WHAT A FACT SAYS BESIDE ITSELF (`ex_entailed/2`, one step of the
+  prover's depth each): a fact less its adjuncts (`The dog barked
+  yesterday.' says the dog barked), a perfect or a pluperfect the past
+  (`The cat has slept.': `Did the cat sleep?'), both clauses of a reason,
+  and one name what another says where same(X, Y) is kept, at any depth
+  of the goal (`John is the boy. The boy sleeps in the garden.': `Where
+  does John sleep?' is `in the garden').
+- A pronoun the text linked to a noun is that noun indefinite, as through
+  1.219.0, and DEFINITE where level 2 has no form for the indefinite
+  (`The dog barks because it is hungry.': `because the dog is hungry').
+- THE NUMBER TOOL (`number`, a built-in tool after kb): number words
+  joined by plus, minus or times are worked out (`What is five minus
+  two?': `Five minus two is three.'), and a statement of one is checked
+  (`Two plus two is four.' true, `Two plus two is five.' false); the
+  knowledge base keeps no false sum.
+- A fault from 1.219.0: expand.pl's ex_conj/2 was explain.pl's name and
+  arity too, and in one namespace the two predicates joined, so a program
+  that loaded both libraries had its conjunctions made wrong. It is
+  ex_list_conj/2 now, and test/expand.pl loads library(reasoning/explain)
+  beside the expander.
+
+What it costs: the entailment and the other readings are asked only where
+the knowledge base's own facts prove nothing; the adjunct answers walk the
+kept facts once a question.
+
+**Not done** (1.221.0):
+
+1. An answer with an indefinite individual is said by level 2's general
+   sentence (`Purr holds for a(cat).'): the Cocolog reader has no form for
+   a(T) as a fact's argument.
+2. The number tool knows English's words from zero to ninety-nine;
+   `twenty-one' read as a noun with a hyphen, and `three times two' is no
+   product the reader reads (an adverb three_times).
+3. The other items of 1.219.0's list (3 to 6) are 1.222.0's and 1.223.0's.
 
 ## IR MINING (the owner, 2026-12-07)
 
