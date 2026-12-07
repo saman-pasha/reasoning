@@ -8,6 +8,61 @@ moves to the typology template system (`typology.pl` and `templates/`).
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## THE ACTION EXPANDER (the owner, 2026-12-07)
+
+The owner: "Do the not-done list and build a tool for any action it means
+expansion, for any action expander take a tool(s), call them, gather all
+results".
+
+**1.219.0: library(reasoning/expand)** (expand.pl; tools/mine/expand.pl
+from a shell; test/expand.pl; lesson 11). The miner (above) says which
+actions a sentence asks for; the expander hands each action to EVERY TOOL
+THAT TAKES IT, calls each of them, and gathers all their results:
+
+    expand_text(Lang, Text, [Sentence-X, ...])
+    X = sentence(Form, Family, Act, [expanded(Action, [Tool-Outcome, ...]), ...], Notes)
+    Outcome = found(Items) | false(Items) | done(Items) | none(Why) | waiting(Text) | error(E)
+
+| tool | takes | does |
+|---|---|---|
+| kb | store_fact, store_rule, store_definition, verify, check_truth, check_feasibility, check_possibility, check_availability, check_permission, check_compliance, check_consistency, find_answer, query, match_answer | keeps level 2's clauses of a statement (once each); proves a claim in each of its logic readings with a bounded prover (depth 12): a generic reading for a new individual that has its rule's body (`Is a calculator a device?` after `A calculator is a device.`), an indefinite one for some individual (`Can a calculator draw graphs?`); `is_not(P)` disproves P; runs a question word's query and writes each answer in the session's language; counts for `how many`; finds the facts a new one disagrees with; keeps `Yes.` or `No.` as the claim of the yes/no question before it, or its denial |
+| wordnet | find_definition, find_explanation (a noun); verify, check_truth (`X is a Y`) | the glosses of a noun's senses (three by default), and a path up X's hypernyms to Y (`calculator > machine > device`): index.noun halved by seeking, data.noun read at the synset's offset; no wordnet files, none(no_wordnet) |
+| agenda | perform, avoid, provide, record_commitment, record_wish, consider, evaluate, decide_offer, note_topic, note_feeling, reply | keeps what is to be done, in order (expand_agenda/1); answers a greeting, a thanks, an apology |
+| model | find_definition, find_explanation, find_answer, verify, the check_* actions, evaluate, consider, decide_offer | asks the model one question an action through library(reasoning/live) (its key, its cache): OFF unless expand_set(model, on), so no call is made by default; the tests use reason_live_stub/3 |
+| a program's | what it says (a list of Name/Arity, or a test) | expand_register/3,4; called after the built-in tools |
+
+`when(Condition, Action)` (`If it rains, take an umbrella.`) is the
+expander's: where the knowledge base proves the condition the action is
+expanded; else it waits, and the store that makes the condition true
+fires it (`It rains.`: `Take an umbrella.` on the agenda). A pronoun the
+text linked to a noun (pron(3, sg, ref(calculator))) is that noun,
+indefinite, for level 2 has no form for the link; the `it` of a verb of
+weather (`It rains.`) is no thing's.
+
+A tool that fails is none(failed), one that raises error(E): every tool
+that takes an action is in its results. expand_kb_save/1 and
+expand_kb_load/1 keep the knowledge base in a file, a clause a line
+(tools/mine/expand.pl's `kb=FILE`).
+
+**Not done** (1.219.0):
+
+1. The knowledge base keeps a statement's FIRST logic reading only (`A
+   cat barks.' is the rule bark(A) :- cat(A)), and nothing of a statement
+   level 2 has no form for (none(no_logic)): a question word of `when',
+   `where' or `why' has no query yet.
+2. The prover is closed and bounded: no time (a past fact is past(P), no
+   other tense's), no arithmetic, no two names of one individual; what it
+   does not prove is not known, never false, unless an is_not fact says
+   so.
+3. Availability, permission and possibility are facts the knowledge base
+   holds (available(X), can(P)); nothing knows the world.
+4. WordNet's nouns only: no verbs, adjectives, parts (meronyms) or
+   instances of a name; the senses are not chosen by the sentence's
+   topic.
+5. The model's reply is said as it came, not checked against the
+   knowledge base or read back into the IR.
+6. The agenda is a list: nothing performs a command or provides a thing.
+
 ## IR MINING (the owner, 2026-12-07)
 
 The owner: "I want a IR mining procedures which i can find a what the
@@ -150,7 +205,7 @@ offer 11, question 3, exclaim 3; 0 unknown shapes. Of tell: predict 123
 and expect 19 are new (they were commitments, suggestions and
 obligations).
 
-**Not done** (1.218.0):
+**Not done** (1.218.0), item 4 done in 1.219.0:
 
 1. A Spanish denied command is the subjunctive (`No abras la puerta.')
    and is not read; an Italian command of an -are verb (`Guarda il
@@ -164,10 +219,11 @@ obligations).
 3. A text's context is read only where the reader reads all its readable
    sentences together within its budget (400 million inferences); else
    each is mined alone.
-4. The actions are terms, and nothing runs them yet (the next step: an
+4. (Done in 1.219.0: library(reasoning/expand), above.) The actions
+   were terms, and nothing ran them (the next step was an
    expander that calls tools for each action).
 
-**Not done** (1.217.0), items 1 to 4 done in 1.218.0:
+**Not done** (1.217.0), items 1 to 4 done in 1.218.0, item 5 in 1.219.0:
 
 1. The reader reads no IR for `How many dogs bark?', `Is there a
    doctor?', `Is it true that the dog barks?', `Is a calculator a device

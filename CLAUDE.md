@@ -19,6 +19,34 @@ documentation-only commit does not bump; a message names the number that
 moved (`reasoning X.Y.Z`). `test/reason.pl` (section `version`, four arms
 red) and lesson 01 pin the shape of the answer, deliberately not the number.
 
+## The action expander (the owner, 2026-12-07)
+
+**Each action a mined sentence asks for, handed to every tool that takes
+it, each tool called, all their results gathered** (the owner: "build a
+tool for any action it means expansion, for any action expander take a
+tool(s), call them, gather all results"). library(reasoning/expand)
+(expand.pl, since 1.219.0): `expand_text/3` mines a text's sentences in
+their context (mine_sentences/3) and expands each in turn, in ONE session:
+what a statement keeps is known to the questions after it. The built-in
+tools are kb, wordnet, agenda and model; a program adds its own with
+`expand_register/3,4` (a list of Name/Arity or a test, and a closure called
+with the action and the outcome). STATUS.md's THE ACTION EXPANDER has the
+table and the not-done list; test/expand.pl and lesson 11 hold it. What
+bites: **the model tool is OFF unless `expand_set(model, on)`**, and its
+call is library(reasoning/live)'s `lv_ask/4` with the round `expand`, so a
+test's stub is `reason_live_stub(Key, expand, Reply)` and a test unsets
+the keys first (the API's credit is the owner's); **a condition is asked
+of the knowledge base alone** (`ex_holds/1`), as it is asked again at every
+store; **the reader's `ref(Noun)` pronoun has no level 2 form**, so the
+expander puts the noun, indefinite, in its place, and a weather verb's
+`it` stays `it` (`ex_unref/2`: the reader links `It rains.` to the last
+noun, an umbrella); **a clause is kept once** (a variant of one kept is
+`known(T)`); **`"..."` is codes in a module**, so WordNet's lines are split
+with atoms (`ex_fields/2`), and cocolog has no `normalize_space/2`
+(`ex_trim/2`); the WordNet index is halved by `stream_seek/2` over
+`size_file/2`, its lines sorted by their bytes; `expand_reset/0` numbers
+the knowledge base, the agenda and the conditions from 1 again.
+
 ## IR mining (the owner, 2026-12-07)
 
 **What a sentence does, and the actions it asks for, read from its IR**

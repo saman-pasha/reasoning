@@ -1,0 +1,123 @@
+%% The reasoning tutorial 11 -- library(reasoning/expand): each action a
+%% sentence asks for, handed to the tools that take it.
+%%
+%% TIER 2: `use_module(library(reasoning/expand))', from expand.pl, over
+%% library(reasoning/mine) (lesson 10), library(reasoning/logic) (lesson
+%% 07) and library(reasoning/typology) (lesson 06). No model is called: the
+%% model tool is off unless a program turns it on.
+%%
+%%     cocolog -s tutorials/11-expand.pl
+%%
+%% THE MINER SAYS WHAT TO DO; THE EXPANDER DOES IT. Lesson 10 gave each
+%% sentence its actions: keep a fact, find whether a claim is true, find the
+%% definition of a noun, do what a command says. The expander hands each
+%% action to EVERY TOOL THAT TAKES IT, calls each of them, and gathers all
+%% their results: a knowledge base that keeps level 2's clauses and proves
+%% claims against them, WordNet's nouns, an agenda of what is asked to be
+%% done, a model (when a program turns it on), and any tool a program
+%% registers.
+
+:- use_module(library(reasoning/typology)).
+:- use_module(library(reasoning/expand)).
+
+main :-
+    typology_load(english),
+    keep_and_prove,
+    answers,
+    conditions,
+    wordnet,
+    own_tool,
+    said,
+    format("~ndone~n", []).
+
+%% The outcomes of one action of a text's last sentence, by tool.
+outcomes(Text, I, Rs) :-
+    expand_text(english, Text, Out),
+    last(Out, _-sentence(_, _, _, Xs, _)),
+    nth1(I, Xs, expanded(_, Rs)).
+
+%% 1. KEEP, THEN PROVE. A statement's clauses go into the knowledge base
+%% (level 2's Cocolog); a question after it is proved against them. A
+%% generic claim is a rule, and a question of it is proved for a new
+%% individual that has the rule's body.
+keep_and_prove :-
+    expand_reset,
+    outcomes('A calculator is a device.', 1, R1),
+    must('the definition kept as a rule', R1, [kb-done([stored('device(A) :- calculator(A).')])]),
+    outcomes('Is a calculator a device?', 1, R2),
+    (   memberchk(kb-found([proved(T2, rule(_))]), R2) -> true ; T2 = R2 ),
+    must('proved for any calculator', T2, 'A calculator is a device.'),
+    outcomes('The dog does not bark. Does the dog bark?', 1, R3),
+    (   memberchk(kb-false([disproved(T3, _)]), R3) -> true ; T3 = R3 ),
+    must('a denial kept makes the claim false', T3, 'The dog barks.').
+
+%% 2. ANSWERS. A question word's query (level 2) runs against the
+%% knowledge base, each answer written in English; `how many' counts them.
+answers :-
+    expand_reset,
+    outcomes('The dog sees the cat. Who sees the cat?', 1, R1),
+    must('who', R1, [kb-found([answer('see(the(dog), the(cat)).', 'The dog sees the cat.')])]),
+    outcomes('The dog barks. How many dogs bark?', 1, R2),
+    (   memberchk(kb-found([count(N2, _)|_]), R2) -> true ; N2 = R2 ),
+    must('how many', N2, 1).
+
+%% 3. A CONDITION WAITS. `If it rains, take an umbrella.' puts its action
+%% aside; the fact that makes the condition true fires it, and the agenda
+%% keeps what is to be done.
+conditions :-
+    expand_reset,
+    outcomes('If it rains, take an umbrella.', 1, R1),
+    must('waiting', R1, [expander-waiting('It rains.')]),
+    outcomes('It rains.', 1, _),
+    expand_agenda(A),
+    must('fired: on the agenda', A, [item(3, perform, 'Take an umbrella.')]).
+
+%% 4. WORDNET. The senses of a noun, and a kind found up its hypernyms
+%% (where WordNet's files are there: /usr/share/wordnet, or
+%% expand_set(wordnet, Dir)).
+wordnet :-
+    expand_reset,
+    expand_get(wordnet, Dir),
+    (   atom_concat(Dir, '/index.noun', F), exists_file(F)
+    ->  outcomes('Is a calculator a device?', 1, R),
+        (   memberchk(wordnet-found([is_a(calculator, device, P)]), R) -> true ; P = R ),
+        must('a calculator is a machine, a machine a device', P, [calculator, machine, device])
+    ;   show('WordNet', not_there)
+    ).
+
+%% 5. A PROGRAM'S OWN TOOL. It says which actions it takes (a list of
+%% Name/Arity, or a test) and is called with each of them; its results are
+%% gathered with the others'.
+own_tool :-
+    expand_reset,
+    expand_register(timetable, [find_answer/2], timetable, 'the trains'' times'),
+    outcomes('When does the train leave?', 1, R),
+    expand_unregister(timetable),
+    must('the knowledge base and the timetable both asked', R,
+         [kb-none(no_logic), timetable-found([answer(noon, 'It leaves at noon.')])]).
+
+timetable(find_answer(time, _), found([answer(noon, 'It leaves at noon.')])).
+
+%% 6. SAID. expand_say/2 says every result in English.
+said :-
+    expand_reset,
+    expand_unregister(wordnet),
+    expand_text(english, 'Hello. I want a coffee.', Out),
+    expand_enable(wordnet),
+    expand_say(Out, T),
+    must('said', T,
+         'Hello.\n  greet: It greets.\n  1. Answer politely (greeting).\n     agenda: the reply: Hello.\nI want a coffee.\n  ask_for: It asks for a thing.\n  1. Give the speaker a coffee.\n     agenda: on the agenda (provide): a coffee\n  2. Check the availability of a coffee.\n     kb: nothing known proves it or its denial').
+
+
+%% Duplicated at the foot of every tutorial on purpose: one you can copy
+%% anywhere and run is worth six repeated lines, and one that needs a support
+%% file beside it stops working the moment it moves.
+
+show(Label, Value) :- format("   ~w = ~q~n", [Label, Value]).
+
+must(Label, Got, Want) :-
+    (   Got == Want
+    ->  format("   ~w = ~q~n", [Label, Got])
+    ;   format("   ~w = ~q  BUT THIS LESSON SAYS ~q~n", [Label, Got, Want]),
+        fail
+    ).
