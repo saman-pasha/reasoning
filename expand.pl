@@ -36,6 +36,12 @@
 %%   expand_unregister(+Name)             a program's tool taken away, or a
 %%                                        built-in tool turned off
 %%   expand_enable(+Name)                 a built-in tool turned on again
+%%   expand_handle(+Key, +Closure)        (since 1.223.0) the do tool's
+%%                                        handler for a verb's meaning, or
+%%                                        for provide: call(Closure, IR,
+%%                                        Said) does it and binds Said to
+%%                                        what it says it did
+%%   expand_unhandle(+Key)                a handler taken away
 %%   expand_set(+Option, +Value), expand_get(+Option, -Value)
 %%   expand_reset                         the knowledge base, the agenda and
 %%                                        the conditions made empty, their
@@ -51,10 +57,11 @@
 %%
 %%   found(Items)      proved(Text), answer(Cocolog, Text), count(N, Answers),
 %%                     definition(Word, Sense, Gloss), is_a(Word, Kind, Path),
-%%                     consistent, model(Reply)
-%%   false(Items)      disproved(Text), conflict(Text)
+%%                     consistent, model(Reply), checked(Verdict, Sentence)
+%%   false(Items)      disproved(Text), conflict(Text), prohibited(Text)
 %%   done(Items)       stored(Cocolog), alternative(Cocolog), queued(Kind,
-%%                     Text), reply(Text), fired(Expanded)
+%%                     Text), reply(Text), fired(Expanded), performed(Text,
+%%                     Said), provided(Text, Said)
 %%   none(Why)         nothing found: not_known, no_entry, no_logic, ...
 %%   waiting(Text)     a condition that is not known to be true yet
 %%   error(E)          the tool raised E
@@ -95,11 +102,21 @@
 %%            record_wish, consider, evaluate, decide_offer, note_topic,
 %%            note_feeling; reply answers a greeting, a thanks or an
 %%            apology.
+%%   do       (since 1.223.0) a command done by a program's handler for
+%%            its verb's meaning (expand_handle/2), then kept in the
+%%            knowledge base as done (`Open the door.': past(open(you,
+%%            the(door))), `You opened the door.'); provide by a handler
+%%            for provide; a command an avoid on the agenda forbids (`Do
+%%            not open the door.') is not done. Without a handler it takes
+%%            nothing.
 %%   model    a language model, asked one question an action
 %%            (library(reasoning/live)'s call, its cache and its key: OFF
 %%            unless expand_set(model, on), so no call is made and no
 %%            credit is spent by default; a test's stub is
-%%            reason_live_stub(Key, expand, Reply)).
+%%            reason_live_stub(Key, expand, Reply)). Since 1.223.0 each
+%%            sentence of the reply is read back and its claim checked
+%%            against the knowledge base: checked(agrees | disagrees |
+%%            not_known | unread | other, Sentence).
 %%
 %% A program's tool is called after the built-in ones. A tool that fails
 %% gives none(failed), and one that raises gives error(E): every tool that
@@ -107,6 +124,7 @@
 
 :- module(expand, [ expand_text/3, expand_mined/2, expand_action/2,
                     expand_tools/1, expand_register/3, expand_register/4, expand_unregister/1, expand_enable/1,
+                    expand_handle/2, expand_unhandle/1,
                     expand_set/2, expand_get/2, expand_reset/0,
                     expand_kb/1, expand_kb_save/1, expand_kb_load/1, expand_agenda/1,
                     expand_say/2, expand_say/3 ]).
@@ -125,6 +143,7 @@
 :- dynamic '$ex_count'/1.
 :- dynamic '$ex_lastq'/1.       % the claim of the last yes/no question
 :- dynamic '$ex_alt'/3.         % Head, Body, Text: a statement's other readings
+:- dynamic '$ex_handler'/2.     % Key, Closure: the do tool's handlers
 :- dynamic '$ex_wn'/6.          % Pos, Offset, Words, Pointers, Lexfile, Gloss: WordNet's synsets read
 
 %% ---- options ---------------------------------------------------------------
@@ -176,6 +195,8 @@ ex_builtin(wordnet, ex_wn_takes, ex_wn_run,
            'WordNet: the senses of a word, whether a thing is a kind or an instance of another, and whether it is a part of another').
 ex_builtin(agenda, ex_ag_takes, ex_ag_run,
            'what is asked to be done, kept in order; a reply to a greeting, a thanks or an apology').
+ex_builtin(do, ex_do_takes, ex_do_run,
+           'what a command asks, done by a program''s handler for its verb; a command an avoid forbids is not done').
 ex_builtin(model, ex_md_takes, ex_md_run,
            'a language model, asked one question an action (off unless expand_set(model, on))').
 
@@ -589,6 +610,11 @@ ex_reading_denied(goal(G), D) :-
     (   G1 = is_not(P) -> ex_prove(P), D = P
     ;   ex_prove(is_not(G1)), D = is_not(G1)
     ), !.
+%% A generic claim is disproved by a generic denial of it (since 1.223.0:
+%% `A calculator is not a fish.' disproves `A calculator is a fish.').
+ex_reading_denied(rule(H, B), (is_not(H) :- B)) :-
+    \+ H = is_not(_),
+    ex_reading_proved(rule(is_not(H), B), _), !.
 
 %% can, may and could: the claim with its modal, or done without it.
 ex_verify_either(C, O) :-
@@ -1245,6 +1271,45 @@ expand_kb_load(File) :-
     atomic_list_concat(Ls, '\n', A),
     forall(( member(L0, Ls), ex_trim(L0, L), L \== '', ex_drop_stop(L, T0), catch(term_to_atom(Cl, T0), _, fail) ),
            ( ex_clause_parts(Cl, H, B), atom_concat(T0, '.', T1), ex_next(N), assertz('$ex_kb'(N, H, B, T1)) )).
+%% ---- doing -------------------------------------------------------------------
+
+expand_handle(Key, Closure) :-
+    must_be(atom, Key),
+    retractall('$ex_handler'(Key, _)),
+    assertz('$ex_handler'(Key, Closure)).
+
+expand_unhandle(Key) :- retractall('$ex_handler'(Key, _)).
+
+ex_do_takes(perform(C)) :- ex_cmd_verb(C, V), '$ex_handler'(V, _), !.
+ex_do_takes(provide(_)) :- '$ex_handler'(provide, _), !.
+
+ex_do_run(perform(C), O) :- !,
+    ex_ir_text(C, T),
+    (   ex_forbidden(C) -> O = false([prohibited(T)])
+    ;   ex_cmd_verb(C, V), '$ex_handler'(V, H), once(call(H, C, Said))
+    ->  ex_cmd_done(C, D), ex_store(D, SO),
+        ( SO = done(Is) -> true ; Is = [] ),
+        O = done([performed(T, Said)|Is])
+    ;   O = none(not_done)
+    ).
+ex_do_run(provide(X), O) :-
+    ex_ir_text(X, T), '$ex_handler'(provide, H),
+    (   once(call(H, X, Said)) -> O = done([provided(T, Said)]) ; O = none(not_done) ).
+
+ex_cmd_verb(C, V) :- compound(C), functor(C, clause, Ar), Ar >= 5, arg(2, C, imperative), arg(1, C, V), atom(V).
+
+%% An avoid kept on the agenda forbids a command of its verb and its object.
+ex_forbidden(C) :-
+    '$ex_agenda'(_, avoid, A), compound(A), functor(A, clause, _),
+    arg(1, A, V), arg(1, C, V1), V == V1,
+    arg(5, A, O), arg(5, C, O1), O =@= O1, !.
+
+%% The command done: its clause in the past, please taken away.
+ex_cmd_done(C, D) :-
+    C =.. [clause, V, imperative, P, S, O|R],
+    (   R = [Js] -> exclude(==(adv(please)), Js, Js1), ( Js1 == [] -> R1 = [] ; R1 = [Js1] ) ; R1 = R ),
+    D =.. [clause, V, past, P, S, O|R1].
+
 %% ---- the model ---------------------------------------------------------------
 
 ex_md_takes(A) :-
@@ -1258,11 +1323,32 @@ ex_md_run(A, O) :-
     ->  ex_action_text(A, T),
         format(atom(U), 'A program read a sentence and has this task: ~w Answer in one or two short sentences of plain English.', [T]),
         (   lv_ask(expand, 'You help a reasoning program. You answer briefly and plainly.', U, Reply)
-        ->  ex_trim(Reply, R), O = found([model(R)])
+        ->  ex_trim(Reply, R), ex_md_check(R, Cs), O = found([model(R)|Cs])
         ;   O = none(no_reply)
         )
     ;   O = none(no_model)
     ).
+
+%% THE REPLY READ BACK (since 1.223.0): the model's reply read as English
+%% (library(reasoning/mine)), each sentence's claim checked against the
+%% knowledge base: agrees (proved), disagrees (disproved), not_known, unread
+%% (no IR, or no logic form), other (a sentence that claims nothing).
+ex_md_check(R, Cs) :-
+    (   catch(mine_sentences(english, R, Ms), _, fail)
+    ->  findall(checked(V, S), ( member(S-M, Ms), ex_md_verdict(M, V) ), Cs)
+    ;   Cs = []
+    ).
+
+ex_md_verdict(mined(_, _, _, As, _), V) :-
+    member(A, As), A =.. [F, C], memberchk(F, [store_fact, store_rule, store_definition]), !,
+    ex_verify(C, O),
+    (   O = found(_) -> V = agrees
+    ;   O = false(_) -> V = disagrees
+    ;   O = none(no_logic) -> V = unread
+    ;   V = not_known
+    ).
+ex_md_verdict(mined(_, _, _, _, _), other) :- !.
+ex_md_verdict(_, unread).
 
 ex_md_ready :-
     catch(( use_module(library(reasoning/reason)), use_module(library(reasoning/live)) ), _, fail),
@@ -1377,6 +1463,10 @@ ex_item_text(queued(K, T), X) :- format(atom(X), 'on the agenda (~w): ~w', [K, T
 ex_item_text(reply(T), X) :- format(atom(X), 'the reply: ~w', [T]).
 ex_item_text(known(T), X) :- format(atom(X), 'known already: ~w', [T]).
 ex_item_text(alternative(T), X) :- format(atom(X), 'kept apart, another reading: ~w', [T]).
+ex_item_text(performed(T, S), X) :- format(atom(X), 'done: ~w (~w)', [T, S]).
+ex_item_text(provided(T, S), X) :- format(atom(X), 'given: ~w (~w)', [T, S]).
+ex_item_text(prohibited(T), X) :- format(atom(X), 'not done, an earlier sentence forbids it: ~w', [T]).
+ex_item_text(checked(V, S), X) :- ex_checked_text(V, W), format(atom(X), '~w: ~w', [W, S]).
 ex_item_text(I, X) :- format(atom(X), '~q', [I]).
 
 ex_how_text(fact(C), T) :- format(atom(T), 'shown by ~w', [C]).
@@ -1391,6 +1481,13 @@ ex_why(no_entry, 'no entry').
 ex_why(no_wordnet, 'WordNet''s files are not there').
 ex_why(not_a_kind, 'no path up its hypernyms reaches it').
 ex_why(not_a_part, 'none of its kinds has it as a part').
+ex_why(not_done, 'the handler did not do it').
+
+ex_checked_text(agrees, 'the reply agrees with the knowledge base').
+ex_checked_text(disagrees, 'the reply disagrees with the knowledge base').
+ex_checked_text(not_known, 'the reply says what the knowledge base does not know').
+ex_checked_text(unread, 'the reply has a sentence that is not read').
+ex_checked_text(other, 'the reply has a sentence that claims nothing').
 ex_why(no_question, 'no question before it').
 ex_why(no_query, 'no query').
 ex_why(no_model, 'no model (expand_set(model, on), and a key or a stub)').

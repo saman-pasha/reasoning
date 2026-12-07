@@ -44,7 +44,8 @@ that takes an action is in its results. expand_kb_save/1 and
 expand_kb_load/1 keep the knowledge base in a file, a clause a line
 (tools/mine/expand.pl's `kb=FILE`).
 
-**Not done** (1.219.0), items 1 and 2 done in 1.221.0, 3 and 4 in 1.222.0:
+**Not done** (1.219.0), all done: items 1 and 2 in 1.221.0, 3 and 4 in
+1.222.0, 5 and 6 in 1.223.0:
 
 1. The knowledge base keeps a statement's FIRST logic reading only (`A
    cat barks.' is the rule bark(A) :- cat(A)), and nothing of a statement
@@ -152,6 +153,38 @@ kept facts once a question.
    session's language.
 3. A noun's senses are ordered by topic only where the knowledge base has
    nouns; a sentence's own other nouns are not asked.
+
+**1.223.0: the 1.219.0 not-done list, items 5 and 6:**
+
+- THE MODEL'S REPLY READ BACK: each sentence of the reply is mined
+  (English) and its claim checked against the knowledge base, an item
+  each after model(Reply): checked(agrees | disagrees | not_known | unread
+  | other, Sentence) (`A calculator is a fish.' after `A calculator is not
+  a fish.' disagrees; `Hello.' claims nothing). The model is still off
+  unless a program turns it on, and the tests use a stub.
+- THE DO TOOL (`do`, a built-in tool after the agenda): a program gives a
+  handler for a verb's meaning (expand_handle(open, Closure)), called as
+  call(Closure, CommandIR, Said); the command is done and kept as done in
+  the past with its subject (`Open the door.': past(open(you, the(door))),
+  so `Did you open the door?' is true). A command an avoid on the agenda
+  forbids is not done (`Do not open the window. Open the window.':
+  false([prohibited(Text)])). provide/1 goes to a handler for provide
+  (`I want a coffee.': `Here is a coffee.'). Without a handler the tool
+  takes nothing, so the results of 1.219.0's texts are as they were but
+  for the tool list. expand_unhandle/1 takes a handler away.
+- A generic claim is disproved by a generic denial of it (`A calculator is
+  not a fish.' disproves `A calculator is a fish.'), which through 1.222.0
+  was not known.
+
+**Not done** (1.223.0):
+
+1. The reply is read in English alone, and a sentence the reader reads
+   with a pronoun of the question (`It can add numbers.') is checked as
+   it stands, not linked to the question's noun.
+2. A handler's command is kept as done whatever the handler did; no
+   handler says it failed but by failing (none(not_done)).
+3. The model is asked once an action; its reply's checks do not change
+   the knowledge base (a reply that agrees is not kept).
 
 ## IR MINING (the owner, 2026-12-07)
 

@@ -20,7 +20,9 @@
 %% and `why' are answered from the adjuncts kept, and a number tool works
 %% out sums said in words. Since 1.222.0 a clock tool tells the date and
 %% the time, and WordNet's verbs, adjectives, adverbs, instances and parts
-%% are asked too.
+%% are asked too. Since 1.223.0 a do tool does a command through a
+%% program's handler for its verb, and a model's reply is read back and
+%% checked against the knowledge base.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -37,6 +39,7 @@ main :-
     numbers,
     clock,
     wordnet_more,
+    doing,
     format("~ndone~n", []).
 
 %% The outcomes of one action of a text's last sentence, by tool.
@@ -179,6 +182,25 @@ wordnet_more :-
         must('a car is a motor vehicle, which has car wheels', P2-M2, [car, motor_vehicle]-car_wheel)
     ;   show('WordNet', not_there)
     ).
+
+%% 11. DOING (since 1.223.0). A program gives a handler for a verb; a
+%% command of that verb is done by it and kept as done, and a command an
+%% earlier sentence forbids is not done.
+doing :-
+    expand_reset,
+    expand_handle(open, opener),
+    outcomes('Open the door.', 1, R1),
+    (   memberchk(do-done([performed(_, S1)|_]), R1) -> true ; S1 = R1 ),
+    must('done by the handler', S1, 'The door is open.'),
+    outcomes('Did you open the door?', 1, R2),
+    (   memberchk(kb-found([proved(T2, _)]), R2) -> true ; T2 = R2 ),
+    must('and known as done', T2, 'You opened the door.'),
+    outcomes('Do not open the window. Open the window.', 1, R3),
+    (   memberchk(do-X3, R3) -> true ; X3 = R3 ),
+    must('forbidden, so not done', X3, false([prohibited('Open the window.')])),
+    expand_unhandle(open).
+
+opener(_, 'The door is open.').
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support

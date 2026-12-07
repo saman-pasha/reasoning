@@ -14,7 +14,9 @@
 %% explain) is loaded beside, as one namespace holds both (1.219.0's
 %% ex_conj/2 was explain.pl's name too). Since 1.222.0: the clock (at a
 %% stamp the test gives, in UTC) and WordNet's four parts of speech, its
-%% instances, its parts and its senses by topic.
+%% instances, its parts and its senses by topic. Since 1.223.0: the do
+%% tool and its handlers, a command an avoid forbids, a generic claim its
+%% generic denial disproves, and the model's reply read back.
 
 :- use_module('test/prelude.pl').
 :- use_module(library(reasoning/typology)).
@@ -25,7 +27,8 @@
 main :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']), unsetenv(V)),
     typology_load(english),
-    forall(member(S, [tools, kb, entailed, adjuncts, others, numbers, clock, conditions, agenda, answers, wordnet, wordnet_more,
+    forall(member(S, [tools, kb, entailed, adjuncts, others, numbers, clock, doing, conditions, agenda, answers,
+                      wordnet, wordnet_more,
                       model, program, said, files, languages]),
            ( expand_reset, once(S) )),
     checks_done.
@@ -39,9 +42,9 @@ last_outcomes(Text, I, Rs) :-
 tools :-
     section('the tools'),
     expand_tools(T1), pairs_keys(T1, N1),
-    check('the built-in tools, the model off', N1, [kb, number, clock, wordnet, agenda]),
+    check('the built-in tools, the model off', N1, [kb, number, clock, wordnet, agenda, do]),
     expand_set(model, on), expand_tools(T2), pairs_keys(T2, N2), expand_set(model, off),
-    check('the model on', N2, [kb, number, clock, wordnet, agenda, model]),
+    check('the model on', N2, [kb, number, clock, wordnet, agenda, do, model]),
     catch(expand_set(colour, red), E, true),
     ( nonvar(E), E = error(domain_error(expand_option, colour), _) -> R3 = refused ; R3 = E ),
     check('an option no tool has', R3, refused).
@@ -172,6 +175,41 @@ clock :-
     check('is it Friday: the clock says Monday', D8, monday),
     expand_set(clock, now), expand_set(zone, local).
 
+%% The do tool (since 1.223.0): a handler for a verb does its command, the
+%% command is kept as done, an avoid forbids it, provide has its own.
+doing :-
+    section('the do tool'),
+    expand_tools(T0), pairs_keys(T0, N0),
+    check('a built-in tool', N0, [kb, number, clock, wordnet, agenda, do]),
+    last_outcomes('Open the door.', 1, R1),
+    check('no handler: it takes nothing', R1, [agenda-done([queued(perform, 'Open the door.')])]),
+    expand_handle(open, test_open), expand_handle(provide, test_provide),
+    last_outcomes('Open the door.', 1, R2),
+    ( memberchk(do-X2, R2) -> true ; X2 = R2 ),
+    check('done by the handler, then kept', X2,
+          done([performed('Open the door.', 'The door is open.'), stored('past(open(you, the(door))).')])),
+    last_outcomes('Did you open the door?', 1, R3),
+    ( memberchk(kb-found([proved(_, _)]), R3) -> V3 = proved ; V3 = R3 ),
+    check('what was done is known', V3, proved),
+    last_outcomes('Do not open the window. Open the window.', 1, R4),
+    ( memberchk(do-X4, R4) -> true ; X4 = R4 ),
+    check('an avoid forbids it', X4, false([prohibited('Open the window.')])),
+    last_outcomes('I want a coffee.', 1, R5),
+    ( memberchk(do-X5, R5) -> true ; X5 = R5 ),
+    check('provide, by its handler', X5, done([provided('a coffee', 'Here is a coffee.')])),
+    expand_unhandle(open), expand_unhandle(provide),
+    last_outcomes('Open the door.', 1, R6),
+    ( memberchk(do-_, R6) -> V6 = R6 ; V6 = none ),
+    check('the handlers taken away', V6, none),
+    expand_reset,
+    last_outcomes('A calculator is not a fish. Is a calculator a fish?', 1, R7),
+    ( memberchk(kb-false([disproved(_, fact(D7))]), R7) -> true ; D7 = R7 ),
+    check('a generic claim, its generic denial', D7, 'is_not(fish(A)) :- calculator(A).').
+
+test_open(C, 'The door is open.') :- C = clause(open, _, _, _, np(door, _, _, _)), !.
+test_open(_, 'It is open.').
+test_provide(np(N, _, _, _), Said) :- format(atom(Said), 'Here is a ~w.', [N]).
+
 conditions :-
     section('a condition that waits'),
     expand_text(english, 'If it rains, take an umbrella.', [_-sentence(_, _, _, [expanded(_, R1)], _)]),
@@ -268,7 +306,18 @@ model :-
     check('on, with no key and no stub: nothing spent', R2, [model-none(no_model)]),
     assertz(reason_live_stub(calculator, expand, 'A calculator is a machine that does arithmetic.')),
     last_outcomes('What is a calculator?', 1, R3),
-    check('on, with a stub: its reply', R3, [model-found([model('A calculator is a machine that does arithmetic.')])]),
+    ( R3 = [model-found([M3|C3])] -> true ; M3 = R3, C3 = R3 ),
+    check('on, with a stub: its reply', M3, model('A calculator is a machine that does arithmetic.')),
+    check('its sentence read back: not known', C3, [checked(not_known, 'A calculator is a machine that does arithmetic.')]),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub(calculator, expand, 'A calculator is a fish. Hello.')),
+    expand_unregister(model),
+    last_outcomes('A calculator is not a fish.', 1, _),
+    expand_enable(model),
+    last_outcomes('What is a calculator?', 1, R4),
+    ( R4 = [model-found([_|C4])] -> true ; C4 = R4 ),
+    check('a reply the knowledge base denies', C4,
+          [checked(disagrees, 'A calculator is a fish.'), checked(other, 'Hello.')]),
     retractall(reason_live_stub(_, _, _)),
     expand_set(model, off),
     expand_enable(wordnet).
@@ -277,7 +326,7 @@ program :-
     section('a program''s own tool'),
     expand_register(timetable, [find_answer/2], test_clock, 'the trains'' times'),
     expand_tools(T1), pairs_keys(T1, N1),
-    check('registered after the built-in tools', N1, [kb, number, clock, wordnet, agenda, timetable]),
+    check('registered after the built-in tools', N1, [kb, number, clock, wordnet, agenda, do, timetable]),
     last_outcomes('When does the train leave?', 1, R1),
     check('called beside the others, its results gathered', R1,
           [kb-none(not_known), timetable-found([answer(noon, 'It leaves at noon.')])]),
