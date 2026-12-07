@@ -28,8 +28,11 @@ since 1.213.0 library(reasoning/code) (code.pl), not logic.pl's level 2.
 the same, 11 757 of 11 757, and so does every predicate, 4 008 of 4 008**
 -- tier 1 1 519 clauses and 672 predicates, tier 2 9 436 and 2 581, the
 builtins 802 lines and 765 predicates. Step (5), the dataset, is done at
-1.214.0 (`corpus/cocolog/dataset.tsv`, 4 018 rows); step (6), the
-network, is next.
+1.214.0 (`corpus/cocolog/dataset.tsv`, 4 018 rows), and at 1.215.0 it has
+a natural English beside the frame English (the owner, 2026-12-07: "Add
+the natural English column first, then train") and a row a clause for
+the network (`corpus/cocolog/clauses.tsv`, 8 467); step (6), the network,
+is trained on the natural English (1.216.0).
 
 **The corpus** (since 1.212.0): `corpus/cocolog/defs.pl`, a fact a
 clause, written by `tools/logic/defs.pl -- COCOLOG_DIR OUT` from
@@ -124,6 +127,30 @@ trained on (the clauses written exactly). library(reasoning/neural) is the
 model to start from: a transformer whose decoder writes one complete term
 in prefix order (neural_linear/2) and copies a word of the sentence where
 the term holds it, and a clause is a term whose names the English holds.
+
+**The natural English** (since 1.215.0; the owner: "Add the natural
+English column first, then train"): the frame English (`It holds for
+...`) is a code a rule reads back (code_read/3), so a network trained on
+it learns that rule again. The dataset's sixth column is the predicate
+said as library(reasoning/explain) says a Cocolog program -- a fact `Head
+holds.', a rule `Head holds if Body.', each control construct and
+builtin a phrase of its own, the argument roles before a predicate's
+first clause -- and a builtin's line by explain_mode/3 (`sort/2 takes two
+arguments: the first argument, an input, and the second argument, an
+output. It succeeds exactly once.'), the variables named as the
+dataset's Cocolog names them. `tools/logic/natural.pl -- jobs=4` writes
+it (25 minutes) and `corpus/cocolog/clauses.tsv`, a row a clause:
+
+    natural English, Cocolog, frame English, tier, source, predicate, N
+
+4 015 of 4 018 rows, 8 467 of 11 757 clauses: library/flow/tables.pl's
+three generated tables (flow_t_lib/4, flow_t_portal/8, flow_t_sig/4,
+3 290 facts) pass explain's 200 000 000 inferences and are `none'. The
+English holds the clause's names and terms as explain writes them (`
+with_local_clauses(A) holds if '$store_mute' holds and (if the goal A is
+called, and where that raises G, true, then ...'): the network's work is
+the control constructs said in words, the arguments' order, and the
+names copied.
 
 ## THE GOAL'S TWO SETS (the owner, 2026-12-03)
 
@@ -1206,6 +1233,35 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.215.0: the natural English, and the network's kind of text for
+Cocolog** (the owner, 2026-12-07: "Add the natural English column first,
+then train").
+
+1. THE NATURAL ENGLISH: corpus/cocolog/dataset.tsv's sixth column, each
+   predicate as library(reasoning/explain) says it, and
+   corpus/cocolog/clauses.tsv, a row a clause (8 467), written by
+   tools/logic/natural.pl (4 processes, 25 minutes). 4 015 of 4 018 rows:
+   flow's three generated tables pass the explainer's limit.
+2. EXPLAIN_MODE/3 (explain.pl): a builtin's line in words, a phrase of
+   its own for each mode (+ an input, - an output, ? an input or an
+   output, : a goal it calls) and each determinism (det `It succeeds
+   exactly once.', semidet `at most once', nondet `can succeed more than
+   once', failure `always fails', erroneous `always raises an error').
+3. CODE_TEXT/3 (code.pl) writes a clause as the dataset writes it, with a
+   space before its full stop after a symbol character: through 1.214.0
+   flow_chan_label/2's clause ended `B= ?.', which reads as no clause
+   (the dataset check compared texts, and now reads them too).
+   roundtrip.pl, natural.pl and the test use it.
+4. A KIND OF TEXT FOR CODE in library(reasoning/neural) (text(code), kept
+   in the model): tokens that keep a name, a quoted atom and a run of
+   symbols whole; each offers the atom or number it spells as its copy,
+   two slots a token; a compound is c(N) and its name a leaf, so a
+   predicate's name is copied, not learned as a token; a variable is
+   '$nr_var'(Name), its name copied from the English; the dev and test
+   sets are whole predicates. tools/neural/train.pl takes pairs=,
+   text=code, lmax=, tmax=, name=. The English kind is as it was (the
+   neural case's 100 test lines: 74 % exact, as before).
 
 **1.214.0: the dataset, each predicate's English and its Cocolog** (the
 owner, 2026-12-07: "we should have a dataset which sources are

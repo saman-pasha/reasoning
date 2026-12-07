@@ -29,7 +29,8 @@
 %% clauses in N child processes at once (as tools/logic/prose.pl does);
 %% table=OUT writes a line a clause: source, predicate, its place, stage,
 %% the English (or none) and the term that came back (or none), its
-%% variables named as the English names them, tab between.
+%% variables named as the English names them and its full stop
+%% (code_text/3), tab between.
 %%
 %% dataset=OUT writes THE DATASET (since 1.214.0; STATUS.md's step 5): a
 %% line a predicate of a tier (its clauses, or a builtin's modes: length/2
@@ -37,7 +38,7 @@
 %% corpus's order -- its English (each clause's sentences, clause after
 %% clause, a space between two sentences: code_sentences/2 and
 %% code_split/2 cut it again), its Cocolog (each clause as it came back,
-%% `.' after it, a space between two), its tier, its source and its
+%% written by code_text/3, a space between two), its tier, its source and its
 %% predicate, tab between.
 %%
 %% English -> IR and IR -> English are typology.pl's and are not changed by
@@ -132,7 +133,7 @@ rt_stages(Text, Stage, En, Co) :-
         ->  atomic_list_concat(Ss, ' ', En),
             (   maplist([S, IR]>>rt_limit(once(typology_read(english, S, IR))), Ss, IRs2)
             ->  (   rt_limit(once(code_clause(IRs2, C, Ns)))
-                ->  rt_text(C, Ns, Co),
+                ->  code_text(C, Ns, Co),
                     ( rt_same(Co, C, Clause) -> Stage = same ; Stage = back )
                 ;   Stage = read, Co = none
                 )
@@ -141,16 +142,6 @@ rt_stages(Text, Stage, En, Co) :-
         ;   Stage = ir, En = none, Co = none
         )
     ;   Stage = none, En = none, Co = none
-    ).
-
-%% The term written quoted, its variables named as the English names them
-%% (code_clause/3), a rule `Head :- Body' with a space around the operator
-%% (as defs.pl writes it).
-rt_text(C, Ns, Co) :-
-    Os = [quoted(true), variable_names(Ns), spacing(next_argument)],
-    Ps = [priority(1199)|Os],
-    (   nonvar(C), C = (H :- B), nonvar(H) -> format(atom(Co), '~W :- ~W', [H, Ps, B, Ps])
-    ;   format(atom(Co), '~W', [C, Os])
     ).
 
 %% The term that came back is a variant of the input, and so is its text
@@ -219,7 +210,7 @@ rt_dataset(File, Defs, Recs) :-
     forall(( member(_-(_-S-PI-Rs), Firsts), \+ member(_-x(_, _, none, _), Rs) ),
            (   Rs = [_-x(T, _, _, _)|_],
                findall(E, member(_-x(_, _, E, _), Rs), Es), atomic_list_concat(Es, ' ', En),
-               findall(C, ( member(_-x(_, _, _, C0), Rs), atom_concat(C0, '.', C) ), Cs),
+               findall(C, member(_-x(_, _, _, C), Rs), Cs),
                atomic_list_concat(Cs, ' ', Co),
                format(O, "~w\t~w\t~w\t~w\t~q~n", [En, Co, T, S, PI]) )),
     close(O).

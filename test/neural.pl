@@ -15,8 +15,32 @@
 
 main :-
     typology_load(english),
-    tokens, candidates, linear, split, vocabulary, network,
+    tokens, candidates, linear, split, vocabulary, code_text, network,
     checks_done.
+
+%% ---- the code kind of text (since 1.215.0) -----------------------------------------
+
+%% English that holds Cocolog's names: a name, a quoted atom and a run of
+%% symbols each one token, each offering itself; a compound a c(N) and its
+%% name a leaf, so a predicate held out of training can be copied; a
+%% variable '$nr_var'(Name) and back. The kind is put back after.
+code_text :-
+    section('the code kind of text'),
+    neural_code_tokens('with_local_clauses(A) holds if \'$store_mute\' holds and A =.. [x|L], 12.', T1),
+    check('names, quoted atoms and symbols whole', T1,
+          [with_local_clauses, '(', 'A', ')', holds, if, '\'$store_mute\'', holds, and, 'A', =.., '[', x, '|', 'L', ']', ',', '12', '.']),
+    neural_code_candidates('\'$store_mute\'', C1),
+    check('a quoted atom offers the atom', C1, [slot('$store_mute', 4)]),
+    neural_code_candidates('12', C2),
+    check('a number offers the number and its text', C2, [slot(12, 6), slot('12', 2)]),
+    nb_setval('$nr_text', code),
+    T = (p('$nr_var'('A')) :- q('$nr_var'('A'), [b])),
+    neural_linear(T, Seq),
+    check('a code clause as a sequence', Seq,
+          [c(2), a(:-), c(1), a(p), f('$nr_var', 1), a('A'), c(2), a(q), f('$nr_var', 1), a('A'), l(1), a(b)]),
+    neural_linear(T2, Seq),
+    check('and back', T2, T),
+    nb_setval('$nr_text', english).
 
 %% ---- the tokens -----------------------------------------------------------------
 

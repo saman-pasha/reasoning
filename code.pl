@@ -71,6 +71,11 @@
 %%                                     between two, cut into them (each
 %%                                     starts `It holds for' and no name
 %%                                     holds `. ')
+%%     code_text(+Clause, +Names, -Text)   the clause written as the dataset
+%%                                     writes it: quoted, its variables
+%%                                     named, `Head :- Body', and a full
+%%                                     stop (` .' after a symbol character,
+%%                                     which would join it: `B = ? .')
 %%     code_escape(?Codes, ?Escaped)   the escape of a name's characters
 %%
 %% ONE TEXT, SEVERAL CLAUSES: a sentence after a clause's says a compound,
@@ -80,7 +85,7 @@
 %% where a sentence starts otherwise (code_split/2).
 
 :- module(code, [code_ir/2, code_clause/2, code_clause/3, code_english/3, code_read/3,
-                 code_read/4, code_split/2, code_sentences/2, code_escape/2]).
+                 code_read/4, code_split/2, code_sentences/2, code_text/3, code_escape/2]).
 
 :- use_module(library(reasoning/typology)).
 
@@ -342,6 +347,17 @@ cd_compounds([S|Ss], [S|Ds], Rest) :- cd_compound_sentence(S), !, cd_compounds(S
 cd_compounds(Ss, [], Ss).
 
 cd_compound_sentence(S) :- sub_atom(S, 0, _, _, 'It holds for Term, ').
+
+code_text(C, Ns, Text) :-
+    Os = [quoted(true), variable_names(Ns), spacing(next_argument)],
+    Ps = [priority(1199)|Os],
+    (   nonvar(C), C = (H :- B), nonvar(H) -> format(atom(T0), '~W :- ~W', [H, Ps, B, Ps])
+    ;   format(atom(T0), '~W', [C, Os])
+    ),
+    sub_atom(T0, _, 1, 0, Last), char_code(Last, L),
+    (   memberchk(L, `#$&*+-./:<=>?@^~\\`) -> atom_concat(T0, ' .', Text)
+    ;   atom_concat(T0, '.', Text)
+    ).
 
 code_sentences(Text, Ss) :-
     atomic_list_concat(Ps, '. It holds for ', Text),

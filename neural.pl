@@ -20,7 +20,9 @@
 %%
 %% THE IR IS WRITTEN AS A PREFIX SEQUENCE (neural_linear/2): a compound is
 %% its name and arity, f(Name, N), then its N arguments; a list l(N) then
-%% its elements; an atomic a(X); the K-th variable met v(K). Each token's
+%% its elements; an atomic a(X); the K-th variable met v(K) (a code text's
+%% compound c(N) and its name a leaf a(F), so a name is copied too, and a
+%% variable f('$nr_var', 1) and its name). Each token's
 %% arity is known, so the decoder knows at every step how many argument
 %% places are open (a feature of its input), and the greedy decoder stops
 %% when none is: whatever it writes is ONE COMPLETE TERM, never a
@@ -66,6 +68,24 @@
 %%     neural_linear(?IR, ?Seq)             the IR and its prefix sequence
 %%     neural_pairs(+File, -Pairs)          the S-IR pairs of a read file
 %%     neural_split(+Pairs, -Train, -Dev, -Test)    by a hash of the sentence: 2.5 % and 5 %
+%%
+%% A SECOND KIND OF TEXT (since 1.215.0): text(code), an option of
+%% neural_train/2 kept in the model, reads English that holds Cocolog's
+%% own names and terms -- library(reasoning/explain)'s, corpus/cocolog/
+%% clauses.tsv's first column -- into the Cocolog clause of its second
+%% (STATUS.md, THE REVERSE-ENGINEERING GOAL, step 6). Its tokens keep a
+%% name whole (`with_local_clauses', `'$store_mute'', `=..';
+%% neural_code_tokens/2), a token offers the atom or the number it spells
+%% as its copy (neural_code_candidates/2), a variable of the clause is
+%% '$nr_var'(Name) while it is a sequence, its name copied from the
+%% English and made a variable again as it is read, and the dev and test
+%% sets are whole predicates, by a hash of the clause's predicate. The
+%% model's kind is the process's kind of text from its training or its
+%% load on; options lmax(L) and tmax(T) size the sentence and the
+%% sequence (24 and 80 unless given).
+%%
+%%     neural_code_tokens(+Text, -Tokens)
+%%     neural_code_candidates(+Token, -Slots)
 
 :- use_module(library(torch)).
 :- use_module(library(tensor_expr)).
@@ -91,6 +111,62 @@ nr_word([]) --> [].
 
 nr_wc(C) :- code_type(C, alnum).
 
+%% ---- the kind of text ----------------------------------------------------------
+%% english, the default, or code: the process reads by the kind of the
+%% model last trained, loaded or read with.
+
+nr_text(K) :- ( catch(nb_getval('$nr_text', K0), _, fail), atom(K0), K0 \== [] -> K = K0 ; K = english ).
+nr_text_set(Cfg) :- ( memberchk(text-K, Cfg) -> true ; K = english ), nb_setval('$nr_text', K).
+
+nr_tokens(S, Ts) :- ( nr_text(code) -> neural_code_tokens(S, Ts) ; neural_tokens(S, Ts) ).
+nr_cands(T, Sl) :- ( nr_text(code) -> neural_code_candidates(T, Sl) ; neural_candidates(T, Sl) ).
+
+%% A code text's tokens: a quoted atom or string whole, a name of letters,
+%% digits and `_' (and a `'' inside a word, as `it's'), a run of symbol
+%% characters, any other character alone.
+neural_code_tokens(Text, Tokens) :-
+    atom_codes(Text, Cs),
+    phrase(nr_ctoks(Ts), Cs),
+    findall(T, ( member(T0, Ts), atom_codes(T, T0) ), Tokens).
+
+nr_ctoks([]) --> [].
+nr_ctoks(Ts) --> [C], { code_type(C, space) }, !, nr_ctoks(Ts).
+nr_ctoks([[Q|Qs]|Ts]) --> [Q], { ( Q == 0'' ; Q == 0'" ) }, !, nr_cquoted(Q, Qs), nr_ctoks(Ts).
+nr_ctoks([[C|Cs]|Ts]) --> [C], { nr_cid(C) }, !, nr_cid_rest(Cs), nr_ctoks(Ts).
+nr_ctoks([[C|Cs]|Ts]) --> [C], { nr_csym(C) }, !, nr_csym_rest(Cs), nr_ctoks(Ts).
+nr_ctoks([[C]|Ts]) --> [C], nr_ctoks(Ts).
+
+nr_cquoted(Q, [0'\\, C|Cs]) --> [0'\\, C], !, nr_cquoted(Q, Cs).
+nr_cquoted(Q, [Q, Q|Cs]) --> [Q, Q], !, nr_cquoted(Q, Cs).
+nr_cquoted(Q, [Q]) --> [Q], !.
+nr_cquoted(Q, [C|Cs]) --> [C], !, nr_cquoted(Q, Cs).
+nr_cquoted(_, []) --> [].
+
+nr_cid_rest([0'', C|Cs]) --> [0'', C], { code_type(C, alpha) }, !, nr_cid_rest(Cs).
+nr_cid_rest([C|Cs]) --> [C], { nr_cid(C) }, !, nr_cid_rest(Cs).
+nr_cid_rest([]) --> [].
+
+nr_csym_rest([C|Cs]) --> [C], { nr_csym(C) }, !, nr_csym_rest(Cs).
+nr_csym_rest([]) --> [].
+
+nr_cid(C) :- code_type(C, alnum), !.
+nr_cid(0'_).
+
+nr_csym(C) :- memberchk(C, `#$&*+-./:<=>?@^~\\`).
+
+%% A code token's copy: a quoted atom the atom, a name the atom, a number
+%% the number (and its text), a run of symbols or a mark the atom. Kinds:
+%% 2 a name, 4 a quoted atom, 6 a number, 8 symbols, 10 a mark.
+neural_code_candidates(T, Slots) :-
+    atom_codes(T, Cs),
+    (   Cs = [0''|_] -> ( catch(term_to_atom(X, T), _, fail), atom(X) -> Slots = [slot(X, 4)] ; Slots = [] )
+    ;   Cs = [0'"|_] -> Slots = []
+    ;   Cs = [C|_], code_type(C, digit) -> ( catch(atom_number(T, N), _, fail) -> Slots = [slot(N, 6), slot(T, 2)] ; Slots = [slot(T, 2)] )
+    ;   Cs = [C|_], nr_cid(C) -> Slots = [slot(T, 2)]
+    ;   Cs = [C|_], nr_csym(C) -> Slots = [slot(T, 8)]
+    ;   Slots = [slot(T, 10)]
+    ).
+
 %% the shape of a token: 1 lower, 2 capitalised first word, 3 capitalised
 %% inside, 4 all capitals, 5 a number in it, 6 a mark
 nr_shape(T, _, 6) :- atom_codes(T, [C]), \+ nr_wc(C), !.
@@ -111,7 +187,9 @@ nr_suffix(T, S) :-
 %% noun's plural, 16 -ves f, 17 -ves fe, 18 -men man. The slot's kind id is
 %% Kind * 2 + 1 when the typology knows the atom, Kind * 2 when it does not.
 
-nr_k(4).
+%% the copy slots a token: four of English, two of code (a name, or a
+%% number and its text)
+nr_k(K) :- ( nr_text(code) -> K = 2 ; K = 4 ).
 
 neural_candidates(T, Slots) :-
     (   atom_codes(T, [C]), \+ nr_wc(C)
@@ -186,6 +264,8 @@ nr_name_vars(['$nr_v'(K)|Vs], K) :- K1 is K + 1, nr_name_vars(Vs, K1).
 nr_lin('$nr_v'(K)) --> !, [v(K)].
 nr_lin(X) --> { atomic(X), X \== [] }, !, [a(X)].
 nr_lin(L) --> { is_list(L) }, !, { length(L, N) }, [l(N)], nr_lins(L).
+nr_lin('$nr_var'(N)) --> { nr_text(code) }, !, [f('$nr_var', 1), a(N)].
+nr_lin(T) --> { nr_text(code) }, !, { compound_name_arguments(T, F, As), length(As, N) }, [c(N), a(F)], nr_lins(As).
 nr_lin(T) --> { T =.. [F|As], length(As, N) }, [f(F, N)], nr_lins(As).
 nr_lins([]) --> [].
 nr_lins([X|Xs]) --> nr_lin(X), nr_lins(Xs).
@@ -193,6 +273,7 @@ nr_lins([X|Xs]) --> nr_lin(X), nr_lins(Xs).
 nr_unlin('$nr_v'(K)) --> [v(K)], !.
 nr_unlin(X) --> [a(X)], !.
 nr_unlin(L) --> [l(N)], !, nr_unlins(N, L).
+nr_unlin(T) --> [c(N)], !, [a(F)], { atom(F) }, nr_unlins(N, As), { compound_name_arguments(T, F, As) }.
 nr_unlin(T) --> [f(F, N)], nr_unlins(N, As), { T =.. [F|As] }.
 nr_unlins(0, []) --> !.
 nr_unlins(N, [X|Xs]) --> nr_unlin(X), { N1 is N - 1 }, nr_unlins(N1, Xs).
@@ -209,6 +290,7 @@ nr_arity(a(_), 0).
 nr_arity(v(_), 0).
 nr_arity(l(N), N).
 nr_arity(f(_, N), N).
+nr_arity(c(N), A) :- A is N + 1.
 
 %% ---- the pairs ----------------------------------------------------------------
 
@@ -216,18 +298,46 @@ neural_pairs(File, Pairs) :-
     read_file_to_codes(File, Cs), atom_codes(A, Cs),
     atomic_list_concat(Lines, '\n', A),
     findall(S-IR, ( member(L, Lines), L \== '',
-                    atomic_list_concat([S, IRt|_], '\t', L),
-                    catch(term_to_atom(IR, IRt), _, fail) ), Pairs).
+                    atomic_list_concat([S, IRt|_], '\t', L), S \== none,
+                    nr_pair_term(IRt, IR) ), Pairs).
+
+%% A pair's term: a code pair's clause its variables '$nr_var'(Name).
+nr_pair_term(T, IR) :-
+    nr_text(code), !,
+    catch(read_term_from_atom(T, IR, [variable_names(Vs)]), _, fail),
+    maplist([N=V]>>( V = '$nr_var'(N) ), Vs).
+nr_pair_term(T, IR) :- catch(term_to_atom(IR, T), _, fail).
+
+%% '$nr_var'(Name) variables again, one a name.
+nr_unvar(T0, T) :- nr_unvar(T0, T, [], _).
+nr_unvar(X, X, M, M) :- var(X), !.
+nr_unvar('$nr_var'(N), V, M0, M) :- !, ( memberchk(N-V0, M0) -> V = V0, M = M0 ; M = [N-V|M0] ).
+nr_unvar(X, X, M, M) :- atomic(X), !.
+nr_unvar(T0, T, M0, M) :- T0 =.. [F|As0], nr_unvar_list(As0, As, M0, M), T =.. [F|As].
+nr_unvar_list([], [], M, M).
+nr_unvar_list([X0|Xs0], [X|Xs], M0, M) :- nr_unvar(X0, X, M0, M1), nr_unvar_list(Xs0, Xs, M1, M).
 
 neural_split(Pairs, Train, Dev, Test) :-
     findall(P, ( member(P, Pairs), nr_part(P, train) ), Train),
     findall(P, ( member(P, Pairs), nr_part(P, dev) ), Dev),
     findall(P, ( member(P, Pairs), nr_part(P, test) ), Test).
 
-nr_part(S-_, Part) :-
-    atom_codes(S, Cs), foldl(nr_hash_step, Cs, 5381, H), B is H mod 40,
+nr_part(S-IR, Part) :-
+    ( nr_text(code), nr_code_key(IR, K) -> Key = K ; Key = S ),
+    atom_codes(Key, Cs), foldl(nr_hash_step, Cs, 5381, H), B is H mod 40,
     (   B =< 1 -> Part = test ; B =:= 2 -> Part = dev ; Part = train ).
 nr_hash_step(C, H0, H) :- H is (H0 * 33 + C) mod 1000000007.
+
+%% A code pair's predicate, so that a predicate's clauses fall in one set.
+nr_code_key(X, _) :- var(X), !, fail.
+nr_code_key((H :- _), K) :- !, nr_code_key(H, K).
+nr_code_key((H --> _), K) :- !, nr_code_key(H, K).
+nr_code_key((H => _), K) :- !, nr_code_key(H, K).
+nr_code_key(mode(H, _), K) :- !, nr_code_key(H, K).
+nr_code_key(mode(H), K) :- !, nr_code_key(H, K).
+nr_code_key(test(N/A), K) :- !, format(atom(K), '~w/~w', [N, A]).
+nr_code_key(_:H, K) :- !, nr_code_key(H, K).
+nr_code_key(H, K) :- callable(H), functor(H, N, A), format(atom(K), '~w/~w', [N, A]).
 
 nr_default_pairs(F) :-
     nr_library_dir(D), atom_concat(D, '/reasoning/lexicon/prose-read.tsv', F), exists_file(F), !.
@@ -246,9 +356,9 @@ nr_library_dir(D) :-
 nr_freq_limit(200).
 
 nr_build_vocab(Train, vocab(WordsA, SufsA, TokA, TokList, Freq)) :-
-    findall(L, ( member(S-_, Train), neural_tokens(S, Ts), member(T, Ts), downcase_atom(T, L) ), Ws),
+    findall(L, ( member(S-_, Train), nr_tokens(S, Ts), member(T, Ts), downcase_atom(T, L) ), Ws),
     nr_counted(Ws, 2, WordList), nr_assoc_from(WordList, 2, WordsA),
-    findall(X, ( member(S-_, Train), neural_tokens(S, Ts), member(T, Ts), nr_suffix(T, X) ), Ss),
+    findall(X, ( member(S-_, Train), nr_tokens(S, Ts), member(T, Ts), nr_suffix(T, X) ), Ss),
     nr_counted(Ss, 5, SufList), nr_assoc_from(SufList, 2, SufsA),
     findall(X, ( member(_-IR, Train), neural_linear(IR, Seq), member(a(X), Seq), atom(X) ), As),
     msort(As, AsS), clumped(AsS, AsC), nr_freq_limit(Lim),
@@ -270,14 +380,14 @@ nr_assoc_from(List, From, Assoc) :-
 
 %% an example's targets: tok(Token) or copy(I, K)
 nr_example_targets(S, IR, Freq, Targets) :-
-    neural_tokens(S, Ts),
-    findall(Sl, ( member(T, Ts), neural_candidates(T, Sl) ), Slots),
+    nr_tokens(S, Ts),
+    findall(Sl, ( member(T, Ts), nr_cands(T, Sl) ), Slots),
     neural_linear(IR, Seq),
     findall(Tg, ( member(Tok, Seq), nr_target(Tok, Slots, Freq, Tg) ), Targets).
 
 nr_target(a(X), Slots, Freq, copy(I, K)) :-
-    atom(X), \+ get_assoc(X, Freq, _),
-    nth0(I, Slots, Sl), nth0(K, Sl, slot(X, _)), !.
+    (   atom(X) -> \+ get_assoc(X, Freq, _) ; number(X), nr_text(code) ),
+    nth0(I, Slots, Sl), nth0(K, Sl, slot(X0, _)), X0 == X, !.
 nr_target(Tok, _, _, tok(Tok)).
 
 %% ---- an example, encoded ----------------------------------------------------------
@@ -289,11 +399,11 @@ nr_target(Tok, _, _, tok(Tok)).
 
 nr_encode_sentence(V, S, enc(Ts, Wids, Sids, Shids, SlotRows)) :-
     V = vocab(WordsA, SufsA, _, _, _),
-    neural_tokens(S, Ts),
+    nr_tokens(S, Ts),
     findall(Id, ( member(T, Ts), downcase_atom(T, L), ( get_assoc(L, WordsA, Id0) -> Id = Id0 ; Id = 1 ) ), Wids),
     findall(Id, ( member(T, Ts), nr_suffix(T, X), ( get_assoc(X, SufsA, Id0) -> Id = Id0 ; Id = 1 ) ), Sids),
     findall(Id, ( nth0(I, Ts, T), nr_shape(T, I, Id) ), Shids),
-    findall(Sl, ( member(T, Ts), neural_candidates(T, Sl) ), SlotRows).
+    findall(Sl, ( member(T, Ts), nr_cands(T, Sl) ), SlotRows).
 
 nr_example(V, Cfg, S-IR, ex(E, Ins, Copies, Rems, Targets)) :-
     V = vocab(_, _, TokA, _, Freq),
@@ -545,9 +655,10 @@ nr_free_batch(EB, DB) :-
 
 neural_train(Name, Options) :-
     typology_load(english),
+    nr_default_cfg(Cfg0), nr_options_cfg(Options, Cfg0, Cfg),
+    nr_text_set(Cfg),
     ( memberchk(pairs_file(PF), Options) -> true ; nr_default_pairs(PF) ),
     neural_pairs(PF, Pairs), neural_split(Pairs, Train, Dev, _),
-    nr_default_cfg(Cfg0), nr_options_cfg(Options, Cfg0, Cfg),
     nr_build_vocab(Train, V),
     V = vocab(WordsA, SufsA, _, TokList, _),
     assoc_to_keys(WordsA, WK), length(WK, NW0), NW is NW0 + 2,
@@ -580,6 +691,9 @@ nr_options_cfg([O|Os], Cfg0, Cfg) :-
     ;   O = heads(H) -> nr_set(heads, H, Cfg0, Cfg1)
     ;   O = layers(E, Dc) -> nr_set(enc, E, Cfg0, Cx), nr_set(dec, Dc, Cx, Cfg1)
     ;   O = dropout(P) -> nr_set(drop, P, Cfg0, Cfg1)
+    ;   O = lmax(L) -> nr_set(lmax, L, Cfg0, Cfg1)
+    ;   O = tmax(T) -> nr_set(tmax, T, Cfg0, Cfg1)
+    ;   O = text(K) -> nr_set(text, K, Cfg0, Cfg1)
     ;   Cfg1 = Cfg0
     ),
     nr_options_cfg(Os, Cfg1, Cfg).
@@ -667,6 +781,7 @@ neural_ir_all(Model, Ss, IRs) :-
     neural_ir_all(Model, A, IA), neural_ir_all(Model, B, IB), append(IA, IB, IRs).
 neural_ir_all(Model, Ss, IRs) :-
     Model = model(Cfg, _, V, _),
+    nr_text_set(Cfg),
     nr_cfg(Cfg, lmax, LM),
     findall(R, ( member(S, Ss), ( nr_encode_sentence(V, S, E), E = enc(Ts, _, _, _, _), length(Ts, NT), NT =< LM -> R = E ; R = none ) ), Encs0),
     findall(E, ( member(E, Encs0), E \== none ), Encs),
@@ -679,7 +794,9 @@ neural_ir_all(Model, Ss, IRs) :-
 nr_merge([], _, []).
 nr_merge([none|Es], Seqs, [none|IRs]) :- !, nr_merge(Es, Seqs, IRs).
 nr_merge([_|Es], [Seq|Seqs], [IR|IRs]) :-
-    (   Seq == none -> IR = none ; neural_linear(IR, Seq) ),
+    (   Seq == none -> IR = none
+    ;   nr_text(code) -> ( catch(neural_linear(IR0, Seq), _, fail) -> nr_unvar(IR0, IR) ; IR = none )
+    ;   neural_linear(IR, Seq) ),
     nr_merge(Es, Seqs, IRs).
 
 %% THE SENTENCES ARE READ EIGHT AT A TIME: the decoder's attention is over
@@ -750,7 +867,7 @@ neural_evaluate(Model, Pairs, report(Exact, Complete, N)) :-
     findall(S, member(S-_, Pairs), Ss),
     neural_ir_all(Model, Ss, IRs),
     length(Pairs, N),
-    findall(x, ( nth0(I, Pairs, _-G), nth0(I, IRs, R), R \== none, R =@= G ), Xs), length(Xs, NX),
+    findall(x, ( nth0(I, Pairs, _-G0), nr_unvar(G0, G), nth0(I, IRs, R), R \== none, R =@= G ), Xs), length(Xs, NX),
     findall(x, ( member(R, IRs), R \== none ), Cs), length(Cs, NC),
     ( N > 0 -> Exact is NX / N, Complete is NC / N ; Exact = 0, Complete = 0 ).
 
@@ -785,6 +902,7 @@ neural_load(Name, model(Cfg, Ps, vocab(WordsA, SufsA, TokA, TokList, Freq), Size
     ;   throw(error(existence_error(neural, Name), neural_load/2))
     ),
     '$nr_vocab'(Name, sizes, Sizes),
+    nr_text_set(Cfg),
     typology_load(english),
     nr_load_list(Name, words, Ws), nr_assoc_from(Ws, 2, WordsA),
     nr_load_list(Name, sufs, Ss), nr_assoc_from(Ss, 2, SufsA),

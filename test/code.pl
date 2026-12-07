@@ -150,7 +150,9 @@ corpus_same(d(S, _, _, Opts, Text)) :-
 
 %% THE DATASET (corpus/cocolog/dataset.tsv, roundtrip.pl's dataset=): a row
 %% a predicate, and every 40th row's English, cut into its clauses and read,
-%% writes its Cocolog to the letter.
+%% writes its Cocolog to the letter, and that Cocolog reads as the same
+%% clauses -- and so does flow_chan_label/2's, whose clause ends with the
+%% atom `?' (through 1.214.0 its full stop made `?.', no token).
 dataset :-
     section('the dataset'),
     (   exists_file('corpus/cocolog/dataset.tsv')
@@ -158,7 +160,9 @@ dataset :-
         atom_codes(A, Cs), atomic_list_concat(Ls0, '\n', A), exclude(==(''), Ls0, Ls),
         length(Ls, NL),
         check('a row a predicate of a tier', NL, 4018),
-        findall(L, ( nth0(I, Ls, L), I mod 40 =:= 0 ), Sample),
+        findall(L, ( nth0(I, Ls, L), ( I mod 40 =:= 0 ; sub_atom(L, _, _, 0, '\tflow_chan_label/2\t') ; sub_atom(L, _, _, _, '\tflow_chan_label/2\t') ) ), Sample),
+        aggregate_all(count, ( member(L, Ls), atomic_list_concat(Fs, '\t', L), last(Fs, N), N \== none, length(Fs, 6) ), NN),
+        check('rows with natural English (all but flow\'s three generated tables)', NN, 4015),
         length(Sample, NS),
         include(dataset_row, Sample, Good), length(Good, NG),
         exclude(dataset_row, Sample, Bad),
@@ -168,22 +172,25 @@ dataset :-
     ).
 
 dataset_row(Row) :-
-    atomic_list_concat([En, Co, _, S, _], '\t', Row),
+    atomic_list_concat([En, Co, _, S, _|_], '\t', Row),
     findall(P-T-N-W, ( cocolog_op(S, P, T, N), findall(P0-T0, current_op(P0, T0, N), W) ), Ops),
     forall(member(P-T-N-_, Ops), catch(op(P, T, N), _, true)),
     (   code_sentences(En, Ss), code_split(Ss, Cls),
-        maplist([C, X]>>( code_read(english, C, T1, Ns), dataset_text(T1, Ns, X) ), Cls, Xs),
-        atomic_list_concat(Xs, ' ', Co)
+        maplist([C, X-T1]>>( code_read(english, C, T1, Ns), code_text(T1, Ns, X) ), Cls, XTs),
+        findall(X, member(X-_, XTs), Xs), atomic_list_concat(Xs, ' ', Co),
+        findall(T1, member(_-T1, XTs), Terms),
+        dataset_terms(Co, Terms0), Terms0 =@= Terms
     ->  R = yes ; R = no ),
     forall(member(_-T-N-W, Ops),
            ( catch(op(0, T, N), _, true), forall(member(P0-T0, W), catch(op(P0, T0, N), _, true)) )),
     R == yes.
 
-%% A clause as the dataset writes it (roundtrip.pl's rt_text/3), `.' after.
-dataset_text(C, Ns, X) :-
-    Os = [quoted(true), variable_names(Ns), spacing(next_argument)],
-    Ps = [priority(1199)|Os],
-    (   nonvar(C), C = (H :- B), nonvar(H) -> format(atom(X0), '~W :- ~W', [H, Ps, B, Ps])
-    ;   format(atom(X0), '~W', [C, Os])
-    ),
-    atom_concat(X0, '.', X).
+%% The row's Cocolog read as Cocolog: the clauses its English says.
+dataset_terms(Co, Ts) :-
+    tmp_file(dataset, F),
+    open(F, write, O), write(O, Co), nl(O), close(O),
+    open(F, read, In), dataset_read(In, Ts), close(In),
+    delete_file(F).
+
+dataset_read(In, Ts) :-
+    read_term(In, T, []), ( T == end_of_file -> Ts = [] ; Ts = [T|Ts1], dataset_read(In, Ts1) ).

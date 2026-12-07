@@ -45,6 +45,19 @@
 %%                                             with no row (N/A-Count, the
 %%                                             commonest first)
 %%
+%%     explain_mode(+Lang, +Line, -English)    a line of a predicate written
+%%                                             in C, as tools/logic/defs.pl
+%%                                             writes it (since 1.215.0):
+%%                                             mode(Head, Det), mode(Head) or
+%%                                             test(Name/Arity) -- `sort/2
+%%                                             takes two arguments: the
+%%                                             first argument, an input, and
+%%                                             the second argument, an
+%%                                             output. It succeeds exactly
+%%                                             once.' Each mode (+, -, ?, :)
+%%                                             and each determinism has
+%%                                             words of its own.
+%%
 %% explain_text/3 says before the first clause of a predicate it explains
 %% (not one the translator says) the role of each argument, where one is
 %% more than a term: `area/3 takes three arguments: W, an input; H, an
@@ -55,7 +68,8 @@
 %% obeys them, and they stay.
 
 :- module(explain, [explain_text/3, explain_file/3, explain_measure/3,
-                    explain_arguments/3, explain_arguments_measure/3]).
+                    explain_arguments/3, explain_arguments_measure/3,
+                    explain_mode/3]).
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/logic)).
@@ -1105,5 +1119,39 @@ ex_list(T, [], T).
 
 ex_write(T, A) :-
     with_output_to(string(S), writeq(T)), atom_string(A, S).
+
+%% ---- a line of a predicate written in C ------------------------------------------
+
+explain_mode(L, Line, E) :-
+    ex_lang(L),
+    ex_mode_line(Line, E).
+
+ex_mode_line(test(N/A), E) :- !,
+    ex_write(N, NW),
+    format(atom(E), '~w/~w is a test: it succeeds or it fails.', [NW, A]).
+ex_mode_line(mode(H, Det), E) :- !,
+    ex_mode_args(H, P), ex_det_words(Det, W),
+    format(atom(E), '~w ~w', [P, W]).
+ex_mode_line(mode(H), E) :-
+    ex_mode_args(H, E).
+
+%% The argument sentence of the head's modes: a mode alone (`+'), or a
+%% mode over the argument's name (`+'KeyHex'').
+ex_mode_args(H, P) :-
+    callable(H), functor(H, N, A),
+    findall(role(Nm, R, declared),
+            ( between(1, A, I), arg(I, H, M0),
+              (   compound(M0), M0 =.. [M, Nm0] -> atom(Nm0), Nm = Nm0
+              ;   M = M0, ex_ordinal(I, O), format(atom(Nm), 'the ~w argument', [O]) ),
+              ex_mode_role(M, R) ),
+            Rs),
+    length(Rs, A),
+    ex_args_sentence(N/A, plain, Rs, P).
+
+ex_det_words(det, 'It succeeds exactly once.').
+ex_det_words(semidet, 'It succeeds at most once.').
+ex_det_words(nondet, 'It can succeed more than once.').
+ex_det_words(failure, 'It always fails.').
+ex_det_words(erroneous, 'It always raises an error.').
 
 ex_terms(Ts, As) :- maplist(ex_term, Ts, As).

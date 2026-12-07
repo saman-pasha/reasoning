@@ -41,7 +41,14 @@ and loses no line; regenerate the corpus from a newer cocolog and run it
 again, with `dataset=corpus/cocolog/dataset.tsv' (step 5, since 1.214.0:
 a row a predicate, its English and its Cocolog, variables named as the
 English names them), which is written again whenever code.pl or the
-corpus changes. What bites: a name of one capital is a variable's, so `p' is
+corpus changes -- and then `tools/logic/natural.pl -- jobs=4' (since
+1.215.0, 25 minutes), which adds the natural English (explain.pl's) as
+the sixth column and writes `corpus/cocolog/clauses.tsv', the network's
+pairs. The network is library(reasoning/neural)'s text(code) kind
+(`tools/neural/train.pl -- pairs=corpus/cocolog/clauses.tsv text=code
+lmax=128 tmax=160 name=code'); its dev and test sets are whole
+predicates, and the English kind and the shipped neural.rows do not
+change with it. What bites: a name of one capital is a variable's, so `p' is
 `Atom_p'; the variable `I' reads as the pronoun, so the names skip it; a
 source's operators stand for that source alone, and what stood before
 (`:=' is the system's) is put back after it.
