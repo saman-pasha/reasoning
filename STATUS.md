@@ -261,9 +261,85 @@ What the calculator needed from the expander:
 
 1. A number word with a hyphen (`thirty-five') is not read, nor `times'
    or `divided by' between number words, nor digits: the calculator makes
-   digits words, so it reads up to twenty and the tens alone.
+   digits words, so it reads up to twenty and the tens alone. Done in
+   1.226.0, but `one'.
 2. A calculator's memory (`Add five to it.', `What is the total?') is not
    kept.
+
+**1.226.0: TIMES, DIVIDED BY AND NUMBER WORDS WITH A HYPHEN** (the owner:
+"Make times, divided by and hyphen numbers read"). The English reader
+reads:
+
+- `times' and `divided by' between two number words: `Two times three is
+  six.' copula(present, pos, np_pp(np(two, sg, mass, []), pp(times,
+  np(three, sg, mass, []))), np(six, sg, mass, [])), `Ten divided by two
+  is five.' pp(divided_by, ...). They are late adpositions (1.203.0's
+  rows for one read) of a new list of the template's,
+  ty_adjective_list(english, number_adposition, [times, divided_by]):
+  their rows are made only where their words stand between two number
+  words, the text's first word too, and their chance is the first after
+  the plain read (as the last chance, `What is two plus three times
+  four?' cost 4.2 million inferences, over the measure's limit; it costs
+  0.88 million now). A late adposition of several words is its meaning's
+  parts (divided_by is `divided by'). `He eats three times a day.', `He
+  came three times.', `At times he sings.' and `The land was divided by
+  the river.' read as they did, and level 2 knows divided_by as an
+  adposition's meaning (typology_meaning/3).
+- the number words zero, thirteen to nineteen, sixty to ninety, and a
+  decade and a unit joined by a hyphen (`thirty-five'): ty_number_noun/1
+  has them, and templates/english.pl has the noun rows the import has
+  not (sixteen to eighteen, the decades past fifty and 60 words with a
+  hyphen; the import has thirteen to fifteen, nineteen, and twelve words
+  with a hyphen: `twenty-one' to `twenty-nine', `forty-five', `sixty-nine'
+  and `seventy-eight').
+
+What the reader needed:
+
+- The chance of a phrase adverb first (1.204.0) takes no `two times'
+  before a number word (ty_pw_times_ok/2, the phrase word's own test):
+  `Two times three is six.' read `three is two_times six'.
+- No adjective takes a phrase of minus, plus, times or divided by:
+  `What is seventy-eight minus two?' read ap('seventy-eight', pp(minus,
+  ...)).
+- A number noun takes no adjective `plus', `minus' or a number word:
+  `What is nineteen plus nineteen?' read np(nineteen, sg, mass,
+  [nineteen, plus]).
+- A number noun stands alone where its word is an adjective's too:
+  ty_mass_ok/3 refused a bare noun of such a word in the plain pass
+  (`thirteen', `zero' and `seventy-two' are WordNet adjectives), and the
+  chance, which reads once, did not read `ten times thirteen'.
+
+The number tool takes `divided by' (`What is ten divided by four?': `Ten
+divided by four is 2.5.'; a quotient that is no whole number in digits,
+six places at most; `What is ten divided by zero?': none(division_by_zero),
+`a division by zero'), and a number word the reader takes for an
+adjective's as a copula's predicate (`Nineteen times two is
+thirty-eight.' adj(['thirty-eight']): `38 = 38'). Lesson 12 reads `7 plus
+35' now, has a step for times and divided by, and makes a sign between
+two spaces its word (`2 + 3 * 4': `Two plus three times four is
+fourteen.').
+
+The measures, 1.226.0: of the 8 000, 7 332 into the IR, 7 309 into
+English, 6 258 the same sentence, 7 261 into Cocolog, 1.220.0's table
+line for line; of the 16 000, 14 288, 14 234, 11 598 and 14 167, two
+lines more than 1.220.0's (`A strapping boy of eighteen.', its number a
+noun now, and `Four times three equals twelve.' equal(times(four,
+three), twelve)), and `A holdover from the sixties.' reads the decade's
+plural, np(sixty, pl, def, []), as `the thirties' reads, where it was a
+noun `sixties'. The live test's check `German: a noun with a capital is
+a noun no table has, not a name' is red on 1.225.0 too, and is no part
+of this change.
+
+**Not done** (1.226.0):
+
+1. `one' is no number to the reader (it is an article and a pronoun):
+   `What is one plus two?' and `Four minus three equals one.' read
+   nothing, and the calculator's `1' with them.
+2. A number past ninety-nine in words (`a hundred and five'), a fraction
+   (`a half', `three quarters') and a decimal in words (`two point five')
+   are not read; the number tool writes a quotient that is no whole
+   number in digits.
+3. A calculator's memory (1.225.0's item 2) is not kept.
 
 ## IR MINING (the owner, 2026-12-07)
 

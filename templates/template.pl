@@ -583,7 +583,11 @@ ty_conjunct_marks(xx).
 %%                                     adverb's word read as an adposition
 %%                                     only where the words read nothing
 %%                                     else, `The haul up the hill went
-%%                                     very slowly.', a list)
+%%                                     very slowly.', a list; since
+%%                                     1.226.0 number_adposition: a late
+%%                                     adposition read only between two
+%%                                     number's words, `Two times three
+%%                                     is six.', a list)
 %% ty_adjective_list(xx, Kind, Base).
 %%   e.g. ty_adjective_list(english, infinitive, [indisposed, disinclined, loath, able, unable, glad, eager, willing, ...]).
 

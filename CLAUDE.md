@@ -124,6 +124,19 @@ the merge does not see it. **A test added to a chain of if-then-elses that
 the reader runs at each pattern item costs every reading a step**: the
 made(T, N) test cost one line of the 16 000 its place under the limit;
 a dispatch by the first argument (`ty_tense_item/5`) costs one call.
+Since 1.226.0 `times` and `divided by` are late adpositions of the
+template's `ty_adjective_list(L, number_adposition, Ms)`: their rows are
+made only where their words stand between two number words, and their
+chance (`ty_nadp_chance/3`) is the first after the plain read. What
+bites: **a bare noun whose word is an adjective's too is refused by
+`ty_mass_ok/3`**, and only a later pass of the plain read reads it, so a
+chance that reads once did not read `ten times thirteen` (`thirteen`,
+`zero` and `seventy-two` are WordNet adjectives; `ten` is not): a number
+noun is let through by `ty_number_noun/1`; **a row a chance asserts for
+its read makes `'$ty_adpw'` of each of its words and `'$ty_adpf'` of its
+first** (`ty_ladp_row/3`), or no noun's tail opens on it; and **the
+phrase-word chances ask `ty_pw_times_ok/2`**, or `Two times three is
+six.` reads `three is two_times six`.
 
 ## The reverse-engineering goal (the owner, 2026-12-07)
 

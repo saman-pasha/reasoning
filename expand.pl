@@ -1071,7 +1071,10 @@ ex_code_english(Code, T) :-
 %% np(two, ...)))) is worked out: `What is five minus two?' answers `Five
 %% minus two is three.', and `Two plus two is four.' agrees with it where
 %% `Two plus two is five.' does not. The words are English's, from zero to
-%% ninety-nine; a number past them is written in digits.
+%% ninety-nine; a number past them is written in digits. Since 1.226.0
+%% `divided by' too, and the words of a decade and a unit (`thirty-five')
+%% as the reader reads them: `What is ten divided by four?' answers `Ten
+%% divided by four is 2.5.', a division by zero none(division_by_zero).
 ex_nb_takes(A) :-
     (   A = find_definition(NP) ; A = find_explanation(NP) ), !,
     ex_nb_expr(NP).
@@ -1079,7 +1082,9 @@ ex_nb_takes(A) :-
     A =.. [F, C], memberchk(F, [check_consistency, verify, check_truth]),
     ex_nb_claim(C, _, _, _, _), !.
 
-ex_nb_expr(np_pp(_, pp(Op, _))) :- memberchk(Op, [plus, minus, times]).
+ex_nb_expr(np_pp(_, pp(Op, _))) :- ex_nb_op(Op).
+
+ex_nb_op(Op) :- memberchk(Op, [plus, minus, times, divided_by]).
 
 ex_nb_claim(C0, Pol, X, VX, VY) :-
     ex_unref(C0, C),
@@ -1097,6 +1102,8 @@ ex_nb_run(A, O) :-
         ;   ex_nb_text(V, T)
         ),
         O = found([answer(V, T)])
+    ;   ex_nb_zero(NP)
+    ->  O = none(division_by_zero)
     ;   O = none(not_a_number)
     ).
 ex_nb_run(A, O) :-
@@ -1114,6 +1121,9 @@ ex_nb_run(A, O) :-
 %% right, np_pp(ten, pp(minus, np_pp(four, pp(plus, two)))), which is 8,
 %% not 4; times before plus and minus.
 ex_nb_value(np(W, sg, _, []), V) :- !, ex_nb_word(W, V).
+%% A number's word the reader takes for an adjective's, a copula's
+%% predicate (since 1.226.0: `Nineteen times two is thirty-eight.').
+ex_nb_value(adj([W]), V) :- !, atom(W), ex_nb_word(W, V).
 ex_nb_value(E, V) :-
     E = np_pp(_, pp(_, _)),
     ex_nb_flat(E, [X|OYs]),
@@ -1122,15 +1132,25 @@ ex_nb_value(E, V) :-
     ex_nb_sum(Ts, V).
 
 ex_nb_flat(np_pp(X, pp(Op, Y)), [X, Op|Rest]) :- !,
-    memberchk(Op, [plus, minus, times]), ex_nb_flat(Y, Rest).
+    ex_nb_op(Op), ex_nb_flat(Y, Rest).
 ex_nb_flat(X, [X]).
 
 ex_nb_leaf(X, V) :- X = np(_, _, _, _), ex_nb_value(X, V).
 
-%% The products first: [V0, plus, V1, times, V2] is [V0, plus, V1*V2].
+%% The products and the quotients first, from the left: [V0, plus, V1,
+%% times, V2] is [V0, plus, V1*V2].
 ex_nb_times([], V, [V]).
-ex_nb_times([times, Y|Rest], V0, Ts) :- !, ex_nb_leaf(Y, VY), V1 is V0 * VY, ex_nb_times(Rest, V1, Ts).
+ex_nb_times([Op, Y|Rest], V0, Ts) :-
+    memberchk(Op, [times, divided_by]), !,
+    ex_nb_leaf(Y, VY), ex_nb_apply(Op, V0, VY, V1), ex_nb_times(Rest, V1, Ts).
 ex_nb_times([Op, Y|Rest], V0, [V0, Op|Ts]) :- ex_nb_leaf(Y, VY), ex_nb_times(Rest, VY, Ts).
+
+ex_nb_apply(times, A, B, V) :- V is A * B.
+ex_nb_apply(divided_by, A, B, V) :- B =\= 0, V is A / B.
+
+%% A division by zero in the phrase.
+ex_nb_zero(E) :-
+    ex_nb_flat(E, Xs), append(_, [divided_by, Y|_], Xs), ex_nb_leaf(Y, VY), VY =:= 0, !.
 
 ex_nb_sum([V], V) :- !.
 ex_nb_sum([A, Op, B|Rest], V) :-
@@ -1156,6 +1176,7 @@ ex_nb_unit(seventy, 70). ex_nb_unit(eighty, 80). ex_nb_unit(ninety, 90).
 %% A number's words: one of the table, a ten and a unit joined by a hyphen,
 %% `minus' before a number under zero, digits past ninety-nine.
 ex_nb_text(V, T) :- V < 0, !, V1 is -V, ex_nb_text(V1, T1), atom_concat('minus ', T1, T).
+ex_nb_text(V, T) :- float(V), !, ex_nb_float_text(V, T).
 ex_nb_text(V, T) :- ex_nb_unit(T, V), !.
 ex_nb_text(V, T) :-
     V < 100, !, VT is V - V mod 10, VU is V mod 10,
@@ -1163,6 +1184,16 @@ ex_nb_text(V, T) :-
 ex_nb_text(V, T) :- atom_number(T, V).
 
 ex_nb_np(V, np(W, sg, mass, [])) :- ex_nb_text(V, W).
+
+%% A quotient that is no whole number in digits, six places at most, the
+%% zeros after its last digit taken off (2.5, 0.333333).
+ex_nb_float_text(V, T) :-
+    format(atom(A), '~6f', [V]), atom_codes(A, Cs0),
+    reverse(Cs0, R0), ex_nb_trim(R0, R), reverse(R, Cs), atom_codes(T, Cs).
+
+ex_nb_trim([0'0|R0], R) :- !, ex_nb_trim(R0, R).
+ex_nb_trim([0'.|R], R) :- !.
+ex_nb_trim(R, R).
 
 %% ---- the clock ---------------------------------------------------------------
 
@@ -1750,4 +1781,5 @@ ex_why(no_query, 'no query').
 ex_why(no_model, 'no model (expand_set(model, on), and a key or a stub)').
 ex_why(no_reply, 'the model gave no reply').
 ex_why(failed, 'the tool failed').
+ex_why(division_by_zero, 'a division by zero').
 ex_why(W, T) :- format(atom(T), '~q', [W]).

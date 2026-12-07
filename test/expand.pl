@@ -151,6 +151,21 @@ numbers :-
     last_outcomes('What is twelve plus thirty?', 1, R2c),
     ( memberchk(number-found([answer(_, T2c)]), R2c) -> true ; T2c = R2c ),
     check('an answer no noun of the template writes, a sentence still', T2c, 'Twelve plus thirty is forty-two.'),
+    %% 1.226.0: times, divided by and the words of a decade and a unit
+    forall(member(Q-Want, ['What is two times three?'-(6-'Two times three is six.'),
+                           'What is two plus three times four?'-(14-'Two plus three times four is fourteen.'),
+                           'What is seven plus thirty-five?'-(42-'Seven plus thirty-five is forty-two.'),
+                           'What is ten divided by four?'-(2.5-'Ten divided by four is 2.5.')]),
+           ( last_outcomes(Q, 1, Rq),
+             ( memberchk(number-found([answer(Vq, Tq)]), Rq) -> true ; Vq = Rq, Tq = Rq ),
+             atomic_list_concat(['worked out (since 1.226.0): ', Q], Lq),
+             check(Lq, Vq-Tq, Want) )),
+    last_outcomes('What is ten divided by zero?', 1, R2d),
+    ( memberchk(number-O2d, R2d) -> true ; O2d = R2d ),
+    check('a division by zero is no number', O2d, none(division_by_zero)),
+    last_outcomes('What is ten divided by three?', 1, R2g),
+    ( memberchk(number-found([answer(_, T2g)]), R2g) -> true ; T2g = R2g ),
+    check('a quotient that is no whole number, six places at most', T2g, 'Ten divided by three is 3.333333.'),
     last_outcomes('Two plus two is four.', 2, Rs3),
     ( memberchk(number-found([proved(_, number(E3))]), Rs3) -> true ; E3 = Rs3 ),
     check('a sum that agrees', E3, '4 = 4'),
@@ -158,7 +173,13 @@ numbers :-
     ( Rs4 = [kb-false([disproved(_, number(E4))])] -> true ; E4 = Rs4 ),
     check('a false sum is not kept', E4, '4, not 5'),
     expand_kb(K5),
-    check('the knowledge base keeps the true one alone', K5, ['four(plus(two, two)).']).
+    check('the knowledge base keeps the true one alone', K5, ['four(plus(two, two)).']),
+    last_outcomes('Nineteen times two is thirty-eight.', 2, R2e),
+    ( memberchk(number-found([proved(_, number(E2e))]), R2e) -> true ; E2e = R2e ),
+    check('a product that agrees, its number an adjective\'s word (since 1.226.0)', E2e, '38 = 38'),
+    last_outcomes('Ten divided by two is four.', 1, R2f),
+    ( R2f = [kb-false([disproved(_, number(E2f))])] -> true ; E2f = R2f ),
+    check('a quotient that does not', E2f, '5, not 4').
 
 %% The clock (since 1.222.0), at 16:00 on Monday 7 December 2026, UTC (the
 %% stamp and the zone the test sets).

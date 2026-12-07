@@ -205,6 +205,76 @@ ty_noun(english, twenty, none, unknown, twenty, twenties).
 ty_noun(english, thirty, none, unknown, thirty, thirties).
 ty_noun(english, forty, none, unknown, forty, forties).
 ty_noun(english, fifty, none, unknown, fifty, fifties).
+%% Since 1.226.0 the teens and the decades the import has not, and a
+%% decade and a unit joined by a hyphen (`Seven plus thirty-five is
+%% forty-two.').
+ty_noun(english, sixteen, none, unknown, sixteen, sixteens).
+ty_noun(english, seventeen, none, unknown, seventeen, seventeens).
+ty_noun(english, eighteen, none, unknown, eighteen, eighteens).
+ty_noun(english, sixty, none, unknown, sixty, sixties).
+ty_noun(english, seventy, none, unknown, seventy, seventies).
+ty_noun(english, eighty, none, unknown, eighty, eighties).
+ty_noun(english, ninety, none, unknown, ninety, nineties).
+ty_noun(english, 'thirty-one', none, unknown, 'thirty-one', 'thirty-ones').
+ty_noun(english, 'thirty-two', none, unknown, 'thirty-two', 'thirty-twos').
+ty_noun(english, 'thirty-three', none, unknown, 'thirty-three', 'thirty-threes').
+ty_noun(english, 'thirty-four', none, unknown, 'thirty-four', 'thirty-fours').
+ty_noun(english, 'thirty-five', none, unknown, 'thirty-five', 'thirty-fives').
+ty_noun(english, 'thirty-six', none, unknown, 'thirty-six', 'thirty-sixes').
+ty_noun(english, 'thirty-seven', none, unknown, 'thirty-seven', 'thirty-sevens').
+ty_noun(english, 'thirty-eight', none, unknown, 'thirty-eight', 'thirty-eights').
+ty_noun(english, 'thirty-nine', none, unknown, 'thirty-nine', 'thirty-nines').
+ty_noun(english, 'forty-one', none, unknown, 'forty-one', 'forty-ones').
+ty_noun(english, 'forty-two', none, unknown, 'forty-two', 'forty-twos').
+ty_noun(english, 'forty-three', none, unknown, 'forty-three', 'forty-threes').
+ty_noun(english, 'forty-four', none, unknown, 'forty-four', 'forty-fours').
+ty_noun(english, 'forty-six', none, unknown, 'forty-six', 'forty-sixes').
+ty_noun(english, 'forty-seven', none, unknown, 'forty-seven', 'forty-sevens').
+ty_noun(english, 'forty-eight', none, unknown, 'forty-eight', 'forty-eights').
+ty_noun(english, 'forty-nine', none, unknown, 'forty-nine', 'forty-nines').
+ty_noun(english, 'fifty-one', none, unknown, 'fifty-one', 'fifty-ones').
+ty_noun(english, 'fifty-two', none, unknown, 'fifty-two', 'fifty-twos').
+ty_noun(english, 'fifty-three', none, unknown, 'fifty-three', 'fifty-threes').
+ty_noun(english, 'fifty-four', none, unknown, 'fifty-four', 'fifty-fours').
+ty_noun(english, 'fifty-five', none, unknown, 'fifty-five', 'fifty-fives').
+ty_noun(english, 'fifty-six', none, unknown, 'fifty-six', 'fifty-sixes').
+ty_noun(english, 'fifty-seven', none, unknown, 'fifty-seven', 'fifty-sevens').
+ty_noun(english, 'fifty-eight', none, unknown, 'fifty-eight', 'fifty-eights').
+ty_noun(english, 'fifty-nine', none, unknown, 'fifty-nine', 'fifty-nines').
+ty_noun(english, 'sixty-one', none, unknown, 'sixty-one', 'sixty-ones').
+ty_noun(english, 'sixty-two', none, unknown, 'sixty-two', 'sixty-twos').
+ty_noun(english, 'sixty-three', none, unknown, 'sixty-three', 'sixty-threes').
+ty_noun(english, 'sixty-four', none, unknown, 'sixty-four', 'sixty-fours').
+ty_noun(english, 'sixty-five', none, unknown, 'sixty-five', 'sixty-fives').
+ty_noun(english, 'sixty-six', none, unknown, 'sixty-six', 'sixty-sixes').
+ty_noun(english, 'sixty-seven', none, unknown, 'sixty-seven', 'sixty-sevens').
+ty_noun(english, 'sixty-eight', none, unknown, 'sixty-eight', 'sixty-eights').
+ty_noun(english, 'seventy-one', none, unknown, 'seventy-one', 'seventy-ones').
+ty_noun(english, 'seventy-two', none, unknown, 'seventy-two', 'seventy-twos').
+ty_noun(english, 'seventy-three', none, unknown, 'seventy-three', 'seventy-threes').
+ty_noun(english, 'seventy-four', none, unknown, 'seventy-four', 'seventy-fours').
+ty_noun(english, 'seventy-five', none, unknown, 'seventy-five', 'seventy-fives').
+ty_noun(english, 'seventy-six', none, unknown, 'seventy-six', 'seventy-sixes').
+ty_noun(english, 'seventy-seven', none, unknown, 'seventy-seven', 'seventy-sevens').
+ty_noun(english, 'seventy-nine', none, unknown, 'seventy-nine', 'seventy-nines').
+ty_noun(english, 'eighty-one', none, unknown, 'eighty-one', 'eighty-ones').
+ty_noun(english, 'eighty-two', none, unknown, 'eighty-two', 'eighty-twos').
+ty_noun(english, 'eighty-three', none, unknown, 'eighty-three', 'eighty-threes').
+ty_noun(english, 'eighty-four', none, unknown, 'eighty-four', 'eighty-fours').
+ty_noun(english, 'eighty-five', none, unknown, 'eighty-five', 'eighty-fives').
+ty_noun(english, 'eighty-six', none, unknown, 'eighty-six', 'eighty-sixes').
+ty_noun(english, 'eighty-seven', none, unknown, 'eighty-seven', 'eighty-sevens').
+ty_noun(english, 'eighty-eight', none, unknown, 'eighty-eight', 'eighty-eights').
+ty_noun(english, 'eighty-nine', none, unknown, 'eighty-nine', 'eighty-nines').
+ty_noun(english, 'ninety-one', none, unknown, 'ninety-one', 'ninety-ones').
+ty_noun(english, 'ninety-two', none, unknown, 'ninety-two', 'ninety-twos').
+ty_noun(english, 'ninety-three', none, unknown, 'ninety-three', 'ninety-threes').
+ty_noun(english, 'ninety-four', none, unknown, 'ninety-four', 'ninety-fours').
+ty_noun(english, 'ninety-five', none, unknown, 'ninety-five', 'ninety-fives').
+ty_noun(english, 'ninety-six', none, unknown, 'ninety-six', 'ninety-sixes').
+ty_noun(english, 'ninety-seven', none, unknown, 'ninety-seven', 'ninety-sevens').
+ty_noun(english, 'ninety-eight', none, unknown, 'ninety-eight', 'ninety-eights').
+ty_noun(english, 'ninety-nine', none, unknown, 'ninety-nine', 'ninety-nines').
 %% `no' as a noun (since 1.205.0), read only before a copula's word (`His
 %% no was loud and clear.'; `She is no more.' and `no eggs' keep the
 %% article).
@@ -1245,7 +1315,10 @@ ty_noun_list(english, rank, known_noun).
 %% `up', `past' and `round' adpositions only where the words read nothing
 %% else (since 1.203.0: `The haul up the hill went very slowly.', `The shot
 %% buzzed past his ear.', `She placed her arms round him.').
-ty_adjective_list(english, late_adposition, [up, past, round]).
+%% Since 1.226.0 `times' and `divided by' between two number's words
+%% (`Two times three is six.', `Ten divided by two is five.').
+ty_adjective_list(english, late_adposition, [up, past, round, times, divided_by]).
+ty_adjective_list(english, number_adposition, [times, divided_by]).
 %% The adverbs of a clause's end, an adposition's word too (since 1.211.0:
 %% `With the cross of Jesus marching on before.').
 ty_adjective_list(english, end_adverb, [before]).

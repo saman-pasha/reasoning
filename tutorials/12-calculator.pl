@@ -9,7 +9,9 @@
 %% A CALCULATOR THAT READS ENGLISH. A line goes in (`What is 5 plus 3?',
 %% `Five plus three is nine.'); the reader makes it an IR, the miner says
 %% what it asks for, and the expander hands each action to every tool that
-%% takes it. The built-in number tool works the sum out. Then INTEGRITY
+%% takes it. The built-in number tool works the sum out: plus, minus, and
+%% since 1.226.0 times and divided by, and the number words of a decade
+%% and a unit (`thirty-five'). Then INTEGRITY
 %% (since 1.224.0) merges what the tools gave into one result, `merged':
 %% the calculator answers with that one result, never with a tool's alone.
 %%
@@ -27,6 +29,7 @@ main :-
     expand_reset,
     asking,
     digits,
+    times_and_divided_by,
     telling,
     two_calculators,
     a_wrong_calculator,
@@ -62,9 +65,12 @@ calc_merged(disputed(N, For, Against), A) :-
 calc_outcome(found([answer(_, A)|_]), A).
 calc_outcome(found([proved(_, number(_))]), 'Yes, that is right.').
 calc_outcome(false([disproved(_, number(E))]), A) :- format(atom(A), 'No: ~w.', [E]).
+calc_outcome(none(division_by_zero), 'You cannot divide by zero.').
 
 %% Digits are made words, as the reader reads number words alone: `5 plus
-%% 3' is `five plus three' (up to ninety-nine).
+%% 3' is `five plus three' (up to ninety-nine). A sign between two spaces
+%% is its word: `6 * 7' is `six times seven', `9 / 3' `nine divided by
+%% three'.
 calc_words(Line, Text) :-
     atom_codes(Line, Cs),
     calc_digits(Cs, Ws),
@@ -78,7 +84,17 @@ calc_digits([C|Cs], Ws) :-
     (   calc_word(N, W) -> atom_codes(W, WCs) ; WCs = [C|Ds] ),
     calc_digits(Rest, Ws1),
     append(WCs, Ws1, Ws).
+calc_digits([0' , S, 0' |Cs], Ws) :-
+    calc_sign(S, W), !,
+    atom_codes(W, WCs),
+    calc_digits(Cs, Ws1),
+    append([0' |WCs], [0' |Ws1], Ws).
 calc_digits([C|Cs], [C|Ws]) :- calc_digits(Cs, Ws).
+
+calc_sign(0'+, plus).
+calc_sign(0'-, minus).
+calc_sign(0'*, times).
+calc_sign(0'/, 'divided by').
 
 calc_run([C|Cs], [C|Ds], Rest) :- code_type(C, digit), !, calc_run(Cs, Ds, Rest).
 calc_run(Cs, [], Cs).
@@ -100,7 +116,8 @@ calc_unit(seventy, 70). calc_unit(eighty, 80). calc_unit(ninety, 90).
 %% ---- a second calculator, the program's own tool -----------------------------
 
 %% abacus works out a sum of two number words by its own walk of the IR,
-%% np_pp(X, pp(plus | minus, Y)). It answers as the number tool answers,
+%% np_pp(X, pp(plus | minus | times | divided_by, Y)). It answers as the
+%% number tool answers,
 %% answer(Number, Text), so the merge finds that the two numbers are one.
 abacus_takes(find_definition(E)) :- abacus_value(E, _).
 
@@ -110,7 +127,11 @@ abacus(find_definition(E), found([answer(V, T)])) :-
 
 abacus_value(np_pp(np(X, sg, _, []), pp(Op, np(Y, sg, _, []))), V) :-
     calc_unit(X, A), calc_unit(Y, B),
-    (   Op == plus -> V is A + B ; Op == minus -> V is A - B ).
+    (   Op == plus -> V is A + B
+    ;   Op == minus -> V is A - B
+    ;   Op == times -> V is A * B
+    ;   Op == divided_by -> B =\= 0, V is A / B
+    ).
 
 %% faulty works a sum out one too high.
 faulty(find_definition(E), found([answer(V, T)])) :-
@@ -129,15 +150,34 @@ asking :-
     must('a sum of three numbers, from the left', A2, 'Ten minus four plus two is eight.').
 
 %% 2. DIGITS. The calculator makes them words before the reader reads. The
-%% reader reads a number word of one word (up to twenty, and the tens): a
-%% word with a hyphen (`thirty-five') is not read yet, so `7 plus 35' is not.
+%% reader reads a number word from zero to ninety-nine, a decade and a unit
+%% joined by a hyphen too (`thirty-five', since 1.226.0). `one' is no
+%% number to the reader yet (it is an article and a pronoun), so `1 plus 2'
+%% is not read.
 digits :-
     calc('What is 12 plus 30?', A1),
     must('digits', A1, 'Twelve plus thirty is forty-two.'),
     calc('What is 7 plus 35?', A2),
-    must('a number of two words, not read yet', A2, 'I cannot read that.').
+    must('a number of two words, joined by a hyphen', A2, 'Seven plus thirty-five is forty-two.'),
+    calc('What is 1 plus 2?', A3),
+    must('one, not read as a number yet', A3, 'I cannot read that.').
 
-%% 3. TELLING. A sum said as a fact is checked: a true one is kept, a false
+%% 3. TIMES AND DIVIDED BY (since 1.226.0). The products and the quotients
+%% first, then the sums, from the left; a quotient that is no whole number
+%% in digits, six places at most; a division by zero is no number.
+times_and_divided_by :-
+    calc('What is 6 times 7?', A1),
+    must('a product', A1, 'Six times seven is forty-two.'),
+    calc('What is 2 + 3 * 4?', A2),
+    must('the product first', A2, 'Two plus three times four is fourteen.'),
+    calc('What is 9 / 3?', A3),
+    must('a quotient', A3, 'Nine divided by three is three.'),
+    calc('What is 10 divided by 4?', A4),
+    must('a quotient that is no whole number', A4, 'Ten divided by four is 2.5.'),
+    calc('What is 5 divided by 0?', A5),
+    must('a division by zero', A5, 'You cannot divide by zero.').
+
+%% 4. TELLING. A sum said as a fact is checked: a true one is kept, a false
 %% one is refused, and the knowledge base keeps no false sum.
 telling :-
     expand_reset,
@@ -148,7 +188,7 @@ telling :-
     expand_kb(K),
     must('what the knowledge base keeps', K, ['eight(plus(five, three)).']).
 
-%% 4. TWO CALCULATORS. The program registers abacus; now two tools work
+%% 5. TWO CALCULATORS. The program registers abacus; now two tools work
 %% the sum out, and the merge keeps one answer that both gave.
 two_calculators :-
     expand_register(abacus, abacus_takes, abacus, 'a second calculator'),
@@ -157,12 +197,14 @@ two_calculators :-
     (   memberchk(merged-M, Rs) -> true ; M = Rs ),
     must('one answer, two tools', M, answers([answer('Five plus three is eight.', [number, abacus])])).
 
-%% 5. A WRONG CALCULATOR. faulty says 9: two numbers for one sum are a
+%% 6. A WRONG CALCULATOR. faulty says 9: two numbers for one sum are a
 %% dispute, and the number tool, trusted over a program's tools, decides.
 a_wrong_calculator :-
     expand_register(faulty, abacus_takes, faulty, 'a calculator that is wrong'),
     calc('What is five plus three?', A),
     must('the dispute, and the trusted answer', A, '8 (number and abacus say so; faulty said another number)'),
+    calc('What is 6 times 7?', A2),
+    must('the same of a product', A2, '42 (number and abacus say so; faulty said another number)'),
     expand_unregister(faulty),
     expand_unregister(abacus).
 

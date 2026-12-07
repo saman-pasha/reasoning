@@ -240,7 +240,11 @@
 %%                                     adverb's word read as an adposition
 %%                                     only where the words read nothing
 %%                                     else, `The haul up the hill went
-%%                                     very slowly.', a list)
+%%                                     very slowly.', a list; since
+%%                                     1.226.0 number_adposition: a late
+%%                                     adposition read only between two
+%%                                     number's words, `Two times three
+%%                                     is six.', a list)
 %%     ty_noun_list(L, Kind, Base)     the nouns of lexicon/Base.txt, or of
 %%                                     the list Base, are of Kind (since
 %%                                     1.96.0; infinitive: one an infinitive
@@ -2757,6 +2761,10 @@ ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR) :-
     ;   ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
         ty_meas_ok(IR1, L)
     *-> true
+    ;   ty_nadp_chance(L, Lowered, NMs),
+        ty_ladp_rows(L, NMs, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_ladp_used(NMs, IR1)
+    *-> true
     ;   ty_dbl_text(L, Text, Lowered, Text1),
         ty_read_one(L, Text1, IR2, Topics),
         IR1 = '$ty_out'(IR2)
@@ -2974,19 +2982,47 @@ ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR) :-
 %% (`he ended up losing money' read `losing' as money's adjective). The writer writes an IR with
 %% such a phrase with the same rows (ty_ir_ladp/3), and level 2 asks
 %% typology_meaning/3, which answers for it.
+%% Since 1.226.0 a late adposition of several words is its meaning's parts
+%% (divided_by is `divided by'), and one of the template's
+%% ty_adjective_list(L, number_adposition, Ms) stands only between two
+%% number's words, the text's first word too (`Two times three is six.'
+%% copula(present, pos, np_pp(np(two, sg, mass, []), pp(times, np(three,
+%% sg, mass, []))), np(six, sg, mass, [])), `Ten divided by two is
+%% five.'): `three times a day' and `divided by the river' read as they
+%% did. Under its rows a number's word is a noun before its first word
+%% ('$ty_nadpf'/2, ty_number_noun_ok//2).
 ty_late_adp(L, M) :-
     ty_adjective_list(L, late_adposition, Ms), is_list(Ms), memberchk(M, Ms).
 
 ty_ladp_chance(L, Lowered, Ms) :-
     ty_adjective_list(L, late_adposition, Ms0), is_list(Ms0),
+    findall(M, ( member(M, Ms0), \+ ty_number_adp(L, M), once(ty_ladp_at(L, Lowered, M)) ), Ms),
+    Ms \== [].
+
+%% The number adpositions' chance (since 1.226.0) is the first after the
+%% plain read: their words between two number's words read nothing else,
+%% and as the last chance `What is two plus three times four?' cost 4.2
+%% million inferences.
+ty_nadp_chance(L, Lowered, Ms) :-
+    ty_adjective_list(L, number_adposition, Ms0), is_list(Ms0),
     findall(M, ( member(M, Ms0), once(ty_ladp_at(L, Lowered, M)) ), Ms),
     Ms \== [].
 
 ty_ladp_at(L, Lowered, M) :-
-    append(Pre, [B, M|Post], Lowered), Pre = [_|_], atom(B),
-    \+ ( Post = [N1|_], atom(N1), atom_concat(_, ing, N1) ),
-    \+ ty_ladp_measure(L, B),
-    \+ ty_ladp_phrasal(L, Pre, B, M).
+    ty_ladp_words(M, Ws),
+    append(Pre, [B|Rest], Lowered), atom(B), append(Ws, Post, Rest),
+    (   ty_number_adp(L, M)
+    ->  ty_number_noun(B), Post = [N1|_], atom(N1), ty_number_noun(N1)
+    ;   Pre = [_|_],
+        \+ ( Post = [N1|_], atom(N1), atom_concat(_, ing, N1) ),
+        \+ ty_ladp_measure(L, B),
+        \+ ty_ladp_phrasal(L, Pre, B, M)
+    ).
+
+ty_ladp_words(M, Ws) :- atomic_list_concat(Ws, '_', M).
+
+ty_number_adp(L, M) :-
+    ty_adjective_list(L, number_adposition, Ms), is_list(Ms), memberchk(M, Ms).
 
 ty_ladp_measure(L, B) :-
     ty_noun_list(L, measure, Ns), is_list(Ns),
@@ -3002,11 +3038,17 @@ ty_ladp_rows(L, Ms, G) :-
                        ty_local(forall(member(M, Ms), ty_ladp_row(L, M, retract)))).
 
 ty_ladp_row(L, M, assertz) :-
-    assertz(ty_adposition(L, M, [M])), assertz('$ty_adpw'(M, L, M)),
-    ( '$ty_adpf'(M, L) -> true ; assertz('$ty_adpf'(M, L)), assertz('$ty_ladpf'(M, L)) ).
+    ty_ladp_words(M, Ws), Ws = [F|_],
+    assertz(ty_adposition(L, M, Ws)),
+    forall(member(W, Ws), assertz('$ty_adpw'(W, L, M))),
+    ( '$ty_adpf'(F, L) -> true ; assertz('$ty_adpf'(F, L)), assertz('$ty_ladpf'(F, L)) ),
+    ( ty_number_adp(L, M) -> assertz('$ty_nadpf'(F, L)) ; true ).
 ty_ladp_row(L, M, retract) :-
-    ignore(retract(ty_adposition(L, M, [M]))), ignore(retract('$ty_adpw'(M, L, M))),
-    ( retract('$ty_ladpf'(M, L)) -> ignore(retract('$ty_adpf'(M, L))) ; true ).
+    ty_ladp_words(M, Ws), Ws = [F|_],
+    ignore(retract(ty_adposition(L, M, Ws))),
+    forall(member(W, Ws), ignore(retract('$ty_adpw'(W, L, M)))),
+    ( retract('$ty_ladpf'(F, L)) -> ignore(retract('$ty_adpf'(F, L))) ; true ),
+    ignore(retract('$ty_nadpf'(F, L))).
 
 ty_ladp_used(Ms, IR) :- member(M, Ms), ty_ladp_in(IR, M), !.
 
@@ -3832,12 +3874,15 @@ ty_cfront_chance(L, [_|Written1], [W0|Lowered1], W, Written1, Lowered1) :-
 %% Einstein.'), a word of the phrase word's lists (ty_pw_lists/2), read
 %% with its rows (ty_pw_rows/3) as the one word's: the rows of the phrase
 %% word's chance come too late for it, as that chance reads the words
-%% with no front adverb's chance.
+%% with no front adverb's chance. Since 1.226.0 not a run whose last word
+%% is `times' before a number's word (`Two times three is six.' was
+%% `three is two_times six').
 ty_cfront_pw_chance(L, Written, Lowered, M, J, Written1, Lowered1) :-
     ty_pw_lists(L, Ks), Ks \== [],
     member(N, [4, 3, 2]), length(Run0, N), append(Run0, Lowered1, Lowered), maplist(atom, Run0),
     Lowered1 = [_, _|_],
     ty_pw_comma(Run0, Run, _),
+    last(Run, Z), ty_pw_times_ok(Z, Lowered1),
     atomic_list_concat(Run, '_', M),
     member(adverb-B, Ks), ty_lex_base_read(B), '$ty_lexw'(B, M), !,
     length(Written0, N), append(Written0, Written1, Written),
@@ -4132,6 +4177,11 @@ ty_pw_comma(Run0, Run, C) :-
 ty_pw_words_ok(Run, Rest) :-
     Run = [F|_], ( F == too -> Rest == [] ; true ),
     last(Run, Z), \+ memberchk(Z, [a, an, the, of, to, for, with, by, from, at, into, than, as, that]),
+    ty_pw_times_ok(Z, Rest).
+
+%% A last word `times' before a number's word (since 1.210.0), asked of the
+%% phrase adverb first too (since 1.226.0, ty_cfront_pw_chance/7).
+ty_pw_times_ok(Z, Rest) :-
     \+ ( Z == times, nonvar(Rest), Rest = [N|_], atom(N), ( ty_number_noun(N) -> true ; N == one ) ).
 
 ty_pw_rows(L, Js, G) :-
@@ -15211,6 +15261,7 @@ ty_feats_links(L) :-
 :- dynamic('$ty_redupw'/3).
 :- dynamic('$ty_gradew'/4).
 :- dynamic('$ty_ladpf'/2).
+:- dynamic('$ty_nadpf'/2).
 :- dynamic('$ty_gradey'/2).
 :- dynamic('$ty_lexr'/3).
 :- dynamic('$ty_lexr_read'/1).
@@ -15484,8 +15535,8 @@ ty_np_part(n, Ps, L, np(M, N, _, As), got(_, noun(G, A), _, _, PG), Next) -->
     [W],
     { ty_linked_here(Ps, As, PG, Next, C2, Linked),
       ty_linked_word(L, n, C2, Linked, W0, W, ty_noun_lookup(L, M, G, A, N, W0)),
-      \+ ( N == pl, ty_number_noun(M), \+ memberchk(M, [twenty, thirty, forty, fifty]) ) },
-    ty_number_noun_ok(L, M),
+      \+ ( N == pl, ty_number_noun(M), \+ memberchk(M, [twenty, thirty, forty, fifty, sixty, seventy, eighty, ninety]) ) },
+    ty_number_noun_ok(L, M, As),
     ty_meant(L, noun(M), [W]).
 
 %% A number's word is a noun alone (since 1.205.0: `two as its base', `at
@@ -15499,18 +15550,24 @@ ty_np_part(n, Ps, L, np(M, N, _, As), got(_, noun(G, A), _, _, PG), Next) -->
 %% Since 1.210.0 a number's word is a noun before `minus', `plus' and `equals'
 %% (`Four minus three equals one.'), the two adpositions of their own:
 %% np_pp(np(four, sg, mass, []), pp(minus, np(three, sg, mass, []))).
+%% Since 1.226.0 before a number adposition's first word under its rows
+%% too (`times', `divided by': ty_late_adp/2), and with no adjective `plus',
+%% `minus' or a number's word (`What is nineteen plus nineteen?' was
+%% np(nineteen, sg, mass, [nineteen, plus])).
 %% `no' as a noun (since 1.205.0) only before a copula's word (`His no was
 %% loud and clear.').
-ty_number_noun_ok(_, no, S, S) :- !,
+ty_number_noun_ok(_, no, _, S, S) :- !,
     (   var(S) -> true ; S = [W|_], memberchk(W, [was, is, were, are]) ).
-ty_number_noun_ok(L, M, S, S) :-
+ty_number_noun_ok(L, M, As, S, S) :-
     (   atom(M), ty_number_noun(M),
-        nonvar(S), S = [W|S1], atom(W),
-        \+ memberchk(W, [minus, plus, equals]),
-        (   ty_word_class(L, noun, W) -> true
-        ;   ty_word_class(L, adjective, W) -> true
-        ;   ty_word_class(L, adverb, W) -> true
-        ;   memberchk(W, [or, to]), S1 = [W2|_], atom(W2), ( ty_number_noun(W2) -> true ; W2 == one )
+        (   nonvar(S), S = [W|S1], atom(W),
+            \+ memberchk(W, [minus, plus, equals]), \+ '$ty_nadpf'(W, L),
+            (   ty_word_class(L, noun, W) -> true
+            ;   ty_word_class(L, adjective, W) -> true
+            ;   ty_word_class(L, adverb, W) -> true
+            ;   memberchk(W, [or, to]), S1 = [W2|_], atom(W2), ( ty_number_noun(W2) -> true ; W2 == one )
+            )
+        ;   nonvar(As), member(A, As), atom(A), ( memberchk(A, [plus, minus]) -> true ; ty_number_noun(A) )
         )
     ->  fail
     ;   true
@@ -15533,6 +15590,37 @@ ty_number_noun(twenty).
 ty_number_noun(thirty).
 ty_number_noun(forty).
 ty_number_noun(fifty).
+%% Since 1.226.0 zero, the teens, the decades past fifty and a decade and a
+%% unit joined by a hyphen (`thirty-five').
+ty_number_noun(zero).
+ty_number_noun(thirteen). ty_number_noun(fourteen). ty_number_noun(fifteen).
+ty_number_noun(sixteen). ty_number_noun(seventeen). ty_number_noun(eighteen).
+ty_number_noun(nineteen). ty_number_noun(sixty). ty_number_noun(seventy).
+ty_number_noun(eighty). ty_number_noun(ninety).
+ty_number_noun('twenty-one'). ty_number_noun('twenty-two'). ty_number_noun('twenty-three').
+ty_number_noun('twenty-four'). ty_number_noun('twenty-five'). ty_number_noun('twenty-six').
+ty_number_noun('twenty-seven'). ty_number_noun('twenty-eight'). ty_number_noun('twenty-nine').
+ty_number_noun('thirty-one'). ty_number_noun('thirty-two'). ty_number_noun('thirty-three').
+ty_number_noun('thirty-four'). ty_number_noun('thirty-five'). ty_number_noun('thirty-six').
+ty_number_noun('thirty-seven'). ty_number_noun('thirty-eight'). ty_number_noun('thirty-nine').
+ty_number_noun('forty-one'). ty_number_noun('forty-two'). ty_number_noun('forty-three').
+ty_number_noun('forty-four'). ty_number_noun('forty-five'). ty_number_noun('forty-six').
+ty_number_noun('forty-seven'). ty_number_noun('forty-eight'). ty_number_noun('forty-nine').
+ty_number_noun('fifty-one'). ty_number_noun('fifty-two'). ty_number_noun('fifty-three').
+ty_number_noun('fifty-four'). ty_number_noun('fifty-five'). ty_number_noun('fifty-six').
+ty_number_noun('fifty-seven'). ty_number_noun('fifty-eight'). ty_number_noun('fifty-nine').
+ty_number_noun('sixty-one'). ty_number_noun('sixty-two'). ty_number_noun('sixty-three').
+ty_number_noun('sixty-four'). ty_number_noun('sixty-five'). ty_number_noun('sixty-six').
+ty_number_noun('sixty-seven'). ty_number_noun('sixty-eight'). ty_number_noun('sixty-nine').
+ty_number_noun('seventy-one'). ty_number_noun('seventy-two'). ty_number_noun('seventy-three').
+ty_number_noun('seventy-four'). ty_number_noun('seventy-five'). ty_number_noun('seventy-six').
+ty_number_noun('seventy-seven'). ty_number_noun('seventy-eight'). ty_number_noun('seventy-nine').
+ty_number_noun('eighty-one'). ty_number_noun('eighty-two'). ty_number_noun('eighty-three').
+ty_number_noun('eighty-four'). ty_number_noun('eighty-five'). ty_number_noun('eighty-six').
+ty_number_noun('eighty-seven'). ty_number_noun('eighty-eight'). ty_number_noun('eighty-nine').
+ty_number_noun('ninety-one'). ty_number_noun('ninety-two'). ty_number_noun('ninety-three').
+ty_number_noun('ninety-four'). ty_number_noun('ninety-five'). ty_number_noun('ninety-six').
+ty_number_noun('ninety-seven'). ty_number_noun('ninety-eight'). ty_number_noun('ninety-nine').
 %% Part a's adjectives with an adjective's adposition phrase last where
 %% ty_np//4 found one may be there (p(_, _, yes), ty_np_adjs//5), told by
 %% the clause's head, which costs a call nothing.
@@ -15782,7 +15870,9 @@ ty_det_word(L, Def, GN, W) :-
 %% AN ANIMAL'S WHOSE PLURAL IS ITS OWN WORD (since 1.203.0: `fish', `deer',
 %% its meat) in the chance of a bare noun (ty_massa_read/7, '$ty_massa'):
 %% `Fish is eaten.', `Fish usually goes with white wine.', which read none;
-%% the plain passes keep the plural, `He caught fish.'.
+%% the plain passes keep the plural, `He caught fish.'. A NUMBER'S WORD
+%% (since 1.226.0) whose word is an adjective's too (`thirteen', `zero',
+%% `seventy-two'), as its noun rows say it (`What is ten times thirteen?').
 ty_mass_ok(L, M, As) :-
     nonvar(M),
     once(ty_noun(L, M, _, A, Sg, Pl)),
@@ -15796,7 +15886,8 @@ ty_mass_ok(L, M, As) :-
     (   nb_current('$ty_mass_adj', yes) -> true
     ;   nb_current('$ty_massr', on), member(X, As), \+ ( compound(X), X = ap(_, _) ) -> true
     ;   nb_current('$ty_massa', on) -> true
-    ;   \+ ty_word_class(L, adjective, Sg)
+    ;   \+ ty_word_class(L, adjective, Sg) -> true
+    ;   ty_number_noun(M)
     ),
     \+ ( ty_noun(L, M2, _, _, _, Sg), M2 \== M ),
     \+ '$ty_nobare'(L, Sg).
@@ -16087,7 +16178,12 @@ ty_ap(L, A, P, NP, R, S0, S) :-
     ( nb_current('$ty_case', C0) -> true ; C0 = '$none' ),
     ty_ap_parts(Place, L, A, P, NP, R, C0, none, plain, S0, S),
     ty_ap_adj_ok(A),
+    \+ ty_number_op(P),
     \+ ( P == to, A = adv(_, A2), compound(A2), ty_ap_too(A) ).
+
+%% No adjective takes a phrase of arithmetic (since 1.226.0: `What is
+%% seventy-eight minus two?' was ap('seventy-eight', pp(minus, ...))).
+ty_number_op(P) :- atom(P), memberchk(P, [minus, plus, times, divided_by]).
 
 %% Graded twice and one grade `too': a phrase of `to' after it is the
 %% infinitive's (since 1.161.0 only then: `It is now quite clear to me.').
@@ -16108,7 +16204,7 @@ ty_ap_item(L, A, P, NP, R, End, D, S0, S) :-
     '$ty_apc'(L, Place),
     ( nb_current('$ty_case', C0) -> true ; C0 = '$none' ),
     ty_ap_parts(Place, L, A, P, NP, R, C0, End, D, S0, S),
-    atom(A).
+    atom(A), \+ ty_number_op(P).
 
 %% AN EQUATIVE (since 1.145.0, ty_equative/3): the row's words, one plain
 %% adjective and the adposition phrase of the row's Prep, ap(adv(Prep, A),
