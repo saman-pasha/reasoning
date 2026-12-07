@@ -128,8 +128,25 @@ vocabulary :-
 network :-
     section('network'),
     (   catch(( T := zeros([1]), tensor_free(T) ), _, fail)
-    ->  network_checks
+    ->  network_checks, code_network_checks
     ;   format("     (skipped: no tensors here -- library(torch) needs libtorch)~n", [])
+    ).
+
+%% THE CODE MODEL, code.rows (since 1.216.0), read back by
+%% neural_code_pretrained/1 and held to clauses of predicates it never saw
+%% (corpus/cocolog/clauses.tsv's test set, whole predicates).
+code_network_checks :-
+    (   exists_file('code.rows')
+    ->  neural_code_pretrained(M),
+        neural_pairs('corpus/cocolog/clauses.tsv', Ps), neural_split(Ps, _, _, Test),
+        length(Sub, 100), append(Sub, _, Test),
+        neural_evaluate(M, Sub, report(Ex, Co, N)),
+        format("     100 test clauses of unseen predicates: exact ~4f, complete ~4f~n", [Ex, Co]),
+        check('100 test clauses', N, 100),
+        yes_no(Co >= 0.95, GC), check('one complete term for nearly every clause', GC, yes),
+        yes_no(Ex >= 0.35, GE), check('exact on 35 % of the test clauses or more', GE, yes),
+        neural_pretrained(_)
+    ;   format("     (skipped: no code.rows -- tools/neural/train.pl -- text=code writes it)~n", [])
     ).
 
 %% THE SHIPPED MODEL, neural.rows, as tools/neural/train.pl wrote it, read

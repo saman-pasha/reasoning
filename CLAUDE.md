@@ -48,7 +48,11 @@ pairs. The network is library(reasoning/neural)'s text(code) kind
 (`tools/neural/train.pl -- pairs=corpus/cocolog/clauses.tsv text=code
 lmax=128 tmax=160 name=code'); its dev and test sets are whole
 predicates, and the English kind and the shipped neural.rows do not
-change with it. What bites: a name of one capital is a variable's, so `p' is
+change with it. Since 1.216.0 its model is `code.rows' at the root
+(neural_code_pretrained/1; 9 000 steps, 83 minutes on four cores): 42.3 %
+of 430 test clauses of unseen predicates exact, 95.4 % one complete term;
+test/neural.pl holds its first 100 test clauses to 35 % and 95 %.
+Training it again is the owner's call (an hour and a half of the box). What bites: a name of one capital is a variable's, so `p' is
 `Atom_p'; the variable `I' reads as the pronoun, so the names skip it; a
 source's operators stand for that source alone, and what stood before
 (`:=' is the system's) is put back after it.

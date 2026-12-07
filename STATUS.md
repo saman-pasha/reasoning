@@ -32,7 +32,9 @@ builtins 802 lines and 765 predicates. Step (5), the dataset, is done at
 a natural English beside the frame English (the owner, 2026-12-07: "Add
 the natural English column first, then train") and a row a clause for
 the network (`corpus/cocolog/clauses.tsv`, 8 467); step (6), the network,
-is trained on the natural English (1.216.0).
+is trained on the natural English at 1.216.0: `code.rows', 42.3 % of
+the clauses of predicates it never saw written exactly (430 clauses),
+95.4 % as one complete term (below).
 
 **The corpus** (since 1.212.0): `corpus/cocolog/defs.pl`, a fact a
 clause, written by `tools/logic/defs.pl -- COCOLOG_DIR OUT` from
@@ -1233,6 +1235,42 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.216.0: the first network that reads English and writes Cocolog**
+(the owner, 2026-12-07: "then we mush have a generative neural network
+that gets english and generates cocolog"; "Add the natural English
+column first, then train").
+
+1. THE MODEL, `code.rows' (15.7 MB), library(reasoning/neural)'s
+   transformer of the English model's size (d 128, 4 heads, 2 + 2
+   layers) in the text(code) kind, trained on corpus/cocolog/clauses.tsv:
+   `tools/neural/train.pl -- pairs=corpus/cocolog/clauses.tsv text=code
+   lmax=128 tmax=160 name=code out=code.rows steps=9000 batch=16
+   eval=3000 test=yes', 83 minutes on four cores (0.55 s a step). 7 375
+   pairs fit 128 tokens of English and 160 of sequence (of 8 467); the
+   dev set (189 clauses of 100 predicates) and the test set (430 of 204)
+   are whole predicates the training never saw.
+2. THE MEASURE, clauses of unseen predicates written exactly (=@=, the
+   variables by their names): dev 41.3 % at step 3 000, 47.1 % at 6 000,
+   47.6 % at 9 000; the test set 42.3 %, and 95.4 % one complete term. By
+   tier: the builtins' modes 39 of 48 (81 %), tier 1 33 of 73 (45 %),
+   tier 2 110 of 309 (36 %). neural_code_pretrained/1 loads it;
+   neural_ir/3 with it reads English into a clause. test/neural.pl holds
+   the first 100 test clauses to 35 % exact and 95 % complete (39 % and
+   97 % now; the greedy decoder has no chance in it).
+3. WHAT IT GETS WRONG: long clauses of deep nesting (a clause with an
+   if-then-else inside a conjunction comes apart); a constant of the
+   English not copied (`'$compound'(A, B, C, 1)' got A for 1, `'your
+   predicate'' a variable, `clay_option' as `clay_opt'); a builtin said in
+   words read as another (`J is the element at index G of B, counted from
+   1' as element/3, not nth1/3). The training loss falls near 0 while the
+   dev measure stays near 47 %: the network over-fits 7 375 pairs.
+
+Not done: the clauses past 128 tokens of English or 160 of sequence
+(13 %) and flow's three generated tables are no pairs; a beam or a
+constrained decoder (the arity of a known predicate, the names the
+English holds); more pairs (the frame English as a second sentence of
+each clause, other programs' clauses); a larger model or a longer run.
 
 **1.215.0: the natural English, and the network's kind of text for
 Cocolog** (the owner, 2026-12-07: "Add the natural English column first,

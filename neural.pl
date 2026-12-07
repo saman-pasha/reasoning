@@ -86,6 +86,11 @@
 %%
 %%     neural_code_tokens(+Text, -Tokens)
 %%     neural_code_candidates(+Token, -Slots)
+%%     neural_code_pretrained(-Model)    the model in this knowledge base under
+%%                                       `code', else the one shipped beside the
+%%                                       library, code.rows (COCOLOG_CODE_MODEL
+%%                                       names another); neural_ir/3 with it
+%%                                       reads English into a Cocolog clause
 
 :- use_module(library(torch)).
 :- use_module(library(tensor_expr)).
@@ -943,7 +948,31 @@ neural_pretrained(Model) :-
         ),
         nb_setval('$nr_pretrained', M1),
         Model = M1
-    ).
+    ),
+    Model = model(Cfg, _, _, _), nr_text_set(Cfg).
+
+%% the code model (since 1.216.0), as neural_pretrained/1 is the English one
+neural_code_pretrained(Model) :-
+    (   catch(nb_getval('$nr_code_pretrained', M0), _, M0 = none), M0 \== none
+    ->  Model = M0
+    ;   (   catch(neural_load(code, M1), error(existence_error(neural, _), _), fail)
+        ->  true
+        ;   nr_code_model_file(File),
+            retractall('$nr_vocab'(code, _, _)), retractall('$te_param'(code, _, _)), retractall('$te_chunk'(code, _, _, _)),
+            consult(File), neural_load(code, M1)
+        ),
+        nb_setval('$nr_code_pretrained', M1),
+        Model = M1
+    ),
+    Model = model(Cfg, _, _, _), nr_text_set(Cfg).
+
+nr_code_model_file(File) :-
+    getenv('COCOLOG_CODE_MODEL', File), File \== '', exists_file(File), !.
+nr_code_model_file(File) :-
+    nr_library_dir(D), atom_concat(D, '/reasoning/code.rows', File), exists_file(File), !.
+nr_code_model_file(_) :-
+    throw(error(existence_error(neural, code_pretrained),
+                context(neural_code_pretrained/1, 'no model named code here and no code.rows beside the library: tools/neural/train.pl -- pairs=corpus/cocolog/clauses.tsv text=code name=code out=code.rows writes it'))).
 
 nr_model_file(File) :-
     getenv('COCOLOG_NEURAL_MODEL', File), File \== '', exists_file(File), !.
