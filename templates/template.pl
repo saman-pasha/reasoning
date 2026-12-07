@@ -697,9 +697,30 @@ ty_adverb_inside(xx).
 %%                                     participle]); a row after another of
 %%                                     the same tense is read and never
 %%                                     written (English [can, not, ...]
-%%                                     after [cannot, ...], `couldn't')
+%%                                     after [cannot, ...], `couldn't');
+%%                                     since 1.220.0 the item made(T, N)
+%%                                     is the form ty_form_rule/7 makes
+%%                                     (Spanish imperative neg [no,
+%%                                     made(subjunctive, sg(2))])
 %% ty_tense_form(xx, Tense, Number, Polarity, Pattern).
 %%   e.g. ty_tense_form(english, future, any, pos, [will, form(present, pl)]).
+
+%%     ty_form_rule(L, Tense, Number, Base, From, To, Test)
+%%                                     a verb's form Tense/Number that a
+%%                                     pattern's item made(Tense, Number)
+%%                                     names (since 1.220.0): its form Base,
+%%                                     form(T, N), with To where From ends
+%%                                     it, where Test holds -- none, or
+%%                                     form(T2, N2)-E: the verb's form
+%%                                     T2/N2 is the stem (Base less From)
+%%                                     and E; the rows in their order, the
+%%                                     first that fits and holds (Spanish
+%%                                     subjunctive sg(2), form(present,
+%%                                     sg(1)): co ques where the present sg
+%%                                     is the stem and ca, `busco' `busques';
+%%                                     o as, `abro' `abras'; voy vayas)
+%% ty_form_rule(xx, Tense, Number, Base, From, To, Test).
+%%   e.g. ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), voy, vayas, none).
 
 %%     ty_tense_like(L, Level, Tense, As)
 %%                                     the language has no form of Tense
@@ -1398,3 +1419,16 @@ ty_subject_unsaid(xx, 3).
 %%                                     (Spanish `no lo ve')
 %%   (keep it where the language does this, else delete it)
 ty_clitic(xx, o).
+
+%%     ty_clitic_after(L, Join, Swaps) a positive command's clitic stands
+%%                                     after its verb, in one word (since
+%%                                     1.220.0): Join joined (Italian
+%%                                     `Vedilo'), stress (joined, and the
+%%                                     verb's stressed vowel written with
+%%                                     its mark where the word's stress
+%%                                     then needs one: Spanish `Míralo')
+%%                                     or hyphen (French `Regarde-le');
+%%                                     Swaps the clitic's words From-To
+%%                                     there (French [me-moi, te-toi])
+%% ty_clitic_after(xx, Join, Swaps).
+%%   e.g. ty_clitic_after(spanish, stress, []).

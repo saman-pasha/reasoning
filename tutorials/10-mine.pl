@@ -27,6 +27,7 @@ main :-
     statements,
     a_text,
     context,
+    other_languages,
     said,
     format("~ndone~n", []).
 
@@ -111,7 +112,20 @@ context :-
     mine_text(english, 'It will rain.', mined(_, _, Act4, _, _)),
     must('will with no speaker predicts', Act4, predict).
 
-%% 7. SAID: a result in English, the IRs in it written by the writer.
+%% 7. OTHER LANGUAGES (since 1.220.0): the IR is the same for every
+%% language, so a command of each is mined by the same rules: a Spanish
+%% denied command in the subjunctive, an Italian command of a verb in -are,
+%% a clitic after a command's verb, a German strong command.
+other_languages :-
+    forall(member(L, [spanish, italian, french, german]), typology_load(L)),
+    findall(L-T-A, ( member(L-T, [spanish-'No abras la puerta.', italian-'Guarda il cane.',
+                                   italian-'Vedilo.', french-'Regarde-le.', german-'Nimm den Apfel.']),
+                     mine_text(L, T, mined(_, _, A, _, _)) ), Got),
+    must('five commands', Got,
+         [spanish-'No abras la puerta.'-prohibit, italian-'Guarda il cane.'-order,
+          italian-'Vedilo.'-order, french-'Regarde-le.'-order, german-'Nimm den Apfel.'-order]).
+
+%% 8. SAID: a result in English, the IRs in it written by the writer.
 said :-
     mine_text(english, 'Can a calculator draw graphs?', R),
     mine_say(R, Text),

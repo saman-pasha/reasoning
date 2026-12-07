@@ -15,7 +15,7 @@
 main :-
     typology_load(english),
     forall(member(S, [tables, statements, questions, commands, social, forms_1218, said, shapes,
-                      sentences, context, languages, corpus]), once(S)),
+                      sentences, context, windows, languages, corpus]), once(S)),
     checks_done.
 
 %% Every act is of a family the table has, every action of the table has a
@@ -137,7 +137,7 @@ forms_1218 :-
     row('What does calculator mean?', question(what), question, ask_definition, find_definition),
     row('Hi.', interjection, social, greet, reply),
     row('Many thanks.', interjection, social, thank, reply),
-    row('Thank you very much.', interjection, social, thank, reply),
+    row('Thank you very much.', command, social, thank, reply),
     row('Oh.', interjection, exclaim, exclaim, note_feeling),
     row('The train should be late.', statement, tell, expect, store_fact),
     row('He should know the answer.', statement, tell, expect, store_fact),
@@ -217,6 +217,21 @@ context :-
     mine_text(english, 'It can draw graphs.', mined(_, _, A1, _, _)),
     check('`it\' alone is no agent', A1, possibility).
 
+%% Where the whole text does not read within its budget, each sentence is
+%% read with the two before it, else the one before it (since 1.220.0).
+windows :-
+    section('a text read in windows'),
+    T = 'A calculator is a device. The dog barks. It can draw graphs.',
+    b_setval('$mn_text_budget', 1000),
+    mine_sentences(english, T, Rs1),
+    findall(A, member(_-mined(_, _, A, _, _), Rs1), As1),
+    check('the whole text over its budget: the third with the two before it', As1, [define, tell, ability]),
+    b_setval('$mn_window_budget', 1000),
+    mine_sentences(english, T, Rs2),
+    findall(A, member(_-mined(_, _, A, _, _), Rs2), As2),
+    check('every window over its budget: each sentence alone', As2, [define, tell, possibility]),
+    nb_delete('$mn_text_budget'), nb_delete('$mn_window_budget').
+
 %% The IR is the same for every language, so a question or a statement of
 %% another language is mined by the same rules.
 languages :-
@@ -233,7 +248,12 @@ languages :-
                             french-'Regarde le chien.'-order,
                             german-'Betrachte den Hund nicht.'-prohibit,
                             persian-'سگ را ببین.'-order,
-                            persian-'پسر سگ را می‌بیند.'-tell]),
+                            persian-'پسر سگ را می‌بیند.'-tell,
+                            spanish-'No abras la puerta.'-prohibit,
+                            italian-'Guarda il cane.'-order,
+                            italian-'Vedilo.'-order,
+                            french-'Regarde-le.'-order,
+                            german-'Sieh den Hund.'-order]),
            (   ( mine_text(L, T, mined(_, _, A, _, _)) -> true ; A = unread ),
                format(atom(Lb), '~w: ~w', [L, T]), check(Lb, A, Act) )).
 

@@ -379,6 +379,9 @@ ty_pro_drop(spanish, [1, 2]).
 ty_polite(spanish, sg, sg).
 ty_polite(spanish, pl, pl).
 ty_clitic(spanish, o).
+%% A positive command's clitic after its verb, in one word, the stress
+%% written where it moves (since 1.220.0: `Míralo.', `Ábrela.', `Velo.').
+ty_clitic_after(spanish, stress, []).
 
 %% The first and the second persons of the verbs above (the import gives
 %% every other verb's from the vocabulary), and of the copula; a negative
@@ -597,7 +600,21 @@ ty_bare_topic(spanish, month).
 %% person singular form, as a regular verb's is (`Abre la puerta.', `Mira
 %% el perro.'). A sentence that begins with a verb's word and an article's
 %% is read as a command first (ty_mood_read/6), so `Abre la puerta.' is
-%% one, and the statement with a dropped subject is no reading of it. A
-%% denied command takes the subjunctive (`No abras la puerta.'), whose
-%% forms the template has none of: not read.
+%% one, and the statement with a dropped subject is no reading of it.
 ty_tense_form(spanish, imperative, sg(2), pos, [form(present, sg)]).
+%% A DENIED COMMAND (since 1.220.0) takes the subjunctive's second person
+%% (`No abras la puerta.', `No mires el perro.'), which ty_form_rule/7
+%% makes of the present's first person: in -ar (the present's third person
+%% the stem and a) es, with c, g and z written qu, gu and c (`busco'
+%% `busques', `llego' `llegues', `empiezo' `empieces'); else as (`abro'
+%% `abras', `tengo' `tengas', `conozco' `conozcas'); a first person not in
+%% -o its own row (`voy' `vayas', `doy' `des', `sé' `sepas').
+ty_tense_form(spanish, imperative, sg(2), neg, [no, made(subjunctive, sg(2))]).
+ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), voy, vayas, none).
+ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), doy, des, none).
+ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), 'sé', sepas, none).
+ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), co, ques, form(present, sg)-ca).
+ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), go, gues, form(present, sg)-ga).
+ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), zo, ces, form(present, sg)-za).
+ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), o, es, form(present, sg)-a).
+ty_form_rule(spanish, subjunctive, sg(2), form(present, sg(1)), o, as, none).

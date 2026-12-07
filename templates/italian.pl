@@ -381,6 +381,9 @@ ty_pro_drop(italian, [1, 2]).
 ty_polite(italian, sg, sg).
 ty_polite(italian, pl, pl(2)).
 ty_clitic(italian, o).
+%% A positive command's clitic after its verb, in one word (since 1.220.0:
+%% `Vedilo.', `Guardala.').
+ty_clitic_after(italian, joined, []).
 
 %% The first and the second persons of the verbs above (the import gives
 %% every other verb's from the vocabulary), and of the copula; a negative
@@ -529,11 +532,14 @@ ty_conjunction(italian, but, [ma]).
 %% A month takes no definite article (`in marzo').
 ty_bare_topic(italian, month).
 
-%% A COMMAND (since 1.218.0): the second person's (tu), the present's second
-%% person singular form, as a verb in -ere and -ire has it (`Apri la
-%% porta.', `Leggi il libro.'), and denied `non' and the infinitive (`Non
-%% aprire la porta.'). A verb in -are takes its third person's form
-%% (`Parla!'), which reads as a statement with a dropped subject: not
-%% read, and written in the second person's form.
-ty_tense_form(italian, imperative, sg(2), pos, [form(present, sg(2))]).
+%% A COMMAND (since 1.218.0): the second person's (tu), and denied `non'
+%% and the infinitive (`Non aprire la porta.'). Its positive form (since
+%% 1.220.0) ty_form_rule/7 makes of the present's third person: a verb in
+%% -are keeps it (`Guarda il cane.', `Parla!'), one in -ere and -ire takes
+%% i for its e (`Apri la porta.', `Leggi il libro.', `Vedi'); through
+%% 1.219.0 it was the second person's form, `Guardi', which reads as a
+%% statement.
+ty_tense_form(italian, imperative, sg(2), pos, [made(imperative, sg(2))]).
+ty_form_rule(italian, imperative, sg(2), form(present, sg), a, a, none).
+ty_form_rule(italian, imperative, sg(2), form(present, sg), e, i, none).
 ty_tense_form(italian, imperative, sg(2), neg, [non, form(infinitive, sg)]).

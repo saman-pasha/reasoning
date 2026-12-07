@@ -333,7 +333,25 @@
 %%                                     participle]); a row after another of
 %%                                     the same tense is read and never
 %%                                     written (English [can, not, ...]
-%%                                     after [cannot, ...], `couldn't')
+%%                                     after [cannot, ...], `couldn't');
+%%                                     since 1.220.0 the item made(T, N)
+%%                                     is the form ty_form_rule/7 makes
+%%                                     (Spanish imperative neg [no,
+%%                                     made(subjunctive, sg(2))])
+%%     ty_form_rule(L, Tense, Number, Base, From, To, Test)
+%%                                     a verb's form Tense/Number that a
+%%                                     pattern's item made(Tense, Number)
+%%                                     names (since 1.220.0): its form Base,
+%%                                     form(T, N), with To where From ends
+%%                                     it, where Test holds -- none, or
+%%                                     form(T2, N2)-E: the verb's form
+%%                                     T2/N2 is the stem (Base less From)
+%%                                     and E; the rows in their order, the
+%%                                     first that fits and holds (Spanish
+%%                                     subjunctive sg(2), form(present,
+%%                                     sg(1)): co ques where the present sg
+%%                                     is the stem and ca, `busco' `busques';
+%%                                     o as, `abro' `abras'; voy vayas)
 %%     ty_definite_like(L, Def, As)    the language writes the definiteness
 %%                                     Def as As, and never reads Def
 %%                                     (since 1.64.0: Persian writes mass
@@ -666,6 +684,16 @@
 %%     ty_clitic(L, o)                 an object pronoun is a clitic in the
 %%                                     verb's words, after the negation's
 %%                                     (Spanish `no lo ve')
+%%     ty_clitic_after(L, Join, Swaps) a positive command's clitic stands
+%%                                     after its verb, in one word (since
+%%                                     1.220.0): Join joined (Italian
+%%                                     `Vedilo'), stress (joined, and the
+%%                                     verb's stressed vowel written with
+%%                                     its mark where the word's stress
+%%                                     then needs one: Spanish `Míralo')
+%%                                     or hyphen (French `Regarde-le');
+%%                                     Swaps the clitic's words From-To
+%%                                     there (French [me-moi, te-toi])
 %%     ty_verb_person(L, Tense, Key, Base, From, To)
 %%                                     a verb or copula of the person and
 %%                                     number Key no row gives is Base's,
@@ -1190,10 +1218,10 @@
            ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
            ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
            ty_possessive_pronoun/4, ty_possessive_alone/3, ty_possessive_clitic/1, ty_pronoun/4,
-           ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_question_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_measure_adverb/2, ty_interjection/3, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
+           ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_question_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_clitic_after/3, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_measure_adverb/2, ty_interjection/3, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
            ty_answer_echo/3, ty_kind/2, ty_adjective_before/2, ty_pronoun_gender/2,
            ty_inversion/3, ty_wh_tonic/3,
-           ty_tense_form/5, ty_participle/3, ty_participle_like/3, ty_existential/2,
+           ty_tense_form/5, ty_form_rule/7, ty_participle/3, ty_participle_like/3, ty_existential/2,
            ty_participle_ending/5, ty_participle_agrees/2,
            ty_verb_class/3, ty_class_tense_form/6, ty_polite/3,
            ty_case/3, ty_case_after/3, ty_article_case/6, ty_noun_case/5,
@@ -1216,10 +1244,10 @@
                  ty_relative_pronoun/3, ty_resumptive/3, ty_relative_after/3,
                  ty_relative_bare/2, ty_possessive/4, ty_relative_possessive/3,
                  ty_possessive_pronoun/4, ty_possessive_alone/3, ty_possessive_clitic/1, ty_pronoun/4,
-                 ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_question_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_measure_adverb/2, ty_interjection/3, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
+                 ty_pro_drop/2, ty_subject_unsaid/2, ty_verb_list/3, ty_clause_mark/2, ty_question_clause_mark/2, ty_adjective_list/3, ty_noun_list/3, ty_purpose_mark/2, ty_purpose_bare/1, ty_adverb_inside/1, ty_infinitive_after/3, ty_phrasal/5, ty_noun_modifier/2, ty_infinitive_mark/2, ty_adjective_complement/2, ty_adjective_adverb/2, ty_adjective_phrase_noun/2, ty_clitic/2, ty_clitic_after/3, ty_verb_person/6, ty_capital/3, ty_name/5, ty_quantifier_pronoun/4, ty_subordinator/3, ty_predeterminer/3, ty_floating/2, ty_partitive/4, ty_adjective_group/2, ty_hyphen_word/2, ty_comparative/4, ty_irregular_comparative/3, ty_equative/3, ty_reciprocal/2, ty_measure_adverb/2, ty_interjection/3, ty_subordinate_first/1, ty_subordinate_comma/1, ty_phrase_negation/2,
                  ty_answer_echo/3, ty_adjective_before/2, ty_pronoun_gender/2,
                  ty_inversion/3, ty_wh_tonic/3,
-                 ty_tense_form/5, ty_participle/3, ty_participle_like/3,
+                 ty_tense_form/5, ty_form_rule/7, ty_participle/3, ty_participle_like/3,
                  ty_participle_ending/5, ty_participle_agrees/2,
                  ty_verb_class/3, ty_class_tense_form/6, ty_polite/3,
                  ty_case/3, ty_case_after/3, ty_article_case/6, ty_noun_case/5,
@@ -1551,7 +1579,7 @@ ty_template_group('the orders of the levels', [ty_order]).
 ty_template_group('words', [ty_noun_class, ty_class_when, ty_noun_in, ty_noun, ty_adjective, ty_adjective_before, ty_article, ty_adposition,
                             ty_adverb, ty_capital, ty_capital_nouns, ty_name, ty_quantifier_pronoun, ty_predeterminer, ty_floating, ty_partitive, ty_adjective_group, ty_hyphen_word, ty_comparative, ty_irregular_comparative, ty_equative, ty_reciprocal, ty_measure_adverb, ty_interjection, ty_definite_like, ty_subordinator, ty_subordinate_first, ty_subordinate_comma, ty_and, ty_conjunction, ty_correlative, ty_serial_comma, ty_exclamation, ty_adverb_ending,
                             ty_conjunct_marks, ty_clause_comma, ty_comma, ty_sense, ty_closed]).
-ty_template_group('verbs and tenses', [ty_conjugation, ty_verb_in, ty_irregular_verb, ty_verb, ty_verb_list, ty_clause_mark, ty_question_clause_mark, ty_adjective_list, ty_noun_list, ty_purpose_mark, ty_purpose_bare, ty_adverb_inside, ty_infinitive_after, ty_phrasal, ty_tense_form, ty_tense_like, ty_participle,
+ty_template_group('verbs and tenses', [ty_conjugation, ty_verb_in, ty_irregular_verb, ty_verb, ty_verb_list, ty_clause_mark, ty_question_clause_mark, ty_adjective_list, ty_noun_list, ty_purpose_mark, ty_purpose_bare, ty_adverb_inside, ty_infinitive_after, ty_phrasal, ty_tense_form, ty_form_rule, ty_tense_like, ty_participle,
                                        ty_participle_like, ty_participle_ending, ty_participle_agrees,
                                        ty_verb_class, ty_class_tense_form, ty_verb_person, ty_copula, ty_existential,
                                        ty_split_place, ty_verb_last]).
@@ -1573,7 +1601,7 @@ ty_template_group('relative clauses', [ty_relative, ty_relative_comma, ty_gap, t
                                        ty_relative_possessive]).
 ty_template_group('possessors and pronouns', [ty_possessive, ty_possessive_pronoun, ty_possessive_alone,
                                               ty_possessive_clitic, ty_pronoun, ty_pronoun_gender,
-                                              ty_polite, ty_pro_drop, ty_subject_unsaid, ty_clitic]).
+                                              ty_polite, ty_pro_drop, ty_subject_unsaid, ty_clitic, ty_clitic_after]).
 
 %% A slot of a closed set of choices: a note, and every choice as a row of
 %% code (row(Term)), or as a comment where it needs words or other rows
@@ -1691,6 +1719,7 @@ ty_row_shape('ty_possessive_clitic(L).').
 ty_row_shape('ty_pronoun(L, Role, Words, Conditions).').
 ty_row_shape('ty_pro_drop(L, Persons).').
 ty_row_shape('ty_clitic(L, Role).').
+ty_row_shape('ty_clitic_after(L, Join, Swaps).').
 ty_row_shape('ty_verb_person(L, Tense, Person, Base, From, To).').
 ty_row_shape('ty_capital(L, Word, Written).').
 ty_row_shape('ty_name(L, Meaning, Written, Gender, Animacy).').
@@ -1725,6 +1754,7 @@ ty_row_shape('ty_adverb_inside(L).').
 ty_row_shape('ty_infinitive_after(L, Meaning, Words).').
 ty_row_shape('ty_phrasal(L, Meaning, Verb, Particle, Object).').
 ty_row_shape('ty_tense_form(L, Tense, Number, Polarity, Pattern).').
+ty_row_shape('ty_form_rule(L, Tense, Number, Base, From, To, Test).').
 ty_row_shape('ty_tense_like(L, Level, Tense, As).').
 ty_row_shape('ty_definite_like(L, Def, As).').
 ty_row_shape('ty_participle(L, Meaning, Word).').
@@ -2264,6 +2294,20 @@ ty_missing(L, bad(ty_tense_form(L, T, N, P, Ws))) :-
          ),
          ( N == any ; ty_values(agreement, As), memberchk(N, As) ),
          memberchk(P, [pos, neg]), is_list(Ws), Ws \== [] ).
+%% A form rule (since 1.220.0): a tense and a number of the values, a
+%% base form(T, N), its endings words, its test none or form(T2, N2)-E.
+ty_missing(L, bad(ty_form_rule(L, T, N, B, From, To, Test))) :-
+    ty_form_rule(L, T, N, B, From, To, Test),
+    \+ ( atom(T), ty_values(agreement, As), memberchk(N, As),
+         nonvar(B), B = form(BT, BN), atom(BT), memberchk(BN, As),
+         atom(From), atom(To),
+         (   Test == none -> true
+         ;   nonvar(Test), Test = form(TT, TN)-E, atom(TT), memberchk(TN, As), atom(E)
+         ) ).
+ty_missing(L, bad(ty_clitic_after(L, J, Sw))) :-
+    ty_clitic_after(L, J, Sw),
+    \+ ( memberchk(J, [joined, stress, hyphen]), is_list(Sw),
+         forall(member(X, Sw), ( nonvar(X), X = F-T, atom(F), atom(T) )), ty_clitic(L, o) ).
 ty_missing(L, bad(ty_negative_article_roles(L, Rs))) :-
     ty_negative_article_roles(L, Rs),
     \+ ( is_list(Rs), Rs \== [], forall(member(R, Rs), memberchk(R, [s, o, p])),
@@ -2802,7 +2846,7 @@ ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR) :-
         ty_read_words(L, Text, Written1, Lowered1, Topics, Mood, IR0),
         ty_ppadv_put(L, M, A, IR0, IR1)
     *-> true
-    ;   ty_pw_chance(L, Written, Lowered, Written2, Lowered2, Js),
+    ;   ty_pw_chance_again(L, Written, Lowered, Written2, Lowered2, Js),
         ty_pw_rows(L, Js, ty_read_words(L, Text, Written2, Lowered2, Topics, Mood, IR1)),
         ty_pw_used(Js, IR1)
     *-> true
@@ -3949,6 +3993,22 @@ ty_pw_chance(L, Written, Lowered, Written1, Lowered1, Js) :-
     same_length(Written, Lowered),
     ty_pw_lists(L, Ks), Ks \== [],
     ty_pw_join(Lowered, Written, Ks, Lowered1, Written1, Js), Js \== [].
+
+%% THE CHANCE AGAIN WITH NO NOUN JOINED (since 1.220.0): the runs are
+%% joined the longest first, left to right, and a noun's run can take a
+%% verb's word: `I thank you very much.' joined WordNet's thank_you and
+%% read nothing. Where the words with every run joined read nothing, they
+%% are read with the adverbs' and the adjectives' runs alone (a second
+%% answer, asked only where the first read none, and only where a noun's
+%% run was joined).
+ty_pw_chance_again(L, Written, Lowered, Written1, Lowered1, Js) :-
+    ty_pw_chance(L, Written, Lowered, Written0, Lowered0, Js0),
+    (   Written1 = Written0, Lowered1 = Lowered0, Js = Js0
+    ;   memberchk(noun-_-_, Js0),
+        same_length(Written, Lowered),
+        ty_pw_lists(L, Ks0), exclude([K-_]>>(K == noun), Ks0, Ks), Ks \== [],
+        ty_pw_join(Lowered, Written, Ks, Lowered1, Written1, Js), Js \== []
+    ).
 
 ty_pw_lists(L, Ks) :-
     findall(K-B, ( member(K-Kind, [adverb-phrase_adverb, adjective-phrase_adjective]), ty_adjective_list(L, Kind, B)
@@ -7902,9 +7962,21 @@ ty_command_may(L, S0) :-
     ;   \+ ty_order(L, clause, [_, v, o]) -> true
     ;   S0 = [W|_], atom(W)
     ->  ( ty_word_class(L, verb, W) ; '$ty_cmdneg'(W, L) ; ty_negation(L, _, _, [W|_], _)
-        ; ty_negation_place(L, [W|_], _) ; ty_adverb(L, _, W) ), !
+        ; ty_negation_place(L, [W|_], _) ; ty_adverb(L, _, W) ; ty_enclitic_word(L, W) ), !
     ;   true
     ).
+
+%% A word that may be a command's verb and its clitic after it (since
+%% 1.220.0, ty_clitic_after/3): it ends in an object clitic's word, after
+%% a hyphen where the language writes one, and what stands before the
+%% clitic is a verb's word (`míra' `mira'; never `médic' of `médicos').
+ty_enclitic_word(L, W) :-
+    ty_clitic_after(L, J, Sw),
+    ty_enclitic_cut(J, W, VW0, Cl),
+    ( memberchk(Cl0-Cl, Sw) -> true ; Cl0 = Cl ),
+    once(ty_pronoun(L, o, [Cl0], _)),
+    ty_enclitic_base(J, VW0, VW),
+    ty_word_class(L, verb, VW), !.
 
 ty_command_adjective(L, clause(V, _, _, _, O, _)) :-
     O == none,
@@ -11726,8 +11798,14 @@ ty_inf_in(L, Words) :-
     ;   fail
     ).
 
+%% A first word that ends in a clitic after a command's verb counts too
+%% (since 1.220.0: `Vedilo.'), asked only in a language with
+%% ty_clitic_after/3: a command's verb with its clitic after it stands
+%% first.
 ty_ppron_in(L, Words) :-
-    once(( member(W, Words), '$ty_pron_rowf'(L, W, Ws), ty_all_ahead(Ws, Words) )).
+    (   once(( member(W, Words), '$ty_pron_rowf'(L, W, Ws), ty_all_ahead(Ws, Words) )) -> true
+    ;   ty_clitic_after(L, _, _), Words = [W|_], atom(W), ty_enclitic_word(L, W) -> true
+    ).
 
 %% The last sentence's counts are kept (`$ty_poss_memo'): the writer reads
 %% each sentence it writes back, the same words again.
@@ -12472,13 +12550,98 @@ ty_verb_group(L, V, T, N, P, O, _, Ws) -->
     { \+ ty_clitic_pron(L, V, O) },
     ty_verb_words(L, V, T, N, P, Ws).
 ty_verb_group(L, V, T, N, P, O, _, Ws) -->
-    { ty_clitic_slot(L, O), \+ ( T == imperative, P == pos ) },
-    ty_clitic_verb(L, V, T, N, P, O, Ws),
-    { \+ ( T == imperative, P == pos ) }.
-%% A positive command puts its clitic after the verb (Italian `Vedilo',
-%% Spanish `Míralo', French `Regarde-le'), which no row writes yet: a
-%% clitic before a command's verb is no command (`Lo vedi.' is a statement
-%% alone, since 1.218.0).
+    { ty_clitic_slot(L, O) },
+    (   { \+ ( T == imperative, P == pos ) },
+        ty_clitic_verb(L, V, T, N, P, O, Ws),
+        { \+ ( T == imperative, P == pos ) }
+    ;   { ty_clitic_after(L, J, Sw), nb_current('$ty_command', c(_)), T = imperative, P = pos },
+        ty_enclitic_verb(L, V, N, O, J, Sw, Ws)
+    ).
+%% A clitic before a command's verb is no command (`Lo vedi.' is a
+%% statement alone, since 1.218.0). A POSITIVE COMMAND PUTS ITS CLITIC
+%% AFTER THE VERB, IN ONE WORD (since 1.220.0; ty_clitic_after/3): Italian
+%% `Vedilo.', Spanish `Míralo.' (the verb's stress written where the word
+%% needs it now), French `Regarde-le.', `Regarde-moi.'. Asked only where
+%% a clitic is (a branch of the clitic's clause) and a command is being
+%% read or written. Reading, the word is cut before each clitic's word that
+%% ends it, the verb's part taken back to the form (its stress mark off,
+%% ty_enclitic_base/3) and the form joined again must be the word.
+ty_enclitic_verb(L, V, N, O, J, Sw, [VW], S0, S) :-
+    (   var(S0)
+    ->  ty_verb_form(L, V, imperative, N, pos, [VW]),
+        ty_pron_words(L, o, O, [Cl0]),
+        ty_clitic_swap(Sw, Cl0, Cl),
+        ty_clitic_join(J, VW, Cl, W),
+        S0 = [W|S]
+    ;   S0 = [W|S], atom(W),
+        ty_enclitic_cut(J, W, VW0, Cl),
+        ty_clitic_swap(Sw, Cl0, Cl),
+        once(ty_pron_words(L, o, _, [Cl0])),
+        ty_enclitic_base(J, VW0, VW),
+        ty_verb_form(L, V, imperative, N, pos, [VW]),
+        ty_clitic_join(J, VW, Cl, W1), W1 == W,
+        ty_pron_words(L, o, O, [Cl0])
+    ).
+
+ty_clitic_swap(Sw, Cl0, Cl) :-
+    (   nonvar(Cl0) -> ( memberchk(Cl0-Cl1, Sw) -> Cl = Cl1 ; Cl = Cl0 )
+    ;   memberchk(Cl0a-Cl, Sw) -> Cl0 = Cl0a
+    ;   Cl0 = Cl
+    ).
+
+ty_enclitic_cut(hyphen, W, VW, Cl) :- !,
+    sub_atom(W, B, 1, A, '-'), sub_atom(W, 0, B, _, VW), sub_atom(W, _, A, 0, Cl), VW \== '', Cl \== ''.
+ty_enclitic_cut(_, W, VW, Cl) :-
+    atom_length(W, Len), Max is min(Len - 1, 4), between(2, Max, K),
+    sub_atom(W, _, K, 0, Cl), sub_atom(W, 0, _, K, VW).
+
+ty_enclitic_base(stress, VW0, VW) :- !,
+    (   VW = VW0 ; atom_chars(VW0, Cs0), maplist(ty_unstress, Cs0, Cs), atom_chars(VW, Cs), VW \== VW0 ).
+ty_enclitic_base(_, VW, VW).
+
+ty_unstress(C0, C) :- ( memberchk(C0-C1, ['á'-a, 'é'-e, 'í'-i, 'ó'-o, 'ú'-u]) -> C = C1 ; C = C0 ).
+
+ty_clitic_join(hyphen, VW, Cl, W) :- !, atomic_list_concat([VW, '-', Cl], W).
+ty_clitic_join(joined, VW, Cl, W) :- !, atom_concat(VW, Cl, W).
+ty_clitic_join(stress, VW, Cl, W) :- ty_stress_mark(VW, VW1), atom_concat(VW1, Cl, W).
+
+%% A clitic after the verb moves the word's stress three syllables or more
+%% from its end, which Spanish writes: the stressed vowel of a verb's form
+%% of two syllables or more that has no mark, its next-to-last syllable's
+%% (a, e, o the syllable's strong vowel, i and u weak, two strong vowels
+%% two syllables: `mira' `míra', `duerme' `duérme', `lee' `lée'); a form of
+%% one syllable takes none (`velo', `ponlo').
+ty_stress_mark(VW, VW1) :-
+    atom_chars(VW, Cs),
+    (   member(C, Cs), memberchk(C, ['á', 'é', 'í', 'ó', 'ú']) -> VW1 = VW
+    ;   ty_nuclei(Cs, 0, [], Ns), length(Ns, K), K >= 2
+    ->  nth1(2, Ns, Nu),
+        ty_nucleus_vowel(Nu, Cs, I),
+        nth0(I, Cs, C0), ( memberchk(C0-C1, [a-'á', e-'é', i-'í', o-'ó', u-'ú']) -> true ; C1 = C0 ),
+        length(Pre, I), append(Pre, [_|Post], Cs), append(Pre, [C1|Post], Cs1),
+        atom_chars(VW1, Cs1)
+    ;   VW1 = VW
+    ).
+
+%% The syllables' vowels, the last first: each a list of the vowels'
+%% places, in order.
+ty_nuclei([], _, Acc, Acc).
+ty_nuclei([C|Cs], I, Acc, Ns) :-
+    I1 is I + 1,
+    (   ty_es_vowel(C, K)
+    ->  (   Acc = [Cur|Rest], last(Cur, JL-KL), JL =:= I - 1, ( KL == weak ; K == weak )
+        ->  append(Cur, [I-K], Cur1), Acc1 = [Cur1|Rest]
+        ;   Acc1 = [[I-K]|Acc]
+        )
+    ;   Acc1 = Acc
+    ),
+    ty_nuclei(Cs, I1, Acc1, Ns).
+
+ty_es_vowel(C, strong) :- memberchk(C, [a, e, o]), !.
+ty_es_vowel(C, weak) :- memberchk(C, [i, u, 'ü']).
+
+ty_nucleus_vowel(Nu, _, I) :-
+    (   member(I-strong, Nu) -> true ; last(Nu, I-_) ).
 %% A PHRASAL VERB (since 1.94.0, ty_phrasal/5: WordNet's throw_out, set_up,
 %% come_up) is its verb's words and its particle after them: `The mayor
 %% threw out the first ball.' is clause(throw_out, past, pos, np(mayor,
@@ -12868,29 +13031,67 @@ ty_class_ok(L, V, C) :-
 
 %% A pattern's words: a word as it is; form(T, N) the verb's own positive
 %% form (looked up by its words where they are given); participle the
-%% verb's participle.
+%% verb's participle. Each item is a clause of ty_tense_item/5, found by
+%% its first argument (since 1.220.0: as a chain of if-then-elses each
+%% item paid a step a test, and the made(T, N) test 1.220.0 added cost a
+%% reading of 16 000's set 7 664 inferences, a line lost to the limit).
 ty_tense_words([], _, _, []).
 ty_tense_words([I|Is], L, V, Words) :-
-    (   I = form(T, N)
-    ->  (   is_list(Words)
-        ->  append(Ws, Rest, Words), Ws = [_|_], ty_verb_row(L, V, T, N, pos, Ws)
-        ;   ty_verb_row(L, V, T, N, pos, Ws), append(Ws, Rest, Words)
-        )
-    ;   I == participle
-    ->  Words = [W|Rest], ty_participle_word(L, V, W)
-    ;   I == ing
-    ->  Words = [W|Rest], ty_ing_word(L, V, W)
-    ;   I == participle(subject)
-    ->  Words = [W|Rest],
-        (   atom(W)
-        ->  ty_part_base(L, W, W0), ty_participle_word(L, V, W0), ty_subject_part(L, W0, W)
-        ;   ty_participle_word(L, V, W0), ty_subject_part(L, W0, W)
-        )
-    ;   I = agree(A)
-    ->  Words = [W|Rest], ty_subject_part(L, A, W)
-    ;   Words = [I|Rest]
-    ),
+    ty_tense_item(I, L, V, Words, Rest),
     ty_tense_words(Is, L, V, Rest).
+
+ty_tense_item(form(T, N), L, V, Words, Rest) :- !,
+    (   is_list(Words)
+    ->  append(Ws, Rest, Words), Ws = [_|_], ty_verb_row(L, V, T, N, pos, Ws)
+    ;   ty_verb_row(L, V, T, N, pos, Ws), append(Ws, Rest, Words)
+    ).
+ty_tense_item(participle, L, V, Words, Rest) :- !,
+    Words = [W|Rest], ty_participle_word(L, V, W).
+ty_tense_item(ing, L, V, Words, Rest) :- !,
+    Words = [W|Rest], ty_ing_word(L, V, W).
+ty_tense_item(participle(subject), L, V, Words, Rest) :- !,
+    Words = [W|Rest],
+    (   atom(W)
+    ->  ty_part_base(L, W, W0), ty_participle_word(L, V, W0), ty_subject_part(L, W0, W)
+    ;   ty_participle_word(L, V, W0), ty_subject_part(L, W0, W)
+    ).
+ty_tense_item(agree(A), L, _, Words, Rest) :- !,
+    Words = [W|Rest], ty_subject_part(L, A, W).
+ty_tense_item(made(T, N), L, V, Words, Rest) :- !,
+    Words = [W|Rest], ty_made_word(L, V, T, N, W).
+ty_tense_item(I, _, _, Words, Rest) :-
+    Words = [I|Rest].
+
+%% A FORM A RULE MAKES (since 1.220.0; a pattern's item made(T, N)): of
+%% a verb's form Base, To where From ends it, where the rule's test holds
+%% (ty_form_rule/7). Reading, the word read is undone by each rule whose
+%% To ends it, the base looked up, and the form made again from that base
+%% must be the word: the first rule that fits the base and holds is the
+%% one that makes it (`toques' is `toco''s, `toces' is no form). The rows
+%% of a form have one base. Only a pattern names it, so it costs no
+%% statement anything.
+ty_made_word(L, V, T, N, W) :-
+    (   atom(W)
+    ->  ty_form_rule(L, T, N, form(BT, BN), From, To, _),
+        atom_concat(Stem, To, W),
+        atom_concat(Stem, From, B),
+        ty_verb_form(L, V, BT, BN, pos, [B]),
+        ty_made_of(L, V, T, N, B, W1), W1 == W
+    ;   once(ty_form_rule(L, T, N, form(BT, BN), _, _, _)),
+        ty_verb_form(L, V, BT, BN, pos, [B]),
+        ty_made_of(L, V, T, N, B, W)
+    ).
+
+ty_made_of(L, V, T, N, B, W) :-
+    ty_form_rule(L, T, N, _, From, To, Test),
+    atom_concat(Stem, From, B),
+    ty_made_test(L, V, Stem, Test), !,
+    atom_concat(Stem, To, W).
+
+ty_made_test(_, _, _, none) :- !.
+ty_made_test(L, V, Stem, form(T, N)-E) :-
+    atom_concat(Stem, E, W),
+    once(ty_verb_form(L, V, T, N, pos, [W])).
 
 %% A verb's participle: its ty_participle/3 row, else the form
 %% ty_participle_like/3 names (English `walked' for `walk').

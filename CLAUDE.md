@@ -95,6 +95,24 @@ lost to a cost no answer shows (compare the tables with `_G` numbers
 taken out). A scratch copy of the tree (an arm) is made in an EMPTY
 folder: a folder left from an earlier session kept an untracked
 `templates/english-words.pl` that doubled English readings.
+Since 1.220.0: a form a pattern names `made(Tense, Number)` is made of
+another form by `ty_form_rule/7` (Spanish's denied command, Italian's
+command), read by undoing each rule and making the form again from that
+base, which must be the word; a clitic after a command's verb is
+`ty_clitic_after/3` (Spanish's stress, Italian joined, French after a
+hyphen). What bites: **a gate that asks whether a text may hold such a
+word asks its first word, and only where what stands before the clitic
+is a verb's word** -- the first cut asked every word, took `médicos' for
+`médic' and `os', and the typology test's Spanish reading went from
+19 709 to 23 094 inferences, over its ceiling; **the phrase word's chance
+can join a WordNet noun that eats the sentence's verb** (`thank_you'),
+so a joined run that reads nothing is tried again with only the
+adjectives and adverbs joined (`ty_pw_chance_again/6`); a text past its
+budget reads each sentence with the two before it, else the one before
+it (`mn_window_irs/5`). **A test added to a chain of if-then-elses that
+the reader runs at each pattern item costs every reading a step**: the
+made(T, N) test cost one line of the 16 000 its place under the limit;
+a dispatch by the first argument (`ty_tense_item/5`) costs one call.
 
 ## The reverse-engineering goal (the owner, 2026-12-07)
 

@@ -694,6 +694,13 @@ mn_mine_read(IR, Ex, R) :-
 %% pron(3, sg, ref(calculator)), an agent, so an ability); and a statement
 %% that fills the question word of the question before it, or a yes or no
 %% answer after a question, notes that it answers it (answers(Question)).
+%% WHERE THE WHOLE TEXT DOES NOT READ within its budget (400 million
+%% inferences; since 1.220.0), each sentence is read with the two before
+%% it, else with the one before it (100 million each), its IR that
+%% window's last; else its own. So a pronoun still stands for a noun of
+%% the two sentences before it. The budgets are the globals
+%% '$mn_text_budget' and '$mn_window_budget' where a program sets them (a
+%% test's).
 mine_sentences(L, Text, Rs) :-
     mn_split(Text, Ss),
     findall(S-X, ( member(S, Ss), mn_read_budget(L, S, X) ), Ps0),
@@ -712,12 +719,37 @@ mn_read_budget(L, S, X) :-
 mn_context(L, Ps0, Ps) :-
     findall(T, ( member(S-ir(_, Ex), Ps0), mn_text_form(S, Ex, T) ), Ts),
     length(Ts, N),
-    (   N >= 2,
-        catch(call_with_inference_limit(once(typology_read_text(L, Ts, IRs)), 400000000, Lim), _, fail),
-        Lim \== inference_limit_exceeded
+    (   N < 2
+    ->  Ps = Ps0
+    ;   mn_budget('$mn_text_budget', 400000000, B), mn_text_read(L, Ts, B, IRs)
     ->  mn_put_irs(Ps0, IRs, Ps)
-    ;   Ps = Ps0
+    ;   findall(IR0, member(_-ir(IR0, _), Ps0), Own),
+        mn_window_irs(L, Ts, Own, 1, IRs),
+        mn_put_irs(Ps0, IRs, Ps)
     ).
+
+mn_budget(K, D, B) :- ( nb_current(K, B0), integer(B0) -> B = B0 ; B = D ).
+
+mn_text_read(L, Ts, B, IRs) :-
+    catch(call_with_inference_limit(once(typology_read_text(L, Ts, IRs)), B, Lim), _, fail),
+    Lim \== inference_limit_exceeded.
+
+%% Each sentence I with the two before it, then the one before it; its own
+%% IR where neither window reads.
+mn_window_irs(_, Ts, _, I, []) :- length(Ts, N), I > N, !.
+mn_window_irs(L, Ts, Own, I, [IR|IRs]) :-
+    mn_budget('$mn_window_budget', 100000000, B),
+    (   member(K, [2, 1]), I > K, From is I - K,
+        mn_slice(Ts, From, I, W),
+        mn_text_read(L, W, B, WIRs)
+    ->  last(WIRs, IR)
+    ;   nth1(I, Own, IR)
+    ),
+    I1 is I + 1,
+    mn_window_irs(L, Ts, Own, I1, IRs).
+
+mn_slice(Ts, From, To, W) :-
+    findall(T, ( between(From, To, J), nth1(J, Ts, T) ), W).
 
 mn_text_form(S, no, S).
 mn_text_form(S, yes, T) :- sub_atom(S, B, 1, 0, '!'), sub_atom(S, 0, B, _, T0), atom_concat(T0, '.', T).

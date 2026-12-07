@@ -154,6 +154,83 @@ an indefinite head and the present (`Cooking is his forte.', `Clubs were
 trumps.'), and a want a positive clause (`We don't want the likes of you
 around here.').
 
+**1.220.0: the 1.218.0 not-done list.** Items 1 to 3 below are done:
+
+- Commands in the other languages, made by a new template row,
+  `ty_form_rule(L, Tense, Number, Base, From, To, Test)`: a verb's form
+  that a pattern's item `made(Tense, Number)` names, made of another of
+  its forms by an ending, where a test holds. Spanish's denied command
+  takes the subjunctive, made of the present's first person (`No abras la
+  puerta.', `No busques', `No llegues', `No empieces', `No vayas', `No
+  des'); Italian's positive command is made of the present's third person,
+  an -are verb's as it is and an -ere or -ire verb's e made i (`Guarda il
+  cane.', `Apri la porta.'; through 1.219.0 it was `Guardi', a statement).
+  A word is read by undoing each rule, and the form made again from that
+  base must be the word (`No toces' is no form).
+- French and German verbs by class (the English template's
+  `ty_conjugation/3`): French -er (fermer, manger, chercher, écouter,
+  parler, jouer, trouver, laver) and -rir (ouvrir, offrir, couvrir), and
+  prendre and lire by their rows; German weak (suchen, spielen, kaufen),
+  weak with an e (öffnen, warten) and strong (schließen, trinken, nehmen,
+  geben, lesen, essen), every verb a `ty_irregular_verb/5` row with its
+  participle. A German strong command is its row (`Sieh den Hund.', `Nimm
+  den Apfel.', `Lies den Brief nicht.'). Nouns for them: door, window,
+  letter, apple, bread. `typology_check/2' finds nothing missing in either
+  template.
+- A positive command's clitic after its verb, in one word, a new row
+  `ty_clitic_after(L, Join, Swaps)`: Spanish with the stress written where
+  it moves (`Míralo.', `Ábrela.', `Léelo.', `Velo.'), Italian joined
+  (`Vedilo.', `Guardami.'), French after a hyphen with moi and toi
+  (`Regarde-le.', `Regarde-moi.', `Prends-la.'). Read and written; the
+  writer's read-back needed the command gate (ty_command_may/2) and the
+  pronoun flag (`$ty_ppron') to know such a word.
+- `Thank you very much.' is a clause of thank with adv(very_much): the
+  phrase word's chance joined WordNet's noun thank_you and read nothing,
+  and now tries again with only the adverbs and the adjectives joined
+  where that reads nothing (`I thank you very much.' reads too). Its
+  interjection row went; the miner takes a command of thank as a thanks.
+- A long text's context: where the whole text does not read within its
+  budget (400 million inferences), each sentence is read with the two
+  before it, else the one before it (100 million each), so a pronoun
+  still stands for a noun near it.
+
+What it costs: a clitic after a command's verb is tried only in a
+language with the row, as a branch of the clitic's own clause, and only
+while a command is read or written; the gates that ask whether a text
+may hold one ask its first word alone, and only where what stands before
+the clitic's word is a verb's word (the first cut asked every word and
+took `médicos' for `médic' and `os': the test's Spanish sentence read in
+23 094 inferences, over its ceiling of 20 500; 19 707 now); the made
+form only where a pattern names it; the phrase word's second try only
+where its first read nothing and a noun's run was joined. A pattern's
+items are clauses of ty_tense_item/5, found by their first argument: as
+a chain of if-then-elses each item paid a step a test, and the made(T,
+N) test cost every reading (a line of the 16 000, `There was footprint
+evidence that he had been at the scene of the crime.', went from
+4 284 476 inferences to 4 292 147, over the measure's limit of
+4 000 000, and was lost); as clauses it reads in 4 224 529, under
+1.219.0's cost, and the 8 000's `The court found divestiture to be
+necessary in preventing a monopoly.' reads now too.
+
+The measures, 1.220.0: of the 8 000, 7 332 into the IR, 7 309 into
+English, 6 258 the same sentence, 7 261 into Cocolog (one line more
+than 1.218.0's three counts, `The court found divestiture to be necessary
+in preventing a monopoly.', read under the limit now, with no Cocolog;
+`The spawning instinct in salmon.' takes spawning as a noun before the
+noun, n(spawning), where it was an adjective, its Cocolog the same); of
+the 16 000, 14 286, 14 232, 11 596 and 14 165, 1.218.0's table line for
+line.
+
+**Not done** (1.220.0):
+
+1. A Spanish or Italian command of a polite you (`Abra la puerta.',
+   `Apra la porta.') or of a plural you other than the template's rows is
+   not read; Italian's monosyllables double a clitic's consonant (`Fallo',
+   `Dimmi'), which is not written.
+2. Two clitics after one verb (`Dámelo.', `Dammelo.', `Donne-le-moi.')
+   are not read.
+3. The French and German templates still have only the verbs above.
+
 **1.218.0: the 1.217.0 not-done list.** Items 1 to 4 below are done:
 
 - The reader reads `How many dogs bark?' and `How much water does the boy
@@ -205,7 +282,7 @@ offer 11, question 3, exclaim 3; 0 unknown shapes. Of tell: predict 123
 and expect 19 are new (they were commitments, suggestions and
 obligations).
 
-**Not done** (1.218.0), item 4 done in 1.219.0:
+**Not done** (1.218.0), items 1 to 3 done in 1.220.0, item 4 in 1.219.0:
 
 1. A Spanish denied command is the subjunctive (`No abras la puerta.')
    and is not read; an Italian command of an -are verb (`Guarda il

@@ -20,6 +20,12 @@ ty_noun(french, book, m, inanimate, livre, livres).
 ty_noun(french, mouse, f, animate, souris, souris).
 ty_noun(french, house, f, inanimate, maison, maisons).
 ty_noun(french, animal, m, animate, animal, animaux).
+%% Things a command names (since 1.220.0).
+ty_noun(french, door, f, inanimate, porte, portes).
+ty_noun(french, window, f, inanimate, 'fenêtre', 'fenêtres').
+ty_noun(french, letter, f, inanimate, lettre, lettres).
+ty_noun(french, apple, f, inanimate, pomme, pommes).
+ty_noun(french, bread, m, inanimate, pain, pains).
 
 %% The adjectives agree with the noun in gender and number.
 ty_adjective(french, big, m, sg, grand).
@@ -195,6 +201,78 @@ ty_participle_ending(french, f, sg, '', e).
 ty_participle_ending(french, m, pl, '', s).
 ty_participle_ending(french, f, pl, '', es).
 ty_participle_agrees(french, clitic).
+%% MORE VERBS BY CLASS (since 1.220.0; ty_conjugation/3 on the
+%% infinitive): the first group, in -er (`fermer': ferme, fermons, ferma,
+%% fermera, fermait, fermé; -ger and -cer keep their sound before a and o,
+%% `mangeons', `mangeait'), and the verbs in -rir that are conjugated as it
+%% in the present (`ouvrir': ouvre, ouvrit, ouvrira, ouvert); a verb of
+%% neither is a ty_irregular_verb/5 row with every form (`prendre',
+%% `lire').
+ty_conjugation(french, er,
+    [infinitive(sg)-base,
+     present(sg)-[er-e], present(pl)-[er-ent], present(sg(1))-[er-e], present(sg(2))-[er-es],
+     present(pl(1))-[er-ons, ger-geons, cer-'çons'], present(pl(2))-[er-ez],
+     past(sg)-[er-a, ger-gea, cer-'ça'], past(pl)-[er-'èrent'], past(sg(1))-[er-ai, ger-geai, cer-'çai'],
+     past(sg(2))-[er-as, ger-geas, cer-'ças'], past(pl(1))-[er-'âmes', ger-'geâmes', cer-'çâmes'],
+     past(pl(2))-[er-'âtes', ger-'geâtes', cer-'çâtes'],
+     future(sg)-[er-era], future(pl)-[er-eront], future(sg(1))-[er-erai], future(sg(2))-[er-eras],
+     future(pl(1))-[er-erons], future(pl(2))-[er-erez],
+     imperfect(sg)-[er-ait, ger-geait, cer-'çait'], imperfect(pl)-[er-aient, ger-geaient, cer-'çaient'],
+     imperfect(sg(1))-[er-ais, ger-geais, cer-'çais'], imperfect(sg(2))-[er-ais, ger-geais, cer-'çais'],
+     imperfect(pl(1))-[er-ions], imperfect(pl(2))-[er-iez],
+     conditional(sg)-[er-erait], conditional(pl)-[er-eraient], conditional(sg(1))-[er-erais],
+     conditional(sg(2))-[er-erais], conditional(pl(1))-[er-erions], conditional(pl(2))-[er-eriez],
+     participle-[er-'é']]).
+ty_conjugation(french, rir,
+    [infinitive(sg)-base,
+     present(sg)-[rir-re], present(pl)-[rir-rent], present(sg(1))-[rir-re], present(sg(2))-[rir-res],
+     present(pl(1))-[rir-rons], present(pl(2))-[rir-rez],
+     past(sg)-[rir-rit], past(pl)-[rir-rirent], past(sg(1))-[rir-ris], past(sg(2))-[rir-ris],
+     past(pl(1))-[rir-'rîmes'], past(pl(2))-[rir-'rîtes'],
+     future(sg)-[rir-rira], future(pl)-[rir-riront], future(sg(1))-[rir-rirai], future(sg(2))-[rir-riras],
+     future(pl(1))-[rir-rirons], future(pl(2))-[rir-rirez],
+     imperfect(sg)-[rir-rait], imperfect(pl)-[rir-raient], imperfect(sg(1))-[rir-rais],
+     imperfect(sg(2))-[rir-rais], imperfect(pl(1))-[rir-rions], imperfect(pl(2))-[rir-riez],
+     conditional(sg)-[rir-rirait], conditional(pl)-[rir-riraient], conditional(sg(1))-[rir-rirais],
+     conditional(sg(2))-[rir-rirais], conditional(pl(1))-[rir-ririons], conditional(pl(2))-[rir-ririez],
+     participle-[rir-ert]]).
+ty_verb_in(french, close, fermer, er).
+ty_verb_in(french, eat, manger, er).
+ty_verb_in(french, search, chercher, er).
+ty_verb_in(french, listen, 'écouter', er).
+ty_verb_in(french, speak, parler, er).
+ty_verb_in(french, play, jouer, er).
+ty_verb_in(french, find, trouver, er).
+ty_verb_in(french, wash, laver, er).
+ty_verb_in(french, open, ouvrir, rir).
+ty_verb_in(french, offer, offrir, rir).
+ty_verb_in(french, cover, couvrir, rir).
+ty_irregular_verb(french, take, prendre, er,
+    [infinitive(sg)-prendre,
+     present(sg)-prend, present(pl)-prennent, present(sg(1))-prends, present(sg(2))-prends,
+     present(pl(1))-prenons, present(pl(2))-prenez,
+     past(sg)-prit, past(pl)-prirent, past(sg(1))-pris, past(sg(2))-pris,
+     past(pl(1))-'prîmes', past(pl(2))-'prîtes',
+     future(sg)-prendra, future(pl)-prendront, future(sg(1))-prendrai, future(sg(2))-prendras,
+     future(pl(1))-prendrons, future(pl(2))-prendrez,
+     imperfect(sg)-prenait, imperfect(pl)-prenaient, imperfect(sg(1))-prenais, imperfect(sg(2))-prenais,
+     imperfect(pl(1))-prenions, imperfect(pl(2))-preniez,
+     conditional(sg)-prendrait, conditional(pl)-prendraient, conditional(sg(1))-prendrais,
+     conditional(sg(2))-prendrais, conditional(pl(1))-prendrions, conditional(pl(2))-prendriez,
+     participle-pris]).
+ty_irregular_verb(french, read, lire, er,
+    [infinitive(sg)-lire,
+     present(sg)-lit, present(pl)-lisent, present(sg(1))-lis, present(sg(2))-lis,
+     present(pl(1))-lisons, present(pl(2))-lisez,
+     past(sg)-lut, past(pl)-lurent, past(sg(1))-lus, past(sg(2))-lus,
+     past(pl(1))-'lûmes', past(pl(2))-'lûtes',
+     future(sg)-lira, future(pl)-liront, future(sg(1))-lirai, future(sg(2))-liras,
+     future(pl(1))-lirons, future(pl(2))-lirez,
+     imperfect(sg)-lisait, imperfect(pl)-lisaient, imperfect(sg(1))-lisais, imperfect(sg(2))-lisais,
+     imperfect(pl(1))-lisions, imperfect(pl(2))-lisiez,
+     conditional(sg)-lirait, conditional(pl)-liraient, conditional(sg(1))-lirais,
+     conditional(sg(2))-lirais, conditional(pl(1))-lirions, conditional(pl(2))-liriez,
+     participle-lu]).
 %% `aller', whose passé composé takes `être', the participle agreeing with
 %% the subject (`La fille est allée', `Les filles sont allées').
 ty_verb(french, go, present, sg, pos, [va]).
@@ -464,6 +542,9 @@ ty_pronoun(french, j, [vous], [[2, pl], [polite]]).
 ty_pronoun(french, j, [eux], [[3, pl, m], [3, pl, n]]).
 ty_pronoun(french, j, [elles], [[3, pl, f]]).
 ty_clitic(french, o).
+%% A positive command's clitic after its verb and a hyphen, `me' and `te'
+%% there `moi' and `toi' (since 1.220.0: `Regarde-le.', `Regarde-moi.').
+ty_clitic_after(french, hyphen, [me-moi, te-toi]).
 %% The polite `you' is `vous' with the second plural's form (`Vous voyez le
 %% chien.'), one person's adjectives singular (`Vous êtes petit.').
 ty_polite(french, sg, pl(2)).

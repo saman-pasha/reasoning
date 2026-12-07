@@ -1465,11 +1465,13 @@ ty_interjection(english, alas, alas).
 %% `what the devil' (since 1.210.0), first or alone (`What the devil.').
 ty_interjection(english, what_the_devil, 'what the devil').
 %% A greeting and a thanks of several words (since 1.218.0), first or alone:
-%% `Hi.', `Hey, the dog barks.', `Many thanks.', `Thank you very much.'
+%% `Hi.', `Hey, the dog barks.', `Many thanks.', `Thank you so much.'.
+%% `Thank you very much.' is a clause of thank since 1.220.0 (its row went:
+%% the phrase word's chance read it once its noun thank_you was not
+%% joined).
 ty_interjection(english, hi, hi).
 ty_interjection(english, hey, hey).
 ty_interjection(english, many_thanks, 'many thanks').
-ty_interjection(english, thank_you_very_much, 'thank you very much').
 ty_interjection(english, thank_you_so_much, 'thank you so much').
 %% `no' with a comma after it (since 1.175.0: `No, you are wrong.'); `No
 %% dog barks.' has no comma. `yes' is no row: `Yes,' before a positive

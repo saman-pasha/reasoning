@@ -22,6 +22,12 @@ ty_noun(german, book, n, inanimate, 'Buch', 'Bücher').
 ty_noun(german, mouse, f, animate, 'Maus', 'Mäuse').
 ty_noun(german, house, n, inanimate, 'Haus', 'Häuser').
 ty_noun(german, animal, n, animate, 'Tier', 'Tiere').
+%% Things a command names (since 1.220.0).
+ty_noun(german, door, f, inanimate, 'Tür', 'Türen').
+ty_noun(german, window, n, inanimate, 'Fenster', 'Fenster').
+ty_noun(german, letter, m, inanimate, 'Brief', 'Briefe').
+ty_noun(german, apple, m, inanimate, 'Apfel', 'Äpfel').
+ty_noun(german, bread, n, inanimate, 'Brot', 'Brote').
 
 %% THE CASES. ty_case(L, Role, Case): the subject and a copula's predicate
 %% are nominative, the object accusative, a possessor genitive;
@@ -56,6 +62,14 @@ ty_noun_case(german, house, dat, pl, 'Häusern').
 ty_noun_case(german, house, gen, sg, 'Hauses').
 ty_noun_case(german, animal, dat, pl, 'Tieren').
 ty_noun_case(german, animal, gen, sg, 'Tieres').
+ty_noun_case(german, window, dat, pl, 'Fenstern').
+ty_noun_case(german, window, gen, sg, 'Fensters').
+ty_noun_case(german, letter, dat, pl, 'Briefen').
+ty_noun_case(german, letter, gen, sg, 'Briefes').
+ty_noun_case(german, apple, dat, pl, 'Äpfeln').
+ty_noun_case(german, apple, gen, sg, 'Apfels').
+ty_noun_case(german, bread, dat, pl, 'Broten').
+ty_noun_case(german, bread, gen, sg, 'Brotes').
 
 %% The articles agree with the noun in gender, number and case; a plural
 %% indefinite has none (`Der Junge sieht Hunde.').
@@ -350,6 +364,60 @@ ty_participle(german, sleep, geschlafen).
 ty_participle(german, think, gedacht).
 ty_participle(german, look, betrachtet).
 ty_participle(german, try, versucht).
+%% MORE VERBS BY CLASS (since 1.220.0; ty_conjugation/3 on the
+%% infinitive): weak (`suchen': sucht, suche, suchst, suchte), weak with an
+%% e before the ending (`öffnen', `warten': öffnet, öffnest, öffnete), and
+%% strong, whose pasts the verb's row gives and whose command is the
+%% infinitive's stem and e (`trinke', `schließe') unless the row gives
+%% another, the e of the present changed to i or ie (`nimm', `gib', `lies',
+%% `iss'), the plural's command the present's second person plural (a verb
+%% with a command row is asked for both). Each verb is a
+%% ty_irregular_verb/5 row, its participle in it (ge- before the stem: no
+%% class makes it). `sehen''s commands are rows.
+ty_conjugation(german, weak, [present(sg)-[en-t], present(pl)-base, present(sg(1))-[en-e],
+                              present(sg(2))-[en-st], present(pl(1))-base, present(pl(2))-[en-t],
+                              past(sg)-[en-te], past(pl)-[en-ten], past(sg(1))-[en-te],
+                              past(sg(2))-[en-test], past(pl(1))-[en-ten], past(pl(2))-[en-tet],
+                              participle-[]]).
+ty_conjugation(german, weak_e, [present(sg)-[en-et], present(pl)-base, present(sg(1))-[en-e],
+                                present(sg(2))-[en-est], present(pl(1))-base, present(pl(2))-[en-et],
+                                past(sg)-[en-ete], past(pl)-[en-eten], past(sg(1))-[en-ete],
+                                past(sg(2))-[en-etest], past(pl(1))-[en-eten], past(pl(2))-[en-etet],
+                                participle-[]]).
+ty_conjugation(german, strong, [present(sg)-[en-t], present(pl)-base, present(sg(1))-[en-e],
+                                present(sg(2))-[en-st], present(pl(1))-base, present(pl(2))-[en-t],
+                                past(sg)-[], past(pl)-[], past(sg(1))-[], past(sg(2))-[],
+                                past(pl(1))-[], past(pl(2))-[], participle-[],
+                                imperative(sg(2))-[en-e], imperative(pl(2))-present(pl(2))]).
+ty_irregular_verb(german, open, 'öffnen', weak_e, [participle-'geöffnet']).
+ty_irregular_verb(german, wait, warten, weak_e, [participle-gewartet]).
+ty_irregular_verb(german, search, suchen, weak, [participle-gesucht]).
+ty_irregular_verb(german, play, spielen, weak, [participle-gespielt]).
+ty_irregular_verb(german, buy, kaufen, weak, [participle-gekauft]).
+ty_irregular_verb(german, close, 'schließen', strong,
+                  [present(sg(2))-'schließt', past(sg)-schloss, past(pl)-schlossen, past(sg(1))-schloss,
+                   past(sg(2))-schlossest, past(pl(1))-schlossen, past(pl(2))-schlosst, participle-geschlossen]).
+ty_irregular_verb(german, drink, trinken, strong,
+                  [past(sg)-trank, past(pl)-tranken, past(sg(1))-trank, past(sg(2))-trankst,
+                   past(pl(1))-tranken, past(pl(2))-trankt, participle-getrunken]).
+ty_irregular_verb(german, take, nehmen, strong,
+                  [present(sg)-nimmt, present(sg(2))-nimmst, past(sg)-nahm, past(pl)-nahmen, past(sg(1))-nahm,
+                   past(sg(2))-nahmst, past(pl(1))-nahmen, past(pl(2))-nahmt, participle-genommen,
+                   imperative(sg(2))-nimm]).
+ty_irregular_verb(german, give, geben, strong,
+                  [present(sg)-gibt, present(sg(2))-gibst, past(sg)-gab, past(pl)-gaben, past(sg(1))-gab,
+                   past(sg(2))-gabst, past(pl(1))-gaben, past(pl(2))-gabt, participle-gegeben,
+                   imperative(sg(2))-gib]).
+ty_irregular_verb(german, read, lesen, strong,
+                  [present(sg)-liest, present(sg(2))-liest, present(pl(2))-lest, past(sg)-las, past(pl)-lasen,
+                   past(sg(1))-las, past(sg(2))-lasest, past(pl(1))-lasen, past(pl(2))-last,
+                   participle-gelesen, imperative(sg(2))-lies]).
+ty_irregular_verb(german, eat, essen, strong,
+                  [present(sg)-isst, present(sg(2))-isst, present(pl(2))-esst, past(sg)-'aß', past(pl)-'aßen',
+                   past(sg(1))-'aß', past(sg(2))-'aßest', past(pl(1))-'aßen', past(pl(2))-'aßt',
+                   participle-gegessen, imperative(sg(2))-iss]).
+ty_verb(german, see, imperative, sg(2), pos, [sieh]).
+ty_verb(german, see, imperative, pl(2), pos, [seht]).
 %% `gehen', whose perfect takes `sein' (`Der Junge ist gegangen.').
 ty_verb(german, go, present, sg, pos, [geht]).
 ty_verb(german, go, present, pl, pos, [gehen]).

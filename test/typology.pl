@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey, own_and_numbers, joined_and_rather, have_and_if, degree_and_joined_infinitives, recip_and_progressive_questions, operators_and_old_words, last_lines, mining_forms, commands_five,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey, own_and_numbers, joined_and_rather, have_and_if, degree_and_joined_infinitives, recip_and_progressive_questions, operators_and_old_words, last_lines, mining_forms, commands_five, commands_1220,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -5934,7 +5934,7 @@ mining_forms :-
                'Is the dog small and a pet?'-question(copula(present, pos, np(dog, sg, def, []), and([adj([small]), np(pet, sg, indef, [])])))-same,
                'Hi.'-intj(hi, none)-same,
                'Many thanks.'-intj(many_thanks, none)-same,
-               'Thank you very much.'-intj(thank_you_very_much, none)-same,
+               'Thank you so much.'-intj(thank_you_so_much, none)-same,
                'What does calculator mean?'-question(clause(mean, present, pos, np(calculator, sg, mass, []), wh(what)))-same,
                'What does the job?'-question(clause(do, present, pos, wh(what), np(job, sg, def, [])))-same ]),
            ( ( once(typology_read(english, T, R)) -> true ; R = none ),
@@ -5976,6 +5976,65 @@ commands_five :-
     findall(IR, typology_read(italian, 'Lo vedi.', IR), Is),
     ( member(clause(_, imperative, _, _, _), Is) -> VI = command ; VI = statement ),
     check('Italian: Lo vedi. is no command (a command\'s clitic is after its verb)', VI, statement).
+
+%% The 1.218.0 not-done list (since 1.220.0): a Spanish denied command's
+%% subjunctive and an Italian -are command (ty_form_rule/7), French and
+%% German verbs by class, a German strong command, a positive command's
+%% clitic after its verb (ty_clitic_after/3), and `Thank you very much.'
+%% a clause.
+commands_1220 :-
+    section('subjunctive and -are commands, French and German verbs, a clitic after a command'),
+    forall(member(L, [spanish, italian, french, german]), typology_load(L)),
+    forall(member(L-T-Want, [
+               spanish-'No abras la puerta.'-clause(open, imperative, neg, pron(2, sg, _), np(door, sg, def, [])),
+               spanish-'No busques el libro.'-clause(search, imperative, neg, pron(2, sg, _), np(book, sg, def, [])),
+               italian-'Guarda il cane.'-clause(look, imperative, pos, pron(2, sg, _), np(dog, sg, def, [])),
+               italian-'Leggi il libro.'-clause(read, imperative, pos, pron(2, sg, _), np(book, sg, def, [])),
+               french-'Ouvre la porte.'-clause(open, imperative, pos, pron(2, sg, _), np(door, sg, def, [])),
+               french-'Ne mange pas la pomme.'-clause(eat, imperative, neg, pron(2, sg, _), np(apple, sg, def, [])),
+               french-'Prends le livre.'-clause(take, imperative, pos, pron(2, sg, _), np(book, sg, def, [])),
+               german-'Sieh den Hund.'-clause(see, imperative, pos, pron(2, sg, _), np(dog, sg, def, [])),
+               german-'Nimm den Apfel.'-clause(take, imperative, pos, pron(2, sg, _), np(apple, sg, def, [])),
+               german-'Öffne die Tür.'-clause(open, imperative, pos, pron(2, sg, _), np(door, sg, def, [])),
+               german-'Lies den Brief nicht.'-clause(read, imperative, neg, pron(2, sg, _), np(letter, sg, def, [])),
+               spanish-'Míralo.'-clause(look, imperative, pos, pron(2, sg, _), pron(3, sg, m)),
+               spanish-'Ábrela.'-clause(open, imperative, pos, pron(2, sg, _), pron(3, sg, f)),
+               italian-'Vedilo.'-clause(see, imperative, pos, pron(2, sg, _), pron(3, sg, m)),
+               french-'Regarde-moi.'-clause(look, imperative, pos, pron(2, sg, _), pron(1, sg, _)),
+               french-'Prends-la.'-clause(take, imperative, pos, pron(2, sg, _), pron(3, sg, f)),
+               english-'Thank you very much.'-clause(thank, imperative, pos, pron(2, sg, _), pron(2, _, _), [adv(very_much)]),
+               english-'I thank you very much.'-clause(thank, present, pos, pron(1, sg, _), pron(2, _, _), [adv(very_much)]) ]),
+           ( ( once(typology_read(L, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat([L, ', the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(L, R, W) -> true ; W = none ),
+             atomic_list_concat([L, ', written: ', T], Label2),
+             check(Label2, W, T) )),
+    forall(member(L-IR-T, [
+               spanish-clause(play, imperative, neg, pron(2, sg, _), none)-'No juegues.',
+               spanish-clause(go, imperative, neg, pron(2, sg, _), none)-'No vayas.',
+               spanish-clause(begin, imperative, neg, pron(2, sg, _), none)-'No empieces.',
+               spanish-clause(eat, imperative, pos, pron(2, sg, _), pron(3, pl, m))-'Cómelos.',
+               italian-clause(speak, imperative, pos, pron(2, sg, _), none)-'Parla.',
+               italian-clause(look, imperative, pos, pron(2, sg, _), pron(1, sg, _))-'Guardami.',
+               french-clause(open, perfect, pos, np(girl, sg, def, []), np(window, sg, def, []))-'La fille a ouvert la fenêtre.',
+               french-clause(eat, imperfect, pos, pron(1, pl, _), np(apple, pl, def, []))-'Nous mangions les pommes.',
+               german-clause(read, past, pos, np(boy, sg, def, []), np(letter, sg, def, []))-'Der Junge las den Brief.',
+               german-clause(take, perfect, pos, np(boy, sg, def, []), np(apple, pl, def, []))-'Der Junge hat die Äpfel genommen.',
+               german-clause(eat, imperative, pos, pron(2, sg, _), np(bread, sg, def, []))-'Iss das Brot.' ]),
+           ( ( typology_write(L, IR, W) -> true ; W = none ),
+             atomic_list_concat([L, ', written: ', T], Label),
+             check(Label, W, T) )),
+    findall(IR, typology_read(italian, 'Guardi il cane.', IR), Gs),
+    ( member(clause(_, imperative, _, _, _), Gs) -> VG = command ; VG = statement ),
+    check('Italian: Guardi il cane. is a statement (the command is Guarda)', VG, statement),
+    findall(IR, typology_read(spanish, 'No toces la puerta.', IR), Ts),
+    check('Spanish: No toces la puerta. reads nothing (the subjunctive of toco is toques)', Ts, []),
+    findall(IR, typology_read(spanish, 'Miralo.', IR), Ms),
+    check('Spanish: Miralo. reads nothing (the stress is written: Míralo)', Ms, []),
+    forall(member(L, [french, german]),
+           ( typology_check(L, M), atomic_list_concat([L, ': the template check finds nothing missing'], LbC), check(LbC, M, []) )).
 
 idioms_and_measures :-
     section('a graded infinitive adjective, an equative with a clause or a grade, verbs of three words, a measure before an adjective'),
