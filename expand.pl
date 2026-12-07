@@ -42,6 +42,13 @@
 %%                                        Said) does it and binds Said to
 %%                                        what it says it did
 %%   expand_unhandle(+Key)                a handler taken away
+%%   expand_revise(+Out, -Changes)        (since 1.224.0) each question
+%%                                        and claim of a text expanded
+%%                                        earlier asked again against the
+%%                                        knowledge base as it is now:
+%%                                        changed(Sentence, Action, Was,
+%%                                        Now) for each result that changed
+%%   expand_say_changes(+Changes, -Text)  the changes said in English
 %%   expand_set(+Option, +Value), expand_get(+Option, -Value)
 %%   expand_reset                         the knowledge base, the agenda and
 %%                                        the conditions made empty, their
@@ -65,6 +72,38 @@
 %%   none(Why)         nothing found: not_known, no_entry, no_logic, ...
 %%   waiting(Text)     a condition that is not known to be true yet
 %%   error(E)          the tool raised E
+%%
+%% ---- INTEGRITY (since 1.224.0) -----------------------------------------
+%%
+%% The results of one action are SIBLINGS. Where two tools or more take
+%% an action, their results are MERGED into one more result, merged-M, put
+%% last (expand_set(merge, off) turns it off):
+%%
+%%   a claim's (verify, check_*):
+%%     agreed(V, Tools, Silent)    every tool that answered says V (true or
+%%                                 false); Silent the tools that did not
+%%     disputed(V, For, Against)   they differ: V is the most trusted
+%%                                 tool's (undecided where two of one trust
+%%                                 differ)
+%%     unknown(Silent)             no tool answered
+%%   a question's (find_answer, find_definition, find_explanation, query):
+%%     answers([answer(Text, Tools), ...])
+%%                                 each answer once, with the tools that
+%%                                 gave it: the ones more tools gave first,
+%%                                 then the more trusted; a model's reply
+%%                                 the knowledge base disagrees with is no
+%%                                 answer but refuted(Sentence)
+%%
+%% The trust: number and clock (worked out), then kb (what the text said)
+%% and do, then wordnet and a program's tools, then the model.
+%%
+%% The actions of one sentence are siblings too: where a statement is
+%% stored and its check of consistency finds a known fact it disagrees
+%% with, the knowledge base is REVISED (revised-done([withdrawn(Text,
+%% Which)]) after the check's results): by expand_set(revise, newest), the
+%% default, the older fact is withdrawn; by oldest, the new one; by keep,
+%% both stay (revised-none(kept_both)). A conflict no stored fact's head
+%% matches (one a rule or an adjunct entails) is none(not_withdrawn).
 %%
 %% ---- THE TOOLS ---------------------------------------------------------
 %%
@@ -124,7 +163,7 @@
 
 :- module(expand, [ expand_text/3, expand_mined/2, expand_action/2,
                     expand_tools/1, expand_register/3, expand_register/4, expand_unregister/1, expand_enable/1,
-                    expand_handle/2, expand_unhandle/1,
+                    expand_handle/2, expand_unhandle/1, expand_revise/2, expand_say_changes/2,
                     expand_set/2, expand_get/2, expand_reset/0,
                     expand_kb/1, expand_kb_save/1, expand_kb_load/1, expand_agenda/1,
                     expand_say/2, expand_say/3 ]).
@@ -155,6 +194,8 @@ ex_default(senses, 3).
 ex_default(lang, english).
 ex_default(clock, now).
 ex_default(zone, local).
+ex_default(merge, on).
+ex_default(revise, newest).
 ex_default(wordnet, Dir) :-
     (   getenv('WNSEARCHDIR', D0), D0 \== '' -> Dir = D0
     ;   Dir = '/usr/share/wordnet'
@@ -251,12 +292,14 @@ expand_action(when(C, A), expanded(when(C, A), Rs)) :- !,
     ).
 expand_action(A, expanded(A, Rs)) :-
     ex_tools_for(A, Ts),
-    findall(N-O, ( member(N-Run, Ts), ex_call(Run, A, O) ), Rs).
+    findall(N-O, ( member(N-Run, Ts), ex_call(Run, A, O) ), Rs0),
+    ex_merge(A, Rs0, Rs).
 
 expand_mined(several(K, Ps), several(K, Xs)) :- !,
     maplist(expand_mined, Ps, Xs).
 expand_mined(mined(F, Fam, Act, As, Ns), sentence(F, Fam, Act, Xs, Ns)) :- !,
-    maplist(expand_action, As, Xs),
+    maplist(expand_action, As, Xs0),
+    ex_revise_sentence(Xs0, Xs),
     (   F == question(yes_no), member(A, As), ex_question_claim(A, C)
     ->  retractall('$ex_lastq'(_)), assertz('$ex_lastq'(C))
     ;   true
@@ -285,6 +328,162 @@ ex_text([S-R|Rs], [S-X|Xs]) :-
 %% asked: a condition is asked again at every store).
 ex_holds(C) :-
     ex_verify(C, found(Is)), memberchk(proved(_, _), Is), !.
+
+%% ---- integrity ---------------------------------------------------------------
+
+ex_merge_kind(A, claim) :-
+    functor(A, N, 1),
+    memberchk(N, [verify, check_truth, check_feasibility, check_possibility, check_availability,
+                  check_permission, check_compliance, check_consistency]), !.
+ex_merge_kind(A, answer) :-
+    functor(A, N, Ar), memberchk(N/Ar, [find_answer/2, find_definition/1, find_explanation/1, query/1]).
+
+ex_trust(number, 0). ex_trust(clock, 0).
+ex_trust(kb, 1). ex_trust(do, 1). ex_trust(agenda, 1).
+ex_trust(wordnet, 2).
+ex_trust(model, 4).
+ex_rank(T, R) :- ( ex_trust(T, R0) -> R = R0 ; R = 3 ).
+
+ex_merge(A, Rs0, Rs) :-
+    (   expand_get(merge, on), ex_merge_kind(A, K), Rs0 = [_, _|_], ex_merged(K, Rs0, M)
+    ->  append(Rs0, [merged-M], Rs)
+    ;   Rs = Rs0
+    ).
+
+ex_merged(claim, Rs, M) :-
+    findall(T-S, ( member(T-O, Rs), ex_stance(O, S) ), TSs),
+    findall(T, ( member(T-_, Rs), \+ memberchk(T-_, TSs) ), Silent),
+    (   TSs == [] -> M = unknown(Silent)
+    ;   findall(S, member(_-S, TSs), Ss0), sort(Ss0, Ss),
+        (   Ss = [V] -> pairs_keys(TSs, Ts), M = agreed(V, Ts, Silent)
+        ;   ex_most_trusted(TSs, V),
+            findall(T, member(T-V, TSs), For),
+            findall(T, ( member(T-S, TSs), S \== V ), Against),
+            M = disputed(V, For, Against)
+        )
+    ).
+ex_merged(answer, Rs, M) :-
+    findall(K-(T-X), ( member(T-found(Is), Rs), \+ memberchk(checked(disagrees, _), Is),
+                       member(I, Is), ex_answer_key(I, K, X) ), KTs),
+    findall(refuted(S), ( member(model-found(Is), Rs), member(checked(disagrees, S), Is) ), Rf),
+    (   KTs == [], Rf == []
+    ->  pairs_keys(Rs, Ts), M = unknown(Ts)
+    ;   KTs == []
+    ->  M = answers(Rf)
+    ;   findall(K, member(K-_, KTs), Ks0), ex_dedup(Ks0, Ks),
+        findall(o(NegN, R, I)-answer(X, Ts),
+                ( nth1(I, Ks, K),
+                  findall(T, member(K-(T-_), KTs), Ts0), ex_dedup(Ts0, Ts),
+                  length(Ts, N), NegN is -N,
+                  findall(R1-X1, ( member(K-(T1-X1), KTs), ex_rank(T1, R1) ), RXs),
+                  keysort(RXs, [R-X|_]) ),
+                Os),
+        keysort(Os, Os1), pairs_values(Os1, As0), append(As0, Rf, As),
+        M = answers(As)
+    ).
+
+%% A result's stance on a claim: true where it proves it or finds it
+%% agrees, false where it disproves it; none else (a model's reply is text).
+ex_stance(found(Is), true) :- member(I, Is), ex_true_item(I), !.
+ex_stance(false(_), false).
+
+ex_true_item(proved(_, _)).
+ex_true_item(consistent).
+ex_true_item(is_a(_, _, _)).
+ex_true_item(instance_of(_, _, _)).
+ex_true_item(part_of(_, _, _, _)).
+
+%% The most trusted tools' stance, undecided where two of one trust differ.
+ex_most_trusted(TSs, V) :-
+    findall(R-S, ( member(T-S, TSs), ex_rank(T, R) ), RSs),
+    keysort(RSs, [R0-S0|Rest]),
+    (   member(R0-S1, Rest), S1 \== S0 -> V = undecided ; V = S0 ).
+
+%% An answer's key: its text in lower case, the full stop off.
+ex_answer_key(answer(_, T), K, T) :- ex_norm(T, K).
+ex_answer_key(count(N, _), K, X) :- format(atom(X), '~w', [N]), K = X.
+ex_answer_key(definition(_, _, G), K, G) :- ex_norm(G, K).
+ex_answer_key(model(R), K, R) :- ex_norm(R, K).
+
+ex_norm(T, K) :-
+    format(atom(T0), '~w', [T]), downcase_atom(T0, T1),
+    (   sub_atom(T1, B, 1, 0, '.') -> sub_atom(T1, 0, B, _, K) ; K = T1 ).
+
+%% A sentence's actions revised: a store and a check of consistency that
+%% finds a known fact it disagrees with.
+ex_revise_sentence(Xs0, Xs) :-
+    findall(T, ( member(expanded(A, Rs), Xs0), functor(A, F, 1),
+                 memberchk(F, [store_fact, store_rule, store_definition]),
+                 member(kb-done(Is), Rs), member(stored(T), Is) ), New),
+    (   New == [] -> Xs = Xs0
+    ;   expand_get(revise, P),
+        maplist(ex_revise_one(P, New), Xs0, Xs)
+    ).
+
+ex_revise_one(P, New, expanded(A, Rs0), expanded(A, Rs)) :-
+    (   A = check_consistency(_), member(kb-false([conflict(_, Code)]), Rs0)
+    ->  ex_revision(P, Code, New, O), append(Rs0, [revised-O], Rs)
+    ;   Rs = Rs0
+    ).
+
+ex_revision(keep, _, _, none(kept_both)) :- !.
+ex_revision(oldest, _, New, done(Ws)) :- !,
+    findall(withdrawn(T, newer), member(T, New), Ws),
+    forall(member(T, New), retractall('$ex_kb'(_, _, _, T))).
+ex_revision(_, Code, New, O) :-
+    (   ex_drop_stop(Code, C0), catch(term_to_atom(G, C0), _, fail),
+        ( G = (Hg :- _) -> true ; Hg = G ),
+        findall(T0, ( '$ex_kb'(N, H0, _, T0), N \== hyp, \+ memberchk(T0, New), H0 =@= Hg ), Ws0),
+        Ws0 \== []
+    ->  forall(member(T0, Ws0), retractall('$ex_kb'(_, _, _, T0))),
+        findall(withdrawn(T0, older), member(T0, Ws0), Ws),
+        O = done(Ws)
+    ;   O = none(not_withdrawn)
+    ).
+
+%% THE RESULTS REVISED: each question and claim of an earlier text asked
+%% again (no model, nothing stored), its verdict compared.
+expand_revise(Out, Cs) :-
+    findall(changed(S, A, Was, Now),
+            ( member(S-X, Out), ex_x_expanded(X, expanded(A, Rs)), ex_merge_kind(A, _),
+              ex_verdict(A, Rs, Was), ex_reask(A, Rs1), ex_verdict(A, Rs1, Now),
+              Was \=@= Now ),
+            Cs).
+
+ex_x_expanded(sentence(_, _, _, Xs, _), E) :- member(E, Xs).
+ex_x_expanded(several(_, Ps), E) :- member(P, Ps), ex_x_expanded(P, E).
+
+ex_reask(A, Rs) :-
+    ex_tools_for(A, Ts0),
+    exclude([N-_]>>( N == model ), Ts0, Ts),
+    findall(N-O, ( member(N-Run, Ts), ex_call(Run, A, O) ), Rs).
+
+%% A result's verdict, its tools merged without the model, the merge and the
+%% revision: a claim's true, false, undecided or unknown; a question's
+%% answers' texts.
+ex_verdict(A, Rs0, V) :-
+    exclude([N-_]>>memberchk(N, [model, merged, revised]), Rs0, Rs),
+    ex_merge_kind(A, K),
+    (   Rs == [] -> V = unknown
+    ;   ex_merged(K, Rs, M),
+        (   M = agreed(V0, _, _) -> V = V0
+        ;   M = disputed(V0, _, _) -> V = V0
+        ;   M = answers(As), findall(X, member(answer(X, _), As), V0), V0 \== [] -> V = V0
+        ;   memberchk(_-false(_), Rs) -> V = false
+        ;   V = unknown
+        )
+    ).
+
+expand_say_changes(Cs, Text) :-
+    findall(L, ( member(changed(S, _, Was, Now), Cs),
+                 ex_verdict_text(Was, W), ex_verdict_text(Now, N),
+                 format(atom(L), '~w was ~w, now ~w', [S, W, N]) ), Ls),
+    atomic_list_concat(Ls, '\n', Text).
+
+ex_verdict_text(V, T) :-
+    (   is_list(V) -> ( V == [] -> T = 'no answer' ; atomic_list_concat(V, '; ', T0), format(atom(T), 'answered: ~w', [T0]) )
+    ;   T = V
+    ).
 
 %% ---- the knowledge base ------------------------------------------------------
 
@@ -1415,6 +1614,24 @@ ex_say_outcome(N, done(Is), Ind, Ls) :- !, ex_say_items(N, Is, Ind, Ls).
 ex_say_outcome(N, none(Why), Ind, [L]) :- !, once(ex_why(Why, W)), format(atom(L), '~w~w: ~w', [Ind, N, W]).
 ex_say_outcome(N, waiting(T), Ind, [L]) :- !, format(atom(L), '~w~w: waiting until this is true: ~w', [Ind, N, T]).
 ex_say_outcome(N, error(E), Ind, [L]) :- !, format(atom(L), '~w~w: an error: ~q', [Ind, N, E]).
+ex_say_outcome(N, agreed(V, Ts, Si), Ind, [L]) :- !,
+    atomic_list_concat(Ts, ', ', TT),
+    (   Si == [] -> format(atom(L), '~w~w: ~w, the tools agree (~w)', [Ind, N, V, TT])
+    ;   atomic_list_concat(Si, ', ', ST),
+        format(atom(L), '~w~w: ~w (~w; no answer from ~w)', [Ind, N, V, TT, ST])
+    ).
+ex_say_outcome(N, disputed(V, For, Ag), Ind, [L]) :- !,
+    atomic_list_concat(For, ', ', FT), atomic_list_concat(Ag, ', ', AT),
+    (   V == undecided
+    ->  format(atom(L), '~w~w: disputed, and undecided: ~w against ~w', [Ind, N, FT, AT])
+    ;   format(atom(L), '~w~w: disputed: ~w by ~w, against ~w; the more trusted says ~w', [Ind, N, V, FT, AT, V])
+    ).
+ex_say_outcome(N, unknown(_), Ind, [L]) :- !, format(atom(L), '~w~w: no tool knows', [Ind, N]).
+ex_say_outcome(N, answers(As), Ind, Ls) :- !,
+    findall(L, ( member(A, As),
+                 (   A = answer(X, Ts) -> atomic_list_concat(Ts, ', ', TT), format(atom(L), '~w~w: ~w (~w)', [Ind, N, X, TT])
+                 ;   A = refuted(S), format(atom(L), '~w~w: not taken, the knowledge base disagrees: ~w', [Ind, N, S])
+                 ) ), Ls).
 ex_say_outcome(N, O, Ind, [L]) :- format(atom(L), '~w~w: ~q', [Ind, N, O]).
 
 ex_say_items(_, [], _, []).
@@ -1462,6 +1679,8 @@ ex_item_text(stored(T), X) :- format(atom(X), 'kept: ~w', [T]).
 ex_item_text(queued(K, T), X) :- format(atom(X), 'on the agenda (~w): ~w', [K, T]).
 ex_item_text(reply(T), X) :- format(atom(X), 'the reply: ~w', [T]).
 ex_item_text(known(T), X) :- format(atom(X), 'known already: ~w', [T]).
+ex_item_text(withdrawn(T, older), X) :- !, format(atom(X), 'withdrawn, an older fact the new one disagrees with: ~w', [T]).
+ex_item_text(withdrawn(T, newer), X) :- !, format(atom(X), 'withdrawn, the new fact an older one disagrees with: ~w', [T]).
 ex_item_text(alternative(T), X) :- format(atom(X), 'kept apart, another reading: ~w', [T]).
 ex_item_text(performed(T, S), X) :- format(atom(X), 'done: ~w (~w)', [T, S]).
 ex_item_text(provided(T, S), X) :- format(atom(X), 'given: ~w (~w)', [T, S]).
@@ -1482,6 +1701,8 @@ ex_why(no_wordnet, 'WordNet''s files are not there').
 ex_why(not_a_kind, 'no path up its hypernyms reaches it').
 ex_why(not_a_part, 'none of its kinds has it as a part').
 ex_why(not_done, 'the handler did not do it').
+ex_why(kept_both, 'both facts are kept (expand_set(revise, keep))').
+ex_why(not_withdrawn, 'no kept fact is the one it disagrees with; nothing is withdrawn').
 
 ex_checked_text(agrees, 'the reply agrees with the knowledge base').
 ex_checked_text(disagrees, 'the reply disagrees with the knowledge base').

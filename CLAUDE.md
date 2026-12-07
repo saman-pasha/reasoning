@@ -114,7 +114,13 @@ helper's name must be its library's alone**: expand.pl's ex_conj/2 was
 explain.pl's ex_conj/2 too (1.219.0 to 1.220.0), and a program that loaded
 both had the two predicates' clauses joined; it is ex_list_conj/2 since
 1.221.0, and test/expand.pl loads library(reasoning/explain) beside the
-expander. Grep every library for a new helper's name and arity. **A test added to a chain of if-then-elses that
+expander. Grep every library for a new helper's name and arity. Since 1.224.0
+the expander MERGES the results of an action's tools (merged-M, put last,
+where two tools or more took it) and REVISES its knowledge base where a
+new fact disagrees with a kept one: **a new tool gets a trust**
+(`ex_trust/2`; a program's tools 3), and **a new item that proves a claim
+is an `ex_true_item/1`** and a new answer item an `ex_answer_key/3`, or
+the merge does not see it. **A test added to a chain of if-then-elses that
 the reader runs at each pattern item costs every reading a step**: the
 made(T, N) test cost one line of the 16 000 its place under the limit;
 a dispatch by the first argument (`ty_tense_item/5`) costs one call.

@@ -186,6 +186,52 @@ kept facts once a question.
 3. The model is asked once an action; its reply's checks do not change
    the knowledge base (a reply that agrees is not kept).
 
+**1.224.0: INTEGRITY** (the owner: "we need integrity, in results, all
+results which are gathered should have a method to some kind of merge and
+integration to its siblings, so gathered results will be revised"):
+
+- THE RESULTS OF ONE ACTION ARE SIBLINGS, and where two tools or more
+  take an action, their results are MERGED into one more result,
+  merged-M, put last (expand_set(merge, off) turns it off):
+
+  | action | merged |
+  |---|---|
+  | a claim (verify, check_*) | agreed(V, Tools, Silent): every tool that answered says V; disputed(V, For, Against): they differ, V the most trusted tool's (undecided where two of one trust differ); unknown(Silent) |
+  | a question (find_answer, find_definition, find_explanation, query) | answers([answer(Text, Tools), ...]): each answer once with the tools that gave it, the ones more tools gave first, then the more trusted; a model's reply the knowledge base disagrees with is refuted(Sentence), no answer |
+
+  The trust: number and clock (worked out), then kb (what the text said)
+  and do, then wordnet and a program's tools, then the model. `Two plus
+  two is four.' is agreed(true, [kb, number], []); `A calculator is not a
+  device. Is a calculator a device?' is disputed(false, [kb], [wordnet]).
+- THE ACTIONS OF ONE SENTENCE ARE SIBLINGS TOO: where a statement is
+  stored and its check of consistency finds a kept fact it disagrees
+  with, the knowledge base is REVISED, revised-O after the check's
+  results: by expand_set(revise, newest), the default, the older fact is
+  withdrawn (`The dog does not bark. The dog barks.' keeps bark(the(dog))
+  alone); by oldest, the new one; by keep, both (none(kept_both)). A
+  conflict that a fact entails and no kept fact's head is
+  (past(yesterday(bark(the(dog)))) against `The dog did not bark.') is
+  none(not_withdrawn). Through 1.223.0 both facts were kept and the
+  knowledge base disagreed with itself.
+- EARLIER RESULTS REVISED: expand_revise(+Out, -Changes) asks each
+  question and claim of a text expanded earlier again, against the
+  knowledge base as it is now (no model asked again, nothing stored), and
+  gives changed(Sentence, Action, Was, Now) for each verdict that changed
+  (true, false, undecided, unknown, or a question's answers);
+  expand_say_changes/2 says them (`Does the dog bark? was false, now
+  true').
+
+**Not done** (1.224.0):
+
+1. A conflict that a rule or an adjunct entails withdraws nothing: the
+   kept fact that entails it is not found.
+2. A dispute between the knowledge base and a tool it trusts less (WordNet
+   over a told fact) revises nothing; a dispute is said, not resolved in
+   the knowledge base.
+3. expand_revise/2 does not ask the model again, and a revision does not
+   revise the results it changes by itself: a program calls
+   expand_revise/2.
+
 ## IR MINING (the owner, 2026-12-07)
 
 The owner: "I want a IR mining procedures which i can find a what the

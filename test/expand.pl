@@ -16,7 +16,10 @@
 %% stamp the test gives, in UTC) and WordNet's four parts of speech, its
 %% instances, its parts and its senses by topic. Since 1.223.0: the do
 %% tool and its handlers, a command an avoid forbids, a generic claim its
-%% generic denial disproves, and the model's reply read back.
+%% generic denial disproves, and the model's reply read back. Since
+%% 1.224.0: integrity, sibling results merged, the knowledge base revised
+%% where a new fact disagrees with a kept one, and earlier results asked
+%% again.
 
 :- use_module('test/prelude.pl').
 :- use_module(library(reasoning/typology)).
@@ -27,7 +30,8 @@
 main :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']), unsetenv(V)),
     typology_load(english),
-    forall(member(S, [tools, kb, entailed, adjuncts, others, numbers, clock, doing, conditions, agenda, answers,
+    forall(member(S, [tools, kb, entailed, adjuncts, others, numbers, clock, doing, integrity, revision,
+                      conditions, agenda, answers,
                       wordnet, wordnet_more,
                       model, program, said, files, languages]),
            ( expand_reset, once(S) )),
@@ -73,7 +77,7 @@ kb :-
     check('nothing known', Rs7, [kb-none(not_known)]),
     expand_kb(K),
     check('the clauses kept, each once', K,
-          ['device(A) :- calculator(A).', 'see(the(dog), the(cat)).', 'is_not(bark(the(dog))).',
+          ['device(A) :- calculator(A).', 'see(the(dog), the(cat)).',
            'bark(the(dog)).', 'bark(A) :- cat(A).', 'calculator(a(calculator)).', 'graph(a(pl(graph))).',
            'can(draw(a(calculator), a(pl(graph)))).']).
 
@@ -210,6 +214,88 @@ test_open(C, 'The door is open.') :- C = clause(open, _, _, _, np(door, _, _, _)
 test_open(_, 'It is open.').
 test_provide(np(N, _, _, _), Said) :- format(atom(Said), 'Here is a ~w.', [N]).
 
+%% Sibling results merged (since 1.224.0).
+integrity :-
+    section('integrity: sibling results merged'),
+    last_outcomes('Two plus two is four.', 2, R1),
+    ( memberchk(merged-M1, R1) -> true ; M1 = R1 ),
+    check('a claim the tools agree on', M1, agreed(true, [kb, number], [])),
+    expand_set(clock, 1796659200.0), expand_set(zone, 'UTC'),
+    last_outcomes('What is the date?', 1, R2),
+    ( memberchk(merged-M2, R2) -> true ; M2 = R2 ),
+    check('an answer one tool gave, the others silent', M2, answers([answer('The date is 7 December 2026.', [clock])])),
+    expand_register(almanac, [find_answer/2], test_almanac, 'a book of dates'),
+    last_outcomes('What is the date?', 1, R3),
+    ( memberchk(merged-M3, R3) -> true ; M3 = R3 ),
+    check('an answer two tools gave, once, with both', M3,
+          answers([answer('The date is 7 December 2026.', [clock, almanac])])),
+    expand_unregister(almanac),
+    expand_set(clock, now), expand_set(zone, local),
+    expand_set(merge, off),
+    last_outcomes('Two plus two is four.', 2, R4),
+    ( memberchk(merged-_, R4) -> V4 = R4 ; V4 = none ),
+    check('merge off', V4, none),
+    expand_set(merge, on),
+    expand_get(wordnet, Dir),
+    (   atom_concat(Dir, '/index.noun', F), exists_file(F)
+    ->  expand_reset,
+        last_outcomes('Is a calculator a device?', 1, R5),
+        ( memberchk(merged-M5, R5) -> true ; M5 = R5 ),
+        check('true by one tool, the other silent', M5, agreed(true, [wordnet], [kb])),
+        last_outcomes('A calculator is not a device. Is a calculator a device?', 1, R6),
+        ( memberchk(merged-M6, R6) -> true ; M6 = R6 ),
+        check('disputed: the knowledge base trusted over WordNet', M6, disputed(false, [kb], [wordnet]))
+    ;   format("  SKIP integrity with WordNet: no index.noun in ~w~n", [Dir])
+    ),
+    expand_reset,
+    expand_unregister(wordnet), expand_set(model, on),
+    expand_register(glossary, [find_definition/1], test_glossary, 'a glossary'),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub(calculator, expand, 'A calculator is a fish.')),
+    last_outcomes('A calculator is not a fish. What is a calculator?', 1, R7),
+    ( memberchk(merged-M7, R7) -> true ; M7 = R7 ),
+    retractall(reason_live_stub(_, _, _)),
+    expand_unregister(glossary), expand_set(model, off), expand_enable(wordnet),
+    check('a model reply the knowledge base disagrees with is no answer', M7,
+          answers([answer('a small machine for calculations', [glossary]), refuted('A calculator is a fish.')])).
+
+test_glossary(find_definition(_), found([definition(calculator, 1, 'a small machine for calculations')])).
+
+test_almanac(find_answer(_, _), found([answer(date, 'The date is 7 December 2026.')])).
+
+%% The knowledge base revised, and earlier results asked again (since
+%% 1.224.0).
+revision :-
+    section('integrity: the knowledge base revised'),
+    last_outcomes('The dog does not bark. The dog barks.', 2, R1),
+    ( memberchk(revised-O1, R1) -> true ; O1 = R1 ),
+    check('newest: the older fact withdrawn', O1, done([withdrawn('is_not(bark(the(dog))).', older)])),
+    expand_kb(K1), check('the knowledge base keeps the new one', K1, ['bark(the(dog)).']),
+    expand_reset, expand_set(revise, oldest),
+    last_outcomes('The dog does not bark. The dog barks.', 2, R2),
+    ( memberchk(revised-O2, R2) -> true ; O2 = R2 ),
+    check('oldest: the new fact withdrawn', O2, done([withdrawn('bark(the(dog)).', newer)])),
+    expand_kb(K2), check('the knowledge base keeps the old one', K2, ['is_not(bark(the(dog))).']),
+    expand_reset, expand_set(revise, keep),
+    last_outcomes('The dog does not bark. The dog barks.', 2, R3),
+    ( memberchk(revised-O3, R3) -> true ; O3 = R3 ),
+    check('keep: both kept', O3, none(kept_both)),
+    expand_reset, expand_set(revise, newest),
+    last_outcomes('The dog barked yesterday. The dog did not bark.', 2, R4),
+    ( memberchk(revised-O4, R4) -> true ; O4 = R4 ),
+    check('a conflict a fact entails: nothing withdrawn', O4, none(not_withdrawn)),
+    expand_reset,
+    expand_text(english, 'The dog does not bark. Does the dog bark?', Out5),
+    expand_text(english, 'The dog barks.', _),
+    expand_revise(Out5, Cs5),
+    findall(S-W-N, member(changed(S, _, W, N), Cs5), V5),
+    check('the earlier results asked again', V5,
+          ['The dog does not bark.'-true-false, 'Does the dog bark?'-false-true,
+           'Does the dog bark?'-false-['The dog barks.']]),
+    expand_say_changes(Cs5, T5),
+    check('the changes said', T5,
+          'The dog does not bark. was true, now false\nDoes the dog bark? was false, now true\nDoes the dog bark? was false, now answered: The dog barks.').
+
 conditions :-
     section('a condition that waits'),
     expand_text(english, 'If it rains, take an umbrella.', [_-sentence(_, _, _, [expanded(_, R1)], _)]),
@@ -329,7 +415,8 @@ program :-
     check('registered after the built-in tools', N1, [kb, number, clock, wordnet, agenda, do, timetable]),
     last_outcomes('When does the train leave?', 1, R1),
     check('called beside the others, its results gathered', R1,
-          [kb-none(not_known), timetable-found([answer(noon, 'It leaves at noon.')])]),
+          [kb-none(not_known), timetable-found([answer(noon, 'It leaves at noon.')]),
+           merged-answers([answer('It leaves at noon.', [timetable])])]),
     expand_register(broken, test_broken_takes, test_broken, 'a tool that raises'),
     last_outcomes('When does the train leave?', 1, R2),
     ( memberchk(broken-error(boom), R2) -> V2 = kept ; V2 = R2 ),

@@ -22,7 +22,11 @@
 %% the time, and WordNet's verbs, adjectives, adverbs, instances and parts
 %% are asked too. Since 1.223.0 a do tool does a command through a
 %% program's handler for its verb, and a model's reply is read back and
-%% checked against the knowledge base.
+%% checked against the knowledge base. Since 1.224.0 the results of one
+%% action are merged into one (the tools agree, or the more trusted wins
+%% a dispute), a new fact that disagrees with a kept one revises the
+%% knowledge base, and the questions of an earlier text can be asked
+%% again.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -40,6 +44,7 @@ main :-
     clock,
     wordnet_more,
     doing,
+    integrity,
     format("~ndone~n", []).
 
 %% The outcomes of one action of a text's last sentence, by tool.
@@ -108,7 +113,8 @@ own_tool :-
     outcomes('When does the train leave?', 1, R),
     expand_unregister(timetable),
     must('the knowledge base and the timetable both asked', R,
-         [kb-none(not_known), timetable-found([answer(noon, 'It leaves at noon.')])]).
+         [kb-none(not_known), timetable-found([answer(noon, 'It leaves at noon.')]),
+          merged-answers([answer('It leaves at noon.', [timetable])])]).
 
 timetable(find_answer(time, _), found([answer(noon, 'It leaves at noon.')])).
 
@@ -201,6 +207,23 @@ doing :-
     expand_unhandle(open).
 
 opener(_, 'The door is open.').
+
+%% 12. INTEGRITY (since 1.224.0). Where two tools or more take one action,
+%% their results are merged into one more result, `merged'. A new fact
+%% that disagrees with a kept one withdraws the older (`revised'), and
+%% expand_revise/2 asks an earlier text's questions again.
+integrity :-
+    expand_reset,
+    outcomes('Two plus two is four.', 2, R1),
+    (   memberchk(merged-M1, R1) -> true ; M1 = R1 ),
+    must('the knowledge base and the number tool agree', M1, agreed(true, [kb, number], [])),
+    expand_text(english, 'The dog does not bark. Does the dog bark?', Out),
+    outcomes('The dog barks.', 2, R2),
+    (   memberchk(revised-O2, R2) -> true ; O2 = R2 ),
+    must('the older fact withdrawn', O2, done([withdrawn('is_not(bark(the(dog))).', older)])),
+    expand_revise(Out, Cs),
+    findall(S-W-N, ( member(changed(S, A, W, N), Cs), A = verify(_) ), V3),
+    must('the earlier question, asked again', V3, ['Does the dog bark?'-false-true]).
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support
