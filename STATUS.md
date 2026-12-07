@@ -232,6 +232,39 @@ integration to its siblings, so gathered results will be revised"):
    revise the results it changes by itself: a program calls
    expand_revise/2.
 
+**1.225.0: A SIMPLE CALCULATOR ON THE EXPANDER** (the owner: "how can you
+write a simple calculator using expansion revised?"): lesson 12,
+tutorials/12-calculator.pl. calc(+Line, -Answer) makes digits words
+(`12 plus 30' is `twelve plus thirty'), expands the line, and answers
+with the merged result where tools were siblings, else the one tool's:
+`What is ten minus four plus two?' is `Ten minus four plus two is
+eight.'; `Five plus three is nine.' is `No: 8, not 9.' and the knowledge
+base keeps no false sum. The program registers a second calculator,
+abacus, and the merge keeps one answer both gave (answers([answer('Five
+plus three is eight.', [number, abacus])])); a wrong one, faulty, makes a
+dispute that the number tool, trusted over a program's tools, decides
+(`8 (number and abacus say so; faulty said another number)').
+
+What the calculator needed from the expander:
+
+- A run of operators is worked out from the LEFT, products first: the
+  reader nests `ten minus four plus two' from the right, and through
+  1.224.0 the number tool said 4.
+- Answers whose code is a number are merged by the NUMBER, however each
+  tool says it, and two tools that give two numbers are disputed(N, For,
+  Against), N the most trusted tool's (through 1.224.0 they were two
+  answers side by side).
+- An answer no noun of the template writes is still a sentence (`Twelve
+  plus thirty is forty-two.', where it was `forty-two').
+
+**Not done** (1.225.0):
+
+1. A number word with a hyphen (`thirty-five') is not read, nor `times'
+   or `divided by' between number words, nor digits: the calculator makes
+   digits words, so it reads up to twenty and the tens alone.
+2. A calculator's memory (`Add five to it.', `What is the total?') is not
+   kept.
+
 ## IR MINING (the owner, 2026-12-07)
 
 The owner: "I want a IR mining procedures which i can find a what the

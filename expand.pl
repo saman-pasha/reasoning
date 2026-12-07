@@ -92,7 +92,11 @@
 %%                                 gave it: the ones more tools gave first,
 %%                                 then the more trusted; a model's reply
 %%                                 the knowledge base disagrees with is no
-%%                                 answer but refuted(Sentence)
+%%                                 answer but refuted(Sentence); answers
+%%                                 whose code is a number are one where the
+%%                                 number is (since 1.225.0), and two tools
+%%                                 that give two numbers are disputed(N,
+%%                                 For, Against), N the most trusted one's
 %%
 %% The trust: number and clock (worked out), then kb (what the text said)
 %% and do, then wordnet and a program's tools, then the model.
@@ -363,6 +367,14 @@ ex_merged(claim, Rs, M) :-
         )
     ).
 ex_merged(answer, Rs, M) :-
+    findall(T-N, ( member(T-found(Is), Rs), member(answer(N, _), Is), number(N) ), TNs),
+    findall(N, member(_-N, TNs), Ns0), sort(Ns0, Ns),
+    Ns = [_, _|_], !,
+    ex_most_trusted(TNs, V),
+    findall(T, member(T-V, TNs), For0), ex_dedup(For0, For),
+    findall(T, ( member(T-N, TNs), N \== V ), Ag0), ex_dedup(Ag0, Against),
+    M = disputed(V, For, Against).
+ex_merged(answer, Rs, M) :-
     findall(K-(T-X), ( member(T-found(Is), Rs), \+ memberchk(checked(disagrees, _), Is),
                        member(I, Is), ex_answer_key(I, K, X) ), KTs),
     findall(refuted(S), ( member(model-found(Is), Rs), member(checked(disagrees, S), Is) ), Rf),
@@ -400,7 +412,7 @@ ex_most_trusted(TSs, V) :-
     (   member(R0-S1, Rest), S1 \== S0 -> V = undecided ; V = S0 ).
 
 %% An answer's key: its text in lower case, the full stop off.
-ex_answer_key(answer(_, T), K, T) :- ex_norm(T, K).
+ex_answer_key(answer(C, T), K, T) :- ( number(C) -> format(atom(K), 'number ~w', [C]) ; ex_norm(T, K) ).
 ex_answer_key(count(N, _), K, X) :- format(atom(X), '~w', [N]), K = X.
 ex_answer_key(definition(_, _, G), K, G) :- ex_norm(G, K).
 ex_answer_key(model(R), K, R) :- ex_norm(R, K).
@@ -1079,7 +1091,11 @@ ex_nb_run(A, O) :-
     (   A = find_definition(NP) ; A = find_explanation(NP) ), !,
     (   ex_nb_value(NP, V)
     ->  ex_nb_np(V, VNP), expand_get(lang, L),
-        (   catch(typology_write(L, copula(present, pos, NP, VNP), T0), _, fail) -> T = T0 ; ex_nb_text(V, T) ),
+        (   catch(typology_write(L, copula(present, pos, NP, VNP), T0), _, fail) -> T = T0
+        ;   catch(typology_write(L, phrase(NP), P0), _, fail)
+        ->  ex_drop_stop(P0, P1), ex_nb_text(V, W), format(atom(T), '~w is ~w.', [P1, W])
+        ;   ex_nb_text(V, T)
+        ),
         O = found([answer(V, T)])
     ;   O = none(not_a_number)
     ).
@@ -1093,13 +1109,33 @@ ex_nb_run(A, O) :-
         O = false([disproved(T, number(E1))])
     ).
 
+%% A run of the operators is worked out from the left, as arithmetic is
+%% (since 1.225.0): the reader nests `ten minus four plus two' from the
+%% right, np_pp(ten, pp(minus, np_pp(four, pp(plus, two)))), which is 8,
+%% not 4; times before plus and minus.
 ex_nb_value(np(W, sg, _, []), V) :- !, ex_nb_word(W, V).
-ex_nb_value(np_pp(X, pp(Op, Y)), V) :-
-    ex_nb_value(X, VX), ex_nb_value(Y, VY),
-    (   Op == plus -> V is VX + VY
-    ;   Op == minus -> V is VX - VY
-    ;   Op == times -> V is VX * VY
-    ).
+ex_nb_value(E, V) :-
+    E = np_pp(_, pp(_, _)),
+    ex_nb_flat(E, [X|OYs]),
+    ex_nb_leaf(X, V0),
+    ex_nb_times(OYs, V0, Ts),
+    ex_nb_sum(Ts, V).
+
+ex_nb_flat(np_pp(X, pp(Op, Y)), [X, Op|Rest]) :- !,
+    memberchk(Op, [plus, minus, times]), ex_nb_flat(Y, Rest).
+ex_nb_flat(X, [X]).
+
+ex_nb_leaf(X, V) :- X = np(_, _, _, _), ex_nb_value(X, V).
+
+%% The products first: [V0, plus, V1, times, V2] is [V0, plus, V1*V2].
+ex_nb_times([], V, [V]).
+ex_nb_times([times, Y|Rest], V0, Ts) :- !, ex_nb_leaf(Y, VY), V1 is V0 * VY, ex_nb_times(Rest, V1, Ts).
+ex_nb_times([Op, Y|Rest], V0, [V0, Op|Ts]) :- ex_nb_leaf(Y, VY), ex_nb_times(Rest, VY, Ts).
+
+ex_nb_sum([V], V) :- !.
+ex_nb_sum([A, Op, B|Rest], V) :-
+    (   Op == plus -> C is A + B ; C is A - B ),
+    ex_nb_sum([C|Rest], V).
 
 ex_nb_word(W, V) :- ex_nb_unit(W, V), !.
 ex_nb_word(W, V) :-

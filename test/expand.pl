@@ -145,6 +145,12 @@ numbers :-
     last_outcomes('What is two plus three?', 1, Rs2),
     ( memberchk(number-found([answer(V2, _)]), Rs2) -> true ; V2 = Rs2 ),
     check('a sum worked out', V2, 5),
+    last_outcomes('What is ten minus four plus two?', 1, R2b),
+    ( memberchk(number-found([answer(V2b, T2b)]), R2b) -> true ; V2b = R2b, T2b = R2b ),
+    check('a run of operators, from the left (since 1.225.0)', V2b-T2b, 8-'Ten minus four plus two is eight.'),
+    last_outcomes('What is twelve plus thirty?', 1, R2c),
+    ( memberchk(number-found([answer(_, T2c)]), R2c) -> true ; T2c = R2c ),
+    check('an answer no noun of the template writes, a sentence still', T2c, 'Twelve plus thirty is forty-two.'),
     last_outcomes('Two plus two is four.', 2, Rs3),
     ( memberchk(number-found([proved(_, number(E3))]), Rs3) -> true ; E3 = Rs3 ),
     check('a sum that agrees', E3, '4 = 4'),
@@ -236,6 +242,17 @@ integrity :-
     ( memberchk(merged-_, R4) -> V4 = R4 ; V4 = none ),
     check('merge off', V4, none),
     expand_set(merge, on),
+    expand_register(tally, [find_definition/1], test_tally, 'a second sum'),
+    last_outcomes('What is two plus three?', 1, R4b),
+    ( memberchk(merged-M4b, R4b) -> true ; M4b = R4b ),
+    check('two tools, one number said two ways: one answer (since 1.225.0)', M4b,
+          answers([answer('Two plus three is five.', [number, tally])])),
+    expand_unregister(tally),
+    expand_register(tally, [find_definition/1], test_tally_wrong, 'a wrong sum'),
+    last_outcomes('What is two plus three?', 1, R4c),
+    ( memberchk(merged-M4c, R4c) -> true ; M4c = R4c ),
+    check('two numbers for one sum: disputed, the number tool trusted', M4c, disputed(5, [number], [tally])),
+    expand_unregister(tally),
     expand_get(wordnet, Dir),
     (   atom_concat(Dir, '/index.noun', F), exists_file(F)
     ->  expand_reset,
@@ -262,6 +279,8 @@ integrity :-
 test_glossary(find_definition(_), found([definition(calculator, 1, 'a small machine for calculations')])).
 
 test_almanac(find_answer(_, _), found([answer(date, 'The date is 7 December 2026.')])).
+test_tally(find_definition(_), found([answer(5, 'Five.')])).
+test_tally_wrong(find_definition(_), found([answer(6, 'Six.')])).
 
 %% The knowledge base revised, and earlier results asked again (since
 %% 1.224.0).
