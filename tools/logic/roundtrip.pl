@@ -28,8 +28,17 @@
 %% the sources the commonest stages of failure come from. jobs=N reads the
 %% clauses in N child processes at once (as tools/logic/prose.pl does);
 %% table=OUT writes a line a clause: source, predicate, its place, stage,
-%% the English (or none) and the term that came back (or none), tab
-%% between.
+%% the English (or none) and the term that came back (or none), its
+%% variables named as the English names them, tab between.
+%%
+%% dataset=OUT writes THE DATASET (since 1.214.0; STATUS.md's step 5): a
+%% line a predicate of a tier (its clauses, or a builtin's modes: length/2
+%% has both) every line of which came back the same, in the
+%% corpus's order -- its English (each clause's sentences, clause after
+%% clause, a space between two sentences: code_sentences/2 and
+%% code_split/2 cut it again), its Cocolog (each clause as it came back,
+%% `.' after it, a space between two), its tier, its source and its
+%% predicate, tab between.
 %%
 %% English -> IR and IR -> English are typology.pl's and are not changed by
 %% this goal: what changes is Cocolog -> IR and IR -> Cocolog (code.pl).
@@ -50,6 +59,8 @@ main :-
     current_prolog_flag(argv, [_|Args0]),
     ( append(_, ['--'|Args], Args0) -> true ; Args = Args0 ),
     rt_args(Args, 'corpus/cocolog/defs.pl', F, 1, Jobs, none, Table, none, Part, none, Out),
+    ( member(A, Args), atom_concat('dataset=', DS, A) -> true ; DS = none ),
+    nb_setval(rt_dataset, DS),
     rt_load(F, Defs),
     (   Part = K/N
     ->  typology_load(english),
@@ -68,6 +79,7 @@ rt_args([A|As], F0, F, J0, J, T0, T, P0, P, O0, O) :-
     ;   atom_concat('table=', V, A) -> rt_args(As, F0, F, J0, J, V, T, P0, P, O0, O)
     ;   atom_concat('part=', V, A) -> term_to_atom(P1, V), rt_args(As, F0, F, J0, J, T0, T, P1, P, O0, O)
     ;   atom_concat('out=', V, A) -> rt_args(As, F0, F, J0, J, T0, T, P0, P, V, O)
+    ;   atom_concat('dataset=', _, A) -> rt_args(As, F0, F, J0, J, T0, T, P0, P, O0, O)
     ;   rt_args(As, A, F, J0, J, T0, T, P0, P, O0, O)
     ).
 
@@ -119,8 +131,8 @@ rt_stages(Text, Stage, En, Co) :-
     ->  (   maplist([IR, S]>>rt_limit(once(typology_write(english, IR, S))), IRs, Ss)
         ->  atomic_list_concat(Ss, ' ', En),
             (   maplist([S, IR]>>rt_limit(once(typology_read(english, S, IR))), Ss, IRs2)
-            ->  (   rt_limit(once(code_clause(IRs2, C)))
-                ->  rt_text(C, Co),
+            ->  (   rt_limit(once(code_clause(IRs2, C, Ns)))
+                ->  rt_text(C, Ns, Co),
                     ( rt_same(Co, C, Clause) -> Stage = same ; Stage = back )
                 ;   Stage = read, Co = none
                 )
@@ -131,11 +143,10 @@ rt_stages(Text, Stage, En, Co) :-
     ;   Stage = none, En = none, Co = none
     ).
 
-%% The term written quoted, its variables named V1, V2, ..., a rule
-%% `Head :- Body' with a space around the operator (as defs.pl writes it).
-rt_text(C, Co) :-
-    term_variables(C, Vs),
-    foldl([V, N=V, I0, I]>>( I is I0 + 1, atom_concat('V', I, N) ), Vs, Ns, 0, _),
+%% The term written quoted, its variables named as the English names them
+%% (code_clause/3), a rule `Head :- Body' with a space around the operator
+%% (as defs.pl writes it).
+rt_text(C, Ns, Co) :-
     Os = [quoted(true), variable_names(Ns), spacing(next_argument)],
     Ps = [priority(1199)|Os],
     (   nonvar(C), C = (H :- B), nonvar(H) -> format(atom(Co), '~W :- ~W', [H, Ps, B, Ps])
@@ -174,7 +185,9 @@ rt_report(F, Defs, Recs, Table) :-
     findall(S-St, ( nth1(I, Defs, d(_, S, _, _, _, _)), nth1(I, Recs, r(St, _, _)), St \== same ), Ss0),
     msort(Ss0, Ss1), clumped(Ss1, Cs), sort(2, @>=, Cs, Cs1),
     forall(( nth1(K, Cs1, S1-C1), K =< 12 ), format("  ~w ~w~n", [C1, S1])),
-    ( Table == none -> true ; rt_table(Table, Defs, Recs) ).
+    ( Table == none -> true ; rt_table(Table, Defs, Recs) ),
+    nb_getval(rt_dataset, DS),
+    ( DS == none -> true ; rt_dataset(DS, Defs, Recs) ).
 
 rt_tier(T, Defs, Recs) :-
     findall(S-PI-St, ( nth1(I, Defs, d(T0, S, PI, _, _, _)), ( T == all -> true ; T0 == T ),
@@ -190,6 +203,35 @@ rt_table(Table, Defs, Recs) :-
     forall(nth1(I, Defs, d(_, S, PI, N, _, _)),
            ( nth1(I, Recs, r(St, En, Co)), format(O, "~w\t~q\t~w\t~w\t~w\t~w~n", [S, PI, N, St, En, Co]) )),
     close(O).
+
+%% The dataset: a line a predicate whose every line is the same, the
+%% predicates in the order their first lines stand.
+rt_dataset(File, Defs, Recs) :-
+    findall(K-(I-x(T, N, En, Co)),
+            ( nth1(I, Defs, d(T, S, PI, N, _, _)), nth1(I, Recs, r(St, En0, Co)),
+              K = T-S-PI, ( St == same -> En = En0 ; En = none ) ),
+            KRs),
+    keysort(KRs, Sorted),
+    rt_groups(Sorted, Groups),
+    findall(I0-(K-Rs), ( member(K-Rs, Groups), Rs = [I0-_|_] ), Firsts0),
+    keysort(Firsts0, Firsts),
+    open(File, write, O),
+    forall(( member(_-(_-S-PI-Rs), Firsts), \+ member(_-x(_, _, none, _), Rs) ),
+           (   Rs = [_-x(T, _, _, _)|_],
+               findall(E, member(_-x(_, _, E, _), Rs), Es), atomic_list_concat(Es, ' ', En),
+               findall(C, ( member(_-x(_, _, _, C0), Rs), atom_concat(C0, '.', C) ), Cs),
+               atomic_list_concat(Cs, ' ', Co),
+               format(O, "~w\t~w\t~w\t~w\t~q~n", [En, Co, T, S, PI]) )),
+    close(O).
+
+%% K-V pairs sorted by K, grouped: K-[V, ...] each, the Vs in their order.
+rt_groups([], []).
+rt_groups([K-V|KVs], [K-[V|Vs]|Gs]) :-
+    rt_same_key(K, KVs, Vs, Rest),
+    rt_groups(Rest, Gs).
+
+rt_same_key(K, [K1-V|KVs], [V|Vs], Rest) :- K1 == K, !, rt_same_key(K, KVs, Vs, Rest).
+rt_same_key(_, Rest, [], Rest).
 
 %% ---- the children -------------------------------------------------------------
 

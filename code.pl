@@ -56,14 +56,31 @@
 %%     code_ir(+Clause, -IRs)          the IRs of a clause, the clause's
 %%                                     sentence first
 %%     code_clause(+IRs, -Clause)      the clause the IRs say
+%%     code_clause(+IRs, -Clause, -Names)
+%%                                     and Name=Var for each variable, named
+%%                                     as the IRs name it (A, B, ...)
 %%     code_english(+Lang, +Clause, -Sentences)
 %%                                     each IR written by typology_write/3
 %%     code_read(+Lang, +Sentences, -Clause)
 %%                                     each sentence read by typology_read/3,
 %%                                     the clause they say
+%%     code_read(+Lang, +Sentences, -Clause, -Names)
+%%     code_split(+Sentences, -Clauses)  the sentences of several clauses cut
+%%                                     into each clause's (a list a clause)
+%%     code_sentences(+Text, -Sentences) a text of these sentences, one space
+%%                                     between two, cut into them (each
+%%                                     starts `It holds for' and no name
+%%                                     holds `. ')
 %%     code_escape(?Codes, ?Escaped)   the escape of a name's characters
+%%
+%% ONE TEXT, SEVERAL CLAUSES: a sentence after a clause's says a compound,
+%% and starts `It holds for Term,'; a clause's own sentence never does --
+%% a predicate named `term' is Atom_term where its clause's sentence
+%% starts -- so the sentences of a whole predicate cut into its clauses
+%% where a sentence starts otherwise (code_split/2).
 
-:- module(code, [code_ir/2, code_clause/2, code_english/3, code_read/3, code_escape/2]).
+:- module(code, [code_ir/2, code_clause/2, code_clause/3, code_english/3, code_read/3,
+                 code_read/4, code_split/2, code_sentences/2, code_escape/2]).
 
 :- use_module(library(reasoning/typology)).
 
@@ -80,11 +97,17 @@ code_ir(Clause0, IRs) :-
 cd_main(Clause, _, _, _) :- var(Clause), !, fail.
 cd_main((H :- B), sub(if, HC, BC), D0, D) :- !,
     callable(H),
-    cd_items(H, HIs, D0, D1), cd_hold(HIs, pos, HC),
+    cd_head(H, HIs, D0, D1), cd_hold(HIs, pos, HC),
     cd_body(B, BC, D1, D).
 cd_main(H, HC, D0, D) :-
     callable(H),
-    cd_items(H, HIs, D0, D), cd_hold(HIs, pos, HC).
+    cd_head(H, HIs, D0, D), cd_hold(HIs, pos, HC).
+
+%% A head's items: its name never Term, which starts a sentence of a
+%% compound.
+cd_head(H, [name(F)|Is], D0, D) :-
+    cd_items(H, [name(F0)|Is], D0, D),
+    (   F0 == 'Term' -> cd_escaped_atom(term, F) ; F = F0 ).
 
 cd_body(B, C, D, D) :- var(B), !,
     cd_hold([name('Call_'), B], pos, C).
@@ -210,10 +233,15 @@ cd_hexn(N, C) --> { length(Hs, N) }, Hs, { atom_codes(A, [0'0, 0'x|Hs]), atom_nu
 
 %% ---- IR into Cocolog -----------------------------------------------------------
 
-code_clause([Main|Defs], Clause) :-
+code_clause(IRs, Clause) :-
+    code_clause(IRs, Clause, _).
+
+code_clause([Main|Defs], Clause, Names) :-
     findall(P-Items, ( member(D, Defs), cd_hold_items(D, pos, [name('Term'), name(P)|Items]) ), Ps),
     length(Defs, ND), length(Ps, ND),
-    cd_main_back(Main, Ps, [], _, Clause).
+    cd_main_back(Main, Ps, [], V, Clause),
+    reverse(V, V1),
+    maplist([N-X, N=X]>>true, V1, Names).
 
 cd_main_back(sub(if, H, B), Ps, V0, V, (Head :- Body)) :- !,
     cd_hold_items(H, pos, HIs), cd_callable_back(HIs, Ps, V0, V1, Head),
@@ -297,5 +325,32 @@ code_english(L, Clause, Sentences) :-
     maplist([IR, S]>>typology_write(L, IR, S), IRs, Sentences).
 
 code_read(L, Sentences, Clause) :-
+    code_read(L, Sentences, Clause, _).
+
+code_read(L, Sentences, Clause, Names) :-
     maplist([S, IR]>>once(typology_read(L, S, IR)), Sentences, IRs),
-    code_clause(IRs, Clause).
+    code_clause(IRs, Clause, Names).
+
+%% code_split(+Sentences, -Clauses): each clause's sentences, its own first.
+code_split([], []).
+code_split([S|Ss], [[S|Ds]|Cs]) :-
+    \+ cd_compound_sentence(S),
+    cd_compounds(Ss, Ds, Rest),
+    code_split(Rest, Cs).
+
+cd_compounds([S|Ss], [S|Ds], Rest) :- cd_compound_sentence(S), !, cd_compounds(Ss, Ds, Rest).
+cd_compounds(Ss, [], Ss).
+
+cd_compound_sentence(S) :- sub_atom(S, 0, _, _, 'It holds for Term, ').
+
+code_sentences(Text, Ss) :-
+    atomic_list_concat(Ps, '. It holds for ', Text),
+    cd_sentences(Ps, first, Ss).
+
+cd_sentences([P], W, [S]) :- !, cd_sentence(W, P, S0), S = S0.
+cd_sentences([P|Ps], W, [S|Ss]) :-
+    cd_sentence(W, P, S1), atom_concat(S1, '.', S),
+    cd_sentences(Ps, next, Ss).
+
+cd_sentence(first, P, P).
+cd_sentence(next, P, S) :- atom_concat('It holds for ', P, S).

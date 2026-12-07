@@ -17,7 +17,7 @@
 
 main :-
     typology_load(english),
-    forall(member(S, [escapes, names, sentences, shapes, refused, corpus]), once(S)),
+    forall(member(S, [escapes, names, sentences, shapes, refused, split, corpus, dataset]), once(S)),
     checks_done.
 
 %% A name's characters escaped and back: a letter or a digit itself, `_'
@@ -92,6 +92,27 @@ refused :-
            (   format(atom(L), 'no IR: ~q', [C]),
                ( code_ir(C, _) -> check(L, an_ir, none) ; check(L, none, none) ) )).
 
+%% A predicate's sentences cut into its clauses: a head named `term' is
+%% Atom_term, so only a compound's sentence starts `It holds for Term,'.
+split :-
+    section('several clauses in one text'),
+    code_english(english, term(a, f(b)), Ts),
+    check('a head named term', Ts, ['It holds for Atom_term, Atom_a and A.', 'It holds for Term, A, Atom_f and Atom_b.']),
+    code_english(english, (q([X|Y]) :- q(Y)), Qs),
+    append(Ts, Qs, All),
+    atomic_list_concat(All, ' ', Text),
+    code_sentences(Text, Ss),
+    check('the text cut into its sentences', Ss, All),
+    code_split(Ss, Cs),
+    check('the sentences cut into their clauses', Cs, [Ts, Qs]),
+    maplist([C, T]>>code_read(english, C, T), Cs, Back),
+    (   Back = [B1, B2], B1 =@= term(a, f(b)), B2 =@= (q([X|Y]) :- q(Y))
+    ->  check('each clause back the same', same, same)
+    ;   check('each clause back the same', Back, [term(a, f(b)), (q([X|Y]) :- q(Y))]) ),
+    code_read(english, Qs, _, Ns),
+    findall(N, member(N=_, Ns), Names0), msort(Names0, Names),
+    check('the variables named as the English names them', Names, ['B', 'C']).
+
 %% Every 50th line of the corpus comes back the same, each read with its
 %% source's operators and double_quotes, as roundtrip.pl reads it.
 corpus :-
@@ -126,3 +147,43 @@ corpus_same(d(S, _, _, Opts, Text)) :-
     forall(member(_-T-N-W, Ops),
            ( catch(op(0, T, N), _, true), forall(member(P0-T0, W), catch(op(P0, T0, N), _, true)) )),
     R == yes.
+
+%% THE DATASET (corpus/cocolog/dataset.tsv, roundtrip.pl's dataset=): a row
+%% a predicate, and every 40th row's English, cut into its clauses and read,
+%% writes its Cocolog to the letter.
+dataset :-
+    section('the dataset'),
+    (   exists_file('corpus/cocolog/dataset.tsv')
+    ->  read_file_to_codes('corpus/cocolog/dataset.tsv', Cs),
+        atom_codes(A, Cs), atomic_list_concat(Ls0, '\n', A), exclude(==(''), Ls0, Ls),
+        length(Ls, NL),
+        check('a row a predicate of a tier', NL, 4018),
+        findall(L, ( nth0(I, Ls, L), I mod 40 =:= 0 ), Sample),
+        length(Sample, NS),
+        include(dataset_row, Sample, Good), length(Good, NG),
+        exclude(dataset_row, Sample, Bad),
+        forall(member(B, Bad), ( sub_atom(B, 0, 120, _, B1) -> format("     not its Cocolog: ~w~n", [B1]) ; format("     not its Cocolog: ~w~n", [B]) )),
+        check('every sampled row\'s English writes its Cocolog', NG, NS)
+    ;   format("     (skipped: no corpus/cocolog/dataset.tsv)~n", [])
+    ).
+
+dataset_row(Row) :-
+    atomic_list_concat([En, Co, _, S, _], '\t', Row),
+    findall(P-T-N-W, ( cocolog_op(S, P, T, N), findall(P0-T0, current_op(P0, T0, N), W) ), Ops),
+    forall(member(P-T-N-_, Ops), catch(op(P, T, N), _, true)),
+    (   code_sentences(En, Ss), code_split(Ss, Cls),
+        maplist([C, X]>>( code_read(english, C, T1, Ns), dataset_text(T1, Ns, X) ), Cls, Xs),
+        atomic_list_concat(Xs, ' ', Co)
+    ->  R = yes ; R = no ),
+    forall(member(_-T-N-W, Ops),
+           ( catch(op(0, T, N), _, true), forall(member(P0-T0, W), catch(op(P0, T0, N), _, true)) )),
+    R == yes.
+
+%% A clause as the dataset writes it (roundtrip.pl's rt_text/3), `.' after.
+dataset_text(C, Ns, X) :-
+    Os = [quoted(true), variable_names(Ns), spacing(next_argument)],
+    Ps = [priority(1199)|Os],
+    (   nonvar(C), C = (H :- B), nonvar(H) -> format(atom(X0), '~W :- ~W', [H, Ps, B, Ps])
+    ;   format(atom(X0), '~W', [C, Os])
+    ),
+    atom_concat(X0, '.', X).

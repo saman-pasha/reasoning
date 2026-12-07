@@ -27,7 +27,9 @@ since 1.213.0 library(reasoning/code) (code.pl), not logic.pl's level 2.
 **THE ROUND TRIP IS DONE at 1.213.0: every line of the corpus comes back
 the same, 11 757 of 11 757, and so does every predicate, 4 008 of 4 008**
 -- tier 1 1 519 clauses and 672 predicates, tier 2 9 436 and 2 581, the
-builtins 802 lines and 765 predicates. Steps (5) and (6) below are next.
+builtins 802 lines and 765 predicates. Step (5), the dataset, is done at
+1.214.0 (`corpus/cocolog/dataset.tsv`, 4 018 rows); step (6), the
+network, is next.
 
 **The corpus** (since 1.212.0): `corpus/cocolog/defs.pl`, a fact a
 clause, written by `tools/logic/defs.pl -- COCOLOG_DIR OUT` from
@@ -108,7 +110,15 @@ itself, then we mush have a generative neural network that gets english
 and generates cocolog"): (5) THE DATASET, a pair a predicate -- its
 English, as the round trip writes it, and its definition, the Cocolog that
 came back the same -- written as `lexicon/prose-read.tsv` is for the
-English sets; (6) A GENERATIVE NETWORK that reads English and writes
+English sets (done at 1.214.0: `corpus/cocolog/dataset.tsv`, a row a
+predicate, its English, its Cocolog, its tier, its source and its
+predicate, tab between; the Cocolog's variables named as the English
+names them, so `append([F|D], B, [F|E]) :- append(D, B, E).' beside `It
+holds for Append, A, B and C if it holds for Append, D, B and E. It holds
+for Term, A, Cons_, F and D. It holds for Term, C, Cons_, F and E.';
+written by `tools/logic/roundtrip.pl -- jobs=4 dataset=OUT'; the English
+of a row is 71 words at the median, 292 at the 90th hundredth, 19 161 at
+most, so a network takes each clause as a pair too); (6) A GENERATIVE NETWORK that reads English and writes
 Cocolog, trained on that dataset and measured on predicates it was not
 trained on (the clauses written exactly). library(reasoning/neural) is the
 model to start from: a transformer whose decoder writes one complete term
@@ -1196,6 +1206,30 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.214.0: the dataset, each predicate's English and its Cocolog** (the
+owner, 2026-12-07: "we should have a dataset which sources are
+translated english of each cocolog predicates and destination is cocolog
+predicates itself").
+
+1. `corpus/cocolog/dataset.tsv`, 4 018 rows, a row a predicate of a
+   tier whose every line came back the same (all of them): its English
+   (each clause's sentences, clause after clause), its Cocolog (each
+   clause as it came back, `.' after it), its tier, source and predicate.
+   The Cocolog names its variables as the English names them
+   (code_clause/3), so a reader of the English can copy each name: tier 1
+   672 rows, tier 2 2 581, the builtins 765. Ten predicates have a row of
+   clauses and a row of modes (length/2, nth0/3, use_module/1, ...: the C
+   half answers some modes and the Prolog half the rest).
+2. ONE TEXT, SEVERAL CLAUSES: a head named `term' is spelled Atom_term,
+   so only a compound's sentence starts `It holds for Term,', and
+   code_split/2 cuts a predicate's sentences into its clauses with no
+   mark between them; code_sentences/2 cuts the text into its sentences.
+   No head of the corpus is named term, and the measure is still 11 757
+   of 11 757.
+3. `tools/logic/roundtrip.pl -- jobs=4 dataset=OUT' writes it (7
+   minutes). test/code.pl reads every 40th row's English back to its
+   Cocolog to the letter.
 
 **1.213.0: the round trip, every predicate of cocolog the same** (the
 owner, 2026-12-07: "all cocolog predicates should do a roundtrip

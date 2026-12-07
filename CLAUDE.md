@@ -38,7 +38,10 @@ from a cocolog checkout), the measure (`tools/logic/roundtrip.pl`, jobs=4
 7 minutes) and the counts: 11 757 of 11 757 lines the same at 1.213.0.
 test/code.pl holds it. A change to code.pl or defs.pl runs the measure
 and loses no line; regenerate the corpus from a newer cocolog and run it
-again. What bites: a name of one capital is a variable's, so `p' is
+again, with `dataset=corpus/cocolog/dataset.tsv' (step 5, since 1.214.0:
+a row a predicate, its English and its Cocolog, variables named as the
+English names them), which is written again whenever code.pl or the
+corpus changes. What bites: a name of one capital is a variable's, so `p' is
 `Atom_p'; the variable `I' reads as the pronoun, so the names skip it; a
 source's operators stand for that source alone, and what stood before
 (`:=' is the system's) is put back after it.
