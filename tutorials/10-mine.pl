@@ -26,6 +26,7 @@ main :-
     commands,
     statements,
     a_text,
+    context,
     said,
     format("~ndone~n", []).
 
@@ -93,7 +94,24 @@ a_text :-
     findall(A, member(_-mined(_, _, A, _, _), Rs), Acts),
     must('two sentences, two acts', Acts, [define, ask_feasibility]).
 
-%% 6. SAID: a result in English, the IRs in it written by the writer.
+%% 6. CONTEXT (since 1.218.0): the sentences of a text are read together,
+%% so `It' after `A calculator is a device.' is the calculator, an agent
+%% (an ability, where `It can draw graphs.' alone is a possibility), and
+%% an answer names the question it answers.
+context :-
+    mine_sentences(english, 'A calculator is a device. It can draw graphs. Does it draw maps? Yes.', Rs),
+    findall(A-Ns, member(_-mined(_, _, A, _, Ns), Rs), Got),
+    must('four sentences in their context', Got,
+         [define-[], ability-[tense(modal(can))], ask_truth-[], answer-[answers('Does it draw maps?')]]),
+    mine_text(english, 'How many dogs bark?', mined(_, _, Act2, _, _)),
+    must('how many asks for a quantity', Act2, ask(quantity)),
+    mine_text(english, 'Is a calculator a device or a tool?', mined(_, _, Act3, As3, _)),
+    length(As3, N3),
+    must('choices: find the one that is true, and verify each', Act3-N3, ask_alternative-3),
+    mine_text(english, 'It will rain.', mined(_, _, Act4, _, _)),
+    must('will with no speaker predicts', Act4, predict).
+
+%% 7. SAID: a result in English, the IRs in it written by the writer.
 said :-
     mine_text(english, 'Can a calculator draw graphs?', R),
     mine_say(R, Text),

@@ -528,3 +528,12 @@ ty_conjunction(italian, but, [ma]).
 
 %% A month takes no definite article (`in marzo').
 ty_bare_topic(italian, month).
+
+%% A COMMAND (since 1.218.0): the second person's (tu), the present's second
+%% person singular form, as a verb in -ere and -ire has it (`Apri la
+%% porta.', `Leggi il libro.'), and denied `non' and the infinitive (`Non
+%% aprire la porta.'). A verb in -are takes its third person's form
+%% (`Parla!'), which reads as a statement with a dropped subject: not
+%% read, and written in the second person's form.
+ty_tense_form(italian, imperative, sg(2), pos, [form(present, sg(2))]).
+ty_tense_form(italian, imperative, sg(2), neg, [non, form(infinitive, sg)]).

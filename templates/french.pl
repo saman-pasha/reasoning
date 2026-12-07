@@ -654,3 +654,10 @@ ty_conjunction(french, but, [mais]).
 ty_noun(french, march_month, m, unknown, mars, mars).
 ty_bare_topic(french, month).
 ty_adposition_topic(french, in, month, [en]).
+
+%% A COMMAND (since 1.218.0): of `tu' the present's first person singular
+%% form (`Ouvre la porte.', `Regarde le chien.', `Finis le travail.'), of
+%% `vous' the present's second person plural (`Ouvrez la porte.'); denied
+%% by the negation's places (`N'ouvre pas la porte.').
+ty_tense_form(french, imperative, sg(2), pos, [form(present, sg(1))]).
+ty_tense_form(french, imperative, pl(2), pos, [form(present, pl(2))]).

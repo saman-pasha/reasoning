@@ -667,3 +667,11 @@ ty_adjunct_front(german, v2).
 %% der Junge.', `Ihn sieht das Mädchen.'); `Die Katze sieht das Mädchen.'
 %% is the cat that sees. The object is written after the verb.
 ty_object_front(german, v2).
+
+%% A COMMAND (since 1.218.0): of `du' the present's first person singular
+%% form (`Öffne die Tür.', `Gehe nach Hause.'; a strong verb's own form,
+%% `Sieh', is not written), of `ihr' the present's second person plural
+%% (`Öffnet die Tür.'); denied by `nicht' at the end (`Öffne die Tür
+%% nicht.').
+ty_tense_form(german, imperative, sg(2), pos, [form(present, sg(1))]).
+ty_tense_form(german, imperative, pl(2), pos, [form(present, pl(2))]).

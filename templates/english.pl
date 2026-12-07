@@ -571,6 +571,10 @@ ty_article(english, def, any, any, the).
 ty_article(english, indef, any, sg, a).
 %% The article of a question (`Which dog does the boy see?').
 ty_article(english, which, any, any, which).
+%% `how many' and `how much' ask a number or an amount (since 1.218.0:
+%% `How many dogs bark?', `How much water is there?').
+ty_article(english, how_many, any, pl, 'how many').
+ty_article(english, how_much, any, sg, 'how much').
 %% THE DETERMINERS AND THE QUANTIFIERS (since 1.63.0): each a definiteness
 %% of its own with its article's words, and the quantifier pronouns, a
 %% quantifier and a kind (qp(Quantifier, Kind) in the IR), singular.
@@ -1460,6 +1464,13 @@ ty_interjection(english, ah, ah).
 ty_interjection(english, alas, alas).
 %% `what the devil' (since 1.210.0), first or alone (`What the devil.').
 ty_interjection(english, what_the_devil, 'what the devil').
+%% A greeting and a thanks of several words (since 1.218.0), first or alone:
+%% `Hi.', `Hey, the dog barks.', `Many thanks.', `Thank you very much.'
+ty_interjection(english, hi, hi).
+ty_interjection(english, hey, hey).
+ty_interjection(english, many_thanks, 'many thanks').
+ty_interjection(english, thank_you_very_much, 'thank you very much').
+ty_interjection(english, thank_you_so_much, 'thank you so much').
 %% `no' with a comma after it (since 1.175.0: `No, you are wrong.'); `No
 %% dog barks.' has no comma. `yes' is no row: `Yes,' before a positive
 %% clause is an answer already, and a row would read it before a negative

@@ -28,8 +28,8 @@ take:
 
 | family | acts | first actions |
 |---|---|---|
-| tell | tell, deny, define, rule, reason, existence, ability, possibility, obligation, permit, wish | store_fact, store_definition, store_rule, check_consistency, check_feasibility, check_possibility, check_compliance, record_wish |
-| question | ask_truth, ask_definition, ask_feasibility, ask_possibility, ask_availability, ask_advice, ask(person / thing / place / time / reason / manner / choice) | verify (and level 2's query), find_definition, check_feasibility, check_possibility, check_availability, check_truth, evaluate, find_answer (and level 2's query) |
+| tell | tell, deny, define, rule, reason, existence, ability, possibility, obligation, permit, wish, expect, predict | store_fact, store_definition, store_rule, check_consistency, check_feasibility, check_possibility, check_compliance, record_wish |
+| question | ask_truth, ask_definition, ask_feasibility, ask_possibility, ask_availability, ask_advice, ask_alternative, ask(person / thing / place / time / reason / manner / choice / quantity) | verify (and level 2's query), find_definition, check_feasibility, check_possibility, check_availability, check_truth, evaluate, find_answer (and level 2's query) |
 | order | order, prohibit | perform, avoid |
 | request | request, ask_for, ask_permission, ask_explanation | perform, provide, check_availability, check_permission, find_definition, find_explanation |
 | suggest | suggest, advise | evaluate, consider |
@@ -99,7 +99,75 @@ an indefinite head and the present (`Cooking is his forte.', `Clubs were
 trumps.'), and a want a positive clause (`We don't want the likes of you
 around here.').
 
-**Not done** (1.217.0):
+**1.218.0: the 1.217.0 not-done list.** Items 1 to 4 below are done:
+
+- The reader reads `How many dogs bark?' and `How much water does the boy
+  drink?' (the asking articles how_many and how_much, beside which), `Is
+  there a doctor?', `Will there be signage?' and `Is there not a way?'
+  (written `Isn't there a way?'), `Is it true that the dog barks?', `Is a
+  calculator a device or a tool?' and `Is the dog small and a pet?' (the
+  joined predicates of a question, ty_ask_pred_kind/2), and `Hi.', `Many
+  thanks.', `Thank you very much.' (interjection rows). Each is written
+  back as it was read.
+- `What does calculator mean?' is clause(mean, ..., np(calculator),
+  wh(what)), a definition asked; `What does the job?' keeps its reading.
+- Commands in five more languages: Spanish (`Abre la puerta.') and
+  Italian (`Apri la porta.', `Non aprire la porta.') of the second
+  person's present, French (`Regarde le chien.', `Ne regarde pas le
+  chien.', `Regardez le chien.') and German (`Betrachte den Hund nicht.',
+  `Schlafe.') of their own rows, Persian of rows (`سگ را ببین.', `نخواب.',
+  `ببینید.'). A denied command's first word is read as a command first
+  (`$ty_cmdneg', not in English, whose `Don't look back while you walk.'
+  lost its `while' that way), a positive command with a clitic before its
+  verb is no command (`Lo vedi.'), and a clause read as a statement is in
+  no imperative (`ببین.' was read twice). Spanish `Duerme.' is two
+  readings: he sleeps, and sleep! What it costs: a language whose verb
+  stands before its object tries a command only where the first word is a
+  verb's, a negation's or an adverb's (Spanish's command row made every
+  Spanish statement try one: `Los médicos no comieron las manzanas
+  verdes.' 19 170 inferences to 22 405, 19 174 now); the imperative test
+  is asked once a statement, not at each verb row (at each row it cost an
+  English reading 716 inferences, and `There was footprint evidence that
+  he had been at the scene of the crime.', 846 under the measure's limit,
+  passed it).
+- New acts: expect (should or ought with a copula or a verb of state:
+  `The train should be late.'), predict (will or shall with no speaker, or
+  a verb of outcome: `It will rain.', `In the long run we will win.'),
+  ask(quantity) (how many, how much), ask_alternative (`Is a calculator a
+  device or a tool?': find the choice, and verify each); an interjection
+  alone greets, thanks or exclaims.
+- A text is mined in its context (mine_sentences/3): its sentences are
+  read together (typology_read_text/3), so `It can draw graphs.' after `A
+  calculator is a device.' is the calculator's ability, not a
+  possibility; `Yes.' after `Does the dog bark?' and `The dog sees the
+  cat.' after `Who sees the cat?' note answers(Q); `!' is noted
+  exclaimed. `We should have news before long.' now expects,
+  `Everything's fine.' tells.
+
+The measure, 1.218.0 (the stored IRs, 23 335): tell 13 181 (56.5 %),
+mention 8 356 (35.8 %), order 2 757 (11.8 %), suggest 38, request 27,
+offer 11, question 3, exclaim 3; 0 unknown shapes. Of tell: predict 123
+and expect 19 are new (they were commitments, suggestions and
+obligations).
+
+**Not done** (1.218.0):
+
+1. A Spanish denied command is the subjunctive (`No abras la puerta.')
+   and is not read; an Italian command of an -are verb (`Guarda il
+   cane.') is not read, and is written in the second person's present
+   (`Guardi'); the French and German templates lack many verbs (ouvrir,
+   öffnen); the German strong command (`Sieh den Hund.') is not written;
+   a positive command's clitic after its verb (`Vedilo.', `Míralo.',
+   `Regarde-le.') is neither read nor written.
+2. `Thank you very much.' is an interjection row, not a clause of thank
+   with an adverb (the reader reads no `you' followed by `very much').
+3. A text's context is read only where the reader reads all its readable
+   sentences together within its budget (400 million inferences); else
+   each is mined alone.
+4. The actions are terms, and nothing runs them yet (the next step: an
+   expander that calls tools for each action).
+
+**Not done** (1.217.0), items 1 to 4 done in 1.218.0:
 
 1. The reader reads no IR for `How many dogs bark?', `Is there a
    doctor?', `Is it true that the dog barks?', `Is a calculator a device
@@ -121,6 +189,11 @@ around here.').
    the facts kept.
 
 ## THE REVERSE-ENGINEERING GOAL (the owner, 2026-12-07)
+
+**PARKED** (the owner, 2026-12-07: "Park roundtrip for now"): the
+measure is not run as a check of a change, and no work goes to this goal,
+until the owner says so. Its last run, at 1.218.0, read 11 757 of 11 757
+lines the same, and every predicate, 4 008 of 4 008.
 
 **Every predicate of cocolog -- its builtins and the predicates of its
 tier-1 and tier-2 libraries -- goes Cocolog -> IR -> English -> IR ->

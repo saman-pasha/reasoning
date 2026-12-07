@@ -443,3 +443,24 @@ ty_comma(persian, '،').
 
 %% March, the month (`در مارس').
 ty_noun(persian, march_month, none, unknown, 'مارس', 'مارس‌ها').
+
+%% A COMMAND (since 1.218.0): of the second person singular, `ب' before the
+%% present stem, `ن' denied (`سگ را ببین.', `نخواب.'), and of a verb of two
+%% words its light verb's (`نگاه کن', `فکر نکن'): each verb's own rows,
+%% which make the language one with commands.
+ty_verb(persian, see, imperative, sg(2), pos, ['ببین']).
+ty_verb(persian, see, imperative, sg(2), neg, ['نبین']).
+ty_verb(persian, sleep, imperative, sg(2), pos, ['بخواب']).
+ty_verb(persian, sleep, imperative, sg(2), neg, ['نخواب']).
+ty_verb(persian, think, imperative, sg(2), pos, ['فکر', 'کن']).
+ty_verb(persian, think, imperative, sg(2), neg, ['فکر', 'نکن']).
+ty_verb(persian, look, imperative, sg(2), pos, ['نگاه', 'کن']).
+ty_verb(persian, look, imperative, sg(2), neg, ['نگاه', 'نکن']).
+ty_verb(persian, see, imperative, pl(2), pos, ['ببینید']).
+ty_verb(persian, see, imperative, pl(2), neg, ['نبینید']).
+ty_verb(persian, sleep, imperative, pl(2), pos, ['بخوابید']).
+ty_verb(persian, sleep, imperative, pl(2), neg, ['نخوابید']).
+ty_verb(persian, think, imperative, pl(2), pos, ['فکر', 'کنید']).
+ty_verb(persian, think, imperative, pl(2), neg, ['فکر', 'نکنید']).
+ty_verb(persian, look, imperative, pl(2), pos, ['نگاه', 'کنید']).
+ty_verb(persian, look, imperative, pl(2), neg, ['نگاه', 'نکنید']).

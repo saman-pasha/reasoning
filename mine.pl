@@ -115,6 +115,8 @@ mn_act(possibility,      tell,     'It says what can or may happen.').
 mn_act(obligation,       tell,     'It says what must be done.').
 mn_act(permit,           tell,     'It gives permission.').
 mn_act(wish,             tell,     'It says what the speaker wants.').
+mn_act(expect,           tell,     'It says what is expected.').
+mn_act(predict,          tell,     'It says what will happen.').
 mn_act(ask_truth,        question, 'It asks whether something is true.').
 mn_act(ask_definition,   question, 'It asks what something is.').
 mn_act(ask_feasibility,  question, 'It asks whether an action can be done.').
@@ -128,6 +130,8 @@ mn_act(ask(time),        question, 'It asks for a time.').
 mn_act(ask(reason),      question, 'It asks for a reason.').
 mn_act(ask(manner),      question, 'It asks for a way or a method.').
 mn_act(ask(choice),      question, 'It asks for a choice among things.').
+mn_act(ask(quantity),    question, 'It asks for a number or an amount.').
+mn_act(ask_alternative,  question, 'It asks which of the choices it names is true.').
 mn_act(order,            order,    'It tells the listener to do something.').
 mn_act(prohibit,         order,    'It tells the listener not to do something.').
 mn_act(request,          request,  'It asks the listener to do something.').
@@ -210,6 +214,11 @@ mn_state_verb(V) :- memberchk(V, [be, have, need, want, know, like, love, hate, 
     recognize, own, belong, mean, contain, depend, deserve, matter, include, involve, lack,
     consist, require, suppose, expect, doubt, fear, regret]).
 
+%% A verb whose result the speaker does not decide: `We will win.' says what
+%% will happen, not what the speaker will do.
+mn_outcome_verb(V) :- memberchk(V, [win, lose, succeed, fail, die, survive, arrive, become, get,
+    grow, recover, happen, need]).
+
 mn_adj_kind(possible, possibility).    mn_adj_kind(impossible, possibility).
 mn_adj_kind(likely, possibility).      mn_adj_kind(unlikely, possibility).
 mn_adj_kind(probable, possibility).    mn_adj_kind(improbable, possibility).
@@ -242,6 +251,7 @@ mn_tell(tell). mn_tell(show). mn_tell(explain). mn_tell(say). mn_tell(ask).
 mn_sought(who, person).  mn_sought(whom, person).  mn_sought(what, thing).
 mn_sought(where, place). mn_sought(when, time).    mn_sought(why, reason).
 mn_sought(how, manner).  mn_sought(which, choice).
+mn_sought(how_many, quantity). mn_sought(how_much, quantity).
 
 %% ---------------------------------------------------------------------
 %% THE PARTS OF A CLAUSE.
@@ -299,7 +309,8 @@ mn_modal(T, M) :-
 mn_second(S) :- nonvar(S), S = pron(P, _, _), ( P == 2 ; P == polite ), !.
 mn_first(S, N) :- nonvar(S), S = pron(P, N, _), P == 1.
 mn_first(S) :- mn_first(S, _).
-%% `it' or a thing: no agent, so `can' says a possibility.
+%% `it' or a thing: no agent, so `can' says a possibility. A pronoun the
+%% text links to a noun (pron(3, N, ref(M))) is that noun's, an agent.
 mn_no_agent(S) :- nonvar(S), ( S = pron(3, _, K), K == n ; S = qp(_, thing) ), !.
 
 mn_generic(np(_, _, D, _)) :- nonvar(D), memberchk(D, [indef, mass]).
@@ -319,11 +330,20 @@ mn_sub(X, X).
 mn_sub(X, T) :- compound(T), T =.. [_|As], member(A, As), mn_sub(X, A).
 
 %% The question word of a question's clause: wh(W) where it stands, or a
-%% noun phrase of `which'.
+%% noun phrase of an article that asks: `which', and since 1.218.0 `how
+%% many' and `how much' (how_many, how_much).
 mn_wh(C, W) :-
     (   mn_sub(S, C), nonvar(S), S = wh(W0), atom(W0) -> W = W0
-    ;   mn_sub(S, C), nonvar(S), S = np(_, _, D, _), D == which -> W = which
+    ;   mn_sub(S, C), nonvar(S), S = np(_, _, D, _), atom(D), memberchk(D, [which, how_many, how_much]) -> W = D
     ).
+
+%% The kind of a copula's adjective, and the claim a question of it asks
+%% about: the copula itself, or the clause after `it is ADJ that' (since
+%% 1.218.0: `Is it true that the dog barks?' verifies that the dog barks).
+mn_adj_claim(C, adj([A]), Kind, S) :-
+    nonvar(A), A = ap(A0, X), nonvar(X), X = that(S), !,
+    mn_adj_of(adj([A0]), Kind), ( var(S) -> S = C ; true ).
+mn_adj_claim(C, Pred, Kind, C) :- mn_adj_of(Pred, Kind).
 
 mn_adj_of(adj(As), Kind) :-
     member(A, As),
@@ -353,6 +373,7 @@ mine_ir(dash(A, B), R) :- !, mn_several(dash, [A, B], R).
 mine_ir(text(Ps), R) :- is_list(Ps), !, mn_several(text, Ps, R).
 mine_ir(sub(K, Main, C), R) :- Main == none, !, mine_ir(C, R0), mn_add_note(R0, sub(K), R).
 mine_ir(dep(_, IR), R) :- !, mine_ir(IR, R).
+mine_ir(intj(W, IR), R) :- IR == none, !, mn_intj(W, R).
 mine_ir(intj(W, IR), R) :- !, mine_ir(IR, R0), mn_add_note(R0, interjection(W), R).
 mine_ir(excl(IR), mined(exclamation, exclaim, exclaim, [note_feeling(IR)], [])) :- !.
 mine_ir(IR, R) :- mn_one(IR, R0), !, R = R0.
@@ -415,6 +436,14 @@ mn_one(C, R) :-
 
 mn_when(C, A, when(C, A)).
 
+%% An interjection alone (since 1.218.0): a greeting (`Hi.'), a thanks
+%% (`Many thanks.', `Thank you very much.'), else a feeling (`Oh.', `Alas.').
+mn_intj(W, R) :-
+    (   memberchk(W, [hi, hey, hello]) -> mn_result(interjection, greet, [reply(greeting)], [], R)
+    ;   memberchk(W, [many_thanks, thank_you_very_much, thank_you_so_much, thanks]) -> mn_result(interjection, thank, [reply(thanks)], [], R)
+    ;   mn_result(interjection, exclaim, [note_feeling(intj(W, none))], [], R)
+    ).
+
 mn_social_reply(greet, greeting).
 mn_social_reply(thank, thanks).
 mn_social_reply(apologize, apology).
@@ -430,6 +459,9 @@ mn_wh_question(C, W, R) :-
         ;   Y == wh(what), mn_generic(X) -> NP = X
         )
     ->  mn_result(question(W), ask_definition, [find_definition(NP)], Ns, R)
+    %% `What does X mean?' (since 1.218.0)
+    ;   W == what, ( C = clause(mean, _, P, X, O) ; C = clause(mean, _, P, X, O, _) ), P == pos, O == wh(what)
+    ->  mn_result(question(W), ask_definition, [find_definition(X)], Ns, R)
     ;   mn_query(question(C), Q),
         mn_result(question(W), ask(S), [find_answer(S, question(C))|Q], Ns, R)
     ).
@@ -462,8 +494,11 @@ mn_yes_no(C, R) :-
     ->  mn_result(Form, ask_feasibility, [check_feasibility(C)], Ns, R)
     ;   mn_modal(T, M), memberchk(M, [can, could, may, might])
     ->  mn_result(Form, ask_possibility, [check_possibility(C)], Ns, R)
-    ;   C = copula(_, _, X, Pred), mn_adj_of(Pred, Kind)
-    ->  mn_adj_question(Kind, C, X, Form, Ns, R)
+    ;   mn_alternatives(C, Cs)
+    ->  findall(verify(Ci), member(Ci, Cs), Vs),
+        mn_result(question(alternative), ask_alternative, [find_answer(choice, question(C))|Vs], Ns, R)
+    ;   C = copula(_, _, X, Pred), mn_adj_claim(C, Pred, Kind, Claim)
+    ->  mn_adj_question(Kind, Claim, X, Form, Ns, R)
     ;   C = exist(_, _, X)
     ->  mn_result(Form, ask_availability, [check_availability(X)], Ns, R)
     ;   mn_verb(C, V), mn_have(V), mn_second(S), mn_object(C, O), mn_np(O)
@@ -477,7 +512,23 @@ mn_subject_or_none(C, S) :- ( mn_subject(C, S0) -> S = S0 ; S = none ).
 mn_adj_question(possibility, C, _, F, Ns, R) :- mn_result(F, ask_possibility, [check_possibility(C)], Ns, R).
 mn_adj_question(feasibility, C, _, F, Ns, R) :- mn_result(F, ask_feasibility, [check_feasibility(C)], Ns, R).
 mn_adj_question(availability, _, X, F, Ns, R) :- mn_result(F, ask_availability, [check_availability(X)], Ns, R).
-mn_adj_question(truth, _, X, F, Ns, R) :- mn_result(F, ask_truth, [check_truth(X)], Ns, R).
+mn_adj_question(truth, C, X, F, Ns, R) :-
+    (   C = copula(_, _, _, adj(_)) -> mn_result(F, ask_truth, [check_truth(X)], Ns, R)
+    ;   mn_query(question(C), Q), mn_result(F, ask_truth, [verify(C)|Q], Ns, R)
+    ).
+
+%% The choices of a question of `or' (since 1.218.0): a copula's predicate
+%% or adjective, or a clause's object, each a claim of its own (`Is a
+%% calculator a device or a tool?': a calculator is a device; a calculator is
+%% a tool).
+mn_alternatives(copula(T, P, S, X), Cs) :- nonvar(X), X = or(Is), is_list(Is), !,
+    findall(copula(T, P, S, I), member(I, Is), Cs).
+mn_alternatives(copula(T, P, S, adj([X])), Cs) :- nonvar(X), X = or(Is), is_list(Is), !,
+    findall(copula(T, P, S, adj([I])), member(I, Is), Cs).
+mn_alternatives(clause(V, T, P, S, X), Cs) :- nonvar(X), X = or(Is), is_list(Is), !,
+    findall(clause(V, T, P, S, I), member(I, Is), Cs).
+mn_alternatives(clause(V, T, P, S, X, Js), Cs) :- nonvar(X), X = or(Is), is_list(Is), !,
+    findall(clause(V, T, P, S, I, Js), member(I, Is), Cs).
 mn_adj_question(permission, C, _, F, Ns, R) :- mn_result(F, ask_permission, [check_permission(C)], Ns, R).
 
 %% Level 2's query of a question, as Cocolog text: the action that finds
@@ -553,18 +604,27 @@ mn_statement(C, R) :-
     ->  mn_result(statement, obligation, [store_fact(C), check_compliance(C)], Ns, R)
     ;   mn_modal(T, M), memberchk(M, [should, ought]), mn_second(S)
     ->  mn_result(statement, advise, [consider(C)], Ns, R)
+    %% should of a state, or of the copula, says what is expected (since
+    %% 1.218.0: `We should have news before long.', `It should be fine.')
+    ;   mn_modal(T, M), memberchk(M, [should, ought]), ( C = copula(_, _, _, _) ; mn_verb(C, V), mn_state_verb(V) )
+    ->  mn_result(statement, expect, [store_fact(C), check_possibility(C)], Ns, R)
     ;   mn_modal(T, M), memberchk(M, [should, ought]), mn_first(S, pl)
     ->  mn_result(statement, suggest, [evaluate(C)], Ns, R)
     ;   mn_modal(T, M), memberchk(M, [should, ought])
     ->  mn_result(statement, obligation, [store_fact(C), check_compliance(C)], Ns, R)
     ;   T == modal(may), mn_second(S), P == pos, mn_verb(C, V), \+ mn_state_verb(V)
     ->  mn_result(statement, permit, [store_fact(C)], Ns, R)
-    ;   mn_modal(T, M), memberchk(M, [can, could]), \+ mn_no_agent(S)
+    ;   mn_modal(T, M), memberchk(M, [can, could]), \+ mn_no_agent(S), C \= copula(_, _, _, _)
     ->  mn_result(statement, ability, [store_fact(C), check_feasibility(C)], Ns, R)
     ;   mn_modal(T, M), memberchk(M, [can, could, may, might])
     ->  mn_result(statement, possibility, [store_fact(C), check_possibility(C)], Ns, R)
-    ;   mn_modal(T, M), memberchk(M, [will, shall]), mn_first(S)
+    %% will of the speaker's action commits; of a state, an outcome or any
+    %% other subject it predicts (since 1.218.0: `In the long run we will
+    %% win.', `It will rain.')
+    ;   mn_modal(T, M), memberchk(M, [will, shall]), mn_first(S), mn_verb(C, V), \+ mn_state_verb(V), \+ mn_outcome_verb(V)
     ->  mn_result(statement, commit, [record_commitment(C)], Ns, R)
+    ;   mn_modal(T, M), memberchk(M, [will, shall])
+    ->  mn_result(statement, predict, [store_fact(C), check_possibility(C)], Ns, R)
     ;   mn_first(S), P == pos, mn_verb(C, V), ( mn_want(V) ; mn_like(V), T == conditional ),
         mn_object(C, O), nonvar(O), mn_want_result(C, V, O, Ns, R)
     ->  true
@@ -573,7 +633,7 @@ mn_statement(C, R) :-
     ;   C = copula(T1, pos, X, Y), T1 == present, mn_generic(X), \+ X = name(_), mn_indef_head(Y),
         \+ mn_quantified(X)
     ->  mn_result(statement, define, [store_definition(C), check_consistency(C)], Ns, R)
-    ;   mn_quantified(S)
+    ;   mn_quantified(S), \+ ( S = qp(_, _), C = copula(_, _, _, adj(_)) )
     ->  mn_result(statement, rule, [store_rule(C), check_consistency(C)], Ns, R)
     ;   C = exist(_, pos, _)
     ->  mn_result(statement, existence, Store, Ns, R)
@@ -608,28 +668,85 @@ mn_indef_head(rel(NP, _)) :- mn_indef_head(NP).
 %% THE TEXT.
 
 mine_text(L, Text, R) :-
+    mn_read(L, Text, IR, Ex),
+    mn_mine_read(IR, Ex, R).
+
+%% A sentence's IR, its first reading; a text that ends in `!' and does not
+%% read as it is is read with `.' (Ex yes).
+mn_read(L, Text, IR, Ex) :-
     (   once(typology_read(L, Text, IR))
-    ->  mine_ir(IR, R)
+    ->  Ex = no
     ;   atom(Text), sub_atom(Text, B, 1, 0, '!'),
         sub_atom(Text, 0, B, _, T0), atom_concat(T0, '.', T1),
         once(typology_read(L, T1, IR))
-    ->  mine_ir(IR, R0),
-        (   R0 = mined(exclamation, _, _, _, _) -> R = R0 ; mn_add_note(R0, exclaimed, R) )
+    ->  Ex = yes
     ).
+
+mn_mine_read(IR, Ex, R) :-
+    mine_ir(IR, R0),
+    (   Ex == yes, R0 \= mined(exclamation, _, _, _, _) -> mn_add_note(R0, exclaimed, R) ; R = R0 ).
 
 %% A text of several sentences: cut after `.', `?' or `!' that a space or
 %% the end follows. A sentence the reader cannot read within its budget is
-%% unread.
+%% unread. THE CONTEXT (since 1.218.0): the sentences that read alone are
+%% read again as one text (typology_read_text/3), so a pronoun stands for
+%% the noun before it (`A calculator is a device. It can draw graphs.':
+%% pron(3, sg, ref(calculator)), an agent, so an ability); and a statement
+%% that fills the question word of the question before it, or a yes or no
+%% answer after a question, notes that it answers it (answers(Question)).
 mine_sentences(L, Text, Rs) :-
     mn_split(Text, Ss),
-    findall(S-R, ( member(S, Ss), mn_text_budget(L, S, R) ), Rs).
+    findall(S-X, ( member(S, Ss), mn_read_budget(L, S, X) ), Ps0),
+    mn_context(L, Ps0, Ps),
+    mn_mine_all(Ps, none, Rs).
 
-mn_text_budget(L, S, R) :-
-    (   catch(call_with_inference_limit(mine_text(L, S, R0), 200000000, X), _, fail),
-        X \== inference_limit_exceeded
-    ->  R = R0
-    ;   R = unread
+mn_read_budget(L, S, X) :-
+    (   catch(call_with_inference_limit(mn_read(L, S, IR, Ex), 200000000, Lim), _, fail),
+        Lim \== inference_limit_exceeded
+    ->  X = ir(IR, Ex)
+    ;   X = unread
     ).
+
+%% The readable sentences read again as one text, within one budget; where
+%% that reads nothing, each sentence's own IR stands.
+mn_context(L, Ps0, Ps) :-
+    findall(T, ( member(S-ir(_, Ex), Ps0), mn_text_form(S, Ex, T) ), Ts),
+    length(Ts, N),
+    (   N >= 2,
+        catch(call_with_inference_limit(once(typology_read_text(L, Ts, IRs)), 400000000, Lim), _, fail),
+        Lim \== inference_limit_exceeded
+    ->  mn_put_irs(Ps0, IRs, Ps)
+    ;   Ps = Ps0
+    ).
+
+mn_text_form(S, no, S).
+mn_text_form(S, yes, T) :- sub_atom(S, B, 1, 0, '!'), sub_atom(S, 0, B, _, T0), atom_concat(T0, '.', T).
+
+mn_put_irs([], _, []).
+mn_put_irs([S-unread|Ps0], IRs, [S-unread|Ps]) :- !, mn_put_irs(Ps0, IRs, Ps).
+mn_put_irs([S-ir(_, Ex)|Ps0], [IR|IRs], [S-ir(IR, Ex)|Ps]) :- mn_put_irs(Ps0, IRs, Ps).
+
+mn_mine_all([], _, []).
+mn_mine_all([S-unread|Ps], _, [S-unread|Rs]) :- !, mn_mine_all(Ps, none, Rs).
+mn_mine_all([S-ir(IR, Ex)|Ps], Prev, [S-R|Rs]) :-
+    mn_mine_read(IR, Ex, R0),
+    (   Prev = q(QS, Q), mn_answers(Q, IR) -> mn_add_note(R0, answers(QS), R) ; R = R0 ),
+    (   nonvar(IR), IR = question(_) -> Next = q(S, IR) ; Next = none ),
+    mn_mine_all(Ps, Next, Rs).
+
+%% An answer to the question before it: a yes or no to a yes or no
+%% question, or a statement the question's clause matches with its
+%% question word (and an asking article's noun phrase) left open.
+mn_answers(question(C), IR) :-
+    nonvar(IR),
+    (   ( IR = answer(_, _) ; IR = answer(_, _, _) ) -> \+ mn_wh(C, _)
+    ;   mn_wh(C, _), mn_unwh(C, P), \+ \+ P = IR
+    ).
+
+mn_unwh(X, _) :- nonvar(X), X = wh(_), !.
+mn_unwh(X, np(N, Num, _, _)) :- nonvar(X), X = np(N, Num, D, _), atom(D), memberchk(D, [which, how_many, how_much]), !.
+mn_unwh(X, Y) :- compound(X), !, X =.. [F|As], maplist(mn_unwh, As, Bs), Y =.. [F|Bs].
+mn_unwh(X, X).
 
 mn_split(Text, Ss) :-
     atom_codes(Text, Cs),
@@ -699,14 +816,17 @@ mn_say_actions([A|As], I, L, Ind, [Line|Lines]) :-
 
 mn_form_text(statement, 'a statement').
 mn_form_text(question(yes_no), 'a yes/no question').
-mn_form_text(question(W), T) :- W \== yes_no, format(atom(T), 'a question with `~w\'', [W]).
+mn_form_text(question(W), T) :- W \== yes_no, W \== alternative, format(atom(T), 'a question with `~w\'', [W]).
 mn_form_text(command, 'a command').
 mn_form_text(exclamation, 'an exclamation').
 mn_form_text(phrase, 'a phrase with no verb').
 mn_form_text(answer, 'an answer').
+mn_form_text(question(alternative), 'a question with choices').
+mn_form_text(interjection, 'an interjection').
 mn_form_text(unknown, 'a shape no rule knows').
 
 mn_note_text(neg, negative) :- !.
+mn_note_text(answers(Q), X) :- !, format(atom(X), 'it answers the question before it (~w)', [Q]).
 mn_note_text(polite, 'polite (please)') :- !.
 mn_note_text(indirect, 'its function is not the function of its form') :- !.
 mn_note_text(exclaimed, 'said with force (!)') :- !.
@@ -727,7 +847,7 @@ mn_tense_word(T, W) :-
 
 mn_sought_word(person, person). mn_sought_word(thing, thing). mn_sought_word(place, place).
 mn_sought_word(time, time). mn_sought_word(reason, reason). mn_sought_word(manner, way).
-mn_sought_word(choice, choice).
+mn_sought_word(choice, choice). mn_sought_word(quantity, 'number or amount').
 
 mn_action_text(L, when(C, A), T) :- !,
     mn_ir_text(L, C, CT), mn_action_text(L, A, AT),

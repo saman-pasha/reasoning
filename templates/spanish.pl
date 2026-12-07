@@ -592,3 +592,12 @@ ty_letters(spanish, consonant, [b, c, d, f, g, h, j, k, l, m, n, 'ñ', p, q, r, 
 
 %% A month takes no definite article (`en marzo').
 ty_bare_topic(spanish, month).
+
+%% A COMMAND (since 1.218.0): the second person's (tú), the present's third
+%% person singular form, as a regular verb's is (`Abre la puerta.', `Mira
+%% el perro.'). A sentence that begins with a verb's word and an article's
+%% is read as a command first (ty_mood_read/6), so `Abre la puerta.' is
+%% one, and the statement with a dropped subject is no reading of it. A
+%% denied command takes the subjunctive (`No abras la puerta.'), whose
+%% forms the template has none of: not read.
+ty_tense_form(spanish, imperative, sg(2), pos, [form(present, sg)]).

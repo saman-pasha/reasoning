@@ -14,8 +14,8 @@
 
 main :-
     typology_load(english),
-    forall(member(S, [tables, statements, questions, commands, social, said, shapes,
-                      sentences, languages, corpus]), once(S)),
+    forall(member(S, [tables, statements, questions, commands, social, forms_1218, said, shapes,
+                      sentences, context, languages, corpus]), once(S)),
     checks_done.
 
 %% Every act is of a family the table has, every action of the table has a
@@ -26,7 +26,7 @@ tables :-
     findall(A, ( member(A-F-_, As), \+ memberchk(F-_, Fs) ), Bad),
     check('every act has a family', Bad, []),
     length(Fs, NF), length(As, NA), length(Xs, NX),
-    check('families, acts, actions', NF-NA-NX, 10-41-28),
+    check('families, acts, actions', NF-NA-NX, 10-45-28),
     ( mine_family(ask_feasibility, F1) -> true ; F1 = none ),
     check('the family of ask_feasibility', F1, question).
 
@@ -123,6 +123,32 @@ social :-
     row('In direct sunlight.', phrase, mention, mention, note_topic),
     row('How dull the world is!', exclamation, exclaim, exclaim, note_feeling).
 
+%% The forms the reader reads since 1.218.0 (the 1.217.0 not-done list),
+%% and the acts that came with them.
+forms_1218 :-
+    section('the 1.218.0 forms'),
+    row('How many dogs bark?', question(how_many), question, ask(quantity), find_answer),
+    row('How much water does the boy drink?', question(how_much), question, ask(quantity), find_answer),
+    row('Is there a doctor?', question(yes_no), question, ask_availability, check_availability),
+    row('Will there be signage?', question(yes_no), question, ask_availability, check_availability),
+    row('Is it true that the dog barks?', question(yes_no), question, ask_truth, verify),
+    row('Is a calculator a device or a tool?', question(alternative), question, ask_alternative, find_answer),
+    row('Is the dog small and a pet?', question(yes_no), question, ask_truth, verify),
+    row('What does calculator mean?', question(what), question, ask_definition, find_definition),
+    row('Hi.', interjection, social, greet, reply),
+    row('Many thanks.', interjection, social, thank, reply),
+    row('Thank you very much.', interjection, social, thank, reply),
+    row('Oh.', interjection, exclaim, exclaim, note_feeling),
+    row('The train should be late.', statement, tell, expect, store_fact),
+    row('He should know the answer.', statement, tell, expect, store_fact),
+    row('The dog ought to be quiet.', statement, tell, expect, store_fact),
+    row('The train will leave.', statement, tell, predict, store_fact),
+    row('It will rain.', statement, tell, predict, store_fact),
+    row('I will open the door.', statement, offer, commit, record_commitment),
+    mine_text(english, 'Is a calculator a device or a tool?', R1), mine_say(R1, T1),
+    check('the choices said', T1,
+          'Form: a question with choices.\nFunction: It asks a question. It asks which of the choices it names is true.\nActions:\n  1. Find the choice that answers: Is a calculator a device or a tool?\n  2. Find whether this is true: A calculator is a device.\n  3. Find whether this is true: A calculator is a tool.').
+
 %% Results said to the letter: the IRs in them written by the writer, and
 %% level 2's query where it has one.
 said :-
@@ -174,6 +200,23 @@ sentences :-
           ['A calculator is a device.'-define, 'Can a calculator draw graphs?'-ask_feasibility,
            'Hello.'-greet, 'It holds for Frobnicate, A and B, quux!'-unread]).
 
+%% A text's sentences read together (since 1.218.0): a pronoun is the noun
+%% it refers back to, an answer names its question.
+context :-
+    section('a text read together'),
+    mine_sentences(english, 'A calculator is a device. It can draw graphs. Does the dog bark? Yes. Who sees the cat? The dog sees the cat. Open the door!', Rs),
+    findall(S-A-N, ( member(S-R, Rs), R = mined(_, _, A, _, N) ), Got),
+    check('seven sentences', Got,
+          ['A calculator is a device.'-define-[],
+           'It can draw graphs.'-ability-[tense(modal(can))],
+           'Does the dog bark?'-ask_truth-[],
+           'Yes.'-answer-[answers('Does the dog bark?')],
+           'Who sees the cat?'-ask(person)-[],
+           'The dog sees the cat.'-tell-[answers('Who sees the cat?')],
+           'Open the door!'-order-[exclaimed]]),
+    mine_text(english, 'It can draw graphs.', mined(_, _, A1, _, _)),
+    check('`it\' alone is no agent', A1, possibility).
+
 %% The IR is the same for every language, so a question or a statement of
 %% another language is mined by the same rules.
 languages :-
@@ -184,6 +227,12 @@ languages :-
                             italian-'Chi vede il cane?'-ask(person),
                             french-'Est-ce que le garçon voit le chien?'-ask_truth,
                             german-'Wer sieht den Hund?'-ask(person),
+                            italian-'Apri la porta.'-order,
+                            italian-'Non aprire la porta.'-prohibit,
+                            spanish-'Abre la puerta.'-order,
+                            french-'Regarde le chien.'-order,
+                            german-'Betrachte den Hund nicht.'-prohibit,
+                            persian-'سگ را ببین.'-order,
                             persian-'پسر سگ را می‌بیند.'-tell]),
            (   ( mine_text(L, T, mined(_, _, A, _, _)) -> true ; A = unread ),
                format(atom(Lb), '~w: ~w', [L, T]), check(Lb, A, Act) )).

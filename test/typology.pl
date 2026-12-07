@@ -17,7 +17,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey, own_and_numbers, joined_and_rather, have_and_if, degree_and_joined_infinitives, recip_and_progressive_questions, operators_and_old_words, last_lines,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey, own_and_numbers, joined_and_rather, have_and_if, degree_and_joined_infinitives, recip_and_progressive_questions, operators_and_old_words, last_lines, mining_forms, commands_five,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -1013,7 +1013,8 @@ pronouns :-
                                                              question(clause(see, present, pos, pron(2, pl, _), D)),
                                                              question(clause(see, present, pos, pron(polite, sg, _), D)),
                                                              question(clause(see, present, pos, pron(polite, pl, _), D))],
-                              spanish-'Duerme.'-[clause(sleep, present, pos, pron(3, sg, _), none)],
+                              spanish-'Duerme.'-[clause(sleep, present, pos, pron(3, sg, _), none),
+                                                 clause(sleep, imperative, pos, pron(2, sg, _), none)],
                               spanish-'Soy pequeña.'-[copula(present, pos, pron(1, sg, f), adj([small]))],
                               spanish-'No las vemos.'-[clause(see, present, neg, pron(1, pl, _), pron(3, pl, f)),
                                                        clause(see, present, neg, pron(1, pl, _), pron(polite, pl, f))],
@@ -2018,7 +2019,9 @@ commands :-
              atomic_list_concat(['written: ', Want3], Label3),
              check(Label3, W3, Want3) )),
     ( typology_write(spanish, clause(sleep, imperative, pos, pron(2, _, _), none), W4) -> true ; W4 = none ),
-    check('a language with no imperative rows writes no command', W4, none),
+    check('Spanish writes a command in the second person\'s present (since 1.218.0)', W4, 'Duerme.'),
+    ( typology_write(persian, clause(eat, imperative, pos, pron(2, _, _), none), W4b) -> true ; W4b = none ),
+    check('a command of a verb the template lacks is none (Persian: eat)', W4b, none),
     ( typology_write(english, clause(construct, imperative, pos, np(boy, sg, def, []), none), W5) -> true ; W5 = none ),
     check('a command\'s subject is you', W5, none),
     %% 1.189.0: a command of the copula, its rows `be', `do not be',
@@ -5915,6 +5918,64 @@ time_objects :-
     ( once(typology_read(english, 'Our dog sheds every Spring.', R4)) -> true ; R4 = none ),
     ( R4 = clause(shed, present, pos, _, none, [time(np(spring, sg, every, []))]) -> V4 = yes ; V4 = R4 ),
     check('English, a capital noun of time: Our dog sheds every Spring.', V4, yes).
+
+%% The forms the IR miner asked for (since 1.218.0): an article that asks,
+%% an existential question, `Is it true that', choices in a question, an
+%% interjection alone, `What does X mean?'.
+mining_forms :-
+    section('how many, is there, is it true that, choices, interjections, what does X mean'),
+    forall(member(T-Want-Back, [
+               'How many dogs bark?'-question(clause(bark, present, pos, np(dog, pl, how_many, []), none))-same,
+               'How much water does the boy drink?'-question(clause(drink, present, pos, np(boy, sg, def, []), np(water, sg, how_much, [])))-same,
+               'Is there a doctor?'-question(exist(present, pos, np(doctor, sg, indef, [])))-same,
+               'Is there not a way?'-question(exist(present, neg, np(way, sg, indef, [])))-'Isn\'t there a way?',
+               'Is it true that the dog barks?'-question(copula(present, pos, pron(3, sg, n), adj([ap(true, that(clause(bark, present, pos, np(dog, sg, def, []), none, [])))])))-same,
+               'Is a calculator a device or a tool?'-question(copula(present, pos, np(calculator, sg, indef, []), or([np(device, sg, indef, []), np(tool, sg, indef, [])])))-same,
+               'Is the dog small and a pet?'-question(copula(present, pos, np(dog, sg, def, []), and([adj([small]), np(pet, sg, indef, [])])))-same,
+               'Hi.'-intj(hi, none)-same,
+               'Many thanks.'-intj(many_thanks, none)-same,
+               'Thank you very much.'-intj(thank_you_very_much, none)-same,
+               'What does calculator mean?'-question(clause(mean, present, pos, np(calculator, sg, mass, []), wh(what)))-same,
+               'What does the job?'-question(clause(do, present, pos, wh(what), np(job, sg, def, [])))-same ]),
+           ( ( once(typology_read(english, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat(['English, the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(english, R, W) -> true ; W = none ),
+             ( Back == same -> B = T ; B = Back ),
+             atomic_list_concat(['English, written: ', T], Label2),
+             check(Label2, W, B) )).
+
+%% A command in five more languages (since 1.218.0): Spanish and Italian
+%% the second person's present, French and German their own forms, the
+%% Persian rows; read, and written back.
+commands_five :-
+    section('commands in Spanish, Italian, French, German and Persian'),
+    forall(member(L-T-Want, [
+               spanish-'Abre la puerta.'-clause(open, imperative, pos, pron(2, sg, _), np(door, sg, def, [])),
+               italian-'Apri la porta.'-clause(open, imperative, pos, pron(2, sg, _), np(door, sg, def, [])),
+               italian-'Non aprire la porta.'-clause(open, imperative, neg, pron(2, sg, _), np(door, sg, def, [])),
+               french-'Regarde le chien.'-clause(look, imperative, pos, pron(2, sg, _), np(dog, sg, def, [])),
+               french-'Ne regarde pas le chien.'-clause(look, imperative, neg, pron(2, sg, _), np(dog, sg, def, [])),
+               french-'Regardez le chien.'-clause(look, imperative, pos, pron(2, pl, _), np(dog, sg, def, [])),
+               german-'Betrachte den Hund nicht.'-clause(look, imperative, neg, pron(2, sg, _), np(dog, sg, def, [])),
+               german-'Schlafe.'-clause(sleep, imperative, pos, pron(2, sg, _), none),
+               persian-'سگ را ببین.'-clause(see, imperative, pos, pron(2, sg, _), np(dog, sg, def, [])),
+               persian-'نخواب.'-clause(sleep, imperative, neg, pron(2, sg, _), none),
+               persian-'ببینید.'-clause(see, imperative, pos, pron(2, pl, _), none) ]),
+           ( ( once(typology_read(L, T, R)) -> true ; R = none ),
+             ( R = Want -> V = yes ; V = R ),
+             atomic_list_concat([L, ', the first reading: ', T], Label),
+             check(Label, V, yes),
+             ( R \== none, typology_write(L, R, W) -> true ; W = none ),
+             atomic_list_concat([L, ', written: ', T], Label2),
+             check(Label2, W, T) )),
+    findall(IR, typology_read(persian, 'ببین.', IR), Ps),
+    length(Ps, NP),
+    check('Persian: ببین. is one command, no statement of a dropped subject', NP, 1),
+    findall(IR, typology_read(italian, 'Lo vedi.', IR), Is),
+    ( member(clause(_, imperative, _, _, _), Is) -> VI = command ; VI = statement ),
+    check('Italian: Lo vedi. is no command (a command\'s clitic is after its verb)', VI, statement).
 
 idioms_and_measures :-
     section('a graded infinitive adjective, an equative with a clause or a grade, verbs of three words, a measure before an adjective'),

@@ -1263,7 +1263,7 @@ ty_values(person, [1, 2, 3]).
 ty_values(polarity, [pos, neg]).
 %% Since 1.107.0 a number and a quantifier of English are determiners too
 %% (`seven members' np(member, pl, seven, []), `most people').
-ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, this, that, mass,
+ty_values(definiteness, [def, indef, which, how_many, how_much, every, each, all, some, no, any, this, that, mass,
                          one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve,
                          twenty, thirty, forty, fifty, hundred, thousand,
                          many, much, few, most, both, a_few, too_many, too_much, so_many, so_much, another,
@@ -1995,7 +1995,13 @@ ty_missing(L, verb_form(V, T, N, P)) :-
     ty_values(number, Ns), member(N, Ns),
     ty_values(polarity, Ps), member(P, Ps),
     \+ ( P == neg, ty_neg_placed(L) ),
-    \+ ty_verb_form(L, V, T, N, P, _).
+    \+ ty_verb_form(L, V, T, N, P, _),
+    \+ ( T == imperative, ty_listener_key(N, N2), ty_verb_form(L, V, T, N2, P, _) ).
+
+%% A command is said to the listener: its forms are the second person's
+%% (Persian `ببین', `ببینید', since 1.218.0).
+ty_listener_key(sg, sg(2)).
+ty_listener_key(pl, pl(2)).
 %% The genders once (ty_gender/2 walks every noun): asked for each
 %% adjective, the check of English's 17 703 made 358 million inferences
 %% (1.58.0's first cut).
@@ -4175,9 +4181,11 @@ ty_zrel_ok(NP, C) :-
 %% The same chance reads a clause after such an adjective (since 1.160.0,
 %% ty_adjs//3), where the words hold a clause mark's, a question mark's or
 %% a question word's word: `It is not known who created this piece.'
-ty_itinf_chance(L, [W|Ws]) :-
+ty_itinf_chance(L, Ws0) :-
     '$ty_inf_made'(L),
-    memberchk(W, [it, 'it''s']),
+    %% `it' first, or second after the copula of a question (since 1.218.0:
+    %% `Is it true that the dog barks?')
+    ( Ws0 = [W|Ws], memberchk(W, [it, 'it''s']) -> true ; Ws0 = [_, it|Ws] ),
     ( memberchk(to, Ws) -> true ; ty_itcl_word(L, Ws) ).
 
 ty_itcl_word(L, Ws) :-
@@ -4192,6 +4200,7 @@ ty_ir_itinf(copula(_, _, S, adj(As))) :-
     S == pron(3, sg, n),
     member(X, As), nonvar(X), X = ap(_, I), nonvar(I), ( functor(I, inf, _) ; I = that(_) ; I = q(_) ), !.
 ty_ir_itinf(sub(_, A, B)) :- ( ty_ir_itinf(A) -> true ; ty_ir_itinf(B) ).
+ty_ir_itinf(question(C)) :- ty_ir_itinf(C).
 
 %% THE CHANCE OF ADJECTIVES JOINED BY A COMMA (since 1.155.0), the
 %% twenty-second: where the words read nothing else, the comma is taken
@@ -6671,6 +6680,20 @@ ty_wh_at(L, Place) :-
 
 ty_ask(L, question(C), Cost) --> ty_ask_clause(L, C, Cost).
 ty_ask(L, question(C), Cost) --> ty_ask_copula(L, C, Cost).
+%% A NOUN PHRASE'S EXISTENCE ASKED (since 1.218.0): question(exist(T, P,
+%% NP)), `Is there a doctor?', `Will there be signage?', `Is there not a
+%% way?'. Where the language's existence is one word and its yes or no
+%% question puts the copula's first word first (English), the question is
+%% the statement with its first two words the other way round.
+ty_ask(L, question(C), 0, S0, S) :-
+    ty_question(L, yes_no, copula, front(first)),
+    ty_existential(L, [E]),
+    (   nonvar(S0)
+    ->  S0 = [W, E|R], atom(W),
+        ty_exist_clause(L, C, [E, W|R], S)
+    ;   ty_exist_clause(L, C, [E, W|R], S),
+        S0 = [W, E|R]
+    ).
 %% A QUESTION IN THE PROGRESSIVE (since 1.209.0: `Where is she heading?'
 %% question(clause(head, prog(present), pos, pron(3, sg, f), none,
 %% [wh(where)]))): the clause's question with '$ty_prog' on, as the
@@ -6785,9 +6808,15 @@ ty_ask_kind(copula(_, _, S, P), Kind, Part) :-
     ;   Kind = wh, Part = p, P = wh(_)
     ).
 
-ty_asked(X) :- ( X = wh(_) ; X = np(_, _, which, _) ).
+ty_asked(X) :- ( X = wh(_) ; X = np(_, _, D, _), ty_asking_det(D) ).
 
-ty_asked_js([J]) :- ( J = wh(_) ; J = pp(_, np(_, _, which, _)) ).
+ty_asked_js([J]) :- ( J = wh(_) ; J = pp(_, np(_, _, D, _)), ty_asking_det(D) ).
+
+%% The articles that ask (since 1.218.0): `which', and `how many' and `how
+%% much' (`How many dogs bark?' np(dog, pl, how_many, [])).
+ty_asking_det(which).
+ty_asking_det(how_many).
+ty_asking_det(how_much).
 
 %% Reading, a question word in place is bound before it is read; a noun
 %% phrase of `which' needs nothing (its article says it).
@@ -6804,7 +6833,7 @@ ty_wh_in(clause(_, _, _, S, O, Js)) :-
     ( ty_is_asked(S) ; ty_is_asked(O) ; member(J, Js), ty_is_asked_j(J) ).
 ty_wh_in(copula(_, _, S, P)) :- ( ty_is_asked(S) ; ty_is_asked(P) ).
 
-ty_is_asked(X) :- nonvar(X), ( X = wh(_) ; X = np(_, _, D, _), D == which ).
+ty_is_asked(X) :- nonvar(X), ( X = wh(_) ; X = np(_, _, D, _), nonvar(D), ty_asking_det(D) ).
 
 ty_is_asked_j(J) :- nonvar(J), ( J = wh(_) ; J = pp(_, NP), ty_is_asked(NP) ).
 
@@ -7107,9 +7136,18 @@ ty_ask_words(L, clause(V, T, P, Subj, O, _), Moved, Ws) :-
     ).
 ty_ask_words(L, copula(T, P, Subj, Pred), _, Ws) :-
     ty_subject_number(Subj, N),
-    ty_predicate_kind(Pred, K),
+    ty_ask_pred_kind(Pred, K),
     ty_copula_polarity(L, P, CP),
     ty_copula_lookup(L, K, _, T, N, CP, Ws).
+
+%% The kind of a question's copula predicate. Two predicates joined (since
+%% 1.218.0: `Is a calculator a device or a tool?'), reading, in their
+%% chance alone ('$ty_cand'), as ty_copula_kind/3 reads a statement's: the
+%% copula's words are read before the predicate is, so its kind is the
+%% form's.
+ty_ask_pred_kind(Pred, K) :- ty_predicate_kind(Pred, K).
+ty_ask_pred_kind(Pred, _) :-
+    var(Pred), nb_current('$ty_cand', on), ( ty_coord_clauses(Pred, _, _, _) ; Pred = rather([_, _]) ).
 
 %% The key a verb agrees with: a noun phrase's number, a question word's
 %% (sg), a relative clause's head's, a gap's head's, a pronoun's person and
@@ -7257,13 +7295,27 @@ ty_wh_features(what, [indef, sg, inanimate]).
 %% inferences, and as a call of its own after ty_mood/5 4 896.
 ty_mood_read(statement, L, IR, 0, [W1, W2|_], ty_sentence_cf(L, IR)) :-
     atom(W2), '$ty_cmdart'(W2, L), atom(W1), ty_word_class(L, verb, W1), !.
+%% So is one whose first word begins a denied command's row and whose second
+%% is a verb's (since 1.218.0: Italian `Non aprire la porta.', which reads
+%% as an infinitive alone too); the words are the load's ('$ty_cmdneg'/2).
+%% Not in a language with a table of the verbs of commands (English's
+%% '$ty_cmd_made'): `Don't look back while you walk.' was a command of
+%% look_back with a relative clause, not the command under `while'.
+ty_mood_read(statement, L, IR, 0, [W1, W2|_], ty_sentence_cf(L, IR)) :-
+    atom(W1), '$ty_cmdneg'(W1, L), \+ '$ty_cmd_made'(L), atom(W2), ty_word_class(L, verb, W2), !.
 ty_mood_read(statement, L, IR, 0, _, ty_sentence(L, IR)).
 ty_mood_read(question, L, IR, C, _, ty_ask(L, IR, C)).
 
 ty_sentence_cf(L, C, S0, S) :- ( ty_command(L, C, S0, S) *-> true ; ty_sentence(L, C, S0, S) ).
 
-%% A statement has no question word.
-ty_sentence(L, IR) --> ty_clause(L, IR), { ty_wh_count(IR, yes_no) }.
+%% A statement has no question word. A clause read as a statement is in no
+%% imperative (since 1.218.0): a command is ty_command//2's, and a
+%% language's command row (Persian `ببین') read with a dropped subject
+%% made `ببین.' a command and a statement too, the same IR twice. Asked of
+%% each row the verb tables give, the test cost an English reading 716
+%% inferences (`There was footprint evidence ...', past the measure's
+%% limit); here it is asked once a statement.
+ty_sentence(L, IR) --> ty_clause(L, IR), { ty_wh_count(IR, yes_no), \+ arg(2, IR, imperative) }.
 ty_sentence(L, IR) --> ty_copula_clause(L, IR), { ty_wh_count(IR, yes_no) }.
 ty_sentence(L, IR) --> ty_exist_clause(L, IR).
 ty_sentence(L, IR) --> ty_answer(L, IR).
@@ -7485,7 +7537,7 @@ ty_sentence(L, phrase(ger(V, O, Js))) -->
 %% adjectives with an adposition phrase (`Close to noon.', `Alert to the
 %% problems.', `Secure from harm.': 7 of the 9 false commands with no
 %% object of lexicon/prose.txt, and none of the 13 true ones).
-ty_sentence(L, C) --> ty_command(L, C).
+ty_sentence(L, C, S0, S) :- ty_command_may(L, S0), ty_command(L, C, S0, S).
 %% A COMMAND OF THE COPULA (since 1.189.0): copula(imperative, P,
 %% pron(2, _, _), Predicate), its subject `you' said by no words as a
 %% command's is, the copula the template's imperative rows (English `be',
@@ -7834,6 +7886,24 @@ ty_command_lead(L, F) -->
 ty_command_tail(L, B) -->
     (   [',', W], { atom(W), ty_adverb(L, M, W) }, { B = [adv(M)] }
     ;   { B = [] }
+    ).
+
+%% A COMMAND'S FIRST WORD (since 1.218.0): in a language whose verb stands
+%% before its object, and that has no table of the verbs of commands
+%% (English's '$ty_cmdv', '$ty_cmd_made'), a command read begins with a
+%% verb's word, a denied command's first word ('$ty_cmdneg') or an
+%% adverb's, or a negation's first word. Asked where a statement's turn
+%% tries a command (ty_sentence//2), not in ty_command//2 itself. Tried at every sentence, Spanish's command row cost a
+%% statement's reading 17 % more inferences (`Los médicos no comieron las
+%% manzanas verdes.', 19 170 to 22 405).
+ty_command_may(L, S0) :-
+    (   var(S0) -> true
+    ;   '$ty_cmd_made'(L) -> true
+    ;   \+ ty_order(L, clause, [_, v, o]) -> true
+    ;   S0 = [W|_], atom(W)
+    ->  ( ty_word_class(L, verb, W) ; '$ty_cmdneg'(W, L) ; ty_negation(L, _, _, [W|_], _)
+        ; ty_negation_place(L, [W|_], _) ; ty_adverb(L, _, W) ), !
+    ;   true
     ).
 
 ty_command_adjective(L, clause(V, _, _, _, O, _)) :-
@@ -8816,6 +8886,13 @@ ty_do_manner_ly(L, M) :-
 ty_do_adverb(L, clause(V, _, _, _, _, Js)) :-
     atom(V), ty_role_animacy(V, o, some),
     is_list(Js), member(J, Js), nonvar(J), J = adv(W), atom(W), once(ty_verb_row(L, _, _, _, _, [W])), !.
+%% Nor an object with words before its noun whose noun is a verb's word, the
+%% question word its subject (since 1.218.0): `What does the word freedom
+%% mean?' and `What does calculator mean?' ask what a word means, the
+%% auxiliary's reading (mean(np(...), wh(what))), not what does a `mean'.
+ty_do_adverb(L, clause(V, _, _, S, O, _)) :-
+    V == do, nonvar(S), S = wh(_), nonvar(O), O = np(N, sg, _, Ms), Ms \== [], atom(N),
+    once(ty_verb_row(L, _, _, _, _, [N])), !.
 
 ty_np_animacy(L, np(M, _, _, _), A) :-
     once(( ty_noun(L, M, _, A1, _, _), ty_animacy_fits(A, A1) )).
@@ -12395,8 +12472,13 @@ ty_verb_group(L, V, T, N, P, O, _, Ws) -->
     { \+ ty_clitic_pron(L, V, O) },
     ty_verb_words(L, V, T, N, P, Ws).
 ty_verb_group(L, V, T, N, P, O, _, Ws) -->
-    { ty_clitic_slot(L, O) },
-    ty_clitic_verb(L, V, T, N, P, O, Ws).
+    { ty_clitic_slot(L, O), \+ ( T == imperative, P == pos ) },
+    ty_clitic_verb(L, V, T, N, P, O, Ws),
+    { \+ ( T == imperative, P == pos ) }.
+%% A positive command puts its clitic after the verb (Italian `Vedilo',
+%% Spanish `Míralo', French `Regarde-le'), which no row writes yet: a
+%% clitic before a command's verb is no command (`Lo vedi.' is a statement
+%% alone, since 1.218.0).
 %% A PHRASAL VERB (since 1.94.0, ty_phrasal/5: WordNet's throw_out, set_up,
 %% come_up) is its verb's words and its particle after them: `The mayor
 %% threw out the first ball.' is clause(throw_out, past, pos, np(mayor,
@@ -14671,7 +14753,8 @@ ty_feats_make(L) :-
     ( ty_noun_adposition(L, after) -> assertz('$ty_noun_pp'(L)) ; true ),
     ( ty_subject_unsaid(L, 3) -> assertz('$ty_unsaid'(L)) ; true ),
     ( ty_noun_modifier(L, NmP) -> assertz('$ty_nmod'(L, NmP)) ; true ),
-    ( once(ty_tense_form(L, imperative, _, _, _)) -> assertz('$ty_commands'(L)) ; true ),
+    %% since 1.218.0 a verb's own imperative rows too (Persian's)
+    ( ( once(ty_tense_form(L, imperative, _, _, _)) ; once(ty_verb(L, _, imperative, _, _, _)) ) -> assertz('$ty_commands'(L)) ; true ),
     ty_feats_cmdart(L),
     ( once(ty_case(L, _, _)) -> assertz('$ty_cased'(L)) ; true ),
     ty_feats_links(L),
@@ -14836,6 +14919,9 @@ ty_feats_cmdart(L) :-
     retractall('$ty_kind_of'(L)),
     ( ty_noun_modifier(L, after([_|_])) -> true ; assertz('$ty_kind_of'(L)) ),
     retractall('$ty_cmdart'(_, L)),
+    retractall('$ty_cmdneg'(_, L)),
+    forall(( '$ty_commands'(L), ty_tense_form(L, imperative, _, neg, [CnW|_]), atom(CnW), \+ '$ty_cmdneg'(CnW, L) ),
+           assertz('$ty_cmdneg'(CnW, L))),
     (   '$ty_commands'(L)
     ->  forall(( member(CaK, [def, indef]), ty_article(L, CaK, _, _, CaW), atom(CaW), \+ '$ty_cmdart'(CaW, L) ),
                assertz('$ty_cmdart'(CaW, L)))
@@ -14880,6 +14966,7 @@ ty_feats_links(L) :-
 %% An article's word after which a verb's first word reads a command first
 %% (since 1.167.0, ty_mood_read/6's; ty_feats_cmdart/1 makes it).
 :- dynamic('$ty_cmdart'/2).
+:- dynamic('$ty_cmdneg'/2).
 %% The template's nouns of a quantity (since 1.168.0, ty_subject_number/2).
 :- dynamic('$ty_qnoun'/2).
 %% The words of the predicate list and the words written after them

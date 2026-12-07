@@ -46,9 +46,35 @@ musical evening.' names a thing, the first cut greeted it); a definition
 is a present copula of an indefinite or mass subject and an indefinite
 head (`Cooking is his forte.' is none); permission is `may` with the
 listener and a verb of action (`You may need your umbrella.' is a
-possibility); a want is a request only where it is positive.
+possibility); a want is a request only where it is positive. Since
+1.218.0: **mine_sentences/3 reads a text's sentences together**
+(typology_read_text/3 over the ones each read alone, under a budget, at
+least two), so a pronoun is its noun and an answer names its question
+(`answers(Q)`); a sentence alone keeps `it` an agentless thing. will or
+shall of the speaker and a verb of action commits, any other predicts
+(`mn_outcome_verb/1`: win, lose, die); should or ought of a copula or a
+verb of state expects. In typology.pl: an imperative ROW needs the
+command's flag as a pattern does (`ty_verb_plain/6`: Persian `ببین.' was
+a command and a statement of a dropped subject, the same IR twice); a
+positive command with a clitic before its verb is no command (`Lo
+vedi.'); the template check asks a command's forms of the listener
+(`ty_listener_key/2`: sg(2), pl(2)). **A test in the reader is asked
+where it runs fewest times**: at each verb row the imperative test cost an
+English reading 716 inferences, in a second table looked up at each call
+10 000 to 30 000, once a statement 0; and a reading of the measures can
+stand a few hundred inferences under the 4 000 000 limit, so a line is
+lost to a cost no answer shows (compare the tables with `_G` numbers
+taken out). A scratch copy of the tree (an arm) is made in an EMPTY
+folder: a folder left from an earlier session kept an untracked
+`templates/english-words.pl` that doubled English readings.
 
 ## The reverse-engineering goal (the owner, 2026-12-07)
+
+**The round trip is PARKED** (the owner, 2026-12-07: "Park roundtrip for
+now"): `tools/logic/roundtrip.pl` is not run as a check of a change, and
+no work goes to this goal, until the owner says so. Its last run, at
+1.218.0, read 11 757 of 11 757 lines the same. test/code.pl stays in the
+suite.
 
 **Every Cocolog predicate's definition goes Cocolog -> IR -> English ->
 IR -> Cocolog and comes back the same** (the owner: "first all cocolog
