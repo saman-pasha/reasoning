@@ -2761,9 +2761,9 @@ ty_read_one_words(L, Text, Mood, Written, Lowered, Topics, IR) :-
     ;   ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1),
         ty_meas_ok(IR1, L)
     *-> true
-    ;   ty_nadp_chance(L, Lowered, NMs),
-        ty_ladp_rows(L, NMs, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
-        ty_ladp_used(NMs, IR1)
+    ;   ty_nadp_chance(L, Lowered, NMs, One),
+        ty_nadp_read(L, NMs, One, ty_read_words(L, Text, Written, Lowered, Topics, Mood, IR1)),
+        ty_nadp_used(NMs, One, IR1)
     *-> true
     ;   ty_dbl_text(L, Text, Lowered, Text1),
         ty_read_one(L, Text1, IR2, Topics),
@@ -3003,16 +3003,56 @@ ty_ladp_chance(L, Lowered, Ms) :-
 %% plain read: their words between two number's words read nothing else,
 %% and as the last chance `What is two plus three times four?' cost 4.2
 %% million inferences.
-ty_nadp_chance(L, Lowered, Ms) :-
+%% Since 1.227.0 `one' is a number's word there too: where it stands next
+%% to an arithmetic word (minus, plus, equals, times, divided by), the
+%% chance gives `one' a noun's row for the read (ty_ingn_rows/3, the
+%% WordNet noun's chance's) and makes it a number's noun ('$ty_num_one'):
+%% `What is one plus two?', `Four minus three equals one.'. `One of the
+%% boys left.', `They left one by one.' and `He is the one.' read as they
+%% did. A reading is kept where it holds a number adposition's phrase or
+%% one as a number, np(one, sg, mass, []).
+ty_nadp_chance(L, Lowered, Ms, One) :-
     ty_adjective_list(L, number_adposition, Ms0), is_list(Ms0),
     findall(M, ( member(M, Ms0), once(ty_ladp_at(L, Lowered, M)) ), Ms),
-    Ms \== [].
+    ( ty_number_one_at(Lowered) -> One = yes ; One = no ),
+    ( Ms \== [] -> true ; One == yes ).
+
+ty_number_one_at(Ws) :-
+    append(_, [W1, W2|R], Ws),
+    (   W1 == one -> memberchk(W2, [minus, plus, equals, times, divided])
+    ;   W2 == one -> memberchk(W1, [minus, plus, equals, times])
+    ;   W1 == divided, W2 == by, R = [one|_]
+    ), !.
+
+%% A number's word, `one' too (the number chance's).
+ty_number_word(W) :- ( ty_number_noun(W) -> true ; W == one ).
+
+ty_nadp_read(L, Ms, One, G) :-
+    (   One == yes
+    ->  b_setval('$ty_num_one', on),
+        ty_ladp_rows(L, Ms, ty_ingn_rows(L, [one], G)),
+        b_setval('$ty_num_one', off)
+    ;   ty_ladp_rows(L, Ms, G)
+    ).
+
+ty_nadp_used(Ms, One, IR) :-
+    (   Ms \== [], ty_ladp_used(Ms, IR) -> true
+    ;   One == yes, ty_term_has(IR, np(one, sg, mass, []))
+    ).
+
+%% Writing, the number adpositions an IR holds where no row has them, and
+%% `one' as a number.
+ty_ir_nadp(L, IR, Ms, One) :-
+    ty_adjective_list(L, number_adposition, Ms0), is_list(Ms0),
+    findall(M, ( member(M, Ms0), \+ ty_adposition(L, M, _), ty_ladp_in(IR, M) ), Ms),
+    ( ty_term_has(IR, np(one, sg, mass, [])) -> One = yes ; One = no ),
+    ( Ms \== [] -> true ; One == yes ).
 
 ty_ladp_at(L, Lowered, M) :-
     ty_ladp_words(M, Ws),
     append(Pre, [B|Rest], Lowered), atom(B), append(Ws, Post, Rest),
     (   ty_number_adp(L, M)
-    ->  ty_number_noun(B), Post = [N1|_], atom(N1), ty_number_noun(N1)
+    ->  ty_number_word(B), Post = [N1|_], atom(N1), ty_number_word(N1)
     ;   Pre = [_|_],
         \+ ( Post = [N1|_], atom(N1), atom_concat(_, ing, N1) ),
         \+ ty_ladp_measure(L, B),
@@ -5471,6 +5511,8 @@ ty_write_pw_too(L, IR, Topics, Mood, Tokens) :-
 %% hyphenated meaning no table had, again with the rows made for it.
 ty_write_any(L, IR, Topics, Mood, Tokens) :-
     (   ty_write_parts(L, IR, Topics, Mood, Tokens) -> true
+    ;   ty_ir_nadp(L, IR, NMs, One)
+    ->  once(ty_nadp_read(L, NMs, One, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_ladp(L, IR, LMs)
     ->  once(ty_ladp_rows(L, LMs, ty_write_parts(L, IR, Topics, Mood, Tokens)))
     ;   ty_ir_cmdv(L, IR, W)
@@ -15621,6 +15663,8 @@ ty_number_noun('eighty-seven'). ty_number_noun('eighty-eight'). ty_number_noun('
 ty_number_noun('ninety-one'). ty_number_noun('ninety-two'). ty_number_noun('ninety-three').
 ty_number_noun('ninety-four'). ty_number_noun('ninety-five'). ty_number_noun('ninety-six').
 ty_number_noun('ninety-seven'). ty_number_noun('ninety-eight'). ty_number_noun('ninety-nine').
+%% `one' (since 1.227.0) only under the number chance (ty_nadp_read/4).
+ty_number_noun(one) :- nb_current('$ty_num_one', on).
 %% Part a's adjectives with an adjective's adposition phrase last where
 %% ty_np//4 found one may be there (p(_, _, yes), ty_np_adjs//5), told by
 %% the clause's head, which costs a call nothing.

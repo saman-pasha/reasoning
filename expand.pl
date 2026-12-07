@@ -1086,9 +1086,11 @@ ex_nb_expr(np_pp(_, pp(Op, _))) :- ex_nb_op(Op).
 
 ex_nb_op(Op) :- memberchk(Op, [plus, minus, times, divided_by]).
 
+%% A claim is `X is Y', and since 1.227.0 `X equals Y' (`Four minus three
+%% equals one.').
 ex_nb_claim(C0, Pol, X, VX, VY) :-
     ex_unref(C0, C),
-    C = copula(present, Pol, X, Y),
+    ( C = copula(present, Pol, X, Y) -> true ; C = clause(equal, present, Pol, X, Y) ),
     ( ex_nb_expr(X) ; ex_nb_expr(Y) ), !,
     ex_nb_value(X, VX), ex_nb_value(Y, VY).
 

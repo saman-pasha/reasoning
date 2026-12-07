@@ -179,7 +179,17 @@ numbers :-
     check('a product that agrees, its number an adjective\'s word (since 1.226.0)', E2e, '38 = 38'),
     last_outcomes('Ten divided by two is four.', 1, R2f),
     ( R2f = [kb-false([disproved(_, number(E2f))])] -> true ; E2f = R2f ),
-    check('a quotient that does not', E2f, '5, not 4').
+    check('a quotient that does not', E2f, '5, not 4'),
+    %% 1.227.0: one, and a claim of equals
+    last_outcomes('What is ninety-nine plus one?', 1, R2h),
+    ( memberchk(number-found([answer(V2h, T2h)]), R2h) -> true ; V2h = R2h, T2h = R2h ),
+    check('one, and a number past ninety-nine in digits (since 1.227.0)', V2h-T2h, 100-'Ninety-nine plus one is 100.'),
+    last_outcomes('Four minus three equals one.', 2, R2i),
+    ( memberchk(number-found([proved(_, number(E2i))]), R2i) -> true ; E2i = R2i ),
+    check('a claim of equals that agrees', E2i, '1 = 1'),
+    last_outcomes('Four minus three equals two.', 1, R2j),
+    ( R2j = [kb-false([disproved(_, number(E2j))])] -> true ; E2j = R2j ),
+    check('and one that does not', E2j, '1, not 2').
 
 %% The clock (since 1.222.0), at 16:00 on Monday 7 December 2026, UTC (the
 %% stamp and the zone the test sets).

@@ -334,11 +334,51 @@ of this change.
 
 1. `one' is no number to the reader (it is an article and a pronoun):
    `What is one plus two?' and `Four minus three equals one.' read
-   nothing, and the calculator's `1' with them.
+   nothing, and the calculator's `1' with them. Done in 1.227.0.
 2. A number past ninety-nine in words (`a hundred and five'), a fraction
    (`a half', `three quarters') and a decimal in words (`two point five')
    are not read; the number tool writes a quotient that is no whole
    number in digits.
+3. A calculator's memory (1.225.0's item 2) is not kept.
+
+**1.227.0: ONE AS A NUMBER** (the owner: "Make one read as a number
+too"). `one' is a number noun where it stands next to an arithmetic
+word: before minus, plus, equals, times or divided by, after minus,
+plus, equals, times or divided by (`What is one plus two?' np_pp(np(one,
+sg, mass, []), pp(plus, np(two, sg, mass, []))), `Four minus three
+equals one.', `One times one is one.', `What is ninety-nine plus one?').
+It is so only in the number chance of 1.226.0, the first after the
+plain read: the chance gives `one' a noun's row for the read (the
+WordNet noun's chance's ty_ingn_rows/3) and makes it a number's noun
+(ty_number_noun(one) asks '$ty_num_one'), and keeps a reading that holds
+np(one, sg, mass, []). `one' is an article and a pronoun in many lines
+of the measures, and as a number noun of the plain read its plural
+`ones' and its rules would change them, so the plain read keeps it as it
+was: `One of the boys left.', `They left one by one.', `He is the one.'
+and `Trade in an old car for a new one.' read as they did. `One plus one
+is two.' read np(one, sg, one, [plus]) (a later chance's `one' with the
+adjective `plus'); the number chance comes first now. The writer makes
+the same rows for an IR that holds np(one, sg, mass, []) (ty_ir_nadp/4),
+and level 2 says it (`equal(minus(four, three), one).').
+
+The number tool checks `X equals Y' as it checks `X is Y' (`Four minus
+three equals one.': `1 = 1'; `Four minus three equals two.': `1, not
+2'). Lesson 12: `1 plus 2' is `One plus two is three.', `99 plus 1' `Ninety-nine
+plus one is 100.', and a claim of equals.
+
+The measures, 1.227.0: of the 8 000, 7 332, 7 309, 6 258 and 7 261,
+1.226.0's table line for line; of the 16 000, 14 289, 14 235, 11 599 and
+14 168, one line more than 1.226.0's (`Four minus three equals one.'
+equal(minus(four, three), one)) and no other line changed.
+
+**Not done** (1.227.0):
+
+1. A number past ninety-nine in words (`a hundred and five'), a fraction
+   (`a half', `three quarters') and a decimal in words (`two point five')
+   are not read; the number tool writes a number past ninety-nine and a
+   quotient that is no whole number in digits.
+2. `one' as a number away from an arithmetic word (`One is a number.',
+   `the number one') is not read as a number.
 3. A calculator's memory (1.225.0's item 2) is not kept.
 
 ## IR MINING (the owner, 2026-12-07)

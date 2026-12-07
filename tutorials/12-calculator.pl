@@ -151,16 +151,18 @@ asking :-
 
 %% 2. DIGITS. The calculator makes them words before the reader reads. The
 %% reader reads a number word from zero to ninety-nine, a decade and a unit
-%% joined by a hyphen too (`thirty-five', since 1.226.0). `one' is no
-%% number to the reader yet (it is an article and a pronoun), so `1 plus 2'
-%% is not read.
+%% joined by a hyphen too (`thirty-five', since 1.226.0), and since
+%% 1.227.0 `one' next to an arithmetic word (elsewhere it is an article or
+%% a pronoun: `One of the boys left.').
 digits :-
     calc('What is 12 plus 30?', A1),
     must('digits', A1, 'Twelve plus thirty is forty-two.'),
     calc('What is 7 plus 35?', A2),
     must('a number of two words, joined by a hyphen', A2, 'Seven plus thirty-five is forty-two.'),
     calc('What is 1 plus 2?', A3),
-    must('one, not read as a number yet', A3, 'I cannot read that.').
+    must('one, a number next to plus', A3, 'One plus two is three.'),
+    calc('What is 99 plus 1?', A4),
+    must('a number past ninety-nine, in digits', A4, 'Ninety-nine plus one is 100.').
 
 %% 3. TIMES AND DIVIDED BY (since 1.226.0). The products and the quotients
 %% first, then the sums, from the left; a quotient that is no whole number
@@ -185,8 +187,10 @@ telling :-
     must('a true sum, kept', A1, 'Yes, that is right.'),
     calc('Five plus three is nine.', A2),
     must('a false sum, refused', A2, 'No: 8, not 9.'),
+    calc('Four minus three equals one.', A3),
+    must('a claim of equals', A3, 'Yes, that is right.'),
     expand_kb(K),
-    must('what the knowledge base keeps', K, ['eight(plus(five, three)).']).
+    must('what the knowledge base keeps', K, ['eight(plus(five, three)).', 'equal(minus(four, three), one).']).
 
 %% 5. TWO CALCULATORS. The program registers abacus; now two tools work
 %% the sum out, and the merge keeps one answer that both gave.

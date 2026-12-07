@@ -136,7 +136,14 @@ noun is let through by `ty_number_noun/1`; **a row a chance asserts for
 its read makes `'$ty_adpw'` of each of its words and `'$ty_adpf'` of its
 first** (`ty_ladp_row/3`), or no noun's tail opens on it; and **the
 phrase-word chances ask `ty_pw_times_ok/2`**, or `Two times three is
-six.` reads `three is two_times six`.
+six.` reads `three is two_times six`. Since 1.227.0 `one` is a number noun
+only under that chance (`ty_number_noun(one)` asks `'$ty_num_one'`, and
+the chance gives `one` a noun's row with `ty_ingn_rows/3`), where it
+stands next to minus, plus, equals, times or divided by: **`one` is an
+article and a pronoun in thousands of the measures' lines, so it is no
+number noun of the plain read** (its plural `ones` and the decade's rule
+would change), and **the writer makes the same rows for an IR that holds
+np(one, sg, mass, [])** (`ty_ir_nadp/4`, first in `ty_write_any/5`).
 
 ## The reverse-engineering goal (the owner, 2026-12-07)
 
