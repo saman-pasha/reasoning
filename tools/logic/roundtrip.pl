@@ -7,39 +7,43 @@
 %%         ../cocolog/cocolog -s tools/logic/roundtrip.pl [-- [FILE] [jobs=N] [table=OUT]]
 %%
 %% FILE is corpus/cocolog/defs.pl unless named (tools/logic/defs.pl writes
-%% it from cocolog's sources: a cocolog_def/6 fact a clause). Each clause
-%% goes the way a clause goes now:
+%% it from cocolog's sources: a cocolog_def/6 fact a clause, or a mode line
+%% of a predicate written in C). Each goes the way of library(reasoning/
+%% code) (since 1.213.0):
 %%
-%%   read   its text read as Cocolog into the logic form (level 2,
-%%          cocolog_read/2);
-%%   said   the logic form written in English (logic_write/3), its level-1
-%%          IR chosen and written by typology_write/3;
-%%   ir     that English read into the IR again (typology_read/3);
-%%   back   the English read into the logic form and written as Cocolog
-%%          (logic_read/3, cocolog_write/2);
-%%   same   that Cocolog read back as one clause the same as the input: a
-%%          variant of it (=@=), every name and number in its place.
+%%   ir     its text read as a term, and that term made sentences of the
+%%          IR (code_ir/2: the clause, and a sentence a compound in it);
+%%   said   each sentence written in English (typology_write/3);
+%%   read   each English sentence read into the IR again
+%%          (typology_read/3, its first reading);
+%%   back   those sentences made a term again (code_clause/2);
+%%   same   that term the same as the input: a variant of it (=@=), every
+%%          name and number in its place, and its text, written quoted,
+%%          read back as the same term.
 %%
-%% A clause's stage is the last it passes; a predicate is the same where
-%% every clause of it is. Each stage is given 8 000 000 inferences. Prints
-%% the clauses and predicates of each tier and of each stage, and the
-%% sources the commonest stages of failure come from. jobs=N reads the
+%% A clause's stage is the last it passes (none: its text read as no
+%% term, or it made no IR); a predicate is the same where every clause of
+%% it is. Each step is given 8 000 000 inferences (each sentence its own).
+%% Prints the clauses and predicates of each tier and of each stage, and
+%% the sources the commonest stages of failure come from. jobs=N reads the
 %% clauses in N child processes at once (as tools/logic/prose.pl does);
 %% table=OUT writes a line a clause: source, predicate, its place, stage,
-%% the English (or none) and the Cocolog that came back (or none), tab
+%% the English (or none) and the term that came back (or none), tab
 %% between.
 %%
 %% English -> IR and IR -> English are typology.pl's and are not changed by
-%% this goal: what changes is Cocolog -> level 2 -> IR and IR -> level 2 ->
-%% Cocolog (logic.pl, explain.pl).
+%% this goal: what changes is Cocolog -> IR and IR -> Cocolog (code.pl).
+%% Through 1.212.0 the way was logic.pl's level 2 (cocolog_read/2,
+%% logic_write/3, logic_read/3, cocolog_write/2), which no clause of the
+%% corpus came back the same through.
 
 :- use_module(library(reasoning/typology)).
-:- use_module(library(reasoning/logic)).
+:- use_module(library(reasoning/code)).
 :- use_module(library(process)).
 :- use_module(library(os)).
 :- use_module(library(stream)).
 
-:- dynamic rt_self/1, cocolog_def/6, cocolog_op/4.
+:- dynamic rt_self/1, cocolog_def/6, cocolog_op/4, rt_op_was/3.
 :- prolog_load_context(file, F), assertz(rt_self(F)).
 
 main :-
@@ -91,40 +95,59 @@ rt_rec(d(_, S, _, _, Opts, Text), r(Stage, En, Co)) :-
     rt_ops(S, off), !.
 rt_rec(_, r(none, none, none)).
 
-rt_ops(S, on) :- forall(cocolog_op(S, P, T, N), catch(op(P, T, N), _, true)).
-rt_ops(S, off) :- forall(cocolog_op(S, _, T, N), catch(op(0, T, N), _, true)).
+%% A source's operators stand for its clauses alone: what stood for each
+%% name and kind before is put back after them (op(0, ...) took away the
+%% system's `:=').
+rt_ops(S, on) :-
+    forall(cocolog_op(S, P, T, N),
+           (   rt_op_kind(T, K),
+               findall(P0-T0, ( current_op(P0, T0, N), rt_op_kind(T0, K) ), Was),
+               asserta(rt_op_was(T, N, Was)),
+               catch(op(P, T, N), _, true) )).
+rt_ops(_, off) :-
+    forall(retract(rt_op_was(T, N, Was)),
+           (   catch(op(0, T, N), _, true),
+               forall(member(P0-T0, Was), catch(op(P0, T0, N), _, true)) )).
+
+rt_op_kind(T, prefix) :- memberchk(T, [fy, fx]), !.
+rt_op_kind(T, postfix) :- memberchk(T, [xf, yf]), !.
+rt_op_kind(_, infix).
 
 rt_stages(Text, Stage, En, Co) :-
-    atom_concat(Text, '.', Code),
-    catch(read_term_from_atom(Text, Clause, []), _, fail),
-    (   rt_limit(once(cocolog_read(Code, U)))
-    ->  (   rt_limit(once(logic_write(english, U, En0)))
-        ->  En = En0,
-            (   rt_limit(once(typology_read(english, En, _)))
-            ->  (   rt_limit(once(( logic_read(english, En, U2), cocolog_write(U2, Co0) )))
-                ->  atomic_list_concat(Ps, '\n', Co0), atomic_list_concat(Ps, ' ', Co),
-                    ( rt_same(Co0, Clause) -> Stage = same ; Stage = back )
-                ;   Stage = ir, Co = none
+    (   catch(read_term_from_atom(Text, Clause, []), _, fail),
+        rt_limit(once(code_ir(Clause, IRs)))
+    ->  (   maplist([IR, S]>>rt_limit(once(typology_write(english, IR, S))), IRs, Ss)
+        ->  atomic_list_concat(Ss, ' ', En),
+            (   maplist([S, IR]>>rt_limit(once(typology_read(english, S, IR))), Ss, IRs2)
+            ->  (   rt_limit(once(code_clause(IRs2, C)))
+                ->  rt_text(C, Co),
+                    ( rt_same(Co, C, Clause) -> Stage = same ; Stage = back )
+                ;   Stage = read, Co = none
                 )
             ;   Stage = said, Co = none
             )
-        ;   Stage = read, En = none, Co = none
+        ;   Stage = ir, En = none, Co = none
         )
     ;   Stage = none, En = none, Co = none
     ).
 
-%% The Cocolog that came back is one clause, a variant of the input.
-rt_same(Co, Clause) :-
-    rt_clauses(Co, Cs),
-    Cs = [C], C =@= Clause.
+%% The term written quoted, its variables named V1, V2, ..., a rule
+%% `Head :- Body' with a space around the operator (as defs.pl writes it).
+rt_text(C, Co) :-
+    term_variables(C, Vs),
+    foldl([V, N=V, I0, I]>>( I is I0 + 1, atom_concat('V', I, N) ), Vs, Ns, 0, _),
+    Os = [quoted(true), variable_names(Ns), spacing(next_argument)],
+    Ps = [priority(1199)|Os],
+    (   nonvar(C), C = (H :- B), nonvar(H) -> format(atom(Co), '~W :- ~W', [H, Ps, B, Ps])
+    ;   format(atom(Co), '~W', [C, Os])
+    ).
 
-rt_clauses(Co, Cs) :-
-    os_tmp(Tmp), os_pid(Pid),
-    format(atom(F), '~w/rt_~w.pl', [Tmp, Pid]),
-    open(F, write, O), write(O, Co), nl(O), close(O),
-    open(F, read, In),
-    catch(rt_terms(In, Cs), _, ( close(In), fail )),
-    close(In).
+%% The term that came back is a variant of the input, and so is its text
+%% read back.
+rt_same(Co, C, Clause) :-
+    C =@= Clause,
+    catch(read_term_from_atom(Co, C2, []), _, fail),
+    C2 =@= Clause.
 
 rt_terms(In, Ts) :-
     read_term(In, T, []), ( T == end_of_file -> Ts = [] ; Ts = [T|Ts1], rt_terms(In, Ts1) ).
@@ -135,20 +158,20 @@ rt_limit(G) :-
 
 %% ---- the report ----------------------------------------------------------------
 
-rt_stage_order([none, read, said, ir, back, same]).
+rt_stage_order([none, ir, said, read, back, same]).
 
 rt_report(F, Defs, Recs, Table) :-
     length(Defs, N),
     format("~w clauses (~w)~n", [N, F]),
-    forall(member(T, [tier1, tier2]), rt_tier(T, Defs, Recs)),
+    forall(member(T, [tier1, tier2, builtin]), rt_tier(T, Defs, Recs)),
     rt_tier(all, Defs, Recs),
     format("the stage each clause reached:~n", []),
     rt_stage_order(Os),
     forall(member(St, Os),
            (   aggregate_all(count, member(r(St, _, _), Recs), C),
                format("  ~w ~w~n", [St, C]) )),
-    format("where the clauses that stop at read come from, the commonest first:~n", []),
-    findall(S, ( nth1(I, Defs, d(_, S, _, _, _, _)), nth1(I, Recs, r(none, _, _)) ), Ss0),
+    format("where the clauses that do not come back the same come from, the commonest first:~n", []),
+    findall(S-St, ( nth1(I, Defs, d(_, S, _, _, _, _)), nth1(I, Recs, r(St, _, _)), St \== same ), Ss0),
     msort(Ss0, Ss1), clumped(Ss1, Cs), sort(2, @>=, Cs, Cs1),
     forall(( nth1(K, Cs1, S1-C1), K =< 12 ), format("  ~w ~w~n", [C1, S1])),
     ( Table == none -> true ; rt_table(Table, Defs, Recs) ).

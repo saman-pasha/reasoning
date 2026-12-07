@@ -21,8 +21,13 @@ cocologh->ir->english->ir->cocolog and input and output should be
 identical, input is definition of each predicate. But english->ir and
 ir->english shouldn't be changed"). English -> IR and IR -> English are
 typology.pl's reader and writer with the templates and the lexicon they
-read: they stay as they are. The work is Cocolog -> level 2 -> IR and IR
--> level 2 -> Cocolog (logic.pl, explain.pl).
+read: they stay as they are. The work is Cocolog -> IR and IR -> Cocolog:
+since 1.213.0 library(reasoning/code) (code.pl), not logic.pl's level 2.
+
+**THE ROUND TRIP IS DONE at 1.213.0: every line of the corpus comes back
+the same, 11 757 of 11 757, and so does every predicate, 4 008 of 4 008**
+-- tier 1 1 519 clauses and 672 predicates, tier 2 9 436 and 2 581, the
+builtins 802 lines and 765 predicates. Steps (5) and (6) below are next.
 
 **The corpus** (since 1.212.0): `corpus/cocolog/defs.pl`, a fact a
 clause, written by `tools/logic/defs.pl -- COCOLOG_DIR OUT` from
@@ -35,27 +40,34 @@ predicates in 1 519 clauses. Tier 2 is SWI's sort.pl, every other library
 (library/**/*.pl) and the Prolog halves of the loadable modules
 (modules/*/*.cicili; bigint and tensorflow register none): 59 sources,
 2 581 predicates in 9 436 clauses. Every clause's text reads back to the
-same clause. **The C builtins have no definition in Prolog**: what their
-input is (their modes, as library/flow/modes.pl's 295 lines give them, or
-something else) is not decided yet.
+same clause. **A predicate written in C has its modes for its
+definition** (the owner, 2026-12-07: "Use modes for builtins"; since
+1.213.0): tier `builtin`, a line a mode, from cocolog's own tables --
+library/flow/modes.pl's flow_mode/4 lines (`mode(atom_codes(+, -),
+det)`), its flow_test/2 rows (`test(var/1)`) and library/flow/tables.pl's
+portal rows, a loadable module's predicates with their argument names
+(`mode(tcp_read(+'Conn', +'MaxBytes', +'TimeoutMs', -'Codes'))`); the 27
+control constructs have no line in either table, and take SWI's manual's
+modes (defs.pl's defs_control/3: `mode(catch(:, +, :), nondet)`). 826
+predicates, 802 lines; 61 `$' helpers have no line in any table and are
+named in the extractor's report, and 22 portal rows have no arity the
+table generator found (bigint_abs/-1, ...): neither is in the corpus.
 
-**The measure** (since 1.212.0): `tools/logic/roundtrip.pl [-- FILE]
-[jobs=N] [table=OUT]` takes each clause through the way there is now --
-Cocolog into level 2 (cocolog_read/2), level 2 into English
-(logic_write/3), the English into the IR (typology_read/3), the English
-into level 2 and Cocolog (logic_read/3, cocolog_write/2) -- and counts a
-clause THE SAME where the Cocolog that comes back is one clause, a
-variant of the input (=@=: every name, number and variable in its place).
-A predicate is the same where every clause of it is.
+**The measure** (since 1.212.0; the way since 1.213.0):
+`tools/logic/roundtrip.pl [-- FILE] [jobs=N] [table=OUT]` reads each
+line's text as a term, makes it sentences of the IR (code_ir/2), writes
+each in English (typology_write/3), reads each sentence back into the IR
+(typology_read/3, its first reading) and makes those a term again
+(code_clause/2), and counts a line THE SAME where that term is a variant
+of the input (=@=: every name, number and variable in its place) and its
+text, written quoted, reads back as the same term. A predicate is the
+same where every line of it is. jobs=4 takes 7 minutes.
 
-At 1.212.0, the baseline: 9 of the 10 955 clauses come back the same, all of
+At 1.212.0, the baseline: 9 of the 10 955 clauses came back the same, all of
 tier 2 (facts of library(flow) whose names are English nouns:
 `flow_type_test(atom, b).' is said `Atom is B's flow type test.'), and no
-predicate. 10 942 stop at said: logic_write/3's general sentence
-(`Append holds for [], X and X.') is English the grammar does not read. 2
-come back as other clauses (a possessor read as a word of the name:
-`Compound is P's flow type test.') and 2 do not read as Cocolog
-(cocolog_read/2).
+predicate, through logic.pl's level 2. At 1.213.0, through code.pl: all
+11 757 lines and all 4 008 predicates.
 
 **What the frozen grammar carries** (probes at 1.212.0): a word the
 lexicon does not know reads only as a name, capitalized, and not as a
@@ -70,15 +82,24 @@ command of `append'), a lowercase word (`It holds for append and Beta.`)
 and `$skip_list' read nothing or another thing, and the general sentence
 of logic_write/3 (`Append holds for [], X and X.`) reads nothing.
 
-**The steps**: (1) an encoding of a clause into IR shapes the frozen
-grammar writes and reads back to the same IR -- a frame `It holds for P,
-A1, ... and An [if G1 and ...]` -- with a spelling of every name that
-goes back to it (a lowercase atom, a variable, `$', a quoted atom), and
-shapes for a list, a compound, a number, a string and the control
-constructs; (2) level 2 and the Cocolog writer to read that IR back to
-the same clause; (3) the measure after each step, the clauses that come
-back the same counted by tier; (4) the C builtins, once their input is
-decided.
+**The steps** (1) to (4) are done at 1.213.0: (1) an encoding of a
+clause into IR shapes the frozen grammar writes and reads back to the
+same IR (library(reasoning/code): the clause one sentence, a compound
+argument a sentence of its own, every name a spelling that goes back to
+it); (2) the reader of that IR back to the same clause (code_clause/2);
+(3) the measure; (4) the builtins' modes. What a clause becomes:
+
+    append([H|T], L, [H|R]) :- append(T, L, R).
+
+    It holds for Append, A, B and C if it holds for Append, D, B and E.
+    It holds for Term, A, Cons_, F and D.
+    It holds for Term, C, Cons_, F and E.
+
+code.pl's head has the names: an atom whose capitalized spelling would
+be a variable's, a marker's or start with a prefix (`p', `i',
+`atom_codes') is `Atom_' and escaped, a number `Num_', a string `Str_',
+a code list `Codes_', and the variables are A to Z without I (the
+pronoun), then A1.
 
 **Then a dataset and a network that writes Cocolog** (the owner, the same
 day: "After that we should have a dataset which sources are translated
@@ -1175,6 +1196,49 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.213.0: the round trip, every predicate of cocolog the same** (the
+owner, 2026-12-07: "all cocolog predicates should do a roundtrip
+cocologh->ir->english->ir->cocolog and input and output should be
+identical"; "Use modes for builtins, lexicon frozen, same term is
+enough").
+
+1. LIBRARY(REASONING/CODE), code.pl: a clause as sentences of the IR in
+   the one frame the frozen grammar writes and reads back to the same IR
+   -- `It holds for N1, ... and Nn.', its negation, a rule `... if it
+   holds for ...' -- each compound argument a variable of its own and a
+   sentence `It holds for Term, V, Name, Args.' after the clause's (a
+   list `List_', a partial list `Cons_'), a variable goal `Call_', and
+   every atom, number, string and code list a capitalized name that
+   spells it back (code_escape/2). A word the lexicon does not know reads
+   only as such a name, never first in a sentence, and two goals joined
+   by `and' read nothing: so each sentence is read alone. The variables
+   skip `I', which reads as the pronoun (`It holds for P and I.' reads
+   nothing).
+2. THE BUILTINS' MODES in the corpus (tools/logic/defs.pl, tier
+   `builtin'): library/flow/modes.pl's lines and tests, the loadable
+   modules' portal rows with their argument names, and SWI's manual's
+   modes for the 27 control constructs no table has: 826 predicates
+   written in C, 802 lines (61 `$' helpers have no line).
+3. TWO FAULTS OF 1.212.0's EXTRACTOR: an operator a source declared stood
+   for every source after it (tensor_expr.pl's `sqrt' wrote numpy's
+   `X is sqrt(T)' as `X is sqrt T'), and a variable the source did not
+   name came out `_G76731', a new name each run, as findall/3 copied it.
+   Each source's operators are now put back as they stood (`:=' is the
+   system's), in defs.pl and roundtrip.pl alike, and the corpus is the
+   same file on every run.
+4. THE MEASURE goes the code.pl way (tools/logic/roundtrip.pl): 11 757 of
+   11 757 lines the same, 4 008 of 4 008 predicates; jobs=4, 7 minutes.
+   test/code.pl holds the names, one clause's sentences to the letter,
+   each shape of clause and every 50th line of the corpus.
+
+English -> IR and IR -> English are not changed: nothing in typology.pl,
+the templates, the lexicon or logic.pl changed in this version, so the two
+English sets' measures stand as at 1.211.0 (not run again).
+
+Not done: a compound of no arguments (`f()') makes no IR (no line of the
+corpus has one); the 61 `$' helpers have no modes to give; the English is
+the frame's, `It holds for ...', not English a reader would write.
 
 **1.212.0: the reverse-engineering goal, its corpus and its measure**
 (the owner, 2026-12-07: "first all cocolog predicates should do a

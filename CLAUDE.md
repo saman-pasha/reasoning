@@ -25,15 +25,23 @@ red) and lesson 01 pin the shape of the answer, deliberately not the number.
 IR -> Cocolog and comes back the same** (the owner: "first all cocolog
 predicates should do a roundtrip cocologh->ir->english->ir->cocolog and
 input and output should be identical, input is definition of each
-predicate. But english->ir and ir->english shouldn't be changed"). So
-typology.pl's reader and writer, the templates and the lexicon stay as
-they are for it, and the work is in logic.pl and explain.pl: Cocolog ->
-level 2 -> IR, and IR -> level 2 -> Cocolog. STATUS.md's THE
-REVERSE-ENGINEERING GOAL has the corpus (`corpus/cocolog/defs.pl`, made by
-`tools/logic/defs.pl` from a cocolog checkout), the measure
-(`tools/logic/roundtrip.pl`, jobs=4 about 25 minutes) and the counts. A
-step reports the measure and loses no clause it had the same, and loses
-no line of the two English sets either: both sets' measures still run.
+predicate. But english->ir and ir->english shouldn't be changed"; then "Use modes for builtins,
+lexicon frozen, same term is enough"). So typology.pl's reader and
+writer, the templates and the lexicon stay as they are for it, and the
+work is in library(reasoning/code) (code.pl, since 1.213.0): a clause as
+sentences of the one frame the frozen grammar reads back (`It holds for
+N1, ... and Nn.', a rule `... if it holds for ...', a compound argument a
+sentence of its own), and back. A builtin's definition is its modes
+(tier `builtin' of the corpus). STATUS.md's THE REVERSE-ENGINEERING GOAL
+has the corpus (`corpus/cocolog/defs.pl`, made by `tools/logic/defs.pl`
+from a cocolog checkout), the measure (`tools/logic/roundtrip.pl`, jobs=4
+7 minutes) and the counts: 11 757 of 11 757 lines the same at 1.213.0.
+test/code.pl holds it. A change to code.pl or defs.pl runs the measure
+and loses no line; regenerate the corpus from a newer cocolog and run it
+again. What bites: a name of one capital is a variable's, so `p' is
+`Atom_p'; the variable `I' reads as the pronoun, so the names skip it; a
+source's operators stand for that source alone, and what stood before
+(`:=' is the system's) is put back after it.
 After the round trip (the owner, the same day): a dataset of each
 predicate's English and its Cocolog, and a generative network that reads
 English and writes Cocolog, trained on it (library(reasoning/neural)'s
