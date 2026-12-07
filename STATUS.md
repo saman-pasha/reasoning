@@ -26,6 +26,12 @@ measures the second as the first is measured, each sentence given
 4 000 000 inferences at each level; test/typology.pl's english_topics
 holds its first 2 000 to a floor.
 
+**At 1.211.0 every line of both sets has an IR**, counted line by line
+with the store's answers (`lexicon/prose-live.pl`): the first set's 8 000
+(since 1.207.0) and the second's 16 000. What stays open is the IR into
+Cocolog: 7 906 lines of the first set and 15 813 of the second have their
+Cocolog, 94 and 187 lines not.
+
 | version | into the IR | of 16 000 | IR, then English (the same) | IR, then Cocolog |
 |---|---|---|---|---|
 | 1.171.0 | 13 911 | 86.9 % | 13 857 (11 334) | 13 656 (85.4 %) |
@@ -61,6 +67,7 @@ holds its first 2 000 to a floor.
 | 1.208.0 | 14 260 | 89.1 % | 14 208 (11 579) | 14 141 (88.4 %) |
 | 1.209.0 | 14 268 | 89.2 % | 14 216 (11 586) | 14 149 (88.4 %) |
 | 1.210.0 | 14 272 | 89.2 % | 14 220 (11 589) | 14 153 (88.5 %) |
+| 1.211.0 | 14 286 | 89.3 % | 14 232 (11 596) | 14 165 (88.5 %) |
 
 At 1.171.0, the first measure of the second set: 13 911 of the 16 000
 read into the IR (86.9 %, where the first set reads 89.9 %), and 13 656
@@ -437,16 +444,16 @@ sentences that are no and([...])). Four steps:
    carrot`), comparatives with a clause (`more than he could deliver`),
    and fragments (`Take for granted.`, `As the wedding day drew near.`).
 
-| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session | 1.201.0, 3 answered in the session | 1.202.0, 2 answered in the session | 1.203.0 | 1.204.0, 9 answered in the session | 1.205.0, 3 answered in the session | 1.206.0, 18 answered in the session (2 886 lines) | 1.207.0, 5 answered in the session (2 887 lines) | 1.208.0, 640 answered in the session (2 891 lines) | 1.209.0, 26 answered in the session (2 891 lines) | 1.210.0, 3 answered in the session (2 891 lines) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) | 2 119 (73.5 %) | 2 127 (73.8 %) | 2 145 (74.4 %) | 2 157 (74.8 %) | 2 178 (75.5 %) | 2 202 (76.3 %) | 2 208 (76.5 %) | 2 848 (98.5 %) | 2 879 (99.6 %) | 2 885 (99.8 %) |
-| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 | 776 | 777 | 777 | 777 | 777 | 777 | 777 | 777 | 777 | 777 |
-| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 | 772 | 773 | 773 | 782 | 785 | 801 | 806 | 1 418 | 1 443 | 1 446 |
-| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 279 | 280 | 280 |
-| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) | 318 (and 1 saved) | 324 (and 1 saved) | 342 (and 1 saved) | 345 (and 1 saved) | 363 (and 1 saved) | 371 (and 1 saved) | 372 (and 1 saved) | 373 (and 1 saved) | 378 (and 1 saved) | 381 (and 1 saved) |
-| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 | 2 006 | 2 009 | 2 579 | 2 603 | 2 609 |
-| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 | 2 006 | 2 009 | 2 579 | 2 603 | 2 609 |
-| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 | 764 | 756 | 738 | 726 | 705 | 684 | 679 | 43 | 12 | 6 |
+| of the 2 883 | 1.180.0 | 1.181.0 | 1.183.0, by the path | 1.184.0, by the path | 1.185.0, by the path | 1.186.0, the saved IR first | 1.187.0, the numbers and nouns checked | 1.188.0, every model IR checked | 1.189.0, the not-done list | 1.190.0, the meaning checked | 1.191.0, 156 answered in the session | 1.192.0, recounted | 1.193.0, recounted | 1.194.0, 55 answered in the session | 1.195.0, 8 answered in the session | 1.196.0, 18 answered in the session | 1.197.0, 2 answered in the session | 1.198.0, 2 answered in the session | 1.199.0, 2 answered in the session | 1.200.0, 7 answered in the session | 1.201.0, 3 answered in the session | 1.202.0, 2 answered in the session | 1.203.0 | 1.204.0, 9 answered in the session | 1.205.0, 3 answered in the session | 1.206.0, 18 answered in the session (2 886 lines) | 1.207.0, 5 answered in the session (2 887 lines) | 1.208.0, 640 answered in the session (2 891 lines) | 1.209.0, 26 answered in the session (2 891 lines) | 1.210.0, 3 answered in the session (2 891 lines) | 1.211.0, 2 answered in the session (2 891 lines) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| an IR | 1 684 | 2 587 (89.7 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 596 (90.0 %) | 2 839 (98.5 %) | 2 833 (98.3 %) | 2 829 (98.1 %) | 2 830 (98.2 %) | 1 787 (62.0 %) | 1 943 (67.4 %) | 1 954 (67.8 %) | 1 959 (68.0 %) | 2 020 (70.1 %) | 2 042 (70.8 %) | 2 080 (72.1 %) | 2 094 (72.6 %) | 2 100 (72.8 %) | 2 101 (72.9 %) | 2 112 (73.3 %) | 2 119 (73.5 %) | 2 127 (73.8 %) | 2 145 (74.4 %) | 2 157 (74.8 %) | 2 178 (75.5 %) | 2 202 (76.3 %) | 2 208 (76.5 %) | 2 848 (98.5 %) | 2 879 (99.6 %) | 2 885 (99.8 %) | 2 891 (100 %) |
+| from the grammar's reading of the rewrite | 862 | 1 298 | 1 289 | 1 289 | 1 289 | 1 405 | 1 393 | 1 373 | 1 373 | 696 | 731 | 731 | 731 | 748 | 751 | 769 | 771 | 773 | 775 | 776 | 776 | 777 | 777 | 777 | 777 | 777 | 777 | 777 | 777 | 777 | 777 |
+| from the model's IR | 328 | 767 | 799 | 799 | 799 | 923 | 927 | 942 | 942 | 631 | 738 | 738 | 738 | 758 | 763 | 763 | 763 | 763 | 763 | 769 | 772 | 773 | 773 | 782 | 785 | 801 | 806 | 1 418 | 1 443 | 1 446 | 1 448 |
+| from the grammar with the model's rows | 273 | 294 | 285 | 285 | 285 | 286 | 286 | 286 | 286 | 223 | 234 | 234 | 234 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 252 | 279 | 280 | 280 | 280 |
+| from the grammar alone | 221 | 228 | 223 | 223 | 223 | 223 (and 2 saved, their source not kept) | 225 (and 2 saved) | 226 (and 2 saved) | 227 (and 2 saved) | 236 (and 1 saved) | 239 (and 1 saved) | 250 (and 1 saved) | 255 (and 1 saved) | 261 (and 1 saved) | 275 (and 1 saved) | 295 (and 1 saved) | 307 (and 1 saved) | 311 (and 1 saved) | 310 (and 1 saved) | 314 (and 1 saved) | 318 (and 1 saved) | 324 (and 1 saved) | 342 (and 1 saved) | 345 (and 1 saved) | 363 (and 1 saved) | 371 (and 1 saved) | 372 (and 1 saved) | 373 (and 1 saved) | 378 (and 1 saved) | 381 (and 1 saved) | 385 (and 1 saved) |
+| a Cocolog | 2 345 | 2 678 | 2 295, each level 2's from the IR | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 | 2 006 | 2 009 | 2 579 | 2 603 | 2 609 | 2 613 |
+| both | 1 649 | 2 529 | 2 295 | 2 315 | 2 336 | 2 568 | 2 560 | 2 554 | 2 581 | 1 632 | 1 774 | 1 786 | 1 789 | 1 847 | 1 867 | 1 902 | 1 916 | 1 921 | 1 923 | 1 934 | 1 942 | 1 949 | 1 967 | 1 979 | 1 993 | 2 006 | 2 009 | 2 579 | 2 603 | 2 609 | 2 613 |
+| no IR | 1 199 | 296 (223 asked and refused, 73 not asked) | 287: 239 asked with the tools and none, 48 whose saved IR does not read back in 60 million inferences | 287 | 287 | 44 | 50 | 54 | 53 | 1 096 | 940 | 929 | 924 | 863 | 841 | 803 | 789 | 783 | 782 | 771 | 764 | 756 | 738 | 726 | 705 | 684 | 679 | 43 | 12 | 6 | 0 |
 
 The columns of 1.180.0 and 1.181.0 count the IR an answer saved and a
 Cocolog of any source, the model's too; the column of 1.183.0 counts what
@@ -1083,6 +1090,94 @@ one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
 
+**1.211.0: the last lines of the second set: 16 000 of 16 000 into the IR**
+(the owner, 2026-12-06: "Continue till all 16000 have IR, don't give
+up").
+
+1. `MORE' AND `LESS' ALONE ARE QUANTIFIER PRONOUNS before the clause's
+   end, a comma or a form of `be' (`The architect has a theory that more
+   is less.' that(copula(present, pos, qp(more, thing), qp(less,
+   thing))), `He asked for more.'), and A QUANTIFIER PRONOUN IS A
+   COPULA'S PREDICATE where the clause ends after it (`It is nothing.',
+   `Winning is not everything.'; `nothing but a house of cards' keeps its
+   grading run). `More beautiful.' and `It made her feel more
+   comfortable.' read as before.
+2. `GET' AND `STRIKE' TAKE AN OBJECT AND AN ADJECTIVE (`Get it done.',
+   `The lightning struck him dead.', `They struck it rich.').
+3. A WORD IN -ING IS THE VERB WHOSE OWN FORM IT IS: `hoping' is hope's
+   alone, where hop's (`hopping') read `Hoping to win.' as hop with an
+   adposition phrase `to win'; the other bases only where no base's own
+   form is the word (`beginning').
+4. `EVER' BEFORE A VERB (`He ever hopes.', `Ever hoping to strike it
+   rich.'): an adposition's word of several (`ever since') is an adverb
+   there where the rest of the adposition does not follow.
+5. A NOUN'S WORD RIGHT BEFORE `THAN' MAY BE A COMPARATIVE (`steeper', a
+   vessel in WordNet: `The road is steeper than the path.'), and `RIGHT
+   SMART' IS A GRADING RUN (the template's grade_adverb list, beside
+   `far from'), read at every chance, before a comparative's word right
+   before `than' too (ty_grade_cmp/2): as WordNet's phrase adverb it was
+   read only by the eighteenth chance, after every other reading had
+   failed, and `The other side of the hill is right smart steeper than
+   the side we are on.' cost 9 691 027 inferences, past the measure's
+   limit of 4 000 000; it costs 225 152 now.
+6. A GAP IN A COPULA'S ADPOSITION PHRASE (`than the side we are on',
+   `The room that the box is in is dark.'), only where a form of `be' and
+   the adposition stand at the clause's end. The text is looked at once
+   a read, and the clause of ty_gap_place/7 that asks the gap is asserted
+   only while a text with a relative clause's or a comparison's word and
+   such an end is read (ty_cgap_switch/1): a test of a flag at each
+   relative clause tried cost a long line 1 300 inferences, and three
+   lines of the second set went past the measure's limit.
+7. `BEFORE' AT A CLAUSE'S END IS AN ADVERB (`I had seen it before.', `He
+   went before.'); before a noun phrase it stays the adposition. A
+   participle after a noun takes no object where its verb is a phrasal
+   verb (`With the army marching on before.').
+8. `ANYWAY YOU CAN' AND `ANY WAY YOU CAN' ARE PHRASE ADVERBS (`Get it
+   done anyway you can.'), and `whatever' alone is a quantifier pronoun
+   (`You want whatever.').
+9. TWO ANSWERS of the session, with words the grammar writes now:
+   `Whatever my fortune may be.' copula(modal(may), pos, of(pron(1, sg,
+   _), np(fortune, sg, def, [])), qp(whatever, thing)), written `My
+   fortune may be whatever.' (the free relative, a gap as a copula's
+   predicate, is not read), and `With the cross of Jesus marching on
+   before.' text([phrase(pp(with, of(name('Jesus'), np(cross, sg, def,
+   [])))), clause(march_on, prog(present), pos, of(name('Jesus'),
+   np(cross, sg, def, [])), none, [adv(before)])]) (no relative clause
+   on a possessed head is read or written).
+
+Counts. The grammar alone: the first set 7 331 into the IR and 7 261 into
+Cocolog (1.210.0: 7 329 and 7 259), the second 14 286 and 14 165
+(1.210.0: 14 272 and 14 153). The answers recounted: 2 891 answers, every
+one with an IR and 2 613 with the Cocolog level 2 makes of that IR.
+Against 1.210.0 the measure loses no line of either set: the first reads
+two lines more (`As I said before.', `Hard dry rolls left over from the
+day before.') and two otherwise (`It was stuff I had heard before.'
+`before' an adverb now and the gap the object; `The most normal person
+I've ever met.' `ever' out of its relative clause, a wrong reading before
+and after), the second 14 lines more and a Cocolog more (`Get someone
+mad.').
+
+With the answers, counted line by line: the first set 8 000 of 8 000 into
+the IR and 7 906 into Cocolog, **the second set 16 000 of 16 000 into the
+IR and 15 813 into Cocolog** (1.210.0: 15 994 and 15 809).
+
+The six lines that had no IR at 1.210.0: four the grammar reads now (`The
+architect has a theory that more is less.', `Ever hoping to strike it
+rich.', `Get it done anyway you can.', `The other side of the hill is
+right smart steeper than the side we are on.'), two answered in the
+session (item 9). What stays open of the goal is the IR into Cocolog: 94
+lines of the first set and 187 of the second have an IR and no Cocolog.
+
+Not done: `Hard dry rolls left over from the day before.' reads as a
+clause in the past (rolls left something over), `before' its adverb,
+where the participle and `the day before' are a noun phrase's; the writer
+writes no adverb before a gerund that has an infinitive (`Ever hoping to
+strike it rich.' reads and is not written back), nor a relative clause of
+no marker after `than' (written with `that', which does not read back);
+no relative clause on a possessed head (`the cross of Jesus marching');
+no free relative (`whatever my fortune may be'); level 2 makes no Cocolog
+of a quantifier pronoun as a copula's predicate (`more is less', `It is
+nothing.').
 **1.210.0: minus and plus, the old second person, a typo of WordNet, an
 interjection alone, `fair play' and `turn about': the second set 15 994 of
 16 000 into the IR** (the owner, 2026-12-06: "Continue till all 16000 have
@@ -3548,6 +3643,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.208.0 | 7 329 | 7 306 (6 255) | 7 259 (90.7 %) |
 | 1.209.0 | 7 329 | 7 306 (6 255) | 7 259 (90.7 %) |
 | 1.210.0 | 7 329 | 7 306 (6 255) | 7 259 (90.7 %) |
+| 1.211.0 | 7 331 | 7 308 (6 257) | 7 261 (90.8 %) |
 
 | version | translated | of 8 000 | the first reasons of the others read into level 1 |
 |---|---|---|---|
@@ -3681,6 +3777,7 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.208.0 | 7 259 | 90.7 % | no change of the grammar; 640 lines of the second set answered in the session by seven helpers, 4 stored refusals withdrawn: the second set 15 957 of 16 000 into the IR |
 | 1.209.0 | 7 259 | 90.7 % | a question in the progressive, each other after we, unto, along with, face down, before then, bloody, firm up; 26 lines of the second set answered in the session by two helpers: the second set 15 988 of 16 000 into the IR |
 | 1.210.0 | 7 259 | 90.7 % | minus and plus, thou, thee and shalt, wasset, an interjection alone, fair play and turn about; 3 lines of the second set answered in the session: the second set 15 994 of 16 000 into the IR |
+| 1.211.0 | 7 261 | 90.8 % | more and less as pronouns, a quantifier pronoun as a predicate, get and strike with an object and an adjective, hoping, ever before a verb, a comparative before than, right smart a grading run, a gap in a copula's adposition phrase, before at a clause's end, anyway you can; 2 lines of the second set answered in the session: the second set 16 000 of 16 000 into the IR |
 
 ## What "parked" means
 

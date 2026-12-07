@@ -1272,7 +1272,7 @@ ty_values(definiteness, [def, indef, which, every, each, all, some, no, any, thi
 %% `those' since 1.146.0, before a relative clause alone (`those who'), and
 %% since 1.179.0 `these' and `those' alone, things and plural (`These are
 %% good.').
-ty_values(quantifier, [some, every, no, any, this, that, those, much, these, each]).
+ty_values(quantifier, [some, every, no, any, this, that, those, much, these, each, more, less, whatever]).
 ty_values(quantifier_kind, [thing, person]).
 %% A subordinate clause's kind (since 1.65.0).
 ty_values(subordinator, [if, when, because, as, though, since, until, while, unless, before, after, so_that, so, as_if, as_soon_as, as_long_as, now_that, till, where]).
@@ -2437,6 +2437,7 @@ typology_read(L, Text, IR, Topics) :-
     ( atom(L) -> true ; must_be(atom, L) ),
     ( is_list(Topics) -> true ; must_be(list, Topics) ),
     b_setval('$ty_strand', off),
+    ty_cgap_text(L, Text),
     (   reason_live_ir(L, _, _), ty_live_key(Text, S), reason_live_ir(L, S, IR0)
     ->  IR = IR0
     ;   reason_live_refused(L, _, _, _)
@@ -4005,10 +4006,20 @@ ty_redup_way(and, A, L, Written, Lowered, Written1, Lowered1, Js) :-
 ty_grade_join(L, Lo, Wr, Lo1, Wr1, M, J) :-
     append(F, [X, Y, A0|R], Lo), '$ty_gradew'(L, Y, X, M), atom(A0),
     ( atom_concat(A, ',', A0) -> true ; A = A0 ),
-    ty_word_class(L, adjective, A), ty_grade_adj(L, Y, A), !,
+    ( ty_word_class(L, adjective, A) -> true ; A == A0, R = [than|_], ty_grade_cmp(L, A) ),
+    ty_grade_adj(L, Y, A), !,
     length(F, N), length(FW, N), append(FW, [VX, VY|RW], Wr),
     atomic_list_concat([X, Y], ' ', J), atomic_list_concat([VX, VY], ' ', JW),
     append(F, [J, A0|R], Lo1), append(FW, [JW|RW], Wr1).
+
+%% A comparative's word of one word right before `than' that a noun's row
+%% has too (since 1.211.0: `right smart steeper than', WordNet's noun
+%% `steeper' a vessel), as ty_cmp_word/4 reads it there.
+ty_grade_cmp(L, W) :-
+    ty_comparative(L, _, Short, Endings),
+    member(BE-WE, Endings), ty_cmp_base(BE, WE, W, B),
+    once(ty_adjective(L, _, _, _, B)),
+    ty_cmp_short(Short, B), ty_cmp_form(Endings, B, W1), W1 == W, !.
 
 %% The adjective a grading run grades: after a run whose last word is no
 %% adposition's, any (`anything but kind'); else a word no noun's row has,
@@ -4312,9 +4323,16 @@ ty_ingrel_bad(T) :-
 %% was the fence that mends), and its head no bare mass noun (`He had
 %% trouble expressing the affection he felt.').
 ty_ing_rel(C, Ws) :-
-    Ws == [], nonvar(C), C = clause(_, T, _, S, O, _), T == gerund,
+    Ws == [], nonvar(C), C = clause(V, T, _, S, O, _), T == gerund,
     nonvar(S), S = gap(_, _, r(s, _)),
-    O \== none.
+    ty_ing_rel_object(V, O).
+
+%% An object, or none after a phrasal verb (since 1.211.0: `With the cross
+%% of Jesus marching on before.').
+ty_ing_rel_object(V, O) :-
+    (   O \== none -> true
+    ;   atom(V), sub_atom(V, _, 1, _, '_')
+    ).
 
 %% THE ADJECTIVE-ADVERB'S CHANCE (since 1.150.0), the sixteenth: where the
 %% words read nothing else, the last word, an adjective's word that no
@@ -5216,7 +5234,62 @@ ty_ir_senses(IR, Ms) :-
     msort(Ms0, Ms).
 
 typology_write(L, IR, Text) :-
+    ty_cgap_switch(maybe),
+    b_setval('$ty_qpend', yes),
     typology_write(L, IR, Text, []).
+
+%% A GAP IN A COPULA'S ADPOSITION PHRASE is asked (ty_cgap_ahead/2) only
+%% in a text that has a relative clause's or a comparison's word (`than',
+%% `that', `which', `whom', `who') and a form of `be' right before an
+%% adposition's word at the end of a clause (since 1.211.0): the text is
+%% looked at once a read, and the clause of ty_gap_place/7 that asks it is
+%% there only while such a text is read (ty_cgap_switch/1). Asked of every
+%% text with `be' and an adposition, it read `the winter was over' as a
+%% relative clause after `At long last' and cost that line 6 000 000
+%% inferences where it cost 3 900 000, and two other lines of the second
+%% set went past the measure's limit. A write and its read back ask it
+%% always.
+%% And A QUANTIFIER PRONOUN AS A COPULA'S PREDICATE ('$ty_qpend', since
+%% 1.211.0) only where one's word is the text's last (`More is less.',
+%% `It is nothing.'): asked in every text with a quantifier pronoun's
+%% first word, `that' among them, it cost a line 18 000 inferences.
+ty_cgap_text(L, Text) :-
+    (   ( atom(Text) ; string(Text) ),
+        ( sub_atom(Text, _, _, _, ' is ') -> true ; sub_atom(Text, _, _, _, ' are ') -> true
+        ; sub_atom(Text, _, _, _, ' was ') -> true ; sub_atom(Text, _, _, _, ' were ') -> true
+        ; sub_atom(Text, _, _, _, ' be') -> true ; sub_atom(Text, _, _, _, ' am ') -> true
+        ; ty_cgap_qp_last(L, Text) ),
+        split_string(Text, " ", " .?!", Ps0),
+        maplist([PS, PA]>>atom_string(PA, PS), Ps0, Ps)
+    ->  (   last(Ps, Lw0), downcase_atom(Lw0, Lw), '$ty_qp_first'(L, Lw, _, _, Lr), ( Lr == [] ; Lr == '$qp_tail' )
+        ->  b_setval('$ty_qpend', yes)
+        ;   b_setval('$ty_qpend', no)
+        ),
+        ty_cgap_words(L, Ps)
+    ;   b_setval('$ty_qpend', no),
+        ty_cgap_switch(no)
+    ).
+
+%% Whether the text's last word may be a quantifier pronoun's: the word
+%% after the last space, the end mark off.
+ty_cgap_qp_last(L, Text) :-
+    (   sub_atom(Text, B, 1, _, ' '), \+ ( sub_atom(Text, B2, 1, _, ' '), B2 > B )
+    ->  B1 is B + 1, sub_atom(Text, B1, _, 0, W0)
+    ;   W0 = Text
+    ),
+    split_string(W0, "", " .?!", [W1]), atom_string(W2, W1), downcase_atom(W2, W),
+    '$ty_qp_first'(L, W, _, _, R), ( R == [] ; R == '$qp_tail' ), !.
+
+ty_cgap_words(L, Ps) :-
+    (   once(( member(M, [than, that, which, whom, who]), memberchk(M, Ps) )),
+        append(_, [B, P0|Rest], Ps), memberchk(B, [is, are, was, were, am, be, been]),
+        ( sub_atom(P0, _, 1, 0, ',') -> sub_atom(P0, 0, _, 1, P), Rest1 = [] ; P = P0, Rest1 = Rest ),
+        ( Rest1 == [] -> true ; Rest1 = [X|_], memberchk(X, [than, and, but, or, is, are, was, were]) ),
+        ty_word_class(L, adposition, P)
+    ->  F = maybe
+    ;   F = no
+    ),
+    ty_cgap_switch(F).
 
 %% The first way to write the IR whose words, read in their context, give
 %% the IR back.
@@ -7930,15 +8003,18 @@ ty_prog_ahead(L, S0, S0) :-
 %% plural form): `wallow' wallowing, `make' making, `die' dying, `run'
 %% running (one vowel before one last consonant, the word of one syllable);
 %% reading, the bases the word's spelling may come from, first one whose
-%% own form in -ing it is (`staring' is stare's before star's, which is
-%% `starring'), then the others (`beginning', whose doubling the rule does
-%% not make).
+%% own form in -ing it is (`staring' is stare's, never star's, which is
+%% `starring'), and only where none is, the others (`beginning', whose
+%% doubling the rule does not make). Since 1.211.0 never both: `hoping' is
+%% hope's alone, where hop's (`hopping') read `Hoping to win.' as hop with
+%% an adposition phrase.
 ty_ing_word(L, V, W) :-
     (   atom(W)
     ->  atom_concat(B0, ing, W),
         findall(B, ( ty_ing_base(B0, B), once(ty_verb_row(L, _, present, pl, pos, [B])) ), Bs),
-        (   member(B, Bs), ty_ing_of(B, W)
-        ;   member(B, Bs), \+ ty_ing_of(B, W)
+        (   member(B1, Bs), ty_ing_of(B1, W)
+        ->  member(B, Bs), ty_ing_of(B, W)
+        ;   member(B, Bs)
         ),
         ty_verb_row(L, V, present, pl, pos, [B])
     ;   ty_verb_row(L, V, present, pl, pos, [B]),
@@ -9127,6 +9203,7 @@ ty_object(L, V, O, How) -->
     ;   { O = oc(NP, Pred), How = ocomp },
         ty_ocomp_no_perfect(L, V),
         ty_role(L, o, NP),
+        { \+ ty_ocomp_grade_np(L, NP) },
         ty_ocomp_word_here(L, V),
         ty_ocomp_pred(L, NP, Pred),
         { \+ ty_time_pred(Pred, L), ty_ocomp_fits(L, V, Pred) }
@@ -9191,6 +9268,16 @@ ty_ocomp_word_here(L, V) -->
       ;   sub_atom(W, _, 2, 0, en)
       )
     }.
+
+%% An object of the indefinite article and one word that are together a
+%% phrase adverb of the template's (`a little', `a bit', `a lot') is no
+%% object of a complement: it grades the adjective after it (since
+%% 1.211.0: once `get' took an object and an adjective, `He was getting a
+%% little uppity.' read `a little' as the object).
+ty_ocomp_grade_np(L, np(W, sg, indef, [])) :-
+    atom(W), ty_article(L, indef, _, sg, A), atom(A),
+    atomic_list_concat([A, W], '_', M),
+    ty_adjective_list(L, phrase_adverb, B), atom(B), ty_lex_base_read(B), '$ty_lexw'(B, M), !.
 
 %% A VERB WHOSE COMPLEMENT IS AN ADJECTIVE ALONE (since 1.200.0), of the
 %% template's ty_verb_list(L, complement_adjective, Verbs): its complement
@@ -9864,6 +9951,7 @@ ty_comp_np(L, NP) --> ty_np_phrase(L, NP, _).
 
 ty_tokens([]) --> [].
 ty_tokens([W|Ws]) --> [W], ty_tokens(Ws).
+ty_tokens('$qp_tail', S, S) :- ty_qp_tail_ok(S).
 
 %% Whether a complement's adposition moves with a question word to the
 %% front (`¿En qué piensa el niño?') or stays (`What does the boy think
@@ -9978,6 +10066,14 @@ ty_adjunct_item(L, pp(as, adj(As)), S0, S) :-
 %% for both whose head took any item was tried at every adjunct written.
 ty_adjunct_item(L, time(NP)) --> { '$ty_time_made'(L), nb_current('$ty_time', on) }, ty_time_item(L, NP).
 ty_adjunct_item(L, W) --> { nonvar(W), W = wh(M), ty_wh_adjunct(M) }, ty_wh_words(L, M).
+%% AN ADVERB OF THE CLAUSE'S END (since 1.211.0): a word of the template's
+%% ty_adjective_list(L, end_adverb, Words) row, an adposition's word too,
+%% is an adverb where nothing comes after it but the end or a comma
+%% (English `before': `With the cross of Jesus marching on before.'
+%% adv(before)); before a noun phrase it stays the adposition.
+ty_adjunct_item(L, adv(M)) -->
+    [M], { atom(M), '$ty_end_adv'(M, L) },
+    ty_here(S), { var(S) -> true ; S == [] -> true ; S = [','|_] }.
 ty_adjunct_item(L, adv(M)) --> [W], { ty_adverb(L, M, W), ( '$ty_padv'(W, L) -> ty_padv_adverb_ok(L, W) ; true ), \+ ty_grade_only(L, W) }, ty_here(S), { \+ ty_link_adjective(L, W, S), \+ ty_have_participle(L, W, S) }, ty_meant(L, adverb(M), [W]),
     { var(S) -> ty_vins_mark(L, M, W), ( ( ty_cmp_adverb(L, M) ; ty_cmp_own(L, M) ) -> b_setval('$ty_than_ok', yes) ; true )
     ; S = [TW|_], atom(TW), ty_adposition(L, than, [TW]), ty_cmp_adverb(L, M) -> b_setval('$ty_than_ok', yes)
@@ -11010,6 +11106,20 @@ ty_qp_words(L, qp(Q, K), F) -->
     ),
     { ty_qp_features(Q, K, F) }.
 
+%% `more' and `less' alone are pronouns only before the clause's end, a
+%% comma or a form of `be' (since 1.211.0: `More is less.', `He asked for
+%% more.'), so `More beautiful.' and `It made her feel more comfortable.'
+%% keep their grading.
+%% The reading's index keeps the mark '$qp_tail' for the rest of their
+%% words ('$ty_qp_first'/5), which ty_tokens//1 reads as this test: any
+%% other pronoun asks nothing, where a test of the two at every pronoun
+%% read cost a line of the second set 11 700 inferences.
+ty_qp_tail_ok(S) :-
+    (   var(S) -> true
+    ;   S == [] -> true
+    ;   S = [T|_], memberchk(T, [',', is, was, are, were, be, been])
+    ).
+
 ty_qp_features(Q, K, [D, N, A, _]) :-
     ty_qp_number(Q, N),
     ty_def_feature(Q, D),
@@ -11813,6 +11923,7 @@ ty_np_kind(that(_)).
 ty_np_kind(more_than(_)).
 ty_np_kind(less_than(_)).
 ty_np_kind(name(_)).
+ty_np_kind(qp(_, _)).
 
 %% The kind a copula's words are read for: a predicate's, and reading, such
 %% last, only in a language with a ty_predeterminer(L, such, Words) row (a
@@ -11837,6 +11948,9 @@ ty_copula_kind(L, Pred, np) :- var(Pred), '$ty_noun_pp'(L), nb_current('$ty_adp'
 %% A name (since 1.166.0), reading, only in a text with a name's token
 %% ('$ty_name', ty_name_flag/2).
 ty_copula_kind(_, Pred, np) :- var(Pred), nb_current('$ty_name', f(yes)), Pred = name(_).
+%% A quantifier pronoun (since 1.211.0), reading, only in a text with a
+%% quantifier pronoun's first word ('$ty_qp', ty_qp_flag/2).
+ty_copula_kind(_, Pred, np) :- var(Pred), nb_current('$ty_qpend', yes), Pred = qp(_, _).
 %% A clause (since 1.163.0), reading, only in a language whose template
 %% lists the adjectives or the nouns of a clause ('$ty_clm1'/2) and a text
 %% with the clause mark's first word ('$ty_words'): in the chance of a
@@ -12139,6 +12253,15 @@ ty_predicate_in(L, part(Q, NP), []) -->
 ty_predicate_in(L, rel(qp(Q, K), copula(present, pos, gap, adj(As))), []) -->
     ty_qp_here, ty_qp_words(L, qp(Q, K), _), { Q \== those },
     ty_predicate_in(L, adj(As), _).
+%% A QUANTIFIER PRONOUN AS A COPULA'S PREDICATE (since 1.211.0): `It is
+%% nothing.', `More is less.' copula(present, pos, qp(more, thing),
+%% qp(less, thing)).
+ty_predicate_in(L, qp(Q, K), []) -->
+    ty_qp_here, ty_qp_words(L, qp(Q, K), _), { Q \== those }, ty_qp_end.
+
+%% The quantifier pronoun as a predicate ends its clause (`His proposal was
+%% nothing but a house of cards.' keeps `nothing but' a grading run).
+ty_qp_end(S, S) :- ( var(S) -> true ; S == [] -> true ; S = [','|_] ).
 ty_predicate_in(L, P, []) --> { ty_poss_slot(P) }, ty_poss(L, P, _).
 ty_predicate_in(L, time(meas(M, NP)), []) --> ty_meas_item(L, M, NP).
 ty_predicate_in(L, pp(Prep, NP), []) --> ty_here(S0), { ty_of_first(L, Prep, S0) }, ty_pp(L, Prep, NP), { \+ ty_to_verb_np(L, Prep, NP) }.
@@ -12414,11 +12537,22 @@ ty_vadv_split(L, [W1, W2, A|R], 2, M, [W1, W2|R]) :-
     atom(W1), '$ty_tfirst'(W1, L), ty_vadv_word(L, A, R, M).
 
 ty_vadv_word(L, A, R, M) :-
-    atom(A), ty_adverb(L, M, A), \+ ty_word_class(L, adposition, A), \+ '$ty_padv'(A, L),
+    atom(A), ty_adverb(L, M, A), \+ ty_vadv_adposition(L, A, R), \+ '$ty_padv'(A, L),
     (   '$ty_vfirst'(A, L, _)
     ->  R = [Nx|_], atom(Nx),
         ( '$ty_vfirst'(Nx, L, _) -> true ; '$ty_pword'(Nx, L) -> true ; ty_participle(L, _, Nx) -> true )
     ;   true
+    ).
+
+%% An adposition's word, as the verb group's adverb: one of one word, or
+%% the first of several whose others follow (since 1.211.0: `ever', the
+%% first word of `ever since', is an adverb before a verb, `Ever hoping to
+%% strike it rich.', `He ever hopes.').
+ty_vadv_adposition(L, A, R) :-
+    ty_word_class(L, adposition, A),
+    (   ty_adposition(L, _, [A]) -> true
+    ;   ty_adposition(L, _, [A|More]), More \== [], append(More, _, R) -> true
+    ;   \+ ( ty_adposition(L, _, [A|_]) )
     ).
 
 %% A phrasal verb's object as its row says (none, or one to come, as
@@ -12810,6 +12944,7 @@ ty_verb_row(L, V, T, N, P, Words) :-
 %% texts a text's search asks for, an ending's last letters and a space or
 %% an irregular one's word between two.
 :- dynamic('$ty_cmp_made'/1).
+:- dynamic('$ty_end_adv'/2).
 :- dynamic('$ty_cmp_end'/2).
 :- dynamic('$ty_cmp_irr'/2).
 :- dynamic('$ty_cmp_key'/2).
@@ -14078,6 +14213,7 @@ ty_all_ahead(Ws, S0) :- forall(member(W, Ws), memberchk(W, S0)).
 %% A gap in an adposition phrase needs a pp row: a language with none has
 %% no such relative clause. Reading, an adjunct's gap is the clause's only
 %% adjunct.
+:- dynamic(ty_gap_place/7).
 ty_gap_place(_, _, NP, F, r(s, gap), clause(V, T, P, gap, O, Js),
              clause(V, T, P, gap(NP, F, r(s, gap)), O, Js)).
 %% A GAP IN AN INFINITIVE OBJECT (since 1.164.0): the object of the verb's
@@ -14099,6 +14235,39 @@ ty_gap_place(_, _, NP, F, r(s, gap), copula(T, P, gap, Pred), copula(T, P, gap(N
 ty_gap_place(L, _, NP, F, R, C0, C) :-
     (   var(C0) -> \+ nb_current('$ty_whose', f(no)) ; true ),
     ty_poss_gap_place(L, NP, F, R, C0, C).
+%% A GAP IN A COPULA'S ADPOSITION PHRASE (since 1.211.0: `the side we are
+%% on' rel(np(side, sg, def, []), copula(present, pos, pron(1, pl, _),
+%% pp(on, gap)))): the adposition stays, right after a form of `be', and
+%% only the clause's end, a comma, `than', a conjunction or a verb of `be'
+%% comes after it (ty_cgap_ahead/2). Read wherever a relative clause was
+%% read, it took the first reading of `The difficulties in which the
+%% question is involved.' and cost eight lines of the first set their
+%% reading.
+%% The clause is asserted while the flag is on (ty_cgap_switch/1): a test
+%% of the flag in a clause of its own cost every relative clause read an
+%% inference, 1 300 of a line of the second set at the measure's limit.
+ty_cgap_place(L, Ahead, Prep, R) :-
+    ty_cgap_ahead(L, Ahead),
+    ty_gap_rule(L, pp, stays),
+    R = r(j(Prep), stays).
+
+ty_cgap_switch(F) :-
+    (   nb_current('$ty_cgap_on', F0), F0 == F
+    ->  true
+    ;   F == maybe
+    ->  assertz((ty_gap_place(L, Ahead, NP, Fe, R, copula(T, P, S, pp(Prep, gap)), copula(T, P, S, pp(Prep, gap(NP, Fe, R)))) :-
+                     ty_cgap_place(L, Ahead, Prep, R))),
+        nb_setval('$ty_cgap_on', maybe)
+    ;   forall(clause(ty_gap_place(A1, A2, A3, A4, A5, A6, A7), ty_cgap_place(B1, B2, B3, B4)),
+               retract((ty_gap_place(A1, A2, A3, A4, A5, A6, A7) :- ty_cgap_place(B1, B2, B3, B4)))),
+        nb_setval('$ty_cgap_on', no)
+    ).
+
+ty_cgap_ahead(_, Ahead) :- var(Ahead), !.
+ty_cgap_ahead(L, Ahead) :-
+    append(_, [B, Pr|Rest], Ahead), memberchk(B, [is, are, was, were, am, be, been]), atom(Pr),
+    ( Rest == [] -> true ; Rest = [X|_], memberchk(X, [',', than, and, but, or, is, are, was, were]) ),
+    ty_word_class(L, adposition, Pr), !.
 
 %% The gap in an infinitive is asked only where the words ahead hold a
 %% verb's first word, of a verb that takes an infinitive, right before the
@@ -14542,7 +14711,12 @@ ty_feats_make(L) :-
     retractall('$ty_art_mrd'(L, _, _, _, _)),
     forall('$ty_art_multi'(L, MW1, MW, MRest), ( append(MRest, MS, MS1), assertz('$ty_art_mrd'(L, MW1, MW, MS1, MS)) )),
     retractall('$ty_qp_first'(L, _, _, _, _)),
-    forall(ty_quantifier_pronoun(L, Q, K, [QW1|QWs]), assertz('$ty_qp_first'(L, QW1, Q, K, QWs))),
+    retractall('$ty_end_adv'(_, L)),
+    forall(( ty_adjective_list(L, end_adverb, EAs), member(EA, EAs) ), assertz('$ty_end_adv'(EA, L))),
+    forall(ty_quantifier_pronoun(L, Q, K, [QW1|QWs]),
+           (   ( QWs == [], memberchk(Q, [more, less]) ) -> assertz('$ty_qp_first'(L, QW1, Q, K, '$qp_tail'))
+           ;   assertz('$ty_qp_first'(L, QW1, Q, K, QWs))
+           )),
     retractall('$ty_qp_link'(_, L, _, _)),
     forall(( ty_quantifier_pronoun(L, Q, K, [QW]), ty_linked(L, n, h, _, _), ty_link_form(L, n, h, QW, QLW), QLW \== QW ),
            assertz('$ty_qp_link'(QLW, L, Q, K))),
@@ -15772,7 +15946,9 @@ ty_adjs(L, [adv(M, A)|As], [R|Rows], End, D, S0, S) :-
 %% A's comparative of one word: from A (writing) or from the word
 %% (reading, each ending's base asked whether it is a short adjective whose
 %% comparative is the word; a word that is an adposition's or a noun's is
-%% none: `after' is not aft's).
+%% none: `after' is not aft's, but since 1.211.0 a noun's word right before
+%% `than' is: `The other side of the hill is right smart steeper than the
+%% side we are on.', where WordNet's noun `steeper' is a vessel).
 ty_cmp_word(L, M, A, W) :-
     ty_comparative(L, M, Short, Endings),
     (   nonvar(A)
@@ -15785,9 +15961,16 @@ ty_cmp_word(L, M, A, W) :-
         ;   member(BE-WE, Endings), ty_cmp_base(BE, WE, W, B),
             once(ty_adjective(L, A, _, _, B)),
             ty_cmp_short(Short, B), ty_cmp_form(Endings, B, W1), W1 == W,
-            \+ ty_word_class(L, adposition, W), \+ ty_word_class(L, noun, W)
+            \+ ty_word_class(L, adposition, W),
+            \+ ( ty_word_class(L, noun, W), \+ ty_cmp_before_than(W) )
         )
     ).
+
+%% Whether the word stands right before `than' in the text read
+%% ('$ty_words'), asked only of a noun's word that may be a comparative.
+ty_cmp_before_than(W) :-
+    nb_current('$ty_words', Ws), is_list(Ws), memberchk(than, Ws),
+    append(_, [W, than|_], Ws), !.
 
 %% An irregular comparative's word (ty_irregular_comparative/3) is the first
 %% row's adverb's (English more): `better' is no superlative.

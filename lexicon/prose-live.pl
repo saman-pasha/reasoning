@@ -2700,6 +2700,8 @@ reason_live_ir(english,'Where is she heading.',question(clause(head,prog(present
 reason_live_ir(english,'Four minus three equals one.',clause(equal,present,pos,np_pp(np(four,sg,mass,[]),pp(minus,np(three,sg,mass,[]))),np(one,sg,mass,[]))).
 reason_live_ir(english,'Thou shalt not make unto thee any graven image.',clause(make,modal(shall),neg,pron(2,sg,_),np(image,sg,any,[graven]),[pp(unto,pron(2,sg,_))])).
 reason_live_ir(english,'He dealt the cards face down.',clause(deal,past,pos,pron(3,sg,m),np(card,pl,def,[]),[adv(face_down)])).
+reason_live_ir(english,'Whatever my fortune may be.',copula(modal(may),pos,of(pron(1,sg,_),np(fortune,sg,def,[])),qp(whatever,thing))).
+reason_live_ir(english,'With the cross of Jesus marching on before.',text([phrase(pp(with,of(name('Jesus'),np(cross,sg,def,[])))),clause(march_on,prog(present),pos,of(name('Jesus'),np(cross,sg,def,[])),none,[adv(before)])])).
 reason_live_code(english,'Some art forms schematise designs into geometrical patterns.','form(some(pl(nn(art, form)))). design(a(pl(design))). into(schematise(some(pl(nn(art, form))), a(pl(design))), a(pl(geometrical(pattern)))).').
 reason_live_code(english,'All due respect.','respect(due(respect)). due(due(respect)).').
 reason_live_code(english,'Force equals mass times acceleration.','force(force). acceleration(nn(mass, nn(time, acceleration))). equal(force, nn(mass, nn(time, acceleration))).').
@@ -5029,7 +5031,6 @@ reason_live_asked(english,'He had trouble expressing the affection he felt.',liv
 reason_live_asked(english,'There was a sag in the chair seat.',live(rows,logic,'There was a sag in the chair seat.','A sag in the chair seat existed.')).
 reason_live_asked(english,'Don\'t give me any of that jazz.',live(grammar,none,'Do not give me any of that jazz.','')).
 reason_live_asked(english,'The investment banker who handles a rights offering usually agrees to buy any shares not bought by shareholders.',live(model,none,'The investment banker that handles an offering usually agrees to buy any shares that were not bought by shareholders.','')).
-reason_live_asked(english,'Whatever my fortune may be.',live(none,none,'','')).
 reason_live_asked(english,'A race against hail or cold rains or some other elemental catastrophe.',live(grammar,none,'A race against hail or cold rains or some other elemental catastrophe.','')).
 reason_live_asked(english,'The remote past or future.',live(grammar,none,'The remote past or the future.','')).
 reason_live_asked(english,'The socialists are further handicapped if they believe that capitalists are not only wicked but also devilishly clever.',live(grammar,logic,'The socialists are handicapped further if they believe that capitalists are not only wicked but also devilishly clever.','Handicap holds for someone and the(pl(socialist)) further if believe holds for they and that(and(is_not(only(wicked(a(pl(capitalist))))), also(devilishly(clever(a(pl(capitalist))))))).')).
@@ -5280,7 +5281,6 @@ reason_live_asked(english,'Second place was no consolation to him.',live(grammar
 reason_live_asked(english,'The preponderance of good over evil.',live(model,logic,'Goodness\' preponderance over evil.','Goodness\' preponderance over evil.')).
 reason_live_asked(english,'Insurance companies are exposed to a moral hazard if the insured party is not honest.',live(grammar,none,'Insurance companies are exposed to a moral hazard if the insured party is not honest.','')).
 reason_live_asked(english,'There was a brief period of conciliation but the fighting soon resumed.',live(rewrite,logic,'There was a brief period of conciliation. But the fighting resumed soon.','A brief period of conciliation existed. Conj holds for but. The fighting resumed soon.')).
-reason_live_asked(english,'Ever hoping to strike it rich.',live(none,none,'','')).
 reason_live_asked(english,'Quarterback is the most important position on the team.',live(model,logic,'Quarterback is the most important position on the team.','Same holds for quarterback and the(most(important(position))). On holds for quarterback and the(team).')).
 reason_live_asked(english,'A political system with no place for the less prominent groups.',live(grammar,none,'A political system with no place for the less prominent groups.','')).
 reason_live_asked(english,'Then we embarked on the second stage of our Caribbean cruise.',live(model,logic,'We then embarked on our caribbean cruise\'s second stage.','We then embarked on our caribbean cruise\'s second stage.')).
@@ -5442,7 +5442,6 @@ reason_live_asked(english,'He found it in the Sears catalog.',live(model,logic,'
 reason_live_asked(english,'He had no clear picture of himself or his world.',live(model,none,'He had no clear picture of himself or he had no clear picture of his world.','')).
 reason_live_asked(english,'In a relational database the data are organized as a number of differently sized tables.',live(model,logic,'The datas are organized as a number of differently sized tables in a relational database.','Someone organizes the datas as a number of differently sized tables in a relational database.')).
 reason_live_asked(english,'It didn\'t happen until afterward.',live(rewrite,logic,'It did not happen until the time afterward.','It did not happen until the time afterward.')).
-reason_live_asked(english,'It was one of the best numbers he ever did.',live(model,logic,'It was one of the best numbers that he did ever.','He did the best numbers ever. It was one of the best numbers.')).
 reason_live_asked(english,'Once a nation is embarked on a course of action it becomes extremely difficult for any retraction to take place.',live(rewrite,logic,'A nation is embarked once on a course of action and any retraction\'s taking place becomes extremely difficult then.','Someone embarks a nation once on a course of action. Every retraction\'s taking place then becomes extremely difficult.')).
 reason_live_asked(english,'One of the elect who have power inside the government.',live(model,logic,'One of the elects that have power inside the government.','One of the elects elects. The elects have Power inside the government.')).
 reason_live_asked(english,'Pan-roast that meat.',live(model,logic,'Roast that meat in a pan.','Roast that meat in a pan.')).
@@ -5537,10 +5536,6 @@ reason_live_asked(english,'The winning score came with less than a minute left t
 reason_live_asked(english,'There is a constant hum of military preparation.',live(grammar,logic,'There is a constant hum of military preparation.','A constant hum of military preparation.')).
 reason_live_asked(english,'We must keep our disappointment under.',live(rewrite,logic,'We must keep our disappointment and our disappointment must be kept under.','We must keep our disappointment. Someone must keep under our disappointment.')).
 reason_live_asked(english,'Small type is hard to read.',live(model,logic,'Reading small type is hard.','Reading small type is hard.')).
-reason_live_asked(english,'Get it done anyway you can.',live(none,none,'','')).
-reason_live_asked(english,'The other side of the hill is right smart steeper than the side we are on.',live(none,none,'','')).
-reason_live_asked(english,'With the cross of Jesus marching on before.',live(none,none,'','')).
-reason_live_asked(english,'The architect has a theory that more is less.',live(none,none,'','')).
 reason_live_asked(english,'The actual attained achievement test score.',live(grammar,logic,'The actual attained achievement test score.','The actual attained achievement test score.')).
 reason_live_asked(english,'Not many calls for buggywhips.',live(grammar,none,'Not many calls for buggywhips.','')).
 reason_live_asked(english,'We recommenced his reading after a short nap.',live(grammar,logic,'We recommenced his reading after a short nap.','We recommenced his reading after a short nap.')).
@@ -6899,6 +6894,13 @@ reason_live_asked(english,'He dealt the cards face down.',live(model,logic,'He d
 reason_live_asked(english,'What the devil.',live(grammar,logic,'What the devil.','What the devil.')).
 reason_live_asked(english,'Turn about is fair play.',live(grammar,logic,'Turn about is fair play.','Turn about is a fair play.')).
 reason_live_asked(english,'The boat wasset adrift.',live(grammar,logic,'The boat was set adrift.','Someone set the boat adrift.')).
+reason_live_asked(english,'Whatever my fortune may be.',live(model,none,'My fortune may be whatever.','')).
+reason_live_asked(english,'With the cross of Jesus marching on before.',live(model,logic,'With Jesus\' cross. Jesus\' cross is marching on before.','Something is with Jesus\' cross. Jesus\' cross is marching on before.')).
+reason_live_asked(english,'Ever hoping to strike it rich.',live(grammar,logic,'','Hope holds for someone and to(strike(someone, it, rich(it))) ever in the past.')).
+reason_live_asked(english,'Get it done anyway you can.',live(grammar,logic,'Get it done anyway you can.','Get it done anyway you can.')).
+reason_live_asked(english,'It was one of the best numbers he ever did.',live(model,logic,'It was one of the best numbers that he did ever.','He ever did the best numbers. It was one of the best numbers.')).
+reason_live_asked(english,'The other side of the hill is right smart steeper than the side we are on.',live(grammar,logic,'','We are on the side. Steeper holds for of(other(side),the(hill)) and the(side) right_smart.')).
+reason_live_asked(english,'The architect has a theory that more is less.',live(grammar,none,'The architect has a theory that more is less.','')).
 reason_live_refused(english,'Believed the profession of a peregrine typist would have a happy future.',and([clause(believe,past,pos,qp(some,person),pron(3,sg,n)),clause(have,conditional,pos,of(np(typist,sg,indef,[peregrine]),np(profession,sg,def,[])),np(future,sg,indef,[happy]))]),'what someone believed (the profession would have a happy future) is read as a fact of its own').
 reason_live_refused(english,'More than adequate as a secretary.',text([phrase(adj([ap(adequate,pp(as,np(secretary,sg,indef,[])))])),phrase(adj([ap(adv(more,adequate),pp(than,qp(that,thing)))]))]),'more than adequate is one comparative; it is split into adequate and more adequate than that').
 reason_live_refused(english,'Some art forms schematise designs into geometrical patterns.',clause(design,present,pos,rel(np(art,sg,some,[]),clause(schematise,present,pos,np(form,pl,indef,[]),gap)),none,[pp(into,np(pattern,pl,indef,[geometrical]))]),'art forms is a compound subject and schematise is the verb with designs as object; the IR makes design the verb and schematise a relative clause').

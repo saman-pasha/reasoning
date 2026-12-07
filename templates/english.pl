@@ -760,6 +760,13 @@ ty_quantifier_pronoun(english, those, thing, [those]).
 %% `each' alone (since 1.206.0: `These terms were used with a vagueness
 %% that suggested little or no thought about what each might convey.').
 ty_quantifier_pronoun(english, each, thing, [each]).
+%% `more' and `less' alone (since 1.211.0: `The architect has a theory that
+%% more is less.').
+ty_quantifier_pronoun(english, more, thing, [more]).
+%% `whatever' alone, the head of a free relative clause (since 1.211.0:
+%% `Whatever my fortune may be.').
+ty_quantifier_pronoun(english, whatever, thing, [whatever]).
+ty_quantifier_pronoun(english, less, thing, [less]).
 %% SUBORDINATE CLAUSES (since 1.65.0): the words of each kind, and where
 %% the clause may stand.
 ty_subordinator(english, if, [if]).
@@ -1143,11 +1150,13 @@ ty_verb_list(english, two_objects, [allow, ask, assign, award, bring, buy, cook,
 %% Since reasoning 1.200.0 `drive' too (`His constant moralizing drove me mad.');
 %% since 1.205.0 `eat', an adjective of the food alone (`In Japan most fish
 %% is eaten raw.', the row of complement_adjective below).
-ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, drive, dub, dye, eat, elect, feel, find, have, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, term, think, turn]).
+ty_verb_list(english, complement, [adjudge, appoint, believe, brand, call, color, consider, crown, declare, deem, drive, dub, dye, eat, elect, feel, find, get, have, hold, judge, keep, label, leave, make, name, nominate, paint, proclaim, pronounce, prove, reckon, regard, render, rule, set, strike, term, think, turn]).
 %% Of those, the ones whose complement is an adjective alone, none an
 %% adverb's word too (since reasoning 1.200.0: `drove me mad', and `drive me
 %% home' keeps `home' an adverb).
-ty_verb_list(english, complement_adjective, [drive, eat, have]).
+%% `get' and `strike' since 1.211.0 (`Get it done.', `Ever hoping to
+%% strike it rich.').
+ty_verb_list(english, complement_adjective, [drive, eat, get, have, strike]).
 %% A verb and a particle that takes no object too (since reasoning 1.207.0:
 %% WordNet's lock_up has an object; `He has to turn out the lights and lock
 %% up.'), over the import's row of the word.
@@ -1213,13 +1222,17 @@ ty_adjective_list(english, phrase_adverb, phrase_adverb).
 %% out' (`Told me straight out.') and `wrong side out' (`Socks worn wrong
 %% side out.'); since 1.204.0 `cold turkey' (`He stopped cold turkey.');
 %% since 1.205.0 `on her own' and its kin, WordNet's `on one's own' with
-%% each possessive (`She'll do okay on her own.').
-ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out, cold_turkey, on_my_own, on_your_own, on_his_own, on_her_own, on_its_own, on_our_own, on_their_own, face_down, before_then]).
+%% each possessive (`She'll do okay on her own.'); since 1.211.0 `any way
+%% you can' and `anyway you can', by whatever means (`Get it done anyway
+%% you can.').
+ty_adjective_list(english, phrase_adverb, [hardly_ever, scarcely_ever, out_there, over_there, as_ever, straight_out, wrong_side_out, cold_turkey, on_my_own, on_your_own, on_his_own, on_her_own, on_its_own, on_our_own, on_their_own, face_down, before_then, any_way_you_can, anyway_you_can]).
 ty_adjective_list(english, phrase_adjective, phrase_adjective).
 %% Adverbs of two words that grade the adjective after them (since 1.202.0:
 %% `It was more than dubitable.', `The room was far from clean.', `Hot
-%% summer pavements are anything but kind to the feet.'), a list.
-ty_adjective_list(english, grade_adverb, [more_than, less_than, far_from, anything_but]).
+%% summer pavements are anything but kind to the feet.'; since 1.211.0
+%% WordNet's `right smart', a comparative too: `The other side of the hill
+%% is right smart steeper than the side we are on.'), a list.
+ty_adjective_list(english, grade_adverb, [more_than, less_than, far_from, anything_but, right_smart]).
 %% SemCor's adjectives and nouns in their rank order (since 1.202.0: a
 %% grading run grades a word a noun's row has too where it ranks higher as
 %% an adjective, `far from clean').
@@ -1229,6 +1242,9 @@ ty_noun_list(english, rank, known_noun).
 %% else (since 1.203.0: `The haul up the hill went very slowly.', `The shot
 %% buzzed past his ear.', `She placed her arms round him.').
 ty_adjective_list(english, late_adposition, [up, past, round]).
+%% The adverbs of a clause's end, an adposition's word too (since 1.211.0:
+%% `With the cross of Jesus marching on before.').
+ty_adjective_list(english, end_adverb, [before]).
 %% WordNet's nouns of several words no reading of their words makes (since
 %% 1.203.0: `It was hell on earth.', `His proposal was nothing but a house
 %% of cards.').
