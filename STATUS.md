@@ -8,6 +8,118 @@ moves to the typology template system (`typology.pl` and `templates/`).
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## IR MINING (the owner, 2026-12-07)
+
+The owner: "I want a IR mining procedures which i can find a what the
+sentence is telling, asking, ordering, making a request, making a
+question, ... And suggesting sort of actions per a sentence like finding
+definition of something, checking feasibility, possibility, availability,
+finding true answer, ..."
+
+**1.217.0: library(reasoning/mine)** (mine.pl; tools/mine/mine.pl from a
+shell, tools/mine/measure.pl over the corpus; test/mine.pl; lesson 10).
+A sentence has a FORM, its shape, and a FUNCTION, what the speaker wants;
+`Can you open the door?' is a question in form and a request in function.
+The miner reads both from the IR and gives the actions a program can
+take:
+
+    mined(Form, Family, Act, Actions, Notes)
+    several(Kind, Parts)          and, but, or, a dash, a text
+
+| family | acts | first actions |
+|---|---|---|
+| tell | tell, deny, define, rule, reason, existence, ability, possibility, obligation, permit, wish | store_fact, store_definition, store_rule, check_consistency, check_feasibility, check_possibility, check_compliance, record_wish |
+| question | ask_truth, ask_definition, ask_feasibility, ask_possibility, ask_availability, ask_advice, ask(person / thing / place / time / reason / manner / choice) | verify (and level 2's query), find_definition, check_feasibility, check_possibility, check_availability, check_truth, evaluate, find_answer (and level 2's query) |
+| order | order, prohibit | perform, avoid |
+| request | request, ask_for, ask_permission, ask_explanation | perform, provide, check_availability, check_permission, find_definition, find_explanation |
+| suggest | suggest, advise | evaluate, consider |
+| offer | offer, commit | decide_offer, record_commitment |
+| exclaim | exclaim | note_feeling |
+| social | greet, thank, apologize, answer | reply, match_answer |
+| mention | mention | note_topic, find_definition |
+
+The rules, in the order they are tried:
+
+- A YES/NO QUESTION: can, could, would or will with the listener is a
+  request (`Can you open the door?': perform the command, check that it
+  is feasible); may with the speaker, or can and could with `I', asks
+  permission; shall with `I' offers, with `we' suggests; should with the
+  speaker asks advice; can or could with an agent asks feasibility (`Can
+  a calculator draw graphs?', `Can we build a bridge?'), with `it' or a
+  thing possibility, as may and might do; a copula of an adjective of
+  possibility, feasibility, availability, truth or permission asks that
+  (`Is the room available?', `Is the claim true?'); `there is' and `do you
+  have' ask availability; anything else asks whether the claim is true,
+  and level 2's Cocolog query is the action that finds it (`?- see(the(dog),
+  the(cat)).').
+- A QUESTION WORD: `what is' of an indefinite or mass noun phrase or a
+  name asks a definition; any other asks for a person, a thing, a place,
+  a time, a reason, a way or a choice, with level 2's query where it has
+  one (`Who sees the cat?': `?- see(A, the(cat)).').
+- A COMMAND: thanks; `let us' suggests; `not' prohibits; tell, show,
+  explain or say with a question as object asks that question (`Tell me
+  what a calculator is.'); define, explain or describe asks an
+  explanation; `please' and `help me' request; any other orders. Under
+  `if' or `when' each action waits for the condition (`when(Cond, A)').
+- A STATEMENT: must with the listener orders (or prohibits); must and
+  should otherwise say an obligation, should with the listener advises
+  and with `we' suggests; may with the listener and a verb of action
+  permits; can and could say an ability (an agent) or a possibility (`it',
+  a thing), as may and might do; will and shall with the speaker commit;
+  want, need, wish (and like in the conditional) with the speaker ask for
+  a thing (`I would like a room.'), request the listener's action (`I want
+  you to open the door.') or say a wish; `I am sorry' apologizes; a
+  present copula of an indefinite or mass subject and an indefinite head
+  defines (`A calculator is a device.'); every, each, all, no or any make a
+  rule, as `if' does; `because' gives a reason; `there is' an existence;
+  `not' a denial; anything else tells.
+
+The measure (tools/mine/measure.pl, 4 seconds): the 21 117 IRs of
+lexicon/prose-read.tsv and the model's 2 218 for the sentences it has no
+row for, 23 335 in all, every one a known family and act:
+
+| family | sentences | % |
+|---|---|---|
+| tell | 13 175 | 56.5 |
+| mention | 8 356 | 35.8 |
+| order | 2 757 | 11.8 |
+| suggest | 39 | 0.2 |
+| request | 27 | 0.1 |
+| offer | 16 | 0.1 |
+| question | 3 | 0.0 |
+| exclaim | 3 | 0.0 |
+
+(several parts count once each: 24 376 parts). The two sets are glosses
+and examples of WordNet: they hold no `?' at all, so test/mine.pl's 22
+questions are the questions' test. Samples of each act were read by hand;
+the rules that were wrong there were made stricter before the count: a
+greeting is its word alone (`A musical evening.' was greeted), permission
+needs a verb of action (`You may well need your umbrella.'), a definition
+an indefinite head and the present (`Cooking is his forte.', `Clubs were
+trumps.'), and a want a positive clause (`We don't want the likes of you
+around here.').
+
+**Not done** (1.217.0):
+
+1. The reader reads no IR for `How many dogs bark?', `Is there a
+   doctor?', `Is it true that the dog barks?', `Is a calculator a device
+   or a tool?', `Hi.', `Many thanks.' and `Thank you very much.': the miner
+   has nothing to mine there. Each is a reader rule (english -> IR).
+2. `What does calculator mean?' is read as a question of `do' with the
+   noun `mean' (a wrong reading), so it asks for a thing, not a
+   definition.
+3. Only English has imperative rows: `Abre la puerta.' is read as a
+   statement of the third person, `Apri la porta.' of the second, so a
+   command of another language is mined as a statement.
+4. A rule sees the sentence alone: `We should have news before long.' is
+   read as a suggestion, `In the long run we will win.' as a commitment,
+   `Everything's fine.' as a rule. The text before it, or a model, would
+   decide.
+5. The actions are terms, and nothing runs them yet: verify and
+   find_answer with level 2's query against a knowledge base,
+   find_definition against WordNet's glosses, check_availability against
+   the facts kept.
+
 ## THE REVERSE-ENGINEERING GOAL (the owner, 2026-12-07)
 
 **Every predicate of cocolog -- its builtins and the predicates of its

@@ -19,6 +19,35 @@ documentation-only commit does not bump; a message names the number that
 moved (`reasoning X.Y.Z`). `test/reason.pl` (section `version`, four arms
 red) and lesson 01 pin the shape of the answer, deliberately not the number.
 
+## IR mining (the owner, 2026-12-07)
+
+**What a sentence does, and the actions it asks for, read from its IR**
+(the owner: "I want a IR mining procedures which i can find a what the
+sentence is telling, asking, ordering, making a request, making a
+question, ... And suggesting sort of actions per a sentence like finding
+definition of something, checking feasibility, possibility, availability,
+finding true answer, ..."). library(reasoning/mine) (mine.pl, since
+1.217.0): `mine_ir/2` gives `mined(Form, Family, Act, Actions, Notes)` or
+`several(Kind, Parts)`; the form is the IR's shape, the function the
+meanings it keeps (the modal tense, the subject's person, `please`, the
+verb, the predicate's adjective); each action's arguments are IRs, so the
+writer says them in any language. STATUS.md's IR MINING has the measure
+(`tools/mine/measure.pl`, 4 seconds: 23 335 corpus IRs, none of an
+unknown shape) and the not-done list; test/mine.pl and lesson 10 hold it.
+What bites: **the rules ask for meanings, never words** (`modal(can)`,
+`adv(please)`, `adj([available])`), so they stay one set for every
+language; **mine_ir/2 never fails** -- a shape no rule has is `unknown`,
+and the measure names the first ten, so a new IR shape in typology.pl
+gets a rule here (1.217.0's first measure found `text/1` and a
+subordinate clause alone, `sub(K, none, C)`); a tense names its modal
+three ways (`modal(M)`, `conditional` for would, `future` for will:
+`mn_modal/2`); a greeting, a thanks or a sorry is its word ALONE (`A
+musical evening.' names a thing, the first cut greeted it); a definition
+is a present copula of an indefinite or mass subject and an indefinite
+head (`Cooking is his forte.' is none); permission is `may` with the
+listener and a verb of action (`You may need your umbrella.' is a
+possibility); a want is a request only where it is positive.
+
 ## The reverse-engineering goal (the owner, 2026-12-07)
 
 **Every Cocolog predicate's definition goes Cocolog -> IR -> English ->
