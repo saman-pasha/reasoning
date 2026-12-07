@@ -8,6 +8,92 @@ moves to the typology template system (`typology.pl` and `templates/`).
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## THE REVERSE-ENGINEERING GOAL (the owner, 2026-12-07)
+
+**Every predicate of cocolog -- its builtins and the predicates of its
+tier-1 and tier-2 libraries -- goes Cocolog -> IR -> English -> IR ->
+Cocolog, and what comes out is the same as what went in, the input the
+predicate's definition** (the owner: "Great, now we must do more work on
+ir->cocolog and cocolog->ir. Cocolog has builtins predicates and too many
+predicates in tier1 and tier2 libraries, i want to do a reverse
+engineering, first all cocolog predicates should do a roundtrip
+cocologh->ir->english->ir->cocolog and input and output should be
+identical, input is definition of each predicate. But english->ir and
+ir->english shouldn't be changed"). English -> IR and IR -> English are
+typology.pl's reader and writer with the templates and the lexicon they
+read: they stay as they are. The work is Cocolog -> level 2 -> IR and IR
+-> level 2 -> Cocolog (logic.pl, explain.pl).
+
+**The corpus** (since 1.212.0): `corpus/cocolog/defs.pl`, a fact a
+clause, written by `tools/logic/defs.pl -- COCOLOG_DIR OUT` from
+cocolog's sources (3.82.1, 86ebb53). Tier 1 is the Prolog halves of the
+compiled-in modules (lib/*.cicili, read as the binary holds them: each of
+the seven halves is the binary's string byte for byte), SWI's libraries
+read at start-up (lib/swipl/*.pl but sort.pl) and the two preloaded
+libraries (library/async.pl, library/print_message.pl): 18 sources, 672
+predicates in 1 519 clauses. Tier 2 is SWI's sort.pl, every other library
+(library/**/*.pl) and the Prolog halves of the loadable modules
+(modules/*/*.cicili; bigint and tensorflow register none): 59 sources,
+2 581 predicates in 9 436 clauses. Every clause's text reads back to the
+same clause. **The C builtins have no definition in Prolog**: what their
+input is (their modes, as library/flow/modes.pl's 295 lines give them, or
+something else) is not decided yet.
+
+**The measure** (since 1.212.0): `tools/logic/roundtrip.pl [-- FILE]
+[jobs=N] [table=OUT]` takes each clause through the way there is now --
+Cocolog into level 2 (cocolog_read/2), level 2 into English
+(logic_write/3), the English into the IR (typology_read/3), the English
+into level 2 and Cocolog (logic_read/3, cocolog_write/2) -- and counts a
+clause THE SAME where the Cocolog that comes back is one clause, a
+variant of the input (=@=: every name, number and variable in its place).
+A predicate is the same where every clause of it is.
+
+At 1.212.0, the baseline: 9 of the 10 955 clauses come back the same, all of
+tier 2 (facts of library(flow) whose names are English nouns:
+`flow_type_test(atom, b).' is said `Atom is B's flow type test.'), and no
+predicate. 10 942 stop at said: logic_write/3's general sentence
+(`Append holds for [], X and X.') is English the grammar does not read. 2
+come back as other clauses (a possessor read as a word of the name:
+`Compound is P's flow type test.') and 2 do not read as Cocolog
+(cocolog_read/2).
+
+**What the frozen grammar carries** (probes at 1.212.0): a word the
+lexicon does not know reads only as a name, capitalized, and not as a
+sentence's first word. `It holds for Append, H, T and L.` (clause(hold,
+present, pos, pron(3, sg, n), none, [pp(for, and([name('Append'),
+name('H'), name('T'), name('L')]))])), `It holds for Append, the empty
+list, L and L.` and a rule, `It holds for Append, H and L if it holds for
+Append, T and L.` (sub(if, ...)), are written and read back to the same
+IR; `It holds for Nb_getval and Beta.` and `It holds for Max_member and
+Beta.` too. A name first in a sentence (`Append holds for H and L.` is a
+command of `append'), a lowercase word (`It holds for append and Beta.`)
+and `$skip_list' read nothing or another thing, and the general sentence
+of logic_write/3 (`Append holds for [], X and X.`) reads nothing.
+
+**The steps**: (1) an encoding of a clause into IR shapes the frozen
+grammar writes and reads back to the same IR -- a frame `It holds for P,
+A1, ... and An [if G1 and ...]` -- with a spelling of every name that
+goes back to it (a lowercase atom, a variable, `$', a quoted atom), and
+shapes for a list, a compound, a number, a string and the control
+constructs; (2) level 2 and the Cocolog writer to read that IR back to
+the same clause; (3) the measure after each step, the clauses that come
+back the same counted by tier; (4) the C builtins, once their input is
+decided.
+
+**Then a dataset and a network that writes Cocolog** (the owner, the same
+day: "After that we should have a dataset which sources are translated
+english of each cocolog predicates and destination is cocolog predicates
+itself, then we mush have a generative neural network that gets english
+and generates cocolog"): (5) THE DATASET, a pair a predicate -- its
+English, as the round trip writes it, and its definition, the Cocolog that
+came back the same -- written as `lexicon/prose-read.tsv` is for the
+English sets; (6) A GENERATIVE NETWORK that reads English and writes
+Cocolog, trained on that dataset and measured on predicates it was not
+trained on (the clauses written exactly). library(reasoning/neural) is the
+model to start from: a transformer whose decoder writes one complete term
+in prefix order (neural_linear/2) and copies a word of the sentence where
+the term holds it, and a clause is a term whose names the English holds.
+
 ## THE GOAL'S TWO SETS (the owner, 2026-12-03)
 
 **The reasoning library translates both sets from English into the IR,
@@ -1089,6 +1175,25 @@ clauses loaded and its question form asked, yes expected; one name for
 one meaning across a text; and a dialogue that takes a statement into
 the store, a question to an answer, and `why` to the proof said in
 English.
+
+**1.212.0: the reverse-engineering goal, its corpus and its measure**
+(the owner, 2026-12-07: "first all cocolog predicates should do a
+roundtrip cocologh->ir->english->ir->cocolog and input and output should
+be identical").
+
+1. THE CORPUS, `corpus/cocolog/defs.pl`: every clause of cocolog's
+   predicates written in Prolog, 3 253 predicates in 10 955 clauses, by
+   `tools/logic/defs.pl` from a cocolog checkout (3.82.1). A compiled-in
+   module's half is read from its .cicili as the binary holds it (each of
+   the seven is the binary's string, byte for byte); each clause's text
+   reads back to the same clause.
+2. THE MEASURE, `tools/logic/roundtrip.pl`: each clause Cocolog -> level
+   2 -> English -> IR -> level 2 -> Cocolog, counted the same where it
+   comes back a variant of itself; jobs=4 takes about 25 minutes.
+3. THE BASELINE: 9 of 10 955 clauses the same, no predicate (STATUS.md,
+   THE REVERSE-ENGINEERING GOAL). English -> IR and IR -> English are not
+   changed for this goal; nothing in typology.pl, the templates or the
+   lexicon changed in this version.
 
 **1.211.0: the last lines of the second set: 16 000 of 16 000 into the IR**
 (the owner, 2026-12-06: "Continue till all 16000 have IR, don't give

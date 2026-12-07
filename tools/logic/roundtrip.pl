@@ -1,0 +1,195 @@
+%% tools/logic/roundtrip.pl -- the reverse-engineering measure (since
+%% 1.212.0; STATUS.md, THE REVERSE-ENGINEERING GOAL): how many of
+%% cocolog's definitions go Cocolog -> IR -> English -> IR -> Cocolog and
+%% come back the same.
+%%
+%%     COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
+%%         ../cocolog/cocolog -s tools/logic/roundtrip.pl [-- [FILE] [jobs=N] [table=OUT]]
+%%
+%% FILE is corpus/cocolog/defs.pl unless named (tools/logic/defs.pl writes
+%% it from cocolog's sources: a cocolog_def/6 fact a clause). Each clause
+%% goes the way a clause goes now:
+%%
+%%   read   its text read as Cocolog into the logic form (level 2,
+%%          cocolog_read/2);
+%%   said   the logic form written in English (logic_write/3), its level-1
+%%          IR chosen and written by typology_write/3;
+%%   ir     that English read into the IR again (typology_read/3);
+%%   back   the English read into the logic form and written as Cocolog
+%%          (logic_read/3, cocolog_write/2);
+%%   same   that Cocolog read back as one clause the same as the input: a
+%%          variant of it (=@=), every name and number in its place.
+%%
+%% A clause's stage is the last it passes; a predicate is the same where
+%% every clause of it is. Each stage is given 8 000 000 inferences. Prints
+%% the clauses and predicates of each tier and of each stage, and the
+%% sources the commonest stages of failure come from. jobs=N reads the
+%% clauses in N child processes at once (as tools/logic/prose.pl does);
+%% table=OUT writes a line a clause: source, predicate, its place, stage,
+%% the English (or none) and the Cocolog that came back (or none), tab
+%% between.
+%%
+%% English -> IR and IR -> English are typology.pl's and are not changed by
+%% this goal: what changes is Cocolog -> level 2 -> IR and IR -> level 2 ->
+%% Cocolog (logic.pl, explain.pl).
+
+:- use_module(library(reasoning/typology)).
+:- use_module(library(reasoning/logic)).
+:- use_module(library(process)).
+:- use_module(library(os)).
+:- use_module(library(stream)).
+
+:- dynamic rt_self/1, cocolog_def/6, cocolog_op/4.
+:- prolog_load_context(file, F), assertz(rt_self(F)).
+
+main :-
+    current_prolog_flag(argv, [_|Args0]),
+    ( append(_, ['--'|Args], Args0) -> true ; Args = Args0 ),
+    rt_args(Args, 'corpus/cocolog/defs.pl', F, 1, Jobs, none, Table, none, Part, none, Out),
+    rt_load(F, Defs),
+    (   Part = K/N
+    ->  typology_load(english),
+        rt_part(Defs, K, N, Out)
+    ;   Jobs > 1
+    ->  rt_jobs(F, Jobs, Defs, Recs),
+        rt_report(F, Defs, Recs, Table)
+    ;   typology_load(english),
+        rt_all(Defs, Recs),
+        rt_report(F, Defs, Recs, Table)
+    ).
+
+rt_args([], F, F, J, J, T, T, P, P, O, O).
+rt_args([A|As], F0, F, J0, J, T0, T, P0, P, O0, O) :-
+    (   atom_concat('jobs=', V, A) -> atom_number(V, J1), rt_args(As, F0, F, J1, J, T0, T, P0, P, O0, O)
+    ;   atom_concat('table=', V, A) -> rt_args(As, F0, F, J0, J, V, T, P0, P, O0, O)
+    ;   atom_concat('part=', V, A) -> term_to_atom(P1, V), rt_args(As, F0, F, J0, J, T0, T, P1, P, O0, O)
+    ;   atom_concat('out=', V, A) -> rt_args(As, F0, F, J0, J, T0, T, P0, P, V, O)
+    ;   rt_args(As, A, F, J0, J, T0, T, P0, P, O0, O)
+    ).
+
+%% The corpus's clauses, d(Tier, Source, PI, N, Opts, Text) each, in its order.
+rt_load(F, Defs) :-
+    retractall(cocolog_def(_, _, _, _, _, _)), retractall(cocolog_op(_, _, _, _)),
+    open(F, read, In), rt_facts(In), close(In),
+    findall(d(T, S, PI, N, O, X), cocolog_def(T, S, PI, N, O, X), Defs).
+
+rt_facts(In) :-
+    read_term(In, T, []),
+    (   T == end_of_file -> true
+    ;   ( T = (:- _) -> true ; assertz(T) ), rt_facts(In)
+    ).
+
+rt_all(Defs, Recs) :-
+    findall(R, ( member(D, Defs), rt_rec(D, R) ), Recs).
+
+%% A clause's record: r(Stage, English, Cocolog).
+rt_rec(d(_, S, _, _, Opts, Text), r(Stage, En, Co)) :-
+    rt_ops(S, on),
+    (   memberchk(double_quotes(DQ), Opts) -> set_prolog_flag(double_quotes, DQ) ; true ),
+    catch(rt_stages(Text, Stage, En, Co), _, ( Stage = none, En = none, Co = none )),
+    set_prolog_flag(double_quotes, codes),
+    rt_ops(S, off), !.
+rt_rec(_, r(none, none, none)).
+
+rt_ops(S, on) :- forall(cocolog_op(S, P, T, N), catch(op(P, T, N), _, true)).
+rt_ops(S, off) :- forall(cocolog_op(S, _, T, N), catch(op(0, T, N), _, true)).
+
+rt_stages(Text, Stage, En, Co) :-
+    atom_concat(Text, '.', Code),
+    catch(read_term_from_atom(Text, Clause, []), _, fail),
+    (   rt_limit(once(cocolog_read(Code, U)))
+    ->  (   rt_limit(once(logic_write(english, U, En0)))
+        ->  En = En0,
+            (   rt_limit(once(typology_read(english, En, _)))
+            ->  (   rt_limit(once(( logic_read(english, En, U2), cocolog_write(U2, Co0) )))
+                ->  atomic_list_concat(Ps, '\n', Co0), atomic_list_concat(Ps, ' ', Co),
+                    ( rt_same(Co0, Clause) -> Stage = same ; Stage = back )
+                ;   Stage = ir, Co = none
+                )
+            ;   Stage = said, Co = none
+            )
+        ;   Stage = read, En = none, Co = none
+        )
+    ;   Stage = none, En = none, Co = none
+    ).
+
+%% The Cocolog that came back is one clause, a variant of the input.
+rt_same(Co, Clause) :-
+    rt_clauses(Co, Cs),
+    Cs = [C], C =@= Clause.
+
+rt_clauses(Co, Cs) :-
+    os_tmp(Tmp), os_pid(Pid),
+    format(atom(F), '~w/rt_~w.pl', [Tmp, Pid]),
+    open(F, write, O), write(O, Co), nl(O), close(O),
+    open(F, read, In),
+    catch(rt_terms(In, Cs), _, ( close(In), fail )),
+    close(In).
+
+rt_terms(In, Ts) :-
+    read_term(In, T, []), ( T == end_of_file -> Ts = [] ; Ts = [T|Ts1], rt_terms(In, Ts1) ).
+
+rt_limit(G) :-
+    catch(call_with_inference_limit(G, 8000000, R), _, fail),
+    R \== inference_limit_exceeded.
+
+%% ---- the report ----------------------------------------------------------------
+
+rt_stage_order([none, read, said, ir, back, same]).
+
+rt_report(F, Defs, Recs, Table) :-
+    length(Defs, N),
+    format("~w clauses (~w)~n", [N, F]),
+    forall(member(T, [tier1, tier2]), rt_tier(T, Defs, Recs)),
+    rt_tier(all, Defs, Recs),
+    format("the stage each clause reached:~n", []),
+    rt_stage_order(Os),
+    forall(member(St, Os),
+           (   aggregate_all(count, member(r(St, _, _), Recs), C),
+               format("  ~w ~w~n", [St, C]) )),
+    format("where the clauses that stop at read come from, the commonest first:~n", []),
+    findall(S, ( nth1(I, Defs, d(_, S, _, _, _, _)), nth1(I, Recs, r(none, _, _)) ), Ss0),
+    msort(Ss0, Ss1), clumped(Ss1, Cs), sort(2, @>=, Cs, Cs1),
+    forall(( nth1(K, Cs1, S1-C1), K =< 12 ), format("  ~w ~w~n", [C1, S1])),
+    ( Table == none -> true ; rt_table(Table, Defs, Recs) ).
+
+rt_tier(T, Defs, Recs) :-
+    findall(S-PI-St, ( nth1(I, Defs, d(T0, S, PI, _, _, _)), ( T == all -> true ; T0 == T ),
+                       nth1(I, Recs, r(St, _, _)) ), Xs),
+    length(Xs, NC),
+    aggregate_all(count, member(_-_-same, Xs), NS),
+    findall(S-PI, member(S-PI-_, Xs), Ps0), sort(Ps0, Ps), length(Ps, NP),
+    aggregate_all(count, ( member(S-PI, Ps), \+ ( member(S-PI-St, Xs), St \== same ) ), NPS),
+    format("~w: clauses ~w, the same ~w; predicates ~w, every clause the same ~w~n", [T, NC, NS, NP, NPS]).
+
+rt_table(Table, Defs, Recs) :-
+    open(Table, write, O),
+    forall(nth1(I, Defs, d(_, S, PI, N, _, _)),
+           ( nth1(I, Recs, r(St, En, Co)), format(O, "~w\t~q\t~w\t~w\t~w\t~w~n", [S, PI, N, St, En, Co]) )),
+    close(O).
+
+%% ---- the children -------------------------------------------------------------
+
+%% A child's part: the clauses whose number (from 0) modulo N is K, each
+%% record i(Number, Record) written to Out.
+rt_part(Defs, K, N, Out) :-
+    open(Out, write, O),
+    forall(( nth0(I, Defs, D), I mod N =:= K ),
+           ( rt_rec(D, R), writeq(O, i(I, R)), write(O, '.\n') )),
+    close(O).
+
+rt_jobs(F, N, Defs, Recs) :-
+    rt_self(Self), current_prolog_flag(executable, Exe),
+    os_tmp(Tmp), os_pid(Pid), N1 is N - 1,
+    findall(K-Out, ( between(0, N1, K), format(atom(Out), '~w/roundtrip_~w_~w.txt', [Tmp, Pid, K]) ), Parts),
+    findall(K-P, ( member(K-Out, Parts),
+                   format(atom(Cmd), 'exec ~q -s ~q -- ~q part=~w/~w out=~q', [Exe, Self, F, K, N, Out]),
+                   proc_spawn(Cmd, P) ), Pids),
+    forall(member(K-P, Pids), ( proc_wait(P, 86400000, X), ( X == 0 -> true ; format(user_error, "part ~w exited ~w~n", [K, X]), fail ) )),
+    findall(I-R, ( member(_-Out, Parts), rt_read(Out, Is), member(i(I, R), Is) ), IRs0),
+    forall(member(_-Out, Parts), delete_file(Out)),
+    keysort(IRs0, IRs), pairs_values(IRs, Recs),
+    length(Defs, L), length(Recs, L).
+
+rt_read(File, Ts) :-
+    open(File, read, In), rt_terms(In, Ts), close(In).

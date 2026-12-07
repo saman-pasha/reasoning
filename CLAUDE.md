@@ -19,6 +19,26 @@ documentation-only commit does not bump; a message names the number that
 moved (`reasoning X.Y.Z`). `test/reason.pl` (section `version`, four arms
 red) and lesson 01 pin the shape of the answer, deliberately not the number.
 
+## The reverse-engineering goal (the owner, 2026-12-07)
+
+**Every Cocolog predicate's definition goes Cocolog -> IR -> English ->
+IR -> Cocolog and comes back the same** (the owner: "first all cocolog
+predicates should do a roundtrip cocologh->ir->english->ir->cocolog and
+input and output should be identical, input is definition of each
+predicate. But english->ir and ir->english shouldn't be changed"). So
+typology.pl's reader and writer, the templates and the lexicon stay as
+they are for it, and the work is in logic.pl and explain.pl: Cocolog ->
+level 2 -> IR, and IR -> level 2 -> Cocolog. STATUS.md's THE
+REVERSE-ENGINEERING GOAL has the corpus (`corpus/cocolog/defs.pl`, made by
+`tools/logic/defs.pl` from a cocolog checkout), the measure
+(`tools/logic/roundtrip.pl`, jobs=4 about 25 minutes) and the counts. A
+step reports the measure and loses no clause it had the same, and loses
+no line of the two English sets either: both sets' measures still run.
+After the round trip (the owner, the same day): a dataset of each
+predicate's English and its Cocolog, and a generative network that reads
+English and writes Cocolog, trained on it (library(reasoning/neural)'s
+transformer the model to start from).
+
 ## The goal (the owner, 2026-11-24; two sets since 2026-12-03)
 
 **Since 2026-12-03 (1.171.0) the goal has two sets** (the owner: "Collect
