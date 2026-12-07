@@ -19,6 +19,31 @@ documentation-only commit does not bump; a message names the number that
 moved (`reasoning X.Y.Z`). `test/reason.pl` (section `version`, four arms
 red) and lesson 01 pin the shape of the answer, deliberately not the number.
 
+## The answer loop (the owner, 2026-12-07)
+
+**A question answered as a model would, from mining, expanding and
+integrating** (the owner: "make a loop over mining, expanding and
+integrating to use llm for find definition and achive something like llm
+response"). library(reasoning/answer) (answer.pl, since 1.228.0):
+`answer_question/3,4` and `answer_say/2`; STATUS.md's THE ANSWER LOOP has
+the steps, the live run and the not-done list; test/answer.pl and lesson
+13 hold it. What bites: **the loop turns the expander's own model tool
+off for its run** and asks the model itself, through `lv_ask/4` with the
+round `answer`, so a test's stub is `reason_live_stub(Key, answer,
+Reply)` and the test unsets the keys first; **the stub's Key is matched
+against the whole prompt**, and a noun's prompt is `What is a machine?`
+with the article in small letters (`aq_np_text/3`); **WordNet's sense is
+chosen twice** -- in the question's round from the question and the
+reply, and again at the end from the whole answer (`aq_relead/7`) -- and
+two words are one where they share their first six letters; **a mass
+noun is asked bare** (`What is arithmetic?`, `aq_term_np/2`). **The live
+run on this box goes to the environment's endpoint**:
+`REASON_LIVE_API=anthropic REASON_LIVE_KEY="$TEST_API_KEY"
+REASON_LIVE_URL="$TEST_BASE_URL/v1/messages"
+REASON_LIVE_MODEL="$TEST_MODEL" REASON_LIVE_EFFORT=low`; the key alone
+goes to api.anthropic.com, which refuses it (401), and the live layer
+then rests for five minutes (`lv_resting/0`): no question asks the model in that time.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes

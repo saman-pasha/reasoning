@@ -8,6 +8,84 @@ moves to the typology template system (`typology.pl` and `templates/`).
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## THE ANSWER LOOP (the owner, 2026-12-07)
+
+The owner: "How is it possible to make a loop over mining, expanding and
+integrating to use llm for find definition and achive something like llm
+response?", then "Yes, build it and test with the stub first".
+
+**1.228.0: library(reasoning/answer)** (answer.pl; test/answer.pl;
+lesson 13). `answer_question(Lang, Text, Answer, Result)` answers a
+question as a model would, from the library's own parts:
+
+1. The text is expanded (expand_text/3, with the expander's own model
+   tool off): its earlier sentences are stored, and its last sentence's
+   first action is the question.
+2. The local tools answer first: a sum the number tool works out, a
+   proof or an answer of the knowledge base, and WordNet's gloss for a
+   definition. Of WordNet's senses, the one whose gloss shares the most
+   content words with the question and the model's reply leads; it is
+   chosen again at the end, with the whole answer as the context.
+3. The model is asked where no local tool gave an answer of its own
+   (option `model`: `enrich`, the default; `needed`, only where WordNet
+   has no gloss either; `off`). No more than `calls` (3) calls a question.
+   The prompt asks for short sentences of one fact each and gives the
+   local answers.
+4. Each sentence of the reply is read and mined. A claim a tool proves is
+   CHECKED, one no tool knows is the MODEL's, one a tool disproves is
+   DROPPED; a sentence the reader cannot read is dropped (option `unread`:
+   `keep` keeps it, marked). Option `store`: `on` keeps the kept sentences
+   in the knowledge base.
+5. The nouns new in the kept sentences are defined in the next round
+   (option `depth`, 2; `terms`, 3 a round): WordNet's sense that fits the
+   sentence, else the model, within the calls.
+6. The answer is the kept sentences in order, each once.
+   `answer_say/2` gives the report: the answer, each sentence's source
+   (WordNet; the model, checked by WordNet or the knowledge base; the
+   model, not checked), what was dropped and why, the calls and the
+   rounds.
+
+The stub tests (test/answer.pl, 28 checks; lesson 13) hold each step with
+`reason_live_stub(Key, answer, Reply)`. With the stub's reply to `A
+calculator is not a toy. What is a calculator?`, the answer is WordNet's
+`a small machine that is used for mathematical calculations` (its second
+sense, chosen by the reply's words), `A calculator is a machine.`
+(checked by WordNet), `A calculator has keys.` (the model's), and the
+definitions of machine and key from the second round; `A calculator is a
+toy.` is dropped (the knowledge base says otherwise), and so is the
+sentence the reader cannot read.
+
+**The live run, 1.228.0**: four questions on the owner's API (effort
+low), 7 calls, 785 input tokens and 1 779 output tokens, 1.7 s to 8.9 s
+a question; the 7 replies are in `cache/`.
+
+| question | calls | rounds | answer |
+|---|---|---|---|
+| What is a calculator? | 1 | 2 | WordNet's sense 2, then 4 of the model's sentences, then WordNet's machine, arithmetic and calculation |
+| What is a volcano? | 2 | 2 | WordNet's fissure sense (crust, vent and erupt are in the reply), 4 of the model's, then vent and crust from WordNet and material from the model (`The material is a substance.`, checked by WordNet) |
+| A whale is not a fish. What is a whale? | 1 | 2 | WordNet's cetacean sense (with no model it is the first sense, `a very large person`), `A whale is a large mammal.` (checked by WordNet), 3 more of the model's, then mammal, ocean and air from WordNet |
+| Why do birds fly? | 3 | 2 | 4 of the model's reasons (`A bird flies to find food.`), then food and danger from the model; site left, the calls spent |
+
+**Not done** (1.228.0):
+
+1. With no model, a definition is WordNet's first sense where no word of
+   the question fits another (`What is a whale?`: `a very large person`).
+2. The tools check few kinds of claim: a kind (WordNet's hypernyms) and
+   what the knowledge base holds. Most of the model's sentences are
+   `not checked`.
+3. Two sentences that say one thing in other words are both kept (`A
+   bird flies to escape danger.`, `A bird flies to escape the danger.`):
+   the answer keeps a sentence once by its text alone.
+4. A noun's reply can be about the word (`The word food means material
+   that an animal eats.`).
+5. The answer is the question's sentences and then each noun's
+   definition, in that order, not one paragraph made for the reader.
+6. A later question does not use an earlier question's reply (only the
+   cache answers a request asked before); `store` on keeps the kept
+   sentences, not the model's dropped ones.
+7. A call that fails (a refused key) counts as a call, and the live
+   layer rests for five minutes after it (`lv_resting/0`).
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means
