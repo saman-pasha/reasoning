@@ -12,7 +12,9 @@
 %% what a fact says beside itself, the other readings kept apart, where,
 %% when, how and why answered, and the number tool; library(reasoning/
 %% explain) is loaded beside, as one namespace holds both (1.219.0's
-%% ex_conj/2 was explain.pl's name too).
+%% ex_conj/2 was explain.pl's name too). Since 1.222.0: the clock (at a
+%% stamp the test gives, in UTC) and WordNet's four parts of speech, its
+%% instances, its parts and its senses by topic.
 
 :- use_module('test/prelude.pl').
 :- use_module(library(reasoning/typology)).
@@ -23,7 +25,7 @@
 main :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']), unsetenv(V)),
     typology_load(english),
-    forall(member(S, [tools, kb, entailed, adjuncts, others, numbers, conditions, agenda, answers, wordnet,
+    forall(member(S, [tools, kb, entailed, adjuncts, others, numbers, clock, conditions, agenda, answers, wordnet, wordnet_more,
                       model, program, said, files, languages]),
            ( expand_reset, once(S) )),
     checks_done.
@@ -37,9 +39,9 @@ last_outcomes(Text, I, Rs) :-
 tools :-
     section('the tools'),
     expand_tools(T1), pairs_keys(T1, N1),
-    check('the built-in tools, the model off', N1, [kb, number, wordnet, agenda]),
+    check('the built-in tools, the model off', N1, [kb, number, clock, wordnet, agenda]),
     expand_set(model, on), expand_tools(T2), pairs_keys(T2, N2), expand_set(model, off),
-    check('the model on', N2, [kb, number, wordnet, agenda, model]),
+    check('the model on', N2, [kb, number, clock, wordnet, agenda, model]),
     catch(expand_set(colour, red), E, true),
     ( nonvar(E), E = error(domain_error(expand_option, colour), _) -> R3 = refused ; R3 = E ),
     check('an option no tool has', R3, refused).
@@ -145,6 +147,31 @@ numbers :-
     expand_kb(K5),
     check('the knowledge base keeps the true one alone', K5, ['four(plus(two, two)).']).
 
+%% The clock (since 1.222.0), at 16:00 on Monday 7 December 2026, UTC (the
+%% stamp and the zone the test sets).
+clock :-
+    section('the clock'),
+    expand_set(clock, 1796659200.0), expand_set(zone, 'UTC'),
+    forall(member(T-Want,
+                  ['What is the date?'-'The date is 7 December 2026.',
+                   'What is the time?'-'The time is 16:00.',
+                   'What is the year?'-'The year is 2026.',
+                   'What is the month?'-'The month is December.',
+                   'What is the day?'-'The day is Monday.']),
+           ( last_outcomes(T, 1, Rs),
+             ( memberchk(clock-found([answer(_, A)]), Rs) -> true ; A = Rs ),
+             check(T, A, Want) )),
+    last_outcomes('What is today?', 1, Rs6),
+    ( memberchk(clock-found([answer(C6, _)]), Rs6) -> true ; C6 = Rs6 ),
+    check('today, its code', C6, today(monday, date(2026, 12, 7))),
+    last_outcomes('Is it Monday?', 1, Rs7),
+    ( memberchk(clock-found([proved(_, clock(D7))]), Rs7) -> true ; D7 = Rs7 ),
+    check('is it Monday: the clock says so', D7, monday),
+    last_outcomes('Is it Friday?', 1, Rs8),
+    ( memberchk(clock-false([disproved(_, clock(D8))]), Rs8) -> true ; D8 = Rs8 ),
+    check('is it Friday: the clock says Monday', D8, monday),
+    expand_set(clock, now), expand_set(zone, local).
+
 conditions :-
     section('a condition that waits'),
     expand_text(english, 'If it rains, take an umbrella.', [_-sentence(_, _, _, [expanded(_, R1)], _)]),
@@ -198,6 +225,37 @@ wordnet :-
     ;   format("  SKIP WordNet: no index.noun in ~w~n", [Dir])
     ).
 
+%% WordNet's other parts of speech, instances, parts and senses by topic
+%% (since 1.222.0).
+wordnet_more :-
+    section('WordNet, its other parts'),
+    expand_get(wordnet, Dir),
+    (   atom_concat(Dir, '/index.verb', F), exists_file(F)
+    ->  last_outcomes('What does run mean?', 1, R1),
+        ( memberchk(wordnet-found(Ds1), R1) -> findall(S, member(definition(run, S, _), Ds1), Ss1) ; Ss1 = R1 ),
+        check('a bare word: its noun and its verb senses', Ss1, [1, 2, 3, verb(1), verb(2), verb(3)]),
+        last_outcomes('Is Paris a city?', 1, R2),
+        ( memberchk(wordnet-found([instance_of(W2, city, P2)]), R2) -> true ; W2 = R2, P2 = R2 ),
+        check('an instance, up its instance hypernym', W2-P2, 'Paris'-[paris, national_capital, city]),
+        last_outcomes('Is a wheel a part of a car?', 1, R3),
+        ( memberchk(wordnet-found([part_of(wheel, car, P3, M3)]), R3) -> true ; P3 = R3, M3 = R3 ),
+        check('a part of a kind of the whole', P3-M3, [car, motor_vehicle]-car_wheel),
+        last_outcomes('Does a car have a wheel?', 1, R4),
+        ( memberchk(wordnet-found([part_of(wheel, car, _, _)]), R4) -> V4 = part ; V4 = R4 ),
+        check('have: the same part', V4, part),
+        last_outcomes('Is a wheel a part of a dog?', 1, R5),
+        ( memberchk(wordnet-O5, R5) -> true ; O5 = R5 ),
+        check('no part of a dog', O5, none(not_a_part)),
+        last_outcomes('What is a mouse?', 1, R6),
+        ( memberchk(wordnet-found([definition(mouse, S6, _)|_]), R6) -> true ; S6 = R6 ),
+        check('alone: the first sense first', S6, 1),
+        expand_reset,
+        last_outcomes('The computer has a keyboard. What is a mouse?', 1, R7),
+        ( memberchk(wordnet-found([definition(mouse, S7, _)|_]), R7) -> true ; S7 = R7 ),
+        check('beside a computer: the device first', S7, 4)
+    ;   format("  SKIP WordNet's other parts: no index.verb in ~w~n", [Dir])
+    ).
+
 model :-
     section('the model, through a stub'),
     last_outcomes('What is a calculator?', 1, R1),
@@ -217,17 +275,17 @@ model :-
 
 program :-
     section('a program''s own tool'),
-    expand_register(clock, [find_answer/2], test_clock, 'the time of day'),
+    expand_register(timetable, [find_answer/2], test_clock, 'the trains'' times'),
     expand_tools(T1), pairs_keys(T1, N1),
-    check('registered after the built-in tools', N1, [kb, number, wordnet, agenda, clock]),
+    check('registered after the built-in tools', N1, [kb, number, clock, wordnet, agenda, timetable]),
     last_outcomes('When does the train leave?', 1, R1),
     check('called beside the others, its results gathered', R1,
-          [kb-none(not_known), clock-found([answer(noon, 'It leaves at noon.')])]),
+          [kb-none(not_known), timetable-found([answer(noon, 'It leaves at noon.')])]),
     expand_register(broken, test_broken_takes, test_broken, 'a tool that raises'),
     last_outcomes('When does the train leave?', 1, R2),
     ( memberchk(broken-error(boom), R2) -> V2 = kept ; V2 = R2 ),
     check('a tool that raises is in the results', V2, kept),
-    expand_unregister(broken), expand_unregister(clock),
+    expand_unregister(broken), expand_unregister(timetable),
     expand_unregister(kb),
     last_outcomes('Who sees the cat?', 1, R3),
     check('a built-in tool turned off', R3, []),

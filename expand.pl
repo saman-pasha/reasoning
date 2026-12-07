@@ -125,6 +125,7 @@
 :- dynamic '$ex_count'/1.
 :- dynamic '$ex_lastq'/1.       % the claim of the last yes/no question
 :- dynamic '$ex_alt'/3.         % Head, Body, Text: a statement's other readings
+:- dynamic '$ex_wn'/6.          % Pos, Offset, Words, Pointers, Lexfile, Gloss: WordNet's synsets read
 
 %% ---- options ---------------------------------------------------------------
 
@@ -133,6 +134,8 @@ ex_default(depth, 12).
 ex_default(answers, 10).
 ex_default(senses, 3).
 ex_default(lang, english).
+ex_default(clock, now).
+ex_default(zone, local).
 ex_default(wordnet, Dir) :-
     (   getenv('WNSEARCHDIR', D0), D0 \== '' -> Dir = D0
     ;   Dir = '/usr/share/wordnet'
@@ -142,7 +145,8 @@ expand_set(O, V) :-
     must_be(atom, O),
     (   ex_default(O, _) -> true ; throw(error(domain_error(expand_option, O), _)) ),
     retractall('$ex_opt'(O, _)),
-    assertz('$ex_opt'(O, V)).
+    assertz('$ex_opt'(O, V)),
+    ( O == wordnet -> retractall('$ex_wn'(_, _, _, _, _, _)) ; true ).
 
 expand_get(O, V) :-
     (   '$ex_opt'(O, V0) -> V = V0 ; ex_default(O, V) ).
@@ -166,8 +170,10 @@ ex_builtin(kb, ex_kb_takes, ex_kb_run,
            'a knowledge base of the session: keeps level 2''s clauses, proves claims and questions against them').
 ex_builtin(number, ex_nb_takes, ex_nb_run,
            'numbers said in words: a sum, a difference or a product worked out, and a statement of one checked').
+ex_builtin(clock, ex_ck_takes, ex_ck_run,
+           'the date and the time of day, from the system''s clock').
 ex_builtin(wordnet, ex_wn_takes, ex_wn_run,
-           'WordNet''s nouns: the senses of a noun, and whether a thing is a kind of another').
+           'WordNet: the senses of a word, whether a thing is a kind or an instance of another, and whether it is a part of another').
 ex_builtin(agenda, ex_ag_takes, ex_ag_run,
            'what is asked to be done, kept in order; a reply to a greeting, a thanks or an apology').
 ex_builtin(model, ex_md_takes, ex_md_run,
@@ -897,19 +903,105 @@ ex_nb_text(V, T) :- atom_number(T, V).
 
 ex_nb_np(V, np(W, sg, mass, [])) :- ex_nb_text(V, W).
 
+%% ---- the clock ---------------------------------------------------------------
+
+%% THE CLOCK (since 1.222.0): `What is the date?', `What is the time?', the
+%% year, the month and the day, `What is today?', and `Is it Monday?' are
+%% answered from the system's clock (get_time/1), or from the stamp
+%% expand_set(clock, Seconds) gives (a test's), in local time or in the
+%% zone expand_set(zone, Z) names (stamp_date_time/3's: 'UTC', or an
+%% offset in seconds west). Its answers are
+%% English's, written by format/3, whatever the session's language.
+ex_ck_takes(find_answer(_, Q)) :- ex_ck_question(Q, _).
+ex_ck_takes(find_definition(X)) :- ex_ck_today(X).
+ex_ck_takes(find_explanation(X)) :- ex_ck_today(X).
+ex_ck_takes(A) :- ( A = verify(C) ; A = check_truth(C) ), ex_ck_claim(C, _, _).
+
+ex_ck_question(question(Q), K) :- !, ex_ck_question(Q, K).
+ex_ck_question(copula(present, pos, wh(what), np(K, sg, def, [])), K) :- ex_ck_kind(K).
+ex_ck_question(copula(present, pos, np(K, sg, def, []), wh(what)), K) :- ex_ck_kind(K).
+
+ex_ck_kind(K) :- memberchk(K, [date, time, year, month, day]).
+
+ex_ck_today(np(today, sg, _, [])).
+
+%% `Is it Monday?', `It is December.', `Today is Monday.': a weekday's or
+%% a month's name said of it or of today.
+ex_ck_claim(C0, Pol, W) :-
+    ex_unref(C0, C), compound(C),
+    C = copula(present, Pol, S, np(W, sg, _, [])),
+    ( S = pron(3, sg, _) -> true ; ex_ck_today(S) ),
+    ( ex_ck_weekday(W, _) -> true ; ex_ck_month(W, _) ).
+
+ex_ck_run(find_answer(_, Q), found([answer(Code, T)])) :-
+    ex_ck_question(Q, K), ex_ck_now(St), ex_ck_say(K, St, Code, T).
+ex_ck_run(find_definition(_), found([answer(Code, T)])) :- ex_ck_now(St), ex_ck_say(today, St, Code, T).
+ex_ck_run(find_explanation(_), found([answer(Code, T)])) :- ex_ck_now(St), ex_ck_say(today, St, Code, T).
+ex_ck_run(A, O) :-
+    A =.. [_, C], ex_ck_claim(C, Pol, W), ex_ck_now(St), ex_ir_text(C, T),
+    ex_ck_date(St, DT), DT = date(_, Mo, _, _, _, _, _, _, _),
+    format_time(atom(Dn0), '%A', DT), downcase_atom(Dn0, Dn),
+    ex_ck_month(Mn, Mo),
+    (   ex_ck_weekday(W, _) -> Is = Dn ; Is = Mn ),
+    (   ( W == Is -> Pol == pos ; Pol == neg )
+    ->  O = found([proved(T, clock(Is))])
+    ;   O = false([disproved(T, clock(Is))])
+    ).
+
+ex_ck_now(St) :-
+    expand_get(clock, C),
+    (   number(C) -> St = C ; get_time(St) ).
+
+%% Each answer's Cocolog-like code and its English.
+ex_ck_say(K, St, Code, T) :-
+    ex_ck_date(St, DT), DT = date(Y, Mo, D, H, Mi, _, _, _, _),
+    format_time(atom(Dn0), '%A', DT), downcase_atom(Dn0, Dn),
+    ex_ck_month(Mn, Mo), ex_cap(Mn, MN), ex_cap(Dn, DN),
+    (   K == date -> Code = date(Y, Mo, D), format(atom(T), 'The date is ~d ~w ~d.', [D, MN, Y])
+    ;   K == time -> Code = time(H, Mi), format(atom(T), 'The time is ~d:~|~`0t~d~2+.', [H, Mi])
+    ;   K == year -> Code = year(Y), format(atom(T), 'The year is ~d.', [Y])
+    ;   K == month -> Code = month(Mn), format(atom(T), 'The month is ~w.', [MN])
+    ;   K == day -> Code = day(Dn), format(atom(T), 'The day is ~w.', [DN])
+    ;   K == today -> Code = today(Dn, date(Y, Mo, D)), format(atom(T), 'Today is ~w, ~d ~w ~d.', [DN, D, MN, Y])
+    ).
+
+ex_ck_date(St, DT) :- expand_get(zone, Z), stamp_date_time(St, DT, Z).
+
+ex_cap(A, B) :- sub_atom(A, 0, 1, _, C0), sub_atom(A, 1, _, 0, R), upcase_atom(C0, C), atom_concat(C, R, B).
+
+ex_ck_weekday(monday, 1). ex_ck_weekday(tuesday, 2). ex_ck_weekday(wednesday, 3).
+ex_ck_weekday(thursday, 4). ex_ck_weekday(friday, 5). ex_ck_weekday(saturday, 6).
+ex_ck_weekday(sunday, 7).
+ex_ck_month(january, 1). ex_ck_month(february, 2). ex_ck_month(march, 3). ex_ck_month(april, 4).
+ex_ck_month(may, 5). ex_ck_month(june, 6). ex_ck_month(july, 7). ex_ck_month(august, 8).
+ex_ck_month(september, 9). ex_ck_month(october, 10). ex_ck_month(november, 11). ex_ck_month(december, 12).
+
 %% ---- WordNet -----------------------------------------------------------------
 
+%% WordNet 3.0's four parts of speech (since 1.222.0; nouns alone through
+%% 1.221.0). A noun phrase with an article is defined by the noun's senses,
+%% a bare word (`What does run mean?', `What is today?') by every part of
+%% speech it has, each up to the senses option; a noun's senses in a
+%% lexicographer file of the knowledge base's nouns come first (`The
+%% computer has a keyboard. What is a mouse?': the device before the
+%% rodent). `X is a Y' follows X's hypernyms and its instance hypernyms
+%% (`Is Paris a city?': an instance); `X is a part of Y' and `Y has an X'
+%% follow Y's kinds up to one with a part, a member or a substance that is
+%% X or a kind of X (`A wheel is a part of a car.': a car is a wheeled
+%% vehicle, which has the part wheel).
 ex_wn_takes(A) :-
     (   A = find_definition(X) ; A = find_explanation(X) ), !,
     ex_np_word(X, _).
 ex_wn_takes(A) :-
     (   A = verify(C) ; A = check_truth(C) ), !,
-    ex_isa_claim(C, _, _).
+    (   ex_isa_claim(C, _, _) -> true ; ex_part_claim(C, _, _) ).
 
 ex_wn_run(find_definition(X), O) :- ex_wn_define(X, O).
 ex_wn_run(find_explanation(X), O) :- ex_wn_define(X, O).
-ex_wn_run(verify(C), O) :- ex_wn_isa(C, O).
-ex_wn_run(check_truth(C), O) :- ex_wn_isa(C, O).
+ex_wn_run(verify(C), O) :- ex_wn_claim(C, O).
+ex_wn_run(check_truth(C), O) :- ex_wn_claim(C, O).
+
+ex_wn_claim(C, O) :- ( ex_isa_claim(C, _, _) -> ex_wn_isa(C, O) ; ex_wn_part(C, O) ).
 
 ex_np_word(np(N, _, _, _), N) :- atom(N), !.
 ex_np_word(name(N), N) :- atom(N), !.
@@ -921,35 +1013,106 @@ ex_isa_claim(C, X, Y) :-
     nonvar(T), P == pos,
     ex_np_word(S, X), nonvar(Pr), Pr = np(Y, _, _, _), atom(Y).
 
+%% `X is a part of Y', `X is part of Y', `Y has an X': X and Y.
+ex_part_claim(C0, X, Y) :-
+    ex_unref(C0, C), compound(C),
+    (   C = copula(_, pos, S, Of), nonvar(Of), Of = of(P, np(part, _, _, _))
+    ->  ex_np_word(S, X), ex_np_word(P, Y)
+    ;   C = clause(have, _, pos, P, S)
+    ->  ex_np_word(P, Y), ex_np_word(S, X)
+    ),
+    atom(X), atom(Y).
+
 ex_wn_dir(Dir) :-
     expand_get(wordnet, Dir),
     atom_concat(Dir, '/index.noun', F), exists_file(F).
 
 ex_wn_define(X, O) :-
     (   \+ ex_wn_dir(_) -> O = none(no_wordnet)
-    ;   ex_np_word(X, W), ex_wn_offsets(W, Offs), Offs \== []
-    ->  expand_get(senses, Max),
-        findall(definition(W, I, G), ( nth1(I, Offs, Off), I =< Max, ex_wn_synset(Off, _, _, G) ), Ds),
-        O = found(Ds)
+    ;   ex_np_word(X, W),
+        ( X = np(_, _, mass, _) -> Ps = [noun, verb, adj, adv] ; X = np(_, _, _, _) -> Ps = [noun] ; Ps = [noun, verb, adj, adv] ),
+        findall(Ds, ( member(Pos, Ps), ex_wn_pos_defs(Pos, W, Ds) ), Dss),
+        append(Dss, All), All \== []
+    ->  O = found(All)
     ;   O = none(no_entry)
     ).
+
+ex_wn_pos_defs(Pos, W, Ds) :-
+    ex_wn_offsets(Pos, W, Offs), Offs \== [],
+    expand_get(senses, Max),
+    findall(I-Off, nth1(I, Offs, Off), IOs0),
+    ( Pos == noun -> ex_wn_by_topic(IOs0, IOs1) ; IOs1 = IOs0 ),
+    ex_take(Max, IOs1, IOs),
+    findall(definition(W, S, G),
+            ( member(I-Off, IOs), ex_wn_synset(Pos, Off, _, _, _, G), ( Pos == noun -> S = I ; S =.. [Pos, I] ) ), Ds).
+
+%% The senses whose lexicographer file holds a first sense of a noun the
+%% knowledge base names come first, the rest after, each in WordNet's order.
+ex_wn_by_topic(IOs, IOs1) :-
+    findall(L, ( '$ex_kb'(N, H, _, _), N \== hyp, ex_sub_const(H, C), ex_const_head(C, Nn),
+                 ex_wn_offsets(noun, Nn, [O1|_]), ex_wn_synset(noun, O1, _, _, L, _) ), Ls0),
+    sort(Ls0, Ls),
+    (   Ls == [] -> IOs1 = IOs
+    ;   partition([_-Off]>>( ex_wn_synset(noun, Off, _, _, L1, _), memberchk(L1, Ls) ), IOs, In, Out),
+        append(In, Out, IOs1)
+    ).
+
+ex_const_head(the(X), N) :- ex_noun_mods(X, N, _, _).
+ex_const_head(a(X), N) :- ex_noun_mods(X, N, _, _).
 
 ex_wn_isa(C, O) :-
     ex_isa_claim(C, X, Y),
     (   \+ ex_wn_dir(_) -> O = none(no_wordnet)
-    ;   ex_wn_offsets(X, Offs), Offs \== []
-    ->  (   ex_wn_path(Offs, Y, Path)
-        ->  O = found([is_a(X, Y, Path)])
+    ;   ex_wn_offsets(noun, X, Offs), Offs \== []
+    ->  (   ex_wn_path(Offs, Y, Off, Path)
+        ->  (   ex_wn_synset(noun, Off, _, Ptrs, _, _), memberchk('@i'-_-n, Ptrs)
+            ->  O = found([instance_of(X, Y, Path)])
+            ;   O = found([is_a(X, Y, Path)])
+            )
         ;   O = none(not_a_kind)
         )
     ;   O = none(no_entry)
     ).
 
-%% The synsets of a noun: its index line found by halving the file.
-ex_wn_offsets(W0, Offs) :-
+ex_wn_part(C, O) :-
+    ex_part_claim(C, X, Y),
+    (   \+ ex_wn_dir(_) -> O = none(no_wordnet)
+    ;   ex_wn_offsets(noun, X, OXs), OXs \== [], ex_wn_offsets(noun, Y, OYs), OYs \== []
+    ->  (   member(OY, OYs), ex_wn_part_up(OY, OXs, 8, [], Rev, M)
+        ->  reverse(Rev, Path), O = found([part_of(X, Y, Path, M)])
+        ;   O = none(not_a_part)
+        )
+    ;   O = none(no_entry)
+    ).
+
+%% Up Y's kinds (eight steps at most) to one with a part, a member or a
+%% substance (%p, %m, %s) that is one of X's senses or a kind of one (four
+%% steps up at most); M names that part.
+ex_wn_part_up(Off, OXs, _, Seen, [W|Seen], M) :-
+    ex_wn_synset(noun, Off, [W|_], Ptrs, _, _),
+    member(Sym-P-n, Ptrs), memberchk(Sym, ['%p', '%m', '%s']),
+    ex_wn_reaches(P, OXs, 4), !,
+    ex_wn_synset(noun, P, [M|_], _, _, _).
+ex_wn_part_up(Off, OXs, D, Seen, Path, M) :-
+    D > 0, D1 is D - 1,
+    ex_wn_synset(noun, Off, [W|_], Ptrs, _, _),
+    member(Sym-H-n, Ptrs), memberchk(Sym, ['@', '@i']),
+    ex_wn_part_up(H, OXs, D1, [W|Seen], Path, M), !.
+
+ex_wn_reaches(P, OXs, _) :- memberchk(P, OXs), !.
+ex_wn_reaches(P, OXs, D) :-
+    D > 0, D1 is D - 1,
+    ex_wn_synset(noun, P, _, Ptrs, _, _),
+    member(Sym-H-n, Ptrs), memberchk(Sym, ['@', '@i']),
+    ex_wn_reaches(H, OXs, D1), !.
+
+%% The synsets of a word of a part of speech: its index line found by
+%% halving the file.
+ex_wn_offsets(Pos, W0, Offs) :-
     ex_wn_dir(Dir),
     downcase_atom(W0, W),
-    atom_concat(Dir, '/index.noun', F),
+    atomic_list_concat([Dir, '/index.', Pos], F),
+    exists_file(F),
     size_file(F, Size),
     setup_call_cleanup(open(F, read, S), ex_wn_find(S, W, 0, Size, Line), close(S)),
     Line \== none,
@@ -993,44 +1156,57 @@ ex_wn_key(L, K) :-
     (   sub_string(L, B, _, _, ' ') -> sub_string(L, 0, B, _, K0) ; K0 = L ),
     atom_string(K, K0).
 
-%% A synset of data.noun: its words, its hypernyms and its gloss.
-ex_wn_synset(Off, Words, Hypers, Gloss) :-
+%% A synset of a part of speech's data file: its words, its pointers
+%% (Symbol-Offset-Pos), its lexicographer file and its gloss; each read once
+%% a process ('$ex_wn'/6, cleared when the wordnet option changes).
+ex_wn_synset(Pos, Off, Words, Ptrs, Lex, Gloss) :-
+    (   '$ex_wn'(Pos, Off, Words0, Ptrs0, Lex0, Gloss0) -> true
+    ;   ex_wn_read(Pos, Off, Words0, Ptrs0, Lex0, Gloss0),
+        assertz('$ex_wn'(Pos, Off, Words0, Ptrs0, Lex0, Gloss0))
+    ),
+    Words = Words0, Ptrs = Ptrs0, Lex = Lex0, Gloss = Gloss0.
+
+ex_wn_read(Pos, Off, Words, Ptrs, Lex, Gloss) :-
     ex_wn_dir(Dir),
-    atom_concat(Dir, '/data.noun', F),
+    atomic_list_concat([Dir, '/data.', Pos], F),
     setup_call_cleanup(open(F, read, S), ( stream_seek(S, Off), read_line_to_string(S, L) ), close(S)),
     (   sub_string(L, B, _, A, ' | ') -> sub_string(L, 0, B, _, Head), sub_string(L, _, A, 0, G0)
     ;   Head = L, G0 = ''
     ),
     atom_string(G1, G0), ex_trim(G1, Gloss),
-    ex_wn_words(Head, Words, Hypers).
-
-ex_wn_words(Head, Words, Hypers) :-
-    ex_fields(Head, [_, _, _, WC|Rest]),
+    ex_fields(Head, [_, LexA, _, WC|Rest]),
+    atom_number(LexA, Lex),
     atom_concat('0x', WC, Hex), atom_number(Hex, NW),
-    N2 is NW * 2, length(WL, N2), append(WL, [PC|Ptrs], Rest),
-    findall(W, ( nth1(I, WL, W0), I mod 2 =:= 1, downcase_atom(W0, W) ), Words),
+    N2 is NW * 2, length(WL, N2), append(WL, [PC|PtrF], Rest),
+    findall(W, ( nth1(I, WL, W0), I mod 2 =:= 1, ex_wn_lemma(W0, W) ), Words),
     atom_number(PC, NP),
-    ex_wn_ptrs(NP, Ptrs, Hypers).
+    ex_wn_ptrs(NP, PtrF, Ptrs).
+
+%% An adjective's lemma may carry its place in parentheses (`galore(ip)').
+ex_wn_lemma(W0, W) :-
+    downcase_atom(W0, W1),
+    (   sub_atom(W1, B, 1, _, '('), sub_atom(W1, _, 1, 0, ')') -> sub_atom(W1, 0, B, _, W) ; W = W1 ).
 
 ex_wn_ptrs(0, _, []) :- !.
-ex_wn_ptrs(N, [Sym, OffS, Pos, _|Rest], Hs) :-
+ex_wn_ptrs(N, [Sym, OffS, Pos0, _|Rest], [Sym-Off-Pos|Ps]) :-
     N1 is N - 1,
-    (   memberchk(Sym, ['@', '@i']), Pos == n -> atom_number(OffS, Off), Hs = [Off|Hs1] ; Hs = Hs1 ),
-    ex_wn_ptrs(N1, Rest, Hs1).
+    atom_number(OffS, Off), ( Pos0 == s -> Pos = a ; Pos = Pos0 ),
+    ex_wn_ptrs(N1, Rest, Ps).
 
-%% A path up the hypernyms from one of X's senses to a synset with the word
-%% Y (twelve steps at most), each step named by its synset's first word.
-ex_wn_path(Offs, Y, Path) :-
+%% A path up the hypernyms and the instance hypernyms from one of X's senses
+%% (Off) to a synset with the word Y (twelve steps at most), each step named
+%% by its synset's first word.
+ex_wn_path(Offs, Y, Off, Path) :-
     member(Off, Offs),
     ex_wn_up([Off], Y, 12, [], Rev), !,
-    reverse(Rev, Path0), Path = Path0.
+    reverse(Rev, Path).
 
 ex_wn_up([Off|_], Y, _, Seen, [W|Seen]) :-
-    ex_wn_synset(Off, Ws, _, _), memberchk(Y, Ws), !, Ws = [W|_].
+    ex_wn_synset(noun, Off, Ws, _, _, _), memberchk(Y, Ws), !, Ws = [W|_].
 ex_wn_up([Off|Offs], Y, D, Seen, Path) :-
     D > 0, D1 is D - 1,
-    ex_wn_synset(Off, Ws, Hs, _), Ws = [W|_],
-    (   member(H, Hs), ex_wn_up([H], Y, D1, [W|Seen], Path)
+    ex_wn_synset(noun, Off, Ws, Ptrs, _, _), Ws = [W|_],
+    (   member(Sym-H-n, Ptrs), memberchk(Sym, ['@', '@i']), ex_wn_up([H], Y, D1, [W|Seen], Path)
     ->  true
     ;   ex_wn_up(Offs, Y, D, Seen, Path)
     ).
@@ -1173,7 +1349,25 @@ ex_item_text(conflict(T, C), X) :- format(atom(X), 'it disagrees with a known fa
 ex_item_text(consistent, 'it agrees with the known facts').
 ex_item_text(answer(_, T), X) :- format(atom(X), 'an answer: ~w', [T]).
 ex_item_text(count(N, _), X) :- format(atom(X), 'the number: ~d', [N]).
-ex_item_text(definition(W, I, G), X) :- format(atom(X), '~w, sense ~d: ~w', [W, I, G]).
+ex_item_text(definition(W, I, G), X) :-
+    (   integer(I) -> format(atom(X), '~w, sense ~d: ~w', [W, I, G])
+    ;   I =.. [Pos, N], ex_pos_name(Pos, PN), format(atom(X), '~w (~w), sense ~d: ~w', [W, PN, N, G])
+    ).
+ex_pos_name(verb, 'a verb').
+ex_pos_name(adj, 'an adjective').
+ex_pos_name(adv, 'an adverb').
+ex_item_text(instance_of(W, K, P), X) :-
+    atomic_list_concat(P, ' > ', PT),
+    ex_a(K, AK),
+    format(atom(X), 'true: ~w is an instance of ~w (~w)', [W, AK, PT]).
+ex_item_text(part_of(W, Y, P, M), X) :-
+    atomic_list_concat(P, ' > ', PT),
+    ex_a(W, AW), ex_a(Y, AY),
+    format(atom(X), 'true: ~w is a part of ~w (~w, which has the part ~w)', [AW, AY, PT, M]).
+
+%% A noun with its indefinite article (an before a vowel's letter).
+ex_a(W, A) :-
+    (   sub_atom(W, 0, 1, _, C), memberchk(C, [a, e, i, o, u]) -> atom_concat('an ', W, A) ; atom_concat('a ', W, A) ).
 ex_item_text(is_a(W, K, P), X) :-
     atomic_list_concat(P, ' > ', PT),
     format(atom(X), 'true: a ~w is a kind of ~w (~w)', [W, K, PT]).
@@ -1189,12 +1383,14 @@ ex_how_text(fact(C), T) :- format(atom(T), 'shown by ~w', [C]).
 ex_how_text(rule(C), T) :- format(atom(T), 'shown for any individual of ~w', [C]).
 ex_how_text(other(H), T) :- ex_how_text(H, T0), format(atom(T), '~w, in another reading of a statement', [T0]).
 ex_how_text(number(E), T) :- format(atom(T), 'worked out: ~w', [E]).
+ex_how_text(clock(E), T) :- format(atom(T), 'the clock says: ~w', [E]).
 
 ex_why(not_known, 'nothing known proves it or its denial').
 ex_why(no_logic, 'level 2 has no logic form for it').
 ex_why(no_entry, 'no entry').
 ex_why(no_wordnet, 'WordNet''s files are not there').
 ex_why(not_a_kind, 'no path up its hypernyms reaches it').
+ex_why(not_a_part, 'none of its kinds has it as a part').
 ex_why(no_question, 'no question before it').
 ex_why(no_query, 'no query').
 ex_why(no_model, 'no model (expand_set(model, on), and a key or a stub)').

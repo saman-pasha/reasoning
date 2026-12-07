@@ -18,7 +18,9 @@
 %% registers. Since 1.221.0 a fact also says what it holds inside (`The
 %% dog barked yesterday.' says that the dog barked), `where', `when', `how'
 %% and `why' are answered from the adjuncts kept, and a number tool works
-%% out sums said in words.
+%% out sums said in words. Since 1.222.0 a clock tool tells the date and
+%% the time, and WordNet's verbs, adjectives, adverbs, instances and parts
+%% are asked too.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -33,6 +35,8 @@ main :-
     said,
     beside_itself,
     numbers,
+    clock,
+    wordnet_more,
     format("~ndone~n", []).
 
 %% The outcomes of one action of a text's last sentence, by tool.
@@ -145,6 +149,36 @@ numbers :-
     (   R2 = [kb-false([disproved(_, number(E2))])] -> true ; E2 = R2 ),
     must('a false sum, refused', E2, '4, not 5').
 
+
+%% 9. THE CLOCK (since 1.222.0). The date and the time of day, from the
+%% system's clock; here from a stamp the lesson gives, in the UTC zone, so
+%% the answer is the same whenever the lesson runs.
+clock :-
+    expand_reset,
+    expand_set(clock, 1796659200.0), expand_set(zone, 'UTC'),
+    outcomes('What is the date?', 1, R1),
+    (   memberchk(clock-found([answer(_, T1)]), R1) -> true ; T1 = R1 ),
+    must('the date', T1, 'The date is 7 December 2026.'),
+    outcomes('Is it Friday?', 1, R2),
+    (   memberchk(clock-false([disproved(_, clock(D2))]), R2) -> true ; D2 = R2 ),
+    must('not Friday: the clock says', D2, monday),
+    expand_set(clock, now), expand_set(zone, local).
+
+%% 10. MORE OF WORDNET (since 1.222.0). A name is an instance of a kind,
+%% and a thing is a part of another where a kind of the whole has it as a
+%% part.
+wordnet_more :-
+    expand_reset,
+    expand_get(wordnet, Dir),
+    (   atom_concat(Dir, '/index.noun', F), exists_file(F)
+    ->  outcomes('Is Paris a city?', 1, R1),
+        (   memberchk(wordnet-found([instance_of(_, _, P1)]), R1) -> true ; P1 = R1 ),
+        must('Paris, an instance of a capital, a capital a city', P1, [paris, national_capital, city]),
+        outcomes('Is a wheel a part of a car?', 1, R2),
+        (   memberchk(wordnet-found([part_of(_, _, P2, M2)]), R2) -> true ; P2 = R2, M2 = R2 ),
+        must('a car is a motor vehicle, which has car wheels', P2-M2, [car, motor_vehicle]-car_wheel)
+    ;   show('WordNet', not_there)
+    ).
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support

@@ -44,7 +44,7 @@ that takes an action is in its results. expand_kb_save/1 and
 expand_kb_load/1 keep the knowledge base in a file, a clause a line
 (tools/mine/expand.pl's `kb=FILE`).
 
-**Not done** (1.219.0), items 1 and 2 done in 1.221.0:
+**Not done** (1.219.0), items 1 and 2 done in 1.221.0, 3 and 4 in 1.222.0:
 
 1. The knowledge base keeps a statement's FIRST logic reading only (`A
    cat barks.' is the rule bark(A) :- cat(A)), and nothing of a statement
@@ -115,7 +115,43 @@ kept facts once a question.
 2. The number tool knows English's words from zero to ninety-nine;
    `twenty-one' read as a noun with a hyphen, and `three times two' is no
    product the reader reads (an adverb three_times).
-3. The other items of 1.219.0's list (3 to 6) are 1.222.0's and 1.223.0's.
+3. The other items of 1.219.0's list: 3 and 4 in 1.222.0, 5 and 6 are
+   1.223.0's.
+
+**1.222.0: the 1.219.0 not-done list, items 3 and 4:**
+
+- THE CLOCK (`clock`, a built-in tool): `What is the date?', `What is the
+  time?', the year, the month and the day (`The date is 7 December 2026.',
+  `The time is 16:00.'), `What is today?' (`Today is Monday, 7 December
+  2026.') and `Is it Monday?' (true or false by the clock) are answered
+  from the system's clock, or from expand_set(clock, Seconds) (a test's
+  stamp), in local time or in the zone expand_set(zone, Z) names. Its
+  answers are English's. A program's tool may no longer be named clock
+  (the built-in tools' names are refused); the tests' timetable is one.
+- WORDNET'S FOUR PARTS OF SPEECH: a noun phrase with an article is defined
+  by its noun's senses, a bare word (`What does run mean?', `What is
+  today?') by every part of speech it has (run (a verb), sense 1: ...).
+- SENSES BY TOPIC: a noun's senses in a lexicographer file of the
+  knowledge base's nouns come first (`The computer has a keyboard. What is
+  a mouse?': sense 4, the device, before the rodent).
+- INSTANCES: `Is Paris a city?' is instance_of('Paris', city, [paris,
+  national_capital, city]) (`Paris is an instance of a city').
+- PARTS: `Is a wheel a part of a car?' and `Does a car have a wheel?' go
+  up the whole's kinds (eight steps) to one with a part, a member or a
+  substance (%p, %m, %s) that is the part or a kind of it (four steps):
+  part_of(wheel, car, [car, motor_vehicle], car_wheel); none(not_a_part)
+  where no kind has it.
+- A synset is read once a process (`'$ex_wn'/6`), cleared when the
+  wordnet option changes.
+
+**Not done** (1.222.0):
+
+1. `What time is it?', `What day is it today?' and `What month is it?'
+   are not read into the IR, so the clock is not asked.
+2. The clock's answers and WordNet's glosses are English whatever the
+   session's language.
+3. A noun's senses are ordered by topic only where the knowledge base has
+   nouns; a sentence's own other nouns are not asked.
 
 ## IR MINING (the owner, 2026-12-07)
 
