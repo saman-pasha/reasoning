@@ -106,6 +106,29 @@ animal's bare noun after a first noun no adjective has as its word**
 adjective, `a small and black dog` stays one dog (test/typology.pl).
 Measured on both sets: 0 and 2 lines changed.
 
+Since 1.232.0 (the 1.231.0 not-done list): **the paragraph is RUNS**
+(`aq_emit/4`, `aq_run_of/4`): the items next to each other whose
+`'$aq_lead'` has one key are put out together, and then the definitions
+each of them brings, so no definition stops a join or a pronoun. **A
+clause with adjuncts is asked again by its core** (`aq_core/2`, asked by
+`aq_check/4` after the kind, kind `core(CoreText)`): the core is checked by the
+tools or held by the gloss step alone (`aq_core_support/2`) -- with the
+deeper step too, 7 of the 40 false sample sentences were held. **The
+deeper step matches by likeness or a NEAR word** (`aq_deep_match/2`,
+`aq_near/2`: the words of a word's first two senses and of their
+hypernyms), and the related sense uses the near words with the noun itself
+out of the context (`aq_related_def/4`): a neighbour of a neighbour held
+`A bee pulls a cart.`, and wing's third sense led lift to the elevator.
+**`aq_stem/2` takes -ies to -y first** (`flies`, `fly`). **A noun's round
+counts its kept sentences** (`aq_sentences/8`'s Max, option
+`term_sentences`; `dropped(S, enough)`), the question's round counts none
+(`inf`). **`aq_refer/4` takes the round's noun as `the N`'s antecedent**
+where `aq_wn_isa/2` holds it a kind of N, with no copula before it.
+**tools/answer/support.pl is the measure** of the checks and of a left
+noun's sense (tools/answer/support.txt: `+`, `-`, `~ noun | sentence |
+word`): run it before and after a change to the checks, and add a false
+sentence that a change holds to the file.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes

@@ -17,8 +17,8 @@
 %% no tool knows is the MODEL's, and one a tool disproves is DROPPED, with
 %% the sentences the reader cannot read. The nouns new in what is kept are
 %% asked about in the next round. What is kept is the answer, each sentence
-%% with its source, each noun's definition after the sentence that brought
-%% the noun.
+%% with its source, each noun's definition after the sentences of one
+%% subject that brought the noun.
 %%
 %% Since 1.229.0: WordNet's sense where no word chooses one (part 6), two
 %% more checks (7), a sentence about a word said of the thing (8), each
@@ -29,7 +29,10 @@
 %% `It' for a subject said again (14). Under `cocolog --embed DIR' the
 %% memory of part 10 is the store's, and a later process takes it. Since
 %% 1.231.0: `the N' that refers back (15), the glosses of the definition's
-%% words (16) and two sentences of one subject joined (17).
+%% words (16) and two sentences of one subject joined (17). Since 1.232.0:
+%% one subject's sentences before the definitions they bring (part 3), the
+%% core of a clause (18), two sentences a noun's round (19), and `the N'
+%% for the round's noun where it is a kind of N (20).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -63,6 +66,9 @@ main :-
     refers_back,
     the_glosses_of_the_glosses,
     joined,
+    the_core,
+    a_nouns_round,
+    a_kind_of_it,
     another_subject,
     format("~ndone~n", []).
 
@@ -117,7 +123,7 @@ the_loop :-
     (   wordnet_here
     ->  answer_question(english, 'A calculator is not a toy. What is a calculator?', T, R),
         must('the answer', T,
-             'A calculator is a small machine that is used for mathematical calculations. It is a machine. A machine is a device and does work. A calculator has keys. A key is a button.'),
+             'A calculator is a small machine that is used for mathematical calculations. It is a machine and has keys. A machine is a device and does work. A key is a button.'),
         R = answer(_, Items, Dropped, stats(Calls, Rounds)),
         findall(S-K, member(item(S, _, K), Items), SKs),
         show('each sentence and its kind', SKs),
@@ -360,6 +366,47 @@ joined :-
         must('the answer', T, 'A whale is any of the larger cetacean mammals having a streamlined body and breathing through a blowhole on the head. It is a large mammal and lives in the ocean.'),
         length(I, N),
         must('items', N, 3),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 18. THE CORE OF A CLAUSE. A sentence whose whole WordNet does not hold
+%% may be held without its adjuncts: `A bird flies.' is (to fly is to
+%% wing, and a bird's gloss has wings), the purpose `to search for food'
+%% is not; the item says which part.
+the_core :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('Why do birds fly?', 'A bird flies to search for food.'),
+        answer_question(english, 'Why do birds fly?', _, answer(_, I, _, _)),
+        findall(K, member(item(_, [model|_], K), I), Ks),
+        must('held in part', Ks, [core('A bird flies.')]),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 19. A NOUN'S ROUND says two of the model's sentences
+%% (answer_set(term_sentences, N)); the rest are dropped and said.
+a_nouns_round :-
+    (   wordnet_here
+    ->  fresh, answer_set(terms, 1),
+        stub('Why do birds fly?', 'A bird flies to search for food.'),
+        stub('What is food?', 'Food provides energy to living things. Food supports growth. Food comes from plants.'),
+        answer_question(english, 'Why do birds fly?', _, answer(_, _, D, _)),
+        must('the third', D, [dropped('Food comes from plants.', enough)]),
+        answer_set(terms, 3)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 20. A KIND OF IT. `The animal' in a whale's round is the whale: WordNet
+%% has a whale a kind of animal.
+a_kind_of_it :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('What is a whale?', 'A whale lives in the ocean. The animal breathes air.'),
+        answer_question(english, 'What is a whale?', _, answer(_, I, _, _)),
+        findall(T, member(item(T, [model|_], _), I), Ts),
+        must('the animal is the whale', Ts, ['A whale lives in the ocean.', 'A whale breathes air.']),
         answer_set(depth, 2)
     ;   show('WordNet', not_there)
     ).

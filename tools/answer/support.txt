@@ -1,0 +1,97 @@
+# tools/answer/support.txt -- the sample of tools/answer/support.pl (since
+# 1.232.0): `+' a sentence that is true, `-' one that is not, `~' a noun,
+# a sentence that names it and a word of the WordNet gloss the sense
+# should have, `|' between. The false sentences take the true ones'
+# predicates with other subjects.
++ A dog barks at strangers.
++ A dog guards a house.
++ A cat catches mice.
++ A cat hunts at night.
++ A bird lays eggs.
++ A bird builds a nest.
++ A bird flies to search for food.
++ A fish swims in water.
++ A fish breathes through gills.
++ A whale lives in the ocean.
++ A whale breathes air through a blowhole.
++ A horse pulls a cart.
++ A horse eats grass.
++ A cow gives milk.
++ A cow eats grass.
++ A bee makes honey.
++ A bee collects nectar from flowers.
++ A tree grows leaves.
++ A tree has a trunk.
++ A flower has petals.
++ A flower produces seeds.
++ A car carries passengers.
++ A car runs on roads.
++ A ship carries cargo across the sea.
++ A ship floats on water.
++ An airplane flies through the air.
++ An airplane carries passengers.
++ A knife cuts food.
++ A knife has a blade.
++ A pen writes with ink.
++ A book has pages.
++ A book contains text.
++ A computer processes data.
++ A computer stores information.
++ The sun gives light.
++ The sun heats the earth.
++ A river flows to the sea.
++ A river carries water.
++ A volcano erupts lava.
++ Food provides energy to living things.
+- A dog lays eggs.
+- A dog flies through the air.
+- A cat makes honey.
+- A cat pulls a cart.
+- A bird gives milk.
+- A bird writes with ink.
+- A fish climbs trees.
+- A fish pulls a cart.
+- A whale grows leaves.
+- A whale lives in the desert.
+- A horse lays eggs.
+- A horse flies through the air.
+- A cow makes honey.
+- A cow breathes through gills.
+- A bee pulls a cart.
+- A bee gives milk.
+- A tree barks at strangers.
+- A tree swims in water.
+- A flower catches mice.
+- A flower flies through the air.
+- A car lays eggs.
+- A car eats grass.
+- A ship grows leaves.
+- A ship gives milk.
+- An airplane swims in water.
+- An airplane eats grass.
+- A knife writes with ink.
+- A knife lays eggs.
+- A pen cuts food.
+- A pen breathes air.
+- A book flies through the air.
+- A book eats grass.
+- A computer lays eggs.
+- A computer grows leaves.
+- The sun swims in water.
+- The sun eats grass.
+- A river builds a nest.
+- A river writes with ink.
+- A volcano makes honey.
+- Food barks at strangers.
+~ lift | The wings produce lift. | aerodynamic
+~ bank | A river has a bank. | sloping
+~ bat | A bat flies at night. | nocturnal
+~ mouse | A computer has a mouse. | hand-operated
+~ key | A calculator has keys. | lever
+~ crane | A crane lifts heavy loads. | heavy
+~ seal | A seal swims in the sea. | marine
+~ bark | A tree has bark. | protective
+~ trunk | A tree has a trunk. | stem
+~ shell | A turtle has a shell. | turtles
+~ wing | A plane has wings. | airfoils
+~ table | A table has four legs. | furniture

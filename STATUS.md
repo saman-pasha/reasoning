@@ -377,6 +377,87 @@ and 306 output tokens.
 5. `The N` refers back only after a copula of the same reply (`X is a ...
    N`); `the N` after another verb's object is read as N.
 
+**1.232.0: THE 1.231.0 NOT-DONE LIST** (the owner, 2026-12-09: "Next").
+Each item of 1.231.0's list, in its order:
+
+1. **One subject's sentences stay together.** The paragraph puts a run of
+   sentences of one subject (its `'$aq_lead'/3`, the noun and its
+   number) next to each other, and the definitions that the run brings
+   come after the last sentence of the run (`aq_emit/4`, `aq_run_of/4`).
+   Through 1.231.0 a definition came right after the sentence that
+   brought its noun, and stopped the join and the pronoun: `It is a large
+   mammal. A mammal is ... A whale lives in the ocean.` is now `It is a
+   large mammal and lives in the ocean. ... A mammal is ...`.
+2. **The core of a clause.** A clause with adjuncts that no check holds
+   whole is asked again without its adjuncts: where its core is checked,
+   or where each word of the core is a word of WordNet's definition of
+   its subject (the gloss step alone, not the deeper step),
+   `item(S, [model, wordnet], core(Core))`, said `the model; WordNet's
+   definition holds `A bird flies.', not the rest`. A word in -ies is
+   its word in -y (`flies`, `fly`). The first cut let the deeper step
+   hold a core too, and 7 false sentences were held: the core step uses
+   the gloss alone now.
+3. **A noun's round says less.** Option `term_sentences` (2): a noun's
+   round keeps two of the model's sentences and drops the rest,
+   `dropped(S, enough)`, said `a noun's round keeps 2 of the model's
+   sentences`. The question's round keeps all of them.
+4. **A larger measure.** tools/answer/support.pl reads
+   tools/answer/support.txt: 40 true sentences, 40 false ones and 12
+   nouns of more than one sense, each with a sentence and a word its
+   right sense's gloss has. Each sentence is checked as the loop checks a
+   model's sentence (`aq_check/4`), and each noun's sense is chosen as
+   the loop chooses one for a noun the calls left. Two changes came from
+   it: the deeper step's words match a gloss word that is like them or
+   one of their NEAR words (`aq_near/2`: the words of a word's first two
+   senses and of their hypernyms), not any WordNet neighbour (`A bee
+   pulls a cart.` and `An airplane swims.` were held through a neighbour
+   of a neighbour); and the related sense uses the near words, with the
+   noun itself no context word (lift found the elevator through the third
+   sense of `wing`). The result:
+
+   | | checked | supported | core | the model's | held |
+   |---|---|---|---|---|---|
+   | 40 true sentences | 3 | 11 | 5 | 21 | 19 |
+   | 40 false sentences | 0 | 0 | 0 | 40 | 0 |
+
+   Of the 12 nouns, 8 take the right sense (bank, bat, mouse, crane,
+   bark, trunk, shell, table) and 4 a wrong one: lift (the related sense,
+   `a wave that lifts the surface of the water or ground`), and key, seal
+   and wing (the first sense by rank: the lock's key, the fastener, the
+   organ, for `A plane has wings.`). The 34 sentences of 1.231.0: 7 of 10
+   true ones supported and 0 of 24 false ones, as before.
+5. **`The N` for the round's noun.** `The N` (no other word) is also the
+   round's noun where WordNet has the round's noun as a kind of N
+   (`aq_refer/4`): in a round about calculators, `The machine has keys.`
+   says `A calculator has keys.`.
+
+The stub tests: test/answer.pl, 26 sections (4 new), 93 checks; lesson 13
+with three parts more (18 to 20), and part 3's paragraph in its new
+order. **The live run, 1.232.0**, the same four questions: 9 calls, all
+9 from the cache (the requests did not change), no new call and no
+tokens.
+
+| question | calls | the answer now |
+|---|---|---|
+| What is a calculator? | 3 | WordNet's calculating machine, `It is a small electronic device and performs arithmetic operations on numbers.` (one sentence now: no definition between the two), two of the device's sentences and two of the operation's (`A device can be electronic.` and `An operation yields a result.` dropped: enough), a number by its first sense by rank |
+| What is a volcano? | 2 | WordNet's fissure, `It is an opening in Earth's crust and allows molten rock to rise from underground.`, the opening's two sentences, the crust and rock from WordNet |
+| A whale is not a fish. What is a whale? | 1 | the cetacean, `It is a large mammal and lives in the ocean. It breathes air through a blowhole and swims with flippers and a tail.`, then the mammal, the ocean and air from WordNet |
+| Why do birds fly? | 3 | `A bird flies to search for food.` and `A bird flies to escape danger.` (core: `A bird flies.`), `The flight carries a bird to nesting grounds.` (core); food's two sentences and the wing's two (four dropped: enough); lift by a related sense |
+
+**Not done** (1.232.0):
+
+1. 21 of the 40 true sample sentences are still the model's: what a
+   thing does to another thing (`A cow gives milk.`, `A knife cuts
+   food.`, `A bee makes honey.`) has no word of the subject's gloss.
+2. The first sense by rank is wrong for 3 of the 12 nouns (key, seal,
+   wing), and the related sense for lift in a context of one sentence.
+3. A core is held where each of its words is a word of the gloss; a core
+   of one word (`A bird flies.`) is a match of one word.
+4. A noun's round keeps its first two sentences, not its two best ones.
+5. A pronoun after a definition can stand for a noun with an adjective:
+   `Rock is material ... It becomes lava at the surface.`, where the
+   model said `The molten rock`.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

@@ -18,7 +18,8 @@
 %% expanding and integrating to use llm for find definition and achive
 %% something like llm response?", then "Yes, build it and test with the
 %% stub first"; and (2026-12-09) "Do the not-done list" (1.229.0), then
-%% "Do the not done list" again (1.230.0), and once more (1.231.0).
+%% "Do the not done list" again (1.230.0), once more (1.231.0), and
+%% "Next" (1.232.0: the 1.231.0 not-done list).
 %%
 %% ---- THE PREDICATES ----------------------------------------------------
 %%
@@ -101,7 +102,16 @@
 %%      or growing in water', and an ocean a body of water; `A whale lives
 %%      in the desert.' is not. Words of one base match (`lives',
 %%      `living'), and a neighbour of more than one word (`body_of_water')
-%%      matches no gloss word. Any other is the
+%%      matches no gloss word. Since 1.232.0 a word of that step matches a
+%%      gloss word that is like it or one of its NEAR words (the words of
+%%      its first two senses and of their hypernyms: `ocean', `sea'), and a
+%%      word in -ies is its word in -y (`flies', `fly'). A clause with
+%%      adjuncts that is not checked or supported whole (`A bird flies to
+%%      search for food.') is asked again without them: where its CORE (`A
+%%      bird flies.') is checked, or each of the core's words is a word of
+%%      the definition (the gloss step alone), it is
+%%      item(S, [model, wordnet], core(Core)), its source saying that
+%%      WordNet's definition holds the core and not the rest. Any other is the
 %%      MODEL's, item(S, [model], model). A sentence about the WORD (`The
 %%      word food means material that an animal eats.': a subject with n(word) or n(term) and the
 %%      verb mean, refer to, describe or denote) is said of the thing
@@ -114,7 +124,10 @@
 %%      the expander's knowledge base too. `The N' (no other word)
 %%      after `X is a ... N' in the same reply is X (since 1.231.0): `A
 %%      volcano is an opening in Earth's crust. The opening allows molten
-%%      rock to rise.' says the second of the volcano.
+%%      rock to rise.' says the second of the volcano. Since 1.232.0 `the
+%%      N' is also the round's noun where WordNet has that noun as a kind
+%%      of N: `The machine has keys.' in a round about calculators says `A
+%%      calculator has keys.'.
 %%   5. The nouns of the kept sentences that the answer has not defined
 %%      yet are defined in the next round (option depth, 2: the question's
 %%      round and one more; option terms, 3 nouns a round): WordNet's
@@ -131,7 +144,12 @@
 %%      WordNet neighbour of a context word, item(S, [wordnet], related)
 %%      (`The wings produce lift.': a wing is an airfoil, and lift is `the
 %%      component of the aerodynamic forces acting on an airfoil that
-%%      opposes gravity').
+%%      opposes gravity'). Since 1.232.0 the noun itself is no context word
+%%      of that step, and a context word's neighbours are its NEAR words
+%%      (above): through 1.231.0 lift found the elevator through the third
+%%      sense of `wing'. A noun's round keeps two of the model's sentences
+%%      (option term_sentences, 2) and drops the rest, dropped(S, enough):
+%%      the question's round says the most.
 %%   6. The answer is the items' sentences, each meaning once: a sentence
 %%      whose claim says nothing that an earlier one does not (the same
 %%      claim, the determiners and the numbers aside, its adjectives among
@@ -149,7 +167,10 @@
 %%      each other of one subject, each a model's sentence of one clause,
 %%      are said as one where the writer joins them in 20 words or fewer
 %%      (`It is a large mammal and lives in the ocean.'), two at a time;
-%%      the items keep their own sentences.
+%%      the items keep their own sentences. Since 1.232.0 the sentences of
+%%      one subject next to each other stay together, and the definitions
+%%      they bring come after the last of them: a definition between two of
+%%      them stopped the join and the pronoun.
 %%   7. A SENTENCE ABOUT ANOTHER SUBJECT (since 1.230.0) is dropped(S,
 %%      off_topic). Since 1.231.0 a sentence is on the topic where its
 %%      subject is a noun of the round's own nouns (the question's, or a
@@ -199,6 +220,7 @@ aq_default(order, flow).
 aq_default(memory, on).
 aq_default(pronouns, on).
 aq_default(join, on).
+aq_default(term_sentences, 2).
 
 answer_set(O, V) :-
     must_be(atom, O),
@@ -293,7 +315,8 @@ aq_replied(failed(St), _, _, _, Q, [], [dropped(Q, no_reply(St))], '') :- !.
 aq_replied(Reply, L, A, Kind, _, Kept, Dropped, Reply) :-
     ( aq_def_np(A, NP) -> true ; NP = none ),
     aq_topic(A, Kind, Topic),
-    aq_reply(L, NP, Topic, Reply, Kept, Dropped).
+    (   Kind = term(_, _) -> answer_get(term_sentences, Max) ; Max = inf ),
+    aq_reply(L, NP, Topic, Max, Reply, Kept, Dropped).
 
 %% The nouns a reply is about: the question's (its action's), and in a
 %% later round the defined noun and the nouns of the sentence that brought
@@ -517,11 +540,13 @@ aq_model(User, Reply) :-
 
 %% The reply's sentences: kept(Item, Claim, Mined), or dropped(...). NP is
 %% the noun phrase the round defines, or none.
-aq_reply(L, NP, Topic, Reply, Kept, Dropped) :-
+%% Max: the sentences a noun's round keeps (option term_sentences, 2,
+%% since 1.232.0), inf for the question's.
+aq_reply(L, NP, Topic, Max, Reply, Kept, Dropped) :-
     (   catch(mine_sentences(L, Reply, Ms), _, fail) -> true ; Ms = [] ),
     (   Ms == []
     ->  Kept = [], Dropped = [dropped(Reply, unread)]
-    ;   aq_sentences(Ms, L, NP, Topic, Kept, Dropped)
+    ;   aq_sentences(Ms, L, NP, Topic, Max, Kept, Dropped)
     ).
 
 %% The topic is t(Core, Grown): Core the round's own nouns (aq_topic/3),
@@ -529,19 +554,22 @@ aq_reply(L, NP, Topic, Reply, Kept, Dropped) :-
 %% the reply's copulas are kept as its antecedents, Ante, N-Subject for
 %% `Subject is a ... N': a later `the N' of the reply is that subject
 %% (aq_refer/3).
-aq_sentences(Ms, L, NP, Core, Kept, Dropped) :-
-    aq_sentences(Ms, L, NP, t(Core, Core), [], Kept, Dropped).
+aq_sentences(Ms, L, NP, Core, Max, Kept, Dropped) :-
+    aq_sentences(Ms, L, NP, t(Core, Core), [], Max, Kept, Dropped).
 
-aq_sentences([], _, _, _, _, [], []).
-aq_sentences([S-M|Ms], L, NP, t(Core, Grown), Ante, Kept, Dropped) :-
+aq_sentences([], _, _, _, _, _, [], []).
+aq_sentences([S-_|Ms], L, NP, Topic, Ante, 0, Kept, [dropped(S, enough)|Dropped]) :- !,
+    aq_sentences(Ms, L, NP, Topic, Ante, 0, Kept, Dropped).
+aq_sentences([S-M|Ms], L, NP, t(Core, Grown), Ante, Max, Kept, Dropped) :-
     aq_sentence(L, NP, t(Core, Grown), Ante, S, M, O),
     (   O = kept(_, C, _)
     ->  Kept = [O|Kept1], Dropped = Dropped1,
         findall(N, aq_np(C, np(N, _, _, _)), Ns), append(Grown, Ns, Grown1),
-        ( aq_antecedent(C, H, X) -> Ante1 = [H-X|Ante] ; Ante1 = Ante )
-    ;   Kept = Kept1, Dropped = [O|Dropped1], Grown1 = Grown, Ante1 = Ante
+        ( aq_antecedent(C, H, X) -> Ante1 = [H-X|Ante] ; Ante1 = Ante ),
+        ( integer(Max) -> Max1 is Max - 1 ; Max1 = Max )
+    ;   Kept = Kept1, Dropped = [O|Dropped1], Grown1 = Grown, Ante1 = Ante, Max1 = Max
     ),
-    aq_sentences(Ms, L, NP, t(Core, Grown1), Ante1, Kept1, Dropped1).
+    aq_sentences(Ms, L, NP, t(Core, Grown1), Ante1, Max1, Kept1, Dropped1).
 
 aq_sentence(L, NP, Topic, Ante, S, M, O) :-
     (   M = mined(_, _, _, As, _), member(Act, As), Act =.. [F, C0],
@@ -550,7 +578,7 @@ aq_sentence(L, NP, Topic, Ante, S, M, O) :-
         ;   aq_about_word(C0) -> Said = drop, C1 = C0
         ;   C1 = C0, Said = as_is
         ),
-        (   Said \== drop, aq_refer(C1, Ante, C) -> true ; C = C1 ),
+        (   Said \== drop, aq_refer(C1, Ante, NP, C) -> true ; C = C1 ),
         (   Said == drop
         ->  O = dropped(S, about_word)
         ;   \+ aq_on_topic(C, Topic)
@@ -577,6 +605,7 @@ aq_sentence(L, NP, Topic, Ante, S, M, O) :-
 aq_kept_item(agrees(Ts), T, item(T, [model|Ts], checked)) :- !.
 aq_kept_item(kind(Ts), T, item(T, [model|Ts], kind)) :- !.
 aq_kept_item(supported, T, item(T, [model, wordnet], supported)) :- !.
+aq_kept_item(core(CT), T, item(T, [model, wordnet], core(CT))) :- !.
 aq_kept_item(_, T, item(T, [model], model)).
 
 aq_mined(L, T, M) :-
@@ -606,9 +635,35 @@ aq_check(F, C, T, V) :-
         (   HV = disagrees(_) -> V = HV
         ;   aq_gloss_support(C, T) -> V = supported
         ;   HV = agrees(Ts) -> V = kind(Ts)
+        ;   aq_core(C, CT) -> V = core(CT)
         ;   V = not_known
         )
     ).
+
+%% THE CORE of a clause (since 1.232.0): a clause with adjuncts (an
+%% adposition phrase, a purpose) whose whole is not held is held in part
+%% where its clause alone is: a tool proves it, or each of its content
+%% words, ONE or more, is a word of the subject's first sense by rank (its
+%% gloss, synset, hypernym and parts) or, the rest, of the glosses of one
+%% word of that sense's glosses. `A bird flies to search for food.': `A
+%% bird flies.' (to fly is to wing, and a bird's gloss has wings). CT is the
+%% clause alone as the writer writes it.
+aq_core(C, CT) :-
+    C =.. [clause, V, Te, P, S, O, Adj], Adj = [_|_],
+    Core = clause(V, Te, P, S, O),
+    expand_get(lang, L), catch(typology_write(L, Core, CT), _, fail), atom(CT),
+    (   aq_verify(Core, agrees(_)) -> true
+    ;   aq_core_support(Core, CT)
+    ).
+
+aq_core_support(Core, CT) :-
+    aq_subject(Core, np(N, _, _, _)), atom(N),
+    aq_words(CT, Ws0), sort(Ws0, Ws1),
+    exclude(==(N), Ws1, Ws2), exclude(aq_light, Ws2, Ws), Ws = [_|_],
+    aq_first_sense(N, Sense),
+    aq_part_words(Core, N, PWs),
+    aq_sense_words(Sense, GWs0), append(GWs0, PWs, GWs),
+    forall(member(W, Ws), aq_word_matches(W, GWs)), !.
 
 %% `X is a Y' (or a Y with a modifier, or a kind of Y) where WordNet has Y
 %% a kind of X and not X a kind of Y: the kinds the wrong way round (`A
@@ -654,10 +709,17 @@ aq_antecedent(copula(_, pos, X, Pr), H, X) :-
 %% the antecedent: the model's `A calculator is a small electronic device.
 %% The device performs arithmetic operations on numbers.' says the second
 %% of the calculator (since 1.231.0; through 1.230.0 of a device).
-aq_refer(C0, Ante, C) :-
+%% Since 1.232.0 `the H' is the round's own noun too where WordNet has
+%% that noun a kind of H (`The animal breathes air.' in a whale's round:
+%% a whale is an animal).
+aq_refer(C0, Ante, NP, C) :-
     aq_subject(C0, np(H, sg, def, [])), atom(H),
-    memberchk(H-X, Ante), X = np(XN, _, _, _),
-    aq_set_subject(C0, np(XN, sg, indef, []), C).
+    (   memberchk(H-X, Ante) -> true
+    ;   NP = np(XN0, _, _, _), atom(XN0), XN0 \== H, aq_wn_isa(XN0, H) -> X = NP
+    ),
+    X = np(XN, _, D0, _),
+    ( D0 == mass -> D = mass ; D = indef ),
+    aq_set_subject(C0, np(XN, sg, D, []), C).
 
 aq_set_subject(copula(T, P, _, Pr), X, copula(T, P, X, Pr)) :- !.
 aq_set_subject(C0, X, C) :- C0 =.. [clause, V, T, P, _|R], C =.. [clause, V, T, P, X|R].
@@ -708,7 +770,7 @@ aq_gloss_support(C, T) :-
         exclude([W]>>aq_word_matches(W, GWs), Ws, Rest), Rest \== [],
         aq_sense_glosses(Sense1, Ones0), exclude(==(N), Ones0, Ones1), sort(Ones1, Ones),
         member(One, Ones), aq_deep_words(One, Ds),
-        forall(member(W, Rest), aq_word_matches(W, Ds))
+        forall(member(W, Rest), aq_deep_match(W, Ds))
     ), !.
 
 %% The words of a word's glosses (since 1.231.0): the glosses of its first
@@ -883,13 +945,28 @@ aq_fitting_def(Defs, Q, Ctx, G) :-
 %% two points, the neighbour itself (`The wings produce lift.': a wing is
 %% an airfoil, and lift is `the component of the aerodynamic forces acting
 %% on an airfoil that opposes gravity'). The last way to a sense of a noun
-%% the calls left.
+%% the calls left. The noun itself is no context word (since 1.232.0): its
+%% own neighbours lead to its own senses (`lift', `raise', the elevator).
 aq_related_def(Defs, Q, Ctx, G) :-
-    aq_words(Q, W0), append(W0, Ctx, Ws0), sort(Ws0, Ws),
-    findall(Nb, ( member(W, Ws), aq_neighbours(W, Ns), member(Nb, Ns), atom(Nb), \+ sub_atom(Nb, _, _, _, '_') ), Nbs0),
+    aq_words(Q, W0), append(W0, Ctx, Ws0), sort(Ws0, Ws1),
+    (   Defs = [definition(N, _, _)|_] -> exclude(aq_like(N), Ws1, Ws) ; Ws = Ws1 ),
+    findall(Nb, ( member(W, Ws), aq_near(W, Nb) ), Nbs0),
     sort(Nbs0, Nbs),
     aq_best_def(Defs, Nbs, Score, G),
     Score >= 2.
+
+%% A word's near words for a sense's choice (since 1.232.0): the one-word
+%% names of its first two noun senses and of their hypernyms (`wing': the
+%% organ, the airfoil). The neighbours of aq_neighbours/2 reach a third
+%% sense's (a wing of a stage, a platform) and chose the elevator for
+%% `lift'.
+aq_near(W, Nb) :-
+    aq_senses(W, Ss),
+    member(sense(I, _, Ls, _, _, Ptrs), Ss), I =< 2,
+    (   member(Nb, Ls)
+    ;   member('@'-H-n, Ptrs), catch(expand:ex_wn_synset(noun, H, HLs, _, _, _), _, fail), member(Nb, HLs)
+    ),
+    atom(Nb), \+ sub_atom(Nb, _, _, _, '_').
 
 %% A gloss's words that are a form of the defined word count for nothing
 %% (`operative' in a gloss of `operation').
@@ -1086,7 +1163,8 @@ aq_lead_put(T, Key, Lead) :-
 %% ---- texts -----------------------------------------------------------------
 
 %% The content words of a text: small letters, four letters or more, no
-%% word of the list below, a last s taken off a word of five or more.
+%% word of the list below, a last s taken off a word of five or more
+%% (since 1.232.0 a last -ies made -y: `flies', fly).
 aq_words(Text, Ws) :-
     (   atom(Text) -> T = Text ; format(atom(T), '~w', [Text]) ),
     downcase_atom(T, D), atom_codes(D, Cs),
@@ -1105,6 +1183,7 @@ aq_split(Cs, Parts) :-
 aq_letters([C|Cs], [C|W], Rest) :- code_type(C, alpha), !, aq_letters(Cs, W, Rest).
 aq_letters(Cs, [], Cs).
 
+aq_stem(W0, W) :- atom_length(W0, N), N >= 5, sub_atom(W0, B, 3, 0, ies), !, sub_atom(W0, 0, B, _, W1), atom_concat(W1, y, W).
 aq_stem(W0, W) :- atom_length(W0, N), N >= 5, sub_atom(W0, B, 1, 0, s), \+ sub_atom(W0, _, 2, 0, ss), !, sub_atom(W0, 0, B, _, W).
 aq_stem(W, W).
 
@@ -1162,15 +1241,34 @@ aq_order(Placed, Items) :-
         append(Items0, Orphans, Items)
     ).
 
+%% Since 1.232.0 a run of sentences next to each other of one subject is
+%% put first, and the definitions its sentences brought after the run: no
+%% definition stands between two sentences of one subject, so the join and
+%% the pronoun reach across (`It is a large mammal and lives in the ocean.
+%% A mammal is ...').
 aq_emit([], _, Acc, Acc).
 aq_emit([I|Is], Placed, Acc, Out) :-
-    (   memberchk(I, Acc)
-    ->  Acc1 = Acc
-    ;   I = item(T, _, _),
-        findall(C, member(T-C, Placed), Cs),
-        aq_emit(Cs, Placed, [I|Acc], Acc1)
-    ),
-    aq_emit(Is, Placed, Acc1, Out).
+    aq_run_of(I, Is, Run, Rest),
+    exclude([X]>>memberchk(X, Acc), Run, New),
+    reverse(New, RevNew), append(RevNew, Acc, Acc1),
+    aq_emit_children(New, Placed, Acc1, Acc2),
+    aq_emit(Rest, Placed, Acc2, Out).
+
+aq_emit_children([], _, Acc, Acc).
+aq_emit_children([item(T, _, _)|Is], Placed, Acc0, Acc) :-
+    findall(C, member(T-C, Placed), Cs),
+    aq_emit(Cs, Placed, Acc0, Acc1),
+    aq_emit_children(Is, Placed, Acc1, Acc).
+
+%% The items next to I that have I's subject ('$aq_lead'), and the rest.
+aq_run_of(I, Is, [I|Same], Rest) :-
+    I = item(T, _, _),
+    (   '$aq_lead'(T, K, _) -> aq_same_run(Is, K, Same, Rest) ; Same = [], Rest = Is ).
+
+aq_same_run([I|Is], K, [I|Same], Rest) :-
+    I = item(T, _, _), '$aq_lead'(T, K1, _), K1 == K, !,
+    aq_same_run(Is, K, Same, Rest).
+aq_same_run(Is, _, [], Is).
 
 %% Each meaning once, the first kept: the same text, or a claim that says
 %% nothing an earlier claim does not.
@@ -1292,6 +1390,8 @@ aq_source_text([model|Ts], checked, T) :- !,
 aq_source_text([model|Ts], kind, T) :- !,
     aq_tools_text(Ts, TT), format(atom(T), 'the model; ~w checks only its kind', [TT]).
 aq_source_text([model|_], supported, 'the model, as WordNet''s definition says') :- !.
+aq_source_text([model|_], core(CT), T) :- !,
+    format(atom(T), 'the model; WordNet''s definition holds `~w'', not the rest', [CT]).
 aq_source_text([wordnet], ranked, 'WordNet, its first sense by rank: no word of the answer chose one') :- !.
 aq_source_text([wordnet], related, 'WordNet, the sense whose definition has a word near a word of the answer') :- !.
 aq_source_text([model], model, 'the model, not checked') :- !.
@@ -1313,6 +1413,9 @@ aq_why(unread, 'the reader cannot read it') :- !.
 aq_why(other, 'it says no fact') :- !.
 aq_why(no_sense, 'no sense of WordNet fits or is in common use, and no model was asked') :- !.
 aq_why(off_topic, 'it is about another subject') :- !.
+aq_why(enough, T) :- !,
+    answer_get(term_sentences, N),
+    format(atom(T), 'a noun''s round keeps ~w of the model''s sentences', [N]).
 aq_why(reversed(X, Y), T) :- !,
     aq_a(Y, AY),
     atomic_list_concat(XPs, '_', X), atomic_list_concat(XPs, ' ', X1),
@@ -1327,3 +1430,6 @@ aq_why(W, T) :- format(atom(T), '~q', [W]).
 aq_a(W, AW) :-
     atomic_list_concat(Ps, '_', W), atomic_list_concat(Ps, ' ', W1),
     (   sub_atom(W1, 0, 1, _, C), memberchk(C, [a, e, i, o, u]) -> atom_concat('an ', W1, AW) ; atom_concat('a ', W1, AW) ).
+
+aq_deep_match(W, Ds) :- member(G, Ds), aq_like(W, G), !.
+aq_deep_match(W, Ds) :- aq_near(W, Nb), member(G, Ds), aq_like(Nb, G), !.

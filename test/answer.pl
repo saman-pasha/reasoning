@@ -22,12 +22,12 @@ main :-
     typology_load(english),
     forall(member(S, [local_only, no_model, the_loop, options, said, senses, checks, about_word,
                       repeats, order, memory, failure, verbs, reversed, terms, pronouns, topic, store,
-                      subject_topic, refers, deeper, join]),
+                      subject_topic, refers, deeper, join, run_first, core, noun_round, refers_kind]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
 aw_defaults :-
-    forall(member(O-V, [model-enrich, calls-3, depth-2, terms-3, unread-drop, store-off, order-flow, memory-on, pronouns-on, join-on]),
+    forall(member(O-V, [model-enrich, calls-3, depth-2, terms-3, unread-drop, store-off, order-flow, memory-on, pronouns-on, join-on, term_sentences-2]),
            answer_set(O, V)).
 
 %% A question as if none was asked before: the knowledge base, the memory
@@ -78,12 +78,12 @@ the_loop :-
     (   wordnet_here
     ->  calculator_stubs,
         answer_question(english, 'A calculator is not a toy. What is a calculator?', T, R),
-        check('the answer, each noun''s definition after the sentence that brought it, It for a subject said again', T,
-              'A calculator is a small machine that is used for mathematical calculations. It is a machine. A machine is a device and does work. A calculator has keys. A key is a button.'),
+        check('the answer: one subject''s sentences, then the definitions they brought (1.232.0), It for a subject said again', T,
+              'A calculator is a small machine that is used for mathematical calculations. It is a machine and has keys. A machine is a device and does work. A key is a button.'),
         R = answer(_, Items, Dropped, stats(Calls, Rounds)),
         findall(K, member(item(_, _, K), Items), Ks),
         check('WordNet''s sense that fits the reply leads, then the reply''s sentences: checked or the model''s', Ks,
-              [definition, checked, checked, model, model, model]),
+              [definition, checked, model, checked, model, model]),
         ( Items = [_, item(_, S2, _)|_] -> true ; S2 = Items ),
         check('a sentence WordNet proves: checked by it', S2, [model, wordnet]),
         findall(W, member(dropped(_, W), Dropped), Ws),
@@ -220,7 +220,7 @@ repeats :-
     answer_set(depth, 1),
     aw_stub('What is a bird?', 'A bird flies to escape danger. A bird flies to escape the danger. Birds fly to escape danger.'),
     answer_question(english, 'What is a bird?', _, answer(_, I1, D1, _)),
-    findall(T, member(item(T, [model], model), I1), Ts1),
+    findall(T, member(item(T, [model|_], _), I1), Ts1),
     check('the first kept', Ts1, ['A bird flies to escape danger.']),
     check('the others: a determiner and a number aside, the same', D1,
           [dropped('A bird flies to escape the danger.', repeats('A bird flies to escape danger.')),
@@ -476,5 +476,67 @@ join :-
         answer_question(english, 'What is a whale?', T2, _),
         check('join off', T2,
               'A whale is any of the larger cetacean mammals having a streamlined body and breathing through a blowhole on the head. It is a large mammal. It lives in the ocean. It breathes air through a blowhole. It swims with flippers and a tail.')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% 1.232.0's item 1: the definitions after a run of one subject's sentences.
+run_first :-
+    section('one subject''s sentences first, then the definitions'),
+    (   wordnet_here
+    ->  answer_set(depth, 2),
+        aw_stub('What is a whale?', 'A whale is a large mammal. A whale lives in the ocean. A whale breathes air through a blowhole.'),
+        answer_question(english, 'What is a whale?', T1, _),
+        check('the run joined, the pronoun across it; the mammal, the ocean and the air after it', T1,
+              'A whale is any of the larger cetacean mammals having a streamlined body and breathing through a blowhole on the head. It is a large mammal and lives in the ocean. It breathes air through a blowhole. A mammal is any warm-blooded vertebrate having the skin more or less covered with hair. An ocean is a large body of water constituting a principal part of the hydrosphere. Air is a mixture of gases required for breathing.')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 2: the core of a clause.
+core :-
+    section('the core of a clause'),
+    (   wordnet_here
+    ->  answer_set(depth, 1), answer_set(join, off),
+        aw_stub('Why do birds fly?', 'A bird flies to search for food. A bird swims under the sea.'),
+        answer_question(english, 'Why do birds fly?', _, R1),
+        R1 = answer(_, I1, _, _),
+        findall(T-K, member(item(T, [model|_], K), I1), TKs1),
+        check('a bird flies (to fly is to wing, and a bird has wings); not a bird swims', TKs1,
+              ['A bird flies to search for food.'-core('A bird flies.'), 'A bird swims under the sea.'-model]),
+        answer_say(R1, S1), atomic_list_concat(Ls1, '\n', S1),
+        ( member(L1, Ls1), sub_atom(L1, 0, _, _, '  - A bird flies') -> true ; L1 = none ),
+        check('said', L1, '  - A bird flies to search for food. (the model; WordNet''s definition holds `A bird flies.'', not the rest)')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 3: a noun's round says two sentences.
+noun_round :-
+    section('a noun''s round: two of the model''s sentences'),
+    (   wordnet_here
+    ->  answer_set(terms, 1),
+        aw_stub('Why do birds fly?', 'A bird flies to search for food.'),
+        aw_stub('What is food?', 'Food provides energy to living things. Food supports growth. Food comes from plants.'),
+        answer_question(english, 'Why do birds fly?', _, answer(_, I1, D1, _)),
+        findall(T, ( member(item(T, [model|_], _), I1), sub_atom(T, 0, 4, _, 'Food') ), Ts1),
+        check('two kept', Ts1, ['Food provides energy to living things.', 'Food supports growth.']),
+        check('the third dropped', D1, [dropped('Food comes from plants.', enough)]),
+        answer_say(answer('Why do birds fly?', I1, D1, stats(2, 2)), S1), atomic_list_concat(Ls1, '\n', S1),
+        ( member(Lst1, Ls1), sub_atom(Lst1, 0, _, _, '  - Food comes') -> true ; Lst1 = none ),
+        check('said', Lst1, '  - Food comes from plants. (a noun''s round keeps 2 of the model''s sentences)')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 5: `the N' for the round's own noun, a kind of N in WordNet.
+refers_kind :-
+    section('the N: the round''s noun where it is a kind of N'),
+    (   wordnet_here
+    ->  answer_set(depth, 1),
+        aw_stub('What is a whale?', 'A whale lives in the ocean. The animal breathes air.'),
+        answer_question(english, 'What is a whale?', _, answer(_, I1, _, _)),
+        findall(T, member(item(T, [model|_], _), I1), Ts1),
+        check('the animal is the whale (a whale is an animal)', Ts1, ['A whale lives in the ocean.', 'A whale breathes air.']),
+        aw_fresh, answer_set(depth, 1),
+        aw_stub('What is a whale?', 'A whale lives in the ocean. The ship carries cargo.'),
+        answer_question(english, 'What is a whale?', _, answer(_, _, D2, _)),
+        check('the ship is no whale: another subject', D2, [dropped('The ship carries cargo.', off_topic)])
     ;   skip('WordNet''s files are not there')
     ).
