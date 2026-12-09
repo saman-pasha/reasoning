@@ -17,7 +17,13 @@
 %% no tool knows is the MODEL's, and one a tool disproves is DROPPED, with
 %% the sentences the reader cannot read. The nouns new in what is kept are
 %% asked about in the next round. What is kept is the answer, each sentence
-%% with its source.
+%% with its source, each noun's definition after the sentence that brought
+%% the noun.
+%%
+%% Since 1.229.0: WordNet's sense where no word chooses one (part 6), two
+%% more checks (7), a sentence about a word said of the thing (8), each
+%% meaning once (9), a memory of the session (10), and a failed call said
+%% (11).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -40,25 +46,37 @@ main :-
     the_loop,
     the_report,
     the_options,
+    no_word_chooses,
+    more_checks,
+    the_word_and_the_thing,
+    each_meaning_once,
+    the_memory,
+    a_failed_call,
     format("~ndone~n", []).
+
+%% A question as if none was asked before: the knowledge base, the
+%% session's memory (part 10) and the stubs cleared.
+fresh :-
+    expand_reset, answer_forget, retractall(reason_live_stub(_, _, _)).
+
+stub(Key, Reply) :- assertz(reason_live_stub(Key, answer, Reply)).
 
 %% The stub model: a key is a part of the prompt, the reply what the model
 %% would say. The loop's prompt for the question holds `What is a
 %% calculator?', and its prompts for the nouns `What is a machine?' and
 %% `What is a key?'.
 stubs :-
-    retractall(reason_live_stub(_, _, _)),
-    assertz(reason_live_stub('What is a calculator?', answer,
-                             'A calculator is a machine. A calculator has keys. A calculator is a toy. Calculators are wonderful, aren''t they?')),
-    assertz(reason_live_stub('What is a machine?', answer, 'A machine is a device. A machine does work.')),
-    assertz(reason_live_stub('What is a key?', answer, 'A key is a button.')).
+    fresh,
+    stub('What is a calculator?', 'A calculator is a machine. A calculator has keys. A calculator is a toy. Calculators are wonderful, aren''t they?'),
+    stub('What is a machine?', 'A machine is a device. A machine does work.'),
+    stub('What is a key?', 'A key is a button.').
 
 wordnet_here :- expand_get(wordnet, Dir), atom_concat(Dir, '/index.noun', F), exists_file(F).
 
 %% 1. THE LOCAL TOOLS FIRST. A sum is worked out, and a question the
 %% knowledge base proves is proved: the model is not asked.
 local_tools_first :-
-    expand_reset, stubs,
+    stubs,
     answer_question(english, 'What is two plus three?', T1, answer(_, _, _, stats(C1, _))),
     must('a sum', T1, 'Two plus three is five.'),
     must('model calls', C1, 0),
@@ -69,7 +87,7 @@ local_tools_first :-
 %% 2. NOTHING KNOWN. With no model ready and nothing known, the answer
 %% says so. It never makes an answer up.
 nothing_known :-
-    expand_reset, retractall(reason_live_stub(_, _, _)),
+    fresh,
     answer_question(english, 'Who invented the abacus?', T, _),
     must('nothing known, no model', T, 'I do not know.').
 
@@ -77,15 +95,16 @@ nothing_known :-
 %% The model's reply has four sentences: one WordNet proves (a calculator
 %% is a machine: its hypernyms say so), one no tool knows (keys), one the
 %% knowledge base denies (a toy) and one the reader cannot read. The
-%% second round asks about the new nouns, machine and key. WordNet's
-%% first sense of `calculator' is `an expert at calculation'; the sense
-%% whose gloss shares the most words with the answer leads.
+%% second round asks about the new nouns, machine and key, and each
+%% definition comes after the sentence that brought its noun. Of WordNet's
+%% senses of `calculator', the one whose gloss shares the most words with
+%% the answer leads.
 the_loop :-
-    expand_reset, stubs,
+    stubs,
     (   wordnet_here
     ->  answer_question(english, 'A calculator is not a toy. What is a calculator?', T, R),
         must('the answer', T,
-             'A calculator is a small machine that is used for mathematical calculations. A calculator is a machine. A calculator has keys. A machine is a device. A machine does work. A key is a button.'),
+             'A calculator is a small machine that is used for mathematical calculations. A calculator is a machine. A machine is a device. A machine does work. A calculator has keys. A key is a button.'),
         R = answer(_, Items, Dropped, stats(Calls, Rounds)),
         findall(S-K, member(item(S, _, K), Items), SKs),
         show('each sentence and its kind', SKs),
@@ -99,7 +118,7 @@ the_loop :-
 %% 4. THE REPORT. answer_say/2 says the answer and where each sentence
 %% came from. One round here (depth 1): the question's alone.
 the_report :-
-    expand_reset, stubs,
+    stubs,
     (   wordnet_here
     ->  answer_set(depth, 1),
         answer_question(english, 'A calculator is not a toy. What is a calculator?', _, R),
@@ -117,11 +136,11 @@ the_report :-
 %% 5. THE OPTIONS. model needed asks the model only where WordNet has no
 %% gloss either; model off never asks it.
 the_options :-
-    expand_reset, stubs,
+    stubs,
     answer_set(model, needed),
     answer_question(english, 'What is a calculator?', T1, answer(_, _, _, stats(C1, _))),
     (   wordnet_here
-    ->  must('needed: WordNet''s gloss is the answer', T1, 'A calculator is an expert at calculation.'),
+    ->  must('needed: WordNet''s gloss is the answer', T1, 'A calculator is a small machine that is used for mathematical calculations.'),
         must('model calls', C1, 0)
     ;   show('WordNet', not_there)
     ),
@@ -129,6 +148,99 @@ the_options :-
     answer_question(english, 'What is a calculator?', _, answer(_, _, _, stats(C2, _))),
     must('off: model calls', C2, 0),
     answer_set(model, enrich).
+
+%% 6. WHERE NO WORD CHOOSES A SENSE. With no model, nothing but the
+%% question chooses among WordNet's senses. A sense of the file of another
+%% noun of the text comes first (a computer is an artifact, so is the
+%% mouse that points), then one SemCor tagged three times or more, then
+%% one whose synset names the word first (`whale' is the last word of
+%% WordNet's first sense, `giant, hulk, heavyweight, whale'), then one
+%% with more hyponyms.
+no_word_chooses :-
+    (   wordnet_here
+    ->  fresh,
+        answer_question(english, 'What is a whale?', T1, _),
+        must('a whale, with no model', T1,
+             'A whale is any of the larger cetacean mammals having a streamlined body and breathing through a blowhole on the head.'),
+        fresh,
+        answer_question(english, 'A computer has a mouse. What is a mouse?', T2, _),
+        must('a mouse beside a computer', T2,
+             'A mouse is a hand-operated electronic device that controls the coordinates of a cursor on your computer screen as you move it around on a pad.')
+    ;   show('WordNet', not_there)
+    ).
+
+%% 7. MORE CHECKS. A sentence that no tool proves is asked two more
+%% things: the kind its predicate names (`a mammal of the sea' is a
+%% mammal, which WordNet proves), and whether WordNet's definition of its
+%% subject holds every content word of it (`breathes', `blowhole').
+more_checks :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs. A whale is a mammal of the sea.'),
+        answer_question(english, 'What is a whale?', _, answer(_, Items, _, _)),
+        findall(S-K, ( member(item(S, Src, K), Items), Src = [model|_] ), SKs),
+        must('the model''s sentences and their kinds', SKs,
+             ['A whale breathes air through a blowhole.'-supported, 'A whale sings songs.'-model,
+              'A whale is a mammal of the sea.'-kind]),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 8. THE WORD AND THE THING. A model can answer about the word (`The word
+%% food means ...'). The loop says it of the thing, and drops a sentence
+%% that is about the word alone.
+the_word_and_the_thing :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('What is food?', 'The word food means material that an animal eats. The word comes from an old language.'),
+        answer_question(english, 'What is food?', _, answer(_, Items, Dropped, _)),
+        findall(S, member(item(S, [model], _), Items), Ss),
+        must('said of the thing', Ss, ['Food is material that an animal eats.']),
+        must('about the word alone', Dropped, [dropped('The word comes from an old language.', about_word)]),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 9. EACH MEANING ONCE. A sentence that says nothing an earlier one does
+%% not say is dropped: a determiner and a number aside, and with no
+%% adjective the earlier one does not have.
+each_meaning_once :-
+    fresh, answer_set(depth, 1),
+    stub('What is a bird?', 'A bird flies to escape danger. Birds fly to escape the danger.'),
+    answer_question(english, 'What is a bird?', _, answer(_, _, Dropped, _)),
+    must('said again', Dropped, [dropped('Birds fly to escape the danger.', repeats('A bird flies to escape danger.'))]),
+    answer_set(depth, 2).
+
+%% 10. THE MEMORY. A round that asked the model is remembered for the
+%% session: a later question about the same noun takes it with no call.
+%% answer_forget/0 clears it.
+the_memory :-
+    (   wordnet_here
+    ->  stubs,
+        answer_question(english, 'A calculator is not a toy. What is a calculator?', _, _),
+        answer_set(depth, 1),
+        answer_question(english, 'What is a machine?', T, answer(_, _, _, stats(C, _))),
+        must('a noun defined before', T, 'A machine is a device. A machine does work.'),
+        must('model calls', C, 0),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 11. A FAILED CALL. A call with no reply is no call of the count, and the
+%% report says it. (The live layer then rests 300 seconds, and a question
+%% in that time says that it was not asked.)
+a_failed_call :-
+    fresh, answer_set(depth, 1),
+    stub('What is a key?', 'A key is a button.'),
+    answer_question(english, 'What is a lamp?', _, R),
+    R = answer(_, _, Dropped, stats(C, _)),
+    must('model calls', C, 0),
+    must('said', Dropped, [dropped('What is a lamp?', no_reply(none))]),
+    answer_say(R, S),
+    atomic_list_concat(Lines, '\n', S),
+    once(( member(L, Lines), sub_atom(L, 0, _, _, '  - What is a lamp?') )),
+    must('in the report', L, '  - What is a lamp? (the model did not answer)'),
+    answer_set(depth, 2).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

@@ -86,6 +86,101 @@ a question; the 7 replies are in `cache/`.
 7. A call that fails (a refused key) counts as a call, and the live
    layer rests for five minutes after it (`lv_resting/0`).
 
+**1.229.0: THE NOT-DONE LIST** (the owner, 2026-12-09: "Do the not-done
+list"). Each item of 1.228.0's list, in its order:
+
+1. **A sense where no word chooses one.** The senses are ranked first
+   (`aq_rank_defs/3`), and a choice with no shared word takes the first of
+   the rank: a sense of the lexicographer file of another noun of the text
+   (`A computer has a mouse.`: the pointing device), a sense SemCor tagged
+   three times or more, the most first (WordNet's `cntlist.rev`, halved as
+   the index is), a sense whose synset names the word first, a sense with
+   more hyponyms, WordNet's order. With no model: `What is a whale?` is the
+   cetacean (the first sense is `giant, hulk, heavyweight, whale`), `What is
+   a calculator?` the calculating machine (8 hyponyms against the expert's
+   4), `What is a volcano?` the mountain (one tag is too few), `What is a
+   key?` the metal device (14 tags). `What is food?`, which the reader
+   reads as an adjective (`adj([food])`), asks for the noun's definition.
+   A gloss word scores 2 where the context has it and 1 where the context
+   has a word of its first six letters only, and a form of the defined
+   word scores nothing: the live run's `operation` took `operative` and
+   `number` took `performance` (`performs`) as fits. A later round's noun
+   takes WordNet's sense only at 2 points or more.
+2. **More checks.** A sentence no tool proves is asked two more things.
+   (a) A copula whose predicate has a modifier is checked by its head
+   (`a machine for arithmetic`, `a mammal of the sea`: `kind`, `the model;
+   WordNet checks only its kind`; a head the knowledge base denies drops
+   the sentence: `A calculator is a toy for children.`), and `a kind of Y`
+   is `a Y` (checked). (b) A sentence each of whose content words, two or
+   more, is a word of one of its subject's WordNet senses (gloss, synset,
+   first hypernym) is `supported`, `the model, as WordNet's definition
+   says` (`A whale breathes air through a blowhole.`, `A volcano is an
+   opening in Earth's crust.`). One word was too little: `A machine does
+   work.` found `work` in one of six senses.
+3. **Each meaning once.** A kept sentence whose claim says nothing an
+   earlier claim does not -- the same claim, a noun phrase's determiner
+   and number aside, its modifiers among the earlier one's -- is
+   `dropped(S, repeats(Earlier))`: `A bird flies to escape the danger.` and
+   `Birds fly to escape danger.` after `A bird flies to escape danger.`; `A
+   vent lets gas escape.` after `A vent lets hot gas escape.`, but not `A
+   vent lets cold gas escape.`
+4. **A sentence about the word.** The system prompt asks for the thing,
+   not its word, and a noun's prompt names the noun (`Answer about a device
+   only.`; with `the thing` alone the live model answered `What is a
+   device?` about the calculator). A reply `The word food means M.` (mean,
+   describe, denote, refer to; n(word) or n(term) on the subject) is said
+   of the thing, `Food is M.`, its other adposition phrases on M (`refers
+   to a mountain with a vent`); any other sentence whose subject is a word
+   is `dropped(S, about_word)`.
+5. **One paragraph for the reader.** Option `order`: `flow`, the default,
+   puts each noun's definition after the sentence that brought the noun
+   (`A whale is a large mammal. A mammal is any warm-blooded vertebrate
+   ...`); `rounds` is 1.228.0's.
+6. **A memory.** Option `memory` (on): a round that asked the model is
+   kept for the session, a definition by its noun and another question by
+   its text; a later round of the same noun or question takes it with no
+   call, its sources marked `remembered from an earlier question`.
+   `answer_forget/0` clears it.
+7. **A failed call.** It is no call of the count, and the report says it
+   (`the model did not answer (status 401)`, the status library(reasoning/live)
+   now keeps, `reason_live_failure/2`); a question while the live layer
+   rests says so once (`the model was not asked: it rests 297 seconds more
+   after a failed call`, `reason_live_resting/1`).
+
+The stub tests: test/answer.pl, 12 sections (one an item, 1.228.0's five),
+lesson 13 with six parts more. **The live runs, 1.229.0**, the same four
+questions as 1.228.0's: the first, 8 calls, 1 056 input and 2 871 output
+tokens, found the two faults the second fixed (the noun's prompt, the
+scores); the second, 5 calls (4 from the cache), 736 and 1 192.
+
+| question | calls | the answer now |
+|---|---|---|
+| What is a calculator? | 3 | WordNet's calculating machine, `A calculator is a small electronic device.` (checked), then a device, `An operation is an arithmetic action.` (checked by WordNet) after the sentence about operations; number left, the calls spent |
+| What is a volcano? | 2 | WordNet's fissure sense, `A volcano is an opening in Earth's crust.` (supported), `An opening is a gap in a surface.` (its kind checked), crust and rock from WordNet |
+| A whale is not a fish. What is a whale? | 1 | the cetacean, `A whale is a large mammal.` (checked) and the mammal's definition after it, `A whale breathes air through a blowhole.` (supported) |
+| Why do birds fly? | 3 | the model's reasons, then search and food from the model (`Food provides energy to living things.`), none of them checked |
+
+**Not done** (1.229.0):
+
+1. Most of a model's sentences about what a thing DOES are still `not
+   checked`: a verb's claim is checked only by the knowledge base and by
+   WordNet's parts (`have`), and a gloss supports it only where its words
+   are there.
+2. A claim WordNet's hierarchy contradicts is not dropped: `A device is a
+   machine.` (a machine is a device, not the reverse) stays `not checked`;
+   WordNet's tool proves a kind and never refutes one.
+3. The nouns a round defines are the first ones of the kept sentences,
+   `terms` a round, however general (`search`, `action`), and a noun left
+   when the calls are spent (`number`) is said only as dropped.
+4. The paragraph repeats its subject in each sentence (`A whale ... A
+   whale ...`); no two sentences are joined, and no pronoun is used.
+5. A WordNet gloss can disagree with its sentence in number (`A bird is
+   warm-blooded egg-laying vertebrates ...`).
+6. A sentence about another subject than the question's is kept (a stub's
+   `A calculator is a machine for arithmetic.` in an answer about whales).
+7. The memory is the process's: it is not kept in a store across
+   processes.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

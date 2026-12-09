@@ -43,6 +43,21 @@ REASON_LIVE_URL="$TEST_BASE_URL/v1/messages"
 REASON_LIVE_MODEL="$TEST_MODEL" REASON_LIVE_EFFORT=low`; the key alone
 goes to api.anthropic.com, which refuses it (401), and the live layer
 then rests for five minutes (`lv_resting/0`): no question asks the model in that time.
+Since 1.229.0 (the not-done list): **the session REMEMBERS a round that
+asked the model** (option memory, on), so a test or a lesson that asks a
+question twice calls `answer_forget/0` between, or the second takes the
+first's items with no call; **a failed call is no call of the count**
+(`'$aq_asked'` counts the tries for the budget, `'$aq_calls'` the replies)
+and the status comes from library(reasoning/live)'s
+`reason_live_failure/2`, the rest's seconds from `reason_live_resting/1`;
+**a gloss word scores 2 where the context has it and 1 for six letters
+alone** (`aq_shared/3`), a later round's noun fitting at 2, and a form of
+the defined word scores nothing; **the topic of the question's round is
+the WHOLE text's** (`'$aq_text'`: the round sees the last sentence alone);
+**in a module `"..."` is codes**, which `sub_string/5` takes for no text:
+cntlist.rev's lines are split with atoms (`' '`); a sentence's claim is
+kept as `'$aq_claim'(Text, Claim)` for the repeats, and a memory keeps the
+claims of its items.
 
 ## The action expander (the owner, 2026-12-07)
 

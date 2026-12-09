@@ -46,6 +46,12 @@
 %%         file.
 %%     reason_live_ready
 %%         There is a model to ask (or a stub, below).
+%%     reason_live_failure(-Status, -Time)
+%%     reason_live_resting(-SecondsLeft)
+%%         The last failed call's HTTP status (none where no reply came)
+%%         and its time (get_time/1); and, for 300 seconds after it, the
+%%         seconds left of the rest in which reason_live_ready fails
+%%         (since 1.229.0).
 %%     reason_live_stats(-Pairs)
 %%     reason_live_stats_reset
 %%         This process's counts: calls, prompt and completion tokens,
@@ -2328,7 +2334,20 @@ lv_failed(E, Status, Resp) :-
     (   var(Status) -> S = none ; S = Status ),
     catch(format(user_error, "reason live: the model call failed (status ~w): ~w~n", [S, Why]), _, true),
     get_time(Now),
-    nb_setval('$reason_live_rest', Now).
+    nb_setval('$reason_live_rest', Now),
+    nb_setval('$reason_live_failure', failed(S, Now)).
+
+%% The last failed call's status (an HTTP status, or none) and its time;
+%% the seconds left of the rest after it (since 1.229.0, for
+%% library(reasoning/answer)'s report).
+reason_live_failure(Status, Time) :-
+    catch(nb_getval('$reason_live_failure', failed(Status, Time)), _, fail).
+
+reason_live_resting(Left) :-
+    lv_resting,
+    nb_getval('$reason_live_rest', Then),
+    get_time(Now),
+    Left is max(1, round(300 - (Now - Then))).
 
 lv_first(Text, Max, First) :-
     atom_length(Text, L),
