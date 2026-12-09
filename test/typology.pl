@@ -3165,7 +3165,8 @@ split_particles :-
     ( once(typology:ty_noun(english, caramel, _, _, _, _)) -> A2 = left ; A2 = none ),
     check('the plural chance leaves no row behind', A2, none).
 
-%% 1.149.0: all before a possessor, a determiner joined nouns share, bare
+%% 1.149.0: all before a possessor, a determiner joined nouns share (since
+%% 1.231.0 a person's or an animal's noun after any first item), bare
 %% noun phrases joined as a possessor, the participle adjective's chance,
 %% the chance of an adverb before a copula clause, win with two objects.
 joined_possessors :-
@@ -3173,6 +3174,8 @@ joined_possessors :-
     forall(member(T-Want-Back, [
                'His evasion of all his creditors.'-phrase(of(all(of(pron(3, sg, m), np(creditor, pl, def, []))), of(pron(3, sg, m), np(evasion, sg, def, []))))-same,
                'He saw the dog and cat.'-clause(see, past, pos, pron(3, sg, m), and([np(dog, sg, def, []), np(cat, sg, def, [])]))-'He saw the dog and the cat.',
+               'A wing is attached to an aircraft or bird.'-copula(present, pos, np(wing, sg, indef, []), adj([ap(attached, pp(to, or([np(aircraft, sg, indef, []), np(bird, sg, indef, [])])))]))-'A wing is attached to an aircraft or a bird.',
+               'The title and author were printed on the spine of the book.'-copula(past, pos, and([np(title, sg, def, []), np(author, sg, def, [])]), adj([ap(printed, pp(on, of(np(book, sg, def, []), np(spine, sg, def, []))))]))-'The title and the author were printed on the book''s spine.',
                'The room had only a bed and chair.'-clause(have, past, pos, np(room, sg, def, []), only(and([np(bed, sg, indef, []), np(chair, sg, indef, [])])))-'The room had only a bed and a chair.',
                'Her husband and mother-in-law tyrannize her.'-clause(tyrannize, present, pos, and([of(pron(3, sg, f), np(husband, sg, def, [])), of(pron(3, sg, f), np('mother-in-law', sg, def, []))]), pron(3, sg, f))-'Her husband and her mother-in-law tyrannize her.',
                'The interaction of yin and yang.'-phrase(of(and([np(yin, sg, mass, []), np(yang, sg, mass, [])]), np(interaction, sg, def, [])))-same,

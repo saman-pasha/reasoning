@@ -14227,7 +14227,9 @@ ty_coord_any(C, K, Xs) :-
 %% np(cat, sg, def, [])]), `his generosity and civilization' of(pron(3,
 %% sg, m), ...) twice), and such an item may be a person's or an animal's
 %% where the first item is one ('$ty_coshare' on: `He saw the dog and
-%% cat.'; `a small and black dog' is no `a small' and `a black dog'). Through 1.148.0 a later
+%% cat.'; `a small and black dog' is no `a small' and `a black dog'), or
+%% since 1.231.0 where the first item's noun is no adjective's word (`A
+%% wing is attached to an aircraft or bird.'). Through 1.148.0 a later
 %% item was a bare noun, mass (`The room had only a bed and chair.' said
 %% chair in general), or none where it was a person's or an animal's. The
 %% writer writes each item's own determiner (`the dog and the cat').
@@ -14242,7 +14244,7 @@ ty_coord_list(L, R, K, Ys, [F|Fs], S0, S) :-
     (   var(Ys)
     ->  ty_conjunct(L, R, X, F, S0, S1),
         (   ty_share_of(X, Sh)
-        ->  ( ty_share_animate(L, X) -> b_setval('$ty_coshare', on) ; true ),
+        ->  ( ( ty_share_animate(L, X) ; ty_share_plain(L, X) ) -> b_setval('$ty_coshare', on) ; true ),
             ty_coord_rest(L, R, K, first, Xs0, Fs, S1, S),
             b_setval('$ty_coshare', off),
             maplist(ty_share_item(Sh), Xs0, Xs),
@@ -14307,6 +14309,14 @@ ty_coord_last(L, R, C, F) -->
 
 ty_share_of(np(_, N, D, _), D) :- atom(D), ( memberchk(D, [def, this, that]) -> true ; D == indef, N == sg ).
 ty_share_of(of(P, np(_, _, def, _)), poss(P)) :- nonvar(P), P = pron(_, _, _).
+
+%% The first item's noun is no adjective's word (since 1.231.0): a later
+%% person's or animal's noun takes its article too (`an aircraft or bird',
+%% `the title and author'), where `a small and black dog' is still no `a
+%% small' and `a black dog'.
+ty_share_plain(L, X) :-
+    ( X = of(_, np(M, _, _, _)) -> true ; X = np(M, _, _, _) ),
+    atom(M), once(ty_noun(L, M, _, _, Sg, _)), \+ ty_word_class(L, adjective, Sg).
 
 %% The first item is a person's or an animal's noun phrase.
 ty_share_animate(L, X) :-

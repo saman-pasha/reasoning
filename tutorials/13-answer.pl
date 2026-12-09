@@ -27,7 +27,9 @@
 %% and parts, and a kind the wrong way round dropped (12), the nouns a
 %% round defines (13), and a sentence about another subject dropped, with
 %% `It' for a subject said again (14). Under `cocolog --embed DIR' the
-%% memory of part 10 is the store's, and a later process takes it.
+%% memory of part 10 is the store's, and a later process takes it. Since
+%% 1.231.0: `the N' that refers back (15), the glosses of the definition's
+%% words (16) and two sentences of one subject joined (17).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -58,6 +60,9 @@ main :-
     a_failed_call,
     what_a_thing_does,
     the_nouns_a_round_defines,
+    refers_back,
+    the_glosses_of_the_glosses,
+    joined,
     another_subject,
     format("~ndone~n", []).
 
@@ -112,7 +117,7 @@ the_loop :-
     (   wordnet_here
     ->  answer_question(english, 'A calculator is not a toy. What is a calculator?', T, R),
         must('the answer', T,
-             'A calculator is a small machine that is used for mathematical calculations. It is a machine. A machine is a device. It does work. A calculator has keys. A key is a button.'),
+             'A calculator is a small machine that is used for mathematical calculations. It is a machine. A machine is a device and does work. A calculator has keys. A key is a button.'),
         R = answer(_, Items, Dropped, stats(Calls, Rounds)),
         findall(S-K, member(item(S, _, K), Items), SKs),
         show('each sentence and its kind', SKs),
@@ -230,7 +235,7 @@ the_memory :-
         answer_question(english, 'A calculator is not a toy. What is a calculator?', _, _),
         answer_set(depth, 1),
         answer_question(english, 'What is a machine?', T, answer(_, _, _, stats(C, _))),
-        must('a noun defined before', T, 'A machine is a device. It does work.'),
+        must('a noun defined before', T, 'A machine is a device and does work.'),
         must('model calls', C, 0),
         answer_set(depth, 2)
     ;   show('WordNet', not_there)
@@ -280,8 +285,11 @@ what_a_thing_does :-
 %% 13. THE NOUNS A ROUND DEFINES. Not a noun too general to define
 %% (`thing'), and not a verb the reader took for a noun after `to' (`flies
 %% to search'). A noun no word fits and no model defines takes WordNet's
-%% sense in common use (tagged three times or more in SemCor), else it is
-%% left and said.
+%% sense in common use (tagged three times or more in SemCor), else (since
+%% 1.231.0) the sense whose gloss has a WordNet neighbour of a word of the
+%% answer (a wing is an airfoil: lift is `the component of the aerodynamic
+%% forces acting on an airfoil that opposes gravity'), else it is left and
+%% said.
 the_nouns_a_round_defines :-
     (   wordnet_here
     ->  fresh, answer_set(calls, 1),
@@ -295,9 +303,10 @@ the_nouns_a_round_defines :-
     ;   show('WordNet', not_there)
     ).
 
-%% 14. ANOTHER SUBJECT. A sentence none of whose nouns is the question's, an
-%% earlier sentence's, or a WordNet part, whole or kind of one is dropped;
-%% wings are a bird's parts.
+%% 14. ANOTHER SUBJECT. A sentence is kept where its subject is a noun of
+%% the answer so far, or one of its nouns is the question's own, or a
+%% WordNet part, whole or kind of one (since 1.231.0; through 1.230.0 any
+%% noun of the answer so far would do); wings are a bird's parts.
 another_subject :-
     (   wordnet_here
     ->  fresh, answer_set(depth, 1),
@@ -309,6 +318,51 @@ another_subject :-
     ;   show('WordNet', not_there)
     ).
 
+
+%% 15. A NOUN PHRASE THAT REFERS BACK. The model says `A volcano is an
+%% opening ...', then `The opening ...': the second is about the volcano,
+%% and the answer says so.
+refers_back :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('What is a volcano?', 'A volcano is an opening in Earth''s crust. The opening allows molten rock to rise.'),
+        answer_question(english, 'What is a volcano?', _, answer(_, I, _, _)),
+        findall(T, member(item(T, [model|_], _), I), Ts),
+        must('the opening is the volcano', Ts, ['A volcano is an opening in Earth''s crust.', 'A volcano allows molten rock to rise.']),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 16. THE GLOSSES OF THE DEFINITION'S WORDS. Where WordNet's definition
+%% does not hold every word of a sentence, the words left may all be words
+%% of the gloss of one word of the definition: the cetacean is `aquatic',
+%% and aquatic is `operating or living or growing in water' (an ocean is a
+%% body of water). The desert is no such word.
+the_glosses_of_the_glosses :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a whale?', 'A whale lives in the ocean. A whale lives in the desert.'),
+        answer_question(english, 'What is a whale?', _, answer(_, I, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('the ocean, not the desert', TKs, ['A whale lives in the ocean.'-supported, 'A whale lives in the desert.'-model]),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 17. JOINED. Two sentences next to each other of one subject are said as
+%% one, two at a time; the items keep their own sentences (answer_set(join,
+%% off) keeps every sentence apart).
+joined :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('What is a whale?', 'A whale is a large mammal. A whale lives in the ocean.'),
+        answer_question(english, 'What is a whale?', T, answer(_, I, _, _)),
+        must('the answer', T, 'A whale is any of the larger cetacean mammals having a streamlined body and breathing through a blowhole on the head. It is a large mammal and lives in the ocean.'),
+        length(I, N),
+        must('items', N, 3),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support

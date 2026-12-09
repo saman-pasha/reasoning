@@ -274,6 +274,109 @@ is no term now), 145 input and 362 output tokens.
 6. A noun the calls left whose first sense has fewer than three SemCor tags
    is said only as dropped (`lift`).
 
+**1.231.0: THE 1.230.0 NOT-DONE LIST** (the owner, 2026-12-09: "Do the not
+done list"). Each item of 1.230.0's list, in its order:
+
+1. **The topic by the subject.** A sentence is on the topic where its
+   SUBJECT is a noun of the round's own nouns (the question's, or a
+   defined noun and the nouns of its sentence) or of a sentence kept so
+   far, or where one of its nouns is one of the round's OWN nouns, or a
+   WordNet part, whole or kind of one. Through 1.230.0 any noun of a kept
+   sentence would do, so `A user enters numbers and operations with a
+   keypad.` (through `number`) and `A display shows the result.` (through
+   `result`) were kept in the calculator's answer; both are
+   `off_topic` now. WordNet has no keypad and no display among a
+   calculator's parts.
+2. **`The N` that refers back.** In one reply, `X is a ... N` makes X the
+   antecedent of a later subject `the N` with no other word, and the
+   sentence is said of X: `A calculator is a small electronic device. The
+   device performs arithmetic operations on numbers.` says the second of
+   the calculator, and `The opening allows molten rock to rise.` after `A
+   volcano is an opening in Earth's crust.` of the volcano. The sentence
+   is read again and checked as it is said.
+3. **One article for two nouns joined by `or`.** A bare singular noun of
+   a person or an animal after `and` or `or` takes the first item's
+   article where the first item is a noun no adjective has as its word
+   (`an aircraft or bird`, `the title and author`); through 1.230.0 only
+   where the first item was a person's or an animal's noun (`the dog and
+   cat`), and `A wing is attached to an aircraft or bird.` did not read.
+   typology.pl's `ty_share_plain/2`, beside `ty_share_animate/2`. The
+   first cut set `'$ty_coshare'` for every shared article, and
+   test/typology.pl found `a small and black dog` read as `a small` and
+   `a black dog` (`small` is a noun too). MEASURED on both sets
+   (tools/logic/prose.pl, a table before and after): 8 000 lines, none
+   changed (7 332 into the IR, 7 261 into Cocolog); 16 000 lines, 2
+   changed, both read now where they read nothing (14 289 into the IR
+   and 14 168 into Cocolog before, 14 291 and 14 170 now, the grammar
+   alone): `The title and author were printed on the spine of the book.`
+   (right) and `The heart and soul of the Republican Party.` (partly
+   wrong: the of-phrase goes with `soul` alone). test/typology.pl holds
+   the wing's and the title's sentences.
+4. **The glosses of the definition's words.** Where no sense of the
+   subject holds every content word of a sentence, the words that its
+   first sense by rank does not hold (its gloss, its synset, its first
+   hypernym's gloss and synset, and the subject's parts) may all be words
+   of the glosses of ONE word of that sense's gloss or its hypernym's
+   gloss (the glosses of that word's first two senses of each part of
+   speech): `A whale lives in the ocean.` is supported, the cetacean being
+   `aquatic`, `operating or living or growing in water`, and an ocean a
+   body of water; so is `Food provides energy to living things.` (an
+   animal is `a living organism`). Two words of one base match (`lives`,
+   `living`: -ing, -ed, -es, -s or -e off where three letters or more are
+   left); a stop word is a stop word after its last s is off too
+   (`things`). Three faults were found on the way and fixed: a synset's
+   own words brought their other senses' glosses (`vent`), a WordNet
+   neighbour of more than one word matched by six letters
+   (`physical_property`, `physically`), and `thing` was a content word. Of
+   10 sentences that are true and 24 that are not, 7 and 0 are supported
+   (`A bird breathes water.`, supported through the glosses of `feather`
+   in a first cut, is not).
+5. **Two sentences joined.** Option `join` (on): two sentences next to
+   each other of one subject, each a model's sentence of one clause, are
+   said as one where the writer joins them, `and([C1, C2])` with the
+   second's subject `same`, in 20 words or fewer: `It is a large mammal
+   and lives in the ocean. It breathes air through a blowhole and swims
+   with flippers and a tail.` Two at a time; the items keep their own
+   sentences, and the joins are noted (`'$aq_join'/3`) so answer_say/2
+   says the same paragraph later.
+6. **A noun the calls left.** Before it is dropped, a noun takes the sense
+   whose gloss has a WordNet neighbour of a word of the answer (two
+   points: the neighbour itself), `item(S, [wordnet], related)`, said
+   `WordNet, the sense whose definition has a word near a word of the
+   answer`: `The wings produce lift.` gives `Lift is the component of the
+   aerodynamic forces acting on an airfoil that opposes gravity.` (a wing
+   is an airfoil).
+
+The stub tests: test/answer.pl, 22 sections (4 new), 85 checks; lesson 13
+with three parts more (15 to 17). **The live run, 1.231.0**, the same four
+questions: 9 calls, 8 from the cache, 1 new (the operation's: its
+sentence is now said of the calculator, so the request is new), 148 input
+and 306 output tokens.
+
+| question | calls | the answer now |
+|---|---|---|
+| What is a calculator? | 3 | WordNet's calculating machine, `It is a small electronic device.` (checked), `A calculator performs arithmetic operations on numbers.` (the model's `The device ...`, said of the calculator, supported); the user's and the display's sentences dropped (another subject), `A device is a machine.` dropped (reversed); `An operation is a mathematical action and acts on numbers.` (checked, supported) |
+| What is a volcano? | 2 | WordNet's fissure, `It is an opening in Earth's crust.` (supported), `An opening is a gap in a surface and lets material pass through.`, `A volcano allows molten rock to rise from underground.` (the model's `The opening ...`) |
+| A whale is not a fish. What is a whale? | 1 | the cetacean, `It is a large mammal.` (checked), `A whale lives in the ocean.` (supported now), `A whale breathes air through a blowhole.` and `A whale swims with flippers and a tail.` (supported) |
+| Why do birds fly? | 3 | the model's reasons; food from the model, two sentences at a time (`Food provides energy to living things and supports growth and repair in bodies.`, the first supported); the wing's sentences with `an aircraft or bird` read now; lift by a related sense |
+
+**Not done** (1.231.0):
+
+1. A definition between two sentences of one subject keeps them apart:
+   no join and no pronoun across it (`It is a large mammal. A mammal is
+   ... A whale lives in the ocean.`).
+2. Most sentences of why a thing does something, and many of what it
+   does, are still the model's (`A bird flies to search for food.`,
+   `Food supports growth and repair in bodies.`, `A volcano allows molten
+   rock to rise from underground.`).
+3. A noun's round says as much as the question's: four of the nine
+   sentences of `Why do birds fly?` are about food.
+4. The deeper support and the related sense each rest on one word of
+   WordNet; 34 sample sentences (7 of 10 true ones supported, 0 of 24
+   false ones) are a small measure.
+5. `The N` refers back only after a copula of the same reply (`X is a ...
+   N`); `the N` after another verb's object is read as N.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

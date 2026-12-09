@@ -80,6 +80,32 @@ the FIRST SENSE BY RANK: WordNet's own first sense of calculator is a
 person); **the memory is the store's under `--embed`** with no code of its
 own (test/answer.pl's `store` runs two processes over one store).
 
+Since 1.231.0 (the 1.230.0 not-done list): **the topic is `t(Core,
+Grown)`** -- a sentence passes on its SUBJECT in Grown (the round's own
+nouns and every kept sentence's) or on any noun in Core (the round's own
+nouns) or WordNet-related to one; a growing topic tested on every noun let
+`A display shows the result.` through on `result`. **The reply's copulas
+are antecedents** (`aq_antecedent/3`, `aq_refer/3`): `the N` alone after
+`X is a ... N` is X, and the claim is said and mined again. **The deeper
+support asks ONE word's glosses** (`aq_deep_words/2`, cached as
+`'$aq_deep'/3`) for all the words the first sense by rank leaves, and
+takes them from the glosses only (`aq_sense_glosses/2`): a synset's own
+words bring their other senses, and every word's deep glosses together
+supported `A calculator lives in water.`. **A multi-word neighbour never
+matches** (`physical_property` met `physically` by six letters), and
+**`aq_words/2` asks the stop list after the stem too** (`things`). **The
+joins are notes, `'$aq_join'(Text, Next, Joined)`**, made by
+`aq_join_notes/2` in answer_question/4 while the claims are there
+(`'$aq_claim'` is cleared by the next question), so answer_say/2 needs no
+claim; the joined text takes the first sentence's `'$aq_lead'` for the
+pronouns. **`related`** is a lead's kind of its own: the gloss with a
+neighbour of a context word (`aq_related_def/4`, two points, multi-word
+neighbours out). **typology.pl's shared article takes a person's or an
+animal's bare noun after a first noun no adjective has as its word**
+(`ty_share_plain/2`: `an aircraft or bird`); after `small`, a noun and an
+adjective, `a small and black dog` stays one dog (test/typology.pl).
+Measured on both sets: 0 and 2 lines changed.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes
