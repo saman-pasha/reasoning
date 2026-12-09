@@ -181,6 +181,99 @@ scores); the second, 5 calls (4 from the cache), 736 and 1 192.
 7. The memory is the process's: it is not kept in a store across
    processes.
 
+**1.230.0: THE 1.229.0 NOT-DONE LIST** (the owner, 2026-12-09: "Do the not
+done list"). Each item of 1.229.0's list, in its order:
+
+1. **What a thing does.** A sentence of what a thing does is asked as a
+   copula is (`supported` where each of its content words, two or more, is
+   a word of its subject's WordNet definition), with three changes. The
+   light verbs (have, make, perform, show, produce, provide and their kin)
+   and the subject itself are no content words. A word matches a gloss
+   word that is the same, that shares its first six letters, or that is a
+   WordNet NEIGHBOUR of it: the words of the synsets of its first three
+   senses of each part of speech, the words those synsets derive, and the
+   words two hypernyms up from its noun senses
+   (`A calculator performs arithmetic calculations.`: arithmetic is a kind
+   of mathematics, the gloss's `mathematical`). A noun of the sentence
+   that WordNet has as a part of the subject counts, with its gloss, as
+   words of the definition (`A whale swims with flippers and a tail.`: a
+   flipper is a whale's part, `specialized for swimming`; `A whale breathes
+   water through gills.` stays the model's).
+2. **A kind the wrong way round.** A copula `An X is a Y.` that WordNet's
+   tools do not prove, where WordNet has Y as a kind of X, is
+   `dropped(S, reversed(X, Y))`: `A device is a machine.`, said `WordNet
+   says that a machine is a kind of device, not the reverse`.
+3. **The nouns a round defines.** A noun is a term only where it is worth
+   one: not a general noun (thing, way, kind, part, action, use and 30
+   more), and not a verb the reader took for a noun after `to` (`A bird
+   flies to search for food.`: `search` is a WordNet verb). A noun the
+   calls left with no sense takes WordNet's first sense by rank where
+   SemCor tagged it three times or more, `item(S, [wordnet], ranked)`,
+   said `WordNet, its first sense by rank: no word of the answer chose
+   one` (`Food is any substance that can be metabolized ...`, `A wing is a
+   movable organ for flying.`); a noun whose first sense has fewer tags is
+   left as before (`lift`: one tag, and its first sense is `the act of
+   giving temporary assistance`).
+4. **A subject said again.** Option `pronouns` (on): a sentence whose
+   subject is the subject of the sentence before it says `It`, or `They`
+   for a plural (`Whales live in the ocean. They eat fish.`); the item keeps
+   its sentence whole. A person's noun keeps the noun (`A pilot ...`): the
+   test is the noun's first sense by rank in noun.person (by WordNet's own
+   first sense, a calculator is a person).
+5. **A gloss's number.** The subject of a definition from a gloss takes the
+   gloss's number: where the gloss's first noun is plural, the subject is
+   too (`Birds are warm-blooded egg-laying vertebrates characterized by
+   feathers ...`; `A bird is ...` through 1.229.0).
+6. **Another subject.** The topic is the question's nouns and the nouns of
+   each sentence kept so far; a sentence none of whose nouns is a noun of
+   the topic, or a part, a whole or a kind of one in WordNet, is
+   `dropped(S, off_topic)`, `it is about another subject` (`A calculator is
+   a machine for arithmetic.` in an answer about whales; `A display shows
+   the result.` after `A bird flies to search for food.`, where `The wings
+   produce lift.` is kept: a wing is a part of a bird). A sentence with no
+   noun, and a question with no noun, pass.
+7. **The memory across processes.** The memory is asserted facts of the
+   expander's knowledge base, so under `--embed DIR` (or a server) it is
+   the store's: a second process takes the first one's answer with no call
+   (`calls 1`, then `calls 0`). No code changed; a test holds it.
+
+The stub tests: test/answer.pl, 18 sections (one an item, 6 new), 76
+checks; lesson 13 with three parts more (what a thing does, the nouns a
+round defines, another subject). **The live run, 1.230.0**, the same four
+questions: 9 calls, 8 of them from the cache, 1 new (the wing's: `search`
+is no term now), 145 input and 362 output tokens.
+
+| question | calls | the answer now |
+|---|---|---|
+| What is a calculator? | 3 | WordNet's calculating machine, `It is a small electronic device.` (checked), the device's sentences (`It has a specific purpose.` supported), `A device is a machine.` dropped (reversed), the operation's (`It produces a numerical result.` supported), the number by rank |
+| What is a volcano? | 2 | WordNet's fissure, `It is an opening in Earth's crust.` (supported), `An opening lets material pass through.` (supported), the crust and the rock from WordNet |
+| A whale is not a fish. What is a whale? | 1 | the cetacean, `It is a large mammal.` (checked), `A whale breathes air through a blowhole.` and `A whale swims with flippers and a tail.` (both supported) |
+| Why do birds fly? | 3 | the model's reasons, food from the model (`It supports growth and repair in bodies.`), `The wings produce lift.`, a wing from the model (`A wing is a flat or curved structure.`, checked); lift left, the calls spent |
+
+**Not done** (1.230.0):
+
+1. The topic grows with each kept sentence's nouns, so a sentence about
+   another subject passes where it names a noun the answer has: `A user
+   enters numbers and operations with a keypad.` and `A display shows the
+   result.` are kept in the calculator's answer (through `number` and
+   `result`).
+2. A definite noun phrase that refers back is read as its noun: the
+   model's `The device performs arithmetic operations on numbers.` meant
+   the calculator, and the answer says it of a device (`A device can be
+   electronic. It performs arithmetic operations on numbers.`).
+3. The reader reads no determiner shared by two nouns joined by `or`:
+   `A wing is attached to an aircraft or bird.` and `A wing helps an
+   aircraft or bird fly.` are dropped as unread (`an aircraft or a bird`
+   reads).
+4. Most sentences of what a thing does are still the model's: WordNet has
+   no relation for where a thing lives or what it gives (`A whale lives in
+   the ocean.`, `Food provides energy to living things.`), and a gloss
+   supports a sentence only where its words are there.
+5. No two sentences are joined: the paragraph is short sentences, the
+   repeated subject said `It`.
+6. A noun the calls left whose first sense has fewer than three SemCor tags
+   is said only as dropped (`lift`).
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

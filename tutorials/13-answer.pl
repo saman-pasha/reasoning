@@ -23,7 +23,11 @@
 %% Since 1.229.0: WordNet's sense where no word chooses one (part 6), two
 %% more checks (7), a sentence about a word said of the thing (8), each
 %% meaning once (9), a memory of the session (10), and a failed call said
-%% (11).
+%% (11). Since 1.230.0: what a thing does checked through WordNet's links
+%% and parts, and a kind the wrong way round dropped (12), the nouns a
+%% round defines (13), and a sentence about another subject dropped, with
+%% `It' for a subject said again (14). Under `cocolog --embed DIR' the
+%% memory of part 10 is the store's, and a later process takes it.
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -52,6 +56,9 @@ main :-
     each_meaning_once,
     the_memory,
     a_failed_call,
+    what_a_thing_does,
+    the_nouns_a_round_defines,
+    another_subject,
     format("~ndone~n", []).
 
 %% A question as if none was asked before: the knowledge base, the
@@ -98,13 +105,14 @@ nothing_known :-
 %% second round asks about the new nouns, machine and key, and each
 %% definition comes after the sentence that brought its noun. Of WordNet's
 %% senses of `calculator', the one whose gloss shares the most words with
-%% the answer leads.
+%% the answer leads. A sentence whose subject is the subject of the one
+%% before says `It' (the report keeps each sentence whole).
 the_loop :-
     stubs,
     (   wordnet_here
     ->  answer_question(english, 'A calculator is not a toy. What is a calculator?', T, R),
         must('the answer', T,
-             'A calculator is a small machine that is used for mathematical calculations. A calculator is a machine. A machine is a device. A machine does work. A calculator has keys. A key is a button.'),
+             'A calculator is a small machine that is used for mathematical calculations. It is a machine. A machine is a device. It does work. A calculator has keys. A key is a button.'),
         R = answer(_, Items, Dropped, stats(Calls, Rounds)),
         findall(S-K, member(item(S, _, K), Items), SKs),
         show('each sentence and its kind', SKs),
@@ -194,8 +202,10 @@ the_word_and_the_thing :-
     ->  fresh, answer_set(depth, 1),
         stub('What is food?', 'The word food means material that an animal eats. The word comes from an old language.'),
         answer_question(english, 'What is food?', _, answer(_, Items, Dropped, _)),
-        findall(S, member(item(S, [model], _), Items), Ss),
+        findall(S, member(item(S, [model|_], _), Items), Ss),
         must('said of the thing', Ss, ['Food is material that an animal eats.']),
+        findall(K, member(item(_, [model|_], K), Items), Ks),
+        show('its kind', Ks),
         must('about the word alone', Dropped, [dropped('The word comes from an old language.', about_word)]),
         answer_set(depth, 2)
     ;   show('WordNet', not_there)
@@ -220,7 +230,7 @@ the_memory :-
         answer_question(english, 'A calculator is not a toy. What is a calculator?', _, _),
         answer_set(depth, 1),
         answer_question(english, 'What is a machine?', T, answer(_, _, _, stats(C, _))),
-        must('a noun defined before', T, 'A machine is a device. A machine does work.'),
+        must('a noun defined before', T, 'A machine is a device. It does work.'),
         must('model calls', C, 0),
         answer_set(depth, 2)
     ;   show('WordNet', not_there)
@@ -241,6 +251,63 @@ a_failed_call :-
     once(( member(L, Lines), sub_atom(L, 0, _, _, '  - What is a lamp?') )),
     must('in the report', L, '  - What is a lamp? (the model did not answer)'),
     answer_set(depth, 2).
+
+
+%% 12. WHAT A THING DOES. A word of the sentence matches WordNet's
+%% definition through WordNet's own links too (`arithmetic' is a kind of
+%% mathematics, the gloss says `mathematical'), and a noun WordNet has as a
+%% part of the subject brings its gloss (a whale's flippers, `the limb of
+%% aquatic animals specialized for swimming'). A kind the wrong way round
+%% is dropped: WordNet has a machine as a kind of device, not a device as a
+%% kind of machine.
+what_a_thing_does :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('What is a whale?', 'A whale swims with flippers and a tail.'),
+        answer_question(english, 'What is a whale?', _, answer(_, I1, _, _)),
+        findall(K, member(item(_, [model|_], K), I1), Ks1),
+        must('a whale swims with flippers', Ks1, [supported]),
+        fresh, answer_set(depth, 1),
+        stub('What is a calculator?', 'A device is a machine. A calculator performs arithmetic calculations.'),
+        answer_question(english, 'What is a calculator?', _, answer(_, I2, D2, _)),
+        findall(K, member(item(_, [model|_], K), I2), Ks2),
+        must('arithmetic calculations', Ks2, [supported]),
+        must('the kinds the wrong way round', D2, [dropped('A device is a machine.', reversed(device, machine))]),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 13. THE NOUNS A ROUND DEFINES. Not a noun too general to define
+%% (`thing'), and not a verb the reader took for a noun after `to' (`flies
+%% to search'). A noun no word fits and no model defines takes WordNet's
+%% sense in common use (tagged three times or more in SemCor), else it is
+%% left and said.
+the_nouns_a_round_defines :-
+    (   wordnet_here
+    ->  fresh, answer_set(calls, 1),
+        stub('What is a bird?', 'A bird flies to search for food. A bird is a thing with wings.'),
+        answer_question(english, 'What is a bird?', _, answer(_, Items, _, _)),
+        findall(T-K, ( member(item(T, [wordnet], K), Items), K \== definition ), TKs),
+        must('food and wing, by rank', TKs,
+             ['Food is any substance that can be metabolized by an animal to give energy and build tissue.'-ranked,
+              'A wing is a movable organ for flying.'-ranked]),
+        answer_set(calls, 3)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 14. ANOTHER SUBJECT. A sentence none of whose nouns is the question's, an
+%% earlier sentence's, or a WordNet part, whole or kind of one is dropped;
+%% wings are a bird's parts.
+another_subject :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('Why do birds fly?', 'A bird flies to search for food. The wings produce lift. A display shows the result.'),
+        answer_question(english, 'Why do birds fly?', T, answer(_, _, D, _)),
+        must('kept', T, 'A bird flies to search for food. The wings produce lift.'),
+        must('dropped', D, [dropped('A display shows the result.', off_topic)]),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

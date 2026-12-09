@@ -17,7 +17,8 @@
 %% The owner (2026-12-07): "How is it possible to make a loop over mining,
 %% expanding and integrating to use llm for find definition and achive
 %% something like llm response?", then "Yes, build it and test with the
-%% stub first"; and (2026-12-09) "Do the not-done list" (1.229.0).
+%% stub first"; and (2026-12-09) "Do the not-done list" (1.229.0), then
+%% "Do the not done list" again (1.230.0).
 %%
 %% ---- THE PREDICATES ----------------------------------------------------
 %%
@@ -78,9 +79,22 @@
 %%      synset's words, its hypernym's gloss and words), two words or more,
 %%      is SUPPORTED,
 %%      item(S, [model, wordnet], supported) (`A whale breathes air
-%%      through a blowhole.'). Any other is the MODEL's, item(S, [model],
-%%      model). A sentence about the WORD (`The word food means material
-%%      that an animal eats.': a subject with n(word) or n(term) and the
+%%      through a blowhole.'). Since 1.230.0 a sentence of what a thing
+%%      DOES is asked so too (`A whale swims with flippers and a tail.'):
+%%      the light verbs (have, make, perform, show, produce, provide and
+%%      their kin) and the subject itself are no content words; a word
+%%      matches a gloss word that is the same, that shares its first six
+%%      letters, or that is its NEIGHBOUR in WordNet (the words of the
+%%      synsets of its first three senses of each part of speech, the words
+%%      those synsets derive, and the words two hypernyms up from its noun
+%%      senses: `arithmetic' is a kind of mathematics, the gloss's
+%%      `mathematical'); and a noun of the sentence that WordNet has as a
+%%      part of the subject (a whale's flipper), with its gloss, counts as
+%%      words of the definition. A copula that says a kind WordNet holds the
+%%      other way round (`A device is a machine.': WordNet says a machine is
+%%      a kind of device) is dropped(S, reversed(X, Y)). Any other is the
+%%      MODEL's, item(S, [model], model). A sentence about the WORD (`The
+%%      word food means material that an animal eats.': a subject with n(word) or n(term) and the
 %%      verb mean, refer to, describe or denote) is said of the thing
 %%      (`Food is material that an animal eats.') and checked so; any other
 %%      sentence whose subject is a word or a term is dropped(S,
@@ -95,18 +109,41 @@
 %%      sense that shares a content word with the answer so far, else the
 %%      model asked with the sentence that holds the noun (as needed asks:
 %%      within the calls), else the noun is left (dropped(Noun, no_sense)).
+%%      Since 1.230.0 a noun is a term only where it is worth one: not a
+%%      general noun (thing, way, kind, part, action, use, ...), and not a
+%%      verb the reader took for a noun after `to' (`flies to search for
+%%      food'); and a noun the calls left with no sense takes WordNet's first
+%%      sense by rank where SemCor tagged it three times or more,
+%%      item(S, [wordnet], ranked) (`Food is any substance that can be
+%%      metabolized ...').
 %%   6. The answer is the items' sentences, each meaning once: a sentence
 %%      whose claim says nothing that an earlier one does not (the same
 %%      claim, the determiners and the numbers aside, its adjectives among
 %%      the earlier one's) is dropped(S, repeats(Earlier)). Option order:
 %%      flow, the default, puts each noun's definition right after the
 %%      sentence that brought the noun, so the paragraph reads in order;
-%%      rounds keeps 1.228.0's, the question's round first.
-%%   7. MEMORY (since 1.229.0; option memory, on by default): a round that
+%%      rounds keeps 1.228.0's, the question's round first. Since 1.230.0
+%%      (option pronouns, on by default) a sentence whose subject is the
+%%      subject of the sentence before it says `It' (`They' for a plural),
+%%      not a person's noun (WordNet's first sense by rank of noun.person);
+%%      and the subject of a definition from a gloss takes the gloss's
+%%      number: `Birds are warm-blooded egg-laying vertebrates ...', where
+%%      the gloss's first noun is plural (`A bird is ...' through 1.229.0).
+%%   7. A SENTENCE ABOUT ANOTHER SUBJECT (since 1.230.0) is dropped(S,
+%%      off_topic): the topic is the question's nouns and the nouns of
+%%      each sentence kept so far, and a sentence is on it where one of its
+%%      nouns is a noun of the topic, or a part, a whole or a kind of one
+%%      in WordNet (`The wings produce lift.' after `A bird flies to search
+%%      for food.': a wing is a part of a bird). A sentence with no noun
+%%      and a question with no noun pass.
+%%   8. MEMORY (since 1.229.0; option memory, on by default): a round that
 %%      asked the model is remembered for the session, a definition by its
 %%      noun and any other question by its text, and a later round of the
 %%      same noun or question takes it with no call (its sources say
-%%      `remembered'). answer_forget/0 clears it.
+%%      `remembered'). answer_forget/0 clears it. The memory is asserted
+%%      facts of the expander's knowledge base, so under `--embed DIR' (or
+%%      a server) it is the store's and is kept across processes: a second
+%%      process asks no model for a question the first one asked.
 
 :- module(answer, [ answer_question/3, answer_question/4, answer_say/2,
                     answer_set/2, answer_get/2, answer_forget/0 ]).
@@ -120,6 +157,8 @@
 :- dynamic '$aq_mem'/4.         % Key, Items, Terms, Claims: the session's memory
 :- dynamic '$aq_senses'/3.      % WordNet dir, Noun, Senses
 :- dynamic '$aq_tags'/3.        % WordNet dir, Noun, [Sense-Count]
+:- dynamic '$aq_nb'/3.          % WordNet dir, Word, its WordNet neighbours
+:- dynamic '$aq_lead'/3.        % Text, Noun-Number, the words that name its subject
 
 %% ---- options ---------------------------------------------------------------
 
@@ -131,6 +170,7 @@ aq_default(unread, drop).
 aq_default(store, off).
 aq_default(order, flow).
 aq_default(memory, on).
+aq_default(pronouns, on).
 
 answer_set(O, V) :-
     must_be(atom, O),
@@ -203,12 +243,13 @@ aq_round(L, Q, A, Rs, Kind, Items, Dropped, Terms, Defs, How) :-
         (   Ask == yes -> aq_prompt(Kind, Q, Local, User), aq_model(User, Reply)
         ;   Reply = Ask
         ),
-        aq_replied(Reply, L, A, Q, Kept, MDropped, RText),
+        aq_replied(Reply, L, A, Kind, Q, Kept, MDropped, RText),
         aq_lead(L, A, Defs, Kind, Q, RText, Lead, LDropped),
         findall(I, member(kept(I, _, _), Kept), MItems),
         append([Local, Lead, MItems], Items),
         append(MDropped, LDropped, Dropped),
-        findall(term(NP, S), ( member(kept(item(S, _, _), C, _), Kept), aq_np(C, NP0), aq_term_np(NP0, NP) ), Terms),
+        findall(term(NP, S), ( member(kept(item(S, _, _), C, _), Kept), aq_np(C, NP0), aq_term_worth(C, NP0),
+                               aq_term_np(NP0, NP) ), Terms),
         (   Local \== [] -> How = local
         ;   atom(Reply), Reply \== no -> How = asked
         ;   How = alone
@@ -217,12 +258,39 @@ aq_round(L, Q, A, Rs, Kind, Items, Dropped, Terms, Defs, How) :-
 
 %% What the model's reply gives: its sentences kept and dropped, and its
 %% text for the choice of a sense; a failed call and a rest said.
-aq_replied(no, _, _, _, [], [], '') :- !.
-aq_replied(resting(S), _, _, Q, [], [dropped(Q, resting(S))], '') :- !.
-aq_replied(failed(St), _, _, Q, [], [dropped(Q, no_reply(St))], '') :- !.
-aq_replied(Reply, L, A, _, Kept, Dropped, Reply) :-
+aq_replied(no, _, _, _, _, [], [], '') :- !.
+aq_replied(resting(S), _, _, _, Q, [], [dropped(Q, resting(S))], '') :- !.
+aq_replied(failed(St), _, _, _, Q, [], [dropped(Q, no_reply(St))], '') :- !.
+aq_replied(Reply, L, A, Kind, _, Kept, Dropped, Reply) :-
     ( aq_def_np(A, NP) -> true ; NP = none ),
-    aq_reply(L, NP, Reply, Kept, Dropped).
+    aq_topic(A, Kind, Topic),
+    aq_reply(L, NP, Topic, Reply, Kept, Dropped).
+
+%% The nouns a reply is about: the question's (its action's), and in a
+%% later round the defined noun and the nouns of the sentence that brought
+%% it.
+aq_topic(A, Kind, Topic) :-
+    aq_done(A, Ns0),
+    (   Kind = term(S, _), '$aq_claim'(S, C)
+    ->  findall(N, aq_np(C, np(N, _, _, _)), Ns1)
+    ;   Ns1 = []
+    ),
+    append(Ns0, Ns1, Ns), sort(Ns, Topic).
+
+%% A noun worth a round of its own: no noun too general to define (`thing',
+%% `part', `action'), and no verb the reader took for a noun after `to'
+%% (`flies to search for food': pp(to, np(search, sg, mass, []))).
+aq_term_worth(C, np(N, _, _, _)) :-
+    \+ aq_general(N),
+    \+ ( aq_sub(pp(to, np(N, sg, mass, [])), C), catch(expand:ex_wn_offsets(verb, N, [_|_]), _, fail) ).
+
+aq_general(N) :-
+    memberchk(N, [thing, way, kind, type, sort, part, piece, place, time, state, action, activity, process,
+                  result, object, purpose, task, effort, use, form, matter, case, fact, example, lot, side, end,
+                  area, point, set, group, amount, quality, property, feature, aspect]).
+
+aq_sub(X, X).
+aq_sub(X, T) :- compound(T), T =.. [_|As], member(A, As), aq_sub(X, A).
 
 %% A noun to define as it stood: a mass noun bare (`arithmetic'), any
 %% other with `a'.
@@ -420,22 +488,25 @@ aq_model(User, Reply) :-
 
 %% The reply's sentences: kept(Item, Claim, Mined), or dropped(...). NP is
 %% the noun phrase the round defines, or none.
-aq_reply(L, NP, Reply, Kept, Dropped) :-
+aq_reply(L, NP, Topic, Reply, Kept, Dropped) :-
     (   catch(mine_sentences(L, Reply, Ms), _, fail) -> true ; Ms = [] ),
     (   Ms == []
     ->  Kept = [], Dropped = [dropped(Reply, unread)]
-    ;   aq_sentences(Ms, L, NP, Kept, Dropped)
+    ;   aq_sentences(Ms, L, NP, Topic, Kept, Dropped)
     ).
 
-aq_sentences([], _, _, [], []).
-aq_sentences([S-M|Ms], L, NP, Kept, Dropped) :-
-    aq_sentence(L, NP, S, M, O),
-    (   O = kept(_, _, _) -> Kept = [O|Kept1], Dropped = Dropped1
-    ;   Kept = Kept1, Dropped = [O|Dropped1]
+%% Topic grows by the nouns of each sentence kept.
+aq_sentences([], _, _, _, [], []).
+aq_sentences([S-M|Ms], L, NP, Topic, Kept, Dropped) :-
+    aq_sentence(L, NP, Topic, S, M, O),
+    (   O = kept(_, C, _)
+    ->  Kept = [O|Kept1], Dropped = Dropped1,
+        findall(N, aq_np(C, np(N, _, _, _)), Ns), append(Topic, Ns, Topic1)
+    ;   Kept = Kept1, Dropped = [O|Dropped1], Topic1 = Topic
     ),
-    aq_sentences(Ms, L, NP, Kept1, Dropped1).
+    aq_sentences(Ms, L, NP, Topic1, Kept1, Dropped1).
 
-aq_sentence(L, NP, S, M, O) :-
+aq_sentence(L, NP, Topic, S, M, O) :-
     (   M = mined(_, _, _, As, _), member(Act, As), Act =.. [F, C0],
         memberchk(F, [store_fact, store_definition, store_rule])
     ->  (   aq_unword(C0, NP, C) -> Said = again
@@ -444,13 +515,17 @@ aq_sentence(L, NP, S, M, O) :-
         ),
         (   Said == drop
         ->  O = dropped(S, about_word)
+        ;   \+ aq_on_topic(C, Topic)
+        ->  O = dropped(S, off_topic)
         ;   aq_write(L, C, S, T),
             aq_check(F, C, T, V),
             (   V = disagrees(Ts) -> O = dropped(S, disagrees(Ts))
+            ;   V = reversed(X, Y) -> O = dropped(S, reversed(X, Y))
             ;   aq_kept_item(V, T, Item),
                 ( Said == again -> aq_mined(L, T, M1) ; M1 = M ),
                 O = kept(Item, C, M1),
                 assertz('$aq_claim'(T, C)),
+                aq_lead_note(L, T, C),
                 aq_store(O)
             )
         )
@@ -482,8 +557,11 @@ aq_check(F, C, T, V) :-
     ;   aq_kind_of(C, C1) -> aq_verify(C1, V0)
     ;   aq_verify(C, V0)
     ),
-    (   V0 == not_known
-    ->  (   aq_head_claim(C, H), aq_verify(H, HV), HV \== not_known
+    (   V0 \== not_known
+    ->  V = V0
+    ;   aq_isa_core(C, X, Y), aq_reversed(X, Y)
+    ->  V = reversed(X, Y)
+    ;   (   aq_head_claim(C, H), aq_verify(H, HV), HV \== not_known
         ->  true
         ;   HV = not_known
         ),
@@ -492,7 +570,36 @@ aq_check(F, C, T, V) :-
         ;   HV = agrees(Ts) -> V = kind(Ts)
         ;   V = not_known
         )
-    ;   V = V0
+    ).
+
+%% `X is a Y' (or a Y with a modifier, or a kind of Y) where WordNet has Y
+%% a kind of X and not X a kind of Y: the kinds the wrong way round (`A
+%% device is a machine.': a machine is a kind of device).
+aq_isa_core(copula(_, pos, np(X, _, _, _), Pr), X, Y) :-
+    atom(X),
+    (   Pr = of(np(Y, _, _, _), np(K, _, _, _)), memberchk(K, [kind, type, sort]) -> true
+    ;   aq_head(Pr, np(Y, _, _, _))
+    ),
+    atom(Y), X \== Y.
+
+aq_reversed(X, Y) :-
+    aq_wn_isa(Y, X), \+ aq_wn_isa(X, Y).
+
+aq_wn_isa(X, Y) :-
+    catch(expand:ex_wn_isa(copula(present, pos, np(X, sg, indef, []), np(Y, sg, indef, [])), found(_)), _, fail).
+
+aq_wn_part(Whole, Part) :-
+    catch(expand:ex_wn_part(clause(have, present, pos, np(Whole, sg, indef, []), np(Part, sg, indef, [])), found(_)), _, fail).
+
+%% A sentence is about the question when one of its nouns is a noun of the
+%% topic, or a part, a whole or a kind of one in WordNet (`The wings
+%% produce lift.' in an answer about birds: a bird has wings).
+aq_on_topic(C, Topic) :-
+    findall(N, aq_np(C, np(N, _, _, _)), Ns0), sort(Ns0, Ns),
+    (   ( Ns == [] ; Topic == [] ) -> true
+    ;   member(N, Ns), memberchk(N, Topic) -> true
+    ;   member(N, Ns), member(T, Topic), N \== T,
+        ( aq_wn_part(T, N) ; aq_wn_part(N, T) ; aq_wn_isa(N, T) ; aq_wn_isa(T, N) ) -> true
     ).
 
 %% `X is a kind of Y' says no more than `X is a Y'.
@@ -519,14 +626,71 @@ aq_head(NP, NP) :- NP = np(_, _, _, _).
 %% word of one of the subject's WordNet senses: its gloss, its synset's
 %% words, its first hypernym's gloss and words. One word is too little:
 %% one of a noun's many senses holds most common words.
+%% Since 1.230.0 a light verb (perform, have, provide ...) is no content
+%% word; a word matches a gloss word itself or through its WordNet
+%% neighbours (`arithmetic' is a kind of mathematics, the gloss's
+%% `mathematical'); and a noun of the sentence that WordNet has as a part
+%% of the subject matches, its own gloss with it (`A whale swims with
+%% flippers and a tail.': a flipper is the limb of aquatic animals
+%% specialized for swimming).
 aq_gloss_support(C, T) :-
     aq_subject(C, Subj), Subj = np(N, _, _, _), atom(N),
     aq_words(T, Ws0), sort(Ws0, Ws1),
-    exclude(aq_like(N), Ws1, Ws), Ws = [_, _|_],
+    exclude(==(N), Ws1, Ws2), exclude(aq_light, Ws2, Ws), Ws = [_, _|_],
     aq_senses(N, Ss), Ss \== [],
+    aq_part_words(C, N, PWs),
     member(Sense, Ss),
-    aq_sense_words(Sense, GWs),
-    forall(member(W, Ws), ( member(G, GWs), aq_like(W, G) -> true )), !.
+    aq_sense_words(Sense, GWs0), append(GWs0, PWs, GWs),
+    forall(member(W, Ws), aq_word_matches(W, GWs)), !.
+
+aq_light(W) :-
+    memberchk(W, [have, make, perform, show, produce, provide, allow, lets, become, take, give, help, keep,
+                  include, contain, serve, cause, carry, bring, need, used, does]).
+
+aq_word_matches(W, GWs) :-
+    (   member(G, GWs), aq_like(W, G) -> true
+    ;   aq_neighbours(W, Ns), member(Nb, Ns), member(G, GWs), aq_like(Nb, G) -> true
+    ).
+
+%% The words of the sentence's nouns that are WordNet parts of its subject,
+%% with their glosses.
+aq_part_words(C, N, Ws) :-
+    findall(W, ( aq_np(C, np(P, _, _, _)), P \== N, aq_wn_part(N, P),
+                 ( W = P ; aq_senses(P, Ss), member(sense(I, _, _, _, G, _), Ss), I =< 2, aq_gloss_words(G, GWs), member(W, GWs) ) ), Ws).
+
+%% A word's WordNet neighbours: the lemmas of its first three senses of
+%% each part of speech, the lemmas its synsets derive (+), and the lemmas
+%% two hypernyms up from its noun senses; each lemma whole
+%% (`body_of_water' one).
+aq_neighbours(W, Ns) :-
+    (   expand_get(wordnet, Dir) -> true ; Dir = none ),
+    (   '$aq_nb'(Dir, W, Ns0) -> Ns = Ns0
+    ;   findall(N, aq_neighbour(W, N), Ns1), sort(Ns1, Ns0),
+        assertz('$aq_nb'(Dir, W, Ns0)), Ns = Ns0
+    ).
+
+aq_neighbour(W, N) :-
+    member(Pos, [noun, verb, adj]),
+    catch(expand:ex_wn_offsets(Pos, W, Offs), _, fail),
+    nth1(I, Offs, Off), I =< 3,
+    catch(expand:ex_wn_synset(Pos, Off, Ws, Ptrs, _, _), _, fail),
+    (   member(N, Ws)
+    ;   member('+'-D-P, Ptrs), aq_pos_name(P, DPos),
+        catch(expand:ex_wn_synset(DPos, D, DWs, _, _, _), _, fail), member(N, DWs)
+    ;   Pos == noun, aq_up2(Off, H), catch(expand:ex_wn_synset(noun, H, HWs, _, _, _), _, fail), member(N, HWs)
+    ).
+
+aq_pos_name(n, noun).
+aq_pos_name(v, verb).
+aq_pos_name(a, adj).
+aq_pos_name(r, adv).
+
+aq_up2(Off, H) :-
+    catch(expand:ex_wn_synset(noun, Off, _, Ptrs, _, _), _, fail),
+    member('@'-H1-n, Ptrs),
+    (   H = H1
+    ;   catch(expand:ex_wn_synset(noun, H1, _, P2, _, _), _, fail), member('@'-H-n, P2)
+    ).
 
 aq_subject(copula(_, _, S, _), S) :- !.
 aq_subject(C, S) :- compound(C), C =.. [clause, _, _, _, S|_].
@@ -596,6 +760,8 @@ aq_lead(L, A, Defs, term(_, Ctx), Q, Reply, Items, Dropped) :-
     (   Reply == ''
     ->  (   aq_fitting_def(Defs, Q, Ctx, G)
         ->  aq_gloss_sentence(L, NP, G, T), Items = [item(T, [wordnet], definition)], Dropped = []
+        ;   Defs = [definition(W0, I0, G0)|_], aq_tagged(W0, I0)
+        ->  aq_gloss(G0, G), aq_gloss_sentence(L, NP, G, T), Items = [item(T, [wordnet], ranked)], Dropped = []
         ;   NP = np(N, _, _, _), Items = [], Dropped = [dropped(N, no_sense)]
         )
     ;   Items = [], Dropped = []
@@ -603,6 +769,11 @@ aq_lead(L, A, Defs, term(_, Ctx), Q, Reply, Items, Dropped) :-
 aq_lead(_, _, _, _, _, _, [], []).
 
 aq_def_np(A, NP) :- A =.. [F, NP], memberchk(F, [find_definition, find_explanation]), NP = np(_, _, _, _).
+
+%% A sense SemCor tagged three times or more: a sense in common use, which a
+%% noun no word chose and no model defined may take (`lift' has 1 tag on
+%% its first sense, `the act of giving temporary assistance', and is left).
+aq_tagged(W, I) :- integer(I), aq_tags(W, Tags), memberchk(I-C, Tags), C >= 3.
 
 %% A gloss that shares a content word with the context (the answer so far
 %% and the noun's sentence): two points, one word the same or two that
@@ -740,11 +911,61 @@ aq_close([], []).
 aq_close([0')|Cs], Cs) :- !.
 aq_close([_|Cs], Rest) :- aq_close(Cs, Rest).
 
-aq_gloss_sentence(L, NP, G, T) :-
+%% Since 1.230.0 the subject takes the gloss's number: `Birds are
+%% warm-blooded egg-laying vertebrates ...', where the gloss's first noun
+%% is plural.
+aq_gloss_sentence(L, NP0, G, T) :-
+    aq_gloss_np(NP0, G, NP),
     aq_np_text(L, NP, NT0),
     sub_atom(NT0, 0, 1, _, F), sub_atom(NT0, 1, _, 0, R), upcase_atom(F, F1), atom_concat(F1, R, NT),
     ( NP = np(_, pl, _, _) -> Be = are ; Be = is ),
-    format(atom(T), '~w ~w ~w.', [NT, Be, G]).
+    format(atom(T), '~w ~w ~w.', [NT, Be, G]),
+    NP = np(N, Num, _, _),
+    aq_lead_put(T, N-Num, NT).
+
+aq_gloss_np(np(N, Num0, D0, M), G, np(N, Num, D, M)) :-
+    (   aq_gloss_number(G, pl) -> Num = pl, D = indef
+    ;   aq_gloss_number(G, sg), Num0 == pl -> Num = sg, D = indef
+    ;   Num = Num0, D = D0
+    ).
+
+%% A gloss's number: a determiner first is singular; else its first word
+%% that is no adjective and has no hyphen, plural where it ends in s and
+%% WordNet has its singular as a noun and not the word itself.
+aq_gloss_number(G, Num) :-
+    atomic_list_concat(Ws0, ' ', G), exclude(==(''), Ws0, Ws),
+    Ws = [W1|_],
+    (   memberchk(W1, [a, an, the, any, one, each, every]) -> Num = sg
+    ;   member(W, Ws), \+ sub_atom(W, _, _, _, '-'), \+ catch(expand:ex_wn_offsets(adj, W, [_|_]), _, fail)
+    ->  ( aq_plural_noun(W) -> Num = pl ; Num = sg )
+    ).
+
+aq_plural_noun(W) :-
+    atom_length(W, Len), Len >= 4,
+    sub_atom(W, _, 1, 0, s), \+ sub_atom(W, _, 2, 0, ss),
+    \+ catch(expand:ex_wn_offsets(noun, W, [_|_]), _, fail),
+    (   sub_atom(W, B, 3, 0, ies), sub_atom(W, 0, B, _, St), atom_concat(St, y, Sg)
+    ;   sub_atom(W, B, 1, 0, s), sub_atom(W, 0, B, _, Sg)
+    ;   sub_atom(W, B, 2, 0, es), sub_atom(W, 0, B, _, Sg)
+    ),
+    catch(expand:ex_wn_offsets(noun, Sg, [_|_]), _, fail), !.
+
+%% The words that name a sentence's subject, kept by its text for the
+%% paragraph's pronouns (texts are the same each time, so a note is kept
+%% across questions and in the memory's store).
+aq_lead_note(L, T, C) :-
+    (   aq_subject(C, Subj), Subj = np(N, Num, _, _), atom(N),
+        aq_np_text(L, Subj, NT0),
+        sub_atom(NT0, 0, 1, _, F), sub_atom(NT0, 1, _, 0, R), upcase_atom(F, F1), atom_concat(F1, R, NT)
+    ->  aq_lead_put(T, N-Num, NT)
+    ;   true
+    ).
+
+aq_lead_put(T, Key, Lead) :-
+    (   '$aq_lead'(T, _, _) -> true
+    ;   atom_concat(Lead, ' ', P), sub_atom(T, 0, _, _, P) -> assertz('$aq_lead'(T, Key, Lead))
+    ;   true
+    ).
 
 %% ---- texts -----------------------------------------------------------------
 
@@ -864,8 +1085,37 @@ aq_repeats(X, Y) :-
 
 aq_paragraph([], 'I do not know.') :- !.
 aq_paragraph(Items, P) :-
-    findall(T, member(item(T, _, _), Items), Ts),
+    findall(T, member(item(T, _, _), Items), Ts0),
+    (   answer_get(pronouns, on) -> aq_pronouns(Ts0, none, Ts) ; Ts = Ts0 ),
     atomic_list_concat(Ts, ' ', P).
+
+%% Option pronouns (on): a sentence whose subject is the subject of the
+%% sentence before it says `It' or `They' for it (not for a person); the
+%% items keep their sentences whole.
+aq_pronouns([], _, []).
+aq_pronouns([T|Ts], Prev, [T1|Ts1]) :-
+    (   '$aq_lead'(T, Key, Lead)
+    ->  (   Key == Prev, aq_pronoun(Key, Pr), atom_concat(Lead, Rest, T)
+        ->  atom_concat(Pr, Rest, T1)
+        ;   T1 = T
+        ),
+        Next = Key
+    ;   T1 = T, Next = none
+    ),
+    aq_pronouns(Ts, Next, Ts1).
+
+aq_pronoun(N-Num, Pr) :-
+    \+ aq_person(N),
+    ( Num == pl -> Pr = 'They' ; Pr = 'It' ).
+
+%% A noun is a person's where its sense that ranks first (no topic) is of
+%% WordNet's file noun.person (18): a user, not a calculator, whose first
+%% sense is the expert at calculation.
+aq_person(N) :-
+    aq_senses(N, Ss), Ss \== [],
+    findall(definition(N, I, G), member(sense(I, _, _, _, G, _), Ss), Ds),
+    aq_rank_defs(Ds, [], [definition(_, I1, _)|_]),
+    memberchk(sense(I1, _, _, 18, _, _), Ss).
 
 %% ---- saying it -------------------------------------------------------------
 
@@ -888,6 +1138,7 @@ aq_source_text([model|Ts], checked, T) :- !,
 aq_source_text([model|Ts], kind, T) :- !,
     aq_tools_text(Ts, TT), format(atom(T), 'the model; ~w checks only its kind', [TT]).
 aq_source_text([model|_], supported, 'the model, as WordNet''s definition says') :- !.
+aq_source_text([wordnet], ranked, 'WordNet, its first sense by rank: no word of the answer chose one') :- !.
 aq_source_text([model], model, 'the model, not checked') :- !.
 aq_source_text([model], unread, 'the model, not read') :- !.
 aq_source_text(Ts, _, T) :- aq_tools_text(Ts, T).
@@ -905,10 +1156,19 @@ aq_tool_name(X, X).
 aq_why(disagrees(Ts), T) :- !, aq_tools_text(Ts, TT), format(atom(T), '~w says otherwise', [TT]).
 aq_why(unread, 'the reader cannot read it') :- !.
 aq_why(other, 'it says no fact') :- !.
-aq_why(no_sense, 'no sense of WordNet fits, and no model was asked') :- !.
+aq_why(no_sense, 'no sense of WordNet fits or is in common use, and no model was asked') :- !.
+aq_why(off_topic, 'it is about another subject') :- !.
+aq_why(reversed(X, Y), T) :- !,
+    aq_a(Y, AY),
+    atomic_list_concat(XPs, '_', X), atomic_list_concat(XPs, ' ', X1),
+    format(atom(T), 'WordNet says that ~w is a kind of ~w, not the reverse', [AY, X1]).
 aq_why(about_word, 'it is about the word, not the thing') :- !.
 aq_why(repeats(T0), T) :- !, format(atom(T), 'it says again what `~w'' says', [T0]).
 aq_why(no_reply(none), 'the model did not answer') :- !.
 aq_why(no_reply(S), T) :- !, format(atom(T), 'the model did not answer (status ~w)', [S]).
 aq_why(resting(S), T) :- !, format(atom(T), 'the model was not asked: it rests ~w seconds more after a failed call', [S]).
 aq_why(W, T) :- format(atom(T), '~q', [W]).
+
+aq_a(W, AW) :-
+    atomic_list_concat(Ps, '_', W), atomic_list_concat(Ps, ' ', W1),
+    (   sub_atom(W1, 0, 1, _, C), memberchk(C, [a, e, i, o, u]) -> atom_concat('an ', W1, AW) ; atom_concat('a ', W1, AW) ).

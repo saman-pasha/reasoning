@@ -1,6 +1,7 @@
 %% library(reasoning/answer) -- a question answered by a loop of mining,
 %% expanding and integrating, the model asked where the local tools give no
-%% answer of their own (since 1.228.0; the not-done list since 1.229.0).
+%% answer of their own (since 1.228.0; the not-done lists since 1.229.0 and
+%% 1.230.0).
 %%
 %%     cocolog -s test/answer.pl        from this repository's root
 %%
@@ -20,12 +21,12 @@ main :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']), unsetenv(V)),
     typology_load(english),
     forall(member(S, [local_only, no_model, the_loop, options, said, senses, checks, about_word,
-                      repeats, order, memory, failure]),
+                      repeats, order, memory, failure, verbs, reversed, terms, pronouns, topic, store]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
 aw_defaults :-
-    forall(member(O-V, [model-enrich, calls-3, depth-2, terms-3, unread-drop, store-off, order-flow, memory-on]),
+    forall(member(O-V, [model-enrich, calls-3, depth-2, terms-3, unread-drop, store-off, order-flow, memory-on, pronouns-on]),
            answer_set(O, V)).
 
 %% A question as if none was asked before: the knowledge base, the memory
@@ -76,8 +77,8 @@ the_loop :-
     (   wordnet_here
     ->  calculator_stubs,
         answer_question(english, 'A calculator is not a toy. What is a calculator?', T, R),
-        check('the answer, each noun''s definition after the sentence that brought it', T,
-              'A calculator is a small machine that is used for mathematical calculations. A calculator is a machine. A machine is a device. A machine does work. A calculator has keys. A key is a button.'),
+        check('the answer, each noun''s definition after the sentence that brought it, It for a subject said again', T,
+              'A calculator is a small machine that is used for mathematical calculations. It is a machine. A machine is a device. It does work. A calculator has keys. A key is a button.'),
         R = answer(_, Items, Dropped, stats(Calls, Rounds)),
         findall(K, member(item(_, _, K), Items), Ks),
         check('WordNet''s sense that fits the reply leads, then the reply''s sentences: checked or the model''s', Ks,
@@ -97,13 +98,21 @@ options :-
         answer_set(depth, 1),
         answer_question(english, 'What is a calculator?', T1, answer(_, _, _, stats(C1, R1))),
         check('depth 1: the question''s round alone (nothing denies the toy here)', T1,
-              'A calculator is a small machine that is used for mathematical calculations. A calculator is a machine. A calculator has keys. A calculator is a toy.'),
+              'A calculator is a small machine that is used for mathematical calculations. It is a machine. It has keys. It is a toy.'),
         check('one call, one round', C1-R1, 1-1),
         answer_forget, answer_set(depth, 2), answer_set(calls, 1),
         answer_question(english, 'What is a calculator?', _, answer(_, _, D2, stats(C2, _))),
         check('calls 1: the nouns get no call', C2, 1),
         findall(N, member(dropped(N, no_sense), D2), Ns2),
-        check('and no WordNet sense fits them: left', Ns2, [machine, key, toy]),
+        check('and none is left', Ns2, []),
+        answer_question(english, 'What is a calculator?', _, _),
+        answer_forget,
+        answer_question(english, 'What is a calculator?', _, answer(_, I2b, _, _)),
+        findall(T, member(item(T, [wordnet], ranked), I2b), Ts2b),
+        check('no word chooses their senses: each its first by rank, a sense in common use', Ts2b,
+              ['A machine is any mechanical or electrical device that transmits or modifies energy to perform or assist in the performance of human tasks.',
+               'A key is metal device shaped in such a way that when it is inserted into the appropriate lock the lock''s mechanism can be rotated.',
+               'A toy is an artifact designed to be played with.']),
         answer_forget, answer_set(calls, 3), answer_set(model, needed),
         answer_question(english, 'What is a calculator?', T3, answer(_, _, _, stats(C3, _))),
         check('needed: WordNet''s gloss is an answer, no call', C3, 0),
@@ -128,7 +137,7 @@ options :-
         check('a noun''s WordNet sense that shares a word with the answer: no call for it', C7, 1),
         ( last(I7, item(_, S7, K7)) -> true ; S7 = I7, K7 = I7 ),
         check('its source', S7-K7, [wordnet]-definition),
-        check('the answer', T7, 'A calculator is a small machine that is used for mathematical calculations. A calculator does arithmetic. Arithmetic is the branch of pure mathematics dealing with the theory of numerical calculations.')
+        check('the answer', T7, 'A calculator is a small machine that is used for mathematical calculations. It does arithmetic. Arithmetic is the branch of pure mathematics dealing with the theory of numerical calculations.')
     ;   skip('WordNet''s files are not there')
     ),
     catch(answer_set(colour, red), E, true),
@@ -143,7 +152,7 @@ said :-
         answer_question(english, 'A calculator is not a toy. What is a calculator?', _, R),
         answer_say(R, S),
         check('the report', S,
-              'Question: A calculator is not a toy. What is a calculator?\nAnswer: A calculator is a small machine that is used for mathematical calculations. A calculator is a machine. A calculator has keys.\nSources:\n  - A calculator is a small machine that is used for mathematical calculations. (WordNet)\n  - A calculator is a machine. (the model, checked by WordNet)\n  - A calculator has keys. (the model, not checked)\nDropped:\n  - A calculator is a toy. (the knowledge base says otherwise)\n  - Calculators are wonderful, aren''t they? (the reader cannot read it)\nModel calls: 1. Rounds: 1.')
+              'Question: A calculator is not a toy. What is a calculator?\nAnswer: A calculator is a small machine that is used for mathematical calculations. It is a machine. It has keys.\nSources:\n  - A calculator is a small machine that is used for mathematical calculations. (WordNet)\n  - A calculator is a machine. (the model, checked by WordNet)\n  - A calculator has keys. (the model, not checked)\nDropped:\n  - A calculator is a toy. (the knowledge base says otherwise)\n  - Calculators are wonderful, aren''t they? (the reader cannot read it)\nModel calls: 1. Rounds: 1.')
     ;   skip('WordNet''s files are not there')
     ).
 
@@ -181,7 +190,7 @@ checks :-
         aw_stub('What is a calculator?', 'A calculator is a toy for children. A calculator is a machine for arithmetic.'),
         answer_question(english, 'A calculator is not a toy. What is a calculator?', _, answer(_, I2, D2, _)),
         findall(K, member(item(_, _, K), I2), Ks2),
-        check('a machine for arithmetic: its kind checked', Ks2, [definition, kind]),
+        check('a machine for arithmetic: WordNet''s definition holds it (arithmetic is a kind of mathematics)', Ks2, [definition, supported]),
         check('a toy for children: the knowledge base denies its kind', D2, [dropped('A calculator is a toy for children.', disagrees([kb]))])
     ;   skip('WordNet''s files are not there')
     ).
@@ -194,7 +203,7 @@ about_word :-
         aw_stub('What is food?', 'The word food means material that an animal eats. The word comes from an old language. Food gives energy to an animal.'),
         answer_question(english, 'What is food?', T1, answer(_, _, D1, _)),
         check('said of the thing', T1,
-              'Food is any substance that can be metabolized by an animal to give energy and build tissue. Food is material that an animal eats. Food gives energy to an animal.'),
+              'Food is any substance that can be metabolized by an animal to give energy and build tissue. It is material that an animal eats. It gives energy to an animal.'),
         check('a sentence about the word alone: dropped', D1, [dropped('The word comes from an old language.', about_word)]),
         aw_fresh,
         aw_stub('What is a volcano?', 'The term volcano refers to a mountain with a vent.'),
@@ -230,7 +239,7 @@ order :-
         answer_set(order, rounds),
         answer_question(english, 'A calculator is not a toy. What is a calculator?', T, _),
         check('rounds: the question''s round first (1.228.0''s)', T,
-              'A calculator is a small machine that is used for mathematical calculations. A calculator is a machine. A calculator has keys. A machine is a device. A machine does work. A key is a button.')
+              'A calculator is a small machine that is used for mathematical calculations. It is a machine. It has keys. A machine is a device. It does work. A key is a button.')
     ;   skip('WordNet''s files are not there')
     ).
 
@@ -244,7 +253,7 @@ memory :-
         answer_set(depth, 1),
         answer_question(english, 'What is a machine?', T2, answer(_, I2, _, stats(C2, _))),
         check('a noun defined before: no call', C2, 0),
-        check('what the model said of it', T2, 'A machine is a device. A machine does work.'),
+        check('what the model said of it', T2, 'A machine is a device. It does work.'),
         findall(S, member(item(_, S, _), I2), Ss2),
         check('remembered', Ss2, [[memory, model, wordnet], [memory, model]]),
         answer_say(answer(q, I2, [], stats(0, 1)), Say2),
@@ -280,3 +289,125 @@ failure :-
     ),
     nb_setval('$reason_live_rest', 0), unsetenv('REASON_LIVE_KEY'),
     check('a model that rests is not asked, and that is said', V3, 0-resting).
+
+%% 1.230.0's item 1: what a thing does, supported through WordNet's links
+%% and the subject's parts.
+verbs :-
+    section('what a thing does: WordNet''s links and parts'),
+    (   wordnet_here
+    ->  answer_set(depth, 1),
+        aw_stub('What is a whale?', 'A whale swims with flippers and a tail. A whale breathes water through gills.'),
+        answer_question(english, 'What is a whale?', _, answer(_, I1, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I1), TKs1),
+        check('flippers and a tail are a whale''s parts, and a flipper is for swimming; gills are not', TKs1,
+              ['A whale swims with flippers and a tail.'-supported, 'A whale breathes water through gills.'-model]),
+        aw_fresh,
+        aw_stub('What is a calculator?', 'A calculator performs arithmetic calculations.'),
+        answer_question(english, 'What is a calculator?', _, answer(_, I2, _, _)),
+        findall(K, member(item(_, [model|_], K), I2), Ks2),
+        check('perform is a light verb; arithmetic is a kind of mathematics, the gloss''s mathematical', Ks2, [supported])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 2: a kind the wrong way round.
+reversed :-
+    section('a kind the wrong way round'),
+    (   wordnet_here
+    ->  answer_set(depth, 1),
+        aw_stub('What is a calculator?', 'A device is a machine. A calculator is a machine.'),
+        answer_question(english, 'What is a calculator?', _, R),
+        R = answer(_, _, D, _),
+        check('dropped', D, [dropped('A device is a machine.', reversed(device, machine))]),
+        answer_say(R, S), atomic_list_concat(L, '\n', S),
+        ( member(L6, L), sub_atom(L6, 0, _, _, '  - A device') -> true ; L6 = none ),
+        check('said', L6, '  - A device is a machine. (WordNet says that a machine is a kind of device, not the reverse)')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 3: the nouns a round defines.
+terms :-
+    section('the nouns a later round defines'),
+    (   wordnet_here
+    ->  answer_set(terms, 4),
+        aw_stub('What is a bird?', 'A bird flies to search for food. A bird is a thing with feathers. The wings produce lift.'),
+        answer_question(english, 'What is a bird?', _, answer(_, I1, D1, _)),
+        findall(Q, member(dropped(Q, no_reply(none)), D1), Qs1),
+        check('asked: food and wing (lift none, the 3 calls spent); not search (a verb after to), not thing (too general), not feather (WordNet''s gloss names birds)', Qs1,
+              ['What is food?', 'What is a wing?']),
+        findall(T, ( member(item(T, [wordnet], definition), I1), sub_atom(T, 0, _, _, 'A feather') ), Ts0),
+        check('the feather that fits', Ts0, ['A feather is the light horny waterproof structure forming the external covering of birds.']),
+        findall(T, member(item(T, [wordnet], ranked), I1), Ts1),
+        check('no model answered: each its sense in common use', Ts1,
+              ['Food is any substance that can be metabolized by an animal to give energy and build tissue.',
+               'A wing is a movable organ for flying.']),
+        yes_no(memberchk(dropped(lift, no_sense), D1), Y1),
+        check('lift: its first sense has one tag, and it is left', Y1, yes)
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 4: It and They.
+pronouns :-
+    section('a subject said again'),
+    (   wordnet_here
+    ->  answer_set(depth, 1),
+        aw_stub('What is a pilot?', 'A pilot flies a plane. A pilot works for an airline.'),
+        answer_question(english, 'What is a pilot?', T1, _),
+        yes_no(sub_atom(T1, _, _, _, ' It '), P1),
+        check('a person keeps the noun', P1, no),
+        aw_fresh,
+        aw_stub('What is a whale?', 'Whales live in the ocean. Whales eat fish.'),
+        answer_question(english, 'What is a whale?', T2, answer(_, I2, _, _)),
+        check('They for a plural subject', T2,
+              'A whale is any of the larger cetacean mammals having a streamlined body and breathing through a blowhole on the head. Whales live in the ocean. They eat fish.'),
+        findall(T, member(item(T, _, _), I2), Ts2), last(Ts2, Last2),
+        check('the item keeps its sentence whole', Last2, 'Whales eat fish.'),
+        answer_forget, answer_set(pronouns, off),
+        answer_question(english, 'What is a whale?', T3, _),
+        check('pronouns off', T3,
+              'A whale is any of the larger cetacean mammals having a streamlined body and breathing through a blowhole on the head. Whales live in the ocean. Whales eat fish.'),
+        aw_fresh, answer_set(pronouns, on), answer_set(model, off),
+        answer_question(english, 'What is a bird?', T4, _),
+        check('the gloss''s number: a plural noun first', T4,
+              'Birds are warm-blooded egg-laying vertebrates characterized by feathers and forelimbs modified as wings.')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 6: another subject.
+topic :-
+    section('a sentence about another subject'),
+    (   wordnet_here
+    ->  answer_set(depth, 1),
+        aw_stub('What is a whale?', 'A whale lives in the ocean. A calculator is a machine for arithmetic.'),
+        answer_question(english, 'What is a whale?', _, answer(_, _, D1, _)),
+        check('dropped', D1, [dropped('A calculator is a machine for arithmetic.', off_topic)]),
+        aw_fresh,
+        aw_stub('Why do birds fly?', 'A bird flies to search for food. The wings produce lift. A display shows the result.'),
+        answer_question(english, 'Why do birds fly?', T2, answer(_, _, D2, _)),
+        check('kept: wings are a bird''s parts', T2, 'A bird flies to search for food. The wings produce lift.'),
+        check('dropped: a display', D2, [dropped('A display shows the result.', off_topic)])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 7: the memory in a store, across processes.
+store :-
+    section('the memory in a store, across processes'),
+    (   wordnet_here
+    ->  scratch(Dir),
+        atomic_list_concat([Dir, '/memory.pl'], F),
+        atomic_list_concat([Dir, '/kb'], KB),
+        setup_call_cleanup(open(F, write, S),
+            format(S, "~w~n~w~n~w~n~w~n~w~n~w~n",
+                   [':- use_module(library(reasoning/typology)).',
+                    ':- use_module(library(reasoning/reason)).',
+                    ':- use_module(library(reasoning/answer)).',
+                    'main :- forall(member(V, [''REASON_LIVE_KEY'', ''ANTHROPIC_API_KEY'', ''OPENAI_API_KEY'']), unsetenv(V)), typology_load(english),',
+                    '    assertz(reason_live_stub(''What is a machine?'', answer, ''A machine is a device. A machine does work.'')), answer_set(depth, 1),',
+                    '    answer_question(english, ''What is a machine?'', _, answer(_, _, _, stats(C, _))), format("calls ~w~n", [C]).']),
+            close(S)),
+        findall(O, ( member(_, [1, 2]),
+                     atomic_list_concat(['--embed ', KB, ' -s ', F], Args),
+                     cocolog_out(Args, Cs), atom_codes(O0, Cs),
+                     ( sub_atom(O0, B, _, _, 'calls ') -> sub_atom(O0, B, 7, _, O) ; O = O0 ) ), Os),
+        check('the second process takes the first one''s answer from the store', Os, ['calls 1', 'calls 0'])
+    ;   skip('WordNet''s files are not there')
+    ).

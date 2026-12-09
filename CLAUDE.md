@@ -59,6 +59,27 @@ cntlist.rev's lines are split with atoms (`' '`); a sentence's claim is
 kept as `'$aq_claim'(Text, Claim)` for the repeats, and a memory keeps the
 claims of its items.
 
+Since 1.230.0 (the 1.229.0 not-done list): **a gloss supports a sentence
+through more than its words** -- the light verbs (`aq_light/1`) and the
+subject itself (`==(N)`: a form of the subject, `calculation` for
+`calculator`, is a content word) are no content words, a word matches
+through its WordNet neighbours (`aq_neighbours/2`, cached as
+`'$aq_nb'(Dir, Word, Ns)`), and a noun WordNet has as a part of the subject
+adds its words (`aq_part_words/3`); **a kind is dropped where WordNet holds
+it the other way** (`reversed(X, Y)`), asked only where the tools prove
+nothing; **a sentence is dropped as off_topic** where none of its nouns is a
+noun of the topic (the question's and the kept sentences' nouns) or a part,
+a whole or a kind of one -- an empty topic passes everything; **a term is a
+noun `aq_term_worth/2` takes** (no general noun, no WordNet verb after
+`to`), and a noun the calls left takes its first sense by rank only where
+SemCor tagged it three times or more (`aq_tagged/2`: `lift`'s one tag gave
+`the act of giving temporary assistance`); **`It` and `They` come from
+`'$aq_lead'(Text, Key, NounText)`**, noted as each lead sentence is written
+and never cleared, and a person's noun keeps the noun (`aq_person/1` asks
+the FIRST SENSE BY RANK: WordNet's own first sense of calculator is a
+person); **the memory is the store's under `--embed`** with no code of its
+own (test/answer.pl's `store` runs two processes over one store).
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes
