@@ -32,7 +32,11 @@
 %% words (16) and two sentences of one subject joined (17). Since 1.232.0:
 %% one subject's sentences before the definitions they bring (part 3), the
 %% core of a clause (18), two sentences a noun's round (19), and `the N'
-%% for the round's noun where it is a kind of N (20).
+%% for the round's noun where it is a kind of N (20). Since 1.233.0: what a
+%% thing does to another thing, held by the object's definition or by an
+%% example of the verb (21), the core without its object (22), the sense of
+%% a noun left that its sentence chooses (23), a noun's best two sentences
+%% (19), and a subject with an adjective said whole (24).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -69,6 +73,10 @@ main :-
     the_core,
     a_nouns_round,
     a_kind_of_it,
+    what_it_does_to_a_thing,
+    the_core_without_its_object,
+    the_sense_of_a_noun_left,
+    a_subject_with_an_adjective,
     another_subject,
     format("~ndone~n", []).
 
@@ -386,7 +394,9 @@ the_core :-
     ).
 
 %% 19. A NOUN'S ROUND says two of the model's sentences
-%% (answer_set(term_sentences, N)); the rest are dropped and said.
+%% (answer_set(term_sentences, N)); the rest are dropped and said. Since
+%% 1.233.0 the two are its BEST two: one that a check holds before one
+%% that is the model's alone, each kept in its place.
 a_nouns_round :-
     (   wordnet_here
     ->  fresh, answer_set(terms, 1),
@@ -407,6 +417,72 @@ a_kind_of_it :-
         answer_question(english, 'What is a whale?', _, answer(_, I, _, _)),
         findall(T, member(item(T, [model|_], _), I), Ts),
         must('the animal is the whale', Ts, ['A whale lives in the ocean.', 'A whale breathes air.']),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 21. WHAT A THING DOES TO ANOTHER THING. The object's definition can
+%% name the subject as the one it comes from (`honey: a sweet yellow
+%% liquid produced by bees'), and an example of the verb can say the
+%% sentence (bark's `The dogs barked at the stranger').
+what_it_does_to_a_thing :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a bee?', 'A bee makes honey. A bee gives milk.'),
+        answer_question(english, 'What is a bee?', _, answer(_, I1, _, _)),
+        findall(K, member(item(_, [model|_], K), I1), Ks1),
+        must('honey yes, milk no (secreted by mammals)', Ks1, [object(honey), model]),
+        fresh, answer_set(depth, 1),
+        stub('What is a dog?', 'A dog barks at strangers.'),
+        answer_question(english, 'What is a dog?', _, answer(_, I2, _, _)),
+        findall(K, member(item(_, [model|_], K), I2), Ks2),
+        must('an example of bark', Ks2, [example(bark)]),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 22. THE CORE WITHOUT ITS OBJECT. `A knife cuts food.': WordNet's knife
+%% is a cutting instrument, so `A knife cuts.' holds, and the food is the
+%% model's.
+the_core_without_its_object :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('What is a knife?', 'A knife cuts food.'),
+        answer_question(english, 'What is a knife?', _, answer(_, I, _, _)),
+        findall(K, member(item(_, [model|_], K), I), Ks),
+        must('held in part', Ks, [core('A knife cuts.')]),
+        answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 23. THE SENSE OF A NOUN LEFT. A noun no model defined takes the sense
+%% its sentence chooses: a plane's wing is a part of an airplane (WordNet's
+%% holonym), and a seal that swims is the animal, not the wax.
+the_sense_of_a_noun_left :-
+    (   wordnet_here
+    ->  fresh, answer_set(terms, 1),
+        stub('What is a plane?', 'A plane has wings.'),
+        answer_question(english, 'What is a plane?', _, answer(_, I1, _, _)),
+        findall(T, member(item(T, [wordnet], part(_)), I1), Ts1),
+        must('the wing', Ts1, ['A wing is one of the horizontal airfoils on either side of the fuselage of an airplane.']),
+        fresh, answer_set(terms, 1),
+        stub('What is an ocean?', 'A seal swims in the ocean.'),
+        answer_question(english, 'What is an ocean?', _, answer(_, I2, _, _)),
+        findall(T, member(item(T, [wordnet], living), I2), Ts2),
+        must('the seal', Ts2, ['A seal is any of numerous marine mammals that come on shore to breed.']),
+        answer_set(terms, 3)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 24. A SUBJECT WITH AN ADJECTIVE keeps its words: after `Rock is ...',
+%% `The molten rock' is not `It'.
+a_subject_with_an_adjective :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1),
+        stub('What is rock?', 'The molten rock becomes lava at the surface.'),
+        answer_question(english, 'What is rock?', T, _),
+        ( sub_atom(T, _, _, _, 'The molten rock becomes lava') -> W = kept ; W = T ),
+        must('the molten rock', W, kept),
         answer_set(depth, 2)
     ;   show('WordNet', not_there)
     ).

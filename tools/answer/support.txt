@@ -95,3 +95,38 @@
 ~ shell | A turtle has a shell. | turtles
 ~ wing | A plane has wings. | airfoils
 ~ table | A table has four legs. | furniture
+# Held out (since 1.233.0): written before 1.233.0's changes and not
+# tuned to, to measure them on lines they were not made from.
++ A goat gives milk.
++ A hen lays eggs.
++ A spider spins a web.
++ A sheep gives wool.
++ A bee stings people.
++ A farmer grows crops.
++ A baker bakes bread.
++ A pilot flies an airplane.
++ A teacher teaches students.
++ A doctor treats patients.
+- A goat lays eggs.
+- A hen gives milk.
+- A spider gives wool.
+- A sheep spins a web.
+- A farmer stings people.
+- A pilot treats patients.
+- A teacher lays eggs.
+- A doctor grows leaves.
+- A baker spins a web.
+- A bee bakes bread.
+~ bass | A bass swims in the lake. | freshwater
+~ plant | A plant grows in the soil. | organism
+~ pupil | The pupil of the eye lets in light. | iris
+~ bow | A violinist plays the violin with a bow. | horsehair
+~ mole | A mole digs tunnels under the ground. | burrowing
+~ spring | Water flows from a spring. | water
+~ club | A golfer hits the ball with a club. | golfer
+~ match | A smoker lights the fire with a match. | wood
+# False sentences whose core is true (since 1.233.0): a check that holds
+# one holds it by its core alone, `not the rest'.
+- A whale breathes water through gills.
+- A bird flies to the moon.
+- A spider spins wool.

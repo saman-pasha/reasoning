@@ -9,11 +9,15 @@
 %% `- S' a false one, `~ N | S | W' a noun, a sentence that names it and a
 %% word the sense's gloss should have. Each sentence is read and checked
 %% as the loop checks a model's sentence (aq_check/4): the kind it gets
-%% (checked, supported, kind, core, model, or dropped by a tool) is
-%% counted for the true and the false sentences apart, and every false
-%% sentence a check holds is named. Each noun's sense is chosen as the
-%% loop chooses one for a noun the calls left (the fitting sense, the
-%% ranked one in common use, the related one) and held to its word.
+%% (checked, supported, object, example, kind, core, model, or dropped by
+%% a tool) is counted for the true and the false sentences apart, the
+%% sentences held whole apart from those held by their core alone (`not
+%% the rest'), and every false sentence a check holds is named. Each
+%% noun's sense is chosen as the loop chooses one for a noun the calls
+%% left (aq_left_sense/7: the expander's first three senses and all of
+%% them, the sentence and its claim) and held to its word. Since 1.233.0
+%% the file has lines held out (written before that version's changes)
+%% and false sentences whose core is true.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -52,27 +56,30 @@ sp_name(reversed(_, _), dropped) :- !.
 sp_name(kind(_), kind) :- !.
 sp_name(supported, supported) :- !.
 sp_name(core(_), core) :- !.
+sp_name(object(_), object) :- !.
+sp_name(example(_), example) :- !.
 sp_name(_, model).
 
-sp_held(K) :- memberchk(K, [checked, supported, kind, core]).
+sp_held(K) :- memberchk(K, [checked, supported, object, example, kind, core]).
 
 sp_report(Label, SKs) :-
     length(SKs, N),
     format("~w: ~w~n", [Label, N]),
-    forall(member(K, [checked, supported, kind, core, model, dropped, unread]),
-           ( aggregate_all(count, member(_-K, SKs), C), C > 0 -> format("  ~w ~w~n", [K, C]) ; true )).
+    forall(member(K, [checked, supported, object, example, kind, core, model, dropped, unread]),
+           ( aggregate_all(count, member(_-K, SKs), C), C > 0 -> format("  ~w ~w~n", [K, C]) ; true )),
+    aggregate_all(count, ( member(_-K, SKs), sp_held(K), K \== core ), W),
+    aggregate_all(count, member(_-core, SKs), Co),
+    format("  held whole ~w, held by its core alone ~w~n", [W, Co]).
 
 %% A noun's sense as the loop chooses one for a noun the calls left.
 sp_sense(R0, r(N, How, V, G)) :-
     atomic_list_concat(Ps, '|', R0), maplist([P, Q]>>(answer:aq_trim(P, Q)), Ps, [N, S, W]),
     answer:aq_senses(N, Ss),
     findall(definition(N, I, G0), member(sense(I, _, _, _, G0, _), Ss), Defs0),
-    answer:aq_rank_defs(Defs0, [], Defs),
+    answer:aq_rank_defs(Defs0, [], All),
+    findall(D, ( member(D, Defs0), D = definition(_, I, _), I =< 3 ), Defs3), answer:aq_rank_defs(Defs3, [], Defs),
     answer:aq_words(S, Ctx),
     format(atom(Q), 'What is ~w?', [N]),
-    (   answer:aq_fitting_def(Defs, Q, Ctx, G) -> How = fitting
-    ;   Defs = [definition(W0, I0, G0)|_], answer:aq_tagged(W0, I0) -> How = ranked, G = G0
-    ;   answer:aq_related_def(Defs, Q, Ctx, G) -> How = related
-    ;   How = none, G = ''
-    ),
+    (   catch(typology_read(english, S, C0), _, fail) -> C = C0 ; C = none ),
+    (   answer:aq_left_sense(Defs, All, Q, Ctx, s(S, C), How, G) -> true ; How = none, G = '' ),
     (   How == none -> V = none ; sub_atom(G, _, _, _, W) -> V = ok ; V = wrong ).

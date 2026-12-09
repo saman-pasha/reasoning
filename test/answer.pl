@@ -22,7 +22,8 @@ main :-
     typology_load(english),
     forall(member(S, [local_only, no_model, the_loop, options, said, senses, checks, about_word,
                       repeats, order, memory, failure, verbs, reversed, terms, pronouns, topic, store,
-                      subject_topic, refers, deeper, join, run_first, core, noun_round, refers_kind]),
+                      subject_topic, refers, deeper, join, run_first, core, noun_round, refers_kind,
+                      object_example, object_core, left_senses, best_two, pronoun_mods]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
@@ -109,11 +110,11 @@ options :-
         answer_question(english, 'What is a calculator?', _, _),
         answer_forget,
         answer_question(english, 'What is a calculator?', _, answer(_, I2b, _, _)),
-        findall(T, member(item(T, [wordnet], ranked), I2b), Ts2b),
-        check('no word chooses their senses: each its first by rank, a sense in common use', Ts2b,
-              ['A machine is any mechanical or electrical device that transmits or modifies energy to perform or assist in the performance of human tasks.',
-               'A key is metal device shaped in such a way that when it is inserted into the appropriate lock the lock''s mechanism can be rotated.',
-               'A toy is an artifact designed to be played with.']),
+        findall(T-K, ( member(item(T, [wordnet], K), I2b), K \== definition ), Ts2b),
+        check('no word chooses their senses: each its first by rank, a sense in common use; since 1.233.0 the key a calculator has is a part of a device (a lever of a keyboard)', Ts2b,
+              ['A machine is any mechanical or electrical device that transmits or modifies energy to perform or assist in the performance of human tasks.'-ranked,
+               'A key is a lever that actuates a mechanism when depressed.'-part(calculator),
+               'A toy is an artifact designed to be played with.'-ranked]),
         answer_forget, answer_set(calls, 3), answer_set(model, needed),
         answer_question(english, 'What is a calculator?', T3, answer(_, _, _, stats(C3, _))),
         check('needed: WordNet''s gloss is an answer, no call', C3, 0),
@@ -300,8 +301,8 @@ verbs :-
         aw_stub('What is a whale?', 'A whale swims with flippers and a tail. A whale breathes water through gills.'),
         answer_question(english, 'What is a whale?', _, answer(_, I1, _, _)),
         findall(T-K, member(item(T, [model|_], K), I1), TKs1),
-        check('flippers and a tail are a whale''s parts, and a flipper is for swimming; gills are not', TKs1,
-              ['A whale swims with flippers and a tail.'-supported, 'A whale breathes water through gills.'-model]),
+        check('flippers and a tail are a whale''s parts, and a flipper is for swimming; gills are not (since 1.233.0 the core alone holds, `A whale breathes.'')', TKs1,
+              ['A whale swims with flippers and a tail.'-supported, 'A whale breathes water through gills.'-core('A whale breathes.')]),
         aw_fresh,
         aw_stub('What is a calculator?', 'A calculator performs arithmetic calculations.'),
         answer_question(english, 'What is a calculator?', _, answer(_, I2, _, _)),
@@ -538,5 +539,112 @@ refers_kind :-
         aw_stub('What is a whale?', 'A whale lives in the ocean. The ship carries cargo.'),
         answer_question(english, 'What is a whale?', _, answer(_, _, D2, _)),
         check('the ship is no whale: another subject', D2, [dropped('The ship carries cargo.', off_topic)])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% 1.233.0's item 1: what a thing does to another thing, held by the
+%% object's definition or by an example of the verb.
+object_example :-
+    section('the object''s definition and the verb''s example'),
+    (   wordnet_here
+    ->  answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a bee?', 'A bee makes honey. A bee gives milk.'),
+        answer_question(english, 'What is a bee?', _, R1),
+        R1 = answer(_, I1, _, _),
+        findall(T-K, member(item(T, [model|_], K), I1), TKs1),
+        check('honey is produced by bees; milk is secreted by mammals, and a bee is none', TKs1,
+              ['A bee makes honey.'-object(honey), 'A bee gives milk.'-model]),
+        answer_say(R1, S1), atomic_list_concat(Ls1, '\n', S1),
+        ( member(L1, Ls1), sub_atom(L1, 0, _, _, '  - A bee makes') -> true ; L1 = none ),
+        check('said', L1, '  - A bee makes honey. (the model, as WordNet''s definition of `honey'' says)'),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a hen?', 'A hen lays eggs.'),
+        answer_question(english, 'What is a hen?', _, answer(_, I2, _, _)),
+        findall(K, member(item(_, [model|_], K), I2), Ks2),
+        check('an egg is laid by female birds: laid is lay (verb.exc), and a hen is a bird', Ks2, [object(egg)]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a dog?', 'A dog barks at strangers. A dog flies through the air.'),
+        answer_question(english, 'What is a dog?', _, answer(_, I3, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I3), TKs3),
+        check('bark''s example: The dogs barked at the stranger; no example of fly has a dog', TKs3,
+              ['A dog barks at strangers.'-example(bark), 'A dog flies through the air.'-model]),
+        aw_fresh, answer_set(depth, 1),
+        aw_stub('What is a flower?', 'A flower flies through the air.'),
+        answer_question(english, 'What is a flower?', _, answer(_, I4, _, _)),
+        findall(K, member(item(_, [model|_], K), I4), Ks4),
+        check('fly''s We fly flowers: the flower after the verb is no subject', Ks4, [model])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Items 1 and 3: the core without the object, and a core of one word.
+object_core :-
+    section('the core without its object; a core of one word'),
+    (   wordnet_here
+    ->  answer_set(depth, 1),
+        aw_stub('What is a knife?', 'A knife cuts food.'),
+        answer_question(english, 'What is a knife?', _, answer(_, I1, _, _)),
+        findall(K, member(item(_, [model|_], K), I1), Ks1),
+        check('a knife is a cutting instrument: `A knife cuts.''', Ks1, [core('A knife cuts.')]),
+        ( answer:aq_word_matches(arithmetic, [mathematical]) -> M1 = yes ; M1 = no ),
+        ( answer:aq_close_match(arithmetic, [mathematical]) -> M2 = yes ; M2 = no ),
+        check('arithmetic is a kind of mathematics: a match for two words, not for a core of one', M1-M2, yes-no),
+        ( answer:aq_close_match(fly, [wings]) -> M3 = yes ; M3 = no ),
+        check('to fly is to wing: a word of its own synset', M3, yes)
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 2: the sense of a noun the calls left.
+left_senses :-
+    section('the sense of a noun the calls left'),
+    (   wordnet_here
+    ->  answer_set(depth, 2), answer_set(terms, 1),
+        aw_stub('What is a plane?', 'A plane has wings.'),
+        answer_question(english, 'What is a plane?', _, R1),
+        R1 = answer(_, I1, _, _),
+        findall(T-K, ( member(item(T, [wordnet], K), I1), sub_atom(T, 0, 6, _, 'A wing') ), TKs1),
+        check('a wing that is a part of an airplane (WordNet''s holonym)', TKs1,
+              ['A wing is one of the horizontal airfoils on either side of the fuselage of an airplane.'-part(plane)]),
+        answer_say(R1, S1), atomic_list_concat(Ls1, '\n', S1),
+        ( member(L1, Ls1), sub_atom(L1, 0, _, _, '  - A wing') -> true ; L1 = none ),
+        check('said', L1, '  - A wing is one of the horizontal airfoils on either side of the fuselage of an airplane. (WordNet, the sense that is a part of a plane)'),
+        aw_fresh, answer_set(depth, 2), answer_set(terms, 1),
+        aw_stub('What is a calculator?', 'A calculator has keys.'),
+        answer_question(english, 'What is a calculator?', _, answer(_, I2, _, _)),
+        findall(T, ( member(item(T, [wordnet], part(_)), I2) ), Ts2),
+        check('a key that is a lever of a keyboard: a keyboard and a calculator are devices', Ts2,
+              ['A key is a lever that actuates a mechanism when depressed.']),
+        aw_fresh, answer_set(depth, 2), answer_set(terms, 1),
+        aw_stub('What is an ocean?', 'A seal swims in the ocean.'),
+        answer_question(english, 'What is an ocean?', _, answer(_, I3, _, _)),
+        findall(T-K, ( member(item(T, [wordnet], K), I3), sub_atom(T, 0, 6, _, 'A seal') ), TKs3),
+        check('a seal that swims is the mammal, not the wax (swim is a verb of motion)', TKs3,
+              ['A seal is any of numerous marine mammals that come on shore to breed.'-living])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 4: a noun's round keeps its best two sentences.
+best_two :-
+    section('a noun''s round: its best two sentences'),
+    (   wordnet_here
+    ->  answer_set(terms, 1),
+        aw_stub('Why do birds fly?', 'A bird flies to search for food.'),
+        aw_stub('What is food?', 'Food comes from plants. Food supports growth. Food provides energy to living things.'),
+        answer_question(english, 'Why do birds fly?', _, answer(_, I1, D1, _)),
+        findall(T, ( member(item(T, [model|_], _), I1), sub_atom(T, 0, 4, _, 'Food') ), Ts1),
+        check('the one WordNet holds and the first of the model''s, in their order', Ts1,
+              ['Food comes from plants.', 'Food provides energy to living things.']),
+        check('the other dropped', D1, [dropped('Food supports growth.', enough)])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Item 5: no pronoun for a subject with words its antecedent has not.
+pronoun_mods :-
+    section('a subject with an adjective keeps its words'),
+    (   wordnet_here
+    ->  answer_set(depth, 1),
+        aw_stub('What is rock?', 'The molten rock becomes lava at the surface.'),
+        answer_question(english, 'What is rock?', T1, _),
+        ( sub_atom(T1, _, _, _, 'The molten rock becomes lava') -> P1 = kept ; P1 = T1 ),
+        check('after `Rock is ...'', `The molten rock'' and not `It''', P1, kept)
     ;   skip('WordNet''s files are not there')
     ).

@@ -458,6 +458,105 @@ tokens.
    `Rock is material ... It becomes lava at the surface.`, where the
    model said `The molten rock`.
 
+**1.233.0: THE 1.232.0 NOT-DONE LIST** (the owner, 2026-12-09: "Next").
+The measure first: tools/answer/support.txt took 10 true and 10 false
+sentences and 8 nouns more, written BEFORE this version's changes and not
+tuned to (the held-out lines), and 3 false sentences whose core is true.
+Each item of 1.232.0's list, in its order:
+
+1. **What a thing does to another thing.** Two new ways to hold a
+   clause `N V O`: the OBJECT'S DEFINITION names N as the one O comes
+   from, after `by` or `from` and five words at most (`honey: a sweet
+   yellow liquid produced by bees`, `milk: ... secreted by mammals`,
+   `egg: ... laid by e.g. female birds`, `wool: a fabric made from the
+   hair of sheep`), N named by its word, its synset or a kind of it eight
+   steps or more below the top of WordNet (a mammal or a bird lies nine;
+   an animal six, so `drawn by an animal` holds no `A fish pulls a
+   cart.`), the verb a light one or the word before `by` (`laid`, lay:
+   WordNet's verb.exc, read once): `item(S, [model, wordnet],
+   object(O))`; and an EXAMPLE of the verb's first four senses has the
+   subject's word, then the verb, then each other word (bark's `The dogs
+   barked at the stranger`): `example(V)`. The subject must come before
+   the verb: fly's `We fly flowers from the Caribbean` held `A flower flies
+   through the air.` in a first cut. A core may also leave out the object
+   (`A knife cuts food.`: `A knife cuts.`, a knife being a cutting
+   instrument), and a doubled letter before -ing or -ed is one (`cutting`,
+   cut). The deep step of 1.231.0 no longer matches through a kind above
+   the glossed word itself: `A spider spins wool.` was held WHOLE through
+   silk, `a fabric made from ...`, wool being a fabric too (1.232.0's
+   code holds it so; the new false lines found it).
+2. **The sense of a noun the calls left** is one predicate now, the
+   loop's and the measure's (`aq_left_sense/7`), in this order: the
+   expander's three senses that fit the answer (as before); a PART of the
+   thing the noun's sentence says it is part of (`A plane has wings.`:
+   WordNet's wing that is a part of an airplane; `A calculator has keys.`:
+   the lever of a keyboard, a keyboard and a calculator sharing the kind
+   device; `the pupil of the eye`); a later sense whose gloss shares a
+   word with the noun's OWN sentence (the mouse of a computer, the crane
+   that lifts, the golf club); a LIVING thing's for the subject of a verb
+   of the body, motion, eating or change (`A seal swims ...`: the mammal,
+   not the wax; `A plant grows ...`: the organism, not the factory); the
+   ranked sense; the DEEP sense, whose gloss's words have glosses that
+   share words with the sentence (`A mole digs tunnels ...`: burrowing,
+   fossorial); the related sense, where a word of more than four noun
+   senses is no near word (`surface` chose a wave for `lift`). Three
+   faults on the way: the expander gives WordNet's first three senses, and
+   the loop never saw the seal of the mammals (the ninth) or the lever
+   (the fifteenth) while the measure saw all; with all senses, fitting
+   took the plane's wing for `a unit of military aircraft` (the plane's
+   own definition says aircraft), so the later senses fit the noun's
+   sentence alone; and the deep step before the ranked one chose food's
+   `any solid substance ... used as a source of nourishment`.
+3. **A core of one word** holds only where that word is a gloss word or a
+   word of its own synsets (to fly is to wing), no neighbour further off
+   (`arithmetic` matches `mathematical` for a sentence, not for a core).
+   It took no core of the sample away.
+4. **A noun's round keeps its best two** sentences: a checked one, then
+   one WordNet's definitions hold, then one of a kind, then a core, then
+   the model's alone, each kept in its place (`aq_best/4`).
+5. **A subject with an adjective keeps its words**: the subject's
+   modifiers are a part of its key, so `The molten rock becomes lava at
+   the surface.` after `Rock is ...` is no longer `It becomes ...`.
+
+**The measure** (tools/answer/support.pl; a sentence held by its core
+alone says `not the rest`):
+
+| | before 1.233.0 | 1.233.0 |
+|---|---|---|
+| 50 true sentences held whole | 19 | 25 (checked 3, supported 16, object 5, example 1) |
+| 50 true sentences held by the core alone | 5 | 8 |
+| 50 false sentences held | 0 | 0 |
+| 3 false sentences with a true core | 1 whole (the wool), 1 core | 0 whole, 3 core |
+| 20 nouns, the right sense | 11 | 19 (bow wrong) |
+| held out: 10 true held | 5 | 10 (8 whole, 2 core) |
+| held out: 10 false held | 0 | 0 |
+| held out: 8 nouns right | 3 | 7 |
+
+The 34 sentences of 1.231.0: 7 of 10 true supported and 0 of 24 false, as
+before.
+
+The stub tests: test/answer.pl, 31 sections (5 new), 108 checks (two
+1.229.0 and 1.230.0 checks changed: the calculator's key is the lever,
+and `A whale breathes water through gills.` is held by its core alone);
+lesson 13 with four parts more (21 to 24). **The live run, 1.233.0**, the
+same four questions: 9 calls, all 9 from the cache, no new call and no
+tokens; `The molten rock becomes lava at the surface.` keeps its words.
+
+**Not done** (1.233.0):
+
+1. 17 of the 50 true sentences are still the model's: no gloss names the
+   other thing (`A cat catches mice.`, `A car carries passengers.`), or
+   names it by a kind too general to trust (`a heavy open wagon ... drawn
+   by an animal`).
+2. A core may leave out the object: a false sentence with a true core is
+   kept, its source saying `not the rest` (3 of 3 such lines), and a core
+   ranks above a model's sentence in a noun's round.
+3. `bow` takes the curtain call (`play`); its right sense says `stringed
+   instruments`, two steps from `violin`.
+4. The object's definition is read for `by` and `from` only, five words
+   on: `made of`, `used by` and a subject further on are not read.
+5. The sample is small and one hand wrote it: 103 sentences and 20 nouns.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

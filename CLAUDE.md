@@ -129,6 +129,32 @@ noun's sense (tools/answer/support.txt: `+`, `-`, `~ noun | sentence |
 word`): run it before and after a change to the checks, and add a false
 sentence that a change holds to the file.
 
+Since 1.233.0 (the 1.232.0 not-done list): **two more ways to hold a
+clause `N V O`**, after the gloss step in `aq_check/4`:
+`aq_object_support/3` (O's gloss names N after `by` or `from`, five words
+on, by `aq_kinds/2`: N, its synset, kinds of it eight steps or more below
+the top, `aq_depth/2`) and `aq_example_support/3` (a verb's example with
+N's word BEFORE the verb's form: `aq_verb_form/2` reads WordNet's verb.exc
+once into `'$aq_exc'/3`). **`aq_core/2` may drop the object too**, and a
+core of one word asks `aq_close_match/2` (a gloss word, or a word of its
+own synsets). **The deep step's near words skip the glossed word's own
+kinds** (`aq_genus/2`, `aq_deep_match/3`). **`aq_left_sense/7` is the
+one sense choice for a noun the calls left**, the loop's and
+support.pl's: it takes the expander's three senses (Defs) for the old
+steps and every sense (`aq_all_defs/2`) for the new ones, and the noun's
+sentence as `s(Text, Claim)`; the later senses and the deep step look at
+that sentence alone. Item kinds `part(X)`, `living` and `deep` are new
+(`aq_left_kind/2`), and so are `object(O)` and `example(V)`. **The worker
+of `aq_sentences/7` is `aq_sentences_walk/7`**: the first cut gave both
+the arity 7, and the wrapper called itself until the stack limit;
+`aq_best/4` then takes a noun round's best Max and `aq_store/1` runs on
+those alone. **`'$aq_lead'` keys are `Noun-Number-Modifiers`** (joins and
+runs compare them too). Held-out lines in support.txt are written before
+a version's changes; add a false sentence a change holds, and keep the
+loop's inputs to `aq_left_sense/7` and the measure's the same (the
+measure saw every sense where the loop saw three, and showed a gain the
+loop did not have).
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes
