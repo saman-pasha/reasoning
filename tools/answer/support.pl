@@ -17,7 +17,14 @@
 %% left (aq_left_sense/7: the expander's first three senses and all of
 %% them, the sentence and its claim) and held to its word. Since 1.233.0
 %% the file has lines held out (written before that version's changes)
-%% and false sentences whose core is true.
+%% and false sentences whose core is true. Since 1.234.0 the word of a
+%% noun's line may be several with `/' between (each will do), the kind
+%% chain is counted, and there are two samples more that a language
+%% model wrote (tools/answer/sample.pl): support2.txt, read while
+%% 1.234.0's rules were made, and support3.txt, HELD OUT and measured
+%% once. A version's number to believe is a sample's that no rule of it
+%% has seen: make a new one (sample.pl -- the earlier files) before the
+%% changes of a version are measured.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -58,14 +65,15 @@ sp_name(supported, supported) :- !.
 sp_name(core(_), core) :- !.
 sp_name(object(_), object) :- !.
 sp_name(example(_), example) :- !.
+sp_name(chain(_), chain) :- !.
 sp_name(_, model).
 
-sp_held(K) :- memberchk(K, [checked, supported, object, example, kind, core]).
+sp_held(K) :- memberchk(K, [checked, supported, object, example, chain, kind, core]).
 
 sp_report(Label, SKs) :-
     length(SKs, N),
     format("~w: ~w~n", [Label, N]),
-    forall(member(K, [checked, supported, object, example, kind, core, model, dropped, unread]),
+    forall(member(K, [checked, supported, object, example, chain, kind, core, model, dropped, unread]),
            ( aggregate_all(count, member(_-K, SKs), C), C > 0 -> format("  ~w ~w~n", [K, C]) ; true )),
     aggregate_all(count, ( member(_-K, SKs), sp_held(K), K \== core ), W),
     aggregate_all(count, member(_-core, SKs), Co),
@@ -82,4 +90,5 @@ sp_sense(R0, r(N, How, V, G)) :-
     format(atom(Q), 'What is ~w?', [N]),
     (   catch(typology_read(english, S, C0), _, fail) -> C = C0 ; C = none ),
     (   answer:aq_left_sense(Defs, All, Q, Ctx, s(S, C), How, G) -> true ; How = none, G = '' ),
-    (   How == none -> V = none ; sub_atom(G, _, _, _, W) -> V = ok ; V = wrong ).
+    atomic_list_concat(Alts0, '/', W), maplist([P1, Q1]>>(answer:aq_trim(P1, Q1)), Alts0, Alts),
+    (   How == none -> V = none ; member(A, Alts), sub_atom(G, _, _, _, A) -> V = ok ; V = wrong ).

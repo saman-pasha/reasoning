@@ -1,0 +1,134 @@
+# tools/answer/support2.txt -- a second sample for tools/answer/support.pl
+# that ANOTHER HAND wrote (since 1.234.0): a language model, asked by
+# tools/answer/sample.pl for 50 true sentences, 50 false ones and 24
+# nouns of more than one meaning, each with a sentence. The lines are as
+# the model wrote them; a person read the labels and filled in, after
+# the last bar of a noun's line, words of the gloss of WordNet's sense
+# the sentence means (`/' between two that will each do). The file was
+# written BEFORE 1.234.0's changes and is not tuned to: a false sentence
+# that a check holds whole is a fault to mend, and nothing else of it is
+# a reason to change a rule.
++ A dog guards a house.
++ A cat catches a mouse.
++ A cow gives milk.
++ A horse pulls a cart.
++ A sheep has wool.
++ A hen lays an egg.
++ A bee makes honey.
++ A spider spins a web.
++ A bird builds a nest.
++ A fish swims in water.
++ A tree has roots.
++ A flower has petals.
++ A rose has thorns.
++ A vine climbs a wall.
++ A cactus stores water.
++ A hammer hits a nail.
++ A saw cuts wood.
++ A knife cuts bread.
++ A spoon holds soup.
++ A broom sweeps a floor.
++ A shovel digs a hole.
++ A needle has an eye.
++ A clock shows time.
++ A fan moves air.
++ A lamp gives light.
++ A radio plays music.
++ A camera takes a picture.
++ A computer stores data.
++ A kettle boils water.
++ A car has wheels.
++ A bus carries people.
++ A train runs on tracks.
++ A boat floats on water.
++ A plane flies in the sky.
++ A bike has pedals.
++ A heart pumps blood.
++ A hand has fingers.
++ A foot has toes.
++ An eye sees light.
++ A tooth chews food.
++ A brain controls the body.
++ A baker bakes bread.
++ A farmer grows crops.
++ A doctor helps a patient.
++ A teacher teaches a class.
++ A cook makes food.
++ A driver drives a bus.
++ A river flows to the sea.
++ A cloud brings rain.
++ A star shines at night.
+- A fish climbs a ladder.
+- A dog reads a book.
+- A cat flies a plane.
+- A cow lays an egg.
+- A horse builds a nest.
+- A rabbit roars at a mouse.
+- A mouse drives a truck.
+- A lion eats grass.
+- A tiger has feathers.
+- A bear spins a web.
+- A whale walks on land.
+- A snake wears shoes.
+- A frog bakes bread.
+- A bee pulls a train.
+- An ant rides a horse.
+- A spider milks a cow.
+- A butterfly builds a house.
+- A chicken writes a letter.
+- A duck climbs a tree.
+- An owl drinks tea.
+- A tree walks to town.
+- A rose barks at a cat.
+- A carrot sings a song.
+- A mushroom drives a bus.
+- A weed reads a map.
+- A hammer drinks tea.
+- A spoon flies a kite.
+- A knife tells a joke.
+- A ladder eats a cake.
+- A broom sings a song.
+- A clock eats a sandwich.
+- A phone climbs a tree.
+- A computer rides a horse.
+- A car eats grass.
+- A bicycle wears a hat.
+- A train tells a story.
+- A boat rides a bicycle.
+- A plane swims in a pond.
+- A bus dances a waltz.
+- A hand walks to work.
+- A foot writes a letter.
+- A nose reads a book.
+- An eye eats a carrot.
+- An ear drinks milk.
+- A doctor lays an egg.
+- A teacher spins a web.
+- A baker roars at a bird.
+- A farmer barks at a car.
+- A river wears a coat.
+- A mountain eats a cake.
+~ bank | A river bank holds many pebbles. | sloping
+~ bat | A baseball bat leans against the wall. | hitting a ball
+~ seal | A wax seal marks the envelope. | fastener/stamp/impression
+~ bark | A loud bark startles the cat. | dog
+~ ring | A loud ring interrupts the meeting. | bell
+~ spring | A metal spring bounces on the floor. | elastic device
+~ wave | A radio wave carries a signal. | up and down
+~ cell | A prison cell holds a prisoner. | prisoner
+~ pitch | A baseball pitch reaches the catcher. | throwing
+~ trunk | A car trunk holds luggage. | compartment
+~ bill | A bird bill scoops seeds. | mouth of a bird
+~ nail | A metal nail holds two boards. | pointed
+~ board | A board meets in the conference room. | committee
+~ pen | A sheep pen holds ten animals. | livestock
+~ scale | A fish scale covers the skin. | body covering
+~ chest | A wooden chest holds old letters. | box
+~ pipe | A water pipe bursts under the street. | long tube
+~ pitcher | A glass pitcher holds lemonade. | vessel
+~ mouse | A computer mouse moves across the desk. | hand-operated
+~ key | A piano key sticks near the middle. | lever
+~ date | A sweet date grows on the palm. | fruit
+~ orange | The color orange brightens the wall. | color or pigment
+~ file | A metal file smooths a rough edge. | steel
+~ club | A golf club leans against the bag. | golfer

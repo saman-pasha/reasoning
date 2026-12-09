@@ -23,7 +23,8 @@ main :-
     forall(member(S, [local_only, no_model, the_loop, options, said, senses, checks, about_word,
                       repeats, order, memory, failure, verbs, reversed, terms, pronouns, topic, store,
                       subject_topic, refers, deeper, join, run_first, core, noun_round, refers_kind,
-                      object_example, object_core, left_senses, best_two, pronoun_mods]),
+                      object_example, object_core, left_senses, best_two, pronoun_mods,
+                      second_hand, more_support, noun_before]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
@@ -178,16 +179,16 @@ checks :-
     section('more checks: the kind of a predicate, WordNet''s definition'),
     (   wordnet_here
     ->  answer_set(depth, 1),
-        aw_stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs. A whale is a mammal of the sea. A whale is a kind of mammal.'),
+        aw_stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs. A whale is a mammal of the north. A whale is a kind of mammal.'),
         answer_question(english, 'What is a whale?', _, R1),
         R1 = answer(_, I1, _, _),
         findall(K, member(item(_, _, K), I1), Ks1),
-        check('supported, the model''s, the kind of a mammal of the sea, a kind of mammal', Ks1, [definition, supported, model, kind, checked]),
+        check('supported, the model''s, the kind of a mammal of the north, a kind of mammal', Ks1, [definition, supported, model, kind, checked]),
         answer_say(R1, S1),
         atomic_list_concat(L1, '\n', S1),
         nth1(5, L1, A1), nth1(7, L1, B1),
         check('said: supported', A1, '  - A whale breathes air through a blowhole. (the model, as WordNet''s definition says)'),
-        check('said: its kind', B1, '  - A whale is a mammal of the sea. (the model; WordNet checks only its kind)'),
+        check('said: its kind', B1, '  - A whale is a mammal of the north. (the model; WordNet checks only its kind)'),
         aw_fresh,
         aw_stub('What is a calculator?', 'A calculator is a toy for children. A calculator is a machine for arithmetic.'),
         answer_question(english, 'A calculator is not a toy. What is a calculator?', _, answer(_, I2, D2, _)),
@@ -301,8 +302,8 @@ verbs :-
         aw_stub('What is a whale?', 'A whale swims with flippers and a tail. A whale breathes water through gills.'),
         answer_question(english, 'What is a whale?', _, answer(_, I1, _, _)),
         findall(T-K, member(item(T, [model|_], K), I1), TKs1),
-        check('flippers and a tail are a whale''s parts, and a flipper is for swimming; gills are not (since 1.233.0 the core alone holds, `A whale breathes.'')', TKs1,
-              ['A whale swims with flippers and a tail.'-supported, 'A whale breathes water through gills.'-core('A whale breathes.')]),
+        check('flippers and a tail are a whale''s parts, and a flipper is for swimming; gills are not (since 1.234.0 not its core either: the definition says `breathing through a blowhole'')', TKs1,
+              ['A whale swims with flippers and a tail.'-supported, 'A whale breathes water through gills.'-model]),
         aw_fresh,
         aw_stub('What is a calculator?', 'A calculator performs arithmetic calculations.'),
         answer_question(english, 'What is a calculator?', _, answer(_, I2, _, _)),
@@ -334,14 +335,15 @@ terms :-
         aw_stub('What is a bird?', 'A bird flies to search for food. A bird is a thing with feathers. The wings produce lift.'),
         answer_question(english, 'What is a bird?', _, answer(_, I1, D1, _)),
         findall(Q, member(dropped(Q, no_reply(none)), D1), Qs1),
-        check('asked: food and wing (lift none, the 3 calls spent); not search (a verb after to), not thing (too general), not feather (WordNet''s gloss names birds)', Qs1,
-              ['What is food?', 'What is a wing?']),
+        check('asked: food and lift (the 3 calls spent); not search (a verb after to), not thing (too general), not feather (WordNet''s gloss names birds), not wing (since 1.234.0 its definition fits: an organ for flying, and a bird flies)', Qs1,
+              ['What is food?', 'What is lift?']),
+        findall(T, ( member(item(T, [wordnet], definition), I1), sub_atom(T, 0, _, _, 'A wing') ), Tw0),
+        check('the wing that fits', Tw0, ['A wing is a movable organ for flying.']),
         findall(T, ( member(item(T, [wordnet], definition), I1), sub_atom(T, 0, _, _, 'A feather') ), Ts0),
         check('the feather that fits', Ts0, ['A feather is the light horny waterproof structure forming the external covering of birds.']),
         findall(T, member(item(T, [wordnet], ranked), I1), Ts1),
-        check('no model answered: each its sense in common use', Ts1,
-              ['Food is any substance that can be metabolized by an animal to give energy and build tissue.',
-               'A wing is a movable organ for flying.']),
+        check('no model answered: its sense in common use', Ts1,
+              ['Food is any substance that can be metabolized by an animal to give energy and build tissue.']),
         findall(T, member(item(T, [wordnet], related), I1), Ts2),
         check('lift: one tag on its first sense, so a word near the answer''s chose it (a wing is an airfoil, 1.231.0)', Ts2,
               ['Lift is the component of the aerodynamic forces acting on an airfoil that opposes gravity.'])
@@ -558,10 +560,15 @@ object_example :-
         ( member(L1, Ls1), sub_atom(L1, 0, _, _, '  - A bee makes') -> true ; L1 = none ),
         check('said', L1, '  - A bee makes honey. (the model, as WordNet''s definition of `honey'' says)'),
         aw_fresh, answer_set(depth, 1), answer_set(join, off),
-        aw_stub('What is a hen?', 'A hen lays eggs.'),
-        answer_question(english, 'What is a hen?', _, answer(_, I2, _, _)),
+        aw_stub('What is a robin?', 'A robin lays eggs.'),
+        answer_question(english, 'What is a robin?', _, answer(_, I2, _, _)),
         findall(K, member(item(_, [model|_], K), I2), Ks2),
-        check('an egg is laid by female birds: laid is lay (verb.exc), and a hen is a bird', Ks2, [object(egg)]),
+        check('an egg is laid by female birds: laid is lay (verb.exc), and a robin is a bird', Ks2, [object(egg)]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a hen?', 'A hen lays eggs.'),
+        answer_question(english, 'What is a hen?', _, answer(_, I2b, _, _)),
+        findall(K, member(item(_, [model|_], K), I2b), Ks2b),
+        check('a hen is an adult female bird, and a bird is egg-laying: its own definition holds it (egg is a content word since 1.234.0)', Ks2b, [supported]),
         aw_fresh, answer_set(depth, 1), answer_set(join, off),
         aw_stub('What is a dog?', 'A dog barks at strangers. A dog flies through the air.'),
         answer_question(english, 'What is a dog?', _, answer(_, I3, _, _)),
@@ -646,5 +653,105 @@ pronoun_mods :-
         answer_question(english, 'What is rock?', T1, _),
         ( sub_atom(T1, _, _, _, 'The molten rock becomes lava') -> P1 = kept ; P1 = T1 ),
         check('after `Rock is ...'', `The molten rock'' and not `It''', P1, kept)
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% ---- 1.234.0: a second hand's sample --------------------------------------
+
+%% A sentence's verdict as the loop checks it (answer:aq_check/4): the
+%% functor of the verdict, not_known for the model's alone.
+verdict(S, V) :-
+    (   catch(typology_read(english, S, C), _, fail),
+        catch(answer:aq_check(store_fact, C, S, V0), _, fail)
+    ->  V = V0
+    ;   V = none
+    ).
+
+%% A noun's sense as the loop chooses one for a noun the calls left
+%% (tools/answer/support.pl's sp_sense/2).
+left(N, S, How, G) :-
+    answer:aq_senses(N, Ss),
+    findall(definition(N, I, G0), member(sense(I, _, _, _, G0, _), Ss), Defs0),
+    answer:aq_rank_defs(Defs0, [], All),
+    findall(D, ( member(D, Defs0), D = definition(_, I, _), I =< 3 ), Defs3), answer:aq_rank_defs(Defs3, [], Defs),
+    answer:aq_words(S, Ctx),
+    format(atom(Q), 'What is ~w?', [N]),
+    typology_read(english, S, C),
+    (   answer:aq_left_sense(Defs, All, Q, Ctx, s(S, C), How, G) -> true ; How = none, G = '' ).
+
+%% The four false sentences of the model's sample that 1.233.0 held whole,
+%% and what mended each.
+second_hand :-
+    section('a second hand''s sample: four false sentences 1.233.0 held'),
+    (   wordnet_here
+    ->  maplist(verdict, ['A dog reads a book.', 'A horse builds a nest.', 'A butterfly builds a house.', 'A river wears a coat.'], Vs),
+        check('the model''s alone, each', Vs, [not_known, not_known, not_known, not_known]),
+        answer:aq_words('A dog has an egg and a man.', Ws1),
+        check('a word of three letters is a content word (egg, man, dog); has and and are not', Ws1, [dog, egg, man]),
+        answer:aq_neighbours(nest, noun, Nn), answer:aq_neighbours(nest, verb, Nv),
+        ( memberchk(necking, Nn) -> P2 = in ; P2 = out ), ( memberchk(nestle, Nv) -> P3 = in ; P3 = out ),
+        check('a noun''s neighbours are a noun''s: no `necking'' (the verb nest derives it); the verb''s have `nestle''', P2-P3, out-in),
+        ( answer:aq_same(eggs, egg), answer:aq_same(living, lives), \+ answer:aq_same(publication, public) -> P4 = yes ; P4 = no ),
+        check('the same word: eggs and egg, living and lives, not publication and public', P4, yes),
+        answer:aq_roles(clause(lay, present, pos, np(hen, sg, indef, []), np(egg, pl, indef, [])), Roles),
+        check('the parts of speech of a sentence''s words', Roles, roles(lay, [egg, hen])),
+        verdict('A whale is a mammal of the sea.', V5),
+        check('the deep step still holds a true sentence (a dolphin''s `warm seas'')', V5, supported)
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Items 1, 2 and 4: more of what WordNet says of two things.
+more_support :-
+    section('one word after a light verb, a part of a part, the object''s entry, the holder'),
+    (   wordnet_here
+    ->  maplist(verdict, ['A river carries water.', 'A camera takes a picture.', 'A river carries a creek.', 'A dog has a man.', 'A plant has locomotion.'], Vs1),
+        check('a stream of water, photographs; not `larger than a creek'', `domesticated by man'', `lacking the power of locomotion''', Vs1,
+              [supported, supported, not_known, not_known, not_known]),
+        verdict('A flower has petals.', V2),
+        check('a petal, a part of a corolla, of a perianth, of a flower', V2, chain([corolla, perianth, flower])),
+        maplist(verdict, ['A horse pulls a cart.', 'A fish pulls a cart.', 'A bird builds a nest.', 'A bird sells a nest.'], Vs3),
+        check('horse_cart is `drawn by a horse'' (to pull is to draw); bird''s_nest, and to build is to make; no fish and no selling', Vs3,
+              [object(cart), not_known, object(nest), not_known]),
+        maplist(verdict, ['A car carries passengers.', 'A hammer hits a nail.'], Vs4),
+        check('a passenger rides `in a vehicle (a boat or bus or car ...)''; a nail is `hammered'', and a hammer strikes', Vs4,
+              [object(passenger), object(nail)]),
+        maplist(verdict, ['A fish swims in water.', 'A boat floats on water.'], Vs5),
+        check('swim''s `a big fish was swimming in the tank'' (to swim is to travel through water); float''s `the boat drifted on the lake''', Vs5,
+              [example(swim), example(float)]),
+        maplist(verdict, ['A shovel digs a hole.', 'A spider spins silk.', 'A spider spins wool.', 'A knife cuts bread.'], Vs6),
+        check('to shovel is to dig with a shovel; a spider spins silk, so no core holds wool; a cutting instrument says no object', Vs6,
+              [core('A shovel digs.'), supported, not_known, core('A knife cuts.')]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a flower?', 'A flower has petals.'),
+        answer_question(english, 'What is a flower?', _, R7),
+        answer_say(R7, S7), atomic_list_concat(Ls7, '\n', S7),
+        ( member(L7, Ls7), sub_atom(L7, 0, _, _, '  - A flower has') -> true ; L7 = none ),
+        check('said', L7, '  - A flower has petals. (the model, as WordNet''s parts say, through corolla, perianth, flower)')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% The noun's own modifiers choose its sense.
+noun_before :-
+    section('the noun before the noun, its adjective, its material'),
+    (   wordnet_here
+    ->  left(bat, 'A baseball bat leans against the wall.', H1, G1),
+        check('baseball_bat, a kind of the club that hits a ball', H1-G1, joined(baseball)-'a club used for hitting a ball in various games'),
+        left(club, 'A golf club leans against the bag.', H2, G2),
+        check('golf_club: the sense the entry is a word of, not the club of people it is a kind of', H2-G2,
+              joined(golf)-'golf equipment used by a golfer to hit a golf ball'),
+        left(key, 'A piano key sticks near the middle.', H3, G3),
+        check('a piano''s key: a lever of its keyboard', H3-G3, part(piano)-'a lever that actuates a mechanism when depressed'),
+        left(chest, 'A wooden chest holds old letters.', H4, G4),
+        check('wooden is `made of wood'': the box, not the body''s chest', H4-G4, made-'box with a lid'),
+        left(pitcher, 'A glass pitcher holds lemonade.', H5, _),
+        check('glass is a substance: the vessel, not the player', H5, made),
+        left(bark, 'A loud bark startles the cat.', H6, G6),
+        check('loud is of `sound'': the sound made by a dog', H6-G6, said-'the sound made by a dog'),
+        aw_fresh, answer_set(depth, 2), answer_set(terms, 1),
+        aw_stub('What is a wall?', 'A baseball bat leans against the wall.'),
+        answer_question(english, 'What is a wall?', _, R7),
+        answer_say(R7, S7), atomic_list_concat(Ls7, '\n', S7),
+        ( member(L7, Ls7), sub_atom(L7, 0, _, _, '  - A bat') -> true ; L7 = none ),
+        check('said', L7, '  - A bat is a club used for hitting a ball in various games. (WordNet, the sense of its entry with `baseball'')')
     ;   skip('WordNet''s files are not there')
     ).

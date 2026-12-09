@@ -1,0 +1,136 @@
+# tools/answer/support3.txt -- a third sample for tools/answer/support.pl,
+# HELD OUT (since 1.234.0): the model's lines of
+#     REASON_LIVE_MAX_TOKENS=9000 ... tools/answer/sample.pl -- \
+#         tools/answer/support.txt tools/answer/support2.txt
+# (new subjects and new nouns), written and labelled AFTER 1.234.0's
+# rules were made and measured ONCE, with no rule changed after it. The
+# first sample is the hand's that wrote the rules, and the second was
+# read while 1.234.0's rules were made; this one is the number to
+# believe. The lines are as the model wrote them; a person read the
+# labels and filled in the gloss words before the measure ran. WordNet's
+# `jam' has no sense of a traffic jam (that is its entry `traffic_jam'):
+# the line's word is the nearest sense's, a dense crowd.
++ A pig rolls in mud.
++ An ox pulls a cart.
++ A donkey carries a load.
++ A camel has a hump.
++ A wolf hunts in packs.
++ A fox has a bushy tail.
++ A deer eats grass.
++ A squirrel hides nuts.
++ A turtle has a shell.
++ A lizard has four legs.
++ A penguin swims well.
++ A dolphin breathes air.
++ A shark has sharp teeth.
++ A beetle has six legs.
++ A moth has wings.
++ A daisy has petals.
++ A tulip grows from a bulb.
++ A fern likes shade.
++ A moss grows on rocks.
++ A lily has petals.
++ An oak grows tall.
++ A pine has needles.
++ A wrench turns a bolt.
++ A screwdriver turns a screw.
++ A drill makes holes.
++ A rake gathers leaves.
++ An axe cuts wood.
++ A clamp holds wood.
++ A file smooths metal.
++ A ruler measures length.
++ A toaster makes toast.
++ A blender mixes food.
++ A printer prints pages.
++ A fridge keeps food cold.
++ An oven bakes bread.
++ A washer cleans clothes.
++ A truck carries goods.
++ A van carries boxes.
++ A tractor pulls a plow.
++ A wagon carries hay.
++ A scooter has two wheels.
++ A lung takes in air.
++ A knee bends the leg.
++ A finger points forward.
++ An elbow bends the arm.
++ A nurse helps patients.
++ A carpenter cuts wood.
++ A plumber fixes pipes.
++ A rock is hard.
++ A lake holds water.
+- A pig flies kites.
+- A goose writes poems.
+- A camel paints walls.
+- A donkey bakes bread.
+- A giraffe plays chess.
+- A zebra drives trucks.
+- A kangaroo reads maps.
+- A penguin sells hats.
+- A turtle sings songs.
+- A snail runs races.
+- A fern sings songs.
+- A moss paints pictures.
+- A daisy builds bridges.
+- A tulip tells jokes.
+- A bamboo plays drums.
+- A wrench reads novels.
+- A screwdriver bakes cakes.
+- A drill sings opera.
+- A rake flies kites.
+- A hoe washes dishes.
+- An axe writes poems.
+- A chisel eats soup.
+- A printer cooks rice.
+- A blender tells jokes.
+- A toaster grows grass.
+- A fridge sings songs.
+- A robot lays eggs.
+- A truck eats grass.
+- A wagon sings songs.
+- A scooter bakes bread.
+- A sled reads maps.
+- A knee writes letters.
+- An elbow drinks tea.
+- A shoulder tells jokes.
+- A finger bakes cakes.
+- A toe reads novels.
+- A plumber lays eggs.
+- A dentist grows wool.
+- A lawyer spins webs.
+- A singer grows feathers.
+- A dancer has gills.
+- A builder drinks through a beak.
+- A cashier flies south.
+- A waiter hibernates in winter.
+- A rock sings songs.
+- A wave writes letters.
+- A storm knits socks.
+- A moon bakes bread.
+- A puddle tells jokes.
+- A seed drives trucks.
+~ fan | A fan cheers at the game. | devotee
+~ palm | A palm grows near the sea. | Palmae
+~ sole | A sole swims in the sea. | right-eyed
+~ port | A port wine fills the glass. | wine
+~ mint | A mint makes coins. | coined
+~ capital | A capital tops a column. | column
+~ battery | A battery is a crime. | assault
+~ season | A season brings new weather. | equinoxes
+~ court | A court hears a case. | judicial/tribunal
+~ rock | A rock hits the window. | lump
+~ star | A star shines at night. | celestial
+~ bug | A bug crawls on a leaf. | insect
+~ chip | A chip carries data. | semiconductor
+~ crab | A crab walks sideways. | decapod
+~ draft | A draft cools the room. | current of air
+~ grave | A grave marks a burial site. | corpse
+~ iron | An iron presses clothes. | appliance
+~ jam | A jam clogs the road. | crowd
+~ light | A light guides a ship. | source of illumination
+~ pole | A pole marks the boundary. | rod of wood
+~ pound | A pound holds stray dogs. | enclosure
+~ racket | A racket makes loud noise. | noise
+~ ray | A ray swims near the sand. | cartilaginous
+~ school | A school teaches children. | institution

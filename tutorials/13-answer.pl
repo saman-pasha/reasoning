@@ -36,7 +36,10 @@
 %% thing does to another thing, held by the object's definition or by an
 %% example of the verb (21), the core without its object (22), the sense of
 %% a noun left that its sentence chooses (23), a noun's best two sentences
-%% (19), and a subject with an adjective said whole (24).
+%% (19), and a subject with an adjective said whole (24). Since 1.234.0:
+%% the faults a second hand's sample found, mended (25), more of what
+%% WordNet says of two things (26), and the noun before a noun, its
+%% adjective and its material as what chooses its sense (27).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -77,6 +80,9 @@ main :-
     the_core_without_its_object,
     the_sense_of_a_noun_left,
     a_subject_with_an_adjective,
+    a_second_hand,
+    more_of_two_things,
+    the_noun_before_the_noun,
     another_subject,
     format("~ndone~n", []).
 
@@ -197,18 +203,18 @@ no_word_chooses :-
     ).
 
 %% 7. MORE CHECKS. A sentence that no tool proves is asked two more
-%% things: the kind its predicate names (`a mammal of the sea' is a
+%% things: the kind its predicate names (`a mammal of the north' is a
 %% mammal, which WordNet proves), and whether WordNet's definition of its
 %% subject holds every content word of it (`breathes', `blowhole').
 more_checks :-
     (   wordnet_here
     ->  fresh, answer_set(depth, 1),
-        stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs. A whale is a mammal of the sea.'),
+        stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs. A whale is a mammal of the north.'),
         answer_question(english, 'What is a whale?', _, answer(_, Items, _, _)),
         findall(S-K, ( member(item(S, Src, K), Items), Src = [model|_] ), SKs),
         must('the model''s sentences and their kinds', SKs,
              ['A whale breathes air through a blowhole.'-supported, 'A whale sings songs.'-model,
-              'A whale is a mammal of the sea.'-kind]),
+              'A whale is a mammal of the north.'-kind]),
         answer_set(depth, 2)
     ;   show('WordNet', not_there)
     ).
@@ -303,16 +309,18 @@ what_a_thing_does :-
 %% 1.231.0) the sense whose gloss has a WordNet neighbour of a word of the
 %% answer (a wing is an airfoil: lift is `the component of the aerodynamic
 %% forces acting on an airfoil that opposes gravity'), else it is left and
-%% said.
+%% said. Since 1.234.0 the wing's definition FITS: a word of a definition
+%% that is a word of the answer, or of its base, counts two (`flying', and
+%% a bird flies), so the wing is a definition as a feather is.
 the_nouns_a_round_defines :-
     (   wordnet_here
     ->  fresh, answer_set(calls, 1),
         stub('What is a bird?', 'A bird flies to search for food. A bird is a thing with wings.'),
         answer_question(english, 'What is a bird?', _, answer(_, Items, _, _)),
-        findall(T-K, ( member(item(T, [wordnet], K), Items), K \== definition ), TKs),
-        must('food and wing, by rank', TKs,
+        findall(T-K, ( member(item(T, [wordnet], K), Items), \+ sub_atom(T, 0, _, _, 'Birds') ), TKs),
+        must('food by rank, the wing that fits', TKs,
              ['Food is any substance that can be metabolized by an animal to give energy and build tissue.'-ranked,
-              'A wing is a movable organ for flying.'-ranked]),
+              'A wing is a movable organ for flying.'-definition]),
         answer_set(calls, 3)
     ;   show('WordNet', not_there)
     ).
@@ -484,6 +492,82 @@ a_subject_with_an_adjective :-
         ( sub_atom(T, _, _, _, 'The molten rock becomes lava') -> W = kept ; W = T ),
         must('the molten rock', W, kept),
         answer_set(depth, 2)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 25. A SECOND HAND. A language model wrote a second sample of true and
+%% false sentences (tools/answer/sample.pl, tools/answer/support2.txt),
+%% and 1.233.0 held four of its fifty false ones whole. Each rested on a
+%% loose match: a word of three letters was never asked (`A dog reads a
+%% book.' went by `reads' alone ...), a noun went through its verb senses
+%% (`nest', to cuddle, so the neck of a horse), two words rested on one
+%% word of a definition, and a word was like another by its first six
+%% letters. Now a word is matched as the part of speech it is in the
+%% sentence, and the last step asks one definition word for each word.
+a_second_hand :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a horse?', 'A horse builds a nest. A horse eats hay.'),
+        answer_question(english, 'What is a horse?', _, answer(_, I, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('the model''s alone', TKs, ['A horse builds a nest.'-model, 'A horse eats hay.'-model]),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 26. MORE OF TWO THINGS. One word after a verb of having, making, giving
+%% or showing is held where the subject's definition names it (a river is
+%% `a large natural stream of water'), but not a word the definition only
+%% compares with (`larger than a creek'). A part of a part is a part (a
+%% petal, of a corolla, of a perianth, of a flower). WordNet's entry of
+%% the two nouns is read (`horse_cart': `drawn by a horse', and to pull is
+%% to draw). A core is no support where the definition says the verb with
+%% another thing: a spider spins silk, so `A spider spins wool.' is the
+%% model's alone.
+more_of_two_things :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a river?', 'A river carries water. A river carries a creek.'),
+        answer_question(english, 'What is a river?', _, answer(_, I1, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I1), TKs1),
+        must('water, and no creek', TKs1, ['A river carries water.'-supported, 'A river carries a creek.'-model]),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a flower?', 'A flower has petals.'),
+        answer_question(english, 'What is a flower?', _, answer(_, I2, _, _)),
+        findall(K, member(item(_, [model|_], K), I2), Ks2),
+        must('a part of a part', Ks2, [chain([corolla, perianth, flower])]),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a horse?', 'A horse pulls a cart.'),
+        answer_question(english, 'What is a horse?', _, answer(_, I3, _, _)),
+        findall(K, member(item(_, [model|_], K), I3), Ks3),
+        must('the entry horse_cart', Ks3, [object(cart)]),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a spider?', 'A spider spins wool.'),
+        answer_question(english, 'What is a spider?', _, answer(_, I4, _, _)),
+        findall(K, member(item(_, [model|_], K), I4), Ks4),
+        must('silk, not wool', Ks4, [model]),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 27. THE NOUN BEFORE THE NOUN. A noun the calls left takes the sense its
+%% own words choose: the entry WordNet has of the two nouns (`baseball
+%% bat': baseball_bat, a kind of the club that hits a ball), the sense
+%% that is a part of the noun before it (`a piano key'), the made thing
+%% where its material is said (`a wooden chest': the box).
+the_noun_before_the_noun :-
+    (   wordnet_here
+    ->  fresh, answer_set(terms, 1),
+        stub('What is a wall?', 'A baseball bat leans against the wall.'),
+        answer_question(english, 'What is a wall?', _, answer(_, I1, _, _)),
+        findall(T-K, ( member(item(T, [wordnet], K), I1), sub_atom(T, 0, _, _, 'A bat') ), TKs1),
+        must('the bat', TKs1, ['A bat is a club used for hitting a ball in various games.'-joined(baseball)]),
+        fresh, answer_set(terms, 1),
+        stub('What is a letter?', 'A wooden chest holds old letters.'),
+        answer_question(english, 'What is a letter?', _, answer(_, I2, _, _)),
+        findall(T-K, ( member(item(T, [wordnet], K), I2), sub_atom(T, 0, _, _, 'A chest') ), TKs2),
+        must('the chest', TKs2, ['A chest is box with a lid.'-made]),
+        answer_set(terms, 3)
     ;   show('WordNet', not_there)
     ).
 

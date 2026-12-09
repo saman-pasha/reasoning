@@ -20,7 +20,36 @@
 %% stub first"; and (2026-12-09) "Do the not-done list" (1.229.0), then
 %% "Do the not done list" again (1.230.0), once more (1.231.0), and
 %% "Next" (1.232.0: the 1.231.0 not-done list), and "Next" again (1.233.0:
-%% the 1.232.0 not-done list).
+%% the 1.232.0 not-done list), and once more (1.234.0: the 1.233.0
+%% not-done list).
+%%
+%% SINCE 1.234.0 (the checks of a sentence and of a left noun's sense; the
+%% measure is tools/answer/support.pl over three samples, the second and
+%% the third a language model's, tools/answer/sample.pl):
+%%   * a word of THREE letters is a content word (egg, dog, air), and the
+%%     common words of three are stop words;
+%%   * a word is matched AS ITS PART OF SPEECH in the sentence (aq_roles/2,
+%%     aq_word_pos/4): its neighbours are that part of speech's
+%%     (aq_neighbours/3), and a derived word is one only where it begins
+%%     as the word does;
+%%   * THE DEEP STEP is strict (aq_deep_assign/6): one word of one gloss
+%%     word's glosses for each word left, the same word or one of its base
+%%     (aq_same/2), one at least there itself;
+%%   * ONE WORD after a verb of having, making, giving or showing that the
+%%     subject's definition names (aq_one_support/2), A PART OF A PART
+%%     (aq_chain_support/3, the kind chain(Path)), the object's rule over
+%%     WordNet's ENTRY of the two nouns, the holder after `in' or `on', the
+%%     subject's own word, and `N's O' made (aq_object_names/5), an
+%%     example with another word of the verb's synset or a word of the
+%%     sense's definition (aq_example_support/3), and a TOOL'S VERB as a
+%%     core (aq_tool_verb/2);
+%%   * a core is NO SUPPORT where the definition says the verb with
+%%     another thing (aq_says_other/2), and it ranks with the model's own
+%%     in a noun's round;
+%%   * a left noun's sense by ITS OWN MODIFIERS first: the entry of the
+%%     two nouns (joined(M)), the part of the noun before it (part(M)),
+%%     its material (made), its adjective's definition (said); a
+%%     definition word that is a context word, or of its base, counts two.
 %%
 %% ---- THE PREDICATES ----------------------------------------------------
 %%
@@ -236,7 +265,7 @@
 :- dynamic '$aq_mem'/4.         % Key, Items, Terms, Claims: the session's memory
 :- dynamic '$aq_senses'/3.      % WordNet dir, Noun, Senses
 :- dynamic '$aq_tags'/3.        % WordNet dir, Noun, [Sense-Count]
-:- dynamic '$aq_nb'/3.          % WordNet dir, Word, its WordNet neighbours
+:- dynamic '$aq_nb'/3.          % WordNet dir, Word-Part of speech, its WordNet neighbours
 :- dynamic '$aq_deep'/3.        % WordNet dir, Word, the words of its glosses
 :- dynamic '$aq_lead'/3.        % Text, Noun-Number-Modifiers, the words that name its subject
 :- dynamic '$aq_join'/3.        % Text, Next text, the two joined as one sentence
@@ -626,8 +655,9 @@ aq_kind_rank(checked, 0) :- !.
 aq_kind_rank(supported, 1) :- !.
 aq_kind_rank(object(_), 1) :- !.
 aq_kind_rank(example(_), 1) :- !.
+aq_kind_rank(chain(_), 1) :- !.
 aq_kind_rank(kind, 2) :- !.
-aq_kind_rank(core(_), 3) :- !.
+aq_kind_rank(core(_), 4) :- !.
 aq_kind_rank(model, 4) :- !.
 aq_kind_rank(_, 5).
 
@@ -667,6 +697,7 @@ aq_kept_item(supported, T, item(T, [model, wordnet], supported)) :- !.
 aq_kept_item(core(CT), T, item(T, [model, wordnet], core(CT))) :- !.
 aq_kept_item(object(O), T, item(T, [model, wordnet], object(O))) :- !.
 aq_kept_item(example(V), T, item(T, [model, wordnet], example(V))) :- !.
+aq_kept_item(chain(P), T, item(T, [model, wordnet], chain(P))) :- !.
 aq_kept_item(_, T, item(T, [model], model)).
 
 aq_mined(L, T, M) :-
@@ -695,6 +726,8 @@ aq_check(F, C, T, V) :-
         ),
         (   HV = disagrees(_) -> V = HV
         ;   aq_gloss_support(C, T) -> V = supported
+        ;   aq_one_support(C, T) -> V = supported
+        ;   aq_chain_support(C, T, Path) -> V = chain(Path)
         ;   aq_object_support(C, T, O) -> V = object(O)
         ;   aq_example_support(C, T, Vb) -> V = example(Vb)
         ;   HV = agrees(Ts) -> V = kind(Ts)
@@ -723,7 +756,8 @@ aq_core(C, CT) :-
     expand_get(lang, L), catch(typology_write(L, Core, CT), _, fail), atom(CT),
     (   aq_verify(Core, agrees(_)) -> true
     ;   aq_core_support(Core, CT)
-    ), !.
+    ),
+    \+ aq_says_other(C, Core), !.
 
 aq_core_support(Core, CT) :-
     aq_subject(Core, np(N, _, _, _)), atom(N),
@@ -732,9 +766,86 @@ aq_core_support(Core, CT) :-
     aq_first_sense(N, Sense),
     aq_part_words(Core, N, PWs),
     aq_sense_words(Sense, GWs0), append(GWs0, PWs, GWs),
-    (   Ws = [W] -> aq_close_match(W, GWs)
-    ;   forall(member(W, Ws), aq_word_matches(W, GWs))
+    aq_roles(Core, Roles),
+    (   Ws = [W] -> ( aq_close_match(W, GWs) -> true ; Roles = roles(V, _), aq_tool_verb(N, V) )
+    ;   forall(member(W, Ws), aq_word_matches(W, Roles, GWs))
     ), !.
+
+%% A TOOL'S VERB (since 1.234.0): the noun is a verb too, and a gloss of
+%% that verb (its first two senses) says the clause's verb and then `with
+%% ... N': to shovel is to `dig with or as if with a shovel', so `A shovel
+%% digs.' holds.
+aq_tool_verb(N, V) :-
+    atom(V), V \== none,
+    catch(expand:ex_wn_offsets(verb, N, Offs), _, fail),
+    nth1(I, Offs, Off), I =< 2,
+    catch(expand:ex_wn_synset(verb, Off, _, _, _, G0), _, fail),
+    aq_def_tokens(G0, Toks),
+    append(_, [Tv|After], Toks), aq_verb_form(Tv, V),
+    append(Mid, [with|After2], After), length(Mid, LM), LM =< 2,
+    aq_first_n(6, After2, Win), member(Tk, Win), aq_same(Tk, N), !.
+
+%% THE DEFINITION SAYS ANOTHER THING (since 1.234.0). A core that leaves
+%% out the object, or an adjunct, is no support where the definition of
+%% the subject's sense that ranks first says the verb with another thing
+%% in that place: a spider's `they spin silk' against `A spider spins
+%% wool.', a whale's `breathing through a blowhole' against `A whale
+%% breathes water through gills.'. Through 1.233.0 both were held by their
+%% core (`A spider spins.', `A whale breathes.'). The thing after the verb
+%% is its next word (an object) or the noun after a preposition and its
+%% articles; the two differ where they are not one word, no synonyms, and
+%% neither is a kind of the other.
+aq_says_other(C, Core) :-
+    C =.. [clause, V, _, _, np(N, _, _, _), O|Rest], atom(V), atom(N),
+    Core =.. [clause, _, _, _, _, CO|CRest],
+    (   O = np(Y, _, _, _), CO == none, Slot = obj
+    ;   Rest = [As], CRest \== [As], member(pp(Slot, np(Y, _, _, _)), As)
+    ),
+    atom(Y),
+    aq_first_sense(N, sense(_, _, _, _, G0, _)),
+    aq_def_parts(G0, Parts), member(Toks, Parts),
+    append(_, [Tv|After], Toks), aq_verb_form(Tv, V),
+    aq_said_thing(Slot, Tv, After, X),
+    \+ aq_one_thing(X, Y), !.
+
+%% The object is the word after the verb, or after the verb and an
+%% article; a word in -ing with no article after it is no verb with an
+%% object (a knife is a `cutting instrument').
+aq_said_thing(obj, Tv, After, X) :- !,
+    (   After = [A, X0|_], memberchk(A, [a, an, the]) -> true
+    ;   \+ sub_atom(Tv, _, _, 0, ing), After = [X0|_]
+    ),
+    aq_thing_word(X0, X).
+aq_said_thing(Prep, _, [Prep|After], X) :-
+    exclude([W]>>memberchk(W, [a, an, the, its, their, his, her]), After, [X0|_]), aq_thing_word(X0, X).
+
+%% A gloss before its examples, cut at its commas, semicolons, colons and
+%% brackets: the words of each part.
+aq_def_parts(G0, Parts) :-
+    ( sub_atom(G0, B, _, _, '"') -> sub_atom(G0, 0, B, _, G) ; G = G0 ),
+    atom_codes(G, Cs), aq_cut(Cs, Segs),
+    findall(Toks, ( member(Seg, Segs), atom_codes(SA, Seg), aq_tokens(SA, Toks), Toks \== [] ), Parts).
+
+aq_cut(Cs, [Seg|Segs]) :-
+    (   append(Seg, [C|Rest], Cs), memberchk(C, [0',, 0';, 0':, 0'(, 0')])
+    ->  aq_cut(Rest, Segs)
+    ;   Seg = Cs, Segs = []
+    ).
+
+%% A gloss's word that names a thing: a noun of WordNet, it or its
+%% singular, and no stop word.
+aq_thing_word(X0, X) :-
+    atom_length(X0, L), L >= 3, \+ aq_stop(X0),
+    (   X = X0 ; aq_stem(X0, X), X \== X0 ),
+    catch(expand:ex_wn_offsets(noun, X, [_|_]), _, fail), !.
+
+aq_one_thing(X, Y) :-
+    (   aq_same(X, Y) -> true
+    ;   aq_synonym(X, Y) -> true
+    ;   aq_synonym(Y, X) -> true
+    ;   aq_wn_isa(X, Y) -> true
+    ;   aq_wn_isa(Y, X)
+    ).
 
 %% A word that is a gloss word, or a word of one of its own synsets (its
 %% first two senses of each part of speech): the match a core of one word
@@ -762,36 +873,166 @@ aq_synonym(W, Sy) :-
 %% pulls a cart.'); the verb is a light one (aq_light/1) or the word before
 %% `by' or `from' (`laid', lay: WordNet's verb.exc, aq_verb_form/2).
 aq_object_support(C, T, O) :-
+    aq_svo(C, T, V, N, O),
+    aq_kinds(N, Ks),
+    aq_object_gloss(N, O, G, Entry),
+    aq_def_tokens(G, Toks),
+    aq_object_names(V, N, Ks, Toks, Entry), !.
+
+%% `N V O', positive, with no adjunct and no content word but its three.
+aq_svo(C, T, V, N, O) :-
     C =.. [clause, V, _, pos, np(N, _, _, _), np(O, _, _, _)|Rest],
     atom(V), atom(N), atom(O), N \== O,
     ( Rest = [As] -> As == [] ; true ),
     aq_words(T, Ws),
-    forall(member(W, Ws), ( aq_like(W, N) ; aq_like(W, O) ; aq_like(W, V) ; aq_light(W) )),
-    aq_kinds(N, Ks),
-    aq_senses(O, Ss), member(sense(I, _, _, _, G0, _), Ss), I =< 2,
-    ( sub_atom(G0, B, _, _, '"') -> sub_atom(G0, 0, B, _, G) ; G = G0 ),
-    aq_tokens(G, Toks),
+    forall(member(W, Ws), ( aq_like(W, N) ; aq_like(W, O) ; aq_like(W, V) ; aq_light(W) )).
+
+%% The glosses the object's rule reads: O's first two senses (Entry is
+%% none), and since 1.234.0 each of WordNet's entries that join the two
+%% nouns, `N_O' or `N's_O', a word of a sense of O or of a kind of O one
+%% step down (Entry is the entry: `horse_cart', `heavy cart; drawn by a
+%% horse'; `bird's_nest', `nest where birds lay their eggs').
+aq_object_gloss(_, O, G, none) :-
+    aq_senses(O, Ss), member(sense(I, _, _, _, G, _), Ss), I =< 2.
+aq_object_gloss(N, O, G, Entry) :- aq_joined_entry(N, O, Entry, _, G).
+
+%% WordNet's entries of two nouns joined, M_N or M's_N: Off is the sense
+%% of N the entry is a word of, or a kind of; G the entry's gloss.
+aq_joined_entry(M, N, Entry, Off, G) :-
+    atom_concat(M, '_', P1), atom_concat(P1, N, E1),
+    atom_concat(M, '\'s_', P2), atom_concat(P2, N, E2),
+    aq_senses(N, Ss), member(sense(_, Off, Ls, _, G0, Ptrs), Ss),
+    (   member(Entry, [E1, E2]), memberchk(Entry, Ls), G = G0
+    ;   member('~'-H-n, Ptrs), catch(expand:ex_wn_synset(noun, H, HLs, _, _, G), _, fail),
+        member(Entry, [E1, E2]), memberchk(Entry, HLs)
+    ).
+
+%% How a gloss of the object names the subject (the first three read the
+%% words after a preposition; Ks are the subject's names, aq_kinds/2):
+%%   by, from   the one O comes from, five words on; the verb is a light
+%%              one, the word before the preposition or, since 1.234.0, a
+%%              word of one of the verb's synsets (`drawn by a horse': to
+%%              pull is to draw);
+%%   in, on     since 1.234.0 the holder, twelve words on, for a verb of
+%%              holding (carry, hold, contain, have, take, transport,
+%%              include): `A car carries passengers.', `a traveler riding
+%%              in a vehicle (a boat or bus or car or plane or train etc)';
+%%   its word   since 1.234.0 the subject's own word anywhere, where the
+%%              verb is a word of the subject's sense that ranks first: `A
+%%              hammer hits a nail.' (a nail is `hammered into materials',
+%%              and a hammer delivers a force `by striking': to hit is to
+%%              strike);
+%%   its own    since 1.234.0 an entry `N's_O' whose gloss names N, for a
+%%              verb of making (make, or a word of a synset of make:
+%%              build): `A bird builds a nest.'.
+aq_object_names(V, _, Ks, Toks, _) :-
     append(_, [P, M|After], Toks), memberchk(M, [by, from]),
-    ( aq_light(V) -> true ; aq_verb_form(P, V) ),
+    (   aq_light(V) -> true
+    ;   aq_verb_form(P, V) -> true
+    ;   aq_synonym(verb, V, 2, Sy), aq_verb_form(P, Sy)
+    ),
     aq_first_n(5, After, Win), member(Tk, Win), member(K, Ks), aq_like(Tk, K), !.
+aq_object_names(V, _, Ks, Toks, _) :-
+    memberchk(V, [carry, hold, contain, have, take, transport, include]),
+    append(_, [M|After], Toks), memberchk(M, [in, on, inside]),
+    aq_first_n(12, After, Win), member(Tk, Win), member(K, Ks), aq_same(Tk, K), !.
+aq_object_names(V, N, _, Toks, _) :-
+    \+ aq_light(V),
+    member(Tk, Toks), aq_same(Tk, N),
+    aq_first_sense(N, Sense), aq_sense_words(Sense, GWs),
+    aq_word_matches(V, roles(V, [N]), GWs), !.
+aq_object_names(V, N, _, Toks, Entry) :-
+    Entry \== none, sub_atom(Entry, _, _, _, '\'s_'),
+    ( V == make -> true ; aq_synonym(verb, V, 2, make) ),
+    member(Tk, Toks), aq_same(Tk, N), !.
+
+%% A gloss's words before its examples, small letters, every one.
+aq_def_tokens(G0, Toks) :-
+    ( sub_atom(G0, B, _, _, '"') -> sub_atom(G0, 0, B, _, G) ; G = G0 ),
+    aq_tokens(G, Toks).
+
+%% A word of one of a word's synsets in one part of speech, its first Max
+%% senses.
+aq_synonym(Pos, W, Max, Sy) :-
+    catch(expand:ex_wn_offsets(Pos, W, Offs), _, fail),
+    nth1(I, Offs, Off), I =< Max,
+    catch(expand:ex_wn_synset(Pos, Off, Ls, _, _, _), _, fail),
+    member(Sy, Ls), atom(Sy), Sy \== W, \+ sub_atom(Sy, _, _, _, '_').
+
+%% ONE WORD AFTER A LIGHT VERB (since 1.234.0): `N V O' with a verb of
+%% having, making, giving or showing (aq_one_verb/1) where a word of the
+%% definition of N's sense that ranks first names O: O's word, a word of
+%% one of O's first two noun synsets, or a word one of whose first two
+%% noun synsets has O (`A camera takes a picture.': `equipment for taking
+%% photographs'). `The sun gives light.' (`the source of light and heat'),
+%% `A river carries water.' (`a large natural stream of water'), `A cook
+%% makes food.', `A clock shows time.'. Not a word the definition denies
+%% or only compares with or names as the one N comes from (a no, not,
+%% without, lacking, than, like, by or from four words or fewer before
+%% it): a river is `larger than a creek' and carries none, and a dog
+%% `domesticated by man' has none.
+aq_one_support(C, T) :-
+    aq_svo(C, T, V, N, O), aq_one_verb(V),
+    aq_first_sense(N, sense(_, _, _, _, G0, _)),
+    aq_def_tokens(G0, Toks),
+    nth1(I, Toks, Tk), aq_names_word(Tk, O), \+ aq_denied_at(I, Toks), !.
+
+aq_one_verb(V) :- memberchk(V, [have, make, give, show, carry, provide, produce, contain, include, take, bring, hold]).
+
+aq_names_word(Tk, O) :- aq_same(Tk, O), !.
+aq_names_word(Tk, O) :- aq_synonym(noun, O, 2, Sy), aq_same(Tk, Sy), !.
+aq_names_word(Tk, O) :- ( B = Tk ; aq_stem(Tk, B), B \== Tk ), aq_synonym(noun, B, 2, O), !.
+
+aq_denied_at(I, Toks) :-
+    nth1(J, Toks, D), J < I, J >= I - 4,
+    memberchk(D, [no, not, without, lacking, lacks, never, than, like, unlike, resembling, except, by, from]), !.
+
+%% A PART OF A PART (since 1.234.0): `N has O' where WordNet has O a part
+%% or a member of a thing that is a part of N, three steps at most (the
+%% expander's own check goes one): `A flower has petals.', a petal being a
+%% part of a corolla, a corolla of a perianth and a perianth of a flower.
+%% The last whole is one of N's first two senses or a kind above one.
+%% Path names the wholes, the nearest first.
+aq_chain_support(C, T, Path) :-
+    aq_svo(C, T, have, N, O),
+    aq_senses(N, NSs),
+    findall(X, ( member(sense(J, NO, _, _, _, _), NSs), J =< 2, ( X = NO ; aq_above(NO, X) ) ), Ws0),
+    sort(Ws0, Ws), Ws \== [],
+    aq_senses(O, OSs), member(sense(I, OO, _, _, _, _), OSs), I =< 2,
+    aq_part_up(OO, 3, Ws, Path), Path = [_, _|_], !.
+
+aq_part_up(Off, D, Ws, [L|Path]) :-
+    D > 0,
+    catch(expand:ex_wn_synset(noun, Off, _, Ptrs, _, _), _, fail),
+    member(Sym-H-n, Ptrs), memberchk(Sym, ['#p', '#m']),
+    catch(expand:ex_wn_synset(noun, H, [L|_], _, _, _), _, fail),
+    (   memberchk(H, Ws), Path = []
+    ;   D1 is D - 1, aq_part_up(H, D1, Ws, Path)
+    ).
 
 %% A VERB'S EXAMPLE: one of WordNet's examples of the verb's first four
 %% senses has the subject's word, then a form of the verb, and each other
 %% content word of the sentence: `A dog barks at strangers.', bark's `The
 %% dogs barked at the stranger'. The subject's word comes before the verb:
 %% fly's `We fly flowers from the Caribbean' holds no `A flower flies.'.
+%% Since 1.234.0 the example's verb may be another word of the sense's
+%% synset (float: `the boat drifted on the lake'), and a content word of
+%% the sentence may be a word of that sense's definition (to swim is to
+%% `travel through water': `A fish swims in water.', `a big fish was
+%% swimming in the tank').
 aq_example_support(C, T, V) :-
     C =.. [clause, V, _, pos, np(N, _, _, _)|_], atom(V), atom(N),
     aq_words(T, Ws0),
     exclude([W]>>( aq_like(W, N) ; aq_verb_form(W, V) ), Ws0, Ws),
     catch(expand:ex_wn_offsets(verb, V, Offs), _, fail),
     nth1(I, Offs, Off), I =< 4,
-    catch(expand:ex_wn_synset(verb, Off, _, _, _, G), _, fail),
+    catch(expand:ex_wn_synset(verb, Off, Ls, _, _, G), _, fail),
     aq_examples(G, Es), member(E, Es),
     aq_tokens(E, Toks),
     once(( nth1(In, Toks, Tn), aq_like(Tn, N) )),
-    once(( nth1(Iv, Toks, Tv), aq_verb_form(Tv, V) )), In < Iv,
-    forall(member(W, Ws), ( member(Tx, Toks), aq_like(W, Tx) )), !.
+    once(( nth1(Iv, Toks, Tv), member(Lm, Ls), aq_verb_form(Tv, Lm) )), In < Iv,
+    aq_gloss_words(G, DWs),
+    forall(member(W, Ws), ( member(Tx, Toks), aq_like(W, Tx) -> true ; member(Dw, DWs), aq_same(W, Dw) )), !.
 
 %% A gloss's examples: the texts between its double quotes.
 aq_examples(G, Es) :-
@@ -965,17 +1206,62 @@ aq_gloss_support(C, T) :-
     exclude(==(N), Ws1, Ws2), exclude(aq_light, Ws2, Ws), Ws = [_, _|_],
     aq_senses(N, Ss), Ss \== [],
     aq_part_words(C, N, PWs),
+    aq_roles(C, Roles),
     (   member(Sense, Ss),
         aq_sense_words(Sense, GWs0), append(GWs0, PWs, GWs),
-        forall(member(W, Ws), aq_word_matches(W, GWs))
+        forall(member(W, Ws), aq_word_matches(W, Roles, GWs))
     ->  true
     ;   aq_first_sense(N, Sense1),
         aq_sense_words(Sense1, GWs0), append(GWs0, PWs, GWs),
-        exclude([W]>>aq_word_matches(W, GWs), Ws, Rest), Rest \== [],
+        exclude([W]>>aq_word_matches(W, Roles, GWs), Ws, Rest), Rest \== [],
         aq_sense_glosses(Sense1, Ones0), exclude(==(N), Ones0, Ones1), sort(Ones1, Ones),
         member(One, Ones), aq_deep_words(One, Ds), aq_genus(One, Gen),
-        forall(member(W, Rest), aq_deep_match(W, Ds, Gen))
+        aq_deep_assign(Rest, Roles, Ds, Gen, [], Hows), memberchk(direct, Hows)
     ), !.
+
+%% THE PARTS OF SPEECH of a sentence's words (since 1.234.0), from its
+%% claim: roles(Verb, Nouns), the verb's base (none for a copula) and the
+%% heads of its noun phrases. A word of the text is matched as what it is
+%% in the sentence: through 1.233.0 a noun went through its verb senses
+%% too (`nest': to cuddle, so necking, so the `neck' of a horse's
+%% definition) and a verb through its noun senses (`read', a publication;
+%% `build', a body), and a model's false sentences were held (`A horse
+%% builds a nest.', `A dog reads a book.').
+aq_roles(C, roles(V, Ns)) :-
+    (   compound(C), C =.. [clause, V0|_], atom(V0) -> V = V0 ; V = none ),
+    findall(X, ( aq_np(C, np(X, _, _, _)), atom(X) ), Ns0), sort(Ns0, Ns).
+
+%% A word's parts of speech and its base there: the verb's (`lays', lay),
+%% a noun's (`eggs', egg), else the word in any.
+aq_word_pos(W, roles(V, Ns), Pos, Base) :-
+    findall(P-B, ( V \== none, aq_verb_form(W, V), P = verb, B = V
+                 ; member(X, Ns), aq_same(W, X), P = noun, B = X ), PBs),
+    (   PBs == [] -> member(Pos, [noun, verb, adj]), Base = W
+    ;   member(Pos-Base, PBs)
+    ).
+
+%% The same word: itself, or one of its base (`eggs', `egg'; `living',
+%% `lives'); not a word that only begins as it does (aq_like/2's six
+%% letters: `publication', `public').
+aq_same(W, W) :- !.
+aq_same(W1, W2) :- aq_base(W1, B), aq_base(W2, B).
+
+%% THE DEEP STEP, strict since 1.234.0: each word the first sense leaves
+%% rests on a word of ONE gloss word's glosses, a DIFFERENT word for each
+%% (two words on one word is no support: `A river wears a coat.' rested
+%% `coat' and `wear' on the `covered' of water's glosses); it is that word
+%% or one of its base, or, for a noun, a word of the kinds above the
+%% noun's first two senses (an ocean is a body of water), never a kind
+%% above the gloss word itself; and one word at least is there itself.
+aq_deep_assign([], _, _, _, _, []).
+aq_deep_assign([W|Ws], Roles, Ds, Gen, Used, [How|Hows]) :-
+    aq_deep_one(W, Roles, Ds, Gen, G, How), \+ memberchk(G, Used),
+    aq_deep_assign(Ws, Roles, Ds, Gen, [G|Used], Hows).
+
+aq_deep_one(W, _, Ds, _, G, direct) :- member(G, Ds), aq_same(W, G).
+aq_deep_one(W, Roles, Ds, Gen, G, kind) :-
+    aq_word_pos(W, Roles, noun, B),
+    aq_near(B, Nb), \+ memberchk(Nb, Gen), member(G, Ds), aq_same(Nb, G).
 
 %% The words of a word's glosses (since 1.231.0): the glosses of its first
 %% two senses of each part of speech (`aquatic', in the cetacean's gloss:
@@ -996,11 +1282,17 @@ aq_light(W) :-
     memberchk(W, [have, make, perform, show, produce, provide, allow, lets, become, take, give, help, keep,
                   include, contain, serve, cause, carry, bring, need, used, does]).
 
-aq_word_matches(W, GWs) :-
+%% A word matches a gloss word that is like it, or like a WordNet
+%% neighbour of it in its part of speech in the sentence (Roles).
+aq_word_matches(W, Roles, GWs) :-
     (   member(G, GWs), aq_like(W, G) -> true
-    ;   aq_neighbours(W, Ns), member(Nb, Ns), \+ sub_atom(Nb, _, _, _, '_'),
+    ;   aq_word_pos(W, Roles, Pos, B), aq_neighbours(B, Pos, Ns),
+        member(Nb, Ns), \+ sub_atom(Nb, _, _, _, '_'),
         member(G, GWs), aq_like(Nb, G) -> true
     ).
+
+%% With no sentence: the word in any part of speech.
+aq_word_matches(W, GWs) :- aq_word_matches(W, roles(none, []), GWs).
 
 %% The words of the sentence's nouns that are WordNet parts of its subject,
 %% with their glosses.
@@ -1008,27 +1300,36 @@ aq_part_words(C, N, Ws) :-
     findall(W, ( aq_np(C, np(P, _, _, _)), P \== N, aq_wn_part(N, P),
                  ( W = P ; aq_senses(P, Ss), member(sense(I, _, _, _, G, _), Ss), I =< 2, aq_gloss_words(G, GWs), member(W, GWs) ) ), Ws).
 
-%% A word's WordNet neighbours: the lemmas of its first three senses of
-%% each part of speech, the lemmas its synsets derive (+), and the lemmas
-%% two hypernyms up from its noun senses; each lemma whole
-%% (`body_of_water' one).
-aq_neighbours(W, Ns) :-
+%% A word's WordNet neighbours in one part of speech (since 1.234.0; in
+%% all of them through 1.233.0): the lemmas of its first three senses
+%% there, the lemmas those synsets derive (+) that begin as the word does
+%% (`breathe', breathing; a derived synset's other words are not the
+%% word's: `nest', to cuddle, derives `caressing ... necking'), and the
+%% lemmas two hypernyms up from a noun's senses; each lemma whole
+%% (`body_of_water' one). Cached as '$aq_nb'(Dir, Word-Pos, Lemmas).
+aq_neighbours(W, Pos, Ns) :-
     (   expand_get(wordnet, Dir) -> true ; Dir = none ),
-    (   '$aq_nb'(Dir, W, Ns0) -> Ns = Ns0
-    ;   findall(N, aq_neighbour(W, N), Ns1), sort(Ns1, Ns0),
-        assertz('$aq_nb'(Dir, W, Ns0)), Ns = Ns0
+    (   '$aq_nb'(Dir, W-Pos, Ns0) -> Ns = Ns0
+    ;   findall(N, aq_neighbour(W, Pos, N), Ns1), sort(Ns1, Ns0),
+        assertz('$aq_nb'(Dir, W-Pos, Ns0)), Ns = Ns0
     ).
 
-aq_neighbour(W, N) :-
-    member(Pos, [noun, verb, adj]),
+aq_neighbour(W, Pos, N) :-
     catch(expand:ex_wn_offsets(Pos, W, Offs), _, fail),
     nth1(I, Offs, Off), I =< 3,
     catch(expand:ex_wn_synset(Pos, Off, Ws, Ptrs, _, _), _, fail),
     (   member(N, Ws)
     ;   member('+'-D-P, Ptrs), aq_pos_name(P, DPos),
-        catch(expand:ex_wn_synset(DPos, D, DWs, _, _, _), _, fail), member(N, DWs)
+        catch(expand:ex_wn_synset(DPos, D, DWs, _, _, _), _, fail), member(N, DWs),
+        aq_begins_as(N, W)
     ;   Pos == noun, aq_up2(Off, H), catch(expand:ex_wn_synset(noun, H, HWs, _, _, _), _, fail), member(N, HWs)
     ).
+
+%% Two words that begin with the same three letters (two, for a word of
+%% three: `fly', flight).
+aq_begins_as(N, W) :-
+    atom_length(W, L), K is min(3, max(2, L - 1)),
+    sub_atom(W, 0, K, _, P), sub_atom(N, 0, K, _, P).
 
 aq_pos_name(n, noun).
 aq_pos_name(v, verb).
@@ -1208,10 +1509,14 @@ aq_near(W, Nb) :-
 %% Sent is s(Text, Claim), the noun's sentence and its claim, or none.
 aq_left_sense(Defs, All, Q, Ctx, Sent, How, G) :-
     (   Sent = s(T, C) -> aq_words(T, SWs) ; C = none, SWs = [] ),
-    (   aq_fitting_def(Defs, Q, Ctx, G) -> How = fitting
+    (   aq_joined_def(All, C, M, G) -> How = joined(M)
+    ;   aq_mod_part_def(All, C, X, G) -> How = part(X)
+    ;   aq_fitting_def(Defs, Q, Ctx, G) -> How = fitting
     ;   aq_part_def(All, C, X, G) -> How = part(X)
     ;   aq_later(All, Defs, Later), aq_fitting_def(Later, '', SWs, G) -> How = fitting
     ;   aq_living_def(All, C, G) -> How = living
+    ;   aq_made_def(All, C, G) -> How = made
+    ;   aq_said_def(All, C, G) -> How = said
     ;   Defs = [definition(W0, I0, G0)|_], aq_tagged(W0, I0) -> How = ranked, aq_gloss(G0, G)
     ;   aq_deep_def(All, '', SWs, G) -> How = deep
     ;   aq_related_def(Defs, Q, Ctx, G) -> How = related
@@ -1235,6 +1540,9 @@ aq_left_kind(K, K).
 aq_part_def(Defs, C, X, G) :-
     Defs = [definition(N, _, _)|_],
     aq_whole_of(C, N, X), atom(X), \+ aq_person(X),
+    aq_part_scored(Defs, N, X, Best, G), Best >= 6.
+
+aq_part_scored(Defs, N, X, Best, G) :-
     aq_senses(X, XSs),
     findall(XO, ( member(sense(I, XO, _, _, _, _), XSs), I =< 2 ), XOs), XOs \== [],
     aq_senses(N, NSs),
@@ -1242,7 +1550,85 @@ aq_part_def(Defs, C, X, G) :-
                        memberchk(sense(I, _, _, _, _, Ptrs), NSs),
                        aq_part_score(Ptrs, XOs, Sc), aq_gloss(G1, G0) ), Scored),
     Scored \== [],
-    aq_top(Scored, Best-_-G), Best >= 6.
+    aq_top(Scored, Best-_-G).
+
+%% THE NOUN BEFORE THE NOUN (since 1.234.0). The noun's own sentence may
+%% say the noun with a noun before it (`A piano key sticks.', np(key, _,
+%% _, [n(piano)])): the strongest word a sense is chosen by.
+%%   joined(M)  WordNet has the two as one entry, `M_N' or `M's_N': the
+%%              sense of N the entry is a word of (`golf_club', the
+%%              equipment), else the sense it is a kind of (`baseball_bat',
+%%              a kind of the club that hits a ball; `sheep_pen',
+%%              `fish_scale');
+%%   part(M)    the sense that is a part of M, or of a part of M (the
+%%              piano's key, a lever of its keyboard; a car's trunk): the
+%%              part rule's two closest steps only.
+aq_joined_def(Defs, C, M, G) :-
+    Defs = [definition(N, _, _)|_],
+    aq_own_np(C, N, Mods), aq_mod_noun(Mods, M),
+    aq_senses(N, Ss),
+    findall(R-I, ( aq_joined_entry(M, N, Entry, Off, _), memberchk(sense(I, Off, Ls, _, _, _), Ss),
+                   ( memberchk(Entry, Ls) -> R = 0 ; R = 1 ) ), RIs0),
+    msort(RIs0, [_-I1|_]),
+    memberchk(definition(_, I1, G1), Defs), aq_gloss(G1, G), !.
+
+aq_mod_part_def(Defs, C, X, G) :-
+    Defs = [definition(N, _, _)|_],
+    aq_own_np(C, N, Mods), aq_mod_noun(Mods, X), \+ aq_person(X),
+    aq_part_scored(Defs, N, X, Best, G), Best >= 90, !.
+
+%% A noun among a noun phrase's modifiers: n(M), or a bare word WordNet
+%% has as a noun (the reader takes `piano' in `a piano key' as it takes an
+%% adjective).
+aq_mod_noun(Mods, M) :-
+    member(X, Mods), ( X = n(M) -> true ; M = X ), atom(M), aq_senses(M, [_|_]).
+
+%% The noun's own noun phrase in its sentence: its modifiers.
+aq_own_np(C, N, Mods) :- compound(C), aq_sub(np(N, _, _, Mods), C), is_list(Mods), Mods \== [], !.
+
+%% AN ADJECTIVE OF THE NOUN (since 1.234.0): the one sense of N whose
+%% definition has the most words of the definitions of the adjective
+%% before N in its sentence (the adjective's first two senses): `A loud
+%% bark startles the cat.', loud being `characterized by or producing
+%% sound of great volume', chooses `the sound made by a dog'. No sense
+%% where two share the most.
+aq_said_def(Defs, C, G) :-
+    Defs = [definition(N, _, _)|_],
+    aq_own_np(C, N, Mods), member(A, Mods), atom(A), aq_senses(A, []),
+    findall(W, ( catch(expand:ex_wn_offsets(adj, A, Offs), _, fail), nth1(I, Offs, Off), I =< 2,
+                 catch(expand:ex_wn_synset(adj, Off, _, _, _, AG), _, fail),
+                 aq_gloss_words(AG, Ws0), member(W, Ws0), \+ aq_like(W, N), \+ aq_general(W) ), AWs0),
+    sort(AWs0, AWs), AWs \== [],
+    findall(S-K-G0, ( nth1(K, Defs, definition(_, _, G1)), aq_gloss(G1, G0), aq_gloss_words(G0, GWs),
+                      aggregate_all(count, ( member(W, AWs), once(( member(GW, GWs), aq_same(W, GW) )) ), S) ), Scored),
+    aq_top(Scored, Best-_-G), Best >= 1,
+    findall(x, member(Best-_-_, Scored), [_]), !.
+
+%% A MATERIAL (since 1.234.0): a noun before N whose first sense is a
+%% substance (WordNet's file noun.substance: glass, metal, paper), or an
+%% adjective whose first sense is `made of' or `consisting of' one
+%% (wooden), chooses N's first sense by rank that is a made thing
+%% (noun.artifact): `A wooden chest holds old letters.', the box; `A glass
+%% pitcher holds lemonade.', the vessel.
+aq_made_def(Defs, C, G) :-
+    Defs = [definition(N, _, _)|_],
+    aq_own_np(C, N, Mods), member(M0, Mods), once(aq_material(M0)),
+    aq_senses(N, Ss),
+    member(definition(_, I, G1), Defs), integer(I),
+    memberchk(sense(I, _, _, 6, _, _), Ss), !,
+    aq_gloss(G1, G).
+
+aq_material(n(M)) :- !, atom(M), aq_senses(M, [sense(_, _, _, 27, _, _)|_]).
+aq_material(M) :- atom(M), aq_senses(M, [sense(_, _, _, 27, _, _)|_]).
+aq_material(A) :-
+    atom(A),
+    catch(expand:ex_wn_offsets(adj, A, [Off|_]), _, fail),
+    catch(expand:ex_wn_synset(adj, Off, _, _, _, G), _, fail),
+    aq_def_tokens(G, Toks),
+    (   Toks = [made|_] -> true
+    ;   append(_, [made, P|_], Toks), memberchk(P, [of, from]) -> true
+    ;   append(_, [consisting, of|_], Toks)
+    ), !.
 
 aq_whole_of(C, N, X) :-
     compound(C),
@@ -1330,7 +1716,7 @@ aq_wide(W) :- aq_senses(W, Ss), length(Ss, K), K > 4.
 %% (`operative' in a gloss of `operation').
 aq_best_def(Defs, Ws, Score, G) :-
     findall(S-I-G0, ( nth1(I, Defs, definition(W, _, G1)), aq_gloss(G1, G0),
-                      aq_words(G0, GWs), exclude(aq_like(W), GWs, GWs1),
+                      aq_gloss_words(G1, GWs), exclude(aq_like(W), GWs, GWs1),
                       aq_shared(GWs1, Ws, S) ), Scored),
     aq_top(Scored, Score-_-G).
 
@@ -1344,7 +1730,7 @@ aq_top([S-I-G|Xs], S0-I0-G0, B) :-
 %% a word of its first six letters only (`performance', `performs').
 aq_shared(GWs, Ws, S) :-
     sort(GWs, U),
-    findall(P, ( member(W, U), ( memberchk(W, Ws) -> P = 2 ; member(W1, Ws), aq_like(W, W1) -> P = 1 ) ), Ps),
+    findall(P, ( member(W, U), ( member(W1, Ws), aq_same(W, W1) -> P = 2 ; member(W1, Ws), aq_like(W, W1) -> P = 1 ) ), Ps),
     sum_list(Ps, S).
 
 %% The same word, or two that share their first six letters, or (since
@@ -1539,7 +1925,7 @@ aq_words(Text, Ws) :-
     (   atom(Text) -> T = Text ; format(atom(T), '~w', [Text]) ),
     downcase_atom(T, D), atom_codes(D, Cs),
     aq_split(Cs, Parts),
-    findall(W, ( member(P, Parts), atom_codes(W0, P), atom_length(W0, N), N >= 4,
+    findall(W, ( member(P, Parts), atom_codes(W0, P), atom_length(W0, N), N >= 3,
                  \+ aq_stop(W0), aq_stem(W0, W), \+ aq_stop(W) ), Ws).
 
 aq_split([], []).
@@ -1561,7 +1947,10 @@ aq_stop(W) :- memberchk(W, [that, this, these, those, with, from, used, uses, wh
                             there, their, they, them, then, than, into, onto, such, some, other, more,
                             most, have, been, being, does, done, very, also, only, each, every, answer,
                             question, word, sentence, through, about, above, below, under, over, after,
-                            before, between, without, within, along, across, around, upon, thing]).
+                            before, between, without, within, along, across, around, upon, thing,
+                            the, and, for, are, but, not, you, all, any, can, had, her, was, one, our,
+                            out, has, him, his, how, its, may, now, two, who, did, get, got, yes, yet,
+                            too, per, via, nor, off, own, few, etc, she, why, use, way, let, lot, non]).
 
 %% The answer so far as content words: the question's and the items'.
 aq_context(Q, Items, Ws) :- aq_words(Q, W0), aq_context_more(W0, Items, Ws).
@@ -1769,6 +2158,13 @@ aq_source_text([model|_], object(O), T) :- !,
     format(atom(T), 'the model, as WordNet''s definition of `~w'' says', [O1]).
 aq_source_text([model|_], example(V), T) :- !,
     format(atom(T), 'the model, as an example of WordNet''s verb `~w'' says', [V]).
+aq_source_text([model|_], chain(P), T) :- !,
+    atomic_list_concat(P, ', ', PT),
+    format(atom(T), 'the model, as WordNet''s parts say, through ~w', [PT]).
+aq_source_text([wordnet], joined(M), T) :- !,
+    format(atom(T), 'WordNet, the sense of its entry with `~w''', [M]).
+aq_source_text([wordnet], said, 'WordNet, the sense whose definition has a word of its adjective''s definition') :- !.
+aq_source_text([wordnet], made, 'WordNet, its first sense of a made thing: the sentence names its material') :- !.
 aq_source_text([wordnet], part(X), T) :- !,
     aq_a(X, AX), format(atom(T), 'WordNet, the sense that is a part of ~w', [AX]).
 aq_source_text([wordnet], living, 'WordNet, the sense of a living thing, as the verb says what a living thing does') :- !.
@@ -1812,13 +2208,10 @@ aq_a(W, AW) :-
     atomic_list_concat(Ps, '_', W), atomic_list_concat(Ps, ' ', W1),
     (   sub_atom(W1, 0, 1, _, C), memberchk(C, [a, e, i, o, u]) -> atom_concat('an ', W1, AW) ; atom_concat('a ', W1, AW) ).
 
-%% A word of the deep step matches a word of the glosses like it, or (its
-%% near words) one that is not a kind above the glossed word itself (since
-%% 1.233.0): `A spider spins wool.' was held through `silk', `a fabric made
-%% from the fine threads ...', wool being a fabric too; the two are sister
-%% kinds, and the gloss says silk.
-aq_deep_match(W, Ds, _) :- member(G, Ds), aq_like(W, G), !.
-aq_deep_match(W, Ds, Gen) :- aq_near(W, Nb), \+ memberchk(Nb, Gen), member(G, Ds), aq_like(Nb, G), !.
+%% The words of the kinds above a gloss word: the deep step takes no kind
+%% above the gloss word itself for a sentence's noun (since 1.233.0: `A
+%% spider spins wool.' was held through `silk', `a fabric made from the fine
+%% threads ...', wool being a fabric too; the two are sister kinds).
 
 %% The words of the kinds above a word's first two noun senses.
 aq_genus(W, Gen) :-

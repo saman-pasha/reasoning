@@ -557,6 +557,152 @@ tokens; `The molten rock becomes lava at the surface.` keeps its words.
    on: `made of`, `used by` and a subject further on are not read.
 5. The sample is small and one hand wrote it: 103 sentences and 20 nouns.
 
+**1.234.0: THE 1.233.0 NOT-DONE LIST** (the owner, 2026-12-09: "Next").
+Item 5 first, because it changed the others: **a second hand wrote a
+sample.** tools/answer/sample.pl asks a language model three times (50
+true sentences, 50 false, 24 nouns of more than one meaning with a
+sentence each; the replies are in cache/), and tools/answer/support2.txt
+holds its lines, the labels read and the gloss words filled in. **At
+1.233.0 four of its fifty false sentences were held WHOLE** (`A dog reads
+a book.`, `A horse builds a nest.`, `A butterfly builds a house.`, `A
+river wears a coat.`), where the first hand's 53 had none, and 13 of its
+24 nouns were right. The causes, each mended:
+
+* a word of three letters was no content word (`dog`, `egg`, `air`), so
+  a sentence was held by the words left;
+* a word went through every part of speech (`nest`, to cuddle, derives
+  `necking`, so the `neck` of a horse's definition; `read`, a
+  publication): a word is matched AS ITS PART OF SPEECH in the sentence
+  (`aq_roles/2`, `aq_word_pos/4`, `aq_neighbours/3`), and a derived word
+  counts only where it begins as the word does;
+* the deep step let two words rest on one word of a definition and took
+  a word for another by its first six letters (`publication`, `public`):
+  it asks one definition word for each word left, the same word or one of
+  its base (`aq_same/2`), and one at least there itself
+  (`aq_deep_assign/6`).
+
+**Item 1, more of what WordNet says of two things** (after the gloss
+step, in this order):
+
+* ONE WORD after a verb of having, making, giving or showing that the
+  definition of the subject's first sense names, by its word or a synonym
+  (`aq_one_support/2`): `A river carries water.` (`a large natural stream
+  of water`), `A camera takes a picture.` (`equipment for taking
+  photographs`); not a word the definition denies, compares with, or
+  names after `by` or `from` (`larger than a creek`, `domesticated by
+  man`, `lacking the power of locomotion`).
+* A PART OF A PART, three steps at most (`aq_chain_support/3`, the kind
+  `chain(Path)`): `A flower has petals.`, a petal being a part of a
+  corolla, of a perianth, of a flower.
+* An EXAMPLE of the verb may use another word of the sense's synset, and
+  a content word may be a word of the sense's definition
+  (`aq_example_support/3`): `A fish swims in water.` (to swim is to
+  `travel through water`; `a big fish was swimming in the tank`), `A boat
+  floats on water.` (`the boat drifted on the lake`).
+* A TOOL'S VERB holds a core (`aq_tool_verb/2`): to shovel is to `dig
+  with or as if with a shovel`, so `A shovel digs.`.
+
+**Item 4, the object's definition read for more** (`aq_object_names/5`):
+WordNet's ENTRY of the two nouns is read with O's glosses (`horse_cart`:
+`heavy cart; drawn by a horse`), the verb before `by` may be a synonym
+(to pull is to draw), the HOLDER is read after `in` or `on`, twelve words
+on, for a verb of holding (`A car carries passengers.`: `a traveler
+riding in a vehicle (a boat or bus or car ...)`), the subject's OWN WORD
+is read anywhere where the verb is a word of the subject's definition (`A
+hammer hits a nail.`: a nail is `hammered`, a hammer strikes), and an
+entry `N's_O` whose gloss names N holds a verb of making (`A bird builds
+a nest.`).
+
+**Item 2, the core.** A core that leaves out the object or an adjunct is
+NO SUPPORT where the definition says the verb with another thing in that
+place (`aq_says_other/2`): a spider's `they spin silk` against `A spider
+spins wool.`, a whale's `breathing through a blowhole` against `through
+gills`; both are the model's alone now. A core ranks with the model's own
+sentence in a noun's round.
+
+**Item 3, `bow`**: a definition word that IS a context word, or of its
+base, counts two, and one that is only like it one (`aq_shared/3`); the
+definition is scored before its examples. The first sample's 20 nouns are
+all right.
+
+**A left noun's sense, by its own modifiers first** (the second sample's
+nouns): `joined(M)`, WordNet's entry of the noun before it and the noun
+(`baseball_bat`, `golf_club`, `sheep_pen`); `part(M)`, a part of the noun
+before it or of a part of it (`a piano key`, `a car trunk`); `made`, the
+first made thing where the modifier is a substance or an adjective `made
+of` one (`a wooden chest`, `a glass pitcher`); `said`, the one sense
+whose definition has a word of its adjective's definition (`a loud
+bark`: the sound).
+
+**The measure** (tools/answer/support.pl; three samples):
+
+| | 1.233.0 | 1.234.0 |
+|---|---|---|
+| sample 1 (the first hand's): 50 true held whole | 25 | 35 |
+| sample 1: 50 true held by the core alone | 8 | 4 |
+| sample 1: 53 false held | 0 whole, 3 core | 0 whole, 1 core |
+| sample 1: 20 nouns right | 19 | 20 |
+| sample 2 (a model's, read while the rules were made): 50 true held whole | 22 | 30 |
+| sample 2: 50 true held by the core alone | 7 | 6 |
+| sample 2: 50 false held | **4 whole** | 0 |
+| sample 2: 24 nouns right | 13 | 21 |
+| **sample 3 (a model's, HELD OUT)**: 50 true held whole | 15 | **16** |
+| sample 3: 50 true held by the core alone | 2 | 2 |
+| sample 3: 50 false held | 0 | **0** |
+| sample 3: 24 nouns right | 15 (3 none) | **18** (1 none) |
+
+**THE NUMBER TO BELIEVE IS SAMPLE 3'S**: tools/answer/support3.txt was
+written by the model (new subjects and nouns), labelled, and measured
+ONCE after the rules were made, and no rule was changed after it. On
+unseen sentences the new rules held ONE true sentence more (16 of 50, a
+third, where the two samples the rules had seen show 35 and 30); no false
+sentence was held in any sample; and three nouns more took their right
+sense. The gain on samples 1 and 2 is in large part a fit to their
+sentences.
+
+The stub tests: test/answer.pl, 34 sections (3 new), 130 checks (five
+checks of earlier versions changed: a whale's `mammal of the sea` is
+held by the deep step, so the kind check asks `of the north`; `through
+gills` has no core; the bird's wing is a definition that fits, and the
+call it saved asks `lift`; a hen's eggs are its own definition's, and a
+robin's the object's); lesson 13 with three parts more (25 to 27).
+
+**The live run, 1.234.0**, the same four questions: 8 calls, 6 from the
+cache and 2 new (about 3 400 tokens in and 1 300 out): the wing's
+definition fits with no call now, so the call asks `What is lift?` (`Lift
+is an upward force.`, checked by WordNet). `An operation is calculation
+by mathematical methods.` is WordNet's sense of its entry
+`arithmetic_operation`. One true sentence lost its support to the
+stricter match: `A calculator performs arithmetic operations on numbers.`
+is the model's alone (`operation` is no word of the calculator's
+definition). The samples took 3 calls each and one failed try of 3 at a
+token limit too low (replies with no text).
+
+**Not done** (1.234.0):
+
+1. 32 of sample 3's 50 true sentences are still the model's alone. The
+   kinds seen there: a number or an adjective with the part (`A beetle
+   has six legs.`, `A shark has sharp teeth.`), a part WordNet gives to a
+   kind the subject is no kind of (`A daisy has petals.`, `A camel has a
+   hump.`), loads (`A truck carries goods.`, `A wagon carries hay.`),
+   what a part of the body does (`A knee bends the leg.`), and a property
+   (`A rock is hard.`).
+2. The reader misreads some plain sentences, and the check never sees
+   them right: `The sun gives light.` (the noun phrase `the sun gives`
+   and the verb `light`), `A heart pumps blood.` (a noun phrase alone),
+   and two of sample 3 are not read (`A wrench turns a bolt.`, `A clamp
+   holds wood.`).
+3. A left noun's sense: `a water pipe` takes the hookah (WordNet's entry
+   `water_pipe`); `a radio wave` and a traffic `jam` have no sense under
+   the noun; `fan`, `battery` and `season` take the sense first by rank,
+   no word of the sentence choosing (`A fan cheers at the game.`); `a
+   light` that `guides a ship` takes the Quakers' light by `guide`.
+4. The deep step still holds a sentence by a word of another member of
+   the subject's kind (`A whale is a mammal of the sea.` by a dolphin's
+   `warm seas`): true there, and loose.
+5. Each new sample is seen once: sample 3 is now read, and the next
+   version needs a fourth for its number (sample.pl -- the three files).
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

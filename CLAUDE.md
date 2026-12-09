@@ -155,6 +155,43 @@ loop's inputs to `aq_left_sense/7` and the measure's the same (the
 measure saw every sense where the loop saw three, and showed a gain the
 loop did not have).
 
+Since 1.234.0 (the 1.233.0 not-done list): **a sample a rule has seen
+proves little.** tools/answer/sample.pl has a language model write
+samples (`-- FILES` tells it not to use those files' subjects and nouns;
+the token limit is a part of the cache's key, 4000 for support2.txt and
+9000 for support3.txt). The model's first sample found four false
+sentences 1.233.0 held whole; the rules made on samples 1 and 2 raised
+their true sentences held from 25 and 22 to 35 and 30, and the held-out
+sample 3 from 15 to 16. **Make a NEW sample before a version's changes
+are measured, measure it once, and write that number down as the one to
+believe.** What the checks stand on now: **a content word has three
+letters or more** (`aq_words/2`; the short common words are in
+`aq_stop/1`); **a word is matched as its part of speech in the sentence**
+(`aq_roles/2` gives `roles(Verb, Nouns)`, `aq_word_pos/4`,
+`aq_word_matches/3`, `aq_neighbours/3` cached by `Word-Pos`; a derived
+lemma counts only where `aq_begins_as/2`); **`aq_same/2` is the strict
+likeness** (the word or its base) and `aq_like/2` the loose one (six
+letters): a new rule that lets a word stand for a sentence uses
+`aq_same/2`. **The deep step is `aq_deep_assign/6`**: a different
+definition word for each word left, one at least there itself. **The
+order in `aq_check/4`** is gloss, one word (`aq_one_support/2`), chain
+(`aq_chain_support/3`), object (`aq_object_support/3` over
+`aq_object_gloss/4` and `aq_object_names/5`), example, kind, core; a new
+verdict kind wants a clause in `aq_kept_item/3`, `aq_kind_rank/2`,
+`aq_source_text/3` and tools/answer/support.pl's `sp_name/2`, `sp_held/1`
+and report list. **`aq_svo/5`** is the shape the three rules of `N V O`
+share (positive, no adjunct, no other content word). **A gloss is read
+before its examples** (`aq_def_tokens/2`), and where a place in it is
+asked, in its parts between commas, semicolons, colons and brackets
+(`aq_def_parts/2`): with no cut `a cleaning implement for sweeping;
+bundle of straws` read `sweeping bundle`, and a word in -ing before a
+noun is no verb with an object (`cutting instrument`). **The reader hands
+a noun before a noun as `n(M)` or as a bare word** (`a piano key`:
+`[piano]`): `aq_mod_noun/2` takes both, and `aq_said_def/3` takes only a
+modifier WordNet has as no noun. **`aq_left_sense/7`'s order** is joined,
+part by the modifier, fitting, part, later fitting, living, made, said,
+ranked, deep, related.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes
