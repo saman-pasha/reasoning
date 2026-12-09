@@ -1,0 +1,141 @@
+# tools/answer/support4.txt -- a fourth sample for tools/answer/support.pl,
+# HELD OUT (since 1.235.0): the model's lines of
+#     REASON_LIVE_MAX_TOKENS=9000 ... tools/answer/sample.pl -- \
+#         tools/answer/support.txt tools/answer/support2.txt \
+#         tools/answer/support3.txt
+# (new subjects and new nouns), written and labelled AFTER 1.235.0's
+# rules were made and measured ONCE, at 1.234.0 and at 1.235.0, with no
+# rule changed after it. Sample 3 was read while 1.235.0's rules were
+# made, so this is 1.235.0's number to believe. The lines are as the
+# model wrote them; a person read the labels and filled in the gloss
+# words before the measure ran (`/' between words that will each do: an
+# envelope's address is the written directions or the place, a check that
+# covers a meal the bill or the order to a bank, a cork that floats the
+# bark, the plug or the float). ONE LABEL WAS CORRECTED AFTER THE MEASURE:
+# comb's word was `disentangles', which stands after the semicolon the
+# loop cuts a definition at, so the right sense was counted wrong (15 of
+# 24 nouns in both versions; 16 with the label as it is now).
++ A chef cooks food.
++ A butcher cuts meat.
++ A tailor makes clothes.
++ A barber cuts hair.
++ A painter paints walls.
++ A writer writes books.
++ An actor learns lines.
++ A guard watches a gate.
++ A crab has claws.
++ A seal has flippers.
++ A pony has hooves.
++ A mule carries loads.
++ A swan has a long neck.
++ A squid has arms.
++ A lobster has claws.
++ A maple has leaves.
++ A palm has fronds.
++ A clover has leaves.
++ An orchid has petals.
++ A bush has branches.
++ A mallet hits wood.
++ A trowel digs soil.
++ A sickle cuts grass.
++ A spade digs holes.
++ A pick breaks rock.
++ A sewing machine makes clothes.
++ A washing machine washes clothes.
++ A dryer dries clothes.
++ A mixer mixes batter.
++ A freezer keeps food cold.
++ A helicopter has rotors.
++ A ferry carries people.
++ A canoe floats on water.
++ A raft floats on water.
++ A rocket flies in space.
++ A thumb has a nail.
++ A wrist bends easily.
++ An ankle supports the leg.
++ A rib protects the heart.
++ A spine supports the body.
++ A jaw holds teeth.
++ A hill rises above land.
++ A valley lies between hills.
++ A desert has sand.
++ A forest has trees.
++ A field grows crops.
++ A beach has sand.
++ A cliff has a steep face.
++ A cave has dark walls.
++ An island sits in water.
+- A crab sings songs.
+- A crow writes letters.
+- An eagle bakes bread.
+- An eel flies kites.
+- A falcon reads maps.
+- A ferret builds houses.
+- A goldfish climbs walls.
+- A gorilla sews shirts.
+- A hamster paints walls.
+- A hare drives trucks.
+- A hawk brews tea.
+- A hedgehog teaches math.
+- A hippo threads needles.
+- A jellyfish plays piano.
+- A kitten sells hats.
+- A lobster writes poems.
+- A monkey sails ships.
+- A moose plays chess.
+- A mosquito builds bridges.
+- An octopus drives buses.
+- An ostrich swims oceans.
+- An otter grows corn.
+- A panda rides horses.
+- A parrot bakes cakes.
+- A peacock mends socks.
+- A pelican plays drums.
+- A pony reads books.
+- A puppy brews coffee.
+- A raccoon writes songs.
+- A rat paints portraits.
+- A raven fixes clocks.
+- A robin builds walls.
+- A rooster lays eggs.
+- A salmon climbs trees.
+- A seal mows lawns.
+- A skunk bakes pies.
+- A sloth runs races.
+- A sparrow builds dams.
+- A squid plays guitar.
+- A stork drives taxis.
+- A swan plays tennis.
+- A termite knits sweaters.
+- A toad writes novels.
+- A trout sings opera.
+- A turkey rides bicycles.
+- A vulture tends gardens.
+- A wasp sews dresses.
+- A weasel plays flute.
+- A worm drives cars.
+- A yak paints fences.
+~ address | The address on the envelope looks correct. | written directions/place where
+~ angle | The angle measures ninety degrees. | intersect
+~ arm | The arm carries a heavy bag. | human limb
+~ beam | The beam supports the roof. | used in construction
+~ bit | The bit drills through wood. | cutting part of a drill
+~ brush | The brush covers the hillside. | dense growth of bushes
+~ bulb | The bulb stores food underground. | underground stem
+~ cabin | The cabin holds six passengers. | compartment/ship or boat
+~ card | The card opens with a friendly message. | send messages
+~ case | The case holds a broken violin. | portable container
+~ change | The change jingles in a pocket. | coins
+~ check | The check covers the meal. | restaurant/pay money
+~ coat | The coat protects the wall from rain. | thin layer
+~ comb | The comb untangles wet hair. | narrow pointed teeth
+~ cork | The cork floats in the water. | cork oak/plug/float
+~ crop | The crop feeds a hungry goat. | cultivated plant/yield
+~ current | The current carries a small boat. | steady flow
+~ deck | The deck holds a row of chairs. | platforms/porch
+~ die | The die shapes a metal sheet. | shaping metal
+~ dish | The dish receives a weak signal. | antenna
+~ dock | The dock extends into the water. | platform built out/landing in a harbor
+~ drill | The drill bores a hole in wood. | making holes
+~ ear | The ear holds rows of kernels. | fruiting spike
+~ egg | The egg fries in a hot pan. | used as food

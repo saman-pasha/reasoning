@@ -39,7 +39,10 @@
 %% (19), and a subject with an adjective said whole (24). Since 1.234.0:
 %% the faults a second hand's sample found, mended (25), more of what
 %% WordNet says of two things (26), and the noun before a noun, its
-%% adjective and its material as what chooses its sense (27).
+%% adjective and its material as what chooses its sense (27). Since
+%% 1.235.0: a plain sentence the reader misses read as its clause (28),
+%% and a core with its object's modifiers off, `N is ADJ', and a person's
+%% or a kind's sense for a noun left (29).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -83,6 +86,8 @@ main :-
     a_second_hand,
     more_of_two_things,
     the_noun_before_the_noun,
+    a_plain_sentence,
+    modifiers_off,
     another_subject,
     format("~ndone~n", []).
 
@@ -568,6 +573,51 @@ the_noun_before_the_noun :-
         findall(T-K, ( member(item(T, [wordnet], K), I2), sub_atom(T, 0, _, _, 'A chest') ), TKs2),
         must('the chest', TKs2, ['A chest is box with a lid.'-made]),
         answer_set(terms, 3)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 28. A PLAIN SENTENCE THE READER MISSES. The reader takes `The sun gives
+%% light.' as the noun phrase `the sun gives' with the verb `light'. A
+%% sentence of the plain shape (a subject, a verb in -s, an object or
+%% none, an adposition phrase or none) is read as that clause where the
+%% writer writes it back as the very words, and the check then holds it:
+%% the sun is `the source of light and heat'.
+a_plain_sentence :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is the sun?', 'The sun gives light.'),
+        answer_question(english, 'What is the sun?', _, answer(_, I, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('the sun gives light', TKs, ['The sun gives light.'-supported]),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 29. THE MODIFIERS OFF. A core is also the clause with its object's
+%% adjectives and its number off: `A lizard has four legs.' is held as `A
+%% lizard has legs.' (its definition says `two pairs of legs'), and the
+%% number is the model's. `A rock is hard.' is its definition's word (`a
+%% lump or mass of hard consolidated mineral matter'). And a noun left
+%% takes a person's sense under a verb of speech or feeling (`A fan cheers
+%% at the game.').
+modifiers_off :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a lizard?', 'A lizard has four legs.'),
+        answer_question(english, 'What is a lizard?', _, answer(_, I1, _, _)),
+        findall(K, member(item(_, [model|_], K), I1), Ks1),
+        must('four legs', Ks1, [core('A lizard has legs.')]),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a rock?', 'A rock is hard.'),
+        answer_question(english, 'What is a rock?', _, answer(_, I2, _, _)),
+        findall(K, member(item(_, [model|_], K), I2), Ks2),
+        must('hard', Ks2, [supported]),
+        fresh, answer_set(depth, 2), answer_set(terms, 1), answer_set(join, off),
+        stub('What is a game?', 'A fan cheers at the game.'),
+        answer_question(english, 'What is a game?', _, answer(_, I3, _, _)),
+        findall(K, ( member(item(T, [wordnet], K), I3), sub_atom(T, 0, _, _, 'A fan') ), Ks3),
+        must('the fan', Ks3, [person]),
+        answer_set(terms, 3), answer_set(join, on)
     ;   show('WordNet', not_there)
     ).
 

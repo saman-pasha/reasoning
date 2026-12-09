@@ -18,7 +18,8 @@
 %% `-- tools/answer/support.txt tools/answer/support2.txt' with
 %% REASON_LIVE_MAX_TOKENS=9000 (the limit is a part of the request, and
 %% so of the cache's key; at 4000 that run's replies had no text, and the
-%% second sample's run was at 4000).
+%% second sample's run was at 4000). tools/answer/support4.txt is the run
+%% after the three files, at 9000 too.
 
 :- use_module(library(reasoning/live)).
 

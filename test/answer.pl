@@ -24,7 +24,7 @@ main :-
                       repeats, order, memory, failure, verbs, reversed, terms, pronouns, topic, store,
                       subject_topic, refers, deeper, join, run_first, core, noun_round, refers_kind,
                       object_example, object_core, left_senses, best_two, pronoun_mods,
-                      second_hand, more_support, noun_before]),
+                      second_hand, more_support, noun_before, plain_reading, third_sample]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
@@ -230,7 +230,7 @@ repeats :-
     aw_fresh,
     aw_stub('What is a vent?', 'A vent lets hot gas escape. A vent lets gas escape. A vent lets cold gas escape.'),
     answer_question(english, 'What is a vent?', _, answer(_, I2, D2, _)),
-    findall(T, member(item(T, [model], model), I2), Ts2),
+    findall(T, member(item(T, [model|_], _), I2), Ts2),
     check('an adjective more is something more', Ts2, ['A vent lets hot gas escape.', 'A vent lets cold gas escape.']),
     check('an adjective less is nothing more', D2, [dropped('A vent lets gas escape.', repeats('A vent lets hot gas escape.'))]).
 
@@ -661,7 +661,7 @@ pronoun_mods :-
 %% A sentence's verdict as the loop checks it (answer:aq_check/4): the
 %% functor of the verdict, not_known for the model's alone.
 verdict(S, V) :-
-    (   catch(typology_read(english, S, C), _, fail),
+    (   catch(answer:aq_read(english, S, C), _, fail),
         catch(answer:aq_check(store_fact, C, S, V0), _, fail)
     ->  V = V0
     ;   V = none
@@ -696,7 +696,7 @@ second_hand :-
         answer:aq_roles(clause(lay, present, pos, np(hen, sg, indef, []), np(egg, pl, indef, [])), Roles),
         check('the parts of speech of a sentence''s words', Roles, roles(lay, [egg, hen])),
         verdict('A whale is a mammal of the sea.', V5),
-        check('the deep step still holds a true sentence (a dolphin''s `warm seas'')', V5, supported)
+        check('since 1.235.0 no dolphin''s `warm seas'' holds the sea: a definition''s list of members after its colon is not read', V5, kind([wordnet]))
     ;   skip('WordNet''s files are not there')
     ).
 
@@ -753,5 +753,53 @@ noun_before :-
         answer_say(R7, S7), atomic_list_concat(Ls7, '\n', S7),
         ( member(L7, Ls7), sub_atom(L7, 0, _, _, '  - A bat') -> true ; L7 = none ),
         check('said', L7, '  - A bat is a club used for hitting a ball in various games. (WordNet, the sense of its entry with `baseball'')')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% ---- 1.235.0 ---------------------------------------------------------------
+
+%% Item 2: a plain sentence the reader misses.
+plain_reading :-
+    section('a plain sentence the reader misses'),
+    (   wordnet_here
+    ->  ( answer:aq_plain_read(english, 'The sun gives light.', C1) -> true ; C1 = none ),
+        check('the sun gives light: a clause, not `the sun gives'' that lights', C1,
+              clause(give, present, pos, np(sun, sg, def, []), np(light, sg, mass, []))),
+        ( answer:aq_read(english, 'A heart pumps blood.', C2) -> true ; C2 = none ),
+        check('a heart pumps blood: the reader read a noun phrase', C2,
+              clause(pump, present, pos, np(heart, sg, indef, []), np(blood, sg, mass, []))),
+        ( answer:aq_read(english, 'A piano key sticks near the middle.', C3), typology_read(english, 'A piano key sticks near the middle.', C3) -> P3 = same ; P3 = other ),
+        check('the reader''s reading stands where its subject is the plain one''s', P3, same),
+        ( answer:aq_plain_read(english, 'A vent lets hot gas escape.', _) -> P4 = read ; P4 = none ),
+        check('no plain reading of words after the object', P4, none),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is the sun?', 'The sun gives light. The sun warms the air.'),
+        answer_question(english, 'What is the sun?', _, answer(_, I5, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I5), TKs5),
+        check('in the loop: the sun is `the source of light and heat''', TKs5,
+              ['The sun gives light.'-supported, 'The sun warms the air.'-model])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Items 1, 3 and 4 over the third sample.
+third_sample :-
+    section('the third sample''s sentences and nouns'),
+    (   wordnet_here
+    ->  maplist(verdict, ['A lizard has four legs.', 'A shark has sharp teeth.', 'A wrench turns a bolt.'], Vs1),
+        check('a core is the clause with its object''s modifiers off (a number stands where the article does)', Vs1,
+              [core('A lizard has legs.'), core('A shark has teeth.'), core('A wrench turns.')]),
+        maplist(verdict, ['A pine has needles.', 'An ox pulls a cart.', 'A daisy has petals.'], Vs2),
+        check('a needle is `the leaf of a conifer''; oxcart is one word; a petal is four steps from a flowering plant', Vs2,
+              [object(needle), object(cart), chain([corolla, perianth, flower, angiosperm])]),
+        maplist(verdict, ['A rock is hard.', 'A cat is thick.', 'A dog is common.', 'A donkey carries a load.'], Vs3),
+        check('an adjective of the definition''s first part, not one after `having'' or in a bracket; a donkey''s second sense is the beast of burden', Vs3,
+              [supported, not_known, not_known, supported]),
+        left(crab, 'A crab walks sideways.', H4, _),
+        left(fan, 'A fan cheers at the game.', H5, _),
+        left(battery, 'A battery is a crime.', H6, G6),
+        check('a crab that walks is the animal, its first sense; a fan that cheers is a person; a battery that is a crime is the assault',
+              [H4, H5, H6-G6], [living, person, kind_of(crime)-'an assault in which the assailant makes physical contact']),
+        ( answer:aq_exc(teeth, tooth) -> P7 = yes ; P7 = no ),
+        check('teeth is tooth (WordNet''s noun.exc)', P7, yes)
     ;   skip('WordNet''s files are not there')
     ).

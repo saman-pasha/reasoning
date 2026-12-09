@@ -703,6 +703,112 @@ token limit too low (replies with no text).
 5. Each new sample is seen once: sample 3 is now read, and the next
    version needs a fourth for its number (sample.pl -- the three files).
 
+**1.235.0: THE 1.234.0 NOT-DONE LIST** (the owner, 2026-12-09: "Next").
+
+**Item 2, a plain sentence the reader misses.** The reader takes `The sun
+gives light.` as the noun phrase `the sun gives` with the verb `light`,
+`A heart pumps blood.` as a noun phrase alone, and reads no `A wrench
+turns a bolt.`. The reader is not changed. A sentence of the plain shape
+(a subject, a verb in -s that WordNet has, an object or none, one
+adposition phrase or none) is read as that clause where the writer
+writes the clause back as the very words (`aq_plain_read/3`), and the
+loop takes it where the reader read nothing, a phrase, or another
+subject (`aq_reread/3`; the measure reads the same way, `aq_read/3`).
+
+**Item 1, more true sentences held.**
+
+* A CORE is also the clause with its object's modifiers off, a number
+  where the article stands too: `A lizard has four legs.` is held as `A
+  lizard has legs.` (`two pairs of legs`), `A shark has sharp teeth.` as
+  `A shark has teeth.`. A core is held by any check that holds a whole
+  sentence (`aq_held_whole/2`), not by the definition's words alone.
+* `N has O` by the one O is a thing OF, right after `of` and an article
+  (`aq_object_names/5`): `A pine has needles.` (`the leaf of a conifer`),
+  teeth `in the jaws of vertebrates`. An irregular plural is its noun
+  (`teeth`: WordNet's noun.exc beside verb.exc).
+* WordNet's entry of the two nouns written closed (`oxcart`: `An ox pulls
+  a cart.`); a part four steps up (`A daisy has petals.`: corolla,
+  perianth, flower, flowering plant).
+* `N IS ADJ` (`aq_adj_support/2`): the adjective is a word of the first
+  part of the definition, not denied and not after `having` or `with`:
+  `A rock is hard.`; a cat `having thick soft fur` is not thick.
+* One word after a light verb over the noun's first TWO senses
+  (`aq_two_senses/2`): `A donkey carries a load.`, the emblem ranking
+  first and the `beast of burden` second.
+* A tool's verb may be any of the noun's first six verb senses, and its
+  gloss or example may hold the object (`example(N)`).
+
+**Item 3, a left noun's sense**: the first living sense though it ranks
+first (`A crab walks sideways.`: no sense was chosen before); a PERSON's
+under a verb of thought, speech or feeling (`aq_person_def/3`: `A fan
+cheers at the game.`); the kind its own sentence says (`aq_isa_def/4`:
+`A battery is a crime.`, the assault).
+
+**Item 4, the deep step** reads no gloss after its first colon: what
+follows is a list of the kind's members (`including: whales; dolphins`),
+and `A whale is a mammal of the sea.` is held by its kind alone again.
+
+**The measure** (tools/answer/support.pl; sample 4 is this version's
+held-out sample, tools/answer/support4.txt, measured once at each
+version after the rules were made):
+
+| | 1.234.0 | 1.235.0 |
+|---|---|---|
+| sample 1: 50 true held whole / by the core | 35 / 4 | 36 / 4 |
+| sample 1: 53 false held | 0 whole, 1 core | 0 whole, 1 core |
+| sample 1: 20 nouns right | 20 | 20 |
+| sample 2: 50 true held whole / by the core | 30 / 6 | 31 / 6 |
+| sample 2: 50 false held | 0 | 0 |
+| sample 2: 24 nouns right | 21 | 21 |
+| sample 3 (read while the rules were made): 50 true held whole / by the core | 16 / 2 | 21 / 6 |
+| sample 3: 50 false held | 0 | 0 |
+| sample 3: 24 nouns right | 18 | 20 |
+| **sample 4 (HELD OUT)**: 50 true held whole / by the core | 21 / 2 | **22 / 2** |
+| sample 4: true sentences not read | 3 | 2 |
+| sample 4: 50 false held | **1 whole** | **1 whole** |
+| sample 4: 24 nouns right | 16 | 16 |
+
+**ON UNSEEN SENTENCES 1.235.0 HOLDS ONE TRUE SENTENCE MORE** (`An orchid
+has petals.`, the part four steps up; `A butcher cuts meat.` is read now
+and is still the model's), as 1.234.0 did over 1.233.0, and the nouns did
+not move. **Sample 4 found a false sentence held WHOLE in both
+versions**: `A rooster lays eggs.` (an egg is `laid by female birds`, and
+a rooster is a bird; the rule does not read `female`, nor the rooster's
+`adult male chicken`). No rule was changed after the measure, so the
+fault stands and is the first item below. One label of sample 4 was
+corrected after the measure (`comb`: its word stood after the semicolon a
+definition is cut at; 15 nouns as measured, 16 with the label right, in
+both versions).
+
+The stub tests: test/answer.pl, 36 sections (2 new), 140 checks (two
+earlier checks changed: `A vent lets hot gas escape.` is held by a core
+now, and the whale's `sea` is its kind's alone again); lesson 13 with two
+parts more (28 and 29). **The live run, 1.235.0**, the same four
+questions: 8 calls, all 8 from the cache, and every source line as at
+1.234.0. The fourth sample took 3 calls.
+
+**Not done** (1.235.0):
+
+1. `A rooster lays eggs.` is held whole: the object's rule reads the kind
+   after `by` (`birds`) and not the word before it (`female`).
+2. 26 of sample 4's 50 true sentences are the model's alone, and two are
+   not read (`A pony has hooves.`, `A mixer mixes batter.`). Rules made
+   on seen samples move an unseen one by one sentence a version: the
+   definitions of WordNet say too little of what things do, and a wider
+   source (the examples of every sense, a second dictionary, or the
+   model's own sentences checked against each other) is the next step,
+   not more rules of this kind.
+3. `A clamp holds wood.`: the core is refused, the definition's `holds
+   things` read as another thing (`things` is a noun of WordNet's, and
+   only `thing` is passed by). `A rake gathers leaves.` is held by its
+   core, not by rake's example.
+4. A left noun with no modifier and a plain verb takes its first sense by
+   rank (sample 4: `The change jingles in a pocket.`, `The dish receives
+   a weak signal.`, `The ear holds rows of kernels.`): 8 of 24 wrong.
+5. `a water pipe`, `a radio wave`, a traffic `jam`, `fan` (the second
+   person's sense), `season` and `light` are as at 1.234.0.
+6. Sample 4 is now read; the next version needs a fifth.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

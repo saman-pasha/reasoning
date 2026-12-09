@@ -24,7 +24,10 @@
 %% 1.234.0's rules were made, and support3.txt, HELD OUT and measured
 %% once. A version's number to believe is a sample's that no rule of it
 %% has seen: make a new one (sample.pl -- the earlier files) before the
-%% changes of a version are measured.
+%% changes of a version are measured. Since 1.235.0 a sentence is read as
+%% the loop reads it (answer:aq_read/3: the reader's claim, or the plain
+%% clause where the reader missed it), and support4.txt is that version's
+%% held-out sample.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -52,7 +55,7 @@ main :-
     forall(member(r(N, How, V, G), Rs), format("  ~w: ~w ~w  ~w~n", [N, V, How, G])).
 
 sp_kind(S, K) :-
-    (   catch(typology_read(english, S, C), _, fail)
+    (   catch(answer:aq_read(english, S, C), _, fail)
     ->  (   catch(answer:aq_check(store_fact, C, S, V), _, fail) -> sp_name(V, K) ; K = model )
     ;   K = unread
     ).
@@ -88,7 +91,7 @@ sp_sense(R0, r(N, How, V, G)) :-
     findall(D, ( member(D, Defs0), D = definition(_, I, _), I =< 3 ), Defs3), answer:aq_rank_defs(Defs3, [], Defs),
     answer:aq_words(S, Ctx),
     format(atom(Q), 'What is ~w?', [N]),
-    (   catch(typology_read(english, S, C0), _, fail) -> C = C0 ; C = none ),
+    (   catch(answer:aq_read(english, S, C0), _, fail) -> C = C0 ; C = none ),
     (   answer:aq_left_sense(Defs, All, Q, Ctx, s(S, C), How, G) -> true ; How = none, G = '' ),
     atomic_list_concat(Alts0, '/', W), maplist([P1, Q1]>>(answer:aq_trim(P1, Q1)), Alts0, Alts),
     (   How == none -> V = none ; member(A, Alts), sub_atom(G, _, _, _, A) -> V = ok ; V = wrong ).

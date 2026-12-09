@@ -192,6 +192,33 @@ modifier WordNet has as no noun. **`aq_left_sense/7`'s order** is joined,
 part by the modifier, fitting, part, later fitting, living, made, said,
 ranked, deep, related.
 
+Since 1.235.0 (the 1.234.0 not-done list): **the loop reads a sentence
+with `aq_read/3`, not the reader alone**: `aq_plain_read/3` reads a plain
+subject-verb-object sentence the reader misses (`The sun gives light.`,
+`A heart pumps blood.`) and is believed only where `typology_write/3`
+writes its clause back as the very text; `aq_reread/3` puts it into
+`mine_sentences/3`'s pairs through `mine_ir/2`, and tools/answer/
+support.pl and the tests' `verdict/2` read the same way. The reader
+itself is not changed. **`aq_core/2` has three cores**, tried in order:
+the adjuncts off, the object's modifiers off (`aq_plain_det/4`: a number
+stands in the determiner's place, `np(leg, pl, four, [])`), the object
+off; each is held by `aq_core_support/2` or by any whole-sentence check
+(`aq_held_whole/2`), and none where `aq_says_other/2`. **`aq_svo/5` and
+the exceptions**: `aq_exc/2` reads verb.exc and noun.exc into one table.
+**`aq_left_sense/7`'s order** is now kind_of (`aq_isa_def/4`), joined,
+part by the modifier, fitting, part, later fitting, living, person
+(`aq_person_def/3`), made, said, ranked, deep, related. **The deep step's
+glosses end at their first colon** (`aq_before_colon/2`). **A held-out
+sample finds what the seen ones do not**: sample 4 found `A rooster lays
+eggs.` held whole at 1.234.0 and 1.235.0 (`laid by female birds`); a
+fault a held-out sample finds is WRITTEN DOWN AND LEFT for the next
+version, because a rule changed after the measure makes the sample a
+seen one. Known and left the same way: `aq_thing_word/2` takes `things`
+(a WordNet noun) for a thing the definition names, so `A clamp holds
+wood.` has no core. Two versions of rules made on seen samples moved the
+unseen sample by one sentence each: more rules of this kind are not the
+way to more held sentences.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes
