@@ -22,7 +22,27 @@
 %% "Next" (1.232.0: the 1.231.0 not-done list), and "Next" again (1.233.0:
 %% the 1.232.0 not-done list), and once more (1.234.0: the 1.233.0
 %% not-done list), and again (1.235.0: the 1.234.0 not-done list), and
-%% "Ok, next" (1.236.0: the wider source the 1.235.0 report asked for).
+%% "Ok, next" (1.236.0: the wider source the 1.235.0 report asked for),
+%% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list).
+%%
+%% SINCE 1.237.0:
+%%   * THE SECOND OPINION OF EVERY SENTENCE BUT A PROVED ONE
+%%     (aq_second_kind/1): the ones WordNet's definitions hold go too. A
+%%     `false' drops the model's alone and a core, as before; of a
+%%     sentence a tool holds whole it makes item(T, S, disputed(Kind)),
+%%     said with both readings (`...; the model, asked again, says that
+%%     it is false');
+%%   * ANOTHER MODEL'S second opinion where the environment names one,
+%%     REASON_LIVE_JUDGE_MODEL (aq_judge_who/1, aq_judge_ask/3): kinds
+%%     agreed and denied(other), said as `another model';
+%%   * a left noun's sense by ANOTHER NOUN of its sentence that the
+%%     definition names (aq_named_def/3: the egg of `A rooster lays
+%%     eggs.'), where no part rule holds;
+%%   * the plain reading takes `has' and an irregular plural (noun.exc:
+%%     `A pony has hooves.', aq_nexc/2, aq_plain_same/2).
+%% tools/answer/earnest.pl collects the sentences a model writes IN
+%% EARNEST: of 146, the session that read them found none false, and
+%% three that THE LOOP damaged when it wrote them again (STATUS.md).
 %%
 %% SINCE 1.236.0: THE SECOND OPINION (aq_second/3, option second, on): the
 %% sentences of the answer that no tool holds whole go back to the model
@@ -307,6 +327,7 @@
 :- dynamic '$aq_depth'/3.       % WordNet dir, noun synset, its depth
 :- dynamic '$aq_exc'/3.         % WordNet dir, a verb's irregular form, its base
 :- dynamic '$aq_exc_read'/1.    % WordNet dir whose verb.exc is read
+:- dynamic '$aq_nexc'/3.        % WordNet dir, a noun's irregular plural, its base (noun.exc)
 
 %% ---- options ---------------------------------------------------------------
 
@@ -395,21 +416,61 @@ aq_second(Placed0, Placed, Dropped) :-
         sort(Ts0, Ts), Ts \== [],
         aq_model_ready,
         aq_judge(Ts, Vs), Vs \== []
-    ->  findall(T, member(T-false, Vs), Fs),
+    ->  aq_judge_who(Who),
+        findall(T, ( member(T-false, Vs), member(_-item(T, _, K), Placed0), aq_second_drops(K) ), Fs0),
+        sort(Fs0, Fs),
         aq_second_gone(Placed0, Fs, Fs, Gone),
-        findall(D, ( member(T, Fs), D = dropped(T, denied)
+        findall(D, ( member(T, Fs), aq_second_why(Who, W), D = dropped(T, W)
                    ; member(P-item(T1, _, _), Placed0), memberchk(T1, Gone), \+ memberchk(T1, Fs),
                      D = dropped(T1, under(P)) ), Dropped),
         findall(P-I, ( member(P-I0, Placed0), I0 = item(T, _, _), \+ memberchk(T, Gone),
-                       aq_second_item(I0, Vs, I) ), Placed)
+                       aq_second_item(I0, Vs, Who, I) ), Placed)
     ;   Placed = Placed0, Dropped = []
     ).
 
-aq_second_kind(model).
-aq_second_kind(core(_)).
+%% Since 1.237.0 EVERY sentence of the model's but one a tool PROVED
+%% (checked) is sent, the ones WordNet's definitions hold too: the model's
+%% `false' of such a sentence does not drop it (a tool's reading and the
+%% model's disagree, and neither is proved), it marks it disputed(Kind),
+%% and its source says both. `A rooster lays eggs.' was held whole by a
+%% loose rule through two versions; a second opinion that never saw it
+%% could not say so.
+aq_second_kind(K) :- K \== checked, K \== unread.
 
-aq_second_item(item(T, [model], model), Vs, item(T, [model], twice)) :- memberchk(T-true, Vs), !.
-aq_second_item(I, _, I).
+%% The kinds a `false' drops: the model's alone, and a core.
+aq_second_drops(model).
+aq_second_drops(core(_)).
+
+aq_second_why(same, denied).
+aq_second_why(other, denied(other)).
+
+aq_second_item(item(T, [model], model), Vs, Who, item(T, [model], K)) :-
+    memberchk(T-true, Vs), !, ( Who == other -> K = agreed ; K = twice ).
+aq_second_item(item(T, S, K0), Vs, _, item(T, S, disputed(K0))) :-
+    memberchk(T-false, Vs), \+ aq_second_drops(K0), !.
+aq_second_item(I, _, _, I).
+
+%% ANOTHER MODEL (since 1.237.0): where the environment names one,
+%% REASON_LIVE_JUDGE_MODEL, other than the answering model's, the second
+%% opinion is asked of it (the same API, key and address), and the
+%% sources say `another model': kinds agreed and denied(other) where the
+%% same model's are twice and denied.
+aq_judge_who(Who) :-
+    (   getenv('REASON_LIVE_JUDGE_MODEL', J), J \== '',
+        \+ ( getenv('REASON_LIVE_MODEL', M), M == J )
+    ->  Who = other
+    ;   Who = same
+    ).
+
+aq_judge_ask(S, User, R) :-
+    (   aq_judge_who(other), \+ catch(reason_live_stub(_, _, _), _, fail)
+    ->  getenv('REASON_LIVE_JUDGE_MODEL', J),
+        ( getenv('REASON_LIVE_MODEL', M0) -> true ; M0 = '' ),
+        setup_call_cleanup(setenv('REASON_LIVE_MODEL', J),
+                           catch(lv_ask(judge, S, User, R), _, fail),
+                           ( M0 == '' -> unsetenv('REASON_LIVE_MODEL') ; setenv('REASON_LIVE_MODEL', M0) ))
+    ;   catch(lv_ask(judge, S, User, R), _, fail)
+    ).
 
 %% The texts gone with the denied sentences: the items they brought, and
 %% the items those brought.
@@ -427,7 +488,7 @@ aq_judge(Ts, Vs) :-
     findall(Line, ( nth1(I, Ts, T), format(atom(Line), '~w ~w', [I, T]) ), Lines),
     atomic_list_concat(Lines, '\n', User),
     aq_judge_system(S),
-    (   catch(lv_ask(judge, S, User, R0), _, fail), atom(R0)
+    (   aq_judge_ask(S, User, R0), atom(R0)
     ->  ( catch(nb_getval('$aq_calls', C), _, fail) -> C1 is C + 1, nb_setval('$aq_calls', C1) ; true ),
         atomic_list_concat(RLs, '\n', R0),
         findall(T-V, ( member(RL, RLs), aq_judge_line(RL, I, V), nth1(I, Ts, T) ), Vs)
@@ -772,7 +833,23 @@ aq_plain_read(L, S, C) :-
     ;   R2 = [P|R3], aq_prep(P), aq_plain_np(R3, PNP, []),
         C = clause(V, present, pos, Subj, Obj, [pp(P, PNP)])
     ),
-    catch(typology_write(L, C, T), _, fail), T == S, !.
+    catch(typology_write(L, C, T), _, fail), aq_plain_same(T, S), !.
+
+%% The writer's text is the sentence, or differs from it only by a plural
+%% the writer makes with -s where the sentence has the irregular one of
+%% WordNet's noun.exc (`hoofs', `hooves': since 1.237.0).
+aq_plain_same(T, S) :- T == S, !.
+aq_plain_same(T, S) :-
+    aq_spaced(T, N), aq_spaced(S, N),
+    aq_tokens(T, Tt), aq_tokens(S, St),
+    length(Tt, Len), length(St, Len),
+    forall(nth1(I, Tt, Tw), ( nth1(I, St, Sw), ( Tw == Sw -> true ; aq_nexc(Sw, B), aq_unplural(Tw, B) ) )).
+
+%% The words of a text as its spaces part them. The tokens leave out what
+%% is no word (a number in digits): `A centipede has 30 to 382 legs.' has
+%% the tokens of `A centipede has to legs.', and not its words.
+aq_spaced(A, N) :-
+    atomic_list_concat(Ws0, ' ', A), exclude(==(''), Ws0, Ws), length(Ws, N).
 
 %% A plain noun phrase at the front of the tokens: an article or none,
 %% words WordNet has as adjectives, a noun (its plural in -s, -es or
@@ -798,6 +875,7 @@ aq_plain_adjs(T, [], T).
 
 aq_plain_noun(W, W, sg) :- aq_senses(W, [_|_]), \+ aq_prep(W).
 aq_plain_noun(W, N, pl) :- aq_unplural(W, N), aq_senses(N, [_|_]).
+aq_plain_noun(W, N, pl) :- aq_nexc(W, N), aq_senses(N, [_|_]).
 
 aq_unplural(W, N) :- atom_concat(B, ies, W), atom_concat(B, y, N).
 aq_unplural(W, N) :- atom_concat(N, es, W), sub_atom(N, _, 1, 0, E), memberchk(E, [s, x, z, h, o]).
@@ -805,6 +883,7 @@ aq_unplural(W, N) :- atom_concat(N, s, W), \+ sub_atom(N, _, 1, 0, s).
 
 %% A verb's form in -s (`pumps', `carries', `fixes') and its base, a verb
 %% of WordNet; not be, have or do, which the reader reads.
+aq_v3(has, have) :- !.
 aq_v3(W, V) :-
     aq_unplural(W, V), \+ memberchk(V, [be, have, do, ha, doe]),
     catch(expand:ex_wn_offsets(verb, V, [_|_]), _, fail), !.
@@ -854,6 +933,7 @@ aq_kind_rank(example(_), 1) :- !.
 aq_kind_rank(chain(_), 1) :- !.
 aq_kind_rank(kind, 2) :- !.
 aq_kind_rank(twice, 3) :- !.
+aq_kind_rank(agreed, 3) :- !.
 aq_kind_rank(core(_), 4) :- !.
 aq_kind_rank(model, 4) :- !.
 aq_kind_rank(_, 5).
@@ -1355,12 +1435,18 @@ aq_exc(F, B) :-
                    exists_file(File), catch(read_file_to_codes(File, Cs), _, fail)
                ->  atom_codes(A, Cs), atomic_list_concat(Lines, '\n', A),
                    forall(( member(Line, Lines), atomic_list_concat([F0, B0|_], ' ', Line) ),
-                          assertz('$aq_exc'(Dir, F0, B0)))
+                          ( assertz('$aq_exc'(Dir, F0, B0)),
+                            ( Name == '/noun.exc' -> assertz('$aq_nexc'(Dir, F0, B0)) ; true ) ))
                ;   true
                )),
         assertz('$aq_exc_read'(Dir))
     ),
     '$aq_exc'(Dir, F, B).
+
+%% An irregular plural of WordNet's noun.exc and its noun.
+aq_nexc(F, B) :-
+    ( aq_exc(zzzz, _) -> true ; true ),
+    catch(expand:ex_wn_dir(Dir), _, fail), '$aq_nexc'(Dir, F, B).
 
 %% The words that name a noun as the one a thing comes from: the noun,
 %% the words of its sense that ranks first, and the words of the kinds
@@ -1788,6 +1874,10 @@ aq_near(W, Nb) :-
 %% THE SENSE OF A NOUN THE CALLS LEFT (since 1.233.0 one predicate, the
 %% loop's and tools/answer/support.pl's). How is the way the sense was
 %% found, in this order:
+%%   named    the definition names another noun of the noun's own
+%%            sentence, or a kind of it (aq_named_def/3, since 1.237.0;
+%%            after the three ways of a noun before the noun, 1.234.0 and
+%%            1.235.0: kind_of, joined, part);
 %%   fitting  WordNet's first three senses (Defs, the expander's): the
 %%            gloss shares a word with the question and the answer so far
 %%            (through 1.232.0 the first way);
@@ -1814,6 +1904,7 @@ aq_left_sense(Defs, All, Q, Ctx, Sent, How, G) :-
     (   aq_isa_def(All, C, K, G) -> How = kind_of(K)
     ;   aq_joined_def(All, C, M, G) -> How = joined(M)
     ;   aq_mod_part_def(All, C, X, G) -> How = part(X)
+    ;   aq_named_def(All, C, G), \+ aq_part_def(All, C, _, _) -> How = named
     ;   aq_fitting_def(Defs, Q, Ctx, G) -> How = fitting
     ;   aq_part_def(All, C, X, G) -> How = part(X)
     ;   aq_later(All, Defs, Later), aq_fitting_def(Later, '', SWs, G) -> How = fitting
@@ -1880,6 +1971,22 @@ aq_mod_part_def(Defs, C, X, G) :-
     Defs = [definition(N, _, _)|_],
     aq_own_np(C, N, Mods), aq_mod_noun(Mods, X), \+ aq_person(X),
     aq_part_scored(Defs, N, X, Best, G), Best >= 90, !.
+
+%% THE DEFINITION NAMES THE OTHER NOUN (since 1.237.0): the first sense by
+%% rank whose definition has the word of another noun of the noun's own
+%% sentence, or of a kind of it deep in WordNet (aq_kinds/2): `A rooster
+%% lays eggs.', an egg being `laid by e.g. female birds'. Before the
+%% answer's other words are asked: the rooster's own definition (`adult
+%% male chicken') had chosen the egg that is a male gland. Not where the
+%% sentence says a whole of the noun and WordNet has the sense a part of
+%% it: the part rule's ground is the stronger one (a plane's wing).
+aq_named_def(Defs, C, G) :-
+    Defs = [definition(N, _, _)|_], compound(C),
+    findall(K, ( aq_np(C, np(X, _, _, _)), atom(X), X \== N, aq_kinds(X, Ks), member(K, Ks) ), Ks0),
+    sort(Ks0, KWs), KWs \== [],
+    member(definition(_, _, G1), Defs),
+    aq_def_tokens(G1, Toks), member(Tk, Toks), member(K, KWs), aq_same(Tk, K), !,
+    aq_gloss(G1, G).
 
 %% A noun among a noun phrase's modifiers: n(M), or a bare word WordNet
 %% has as a noun (the reader takes `piano' in `a piano key' as it takes an
@@ -2498,6 +2605,7 @@ aq_source_text([wordnet], joined(M), T) :- !,
     format(atom(T), 'WordNet, the sense of its entry with `~w''', [M]).
 aq_source_text([wordnet], said, 'WordNet, the sense whose definition has a word of its adjective''s definition') :- !.
 aq_source_text([wordnet], person, 'WordNet, the sense of a person, as the verb says what a person does') :- !.
+aq_source_text([wordnet], named, 'WordNet, the sense whose definition names another thing of its sentence') :- !.
 aq_source_text([wordnet], kind_of(K), T) :- !,
     aq_a(K, AK), format(atom(T), 'WordNet, the sense that is a kind of ~w', [AK]).
 aq_source_text([wordnet], made, 'WordNet, its first sense of a made thing: the sentence names its material') :- !.
@@ -2509,6 +2617,11 @@ aq_source_text([wordnet], ranked, 'WordNet, its first sense by rank: no word of 
 aq_source_text([wordnet], related, 'WordNet, the sense whose definition has a word near a word of the answer') :- !.
 aq_source_text([model], model, 'the model, not checked') :- !.
 aq_source_text([model], twice, 'the model, and the model asked again; no tool checks it') :- !.
+aq_source_text([model], agreed, 'the model, and another model asked; no tool checks it') :- !.
+aq_source_text(S, disputed(K), T) :- !,
+    aq_source_text(S, K, T0),
+    ( aq_judge_who(other) -> Who = 'another model, asked,' ; Who = 'the model, asked again,' ),
+    format(atom(T), '~w; ~w says that it is false', [T0, Who]).
 aq_source_text([model], unread, 'the model, not read') :- !.
 aq_source_text(Ts, _, T) :- aq_tools_text(Ts, T).
 
@@ -2528,6 +2641,7 @@ aq_why(other, 'it says no fact') :- !.
 aq_why(no_sense, 'no sense of WordNet fits or is in common use, and no model was asked') :- !.
 aq_why(off_topic, 'it is about another subject') :- !.
 aq_why(denied, 'the model, asked again, says that it is false') :- !.
+aq_why(denied(other), 'another model, asked, says that it is false') :- !.
 aq_why(under(T0), T) :- !, format(atom(T), 'it came with `~w'', which was dropped', [T0]).
 aq_why(enough, T) :- !,
     answer_get(term_sentences, N),

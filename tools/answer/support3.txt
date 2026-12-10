@@ -6,8 +6,10 @@
 # rules were made and measured ONCE, with no rule changed after it. The
 # first sample is the hand's that wrote the rules, and the second was
 # read while 1.234.0's rules were made; this one is the number to
-# believe. The lines are as the model wrote them; a person read the
-# labels and filled in the gloss words before the measure ran. WordNet's
+# believe. The lines are as the model wrote them; the session that made
+# 1.234.0 (a language model, not a person: the header said `a person'
+# through 1.236.0) read the labels and filled in the gloss words before
+# the measure ran. WordNet's
 # `jam' has no sense of a traffic jam (that is its entry `traffic_jam'):
 # the line's word is the nearest sense's, a dense crowd.
 + A pig rolls in mud.

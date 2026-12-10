@@ -1,0 +1,215 @@
+# tools/answer/earnest1.txt -- the sentences a language model wrote IN
+# EARNEST (since 1.237.0): tools/answer/earnest.pl over
+# tools/answer/earnest.txt, 48 questions, 47 answered, 146 sentences as
+# the answer loop gives them. Read by tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.237.0, a language model and not
+# a person, from what it knows and with no other source. `+' is a
+# sentence it reads as true as a general fact, `-' one it reads as
+# false, `!' one that the LOOP damaged when it wrote a true sentence of
+# the model's again (the line before it has what the model wrote). It
+# found no false sentence: 143 `+', 0 `-', 3 `!'. A person's reading may
+# differ, most where a sentence says what is usual and not what is
+# always so (A spider has eight eyes. A piano has three pedals. A
+# starfish has five arms.). A first run of this version gave a fourth
+# damaged line, `A centipede has to legs.' for `A centipede has 30 to
+# 382 legs.': the version's own new reading of `has' did it, and it was
+# mended before the version was made (aq_spaced/2).
+# What is a pangolin?
++ A pangolin is a mammal.
++ A pangolin has hard scales.
++ A pangolin eats ants and termites.
++ A pangolin rolls into a ball when threatened.
+# What is a tapir?
++ A tapir is a large forest mammal with a short flexible snout.
++ A tapir uses the snout to grasp leaves and fruit.
++ A tapir lives in tropical forests.
++ A tapir swims well and seeks safety in water.
+# What is an okapi?
++ The okapi is a mammal.
++ The okapi lives in rainforests of central Africa.
++ The okapi eats leaves and fruit.
++ The okapi has striped legs.
+# What is a theodolite?
++ A theodolite is a precision surveying instrument.
++ A theodolite measures horizontal and vertical angles.
++ A telescope on the instrument sights distant targets.
++ A graduated circle on the instrument provides angle readings.
+# What is a sextant?
++ A sextant is a hand-held navigational instrument.
++ A sextant measures the angle between a celestial body and the horizon.
++ A navigator uses the sextant to determine a position at sea.
+# What is an astrolabe?
++ The astrolabe is an old astronomical tool.
++ An astrolabe measures a star's height above the horizon.
++ The astrolabe helps a traveler estimate latitude.
++ An astrolabe shows stars' positions on a flat plate.
+# What is a loom?
++ A loom is a weaving machine.
+# the model wrote: A loom holds long threads under tension.
+! A loom that holds long threads under tension.
++ A loom packs the cross threads into cloth.
++ A loom moves a cross thread over and under the long threads.
+# What is a lathe?
++ A lathe is a machine tool.
++ A lathe spins a workpiece on an axis.
++ A cutting tool removes material from the workpiece.
++ A lathe shapes metal or wood.
+# What is a kiln?
++ A kiln is a heated chamber.
++ A kiln bakes clay into pottery.
++ A kiln dries lumber.
+# What is a capacitor?
++ A capacitor stores electrical energy in an electric field.
++ A capacitor consists of two conductive plates separated by an insulator.
++ A capacitor blocks direct current and passes alternating current.
++ A capacitor releases stored charge when a circuit demands current.
+# What is a carburetor?
++ A carburetor is a mechanical device.
++ The device mixes fuel with air for an engine.
++ The mixture flows into engine cylinders.
++ A carburetor controls the amount of fuel and air entering the engine.
+# What is a spleen?
++ The spleen is an organ in the abdomen.
++ The spleen filters blood.
++ The spleen removes old red blood cells.
++ The spleen helps fight infection.
+# What is a pancreas?
++ The pancreas is an organ behind the stomach.
++ The pancreas makes digestive enzymes.
++ The pancreas makes hormones such as insulin and glucagon.
++ The pancreas helps control blood sugar and digestion.
+# What is a lichen?
+# the model wrote: The fungus provides structure and shelter.
+! A lichen provides structure and shelter.
++ A lichen grows on rocks and trees.
++ A lichen is a living partnership of a fungus and an alga or a cyanobacterium.
++ The alga makes food from sunlight.
+# What is a mangrove?
++ A mangrove is a salt-tolerant tree.
++ A mangrove grows in shallow tropical coastal water.
++ A mangrove has stilt roots that slow waves and trap sediment.
++ A mangrove provides shelter for young fish and crabs.
+# What is a fjord?
++ A fjord is a long narrow sea inlet with steep sides.
++ A glacier carved the inlet from a valley.
++ A fjord often reaches far inland.
++ The sea fills the deep valley.
+# What is a geyser?
++ A geyser is a hot spring.
++ A geyser shoots hot water and steam upward.
++ A geyser erupts at repeated intervals.
++ A geyser receives heat from underground rock.
+# What is a monsoon?
++ A monsoon is a seasonal reversal of winds.
++ A monsoon brings wet summers and dry winters to some regions.
++ A monsoon wind carries moist air from an ocean to land.
++ The moist air produces heavy rainfall.
+# What is a notary?
++ A notary is a public official.
++ A notary witnesses signatures on documents.
++ A notary certifies a signer's identity.
++ A notary administers oaths.
+# What is a cooper?
++ A cooper makes wooden barrels and casks.
++ A cooper repairs containers for liquids or dry goods.
++ A cooper is a craftsperson.
++ A cooper shapes staves and fits metal hoops.
+# What is a harpsichord?
++ A harpsichord is a keyboard instrument with strings.
++ A harpsichord plucks the strings with small quills.
++ A harpsichord produces a bright sound.
++ A harpsichord often plays baroque music.
+# What is a zither?
++ A zither has many strings stretched over a flat wooden body.
++ A player plucks the strings with the fingers.
++ A zither is a stringed musical instrument.
++ The vibrating strings make music.
+# What is a platypus?
++ A platypus is a small egg-laying mammal from Australia.
++ The platypus has a broad bill and webbed feet.
++ The platypus swims in freshwater rivers and ponds.
++ The platypus hunts small water animals for food.
+# What is a tuatara?
++ A tuatara is a reptile.
++ A tuatara lives in New Zealand.
++ A tuatara has a spiny crest.
++ A tuatara eats insects and small animals.
+# How many legs does a crab have?
++ A crab has ten legs.
++ A crab uses eight legs for walking.
+# the model wrote: The front pair of legs carries claws.
+! The front that pair of legs carries claws.
+# How many legs does a scorpion have?
++ A scorpion has eight walking legs.
++ The pincers are not legs.
+# How many legs does a tick have?
++ An adult tick has eight legs.
++ A larval tick has six legs.
+# How many arms does a squid have?
++ A squid has eight arms.
++ A squid has two tentacles.
+# How many arms does a starfish have?
++ A starfish has five arms.
++ The arms extend from a central disk.
++ A few starfish have more arms.
+# How many hearts does an octopus have?
++ The octopus has three hearts.
++ The hearts pump blood through the octopus body.
++ The two hearts send blood to the gills.
++ The third heart sends blood to the body's rest.
+# How many eyes does a bee have?
++ A bee has five eyes.
++ The bee has two compound eyes.
++ The bee has three simple eyes.
+# How many eyes does a spider have?
++ A spider has eight eyes.
++ A spider uses the eyes to detect light and movement.
+# How many wings does a dragonfly have?
++ A dragonfly has four wings.
++ The wings move independently during flight.
+# How many wings does a fly have?
++ A fly has two wings.
++ The wings move the fly through the air.
+# How many toes does an ostrich have?
++ An ostrich has two toes on each foot.
++ The ostrich uses these toes for running.
+# How many toes does a cat have?
++ A cat has five toes on each front paw.
++ A cat has four toes on each back paw.
++ A cat has eighteen toes in total.
+# How many strings does a balalaika have?
++ A balalaika has three strings.
++ The strings are plucked to make music.
+# How many strings does a mandolin have?
++ A mandolin has eight strings.
++ The strings form four pairs.
+# How many strings does a banjo have?
++ A banjo has five strings.
+# How many strings does a harp have?
++ A harp has many strings.
++ A concert harp has 47 strings.
+# How many valves does a trumpet have?
++ A trumpet has three valves.
++ A valve changes the tubing's length.
++ A trumpeter presses a valve to change the pitch.
+# How many pedals does a piano have?
++ A piano has three pedals.
++ The pedals change the sound.
+# How many lungs does a snake have?
++ A snake has one functional lung.
++ A left lung is small or absent in most snakes.
+# How many bones does a shark have?
++ A shark has zero bones.
++ A shark's skeleton is made of cartilage.
+# How many legs does a centipede have?
++ A centipede has a variable number of legs.
++ A centipede has 30 to 382 legs.
+# How many legs does a millipede have?
+# (the question is not read)
+# How many horns does a rhinoceros have?
++ A rhinoceros has one horn or two horns.
++ A rhinoceros horn count varies by species.
+# How many players does a rugby team have?
++ A rugby union team has fifteen players.
++ A rugby league team has thirteen players.

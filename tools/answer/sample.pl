@@ -7,12 +7,13 @@
 %%
 %% It prints `+ S' for each true sentence the model wrote, `- S' for each
 %% false one and `~ N | S | ?' for each noun and its sentence; the word
-%% of the right sense's gloss, after the last bar, is a person's to fill
-%% in from WordNet. The replies are in the repository's cache of model
+%% of the right sense's gloss, after the last bar, is the reader's to
+%% fill in from WordNet. The replies are in the repository's cache of model
 %% replies (cache/), keyed by the request, so a run with no key prints
 %% the same lines; a first run wants REASON_LIVE_KEY and its kin (lesson
 %% 13's header). tools/answer/support2.txt holds the lines as they were
-%% printed, the labels read by a person and the gloss words filled in.
+%% printed, the labels read and the gloss words filled in (each sample's
+%% header says by whom).
 %% With sample files after `--' the model is told not to use their
 %% subjects and nouns again: tools/answer/support3.txt is the run
 %% `-- tools/answer/support.txt tools/answer/support2.txt' with
@@ -21,7 +22,13 @@
 %% second sample's run was at 4000). tools/answer/support4.txt is the run
 %% after the three files, at 9000 too, and support5.txt the run after the
 %% four, where the nouns' reply was cut off at 9000 after three lines:
-%% count the lines of each kind before a sample is used.
+%% count the lines of each kind before a sample is used. Since 1.237.0
+%% the tool counts them: a kind with fewer whole lines than its prompt
+%% asks for (50, 50 and 24; a noun's line is whole with its bar) gets a
+%% `# SHORT' line after it, and the limit is to be raised. A kind named
+%% before the files (true, false or nouns) asks for that kind alone, so
+%% that one short kind is asked again at a higher limit and the others
+%% are not.
 
 :- use_module(library(reasoning/live)).
 
@@ -33,15 +40,31 @@ sample_prompt(nouns, 'Write 24 lines of the form NOUN | SENTENCE. Each NOUN is a
 
 main :-
     sample_system(S),
-    current_prolog_flag(argv, [_|Files]),
+    current_prolog_flag(argv, [_|Args]),
+    partition([A]>>memberchk(A, [true, false, nouns]), Args, Kinds, Files),
     sample_used(Files, Subjects, Nouns),
-    forall(sample_prompt(Kind, P0),
+    forall(( sample_prompt(Kind, P0), ( Kinds == [] -> true ; memberchk(Kind, Kinds) ) ),
            (   sample_without(Kind, Subjects, Nouns, P0, P),
                catch(live:lv_ask(sample, S, P, R), E, ( print_message(error, E), fail )), atom(R)
            ->  atomic_list_concat(Lines, '\n', R),
-               forall(( member(L0, Lines), sample_trim(L0, L), L \== '' ), sample_line(Kind, L))
+               findall(L, ( member(L0, Lines), sample_trim(L0, L), L \== '', sample_whole(Kind, L) ), Ls),
+               forall(member(L, Ls), sample_line(Kind, L)),
+               length(Ls, N), sample_wanted(Kind, W),
+               (   N < W
+               ->  format("# SHORT: ~w of ~w ~w lines; the reply was cut off or the model wrote fewer (raise REASON_LIVE_MAX_TOKENS)~n", [N, W, Kind])
+               ;   true
+               )
            ;   format("# no reply for the ~w lines~n", [Kind])
            )).
+
+sample_wanted(true, 50).
+sample_wanted(false, 50).
+sample_wanted(nouns, 24).
+
+%% A whole line: a noun's has its bar (a reply cut off at the token limit
+%% ends in half a line).
+sample_whole(nouns, L) :- !, sub_atom(L, _, 1, _, '|').
+sample_whole(_, _).
 
 %% A LATER SAMPLE (-- FILE ...): the subjects and the nouns of the sample
 %% files named are not to be used again, so the model writes new lines

@@ -896,6 +896,168 @@ its source. The fifth sample took 3 calls and its second opinion 4.
    only: the sample tool wants a higher token limit for its nouns call.
 6. `A pony has hooves.` and `A mixer mixes batter.` are not read.
 
+**1.237.0: EVERY SENTENCE BUT A PROVED ONE, ANOTHER MODEL, AND WHAT A
+MODEL WRITES IN EARNEST** (the owner, 2026-12-10: "Next", the 1.236.0
+not-done list).
+
+**The second opinion of every sentence but a proved one** (item 2;
+`aq_second_kind/1`). The sentences WordNet's definitions hold go to the
+model too: a loose rule can hold a false sentence, as `A rooster lays
+eggs.` was held through two versions. A `false` drops the model's alone
+and a core, as before. Of a sentence a tool holds whole it drops
+nothing: a tool's reading and the model's disagree and neither is a
+proof, so the item is `item(T, S, disputed(Kind))` and its source says
+both (`the model, as WordNet's definition says; the model, asked again,
+says that it is false`). A sentence a tool PROVED (`checked`) is not
+sent.
+
+**Another model** (item 1). Where the environment names one,
+`REASON_LIVE_JUDGE_MODEL`, other than the answering model's, the second
+opinion is asked of it (`aq_judge_who/1`, `aq_judge_ask/3`: the same API,
+key and address), and the sources say so: kinds `agreed` (`the model,
+and another model asked; no tool checks it`) and `denied(other)`
+(`another model, asked, says that it is false`). The test endpoint lists
+two other models. One answered every call. The other's replies had no
+text for two of five calls at 4 000 tokens, and it is not counted.
+
+**What a model writes in earnest** (item 1; tools/answer/earnest.pl).
+The samples' false sentences are written to be false. This tool runs
+the loop over questions (tools/answer/earnest.txt: 24 of `What is a
+pangolin?`'s kind, 24 of `How many legs does a crab have?`'s) with no
+second opinion and prints every sentence of the model's as the loop
+gives it, for a reader to mark true or false. 47 of the 48 questions
+were answered, with 146 sentences (tools/answer/earnest1.txt). The
+session that made this version read them: A LANGUAGE MODEL, NOT A
+PERSON, from what it knows and with no other source.
+
+| the 146 sentences | |
+|---|---|
+| read as true | 143 |
+| read as false | **0** |
+| DAMAGED BY THE LOOP when it wrote a true sentence again | **3** |
+
+So the question of 1.236.0, how many false sentences a model writes in
+earnest and then calls true, has no case in this sample: this model, on
+these questions, wrote none that the reader could find. What the sample
+found is in the loop: `The fungus provides structure and shelter.` came
+out as `A lichen provides ...`, `A loom holds long threads under
+tension.` as `A loom that holds ...`, and `The front pair of legs
+carries claws.` as `The front that pair of legs ...`. The reader misread
+the last two (a relative clause with no marker), and the first is the
+rule of 1.232.0 for `the N`. They are left for the next version (a rule
+changed after a sample is seen is not measured by it). A fourth was this
+version's own and is mended: the new reading of `has` gave `A centipede
+has to legs.` for `A centipede has 30 to 382 legs.`, because the test
+that the written clause is the sentence compared tokens, and a number in
+digits is no token (`aq_spaced/2` compares the count of the words too;
+the sentence is not read now, and is said in the model's words).
+
+| the 143 true sentences | |
+|---|---|
+| a tool proves them (`checked`) | 22 |
+| WordNet's definitions hold them whole (`supported` 26, `kind` 2) | 28 |
+| held by the core alone | 21 |
+| the model's alone | 62 |
+| not read | 10 |
+
+| the second opinion (tools/answer/support.pl `-- FILE second`) | the same model | another model |
+|---|---|---|
+| 83 true sentences no check holds whole: called true / unsure / false | 81 / 2 / 0 | 81 / 2 / 0 |
+| 28 true sentences a check holds whole: called true / false (`disputed`) | 28 / 0 | 28 / 0 |
+| the 3 damaged sentences: called true / unsure / false | 1 / 2 / 0 | 1 / 2 / 0 |
+
+No true sentence is denied by either model, and none a tool holds is
+disputed. Of the three damaged sentences each model calls the loom's
+true and is unsure of the other two: a second opinion does not catch
+what the loop itself damages.
+
+**A noun's sense by the other noun its definition names** (item 3;
+`aq_named_def/3`): the first sense by rank whose definition has the word
+of another noun of the noun's own sentence, or of a kind of it. `An egg`
+after `A rooster lays eggs.` is the `animal reproductive body`, not the
+male gland that the rooster's own definition chose. It stands after the
+three ways of a noun before the noun and before the answer's words are
+asked, and not where the sentence names a whole of the noun and WordNet
+has the sense a part of it (a plane's wing keeps the part rule's
+ground).
+
+**The plain reading** (item 6): `has` is `have`, and a plural of
+WordNet's noun.exc is read where the writer writes the regular one (`A
+pony has hooves.`, which WordNet then proves: a hoof is a part of an
+ungulate). `A mixer mixes batter.` stays unread.
+
+**The sample tool** (item 5): it counts the whole lines of each kind and
+prints `# SHORT` where a kind has fewer than its prompt asks for, and a
+kind named before the files is asked alone. Sample 6
+(tools/answer/support6.txt) is this version's held-out sample: its
+sentences at 16 000 tokens, where the nouns' reply had no text, and its
+24 nouns at 32 000.
+
+**The measure** (the samples a version has seen, and sample 6 measured
+once at each version after the rules were made):
+
+| | 1.236.0 | 1.237.0 |
+|---|---|---|
+| sample 3: 24 nouns right | 20 | 21 |
+| sample 4: 50 true held whole / by the core | 22 / 2 | 23 / 2 |
+| **sample 6 (HELD OUT)**: 50 true held whole / by the core | 14 / 7 | 14 / 7 |
+| sample 6: 50 false held whole / by the core | 0 / 1 | 0 / 1 |
+| sample 6: 24 nouns right | 14 | **15** |
+| sample 6, the second opinion: 47 true sentences read and not proved | | **47 called true**, by each model |
+| sample 6, the second opinion: 50 false sentences | | **50 called false**, by each model |
+
+The other counts of samples 1 to 5 are as at 1.236.0. Sample 4's one
+more is the pony, read now. Sample 6's one more noun is the screen that
+blocks mosquitoes (`netting`). On unseen sentences the tools hold 14 of
+50 true ones whole, fewer than the 22 of samples 3 to 5: more rules over
+definitions did not carry over, as 1.235.0 and 1.236.0 found. One
+disclosure: after sample 6 was measured, the noun rule was told to stand
+back where the part rule has a ground (a stub test's wing of a plane
+said `names another thing` where `a part of a plane` is the stronger
+ground), and the plain reading's test was mended (the centipede, above);
+the six samples were measured again after each and no line of any
+changed.
+
+The stub tests: test/answer.pl, 40 sections (2 new), 165 checks; lesson
+13 with one part more (31). **The live run, 1.237.0**, the same four
+questions: 12 calls, 8 from the cache and 4 new ones, the second
+opinions, which now carry the sentences WordNet's definitions hold (the
+whale's answer has one now: its three such sentences, each called
+true). No sentence was denied and none disputed; `A device performs a
+useful task.` got `unsure` and stays `not checked`. The earnest sample
+took 47 calls and its second opinion 7 calls a model (one of them again
+after the centipede was mended); the sixth sample 4
+calls (one with no text) and its second opinion 4 calls a model.
+
+**Not done** (1.237.0):
+
+1. THE LOOP DAMAGES SENTENCES when it writes them again: 3 of 146. A
+   subject changed (`The fungus` taken for the round's noun, the lichen,
+   though the sentence before named `a fungus` as a part of it); the
+   reader took a main verb for a relative clause's (`A loom that holds
+   ...`, `The front that pair of legs ...`). And `the rest of the body`
+   came out as `the body's rest`. Each model's second opinion calls one
+   of the three true and none false.
+2. No false sentence written in earnest was found, so the second opinion
+   is still not measured on one. The reader was a language model: a
+   person's reading, or questions on a model's weak ground, are wanted.
+3. Questions the loop does not read: `How many stomachs does a cow
+   have?`, `How many legs does a millipede have?`, `Why is the sky
+   blue?`, `How does a camel survive in the desert?`.
+4. Sample 6's nouns: 9 of 24 are wrong or have no sense chosen (a tie
+   that ends a game, a row that divides a family, a suit that names a
+   defendant, a watch that stands guard, a head that turns, a bolt that
+   strikes a tree, a branch that holds leaves, a cast that holds an arm,
+   a cup that holds tea).
+5. 36 of sample 6's 50 true sentences have no tool that holds them
+   whole, and 10 of the 143 earnest sentences are not read (`A cooper is
+   a craftsperson.`, `A concert harp has 47 strings.`, `A centipede has
+   30 to 382 legs.`).
+6. A second opinion with no reply (the second other model at 4 000
+   tokens) changes nothing, and the answer does not say that it was
+   asked.
+7. `A mixer mixes batter.` and `A pore lets sweat out.` are not read.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

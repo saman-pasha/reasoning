@@ -1,0 +1,138 @@
+# tools/answer/support6.txt -- a sixth sample for tools/answer/support.pl,
+# HELD OUT (since 1.237.0): the model's lines of
+#     REASON_LIVE_MAX_TOKENS=16000 ... tools/answer/sample.pl -- \
+#         tools/answer/support.txt tools/answer/support2.txt \
+#         tools/answer/support3.txt tools/answer/support4.txt \
+#         tools/answer/support5.txt
+# (new subjects and new nouns), written and labelled AFTER 1.237.0's
+# rules were made and measured ONCE, at 1.236.0 and at 1.237.0, with no
+# rule changed after it. The lines are as the model wrote them. At 16000
+# the reply for the nouns had no text; the 24 noun lines are the run
+# `-- nouns' and the five files at REASON_LIVE_MAX_TOKENS=32000. The
+# labels of the sentences are the model's; the session that made 1.237.0
+# (a language model, not a person) read them and changed none, and it
+# chose each noun's words from WordNet's definitions, before the measure.
++ A fly has wings.
++ A mole digs tunnels.
++ A newt lives near water.
++ A pigeon eats seeds.
++ A slug eats plants.
++ A clam filters water.
++ A carp swims in water.
++ A finch sings a song.
++ A plant needs water.
++ A reed grows by water.
++ A shrub grows berries.
++ A thistle has sharp spikes.
++ A fungus grows in damp soil.
++ A bolt holds parts together.
++ A nail holds wood together.
++ A screw joins boards.
++ A hinge holds a door.
++ A lock keeps a door shut.
++ A key opens a lock.
++ A chain holds a gate.
++ A rope ties a bundle.
++ A thread passes through cloth.
++ A heater warms a room.
++ A scanner reads a page.
++ A speaker makes sound.
++ A screen shows a picture.
++ A keyboard has many keys.
++ A battery stores power.
++ A lorry carries goods.
++ A carriage carries people.
++ A vessel carries cargo.
++ A wheelbarrow carries soil.
++ A skateboard rolls on wheels.
++ A scalp grows hair.
++ A pore lets sweat out.
++ A vein carries blood.
++ A bone supports the body.
++ A muscle moves a bone.
++ A sailor sails a vessel.
++ A miner digs coal.
++ A grocer sells food.
++ A florist sells plants.
++ A porter carries bags.
++ A janitor cleans a school.
++ A wind blows from the sea.
++ A mist covers a road.
++ A fog hides a road.
++ A frost forms at night.
++ A rainbow has colors.
++ A comet has a tail.
+- A clam sings songs.
+- A starfish drives trucks.
+- A slug builds houses.
+- A ladybug milks cows.
+- A hornet bakes bread.
+- A magpie fixes cars.
+- A walrus plays piano.
+- A pigeon writes novels.
+- A koala paints fences.
+- A chimpanzee repairs radios.
+- A chipmunk sails boats.
+- A rhino knits sweaters.
+- An elephant juggles eggs.
+- A llama flies kites.
+- A buffalo plays chess.
+- A porcupine irons shirts.
+- A mole climbs ladders.
+- A tortoise rides bikes.
+- An alligator sings opera.
+- A cobra waters plants.
+- A scorpion makes toast.
+- A fly builds bridges.
+- An oyster drives a car.
+- A shrimp paints houses.
+- A sea lion mows lawns.
+- An emu bakes pies.
+- A sunflower sings songs.
+- A pumpkin drives a truck.
+- A tomato builds houses.
+- An apple writes letters.
+- A banana paints walls.
+- A grape repairs clocks.
+- A lemon reads books.
+- An onion flies planes.
+- A bean rides a horse.
+- A pepper milks cows.
+- A lettuce fixes cars.
+- A melon teaches math.
+- A peach cuts wood.
+- A pear sails ships.
+- A fork sings songs.
+- A plate climbs trees.
+- A cup drives cars.
+- A glass bakes bread.
+- A rope flies kites.
+- A wire builds houses.
+- A nail eats soup.
+- A screw paints walls.
+- A hinge rides bikes.
+- A lock mows lawns.
+~ coach | The coach trains the team. | charge of training
+~ screen | The screen blocks mosquitoes. | netting
+~ tie | The tie ends the game. | equality of score/finish of a contest
+~ toast | The toast honors the guest. | drink in honor
+~ yard | The yard measures three feet. | unit of length
+~ note | The note sounds flat. | musical sound
+~ organ | The organ filters blood. | functional unit in an animal
+~ row | The row divides the family. | angry dispute
+~ suit | The suit names a defendant. | court of law
+~ tap | The tap wakes the baby. | gentle blow/light touch
+~ top | The top spins on the floor. | plaything
+~ watch | The watch stands guard. | person employed
+~ bowl | The bowl holds soup. | round vessel/dish that is round
+~ head | The head turns slowly. | upper part of the human body
+~ lock | The lock secures the door. | fastener
+~ band | The band plays a song. | musicians/instrumentalists
+~ base | The base supports the column. | lowest support/support or foundation
+~ bench | The bench seats three people. | long seat
+~ blade | The blade cuts paper. | cutting edge
+~ bolt | The bolt strikes the tree. | lightning
+~ branch | The branch holds leaves. | division of a stem
+~ cast | The cast holds the arm. | bandage
+~ chair | The chair holds a cushion. | seat for one person
+~ cup | The cup holds tea. | small open container

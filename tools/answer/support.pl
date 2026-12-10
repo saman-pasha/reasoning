@@ -30,6 +30,14 @@
 %% held-out sample. Since 1.236.0 the argument `second' after the file
 %% asks the model's second opinion of the sentences no check holds whole
 %% (sp_second/2), and support5.txt is that version's held-out sample.
+%% Since 1.237.0 `second' sends every sentence but one a tool proved,
+%% dropped or could not read, as the loop does: the ones a check holds
+%% are counted apart, and a false sentence a check holds that the second
+%% opinion calls false is the loop's `disputed'. With
+%% REASON_LIVE_JUDGE_MODEL in the environment the second opinion is
+%% another model's (answer.pl's header). A line `! S' is a sentence that
+%% the LOOP damaged when it wrote a model's true sentence again
+%% (tools/answer/earnest.pl): counted apart from the true and the false.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -45,9 +53,14 @@ main :-
     exclude([L]>>( L == '' ; sub_atom(L, 0, 1, _, '#') ), Lines0, Lines),
     findall(S-K, ( member(L, Lines), sub_atom(L, 0, 2, _, '+ '), sub_atom(L, 2, _, 0, S), sp_kind(S, K) ), Ts),
     findall(S-K, ( member(L, Lines), sub_atom(L, 0, 2, _, '- '), sub_atom(L, 2, _, 0, S), sp_kind(S, K) ), Fs),
+    findall(S-K, ( member(L, Lines), sub_atom(L, 0, 2, _, '! '), sub_atom(L, 2, _, 0, S), sp_kind(S, K) ), Ds),
     sp_report('true sentences', Ts),
     sp_report('false sentences', Fs),
-    ( Second == on -> sp_second('true sentences', Ts), sp_second('false sentences', Fs) ; true ),
+    ( Ds == [] -> true ; sp_report('damaged sentences', Ds) ),
+    (   Second == on
+    ->  sp_second('true sentences', Ts), sp_second('false sentences', Fs), sp_second('damaged sentences', Ds)
+    ;   true
+    ),
     format("false sentences a check holds:~n"),
     forall(( member(S-K, Fs), sp_held(K) ), format("  ~w  (~w)~n", [S, K])),
     format("true sentences no check holds:~n"),
@@ -87,30 +100,44 @@ sp_report(Label, SKs) :-
     format("  held whole ~w, held by its core alone ~w~n", [W, Co]).
 
 %% THE SECOND OPINION (since 1.236.0; the argument `second' after the
-%% file): the sentences no check holds whole are sent to the model as the
-%% loop sends them (answer:aq_judge/2), twenty-five a call, and its true,
-%% false and unsure are counted. It wants a model (lesson 13's header) or
-%% the replies in the cache.
-sp_second(Label, SKs) :-
-    findall(S, ( member(S-K, SKs), memberchk(K, [model, core]) ), Ss),
-    length(Ss, N),
-    (   catch(answer:aq_model_ready, _, fail)
+%% file): the sentences are sent to the model as the loop sends them
+%% (answer:aq_judge/2), twenty-five a call, and its true, false and unsure
+%% are counted. Since 1.237.0 every sentence goes but one a tool proved,
+%% dropped or could not read, and the ones a check holds whole are
+%% counted apart from the others. It wants a model (lesson 13's header)
+%% or the replies in the cache.
+sp_second(Label, SKs0) :-
+    findall(S-K, ( member(S-K, SKs0), \+ memberchk(K, [checked, dropped, unread]) ), SKs),
+    findall(S, member(S-_, SKs), Ss),
+    (   Ss == [] -> true
+    ;   catch(answer:aq_model_ready, _, fail)
     ->  sp_batches(Ss, Bs),
         findall(S-V, ( member(B, Bs), answer:aq_judge(B, Vs), member(S-V, Vs) ), SVs),
-        aggregate_all(count, member(_-true, SVs), NT),
-        aggregate_all(count, member(_-false, SVs), NF),
-        aggregate_all(count, member(_-unsure, SVs), NU),
-        NN is N - NT - NF - NU,
-        format("second opinion, ~w no check holds whole: ~w; true ~w, false ~w, unsure ~w, no line ~w~n",
-               [Label, N, NT, NF, NU, NN]),
-        forall(( member(S-V, SVs), sp_second_odd(Label, V) ), format("  ~w  (~w)~n", [S, V]))
+        ( answer:aq_judge_who(other) -> Who = 'another model' ; Who = 'the same model' ),
+        sp_second_line(Label, Who, 'no check holds whole', [model, core], SKs, SVs),
+        sp_second_line(Label, Who, 'a check holds whole', [supported, object, example, chain, kind], SKs, SVs),
+        forall(( member(S-V, SVs), sp_second_odd(Label, V), memberchk(S-K, SKs) ),
+               format("  ~w  (~w; ~w)~n", [S, V, K]))
     ;   format("second opinion, ~w: no model~n", [Label])
     ).
 
+sp_second_line(Label, Who, What, Kinds, SKs, SVs) :-
+    findall(S, ( member(S-K, SKs), memberchk(K, Kinds) ), Ss),
+    length(Ss, N),
+    (   N =:= 0 -> true
+    ;   aggregate_all(count, ( member(S, Ss), memberchk(S-true, SVs) ), NT),
+        aggregate_all(count, ( member(S, Ss), memberchk(S-false, SVs) ), NF),
+        aggregate_all(count, ( member(S, Ss), memberchk(S-unsure, SVs) ), NU),
+        NN is N - NT - NF - NU,
+        format("second opinion (~w), ~w ~w: ~w; true ~w, false ~w, unsure ~w, no line ~w~n",
+               [Who, Label, What, N, NT, NF, NU, NN])
+    ).
+
 %% The lines to look at: a true sentence not called true, a false one not
-%% called false.
+%% called false, and every damaged one.
 sp_second_odd('true sentences', V) :- V \== true.
 sp_second_odd('false sentences', V) :- V \== false.
+sp_second_odd('damaged sentences', _).
 
 sp_batches([], []) :- !.
 sp_batches(Ss, [B|Bs]) :-

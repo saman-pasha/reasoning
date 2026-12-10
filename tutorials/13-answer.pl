@@ -43,7 +43,10 @@
 %% 1.235.0: a plain sentence the reader misses read as its clause (28),
 %% and a core with its object's modifiers off, `N is ADJ', and a person's
 %% or a kind's sense for a noun left (29). Since 1.236.0: the model's
-%% SECOND OPINION on the sentences no tool holds (30).
+%% SECOND OPINION on the sentences no tool holds (30). Since 1.237.0: the
+%% second opinion of every sentence but a proved one, a sentence a tool
+%% and the model disagree on said as DISPUTED, and another model's second
+%% opinion (31).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -90,6 +93,7 @@ main :-
     a_plain_sentence,
     modifiers_off,
     the_second_opinion,
+    every_sentence,
     another_subject,
     format("~ndone~n", []).
 
@@ -646,6 +650,39 @@ the_second_opinion :-
         ( member(L1, Ls), sub_atom(L1, 0, _, _, '  - A rooster crows') -> true ; L1 = none ),
         must('said', L1, '  - A rooster crows at dawn. (the model, and the model asked again; no tool checks it)'),
         answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 31. EVERY SENTENCE BUT A PROVED ONE. Since 1.237.0 the second opinion
+%% is asked of the sentences WordNet's definitions hold too: a loose rule
+%% can hold a false sentence. The model's `false' does not drop such a
+%% sentence. A tool's reading and the model's disagree and neither is a
+%% proof, so the sentence is marked disputed and its source says both.
+%% With REASON_LIVE_JUDGE_MODEL in the environment the second opinion is
+%% ANOTHER model's (the same API, key and address), and the sources say
+%% so: `agreed', and `another model, asked, says that it is false'. A stub
+%% answers here, so no call is made and the name goes nowhere.
+every_sentence :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs.'),
+        assertz(reason_live_stub('A whale sings songs.', judge, '1 false\n2 true')),
+        answer_question(english, 'What is a whale?', _, R),
+        R = answer(_, I, _, _),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('disputed', TKs, ['A whale breathes air through a blowhole.'-disputed(supported), 'A whale sings songs.'-twice]),
+        answer_say(R, S), atomic_list_concat(Ls, '\n', S),
+        ( member(L1, Ls), sub_atom(L1, 0, _, _, '  - A whale breathes') -> true ; L1 = none ),
+        must('said', L1, '  - A whale breathes air through a blowhole. (the model, as WordNet''s definition says; the model, asked again, says that it is false)'),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        setenv('REASON_LIVE_JUDGE_MODEL', another),
+        stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs.'),
+        assertz(reason_live_stub('A whale sings songs.', judge, '1 true\n2 true')),
+        answer_question(english, 'What is a whale?', _, answer(_, I2, _, _)),
+        unsetenv('REASON_LIVE_JUDGE_MODEL'),
+        findall(T-K, member(item(T, [model|_], K), I2), TKs2),
+        must('another model', TKs2, ['A whale breathes air through a blowhole.'-supported, 'A whale sings songs.'-agreed]),
+        answer_set(depth, 2), answer_set(join, on)
     ;   show('WordNet', not_there)
     ).
 

@@ -2,7 +2,9 @@
 # that ANOTHER HAND wrote (since 1.234.0): a language model, asked by
 # tools/answer/sample.pl for 50 true sentences, 50 false ones and 24
 # nouns of more than one meaning, each with a sentence. The lines are as
-# the model wrote them; a person read the labels and filled in, after
+# the model wrote them; the session that made 1.234.0 (a language model,
+# not a person: the header said `a person' through 1.236.0) read the
+# labels and filled in, after
 # the last bar of a noun's line, words of the gloss of WordNet's sense
 # the sentence means (`/' between two that will each do). The file was
 # written BEFORE 1.234.0's changes and is not tuned to: a false sentence

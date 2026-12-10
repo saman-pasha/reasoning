@@ -25,7 +25,7 @@ main :-
                       subject_topic, refers, deeper, join, run_first, core, noun_round, refers_kind,
                       object_example, object_core, left_senses, best_two, pronoun_mods,
                       second_hand, more_support, noun_before, plain_reading, third_sample,
-                      second_opinion, fourth_sample]),
+                      second_opinion, fourth_sample, second_wider, named_sense]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
@@ -340,8 +340,9 @@ terms :-
               ['What is food?', 'What is lift?']),
         findall(T, ( member(item(T, [wordnet], definition), I1), sub_atom(T, 0, _, _, 'A wing') ), Tw0),
         check('the wing that fits', Tw0, ['A wing is a movable organ for flying.']),
-        findall(T, ( member(item(T, [wordnet], definition), I1), sub_atom(T, 0, _, _, 'A feather') ), Ts0),
-        check('the feather that fits', Ts0, ['A feather is the light horny waterproof structure forming the external covering of birds.']),
+        findall(T-K, ( member(item(T, [wordnet], K), I1), sub_atom(T, 0, _, _, 'A feather') ), Ts0),
+        check('the feather that fits (since 1.237.0 its way is named: the definition names birds)', Ts0,
+              ['A feather is the light horny waterproof structure forming the external covering of birds.'-named]),
         findall(T, member(item(T, [wordnet], ranked), I1), Ts1),
         check('no model answered: its sense in common use', Ts1,
               ['Food is any substance that can be metabolized by an animal to give energy and build tissue.']),
@@ -844,10 +845,10 @@ second_opinion :-
         answer_set(second, on),
         aw_fresh, answer_set(depth, 1), answer_set(join, off),
         aw_stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs.'),
-        assertz(reason_live_stub('A whale sings songs.', judge, '1 false')),
+        assertz(reason_live_stub('A whale sings songs.', judge, '1 true\n2 false')),
         answer_question(english, 'What is a whale?', _, answer(_, I4, D4, _)),
         findall(T-K, member(item(T, [model|_], K), I4), TKs4),
-        check('a sentence WordNet holds is not sent: only the song is judged', TKs4-D4,
+        check('since 1.237.0 a sentence WordNet holds is sent too; called true, it keeps its kind', TKs4-D4,
               ['A whale breathes air through a blowhole.'-supported]-[dropped('A whale sings songs.', denied)]),
         ( answer:aq_judge_line(' 12. FALSE', N5, V5) -> true ; N5-V5 = none-none ),
         check('a line of the judge: a number, a word', N5-V5, 12-false)
@@ -866,5 +867,69 @@ fourth_sample :-
         maplist(verdict, ['A clamp holds wood.', 'A rake gathers leaves.'], Vs3),
         check('`holds things'' names no other thing; to rake is to gather with a rake, as in `rake leaves''', Vs3,
               [core('A clamp holds.'), example(rake)])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% ---- 1.237.0 ---------------------------------------------------------------
+
+%% Every sentence but a proved one goes to the second opinion; another
+%% model's (REASON_LIVE_JUDGE_MODEL; a stub answers here, so no call is
+%% made and the name is never sent).
+second_wider :-
+    section('the second opinion of a sentence a tool holds, and another model''s'),
+    (   wordnet_here
+    ->  answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs. A whale swims in rivers.'),
+        assertz(reason_live_stub('A whale sings songs.', judge, '1 false\n2 true\n3 false')),
+        answer_question(english, 'What is a whale?', _, R1),
+        R1 = answer(_, I1, D1, _),
+        findall(T-K, member(item(T, [model|_], K), I1), TKs1),
+        check('a sentence a tool holds, called false: disputed, not dropped', TKs1,
+              ['A whale breathes air through a blowhole.'-disputed(supported), 'A whale sings songs.'-twice]),
+        check('the model''s alone, called false: dropped', D1, [dropped('A whale swims in rivers.', denied)]),
+        answer_say(R1, S1), atomic_list_concat(Ls1, '\n', S1),
+        ( member(La, Ls1), sub_atom(La, 0, _, _, '  - A whale breathes') -> true ; La = none ),
+        check('said: the tool''s reading and the model''s',  La,
+              '  - A whale breathes air through a blowhole. (the model, as WordNet''s definition says; the model, asked again, says that it is false)'),
+        ( answer:aq_judge_who(W1) -> true ; W1 = none ),
+        check('no other model is named: the same model''s word', W1, same),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        setenv('REASON_LIVE_JUDGE_MODEL', another),
+        aw_stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs. A whale swims in rivers.'),
+        assertz(reason_live_stub('A whale sings songs.', judge, '1 false\n2 true\n3 false')),
+        answer_question(english, 'What is a whale?', _, R2),
+        R2 = answer(_, I2, D2, _),
+        answer_say(R2, S2),
+        unsetenv('REASON_LIVE_JUDGE_MODEL'),
+        findall(T-K, member(item(T, [model|_], K), I2), TKs2),
+        check('another model: agreed', TKs2,
+              ['A whale breathes air through a blowhole.'-disputed(supported), 'A whale sings songs.'-agreed]),
+        check('another model: its denial', D2, [dropped('A whale swims in rivers.', denied(other))]),
+        atomic_list_concat(Ls2, '\n', S2),
+        findall(L, ( member(L, Ls2), sub_atom(L, 0, _, _, '  - A whale s') ), Lb),
+        check('said: another model', Lb,
+              ['  - A whale sings songs. (the model, and another model asked; no tool checks it)',
+               '  - A whale swims in rivers. (another model, asked, says that it is false)'])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% A noun's sense by the other noun its definition names; `has' and an
+%% irregular plural in the plain reading.
+named_sense :-
+    section('a definition that names the other noun; has and hooves'),
+    (   wordnet_here
+    ->  left(egg, 'A rooster lays eggs.', H1, G1),
+        check('the egg a bird lays, not the male gland that the rooster''s own definition chose', H1-G1,
+              named-'animal reproductive body consisting of an ovum or embryo together with nutritive and protective envelopes'),
+        left(wing, 'A plane has wings.', H2, _),
+        check('a whole in the sentence: the part rule''s ground stands', H2, part(plane)),
+        ( answer:aq_read(english, 'A pony has hooves.', C3) -> true ; C3 = none ),
+        check('has is have, and hooves is hoof (noun.exc) where the writer says hoofs', C3,
+              clause(have, present, pos, np(pony, sg, indef, []), np(hoof, pl, indef, []))),
+        maplist(verdict, ['A pony has hooves.', 'A wolf has sharp teeth.'], Vs4),
+        check('a hoof is a part of an ungulate; a wolf''s teeth without `sharp''', Vs4,
+              [agrees([wordnet]), core('A wolf has teeth.')]),
+        ( answer:aq_plain_read(english, 'A centipede has 30 to 382 legs.', C5) -> true ; C5 = none ),
+        check('a number in digits is no token: the clause `has to legs'' is not the sentence', C5, none)
     ;   skip('WordNet''s files are not there')
     ).

@@ -1,0 +1,52 @@
+# tools/answer/earnest.txt -- questions for tools/answer/earnest.pl
+# (since 1.237.0). The first 24 ask what a thing is that a language model
+# knows less well than a dog or a hammer; the 24 after them ask for a
+# number, where a model's sentence can be false in a detail.
+What is a pangolin?
+What is a tapir?
+What is an okapi?
+What is a theodolite?
+What is a sextant?
+What is an astrolabe?
+What is a loom?
+What is a lathe?
+What is a kiln?
+What is a capacitor?
+What is a carburetor?
+What is a spleen?
+What is a pancreas?
+What is a lichen?
+What is a mangrove?
+What is a fjord?
+What is a geyser?
+What is a monsoon?
+What is a notary?
+What is a cooper?
+What is a harpsichord?
+What is a zither?
+What is a platypus?
+What is a tuatara?
+How many legs does a crab have?
+How many legs does a scorpion have?
+How many legs does a tick have?
+How many arms does a squid have?
+How many arms does a starfish have?
+How many hearts does an octopus have?
+How many eyes does a bee have?
+How many eyes does a spider have?
+How many wings does a dragonfly have?
+How many wings does a fly have?
+How many toes does an ostrich have?
+How many toes does a cat have?
+How many strings does a balalaika have?
+How many strings does a mandolin have?
+How many strings does a banjo have?
+How many strings does a harp have?
+How many valves does a trumpet have?
+How many pedals does a piano have?
+How many lungs does a snake have?
+How many bones does a shark have?
+How many legs does a centipede have?
+How many legs does a millipede have?
+How many horns does a rhinoceros have?
+How many players does a rugby team have?

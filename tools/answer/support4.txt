@@ -7,8 +7,10 @@
 # rules were made and measured ONCE, at 1.234.0 and at 1.235.0, with no
 # rule changed after it. Sample 3 was read while 1.235.0's rules were
 # made, so this is 1.235.0's number to believe. The lines are as the
-# model wrote them; a person read the labels and filled in the gloss
-# words before the measure ran (`/' between words that will each do: an
+# model wrote them; the session that made 1.235.0 (a language model,
+# not a person: the header said `a person' through 1.236.0) read the
+# labels and filled in the gloss words before the measure ran (`/'
+# between words that will each do: an
 # envelope's address is the written directions or the place, a check that
 # covers a meal the bill or the order to a bank, a cork that floats the
 # bark, the plug or the float). ONE LABEL WAS CORRECTED AFTER THE MEASURE:

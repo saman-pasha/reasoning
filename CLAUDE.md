@@ -237,6 +237,34 @@ pointer). **A sample's nouns call can be cut off**: sample 5's reply
 ended at the token limit after three lines; check the three counts
 (`+`, `-`, `~`) of a new sample before it is used.
 
+Since 1.237.0 (the 1.236.0 not-done list): **every kind but `checked`
+and `unread` is sent** (`aq_second_kind/1`); a `false` drops only kinds
+`model` and `core(_)` (`aq_second_drops/1`) and makes any other
+`disputed(Kind)`, whose rank and source text are `Kind`'s with the
+model's `false` after it. **So a test's `judge` stub numbers every such
+sentence**, the tool-held ones too, in `sort/2`'s order. **Another
+model**: `REASON_LIVE_JUDGE_MODEL` (`aq_judge_who/1`); `aq_judge_ask/3`
+sets `REASON_LIVE_MODEL` around the one call and puts it back, and with
+a stub it makes no call, so a test sets the variable to any word and
+unsets it after. Never write the endpoint's model names into a file of
+the tree. **`aq_named_def/3`** stands before `fitting` in
+`aq_left_sense/7` and yields to `aq_part_def/4`. **The plain reading**
+takes `has` (`aq_v3/2`) and a noun.exc plural (`aq_nexc/2`,
+`aq_plain_same/2`); **`aq_tokens/2` leaves out a number in digits**, so a
+test that two texts are the same compares the count of their spaced
+words too (`aq_spaced/2`: `A centipede has 30 to 382 legs.` read as `has
+to legs` before it). **tools/answer/earnest.pl** prints `? S` lines from
+the loop's answers; a reader marks them `+`, `-` or `!` (a sentence the
+loop damaged; support.pl counts `!` apart). **The loop asks no model
+with no key set**, the cache or not: earnest.pl and a `second` measure
+want the key even where every reply is cached (sample.pl calls
+`lv_ask` itself and runs from the cache). **A label is the reader's**:
+say who read a sample (the session is a language model, not a person).
+**The sample tool** prints `# SHORT` for a kind with too few whole
+lines and asks one kind alone where it is named before the files; a
+reply with no text at a limit wants a higher `REASON_LIVE_MAX_TOKENS`
+(the nouns of sample 6 took 32 000).
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes
