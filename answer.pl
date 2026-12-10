@@ -26,6 +26,29 @@
 %% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list), and
 %% "Next" again (1.238.0: the 1.237.0 not-done list).
 %%
+%% SINCE 1.242.0: A SENTENCE READ BY ITS HEAD.
+%%   * a sentence that the reader cannot read whole is read by its HEAD
+%%     (option heads, on; aq_sentence_head/7, aq_heads/2): the sentence
+%%     with a tail cut (`A pangolin rolls into a ball when threatened.':
+%%     `A pangolin rolls into a ball.'), with words out (`called X', the
+%%     noun before a name, a range's numbers) or with `to' in after
+%%     `helps'. The head's claim goes to the checks and the loop says the
+%%     model's WHOLE sentence: item(S, Sources, head(Kind, Head)) where a
+%%     check holds the head (`for its part `Head' only; no tool checks
+%%     the rest'), item(S, [model], model) where none does, and the
+%%     sentence dropped where a check denies the head. No head is made
+%%     where a cut can change what the sentence says (aq_heads/2's
+%%     comment);
+%%   * a sentence about ANOTHER SUBJECT in the question's own round is
+%%     kept as any other (option stray, keep; aq_topic_place/5), and
+%%     brings no noun to a next round ('$aq_stray'/1); a noun's round
+%%     drops it as before, and option stray: drop drops it in every
+%%     round, as through 1.241.0;
+%%   * a reading that takes the verb for a plural noun is none
+%%     (aq_misread/2: `The device mixes fuel with air for an engine.');
+%%   * the measure reads a sentence by its head too (aq_read_head/4), and
+%%     the reader has a row for a name (typology_name_add/2).
+%%
 %% SINCE 1.241.0: WORDS THAT NO TABLE HAS.
 %%   * a word of the question or of a reply that the reader has in no
 %%     class gets a noun's row for the time of the question (aq_teach/3,
@@ -379,7 +402,9 @@
 %%      modifiers are a part of its key: `The molten rock' after `Rock is
 %%      ...' is not `It'.
 %%   7. A SENTENCE ABOUT ANOTHER SUBJECT (since 1.230.0) is dropped(S,
-%%      off_topic). Since 1.231.0 a sentence is on the topic where its
+%%      off_topic) -- since 1.242.0 in a noun's round only: the
+%%      question's own round keeps it (option stray). Since 1.231.0 a
+%%      sentence is on the topic where its
 %%      subject is a noun of the round's own nouns (the question's, or a
 %%      defined noun and its sentence's) or of a sentence kept so far, or
 %%      where one of its nouns is one of the round's own nouns, or a part,
@@ -415,6 +440,8 @@
 :- dynamic '$aq_lead'/3.        % Text, Noun-Number-Modifiers, the words that name its subject
 :- dynamic '$aq_join'/3.        % Text, Next text, the two joined as one sentence
 :- dynamic '$aq_part'/3.        % Text, Next text, Sentence: the two parts of one sentence of two verbs
+:- dynamic '$aq_headed'/1.      % Text: a kept sentence read by its head alone
+:- dynamic '$aq_stray'/1.       % Text: a kept sentence of the question's round about another subject
 :- dynamic '$aq_frames'/2.      % Verb, the sentence frames of WordNet's senses of it
 :- dynamic '$aq_row'/3.         % Language, Noun, Plural (or Adjective, adjective): a row the question gave the reader
 :- dynamic '$aq_kinds'/3.       % WordNet dir, Noun, the words that name it as a source
@@ -437,6 +464,8 @@ aq_default(pronouns, on).
 aq_default(join, on).
 aq_default(term_sentences, 2).
 aq_default(second, on).
+aq_default(heads, on).
+aq_default(stray, keep).
 
 answer_set(O, V) :-
     must_be(atom, O),
@@ -614,6 +643,7 @@ aq_run(L, Text, Placed, Dropped, Calls, Rounds) :-
     nb_setval('$aq_calls', 0), nb_setval('$aq_asked', 0), nb_setval('$aq_rest_said', false),
     nb_setval('$aq_text', Text),
     retractall('$aq_claim'(_, _)),
+    retractall('$aq_stray'(_)),
     expand_text(L, Text, Out),
     (   last(Out, Q-sentence(_, _, _, Xs, _)), Xs = [expanded(A0, Rs0)|_]
     ->  aq_as_definition(A0, Rs0, A, Rs),
@@ -726,6 +756,7 @@ aq_second_kind(K) :- K \== checked, K \== unread.
 %% The kinds a `false' drops: the model's alone, and a core.
 aq_second_drops(model).
 aq_second_drops(core(_)).
+aq_second_drops(head(_, _)).
 
 aq_second_why(same, denied).
 aq_second_why(other, denied(other)).
@@ -824,7 +855,8 @@ aq_round(L, Q, A, Rs, Kind, Items, Dropped, Terms, Defs, How) :-
         findall(I, member(kept(I, _, _), Kept), MItems),
         append([Local, Lead, MItems], Items),
         append(MDropped, LDropped, Dropped),
-        findall(term(NP, S), ( member(kept(item(S, _, _), C, _), Kept), aq_np(C, NP0), aq_term_worth(C, NP0),
+        findall(term(NP, S), ( member(kept(item(S, _, _), C, _), Kept), \+ '$aq_stray'(S),
+                               aq_np(C, NP0), aq_term_worth(C, NP0),
                                aq_term_np(NP0, NP) ), Terms),
         (   Local \== [] -> How = local
         ;   atom(Reply), Reply \== no -> How = asked
@@ -1331,8 +1363,19 @@ aq_read_taught(L, S0, C) :-
         C1 =.. [clause, _, _, _, np(N, _, _, _)|_],
         \+ ( C0 \== none, aq_subject(C0, np(N, _, _, _)), aq_reading(L, C0, S, _) )
     ->  C = C1
-    ;   C0 \== none, aq_reading(L, C0, S, _), C = C0
+    ;   C0 \== none, aq_reading(L, C0, S, _), \+ aq_misread(C0, S), C = C0
     ).
+
+%% The measure's reading of a sentence by its head (since 1.242.0), where
+%% aq_read/3 reads none: the head and its claim, with the rows of the
+%% sentence's words.
+aq_read_head(L, S0, S1, C) :-
+    answer_get(heads, on),
+    findall(r(N, P), '$aq_row'(L, N, P), Before),
+    aq_teach(L, reply, S0),
+    (   aq_head_read(L, S0, S10, _, _, _, C0, _) -> R = read(S10, C0) ; R = none ),
+    forall(( '$aq_row'(L, N, P), \+ memberchk(r(N, P), Before) ), aq_untaught_row(L, N, P)),
+    R = read(S1, C).
 
 aq_plain_read(L, S0, C) :-
     atom(S0), sub_atom(S0, _, 1, 0, '.'),
@@ -1448,27 +1491,30 @@ aq_prep(P) :- memberchk(P, [in, on, at, to, with, from, by, for, of, near, under
 %% `Subject is a ... N': a later `the N' of the reply is that subject
 %% (aq_refer/3).
 aq_sentences(Ms, L, NP, Core, Max, Kept, Dropped) :-
-    aq_sentences_walk(Ms, L, NP, t(Core, Core), [], Kept0, Dropped0),
+    ( Max == inf -> Round = main ; Round = term ),
+    aq_sentences_walk(Ms, L, NP, t(Core, Core), [], Round, Kept0, Dropped0),
     aq_best(Kept0, Max, Kept, Over),
     findall(dropped(T, enough), ( member(kept(item(T, _, _), C, _), Over), retractall('$aq_claim'(T, C)) ), Enough),
     append(Dropped0, Enough, Dropped),
     forall(member(O, Kept), aq_store(O)).
 
-aq_sentences_walk([], _, _, _, _, [], []).
-aq_sentences_walk([S-M|Ms], L, NP, t(Core, Grown), Ante, Kept, Dropped) :-
-    aq_sentence(L, NP, t(Core, Grown), Ante, S, M, O),
+aq_sentences_walk([], _, _, _, _, _, [], []).
+aq_sentences_walk([S-M|Ms], L, NP, t(Core, Grown), Ante, Round, Kept, Dropped) :-
+    aq_sentence(L, NP, t(Core, Grown), Ante, Round, S, M, O),
     aq_tokens(S, STs),
-    (   O = kept(_, C, _)
+    (   O = kept(item(KT, _, _), C, _)
     ->  Kept = [O|Kept1], Dropped = Dropped1,
         findall(N, aq_np(C, np(N, _, _, _)), Ns), append(Grown, Ns, Grown1),
         (   C == none -> Ante1 = [unread(STs), said(STs)|Ante]
-        ;   aq_antecedent(C, H, X) -> Ante1 = [H-X, said(STs)|Ante]
-        ;   Ante1 = [said(STs)|Ante]
+        ;   ( aq_antecedent(C, H, X) -> A0 = [H-X] ; A0 = [] ),
+            % a sentence read by its head names more than its claim has
+            ( '$aq_headed'(KT) -> A1 = [unread(STs), said(STs)] ; A1 = [said(STs)] ),
+            append([A0, A1, Ante], Ante1)
         )
     ;   Kept = Kept1, Dropped = [O|Dropped1], Grown1 = Grown,
         ( O = dropped(_, unread) -> Ante1 = [unread(STs), said(STs)|Ante] ; Ante1 = [said(STs)|Ante] )
     ),
-    aq_sentences_walk(Ms, L, NP, t(Core, Grown1), Ante1, Kept1, Dropped1).
+    aq_sentences_walk(Ms, L, NP, t(Core, Grown1), Ante1, Round, Kept1, Dropped1).
 
 %% A noun's round keeps its BEST Max sentences (since 1.233.0; option
 %% term_sentences): a checked one first, then one WordNet's definitions
@@ -1492,19 +1538,22 @@ aq_kind_rank(kind, 2) :- !.
 aq_kind_rank(twice, 3) :- !.
 aq_kind_rank(agreed, 3) :- !.
 aq_kind_rank(core(_), 4) :- !.
+aq_kind_rank(head(_, _), 4) :- !.
 aq_kind_rank(model, 4) :- !.
 aq_kind_rank(_, 5).
 
-aq_sentence(L, NP, Topic, Ante, S, M, O) :-
+aq_sentence(L, NP, Topic, Ante, Round, S, M, O) :-
     (   M = mined(_, _, _, As, _), member(Act, As), Act =.. [F, C0],
         memberchk(F, [store_fact, store_definition, store_rule])
-    ->  (   aq_reading(L, C0, S, Own)
-        ->  aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O)
-        ;   aq_unread(S, Topic, O)
+    ->  (   aq_reading(L, C0, S, Own), \+ aq_misread(C0, S)
+        ->  aq_sentence_read(L, NP, Topic, Ante, Round, S, M, F, C0, Own, O)
+        ;   aq_sentence_head(L, NP, Topic, Ante, Round, S, O0) -> O = O0
+        ;   aq_unread(S, Topic, Round, O)
         )
     ;   M = mined(_, _, _, _, _)
     ->  O = dropped(S, other)
-    ;   aq_unread(S, Topic, O)
+    ;   aq_sentence_head(L, NP, Topic, Ante, Round, S, O0) -> O = O0
+    ;   aq_unread(S, Topic, Round, O)
     ).
 
 %% A SENTENCE THE READER CANNOT READ (option unread; second, since
@@ -1523,10 +1572,14 @@ aq_sentence(L, NP, Topic, Ante, S, M, O) :-
 %%   second off, no model): dropped(S, unread), as before.
 %% It brings no noun to a next round and joins with no sentence. Option
 %% unread: drop drops every such sentence, and keep keeps every one
-%% unjudged, item(S, [model], unread).
-aq_unread(S, Topic, O) :-
+%% unjudged, item(S, [model], unread). Since 1.242.0 the reader's heads
+%% are tried first (aq_sentence_head/7), and in the question's own round
+%% a sentence with no word of the topic goes to the second opinion too
+%% (option stray: keep).
+aq_unread(S, Topic, Round, O) :-
     (   answer_get(unread, keep) -> O = kept(item(S, [model], unread), none, none)
-    ;   answer_get(unread, second), aq_unread_on_topic(S, Topic)
+    ;   answer_get(unread, second),
+        ( aq_unread_on_topic(S, Topic) -> true ; Round == main, answer_get(stray, keep) )
     ->  O = kept(item(S, [model], unread(asked)), none, none)
     ;   O = dropped(S, unread)
     ).
@@ -1541,27 +1594,368 @@ aq_unread_on_topic(S, t(Core, Grown)) :-
     ->  memberchk(N1, Grown)
     ).
 
-aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O) :-
-        (   aq_unword(C0, NP, C1) -> Said = again
-        ;   aq_about_word(C0) -> Said = drop, C1 = C0
-        ;   C1 = C0, Said = as_is
+%% A SENTENCE READ BY ITS HEAD (option heads; on, since 1.242.0). The
+%% reader reads no `A pangolin rolls into a ball when threatened.', no `A
+%% spider uses legs to catch prey.', no `A stalactite is a mineral
+%% formation hanging from a cave ceiling.': 47 of the 758 sentences of
+%% five sets. But it reads `A pangolin rolls into a ball.', `A spider uses
+%% legs.' and `A stalactite is a mineral formation.', and each of those is
+%% a thing its sentence says: the sentence with words CUT that only add to
+%% it. So where the reader reads no sentence S, the loop makes its HEADS
+%% (aq_heads/2), the longest first, and reads each till one is read as its
+%% own words say (aq_reading/4):
+%%   a tail cut  before a word that begins a clause of time, reason or
+%%               place (`when', `because', `until', `where', ...), before
+%%               `to' and a verb (a purpose), before `than' (and `more
+%%               strongly' before it), before a participle after a noun
+%%               (`hanging', `marked', `called'), before `who', `that' or
+%%               `which', or before a preposition (never `of');
+%%   words out   `called X' before the verb (`An enzyme called luciferase
+%%               speeds the reaction.'), the noun before a name (`The
+%%               planet Mars has two moons.': Mars has), a range's numbers
+%%               (`A tuba has three to six valves.': has valves);
+%%   words in    `to' after `helps' (`A tendon helps move a joint.').
+%% The head's claim is the sentence's claim for the topic, the checks and
+%% the next rounds; the loop SAYS THE MODEL'S WHOLE SENTENCE. What a
+%% check holds of the head it holds of that part only, and the source
+%% says so: item(S, Sources, head(Kind, Head)), `the model, as WordNet's
+%% definition says, for its part `A stalactite is a mineral formation.'
+%% only; no tool checks the rest'. A head that no check holds leaves the
+%% sentence the model's alone, item(S, [model], model), and a head that a
+%% check DENIES drops the sentence. Such a sentence joins with no other
+%% ('$aq_headed'/1: a joined sentence is written from the claims, and the
+%% head's claim has not the cut words).
+%% A cut is made by rules, and a rule is not the grammar. What keeps a
+%% head a thing that its sentence says:
+%%   no head of a sentence with a negation or a word that limits (`not',
+%%     `never', `no', `only', `rarely', `without', `unless', `if',
+%%     `except'), with a comma, or with a pronoun;
+%%   no cut before a preposition where the words after hold `or', `each',
+%%     `every', `per', `some', `few', `most' (`A deck has thirteen cards
+%%     in each suit.' has no thirteen cards), nor where the head is `X is
+%%     ADJECTIVE' (`A lentil is rich in protein.' is no `A lentil is
+%%     rich.');
+%%   no cut before a preposition, a participle or a relative word where
+%%     the head has a superlative (`the largest animal on land' is no
+%%     largest animal);
+%%   no purpose cut where the head has a verb that takes a noun and an
+%%     infinitive (`Heat causes ice to melt.' is no `Heat causes ice.').
+%% Four heads a sentence at the most, each read within sixty million
+%% inferences.
+aq_sentence_head(L, NP, Topic, Ante, Round, S, O) :-
+    answer_get(heads, on),
+    aq_head_read(L, S, S1, Tail, M1, F, C0, Own), !,
+    aq_claim_outcome(L, NP, Topic, Ante, Round, S1, M1, F, C0, Own, R),
+    aq_head_outcome(L, R, S, S1, Tail, O).
+
+aq_head_outcome(_, dropped(Why), S, _, _, dropped(S, Why)) :- !.
+aq_head_outcome(L, kept(V, T1, C, M1, Place), S, S1, Tail, kept(Item, C, M1)) :-
+    aq_head_text(Tail, S, S1, T1, T),
+    aq_kept_item(V, T1, item(_, Src, K1)),
+    (   K1 == model -> Item = item(T, Src, model) ; Item = item(T, Src, head(K1, T1)) ),
+    ( '$aq_headed'(T) -> true ; assertz('$aq_headed'(T)) ),
+    aq_kept_note(L, T, C, Place).
+
+%% The text said: the model's sentence; where the loop changed the head's
+%% subject (`the device' is the calculator), the head as the loop says it
+%% and the cut words after it.
+aq_head_text(_, S, S1, T1, S) :- T1 == S1, !.
+aq_head_text(Tail, _, _, T1, T) :-
+    is_list(Tail), Tail \== [], atom_concat(B, '.', T1), !,
+    atomic_list_concat([B|Tail], ' ', T0), atom_concat(T0, '.', T).
+aq_head_text(_, _, _, T1, T1).
+
+aq_head_read(L, S, S1, Tail, M, F, C0, Own) :-
+    aq_heads(S, Hs),
+    member(h(S1, Tail, Kind, Names), Hs),
+    aq_head_mined(L, S1, Names, M0),
+    M0 = mined(_, _, _, As, _), member(Act, As), Act =.. [F, C00],
+    memberchk(F, [store_fact, store_definition, store_rule]),
+    aq_name_claim(Names, C00, C0),
+    ( C0 == C00 -> M = M0 ; catch(mine_ir(C0, M), _, fail) ),
+    aq_reading(L, C0, S1, Own),
+    \+ aq_misread(C0, S1),
+    aq_head_sound(Kind, C0), !.
+
+%% The reader takes a first word `Mars' for the noun `mars' where it has
+%% one: the claim has the name.
+aq_name_claim([], C, C) :- !.
+aq_name_claim(Names, C0, C) :-
+    (   C0 = np(N, sg, mass, []), atom(N), member(Nm, Names), downcase_atom(Nm, N) -> C = name(Nm)
+    ;   compound(C0) -> C0 =.. [F|As0], maplist(aq_name_claim(Names), As0, As), C =.. [F|As]
+    ;   C = C0
+    ).
+
+%% A name that begins a head has a row for the time of the read (the
+%% reader takes a first word with a capital for a name only where a table
+%% has it).
+aq_head_mined(L, S1, Names0, M) :-
+    findall(N, ( member(N, Names0), \+ catch(typology:ty_name(L, _, N, _, _), _, fail) ), Names),
+    setup_call_cleanup(forall(member(N, Names), typology_name_add(L, N)),
+                       ( aq_head_mined(L, S1, M0), aq_reread(L, S1-M0, _-M) ),
+                       forall(member(N, Names), typology_name_del(L, N))).
+
+%% A head has a third of a sentence's budget: it is shorter, and a
+%% sentence can have four.
+aq_head_mined(L, S1, M) :-
+    (   catch(call_with_inference_limit(once(typology_read(L, S1, IR)), 60000000, Lim), _, fail),
+        Lim \== inference_limit_exceeded,
+        catch(mine_ir(IR, M0), _, fail)
+    ->  M = M0
+    ;   M = unread
+    ).
+
+aq_head_sound(Kind, C0) :-
+    \+ aq_sub(neg, C0),
+    \+ ( Kind == prep, C0 = copula(_, _, _, P), \+ aq_head(P, np(_, _, _, _)) ).
+
+%% The heads of a sentence, the longest first: h(Head, Tail, Kind, Names),
+%% Tail the cut words (a list) or `mid' where words inside were changed,
+%% Kind the cut's kind, Names the names that may begin the head.
+aq_heads(S, Hs) :-
+    atom(S), atom_concat(Body, '.', S),
+    atomic_list_concat(Ws, ' ', Body), Ws = [_, _, _|_],
+    \+ ( member(W, Ws), ( W == '' ; sub_atom(W, _, 1, _, Ch), memberchk(Ch, [',', ';', ':', '(', ')', '?', '!', '"']) ) ),
+    maplist(downcase_atom, Ws, Ls),
+    \+ ( member(X, Ls), ( aq_head_blocker(X) ; aq_pronoun(X) ; atom_concat(_, 'n\'t', X) ) ),
+    aq_head_rewrite(Ws, Ws1, Names),
+    (   Ws1 \== Ws -> aq_words_sentence(Ws1, SW), Whole = [h(SW, mid, whole, Names)] ; Whole = [] ),
+    maplist(downcase_atom, Ws1, Ls1),
+    length(Ws1, Len), Last is Len - 1,
+    findall(I-Kind, ( between(2, Last, I0), I is Len + 1 - I0, I >= 2, I =< Last,
+                      aq_head_cut(Ls1, I, Kind) ), Cuts),
+    findall(h(S1, Tail, Kind, Names),
+            ( member(I-Kind, Cuts), length(Hd, I), append(Hd, Tl, Ws1),
+              last(Hd, End), downcase_atom(End, EndL), \+ aq_head_no_end(EndL),
+              aq_words_sentence(Hd, S1),
+              ( Ws1 == Ws -> Tail = Tl ; Tail = mid ) ),
+            Cut),
+    append(Whole, Cut, Hs0),
+    aq_first_n(4, Hs0, Hs).
+
+%% No head ends with a word that begins a thing (`over and', `a', `of').
+aq_head_no_end(W) :-
+    (   memberchk(W, [and, or, but, a, an, the, of, more, less, very, also, than, is, are]) -> true
+    ;   aq_head_prep(W)
+    ).
+
+aq_words_sentence(Ws, S) :- atomic_list_concat(Ws, ' ', B), atom_concat(B, '.', S).
+
+aq_head_blocker(X) :-
+    memberchk(X, [not, never, no, only, rarely, seldom, hardly, barely, without, unless, if, except, nor, neither,
+                  cannot, nobody, nothing, none, either]).
+
+%% The words changed inside: every rewrite that fits, in turn.
+aq_head_rewrite(Ws0, Ws, Names) :-
+    aq_rw_range(Ws0, Ws1),
+    aq_rw_called(Ws1, Ws2),
+    aq_rw_helps(Ws2, Ws3),
+    aq_rw_name(Ws3, Ws, Names).
+
+%% `three to six valves', `30 to 382 legs': the range's numbers out.
+aq_rw_range(Ws0, Ws) :-
+    append(Pre, Rest, Ws0), aq_number_run(Rest, [_|_], [To|Rest1]), downcase_atom(To, to),
+    aq_number_run(Rest1, [_|_], Rest2), Rest2 = [_|_],
+    \+ ( Pre \== [], last(Pre, P), aq_number_word_token(P) ), !,
+    append(Pre, Rest2, Ws).
+aq_rw_range(Ws, Ws).
+
+aq_number_run([W|Ws], [W|Ns], Rest) :- aq_number_word_token(W), !, aq_number_run(Ws, Ns, Rest).
+aq_number_run(Ws, [], Ws).
+
+aq_number_word_token(W) :-
+    downcase_atom(W, D),
+    (   atom_codes(D, Cs), Cs = [_|_], forall(member(Cd, Cs), code_type(Cd, digit)) -> true
+    ;   atomic_list_concat(Ps, '-', D), Ps = [_|_], forall(member(P, Ps), aq_number_token(P))
+    ).
+
+%% `An enzyme called luciferase speeds the reaction.': `called X' out
+%% before a verb's form in -s.
+aq_rw_called(Ws0, Ws) :-
+    append(Pre, [C, _, V|Rest], Ws0), Pre = [_, _|_],
+    downcase_atom(C, Cl), memberchk(Cl, [called, named]),
+    downcase_atom(V, Vl), aq_v3(Vl, _), !,
+    append(Pre, [V|Rest], Ws).
+aq_rw_called(Ws, Ws).
+
+%% `A tendon helps move a joint.': helps to move, where an article comes
+%% after the verb (`helps water flow' has a noun there).
+aq_rw_helps(Ws0, Ws) :-
+    append(Pre, [H, V, A|Rest], Ws0),
+    downcase_atom(H, Hl), memberchk(Hl, [helps, help]),
+    downcase_atom(A, Al), memberchk(Al, [a, an, the]),
+    downcase_atom(V, Vl), Vl == V,
+    catch(expand:ex_wn_offsets(verb, Vl, [_|_]), _, fail), !,
+    append(Pre, [H, to, V, A|Rest], Ws).
+aq_rw_helps(Ws, Ws).
+
+%% `The planet Mars has two moons.': the name alone, at the front, and
+%% after the front `the planet' too.
+aq_rw_name([The, N, Name|Rest], [Name|Rest], [Name]) :-
+    downcase_atom(The, the), Rest = [_|_],
+    downcase_atom(N, N), aq_plain_noun0(N, _, sg),
+    aq_capital_word(Name), !.
+aq_rw_name(Ws, Ws, []).
+
+aq_capital_word(W) :-
+    atom(W), sub_atom(W, 0, 1, _, C), char_type(C, upper),
+    sub_atom(W, 1, _, 0, T), T \== '', \+ ( sub_atom(T, _, 1, _, C2), char_type(C2, upper) ).
+
+%% A cut before the word at place I (the words before it are the head).
+aq_head_cut(Ls, I, Kind) :-
+    length(Hd, I), append(Hd, [W|Tl], Ls),
+    aq_head_cut_kind(W, Hd, Tl, Kind), !.
+
+aq_head_cut_kind(W, _, _, sub) :-
+    memberchk(W, [when, because, until, where, while, as, although, though, since, whereas, once, whenever,
+                  wherever, so]).
+aq_head_cut_kind(to, Hd, [V|_], purpose) :-
+    aq_verb_base_more(V),
+    \+ ( member(H, Hd), ( aq_v3(H, B) -> true ; B = H ), aq_control_verb(B) ).
+aq_head_cut_kind(than, Hd, _, than) :-
+    \+ ( append(_, E, Hd), length(E, N), N =< 2, member(X, E), memberchk(X, [more, less]) ).
+aq_head_cut_kind(W, _, Tl, than) :-
+    memberchk(W, [more, less]), aq_first_n(3, Tl, T3), memberchk(than, T3).
+aq_head_cut_kind(W, Hd, _, part) :-
+    Hd = [_, _, _|_], last(Hd, P),
+    ( aq_participle(W) ; aq_ing_form(W) ),
+    \+ memberchk(P, [is, are, was, were, be, been, being, has, have, had, a, an, the, and, or]),
+    once(aq_plain_noun(P, _, _)),
+    \+ aq_head_superlative(Hd).
+aq_head_cut_kind(W, Hd, _, rel) :-
+    Hd = [_, _, _|_], memberchk(W, [who, that, which, whose, whom]),
+    \+ aq_head_superlative(Hd).
+aq_head_cut_kind(W, Hd, Tl, prep) :-
+    aq_head_prep(W),
+    \+ ( W == to, Tl = [V|_], aq_verb_base_more(V) ),
+    \+ memberchk(or, Tl),
+    aq_first_n(3, Tl, T3),
+    \+ ( append(_, [Q|After], T3), memberchk(Q, [each, every, per, some, few, rare, certain, most, many, several, average]),
+         \+ ( Q == each, After = [other|_] ) ),
+    \+ aq_head_superlative(Hd).
+
+aq_head_prep(W) :-
+    memberchk(W, [in, on, at, into, onto, under, during, from, toward, towards, through, over, with, for, by,
+                  across, around, above, below, between, near, inside, outside, along, against, among, within,
+                  throughout, after, before, beneath, behind, beyond, upon, via, to]).
+
+aq_head_superlative(Hd) :-
+    member(W, Hd),
+    (   memberchk(W, [most, least, first, last, main, chief, top, best, worst]) -> true
+    ;   atom_concat(B, est, W), atom_length(B, Len), Len >= 3
+    ), !.
+
+aq_control_verb(B) :-
+    memberchk(B, [cause, allow, enable, help, let, make, force, tell, ask, want, need, expect, require, lead, get,
+                  permit, teach, prompt, signal, encourage, drive, trigger, order, invite, urge, train, warn,
+                  advise, remind, persuade, stimulate, induce, direct, instruct, compel, motivate, push,
+                  prepare, set, take]).
+
+%% A word that is a verb's base more than a noun (SemCor's counts).
+aq_verb_base_more(V) :-
+    catch(expand:ex_wn_offsets(verb, V, [_|_]), _, fail),
+    \+ memberchk(V, [a, an, the]),
+    aq_pos_tag_sum(V, 2, Tv), aq_tag_sum(V, Tn), Tv >= Tn.
+
+%% A verb's form in -ing (`hanging', `entering', `using').
+aq_ing_form(W) :-
+    atom_concat(B, ing, W), atom_length(B, Len), Len >= 2,
+    (   V = B ; atom_concat(B, e, V) ; sub_atom(B, _, 1, 0, X), atom_concat(V, X, B), sub_atom(V, _, 1, 0, X) ),
+    catch(expand:ex_wn_offsets(verb, V, [_|_]), _, fail), !.
+
+%% A word's SemCor count as a verb (2) or another part of speech, from
+%% cntlist.rev's `word%2:' lines.
+aq_pos_tag_sum(W, Pos, Sum) :-
+    (   expand_get(wordnet, Dir) -> true ; Dir = none ),
+    (   '$aq_tags'(Dir, pos(Pos, W), [_-Sum0]) -> Sum = Sum0
+    ;   (   Dir \== none, atom_concat(Dir, '/cntlist.rev', F), exists_file(F),
+            format(atom(P), '~w%~w:', [W, Pos]),
+            catch(aq_tag_lines(F, P, Lines), _, fail)
+        ->  findall(C, ( member(Line, Lines), split_string(Line, ' ', '', [_, _, CS|_]),
+                         atom_string(CA, CS), atom_number(CA, C) ), Cs),
+            sum_list(Cs, Sum0)
+        ;   Sum0 = 0
         ),
-        (   Said \== drop, aq_refer(C1, Ante, NP, C) -> true ; C = C1 ),
-        (   Said == drop
-        ->  O = dropped(S, about_word)
-        ;   \+ aq_on_topic(C, Topic, Ante)
-        ->  O = dropped(S, off_topic)
+        assertz('$aq_tags'(Dir, pos(Pos, W), [0-Sum0])), Sum = Sum0
+    ).
+
+%% A READING THAT TAKES THE VERB FOR A NOUN (since 1.242.0). The reader
+%% read `The device mixes fuel with air for an engine.' as the device
+%% MIXES (a noun phrase, plural) that FUEL (a verb). Where the claim's
+%% subject is a plural noun with a noun before it, the sentence has that
+%% plural right before the claim's verb, the plural's word is a verb's
+%% form in -s of a word that SemCor has more often as a verb than as a
+%% noun (`mixes', `catches'; not `legs', `arms'), and the claim's verb is
+%% a noun's word too (`fuel', `prey': the object of the other reading;
+%% `The two hard wing covers protect the body.' has no other reading),
+%% the reading is none, and the sentence is read by its head or is not
+%% read.
+aq_misread(C, S) :-
+    C =.. [clause, V, _, _, np(N, pl, _, Mods)|_], atom(V), atom(N),
+    is_list(Mods), memberchk(n(_), Mods),
+    aq_tokens(S, Ts), append(_, [W, V|_], Ts),
+    aq_v3(W, N),
+    aq_senses(V, [_|_]),
+    aq_pos_tag_sum(N, 2, Tv), aq_tag_sum(N, Tn), Tv > Tn, !.
+
+aq_sentence_read(L, NP, Topic, Ante, Round, S, M, F, C0, Own, O) :-
+    aq_claim_outcome(L, NP, Topic, Ante, Round, S, M, F, C0, Own, R),
+    (   R = dropped(Why) -> O = dropped(S, Why)
+    ;   R = kept(V, T, C, M1, Place),
+        aq_kept_item(V, T, Item),
+        O = kept(Item, C, M1),
+        aq_kept_note(L, T, C, Place)
+    ).
+
+%% What the loop does with a claim of a sentence S: dropped(Why), or
+%% kept(Verdict, Text, Claim, Mined, Place), Place on (the topic) or stray.
+aq_claim_outcome(L, NP, Topic, Ante, Round, S, M, F, C0, Own, R) :-
+    (   aq_unword(C0, NP, C1) -> Said = again
+    ;   aq_about_word(C0) -> Said = drop, C1 = C0
+    ;   C1 = C0, Said = as_is
+    ),
+    (   Said \== drop, aq_refer(C1, Ante, NP, C) -> true ; C = C1 ),
+    (   Said == drop
+    ->  R = dropped(about_word)
+    ;   aq_topic_place(C, Topic, Ante, Round, Place),
+        (   Place == off
+        ->  R = dropped(off_topic)
         ;   aq_said(L, Own, C0, C, S, T),
             aq_check(F, C, T, V),
-            (   V = disagrees(Ts) -> O = dropped(S, disagrees(Ts))
-            ;   V = reversed(X, Y) -> O = dropped(S, reversed(X, Y))
-            ;   aq_kept_item(V, T, Item),
-                ( ( Said == again ; C \== C1 ) -> aq_write(L, C, T, TW), aq_mined(L, TW, M1) ; M1 = M ),
-                O = kept(Item, C, M1),
-                assertz('$aq_claim'(T, C)),
-                aq_lead_note(L, T, C)
+            (   V = disagrees(Ts) -> R = dropped(disagrees(Ts))
+            ;   V = reversed(X, Y) -> R = dropped(reversed(X, Y))
+            ;   ( ( Said == again ; C \== C1 ) -> aq_write(L, C, T, TW), aq_mined(L, TW, M1) ; M1 = M ),
+                R = kept(V, T, C, M1, Place)
             )
-        ).
+        )
+    ).
+
+aq_kept_note(L, T, C, Place) :-
+    assertz('$aq_claim'(T, C)),
+    ( Place == stray -> assertz('$aq_stray'(T)) ; true ),
+    aq_lead_note(L, T, C).
+
+%% A SENTENCE ABOUT ANOTHER SUBJECT IN THE QUESTION'S OWN ROUND (option
+%% stray; keep, since 1.242.0; drop through 1.241.0). The loop dropped a
+%% sentence of the reply whose subject is no noun of the topic and no
+%% part, whole or kind of one (aq_on_topic/3). In five sets of replies
+%% that a model wrote in earnest it dropped fifteen sentences so, and
+%% each one is true and of its answer: `A touchscreen displays
+%% information.' in an answer about a smartphone (WordNet has no
+%% touchscreen among a telephone's parts), `A tear gland releases tears.'
+%% of why onions make people cry, `A shoot grows upward.' of how a seed
+%% grows. The model wrote each as an answer to the question itself. So in
+%% the question's own round such a sentence is kept as any other (its
+%% checks, its second opinion), and is marked: it brings NO NOUN to a
+%% next round (the loop asks about no touchscreen). A noun's round drops
+%% it as before: there the model wrote of one noun, and a sentence about
+%% another is no part of that noun's two sentences. Option stray: drop
+%% drops it in every round.
+aq_topic_place(C, Topic, Ante, Round, Place) :-
+    (   aq_on_topic(C, Topic, Ante) -> Place = on
+    ;   Round == main, answer_get(stray, keep) -> Place = stray
+    ;   Place = off
+    ).
 
 %% THE READING SAYS THE WORDS OF THE SENTENCE (since 1.238.0). The loop
 %% says a model's sentence as the writer writes its claim back, and the
@@ -3380,6 +3774,7 @@ aq_joinable(_, T1, T2) :-
     assertz('$aq_join'(T1, T2, S)),
     aq_lead_put(S, Key, Lead).
 aq_joinable(L, T1, T2) :-
+    \+ '$aq_headed'(T1), \+ '$aq_headed'(T2),
     '$aq_claim'(T1, C1), '$aq_claim'(T2, C2),
     '$aq_lead'(T1, Key, Lead), '$aq_lead'(T2, Key, Lead2),
     aq_one_clause(C1), aq_one_clause(C2),
@@ -3475,6 +3870,9 @@ aq_source_text([model|_], example(V), T) :- !,
 aq_source_text([model|_], chain(P), T) :- !,
     atomic_list_concat(P, ', ', PT),
     format(atom(T), 'the model, as WordNet''s parts say, through ~w', [PT]).
+aq_source_text(S, head(K, H), T) :- !,
+    aq_source_text(S, K, T0),
+    format(atom(T), '~w, for its part `~w'' only; no tool checks the rest', [T0, H]).
 aq_source_text([wordnet], joined(M), T) :- !,
     format(atom(T), 'WordNet, the sense of its entry with `~w''', [M]).
 aq_source_text([wordnet], said, 'WordNet, the sense whose definition has a word of its adjective''s definition') :- !.

@@ -1206,7 +1206,7 @@
                       typology_references/2, typology_reason_ir/2,
                       typology_coverage/4, typology_meaning/3, typology_plural/3,
                       typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2,
-                      typology_noun_add/3, typology_noun_del/3,
+                      typology_noun_add/3, typology_noun_del/3, typology_name_add/2, typology_name_del/2,
                       typology_adjective_add/2, typology_adjective_del/2,
                       typology_phrasal_chance/2, typology_part_adjective/2, typology_chance_adverb/2, typology_phrase_word/3, typology_made_adverb/2, typology_place_adjective/2 ]).
 
@@ -3567,6 +3567,13 @@ typology_adjective_add(L, A) :-
     atom(A), ty_local(assertz(ty_adjective(L, A, any, any, A))).
 typology_adjective_del(L, A) :-
     ty_local(ignore(retract(ty_adjective(L, A, any, any, A)))).
+%% A name's row the same way (since 1.242.0): a word with a capital that
+%% begins a sentence (`Phobos orbits Mars.') is a name only where a table
+%% has it.
+typology_name_add(L, W) :-
+    atom(W), ty_local(assertz(ty_name(L, W, W, none, inanimate))).
+typology_name_del(L, W) :-
+    ty_local(ignore(retract(ty_name(L, W, W, none, inanimate)))).
 ty_ingn_del(L, N) :- ty_chance_plural(N, P), ignore(retract(ty_noun(L, N, none, unknown, N, P))).
 
 %% A plural for a noun a chance gives: English's spelling (s, es after a

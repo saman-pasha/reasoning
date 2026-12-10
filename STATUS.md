@@ -1706,6 +1706,209 @@ the draft's replaced questions are not used and not in the repository.
    no tool are as at 1.237.0; `A mixer mixes batter.` and `A pore lets
    sweat out.` are not read.
 
+**1.242.0: A SENTENCE READ BY ITS HEAD** (the owner, 2026-12-10: "Next";
+the 1.241.0 not-done list, items 1 and 3).
+
+**A sentence read by its head** (item 1; option `heads`, on;
+`aq_sentence_head/7`, `aq_heads/2`, `aq_head_read/8`). The reader reads
+no `A pangolin rolls into a ball when threatened.`, no `A spider uses
+legs to catch prey.` and no `A stalactite is a mineral formation hanging
+from a cave ceiling.`: 47 of the 758 sentences of five sets. It reads `A
+pangolin rolls into a ball.`, `A spider uses legs.` and `A stalactite is
+a mineral formation.`, and each of those is a thing that its sentence
+says. So where the reader reads no sentence, the loop makes its HEADS,
+the longest first, and reads each until one is read as its own words say
+(`aq_reading/4`):
+
+| the head | the rule | an example |
+|---|---|---|
+| a tail cut | before `when`, `because`, `until`, `where`, `while`, `as` and the like | `A capacitor releases stored charge` when a circuit demands current |
+| | before `to` and a verb (a purpose) | `A spider uses legs` to catch prey |
+| | before `than`, and before `more` or `less` with `than` after it | `The ocean absorbs red light` more strongly than blue light |
+| | before a participle after a noun | `A sundial has a flat face` marked with hour lines |
+| | before `who`, `that`, `which` | `A wheelwright is a craftsperson` who builds wooden wheels |
+| | before a preposition (never `of`) | `A glacier moves slowly downhill` under the weight of the ice |
+| words out | `called X` before the verb | `An enzyme` called luciferase `speeds the reaction` |
+| | the noun before a name | The planet `Mars has two moons` |
+| | a range's numbers | `A tuba has` three to six `valves` |
+| words in | `to` after `helps` | `A tendon helps` to `move a joint` |
+
+The head's claim is the sentence's claim for the topic, the checks, the
+pronoun and the next rounds. The loop SAYS THE MODEL'S WHOLE SENTENCE. A
+check that holds the head holds that part only, and the kind and the
+source say so: `item(S, Sources, head(Kind, Head))`, `the model, checked
+by WordNet, for its part `A tuba has valves.' only; no tool checks the
+rest`. A head that no check holds leaves the sentence the model's alone
+(`item(S, [model], model)`), and a head that a check DENIES drops the
+sentence. A sentence read by its head joins with no other sentence (the
+join is written from the claims, and the head's claim has not the cut
+words), and the second opinion judges it as it judges any sentence that
+no tool holds whole.
+
+A cut is made by rules of words, and such a rule is not the grammar.
+What keeps a head a thing that its sentence says: no head of a sentence
+with a negation or a word that limits (`not`, `never`, `no`, `only`,
+`without`, `unless`, `if`, `except`), with a comma, or with a pronoun;
+no cut before a preposition where the words after it have `or`, `each`,
+`every`, `per`, `some`, `few` or `most` (`A deck has thirteen cards in
+each suit.` has no thirteen cards), nor where the head is `X is
+ADJECTIVE` (`A lentil is rich in protein.` is no `A lentil is rich.`);
+no cut before a preposition, a participle or a relative word where the
+head has a superlative; no purpose cut where the head has a verb that
+takes a noun and an infinitive (`Heat causes ice to melt.` is no `Heat
+causes ice.`). A sentence has four heads at the most, and each is read
+within sixty million inferences (a sentence has two hundred million).
+The reader has a row for a name for the time of a read
+(`typology_name_add/2`, new): a first word with a capital is a name only
+where a table has it (`Phobos orbits Mars.`).
+
+**A reading that takes the verb for a noun** (`aq_misread/2`). The
+reader read `The device mixes fuel with air for an engine.` as the
+device MIXES (a plural noun phrase) that FUEL. Where a claim's subject
+is a plural noun with a noun before it, the sentence has that plural
+right before the claim's verb, the plural's word is a verb's form in -s
+of a word that SemCor has more often as a verb, and the claim's verb is
+a noun's word too, the reading is none. One sentence in the 758 of five
+sets is so; `The two hard wing covers protect the body.` is not
+(`protect` is no noun). The sentence is now read by its head, and said
+as `A carburetor mixes fuel with air for an engine.`
+
+**Another subject in the question's own round** (item 3; option `stray`,
+keep; `aq_topic_place/5`). Through 1.241.0 the loop dropped a sentence
+of a reply whose subject is no noun of the topic and no part, whole or
+kind of one. In the five sets it dropped fifteen so, and each is true
+and of its answer: `A touchscreen displays information.` in an answer
+about a smartphone, `A tear gland releases tears.` of why onions make
+people cry, `A shoot grows upward.` of how a seed grows. The model wrote
+each as an answer to the question itself. Since 1.242.0 the question's
+own round keeps such a sentence as any other (its checks, its second
+opinion), and marks it: it brings NO NOUN to a next round. A noun's
+round drops it as before, and so does every round under `stray: drop`.
+A sentence that the reader cannot read goes to the second opinion in
+the question's own round with or without a word of the topic.
+
+**The measure: a held-out sixth set** (tools/answer/questions6.txt,
+earnest6.txt). 48 new questions (20 what a thing is, 20 a number, 8 why
+or how), written after 1.242.0's rules were made; each question and its
+nouns were looked for in the five earlier sets and in the samples
+BEFORE the run, and none is there. The model of the second and fourth
+sets answered them, and the loop ran once at 1.241.0 and once at 1.242.0
+over the same replies. No rule was changed after.
+
+| the sixth set, 158 sentences | 1.241.0 | 1.242.0 |
+|---|---|---|
+| in the answer, the second opinion off | 138 | 152 |
+| not read | 14 | 6 |
+| about another subject | 6 | 0 |
+| in the answer, the second opinion on | 146 | 155 |
+| of them not read and called true | 11 | 6 |
+| not read and dropped | 3 | 0 |
+| called false by the second opinion | 3 | 3 |
+
+Of the 14 sentences that are in the answer now and were not, 8 are read
+by a head and 6 are about another subject; all 14 are true in the
+session's reading. Two of the 8 heads have a check that holds them
+(`The tundra has permanently frozen subsoil.`, and the core `A mantis
+uses.` of `A mantis uses two front legs.`), and 6 leave the sentence
+the model's alone. The session read all 158: 156
+true, 2 FALSE IN A DETAIL (`The turbine drives generators and engines.`,
+and `The expansion valve cools the compartment.`, one part of a sentence
+of two verbs), none damaged. Twelve are not the model's own words (eight
+parts of four sentences of two verbs, four with the question's noun for
+`the instrument`, `the tool`, `the machine`). In the loop the second
+opinion called both false sentences false, and one true sentence too
+(`A caliper has two adjustable jaws.`). tools/answer/support.pl over
+earnest6.txt: unread 17 to 9, head 0 to 2, the model's alone 74 to 80;
+checked 14, supported 18, kind 3 and core 32 at both versions. The
+second opinion over the whole set (seven calls a model): each model
+called all 133 true sentences that it was asked true; of the two false
+ones each called the turbine's false and the valve's true.
+
+**The seen sets** (the second opinion off; in the answer, not read,
+another subject):
+
+| set | sentences | 1.241.0 | 1.242.0 |
+|---|---|---|---|
+| 1 | 153 | 142, 8, 3 | 150, 3, 0 |
+| 2 | 153 | 136, 11, 3 | 147, 3, 0 |
+| 3 | 145 | 136, 9, 0 | 144, 1, 0 |
+| 4 | 147 | 139, 5, 3 | 145, 2, 0 |
+| 5 | 160 | 140, 14, 6 | 153, 7, 0 |
+
+(Set 2 has three sentences more that say no fact, at both versions.)
+Over the six sets 40 sentences are read by a head (9 with a check that
+holds the head, 31 the model's alone) and 19 of another subject are
+kept. The session read the 40 heads: each is a thing that its sentence
+says. Several say little (`A bear lives.`, `A tamarin lives.`, `A
+sousaphone wraps.`, `The delta forms.`). The six samples of true and
+false sentences: no line moves. support.pl's unread over earnest1 to
+earnest5: 7, 11, 8, 4, 13 to 2, 3, 1, 1, 6.
+
+What the change costs in truth: `A stalagmite forms when dissolved
+calcium carbonate hardens after water evaporates.` (set 3, false in a
+detail) was not read and so not said with the second opinion off; it is
+read by its head now, and is the model's. The loop says more of what the
+model wrote, and with the second opinion off it says more of the model's
+faults too.
+
+A live run of four questions (`What is a calculator?`, `What is a
+volcano?`, `A whale is not a fish. What is a whale?`, `Why do birds
+fly?`): 12 calls, 11 of them from the cache. Three answers are as at
+1.241.0. The calculator's keeps `A user enters numbers and operations
+with a keypad.` and `A display shows the result.`, which 1.241.0
+dropped as about another subject; the second opinion called both true.
+
+test/answer.pl: 233 checks in 49 sections (new: `heads`, `stray`; the
+older sections that teach the topic rule set `stray: drop`, and
+`not_read_second` has sentences with no head). Lesson 13: part 36.
+
+**Not done** (1.242.0):
+
+1. THE READER'S GAPS THAT HAVE NO HEAD: 16 of the five seen sets' 758
+   sentences and 6 of the sixth's 158 are not read. A list with no
+   comma (`A tamarin eats insects fruit and tree sap.`, `The tundra
+   supports mosses lichens and low shrubs.`), two verbs joined by `or`
+   (`A whisk mixes ingredients or beats air into food.`), `makes` or
+   `lets` before a noun and a verb (`The moving air makes the starlight
+   flicker ...`), a word of no table before a noun (`A trichordo
+   bouzouki`, `major arcana cards`), an adjective and a participle
+   after `are` (`The hindwings are membranous and folded under the
+   forewings.`), and `prey` with no article after an adjective.
+2. A HEAD IS MADE BY RULES OF WORDS, not by the grammar. All 40 heads of
+   the six sets are things that their sentences say, but 32 of them
+   were seen while the rules were made, and the rules that refuse a cut
+   (a negation, `in each`, a superlative, `X is ADJECTIVE`, a verb with
+   a noun and an infinitive) were written from thought: no sentence of
+   the six sets tests them. Several heads say little (`A bear lives.`),
+   so the check of such a head holds little. No head is made of a
+   sentence with a comma or a pronoun. A sentence that the reader does
+   not read costs up to four reads more, of sixty million inferences
+   each.
+3. ANOTHER SUBJECT IN THE QUESTION'S OWN ROUND is kept with no test of
+   what it is about: the 19 of the six sets are of their answers, and
+   the models did not drift; a model that does (`A bank lends money.`
+   in an answer about a geode, the tests' stub) is kept too. The second
+   opinion judges truth, not the topic.
+4. No tool checks more than before: of the sixth set's 158 sentences
+   83 are the model's alone in the loop, and a head's check holds its
+   part only (9 sentences of six sets).
+5. 1.241.0's item 2 is as it was: a word of no table gets a row only
+   after `a` or `an`, or in the question (the measure reads `The
+   gharial has a long narrow snout.` alone as not read; the loop, which
+   has the question's row, reads it), and a wrong spelling in the
+   question is taken for a noun.
+6. A number that a definition says of another noun, or with the article
+   alone, is the model's (1.240.0's item 5).
+7. Four sentences false in a detail in 916 that models wrote in earnest
+   (six sets), by a reader that is a language model: still no rate. In
+   the loop the second opinion called both of the sixth set's false,
+   and one true sentence false; in a list with no question each model
+   called one of the two true. A reader that is no language model is
+   wanted.
+8. Sample 6's nouns (9 of 24 wrong or none) and its true sentences with
+   no tool are as at 1.237.0; `A mixer mixes batter.` and `A pore lets
+   sweat out.` are not read.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

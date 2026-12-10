@@ -56,6 +56,9 @@
 %% number in a definition's other words (34). Since 1.241.0: a word that
 %% no table has gets a noun's row for the question, the first sentence
 %% of an answer is on the topic, and the words are split at `and' (35).
+%% Since 1.242.0: a sentence the reader cannot read whole is read by its
+%% head, and a sentence about another subject is kept in the question's
+%% own round (36).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -107,6 +110,7 @@ main :-
     numbers_and_two_verbs,
     not_read_and_named,
     words_no_table_has,
+    read_by_its_head,
     another_subject,
     format("~ndone~n", []).
 
@@ -349,18 +353,67 @@ the_nouns_a_round_defines :-
     ;   show('WordNet', not_there)
     ).
 
-%% 14. ANOTHER SUBJECT. A sentence is kept where its subject is a noun of
-%% the answer so far, or one of its nouns is the question's own, or a
-%% WordNet part, whole or kind of one (since 1.231.0; through 1.230.0 any
-%% noun of the answer so far would do); wings are a bird's parts.
+%% 14. ANOTHER SUBJECT. A sentence is on the topic where its subject is a
+%% noun of the answer so far, or one of its nouns is the question's own,
+%% or a WordNet part, whole or kind of one (since 1.231.0; through 1.230.0
+%% any noun of the answer so far would do); wings are a bird's parts.
+%% Through 1.241.0 a sentence off the topic was dropped in every round.
+%% Since 1.242.0 only a NOUN'S round drops it (part 36): option stray:
+%% drop gives the older rule back for the question's own round.
 another_subject :-
     (   wordnet_here
-    ->  fresh, answer_set(depth, 1),
+    ->  fresh, answer_set(depth, 1), answer_set(stray, drop),
         stub('Why do birds fly?', 'A bird flies to search for food. The wings produce lift. A display shows the result.'),
         answer_question(english, 'Why do birds fly?', T, answer(_, _, D, _)),
         must('kept', T, 'A bird flies to search for food. The wings produce lift.'),
         must('dropped', D, [dropped('A display shows the result.', off_topic)]),
-        answer_set(depth, 2)
+        answer_set(depth, 2), answer_set(stray, keep)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 36. READ BY ITS HEAD, AND ANOTHER SUBJECT IN THE QUESTION'S OWN ROUND
+%% (since 1.242.0). The reader reads no `A pangolin rolls into a ball
+%% when threatened.', but it reads `A pangolin rolls into a ball.', and
+%% that is a thing the sentence says. So the loop reads such a sentence
+%% by its HEAD: the sentence with a tail cut (before `when', `because',
+%% `to' and a verb, `than', a participle after a noun, `who', a
+%% preposition), with words out (`called X', the noun before a name, a
+%% range's numbers) or with `to' in after `helps'. The head's claim goes
+%% to the checks; the loop says the model's WHOLE sentence. A check that
+%% holds the head holds that part only, and the source says so; a head no
+%% check holds leaves the sentence the model's alone; a head that a check
+%% denies drops the sentence. No head is made where a cut can change what
+%% the sentence says (a negation, `only', `in each', a superlative).
+%% And a sentence about ANOTHER SUBJECT in the question's own round is
+%% kept as any other (`A touchscreen displays information.' in an answer
+%% about a smartphone): the model wrote it as an answer to the question.
+%% It brings no noun to a next round. A noun's round drops such a
+%% sentence as before.
+read_by_its_head :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        findall(H, ( answer:aq_heads('A pangolin rolls into a ball when threatened.', Hs), member(h(H, _, _, _), Hs) ), Heads),
+        must('the heads, the longest first', Heads, ['A pangolin rolls into a ball.', 'A pangolin rolls.']),
+        stub('What is a pangolin?', 'A pangolin is a mammal. A pangolin rolls into a ball when threatened.'),
+        answer_question(english, 'What is a pangolin?', A, answer(_, I, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('the whole sentence, the model''s', TKs,
+             ['A pangolin is a mammal.'-checked, 'A pangolin rolls into a ball when threatened.'-model]),
+        show('the answer', A),
+        fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        stub('What is a tuba?', 'A tuba has three to six valves. A player buzzes lips into a mouthpiece.'),
+        answer_question(english, 'What is a tuba?', _, R2), R2 = answer(_, I2, D2, _),
+        findall(T-K, member(item(T, [model|_], K), I2), TKs2),
+        must('a head that a check holds; another subject kept', TKs2-D2,
+             ['A tuba has three to six valves.'-head(checked, 'A tuba has valves.'),
+              'A player buzzes lips into a mouthpiece.'-model]-[]),
+        answer_say(R2, Said2), atomic_list_concat(Ls2, '\n', Said2),
+        ( member(L2, Ls2), sub_atom(L2, 0, _, _, '  - A tuba has three') -> true ; L2 = none ),
+        must('said', L2, '  - A tuba has three to six valves. (the model, checked by WordNet, for its part `A tuba has valves.'' only; no tool checks the rest)'),
+        findall(S-Hs3, ( member(S, ['A bat does not fly when cold.', 'A deck has thirteen cards in each suit.']),
+                         ( answer:aq_heads(S, Hs3) -> true ; Hs3 = none ) ), NoHeads),
+        must('no head', NoHeads, ['A bat does not fly when cold.'-none, 'A deck has thirteen cards in each suit.'-[]]),
+        answer_set(depth, 2), answer_set(join, on), answer_set(second, on)
     ;   show('WordNet', not_there)
     ).
 
@@ -757,8 +810,8 @@ numbers_and_two_verbs :-
     ).
 
 %% 34. NOT READ, AND NAMED BEFORE. The reader cannot read every sentence
-%% (`A tendon helps move a joint.': it reads no verb after `helps').
-%% Through 1.239.0 the loop dropped each such sentence.
+%% (`A trowel spreads mortar or digs small holes.': it reads no two verbs
+%% joined by `or'). Through 1.239.0 the loop dropped each such sentence.
 %% Since 1.240.0 one that has a word of the round's topic goes to the
 %% SECOND OPINION with the sentences no tool holds: `true' keeps it, in
 %% the model's words and said as not read; any other verdict, or no
@@ -773,12 +826,12 @@ numbers_and_two_verbs :-
 not_read_and_named :-
     (   wordnet_here
     ->  fresh, answer_set(depth, 1), answer_set(join, off),
-        stub('What is a tendon?', 'A tendon stiffens when stretched. A tendon helps move a joint.'),
-        assertz(reason_live_stub('A tendon stiffens when stretched.', judge, '1 true\n2 false')),
-        answer_question(english, 'What is a tendon?', _, answer(_, I, D, _)),
+        stub('What is a trowel?', 'A trowel spreads mortar or digs small holes. A trowel smooths wet plaster or lifts small plants.'),
+        assertz(reason_live_stub('A trowel spreads mortar or digs small holes.', judge, '1 false\n2 true')),
+        answer_question(english, 'What is a trowel?', _, answer(_, I, D, _)),
         findall(T-K, member(item(T, [model|_], K), I), TKs),
-        must('not read, and true', TKs, ['A tendon helps move a joint.'-unread(twice)]),
-        must('not read, and false', D, [dropped('A tendon stiffens when stretched.', unread)]),
+        must('not read, and true', TKs, ['A trowel spreads mortar or digs small holes.'-unread(twice)]),
+        must('not read, and false', D, [dropped('A trowel smooths wet plaster or lifts small plants.', unread)]),
         fresh, answer_set(depth, 1), answer_set(join, off),
         stub('What is a geode?', 'A geode contains a cavity lined with crystals. A hard outer shell surrounds the cavity.'),
         answer_question(english, 'What is a geode?', _, answer(_, I2, D2, _)),

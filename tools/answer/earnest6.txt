@@ -1,0 +1,240 @@
+# tools/answer/earnest6.txt -- the sentences a language model wrote IN
+# EARNEST to a sixth set of questions (since 1.242.0), HELD OUT:
+# tools/answer/earnest.pl over tools/answer/questions6.txt, 48
+# questions, written after 1.242.0's rules were made, answered by the
+# model of earnest2.txt and earnest4.txt, and run once at 1.241.0 and
+# once at 1.242.0 over the same replies, with no rule changed after.
+# These are the 158 sentences as 1.242.0 gives them (154 of the
+# model's, four of them said as two parts each). A line `# not in the
+# answer (WHY):' stands before a sentence that the loop does not say
+# (the second opinion off): six. 1.241.0 does not say twenty. Read by
+# tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.242.0, a language model and not
+# a person, from what it knows and with no other source: `+' true as a
+# general fact, `-' false, `!' a sentence that THE LOOP DAMAGED. It
+# found two false in a detail and none damaged: 156 `+', 2 `-'. `The
+# turbine drives generators and engines.' (a turbine drives no engine),
+# and `The expansion valve cools the compartment.', one part of the
+# model's `The expansion valve lowers refrigerant pressure and cools
+# the compartment.' (the evaporator cools the compartment). Twelve of
+# the sentences are not the model's own words: eight are the parts of
+# four sentences of two verbs, and four have the question's noun where
+# the model wrote `the instrument', `the tool' or `the machine'. A
+# person's reading may differ on three: `A serval catches rodents with
+# large ears.' (it finds them with its ears), `A caliper has two
+# adjustable jaws.' (one jaw of a sliding caliper is fixed), and `A
+# long series of echoes produces the rumble.' (the sound of the far
+# parts of the channel comes later too).
+# What is a kinkajou?
++ A kinkajou is a small mammal related to the raccoon.
++ A kinkajou lives in tropical forests of Central and South America.
++ A kinkajou has a long tail that grips branches.
++ A kinkajou eats fruit and nectar at night.
+# What is a serval?
++ A serval is a wild cat.
++ A serval lives in African grasslands.
++ A serval has very long legs.
++ A serval catches rodents with large ears.
+# What is a tamarin?
++ A tamarin is a small monkey.
++ A tamarin lives in Central and South American forests.
++ A tamarin has claw-like nails.
+# not in the answer (the reader cannot read it):
++ A tamarin eats insects fruit and tree sap.
+# What is a coati?
++ A coati is a small mammal related to the raccoon.
++ A coati has a long flexible snout and a ringed tail.
++ A coati lives in forests of Central and South America.
++ A coati searches the ground and trees for fruit insects and small animals.
+# What is a gharial?
++ A gharial is a crocodilian reptile.
++ The gharial has a long narrow snout.
++ The gharial catches fish in rivers.
++ The gharial lives in South Asia.
+# What is a hoopoe?
++ A hoopoe is a bird.
++ The hoopoe has a long curved bill.
++ The hoopoe has a fan-like crest on its head.
++ The hoopoe eats insects.
+# What is a sousaphone?
++ A sousaphone is a large brass instrument.
++ A sousaphone wraps around a musician’s body and projects sound through a forward-facing bell.
++ A musician wears the sousaphone in marching bands.
+# What is a marimba?
++ A marimba is a percussion instrument.
++ A marimba has wooden bars.
++ A player strikes the bars with mallets.
++ The bars produce musical notes.
+# What is a bagpipe?
++ A bagpipe is a wind instrument.
++ The bagpipe holds air in a bag.
++ A player pushes air from the bag through pipes.
++ The pipes make a continuous sound.
+# What is a caliper?
++ A caliper is a measuring tool.
++ A caliper has two adjustable jaws.
++ The jaws grip an object to measure width or diameter.
++ A scale on the caliper shows the measured distance.
+# What is a whisk?
++ A whisk is a kitchen tool.
++ A whisk has a handle and wire loops.
+# not in the answer (the reader cannot read it):
++ A whisk mixes ingredients or beats air into food.
+# What is a colander?
++ A colander is a kitchen bowl with small holes.
++ A colander holds washed vegetables.
++ A colander lets water run out.
+# What is a turbine?
++ A turbine is a machine.
++ A turbine turns moving fluid into spinning motion.
++ A shaft carries the spinning motion to other equipment.
+- The turbine drives generators and engines.
+# What is a sprocket?
++ A sprocket is a wheel with teeth around the edge.
++ The teeth fit into chain links or track holes.
++ A shaft turns the sprocket.
++ The sprocket drives the chain or the track.
+# What is a tonsil?
++ A tonsil is a small mass of tissue at the back of the throat.
++ The tonsil helps the body fight infection.
++ The tonsil contains white blood cells.
+# What is a femur?
++ A femur is the thigh bone.
++ A femur is the longest bone in the human body.
++ A femur supports body weight.
++ A femur connects the hip to the knee.
+# What is an atoll?
++ The atoll is a ring-shaped coral reef.
++ The atoll surrounds a shallow lagoon.
++ The lagoon sits inside the reef ring.
+# What is a tundra?
++ A tundra is a cold treeless biome.
++ The tundra has permanently frozen subsoil called permafrost.
+# not in the answer (the reader cannot read it):
++ The tundra supports mosses lichens and low shrubs.
+# What is a cartographer?
++ A cartographer makes maps.
++ The cartographer collects geographic data.
++ The cartographer records locations.
++ A cartographer turns geographic data into visual maps.
+# What is a stonemason?
++ A stonemason is a skilled worker in stone construction.
++ A stonemason cuts stone blocks to fit a building design.
++ The stonemason carves decorative shapes into stone surfaces.
++ A stonemason repairs damaged stonework on old buildings.
+# How many legs does a flea have?
++ A flea has six legs.
++ A flea uses the legs for jumping.
++ The legs are jointed.
+# How many legs does a mantis have?
++ A mantis has six legs.
++ A mantis uses two front legs for grasping prey.
++ The insect uses the other legs for walking.
+# How many wings does a damselfly have?
++ A damselfly has four wings.
++ A damselfly holds the wings folded along the body at rest.
++ A damselfly uses the wings for flight.
+# How many wings does an earwig have?
++ The earwig has four wings in two pairs.
++ The forewings are short and leathery.
+# not in the answer (the reader cannot read it):
++ The hindwings are membranous and folded under the forewings.
+# How many eyes does a cicada have?
++ A cicada has two large compound eyes.
++ A cicada has three small simple eyes.
++ A cicada has five eyes in total.
+# How many toes does a rhea have?
++ A rhea has three toes on each foot.
++ A rhea uses the toes for balance and running.
+# How many toes does a cassowary have?
++ A cassowary has three toes on each foot.
++ The inner toe carries a long sharp claw.
++ The outer toes help the bird walk.
+# How many fins does a herring have?
++ A herring has one dorsal fin.
++ A herring has one anal fin.
++ A herring has one tail fin.
++ A herring has four paired fins.
+# How many strings does a bouzouki have?
++ A common bouzouki has eight strings.
+# not in the answer (the reader cannot read it):
++ A trichordo bouzouki has six strings.
+# How many holes does a recorder have?
++ A standard recorder has eight holes.
++ A thumb hole sits on the back.
++ The front of a recorder holds seven finger holes.
+# How many sides does a decagon have?
++ A decagon has ten sides.
++ A decagon has ten vertices.
+# How many sides does a nonagon have?
++ A nonagon has nine sides.
++ A nonagon is a polygon.
+# How many vertices does a tetrahedron have?
++ A tetrahedron has four vertices.
++ The four vertices are corner points of the tetrahedron.
+# How many players does a hockey team have?
++ A hockey team has six players on the ice during play.
++ A hockey team uses a larger roster of substitute players.
+# How many players does a handball team have?
++ A handball team has seven players on the court.
++ A handball team uses one goalkeeper and six court players.
++ A handball team may have substitute players on the bench.
+# How many squares does a sudoku grid have?
++ A sudoku grid has 81 squares.
++ The grid contains nine rows and nine columns.
++ A square holds one number.
+# How many years does a decade have?
++ A decade contains ten years.
++ The ten years form one decade.
+# How many wheels does a pram have?
++ A pram has four wheels.
++ The wheels support the pram.
+# How many blades does a windmill have?
++ A traditional windmill has four blades.
++ A modern wind turbine has three blades.
+# How many teeth does an opossum have?
++ The opossum has 50 teeth.
++ The opossum uses the teeth for eating.
+# Why does thunder rumble?
++ A lightning bolt heats a narrow channel of air.
++ The heated air expands faster than sound.
++ A shock wave forms from the expansion.
++ A long series of echoes produces the rumble.
+# Why do stars twinkle?
++ The atmosphere bends starlight through moving pockets of air.
++ A star looks like a tiny point of light.
++ The tiny point of light changes brightness when the atmosphere shifts the light.
+# not in the answer (the reader cannot read it):
++ The moving air makes the starlight flicker and change brightness.
+# How does a refrigerator work?
++ A refrigerator moves heat from a cold compartment to a warmer room.
++ A compressor pressurizes a refrigerant gas.
++ A condenser releases heat from the refrigerant to the room.
++ The expansion valve lowers refrigerant pressure.
+- The expansion valve cools the compartment.
+# How does a parachute work?
++ A parachute creates drag as air fills the canopy.
++ The drag slows a falling object.
++ The canopy traps air.
++ The canopy spreads the load.
++ A person descends at a safer speed.
+# Why do avocados turn brown?
++ The avocado flesh contains an enzyme and phenolic compounds.
++ A cut lets oxygen reach the avocado flesh.
++ The enzyme uses oxygen to convert phenolic compounds into brown pigments.
++ The brown pigments darken the avocado flesh.
+# Why do woodpeckers peck?
++ A woodpecker pecks wood to find insects.
++ A woodpecker pecks wood to make a nest hole.
++ A woodpecker pecks wood to send sounds to other woodpeckers.
+# How does a thermometer work?
++ A thermometer contains a liquid in a glass tube.
++ The liquid expands when warmed.
++ The liquid rises up the tube.
++ The level shows the temperature.
+# Why do tornadoes spin?
++ A wind shear inside a thunderstorm creates a rolling tube of air.
++ An updraft tilts the rolling tube into a vertical column.
++ A shrinking column spins faster as air moves inward.
++ The tornado rotates because the storm concentrates rotation into a tight funnel.

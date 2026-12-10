@@ -385,6 +385,44 @@ away. **The same-model duplicates hit the cache**, which is how the
 fault showed (48 calls, 39 new files). **Never print a cache file**: it
 has the endpoint's model name.
 
+Since 1.242.0 (the 1.241.0 not-done list, items 1 and 3): **a sentence
+that the reader cannot read whole is read by its head**
+(`aq_sentence_head/7` from `aq_sentence/8`, before `aq_unread/4`;
+`aq_heads/2` makes the heads, `aq_head_read/8` reads the first one that
+is read as its own words say). The head's claim goes through
+`aq_claim_outcome/11`, the one body that a whole sentence's claim goes
+through too, and `aq_head_outcome/6` says the model's whole sentence:
+the head as the loop says it and the cut words after it
+(`aq_head_text/5`). **A new kind is `head(Kind, Head)`**: it is in
+`aq_kind_rank/2`, `aq_second_drops/1`, `aq_source_text/3` and
+support.pl's `sp_kind/2`; a new reader of an item's kind takes it.
+**A sentence read by its head is marked `'$aq_headed'/1`** (never
+retracted, as `'$aq_lead'/3`): `aq_joinable/3` joins none, and the
+walk keeps its words as `unread(Tokens)` in the antecedents, because
+the claim has not the cut words (`the chlorophyll` after `a pigment
+called chlorophyll`). **A cut rule is a rule of words**: before a new
+one, think of the sentence that the cut makes false (`in each suit`,
+`rich in protein`, `causes ice to melt`), and give `aq_heads/2` the
+guard in the same change. `to` and a verb is a purpose or nothing,
+never a preposition's cut. **A head is read with its own budget**
+(`aq_head_mined/3`, sixty million inferences, the reader and then
+`mine_ir/2`), not through `mine_sentences/3`, whose budget is two
+hundred million. **The round is an argument now**
+(`aq_sentences_walk/8`, `main` or `term`): `aq_topic_place/5` keeps a
+sentence of another subject in the question's own round (`stray`,
+marked `'$aq_stray'/1`, which `aq_round/10` leaves out of the next
+round's nouns) and drops it in a noun's. **The tests run under the
+defaults** (`aw_defaults` sets `heads: on`, `stray: keep`, `second:
+on`); a section that teaches the topic rule sets `stray: drop`, and
+`aw_fresh` resets no option, so a subtest after `second: off` sets it
+on again. **The second opinion's stub numbers its sentences in sorted
+order**, not in the reply's. **earnest.pl prints one header before
+each sentence that is not read or not said**: count the headers, never
+the lines after one (the first count of the sixth set took three read
+sentences for unread ones). **A held-out set's nouns are looked for in
+the samples too** (`grep -iwl` over support*.txt and earnest[1-5].txt):
+the sixth set's draft had fourteen such nouns, replaced before any run.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes

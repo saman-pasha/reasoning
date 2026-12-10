@@ -38,6 +38,10 @@
 %% another model's (answer.pl's header). A line `! S' is a sentence that
 %% the LOOP damaged when it wrote a model's true sentence again
 %% (tools/answer/earnest.pl): counted apart from the true and the false.
+%% Since 1.242.0 a sentence the reader cannot read whole is read by its
+%% head as the loop reads it (answer:aq_read_head/4): kind `head' where a
+%% check holds the head (the loop's head(Kind, Head): that part only),
+%% model where none does, dropped where a check denies it.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -74,6 +78,9 @@ main :-
 sp_kind(S, K) :-
     (   catch(answer:aq_read(english, S, C), _, fail)
     ->  (   catch(answer:aq_check(store_fact, C, S, V), _, fail) -> sp_name(V, K) ; K = model )
+    ;   catch(answer:aq_read_head(english, S, S1, C1), _, fail)
+    ->  (   catch(answer:aq_check(store_fact, C1, S1, V1), _, fail) -> sp_name(V1, K1) ; K1 = model ),
+        (   memberchk(K1, [model, dropped]) -> K = K1 ; K = head )
     ;   K = unread
     ).
 
@@ -88,16 +95,17 @@ sp_name(example(_), example) :- !.
 sp_name(chain(_), chain) :- !.
 sp_name(_, model).
 
-sp_held(K) :- memberchk(K, [checked, supported, object, example, chain, kind, core]).
+sp_held(K) :- memberchk(K, [checked, supported, object, example, chain, kind, core, head]).
 
 sp_report(Label, SKs) :-
     length(SKs, N),
     format("~w: ~w~n", [Label, N]),
-    forall(member(K, [checked, supported, object, example, chain, kind, core, model, dropped, unread]),
+    forall(member(K, [checked, supported, object, example, chain, kind, core, head, model, dropped, unread]),
            ( aggregate_all(count, member(_-K, SKs), C), C > 0 -> format("  ~w ~w~n", [K, C]) ; true )),
-    aggregate_all(count, ( member(_-K, SKs), sp_held(K), K \== core ), W),
+    aggregate_all(count, ( member(_-K, SKs), sp_held(K), K \== core, K \== head ), W),
     aggregate_all(count, member(_-core, SKs), Co),
-    format("  held whole ~w, held by its core alone ~w~n", [W, Co]).
+    aggregate_all(count, member(_-head, SKs), He),
+    format("  held whole ~w, held by its core alone ~w, by its head alone ~w~n", [W, Co, He]).
 
 %% THE SECOND OPINION (since 1.236.0; the argument `second' after the
 %% file): the sentences are sent to the model as the loop sends them
@@ -114,7 +122,7 @@ sp_second(Label, SKs0) :-
     ->  sp_batches(Ss, Bs),
         findall(S-V, ( member(B, Bs), answer:aq_judge(B, Vs), member(S-V, Vs) ), SVs),
         ( answer:aq_judge_who(other) -> Who = 'another model' ; Who = 'the same model' ),
-        sp_second_line(Label, Who, 'no check holds whole', [model, core], SKs, SVs),
+        sp_second_line(Label, Who, 'no check holds whole', [model, core, head], SKs, SVs),
         sp_second_line(Label, Who, 'a check holds whole', [supported, object, example, chain, kind], SKs, SVs),
         forall(( member(S-V, SVs), sp_second_odd(Label, V), memberchk(S-K, SKs) ),
                format("  ~w  (~w; ~w)~n", [S, V, K]))
