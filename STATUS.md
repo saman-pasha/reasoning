@@ -1192,6 +1192,181 @@ the first set's question more took 1.
 6. `A mixer mixes batter.` (the writer writes no bare `batter`) and `A
    pore lets sweat out.` are not read.
 
+**1.239.0: NUMBERS, AND MORE SENTENCES READ** (the owner, 2026-12-10:
+"Next"; the 1.238.0 not-done list).
+
+**A number in digits** (item 1; `aq_number_words/2`). The reader reads
+number words and no digits: `A piano has 88 keys.` was not read. A
+sentence with digits is now read as its number words say it (0 to 999,
+and a whole number of thousands: `eighty-eight keys`, `three hundred
+sixty-five days`), and said with the model's digits. A reading in which
+a number is a noun's head is no reading (`A centipede has 30 to 382
+legs.`: it has thirty, to legs). The reader does not read `two hundred
+four`, and a year (`1945`) stays as it is: such a sentence is not read.
+
+**A NUMBER IS HELD ONLY WHERE A DEFINITION SAYS IT** (found on the way;
+`aq_check/4`, `aq_number_said/1`). No tool sees a number. WordNet has
+the card as a part of the deck, and that proved `A deck has fifty-three
+cards.` as it proved the true sentence; `one` and `two` are no words of
+a definition's check at all (`A spider has two legs.` was held by `A
+spider has legs.`' words); and `A shark has zero bones.` was PROVED by
+`a shark has bones`. Through 1.238.0 that was so of number words, and
+digits would have made it so of every number. Now a claim with a number
+is held as it stands only where a definition of its subject says that
+number before the noun, four words off at most and no other number
+between:
+
+| the sentence | 1.238.0 | 1.239.0 |
+|---|---|---|
+| `A deck has 52 cards.` (a deck: `a pack of 52 playing cards`) | not read | a tool proves it |
+| `A deck has 53 cards.` | not read (`fifty-three`: proved) | held by its core, `A deck has cards.` |
+| `A spider has eight legs.` (`with eight legs`) | held whole | held whole |
+| `A spider has 6 legs.`, `A spider has two legs.` | not read; held whole | held by its core |
+| `A spider has eight fangs.` (`eight legs, two poison fangs`) | held whole | held by its core |
+| `A year has 365 days.` (`containing 365 (or 366) days`) | not read | held whole |
+| `A cube has six faces.` (`six equal squares as faces`) | held whole | held whole |
+| `A shark has zero bones.` | a tool proves it | the model's alone |
+
+Any other number is the model's: the claim is checked without it, and a
+check that holds that sentence holds the claim's CORE, never the claim.
+A definition's own digits are read as words too (`aq_gloss_words/2`).
+
+**Two verbs of one subject** (item 1; `aq_and_parts/3`). The reader
+reads `A glacier carves and shapes the land.` as two clauses, and the
+loop took the miner's two parts as a sentence not read. Each part is now
+a sentence of its own with its subject said again (`A glacier carves.`,
+`A glacier shapes the land.`), each checked alone, where the two
+clauses written back say the words of the sentence; the paragraph joins
+the two parts again, and not the first of them with the sentence before
+it (`'$aq_part'/2`).
+
+**The plain reading** stands where the reader's own reading is not the
+sentence's (item 1; `aq_reread/3`: `The whale lives in cold Arctic
+waters.` had a plain reading, and the reader's refused one hid it), and
+it takes two objects joined (`A cow eats grass and hay.`).
+
+**The model's own words, wherever the claim is the model's** (item 2;
+`aq_said/6`). The model's sentence is said where the loop changed
+nothing of the claim, also where the writer's text has the same words (a
+capital, `Arctic`; a plural, `hooves`). Where the loop changed the
+SUBJECT alone, the new subject is said with the rest of the model's
+sentence (`aq_resubject/5`, the two subjects of one number): `An
+astrolabe shows the positions of stars on a flat plate.`, which through
+1.238.0 was the writer's `An astrolabe shows stars' positions on a flat
+plate.`. Two sentences are joined in their own words
+(`aq_join_words/4`), where those are the words of the writer's joined
+sentence.
+
+**The measure, held out** (item 3). tools/answer/questions3.txt has 48
+new questions, written after the rules were made (20 of `What is an
+aardvark?`'s kind, 20 for a number, 8 that ask why or how). The model of
+the first set answered them, and the loop ran over the SAME replies once
+at each version, with no rule changed after (tools/answer/earnest3.txt
+has the sentences as 1.239.0 gives them):
+
+| held out: the third set | 1.238.0 | 1.239.0 |
+|---|---|---|
+| sentences the model wrote, as the loop has them | 144 | 145 |
+| of them in the answer | 122 | 126 |
+| in the answer and DAMAGED by the loop | 0 | 0 |
+| not in the answer: not read / another subject | 16 / 6 | 13 / 6 |
+
+The model wrote its numbers as words in this set but for two sentences
+(`A person has 32 permanent teeth.`, `A child has 20 baby teeth.`), so
+the gain is small: those two, and `The diaphragm contracts and flattens
+during inhalation.` as its two parts.
+
+**The session read the 145 sentences** (a language model, not a
+person): 144 true, and one false in a detail by a strict reading (`A
+stalagmite forms when dissolved calcium carbonate hardens after water
+evaporates.`: the mineral hardens as carbon dioxide leaves the water;
+the sentence is not read, so the loop does not say it).
+
+| the 144 true sentences of the third set (tools/answer/support.pl) | 1.238.0 | 1.239.0 |
+|---|---|---|
+| a tool proves them | 16 | 11 |
+| WordNet's definitions hold them whole | 22 | 18 |
+| held by their kind | 1 | 1 |
+| held by the core alone | 14 | 23 |
+| the model's alone | 78 | 80 |
+| not read | 13 | 11 |
+
+The nine that are no more held whole are number sentences whose number
+no definition says: `A butterfly has four wings.`, `A cow has one
+stomach.`, `A horse has one toe on each foot.`, `A lobster has five
+pairs of legs.`, `A unicycle has one wheel.`, `A viola has four
+strings.`, `A year has twelve months.`, `The octopus has eight arms.`,
+`The wings form two pairs.`. All nine are true: the tools never held
+their numbers, and now the kind says so.
+
+**The second opinion of the third set**, of the 122 true sentences sent
+(every one but a proved one and one not read): 121 true and ONE FALSE,
+the same one by each of the two models, `A cobbler makes new shoes.`.
+The session had read it as true, and WordNet's definition says it (`a
+person who makes or repairs shoes`); the models hold to the trade's
+strict use (a cobbler mends). So the model wrote a sentence in earnest
+that the same model, asked again, denies, and the reader and the two
+models differ on it. The tools hold that sentence by its core, so the
+loop with its second opinion on drops it.
+
+**The seen sets and samples**. The first set's questions (the loop over
+the cached replies): 150 sentences at 1.238.0 and 153 at 1.239.0, in
+the answer 126 and 133, not read 18 and 14; the astrolabe's two
+sentences are in the model's words. The second set's: 149 and 153, in
+the answer 115 and 131, not read 25 and 13 (7 of the 8 sentences with
+digits are read, `204 squares` is not; 4 sentences of two verbs are
+two sentences each). Of the six samples ONE line changes: sample 5's `A
+dragonfly has four wings.` goes from proved to its core (true sentences
+held whole 22, now 21). The number rule in the two seen earnest sets:
+
+| true sentences held whole / by the core alone / not read | 1.238.0 | 1.239.0 |
+|---|---|---|
+| tools/answer/earnest1.txt | 50 / 21 / 10 | 37 / 34 / 9 |
+| tools/answer/earnest2.txt | 35 / 16 / 21 | 30 / 24 / 13 |
+
+The second set's one false sentence (the snail's `one eye at the tip of
+each tentacle`) is held by its core at both versions; the core is now
+`A snail carries an eye.`, without the false number.
+
+The stub tests: test/answer.pl, 44 sections (2 new), 190 checks; lesson
+13 with one part more (33). **The live run, 1.239.0**, the same four questions:
+12 calls, all from the cache, and every answer as at 1.238.0 to the
+letter. The third set took 48 calls and its second opinions 5 calls a
+model. By the session's mistake the 1.238.0 run of the third set asked
+the model again (48 calls more) where it was to read the cache; those
+replies are not used and not in the repository.
+
+**Not done** (1.239.0):
+
+1. SENTENCES NOT READ: 13 of the third set's 145, 13 of the second's
+   153, 14 of the first's 153. A word the reader or the writer does not
+   know (`A luthier is a craftsperson.`, `stringed`, `millipede`, `A
+   ukulele has four strings.`, `squid` and `prey` with no article), a
+   clause after `when`, `because`, `until` or `where`, a purpose (`to
+   help digest fat`, `helps move a joint`), a participle after a noun
+   (`a mineral formation hanging from a cave ceiling`), and a number
+   the reader does not read (`204 squares`, `30 to 382 legs`).
+2. A number that a definition says in other words is the model's (`A
+   unicycle has one wheel.`: `a single wheel`; `An octagon has eight
+   sides.` is held, by `eight-sided`). And the knowledge base's own
+   fact with a number is held by its core too, where no definition says
+   the number.
+3. Two false sentences in earnest in 440 (three sets), both false in a
+   detail, and one more that the reader and the two models differ on:
+   still no rate. A reader that is no language model is wanted.
+4. A why question's answer speaks of other things than the question's
+   nouns (6 sentences of the third set are dropped as another subject:
+   `The chlorophyll reflects green light.`).
+5. One sentence takes the measure about four minutes at both versions
+   (`The larger volume lowers the density of ice below the density of
+   liquid water.`); the loop itself answers its question in seconds.
+6. Two verbs of one subject share no object (`carves and shapes the
+   land` is read as `carves`, and `shapes the land`), and a part can
+   stand alone in the answer where the other part is dropped.
+7. Sample 6's nouns (9 of 24 wrong or none) and its true sentences with
+   no tool are as at 1.237.0; `A mixer mixes batter.` and `A pore lets
+   sweat out.` are not read.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

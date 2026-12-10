@@ -26,6 +26,31 @@
 %% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list), and
 %% "Next" again (1.238.0: the 1.237.0 not-done list).
 %%
+%% SINCE 1.239.0: NUMBERS, AND MORE SENTENCES READ.
+%%   * a NUMBER IN DIGITS is read as its number words (aq_number_words/2:
+%%     `A piano has 88 keys.' as `eighty-eight keys'), and said with the
+%%     model's digits; a reading in which a number is a noun's head is
+%%     none (`A centipede has 30 to 382 legs.');
+%%   * A NUMBER IS HELD ONLY WHERE A DEFINITION SAYS IT (aq_check/4,
+%%     aq_number_said/1): no tool sees a number, and WordNet's `a deck
+%%     has cards' held `A deck has 53 cards.' as it held the true
+%%     sentence. A deck's `pack of 52 playing cards' holds 52; any other
+%%     number is the model's, and the tools hold the core without it
+%%     (core(`A piano has keys.')); a sentence that says zero of a thing
+%%     has no core;
+%%   * TWO VERBS OF ONE SUBJECT are two sentences, each checked alone
+%%     (aq_and_parts/3: `A glacier carves and shapes the land.'); the
+%%     paragraph joins them again;
+%%   * the plain reading stands where the reader's own reading is not the
+%%     sentence's (aq_reread/3: `The whale lives in cold Arctic waters.'),
+%%     and it takes two objects joined (`A cow eats grass and hay.');
+%%   * the model's own sentence is said wherever the loop changed nothing
+%%     of the claim (a capital, `hooves'), and with the NEW SUBJECT and
+%%     the model's other words where the loop changed the subject alone
+%%     (aq_said/6, aq_resubject/5: `An astrolabe shows the positions of
+%%     stars on a flat plate.'); two sentences are joined in their own
+%%     words (aq_join_words/4).
+%%
 %% SINCE 1.238.0: THE MODEL'S OWN WORDS. The loop says a model's sentence
 %% as the writer writes its claim back, and that damaged three sentences
 %% of 146 (tools/answer/earnest1.txt). Now:
@@ -346,6 +371,7 @@
 :- dynamic '$aq_deep'/3.        % WordNet dir, Word, the words of its glosses
 :- dynamic '$aq_lead'/3.        % Text, Noun-Number-Modifiers, the words that name its subject
 :- dynamic '$aq_join'/3.        % Text, Next text, the two joined as one sentence
+:- dynamic '$aq_part'/2.        % Text, Next text: the two parts of one sentence of two verbs
 :- dynamic '$aq_kinds'/3.       % WordNet dir, Noun, the words that name it as a source
 :- dynamic '$aq_depth'/3.       % WordNet dir, noun synset, its depth
 :- dynamic '$aq_exc'/3.         % WordNet dir, a verb's irregular form, its base
@@ -835,7 +861,10 @@ aq_model(User, Reply) :-
 %% Max: the sentences a noun's round keeps (option term_sentences, 2,
 %% since 1.232.0), inf for the question's.
 aq_reply(L, NP, Topic, Max, Reply, Kept, Dropped) :-
-    (   catch(mine_sentences(L, Reply, Ms0), _, fail) -> maplist(aq_reread(L), Ms0, Ms) ; Ms = [] ),
+    (   catch(mine_sentences(L, Reply, Ms0), _, fail)
+    ->  maplist(aq_reread(L), Ms0, Ms1), aq_and_parts(L, Ms1, Ms)
+    ;   Ms = []
+    ),
     (   Ms == []
     ->  Kept = [], Dropped = [dropped(Reply, unread)]
     ;   aq_sentences(Ms, L, NP, Topic, Max, Kept, Dropped)
@@ -849,33 +878,135 @@ aq_reply(L, NP, Topic, Max, Reply, Kept, Dropped) :-
 %% object or none, and one adposition phrase or none -- is read as that
 %% clause where the writer writes the clause back as the very words
 %% (aq_plain_read/3), and that reading stands where the reader read
-%% nothing, a phrase, or another subject.
+%% nothing, a phrase, or another subject -- and, since 1.239.0, where the
+%% reader's own reading does not say the words of the sentence
+%% (aq_reading/4: `The whale lives in cold Arctic waters.' was read with
+%% a subject of its own and written back in other words, and through
+%% 1.238.0 the sentence was then not read at all).
+%% A NUMBER IN DIGITS (since 1.239.0): the reader reads number words and
+%% no digits, so a sentence with digits is read as its number words say
+%% it (aq_number_words/2: `A piano has 88 keys.' as `A piano has
+%% eighty-eight keys.').
 aq_reread(L, S-M0, S-M) :-
+    aq_number_words(S, Sn),
+    (   Sn \== S, catch(mine_sentences(L, Sn, [_-Mn]), _, fail), \+ aq_number_head(Mn) -> M1 = Mn ; M1 = M0 ),
     (   aq_plain_read(L, S, C),
         C =.. [clause, _, _, _, np(N, _, _, _)|_],
-        \+ aq_read_subject(M0, N),
-        catch(mine_ir(C, M1), _, fail), M1 = mined(_, _, _, [_|_], _)
-    ->  M = M1
-    ;   M = M0
+        (   \+ aq_read_subject(M1, N) -> true
+        ;   aq_read_claim(M1, C0), \+ aq_reading(L, C0, S, _)
+        ),
+        catch(mine_ir(C, M2), _, fail), M2 = mined(_, _, _, [_|_], _)
+    ->  M = M2
+    ;   M = M1
     ).
 
-aq_read_subject(mined(_, _, _, As, _), N) :-
-    member(Act, As), Act =.. [F, C], memberchk(F, [store_fact, store_definition, store_rule]),
-    aq_subject(C, np(N, _, _, _)), !.
+aq_read_subject(M, N) :-
+    aq_read_claim(M, C), aq_subject(C, np(N, _, _, _)), !.
+
+aq_read_claim(mined(_, _, _, As, _), C) :-
+    member(Act, As), Act =.. [F, C], memberchk(F, [store_fact, store_definition, store_rule]), !.
+
+%% A reading of a sentence with digits in which a number is a noun's head
+%% is no reading (`A centipede has 30 to 382 legs.': it has thirty, to
+%% legs).
+aq_number_head(M) :-
+    aq_read_claim(M, C), aq_np(C, np(H, _, _, _)), aq_number_atom(H), !.
+
+%% A number as the reader and the writer have it: an atom of number words
+%% (eight, 'sixty-five', three_hundred).
+aq_number_atom(A) :-
+    atom(A), aq_tokens(A, Ts), Ts = [_|_],
+    forall(member(T, Ts), aq_number_token(T)).
+
+aq_number_token(T) :- memberchk(T, [hundred, thousand]), !.
+aq_number_token(T) :- catch(expand:ex_nb_unit(T, _), _, fail), !.
+
+%% A text with each number in digits as its words: 0 to 999, and a whole
+%% number of thousands under 100 000. Any other number stays (a year, a
+%% number with a comma or a point), and so does its sentence, unread.
+aq_number_words(S, Sn) :-
+    atom(S), atomic_list_concat(Ws, ' ', S),
+    maplist(aq_number_word, Ws, Ws1), Ws1 \== Ws, !,
+    (   Ws = [W|_], Ws1 = [W1|R1], W1 \== W -> aq_cap(W1, W1c), Ws2 = [W1c|R1] ; Ws2 = Ws1 ),
+    atomic_list_concat(Ws2, ' ', Sn).
+aq_number_words(S, S).
+
+aq_number_word(W, W1) :-
+    (   atom_codes(W, Cs), aq_digits(Cs, Ds, Rest), Ds = [_|_],
+        forall(member(R, Rest), memberchk(R, [0'., 0',, 0';, 0':, 0'?, 0'!])),
+        number_codes(N, Ds), aq_number_text(N, T)
+    ->  atom_codes(RA, Rest), atom_concat(T, RA, W1)
+    ;   W1 = W
+    ).
+
+aq_digits([C|Cs], [C|Ds], Rest) :- C >= 0'0, C =< 0'9, !, aq_digits(Cs, Ds, Rest).
+aq_digits(Cs, [], Cs).
+
+aq_number_text(N, T) :- N =< 99, !, expand:ex_nb_text(N, T).
+aq_number_text(N, T) :-
+    N =< 999, !, H is N // 100, R is N mod 100, expand:ex_nb_text(H, HT),
+    (   R =:= 0 -> atomic_list_concat([HT, hundred], ' ', T)
+    ;   expand:ex_nb_text(R, RT), atomic_list_concat([HT, hundred, RT], ' ', T)
+    ).
+aq_number_text(N, T) :-
+    N < 100000, N mod 1000 =:= 0, K is N // 1000, expand:ex_nb_text(K, KT),
+    atomic_list_concat([KT, thousand], ' ', T).
+
+aq_cap(A, C) :-
+    sub_atom(A, 0, 1, _, F), sub_atom(A, 1, _, 0, R), upcase_atom(F, F1), atom_concat(F1, R, C).
+
+%% TWO VERBS OF ONE SUBJECT (since 1.239.0). The reader reads `A glacier
+%% carves and shapes the land.' as two clauses joined, the second with
+%% the subject of the first, and the miner gives the two as parts
+%% (several(and, Parts)); through 1.238.0 the loop took such a sentence
+%% as not read. Each part is a sentence of its own, with its subject
+%% said again, as the writer writes it (`A glacier carves.', `A glacier
+%% shapes the land.'): each is checked alone, and the paragraph joins
+%% two that stand side by side again (aq_joinable/3). Only where the two
+%% clauses, written back, say the words of the sentence.
+aq_and_parts(_, [], []).
+aq_and_parts(L, [S-M|SMs], Out) :-
+    (   aq_and_split(L, S, M, Parts) -> append(Parts, Out1, Out) ; Out = [S-M|Out1] ),
+    aq_and_parts(L, SMs, Out1).
+
+aq_and_split(L, S, several(and, Rs), Parts) :-
+    Rs = [_, _|_],
+    maplist(aq_part_claim, Rs, Cs0),
+    Cs0 = [C1|_], aq_subject(C1, Subj), Subj = np(_, _, _, _),
+    aq_reading(L, and(Cs0), S, _),
+    maplist(aq_part_subject(Subj), Cs0, Cs),
+    maplist(aq_part_text(L), Cs, Parts),
+    (   Parts = [T1-_, T2-_|_], \+ '$aq_part'(T1, T2) -> assertz('$aq_part'(T1, T2)) ; true ).
+
+aq_part_claim(mined(_, _, _, As, _), C) :- memberchk(store_fact(C), As).
+
+aq_part_subject(Subj, C0, C) :-
+    (   aq_subject(C0, S0), S0 == same -> aq_set_subject(C0, Subj, C) ; C = C0 ).
+
+aq_part_text(L, C, T-M) :-
+    aq_subject(C, np(_, _, _, _)),
+    catch(typology_write(L, C, T), _, fail), atom(T),
+    catch(mine_ir(C, M), _, fail), M = mined(_, _, _, [_|_], _).
 
 %% The claim the loop reads of a sentence (the measure's reading too): the
 %% reader's, or the plain one where that has another subject.
-aq_read(L, S, C) :-
-    (   catch(typology_read(L, S, C0), _, fail) -> true ; C0 = none ),
+aq_read(L, S0, C) :-
+    aq_number_words(S0, S),
+    (   catch(typology_read(L, S, C00), _, fail),
+        \+ ( S \== S0, aq_np(C00, np(H, _, _, _)), aq_number_atom(H) )
+    ->  C0 = C00
+    ;   C0 = none
+    ),
     (   aq_plain_read(L, S, C1),
         C1 =.. [clause, _, _, _, np(N, _, _, _)|_],
-        \+ ( C0 \== none, aq_subject(C0, np(N, _, _, _)) )
+        \+ ( C0 \== none, aq_subject(C0, np(N, _, _, _)), aq_reading(L, C0, S, _) )
     ->  C = C1
     ;   C0 \== none, aq_reading(L, C0, S, _), C = C0
     ).
 
-aq_plain_read(L, S, C) :-
-    atom(S), sub_atom(S, _, 1, 0, '.'),
+aq_plain_read(L, S0, C) :-
+    atom(S0), sub_atom(S0, _, 1, 0, '.'),
+    aq_number_words(S0, S),
     aq_tokens(S, Toks),
     aq_plain_np(Toks, Subj, [Tv|R1]),
     aq_v3(Tv, V),
@@ -915,6 +1046,7 @@ aq_plain_np(Toks, np(N, Num, Det, Mods), Rest) :-
     (   T2 = [W1, W2|Rest], aq_plain_noun(W2, N, Num), aq_plain_compound(W1, N), Mods1 = [n(W1)]
     ;   T2 = [W|Rest], aq_plain_noun(W, N, Num), Mods1 = []
     ),
+    \+ aq_number_atom(N),
     append(Mods0, Mods1, Mods),
     (   Art == none -> ( Num == sg -> Det = mass ; Det = indef )
     ;   Art == indef -> Num == sg, Det = indef
@@ -939,6 +1071,7 @@ aq_plain_adjs(T, [], T).
 %% which the writer does not write, and the plural of thread was not
 %% tried).
 aq_plain_object([], none, []) :- !.
+aq_plain_object(R1, and([O1, O2]), R2) :- aq_plain_np(R1, O1, [and|R3]), aq_plain_np(R3, O2, R2).
 aq_plain_object(R1, Obj, R2) :- aq_plain_np(R1, Obj, R2).
 aq_plain_object(R1, none, R1).
 
@@ -1047,12 +1180,12 @@ aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O) :-
         ->  O = dropped(S, about_word)
         ;   \+ aq_on_topic(C, Topic)
         ->  O = dropped(S, off_topic)
-        ;   ( Own == words, C == C0 -> T = S ; aq_write(L, C, S, T) ),
+        ;   aq_said(L, Own, C0, C, S, T),
             aq_check(F, C, T, V),
             (   V = disagrees(Ts) -> O = dropped(S, disagrees(Ts))
             ;   V = reversed(X, Y) -> O = dropped(S, reversed(X, Y))
             ;   aq_kept_item(V, T, Item),
-                ( ( Said == again ; C \== C1 ) -> aq_mined(L, T, M1) ; M1 = M ),
+                ( ( Said == again ; C \== C1 ) -> aq_write(L, C, T, TW), aq_mined(L, TW, M1) ; M1 = M ),
                 O = kept(Item, C, M1),
                 assertz('$aq_claim'(T, C)),
                 aq_lead_note(L, T, C)
@@ -1077,13 +1210,45 @@ aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O) :-
 %%          one (the `that' of a relative clause the reader made up): the
 %%          reading is not the sentence's, and the sentence is not read.
 %% A sentence with a pronoun is not held to it (the reader says the
-%% pronoun's noun), nor one the writer does not write.
-aq_reading(L, C0, S, Own) :-
-    (   aq_tokens(S, St), member(P, St), aq_pronoun(P) -> Own = same
+%% pronoun's noun: pronoun), nor one the writer does not write. Since
+%% 1.239.0 a sentence with a number in digits is held to its number
+%% words, and is `words'.
+aq_reading(L, C0, S0, Own) :-
+    aq_number_words(S0, S),
+    (   aq_tokens(S, St), member(P, St), aq_pronoun(P) -> Own = pronoun
     ;   catch(typology_write(L, C0, T0), _, fail), atom(T0)
-    ->  aq_faithful(S, T0, Own), Own \== other
+    ->  aq_faithful(S, T0, Own0), Own0 \== other,
+        ( S0 \== S -> Own = words ; Own = Own0 )
     ;   Own = same
     ).
+
+%% The text the loop says of a sentence. Where the writer's text has the
+%% sentence's words in another order (or the sentence has a number in
+%% digits) and the loop changed nothing of the claim, the model's own
+%% sentence. Since 1.239.0 also where the loop changed the SUBJECT alone
+%% (aq_refer/4: `The instrument shows the positions of stars on a flat
+%% plate.', the instrument an astrolabe): the new subject and the rest of
+%% the model's sentence (`An astrolabe shows the positions of stars on a
+%% flat plate.'; through 1.238.0 the writer's `An astrolabe shows stars'
+%% positions on a flat plate.'). In every other case the writer's text.
+%% And since 1.239.0 the model's own sentence where the writer's has the
+%% same words too: they can differ by a capital (`Arctic') or a plural
+%% (`hooves').
+aq_said(L, Own, C0, C, S, T) :-
+    (   memberchk(Own, [same, words]), C == C0 -> T = S
+    ;   memberchk(Own, [same, words]), aq_resubject(L, C0, C, S, T0) -> T = T0
+    ;   aq_write(L, C, S, T)
+    ).
+
+%% The two subjects are of one number, or the verb's form would not fit.
+aq_resubject(L, C0, C, S, T) :-
+    aq_subject(C0, Old), Old = np(_, Num, _, _), aq_subject(C, New), New = np(_, Num, _, _), New \== Old,
+    aq_set_subject(C0, New, C1), C1 == C,
+    aq_np_text(L, Old, OT), aq_np_text(L, New, NT),
+    atom_length(OT, Len), sub_atom(S, 0, Len, _, Front),
+    downcase_atom(Front, Fl), downcase_atom(OT, Fl),
+    sub_atom(S, Len, _, 0, Rest), sub_atom(Rest, 0, 1, _, ' '),
+    aq_cap(NT, NTc), atom_concat(NTc, Rest, T).
 
 aq_pronoun(P) :- memberchk(P, [it, its, they, them, their, he, him, his, she, her, this, these, those, we, you, i]).
 
@@ -1131,7 +1296,90 @@ aq_store(_).
 %% V: agrees(Tools), disagrees(Tools), kind(Tools) (the head of the
 %% predicate proved), supported (WordNet's definition holds every content
 %% word), or not_known.
-aq_check(F, C, T, V) :-
+%% A NUMBER IS HELD ONLY WHERE A DEFINITION SAYS IT (since 1.239.0). The
+%% tools hold `A deck has cards.' (WordNet has the card as a part of the
+%% deck) and no check sees a number: through 1.238.0 `A deck has
+%% fifty-three cards.' was checked as the true sentence is, and `one' and
+%% `two' are no words of a definition's check at all. So a claim with a
+%% number is held as it stands only where a definition of its subject
+%% says that number before the noun (a deck is `a pack of 52 playing
+%% cards', a spider has `eight legs': aq_number_said/1). Any other is
+%% checked WITHOUT its number, and a check that holds that sentence holds
+%% the claim's core, never the claim (core(`A piano has keys.') of `A
+%% piano has 88 keys.': the number is the model's). A claim that says
+%% ZERO of a thing has no such core (`A shark has zero bones.' is no `A
+%% shark has bones.'; through 1.238.0 it was checked by that). The text
+%% of a sentence with digits is checked in its number words.
+aq_check(F, C, T0, V) :-
+    aq_number_words(T0, T),
+    (   aq_unnumber(C, C1), C1 \== C, \+ aq_number_said(C)
+    ->  (   aq_np(C, NP0), aq_np_number(NP0, [zero]) -> V = not_known
+        ;   expand_get(lang, L), catch(typology_write(L, C1, CT), _, fail), atom(CT)
+        ->  aq_check_whole(F, C1, CT, V1),
+            (   aq_holds_whole(V1) -> V = core(CT)
+            ;   V1 == not_known, aq_core_holds(C1, CT) -> V = core(CT)
+            ;   V = V1
+            )
+        ;   V = not_known
+        )
+    ;   aq_check_whole(F, C, T, V)
+    ).
+
+aq_holds_whole(V) :- memberchk(V, [agrees(_), kind(_), supported, chain(_), object(_), example(_)]).
+
+%% The claim without its number is a core, and is held as a core is
+%% (aq_core/2: one word of the subject's definition will do).
+aq_core_holds(Core, CT) :-
+    Core =.. [clause|_],
+    (   aq_verify(Core, agrees(_)) -> true
+    ;   aq_core_support(Core, CT) -> true
+    ;   aq_held_whole(Core, CT)
+    ).
+
+%% A claim without its numbers: a number where an article stands gives
+%% the indefinite article, a number among the modifiers goes.
+aq_unnumber(T, T) :- \+ compound(T), !.
+aq_unnumber(np(N, Num, Det, Mods), np(N1, Num, Det1, Mods1)) :- !,
+    aq_unnumber(N, N1),
+    ( aq_number_atom(Det) -> Det1 = indef ; Det1 = Det ),
+    (   is_list(Mods) -> exclude(aq_number_atom, Mods, Mods0), maplist(aq_unnumber, Mods0, Mods1)
+    ;   Mods1 = Mods
+    ).
+aq_unnumber(T, T1) :- T =.. [F|As], maplist(aq_unnumber, As, As1), T1 =.. [F|As1].
+
+%% Each number of the claim stands in a definition of the subject (its
+%% words before the examples, a number in digits as its words) right
+%% before the noun it counts, four words off at most and no other number
+%% between (`52 playing cards', `365 (or 366) days', a cube's `six equal
+%% squares as faces'; a spider's `eight legs, two poison fangs' says no
+%% eight fangs); the noun as it is, in its plural, or at the front of a
+%% word (`three-sided').
+aq_number_said(C) :-
+    aq_subject(C, np(S, _, _, _)), atom(S),
+    aq_senses(S, Ss), Ss \== [],
+    forall(( aq_np(C, NP), aq_np_number(NP, NToks) ), ( NP = np(N, _, _, _), aq_gloss_number(Ss, NToks, N) )).
+
+aq_np_number(np(_, _, Det, Mods), Toks) :-
+    ( aq_number_atom(Det) -> aq_tokens(Det, T1) ; T1 = [] ),
+    (   is_list(Mods)
+    ->  findall(T, ( member(M, Mods), aq_number_atom(M), aq_tokens(M, Ts), member(T, Ts) ), T2)
+    ;   T2 = []
+    ),
+    append(T1, T2, Toks), Toks \== [].
+
+aq_gloss_number(Ss, NToks, N) :-
+    member(sense(_, _, _, _, G0, _), Ss),
+    ( sub_atom(G0, B, _, _, '"') -> sub_atom(G0, 0, B, _, G1) ; G1 = G0 ),
+    aq_number_words(G1, G), aq_tokens(G, Toks),
+    append(_, Rest, Toks), append(NToks, After, Rest),
+    aq_first_n(4, After, Win0), aq_before_number(Win0, Win), member(Tk, Win),
+    (   aq_same(Tk, N) -> true ; atom_length(N, Len), Len >= 3, sub_atom(Tk, 0, Len, _, N) ), !.
+
+aq_before_number([], []).
+aq_before_number([T|Ts], Win) :-
+    (   aq_number_token(T) -> Win = [] ; Win = [T|Win1], aq_before_number(Ts, Win1) ).
+
+aq_check_whole(F, C, T, V) :-
     (   F == store_rule -> V0 = not_known
     ;   aq_kind_of(C, C1) -> aq_verify(C1, V0)
     ;   aq_verify(C, V0)
@@ -1923,7 +2171,8 @@ aq_lemma_words(Ls, Ws) :-
 %% A gloss's words before its examples (the first double quote).
 aq_gloss_words(G, Ws) :-
     (   sub_atom(G, B, _, _, '"') -> sub_atom(G, 0, B, _, G1) ; G1 = G ),
-    aq_words(G1, Ws).
+    aq_number_words(G1, G2),
+    aq_words(G2, Ws).
 
 %% ---- a sentence about the word ---------------------------------------------
 
@@ -2673,12 +2922,16 @@ aq_paragraph(Items, P) :-
 %% through a blowhole.') in 20 words or fewer; two at most, and the items
 %% keep their sentences whole. The joins are noted as '$aq_join'(Text,
 %% Next, Joined) when the question is answered, with the claims of its
-%% sentences, so answer_say/2 says the same paragraph later.
+%% sentences, so answer_say/2 says the same paragraph later. The two
+%% parts of one sentence of two verbs ('$aq_part'/2, since 1.239.0) are
+%% joined with each other, not the first of them with the sentence
+%% before it (`It is a mass of ice and carves. It shapes the land.').
 aq_join_notes(L, Items) :-
     findall(T, member(item(T, _, _), Items), Ts),
     aq_join_walk(L, Ts).
 
 aq_join_walk(L, [T1, T2|Ts]) :-
+    \+ ( Ts = [T3|_], '$aq_part'(T2, T3) ),
     aq_joinable(L, T1, T2), !,
     aq_join_walk(L, Ts).
 aq_join_walk(L, [_|Ts]) :- !, aq_join_walk(L, Ts).
@@ -2687,13 +2940,29 @@ aq_join_walk(_, []).
 aq_joinable(_, T1, T2) :- '$aq_join'(T1, T2, _), !.
 aq_joinable(L, T1, T2) :-
     '$aq_claim'(T1, C1), '$aq_claim'(T2, C2),
-    '$aq_lead'(T1, Key, Lead), '$aq_lead'(T2, Key, _),
+    '$aq_lead'(T1, Key, Lead), '$aq_lead'(T2, Key, Lead2),
     aq_one_clause(C1), aq_one_clause(C2),
     aq_set_subject(C2, same, C2s),
-    catch(typology_write(L, and([C1, C2s]), J), _, fail), atom(J),
-    atomic_list_concat(Ws, ' ', J), length(Ws, N), N =< 20,
+    catch(typology_write(L, and([C1, C2s]), J0), _, fail), atom(J0),
+    atomic_list_concat(Ws, ' ', J0), length(Ws, N), N =< 20,
+    (   aq_join_words(T1, T2, Lead2, J1), aq_number_words(J1, J1n),
+        aq_faithful(J1n, J0, How), How \== other
+    ->  J = J1
+    ;   J = J0
+    ),
     assertz('$aq_join'(T1, T2, J)),
     aq_lead_put(J, Key, Lead).
+
+%% The two sentences joined in their OWN words (since 1.239.0): the
+%% first without its full stop, `and', the second without its subject.
+%% It stands where it has the words of the writer's joined sentence;
+%% through 1.238.0 the writer's stood, and a sentence the loop said in
+%% the model's words (`the rest of the body') came back in the
+%% paragraph in the writer's (`the body's rest').
+aq_join_words(T1, T2, Lead2, J) :-
+    sub_atom(T1, B, 1, 0, '.'), sub_atom(T1, 0, B, _, F1),
+    atom_concat(Lead2, ' ', P), atom_concat(P, R2, T2),
+    atomic_list_concat([F1, ' and ', R2], J).
 
 aq_one_clause(C) :- compound(C), functor(C, F, _), memberchk(F, [copula, clause]), aq_subject(C, np(_, _, _, _)).
 

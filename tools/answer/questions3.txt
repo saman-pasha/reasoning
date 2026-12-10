@@ -1,0 +1,53 @@
+# tools/answer/questions3.txt -- a third set of questions for
+# tools/answer/earnest.pl (since 1.239.0), HELD OUT: written after
+# 1.239.0's rules were made, answered by the model of the first set,
+# and run once at 1.238.0 and once at 1.239.0. 20 ask what a thing is,
+# 20 ask for a number, and 8 ask why or how.
+What is an aardvark?
+What is a wombat?
+What is a manatee?
+What is an ibex?
+What is a lemur?
+What is a hygrometer?
+What is a sundial?
+What is a winch?
+What is a chisel?
+What is an abacus?
+What is a diaphragm?
+What is a ligament?
+What is a retina?
+What is a delta?
+What is a geode?
+What is a stalagmite?
+What is a blacksmith?
+What is a cobbler?
+What is a bassoon?
+What is a lute?
+How many legs does a beetle have?
+How many legs does a lobster have?
+How many wings does a butterfly have?
+How many arms does an octopus have?
+How many stomachs does a cow have?
+How many toes does a horse have?
+How many teeth does a person have?
+How many chambers does a heart have?
+How many strings does a ukulele have?
+How many strings does a viola have?
+How many sides does an octagon have?
+How many sides does a pentagon have?
+How many edges does a cube have?
+How many players does a basketball team have?
+How many players does a baseball team have?
+How many days does a week have?
+How many months does a year have?
+How many legs does a tripod have?
+How many wheels does a unicycle have?
+How many eyelids does a camel have?
+Why does ice float?
+How does a plant make food?
+Why do birds migrate?
+How does a bee make honey?
+Why is the grass green?
+How does a spider make a web?
+Why do bears sleep in winter?
+How does a bat find food?

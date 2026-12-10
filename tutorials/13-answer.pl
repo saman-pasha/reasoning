@@ -48,7 +48,9 @@
 %% and the model disagree on said as DISPUTED, and another model's second
 %% opinion (31). Since 1.238.0: a sentence said in the MODEL'S OWN WORDS,
 %% a reading that is not the sentence's not read, and a question the
-%% reader does not read asked as it stands (32).
+%% reader does not read asked as it stands (32). Since 1.239.0: a number
+%% in digits read as its words, a number held only where a definition
+%% says it, and two verbs of one subject as two sentences (33).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -97,6 +99,7 @@ main :-
     the_second_opinion,
     every_sentence,
     the_models_own_words,
+    numbers_and_two_verbs,
     another_subject,
     format("~ndone~n", []).
 
@@ -711,6 +714,36 @@ the_models_own_words :-
         stub('Why is the sky blue', 'The sky looks blue.'),
         answer_question(english, 'Why is the sky blue?', T2, _),
         must('a question the reader does not read', T2, 'The sky looks blue.'),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 33. A NUMBER, AND TWO VERBS. The reader reads number words and no
+%% digits. Since 1.239.0 a sentence with digits is read as its number
+%% words say it (`A piano has 88 keys.' as `eighty-eight keys'), and said
+%% with the model's digits. No tool sees a number: WordNet has the card
+%% as a part of the deck, and that held `A deck has 53 cards.' as it held
+%% the true sentence. So a number is held only where a definition of the
+%% subject says it (a deck is `a pack of 52 playing cards'); any other
+%% number is the model's, and the tools hold the core (`A piano has
+%% keys.'). And `A glacier carves and shapes the land.', two verbs of one
+%% subject, is two sentences, each checked alone; the paragraph joins
+%% them again.
+numbers_and_two_verbs :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('How many keys does a piano have?', 'A piano has 88 keys.'),
+        answer_question(english, 'How many keys does a piano have?', _, answer(_, I, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('the digits said, the core held', TKs, ['A piano has 88 keys.'-core('A piano has keys.')]),
+        findall(V, ( member(S, ['A deck has 52 cards.', 'A deck has 53 cards.']),
+                     answer:aq_read(english, S, C), answer:aq_check(store_fact, C, S, V) ), Vs),
+        must('a number a definition says, and one it does not', Vs, [agrees([wordnet]), core('A deck has cards.')]),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a glacier?', 'A glacier is a mass of ice. A glacier carves and shapes the land.'),
+        answer_question(english, 'What is a glacier?', _, answer(_, I2, _, _)),
+        findall(T, member(item(T, [model|_], _), I2), Ts2),
+        must('two verbs, two sentences', Ts2, ['A glacier is a mass of ice.', 'A glacier carves.', 'A glacier shapes the land.']),
         answer_set(depth, 2), answer_set(join, on)
     ;   show('WordNet', not_there)
     ).

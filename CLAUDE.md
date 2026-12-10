@@ -295,6 +295,34 @@ fast-forward). **`scratch/1`'s leftovers after a container restart**
 stop test/answer.pl at `make_directory/1`: clear
 `/tmp/coco_cocolog_test_*` first (cocolog's CLAUDE.md has the command).
 
+Since 1.239.0 (the 1.238.0 not-done list): **a sentence with digits is
+read as its number words** (`aq_number_words/2`, applied in
+`aq_reread/3`, `aq_read/3`, `aq_plain_read/3`, `aq_reading/4` and
+`aq_check/4`; `aq_tokens/2` drops digits, so every word check of a text
+with digits must take the number-words text). **`aq_check/4` is the
+number rule over `aq_check_whole/4`** (the checks as they were): a
+claim with a number (`aq_unnumber/2` changes it) that no definition of
+its subject says (`aq_number_said/1`) is checked WITHOUT the number,
+and a whole verdict becomes `core(CT)`; a `zero` gives `not_known`. **A
+new check that holds a sentence whole goes into `aq_check_whole/4`**,
+never round `aq_check/4`, or it holds numbers no tool saw. A number is
+an atom of number words (`aq_number_atom/1`: `eight`, `'sixty-five'`,
+`three_hundred`), where an article stands or among the modifiers.
+**`aq_and_parts/3`** splits the miner's `several(and, Parts)` into one
+`Text-Mined` pair a part, so test counts of items rise by one for a
+sentence of two verbs; `aq_split/2` is the tokeniser's, an older name.
+It notes the pair as `'$aq_part'/2`, and `aq_join_walk/2` joins no
+sentence with the first part where the second part follows it.
+**`Own`** of `aq_reading/4` is `same`, `words` or `pronoun`
+(`aq_said/6` says the model's sentence for the first two where the
+claim is unchanged, and `aq_resubject/5` where the subject alone
+changed). **The cache has a folder a first byte** (`cache/06/...`): to
+give an older checkout the same replies, copy the files that `git
+status --short` names, not the top folder's listing. Through a wrong
+copy the older version asked the model again and got other replies.
+**One sentence can take the measure minutes** (support.pl over
+earnest3.txt takes about five): start it in the background.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes

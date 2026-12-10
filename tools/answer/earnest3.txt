@@ -1,0 +1,234 @@
+# tools/answer/earnest3.txt -- the sentences a language model wrote IN
+# EARNEST to a third set of questions (since 1.239.0), HELD OUT:
+# tools/answer/earnest.pl over tools/answer/questions3.txt, 48
+# questions, written after 1.239.0's rules were made, answered by the
+# model of earnest1.txt, and run once at 1.238.0 and once at 1.239.0
+# over the same replies, with no rule changed after. These are the 145
+# sentences as the loop of 1.239.0 gives them (at 1.238.0 144: `The
+# diaphragm contracts and flattens during inhalation.' was one sentence
+# there, and not read). A line `# not in the answer (WHY):' stands
+# before a sentence that the loop does not say. Read by
+# tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.239.0, a language model and not
+# a person, from what it knows and with no other source: `+' true as a
+# general fact, `-' false. It found ONE sentence false in a detail, by a
+# strict reading (a stalagmite's mineral hardens as carbon dioxide
+# leaves the water; `after water evaporates' is the common short form),
+# and no sentence that the loop of 1.238.0 or of 1.239.0 damaged. Each
+# of two models, asked again, calls `A cobbler makes new shoes.' false
+# (in the trade's strict use a cobbler mends); WordNet's definition
+# says it (`a person who makes or repairs shoes'), and its mark here is
+# `+'.
+# What is an aardvark?
++ The aardvark is a nocturnal mammal native to Africa.
++ The aardvark has a long snout.
++ The aardvark eats ants and termites.
++ The aardvark uses strong claws to dig burrows.
+# What is a wombat?
++ A wombat is a stocky marsupial.
++ A wombat lives in Australia.
++ A wombat digs burrows with strong claws.
+# What is a manatee?
++ A manatee is a large marine mammal.
++ A manatee lives in shallow coastal waters.
++ A manatee eats aquatic plants.
++ A manatee swims slowly.
+# What is an ibex?
++ The ibex is a wild goat.
++ The ibex lives in rocky mountains.
++ The ibex has long curved horns.
++ The ibex climbs steep cliffs.
+# What is a lemur?
++ A lemur is a small primate.
++ A lemur lives in Madagascar.
++ A lemur has a long tail.
++ A lemur eats fruit and insects.
+# What is a hygrometer?
++ A hygrometer is a measuring instrument.
++ A hygrometer measures water vapor in air.
++ A hygrometer helps people check moisture levels.
+# What is a sundial?
++ A sundial is a device that shows the time of day from sunlight.
++ A raised pointer on a sundial casts a shadow onto the face.
++ The shadow position on the face indicates the current hour.
+# not in the answer (the reader cannot read it):
++ A sundial has a flat face marked with hour lines.
+# What is a winch?
++ A winch is a mechanical device.
++ A winch winds a rope around a drum.
++ A winch pulls a heavy load.
++ A winch uses a motor or a hand crank.
+# What is a chisel?
++ A chisel is a hand tool with a sharp cutting edge.
++ The sharp edge cuts wood or stone or metal.
++ A handle holds the blade and guides the cut.
+# What is an abacus?
++ The abacus is a manual counting tool.
++ The abacus contains beads mounted on rods or wires.
++ The abacus helps a person perform arithmetic calculations.
+# not in the answer (it is about another subject):
++ A person slides the beads to represent numbers.
+# What is a diaphragm?
++ A diaphragm is a dome-shaped muscle.
++ The diaphragm separates the chest cavity from the abdominal cavity.
++ The diaphragm contracts.
++ The diaphragm flattens during inhalation.
+# What is a ligament?
++ A ligament is a band of strong fibrous tissue.
++ A ligament connects one bone to another bone.
++ A ligament stabilizes a joint.
++ A ligament limits harmful movement at a joint.
+# What is a retina?
++ The retina is a layer of tissue at the back of the eye.
++ The retina contains light-sensitive cells.
++ The retina converts light into electrical signals.
++ The retina sends signals to the brain through the optic nerve.
+# What is a delta?
++ The delta often supports rich soil and wetlands.
+# not in the answer (the reader cannot read it):
++ A delta is a low flat landform at the mouth of a river.
+# not in the answer (the reader cannot read it):
++ The delta forms where a river slows and drops sediment into a standing body of water.
+# not in the answer (the reader cannot read it):
++ The delta splits the river into multiple channels called distributaries.
+# What is a geode?
++ A geode is a hollow rock.
++ A geode contains a cavity lined with crystals.
+# not in the answer (it is about another subject):
++ A hard outer shell surrounds the cavity.
+# not in the answer (it is about another subject):
++ Mineral-rich water deposits crystals on the cavity wall.
+# What is a stalagmite?
++ A stalagmite is a cone-shaped mineral deposit on a cave floor.
++ A stalagmite grows upward from water dripping onto the cave floor.
+# not in the answer (the reader cannot read it):
+- A stalagmite forms when dissolved calcium carbonate hardens after water evaporates.
+# What is a blacksmith?
++ A blacksmith is a metalworker.
++ A blacksmith heats iron in a forge.
++ A blacksmith hammers hot iron into shapes.
++ A blacksmith makes tools and horseshoes.
+# What is a cobbler?
++ A cobbler is a shoe repairer.
++ A cobbler mends worn shoes.
++ A cobbler makes new shoes.
+# What is a bassoon?
++ A bassoon is a woodwind instrument.
++ A bassoon has a long wooden tube.
++ A double reed produces the sound.
++ The bassoon plays low notes in an orchestra.
+# What is a lute?
++ A lute has a rounded body and a fretted neck.
++ A player plucks the strings with the fingers.
++ The lute produces a soft sound.
+# not in the answer (the reader cannot read it):
++ A lute is a stringed musical instrument.
+# How many legs does a beetle have?
++ A beetle has six legs.
++ A beetle uses six legs for walking.
+# How many legs does a lobster have?
++ A lobster has ten legs.
++ A lobster has five pairs of legs.
+# How many wings does a butterfly have?
++ A butterfly has four wings.
++ The wings form two pairs.
+# How many arms does an octopus have?
++ The octopus has eight arms.
++ The arms surround the mouth.
++ The arms help the octopus move.
+# How many stomachs does a cow have?
++ A cow has one stomach.
++ The stomach has four compartments.
++ The four compartments digest plant material.
+# How many toes does a horse have?
++ A horse has one toe on each foot.
++ A horse has four toes in total.
+# How many teeth does a person have?
++ A person has 32 permanent teeth.
++ A child has 20 baby teeth.
+# How many chambers does a heart have?
++ A heart has four chambers.
++ The chambers move blood through the heart.
+# How many strings does a ukulele have?
+# not in the answer (the reader cannot read it):
++ A ukulele has four strings.
+# How many strings does a viola have?
++ A viola has four strings.
++ The four strings are tuned in fifths.
+# How many sides does an octagon have?
++ An octagon has eight sides.
++ A regular octagon has eight equal sides.
+# How many sides does a pentagon have?
++ A pentagon has five sides.
++ A side forms one edge of a pentagon.
+# How many edges does a cube have?
++ A cube has twelve edges.
++ A cube has six square faces.
++ A cube has eight corners.
+# How many players does a basketball team have?
++ A basketball team has five players on the court at one time.
++ A basketball team carries a larger roster for substitutions and injuries.
+# How many players does a baseball team have?
++ A baseball team has nine players on the field.
+# How many days does a week have?
++ A week has seven days.
++ A day counts as one unit in a week.
+# How many months does a year have?
++ A year has twelve months.
++ A calendar lists twelve months for each year.
++ A month holds a set of days.
+# How many legs does a tripod have?
++ A tripod has three legs.
+# How many wheels does a unicycle have?
++ A unicycle has one wheel.
+# not in the answer (the reader cannot read it):
++ A unicycle balances on the one wheel.
+# How many eyelids does a camel have?
++ A camel has three eyelids on each eye.
++ The eyelids protect a camel's eyes from sand.
+# Why does ice float?
++ The lower density of ice causes ice to float on liquid water.
++ The crystal structure of ice holds water molecules in an open lattice.
++ The larger volume lowers the density of ice below the density of liquid water.
+# not in the answer (the reader cannot read it):
++ The open lattice gives ice a larger volume than liquid water for the same mass.
+# How does a plant make food?
++ A plant uses sunlight to turn water and carbon dioxide into sugar.
++ The plant absorbs water through roots.
++ The plant takes carbon dioxide through tiny leaf openings.
++ The plant releases oxygen into the air.
+# Why do birds migrate?
++ A bird migrates to find food.
++ A bird migrates to reach a warmer climate.
++ A bird migrates to find a safe nesting place.
+# How does a bee make honey?
++ A worker bee gathers nectar from flowers.
++ The bee stores nectar in a honey stomach.
++ The bee fans hive air over the nectar to remove water.
+# not in the answer (it is about another subject):
++ The enzyme in the honey stomach changes nectar sugar into honey sugar.
+# Why is the grass green?
++ The human eye detects the reflected green light.
+# not in the answer (the reader cannot read it):
++ The grass contains a pigment called chlorophyll.
+# not in the answer (it is about another subject):
++ The chlorophyll absorbs red light and blue light.
+# not in the answer (it is about another subject):
++ The chlorophyll reflects green light.
+# How does a spider make a web?
++ A spider makes silk inside special glands.
++ A spider anchors silk threads to nearby surfaces.
++ A spider connects threads into a web for catching insects.
+# not in the answer (the reader cannot read it):
++ A spider pulls silk from spinnerets on the abdomen.
+# Why do bears sleep in winter?
++ A bear sleeps in winter to save energy.
++ The cold season offers little food.
+# not in the answer (the reader cannot read it):
++ A bear lives on stored body fat during hibernation.
+# How does a bat find food?
++ A bat emits high-pitched sounds into the night air.
++ The sound waves bounce off insects and return to the bat.
+# not in the answer (the reader cannot read it):
++ A bat uses the returning echoes to locate and catch prey.

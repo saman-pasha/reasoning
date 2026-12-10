@@ -26,7 +26,7 @@ main :-
                       object_example, object_core, left_senses, best_two, pronoun_mods,
                       second_hand, more_support, noun_before, plain_reading, third_sample,
                       second_opinion, fourth_sample, second_wider, named_sense,
-                      own_words, plain_question]),
+                      own_words, plain_question, numbers, two_verbs]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
@@ -996,5 +996,78 @@ plain_question :-
         answer_say(answer(q, [], D3, stats(1, 1)), S4), atomic_list_concat(Ls4, '\n', S4),
         ( member(L4, Ls4), sub_atom(L4, 0, _, _, '  - The second') -> true ; L4 = none ),
         check('said', L4, '  - The second opinion (it was asked and gave no reply: no sentence was judged)')
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% A number in digits is read as its words; a number is held only where
+%% a definition says it (since 1.239.0).
+numbers :-
+    section('numbers'),
+    (   wordnet_here
+    ->  findall(W, ( member(S, ['A piano has 88 keys.', 'A year has 365 days.', 'A chessboard has 204 squares.',
+                                'A kilometer has 1000 meters.', 'The war ended in 1945.', '8 legs carry a spider.']),
+                     answer:aq_number_words(S, W) ), Ws1),
+        check('digits as number words: to 999, and whole thousands; a year stays', Ws1,
+              ['A piano has eighty-eight keys.', 'A year has three hundred sixty-five days.',
+               'A chessboard has two hundred four squares.', 'A kilometer has one thousand meters.',
+               'The war ended in 1945.', 'Eight legs carry a spider.']),
+        ( answer:aq_read(english, 'A piano has 88 keys.', C2) -> true ; C2 = none ),
+        check('read through its number words', C2,
+              clause(have, present, pos, np(piano, sg, indef, []), np(key, pl, indef, ['eighty-eight']))),
+        ( answer:aq_read(english, 'A centipede has 30 to 382 legs.', C3) -> true ; C3 = none ),
+        check('a number as a noun''s head (it has thirty, to legs) is no reading', C3, none),
+        findall(V, ( member(S, ['A deck has 52 cards.', 'A deck has 53 cards.', 'A spider has eight legs.',
+                                'A spider has 6 legs.', 'A spider has eight fangs.', 'A year has 365 days.',
+                                'A year has 364 days.', 'A cube has six faces.', 'A bird has two wings.',
+                                'A shark has zero bones.']),
+                     verdict(S, V) ), Vs4),
+        check('a number is held where a definition says it (a pack of 52 playing cards, eight legs, 365 days, six equal squares as faces); any other by its core; zero by nothing', Vs4,
+              [agrees([wordnet]), core('A deck has cards.'), supported,
+               core('A spider has legs.'), core('A spider has fangs.'), supported,
+               core('A year has days.'), supported, core('A bird has wings.'),
+               not_known]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('How many keys does a piano have?', 'A piano has 88 keys. A piano has 52 white keys and 36 black keys.'),
+        answer_question(english, 'How many keys does a piano have?', _, answer(_, I5, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I5), TKs5),
+        check('said with the model''s digits; the tools hold the core, the number is the model''s', TKs5,
+              ['A piano has 88 keys.'-core('A piano has keys.'), 'A piano has 52 white keys and 36 black keys.'-model])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% Two verbs of one subject are two sentences; a changed subject keeps
+%% the model's other words; the plain reading stands where the reader's
+%% is not the sentence (since 1.239.0).
+two_verbs :-
+    section('two verbs of one subject, and the model''s words'),
+    (   wordnet_here
+    ->  aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a glacier?', 'A glacier is a mass of ice. A glacier carves and shapes the land.'),
+        answer_question(english, 'What is a glacier?', _, answer(_, I1, D1, _)),
+        findall(T, member(item(T, [model|_], _), I1), Ts1),
+        check('each verb a sentence of its own, the subject said again', Ts1-D1,
+              ['A glacier is a mass of ice.', 'A glacier carves.', 'A glacier shapes the land.']-[]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, on),
+        aw_stub('What is a glacier?', 'A glacier is a mass of ice. A glacier carves and shapes the land.'),
+        answer_question(english, 'What is a glacier?', A2, _),
+        check('the paragraph joins the two parts again, and not the first of them with the sentence before', A2,
+              'A glacier is a slowly moving mass of ice. It is a mass of ice. It carves and shapes the land.'),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is an astrolabe?', 'An astrolabe is an instrument. The instrument shows the positions of stars on a flat plate.'),
+        answer_question(english, 'What is an astrolabe?', _, answer(_, I3, _, _)),
+        findall(T, member(item(T, [model|_], _), I3), Ts3),
+        check('the subject changed, the model''s other words kept (not `stars'' positions'')', Ts3,
+              ['An astrolabe is an instrument.', 'An astrolabe shows the positions of stars on a flat plate.']),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a narwhal?', 'A narwhal is a toothed whale. A narwhal lives in cold Arctic waters.'),
+        answer_question(english, 'What is a narwhal?', _, answer(_, I4, D4, _)),
+        findall(T, member(item(T, [model|_], _), I4), Ts4),
+        check('the plain reading where the reader''s is not the sentence; the capital kept', Ts4-D4,
+              ['A narwhal is a toothed whale.', 'A narwhal lives in cold Arctic waters.']-[]),
+        ( answer:aq_join_words('A liver filters the blood from the rest of the body.', 'A liver makes bile.', 'A liver', J5) -> true ; J5 = none ),
+        check('two sentences joined in their own words', J5, 'A liver filters the blood from the rest of the body and makes bile.'),
+        ( answer:aq_read(english, 'A cow eats grass and hay.', C6) -> true ; C6 = none ),
+        check('the plain reading takes two objects joined', C6,
+              clause(eat, present, pos, np(cow, sg, indef, []), and([np(grass, sg, mass, []), np(hay, sg, mass, [])])))
     ;   skip('WordNet''s files are not there')
     ).
