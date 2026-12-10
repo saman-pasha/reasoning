@@ -1058,6 +1058,140 @@ calls (one with no text) and its second opinion 4 calls a model.
    asked.
 7. `A mixer mixes batter.` and `A pore lets sweat out.` are not read.
 
+**1.238.0: THE MODEL'S OWN WORDS** (the owner, 2026-12-10: "Next", sent
+while 1.237.0 was in work; the 1.237.0 not-done list).
+
+**The reading says the words of the sentence** (item 1; `aq_reading/4`,
+`aq_faithful/3`). The loop says a model's sentence as the writer writes
+its claim back, and 1.237.0's first earnest sample came back damaged
+three times in 146. The claim's own text is now held to the sentence:
+
+* `same`: the words are the sentence's (a plural of noun.exc apart). As
+  before.
+* `words`: the content words are the sentence's and the writer moved
+  them (`the rest of the body`, `the body's rest`; `doesn't`, `does
+  not`). The claim stands, and the sentence is said in THE MODEL'S OWN
+  WORDS where the loop changed nothing of the claim.
+* `other`: the writer's text has a word the sentence has not, or lacks
+  one (the `that` of a relative clause the reader made up: `A loom THAT
+  holds long, threads under tension`). The reading is not the
+  sentence's, and the sentence is NOT READ (dropped, or kept unread
+  under `unread keep`).
+
+A sentence with a pronoun is not held to it, nor one the writer does not
+write. Of the 146 sentences of the first sample as the model wrote
+them, 128 are `same`, 6 are `words` and 2 are `other`; of the 603
+sentences of the six samples, 598 (one by its plural), 0 and 2, and 3
+are not read. **The plain reading** takes more of the `other` ones: it tries
+each reading of its object, the likelier noun first by SemCor's tags
+(`threads` is the plural of thread before WordNet's `threads`, clothing,
+which the writer does not write; `gas` stays gas and is no plural of
+Ga), and it takes two nouns that WordNet has as one entry (`a sewing
+machine`, which the reader read as a sewing THAT a machine makes).
+
+**`the N` that the reply named before** (item 1; `aq_said_before/2`).
+`The fungus provides structure and shelter.` after `A lichen is a living
+partnership of a fungus and an alga.` speaks of the fungus: `the N` is
+the round's noun (1.232.0: a lichen is a kind of fungus in WordNet) only
+where no earlier sentence of the reply has the word N, a predicate's
+head apart (`A lichen is a composite organism. The organism ...` is
+still the lichen).
+
+**A question the reader does not read** (item 3; `aq_plain_question/3`):
+`Why is the sky blue?`, `How does a camel survive in the desert?`, `How
+many stomachs does a cow have?`. Where a model can be asked and the
+question has a noun of WordNet, the loop asks the question as it stands;
+the question's nouns are the round's topic, and each sentence of the
+reply is read and checked as any other. With no model it is not read, as
+before.
+
+**A second opinion with no reply** (item 6) is said in the answer (`The
+second opinion (it was asked and gave no reply: no sentence was
+judged)`), not under a test's stub. tools/answer/earnest.pl puts `# not
+in the answer (WHY):` before a sentence that the loop does not say.
+
+**The measure, held out** (item 2). tools/answer/questions2.txt has 48
+new questions, written after the rules were made: 20 of `What is an
+axolotl?`'s kind, 20 for a number, 8 that ask why or how. ANOTHER MODEL
+than the first set's answered them, and the loop ran over its replies
+once at each version, with no rule changed after
+(tools/answer/earnest2.txt has the sentences as 1.238.0 gives them):
+
+| | 1.237.0 | 1.238.0 |
+|---|---|---|
+| questions answered, of 48 | 44 | 48 |
+| sentences the model wrote | 134 | 149 |
+| of them in the answer | 108 | 115 |
+| in the answer and DAMAGED by the loop | **1** | **0** |
+| in the answer in the writer's words (`'s` for `of`), not the model's | 6 | 0 |
+| not in the answer: not read / another subject / no fact | 20 / 3 / 3 | 25 / 6 / 3 |
+
+The damaged one of 1.237.0 is `A narwhal lives in cold that Arctic
+waters.` (the model: `The whale lives in cold Arctic waters.`); at
+1.238.0 that sentence is not read. The four questions more are the
+ones the reader does not read; they bring 15 sentences, of which 8 are
+in the answer.
+
+**The session read the 149 sentences** (a language model, not a person):
+148 true, and ONE FALSE IN A DETAIL, `A snail carries one eye at the tip
+of each tentacle.` (a land snail has four tentacles and its two eyes are
+at the tips of the upper two). So the question of 1.236.0 has a first
+case:
+
+| the one false sentence, written in earnest | |
+|---|---|
+| the tools | held by its core alone (`A snail carries one eye.`) |
+| the model that wrote it, asked again | **false** |
+| the other model, asked | **true** |
+
+| the 148 true sentences (tools/answer/support.pl) | 1.237.0 | 1.238.0 |
+|---|---|---|
+| a tool proves them | 17 | 17 |
+| WordNet's definitions hold them whole | 18 | 18 |
+| held by the core alone | 16 | 16 |
+| the model's alone | 77 | 76 |
+| not read | 20 | 21 |
+| the second opinion of the 110 sent: true / unsure / false | | 109 / 1 / 0, by each model |
+
+One case proves nothing of a rate. It shows that the two second
+opinions can differ on a real fault, and that here the writer's own
+second look was the better one. No true sentence is denied.
+
+**The seen samples**: no line of the six samples changed. The first
+earnest set at 1.238.0: none of its three damaged sentences comes out
+damaged (the loom's is read plain and said in the model's words, the
+fungus stays the fungus, the front pair of legs is not read), and its
+one question not read at 1.237.0 is asked.
+
+The stub tests: test/answer.pl, 42 sections (2 new), 179 checks; lesson
+13 with one part more (32). **The live run, 1.238.0**, the same four
+questions: 12 calls, all from the cache, and every source as at 1.237.0.
+The second set took 48 calls and its second opinions 6 calls a model;
+the first set's question more took 1.
+
+**Not done** (1.238.0):
+
+1. MANY SENTENCES ARE NOT READ: 25 of the second set's 149. A number in
+   digits (`A piano has 88 keys.`, 8 sentences), an infinitive of
+   purpose (`to help digest fat`, `to catch prey`), a word the reader
+   does not know (`A luthier is a craftsperson.`, `A millipede has many
+   legs.`), two verbs with one object (`A glacier carves and shapes the
+   land.`), and `The whale lives in cold Arctic waters.`, which the
+   plain reading does not take.
+2. A sentence whose subject the loop changed is still said as the writer
+   writes it (`An astrolabe shows stars' positions on a flat plate.`),
+   and so are two sentences joined (`the body's rest` can come back in
+   the answer's paragraph).
+3. One false sentence in earnest is one case. More answers, and a reader
+   that is no language model, are wanted before a rate is said.
+4. A why question's answer speaks of other things than the question's
+   nouns: `The air molecules scatter ...` is kept, `A blue light wave
+   has a shorter wavelength ...` is dropped as another subject.
+5. Sample 6's nouns (9 of 24 wrong or none) and its 36 true sentences
+   with no tool are as at 1.237.0.
+6. `A mixer mixes batter.` (the writer writes no bare `batter`) and `A
+   pore lets sweat out.` are not read.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

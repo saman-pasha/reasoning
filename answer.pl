@@ -23,7 +23,30 @@
 %% the 1.232.0 not-done list), and once more (1.234.0: the 1.233.0
 %% not-done list), and again (1.235.0: the 1.234.0 not-done list), and
 %% "Ok, next" (1.236.0: the wider source the 1.235.0 report asked for),
-%% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list).
+%% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list), and
+%% "Next" again (1.238.0: the 1.237.0 not-done list).
+%%
+%% SINCE 1.238.0: THE MODEL'S OWN WORDS. The loop says a model's sentence
+%% as the writer writes its claim back, and that damaged three sentences
+%% of 146 (tools/answer/earnest1.txt). Now:
+%%   * the claim's own text is held to the sentence (aq_reading/4,
+%%     aq_faithful/3): where the writer only moved the words (`the rest of
+%%     the body', `the body's rest') the sentence is said in the model's
+%%     own words; where the text has a word the sentence has not (the
+%%     `that' of a relative clause the reader made up) the sentence is
+%%     not read;
+%%   * the plain reading tries each reading of its object, the likelier
+%%     noun first (aq_plain_object/3, aq_plain_noun/3: `threads' is the
+%%     plural of thread before WordNet's `threads', clothing), and takes
+%%     two nouns that WordNet has as one entry (aq_plain_compound/2: `a
+%%     sewing machine');
+%%   * `the N' is not the round's noun where an earlier sentence of the
+%%     reply named N, but as a predicate's head (aq_said_before/2: `The
+%%     fungus' after `a partnership of a fungus and an alga' is no
+%%     lichen);
+%%   * a question the reader does not read is asked as it stands where a
+%%     model can be asked (aq_plain_question/3: `Why is the sky blue?');
+%%   * a second opinion that gave no reply is said (no_second).
 %%
 %% SINCE 1.237.0:
 %%   * THE SECOND OPINION OF EVERY SENTENCE BUT A PROVED ONE
@@ -378,20 +401,41 @@ aq_run(L, Text, Placed, Dropped, Calls, Rounds) :-
     expand_text(L, Text, Out),
     (   last(Out, Q-sentence(_, _, _, Xs, _)), Xs = [expanded(A0, Rs0)|_]
     ->  aq_as_definition(A0, Rs0, A, Rs),
-        aq_round(L, Q, A, Rs, main, Items1a, Dropped1, Terms, Defs, How),
-        aq_done(A, Done),
-        aq_context(Q, Items1a, Ctx),
-        aq_rounds(L, Terms, 2, Done, Ctx, Placed2, Dropped2, Rounds),
-        findall(I, member(_-I, Placed2), Items2),
-        aq_relead(L, A, Defs, Q, Items1a, Items2, Items1),
-        ( How == asked -> aq_mem_key(A, Q, main, K), aq_remember(K, Items1, Terms) ; true ),
-        findall(main-I, member(I, Items1), Placed1),
-        append(Placed1, Placed2, Placed0),
-        aq_second(Placed0, Placed, Dropped3),
-        append([Dropped1, Dropped2, Dropped3], Dropped)
+        aq_run_rounds(L, Q, A, Rs, Placed, Dropped, Rounds)
+    ;   aq_plain_question(Out, Q, A)
+    ->  aq_run_rounds(L, Q, A, [], Placed, Dropped, Rounds)
     ;   Placed = [], Dropped = [dropped(Text, unread)], Rounds = 0
     ),
     nb_getval('$aq_calls', Calls).
+
+aq_run_rounds(L, Q, A, Rs, Placed, Dropped, Rounds) :-
+    aq_round(L, Q, A, Rs, main, Items1a, Dropped1, Terms, Defs, How),
+    aq_done(A, Done),
+    aq_context(Q, Items1a, Ctx),
+    aq_rounds(L, Terms, 2, Done, Ctx, Placed2, Dropped2, Rounds),
+    findall(I, member(_-I, Placed2), Items2),
+    aq_relead(L, A, Defs, Q, Items1a, Items2, Items1),
+    ( How == asked -> aq_mem_key(A, Q, main, K), aq_remember(K, Items1, Terms) ; true ),
+    findall(main-I, member(I, Items1), Placed1),
+    append(Placed1, Placed2, Placed0),
+    aq_second(Placed0, Placed, Dropped3),
+    append([Dropped1, Dropped2, Dropped3], Dropped).
+
+%% A QUESTION THE READER DOES NOT READ (since 1.238.0): `Why is the sky
+%% blue?', `How does a camel survive in the desert?', `How many stomachs
+%% does a cow have?'. Where a model can be asked, the text's last sentence
+%% ends in a question mark and has a noun of WordNet, the loop asks the
+%% model the question as it stands: the action is find_answer(thing,
+%% asked(NPs)), NPs the question's nouns, which are the round's topic. No
+%% local tool answers such a question, and each sentence of the reply is
+%% read and checked as any other. With no model the question is not read,
+%% as before.
+aq_plain_question(Out, Q, find_answer(thing, asked(NPs))) :-
+    last(Out, Q-unread(_)), atom(Q), sub_atom(Q, _, 1, 0, '?'),
+    answer_get(model, M), M \== off, aq_model_ready,
+    aq_words(Q, Ws0), sort(Ws0, Ws),
+    findall(np(N, sg, indef, []), ( member(W, Ws), once(aq_plain_noun(W, N, _)) ), NPs0),
+    sort(NPs0, NPs), NPs \== [].
 
 %% THE SECOND OPINION (since 1.236.0; option second, on). Two versions of
 %% rules over WordNet's definitions moved a held-out sample by one
@@ -414,19 +458,29 @@ aq_second(Placed0, Placed, Dropped) :-
     (   answer_get(second, on), answer_get(model, M), M \== off,
         findall(T, ( member(_-item(T, [model|_], K), Placed0), aq_second_kind(K) ), Ts0),
         sort(Ts0, Ts), Ts \== [],
-        aq_model_ready,
-        aq_judge(Ts, Vs), Vs \== []
-    ->  aq_judge_who(Who),
-        findall(T, ( member(T-false, Vs), member(_-item(T, _, K), Placed0), aq_second_drops(K) ), Fs0),
-        sort(Fs0, Fs),
-        aq_second_gone(Placed0, Fs, Fs, Gone),
-        findall(D, ( member(T, Fs), aq_second_why(Who, W), D = dropped(T, W)
-                   ; member(P-item(T1, _, _), Placed0), memberchk(T1, Gone), \+ memberchk(T1, Fs),
-                     D = dropped(T1, under(P)) ), Dropped),
-        findall(P-I, ( member(P-I0, Placed0), I0 = item(T, _, _), \+ memberchk(T, Gone),
-                       aq_second_item(I0, Vs, Who, I) ), Placed)
+        aq_model_ready
+    ->  aq_judge(Ts, Vs),
+        aq_second_placed(Vs, Placed0, Placed, Dropped)
     ;   Placed = Placed0, Dropped = []
     ).
+
+%% No line of the judge: nothing changes, and since 1.238.0 the answer
+%% says that the second opinion was asked and gave no reply (not under a
+%% test's stub, which has a reply for the round `judge' or wants none).
+aq_second_placed([], Placed, Placed, Dropped) :- !,
+    (   catch(reason_live_stub(_, _, _), _, fail) -> Dropped = []
+    ;   Dropped = [dropped('The second opinion', no_second)]
+    ).
+aq_second_placed(Vs, Placed0, Placed, Dropped) :-
+    aq_judge_who(Who),
+    findall(T, ( member(T-false, Vs), member(_-item(T, _, K), Placed0), aq_second_drops(K) ), Fs0),
+    sort(Fs0, Fs),
+    aq_second_gone(Placed0, Fs, Fs, Gone),
+    findall(D, ( member(T, Fs), aq_second_why(Who, W), D = dropped(T, W)
+               ; member(P-item(T1, _, _), Placed0), memberchk(T1, Gone), \+ memberchk(T1, Fs),
+                 D = dropped(T1, under(P)) ), Dropped),
+    findall(P-I, ( member(P-I0, Placed0), I0 = item(T, _, _), \+ memberchk(T, Gone),
+                   aq_second_item(I0, Vs, Who, I) ), Placed).
 
 %% Since 1.237.0 EVERY sentence of the model's but one a tool PROVED
 %% (checked) is sent, the ones WordNet's definitions hold too: the model's
@@ -817,7 +871,7 @@ aq_read(L, S, C) :-
         C1 =.. [clause, _, _, _, np(N, _, _, _)|_],
         \+ ( C0 \== none, aq_subject(C0, np(N, _, _, _)) )
     ->  C = C1
-    ;   C0 \== none, C = C0
+    ;   C0 \== none, aq_reading(L, C0, S, _), C = C0
     ).
 
 aq_plain_read(L, S, C) :-
@@ -825,10 +879,7 @@ aq_plain_read(L, S, C) :-
     aq_tokens(S, Toks),
     aq_plain_np(Toks, Subj, [Tv|R1]),
     aq_v3(Tv, V),
-    (   R1 = [] -> Obj = none, R2 = []
-    ;   aq_plain_np(R1, Obj, R2) -> true
-    ;   Obj = none, R2 = R1
-    ),
+    aq_plain_object(R1, Obj, R2),
     (   R2 = [] -> C = clause(V, present, pos, Subj, Obj)
     ;   R2 = [P|R3], aq_prep(P), aq_plain_np(R3, PNP, []),
         C = clause(V, present, pos, Subj, Obj, [pp(P, PNP)])
@@ -860,12 +911,21 @@ aq_plain_np(Toks, np(N, Num, Det, Mods), Rest) :-
     ;   Toks = [the|T1] -> Art = def
     ;   T1 = Toks, Art = none
     ),
-    aq_plain_adjs(T1, Mods, [W|Rest]),
-    aq_plain_noun(W, N, Num),
+    aq_plain_adjs(T1, Mods0, T2),
+    (   T2 = [W1, W2|Rest], aq_plain_noun(W2, N, Num), aq_plain_compound(W1, N), Mods1 = [n(W1)]
+    ;   T2 = [W|Rest], aq_plain_noun(W, N, Num), Mods1 = []
+    ),
+    append(Mods0, Mods1, Mods),
     (   Art == none -> ( Num == sg -> Det = mass ; Det = indef )
     ;   Art == indef -> Num == sg, Det = indef
     ;   Det = def
     ).
+
+%% Two nouns that WordNet has as one entry (`sewing_machine'): the first
+%% is the second's noun modifier (since 1.238.0; the reader read `A sewing
+%% machine makes clothes.' as a sewing THAT machine makes).
+aq_plain_compound(W1, N) :-
+    atomic_list_concat([W1, N], '_', E), aq_senses(E, [_|_]).
 
 aq_plain_adjs([A|T], [A|Mods], Rest) :-
     T = [_|_], \+ aq_prep(A),
@@ -873,9 +933,30 @@ aq_plain_adjs([A|T], [A|Mods], Rest) :-
     aq_plain_adjs(T, Mods, Rest).
 aq_plain_adjs(T, [], T).
 
-aq_plain_noun(W, W, sg) :- aq_senses(W, [_|_]), \+ aq_prep(W).
-aq_plain_noun(W, N, pl) :- aq_unplural(W, N), aq_senses(N, [_|_]).
-aq_plain_noun(W, N, pl) :- aq_nexc(W, N), aq_senses(N, [_|_]).
+%% The object's readings, each tried (since 1.238.0; through 1.237.0 the
+%% first one stood, and `A loom holds long threads under tension.' had no
+%% plain reading: WordNet has `threads' as a noun of its own, clothing,
+%% which the writer does not write, and the plural of thread was not
+%% tried).
+aq_plain_object([], none, []) :- !.
+aq_plain_object(R1, Obj, R2) :- aq_plain_np(R1, Obj, R2).
+aq_plain_object(R1, none, R1).
+
+%% A word's readings as a noun, the likelier first: where WordNet has the
+%% word as it stands and as the plural of another noun (`threads' and
+%% thread, `gas' and Ga), the noun that SemCor tags more; of two tagged
+%% alike the word as it stands.
+aq_plain_noun(W, N, Num) :-
+    findall(K-r(N0, Num0), ( aq_plain_noun0(W, N0, Num0), aq_tag_sum(N0, T), K is -T ), KRs0),
+    keysort(KRs0, KRs),
+    member(_-r(N, Num), KRs).
+
+aq_plain_noun0(W, W, sg) :- aq_senses(W, [_|_]), \+ aq_prep(W).
+aq_plain_noun0(W, N, pl) :- aq_unplural(W, N), aq_senses(N, [_|_]).
+aq_plain_noun0(W, N, pl) :- aq_nexc(W, N), aq_senses(N, [_|_]).
+
+aq_tag_sum(N, T) :-
+    (   catch(aq_tags(N, Tags), _, fail) -> aggregate_all(sum(C), member(_-C, Tags), T) ; T = 0 ).
 
 aq_unplural(W, N) :- atom_concat(B, ies, W), atom_concat(B, y, N).
 aq_unplural(W, N) :- atom_concat(N, es, W), sub_atom(N, _, 1, 0, E), memberchk(E, [s, x, z, h, o]).
@@ -905,11 +986,12 @@ aq_sentences(Ms, L, NP, Core, Max, Kept, Dropped) :-
 aq_sentences_walk([], _, _, _, _, [], []).
 aq_sentences_walk([S-M|Ms], L, NP, t(Core, Grown), Ante, Kept, Dropped) :-
     aq_sentence(L, NP, t(Core, Grown), Ante, S, M, O),
+    aq_tokens(S, STs),
     (   O = kept(_, C, _)
     ->  Kept = [O|Kept1], Dropped = Dropped1,
         findall(N, aq_np(C, np(N, _, _, _)), Ns), append(Grown, Ns, Grown1),
-        ( aq_antecedent(C, H, X) -> Ante1 = [H-X|Ante] ; Ante1 = Ante )
-    ;   Kept = Kept1, Dropped = [O|Dropped1], Grown1 = Grown, Ante1 = Ante
+        ( aq_antecedent(C, H, X) -> Ante1 = [H-X, said(STs)|Ante] ; Ante1 = [said(STs)|Ante] )
+    ;   Kept = Kept1, Dropped = [O|Dropped1], Grown1 = Grown, Ante1 = [said(STs)|Ante]
     ),
     aq_sentences_walk(Ms, L, NP, t(Core, Grown1), Ante1, Kept1, Dropped1).
 
@@ -941,7 +1023,22 @@ aq_kind_rank(_, 5).
 aq_sentence(L, NP, Topic, Ante, S, M, O) :-
     (   M = mined(_, _, _, As, _), member(Act, As), Act =.. [F, C0],
         memberchk(F, [store_fact, store_definition, store_rule])
-    ->  (   aq_unword(C0, NP, C1) -> Said = again
+    ->  (   aq_reading(L, C0, S, Own)
+        ->  aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O)
+        ;   aq_unread(S, O)
+        )
+    ;   M = mined(_, _, _, _, _)
+    ->  O = dropped(S, other)
+    ;   aq_unread(S, O)
+    ).
+
+aq_unread(S, O) :-
+    (   answer_get(unread, keep) -> O = kept(item(S, [model], unread), none, none)
+    ;   O = dropped(S, unread)
+    ).
+
+aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O) :-
+        (   aq_unword(C0, NP, C1) -> Said = again
         ;   aq_about_word(C0) -> Said = drop, C1 = C0
         ;   C1 = C0, Said = as_is
         ),
@@ -950,7 +1047,7 @@ aq_sentence(L, NP, Topic, Ante, S, M, O) :-
         ->  O = dropped(S, about_word)
         ;   \+ aq_on_topic(C, Topic)
         ->  O = dropped(S, off_topic)
-        ;   aq_write(L, C, S, T),
+        ;   ( Own == words, C == C0 -> T = S ; aq_write(L, C, S, T) ),
             aq_check(F, C, T, V),
             (   V = disagrees(Ts) -> O = dropped(S, disagrees(Ts))
             ;   V = reversed(X, Y) -> O = dropped(S, reversed(X, Y))
@@ -960,13 +1057,59 @@ aq_sentence(L, NP, Topic, Ante, S, M, O) :-
                 assertz('$aq_claim'(T, C)),
                 aq_lead_note(L, T, C)
             )
-        )
-    ;   M = mined(_, _, _, _, _)
-    ->  O = dropped(S, other)
-    ;   answer_get(unread, keep)
-    ->  O = kept(item(S, [model], unread), none, none)
-    ;   O = dropped(S, unread)
+        ).
+
+%% THE READING SAYS THE WORDS OF THE SENTENCE (since 1.238.0). The loop
+%% says a model's sentence as the writer writes its claim back, and the
+%% first sentences a model wrote in earnest (tools/answer/earnest1.txt)
+%% came back damaged three times in 146: the reader had read `A loom
+%% holds long threads under tension.' as a loom THAT holds long, which
+%% threads; the writer wrote `A loom that holds long threads under
+%% tension.'. So the claim's own text is held to the sentence
+%% (aq_faithful/3):
+%%   same   the words are the sentence's (a plural of noun.exc apart):
+%%          as before;
+%%   words  the content words are the sentence's and the writer moved
+%%          them (`the rest of the body', `the body's rest'): the claim
+%%          stands, and the sentence is said in the MODEL'S OWN WORDS
+%%          where the loop changed nothing of the claim;
+%%   other  the writer's text has a word the sentence has not, or lacks
+%%          one (the `that' of a relative clause the reader made up): the
+%%          reading is not the sentence's, and the sentence is not read.
+%% A sentence with a pronoun is not held to it (the reader says the
+%% pronoun's noun), nor one the writer does not write.
+aq_reading(L, C0, S, Own) :-
+    (   aq_tokens(S, St), member(P, St), aq_pronoun(P) -> Own = same
+    ;   catch(typology_write(L, C0, T0), _, fail), atom(T0)
+    ->  aq_faithful(S, T0, Own), Own \== other
+    ;   Own = same
     ).
+
+aq_pronoun(P) :- memberchk(P, [it, its, they, them, their, he, him, his, she, her, this, these, those, we, you, i]).
+
+aq_faithful(S, T, How) :-
+    (   aq_plain_same(T, S) -> How = same
+    ;   aq_tokens(S, St), aq_tokens(T, Tt),
+        aq_content(St, Sc0), aq_content(Tt, Tc0),
+        msort(Sc0, Sc), msort(Tc0, Tc), Sc == Tc
+    ->  How = words
+    ;   How = other
+    ).
+
+%% A text's tokens without the words the writer may move or change: the
+%% articles, `of' and the `s' of a possessive, `not' and the `t' of a
+%% short form (`doesn't', `does not'; `can't', `cannot').
+aq_content([], []).
+aq_content([W, t|Ws], [B|Cs]) :- aq_short_form(W, B), !, aq_content(Ws, Cs).
+aq_content([W|Ws], Cs) :- memberchk(W, [a, an, the, of, s, not, t]), !, aq_content(Ws, Cs).
+aq_content([cannot|Ws], [can|Cs]) :- !, aq_content(Ws, Cs).
+aq_content([W|Ws], [W|Cs]) :- aq_content(Ws, Cs).
+
+aq_short_form(can, can) :- !.
+aq_short_form(won, will) :- !.
+aq_short_form(W, B) :-
+    atom_concat(B, n, W),
+    memberchk(B, [does, do, did, is, are, was, were, has, have, had, could, would, should]).
 
 aq_kept_item(agrees(Ts), T, item(T, [model|Ts], checked)) :- !.
 aq_kept_item(kind(Ts), T, item(T, [model|Ts], kind)) :- !.
@@ -1542,11 +1685,32 @@ aq_antecedent(copula(_, pos, X, Pr), H, X) :-
 aq_refer(C0, Ante, NP, C) :-
     aq_subject(C0, np(H, sg, def, [])), atom(H),
     (   memberchk(H-X, Ante) -> true
-    ;   NP = np(XN0, _, _, _), atom(XN0), XN0 \== H, aq_wn_isa(XN0, H) -> X = NP
+    ;   NP = np(XN0, _, _, _), atom(XN0), XN0 \== H, aq_wn_isa(XN0, H),
+        \+ aq_said_before(H, Ante)
+    ->  X = NP
     ),
     X = np(XN, _, D0, _),
     ( D0 == mass -> D = mass ; D = indef ),
     aq_set_subject(C0, np(XN, sg, D, []), C).
+
+%% H is a word of an earlier sentence of the reply (said(Tokens) in Ante,
+%% a sentence the loop kept or not). Since 1.238.0 `the H' is then that
+%% thing and not the round's noun: after `A lichen is a living partnership
+%% of a fungus and an alga.', `The fungus provides structure and shelter.'
+%% speaks of the fungus, though WordNet has a lichen a kind of fungus
+%% (through 1.237.0 the loop said it of the lichen).
+aq_said_before(H, Ante) :-
+    member(said(Ts), Ante),
+    append(Before, [Tk|_], Ts), aq_same(Tk, H),
+    \+ aq_pred_head(Before), !.
+
+%% The words before a predicate's head noun: `... is a', `... is an' or
+%% `... is the', then words that are no adposition and no joining word (`A
+%% lichen is a composite organism' has organism so, and `the organism'
+%% after it is the lichen; `a partnership of a fungus' has not).
+aq_pred_head(Before) :-
+    append(_, [Be, Art|Mods], Before), memberchk(Be, [is, are]), memberchk(Art, [a, an, the]),
+    \+ ( member(M, Mods), ( aq_prep(M) ; memberchk(M, [and, or, that, which, is, are]) ) ), !.
 
 aq_set_subject(copula(T, P, _, Pr), X, copula(T, P, X, Pr)) :- !.
 aq_set_subject(C0, X, C) :- C0 =.. [clause, V, T, P, _|R], C =.. [clause, V, T, P, X|R].
@@ -2642,6 +2806,7 @@ aq_why(no_sense, 'no sense of WordNet fits or is in common use, and no model was
 aq_why(off_topic, 'it is about another subject') :- !.
 aq_why(denied, 'the model, asked again, says that it is false') :- !.
 aq_why(denied(other), 'another model, asked, says that it is false') :- !.
+aq_why(no_second, 'it was asked and gave no reply: no sentence was judged') :- !.
 aq_why(under(T0), T) :- !, format(atom(T), 'it came with `~w'', which was dropped', [T0]).
 aq_why(enough, T) :- !,
     answer_get(term_sentences, N),

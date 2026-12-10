@@ -265,6 +265,36 @@ lines and asks one kind alone where it is named before the files; a
 reply with no text at a limit wants a higher `REASON_LIVE_MAX_TOKENS`
 (the nouns of sample 6 took 32 000).
 
+Since 1.238.0 (the 1.237.0 not-done list): **an item's text is the
+model's sentence where the writer only moved its words**
+(`aq_sentence_read/10`: `Own == words, C == C0`), and **a reading whose
+written text has other content words than the sentence is no reading**
+(`aq_reading/4` fails, `aq_unread/2`): `aq_faithful/3` answers `same`,
+`words` or `other` over `aq_content/2` (the tokens less the articles,
+`of`, a possessive's `s`, `not` and a short form's `t`). `aq_read/3`,
+the measure's reading, holds the reader's claim to it too. **So a test
+that expected the writer's possessive now gets the model's words**, and
+a sentence with a made-up `that` is `unread`. A sentence with a pronoun
+is not held to it (`aq_pronoun/1`). **The plain reading backtracks**
+(`aq_plain_object/3`; `aq_plain_noun/3` orders a word's noun readings
+by `aq_tag_sum/2`, the word as it stands first on a tie) and takes
+`n(W1)` before a noun where WordNet has `W1_N` (`aq_plain_compound/2`:
+the writer writes a noun modifier as `n(W)`, a bare atom as an
+adjective). **`Ante` holds `said(Tokens)` of every earlier sentence of
+the reply** beside the `H-X` pairs (`aq_said_before/2`,
+`aq_pred_head/1`). **`aq_plain_question/3`** makes
+`find_answer(thing, asked(NPs))` for a question the reader left
+`unread(_)` in `expand_text/3`'s result, only where `aq_model_ready`;
+the round takes its topic from the NPs as from any action.
+**tools/answer/earnest.pl** marks a sentence that is not in the answer;
+count the damaged ones among the lines with no such mark. **Two
+versions over the same replies**: copy the new cache files into the
+older checkout, run its loop there with the tree's earnest.pl by path,
+and remove the copies before the merge (an untracked copy stops a
+fast-forward). **`scratch/1`'s leftovers after a container restart**
+stop test/answer.pl at `make_directory/1`: clear
+`/tmp/coco_cocolog_test_*` first (cocolog's CLAUDE.md has the command).
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes

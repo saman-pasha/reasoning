@@ -46,7 +46,9 @@
 %% SECOND OPINION on the sentences no tool holds (30). Since 1.237.0: the
 %% second opinion of every sentence but a proved one, a sentence a tool
 %% and the model disagree on said as DISPUTED, and another model's second
-%% opinion (31).
+%% opinion (31). Since 1.238.0: a sentence said in the MODEL'S OWN WORDS,
+%% a reading that is not the sentence's not read, and a question the
+%% reader does not read asked as it stands (32).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -94,6 +96,7 @@ main :-
     modifiers_off,
     the_second_opinion,
     every_sentence,
+    the_models_own_words,
     another_subject,
     format("~ndone~n", []).
 
@@ -682,6 +685,32 @@ every_sentence :-
         unsetenv('REASON_LIVE_JUDGE_MODEL'),
         findall(T-K, member(item(T, [model|_], K), I2), TKs2),
         must('another model', TKs2, ['A whale breathes air through a blowhole.'-supported, 'A whale sings songs.'-agreed]),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 32. THE MODEL'S OWN WORDS. The loop says a model's sentence as the
+%% writer writes its claim back. Since 1.238.0 the claim's text is held to
+%% the sentence. Where the writer only moved the words (`the identity of
+%% a signer', `a signer's identity') the sentence is said in the model's
+%% own words. Where the text has a word the sentence has not (the reader
+%% read `The front pair of legs carries claws.' as the front THAT a pair
+%% of legs carries, which claws) the reading is not the sentence's, and
+%% the sentence is not read. And a question the reader does not read
+%% (`Why is the sky blue?') is asked as it stands where a model can be
+%% asked: its nouns are the topic.
+the_models_own_words :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a notary?', 'A notary certifies the identity of a signer. The front pair of legs carries claws.'),
+        answer_question(english, 'What is a notary?', _, answer(_, I, D, _)),
+        findall(T, member(item(T, [model|_], _), I), Ts),
+        must('the model''s words', Ts, ['A notary certifies the identity of a signer.']),
+        must('not read', D, [dropped('The front pair of legs carries claws.', unread)]),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('Why is the sky blue', 'The sky looks blue.'),
+        answer_question(english, 'Why is the sky blue?', T2, _),
+        must('a question the reader does not read', T2, 'The sky looks blue.'),
         answer_set(depth, 2), answer_set(join, on)
     ;   show('WordNet', not_there)
     ).

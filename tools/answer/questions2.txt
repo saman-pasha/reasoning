@@ -1,0 +1,54 @@
+# tools/answer/questions2.txt -- a second set of questions for
+# tools/answer/earnest.pl (since 1.238.0), HELD OUT: written after
+# 1.238.0's rules were made, answered by ANOTHER model than the first
+# set's, and run once at 1.237.0 and once at 1.238.0. 20 ask what a
+# thing is, 20 ask for a number, and 8 ask why or how (questions that
+# the reader does not all read).
+What is an axolotl?
+What is a narwhal?
+What is a capybara?
+What is an echidna?
+What is a marmot?
+What is a barometer?
+What is a gyroscope?
+What is a pulley?
+What is an anvil?
+What is a bellows?
+What is a gallbladder?
+What is a tendon?
+What is a cornea?
+What is an estuary?
+What is a glacier?
+What is a stalactite?
+What is a wheelwright?
+What is a luthier?
+What is an oboe?
+What is an accordion?
+How many legs does a spider have?
+How many legs does an ant have?
+How many legs does a shrimp have?
+How many humps does a camel have?
+How many ribs does a person have?
+How many fingers does a hand have?
+How many wheels does a tricycle have?
+How many strings does a violin have?
+How many strings does a guitar have?
+How many strings does a cello have?
+How many keys does a piano have?
+How many sides does a hexagon have?
+How many faces does a cube have?
+How many players does a soccer team have?
+How many cards does a deck have?
+How many squares does a chessboard have?
+How many colors does a rainbow have?
+How many eyes does a snail have?
+How many tusks does an elephant have?
+How many wings does a bee have?
+Why is the sky blue?
+How does a camel survive in the desert?
+Why do leaves fall in autumn?
+How does a bird fly?
+Why is the sea salty?
+How does a magnet work?
+Why do cats purr?
+How does a fish breathe?

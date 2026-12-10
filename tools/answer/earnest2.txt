@@ -1,0 +1,251 @@
+# tools/answer/earnest2.txt -- the sentences a second language model wrote
+# IN EARNEST (since 1.238.0), HELD OUT: tools/answer/earnest.pl over
+# tools/answer/questions2.txt, 48 questions, written after 1.238.0's
+# rules were made, answered by ANOTHER model than earnest1.txt's
+# (REASON_LIVE_MODEL names it), and run once at 1.237.0 and once at
+# 1.238.0 with no rule changed after. These are the 149 sentences as the
+# loop of 1.238.0 gives them (at 1.237.0 four of the questions were not
+# read: 134 sentences). A line `# not in the answer (WHY):' stands
+# before a sentence that the loop does not say. Read by
+# tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.238.0, a language model and not
+# a person, from what it knows and with no other source: `+' true as a
+# general fact, `-' false. It found ONE false sentence, false in a
+# detail (the snail's eyes), and no sentence that the loop of 1.238.0
+# damaged. At 1.237.0 the loop gave `A narwhal lives in cold that Arctic
+# waters.' for `The whale lives in cold Arctic waters.' (not read at
+# 1.238.0) and wrote six sentences with the writer's possessive (`A
+# snail carries one eye at each tentacle's tip.').
+# What is an axolotl?
++ An axolotl is a freshwater salamander.
++ An axolotl lives in lakes near Mexico City.
++ An axolotl keeps feathery gills throughout life.
++ An axolotl regrows damaged limbs.
+# What is a narwhal?
++ A narwhal is a toothed whale.
++ A long spiral tusk grows from the upper jaw of a male narwhal.
+# not in the answer (the reader cannot read it):
++ The whale lives in cold Arctic waters.
+# not in the answer (it says no fact):
++ The narwhal eats fish and squid.
+# What is a capybara?
++ A capybara is a large rodent.
++ The capybara lives near water in South America.
++ The capybara eats grasses and aquatic plants.
++ The capybara swims well.
+# What is an echidna?
++ An echidna is a small spiny mammal.
++ The echidna lays eggs rather than giving birth to live young.
++ A long snout helps the echidna find ants and termites.
++ Strong claws help the echidna dig into soil and logs.
+# What is a marmot?
++ A marmot is a large ground squirrel.
++ A marmot lives in burrows in cold grassy places.
++ A marmot eats grasses and seeds.
++ A marmot sleeps through winter.
+# What is a barometer?
++ A barometer is an instrument.
++ A barometer measures atmospheric pressure.
++ A barometer helps people forecast weather changes.
+# What is a gyroscope?
++ A gyroscope is a spinning wheel inside a frame.
++ A gyroscope helps airplanes and ships keep a steady direction.
+# not in the answer (it is about another subject):
++ The spinning wheel resists changes in orientation.
+# What is a pulley?
++ A pulley is a wheel with a grooved rim.
++ The pulley changes the direction of a pulling force.
++ A pulley can lift a heavy load with less effort.
+# not in the answer (it is about another subject):
++ A rope sits in the groove.
+# What is an anvil?
++ An anvil is a heavy metal block.
++ A blacksmith places hot metal on an anvil.
++ A hammer strikes the metal against an anvil.
++ The anvil supports shaping and cutting.
+# What is a bellows?
++ A bellows is a device with a flexible air chamber and valves.
++ A bellows pushes a stream of air through a tube.
+# not in the answer (it says no fact):
++ A bellows supplies air to a fire or a musical instrument.
+# What is a gallbladder?
++ A gallbladder is a small sac-shaped organ beneath the liver.
++ The gallbladder stores bile made by the liver.
+# not in the answer (the reader cannot read it):
++ The gallbladder releases bile into the small intestine to help digest fat.
+# What is a tendon?
++ A tendon is a strong band of tissue.
++ A tendon connects a muscle to a bone.
++ A tendon carries the pull of a muscle to a bone.
+# not in the answer (the reader cannot read it):
++ A tendon helps move a joint.
+# What is a cornea?
++ The cornea is the clear front layer of the eye.
++ The cornea covers the iris and the pupil.
++ The cornea bends light that enters the eye.
++ The cornea helps the eye focus images.
+# What is an estuary?
++ An estuary is a body of water where a river meets the sea.
++ An estuary contains a mix of fresh water and salt water.
++ An estuary provides sheltered habitat for fish and birds.
+# What is a glacier?
++ A glacier is a large mass of ice.
++ The ice forms from packed snow over many years.
+# not in the answer (the reader cannot read it):
++ A glacier moves slowly downhill under the weight of the ice.
+# not in the answer (the reader cannot read it):
++ A glacier carves and shapes the land.
+# What is a stalactite?
++ A stalactite points downward toward the cave floor.
+# not in the answer (the reader cannot read it):
++ A stalactite is a mineral formation hanging from a cave ceiling.
+# not in the answer (it is about another subject):
++ The formation grows from mineral-rich water dripping through rock.
+# What is a wheelwright?
++ A wheelwright repairs damaged wooden wheels for carts and wagons.
+# not in the answer (the reader cannot read it):
++ A wheelwright is a craftsperson who builds wooden wheels.
+# What is a luthier?
++ A luthier repairs damaged instruments.
+# not in the answer (the reader cannot read it):
++ A luthier is a craftsperson.
+# not in the answer (the reader cannot read it):
++ A luthier builds stringed instruments.
+# What is an oboe?
++ The oboe is a woodwind musical instrument.
++ The oboe has a narrow tube and metal keys.
++ A player blows through a double reed to make sound on the oboe.
++ The oboe produces a clear high tone in an orchestra.
+# What is an accordion?
++ The accordion is a box-shaped musical instrument.
++ An accordion contains reeds and a bellows.
++ A musician squeezes the bellows to move air across the reeds.
+# not in the answer (the reader cannot read it):
++ The reeds vibrate and produce sound.
+# How many legs does a spider have?
++ A spider has eight legs.
++ A spider uses legs to walk.
+# not in the answer (the reader cannot read it):
++ A spider uses legs to catch prey.
+# How many legs does an ant have?
++ The ant has six legs.
++ The ant uses the legs to walk.
+# How many legs does a shrimp have?
++ A shrimp has ten legs.
++ A shrimp has five pairs of walking legs.
+# How many humps does a camel have?
++ A dromedary camel has one hump.
++ A Bactrian camel has two humps.
+# How many ribs does a person have?
+# not in the answer (the reader cannot read it):
++ A person has 24 ribs.
+# not in the answer (the reader cannot read it):
++ The ribs occur in 12 pairs.
+# How many fingers does a hand have?
++ A hand has five fingers.
++ A hand uses fingers for grasping.
++ A finger bends at joints.
+# How many wheels does a tricycle have?
++ A tricycle has three wheels.
++ The tricycle uses one front wheel.
++ The tricycle uses two rear wheels.
+# How many strings does a violin have?
++ A violin has four strings.
++ The four strings run over the bridge.
+# How many strings does a guitar have?
++ A guitar has six strings.
++ A player plucks the strings to produce sound.
+# How many strings does a cello have?
++ A cello has four strings.
++ The strings are tuned in fifths.
+# How many keys does a piano have?
+# not in the answer (the reader cannot read it):
++ A piano has 88 keys.
+# not in the answer (the reader cannot read it):
++ The keyboard contains 52 white keys and 36 black keys.
+# How many sides does a hexagon have?
++ A hexagon has six sides.
++ A hexagon has six angles.
++ A hexagon forms a closed shape.
+# How many faces does a cube have?
++ A cube has six faces.
++ The faces are flat square surfaces.
+# How many players does a soccer team have?
++ A soccer team has eleven players on the field.
++ A soccer team uses eleven players in a match.
+# How many cards does a deck have?
++ A deck contains four suits.
+# not in the answer (the reader cannot read it):
++ A deck has 52 cards.
+# not in the answer (the reader cannot read it):
++ A suit holds 13 cards.
+# How many squares does a chessboard have?
+# not in the answer (the reader cannot read it):
++ A chessboard has 64 one-unit squares.
+# not in the answer (the reader cannot read it):
++ A chessboard contains 204 squares of all sizes.
+# How many colors does a rainbow have?
++ A rainbow has seven colors.
++ A rainbow displays seven color bands.
+# How many eyes does a snail have?
++ A snail has two eyes.
+# false in a detail: a land snail has four tentacles, and its two eyes are at the tips of the upper two
+- A snail carries one eye at the tip of each tentacle.
++ A snail uses the eyes to sense light.
+# How many tusks does an elephant have?
++ An elephant has two tusks.
++ A tusk is a long tooth.
++ A tusk grows from an elephant's mouth.
+# How many wings does a bee have?
++ A bee has four wings.
++ The wings help a bee fly.
+# Why is the sky blue?
++ The air molecules scatter the short blue waves across the sky.
+# not in the answer (the reader cannot read it):
++ The sky looks blue because tiny air molecules scatter blue sunlight more than red sunlight.
+# not in the answer (it is about another subject):
++ A blue light wave has a shorter wavelength than a red light wave.
+# How does a camel survive in the desert?
++ A camel stores fat in a hump.
++ A camel's kidneys concentrate urine to reduce water loss.
++ The thick coat insulates the body from desert heat.
+# not in the answer (it is about another subject):
++ The fat supplies energy when food is scarce.
+# Why do leaves fall in autumn?
++ The shorter days of autumn signal a tree to prepare for winter.
+# not in the answer (it is about another subject):
++ A tree stops making chlorophyll as autumn days grow shorter.
+# not in the answer (the reader cannot read it):
++ A layer of cells forms at the base of each leaf stalk.
+# not in the answer (the reader cannot read it):
++ The layer weakens the leaf stalk until the leaf drops.
+# How does a bird fly?
++ A bird flaps wings.
++ The wings push air downward.
++ The air pushes the wings upward.
++ The light body of a bird helps flight.
+# Why is the sea salty?
++ The sea holds dissolved salts from rocks.
++ Rivers carry small amounts of salt into the sea.
++ The salt remains in the sea for a long time.
+# not in the answer (the reader cannot read it):
++ The sun evaporates water and leaves salt behind.
+# How does a magnet work?
++ A magnet contains many tiny aligned magnetic regions.
++ The regions create a magnetic field around the magnet.
++ The field attracts certain metals.
+# not in the answer (the reader cannot read it):
++ The field pushes and pulls on other magnets.
+# Why do cats purr?
++ A cat purrs to show contentment.
++ A mother cat purrs to guide blind kittens.
+# not in the answer (the reader cannot read it):
++ The purr also helps a cat self-soothe during stress.
+# not in the answer (it says no fact):
++ The purr vibration may support healing.
+# How does a fish breathe?
++ A fish breathes with gills.
++ The gills take oxygen from water.
++ The blood carries oxygen through the fish body.
++ The water leaves through gill openings.

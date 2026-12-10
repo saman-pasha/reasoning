@@ -25,7 +25,8 @@ main :-
                       subject_topic, refers, deeper, join, run_first, core, noun_round, refers_kind,
                       object_example, object_core, left_senses, best_two, pronoun_mods,
                       second_hand, more_support, noun_before, plain_reading, third_sample,
-                      second_opinion, fourth_sample, second_wider, named_sense]),
+                      second_opinion, fourth_sample, second_wider, named_sense,
+                      own_words, plain_question]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
@@ -931,5 +932,69 @@ named_sense :-
               [agrees([wordnet]), core('A wolf has teeth.')]),
         ( answer:aq_plain_read(english, 'A centipede has 30 to 382 legs.', C5) -> true ; C5 = none ),
         check('a number in digits is no token: the clause `has to legs'' is not the sentence', C5, none)
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% ---- 1.238.0 ---------------------------------------------------------------
+
+%% The reading says the words of the sentence, or the sentence is not read;
+%% `the N' that the reply named before is not the round's noun.
+own_words :-
+    section('the model''s own words'),
+    (   wordnet_here
+    ->  findall(H, ( member(S-T, ['A loom holds long threads under tension.'-'A loom that holds long threads under tension.',
+                                 'The third heart sends blood to the rest of the body.'-'The third heart sends blood to the body''s rest.',
+                                 'A snake doesn''t have legs.'-'A snake does not have legs.',
+                                 'A pony has hooves.'-'A pony has hoofs.']),
+                     answer:aq_faithful(S, T, H) ), Hs1),
+        check('a word the sentence has not: other; the writer''s possessive and its long form of a short one: words; a plural of noun.exc: same', Hs1,
+              [other, words, words, same]),
+        ( answer:aq_read(english, 'A loom holds long threads under tension.', C2) -> true ; C2 = none ),
+        check('the plain reading tries the plural of thread too (WordNet has `threads'', clothing)', C2,
+              clause(hold, present, pos, np(loom, sg, indef, []), np(thread, pl, indef, [long]), [pp(under, np(tension, sg, mass, []))])),
+        ( answer:aq_read(english, 'A sewing machine makes clothes.', C3), C3 =.. [clause, make, _, _, Sb3|_] -> true ; Sb3 = none ),
+        check('two nouns that are one entry of WordNet: sewing_machine', Sb3, np(machine, sg, indef, [n(sewing)])),
+        ( answer:aq_read(english, 'The front pair of legs carries claws.', C4) -> true ; C4 = none ),
+        check('the reader''s `the front THAT pair of legs carries'' is not the sentence: not read', C4, none),
+        ( answer:aq_plain_noun(gas, N5, Nm5) -> true ; N5-Nm5 = none-none ),
+        check('gas is gas, not the plural of Ga (SemCor''s tags)', N5-Nm5, gas-sg),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a notary?', 'A notary certifies the identity of a signer. The front pair of legs carries claws.'),
+        answer_question(english, 'What is a notary?', _, answer(_, I6, D6, _)),
+        findall(T, member(item(T, [model|_], _), I6), Ts6),
+        check('said in the model''s words, not as `a signer''s identity''', Ts6, ['A notary certifies the identity of a signer.']),
+        check('a reading that is not the sentence''s: the sentence is not read', D6, [dropped('The front pair of legs carries claws.', unread)]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a lichen?', 'A lichen is a living partnership of a fungus and an alga. The fungus provides shelter.'),
+        answer_question(english, 'What is a lichen?', _, answer(_, I7, _, _)),
+        findall(T, ( member(item(T, [model|_], _), I7), sub_atom(T, 0, _, _, 'A lichen provides') ), Ts7),
+        check('`the fungus'' after `a fungus'' is not the lichen (WordNet has a lichen a kind of fungus)', Ts7, []),
+        ( answer:aq_said_before(organism, [said([a, lichen, is, a, composite, organism])]) -> P8 = said ; P8 = head ),
+        ( answer:aq_said_before(fungus, [said([a, lichen, is, a, partnership, of, a, fungus])]) -> P9 = said ; P9 = head ),
+        check('a predicate''s head noun is not `said before'': `the organism'' after it is still the lichen', P8-P9, head-said)
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% A question the reader does not read is asked as it stands, where a
+%% model can be asked; and a second opinion with no reply is said.
+plain_question :-
+    section('a question the reader does not read'),
+    (   wordnet_here
+    ->  answer_set(depth, 1), answer_set(join, off),
+        answer_question(english, 'Why is the sky blue?', T0, answer(_, _, D0, stats(C0, _))),
+        check('no model: not read, as before', T0-D0-C0, 'I do not know.'-[dropped('Why is the sky blue?', unread)]-0),
+        aw_stub('Why is the sky blue', 'The sky looks blue. The air scatters blue light.'),
+        answer_question(english, 'Why is the sky blue?', _, answer(_, I1, D1, stats(C1, _))),
+        findall(T-K, member(item(T, [model|_], K), I1), TKs1),
+        check('asked as it stands: the question''s nouns are the topic', TKs1-C1, ['The sky looks blue.'-model]-1),
+        check('a sentence of another subject', D1, [dropped('The air scatters blue light.', off_topic)]),
+        answer:aq_second_placed([], [x-y], P2, D2),
+        aw_fresh,
+        answer:aq_second_placed([], [x-y], P3, D3),
+        check('a second opinion with no reply: said, but not under a test''s stub', [P2-D2, P3-D3],
+              [[x-y]-[], [x-y]-[dropped('The second opinion', no_second)]]),
+        answer_say(answer(q, [], D3, stats(1, 1)), S4), atomic_list_concat(Ls4, '\n', S4),
+        ( member(L4, Ls4), sub_atom(L4, 0, _, _, '  - The second') -> true ; L4 = none ),
+        check('said', L4, '  - The second opinion (it was asked and gave no reply: no sentence was judged)')
     ;   skip('WordNet''s files are not there')
     ).

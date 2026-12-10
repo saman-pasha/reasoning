@@ -14,7 +14,9 @@
 # starfish has five arms.). A first run of this version gave a fourth
 # damaged line, `A centipede has to legs.' for `A centipede has 30 to
 # 382 legs.': the version's own new reading of `has' did it, and it was
-# mended before the version was made (aq_spaced/2).
+# mended before the version was made (aq_spaced/2). These lines are the
+# loop's of 1.237.0: at 1.238.0 the three `!' sentences do not come out
+# so (STATUS.md), and tools/answer/earnest2.txt is that version's set.
 # What is a pangolin?
 + A pangolin is a mammal.
 + A pangolin has hard scales.

@@ -20,7 +20,10 @@
 %% (true) or `-' (false), and leaves `?' where the reader cannot tell;
 %% support.pl reads the `+' and `-' lines, and its argument `second'
 %% asks the second opinion of them. tools/answer/earnest1.txt is the
-%% first such file, and its header says who read it. The run wants
+%% first such file, and its header says who read it. Since 1.238.0 a
+%% sentence that is not in the answer has a line `# not in the answer
+%% (WHY):' before it: such a sentence is in the model's own words, and
+%% the loop does not say it. The run wants
 %% REASON_LIVE_KEY and its kin (lesson 13's header: the loop asks no
 %% model where none is set); the model's replies to the questions of
 %% earnest.txt are in the repository's cache (cache/), so a second run
@@ -51,8 +54,9 @@ en_question(Q) :-
         format("# ~w~n", [Q]),
         (   Items == [], Dropped = [dropped(Q, _)]
         ->  format("# (the question is not read)~n")
-        ;   forall(( member(item(T, [model|_], _), Items) ; member(dropped(T, W), Dropped), en_wrote(W) ),
-                   en_line(T))
+        ;   forall(member(item(T, [model|_], _), Items), en_line(T)),
+            forall(( member(dropped(T, W), Dropped), en_wrote(W) ),
+                   ( answer:aq_why(W, WT), format("# not in the answer (~w):~n", [WT]), en_line(T) ))
         )
     ;   format("# ~w~n# (no answer)~n", [Q])
     ).
