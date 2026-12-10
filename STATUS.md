@@ -1367,6 +1367,191 @@ replies are not used and not in the repository.
    no tool are as at 1.237.0; `A mixer mixes batter.` and `A pore lets
    sweat out.` are not read.
 
+**1.240.0: A SENTENCE NOT READ GOES TO THE SECOND OPINION, AND FIVE
+MORE ITEMS** (the owner, 2026-12-10: "Next"; the 1.239.0 not-done
+list).
+
+**A sentence the reader cannot read** (item 1; option `unread`, now
+`second`; `aq_unread/3`, `aq_unread_settle/4`). The reader left 40 of
+the 451 sentences of three sets unread, and the loop dropped each one.
+No tool can check such a sentence, because it has no claim. But the
+second opinion judges a sentence as text. So a sentence not read that
+has a word of the round's topic is now sent to the second opinion with
+the others, and where the verdict is `true` it is in the answer in the
+model's own words, with its source said: `(the model, and the model
+asked again; the reader cannot read it, and no tool checks it)`. Any
+other verdict, no line for it, option `second` off or no model: dropped
+as before. Such a sentence brings no noun to a next round and joins
+with no sentence. The 40 unread sentences of the three seen sets, sent
+to each of the two models (2 calls a model): 39 `true` and 1 `unsure`
+by each (`The front pair of legs carries claws.`). The 39 include the one
+sentence that the session read as false in a detail (the stalagmite's,
+1.239.0): the second opinion does not see that fault, and the loop
+with its second opinion on now says that sentence (run for that one
+question: `in the answer, not read`).
+
+**A number that a definition says in other words** (item 2;
+`aq_number_forms/2`, `aq_number_held/1`). A definition's `single` is
+one, `a pair of` two, `a dozen` twelve, and `two pairs of` four. And a
+number that the KNOWLEDGE BASE proves is held as the knowledge base
+told it:
+
+| the sentence | 1.239.0 | 1.240.0 |
+|---|---|---|
+| `A unicycle has one wheel.` (`a single wheel`) | held by its core | a tool proves it |
+| `A lizard has four legs.` (`two pairs of legs`) | held by its core | held whole |
+| `A unicycle has 2 wheels.`, `A lizard has six legs.` | held by its core | held by its core |
+| told `A robot has seven arms.`: `A robot has seven arms.` | held by its core | the knowledge base proves it |
+| the same robot: `A robot has eight arms.` | held by its core | held by its core |
+
+**Two verbs, one object** (item 6; `aq_share_object/2`,
+`aq_transitive_only/1`). The reader gives the object of `carves and
+shapes the land` to the last verb alone, and `A glacier carves.` was
+less than the model said. Where the first verb has no object and EVERY
+sentence frame that WordNet has for it takes one (`aq_verb_frames/2`
+reads data.verb: carve and shape, not vibrate, contract or swim), the
+object is the first verb's too: `A glacier carves the land.`. A verb
+with a frame of no object keeps none (`The reeds vibrate and produce
+sound.`). The paragraph joins the two parts as the model's own sentence
+(`'$aq_part'/3` keeps it). A part can still stand alone where the other
+part is dropped.
+
+**A definite noun phrase that an earlier sentence named** (item 4;
+`aq_on_topic/3`, `aq_named_before/3`). An answer to a why question
+speaks of things that the question did not name. A sentence whose
+subject is `the N`, where a sentence before it of the same reply named
+N (also a sentence that the reader did not read), is on the topic.
+Through 1.239.0 it was dropped as another subject.
+
+| not in the answer as another subject, the seen sets | 1.239.0 | 1.240.0 |
+|---|---|---|
+| the first set (153 sentences) | 6 | 3 |
+| the second set (153) | 6 | 3 |
+| the third set (145) | 6 | 0 |
+
+The 12 that came back are true and of the question (`The chlorophyll
+reflects green light.`, `A hard outer shell surrounds the cavity.`,
+`The alga makes food from sunlight.`). Nothing else moved in the three
+sets with the second opinion off: not read 14, 13 and 13 as before, and
+`A glacier carves.` is `A glacier carves the land.`.
+
+**The measure's reading has the miner's budget** (item 5;
+`aq_read_limited/3`). tools/answer/support.pl read one sentence for
+four minutes (`The open lattice gives ice a larger volume than liquid
+water for the same mass.`; 1.239.0 named another sentence, by mistake).
+The loop never read it: the miner stops at 200 million inferences. The
+measure's reading now stops there too, the third set takes seconds, and
+that sentence is counted as not read, as the loop has it, where it was
+the model's alone.
+
+**The measure, held out: a fourth set, and TWO FAULTS OF 1.239.0's OWN
+RULE.** tools/answer/questions4.txt has 48 new questions, written after
+the rules above were made, answered by the OTHER model (the second
+set's). The loop ran over the same replies at each version. Two
+questions are not read: WordNet has no quokka, and the loop does not
+find the noun of `Why do volcanoes erupt?`. tools/answer/earnest4.txt
+has the 140 sentences as the measure gave them. The session read them
+(a language model, not a person): 138 true, none false, and TWO THAT
+THE LOOP DAMAGED, both by 1.239.0's rule for two verbs of one subject:
+
+- `A seed contains a tiny plant and stored food.` was read as contains
+  and STORED, a verb in the past, and the answer said `A seed stored
+  food.`;
+- `The tilted surface deflects air downward and produces lift.` was
+  read as deflects, and PRODUCES (a plural noun) lift; the part
+  `Produces lift.` was dropped as another subject.
+
+The rule of method says that a fault found by a held-out sample is
+written down and that no rule changes after the measure. **1.240.0 WAS
+MENDED AFTER THIS MEASURE** all the same (`aq_and_split/4`: every part
+has the tense of the first, and no later part's subject is a verb's -s
+form), because the first fault puts a sentence into the answer that the
+model did not write. So the third column below is NOT a held-out
+result: the fourth set is a seen set for that mend.
+
+| the fourth set | 1.239.0 | 1.240.0 as measured | 1.240.0 mended |
+|---|---|---|---|
+| sentences as the loop has them | 140 | 140 | 138 |
+| in the answer, second opinion off | 127 | 128 | 125 |
+| in the answer and DAMAGED by the loop | 1 | 1 | 0 |
+| not read / another subject | 8 / 5 | 8 / 4 | 10 / 3 |
+| in the answer, second opinion on | | 135 | 134 |
+| of them not read, kept by the second opinion | | 8 of 8 | 10 of 10 |
+| a true sentence that the second opinion denies | | 1 | 1 |
+
+The gain that was measured held out is small with the second opinion
+off (one sentence more) and is the 8 unread sentences with it on, all 8
+true in the session's reading. The second opinion did NOT see the
+damaged sentence: it called `A seed stored food.` true. And it denied a
+true sentence of the model that it was (`A year has 52 weeks plus one
+day.`).
+
+| the 138 true sentences of the fourth set (tools/answer/support.pl) | 1.239.0 | 1.240.0 |
+|---|---|---|
+| a tool proves them | 11 | 11 |
+| WordNet's definitions hold them whole | 23 | 23 |
+| held by their kind | 2 | 2 |
+| held by the core alone | 27 | 27 |
+| the model's alone | 68 | 68 |
+| not read | 7 | 7 |
+
+**The second opinion over the whole fourth set** (support.pl's
+`second`, 25 sentences a call, 6 calls a model), of the 120 true
+sentences sent: 119 true and one false by each model (`A shoot becomes
+a seedling.`), not the sentence that the loop's own second opinion
+denied: a verdict changes with the sentences beside it. Of the two
+damaged sentences the same model says `true` (`A seed stored food.`)
+and `unsure` (`Produces lift.`), the other model `unsure` of both.
+
+**The seen samples.** Of the six samples one line moves (sample 3's `A
+lizard has four legs.`, from its core to held whole: true sentences
+held whole 22, now 23). In the third set two lines move (the unicycle's
+wheel to proved, and the slow sentence to not read); the first and the
+second set are as they were.
+
+The stub tests: test/answer.pl, 46 sections (2 new), 204 checks; lesson
+13 with one part more (34). **The live run, 1.240.0**, the same four
+questions: 12 calls, all from the cache, and every answer as at 1.239.0
+to the letter. The cache has 114 new replies: the 46 answers of the
+fourth set, and 68 second opinions (the fourth set in the loop, 46;
+support.pl's, 6 a model; the 40 unread sentences, 2 a model; the
+stalagmite's question through the loop, 1; trials).
+
+**Not done** (1.240.0):
+
+1. THE SECOND OPINION IS THE ONLY CHECK OF A SENTENCE NOT READ, and it
+   is the model's word again. It kept the one sentence of three sets
+   that the session read as false in a detail, it called a sentence
+   that the loop damaged true, and it denies a true sentence now and
+   then (one of 138 in the fourth set, and another one when the
+   sentences beside it change). With the second opinion off the
+   sentences not read are dropped as before: 40 of 451 in the three
+   seen sets, 10 of 138 in the fourth (a clause after `when` or
+   `because`, a purpose, `craftsperson`, `ukulele`, `204 squares`, `30
+   to 382 legs`). The reader reads no more than it did.
+2. Two verbs: where the reader takes the second verb for a plural noun
+   (`deflects air downward and produces lift`) or for a verb in the
+   past (`a tiny plant and stored food`), the sentence is not split and
+   not read; the reader's own reading is not mended. A part can stand
+   alone where the other part is dropped.
+3. A QUESTION THAT THE LOOP DOES NOT READ gets no answer: a noun that
+   WordNet has not (`What is a quokka?`) and a plural noun after `Why
+   do` (`Why do volcanoes erupt?`), 2 of the fourth set's 48.
+4. Another subject: 6 sentences of the three seen sets and 3 of the
+   fourth are still dropped (`A shoot grows upward.` in the answer to
+   `How does a seed grow?`; `A tree stops making chlorophyll as autumn
+   days grow shorter.`). A thing that the answer names for the first
+   time as a subject is not on the topic.
+5. A number that a definition says of another noun (`A quadruped has
+   four legs.`: `four limbs`) or with the article alone (`A unicorn has
+   one horn.`: `a long horn`) is the model's.
+6. Two sentences false in a detail in 578 that models wrote in earnest
+   (four sets), by a reader that is a language model: still no rate. A
+   reader that is no language model is wanted.
+7. Sample 6's nouns (9 of 24 wrong or none) and its true sentences with
+   no tool are as at 1.237.0; `A mixer mixes batter.` and `A pore lets
+   sweat out.` are not read.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

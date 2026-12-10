@@ -26,12 +26,13 @@ main :-
                       object_example, object_core, left_senses, best_two, pronoun_mods,
                       second_hand, more_support, noun_before, plain_reading, third_sample,
                       second_opinion, fourth_sample, second_wider, named_sense,
-                      own_words, plain_question, numbers, two_verbs]),
+                      own_words, plain_question, numbers, two_verbs, not_read_second,
+                      named_before]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
 aw_defaults :-
-    forall(member(O-V, [model-enrich, calls-3, depth-2, terms-3, unread-drop, store-off, order-flow, memory-on, pronouns-on, join-on, term_sentences-2]),
+    forall(member(O-V, [model-enrich, calls-3, depth-2, terms-3, unread-second, store-off, order-flow, memory-on, pronouns-on, join-on, term_sentences-2]),
            answer_set(O, V)).
 
 %% A question as if none was asked before: the knowledge base, the memory
@@ -129,7 +130,7 @@ options :-
         answer_question(english, 'What is a calculator?', _, answer(_, I5, _, _)),
         ( member(item(U5, [model], unread), I5) -> true ; U5 = none ),
         check('unread keep: the sentence the reader cannot read is kept, marked', U5, 'Calculators are wonderful, aren''t they?'),
-        answer_forget, answer_set(unread, drop), answer_set(store, on),
+        answer_forget, answer_set(unread, second), answer_set(store, on),
         expand_reset,
         answer_question(english, 'What is a calculator?', _, _),
         expand_kb(K6),
@@ -788,9 +789,9 @@ plain_reading :-
 third_sample :-
     section('the third sample''s sentences and nouns'),
     (   wordnet_here
-    ->  maplist(verdict, ['A lizard has four legs.', 'A shark has sharp teeth.', 'A wrench turns a bolt.'], Vs1),
+    ->  maplist(verdict, ['A bird has two wings.', 'A shark has sharp teeth.', 'A wrench turns a bolt.'], Vs1),
         check('a core is the clause with its object''s modifiers off (a number stands where the article does)', Vs1,
-              [core('A lizard has legs.'), core('A shark has teeth.'), core('A wrench turns.')]),
+              [core('A bird has wings.'), core('A shark has teeth.'), core('A wrench turns.')]),
         maplist(verdict, ['A pine has needles.', 'An ox pulls a cart.', 'A daisy has petals.'], Vs2),
         check('a needle is `the leaf of a conifer''; oxcart is one word; a petal is four steps from a flowering plant', Vs2,
               [object(needle), object(cart), chain([corolla, perianth, flower, angiosperm])]),
@@ -1045,8 +1046,27 @@ two_verbs :-
         aw_stub('What is a glacier?', 'A glacier is a mass of ice. A glacier carves and shapes the land.'),
         answer_question(english, 'What is a glacier?', _, answer(_, I1, D1, _)),
         findall(T, member(item(T, [model|_], _), I1), Ts1),
-        check('each verb a sentence of its own, the subject said again', Ts1-D1,
-              ['A glacier is a mass of ice.', 'A glacier carves.', 'A glacier shapes the land.']-[]),
+        check('each verb a sentence of its own, the subject said again; the object is both verbs'' (carve takes one in every frame)', Ts1-D1,
+              ['A glacier is a mass of ice.', 'A glacier carves the land.', 'A glacier shapes the land.']-[]),
+        findall(V0, ( member(V0, [carve, shape, vibrate, contract, swim]), answer:aq_transitive_only(V0) ), TVs),
+        check('the verbs whose every frame of WordNet takes an object', TVs, [carve, shape]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a reed?', 'A reed is a thin strip of cane. The reeds vibrate and produce sound.'),
+        answer_question(english, 'What is a reed?', _, answer(_, I1b, _, _)),
+        findall(T, ( member(item(T, [model|_], _), I1b), sub_atom(T, 0, _, _, 'The reeds') ), Ts1b),
+        check('a verb with a frame of no object keeps none', Ts1b, ['The reeds vibrate.', 'The reeds produce sound.']),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a seed?', 'A seed is a small plant part. A seed contains a tiny plant and stored food.'),
+        answer_question(english, 'What is a seed?', _, answer(_, I1c, D1c, _)),
+        findall(T, member(item(T, [model|_], _), I1c), Ts1c),
+        check('a second part in another tense is no part: the whole sentence, not read (not `A seed stored food.'')', Ts1c-D1c,
+              ['A seed is a small plant part.']-[dropped('A seed contains a tiny plant and stored food.', unread)]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a wing?', 'A wing is a limb. A wing deflects air downward and produces lift.'),
+        answer_question(english, 'What is a wing?', _, answer(_, I1d, D1d, _)),
+        findall(T, member(item(T, [model|_], _), I1d), Ts1d),
+        check('a second part whose subject is a verb''s -s form is no part (not `Produces lift.'')', Ts1d-D1d,
+              ['A wing is a limb.']-[dropped('A wing deflects air downward and produces lift.', unread)]),
         aw_fresh, answer_set(depth, 1), answer_set(join, on),
         aw_stub('What is a glacier?', 'A glacier is a mass of ice. A glacier carves and shapes the land.'),
         answer_question(english, 'What is a glacier?', A2, _),
@@ -1069,5 +1089,81 @@ two_verbs :-
         ( answer:aq_read(english, 'A cow eats grass and hay.', C6) -> true ; C6 = none ),
         check('the plain reading takes two objects joined', C6,
               clause(eat, present, pos, np(cow, sg, indef, []), and([np(grass, sg, mass, []), np(hay, sg, mass, [])])))
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% A sentence the reader cannot read is kept where the second opinion
+%% says true (since 1.240.0).
+not_read_second :-
+    section('a sentence the reader cannot read, under the second opinion'),
+    (   wordnet_here
+    ->  Reply = 'A luthier is a craftsperson. A luthier builds stringed instruments. Calculators are wonderful, are they not?',
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a luthier?', Reply),
+        assertz(reason_live_stub('A luthier is a craftsperson.', judge, '1 true\n2 false')),
+        answer_question(english, 'What is a luthier?', _, R1), R1 = answer(_, I1, D1, _),
+        findall(T-K, member(item(T, [model|_], K), I1), TKs1), msort(D1, Ds1),
+        check('true: kept, not read; false: dropped; no word of the topic: never asked', TKs1-Ds1,
+              ['A luthier builds stringed instruments.'-unread(twice)]
+              -[dropped('A luthier is a craftsperson.', unread), dropped('Calculators are wonderful, are they not?', unread)]),
+        answer_say(R1, S1), atomic_list_concat(Ls1, '\n', S1),
+        ( member(L1, Ls1), sub_atom(L1, 0, _, _, '  - A luthier builds') -> true ; L1 = none ),
+        check('said', L1, '  - A luthier builds stringed instruments. (the model, and the model asked again; the reader cannot read it, and no tool checks it)'),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a luthier?', Reply),
+        answer_question(english, 'What is a luthier?', _, answer(_, I2, D2, _)),
+        findall(T, member(item(T, [model|_], _), I2), Ts2), msort(D2, Ds2),
+        check('no line of the second opinion: dropped, as before', Ts2-Ds2,
+              []-[dropped('A luthier builds stringed instruments.', unread), dropped('A luthier is a craftsperson.', unread),
+                  dropped('Calculators are wonderful, are they not?', unread)]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        aw_stub('What is a luthier?', Reply),
+        assertz(reason_live_stub('A luthier is a craftsperson.', judge, '1 true\n2 true')),
+        answer_question(english, 'What is a luthier?', _, answer(_, I3, _, _)),
+        findall(T, member(item(T, [model|_], _), I3), Ts3),
+        check('second off: no second opinion, dropped', Ts3, []),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, on), answer_set(unread, drop),
+        aw_stub('What is a luthier?', Reply),
+        assertz(reason_live_stub('A luthier is a craftsperson.', judge, '1 true\n2 true')),
+        answer_question(english, 'What is a luthier?', _, answer(_, I4, _, _)),
+        findall(T, member(item(T, [model|_], _), I4), Ts4),
+        check('unread drop: dropped unasked', Ts4, []),
+        answer_set(unread, second),
+        setenv('REASON_LIVE_JUDGE_MODEL', another),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a luthier?', Reply),
+        assertz(reason_live_stub('A luthier is a craftsperson.', judge, '1 true\n2 true')),
+        answer_question(english, 'What is a luthier?', _, answer(_, I5, _, _)),
+        unsetenv('REASON_LIVE_JUDGE_MODEL'),
+        findall(K, member(item(_, [model|_], K), I5), Ks5),
+        check('another model''s second opinion', Ks5, [unread(agreed), unread(agreed)])
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% The topic by a definite noun phrase that the reply named before; a
+%% number in a definition's other words, and the knowledge base's
+%% (since 1.240.0).
+named_before :-
+    section('named before, and a number in other words'),
+    (   wordnet_here
+    ->  aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a geode?', 'A geode contains a cavity lined with crystals. A hard outer shell surrounds the cavity. A bank lends money.'),
+        answer_question(english, 'What is a geode?', _, answer(_, I1, D1, _)),
+        findall(T, member(item(T, [model|_], _), I1), Ts1),
+        check('`the cavity'' is the geode''s: on the topic; a bank is another subject', Ts1-D1,
+              ['A geode contains a cavity lined with crystals.', 'A hard outer shell surrounds the cavity.']
+              -[dropped('A bank lends money.', off_topic)]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('Why is the grass green', 'The grass contains a pigment called chlorophyll. The chlorophyll reflects green light.'),
+        answer_question(english, 'Why is the grass green?', _, answer(_, I2, D2, _)),
+        findall(T, member(item(T, [model|_], _), I2), Ts2),
+        check('named in a sentence the reader did not read', Ts2-D2,
+              ['The chlorophyll reflects green light.']-[dropped('The grass contains a pigment called chlorophyll.', unread)]),
+        maplist(verdict, ['A unicycle has one wheel.', 'A unicycle has 2 wheels.', 'A lizard has four legs.', 'A lizard has six legs.'], Vs3),
+        check('a single wheel is one wheel, two pairs of legs are four legs', Vs3,
+              [agrees([wordnet]), core('A unicycle has wheels.'), supported, core('A lizard has legs.')]),
+        aw_fresh, expand_text(english, 'A robot has seven arms.', _),
+        maplist(verdict, ['A robot has seven arms.', 'A robot has eight arms.'], Vs4),
+        check('the knowledge base holds a number as it was told', Vs4, [agrees([kb]), core('A robot has arms.')])
     ;   skip('WordNet''s files are not there')
     ).

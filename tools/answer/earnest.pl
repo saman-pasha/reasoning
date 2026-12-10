@@ -23,7 +23,11 @@
 %% first such file, and its header says who read it. Since 1.238.0 a
 %% sentence that is not in the answer has a line `# not in the answer
 %% (WHY):' before it: such a sentence is in the model's own words, and
-%% the loop does not say it. The run wants
+%% the loop does not say it. Since 1.240.0 the argument `second' after
+%% the file runs the loop WITH its second opinion (one call more a
+%% question): a sentence the reader cannot read that the second opinion
+%% keeps has `# in the answer, not read:' before it, and one the second
+%% opinion denies its reason. The run wants
 %% REASON_LIVE_KEY and its kin (lesson 13's header: the loop asks no
 %% model where none is set); the model's replies to the questions of
 %% earnest.txt are in the repository's cache (cache/), so a second run
@@ -35,9 +39,11 @@
 
 main :-
     current_prolog_flag(argv, [_|Args]),
-    ( Args = [F|_] -> true ; F = 'tools/answer/earnest.txt' ),
+    exclude(==(second), Args, Files),
+    ( Files = [F|_] -> true ; F = 'tools/answer/earnest.txt' ),
+    ( memberchk(second, Args) -> Second = on ; Second = off ),
     typology_load(english), expand_set(lang, english),
-    forall(member(O-V, [second-off, depth-1, memory-off, store-off]), answer_set(O, V)),
+    forall(member(O-V, [second-Second, depth-1, memory-off, store-off]), answer_set(O, V)),
     read_file_to_codes(F, Cs), atom_codes(Text, Cs),
     atomic_list_concat(Lines0, '\n', Text),
     exclude([L]>>( L == '' ; sub_atom(L, 0, 1, _, '#') ), Lines0, Qs),
@@ -54,7 +60,8 @@ en_question(Q) :-
         format("# ~w~n", [Q]),
         (   Items == [], Dropped = [dropped(Q, _)]
         ->  format("# (the question is not read)~n")
-        ;   forall(member(item(T, [model|_], _), Items), en_line(T)),
+        ;   forall(member(item(T, [model|_], K), Items),
+                   ( ( K = unread(_) -> format("# in the answer, not read:~n") ; true ), en_line(T) )),
             forall(( member(dropped(T, W), Dropped), en_wrote(W) ),
                    ( answer:aq_why(W, WT), format("# not in the answer (~w):~n", [WT]), en_line(T) ))
         )
@@ -69,6 +76,9 @@ en_wrote(other).
 en_wrote(about_word).
 en_wrote(off_topic).
 en_wrote(enough).
+en_wrote(denied).
+en_wrote(denied(_)).
+en_wrote(under(_)).
 
 en_line(T) :-
     nb_getval('$en_seen', Seen),

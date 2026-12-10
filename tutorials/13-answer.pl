@@ -50,7 +50,10 @@
 %% a reading that is not the sentence's not read, and a question the
 %% reader does not read asked as it stands (32). Since 1.239.0: a number
 %% in digits read as its words, a number held only where a definition
-%% says it, and two verbs of one subject as two sentences (33).
+%% says it, and two verbs of one subject as two sentences (33). Since
+%% 1.240.0: a sentence the reader cannot read kept where the second
+%% opinion says true, the topic by `the N' that the reply named, and a
+%% number in a definition's other words (34).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -100,6 +103,7 @@ main :-
     every_sentence,
     the_models_own_words,
     numbers_and_two_verbs,
+    not_read_and_named,
     another_subject,
     format("~ndone~n", []).
 
@@ -606,19 +610,20 @@ a_plain_sentence :-
     ).
 
 %% 29. THE MODIFIERS OFF. A core is also the clause with its object's
-%% adjectives and its number off: `A lizard has four legs.' is held as `A
-%% lizard has legs.' (its definition says `two pairs of legs'), and the
-%% number is the model's. `A rock is hard.' is its definition's word (`a
+%% adjectives and its number off: `A bird has two wings.' is held as `A
+%% bird has wings.', and the number is the model's (a lizard's four legs
+%% are its definition's `two pairs of legs' since 1.240.0, part 34). `A
+%% rock is hard.' is its definition's word (`a
 %% lump or mass of hard consolidated mineral matter'). And a noun left
 %% takes a person's sense under a verb of speech or feeling (`A fan cheers
 %% at the game.').
 modifiers_off :-
     (   wordnet_here
     ->  fresh, answer_set(depth, 1), answer_set(join, off),
-        stub('What is a lizard?', 'A lizard has four legs.'),
-        answer_question(english, 'What is a lizard?', _, answer(_, I1, _, _)),
+        stub('What is a bird?', 'A bird has two wings.'),
+        answer_question(english, 'What is a bird?', _, answer(_, I1, _, _)),
         findall(K, member(item(_, [model|_], K), I1), Ks1),
-        must('four legs', Ks1, [core('A lizard has legs.')]),
+        must('two wings', Ks1, [core('A bird has wings.')]),
         fresh, answer_set(depth, 1), answer_set(join, off),
         stub('What is a rock?', 'A rock is hard.'),
         answer_question(english, 'What is a rock?', _, answer(_, I2, _, _)),
@@ -743,7 +748,42 @@ numbers_and_two_verbs :-
         stub('What is a glacier?', 'A glacier is a mass of ice. A glacier carves and shapes the land.'),
         answer_question(english, 'What is a glacier?', _, answer(_, I2, _, _)),
         findall(T, member(item(T, [model|_], _), I2), Ts2),
-        must('two verbs, two sentences', Ts2, ['A glacier is a mass of ice.', 'A glacier carves.', 'A glacier shapes the land.']),
+        must('two verbs, two sentences', Ts2, ['A glacier is a mass of ice.', 'A glacier carves the land.', 'A glacier shapes the land.']),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 34. NOT READ, AND NAMED BEFORE. The reader cannot read every sentence
+%% (`A luthier builds stringed instruments.': it does not know
+%% `stringed'). Through 1.239.0 the loop dropped each such sentence.
+%% Since 1.240.0 one that has a word of the round's topic goes to the
+%% SECOND OPINION with the sentences no tool holds: `true' keeps it, in
+%% the model's words and said as not read; any other verdict, or no
+%% second opinion, drops it as before (option unread: second, drop,
+%% keep). A sentence is on the topic too where its `the N' names a thing
+%% that the reply said before (`A hard outer shell surrounds the
+%% cavity.' after the geode's cavity). A number is held where a
+%% definition says it in other words (`a single wheel': one wheel; `two
+%% pairs of legs': four legs). And of two verbs with one object, a verb
+%% that takes an object in every frame of WordNet has it too (part 33's
+%% glacier carves the land).
+not_read_and_named :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a luthier?', 'A luthier is a craftsperson. A luthier builds stringed instruments.'),
+        assertz(reason_live_stub('A luthier is a craftsperson.', judge, '1 true\n2 false')),
+        answer_question(english, 'What is a luthier?', _, answer(_, I, D, _)),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('not read, and true', TKs, ['A luthier builds stringed instruments.'-unread(twice)]),
+        must('not read, and false', D, [dropped('A luthier is a craftsperson.', unread)]),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a geode?', 'A geode contains a cavity lined with crystals. A hard outer shell surrounds the cavity.'),
+        answer_question(english, 'What is a geode?', _, answer(_, I2, D2, _)),
+        findall(T, member(item(T, [model|_], _), I2), Ts2),
+        must('the cavity', Ts2-D2, ['A geode contains a cavity lined with crystals.', 'A hard outer shell surrounds the cavity.']-[]),
+        findall(V, ( member(S, ['A unicycle has one wheel.', 'A lizard has four legs.']),
+                     answer:aq_read(english, S, C), answer:aq_check(store_fact, C, S, V) ), Vs),
+        must('a single wheel, two pairs of legs', Vs, [agrees([wordnet]), supported]),
         answer_set(depth, 2), answer_set(join, on)
     ;   show('WordNet', not_there)
     ).

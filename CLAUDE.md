@@ -321,7 +321,40 @@ give an older checkout the same replies, copy the files that `git
 status --short` names, not the top folder's listing. Through a wrong
 copy the older version asked the model again and got other replies.
 **One sentence can take the measure minutes** (support.pl over
-earnest3.txt takes about five): start it in the background.
+earnest3.txt takes about five): start it in the background. (Through
+1.239.0; since 1.240.0 `aq_read/3` stops at the miner's 200 million
+inferences, `aq_read_limited/3`, and the set takes seconds.)
+
+Since 1.240.0 (the 1.239.0 not-done list): **option `unread` is
+`second` by default**: `aq_unread/3` keeps a sentence not read that has
+a word of the topic as `item(S, [model], unread(asked))`, and
+`aq_unread_settle/4`, at the end of `aq_second/3`, makes it
+`unread(twice)` or `unread(agreed)` on a `true` and `dropped(S,
+unread)` on anything else, also with no model and with `second` off. So
+a test that wants the old drop needs no judge stub, and one that wants
+the sentence kept stubs the judge (`reason_live_stub(FirstSentence,
+judge, '1 true\n2 false')`; the lines are the SORTED sentences).
+test/answer.pl's `aw_defaults` sets `unread-second`.
+**`aq_check/4` calls `aq_check_numbered/5`**: a number is held whole
+only where `aq_number_held/1` says so (a definition's number, also in
+other words, `aq_number_forms/2`; or the knowledge base's own proof),
+and the rule of 1.239.0 stands: a new check goes into
+`aq_check_whole/4`. **WordNet's verb frames** are read from data.verb
+by `aq_verb_frames/2` (cached in `'$aq_frames'/2`; atoms, never
+double-quoted strings, which are code lists here), and
+`aq_transitive_only/1` holds where every frame takes an object.
+**`'$aq_part'` has three arguments** (the two parts and the model's
+sentence), and `aq_joinable/3` says that sentence for the pair.
+**`aq_and_split/4` refuses** parts of two tenses and a later part
+whose subject is a verb's -s form (`aq_tense/2`, `aq_verb_subject/2`):
+both were found by the held-out fourth set and mended AFTER its
+measure, which STATUS.md says; do not call set 4 held out for that
+rule. **`aq_on_topic/3` takes `the N`** where `aq_named_before/3` finds
+N in an earlier sentence, also an unread one (`unread(Tokens)` in the
+walk's antecedents). **tools/answer/earnest.pl takes `second`** after
+the file, and then wants a model or the cached replies. **The second
+opinion's verdict changes with the batch**: the loop's own call and
+support.pl's 25-a-call disagree on which true sentence is false.
 
 ## The action expander (the owner, 2026-12-07)
 

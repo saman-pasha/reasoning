@@ -1,0 +1,227 @@
+# tools/answer/earnest4.txt -- the sentences a language model wrote IN
+# EARNEST to a fourth set of questions (since 1.240.0), HELD OUT:
+# tools/answer/earnest.pl over tools/answer/questions4.txt, 48
+# questions, written after 1.240.0's rules were made, answered by the
+# model of earnest2.txt (ANOTHER model than earnest1.txt's and
+# earnest3.txt's), and run once at 1.239.0 and once at 1.240.0 over the
+# same replies. These are the 140 sentences AS THAT MEASURE GAVE THEM,
+# at both versions but for one line (`A musician follows the tick to
+# keep time.' is another subject at 1.239.0). Two questions are not
+# read (WordNet has no quokka, and the loop does not find the noun of
+# `Why do volcanoes erupt?'). A line `# not in the answer (WHY):' stands
+# before a sentence that the loop does not say. Read by
+# tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.240.0, a language model and not
+# a person, from what it knows and with no other source: `+' true as a
+# general fact, `-' false, `!' a sentence that THE LOOP DAMAGED. It
+# found no false sentence, and TWO that the loop damaged, both by
+# 1.239.0's rule for two verbs of one subject: `A seed stored food.'
+# (the model: `A seed contains a tiny plant and stored food.'), which
+# is in the answer, and `Produces lift.' (the model: `The tilted
+# surface deflects air downward and produces lift.'), which is not.
+# 1.240.0 was mended AFTER this measure: it gives each of the two as
+# the model's whole sentence, not read (138 sentences), and with its
+# second opinion on it says both in the model's own words.
+# What is a quokka?
+# (the question is not read)
+# What is a dugong?
++ A dugong is a large marine mammal.
++ A dugong feeds on seagrass in shallow coastal waters.
++ A dugong surfaces to breathe air.
+# What is a meerkat?
++ A meerkat is a small carnivorous mammal.
++ A meerkat lives in underground burrows in southern Africa.
++ A meerkat eats insects and small animals.
+# What is a gibbon?
++ A gibbon is a small ape.
++ A gibbon lives in Asian forests.
++ A gibbon has long arms.
++ A gibbon swings through trees.
+# What is a puffin?
++ A puffin is a seabird.
++ A puffin has a colorful beak.
++ A puffin dives into water to catch fish.
+# What is a seismograph?
++ A seismograph is an instrument for recording ground motion.
++ A seismograph detects vibrations from earthquakes and other sources.
++ A seismograph produces a record of the strength and duration of ground shaking.
+# What is a metronome?
++ A metronome is a device that produces a steady tick.
++ A metronome marks a chosen tempo with the tick.
++ A musician follows the tick to keep time.
+# What is a pestle?
++ A pestle is a heavy hand tool.
++ A pestle crushes.
++ A pestle grinds substances inside a mortar.
++ A pestle has a rounded end for pressing.
+# What is a trowel?
++ A trowel is a small hand tool with a flat blade.
++ A gardener uses a trowel to plant seedlings.
+# not in the answer (the reader cannot read it):
++ A trowel spreads mortar or digs small holes.
+# What is an awl?
++ An awl is a small hand tool with a sharp point.
++ The awl pierces small holes in leather or wood.
+# What is a thermostat?
++ A thermostat is a device that measures temperature.
++ The thermostat switches a heating or cooling system on and off.
++ A thermostat keeps a space near a chosen temperature.
+# What is a larynx?
++ A larynx is an organ in the neck.
++ The larynx contains the vocal cords.
++ The larynx produces sound for speech.
++ The larynx protects the airway during swallowing.
+# What is a kneecap?
++ A kneecap is a small bone at the front of the knee.
++ The kneecap protects the knee joint.
++ The kneecap helps the leg straighten.
+# What is a pupil?
++ A pupil is a young student.
++ A pupil attends school.
++ A pupil learns from a teacher.
+# What is an oasis?
++ An oasis is a fertile area in a desert.
++ A spring or well supplies water to an oasis.
++ A person uses an oasis as a resting place.
+# not in the answer (it is about another subject):
++ A group of plants grows around the water.
+# What is a lagoon?
++ A lagoon is a shallow body of water separated from a larger sea by a reef or sandbar.
++ A lagoon often lies between a shore and a coral reef.
++ The lagoon shelters small fish.
++ The lagoon protects the shore from strong waves.
+# What is a moraine?
++ A moraine is a heap of rock and sediment.
++ A glacier carries the heap.
++ A glacier leaves the heap on the ground.
++ The moving ice deposits the heap at the glacier's edge.
++ A moraine forms a ridge or mound.
+# What is a tanner?
+# not in the answer (the reader cannot read it):
++ A tanner is a leather worker.
+# not in the answer (the reader cannot read it):
++ A tanner treats animal hides.
+# not in the answer (the reader cannot read it):
++ A tanner makes leather.
+# What is a glazier?
++ A glazier is a skilled worker.
++ A glazier cuts glass to fit openings.
++ A glazier installs glass in windows and doors.
+# What is a clarinet?
++ A clarinet is a woodwind musical instrument.
++ A clarinet produces sound with a vibrating reed.
++ A clarinet has a cylindrical tube and metal keys.
+# How many legs does a grasshopper have?
++ A grasshopper has six legs.
++ A grasshopper uses two hind legs for jumping.
+# How many legs does a tarantula have?
++ A tarantula has eight legs.
++ A tarantula has four pairs of legs.
+# How many wings does a bat have?
++ A bat has two wings.
++ The wings consist of skin stretched over bones.
++ A bat uses the wings for flight.
+# How many wings does a ladybug have?
++ A ladybug has four wings.
++ The two hard wing covers protect the body.
++ The two soft flight wings lift the ladybug.
+# How many tentacles does a squid have?
++ A squid has two tentacles.
++ A squid also has eight arms.
++ The tentacles are longer than the arms.
+# How many humps does a dromedary have?
++ A dromedary has one hump.
++ The hump stores fat.
+# How many eyes does a fly have?
++ A fly has five eyes.
++ A fly has two large compound eyes.
++ A fly has three small simple eyes.
+# How many horns does a goat have?
++ A goat has two horns.
++ The horns grow on the head.
+# How many pedals does a harp have?
++ A concert harp has seven pedals.
++ A pedal changes the pitch of one string set.
+# How many sides does a heptagon have?
++ A heptagon is a polygon.
++ A heptagon has seven sides.
+# How many sides does a rhombus have?
++ A rhombus has four sides.
++ A rhombus has four equal sides.
+# How many players does a volleyball team have?
++ A volleyball team has six players on the court during play.
++ A volleyball team can include additional substitute players on a roster.
+# How many players does a cricket team have?
++ A cricket team has eleven players.
++ A cricket team fields eleven players in a match.
+# How many hours does a day have?
++ A day has 24 hours.
+# not in the answer (the reader cannot read it):
++ A standard clock divides a day into two 12-hour periods.
+# How many minutes does an hour have?
++ The hour has sixty minutes.
++ A standard hour contains sixty minutes.
+# How many weeks does a year have?
++ A year has 52 weeks plus one day.
++ A leap year has 52 weeks plus two days.
+# How many wheels does a wheelbarrow have?
++ A wheelbarrow has one wheel.
++ The wheel sits at the front of a wheelbarrow.
++ The two handles balance the load.
+# How many prongs does a fork have?
++ A common fork has four prongs.
++ A common fork uses four prongs to lift food.
+# How many bones does a hand have?
++ A human hand has 27 bones.
++ A human hand has 14 finger bones.
++ A human hand has 5 palm bones.
++ A human hand has 8 wrist bones.
+# How many valves does a heart have?
++ A heart has four valves.
++ The valves control blood flow through the heart.
++ A valve opens.
++ A valve closes to keep blood moving one way.
+# Why is the ocean blue?
++ The ocean scatters blue light back toward the surface.
++ The ocean appears blue to an observer.
+# not in the answer (the reader cannot read it):
++ The ocean absorbs red light more strongly than blue light.
+# How does a kite fly?
++ A kite uses a light frame and fabric to catch moving air.
++ The wind pushes against the kite's tilted surface.
++ A taut string holds the kite at an angle to the wind.
++ The tilted surface deflects air downward.
+# not in the answer (it is about another subject):
+! Produces lift.
+# Why do volcanoes erupt?
+# (the question is not read)
+# How does a snake move?
++ A snake has no legs.
++ A snake uses body muscles and belly scales.
++ A snake bends the body into curves.
++ A snake pushes the curves against the ground.
+# Why does the moon shine?
++ The moon reflects light from the sun.
++ The sun illuminates the moon's surface.
++ The reflected light travels to Earth.
+# How does a tree drink water?
++ The roots absorb water from the soil.
++ The water moves up through narrow tubes in the trunk.
++ The leaves use the water.
++ The leaves release extra water vapor.
+# Why do owls hunt at night?
++ The owl has large eyes for low light.
+# not in the answer (the reader cannot read it):
++ The owl catches nocturnal prey.
+# not in the answer (the reader cannot read it):
++ The owl flies silently toward prey.
+# How does a seed grow?
++ A seed contains a tiny plant.
+! A seed stored food.
++ The seed absorbs water and swells.
++ A root grows downward from the seed.
+# not in the answer (it is about another subject):
++ A shoot grows upward.
+# not in the answer (it is about another subject):
++ A shoot becomes a seedling.

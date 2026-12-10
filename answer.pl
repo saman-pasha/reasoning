@@ -26,6 +26,28 @@
 %% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list), and
 %% "Next" again (1.238.0: the 1.237.0 not-done list).
 %%
+%% SINCE 1.240.0: A SENTENCE NOT READ GOES TO THE SECOND OPINION.
+%%   * a sentence the reader cannot read, with a word of the round's
+%%     topic, is sent to the second opinion and kept where that says
+%%     true (option unread: second, the default; aq_unread/3,
+%%     aq_unread_settle/4): `the model, and the model asked again; the
+%%     reader cannot read it, and no tool checks it';
+%%   * a number is held where a definition says it IN OTHER WORDS
+%%     (aq_number_forms/2: `a single wheel', `two pairs of legs', `a
+%%     dozen') and where the knowledge base proves it (aq_number_held/1);
+%%   * the first of two verbs takes the second verb's object where every
+%%     frame WordNet has for it takes one (aq_share_object/2: `A glacier
+%%     carves the land.'), and the paragraph says the model's own
+%%     sentence for the two parts ('$aq_part'/3);
+%%   * two parts of other tenses, or a later part whose subject is a
+%%     verb's -s form, are no parts (aq_and_split/4: not `A seed stored
+%%     food.', not `Produces lift.'; mended after the fourth set's
+%%     measure, which found both);
+%%   * `the N' is on the topic where an earlier sentence of the reply
+%%     named N (aq_named_before/3: `The chlorophyll reflects green
+%%     light.');
+%%   * the measure's reading has the miner's budget (aq_read_limited/3).
+%%
 %% SINCE 1.239.0: NUMBERS, AND MORE SENTENCES READ.
 %%   * a NUMBER IN DIGITS is read as its number words (aq_number_words/2:
 %%     `A piano has 88 keys.' as `eighty-eight keys'), and said with the
@@ -371,7 +393,8 @@
 :- dynamic '$aq_deep'/3.        % WordNet dir, Word, the words of its glosses
 :- dynamic '$aq_lead'/3.        % Text, Noun-Number-Modifiers, the words that name its subject
 :- dynamic '$aq_join'/3.        % Text, Next text, the two joined as one sentence
-:- dynamic '$aq_part'/2.        % Text, Next text: the two parts of one sentence of two verbs
+:- dynamic '$aq_part'/3.        % Text, Next text, Sentence: the two parts of one sentence of two verbs
+:- dynamic '$aq_frames'/2.      % Verb, the sentence frames of WordNet's senses of it
 :- dynamic '$aq_kinds'/3.       % WordNet dir, Noun, the words that name it as a source
 :- dynamic '$aq_depth'/3.       % WordNet dir, noun synset, its depth
 :- dynamic '$aq_exc'/3.         % WordNet dir, a verb's irregular form, its base
@@ -384,7 +407,7 @@ aq_default(model, enrich).
 aq_default(calls, 3).
 aq_default(depth, 2).
 aq_default(terms, 3).
-aq_default(unread, drop).
+aq_default(unread, second).
 aq_default(store, off).
 aq_default(order, flow).
 aq_default(memory, on).
@@ -486,9 +509,23 @@ aq_second(Placed0, Placed, Dropped) :-
         sort(Ts0, Ts), Ts \== [],
         aq_model_ready
     ->  aq_judge(Ts, Vs),
-        aq_second_placed(Vs, Placed0, Placed, Dropped)
-    ;   Placed = Placed0, Dropped = []
-    ).
+        aq_second_placed(Vs, Placed0, Placed1, Dropped1)
+    ;   Vs = [], Placed1 = Placed0, Dropped1 = []
+    ),
+    aq_unread_settle(Vs, Placed1, Placed, Dropped2),
+    append(Dropped1, Dropped2, Dropped).
+
+%% The unread sentences kept for the second opinion: `true' keeps one,
+%% anything else drops it.
+aq_unread_settle(Vs, Placed0, Placed, Dropped) :-
+    aq_judge_who(Who), ( Who == other -> K = agreed ; K = twice ),
+    findall(dropped(T, unread),
+            ( member(_-item(T, _, unread(asked)), Placed0), \+ memberchk(T-true, Vs) ), Dropped),
+    findall(P-I, ( member(P-I0, Placed0),
+                   (   I0 = item(T, S, unread(asked))
+                   ->  memberchk(T-true, Vs), I = item(T, S, unread(K))
+                   ;   I = I0
+                   ) ), Placed).
 
 %% No line of the judge: nothing changes, and since 1.238.0 the answer
 %% says that the second opinion was asked and gave no reply (not under a
@@ -524,6 +561,7 @@ aq_second_drops(core(_)).
 aq_second_why(same, denied).
 aq_second_why(other, denied(other)).
 
+aq_second_item(item(T, S, unread(asked)), _, _, item(T, S, unread(asked))) :- !.
 aq_second_item(item(T, [model], model), Vs, Who, item(T, [model], K)) :-
     memberchk(T-true, Vs), !, ( Who == other -> K = agreed ; K = twice ).
 aq_second_item(item(T, S, K0), Vs, _, item(T, S, disputed(K0))) :-
@@ -972,13 +1010,82 @@ aq_and_parts(L, [S-M|SMs], Out) :-
 aq_and_split(L, S, several(and, Rs), Parts) :-
     Rs = [_, _|_],
     maplist(aq_part_claim, Rs, Cs0),
-    Cs0 = [C1|_], aq_subject(C1, Subj), Subj = np(_, _, _, _),
+    Cs0 = [C1|Cs0r], aq_subject(C1, Subj), Subj = np(_, _, _, _),
+    aq_tense(C1, Tense),
+    forall(member(Cx, Cs0r), ( aq_tense(Cx, Tense), \+ aq_verb_subject(L, Cx) )),
     aq_reading(L, and(Cs0), S, _),
-    maplist(aq_part_subject(Subj), Cs0, Cs),
+    maplist(aq_part_subject(Subj), Cs0, Cs1),
+    aq_share_object(Cs1, Cs),
     maplist(aq_part_text(L), Cs, Parts),
-    (   Parts = [T1-_, T2-_|_], \+ '$aq_part'(T1, T2) -> assertz('$aq_part'(T1, T2)) ; true ).
+    (   Parts = [T1-_, T2-_], \+ '$aq_part'(T1, T2, _) -> assertz('$aq_part'(T1, T2, S)) ; true ).
+
+%% ONE OBJECT FOR TWO VERBS (since 1.240.0). The reader gives the object
+%% of `carves and shapes the land' to the last verb alone, and `A glacier
+%% carves.' is less than the model said. Where the first of two verbs has
+%% no object and no adjunct, the second has an object, and EVERY frame
+%% WordNet has for the first verb takes an object (carve: `Somebody ----s
+%% something'), the object is the first verb's too: `A glacier carves the
+%% land.'. A verb with a frame of no object keeps none (`The reeds
+%% vibrate and produce sound.', `The diaphragm contracts ...').
+aq_share_object([C1, C2], [C1s, C2]) :-
+    C1 = clause(V1, T, P, S, none),
+    C2 =.. [clause, _, _, _, _, O2|_], O2 = np(_, _, _, _),
+    aq_transitive_only(V1), !,
+    C1s = clause(V1, T, P, S, O2).
+aq_share_object(Cs, Cs).
+
+aq_transitive_only(V) :-
+    atom(V), aq_verb_frames(V, Fs), Fs = [_|_],
+    forall(member(F, Fs), memberchk(F, [5, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 29, 30, 31, 33])).
+
+%% The frames of every sense of a verb, from WordNet's data.verb: after a
+%% synset's pointers, `+ Frame Word' each, Word 00 for every word of the
+%% synset or the place of one of them.
+aq_verb_frames(V, Fs) :-
+    (   '$aq_frames'(V, Fs0) -> Fs = Fs0
+    ;   catch(expand:ex_wn_offsets(verb, V, Offs), _, fail), Offs = [_|_],
+        catch(expand:ex_wn_dir(Dir), _, fail),
+        atomic_list_concat([Dir, '/data.verb'], File),
+        findall(F, ( member(Off, Offs), catch(aq_frames_at(File, Off, V, Fs1), _, fail), member(F, Fs1) ), Fs2),
+        sort(Fs2, Fs0),
+        assertz('$aq_frames'(V, Fs0)), Fs = Fs0
+    ).
+
+aq_frames_at(File, Off, V, Fs) :-
+    setup_call_cleanup(open(File, read, S), ( stream_seek(S, Off), read_line_to_string(S, Line0) ), close(S)),
+    atom_string(Line, Line0),
+    ( sub_atom(Line, B, _, _, ' | ') -> sub_atom(Line, 0, B, _, Head) ; Head = Line ),
+    atomic_list_concat(Parts0, ' ', Head), exclude(==(''), Parts0, Parts),
+    Parts = [_, _, _, WC|R0],
+    atom_concat('0x', WC, Hex), atom_number(Hex, NW),
+    N2 is NW * 2, length(WL, N2), append(WL, [PC|R1], R0),
+    findall(W, ( nth1(I, WL, W0), I mod 2 =:= 1, downcase_atom(W0, W) ), Words),
+    atom_number(PC, NP), N4 is NP * 4, length(PL, N4), append(PL, FL, R1),
+    ( nth1(Ix, Words, V) -> true ; Ix = 0 ),
+    (   FL = [_|Fr] -> aq_frames_of(Fr, Ix, Fs) ; Fs = [] ).
+
+aq_frames_of(['+', FA, WA|R], Ix, Fs) :- !,
+    atom_number(FA, F), atom_concat('0x', WA, WH), atom_number(WH, W),
+    (   ( W =:= 0 ; W =:= Ix ) -> Fs = [F|Fs1] ; Fs = Fs1 ),
+    aq_frames_of(R, Ix, Fs1).
+aq_frames_of(_, _, []).
 
 aq_part_claim(mined(_, _, _, As, _), C) :- memberchk(store_fact(C), As).
+
+%% TWO MISREADINGS THAT THE PARTS SHOWED (since 1.240.0, found by the
+%% fourth held-out set and mended after its measure). `A seed contains a
+%% tiny plant and stored food.' was read as contains and STORED, a verb
+%% in the past, and said as `A seed stored food.'; `The tilted surface
+%% deflects air downward and produces lift.' as the surface deflects and
+%% PRODUCES (the plural of produce) lift, said as `Produces lift.'. So
+%% the parts are of one tense, and a later part's own subject is no bare
+%% plural that is a verb's form in -s. Such a sentence is not read.
+aq_tense(copula(T, _, _, _), T) :- !.
+aq_tense(C, T) :- compound(C), C =.. [clause, _, T|_].
+
+aq_verb_subject(L, C) :-
+    aq_subject(C, np(N, pl, indef, [])), atom(N),
+    aq_np_text(L, np(N, pl, indef, []), W), aq_v3(W, _).
 
 aq_part_subject(Subj, C0, C) :-
     (   aq_subject(C0, S0), S0 == same -> aq_set_subject(C0, Subj, C) ; C = C0 ).
@@ -992,7 +1099,7 @@ aq_part_text(L, C, T-M) :-
 %% reader's, or the plain one where that has another subject.
 aq_read(L, S0, C) :-
     aq_number_words(S0, S),
-    (   catch(typology_read(L, S, C00), _, fail),
+    (   aq_read_limited(L, S, C00),
         \+ ( S \== S0, aq_np(C00, np(H, _, _, _)), aq_number_atom(H) )
     ->  C0 = C00
     ;   C0 = none
@@ -1123,8 +1230,12 @@ aq_sentences_walk([S-M|Ms], L, NP, t(Core, Grown), Ante, Kept, Dropped) :-
     (   O = kept(_, C, _)
     ->  Kept = [O|Kept1], Dropped = Dropped1,
         findall(N, aq_np(C, np(N, _, _, _)), Ns), append(Grown, Ns, Grown1),
-        ( aq_antecedent(C, H, X) -> Ante1 = [H-X, said(STs)|Ante] ; Ante1 = [said(STs)|Ante] )
-    ;   Kept = Kept1, Dropped = [O|Dropped1], Grown1 = Grown, Ante1 = [said(STs)|Ante]
+        (   C == none -> Ante1 = [unread(STs), said(STs)|Ante]
+        ;   aq_antecedent(C, H, X) -> Ante1 = [H-X, said(STs)|Ante]
+        ;   Ante1 = [said(STs)|Ante]
+        )
+    ;   Kept = Kept1, Dropped = [O|Dropped1], Grown1 = Grown,
+        ( O = dropped(_, unread) -> Ante1 = [unread(STs), said(STs)|Ante] ; Ante1 = [said(STs)|Ante] )
     ),
     aq_sentences_walk(Ms, L, NP, t(Core, Grown1), Ante1, Kept1, Dropped1).
 
@@ -1158,16 +1269,45 @@ aq_sentence(L, NP, Topic, Ante, S, M, O) :-
         memberchk(F, [store_fact, store_definition, store_rule])
     ->  (   aq_reading(L, C0, S, Own)
         ->  aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O)
-        ;   aq_unread(S, O)
+        ;   aq_unread(S, Topic, O)
         )
     ;   M = mined(_, _, _, _, _)
     ->  O = dropped(S, other)
-    ;   aq_unread(S, O)
+    ;   aq_unread(S, Topic, O)
     ).
 
-aq_unread(S, O) :-
+%% A SENTENCE THE READER CANNOT READ (option unread; second, since
+%% 1.240.0; drop through 1.239.0). The reader left 40 of the 451
+%% sentences of three sets unread (`A luthier is a craftsperson.', `A
+%% spider uses legs to catch prey.'), and the loop dropped each one. No
+%% tool can check such a sentence: it has no claim. But the SECOND
+%% OPINION can judge it as it judges a sentence no tool holds. So where
+%% the sentence has a word of the round's topic (aq_unread_on_topic/2)
+%% it is kept for the second opinion, item(S, [model], unread(asked)),
+%% and at the question's end (aq_unread_settle/4):
+%%   true    item(S, [model], unread(twice)), or unread(agreed) from
+%%           another model: `the model, and the model asked again; the
+%%           reader cannot read it, and no tool checks it';
+%%   any other verdict, no line, or no second opinion at all (option
+%%   second off, no model): dropped(S, unread), as before.
+%% It brings no noun to a next round and joins with no sentence. Option
+%% unread: drop drops every such sentence, and keep keeps every one
+%% unjudged, item(S, [model], unread).
+aq_unread(S, Topic, O) :-
     (   answer_get(unread, keep) -> O = kept(item(S, [model], unread), none, none)
+    ;   answer_get(unread, second), aq_unread_on_topic(S, Topic)
+    ->  O = kept(item(S, [model], unread(asked)), none, none)
     ;   O = dropped(S, unread)
+    ).
+
+%% By its words: a noun of the round's own among them, or its first noun
+%% one that a kept sentence has.
+aq_unread_on_topic(S, t(Core, Grown)) :-
+    aq_tokens(S, Ts),
+    (   Core == [] -> true
+    ;   member(N, Core), atom(N), member(Tk, Ts), aq_same(Tk, N) -> true
+    ;   member(Tk, Ts), \+ memberchk(Tk, [a, an, the]), aq_plain_noun(Tk, N1, _)
+    ->  memberchk(N1, Grown)
     ).
 
 aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O) :-
@@ -1178,7 +1318,7 @@ aq_sentence_read(L, NP, Topic, Ante, S, M, F, C0, Own, O) :-
         (   Said \== drop, aq_refer(C1, Ante, NP, C) -> true ; C = C1 ),
         (   Said == drop
         ->  O = dropped(S, about_word)
-        ;   \+ aq_on_topic(C, Topic)
+        ;   \+ aq_on_topic(C, Topic, Ante)
         ->  O = dropped(S, off_topic)
         ;   aq_said(L, Own, C0, C, S, T),
             aq_check(F, C, T, V),
@@ -1288,6 +1428,15 @@ aq_kept_item(_, T, item(T, [model], model)).
 aq_mined(L, T, M) :-
     (   catch(mine_sentences(L, T, [_-M0|_]), _, fail) -> M = M0 ; M = none ).
 
+%% THE MEASURE'S READING HAS THE MINER'S BUDGET (since 1.240.0). The
+%% miner gives a sentence 200 million inferences and then leaves it
+%% unread; aq_read/3 read with no limit, and the reader took four minutes
+%% over `The open lattice gives ice a larger volume than liquid water for
+%% the same mass.' (it reads it in the end, and the loop never did).
+aq_read_limited(L, S, C) :-
+    catch(call_with_inference_limit(once(typology_read(L, S, C)), 200000000, Lim), _, fail),
+    Lim \== inference_limit_exceeded.
+
 aq_store(kept(_, _, M)) :- answer_get(store, on), M \== none, !, ignore(expand_mined(M, _)).
 aq_store(_).
 
@@ -1312,17 +1461,43 @@ aq_store(_).
 %% of a sentence with digits is checked in its number words.
 aq_check(F, C, T0, V) :-
     aq_number_words(T0, T),
-    (   aq_unnumber(C, C1), C1 \== C, \+ aq_number_said(C)
-    ->  (   aq_np(C, NP0), aq_np_number(NP0, [zero]) -> V = not_known
-        ;   expand_get(lang, L), catch(typology_write(L, C1, CT), _, fail), atom(CT)
-        ->  aq_check_whole(F, C1, CT, V1),
-            (   aq_holds_whole(V1) -> V = core(CT)
-            ;   V1 == not_known, aq_core_holds(C1, CT) -> V = core(CT)
-            ;   V = V1
-            )
-        ;   V = not_known
-        )
+    (   aq_unnumber(C, C1), C1 \== C
+    ->  aq_check_numbered(F, C, T, C1, V)
     ;   aq_check_whole(F, C, T, V)
+    ).
+
+%% Since 1.240.0 a number is held too where the KNOWLEDGE BASE proves
+%% the claim (it holds a fact as it was told, with its number: `A robot
+%% has seven arms.' proves no eight), and where a definition says the
+%% number in OTHER WORDS (aq_number_forms/2: `a single wheel' is one
+%% wheel, `two pairs of legs' four legs, `a pair of wings' two). A held
+%% number's claim is checked as it stands and, where no check holds that
+%% (the definition's words are not the claim's), without its number: the
+%% number is the definition's, so a check that holds the rest holds the
+%% claim.
+aq_check_numbered(F, C, T, C1, V) :-
+    (   aq_number_held(C)
+    ->  aq_check_whole(F, C, T, V0),
+        (   ( aq_holds_whole(V0) ; V0 = disagrees(_) ; V0 = reversed(_, _) ) -> V = V0
+        ;   aq_unnumbered_text(C1, CT), aq_check_whole(F, C1, CT, V1), aq_holds_whole(V1) -> V = V1
+        ;   V = V0
+        )
+    ;   aq_np(C, NP0), aq_np_number(NP0, [zero]) -> V = not_known
+    ;   aq_unnumbered_text(C1, CT)
+    ->  aq_check_whole(F, C1, CT, V1),
+        (   aq_holds_whole(V1) -> V = core(CT)
+        ;   V1 == not_known, aq_core_holds(C1, CT) -> V = core(CT)
+        ;   V = V1
+        )
+    ;   V = not_known
+    ).
+
+aq_unnumbered_text(C1, CT) :-
+    expand_get(lang, L), catch(typology_write(L, C1, CT), _, fail), atom(CT).
+
+aq_number_held(C) :-
+    (   aq_number_said(C) -> true
+    ;   aq_verify(C, agrees(Ts)), memberchk(kb, Ts)
     ).
 
 aq_holds_whole(V) :- memberchk(V, [agrees(_), kind(_), supported, chain(_), object(_), example(_)]).
@@ -1370,10 +1545,23 @@ aq_np_number(np(_, _, Det, Mods), Toks) :-
 aq_gloss_number(Ss, NToks, N) :-
     member(sense(_, _, _, _, G0, _), Ss),
     ( sub_atom(G0, B, _, _, '"') -> sub_atom(G0, 0, B, _, G1) ; G1 = G0 ),
-    aq_number_words(G1, G), aq_tokens(G, Toks),
+    aq_number_words(G1, G), aq_tokens(G, Toks0),
+    (   Toks = Toks0 ; aq_number_forms(Toks0, Toks), Toks \== Toks0 ),
     append(_, Rest, Toks), append(NToks, After, Rest),
     aq_first_n(4, After, Win0), aq_before_number(Win0, Win), member(Tk, Win),
     (   aq_same(Tk, N) -> true ; atom_length(N, Len), Len >= 3, sub_atom(Tk, 0, Len, _, N) ), !.
+
+%% A definition's other words for a number: `single', `a pair of', `N
+%% pairs of' (twice N, N under ten), `a dozen'.
+aq_number_forms([], []).
+aq_number_forms([single|Ts], [one|Rs]) :- !, aq_number_forms(Ts, Rs).
+aq_number_forms([a, pair, of|Ts], [two|Rs]) :- !, aq_number_forms(Ts, Rs).
+aq_number_forms([a, dozen|Ts], [twelve|Rs]) :- !, aq_number_forms(Ts, Rs).
+aq_number_forms([N, pairs, of|Ts], [N2|Rs]) :-
+    catch(expand:ex_nb_unit(N, V), _, fail), V >= 1, V =< 9, V2 is 2 * V,
+    catch(expand:ex_nb_unit(N2, V2), _, fail), !,
+    aq_number_forms(Ts, Rs).
+aq_number_forms([T|Ts], [T|Rs]) :- aq_number_forms(Ts, Rs).
 
 aq_before_number([], []).
 aq_before_number([T|Ts], Win) :-
@@ -1908,13 +2096,30 @@ aq_wn_part(Whole, Part) :-
 %% produce lift.' in an answer about birds: a bird has wings). Through
 %% 1.230.0 any noun of the topic so far would do, and `A display shows the
 %% result.' passed through `result' in an answer about calculators.
-aq_on_topic(C, t(Core, Grown)) :-
+%% Since 1.240.0 also by a DEFINITE noun phrase (`the cavity', `the
+%% honey stomach', `the cavity wall') whose noun, or the noun before it,
+%% is one that a kept sentence of the reply has, or a sentence of the
+%% reply that the reader did not read: the model speaks on of a thing it
+%% named (`A geode contains a cavity lined with crystals. A hard outer
+%% shell surrounds the cavity.'; `The grass contains a pigment called
+%% chlorophyll.', not read, and `The chlorophyll reflects green light.').
+aq_on_topic(C, t(Core, Grown), Ante) :-
     findall(N, aq_np(C, np(N, _, _, _)), Ns0), sort(Ns0, Ns),
     (   ( Ns == [] ; Core == [] ) -> true
     ;   aq_subject(C, np(S, _, _, _)), atom(S), memberchk(S, Grown) -> true
     ;   member(N, Ns), memberchk(N, Core) -> true
     ;   member(N, Ns), member(T, Core), N \== T,
         ( aq_wn_part(T, N) ; aq_wn_part(N, T) ; aq_wn_isa(N, T) ; aq_wn_isa(T, N) ) -> true
+    ;   aq_np(C, np(N, _, def, Mods)),
+        (   aq_named_before(N, Grown, Ante) -> true
+        ;   is_list(Mods), member(n(M), Mods), aq_named_before(M, Grown, Ante)
+        ) -> true
+    ).
+
+aq_named_before(N, Grown, Ante) :-
+    atom(N), \+ aq_general(N),
+    (   memberchk(N, Grown) -> true
+    ;   member(unread(Ts), Ante), member(Tk, Ts), aq_same(Tk, N) -> true
     ).
 
 %% A kept copula `X is a ... H' makes X the antecedent of a later `the H'
@@ -2923,21 +3128,26 @@ aq_paragraph(Items, P) :-
 %% keep their sentences whole. The joins are noted as '$aq_join'(Text,
 %% Next, Joined) when the question is answered, with the claims of its
 %% sentences, so answer_say/2 says the same paragraph later. The two
-%% parts of one sentence of two verbs ('$aq_part'/2, since 1.239.0) are
+%% parts of one sentence of two verbs ('$aq_part'/3, since 1.239.0) are
 %% joined with each other, not the first of them with the sentence
-%% before it (`It is a mass of ice and carves. It shapes the land.').
+%% before it (`It is a mass of ice and carves. It shapes the land.'),
+%% and since 1.240.0 as the model's own sentence.
 aq_join_notes(L, Items) :-
     findall(T, member(item(T, _, _), Items), Ts),
     aq_join_walk(L, Ts).
 
 aq_join_walk(L, [T1, T2|Ts]) :-
-    \+ ( Ts = [T3|_], '$aq_part'(T2, T3) ),
+    \+ ( Ts = [T3|_], '$aq_part'(T2, T3, _) ),
     aq_joinable(L, T1, T2), !,
     aq_join_walk(L, Ts).
 aq_join_walk(L, [_|Ts]) :- !, aq_join_walk(L, Ts).
 aq_join_walk(_, []).
 
 aq_joinable(_, T1, T2) :- '$aq_join'(T1, T2, _), !.
+aq_joinable(_, T1, T2) :-
+    '$aq_part'(T1, T2, S), '$aq_lead'(T1, Key, Lead), !,
+    assertz('$aq_join'(T1, T2, S)),
+    aq_lead_put(S, Key, Lead).
 aq_joinable(L, T1, T2) :-
     '$aq_claim'(T1, C1), '$aq_claim'(T2, C2),
     '$aq_lead'(T1, Key, Lead), '$aq_lead'(T2, Key, Lead2),
@@ -3056,6 +3266,9 @@ aq_source_text(S, disputed(K), T) :- !,
     ( aq_judge_who(other) -> Who = 'another model, asked,' ; Who = 'the model, asked again,' ),
     format(atom(T), '~w; ~w says that it is false', [T0, Who]).
 aq_source_text([model], unread, 'the model, not read') :- !.
+aq_source_text([model], unread(twice), 'the model, and the model asked again; the reader cannot read it, and no tool checks it') :- !.
+aq_source_text([model], unread(agreed), 'the model, and another model asked; the reader cannot read it, and no tool checks it') :- !.
+aq_source_text([model], unread(asked), 'the model, not read') :- !.
 aq_source_text(Ts, _, T) :- aq_tools_text(Ts, T).
 
 aq_tools_text(Ts, T) :-
