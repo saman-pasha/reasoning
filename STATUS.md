@@ -1909,6 +1909,275 @@ older sections that teach the topic rule set `stray: drop`, and
    no tool are as at 1.237.0; `A mixer mixes batter.` and `A pore lets
    sweat out.` are not read.
 
+**1.243.0: TWO PARTS THAT `or` JOINS, A LIST WITH NO COMMA, MORE WORDS
+WITH A ROW** (the owner, 2026-12-10: "Next"; the 1.242.0 not-done list,
+item 1).
+
+1.242.0 left 25 sentences of the six sets out of the answers: the
+reader read none of them, and none had a head. This version reads 17
+of them. Each change below is for a shape that those sentences have.
+
+**Two verbs that `or` joins** (`aq_or_parts/4`, `aq_sentence_either/8`).
+`A whisk mixes ingredients or beats air into food.` says neither `A
+whisk mixes ingredients.` nor `A whisk beats air into food.`: the model
+said one OR the other. So the two are not two sentences, as the parts
+of `and` are (1.239.0). The sentence stays ONE item with the model's
+own words, and each part goes to the checks alone:
+
+| what the checks say of the parts | the sentence |
+|---|---|
+| a check holds one part whole | held: `P or Q` is true where P is. Kind `either(Kind, Part)`, and the source says `..., by its part `A whisk mixes ingredients.', one of two that `or' joins` |
+| a check denies every part | dropped |
+| any other case (a part held by its core alone, a part denied and the other not held) | the model's alone |
+
+The parts are the reader's two clauses where they say the words of the
+sentence, or the words split at `or` before a verb's form: a form in -s
+after a first verb in -s, or the base after a plural subject (`The
+episodes focus on a topic or tell a story.`). The sentence stores no
+fact and joins with no other; the claim for the topic is its first
+part's. Where the loop names the subject (`The tool spreads mortar or
+digs small holes.`, the tool a trowel), the sentence has the new
+subject and the rest of the model's words.
+
+**The second verb read as a noun of a list** (`aq_list_misread/2`).
+The reader read the whisk's sentence as a whisk that mixes ingredients
+or BEATS, a plural noun with `air into food` after it, and the writer
+writes that claim back in the sentence's own words, so 1.238.0's check
+of the words did not see it. `A handle holds the blade and guides the
+cut.` was in set 3's answers so: one claim with the object `the blade
+and guides`. Such a reading is none now (a singular subject, a bare
+plural in a list, that plural right after `and` or `or` in the
+sentence with a word after it that is no `of`, and a word that SemCor
+has more often as a verb than as a noun). With `and` the sentence is
+then two sentences (`A handle holds the blade.`, which WordNet's
+definition holds, and `A handle guides the cut.`); with `or` it is the
+item above.
+
+**A list with no comma** (`aq_rw_list/2`). `A tamarin eats insects
+fruit and tree sap.` and `The tundra supports mosses lichens and low
+shrubs.` are read as with the comma: a plural noun right before a
+noun's or an adjective's word, after a verb, with `and` or `or` later
+and no preposition between; not after a verb that WordNet's frames
+give two objects (`The plant gives animals food and shelter.`). The
+reading with the comma says all that the sentence says. So the claim
+has the kind that its own check gives, and no `head(...)`; 1.242.0's
+`to` after `helps` is such a reading too (`A tendon helps move a
+joint.` is `model` now, and was a head).
+
+**More words with a row** (`aq_new_word/5`). 1.241.0 gave a noun's row
+to a word that the reader has in no class. Four cases more:
+
+| the word | the row | the sentence |
+|---|---|---|
+| the reader has it only as a verb, WordNet has a noun, and it stands after `a` or `an` where a noun stands | a noun's | `What is a whisk?`, `A whisk mixes ingredients.` |
+| an animal's or a person's noun with a plural of another word, bare after a verb's form, an adjective, `and`, `or` or a preposition | the noun may stand bare (`typology_noun_bare_add/2`) | `The owl catches nocturnal prey.`, `The narwhal eats fish and squid.`, `A spider uses legs to catch prey.` |
+| a plural of WordNet's noun.exc before a noun | a noun of its own word | `major arcana cards` (arcana, of arcanum) |
+| a word of no table after `the` where a noun stands, or after an article before a noun's word | a noun's | `The hindwings are membranous ...`, `A trichordo bouzouki has six strings.` |
+
+A form of a known word gets no such row (`aq_inflected/1`): the first
+cut made `shorter` a noun in `a shorter wavelength`, and the sentence,
+which 1.242.0 read, was not read.
+
+**The heads** (1.242.0). Two cuts more, and one sentence more that is
+read by its head:
+
+* a cut before `and` and a verb (`The moving air makes the starlight
+  flicker` and change brightness); not where the head has a word that
+  takes two things together (`mixes`, `joins`, `separates`), and not
+  where the head would end with a verb whose object comes after the
+  second verb (`A bat uses the echoes to locate` and catch prey);
+* a cut before a preposition with `or` in the tail, where an article or
+  a preposition comes after each `or` (`A periscope lets a viewer see
+  objects` above or around a barrier; `A bellows supplies air` to a
+  fire or a musical instrument). `or` and a verb in the tail still
+  stops the cut: `A bird flies in the sky or walks on the ground.` is
+  no `A bird flies.`;
+* a statement that the reader took for a PHRASE (`A bellows supplies
+  air ...` read as one noun phrase, `The purr vibration may support
+  healing.`) was dropped as a sentence that says no fact. It is a
+  sentence not read: it is read by its head, or it goes to the second
+  opinion.
+
+**The plain reading** (1.235.0) takes a noun before a noun that WordNet
+has as no one entry (`The layer weakens the leaf stalk.`, `A major
+arcana group has 22 cards.`; the first noun no number's word and no
+word that is more often a verb), and a number of two words with a
+hyphen (`twenty-two cards`).
+
+**The measure, on a set that the rules did not see.** A seventh set of
+48 questions (tools/answer/questions7.txt: 20 ask what a thing is, 20
+ask for a number, 8 ask why or how), written after the rules above were
+made; each question and its nouns were looked for in the six earlier
+sets and in the samples first. The model of the first, third and fifth
+sets answered them, and the loop ran once at 1.242.0 and once at
+1.243.0 over the same replies. No rule changed after.
+
+| the seventh set, 152 sentences | 1.242.0 | 1.243.0 |
+|---|---|---|
+| second opinion off: in the answer | 141 | 144 |
+| not read | 10 | 8 |
+| dropped as a sentence that says no fact | 1 | 0 |
+| second opinion on: in the answer | 150 | 151 |
+| of them not read, and called true | 10 | 8 |
+| dropped: says no fact | 1 | 0 |
+| dropped: called false | 1 | 1 |
+
+Three sentences more are in the answers, each true and each the
+model's alone: `A player strikes the strings with small hammers or
+plucks the strings with fingers.` (two parts that `or` joins; no check
+holds a part), `A ladle scoops soup or stew from a pot.` (the reader's
+own two clauses, `A ladle scoops soup.` and `A ladle scoops stew from a
+pot.`: `from a pot` goes with the second only) and `The closed vocal
+cords produce the hic sound.`.
+
+**A wrong reading that the set found, mended after the measure.** The
+third of those was read WRONG: `hic` got a noun's row as a word of no
+table before a noun's word, and the reader then read `the hic` as the
+object and `sound` as an adverb. The text said was the model's own, but
+the claim was not the sentence's, and a next round would ask what a hic
+is. That reading is none now (`aq_misread/2`, its second clause: an
+adverb whose word is a noun's, right after a word with a row of the
+question). The table above is the measure; AFTER THE MEND the sentence
+is not read again: 143 in the answer with the second opinion off, 9 not
+read; 151 with it on, as before. The six seen sets are the same line
+for line with and without the mend. This is 1.240.0's method: the
+held-out number is said as it was measured, and the fault that the set
+showed is mended and named.
+
+The session read all 152 (tools/answer/earnest7.txt): 151 true, 1
+false in a detail (`A diatonic scale uses eight notes.`: seven; the
+eighth is the first again), none damaged. Fourteen are not the model's own words (six
+parts of three sentences of two verbs, seven with the question's noun
+where the model wrote `the bird`, `the wheel` or `the instrument`, one
+with `its mantle's edge`). The eight that were not read at the
+measure (nine with the hic sentence, after the mend): `The
+lobes push engine valves open.`, `The number of eyes on a scallop can
+reach about two hundred.`, `A mackerel has ten finlets.` (a word of no
+table after a number), `A sitar has six or seven played strings.`, `A
+checkerboard has 204 squares of all sizes.` (the reader reads `two
+hundred` and no `two hundred four`), `The lines carry five seven and
+five syllables.`, `Atmospheric pressure pushes liquid up the shorter
+leg into the tube.` and `The gluten network traps gas bubbles.`.
+
+The gain on the held-out set is small, 3 of 11 at the measure and 2 of
+11 after the mend, and smaller than on the sets that the rules were
+made from, 17 of 25: the shapes of a new set's unread sentences are
+mostly new shapes.
+
+With the second opinion on, the sentence that it called false at both
+versions is TRUE: `A dodecahedron has twenty vertices.`, the answer to
+its question. The second opinion drops a true sentence here, and the
+false one (`A diatonic scale uses eight notes.`) it called true in the
+loop. In support.pl's list of the set, with no question, each of the
+two models called the false one false, called 103 of the 106 true
+sentences that no check holds whole true, 3 unsure, and none false.
+
+support.pl over earnest7.txt, 1.242.0 and 1.243.0 (at the measure):
+checked 16, supported 19, kind 3, core 22 and head 3 at both; the
+model's alone 79 and 81; not read 9 and 7. No check holds the false
+sentence at either.
+
+**The six seen sets** (second opinion off; a sentence is in the answer
+or not):
+
+| set | sentences | 1.242.0 in, out | 1.243.0 in, out |
+|---|---|---|---|
+| 1 | 153 | 150, 3 | 150, 3 |
+| 2 | 153 | 147, 6 | 151, 2 |
+| 3 | 145, 146 at 1.243.0 | 144, 1 | 145, 1 |
+| 4 | 147 | 145, 2 | 147, 0 |
+| 5 | 160 | 153, 7 | 158, 2 |
+| 6 | 158 | 152, 6 | 158, 0 |
+
+Set 3 has a sentence more: `A handle holds the blade and guides the
+cut.` is two sentences, and WordNet's definition holds the first. Of
+the 17 sentences that are newly in the answers, 15 are the model's
+alone, one is held by a part (`A whisk mixes ...`, either), and one by
+its head's check (`A periscope lets a viewer see objects`, which
+WordNet's definition holds). Four sentences that were in the answers
+changed their kind: `A spider uses legs to catch prey.` is read whole
+now, and WordNet's definition holds it (a head that no check held at
+1.242.0); `A mantis uses two front legs for grasping prey.` is held by
+its core as a whole sentence (by its head's core before); and `A
+tendon helps move a joint.` and `The owl flies silently toward prey.`
+are read whole and are the model's (heads before). The eight that are
+still out: `A lichen
+is a living partnership of a fungus and an alga or a cyanobacterium.`,
+`The front pair of legs carries claws.`, `A few starfish have more
+arms.`, `A chessboard contains 204 squares of all sizes.`, `The purr
+also helps a cat self-soothe during stress.`, `The open lattice gives
+ice a larger volume than liquid water for the same mass.`, `The number
+sixty counts the seconds in one minute.` and `A later infection meets
+a fast defense and causes little or no illness.`.
+
+support.pl over earnest1.txt to earnest6.txt, the sentences not read:
+2, 3, 1, 1, 6 and 9 at 1.242.0; 2, 2, 1, 0, 2 and 1 at 1.243.0. The six
+samples (support.txt to support6.txt): the counts of true and false
+sentences that a check holds are as at 1.242.0 in all six; sample 4's
+`A mixer mixes batter.` is read now (held by its core), and two nouns
+have another reason for the same sense (`bill`, right; `watch`, wrong).
+
+A live run of four questions (`What is a calculator?`, `What is a
+volcano?`, `A whale is not a fish. What is a whale?`, `Why do birds
+fly?`): 12 calls, all 12 from the cache; the four answers are the
+answers of 1.242.0, line for line.
+
+test/answer.pl: 251 checks in 51 sections (new: `or_parts`,
+`more_rows`; `not_read_second` has sentences that this version does not
+read, as the trowel's `or` is read now). Lesson 13: part 37, and part
+34 has other sentences.
+
+**Not done** (1.243.0):
+
+1. THE READER'S GAPS THAT ARE LEFT: 8 of the six seen sets' 917
+   sentences and 9 of the seventh's 152 are not read. A number past two
+   hundred with its ones (`204 squares`: the reader reads `two hundred`
+   and no `two hundred four`), a word of no table after a number (`ten
+   finlets`), numbers in a list with no comma (`five seven and five
+   syllables`), `six or seven played strings`, an adjective after its
+   object (`push engine valves open`), `the front pair of legs` as a
+   subject, `a few starfish`, `can reach about two hundred`, `up the
+   shorter leg into the tube`, `The gluten network traps gas bubbles.`,
+   a helper verb and a verb with a hyphen (`helps a cat self-soothe`),
+   and three long sentences with `no`, `than ... for` and `of ... and
+   ... or`.
+2. THE NEW RULES ARE RULES OF WORDS, as the heads are. On the held-out
+   set they read 3 sentences more of 11, and one of the 3 wrong (the
+   `hic sound`, mended); on the sets that they were made from, 17 of
+   25. The rules that refuse (no comma after a verb of two objects, no
+   cut before `and` after a verb that wants its object, no row for a
+   form of a known word, the list misreading) were written from thought
+   or from one sentence each. A word of no table that gets a row
+   before a noun's word can still be read in a wrong place of its
+   sentence: the mend sees only the adverb.
+3. `P or Q` IS HELD BY ONE PART only where the two parts are the
+   sentence's two halves. Where `or` joins two nouns and a phrase comes
+   after them (`A ladle scoops soup or stew from a pot.`), the reader's
+   parts are `A ladle scoops soup.` and `A ladle scoops stew from a
+   pot.`: a check that holds the first would hold the sentence, and the
+   first has no `from a pot`. The source names the part, so the reader
+   of the answer sees what was checked; no sentence of the seven sets
+   is held so. A sentence of three parts with `or`, and `or` with
+   `is`, are not read as parts.
+4. THE SECOND OPINION DROPPED A TRUE SENTENCE in the loop (`A
+   dodecahedron has twenty vertices.`) and kept the set's false one; in
+   a list with no question each model called the same false one false.
+   It is one call, and its verdict moves with what stands around a
+   sentence.
+5. No tool checks more than before, but for two sentences of seven sets
+   (the whisk's, by a part; the spider's, read whole): of the seventh
+   set's 143 sentences in the answer 80 are the model's alone.
+6. 1.242.0's items 2 (a head is made by rules of words; its cost), 3
+   (another subject in the question's own round has no test of its
+   subject), 5 (a wrong spelling in the question is taken for a noun)
+   and 6 (a number that a definition says of another noun) are as they
+   were.
+7. Five sentences false in a detail in 1 068 that models wrote in
+   earnest (seven sets), by a reader that is a language model: still no
+   rate. A reader that is no language model is wanted.
+8. Sample 6's nouns (9 of 24 wrong or none) are as at 1.237.0; `A pore
+   lets sweat out.` is not read (`A mixer mixes batter.` is read now).
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

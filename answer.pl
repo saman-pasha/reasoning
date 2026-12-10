@@ -26,6 +26,42 @@
 %% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list), and
 %% "Next" again (1.238.0: the 1.237.0 not-done list).
 %%
+%% SINCE 1.243.0: TWO PARTS THAT `or' JOINS, A LIST WITH NO COMMA, AND
+%% MORE WORDS WITH A ROW.
+%%   * two verbs that `or' joins are ONE sentence of two parts
+%%     (aq_or_parts/4, aq_sentence_either/8: `A whisk mixes ingredients
+%%     or beats air into food.'): each part goes to the checks alone,
+%%     and the loop says the model's sentence. A check that holds one
+%%     part holds the sentence, item(S, Sources, either(Kind, Part)),
+%%     `by its part `Part', one of two that `or' joins'; a check that
+%%     denies every part drops it; in any other case it is the model's
+%%     alone. A reading that takes the second verb for a plural noun of
+%%     a list is none (aq_list_misread/2), with `and' too (`A handle
+%%     holds the blade and guides the cut.' is two sentences);
+%%   * a list with no comma is read as with its comma (aq_rw_list/2:
+%%     `A tamarin eats insects fruit and tree sap.'), and such a reading
+%%     is the sentence's own, as `helps to move' for `helps move' is: no
+%%     head(...) kind;
+%%   * more words get a noun's row for the question (aq_new_word/5): a
+%%     word that the reader has only as a verb, after `a' (`a whisk');
+%%     an animal's noun that stands bare (`The owl hunts prey.',
+%%     typology_noun_bare_add/2); a plural of noun.exc before a noun
+%%     (`major arcana cards'); a word of no table after `the' or before
+%%     a noun (`the hindwings', `a trichordo bouzouki'), but no form of
+%%     a known word (aq_inflected/1: `a shorter wavelength');
+%%   * the heads: a cut before `and' and a verb (`makes the starlight
+%%     flicker and change brightness'), a cut before a preposition with
+%%     `or' and an article or a preposition after it (`above or around a
+%%     barrier'); a statement that the reader took for a phrase is a
+%%     sentence not read, and is read by its head or goes to the second
+%%     opinion (through 1.242.0 dropped as a sentence that says no
+%%     fact);
+%%   * the plain reading takes a noun before a noun that WordNet has as
+%%     no one entry (`the leaf stalk'), and a number of two words with a
+%%     hyphen (`twenty-two cards');
+%%   * the measure reads the two parts (aq_read_either/3; support.pl's
+%%     kind `either').
+%%
 %% SINCE 1.242.0: A SENTENCE READ BY ITS HEAD.
 %%   * a sentence that the reader cannot read whole is read by its HEAD
 %%     (option heads, on; aq_sentence_head/7, aq_heads/2): the sentence
@@ -542,6 +578,7 @@ aq_capitals(Part, Caps) :-
 
 aq_teach_row(L, N, P) :-
     (   '$aq_row'(L, N, P) -> true
+    ;   P == bare -> ( catch(typology_noun_bare_add(L, N), _, fail) -> assertz('$aq_row'(L, N, P)) ; true )
     ;   P == adjective, catch(typology_adjective_add(L, N), _, fail) -> assertz('$aq_row'(L, N, P))
     ;   P \== adjective, catch(typology_noun_add(L, N, P), _, fail) -> assertz('$aq_row'(L, N, P))
     ;   true
@@ -553,6 +590,7 @@ aq_untaught(L) :-
 aq_untaught_row(L, N, P) :-
     retractall('$aq_row'(L, N, P)),
     (   P == adjective -> catch(typology_adjective_del(L, N), _, true)
+    ;   P == bare -> catch(typology_noun_bare_del(L, N), _, true)
     ;   catch(typology_noun_del(L, N, P), _, true)
     ).
 
@@ -563,6 +601,60 @@ aq_new_word(L, Where, Toks, N, P) :-
     \+ catch(typology:ty_word_class(L, _, W), _, fail),
     (   aq_new_adjective(L, W, After) -> N = W, P = adjective
     ;   aq_new_noun_of(Where, Before, W, After, N, P)
+    ).
+
+%% A WORD THAT THE READER HAS, BUT NOT AS A NOUN (since 1.243.0). `What
+%% is a whisk?': the reader has `whisk' as a verb, so 1.241.0 gave it no
+%% row, and no sentence about a whisk was read. Where WordNet has the
+%% word as a noun and it stands after `a' or `an' where a noun stands
+%% (at the question's end, or in a reply before a verb's form or a
+%% phrase's first word), it gets a noun's row too.
+aq_new_word(L, _, Toks, W, P) :-
+    append(Before, [W|After], Toks),
+    atom_length(W, Len), Len >= 3,
+    \+ aq_number_token(W), \+ aq_stop(W), \+ aq_function_word(W),
+    catch(typology:ty_word_class(L, _, W), _, fail),
+    \+ catch(typology:ty_word_class(L, noun, W), _, fail),
+    aq_senses(W, [_|_]),
+    aq_after_article(Before, [a, an]), aq_noun_place(After),
+    aq_plural_rule(W, P).
+%% A PLURAL OF WordNet's noun.exc BEFORE A NOUN (`major arcana cards':
+%% arcana, the plural of arcanum) is a noun of its own word too: the
+%% reader takes no plural for the noun before a noun.
+aq_new_word(L, _, Toks, W, P) :-
+    append(_, [W, X|_], Toks),
+    (   \+ catch(typology:ty_word_class(L, _, W), _, fail) -> true
+    ;   '$aq_row'(L, _, W)
+    ),
+    \+ aq_senses(W, [_|_]), aq_nexc(W, B), B \== W,
+    aq_noun_word(X),
+    atom_concat(W, s, P).
+%% AN ANIMAL'S NOUN THAT STANDS BARE (`The narwhal eats squid.', `The
+%% owl catches nocturnal prey.'): the reader takes no bare singular of
+%% an animal's noun whose plural is another word. After a verb's form in
+%% -s, an adjective, `and', `or' or a preposition, and at a phrase's
+%% end, the noun gets a row that lets it stand bare
+%% (typology_noun_bare_add/2).
+aq_new_word(L, reply, Toks, W, bare) :-
+    append(Before, [W|After], Toks), Before = [_, _|_],
+    last(Before, B),
+    (   aq_v3(B, _) -> true
+    ;   append(_, [to, B], Before), aq_verb_base_more(B) -> true
+    ;   memberchk(B, [and, or]) -> true
+    ;   aq_head_prep(B) -> true
+    ;   \+ memberchk(B, [a, an, the]), catch(expand:ex_wn_offsets(adj, B, [_|_]), _, fail)
+    ),
+    (   After == [] -> true
+    ;   After = [X|_], ( memberchk(X, [and, or]) -> true ; aq_head_prep(X) )
+    ),
+    catch(typology:ty_noun(L, W, _, A, W, Pl), _, fail), memberchk(A, [animate, person]), Pl \== W.
+
+%% A noun's word: WordNet's noun or its plural, or a word with a row of
+%% this question.
+aq_noun_word(X) :-
+    (   '$aq_row'(_, X, P), P \== adjective -> true
+    ;   X \== adjective, X \== bare, '$aq_row'(_, _, X) -> true
+    ;   \+ aq_function_word(X), \+ aq_prep(X), once(aq_plain_noun(X, _, _))
     ).
 
 aq_new_adjective(L, W, [X|_]) :-
@@ -580,9 +672,35 @@ aq_new_noun_of(Where, Before, W, After, N, P) :-
     (   aq_after_article(Before, [a, an]), aq_noun_place(After) -> N = W, aq_plural_rule(N, P)
     ;   Where == question, aq_after_article(Before, [a, an, the]) -> N = W, aq_plural_rule(N, P)
     ;   atom_concat(N, s, W), atom_length(N, Ln), Ln >= 3, \+ aq_wn_any(N),
-        (   Where == question -> true ; last(Before, Pp), aq_prep(Pp), aq_noun_place(After) )
+        (   Where == question -> true
+        ;   last(Before, Pp), aq_prep(Pp), aq_noun_place(After) -> true
+        ;   aq_after_article(Before, [the]), aq_noun_place(After)
+        )
     ->  P = W
+    %% Since 1.243.0 in a reply too: after `the' where a noun stands
+    %% (`The hindwings are ...', `under the forewings': the plural
+    %% above), and after an article before a noun's word (`A trichordo
+    %% bouzouki has six strings.': a noun before a noun).
+    ;   \+ aq_inflected(W), aq_after_article(Before, [the]), aq_noun_place(After) -> N = W, aq_plural_rule(N, P)
+    ;   \+ aq_inflected(W), aq_after_article(Before, [a, an, the]), After = [X|_], aq_noun_word(X)
+    ->  N = W, aq_plural_rule(N, P)
     ).
+
+%% A word that is a form of a word of WordNet by a rule: an adjective's
+%% -er or -est (`a shorter wavelength' is no noun `shorter'), an
+%% adverb's -ly, a verb's -ing or -ed, a plural or a verb's -s.
+aq_inflected(W) :-
+    (   member(Suf, [er, est, r, st]), atom_concat(B, Suf, W), atom_length(B, Lb), Lb >= 3,
+        catch(expand:ex_wn_offsets(adj, B, [_|_]), _, fail) -> true
+    ;   member(Suf, [ier, iest]), atom_concat(B0, Suf, W), atom_concat(B0, y, B),
+        catch(expand:ex_wn_offsets(adj, B, [_|_]), _, fail) -> true
+    ;   member(Suf, [er, est]), atom_concat(B1, Suf, W), sub_atom(B1, _, 1, 0, X1), atom_concat(B, X1, B1),
+        sub_atom(B, _, 1, 0, X1), catch(expand:ex_wn_offsets(adj, B, [_|_]), _, fail) -> true
+    ;   atom_concat(B, ly, W), atom_length(B, Lb2), Lb2 >= 3, aq_wn_any(B) -> true
+    ;   aq_ing_form(W) -> true
+    ;   aq_participle(W) -> true
+    ;   aq_unplural(W, B3), aq_wn_any(B3)
+    ), !.
 
 %% A word of the grammar is no new noun, though the reader has it in no
 %% class and WordNet has a noun of its spelling (`why', `while', `might',
@@ -1160,6 +1278,7 @@ aq_read_subject(M, N) :-
 
 aq_read_claim(mined(_, _, _, As, _), C) :-
     member(Act, As), Act =.. [F, C], memberchk(F, [store_fact, store_definition, store_rule]), !.
+aq_read_claim(either([_-M|_]), C) :- aq_read_claim(M, C).
 
 %% A reading of a sentence with digits in which a number is a noun's head
 %% is no reading (`A centipede has 30 to 382 legs.': it has thirty, to
@@ -1222,10 +1341,80 @@ aq_cap(A, C) :-
 aq_and_parts(_, [], []).
 aq_and_parts(L, [S-M|SMs], Out) :-
     (   aq_and_split(L, S, M, Parts) -> append(Parts, Out1, Out)
-    ;   M = several(and, _), aq_and_words(L, S, Parts) -> append(Parts, Out1, Out)
+    ;   ( M = several(and, _) -> true ; aq_read_claim(M, Cm), aq_list_misread(Cm, S) ),
+        aq_and_words(L, S, Parts)
+    ->  append(Parts, Out1, Out)
+    ;   aq_or_parts(L, S, M, Parts) -> Out = [S-either(Parts)|Out1]
     ;   Out = [S-M|Out1]
     ),
     aq_and_parts(L, SMs, Out1).
+
+%% TWO VERBS JOINED BY `or' (since 1.243.0). `A trowel spreads mortar or
+%% digs small holes.': the miner gives the two clauses as several(or,
+%% Parts), and through 1.242.0 the loop took the sentence as not read.
+%% The two are no two sentences as the parts of `and' are: the model
+%% said neither `A trowel spreads mortar.' nor `A trowel digs small
+%% holes.'. So the sentence stays ONE item, either(Parts), each part
+%% with its text and its mined reading (aq_sentence_either/8). The
+%% parts are the reader's own where its two clauses, written back, say
+%% the words of the sentence (aq_or_split/4), or the words split at `or'
+%% before a verb's form (aq_or_words/3: where the reader read nothing,
+%% or a reading that takes the second verb for a noun, aq_list_misread/2:
+%% `A whisk mixes ingredients or beats air into food.' read as mixes
+%% ingredients or BEATS, a plural noun).
+aq_or_parts(L, S, M, Parts) :-
+    (   M = several(or, Rs), aq_or_split(L, S, Rs, Parts0) -> Parts = Parts0
+    ;   \+ ( aq_read_claim(M, C), aq_reading(L, C, S, _), \+ aq_misread(C, S), \+ aq_list_misread(C, S) ),
+        aq_or_words(L, S, Parts)
+    ).
+
+aq_or_split(L, S, Rs, Parts) :-
+    Rs = [_, _|_],
+    maplist(aq_part_claim, Rs, Cs0),
+    Cs0 = [C1|Cs0r], aq_subject(C1, Subj), Subj = np(_, _, _, _),
+    aq_tense(C1, Tense),
+    forall(member(Cx, Cs0r), ( aq_tense(Cx, Tense), \+ aq_verb_subject(L, Cx) )),
+    aq_reading(L, or(Cs0), S, _),
+    maplist(aq_part_subject(Subj), Cs0, Cs),
+    maplist(aq_part_text(L), Cs, Parts).
+
+%% The words split at `or': the word after `or' is a verb's form that
+%% SemCor has more often as a verb than as a noun -- in -s after a first
+%% verb in -s, or the base after a plural subject and a base (`The
+%% episodes focus on a topic or tell a story.') -- and the second part
+%% is the first part's subject words and the words after `or'. Each part
+%% is read alone, and the two are parts only where each reading says its
+%% words and both have one subject.
+aq_or_words(L, S, [T1-M1, T2-M2]) :-
+    atom(S), sub_atom(S, _, 1, 0, '.'),
+    atomic_list_concat(Ws, ' ', S),
+    append(W1s, [or|W2s0], Ws), W1s = [_, _|_], W2s0 = [V2w|_],
+    downcase_atom(V2w, V2l),
+    append(SubjWs, [V1w|_], W1s), SubjWs = [_|_], downcase_atom(V1w, V1l),
+    (   aq_v3(V2l, B2), aq_verb_base_more(B2), aq_v3(V1l, _) -> true
+    ;   aq_verb_base_more(V2l), catch(expand:ex_wn_offsets(verb, V1l, [_|_]), _, fail),
+        last(SubjWs, Sw), downcase_atom(Sw, Sl), aq_plain_noun(Sl, Sn, pl), Sn \== Sl
+    ), !,
+    atomic_list_concat(W1s, ' ', T1a), atom_concat(T1a, '.', T1),
+    append(SubjWs, W2s0, W2s), atomic_list_concat(W2s, ' ', T2),
+    aq_word_part(L, T1, M1, Subj), aq_word_part(L, T2, M2, Subj).
+
+%% A READING THAT TAKES THE SECOND VERB FOR A NOUN OF A LIST (since
+%% 1.243.0). `A whisk mixes ingredients or beats air into food.' was
+%% read as a whisk that mixes ingredients or BEATS (a plural noun, with
+%% `air into food' after it), and the writer writes that claim back in
+%% the sentence's own words. Where the subject is singular, a list of
+%% the claim has a bare plural noun, the sentence has that plural right
+%% after `and' or `or' and a word after it that is no `of', and the
+%% plural's word is a verb's form in -s of a word that SemCor has more
+%% often as a verb than as a noun, the reading is none.
+aq_list_misread(C, S) :-
+    aq_subject(C, np(_, sg, _, _)),
+    aq_sub(J, C), compound(J), ( J = and(Xs) ; J = or(Xs) ), is_list(Xs),
+    member(X, Xs), compound(X), X = np(N, pl, indef, _), atom(N),
+    aq_tokens(S, Ts), append(_, [Jw, W, Nx|_], Ts), memberchk(Jw, [and, or]),
+    aq_v3(W, N), \+ memberchk(Nx, [of, and, or]),
+    aq_pos_tag_sum(N, 2, Tv), aq_tag_sum(N, Tn), Tv > Tn, !.
 
 %% THE WORDS SPLIT AT `and' (since 1.241.0). Where the reader's two
 %% clauses are no parts (aq_and_split/4 refuses `The tilted surface
@@ -1363,19 +1552,40 @@ aq_read_taught(L, S0, C) :-
         C1 =.. [clause, _, _, _, np(N, _, _, _)|_],
         \+ ( C0 \== none, aq_subject(C0, np(N, _, _, _)), aq_reading(L, C0, S, _) )
     ->  C = C1
-    ;   C0 \== none, aq_reading(L, C0, S, _), \+ aq_misread(C0, S), C = C0
+    ;   C0 \== none, C0 \= or(_), aq_reading(L, C0, S, _), \+ aq_misread(C0, S), \+ aq_list_misread(C0, S), C = C0
     ).
 
 %% The measure's reading of a sentence by its head (since 1.242.0), where
 %% aq_read/3 reads none: the head and its claim, with the rows of the
 %% sentence's words.
-aq_read_head(L, S0, S1, C) :-
+aq_read_head(L, S0, S1, C) :- aq_read_head(L, S0, S1, C, _).
+
+%% How is `same' where the head says all that the sentence says (a
+%% comma in a list, `to' after `helps': since 1.243.0), and `less'.
+aq_read_head(L, S0, S1, C, How) :-
     answer_get(heads, on),
     findall(r(N, P), '$aq_row'(L, N, P), Before),
     aq_teach(L, reply, S0),
-    (   aq_head_read(L, S0, S10, _, _, _, C0, _) -> R = read(S10, C0) ; R = none ),
+    (   aq_head_read(L, S0, S10, Tail, _, _, C0, _)
+    ->  ( Tail == same -> How0 = same ; How0 = less ), R = read(S10, C0, How0)
+    ;   R = none
+    ),
     forall(( '$aq_row'(L, N, P), \+ memberchk(r(N, P), Before) ), aq_untaught_row(L, N, P)),
-    R = read(S1, C).
+    R = read(S1, C, How).
+
+%% The measure's reading of a sentence of two parts that `or' joins
+%% (since 1.243.0): each part's text and claim.
+aq_read_either(L, S0, TCs) :-
+    findall(r(N, P), '$aq_row'(L, N, P), Before),
+    aq_teach(L, reply, S0),
+    (   catch(mine_sentences(L, S0, [_-M0]), _, fail), aq_reread(L, S0-M0, _-M),
+        aq_or_parts(L, S0, M, Parts),
+        findall(T-C, ( member(T-Mp, Parts), aq_read_claim(Mp, C) ), TCs0), TCs0 = [_, _|_]
+    ->  R = read(TCs0)
+    ;   R = none
+    ),
+    forall(( '$aq_row'(L, N, P), \+ memberchk(r(N, P), Before) ), aq_untaught_row(L, N, P)),
+    R = read(TCs).
 
 aq_plain_read(L, S0, C) :-
     atom(S0), sub_atom(S0, _, 1, 0, '.'),
@@ -1418,6 +1628,15 @@ aq_plain_np(Toks, np(N, Num, Det, Mods), Rest) :-
     aq_plain_adjs(T1, Mods0, T2),
     (   T2 = [W1, W2|Rest], aq_plain_noun(W2, N, Num), aq_plain_compound(W1, N), Mods1 = [n(W1)]
     ;   T2 = [W|Rest], aq_plain_noun(W, N, Num), Mods1 = []
+    %% Since 1.243.0, last: a noun before a noun that WordNet has as no
+    %% one entry (`the leaf stalk', `a major arcana group'); the writer
+    %% must write the clause back as the very words.
+    ;   T2 = [W1, W2|Rest], aq_plain_noun(W2, N, Num), N \== W1,
+        \+ aq_number_token(W1),
+        (   aq_plain_noun0(W1, W1, sg), \+ aq_v3(W1, _), \+ aq_verb_more(W1) -> true
+        ;   '$aq_row'(_, W1, Pr), Pr \== adjective, Pr \== bare
+        ),
+        Mods1 = [n(W1)]
     ),
     \+ aq_number_atom(N),
     append(Mods0, Mods1, Mods),
@@ -1432,6 +1651,12 @@ aq_plain_np(Toks, np(N, Num, Det, Mods), Rest) :-
 aq_plain_compound(W1, N) :-
     atomic_list_concat([W1, N], '_', E), aq_senses(E, [_|_]).
 
+%% A number of two words with a hyphen (`twenty-two cards', since
+%% 1.243.0: the tokens part it).
+aq_plain_adjs([A, B|T], [AB|Mods], Rest) :-
+    T = [_|_], aq_number_token(A), aq_number_token(B),
+    atomic_list_concat([A, B], '-', AB), catch(expand:ex_wn_offsets(adj, AB, [_|_]), _, fail),
+    aq_plain_adjs(T, Mods, Rest).
 aq_plain_adjs([A|T], [A|Mods], Rest) :-
     T = [_|_], \+ aq_prep(A),
     (   catch(expand:ex_wn_offsets(adj, A, [_|_]), _, fail) -> true ; aq_participle(A) ),
@@ -1539,22 +1764,44 @@ aq_kind_rank(twice, 3) :- !.
 aq_kind_rank(agreed, 3) :- !.
 aq_kind_rank(core(_), 4) :- !.
 aq_kind_rank(head(_, _), 4) :- !.
+aq_kind_rank(either(K, _), R) :- !, aq_kind_rank(K, R).
 aq_kind_rank(model, 4) :- !.
 aq_kind_rank(_, 5).
 
+aq_sentence(L, NP, Topic, Ante, Round, S, either(Parts), O) :- !,
+    (   aq_sentence_either(L, NP, Topic, Ante, Round, S, Parts, O0) -> O = O0
+    ;   aq_unread(S, Topic, Round, O)
+    ).
 aq_sentence(L, NP, Topic, Ante, Round, S, M, O) :-
     (   M = mined(_, _, _, As, _), member(Act, As), Act =.. [F, C0],
         memberchk(F, [store_fact, store_definition, store_rule])
-    ->  (   aq_reading(L, C0, S, Own), \+ aq_misread(C0, S)
+    ->  (   aq_reading(L, C0, S, Own), \+ aq_misread(C0, S), \+ aq_list_misread(C0, S)
         ->  aq_sentence_read(L, NP, Topic, Ante, Round, S, M, F, C0, Own, O)
         ;   aq_sentence_head(L, NP, Topic, Ante, Round, S, O0) -> O = O0
         ;   aq_unread(S, Topic, Round, O)
         )
-    ;   M = mined(_, _, _, _, _)
-    ->  O = dropped(S, other)
+    ;   M = mined(Act0, _, _, _, _)
+    ->  %% A STATEMENT THAT THE READER TOOK FOR A PHRASE (since 1.243.0:
+        %% `A bellows supplies air to a fire or a musical instrument.'
+        %% read as one noun phrase, and dropped as a sentence that says
+        %% no fact): it is a sentence not read, as any other.
+        (   Act0 == phrase, aq_statement_words(S)
+        ->  (   aq_sentence_head(L, NP, Topic, Ante, Round, S, O0) -> O = O0
+            ;   aq_unread(S, Topic, Round, O)
+            )
+        ;   O = dropped(S, other)
+        )
     ;   aq_sentence_head(L, NP, Topic, Ante, Round, S, O0) -> O = O0
     ;   aq_unread(S, Topic, Round, O)
     ).
+
+%% A text that ends with a full stop and has a verb's form after its
+%% first word: a statement by its words.
+aq_statement_words(S) :-
+    atom(S), sub_atom(S, _, 1, 0, '.'),
+    aq_tokens(S, [_|Ts]),
+    member(W, Ts),
+    (   memberchk(W, [is, are, was, were, has, have, can, may, will, does, do]) -> true ; aq_v3(W, B), aq_verb_base_more(B) ), !.
 
 %% A SENTENCE THE READER CANNOT READ (option unread; second, since
 %% 1.240.0; drop through 1.239.0). The reader left 40 of the 451
@@ -1593,6 +1840,64 @@ aq_unread_on_topic(S, t(Core, Grown)) :-
     ;   member(Tk, Ts), \+ memberchk(Tk, [a, an, the]), aq_plain_noun(Tk, N1, _)
     ->  memberchk(N1, Grown)
     ).
+
+%% A SENTENCE OF TWO PARTS THAT `or' JOINS (since 1.243.0; aq_or_parts/4).
+%% Each part is a claim of its own for the checks, and the sentence is
+%% one item with the MODEL'S OWN WORDS:
+%%   a check holds ONE part   the sentence is held, for `P or Q' is true
+%%                            where P is: item(S, Sources, either(Kind,
+%%                            Part)), `..., by its part `P', one of two
+%%                            that `or' joins';
+%%   a check denies EVERY part  the sentence is dropped;
+%%   any other case           the model's alone, item(S, [model], model).
+%% A part that only its core holds holds nothing of the sentence. The
+%% claim for the topic and the next rounds is the first kept part's; the
+%% sentence stores no fact (neither part is said alone) and joins with
+%% no other.
+aq_sentence_either(L, NP, Topic, Ante, Round, S, Parts, O) :-
+    findall(p(T1, R),
+            ( member(T1-M1, Parts), M1 = mined(_, _, _, As, _), member(Act, As), Act =.. [F, C0],
+              memberchk(F, [store_fact, store_definition, store_rule]),
+              aq_reading(L, C0, T1, Own),
+              aq_claim_outcome(L, NP, Topic, Ante, Round, T1, M1, F, C0, Own, R) ),
+            PRs),
+    length(Parts, Len), length(PRs, Len),
+    PRs = [p(T1a, R1)|_],
+    (   \+ ( member(p(_, R), PRs), R = kept(_, _, _, _, _) )
+    ->  R1 = dropped(Why), O = dropped(S, Why)
+    ;   R1 = dropped(Why1), memberchk(Why1, [about_word, off_topic])
+    ->  O = dropped(S, Why1)
+    ;   (   member(p(_, kept(V, Tk, _, _, _)), PRs), aq_kept_item(V, Tk, item(_, Src0, K0)),
+            aq_kind_rank(K0, Rank), Rank =< 2
+        ->  Src = Src0, Kind = either(K0, Tk)
+        ;   Src = [model], Kind = model
+        ),
+        once(member(p(_, kept(_, _, C, _, Place)), PRs)),
+        (   R1 = kept(_, T1k, _, _, _) -> aq_either_text(S, T1a, T1k, T) ; T = S ),
+        O = kept(item(T, Src, Kind), C, none),
+        ( '$aq_headed'(T) -> true ; assertz('$aq_headed'(T)) ),
+        aq_kept_note(L, T, C, Place)
+    ).
+
+%% The text said: the model's sentence; where the loop changed the first
+%% part's subject (`the tool' is the trowel), the new subject and the
+%% rest of the model's sentence.
+aq_either_text(S, T1, T1k, S) :- T1k == T1, !.
+aq_either_text(S, T1, T1k, T) :-
+    atomic_list_concat(W1, ' ', T1), atomic_list_concat(Wk, ' ', T1k), atomic_list_concat(Ws, ' ', S),
+    aq_common_tail(W1, Wk, P1, Pk), P1 = [_|_], Pk = [_|_],
+    append(P1, Rest, Ws), !,
+    append(Pk, Rest, Wt), atomic_list_concat(Wt, ' ', T).
+aq_either_text(S, _, _, S).
+
+%% Two word lists without their longest common tail.
+aq_common_tail(A, B, PA, PB) :-
+    reverse(A, Ar), reverse(B, Br),
+    aq_drop_same(Ar, Br, Ar1, Br1),
+    reverse(Ar1, PA), reverse(Br1, PB).
+
+aq_drop_same([X|A], [Y|B], A1, B1) :- X == Y, !, aq_drop_same(A, B, A1, B1).
+aq_drop_same(A, B, A, B).
 
 %% A SENTENCE READ BY ITS HEAD (option heads; on, since 1.242.0). The
 %% reader reads no `A pangolin rolls into a ball when threatened.', no `A
@@ -1652,8 +1957,11 @@ aq_head_outcome(_, dropped(Why), S, _, _, dropped(S, Why)) :- !.
 aq_head_outcome(L, kept(V, T1, C, M1, Place), S, S1, Tail, kept(Item, C, M1)) :-
     aq_head_text(Tail, S, S1, T1, T),
     aq_kept_item(V, T1, item(_, Src, K1)),
-    (   K1 == model -> Item = item(T, Src, model) ; Item = item(T, Src, head(K1, T1)) ),
-    ( '$aq_headed'(T) -> true ; assertz('$aq_headed'(T)) ),
+    (   K1 == model -> Item = item(T, Src, model)
+    ;   Tail == same -> Item = item(T, Src, K1)
+    ;   Item = item(T, Src, head(K1, T1))
+    ),
+    ( Tail == same -> true ; '$aq_headed'(T) -> true ; assertz('$aq_headed'(T)) ),
     aq_kept_note(L, T, C, Place).
 
 %% The text said: the model's sentence; where the loop changed the head's
@@ -1674,7 +1982,7 @@ aq_head_read(L, S, S1, Tail, M, F, C0, Own) :-
     aq_name_claim(Names, C00, C0),
     ( C0 == C00 -> M = M0 ; catch(mine_ir(C0, M), _, fail) ),
     aq_reading(L, C0, S1, Own),
-    \+ aq_misread(C0, S1),
+    \+ aq_misread(C0, S1), \+ aq_list_misread(C0, S1),
     aq_head_sound(Kind, C0), !.
 
 %% The reader takes a first word `Mars' for the noun `mars' where it has
@@ -1718,8 +2026,12 @@ aq_heads(S, Hs) :-
     \+ ( member(W, Ws), ( W == '' ; sub_atom(W, _, 1, _, Ch), memberchk(Ch, [',', ';', ':', '(', ')', '?', '!', '"']) ) ),
     maplist(downcase_atom, Ws, Ls),
     \+ ( member(X, Ls), ( aq_head_blocker(X) ; aq_pronoun(X) ; atom_concat(_, 'n\'t', X) ) ),
-    aq_head_rewrite(Ws, Ws1, Names),
-    (   Ws1 \== Ws -> aq_words_sentence(Ws1, SW), Whole = [h(SW, mid, whole, Names)] ; Whole = [] ),
+    aq_head_rewrite(Ws, Ws1, Names, Less),
+    (   Ws1 \== Ws
+    ->  aq_words_sentence(Ws1, SW),
+        ( Less == no -> Whole = [h(SW, same, whole, Names)] ; Whole = [h(SW, mid, whole, Names)] )
+    ;   Whole = []
+    ),
     maplist(downcase_atom, Ws1, Ls1),
     length(Ws1, Len), Last is Len - 1,
     findall(I-Kind, ( between(2, Last, I0), I is Len + 1 - I0, I >= 2, I =< Last,
@@ -1745,12 +2057,39 @@ aq_head_blocker(X) :-
     memberchk(X, [not, never, no, only, rarely, seldom, hardly, barely, without, unless, if, except, nor, neither,
                   cannot, nobody, nothing, none, either]).
 
-%% The words changed inside: every rewrite that fits, in turn.
-aq_head_rewrite(Ws0, Ws, Names) :-
+%% The words changed inside: every rewrite that fits, in turn. Less is
+%% `no' where the new words say all that the sentence says (since
+%% 1.243.0: `to' after `helps', a comma in a list), and `yes' where
+%% words went out.
+aq_head_rewrite(Ws0, Ws, Names, Less) :-
     aq_rw_range(Ws0, Ws1),
     aq_rw_called(Ws1, Ws2),
-    aq_rw_helps(Ws2, Ws3),
-    aq_rw_name(Ws3, Ws, Names).
+    aq_rw_name(Ws2, Ws3, Names),
+    ( Ws3 == Ws0 -> Less = no ; Less = yes ),
+    aq_rw_helps(Ws3, Ws4),
+    aq_rw_list(Ws4, Ws).
+
+%% A LIST WITH NO COMMA (since 1.243.0). `A tamarin eats insects fruit
+%% and tree sap.', `The tundra supports mosses lichens and low shrubs.':
+%% the reader reads the list with its comma. A plural noun right before
+%% a noun's or an adjective's word, with `and' or `or' after and no
+%% preposition between, gets a comma. Not after a verb that takes two
+%% objects (WordNet's frame `Somebody ----s somebody something': `The
+%% plant gives animals food and shelter.').
+aq_rw_list(Ws0, Ws) :-
+    append(Pre, [P, X|Rest], Ws0), Pre = [_, _|_],
+    last(Pre, Vw), downcase_atom(Vw, Vwl), ( aq_v3(Vwl, _) -> true ; aq_verb_more(Vwl) ),
+    downcase_atom(P, Pl), aq_plain_noun0(Pl, Pn, pl), Pn \== Pl,
+    downcase_atom(X, Xl), X == Xl,
+    \+ aq_prep(Xl), \+ aq_head_prep(Xl), \+ aq_function_word(Xl), \+ memberchk(Xl, [or, a, an, the, of, is, are]),
+    (   aq_noun_word(Xl) -> true ; catch(expand:ex_wn_offsets(adj, Xl, [_|_]), _, fail) ),
+    maplist(downcase_atom, Rest, Rl),
+    append(Mid, [J|After], Rl), memberchk(J, [and, or]), After = [_|_],
+    \+ ( member(M, Mid), ( aq_prep(M) ; aq_head_prep(M) ; memberchk(M, [and, or]) ) ),
+    \+ ( member(V, Pre), downcase_atom(V, Vl), aq_v3(Vl, Vb), aq_verb_frames(Vb, Fs), memberchk(14, Fs) ), !,
+    atom_concat(P, ',', Pc),
+    append(Pre, [Pc, X|Rest], Ws).
+aq_rw_list(Ws, Ws).
 
 %% `three to six valves', `30 to 382 legs': the range's numbers out.
 aq_rw_range(Ws0, Ws) :-
@@ -1825,14 +2164,34 @@ aq_head_cut_kind(W, Hd, _, part) :-
 aq_head_cut_kind(W, Hd, _, rel) :-
     Hd = [_, _, _|_], memberchk(W, [who, that, which, whose, whom]),
     \+ aq_head_superlative(Hd).
+aq_head_cut_kind(and, Hd, [V|_], and) :-
+    (   aq_v3(V, B) -> aq_verb_more(B) ; aq_verb_more(V) ),
+    last(Hd, E), \+ aq_wants_object(E),
+    \+ ( member(H, Hd), ( aq_v3(H, B1) -> true ; B1 = H ), aq_together_word(B1) ).
 aq_head_cut_kind(W, Hd, Tl, prep) :-
     aq_head_prep(W),
     \+ ( W == to, Tl = [V|_], aq_verb_base_more(V) ),
-    \+ memberchk(or, Tl),
+    \+ ( append(_, [or|AfterOr], [W|Tl]),
+         \+ ( AfterOr = [X|_], ( memberchk(X, [a, an, the]) ; aq_head_prep(X) ) ) ),
     aq_first_n(3, Tl, T3),
     \+ ( append(_, [Q|After], T3), memberchk(Q, [each, every, per, some, few, rare, certain, most, many, several, average]),
          \+ ( Q == each, After = [other|_] ) ),
     \+ aq_head_superlative(Hd).
+
+%% A CUT BEFORE `and' AND A VERB (since 1.243.0). `The moving air makes
+%% the starlight flicker and change brightness.' says `The moving air
+%% makes the starlight flicker.'. Not where the head has a word that
+%% takes the two things together (`A whisk mixes water and dyes.'), nor
+%% where the head would end with a verb that has its object after the
+%% second verb (`A bat uses the echoes to locate and catch prey.').
+aq_wants_object(E) :-
+    ( aq_v3(E, B) -> true ; B = E ),
+    aq_verb_more(B),
+    aq_verb_frames(B, Fs), member(F, Fs), memberchk(F, [8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21]), !.
+
+aq_together_word(B) :-
+    memberchk(B, [mix, combine, join, connect, link, separate, compare, blend, merge, between, together, both,
+                  among, unite, bind, match, divide, split, share]).
 
 aq_head_prep(W) :-
     memberchk(W, [in, on, at, into, onto, under, during, from, toward, towards, through, over, with, for, by,
@@ -1856,6 +2215,14 @@ aq_verb_base_more(V) :-
     catch(expand:ex_wn_offsets(verb, V, [_|_]), _, fail),
     \+ memberchk(V, [a, an, the]),
     aq_pos_tag_sum(V, 2, Tv), aq_tag_sum(V, Tn), Tv >= Tn.
+
+%% A word that SemCor has as a verb, and more often than as a noun or as
+%% an adjective (`change', `produce'; not `low', `plant').
+aq_verb_more(V) :-
+    catch(expand:ex_wn_offsets(verb, V, [_|_]), _, fail),
+    aq_pos_tag_sum(V, 2, Tv), Tv > 0,
+    aq_pos_tag_sum(V, 1, Tn), Tv > Tn,
+    aq_pos_tag_sum(V, 3, Ta), aq_pos_tag_sum(V, 5, Ts), Tv > Ta + Ts.
 
 %% A verb's form in -ing (`hanging', `entering', `using').
 aq_ing_form(W) :-
@@ -1897,6 +2264,19 @@ aq_misread(C, S) :-
     aq_v3(W, N),
     aq_senses(V, [_|_]),
     aq_pos_tag_sum(N, 2, Tv), aq_tag_sum(N, Tn), Tv > Tn, !.
+
+%% THE NOUN AFTER A NEW NOUN READ AS AN ADVERB (since 1.243.0; found by
+%% the seventh held-out set and mended after its measure). `The closed
+%% vocal cords produce the hic sound.': `hic' got a noun's row as a word
+%% of no table before a noun's word, and the reader then read `the hic'
+%% as the object and `sound' as an adverb. Where the claim has an adverb
+%% whose word is a noun's and stands right after a word with a row of
+%% this question, the reading is none.
+aq_misread(C, S) :-
+    aq_sub(adv(X), C), atom(X),
+    aq_tokens(S, Ts), append(_, [W, X|_], Ts),
+    '$aq_row'(_, W, P), P \== adjective, P \== bare,
+    once(aq_plain_noun0(X, _, _)), !.
 
 aq_sentence_read(L, NP, Topic, Ante, Round, S, M, F, C0, Own, O) :-
     aq_claim_outcome(L, NP, Topic, Ante, Round, S, M, F, C0, Own, R),
@@ -3873,6 +4253,9 @@ aq_source_text([model|_], chain(P), T) :- !,
 aq_source_text(S, head(K, H), T) :- !,
     aq_source_text(S, K, T0),
     format(atom(T), '~w, for its part `~w'' only; no tool checks the rest', [T0, H]).
+aq_source_text(S, either(K, P), T) :- !,
+    aq_source_text(S, K, T0),
+    format(atom(T), '~w, by its part `~w'', one of two that `or'' joins', [T0, P]).
 aq_source_text([wordnet], joined(M), T) :- !,
     format(atom(T), 'WordNet, the sense of its entry with `~w''', [M]).
 aq_source_text([wordnet], said, 'WordNet, the sense whose definition has a word of its adjective''s definition') :- !.

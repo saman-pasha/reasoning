@@ -423,6 +423,49 @@ sentences for unread ones). **A held-out set's nouns are looked for in
 the samples too** (`grep -iwl` over support*.txt and earnest[1-5].txt):
 the sixth set's draft had fourteen such nouns, replaced before any run.
 
+Since 1.243.0 (the 1.242.0 not-done list, item 1): **two verbs that
+`or` joins are ONE item, `S-either(Parts)`** (`aq_or_parts/4`, called
+from `aq_and_parts/3`; `aq_sentence_either/8`, the first clause of
+`aq_sentence/8`). The model said neither part alone, so the parts are
+never two sentences, as the parts of `and` are. Each part goes through
+`aq_claim_outcome/11`; a part that a check holds WHOLE (rank 2 or
+less, never a core) holds the sentence, kind `either(Kind, Part)`; the
+sentence is dropped only where every part is; its mined term is `none`
+(no fact is stored), it is marked `'$aq_headed'/1`, and its claim is
+the first kept part's. **`either/2` is a kind**: it is in
+`aq_kind_rank/2`, `aq_source_text/3` and support.pl's `sp_kind/2`
+(`either`), and NOT in `aq_second_drops/1`. `aq_read_claim/2` takes an
+`either`. **A reading is asked three questions before it stands**:
+`aq_reading/4` (the words), `aq_misread/2` (the verb as a plural
+subject; an adverb that is the noun after a new noun) and
+`aq_list_misread/2` (the second verb as a noun of a list). Every site
+that takes a reading asks all three (`aq_sentence/8`, `aq_head_read/8`,
+`aq_read_taught/3`, `aq_or_parts/4`): a new site does too. **A row
+rule is tried on the sentences that the reader already reads**: the
+first cut of "a word of no table before a noun's word" made `shorter`
+a noun and un-read a sentence that 1.242.0 read (`aq_inflected/1`),
+and the held-out set showed `the hic sound`. After a new row rule or a
+new cut, run the kinds runner over every seen set at both versions and
+read each line that differs (earnest.pl's loop, a `KIND` line a kept
+sentence): a line that changes for a sentence that the rule was not
+written for is a fault until read. **`aq_head_rewrite/4` says whether
+words went out** (`Less`): a rewrite that says all that the sentence
+says (a comma in a list, `to` after `helps`) gives the head the tail
+`same`, and `aq_head_outcome/6` gives such a sentence its claim's own
+kind and no `'$aq_headed'/1`. **A statement that the miner calls a
+phrase** (`mined(phrase, ...)`, with a verb's form among its words:
+`aq_statement_words/1`) is a sentence not read, never `other`. **The
+plain noun phrase's noun before a noun is its LAST choice**, and its
+first noun is no number's word and no word that is more often a verb
+(`change brightness` is no noun phrase). **The tests' sentences that
+must stay not read** are `A trowel has 204 uses.` and `The number two
+counts the edges on one trowel.` (test/answer.pl's `not_read_second`,
+lesson 13's part 34): the version that reads them gives the section
+other ones, as this one did for the trowel's `or`. **A fault that a
+held-out set shows is mended after the measure and SAID**: STATUS.md's
+table is the measure, the text names the mend and the count after it,
+and the seen sets are run again with the mend (the same line for line).
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes

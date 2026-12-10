@@ -1,0 +1,240 @@
+# tools/answer/earnest7.txt -- the sentences a language model wrote IN
+# EARNEST to a seventh set of questions (since 1.243.0), HELD OUT:
+# tools/answer/earnest.pl over tools/answer/questions7.txt, 48
+# questions, written after 1.243.0's rules were made, answered by the
+# model of earnest1.txt, earnest3.txt and earnest5.txt, and run once at
+# 1.242.0 and once at 1.243.0 over the same replies, with no rule
+# changed after, but one: the set showed a wrong reading that a rule
+# of 1.243.0 made (`the hic sound': `hic' a new noun, `sound' an
+# adverb), and that reading is none since (answer.pl's aq_misread/2).
+# These are the 152 sentences as 1.243.0 gives them after that mend
+# (149 of the model's, three of them said as two parts each). A line
+# `# not in the answer (WHY):' stands before a sentence that the loop
+# does not say (the second opinion off): nine, and eight at the
+# measure. 1.242.0 does not say eleven. Read by
+# tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.243.0, a language model and not
+# a person, from what it knows and with no other source: `+' true as a
+# general fact, `-' false, `!' a sentence that THE LOOP DAMAGED. It
+# found one false in a detail and none damaged: 151 `+', 1 `-'. `A
+# diatonic scale uses eight notes.' (it has seven notes; the eighth is
+# the first again, an octave higher, and the model's `A chromatic scale
+# uses twelve notes.' does not count that one). Fourteen of the
+# sentences are not the model's own words: six are the parts of three
+# sentences of two verbs, seven have the question's noun where the
+# model wrote `the bird', `the wheel' or `the instrument', and one has
+# `its mantle's edge' for `the edge of its mantle'. A person's reading
+# may differ on three: `A mackerel has eight main fins.' and `A
+# mackerel has ten finlets.' (the counts are those of one species), and
+# `A lacrosse team has ten players on the field at one time.' (the
+# men's field game).
+# What is an ocelot?
++ The ocelot is a small wild cat.
++ The ocelot lives in forests of the Americas.
++ The ocelot hunts small animals at night.
++ The ocelot has spotted fur.
+# What is an aardwolf?
++ The aardwolf is a small mammal related to the hyena.
++ The aardwolf lives in southern and eastern Africa.
++ The aardwolf eats termites and other insects at night.
+# What is a quoll?
++ A quoll is a small carnivorous marsupial.
++ A quoll hunts insects and small animals at night.
++ A quoll carries young in a pouch.
++ A quoll lives in forests and woodlands of Australia and New Guinea.
+# What is a tarsier?
++ A tarsier is a small nocturnal primate.
++ A tarsier has very large eyes.
++ A tarsier leaps between trees at night.
++ A tarsier eats insects and small animals.
+# What is a bittern?
++ A bittern is a wading bird.
++ The bittern lives in reed beds.
++ The bittern eats fish and insects.
++ The bittern makes a booming call.
+# What is a kookaburra?
++ A kookaburra is a large bird.
++ A kookaburra lives in Australia.
++ A kookaburra eats insects and small animals.
++ A kookaburra makes a loud laughing call.
+# What is an ibis?
++ An ibis is a wading bird.
++ An ibis has long legs and a long curved bill.
++ An ibis probes mud and shallow water for insects and small animals.
+# What is a hornbill?
++ A hornbill is a bird.
++ A hornbill has a large curved bill.
++ A hornbill lives in tropical forests in Africa and Asia.
++ A hornbill eats fruit and small animals.
+# What is a dulcimer?
++ A dulcimer is a stringed musical instrument.
++ A dulcimer has strings stretched over a wooden sound box.
++ A player strikes the strings with small hammers or plucks the strings with fingers.
+# What is an ocarina?
++ An ocarina is a small wind instrument.
++ An ocarina produces sound when a player blows into a mouthpiece.
++ An ocarina has finger holes for changing the pitch.
++ An ocarina often has an oval body.
+# What is a spatula?
++ A spatula is a kitchen tool.
++ A spatula has a flat blade.
++ A spatula lifts.
++ A spatula spreads food.
+# What is a ladle?
++ A ladle is a deep spoon with a long handle.
++ A ladle scoops soup or stew from a pot.
++ A ladle pours liquid into bowls.
+# What is a sieve?
++ A sieve separates coarse material from fine material.
++ A sieve contains a woven mesh.
++ The woven mesh traps large pieces.
++ The woven mesh passes small pieces.
+# What is a flywheel?
++ A flywheel is a heavy wheel.
++ A flywheel attaches to a rotating shaft.
++ A flywheel stores rotational energy.
++ A flywheel resists changes in speed.
+# What is a camshaft?
++ A camshaft is a rotating shaft with raised lobes.
++ The camshaft controls valve timing.
+# not in the answer (the reader cannot read it):
++ The lobes push engine valves open.
+# What is a sternum?
++ The sternum is a flat bone in the center of the chest.
++ The sternum protects the heart and lungs.
++ The sternum connects the ribs at the front of the chest.
+# What is a tibia?
++ A tibia is a bone in the lower leg.
++ A tibia supports body weight.
++ A tibia forms part of the knee joint.
++ A tibia connects to the ankle.
+# What is an isthmus?
++ The isthmus is a narrow strip of land.
++ The isthmus connects two larger land areas.
++ The isthmus separates two bodies of water.
+# What is a milliner?
++ A milliner makes hats for women.
++ A milliner sells hats in a shop.
++ A milliner decorates hats with ribbons and flowers.
++ A milliner fits hats to customers.
+# What is a chandler?
++ A chandler makes candles.
++ A chandler sells candles and soap.
++ A ship chandler supplies ships with food and equipment.
+# How many legs does a louse have?
++ A louse has six legs.
++ A louse grips hair with legs.
++ A louse is a small insect.
+# How many wings does a cockroach have?
++ A cockroach has four wings.
++ A cockroach has two pairs of wings.
+# How many eyes does a scallop have?
++ A scallop has many small eyes along its mantle's edge.
+# not in the answer (the reader cannot read it):
++ The number of eyes on a scallop can reach about two hundred.
+# How many fins does a mackerel have?
++ A mackerel has eight main fins.
++ A mackerel has eighteen fins when finlets count as fins.
+# not in the answer (the reader cannot read it):
++ A mackerel has ten finlets.
+# How many strings does a sitar have?
++ A sitar has eleven to thirteen sympathetic strings.
++ A sitar has eighteen to twenty strings in total.
+# not in the answer (the reader cannot read it):
++ A sitar has six or seven played strings.
+# How many sides does a dodecagon have?
++ A dodecagon has twelve sides.
++ A dodecagon contains twelve straight edges.
+# How many sides does a hendecagon have?
++ A hendecagon has eleven sides.
++ The polygon has eleven straight edges.
+# How many faces does an octahedron have?
++ The octahedron has eight faces.
++ The faces are triangles.
+# How many faces does an icosahedron have?
++ The icosahedron has twenty faces.
++ The shape contains twenty equilateral triangles.
+# How many vertices does a dodecahedron have?
++ A dodecahedron has twenty vertices.
++ A regular dodecahedron has twelve pentagonal faces.
+# How many players does a lacrosse team have?
++ A lacrosse team has ten players on the field at one time.
++ A lacrosse team uses one goalkeeper and nine field players.
++ A lacrosse team may have more players on its roster.
+# How many players does a curling team have?
++ A curling team has four players.
++ The team includes a skip and three other players.
++ The players take turns sliding stones.
+# How many players does a netball team have?
++ A netball team has seven players.
++ A netball match uses fourteen players from two teams.
+# How many squares does a checkerboard have?
++ A checkerboard has 64 small squares.
+# not in the answer (the reader cannot read it):
++ A checkerboard has 204 squares of all sizes.
+# How many days does a fortnight have?
++ A fortnight has fourteen days.
++ A calendar shows a fortnight as two weeks.
+# How many lines does a sonnet have?
++ A sonnet has fourteen lines.
++ The poem keeps a fixed line count.
+# How many lines does a limerick have?
++ A limerick has five lines.
++ The poem follows a rhyme scheme.
+# How many syllables does a haiku have?
++ A haiku has seventeen syllables.
++ The form uses three lines.
+# not in the answer (the reader cannot read it):
++ The lines carry five seven and five syllables.
+# How many events does a decathlon have?
++ A decathlon has ten events.
++ A competitor completes ten track and field events.
+# How many notes does an octave have?
++ The octave contains twelve semitones.
++ A chromatic scale uses twelve notes.
+- A diatonic scale uses eight notes.
+# How does a siphon work?
++ A siphon is a tube with two legs of unequal length.
++ The longer leg hangs lower than the liquid source.
++ Gravity pulls liquid down the longer leg and lowers pressure inside the tube.
+# not in the answer (the reader cannot read it):
++ Atmospheric pressure pushes liquid up the shorter leg into the tube.
+# How does a zipper work?
++ A zipper has two rows of interlocking teeth on fabric tapes.
++ A slider moves along the rows.
++ A slider joins the teeth together.
++ The slider separates the teeth when the slider moves in the opposite direction.
++ A pull tab gives a hand a grip for moving the slider.
+# How does a lighthouse work?
++ A lighthouse emits a bright beam of light.
++ The beam warns ships away from dangerous rocks.
++ A lens concentrates the light into a powerful beam.
++ The light rotates to sweep across the sea.
+# Why does dough rise?
++ The yeast consumes sugar in dough.
++ The yeast releases carbon dioxide gas.
++ The trapped gas expands the dough.
+# not in the answer (the reader cannot read it):
++ The gluten network traps gas bubbles.
+# Why do tides rise and fall?
++ The Moon pulls the ocean water.
++ The water makes a bulge near the Moon.
++ The Earth turns through the bulge.
++ A coast sees a rising tide and a falling tide.
+# Why do hiccups happen?
++ The diaphragm sometimes makes a sudden involuntary contraction.
++ A sudden diaphragm contraction pulls air into the lungs.
++ The vocal cords close right after the contraction.
+# not in the answer (the reader cannot read it):
++ The closed vocal cords produce the hic sound.
+# Why does dew form?
++ The ground loses heat at night.
++ The nearby air cools below the dew point.
++ The water vapor condenses into liquid water on the ground.
+# How does hail form?
++ A hailstone starts as a small ice particle inside a thunderstorm cloud.
++ The ice particle collides with supercooled water droplets.
++ The ice particle gains layers of ice.
++ A strong updraft keeps the growing hailstone inside the cloud.
++ The hailstone falls when the updraft can no longer support the hailstone.

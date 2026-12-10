@@ -58,7 +58,9 @@
 %% of an answer is on the topic, and the words are split at `and' (35).
 %% Since 1.242.0: a sentence the reader cannot read whole is read by its
 %% head, and a sentence about another subject is kept in the question's
-%% own round (36).
+%% own round (36). Since 1.243.0: two verbs that `or' joins are one
+%% sentence that a check of one part holds, a list with no comma is
+%% read, and more words get a noun's row (37).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -112,6 +114,7 @@ main :-
     words_no_table_has,
     read_by_its_head,
     another_subject,
+    two_parts_with_or,
     format("~ndone~n", []).
 
 %% A question as if none was asked before: the knowledge base, the
@@ -417,6 +420,53 @@ read_by_its_head :-
     ;   show('WordNet', not_there)
     ).
 
+
+%% 37. TWO PARTS THAT `or' JOINS, A LIST WITH NO COMMA, AND MORE WORDS
+%% WITH A ROW (since 1.243.0). `A whisk mixes ingredients or beats air
+%% into food.' says neither `A whisk mixes ingredients.' nor `A whisk
+%% beats air into food.': the model said one OR the other. So the
+%% sentence stays one sentence, in the model's words, and each part goes
+%% to the checks alone. A check that holds ONE part holds the sentence
+%% (`P or Q' is true where P is), and the source names the part; the
+%% sentence is dropped only where a check denies EVERY part; in any
+%% other case it is the model's alone. A list with no comma (`A tamarin
+%% eats insects fruit and tree sap.') is read as with its comma, and
+%% said as the model wrote it. And more words get a noun's row for the
+%% question: a word that the reader has only as a verb, after `a' (`a
+%% whisk'); an animal's noun that stands bare (`The owl hunts prey.');
+%% a plural of WordNet's noun.exc before a noun (`major arcana cards');
+%% a word no table has before a noun (`a trichordo bouzouki'), but no
+%% form of a known word (`a shorter wavelength').
+two_parts_with_or :-
+    (   wordnet_here
+    ->  Whisk = 'A whisk mixes ingredients or beats air into food.',
+        fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        stub('What is a whisk?', Whisk),
+        answer_question(english, 'What is a whisk?', A, R), R = answer(_, I, _, _),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('one part held: the sentence held', TKs, [Whisk-either(supported, 'A whisk mixes ingredients.')]),
+        show('the answer', A),
+        answer_say(R, Said), atomic_list_concat(Ls, '\n', Said),
+        ( member(L, Ls), sub_atom(L, 0, _, _, '  - A whisk mixes') -> true ; L = none ),
+        must('said', L, '  - A whisk mixes ingredients or beats air into food. (the model, as WordNet''s definition says, by its part `A whisk mixes ingredients.'', one of two that `or'' joins)'),
+        fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        stub('What is a whisk?', Whisk),
+        answer_question(english, 'A whisk does not mix ingredients. A whisk does not beat air into food. What is a whisk?', _,
+                        answer(_, _, D2, _)),
+        must('every part denied: dropped', D2, [dropped(Whisk, disagrees([kb]))]),
+        fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        stub('What is a tamarin?', 'A tamarin eats insects fruit and tree sap. A tamarin catches nocturnal prey.'),
+        answer_question(english, 'What is a tamarin?', _, answer(_, I3, D3, _)),
+        findall(T, member(item(T, [model|_], _), I3), Ts3),
+        must('a list with no comma, and a bare animal noun', Ts3-D3,
+             ['A tamarin eats insects fruit and tree sap.', 'A tamarin catches nocturnal prey.']-[]),
+        ( answer:'$aq_claim'('A tamarin eats insects fruit and tree sap.', C3) -> true ; C3 = none ),
+        must('the list''s claim', C3,
+             clause(eat, present, pos, np(tamarin, sg, indef, []),
+                    and([np(insect, pl, indef, []), np(fruit, sg, mass, []), np(sap, sg, mass, [n(tree)])]))),
+        answer_set(depth, 2), answer_set(join, on), answer_set(second, on)
+    ;   show('WordNet', not_there)
+    ).
 
 %% 15. A NOUN PHRASE THAT REFERS BACK. The model says `A volcano is an
 %% opening ...', then `The opening ...': the second is about the volcano,
@@ -810,8 +860,10 @@ numbers_and_two_verbs :-
     ).
 
 %% 34. NOT READ, AND NAMED BEFORE. The reader cannot read every sentence
-%% (`A trowel spreads mortar or digs small holes.': it reads no two verbs
-%% joined by `or'). Through 1.239.0 the loop dropped each such sentence.
+%% (`A trowel has 204 uses.': it reads `two hundred' and no `two hundred
+%% four'; through 1.242.0 the lesson's sentence was `A trowel spreads
+%% mortar or digs small holes.', which part 37 reads). Through 1.239.0
+%% the loop dropped each such sentence.
 %% Since 1.240.0 one that has a word of the round's topic goes to the
 %% SECOND OPINION with the sentences no tool holds: `true' keeps it, in
 %% the model's words and said as not read; any other verdict, or no
@@ -826,12 +878,12 @@ numbers_and_two_verbs :-
 not_read_and_named :-
     (   wordnet_here
     ->  fresh, answer_set(depth, 1), answer_set(join, off),
-        stub('What is a trowel?', 'A trowel spreads mortar or digs small holes. A trowel smooths wet plaster or lifts small plants.'),
-        assertz(reason_live_stub('A trowel spreads mortar or digs small holes.', judge, '1 false\n2 true')),
+        stub('What is a trowel?', 'A trowel has 204 uses. The number two counts the edges on one trowel.'),
+        assertz(reason_live_stub('A trowel has 204 uses.', judge, '1 true\n2 false')),
         answer_question(english, 'What is a trowel?', _, answer(_, I, D, _)),
         findall(T-K, member(item(T, [model|_], K), I), TKs),
-        must('not read, and true', TKs, ['A trowel spreads mortar or digs small holes.'-unread(twice)]),
-        must('not read, and false', D, [dropped('A trowel smooths wet plaster or lifts small plants.', unread)]),
+        must('not read, and true', TKs, ['A trowel has 204 uses.'-unread(twice)]),
+        must('not read, and false', D, [dropped('The number two counts the edges on one trowel.', unread)]),
         fresh, answer_set(depth, 1), answer_set(join, off),
         stub('What is a geode?', 'A geode contains a cavity lined with crystals. A hard outer shell surrounds the cavity.'),
         answer_question(english, 'What is a geode?', _, answer(_, I2, D2, _)),

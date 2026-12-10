@@ -41,7 +41,11 @@
 %% Since 1.242.0 a sentence the reader cannot read whole is read by its
 %% head as the loop reads it (answer:aq_read_head/4): kind `head' where a
 %% check holds the head (the loop's head(Kind, Head): that part only),
-%% model where none does, dropped where a check denies it.
+%% model where none does, dropped where a check denies it. Since 1.243.0
+%% a head that says all that its sentence says (a comma put in a list)
+%% has its claim's own kind, and a sentence of two parts that `or' joins
+%% (answer:aq_read_either/3) is kind `either' where a check holds one
+%% part whole, dropped where a check denies every part, model else.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -78,9 +82,17 @@ main :-
 sp_kind(S, K) :-
     (   catch(answer:aq_read(english, S, C), _, fail)
     ->  (   catch(answer:aq_check(store_fact, C, S, V), _, fail) -> sp_name(V, K) ; K = model )
-    ;   catch(answer:aq_read_head(english, S, S1, C1), _, fail)
+    ;   catch(answer:aq_read_either(english, S, TCs), _, fail)
+    ->  findall(Kp, ( member(Tp-Cp, TCs),
+                      ( catch(answer:aq_check(store_fact, Cp, Tp, Vp), _, fail) -> sp_name(Vp, Kp) ; Kp = model ) ),
+                Ks),
+        (   member(Kh, Ks), memberchk(Kh, [checked, supported, object, example, chain, kind]) -> K = either
+        ;   forall(member(Kd, Ks), Kd == dropped) -> K = dropped
+        ;   K = model
+        )
+    ;   catch(answer:aq_read_head(english, S, S1, C1, How), _, fail)
     ->  (   catch(answer:aq_check(store_fact, C1, S1, V1), _, fail) -> sp_name(V1, K1) ; K1 = model ),
-        (   memberchk(K1, [model, dropped]) -> K = K1 ; K = head )
+        (   memberchk(K1, [model, dropped]) -> K = K1 ; How == same -> K = K1 ; K = head )
     ;   K = unread
     ).
 
@@ -95,12 +107,12 @@ sp_name(example(_), example) :- !.
 sp_name(chain(_), chain) :- !.
 sp_name(_, model).
 
-sp_held(K) :- memberchk(K, [checked, supported, object, example, chain, kind, core, head]).
+sp_held(K) :- memberchk(K, [checked, supported, object, example, chain, kind, either, core, head]).
 
 sp_report(Label, SKs) :-
     length(SKs, N),
     format("~w: ~w~n", [Label, N]),
-    forall(member(K, [checked, supported, object, example, chain, kind, core, head, model, dropped, unread]),
+    forall(member(K, [checked, supported, object, example, chain, kind, either, core, head, model, dropped, unread]),
            ( aggregate_all(count, member(_-K, SKs), C), C > 0 -> format("  ~w ~w~n", [K, C]) ; true )),
     aggregate_all(count, ( member(_-K, SKs), sp_held(K), K \== core, K \== head ), W),
     aggregate_all(count, member(_-core, SKs), Co),
