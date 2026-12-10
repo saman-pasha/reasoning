@@ -508,6 +508,47 @@ then run `second`. **A held-out set can show no change at all** (the
 eighth: the two versions the same line for line): that is the measure,
 and STATUS.md says it first.
 
+Since 1.245.0 (the 1.244.0 not-done list, items 4 and 6): **a check's
+verdict is exact about its words** (`aq_exact/4`, in
+`aq_check_whole`): `agrees([wordnet])` stands only where
+`aq_unsaid_words/3` is empty. WordNet's kinds and parts prove a
+relation of two nouns and read no adjective; through 1.244.0 `checked
+by WordNet` was said of `An echidna is a huge smooth mammal.` (41 of
+the 111 `checked` sentences of eight sets had such a word). A new check
+that proves a relation goes through it. The words that are said: the
+subject's noun and its modifiers, the proof's words
+(`aq_proved_words/2`, `a kind of` among them), a number's token (a
+number has its own check), a kind's own modifier (`aq_kind_mods/2`:
+`musical instrument`), an irregular form (`aq_said_as/2`: `hooves`),
+and what ONE sense's definition has; a determiner that is unsaid is
+not in the clause that is held (`aq_exact_det/4`). **`aq_check/4` is
+three steps**: the claim's verdict, `aq_unit_verdict/3`,
+`aq_and_verdict/4`. **A new verdict kind goes to nine places**:
+`aq_holds_whole/1`, `aq_kept_item/3`, `aq_kind_rank/2`,
+`aq_source_text/3`, `aq_tool_name/2`, and support.pl's `sp_name/2`,
+`sp_held/1`, its report list and the second opinion's two lists
+(`units(Path)` went to all nine). **The units check denies only by a
+DIRECT value** (the unit's own definition says the number): a path is
+a product of several definitions' numbers, and a wrong path would drop
+a true sentence. A unit's facts are cached (`'$aq_unit'/2`);
+`aq_unit_word_noun/2` tries the singular first (`days` and `years` are
+entries of their own) and takes no word that begins with a digit (`ten
+10s`). **A part of two objects counts only where a check holds it
+whole** (as it stands, or its modifiers off): the first cut took a
+part's shared words for a hold. **Before a change of the checks,
+measure what WordNet says**: of 716 sentences of the model's alone,
+the subject's definition has every word of 1 and all but one word of
+48, so more checks over WordNet's definitions gain little, and another
+source of knowledge is the owner's decision. **support.pl's `second`
+can meet a reply with no text**: one batch has no line and the lists
+after it say `no model`; repeat the run once (the good replies are in
+the cache). **A mark in an earnest file is not changed after a second
+opinion is seen** (earnest9.txt: both models called the V formation's
+sentence false; the mark stands, and the header says so). **A mend
+after the held-out measure is run over every set again** (the
+determiner in the held clause: nine sets, the same kind in every
+line).
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes

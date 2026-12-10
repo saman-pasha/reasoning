@@ -1,0 +1,238 @@
+# tools/answer/earnest9.txt -- the sentences a language model wrote IN
+# EARNEST to a ninth set of questions (since 1.245.0), HELD OUT:
+# tools/answer/earnest.pl over tools/answer/questions9.txt, 48
+# questions, written after 1.245.0's rules were made, answered by the
+# model of earnest1.txt, earnest3.txt, earnest5.txt and earnest7.txt,
+# and run once at 1.244.0 and once at 1.245.0 over the same replies,
+# with no rule changed after. These are the 150 sentences (147 of the
+# model's, three of them said as two parts each); the two versions
+# give the same sentences in the same answers, and 13 of them another
+# KIND of check (STATUS.md, 1.245.0). A line `# not in the answer
+# (WHY):' stands before a sentence that the loop does not say (the
+# second opinion off): four, at both versions. Read by
+# tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.245.0, a language model and not
+# a person, from what it knows and with no other source: `+' true as a
+# general fact, `-' false, `!' a sentence that THE LOOP DAMAGED. It
+# found one false in a detail and one damaged: 148 `+', 1 `-', 1 `!'.
+# `The first line returns as the last line.' (of a triolet's eight
+# lines the first returns as the fourth and the seventh, and the LAST
+# line is the second line again), and `A saddler makes.' (the model
+# wrote `A saddler makes and repairs saddles.': the loop said the two
+# verbs as two parts and the first lost the object that the two
+# share). Twelve of the sentences are not the model's own words: six
+# are the parts of three sentences of two verbs, and six have the
+# question's noun where the model wrote `the bird', `the instrument'
+# or `the tool'. A person's reading may differ on five: `A piccolo has
+# a narrow tube and a small mouthpiece.' (a hole in its head joint, a
+# mouthpiece only loosely), `The oryx has long straight horns.' (one
+# species has curved horns), `A rounders team has nine players.' (nine
+# on the field), `A biathlon has eleven Olympic events.' (since 2014)
+# and `The fourth line returns before the last line.' (loose: the
+# seventh line is the first line, which the fourth is too). After these
+# marks were made, the second opinion of each of two models called `A V
+# formation lets each goose save energy.' false in the list of the
+# set's sentences (the leading goose saves none); the mark stands.
+# What is a stoat?
++ A stoat is a small mammal.
++ The stoat has a long body and short legs.
++ The stoat hunts small animals.
++ The stoat grows white fur in winter.
+# What is a vole?
++ A vole is a small rodent with a stocky body and a short tail.
++ A vole lives in meadows and forests.
++ A vole digs shallow burrows.
++ A vole eats grasses roots and seeds.
++ A vole often serves as prey for owls and foxes.
+# What is a wolverine?
++ A wolverine is a stocky mammal of the weasel family.
++ The wolverine has strong jaws and sharp claws.
++ A wolverine hunts small animals.
++ A wolverine scavenges dead animals.
+# What is a jerboa?
++ A jerboa is a small desert rodent.
++ A jerboa has long hind legs and a long tail.
++ A jerboa hops like a kangaroo.
++ A jerboa lives in deserts of Asia and Africa.
+# What is a dormouse?
++ A dormouse is a small rodent.
++ A dormouse climbs trees and shrubs.
++ A dormouse hibernates through cold weather.
+# What is an oryx?
++ The oryx is a large antelope.
++ The oryx lives in dry parts of Africa.
++ The oryx has long straight horns.
++ The oryx can go long periods without drinking water.
+# What is a lapwing?
++ A lapwing is a ground-nesting bird.
++ A lapwing has a wispy crest and broad wings.
++ A lapwing eats insects and worms from fields and wetlands.
++ A lapwing flies in tumbling displays above open ground.
+# What is an avocet?
++ The avocet is a wading bird.
++ An avocet has long legs and a thin bill.
++ The bill curves upward.
++ An avocet feeds in shallow water.
+# What is a shrike?
++ A shrike is a small songbird with a hooked bill.
++ The shrike catches insects and small animals.
++ The shrike impales prey on thorns or sharp spikes.
++ The shrike stores food on sharp spikes.
+# What is a piccolo?
++ A piccolo is a small woodwind instrument.
++ A piccolo produces high-pitched sounds.
++ A piccolo has a narrow tube and a small mouthpiece.
++ An orchestra uses a piccolo for bright melodies.
+# What is a fife?
++ A fife is a small high-pitched flute.
++ A fife produces high notes.
++ A fife has a narrow tube with finger holes.
++ A musician blows air across a hole in a fife.
+# What is a tambourine?
++ A tambourine is a percussion instrument.
++ A tambourine has a round frame and small metal discs.
++ A player shakes or hits a tambourine to make a jingling sound.
+# What is a rasp?
++ A rasp is a hand tool with a coarse surface.
++ A rasp removes material from wood or metal.
++ A rasp has many sharp teeth.
++ The sharp teeth cut away small pieces of material.
+# What is a gimlet?
++ A gimlet is a small hand tool.
++ A user turns the gimlet to bore small holes in wood.
+# not in the answer (the reader cannot read it):
++ The gimlet has a pointed screw tip and a cross handle.
+# What is a mattock?
++ A mattock is a hand tool for digging.
++ A mattock has a long handle and a heavy head.
++ The head has a pick on one side and a flat blade on the other.
++ A worker swings a mattock to break soil and roots.
+# What is a scapula?
++ A scapula is a flat bone in the upper back.
++ The scapula forms part of the shoulder joint.
++ The scapula anchors muscles that move the arm.
++ The scapula connects the upper arm bone to the collarbone.
+# What is a cochlea?
++ The cochlea is a fluid-filled spiral structure in the inner ear.
++ The cochlea holds sensory hair cells that detect sound vibrations.
++ The cochlea sends nerve signals to the brain through the auditory nerve.
+# What is a ravine?
++ A ravine is a deep narrow valley.
++ The steep sides of a ravine rise sharply.
++ Water often cuts a ravine through rock and soil.
+# What is a strait?
++ A strait is a narrow passage of water.
++ A strait connects two larger bodies of water.
++ A strait lies between two pieces of land.
+# What is a saddler?
++ A saddler is a craftsperson.
+! A saddler makes.
++ A saddler repairs saddles.
++ A saddler produces leather equipment for horses.
+# How many lines does a cinquain have?
++ A cinquain has five lines.
++ A cinquain uses a fixed line count.
+# How many lines does a couplet have?
++ A couplet has two lines.
++ A couplet pairs two rhyming lines in a poem.
+# How many lines does a triolet have?
++ A triolet has eight lines.
+- The first line returns as the last line.
++ The fourth line returns before the last line.
+# How many musicians does a septet have?
++ A septet contains seven musicians.
++ A septet includes seven performers.
++ A septet has seven players.
+# How many musicians does a sextet have?
++ A sextet has six musicians.
++ The ensemble includes six performers.
++ A sextet uses six players.
+# How many musicians does a nonet have?
++ A nonet contains nine musicians.
++ The musicians form one ensemble.
++ The ensemble performs music together.
+# How many ounces does a pound have?
++ A pound has sixteen ounces.
++ A pound equals sixteen ounces.
+# How many furlongs does a mile have?
++ A mile contains eight furlongs.
++ A furlong equals one-eighth of a mile.
+# How many years does a century have?
++ A century has one hundred years.
++ A century contains ten decades.
+# How many rings does the Olympic flag have?
++ The Olympic flag has five rings.
++ The flag displays five interlocking rings.
+# How many legs does a harvestman have?
++ A harvestman is an arachnid.
++ A harvestman has eight legs.
+# How many legs does a silverfish have?
++ A silverfish has six legs.
++ A silverfish uses the legs for walking.
+# How many wings does a locust have?
++ A locust has four wings.
++ A locust uses two forewings and two hindwings.
+# How many sides does a parallelogram have?
++ A parallelogram has four sides.
+# How many players does a rounders team have?
+# not in the answer (the reader cannot read it):
++ A rounders team has nine players.
+# not in the answer (the reader cannot read it):
++ A rounders match uses two teams of nine players.
+# How many events does a biathlon have?
++ A biathlon has eleven Olympic events.
++ The biathlon has five men's events.
++ The biathlon has five women's events.
++ The biathlon has one mixed relay event.
+# How many cards does a euchre deck have?
++ A euchre deck has 24 cards.
++ A euchre deck uses four suits.
++ A euchre deck contains six ranks in each suit.
+# How many arms does a snowflake have?
++ A snowflake has six arms.
++ A snowflake grows six arms from a central point.
+# How many prongs does a trident have?
++ A trident has three prongs.
++ The three prongs form a fork.
+# How many leaves does a shamrock have?
++ A shamrock has three leaves.
++ The three leaves form a clover shape.
+# How does an escalator work?
++ A motor turns a gear.
++ The gear pulls a chain loop.
++ The chain loop carries a series of steps.
++ A moving handrail matches the step speed.
+# How does glue stick?
++ A liquid glue flows into tiny gaps on two surfaces.
++ A solvent evaporates from the glue or a chemical reaction hardens the glue.
++ A hardened glue layer forms strong bonds between the surfaces.
+# How does a sponge absorb water?
++ A sponge contains many tiny pores.
++ The pores pull water inward through capillary action.
++ The sponge stores water inside the pores.
+# How does a suction cup stick?
++ A suction cup removes air from a space between the cup and a surface.
++ The lower air pressure inside the cup creates a pressure difference.
++ The higher outside air pressure pushes the cup against the surface.
+# How does a kaleidoscope work?
++ A kaleidoscope contains mirrors arranged in a triangle.
++ The mirrors reflect colored objects at one end.
++ A viewer sees the patterns through an eyepiece.
+# not in the answer (the reader cannot read it):
++ The reflections create repeating symmetrical patterns.
+# How does a pendulum clock keep time?
++ A pendulum swings back and forth at a steady rate.
++ An escapement releases one gear tooth with each swing.
++ A gear train turns the clock hands at a constant speed.
++ A weight or spring supplies power to the clock.
+# Why do geese fly in a V?
++ A goose flies behind another goose.
++ The wingtip vortex of a leading bird lifts a following bird.
++ A V formation lets each goose save energy.
++ The V shape keeps the flock together.
+# How does a stethoscope work?
++ A stethoscope has a chestpiece and tubing.
++ The chestpiece collects sound waves from a body.
++ The tubing carries the sound waves to the earpieces.
++ The earpieces deliver the sound waves to a listener's ears.

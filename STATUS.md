@@ -2425,6 +2425,274 @@ and 34 have other sentences.
 9. Sample 6's nouns (9 of 24 wrong or none) are as at 1.237.0; `A pore
    lets sweat out.` is not read.
 
+**1.245.0: UNITS BY THEIR DEFINITIONS, A CHECK'S EXACT WORDS, A CLAUSE
+OF TWO OBJECTS** (the owner, 2026-12-10: "Next"; the 1.244.0 not-done
+list, items 4 and 6).
+
+1.244.0's item 6 said that no tool checks more than before: most
+sentences in an answer are the model's alone. This version looked at
+those sentences first, and then made three changes to the CHECKS. It
+made no rule for the reader. ONE OF THE THREE IS A CORRECTION: `checked
+by WordNet` was said of sentences with words that WordNet did not
+check.
+
+**What the model's own sentences say** (a measure before any change).
+The eight sets have 716 sentences in the answers that no check holds
+(the model's alone). For each, the words of the sentence were held
+against the definition of its subject's first sense in WordNet, with
+the subject's parts:
+
+| the subject's definition lacks | sentences |
+|---|---|
+| no content word of the sentence | 1 |
+| one word | 48 |
+| two words | 166 |
+| three words | 185 |
+| four words or more | 184 |
+| not compared (not read alone, or no sense for the subject) | 132 |
+
+WordNet's definition of a thing does not say what the model says about
+the thing. Of the 262 sentences with a number that no check holds
+whole, 12 have the number in the subject's definition; WordNet has no
+entry for `heptathlon` or `triathlon`. A check that reads WordNet's
+definitions has little left to hold.
+
+**A correction: a check is exact about the words that it did not
+prove** (`aq_exact/4`, `aq_unsaid_words/3`). WordNet's kinds prove `X
+is a Y`, and its parts prove `X has Ys`. Neither reads an adjective.
+Through 1.244.0 the loop said `the model, checked by WordNet` of the
+whole sentence: `An echidna is a huge smooth mammal.`, `A hornbill has
+a tiny straight bill.` and `A cormorant has pink feathers.` were all
+`checked`. Now a sentence that the tool proves, with a word more than
+the subject, the verb and the noun that the proof is about, is
+`checked` only where ONE sense of the subject has each such word in its
+definition (`A geyser is a hot spring.`: a spring that discharges hot
+water), or the kind is an entry with the word (`aq_kind_mods/2`: `a
+stringed musical instrument`, a lute being a `musical instrument` and a
+`stringed instrument`; `the thigh bone`). Any other is held for what
+was proved: `WordNet checks only its kind`, or the clause without the
+word (`A hornbill has a bill.`, not the rest). A determiner that is
+such a word is not in that clause (`A keyboard has many keys.`: `A
+keyboard has keys.`). `A kind of`, the subject's own modifiers, a
+number (it has its own check) and an irregular plural (`hooves`) are no
+such words. A fact that the knowledge base proves stands as it was
+told.
+
+**Units** (`aq_unit_verdict/3`, `aq_unit_claim/4`, `aq_unit_value/5`).
+A sentence that says how many of one unit make another (`X has|contains
+K Ys`, `X is|equals K Ys`, `K Ys make|equal|form an X`; both nouns are
+units or times in WordNet) is checked by WordNet's definitions of the
+units, which say `equal to 4 quarts`, `a period of 7 consecutive days`,
+`60 seconds`. The check takes the number where the unit's own
+definition says it, multiplies along a path of three definitions at
+most (a gallon is 4 quarts of 2 pints: 8 pints; a day is 24 hours of 60
+minutes: 1440), or divides two values in one unit (a mile is 1760
+yards, a furlong 220: 8). The answer names the path: `the model, as
+WordNet's definitions of the units say: 4 quarts of 2 pints`. ANOTHER
+NUMBER IS DENIED only where the unit's own definition says the number
+(`A gallon has five quarts.`, `A week has five days.`, `A year has 364
+days.`: dropped, `WordNet's definition of the unit says otherwise`),
+never by a path (`A gallon has ten pints.` is held by its core, as
+before), never where no definition leads from one unit to the other (a
+year to its weeks, a mile to its meters), and never for a noun with a
+word more (`five working days`).
+
+**A clause of two objects** (`aq_and_verdict/4`, `aq_and_part/9`). `X
+has A and B` was one claim that no check took apart. Each object is now
+asked alone, as it stands and with its modifiers off. Where every
+object is held whole, the sentence is held (`A spider has eight legs
+and two fangs.`). Where one or more is, the sentence is held by the
+first of them and the answer says so (`A spider has eight legs and six
+wings.`: `A spider has eight legs.`, not the rest). A tool that denies
+one object denies the sentence.
+
+**Faults of the first cuts, found on the seen sets before the
+measure.** The first cut of the exact words asked the subject's first
+sense alone and no entry of the kind: `A lute is a stringed musical
+instrument.`, an oboe, the femur's `thigh bone`, a caracal's `wild cat`
+and a router lost `checked` wrongly. The first cut of the two objects
+held a part by words that it shared with the definition (`A kookaburra
+eats animals.`) and let an old weak core stand; a part counts only
+where a check holds it whole. `A kind of mammal` and `hooves` were
+found by the unit tests.
+
+**The eight seen sets** (the loop's kind for each of 1 220 lines,
+second opinion off). No sentence moved in or out of an answer, and no
+check denies a sentence. 60 lines have another kind:
+
+| from | to | lines |
+|---|---|---|
+| checked | WordNet checks only its kind | 31 |
+| checked | held by a part (`A harp has strings.`, not `many`) | 7 |
+| read by its head, the head checked | the head's kind or part | 3 |
+| the model's alone | held by one object of two | 14 |
+| the model's alone | units | 2 |
+| held by a part | units | 3 |
+
+So 41 of the 111 sentences that 1.244.0 called checked (106, and 5 by
+their head) had a word that WordNet did not check. The other 19 lines
+are a gain: 14 sentences get a part held (`The pancreas helps control
+blood sugar and digestion.`, `The keyboard contains 52 white keys and
+36 black keys.`), and 5 are held whole by the units (`A thousand years
+make a millennium.`, `A gallon contains eight pints.`, `A day has 24
+hours.`, `The hour has sixty minutes.`, `The ten years form one
+decade.`). The model's alone: 716 at 1.244.0, 700 now.
+
+support.pl over earnest1.txt to earnest8.txt (each sentence alone; 1
+189 true by the sessions' marks):
+
+| kind | 1.244.0 | 1.245.0 |
+|---|---|---|
+| checked | 106 | 68 |
+| supported | 136 | 136 |
+| units | 0 | 5 |
+| example, object, either | 3 | 3 |
+| kind | 18 | 49 |
+| core | 208 | 223 |
+| head | 14 | 14 |
+| the model's alone | 693 | 680 |
+| not read | 11 | 11 |
+
+The 7 false sentences: core 1 and the model's alone 6, at both. The six
+samples (support.txt to support6.txt) are the same line for line but
+for three sentences that were `checked` and are held by a part now: `A
+cave has dark walls.`, `A cedar has scented wood.` and `A keyboard has
+many keys.`.
+
+**The measure, on a set that the rules did not see.** A ninth set of 48
+questions (tools/answer/questions9.txt: 20 ask what a thing is, 20 ask
+for a number, 8 ask why or how), written after the rules above were
+made; each question and its nouns were looked for in the eight earlier
+sets and in the samples first. The model of the first, third, fifth and
+seventh sets answered them, and the loop ran once at 1.244.0 and once
+at 1.245.0 over the same replies. No rule changed before the measure
+was read.
+
+| the ninth set, 150 sentences | 1.244.0 | 1.245.0 |
+|---|---|---|
+| second opinion off: in the answer | 146 | 146 |
+| not read | 4 | 4 |
+| second opinion on: in the answer | 149 | 149 |
+| of them not read, and called true | 4 | 4 |
+| dropped: called false | 1 | 1 |
+
+The answers are the same, line for line. The kinds differ in 13 lines:
+
+| kind (the loop's, 146 sentences in the answers) | 1.244.0 | 1.245.0 |
+|---|---|---|
+| checked | 15 | 11 |
+| supported | 20 | 20 |
+| units | 0 | 2 |
+| WordNet checks only its kind | 4 | 8 |
+| held by a part | 19 | 22 |
+| the model's alone | 88 | 83 |
+
+Four of the 15 `checked` had a word that WordNet did not check (`A
+stoat is a small mammal.`, `A jerboa is a small desert rodent.`, `A
+lapwing is a ground-nesting bird.`, `A gimlet is a small hand tool.`).
+Five sentences of the model's alone are held by one object of two
+(`The wolverine has strong jaws and sharp claws.`, `A jerboa has long
+hind legs and a long tail.`, `A lapwing has a wispy crest and broad
+wings.`, `A tambourine has a round frame and small metal discs.`, `A
+mattock has a long handle and a heavy head.`), and two that were held
+by a part are held whole by the units (`A mile contains eight
+furlongs.`: 1760 yards by 220; `A century contains ten decades.`: 100
+years by 10). THE GAIN ON A NEW SET IS SMALL, as the first measure
+said it would be: 5 of 88 sentences of the model's alone get a part
+held, and 83 stay the model's alone.
+
+The session read all 150 (tools/answer/earnest9.txt): 148 true, 1 false
+in a detail (`The first line returns as the last line.`: of a triolet's
+eight lines the first returns as the fourth and the seventh, and the
+last line is the second again), and 1 that THE LOOP DAMAGED: the model
+wrote `A saddler makes and repairs saddles.`, and the loop said `A
+saddler makes.` and `A saddler repairs saddles.` (the first verb lost
+the object that the two share). Twelve are not the model's own words
+(six parts of three sentences of two verbs, six with the question's
+noun where the model wrote `the bird`, `the instrument` or `the tool`).
+
+With the second opinion on, the loop dropped ONE sentence at both
+versions, and it is the false one. It dropped no true sentence. In
+support.pl's list of the set, with no question, the same model called
+99 of the 103 true sentences that no check holds whole true, 3 unsure
+and 1 false; the other model 100 true, 2 unsure and 1 false. Both
+called `A V formation lets each goose save energy.` false (the leading
+goose saves none); the session's mark `true` was made before and
+stands, and a person's reading may differ. Both called the triolet's
+false sentence `unsure` there, which the loop's own round called false.
+One call of the first run gave a reply with no text (25 sentences
+had no line, and the two short lists were not asked); the run was
+repeated once, and the replies that were there came from the cache.
+
+**Mended after the measure, and it changed no kind.** The six samples
+showed `A keyboard has many keys.` held by the `part` `A keyboard has
+many keys.`: the determiner was the word that the proof was not about,
+and the clause that was held kept it. The clause is `A keyboard has
+keys.` now (`aq_exact_det/4`). After the mend the nine sets have the
+same kind in every line.
+
+tools/answer/support.pl names each sentence of the second opinion's
+list once (it named each twice).
+
+A live run of four questions (`What is a calculator?`, `What is a
+volcano?`, `A whale is not a fish. What is a whale?`, `Why do birds
+fly?`): 12 calls, 11 from the cache and 1 new (156 tokens in, 170
+out). The four answers are the answers of 1.244.0 but for two source
+lines of the first. `A number is a mathematical object.` was `checked
+by WordNet` and is `WordNet checks only its kind`. So it went to the
+second opinion with the other sentences, in a new call, and in that
+call `A display shows the result.` is `not checked`, where the earlier
+call had called it true.
+
+test/answer.pl: 264 checks in 53 sections (new: `units_exact`; one
+expectation changed: `A year has 364 days.` is denied by the year's
+definition, where it was held by its core). Lesson 13: part 39.
+
+**Not done** (1.245.0):
+
+1. WordNet DOES NOT SAY WHAT THE MODEL SAYS. Of 716 sentences of the
+   model's alone, the subject's definition has every word of 1 and all
+   but one word of 48. The three changes hold a part of 14 and the
+   whole of 2 (eight sets), and a part of 5 of 88 on the held-out set.
+   More checks of WordNet's definitions will gain as little. ANOTHER
+   SOURCE OF KNOWLEDGE is wanted for the sentences that are left (what
+   an animal eats and where it lives, how a machine works, a game's
+   numbers), and which source is the owner's decision.
+2. A FIRST VERB THAT SHARES THE SECOND VERB'S OBJECT is said without
+   it (`A saddler makes.`): the reader gives `makes` no object in
+   `makes and repairs saddles`. One sentence of the ninth set's 150.
+3. THE READER'S GAPS: 9 of the seven sets' sentences, 3 of the
+   eighth's and 4 of the ninth's are not read (`The gimlet has a
+   pointed screw tip and a cross handle.`, `A rounders team has nine
+   players.`, `A rounders match uses two teams of nine players.`, `The
+   reflections create repeating symmetrical patterns.`). This version
+   made no rule for the reader.
+4. THE UNITS: only where both nouns are units or times and WordNet's
+   definitions lead from one to the other. A denial is only by the
+   unit's own definition. `A year has 52 weeks.` has no path, and a
+   count of things that are no units (players, cards, events) has no
+   check but a definition that says it (1.239.0).
+5. WHERE A THING LIVES: 25 of the 716 sentences say `lives in`, and
+   some definitions name the place (`tuatara`, `caracal`,
+   `kookaburra`). Not done.
+6. `about` BEFORE A NUMBER is read as a preposition (1.244.0's item
+   3), as it was.
+7. THE SECOND OPINION's verdict moves with the list: it called the
+   ninth set's false sentence false in the answer's round and `unsure`
+   in the list of all the set's sentences. In the loop it dropped the
+   one false sentence and no true one (1.244.0: one true, one false).
+8. `P or Q` of three parts, and `or` with `is`, are not read as parts
+   (1.243.0's item 6), as they were.
+9. Eight sentences false in a detail in 1 369 that models wrote in
+   earnest (nine sets), by a reader that is a language model: still no
+   rate. A reader that is no language model is wanted.
+10. THE EXACT WORDS ARE AS LOOSE AS THE DEFINITION CHECK: a word is
+    said where the old close match finds it in the subject's
+    definition or in the definition of the kind above (`A calculator
+    is a small electronic device.` stays `checked` by a machine's
+    `electrical`).
+11. Sample 6's nouns (9 of 24 wrong or none) are as at 1.237.0.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

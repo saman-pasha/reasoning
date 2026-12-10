@@ -26,6 +26,38 @@
 %% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list), and
 %% "Next" again (1.238.0: the 1.237.0 not-done list).
 %%
+%% SINCE 1.245.0: UNITS BY THEIR DEFINITIONS, A CHECK'S EXACT WORDS, AND
+%% A CLAUSE OF TWO OBJECTS (the 1.244.0 not-done list, items 4 and 6).
+%%   * a sentence that says HOW MANY OF ONE UNIT MAKE ANOTHER (`A gallon
+%%     contains eight pints.', `A thousand years make a millennium.') is
+%%     checked by WordNet's definitions of the two units
+%%     (aq_unit_verdict/3, aq_unit_claim/4, aq_unit_value/5): a gallon
+%%     is `equal to 4 quarts' and a quart `equal to 2 pints'. The check
+%%     multiplies along a path of three definitions at most, or divides
+%%     two values in one unit (a mile is 1760 yards, a furlong 220). The
+%%     sentence is item(S, [model, wordnet], units(Path)). Another
+%%     number is DENIED, disagrees([units]), only where the unit's OWN
+%%     definition says the number (`A gallon has five quarts.'), never
+%%     by a path, and never where no definition leads from one unit to
+%%     the other;
+%%   * a check is EXACT about the words that it did not prove
+%%     (aq_exact/4, aq_unsaid_words/3). WordNet's kinds prove `X is a
+%%     Y' and its parts `X has Ys', and neither reads an adjective:
+%%     through 1.244.0 `An echidna is a huge smooth mammal.' and `A
+%%     hornbill has a tiny straight bill.' were `checked by WordNet'. A
+%%     sentence with such a word is held for what was proved,
+%%     kind(Tools) or core(Text) (`A hornbill has a bill.'), unless one
+%%     sense of the subject has the word in its definition (`A geyser
+%%     is a hot spring.') or the kind is an entry with the word
+%%     (aq_kind_mods/2: `a musical instrument');
+%%   * a clause of TWO OBJECTS that `and' joins is held by the objects
+%%     that hold (aq_and_verdict/4, aq_and_part/9): each object is asked
+%%     alone, and with its modifiers off. Every object held whole:
+%%     the sentence is held. One or more: core(Text) of the first that
+%%     holds (`A spider has eight legs and six wings.': `A spider has
+%%     eight legs.'). A tool that denies one object denies the
+%%     sentence.
+%%
 %% SINCE 1.244.0: A NUMBER OF ONE WORD, AND MORE PLAIN READINGS (the
 %% 1.243.0 not-done list, item 1).
 %%   * a number that the reader reads in no words is ONE WORD with
@@ -513,6 +545,7 @@
 :- dynamic '$aq_join'/3.        % Text, Next text, the two joined as one sentence
 :- dynamic '$aq_part'/3.        % Text, Next text, Sentence: the two parts of one sentence of two verbs
 :- dynamic '$aq_headed'/1.      % Text: a kept sentence read by its head alone
+:- dynamic '$aq_unit'/2.        % Noun, Facts: what a unit's definitions say (since 1.245.0)
 :- dynamic '$aq_stray'/1.       % Text: a kept sentence of the question's round about another subject
 :- dynamic '$aq_frames'/2.      % Verb, the sentence frames of WordNet's senses of it
 :- dynamic '$aq_row'/3.         % Language, Noun, Plural (or Adjective, adjective): a row the question gave the reader
@@ -1938,6 +1971,7 @@ aq_kind_rank(supported, 1) :- !.
 aq_kind_rank(object(_), 1) :- !.
 aq_kind_rank(example(_), 1) :- !.
 aq_kind_rank(chain(_), 1) :- !.
+aq_kind_rank(units(_), 1) :- !.
 aq_kind_rank(kind, 2) :- !.
 aq_kind_rank(twice, 3) :- !.
 aq_kind_rank(agreed, 3) :- !.
@@ -2630,6 +2664,7 @@ aq_kept_item(core(CT), T, item(T, [model, wordnet], core(CT))) :- !.
 aq_kept_item(object(O), T, item(T, [model, wordnet], object(O))) :- !.
 aq_kept_item(example(V), T, item(T, [model, wordnet], example(V))) :- !.
 aq_kept_item(chain(P), T, item(T, [model, wordnet], chain(P))) :- !.
+aq_kept_item(units(P), T, item(T, [model, wordnet], units(P))) :- !.
 aq_kept_item(_, T, item(T, [model], model)).
 
 aq_mined(L, T, M) :-
@@ -2669,9 +2704,234 @@ aq_store(_).
 aq_check(F, C, T0, V) :-
     aq_number_words(T0, T),
     (   aq_unnumber(C, C1), C1 \== C
-    ->  aq_check_numbered(F, C, T, C1, V)
-    ;   aq_check_whole(F, C, T, V)
+    ->  aq_check_numbered(F, C, T, C1, V0)
+    ;   aq_check_whole(F, C, T, V0)
+    ),
+    aq_unit_verdict(C, V0, V1),
+    aq_and_verdict(F, C, V1, V).
+
+%% TWO OBJECTS THAT `and' JOINS ARE CHECKED APART (since 1.245.0). `A
+%% cormorant has dark feathers and a hooked bill.' says `A cormorant
+%% has dark feathers.' and `A cormorant has a hooked bill.'. Where no
+%% check holds the sentence whole (a core by its words is no such
+%% check: `A spider has legs and wings.' was the core of `A spider has
+%% eight legs and six wings.'), each object's sentence goes to the
+%% checks alone: every one held whole holds the sentence (supported, or
+%% agrees(Tools) where the tools proved every one); a check that denies
+%% one denies the sentence; one or more held whole, as it stands or
+%% without its object's modifiers, holds a core: that part's own text
+%% (`A cormorant has dark feathers.', `The curlew has a bill.'), and
+%% the answer says that the rest is the model's.
+aq_and_verdict(F, C, V0, V) :-
+    (   \+ aq_holds_whole(V0), V0 \= disagrees(_), V0 \= reversed(_, _),
+        C =.. [clause, Vb, Te, P, S, and(Os)|Rest], Os = [_, _|_],
+        expand_get(lang, L),
+        findall(R, ( member(O, Os), O = np(_, _, _, _), aq_and_part(F, L, Vb, Te, P, S, O, Rest, R) ), Rs),
+        length(Os, N), length(Rs, N)
+    ->  (   member(denied(Ts), Rs) -> V = disagrees(Ts)
+        ;   forall(member(R, Rs), R = whole(_, agrees(_)))
+        ->  findall(T, ( member(whole(_, agrees(Ts)), Rs), member(T, Ts) ), Ts0), sort(Ts0, Ts1), V = agrees(Ts1)
+        ;   forall(member(R, Rs), R = whole(_, _)) -> V = supported
+        ;   member(R, Rs), ( R = whole(CT, _) ; R = plain(CT) ) -> V = core(CT)
+        ;   V = V0
+        )
+    ;   V = V0
     ).
+
+%% One object's sentence: whole(Text, Verdict) where a check holds it
+%% whole, plain(Text) where a check holds it whole without the
+%% object's modifiers (`The curlew has a bill.' of `a long curved
+%% bill'), denied(Tools), or none. A core by words alone holds nothing
+%% here.
+aq_and_part(F, L, Vb, Te, P, S, O, Rest, R) :-
+    Ci =.. [clause, Vb, Te, P, S, O|Rest],
+    (   catch(typology_write(L, Ci, Ti), _, fail), atom(Ti), aq_check(F, Ci, Ti, Vi)
+    ->  (   Vi = disagrees(Ts) -> R = denied(Ts)
+        ;   aq_holds_whole(Vi) -> R = whole(Ti, Vi)
+        ;   O = np(Y, Num, Det, [_|_]), \+ aq_number_atom(Det),
+            Cp = clause(Vb, Te, P, S, np(Y, Num, Det, [])),
+            catch(typology_write(L, Cp, Tp), _, fail), atom(Tp),
+            aq_check_whole(F, Cp, Tp, Vp), aq_holds_whole(Vp)
+        ->  R = plain(Tp)
+        ;   R = none
+        )
+    ;   R = none
+    ).
+
+%% ---- units -----------------------------------------------------------------
+
+%% A NUMBER OF UNITS IS COMPUTED FROM THE DEFINITIONS (since 1.245.0).
+%% WordNet says how many of one unit are another in its definitions
+%% (`equal to 4 quarts', `a period of 10 years', `1/24th of a day', `one
+%% twelfth of a foot', `two pints equal one quart'). A claim `one X has
+%% K Ys' of two units (aq_unit_claim/4) is held where K is a number
+%% that the definitions give: the definition's own, or a product or a
+%% quotient along a chain of three steps or fewer (a gallon is 4 quarts
+%% of 2 pints: 8 pints; a century is 100 years and a decade 10: 10
+%% decades). The kind is units(Path), `as WordNet's definitions of the
+%% units say'; a claim that another check holds whole keeps its kind.
+%% A claim is DENIED, disagrees([units]), only where a definition says
+%% the number of Ys in an X DIRECTLY and the claim's number is none of
+%% those: `A week has five days.' A number that only a chain gives
+%% denies nothing (a noun's senses mix in a chain: the Swedish mile of
+%% 10 km would deny `A mile has 1,609 meters.').
+aq_unit_verdict(C, V0, V) :-
+    (   aq_unit_claim(C, X, Y, K),
+        findall(V1-P, aq_unit_value(X, Y, 3, V1, P), VPs0), sort(VPs0, VPs), VPs \== []
+    ->  (   memberchk(K-Path, VPs)
+        ->  ( aq_holds_whole(V0) -> V = V0 ; V = units(Path) )
+        ;   member(_-[_], VPs), V0 \= disagrees(_)
+        ->  V = disagrees([units])
+        ;   V = V0
+        )
+    ;   V = V0
+    ).
+
+%% `An X has K Ys', `An X is K Ys', `K Ys make an X': X and Y units
+%% (nouns with a sense of WordNet's files of quantities, 23, or times,
+%% 28), K a whole number of 2 or more, and no other word.
+aq_unit_claim(C, X, Y, K) :-
+    (   C = clause(V, present, pos, np(X, sg, _, []), O), memberchk(V, [have, contain, include, comprise, hold, equal, last, span])
+    ;   C = clause(V, present, pos, np(X, sg, _, []), O, []), memberchk(V, [have, contain, include, comprise, hold, equal, last, span])
+    ;   C = copula(present, pos, np(X, sg, _, []), O)
+    ;   C = clause(V, present, pos, O, np(X, sg, D, [])), memberchk(V, [make, equal, form]), memberchk(D, [indef, one])
+    ),
+    O = np(Y, pl, Det, Mods), atom(X), atom(Y), X \== Y,
+    (   memberchk(Det-K, [a_thousand-1000, a_hundred-100]) -> true
+    ;   aq_np_number(O, Toks), aq_words_number(Toks, K)
+    ),
+    K >= 2,
+    ( is_list(Mods) -> forall(member(M, Mods), aq_number_atom(M)) ; true ),
+    ( aq_number_atom(Det) -> true ; memberchk(Det, [indef, def, mass, a_thousand, a_hundred]) ),
+    aq_unit_noun(X), aq_unit_noun(Y), !.
+
+aq_unit_noun(N) :-
+    aq_senses(N, Ss), member(sense(_, _, _, F, _, _), Ss), memberchk(F, [23, 28]), !.
+
+%% The number of a number's words: [three, hundred, sixty, five] is
+%% 365, [one, thousand, four, hundred, forty] 1440.
+aq_words_number(Toks, K) :- Toks = [_|_], aq_words_number(Toks, 0, 0, K).
+
+aq_words_number([], Tot, Cur, K) :- K is Tot + Cur.
+aq_words_number([a|Ts], Tot, 0, K) :- !, aq_words_number(Ts, Tot, 1, K).
+aq_words_number([hundred|Ts], Tot, Cur, K) :- !, C1 is max(Cur, 1) * 100, aq_words_number(Ts, Tot, C1, K).
+aq_words_number([thousand|Ts], Tot, Cur, K) :- !, T1 is Tot + max(Cur, 1) * 1000, aq_words_number(Ts, T1, 0, K).
+aq_words_number([T|Ts], Tot, Cur, K) :-
+    catch(expand:ex_nb_unit(T, V), _, fail), C1 is Cur + V, aq_words_number(Ts, Tot, C1, K).
+
+%% One X is V Ys, by Depth steps or fewer; Path says how ([4-quart,
+%% 2-pint], [100-year, per(10-year)]). A step is 2 or more, so a chain
+%% goes from a larger unit to a smaller one and ends.
+aq_unit_value(X, Y, _, V, [V-Y]) :- aq_unit_direct(X, Y, V).
+aq_unit_value(X, Y, Depth, V, [V1-Z|P]) :-
+    Depth > 1, D1 is Depth - 1,
+    aq_unit_step(X, Z, V1), Z \== Y,
+    aq_unit_value(Z, Y, D1, V2, P), V is V1 * V2.
+aq_unit_value(X, Y, Depth, V, P) :-
+    Depth > 1, D1 is Depth - 1,
+    aq_unit_said(Y, inv(V2, Z)), Z \== X,
+    aq_unit_value(X, Z, D1, V1, P1), V is V1 * V2, append(P1, [V2-Y], P).
+aq_unit_value(X, Y, Depth, V, [V1-U, per(V2-U)]) :-
+    Depth > 1,
+    aq_unit_step(X, U, V1), U \== Y, aq_unit_step(Y, U, V2),
+    V1 > V2, V1 mod V2 =:= 0, V is V1 // V2.
+
+%% One X is V Ys by a definition: X's own (`equal to V Ys'), or Y's
+%% (`one Vth of an X', `V Ys equal one X').
+aq_unit_direct(X, Y, V) :- aq_unit_said(X, fwd(V, Y)).
+aq_unit_direct(X, Y, V) :- aq_unit_said(Y, inv(V, X)).
+
+%% The smaller units that X's own definitions name.
+aq_unit_step(X, Z, V) :- aq_unit_said(X, fwd(V, Z)).
+
+%% What a unit's definitions say, each once a process (the notes are
+%% '$aq_unit'(Noun, Facts)).
+aq_unit_said(N, Q) :-
+    (   '$aq_unit'(N, Qs) -> true
+    ;   findall(Q0, aq_unit_gloss_fact(N, Q0), Qs0), sort(Qs0, Qs), assertz('$aq_unit'(N, Qs))
+    ),
+    member(Q, Qs).
+
+aq_unit_gloss_fact(N, Q) :-
+    aq_senses(N, Ss), member(sense(_, _, _, F, G0, _), Ss), memberchk(F, [23, 28]),
+    ( sub_atom(G0, B, _, _, '"') -> sub_atom(G0, 0, B, _, G1) ; G1 = G0 ),
+    aq_unit_tokens(G1, Toks),
+    (   aq_unit_anchor(Toks, Rest), aq_unit_list(Rest, Q1)
+    ;   append(_, [num(V), w(W), w(equal), num(1), w(U0)|_], Toks), aq_unit_word_noun(W, N),
+        aq_unit_word_noun(U0, U), Q1 = inv(V, U)
+    ),
+    Q1 =.. [Kind, V1, U1], integer(V1), V1 >= 2, U1 \== N, aq_unit_noun(U1),
+    Q =.. [Kind, V1, U1].
+
+%% Where a definition's quantities begin: at its first word, or after
+%% `equal to', `equivalent to', `period of', `span of', `containing'.
+aq_unit_anchor(Toks, Toks).
+aq_unit_anchor(Toks, Rest) :- append(_, [w(A), w(to)|Rest], Toks), memberchk(A, [equal, equivalent]).
+aq_unit_anchor(Toks, Rest) :- append(_, [w(A), w(of)|Rest], Toks), memberchk(A, [period, span]).
+aq_unit_anchor(Toks, Rest) :- append(_, [w(containing)|Rest], Toks).
+
+%% A quantity, and each one that `or' joins to it: `12 inches or a
+%% third of a yard', `365 (or 366) days'.
+aq_unit_list(Toks, Q) :-
+    aq_unit_quantity(Toks, Qs, Rest),
+    (   member(Q, Qs)
+    ;   Rest = [w(or)|Rest1], aq_unit_list(Rest1, Q)
+    ).
+
+aq_unit_quantity([num(V1), w(or), num(V2), w(W)|R], [fwd(V1, U), fwd(V2, U)], R) :- aq_unit_word_noun(W, U), !.
+aq_unit_quantity([num(V), w(consecutive), w(W)|R], [fwd(V, U)], R) :- aq_unit_word_noun(W, U), !.
+aq_unit_quantity([num(V), w(W)|R], [fwd(V, U)], R) :- aq_unit_word_noun(W, U), !.
+aq_unit_quantity([A, frac(V), w(of), w(Art), w(W)|R], [inv(V, U)], R) :-
+    memberchk(A, [num(1), w(a), w(an)]), memberchk(Art, [a, an, the]), aq_unit_word_noun(W, U), !.
+aq_unit_quantity([frac(V), w(of), w(Art), w(W)|R], [inv(V, U)], R) :-
+    memberchk(Art, [a, an, the]), aq_unit_word_noun(W, U), !.
+
+%% A definition's word as a unit's noun (`feet' is the foot).
+%% The singular first: WordNet has `days' and `years' as entries of
+%% their own (a time of life).
+aq_unit_word_noun(W, N) :-
+    atom_codes(W, [C|_]), \+ aq_digit(C),
+    (   aq_plain_noun(W, N0, _), N0 \== W, aq_unit_noun(N0) -> N = N0
+    ;   aq_base(W, N0), N0 \== W, aq_unit_noun(N0) -> N = N0
+    ;   aq_unit_noun(W) -> N = W
+    ), !.
+
+%% A definition's words: w(Word), num(V) for a whole number in digits
+%% (a comma before each three) or in words, frac(V) for `twelfth',
+%% `1/60th', `60th'. A number with a point is a word (no number of
+%% whole units), and so is a number after `approximately' or `about'.
+aq_unit_tokens(G, Toks) :-
+    downcase_atom(G, G1), atom_codes(G1, Cs0),
+    findall(C1, ( member(C0, Cs0), ( memberchk(C0, [0'(, 0'), 0';]) -> C1 = 0'  ; C1 = C0 ) ), Cs),
+    atom_codes(G2, Cs), atomic_list_concat(Ws0, ' ', G2), exclude(==(''), Ws0, Ws),
+    maplist(aq_unit_token, Ws, Ts0), aq_unit_runs(Ts0, Toks).
+
+aq_unit_token(W0, T) :-
+    ( atom_concat(W, ',', W0) -> true ; W = W0 ),
+    (   atom_codes(W, Cs), aq_digits(Cs, D, R0), D = [_|_], aq_digit_groups(R0, G, []), append(D, G, Ds)
+    ->  number_codes(V, Ds), T = num(V)
+    ;   aq_unit_frac(W, V) -> T = frac(V)
+    ;   memberchk(W, [hundred, thousand]) -> T = w(W)
+    ;   catch(expand:ex_nb_word(W, V), _, fail) -> T = num(V)
+    ;   T = w(W)
+    ).
+
+aq_unit_frac(W, V) :-
+    memberchk(W-V, [half-2, third-3, quarter-4, fourth-4, fifth-5, sixth-6, seventh-7, eighth-8, ninth-9,
+                    tenth-10, twelfth-12, sixteenth-16, twentieth-20, sixtieth-60, hundredth-100,
+                    thousandth-1000]), !.
+aq_unit_frac(W, V) :-
+    atom_codes(W, Cs0), ( append("1/", Cs, Cs0) -> true ; Cs = Cs0 ),
+    aq_digits(Cs, D, R), D = [_|_], ( R = "th" ; R = [], Cs \== Cs0 ), !,
+    number_codes(V, D).
+
+%% `one thousand' is num(1000), `three hundred sixty-five' num(365); a
+%% number after `approximately' or `about' is no number here.
+aq_unit_runs([], []).
+aq_unit_runs([w(A), num(_)|Ts], [w(A)|Rs]) :- memberchk(A, [approximately, about, nearly, almost, roughly]), !, aq_unit_runs(Ts, Rs).
+aq_unit_runs([num(A), w(hundred), num(B)|Ts], Rs) :- B < 100, !, V is A * 100 + B, aq_unit_runs([num(V)|Ts], Rs).
+aq_unit_runs([num(A), w(M)|Ts], Rs) :- memberchk(M-F, [hundred-100, thousand-1000]), !, V is A * F, aq_unit_runs([num(V)|Ts], Rs).
+aq_unit_runs([T|Ts], [T|Rs]) :- aq_unit_runs(Ts, Rs).
 
 %% Since 1.240.0 a number is held too where the KNOWLEDGE BASE proves
 %% the claim (it holds a fact as it was told, with its number: `A robot
@@ -2707,7 +2967,7 @@ aq_number_held(C) :-
     ;   aq_verify(C, agrees(Ts)), memberchk(kb, Ts)
     ).
 
-aq_holds_whole(V) :- memberchk(V, [agrees(_), kind(_), supported, chain(_), object(_), example(_)]).
+aq_holds_whole(V) :- memberchk(V, [agrees(_), kind(_), supported, chain(_), object(_), example(_), units(_)]).
 
 %% The claim without its number is a core, and is held as a core is
 %% (aq_core/2: one word of the subject's definition will do).
@@ -2780,7 +3040,7 @@ aq_check_whole(F, C, T, V) :-
     ;   aq_verify(C, V0)
     ),
     (   V0 \== not_known
-    ->  V = V0
+    ->  aq_exact(C, T, V0, V)
     ;   aq_isa_core(C, X, Y), aq_reversed(X, Y)
     ->  V = reversed(X, Y)
     ;   (   aq_head_claim(C, H), aq_verify(H, HV), HV \== not_known
@@ -2799,6 +3059,87 @@ aq_check_whole(F, C, T, V) :-
         ;   V = not_known
         )
     ).
+
+%% WHAT WORDNET'S TOOL PROVED IS SAID EXACTLY (since 1.245.0). The tool
+%% proves `X is a Y' by WordNet's kinds and `X has Ys' by its parts, and
+%% it reads no adjective: through 1.244.0 `An echidna is a huge smooth
+%% mammal.' and `A hornbill has a tiny straight bill.' were `checked by
+%% WordNet'. A claim that the tool proves, with a word more than the
+%% subject, the verb and the noun that the proof is about (an
+%% adjective, a noun before the noun, an adjunct's word), is `checked'
+%% only where the subject's definition has each such word (`A geyser is
+%% a hot spring.': a spring that discharges hot water). Any other is
+%% held for what was proved: kind(Tools) for `X is a Y' (`WordNet checks
+%% only its kind'), core(Text) for a clause (`A hornbill has a bill.',
+%% not the rest). A claim that the knowledge base proves stands: it
+%% holds a fact as it was told.
+aq_exact(C, T, agrees(Ts), V) :-
+    memberchk(wordnet, Ts), \+ memberchk(kb, Ts),
+    aq_unsaid_words(C, T, Un), Un \== [], !,
+    (   C = copula(_, _, _, _) -> V = kind(Ts)
+    ;   C =.. [clause, Vb, Te, P, S, np(Y, Num, Det, _)|_],
+        aq_exact_det(Num, Det, Un, Det1),
+        expand_get(lang, L), catch(typology_write(L, clause(Vb, Te, P, S, np(Y, Num, Det1, [])), CT), _, fail), atom(CT)
+    ->  V = core(CT)
+    ;   V = kind(Ts)
+    ).
+aq_exact(_, _, V, V).
+
+%% A determiner that is itself a word the proof is not about (`many
+%% keys') is not in the clause that is held: `A keyboard has keys.'. A
+%% number stays (it has its own check).
+aq_exact_det(Num, Det, Un, Det1) :-
+    (   Num == pl, atom(Det), \+ memberchk(Det, [indef, def, mass]),
+        atomic_list_concat(DWs, '_', Det), member(DW, DWs), memberchk(DW, Un)
+    ->  Det1 = indef
+    ;   Det1 = Det
+    ).
+
+%% The words of a claim's text that the proof is not about and no one
+%% sense of the subject has in its definition (with its parts). The subject's own modifiers are no such words (what holds of
+%% a recorder holds of a standard recorder), and a number is not (a
+%% number has its own check).
+aq_unsaid_words(C, T, Un) :-
+    aq_subject(C, np(N, _, _, SM)), atom(N),
+    ( is_list(SM) -> findall(A, ( member(M, SM), ( atom(M) -> A = M ; M = n(A) ) ), SWs) ; SWs = [] ),
+    aq_proved_words(C, PWs),
+    aq_words(T, Ws0), sort(Ws0, Ws1), exclude(aq_light, Ws1, Ws2),
+    findall(W, ( member(W, Ws2), \+ aq_said_as(W, N), \+ aq_number_token(W),
+                 \+ ( member(X, PWs), aq_said_as(W, X) ), \+ ( member(X, SWs), aq_said_as(W, X) ) ),
+            Extra0),
+    aq_kind_mods(C, KMs),
+    findall(W, ( member(W, Extra0), \+ ( member(X, KMs), aq_same(W, X) ) ), Extra),
+    (   Extra == [] -> Un = []
+    ;   ( catch(aq_part_words(C, N, PW), _, fail) -> true ; PW = [] ),
+        aq_senses(N, Ss), member(Sense, Ss),
+        aq_sense_words(Sense, G0), append(G0, PW, GWs),
+        forall(member(W, Extra), aq_close_match(W, GWs))
+    ->  Un = []
+    ;   Un = Extra
+    ).
+
+%% The modifiers of `X is a M Y' that WordNet's kinds prove with the
+%% noun: an entry `M Y' or `MY' that X is a kind of (`a stringed
+%% musical instrument': a lute is a stringed instrument and a musical
+%% instrument; `the thigh bone': a femur is a thighbone).
+aq_kind_mods(copula(Te, P, S, np(Y, _, _, Mods)), KMs) :-
+    is_list(Mods), atom(Y), !,
+    findall(M, ( member(M0, Mods), ( atom(M0) -> M = M0 ; M0 = n(M), atom(M) ),
+                 ( atomic_list_concat([M, Y], '_', Name) ; atom_concat(M, Y, Name) ),
+                 aq_verify(copula(Te, P, S, np(Name, sg, indef, [])), agrees(_)) ),
+            KMs0),
+    sort(KMs0, KMs).
+aq_kind_mods(_, []).
+
+%% A word of the text is a word of the claim: itself, of its base, or its
+%% irregular form (`hooves', hoof: noun.exc).
+aq_said_as(W, X) :- ( aq_same(W, X) -> true ; aq_exc_base(W, X) ).
+
+aq_proved_words(copula(_, _, _, np(Y, _, _, _)), [Y]) :- !.
+aq_proved_words(copula(_, _, _, of(np(Y, _, _, _), np(K, _, _, _))), [Y, K]) :- memberchk(K, [kind, type, sort]), !.
+aq_proved_words(C, [V, Y]) :- C =.. [clause, V, _, _, _, np(Y, _, _, _)|_], !.
+aq_proved_words(C, [V]) :- C =.. [clause, V|_], !.
+aq_proved_words(_, []).
 
 %% THE CORE of a clause (since 1.232.0): a clause with adjuncts (an
 %% adposition phrase, a purpose) whose whole is not held is held in part
@@ -4465,6 +4806,9 @@ aq_source_text([model|_], example(V), T) :- !,
 aq_source_text([model|_], chain(P), T) :- !,
     atomic_list_concat(P, ', ', PT),
     format(atom(T), 'the model, as WordNet''s parts say, through ~w', [PT]).
+aq_source_text([model|_], units(P), T) :- !,
+    aq_units_text(P, PT),
+    format(atom(T), 'the model, as WordNet''s definitions of the units say: ~w', [PT]).
 aq_source_text(S, head(K, H), T) :- !,
     aq_source_text(S, K, T0),
     format(atom(T), '~w, for its part `~w'' only; no tool checks the rest', [T0, H]).
@@ -4498,6 +4842,19 @@ aq_source_text([model], unread(agreed), 'the model, and another model asked; the
 aq_source_text([model], unread(asked), 'the model, not read') :- !.
 aq_source_text(Ts, _, T) :- aq_tools_text(Ts, T).
 
+%% A path of units said: `4 quarts of 2 pints', `100 years, 10 years
+%% each', `7 days'.
+aq_units_text([V-U], T) :- !, aq_unit_plural(U, Us), format(atom(T), '~w ~w', [V, Us]).
+aq_units_text([V1-U, per(V2-U)], T) :- !,
+    aq_unit_plural(U, Us), format(atom(T), '~w ~w, ~w ~w each', [V1, Us, V2, Us]).
+aq_units_text([V-U|P], T) :-
+    aq_unit_plural(U, Us), aq_units_text(P, T1), format(atom(T), '~w ~w of ~w', [V, Us, T1]).
+
+aq_unit_plural(U, Us) :-
+    (   expand_get(lang, L), catch(typology:ty_noun(L, U, _, _, U, Us0), _, fail), Us0 \== U -> Us = Us0
+    ;   atom_concat(U, s, Us)
+    ).
+
 aq_tools_text(Ts, T) :-
     findall(N, ( member(X, Ts), aq_tool_name(X, N) ), Ns),
     atomic_list_concat(Ns, ' and ', T).
@@ -4506,6 +4863,7 @@ aq_tool_name(wordnet, 'WordNet') :- !.
 aq_tool_name(kb, 'the knowledge base') :- !.
 aq_tool_name(number, 'the number tool') :- !.
 aq_tool_name(clock, 'the clock') :- !.
+aq_tool_name(units, 'WordNet''s definition of the unit') :- !.
 aq_tool_name(X, X).
 
 aq_why(disagrees(Ts), T) :- !, aq_tools_text(Ts, TT), format(atom(T), '~w says otherwise', [TT]).

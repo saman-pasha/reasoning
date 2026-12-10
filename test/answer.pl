@@ -27,7 +27,7 @@ main :-
                       second_hand, more_support, noun_before, plain_reading, third_sample,
                       second_opinion, fourth_sample, second_wider, named_sense,
                       own_words, plain_question, numbers, two_verbs, not_read_second, new_words,
-                      named_before, heads, stray, or_parts, more_rows, more_numbers]),
+                      named_before, heads, stray, or_parts, more_rows, more_numbers, units_exact]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
@@ -1027,10 +1027,10 @@ numbers :-
                                 'A year has 364 days.', 'A cube has six faces.', 'A bird has two wings.',
                                 'A shark has zero bones.']),
                      verdict(S, V) ), Vs4),
-        check('a number is held where a definition says it (a pack of 52 playing cards, eight legs, 365 days, six equal squares as faces); any other by its core; zero by nothing', Vs4,
+        check('a number is held where a definition says it (a pack of 52 playing cards, eight legs, 365 days, six equal squares as faces); any other by its core, or denied where the unit''s definition says another number (since 1.245.0: 364 days); zero by nothing', Vs4,
               [agrees([wordnet]), core('A deck has cards.'), supported,
                core('A spider has legs.'), core('A spider has fangs.'), supported,
-               core('A year has days.'), supported, core('A bird has wings.'),
+               disagrees([units]), supported, core('A bird has wings.'),
                not_known]),
         aw_fresh, answer_set(depth, 1), answer_set(join, off),
         aw_stub('How many keys does a piano have?', 'A piano has 88 keys. A piano has 52 white keys and 36 black keys.'),
@@ -1568,5 +1568,51 @@ more_numbers :-
         check('numbers in a list with no comma: read as with its comma, said in the model''s words', TKs3-C3,
               [Hk-model]-clause(carry, present, pos, np(line, pl, def, []),
                                 and([np(five, sg, mass, []), np(seven, sg, mass, []), np(syllable, pl, five, [])])))
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% SINCE 1.245.0: a number of units in a unit by WordNet's definitions of
+%% the units; a check that is exact about the words it did not prove; a
+%% clause of two objects held by the objects that hold.
+units_exact :-
+    section('units by their definitions, a check''s exact words, two objects'),
+    (   wordnet_here
+    ->  findall(X-Y-Vs, ( member(X-Y, [gallon-pint, day-minute, mile-furlong, century-decade, fortnight-week, year-day, year-week]),
+                          findall(V, answer:aq_unit_value(X, Y, 3, V, _), Vs0), sort(Vs0, Vs) ), UVs),
+        check('a gallon is 4 quarts and a quart 2 pints; a day is 24 hours of 60 minutes; a year is 365 (or 366) days; no definition leads from a year to a week',
+              UVs, [gallon-pint-[8], day-minute-[1440], mile-furlong-[8], century-decade-[10], fortnight-week-[2],
+                    year-day-[365, 366], year-week-[]]),
+        maplist(verdict, ['A gallon contains eight pints.', 'A thousand years make a millennium.', 'A day has 24 hours.',
+                          'A gallon has five quarts.', 'A week has five days.', 'A gallon has ten pints.',
+                          'A mile has 1,609 meters.', 'A week has five working days.'], Vs1),
+        check('held by the units'' definitions (a chain too, and `K Ys make an X''); another number is denied only where the unit''s own definition says the number (4 quarts, 7 days), never by a chain (ten pints) and never where no definition leads (meters), nor for a noun with a word more (working days)',
+              Vs1, [units([4-quart, 2-pint]), units([1000-year]), units([24-hour]),
+                    disagrees([units]), disagrees([units]), core('A gallon has pints.'),
+                    core('A mile has meters.'), core('A week has working days.')]),
+        maplist(verdict, ['An echidna is a mammal.', 'An echidna is a huge smooth mammal.', 'A hornbill has a tiny straight bill.',
+                          'A cormorant has pink feathers.', 'A geyser is a hot spring.', 'A lute is a stringed musical instrument.',
+                          'A whale is a kind of mammal.', 'A pony has hooves.', 'A keyboard has many keys.'], Vs2),
+        check('a word that WordNet''s proof is not about and the subject''s definition does not say: only the kind, or the clause without it; a word the definition says (hot), a kind''s own modifier (a stringed instrument, a musical instrument), `a kind of'' and an irregular plural stand; a determiner that is such a word (many) is not in the clause that is held',
+              Vs2, [agrees([wordnet]), kind([wordnet]), core('A hornbill has a bill.'),
+                    core('A cormorant has feathers.'), agrees([wordnet]), agrees([wordnet]),
+                    agrees([wordnet]), agrees([wordnet]), core('A keyboard has keys.')]),
+        maplist(verdict, ['A spider has eight legs and two fangs.', 'A spider has eight legs and six wings.',
+                          'A cormorant has dark feathers and a long neck.'], Vs3),
+        check('two objects: held whole where each object is; by the object that holds where one is not (six wings)',
+              Vs3, [supported, core('A spider has eight legs.'), supported]),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        aw_stub('How many pints', 'A gallon contains eight pints. A gallon has five quarts. A gallon is a huge smooth unit. A hornbill has a tiny straight bill.'),
+        answer_question(english, 'How many pints are in a gallon?', _, R4),
+        R4 = answer(_, I4, D4, _),
+        findall(T-K, member(item(T, [model|_], K), I4), TKs4),
+        check('in the loop: the units'' path, the kind only, the clause without its adjectives; five quarts dropped', TKs4-D4,
+              ['A gallon contains eight pints.'-units([4-quart, 2-pint]), 'A gallon is a huge smooth unit.'-kind,
+               'A hornbill has a tiny straight bill.'-core('A hornbill has a bill.')]
+              -[dropped('A gallon has five quarts.', disagrees([units]))]),
+        answer_say(R4, S4), atomic_list_concat(L4, '\n', S4),
+        findall(Ln, ( member(Ln, L4), ( sub_atom(Ln, _, _, _, 'eight pints. (') ; sub_atom(Ln, _, _, _, 'five quarts. (') ) ), Ls4),
+        check('said: the path through the units, and why a sentence was dropped', Ls4,
+              ['  - A gallon contains eight pints. (the model, as WordNet''s definitions of the units say: 4 quarts of 2 pints)',
+               '  - A gallon has five quarts. (WordNet''s definition of the unit says otherwise)'])
     ;   skip('WordNet''s files are not there')
     ).

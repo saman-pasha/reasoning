@@ -46,6 +46,9 @@
 %% has its claim's own kind, and a sentence of two parts that `or' joins
 %% (answer:aq_read_either/3) is kind `either' where a check holds one
 %% part whole, dropped where a check denies every part, model else.
+%% Since 1.245.0 kind `units' is a number of units that WordNet's
+%% definitions of the units give (answer.pl's units(Path)), a check that
+%% holds whole; and the second opinion's list names each sentence once.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
@@ -86,7 +89,7 @@ sp_kind(S, K) :-
     ->  findall(Kp, ( member(Tp-Cp, TCs),
                       ( catch(answer:aq_check(store_fact, Cp, Tp, Vp), _, fail) -> sp_name(Vp, Kp) ; Kp = model ) ),
                 Ks),
-        (   member(Kh, Ks), memberchk(Kh, [checked, supported, object, example, chain, kind]) -> K = either
+        (   member(Kh, Ks), memberchk(Kh, [checked, supported, object, example, chain, units, kind]) -> K = either
         ;   forall(member(Kd, Ks), Kd == dropped) -> K = dropped
         ;   K = model
         )
@@ -105,14 +108,15 @@ sp_name(core(_), core) :- !.
 sp_name(object(_), object) :- !.
 sp_name(example(_), example) :- !.
 sp_name(chain(_), chain) :- !.
+sp_name(units(_), units) :- !.
 sp_name(_, model).
 
-sp_held(K) :- memberchk(K, [checked, supported, object, example, chain, kind, either, core, head]).
+sp_held(K) :- memberchk(K, [checked, supported, object, example, chain, units, kind, either, core, head]).
 
 sp_report(Label, SKs) :-
     length(SKs, N),
     format("~w: ~w~n", [Label, N]),
-    forall(member(K, [checked, supported, object, example, chain, kind, either, core, head, model, dropped, unread]),
+    forall(member(K, [checked, supported, object, example, chain, units, kind, either, core, head, model, dropped, unread]),
            ( aggregate_all(count, member(_-K, SKs), C), C > 0 -> format("  ~w ~w~n", [K, C]) ; true )),
     aggregate_all(count, ( member(_-K, SKs), sp_held(K), K \== core, K \== head ), W),
     aggregate_all(count, member(_-core, SKs), Co),
@@ -132,10 +136,11 @@ sp_second(Label, SKs0) :-
     (   Ss == [] -> true
     ;   catch(answer:aq_model_ready, _, fail)
     ->  sp_batches(Ss, Bs),
-        findall(S-V, ( member(B, Bs), answer:aq_judge(B, Vs), member(S-V, Vs) ), SVs),
+        findall(S-V, ( member(B, Bs), once(answer:aq_judge(B, Vs)), member(S-V, Vs) ), SVs0),
+        list_to_set(SVs0, SVs),
         ( answer:aq_judge_who(other) -> Who = 'another model' ; Who = 'the same model' ),
         sp_second_line(Label, Who, 'no check holds whole', [model, core, head], SKs, SVs),
-        sp_second_line(Label, Who, 'a check holds whole', [supported, object, example, chain, kind], SKs, SVs),
+        sp_second_line(Label, Who, 'a check holds whole', [supported, object, example, chain, units, kind], SKs, SVs),
         forall(( member(S-V, SVs), sp_second_odd(Label, V), memberchk(S-K, SKs) ),
                format("  ~w  (~w; ~w)~n", [S, V, K]))
     ;   format("second opinion, ~w: no model~n", [Label])

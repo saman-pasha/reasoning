@@ -64,7 +64,9 @@
 %% that the reader reads in no words is one word with hyphens, the
 %% plain reading takes a plural subject, a subject with `of' and two
 %% objects that `or' joins, and a determiner that counts is no article
-%% (38).
+%% (38). Since 1.245.0: UNITS checked by their definitions, a check that
+%% is EXACT about the words it did not prove, and a clause of TWO
+%% OBJECTS held by the objects that hold (39).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -120,6 +122,7 @@ main :-
     another_subject,
     two_parts_with_or,
     numbers_of_one_word,
+    units_and_exact_words,
     format("~ndone~n", []).
 
 %% A question as if none was asked before: the knowledge base, the
@@ -520,6 +523,43 @@ numbers_of_one_word :-
         must('its claim', C3,
              clause(scoop, present, pos, np(ladle, sg, indef, []), or([np(soup, sg, mass, []), np(stew, sg, mass, [])]),
                     [pp(from, np(pot, sg, indef, []))])),
+        answer_set(depth, 2), answer_set(join, on), answer_set(second, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 39. UNITS, A CHECK'S EXACT WORDS, TWO OBJECTS (since 1.245.0). A
+%% sentence that says how many of one unit make another (`A gallon
+%% contains eight pints.') is checked by WordNet's definitions of the
+%% units: a gallon is `equal to 4 quarts' and a quart `equal to 2
+%% pints'. The source line says the path. Another number is denied only
+%% where the unit's OWN definition says the number (`A gallon has five
+%% quarts.': dropped), never by a chain. Through 1.244.0 `checked by
+%% WordNet' was said of a sentence with words that WordNet did not
+%% check: its kinds prove `X is a Y' and its parts `X has Ys', and
+%% neither reads an adjective. Such a sentence is now held for what was
+%% proved: `WordNet checks only its kind' (`A gallon is a huge smooth
+%% unit.'), or the clause without the word (`A hornbill has a bill.',
+%% not `tiny straight'), unless the subject's definition has the word.
+%% And a clause of two objects is held by the objects that hold (`A
+%% spider has eight legs and six wings.': `A spider has eight legs.').
+units_and_exact_words :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        stub('How many pints',
+             'A gallon contains eight pints. A gallon has five quarts. A gallon is a huge smooth unit. A hornbill has a tiny straight bill. A spider has eight legs and six wings.'),
+        answer_question(english, 'How many pints are in a gallon?', A, R),
+        R = answer(_, I, D, _),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('the units'' path, the kind only, the clause without its adjectives, the object that holds', TKs,
+             ['A gallon contains eight pints.'-units([4-quart, 2-pint]), 'A gallon is a huge smooth unit.'-kind,
+              'A hornbill has a tiny straight bill.'-core('A hornbill has a bill.'),
+              'A spider has eight legs and six wings.'-core('A spider has eight legs.')]),
+        must('five quarts: the gallon''s definition says four', D, [dropped('A gallon has five quarts.', disagrees([units]))]),
+        show('the answer', A),
+        answer_say(R, S), atomic_list_concat(Ls, '\n', S),
+        ( member(L, Ls), sub_atom(L, _, _, _, 'eight pints. (') -> true ; L = none ),
+        must('said with its path', L,
+             '  - A gallon contains eight pints. (the model, as WordNet''s definitions of the units say: 4 quarts of 2 pints)'),
         answer_set(depth, 2), answer_set(join, on), answer_set(second, on)
     ;   show('WordNet', not_there)
     ).
