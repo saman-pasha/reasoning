@@ -19,7 +19,9 @@
 %% REASON_LIVE_MAX_TOKENS=9000 (the limit is a part of the request, and
 %% so of the cache's key; at 4000 that run's replies had no text, and the
 %% second sample's run was at 4000). tools/answer/support4.txt is the run
-%% after the three files, at 9000 too.
+%% after the three files, at 9000 too, and support5.txt the run after the
+%% four, where the nouns' reply was cut off at 9000 after three lines:
+%% count the lines of each kind before a sample is used.
 
 :- use_module(library(reasoning/live)).
 

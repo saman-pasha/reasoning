@@ -21,7 +21,19 @@
 %% "Do the not done list" again (1.230.0), once more (1.231.0), and
 %% "Next" (1.232.0: the 1.231.0 not-done list), and "Next" again (1.233.0:
 %% the 1.232.0 not-done list), and once more (1.234.0: the 1.233.0
-%% not-done list), and again (1.235.0: the 1.234.0 not-done list).
+%% not-done list), and again (1.235.0: the 1.234.0 not-done list), and
+%% "Ok, next" (1.236.0: the wider source the 1.235.0 report asked for).
+%%
+%% SINCE 1.236.0: THE SECOND OPINION (aq_second/3, option second, on): the
+%% sentences of the answer that no tool holds whole go back to the model
+%% once, at the question's end and in a new conversation, and it says
+%% true, false or unsure of each (aq_judge/2, the live round `judge'): a
+%% true one is item(T, [model], twice), a false one dropped(T, denied)
+%% with the items it brought, dropped(T1, under(T)). And the faults the
+%% fourth sample found: `laid by female birds' is no rooster's
+%% (aq_other_kind/3, WordNet's antonyms), `holds things' names no other
+%% thing, and a tool's verb's example may have an irregular plural
+%% (`rake leaves').
 %%
 %% SINCE 1.235.0:
 %%   * A PLAIN SENTENCE THE READER MISSES is read as its clause
@@ -309,6 +321,7 @@ aq_default(memory, on).
 aq_default(pronouns, on).
 aq_default(join, on).
 aq_default(term_sentences, 2).
+aq_default(second, on).
 
 answer_set(O, V) :-
     must_be(atom, O),
@@ -352,11 +365,87 @@ aq_run(L, Text, Placed, Dropped, Calls, Rounds) :-
         aq_relead(L, A, Defs, Q, Items1a, Items2, Items1),
         ( How == asked -> aq_mem_key(A, Q, main, K), aq_remember(K, Items1, Terms) ; true ),
         findall(main-I, member(I, Items1), Placed1),
-        append(Placed1, Placed2, Placed),
-        append(Dropped1, Dropped2, Dropped)
+        append(Placed1, Placed2, Placed0),
+        aq_second(Placed0, Placed, Dropped3),
+        append([Dropped1, Dropped2, Dropped3], Dropped)
     ;   Placed = [], Dropped = [dropped(Text, unread)], Rounds = 0
     ),
     nb_getval('$aq_calls', Calls).
+
+%% THE SECOND OPINION (since 1.236.0; option second, on). Two versions of
+%% rules over WordNet's definitions moved a held-out sample by one
+%% sentence each: the definitions say little of what things do. So the
+%% sentences of the answer that NO TOOL HOLDS WHOLE (the model's alone,
+%% and those held by their core) are sent back to the model once, in one
+%% call at the question's end and in a new conversation, each with a
+%% number, and the model says true, false or unsure of each:
+%%   true    a sentence that was the model's alone is item(T, [model],
+%%           twice), said as `the model, and the model asked again; no
+%%           tool checks it' (a core keeps its kind);
+%%   false   the sentence is dropped(T, denied), and with it the items of
+%%           the nouns it brought, dropped(T1, under(T));
+%%   unsure, or no line for it: as it was.
+%% It is the same model's word twice, not a tool's, and the source says
+%% so. The call counts in the answer's Calls, and not against the option
+%% calls. No model, no reply, or a stub with no reply for the round
+%% `judge': nothing changes.
+aq_second(Placed0, Placed, Dropped) :-
+    (   answer_get(second, on), answer_get(model, M), M \== off,
+        findall(T, ( member(_-item(T, [model|_], K), Placed0), aq_second_kind(K) ), Ts0),
+        sort(Ts0, Ts), Ts \== [],
+        aq_model_ready,
+        aq_judge(Ts, Vs), Vs \== []
+    ->  findall(T, member(T-false, Vs), Fs),
+        aq_second_gone(Placed0, Fs, Fs, Gone),
+        findall(D, ( member(T, Fs), D = dropped(T, denied)
+                   ; member(P-item(T1, _, _), Placed0), memberchk(T1, Gone), \+ memberchk(T1, Fs),
+                     D = dropped(T1, under(P)) ), Dropped),
+        findall(P-I, ( member(P-I0, Placed0), I0 = item(T, _, _), \+ memberchk(T, Gone),
+                       aq_second_item(I0, Vs, I) ), Placed)
+    ;   Placed = Placed0, Dropped = []
+    ).
+
+aq_second_kind(model).
+aq_second_kind(core(_)).
+
+aq_second_item(item(T, [model], model), Vs, item(T, [model], twice)) :- memberchk(T-true, Vs), !.
+aq_second_item(I, _, I).
+
+%% The texts gone with the denied sentences: the items they brought, and
+%% the items those brought.
+aq_second_gone(Placed, [T|Ts], Seen, Gone) :- !,
+    findall(T1, ( member(T-item(T1, _, _), Placed), \+ memberchk(T1, Seen) ), New0), sort(New0, New),
+    append(Seen, New, Seen1), append(Ts, New, Ts1),
+    aq_second_gone(Placed, Ts1, Seen1, Gone).
+aq_second_gone(_, [], Gone, Gone).
+
+aq_judge_system('You check sentences for a reasoning program. Each line has a number and a sentence. For each line write the number, a space, and one word: true if the sentence is true as a general fact, false if it is false, unsure if you cannot tell. Write one line for each sentence and nothing else.').
+
+%% Sentences judged: T-true, T-false or T-unsure for each line the model
+%% answered; [] where it did not answer.
+aq_judge(Ts, Vs) :-
+    findall(Line, ( nth1(I, Ts, T), format(atom(Line), '~w ~w', [I, T]) ), Lines),
+    atomic_list_concat(Lines, '\n', User),
+    aq_judge_system(S),
+    (   catch(lv_ask(judge, S, User, R0), _, fail), atom(R0)
+    ->  ( catch(nb_getval('$aq_calls', C), _, fail) -> C1 is C + 1, nb_setval('$aq_calls', C1) ; true ),
+        atomic_list_concat(RLs, '\n', R0),
+        findall(T-V, ( member(RL, RLs), aq_judge_line(RL, I, V), nth1(I, Ts, T) ), Vs)
+    ;   Vs = []
+    ).
+
+aq_judge_line(RL, I, V) :-
+    downcase_atom(RL, D), atom_codes(D, Cs0),
+    aq_strip(Cs0, Cs1),
+    aq_digits(Cs1, Ds, Rest), Ds = [_|_], number_codes(I, Ds),
+    atom_codes(W, Rest),
+    (   sub_atom(W, _, _, _, false) -> V = false
+    ;   sub_atom(W, _, _, _, unsure) -> V = unsure
+    ;   sub_atom(W, _, _, _, true) -> V = true
+    ).
+
+aq_digits([C|Cs], [C|Ds], Rest) :- code_type(C, digit), !, aq_digits(Cs, Ds, Rest).
+aq_digits(Cs, [], Cs).
 
 %% `What is food?' reads food as an adjective (find_answer of adj([food])):
 %% where WordNet has the word as a noun, the question asks for the
@@ -764,6 +853,7 @@ aq_kind_rank(object(_), 1) :- !.
 aq_kind_rank(example(_), 1) :- !.
 aq_kind_rank(chain(_), 1) :- !.
 aq_kind_rank(kind, 2) :- !.
+aq_kind_rank(twice, 3) :- !.
 aq_kind_rank(core(_), 4) :- !.
 aq_kind_rank(model, 4) :- !.
 aq_kind_rank(_, 5).
@@ -968,6 +1058,7 @@ aq_cut(Cs, [Seg|Segs]) :-
 %% singular, and no stop word.
 aq_thing_word(X0, X) :-
     atom_length(X0, L), L >= 3, \+ aq_stop(X0),
+    \+ ( aq_stem(X0, Xs), aq_general(Xs) ),
     (   X = X0 ; aq_stem(X0, X), X \== X0 ),
     \+ aq_general(X), \+ memberchk(X, [something, anything, someone, anyone, one]),
     catch(expand:ex_wn_offsets(noun, X, [_|_]), _, fail), !.
@@ -1018,7 +1109,14 @@ aq_svo(C, T, V, N, O) :-
     atom(V), atom(N), atom(O), N \== O,
     ( Rest = [As] -> As == [] ; true ),
     aq_words(T, Ws),
-    forall(member(W, Ws), ( aq_like(W, N) ; aq_like(W, O) ; aq_like(W, V) ; aq_light(W) ; aq_exc(W, O) ; aq_exc(W, N) )).
+    forall(member(W, Ws), ( aq_like(W, N) ; aq_like(W, O) ; aq_like(W, V) ; aq_light(W) ; aq_exc_base(W, O) ; aq_exc_base(W, N) )).
+
+%% A content word (aq_words/2 takes a last -s off) of an irregular form of
+%% a base: `teeth' of tooth, and `leave' of leaf (`leaves').
+aq_exc_base(W, B) :-
+    (   aq_exc(W, B) -> true
+    ;   aq_exc(F, B), aq_stem(F, W) -> true
+    ).
 
 %% The glosses the object's rule reads: O's first two senses (Entry is
 %% none), and since 1.234.0 each of WordNet's entries that join the two
@@ -1063,13 +1161,14 @@ aq_joined_entry(M, N, Entry, Off, G) :-
 %%   its own    since 1.234.0 an entry `N's_O' whose gloss names N, for a
 %%              verb of making (make, or a word of a synset of make:
 %%              build): `A bird builds a nest.'.
-aq_object_names(V, _, Ks, Toks, _) :-
+aq_object_names(V, N, Ks, Toks, _) :-
     append(_, [P, M|After], Toks), memberchk(M, [by, from]),
     (   aq_light(V) -> true
     ;   aq_verb_form(P, V) -> true
     ;   aq_synonym(verb, V, 2, Sy), aq_verb_form(P, Sy)
     ),
-    aq_first_n(5, After, Win), member(Tk, Win), member(K, Ks), aq_like(Tk, K), !.
+    aq_first_n(5, After, Win), member(Tk, Win), member(K, Ks), aq_like(Tk, K),
+    \+ aq_other_kind(N, Toks, Tk), !.
 aq_object_names(V, _, Ks, Toks, _) :-
     memberchk(V, [carry, hold, contain, have, take, transport, include]),
     append(_, [M|After], Toks), memberchk(M, [in, on, inside]),
@@ -1083,6 +1182,23 @@ aq_object_names(have, _, Ks, Toks, _) :-
     append(_, [of|After], Toks),
     ( After = [A|After1], memberchk(A, [a, an, the]) -> true ; After1 = After ),
     After1 = [Tk|_], member(K, Ks), aq_same(Tk, K), !.
+
+%% THE OTHER KIND (since 1.236.0): the gloss names the subject's kind with
+%% an adjective right before it whose opposite (WordNet's antonym) is a
+%% word of the subject's own definition: an egg is `laid by female birds',
+%% and a rooster is an `adult male chicken', so no `A rooster lays eggs.'
+%% (the fourth sample's one false sentence held whole).
+aq_other_kind(N, Toks, Tk) :-
+    append(_, [Q, Tk|_], Toks),
+    aq_antonym(Q, A),
+    aq_first_sense(N, sense(_, _, _, _, G, _)), aq_def_tokens(G, NToks),
+    memberchk(A, NToks), \+ memberchk(Q, NToks), !.
+
+aq_antonym(Q, A) :-
+    catch(expand:ex_wn_offsets(adj, Q, Offs), _, fail), member(Off, Offs),
+    catch(expand:ex_wn_synset(adj, Off, _, Ptrs, _, _), _, fail),
+    member('!'-AO-_, Ptrs),
+    catch(expand:ex_wn_synset(adj, AO, Ls, _, _, _), _, fail), member(A, Ls).
 aq_object_names(V, N, _, Toks, Entry) :-
     Entry \== none, sub_atom(Entry, _, _, _, '\'s_'),
     ( V == make -> true ; aq_synonym(verb, V, 2, make) ),
@@ -1211,7 +1327,7 @@ aq_example_support(C, T, N) :-
     append(_, [Tv|After], Toks), aq_verb_form(Tv, V),
     append(Mid, [with|After2], After), length(Mid, LM), LM =< 2,
     aq_first_n(6, After2, Win), member(Tk, Win), aq_same(Tk, N),
-    aq_tokens(G, All), member(Tx, All), aq_same(Tx, O), !.
+    aq_tokens(G, All), member(Tx, All), ( aq_same(Tx, O) -> true ; aq_exc(Tx, O) ), !.
 
 %% A gloss's examples: the texts between its double quotes.
 aq_examples(G, Es) :-
@@ -2392,6 +2508,7 @@ aq_source_text([wordnet], deep, 'WordNet, the sense whose definition''s words ar
 aq_source_text([wordnet], ranked, 'WordNet, its first sense by rank: no word of the answer chose one') :- !.
 aq_source_text([wordnet], related, 'WordNet, the sense whose definition has a word near a word of the answer') :- !.
 aq_source_text([model], model, 'the model, not checked') :- !.
+aq_source_text([model], twice, 'the model, and the model asked again; no tool checks it') :- !.
 aq_source_text([model], unread, 'the model, not read') :- !.
 aq_source_text(Ts, _, T) :- aq_tools_text(Ts, T).
 
@@ -2410,6 +2527,8 @@ aq_why(unread, 'the reader cannot read it') :- !.
 aq_why(other, 'it says no fact') :- !.
 aq_why(no_sense, 'no sense of WordNet fits or is in common use, and no model was asked') :- !.
 aq_why(off_topic, 'it is about another subject') :- !.
+aq_why(denied, 'the model, asked again, says that it is false') :- !.
+aq_why(under(T0), T) :- !, format(atom(T), 'it came with `~w'', which was dropped', [T0]).
 aq_why(enough, T) :- !,
     answer_get(term_sentences, N),
     format(atom(T), 'a noun''s round keeps ~w of the model''s sentences', [N]).

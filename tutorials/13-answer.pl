@@ -42,7 +42,8 @@
 %% adjective and its material as what chooses its sense (27). Since
 %% 1.235.0: a plain sentence the reader misses read as its clause (28),
 %% and a core with its object's modifiers off, `N is ADJ', and a person's
-%% or a kind's sense for a noun left (29).
+%% or a kind's sense for a noun left (29). Since 1.236.0: the model's
+%% SECOND OPINION on the sentences no tool holds (30).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -88,6 +89,7 @@ main :-
     the_noun_before_the_noun,
     a_plain_sentence,
     modifiers_off,
+    the_second_opinion,
     another_subject,
     format("~ndone~n", []).
 
@@ -618,6 +620,32 @@ modifiers_off :-
         findall(K, ( member(item(T, [wordnet], K), I3), sub_atom(T, 0, _, _, 'A fan') ), Ks3),
         must('the fan', Ks3, [person]),
         answer_set(terms, 3), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 30. THE SECOND OPINION. WordNet's definitions say little of what things
+%% do, so most of a model's true sentences stay `not checked'. At the
+%% question's end the sentences no tool holds whole go back to the model
+%% once, in a new conversation, each with a number, and it says true,
+%% false or unsure of each (a stub answers the round `judge' here). A
+%% true one is said `twice'; a false one is dropped, and the definitions
+%% of the nouns it brought go with it. It is the model's word twice, not a
+%% tool's, and the source says so. answer_set(second, off) asks nothing.
+the_second_opinion :-
+    (   wordnet_here
+    ->  fresh, answer_set(join, off),
+        stub('What is a rooster?', 'A rooster lays eggs. A rooster crows at dawn.'),
+        assertz(reason_live_stub('A rooster crows at dawn.', judge, '1 true\n2 false')),
+        answer_question(english, 'What is a rooster?', _, R),
+        R = answer(_, I, D, _),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('twice', TKs, ['A rooster crows at dawn.'-twice]),
+        findall(W, member(dropped('A rooster lays eggs.', W), D), Ws),
+        must('denied', Ws, [denied]),
+        answer_say(R, S), atomic_list_concat(Ls, '\n', S),
+        ( member(L1, Ls), sub_atom(L1, 0, _, _, '  - A rooster crows') -> true ; L1 = none ),
+        must('said', L1, '  - A rooster crows at dawn. (the model, and the model asked again; no tool checks it)'),
+        answer_set(join, on)
     ;   show('WordNet', not_there)
     ).
 

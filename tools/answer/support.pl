@@ -27,14 +27,17 @@
 %% changes of a version are measured. Since 1.235.0 a sentence is read as
 %% the loop reads it (answer:aq_read/3: the reader's claim, or the plain
 %% clause where the reader missed it), and support4.txt is that version's
-%% held-out sample.
+%% held-out sample. Since 1.236.0 the argument `second' after the file
+%% asks the model's second opinion of the sentences no check holds whole
+%% (sp_second/2), and support5.txt is that version's held-out sample.
 
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/expand)).
 :- use_module(library(reasoning/answer)).
 
 main :-
-    current_prolog_flag(argv, [_|Args]),
+    current_prolog_flag(argv, [_|Args0]),
+    ( selectchk(second, Args0, Args) -> Second = on ; Args = Args0, Second = off ),
     ( Args = [F|_] -> true ; F = 'tools/answer/support.txt' ),
     typology_load(english), expand_set(lang, english),
     read_file_to_codes(F, Cs), atom_codes(Text, Cs),
@@ -44,6 +47,7 @@ main :-
     findall(S-K, ( member(L, Lines), sub_atom(L, 0, 2, _, '- '), sub_atom(L, 2, _, 0, S), sp_kind(S, K) ), Fs),
     sp_report('true sentences', Ts),
     sp_report('false sentences', Fs),
+    ( Second == on -> sp_second('true sentences', Ts), sp_second('false sentences', Fs) ; true ),
     format("false sentences a check holds:~n"),
     forall(( member(S-K, Fs), sp_held(K) ), format("  ~w  (~w)~n", [S, K])),
     format("true sentences no check holds:~n"),
@@ -81,6 +85,37 @@ sp_report(Label, SKs) :-
     aggregate_all(count, ( member(_-K, SKs), sp_held(K), K \== core ), W),
     aggregate_all(count, member(_-core, SKs), Co),
     format("  held whole ~w, held by its core alone ~w~n", [W, Co]).
+
+%% THE SECOND OPINION (since 1.236.0; the argument `second' after the
+%% file): the sentences no check holds whole are sent to the model as the
+%% loop sends them (answer:aq_judge/2), twenty-five a call, and its true,
+%% false and unsure are counted. It wants a model (lesson 13's header) or
+%% the replies in the cache.
+sp_second(Label, SKs) :-
+    findall(S, ( member(S-K, SKs), memberchk(K, [model, core]) ), Ss),
+    length(Ss, N),
+    (   catch(answer:aq_model_ready, _, fail)
+    ->  sp_batches(Ss, Bs),
+        findall(S-V, ( member(B, Bs), answer:aq_judge(B, Vs), member(S-V, Vs) ), SVs),
+        aggregate_all(count, member(_-true, SVs), NT),
+        aggregate_all(count, member(_-false, SVs), NF),
+        aggregate_all(count, member(_-unsure, SVs), NU),
+        NN is N - NT - NF - NU,
+        format("second opinion, ~w no check holds whole: ~w; true ~w, false ~w, unsure ~w, no line ~w~n",
+               [Label, N, NT, NF, NU, NN]),
+        forall(( member(S-V, SVs), sp_second_odd(Label, V) ), format("  ~w  (~w)~n", [S, V]))
+    ;   format("second opinion, ~w: no model~n", [Label])
+    ).
+
+%% The lines to look at: a true sentence not called true, a false one not
+%% called false.
+sp_second_odd('true sentences', V) :- V \== true.
+sp_second_odd('false sentences', V) :- V \== false.
+
+sp_batches([], []) :- !.
+sp_batches(Ss, [B|Bs]) :-
+    length(Ss, N), K is min(25, N), length(B, K), append(B, Rest, Ss),
+    sp_batches(Rest, Bs).
 
 %% A noun's sense as the loop chooses one for a noun the calls left.
 sp_sense(R0, r(N, How, V, G)) :-

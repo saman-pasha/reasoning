@@ -219,6 +219,24 @@ wood.` has no core. Two versions of rules made on seen samples moved the
 unseen sample by one sentence each: more rules of this kind are not the
 way to more held sentences.
 
+Since 1.236.0: **the second opinion** (`aq_second/3`, called at the end
+of `aq_run/6`; option `second`). `aq_judge/2` sends numbered sentences
+with `lv_ask(judge, ...)` and reads `N true|false|unsure` lines
+(`aq_judge_line/3`); a test stubs it with `reason_live_stub(Key, judge,
+Reply)`, Key a part of the prompt (one of the sentences), and a stub set
+with no `judge` reply leaves every answer as it was, which is why the
+older tests did not move. The sentences are numbered in `sort/2`'s
+order of their texts. Only kinds `model` and `core(_)` are sent
+(`aq_second_kind/1`); `twice` ranks 3 in `aq_kind_rank/2`. A denied
+sentence takes the items placed under it (`aq_second_gone/4` over the
+`Parent-Item` pairs). **It is not a tool**: do not count `twice` as held
+in the measure's `held whole`; tools/answer/support.pl reports it apart
+(`-- FILE second`). **`aq_other_kind/3`** guards the object's `by`/`from`
+rule with WordNet's adjective antonyms (`aq_antonym/2`, the `!`
+pointer). **A sample's nouns call can be cut off**: sample 5's reply
+ended at the token limit after three lines; check the three counts
+(`+`, `-`, `~`) of a new sample before it is used.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes

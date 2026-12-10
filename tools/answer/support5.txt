@@ -1,0 +1,115 @@
+# tools/answer/support5.txt -- a fifth sample for tools/answer/support.pl,
+# HELD OUT (since 1.236.0): the model's lines of
+#     REASON_LIVE_MAX_TOKENS=9000 ... tools/answer/sample.pl -- \
+#         tools/answer/support.txt tools/answer/support2.txt \
+#         tools/answer/support3.txt tools/answer/support4.txt
+# (new subjects), written and labelled AFTER 1.236.0's rules were made and
+# measured ONCE, at 1.235.0 and at 1.236.0, and once more with the second
+# opinion, with no rule changed after it. The lines are as the model
+# wrote them. The reply for the nouns was cut off at the token limit
+# after three lines (a fourth, cut in its middle, is left out): this
+# sample measures sentences, and 1.236.0 changed no rule of a noun's
+# sense.
++ A badger digs a hole.
++ A bat has wings.
++ A bull has horns.
++ A calf drinks milk.
++ A coyote hunts mice.
++ A cricket makes a sound.
++ A crocodile has sharp teeth.
++ A dove lays eggs.
++ A dragonfly has four wings.
++ A flamingo has pink feathers.
++ A gecko climbs walls.
++ A grasshopper jumps high.
++ A birch has white bark.
++ A cedar has scented wood.
++ A spruce has needles.
++ An ivy climbs a wall.
++ An elm has broad leaves.
++ A poppy blooms in spring.
++ A level checks a surface.
++ A vise holds a board.
++ A scraper removes paint.
++ A punch makes a hole.
++ A crowbar lifts a nail.
++ A mop cleans a floor.
++ A stapler joins paper.
++ A microwave heats food.
++ A dishwasher washes dishes.
++ A vacuum cleans a floor.
++ A generator makes power.
++ A pump moves water.
++ A lathe shapes wood.
++ A cart carries hay.
++ A subway carries people.
++ A tram runs on rails.
++ A glider flies without an engine.
++ A barge carries goods.
++ A liver cleans blood.
++ A kidney filters blood.
++ A stomach digests food.
++ A tongue tastes food.
++ A blacksmith shapes metal.
++ A cobbler repairs shoes.
++ A mason lays bricks.
++ A weaver makes cloth.
++ A potter shapes clay.
++ A jeweler repairs rings.
++ A breeze cools the skin.
++ A glacier moves slowly.
++ A stream flows downhill.
++ A pond holds water.
+- A badger spins webs.
+- A beaver lays eggs.
+- A bison clucks.
+- A bull purrs.
+- A calf barks.
+- A cricket neighs.
+- A dove howls.
+- An earthworm flies.
+- A firefly brays.
+- A gecko moos.
+- A grasshopper barks.
+- A lamb quacks.
+- A branch sings songs.
+- A bud barks.
+- A bulb flies.
+- A cabbage tells jokes.
+- A leaf swims.
+- A log reads books.
+- A nut rides horses.
+- A pea drinks water.
+- A potato writes poems.
+- A root eats bread.
+- An anchor sings songs.
+- A basket reads books.
+- A bell paints walls.
+- A blanket builds houses.
+- A bottle wears shoes.
+- A bowl tells stories.
+- A box swims.
+- A brush eats hay.
+- A bucket sings.
+- A button rides horses.
+- A candle drinks water.
+- A chair runs races.
+- A motor eats hay.
+- A pump tells jokes.
+- A scale sings.
+- A timer grows leaves.
+- A cart flies.
+- A glider barks.
+- A taxi lays eggs.
+- A trailer purrs.
+- An arm tells jokes.
+- A back sings.
+- A cheek drives cars.
+- A chin flies.
+- A tongue rides horses.
+- An artist lays eggs.
+- A banker clucks.
+- A clerk howls.
+~ bridge | A bridge replaces the missing tooth. | denture
+~ cap | A cap limits the spending. | upper limit
+~ charge | A charge powers the phone. | electricity

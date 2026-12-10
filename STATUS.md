@@ -809,6 +809,93 @@ questions: 8 calls, all 8 from the cache, and every source line as at
    person's sense), `season` and `light` are as at 1.234.0.
 6. Sample 4 is now read; the next version needs a fifth.
 
+**1.236.0: THE MODEL'S SECOND OPINION** (the owner, 2026-12-09: "Ok,
+next", after the 1.235.0 report said that more rules over WordNet's
+definitions are not the way and asked for a wider source).
+
+**The second opinion** (`aq_second/3`; option `second`, on). The
+sentences of the answer that NO TOOL HOLDS WHOLE (the model's alone, and
+those held by their core) go back to the model ONCE, in one call at the
+question's end and in a new conversation, each with a number, and the
+model says `true`, `false` or `unsure` of each (`aq_judge/2`; the live
+round is `judge`):
+
+* true: a sentence that was the model's alone is `item(T, [model],
+  twice)`, said as `the model, and the model asked again; no tool checks
+  it`; a core keeps its kind;
+* false: `dropped(T, denied)` (`the model, asked again, says that it is
+  false`), and the items of the nouns the sentence brought go with it,
+  `dropped(T1, under(T))`;
+* unsure, or no line: as it was.
+
+It is the SAME MODEL'S word twice, not a tool's, and the source says so.
+The call counts in the answer's Calls and not against the option
+`calls`; with no model, no reply, or a stub with no reply for the round
+`judge`, nothing changes.
+
+**The faults the fourth sample found** (1.235.0's not-done items 1 and
+3): `A rooster lays eggs.` is not held: where a gloss names the
+subject's kind with an adjective right before it whose opposite
+(WordNet's antonym) is a word of the subject's own definition, it speaks
+of another kind (`aq_other_kind/3`: `laid by female birds`, `adult male
+chicken`). `A clamp holds wood.` has its core (`holds things` names no
+other thing). `A rake gathers leaves.` is held by rake's example (`rake
+leaves`: an irregular plural in the example and in the sentence,
+`aq_exc_base/2`).
+
+**The measure** (tools/answer/support.pl; `second` after the file sends
+the sentences no check holds whole to the model, twenty-five a call).
+Sample 5 is this version's held-out sample (tools/answer/support5.txt),
+measured once at each version after the rules were made; the model's
+reply for its nouns was cut off at the token limit after three lines, so
+it measures sentences:
+
+| | 1.235.0 | 1.236.0 |
+|---|---|---|
+| sample 3: 50 true held whole / by the core | 21 / 6 | 22 / 6 |
+| sample 4: 50 false held whole | 1 | 0 |
+| **sample 5 (HELD OUT)**: 50 true held whole / by the core | 22 / 7 | 22 / 7 |
+| sample 5: 50 false held | 0 | 0 |
+| sample 5, the second opinion: 28 true sentences no check holds whole | | **28 called true** |
+| sample 5, the second opinion: 49 false sentences (one not read) | | **49 called false** |
+
+Samples 1 and 2 are as at 1.235.0. **On unseen sentences the tools hold
+22 of 50 true sentences whole, as before, and the second opinion marks
+the other 28 `twice` and drops every false one.** What that proves is
+small: the sample's false sentences are plainly false (`A bison
+clucks.`), and a model that wrote them false calls them false. It says
+nothing yet of a false sentence the model writes in earnest; the
+second opinion is a second source, not a check.
+
+The stub tests: test/answer.pl, 38 sections (2 new), 153 checks; lesson
+13 with one part more (30). **The live run, 1.236.0**, the same four
+questions: 11 calls, 8 from the cache and 3 new ones, the second
+opinions (the whale's answer had no sentence to send). Seven sentences
+went from `not checked` to `the model, and the model asked again` (`A
+volcano allows molten rock to rise from underground.`, `The wings
+produce lift.`), none was denied, and a sentence held by its core keeps
+its source. The fifth sample took 3 calls and its second opinion 4.
+
+**Not done** (1.236.0):
+
+1. The second opinion is the model's own. A check by another model, or
+   by a source with more than definitions, is not built; and how many
+   false sentences a model writes IN EARNEST and then calls true is not
+   measured (it wants answers read by a person, not a sample written to
+   be false).
+2. A sentence a tool holds whole is not sent to the model: a false
+   sentence held by a loose rule stays (sample 4 had one, mended by a
+   rule).
+3. A denied sentence's definitions go with it, and so does a noun's wrong
+   sense: `An egg` after `A rooster ...` took `one of the two male
+   reproductive glands` (the rooster's `male` chose it).
+4. 28 of sample 5's 50 true sentences have no tool: `A badger digs a
+   hole.`, `A calf drinks milk.`, `A scraper removes paint.`.
+5. The nouns of 1.235.0's list are as they were (8 of sample 4's 24
+   wrong; `a water pipe`, `a radio wave`), and sample 5 has three nouns
+   only: the sample tool wants a higher token limit for its nouns call.
+6. `A pony has hooves.` and `A mixer mixes batter.` are not read.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

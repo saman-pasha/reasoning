@@ -24,7 +24,8 @@ main :-
                       repeats, order, memory, failure, verbs, reversed, terms, pronouns, topic, store,
                       subject_topic, refers, deeper, join, run_first, core, noun_round, refers_kind,
                       object_example, object_core, left_senses, best_two, pronoun_mods,
-                      second_hand, more_support, noun_before, plain_reading, third_sample]),
+                      second_hand, more_support, noun_before, plain_reading, third_sample,
+                      second_opinion, fourth_sample]),
            ( aw_fresh, aw_defaults, once(S) )),
     checks_done.
 
@@ -801,5 +802,69 @@ third_sample :-
               [H4, H5, H6-G6], [living, person, kind_of(crime)-'an assault in which the assailant makes physical contact']),
         ( answer:aq_exc(teeth, tooth) -> P7 = yes ; P7 = no ),
         check('teeth is tooth (WordNet''s noun.exc)', P7, yes)
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% ---- 1.236.0 ---------------------------------------------------------------
+
+%% The model's second opinion (the stub's round `judge').
+second_opinion :-
+    section('the second opinion'),
+    (   wordnet_here
+    ->  answer_set(join, off),
+        aw_stub('What is a rooster?', 'A rooster lays eggs. A rooster crows at dawn. A rooster guards a flock.'),
+        assertz(reason_live_stub('A rooster crows at dawn.', judge, '1 true\n2 unsure\n3 false')),
+        answer_question(english, 'What is a rooster?', _, R1),
+        R1 = answer(_, I1, D1, stats(Calls1, _)),
+        findall(T-K, member(item(T, [model|_], K), I1), TKs1),
+        check('true: said twice; unsure: as it was; false: gone', TKs1,
+              ['A rooster crows at dawn.'-twice, 'A rooster guards a flock.'-model]),
+        findall(W, member(dropped('A rooster lays eggs.', W), D1), Ws1),
+        check('the denied sentence', Ws1, [denied]),
+        findall(T, member(dropped(T, under('A rooster lays eggs.')), D1), Us1),
+        ( Us1 = [U1], sub_atom(U1, 0, _, _, 'An egg is') -> P1 = egg ; P1 = Us1 ),
+        check('the definition it brought goes with it', P1, egg),
+        check('the call is counted', Calls1, 2),
+        answer_say(R1, S1), atomic_list_concat(Ls1, '\n', S1),
+        ( member(La, Ls1), sub_atom(La, 0, _, _, '  - A rooster crows') -> true ; La = none ),
+        ( member(Lb, Ls1), sub_atom(Lb, 0, _, _, '  - A rooster lays') -> true ; Lb = none ),
+        check('said: twice', La, '  - A rooster crows at dawn. (the model, and the model asked again; no tool checks it)'),
+        check('said: denied', Lb, '  - A rooster lays eggs. (the model, asked again, says that it is false)'),
+        aw_fresh, answer_set(join, off),
+        aw_stub('What is a rooster?', 'A rooster lays eggs. A rooster crows at dawn.'),
+        answer_question(english, 'What is a rooster?', _, answer(_, I2, _, stats(Calls2, _))),
+        findall(K, member(item(_, [model|_], K), I2), Ks2),
+        check('no reply of the judge: nothing changes', Ks2-Calls2, [model, model]-1),
+        aw_fresh, answer_set(join, off), answer_set(second, off),
+        aw_stub('What is a rooster?', 'A rooster lays eggs. A rooster crows at dawn.'),
+        assertz(reason_live_stub('A rooster crows at dawn.', judge, '1 true\n2 false')),
+        answer_question(english, 'What is a rooster?', _, answer(_, I3, _, _)),
+        findall(K, member(item(_, [model|_], K), I3), Ks3),
+        check('option second off: not asked', Ks3, [model, model]),
+        answer_set(second, on),
+        aw_fresh, answer_set(depth, 1), answer_set(join, off),
+        aw_stub('What is a whale?', 'A whale breathes air through a blowhole. A whale sings songs.'),
+        assertz(reason_live_stub('A whale sings songs.', judge, '1 false')),
+        answer_question(english, 'What is a whale?', _, answer(_, I4, D4, _)),
+        findall(T-K, member(item(T, [model|_], K), I4), TKs4),
+        check('a sentence WordNet holds is not sent: only the song is judged', TKs4-D4,
+              ['A whale breathes air through a blowhole.'-supported]-[dropped('A whale sings songs.', denied)]),
+        ( answer:aq_judge_line(' 12. FALSE', N5, V5) -> true ; N5-V5 = none-none ),
+        check('a line of the judge: a number, a word', N5-V5, 12-false)
+    ;   skip('WordNet''s files are not there')
+    ).
+
+%% The faults the fourth sample found, and the two left at 1.235.0.
+fourth_sample :-
+    section('the fourth sample''s rooster, the clamp and the rake'),
+    (   wordnet_here
+    ->  maplist(verdict, ['A rooster lays eggs.', 'A robin lays eggs.', 'A hen lays eggs.'], Vs1),
+        check('an egg is laid by FEMALE birds, and a rooster is an adult male chicken', Vs1,
+              [not_known, object(egg), supported]),
+        ( answer:aq_antonym(female, male) -> P2 = yes ; P2 = no ),
+        check('WordNet''s antonym', P2, yes),
+        maplist(verdict, ['A clamp holds wood.', 'A rake gathers leaves.'], Vs3),
+        check('`holds things'' names no other thing; to rake is to gather with a rake, as in `rake leaves''', Vs3,
+              [core('A clamp holds.'), example(rake)])
     ;   skip('WordNet''s files are not there')
     ).
