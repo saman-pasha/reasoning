@@ -1206,6 +1206,8 @@
                       typology_references/2, typology_reason_ir/2,
                       typology_coverage/4, typology_meaning/3, typology_plural/3,
                       typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2,
+                      typology_noun_add/3, typology_noun_del/3,
+                      typology_adjective_add/2, typology_adjective_del/2,
                       typology_phrasal_chance/2, typology_part_adjective/2, typology_chance_adverb/2, typology_phrase_word/3, typology_made_adverb/2, typology_place_adjective/2 ]).
 
 :- use_module(library(reasoning/reason), [ reason_base/2 ]).
@@ -3550,6 +3552,21 @@ ty_ingn_rows(L, Ns, G) :-
     setup_call_cleanup(ty_local(forall(member(N, Ns), ty_ingn_add(L, N))), G, ty_local(forall(member(N, Ns), ty_ingn_del(L, N)))).
 
 ty_ingn_add(L, N) :- ty_chance_plural(N, P), assertz(ty_noun(L, N, none, unknown, N, P)).
+
+%% A NOUN'S ROW FOR A CALLER (since 1.241.0). The answer loop meets a
+%% noun that no table has (a question's `quokka', WordNet's `millipede',
+%% the plural `volcanoes' of a noun whose row says `volcanos') and gives
+%% the reader and the writer a row for the time of its question:
+%% typology_noun_add(L, Noun, Plural), taken back with
+%% typology_noun_del/3. The row is this machine's, as a chance's rows are.
+typology_noun_add(L, N, P) :-
+    atom(N), atom(P), ty_local(assertz(ty_noun(L, N, none, unknown, N, P))).
+typology_noun_del(L, N, P) :-
+    ty_local(ignore(retract(ty_noun(L, N, none, unknown, N, P)))).
+typology_adjective_add(L, A) :-
+    atom(A), ty_local(assertz(ty_adjective(L, A, any, any, A))).
+typology_adjective_del(L, A) :-
+    ty_local(ignore(retract(ty_adjective(L, A, any, any, A)))).
 ty_ingn_del(L, N) :- ty_chance_plural(N, P), ignore(retract(ty_noun(L, N, none, unknown, N, P))).
 
 %% A plural for a noun a chance gives: English's spelling (s, es after a

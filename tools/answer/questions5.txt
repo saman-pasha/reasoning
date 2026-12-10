@@ -1,0 +1,60 @@
+# tools/answer/questions5.txt -- a fifth set of questions for
+# tools/answer/earnest.pl (since 1.241.0), HELD OUT: written after
+# 1.241.0's rules were made, answered by the model of the first and
+# third sets, and run once at 1.240.0 and once at 1.241.0 over the same
+# replies. 20 ask what a thing is, 20 ask for a number, and 8 ask why or
+# how. Some nouns were chosen because WordNet may not have them (saola,
+# blobfish, spork, podcast, smartphone, barista), and three of the why
+# questions have a plural in -oes (dominoes, buffaloes, flamingoes).
+# Seventeen questions of the first draft were questions, or about
+# nouns, of an earlier set; they were replaced after the draft's run
+# was counted and before its sentences were read, and no question here
+# is in an earlier set.
+What is a numbat?
+What is a pika?
+What is a binturong?
+What is a saola?
+What is a blobfish?
+What is a caracal?
+What is a theremin?
+What is a kalimba?
+What is a didgeridoo?
+What is a spork?
+What is a drone?
+What is a router?
+What is a podcast?
+What is a smartphone?
+What is a locksmith?
+What is a thatcher?
+What is a farrier?
+What is a barista?
+What is a trellis?
+What is a periscope?
+How many legs does a woodlouse have?
+How many wings does a mayfly have?
+How many strings does a double bass have?
+How many sides does a trapezoid have?
+How many faces does a pyramid have?
+How many hearts does an earthworm have?
+How many stomachs does a llama have?
+How many players does a polo team have?
+How many cards does a tarot deck have?
+How many seconds does a minute have?
+How many days does a leap year have?
+How many strings does a lyre have?
+How many wheels does a rickshaw have?
+How many arms does a cuttlefish have?
+How many toes does an iguana have?
+How many horns does a triceratops have?
+How many moons does Mars have?
+How many tusks does a walrus have?
+How many valves does a tuba have?
+How many chambers does a frog heart have?
+Why do onions make people cry?
+Why do dominoes fall in a chain?
+Why do buffaloes wallow in mud?
+Why do flamingoes stand on one leg?
+Why do fireflies glow?
+How do vaccines work?
+How does a compass work?
+Why do zebras have stripes?

@@ -26,6 +26,27 @@
 %% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list), and
 %% "Next" again (1.238.0: the 1.237.0 not-done list).
 %%
+%% SINCE 1.241.0: WORDS THAT NO TABLE HAS.
+%%   * a word of the question or of a reply that the reader has in no
+%%     class gets a noun's row for the time of the question (aq_teach/3,
+%%     typology_noun_add/3): the question's own word (`What is a
+%%     quokka?', `What are quokkas?'), WordNet's noun or plural that the
+%%     reader has not (`millipede', `volcanoes'), and a word of no table
+%%     where a noun stands (`A cooper is a craftsperson.'); a word in
+%%     -ed before a noun gets an adjective's row (`stringed'); a verb's
+%%     form, a name and a word of the grammar get none;
+%%   * the subject of the FIRST sentence of an answer to a question that
+%%     asks for no definition is on the topic (aq_first_topic/5: `The
+%%     magma rises ...' after `Why do volcanoes erupt?');
+%%   * where the reader's two clauses are no parts, the sentence's words
+%%     are split at `and' before a verb's form in -s (aq_and_words/3:
+%%     `A wing deflects air downward and produces lift.');
+%%   * the plain reading takes a verb's participle in -ed before a noun
+%%     (aq_participle/1: `a tiny plant and stored food'), and a plain
+%%     question's nouns are read from its words, not from their stems
+%%     (aq_plain_question/3: `leaves' is leaf);
+%%   * the measure's reading has the loop's rows (aq_read/3).
+%%
 %% SINCE 1.240.0: A SENTENCE NOT READ GOES TO THE SECOND OPINION.
 %%   * a sentence the reader cannot read, with a word of the round's
 %%     topic, is sent to the second opinion and kept where that says
@@ -395,6 +416,7 @@
 :- dynamic '$aq_join'/3.        % Text, Next text, the two joined as one sentence
 :- dynamic '$aq_part'/3.        % Text, Next text, Sentence: the two parts of one sentence of two verbs
 :- dynamic '$aq_frames'/2.      % Verb, the sentence frames of WordNet's senses of it
+:- dynamic '$aq_row'/3.         % Language, Noun, Plural (or Adjective, adjective): a row the question gave the reader
 :- dynamic '$aq_kinds'/3.       % WordNet dir, Noun, the words that name it as a source
 :- dynamic '$aq_depth'/3.       % WordNet dir, noun synset, its depth
 :- dynamic '$aq_exc'/3.         % WordNet dir, a verb's irregular form, its base
@@ -433,13 +455,158 @@ answer_question(L, Text, Answer) :- answer_question(L, Text, Answer, _).
 answer_question(L, Text, Answer, answer(Text, Items, Dropped, stats(Calls, Rounds))) :-
     expand_get(model, M0), expand_get(lang, L0),
     setup_call_cleanup(( expand_set(model, off), expand_set(lang, L) ),
-                       once(aq_run(L, Text, Placed, Dropped0, Calls, Rounds)),
-                       ( expand_set(model, M0), expand_set(lang, L0) )),
-    aq_order(Placed, Items0),
-    aq_once(Items0, Items, Repeats),
-    append(Dropped0, Repeats, Dropped),
-    aq_join_notes(L, Items),
-    aq_paragraph(Items, Answer).
+                       once(( aq_teach(L, question, Text),
+                              aq_run(L, Text, Placed, Dropped0, Calls, Rounds),
+                              aq_order(Placed, Items0),
+                              aq_once(Items0, Items, Repeats),
+                              append(Dropped0, Repeats, Dropped),
+                              aq_join_notes(L, Items),
+                              aq_paragraph(Items, Answer) )),
+                       ( aq_untaught(L), expand_set(model, M0), expand_set(lang, L0) )).
+
+%% WORDS THAT NO TABLE HAS (since 1.241.0). The reader reads no sentence
+%% with a word that its tables have not: `What is a quokka?' was no
+%% question, `Why do volcanoes erupt?' neither (the reader's row says
+%% `volcanos'), and each sentence about a millipede or a tanner was not
+%% read. Where a word of the question or of a model's reply is of NO
+%% class to the reader, the loop gives the reader a noun's row for it,
+%% for the time of the question (typology_noun_add/3; aq_untaught/1
+%% takes the rows back):
+%%   * WordNet has the word as a noun (`millipede', `tanner'), or as the
+%%     plural of one (`volcanoes', `mosquitoes'), and not as a verb or a
+%%     verb's form;
+%%   * no class of WordNet has it, and it stands where a noun stands:
+%%     after `a' or `an' at a phrase's end (`A cooper is a
+%%     craftsperson.'), or in the QUESTION after an article (`What is a
+%%     quokka?') or as a plural in -s (`What are quokkas?'), or in a
+%%     reply as such a plural after an adposition (`from spinnerets').
+%%     Adjectives may stand between the article and the word (`a low
+%%     flat landform at the mouth of a river').
+%% A verb's form is no such noun (WordNet has `hanging' and `entering'
+%% as nouns). And a word in -ed that no class of WordNet has, before a
+%% noun's or an adjective's word, gets an ADJECTIVE's row (`a stringed
+%% musical instrument', typology_adjective_add/2).
+%% No tool knows such a noun, so a sentence about it is the model's
+%% alone; but it is read, said, and sent to the second opinion as any
+%% other, and its nouns go to the next round.
+%% A word with a capital inside its sentence is a name, and no new noun
+%% (`A quokka lives in Australia.': WordNet has the noun `australia',
+%% and a row for it would make the name a noun to define).
+aq_teach(L, Where, Text) :-
+    (   L == english, atom(Text)
+    ->  atomic_list_concat(Parts, '. ', Text),
+        forall(( member(Part, Parts), aq_tokens(Part, Toks), aq_capitals(Part, Caps),
+                 aq_new_word(L, Where, Toks, N, P), \+ memberchk(N, Caps), \+ ( P \== adjective, memberchk(P, Caps) ) ),
+               aq_teach_row(L, N, P))
+    ;   true
+    ).
+
+%% The words of a text with a capital that do not begin it, in small
+%% letters.
+aq_capitals(Part, Caps) :-
+    atomic_list_concat(Ws0, ' ', Part), exclude(==(''), Ws0, Ws),
+    (   Ws = [_|Rest]
+    ->  findall(Lw, ( member(W, Rest), sub_atom(W, 0, 1, _, C), upcase_atom(C, C), downcase_atom(C, Cl), C \== Cl,
+                      aq_tokens(W, [Lw|_]) ), Caps)
+    ;   Caps = []
+    ).
+
+aq_teach_row(L, N, P) :-
+    (   '$aq_row'(L, N, P) -> true
+    ;   P == adjective, catch(typology_adjective_add(L, N), _, fail) -> assertz('$aq_row'(L, N, P))
+    ;   P \== adjective, catch(typology_noun_add(L, N, P), _, fail) -> assertz('$aq_row'(L, N, P))
+    ;   true
+    ).
+
+aq_untaught(L) :-
+    forall('$aq_row'(L, N, P), aq_untaught_row(L, N, P)).
+
+aq_untaught_row(L, N, P) :-
+    retractall('$aq_row'(L, N, P)),
+    (   P == adjective -> catch(typology_adjective_del(L, N), _, true)
+    ;   catch(typology_noun_del(L, N, P), _, true)
+    ).
+
+aq_new_word(L, Where, Toks, N, P) :-
+    append(Before, [W|After], Toks),
+    atom_length(W, Len), Len >= 3,
+    \+ aq_number_token(W), \+ aq_stop(W), \+ aq_function_word(W),
+    \+ catch(typology:ty_word_class(L, _, W), _, fail),
+    (   aq_new_adjective(L, W, After) -> N = W, P = adjective
+    ;   aq_new_noun_of(Where, Before, W, After, N, P)
+    ).
+
+aq_new_adjective(L, W, [X|_]) :-
+    atom_concat(B, ed, W), atom_length(B, Lb), Lb >= 3,
+    \+ aq_wn_any(W),
+    once(( catch(typology:ty_word_class(L, C, X), _, fail), memberchk(C, [noun, adjective]) )).
+
+aq_new_noun_of(_, _, W, _, N, P) :-
+    \+ aq_verb_word(W),
+    (   aq_senses(W, [_|_]) -> N = W, aq_plural_rule(N, P)
+    ;   aq_plain_noun0(W, N, pl), N \== W -> P = W
+    ), !.
+aq_new_noun_of(Where, Before, W, After, N, P) :-
+    \+ aq_wn_any(W),
+    (   aq_after_article(Before, [a, an]), aq_noun_place(After) -> N = W, aq_plural_rule(N, P)
+    ;   Where == question, aq_after_article(Before, [a, an, the]) -> N = W, aq_plural_rule(N, P)
+    ;   atom_concat(N, s, W), atom_length(N, Ln), Ln >= 3, \+ aq_wn_any(N),
+        (   Where == question -> true ; last(Before, Pp), aq_prep(Pp), aq_noun_place(After) )
+    ->  P = W
+    ).
+
+%% A word of the grammar is no new noun, though the reader has it in no
+%% class and WordNet has a noun of its spelling (`why', `while', `might',
+%% `there').
+aq_function_word(W) :-
+    memberchk(W, [why, how, what, when, where, which, who, whom, whose, while, then, there, here, now,
+                  might, must, shall, should, would, could, will, may, can, cannot, not, yes, and, but,
+                  nor, yet, also, too, very, than, that, this, these, those, because, until, unless,
+                  although, though, since, during, either, neither, both, each, every, some, any, many,
+                  much, more, most, few, less, least, such, only, even, just, still, ever, never, always,
+                  often, sometimes, usually, once, twice]).
+
+%% The words before end in an article, adjectives of WordNet between or
+%% none.
+aq_after_article(Before, Arts) :-
+    reverse(Before, Rev), aq_skip_adjs(Rev, [A|_]), memberchk(A, Arts).
+
+aq_skip_adjs([A|T], R) :-
+    \+ memberchk(A, [a, an, the]), catch(expand:ex_wn_offsets(adj, A, [_|_]), _, fail), !,
+    aq_skip_adjs(T, R).
+aq_skip_adjs(R, R).
+
+%% A verb of WordNet or a form of one in -s, -ing or -ed.
+aq_verb_word(W) :- catch(expand:ex_wn_offsets(verb, W, [_|_]), _, fail), !.
+aq_verb_word(W) :- aq_v3(W, _), !.
+aq_verb_word(W) :-
+    member(Suf, [ing, ed]), atom_concat(B, Suf, W), atom_length(B, Lb), Lb >= 2,
+    (   V = B
+    ;   atom_concat(B, e, V)
+    ;   sub_atom(B, _, 2, 0, DD), atom_chars(DD, [X, X]), sub_atom(B, 0, _, 1, V)
+    ),
+    catch(expand:ex_wn_offsets(verb, V, [_|_]), _, fail), !.
+
+aq_wn_any(W) :-
+    member(K, [noun, verb, adj, adv]), catch(expand:ex_wn_offsets(K, W, [_|_]), _, fail), !.
+
+%% What stands after a noun that ends its phrase: nothing, a verb's form
+%% in -s, or a word that begins the next phrase.
+aq_noun_place([]) :- !.
+aq_noun_place([X|_]) :-
+    (   memberchk(X, [who, that, which, is, are, has, have, can, and, or]) -> true
+    ;   aq_prep(X) -> true
+    ;   aq_v3(X, _)
+    ).
+
+%% English's plural by its spelling.
+aq_plural_rule(N, P) :-
+    (   ( sub_atom(N, _, 1, 0, E), memberchk(E, [s, x, z]) ; sub_atom(N, _, 2, 0, E2), memberchk(E2, [ch, sh]) )
+    ->  atom_concat(N, es, P)
+    ;   sub_atom(N, B, 1, 0, y), B > 0, B1 is B - 1, sub_atom(N, B1, 1, _, C), \+ memberchk(C, [a, e, i, o, u])
+    ->  sub_atom(N, 0, B, _, St), atom_concat(St, ies, P)
+    ;   atom_concat(N, s, P)
+    ).
 
 %% Placed: Parent-Item, Parent `main' for the question's round, else the
 %% text of the sentence that brought the noun the item defines.
@@ -482,8 +649,10 @@ aq_run_rounds(L, Q, A, Rs, Placed, Dropped, Rounds) :-
 aq_plain_question(Out, Q, find_answer(thing, asked(NPs))) :-
     last(Out, Q-unread(_)), atom(Q), sub_atom(Q, _, 1, 0, '?'),
     answer_get(model, M), M \== off, aq_model_ready,
-    aq_words(Q, Ws0), sort(Ws0, Ws),
-    findall(np(N, sg, indef, []), ( member(W, Ws), once(aq_plain_noun(W, N, _)) ), NPs0),
+    aq_tokens(Q, Ws0), sort(Ws0, Ws),
+    findall(np(N, sg, indef, []),
+            ( member(W, Ws), atom_length(W, Len), Len >= 3, \+ aq_stop(W),
+              once(aq_plain_noun(W, N, _)), \+ aq_stop(N) ), NPs0),
     sort(NPs0, NPs), NPs \== [].
 
 %% THE SECOND OPINION (since 1.236.0; option second, on). Two versions of
@@ -899,14 +1068,30 @@ aq_model(User, Reply) :-
 %% Max: the sentences a noun's round keeps (option term_sentences, 2,
 %% since 1.232.0), inf for the question's.
 aq_reply(L, NP, Topic, Max, Reply, Kept, Dropped) :-
+    aq_teach(L, reply, Reply),
     (   catch(mine_sentences(L, Reply, Ms0), _, fail)
     ->  maplist(aq_reread(L), Ms0, Ms1), aq_and_parts(L, Ms1, Ms)
     ;   Ms = []
     ),
     (   Ms == []
     ->  Kept = [], Dropped = [dropped(Reply, unread)]
-    ;   aq_sentences(Ms, L, NP, Topic, Max, Kept, Dropped)
+    ;   aq_first_topic(NP, Max, Ms, Topic, Topic1),
+        aq_sentences(Ms, L, NP, Topic1, Max, Kept, Dropped)
     ).
+
+%% THE FIRST SENTENCE OF AN ANSWER IS ON THE TOPIC (since 1.241.0). The
+%% answer to `Why do volcanoes erupt?' begins `The magma rises because
+%% the magma is less dense than the surrounding rock.': the question
+%% names no magma, and the loop dropped the sentence, and the next one,
+%% as about another subject. Where the question asks for no definition
+%% (no noun phrase is defined) and the reply is the question's own, the
+%% subject of the reply's FIRST sentence is a noun of the topic too. A
+%% noun too general to define is none (aq_general/1).
+aq_first_topic(none, inf, [_-M|_], Topic, [N|Topic]) :-
+    aq_read_claim(M, C),
+    (   aq_subject(C, np(N0, _, _, _)) -> N = N0 ; once(aq_np(C, np(N, _, _, _))) ),
+    atom(N), \+ aq_general(N), \+ memberchk(N, Topic), !.
+aq_first_topic(_, _, _, Topic, Topic).
 
 %% A PLAIN SENTENCE THE READER MISSES (since 1.235.0). The reader takes
 %% `The sun gives light.' as the noun phrase `the sun gives' with the verb
@@ -1004,8 +1189,37 @@ aq_cap(A, C) :-
 %% clauses, written back, say the words of the sentence.
 aq_and_parts(_, [], []).
 aq_and_parts(L, [S-M|SMs], Out) :-
-    (   aq_and_split(L, S, M, Parts) -> append(Parts, Out1, Out) ; Out = [S-M|Out1] ),
+    (   aq_and_split(L, S, M, Parts) -> append(Parts, Out1, Out)
+    ;   M = several(and, _), aq_and_words(L, S, Parts) -> append(Parts, Out1, Out)
+    ;   Out = [S-M|Out1]
+    ),
     aq_and_parts(L, SMs, Out1).
+
+%% THE WORDS SPLIT AT `and' (since 1.241.0). Where the reader's two
+%% clauses are no parts (aq_and_split/4 refuses `The tilted surface
+%% deflects air downward and produces lift.': the reader took `produces'
+%% for a plural noun), the sentence's own words are split: the word after
+%% `and' is a verb's form in -s, as the first verb is, and the second
+%% part is the first part's subject words and the words after `and'
+%% (`The tilted surface produces lift.'). Each part is read alone, and
+%% the two are parts only where each reading says its words and both
+%% have one subject.
+aq_and_words(L, S, [T1-M1, T2-M2]) :-
+    atom(S), sub_atom(S, _, 1, 0, '.'),
+    atomic_list_concat(Ws, ' ', S),
+    append(W1s, [and|W2s0], Ws), W1s = [_, _|_], W2s0 = [V2w|_],
+    downcase_atom(V2w, V2l), aq_v3(V2l, _),
+    append(SubjWs, [V1w|_], W1s), SubjWs = [_|_], downcase_atom(V1w, V1l), aq_v3(V1l, _), !,
+    atomic_list_concat(W1s, ' ', T1a), atom_concat(T1a, '.', T1),
+    append(SubjWs, W2s0, W2s), atomic_list_concat(W2s, ' ', T2),
+    aq_word_part(L, T1, M1, Subj), aq_word_part(L, T2, M2, Subj),
+    (   '$aq_part'(T1, T2, _) -> true ; assertz('$aq_part'(T1, T2, S)) ).
+
+aq_word_part(L, T, M, Subj) :-
+    catch(mine_sentences(L, T, [T-M0]), _, fail),
+    aq_reread(L, T-M0, T-M),
+    aq_read_claim(M, C), C =.. [clause, _, present, pos, Subj|_], Subj = np(_, _, _, _),
+    aq_reading(L, C, T, _).
 
 aq_and_split(L, S, several(and, Rs), Parts) :-
     Rs = [_, _|_],
@@ -1098,6 +1312,15 @@ aq_part_text(L, C, T-M) :-
 %% The claim the loop reads of a sentence (the measure's reading too): the
 %% reader's, or the plain one where that has another subject.
 aq_read(L, S0, C) :-
+    findall(r(N, P), '$aq_row'(L, N, P), Before),
+    aq_teach(L, reply, S0),
+    (   aq_read_taught(L, S0, C0) -> R = read(C0) ; R = none ),
+    forall(( '$aq_row'(L, N, P), \+ memberchk(r(N, P), Before) ), aq_untaught_row(L, N, P)),
+    R = read(C).
+
+%% The measure's reading has the rows that the loop gives the reader for
+%% a reply's words (since 1.241.0), for the one sentence.
+aq_read_taught(L, S0, C) :-
     aq_number_words(S0, S),
     (   aq_read_limited(L, S, C00),
         \+ ( S \== S0, aq_np(C00, np(H, _, _, _)), aq_number_atom(H) )
@@ -1168,9 +1391,17 @@ aq_plain_compound(W1, N) :-
 
 aq_plain_adjs([A|T], [A|Mods], Rest) :-
     T = [_|_], \+ aq_prep(A),
-    catch(expand:ex_wn_offsets(adj, A, [_|_]), _, fail),
+    (   catch(expand:ex_wn_offsets(adj, A, [_|_]), _, fail) -> true ; aq_participle(A) ),
     aq_plain_adjs(T, Mods, Rest).
 aq_plain_adjs(T, [], T).
+
+%% A verb's participle in -ed before a noun (`stored food', since
+%% 1.241.0): a modifier as an adjective is, where the writer writes it
+%% back.
+aq_participle(A) :-
+    atom_concat(B, ed, A), atom_length(B, Len), Len >= 2,
+    (   V = B ; atom_concat(B, e, V) ; atom_concat(V0, i, B), atom_concat(V0, y, V) ),
+    catch(expand:ex_wn_offsets(verb, V, [_|_]), _, fail), !.
 
 %% The object's readings, each tried (since 1.238.0; through 1.237.0 the
 %% first one stood, and `A loom holds long threads under tension.' had no

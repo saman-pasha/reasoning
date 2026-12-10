@@ -1552,6 +1552,160 @@ stalagmite's question through the loop, 1; trials).
    no tool are as at 1.237.0; `A mixer mixes batter.` and `A pore lets
    sweat out.` are not read.
 
+**1.241.0: WORDS THAT NO TABLE HAS** (the owner, 2026-12-10: "Next";
+the 1.240.0 not-done list).
+
+**The cause of the sentences not read** (item 1). The 50 sentences that
+the four seen sets left unread were each given to the reader alone: 43
+have no reading at all, 4 have a reading with a `that` the sentence has
+not, and 3 are two clauses that the loop does not split. So the reader
+is the cause, and the largest single class is A WORD THAT ITS TABLES
+HAVE NOT: `millipede` and `tanner` (WordNet has both, the reader's noun
+list has neither), `craftsperson`, `landform`, `spinnerets`,
+`stringed`.
+
+**A noun's row for the time of a question** (items 1 and 3;
+`aq_teach/3`, `aq_new_word/5`; `typology_noun_add/3` and
+`typology_adjective_add/2`, new in the reader). Where a word of the
+question or of a model's reply is of no class to the reader, the loop
+gives the reader a row for it, and takes the row back when the question
+is answered:
+
+| the word | its row |
+|---|---|
+| WordNet has it as a noun, or as the plural of one (`millipede`, `tanner`; `volcanoes`, where the reader's row says `volcanos`) | a noun |
+| no class of WordNet has it, and it stands after `a` or `an` (adjectives between or none) at a phrase's end (`A cooper is a craftsperson.`, `a low flat landform at the mouth`) | a noun |
+| the same in the QUESTION, after an article or as a plural in -s (`What is a quokka?`, `What are quokkas?`) | a noun |
+| the same in a reply, a plural in -s after an adposition (`from spinnerets on the abdomen`) | a noun |
+| no class of WordNet has it, it ends in -ed and stands before a noun's or an adjective's word (`a stringed musical instrument`) | an adjective |
+| a verb's form (WordNet has `hanging` and `entering` as nouns), a name (`Australia`), a word of the grammar (`why`, `while`, `might`) | none |
+
+No tool knows such a noun, so a sentence about it is the model's alone;
+but it is read, it is said in the answer, it goes to the second opinion
+as any other, and its nouns go to the next round. Through 1.240.0 `What
+is a quokka?` was no question at all.
+
+**Three more rules.** The subject of the FIRST sentence of an answer is
+on the topic where the question asks for no definition
+(`aq_first_topic/5`): the answer to `Why do volcanoes erupt?` begins
+`The magma rises because ...`, and that sentence and the next were
+another subject. Where the reader's two clauses are no parts, the
+sentence's WORDS are split at `and` before a verb's form in -s, and
+each part is read alone with the first part's subject words
+(`aq_and_words/3`, item 2: `The tilted surface deflects air downward.`,
+`The tilted surface produces lift.`). The plain reading takes a verb's
+participle in -ed before a noun (`aq_participle/1`: `A seed contains a
+tiny plant and stored food.` is read). And two faults on the way: a
+plain question's nouns were read from the STEMS of its words (`Why do
+leaves fall?` had the noun `leave`; now `leaf`), and the reader wrote
+`an ukulele`: `a` stands before `uk`, `ute`, `uti`, `ura`, `uri` and
+`ewe` now (templates/english.pl), so `A ukulele has four strings.` is
+read, and proved.
+
+**The measure, held out: a fifth set.** tools/answer/questions5.txt has
+48 new questions, written after the rules above were made, answered by
+the model of the first and third sets, the loop run over the same
+replies once at each version, and no rule changed after. (Seventeen
+questions of the first draft were questions, or about nouns, of an
+earlier set; they were replaced after the draft's run was counted and
+before its sentences were read.) tools/answer/earnest5.txt has the 160
+sentences as 1.241.0 gives them.
+
+| held out: the fifth set | 1.240.0 | 1.241.0 |
+|---|---|---|
+| questions that the loop does not read | 5 | 0 |
+| sentences as the loop has them | 139 | 160 |
+| in the answer, second opinion off | 105 | 140 |
+| in the answer and DAMAGED by the loop | 0 | 0 |
+| not read / another subject | 26 / 8 | 14 / 6 |
+| in the answer, second opinion on | 127 | 151 |
+| of them not read, kept by the second opinion | 22 | 11 |
+| not read and dropped / denied by the second opinion | 4 / 0 | 3 / 0 |
+
+The five questions that 1.240.0 does not read ask for a saola, a
+blobfish, a kalimba, a didgeridoo and a barista. **The session read the
+160 sentences** (a language model, not a person): 160 true, none false,
+none damaged. Seventeen are not the model's own words: each is one part
+of a sentence of two verbs, or has the question's noun where the model
+wrote `the mammal`, `the instrument`, `the telephone` or `the lattice`.
+A person may read four differently: three say a hypothesis as a fact
+(the flamingo's heat loss; the zebra's outline and its herd mates), and
+`A common count gives an earthworm ten hearts.` counts each of five
+pairs of arches as two.
+
+| the 160 true sentences of the fifth set (tools/answer/support.pl) | 1.240.0 | 1.241.0 |
+|---|---|---|
+| a tool proves them | 8 | 8 |
+| WordNet's definitions hold them whole | 10 | 11 |
+| held by an object or by their kind | 2 | 2 |
+| held by the core alone | 22 | 24 |
+| the model's alone | 76 | 102 |
+| not read | 42 | 13 |
+
+So what is read now and was not is nearly all the MODEL'S ALONE: the
+rows make a sentence readable, and no tool knows more of a quokka than
+before. (The measure's reading was given the loop's rows after the
+held-out run, `aq_read/3`: a fix of the tool, which read 42 of the 160
+as unread at both versions; the loop's rules and the table above are
+as measured.) **The second opinion over the whole fifth set**
+(support.pl's `second`, 6 calls a model), of the 139 true sentences
+sent: the same model 136 true and 3 unsure, the other model 137 true
+and 2 unsure, NONE false. The same model is unsure of the zebra's two
+hypotheses, which the session marked too.
+
+**The seen sets**, the loop over the cached replies, second opinion
+off (in the answer / not read):
+
+| | 1.240.0 | 1.241.0 |
+|---|---|---|
+| the first set, 153 sentences | 136 / 14 | 142 / 8 |
+| the second set, 153 | 134 / 13 | 136 / 11 |
+| the third set, 145 | 132 / 13 | 136 / 9 |
+| the fourth set, 138 and now 147 (both its unread questions are answered) | 125 / 10 | 139 / 5 |
+
+Of the 50 unread sentences 17 are read. Of the six samples no line
+moves. The stub tests: test/answer.pl, 47 sections (1 new), 211 checks;
+lesson 13 with one part more (35). **The live run, 1.241.0**, the same
+four questions: 12 calls, all from the cache, and every answer as at
+1.240.0 to the letter. The cache has 110 new replies: 50 answers
+(48 of the fifth set, 2 of the fourth) and 60 second opinions (the
+fifth set in the loop, 48; support.pl's, 6 a model). Eight answers to
+the draft's replaced questions are not used and not in the repository.
+
+**Not done** (1.241.0):
+
+1. THE READER'S OWN GAPS are as they were: 33 of the four seen sets' 598
+   sentences and 14 of the fifth's 160 are not read. A noun with a name
+   after it (`The planet Mars has two moons.`, `The moon Phobos orbits
+   Mars.`: all three sentences of that answer), `helps` or `lets`
+   before a verb (`A tendon helps move a joint.`), a participle after a
+   noun (`An enzyme called luciferase ...`, `hanging from a cave
+   ceiling`), a clause after `when` with no subject (`when
+   threatened`), a range (`three to six valves`), `each other`, two
+   verbs joined by `or`, and `prey` with no article.
+2. A word of no table gets a row only where its place says that it is a
+   noun: after `a` or `an`, or in the question. After `the`, or as a
+   singular with no article in a reply, it gets none; and a wrong
+   spelling in the question is taken for a noun (`What is a
+   calculater?` is asked as it stands, and no sentence about a
+   calculator is on its topic).
+3. Another subject: 9 sentences of the seen sets and 6 of the fifth are
+   still dropped (`A touchscreen displays information.`, `A tear gland
+   releases tears.`, `A player buzzes lips into one end.`). Each is
+   true and of its answer.
+4. No tool checks more than before: 102 of the fifth set's 160
+   sentences are the model's alone, and the second opinion is the
+   model's word again. It still does not see a sentence that the loop
+   damaged (1.240.0).
+5. A number that a definition says of another noun, or with the article
+   alone, is the model's (1.240.0's item 5).
+6. Two sentences false in a detail in 738 that models wrote in earnest
+   (five sets), by a reader that is a language model: still no rate. A
+   reader that is no language model is wanted.
+7. Sample 6's nouns (9 of 24 wrong or none) and its true sentences with
+   no tool are as at 1.237.0; `A mixer mixes batter.` and `A pore lets
+   sweat out.` are not read.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

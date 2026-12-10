@@ -1,0 +1,251 @@
+# tools/answer/earnest5.txt -- the sentences a language model wrote IN
+# EARNEST to a fifth set of questions (since 1.241.0), HELD OUT:
+# tools/answer/earnest.pl over tools/answer/questions5.txt, 48
+# questions, written after 1.241.0's rules were made, answered by the
+# model of earnest1.txt and earnest3.txt, and run once at 1.240.0 and
+# once at 1.241.0 over the same replies, with no rule changed after.
+# These are the 160 sentences as 1.241.0 gives them. 1.240.0 gives 139:
+# it reads no question about a word that WordNet has not (saola,
+# blobfish, kalimba, didgeridoo, barista). A line `# not in the answer
+# (WHY):' stands before a sentence that the loop does not say. Read by
+# tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.241.0, a language model and not
+# a person, from what it knows and with no other source: `+' true as a
+# general fact, `-' false, `!' a sentence that THE LOOP DAMAGED. It
+# found no false sentence and none damaged: 160 `+'. Seventeen of the
+# sentences are not the model's own words: each is one part of a
+# sentence of two verbs, or has the question's noun where the model
+# wrote `the mammal', `the instrument', `the telephone' or `the
+# lattice'. A person's reading may differ on four: three say a
+# hypothesis as a fact (the flamingo's heat loss, and the zebra's
+# outline and herd mates), and `A common count gives an earthworm ten
+# hearts.' counts each of the five pairs of aortic arches as two.
+# What is a numbat?
++ A numbat is a small marsupial.
++ A numbat has a long slender snout.
++ A numbat eats termites.
++ A numbat lives in Australian woodlands.
+# What is a pika?
++ A pika is a small plant-eating mammal related to rabbits.
++ The pika lives on rocky mountain slopes.
++ A pika gathers grass and herbs for winter food.
++ The pika whistles a sharp alarm call.
+# What is a binturong?
++ A binturong is a large tree-dwelling mammal from Southeast Asia.
++ A binturong has shaggy black fur and a long prehensile tail.
++ The binturong climbs trees.
++ The binturong eats fruit and small animals.
++ The animal produces a popcorn-like scent.
+# What is a saola?
++ A saola is a rare forest animal from the Annamite Mountains.
++ A saola has two long straight horns.
++ A saola lives in dense forests near water.
++ A saola avoids people.
++ A saola is rarely seen.
+# What is a blobfish?
++ A blobfish is a deep-sea fish.
++ A blobfish lives on the ocean floor near Australia and New Zealand.
++ A blobfish has soft flesh and a large head.
++ A blobfish eats small crustaceans.
+# What is a caracal?
++ A caracal is a wild cat.
++ The caracal has long black ear tufts.
++ The caracal hunts birds and small mammals.
++ The caracal lives in Africa and Asia.
+# What is a theremin?
++ A theremin has two antennas.
++ A player moves hands near the antennas to change pitch and volume.
++ The theremin produces an eerie sliding tone without physical contact.
+# What is a kalimba?
++ A kalimba is a small hand-held musical instrument.
++ A kalimba has metal tines mounted on a wooden resonator.
++ A player plucks the tines with the thumbs to produce sound.
+# What is a didgeridoo?
++ A didgeridoo is a long wooden wind instrument from Aboriginal Australian traditions.
++ A didgeridoo produces a deep continuous drone.
+# not in the answer (it is about another subject):
++ A player buzzes lips into one end.
+# What is a spork?
++ A spork is an eating utensil.
++ A spork combines a spoon bowl and fork tines.
++ A spork scoops soft food.
++ A spork spears solid food.
+# What is a drone?
++ A drone is a flying machine.
++ A drone flies without a person on board.
++ A remote controller guides the drone.
++ A drone can carry a camera.
+# What is a router?
++ A router is a network device.
++ A router sends data between different networks.
++ A router chooses a path for each data packet.
+# not in the answer (the reader cannot read it):
++ A router connects computers to each other and to the internet.
+# What is a podcast?
++ A podcast is a series of digital audio episodes.
++ A listener plays a podcast through a phone or a computer.
+# not in the answer (the reader cannot read it):
++ The episodes focus on a topic or tell a story.
+# What is a smartphone?
++ A smartphone is a portable telephone.
++ A smartphone runs software applications.
+# not in the answer (it is about another subject):
++ A touchscreen displays information.
+# not in the answer (it is about another subject):
++ A touchscreen accepts finger input.
+# not in the answer (it is about another subject):
++ A wireless connection links the device to the internet.
+# What is a locksmith?
++ A locksmith is a skilled tradesperson.
++ A locksmith installs locks in doors and buildings.
++ A locksmith opens locked doors for customers.
++ A locksmith makes keys for locks.
+# What is a thatcher?
++ A thatcher is a skilled tradesperson.
++ A thatcher installs straw or reed roofing.
++ A thatcher repairs old straw or reed roofs.
+# What is a farrier?
++ A farrier is a skilled worker.
++ A farrier makes horseshoes.
++ A farrier trims horse hooves.
++ A farrier fits horseshoes to horse hooves.
+# What is a barista?
++ A barista is a coffee shop worker.
++ A barista prepares espresso drinks.
++ A barista serves customers.
++ A barista operates coffee equipment.
++ A barista keeps the work area clean.
+# What is a trellis?
++ A trellis is a flat lattice frame.
++ A trellis supports climbing plants.
++ A climbing plant grows upward on the trellis.
+# What is a periscope?
++ A periscope is a tube with mirrors or prisms.
++ The mirrors bend light along the tube to the viewer's eye.
++ A periscope helps a submarine crew look at the water surface.
+# not in the answer (the reader cannot read it):
++ A periscope lets a viewer see objects above or around a barrier.
+# How many legs does a woodlouse have?
++ A woodlouse has fourteen legs.
++ A woodlouse uses the legs for walking.
+# How many wings does a mayfly have?
++ A mayfly has four wings.
++ A mayfly flies with four wings.
+# How many strings does a double bass have?
++ A double bass has four strings.
++ The strings produce low musical notes.
+# How many sides does a trapezoid have?
++ A trapezoid has four sides.
++ A trapezoid includes two parallel sides.
+# How many faces does a pyramid have?
++ A square pyramid has five faces.
++ The base forms one face.
++ The four triangular sides form the other faces.
+# How many hearts does an earthworm have?
++ An earthworm has five pairs of aortic arches.
++ The aortic arches act as hearts.
++ A common count gives an earthworm ten hearts.
+# How many stomachs does a llama have?
++ A llama has three stomach compartments.
++ A stomach compartment breaks down fibrous plant material.
++ A stomach compartment absorbs nutrients from the plant material.
+# How many players does a polo team have?
++ A polo team has four players.
++ A polo team fields four mounted riders.
+# How many cards does a tarot deck have?
++ A tarot deck has 78 cards.
+# not in the answer (the reader cannot read it):
++ A tarot deck contains major arcana cards and minor arcana cards.
+# not in the answer (the reader cannot read it):
++ A major arcana group has 22 cards.
+# not in the answer (the reader cannot read it):
++ A minor arcana group has 56 cards.
+# How many seconds does a minute have?
++ A minute has sixty seconds.
++ The second is the smaller time unit.
+# not in the answer (the reader cannot read it):
++ The number sixty counts the seconds in one minute.
+# How many days does a leap year have?
++ A leap year has 366 days.
++ A leap year adds one extra day to February.
+# How many strings does a lyre have?
++ A traditional lyre has seven strings.
++ The seven strings produce musical pitches.
+# How many wheels does a rickshaw have?
++ A rickshaw has two wheels.
++ A rickshaw carries passengers.
++ A rickshaw moves on roads.
+# How many arms does a cuttlefish have?
++ A cuttlefish has eight arms.
++ A cuttlefish has two tentacles.
+# How many toes does an iguana have?
++ The iguana has five toes on each foot.
++ The iguana has twenty toes in total.
+# How many horns does a triceratops have?
++ A triceratops has three horns.
++ A triceratops carries two horns above the eyes.
++ A triceratops carries one horn on the nose.
+# How many moons does Mars have?
+# not in the answer (the reader cannot read it):
++ The planet Mars has two moons.
+# not in the answer (the reader cannot read it):
++ The moon Phobos orbits Mars.
+# not in the answer (the reader cannot read it):
++ The moon Deimos orbits Mars.
+# How many tusks does a walrus have?
++ A walrus has two tusks.
++ The tusks grow from the upper jaw.
+# How many valves does a tuba have?
++ A common tuba has four valves.
++ A tuba uses the valves to change pitch.
+# not in the answer (the reader cannot read it):
++ A tuba has three to six valves.
+# How many chambers does a frog heart have?
++ A frog heart has three chambers.
++ A frog heart has two atria.
++ A frog heart has one ventricle.
+# Why do onions make people cry?
++ A cut onion releases an enzyme.
++ The enzyme makes a sulfur gas.
++ The gas irritates nerve endings in an eye.
+# not in the answer (it is about another subject):
++ A tear gland releases tears.
+# Why do dominoes fall in a chain?
++ A standing domino stores potential energy.
++ A falling domino strikes the next domino.
++ The strike transfers energy to the next domino.
++ The next domino falls.
++ The next domino strikes a following domino.
+# Why do buffaloes wallow in mud?
++ A buffalo wallows in mud to cool the body.
++ The mud coats the skin of a buffalo.
++ The mud blocks biting insects.
++ A wallow protects a buffalo from sun and heat.
+# Why do flamingoes stand on one leg?
++ A flamingo stands on one leg to reduce heat loss from bare legs.
++ The posture may also reduce muscle fatigue.
+# not in the answer (it is about another subject):
++ The exact reason remains uncertain.
+# not in the answer (the reader cannot read it):
++ The one-legged posture helps the flamingo keep warm in cold water.
+# Why do fireflies glow?
++ A firefly produces light through a chemical reaction.
++ The reaction combines luciferin with oxygen.
++ The glow helps fireflies attract mates.
+# not in the answer (the reader cannot read it):
++ An enzyme called luciferase speeds the reaction.
+# How do vaccines work?
++ A vaccine exposes the body to a harmless part or weakened form of a germ.
++ The immune system learns to recognize the germ and make antibodies.
+# not in the answer (the reader cannot read it):
++ A later infection meets a fast defense and causes little or no illness.
+# How does a compass work?
++ A compass contains a small magnetized needle.
++ The needle turns freely on a pivot.
++ The needle aligns with Earth's magnetic field.
++ The needle points toward magnetic north.
+# Why do zebras have stripes?
++ A zebra's stripes repel biting flies.
++ The stripe pattern breaks up a zebra's outline against tall grass.
++ The black and white bands help zebras recognize herd mates.

@@ -53,7 +53,9 @@
 %% says it, and two verbs of one subject as two sentences (33). Since
 %% 1.240.0: a sentence the reader cannot read kept where the second
 %% opinion says true, the topic by `the N' that the reply named, and a
-%% number in a definition's other words (34).
+%% number in a definition's other words (34). Since 1.241.0: a word that
+%% no table has gets a noun's row for the question, the first sentence
+%% of an answer is on the topic, and the words are split at `and' (35).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -104,6 +106,7 @@ main :-
     the_models_own_words,
     numbers_and_two_verbs,
     not_read_and_named,
+    words_no_table_has,
     another_subject,
     format("~ndone~n", []).
 
@@ -754,8 +757,8 @@ numbers_and_two_verbs :-
     ).
 
 %% 34. NOT READ, AND NAMED BEFORE. The reader cannot read every sentence
-%% (`A luthier builds stringed instruments.': it does not know
-%% `stringed'). Through 1.239.0 the loop dropped each such sentence.
+%% (`A tendon helps move a joint.': it reads no verb after `helps').
+%% Through 1.239.0 the loop dropped each such sentence.
 %% Since 1.240.0 one that has a word of the round's topic goes to the
 %% SECOND OPINION with the sentences no tool holds: `true' keeps it, in
 %% the model's words and said as not read; any other verdict, or no
@@ -770,12 +773,12 @@ numbers_and_two_verbs :-
 not_read_and_named :-
     (   wordnet_here
     ->  fresh, answer_set(depth, 1), answer_set(join, off),
-        stub('What is a luthier?', 'A luthier is a craftsperson. A luthier builds stringed instruments.'),
-        assertz(reason_live_stub('A luthier is a craftsperson.', judge, '1 true\n2 false')),
-        answer_question(english, 'What is a luthier?', _, answer(_, I, D, _)),
+        stub('What is a tendon?', 'A tendon stiffens when stretched. A tendon helps move a joint.'),
+        assertz(reason_live_stub('A tendon stiffens when stretched.', judge, '1 true\n2 false')),
+        answer_question(english, 'What is a tendon?', _, answer(_, I, D, _)),
         findall(T-K, member(item(T, [model|_], K), I), TKs),
-        must('not read, and true', TKs, ['A luthier builds stringed instruments.'-unread(twice)]),
-        must('not read, and false', D, [dropped('A luthier is a craftsperson.', unread)]),
+        must('not read, and true', TKs, ['A tendon helps move a joint.'-unread(twice)]),
+        must('not read, and false', D, [dropped('A tendon stiffens when stretched.', unread)]),
         fresh, answer_set(depth, 1), answer_set(join, off),
         stub('What is a geode?', 'A geode contains a cavity lined with crystals. A hard outer shell surrounds the cavity.'),
         answer_question(english, 'What is a geode?', _, answer(_, I2, D2, _)),
@@ -784,6 +787,42 @@ not_read_and_named :-
         findall(V, ( member(S, ['A unicycle has one wheel.', 'A lizard has four legs.']),
                      answer:aq_read(english, S, C), answer:aq_check(store_fact, C, S, V) ), Vs),
         must('a single wheel, two pairs of legs', Vs, [agrees([wordnet]), supported]),
+        answer_set(depth, 2), answer_set(join, on)
+    ;   show('WordNet', not_there)
+    ).
+
+%% 35. WORDS THAT NO TABLE HAS. The reader reads no sentence with a word
+%% that its tables have not, and through 1.240.0 `What is a quokka?' was
+%% no question at all. Since 1.241.0 the loop gives the reader a noun's
+%% row for such a word, for the time of the question: the question's own
+%% word (`a quokka', `quokkas'), a noun or a plural that WordNet has and
+%% the reader has not (`millipede', `volcanoes'), and a word of no table
+%% where a noun stands (`A cooper is a craftsperson.'). The rows are
+%% taken back at the question's end. The subject of the FIRST sentence
+%% of an answer to a why or a how question is on the topic (`The magma
+%% rises ...'). And where the reader takes the second of two verbs for a
+%% noun, the sentence's words are split at `and' (`A wing deflects air
+%% downward and produces lift.').
+words_no_table_has :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a quokka?', 'A quokka is a small marsupial. Quokkas live in Australia.'),
+        answer_question(english, 'What is a quokka?', A, answer(_, I, D, _)),
+        findall(T, member(item(T, [model|_], _), I), Ts),
+        must('a quokka', Ts-D, ['A quokka is a small marsupial.', 'Quokkas live in Australia.']-[]),
+        show('the answer', A),
+        ( catch(typology_read(english, 'A quokka is a small marsupial.', _), _, fail) -> After = read ; After = not_read ),
+        must('after the question, the reader has no quokka', After, not_read),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('Why do volcanoes erupt?', 'The magma rises under a volcano. A volcano releases the gas.'),
+        answer_question(english, 'Why do volcanoes erupt?', _, answer(_, I2, D2, _)),
+        findall(T, member(item(T, [model|_], _), I2), Ts2),
+        must('volcanoes, and the magma', Ts2-D2, ['The magma rises under a volcano.', 'A volcano releases the gas.']-[]),
+        fresh, answer_set(depth, 1), answer_set(join, off),
+        stub('What is a wing?', 'A wing is a limb. A wing deflects air downward and produces lift.'),
+        answer_question(english, 'What is a wing?', _, answer(_, I3, _, _)),
+        findall(T, member(item(T, [model|_], _), I3), Ts3),
+        must('the words split at and', Ts3, ['A wing is a limb.', 'A wing deflects air downward.', 'A wing produces lift.']),
         answer_set(depth, 2), answer_set(join, on)
     ;   show('WordNet', not_there)
     ).

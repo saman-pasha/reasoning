@@ -356,6 +356,35 @@ the file, and then wants a model or the cached replies. **The second
 opinion's verdict changes with the batch**: the loop's own call and
 support.pl's 25-a-call disagree on which true sentence is false.
 
+Since 1.241.0 (the 1.240.0 not-done list): **`aq_teach/3` gives the
+reader rows for words that it has in no class** (`aq_new_word/5`; the
+question's words at the top of `answer_question/4`, a reply's in
+`aq_reply/7`), through `typology_noun_add/3` and
+`typology_adjective_add/2`, kept as `'$aq_row'/3` and taken back by
+`aq_untaught/1` in the question's cleanup. `aq_order/2` to
+`aq_paragraph/2` now run INSIDE that cleanup's goal, because the writer
+needs the rows. A test that reads a sentence of an unknown word after a
+question must expect it unread again. **A row is given only where the
+reader has no class for the word** (`typology:ty_word_class/3`), so a
+word of the grammar that has none (`why`) needs
+`aq_function_word/1`, a verb's form `aq_verb_word/1`, and a word with a
+capital inside its sentence is a name (`aq_capitals/2`): a row for
+`australia` would make the name a noun, and the next round would
+define it. **The measure's `aq_read/3` teaches its one sentence and
+takes back only the rows that it added.** **`aq_first_topic/5`** adds
+the first sentence's subject to the topic only where no noun phrase is
+defined (`NP == none`) and the round is the question's (`Max == inf`):
+a definition's first sentence about another thing is still another
+subject. **`aq_and_words/3`** is tried only where the miner gave
+`several(and, _)` and `aq_and_split/4` failed; both parts must read
+with one subject. **A held-out set's questions are checked against the
+earlier sets before the run** (`grep -lxF` each question over
+tools/answer/earnest.txt and questions2..4.txt): the fifth set's first
+draft had 17 seen questions, and 8 replies were paid for and thrown
+away. **The same-model duplicates hit the cache**, which is how the
+fault showed (48 calls, 39 new files). **Never print a cache file**: it
+has the endpoint's model name.
+
 ## The action expander (the owner, 2026-12-07)
 
 **Each action a mined sentence asks for, handed to every tool that takes
