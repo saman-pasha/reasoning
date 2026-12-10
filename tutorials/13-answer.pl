@@ -60,7 +60,11 @@
 %% head, and a sentence about another subject is kept in the question's
 %% own round (36). Since 1.243.0: two verbs that `or' joins are one
 %% sentence that a check of one part holds, a list with no comma is
-%% read, and more words get a noun's row (37).
+%% read, and more words get a noun's row (37). Since 1.244.0: a number
+%% that the reader reads in no words is one word with hyphens, the
+%% plain reading takes a plural subject, a subject with `of' and two
+%% objects that `or' joins, and a determiner that counts is no article
+%% (38).
 %%
 %% WordNet's parts show `not_there' where its files are not there
 %% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
@@ -115,6 +119,7 @@ main :-
     read_by_its_head,
     another_subject,
     two_parts_with_or,
+    numbers_of_one_word,
     format("~ndone~n", []).
 
 %% A question as if none was asked before: the knowledge base, the
@@ -468,6 +473,57 @@ two_parts_with_or :-
     ;   show('WordNet', not_there)
     ).
 
+%% 38. A NUMBER OF ONE WORD, AND MORE PLAIN READINGS (since 1.244.0). The
+%% reader reads `three hundred sixty-five days' and no `two hundred four
+%% squares'. So a number that it reads in no words is ONE WORD with
+%% hyphens for the reading (`two-hundred-four'; 1,440 is
+%% `one-thousand-four-hundred-forty'), with an adjective's row for the
+%% question. The sentence is said with the model's digits, and the tools
+%% hold its core (the number is the model's). A year stays (`in 1945').
+%% A word that no table has gets a noun's row after a number too (`ten
+%% finlets'), and a noun that the reader has only in the singular gets a
+%% plural the same as it (`A few starfish have more arms.'). The plain
+%% reading takes a plural subject (`The closed vocal cords produce the
+%% hic sound.'), a subject with `of' (`The front pair of legs carries
+%% claws.') and two objects that `or' joins (`A ladle scoops soup or
+%% stew from a pot.': one claim, where the reader gave two parts of
+%% which the first said less than the sentence). And a determiner that
+%% counts is no article: `A few starfish have more arms.' is no repeat
+%% of `A starfish has five arms.', and `Starfish' after it is not
+%% `They'.
+numbers_of_one_word :-
+    (   wordnet_here
+    ->  fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        Chess = 'A chessboard contains 204 squares of all sizes.',
+        stub('How many squares does a chessboard have?', Chess),
+        answer_question(english, 'How many squares does a chessboard have?', A, answer(_, I, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I), TKs),
+        must('read, and held by its core', TKs, [Chess-core('A chessboard contains squares of all sizes.')]),
+        show('the answer', A),
+        ( answer:'$aq_claim'(Chess, C) -> true ; C = none ),
+        must('its claim', C,
+             clause(contain, present, pos, np(chessboard, sg, indef, []),
+                    of(np(size, pl, all, []), np(square, pl, indef, ['two-hundred-four'])))),
+        fresh, answer_set(depth, 1), answer_set(second, off),
+        stub('How many arms does a starfish have?',
+             'A starfish has five arms. A few starfish have more arms. Starfish have six arms.'),
+        answer_question(english, 'How many arms does a starfish have?', A2, answer(_, _, D2, _)),
+        must('no repeat, and no `They'' for the few', A2-D2,
+             'A starfish has five arms. A few starfish have more arms. Starfish have six arms.'-[]),
+        fresh, answer_set(depth, 1), answer_set(join, off), answer_set(second, off),
+        Ladle = 'A ladle scoops soup or stew from a pot.',
+        stub('What is a ladle?', Ladle),
+        answer_question(english, 'What is a ladle?', _, answer(_, I3, _, _)),
+        findall(T-K, member(item(T, [model|_], K), I3), TKs3),
+        must('one claim with two objects: the model''s alone', TKs3, [Ladle-model]),
+        ( answer:'$aq_claim'(Ladle, C3) -> true ; C3 = none ),
+        must('its claim', C3,
+             clause(scoop, present, pos, np(ladle, sg, indef, []), or([np(soup, sg, mass, []), np(stew, sg, mass, [])]),
+                    [pp(from, np(pot, sg, indef, []))])),
+        answer_set(depth, 2), answer_set(join, on), answer_set(second, on)
+    ;   show('WordNet', not_there)
+    ).
+
 %% 15. A NOUN PHRASE THAT REFERS BACK. The model says `A volcano is an
 %% opening ...', then `The opening ...': the second is about the volcano,
 %% and the answer says so.
@@ -808,19 +864,21 @@ every_sentence :-
 %% the sentence. Where the writer only moved the words (`the identity of
 %% a signer', `a signer's identity') the sentence is said in the model's
 %% own words. Where the text has a word the sentence has not (the reader
-%% read `The front pair of legs carries claws.' as the front THAT a pair
-%% of legs carries, which claws) the reading is not the sentence's, and
-%% the sentence is not read. And a question the reader does not read
+%% reads `The gluten network traps gas bubbles.' as the gluten THAT
+%% network traps gas, which bubbles) the reading is not the sentence's,
+%% and the sentence is not read (through 1.243.0 the lesson's sentence
+%% was `The front pair of legs carries claws.', which part 38 reads).
+%% And a question the reader does not read
 %% (`Why is the sky blue?') is asked as it stands where a model can be
 %% asked: its nouns are the topic.
 the_models_own_words :-
     (   wordnet_here
     ->  fresh, answer_set(depth, 1), answer_set(join, off),
-        stub('What is a notary?', 'A notary certifies the identity of a signer. The front pair of legs carries claws.'),
+        stub('What is a notary?', 'A notary certifies the identity of a signer. The gluten network traps gas bubbles.'),
         answer_question(english, 'What is a notary?', _, answer(_, I, D, _)),
         findall(T, member(item(T, [model|_], _), I), Ts),
         must('the model''s words', Ts, ['A notary certifies the identity of a signer.']),
-        must('not read', D, [dropped('The front pair of legs carries claws.', unread)]),
+        must('not read', D, [dropped('The gluten network traps gas bubbles.', unread)]),
         fresh, answer_set(depth, 1), answer_set(join, off),
         stub('Why is the sky blue', 'The sky looks blue.'),
         answer_question(english, 'Why is the sky blue?', T2, _),
@@ -860,10 +918,11 @@ numbers_and_two_verbs :-
     ).
 
 %% 34. NOT READ, AND NAMED BEFORE. The reader cannot read every sentence
-%% (`A trowel has 204 uses.': it reads `two hundred' and no `two hundred
-%% four'; through 1.242.0 the lesson's sentence was `A trowel spreads
-%% mortar or digs small holes.', which part 37 reads). Through 1.239.0
-%% the loop dropped each such sentence.
+%% (`The number one counts the handles on one trowel.'; through 1.242.0
+%% the lesson's sentence was `A trowel spreads mortar or digs small
+%% holes.', which part 37 reads, and in 1.243.0 `A trowel has 204
+%% uses.', which part 38 reads). Through 1.239.0 the loop dropped each
+%% such sentence.
 %% Since 1.240.0 one that has a word of the round's topic goes to the
 %% SECOND OPINION with the sentences no tool holds: `true' keeps it, in
 %% the model's words and said as not read; any other verdict, or no
@@ -878,11 +937,11 @@ numbers_and_two_verbs :-
 not_read_and_named :-
     (   wordnet_here
     ->  fresh, answer_set(depth, 1), answer_set(join, off),
-        stub('What is a trowel?', 'A trowel has 204 uses. The number two counts the edges on one trowel.'),
-        assertz(reason_live_stub('A trowel has 204 uses.', judge, '1 true\n2 false')),
+        stub('What is a trowel?', 'The number one counts the handles on one trowel. The number two counts the edges on one trowel.'),
+        assertz(reason_live_stub('The number one counts the handles on one trowel.', judge, '1 true\n2 false')),
         answer_question(english, 'What is a trowel?', _, answer(_, I, D, _)),
         findall(T-K, member(item(T, [model|_], K), I), TKs),
-        must('not read, and true', TKs, ['A trowel has 204 uses.'-unread(twice)]),
+        must('not read, and true', TKs, ['The number one counts the handles on one trowel.'-unread(twice)]),
         must('not read, and false', D, [dropped('The number two counts the edges on one trowel.', unread)]),
         fresh, answer_set(depth, 1), answer_set(join, off),
         stub('What is a geode?', 'A geode contains a cavity lined with crystals. A hard outer shell surrounds the cavity.'),

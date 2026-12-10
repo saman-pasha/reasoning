@@ -2178,6 +2178,253 @@ read, as the trowel's `or` is read now). Lesson 13: part 37, and part
 8. Sample 6's nouns (9 of 24 wrong or none) are as at 1.237.0; `A pore
    lets sweat out.` is not read (`A mixer mixes batter.` is read now).
 
+**1.244.0: A NUMBER OF ONE WORD, AND MORE PLAIN READINGS** (the owner,
+2026-12-10: "Next"; the 1.243.0 not-done list, item 1).
+
+1.243.0 left 17 sentences of the seven sets out of the answers: 8 of
+the six seen sets and 9 of the seventh. This version reads 8 of the 17.
+Each change below is for a shape that those sentences have. ON A NEW
+HELD-OUT SET THE CHANGES GAIN NOTHING (below): the two versions give
+the same answers there.
+
+**A number that the reader reads in no words** (`aq_number_text/2`,
+`aq_number_hyphen/2`). The reader reads `three hundred sixty-five days`
+and `three hundred thirteen days`, and no `two hundred four squares`:
+after `hundred` it takes a number's word that is an adjective's, and
+one to twelve, twenty, thirty, forty and fifty are determiners. It
+reads no thousands with hundreds after them. Such a number is ONE WORD
+with hyphens for the reading (`two-hundred-four`; 1,440 is
+`one-thousand-four-hundred-forty`), and the word gets an adjective's
+row for the question (`aq_teach/3`, `aq_hyphen_numbers/2`), as
+`sixty-five` is an adjective to the reader: `A chessboard contains 204
+squares of all sizes.` is `np(square, pl, indef, ['two-hundred-four'])`
+of all sizes. The answer says the model's digits. A comma before each
+three digits is read (`aq_number_value/3`). A YEAR STAYS in digits
+(`aq_year/2`: four digits, 1000 to 2100, after `in`, `since`, `until`,
+`by`, `during`, `from`, `before`, `after` or `around`): `The war ended
+in 1945.` is read by its head, as before.
+
+**More rows** (`aq_new_word/5`). A word that no table has, after a
+number, is a plural noun (`A mackerel has ten finlets.`). A noun that
+the reader has only in the singular gets a plural the same as it
+(`typology_noun_same_add/2`) where it stands before `have`, `are` or
+`were` with nothing, a number, or `few`, `many`, `several`, `some`,
+`most`, `all`, `both`, `these`, `those` or `other` before it (`A few
+starfish have more arms.`).
+
+**A range, and numbers in a list.** `A sitar has six or seven played
+strings.` is read by its head `A sitar has played strings.`
+(`aq_rw_range/2` takes `or` as it took `to`): the head has no number,
+so the tools hold the strings and not their count. `The lines carry
+five seven and five syllables.` gets the comma of its list
+(`aq_rw_list/2`, a number's word before a number's word after a verb)
+and is said as the model wrote it.
+
+**The plain reading** (`aq_plain_read/3`) is the loop's own reading of
+`SUBJECT VERB OBJECT [PREPOSITION NOUN PHRASE]`, kept only where the
+writer writes the sentence back from it. It takes three shapes more:
+
+- a PLURAL SUBJECT with the verb's base form (`The closed vocal cords
+  produce the hic sound.`, which the reader read wrong at 1.243.0);
+- a subject with `of` (`The front pair of legs carries claws.`:
+  `of(np(leg, pl), np(pair, sg, def, [front]))`);
+- two objects that `or` joins, with one phrase after them (`A ladle
+  scoops soup or stew from a pot.`: ONE claim, `or([soup, stew])` and
+  `from a pot`).
+
+It stands where the reader's own reading is a misreading too
+(`aq_misread/2`, `aq_list_misread/2`), not only where the reader reads
+nothing. The third shape ends 1.243.0's item 3 for this sentence: the
+reader's two parts were `A ladle scoops soup.` and `A ladle scoops stew
+from a pot.`, and a check of the first would hold a sentence that says
+more. And for the sentences that still have two parts, a part's check
+holds the sentence only where `or` stands before a verb
+(`aq_or_halves/1`: the parts are then the sentence's two halves).
+
+**A determiner that counts is no article** (`aq_repeats/2`,
+`aq_counting/1`). The loop drops a sentence that says nothing an
+earlier one does not, a noun phrase's article aside. Through 1.243.0
+EVERY determiner was aside: `A few starfish have more arms.` was a
+repeat of `A starfish has five arms.` (nothing showed, for the reader
+did not read it). A number, `more`, `fewer`, `less` and `no` are a part
+of the claim now; `Some starfish have five arms.` after `A starfish has
+five arms.` is a repeat still. And a determiner that is no article is a
+part of a subject's key for the paragraph's `It` and `They`
+(`aq_lead_note/3`): `Starfish have six arms.` after `A few starfish
+have more arms.` is not `They have six arms.` (the few).
+
+**Faults of the first cut, found on the seen sets before the measure.**
+The first cut of the plural subject took a verb's `-s` form for a
+plural noun: `The spleen helps fight infection.` was `the spleen helps`
+(plural) that `fight` infection, and the writer wrote the sentence
+back. Over the seven sets, four sentences that 1.243.0 read were not
+read (the plain reading replaced a right reading, and a later check
+refused it), one had another claim (`The capybara lives near water in
+South America.`: `lives` a noun), and one lost its two parts. The cause
+was one: a plural subject's last word is no verb's `-s` form of a word
+that SemCor has as a verb as often as a noun (`aq_plain_verb/4`). After
+the mend the seven sets differ from 1.243.0 only in the lines below.
+This is CLAUDE.md's rule at work: a row rule or a reading is tried on
+the sentences that the reader already reads.
+
+**The measure, on a set that the rules did not see.** An eighth set of
+48 questions (tools/answer/questions8.txt: 20 ask what a thing is, 20
+ask for a number, 8 ask why or how), written after the rules above were
+made; each question and its nouns were looked for in the seven earlier
+sets and in the samples first. The model of the second, fourth and
+sixth sets answered them, and the loop ran once at 1.243.0 and once at
+1.244.0 over the same replies. No rule changed after.
+
+| the eighth set, 151 sentences | 1.243.0 | 1.244.0 |
+|---|---|---|
+| second opinion off: in the answer | 148 | 148 |
+| not read | 3 | 3 |
+| second opinion on: in the answer | 149 | 149 |
+| of them not read, and called true | 3 | 3 |
+| dropped: called false | 2 | 2 |
+
+THE TWO VERSIONS ARE THE SAME, line for line, and each sentence in the
+answer has the same kind at both. The new rules read none of the three
+sentences that are not read: `The reeds vibrate and produce musical
+notes when keys open air passages.`, `A futsal team uses four outfield
+players alongside the goalkeeper.` and `A competitor enters all five
+events.` have other shapes. The set has two sentences with a number in
+digits (`A mahjong set has 144 tiles.`, `A standard set contains 36
+tile types.`); 1.243.0 read both. The other side of the same result:
+no sentence that 1.243.0 read is read in another way, so the set shows
+no fault of the new rules.
+
+So the gain is on the sets that the rules were made from, and only
+there: 8 of 17. On held-out sets the rules of words gained 3 of 11 at
+1.243.0 and 0 of 3 now. The loop reads 148 of a new set's 151
+sentences before any new rule; each sentence that is left has a shape
+of its own, and a rule for each shape of the seen sets does not read
+the next set.
+
+The session read all 151 (tools/answer/earnest8.txt): 149 true, 2 false
+in a detail (`A tight wrapper slows both changes.`: a wrapper slows the
+bread's loss of water, not the change of its starch; `A standard set
+contains 36 tile types.`: 34 kinds, or 42 faces with the flower and
+season tiles), none damaged. Nine are not the model's own words (four
+parts of two sentences of two verbs, five with the question's noun
+where the model wrote `the monkey`, `the bird`, `the instrument`, `the
+tool` or `the grassland`).
+
+With the second opinion on, the loop dropped two sentences at both
+versions: the wrapper's (false: right) and `A competitor completes
+seven events over two days.`, which is TRUE. It kept the other false
+one (the tile types). In support.pl's list of the set, with no
+question, the verdict on the tile types moved with the list: among the
+120 sentences of one call each of the two models called it false; in a
+call with two sentences each called it true (and the wrapper's
+`unsure`). With the session's marks as they stand, the same model
+called 118 of the 119 true sentences that no check holds whole true and
+1 unsure; the other model 115 true and 4 unsure; none false.
+
+support.pl over earnest8.txt, the same at both versions: of the 149
+true sentences checked 13, supported 10, kind 5, core 20, head 1, the
+model's alone 98, not read 2. No check holds a false sentence.
+
+**The seven seen sets** (second opinion off; a sentence is in the
+answer or not):
+
+| set | sentences | 1.243.0 in, out | 1.244.0 in, out |
+|---|---|---|---|
+| 1 | 153 | 150, 3 | 152, 1 |
+| 2 | 153 | 151, 2 | 152, 1 |
+| 3 | 146 | 145, 1 | 145, 1 |
+| 4 | 147 | 147, 0 | 147, 0 |
+| 5 | 160 | 158, 2 | 158, 2 |
+| 6 | 158 | 158, 0 | 158, 0 |
+| 7 | 152 | 143, 9 | 148, 4 |
+
+1 052 and 1 060 of 1 069. Of the eight sentences that are newly in the
+answers, three are held by their core (`A few starfish have more
+arms.`, and the two boards' `204 squares of all sizes`: the tools hold
+the squares, the number is the model's), one by its head's check (the
+sitar's strings, with no number), and four are the model's alone (`The
+front pair of legs carries claws.`, `A mackerel has ten finlets.`,
+`The lines carry five seven and five syllables.`, `The closed vocal
+cords produce the hic sound.`). Two sentences that were in the answers
+changed their kind, and both are the model's alone now: the ladle's
+(one claim; a head before) and `A mackerel has eighteen fins when
+finlets count as fins.` (read whole with the row for `finlets`; at
+1.243.0 its head `A mackerel has eighteen fins.` was held by its core).
+The nine that are still out: `A lichen is a living partnership of a
+fungus and an alga or a cyanobacterium.`, `The purr also helps a cat
+self-soothe during stress.`, `The open lattice gives ice a larger
+volume than liquid water for the same mass.`, `The number sixty counts
+the seconds in one minute.`, `A later infection meets a fast defense
+and causes little or no illness.`, `The lobes push engine valves
+open.`, `The number of eyes on a scallop can reach about two hundred.`,
+`Atmospheric pressure pushes liquid up the shorter leg into the tube.`
+and `The gluten network traps gas bubbles.`. The sets' files
+(earnest.txt to earnest7.txt) keep the lines of the version that made
+them.
+
+support.pl over earnest1.txt to earnest7.txt, the sentences not read:
+2, 2, 1, 0, 2, 1 and 7 at 1.243.0; 1, 1, 1, 0, 2, 1 and 3 at 1.244.0.
+The six samples (support.txt to support6.txt) are the same line for
+line at both versions.
+
+**Seen in a probe, not mended.** `A baby has about 300 bones.`: the
+reader takes `about` for a preposition, the claim has no object, and
+the loop says the sentence as held by its core `A baby has about
+bones.`. It is so at 1.243.0 too. No sentence in the answers of the
+eight sets has `about` before a number (the scallop's is not read).
+
+A live run of four questions (`What is a calculator?`, `What is a
+volcano?`, `A whale is not a fish. What is a whale?`, `Why do birds
+fly?`): 12 calls, all 12 from the cache; the four answers are the
+answers of 1.243.0, line for line.
+
+test/answer.pl: 258 checks in 52 sections (new: `more_numbers`;
+`not_read_second` and one check of `own_words` have sentences that this
+version does not read, as `A trowel has 204 uses.` and `The front pair
+of legs carries claws.` are read now). Lesson 13: part 38, and parts 32
+and 34 have other sentences.
+
+**Not done** (1.244.0):
+
+1. THE READER'S GAPS THAT ARE LEFT: 9 of the seven seen sets' 1 069
+   sentences and 3 of the eighth's 151 are not read. An adjective after
+   its object (`push engine valves open`), `can reach about two
+   hundred`, `up the shorter leg into the tube`, a noun before a noun
+   that the writer does not write (`gas bubbles`), a helper verb and a
+   verb with a hyphen (`helps a cat self-soothe`), `The number sixty
+   counts ...`, `alongside the goalkeeper`, `all five events`, two
+   verbs before `when`, and three long sentences with `no`, `than ...
+   for` and `of ... and ... or`.
+2. THE RULES OF WORDS GAINED NOTHING ON THE HELD-OUT SET: 0 of its 3
+   unread sentences (1.243.0: 3 of 11), and 8 of 17 on the sets that
+   they were made from. A rule for each shape that is left will read
+   the seen sets and, by this measure, not the next set. The first cut
+   of one rule read six right sentences of the seen sets wrong or not
+   at all; the seven-set comparison found it, and a rule that nothing
+   compares so is not safe.
+3. `about` BEFORE A NUMBER is read as a preposition, and the core that
+   the loop names is no sentence (`A baby has about bones.`).
+4. A NUMBER OF ONE WORD IS AN ADJECTIVE to the reader, and no check
+   compares it: `204 squares` is held by its core, and the number is
+   the model's. The head of `six or seven played strings` has no
+   number. A count is checked only where a definition says it
+   (1.239.0).
+5. THE SECOND OPINION DROPPED A TRUE SENTENCE in the loop (`A
+   competitor completes seven events over two days.`) and kept a false
+   one (`36 tile types`), which each model called false in one list and
+   true in another. It is one call, and its verdict moves with what
+   stands around a sentence.
+6. No tool checks more than before: of the eighth set's 148 sentences
+   in the answer 98 are the model's alone.
+7. `P or Q`: a sentence of three parts with `or`, and `or` with `is`,
+   are not read as parts. 1.243.0's item 6 (1.242.0's items 2, 3, 5 and
+   6) is as it was.
+8. Seven sentences false in a detail in 1 219 that models wrote in
+   earnest (eight sets), by a reader that is a language model: still no
+   rate. A reader that is no language model is wanted.
+9. Sample 6's nouns (9 of 24 wrong or none) are as at 1.237.0; `A pore
+   lets sweat out.` is not read.
+
 ## THE ACTION EXPANDER (the owner, 2026-12-07)
 
 The owner: "Do the not-done list and build a tool for any action it means

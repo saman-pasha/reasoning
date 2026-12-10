@@ -458,13 +458,55 @@ phrase** (`mined(phrase, ...)`, with a verb's form among its words:
 plain noun phrase's noun before a noun is its LAST choice**, and its
 first noun is no number's word and no word that is more often a verb
 (`change brightness` is no noun phrase). **The tests' sentences that
-must stay not read** are `A trowel has 204 uses.` and `The number two
-counts the edges on one trowel.` (test/answer.pl's `not_read_second`,
-lesson 13's part 34): the version that reads them gives the section
-other ones, as this one did for the trowel's `or`. **A fault that a
+must stay not read** were `A trowel has 204 uses.` and `The number two
+counts the edges on one trowel.` at 1.243.0 (test/answer.pl's
+`not_read_second`, lesson 13's part 34; 1.244.0 reads the first and has
+others, below): the version that reads them gives the section other
+ones, as this one did for the trowel's `or`. **A fault that a
 held-out set shows is mended after the measure and SAID**: STATUS.md's
 table is the measure, the text names the mend and the count after it,
 and the seen sets are run again with the mend (the same line for line).
+
+Since 1.244.0 (the 1.243.0 not-done list, item 1): **a number that the
+reader reads in no words is ONE WORD with hyphens** (`aq_number_text/2`:
+`two-hundred-four`, `one-thousand-four-hundred-forty`), taught as an
+adjective for the question (`aq_teach/3` reads `aq_hyphen_numbers/2`
+BEFORE it makes tokens); `aq_number_words/2` walks the words with the
+word before (`aq_number_walk/3`), because **a year stays in digits**
+(`aq_year/2`), and `aq_hyphen_numbers/2` asks the same rule. A new kind
+of number goes into `aq_number_text/2`, never into a second writer of
+number words. **A row's plural can be `same`** (`aq_teach_row/3`,
+`aq_untaught_row/3`, `typology_noun_same_add/2` and `_del/2`): every
+test of a row's kind that excluded `adjective` and `bare` excludes
+`same` too. **A temporary row is taken back by a note of itself**
+(`'$ty_bare_row'/5`, `'$ty_same_row'/4` in typology.pl): a del that
+retracts by a pattern takes another row where a noun has two, and the
+first cut's guard left a `bare` copy of a noun whose plural is its own
+word (`deer`) in the table. **The plain reading** (`aq_plain_read/3`) has a subject of
+its own (`aq_plain_subject/4`: a noun phrase, or `N of N`), a verb test
+of its own (`aq_plain_verb/4`) and an object that may be two with `or`
+(`aq_plain_object/3`); `aq_plain_head/2` gives the subject's noun, and
+`aq_reread/2` lets it stand where the reader's reading is `aq_misread`
+or `aq_list_misread`. **A plural subject's last word is no verb's `-s`
+form of a verb-as-often word**: the first cut read `The spleen helps
+fight infection.` as `the spleen helps` that fight, the writer wrote it
+back (so `aq_plain_same/2` was no guard), and four read sentences of
+the seen sets were lost. **A plain reading that the writer writes back
+is not yet the sentence's reading**: run the seven-set comparison.
+**`aq_repeats/2` keeps a determiner that counts** (`aq_counting/1`: a
+number, `more`, `fewer`, `less`, `no`), and **a subject's key has
+`det(D)` where D is no article** (`aq_lead_note/3`), so `It`, `They`
+and the join stay with one group. **The tests' sentences that must
+stay not read** are now `The number one counts the handles on one
+trowel.` and `The number two counts the edges on one trowel.`
+(`not_read_second`, lesson 13's part 34), and `The gluten network
+traps gas bubbles.` for a reading that is not the sentence's
+(`own_words`, part 32). **support.pl's second opinion sends the true
+and the false sentences in separate calls**, so a changed mark in an
+earnest file makes new calls with other verdicts; mark the file once,
+then run `second`. **A held-out set can show no change at all** (the
+eighth: the two versions the same line for line): that is the measure,
+and STATUS.md says it first.
 
 ## The action expander (the owner, 2026-12-07)
 

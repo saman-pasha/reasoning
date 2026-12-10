@@ -26,6 +26,40 @@
 %% and (2026-12-10) "Next" (1.237.0: the 1.236.0 not-done list), and
 %% "Next" again (1.238.0: the 1.237.0 not-done list).
 %%
+%% SINCE 1.244.0: A NUMBER OF ONE WORD, AND MORE PLAIN READINGS (the
+%% 1.243.0 not-done list, item 1).
+%%   * a number that the reader reads in no words is ONE WORD with
+%%     hyphens for the reading (aq_number_text/2, aq_number_hyphen/2:
+%%     204 is `two-hundred-four', 1,440 `one-thousand-four-hundred-
+%%     forty'), with an adjective's row for the question (aq_teach/3,
+%%     aq_hyphen_numbers/2); a comma before each three digits is read
+%%     (aq_number_value/3), and a year stays in digits (aq_year/2: four
+%%     digits after a preposition of time);
+%%   * more rows (aq_new_word/5): a word of no table after a number is
+%%     a plural noun (`ten finlets'), and a noun that the reader has
+%%     only in the singular gets a plural the same as it where it
+%%     stands as a plural subject (`A few starfish have more arms.',
+%%     typology_noun_same_add/2);
+%%   * a range with `or' is read by its head (aq_rw_range/2: `six or
+%%     seven played strings'), and numbers in a list with no comma get
+%%     their comma (aq_rw_list/2: `five seven and five syllables');
+%%   * the plain reading (aq_plain_read/3) takes a PLURAL SUBJECT (`The
+%%     closed vocal cords produce the hic sound.'), a subject with `of'
+%%     (`The front pair of legs carries claws.') and two objects that
+%%     `or' joins, with one phrase after them (`A ladle scoops soup or
+%%     stew from a pot.'); it stands where the reader's reading is a
+%%     misreading too. A plural subject's last word is no verb's -s
+%%     form of a word that is a verb as often as a noun
+%%     (aq_plain_verb/4: `The spleen helps fight infection.' has no
+%%     subject `the spleen helps');
+%%   * a part's check holds a sentence of two parts only where `or'
+%%     stands before a verb (aq_or_halves/1);
+%%   * a determiner that COUNTS is no article for a repeat
+%%     (aq_repeats/2, aq_counting/1: `A few starfish have more arms.'
+%%     is no repeat of `A starfish has five arms.'), and a determiner
+%%     that is no article is a part of a subject's key for `It' and
+%%     `They' (aq_lead_note/3).
+%%
 %% SINCE 1.243.0: TWO PARTS THAT `or' JOINS, A LIST WITH NO COMMA, AND
 %% MORE WORDS WITH A ROW.
 %%   * two verbs that `or' joins are ONE sentence of two parts
@@ -416,8 +450,10 @@
 %%      (`surface' chose a wave for `lift').
 %%   6. The answer is the items' sentences, each meaning once: a sentence
 %%      whose claim says nothing that an earlier one does not (the same
-%%      claim, the determiners and the numbers aside, its adjectives among
-%%      the earlier one's) is dropped(S, repeats(Earlier)). Option order:
+%%      claim, the articles and the singular or plural aside, its
+%%      adjectives among the earlier one's; since 1.244.0 a number or a
+%%      word of how many is no article) is dropped(S, repeats(Earlier)).
+%%      Option order:
 %%      flow, the default, puts each noun's definition right after the
 %%      sentence that brought the noun, so the paragraph reads in order;
 %%      rounds keeps 1.228.0's, the question's round first. Since 1.230.0
@@ -560,7 +596,8 @@ answer_question(L, Text, Answer, answer(Text, Items, Dropped, stats(Calls, Round
 aq_teach(L, Where, Text) :-
     (   L == english, atom(Text)
     ->  atomic_list_concat(Parts, '. ', Text),
-        forall(( member(Part, Parts), aq_tokens(Part, Toks), aq_capitals(Part, Caps),
+        forall(( member(Part, Parts), aq_hyphen_numbers(Part, Ts), member(T, Ts) ), aq_teach_row(L, T, adjective)),
+        forall(( member(Part, Parts), aq_number_words(Part, PartN), aq_tokens(PartN, Toks), aq_capitals(Part, Caps),
                  aq_new_word(L, Where, Toks, N, P), \+ memberchk(N, Caps), \+ ( P \== adjective, memberchk(P, Caps) ) ),
                aq_teach_row(L, N, P))
     ;   true
@@ -579,6 +616,7 @@ aq_capitals(Part, Caps) :-
 aq_teach_row(L, N, P) :-
     (   '$aq_row'(L, N, P) -> true
     ;   P == bare -> ( catch(typology_noun_bare_add(L, N), _, fail) -> assertz('$aq_row'(L, N, P)) ; true )
+    ;   P == same -> ( catch(typology_noun_same_add(L, N), _, fail) -> assertz('$aq_row'(L, N, P)) ; true )
     ;   P == adjective, catch(typology_adjective_add(L, N), _, fail) -> assertz('$aq_row'(L, N, P))
     ;   P \== adjective, catch(typology_noun_add(L, N, P), _, fail) -> assertz('$aq_row'(L, N, P))
     ;   true
@@ -591,6 +629,7 @@ aq_untaught_row(L, N, P) :-
     retractall('$aq_row'(L, N, P)),
     (   P == adjective -> catch(typology_adjective_del(L, N), _, true)
     ;   P == bare -> catch(typology_noun_bare_del(L, N), _, true)
+    ;   P == same -> catch(typology_noun_same_del(L, N), _, true)
     ;   catch(typology_noun_del(L, N, P), _, true)
     ).
 
@@ -649,11 +688,45 @@ aq_new_word(L, reply, Toks, W, bare) :-
     ),
     catch(typology:ty_noun(L, W, _, A, W, Pl), _, fail), memberchk(A, [animate, person]), Pl \== W.
 
+%% A NOUN WHOSE PLURAL IS ITS OWN WORD (since 1.244.0: `A few starfish
+%% have more arms.', `Starfish have five arms.'). The reader's row has
+%% `starfishes'. Where a singular noun stands right before `have', `are'
+%% or `were', and before it is nothing, a word of many (`few', `some',
+%% `most', a number) or adjectives after one of those, its plural is its
+%% own word (typology_noun_same_add/2).
+aq_new_word(L, reply, Toks, W, same) :-
+    append(Before, [W, V|_], Toks),
+    memberchk(V, [have, are, were]),
+    catch(typology:ty_noun(L, W, _, _, W, Pl), _, fail), Pl \== W,
+    \+ catch(typology:ty_noun(L, _, _, _, _, W), _, fail),
+    aq_plural_front(Before).
+
+aq_plural_front([]) :- !.
+aq_plural_front(Before) :-
+    last(Before, Q),
+    (   memberchk(Q, [few, many, several, some, most, all, both, these, those, other]) -> true
+    ;   Q \== one, aq_number_token(Q)
+    ), !.
+aq_plural_front(Before) :-
+    append(B1, [A], Before), B1 \== [],
+    \+ memberchk(A, [a, an, the, this, that, one]),
+    catch(expand:ex_wn_offsets(adj, A, [_|_]), _, fail),
+    aq_plural_front(B1).
+
+%% The words before end in a number's word, adjectives between or none
+%% (`ten finlets', `ten small finlets'); not `one'.
+aq_after_number(Before) :- reverse(Before, Rev), aq_number_behind(Rev).
+
+aq_number_behind([Q|_]) :- aq_number_token(Q), !, Q \== one.
+aq_number_behind([A|T]) :-
+    \+ memberchk(A, [a, an, the]), catch(expand:ex_wn_offsets(adj, A, [_|_]), _, fail),
+    aq_number_behind(T).
+
 %% A noun's word: WordNet's noun or its plural, or a word with a row of
 %% this question.
 aq_noun_word(X) :-
-    (   '$aq_row'(_, X, P), P \== adjective -> true
-    ;   X \== adjective, X \== bare, '$aq_row'(_, _, X) -> true
+    (   '$aq_row'(_, X, P), \+ memberchk(P, [adjective, bare, same]) -> true
+    ;   \+ memberchk(X, [adjective, bare, same]), '$aq_row'(_, _, X) -> true
     ;   \+ aq_function_word(X), \+ aq_prep(X), once(aq_plain_noun(X, _, _))
     ).
 
@@ -674,7 +747,10 @@ aq_new_noun_of(Where, Before, W, After, N, P) :-
     ;   atom_concat(N, s, W), atom_length(N, Ln), Ln >= 3, \+ aq_wn_any(N),
         (   Where == question -> true
         ;   last(Before, Pp), aq_prep(Pp), aq_noun_place(After) -> true
-        ;   aq_after_article(Before, [the]), aq_noun_place(After)
+        ;   aq_after_article(Before, [the]), aq_noun_place(After) -> true
+        %% since 1.244.0 after a number's word too (`A mackerel has ten
+        %% finlets.')
+        ;   aq_after_number(Before), aq_noun_place(After)
         )
     ->  P = W
     %% Since 1.243.0 in a reply too: after `the' where a noun stands
@@ -1264,9 +1340,11 @@ aq_reread(L, S-M0, S-M) :-
     aq_number_words(S, Sn),
     (   Sn \== S, catch(mine_sentences(L, Sn, [_-Mn]), _, fail), \+ aq_number_head(Mn) -> M1 = Mn ; M1 = M0 ),
     (   aq_plain_read(L, S, C),
-        C =.. [clause, _, _, _, np(N, _, _, _)|_],
+        aq_plain_head(C, N),
         (   \+ aq_read_subject(M1, N) -> true
-        ;   aq_read_claim(M1, C0), \+ aq_reading(L, C0, S, _)
+        ;   aq_read_claim(M1, C0),
+            %% since 1.244.0 a misreading too (`the hic sound': aq_misread/2)
+            (   \+ aq_reading(L, C0, S, _) -> true ; aq_misread(C0, S) -> true ; aq_list_misread(C0, S) )
         ),
         catch(mine_ir(C, M2), _, fail), M2 = mined(_, _, _, [_|_], _)
     ->  M = M2
@@ -1295,23 +1373,50 @@ aq_number_atom(A) :-
 aq_number_token(T) :- memberchk(T, [hundred, thousand]), !.
 aq_number_token(T) :- catch(expand:ex_nb_unit(T, _), _, fail), !.
 
-%% A text with each number in digits as its words: 0 to 999, and a whole
-%% number of thousands under 100 000. Any other number stays (a year, a
-%% number with a comma or a point), and so does its sentence, unread.
+%% A text with each number in digits as its words: 0 to 999 999, a comma
+%% before each three digits of the thousands or none. A year stays
+%% (aq_year/2), and so does a number with a point or a larger one.
 aq_number_words(S, Sn) :-
     atom(S), atomic_list_concat(Ws, ' ', S),
-    maplist(aq_number_word, Ws, Ws1), Ws1 \== Ws, !,
+    aq_number_walk(Ws, none, Ws1), Ws1 \== Ws, !,
     (   Ws = [W|_], Ws1 = [W1|R1], W1 \== W -> aq_cap(W1, W1c), Ws2 = [W1c|R1] ; Ws2 = Ws1 ),
     atomic_list_concat(Ws2, ' ', Sn).
 aq_number_words(S, S).
 
+aq_number_walk([], _, []).
+aq_number_walk([W|Ws], Prev, [W1|Ws1]) :-
+    (   aq_year(Prev, W) -> W1 = W ; aq_number_word(W, W1) ),
+    aq_number_walk(Ws, W, Ws1).
+
+%% A YEAR STAYS IN DIGITS: four digits with no comma, 1000 to 2100, after
+%% a preposition of time (`The war ended in 1945.'). `A day has 1440
+%% minutes.' has a number of minutes.
+aq_year(Prev, W) :-
+    atom(Prev), downcase_atom(Prev, P),
+    memberchk(P, [in, since, until, by, during, from, before, after, around]),
+    atom_codes(W, Cs), aq_digits(Cs, D, R), length(D, 4), aq_digit_groups(R, [], _),
+    number_codes(N, D), N >= 1000, N =< 2100.
+
 aq_number_word(W, W1) :-
-    (   atom_codes(W, Cs), aq_digits(Cs, Ds, Rest), Ds = [_|_],
-        forall(member(R, Rest), memberchk(R, [0'., 0',, 0';, 0':, 0'?, 0'!])),
-        number_codes(N, Ds), aq_number_text(N, T)
+    (   aq_number_value(W, N, Rest), aq_number_text(N, T)
     ->  atom_codes(RA, Rest), atom_concat(T, RA, W1)
     ;   W1 = W
     ).
+
+%% A word of digits, with a comma before each three digits of its
+%% thousands or none (`1,500', since 1.244.0), and the marks after it.
+aq_number_value(W, N, Rest) :-
+    atom_codes(W, Cs), aq_digits(Cs, D0, R0), D0 = [_|_],
+    aq_digit_groups(R0, G, Rest), append(D0, G, Ds),
+    forall(member(R, Rest), memberchk(R, [0'., 0',, 0';, 0':, 0'?, 0'!])),
+    number_codes(N, Ds).
+
+aq_digit_groups([0',, A, B, C|R], [A, B, C|G], Rest) :-
+    aq_digit(A), aq_digit(B), aq_digit(C), \+ ( R = [X|_], aq_digit(X) ), !,
+    aq_digit_groups(R, G, Rest).
+aq_digit_groups(R, [], R).
+
+aq_digit(C) :- C >= 0'0, C =< 0'9.
 
 aq_digits([C|Cs], [C|Ds], Rest) :- C >= 0'0, C =< 0'9, !, aq_digits(Cs, Ds, Rest).
 aq_digits(Cs, [], Cs).
@@ -1320,11 +1425,46 @@ aq_number_text(N, T) :- N =< 99, !, expand:ex_nb_text(N, T).
 aq_number_text(N, T) :-
     N =< 999, !, H is N // 100, R is N mod 100, expand:ex_nb_text(H, HT),
     (   R =:= 0 -> atomic_list_concat([HT, hundred], ' ', T)
-    ;   expand:ex_nb_text(R, RT), atomic_list_concat([HT, hundred, RT], ' ', T)
+    ;   aq_hundred_tail(R) -> expand:ex_nb_text(R, RT), atomic_list_concat([HT, hundred, RT], ' ', T)
+    ;   aq_number_hyphen(N, T)
     ).
 aq_number_text(N, T) :-
-    N < 100000, N mod 1000 =:= 0, K is N // 1000, expand:ex_nb_text(K, KT),
+    N < 100000, N mod 1000 =:= 0, !, K is N // 1000, expand:ex_nb_text(K, KT),
     atomic_list_concat([KT, thousand], ' ', T).
+aq_number_text(N, T) :- N < 1000000, aq_number_hyphen(N, T).
+
+%% A NUMBER THAT THE READER READS IN NO WORDS (since 1.244.0). The reader
+%% reads `three hundred sixty-five days' and `three hundred thirteen
+%% days', and no `two hundred four squares': after `hundred' it takes a
+%% number's word that is an adjective's, and one to twelve, twenty,
+%% thirty, forty and fifty are determiners. It reads no thousands with
+%% hundreds after them. Such a number is ONE WORD with hyphens
+%% (`two-hundred-four', `one-thousand-five-hundred'), which gets an
+%% adjective's row for the question (aq_teach/3), as `sixty-five' is an
+%% adjective to the reader: np(square, pl, indef, ['two-hundred-four']).
+aq_hundred_tail(R) :- R >= 13, \+ memberchk(R, [20, 30, 40, 50]).
+
+aq_number_hyphen(N, T) :-
+    N >= 100, N < 1000000,
+    K is N // 1000, R is N mod 1000,
+    (   K > 0 -> aq_number_parts(K, KP), append(KP, [thousand], P1) ; P1 = [] ),
+    aq_number_parts(R, P2),
+    append(P1, P2, Ps), atomic_list_concat(Ps, '-', T).
+
+%% The words of a number under a thousand.
+aq_number_parts(0, []) :- !.
+aq_number_parts(N, Ps) :-
+    H is N // 100, R is N mod 100,
+    (   H > 0 -> expand:ex_nb_text(H, HT), P1 = [HT, hundred] ; P1 = [] ),
+    (   R > 0 -> expand:ex_nb_text(R, RT), P2 = [RT] ; P2 = [] ),
+    append(P1, P2, Ps).
+
+%% The hyphen words of a text's numbers in digits.
+aq_hyphen_numbers(Text, Ts) :-
+    atomic_list_concat(Ws, ' ', Text),
+    findall(T, ( append(_, [P, W|_], [none|Ws]), \+ aq_year(P, W),
+                 aq_number_value(W, N, _), N >= 100, aq_number_text(N, T),
+                 sub_atom(T, _, 1, _, '-'), \+ sub_atom(T, _, 1, _, ' ') ), Ts).
 
 aq_cap(A, C) :-
     sub_atom(A, 0, 1, _, F), sub_atom(A, 1, _, 0, R), upcase_atom(F, F1), atom_concat(F1, R, C).
@@ -1549,8 +1689,9 @@ aq_read_taught(L, S0, C) :-
     ;   C0 = none
     ),
     (   aq_plain_read(L, S, C1),
-        C1 =.. [clause, _, _, _, np(N, _, _, _)|_],
-        \+ ( C0 \== none, aq_subject(C0, np(N, _, _, _)), aq_reading(L, C0, S, _) )
+        aq_plain_head(C1, N),
+        \+ ( C0 \== none, aq_subject(C0, np(N, _, _, _)), aq_reading(L, C0, S, _),
+             \+ aq_misread(C0, S), \+ aq_list_misread(C0, S) )
     ->  C = C1
     ;   C0 \== none, C0 \= or(_), aq_reading(L, C0, S, _), \+ aq_misread(C0, S), \+ aq_list_misread(C0, S), C = C0
     ).
@@ -1591,14 +1732,49 @@ aq_plain_read(L, S0, C) :-
     atom(S0), sub_atom(S0, _, 1, 0, '.'),
     aq_number_words(S0, S),
     aq_tokens(S, Toks),
-    aq_plain_np(Toks, Subj, [Tv|R1]),
-    aq_v3(Tv, V),
+    aq_plain_subject(Toks, Subj, Num, [Tv|R1]),
+    append(Pre, [Tv|R1], Toks), last(Pre, Hw),
+    aq_plain_verb(Num, Hw, Tv, V),
     aq_plain_object(R1, Obj, R2),
     (   R2 = [] -> C = clause(V, present, pos, Subj, Obj)
     ;   R2 = [P|R3], aq_prep(P), aq_plain_np(R3, PNP, []),
         C = clause(V, present, pos, Subj, Obj, [pp(P, PNP)])
     ),
-    catch(typology_write(L, C, T), _, fail), aq_plain_same(T, S), !.
+    catch(typology_write(L, C, T), _, fail),
+    (   aq_plain_same(T, S) -> true
+    ;   Subj = of(_, _), aq_faithful(S, T, How), How \== other
+    ), !.
+
+%% The subject: a plain noun phrase, or (since 1.244.0) one with `of'
+%% and a second after it (`The front pair of legs carries claws.': the
+%% reader read `the front' that `pair of legs carries'). The writer
+%% writes `legs' front pair' for it, so such a reading is held to the
+%% sentence's words and not to their order (aq_faithful/3). Num is the
+%% number of the head.
+aq_plain_subject(Toks, Subj, Num, Rest) :-
+    aq_plain_np(Toks, S1, R0), S1 = np(_, Num, _, _),
+    (   Rest = R0, Subj = S1
+    ;   R0 = [of|R1], aq_plain_np(R1, S2, Rest), Subj = of(S2, S1)
+    ).
+
+%% The verb: a form in -s, or (since 1.244.0) the base after a plural
+%% subject (`The closed vocal cords produce the hic sound.'); the writer
+%% must write the clause back as the very words. Not where the
+%% subject's last word is itself a verb's form in -s of a word that is a
+%% verb as often as a noun: `The spleen helps fight infection.' is no
+%% `the spleen helps' that fight, and `The capybara lives near water.'
+%% no `the capybara lives' that near water (the first cut read both so,
+%% and four sentences of the seen sets were not read).
+aq_plain_verb(_, _, Tv, V) :- aq_v3(Tv, V), !.
+aq_plain_verb(pl, Hw, Tv, Tv) :-
+    \+ memberchk(Tv, [be, do, are, were]),
+    catch(expand:ex_wn_offsets(verb, Tv, [_|_]), _, fail),
+    \+ ( aq_v3(Hw, B), aq_verb_base_more(B) ).
+
+%% The noun of a plain reading's subject.
+aq_plain_head(C, N) :-
+    C =.. [clause, _, _, _, Subj|_],
+    (   Subj = np(N, _, _, _) -> true ; Subj = of(_, np(N, _, _, _)) ).
 
 %% The writer's text is the sentence, or differs from it only by a plural
 %% the writer makes with -s where the sentence has the irregular one of
@@ -1634,7 +1810,7 @@ aq_plain_np(Toks, np(N, Num, Det, Mods), Rest) :-
     ;   T2 = [W1, W2|Rest], aq_plain_noun(W2, N, Num), N \== W1,
         \+ aq_number_token(W1),
         (   aq_plain_noun0(W1, W1, sg), \+ aq_v3(W1, _), \+ aq_verb_more(W1) -> true
-        ;   '$aq_row'(_, W1, Pr), Pr \== adjective, Pr \== bare
+        ;   '$aq_row'(_, W1, Pr), \+ memberchk(Pr, [adjective, bare, same])
         ),
         Mods1 = [n(W1)]
     ),
@@ -1678,6 +1854,9 @@ aq_participle(A) :-
 %% tried).
 aq_plain_object([], none, []) :- !.
 aq_plain_object(R1, and([O1, O2]), R2) :- aq_plain_np(R1, O1, [and|R3]), aq_plain_np(R3, O2, R2).
+%% `or' too (since 1.244.0: `A ladle scoops soup or stew from a pot.';
+%% the reader read two clauses, the second alone with `from a pot').
+aq_plain_object(R1, or([O1, O2]), R2) :- aq_plain_np(R1, O1, [or|R3]), aq_plain_np(R3, O2, R2).
 aq_plain_object(R1, Obj, R2) :- aq_plain_np(R1, Obj, R2).
 aq_plain_object(R1, none, R1).
 
@@ -1867,7 +2046,8 @@ aq_sentence_either(L, NP, Topic, Ante, Round, S, Parts, O) :-
     ->  R1 = dropped(Why), O = dropped(S, Why)
     ;   R1 = dropped(Why1), memberchk(Why1, [about_word, off_topic])
     ->  O = dropped(S, Why1)
-    ;   (   member(p(_, kept(V, Tk, _, _, _)), PRs), aq_kept_item(V, Tk, item(_, Src0, K0)),
+    ;   (   aq_or_halves(S),
+            member(p(_, kept(V, Tk, _, _, _)), PRs), aq_kept_item(V, Tk, item(_, Src0, K0)),
             aq_kind_rank(K0, Rank), Rank =< 2
         ->  Src = Src0, Kind = either(K0, Tk)
         ;   Src = [model], Kind = model
@@ -1878,6 +2058,17 @@ aq_sentence_either(L, NP, Topic, Ante, Round, S, Parts, O) :-
         ( '$aq_headed'(T) -> true ; assertz('$aq_headed'(T)) ),
         aq_kept_note(L, T, C, Place)
     ).
+
+%% THE TWO PARTS ARE THE SENTENCE'S TWO HALVES only where `or' stands
+%% before a verb (since 1.244.0). The reader gives `A ladle scoops soup
+%% or stew from a pot.' as `A ladle scoops soup.' and `A ladle scoops
+%% stew from a pot.': a check that holds the first would hold a
+%% sentence that says more. So a part's check holds the sentence only
+%% where the word after `or' is a verb's form of a word that SemCor has
+%% more often as a verb than as a noun or an adjective.
+aq_or_halves(S) :-
+    aq_tokens(S, Ts), append(_, [or, V|_], Ts),
+    (   aq_v3(V, B) -> aq_verb_more(B) ; aq_verb_more(V) ), !.
 
 %% The text said: the model's sentence; where the loop changed the first
 %% part's subject (`the tool' is the trowel), the new subject and the
@@ -2089,11 +2280,22 @@ aq_rw_list(Ws0, Ws) :-
     \+ ( member(V, Pre), downcase_atom(V, Vl), aq_v3(Vl, Vb), aq_verb_frames(Vb, Fs), memberchk(14, Fs) ), !,
     atom_concat(P, ',', Pc),
     append(Pre, [Pc, X|Rest], Ws).
+%% Numbers in a list with no comma (since 1.244.0: `The lines carry
+%% five seven and five syllables.'): a number's word right before a
+%% number's word, after a verb, with `and' or `or' and a number after.
+aq_rw_list(Ws0, Ws) :-
+    append(Pre, [P, X|Rest], Ws0), Pre = [_, _|_],
+    last(Pre, Vw), downcase_atom(Vw, Vwl), ( aq_v3(Vwl, _) -> true ; aq_verb_more(Vwl) ),
+    aq_number_word_token(P), aq_number_word_token(X),
+    Rest = [J, Y|_], downcase_atom(J, Jl), memberchk(Jl, [and, or]), aq_number_word_token(Y), !,
+    atom_concat(P, ',', Pc),
+    append(Pre, [Pc, X|Rest], Ws).
 aq_rw_list(Ws, Ws).
 
-%% `three to six valves', `30 to 382 legs': the range's numbers out.
+%% `three to six valves', `30 to 382 legs': the range's numbers out; and
+%% since 1.244.0 `six or seven played strings'.
 aq_rw_range(Ws0, Ws) :-
-    append(Pre, Rest, Ws0), aq_number_run(Rest, [_|_], [To|Rest1]), downcase_atom(To, to),
+    append(Pre, Rest, Ws0), aq_number_run(Rest, [_|_], [To|Rest1]), downcase_atom(To, Tl), memberchk(Tl, [to, or]),
     aq_number_run(Rest1, [_|_], Rest2), Rest2 = [_|_],
     \+ ( Pre \== [], last(Pre, P), aq_number_word_token(P) ), !,
     append(Pre, Rest2, Ws).
@@ -2275,7 +2477,7 @@ aq_misread(C, S) :-
 aq_misread(C, S) :-
     aq_sub(adv(X), C), atom(X),
     aq_tokens(S, Ts), append(_, [W, X|_], Ts),
-    '$aq_row'(_, W, P), P \== adjective, P \== bare,
+    '$aq_row'(_, W, P), \+ memberchk(P, [adjective, bare, same]),
     once(aq_plain_noun0(X, _, _)), !.
 
 aq_sentence_read(L, NP, Topic, Ante, Round, S, M, F, C0, Own, O) :-
@@ -3965,11 +4167,15 @@ aq_plural_noun(W) :-
 %% The words that name a sentence's subject, kept by its text for the
 %% paragraph's pronouns (texts are the same each time, so a note is kept
 %% across questions and in the memory's store).
+%% Since 1.244.0 a determiner that is no article is a part of the key:
+%% `Starfish have six arms.' after `A few starfish have more arms.' is
+%% not `They have six arms.' (the few).
 aq_lead_note(L, T, C) :-
-    (   aq_subject(C, Subj), Subj = np(N, Num, _, Mods), atom(N),
+    (   aq_subject(C, Subj), Subj = np(N, Num, D, Mods), atom(N),
         aq_np_text(L, Subj, NT0),
         sub_atom(NT0, 0, 1, _, F), sub_atom(NT0, 1, _, 0, R), upcase_atom(F, F1), atom_concat(F1, R, NT)
-    ->  aq_lead_put(T, N-Num-Mods, NT)
+    ->  (   memberchk(D, [def, indef, mass]) -> Key = N-Num-Mods ; Key = N-Num-[det(D)|Mods] ),
+        aq_lead_put(T, Key, NT)
     ;   true
     ).
 
@@ -4108,9 +4314,15 @@ aq_once([I|Is], Texts, Claims, Out, Reps) :-
     ),
     aq_once(Is, Texts1, Claims1, Out1, Reps1).
 
-%% C says nothing C0 does not: the same claim, a noun phrase's determiner
-%% and number aside, each of its modifiers one of C0's.
-aq_repeats(np(N, _, _, M), np(N, _, _, M0)) :- !,
+%% C says nothing C0 does not: the same claim, a noun phrase's article
+%% and number aside, each of its modifiers one of C0's. Since 1.244.0 a
+%% determiner that COUNTS (a number, `more', `fewer', `less', `no') is
+%% no article: `A few starfish have more arms.' says a thing that `A
+%% starfish has five arms.' does not, and through 1.243.0 it was dropped
+%% as a repeat (the reader did not read it, so nothing showed). `Some
+%% starfish have five arms.' after it is a repeat still.
+aq_repeats(np(N, _, D, M), np(N, _, D0, M0)) :- !,
+    (   D == D0 -> true ; \+ aq_counting(D) ),
     forall(member(X, M), ( member(Y, M0), aq_repeats(X, Y) -> true )).
 aq_repeats(X, Y) :- atomic(X), !, X == Y.
 aq_repeats(X, Y) :-
@@ -4118,6 +4330,9 @@ aq_repeats(X, Y) :-
     X =.. [F|As], Y =.. [F|Bs],
     length(As, N), length(Bs, N),
     maplist(aq_repeats, As, Bs).
+
+aq_counting(D) :- memberchk(D, [more, fewer, less, no]), !.
+aq_counting(D) :- atom(D), aq_number_atom(D).
 
 aq_paragraph([], 'I do not know.') :- !.
 aq_paragraph(Items, P) :-

@@ -1208,6 +1208,7 @@
                       typology_command_verb/2, typology_ing_noun/2, typology_wn_noun/2,
                       typology_noun_add/3, typology_noun_del/3, typology_name_add/2, typology_name_del/2,
                       typology_noun_bare_add/2, typology_noun_bare_del/2,
+                      typology_noun_same_add/2, typology_noun_same_del/2,
                       typology_adjective_add/2, typology_adjective_del/2,
                       typology_phrasal_chance/2, typology_part_adjective/2, typology_chance_adverb/2, typology_phrase_word/3, typology_made_adverb/2, typology_place_adjective/2 ]).
 
@@ -3582,10 +3583,23 @@ typology_name_del(L, W) :-
 %% bare for a caller's time; typology_noun_bare_del/2 takes the copy
 %% back.
 typology_noun_bare_add(L, N) :-
-    atom(N), once(ty_noun(L, N, G, _, Sg, Pl)),
-    ty_local(asserta(ty_noun(L, N, G, unknown, Sg, Pl))).
+    atom(N), once(ty_noun(L, N, G, A, Sg, Pl)), A \== unknown,
+    ty_local(( asserta(ty_noun(L, N, G, unknown, Sg, Pl)), assertz('$ty_bare_row'(L, N, G, Sg, Pl)) )).
+%% The copy that typology_noun_bare_add/2 made, and no other row (since
+%% 1.244.0 by a note of the copy: a noun can have a `same' row too).
 typology_noun_bare_del(L, N) :-
-    ty_local(ignore(retract(ty_noun(L, N, _, unknown, _, _)))).
+    ty_local(ignore(( retract('$ty_bare_row'(L, N, G, Sg, Pl)), retract(ty_noun(L, N, G, unknown, Sg, Pl)) ))).
+%% A noun whose plural is its own word (since 1.244.0). The rows give
+%% `starfish' the plural `starfishes', and `A few starfish have more
+%% arms.' read none. A copy of the noun's row with its own word as the
+%% plural, BEFORE its rows (the writer writes it so too), for a caller's
+%% time; typology_noun_same_del/2 takes that copy back, by its note.
+%% Only for a noun that has no such row.
+typology_noun_same_add(L, N) :-
+    atom(N), once(ty_noun(L, N, G, A, N, _)), \+ ty_noun(L, N, _, _, N, N),
+    ty_local(( asserta(ty_noun(L, N, G, A, N, N)), assertz('$ty_same_row'(L, N, G, A)) )).
+typology_noun_same_del(L, N) :-
+    ty_local(ignore(( retract('$ty_same_row'(L, N, G, A)), retract(ty_noun(L, N, G, A, N, N)) ))).
 ty_ingn_del(L, N) :- ty_chance_plural(N, P), ignore(retract(ty_noun(L, N, none, unknown, N, P))).
 
 %% A plural for a noun a chance gives: English's spelling (s, es after a
@@ -11096,6 +11110,8 @@ ty_np_than_back(Old) :- ( Old == '$none' -> true ; b_setval('$ty_than_ok', Old) 
 %% (the cases' small languages), and is asked of a loaded one only on
 %% backtracking.
 :- dynamic(ty_adp_flag/2).
+:- dynamic('$ty_bare_row'/5).
+:- dynamic('$ty_same_row'/4).
 ty_adp_flag(L, Words) :-
     \+ '$ty_adp_made'(L),
     ty_adp_flag_clause(L, no, (ty_adp_flag(L, Words) :- Body)),

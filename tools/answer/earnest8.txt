@@ -1,0 +1,234 @@
+# tools/answer/earnest8.txt -- the sentences a language model wrote IN
+# EARNEST to an eighth set of questions (since 1.244.0), HELD OUT:
+# tools/answer/earnest.pl over tools/answer/questions8.txt, 48
+# questions, written after 1.244.0's rules were made, answered by the
+# model of earnest2.txt, earnest4.txt and earnest6.txt, and run once at
+# 1.243.0 and once at 1.244.0 over the same replies, with no rule
+# changed after. These are the 151 sentences (149 of the model's, two
+# of them said as two parts each); the two versions give the same
+# sentences, and each sentence the same kind. A line `# not in the
+# answer (WHY):' stands before a sentence that the loop does not say
+# (the second opinion off): three, at both versions. Read by
+# tools/answer/support.pl.
+#
+# WHO READ THEM: the session that made 1.244.0, a language model and not
+# a person, from what it knows and with no other source: `+' true as a
+# general fact, `-' false, `!' a sentence that THE LOOP DAMAGED. It
+# found two false in a detail and none damaged: 149 `+', 2 `-'. `A
+# tight wrapper slows both changes.' (a wrapper slows the bread's loss
+# of water, not the change of its starch, the larger cause), and `A
+# standard set contains 36 tile types.' (a set of 144 tiles has 34
+# kinds of four tiles each and eight flower and season tiles, each one
+# of a kind: 34 kinds or 42 faces, and 36 only where 144 is divided by
+# four). Nine of the sentences are not the model's own words: four are
+# the parts of two sentences of two verbs, and five have the
+# question's noun where the model wrote `the monkey', `the bird', `the
+# instrument', `the tool' or `the grassland'. A person's reading may
+# differ on four: the tile types (a second opinion called the sentence
+# true in the answer's own round and false in the list of all the
+# set's sentences), `A softball team has nine players on the field.'
+# (fast pitch; slow pitch has ten), `A boomerang has two wings with
+# different angles to the air.' and `A yawn increases blood flow.'
+# (both are loose).
+# What is a marmoset?
++ A marmoset is a small monkey.
++ A marmoset lives in South American forests.
++ A marmoset eats fruit and insects.
++ A marmoset uses claws to climb trees.
+# What is a civet?
++ A civet is a small nocturnal mammal.
++ A civet lives in forests in Africa and Asia.
++ A civet eats fruit insects and small animals.
++ A civet produces a strong-smelling substance from glands near the tail.
+# What is a gannet?
++ A gannet is a large seabird.
++ A gannet dives into the sea to catch fish.
++ A gannet nests in large colonies on cliffs.
++ A gannet has a long pointed beak.
+# What is a cormorant?
++ A cormorant is a large water bird.
++ The bird dives underwater to catch fish.
++ A cormorant has dark feathers and a hooked bill.
++ A cormorant often stands with wings spread to dry.
+# What is a curlew?
++ A curlew is a wading bird.
++ The curlew has long legs and a long curved bill.
++ The bill probes soft mud for worms and crabs.
++ The curlew nests on open ground near water.
+# What is a grebe?
++ A grebe is a water bird.
++ A grebe has a small body and lobed toes.
++ A grebe dives for fish and insects.
++ A grebe builds a floating nest.
+# What is a clavichord?
++ A clavichord is a small keyboard instrument.
++ The clavichord has metal strings and small brass tangents.
++ A key press moves a tangent against a string.
++ The clavichord produces a very soft sound.
+# What is a harmonium?
++ A harmonium is a keyboard instrument with hand-pumped or foot-pumped bellows.
++ The bellows force air through metal reeds.
+# not in the answer (the reader cannot read it):
++ The reeds vibrate and produce musical notes when keys open air passages.
+# What is a glockenspiel?
++ A glockenspiel is a percussion instrument.
++ A glockenspiel has a set of metal bars.
++ A player strikes the bars with small mallets.
++ The bars produce bright high notes.
+# What is a whetstone?
++ A whetstone is a hard stone for sharpening blades.
++ The abrasive surface removes metal from a blade.
++ The sharpened blade cuts more easily.
+# What is a capstan?
++ A capstan is a thick rotating drum.
++ A capstan holds a rope or cable on the drum.
++ A capstan pulls a heavy load by turning the drum.
+# What is an adze?
++ An adze is a hand tool for shaping wood.
++ An adze has a curved blade set at a right angle to a handle.
++ A woodworker swings the adze to cut or hollow a wooden surface.
+# What is an auger?
++ The auger is a tool with a spiral blade.
++ The auger bores holes in wood or soil.
++ The auger moves material along the spiral when turned.
+# What is a scythe?
++ A scythe is a farming tool with a long curved blade and a long handle.
++ A worker swings a scythe close to the ground to cut grass or grain.
++ The scythe cuts tall plants in wide strokes.
+# What is a skillet?
++ A skillet is a shallow cooking pan.
++ A skillet has a flat bottom and low sides.
++ A skillet cooks food on a stove.
+# What is a clavicle?
++ A clavicle is a bone in the shoulder.
++ The clavicle connects the breastbone to the shoulder blade.
++ The clavicle supports the shoulder.
++ The clavicle helps the arm move.
+# What is a patella?
++ A patella is a small bone at the front of the knee.
++ A patella protects the knee joint.
++ A patella helps muscles straighten the leg.
+# What is a trachea?
++ The trachea is a tube in the throat.
++ The trachea carries air to the lungs.
++ The trachea connects the voice box to the bronchi.
++ Rings of cartilage hold the trachea open.
+# What is a steppe?
++ A steppe is a wide dry grassland.
++ A steppe contains grasses and low shrubs.
++ A steppe feeds grazing animals.
++ The climate keeps most trees from growing.
+# What is a fletcher?
++ A fletcher makes arrows.
++ A fletcher attaches feathers to arrow shafts.
++ A fletcher shapes wooden shafts and cuts nocks.
+# How many legs does a crayfish have?
++ A crayfish has ten legs.
++ A crayfish uses four pairs of legs for walking.
++ A crayfish uses the front pair of legs as claws.
+# How many players does a kabaddi team have?
++ A kabaddi team fields seven players at one time.
++ A kabaddi squad carries five substitute players.
+# How many players does a softball team have?
++ A softball team has nine players on the field.
++ A softball team uses a pitcher and a catcher.
++ A softball team uses seven other fielders.
+# How many players does a hurling team have?
++ A hurling team has fifteen players.
++ A hurling match uses two hurling teams.
+# How many players does a futsal team have?
++ A futsal team has five players on the court at one time.
++ A futsal team keeps one goalkeeper among those five players.
+# not in the answer (the reader cannot read it):
++ A futsal team uses four outfield players alongside the goalkeeper.
+# How many players does a korfball team have?
++ A korfball team has eight players.
++ A korfball team includes four male players and four female players.
+# How many tiles does a mahjong set have?
++ A mahjong set has 144 tiles.
+- A standard set contains 36 tile types.
+# How many lines does a quatrain have?
++ A quatrain has four lines.
++ A quatrain groups four lines into one stanza.
+# How many lines does a villanelle have?
++ A villanelle has nineteen lines.
++ A villanelle ends with a quatrain.
+# How many lines does a tercet have?
++ A tercet has three lines.
+# How many lines does a sestina have?
++ A sestina contains thirty-nine lines.
++ A sestina has six stanzas of six lines.
++ A sestina ends with a three-line envoi.
+# How many events does a heptathlon have?
++ A heptathlon includes seven events.
++ A competitor completes seven events over two days.
+# How many events does a pentathlon have?
++ A pentathlon has five events.
++ A pentathlon combines five different sports.
+# not in the answer (the reader cannot read it):
++ A competitor enters all five events.
+# How many events does a triathlon have?
++ A triathlon has three events.
++ A swim is one event.
++ A bicycle ride is another event.
++ A run is the third event.
+# How many years does a millennium have?
++ A millennium contains one thousand years.
++ A thousand years make a millennium.
+# How many pints does a gallon have?
++ A gallon contains eight pints.
++ A pint fills one eighth of a gallon.
+# How many musicians does a quintet have?
++ A quintet has five musicians.
++ The ensemble contains five players.
+# How many musicians does an octet have?
++ An octet contains eight musicians.
++ A musical octet has eight members.
+# How many faces does a cuboid have?
++ A cuboid has six faces.
++ A cuboid has twelve edges.
++ A cuboid has eight vertices.
+# How many frames does a bowling game have?
++ A bowling game has ten frames.
++ A frame gives a bowler two attempts to knock down pins.
+# How does a thermos work?
++ A thermos holds a drink inside two walls.
++ A vacuum between the walls blocks heat flow.
++ A silver coating reflects radiant heat.
++ A stopper seals the opening.
+# Why does iron rust?
++ The iron combines with oxygen in air.
++ The oxygen forms iron oxide on the iron surface.
++ The water in air speeds the reaction.
++ The iron oxide is rust.
+# Why does bread go stale?
++ The starch in bread reverts to a crystalline form during storage.
++ The crumb loses moisture to the surrounding air.
+- A tight wrapper slows both changes.
+# How does a seesaw work?
++ A seesaw has a long board and a central pivot.
++ The pivot lets the board tilt up and down.
++ A person's weight on one end pushes that end down.
++ The other end rises because the board turns around the pivot.
+# How does a fuse work?
++ A fuse contains a metal strip.
++ The strip melts when too much current flows.
++ The melted strip breaks the circuit.
++ The broken circuit stops the current.
+# Why do people yawn?
++ A tired body triggers a yawn.
++ A yawn stretches the jaw muscles.
++ A yawn increases blood flow.
++ A brain-cooling effect may explain the urge to yawn.
++ A contagious yawn spreads through social mimicry.
+# Why do boomerangs return?
++ A boomerang has two wings with different angles to the air.
++ A spinning boomerang creates more lift on one wing than the other wing.
++ The uneven lift turns the flight path into a curve.
++ The curved path brings the boomerang back to the thrower.
+# How does a trampoline work?
++ A trampoline has a flexible mat attached to springs.
++ The springs connect the mat to a rigid frame.
++ A person jumps onto the mat.
++ A person stretches the mat downward.
++ The stretched mat and springs store energy and push the person upward.
