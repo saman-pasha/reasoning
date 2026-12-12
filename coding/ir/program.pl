@@ -88,19 +88,22 @@
 %%
 %% THE EDGES. program_values/2 names the values a writer's program is
 %% held to over many inputs, by set: `int' the edges of a 64-bit integer
-%% (zero, the signs, the 32-bit bounds, the root of the 64-bit bound and
-%% the bound itself), `float' those of a double (the signed zeros, the
-%% bounds, a subnormal, values past the 64-bit integers), `small' a few
+%% (zero, the signs, the 32-bit bounds, the root of the 64-bit bound, the
+%% first int a double cannot hold, 2^53 + 1, and the bound itself),
+%% `float' those of a double (the signed zeros, the bounds, a subnormal,
+%% values past the 64-bit integers, 2^53 and 2^63, where an int and a
+%% float compared exactly and compared as doubles part), `small' a few
 %% small ints (a loop's count, a power), `bool' the two.
 
 program_values(int, [0, 1, -1, 2, -2, 3, 7, -7, 10, 100,
                      2147483647, -2147483648, 4294967296,
-                     3037000499, 3037000500,
+                     3037000499, 3037000500, 9007199254740993,
                      9223372036854775807, -9223372036854775808,
                      9223372036854775806, -9223372036854775807]).
 program_values(float, [0.0, -0.0, 0.5, 1.5, -2.25, 1.0e308, -1.0e308,
                        1.0e-308, 5.0e-324, 123456.789, 1.0e19, -1.0e19,
-                       9.2e18, 3.0]).
+                       9.2e18, 3.0, 9007199254740992.0,
+                       9223372036854775808.0]).
 program_values(small, [-3, -1, 0, 1, 2, 5, 10, 62, 63, 64, 100]).
 program_values(bool, [true, false]).
 

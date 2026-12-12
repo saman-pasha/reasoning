@@ -10,8 +10,10 @@
 %% an if inside a loop whose branches both go on (collatz), a return
 %% inside a loop (root), a loop inside a loop (tri), two ifs one after
 %% the other that both go on (pick), not, or and a comparison of floats
-%% (implies, near), an int and a float added (mixed), an int assigned to
-%% a float variable (widen), and an `and' whose right side would raise
+%% (implies, near), an int and a float added (mixed) and compared (below,
+%% level: the int made a float first, so 2^63 - 1 is not below 2^63.0 and
+%% 2^53 + 1 is level with 2^53.0), an int assigned to a float variable
+%% (widen), and an `and' whose right side would raise
 %% where its left side is false (safe: b != 0 and a quot b > 1 is false
 %% for b = 0, never zero_division).
 %%
@@ -59,6 +61,10 @@ shapes_program(program(shapes, [
                             assign(j, binary(add, var(j), int(1)))]),
                      assign(i, binary(add, var(i), int(1)))]),
               return(var(s))]),
+    function(below, [param(a, int), param(x, float)], bool,
+             [return(binary(lt, var(a), var(x)))]),
+    function(level, [param(a, int), param(x, float)], bool,
+             [return(binary(eq, var(a), var(x)))]),
     function(pick, [param(c, bool), param(a, int), param(b, int)], int,
              [if(var(c), [assign(r, var(a))], [assign(r, var(b))]),
               if(binary(gt, var(r), int(100)), [assign(r, int(100))], []),
@@ -84,6 +90,9 @@ shapes_case(17, root, [-3], value(-1)).
 shapes_case(18, tri, [5], value(10)).
 shapes_case(19, pick, [true, 200, 1], value(100)).
 shapes_case(20, pick, [false, 200, 1], value(1)).
+shapes_case(21, below, [9223372036854775807, 9223372036854775808.0], value(false)).
+shapes_case(22, level, [9007199254740993, 9007199254740992.0], value(true)).
+shapes_case(23, below, [-3, -2.25], value(true)).
 
 shapes_domain(double, [int]).
 shapes_domain(collatz, [small]).
@@ -94,4 +103,6 @@ shapes_domain(widen, [int]).
 shapes_domain(safe, [int, int]).
 shapes_domain(root, [small]).
 shapes_domain(tri, [small]).
+shapes_domain(below, [int, float]).
+shapes_domain(level, [int, float]).
 shapes_domain(pick, [bool, int, int]).

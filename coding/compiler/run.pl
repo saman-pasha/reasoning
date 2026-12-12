@@ -4,7 +4,7 @@
 %%     program_run(+Target, +Program, +Calls, +Options, -Result)
 %%     program_source(+Target, +Program, -Text)
 %%
-%% program_run/4 writes Program in Target (cocolog) into a fresh
+%% program_run/4 writes Program in Target (cocolog, python) into a fresh
 %% temporary directory, with a driver that makes each call of Calls --
 %% Id-call(Function, Args) -- and runs the driver as a process of its own,
 %% as a user of the program would. Result is outcomes(Pairs), each
@@ -19,6 +19,7 @@
 
 :- use_module('coding/ir/program.pl').
 :- use_module('coding/compiler/cocolog.pl').
+:- use_module('coding/compiler/python.pl').
 :- use_module('coding/compile.pl').
 :- use_module('coding/shell.pl').
 :- use_module(library(process)).
@@ -33,6 +34,8 @@ program_run(Target, Program, Calls, Options, Result) :-
 
 program_source(cocolog, Program, Text) :-
     program_cocolog(Program, Text).
+program_source(python, Program, Text) :-
+    program_python(Program, Text).
 
 pgr_run(Target, Program, Calls, Options, Result) :-
     program_source(Target, Program, Source),
@@ -71,6 +74,19 @@ pgr_files(cocolog, Program, Name, Dir, Source, Calls, Cmd) :-
     codegen_shell_quote(Dir, QDir),
     codegen_shell_quote(Exe, QExe),
     format(atom(Cmd), 'cd ~w && ~w -s ~w', [QDir, QExe, Driver]).
+
+pgr_files(python, Program, Name, Dir, Source, Calls, Cmd) :-
+    format(atom(File), '~w.py', [Name]),
+    format(atom(Driver), '~w_cases.py', [Name]),
+    atomic_list_concat([Dir, '/', File], Path),
+    atomic_list_concat([Dir, '/', Driver], DriverPath),
+    atom_codes(Source, SC),
+    c_write_file(Path, SC, program_run/4),
+    program_python_driver(Program, File, Calls, DriverText),
+    atom_codes(DriverText, DC),
+    c_write_file(DriverPath, DC, program_run/4),
+    codegen_shell_quote(Dir, QDir),
+    format(atom(Cmd), 'cd ~w && python3 -I -B ~w', [QDir, Driver]).
 
 %% Each line case(Id, Outcome), read back as a term; a call no line names
 %% is missing.

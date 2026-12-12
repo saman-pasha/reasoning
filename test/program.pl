@@ -8,7 +8,8 @@
 %% run.pl) on the same calls, and each outcome must be the same term:
 %% the stated cases of coding/programs/calculator.pl and shapes.pl, then
 %% every function over the edges of its arguments' types
-%% (program_values/2). No model is asked anything here.
+%% (program_values/2). Each writer -- Cocolog, Python (since 2.2.0) -- is
+%% held to the same sections. No model is asked anything here.
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/compiler/run.pl').
@@ -16,9 +17,21 @@
 :- use_module('coding/programs/shapes.pl').
 
 main :-
-    forall(member(S, [checker, reference, cocolog_cases, cocolog_edges,
-                      cocolog_text, cocolog_refusal]), once(S)),
+    forall(member(S, [checker, reference,
+                      written_cases(cocolog), written_edges(cocolog),
+                      cocolog_text, refusal(cocolog), names(cocolog),
+                      written_cases(python), written_edges(python),
+                      python_text, refusal(python), names(python)]),
+           once(S)),
     checks_done.
+
+%% A target whose language this machine has, else the section says so.
+tp_here(cocolog).
+tp_here(python) :- shell('command -v python3', _, 0).
+
+tp_section(Target, Title) :-
+    format(atom(T), 'the ~w writer: ~w', [Target, Title]),
+    section(T).
 
 %% ---- the check --------------------------------------------------------------------
 
@@ -111,21 +124,27 @@ reference :-
     program_call(Forever, f, [], [steps(10000)], OF),
     check('a loop that never ends is stopped at the step limit', OF, limit).
 
-%% ---- the Cocolog writer -----------------------------------------------------------
+%% ---- the writers -----------------------------------------------------------------
 
 %% The stated cases, run as a process of the written program.
-cocolog_cases :-
-    section('the Cocolog writer: the stated cases'),
-    calculator_program(C),
-    findall(I-call(F, A), calculator_case(I, F, A, _), CallsC),
-    program_run(cocolog, C, CallsC, RC),
-    tp_wrong(RC, calculator_case, WrongC),
-    check('every calculator case, by the written program', WrongC, []),
-    shapes_program(S),
-    findall(I-call(F, A), shapes_case(I, F, A, _), CallsS),
-    program_run(cocolog, S, CallsS, RS),
-    tp_wrong(RS, shapes_case, WrongS),
-    check('every shapes case, by the written program', WrongS, []).
+written_cases(Target) :-
+    tp_section(Target, 'the stated cases'),
+    (   tp_here(Target)
+    ->  calculator_program(C),
+        findall(I-call(F, A), calculator_case(I, F, A, _), CallsC),
+        program_run(Target, C, CallsC, RC),
+        tp_wrong(RC, calculator_case, WrongC),
+        check('every calculator case, by the written program', WrongC, []),
+        shapes_program(S),
+        findall(I-call(F, A), shapes_case(I, F, A, _), CallsS),
+        program_run(Target, S, CallsS, RS),
+        tp_wrong(RS, shapes_case, WrongS),
+        check('every shapes case, by the written program', WrongS, [])
+    ;   tp_absent(Target)
+    ).
+
+tp_absent(Target) :-
+    format("     (skipped: no ~w on the path)~n", [Target]).
 
 tp_wrong(outcomes(Pairs), Cases, Wrong) :- !,
     findall(I-Got, ( member(I-Got, Pairs), call(Cases, I, _, _, Want), Got \== Want ),
@@ -134,22 +153,25 @@ tp_wrong(Result, _, [Result]).
 
 %% Every function over the edges of its arguments' types: the written
 %% program and the reference give the same outcome for each call.
-cocolog_edges :-
-    section('the Cocolog writer: every function over the edges'),
-    calculator_program(C),
-    tp_edges(C, calculator_domain, NC, DC),
-    check('calculator calls over the edges', NC, 7192),
-    check('calculator calls where the two differ', DC, []),
-    shapes_program(S),
-    tp_edges(S, shapes_domain, NS, DS),
-    check('shapes calls over the edges', NS, 1620),
-    check('shapes calls where the two differ', DS, []).
+written_edges(Target) :-
+    tp_section(Target, 'every function over the edges'),
+    (   tp_here(Target)
+    ->  calculator_program(C),
+        tp_edges(Target, C, calculator_domain, NC, DC),
+        check('calculator calls over the edges', NC, 7894),
+        check('calculator calls where the two differ', DC, []),
+        shapes_program(S),
+        tp_edges(Target, S, shapes_domain, NS, DS),
+        check('shapes calls over the edges', NS, 2493),
+        check('shapes calls where the two differ', DS, [])
+    ;   tp_absent(Target)
+    ).
 
-tp_edges(Program, Domain, N, Differ) :-
+tp_edges(Target, Program, Domain, N, Differ) :-
     findall(call(F, As), ( call(Domain, F, Sets), tp_args(Sets, As) ), Cs),
     tp_number(Cs, 1, Calls),
     length(Calls, N),
-    program_run(cocolog, Program, Calls, R),
+    program_run(Target, Program, Calls, R),
     (   R = outcomes(Pairs)
     ->  findall(F/As-Got-Want,
                 ( member(I-call(F, As), Calls), memberchk(I-Got, Pairs),
@@ -171,7 +193,7 @@ tp_number([C|Cs], I, [I-C|Ps]) :-
 
 %% What the written text says: the names, and two clauses as they are.
 cocolog_text :-
-    section('the Cocolog writer: the text'),
+    tp_section(cocolog, 'the text'),
     calculator_program(C),
     findall(F-N, ( member(F, [add, subtract, remainder, power]),
                    program_cocolog_name(C, F, N) ), Names),
@@ -199,12 +221,56 @@ tp_clause(Text, Start, Clause) :-
     (   append(Body, [''|_], Rest) -> true ; Body = Rest ),
     atomic_list_concat([L|Body], '\n', Clause).
 
+%% The Python text: the names, a loop, the helpers that keep the IR's
+%% meaning where Python's is another.
+python_text :-
+    tp_section(python, 'the text'),
+    calculator_program(C),
+    findall(F-N, ( member(F, [add, remainder, power]),
+                   program_python_name(C, F, N) ), Names),
+    check('Python has none of these names', Names,
+          [add-add, remainder-remainder, power-power]),
+    program_python(C, T),
+    tp_block(T, 'def power(', P),
+    check('a loop is a while, an int result kept to 64 bits', P,
+          'def power(base: int, exp: int) -> int:\n    if exp < 0:\n        raise ProgramError(\'negative_exponent\')\n    result = 1\n    i = 0\n    while i < exp:\n        result = _i(result * base)\n        i = _i(i + 1)\n    return result'),
+    tp_block(T, 'def between(', B),
+    check('an int beside a float is made a float', B,
+          'def between(x: float, lo: int, hi: int) -> bool:\n    return x >= float(lo) and x <= float(hi)'),
+    tp_block(T, 'def _quot(', Q),
+    check('quot truncates where Python\'s // floors', Q,
+          'def _quot(a, b):\n    if b == 0:\n        raise ProgramError(\'zero_division\')\n    q = abs(a) // abs(b)\n    return _i(q if (a < 0) == (b < 0) else -q)').
+
+%% The lines of a text from the one that begins with Start to the first
+%% blank line after it.
+tp_block(Text, Start, Block) :-
+    tp_clause(Text, Start, Block).
+
 %% A program that fails the check is written by no writer.
-cocolog_refusal :-
-    section('the Cocolog writer: a program that fails the check'),
+refusal(Target) :-
+    tp_section(Target, 'a program that fails the check'),
     Bad = program(t, [function(f, [param(a, int)], int, [return(var(b))])]),
-    catch(( program_cocolog(Bad, _), E = none ), error(E0, _), E = E0),
+    catch(( program_source(Target, Bad, _), E = none ), error(E0, _), E = E0),
     check('the writer refuses it, naming the errors', E,
           invalid_program([undefined(f, b)])),
-    program_run(cocolog, Bad, [1-call(f, [1])], R),
+    program_run(Target, Bad, [1-call(f, [1])], R),
     check('a run of it says the check failed', R, failed(check, [undefined(f, b)])).
+
+%% A name both languages have: a function float, a parameter float. Each
+%% writer renames what its language has, and the program still means what
+%% the reference says.
+names(Target) :-
+    tp_section(Target, 'a name the language has'),
+    P = program(t, [function(float, [param(n, int)], float, [return(unary(float, var(n)))]),
+                    function(int, [param(float, int)], float,
+                             [assign(abs, unary(abs, var(float))),
+                              return(call(float, [var(abs)]))])]),
+    program_check(P, E),
+    check('the program passes the check', E, []),
+    (   tp_here(Target)
+    ->  Calls = [1-call(float, [2]), 2-call(int, [-3]), 3-call(int, [-9223372036854775808])],
+        program_run(Target, P, Calls, R),
+        findall(I-W, ( member(I-call(F, A), Calls), program_call(P, F, A, W) ), Want),
+        check('the written program gives the reference\'s outcomes', R, outcomes(Want))
+    ;   tp_absent(Target)
+    ).

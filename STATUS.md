@@ -12,6 +12,32 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.2.0: the same IR written as Python
+
+The second writer of the owner's order ("first coding in cocolog, then
+python, then c"). A MINOR version: `program_python/2`,
+`program_python_driver/4`, `program_python_name/3` and `program_run/4,5`'s
+target `python` are new, and nothing that worked stops.
+
+| file | what |
+|---|---|
+| `coding/compiler/python.pl` | the IR as a Python 3 module, by rules: the helpers `_i()`, `_f()`, `_div()`, `_quot()`, `_rem()` and `_trunc()` that write the IR's meaning out where Python's own differs (an int with no bound, a float that becomes an infinity in silence, a `//` that floors, a `%` with the right side's sign), `float(...)` round an int beside a float, the types as annotations, an `elif` for an else that is one if, and a name Python has (a keyword, a soft keyword, a builtin the module calls) or a variable named like a function given `_` until it is free |
+| `coding/compiler/run.pl` | `python`: the module and its driver run as `python3 -I -B`; the driver loads the module by its path and prints each outcome as `case(Id, Outcome)` (a float by its shortest repr, `1e+16` written `1.0e+16`) |
+| `coding/ir/program.pl` | three more edges: 2^53 + 1 in `int`, 2^53 and 2^63 in `float` |
+| `coding/programs/shapes.pl` | `below` and `level`, an int compared with a float, and three cases: 13 functions, 23 cases |
+| `test/program.pl` | the writers' sections over a target (`written_cases/1`, `written_edges/1`, `refusal/1`, `names/1`), run for `cocolog` and for `python` (a section says it is skipped where no python3 is on the path), the Python text, and a program whose names both languages have (`float`, `int`, `abs`); 7 894 calls of the calculator and 2 493 of the shapes program over the edges, for each writer, none different from the reference |
+| `tutorials/14-program.pl` | section 7: the lesson's program and the calculator in Python |
+
+How the zero was proved: two faults put in on purpose. Python's flooring
+`//` for `quot` made 109 of the calculator's calls differ and one stated
+case. An int compared with a float without `float()` made NONE: no
+function compared an int with a float where Python's exact comparison and
+the IR's comparison as doubles part. With 2^53 + 1, 2^53 and 2^63 as edges
+and `below` and `level` in shapes.pl, that fault makes five calls differ and
+two stated cases; the Cocolog writer, which converts, agrees on all of them.
+
+Next: the C writer (`coding/compiler/c.pl`), held to the same sections.
+
 ## 2.1.0: a program as a term, written as Cocolog by rules
 
 The owner, on an outside review (a programming IR, a model as a knowledge

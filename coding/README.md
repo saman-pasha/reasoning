@@ -17,6 +17,7 @@ coding/
     program.pl        a program as a term: its check and its reference
   compiler/
     cocolog.pl        the IR written as Cocolog, by rules, no model
+    python.pl         the IR written as Python 3, by rules, no model
     run.pl            a written program run as a process on calls
   programs/
     calculator.pl     a calculator as IR, with its stated cases
@@ -71,19 +72,31 @@ the rules' work, and the reference says what it must do.
   takes a `_` (`remainder_`: dcg_basics' `remainder//1` is `remainder/3`
   in every process). The text is laid out as `listing/1` lays out a
   clause.
+- `compiler/python.pl` (since 2.2.0) writes Python 3 to the same meaning,
+  writing it out where Python's own is another: each int that arithmetic
+  makes goes through `_i()` (64 bits, `int_overflow`), each float through
+  `_f()` (`float_overflow` for an infinity), `quot` and `rem` through
+  `_quot()` and `_rem()` (truncating, where `//` floors and `%` takes the
+  right side's sign), a division through `_div()` (`zero_division`), and
+  an int beside a float is written `float(...)` (Python compares the two
+  exactly, which is not the IR's meaning past 2^53). A keyword, a soft
+  keyword or a builtin the text calls takes `_`, and so does a variable
+  named like a function, which would hide it. A function's types are its
+  annotations, and an else that is one if is an `elif`.
 - `compiler/run.pl`: `program_run/4,5` writes the program and a driver
-  into a directory and runs them as a process of their own; each outcome
-  (`value(V)`, `raised(Kind)`) is the same term `program_call/4` gives.
+  into a directory and runs them as a process of their own (`cocolog -s`,
+  `python3 -I -B`); each outcome (`value(V)`, `raised(Kind)`) is the same
+  term `program_call/4` gives.
 - `programs/calculator.pl` (19 functions, 44 stated cases) and
-  `programs/shapes.pl` (11 functions, 20 cases) are the programs the
+  `programs/shapes.pl` (13 functions, 23 cases) are the programs the
   writers are held to.
 
 `../test/program.pl` holds the check's refusals, the reference on the
-stated cases, the written program on the same cases, and the written
-program against the reference over every function and the edges of its
-arguments' types: 7 192 calls of the calculator, 1 620 of the shapes
-program, every outcome the same. `../tutorials/14-program.pl` is the
-lesson. Python is the next writer, then C.
+stated cases, and for each writer the written program on the same cases
+and against the reference over every function and the edges of its
+arguments' types: 7 894 calls of the calculator, 2 493 of the shapes
+program, every outcome the same in Cocolog and in Python.
+`../tutorials/14-program.pl` is the lesson. C is the next writer.
 
 ## Defaults
 

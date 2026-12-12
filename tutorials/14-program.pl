@@ -24,6 +24,12 @@
 %% program and a driver into a directory and runs them as a process of
 %% their own, and each outcome is compared with the reference's.
 %%
+%% Python second (since 2.2.0), from the same IR and to the same meaning:
+%% where Python's own is another -- an int with no bound, a // that
+%% floors, an int compared with a float exactly -- the writer writes the
+%% IR's meaning out (_i(), _quot(), float(...)). Section 7 needs a
+%% python3 on the path.
+%%
 %% This is the place a model's work is meant to stop: a model may give
 %% FACTS -- what a word means, which function a task wants -- but the code
 %% is written by the rules, and the reference says what it must do.
@@ -38,6 +44,7 @@ main :-
     the_cocolog_text,
     run_as_a_process,
     the_calculator,
+    in_python,
     format("~ndone~n", []).
 
 %% ---- 1. a program as a term ---------------------------------------------------
@@ -139,6 +146,31 @@ the_calculator :-
     length(Pairs, NP),
     must('calculator cases run', NP, 44),
     must('calculator cases the written program gets wrong', Wrong, []).
+
+%% ---- 7. the same program in Python --------------------------------------------
+
+%% The same IR, written as Python: per(-7, 2) is still -3 (Python's own
+%% -7 // 2 is -4), and the least int quot -1 still raises int_overflow
+%% (Python's int would hold 2^63).
+in_python :-
+    (   shell('command -v python3 >/dev/null', 0)
+    ->  lesson_program(P),
+        program_python(P, T),
+        lesson_clauses(T, 'def per(', C),
+        must('per, written in Python', C,
+             'def per(a: int, b: int) -> int:\n    return _quot(a, b)'),
+        Calls = [1-call(triangle, [10]), 2-call(per, [-7, 2]), 3-call(per, [7, 0]),
+                 4-call(per, [-9223372036854775808, -1])],
+        program_run(python, P, Calls, R),
+        must('the outcomes in Python', R,
+             outcomes([1-value(55), 2-value(-3), 3-raised(zero_division), 4-raised(int_overflow)])),
+        calculator_program(Calc),
+        findall(I-call(F, A), calculator_case(I, F, A, _), CCalls),
+        program_run(python, Calc, CCalls, outcomes(Pairs)),
+        findall(I, ( member(I-G, Pairs), calculator_case(I, _, _, W), G \== W ), Wrong),
+        must('calculator cases the Python program gets wrong', Wrong, [])
+    ;   show('python3', 'not on the path: section 7 skipped')
+    ).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

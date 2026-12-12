@@ -74,7 +74,8 @@ knowledgebase and reasoning toolset generates code in cocolog."
 
 **reasoning 2.1.0 added `coding/ir/`, `coding/compiler/` and
 `coding/programs/`** (coding/README.md's section, `test/program.pl`, lesson
-14). What a session must keep:
+14), with the Cocolog writer; **2.2.0 the Python writer**. C is next. What
+a session must keep:
 
 * **No model writes code on this road.** A model may give FACTS -- what a
   word means, which function a task wants, a value to check -- and the code
@@ -92,9 +93,24 @@ knowledgebase and reasoning toolset generates code in cocolog."
 * **A writer is proved by running what it wrote**: `program_run/4,5` runs
   the text as a process, and `test/program.pl` compares every outcome with
   the reference's -- the stated cases and every function over
-  `program_values/2`'s edges (7 192 calls of the calculator, 1 620 of the
-  shapes program). A new writer gets the same two sections; a new
-  construct gets a function in `programs/shapes.pl` that uses it.
+  `program_values/2`'s edges (7 894 calls of the calculator, 2 493 of the
+  shapes program, for each writer). A new writer is a target of the same
+  sections (`written_cases/1`, `written_edges/1`, `refusal/1`, `names/1`);
+  a new construct gets a function in `programs/shapes.pl` that uses it.
+  **A zero is proved by a fault put in on purpose**: Python's flooring
+  `//` for `quot` made 109 calls differ, but an int compared with a float
+  without `float()` made none until 2^53 + 1, 2^53 and 2^63 were edges
+  and `below` and `level` used them (2.2.0). An edge a writer's language
+  treats otherwise goes into `program_values/2`, and a function that
+  meets it into `shapes.pl`.
+* **The Python writer writes the IR's meaning out** (2.2.0): `_i()`,
+  `_f()`, `_div()`, `_quot()`, `_rem()`, `_trunc()` at the module's head,
+  and `float(...)` round an int beside a float, comparisons too. A
+  keyword, a soft keyword or a builtin the module calls (`abs`, `float`,
+  `int`, `math`, `super`) takes `_`, and a variable named like one of the
+  program's functions takes `_` until it is free (`float__`). The driver
+  loads the module by its path (`importlib`), so a program named like a
+  module of Python's library is no problem, and runs `python3 -I -B`.
 * **The Cocolog writer's names**: a function `f` of N parameters is
   `f/(N+1)`; a name Cocolog has for that arity takes `_`, asked of the
   running process -- `built_in`, `imported_from(_)`, or a clause with no
