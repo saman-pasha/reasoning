@@ -1,0 +1,87 @@
+%% coding/compiler/run.pl -- a written program run on calls, as a process.
+%%
+%%     program_run(+Target, +Program, +Calls, -Result)
+%%     program_run(+Target, +Program, +Calls, +Options, -Result)
+%%     program_source(+Target, +Program, -Text)
+%%
+%% program_run/4 writes Program in Target (cocolog) into a fresh
+%% temporary directory, with a driver that makes each call of Calls --
+%% Id-call(Function, Args) -- and runs the driver as a process of its own,
+%% as a user of the program would. Result is outcomes(Pairs), each
+%% Id-Outcome in the order of Calls, Outcome what the program gave:
+%% value(V), raised(Kind), failed, error(Ball) or missing (no line came for
+%% the call); or failed(Stage, Text) where the program could not be
+%% written or run. Options: keep(Dir), write into Dir and keep it;
+%% timeout(Ms), the run's limit (120 000).
+%%
+%% An outcome is compared with program_call/4's (coding/ir/program.pl):
+%% the two are the same term where the writer kept the IR's meaning.
+
+:- use_module('coding/ir/program.pl').
+:- use_module('coding/compiler/cocolog.pl').
+:- use_module('coding/compile.pl').
+:- use_module('coding/shell.pl').
+:- use_module(library(process)).
+
+program_run(Target, Program, Calls, Result) :-
+    program_run(Target, Program, Calls, [], Result).
+
+program_run(Target, Program, Calls, Options, Result) :-
+    catch(pgr_run(Target, Program, Calls, Options, Result),
+          error(invalid_program(Errors), _),
+          Result = failed(check, Errors)).
+
+program_source(cocolog, Program, Text) :-
+    program_cocolog(Program, Text).
+
+pgr_run(Target, Program, Calls, Options, Result) :-
+    program_source(Target, Program, Source),
+    (   memberchk(keep(Dir), Options)
+    ->  ( exists_directory(Dir) -> true ; make_directory(Dir) ), Clean = false
+    ;   c_temp_dir(program_run, Dir), Clean = true
+    ),
+    (   memberchk(timeout(Ms), Options) -> true ; Ms = 120000 ),
+    Program = program(Name, _),
+    pgr_files(Target, Program, Name, Dir, Source, Calls, Cmd),
+    atom_concat(Dir, '/stderr.txt', ErrFile),
+    codegen_shell_quote(ErrFile, QErr),
+    format(atom(Full), '~w 2>~w', [Cmd, QErr]),
+    catch(proc_run(Full, Ms, OutCodes, Exit), Ball, ( OutCodes = [], Exit = error(Ball) )),
+    (   catch(read_file_to_codes(ErrFile, ErrCodes), _, fail) -> true ; ErrCodes = [] ),
+    atom_codes(Err, ErrCodes),
+    pgr_outcomes(OutCodes, Calls, Pairs),
+    (   Exit == 0
+    ->  Result = outcomes(Pairs)
+    ;   Result = failed(run(Exit), Err)
+    ),
+    (   Clean == true -> c_clean_dir(Dir) ; true ).
+
+%% The files of one target, and the command that runs the driver.
+pgr_files(cocolog, Program, Name, Dir, Source, Calls, Cmd) :-
+    format(atom(File), '~w.pl', [Name]),
+    format(atom(Driver), '~w_cases.pl', [Name]),
+    atomic_list_concat([Dir, '/', File], Path),
+    atomic_list_concat([Dir, '/', Driver], DriverPath),
+    atom_codes(Source, SC),
+    c_write_file(Path, SC, program_run/4),
+    program_cocolog_driver(Program, File, Calls, DriverText),
+    atom_codes(DriverText, DC),
+    c_write_file(DriverPath, DC, program_run/4),
+    current_prolog_flag(executable, Exe),
+    codegen_shell_quote(Dir, QDir),
+    codegen_shell_quote(Exe, QExe),
+    format(atom(Cmd), 'cd ~w && ~w -s ~w', [QDir, QExe, Driver]).
+
+%% Each line case(Id, Outcome), read back as a term; a call no line names
+%% is missing.
+pgr_outcomes(Codes, Calls, Pairs) :-
+    pgr_lines(Codes, Lines),
+    findall(Id-O, ( member(L, Lines),
+                    catch(read_term_from_atom(L, case(Id, O), []), _, fail) ),
+            Got),
+    findall(Id-O, ( member(Id-_, Calls), ( memberchk(Id-O0, Got) -> O = O0 ; O = missing ) ), Pairs).
+
+pgr_lines(Codes, Lines) :-
+    atom_codes(Text, Codes),
+    atomic_list_concat(Parts, '\n', Text),
+    exclude(==(''), Parts, Lines).

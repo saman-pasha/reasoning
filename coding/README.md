@@ -13,6 +13,14 @@ coding/
   languages.pl        the language table: C, cocolog and Python
   test.pl             the coding helpers' checks
   (the version case is ../test/version.pl, run by ../run-tests.sh)
+  ir/
+    program.pl        a program as a term: its check and its reference
+  compiler/
+    cocolog.pl        the IR written as Cocolog, by rules, no model
+    run.pl            a written program run as a process on calls
+  programs/
+    calculator.pl     a calculator as IR, with its stated cases
+    shapes.pl         the constructs the calculator does not use
   c/
     codegen.pl        C code from a written requirement, C99 to C23 (--std)
     run.pl            its command line
@@ -35,6 +43,47 @@ coding/
 A new language is a new directory with a `codegen.pl` module beside this
 one and a thin `run.pl` entry that owns `main/0`; the module loads
 `coding/options.pl` and hands its options to `llm_chat/3`.
+
+## The program IR (since reasoning 2.1.0)
+
+The generators below ask a model for a whole program. `ir/`, `compiler/`
+and `programs/` take the other road: a program is a TERM first, written in
+no language, and a writer makes it the source of a language by rules. No
+model writes any line of it. A model's part, where one is asked, is to
+give facts (what a word means, which function a task wants); the code is
+the rules' work, and the reference says what it must do.
+
+- `ir/program.pl` fixes the meaning of each construct ONCE: an int is a
+  signed 64-bit integer (`int_overflow` past it), a float an IEEE double
+  (`float_overflow` where it is not finite), `quot` truncates toward zero,
+  `rem` has the sign of its left side, a division by zero raises
+  `zero_division`, operands are evaluated left to right, and `raise(Kind)`
+  ends a call with Kind. `program_check/2` refuses a program no writer can
+  compile, naming each error (a variable one branch alone defines, a type
+  that does not fit, a path with no return, code after a return, ...).
+  `program_call/4,5` runs the IR itself: it is the meaning.
+  `program_values/2` names the edges of each type a writer is held to.
+- `compiler/cocolog.pl` writes Cocolog: a function is a predicate whose
+  last argument is its value, an assignment a new variable, a loop a
+  predicate of its own (`power__1`), an if whose branches both go on a
+  predicate where they meet, a division guarded where the code has not
+  shown the divisor is not zero. A name Cocolog already has for the arity
+  takes a `_` (`remainder_`: dcg_basics' `remainder//1` is `remainder/3`
+  in every process). The text is laid out as `listing/1` lays out a
+  clause.
+- `compiler/run.pl`: `program_run/4,5` writes the program and a driver
+  into a directory and runs them as a process of their own; each outcome
+  (`value(V)`, `raised(Kind)`) is the same term `program_call/4` gives.
+- `programs/calculator.pl` (19 functions, 44 stated cases) and
+  `programs/shapes.pl` (11 functions, 20 cases) are the programs the
+  writers are held to.
+
+`../test/program.pl` holds the check's refusals, the reference on the
+stated cases, the written program on the same cases, and the written
+program against the reference over every function and the edges of its
+arguments' types: 7 192 calls of the calculator, 1 620 of the shapes
+program, every outcome the same. `../tutorials/14-program.pl` is the
+lesson. Python is the next writer, then C.
 
 ## Defaults
 

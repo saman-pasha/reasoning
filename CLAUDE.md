@@ -65,6 +65,49 @@ must keep:
   `tr_*`, `en_*` and `fo_*` predicates -- **are the record of code that is
   gone**. They are kept as history and change nothing a session does now.
 
+## A program as a term, written by rules (the owner, 2026-12-12)
+
+The owner, on an outside review that proposed a programming IR, a model as
+a knowledge provider and a compiler with backends: "Yes, first coding in
+cocolog, then python, then c", and "The goal is to use llm only as a
+knowledgebase and reasoning toolset generates code in cocolog."
+
+**reasoning 2.1.0 added `coding/ir/`, `coding/compiler/` and
+`coding/programs/`** (coding/README.md's section, `test/program.pl`, lesson
+14). What a session must keep:
+
+* **No model writes code on this road.** A model may give FACTS -- what a
+  word means, which function a task wants, a value to check -- and the code
+  is written by the writer's rules from the IR. `coding/c/`,
+  `coding/cocolog/` and `coding/python/` are the other road (a model writes
+  the whole program) and stay as they are.
+* **The meaning is `coding/ir/program.pl`'s, once, and every writer is held
+  to `program_call/4`**: an int is 64 bits (`int_overflow`), a float a
+  double (`float_overflow` where not finite), `quot` truncates, `rem` has
+  the left side's sign, the least int `rem` -1 is 0, a division by zero is
+  `zero_division`, operands left to right. A writer whose language means
+  another thing (Python's `//`, C's overflow) writes the IR's meaning out;
+  it never borrows its language's. A new construct goes into the check, the
+  reference and every writer in one change.
+* **A writer is proved by running what it wrote**: `program_run/4,5` runs
+  the text as a process, and `test/program.pl` compares every outcome with
+  the reference's -- the stated cases and every function over
+  `program_values/2`'s edges (7 192 calls of the calculator, 1 620 of the
+  shapes program). A new writer gets the same two sections; a new
+  construct gets a function in `programs/shapes.pl` that uses it.
+* **The Cocolog writer's names**: a function `f` of N parameters is
+  `f/(N+1)`; a name Cocolog has for that arity takes `_`, asked of the
+  running process -- `built_in`, `imported_from(_)`, or a clause with no
+  property at all, a helper of a library every process preloads, which
+  the user's view hides (dcg_basics' `remainder//1` is `remainder/3`:
+  written as `remainder`, `remainder(0, 0, R)` answered `R = []`). A
+  program's own predicate has properties, so what is loaded beside the
+  writer does not move a name. The writer's own names have `__`, which no
+  IR name may have.
+* **`findall/3` copies**: the writer keeps its variables in its scope and
+  walks its terms by recursion, never through findall/3, or the written
+  clause has `_G` names and fresh variables where a value should pass.
+
 ## The answer loop (the owner, 2026-12-07)
 
 **A question answered as a model would, from mining, expanding and

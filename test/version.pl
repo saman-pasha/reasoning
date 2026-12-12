@@ -76,7 +76,7 @@ version_compare_head :-
 %% HEAD's reason.pl, and only its version line: the whole file is 100 KB of
 %% text a term reader should not be asked to swallow.
 version_head_value(Version) :-
-    shell("git show HEAD:reason.pl | grep -m1 '^reason_version(1, '", Line, 0),
+    shell("git show HEAD:reason.pl | grep -m1 '^reason_version([0-9]'", Line, 0),
     Line \== '',
     catch(read_term_from_atom(Line, reason_version(A, B, C), []), _, fail),
     atomic_list_concat([A, B, C], '.', Version).

@@ -12,6 +12,41 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.1.0: a program as a term, written as Cocolog by rules
+
+The owner, on an outside review (a programming IR, a model as a knowledge
+provider, a compiler with backends, a calculator as the first experiment):
+"Yes, first coding in cocolog, then python, then c", and "The goal is to use
+llm only as a knowledgebase and reasoning toolset generates code in
+cocolog." A MINOR version: new predicates a program can reach, and nothing
+that worked stops.
+
+| file | what |
+|---|---|
+| `coding/ir/program.pl` | the IR (`program(Name, [function(Name, Params, Type, Body)])`: assign, if, while, return, raise, a call for its effect; int, float, bool, none), its meaning fixed once (64-bit ints, a truncating `quot`, `zero_division`, operands left to right), `program_check/2` (19 kinds of error, each named), `program_call/4,5` (the reference: the IR run as it is, ten million steps or `steps(N)`), and `program_values/2` (the edges of each type) |
+| `coding/compiler/cocolog.pl` | `program_cocolog/2`: the IR as Cocolog text, by rules -- a function a predicate whose last argument is its value, an assignment a new variable, a loop a predicate of its own, an if whose branches both go on a predicate where they meet, an if with one branch that ends one if-then-else with the rest in the other, a zero guard only where the code has not shown the divisor is not zero (an `and`'s right side knows what its left side showed), a name Cocolog has taking `_`; `program_cocolog_driver/4` writes the driver |
+| `coding/compiler/run.pl` | `program_run/4,5`: the program and its driver written into a directory and run as a process, each outcome read back (`value(V)`, `raised(Kind)`, `failed`, `missing`), or `failed(check, Errors)` for a program the check refuses |
+| `coding/programs/calculator.pl` | 19 functions, 44 stated cases, the argument sets of each function |
+| `coding/programs/shapes.pl` | 11 functions, 20 stated cases: what the calculator does not use (a none function called for its effect, an if in a loop, a return in a loop, a loop in a loop, two ifs that both go on, not and or, an `and` whose right side would raise) |
+| `test/program.pl` | the check's 17 refusals, the reference on the stated cases and on a loop that never ends, the written program on the stated cases, the written program against the reference over every function and the edges (7 192 calls of the calculator, 1 620 of the shapes program: none differ), the written text, and a program the check refuses; `run-tests.sh` runs it (fifteen cases) |
+| `tutorials/14-program.pl` | the lesson |
+
+What the edges found: dcg_basics, which every process preloads, defines
+`remainder//1`, so `remainder/3` stands in every process, and the user's
+view hides it (no property at all). The calculator's `remainder`, written
+under that name, joined it: `remainder(10, 10, R)` answered `R = []` first,
+and `remainder(0, 0, R)` did not raise. A name with a clause and no property
+is taken now (`remainder_`); with that rule out, test/program.pl is red in two
+checks (the 19 calls `remainder(X, X)` and the name).
+
+And `test/version.pl`'s history section read HEAD's version with `grep
+'^reason_version(1, '`, so since 2.0.0 it found none and said SKIP; it reads
+any major now.
+
+Next: the Python writer (`coding/compiler/python.pl`), then C, each held to
+the same reference; then the road from a task to the IR, where a model gives
+facts only.
+
 ## 2.0.0: translate.pl removed, every translation through the IR
 
 The owner: "The reason module uses used to way to translate but i want only

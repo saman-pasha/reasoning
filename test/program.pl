@@ -1,0 +1,210 @@
+%% coding/ir/program.pl and its writers -- a program as a term, written
+%% as code by rules alone (since 2.1.0).
+%%
+%%     cocolog -s test/program.pl        from this repository's root
+%%
+%% THE REFERENCE IS THE MEANING. program_call/4 runs the IR itself; a
+%% writer's program is run as a process of its own (coding/compiler/
+%% run.pl) on the same calls, and each outcome must be the same term:
+%% the stated cases of coding/programs/calculator.pl and shapes.pl, then
+%% every function over the edges of its arguments' types
+%% (program_values/2). No model is asked anything here.
+
+:- use_module('test/prelude.pl').
+:- use_module('coding/compiler/run.pl').
+:- use_module('coding/programs/calculator.pl').
+:- use_module('coding/programs/shapes.pl').
+
+main :-
+    forall(member(S, [checker, reference, cocolog_cases, cocolog_edges,
+                      cocolog_text, cocolog_refusal]), once(S)),
+    checks_done.
+
+%% ---- the check --------------------------------------------------------------------
+
+checker :-
+    section('the check'),
+    calculator_program(C), program_check(C, EC),
+    check('the calculator passes the check', EC, []),
+    shapes_program(S), program_check(S, ES),
+    check('the shapes program passes the check', ES, []),
+    forall(tp_bad(Label, Fs, Want),
+           ( program_check(program(t, Fs), Got),
+             atom_concat('refused: ', Label, L),
+             check(L, Got, Want) )).
+
+tp_bad('a variable never defined',
+       [function(f, [param(a, int)], int, [return(var(b))])],
+       [undefined(f, b)]).
+tp_bad('a variable one branch of an if defines',
+       [function(f, [param(a, int)], int,
+                 [if(binary(gt, var(a), int(0)), [assign(x, int(1))], []),
+                  return(var(x))])],
+       [undefined(f, x)]).
+tp_bad('a variable a loop body defines, read after the loop',
+       [function(f, [param(a, int)], int,
+                 [while(binary(gt, var(a), int(0)),
+                        [assign(x, int(1)), assign(a, binary(sub, var(a), int(1)))]),
+                  return(var(x))])],
+       [undefined(f, x)]).
+tp_bad('a number added to a bool',
+       [function(f, [param(a, int)], int, [return(binary(add, var(a), bool(true)))])],
+       [type(f, binary(add, var(a), bool(true)), numbers, int-bool)]).
+tp_bad('quot of a float',
+       [function(f, [param(a, float)], int, [return(binary(quot, var(a), int(2)))])],
+       [type(f, binary(quot, var(a), int(2)), ints, float-int)]).
+tp_bad('an int as a condition',
+       [function(f, [param(a, int)], int, [if(var(a), [return(int(1))], [return(int(0))])])],
+       [condition(f, var(a), int)]).
+tp_bad('a path with no return',
+       [function(f, [param(a, int)], int,
+                 [if(binary(gt, var(a), int(0)), [return(var(a))], [])])],
+       [missing_return(f)]).
+tp_bad('a statement after a return',
+       [function(f, [param(a, int)], int, [return(var(a)), return(int(1))])],
+       [dead_code(f, return(int(1)))]).
+tp_bad('a call of no function',
+       [function(f, [param(a, int)], int, [return(call(g, [var(a)]))])],
+       [unknown_function(f, g)]).
+tp_bad('a call with too many arguments',
+       [function(f, [param(a, int)], int, [return(call(f, [var(a), var(a)]))])],
+       [arity(f, f, 2)]).
+tp_bad('a bool assigned to an int variable',
+       [function(f, [param(a, int)], int,
+                 [assign(x, int(1)), assign(x, bool(true)), return(var(a))])],
+       [retype(f, x, int, bool)]).
+tp_bad('a float returned from an int function',
+       [function(f, [], int, [return(float(1.0))])],
+       [return_value(f, int, float)]).
+tp_bad('the value of a none function used',
+       [function(g, [], none, [return]), function(f, [], int, [return(call(g, []))])],
+       [void_value(f, g)]).
+tp_bad('a name with a capital', [function('F', [param(a, int)], int, [return(var(a))])],
+       [name('F')]).
+tp_bad('a name with two underscores',
+       [function(f__x, [param(a, int)], int, [return(var(a))])],
+       [name(f__x)]).
+tp_bad('a function defined twice',
+       [function(f, [param(a, int)], int, [return(var(a))]),
+        function(f, [param(b, int)], int, [return(var(b))])],
+       [duplicate_function(f)]).
+tp_bad('a statement of no kind', [function(f, [], int, [frob(1)])],
+       [shape(f, frob(1)), missing_return(f)]).
+
+%% ---- the reference ----------------------------------------------------------------
+
+reference :-
+    section('the reference interpreter'),
+    calculator_program(C),
+    findall(I-G, ( calculator_case(I, F, A, W), program_call(C, F, A, G0),
+                   G0 \== W, G = F/A-G0 ), BadC),
+    check('every calculator case, by the reference', BadC, []),
+    shapes_program(S),
+    findall(I-G, ( shapes_case(I, F, A, W), program_call(S, F, A, G0),
+                   G0 \== W, G = F/A-G0 ), BadS),
+    check('every shapes case, by the reference', BadS, []),
+    Forever = program(t, [function(f, [], int,
+                                   [assign(i, int(0)),
+                                    while(bool(true),
+                                          [assign(i, binary(add, var(i), int(1)))]),
+                                    return(var(i))])]),
+    program_call(Forever, f, [], [steps(10000)], OF),
+    check('a loop that never ends is stopped at the step limit', OF, limit).
+
+%% ---- the Cocolog writer -----------------------------------------------------------
+
+%% The stated cases, run as a process of the written program.
+cocolog_cases :-
+    section('the Cocolog writer: the stated cases'),
+    calculator_program(C),
+    findall(I-call(F, A), calculator_case(I, F, A, _), CallsC),
+    program_run(cocolog, C, CallsC, RC),
+    tp_wrong(RC, calculator_case, WrongC),
+    check('every calculator case, by the written program', WrongC, []),
+    shapes_program(S),
+    findall(I-call(F, A), shapes_case(I, F, A, _), CallsS),
+    program_run(cocolog, S, CallsS, RS),
+    tp_wrong(RS, shapes_case, WrongS),
+    check('every shapes case, by the written program', WrongS, []).
+
+tp_wrong(outcomes(Pairs), Cases, Wrong) :- !,
+    findall(I-Got, ( member(I-Got, Pairs), call(Cases, I, _, _, Want), Got \== Want ),
+            Wrong).
+tp_wrong(Result, _, [Result]).
+
+%% Every function over the edges of its arguments' types: the written
+%% program and the reference give the same outcome for each call.
+cocolog_edges :-
+    section('the Cocolog writer: every function over the edges'),
+    calculator_program(C),
+    tp_edges(C, calculator_domain, NC, DC),
+    check('calculator calls over the edges', NC, 7192),
+    check('calculator calls where the two differ', DC, []),
+    shapes_program(S),
+    tp_edges(S, shapes_domain, NS, DS),
+    check('shapes calls over the edges', NS, 1620),
+    check('shapes calls where the two differ', DS, []).
+
+tp_edges(Program, Domain, N, Differ) :-
+    findall(call(F, As), ( call(Domain, F, Sets), tp_args(Sets, As) ), Cs),
+    tp_number(Cs, 1, Calls),
+    length(Calls, N),
+    program_run(cocolog, Program, Calls, R),
+    (   R = outcomes(Pairs)
+    ->  findall(F/As-Got-Want,
+                ( member(I-call(F, As), Calls), memberchk(I-Got, Pairs),
+                  program_call(Program, F, As, Want), Got \== Want ),
+                Differ)
+    ;   Differ = [R]
+    ).
+
+tp_args([], []).
+tp_args([S|Ss], [V|Vs]) :-
+    program_values(S, Vals),
+    member(V, Vals),
+    tp_args(Ss, Vs).
+
+tp_number([], _, []).
+tp_number([C|Cs], I, [I-C|Ps]) :-
+    I1 is I + 1,
+    tp_number(Cs, I1, Ps).
+
+%% What the written text says: the names, and two clauses as they are.
+cocolog_text :-
+    section('the Cocolog writer: the text'),
+    calculator_program(C),
+    findall(F-N, ( member(F, [add, subtract, remainder, power]),
+                   program_cocolog_name(C, F, N) ), Names),
+    check('a name Cocolog has takes an underscore', Names,
+          [add-add, subtract-subtract_, remainder-remainder_, power-power]),
+    program_cocolog(C, T),
+    tp_clause(T, 'power(', P),
+    check('a loop is a predicate of its own', P,
+          'power(Base, Exp, Return) :-\n    (   Exp<0\n    ->  throw(program_error(negative_exponent))\n    ;   power__1(Base, Exp, 0, 1, Return)\n    ).\npower__1(Base, Exp, I, Result, Return) :-\n    (   I<Exp\n    ->  Result__1 is Result*Base,\n        I__1 is I+1,\n        power__1(Base, Exp, I__1, Result__1, Return)\n    ;   Return=Result\n    ).'),
+    tp_clause(T, 'divide(', D),
+    check('a division by a variable is guarded once', D,
+          'divide(A, B, Return) :-\n    (   B=:=0\n    ->  throw(program_error(zero_division))\n    ;   Return is float(A)/float(B)\n    ).'),
+    shapes_program(S),
+    program_cocolog(S, TS),
+    tp_clause(TS, 'safe(', SF),
+    check('the right side of an and knows what its left side showed', SF,
+          'safe(A, B, Return) :-\n    (   B=\\=0,\n        A//B>1\n    ->  Return=true\n    ;   Return=false\n    ).').
+
+%% The clauses of the text from the line that begins with Start to the
+%% first blank line after it.
+tp_clause(Text, Start, Clause) :-
+    atomic_list_concat(Lines, '\n', Text),
+    append(_, [L|Rest], Lines),
+    sub_atom(L, 0, _, _, Start), !,
+    (   append(Body, [''|_], Rest) -> true ; Body = Rest ),
+    atomic_list_concat([L|Body], '\n', Clause).
+
+%% A program that fails the check is written by no writer.
+cocolog_refusal :-
+    section('the Cocolog writer: a program that fails the check'),
+    Bad = program(t, [function(f, [param(a, int)], int, [return(var(b))])]),
+    catch(( program_cocolog(Bad, _), E = none ), error(E0, _), E = E0),
+    check('the writer refuses it, naming the errors', E,
+          invalid_program([undefined(f, b)])),
+    program_run(cocolog, Bad, [1-call(f, [1])], R),
+    check('a run of it says the check failed', R, failed(check, [undefined(f, b)])).

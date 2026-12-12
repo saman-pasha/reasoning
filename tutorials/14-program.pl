@@ -1,0 +1,155 @@
+%% The reasoning tutorial 14 -- a program as a term, written as Cocolog by
+%% rules alone.
+%%
+%% TIER 2: `use_module(library(reasoning/coding/compiler/run))', over
+%% coding/ir/program.pl (the IR, its check and its reference) and
+%% coding/compiler/cocolog.pl (the writer). No model is called, and no
+%% model writes any line of code here.
+%%
+%%     cocolog -s tutorials/14-program.pl
+%%
+%% A PROGRAM IS A TERM before it is the text of any language:
+%% program(Name, Functions), each function(Name, Params, Type, Body), a
+%% body of assign, if, while, return and raise. The meaning of each
+%% construct is fixed once, in coding/ir/program.pl: an int is 64 bits,
+%% quot truncates toward zero, a division by zero raises zero_division,
+%% an int past 64 bits raises int_overflow. program_check/2 says whether a
+%% program is one a writer can compile; program_call/4 runs it, and is the
+%% meaning every writer is held to.
+%%
+%% A WRITER MAKES IT THE SOURCE OF A LANGUAGE by rules: Cocolog first
+%% (since 2.1.0). A function is a predicate whose last argument is its
+%% value; a loop is a predicate of its own; a division is guarded where the
+%% code has not shown the divisor is not zero. program_run/4 writes the
+%% program and a driver into a directory and runs them as a process of
+%% their own, and each outcome is compared with the reference's.
+%%
+%% This is the place a model's work is meant to stop: a model may give
+%% FACTS -- what a word means, which function a task wants -- but the code
+%% is written by the rules, and the reference says what it must do.
+
+:- use_module(library(reasoning/coding/compiler/run)).
+:- use_module(library(reasoning/coding/programs/calculator)).
+
+main :-
+    a_program,
+    the_check,
+    the_reference,
+    the_cocolog_text,
+    run_as_a_process,
+    the_calculator,
+    format("~ndone~n", []).
+
+%% ---- 1. a program as a term ---------------------------------------------------
+
+%% triangle(n) is 1 + 2 + ... + n; per(a, b) is a quot b, which truncates.
+lesson_program(program(lesson, [
+    function(triangle, [param(n, int)], int,
+             [assign(s, int(0)),
+              assign(i, int(1)),
+              while(binary(le, var(i), var(n)),
+                    [assign(s, binary(add, var(s), var(i))),
+                     assign(i, binary(add, var(i), int(1)))]),
+              return(var(s))]),
+    function(per, [param(a, int), param(b, int)], int,
+             [return(binary(quot, var(a), var(b)))])
+])).
+
+a_program :-
+    lesson_program(program(Name, Fs)),
+    findall(F/N, ( member(function(F, Ps, _, _), Fs), length(Ps, N) ), Names),
+    show('the program', Name),
+    must('its functions', Names, [triangle/1, per/2]).
+
+%% ---- 2. the check -------------------------------------------------------------
+
+%% A program a writer can compile has no errors; one that reads a variable
+%% it never set is refused, by name.
+the_check :-
+    lesson_program(P),
+    program_check(P, E),
+    must('the errors of the lesson program', E, []),
+    program_check(program(bad, [function(f, [param(a, int)], int, [return(var(t))])]), E2),
+    must('a variable never set', E2, [undefined(f, t)]).
+
+%% ---- 3. the reference ---------------------------------------------------------
+
+%% The IR run as it is: what every writer's program must give.
+the_reference :-
+    lesson_program(P),
+    program_call(P, triangle, [10], O1),
+    must('triangle(10)', O1, value(55)),
+    program_call(P, per, [-7, 2], O2),
+    must('per(-7, 2) truncates', O2, value(-3)),
+    program_call(P, per, [7, 0], O3),
+    must('per(7, 0)', O3, raised(zero_division)),
+    program_call(P, per, [-9223372036854775808, -1], O4),
+    must('per of the least int by -1', O4, raised(int_overflow)).
+
+%% ---- 4. the Cocolog text ------------------------------------------------------
+
+%% A loop is a predicate of its own, named after its function, whose
+%% arguments are what it reads; each new value is a new variable.
+the_cocolog_text :-
+    lesson_program(P),
+    program_cocolog(P, T),
+    lesson_clauses(T, 'triangle(', C1),
+    must('triangle, written', C1,
+         'triangle(N, Return) :-\n    triangle__1(1, N, 0, Return).\ntriangle__1(I, N, S, Return) :-\n    (   I=<N\n    ->  S__1 is S+I,\n        I__1 is I+1,\n        triangle__1(I__1, N, S__1, Return)\n    ;   Return=S\n    ).'),
+    lesson_clauses(T, 'per(', C2),
+    must('per, written: the zero guard', C2,
+         'per(A, B, Return) :-\n    (   B=:=0\n    ->  throw(program_error(zero_division))\n    ;   true\n    ),\n    Return is A//B.').
+
+%% The clauses of a text from the line that begins with Start to the first
+%% blank line after it.
+lesson_clauses(Text, Start, Clauses) :-
+    atomic_list_concat(Lines, '\n', Text),
+    append(_, [L|Rest], Lines),
+    sub_atom(L, 0, _, _, Start), !,
+    (   append(Body, [''|_], Rest) -> true ; Body = Rest ),
+    atomic_list_concat([L|Body], '\n', Clauses).
+
+%% ---- 5. run as a process ------------------------------------------------------
+
+%% The written program and a driver run in a cocolog of their own; each
+%% outcome comes back as the reference says it.
+run_as_a_process :-
+    lesson_program(P),
+    Calls = [1-call(triangle, [10]), 2-call(per, [-7, 2]), 3-call(per, [7, 0]),
+             4-call(per, [-9223372036854775808, -1])],
+    program_run(cocolog, P, Calls, R),
+    must('the outcomes', R,
+         outcomes([1-value(55), 2-value(-3), 3-raised(zero_division), 4-raised(int_overflow)])),
+    findall(I, ( member(I-call(F, As), Calls), program_call(P, F, As, W),
+                 R = outcomes(Ps), memberchk(I-G, Ps), G \== W ), Differ),
+    must('where the process and the reference differ', Differ, []).
+
+%% ---- 6. the calculator --------------------------------------------------------
+
+%% coding/programs/calculator.pl: nineteen functions, forty-four stated
+%% cases. A name Cocolog already has is written with a `_' after it:
+%% dcg_basics' remainder//1 is remainder/3 in every process.
+the_calculator :-
+    calculator_program(C),
+    program_cocolog_name(C, remainder, N),
+    must('remainder, as Cocolog names it', N, remainder_),
+    findall(I-call(F, A), calculator_case(I, F, A, _), Calls),
+    program_run(cocolog, C, Calls, outcomes(Pairs)),
+    findall(I, ( member(I-G, Pairs), calculator_case(I, _, _, W), G \== W ), Wrong),
+    length(Pairs, NP),
+    must('calculator cases run', NP, 44),
+    must('calculator cases the written program gets wrong', Wrong, []).
+
+
+%% Duplicated at the foot of every tutorial on purpose: one you can copy
+%% anywhere and run is worth six repeated lines, and one that needs a support
+%% file beside it stops working the moment it moves.
+
+show(Label, Value) :- format("   ~w = ~q~n", [Label, Value]).
+
+must(Label, Got, Want) :-
+    (   Got == Want
+    ->  format("   ~w = ~q~n", [Label, Got])
+    ;   format("   ~w = ~q  BUT THIS LESSON SAYS ~q~n", [Label, Got, Want]),
+        fail
+    ).

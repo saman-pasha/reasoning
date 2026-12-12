@@ -14,7 +14,7 @@ that `library(reasoning/reason)` finds `reason.pl` here:
     COCOLOG_LIBRARY="$(dirname "$PWD")${COCOLOG_LIBRARY:+:$COCOLOG_LIBRARY}" \
         ../cocolog/cocolog -s tutorials/01-reason.pl
 
-`sh run-tests.sh` sets the same path and runs the four cases below.
+`sh run-tests.sh` sets the same path and runs the fifteen cases below.
 
 ## Achievements
 
@@ -59,12 +59,13 @@ passed ASan/UBSan, and matched an independent model of the specification on
 | `neural.pl` | a network that reads English INTO THE IR (since 1.191.0, library(reasoning/neural)): a transformer over library(tensor_expr), an encoder of the sentence's tokens and a decoder that writes the IR as a prefix sequence -- a compound its name and arity, a list its length, a leaf a(X) -- so its reading is one complete term; a word is COPIED from the sentence (up to four candidates a token: as written, in small letters, the lemmas of the endings and of the typology's irregular forms), so a word no training line had is read. `neural_pretrained/1` reads the shipped model, `neural_ir/3` reads a sentence, `neural_evaluate/3` measures, `neural_train/2` and `neural_export/2` make a model. It learned the grammar's readings of `lexicon/prose-read.tsv`: a reading of a line the grammar does not read is a guess to check A SECOND KIND OF TEXT (since 1.215.0, `text(code)`): English that holds Cocolog's names (explain.pl's) into a Cocolog clause -- a name, a quoted atom and a symbol run one token each, a compound's name and a variable's name copied from the English, dev and test sets whole predicates; trained on `corpus/cocolog/clauses.tsv` by `tools/neural/train.pl -- pairs=corpus/cocolog/clauses.tsv text=code` |
 | `code.rows` | the SHIPPED network that writes Cocolog (since 1.216.0, 15.7 MB; `neural_code_pretrained/1`): 9 000 steps on 7 375 clause pairs, on 430 test clauses of 204 predicates it never saw 42.3 % exact and 95.4 % one complete term (the builtins' modes 81 %, tier 1 45 %, tier 2 36 %) |
 | `neural.rows` | the SHIPPED network (19 MB), as `tools/neural/train.pl` wrote it: 19 516 pairs, 12 000 steps, on its 1 052 test lines 70.1 % exact and every reading one complete term |
+| `coding/ir/`, `coding/compiler/`, `coding/programs/` | a PROGRAM AS A TERM, written as code by rules alone (since 2.1.0): `coding/ir/program.pl` fixes the meaning of each construct once -- an int 64 bits, `quot` truncating, a division by zero `zero_division` in every target -- with `program_check/2`, which names each error of a program no writer can compile, and `program_call/4,5`, the reference that runs the IR itself; `coding/compiler/cocolog.pl` writes it as Cocolog (a function a predicate whose last argument is its value, a loop a predicate of its own), no model writing any line; `coding/compiler/run.pl` runs the written program as a process on calls, each outcome the reference's term; `coding/programs/calculator.pl` and `shapes.pl` are the programs the writers are held to, over the edges of every type (`test/program.pl`, lesson 14). Python and C are the next writers |
 
 The suite case for each is `test/reason.pl`, `test/live.pl`,
 `test/normalise.pl`, `test/tagger.pl`, `test/neural.pl`,
-`test/typology.pl`, `test/logic.pl`, `test/explain.pl`, `test/code.pl`, `test/mine.pl`, `test/expand.pl` and `test/answer.pl`, and the lessons are
+`test/typology.pl`, `test/logic.pl`, `test/explain.pl`, `test/code.pl`, `test/program.pl`, `test/mine.pl`, `test/expand.pl` and `test/answer.pl`, and the lessons are
 `tutorials/01-reason.pl`, `02-normalise.pl`, `03-tagger.pl`,
-`05-live.pl`, `06-typology.pl`, `07-logic.pl`, `08-explain.pl`, `09-neural.pl`, `10-mine.pl`, `11-expand.pl`, `12-calculator.pl` and `13-answer.pl`. `coding/test.pl` is the coding helpers' case.
+`05-live.pl`, `06-typology.pl`, `07-logic.pl`, `08-explain.pl`, `09-neural.pl`, `10-mine.pl`, `11-expand.pl`, `12-calculator.pl`, `13-answer.pl` and `14-program.pl`. `coding/test.pl` is the coding helpers' case.
 `test/version.pl` holds the version rule below where a case can: one
 `reason_version/3`, a shape `X.Y.Z`, and, in a git checkout, RED when
 `reason.pl` is changed and the number is still HEAD's. `test/prelude.pl` is
