@@ -1,0 +1,156 @@
+%% coding/plan/ask.pl -- a task said in words, made a program: a language
+%% model gives the FACTS, and rules make the code.
+%%
+%%     program_plan(+Task, -Result)
+%%     program_plan(+Task, +Options, -Result)
+%%     plan_prompt(-System)
+%%
+%% The model is asked once for the fact sheets of the functions a task
+%% needs (coding/plan/sheet.pl says what a sheet holds: types, refusals,
+%% a kind of computation from a fixed list, its formulas, and examples).
+%% The rules read each sheet, build the program by the kind's template,
+%% check it (coding/ir/program.pl), and run each example by the IR's
+%% reference. A fault of any of these -- a sheet that does not read, a
+%% type that does not fit, an example whose outcome the formulas do not
+%% give -- is said in a sentence, and the model is asked again with its
+%% last reply and the sentences (round `plan_repair'), up to `repairs'
+%% times. The model writes no line of code: the writers of
+%% coding/compiler/ write the program in Cocolog, Python or C.
+%%
+%% Result is planned(Program, Sheets, Log) or failed(Faults, Log), Log a
+%% list of round(Name, Faults) in order, Faults the sentences of that
+%% round's reply ([] for the reply that was planned). Options:
+%%   name(N)      the program's name (default task)
+%%   repairs(R)   repair rounds at most (2)
+%%
+%% The model is library(reasoning/live)'s (lv_ask/4: its key, model and
+%% cache, and its stubs, reason_live_stub(Key, Round, Reply), for a test):
+%% with no model ready the result is failed(['no model'], []).
+
+:- use_module('coding/plan/sheet.pl').
+:- use_module('coding/ir/program.pl').
+:- use_module(library(reasoning/live)).
+
+program_plan(Task, Result) :-
+    program_plan(Task, [], Result).
+
+program_plan(Task, Options, Result) :-
+    (   memberchk(name(Name), Options) -> true ; Name = task ),
+    (   memberchk(repairs(R), Options) -> true ; R = 2 ),
+    (   reason_live_ready
+    ->  plan_prompt(System),
+        format(atom(User), 'TASK:~n~w~n~nGive the sheets.', [Task]),
+        pla_round(plan, System, User, Task, Name, R, [], Result)
+    ;   Result = failed(['no model'], [])
+    ).
+
+pla_round(Round, System, User, Task, Name, R, Log0, Result) :-
+    (   lv_ask(Round, System, User, Reply)
+    ->  pla_judge(Reply, Name, Outcome),
+        (   Outcome = ok(Program, Sheets)
+        ->  append(Log0, [round(Round, [])], Log),
+            Result = planned(Program, Sheets, Log)
+        ;   Outcome = faults(Fs),
+            append(Log0, [round(Round, Fs)], Log),
+            (   R > 0
+            ->  R1 is R - 1,
+                pla_repair_prompt(Task, Reply, Fs, User1),
+                pla_round(plan_repair, System, User1, Task, Name, R1, Log, Result)
+            ;   Result = failed(Fs, Log)
+            )
+        )
+    ;   append(Log0, [round(Round, ['the model gave no reply'])], Log),
+        Result = failed(['the model gave no reply'], Log)
+    ).
+
+%% The reply judged: ok(Program, Sheets) or faults(Sentences).
+pla_judge(Reply, Name, Outcome) :-
+    (   lv_json(Reply, J)
+    ->  (   lv_get(J, functions, Fs0), is_list(Fs0), Fs0 \== []
+        ->  pla_sheets(Fs0, 1, Sheets, Faults0),
+            (   Faults0 \== []
+            ->  Outcome = faults(Faults0)
+            ;   plan_program(Name, Sheets, Program, Faults1),
+                (   Faults1 \== []
+                ->  Outcome = faults(Faults1)
+                ;   plan_examples(Program, Sheets, Ms),
+                    (   Ms == []
+                    ->  Outcome = ok(Program, Sheets)
+                    ;   findall(T, ( member(M, Ms), plan_mismatch_said(M, T) ), Ts),
+                        Outcome = faults(Ts)
+                    )
+                )
+            )
+        ;   Outcome = faults(['the JSON object must have "functions", a list of one sheet at least'])
+        )
+    ;   Outcome = faults(['the reply has no JSON object that reads'])
+    ).
+
+%% Each sheet read; its faults said with the function they are about.
+%% A function with fewer than two examples is no function the rules can
+%% check.
+pla_sheets([], _, [], []).
+pla_sheets([J|Js], I, [S|Ss], Faults) :-
+    plan_sheet(J, S, Fs0),
+    S = sheet(F, _, _, _, _, Exs),
+    length(Exs, NE),
+    (   NE < 2, Fs0 == []
+    ->  Fs1 = ['give two examples at least, each with its outcome']
+    ;   Fs1 = Fs0
+    ),
+    (   F == invalid -> format(atom(Who), 'sheet ~d', [I]) ; Who = F ),
+    findall(T, ( member(X, Fs1), format(atom(T), '~w: ~w', [Who, X]) ), Fs),
+    I1 is I + 1,
+    pla_sheets(Js, I1, Ss, Faults1),
+    append(Fs, Faults1, Faults).
+
+pla_repair_prompt(Task, Reply, Faults, User) :-
+    findall(L, ( member(F, Faults), format(atom(L), '- ~w', [F]) ), Ls),
+    atomic_list_concat(Ls, '\n', FT),
+    format(atom(User),
+           'TASK:~n~w~n~nYOUR LAST REPLY:~n~w~n~nTHE RULES FOUND THESE FAULTS IN IT:~n~w~n~nReply with the whole JSON object again, with each fault corrected. Where an example and the formulas disagree, decide from the TASK\'S MEANING which of the two is wrong, and correct that one.',
+           [Task, Reply, FT]).
+
+%% The system prompt: what a sheet is, as coding/plan/sheet.pl reads it.
+plan_prompt(System) :-
+    atomic_list_concat([
+'You give FACTS about the functions that a task needs. You do not write code: rules write the code from your facts.',
+'',
+'Reply with one JSON object and nothing else:',
+'{"functions": [SHEET, ...]}',
+'The first SHEET is the function that the task asks for. Give other sheets only for helpers that the first one calls.',
+'',
+'A SHEET:',
+'{"name": NAME,',
+' "params": [{"name": NAME, "type": "int" | "float" | "bool"}, ...],',
+' "result": "int" | "float" | "bool",',
+' "requires": [{"when": FORMULA, "raise": NAME}, ...],',
+' "computation": COMPUTATION,',
+' "examples": [{"args": [...], "value": V} or {"args": [...], "raise": NAME}, ...]}',
+'',
+'A NAME has lower-case letters, digits and single underscores, with a letter first. Use the names that the task gives.',
+'"requires" are the inputs that the function refuses, tested in order before the computation, each with the name of its error.',
+'An int has 64 bits: a result past it raises int_overflow. A float is a double. A division by zero raises zero_division; it needs no requires rule.',
+'',
+'COMPUTATION is one of these kinds. In a range, "from" and "to" are both included, and the variable counts up by 1.',
+'{"kind": "formula", "value": F}',
+'{"kind": "fold", "var": NAME, "from": F, "to": F, "start": F, "op": "add" | "mul" | "max" | "min", "term": F}',
+'    the start, combined by op with the term for each value of the variable',
+'{"kind": "count", "var": NAME, "from": F, "to": F, "where": F}',
+'    how many values of the variable make "where" true',
+'{"kind": "first", "var": NAME, "from": F, "to": F, "where": F, "otherwise": F}',
+'    the least value of the variable that makes "where" true; else "otherwise" (or "otherwise_raise": NAME in its place)',
+'{"kind": "all", "var": NAME, "from": F, "to": F, "where": F}',
+'    true when every value of the variable makes "where" true',
+'{"kind": "any", "var": NAME, "from": F, "to": F, "where": F}',
+'{"kind": "iterate", "state": [{"name": NAME, "start": F}, ...], "while": F, "update": [{"name": NAME, "value": F}, ...], "result": F}',
+'    the states take their starts in order; while "while" is true, all the updates occur at the same time, each from the old values; then the result',
+'A loop variable must not have the name of a parameter. A state can have the name of a parameter: it then starts from the parameter.',
+'',
+'A FORMULA is a JSON string: numbers (a point or an exponent makes a float), true, false, the names that are in scope (the parameters; the loop variable; the states), + - * /, quot, rem, == != < <= > >=, and, or, not, parentheses, abs(x), float(x), trunc(x), and calls of the other functions that you give.',
+'/ always gives a float. quot is an int division that truncates toward zero. rem is its remainder, with the sign of the left side. trunc makes a float an int, toward zero.',
+'A whole value (not a part of a value) can be: if C then A else B.',
+'Do not use // % = && || ! ** or calls of min or max.',
+'',
+'EXAMPLES: give 4 to 8 for the first function, and 2 or more for each helper. Find the outcome of each example from the MEANING OF THE TASK, not from your formulas: the examples are the check of the formulas. Include the edge cases (zero, negative values, the smallest inputs) and each error that the task names.'
+    ], '\n', System).

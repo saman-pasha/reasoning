@@ -14,7 +14,7 @@ that `library(reasoning/reason)` finds `reason.pl` here:
     COCOLOG_LIBRARY="$(dirname "$PWD")${COCOLOG_LIBRARY:+:$COCOLOG_LIBRARY}" \
         ../cocolog/cocolog -s tutorials/01-reason.pl
 
-`sh run-tests.sh` sets the same path and runs the fifteen cases below.
+`sh run-tests.sh` sets the same path and runs the sixteen cases below.
 
 ## Achievements
 
@@ -60,12 +60,13 @@ passed ASan/UBSan, and matched an independent model of the specification on
 | `code.rows` | the SHIPPED network that writes Cocolog (since 1.216.0, 15.7 MB; `neural_code_pretrained/1`): 9 000 steps on 7 375 clause pairs, on 430 test clauses of 204 predicates it never saw 42.3 % exact and 95.4 % one complete term (the builtins' modes 81 %, tier 1 45 %, tier 2 36 %) |
 | `neural.rows` | the SHIPPED network (19 MB), as `tools/neural/train.pl` wrote it: 19 516 pairs, 12 000 steps, on its 1 052 test lines 70.1 % exact and every reading one complete term |
 | `coding/ir/`, `coding/compiler/`, `coding/programs/` | a PROGRAM AS A TERM, written as code by rules alone (since 2.1.0): `coding/ir/program.pl` fixes the meaning of each construct once -- an int 64 bits, `quot` truncating, a division by zero `zero_division` in every target -- with `program_check/2`, which names each error of a program no writer can compile, and `program_call/4,5`, the reference that runs the IR itself; `coding/compiler/cocolog.pl` writes it as Cocolog (a function a predicate whose last argument is its value, a loop a predicate of its own) and, since 2.2.0, `coding/compiler/python.pl` as Python 3 (the IR's 64-bit ints, truncating `quot` and int-to-float comparisons written out where Python's own differ) and, since 2.3.0, `coding/compiler/c.pl` as C17 (overflow, `INT64_MIN / -1` and a cast out of range raised where C's are undefined, a raise a `longjmp`), no model writing any line; `coding/compiler/run.pl` runs the written program as a process on calls, each outcome the reference's term; `coding/programs/calculator.pl` and `shapes.pl` are the programs the writers are held to, over the edges of every type (`test/program.pl`, lesson 14) |
+| `coding/plan/`, `tools/plan/` | a TASK IN WORDS MADE A PROGRAM (since 2.4.0): a language model gives only the FACTS of each function the task needs -- its parameters and their types, the inputs it refuses and each error's name, which KIND of computation it is (formula, fold, count, first, all, any, iterate), the formulas of that kind's slots and examples with their outcomes -- in a fact sheet (`coding/plan/sheet.pl`, which reads it, its formula language refusing `//`, `%` and the other signs languages disagree about); the kind's TEMPLATE, a rule, builds the program in the IR above, each example is run by the reference, and a fault is said in a sentence and asked of the model again (`coding/plan/ask.pl`, `program_plan/2,3`); the writers then write it in Cocolog, Python or C, no model writing any line. `coding/plan/tasks.pl` holds 21 tasks with outcomes the model never sees, `tools/plan/code.pl` makes one task from a shell and `tools/plan/bench.pl` runs them all (`test/plan.pl`, lesson 15) |
 
 The suite case for each is `test/reason.pl`, `test/live.pl`,
 `test/normalise.pl`, `test/tagger.pl`, `test/neural.pl`,
-`test/typology.pl`, `test/logic.pl`, `test/explain.pl`, `test/code.pl`, `test/program.pl`, `test/mine.pl`, `test/expand.pl` and `test/answer.pl`, and the lessons are
+`test/typology.pl`, `test/logic.pl`, `test/explain.pl`, `test/code.pl`, `test/program.pl`, `test/plan.pl`, `test/mine.pl`, `test/expand.pl` and `test/answer.pl`, and the lessons are
 `tutorials/01-reason.pl`, `02-normalise.pl`, `03-tagger.pl`,
-`05-live.pl`, `06-typology.pl`, `07-logic.pl`, `08-explain.pl`, `09-neural.pl`, `10-mine.pl`, `11-expand.pl`, `12-calculator.pl`, `13-answer.pl` and `14-program.pl`. `coding/test.pl` is the coding helpers' case.
+`05-live.pl`, `06-typology.pl`, `07-logic.pl`, `08-explain.pl`, `09-neural.pl`, `10-mine.pl`, `11-expand.pl`, `12-calculator.pl`, `13-answer.pl`, `14-program.pl` and `15-plan.pl`. `coding/test.pl` is the coding helpers' case.
 `test/version.pl` holds the version rule below where a case can: one
 `reason_version/3`, a shape `X.Y.Z`, and, in a git checkout, RED when
 `reason.pl` is changed and the number is still HEAD's. `test/prelude.pl` is

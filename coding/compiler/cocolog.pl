@@ -572,7 +572,15 @@ pgk_goal((A ; B), Ind, First, Opts) :- !,
     pgk_goal(B, In, true, Opts), nl,
     tab(Ind), write(')').
 pgk_goal(\+ G, Ind, First, Opts) :-
-    ( G = (_, _) ; G = (_ ; _) ; G = (_ -> _ ; _) ), !,
+    G = (_, _), !,
+    pgk_indent(First, Ind),
+    write('\\+ ( '),
+    In is Ind + 5,
+    pgk_goal(G, In, true, Opts), nl,
+    Close is Ind + 3,
+    tab(Close), write(')').
+pgk_goal(\+ G, Ind, First, Opts) :-
+    ( G = (_ ; _) ; G = (_ -> _ ; _) ), !,
     pgk_indent(First, Ind),
     write('\\+ '),
     In is Ind + 3,

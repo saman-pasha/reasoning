@@ -1,0 +1,28 @@
+# tools/plan/bench.pl, the live run of reasoning 2.4.0 (REASON_LIVE_EFFORT=medium);
+# its 21 replies are in cache/, so the same run again is answered from the files.
+
+factorial           made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+gcd                 made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+is_prime            made, 1 round(s), faults 0  reference 9/9  cocolog 9/9  python 9/9  c 9/9
+digit_sum           made, 1 round(s), faults 0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+collatz_steps       made, 1 round(s), faults 0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+count_divisors      made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+fibonacci           made, 1 round(s), faults 0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
+power               made, 1 round(s), faults 0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
+to_fahrenheit       made, 1 round(s), faults 0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+range_mean          made, 1 round(s), faults 0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+digital_root        made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+smallest_divisor    made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+is_perfect          made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+leap_year           made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+triangle_kind       made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+count_bits          made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+reverse_digits      made, 1 round(s), faults 0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
+isqrt               made, 1 round(s), faults 0  reference 4/5  cocolog did_not_run/5  python did_not_run/5  c 4/5
+    wrong: [9223372036854775807]-value(3037000499)-limit
+binomial            made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+compound            made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+count_primes        made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+
+made 21 of 21; every case right 20; cases right 115 of 116; every case right in all three written programs 20
+live: [calls-21,prompt_tokens-1731,completion_tokens-17450,cache_write_tokens-0,cache_read_tokens-6912,cache_hits-12,cost_nanodollars-0]

@@ -166,7 +166,7 @@ written_edges(Target) :-
         check('calculator calls where the two differ', DC, []),
         shapes_program(S),
         tp_edges(Target, S, shapes_domain, NS, DS),
-        check('shapes calls over the edges', NS, 2493),
+        check('shapes calls over the edges', NS, 2713),
         check('shapes calls where the two differ', DS, [])
     ;   tp_absent(Target)
     ).

@@ -12,6 +12,76 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.4.0: a task in words made a program, the model giving facts alone
+
+The road the owner asked for ("The goal is to use llm only as a
+knowledgebase and reasoning toolset generates code in cocolog"): a task
+said in words goes to a language model, which gives FACTS only, and the
+rules build the program in the IR of 2.1.0, which the writers write. A
+MINOR version: `program_plan/2,3`, `plan_sheet/3`, `plan_program/4`,
+`plan_examples/3`, `plan_formula/2`, `plan_task/4` and
+`plan_task_check/3` are new.
+
+| file | what |
+|---|---|
+| `coding/plan/sheet.pl` | the FACT SHEET of a function (name, parameters and types, result type, `requires`: the inputs it refuses with each error's name, a KIND of computation and its slots' formulas, examples) read from the model's JSON; the formula language (`+ - * /`, `quot`, `rem`, comparisons, `and or not`, `abs`, `float`, `trunc`, calls, `if C then A else B` as a whole value; `//`, `%`, `=`, `&&`, `||`, `!`, `**` refused by name); the TEMPLATE of each kind (`formula`, `fold` with add, mul, max or min, `count`, `first`, `all`, `any`, `iterate` with updates at once from the old values) built into the IR and checked; each example run by the reference, a disagreement said in a sentence |
+| `coding/plan/ask.pl` | `program_plan/2,3`: the prompt (`plan_prompt/1`), the call through library(reasoning/live)'s `lv_ask/4` (round `plan`), and up to two repair rounds (`plan_repair`) with the last reply and the faults |
+| `coding/plan/tasks.pl` | 21 tasks, each naming its function, parameters, types and errors, with 116 cases in all, worked out by plain arithmetic apart from the model and the IR (21!, fib(93), 2^63, isqrt(2^63 - 1) among them), and `plan_task_check/3` |
+| `tools/plan/code.pl` | one task from a shell: the program on stdout in Cocolog, Python, C or as the IR, the rounds and the examples run on stderr |
+| `tools/plan/bench.pl` | every task: its rounds, and its cases right by the reference and by the program written in each language; `tools/plan/results.txt` is the live run's report |
+| `test/plan.pl` | the formula language (28 texts), 11 wrong sheets and what each says, every kind's template from 15 hand-written sheets by the reference and by each writer over the edges of the parameters' types, the rounds with a stub model, the tasks' check, the shell tool with no model: 74 checks |
+| `tutorials/15-plan.pl` | the lesson |
+| `coding/compiler/cocolog.pl` | a FAULT OF 2.1.0 FIXED: `\+` over a conjunction is written `\+ ( A, B )`; through 2.3.0 it was `\+ (A), B`, the `\+` over the zero guard alone, so `not (n rem d != 0)` was always false. The `all` template found it (`no_divisor(8)` answered true in Cocolog alone); `coding/programs/shapes.pl`'s `no_factor` holds it (14 functions, 26 cases, 2 713 calls over the edges; the old layout makes a stated case and 72 calls differ) |
+| `live.pl` | a reply with no text and no tool call is never kept in the cache (through 2.3.0 only one the limit cut was not kept: a reply of a thinking block alone and `end_turn` was kept, and answered every later try with nothing), and such a reply is asked once more before the call fails and the model rests |
+
+THE LIVE RUN (`tools/plan/bench.pl`, `REASON_LIVE_EFFORT=medium`, the
+environment's endpoint): **21 of 21 tasks made, each in ONE round; 20 give
+every case of the task, 115 of the 116 cases right, and each written
+program, in Cocolog, Python and C, gives the reference's outcome on every
+case it ran.** The one miss is honest: `isqrt` came as a `first` over 0 to
+n of `(i + 1) * (i + 1) > n`, right on all eight of the model's examples
+and on four of the task's five cases, and too long at 2^63 - 1 (the
+reference stops at its million steps, the C program raises int_overflow at
+(3 037 000 500)^2, and the Cocolog and Python runs pass their two minutes).
+THE EXAMPLES ARE THE ONLY CHECK the rules have, and the model gave none so
+large. The run's 21 replies are in `cache/`; with any key, the same
+requests are answered from the files, with no call.
+
+What the first runs found, each mended before the run above:
+
+- With no effort sent (the default where the URL is not
+  api.anthropic.com), the first call ended its turn after a thinking block
+  with no text, and live.pl KEPT it in the cache; at `medium` it happened
+  once more, and the live layer rested for five minutes, so the nine tasks
+  after it were not asked. Both are mended in
+  live.pl (above).
+- The model wrote `rem(x, y)` and `quot(n, d)` as calls in four sheets of
+  the first five, each mended in a repair round. The formula language
+  reads both forms since, and the prompt is unchanged, so its cached
+  replies stay valid.
+- The `all` template found the Cocolog writer's fault (above).
+
+Tokens: the last two runs counted 31 031 output tokens and 3 052 input
+tokens, and read 12 288 more from the API's prompt cache (the system
+prompt, after the first call); the first, stopped run is not counted. 21
+replies are kept.
+
+Not done:
+
+- The examples are the model's; a computation that is right but too slow
+  or overflows at an edge passes them (`isqrt`). The rules could run each
+  function over its types' edges and name a step limit, but for many
+  tasks (`count_primes(2^63 - 1)`) the limit is the task's own, not a
+  fault: what a task's inputs are is a fact the sheet does not hold yet.
+- A sheet has no lists, no strings and no records: the IR has none.
+- One task, one program: a program of several tasks, and functions that
+  share state, are the next kinds.
+
+Found on the way and not looked into: `test/live.pl`'s check `German: a
+noun with a capital is a noun no table has, not a name` is red (the
+reading answers `none`), and it is red in the same way at 2.0.0's commit,
+before any of this work; no file of 2.1.0 to 2.4.0 touches the typology.
+
 ## 2.3.0: the same IR written as C
 
 The third writer of the owner's order ("first coding in cocolog, then
@@ -32,7 +102,7 @@ its guard for -1 made the run die of SIGFPE, exit 136, which the result
 names (`failed(run(136), 'Floating point exception')`).
 
 Next: the road from a task to the IR, where a model gives facts and the
-rules write the program.
+rules write the program (2.4.0, above).
 
 ## 2.2.0: the same IR written as Python
 

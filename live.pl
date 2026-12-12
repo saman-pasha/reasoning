@@ -2087,10 +2087,22 @@ lv_backend(System, User, Reply) :-
     lv_url(Api, Url),
     lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max),
     lv_body(Api, Url, Model, Max, System, User, Body),
+    lv_backend_text(Api, Url, Key, Body, 2, Reply).
+
+%% A REPLY WITH NO TEXT IS ASKED ONCE MORE (since 2.4.0): a model can end
+%% its turn after a thinking block alone (twice in coding/plan/'s first
+%% runs), and such a reply is not kept (lv_reply_cut/2), so the second
+%% try is a call of its own. Only a second reply with no text fails the
+%% call and rests the model.
+lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
     lv_post(Api, Url, Key, Body, J),
     (   lv_reply_text(Api, J, Reply),
         Reply \== ''
     ->  true
+    ;   Tries > 1
+    ->  catch(format(user_error, "reason live: a reply with no text; asking once more~n", []), _, true),
+        T1 is Tries - 1,
+        lv_backend_text(Api, Url, Key, Body, T1, Reply)
     ;   lv_failed(_, 200, 'a reply with no text'),
         fail
     ).
@@ -2232,16 +2244,21 @@ lv_headers(anthropic, Key, [header(H), header('anthropic-version: 2023-06-01')])
 lv_headers(_, Key, [header(H)]) :-
     format(atom(H), 'Authorization: Bearer ~w', [Key]).
 
-%% A REPLY THE LIMIT CUT BEFORE ITS TEXT IS NOT KEPT (since 1.191.0): a model
-%% at its most effort can think past max_tokens and stop with no text
-%% (stop_reason max_tokens, finish_reason length), and kept, the reply
-%% would answer every later try of the same request with nothing.
+%% A REPLY WITH NO TEXT AND NO TOOL CALL IS NOT KEPT (since 1.191.0 one the
+%% limit cut, since 2.4.0 any): a model at its most effort can think past
+%% max_tokens and stop with no text (stop_reason max_tokens, finish_reason
+%% length), and a model can also end its turn after a thinking block alone
+%% (stop_reason end_turn: the first call of coding/plan/'s run did, with
+%% no effort sent); kept, the reply would answer every later try of the
+%% same request with nothing. A reply of tool calls has no text and is
+%% kept: it is the turn's answer.
 lv_reply_cut(anthropic, J) :- !,
-    lv_get(J, stop_reason, max_tokens),
-    \+ ( lv_reply_text(anthropic, J, T), T \== '' ).
+    \+ ( lv_reply_text(anthropic, J, T), T \== '' ),
+    \+ ( lv_get(J, content, Bs), is_list(Bs), member(B, Bs), lv_get(B, type, tool_use) ).
 lv_reply_cut(_, J) :-
-    lv_get(J, choices, [C|_]), lv_get(C, finish_reason, length),
-    \+ ( lv_reply_text(openai, J, T), T \== '' ).
+    \+ ( lv_reply_text(openai, J, T), T \== '' ),
+    \+ ( lv_get(J, choices, [C|_]), lv_get(C, message, M),
+          lv_get(M, tool_calls, TC), is_list(TC), TC \== [] ).
 
 %% A REPLY'S TEXT IS ITS TEXT BLOCKS. A reply with only a thinking block, or
 %% none -- a refusal reads so -- has no text, and is no answer.

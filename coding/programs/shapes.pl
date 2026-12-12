@@ -15,7 +15,10 @@
 %% 2^53 + 1 is level with 2^53.0), an int assigned to a float variable
 %% (widen), and an `and' whose right side would raise
 %% where its left side is false (safe: b != 0 and a quot b > 1 is false
-%% for b = 0, never zero_division).
+%% for b = 0, never zero_division), and a not of a test that may raise
+%% (no_factor: not (n rem d != 0), which the Cocolog writer through
+%% reasoning 2.3.0 laid out as `\+ (guard), test', the \+ over the guard
+%% alone -- found by coding/plan/'s `all' template, 2.4.0).
 %%
 %% shapes_domain/2 names, for each argument, the set of program_values/2
 %% (coding/ir/program.pl) the agreement over many inputs takes it from.
@@ -68,7 +71,11 @@ shapes_program(program(shapes, [
     function(pick, [param(c, bool), param(a, int), param(b, int)], int,
              [if(var(c), [assign(r, var(a))], [assign(r, var(b))]),
               if(binary(gt, var(r), int(100)), [assign(r, int(100))], []),
-              return(var(r))])
+              return(var(r))]),
+    function(no_factor, [param(n, int), param(d, int)], bool,
+             [if(unary(not, binary(ne, binary(rem, var(n), var(d)), int(0))),
+                 [return(bool(false))], []),
+              return(bool(true))])
 ])).
 shapes_case(1, double, [21], value(42)).
 shapes_case(2, double, [-1], raised(negative)).
@@ -93,6 +100,9 @@ shapes_case(20, pick, [false, 200, 1], value(1)).
 shapes_case(21, below, [9223372036854775807, 9223372036854775808.0], value(false)).
 shapes_case(22, level, [9007199254740993, 9007199254740992.0], value(true)).
 shapes_case(23, below, [-3, -2.25], value(true)).
+shapes_case(24, no_factor, [9, 3], value(false)).
+shapes_case(25, no_factor, [9, 2], value(true)).
+shapes_case(26, no_factor, [9, 0], raised(zero_division)).
 
 shapes_domain(double, [int]).
 shapes_domain(collatz, [small]).
@@ -106,3 +116,4 @@ shapes_domain(tri, [small]).
 shapes_domain(below, [int, float]).
 shapes_domain(level, [int, float]).
 shapes_domain(pick, [bool, int, int]).
+shapes_domain(no_factor, [int, small]).

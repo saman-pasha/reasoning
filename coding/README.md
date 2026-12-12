@@ -102,15 +102,55 @@ the rules' work, and the reference says what it must do.
   `python3 -I -B`, `clang -std=c17 -O2` and the binary); each outcome
   (`value(V)`, `raised(Kind)`) is the same term `program_call/4` gives.
 - `programs/calculator.pl` (19 functions, 44 stated cases) and
-  `programs/shapes.pl` (13 functions, 23 cases) are the programs the
+  `programs/shapes.pl` (14 functions, 26 cases) are the programs the
   writers are held to.
 
 `../test/program.pl` holds the check's refusals, the reference on the
 stated cases, and for each writer the written program on the same cases
 and against the reference over every function and the edges of its
-arguments' types: 7 894 calls of the calculator, 2 493 of the shapes
+arguments' types: 7 894 calls of the calculator, 2 713 of the shapes
 program, every outcome the same in Cocolog, in Python and in C.
 `../tutorials/14-program.pl` is the lesson.
+
+## From a task to the IR (since reasoning 2.4.0)
+
+`plan/` is the road from a task said in words to the program above. A
+language model gives only FACTS; the rules build the program, and the
+writers write it.
+
+- `plan/sheet.pl` reads a FACT SHEET, one a function: its name, its
+  parameters and their types, its result's type, the inputs it refuses
+  (`requires`: a condition and the name of its error), WHICH KIND of
+  computation it is, the formulas that fill that kind's slots, and
+  examples with their outcomes. The kinds are `formula`, `fold` (a start
+  combined by add, mul, max or min with a term over a range), `count`,
+  `first` (the least value in a range that holds, else a value or an
+  error), `all`, `any` and `iterate` (states, a condition, updates made at
+  once from the old values, a result). Each kind is a TEMPLATE, a rule
+  that builds its loop, its order of steps and its refusals in the IR;
+  the model writes no control structure. The formula language is the
+  usual one (`+ - * /`, `quot`, `rem`, the comparisons, `and or not`,
+  `abs`, `float`, `trunc`, calls of the program's other functions, and
+  `if C then A else B` as a whole value); `//`, `%`, `=`, `&&`, `||`, `!`
+  and `**` are refused by name, as each means another thing in another
+  language. `plan_examples/3` runs each example by the reference and
+  names each one whose outcome the formulas do not give.
+- `plan/ask.pl`: `program_plan/2,3` asks the model for the sheets
+  (library(reasoning/live)'s `lv_ask/4`, its cache and its stubs), reads
+  them, builds and checks the program, runs the examples, and where any
+  of it fails asks again with the reply and the faults said in sentences
+  (round `plan_repair`, two at most by default). The model decides
+  whether an example or a formula is wrong; the rules only find that the
+  two disagree.
+- `plan/tasks.pl`: 21 tasks, each with cases whose outcomes were worked
+  out apart from the model and from the IR (the edges of 64 bits among
+  them), and `plan_task_check/3`, which holds a planned program to them.
+
+`../tools/plan/code.pl` makes one task from a shell (`--target cocolog |
+python | c | ir`), and `../tools/plan/bench.pl` runs every task and
+counts the cases right by the reference and by the program written in
+each language. `../test/plan.pl` holds it all with a stub model, and
+`../tutorials/15-plan.pl` is the lesson.
 
 ## Defaults
 

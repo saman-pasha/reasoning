@@ -93,7 +93,7 @@ writer**. What a session must keep:
 * **A writer is proved by running what it wrote**: `program_run/4,5` runs
   the text as a process, and `test/program.pl` compares every outcome with
   the reference's -- the stated cases and every function over
-  `program_values/2`'s edges (7 894 calls of the calculator, 2 493 of the
+  `program_values/2`'s edges (7 894 calls of the calculator, 2 713 of the
   shapes program, for each writer). A new writer is a target of the same
   sections (`written_cases/1`, `written_edges/1`, `refusal/1`, `names/1`);
   a new construct gets a function in `programs/shapes.pl` that uses it.
@@ -139,6 +139,45 @@ writer**. What a session must keep:
 * **`findall/3` copies**: the writer keeps its variables in its scope and
   walks its terms by recursion, never through findall/3, or the written
   clause has `_G` names and fresh variables where a value should pass.
+* **The Cocolog writer's layout brackets a `\+` over a conjunction**
+  (2.4.0, `pgk_goal/4`): through 2.3.0 it wrote `\+ (guard), test`, the
+  `\+` over the zero guard alone, so a `not` of a test that may raise
+  (`not (n rem d != 0)`) was always false. The calculator and the shapes
+  program had no such `not`; the `all` template of `coding/plan/` was the
+  first to make one (`no_divisor(8)` answered true), and `shapes.pl`'s
+  `no_factor` holds it now (72 edge calls and a stated case differ with
+  the old layout).
+
+**reasoning 2.4.0 added `coding/plan/` and `tools/plan/`**: the road from
+a task said in words to the IR (coding/README.md's section, `test/plan.pl`,
+lesson 15). What a session must keep:
+
+* **A model gives a FACT SHEET a function, never code**: types, refusals,
+  which KIND of computation (formula, fold, count, first, all, any,
+  iterate), the formulas of the kind's slots, and examples. The loop, the
+  order of steps and where an error is raised are the kind's TEMPLATE in
+  `coding/plan/sheet.pl`. A new kind is a template there, a row in the
+  prompt (`plan_prompt/1` in `coding/plan/ask.pl`) and a hand-written sheet
+  in `test/plan.pl`'s `tq_sheet/2`, run over the edges by every writer.
+* **The examples are the check, and the task's cases are the truth**:
+  `plan_examples/3` runs the model's examples by the reference and says a
+  disagreement as a sentence for the repair round; `coding/plan/tasks.pl`
+  holds cases the model never sees, worked out apart from it. A new task
+  names its function first, its parameters in order with their types and
+  its errors, and has four cases at least, worked out by plain arithmetic.
+* **The prompt is part of the cache's key**: a change to `plan_prompt/1`
+  makes every cached reply of `cache/` stale, and a run asks the model
+  again for every task. A change the reader can take instead goes into
+  the reader: the first live run wrote `rem(x, y)` in four sheets of five,
+  and the formula language reads `quot(a, b)` and `rem(a, b)` since,
+  where a change of the prompt would have asked all again.
+* **The live run uses `REASON_LIVE_EFFORT`**: with no effort sent (the
+  default where the URL is not api.anthropic.com), the first call ended its
+  turn after a thinking block with no text; `medium` gave sheets (every
+  task in one round in the last run, and once more a thinking block alone
+  in the runs before it). **A reply with no text and no tool call is
+  never kept in the cache** (live.pl's `lv_reply_cut/2`, since 2.4.0):
+  kept, it answered every later try of the request with nothing.
 
 ## The answer loop (the owner, 2026-12-07)
 

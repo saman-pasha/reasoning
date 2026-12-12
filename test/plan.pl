@@ -1,0 +1,296 @@
+%% coding/plan/ -- a task in words made a program: the facts from a
+%% language model, the code from rules (since 2.4.0).
+%%
+%%     cocolog -s test/plan.pl        from this repository's root
+%%
+%% The model is a STUB here (reason_live_stub/3): no call leaves the
+%% machine. The sections: the formula language read and refused; a sheet
+%% whose facts are wrong, each fault said; each kind's template built
+%% from a hand-written sheet, run by the IR's reference on the sheet's own
+%% examples and by each writer's program over the edges of the
+%% parameters' types; the rounds with the model -- a wrong example
+%% corrected, a reply with no JSON, a sheet with faults, the repairs
+%% spent; and coding/plan/tasks.pl's check of a planned program.
+
+:- use_module('test/prelude.pl').
+:- use_module('coding/plan/ask.pl').
+:- use_module('coding/plan/tasks.pl').
+:- use_module('coding/compiler/run.pl').
+:- use_module(library(reasoning/reason)).
+:- use_module(library(json)).
+
+main :-
+    retractall(reason_live_stub(_, _, _)),
+    forall(member(S, [formulas, sheet_faults, templates,
+                      written(cocolog), written(python), written(c),
+                      rounds, tasks, tool]),
+           once(S)),
+    retractall(reason_live_stub(_, _, _)),
+    checks_done.
+
+tq_here(cocolog).
+tq_here(python) :- shell('command -v python3', _, 0).
+tq_here(c) :- shell('command -v clang', _, 0).
+
+%% ---- the formula language --------------------------------------------------------
+
+formulas :-
+    section('the formula language'),
+    forall(tq_reads(T, Want),
+           ( plan_formula(T, R),
+             format(atom(L), 'reads ~w', [T]),
+             check(L, R, ok(Want)) )),
+    forall(tq_refused(T, Part),
+           ( plan_formula(T, R),
+             (   R = error(M), sub_atom(M, _, _, _, Part) -> Got = refused ; Got = R ),
+             format(atom(L), 'refuses ~w, saying ~w', [T, Part]),
+             check(L, Got, refused) )),
+    plan_formula('(a + b) * c - d quot e rem 2', ok(A1)),
+    plan_said(A1, S1),
+    check('a formula said again', S1, '(a + b) * c - d quot e rem 2').
+
+tq_reads('n quot 2 rem 3', bin(rem, bin(quot, name(n), num(int, 2)), num(int, 3))).
+tq_reads('not a and b or c', bin(or, bin(and, un(not, name(a)), name(b)), name(c))).
+tq_reads('-9223372036854775808', num(int, -9223372036854775808)).
+tq_reads('- x', un(neg, name(x))).
+tq_reads('1e3', num(float, 1000.0)).
+tq_reads('abs(x - 1.5)', call(abs, [bin(sub, name(x), num(float, 1.5))])).
+tq_reads('if a > 0 then -1.5 else 2', cond(bin(gt, name(a), num(int, 0)), num(float, -1.5), num(int, 2))).
+tq_reads('f()', call(f, [])).
+tq_reads('rem(x, y) != 0', bin(ne, bin(rem, name(x), name(y)), num(int, 0))).
+tq_reads('quot(n, d) * d', bin(mul, bin(quot, name(n), name(d)), name(d))).
+
+tq_refused('a // b', 'write `quot\'').
+tq_refused('a % b', 'write `rem\'').
+tq_refused('a = b', 'write `==\'').
+tq_refused('a && b', 'write `and\'').
+tq_refused('a || b', 'write `or\'').
+tq_refused('!a', 'write `not\'').
+tq_refused('a ** 2', 'no power operator').
+tq_refused('A + 1', 'is no name').
+tq_refused('x__y', 'is no name').
+tq_refused('a < b < c', 'a comparison of a comparison').
+tq_refused('9223372036854775808', 'past 64 bits').
+tq_refused('-9223372036854775809', 'past 64 bits').
+tq_refused('1.5e400', 'past a double').
+tq_refused('3x', 'runs into a name').
+tq_refused('a[1]', 'no part of a formula').
+tq_refused('(a + b', 'it ends where').
+tq_refused('a +', 'it ends where a value was wanted').
+tq_refused('quot(n)', 'quot( ) takes two arguments').
+
+%% ---- a sheet's faults --------------------------------------------------------------
+
+sheet_faults :-
+    section('a sheet whose facts are wrong'),
+    forall(tq_bad(T, Parts),
+           ( json_parse(T, J), plan_sheet(J, S, Es0),
+             (   Es0 == [] -> plan_program(x, [S], _, Es) ; Es = Es0 ),
+             atomic_list_concat(Es, ' | ', ET),
+             forall(member(P, Parts),
+                    ( ( sub_atom(ET, _, _, _, P) -> Got = said ; Got = ET ),
+                      format(atom(L), 'says ~w', [P]),
+                      check(L, Got, said) )) )).
+
+tq_bad('{"name":"b1","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n / 2"},"examples":[]}',
+       ['`n / 2\' is a float where an int is wanted']).
+tq_bad('{"name":"b2","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"fold","var":"n","from":"1","to":"n","start":"0","op":"add","term":"n"},"examples":[]}',
+       ['the loop\'s variable must be a new name']).
+tq_bad('{"name":"b3","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"k","start":"n"}],"while":"k > 0","update":[{"name":"j","value":"k - 1"}],"result":"k"},"examples":[]}',
+       ['update names `j\', which is no state']).
+tq_bad('{"name":"b4","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"formula","value":"n > 0"},"examples":[{"args":[1, 2],"value":true},{"args":["x"],"value":true},{"args":[1],"value":3}]}',
+       ['example 1: args must be a list with one value for each parameter',
+        'example 2: an argument is not of its parameter\'s type',
+        'example 3: value must be a bool']).
+tq_bad('{"name":"Bad5","params":[{"name":"n","type":"str"}],"result":"list","requires":[{"when":"n <","raise":"Neg"}],"computation":{"kind":"loop"}}',
+       ['the function\'s name must be a name', 'parameter n\'s type must be int, float or bool',
+        'the result must be int, float or bool', 'requires 1 (when): `n <\' does not read',
+        'requires 1 (raise) must be a name', 'computation kind must be one of']).
+tq_bad('{"name":"b6","params":[{"name":"x","type":"float"}],"result":"int","computation":{"kind":"formula","value":"if x > 0 then trunc(x) else x"},"examples":[]}',
+       ['`x\' is a float where an int is wanted']).
+tq_bad('{"name":"b7","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"helper(n) + 1"},"examples":[]}',
+       ['`helper\' is no function of this program']).
+tq_bad('{"name":"b8","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"abs(if n > 0 then n else 0)"},"examples":[]}',
+       ['may stand only as a whole value']).
+tq_bad('{"name":"b9","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"count","var":"i","from":"0","to":"n","where":"i"},"examples":[]}',
+       ['count gives an int, and the result is a bool']).
+tq_bad('{"name":"b11","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"n","where":"i"},"examples":[]}',
+       ['`i\' is an int, and a condition must be a bool']).
+tq_bad('{"name":"b10","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"k","start":"n"}],"while":"k > 0","update":[],"result":"k"},"examples":[]}',
+       ['no update, so the loop would never end']).
+
+%% ---- the templates -----------------------------------------------------------------
+%%
+%% Each kind from a hand-written sheet, and the sheet's examples (worked
+%% out by hand) by the IR's reference.
+
+tq_sheet(sign_of, '{"name":"sign_of","params":[{"name":"x","type":"float"}],"result":"int","computation":{"kind":"formula","value":"if x > 0 then 1 else if x < 0 then -1 else 0"},"examples":[{"args":[2.5],"value":1},{"args":[-0.1],"value":-1},{"args":[0],"value":0}]}').
+tq_sheet(factorial, '{"name":"factorial","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"n < 0","raise":"negative_input"}],"computation":{"kind":"fold","var":"i","from":"1","to":"n","start":"1","op":"mul","term":"i"},"examples":[{"args":[5],"value":120},{"args":[0],"value":1},{"args":[21],"raise":"int_overflow"},{"args":[-1],"raise":"negative_input"}]}').
+tq_sheet(sum_squares, '{"name":"sum_squares","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"fold","var":"i","from":1,"to":"n","start":0,"op":"add","term":"i * i"},"examples":[{"args":[3],"value":14},{"args":[0],"value":0}]}').
+tq_sheet(max_mod, '{"name":"max_mod","params":[{"name":"n","type":"int"},{"name":"m","type":"int"}],"result":"int","requires":[{"when":"m == 0","raise":"zero_modulus"}],"computation":{"kind":"fold","var":"i","from":"0","to":"n","start":"-9223372036854775808","op":"max","term":"i * i rem m"},"examples":[{"args":[5,7],"value":4},{"args":[5,0],"raise":"zero_modulus"}]}').
+tq_sheet(min_gap, '{"name":"min_gap","params":[{"name":"n","type":"int"}],"result":"float","computation":{"kind":"fold","var":"i","from":"0","to":"n","start":"1.0e308","op":"min","term":"(i - 2.5) * (i - 2.5)"},"examples":[{"args":[4],"value":0.25},{"args":[0],"value":6.25}]}').
+tq_sheet(mean_to, '{"name":"mean_to","params":[{"name":"n","type":"int"}],"result":"float","requires":[{"when":"n <= 0","raise":"empty"}],"computation":{"kind":"fold","var":"i","from":1,"to":"n","start":0,"op":"add","term":"i / n"},"examples":[{"args":[3],"value":2.0},{"args":[4],"value":2.5},{"args":[0],"raise":"empty"}]}').
+tq_sheet(count_threes, '{"name":"count_threes","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"count","var":"i","from":"1","to":"n","where":"i rem 3 == 0"},"examples":[{"args":[10],"value":3},{"args":[0],"value":0}]}').
+tq_sheet(first_square_over, '{"name":"first_square_over","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"first","var":"i","from":"0","to":"3037000499","where":"i * i > n","otherwise_raise":"none_found"},"examples":[{"args":[10],"value":4},{"args":[0],"value":1},{"args":[-5],"value":0}]}').
+tq_sheet(first_seven, '{"name":"first_seven","params":[{"name":"a","type":"int"},{"name":"b","type":"int"}],"result":"int","computation":{"kind":"first","var":"i","from":"a","to":"b","where":"i rem 7 == 0","otherwise":"-1"},"examples":[{"args":[1,10],"value":7},{"args":[8,13],"value":-1}]}').
+tq_sheet(no_divisor, '{"name":"no_divisor","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"all","var":"d","from":"2","to":"n - 1","where":"n rem d != 0"},"examples":[{"args":[7],"value":true},{"args":[8],"value":false}]}').
+tq_sheet(is_prime, '{"name":"is_prime","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"formula","value":"n >= 2 and no_divisor(n)"},"examples":[{"args":[7],"value":true},{"args":[1],"value":false},{"args":[9],"value":false}]}').
+tq_sheet(has_even, '{"name":"has_even","params":[{"name":"a","type":"int"},{"name":"b","type":"int"}],"result":"bool","computation":{"kind":"any","var":"i","from":"a","to":"b","where":"i rem 2 == 0"},"examples":[{"args":[1,1],"value":false},{"args":[1,2],"value":true},{"args":[3,2],"value":false}]}').
+tq_sheet(gcd, '{"name":"gcd","params":[{"name":"a","type":"int"},{"name":"b","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"x","start":"abs(a)"},{"name":"y","start":"abs(b)"}],"while":"y != 0","update":[{"name":"x","value":"y"},{"name":"y","value":"x rem y"}],"result":"x"},"examples":[{"args":[12,18],"value":6},{"args":[0,5],"value":5},{"args":[-4,6],"value":2}]}').
+tq_sheet(collatz_steps, '{"name":"collatz_steps","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"n < 1","raise":"not_positive"}],"computation":{"kind":"iterate","state":[{"name":"k","start":"n"},{"name":"steps","start":0}],"while":"k != 1","update":[{"name":"k","value":"if k rem 2 == 0 then k quot 2 else 3 * k + 1"},{"name":"steps","value":"steps + 1"}],"result":"steps"},"examples":[{"args":[6],"value":8},{"args":[1],"value":0},{"args":[0],"raise":"not_positive"}]}').
+tq_sheet(countdown, '{"name":"countdown","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"n","start":"n"}],"while":"n > 0","update":[{"name":"n","value":"n - 3"}],"result":"n"},"examples":[{"args":[10],"value":-2},{"args":[0],"value":0}]}').
+
+tq_sheets(Sheets) :-
+    findall(S, ( tq_sheet(_, T), json_parse(T, J), plan_sheet(J, S, []) ), Sheets).
+
+templates :-
+    section('the templates, by the reference'),
+    findall(F, tq_sheet(F, _), Fs), length(Fs, NF),
+    tq_sheets(Sheets), length(Sheets, NS),
+    check('every hand-written sheet reads', NS, NF),
+    plan_program(kinds, Sheets, P, Es),
+    check('the sheets make a program that passes the check', Es, []),
+    plan_examples(P, Sheets, Ms),
+    check('every example, by the reference', Ms, []),
+    findall(K, ( member(sheet(_, _, _, _, C, _), Sheets), functor(C, K, _) ), Ks0),
+    sort(Ks0, Ks),
+    check('every kind is among them', Ks, [all, any, count, first, fold, formula, iterate]),
+    plan_examples(P, [sheet(factorial, [], int, [], none, [example([5], value(100))])], Ms1),
+    findall(T, ( member(M, Ms1), plan_mismatch_said(M, T) ), Ts1),
+    check('a wrong example is said',
+          Ts1, ['example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120']),
+    P = program(_, Defs),
+    memberchk(function(factorial, _, _, Body), Defs),
+    check('the fold template, as the IR',
+          Body, [if(binary(lt, var(n), int(0)), [raise(negative_input)], []),
+                 assign(product, int(1)), assign(i, int(1)),
+                 while(binary(le, var(i), var(n)),
+                       [assign(product, binary(mul, var(product), var(i))),
+                        assign(i, binary(add, var(i), int(1)))]),
+                 return(var(product))]),
+    memberchk(function(gcd, _, _, GBody), Defs),
+    check('the iterate template: each update from the old values',
+          GBody, [assign(x, unary(abs, var(a))), assign(y, unary(abs, var(b))),
+                  while(binary(ne, var(y), int(0)),
+                        [assign(next_x, var(y)),
+                         assign(next_y, binary(rem, var(x), var(y))),
+                         assign(x, var(next_x)), assign(y, var(next_y))]),
+                  return(var(x))]).
+
+%% Each writer's program: the sheets' examples, and every function over
+%% the edges of its parameters' types (an int from the small set, as a
+%% loop's bound).
+written(Target) :-
+    format(atom(T), 'the templates, written as ~w', [Target]),
+    section(T),
+    (   tq_here(Target)
+    ->  tq_sheets(Sheets),
+        plan_program(kinds, Sheets, P, []),
+        findall(call(F, A), ( member(sheet(F, _, _, _, _, Exs), Sheets), member(example(A, _), Exs) ), C1),
+        findall(call(F, A), ( member(sheet(F, Ps, _, _, _, _), Sheets), tq_args(Ps, A) ), C2),
+        append(C1, C2, Cs),
+        findall(I-C, nth1(I, Cs, C), Calls),
+        length(Calls, N),
+        program_run(Target, P, Calls, R),
+        (   R = outcomes(Pairs)
+        ->  findall(F/A-O-W, ( member(I-call(F, A), Calls), memberchk(I-O, Pairs),
+                               program_call(P, F, A, W), O \== W ), Bad),
+            length(Pairs, NP),
+            check('a line for each call', NP, N),
+            check('calls where the written program and the reference differ', Bad, [])
+        ;   check('the written program runs', R, outcomes)
+        )
+    ;   format("  SKIP: no ~w here~n", [Target])
+    ).
+
+tq_args([], []).
+tq_args([param(_, T)|Ps], [V|Vs]) :-
+    ( T == int -> S = small ; S = T ),
+    program_values(S, Vals),
+    member(V, Vals),
+    tq_args(Ps, Vs).
+
+%% ---- the rounds --------------------------------------------------------------------
+
+rounds :-
+    section('the rounds with the model (a stub)'),
+    tq_sheet(factorial, Good),
+    atom_concat('{"functions":[', Good, G0), atom_concat(G0, ']}', GoodReply),
+    tq_wrong_factorial(Wrong),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('the factorial of n', plan, Wrong)),
+    assertz(reason_live_stub('formulas give the value 120', plan_repair, GoodReply)),
+    program_plan('the factorial of n', [name(fact)], R1),
+    (   R1 = planned(P1, _, Log1)
+    ->  check('a wrong example, then a reply corrected: the rounds',
+              Log1, [round(plan, ['example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120']),
+                     round(plan_repair, [])]),
+        plan_task_check(P1, factorial, W1),
+        check('the program planned gives every case of the task', W1, [])
+    ;   check('a wrong example, then a reply corrected', R1, planned)
+    ),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('no json', plan, 'I cannot do that.')),
+    program_plan('no json', [repairs(0)], R2),
+    check('a reply with no JSON', R2,
+          failed(['the reply has no JSON object that reads'], [round(plan, ['the reply has no JSON object that reads'])])),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('two faults', plan, '{"functions":[{"name":"f","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n // 2"},"examples":[{"args":[4],"value":2}]}]}')),
+    assertz(reason_live_stub('write `quot\'', plan_repair, '{"functions":[{"name":"f","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n quot 2"},"examples":[{"args":[4],"value":2},{"args":[-3],"value":-1}]}]}')),
+    program_plan('two faults', [], R3),
+    (   R3 = planned(_, _, Log3)
+    ->  findall(K, member(round(_, K), Log3), Ks3),
+        maplist(length, Ks3, Ns3),
+        check('a sheet that does not read, then one that does: faults a round', Ns3, [1, 0])
+    ;   check('a sheet that does not read, then one that does', R3, planned)
+    ),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('always wrong', plan, Wrong)),
+    assertz(reason_live_stub('always wrong', plan_repair, Wrong)),
+    program_plan('always wrong', [repairs(2)], R4),
+    (   R4 = failed(_, Log4) -> length(Log4, N4) ; N4 = R4 ),
+    check('the repairs spent: one round and two repairs, then failed', N4, 3),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('a helper', plan, '{"functions":[{"name":"is_prime","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"formula","value":"n >= 2 and no_divisor(n)"},"examples":[{"args":[7],"value":true},{"args":[9],"value":false}]},{"name":"no_divisor","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"all","var":"d","from":"2","to":"n - 1","where":"n rem d != 0"},"examples":[{"args":[7],"value":true},{"args":[8],"value":false}]}]}')),
+    program_plan('a helper', [], R5),
+    (   R5 = planned(P5, _, _)
+    ->  plan_task_check(P5, is_prime, W5),
+        check('a function and its helper, in one reply', W5, [])
+    ;   check('a function and its helper', R5, planned)
+    ),
+    retractall(reason_live_stub(_, _, _)).
+
+tq_wrong_factorial('{"functions":[{"name":"factorial","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"n < 0","raise":"negative_input"}],"computation":{"kind":"fold","var":"i","from":"1","to":"n","start":"1","op":"mul","term":"i"},"examples":[{"args":[5],"value":100},{"args":[0],"value":1}]}]}').
+
+%% ---- the tasks ---------------------------------------------------------------------
+
+tasks :-
+    section('the tasks and their check'),
+    findall(Id, plan_task(Id, _, _, _), Ids), length(Ids, N),
+    check('the tasks', N, 21),
+    findall(Id, ( plan_task(Id, F, T, Cs),
+                  \+ ( sub_atom(T, 0, _, _, F), length(Cs, K), K >= 4 ) ), Odd),
+    check('each task names its function first, with four cases at least', Odd, []),
+    tq_sheets(Sheets),
+    plan_program(kinds, Sheets, P, []),
+    plan_task_check(P, collatz_steps, W1),
+    check('a program that gives every case', W1, []),
+    plan_task_check(P, factorial, W2),
+    check('the hand-written factorial gives every case of the task', W2, []),
+    plan_task_check(P, fibonacci, W3),
+    check('a program with no such function', W3, [no_function(fibonacci)]),
+    P = program(Nm, Defs0),
+    select(function(factorial, Ps, T, [_|Body]), Defs0, function(factorial, Ps, T, Body), Defs1),
+    plan_task_check(program(Nm, Defs1), factorial, W4),
+    check('a program without its refusal', W4, [[-1]-raised(negative_input)-value(1)]).
+
+%% ---- the command line ----------------------------------------------------------------
+
+tool :-
+    section('tools/plan/code.pl'),
+    (   ( getenv('REASON_LIVE_KEY', K1), K1 \== '' ; getenv('ANTHROPIC_API_KEY', K2), K2 \== '' )
+    ->  format("  SKIP: a key is set, and the tool would call the model~n", [])
+    ;   cocolog_run('-s tools/plan/code.pl -- the factorial of n 2>&1', Text, Exit),
+        check('with no model: the exit', Exit, 1),
+        check('with no model: what it says', Text, 'not made: no model')
+    ).

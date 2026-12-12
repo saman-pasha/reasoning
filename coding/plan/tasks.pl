@@ -1,0 +1,112 @@
+%% coding/plan/tasks.pl -- tasks in words, each with outcomes the model
+%% never saw.
+%%
+%%     plan_task(?Id, ?Function, ?Text, ?Cases)
+%%     plan_task_check(+Program, +Id, -Wrong)
+%%
+%% Each task names its function, the parameters in order with their
+%% types, the result's type and the errors, as a person who asks for a
+%% function says them; Cases are Args-Outcome, worked out by plain
+%% arithmetic apart from the model and from coding/ir/program.pl (the
+%% edges of 64 bits among them: 21! and fib(93) are past an int, and
+%% isqrt(2^63 - 1) asks a formula that does not square past it).
+%% plan_task_check/3 runs a planned program on a task's cases by the IR's
+%% reference: Wrong is each Args-Said-Got where they differ, a float the
+%% same within a billionth of its size, or no_function(F) where the
+%% program has no function of the task's name.
+
+:- use_module('coding/ir/program.pl').
+
+plan_task(factorial, factorial,
+    'factorial(n: int) -> int: the factorial of n, 1 * 2 * ... * n, where the factorial of 0 is 1. Raise negative_input when n is negative.',
+    [[0]-value(1), [1]-value(1), [5]-value(120), [20]-value(2432902008176640000),
+     [21]-raised(int_overflow), [-1]-raised(negative_input)]).
+plan_task(gcd, gcd,
+    'gcd(a: int, b: int) -> int: the greatest common divisor of the absolute values of a and b; gcd(0, 0) is 0.',
+    [[12, 18]-value(6), [0, 5]-value(5), [-4, 6]-value(2), [0, 0]-value(0), [17, 5]-value(1),
+     [9223372036854775807, 0]-value(9223372036854775807)]).
+plan_task(is_prime, is_prime,
+    'is_prime(n: int) -> bool: true when n is a prime number. Numbers less than 2 are not prime.',
+    [[2]-value(true), [3]-value(true), [17]-value(true), [97]-value(true), [0]-value(false),
+     [1]-value(false), [-7]-value(false), [9]-value(false), [91]-value(false)]).
+plan_task(digit_sum, digit_sum,
+    'digit_sum(n: int) -> int: the sum of the decimal digits of the absolute value of n.',
+    [[0]-value(0), [12345]-value(15), [-909]-value(18), [9223372036854775807]-value(88)]).
+plan_task(collatz_steps, collatz_steps,
+    'collatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one. Raise not_positive when n is less than 1.',
+    [[1]-value(0), [6]-value(8), [27]-value(111), [0]-raised(not_positive)]).
+plan_task(count_divisors, count_divisors,
+    'count_divisors(n: int) -> int: how many positive integers divide n exactly. Raise not_positive when n is less than 1.',
+    [[1]-value(1), [7]-value(2), [12]-value(6), [36]-value(9), [0]-raised(not_positive)]).
+plan_task(fibonacci, fibonacci,
+    'fibonacci(n: int) -> int: the n-th Fibonacci number, where fibonacci(0) is 0 and fibonacci(1) is 1. Raise negative_input when n is negative.',
+    [[0]-value(0), [1]-value(1), [10]-value(55), [50]-value(12586269025),
+     [92]-value(7540113804746346429), [93]-raised(int_overflow), [-1]-raised(negative_input)]).
+plan_task(power, power,
+    'power(base: int, exp: int) -> int: base raised to the power exp, where any base to the power 0 is 1. Raise negative_exponent when exp is negative.',
+    [[2, 10]-value(1024), [-3, 3]-value(-27), [5, 0]-value(1), [0, 0]-value(1),
+     [2, 62]-value(4611686018427387904), [2, 63]-raised(int_overflow), [2, -1]-raised(negative_exponent)]).
+plan_task(to_fahrenheit, to_fahrenheit,
+    'to_fahrenheit(c: float) -> float: the temperature c in degrees Celsius, in degrees Fahrenheit.',
+    [[0.0]-value(32.0), [100.0]-value(212.0), [-40.0]-value(-40.0), [37.0]-value(98.6)]).
+plan_task(range_mean, range_mean,
+    'range_mean(a: int, b: int) -> float: the mean of the integers from a to b, both included. Raise empty_range when a is greater than b.',
+    [[1, 4]-value(2.5), [3, 3]-value(3.0), [-2, 2]-value(0.0), [5, 4]-raised(empty_range)]).
+plan_task(digital_root, digital_root,
+    'digital_root(n: int) -> int: the digit sum of n, taken again and again until one digit is left. Raise negative_input when n is negative.',
+    [[0]-value(0), [9]-value(9), [38]-value(2), [123456789]-value(9), [-5]-raised(negative_input)]).
+plan_task(smallest_divisor, smallest_divisor,
+    'smallest_divisor(n: int) -> int: the least integer greater than 1 that divides n exactly. Raise too_small when n is less than 2.',
+    [[15]-value(3), [17]-value(17), [2]-value(2), [49]-value(7), [1]-raised(too_small)]).
+plan_task(is_perfect, is_perfect,
+    'is_perfect(n: int) -> bool: true when n is a perfect number, the sum of its positive divisors less than n. A number less than 1 is not perfect.',
+    [[6]-value(true), [28]-value(true), [496]-value(true), [12]-value(false), [1]-value(false), [0]-value(false)]).
+plan_task(leap_year, leap_year,
+    'leap_year(y: int) -> bool: true when y is a leap year of the Gregorian calendar.',
+    [[2000]-value(true), [1900]-value(false), [2024]-value(true), [2023]-value(false), [1600]-value(true)]).
+plan_task(triangle_kind, triangle_kind,
+    'triangle_kind(a: int, b: int, c: int) -> int: 0 when the three lengths make no triangle (a length that is not positive, or a length that is not less than the sum of the other two), else 1 for an equilateral triangle, 2 for an isosceles one, and 3 for a scalene one.',
+    [[3, 3, 3]-value(1), [3, 3, 5]-value(2), [5, 3, 3]-value(2), [3, 4, 5]-value(3),
+     [1, 2, 3]-value(0), [0, 1, 1]-value(0)]).
+plan_task(count_bits, count_bits,
+    'count_bits(n: int) -> int: how many 1 bits the binary form of n has. Raise negative_input when n is negative.',
+    [[0]-value(0), [7]-value(3), [255]-value(8), [1024]-value(1), [9223372036854775807]-value(63),
+     [-1]-raised(negative_input)]).
+plan_task(reverse_digits, reverse_digits,
+    'reverse_digits(n: int) -> int: the number whose decimal digits are those of n in the opposite order (1200 gives 21). Raise negative_input when n is negative.',
+    [[1200]-value(21), [12345]-value(54321), [0]-value(0), [7]-value(7),
+     [9223372036854775807]-value(7085774586302733229), [1999999999999999999]-raised(int_overflow),
+     [-3]-raised(negative_input)]).
+plan_task(isqrt, isqrt,
+    'isqrt(n: int) -> int: the greatest integer whose square is not greater than n. Raise negative_input when n is negative.',
+    [[0]-value(0), [15]-value(3), [16]-value(4), [9223372036854775807]-value(3037000499),
+     [-1]-raised(negative_input)]).
+plan_task(binomial, binomial,
+    'binomial(n: int, k: int) -> int: the number of ways to choose k things from n things; it is 0 when k is greater than n. Raise negative_input when n or k is negative.',
+    [[5, 2]-value(10), [10, 0]-value(1), [3, 5]-value(0), [60, 30]-value(118264581564861424),
+     [-1, 0]-raised(negative_input)]).
+plan_task(compound, compound,
+    'compound(principal: float, rate: float, years: int) -> float: the money after the given number of years at the given yearly rate of interest, compounded once a year. Raise negative_years when years is negative.',
+    [[1000.0, 0.05, 10]-value(1628.894626777442), [100.0, 0.0, 5]-value(100.0), [100.0, 0.1, 0]-value(100.0),
+     [1.0, 1.0, 10]-value(1024.0), [1.0, 0.5, -1]-raised(negative_years)]).
+plan_task(count_primes, count_primes,
+    'count_primes(n: int) -> int: how many prime numbers are less than n.',
+    [[10]-value(4), [2]-value(0), [3]-value(1), [100]-value(25), [0]-value(0)]).
+
+plan_task_check(Program, Id, Wrong) :-
+    plan_task(Id, F, _, Cases),
+    (   program_signature(Program, F, _, _)
+    ->  findall(Args-Said-Got,
+                ( member(Args-Said, Cases),
+                  program_call(Program, F, Args, [steps(5000000)], Got),
+                  \+ plt_same(Said, Got) ),
+                Wrong)
+    ;   Wrong = [no_function(F)]
+    ).
+
+plt_same(raised(K), raised(K)).
+plt_same(value(A), value(B)) :-
+    (   A == B -> true
+    ;   number(A), number(B),
+        abs(A - B) =< 1.0e-9 * max(1.0, max(abs(A), abs(B)))
+    ).

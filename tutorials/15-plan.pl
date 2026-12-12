@@ -1,0 +1,176 @@
+%% The reasoning tutorial 15 -- a task said in words, made a program: a
+%% language model gives the facts, and rules write the code.
+%%
+%% TIER 2: `use_module(library(reasoning/coding/plan/ask))', over
+%% coding/plan/sheet.pl (the sheet, its formula language and the
+%% templates), coding/ir/program.pl (the IR and its reference) and the
+%% writers of coding/compiler/. The model here is a STUB
+%% (reason_live_stub/3): no call leaves the machine.
+%%
+%%     cocolog -s tutorials/15-plan.pl
+%%
+%% A MODEL GIVES FACTS, NOT CODE (since 2.4.0). For each function a task
+%% needs, the model fills a SHEET: the parameters and their types, the
+%% result's type, the inputs the function refuses and the name of each
+%% error, WHICH KIND OF COMPUTATION it is -- formula, fold, count, first,
+%% all, any or iterate -- the formulas of that kind's slots, and examples
+%% with their outcomes. The loops, the order of the steps and where an
+%% error is raised are the kind's TEMPLATE, a rule of sheet.pl, which
+%% builds the program in the IR of lesson 14; the writers make it Cocolog,
+%% Python or C.
+%%
+%% THE EXAMPLES ARE THE CHECK. Each is run by the IR's reference; where
+%% the outcome the model said is not the one its formulas give, the rules
+%% say so in a sentence, and the model is asked again with its reply and
+%% the sentences (program_plan/3's repair round). The model decides which
+%% of the two is wrong; the rules only find that they disagree.
+%%
+%% Sections 6 and 7 need a python3 and a clang on the path.
+
+:- use_module(library(reasoning/coding/plan/ask)).
+:- use_module(library(reasoning/coding/plan/tasks)).
+:- use_module(library(reasoning/coding/compiler/run)).
+:- use_module(library(reasoning/reason)).
+:- use_module(library(json)).
+
+main :-
+    a_sheet,
+    the_formulas,
+    the_template,
+    the_examples,
+    the_rounds,
+    written,
+    the_task_cases,
+    format("~ndone~n", []).
+
+%% ---- 1. a sheet ---------------------------------------------------------------
+
+%% The facts of the factorial, as a model gives them: a fold that
+%% multiplies the numbers 1 to n, a refusal of a negative n, and examples.
+lesson_sheet('{"name": "factorial", "params": [{"name": "n", "type": "int"}], "result": "int", "requires": [{"when": "n < 0", "raise": "negative_input"}], "computation": {"kind": "fold", "var": "i", "from": "1", "to": "n", "start": "1", "op": "mul", "term": "i"}, "examples": [{"args": [5], "value": 120}, {"args": [0], "value": 1}, {"args": [21], "raise": "int_overflow"}, {"args": [-1], "raise": "negative_input"}]}').
+
+a_sheet :-
+    lesson_sheet(T),
+    json_parse(T, J),
+    plan_sheet(J, sheet(F, Ps, R, _, C, Exs), Errors),
+    must('the faults of the sheet', Errors, []),
+    must('the function', F/Ps/R, factorial/[param(n, int)]/int),
+    functor(C, Kind, _),
+    must('its kind of computation', Kind, fold),
+    length(Exs, NE),
+    must('its examples', NE, 4).
+
+%% ---- 2. the formula language --------------------------------------------------
+
+%% A formula is written as in most languages, and what one language means
+%% by a sign another means differently is refused by name.
+the_formulas :-
+    plan_formula('n quot 2 + 1', R1),
+    must('n quot 2 + 1', R1, ok(bin(add, bin(quot, name(n), num(int, 2)), num(int, 1)))),
+    plan_formula('n // 2', error(M)),
+    (   sub_atom(M, _, _, _, 'write `quot\'') -> Said = yes ; Said = M ),
+    must('n // 2 is refused, saying to write quot', Said, yes).
+
+%% ---- 3. the template ----------------------------------------------------------
+
+%% The fold's template: the refusal first, an accumulator, a loop.
+the_template :-
+    lesson_sheet(T), json_parse(T, J), plan_sheet(J, S, []),
+    plan_program(lesson, [S], P, Errors),
+    must('the faults of the program', Errors, []),
+    P = program(_, [function(_, _, _, Body)]),
+    must('the body, as the IR', Body,
+         [if(binary(lt, var(n), int(0)), [raise(negative_input)], []),
+          assign(product, int(1)), assign(i, int(1)),
+          while(binary(le, var(i), var(n)),
+                [assign(product, binary(mul, var(product), var(i))),
+                 assign(i, binary(add, var(i), int(1)))]),
+          return(var(product))]).
+
+%% ---- 4. the examples ----------------------------------------------------------
+
+%% Each example by the reference. A wrong one is said in a sentence.
+the_examples :-
+    lesson_sheet(T), json_parse(T, J), plan_sheet(J, S, []),
+    plan_program(lesson, [S], P, []),
+    plan_examples(P, [S], Ms),
+    must('the examples the formulas do not give', Ms, []),
+    S = sheet(F, Ps, R, Rq, C, _),
+    plan_examples(P, [sheet(F, Ps, R, Rq, C, [example([5], value(100))])], [M]),
+    plan_mismatch_said(M, Text),
+    must('a wrong example, said', Text,
+         'example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120').
+
+%% ---- 5. the rounds with a model -----------------------------------------------
+
+%% The stub gives a wrong example first; asked again with the sentence, it
+%% gives the right one, and the program is made.
+the_rounds :-
+    lesson_sheet(Good),
+    atomic_list_concat(['{"functions": [', Good, ']}'], GoodReply),
+    atomic_list_concat(Parts, '"value": 120', GoodReply),
+    atomic_list_concat(Parts, '"value": 100', WrongReply),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('factorial(n: int)', plan, WrongReply)),
+    assertz(reason_live_stub('give the value 120', plan_repair, GoodReply)),
+    plan_task(factorial, _, Task, _),
+    program_plan(Task, [name(lesson)], Result),
+    retractall(reason_live_stub(_, _, _)),
+    (   Result = planned(_, _, Log)
+    ->  findall(R-N, ( member(round(R, Fs), Log), length(Fs, N) ), Rounds),
+        must('the rounds and their faults', Rounds, [plan-1, plan_repair-0])
+    ;   must('the program is made', Result, planned)
+    ).
+
+%% ---- 6. written ---------------------------------------------------------------
+
+%% The program in the three languages, each run on the examples.
+written :-
+    lesson_sheet(T), json_parse(T, J), plan_sheet(J, S, []),
+    plan_program(lesson, [S], P, []),
+    program_source(python, P, Py),
+    atomic_list_concat(Lines, '\n', Py),
+    append(_, ['def factorial(n: int) -> int:'|Rest], Lines),
+    append(Def, [''|_], Rest), !,
+    atomic_list_concat(Def, '\n', DefText),
+    must('factorial, written in Python', DefText,
+         '    if n < 0:\n        raise ProgramError(\'negative_input\')\n    product = 1\n    i = 1\n    while i <= n:\n        product = _i(product * i)\n        i = _i(i + 1)\n    return product'),
+    Calls = [1-call(factorial, [5]), 2-call(factorial, [21]), 3-call(factorial, [-1])],
+    Want = outcomes([1-value(120), 2-raised(int_overflow), 3-raised(negative_input)]),
+    program_run(cocolog, P, Calls, R1),
+    must('run as Cocolog', R1, Want),
+    (   shell('command -v python3 >/dev/null', 0)
+    ->  program_run(python, P, Calls, R2), must('run as Python', R2, Want)
+    ;   show('python3', 'not on the path: skipped')
+    ),
+    (   shell('command -v clang >/dev/null', 0)
+    ->  program_run(c, P, Calls, R3), must('run as C', R3, Want)
+    ;   show('clang', 'not on the path: skipped')
+    ).
+
+%% ---- 7. the task's own cases --------------------------------------------------
+
+%% coding/plan/tasks.pl holds outcomes the model never saw: the program
+%% made from the facts gives each of them.
+the_task_cases :-
+    lesson_sheet(T), json_parse(T, J), plan_sheet(J, S, []),
+    plan_program(lesson, [S], P, []),
+    plan_task(factorial, _, _, Cases),
+    length(Cases, N),
+    must('the task\'s cases', N, 6),
+    plan_task_check(P, factorial, Wrong),
+    must('the cases the program gets wrong', Wrong, []).
+
+
+%% Duplicated at the foot of every tutorial on purpose: one you can copy
+%% anywhere and run is worth six repeated lines, and one that needs a support
+%% file beside it stops working the moment it moves.
+
+show(Label, Value) :- format("   ~w = ~q~n", [Label, Value]).
+
+must(Label, Got, Want) :-
+    (   Got == Want
+    ->  format("   ~w = ~q~n", [Label, Got])
+    ;   format("   ~w = ~q  BUT THIS LESSON SAYS ~q~n", [Label, Got, Want]),
+        fail
+    ).
