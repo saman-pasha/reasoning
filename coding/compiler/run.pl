@@ -4,7 +4,7 @@
 %%     program_run(+Target, +Program, +Calls, +Options, -Result)
 %%     program_source(+Target, +Program, -Text)
 %%
-%% program_run/4 writes Program in Target (cocolog, python) into a fresh
+%% program_run/4 writes Program in Target (cocolog, python, c) into a fresh
 %% temporary directory, with a driver that makes each call of Calls --
 %% Id-call(Function, Args) -- and runs the driver as a process of its own,
 %% as a user of the program would. Result is outcomes(Pairs), each
@@ -20,6 +20,7 @@
 :- use_module('coding/ir/program.pl').
 :- use_module('coding/compiler/cocolog.pl').
 :- use_module('coding/compiler/python.pl').
+:- use_module('coding/compiler/c.pl').
 :- use_module('coding/compile.pl').
 :- use_module('coding/shell.pl').
 :- use_module(library(process)).
@@ -36,6 +37,8 @@ program_source(cocolog, Program, Text) :-
     program_cocolog(Program, Text).
 program_source(python, Program, Text) :-
     program_python(Program, Text).
+program_source(c, Program, Text) :-
+    program_c(Program, Text).
 
 pgr_run(Target, Program, Calls, Options, Result) :-
     program_source(Target, Program, Source),
@@ -48,7 +51,7 @@ pgr_run(Target, Program, Calls, Options, Result) :-
     pgr_files(Target, Program, Name, Dir, Source, Calls, Cmd),
     atom_concat(Dir, '/stderr.txt', ErrFile),
     codegen_shell_quote(ErrFile, QErr),
-    format(atom(Full), '~w 2>~w', [Cmd, QErr]),
+    format(atom(Full), '{ ~w ; } 2>~w', [Cmd, QErr]),
     catch(proc_run(Full, Ms, OutCodes, Exit), Ball, ( OutCodes = [], Exit = error(Ball) )),
     (   catch(read_file_to_codes(ErrFile, ErrCodes), _, fail) -> true ; ErrCodes = [] ),
     atom_codes(Err, ErrCodes),
@@ -87,6 +90,23 @@ pgr_files(python, Program, Name, Dir, Source, Calls, Cmd) :-
     c_write_file(DriverPath, DC, program_run/4),
     codegen_shell_quote(Dir, QDir),
     format(atom(Cmd), 'cd ~w && python3 -I -B ~w', [QDir, Driver]).
+
+%% C: the driver includes the program's file; clang builds the two as
+%% one C17 program, as coding/compile.pl's checks build C, and runs it.
+pgr_files(c, Program, Name, Dir, Source, Calls, Cmd) :-
+    format(atom(File), '~w.c', [Name]),
+    format(atom(Driver), '~w_cases.c', [Name]),
+    format(atom(Exe), '~w_cases', [Name]),
+    atomic_list_concat([Dir, '/', File], Path),
+    atomic_list_concat([Dir, '/', Driver], DriverPath),
+    atom_codes(Source, SC),
+    c_write_file(Path, SC, program_run/4),
+    program_c_driver(Program, File, Calls, DriverText),
+    atom_codes(DriverText, DC),
+    c_write_file(DriverPath, DC, program_run/4),
+    codegen_shell_quote(Dir, QDir),
+    format(atom(Cmd), 'cd ~w && clang -std=c17 -O2 -Wall -Wextra -o ~w ~w -lm && ./~w',
+           [QDir, Exe, Driver, Exe]).
 
 %% Each line case(Id, Outcome), read back as a term; a call no line names
 %% is missing.

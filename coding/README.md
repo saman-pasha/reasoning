@@ -18,6 +18,7 @@ coding/
   compiler/
     cocolog.pl        the IR written as Cocolog, by rules, no model
     python.pl         the IR written as Python 3, by rules, no model
+    c.pl              the IR written as C17, by rules, no model
     run.pl            a written program run as a process on calls
   programs/
     calculator.pl     a calculator as IR, with its stated cases
@@ -83,10 +84,23 @@ the rules' work, and the reference says what it must do.
   keyword or a builtin the text calls takes `_`, and so does a variable
   named like a function, which would hide it. A function's types are its
   annotations, and an else that is one if is an `elif`.
+- `compiler/c.pl` (since 2.3.0) writes C17 to the same meaning, writing
+  it out where C's own is undefined: an int is an `int64_t` and add, sub,
+  mul, neg and abs go through `PG_add()` and its kin
+  (`__builtin_*_overflow`, `int_overflow`), `PG_quot()` raises for
+  `INT64_MIN / -1` and `PG_rem()` answers 0 for `INT64_MIN % -1`,
+  `PG_trunc()` refuses a double outside the range before the cast, each
+  float result goes through `PG_f()`, and `#pragma STDC FP_CONTRACT OFF`
+  keeps `a * b + c` two roundings. A raise is a `longjmp` to the
+  `jmp_buf` `PG_handler` points at, the kind in `PG_raised`. A keyword, a
+  name of the standard library (`remainder`, `exp`, `abs`, ...) or a
+  name ending in `_t` takes `_`; every function has a prototype, and a
+  variable is declared where the body first sets it, or at the body's
+  head where a branch or a loop does.
 - `compiler/run.pl`: `program_run/4,5` writes the program and a driver
   into a directory and runs them as a process of their own (`cocolog -s`,
-  `python3 -I -B`); each outcome (`value(V)`, `raised(Kind)`) is the same
-  term `program_call/4` gives.
+  `python3 -I -B`, `clang -std=c17 -O2` and the binary); each outcome
+  (`value(V)`, `raised(Kind)`) is the same term `program_call/4` gives.
 - `programs/calculator.pl` (19 functions, 44 stated cases) and
   `programs/shapes.pl` (13 functions, 23 cases) are the programs the
   writers are held to.
@@ -95,8 +109,8 @@ the rules' work, and the reference says what it must do.
 stated cases, and for each writer the written program on the same cases
 and against the reference over every function and the edges of its
 arguments' types: 7 894 calls of the calculator, 2 493 of the shapes
-program, every outcome the same in Cocolog and in Python.
-`../tutorials/14-program.pl` is the lesson. C is the next writer.
+program, every outcome the same in Cocolog, in Python and in C.
+`../tutorials/14-program.pl` is the lesson.
 
 ## Defaults
 

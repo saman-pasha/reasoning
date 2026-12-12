@@ -8,8 +8,9 @@
 %% run.pl) on the same calls, and each outcome must be the same term:
 %% the stated cases of coding/programs/calculator.pl and shapes.pl, then
 %% every function over the edges of its arguments' types
-%% (program_values/2). Each writer -- Cocolog, Python (since 2.2.0) -- is
-%% held to the same sections. No model is asked anything here.
+%% (program_values/2). Each writer -- Cocolog, Python (since 2.2.0), C
+%% (since 2.3.0) -- is held to the same sections. No model is asked
+%% anything here.
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/compiler/run.pl').
@@ -21,13 +22,16 @@ main :-
                       written_cases(cocolog), written_edges(cocolog),
                       cocolog_text, refusal(cocolog), names(cocolog),
                       written_cases(python), written_edges(python),
-                      python_text, refusal(python), names(python)]),
+                      python_text, refusal(python), names(python),
+                      written_cases(c), written_edges(c),
+                      c_text, refusal(c), names(c)]),
            once(S)),
     checks_done.
 
 %% A target whose language this machine has, else the section says so.
 tp_here(cocolog).
 tp_here(python) :- shell('command -v python3', _, 0).
+tp_here(c) :- shell('command -v clang', _, 0).
 
 tp_section(Target, Title) :-
     format(atom(T), 'the ~w writer: ~w', [Target, Title]),
@@ -241,10 +245,37 @@ python_text :-
     check('quot truncates where Python\'s // floors', Q,
           'def _quot(a, b):\n    if b == 0:\n        raise ProgramError(\'zero_division\')\n    q = abs(a) // abs(b)\n    return _i(q if (a < 0) == (b < 0) else -q)').
 
+%% The C text: the names, a loop, the helpers that keep the IR's meaning
+%% where C's is undefined.
+c_text :-
+    tp_section(c, 'the text'),
+    calculator_program(C),
+    findall(F-N, ( member(F, [add, remainder, power]),
+                   program_c_name(C, F, N) ), Names),
+    check('a name of C\'s library takes an underscore', Names,
+          [add-add, remainder-remainder_, power-power]),
+    program_c(C, T),
+    tp_line_block(T, 'int64_t power(int64_t base, int64_t exp_)', P),
+    check('a loop is a while; exp, math.h\'s, is exp_', P,
+          'int64_t power(int64_t base, int64_t exp_)\n{\n    if (exp_ < 0) {\n        PG_raise("negative_exponent");\n    }\n    int64_t result = 1;\n    int64_t i = 0;\n    while (i < exp_) {\n        result = PG_mul(result, base);\n        i = PG_add(i, 1);\n    }\n    return result;\n}'),
+    tp_line_block(T, 'int64_t gcd(int64_t a, int64_t b)', G),
+    check('a variable a loop first sets is declared at the head', G,
+          'int64_t gcd(int64_t a, int64_t b)\n{\n    int64_t t;\n    int64_t x = PG_abs(a);\n    int64_t y = PG_abs(b);\n    while (y != 0) {\n        t = PG_rem(x, y);\n        x = y;\n        y = t;\n    }\n    return x;\n}'),
+    tp_block(T, 'static inline int64_t PG_rem(', R),
+    check('rem of the least int by -1 is 0, never C\'s undefined %', R,
+          'static inline int64_t PG_rem(int64_t a, int64_t b)\n{\n    if (b == 0)\n        PG_raise("zero_division");\n    if (b == -1)\n        return 0;\n    return a % b;\n}').
+
 %% The lines of a text from the one that begins with Start to the first
 %% blank line after it.
 tp_block(Text, Start, Block) :-
     tp_clause(Text, Start, Block).
+
+%% The same from the line that is Line, where a prototype begins with it.
+tp_line_block(Text, Line, Block) :-
+    atomic_list_concat(Lines, '\n', Text),
+    append(_, [Line|Rest], Lines), !,
+    (   append(Body, [''|_], Rest) -> true ; Body = Rest ),
+    atomic_list_concat([Line|Body], '\n', Block).
 
 %% A program that fails the check is written by no writer.
 refusal(Target) :-

@@ -1,0 +1,695 @@
+%% coding/compiler/c.pl -- the program IR written as C.
+%%
+%%     program_c(+Program, -Text)
+%%     program_c_driver(+Program, +ProgramFile, +Calls, -Text)
+%%     program_c_name(+Program, +Function, -Name)
+%%
+%% program_c/2 writes a checked program (coding/ir/program.pl) as the
+%% text of a C17 file. No model writes any of it: each construct is
+%% written by a rule here, and the rules keep the IR's meaning where C's
+%% own is another, or is undefined.
+%%
+%%   - AN INT IS int64_t, and a result past it raises int_overflow, where
+%%     C's signed overflow is undefined: add, sub and mul go through
+%%     PG_add(), PG_sub() and PG_mul() (__builtin_*_overflow), neg and abs
+%%     through PG_neg() and PG_abs() (INT64_MIN has no negation), and trunc
+%%     through PG_trunc(), which refuses a double outside the range before
+%%     the cast that would be undefined.
+%%   - QUOT AND REM: C's / truncates and its % takes the left side's sign,
+%%     as the IR's do, but INT64_MIN / -1 and INT64_MIN % -1 are undefined:
+%%     PG_quot() raises int_overflow for the first, PG_rem() answers 0 for
+%%     the second, and both raise zero_division for a zero divisor.
+%%   - A FLOAT IS A double that is finite: each float add, sub, mul and div
+%%     makes goes through PG_f(), which raises float_overflow for an
+%%     infinity; `#pragma STDC FP_CONTRACT OFF', so no a * b + c is fused
+%%     into one rounding where the IR rounds twice.
+%%   - A RAISE IS A longjmp to the jmp_buf PG_handler points at, with the
+%%     kind in PG_raised: the caller sets the two up (the driver does).
+%%   - AN INT BESIDE A FLOAT IS MADE A FLOAT FIRST, written (double).
+%%   - A NAME C has -- a keyword, a name of the standard library, a name
+%%     ending in _t -- takes a `_' after it, as does a variable named like
+%%     one of the program's functions (program_c_name/3 says a function's
+%%     name). The writer's own names begin with PG_, which no IR name can.
+%%
+%% Every function has a prototype first, so they call each other in any
+%% order. A variable is declared where it is first assigned when that is
+%% in the body itself, else at the body's head.
+
+:- use_module('coding/ir/program.pl').
+
+program_c(Program, Text) :-
+    program_check(Program, Errors),
+    (   Errors == []
+    ->  true
+    ;   throw(error(invalid_program(Errors), program_c/2))
+    ),
+    Program = program(Name, Defs),
+    pgw_fnames(Defs, FNames),
+    pgw_prelude(Name, Pre),
+    pgw_protos(Defs, FNames, Protos),
+    pgw_functions(Defs, Program, FNames, Lines),
+    append([Pre, Protos, Lines], All),
+    atomic_list_concat(All, '\n', Body),
+    atom_concat(Body, '\n', Text).
+
+program_c_name(program(_, Defs), F, Name) :-
+    pgw_fnames(Defs, FNames),
+    memberchk(F-Name, FNames).
+
+%% ---- names ------------------------------------------------------------------------
+
+pgw_fnames(Defs, Names) :-
+    findall(F, member(function(F, _, _, _), Defs), Fs),
+    pgw_fname_all(Fs, Fs, [], Names).
+
+pgw_fname_all([], _, Names, Names).
+pgw_fname_all([F|Fs], All, Acc, Names) :-
+    findall(N, member(_-N, Acc), Taken0),
+    subtract(All, [F], Others),
+    append(Others, Taken0, Taken),
+    pgw_free(F, Taken, N),
+    append(Acc, [F-N], Acc1),
+    pgw_fname_all(Fs, All, Acc1, Names).
+
+pgw_free(Name, Taken, Free) :-
+    (   ( pgw_reserved(Name) ; memberchk(Name, Taken) )
+    ->  atom_concat(Name, '_', Name1),
+        pgw_free(Name1, Taken, Free)
+    ;   Free = Name
+    ).
+
+%% C's keywords and the names of its standard library a program meets: a
+%% function of one would clash with a header's declaration or with the
+%% library itself. A name ending in _t is POSIX's; a math function's name
+%% with f or l after it is its float or long double twin.
+pgw_reserved(N) :- pgw_keyword(N), !.
+pgw_reserved(N) :- pgw_library(N), !.
+pgw_reserved(N) :- sub_atom(N, _, 2, 0, '_t'), !.
+pgw_reserved(N) :-
+    ( sub_atom(N, B, 1, 0, f) ; sub_atom(N, B, 1, 0, l) ),
+    B > 0,
+    sub_atom(N, 0, B, _, Base),
+    pgw_math(Base), !.
+
+pgw_keyword(N) :-
+    memberchk(N, [auto, break, case, char, const, continue, default, do,
+                  double, else, enum, extern, float, for, goto, if, inline,
+                  int, long, register, restrict, return, short, signed,
+                  sizeof, static, struct, switch, typedef, union, unsigned,
+                  void, volatile, while, bool, true, false, alignas, alignof,
+                  nullptr, static_assert, thread_local, typeof, typeof_unqual,
+                  constexpr, noreturn, complex, imaginary, main, asm]).
+
+pgw_library(N) :- pgw_math(N).
+pgw_library(N) :-
+    memberchk(N, [setjmp, longjmp, sigsetjmp, siglongjmp, errno, assert,
+                  printf, fprintf, sprintf, snprintf, vprintf, vfprintf,
+                  vsprintf, vsnprintf, puts, putchar, fputs, fputc, putc,
+                  fflush, fopen, fclose, fread, fwrite, fscanf, scanf,
+                  sscanf, getchar, fgets, fgetc, getc, gets, remove, rename,
+                  tmpfile, tmpnam, perror, feof, ferror, clearerr, fseek,
+                  ftell, rewind, setbuf, setvbuf, ungetc, stdin, stdout,
+                  stderr,
+                  memcpy, memmove, memset, memcmp, memchr, strlen, strcpy,
+                  strncpy, strcat, strncat, strcmp, strncmp, strchr, strrchr,
+                  strstr, strtok, strspn, strcspn, strpbrk, strerror, strcoll,
+                  strxfrm, strdup, strndup, bzero, bcopy, index, rindex,
+                  stpcpy, alloca,
+                  abs, labs, llabs, div, ldiv, lldiv, malloc, calloc, realloc,
+                  free, exit, abort, atexit, atoi, atol, atoll, atof, strtol,
+                  strtoll, strtoul, strtoull, strtod, strtof, strtold, rand,
+                  srand, qsort, bsearch, getenv, system]).
+
+pgw_math(N) :-
+    memberchk(N, [acos, asin, atan, atan2, cos, sin, tan, acosh, asinh,
+                  atanh, cosh, sinh, tanh, exp, exp2, expm1, frexp, ilogb,
+                  ldexp, log, log10, log1p, log2, logb, modf, scalbn, scalbln,
+                  cbrt, fabs, hypot, pow, sqrt, erf, erfc, lgamma, tgamma,
+                  ceil, floor, nearbyint, rint, lrint, llrint, round, lround,
+                  llround, trunc, fmod, remainder, remquo, copysign, nan,
+                  nextafter, nexttoward, fdim, fmax, fmin, fma, isfinite,
+                  isinf, isnan, isnormal, signbit, fpclassify, isgreater,
+                  isless, islessequal, isgreaterequal, islessgreater,
+                  isunordered]).
+
+%% The C name of each parameter and variable of a function, free of the
+%% reserved words, of every function's C name and of each other.
+pgw_vnames(Ps, Body, FNames, VNames) :-
+    findall(P, member(param(P, _), Ps), PNs),
+    pgw_assigned(Body, [], As),
+    subtract(As, PNs, As1),
+    append(PNs, As1, Ns),
+    findall(CN, member(_-CN, FNames), FC),
+    pgw_vname_all(Ns, Ns, FC, [], VNames).
+
+pgw_vname_all([], _, _, VNames, VNames).
+pgw_vname_all([V|Vs], All, FC, Acc, VNames) :-
+    findall(N, member(_-N, Acc), Chosen),
+    subtract(All, [V], Others),
+    append([FC, Others, Chosen], Taken),
+    pgw_free(V, Taken, N),
+    append(Acc, [V-N], Acc1),
+    pgw_vname_all(Vs, All, FC, Acc1, VNames).
+
+pgw_assigned([], Acc, Acc).
+pgw_assigned([S|Ss], Acc0, Acc) :-
+    pgw_assigned1(S, Acc0, Acc1),
+    pgw_assigned(Ss, Acc1, Acc).
+
+pgw_assigned1(assign(V, _), Acc0, Acc) :- !,
+    ( memberchk(V, Acc0) -> Acc = Acc0 ; append(Acc0, [V], Acc) ).
+pgw_assigned1(if(_, Th, El), Acc0, Acc) :- !,
+    pgw_assigned(Th, Acc0, Acc1),
+    pgw_assigned(El, Acc1, Acc).
+pgw_assigned1(while(_, B), Acc0, Acc) :- !,
+    pgw_assigned(B, Acc0, Acc).
+pgw_assigned1(_, Acc, Acc).
+
+%% ---- the file's head ----------------------------------------------------------------
+
+pgw_prelude(Name, Lines) :-
+    format(atom(L1), '/* ~w.c -- written by the reasoning library\'s C writer', [Name]),
+    Lines = [L1,
+             '   (coding/compiler/c.pl) from the program IR. Change the IR, not',
+             '   this file.',
+             '',
+             '   An int is an int64_t: a result past it raises int_overflow. A',
+             '   double that is not finite raises float_overflow. quot truncates',
+             '   toward zero and rem has the sign of its left side; a division by',
+             '   zero raises zero_division. A raise is a longjmp to the jmp_buf',
+             '   PG_handler points at, with the kind in PG_raised: set both up',
+             '   before a call. */',
+             '',
+             '#include <math.h>',
+             '#include <setjmp.h>',
+             '#include <stdbool.h>',
+             '#include <stdint.h>',
+             '',
+             '#pragma STDC FP_CONTRACT OFF',
+             '',
+             'jmp_buf *PG_handler;',
+             'const char *PG_raised;',
+             '',
+             'static _Noreturn void PG_raise(const char *kind)',
+             '{',
+             '    PG_raised = kind;',
+             '    if (PG_handler)',
+             '        longjmp(*PG_handler, 1);',
+             '    __builtin_trap();',
+             '}',
+             '',
+             'static inline int64_t PG_add(int64_t a, int64_t b)',
+             '{',
+             '    int64_t r;',
+             '    if (__builtin_add_overflow(a, b, &r))',
+             '        PG_raise("int_overflow");',
+             '    return r;',
+             '}',
+             '',
+             'static inline int64_t PG_sub(int64_t a, int64_t b)',
+             '{',
+             '    int64_t r;',
+             '    if (__builtin_sub_overflow(a, b, &r))',
+             '        PG_raise("int_overflow");',
+             '    return r;',
+             '}',
+             '',
+             'static inline int64_t PG_mul(int64_t a, int64_t b)',
+             '{',
+             '    int64_t r;',
+             '    if (__builtin_mul_overflow(a, b, &r))',
+             '        PG_raise("int_overflow");',
+             '    return r;',
+             '}',
+             '',
+             'static inline int64_t PG_neg(int64_t a)',
+             '{',
+             '    if (a == INT64_MIN)',
+             '        PG_raise("int_overflow");',
+             '    return -a;',
+             '}',
+             '',
+             'static inline int64_t PG_abs(int64_t a)',
+             '{',
+             '    if (a == INT64_MIN)',
+             '        PG_raise("int_overflow");',
+             '    return a < 0 ? -a : a;',
+             '}',
+             '',
+             'static inline int64_t PG_quot(int64_t a, int64_t b)',
+             '{',
+             '    if (b == 0)',
+             '        PG_raise("zero_division");',
+             '    if (a == INT64_MIN && b == -1)',
+             '        PG_raise("int_overflow");',
+             '    return a / b;',
+             '}',
+             '',
+             'static inline int64_t PG_rem(int64_t a, int64_t b)',
+             '{',
+             '    if (b == 0)',
+             '        PG_raise("zero_division");',
+             '    if (b == -1)',
+             '        return 0;',
+             '    return a % b;',
+             '}',
+             '',
+             'static inline double PG_f(double v)',
+             '{',
+             '    if (isinf(v) || isnan(v))',
+             '        PG_raise("float_overflow");',
+             '    return v;',
+             '}',
+             '',
+             'static inline double PG_div(double a, double b)',
+             '{',
+             '    if (b == 0.0)',
+             '        PG_raise("zero_division");',
+             '    return PG_f(a / b);',
+             '}',
+             '',
+             'static inline int64_t PG_trunc(double x)',
+             '{',
+             '    if (!(x >= -9223372036854775808.0 && x < 9223372036854775808.0))',
+             '        PG_raise("int_overflow");',
+             '    return (int64_t) x;',
+             '}',
+             ''].
+
+%% A prototype of each function.
+pgw_protos(Defs, FNames, Lines) :-
+    findall(L, ( member(function(F, Ps, T, Body), Defs),
+                 pgw_vnames(Ps, Body, FNames, VNames),
+                 pgw_head(F, Ps, T, FNames, VNames, H),
+                 atom_concat(H, ';', L) ),
+            Ls),
+    append(Ls, [''], Lines).
+
+pgw_head(F, Ps, T, FNames, VNames, Head) :-
+    memberchk(F-CF, FNames),
+    findall(A, ( member(param(P, PT), Ps), memberchk(P-CP, VNames), pgw_ctype(PT, CT),
+                 format(atom(A), '~w ~w', [CT, CP]) ), As),
+    (   As == [] -> ArgText = void ; atomic_list_concat(As, ', ', ArgText) ),
+    pgw_ctype(T, CT),
+    format(atom(Head), '~w ~w(~w)', [CT, CF, ArgText]).
+
+pgw_ctype(int, int64_t).
+pgw_ctype(float, double).
+pgw_ctype(bool, bool).
+pgw_ctype(none, void).
+
+%% ---- functions ----------------------------------------------------------------------
+
+pgw_functions([], _, _, []).
+pgw_functions([function(F, Ps, T, Body)|Ds], Program, FNames, Lines) :-
+    pgw_vnames(Ps, Body, FNames, VNames),
+    pgw_head(F, Ps, T, FNames, VNames, Head),
+    findall(P-PT, member(param(P, PT), Ps), Env0),
+    Ctx = x(Program, FNames, VNames, T),
+    pgw_var_types(Body, Ctx, Env0, Types),
+    findall(P, member(param(P, _), Ps), PNs),
+    pgw_nested_first(Body, PNs, Nested),
+    findall(L, ( member(V, Nested), memberchk(V-VT, Types), pgw_ctype(VT, CT),
+                 memberchk(V-CV, VNames), format(atom(L), '    ~w ~w;', [CT, CV]) ),
+            Decls),
+    append(PNs, Nested, Declared0),
+    pgw_stmts(Body, Ctx, Env0, _, 4, top, Declared0, _, BodyLines, []),
+    pgw_functions(Ds, Program, FNames, Rest),
+    append([[Head, '{'], Decls, BodyLines, ['}', '']], This),
+    append(This, Rest, Lines).
+
+%% The type of each variable a body assigns, as the check types it.
+pgw_var_types(Body, Ctx, Env0, Types) :-
+    pgw_types(Body, Ctx, Env0, [], Types).
+
+pgw_types([], _, _, T, T).
+pgw_types([S|Ss], Ctx, Env0, T0, T) :-
+    pgw_types1(S, Ctx, Env0, Env1, T0, T1),
+    pgw_types(Ss, Ctx, Env1, T1, T).
+
+pgw_types1(assign(V, E), Ctx, Env0, Env, T0, T) :- !,
+    pgw_expr(E, Ctx, Env0, _, TE),
+    (   memberchk(V-TV, Env0) -> Env = Env0 ; TV = TE, Env = [V-TE|Env0] ),
+    ( memberchk(V-_, T0) -> T = T0 ; T = [V-TV|T0] ).
+pgw_types1(if(_, Th, El), Ctx, Env0, Env, T0, T) :- !,
+    pgw_types(Th, Ctx, Env0, T0, T1),
+    pgw_types(El, Ctx, Env0, T1, T),
+    pgw_after_if(Th, El, Ctx, Env0, Env).
+pgw_types1(while(_, B), Ctx, Env, Env, T0, T) :- !,
+    pgw_types(B, Ctx, Env, T0, T).
+pgw_types1(_, _, Env, Env, T, T).
+
+%% The variables defined after an if, with their types.
+pgw_after_if(Th, El, Ctx, Env0, Env) :-
+    pgw_env_after(Th, Ctx, Env0, EnvTh),
+    pgw_env_after(El, Ctx, Env0, EnvEl),
+    pgw_meet(Th, EnvTh, El, EnvEl, Env0, Env).
+
+pgw_env_after([], _, Env, Env).
+pgw_env_after([S|Ss], Ctx, Env0, Env) :-
+    pgw_types1(S, Ctx, Env0, Env1, [], _),
+    pgw_env_after(Ss, Ctx, Env1, Env).
+
+pgw_meet(Th, EnvTh, El, EnvEl, Env0, Env) :-
+    (   Th \== [], program_ends(Th) -> Env = EnvEl
+    ;   El \== [], program_ends(El) -> Env = EnvTh
+    ;   findall(V-T, ( member(V-T, EnvTh), memberchk(V-_, EnvEl) ), Both),
+        pgw_union(Both, Env0, Env)
+    ).
+
+pgw_union([], Env, Env).
+pgw_union([V-T|Vs], Env0, Env) :-
+    (   memberchk(V-_, Env0) -> Env1 = Env0 ; Env1 = [V-T|Env0] ),
+    pgw_union(Vs, Env1, Env).
+
+%% The variables first assigned inside an if or a while: each is declared
+%% at the body's head. Known holds the parameters and what the body itself
+%% assigned before.
+pgw_nested_first(Body, Known, Nested) :-
+    pgw_nf(Body, Known, [], Nested).
+
+pgw_nf([], _, N, N).
+pgw_nf([S|Ss], Known0, N0, N) :-
+    (   S = assign(V, _)
+    ->  ( memberchk(V, Known0) -> Known = Known0 ; Known = [V|Known0] ), N1 = N0
+    ;   ( S = if(_, Th, El) -> append(Th, El, Inner) ; S = while(_, Inner) -> true ; Inner = [] ),
+        pgw_assigned(Inner, [], As),
+        findall(V, ( member(V, As), \+ memberchk(V, Known0), \+ memberchk(V, N0) ), New),
+        append(N0, New, N1),
+        append(New, Known0, Known)
+    ),
+    pgw_nf(Ss, Known, N1, N).
+
+%% ---- statements ---------------------------------------------------------------------
+%%
+%% pgw_stmts(+Stmts, +Ctx, +Env0, -Env, +Indent, +Where, +Declared0,
+%% -Declared, -Lines, ?Tail): Where is `top' in the body itself, where a
+%% first assignment declares its variable.
+
+pgw_stmts([], _, Env, Env, _, _, D, D, L, L).
+pgw_stmts([S|Ss], Ctx, Env0, Env, Ind, W, D0, D, L0, L) :-
+    pgw_stmt(S, Ctx, Env0, Env1, Ind, W, D0, D1, L0, L1),
+    pgw_stmts(Ss, Ctx, Env1, Env, Ind, W, D1, D, L1, L).
+
+pgw_stmt(assign(V, E), Ctx, Env0, Env, Ind, W, D0, D, [Line|L], L) :-
+    pgw_expr(E, Ctx, Env0, Dx, TE),
+    (   memberchk(V-TV, Env0) -> Env = Env0 ; TV = TE, Env = [V-TE|Env0] ),
+    pgw_convert(Dx, TE, TV, D1x),
+    pgw_text(D1x, 0, X),
+    pgw_vname(Ctx, V, CV),
+    (   W == top, \+ memberchk(V, D0)
+    ->  pgw_ctype(TV, CT),
+        pgw_line(Ind, Line, '~w ~w = ~w;', [CT, CV, X]),
+        D = [V|D0]
+    ;   pgw_line(Ind, Line, '~w = ~w;', [CV, X]),
+        D = D0
+    ).
+pgw_stmt(return(E), Ctx, Env, Env, Ind, _, D, D, [Line|L], L) :-
+    Ctx = x(_, _, _, T),
+    pgw_expr(E, Ctx, Env, Dx, TE),
+    pgw_convert(Dx, TE, T, D1x),
+    pgw_text(D1x, 0, X),
+    pgw_line(Ind, Line, 'return ~w;', [X]).
+pgw_stmt(return, _, Env, Env, Ind, _, D, D, [Line|L], L) :-
+    pgw_line(Ind, Line, 'return;', []).
+pgw_stmt(raise(K), _, Env, Env, Ind, _, D, D, [Line|L], L) :-
+    pgw_cstr(K, Q),
+    pgw_line(Ind, Line, 'PG_raise(~w);', [Q]).
+pgw_stmt(do(call(G, As)), Ctx, Env, Env, Ind, _, D, D, [Line|L], L) :-
+    pgw_expr(call(G, As), Ctx, Env, Dx, _),
+    pgw_text(Dx, 0, X),
+    pgw_line(Ind, Line, '~w;', [X]).
+pgw_stmt(if(C, Th, El), Ctx, Env0, Env, Ind, _, D, D, L0, L) :-
+    pgw_cond(C, Ctx, Env0, X),
+    pgw_line(Ind, Line, 'if (~w) {', [X]),
+    L0 = [Line|L1],
+    pgw_block(Th, Ctx, Env0, EnvTh, Ind, D, L1, L2),
+    pgw_else(El, Ctx, Env0, EnvEl, Ind, D, L2, L),
+    pgw_meet(Th, EnvTh, El, EnvEl, Env0, Env).
+pgw_stmt(while(C, B), Ctx, Env, Env, Ind, _, D, D, L0, L) :-
+    pgw_cond(C, Ctx, Env, X),
+    pgw_line(Ind, Line, 'while (~w) {', [X]),
+    L0 = [Line|L1],
+    pgw_block(B, Ctx, Env, _, Ind, D, L1, L2),
+    pgw_line(Ind, Close, '}', []),
+    L2 = [Close|L].
+
+%% A block's statements one level in (its closing brace is the caller's
+%% or the else's).
+pgw_block(Ss, Ctx, Env0, Env, Ind, D, L0, L) :-
+    I1 is Ind + 4,
+    pgw_stmts(Ss, Ctx, Env0, Env, I1, inner, D, _, L0, L).
+
+pgw_else([], _, Env, Env, Ind, _, [Line|L], L) :- !,
+    pgw_line(Ind, Line, '}', []).
+pgw_else([if(C, Th, El)], Ctx, Env0, Env, Ind, D, [Line|L1], L) :- !,
+    pgw_cond(C, Ctx, Env0, X),
+    pgw_line(Ind, Line, '} else if (~w) {', [X]),
+    pgw_block(Th, Ctx, Env0, EnvTh, Ind, D, L1, L2),
+    pgw_else(El, Ctx, Env0, EnvEl, Ind, D, L2, L),
+    pgw_meet(Th, EnvTh, El, EnvEl, Env0, Env).
+pgw_else(El, Ctx, Env0, Env, Ind, D, [Line|L1], L) :-
+    pgw_line(Ind, Line, '} else {', []),
+    pgw_block(El, Ctx, Env0, Env, Ind, D, L1, L2),
+    pgw_line(Ind, Close, '}', []),
+    L2 = [Close|L].
+
+pgw_line(Ind, Line, Fmt, Args) :-
+    format(atom(Text), Fmt, Args),
+    length(Sp, Ind),
+    maplist(=(0' ), Sp),
+    atom_codes(Pad, Sp),
+    atom_concat(Pad, Text, Line).
+
+pgw_vname(x(_, _, VNames, _), V, CV) :-
+    memberchk(V-CV, VNames).
+
+%% A C string literal of an atom.
+pgw_cstr(A, Q) :-
+    atom_codes(A, Cs),
+    pgw_escape(Cs, Es),
+    atom_codes(Body, Es),
+    atomic_list_concat(['"', Body, '"'], Q).
+
+pgw_escape([], []).
+pgw_escape([C|Cs], Out) :-
+    (   C =:= 0'\\ -> Out = [0'\\, 0'\\|Rest]
+    ;   C =:= 0'" -> Out = [0'\\, 0'"|Rest]
+    ;   Out = [C|Rest]
+    ),
+    pgw_escape(Cs, Rest).
+
+%% ---- expressions --------------------------------------------------------------------
+%%
+%% An expression is d(Prec, Text): Text binds as tightly as Prec, one of
+%% C's levels -- 1 ||, 2 &&, 3 == and !=, 4 < <= > >=, 5 + and -, 6 *,
+%% 7 a unary operator or a cast, 9 a name, a literal or a call. An && or
+%% an || inside an || is bracketed, as clang's -Wall asks.
+
+pgw_cond(C, Ctx, Env, X) :-
+    pgw_expr(C, Ctx, Env, D, _),
+    pgw_text(D, 0, X).
+
+pgw_text(d(P, T), Min, X) :-
+    (   P >= Min -> X = T ; format(atom(X), '(~w)', [T]) ).
+
+pgw_expr(int(N), _, _, D, int) :-
+    (   N =:= -9223372036854775808
+    ->  D = d(9, 'INT64_MIN')
+    ;   format(atom(T), '~w', [N]),
+        ( N < 0 -> D = d(7, T) ; D = d(9, T) )
+    ).
+pgw_expr(float(F), _, _, d(P, T), float) :-
+    format(atom(T), '~w', [F]),
+    ( sub_atom(T, 0, 1, _, '-') -> P = 7 ; P = 9 ).
+pgw_expr(bool(true), _, _, d(9, true), bool).
+pgw_expr(bool(false), _, _, d(9, false), bool).
+pgw_expr(var(V), Ctx, Env, d(9, CV), T) :-
+    memberchk(V-T, Env),
+    pgw_vname(Ctx, V, CV).
+pgw_expr(call(G, As), Ctx, Env, d(9, T), RT) :-
+    Ctx = x(Program, FNames, _, _),
+    once(program_signature(Program, G, PTs, RT)),
+    memberchk(G-CG, FNames),
+    pgw_args(As, PTs, Ctx, Env, Xs),
+    atomic_list_concat(Xs, ', ', ArgText),
+    format(atom(T), '~w(~w)', [CG, ArgText]).
+pgw_expr(binary(Op, A, B), Ctx, Env, D, T) :-
+    pgw_expr(A, Ctx, Env, DA, TA),
+    pgw_expr(B, Ctx, Env, DB, TB),
+    pgw_binary(Op, DA, TA, DB, TB, D, T).
+pgw_expr(unary(Op, A), Ctx, Env, D, T) :-
+    pgw_expr(A, Ctx, Env, DA, TA),
+    pgw_unary(Op, DA, TA, D, T).
+
+pgw_args([], [], _, _, []).
+pgw_args([A|As], [PT|PTs], Ctx, Env, [X|Xs]) :-
+    pgw_expr(A, Ctx, Env, D, TA),
+    pgw_convert(D, TA, PT, D1),
+    pgw_text(D1, 0, X),
+    pgw_args(As, PTs, Ctx, Env, Xs).
+
+%% An int made a double where a double goes; anything else as it is.
+pgw_convert(D, int, float, d(7, T)) :- !,
+    pgw_text(D, 7, X),
+    format(atom(T), '(double) ~w', [X]).
+pgw_convert(D, _, _, D).
+
+pgw_numtype(int, int, int) :- !.
+pgw_numtype(_, _, float).
+
+pgw_binary(Op, DA, TA, DB, TB, d(9, T), RT) :-
+    pgw_arith(Op, Sym, Fn), !,
+    pgw_numtype(TA, TB, RT),
+    pgw_convert(DA, TA, RT, CA),
+    pgw_convert(DB, TB, RT, CB),
+    (   RT == int
+    ->  pgw_text(CA, 0, XA),
+        pgw_text(CB, 0, XB),
+        format(atom(T), '~w(~w, ~w)', [Fn, XA, XB])
+    ;   (   Sym == '*'
+        ->  pgw_text(CA, 6, XA), pgw_text(CB, 7, XB)
+        ;   pgw_text(CA, 5, XA), pgw_text(CB, 6, XB)
+        ),
+        format(atom(T), 'PG_f(~w ~w ~w)', [XA, Sym, XB])
+    ).
+pgw_binary(div, DA, TA, DB, TB, d(9, T), float) :- !,
+    pgw_convert(DA, TA, float, CA),
+    pgw_convert(DB, TB, float, CB),
+    pgw_text(CA, 0, XA),
+    pgw_text(CB, 0, XB),
+    format(atom(T), 'PG_div(~w, ~w)', [XA, XB]).
+pgw_binary(quot, DA, _, DB, _, d(9, T), int) :- !,
+    pgw_text(DA, 0, XA),
+    pgw_text(DB, 0, XB),
+    format(atom(T), 'PG_quot(~w, ~w)', [XA, XB]).
+pgw_binary(rem, DA, _, DB, _, d(9, T), int) :- !,
+    pgw_text(DA, 0, XA),
+    pgw_text(DB, 0, XB),
+    format(atom(T), 'PG_rem(~w, ~w)', [XA, XB]).
+pgw_binary(Op, DA, TA, DB, TB, d(P, T), bool) :-
+    pgw_compare(Op, Sym, P), !,
+    (   TA == bool
+    ->  CA = DA, CB = DB
+    ;   pgw_numtype(TA, TB, NT),
+        pgw_convert(DA, TA, NT, CA),
+        pgw_convert(DB, TB, NT, CB)
+    ),
+    pgw_text(CA, 5, XA),
+    pgw_text(CB, 5, XB),
+    format(atom(T), '~w ~w ~w', [XA, Sym, XB]).
+pgw_binary(and, DA, _, DB, _, d(2, T), bool) :- !,
+    pgw_text(DA, 2, XA),
+    pgw_text(DB, 3, XB),
+    format(atom(T), '~w && ~w', [XA, XB]).
+pgw_binary(or, DA, _, DB, _, d(1, T), bool) :-
+    pgw_text(DA, 3, XA),
+    pgw_text(DB, 3, XB),
+    format(atom(T), '~w || ~w', [XA, XB]).
+
+pgw_arith(add, '+', 'PG_add').
+pgw_arith(sub, '-', 'PG_sub').
+pgw_arith(mul, '*', 'PG_mul').
+
+pgw_compare(eq, '==', 3).
+pgw_compare(ne, '!=', 3).
+pgw_compare(lt, '<', 4).
+pgw_compare(le, '<=', 4).
+pgw_compare(gt, '>', 4).
+pgw_compare(ge, '>=', 4).
+
+pgw_unary(neg, DA, int, d(9, T), int) :- !,
+    pgw_text(DA, 0, X),
+    format(atom(T), 'PG_neg(~w)', [X]).
+pgw_unary(neg, DA, float, d(7, M), float) :- !,
+    pgw_text(DA, 7, X),
+    (   sub_atom(X, 0, 1, _, '-')
+    ->  format(atom(M), '-(~w)', [X])
+    ;   format(atom(M), '-~w', [X])
+    ).
+pgw_unary(abs, DA, int, d(9, T), int) :- !,
+    pgw_text(DA, 0, X),
+    format(atom(T), 'PG_abs(~w)', [X]).
+pgw_unary(abs, DA, float, d(9, T), float) :- !,
+    pgw_text(DA, 0, X),
+    format(atom(T), 'fabs(~w)', [X]).
+pgw_unary(not, DA, bool, d(7, T), bool) :- !,
+    pgw_text(DA, 7, X),
+    format(atom(T), '!~w', [X]).
+pgw_unary(float, DA, TA, D, float) :- !,
+    pgw_convert(DA, TA, float, D).
+pgw_unary(trunc, DA, int, DA, int) :- !.
+pgw_unary(trunc, DA, float, d(9, T), int) :-
+    pgw_text(DA, 0, X),
+    format(atom(T), 'PG_trunc(~w)', [X]).
+
+%% ---- the driver ---------------------------------------------------------------------
+%%
+%% The driver includes the program's file, and for each function a call
+%% names a PG_run_F that makes one call under a jmp_buf and prints its
+%% outcome as the term case(Id, Outcome): an int by %lld, a double by
+%% %.17g (which reads back as the same double) with `.0' where it has no
+%% point, a bool as true or false, a raise as raised('kind').
+
+program_c_driver(Program, File, Calls, Text) :-
+    Program = program(_, Defs),
+    pgw_fnames(Defs, FNames),
+    with_output_to(atom(Text), pgw_driver(Program, Defs, FNames, File, Calls)).
+
+pgw_driver(Program, Defs, FNames, File, Calls) :-
+    format("/* The cases of ~w, written by coding/compiler/c.pl. */~n~n", [File]),
+    format("#include <stdio.h>~n#include <string.h>~n~n#include \"~w\"~n~n", [File]),
+    format("static void PG_put_double(double v)~n{~n    char b[48];~n", []),
+    format("    snprintf(b, sizeof b, \"%.17g\", v);~n", []),
+    format("    char *e = strchr(b, 'e');~n", []),
+    format("    if (strchr(b, '.') != NULL)~n        fputs(b, stdout);~n", []),
+    format("    else if (e == NULL) {~n        fputs(b, stdout);~n        fputs(\".0\", stdout);~n", []),
+    format("    } else {~n        fwrite(b, 1, (size_t) (e - b), stdout);~n", []),
+    format("        fputs(\".0\", stdout);~n        fputs(e, stdout);~n    }~n}~n~n", []),
+    format("static void PG_put_atom(const char *s)~n{~n    putchar('\\'');~n", []),
+    format("    for (; *s; s++) {~n        if (*s == '\\\\' || *s == '\\'')~n            putchar('\\\\');~n", []),
+    format("        putchar(*s);~n    }~n    putchar('\\'');~n}~n~n", []),
+    forall(( member(function(F, Ps, T, _), Defs), memberchk(_-call(F, _), Calls) ),
+           pgw_runner(F, Ps, T, FNames)),
+    format("int main(void)~n{~n", []),
+    forall(member(Id-call(F, Args), Calls),
+           (   once(program_signature(Program, F, PTs, _)),
+               maplist(pgw_literal, PTs, Args, Xs),
+               atomic_list_concat([Id|Xs], ', ', ArgText),
+               format("    PG_run_~w(~w);~n", [F, ArgText])
+           )),
+    format("    return 0;~n}~n", []).
+
+pgw_runner(F, Ps, T, FNames) :-
+    memberchk(F-CF, FNames),
+    length(Ps, N),
+    pgw_upto(0, N, Is),
+    findall(A, ( nth0(I, Ps, param(_, PT)), pgw_ctype(PT, CT), format(atom(A), '~w PG_a~w', [CT, I]) ), As),
+    findall(A, ( member(I, Is), format(atom(A), 'PG_a~w', [I]) ), Names),
+    atomic_list_concat(['long PG_id'|As], ', ', Params),
+    atomic_list_concat(Names, ', ', CallArgs),
+    format("static void PG_run_~w(~w)~n{~n    jmp_buf PG_env;~n    PG_handler = &PG_env;~n", [F, Params]),
+    format("    if (setjmp(PG_env) == 0) {~n", []),
+    (   T == none
+    ->  format("        ~w(~w);~n        printf(\"case(%ld, value(none))\\n\", PG_id);~n", [CF, CallArgs])
+    ;   pgw_ctype(T, CT),
+        format("        ~w PG_v = ~w(~w);~n", [CT, CF, CallArgs]),
+        format("        printf(\"case(%ld, value(\", PG_id);~n", []),
+        pgw_put(T),
+        format("        fputs(\"))\\n\", stdout);~n", [])
+    ),
+    format("    } else {~n        printf(\"case(%ld, raised(\", PG_id);~n", []),
+    format("        PG_put_atom(PG_raised);~n        fputs(\"))\\n\", stdout);~n    }~n", []),
+    format("    PG_handler = NULL;~n}~n~n", []).
+
+pgw_put(int) :- format("        printf(\"%lld\", (long long) PG_v);~n", []).
+pgw_put(float) :- format("        PG_put_double(PG_v);~n", []).
+pgw_put(bool) :- format("        fputs(PG_v ? \"true\" : \"false\", stdout);~n", []).
+
+pgw_upto(I, N, []) :- I >= N, !.
+pgw_upto(I, N, [I|Is]) :- I1 is I + 1, pgw_upto(I1, N, Is).
+
+%% A call's argument as a C literal of its parameter's type.
+pgw_literal(float, A, X) :- integer(A), !, F is float(A), format(atom(X), '~w', [F]).
+pgw_literal(int, A, 'INT64_MIN') :- A =:= -9223372036854775808, !.
+pgw_literal(_, A, X) :- format(atom(X), '~w', [A]).

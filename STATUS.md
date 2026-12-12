@@ -12,6 +12,28 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.3.0: the same IR written as C
+
+The third writer of the owner's order ("first coding in cocolog, then
+python, then c"). A MINOR version: `program_c/2`, `program_c_driver/4`,
+`program_c_name/3` and `program_run/4,5`'s target `c` are new.
+
+| file | what |
+|---|---|
+| `coding/compiler/c.pl` | the IR as a C17 file, by rules: `PG_add()`, `PG_sub()`, `PG_mul()`, `PG_neg()`, `PG_abs()`, `PG_quot()`, `PG_rem()`, `PG_trunc()`, `PG_f()` and `PG_div()` write out what C leaves undefined or means otherwise (signed overflow, `INT64_MIN / -1`, `INT64_MIN % -1`, a double cast out of range, an infinity, a division by zero), `#pragma STDC FP_CONTRACT OFF`, a raise a `longjmp` to `PG_handler`, a prototype of each function, a variable declared where the body first sets it or at the head, and a C name taken (a keyword, a name of the standard library, a name ending in `_t`) given `_` |
+| `coding/compiler/run.pl` | `c`: the driver includes the program's file, and `clang -std=c17 -O2 -Wall -Wextra` builds and runs it; the whole command's stderr is the result's (`{ CMD ; } 2>FILE`: through 2.2.0 `CMD 2>FILE`, which caught only the chain's last command, so a compiler's warning reached the terminal) |
+| `test/program.pl` | the C target in each writer section, and the C text: 7 894 calls of the calculator and 2 493 of the shapes program, none different from the reference |
+| `tutorials/14-program.pl` | section 8: the lesson's program and the calculator in C |
+
+The faults put in on purpose: the multiplication without
+`__builtin_mul_overflow` made 312 calls differ (and two stated cases), the
+cast without its range check 5 (one stated case), and `PG_rem()` without
+its guard for -1 made the run die of SIGFPE, exit 136, which the result
+names (`failed(run(136), 'Floating point exception')`).
+
+Next: the road from a task to the IR, where a model gives facts and the
+rules write the program.
+
 ## 2.2.0: the same IR written as Python
 
 The second writer of the owner's order ("first coding in cocolog, then
@@ -35,8 +57,6 @@ function compared an int with a float where Python's exact comparison and
 the IR's comparison as doubles part. With 2^53 + 1, 2^53 and 2^63 as edges
 and `below` and `level` in shapes.pl, that fault makes five calls differ and
 two stated cases; the Cocolog writer, which converts, agrees on all of them.
-
-Next: the C writer (`coding/compiler/c.pl`), held to the same sections.
 
 ## 2.1.0: a program as a term, written as Cocolog by rules
 

@@ -30,6 +30,11 @@
 %% IR's meaning out (_i(), _quot(), float(...)). Section 7 needs a
 %% python3 on the path.
 %%
+%% C third (since 2.3.0): an int64_t whose overflow raises where C's is
+%% undefined (PG_add() over __builtin_add_overflow), INT64_MIN quot -1 an
+%% int_overflow and INT64_MIN rem -1 a 0 where C's / and % are undefined,
+%% a raise a longjmp. Section 8 needs a clang on the path.
+%%
 %% This is the place a model's work is meant to stop: a model may give
 %% FACTS -- what a word means, which function a task wants -- but the code
 %% is written by the rules, and the reference says what it must do.
@@ -45,6 +50,7 @@ main :-
     run_as_a_process,
     the_calculator,
     in_python,
+    in_c,
     format("~ndone~n", []).
 
 %% ---- 1. a program as a term ---------------------------------------------------
@@ -170,6 +176,33 @@ in_python :-
         findall(I, ( member(I-G, Pairs), calculator_case(I, _, _, W), G \== W ), Wrong),
         must('calculator cases the Python program gets wrong', Wrong, [])
     ;   show('python3', 'not on the path: section 7 skipped')
+    ).
+
+%% ---- 8. the same program in C -------------------------------------------------
+
+%% The same IR, written as C: the least int quot -1, undefined in C,
+%% raises int_overflow, and a raise is a longjmp the driver catches.
+in_c :-
+    (   shell('command -v clang >/dev/null', 0)
+    ->  lesson_program(P),
+        program_c(P, T),
+        atomic_list_concat(Lines, '\n', T),
+        append(_, ['int64_t per(int64_t a, int64_t b)'|Rest], Lines), !,
+        append(Body, [''|_], Rest),
+        atomic_list_concat(['int64_t per(int64_t a, int64_t b)'|Body], '\n', C),
+        must('per, written in C', C,
+             'int64_t per(int64_t a, int64_t b)\n{\n    return PG_quot(a, b);\n}'),
+        Calls = [1-call(triangle, [10]), 2-call(per, [-7, 2]), 3-call(per, [7, 0]),
+                 4-call(per, [-9223372036854775808, -1])],
+        program_run(c, P, Calls, R),
+        must('the outcomes in C', R,
+             outcomes([1-value(55), 2-value(-3), 3-raised(zero_division), 4-raised(int_overflow)])),
+        calculator_program(Calc),
+        findall(I-call(F, A), calculator_case(I, F, A, _), CCalls),
+        program_run(c, Calc, CCalls, outcomes(Pairs)),
+        findall(I, ( member(I-G, Pairs), calculator_case(I, _, _, W), G \== W ), Wrong),
+        must('calculator cases the C program gets wrong', Wrong, [])
+    ;   show('clang', 'not on the path: section 8 skipped')
     ).
 
 

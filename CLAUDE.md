@@ -74,8 +74,8 @@ knowledgebase and reasoning toolset generates code in cocolog."
 
 **reasoning 2.1.0 added `coding/ir/`, `coding/compiler/` and
 `coding/programs/`** (coding/README.md's section, `test/program.pl`, lesson
-14), with the Cocolog writer; **2.2.0 the Python writer**. C is next. What
-a session must keep:
+14), with the Cocolog writer; **2.2.0 the Python writer**; **2.3.0 the C
+writer**. What a session must keep:
 
 * **No model writes code on this road.** A model may give FACTS -- what a
   word means, which function a task wants, a value to check -- and the code
@@ -111,6 +111,22 @@ a session must keep:
   program's functions takes `_` until it is free (`float__`). The driver
   loads the module by its path (`importlib`), so a program named like a
   module of Python's library is no problem, and runs `python3 -I -B`.
+* **The C writer writes what C leaves undefined out** (2.3.0): overflow
+  through `PG_add()`, `PG_sub()`, `PG_mul()` (`__builtin_*_overflow`),
+  `PG_neg()` and `PG_abs()`; `INT64_MIN / -1` (`PG_quot()`, int_overflow)
+  and `INT64_MIN % -1` (`PG_rem()`, 0), each of which is a SIGFPE on
+  x86-64; a double cast to `int64_t` only inside the range (`PG_trunc()`);
+  `#pragma STDC FP_CONTRACT OFF`, so a machine with FMA rounds as the
+  reference does. Each was proved by taking it out: 312 calls differ
+  without the multiplication's check, 5 without the cast's, and the run
+  dies of SIGFPE (exit 136) without the remainder's guard. The writer's
+  names begin with `PG_`, which no IR name can (IR names are lower case);
+  a C name taken (`pgw_reserved/1`: keywords, the library's names, `_t`,
+  the math functions with `f` or `l`) takes `_`. The driver writes a
+  runner only for the functions the calls name (clang's
+  `-Wunused-function`), and `program_run/4,5` redirects the whole
+  command, `{ CMD ; } 2>FILE`, so a compiler's warning or the shell's
+  `Floating point exception` lands in the result, not on the terminal.
 * **The Cocolog writer's names**: a function `f` of N parameters is
   `f/(N+1)`; a name Cocolog has for that arity takes `_`, asked of the
   running process -- `built_in`, `imported_from(_)`, or a clause with no
