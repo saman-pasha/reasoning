@@ -69,7 +69,7 @@
 %% OBJECTS held by the objects that hold (39).
 %%
 %% WordNet's parts show `not_there' where its files are not there
-%% (/usr/share/wordnet, or expand_set(wordnet, Dir)).
+%% (wordnet/ in this repository, or expand_set(wordnet, Dir)).
 %%
 %% A REAL MODEL. Set REASON_LIVE_KEY (and REASON_LIVE_MODEL, if not the
 %% default) and leave out the stubs: the same loop asks it, no more than

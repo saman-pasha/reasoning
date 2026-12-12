@@ -75,7 +75,6 @@
 
 :- use_module(library(reasoning/reason)).
 :- use_module(library(reasoning/normalise)).
-:- use_module(library(reasoning/translate)).     % tr_english_ing/2: the gerund rule the line must not repeat
 
 %% split_string/4 answers STRINGS, and a "..." literal is codes unless the flag
 %% says otherwise: a token compared with a literal never matched until it did
@@ -499,8 +498,8 @@ cb_write(Lang, Credit, Entries) :-
     format("# library/reasoning/corpus/vocabulary/~w.txt -- the vocabulary of the lesson, as lesson lines~n", [Lang]),
     format("# WRITTEN BY library/reasoning/corpus/build.pl and never by hand: ~d dictionary entries from~n", [N]),
     format("# ~w, the English pasts from clips/pattern (BSD),~n", [Credit]),
-    format("# the persons from WordNet's noun.person. Learn it after corpus/~w.txt, which holds the~n", [Lang]),
-    format("# grammar: cocolog -s library/reasoning/teach.pl -- ~w. A line beginning # is a comment.~n", [Lang]),
+    format("# the persons from WordNet's noun.person. typology_import(~w) reads it into the~n", [Lang]),
+    format("# template's word tables (templates/~w-*.pl). A line beginning # is a comment.~n", [Lang]),
     cb_extra(Lang),
     forall(member(E, Entries), cb_entry(E)).
 
@@ -865,13 +864,21 @@ cb_third(have, has) :- !.
 cb_third(En, En3) :- reason_third(En, En3).
 
 %% the English verb's past and participle, when -ed does not make them,
-%% and its gerund when the translator's -ing rule does not (`running')
+%% and its gerund when cb_english_ing/2's -ing rule does not (`running')
 cb_english_verb(En, _) :- cb_en_done(En), !.
 cb_english_verb(En, En3) :-
     assertz(cb_en_done(En)),
     (   cb_en_verb(En, Past, Pp, Ger)
     ->  ( cb_en_regular_past(En, Past) -> true ; cb_line('"~w" is the past of "~w".', [Past, En3]) ),
         ( Pp == Past -> true ; cb_line('"~w" is the participle of "~w".', [Pp, En3]) ),
-        ( ( Ger == none ; tr_english_ing(En, Ger) ) -> true ; cb_line('"~w" is the gerund of "~w".', [Ger, En3]) )
+        ( ( Ger == none ; cb_english_ing(En, Ger) ) -> true ; cb_line('"~w" is the gerund of "~w".', [Ger, En3]) )
     ;   true
     ).
+
+%% The -ing rule a gerund line must not repeat (translate.pl's
+%% tr_english_ing/2 through reasoning 1.245.0): `be' being, -ie -ying, a
+%% final e dropped unless an e, a y or an o precedes it, else -ing.
+cb_english_ing(be, being) :- !.
+cb_english_ing(B, G) :- atom_concat(S, ie, B), !, atom_concat(S, ying, G).
+cb_english_ing(B, G) :- atom_concat(S, e, B), \+ sub_atom(S, _, 1, 0, e), \+ sub_atom(S, _, 1, 0, y), \+ sub_atom(S, _, 1, 0, o), !, atom_concat(S, ing, G).
+cb_english_ing(B, G) :- atom_concat(B, ing, G).

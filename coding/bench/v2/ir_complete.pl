@@ -25,13 +25,14 @@
 %% restatement, its translator form where that differs, and the IR of each
 %% of that form's sentences, in the shape of the endpoint's note.
 %%
-%% The translator reads with the lessons the endpoint's store holds
+%% The translator is library(reasoning/typology)'s English template (since
+%% reasoning 2.0.0; the TASK.translator.txt forms were written for
+%% translate.pl, which is gone), with the rows the endpoint's store holds
 %% (coding/endpoint/store): run it over a COPY of that store, as above.
 
 :- use_module('coding/endpoint/httpd_core.pl').
-:- use_module('coding/endpoint/english_lesson.pl').
 :- use_module('coding/endpoint/ir_repair.pl').
-:- initialization(ep_english_lesson).
+:- initialization(ep_english_template).
 
 main :-
     current_prolog_flag(argv, [_|Args]),
@@ -77,8 +78,8 @@ ic_entry(C, R, [Head|Lines]) :-
     ->  format(atom(Head), '- "~w":', [C])
     ;   format(atom(Head), '- "~w", said for the translator as "~w":', [C, R])
     ),
-    findall(L, ( member(reading(_, _, IRs), Readings), member(ir(T, _), IRs),
-                 format(atom(L), '  - `~w`', [T]) ),
+    findall(L, ( member(reading(_, _, IRs), Readings), member(IR, IRs),
+                 ep_ir_term(IR, T), format(atom(L), '  - `~w`', [T]) ),
             Lines).
 
 ic_lines(File, Lines) :-

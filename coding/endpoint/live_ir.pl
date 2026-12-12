@@ -12,9 +12,9 @@
 %% reads a request, with the model's help, and prints how each sentence was
 %% read, whether the model judged the reading right, the calls and the
 %% tokens. THIS COSTS MONEY: every reading the model has not judged, and
-%% every sentence the translator cannot read, is sent to the model, at most
+%% every sentence the template cannot read, is sent to the model, at most
 %% CODING_ENDPOINT_IR_ROUNDS calls a task. Run it again on the same store and
-%% it makes no call, because the lessons, the rewrites and the verdicts were
+%% it makes no call, because the rows, the rewrites and the verdicts were
 %% kept: that second run is the check that they were.
 %%
 %% coding/endpoint/store is the store the endpoint itself runs on
@@ -23,9 +23,8 @@
 %% of coding/endpoint/test.pl, which asks no model.
 
 :- use_module('coding/endpoint/httpd_core.pl').
-:- use_module('coding/endpoint/english_lesson.pl').
 :- use_module('coding/bench/tasks.pl').
-:- initialization(ep_english_lesson).
+:- initialization(ep_english_template).
 
 main :-
     (   ep_ir_key(_)
@@ -49,9 +48,9 @@ live_task(Name, t(C0, P0, K0), t(C, P, K)) :-
     ->  format("~n== ~w~n", [Name]),
         ep_ir_readings(Spec, Readings),
         forall(member(R, Readings), live_reading(R)),
-        ep_ir_stats(ir(_, _, _, _, _, Lessons, Calls, Prompt, Completion, Right, Wrong)),
-        format("   ~w calls, ~w lessons, ~w judged right, ~w judged wrong, ~w + ~w tokens~n",
-               [Calls, Lessons, Right, Wrong, Prompt, Completion]),
+        ep_ir_stats(ir(_, _, _, _, _, Rows, Calls, Prompt, Completion, Right, Wrong)),
+        format("   ~w calls, ~w rows, ~w judged right, ~w judged wrong, ~w + ~w tokens~n",
+               [Calls, Rows, Right, Wrong, Prompt, Completion]),
         ep_ir_refused(Refused),
         forall(member(L, Refused),
                format("   taken back, as it changed a confirmed reading: ~w~n", [L])),

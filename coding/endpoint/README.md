@@ -244,8 +244,12 @@ own notes did no better than the requirement alone
 (`complete-ir-20261121.md`).
 `coding/bench/v2/ir_prep.pl` still writes them for a benchmark arm
 (`ep_reasoning_notes/7`, `ep_ir_note/2`), `reasoning.pl` still prints the
-checks, and `live_ir.pl` still grows the store's lessons; `ir_repair.pl`'s
-header says how the repair works. `CODING_ENDPOINT_REASONING=off` sends no
+checks, and `live_ir.pl` still grows the store's rows and rewrites;
+`ir_repair.pl`'s header says how the repair works. Since reasoning 2.0.0
+the translator is `library(reasoning/typology)`'s English template: a
+sentence is read into the typology's IR, and a word the model classifies
+is a template row (`ep_ir_row/2`), never a lesson line (`translate.pl` and
+`english_lesson.pl`, its English lesson, are gone). `CODING_ENDPOINT_REASONING=off` sends no
 note for any model.
 
 ### The store
@@ -260,8 +264,15 @@ of them wrong readings) and 15 sentences unread -- most of them a table of
 commands the splitter takes for one sentence, or a sentence with a list in
 it, which the translator reads wrongly in every rewrite. Eight runs went to
 it, rebuilt from 1.13.1's store; the first three found the faults 1.13.2
-fixes, and the last two made no call. What a session needs to know before
-committing it:
+fixes, and the last two made no call. In 2.0.0 the store lost what only
+`translate.pl` read: the 58 facts its lessons made (`noun/1`, `mean/2` and
+five more), the 29 lessons of `ep_ir_lesson/1`, the 82 verdicts on its
+readings and the 5 counts of tries under `1.x`. It keeps the 30 rewrites
+(a rewrite the English template does not read is passed by) and the 40
+sentences unread (keyed by the minor version `1.x`, so they are asked
+again under `2.0`). It was written again whole, by `cocolog dump` and
+`cocolog restore` into an empty store, 0.7 MB where it was 1.7 MB. What a
+session needs to know before committing it:
 
 - **It holds every task the endpoint restated**, the whole first user turn
   word for word, as the key of its restatement (since 1.18.0), and the first
@@ -455,7 +466,7 @@ COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
 ```
 
 The trace line of a request carries the repair's counts: `ir_sentences`,
-`ir_read`, `ir_lesson`, `ir_rewrite`, `ir_unread`, `ir_lessons`, `ir_calls`,
+`ir_read`, `ir_words`, `ir_rewrite`, `ir_unread`, `ir_rows`, `ir_calls`,
 `ir_prompt_tokens`, `ir_completion_tokens`, and the verdicts the request
 gave, `ir_checked` (right) and `ir_wrong`.
 
@@ -467,10 +478,9 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `httpd_core.pl` | pages, JSON, backend call, the controlled English note, SSE synthesis, token/CORS, trace |
 | `run-httpd.sh` | starts `httpd.pl` with the repository's library path |
 | `reasoning_core.pl` | obligations, contract and reasoner reading |
-| `english_lesson.pl` | the English lesson the translator reads a request by |
 | `ir_repair.pl` | the model's check of each reading, its help with a sentence read wrongly or not read, and what it taught, kept |
 | `live_ir.pl` | the check and the repair against a real model, on three benchmark requirements |
-| `store/` | the embedded store the endpoint runs on: the restatements, and the lessons, rewrites and verdicts, committed |
+| `store/` | the embedded store the endpoint runs on: the restatements, and the rows, rewrites and verdicts, committed |
 | `reasoning.pl` | the command-line form of the pre-pass |
 | `config/opencode.json` | the provider, the two models and their variants |
 | `config/codex.toml` | Codex's top-level defaults and provider block, with a placeholder token |

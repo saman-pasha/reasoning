@@ -318,12 +318,13 @@ ep_about_questions(Concepts, Topics, Questions) :-
 
 %% ---- the request in the translator's IR ---------------------------------
 %%
-%% The translator reads the request, sentence by sentence, into the
-%% intermediate representation every target language is written from
-%% (ir_repair.pl). The model checks each reading, said back in English; a
-%% sentence read wrongly or not read goes back to it, and it classifies the
-%% unknown words -- taught as lessons -- and rewrites the sentence in a
-%% shape the translator reads. The note goes after the concepts, so the
+%% The translator -- library(reasoning/typology)'s English template --
+%% reads the request, sentence by sentence, into the intermediate
+%% representation every language is written from (ir_repair.pl). The model
+%% checks each reading, said back in English; a sentence read wrongly or
+%% not read goes back to it, and it classifies the unknown nouns and
+%% adjectives -- added as template rows -- and rewrites the sentence in a
+%% shape the template reads. The note goes after the concepts, so the
 %% model is sent the reading as well as the checks: what was read as it
 %% stands, and what was read from a rewrite, with the rewrite. A reading
 %% the model judged wrong is not sent. A request no sentence of which was
@@ -354,9 +355,15 @@ ep_ir_lines(reading(S, rewrite(Rs), IRs), [Head|Lines]) :- !,
     ep_ir_display(S, D),
     atomic_list_concat(Rs, ' ', Rewrite),
     format(atom(Head), '- "~w", rewritten for the translator as "~w":', [D, Rewrite]),
-    findall(L, ( member(ir(T, _), IRs), format(atom(L), '  - `~w`', [T]) ), Lines).
+    findall(L, ( member(IR, IRs), ep_ir_term(IR, T), format(atom(L), '  - `~w`', [T]) ), Lines).
 ep_ir_lines(reading(_, _, IRs), Lines) :-
-    findall(L, ( member(ir(T, _), IRs), format(atom(L), '- `~w`', [T]) ), Lines).
+    findall(L, ( member(IR, IRs), ep_ir_term(IR, T), format(atom(L), '- `~w`', [T]) ), Lines).
+
+%% An IR written as a term, its variables lettered.
+ep_ir_term(IR0, T) :-
+    copy_term(IR0, IR),
+    numbervars(IR, 0, _),
+    format(atom(T), '~q', [IR]).
 
 %% The checks every code task gets when its wording gives fewer than the
 %% minimum. They are deliberately generic: the task's own obligations, when
@@ -1212,10 +1219,10 @@ ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
     ep_header(Request, 'x-opencode-project', '-', Project),
     (   Stream == true -> StreamJson = @(true) ; StreamJson = @(false) ),
     ep_usage_json(Usage, UsagePairs0),
-    ep_ir_stats(ir(IS, IRd, ILs, IRw, IUn, ILn, ICl, IPt, ICt, ICk, IWr)),
+    ep_ir_stats(ir(IS, IRd, IWd, IRw, IUn, IRo, ICl, IPt, ICt, ICk, IWr)),
     append(UsagePairs0,
-           [ir_sentences-IS, ir_read-IRd, ir_lesson-ILs, ir_rewrite-IRw,
-            ir_unread-IUn, ir_lessons-ILn, ir_calls-ICl,
+           [ir_sentences-IS, ir_read-IRd, ir_words-IWd, ir_rewrite-IRw,
+            ir_unread-IUn, ir_rows-IRo, ir_calls-ICl,
             ir_prompt_tokens-IPt, ir_completion_tokens-ICt,
             ir_checked-ICk, ir_wrong-IWr],
            UsagePairs),

@@ -1,8 +1,8 @@
 # library/reasoning/corpus/vocabulary/italian.txt -- the vocabulary of the lesson, as lesson lines
 # WRITTEN BY library/reasoning/corpus/build.pl and never by hand: 16622 dictionary entries from
 # apertium/apertium-eng-ita and apertium/apertium-ita (GPL-2), the English pasts from clips/pattern (BSD),
-# the persons from WordNet's noun.person. Learn it after corpus/italian.txt, which holds the
-# grammar: cocolog -s library/reasoning/teach.pl -- italian. A line beginning # is a comment.
+# the persons from WordNet's noun.person. typology_import(italian) reads it into the
+# template's word tables (templates/italian-*.pl). A line beginning # is a comment.
 The conjunction "perché" means "because".
 The preposition "da" means "by".
 The word "per" begins the purpose.

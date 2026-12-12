@@ -13,8 +13,10 @@
 %%
 %%     reason_live_read(+Kind, +Text)
 %%         The rounds for a text, before a reader of kind Kind reads it:
-%%         text (reason.pl's readers), prose (the tagger's) or ir(From)
-%%         (the translator's, From a language or `any').
+%%         text (reason.pl's readers) or prose (the tagger's). (Through
+%%         1.245.0 also ir(From), translate.pl's reader, which is gone: a
+%%         sentence of a language goes to the typology's live mode,
+%%         reason_live_typology/2, below.)
 %%     reason_live_kinds(+Terms, +Items)
 %%         The check of reason_concepts/2's concepts or reason_topics/2's
 %%         topics, Terms the text's terms.
@@ -64,8 +66,8 @@
 %%         the IRs and Cocologs saved (typology_irs, typology_codes).
 %%     reason_live_forget
 %%         Every saved fact taken back: the verdicts, the rewrites, the
-%%         kinds, the verb forms, the topics, and the lexicon facts and
-%%         lesson lines live mode taught.
+%%         kinds, the verb forms, the topics, the template rows and the
+%%         lexicon facts live mode taught.
 %%
 %% ---- ONE ROUND ----------------------------------------------------------
 %%
@@ -84,13 +86,9 @@
 %%
 %% A WORD FOR reason.pl's READERS is a lexicon fact (reason_noun/1,
 %% reason_adj/1, reason_verb/2, reason_proper/2), and only a word of the
-%% sentence. A WORD FOR THE TRANSLATOR is a lesson line in the English
-%% lesson's form, `The noun "x_cake" means "cake".', taught PLAIN, as
-%% coding/endpoint/english_lesson.pl teaches English, and only a word
-%% reason_untranslated/3 names unknown in an English source (`any' or
-%% `english'): it reaches a reader whose English comes from a plain lesson,
-%% not one under a named lesson (reason_learn/3). A rewrite serves a source
-%% in any language.
+%% sentence. A word for the translator is a template row, which the
+%% typology's live mode gives (A TYPOLOGY SENTENCE, below): a language is
+%% facts, and no lesson in controlled English gives a word of one.
 %%
 %% The reply asked for:
 %%
@@ -246,14 +244,10 @@ lv_join(Rs, R) :-
     ).
 
 lv_readings(text, Ss, Rs) :- !, rv_text_readings(Ss, Rs).
-lv_readings(prose, Ss, Rs) :- !, maplist(lv_prose_reading, Ss, Rs).
-lv_readings(ir(From), Ss, Rs) :- maplist(lv_ir_reading(From), Ss, Rs).
+lv_readings(prose, Ss, Rs) :- maplist(lv_prose_reading, Ss, Rs).
 
 lv_prose_reading(S, R) :-
     (   catch(reason_prose(S, T), _, fail), T \== [] -> R = read(T) ; R = refused ).
-
-lv_ir_reading(From, S, R) :-
-    (   catch(reason_ir(S, From, IRs), _, fail) -> R = read(IRs) ; R = refused ).
 
 %% a reading the model has not judged: none of its verdicts, or a wrong one
 %% given under an older minor version
@@ -272,17 +266,8 @@ lv_judged(Kind, S, RT) :-
 
 lv_minor(M) :- reason_version(_, M, _).
 
-%% A READING IS SHOWN AS ITS LOGICAL FORM, and the translator's said back
-%% in English as well: a wrong parse that keeps the word order says itself
-%% back as the very sentence (the IR repair's finding).
+%% A READING IS SHOWN AS ITS LOGICAL FORM.
 lv_reading_text(_, refused, 'none: the parser could not read it') :- !.
-lv_reading_text(ir(_), read(IRs), Text) :- !,
-    (   catch(reason_ir_text(IRs, english, Back), _, fail)
-    ->  true
-    ;   Back = '?'
-    ),
-    lv_term_text(IRs, Form),
-    format(atom(Text), 'said back: ~w | logical form: ~w', [Back, Form]).
 lv_reading_text(_, read(Terms), Text) :- lv_term_text(Terms, Text).
 
 lv_term_text(T0, Text) :-
@@ -320,10 +305,7 @@ lv_describe(text,
     'noun, adjective, verb, proper') :- !.
 lv_describe(prose,
     'It normalises plain English prose into Prolog terms: a fact such as own(alice, A) with car(A), a rule (Head :- Body), neg(Fact) for a denial.',
-    'noun, adjective, verb, proper') :- !.
-lv_describe(ir(_),
-    'It reads sentences into an intermediate representation, shown said back in English and as its term, from which other languages are written.',
-    'noun, verb, adjective, adverb, preposition, conjunction').
+    'noun, adjective, verb, proper').
 
 lv_text_atom(Text, A) :- ( atom(Text) -> A = Text ; atom_codes(A, Text) ).
 
@@ -547,34 +529,17 @@ lv_teach(Kind, Ss, S, W0, C0, B0) :-
     ;   true
     ).
 
-%% the lexicon fact of a word for reason.pl's readers, or a lesson line in
-%% the English lesson's form for the translator's
+%% the lexicon fact of a word for reason.pl's readers
 lv_lesson(Kind, S, W, C, B, Fact, [Fact]) :-
     memberchk(Kind, [text, prose]), !,
     lv_in_sentence(S, W),
     lv_word_fact(C, W, B, Fact),
     \+ catch(Fact, _, fail).
-lv_lesson(ir(From), S, W, C, B, Line, Facts) :-
-    memberchk(From, [any, english]),
-    memberchk(C, [noun, verb, adjective, adverb, preposition, conjunction]),
-    catch(reason_untranslated(S, From, Unknown0), _, fail),
-    findall(U, ( member(U0, Unknown0), atom(U0), downcase_atom(U0, U) ), Unknown),
-    memberchk(W, Unknown),
-    lv_letters(B),
-    (   C == verb, catch(reason_third(B, T), _, fail) -> English = T ; English = B ),
-    atom_concat(x_, English, X),
-    \+ catch(mean(X, English), _, fail),
-    format(atom(Line), 'The ~w "~w" means "~w".', [C, X, English]),
-    catch(reason_text(Line, Terms), _, fail),
-    exclude(lv_holds, Terms, Facts),
-    Facts \== [].
 
 lv_word_fact(noun, W, _, reason_noun(W)).
 lv_word_fact(adjective, W, _, reason_adj(W)).
 lv_word_fact(verb, W, B, reason_verb(W, B)) :- lv_letters(B).
 lv_word_fact(proper, W, B, reason_proper(W, B)) :- lv_name(B).
-
-lv_holds(T) :- catch(clause(T, true), _, fail), !.
 
 lv_in_sentence(S, W) :-
     catch(reason_tokens(S, Tokens), _, fail),
@@ -589,8 +554,8 @@ lv_name(W) :-
     atom(W), atom_codes(W, Cs), Cs \== [],
     forall(member(C, Cs), ( C >= 0'a, C =< 0'z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ )).
 
-%% the translator caches what its lessons say; a lesson changed tells it
-lv_moved(ir(_)) :- !, catch(tr_lessons_moved, _, true).
+%% a reader that caches what its words say is told a word changed (none
+%% does since translate.pl went, at 2.0.0)
 lv_moved(_).
 
 %% S-ReadingText of each sentence whose reading the model confirmed, and
@@ -957,11 +922,7 @@ lv_ty_logic_any(IR, U) :-
         U = utterance(assertion, Items)
     ).
 
-lv_ty_unknown(L, S, Us) :-
-    findall(W, ( catch(( ty_surface(S, _, _, _, Ws0), ty_uncomma(L, Ws0, Ws) ), _, fail),
-                 member(W, Ws), atom(W), W \== ',',
-                 \+ ty_known_token(L, W), \+ lv_ty_name_word(L, W) ), Us0),
-    list_to_set(Us0, Us).
+lv_ty_unknown(L, S, Us) :- typology_unknown(L, S, Us).
 
 %% The words a row may name (since 1.191.0): the ones no table has first,
 %% then every other word of the sentence, as written and in small letters.
@@ -971,13 +932,6 @@ lv_ty_row_words(L, S, Us0, Us) :-
                  ( W = W0 ; downcase_atom(W0, W), W \== W0 ) ), Ws1),
     append(Us0, Ws1, Us2),
     list_to_set(Us2, Us).
-
-%% A word with a capital is a name, where no name row has it, but in a
-%% template whose nouns keep their capital (German): there it may be a
-%% noun no table has.
-lv_ty_name_word(L, W) :-
-    ty_name_token(L, W),
-    (   ty_capital_nouns(L) -> once(ty_name(L, _, W, _, _)) ; true ).
 
 %% ---- the examples: the read sentences nearest a sentence ----
 
@@ -2462,10 +2416,4 @@ lv_rows_forget :-
     retractall(reason_live_row(_, _)),
     forall(member(L, Ls), catch(lv_ty_remake(L), _, true)).
 
-lv_unteach(ir(From), Line) :- !,
-    (   atom(Line), catch(reason_text(Line, Terms), _, fail)
-    ->  forall(member(T, Terms), ignore(retract(T)))
-    ;   true
-    ),
-    lv_moved(ir(From)).
 lv_unteach(_, Fact) :- ignore(retract(Fact)).

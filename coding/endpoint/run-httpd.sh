@@ -16,7 +16,7 @@
 #
 # The knowledge base is an embedded store, CODING_ENDPOINT_STORE
 # (coding/endpoint/store unless set): each task's restatement, and the
-# lessons, rewrites and verdicts the model gives the translator
+# template rows, rewrites and verdicts the model gives the translator
 # (ir_repair.pl, live_ir.pl), are kept there, and the next process reads
 # them. coding/endpoint/store is COMMITTED, so what one machine learned is
 # the next one's start: it holds every task this endpoint restated, word

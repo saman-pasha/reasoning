@@ -11,7 +11,7 @@
 %%     file=FILE       a text in a file, after the TEXTs
 %%     kb=FILE         the knowledge base read from FILE first (when it is
 %%                     there) and kept in it after
-%%     wordnet=DIR     WordNet's dict directory (/usr/share/wordnet)
+%%     wordnet=DIR     WordNet's dict directory (wordnet/ in this repository)
 %%     model=on        the model tool too: one call an action it takes,
 %%                     through library(reasoning/live) (its key, its model and
 %%                     its cache); OFF unless named, so nothing is spent

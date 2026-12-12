@@ -5,7 +5,6 @@
 
 :- use_module('test/prelude.pl').
 :- use_module(library(reasoning/typology)).
-:- use_module(library(reasoning/translate)).
 
 %% Each section runs ONCE: a red check makes checks_done/0 fail, and a
 %% main written as one conjunction then backtracked into the sections'
@@ -17,7 +16,7 @@ main :-
     forall(member(S, [choices, complete, written, round_trips, refused, marks, sounds,
                       copulas, adjuncts, meanings, questions, repairs, relatives, gaps, possessors, complements, negation_places,
                       question_words, answers, pronouns, echoes, french, references, live_topics,
-                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, bridge, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey, own_and_numbers, joined_and_rather, have_and_if, degree_and_joined_infinitives, recip_and_progressive_questions, operators_and_old_words, number_operators, number_one, last_lines, mining_forms, commands_five, commands_1220,
+                      french_questions, tenses, polite, german, reference_sentences, copula_tenses, other_tenses, negative_article, predicate_and, months, german_possessives, german_v2, german_dessen, german_object_first, through_ir, english_coverage, english_topics, english_nouns, english_verbs, english_modifiers, coordination, coordination_same, coordination_inside, names, quantifiers, mass, subordinate, phrases, commands, noun_adpositions, prepositions, unsaid_subjects, noun_modifiers, adjective_phrases, graded_adjectives, adjectives_after_noun, capital_adjectives, of_bare_nouns, phrasal_verbs, infinitives, infinitive_places, infinitive_languages, passive, passive_places, object_complement, passive_languages, progressive, adjunct_first, grammar_words, modals, short_forms, existential, modified_mass, more_phrases, as_words, ones, article_names, two_objects, predeterminers, possessed_heads, comparatives, linking_verbs, every_words, long_words, such_words, reflexives, numbers_and_groups, hyphen_words, dash_words, particles, grading_words, unsaid_copula, small_words, but_words, more_grammar_words, gerund_places, commands_and_times, do_and_bare, copula_tails, clause_objects, parts_and_equals, adverbs_and_articles, chance_nouns, split_particles, joined_possessors, grades_and_denials, much_and_backs, plurals_and_phrases, rather_and_subordinators, participles_and_relatives, phrases_and_tails, joined_and_said, said_twice_and_denied, fought_and_asked, asked_and_measured, known_and_inside, now_and_alone, front_and_forms, that_and_same, how_and_enough, here_and_made, never_and_names, down_and_commands, than_and_denials, no_and_capitals, though_and_names, particles_and_ones, of_kinds, leads_and_times, the_and_among, nothing_and_there, what_to_do_and_waits, given_and_travelled, mine_and_has, test_score, where_and_till, than_clauses, near_and_participles, unsaid_before_sub, have_got, tough_infinitives, strand_reset, even_and_linking, idioms_and_measures, counts_and_subjects, time_objects, pronouns_and_participles, particles_and_plurals, grading_runs, late_adpositions_and_phrase_nouns, other_than_and_cold_turkey, own_and_numbers, joined_and_rather, have_and_if, degree_and_joined_infinitives, recip_and_progressive_questions, operators_and_old_words, number_operators, number_one, last_lines, mining_forms, commands_five, commands_1220,
                       word_tables, class_topics, reproduced, free_order,
                       incomplete,
                       blank_template]),
@@ -5025,16 +5024,15 @@ english_topics :-
     ( K >= 1780 -> R1 = yes ; R1 = only(K) ),
     check('of its first 2 000, at least the 1 780 read at 1.179.0 within 2 000 000 inferences each are read', R1, yes).
 
-%% 1.53.0: Phase 6, the bridge to translate.pl. typology_reason_ir/2 maps
-%% the typology IR to translate.pl's ir(S, Stop) and back, for the shapes
-%% both have. Over a shared set of English sentences: translate.pl's
-%% reading, brought back over the bridge, is the typology's own reading;
-%% translate.pl writes the typology's reading, brought over, back as the
-%% same English; and the two translators write the same Spanish (a lesson
-%% gives translate.pl the words the Spanish template has).
-bridge :-
-    section('Phase 6: the bridge to translate.pl, and a shared set of sentences'),
-    reason_learn('Spanish is a language. The noun "perro" means "dog". The noun "niño" means "boy". The noun "casa" means "house". The noun "gato" means "cat". The verb "ve" means "sees". The verb "duerme" means "sleeps". The adjective "pequeño" means "small". The adjective "grande" means "big". The adjective "negro" means "black". The verb "es" means "is". The masculine article "el" means "the". The feminine article "la" means "the". The masculine article "un" means "a". The feminine article "una" means "a". Every noun that ends in "a" is feminine. Every noun that does not end in "a" is masculine. Every adjective follows the noun. Every noun that ends in a vowel takes "s" in the plural. Every adjective that ends in a vowel takes "s" in the plural. "los" is the plural of "el". "las" is the plural of "la". "son" is the plural of "es". "ven" is the plural of "ve". "duermen" is the plural of "duerme". "vio" is the past of "ve". "durmió" is the past of "duerme". "era" is the past of "es". The word "no" means "not". The preposition "en" means "in". The adverb "hoy" means "today". The word "quién" means "who". The word "qué" means "what". The mark "¿" begins the question. The word "a" precedes the person. "niño" is a person. "al" is the contraction of "a el". "verá" is the future of "ve". "dormirá" is the future of "duerme". "visto" is the participle of "ve". The auxiliary "ha" means "has". "han" is the plural of "ha". "seen" is the participle of "sees". "vieron" is the past of "ven". "dormido" is the participle of "duerme". "slept" is the participle of "sleeps". "vería" is the conditional of "ve". "dormiría" is the conditional of "duerme". The conjunction "que" means "that". "que" is a relative. "había" is the past of "ha". "sido" is the participle of "es".', spanish, _),
+%% 2.0.0: every translation goes through the IR. typology_translate/4 is
+%% typology_read/3 and then typology_write/3, and nothing else: no word of
+%% one language is put for a word of another. Over a set of English
+%% sentences (through 1.245.0 the set the bridge to translate.pl shared):
+%% the reading writes back as the same English, the translation into
+%% Spanish is the reading written in Spanish, and the Spanish reads back
+%% into the same IR, so that it translates back into the same English.
+through_ir :-
+    section('every translation goes through the IR'),
     Shared = [ 'The dog sees the boy.', 'The dog does not see the boy.', 'The dog sleeps.',
                'The dog will see the boy.', 'The dog would see the boy.', 'The dog had seen the boy.',
                'The small dog sleeps.', 'The dog is small.', 'The dog was not big.', 'The dog is not a cat.',
@@ -5044,44 +5042,25 @@ bridge :-
                'The dog that sleeps sees the boy.', 'The dog that is small sleeps.' ],
     forall(member(S, Shared),
            ( ( typology_read(english, S, IR) -> true ; IR = none ),
-             ( reason_ir(S, english, [R2]), typology_reason_ir(IR2, R2) -> true ; IR2 = none ),
-             atomic_list_concat(['the two readers agree: ', S], Label1),
-             check(Label1, IR2, IR),
-             ( typology_reason_ir(IR, R), reason_ir_text([R], english, E) -> true ; E = none ),
-             atomic_list_concat(['translate.pl writes the bridged reading back: ', S], Label2),
-             check(Label2, E, S),
-             ( reason_ir_text([R], spanish, Sp1) -> true ; Sp1 = none ),
-             ( typology_write(spanish, IR, Sp2) -> true ; Sp2 = none ),
-             atomic_list_concat(['the same Spanish: ', S], Label3),
-             check(Label3, Sp1, Sp2) )),
-    %% The shared set's two differences, each the description's and not the
-    %% bridge's: translate.pl writes two adjectives the other way round, in
-    %% English too; and its lesson puts `a' before a person, where the
-    %% Spanish template puts it before every animate object.
-    typology_read(english, 'The small black dogs sleep.', IR3),
-    typology_reason_ir(IR3, R3),
-    reason_ir_text([R3], english, E3), reason_ir_text([R3], spanish, S3),
-    typology_write(spanish, IR3, T3),
-    check('two adjectives: translate.pl writes them the other way round', E3-S3-T3,
-          'The black small dogs sleep.'-'Los perros negros pequeños duermen.'-'Los perros pequeños negros duermen.'),
-    typology_read(english, 'Who sees the dog?', IR4),
-    typology_reason_ir(IR4, R4),
-    reason_ir_text([R4], spanish, S4), typology_write(spanish, IR4, T4),
-    check('a: before a person in the lesson, before an animate object in the template', S4-T4,
-          '¿Quién ve el perro?'-'¿Quién ve al perro?'),
-    %% The shape itself, and what has no shape on the other side.
-    typology_reason_ir(clause(see, past, neg, np(dog, pl, def, [small]), np(boy, sg, indef, [])), R5),
-    check('the typology IR over the bridge', R5,
-          ir(s(none, np(det(article, the, w(the, lower)), none, [w(small, lower)], w(dog, lower), plural),
-               g(sees, past, simple, yes),
-               [obj(np(det(article, a, w(a, lower)), none, [], w(boy, lower), singular))]), 46)),
-    forall(member(X, [ clause(see, present, pos, pron(1, sg, _), np(dog, sg, def, [])),
-                       clause(sleep, present, pos, of(np(boy, sg, def, []), np(dog, sg, def, [])), none),
-                       clause(see, imperfect, pos, np(dog, sg, def, []), np(boy, sg, def, [])) ]),
-           ( ( typology_reason_ir(X, _) -> R6 = bridged ; R6 = no_shape ),
-             format(atom(Label6), 'no shape on the other side: ~q', [X]),
-             check(Label6, R6, no_shape) )),
-    reason_unlearn(spanish).
+             ( IR \== none, typology_write(english, IR, E) -> true ; E = none ),
+             atomic_list_concat(['the reading writes back: ', S], Label1),
+             check(Label1, E, S),
+             ( typology_translate(english, spanish, S, Sp1) -> true ; Sp1 = none ),
+             ( IR \== none, typology_write(spanish, IR, Sp2) -> true ; Sp2 = other ),
+             atomic_list_concat(['the translation is the reading written in Spanish: ', S], Label2),
+             check(Label2, Sp1, Sp2),
+             ( Sp1 \== none, typology_read(spanish, Sp1, IR2) -> true ; IR2 = none ),
+             atomic_list_concat(['the Spanish reads back into the same IR: ', S], Label3),
+             check(Label3, IR2, IR) )),
+    typology_sentences('The dog sleeps. Who sees the boy?', Ss),
+    check('a text cut into its sentences', Ss, ['The dog sleeps.', 'Who sees the boy?']),
+    typology_read_text(english, Ss, IRs),
+    findall(T, ( member(I, IRs), typology_write(italian, I, T) ), Ts),
+    typology_translate_text(english, italian, Ss, Tx),
+    check('a text: each sentence\'s reading written, in order', Tx-Ts, ['Il cane dorme.', 'Chi vede il ragazzo?']-['Il cane dorme.', 'Chi vede il ragazzo?']),
+    typology_translate_page(spanish, english, 'El perro duerme. El zzqq vuela.\nEl niño ve al perro.', Lines),
+    check('a page: each sentence through the IR, and one that does not read with the words no table has', Lines,
+          ['El perro duerme.'-'The dog sleeps.', 'El zzqq vuela.'-refused([zzqq]), 'El niño ve al perro.'-'The boy sees the dog.']).
 
 %% ---- the reference sentences and the senses -------------------------------------------
 

@@ -250,7 +250,7 @@
 %%     reason_version(-Version)
 %%     reason_version(-Major, -Minor, -Patch)
 %%         The version of THIS LIBRARY -- everything under library/reasoning/:
-%%         the grammar, the translator, the tagger, the lexicon, the lessons
+%%         the grammar, the translator, the tagger, the lexicon, the templates
 %%         and the shipped model -- which is its own number and not cocolog's:
 %%         a change here moves this one and `cocolog --version' stays. Version
 %%         is an atom, 'X.Y.Z'; the three integers are what a program
@@ -267,9 +267,9 @@
 %% reason_learn/1,2, reason_question/2, reason_ask/2,3, reason_refused/2,
 %% reason_prose/2, reason_ask_prose/2,3, reason_concepts/2,
 %% reason_topics/2, reason_outline/2, reason_outline_prose/2 and
-%% reason_explanation/2, and library(reasoning/translate)'s reason_ir/2,3,
-%% reason_translate/2,3,4, reason_translate_page/2,3,4 and
-%% reason_untranslated/2,3. The rest -- reason_tokens/2, reason_base/2,
+%% reason_explanation/2, and library(reasoning/typology)'s typology_read/3,4
+%% and library(reasoning/logic)'s logic_read/3 (the typology's live mode,
+%% reason_live_typology/2). The rest -- reason_tokens/2, reason_base/2,
 %% reason_third/2, reason_name/2, the lexicon, reason_explain/2 and
 %% reason_why/2 (the proof of a goal, with no text to read) and the
 %% version -- have nothing to ask and are static only.
@@ -284,7 +284,7 @@
 %%                (each with its class and base form) and a REWRITE in
 %%                short plain sentences. A word becomes a lexicon fact
 %%                (reason_noun/1, reason_adj/1, reason_verb/2,
-%%                reason_proper/2; for the translator, a lesson line),
+%%                reason_proper/2),
 %%                each kept as reason_live_lesson(Kind, Lesson); a rewrite
 %%                that reads becomes reason_live_rewrite(Kind, Sentence,
 %%                Sentences).
@@ -364,7 +364,7 @@
 %% could not read. reason_text/2,3, reason_sentence/2,3 (the grammar's
 %% readings first, on backtracking), reason_learn/1,2, reason_question/2,
 %% reason_ask/2,3 and reason_refused/2 do; reason_prose/2 IS the tagger,
-%% and the translator's readers do not.
+%% and the typology's reader does not.
 %%
 %% It is ON unless reason_set_tagger(off), REASON_TAGGER=off or a call's
 %% tagger(false) says otherwise, and it needs library(torch): on a box
@@ -373,8 +373,7 @@
 %% (train.pl), else the shipped model.rows, consulted INTO the knowledge
 %% base at the first use, so a store keeps it as it keeps what live mode
 %% saves. The library reads its own input with the grammar alone
-%% (reason_grammar/1): the translator's lesson lines, teach.pl, the
-%% tagger's own controlled text and measurements, and the coding
+%% (reason_grammar/1): the tagger's own controlled text and measurements, and the coding
 %% endpoint's readings (whose store is in the tree, and would take the
 %% model's 7 MB at its first refused sentence).
 %%
@@ -490,10 +489,11 @@
 %% plural_of(los, el), mother_of(alice, bob); and a place after an object
 %% may be a definite phrase, `keeps the tractor in the barn' being
 %% keep_in(omar, tractor, barn). That is how a LANGUAGE LESSON reads --
-%% vocabulary as facts, grammar as rules over the classes and end_in/2 --
-%% and library(reasoning/translate) is the translator over it, asking the
-%% knowledge base and knowing no word of the language itself. What it
-%% does not read it REFUSES, by
+%% vocabulary as facts, grammar as rules over the classes and end_in/2
+%% (through 1.245.0 library(reasoning/translate) was a translator over
+%% such lessons; since 2.0.0 a language is a template of
+%% library(reasoning/typology), and a lesson is a text like any other).
+%% What the reader does not read it REFUSES, by
 %% failing -- reason_text/2 fails on the first sentence that does not
 %% parse rather than skipping it, because a paragraph half understood is
 %% worse than one refused; reason_refused/2 then names the sentence.
@@ -623,7 +623,7 @@
 %% made from it, and no code, test or lesson in the tree spells the number.
 %% Bump it in the commit that changes this repository, never afterwards.
 
-reason_version(1, 245, 0).
+reason_version(2, 0, 0).
 
 reason_version(Version) :-
     reason_version(Major, Minor, Patch),
@@ -769,8 +769,8 @@ rv_load_live :- use_module(library(reasoning/live)).
 
 %% rv_input(+Kind, +Text0, +Options, -Text): the text a reader reads. In
 %% live mode the model is asked about Text0 first; in both modes each
-%% sentence with a saved rewrite is read as its rewrite. Kind is text,
-%% prose or ir(From). A text with nothing to rewrite is handed back as it
+%% sentence with a saved rewrite is read as its rewrite. Kind is text or
+%% prose. A text with nothing to rewrite is handed back as it
 %% came, an atom, a string or codes.
 rv_input(_, Text0, _, Text) :- rv_quiet, !, Text = Text0.
 rv_input(Kind, Text0, Options, Text) :-
@@ -1693,7 +1693,7 @@ re_cap(W, C) :- atom_codes(W, [F|R]), ( F >= 97, F =< 122 -> F1 is F - 32 ; F1 =
 %% A WORD'S NOTE IS A GLOBAL OF ITS OWN (1.9.4), `'$rs_quoted|casa'' and the
 %% like, found by name through the store's hash: one list a kind grew with
 %% every word the process met, and a global is copied whole each time it is
-%% read -- the translator's lesson copied 135 million cells of
+%% read -- translate.pl's lesson (through 1.245.0) copied 135 million cells of
 %% `'$rs_quoted'' to ask 18 thousand times whether a word was in it, and put
 %% the grown list back into the store for every word it added. A note that
 %% is not an atom keeps the list under the bare name, as before.
@@ -1973,8 +1973,7 @@ rt_upper2(B) :- B >= 128, B =< 158, B =\= 151.
 %% THE TEXT UNIT. By default a code list holds the UTF-8 BYTES of a text:
 %% `é' is 195 169, `¿' is 194 191, an en dash 226 128 147. A program that
 %% sets the flag text_units to characters holds CODE POINTS: 233, 191,
-%% 8211. Each clause above and in library(reasoning/translate) that names
-%% bytes has a twin that names code points. A twin on a code past 255
+%% 8211. Each clause above that names bytes has a twin that names code points. A twin on a code past 255
 %% needs no test (no byte is so big). A twin on a code of 128..255 asks
 %% rt_chars/0, and only after its numbers matched, because there the
 %% two readings meet: 195 is the lead byte of `é' and the code point of

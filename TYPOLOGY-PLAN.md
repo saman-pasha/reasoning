@@ -625,9 +625,9 @@ Not yet:
 6. A sense of its own is a hand row: the import gives one only where a
    template names it, as the vocabularies cannot tell a second sense
    (`marcha`, the walk) from a synonym (`jornada`, a day like `día`). A
-   sense inventory waits for the bridge to translate.pl (Phase 6); the
-   bridge (1.53.0) brings none, as `translate.pl`'s IR has the English word
-   and no sense either.
+   sense inventory waited for the bridge to translate.pl (Phase 6); the
+   bridge (1.53.0) brought none, as `translate.pl`'s IR had the English word
+   and no sense either, and both are gone since 2.0.0.
 
 ## Phase 5: more features (in part done, reasoning 1.34.0, 1.40.0 and 1.41.0)
 
@@ -714,7 +714,16 @@ saw the dog.` is the past. 107 569 Spanish rows and 79 185 Italian.
 
 Not yet: the subjunctive; the future perfect and the conditional perfect.
 
-## Phase 6: the bridge to translate.pl (in part done, reasoning 1.53.0)
+## Phase 6: the bridge to translate.pl (1.53.0; gone with translate.pl in 2.0.0)
+
+**Gone** (2.0.0, the owner, 2026-12-12: "only keep typology way which is a
+template base translation way ... be sure all kept ways are using IR path,
+no direct lang to lang"). `translate.pl`, the bridge `typology_reason_ir/2`
+and the section `bridge` are removed. The 22 English sentences of the
+shared set stay in test/typology.pl's section `through_ir`, which holds
+every translation to the IR: the reading writes back as the same English,
+the translation is the reading written, and the translation reads back
+into the same IR. What this phase was:
 
 A mapping between the typology IR and `translate.pl`'s `ir(s(...))` for the
 shapes both have. A shared set of sentences then holds the two translators
@@ -742,8 +751,8 @@ pequeños duermen.` where the template writes `pequeños negros`); and its
 lesson puts `a` before a person where the Spanish template puts it before
 any animate object (`¿Quién ve el perro?`, `¿Quién ve al perro?`).
 
-Not yet: a pronoun, a possessor, the imperfect and the polite `you` on the
-bridge; a question word in an adjunct; the other languages' sentence sets.
+(Left undone when the bridge went: a pronoun, a possessor, the imperfect
+and the polite `you` on the bridge; a question word in an adjunct.)
 
 ## Phase 7: languages far from these
 

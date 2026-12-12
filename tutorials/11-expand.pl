@@ -92,7 +92,7 @@ conditions :-
     must('fired: on the agenda', A, [item(3, perform, 'Take an umbrella.')]).
 
 %% 4. WORDNET. The senses of a noun, and a kind found up its hypernyms
-%% (where WordNet's files are there: /usr/share/wordnet, or
+%% (where WordNet's files are there: wordnet/ in this repository, or
 %% expand_set(wordnet, Dir)).
 wordnet :-
     expand_reset,

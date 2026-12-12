@@ -135,7 +135,7 @@ main :-
                german_v2,
                german_dessen,
                german_object_first,
-               bridge,
+               through_ir,
                blank_template,
                english_noun_classes,
                english_verb_classes,
@@ -791,26 +791,22 @@ german_object_first :-
     typology_translate(german, english, 'Die Katze sieht das Mädchen.', E3),
     must('die may begin a subject', E3, 'The cat sees the girl.').
 
-%% 40. THE BRIDGE TO TRANSLATE.PL (Phase 6). typology_reason_ir/2 maps the
-%% typology IR to the term translate.pl reads and writes, ir(S, Stop), and
-%% back, for the shapes the two have alike, in the English template's
-%% words; test/typology.pl holds the two translators to the same Spanish
-%% over a shared set of sentences. A shape the other has not fails.
-bridge :-
-    typology_read(english, 'The dog does not see the boy.', IR),
-    typology_reason_ir(IR, R),
-    must('over the bridge', R,
-         ir(s(none, np(det(article, the, w(the, lower)), none, [], w(dog, lower), singular),
-              g(sees, present, simple, yes),
-              [obj(np(det(article, the, w(the, lower)), none, [], w(boy, lower), singular))]), 46)),
-    typology_reason_ir(IR2, ir(s(none, np(det(article, the, w(the, lower)), none, [], w(dogs, lower), plural),
-                                 g(sleeps, past, simple, no), [adv(w(today, lower))]), 46)),
-    must('and back, a noun read in its plural', IR2,
-         clause(sleep, past, pos, np(dog, pl, def, []), none, [adv(today)])),
-    typology_write(spanish, IR2, S),
-    must('written by the template', S, 'Los perros durmieron hoy.'),
-    ( typology_reason_ir(clause(see, present, pos, pron(1, sg, _), np(dog, sg, def, [])), _) -> R3 = bridged ; R3 = no_shape ),
-    must('a pronoun has no shape on the other side yet', R3, no_shape).
+%% 40. EVERY TRANSLATION GOES THROUGH THE IR (2.0.0). typology_translate/4
+%% reads the text into the IR with the first language's template and
+%% writes that IR with the second's: no word of one language is ever put
+%% for a word of the other. The IR's words are meanings, so the same IR
+%% is written into every language, and read back from each.
+through_ir :-
+    typology_read(spanish, 'El perro no ve al niño.', IR),
+    must('the Spanish read into the IR', IR,
+         clause(see, present, neg, np(dog, sg, def, []), np(boy, sg, def, []))),
+    typology_write(italian, IR, I),
+    typology_translate(spanish, italian, 'El perro no ve al niño.', I2),
+    must('the translation is the IR written in Italian', I2, I),
+    typology_read(italian, I, IR2),
+    must('and the Italian reads back into the same IR', IR2, IR),
+    typology_write(english, IR, E),
+    must('the same IR written in English', E, 'The dog does not see the boy.').
 
 %% 41. THE BLANK TEMPLATE. templates/template.pl is every slot of the
 %% template with every choice (typology_template/1 writes it for a name,

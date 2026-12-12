@@ -47,9 +47,8 @@
 
 :- use_module(library(json)).
 :- use_module('coding/endpoint/httpd_core.pl').
-:- use_module('coding/endpoint/english_lesson.pl').
 :- use_module('coding/bench/v2/langs.pl').
-:- initialization(ep_english_lesson).
+:- initialization(ep_english_template).
 
 main :-
     current_prolog_flag(argv, [_|Args]),
@@ -114,7 +113,7 @@ ir_prep_one(Dir, Log, Stamp, Model, Setting, all, Task, Lang,
     ep_ir_note(Spec, Note),
     get_time(B),
     Seconds is B - A,
-    ep_ir_stats(ir(Sentences, Read, Lesson, Rewrite, Unread, Lessons,
+    ep_ir_stats(ir(Sentences, Read, Words, Rewrite, Unread, Rows,
                    Calls, Prompt, Completion, Right, Wrong)),
     format(atom(File), '~w/~w-~w.ir', [Dir, Task, Lang]),
     atom_codes(Note, NoteCodes),
@@ -122,8 +121,8 @@ ir_prep_one(Dir, Log, Stamp, Model, Setting, all, Task, Lang,
     atom_length(Note, NoteChars),
     ir_prep_reasoning(Dir, Task, Lang, Spec, Setting, NChecks, ReasoningChars),
     Row = json([run-Stamp, task-Task, language-Lang, model-Model,
-                sentences-Sentences, read-Read, lesson-Lesson,
-                rewrite-Rewrite, unread-Unread, lessons-Lessons,
+                sentences-Sentences, read-Read, words-Words,
+                rewrite-Rewrite, unread-Unread, rows-Rows,
                 calls-Calls, prompt-Prompt, completion-Completion,
                 judged_right-Right, judged_wrong-Wrong,
                 seconds-Seconds, note_chars-NoteChars,

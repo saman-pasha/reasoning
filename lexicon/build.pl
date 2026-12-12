@@ -71,7 +71,7 @@
 main :-
     current_prolog_flag(argv, [_|Args0]),
     select('--capitals', Args0, Args), !,
-    lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], _),
+    lx_options(Args, wordnet, WN, 'lexicon', Out, [], _),
     lx_capitals(WN, Caps),
     lx_write(Out, capital, Caps),
     length(Caps, N), lx_take(6, Caps, First),
@@ -81,7 +81,7 @@ main :-
 main :-
     current_prolog_flag(argv, [_|Args0]),
     select('--phrasal', Args0, Args), !,
-    lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], _),
+    lx_options(Args, wordnet, WN, 'lexicon', Out, [], _),
     lx_phrasals(WN, Rows),
     lx_write(Out, phrasal, Rows),
     length(Rows, N), lx_take(6, Rows, First),
@@ -93,7 +93,7 @@ main :-
 main :-
     current_prolog_flag(argv, [_|Args0]),
     select('--infinitive', Args0, Args), !,
-    lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], _),
+    lx_options(Args, wordnet, WN, 'lexicon', Out, [], _),
     lx_verb_frames(WN, Frames),
     assoc_to_keys(Frames, Verbs),
     forall(member(Name-F, [vinf-28, vtinf-24]),
@@ -107,7 +107,7 @@ main :-
 main :-
     current_prolog_flag(argv, [_|Args0]),
     select('--clause', Args0, Args), !,
-    lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], _),
+    lx_options(Args, wordnet, WN, 'lexicon', Out, [], _),
     lx_verb_frames(WN, Frames),
     assoc_to_keys(Frames, Verbs),
     findall(V, ( member(V, Verbs), lx_frames(V, Frames, Fs), memberchk(26, Fs) ), Vs),
@@ -127,7 +127,7 @@ main :-
 main :-
     current_prolog_flag(argv, [_|Args0]),
     select('--topics', Args0, Args), !,
-    lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], Caps),
+    lx_options(Args, wordnet, WN, 'lexicon', Out, [], Caps),
     lx_prose_topics(WN, Keyed),
     lx_cap(prose, Caps, N8),
     lx_take(N8, Keyed, First), length(First, NF), append(First, Rest, Keyed),
@@ -158,7 +158,7 @@ main :-
 main :-
     current_prolog_flag(argv, [_|Args0]),
     select('--every', Args0, Args), !,
-    lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], _),
+    lx_options(Args, wordnet, WN, 'lexicon', Out, [], _),
     lx_senses(WN, Groups),
     lx_verb_frames(WN, Frames),
     lx_inflected(WN, Forms, All),
@@ -190,11 +190,11 @@ main :-
     lx_phrase_nouns(WN, Low, PNs), lx_every_write(Out, phrase_noun, PNs).
 main :-
     current_prolog_flag(argv, [_|Args]),
-    lx_options(Args, '/usr/share/wordnet', WN, 'lexicon', Out, [], Caps),
+    lx_options(Args, wordnet, WN, 'lexicon', Out, [], Caps),
     atom_concat(WN, '/cntlist.rev', Cnt),
     (   exists_file(Cnt)
     ->  true
-    ;   throw(error(existence_error(wordnet, WN), 'apt install wordnet-base, or --wordnet DIR'))
+    ;   throw(error(existence_error(wordnet, WN), 'wordnet/ of this repository, or --wordnet DIR'))
     ),
     format("lexicon: reading WordNet at ~w~n", [WN]),
     lx_senses(WN, Groups),

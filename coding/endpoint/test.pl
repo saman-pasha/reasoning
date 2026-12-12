@@ -63,17 +63,17 @@
 :- use_module('coding/endpoint/reasoning_core.pl',
               [ endpoint_reason/4, endpoint_ir/2 ]).
 :- use_module(library(reasoning/reason),
-              [ reason_learn/1, reason_live_stub/3, reason_live_restatement/2,
+              [ reason_live_stub/3, reason_live_restatement/2,
                 reason_set_mode/1 ]).
 :- use_module(library(reasoning/live), [ reason_live_forget/0, reason_live_stats/1,
                                          reason_live_stats_reset/0 ]).
-:- use_module('coding/endpoint/english_lesson.pl', [ ep_english_lesson/0 ]).
 :- use_module('coding/endpoint/ir_repair.pl',
               [ ep_ir_readings/2, ep_ir_stats/1, ep_ir_stats_reset/0,
-                ep_ir_model_stub/3, ep_ir_lesson/1, ep_ir_rewrite/2,
+                ep_ir_model_stub/3, ep_ir_row/2, ep_ir_rewrite/2,
                 ep_ir_unread/2, ep_ir_verdict/3, ep_ir_repair_ready/0,
                 ep_ir_reply/4, ep_ir_display/2, ep_ir_refused/1,
-                ep_ir_reading_text/2 ]).
+                ep_ir_reading_text/2, ep_ir_try/2 ]).
+:- use_module(library(reasoning/typology), [ typology_meaning/3 ]).
 
 main :-
     setenv('CODING_ENDPOINT_TOKEN', 'test-token'),
@@ -1102,38 +1102,30 @@ dangle_case('a gerund front with a main clause does not dangle', 'Reading the tr
 dangle_case('a gerund front before a past clause does not dangle', 'Reading the trace, we found the bug.', no).
 
 test_ir :-
-    reason_learn('Spanish is a language. The noun "casa" means "house". The adjective "grande" means "big". The verb "es" means "is". The feminine article "la" means "the". Every noun that ends in "a" is feminine. Every adjective follows the noun. Every noun that ends in a vowel takes "s" in the plural. Every article that ends in a vowel takes "s" in the plural. Every adjective that ends in a vowel takes "s" in the plural. "son" is the plural of "es". "era" is the past of "es". The word "no" means "not".'),
     endpoint_ir('The houses were not big.', IRs),
-    (   IRs = [ir(_, _)|_]
+    (   IRs = [copula(past, neg, np(house, pl, def, []), adj([big]))]
     ->  Read = read
     ;   Read = refused
     ),
-    check('the translator reads a controlled-English request into its IR',
+    check('the English template reads a controlled-English request into the typology''s IR',
           Read, read),
     ep_ir_note('The houses were not big.', Note),
     (   sub_atom(Note, _, _, _, 'translator''s IR'),
-        sub_atom(Note, _, _, _, houses)
+        sub_atom(Note, _, _, _, 'np(house,pl,def,[])')
     ->  NoteOk = yes
     ;   NoteOk = no
     ),
-    check('the translator''s IR is sent with the note', NoteOk, yes),
-    ep_ir_note('Write a complete C program that prints hello.', Plain),
-    check('a sentence the translator cannot read adds no IR note',
+    check('the IR is sent with the note', NoteOk, yes),
+    ep_ir_note('It prints the maximum sum of a contiguous subarray.', Plain),
+    check('a sentence the template cannot read adds no IR note',
           Plain, ''),
-    ep_english_lesson,
     endpoint_ir('The dog eats the bread.', EnglishIRs),
-    (   EnglishIRs = [ir(_, _)|_]
+    (   EnglishIRs = [clause(eat, present, pos, np(dog, sg, def, []), np(bread, sg, def, []))]
     ->  EnglishRead = read
     ;   EnglishRead = refused
     ),
-    check('the English lesson reads a plain sentence into the IR',
+    check('a plain sentence is read into the IR, its meanings English base words',
           EnglishRead, read),
-    ep_ir_note('The houses were not big.', EnglishNote),
-    (   sub_atom(EnglishNote, _, _, _, houses)
-    ->  EnglishNoteOk = yes
-    ;   EnglishNoteOk = no
-    ),
-    check('the English lesson''s IR reaches the note', EnglishNoteOk, yes),
     ep_ir_note('The xyzzy eats the bread.', UnknownNote),
     check('a sentence with an unknown word adds no IR note',
           UnknownNote, ''),
@@ -1148,11 +1140,11 @@ test_ir :-
     check('the request carries no IR note', ReasonedIR, no),
     !.
 
-%% ---- the model helps the translator read (ir_repair.pl) ----------------
+%% ---- the model helps the template read (ir_repair.pl) ------------------
 %%
 %% The model is a stub, ep_ir_model_stub(Key, Round, Reply): a round's prompt
 %% that contains Key is answered Reply, and no backend is called while a stub
-%% exists. Runs after test_ir, so the English lesson is loaded.
+%% exists.
 
 test_ir_repair :-
     unsetenv('CODING_ENDPOINT_KEY_ENV'),
@@ -1163,41 +1155,41 @@ test_ir_repair :-
     setenv('CODING_ENDPOINT_IR_REPAIR', 'on'),
     ( ep_ir_repair_ready -> NoKey = ready ; NoKey = not_ready ),
     check('with no key and no stub the model is not asked', NoKey, not_ready),
-    %% these checks send only what the translator could not read; the
-    %% check of every reading is test_ir_check's
+    %% these checks send only what the template could not read; the check
+    %% of every reading is test_ir_check's
     setenv('CODING_ENDPOINT_IR_CHECK', failed),
-    %% a word the translator does not know, classified and taught
+    %% a word the template does not know, classified and made a row
     assertz(ep_ir_model_stub('contiguous subarray', 1,
         '```json\n{"words": [{"word": "subarray", "class": "noun", "base": "subarray"}], "rewrites": []}\n```')),
     ep_ir_readings('It prints the maximum sum of a contiguous subarray.', R1),
     ir_shape(R1, S1),
-    check('a word the model classified is taught, and the sentence reads as it stands',
-          S1, ['It prints the maximum sum of a contiguous subarray.'-lesson-1]),
-    ( ep_ir_lesson('The noun "x_subarray" means "subarray".') -> L1 = kept ; L1 = missing ),
-    check('the word is kept as a lesson line in the English lesson''s form', L1, kept),
-    ep_ir_stats(ir(_, _, _, _, _, Lessons1, Calls1, _, _, _, _)),
-    check('one call taught one lesson', Lessons1-Calls1, 1-1),
-    %% a shape the translator does not read, rewritten
-    assertz(ep_ir_model_stub('Write a complete C program.', 1,
-        '{"words": [], "rewrites": [{"id": 1, "sentences": ["Write a complete program in C."]}]}')),
-    ep_ir_readings('Write a complete C program.', R2),
+    check('a word the model classified is a row, and the sentence reads as it stands',
+          S1, ['It prints the maximum sum of a contiguous subarray.'-words-1]),
+    ( ep_ir_row(noun, subarray) -> L1 = kept ; L1 = missing ),
+    check('the word is kept as a row of the English template', L1, kept),
+    ep_ir_stats(ir(_, _, _, _, _, Rows1, Calls1, _, _, _, _)),
+    check('one call gave one row', Rows1-Calls1, 1-1),
+    %% a shape the template does not read, rewritten
+    assertz(ep_ir_model_stub('Print each word in lowercase.', 1,
+        '{"words": [], "rewrites": [{"id": 1, "sentences": ["Make each word lowercase."]}]}')),
+    ep_ir_readings('Print each word in lowercase.', R2),
     ir_shape(R2, S2),
-    check('a rewrite the translator reads is the sentence''s reading',
-          S2, ['Write a complete C program.'-rewrite(['Write a complete program in C.'])-1]),
-    ( ep_ir_rewrite('Write a complete C program.', ['Write a complete program in C.']) -> W2 = kept ; W2 = missing ),
+    check('a rewrite the template reads is the sentence''s reading',
+          S2, ['Print each word in lowercase.'-rewrite(['Make each word lowercase.'])-1]),
+    ( ep_ir_rewrite('Print each word in lowercase.', ['Make each word lowercase.']) -> W2 = kept ; W2 = missing ),
     check('the rewrite that read is kept', W2, kept),
-    ep_ir_readings('Write a complete C program.', _),
+    ep_ir_readings('Print each word in lowercase.', _),
     ep_ir_stats(ir(_, _, _, Rewrite2, _, _, Calls2, _, _, _, _)),
     check('a kept rewrite reads again with no call', Rewrite2-Calls2, 1-0),
     %% a rewrite that does not read goes back with what was tried
-    assertz(ep_ir_model_stub('Division truncates toward zero.', 1,
-        '{"words": [], "rewrites": [{"id": 1, "sentences": ["Division rounds the result toward zero."]}]}')),
-    assertz(ep_ir_model_stub('Tried before: "Division rounds the result toward zero."', 2,
-        '{"words": [], "rewrites": [{"id": 1, "sentences": ["The program divides the numbers.", "It drops the fraction."]}]}')),
-    ep_ir_readings('Division truncates toward zero.', R3),
+    assertz(ep_ir_model_stub('It returns 0 for empty input.', 1,
+        '{"words": [], "rewrites": [{"id": 1, "sentences": ["It returns 0 for an empty input."]}]}')),
+    assertz(ep_ir_model_stub('Tried before: "It returns 0 for an empty input."', 2,
+        '{"words": [], "rewrites": [{"id": 1, "sentences": ["The program reads the input.", "It prints zero."]}]}')),
+    ep_ir_readings('It returns 0 for empty input.', R3),
     ir_shape(R3, S3),
     check('a second round sends the rewrite that did not read, and reads the next one',
-          S3, ['Division truncates toward zero.'-rewrite(['The program divides the numbers.', 'It drops the fraction.'])-2]),
+          S3, ['It returns 0 for empty input.'-rewrite(['The program reads the input.', 'It prints zero.'])-2]),
     ep_ir_stats(ir(_, _, _, _, _, _, Calls3, _, _, _, _)),
     check('two rounds are two calls', Calls3, 2),
     %% nothing reads: kept as unread, and not sent again
@@ -1212,32 +1204,36 @@ test_ir_repair :-
     ep_ir_readings('The flux capacitor xqzzv the zinth.', _),
     ep_ir_stats(ir(_, _, _, _, Unread5, _, Calls5, _, _, _, _)),
     check('an unread sentence is not sent again under this version', Unread5-Calls5, 1-0),
-    %% what a reply may teach: unknown words only, a class it knows, letters only
+    %% what a reply may give: unknown words only, a noun or an adjective, letters only
     assertz(ep_ir_model_stub('The blurgh frobnicates', 1,
         '{"words": [{"word": "house", "class": "noun"}, {"word": "blurgh2", "class": "noun"}, {"word": "frobnicates", "class": "symbol"}, {"word": "blurgh", "class": "noun", "base": "blurgh"}], "rewrites": []}')),
     ep_ir_readings('The blurgh frobnicates the house.', _),
-    findall(L, ( ep_ir_lesson(L), once(( sub_atom(L, _, _, _, blurgh) ; sub_atom(L, _, _, _, frobnicat) )) ), GL),
-    check('a reply teaches only an unknown word of a known class, in letters', GL,
-          ['The noun "x_blurgh" means "blurgh".']),
-    ( ep_ir_lesson('The noun "x_house" means "house".') -> HL = taught ; HL = refused ),
-    check('a word the translator knows is not taught again', HL, refused),
-    %% a lesson that would change a confirmed reading is taken back: `if'
-    %% is unknown in the middle of a sentence, and the grammar's own at its head
-    If7 = 'If it reads the input, it prints 0.',
-    ep_ir_try(If7, IfIRs7), ep_ir_reading_text(IfIRs7, IfText7),
-    assertz(ep_ir_verdict(If7, IfText7, right)),
-    assertz(ep_ir_model_stub('prints yes if the zorp', 1,
-        '{"words": [{"word": "if", "class": "conjunction"}, {"word": "zorp", "class": "noun"}], "rewrites": []}')),
-    ep_ir_readings('It prints yes if the zorp is big.', _),
-    findall(L, ( ep_ir_lesson(L), once(( sub_atom(L, _, _, _, '"x_if"') ; sub_atom(L, _, _, _, zorp) )) ), GL7),
+    findall(C-W, ( ep_ir_row(C, W), memberchk(W, [blurgh, blurgh2, frobnicates, house]) ), GL),
+    check('a reply gives a row only for an unknown word of a known class, in letters', GL,
+          [noun-blurgh]),
+    %% a row that would change a confirmed reading is taken back: with a
+    %% row for `zorp', `Zorp sees the dog.' reads as it stands, and no
+    %% longer as its confirmed rewrite
+    Zorp7 = 'Zorp sees the dog.',
+    assertz(ep_ir_rewrite(Zorp7, ['The dog eats the bread.'])),
+    ep_ir_try('The dog eats the bread.', ZorpIRs7), ep_ir_reading_text(ZorpIRs7, ZorpText7),
+    assertz(ep_ir_verdict(Zorp7, ZorpText7, right)),
+    assertz(ep_ir_model_stub('If the zorp is glimp', 1,
+        '{"words": [{"word": "zorp", "class": "noun"}, {"word": "glimp", "class": "adjective"}], "rewrites": []}')),
+    ep_ir_readings('If the zorp is glimp, it prints zero.', _),
+    findall(C-W, ( ep_ir_row(C, W), memberchk(W, [zorp, glimp]) ), GL7),
     ep_ir_refused(Refused7),
-    check('a lesson that would change a confirmed reading is taken back, and the other kept',
-          GL7-Refused7, ['The noun "x_zorp" means "zorp".']-['The conjunction "x_if" means "if".']),
-    ( ep_ir_try(If7, IfIRs8), ep_ir_reading_text(IfIRs8, IfText7), \+ catch(conjunction(x_if), _, fail)
-    -> IfKept = yes ; IfKept = no ),
-    check('the confirmed reading stands, and no fact of the lesson taken back is left', IfKept, yes),
-    retract(ep_ir_verdict(If7, IfText7, right)),
-    %% a reply that is no JSON teaches nothing and breaks nothing
+    check('a row that would change a confirmed reading is taken back, and the other kept',
+          GL7-Refused7, [adjective-glimp]-['noun zorp']),
+    (   \+ ep_ir_try(Zorp7, _),
+        \+ catch(typology_meaning(english, noun, zorp), _, fail)
+    ->  ZorpKept = yes
+    ;   ZorpKept = no
+    ),
+    check('the confirmed reading stands, and no row taken back is left', ZorpKept, yes),
+    retract(ep_ir_verdict(Zorp7, ZorpText7, right)),
+    retract(ep_ir_rewrite(Zorp7, _)),
+    %% a reply that is no JSON gives nothing and breaks nothing
     assertz(ep_ir_model_stub('Quux the blarf', 1, 'I cannot help with that.')),
     ep_ir_readings('Quux the blarf.', R6),
     check('a reply that is not JSON leaves the sentence unread', R6, [reading('Quux the blarf.', unread, [])]),
@@ -1248,13 +1244,13 @@ test_ir_repair :-
     ep_ir_reply('{"ok": [1], "rewrites": []}\n\nWait, that is wrong. Here is the corrected answer:\n\n{"ok": [], "rewrites": [{"id": 1, "sentences": ["It reads one line."]}]}', _, OK3, RW3),
     check('the last object is the answer, the one the model corrected passed by',
           OK3-RW3, []-[1-['It reads one line.']]),
-    ep_ir_display('n \x5\1 <= n\x6\, \x3\ 2\nlines', Shown),
-    check('the model is shown the brackets, the dash and a blank for a line break',
+    ep_ir_display('n (1 <= n), - 2\nlines', Shown),
+    check('the model is shown a blank for a line break',
           Shown, 'n (1 <= n), - 2 lines'),
     %% the note: what was read, and the rewrite beside its reading
-    ep_ir_note('Write a complete C program. It prints the maximum sum of a contiguous subarray.', Note),
-    (   sub_atom(Note, _, _, _, 'rewritten for the translator as "Write a complete program in C."'),
-        sub_atom(Note, _, _, _, 'w(subarray,lower)')
+    ep_ir_note('Print each word in lowercase. It prints the maximum sum of a contiguous subarray.', Note),
+    (   sub_atom(Note, _, _, _, 'rewritten for the translator as "Make each word lowercase."'),
+        sub_atom(Note, _, _, _, 'np(subarray,sg,indef,[contiguous])')
     ->  NoteOk = yes
     ;   NoteOk = no
     ),
@@ -1265,26 +1261,26 @@ test_ir_repair :-
     !.
 
 %% The model checks every reading (CODING_ENDPOINT_IR_CHECK=all, the
-%% default): a sentence the translator read is sent with its reading said
+%% default): a sentence the template read is sent with its reading said
 %% back in English, and a wrong reading is rewritten and never used.
 test_ir_check :-
     setenv('CODING_ENDPOINT_IR_REPAIR', 'on'),
     unsetenv('CODING_ENDPOINT_IR_CHECK'),
-    %% a reading the translator gives wrongly, rewritten, the rewrite checked
-    assertz(ep_ir_model_stub('Read as: "Every convert words to lowercase."', 1,
-        '{"ok": [], "rewrites": [{"id": 1, "sentences": ["It converts each word to lowercase."]}]}')),
-    assertz(ep_ir_model_stub('Rewritten as: "It converts each word to lowercase."', 2,
+    %% a reading the model judges wrong, rewritten, the rewrite checked
+    assertz(ep_ir_model_stub('Read as: "Make each word lowercase."', 1,
+        '{"ok": [], "rewrites": [{"id": 1, "sentences": ["It converts each word to lower case."]}]}')),
+    assertz(ep_ir_model_stub('Rewritten as: "It converts each word to lower case."', 2,
         '{"ok": [1]}')),
-    ep_ir_readings('Convert every word to lowercase.', C1),
+    ep_ir_readings('Make each word lowercase.', C1),
     ir_shape(C1, CS1),
     check('a reading the model judged wrong is replaced by the rewrite',
-          CS1, ['Convert every word to lowercase.'-rewrite(['It converts each word to lowercase.'])-1]),
+          CS1, ['Make each word lowercase.'-rewrite(['It converts each word to lower case.'])-1]),
     ep_ir_stats(ir(_, _, _, _, _, _, CCalls1, _, _, Checked1, Wrong1)),
     check('the reading and the rewrite''s reading are checked in two calls',
           CCalls1-Checked1-Wrong1, 2-1-1),
-    findall(V, ep_ir_verdict('Convert every word to lowercase.', _, V), Vs1),
+    findall(V, ep_ir_verdict('Make each word lowercase.', _, V), Vs1),
     check('both verdicts are kept', Vs1, [wrong, right]),
-    ep_ir_readings('Convert every word to lowercase.', C2),
+    ep_ir_readings('Make each word lowercase.', C2),
     ir_shape(C2, CS2),
     ep_ir_stats(ir(_, _, _, _, _, _, CCalls2, _, _, _, _)),
     check('a judged reading is read again with no call', CS2-CCalls2, CS1-0),
@@ -1304,62 +1300,62 @@ test_ir_check :-
     check('CODING_ENDPOINT_IR_CHECK=always sends it with every request', CCalls5-Checked5, 1-1),
     unsetenv('CODING_ENDPOINT_IR_CHECK'),
     %% a wrong reading no rewrite reads: unread, and never in the note
-    assertz(ep_ir_model_stub('Read as: "Each print words in lowercase."', 1,
+    assertz(ep_ir_model_stub('Read as: "Division truncates toward zero."', 1,
         '{"ok": [], "rewrites": [{"id": 1, "sentences": ["The flarbs zorp the word."]}]}')),
     assertz(ep_ir_model_stub('Tried before: "The flarbs zorp the word."', 2,
-        '{"rewrites": [{"id": 1, "sentences": ["Glorp each word."]}]}')),
-    %% the translator reads that one as a name: a wrong reading, caught
-    assertz(ep_ir_model_stub('Rewritten as: "Glorp each word."', 3,
+        '{"rewrites": [{"id": 1, "sentences": ["It prints the maximum sum."]}]}')),
+    %% the template reads that one, and the model judges its reading wrong
+    assertz(ep_ir_model_stub('Rewritten as: "It prints the maximum sum."', 3,
         '{"ok": [], "rewrites": [{"id": 1, "sentences": ["The flarbs zorp each word."]}]}')),
-    ep_ir_readings('Print each word in lowercase.', C6),
+    ep_ir_readings('Division truncates toward zero.', C6),
     ep_ir_stats(ir(_, _, _, _, Unread6, _, CCalls6, _, _, _, Wrong6)),
     check('a wrong reading whose rewrites read wrongly or not at all is unread',
-          C6-Unread6-CCalls6-Wrong6, [reading('Print each word in lowercase.', unread, [])]-1-3-2),
-    ( ep_ir_rewrite('Print each word in lowercase.', _) -> RW6 = kept ; RW6 = dropped ),
+          C6-Unread6-CCalls6-Wrong6, [reading('Division truncates toward zero.', unread, [])]-1-3-2),
+    ( ep_ir_rewrite('Division truncates toward zero.', _) -> RW6 = kept ; RW6 = dropped ),
     check('a rewrite whose reading was judged wrong is dropped', RW6, dropped),
-    ep_ir_note('Print each word in lowercase.', CNote6),
+    ep_ir_note('Division truncates toward zero.', CNote6),
     ep_ir_stats(ir(_, _, _, _, _, _, CCalls7, _, _, _, _)),
     check('the note never carries a wrong reading, and asks no model again', CNote6-CCalls7, ''-0),
     %% a reading the model was shown and said nothing of is used, and kept
     %% as unjudged, so it is not sent again
-    assertz(ep_ir_model_stub('Read as: "It prints each word in lowercase."', 1, '{"ok": []}')),
-    ep_ir_readings('It prints each word in lowercase.', C8),
+    assertz(ep_ir_model_stub('Read as: "It prints the maximum sum."', 1, '{"ok": []}')),
+    ep_ir_readings('It prints the maximum sum.', C8),
     ir_shape(C8, CS8),
     ep_ir_stats(ir(_, _, _, _, _, _, CCalls8, _, _, Checked8, _)),
     check('a reading the model said nothing of is used as it stands',
-          CS8-CCalls8-Checked8, ['It prints each word in lowercase.'-read-1]-1-0),
-    ep_ir_readings('It prints each word in lowercase.', _),
+          CS8-CCalls8-Checked8, ['It prints the maximum sum.'-read-1]-1-0),
+    ep_ir_readings('It prints the maximum sum.', _),
     ep_ir_stats(ir(_, _, _, _, _, _, CCalls9, _, _, _, _)),
-    ( ep_ir_verdict('It prints each word in lowercase.', _, unjudged) -> UJ9 = kept ; UJ9 = missing ),
+    ( ep_ir_verdict('It prints the maximum sum.', _, unjudged) -> UJ9 = kept ; UJ9 = missing ),
     check('and is kept as unjudged, and not sent again', UJ9-CCalls9, kept-0),
-    %% a word taught makes a reading, which the next round checks
+    %% a row makes a reading, which the next round checks
     assertz(ep_ir_model_stub('Unknown words: zibbet', 1,
         '{"words": [{"word": "zibbet", "class": "noun", "base": "zibbet"}]}')),
-    assertz(ep_ir_model_stub('Read as: "It prints the sum of a contiguous zibbet."', 2, '{"ok": [1]}')),
+    assertz(ep_ir_model_stub('Read as: "It prints a contiguous zibbet''s sum."', 2, '{"ok": [1]}')),
     ep_ir_readings('It prints the sum of a contiguous zibbet.', C10),
     ir_shape(C10, CS10),
-    ep_ir_stats(ir(_, _, _, _, _, Lessons10, CCalls10, _, _, Checked10, _)),
-    check('a reading a lesson made is checked in the next round',
-          CS10-Lessons10-CCalls10-Checked10,
-          ['It prints the sum of a contiguous zibbet.'-lesson-1]-1-2-1),
+    ep_ir_stats(ir(_, _, _, _, _, Rows10, CCalls10, _, _, Checked10, _)),
+    check('a reading a row made is checked in the next round',
+          CS10-Rows10-CCalls10-Checked10,
+          ['It prints the sum of a contiguous zibbet.'-words-1]-1-2-1),
     %% a sentence whose rounds keep ending on a reading the model never saw
     %% is given up after CODING_ENDPOINT_IR_TRIES requests
     setenv('CODING_ENDPOINT_IR_ROUNDS', '1'),
-    assertz(ep_ir_model_stub('Read as: "Each make words lowercase."', 1,
-        '{"ok": [], "rewrites": [{"id": 1, "sentences": ["It makes each word lowercase."]}]}')),
-    assertz(ep_ir_model_stub('Rewritten as: "It makes each word lowercase."', 1,
-        '{"ok": [], "rewrites": [{"id": 1, "sentences": ["The program makes each word lowercase."]}]}')),
-    ep_ir_readings('Make each word lowercase.', T11),
+    assertz(ep_ir_model_stub('Read as: "Write a complete C program."', 1,
+        '{"ok": [], "rewrites": [{"id": 1, "sentences": ["Write a program in C."]}]}')),
+    assertz(ep_ir_model_stub('Rewritten as: "Write a program in C."', 1,
+        '{"ok": [], "rewrites": [{"id": 1, "sentences": ["The program writes the output."]}]}')),
+    ep_ir_readings('Write a complete C program.', T11),
     ir_shape(T11, TS11),
     ep_ir_stats(ir(_, _, _, _, _, _, TCalls11, _, _, _, _)),
     check('a rewrite made in the last round is used, once tried',
-          TS11-TCalls11, ['Make each word lowercase.'-rewrite(['It makes each word lowercase.'])-1]-1),
-    ep_ir_readings('Make each word lowercase.', T12),
+          TS11-TCalls11, ['Write a complete C program.'-rewrite(['Write a program in C.'])-1]-1),
+    ep_ir_readings('Write a complete C program.', T12),
     ep_ir_stats(ir(_, _, _, _, _, _, TCalls12, _, _, _, _)),
-    ( ep_ir_rewrite('Make each word lowercase.', _) -> TRw12 = kept ; TRw12 = dropped ),
+    ( ep_ir_rewrite('Write a complete C program.', _) -> TRw12 = kept ; TRw12 = dropped ),
     check('at the second such request the sentence is unread, and its rewrite dropped',
-          T12-TCalls12-TRw12, [reading('Make each word lowercase.', unread, [])]-1-dropped),
-    ep_ir_readings('Make each word lowercase.', _),
+          T12-TCalls12-TRw12, [reading('Write a complete C program.', unread, [])]-1-dropped),
+    ep_ir_readings('Write a complete C program.', _),
     ep_ir_stats(ir(_, _, _, _, _, _, TCalls13, _, _, _, _)),
     check('and it is not sent again', TCalls13, 0),
     unsetenv('CODING_ENDPOINT_IR_ROUNDS'),
@@ -1388,8 +1384,8 @@ ir_shape(Readings, Shape) :-
 
 %% Under --embed what one process learned is read by the next: a child
 %% learns with a stub, and a second child, whose stub would answer any
-%% round, reads both sentences with no call: the lesson, the rewrite and
-%% the verdicts came from the store.
+%% round, reads both sentences with no call: the row, the rewrite and the
+%% verdicts came from the store.
 test_ir_store :-
     current_prolog_flag(executable, Exe),
     os_pid(Pid),
@@ -1398,36 +1394,32 @@ test_ir_store :-
     format(atom(Read), '/tmp/ep_ir_read_~w.pl', [Pid]),
     atom_codes(LearnText,
 ":- use_module('coding/endpoint/httpd_core.pl').
-    :- use_module('coding/endpoint/english_lesson.pl').
-    :- initialization(ep_english_lesson).
     main :- setenv('CODING_ENDPOINT_IR_REPAIR', on),
-    assertz(ep_ir_model_stub('Write a complete C program.', 1, '{\"words\": [{\"word\": \"subarray\", \"class\": \"noun\"}], \"rewrites\": [{\"id\": 1, \"sentences\": [\"Write a complete program in C.\"]}]}')),
-    assertz(ep_ir_model_stub('Rewritten as: \"Write a complete program in C.\"', 2, '{\"ok\": [1, 2]}')),
-    ep_ir_readings('Write a complete C program. It prints the maximum sum of a contiguous subarray.', _),
+    assertz(ep_ir_model_stub('Print each word in lowercase.', 1, '{\"words\": [{\"word\": \"subarray\", \"class\": \"noun\"}], \"rewrites\": [{\"id\": 1, \"sentences\": [\"Make each word lowercase.\"]}]}')),
+    assertz(ep_ir_model_stub('Rewritten as: \"Make each word lowercase.\"', 2, '{\"ok\": [1, 2]}')),
+    ep_ir_readings('Print each word in lowercase. It prints the maximum sum of a contiguous subarray.', _),
     retractall(ep_ir_model_stub(_, _, _)),
     ep_ir_stats(S), write(S), nl.
 "),
     atom_codes(ReadText,
 ":- use_module('coding/endpoint/httpd_core.pl').
-    :- use_module('coding/endpoint/english_lesson.pl').
-    :- initialization(ep_english_lesson).
     main :- setenv('CODING_ENDPOINT_IR_REPAIR', on),
     assertz(ep_ir_model_stub('', 1, '{\"ok\": [1, 2]}')),
-    ep_ir_readings('Write a complete C program. It prints the maximum sum of a contiguous subarray.', _),
+    ep_ir_readings('Print each word in lowercase. It prints the maximum sum of a contiguous subarray.', _),
     ep_ir_stats(S), write(S), nl.
 "),
     atom_codes(LearnText, LC), atom_codes(ReadText, RC),
     write_file_from_codes(Learn, LC), write_file_from_codes(Read, RC),
     format(atom(C1), '~w --embed ~w -s ~w 2>&1 | tail -1', [Exe, Dir, Learn]),
     format(atom(C2), '~w --embed ~w -s ~w 2>&1 | tail -1', [Exe, Dir, Read]),
-    format(atom(C3), 'cd /tmp && ~w --embed ~w query "aggregate_all(count, mean(_, _), N), aggregate_all(count, ep_ir_verdict(_, _, right), V), write(N-V), nl" 2>&1 | head -1', [Exe, Dir]),
+    format(atom(C3), 'cd /tmp && ~w --embed ~w query "aggregate_all(count, ep_ir_row(_, _), N), aggregate_all(count, ep_ir_verdict(_, _, right), V), write(N-V), nl" 2>&1 | head -1', [Exe, Dir]),
     proc_run(C1, 300000, O1, _), proc_run(C2, 300000, O2, _), proc_run(C3, 120000, O3, _),
     atom_codes(A1, O1), atom_codes(A2, O2), atom_codes(A3, O3),
-    check('under --embed a child learns a lesson and a rewrite, and has both readings checked, in two calls',
+    check('under --embed a child learns a row and a rewrite, and has both readings checked, in two calls',
           A1, 'ir(2,0,1,1,0,1,2,0,0,2,0)\n'),
     check('the next child reads both sentences from the store, checked, with no call',
           A2, 'ir(2,1,0,1,0,0,0,0,0,0,0)\n'),
-    check('the store holds the lesson taught, not the English lesson, and the two verdicts',
+    check('the store holds the row given and the two verdicts, not the template''s own rows',
           A3, '1-2\n'),
     format(atom(Clean), 'rm -rf ~w ~w ~w', [Dir, Learn, Read]),
     proc_run(Clean, 60000, _, _),

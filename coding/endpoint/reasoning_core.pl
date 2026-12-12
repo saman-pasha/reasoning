@@ -16,17 +16,19 @@
 %% groups what is said about each subject. At most six of each, the most
 %% mentioned first; both empty when the text did not parse.
 %%
-%% endpoint_ir/2 is the TRANSLATOR's reading: reason_ir/2's
-%% ir(Sentence, Stop) terms, the English-worded intermediate representation
-%% every target language is written from. The translator reads the words a
-%% lesson teaches, so a text no lesson covers is refused and the list is
-%% empty.
+%% endpoint_ir/2 is the TRANSLATOR's reading: library(reasoning/typology)'s
+%% IR of each sentence, read by the English template (typology_read/3),
+%% the intermediate representation every language of the typology is
+%% written from (since 2.0.0; through 1.245.0 translate.pl's reason_ir/2).
+%% A sentence the template does not read adds nothing, and a text none of
+%% whose sentences reads gives the empty list.
 
 :- use_module('coding/obligations.pl').
 :- use_module('coding/contract.pl').
 :- use_module('coding/python/obligations.pl').
 :- use_module(library(reasoning/reason)).
-:- use_module(library(reasoning/translate)).
+:- use_module(library(reasoning/typology)).
+:- use_module('coding/endpoint/ir_repair.pl').
 
 endpoint_reason(Text, Obs, CObs, Terms) :-
     endpoint_reason(c, Text, Obs, CObs, Terms).
@@ -90,17 +92,19 @@ ep_cap_six(List, Capped) :-
     ;   Capped = List
     ).
 
-%% The translator's IR of the text, at most three sentences. reason_ir/2
-%% fails on a sentence it cannot read -- a text whose words no lesson
-%% teaches, or a shape it does not translate -- and the caller then adds
-%% no IR note.
+%% The template's IR of the text's sentences that read, at most three. A
+%% sentence it cannot read -- a word no table has, or a shape the grammar
+%% does not read -- is passed by; no sentence read is no IR note.
 endpoint_ir(Text, IRs) :-
-    (   catch(reason_ir(Text, IRs0), _, fail),
-        IRs0 \== []
-    ->  (   length(IRs0, N),
-            N > 3
-        ->  length(IRs, 3)
-        ;   IRs = IRs0
-        )
-    ;   IRs = []
+    ep_english_template,
+    (   catch(typology_sentences(Text, Ss), _, fail)
+    ->  true
+    ;   Ss = []
+    ),
+    findall(IR, ( member(S, Ss), ep_ir_try(S, [IR]) ), IRs0),
+    (   length(IRs0, N),
+        N > 3
+    ->  length(IRs, 3),
+        append(IRs, _, IRs0)
+    ;   IRs = IRs0
     ).

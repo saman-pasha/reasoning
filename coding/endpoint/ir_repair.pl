@@ -1,68 +1,71 @@
-%% coding/endpoint/ir_repair.pl -- the model checks and helps the translator's reading.
+%% coding/endpoint/ir_repair.pl -- the model checks and helps the typology's reading.
 %%
 %%     ep_ir_readings(+Text, -Readings)
 %%     ep_ir_stats(-Stats)
+%%     ep_english_template
 %%
-%% The endpoint's IR note is the translator's reading of the request
-%% (reason_ir/2). The translator reads only the words a lesson teaches and
-%% the shapes it knows. So a request often has sentences it cannot read:
-%% a word no lesson gives (`subarray', `toward'), or a shape it does not
-%% translate (`It reads integers from standard input until EOF.'). And a
-%% sentence it does read can be read WRONGLY: `Convert every word to
-%% lowercase.' reads as `Every convert words to lowercase.', with the
-%% quantifier on the verb.
+%% The endpoint's IR note is the reading of the request by
+%% library(reasoning/typology): each sentence read by the English
+%% template into the IR (typology_read/3), the intermediate representation
+%% every language of the typology is written from. (Through reasoning
+%% 1.245.0 it was translate.pl's reading, reason_ir/2, over an English
+%% lesson of 47 000 words; translate.pl is gone, and a language is a
+%% template, facts and no lesson.) The template reads the words its tables
+%% have and the shapes its grammar knows. So a request may have sentences
+%% it cannot read: a word no table has, or a shape the grammar does not
+%% read. And a sentence it does read can be read WRONGLY.
 %%
-%% ep_ir_readings/2 reads the request sentence by sentence, and then asks
-%% the model about EVERY sentence, not only those the translator could not
-%% read (CODING_ENDPOINT_IR_CHECK, below). One call covers the request. For
-%% a sentence the translator read, the prompt gives its reading said back
-%% in English (reason_ir_text/3) and its logical form, and the model says
-%% whether that reading keeps the sentence's meaning: the logical form,
-%% because a wrong parse that keeps the word order says itself back as the
-%% very sentence. For a sentence it read wrongly, or did not
-%% read, the model gives:
+%% ep_ir_readings/2 reads the request sentence by sentence
+%% (typology_sentences/2), and then asks the model about EVERY sentence,
+%% not only those the template could not read (CODING_ENDPOINT_IR_CHECK,
+%% below). One call covers the request. For a sentence the template read,
+%% the prompt gives its reading said back in English (typology_write/3)
+%% and its IR, and the model says whether that reading keeps the
+%% sentence's meaning: the IR, because a wrong parse that keeps the word
+%% order says itself back as the very sentence. For a sentence it read
+%% wrongly, or did not read, the model gives:
 %%
-%%   - for each unknown English word, its class and its base form. Each
-%%     becomes a LESSON LINE in the controlled English the translator
-%%     learns from, `The noun "x_subarray" means "subarray".' -- the
-%%     English lesson's own form (english_lesson.pl) -- and reason_learn/1
-%%     teaches it;
+%%   - for each unknown English noun or adjective, its class and its base
+%%     form. Each becomes a ROW of the English template's tables
+%%     (typology_noun_add/3, typology_adjective_add/2), kept as
+%%     ep_ir_row(Class, Word);
 %%   - a REWRITE: short plain sentences with the same meaning. A rewrite
-%%     counts only if the translator reads every sentence of it.
+%%     counts only if the template reads every sentence of it.
 %%
-%% What the model's answer made read -- a sentence after a lesson, or a
+%% What the model's answer made read -- a sentence after a row, or a
 %% rewrite -- is a new reading, which the next round sends to be checked
 %% too. A sentence that still does not read goes back in the next round,
-%% with the rewrite it tried and the words the translator did not know in
+%% with the rewrite it tried and the words the template did not know in
 %% it. CODING_ENDPOINT_IR_ROUNDS (default 3) is the number of calls at most
 %% for one request: a round to check and repair, one to check what the
-%% repair made, and one more for a rewrite the translator read wrongly. A
+%% repair made, and one more for a rewrite the template read wrongly. A
 %% reading the rounds left unchecked is used as it stands: one the model
 %% saw and passed over is not sent again, and one made in the last round,
 %% which it never saw, is sent with the next request.
 %%
-%% WHAT IS LEARNED IS KEPT. The lesson lines are facts the translator reads
-%% (noun/1, mean/2, verb/1, ...); the rewrite that read is a fact,
-%% ep_ir_rewrite(Sentence, Rewrites); and so is each verdict,
-%% ep_ir_verdict(Sentence, Reading, right|wrong|unjudged), Reading the
-%% reading's text, `unjudged' one the model was shown and passed over.
-%% Under `--embed' (run-httpd.sh) all of them are written into the store
-%% when the request commits, so the next request and the next
-%% process read the sentence with no model call, and a reading judged
-%% wrong is never sent to the coding model again. A verdict is about one
-%% reading: when a lesson changes how the translator reads a sentence, the
-%% new reading is checked again. A sentence that no rewrite read is kept as
-%% ep_ir_unread(Sentence, Version), so the model is not asked about it
-%% again until the reasoning version's minor number moves (`1.13',
-%% ep_ir_version/1). ep_ir_lesson(Line) keeps each lesson line as the
-%% model's words gave it:
+%% WHAT IS LEARNED IS KEPT. Each row is a fact, ep_ir_row(Class, Word),
+%% which ep_english_template/0 adds to the template's tables in every
+%% process; the rewrite that read is a fact, ep_ir_rewrite(Sentence,
+%% Rewrites); and so is each verdict, ep_ir_verdict(Sentence, Reading,
+%% right|wrong|unjudged), Reading the reading's text, `unjudged' one the
+%% model was shown and passed over. Under `--embed' (run-httpd.sh) all of
+%% them are written into the store when the request commits, so the next
+%% request and the next process read the sentence with no model call, and
+%% a reading judged wrong is never sent to the coding model again. A
+%% verdict is about one reading: when a row changes how the template reads
+%% a sentence, the new reading is checked again. A sentence that no
+%% rewrite read is kept as ep_ir_unread(Sentence, Version), so the model is
+%% not asked about it again until the reasoning version's minor number
+%% moves (`2.0', ep_ir_version/1):
 %%
-%%     cocolog --embed STORE query "forall(ep_ir_lesson(L), (write(L), nl))"
+%%     cocolog --embed STORE query "forall(ep_ir_row(C, W), (write(C-W), nl))"
 %%
-%% Each reading in Readings is reading(Sentence, How, IRs), How one of:
+%% Each reading in Readings is reading(Sentence, How, IRs), IRs a list of
+%% typology IRs, How one of:
 %%
-%%     read           the translator read the sentence as it stands
-%%     lesson         it read after the words the model classified were taught
+%%     read           the template read the sentence as it stands
+%%     words          it read after the words the model classified were
+%%                    added as rows
 %%     rewrite(Rs)    it read the model's rewrite Rs, a list of sentences
 %%     unread         nothing read it, or only wrongly; IRs is []
 %%
@@ -73,7 +76,7 @@
 %%                                    has not judged is sent to be checked;
 %%                                    always: every reading, every request,
 %%                                    judged or not; failed: only what the
-%%                                    translator could not read
+%%                                    template could not read
 %%     CODING_ENDPOINT_IR_API         openai or anthropic (default CODING_ENDPOINT_API)
 %%     CODING_ENDPOINT_IR_BACKEND     the complete URL (default: the endpoint's
 %%                                    backend, or the provider's own URL when
@@ -91,7 +94,7 @@
 %%                                    appended to (default none)
 %%
 %% With no key the model is not asked, and the note carries what the
-%% translator read alone, less the readings a model judged wrong before. A
+%% template read alone, less the readings a model judged wrong before. A
 %% call that fails is not repeated for five minutes, so a backend that is
 %% down does not cost every request a timeout.
 %%
@@ -103,22 +106,37 @@
 :- use_module(library(json)).
 :- use_module(library(curl)).
 :- use_module(library(reasoning/reason)).
-:- use_module(library(reasoning/translate)).
+:- use_module(library(reasoning/typology)).
 
 :- dynamic ep_ir_rewrite/2.
 :- dynamic ep_ir_unread/2.
 :- dynamic ep_ir_verdict/3.
 :- dynamic ep_ir_tries/3.
-:- dynamic ep_ir_lesson/1.
+:- dynamic ep_ir_row/2.
 :- dynamic ep_ir_model_stub/3.
 
 %% ---- the readings -------------------------------------------------------
 %%
+%% THE ENGLISH TEMPLATE, once a process: typology_load(english), and the
+%% rows the model gave before (ep_ir_row/2, the store's under --embed). The
+%% server's main calls it before the port is served; ep_ir_readings/2 calls
+%% it too.
+ep_english_template :-
+    (   catch(nb_getval('$ep_english_template', yes), _, fail)
+    ->  true
+    ;   catch(( typology_load(english),
+                forall(ep_ir_row(C, W), ignore(ep_ir_row_add(C, W))) ),
+              Ball,
+              format(user_error, "warning: the English template did not load: ~q~n", [Ball])),
+        nb_setval('$ep_english_template', yes)
+    ).
+
 %% While the rounds run, a reading may also be reading(S, check(How), IRs),
 %% read and waiting for the model's verdict, or reading(S, pending(F), []),
 %% waiting for a rewrite, F what was tried.
 
 ep_ir_readings(Text, Readings) :-
+    ep_english_template,
     ep_ir_stats_reset,
     ep_ir_sentences(Text, Sentences),
     ep_ir_check_mode(Mode),
@@ -149,7 +167,7 @@ ep_ir_take(N, List, Taken) :-
     ;   Taken = List
     ).
 
-%% What the translator reads with no model: the sentence itself, or the
+%% What the template reads with no model: the sentence itself, or the
 %% rewrite a model gave before -- never a reading a model judged wrong. A
 %% sentence nothing read under this version of the library is not sent
 %% again.
@@ -206,7 +224,7 @@ ep_ir_settle(R, R).
 %% A SENTENCE WHOSE ROUNDS KEEP ENDING ON A NEW READING IS GIVEN UP. A
 %% reading made in the last round is sent with the next request, and a
 %% sentence the model judges wrong round after round -- `... with one writer
-%% and any number of readers.', whose rewrites the translator read as
+%% and any number of readers.', whose rewrites translate.pl read as
 %% `number of readers any', and whose `many readers' the model refused --
 %% ended every request that way, three calls a request (a live run,
 %% reasoning 1.13.2). ep_ir_tries(Sentence, Version, N) counts the requests
@@ -231,7 +249,7 @@ ep_ir_tried(S, How, IRs, Out) :-
 
 %% THE VERSION A SENTENCE IS GIVEN UP UNDER IS THE MINOR ONE, `1.13'. This
 %% repository moves its patch number with every commit, and a patch is no
-%% reason the translator reads a sentence better: keyed by `1.13.1', the
+%% reason the template reads a sentence better: keyed by `1.13.1', the
 %% fifteen sentences the benchmark tasks gave up would all have gone to the
 %% model again at the commit that recorded them.
 ep_ir_version(V) :-
@@ -243,13 +261,13 @@ ep_ir_saw(S, IRs) :-
     nb_getval('$ep_ir_seen', Seen),
     nb_setval('$ep_ir_seen', [S-Text|Seen]).
 
-%% One reading of a text, its inferences bounded: a sentence the reader
-%% takes a long way round is no help to a request waiting for a reply.
+%% One reading of a sentence by the English template, its first, as a
+%% list of one IR; its inferences bounded: a sentence the reader takes a
+%% long way round is no help to a request waiting for a reply.
 ep_ir_try(Text, IRs) :-
-    catch(call_metered(reason_ir(Text, IRs0), 5000000, _, Result), _, fail),
+    catch(call_metered(once(typology_read(english, Text, IR0)), 5000000, _, Result), _, fail),
     Result == true,
-    IRs0 = [_|_],
-    IRs = IRs0.
+    IRs = [IR0].
 
 ep_ir_try_all([], []).
 ep_ir_try_all([S|Ss], IRs) :-
@@ -267,25 +285,20 @@ ep_ir_try_each([S|Ss], IRs, Failed) :-
     ;   IRs = IRs2, ep_ir_unknown(S, U), Failed = [failed(S, U)|Failed2]
     ).
 
+%% The words of a sentence no table of the English template has.
 ep_ir_unknown(S, Words) :-
-    (   catch(reason_untranslated(S, Words0), _, fail)
+    (   catch(typology_unknown(english, S, Words0), _, fail)
     ->  Words = Words0
     ;   Words = []
     ).
 
-%% A sentence as the model and the coding model are shown it. The
-%% translator's splitter writes a dash before a blank as code 3 and the
-%% brackets as codes 5 and 6 (tr_mid_marks/2); they go back to `-', `('
-%% and `)', and a line break is a blank. The sentence itself, as the store
-%% keys it, is unchanged.
+%% A sentence as the model and the coding model are shown it: a line break
+%% is a blank. The sentence itself, as the store keys it, is unchanged.
 ep_ir_display(S, Text) :-
     atom_codes(S, Cs0),
     maplist(ep_ir_display_code, Cs0, Cs),
     atom_codes(Text, Cs).
 
-ep_ir_display_code(3, 0'-) :- !.
-ep_ir_display_code(5, 0'() :- !.
-ep_ir_display_code(6, 0')) :- !.
 ep_ir_display_code(10, 32) :- !.
 ep_ir_display_code(C, C).
 
@@ -312,15 +325,18 @@ ep_ir_judge(S, IRs, Verdict) :-
     ;   ep_ir_count(wrong)
     ).
 
-%% The reading said back in English, which is what the model judges. A
-%% reading the writer cannot say is shown as the logical form itself.
+%% The reading said back in English (typology_write/3 of each IR), which
+%% is what the model judges. A reading the writer cannot say is shown as
+%% the IR itself.
 ep_ir_english(IRs, Text) :-
-    (   catch(reason_ir_text(IRs, english, Text0), _, fail),
-        Text0 \== ''
-    ->  Text = Text0
-    ;   findall(T, member(ir(T, _), IRs), Ts),
-        format(atom(Text), 'the logical form ~q', [Ts])
+    (   catch(maplist(ep_ir_write_english, IRs, Ts), _, fail),
+        Ts \== []
+    ->  atomic_list_concat(Ts, ' ', Text)
+    ;   format(atom(Text), 'the IR ~q', [IRs])
     ).
+
+ep_ir_write_english(IR, Text) :-
+    once(typology_write(english, IR, Text)).
 
 %% ---- the rounds ---------------------------------------------------------
 
@@ -387,12 +403,12 @@ ep_ir_after(check(S, How, IRs), N, Mode, Oks, Rewrites, R) :-
         R = reading(S, How, IRs)
     ;   R = reading(S, check(How), IRs)
     ).
-%% A sentence that was not read: the words the reply taught may make it
+%% A sentence that was not read: the rows the reply gave may make it
 %% read as it stands; else its rewrite must read whole; else it waits for
 %% the next round with what was tried.
 ep_ir_after(pending(S, F), N, Mode, _, Rewrites, R) :-
     (   ep_ir_try(S, IRs), \+ ep_ir_judged(S, IRs, wrong)
-    ->  ep_ir_next(Mode, S, lesson, IRs, R)
+    ->  ep_ir_next(Mode, S, words, IRs, R)
     ;   ep_ir_rewrite_of(N, Rewrites, Rs)
     ->  ep_ir_rewrite_try(Mode, S, Rs, F, R)
     ;   R = reading(S, pending(F), [])
@@ -430,20 +446,16 @@ ep_ir_split_all([T|Ts], Rs) :-
     append(R1, R2, Rs).
 
 ep_ir_sentences_all(Text, Sentences) :-
-    (   catch(tr_pieces(Text, Pieces), _, fail)
-    ->  true
-    ;   Pieces = []
-    ),
-    findall(S, ( member(Piece-Stop, Pieces),
-                 atom_codes(P0, Piece), tr_trim(P0, P1), P1 \== '',
-                 tr_stop_text(P1, Stop, S) ),
-            Sentences).
+    (   catch(typology_sentences(Text, Sentences0), _, fail)
+    ->  Sentences = Sentences0
+    ;   Sentences = []
+    ).
 
-%% ---- the words, as lesson lines ----------------------------------------
+%% ---- the words, as template rows ---------------------------------------
 
-%% The words a reply may teach: those the translator named unknown in a
-%% sentence it did not read or in a rewrite it tried. A reply never
-%% teaches a word the translator already knows.
+%% The words a reply may give: those the template named unknown in a
+%% sentence it did not read or in a rewrite it tried. A reply never gives
+%% a word a table already has.
 ep_ir_allowed_words(Open, Allowed) :-
     findall(W, ( member(_-pending(S, F), Open),
                  (   ep_ir_unknown(S, Ws)
@@ -454,47 +466,58 @@ ep_ir_allowed_words(Open, Allowed) :-
     sort(Allowed0, Allowed).
 
 ep_ir_learn(Words, Allowed) :-
-    findall(Line, ( member(word(W, Class, Base), Words),
-                    ep_ir_lesson_line(W, Class, Base, Allowed, Line) ),
-            Lines0),
-    sort(Lines0, Lines),
-    (   Lines == []
+    findall(row(C, B), ( member(word(W, Class, Base), Words),
+                         ep_ir_row_of(W, Class, Base, Allowed, C, B) ),
+            Rows0),
+    sort(Rows0, Rows),
+    (   Rows == []
     ->  true
     ;   ep_ir_confirmed(Confirmed),
-        forall(member(Line, Lines), ep_ir_learn_line(Line, Confirmed))
+        forall(member(row(C, B), Rows), ep_ir_learn_row(C, B, Confirmed))
     ).
 
-%% A LESSON MAY NOT CHANGE A READING THE MODEL CONFIRMED. A word a reply
-%% classifies is unknown somewhere, but the translator's grammar may read
-%% it elsewhere by a construction of its own: `if' is unknown in the middle
-%% of `It prints yes if the brackets are balanced.', and `If ..., ...' at a
-%% sentence's head is read without any lesson. The lesson `The conjunction
-%% "x_if" means "if".' gave it a second meaning, and the confirmed reading
-%% of `If the input has no even integers, it prints 0.' became another one,
-%% which the model then judged wrong (a live run, reasoning 1.13.2). So each
-%% lesson is taught alone, every confirmed reading is read again, and a
-%% lesson that changed one is taken back: the facts it added are retracted.
-%% A lesson for a word truly unknown changes none, as no confirmed sentence
-%% holds an unknown word.
-ep_ir_learn_line(Line, Confirmed) :-
-    (   catch(reason_grammar(reason_text(Line, Terms)), _, fail),
-        Terms = [_|_]
-    ->  exclude(ep_ir_holds, Terms, New),
-        forall(member(T, New), assertz(T)),
-        catch(tr_lessons_moved, _, true),
-        (   member(S-Text, Confirmed),
+%% A ROW MAY NOT CHANGE A READING THE MODEL CONFIRMED. A word a reply
+%% classifies is unknown somewhere, but the grammar may read it elsewhere
+%% by a construction of its own (translate.pl's `if', unknown in the middle
+%% of a sentence and read at its head, was the case that showed it, a
+%% live run of reasoning 1.13.2). So each row is added alone, every
+%% confirmed reading is read again, and a row that changed one is taken
+%% back. A row for a word truly unknown changes none, as no confirmed
+%% sentence holds an unknown word.
+ep_ir_learn_row(C, W, Confirmed) :-
+    (   ep_ir_row_add(C, W)
+    ->  (   member(S-Text, Confirmed),
             \+ ep_ir_current_text(S, Text)
-        ->  forall(member(T, New), ignore(retract(T))),
-            catch(tr_lessons_moved, _, true),
+        ->  ep_ir_row_del(C, W),
+            format(atom(Taken), '~w ~w', [C, W]),
             ep_ir_refused(Refused0),
-            nb_setval('$ep_ir_refused', [Line|Refused0])
-        ;   assertz(ep_ir_lesson(Line)),
-            ep_ir_count(lessons)
+            nb_setval('$ep_ir_refused', [Taken|Refused0])
+        ;   assertz(ep_ir_row(C, W)),
+            ep_ir_count(rows)
         )
     ;   true
     ).
 
-ep_ir_holds(T) :- catch(clause(T, true), _, fail), !.
+%% A row of the English template's tables, this machine's (the store
+%% keeps ep_ir_row/2, and ep_english_template/0 adds it again): a noun
+%% with its plural by the English rule, or an adjective.
+ep_ir_row_add(noun, W) :-
+    ep_ir_plural(W, P),
+    typology_noun_add(english, W, P).
+ep_ir_row_add(adjective, W) :-
+    typology_adjective_add(english, W).
+
+ep_ir_row_del(noun, W) :-
+    ep_ir_plural(W, P),
+    typology_noun_del(english, W, P).
+ep_ir_row_del(adjective, W) :-
+    typology_adjective_del(english, W).
+
+ep_ir_plural(W, P) :-
+    (   catch(ty_chance_plural(W, P0), _, fail), atom(P0)
+    ->  P = P0
+    ;   atom_concat(W, s, P)
+    ).
 
 %% The readings the model confirmed, as they stand: each sentence with a
 %% verdict `right' whose reading is that one now.
@@ -514,28 +537,18 @@ ep_ir_current_text(S, Text) :-
     ),
     ep_ir_reading_text(IRs, Text).
 
-ep_ir_lesson_line(W0, Class, Base0, Allowed, Line) :-
+%% A word the reply classified: an unknown word of the sentence, a noun or
+%% an adjective, its base form in letters, which no row of its class has.
+ep_ir_row_of(W0, Class, Base0, Allowed, Class, Base) :-
     downcase_atom(W0, W),
     memberchk(W, Allowed),
-    memberchk(Class, [noun, verb, adjective, adverb, preposition, conjunction]),
+    memberchk(Class, [noun, adjective]),
     (   atom(Base0), Base0 \== ''
     ->  downcase_atom(Base0, Base)
     ;   Base = W
     ),
     ep_ir_word_letters(Base),
-    ep_ir_lesson_word(Class, Base, English),
-    atom_concat(x_, English, X),
-    \+ catch(mean(X, English), _, fail),
-    format(atom(Line), 'The ~w "~w" means "~w".', [Class, X, English]).
-
-%% A verb is taught in its third person singular, as the English lesson
-%% teaches one; every other class in the base form the reply gave.
-ep_ir_lesson_word(verb, Base, Third) :- !,
-    (   catch(reason_third(Base, Third0), _, fail)
-    ->  Third = Third0
-    ;   Third = Base
-    ).
-ep_ir_lesson_word(_, Base, Base).
+    \+ catch(typology_meaning(english, Class, Base), _, fail).
 
 ep_ir_word_letters(W) :-
     atom_codes(W, Codes),
@@ -551,20 +564,20 @@ ep_ir_prompt(K, Open, System, User) :-
     format(atom(User), 'Round ~w. The sentences of the task, and what the parser made of each:~n~n~w',
            [K, Body]).
 
-%% A READING IS SHOWN AS ITS LOGICAL FORM AS WELL AS IN ENGLISH. The
-%% English is the reading said back, and a wrong parse that keeps the word
-%% order says itself back as the sentence: `Blank lines are ignored.' read
-%% with `lines' for its verb said back `Blank lines are ignored.', and the
+%% A READING IS SHOWN AS ITS IR AS WELL AS IN ENGLISH. The English is the
+%% reading said back, and a wrong parse that keeps the word order says
+%% itself back as the sentence: `Blank lines are ignored.' read with
+%% `lines' for its verb said back `Blank lines are ignored.', and the
 %% model judged it right (the mvccs_acid benchmark's translation, reasoning
-%% 1.14.0). The logical form shows each word's role.
+%% 1.14.0). The IR shows each word's role.
 ep_ir_block(N, check(S, How, IRs), Block) :-
     ep_ir_display(S, D),
     ep_ir_english(IRs, English),
-    ep_ir_logical_form(IRs, Form),
+    ep_ir_form(IRs, Form),
     (   How = rewrite(Rs)
     ->  atomic_list_concat(Rs, ' ', R),
-        format(atom(Block), '~w. "~w"~n   Rewritten as: "~w"~n   Read as: "~w"~n   Logical form: ~w', [N, D, R, English, Form])
-    ;   format(atom(Block), '~w. "~w"~n   Read as: "~w"~n   Logical form: ~w', [N, D, English, Form])
+        format(atom(Block), '~w. "~w"~n   Rewritten as: "~w"~n   Read as: "~w"~n   IR: ~w', [N, D, R, English, Form])
+    ;   format(atom(Block), '~w. "~w"~n   Read as: "~w"~n   IR: ~w', [N, D, English, Form])
     ).
 ep_ir_block(N, pending(S, F), Block) :-
     ep_ir_display(S, D),
@@ -578,8 +591,9 @@ ep_ir_block(N, pending(S, F), Block) :-
     findall(T, ( member(tried(Rs, Failed), F), ep_ir_tried_text(Rs, Failed, T) ), Ts),
     atomic_list_concat([Head|Ts], '\n', Block).
 
-ep_ir_logical_form(IRs, Form) :-
-    findall(T, ( member(ir(T0, _), IRs), format(atom(T), '~q', [T0]) ), Ts),
+ep_ir_form(IRs, Form) :-
+    findall(T, ( member(IR0, IRs), copy_term(IR0, IR), numbervars(IR, 0, _),
+                 format(atom(T), '~q', [IR]) ), Ts),
     atomic_list_concat(Ts, ' ; ', Form).
 
 ep_ir_tried_text(Rs, [], T) :- !,
@@ -600,15 +614,20 @@ ep_ir_words_text(Ws, Text) :- atomic_list_concat(Ws, ', ', Text).
 ep_ir_system(System) :-
     atomic_list_concat([
 'You check a rule-based English parser that reads the task a user gave to a coding assistant. ',
-'The parser reads short, plain English sentences into a logical form. Below, each numbered sentence ',
-'of the task is shown with what the parser made of it: its reading, said back in the parser''s own ',
-'plain English, or that it could not read the sentence. Answer with one JSON object and nothing else:\n',
+'The parser reads English sentences into an intermediate representation (IR), one Prolog term a sentence. ',
+'Below, each numbered sentence of the task is shown with what the parser made of it: its reading, said back ',
+'by the parser in its own English, and its IR; or that it could not read the sentence. ',
+'Answer with one JSON object and nothing else:\n',
 '{"ok": [1], "words": [{"word": "subarray", "class": "noun", "base": "subarray"}], ',
 '"rewrites": [{"id": 2, "sentences": ["...", "..."]}]}\n\n',
 'OK. List the id of each sentence whose reading has the meaning of the sentence. ',
-'Judge the logical form, not only the English said back: s(Front, Subject, g(Verb, Tense, Aspect, Negated), ',
-'Complements) is a clause, np(Determiner, Number, Modifiers, w(Noun, Case), Count) a noun phrase, obj(...) an ',
-'object, pp(w(Preposition, _), ...) a phrase with a preposition, join(Conjunction, Clause, Clause) two clauses. ',
+'Judge the IR, not only the English said back. A meaning in the IR is an English base word. ',
+'clause(Verb, Tense, Polarity, Subject, Object) and clause(Verb, Tense, Polarity, Subject, Object, Adjuncts) ',
+'are a clause, Object none where there is no object; copula(Tense, Polarity, Subject, Predicate) a clause with be; ',
+'np(Noun, Number, Determiner, Modifiers) a noun phrase; name(N) a name; pron(Person, Number, _) a pronoun; ',
+'of(Owner, NounPhrase) a noun phrase with an owner; pp(Adposition, NounPhrase) a phrase with a preposition; ',
+'sub(if, Main, Condition) a clause with its condition; question(Clause) a question; ',
+'a clause in the tense imperative an instruction. ',
 'A reading is wrong when a word has the wrong role, even if the English said back is the same sentence: ',
 'a noun read as the verb, a verb read as a noun, an adjective read as a noun. ',
 'A different word order, article or plural is not an error when the meaning stays. ',
@@ -619,21 +638,21 @@ ep_ir_system(System) :-
 '- Keep every fact and requirement: numbers, limits, input, output and formats. Add nothing.\n',
 '- Each sentence is one short clause: a subject, a verb in the present tense, an object, and phrases ',
 'with prepositions. A subject such as "It" or "The program" is read more safely than an imperative.\n',
-'- One if-clause before the main clause, with a comma, is allowed: "If there are no even integers, it prints 0."\n',
+'- One if-clause before the main clause, with a comma, is allowed: "If the input is empty, it prints zero."\n',
 '- Do not use brackets, quotation marks, colons, semicolons, dashes, slashes, symbols, code, ',
 'abbreviations or lists. Do not join clauses with "and", "or", "that", "which", "until" or "unless".\n',
-'- Write a symbol in words, for example "the plus sign". Write a number in digits.\n',
+'- Write a symbol in words, for example "the plus sign". Write a number in words, for example "zero" or "ten".\n',
 '- Use common English words. The name of a language or a format stays a name with a capital letter.\n',
 '- If a sentence was tried before, write it in another way, with other words.\n\n',
-'WORDS. For each unknown word of a sentence that was not read, if it is an English word, give its class ',
-'(noun, verb, adjective, adverb, preposition or conjunction) and its base form: the singular of a noun, ',
-'the bare infinitive of a verb. Leave out names, symbols, numbers and codes.\n\n',
+'WORDS. For each unknown word of a sentence that was not read, if it is an English noun or adjective, ',
+'give its class (noun or adjective) and its base form: the singular of a noun. ',
+'Leave out names, symbols, numbers, codes and words of other classes.\n\n',
 'Sentences the parser reads correctly:\n',
-'- It prints the maximum sum of a contiguous subarray.\n',
-'- If there are no even integers, it prints 0.\n',
-'- It converts each word to lowercase.\n',
-'- Write a complete program in C.\n',
-'- The program reads the input.'], System).
+'- It prints the maximum sum.\n',
+'- If the input is empty, it prints zero.\n',
+'- It converts each word to lower case.\n',
+'- Write a program in C.\n',
+'- The program reads integers from the standard input.'], System).
 
 %% ---- the reply ----------------------------------------------------------
 
@@ -917,16 +936,17 @@ ep_ir_stats(Stats) :-
     ;   Stats = ir(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
     ).
 
-%% The lesson lines this request took back, the last first.
+%% The rows this request took back, as `Class Word', the last first.
 ep_ir_refused(Lines) :-
     (   catch(nb_getval('$ep_ir_refused', Lines0), _, fail)
     ->  Lines = Lines0
     ;   Lines = []
     ).
 
-%% ir(Sentences, Read, Lesson, Rewrite, Unread, Lessons, Calls,
+%% ir(Sentences, Read, Words, Rewrite, Unread, Rows, Calls,
 %%    PromptTokens, CompletionTokens, Checked, Wrong): the first five count
-%% the readings by How; Checked and Wrong the verdicts this request gave.
+%% the readings by How; Rows the rows the model gave and this request kept;
+%% Checked and Wrong the verdicts this request gave.
 ep_ir_count(What) :- ep_ir_count(What, 1).
 
 ep_ir_count(What, N) :-
@@ -941,10 +961,10 @@ ep_ir_count(What, N) :-
 
 ep_ir_field(sentences, 1).
 ep_ir_field(read, 2).
-ep_ir_field(lesson, 3).
+ep_ir_field(words, 3).
 ep_ir_field(rewrite, 4).
 ep_ir_field(unread, 5).
-ep_ir_field(lessons, 6).
+ep_ir_field(rows, 6).
 ep_ir_field(calls, 7).
 ep_ir_field(prompt_tokens, 8).
 ep_ir_field(completion_tokens, 9).

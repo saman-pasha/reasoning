@@ -1,8 +1,8 @@
 # library/reasoning/corpus/vocabulary/spanish.txt -- the vocabulary of the lesson, as lesson lines
 # WRITTEN BY library/reasoning/corpus/build.pl and never by hand: 20470 dictionary entries from
 # apertium/apertium-eng-spa and apertium/apertium-spa (GPL-2), the English pasts from clips/pattern (BSD),
-# the persons from WordNet's noun.person. Learn it after corpus/spanish.txt, which holds the
-# grammar: cocolog -s library/reasoning/teach.pl -- spanish. A line beginning # is a comment.
+# the persons from WordNet's noun.person. typology_import(spanish) reads it into the
+# template's word tables (templates/spanish-*.pl). A line beginning # is a comment.
 The masculine noun "derecho" means "right".
 The conjunction "porque" means "because".
 The preposition "por" means "by".

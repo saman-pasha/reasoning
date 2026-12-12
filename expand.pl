@@ -136,7 +136,7 @@
 %%            five minus two?'), check_consistency, verify and check_truth
 %%            check a statement of one (`Two plus two is four.'); a false
 %%            one is not kept by the knowledge base.
-%%   wordnet  WordNet 3.0's nouns (/usr/share/wordnet, or expand_set(
+%%   wordnet  WordNet 3.0's nouns (wordnet/ in this repository, or expand_set(
 %%            wordnet, Dir)): find_definition and find_explanation give the
 %%            glosses of a noun's senses; verify and check_truth of `X is a
 %%            Y' follow X's hypernyms to Y.
@@ -202,8 +202,18 @@ ex_default(merge, on).
 ex_default(revise, newest).
 ex_default(wordnet, Dir) :-
     (   getenv('WNSEARCHDIR', D0), D0 \== '' -> Dir = D0
+    ;   ex_wn_own(D1) -> Dir = D1
     ;   Dir = '/usr/share/wordnet'
     ).
+
+%% The repository's own copy of WordNet 3.0 (wordnet/, since 2.0.0), beside
+%% this file.
+ex_wn_own(Dir) :-
+    catch(absolute_file_name(library(reasoning/expand), F, [file_type(prolog), access(read)]), _, fail),
+    file_directory_name(F, Lib),
+    atom_concat(Lib, '/wordnet', Dir),
+    atom_concat(Dir, '/index.noun', I),
+    exists_file(I).
 
 expand_set(O, V) :-
     must_be(atom, O),

@@ -19,6 +19,52 @@ documentation-only commit does not bump; a message names the number that
 moved (`reasoning X.Y.Z`). `test/reason.pl` (section `version`, four arms
 red) and lesson 01 pin the shape of the answer, deliberately not the number.
 
+## One translator, through the IR (the owner, 2026-12-12)
+
+The owner: "The reason module uses used to way to translate but i want only
+keep typology way which is a template base translation way, review repo
+again and remove the traditional translation way, and be sure all kept ways
+are using IR path, no direct lang to lang", and then "And keep WordNet
+database in repo".
+
+**reasoning 2.0.0 removed `translate.pl`**, the lesson-based translator
+(parked since 1.53.0), with `test/translate.pl`, lesson 04, `teach.pl`,
+`coding/endpoint/english_lesson.pl` and the bridge `typology_reason_ir/2`.
+The git history keeps them (`git show 3983f1c:translate.pl`). What a session
+must keep:
+
+* **Every translation is a reading into the IR and a writing of it**:
+  `typology_translate/4` is `typology_read/3` and then `typology_write/3`,
+  `typology_translate_text/4` and `typology_translate_page/4` the same for
+  each sentence, and `logic.pl` goes from the IR to the logic form and
+  Cocolog and back. **No word of one language is ever put for a word of
+  another**, and no pair of languages gets code of its own: a new way
+  across is a reading and a writing, or it is not added.
+  test/typology.pl's section `through_ir` and lesson 06's section 40 hold
+  it.
+* **A language is a template, facts, and no lesson** (the owner,
+  2026-11-23). A word a model gives is a template row (live.pl's typology
+  rows, the endpoint's `ep_ir_row/2`), never a line of controlled English.
+  `corpus/spanish.txt` and `italian.txt` stay as the tagger's corpus, and
+  `corpus/vocabulary/` as the source `typology_import/1` writes the word
+  tables from.
+* **The coding endpoint's IR note is the English template's reading**
+  (`endpoint_ir/2`, `ir_repair.pl`): the model checks each reading said back
+  by `typology_write/3`, rewrites what does not read, and gives an unknown
+  noun or adjective as a row.
+* **live.pl has no `ir(From)` kind**: the readers' kinds are `text` and
+  `prose`, and a sentence of a language goes to the typology's live mode
+  (`reason_live_typology/2`).
+* **WordNet 3.0 is in the repository** (`wordnet/`, 28 MB, with Princeton's
+  licence): `expand.pl` finds it beside itself (`ex_wn_own/1`), after
+  `WNSEARCHDIR` and before `/usr/share/wordnet`, and `tools/lexicon/build.sh`
+  and `lexicon/build.pl` take it by default. A new reader of WordNet asks
+  `expand_get(wordnet, Dir)`, never a path of its own.
+* **The paragraphs below about `translate.pl`** -- `test/translate.pl`, its
+  newspaper sections, lesson 04, `teach.pl`, the English lesson, the
+  `tr_*`, `en_*` and `fo_*` predicates -- **are the record of code that is
+  gone**. They are kept as history and change nothing a session does now.
+
 ## The answer loop (the owner, 2026-12-07)
 
 **A question answered as a model would, from mining, expanding and
@@ -795,14 +841,16 @@ at 1.80.0 the words no table has looked like the gap, and 5 115 of the
 `library/reasoning/`: `reason.pl` (controlled English as a DCG, questions,
 explanations, topics), `normalise.pl` (the generator of tagged training
 pairs), `tagger.pl` (a GRU tagger over `tensor_expr`, plus the deterministic
-judge `tagger_sane/2` and repair `tg_repair/3`), `translate.pl` (sentences
-read into an English-worded IR and written into any lesson's language),
-`live.pl` (the readers' live mode), `typology.pl` (a language as a filled
-template, one file a language in `templates/`), `teach.pl` and `page.pl`.
+judge `tagger_sane/2` and repair `tg_repair/3`), `live.pl` (the readers'
+live mode), `typology.pl` (a language as a filled template, one file a
+language in `templates/`: since 2.0.0 the one translator) and `page.pl`.
 Cases: `test/reason.pl`, `live.pl`, `normalise.pl`, `tagger.pl`,
-`translate.pl`, `typology.pl`; lessons 01-06 in `tutorials/`.
+`typology.pl`; lessons 01-03 and 05-06 in `tutorials/`. (Through 1.245.0
+also `translate.pl`, its case and lesson 04, and `teach.pl`: the section
+above, One translator, through the IR.)
 
-**typology.pl is a second translator, beside translate.pl** (1.19.0): a
+**typology.pl is a second translator, beside translate.pl** (1.19.0; the
+only one since 2.0.0): a
 language is a TEMPLATE, facts in `templates/<name>.pl` -- the orders it
 keeps of each level's parts (`ty_order/3`: the clause's s, v, o and the
 noun phrase's d, a, n, six orders each, `typology_choices/2`), its words
@@ -1726,7 +1774,7 @@ argument is the subject (`lg_fun_first/2`).
 **Every word WordNet knows since 1.123.0** is an English word where no
 other table has it: `lexicon/every_noun.txt`, `every_verb.txt` and
 `every_adverb.txt`, every lemma of WordNet 3.0's index (`lexicon/build.pl
--- --every --wordnet /usr/share/wordnet`, `apt install wordnet-base`),
+-- --every`, over the repository's `wordnet/` since 2.0.0),
 read by the English import after every other file and only for a word no
 file before them and no vocabulary has (`ty_lexicon_new/2`, `tyi_every/1`),
 and `every_vi.txt` the verbs that may take no object
@@ -3758,8 +3806,8 @@ word of its own.
 STATIC AND LIVE, and live.pl's). What a session must keep:
 
 * **A new reader goes through the mode**: a reader of text calls
-  `rv_input(Kind, Text0, Options, Text)` first and reads Text (Kind text,
-  prose or ir(From)); a reader of terms or a goal asks `rv_live/1` and, live,
+  `rv_input(Kind, Text0, Options, Text)` first and reads Text (Kind text
+  or prose; through 1.245.0 also ir(From), translate.pl's); a reader of terms or a goal asks `rv_live/1` and, live,
   hands its static result to live.pl and reads again. Or it is static only,
   and the header's list says so.
 * **Inside live mode every reader is static and reads its text as it is
@@ -3777,21 +3825,17 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
 * **A static reader pays a mode lookup and a rewrite lookup a call**
   (`rv_mode/2`: a global and `getenv/2`; `rv_apply/3`: one call of
   `reason_live_rewrite/3`), and nothing more while nothing is saved.
-* **A translator lesson line is taught PLAIN**, in the English lesson's form
-  (`The noun "x_cake" means "cake".`), as coding/endpoint/english_lesson.pl
-  teaches English: it reaches a reader whose English words come from a plain
-  lesson, and not one under a named lesson (`reason_learn/3`). Words are
-  taught only where `reason_untranslated/3` names them unknown, and only for
-  an English source (`any` or `english`); a rewrite works for any language.
+* **A word for the translator is a template row** (since 2.0.0; through
+  1.245.0 a lesson line in the English lesson's form, taught PLAIN): the
+  typology's live mode gives it (`reason_live_row/2`).
 * **A sentence the grammar refuses goes to the tagger** (1.17.0; reason.pl's
   THE TAGGER), in both modes, before any model, and its controlled text is
   saved as the sentence's rewrite. A reader that reads text asks
   `rv_tagged/3` where the grammar refused, never before, so a text the
   grammar reads costs nothing more. **What the library reads as its own
-  input is read with the grammar alone** (`reason_grammar/1`): translate.pl's
-  reason_learn/3, teach.pl, the tagger's own controlled text and
-  measurements, live.pl's readings, and the coding endpoint's readers
-  (`endpoint_reason/5`, the contract, the IR repair's lesson lines) -- the
+  input is read with the grammar alone** (`reason_grammar/1`): the tagger's
+  own controlled text and measurements, live.pl's readings, and the coding
+  endpoint's readers (`endpoint_reason/5`, the contract) -- the
   endpoint's store is in the tree, and its first refused sentence would
   write the model's 7 MB into it. A new internal reader does the same.
   test/reason.pl and lesson 01 set the tagger off (the grammar's case);

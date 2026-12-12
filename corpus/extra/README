@@ -34,4 +34,5 @@ hundred a language at the end of italian.txt and spanish.txt, are stated here,
 the nouns whose meaning in the vocabulary is `cat', `dog', `horse' and so on.
 A question phrase with a noun asks for the object when a doer stands after the
 verb and it is none (`¿Qué libro lee el gato?', fo_which_object/3 in
-translate.pl); an institution (`gobierno') is not stated, and is no doer.
+translate.pl, which was the reader through reasoning 1.245.0); an
+institution (`gobierno') is not stated, and is no doer.

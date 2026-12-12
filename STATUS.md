@@ -1,12 +1,55 @@
-# Status: parking translate.pl
+# Status
 
-Written 2026-11-23, at reasoning 1.53.0; the first goal added at 1.55.0.
+Written 2026-11-23, at reasoning 1.53.0, as "parking translate.pl"; the
+first goal added at 1.55.0; `translate.pl` removed at 2.0.0.
 
 **The decision** (the owner, 2026-11-23): park `translate.pl`. Every use of it
 moves to the typology template system (`typology.pl` and `templates/`).
+**And then** (the owner, 2026-12-12): remove it, keep only the typology's
+template-based translation, and be sure every way kept goes through the IR,
+no language to language directly.
 
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
+
+## 2.0.0: translate.pl removed, every translation through the IR
+
+The owner: "The reason module uses used to way to translate but i want only
+keep typology way which is a template base translation way, review repo
+again and remove the traditional translation way, and be sure all kept ways
+are using IR path, no direct lang to lang", and "And keep WordNet database
+in repo". A MAJOR version: `reason_translate/2,3,4`, `reason_ir/2,3`,
+`reason_learn/3` and the other predicates of `translate.pl` are gone, and a
+program that called them stops.
+
+What went: `translate.pl` (30 332 lines), `test/translate.pl` (19 313),
+`tutorials/04-translate.pl`, `teach.pl`, `coding/endpoint/english_lesson.pl`,
+the bridge `typology_reason_ir/2` (typology.pl, test/typology.pl's section
+`bridge`, lesson 06's section 40), live.pl's `ir(From)` kind (its reading,
+its lesson line, its unteach), test/live.pl's section `translator`, and the
+`translate` case of `run-tests.sh` (all fourteen cases now).
+
+What moved to the typology (each use of the table below, Every use of
+translate.pl):
+
+| use | now |
+|---|---|
+| `page.pl` | `typology_translate_page/4` (new): the page cut into sentences (`typology_sentences/2`, new), each read into the IR and written, or `?` with the words no table has (`typology_unknown/3`, new); `cocolog -s page.pl -- FILE FROM INTO`, no store |
+| `teach.pl` | gone: a template loads in a second |
+| `live.pl` | the kinds are `text` and `prose`; a sentence of a language goes to `reason_live_typology/2`, whose unknown words are `typology_unknown/3`'s |
+| `coding/endpoint/reasoning_core.pl` | `endpoint_ir/2` gives the English template's IR of the sentences that read, three at most |
+| `coding/endpoint/ir_repair.pl` | each sentence read by `typology_read/3`, said back by `typology_write/3`, shown with its IR; an unknown noun or adjective the model classifies is a template row (`typology_noun_add/3`, `typology_adjective_add/2`), kept as `ep_ir_row/2` and added again by `ep_english_template/0`; the stats' `lesson` and `lessons` are `words` and `rows` |
+| `coding/endpoint/english_lesson.pl` | gone: `ep_english_template/0` |
+| `coding/endpoint/store` | the 58 lesson facts, the 29 `ep_ir_lesson/1` lines, the 82 verdicts on `translate.pl`'s readings and the 5 counts of tries forgotten; the 30 rewrites and 40 unread sentences kept; written again whole by `cocolog dump` and `restore`, 0.7 MB where it was 1.7 MB |
+| `coding/endpoint/test.pl` | `test_ir`, `test_ir_repair`, `test_ir_check` and `test_ir_store` over sentences the English template reads (or does not), each case of the old ones kept: a row for an unknown word, a rewrite, a second round, a reply that may give only an unknown noun or adjective, a row taken back where it would change a confirmed reading (a sentence that reads through its kept rewrite would read as it stands), the verdicts, the tries, the log and the store; 48 checks |
+| `corpus/build.pl` | the gerund rule is its own, `cb_english_ing/2` |
+| `test/typology.pl` | section `through_ir`: the bridge's 22 sentences, each read, written back, translated into Spanish as its reading written, and read back into the same IR; a text into Italian; a page |
+| `tutorials/06-typology.pl` | section 40: a translation through the IR |
+
+WordNet 3.0 is in the repository (`wordnet/`: the four `index.*`, `data.*`
+and `*.exc` files, `cntlist.rev` and the verb frames' sentences, of
+Debian's `wordnet-base` 1:3.0-37, 28 MB, with Princeton's licence), and `expand.pl`, `lexicon/build.pl` and
+`tools/lexicon/build.sh` take it by default.
 
 ## THE ANSWER LOOP (the owner, 2026-12-07)
 
@@ -7397,9 +7440,9 @@ meaning in another form (`the bed's edge` for `the edge of the bed`).
 | 1.210.0 | 7 259 | 90.7 % | minus and plus, thou, thee and shalt, wasset, an interjection alone, fair play and turn about; 3 lines of the second set answered in the session: the second set 15 994 of 16 000 into the IR |
 | 1.211.0 | 7 261 | 90.8 % | more and less as pronouns, a quantifier pronoun as a predicate, get and strike with an object and an adjective, hoping, ever before a verb, a comparative before than, right smart a grading run, a gap in a copula's adposition phrase, before at a clause's end, anyway you can; 2 lines of the second set answered in the session: the second set 16 000 of 16 000 into the IR |
 
-## What "parked" means
+## What "parked" meant (through 1.245.0; removed at 2.0.0)
 
-A parked file stays in the repository. Nothing else loads it, and
+A parked file stayed in the repository. Nothing else loads it, and
 `sh run-tests.sh` (all the cases) does not run its case. `sh run-tests.sh
 translate` still runs it by name, so it can come back. The files that
 are parked:

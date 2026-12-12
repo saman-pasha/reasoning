@@ -12,8 +12,8 @@
 # directory goes on the library path; the cocolog checkout beside it (or a
 # running cocolog's own library/) supplies the other libraries.
 #
-#   WORDNET   WordNet 3.0's dict directory (default /usr/share/wordnet;
-#             apt install wordnet-base; Homebrew: /usr/local/share/wordnet or /opt/homebrew/share/wordnet)
+#   WORDNET   WordNet 3.0's dict directory (default wordnet/ in this
+#             repository; /usr/share/wordnet is Debian's wordnet-base)
 #   COCOLOG   the binary to use (default ../cocolog/cocolog, else PATH)
 #   any further arguments go to build.pl: --cap CLASS=N, --out DIR
 set -e
@@ -28,4 +28,4 @@ LIBS="$PARENT"
 [ -d "$PARENT/cocolog/library" ] && LIBS="$LIBS:$PARENT/cocolog/library"
 [ -n "${COCOLOG_LIBRARY:-}" ] && LIBS="$LIBS:$COCOLOG_LIBRARY"
 COCOLOG_LIBRARY="$LIBS" \
-  exec "$COCOLOG" -s "$ROOT/lexicon/build.pl" -- --wordnet "${WORDNET:-/usr/share/wordnet}" "$@"
+  exec "$COCOLOG" -s "$ROOT/lexicon/build.pl" -- --wordnet "${WORDNET:-$ROOT/wordnet}" "$@"

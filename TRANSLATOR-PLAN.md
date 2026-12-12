@@ -29,8 +29,10 @@ the first goal's measure.
    - The Cocolog template connects to level 2 only. A level-1 IR that has
      no level-2 form gets a diagnostic, not a guess.
 2. **reason.pl stays as it is** until level 2 reads all of its
-   sentences. This is the rule that STATUS.md gives for `translate.pl`:
+   sentences. This was the rule that STATUS.md gave for `translate.pl`:
    a use moves only when the new reader reads as much as the old one.
+   (`translate.pl` is gone since reasoning 2.0.0, by the owner's word:
+   every translation is the typology's, through the IR.)
 3. **The order of the work:** names, then the determiners and the
    quantifiers, then the bare noun, then the `if` clause, then level 2
    and the Cocolog template.

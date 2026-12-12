@@ -13,7 +13,6 @@
 :- use_module('test/prelude.pl').
 :- use_module(library(reasoning/reason)).
 :- use_module(library(reasoning/live)).
-:- use_module(library(reasoning/translate)).
 :- use_module(library(reasoning/typology)).
 :- use_module(library(reasoning/logic)).
 
@@ -21,7 +20,7 @@ main :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'REASON_MODE', 'REASON_API_CACHE']),
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
-    second_round, context, bad_reply, kinds, explanation, translator, tagger, restate,
+    second_round, context, bad_reply, kinds, explanation, tagger, restate,
     typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, tools_cache, forget, kept_words,
     checks_done.
 
@@ -254,35 +253,6 @@ explanation :-
     reason_third(sell, T2),
     check('reason_third/2 reads it in static mode', T2, vends),
     retractall(sell(_, _)), retractall(baker(_)).
-
-%% ---- the translator ------------------------------------------------------------------
-
-translator :-
-    section('the translator'),
-    fresh,
-    English = 'The noun "x_dog" means "dog". The noun "x_bread" means "bread". The verb "x_eats" means "eats". The article "x_the" means "the".',
-    reason_learn(English, Lesson),
-    yes_no(reason_ir('The dog eats the bread.', english, _), R0),
-    check('an English sentence of a plain lesson\'s words reads (the endpoint\'s English lesson)', R0, yes),
-    yes_no(reason_ir('The dog eats the cake.', english, _), R1),
-    check('one with a word no lesson knows does not', R1, no),
-    reason_set_mode(live),
-    assertz(reason_live_stub('eats the cake', 1,
-        '{"sentences": [{"n": 1, "verdict": "wrong", "words": [{"word": "cake", "class": "noun", "base": "cake"}]}]}')),
-    yes_no(reason_ir('The dog eats the cake.', english, _), R2),
-    check('live mode teaches the word as a lesson line, and the sentence reads', R2, yes),
-    findall(L, reason_live_lesson(ir(english), L), Ls),
-    check('the line in the English lesson\'s form', Ls, ['The noun "x_cake" means "cake".']),
-    reason_set_mode(static),
-    retractall(reason_live_stub(_, _, _)),
-    yes_no(reason_ir('The dog eats the cake.', english, _), R3),
-    check('and static mode reads it', R3, yes),
-    reason_live_forget,
-    catch(tr_lessons_moved, _, true),
-    yes_no(reason_ir('The dog eats the cake.', english, _), R4),
-    check('forgetting takes the line back', R4, no),
-    forall(member(T, Lesson), ignore(retract(T))),
-    catch(tr_lessons_moved, _, true).
 
 %% ---- the tagger, for a sentence the grammar refuses -----------------------------
 
