@@ -8,9 +8,12 @@
 %% whose facts are wrong, each fault said; each kind's template built
 %% from a hand-written sheet, run by the IR's reference on the sheet's own
 %% examples and by each writer's program over the edges of the
-%% parameters' types; the rounds with the model -- a wrong example
-%% corrected, a reply with no JSON, a sheet with faults, the repairs
-%% spent; and coding/plan/tasks.pl's check of a planned program.
+%% parameters' types; the edges of the parameters' ranges (since 2.5.0:
+%% an input with no outcome within the budget, an overflow no example
+%% names, a range's own end); the rounds with the model -- a wrong example
+%% corrected, a reply with no JSON, a sheet with faults, an edge fault
+%% repaired, the repairs spent; and coding/plan/tasks.pl's check of a
+%% planned program.
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/plan/ask.pl').
@@ -21,7 +24,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [formulas, sheet_faults, templates,
+    forall(member(S, [formulas, sheet_faults, templates, edges,
                       written(cocolog), written(python), written(c),
                       rounds, tasks, tool]),
            once(S)),
@@ -110,12 +113,21 @@ tq_bad('{"name":"b6","params":[{"name":"x","type":"float"}],"result":"int","comp
        ['`x\' is a float where an int is wanted']).
 tq_bad('{"name":"b7","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"helper(n) + 1"},"examples":[]}',
        ['`helper\' is no function of this program']).
-tq_bad('{"name":"b8","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"abs(if n > 0 then n else 0)"},"examples":[]}',
-       ['may stand only as a whole value']).
+tq_bad('{"name":"b8","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"formula","value":"n > 0 and (if n > 5 then n else 0) > 3"},"examples":[]}',
+       ['that gives a number may stand as a whole value or in brackets, but not in the right side of `and\' or `or\'']).
+tq_bad('{"name":"b13","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"fold","var":"i","from":"1","to":"if n > 0 then n else 0","start":"0","op":"add","term":"i"},"examples":[]}',
+       ['nor in a range\'s end']).
+tq_bad('{"name":"b14","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"(if n > 1 then 1 else 0) + (if n > 2 then 1 else 0) + (if n > 3 then 1 else 0) + (if n > 4 then 1 else 0) + (if n > 5 then 1 else 0) + (if n > 6 then 1 else 0) + (if n > 7 then 1 else 0) + (if n > 8 then 1 else 0) + (if n > 9 then 1 else 0)"},"examples":[]}',
+       ['a formula may hold eight if ... then ... else ... at most']).
 tq_bad('{"name":"b9","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"count","var":"i","from":"0","to":"n","where":"i"},"examples":[]}',
        ['count gives an int, and the result is a bool']).
 tq_bad('{"name":"b11","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"n","where":"i"},"examples":[]}',
        ['`i\' is an int, and a condition must be a bool']).
+tq_bad('{"name":"b12","params":[{"name":"n","type":"int","min":"x","max":5.5},{"name":"b","type":"bool","min":0},{"name":"x","type":"float","min":3,"max":1}],"result":"int","computation":{"kind":"formula","value":"n"},"examples":[]}',
+       ['parameter n: min must be a number that is an int; it was x',
+        'parameter n: max must be a number that is an int; it was 5.5',
+        'parameter b is a bool, which has no min',
+        'parameter x: min 3.0 is greater than max 1.0']).
 tq_bad('{"name":"b10","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"k","start":"n"}],"while":"k > 0","update":[],"result":"k"},"examples":[]}',
        ['no update, so the loop would never end']).
 
@@ -138,6 +150,9 @@ tq_sheet(is_prime, '{"name":"is_prime","params":[{"name":"n","type":"int"}],"res
 tq_sheet(has_even, '{"name":"has_even","params":[{"name":"a","type":"int"},{"name":"b","type":"int"}],"result":"bool","computation":{"kind":"any","var":"i","from":"a","to":"b","where":"i rem 2 == 0"},"examples":[{"args":[1,1],"value":false},{"args":[1,2],"value":true},{"args":[3,2],"value":false}]}').
 tq_sheet(gcd, '{"name":"gcd","params":[{"name":"a","type":"int"},{"name":"b","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"x","start":"abs(a)"},{"name":"y","start":"abs(b)"}],"while":"y != 0","update":[{"name":"x","value":"y"},{"name":"y","value":"x rem y"}],"result":"x"},"examples":[{"args":[12,18],"value":6},{"args":[0,5],"value":5},{"args":[-4,6],"value":2}]}').
 tq_sheet(collatz_steps, '{"name":"collatz_steps","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"n < 1","raise":"not_positive"}],"computation":{"kind":"iterate","state":[{"name":"k","start":"n"},{"name":"steps","start":0}],"while":"k != 1","update":[{"name":"k","value":"if k rem 2 == 0 then k quot 2 else 3 * k + 1"},{"name":"steps","value":"steps + 1"}],"result":"steps"},"examples":[{"args":[6],"value":8},{"args":[1],"value":0},{"args":[0],"raise":"not_positive"}]}').
+tq_sheet(divisors, '{"name":"divisors","params":[{"name":"n","type":"int","min":1,"max":1000000000}],"result":"int","requires":[{"when":"n < 1","raise":"not_positive"}],"computation":{"kind":"iterate","state":[{"name":"m","start":"n"},{"name":"d","start":"2"},{"name":"count","start":"1"},{"name":"e","start":"0"}],"while":"m > 1","update":[{"name":"m","value":"if m rem d == 0 then m quot d else m"},{"name":"e","value":"if m rem d == 0 then e + 1 else 0"},{"name":"count","value":"count * (if m rem d == 0 then 1 else e + 1)"},{"name":"d","value":"if m rem d == 0 then d else (if d * d > m then m else d + 1)"}],"result":"count * (e + 1)"},"examples":[{"args":[1],"value":1},{"args":[12],"value":6},{"args":[36],"value":9},{"args":[7],"value":2},{"args":[0],"raise":"not_positive"}]}').
+tq_sheet(halves_over_two, '{"name":"halves_over_two","params":[{"name":"n","type":"int","min":0,"max":1000}],"result":"int","requires":[{"when":"if n > 500 then n rem 2 == 1 else false","raise":"odd_big"}],"computation":{"kind":"count","var":"i","from":"1","to":"n","where":"(if i rem 2 == 0 then i quot 2 else i) > 2"},"examples":[{"args":[6],"value":3},{"args":[0],"value":0},{"args":[501],"raise":"odd_big"},{"args":[502],"value":499}]}').
+tq_sheet(sum_over_ten, '{"name":"sum_over_ten","params":[{"name":"a","type":"int"},{"name":"b","type":"int"}],"result":"bool","computation":{"kind":"formula","value":"a > 0 and (if b > 9223372036854775807 - a then false else a + b > 10)"},"examples":[{"args":[5,6],"value":true},{"args":[5,5],"value":false},{"args":[-1,20],"value":false},{"args":[1,9223372036854775807],"value":false}]}').
 tq_sheet(countdown, '{"name":"countdown","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"n","start":"n"}],"while":"n > 0","update":[{"name":"n","value":"n - 3"}],"result":"n"},"examples":[{"args":[10],"value":-2},{"args":[0],"value":0}]}').
 
 tq_sheets(Sheets) :-
@@ -152,10 +167,10 @@ templates :-
     check('the sheets make a program that passes the check', Es, []),
     plan_examples(P, Sheets, Ms),
     check('every example, by the reference', Ms, []),
-    findall(K, ( member(sheet(_, _, _, _, C, _), Sheets), functor(C, K, _) ), Ks0),
+    findall(K, ( member(sheet(_, _, _, _, C, _, _), Sheets), functor(C, K, _) ), Ks0),
     sort(Ks0, Ks),
     check('every kind is among them', Ks, [all, any, count, first, fold, formula, iterate]),
-    plan_examples(P, [sheet(factorial, [], int, [], none, [example([5], value(100))])], Ms1),
+    plan_examples(P, [sheet(factorial, [], int, [], none, [example([5], value(100))], [])], Ms1),
     findall(T, ( member(M, Ms1), plan_mismatch_said(M, T) ), Ts1),
     check('a wrong example is said',
           Ts1, ['example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120']),
@@ -168,6 +183,22 @@ templates :-
                        [assign(product, binary(mul, var(product), var(i))),
                         assign(i, binary(add, var(i), int(1)))]),
                  return(var(product))]),
+    plan_formula('abs(if n > 0 then n else 0) + 1', ok(AB)),
+    plan_program(lifted, [sheet(lifted, [param(n, int)], int, [], formula(f(v, AB)), [], [n-range(any, any)])], LP, LEs),
+    check('a bracketed if makes a program', LEs, []),
+    LP = program(_, [function(lifted, _, _, LBody)]),
+    check('a bracketed if is lifted to the top of its formula',
+          LBody, [if(binary(gt, var(n), int(0)),
+                     [return(binary(add, unary(abs, var(n)), int(1)))],
+                     [return(binary(add, unary(abs, int(0)), int(1)))])]),
+    program_call(P, halves_over_two, [1002], O1),
+    check('a range is kept: an argument past its max is refused', O1, raised(out_of_range)),
+    program_call(P, divisors, [0], O2),
+    check('the sheet\'s own refusal comes before the range\'s', O2, raised(not_positive)),
+    plan_examples(P, [sheet(halves_over_two, [], int, [], none, [example([2000], value(1))], [])], Ms2),
+    findall(T, ( member(M, Ms2), plan_mismatch_said(M, T) ), Ts2),
+    check('an example outside the range, said',
+          Ts2, ['example halves_over_two(2000): the example says the value 1, and the sheet\'s formulas give the error out_of_range (an argument is outside its parameter\'s min and max)']),
     memberchk(function(gcd, _, _, GBody), Defs),
     check('the iterate template: each update from the old values',
           GBody, [assign(x, unary(abs, var(a))), assign(y, unary(abs, var(b))),
@@ -176,6 +207,54 @@ templates :-
                          assign(next_y, binary(rem, var(x), var(y))),
                          assign(x, var(next_x)), assign(y, var(next_y))]),
                   return(var(x))]).
+
+%% ---- the edges ---------------------------------------------------------------------
+%%
+%% At 20 000 steps an edge, so that the section is quick: the hand-written
+%% sheets give no range, and each loop up through 2^31 - 1 is named, as
+%% are abs of the least int (gcd) and 3k + 1 at 2^63 - 1 (collatz).
+
+tq_isqrt_linear('{"name":"isqrt","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"n < 0","raise":"negative_input"}],"computation":{"kind":"first","var":"i","from":"0","to":"n","where":"(i + 1) * (i + 1) > n","otherwise":"0"},"examples":[{"args":[15],"value":3},{"args":[-1],"raise":"negative_input"}]}').
+tq_isqrt_halving('{"name":"isqrt","params":[{"name":"n","type":"int","min":0}],"result":"int","requires":[{"when":"n < 0","raise":"negative_input"}],"computation":{"kind":"iterate","state":[{"name":"lo","start":"0"},{"name":"hi","start":"if n < 3037000499 then n else 3037000499"}],"while":"lo < hi","update":[{"name":"lo","value":"if (lo + (hi - lo + 1) quot 2) <= n quot (lo + (hi - lo + 1) quot 2) then lo + (hi - lo + 1) quot 2 else lo"},{"name":"hi","value":"if (lo + (hi - lo + 1) quot 2) <= n quot (lo + (hi - lo + 1) quot 2) then hi else lo + (hi - lo + 1) quot 2 - 1"}],"result":"lo"},"examples":[{"args":[15],"value":3},{"args":[16],"value":4},{"args":[0],"value":0}]}').
+
+tq_edges(T, Faults) :-
+    json_parse(T, J), plan_sheet(J, S, []),
+    plan_program(e, [S], P, []),
+    plan_edges(P, [S], [steps(20000)], Faults).
+
+%% The function an edge sentence names: the text from `edge ' to `('.
+tq_edge_name(X, F) :-
+    sub_atom(X, 5, _, 0, R), sub_atom(R, B, _, _, '('), !, sub_atom(R, 0, B, _, F).
+
+edges :-
+    section('the edges of the ranges'),
+    tq_sheets(Sheets),
+    plan_program(kinds, Sheets, P, []),
+    plan_edges(P, Sheets, [steps(20000)], Fs),
+    findall(F, ( member(X, Fs), tq_edge_name(X, F) ), Names),
+    check('the hand-written sheets, which give no range: what each edge names',
+          Names, [sum_squares, max_mod, min_gap, mean_to, count_threes, first_square_over,
+                  no_divisor, is_prime, gcd, gcd, collatz_steps, collatz_steps, countdown]),
+    nth1(1, Fs, F1),
+    check('an input with no outcome, said', F1,
+          'edge sum_squares(2147483647): no outcome within 20000 steps; every input in the ranges of the parameters must give its outcome within 20000 steps: choose a computation of fewer steps, or give the range the task allows (min, max)'),
+    nth1(9, Fs, F9),
+    check('an overflow no example names, said', F9,
+          'edge gcd(-9223372036854775808,18): raises int_overflow, and no example of gcd raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows'),
+    tq_isqrt_linear(L), tq_edges(L, FL),
+    findall(T, ( member(X2, FL), sub_atom(X2, 0, 30, _, T) ), TL),
+    check('isqrt as a search up through 0 to n: the edges stop at the first with no outcome',
+          TL, ['edge isqrt(2147483647): no out']),
+    tq_isqrt_halving(H), tq_edges(H, FH),
+    check('isqrt as a search that halves, from 0: no fault', FH, []),
+    C1 = '{"name":"count_divisors","params":[{"name":"n","type":"int","min":1,"max":1000}],"result":"int","computation":{"kind":"count","var":"d","from":"1","to":"n","where":"n rem d == 0"},"examples":[{"args":[12],"value":6}]}',
+    tq_edges(C1, FC1),
+    check('a count up through a range of 1 to 1000: no fault', FC1, []),
+    atomic_list_concat(Parts, '"max":1000', C1),
+    atomic_list_concat(Parts, '"max":100000', C2),
+    tq_edges(C2, FC2),
+    findall(T, ( member(X3, FC2), sub_atom(X3, 0, 27, _, T) ), TC2),
+    check('the same to 100000: the range\'s own end is an edge', TC2, ['edge count_divisors(100000)']).
 
 %% Each writer's program: the sheets' examples, and every function over
 %% the edges of its parameters' types (an int from the small set, as a
@@ -186,8 +265,8 @@ written(Target) :-
     (   tq_here(Target)
     ->  tq_sheets(Sheets),
         plan_program(kinds, Sheets, P, []),
-        findall(call(F, A), ( member(sheet(F, _, _, _, _, Exs), Sheets), member(example(A, _), Exs) ), C1),
-        findall(call(F, A), ( member(sheet(F, Ps, _, _, _, _), Sheets), tq_args(Ps, A) ), C2),
+        findall(call(F, A), ( member(sheet(F, _, _, _, _, Exs, _), Sheets), member(example(A, _), Exs) ), C1),
+        findall(call(F, A), ( member(sheet(F, Ps, _, _, _, _, _), Sheets), tq_args(Ps, A) ), C2),
         append(C1, C2, Cs),
         findall(I-C, nth1(I, Cs, C), Calls),
         length(Calls, N),
@@ -251,13 +330,30 @@ rounds :-
     (   R4 = failed(_, Log4) -> length(Log4, N4) ; N4 = R4 ),
     check('the repairs spent: one round and two repairs, then failed', N4, 3),
     retractall(reason_live_stub(_, _, _)),
-    assertz(reason_live_stub('a helper', plan, '{"functions":[{"name":"is_prime","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"formula","value":"n >= 2 and no_divisor(n)"},"examples":[{"args":[7],"value":true},{"args":[9],"value":false}]},{"name":"no_divisor","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"all","var":"d","from":"2","to":"n - 1","where":"n rem d != 0"},"examples":[{"args":[7],"value":true},{"args":[8],"value":false}]}]}')),
+    assertz(reason_live_stub('a helper', plan, '{"functions":[{"name":"is_prime","params":[{"name":"n","type":"int","max":10000}],"result":"bool","computation":{"kind":"formula","value":"n >= 2 and no_divisor(n)"},"examples":[{"args":[7],"value":true},{"args":[9],"value":false}]},{"name":"no_divisor","params":[{"name":"n","type":"int","min":0,"max":10000}],"result":"bool","computation":{"kind":"all","var":"d","from":"2","to":"n - 1","where":"n rem d != 0"},"examples":[{"args":[7],"value":true},{"args":[8],"value":false}]}]}')),
     program_plan('a helper', [], R5),
     (   R5 = planned(P5, _, _)
     ->  plan_task_check(P5, is_prime, W5),
         check('a function and its helper, in one reply', W5, [])
     ;   check('a function and its helper', R5, planned)
     ),
+    retractall(reason_live_stub(_, _, _)),
+    tq_isqrt_linear(L), tq_isqrt_halving(H),
+    atomic_list_concat(['{"functions":[', L, ']}'], LR),
+    atomic_list_concat(['{"functions":[', H, ']}'], HR),
+    assertz(reason_live_stub('the isqrt', plan, LR)),
+    assertz(reason_live_stub('edge isqrt(2147483647): no outcome', plan_repair, HR)),
+    program_plan('the isqrt', [edges(steps(20000))], R6),
+    (   R6 = planned(P6, _, Log6)
+    ->  findall(N6, ( member(round(_, K6), Log6), length(K6, N6) ), Ns6),
+        check('an edge with no outcome, then a computation that halves: faults a round', Ns6, [1, 0]),
+        plan_task_check(P6, isqrt, W6),
+        check('and the program gives every case of the task, 2^63 - 1 too', W6, [])
+    ;   check('an edge with no outcome, then a computation that halves', R6, planned)
+    ),
+    program_plan('the isqrt', [edges(false), repairs(0)], R7),
+    (   R7 = planned(_, _, Log7) -> true ; Log7 = R7 ),
+    check('with no edge check, the search up through 0 to n is made', Log7, [round(plan, [])]),
     retractall(reason_live_stub(_, _, _)).
 
 tq_wrong_factorial('{"functions":[{"name":"factorial","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"n < 0","raise":"negative_input"}],"computation":{"kind":"fold","var":"i","from":"1","to":"n","start":"1","op":"mul","term":"i"},"examples":[{"args":[5],"value":100},{"args":[0],"value":1}]}]}').

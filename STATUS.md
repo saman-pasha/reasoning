@@ -12,6 +12,102 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.5.0: the edges of each function, in the ranges its task allows
+
+The step after 2.4.0 that the owner approved ("yes, next"): run each
+function on the edges of its inputs, so that a computation right on every
+example and too long or overflowing at the top of its range (2.4.0's
+isqrt) is found by the rules, not by the task's cases; and, as the
+proposal said, a task says the size of its inputs where the whole type is
+too much for it. A MINOR version: `plan_edges/3,4`, a parameter's range
+(`min`, `max`), `program_plan/3`'s `edges(E)`, the `out_of_range`
+refusal and the bracketed `if` are new; a sheet is `sheet/7`.
+
+| file | what |
+|---|---|
+| `coding/plan/sheet.pl` | a number parameter's RANGE (`min`, `max`: what the task allows; a JSON number or a number's text, an int for an int, none for a bool). `plan_edges/3,4`: each function run on `program_values/2`'s values of its type that lie in the range and on the range's ends, one parameter at a time, the others as in the first example that gives a value, a million steps an input (`steps(N)`); an input with no outcome is a fault, and so is an int_overflow, float_overflow or zero_division that no example of the function raises; a function's edges stop at the first input with no outcome, and three faults a function at most are said. A RANGE IS KEPT: after the sheet's own refusals, an argument outside it raises `out_of_range` (`pls_ranges_ir/3`). A BRACKETED IF: one whose branches are bools is said in place, `(C and A) or (not C and B)`; one whose branches are numbers is lifted to the top of its value or condition (`pls_lift/2`), and refused in the right side of `and` or `or` and in a range's end; eight a formula at most |
+| `coding/plan/ask.pl` | the prompt asks for each number parameter's range, says the edges and the million steps, and asks for an example of each overflow an edge raises where the task means it; the edges are run once the examples agree, and their faults go to the repair round as the examples' do (`edges(false)`, `edges(steps(N))`); a model that rests after a failed call is asked all the same, as the cache answers what it holds (`pla_model`) |
+| `coding/plan/tasks.pl` | count_divisors and count_primes say their size (at most 10^9, at most 1000), each with a case at it: 119 cases |
+| `live.pl` | a reply with no text says why it stopped (`max_tokens`) in the line that says it asks once more, and in the failure; A REST STOPS CALLS, NOT THE CACHE: while the model rests, a request asked before is answered, and any other is refused with no call (`lv_post/5`) |
+| `test/plan.pl` | 95 checks (74 at 2.4.0): the ranges' faults, the edges of the hand-written sheets and of isqrt's two computations, the ranges kept, the bracketed ifs (a divisor count by factorization, a count whose condition holds an if, an overflow guard in the right side of `and`) by the reference and by each writer, a repair round from an edge's fault with a stub model |
+| `tutorials/15-plan.pl` | section 8: the edges, and a range kept |
+
+THE LIVE RUN (`tools/plan/bench.pl`, `REASON_LIVE_EFFORT=medium`,
+`REASON_LIVE_MAX_TOKENS=20000`): **21 of 21 tasks made, every case of
+every task right -- 119 of 119 -- by the reference and by each program
+written in Cocolog, Python and C.** 17 tasks in one round, 4 in two. Its
+25 replies are in `cache/`, and the same run with any key is answered
+from the files (`tools/plan/results.txt`; a replay with a key that is no
+key gave the same report, 25 replies from the cache, no call). A reply no
+request of the run asks (one at another limit, or of a round the rules
+now judge otherwise) is not kept, and 2.4.0's 21 replies answer 2.4.0's
+prompt alone.
+
+What the runs found:
+
+- THE MODEL THINKS MUCH LONGER ON THIS PROMPT. At the default 8 000 output
+  tokens, the first run's is_prime reply stopped at the limit with a
+  thinking block and no text, twice, and the model rested, so the 18
+  tasks after it were not asked. live.pl names the stop reason since: at
+  20 000, gcd's first reply said `max_tokens` (its second was made). That
+  run's 30 calls counted 214 503 output tokens, some 7 000 a call;
+  2.4.0's runs counted 31 031 for their 21 replies and the tries before
+  them.
+- The edges did what they are for: smallest_divisor came as a search up
+  through 2 to n (no outcome at 2^31 - 1) and was mended to a search up to
+  the square root; to_fahrenheit overflows at 1.0e308 and -1.0e308, and
+  the model added the two examples; isqrt came as a search that halves,
+  right at 2^63 - 1, where 2.4.0's was a search up through 0 to n. The
+  model's is_prime is a Miller-Rabin test with the bases 2 to 37, right
+  for every 64-bit n.
+- A FAULT OF THE NEW FEATURE, mended: the model gives ranges the task
+  never stated (count_primes: `"max": 2000`, then a count up through
+  1999), and the edges, run inside them, pass. Unkept, such a program
+  answered count_primes(2001) wrong, with no error. The range is now kept:
+  the program refuses what nothing checked.
+- The edges moved count_divisors to a factorization, whose updates want an
+  if inside a product (`count * (if m rem d == 0 then 1 else e + 1)`):
+  three rounds failed on `may stand only as a whole value`. The formula
+  language reads a bracketed if since, and the prompt is unchanged, so the
+  replies in cache/ stayed valid, as with 2.4.0's `rem(x, y)`; binomial's
+  and triangle_kind's first sheets, which held one too, are made in one
+  round from the same replies. triangle_kind's guard `... and (if a > max
+  - c then true else b < a + c)` is why an if of bools is said in place:
+  lifted, it would compute `max - c` for a negative c, and overflow.
+- TWO TASKS ASKED TOO MUCH OF THE WHOLE TYPE. count_divisors over every
+  int: its first reply, read with the bracketed if, has no outcome at
+  2^53 + 1 (3 * 107 * 28 059 810 762 433: trial division to that factor's
+  root is past a million steps), and its repair round stopped at the
+  20 000-token limit twice, 40 000 tokens for nothing. count_primes: with
+  no array there is no sieve, and a million steps count the primes below
+  some thousands; asked for every int, the model gave a max of its own
+  once (2000), and once an example, 10 000, past a million steps. Each
+  task says its size now, as a person who asks for such a function would,
+  and each was made with the range it says.
+- After count_divisors's failed call, the model rested, and the 15 tasks
+  after it were `no model`, the 14 the cache held among them --
+  `program_plan/3` asked
+  `reason_live_ready`, which fails while the model rests. A rest stops
+  calls, not the cache, since (above).
+
+Tokens: the five runs of 2.5.0 counted 286 917 output tokens (21 828,
+214 503, 40 000, 3 332, 6 254; the first and the third stopped) and
+14 516 input tokens, and read 39 168 more from the API's prompt cache.
+
+Not done:
+
+- A range is the model's guess where the task names none, and the rules
+  keep it; a task that names a size is held to it only by the task's own
+  cases. The rules could read the size from the task's words, or ask for
+  it apart.
+- The edges are values, not a proof: a trial division up to the square
+  root passes them (2^63 - 1 and 2^53 + 1 have small factors, 2^31 - 1's
+  root is 46 341) and loops some three thousand million times at a prime
+  near 2^63.
+- An if in a range's end is refused (a loop reads its bound at each
+  step); a template could read it once before the loop.
+- No lists, strings or records, and one program a task, as at 2.4.0.
+
 ## 2.4.0: a task in words made a program, the model giving facts alone
 
 The road the owner asked for ("The goal is to use llm only as a

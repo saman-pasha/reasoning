@@ -53,7 +53,8 @@
 %%         The last failed call's HTTP status (none where no reply came)
 %%         and its time (get_time/1); and, for 300 seconds after it, the
 %%         seconds left of the rest in which reason_live_ready fails
-%%         (since 1.229.0).
+%%         (since 1.229.0). A rest stops calls, not the cache: a request
+%%         asked before is answered while it lasts (since 2.5.0).
 %%     reason_live_stats(-Pairs)
 %%     reason_live_stats_reset
 %%         This process's counts: calls, prompt and completion tokens,
@@ -2099,16 +2100,32 @@ lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
     (   lv_reply_text(Api, J, Reply),
         Reply \== ''
     ->  true
-    ;   Tries > 1
-    ->  catch(format(user_error, "reason live: a reply with no text; asking once more~n", []), _, true),
+    ;   lv_stop_reason(J, Stop),
+        Tries > 1
+    ->  catch(format(user_error, "reason live: a reply with no text (it stopped: ~w); asking once more~n", [Stop]), _, true),
         T1 is Tries - 1,
         lv_backend_text(Api, Url, Key, Body, T1, Reply)
-    ;   lv_failed(_, 200, 'a reply with no text'),
+    ;   lv_stop_reason(J, Stop),
+        format(atom(Why), 'a reply with no text (it stopped: ~w)', [Stop]),
+        lv_failed(_, 200, Why),
         fail
     ).
 
+%% Why a reply stopped: Anthropic's stop_reason, OpenAI's finish_reason
+%% (max_tokens and length are the limit: REASON_LIVE_MAX_TOKENS).
+lv_stop_reason(J, Stop) :-
+    (   lv_get(J, stop_reason, S), atom(S) -> Stop = S
+    ;   lv_get(J, choices, [C|_]), lv_get(C, finish_reason, S), atom(S) -> Stop = S
+    ;   Stop = unknown
+    ).
+
 %% one request: the reply parsed, its tokens counted; a failure said once.
-%% A request asked before is answered from the cache with no call.
+%% A request asked before is answered from the cache with no call. A REST
+%% STOPS CALLS, NOT THE CACHE (since 2.5.0): while the model rests after a
+%% failed call, a request asked before is answered as ever, and any other
+%% is refused here, with no call -- through 2.4.0 only reason_live_ready
+%% kept the rest, and coding/plan/'s run, whose last 19 tasks were in the
+%% cache, made none of them after one task's call failed.
 lv_post(Api, Url, Key, Body, J) :-
     json_codes(Body, Codes),
     (   reason_api_cache_file(Url, Codes, File)
@@ -2119,6 +2136,9 @@ lv_post(Api, Url, Key, Body, J) :-
         reason_api_cache_get(File, Kept),
         catch(json_parse(Kept, J), _, fail)
     ->  lv_count(cache_hits)
+    ;   lv_resting
+    ->  catch(format(user_error, "reason live: the model rests after a failed call; a request not in the cache is not asked~n", []), _, true),
+        fail
     ;   lv_int('REASON_LIVE_TIMEOUT', 120, Timeout),
         lv_headers(Api, Key, Headers),
         append(Headers, [timeout(Timeout), max_size(16777216)], Opts),

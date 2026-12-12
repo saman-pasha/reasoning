@@ -9,7 +9,16 @@
 %% function says them; Cases are Args-Outcome, worked out by plain
 %% arithmetic apart from the model and from coding/ir/program.pl (the
 %% edges of 64 bits among them: 21! and fib(93) are past an int, and
-%% isqrt(2^63 - 1) asks a formula that does not square past it).
+%% isqrt(2^63 - 1) asks a formula that does not square past it). A task
+%% says the size of its inputs where the whole type is too much for it
+%% (since 2.5.0). count_divisors: at most 10^9 (2^9 * 5^9, with 100
+%% divisors; 999 999 937 is the greatest prime below it): asked for every
+%% int, the model thought to its limit twice, as no computation of the
+%% kinds reaches the factors of 2^53 + 1 in a million steps.
+%% count_primes: at most 1000 (168 primes below it): with no array there
+%% is no sieve, and a million steps count the primes below some thousands;
+%% asked for every int, the model gave a max of its own once (2000), and
+%% once an example, 10 000, past a million steps.
 %% plan_task_check/3 runs a planned program on a task's cases by the IR's
 %% reference: Wrong is each Args-Said-Got where they differ, a float the
 %% same within a billionth of its size, or no_function(F) where the
@@ -36,8 +45,9 @@ plan_task(collatz_steps, collatz_steps,
     'collatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one. Raise not_positive when n is less than 1.',
     [[1]-value(0), [6]-value(8), [27]-value(111), [0]-raised(not_positive)]).
 plan_task(count_divisors, count_divisors,
-    'count_divisors(n: int) -> int: how many positive integers divide n exactly. Raise not_positive when n is less than 1.',
-    [[1]-value(1), [7]-value(2), [12]-value(6), [36]-value(9), [0]-raised(not_positive)]).
+    'count_divisors(n: int) -> int: how many positive integers divide n exactly, for n at most 1000000000. Raise not_positive when n is less than 1.',
+    [[1]-value(1), [7]-value(2), [12]-value(6), [36]-value(9), [0]-raised(not_positive),
+     [1000000000]-value(100), [999999937]-value(2)]).
 plan_task(fibonacci, fibonacci,
     'fibonacci(n: int) -> int: the n-th Fibonacci number, where fibonacci(0) is 0 and fibonacci(1) is 1. Raise negative_input when n is negative.',
     [[0]-value(0), [1]-value(1), [10]-value(55), [50]-value(12586269025),
@@ -90,8 +100,9 @@ plan_task(compound, compound,
     [[1000.0, 0.05, 10]-value(1628.894626777442), [100.0, 0.0, 5]-value(100.0), [100.0, 0.1, 0]-value(100.0),
      [1.0, 1.0, 10]-value(1024.0), [1.0, 0.5, -1]-raised(negative_years)]).
 plan_task(count_primes, count_primes,
-    'count_primes(n: int) -> int: how many prime numbers are less than n.',
-    [[10]-value(4), [2]-value(0), [3]-value(1), [100]-value(25), [0]-value(0)]).
+    'count_primes(n: int) -> int: how many prime numbers are less than n, for n at most 1000.',
+    [[10]-value(4), [2]-value(0), [3]-value(1), [100]-value(25), [0]-value(0),
+     [1000]-value(168)]).
 
 plan_task_check(Program, Id, Wrong) :-
     plan_task(Id, F, _, Cases),

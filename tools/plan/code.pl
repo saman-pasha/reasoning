@@ -81,7 +81,7 @@ pc_write(Target, P) :-
 %% outcomes are the reference's, or the writer is at fault.
 pc_run(ir, _, _, yes) :- !.
 pc_run(Target, P, Sheets, Ok) :-
-    findall(call(F, A), ( member(sheet(F, _, _, _, _, Exs), Sheets), member(example(A, _), Exs) ), Cs),
+    findall(call(F, A), ( member(sheet(F, _, _, _, _, Exs, _), Sheets), member(example(A, _), Exs) ), Cs),
     findall(I-C, nth1(I, Cs, C), Calls),
     program_run(Target, P, Calls, R),
     (   R = outcomes(Pairs)

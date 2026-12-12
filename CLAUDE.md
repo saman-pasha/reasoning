@@ -171,6 +171,35 @@ lesson 15). What a session must keep:
   the reader: the first live run wrote `rem(x, y)` in four sheets of five,
   and the formula language reads `quot(a, b)` and `rem(a, b)` since,
   where a change of the prompt would have asked all again.
+* **The edges are the rules' own check** (2.5.0, `plan_edges/3,4`): the
+  examples are the model's, and a computation right on all of them can be
+  too long at the top of its range (2.4.0's isqrt). A number parameter's
+  `min` and `max` are a FACT of the task, which the model gives; the rules
+  run the edges inside them, a million steps each, and stop a function's
+  edges at its first input with no outcome (each later one would run the
+  whole budget again: the reference does some 150 000 steps a second). An
+  overflow no example raises is asked as a question, and the model answers
+  it with an example or a change. **A test gives the edges a small budget**
+  (`plan_edges/4`'s `steps(N)`, `program_plan/3`'s `edges(steps(N))`):
+  at a million, one sheet's edges took 21 seconds.
+* **A bracketed if is said in other words, never compiled** (2.5.0,
+  `pls_lift/2` and `pls_ir/5`'s cond in coding/plan/sheet.pl): the IR has
+  no conditional expression. An if whose branches are bools is said in
+  place, `(C and A) or (not C and B)`; one whose branches are numbers is
+  lifted to the top of its slot, the formula written once for each
+  branch, and is refused in the right side of `and` or `or` (lifted, it
+  would be decided where the formula does not look: triangle_kind's
+  overflow guard `x and (if a > max - c then ...)` overflows there for a
+  negative c) and in a range's end. The edges moved count_divisors from a
+  count up through 1 to n to a factorization, whose updates want an if
+  inside a product; the prompt still says `a whole value', so the replies
+  in cache/ stay valid, as with `rem(x, y)`.
+* **A range is kept** (2.5.0, `pls_ranges_ir/3`): an argument outside the
+  sheet's min and max raises `out_of_range`, after the sheet's own
+  refusals. The model gives ranges the task never stated (count_primes'
+  `"max": 2000`, its count up through 1999), and the edges are run inside
+  them alone: unkept, such a program passes every check and answers wrong
+  past its max.
 * **The live run uses `REASON_LIVE_EFFORT`**: with no effort sent (the
   default where the URL is not api.anthropic.com), the first call ended its
   turn after a thinking block with no text; `medium` gave sheets (every
@@ -178,6 +207,17 @@ lesson 15). What a session must keep:
   in the runs before it). **A reply with no text and no tool call is
   never kept in the cache** (live.pl's `lv_reply_cut/2`, since 2.4.0):
   kept, it answered every later try of the request with nothing.
+* **The plan run wants `REASON_LIVE_MAX_TOKENS=20000`** (2.5.0): the
+  prompt with ranges and edges makes the model think much longer; at the
+  default 8 000 is_prime's reply was a thinking block cut at the limit,
+  twice. The line that asks once more names the stop reason
+  (`max_tokens`); each such try is a full limit of output tokens paid for
+  nothing, and none is kept. **A rest
+  stops calls, not the cache** (`lv_post/5`): through 2.4.0 a failed call
+  made every later task of the run `no model`, the cached ones too, as
+  `program_plan/3` asked `reason_live_ready`; it asks `pla_model` now,
+  which takes a resting model, and lv_post refuses a request not in the
+  cache while the rest lasts.
 
 ## The answer loop (the owner, 2026-12-07)
 

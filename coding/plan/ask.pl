@@ -10,9 +10,11 @@
 %% a kind of computation from a fixed list, its formulas, and examples).
 %% The rules read each sheet, build the program by the kind's template,
 %% check it (coding/ir/program.pl), and run each example by the IR's
-%% reference. A fault of any of these -- a sheet that does not read, a
-%% type that does not fit, an example whose outcome the formulas do not
-%% give -- is said in a sentence, and the model is asked again with its
+%% reference, and (since 2.5.0) runs each function on the edges of its
+%% parameters' ranges (plan_edges/3). A fault of any of these -- a sheet
+%% that does not read, a type that does not fit, an example whose outcome
+%% the formulas do not give, an edge with no outcome within a million
+%% steps or with an overflow no example names -- is said in a sentence, and the model is asked again with its
 %% last reply and the sentences (round `plan_repair'), up to `repairs'
 %% times. The model writes no line of code: the writers of
 %% coding/compiler/ write the program in Cocolog, Python or C.
@@ -22,6 +24,8 @@
 %% round's reply ([] for the reply that was planned). Options:
 %%   name(N)      the program's name (default task)
 %%   repairs(R)   repair rounds at most (2)
+%%   edges(E)     false: no edge check; steps(N): N steps an edge, not a
+%%                million (true)
 %%
 %% The model is library(reasoning/live)'s (lv_ask/4: its key, model and
 %% cache, and its stubs, reason_live_stub(Key, Round, Reply), for a test):
@@ -37,10 +41,11 @@ program_plan(Task, Result) :-
 program_plan(Task, Options, Result) :-
     (   memberchk(name(Name), Options) -> true ; Name = task ),
     (   memberchk(repairs(R), Options) -> true ; R = 2 ),
-    (   reason_live_ready
+    (   memberchk(edges(E), Options) -> true ; E = true ),
+    (   pla_model
     ->  plan_prompt(System),
         format(atom(User), 'TASK:~n~w~n~nGive the sheets.', [Task]),
-        pla_round(plan, System, User, Task, Name, R, [], Result)
+        pla_round(plan, System, User, Task, Name-E, R, [], Result)
     ;   Result = failed(['no model'], [])
     ).
 
@@ -63,8 +68,20 @@ pla_round(Round, System, User, Task, Name, R, Log0, Result) :-
         Result = failed(['the model gave no reply'], Log)
     ).
 
-%% The reply judged: ok(Program, Sheets) or faults(Sentences).
-pla_judge(Reply, Name, Outcome) :-
+%% A model to ask: one that is ready, or one that rests after a failed
+%% call, as the cache answers a request asked before with no call
+%% (library(reasoning/live) refuses any other while it rests).
+pla_model :-
+    reason_live_ready, !.
+pla_model :-
+    reason_live_resting(_),
+    lv_key(_, _),
+    lv_model(_).
+
+%% The reply judged: ok(Program, Sheets) or faults(Sentences). The edges
+%% are run only once every example agrees: a formula that is wrong gives
+%% edges that say nothing.
+pla_judge(Reply, Name-E, Outcome) :-
     (   lv_json(Reply, J)
     ->  (   lv_get(J, functions, Fs0), is_list(Fs0), Fs0 \== []
         ->  pla_sheets(Fs0, 1, Sheets, Faults0),
@@ -74,10 +91,15 @@ pla_judge(Reply, Name, Outcome) :-
                 (   Faults1 \== []
                 ->  Outcome = faults(Faults1)
                 ;   plan_examples(Program, Sheets, Ms),
-                    (   Ms == []
-                    ->  Outcome = ok(Program, Sheets)
-                    ;   findall(T, ( member(M, Ms), plan_mismatch_said(M, T) ), Ts),
+                    (   Ms \== []
+                    ->  findall(T, ( member(M, Ms), plan_mismatch_said(M, T) ), Ts),
                         Outcome = faults(Ts)
+                    ;   E \== false,
+                        ( E = steps(N) -> EO = [steps(N)] ; EO = [] ),
+                        plan_edges(Program, Sheets, EO, Es),
+                        Es \== []
+                    ->  Outcome = faults(Es)
+                    ;   Outcome = ok(Program, Sheets)
                     )
                 )
             )
@@ -92,7 +114,7 @@ pla_judge(Reply, Name, Outcome) :-
 pla_sheets([], _, [], []).
 pla_sheets([J|Js], I, [S|Ss], Faults) :-
     plan_sheet(J, S, Fs0),
-    S = sheet(F, _, _, _, _, Exs),
+    S = sheet(F, _, _, _, _, Exs, _),
     length(Exs, NE),
     (   NE < 2, Fs0 == []
     ->  Fs1 = ['give two examples at least, each with its outcome']
@@ -122,7 +144,7 @@ plan_prompt(System) :-
 '',
 'A SHEET:',
 '{"name": NAME,',
-' "params": [{"name": NAME, "type": "int" | "float" | "bool"}, ...],',
+' "params": [{"name": NAME, "type": "int" | "float" | "bool", "min": NUMBER, "max": NUMBER}, ...],',
 ' "result": "int" | "float" | "bool",',
 ' "requires": [{"when": FORMULA, "raise": NAME}, ...],',
 ' "computation": COMPUTATION,',
@@ -131,6 +153,8 @@ plan_prompt(System) :-
 'A NAME has lower-case letters, digits and single underscores, with a letter first. Use the names that the task gives.',
 '"requires" are the inputs that the function refuses, tested in order before the computation, each with the name of its error.',
 'An int has 64 bits: a result past it raises int_overflow. A float is a double. A division by zero raises zero_division; it needs no requires rule.',
+'"min" and "max" are the least and the greatest value of a number parameter that the task allows. Leave them out where the task allows any value of the type.',
+'The rules run each function on the edges of these ranges (the ends, and values such as 0, -1, 2^31, 2^53 and 2^63 - 1 inside them), one parameter at a time, the others as in your first example. Each such input must give its outcome within a million steps (a step is about one operation). For a range of large numbers, use a computation that halves or divides, not a loop through the range. Each int_overflow, float_overflow or zero_division that such an input raises must be in an example, where the task means it.',
 '',
 'COMPUTATION is one of these kinds. In a range, "from" and "to" are both included, and the variable counts up by 1.',
 '{"kind": "formula", "value": F}',

@@ -131,15 +131,35 @@ writers write it.
   the model writes no control structure. The formula language is the
   usual one (`+ - * /`, `quot`, `rem`, the comparisons, `and or not`,
   `abs`, `float`, `trunc`, calls of the program's other functions, and
-  `if C then A else B` as a whole value); `//`, `%`, `=`, `&&`, `||`, `!`
-  and `**` are refused by name, as each means another thing in another
+  `if C then A else B` as a whole value, and since 2.5.0 in brackets: one
+  whose branches are bools anywhere, said `(C and A) or (not C and B)`;
+  one whose branches are numbers lifted to the top of its value or
+  condition, `E[if C then A else B]` being `if C then E[A] else E[B]`, so
+  C is decided before the rest of E -- not in the right side of `and` or
+  `or`, where it would be decided where the formula does not look, nor in
+  a range's end; eight at most in a formula); `//`, `%`, `=`, `&&`, `||`,
+  `!` and `**` are refused by name, as each means another thing in another
   language. `plan_examples/3` runs each example by the reference and
-  names each one whose outcome the formulas do not give.
+  names each one whose outcome the formulas do not give. Since 2.5.0 a
+  number parameter may give its range (`min`, `max`: what the task
+  allows), and `plan_edges/3,4` runs each function on the edges of the
+  ranges -- `program_values/2`'s values of the type inside the range and
+  the range's own ends, one parameter at a time, the others as in the
+  first example that gives a value: an input with no outcome within a
+  million steps is a fault (a computation right on every example and too
+  long at the top: 2.4.0's isqrt), and so is an int_overflow,
+  float_overflow or zero_division no example of the function raises. A
+  function's edges stop at its first input with no outcome. A range is
+  KEPT: after the sheet's own refusals, an argument outside it raises
+  `out_of_range`, so an input nothing checked is refused, never answered
+  (a count up through a max the model gave would answer wrong past it).
 - `plan/ask.pl`: `program_plan/2,3` asks the model for the sheets
   (library(reasoning/live)'s `lv_ask/4`, its cache and its stubs), reads
   them, builds and checks the program, runs the examples, and where any
   of it fails asks again with the reply and the faults said in sentences
-  (round `plan_repair`, two at most by default). The model decides
+  (round `plan_repair`, two at most by default). The edges are run once
+  the examples agree (`edges(false)` turns them off, `edges(steps(N))`
+  gives another budget). The model decides
   whether an example or a formula is wrong; the rules only find that the
   two disagree.
 - `plan/tasks.pl`: 21 tasks, each with cases whose outcomes were worked

@@ -25,11 +25,20 @@
 %% the sentences (program_plan/3's repair round). The model decides which
 %% of the two is wrong; the rules only find that they disagree.
 %%
-%% Sections 6 and 7 need a python3 and a clang on the path.
+%% THE EDGES (since 2.5.0). A computation can be right on every example
+%% and too long at the top of its range. Each number parameter may say the
+%% range the task allows (`min', `max'), and the rules run each function
+%% on the edges of those ranges: an input with no outcome within a million
+%% steps is a fault, and so is an overflow no example names. A range is
+%% kept: the program refuses an argument outside it (out_of_range), as
+%% nothing checked it there.
+%%
+%% Section 6 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/ask)).
 :- use_module(library(reasoning/coding/plan/tasks)).
 :- use_module(library(reasoning/coding/compiler/run)).
+:- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/reason)).
 :- use_module(library(json)).
 
@@ -41,6 +50,7 @@ main :-
     the_rounds,
     written,
     the_task_cases,
+    the_edges,
     format("~ndone~n", []).
 
 %% ---- 1. a sheet ---------------------------------------------------------------
@@ -52,7 +62,7 @@ lesson_sheet('{"name": "factorial", "params": [{"name": "n", "type": "int"}], "r
 a_sheet :-
     lesson_sheet(T),
     json_parse(T, J),
-    plan_sheet(J, sheet(F, Ps, R, _, C, Exs), Errors),
+    plan_sheet(J, sheet(F, Ps, R, _, C, Exs, _), Errors),
     must('the faults of the sheet', Errors, []),
     must('the function', F/Ps/R, factorial/[param(n, int)]/int),
     functor(C, Kind, _),
@@ -95,8 +105,8 @@ the_examples :-
     plan_program(lesson, [S], P, []),
     plan_examples(P, [S], Ms),
     must('the examples the formulas do not give', Ms, []),
-    S = sheet(F, Ps, R, Rq, C, _),
-    plan_examples(P, [sheet(F, Ps, R, Rq, C, [example([5], value(100))])], [M]),
+    S = sheet(F, Ps, R, Rq, C, _, Rs),
+    plan_examples(P, [sheet(F, Ps, R, Rq, C, [example([5], value(100))], Rs)], [M]),
     plan_mismatch_said(M, Text),
     must('a wrong example, said', Text,
          'example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120').
@@ -160,6 +170,38 @@ the_task_cases :-
     must('the task\'s cases', N, 6),
     plan_task_check(P, factorial, Wrong),
     must('the cases the program gets wrong', Wrong, []).
+
+%% ---- 8. the edges -------------------------------------------------------------
+
+%% isqrt as a search up through 0 to n is right on its examples, and has
+%% no outcome in time at 2^31 - 1; as a search that halves, from 0 (its
+%% range: "min": 0), every edge has its outcome. The lesson gives an edge
+%% 20 000 steps, so that it is quick; the default is a million.
+lesson_isqrt(search, '{"name":"isqrt","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"n < 0","raise":"negative_input"}],"computation":{"kind":"first","var":"i","from":"0","to":"n","where":"(i + 1) * (i + 1) > n","otherwise":"0"},"examples":[{"args":[15],"value":3},{"args":[-1],"raise":"negative_input"}]}').
+lesson_isqrt(halving, '{"name":"isqrt","params":[{"name":"n","type":"int","min":0}],"result":"int","requires":[{"when":"n < 0","raise":"negative_input"}],"computation":{"kind":"iterate","state":[{"name":"lo","start":"0"},{"name":"hi","start":"if n < 3037000499 then n else 3037000499"}],"while":"lo < hi","update":[{"name":"lo","value":"if (lo + (hi - lo + 1) quot 2) <= n quot (lo + (hi - lo + 1) quot 2) then lo + (hi - lo + 1) quot 2 else lo"},{"name":"hi","value":"if (lo + (hi - lo + 1) quot 2) <= n quot (lo + (hi - lo + 1) quot 2) then hi else lo + (hi - lo + 1) quot 2 - 1"}],"result":"lo"},"examples":[{"args":[15],"value":3},{"args":[16],"value":4},{"args":[0],"value":0}]}').
+
+the_edges :-
+    lesson_isqrt(search, T1), json_parse(T1, J1), plan_sheet(J1, S1, []),
+    plan_program(lesson, [S1], P1, []),
+    plan_examples(P1, [S1], M1),
+    must('the search up through 0 to n: the examples it gets wrong', M1, []),
+    plan_edges(P1, [S1], [steps(20000)], [F1|_]),
+    sub_atom(F1, 0, 53, _, Said),
+    must('its first edge fault', Said, 'edge isqrt(2147483647): no outcome within 20000 steps'),
+    lesson_isqrt(halving, T2), json_parse(T2, J2), plan_sheet(J2, S2, []),
+    plan_program(lesson, [S2], P2, []),
+    plan_edges(P2, [S2], [steps(20000)], F2),
+    must('the search that halves: its edge faults', F2, []),
+    plan_task_check(P2, isqrt, W2),
+    must('the cases of the task it gets wrong, 2^63 - 1 among them', W2, []),
+    atomic_list_concat(Parts, '"min":0', T2),
+    atomic_list_concat(Parts, '"min":0,"max":100', T3),
+    json_parse(T3, J3), plan_sheet(J3, S3, []),
+    plan_program(lesson, [S3], P3, []),
+    program_call(P3, isqrt, [101], O3),
+    must('with "max": 100, isqrt(101)', O3, raised(out_of_range)),
+    program_call(P3, isqrt, [-1], O4),
+    must('and isqrt(-1): the sheet\'s own refusal first', O4, raised(negative_input)).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
