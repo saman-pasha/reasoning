@@ -273,10 +273,28 @@ writers write it.
   facts run by the reference, the edges run. Each fault goes back to the
   concept it names, which is asked again with the fault said (round
   `derive_repair`, two at most a concept), and a concept that a repair
-  names is asked in turn. Options: `name(N)`, `repairs(R)`,
-  `questions(Q)` (40 questions at most) and `edges(E)`. The model says
-  what each concept MEANS; the reasoning decides which concepts there
-  are, in what order they are asked, and when the program is whole.
+  names is asked in turn. Since 2.9.0, once the check passes, THE PROBE:
+  the check holds only what the facts hold (2.8.0's live B-Tree passed it
+  and was wrong on every tree of three levels, which no fact held), so the
+  reasoning makes inputs of the task's function bigger than any fact's
+  (the longest fact's lists two and three times as long, random ints over
+  a wider span), asks the model for their outcomes once (round
+  `derive_probe`), and runs the program on them. Where one differs, it
+  runs the program again with a trace (`program_call/5`'s `trace/1`) and
+  WALKS the calls down from the task's function, asking the model what
+  each call should give (round `derive_fact`, six calls a question, the
+  first wrong call walked into), until it stands at a call whose outcome
+  is wrong while its own calls' are right -- an algorithmic debugging,
+  the model the oracle. That concept takes the right outcome as a TAUGHT
+  fact, kept through its repairs; a call a fact of its concept already
+  answers is asked of nobody, and an answer the program agrees with is
+  taught too, for the calls before the first wrong one. The check then says the fact to the concept's repair round,
+  its repairs counted again. Options: `name(N)`, `repairs(R)`,
+  `questions(Q)` (40 questions at most), `edges(E)` and `probes(P)` (4
+  rounds; 0 for none). The model says what each concept MEANS and what a
+  call should give; the reasoning decides which concepts there are, in
+  what order they are asked, which calls to ask about, and when the
+  program is whole.
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a

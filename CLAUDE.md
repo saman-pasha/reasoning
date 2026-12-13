@@ -375,6 +375,33 @@ session must keep:
   `coding/plan/tasks.pl` are what found it. A method-B program is judged
   by those cases and by a fuzz against a program apart from it, never by
   its own rounds.
+* **reasoning 2.9.0 added the probe** (the owner: "fix repair loop to
+  reach 300/300"): once the check passes, the reasoning makes bigger
+  inputs of the task's function than any fact's (`dv_probe_calls/3`),
+  asks the model their outcomes ONCE a run (kept in Tried as
+  `'$answers'`: they are the task's, whatever the definitions, and each
+  probe round after the first asks nothing), and where the program
+  differs it WALKS the calls (`dv_locate/7`, `dv_descend/8`,
+  `dv_children/8`) over a trace of the reference
+  (`program_call/5`'s `trace(Calls)`, `call(Id, Parent, F, Args,
+  Outcome)`), asking the model what each call should give, the first
+  wrong one walked into, to the concept at fault. What keeps it sound:
+  - **Only a call's FIRST wrong child is walked into**: a later child's
+    input is already wrong, and a right outcome of a wrong input is no
+    question.
+  - **The probe's facts and an ancestor's are taught to nobody**: taught
+    to the task's function or to a call above the fault, they would send
+    the repair to a concept that only passes the fault on. The concept
+    found takes its fact; an answer the program agrees with is taught to
+    its concept, only for a call before the first wrong one of its batch
+    (`dv_before_wrong/3`: a call after it runs on a wrong input); a taught fact is kept through a repair
+    (`dv_keep_taught/3`) and answers a later walk without a question.
+  - **A concept found starts its repairs again**: a fact it never saw is
+    a new reason to ask, and the probes bound the rounds.
+  - **A signature keeps each type as its text** (`'list(int)'`): a reader
+    of a type takes it through `dv_sig_terms/3` -- the first cut matched
+    `list(T)` against the text, made no probe input at all, and the stub
+    test was green over it.
 
 ## The answer loop (the owner, 2026-12-07)
 

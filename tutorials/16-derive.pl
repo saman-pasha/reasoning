@@ -33,6 +33,15 @@
 %% concept it names, which is asked again with the fault said in a
 %% sentence.
 %%
+%% THE PROBE (since 2.9.0). The check holds what the facts hold, and no
+%% more. Once it passes, the reasoning makes BIGGER inputs of the task's
+%% function than any fact's, asks the model for their outcomes, and runs
+%% the program on them. Where one differs, it walks the calls the program
+%% made and asks the model what each should give, first wrong call first,
+%% down to the concept whose outcome is wrong while its own calls' are
+%% right. That concept takes the fact and is asked again. Sections 2 to 5
+%% turn the probe off (probes(0)); section 6 shows it.
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -47,6 +56,7 @@ main :-
     a_repair,
     written,
     the_task_cases,
+    the_probe,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -92,12 +102,12 @@ lesson_stub(Key, Round, Lines) :-
 lesson_program(P) :-
     lesson_stubs,
     plan_task(is_prime, _, Task, _),
-    program_derive(Task, [name(lesson)], planned(P, _, _)).
+    program_derive(Task, [name(lesson), probes(0)], planned(P, _, _)).
 
 a_concept_found :-
     lesson_stubs,
     plan_task(is_prime, _, Task, _),
-    program_derive(Task, [name(lesson)], Result),
+    program_derive(Task, [name(lesson), probes(0)], Result),
     (   Result = planned(_, Sheets, Log)
     ->  must('the questions the reasoning asked', Log,
              [round(derive(is_prime), []), round(derive(count_divisors), [])]),
@@ -127,7 +137,7 @@ a_repair :-
                 [Def, 'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(12345) is 15.',
                  'FACT: digit_sum(-9223372036854775808) raises int_overflow.']),
     plan_task(digit_sum, _, Task, _),
-    program_derive(Task, [name(lesson)], Result),
+    program_derive(Task, [name(lesson), probes(0)], Result),
     (   Result = planned(P, _, Log)
     ->  findall(R, member(round(R, _), Log), Rs),
         must('the rounds', Rs, [derive(digit_sum), check, derive_repair(digit_sum)]),
@@ -162,6 +172,62 @@ the_task_cases :-
     lesson_program(P),
     plan_task_check(P, is_prime, Wrong),
     must('the cases of the task is_prime it gets wrong', Wrong, []).
+
+
+%% ---- 6. the probe -------------------------------------------------------------
+
+%% max_upto looks at xs[0], xs[i - 1] and xs[i] alone: right on every list
+%% of three elements or fewer -- every fact -- and wrong past them. The
+%% stub gives the running maxima of the probe's longer lists, and of the
+%% max_upto calls running_max made on them; the repair gives the right
+%% definition.
+probe_stubs :-
+    retractall(reason_live_stub(_, _, _)),
+    lesson_stub('THE CONCEPT TO DEFINE:\nrunning_max(xs: list(int))', derive,
+                ['DEFINITION: running_max(xs) is the list of max_upto(xs, i) for i from 0 to len(xs) - 1.',
+                 'RANGE: xs is from 0 to 100.',
+                 'FACT: running_max([]) is [].', 'FACT: running_max([3, 1, 4]) is [3, 3, 4].']),
+    lesson_stub('THE CONCEPT TO DEFINE:\nmax_upto, a concept', derive,
+                ['SIGNATURE: max_upto(xs: list(int), i: int) -> int',
+                 'DEFINITION: max_upto(xs, i) is the greatest of xs[j] for j from abs(i - 1) to i, starting from xs[0].',
+                 'RANGE: i is from 0 to 100.',
+                 'FACT: max_upto([3, 1, 4], 2) is 4.', 'FACT: max_upto([7], 0) is 7.']),
+    lesson_stub('YOUR LAST ANSWER', derive_repair,
+                ['SIGNATURE: max_upto(xs: list(int), i: int) -> int',
+                 'DEFINITION: max_upto(xs, i) is the greatest of xs[j] for j from 1 to i, starting from xs[0].',
+                 'RANGE: i is from 0 to 100.',
+                 'FACT: max_upto([3, 1, 4], 2) is 4.', 'FACT: max_upto([7], 0) is 7.']),
+    Known = [c(running_max, sig(running_max, [xs-'list(int)'], 'list(int)'), '',
+               def(json([]), [], [range(xs, 0, 100)],
+                   [fact(running_max, [[]], value([])), fact(running_max, [[3, 1, 4]], value([3, 3, 4]))], [], ''))],
+    dv_probe_calls(running_max, Known, Calls),
+    findall(L, ( member(call(_, [Xs]), Calls), lesson_running_max(Xs, M),
+                 format(atom(L), 'FACT: running_max(~w) is ~w.', [Xs, M]) ), PLs),
+    lesson_stub('THE QUESTION:', derive_probe, PLs),
+    findall(L, ( member(call(_, [Xs]), Calls), lesson_running_max(Xs, M), nth0(I, M, V),
+                 format(atom(L), 'FACT: max_upto(~w, ~w) is ~w.', [Xs, I, V]) ), FLs),
+    lesson_stub('THE QUESTION:', derive_fact, FLs).
+
+lesson_running_max([], []).
+lesson_running_max([X|Xs], [X|Ms]) :- lesson_running_max_(Xs, X, Ms).
+lesson_running_max_([], _, []).
+lesson_running_max_([X|Xs], M0, [M|Ms]) :- M is max(M0, X), lesson_running_max_(Xs, M, Ms).
+
+the_probe :-
+    probe_stubs,
+    plan_task(running_max, _, Task, _),
+    program_derive(Task, [name(lesson)], Result),
+    (   Result = planned(P, _, Log)
+    ->  findall(R, ( member(round(R, _), Log), R \= derive_fact(_) ), Rs),
+        must('the rounds, the questions about the calls aside', Rs,
+             [derive(running_max), derive(max_upto), derive_probe(running_max), probe,
+              located(max_upto), check, derive_repair(max_upto), probe]),
+        memberchk(round(located(max_upto), [Said]), Log),
+        show('the concept the walk found', Said),
+        plan_task_check(P, running_max, Wrong),
+        must('the cases of the task running_max it gets wrong', Wrong, [])
+    ;   must('the program is made', Result, planned)
+    ).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

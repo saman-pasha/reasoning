@@ -79,3 +79,17 @@ btree_levels        made, 34 round(s), faults 0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,3,0,
 
 made 1 of 1; every case right 0; cases right 5 of 9; every case right in all three written programs 0
 live (the run): [calls-29,prompt_tokens-17335,completion_tokens-178164,cache_hits-3,cost_nanodollars-0]
+
+# tools/plan/bench.pl --method derive btree_levels, reasoning 2.9.0: method B with the probe
+# (REASON_LIVE_EFFORT=medium, REASON_LIVE_MAX_TOKENS=64000). The first 34 rounds are 2.8.0's,
+# answered from its 29 replies in cache/. Then the probe: 4 inputs bigger than any fact's
+# (derive_probe, 1 call), a difference at btree_levels, a walk down the calls of the
+# reference (derive_fact, 8 calls) that located btree_insert_descend, the check, 1 repair,
+# and a probe that passed. The live run made 10 calls, 43 086 completion tokens; the 39
+# replies hold 235 589 completion tokens in all. This replay is from cache/ (39 hits).
+# On 300 random key lists the programs give the Python B-Tree's outcome on 300: STATUS.md, 2.9.0.
+
+btree_levels        made, 48 round(s), faults 0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,3,0,1,0,2,0,0,0,1,0,1,0,3,0,2,0,0,1,0,0,1,0,0,0,0,0,0,0,0,1,1,0,0  reference 9/9  cocolog 9/9  python 9/9  c 9/9
+
+made 1 of 1; every case right 1; cases right 9 of 9; every case right in all three written programs 1
+live (the run): [calls-39,prompt_tokens-4249,completion_tokens-43086,cache_hits-29,cost_nanodollars-0]

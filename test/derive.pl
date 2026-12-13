@@ -8,9 +8,12 @@
 %% The sections: the definition forms read alone; answers that do not
 %% read; a concept the reasoning finds (is_prime asks for count_divisors);
 %% an iteration with a refusal; a wrong fact and the repair; a task in
-%% words, its signature asked; lists and a helper; a binary search tree of
-%% nine concepts, held to a Prolog one on random keys and written in the
-%% three languages; and tools/plan/code.pl --method derive.
+%% words, its signature asked; a concept of no inputs; lists and a helper;
+%% the probe (since 2.9.0: a helper wrong only past its facts, found by
+%% asking about the calls the program made, and repaired); a binary
+%% search tree of nine concepts, held to a Prolog one on random keys and
+%% written in the three languages; and tools/plan/code.pl --method
+%% derive. The sections before the probe's turn it off (probes(0)).
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/plan/derive.pl').
@@ -20,7 +23,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, tree,
+    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -149,7 +152,7 @@ found :-
              'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.', 'FACT: count_divisors(0) is 0.']),
     plan_task(is_prime, _, Text, _),
     reason_live_stats_reset,
-    program_derive(Text, [name(is_prime)], R),
+    program_derive(Text, [name(is_prime), probes(0)], R),
     (   R = planned(P, Sheets, Log)
     ->  check('the questions: the task\'s concept, then the one its definition calls', Log,
               [round(derive(is_prime), []), round(derive(count_divisors), [])]),
@@ -188,7 +191,7 @@ iteration :-
              'FACT: collatz_steps(1) is 0.', 'FACT: collatz_steps(6) is 8.',
              'FACT: collatz_steps(0) raises not_positive.', 'FACT: collatz_steps(-5) raises not_positive.']),
     plan_task(collatz_steps, _, Text, _),
-    program_derive(Text, [name(collatz)], R),
+    program_derive(Text, [name(collatz), probes(0)], R),
     (   R = planned(P, [S], Log)
     ->  check('one question', Log, [round(derive(collatz_steps), [])]),
         S = sheet(_, _, _, Rq, Comp, _, _),
@@ -213,7 +216,7 @@ repair :-
             [Def, 'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(12345) is 14.', 'FACT: digit_sum(-909) is 18.',
              'FACT: digit_sum(-9223372036854775808) raises int_overflow.']),
     plan_task(digit_sum, _, Text, _),
-    program_derive(Text, [name(ds)], R),
+    program_derive(Text, [name(ds), probes(0)], R),
     (   R = planned(P, _, Log)
     ->  check('the question, the check\'s fault, the question again', Log,
               [round(derive(digit_sum), []),
@@ -242,7 +245,7 @@ in_words :-
              'DEFINITION: sum_squares(n) is the sum of i * i for i from 1 to n.',
              'RANGE: n is from 0 to 10000.',
              'FACT: sum_squares(0) is 0.', 'FACT: sum_squares(3) is 14.', 'FACT: sum_squares(10) is 385.']),
-    program_derive('the sum of the squares of the integers from 1 to n', [], R),
+    program_derive('the sum of the squares of the integers from 1 to n', [probes(0)], R),
     (   R = planned(P, _, Log)
     ->  check('the task\'s concept named by its signature', Log, [round(derive(sum_squares), [])]),
         program_call(P, sum_squares, [100], [], O),
@@ -261,7 +264,7 @@ no_inputs :-
              'FACT: plus_base(1) is 11.', 'FACT: plus_base(-10) is 0.']),
     td_stub('THE CONCEPT TO DEFINE:\nbase_value, a concept of 0 input(s)', derive,
             ['SIGNATURE: base_value() -> int', 'DEFINITION: base_value() is 10.', 'FACT: base_value() is 10.']),
-    program_derive('plus_base(n: int) -> int: n plus ten.', [name(pb)], R),
+    program_derive('plus_base(n: int) -> int: n plus ten.', [name(pb), probes(0)], R),
     (   R = planned(P, _, Log)
     ->  check('two questions, no repair', Log, [round(derive(plus_base), []), round(derive(base_value), [])]),
         forall(member(T, [cocolog, python, c]),
@@ -294,13 +297,88 @@ lists :-
              'RANGE: i is from 0 to 100.',
              'FACT: max_upto([3, 1, 4], 1) is 3.', 'FACT: max_upto([3, 1, 4], 2) is 4.', 'FACT: max_upto([7], 0) is 7.']),
     plan_task(running_max, _, Text, _),
-    program_derive(Text, [name(rm)], R),
+    program_derive(Text, [name(rm), probes(0)], R),
     (   R = planned(P, _, Log)
     ->  check('two questions', Log, [round(derive(running_max), []), round(derive(max_upto), [])]),
         plan_task_check(P, running_max, W),
         check('the program gives every case of the task', W, [])
     ;   check('running_max derived', R, planned)
     ).
+
+%% ---- the probe ----------------------------------------------------------------------
+%%
+%% max_upto looks at xs[0], xs[i - 1] and xs[i] alone: right on every list
+%% of three elements or fewer, so on every fact, and wrong past them. The
+%% probe asks the model (a stub) for running_max of two longer lists; the
+%% program differs; the walk asks about the max_upto calls running_max
+%% made, finds the first wrong one, and max_upto takes the fact and is
+%% repaired; the probe run again (on the outcomes the model gave once)
+%% agrees.
+probe :-
+    section('the probe: a fault no fact held, found by asking about the calls'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nrunning_max(xs: list(int))', derive,
+            ['DEFINITION: running_max(xs) is the list of max_upto(xs, i) for i from 0 to len(xs) - 1.',
+             'RANGE: xs is from 0 to 100.',
+             'FACT: running_max([]) is [].', 'FACT: running_max([3, 1, 4]) is [3, 3, 4].',
+             'FACT: running_max([-2, -5]) is [-2, -2].']),
+    td_stub('THE CONCEPT TO DEFINE:\nmax_upto, a concept', derive,
+            ['SIGNATURE: max_upto(xs: list(int), i: int) -> int',
+             'DEFINITION: max_upto(xs, i) is the greatest of xs[j] for j from abs(i - 1) to i, starting from xs[0].',
+             'RANGE: i is from 0 to 100.',
+             'FACT: max_upto([3, 1, 4], 1) is 3.', 'FACT: max_upto([3, 1, 4], 2) is 4.', 'FACT: max_upto([7], 0) is 7.']),
+    td_stub('YOUR LAST ANSWER', derive_repair,
+            ['SIGNATURE: max_upto(xs: list(int), i: int) -> int',
+             'DEFINITION: max_upto(xs, i) is the greatest of xs[j] for j from 1 to i, starting from xs[0].',
+             'RANGE: i is from 0 to 100.',
+             'FACT: max_upto([3, 1, 4], 1) is 3.', 'FACT: max_upto([3, 1, 4], 2) is 4.', 'FACT: max_upto([7], 0) is 7.']),
+    %% the inputs the probe will make, and the model's outcomes of them and
+    %% of the calls the walk asks about: the running maxima
+    dv_probe_calls(running_max,
+                   [c(running_max, sig(running_max, [xs-'list(int)'], 'list(int)'), '',
+                      def(json([]), [], [range(xs, 0, 100)],
+                          [fact(running_max, [[]], value([])), fact(running_max, [[3, 1, 4]], value([3, 3, 4])),
+                           fact(running_max, [[-2, -5]], value([-2, -2]))], [], ''))],
+                   Calls),
+    length(Calls, NC),
+    check('the probe\'s inputs: the longest fact\'s list made two and three times as long', NC, 2),
+    findall(L, ( member(call(_, [Xs]), Calls), td_running_max(Xs, M),
+                 format(atom(L), 'FACT: running_max(~w) is ~w.', [Xs, M]) ), PLs),
+    td_stub('THE QUESTION:', derive_probe, PLs),
+    findall(L, ( member(call(_, [Xs]), Calls), td_running_max(Xs, M), nth0(I, M, V),
+                 format(atom(L), 'FACT: max_upto(~w, ~w) is ~w.', [Xs, I, V]) ), FLs),
+    td_stub('THE QUESTION:', derive_fact, FLs),
+    plan_task(running_max, _, Text, _),
+    program_derive(Text, [name(rm)], R),
+    (   R = planned(P, Sheets, Log)
+    ->  findall(N, ( member(round(N, _), Log), N \= derive_fact(_) ), Ns),
+        check('the rounds (the questions about the calls aside)', Ns,
+              [derive(running_max), derive(max_upto), derive_probe(running_max), probe, located(max_upto),
+               check, derive_repair(max_upto), probe]),
+        aggregate_all(count, member(round(derive_fact(running_max), []), Log), NF),
+        ( NF >= 1 -> Asked = yes ; Asked = NF ),
+        check('the walk asked about running_max\'s calls', Asked, yes),
+        (   memberchk(round(located(max_upto), [Said]), Log), sub_atom(Said, 0, _, _, 'max_upto([')
+        ->  Loc = said
+        ;   Loc = Log
+        ),
+        check('the located concept, said with its call', Loc, said),
+        last(Log, Last),
+        check('the probe asked again agrees', Last, round(probe, [])),
+        memberchk(sheet(max_upto, _, _, _, _, Exs, _), Sheets), length(Exs, NE),
+        ( NE > 3 -> Kept = yes ; Kept = NE ),
+        check('max_upto keeps what it was taught, beside its 3 facts', Kept, yes),
+        set_random(seed(9)),
+        findall(Xs, ( between(1, 30, K), N is K mod 12, length(Xs, N), maplist([E]>>(E is random(41) - 20), Xs) ), Lists),
+        findall(Xs, ( member(Xs, Lists), td_running_max(Xs, M), program_call(P, running_max, [Xs], O), O \== value(M) ), Bad),
+        check('the program, held to running maxima on 30 random lists', Bad, [])
+    ;   check('running_max derived with the probe', R, planned)
+    ).
+
+td_running_max([], []).
+td_running_max([X|Xs], [X|Ms]) :- td_running_max_(Xs, X, Ms).
+td_running_max_([], _, []).
+td_running_max_([X|Xs], M0, [M|Ms]) :- M is max(M0, X), td_running_max_(Xs, M, Ms).
 
 %% ---- a tree: nine concepts ---------------------------------------------------------
 %%
@@ -315,7 +393,7 @@ tree :-
     td_bst_stubs,
     td_bst_task(Text),
     reason_live_stats_reset,
-    program_derive(Text, [name(bst)], R),
+    program_derive(Text, [name(bst), probes(0)], R),
     (   R = planned(P, Sheets, Log)
     ->  findall(N, member(round(derive(N), _), Log), Ns),
         check('the concepts, in the order the reasoning found them', Ns,

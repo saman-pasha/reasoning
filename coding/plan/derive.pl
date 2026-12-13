@@ -30,7 +30,13 @@
 %%      built, checked, run on the facts and on the edges as method A's;
 %%   5. a fault is said to the concept it is about, alone: its last answer
 %%      and the sentences, and the model answers for that concept again
-%%      (round `derive_repair'), `repairs' times at most for each.
+%%      (round `derive_repair'), `repairs' times at most for each;
+%%   6. once the check passes, THE PROBE (since 2.9.0, below): inputs of
+%%      the task's function bigger than any fact's, their outcomes asked
+%%      of the model and held to the program's; where one differs, the
+%%      calls the program made are walked, the model asked what each
+%%      should give, to the concept whose outcome is wrong while its own
+%%      calls' are right, and that concept takes the fact and is repaired.
 %%
 %% The model gives no JSON, no kind's name and no list of functions: it
 %% defines one meaning at a time, and the program's parts are the ones
@@ -38,16 +44,23 @@
 %% planned(Program, Sheets, Log) or failed(Faults, Log), Log a list of
 %% round(derive(Concept) | derive_repair(Concept), Faults), the faults of
 %% the answer as it was read, and round(check, Faults), the faults the
-%% check of the whole program found, before the questions they start.
+%% check of the whole program found, before the questions they start;
+%% since 2.9.0 round(derive_probe(Concept) | derive_fact(Concept),
+%% Faults) for a question of the probe (the calls the model gave no
+%% outcome of), round(probe, Differences), and round(located(Concept),
+%% [Sentence]) for the concept the walk found.
 %% Options:
 %%   name(N)        the program's name (task)
 %%   repairs(R)     questions again about one concept, at most (2)
 %%   questions(Q)   questions in all, at most (40)
 %%   edges(E)       as program_plan/3's
+%%   probes(P)      rounds of the probe, at most (4; 0 for none)
 %%
 %% A stub for a test is reason_live_stub(Key, derive, Reply) (or
-%% derive_repair), Key a part of the question: `THE CONCEPT TO
-%% DEFINE:\nname' names the concept the question is about.
+%% derive_repair, derive_probe, derive_fact), Key a part of the question:
+%% `THE CONCEPT TO DEFINE:\nname' names the concept the question is
+%% about, and a call a probe's question asks about is written as it is
+%% (`  name(1, [2, 3])').
 
 :- use_module('coding/plan/sheet.pl').
 :- use_module('coding/plan/ask.pl').
@@ -63,21 +76,25 @@ program_derive(Task, Options, Result) :-
     (   memberchk(repairs(R), Options) -> true ; R = 2 ),
     (   memberchk(questions(Q), Options) -> true ; Q = 40 ),
     (   memberchk(edges(E), Options) -> true ; E = true ),
+    (   memberchk(probes(PN), Options) -> true ; PN = 4 ),
     (   pla_model
     ->  (   dv_task_signature(Task, Sig)
         ->  Sig = sig(F, Ps, _), length(Ps, N), W = w(F, N, root(Sig))
         ;   W = w('$root', _, root(none))
         ),
-        dv_loop(dv(Task, Name-E, R, none, [], [W], Q, [], []), Result)
+        dv_loop(dv(Task, Name-E-PN, R, none, [], [W], Q, [], []), Result)
     ;   Result = failed(['no model'], [])
     ).
 
 %% ---- the loop ------------------------------------------------------------------------
 %%
-%% dv(Task, Name-Edges, Repairs, Root, Known, Agenda, Questions, Log, Tried):
-%% Root the task's concept's name once known; Known [c(Name, Sig, Answer,
-%% Def)] in the order they were defined; Agenda [w(Name, Arity, Use)];
-%% Tried [Name-K], the repairs asked of each concept.
+%% dv(Task, Name-Edges-Probes, Repairs, Root, Known, Agenda, Questions,
+%% Log, Tried): Root the task's concept's name once known; Known
+%% [c(Name, Sig, Answer, Def)] in the order they were defined; Agenda
+%% [w(Name, Arity, Use)]; Tried [Name-K], the repairs asked of each
+%% concept, '$probe'-K, the probe's rounds, and '$answers'-Facts, the
+%% model's outcomes of the probe's inputs (asked once: they are the
+%% task's, whatever the definitions).
 
 dv_loop(dv(T, NE, R, Root, Known, [W|Ws], Q, Log, Tried), Result) :- !,
     W = w(N, _, _),
@@ -88,7 +105,7 @@ dv_loop(dv(T, NE, R, Root, Known, [W|Ws], Q, Log, Tried), Result) :- !,
 dv_loop(dv(T, NE, R, Root, Known, [], Q, Log, Tried), Result) :-
     dv_check(Root, Known, NE, Outcome),
     (   Outcome = ok(Program, Sheets)
-    ->  Result = planned(Program, Sheets, Log)
+    ->  dv_probe(dv(T, NE, R, Root, Known, [], Q, Log, Tried), Program, Sheets, Result)
     ;   Outcome = faults(Fs),
         append(Log, [round(check, Fs)], Log1),
         dv_group(Fs, Root, Known, Groups),
@@ -130,10 +147,11 @@ dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Then) :-
             append(Log, [round(Said, Fs)], Log1),
             dv_tried(N, Prev, Tried, Tried1, K),
             (   Fs == []
-            ->  C = c(CN, _, _, def(_, _, _, _, Calls, _)),
-                dv_replace(Known, C, Known1),
+            ->  dv_keep_taught(Known, C, C1),
+                C1 = c(CN, _, _, def(_, _, _, _, Calls, _)),
+                dv_replace(Known, C1, Known1),
                 ( Root == none -> Root1 = CN ; Root1 = Root ),
-                dv_wants(Calls, CN, C, Known1, Ws, Ws1),
+                dv_wants(Calls, CN, C1, Known1, Ws, Ws1),
                 dv_next(Then, dv(T, NE, R, Root1, Known1, Ws1, Q1, Log1, Tried1))
             ;   K >= R
             ->  dv_done(Then, failed(Fs, Log1))
@@ -194,7 +212,7 @@ dv_use(_, _, _, Sig, root(Sig)).
 %% The concepts the task's concept reaches, made sheets, then the program
 %% built, checked, its facts run by the reference, and its edges: the
 %% faults of each, or the program.
-dv_check(Root, Known, Name-E, Outcome) :-
+dv_check(Root, Known, Name-E-_, Outcome) :-
     dv_reached(Root, Known, Cs),
     findall(S-Fs, ( member(C, Cs), dv_sheet(C, S, Fs) ), SFs),
     findall(F, ( member(_-Fs1, SFs), member(F, Fs1) ), Faults0),
@@ -251,6 +269,7 @@ dv_param_json(P, T, Ranges, [name-P, type-T|MM]) :-
 
 dv_fact_json(fact(_, As, value(V)), json([args-As, value-V])).
 dv_fact_json(fact(_, As, raised(K)), json([args-As, raise-K])).
+dv_fact_json(taught(_, As, O), J) :- dv_fact_json(fact(_, As, O), J).
 
 %% Each fault given to the concept it names: `example F(', `edge F(' or
 %% `F: '; any other is the task's concept's.
@@ -278,6 +297,388 @@ dv_ident_codes([C|Cs], [C|Ns], R) :-
     ( code_type(C, alnum) ; C == 0'_ ), !,
     dv_ident_codes(Cs, Ns, R).
 dv_ident_codes(R, [], R).
+
+%% ---- the probe ----------------------------------------------------------------------
+%%
+%% THE PROBE (since 2.9.0). The check holds what the facts hold and no
+%% more: 2.8.0's live B-Tree passed it and was wrong on every tree of three
+%% levels or more, as no fact of a concept held one. Once the check
+%% passes, the reasoning makes inputs of the task's function BIGGER than
+%% any of its facts' (dv_probe_calls/3), asks the model for their outcomes
+%% from the task's meaning (round derive_probe), and runs the program on
+%% them. Where an outcome differs, it finds the concept at fault: it runs
+%% the program on that input with a trace (program_call/5's trace/1) and
+%% walks the calls down from the task's function, asking the model what
+%% each call should give (round derive_fact), the first wrong call first,
+%% until it stands at a call whose outcome is wrong while the outcomes of
+%% its own calls are right: that concept's definition is wrong (an
+%% algorithmic debugging, Shapiro's, with the model the oracle). The
+%% concept TAKES the right outcome as a TAUGHT fact, which stays with it
+%% after a repair; the check says the fact to its repair round as any
+%% fact's, and its repairs start again. A call whose outcome a fact of its
+%% concept says is known, and asked of nobody; an outcome the model gave
+%% and the program agrees with is taught too. `probes' rounds at most.
+
+dv_probe(S, P, Sheets, Result) :-
+    S = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    NE = _-_-PN,
+    (   memberchk('$probe'-K, Tried) -> true ; K = 0 ),
+    (   K < PN,
+        Q > 0,
+        dv_probe_calls(Root, Known, Calls),
+        Calls \== []
+    ->  (   memberchk('$answers'-Answers, Tried)
+        ->  S1 = S
+        ;   dv_oracle(S, derive_probe(Root), Calls, Answers, S1)
+        ),
+        findall(m(F, As, Right, Got),
+                ( member(call(F, As), Calls), memberchk(fact(F, As, Right), Answers),
+                  program_call(P, F, As, [steps(5000000)], Got),
+                  \+ dv_same_outcome(Right, Got) ),
+                Ms),
+        findall(Tx, ( member(M, Ms), dv_difference_said(M, Tx) ), Txs),
+        S1 = dv(_, _, _, _, Known1, _, Q1, Log1, _),
+        append(Log1, [round(probe, Txs)], Log2),
+        (   Ms = [m(F, As, Right, _)|_]
+        ->  K1 is K + 1,
+            dv_counter('$probe', K1, Tried, Tried0),
+            dv_counter('$answers', Answers, Tried0, Tried1),
+            dv_locate(dv(T, NE, R, Root, Known1, Ws, Q1, Log2, Tried1), P, F, As, Right, S2,
+                      fact(G, GA, GR)),
+            S2 = dv(_, _, _, _, Known2, _, Q2, Log3, Tried2),
+            dv_teach(Known2, [fact(G, GA, GR)], Known3),
+            dv_difference_said(m(G, GA, GR, none), Said),
+            append(Log3, [round(located(G), [Said])], Log4),
+            exclude(dv_counter_of(G), Tried2, Tried3),
+            dv_loop(dv(T, NE, R, Root, Known3, Ws, Q2, Log4, Tried3), Result)
+        ;   Result = planned(P, Sheets, Log2)
+        )
+    ;   Result = planned(P, Sheets, Log)
+    ).
+
+dv_counter(N, K, Tried0, [N-K|Tried]) :-
+    exclude(dv_counter_of(N), Tried0, Tried).
+
+dv_counter_of(N, N-_).
+
+dv_difference_said(m(F, As, Right, Got), Text) :-
+    dv_call_text(F, As, CT),
+    dv_outcome_text(Right, RT),
+    (   Got == none
+    ->  format(atom(Text), '~w should give ~w', [CT, RT])
+    ;   dv_outcome_text(Got, GT),
+        format(atom(Text), '~w: the model says ~w, and the program gives ~w', [CT, RT, GT])
+    ).
+
+dv_outcome_text(value(V), T) :- !, dv_json_text(V, VT), format(atom(T), 'the value ~w', [VT]).
+dv_outcome_text(raised(K), T) :- !, format(atom(T), 'the error ~w', [K]).
+dv_outcome_text(O, T) :- format(atom(T), '~w', [O]).
+
+%% The inputs of the probe: from the task's function's facts with the
+%% biggest inputs (one for each choice of the arguments that are no
+%% lists, two at most), each list argument made two and three times as
+%% long as the fact's longest list (within its range, 20 elements at
+%% most): an int list of random ints over five times the span of the
+%% fact's own (a seed of its own, so that a run asks the same), any other
+%% list the fact's elements again; with no list argument, each int
+%% argument ten and fifteen times the fact's, within its range.
+dv_probe_calls(Root, Known, Calls) :-
+    memberchk(c(Root, Sig, _, def(_, _, Ranges, Facts, _, _)), Known),
+    dv_sig_terms(Sig, Ps, _),
+    findall(Sz-As, ( member(fact(Root, As, value(_)), Facts), dv_size(As, Sz) ), L0),
+    msort(L0, L1), reverse(L1, L2),
+    dv_shapes(L2, Ps, [], Picked),
+    findall(call(Root, ArgsR),
+            ( nth1(I, Picked, As0),
+              member(Times, [2, 3]),
+              Seed is 100 * I + Times,
+              dv_grow(Ps, As0, Ranges, Times, Seed, As1),
+              As1 \== As0,
+              maplist(dv_arg_ref, Ps, As1, ArgsR) ),
+            Calls0),
+    dv_first_of(Calls0, Calls).
+
+dv_size(As, Sz) :-
+    foldl(dv_size_add, As, 0, Sz).
+dv_size_add(A, S0, S) :-
+    (   is_list(A) -> length(A, N), foldl(dv_size_add, A, 0, M), S is S0 + 1 + N + M
+    ;   S is S0 + 1
+    ).
+
+%% Two facts at most, each with arguments that are no lists unlike the
+%% ones picked before.
+dv_shapes([], _, Picked0, Picked) :- reverse(Picked0, Picked).
+dv_shapes([_-As|Rest], Ps, Picked0, Picked) :-
+    length(Picked0, N),
+    (   N >= 2
+    ->  reverse(Picked0, Picked)
+    ;   dv_shape(Ps, As, Sh),
+        \+ ( member(B, Picked0), dv_shape(Ps, B, Sh) )
+    ->  dv_shapes(Rest, Ps, [As|Picked0], Picked)
+    ;   dv_shapes(Rest, Ps, Picked0, Picked)
+    ).
+
+dv_shape(Ps, As, Sh) :-
+    findall(A, ( nth1(I, Ps, _-T), T \= list(_), nth1(I, As, A) ), Sh).
+
+dv_grow(Ps, As0, Ranges, Times, Seed, As) :-
+    set_random(seed(Seed)),
+    findall(L, ( member(A, As0), is_list(A), length(A, L) ), Ls),
+    (   Ls == []
+    ->  maplist(dv_grow_int(Ranges, Times), Ps, As0, As)
+    ;   max_list(Ls, Max),
+        Len0 is max(3, Max) * Times,
+        maplist(dv_grow_list(Ranges, Len0), Ps, As0, As)
+    ).
+
+dv_grow_int(Ranges, Times, P-int, A0, A) :-
+    integer(A0), !,
+    A1 is A0 * Times * 5,
+    dv_within(Ranges, P, A1, A).
+dv_grow_int(_, _, _, A, A).
+
+dv_within(Ranges, P, A0, A) :-
+    (   memberchk(range(P, Lo, Hi), Ranges)
+    ->  ( integer(Hi), A0 > Hi -> A1 = Hi ; A1 = A0 ),
+        ( integer(Lo), A1 < Lo -> A = Lo ; A = A1 )
+    ;   A = A0
+    ).
+
+dv_grow_list(Ranges, Len0, P-list(T), A0, A) :-
+    is_list(A0), A0 \== [], !,
+    dv_within(Ranges, P, Len0, Len1),
+    Len is min(Len1, 20),
+    (   T == int, maplist(integer, A0)
+    ->  min_list(A0, Lo), max_list(A0, Hi),
+        W is max(10, 5 * (Hi - Lo + 1)),
+        length(A, Len),
+        maplist(dv_random_from(Lo, W), A)
+    ;   length(A0, N0),
+        findall(E, ( between(1, Len, J), I is (J - 1) mod N0, nth0(I, A0, E) ), A)
+    ).
+dv_grow_list(_, _, _, A, A).
+
+dv_random_from(Lo, W, E) :- E is Lo + random(W).
+
+%% A signature's types as terms (a signature keeps each as its text,
+%% 'list(int)').
+dv_sig_terms(sig(_, Ps0, T0), Ps, T) :-
+    findall(P-PT, ( member(P-PT0, Ps0), dv_type_term(PT0, PT) ), Ps),
+    dv_type_term(T0, T).
+
+dv_type_term(T0, T) :-
+    (   atom(T0) -> term_to_atom(T, T0) ; T = T0 ).
+
+%% An argument as JSON (a fact's) made the reference's value of its
+%% parameter's type, and back.
+dv_arg_ref(P-T, A0, A) :- pls_arg(param(P, T), A0, A).
+
+dv_ref_json(V, J) :-
+    (   string(V) -> atom_string(J, V)
+    ;   is_list(V) -> maplist(dv_ref_json, V, J)
+    ;   J = V
+    ).
+
+%% The JSON text of a value of the reference.
+dv_json_text(V, T) :-
+    (   string(V)
+    ->  atom_string(A, V), json_atom(A, T)
+    ;   is_list(V)
+    ->  maplist(dv_json_text, V, Ts),
+        atomic_list_concat(Ts, ', ', T0),
+        format(atom(T), '[~w]', [T0])
+    ;   format(atom(T), '~w', [V])
+    ).
+
+dv_call_text(F, As, T) :-
+    maplist(dv_json_text, As, Ts),
+    atomic_list_concat(Ts, ', ', T0),
+    format(atom(T), '~w(~w)', [F, T0]).
+
+dv_first_of([], []).
+dv_first_of([X|Xs], [X|Ys]) :-
+    exclude(==(X), Xs, Xs1),
+    dv_first_of(Xs1, Ys).
+
+%% Two outcomes the same: a float the same within a billionth of its size,
+%% in a list too.
+dv_same_outcome(value(A), value(B)) :- !, dv_same_value(A, B).
+dv_same_outcome(A, B) :- A == B.
+
+dv_same_value(A, B) :- A == B, !.
+dv_same_value(A, B) :-
+    number(A), number(B), (float(A) ; float(B)), !,
+    abs(A - B) =< 1.0e-9 * max(1.0, max(abs(A), abs(B))).
+dv_same_value(A, B) :-
+    is_list(A), is_list(B),
+    maplist(dv_same_value, A, B).
+
+%% The walk: the calls the call Id made, in their order, each once.
+dv_locate(S0, P, F, As, Right, S, Found) :-
+    program_call(P, F, As, [steps(5000000), trace(Rs)], _),
+    (   memberchk(call(Id, 0, F, As, _), Rs) -> true ; Id = 1 ),
+    dv_descend(S0, Rs, Id, F, As, Right, S, Found).
+
+dv_descend(S0, Rs, Id, F, As, Right, S, Found) :-
+    findall(c(CI, G, GA, GO), member(call(CI, Id, G, GA, GO), Rs), Cs0),
+    dv_first_calls(Cs0, [], Cs),
+    dv_children(Cs, S0, Rs, F, As, Right, S, Found).
+
+dv_first_calls([], _, []).
+dv_first_calls([c(CI, G, GA, GO)|Cs], Seen, Out) :-
+    (   memberchk(G-GA, Seen)
+    ->  dv_first_calls(Cs, Seen, Out)
+    ;   Out = [c(CI, G, GA, GO)|Out1],
+        dv_first_calls(Cs, [G-GA|Seen], Out1)
+    ).
+
+%% A call known right (a fact of its concept says its outcome) is passed
+%% by, one known wrong walked into; the others are asked about, six to a
+%% question, in their order, and the first wrong one walked into. Where
+%% each is right, the call Id is at fault, with its right outcome.
+dv_children([], S, _, F, As, Right, S, fact(F, As, Right)).
+dv_children([C|Cs], S0, Rs, F, As, Right, S, Found) :-
+    S0 = dv(_, _, _, _, Known, _, Q, _, _),
+    C = c(CI, G, GA, GO),
+    (   dv_known_outcome(Known, G, GA, KO)
+    ->  (   dv_same_outcome(KO, GO)
+        ->  dv_children(Cs, S0, Rs, F, As, Right, S, Found)
+        ;   dv_descend(S0, Rs, CI, G, GA, KO, S, Found)
+        )
+    ;   Q =< 0
+    ->  S = S0, Found = fact(F, As, Right)
+    ;   dv_batch([C|Cs], Known, 6, Batch, Rest),
+        findall(call(G1, GA1), member(c(_, G1, GA1, _), Batch), Calls),
+        dv_oracle(S0, derive_fact(F), Calls, Answers, S1a),
+        dv_before_wrong(Batch, Answers, Before),
+        findall(fact(G2, GA2, GR2),
+                ( member(c(_, G2, GA2, GO2), Before), memberchk(fact(G2, GA2, GR2), Answers),
+                  dv_same_outcome(GR2, GO2) ),
+                Agreed),
+        S1a = dv(T1, NE1, R1, Root1, Known1, Ws1, Q1, Log1, Tried1),
+        dv_teach(Known1, Agreed, Known2),
+        S1 = dv(T1, NE1, R1, Root1, Known2, Ws1, Q1, Log1, Tried1),
+        (   member(c(CI1, G1, GA1, GO1), Batch),
+            memberchk(fact(G1, GA1, GR1), Answers),
+            \+ dv_same_outcome(GR1, GO1)
+        ->  dv_descend(S1, Rs, CI1, G1, GA1, GR1, S, Found)
+        ;   dv_children(Rest, S1, Rs, F, As, Right, S, Found)
+        )
+    ).
+
+%% The calls of a batch before its first wrong one: a later call's input
+%% is already wrong, and what the model says of it is taught to nobody.
+dv_before_wrong([], _, []).
+dv_before_wrong([C|Cs], Answers, Before) :-
+    C = c(_, G, GA, GO),
+    (   memberchk(fact(G, GA, GR), Answers), \+ dv_same_outcome(GR, GO)
+    ->  Before = []
+    ;   Before = [C|Before1],
+        dv_before_wrong(Cs, Answers, Before1)
+    ).
+
+dv_batch([], _, _, [], []).
+dv_batch([C|Cs], Known, N, Batch, Rest) :-
+    C = c(_, G, GA, _),
+    (   N > 0, \+ dv_known_outcome(Known, G, GA, _)
+    ->  Batch = [C|Batch1], N1 is N - 1,
+        dv_batch(Cs, Known, N1, Batch1, Rest)
+    ;   Batch = [], Rest = [C|Cs]
+    ).
+
+%% The outcome a fact of the concept (said or taught) gives the call, as
+%% the reference's value.
+dv_known_outcome(Known, G, GA, O) :-
+    memberchk(c(G, Sig, _, def(_, _, _, Facts, _, _)), Known),
+    dv_sig_terms(Sig, Ps, T),
+    member(Fa, Facts),
+    ( Fa = fact(G, As0, O0) ; Fa = taught(G, As0, O0) ),
+    catch(maplist(dv_arg_ref, Ps, As0, As1), _, fail),
+    As1 == GA,
+    dv_outcome_ref(T, O0, O), !.
+
+dv_outcome_ref(T, value(V0), value(V)) :- !, pls_ex_value(T, V0, V).
+dv_outcome_ref(_, O, O).
+
+%% A question of the probe: the calls, and the model's outcome of each as
+%% fact(F, Args, Outcome) in the reference's values (a fact of a call not
+%% asked about, or one that does not read, is passed by).
+dv_oracle(S0, Round, Calls, Answers, S) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    Q1 is Q - 1,
+    derive_prompt(System),
+    dv_oracle_question(T, Known, Calls, User),
+    Round =.. [RN|_],
+    (   lv_ask(RN, System, User, Reply)
+    ->  dv_lines(Reply, Tagged),
+        findall(fact(G, As, O),
+                ( member(fact-Tx, Tagged), dv_fact_call(Tx, Known, fact(G, As, O)),
+                  memberchk(call(G, As), Calls) ),
+                Answers0),
+        dv_first_answers(Answers0, [], Answers),
+        findall(Fx, ( member(call(G, As), Calls), \+ memberchk(fact(G, As, _), Answers),
+                      dv_call_text(G, As, CT),
+                      format(atom(Fx), 'no outcome of ~w', [CT]) ), Faults)
+    ;   Answers = [], Faults = ['the model gave no reply']
+    ),
+    append(Log, [round(Round, Faults)], Log1),
+    S = dv(T, NE, R, Root, Known, Ws, Q1, Log1, Tried).
+
+dv_first_answers([], _, []).
+dv_first_answers([fact(G, As, O)|Fs], Seen, Out) :-
+    (   memberchk(G-As, Seen)
+    ->  dv_first_answers(Fs, Seen, Out)
+    ;   Out = [fact(G, As, O)|Out1],
+        dv_first_answers(Fs, [G-As|Seen], Out1)
+    ).
+
+%% `FACT: name(args) is VALUE.' of a concept known, in the reference's
+%% values.
+dv_fact_call(Tx0, Known, fact(G, As, O)) :-
+    dv_strip_dot(Tx0, Tx),
+    sub_atom(Tx, B, 1, _, '('),
+    sub_atom(Tx, 0, B, _, G0), dv_trim(G0, G),
+    memberchk(c(G, Sig, _, _), Known),
+    dv_sig_terms(Sig, Ps, T),
+    dv_fact(Tx, G, fact(G, As0, O0)),
+    length(Ps, N), length(As0, N),
+    catch(maplist(dv_arg_ref, Ps, As0, As), _, fail),
+    catch(dv_outcome_ref(T, O0, O), _, fail).
+
+dv_oracle_question(Task, Known, Calls, User) :-
+    dv_known_text(Known, KT),
+    findall(L, ( member(call(G, As), Calls), dv_call_text(G, As, CT), format(atom(L), '  ~w', [CT]) ), Ls),
+    atomic_list_concat(Ls, '\n', CallsText),
+    format(atom(User),
+           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE QUESTION:~nWhat does each of these calls give? Find each outcome from what its concept MEANS for the task -- what the task needs it to give -- and not by following its definition, which may be wrong.~n~w~n~nAnswer with one FACT: line for each call, in this order: FACT: name(arg, ...) is VALUE. or FACT: name(arg, ...) raises NAME.',
+           [Task, KT, CallsText]).
+
+%% Facts taught to their concepts: each in the JSON a fact is kept in,
+%% none where a fact of the concept has its arguments already.
+dv_teach(Known, [], Known) :- !.
+dv_teach(Known0, [fact(G, As, O)|Fs], Known) :-
+    (   append(B, [c(G, Sig, Ans, def(Comp, Rq, Rg, Facts, Calls, Line))|A], Known0),
+        maplist(dv_ref_json, As, AsJ),
+        \+ ( member(Fa, Facts), ( Fa = fact(G, AsJ, _) ; Fa = taught(G, AsJ, _) ) )
+    ->  ( O = value(V) -> dv_ref_json(V, VJ), OJ = value(VJ) ; OJ = O ),
+        append(Facts, [taught(G, AsJ, OJ)], Facts1),
+        append(B, [c(G, Sig, Ans, def(Comp, Rq, Rg, Facts1, Calls, Line))|A], Known1)
+    ;   Known1 = Known0
+    ),
+    dv_teach(Known1, Fs, Known).
+
+%% A concept answered again keeps what it was taught, where its new facts
+%% do not give the same arguments.
+dv_keep_taught(Known, C0, C) :-
+    C0 = c(N, Sig, Ans, def(Comp, Rq, Rg, Facts0, Calls, Line)),
+    (   memberchk(c(N, _, _, def(_, _, _, Old, _, _)), Known)
+    ->  findall(taught(N, As, O),
+                ( member(taught(N, As, O), Old), \+ member(fact(N, As, _), Facts0) ),
+                Kept),
+        append(Facts0, Kept, Facts),
+        C = c(N, Sig, Ans, def(Comp, Rq, Rg, Facts, Calls, Line))
+    ;   C = C0
+    ).
 
 %% ---- the questions ------------------------------------------------------------------
 

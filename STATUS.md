@@ -12,6 +12,53 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.9.0: method B's probe, the reasoning finds the concept at fault
+
+The owner: "Commit and push, fix repair loop to reach 300/300". A MINOR:
+a new round of method B and a new option (`probes(P)`), and a trace of
+the reference (`program_call/5`'s `trace(Calls)`).
+
+- **Why 2.8.0 was wrong**: its check holds only what the concepts' facts
+  hold, and no fact held a tree of three levels. Asking the same concept
+  again cannot help when no fault names it.
+- **The probe** (`coding/plan/derive.pl`, after the check passes): the
+  reasoning makes 4 inputs of the task's function bigger than any
+  fact's (the longest fact's lists two and three times as long, random
+  ints over a wider span), asks the model their outcomes once (round
+  `derive_probe`), and runs the program on them. Where an outcome
+  differs, it traces the reference and walks the calls down from the
+  task's function: the model says what each call should give (round
+  `derive_fact`, six calls a question), and the walk goes into the first
+  wrong child until it stands at a wrong call whose calls are right. That
+  is algorithmic debugging (Shapiro), with the model as the oracle. The
+  concept found takes the right outcome as a taught fact; the check says
+  it to the repair round, and the concept's repairs start again.
+- **The live B-Tree** (btree_levels, REASON_LIVE_EFFORT=medium,
+  REASON_LIVE_MAX_TOKENS=64000, `questions(80)`; the bench's 40 is
+  enough, 39 asked): MADE, **9 of 9 cases** by the reference and by the
+  programs written in Cocolog, Python and C, and **300 of 300 random key
+  lists** against the Python B-Tree (116 trees of three levels or more,
+  the deepest five). The first 34 rounds are 2.8.0's, from its 29 replies
+  in `cache/`. The model's 4 probe outcomes were right; the walk went
+  btree_levels, btree_insert_all (three calls), btree_insert_key,
+  btree_insert_key_absent, btree_insert_absent_nonempty to
+  btree_insert_descend, which took a child's index in its node for its
+  index in the next level (`[[[14]],[[9],[22]],[[1,2],[10],[16,19],
+  [23,29,30]]]` with 15 put 15 beside 1 and 2). One repair mended it, and
+  the next probe passed. 10 new calls, 43 086 completion tokens; the 39
+  replies of the whole run hold 235 589. Method A on the same task
+  (2.7.0): 3 calls, 85 831 tokens, 9 of 9 and 300 of 300.
+- **The stub test** (`test/derive.pl`, section `probe`): a running_max
+  whose helper max_upto starts its range at `abs(i - 1)`, which its two
+  facts cannot show; the probe finds the difference, locates max_upto,
+  and one repair makes it right on 30 random lists. Lesson 16 has the
+  same in its section 6.
+- **What the first cut got wrong**: a signature's types are atoms
+  (`'list(int)'`), so the probe made no input until it read them through
+  `dv_sig_terms/3`; and every agreed answer of a batch was taught, the
+  calls after the first wrong one too, whose inputs come from a wrong
+  outcome (`dv_before_wrong/3`; the live run's replies did not change).
+
 ## 2.8.0: method B, the reasoning finds the functions
 
 The owner: "In expand module i intended to reasoning itself investigate

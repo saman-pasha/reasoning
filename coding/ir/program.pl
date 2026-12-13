@@ -149,6 +149,15 @@
 %% 8 000 elements took a second. program_call/5 makes each argument so,
 %% and its value a Prolog list again.
 %%
+%% THE TRACE (since 2.9.0). program_call/5's trace(Calls) gives each call
+%% of a function the run made, in the order the calls began:
+%% call(Id, Parent, Function, Args, Outcome), Id from 1, Parent the Id of
+%% the call it was made in (0 for the call from outside), Args and the
+%% outcome as program_call/4's (value(V), raised(Kind) or limit). A call
+%% a raise or the limit stopped has that outcome, as each call around it.
+%% derive.pl walks it to find the function whose outcome is wrong while
+%% the outcomes of its own calls are right.
+%%
 %% THE EDGES. program_values/2 names the values a writer's program is
 %% held to over many inputs, by set: `int' the edges of a 64-bit integer
 %% (zero, the signs, the 32-bit bounds, the root of the 64-bit bound, the
@@ -671,15 +680,28 @@ pge_ends(if(_, Th, El)) :- program_ends(Th), program_ends(El).
 
 %% ---- the reference ----------------------------------------------------------------
 
+:- dynamic pgi_traced/5.
+
 program_call(Program, F, Args, Outcome) :-
     program_call(Program, F, Args, [], Outcome).
 
 program_call(program(_, Defs), F, Args, Options, Outcome) :-
     (   memberchk(steps(Max), Options) -> true ; Max = 10000000 ),
     nb_setval('$pgi_fuel', Max),
-    catch(( pgi_entry(Defs, F, Args, V) -> Outcome = value(V) ; Outcome = failed ),
-          Ball,
-          pgi_ball(Ball, Outcome)).
+    (   memberchk(trace(Calls), Options)
+    ->  retractall(pgi_traced(_, _, _, _, _)),
+        nb_setval('$pgi_trace', 1-0),
+        catch(( pgi_entry(Defs, F, Args, V) -> Outcome = value(V) ; Outcome = failed ),
+              Ball,
+              pgi_ball(Ball, Outcome)),
+        nb_setval('$pgi_trace', off),
+        findall(call(I, Pa, G, As, O), pgi_traced(I, Pa, G, As, O), Calls0),
+        msort(Calls0, Calls),
+        retractall(pgi_traced(_, _, _, _, _))
+    ;   catch(( pgi_entry(Defs, F, Args, V) -> Outcome = value(V) ; Outcome = failed ),
+              Ball,
+              pgi_ball(Ball, Outcome))
+    ).
 
 %% A call from outside: each argument made the reference's value of its
 %% parameter's type, and the value made a Prolog term again.
@@ -731,6 +753,28 @@ pgi_made(S) :-
     ).
 
 pgi_call(Defs, F, Args, V) :-
+    (   nb_current('$pgi_trace', I-Parent)
+    ->  pgi_call_traced(Defs, F, Args, V, I, Parent)
+    ;   pgi_call_(Defs, F, Args, V)
+    ).
+
+%% A call of a traced run: its Id taken as it begins, its outcome noted as
+%% it ends, whether it returns, raises or runs out of steps.
+pgi_call_traced(Defs, F, Args, V, I, Parent) :-
+    I1 is I + 1,
+    nb_setval('$pgi_trace', I1-I),
+    maplist(pgi_out, Args, As),
+    catch(pgi_call_(Defs, F, Args, V), Ball,
+          (   ( catch(pgi_ball(Ball, O), _, fail) -> true ; O = failed ),
+              assertz(pgi_traced(I, Parent, F, As, O)),
+              throw(Ball)
+          )),
+    pgi_out(V, VO),
+    assertz(pgi_traced(I, Parent, F, As, value(VO))),
+    nb_getval('$pgi_trace', Next-_),
+    nb_setval('$pgi_trace', Next-Parent).
+
+pgi_call_(Defs, F, Args, V) :-
     memberchk(function(F, Ps, T, Body), Defs),
     pgi_tick,
     pgi_bind(Ps, Args, Env),
