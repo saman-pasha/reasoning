@@ -577,12 +577,20 @@ dv_try_line(C0, Known, NE, Holdout, Line0, Line) :-
 dv_line_helpers(C0, Line, Known, Hcs) :-
     infer_line_helpers(Line, Hs),
     C0 = c(_, sig(_, Ps, _), _, def(_, _, Rg, _, _, _)),
-    findall(Ch, ( member(helper(HN, HL, HF), Hs),
+    findall(Ch, ( member(H, Hs),
+                  dv_helper_of(H, Ps, Rg, HN, HL, HF, HPs, HRg),
                   \+ memberchk(c(HN, _, _, _), Known),
-                  HSig = sig(HN, Ps, int),
+                  HSig = sig(HN, HPs, int),
                   dv_sig_text(HSig, HST),
                   format(atom(Ans), 'SIGNATURE: ~w~nDEFINITION: ~w.', [HST, HL]),
-                  dv_line_concept(c(HN, HSig, Ans, def(_, [], Rg, HF, _, _)), HL, Ch) ), Hcs).
+                  dv_line_concept(c(HN, HSig, Ans, def(_, [], HRg, HF, _, _)), HL, Ch) ), Hcs).
+
+%% A helper of the concept's parameters and ranges (a fold inside a
+%% formula), or (since 2.14.0, a fold of a fold) of one int parameter P
+%% called from Lo up, its range P's own past Lo.
+dv_helper_of(helper(HN, HL, HF), Ps, Rg, HN, HL, HF, Ps, Rg).
+dv_helper_of(helper(HN, HL, HF, on(P, Lo)), _, Rg, HN, HL, HF, [P-int], [range(P, Lo, Hi)]) :-
+    ( memberchk(range(P, _, Hi0), Rg) -> Hi = Hi0 ; Hi = any ).
 
 dv_helpers_known(C0, Line, Known, Known1) :-
     dv_line_helpers(C0, Line, Known, Hcs),

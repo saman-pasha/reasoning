@@ -504,6 +504,24 @@ session must keep:
     each of some 50 starts; fold(greatest) took 93 s on mean_divisor's
     facts, 10.7 s now (the pool's 4.7 s among them). The 2-state iteration
     still takes its whole share when it finds nothing.
+* **reasoning 2.14.0: the search's not-done tasks of 2.13.0** (the owner:
+  "do the not done tasks as 2.14.0"). STATUS.md's 2.14.0 entry has the
+  numbers. What keeps it sound:
+  - **A helper is helper/3 or helper/4**: helper(Name, Line, Facts) is of
+    the concept's parameters and ranges; helper(Name, Line, Facts, on(P,
+    Lo)) is of ONE int parameter P, called from Lo up (a fold of a fold).
+    Every reader of infer_line_helpers/2 takes both (`dv_helper_of/8` in
+    derive.pl, `tn_helper_sig/6` in test/infer.pl).
+  - **The form `nested' builds a context of its own** (`inf_lctx_make/6`,
+    cached in `'$inf_nctx'`, never in `'$inf_lctx'`): a concept of P alone
+    whose inputs are 0 to 24. A fact whose outer range ends past 3000 is
+    left to the check (a fold of a fold there costs millions of steps).
+  - **The two-fold stage's folds are made once a search** (`'$inf_fds'`),
+    and the three-fold stage reads them.
+  - **The iteration gives two states two thirds of its share** and three
+    states the rest (`inf_iter_budget/2`): through 2.13.0 two states took
+    the whole share when they found nothing, and a third stage after them
+    would never run.
 
 ## The answer loop (the owner, 2026-12-07)
 

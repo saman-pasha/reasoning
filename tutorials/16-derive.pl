@@ -75,6 +75,14 @@
 %% shows two. A list of strings or of lists is a result the search finds
 %% too (`the list of substring(s, v - 1, v) for v from 1 to len(s)').
 %%
+%% A FOLD OF A FOLD (since 2.14.0). A count or a sum over v may hold a
+%% fold of v: the inner fold is a helper of one parameter the reasoning
+%% names and defines (`count_for_count_primes(n) is the number of v from
+%% 1 to n such that (n rem v) == 0'), and the concept counts the v whose
+%% helper value is 2. Section 11 shows it. The search also finds three
+%% folds, a list of floats or of lists of strings, and an iteration of
+%% three states (test/infer.pl).
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -94,6 +102,7 @@ main :-
     one_question,
     a_helper,
     two_helpers,
+    fold_of_fold,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -420,6 +429,42 @@ two_helpers :-
         must('the inputs from 1 to 200 it gets wrong', Bad, [])
     ;   must('the program is made', Result, planned)
     ).
+
+%% ---- 11. a fold of a fold -----------------------------------------------------
+
+%% count_primes: the model's sentence calls a new concept, is_prime. The
+%% search finds the number of v from 1 to n whose divisors are two: a
+%% count whose condition holds a count of v's divisors, the inner fold a
+%% helper of one parameter (round helper(count_for_count_primes)). One
+%% question, and is_prime is never asked about.
+fold_of_fold :-
+    retractall(reason_live_stub(_, _, _)),
+    dv_sig_probe_calls(sig(count_primes, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), lesson_count_primes(X, M),
+                 format(atom(L), 'OUTCOME: count_primes(~w) is ~w.', [X, M]) ), OLs),
+    append(['DEFINITION: count_primes(n) is the number of v from 2 to n such that is_prime(v).',
+            'RANGE: n is from 0 to 100.',
+            'FACT: count_primes(0) is 0.', 'FACT: count_primes(1) is 0.', 'FACT: count_primes(2) is 1.',
+            'FACT: count_primes(3) is 2.', 'FACT: count_primes(10) is 4.', 'FACT: count_primes(20) is 8.',
+            'FACT: count_primes(30) is 10.', 'FACT: count_primes(100) is 25.'], OLs, Ls),
+    lesson_stub('THE CONCEPT TO DEFINE:\ncount_primes(n: int)', derive, Ls),
+    Task = 'count_primes(n: int) -> int: the number of primes from 2 to n. n is at least 0.',
+    reason_live_stats_reset,
+    program_derive(Task, [name(lesson)], Result),
+    reason_live_stats(St), memberchk(calls-N, St),
+    (   Result = planned(P, Sheets, Log)
+    ->  findall(R, member(round(R, _), Log), Rs),
+        must('the rounds', Rs, [derive(count_primes), infer(count_primes), helper(count_for_count_primes), probe]),
+        must('the questions', N, 1),
+        memberchk(sheet(count_for_count_primes, _, _, _, C, _, _), Sheets),
+        show('the computation of the helper', C),
+        findall(X, ( between(0, 100, X), lesson_count_primes(X, M), program_call(P, count_primes, [X], O), O \== value(M) ), Bad),
+        must('the inputs from 0 to 100 it gets wrong', Bad, [])
+    ;   must('the program is made', Result, planned)
+    ).
+
+lesson_count_primes(X, C) :-
+    aggregate_all(count, ( between(2, X, V), \+ ( between(2, V, D), D * D =< V, V mod D =:= 0 ) ), C).
 
 lesson_mean_divisor(X, M) :-
     aggregate_all(sum(D), ( between(1, X, D), X mod D =:= 0 ), S),

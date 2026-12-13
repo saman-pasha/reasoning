@@ -12,6 +12,69 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.14.0: the search's not-done tasks of 2.13.0
+
+The owner: "do the not done tasks as 2.14.0" (2.13.0's entry: a list of
+lists of strings or of floats; three folds; a fold of a fold; more than
+two states). A MINOR: new types, a new form of the search (`nested`), a
+new shape of helper and two new stages.
+
+- **A list or a list of lists of any of int, float, bool and string**
+  (`coding/plan/infer.pl`, `inf_known_type/1`), as the result and as a
+  parameter. The IR and the writers took every `list(T)` already; the
+  search's pool grows a list's calls and its elements' as 2.13.0 made it
+  (`inf_grows/1`). test/infer.pl's section `texts`: seven tasks more,
+  all found in 7 s together (halves, `the list of xs[v - 1] / 2 for v
+  from 1 to len(xs)`; scale; total_f; float_singletons; wrap_words;
+  word_prefixes; first_words, `m[v - 1][0]` of a list of lists of
+  strings). A list of lists of lists is still refused.
+- **Three folds**, each a helper, for an int: (f op1 g) op2 h, f and g of
+  the first 60 folds of the two-fold stage (now made once a search,
+  `'$inf_fds'`), h looked up by the values it must have; tried after two
+  folds and before a fold of size 5. odd_divisor_mix (the number of the
+  divisors, their sum and the number of the odd ones) was found in 3.7 s
+  of the inner form alone, as `sum_for_X(n) - (count_for_X(n) -
+  count_2_for_X(n))`: the count of the v up to n that do not divide n,
+  and of the v up to n + n that divide n or are even -- right from 1 to
+  120, though not the three folds a person would name.
+- **A fold of a fold** (the form `nested`, with helpers(true)): a count
+  or a sum over v whose term calls a fold of v, a helper of ONE int
+  parameter. `count_primes(n) is the number of v from 1 to n such that
+  count_for_count_primes(v) == 2`, the helper `the number of v from 1 to
+  n such that (n rem v) == 0` (1.3 s); odd_divisor_total (a sum of
+  counts); count_perfects (`sum_for_count_perfects(v) == (v + v)`, its
+  fact at 500 run directly). The inner folds are those of a concept of
+  the one parameter whose inputs are 0 to 24, a range that ends at most
+  two past the parameter; a value past 24 is run directly, once a fold.
+  infer_line_helpers/2 gives such a helper as `helper(Name, Line, Facts,
+  on(P, Lo))`, and method B makes it a concept of P alone, its range P's
+  from Lo (`dv_helper_of/8`). test/derive.pl's section `fold_of_fold` and
+  lesson 16's section 11: count_primes from one question, the model's
+  is_prime never asked about (7.7 s). The words primes and perfects put
+  the form first.
+- **Three states**, for an int, in two shapes: a window (s becomes t, t
+  becomes u, u a formula of the three and x, size 5 at most) and a sum
+  or a product along a window of two (s becomes s + t ... s * x; t
+  becomes u; u a formula of t, u and x, size 3 at most). tribonacci:
+  `s = 0, t = 0, u = 1 ... s becomes t, t becomes u, u becomes s + (t +
+  u)`; fib_product: `s = 1, t = 1, u = 1 ... s becomes s * t, t becomes
+  u, u becomes t + u`. The two-state stage takes two thirds of the
+  iteration's share of the time and three states the rest
+  (`inf_iter_budget/2`): two states take the whole share when they find
+  nothing, and a third stage after them would never run. A sum of the
+  fibonacci numbers, which was to be a test of the second shape, was
+  found with two states (`s becomes t + (n - x), t becomes s + t`).
+- **The 35 tasks again** (btree_levels aside), the prompt 2.11.0's:
+  answered from `cache/` alone, with no connection, every line, every
+  round and every question is 2.13.0's: **59 questions, no new question,
+  no token spent**; 34 of 35 made, transpose not, and compound as in
+  2.11.0. The lines are in `tools/plan/results.txt`. Before the replay
+  the seven suite cases (version, program, plan, derive, infer, coding,
+  code) and lesson 16 were green.
+- **Not done**: a list of lists of lists; four folds, and three folds for
+  a bool; a fold of a fold of a fold, or of a fold of two parameters; an
+  iteration of four states, or of three in other shapes.
+
 ## 2.13.0: the search's not-done tasks of 2.12.0
 
 The owner: "do the not done tasks as 2.13.0" (2.12.0's entry: a list of

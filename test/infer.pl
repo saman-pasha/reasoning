@@ -76,6 +76,15 @@ ti(sig(reverse_digits, [n-int], int), [[0]-0, [123]-321, [1200]-21, [5]-5, [907]
 ti(sig(fibonacci, [n-int], int), [[0]-0, [1]-1, [2]-1, [10]-55, [20]-6765, [5]-5],
    [[N], F]>>ti_fib(N, F), Ins) :-
     findall([N], between(0, 40, N), Ins).
+%% Since 2.14.0 three states: a window (tribonacci) and a sum along a
+%% window of two (fib_product, the product of the fibonacci numbers 1 to
+%% n).
+ti(sig(tribonacci, [n-int], int), [[0]-0, [1]-0, [2]-1, [3]-1, [4]-2, [5]-4, [6]-7, [10]-81],
+   [[N], F]>>ti_trib(N, F), Ins) :-
+    findall([N], between(0, 40, N), Ins).
+ti(sig(fib_product, [n-int], int), [[0]-1, [1]-1, [2]-1, [3]-2, [4]-6, [5]-30, [6]-240, [7]-3120, [10]-122522400],
+   [[N], P]>>( findall(F, ( between(1, N, I), ti_fib(I, F) ), Fs), foldl([F, A0, A]>>(A is A0 * F), Fs, 1, P) ), Ins) :-
+    findall([N], between(0, 14, N), Ins).
 ti(sig(gcd, [a-int, b-int], int), [[12, 18]-6, [7, 5]-1, [0, 9]-9, [9, 0]-9, [-12, 18]-6, [100, 75]-25, [-20, 18]-2, [-9, 0]-9],
    [[A, B], G]>>(G is gcd(A, B)), Ins) :-
     findall([A, B], ( between(0, 12, I), between(0, 8, J), A is I * 7 - 20, B is J * 9 ), Ins).
@@ -91,6 +100,10 @@ ti_bits(N, B) :- M is N >> 1, ti_bits(M, B0), B is B0 + (N /\ 1).
 ti_fib(N, F) :- ti_fib(N, 0, 1, F).
 ti_fib(0, A, _, A) :- !.
 ti_fib(N, A, B, F) :- M is N - 1, C is A + B, ti_fib(M, B, C, F).
+
+ti_trib(N, F) :- ti_trib(N, 0, 0, 1, F).
+ti_trib(0, A, _, _, A) :- !.
+ti_trib(N, A, B, C, F) :- M is N - 1, D is A + B + C, ti_trib(M, B, C, D, F).
 
 ti_lists(Ins) :-
     set_random(seed(31)),
@@ -198,16 +211,51 @@ tx(sig(concat_all, [ws-'list(string)'], string),
    [[Ws], S]>>( atomic_list_concat(Ws, A), atom_string(A, S) ), Ins) :-
     tx_words(Ins).
 
-tx_strings(Ins) :-
-    findall([S], ( member(A, ['', a, ab, xyz, hello, 'a b c', racecar, 'Zz9']), atom_string(A, S) ), Ins).
-
-tx_words(Ins) :-
-    findall([Ws], ( member(As, [[], [a], [ab, cd], ['', x], [hello, world, '!']]),
-                    maplist([A, W]>>atom_string(A, W), As, Ws) ), Ins).
+%% Since 2.14.0 a list of floats, a list of lists of strings and a list
+%% of lists of floats, as the result and as a parameter.
+tx(sig(halves, [xs-'list(int)'], 'list(float)'),
+   [[[2, 3]]-[1.0, 1.5], [[]]-[], [[5]]-[2.5], [[-4, 1, 0]]-[-2.0, 0.5, 0.0]],
+   [[Xs], L]>>maplist([X, Y]>>(Y is X / 2.0), Xs, L), Ins) :-
+    ti_lists(Ins).
+tx(sig(scale, [xs-'list(float)', k-float], 'list(float)'),
+   [[[1.5, 2.0], 2.0]-[3.0, 4.0], [[], 3.0]-[], [[0.5], -1.0]-[-0.5], [[1.0, 2.0, 3.0], 0.5]-[0.5, 1.0, 1.5]],
+   [[Xs, K], L]>>maplist([X, Y]>>(Y is X * K), Xs, L), Ins) :-
+    tx_floats(Ins0), findall([Xs, K], ( member([Xs], Ins0), member(K, [-2.0, 0.0, 0.25, 3.0]) ), Ins).
+tx(sig(total_f, [xs-'list(float)'], float),
+   [[[1.5, 2.5]]-4.0, [[]]-0.0, [[0.25]]-0.25, [[1.0, -3.5, 2.0]]-(-0.5)],
+   [[Xs], S]>>foldl([X, A0, A]>>(A is A0 + X), Xs, 0.0, S), Ins) :-
+    tx_floats(Ins).
+tx(sig(float_singletons, [xs-'list(float)'], 'list(list(float))'),
+   [[[1.5, 2.0]]-[[1.5], [2.0]], [[]]-[], [[0.5]]-[[0.5]], [[3.0, -1.0, 2.5]]-[[3.0], [-1.0], [2.5]]],
+   [[Xs], L]>>maplist([X, [X]]>>true, Xs, L), Ins) :-
+    tx_floats(Ins).
+tx(sig(wrap_words, [ws-'list(string)'], 'list(list(string))'),
+   [[[ab, c]]-[[ab], [c]], [[]]-[], [[hello]]-[[hello]], [['', x, yz]]-[[''], [x], [yz]]],
+   [[Ws], L]>>maplist([W, [W]]>>true, Ws, L), Ins) :-
+    tx_words(Ins).
+tx(sig(word_prefixes, [ws-'list(string)'], 'list(list(string))'),
+   [[[a, b, c]]-[[a], [a, b], [a, b, c]], [[]]-[], [[x]]-[[x]], [[hi, yo]]-[[hi], [hi, yo]]],
+   [[Ws], L]>>findall(P, ( append(P, _, Ws), P \== [] ), L), Ins) :-
+    tx_words(Ins).
+tx(sig(first_words, [m-'list(list(string))'], 'list(string)'),
+   [[[[a, b], [c]]]-[a, c], [[]]-[], [[[x, y, z]]]-[x], [[[p], [q], [r, s]]]-[p, q, r]],
+   [[M], L]>>maplist([[W|_], W]>>true, M, L), Ins) :-
+    findall([M], ( member(M0, [[], [[a]], [[ab, cd], [ef]], [[x, y], [z], ['', w]]]),
+                   maplist([R0, R]>>maplist([A, S]>>atom_string(A, S), R0, R), M0, M) ), Ins).
 
 texts :-
     section('strings and lists as the result'),
     forall(tx(Sig, Fs0, Ref, Ins), ti_case(Sig, Fs0, Ref, Ins)).
+
+tx_strings(Ins) :-
+    findall([S], ( member(A, ['', a, ab, xyz, hello, 'a b c', racecar, 'Zz9']), atom_string(A, S) ), Ins).
+
+tx_floats(Ins) :-
+    findall([Xs], member(Xs, [[], [1.0], [0.5, -2.25], [3.0, 3.0, -1.5], [10.0, 0.125, -7.5, 2.0]]), Ins).
+
+tx_words(Ins) :-
+    findall([Ws], ( member(As, [[], [a], [ab, cd], ['', x], [hello, world, '!']]),
+                    maplist([A, W]>>atom_string(A, W), As, Ws) ), Ins).
 
 %% ---- a fold inside a formula (since 2.12.0) ------------------------------------------
 %%
@@ -240,6 +288,31 @@ tn(sig(divisor_score, [n-int], int),
    [[N], M]>>( aggregate_all(sum(D), ( between(1, N, D), N mod D =:= 0 ), S), aggregate_all(count, ( between(1, N, D), N mod D =:= 0 ), C), M is S + C ), Ins) :-
     findall([N], between(1, 120, N), Ins).
 
+%% Since 2.14.0: three folds, each a helper (odd_divisor_mix: the
+%% number of the divisors, their sum and the number of the odd ones).
+tn(sig(odd_divisor_mix, [n-int], int),
+   [[1]-3, [6]-18, [12]-36, [7]-12, [10]-24, [9]-19, [15]-32, [28]-64, [16]-37],
+   [[N], M]>>( findall(D, ( between(1, N, D), N mod D =:= 0 ), Ds), length(Ds, C), sum_list(Ds, S),
+               include([D]>>(D mod 2 =:= 1), Ds, Os), length(Os, O), M is C + S + O ), Ins) :-
+    findall([N], between(1, 120, N), Ins).
+
+%% Since 2.14.0: a fold of a fold, the inner fold a helper of one
+%% parameter (count_primes: the number of v whose divisors are two;
+%% odd_divisor_total: the sum of the numbers of odd divisors; count_perfects:
+%% the number of v whose divisors sum to 2v, 500 run directly).
+tn(sig(count_primes, [n-int], int),
+   [[0]-0, [1]-0, [2]-1, [3]-2, [10]-4, [20]-8, [30]-10, [100]-25],
+   [[N], C]>>aggregate_all(count, ( between(2, N, V), \+ ( between(2, V, D), D * D =< V, V mod D =:= 0 ) ), C), Ins) :-
+    findall([N], between(0, 150, N), Ins).
+tn(sig(odd_divisor_total, [n-int], int),
+   [[0]-0, [1]-1, [2]-2, [3]-4, [4]-5, [6]-9, [10]-17, [12]-21, [30]-66],
+   [[N], S]>>aggregate_all(sum(C), ( between(1, N, V), aggregate_all(count, ( between(1, V, D), V mod D =:= 0, D mod 2 =:= 1 ), C) ), S), Ins) :-
+    findall([N], between(0, 100, N), Ins).
+tn(sig(count_perfects, [n-int], int),
+   [[1]-0, [5]-0, [6]-1, [27]-1, [28]-2, [30]-2, [100]-2, [500]-3],
+   [[N], C]>>aggregate_all(count, ( between(1, N, V), aggregate_all(sum(D), ( between(1, V, D), V mod D =:= 0 ), S), S =:= 2 * V ), C), Ins) :-
+    findall([N], between(0, 120, N), Ins).
+
 inner :-
     section('a fold inside a formula: a helper concept the search defines'),
     forall(tn(Sig, Fs0, Ref, Ins), tn_case(Sig, Fs0, Ref, Ins)).
@@ -253,7 +326,7 @@ tn_case(Sig, Fs0, Ref, Ins) :-
     ->  findall(As-V-O, ( member(As, Ins), call(Ref, As, V),
                           program_call(P, N, As, [steps(2000000)], O), \+ ti_same(V, O) ), Bad0),
         ( Bad0 = [B|_] -> Bad = [B] ; Bad = [] ),
-        findall(HL, member(helper(_, HL, _), Hs), HLs),
+        findall(HL, ( member(H, Hs), arg(2, H, HL) ), HLs),
         format(atom(T), '~w: ~w; ~w', [N, Line, HLs]),
         check(T, Bad, [])
     ;   check(N, none, found)
@@ -266,7 +339,7 @@ tn_program(Sig, Facts, Line, P) :-
     Sig = sig(N, Ps, _),
     infer_line_helpers(Line, Hs),
     Hs \== [],
-    findall(Sh, ( member(helper(HN, HL, HF), Hs), HSig = sig(HN, Ps, int),
+    findall(Sh, ( member(H, Hs), tn_helper_sig(H, Ps, HN, HL, HF, HSig),
                   dv_definition(HL, HSig, HC, [], []),
                   dv_sheet(c(HN, HSig, '', def(HC, [], [], HF, [], HL)), Sh, []) ), HShs),
     length(Hs, NH), length(HShs, NH),
@@ -276,14 +349,19 @@ tn_program(Sig, Facts, Line, P) :-
     plan_program(t, [Sh|HShs], P, []),
     plan_examples(P, [Sh|HShs], []).
 
+%% A helper of the concept's parameters (a fold inside a formula), or of
+%% one int parameter (since 2.14.0, a fold of a fold: on(P, Lo)).
+tn_helper_sig(helper(HN, HL, HF), Ps, HN, HL, HF, sig(HN, Ps, int)).
+tn_helper_sig(helper(HN, HL, HF, on(P, _)), _, HN, HL, HF, sig(HN, [P-int], int)).
+
 %% ---- what the search refuses ----------------------------------------------------------
 
 refused :-
     section('what the search refuses'),
     yes_no(infer_definition(sig(f, [n-int], int), [fact(f, [1], value(2)), fact(f, [1], value(3))], [deadline(2)], _), Y1),
     check('two outcomes of one input', Y1, no),
-    yes_no(infer_definition(sig(f, [n-int], 'list(list(string))'), [fact(f, [1], value([[a]]))], [deadline(2)], _), Y2),
-    check('a list of lists of strings as the result: the model\'s definition is kept', Y2, no),
+    yes_no(infer_definition(sig(f, [n-int], 'list(list(list(int)))'), [fact(f, [1], value([[[1]]]))], [deadline(2)], _), Y2),
+    check('a list of lists of lists as the result: the model\'s definition is kept', Y2, no),
     yes_no(infer_definition(sig(f, [n-int], int), [fact(f, [1], value(2))], [deadline(2), verify(fail_all)], _), Y3),
     check('no candidate the check holds', Y3, no).
 

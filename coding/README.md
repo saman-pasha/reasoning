@@ -352,9 +352,16 @@ writers write it.
   formula of v of size 5, the square of a fold, and TWO FOLDS, each a
   helper (`sum_for_mean_divisor(n) quot count_for_mean_divisor(n)`); the
   loop forms run the big facts one at a time and look a start up by the
-  value it must have, 3 to 9 times faster. A list of lists of strings,
-  three folds and more than two states are not searched: the model's
-  definition is kept for those (`test/infer.pl`).
+  value it must have, 3 to 9 times faster. Since 2.14.0 a list or a
+  list of lists of floats, bools and strings too; THREE FOLDS, each a
+  helper; A FOLD OF A FOLD, a count or a sum over v whose term calls a
+  helper fold of one parameter (`count_primes(n) is the number of v from
+  1 to n such that count_for_count_primes(v) == 2`, the helper counting
+  the divisors of its parameter); and THREE STATES, a window (tribonacci)
+  or a sum or a product along a window of two. A list of lists of lists,
+  four folds, a fold of a fold of a fold and an iteration of four states
+  are not searched: the model's definition is kept for those
+  (`test/infer.pl`).
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a

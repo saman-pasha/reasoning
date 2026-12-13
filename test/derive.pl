@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, tree,
+    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -762,6 +762,38 @@ helpers_two :-
         check('mean_divisor: the program right from 1 to 300', Bad, [])
     ;   check('mean_divisor derived with two helpers', R, planned)
     ).
+
+%% Since 2.14.0 a fold of a fold: count_primes as the number of v whose
+%% divisors are two, the inner fold a helper of one parameter, and the
+%% model's is_prime never asked about.
+fold_of_fold :-
+    section('a fold of a fold, a helper of one parameter the reasoning names and defines'),
+    retractall(reason_live_stub(_, _, _)),
+    Text = 'count_primes(n: int) -> int: the number of primes from 2 to n. n is at least 0.',
+    dv_sig_probe_calls(sig(count_primes, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), td_count_primes(X, M), format(atom(L), 'OUTCOME: count_primes(~w) is ~w.', [X, M]) ), OLs),
+    append(['DEFINITION: count_primes(n) is the number of v from 2 to n such that is_prime(v).', 'RANGE: n is from 0 to 100.',
+            'FACT: count_primes(0) is 0.', 'FACT: count_primes(1) is 0.', 'FACT: count_primes(2) is 1.',
+            'FACT: count_primes(3) is 2.', 'FACT: count_primes(10) is 4.', 'FACT: count_primes(20) is 8.',
+            'FACT: count_primes(30) is 10.', 'FACT: count_primes(100) is 25.'], OLs, Lines),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_primes(n: int) -> int', derive, Lines),
+    reason_live_stats_reset,
+    program_derive(Text, [name(cp)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, Sheets, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('count_primes: the rounds: the reasoning\'s definition and its helper', Ns,
+              [derive(count_primes), infer(count_primes), helper(count_for_count_primes), probe]),
+        check('count_primes: one question', NC, 1),
+        findall(F, member(sheet(F, _, _, _, _, _, _), Sheets), Fs0), msort(Fs0, Fs),
+        check('count_primes: the functions, no is_prime', Fs, [count_for_count_primes, count_primes]),
+        findall(X, ( between(0, 100, X), td_count_primes(X, M), program_call(P, count_primes, [X], O), O \== value(M) ), Bad),
+        check('count_primes: the program right from 0 to 100', Bad, [])
+    ;   check('count_primes derived with a fold of a fold', R, planned)
+    ).
+
+td_count_primes(X, C) :-
+    aggregate_all(count, ( between(2, X, V), \+ ( between(2, V, D), D * D =< V, V mod D =:= 0 ) ), C).
 
 td_mean_divisor(X, M) :-
     aggregate_all(sum(D), ( between(1, X, D), X mod D =:= 0 ), S),
