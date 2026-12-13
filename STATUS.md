@@ -12,6 +12,37 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.18.1: OpenCode 2 on a multi-file project through the endpoint
+
+The owner's second half of the request: "install opencode2 then use
+suggested config for opencode2 to reach reasoning test endpoint and try
+to handle a multi-file project with opencode2 plus reasoning endpoint".
+OpenCode 2.5.1 (`@opencode/cli`, its binary `opencode2`), the provider
+merged by coding/install/opencode-ubuntu.sh, a local endpoint on the
+test environment's model with a scratch store and cache. The task: a
+package of five files, three functions by signature lines, a CLI and
+pytest tests (coding/endpoint/README.md, "A multi-file project through
+the endpoint"). Both runs ended with the five files and their tests
+passing (32 and 30).
+
+The first run (2.18.0) derived 1 function of 3, and found three faults,
+fixed here:
+
+- `ep_derive_tasks/2`: a list item, a heading or a blank line ends a
+  signature's meaning (it took the next list items).
+- `ep_restate_backend/0`: `CODING_ENDPOINT_IR_EFFORT` is
+  `REASON_LIVE_EFFORT` where the IR settings give the model (a thinking
+  model spent `is_prime`'s reply thinking, `max_tokens` with no text).
+- `CODING_ENDPOINT_DERIVE_REPAIRS`, 2 (1 through 2.18.0: `count_primes`
+  used its one repair on its formula and failed at the edge).
+
+The second run derived 3 of 3 in 172 s, five model calls. Its
+`count_primes` is a new open task (NOTDONE.md): the edge repair
+hard-coded the outcomes at the range's end, and the check took them.
+
+**Tests**: coding/endpoint/test.pl green (the meaning's end in
+`test_derive_tasks`, the effort in `test_restate_backend`).
+
 ## 2.18.0: the coding endpoint on method B
 
 The owner: "for now refactor endpoint to use new reasoning derive

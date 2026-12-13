@@ -52,6 +52,8 @@
 %%   CODING_ENDPOINT_DERIVE            on; off derives nothing
 %%   CODING_ENDPOINT_DERIVE_LANGS      c,cocolog,python; none for none
 %%   CODING_ENDPOINT_DERIVE_FUNCTIONS  4; the task's functions derived
+%%   CODING_ENDPOINT_DERIVE_REPAIRS    2; repairs for one concept (1
+%%                                     through 2.18.0)
 %%   CODING_ENDPOINT_DERIVE_QUESTIONS  8; method B's questions for one
 %%   CODING_ENDPOINT_DERIVE_PROBES     1; the probe's rounds for one
 %%   CODING_ENDPOINT_DERIVE_SECONDS    5; cputime for one search
@@ -125,7 +127,8 @@ ep_derived(Text, Language, Note, D) :-
     ;   Note = '', D = 0
     ).
 
-ep_derive_options([repairs(1), questions(Q), probes(P), infer_seconds(S)|Lib]) :-
+ep_derive_options([repairs(R), questions(Q), probes(P), infer_seconds(S)|Lib]) :-
+    ep_int('CODING_ENDPOINT_DERIVE_REPAIRS', 2, R),
     ep_int('CODING_ENDPOINT_DERIVE_QUESTIONS', 8, Q),
     ep_int('CODING_ENDPOINT_DERIVE_PROBES', 1, P),
     ep_int('CODING_ENDPOINT_DERIVE_SECONDS', 5, S),
@@ -137,9 +140,10 @@ ep_derive_options([repairs(1), questions(Q), probes(P), infer_seconds(S)|Lib]) :
 %% ---- the task's functions ----------------------------------------------
 %%
 %% ep_derive_tasks(+Text, -Tasks): each line that reads as a signature
-%% (program_derive/3's dv_task_signature/2) with the lines after it up to
-%% a blank line or the next signature, its list marker and backticks taken
-%% off; one a function name, CODING_ENDPOINT_DERIVE_FUNCTIONS at most.
+%% (program_derive/3's dv_task_signature/2), its list marker and backticks
+%% taken off, with the plain lines after it that go on with its meaning:
+%% up to a blank line, a list item, a heading or the next signature. One a
+%% function name, CODING_ENDPOINT_DERIVE_FUNCTIONS at most.
 ep_derive_tasks(Text, Tasks) :-
     split_string(Text, "\n", "\r", Lines0),
     maplist(ep_derive_clean, Lines0, Lines),
@@ -147,21 +151,23 @@ ep_derive_tasks(Text, Tasks) :-
     ep_int('CODING_ENDPOINT_DERIVE_FUNCTIONS', 4, Max),
     ep_derive_first(Tasks0, Max, Tasks).
 
-ep_derive_clean(S0, A) :-
+%% A line: item(A) where a list marker was taken off, else line(A).
+ep_derive_clean(S0, L) :-
     split_string(S0, "", " \t", [S1]),
     string_codes(S1, Cs0),
     exclude(==(0'`), Cs0, Cs1),
-    ep_derive_unmark(Cs1, Cs2),
+    ep_derive_unmark(Cs1, Cs2, K),
     atom_codes(A0, Cs2),
-    ep_derive_trim(A0, A).
+    ep_derive_trim(A0, A),
+    L =.. [K, A].
 
 %% `- ', `* ', `+ ', `12. ', `3) ' at the start of a line.
-ep_derive_unmark([C, 0' |Cs], Cs) :- memberchk(C, [0'-, 0'*, 0'+]), !.
-ep_derive_unmark(Cs0, Cs) :-
+ep_derive_unmark([C, 0' |Cs], Cs, item) :- memberchk(C, [0'-, 0'*, 0'+]), !.
+ep_derive_unmark(Cs0, Cs, item) :-
     append(Ds, [P, 0' |Cs], Cs0),
     Ds = [_|_], forall(member(D, Ds), code_type(D, digit)),
     memberchk(P, [0'., 0')]), !.
-ep_derive_unmark(Cs, Cs).
+ep_derive_unmark(Cs, Cs, line).
 
 ep_derive_trim(A0, A) :-
     atom_string(A0, S0),
@@ -169,7 +175,8 @@ ep_derive_trim(A0, A) :-
     atom_string(A, S).
 
 ep_derive_cut([], _, []).
-ep_derive_cut([L|Ls], Seen, Tasks) :-
+ep_derive_cut([Line|Ls], Seen, Tasks) :-
+    arg(1, Line, L),
     (   L \== '',
         catch(dv_task_signature(L, sig(F, _, _)), _, fail),
         \+ memberchk(F, Seen)
@@ -180,15 +187,18 @@ ep_derive_cut([L|Ls], Seen, Tasks) :-
     ;   ep_derive_cut(Ls, Seen, Tasks)
     ).
 
-%% The lines that go on a signature's meaning: up to a blank line or the
-%% next signature.
+%% The lines that go on a signature's meaning: plain lines, up to a blank
+%% line, a list item, a heading or the next signature.
 ep_derive_more([], [], []).
-ep_derive_more([L|Ls], More, Rest) :-
-    (   (   L == ''
-        ;   catch(dv_task_signature(L, _), _, fail)
+ep_derive_more([Line|Ls], More, Rest) :-
+    (   (   Line = item(_)
+        ;   Line = line('')
+        ;   Line = line(L), sub_atom(L, 0, 1, _, '#')
+        ;   Line = line(L), catch(dv_task_signature(L, _), _, fail)
         )
-    ->  More = [], Rest = [L|Ls]
-    ;   More = [L|More1],
+    ->  More = [], Rest = [Line|Ls]
+    ;   Line = line(L),
+        More = [L|More1],
         ep_derive_more(Ls, More1, Rest)
     ).
 

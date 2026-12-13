@@ -4,6 +4,17 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+## From 2.18.1 (the endpoint's live run, coding/endpoint/README.md)
+
+- **An edge repair that hard-codes the outcomes at the range's end.**
+  `count_primes(n: int) -> int` failed the edge check at
+  `count_primes(2147483647)` (more than a million steps), and the repair
+  gave `count_primes(n) is 0 when n < 2, 105097565 when n >= 2147483647,
+  105097564 when n >= 2147483646, and count_primes_slow(n) otherwise`,
+  which the check took. The answer was a RANGE. Method B should refuse a
+  case whose condition holds only past every fact's input and whose value
+  no fact gives, or ask for the range first.
+
 ## From 2.17.0 (coding/plan/infer.pl, the search of method B)
 
 STATUS.md's 2.17.0 entry has what was done and the numbers.

@@ -910,7 +910,13 @@ test_derive_tasks :-
     ep_derive_tasks(Text, One),
     unsetenv('CODING_ENDPOINT_DERIVE_FUNCTIONS'),
     findall(F, member(F-_, One), Fs),
-    check('at most CODING_ENDPOINT_DERIVE_FUNCTIONS of them', Fs, [is_prime]).
+    check('at most CODING_ENDPOINT_DERIVE_FUNCTIONS of them', Fs, [is_prime]),
+    %% 2.18.1: a list item, or a heading, ends the meaning
+    ep_derive_tasks('- `numtools/primes.py` with:\n  - `count_primes(n: int) -> int: the number of primes from 2 to n.`\n- `numtools/digits.py` with one function:\n## Tests\n', Items),
+    check('a list item or a heading ends the meaning (2.18.1)', Items,
+          [count_primes-'count_primes(n: int) -> int: the number of primes from 2 to n.']),
+    ep_derive_tasks('- `f(n: int) -> int: n plus one.`\n# Notes\nmore', Heading),
+    check('a heading ends it too', Heading, [f-'f(n: int) -> int: n plus one.']).
 
 td_stub(Key, Lines) :-
     atomic_list_concat(Lines, '\n', Reply),
@@ -1027,6 +1033,16 @@ test_restate_backend :-
            'REASON_LIVE_URL'-'https://api.anthropic.com/v1/messages',
            'REASON_LIVE_MODEL'-'test-ir-model',
            'REASON_LIVE_KEY'-'test-ir-key']),
+    (   getenv('REASON_LIVE_EFFORT', _) -> EffortSet = set ; EffortSet = unset ),
+    check('no IR effort named, none set for the restatement', EffortSet, unset),
+    unsetenv('REASON_LIVE_KEY'),
+    setenv('CODING_ENDPOINT_IR_EFFORT', low),
+    nb_setval('$ep_restate_backend', none),
+    ep_restate_backend,
+    getenv('REASON_LIVE_EFFORT', Effort0), atom_string(Effort, Effort0),
+    check('the IR effort is the restatement''s and method B''s (2.18.1)', Effort, low),
+    unsetenv('REASON_LIVE_EFFORT'),
+    unsetenv('CODING_ENDPOINT_IR_EFFORT'),
     setenv('REASON_LIVE_KEY', 'own-key'),
     setenv('REASON_LIVE_MODEL', 'own-model'),
     nb_setval('$ep_restate_backend', none),

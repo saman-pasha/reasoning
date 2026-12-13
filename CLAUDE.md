@@ -4449,6 +4449,13 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   `ep_derive_kept(Text, Language, Version, Note, D)`, nothing too; with
   no model nothing is kept. A turn's content may be a list of parts
   (`ep_content_text/2`: OpenCode 2), and the note is then one more part.
+  A signature's meaning is the plain lines after it, up to a blank line,
+  a list item or a heading (2.18.1: it took the next items). The derive's
+  model gets `CODING_ENDPOINT_IR_EFFORT` as `REASON_LIVE_EFFORT` (2.18.1: a
+  thinking model with no effort spent a reply thinking), and
+  `CODING_ENDPOINT_DERIVE_REPAIRS` is 2. OpenCode 2 is npm's
+  `@opencode/cli` (binary `opencode2`; npm's `opencode2` is a placeholder);
+  its live run on a five-file project is in coding/endpoint/README.md.
   The trace's `derived` field counts the functions. A page's inference
   limit is `CODING_ENDPOINT_PAGE_LIMIT` (10^10; 10^8 through 2.17.0 was
   less than one search's work). test.pl's `test_derive` answers the

@@ -542,7 +542,15 @@ ep_restate_backend :-
             setenv('REASON_LIVE_API', Api),
             setenv('REASON_LIVE_URL', Url),
             setenv('REASON_LIVE_MODEL', Model),
-            setenv('REASON_LIVE_KEY', Key)
+            setenv('REASON_LIVE_KEY', Key),
+            %% the effort too (since 2.18.1): a model that thinks with no
+            %% effort named spent method B's whole reply thinking
+            (   ep_env('REASON_LIVE_EFFORT', '', ''),
+                ep_env('CODING_ENDPOINT_IR_EFFORT', '', Effort),
+                Effort \== ''
+            ->  setenv('REASON_LIVE_EFFORT', Effort)
+            ;   true
+            )
         ;   true
         ),
         nb_setval('$ep_restate_backend', done)

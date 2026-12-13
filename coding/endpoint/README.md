@@ -168,6 +168,56 @@ opencode run --standalone --auto -m reasoning/c \
 `--auto` auto-approves OpenCode's shell and edit permissions; without it,
 OpenCode asks as usual.
 
+OpenCode 2 is the npm package `@opencode/cli`, whose binary is `opencode`
+and also `opencode2` (`npm install -g @opencode/cli`; the package named
+`opencode2` is a placeholder, not OpenCode). `coding/install/opencode-ubuntu.sh`
+merges the provider into `~/.config/opencode/opencode.json`, and
+`opencode2 models` then lists the twelve `reasoning/...` models.
+
+### A multi-file project through the endpoint (2.18.1)
+
+With OpenCode 2.5.1 and the configuration above, on a local endpoint
+whose backend was the test environment's model (a thinking model behind
+an Anthropic-compatible URL), a scratch store and a scratch
+`REASON_API_CACHE`, the task was a package of five files: `numtools/primes.py`
+with `is_prime` and `count_primes`, `numtools/digits.py` with `digit_sum`
+(each given by a signature line), `numtools/__init__.py`, a `cli.py` that
+reads commands from standard input, and pytest tests of the three
+functions and of the CLI as a child process. The command:
+
+```sh
+opencode2 run --standalone --auto -m reasoning/python "$(cat task.txt)"
+```
+
+| run | functions derived | first request | agent requests | agent tokens (prompt, of it cached; completion) | derive calls | the project |
+|---|---|---|---|---|---|---|
+| 2.18.0 | 1 of 3 (`digit_sum`) | 185 s | 4, and a title | 40 389, 30 848; 2 322 | 3, and one that stopped at `max_tokens` with no text | 5 files, 32 tests pass |
+| 2.18.1 | 3 of 3 | 172 s | 4, and a title | 45 780, 42 368; 2 051 | 5 | 5 files, 30 tests pass |
+
+What the first run found, and 2.18.1 changed:
+
+- **The signature's meaning took the next list items** (`count_primes`'s
+  meaning ran on to `numtools/digits.py with one function:`): a list
+  item, a heading and a blank line now end it.
+- **A thinking model spent `is_prime`'s whole reply thinking**: the
+  derive's calls had no effort. `ep_restate_backend/0` now gives
+  `REASON_LIVE_EFFORT` the IR repair's `CODING_ENDPOINT_IR_EFFORT` where
+  it sets the model from the IR settings (`low` in the second run).
+- **`count_primes` used its one repair on its formula and failed at the
+  edge** (`count_primes(2147483647)`, more than a million steps):
+  `CODING_ENDPOINT_DERIVE_REPAIRS` is 2 now (1 through 2.18.0).
+
+Each function's note in the second run was method B's checked program;
+the agent wrote its own files and tests from the task, with the note's
+designs (a count of `is_prime(v)` from 2 to n, trial division up to the
+square root), and ran them. The second run's `count_primes` shows a
+fault of method B that is open (NOTDONE.md): its edge repair hard-coded
+the outcomes at the range's end (`105097565 when n >= 2147483647`) where
+a RANGE was the answer, and the check took it. The derive's calls are
+small to send and large to answer on a thinking model: some 4 000 input
+and 21 000 output tokens for the five calls of the second run, thinking
+included.
+
 ## The derived functions (method B)
 
 Since reasoning 2.18.0 the endpoint's first note is what the reasoning
@@ -180,7 +230,9 @@ backticks or a line of its own --
   The lines after it, up to a blank line, go on with its meaning.
 ```
 
-is a task of `program_derive/3` (`coding/plan/derive.pl`, method B): the
+is a task of `program_derive/3` (`coding/plan/derive.pl`, method B), its
+meaning the plain lines after it up to a blank line, a list item or a
+heading: the
 model gives definitions and facts, the reasoning finds definitions from
 the facts itself, and the program is built, checked on the facts and on
 the edges of its inputs, and probed on bigger inputs. Each program made
@@ -212,8 +264,8 @@ list of parts (OpenCode 2's) gets the note as one more text part.
 - A task gives at most `CODING_ENDPOINT_DERIVE_FUNCTIONS` functions (`4`),
   each found once by its name; a task longer than
   `CODING_ENDPOINT_DERIVE_MAX` characters (`12000`) gets none.
-- One function's search is small: `repairs(1)`,
-  `CODING_ENDPOINT_DERIVE_QUESTIONS` questions (`8`),
+- One function's search is small: `CODING_ENDPOINT_DERIVE_REPAIRS`
+  repairs (`2`), `CODING_ENDPOINT_DERIVE_QUESTIONS` questions (`8`),
   `CODING_ENDPOINT_DERIVE_PROBES` probe rounds (`1`) and
   `CODING_ENDPOINT_DERIVE_SECONDS` of cputime a search (`5`). With
   `CODING_ENDPOINT_DERIVE_LIBRARY=FILE` the concepts of a concept library
@@ -223,8 +275,10 @@ list of parts (OpenCode 2's) gets the note as one more text part.
   task that gave nothing too: the session's later turns send the same
   first turn, and the next process reads the note from the store.
 - The model is `REASON_LIVE_*`'s, as the restatement's below (the IR
-  repair's settings where `REASON_LIVE_KEY` is unset). With no model,
-  nothing is derived and nothing is kept.
+  repair's settings where `REASON_LIVE_KEY` is unset, and since 2.18.1
+  `CODING_ENDPOINT_IR_EFFORT` as `REASON_LIVE_EFFORT`: a thinking model
+  given no effort spent a whole reply thinking). With no model, nothing
+  is derived and nothing is kept.
 - `CODING_ENDPOINT_DERIVE=off` derives nothing;
   `CODING_ENDPOINT_DERIVE_LANGS` (`c,cocolog,python`) chooses the
   languages.
@@ -427,6 +481,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_DERIVE` | `on`; `off` derives no function (method B) |
 | `CODING_ENDPOINT_DERIVE_LANGS` | `c,cocolog,python`; the languages method B's note is sent for |
 | `CODING_ENDPOINT_DERIVE_FUNCTIONS` | `4`; the task's functions derived at most |
+| `CODING_ENDPOINT_DERIVE_REPAIRS` | `2`; repairs for one concept (`1` through 2.18.0) |
 | `CODING_ENDPOINT_DERIVE_QUESTIONS` | `8`; method B's questions for one function |
 | `CODING_ENDPOINT_DERIVE_PROBES` | `1`; the probe's rounds for one function |
 | `CODING_ENDPOINT_DERIVE_SECONDS` | `5`; cputime for one search |
