@@ -110,7 +110,8 @@ right from 0 to 30, 4.0 s.
   has_divisor after its repair. transpose was not made (24 rounds, as
   2.16.0), and compound as in 2.11.0 (tools/plan/results.txt).
 
-- **Not done**: a call of a known concept of three parameters, or of two
+- **Not done** (kept in NOTDONE.md since the owner's word after 2.17.0):
+  a call of a known concept of three parameters, or of two
   on two formulas bigger than a leaf; five cases or more, cases whose
   values are more than 12 in size in all, or a case whose condition is
   a formula of size 6 or more; an accumulator of five

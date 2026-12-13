@@ -19,6 +19,13 @@ documentation-only commit does not bump; a message names the number that
 moved (`reasoning X.Y.Z`). `test/reason.pl` (section `version`, four arms
 red) and lesson 01 pin the shape of the answer, deliberately not the number.
 
+## The open tasks
+
+`NOTDONE.md` holds the tasks that are open, newest first, each with the
+release it came from (the owner, after 2.17.0: "Keep them in NOTDONE.md").
+A release that does one moves it to its STATUS.md entry and out of the
+file; a release that finds one adds it there.
+
 ## One translator, through the IR (the owner, 2026-12-12)
 
 The owner: "The reason module uses used to way to translate but i want only

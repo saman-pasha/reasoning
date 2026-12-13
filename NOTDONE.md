@@ -1,0 +1,32 @@
+# Not done
+
+The tasks that are open, newest first. Each entry says where it came from.
+When a release does one, it goes to that release's entry in STATUS.md and
+out of this file; when a release finds a new one, it comes here.
+
+## From 2.17.0 (coding/plan/infer.pl, the search of method B)
+
+STATUS.md's 2.17.0 entry has what was done and the numbers.
+
+- **A call of a known concept of three parameters**, or of two
+  parameters on two formulas bigger than a leaf. Since 2.17.0 a concept
+  of two parameters takes a formula of the pool and a leaf, either way
+  round (`binomial(n + n, n)`), and nothing bigger.
+- **Five cases or more.** The cases form tries three and four cases in
+  one search by the values' total size.
+- **Cases whose values are more than 12 in size in all.** The search
+  stops at 12: past it, a cases form that found nothing took its whole
+  share of the time, and the forms after it lost it.
+- **A case whose condition is a formula of size 6 or more.** A condition
+  is a bool formula of the pool of size 5 at most.
+- **An accumulator of five states, or two accumulators.** The stage
+  `acc` has three shapes: a window of two whose u is linear, a linear
+  window of three, and (since 2.17.0) a window of two whose u is any
+  formula of the pool.
+- **A fold five folds deep.** The form `nested4` puts two middle
+  helpers between the inner fold and the outer.
+- **Two folds that share a helper over different ranges.** The form
+  `diamond` runs both folds over v from the same A to n.
+- **A helper of a helper over two parameters.** `nested2` gives a helper
+  of two parameters, and `nested3` and `nested4` chains of helpers of
+  one; no chain holds a helper of two.
