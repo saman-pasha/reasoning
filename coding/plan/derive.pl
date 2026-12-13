@@ -85,7 +85,8 @@
 %% concepts of Known while the line is checked (dv_helpers_known/4), and
 %% kept when the line is used (round helper(Name), Tried's `'$helpers'');
 %% the model's own helper, which its definition names, is never asked
-%% about.
+%% about. Since 2.13.0 a line may name two helpers, each a concept (round
+%% helper(Name) for each).
 %%
 %% The model gives no JSON, no kind's name and no list of functions: it
 %% defines one meaning at a time, and the program's parts are the ones

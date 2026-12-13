@@ -162,8 +162,48 @@ tx(sig(tail_of, [xs-'list(int)'], 'list(int)'), [[[1, 2, 3]]-[2, 3], [[5]]-[], [
    [[[_|T]], T]>>true, Ins) :-
     ti_lists(Ins0), exclude(==([[]]), Ins0, Ins).
 
+%% Since 2.13.0 a list of strings and a list of lists, as the result and
+%% as a parameter.
+tx(sig(chars_of, [s-string], 'list(string)'), [[abc]-[a, b, c], ['']-[], [x]-[x], [hello]-[h, e, l, l, o]],
+   [[S], L]>>( string_chars(S, Cs), maplist([C, X]>>atom_string(C, X), Cs, L) ), Ins) :-
+    tx_strings(Ins).
+tx(sig(suffixes, [s-string], 'list(string)'), [[abc]-[abc, bc, c], ['']-[], [x]-[x], [abcd]-[abcd, bcd, cd, d]],
+   [[S], L]>>findall(X, ( string_length(S, N), N1 is N - 1, between(0, N1, B), sub_string(S, B, _, 0, X) ), L), Ins) :-
+    tx_strings(Ins).
+tx(sig(repeat_word, [s-string, n-int], 'list(string)'), [[ab, 3]-[ab, ab, ab], [x, 0]-[], [hi, 1]-[hi], [abc, 2]-[abc, abc]],
+   [[S, N], L]>>findall(S, between(1, N, _), L), Ins) :-
+    tx_strings(Ins0), findall([S, N], ( member([S], Ins0), member(N, [0, 1, 4]) ), Ins).
+tx(sig(prefixes, [xs-'list(int)'], 'list(list(int))'),
+   [[[1, 2, 3]]-[[1], [1, 2], [1, 2, 3]], [[]]-[], [[5]]-[[5]], [[4, -1]]-[[4], [4, -1]]],
+   [[Xs], L]>>findall(P, ( append(P, _, Xs), P \== [] ), L), Ins) :-
+    ti_lists(Ins).
+tx(sig(singletons, [xs-'list(int)'], 'list(list(int))'),
+   [[[1, 2, 3]]-[[1], [2], [3]], [[]]-[], [[5]]-[[5]], [[4, -1]]-[[4], [-1]]],
+   [[Xs], L]>>maplist([X, [X]]>>true, Xs, L), Ins) :-
+    ti_lists(Ins).
+tx(sig(first_row, [m-'list(list(int))'], 'list(int)'),
+   [[[[1, 2], [3, 4]]]-[1, 2], [[[5]]]-[5], [[[7, 8, 9], []]]-[7, 8, 9], [[[], [1]]]-[]],
+   [[[R|_]], R]>>true, Ins) :-
+    Ins = [[[[1, 2], [3, 4]]], [[[0]]], [[[6, 5, 4], [3]]], [[[], []]], [[[9, 9], [1], [2]]]].
+tx(sig(diagonal, [m-'list(list(int))'], 'list(int)'),
+   [[[[1, 2], [3, 4]]]-[1, 4], [[]]-[], [[[5]]]-[5], [[[1, 2, 3], [4, 5, 6], [7, 8, 9]]]-[1, 5, 9]],
+   [[M], D]>>findall(X, ( nth0(I, M, R), nth0(I, R, X) ), D), Ins) :-
+    Ins = [[[]], [[[0]]], [[[2, 7], [1, 8]]], [[[3, 1, 4], [1, 5, 9], [2, 6, 5]]], [[[9, 8, 7, 6], [5, 4, 3, 2], [1, 0, -1, -2], [-3, -4, -5, -6]]]].
+tx(sig(word_lengths, [ws-'list(string)'], 'list(int)'),
+   [[[ab, c]]-[2, 1], [[]]-[], [[hello]]-[5], [['', xyz, de]]-[0, 3, 2]],
+   [[Ws], L]>>maplist([W, N]>>string_length(W, N), Ws, L), Ins) :-
+    tx_words(Ins).
+tx(sig(concat_all, [ws-'list(string)'], string),
+   [[[ab, c]]-abc, [[]]-'', [[hello]]-hello, [['', xyz, de]]-xyzde],
+   [[Ws], S]>>( atomic_list_concat(Ws, A), atom_string(A, S) ), Ins) :-
+    tx_words(Ins).
+
 tx_strings(Ins) :-
     findall([S], ( member(A, ['', a, ab, xyz, hello, 'a b c', racecar, 'Zz9']), atom_string(A, S) ), Ins).
+
+tx_words(Ins) :-
+    findall([Ws], ( member(As, [[], [a], [ab, cd], ['', x], [hello, world, '!']]),
+                    maplist([A, W]>>atom_string(A, W), As, Ws) ), Ins).
 
 texts :-
     section('strings and lists as the result'),
@@ -183,6 +223,23 @@ tn(sig(abundance, [n-int], int),
    [[N], A]>>( aggregate_all(sum(D), ( between(1, N, D), N mod D =:= 0 ), S), A is S - 2 * N ), Ins) :-
     findall([N], between(1, 120, N), Ins).
 
+%% Since 2.13.0: a fold of a formula of size 5 (sq_floor, the greatest
+%% square at most n: the count of v with v * v <= n, squared), and two
+%% folds, each a helper (mean_divisor: the sum of the divisors quot their
+%% number; divisor_score: the sum of the divisors plus their number).
+tn(sig(sq_floor, [n-int], int),
+   [[0]-0, [1]-1, [3]-1, [4]-4, [8]-4, [9]-9, [15]-9, [16]-16, [26]-25, [100]-100],
+   [[N], Q]>>( R is truncate(sqrt(N)), ( (R + 1) * (R + 1) =< N -> R1 is R + 1 ; R * R > N -> R1 is R - 1 ; R1 = R ), Q is R1 * R1 ), Ins) :-
+    findall([N], between(0, 150, N), Ins).
+tn(sig(mean_divisor, [n-int], int),
+   [[1]-1, [6]-3, [12]-4, [7]-4, [10]-4, [9]-4, [15]-6, [28]-9],
+   [[N], M]>>( aggregate_all(sum(D), ( between(1, N, D), N mod D =:= 0 ), S), aggregate_all(count, ( between(1, N, D), N mod D =:= 0 ), C), M is S // C ), Ins) :-
+    findall([N], between(1, 120, N), Ins).
+tn(sig(divisor_score, [n-int], int),
+   [[1]-2, [6]-16, [12]-34, [7]-10, [10]-22, [9]-16, [15]-28, [28]-62],
+   [[N], M]>>( aggregate_all(sum(D), ( between(1, N, D), N mod D =:= 0 ), S), aggregate_all(count, ( between(1, N, D), N mod D =:= 0 ), C), M is S + C ), Ins) :-
+    findall([N], between(1, 120, N), Ins).
+
 inner :-
     section('a fold inside a formula: a helper concept the search defines'),
     forall(tn(Sig, Fs0, Ref, Ins), tn_case(Sig, Fs0, Ref, Ins)).
@@ -190,7 +247,7 @@ inner :-
 tn_case(Sig, Fs0, Ref, Ins) :-
     Sig = sig(N, _, _),
     findall(fact(N, As, value(V)), member(As-V, Fs0), Fs),
-    (   infer_definition(Sig, Fs, [deadline(30), helpers(true), verify(tn_verify(Sig, Fs))], Line),
+    (   infer_definition(Sig, Fs, [deadline(60), helpers(true), verify(tn_verify(Sig, Fs))], Line),
         infer_line_helpers(Line, Hs),
         tn_program(Sig, Fs, Line, P)
     ->  findall(As-V-O, ( member(As, Ins), call(Ref, As, V),
@@ -225,8 +282,8 @@ refused :-
     section('what the search refuses'),
     yes_no(infer_definition(sig(f, [n-int], int), [fact(f, [1], value(2)), fact(f, [1], value(3))], [deadline(2)], _), Y1),
     check('two outcomes of one input', Y1, no),
-    yes_no(infer_definition(sig(f, [n-int], 'list(list(int))'), [fact(f, [1], value([[1]]))], [deadline(2)], _), Y2),
-    check('a list of lists as the result: the model\'s definition is kept', Y2, no),
+    yes_no(infer_definition(sig(f, [n-int], 'list(list(string))'), [fact(f, [1], value([[a]]))], [deadline(2)], _), Y2),
+    check('a list of lists of strings as the result: the model\'s definition is kept', Y2, no),
     yes_no(infer_definition(sig(f, [n-int], int), [fact(f, [1], value(2))], [deadline(2), verify(fail_all)], _), Y3),
     check('no candidate the check holds', Y3, no).
 

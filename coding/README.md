@@ -345,8 +345,15 @@ writers write it.
   values as its facts, and the concept's sentence calls it
   (`is_perfect(n) is (n > 0) and (sum_for_is_perfect(n) == (n + n))`);
   method B makes the helper a concept (round `helper`), and the model's
-  own helper is never asked about. A list of lists or of strings as the
-  result and more than two states are not searched: the model's
+  own helper is never asked about. Since 2.13.0 a list of strings or of
+  lists of ints is a result or a parameter it searches (`the list of
+  substring(s, v - 1, v) for v from 1 to len(s)`, `m[v - 1][v - 1]`), a
+  range may end at `len(s) - 1`, and the inner form takes a fold of a
+  formula of v of size 5, the square of a fold, and TWO FOLDS, each a
+  helper (`sum_for_mean_divisor(n) quot count_for_mean_divisor(n)`); the
+  loop forms run the big facts one at a time and look a start up by the
+  value it must have, 3 to 9 times faster. A list of lists of strings,
+  three folds and more than two states are not searched: the model's
   definition is kept for those (`test/infer.pl`).
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among

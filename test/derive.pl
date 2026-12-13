@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, tree,
+    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -730,6 +730,43 @@ helper :-
         check('is_perfect: the program right from -5 to 600', Bad, [])
     ;   check('is_perfect derived with a helper', R, planned)
     ).
+
+%% Since 2.13.0: two folds, each a helper the reasoning names. The
+%% model's definition calls sum_divisors and count_divisors, new
+%% concepts; the search finds `sum_for_mean_divisor(n) quot
+%% count_for_mean_divisor(n)' (the word `mean' puts the form first), and
+%% the model is asked nothing more.
+helpers_two :-
+    section('two folds, two helpers the reasoning names and defines'),
+    retractall(reason_live_stub(_, _, _)),
+    Text = 'mean_divisor(n: int) -> int: the mean of the positive divisors of n, their sum quot their number. n is at least 1.',
+    dv_sig_probe_calls(sig(mean_divisor, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), td_mean_divisor(X, M), format(atom(L), 'OUTCOME: mean_divisor(~w) is ~w.', [X, M]) ), OLs),
+    append(['DEFINITION: mean_divisor(n) is sum_divisors(n) quot count_divisors(n).', 'RANGE: n is from 1 to 10000.',
+            'FACT: mean_divisor(1) is 1.', 'FACT: mean_divisor(6) is 3.', 'FACT: mean_divisor(12) is 4.',
+            'FACT: mean_divisor(7) is 4.', 'FACT: mean_divisor(10) is 4.', 'FACT: mean_divisor(9) is 4.',
+            'FACT: mean_divisor(15) is 6.', 'FACT: mean_divisor(28) is 9.'], OLs, Lines),
+    td_stub('THE CONCEPT TO DEFINE:\nmean_divisor(n: int) -> int', derive, Lines),
+    reason_live_stats_reset,
+    program_derive(Text, [name(md)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, Sheets, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('mean_divisor: the rounds: the reasoning\'s definition and its two helpers', Ns,
+              [derive(mean_divisor), infer(mean_divisor), helper(sum_for_mean_divisor), helper(count_for_mean_divisor), probe]),
+        check('mean_divisor: one question', NC, 1),
+        findall(F, member(sheet(F, _, _, _, _, _, _), Sheets), Fs0), msort(Fs0, Fs),
+        check('mean_divisor: the functions, no sum_divisors and no count_divisors', Fs,
+              [count_for_mean_divisor, mean_divisor, sum_for_mean_divisor]),
+        findall(X, ( between(1, 300, X), td_mean_divisor(X, M), program_call(P, mean_divisor, [X], O), O \== value(M) ), Bad),
+        check('mean_divisor: the program right from 1 to 300', Bad, [])
+    ;   check('mean_divisor derived with two helpers', R, planned)
+    ).
+
+td_mean_divisor(X, M) :-
+    aggregate_all(sum(D), ( between(1, X, D), X mod D =:= 0 ), S),
+    aggregate_all(count, ( between(1, X, D), X mod D =:= 0 ), C),
+    M is S // C.
 
 td_perfect(X, B) :-
     (   X > 0, aggregate_all(sum(D), ( between(1, X, D), D < X, X mod D =:= 0 ), X) -> B = true ; B = false ).

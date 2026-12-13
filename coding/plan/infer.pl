@@ -98,10 +98,32 @@
 %% for an int. The words perfect, abundance, abundant, deficient and sigma
 %% put the form first.
 %%
-%% What the search does not do: a list of lists or of strings as the
-%% result, a call of another concept, a case with more than one condition,
-%% an iteration with more than two states besides the one that drives it
-%% or with a string or a list as a state.
+%% SINCE 2.13.0:
+%%   - a LIST OF STRINGS and a LIST OF LISTS OF INTS, as the result and as
+%%     a parameter (`the list of substring(s, v - 1, v) for v from 1 to
+%%     len(s)', `the list of sublist(xs, 0, v) for v from 1 to len(xs)',
+%%     `m[v - 1][v - 1]'): the pool grows the calls of the result's type
+%%     and of its elements' (inf_grows/1), and a range may end at the last
+%%     place of a string or a list, len(s) - 1;
+%%   - the fold of the inner form may be of a formula of v of SIZE 5,
+%%     tried after the size of 4 and two folds;
+%%   - the formula over a fold may hold its SQUARE (`count_for_sq_floor(n)
+%%     * count_for_sq_floor(n)');
+%%   - TWO FOLDS, each a helper (`sum_for_mean_divisor(n) quot
+%%     count_for_mean_divisor(n)'): for an int, f + g, f - g, g - f, f * g
+%%     (f or its square), g looked up by the values it must have; f quot g
+%%     and, for a bool, f compared with g (or that and a guard) over the
+%%     first 60 folds. A second helper of the same kind is `sum_2_for_NAME'.
+%%     The words mean, average and avg put the form first;
+%%   - the loop forms are 3 to 9 times faster where facts are big: the big
+%%     facts are run one at a time, each tested as it is made, and a
+%%     start (a default) is looked up by the value it must have, not
+%%     tried among all the formulas of the parameters.
+%%
+%% What the search does not do: a list of lists of strings, or of floats,
+%% as the result, a call of another concept, a case with more than one
+%% condition, an iteration with more than two states besides the one that
+%% drives it or with a string or a list as a state, three folds.
 
 :- use_module('coding/plan/sheet.pl').
 
@@ -123,8 +145,8 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     (   memberchk(words(Ws0), Options) -> true ; Ws0 = [] ),
     infer_words(Name, Ws1), append(Ws1, Ws0, Ws),
     findall(H, ( member(Wd, Ws), inf_word(Wd, H) ), Hs0),
-    (   T == string, memberchk(_-string, Ps) -> Hs01 = [piece(char_at)|Hs0] ; Hs01 = Hs0 ),
-    (   memberchk(_-list(int), Ps) -> Hs1 = [piece(item)|Hs01] ; Hs1 = Hs01 ),
+    (   inf_part(T, string), memberchk(_-string, Ps) -> Hs01 = [piece(char_at)|Hs0] ; Hs01 = Hs0 ),
+    (   memberchk(_-list(_), Ps) -> Hs1 = [piece(item)|Hs01] ; Hs1 = Hs01 ),
     Hs = [result(T)|Hs1],
     statistics(cputime, T0s), Deadline is T0s + DS,
     nb_setval('$inf_deadline', Deadline),
@@ -135,6 +157,7 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     nb_setval('$inf_rtype', T),
     nb_setval('$inf_eas', EAs),
     nb_setval('$inf_helpers', none),
+    nb_setval('$inf_start_ix', none),
     findall(P, member(P-_, Ps), PNs),
     atomic_list_concat(PNs, ', ', PT),
     format(atom(Head), '~w(~w)', [Name, PT]),
@@ -179,8 +202,11 @@ inf_keep_helpers(Line) :-
 %% first run) is never the concept.
 inf_names_param(_, _, []) :- !.
 inf_names_param(Line, Head, PNs) :-
-    atomic_list_concat(Parts, Head, Line),
-    atomic_list_concat(Parts, ' ', Body),
+    %% the head at the start alone is taken off: a helper's call holds
+    %% the head too (`count_for_sq_floor(n)', since 2.13.0)
+    (   sub_atom(Line, 0, HL, _, Head) -> sub_atom(Line, HL, _, 0, Body)
+    ;   atomic_list_concat(Parts, Head, Line), atomic_list_concat(Parts, ' ', Body)
+    ),
     atom_codes(Body, Cs),
     findall(C, ( member(C0, Cs), ( code_type(C0, csym) -> C = C0 ; C = 0' ) ), Cs1),
     atom_codes(Body1, Cs1),
@@ -216,9 +242,13 @@ inf_consistent([E-W|Rest]) :-
 inf_types(Ps0, Ps) :- findall(P-T, ( member(P-T0, Ps0), inf_type(T0, T) ), Ps).
 inf_type(T0, T) :- ( atom(T0), T0 \== int, T0 \== float, T0 \== bool, T0 \== string -> term_to_atom(T, T0) ; T = T0 ).
 
+%% The types the search knows (since 2.13.0 a list of strings and a list
+%% of lists of ints too).
 inf_supported(Ps, T) :-
-    memberchk(T, [int, bool, float, string, list(int)]),
-    forall(member(_-PT, Ps), memberchk(PT, [int, bool, float, string, list(int)])).
+    inf_known_type(T),
+    forall(member(_-PT, Ps), inf_known_type(PT)).
+
+inf_known_type(T) :- memberchk(T, [int, bool, float, string, list(int), list(string), list(list(int))]).
 
 inf_env(Ps, As, Env) :-
     length(Ps, N), length(As, N),
@@ -256,7 +286,7 @@ inf_word_(W, form(iterate)) :- memberchk(W, [digit, digits, reverse, bit, bits, 
 inf_word_(W, piece(digit)) :- memberchk(W, [digit, digits, reverse, decimal]).
 inf_word_(W, piece(bit)) :- memberchk(W, [bit, bits, binary]).
 inf_word_(W, piece(reverse)) :- memberchk(W, [reverse, reversed, backwards]).
-inf_word_(W, form(inner)) :- memberchk(W, [perfect, abundance, abundant, deficient, sigma]).
+inf_word_(W, form(inner)) :- memberchk(W, [perfect, abundance, abundant, deficient, sigma, mean, average, avg]).
 
 %% The order of the forms: the hinted ones first, then all the rest.
 inf_forms(Hs, T, Forms) :-
@@ -271,7 +301,7 @@ inf_all_forms(int, [affine, count, fold(sum), first, fold(product), fold(greates
 inf_all_forms(bool, [every, some, formula(7), cases, iterate, inner]).
 inf_all_forms(float, [affine, formula(7), fold(sum), cases]).
 inf_all_forms(string, [fold(text), formula(7), cases]).
-inf_all_forms(list(int), [fold(list), formula(7), cases]).
+inf_all_forms(list(_), [fold(list), formula(7), cases]).
 
 inf_dedup([], []).
 inf_dedup([X|Xs], [X|Ys]) :- exclude(==(X), Xs, Xs1), inf_dedup(Xs1, Ys).
@@ -341,48 +371,159 @@ inf_form(iterate, g(Head, Ps, T, EWs, Hs, _), Line) :-
     inf_iterate(Head, Ps, T, EWs, Hs, Line).
 
 %% inner (since 2.12.0): a formula of a fold and of the parameters, the
-%% fold a helper concept the reasoning names and defines.
+%% fold a helper concept the reasoning names and defines. The stages, in
+%% order: one fold of a formula of v of size 4 at most; two folds of
+%% those (since 2.13.0), each a helper; one fold of a formula of size 5
+%% (since 2.13.0: its pool, 4.3 s on is_perfect's facts, is made only now
+%% where no form made it before).
 inf_form(inner, G, Line) :-
     G = g(Head, Ps, T, EWs, _, _),
     memberchk(T, [int, bool]),
+    findall(v(W), member(_-W, EWs), Want),
+    (   inf_inner_one(G, 0, 4, Want, Fds, Outer)
+    ;   inf_inner_two(G, Want, Fds, Outer)
+    ;   inf_inner_one(G, 5, 5, Want, Fds, Outer)
+    ),
+    sub_atom(Head, Bo, 1, _, '('), sub_atom(Head, 0, Bo, _, Name),
+    findall(P, member(P-_, Ps), PNs), atomic_list_concat(PNs, ', ', PT),
+    inf_helper_names(Fds, Name, PT, 1, [], Hds),
+    findall(V-HHead, member(hd(V, _, HHead, _), Hds), Calls),
+    inf_outer_text(Outer, Calls, OT),
+    format(atom(Line), '~w is ~w', [Head, OT]),
+    nb_getval('$inf_eas', EAs),
+    findall(helper(HName, HLine, HFacts),
+            ( member(hd(_, HName, HHead, fd(Op, A, B, C, FVec)), Hds),
+              ( Op == count -> Form = count ; Form = fold(sum) ),
+              inf_loop_line(Form, HHead, n(A), B, C, none, HLine),
+              findall(fact(HName, As, value(X)),
+                      ( nth0(I, EWs, Env-_), nth0(I, FVec, v(X)), memberchk(Env-As, EAs) ), HFacts) ),
+            Helpers),
+    nb_setval('$inf_helpers', Line-Helpers).
+
+%% A helper's name: `sum_for_NAME', `count_for_NAME'; a second of the
+%% same kind `sum_2_for_NAME'. Each fold is the variable '$f' or '$g' of
+%% the outer formula.
+inf_helper_names([], _, _, _, _, []).
+inf_helper_names([Fd|Fds], Name, PT, K, Used, [hd(V, HName, HHead, Fd)|Hds]) :-
+    Fd = fd(Op, _, _, _, _),
+    nth1(K, ['$f', '$g'], V),
+    (   memberchk(Op, Used) -> format(atom(HName), '~w_~w_for_~w', [Op, K, Name])
+    ;   format(atom(HName), '~w_for_~w', [Op, Name])
+    ),
+    format(atom(HHead), '~w(~w)', [HName, PT]),
+    K1 is K + 1,
+    inf_helper_names(Fds, Name, PT, K1, [Op|Used], Hds).
+
+%% One fold, of a formula of v of a size from SMin to SMax.
+inf_inner_one(G, SMin, SMax, Want, [Fd], Outer) :-
+    G = g(_, Ps, T, _, Hs, _),
+    inf_lctx(G, SMax, LCtx),
+    LCtx = l(Ranges, _, _, _, PPool, _),
+    Ranges \== [],
+    inf_guards(T, PPool, Want, Guards),
+    inf_fold_cands(LCtx, Ps, Hs, SMin, SMax, Cands),
+    empty_assoc(Seen),
+    inf_fold_gen(Cands, LCtx, Want, Seen, 2000, Fd),
+    Fd = fd(_, _, _, _, FVec),
+    inf_outer_of(T, FVec, PPool, Guards, Want, Outer).
+
+inf_guards(T, PPool, Want, Guards) :-
+    findall(G1-GV, ( T == bool, member(e(_, bool, G1, GV), PPool), inf_true_where(Want, GV) ), Guards).
+
+%% The formula over the fold f: f itself or its square (since 2.13.0),
+%% then one of inf_outer/7's shapes; for an int, the square alone.
+inf_outer_of(T, FVec, PPool, Guards, Want, Outer) :-
+    member(Tr-F, [id-p('$f'), sq-mul(p('$f'), p('$f'))]),
+    inf_tr_vec(Tr, FVec, TVec),
+    (   Tr == sq, T == int, TVec == Want, Outer = F
+    ;   member(Shape, [plain, and]),
+        inf_outer(Shape, T, TVec, PPool, Guards, Want, Outer0),
+        inf_subst_f(Outer0, F, Outer)
+    ).
+
+inf_tr_vec(id, V, V).
+inf_tr_vec(sq, V, W) :- inf_vec_bin(mul, V, V, W).
+
+inf_subst_f(p('$f'), F, F) :- !.
+inf_subst_f(X, F, Y) :-
+    compound(X), X \= p(_), X \= n(_), X \= b(_), !,
+    X =.. [Op|As], maplist([A, B]>>inf_subst_f(A, F, B), As, Bs), Y =.. [Op|Bs].
+inf_subst_f(X, _, X).
+
+%% Two folds (since 2.13.0): the folds of size 4 at most, 400 at most,
+%% made first; for an int, f op g with op + - * (f or its square) where g
+%% is looked up by the values it must have; for a bool and for quot, f
+%% compared with g over the first 60, f `and' a guard.
+inf_inner_two(G, Want, [F1, F2], Outer) :-
+    G = g(_, Ps, T, _, Hs, _),
+    inf_time_ok,
     inf_lctx(G, 4, LCtx),
     LCtx = l(Ranges, _, _, _, PPool, _),
     Ranges \== [],
-    findall(v(W), member(_-W, EWs), Want),
-    G = g(_, _, _, _, Hs, _),
-    findall(G1-GV, ( T == bool, member(e(_, bool, G1, GV), PPool), inf_true_where(Want, GV) ), Guards),
-    inf_fold_cands(LCtx, Ps, Hs, Cands),
+    inf_fold_cands(LCtx, Ps, Hs, 0, 4, Cands),
     empty_assoc(Seen),
-    inf_fold_gen(Cands, LCtx, Want, Seen, 2000, fd(Op, A, B, C, FVec)),
-    member(Shape, [plain, and]),
-    inf_outer(Shape, T, FVec, PPool, Guards, Want, Outer),
-    sub_atom(Head, Bo, 1, _, '('), sub_atom(Head, 0, Bo, _, Name),
-    format(atom(HName), '~w_for_~w', [Op, Name]),
-    findall(P, member(P-_, Ps), PNs), atomic_list_concat(PNs, ', ', PT),
-    format(atom(HHead), '~w(~w)', [HName, PT]),
-    inf_outer_text(Outer, HHead, OT),
-    format(atom(Line), '~w is ~w', [Head, OT]),
-    ( Op == count -> Form = count ; Form = fold(sum) ),
-    inf_loop_line(Form, HHead, n(A), B, C, none, HLine),
-    nb_getval('$inf_eas', EAs),
-    findall(fact(HName, As, value(X)),
-            ( nth0(I, EWs, Env-_), nth0(I, FVec, v(X)), memberchk(Env-As, EAs) ), HFacts),
-    nb_setval('$inf_helpers', Line-[helper(HName, HLine, HFacts)]).
+    findall(Fd, inf_fold_gen(Cands, LCtx, Want, Seen, 400, Fd), Fds),
+    Fds = [_, _|_],
+    inf_time_ok,
+    (   T == int
+    ->  empty_assoc(A0),
+        foldl([Fd, B0, B1]>>( Fd = fd(_, _, _, _, V), ( get_assoc(V, B0, _) -> B1 = B0 ; put_assoc(V, B0, Fd, B1) ) ), Fds, A0, ByVec),
+        (   member(F1, Fds),
+            inf_time_ok,
+            F1 = fd(_, _, _, _, V1),
+            member(Tr-F, [id-p('$f'), sq-mul(p('$f'), p('$f'))]),
+            inf_tr_vec(Tr, V1, TV1),
+            member(Op, [sub, add, rsub, mul]),
+            inf_two_target(Op, TV1, Want, V2),
+            get_assoc(V2, ByVec, F2), F2 \== F1,
+            inf_two_outer(Op, F, Outer)
+        ;   inf_first_n(Fds, 60, Fs60),
+            member(F1, Fs60), inf_time_ok, member(F2, Fs60), F2 \== F1,
+            F1 = fd(_, _, _, _, V1), F2 = fd(_, _, _, _, V2),
+            inf_vec_bin(quot, V1, V2, Want),
+            Outer = quot(p('$f'), p('$g'))
+        )
+    ;   inf_guards(T, PPool, Want, Guards),
+        inf_first_n(Fds, 60, Fs60),
+        member(F1, Fs60), inf_time_ok, member(F2, Fs60), F2 \== F1,
+        F1 = fd(_, _, _, _, V1), F2 = fd(_, _, _, _, V2),
+        member(Op, [eq, ne, lt, le, gt, ge]),
+        inf_vec_bin(Op, V1, V2, HVec),
+        Cmp =.. [Op, p('$f'), p('$g')],
+        (   HVec == Want, Outer = Cmp
+        ;   inf_true_where(Want, HVec),
+            member(G1-GVec, Guards),
+            inf_and_vec(GVec, HVec, Want),
+            Outer = and(G1, Cmp)
+        )
+    ).
+
+%% The values g must have for f op g to give Want, at every fact.
+inf_two_target(sub, F, W, G) :- inf_vec_bin(sub, F, W, G).
+inf_two_target(add, F, W, G) :- inf_vec_bin(sub, W, F, G).
+inf_two_target(rsub, F, W, G) :- inf_vec_bin(add, W, F, G).
+inf_two_target(mul, F, W, G) :-
+    maplist([v(X), v(Y), v(Z)]>>( integer(X), integer(Y), X =\= 0, Y mod X =:= 0, Z is Y // X ), F, W, G).
+
+inf_two_outer(sub, F, sub(F, p('$g'))).
+inf_two_outer(add, F, add(F, p('$g'))).
+inf_two_outer(rsub, F, sub(p('$g'), F)).
+inf_two_outer(mul, F, mul(F, p('$g'))).
 
 %% The folds: a count of a condition of v, or a sum of a formula of v
-%% (size 4 at most), over a range (one of the first 12), each with its
+%% (of a size from SMin to SMax), over a range (one of the first 12), each with its
 %% values at the facts (fd(Op, A, B, C, Vector)). They are made one at a
 %% time as the search asks (since 2.12.0's first cut made all, 3 s on
 %% is_perfect's facts): a formula that holds a piece the words give
 %% first, then the smaller, then the earlier range; of two with the same
 %% values the first kept, 2000 at most, none whose values are the
 %% result's or all one value or a formula's of the parameters.
-inf_fold_cands(l(Ranges, _, _, VPool, _, _), Ps, Hs, Cands) :-
+inf_fold_cands(l(Ranges, _, _, VPool, _, _), Ps, Hs, SMin, SMax, Cands) :-
     findall(X, ( member(piece(K), Hs), inf_piece(K, [v-int|Ps], _, X) ), Pcs),
     findall(k(P0, SC, RI)-c(Op, C, CVec, A, B, BV),
             ( member(Op-Kind, [count-bool, sum-int]),
               member(e(SC, Kind, C, CVec), VPool),
-              SC =< 4,
+              SC >= SMin, SC =< SMax,
               inf_uses_v(C),
               ( member(Pc, Pcs), inf_holds(C, Pc) -> P0 = 0 ; P0 = 1 ),
               nth1(RI, Ranges, r(n(A), B, BV)), RI =< 12 ),
@@ -474,11 +615,12 @@ inf_and_vec([G|Gs], [H|Hs], [W|Ws]) :-
     ),
     inf_and_vec(Gs, Hs, Ws).
 
-inf_outer_text(Outer, HHead, Text) :-
-    inf_put_call(Outer, HHead, X),
+%% Calls: '$f'-Head, and '$g'-Head for a second fold.
+inf_outer_text(Outer, Calls, Text) :-
+    inf_put_call(Outer, Calls, X),
     inf_text(X, Text).
 
-inf_put_call(p('$f'), HHead, call(HHead, p('$f'))) :- !.
+inf_put_call(p(V), Calls, call(HHead, p(V))) :- memberchk(V-HHead, Calls), !.
 inf_put_call(X, H, Y) :-
     compound(X), X \= p(_), X \= n(_), X \= b(_), !,
     X =.. [F|As], maplist([A, B]>>inf_put_call(A, H, B), As, Bs), Y =.. [F|Bs].
@@ -575,14 +717,22 @@ inf_same(v(A), v(B)) :-
 %% parameters of size 3 at most (no constant). Segs: each fact's values
 %% of v, 0 to Cap, as places in the vectors of the formulas of v.
 
+%% The ends are the int formulas of the parameters of size 3 at most,
+%% and (since 2.13.0) the last place of a string or a list, len(s) - 1.
 inf_ranges(Ps, Envs, Hs, Ranges) :-
-    inf_pool(Envs, Ps, [], Hs, 3, Pool),
-    findall(S-r(A, B, BV), ( member(A, [1, 0, 2]),
-                             member(e(SB, int, B, BV), Pool),
-                             B \= n(_),
-                             S is SB + 1 ), Rs0),
+    inf_pool(Envs, Ps, [], Hs, 3, Pool0),
+    findall(e(4, int, sub(len(p(P)), n(1)), BV),
+            ( member(P-PT, Ps), ( PT == string -> true ; PT = list(_) ),
+              inf_vector(sub(len(p(P)), n(1)), Envs, BV) ), Lasts),
+    append(Pool0, Lasts, Pool),
+    findall(S-I-r(A, B, BV), ( nth1(I, [1, 0, 2], A),
+                               member(e(SB, int, B, BV), Pool),
+                               B \= n(_),
+                               S is SB + 1 ), Rs0),
+    %% the smaller end first, then a start of 1, 0, 2 (since 2.13.0: the
+    %% start of 0 came first, its order lost to the sort)
     msort(Rs0, Rs1),
-    findall(r(n(A), B, BV), member(_-r(A, B, BV), Rs1), Ranges).
+    findall(r(n(A), B, BV), member(_-_-r(A, B, BV), Rs1), Ranges).
 
 inf_vctx(Envs, Cap, VEnvs, Segs) :-
     numlist(0, Cap, Vs),
@@ -601,10 +751,47 @@ inf_loop_form(Form, Head, T, l(Ranges, Segs, Envs, VPool, PPool, Cap), Want, Lin
     inf_seg_lists(Segs, CVec, PerFact),
     member(r(n(A), B, BV), Ranges),
     inf_items(BV, PerFact, Envs, Want, 0, Cap, A, Small, Big),
-    inf_fit_items(Form, A, Small, PPool, Extra),
-    inf_big_items(Big, A, C, BigItems),
-    inf_fit_items(Form, A, BigItems, PPool, Extra),
+    inf_quick_items(Form, A, Small, PPool),
+    findall(BB-Bg, ( member(Bg, Big), Bg = big(_, _, BB, _) ), BKs), keysort(BKs, BKs1), pairs_values(BKs1, BigS),
+    inf_big_quick(BigS, A, C, Form, PPool, Small, All),
+    inf_fit_items(Form, A, All, PPool, Extra),
     inf_loop_line(Form, Head, n(A), B, C, Extra, Line).
+
+%% A test of items that needs no start (since 2.13.0): the whole fit for
+%% a form whose start is fixed, the bound for a greatest or a least, the
+%% places a v holds for a first. The big facts are run one at a time,
+%% the smallest first, each tested as it is made: through 2.12.0 every
+%% fit of the small facts ran them all, once for each start tried.
+inf_quick_items(Form, A, Its, PPool) :-
+    (   Form = fold(Op), \+ inf_fold_start(Op, _)
+    ->  inf_fold_bound_ok(Op, Its),
+        once(( inf_fold_starts(Op, Its, PPool, _, SVec), inf_start_holds(Op, Its, SVec) ))
+    ;   Form == first
+    ->  inf_first_true_ok(A, Its),
+        once(( inf_first_defaults(Its, PPool, _, EVec), inf_default_holds(Its, EVec) ))
+    ;   once(inf_fit_items(Form, A, Its, [], _))
+    ).
+
+%% A start that holds at every item where it must be the result.
+inf_start_holds(Op, Its, SVec) :-
+    forall(member(it(I, P, v(W)), Its),
+           (   P == [] -> nth0(I, SVec, v(W))
+           ;   findall(X, member(v(X), P), Xs),
+               ( Op == greatest -> max_list(Xs, M), ( M < W -> nth0(I, SVec, v(W)) ; true )
+               ; Op == least -> min_list(Xs, M), ( M > W -> nth0(I, SVec, v(W)) ; true )
+               ; true )
+           )).
+
+inf_default_holds(Its, EVec) :-
+    forall(( member(it(I, P, W), Its), \+ memberchk(v(true), P) ), nth0(I, EVec, W)).
+
+%% The big facts one at a time, the small ones' items with them.
+inf_big_quick([], _, _, _, _, All, All).
+inf_big_quick([Bg|Bs], A, C, Form, PPool, Acc, All) :-
+    inf_big_items([Bg], A, C, [It]),
+    Acc1 = [It|Acc],
+    inf_quick_items(Form, A, Acc1, PPool),
+    inf_big_quick(Bs, A, C, Form, PPool, Acc1, All).
 
 inf_loop_kind(count, int, bool).
 inf_loop_kind(first, int, bool).
@@ -612,7 +799,7 @@ inf_loop_kind(every, bool, bool).
 inf_loop_kind(some, bool, bool).
 inf_loop_kind(fold(_), int, int).
 inf_loop_kind(fold(sum), float, float).
-inf_loop_kind(fold(list), list(int), int).
+inf_loop_kind(fold(list), list(E), E).
 inf_loop_kind(fold(text), string, string).
 
 %% A condition must name v; a sum's or a product's term need not (the
@@ -638,10 +825,16 @@ inf_items([v(B)|BVs], [L|Ls], [Env|Envs], [W|Ws], I, Cap, A, Small, Big) :- !,
     I1 is I + 1,
     (   B > Cap
     ->  Big = [big(I, Env, B, W)|Big1], Small = Small1
-    ;   ( A > B -> Part = [] ; findall(X, ( between(A, B, K), nth0(K, L, X) ), Part) ),
+    ;   ( A > B -> Part = [] ; inf_slice_list(L, A, B, Part) ),
         Small = [it(I, Part, W)|Small1], Big = Big1
     ),
     inf_items(BVs, Ls, Envs, Ws, I1, Cap, A, Small1, Big1).
+
+%% The elements A to B of a list (since 2.13.0: read one by one with
+%% nth0/3, which walked the list again for each).
+inf_slice_list(L, A, B, Part) :-
+    length(Pre, A), append(Pre, Rest, L),
+    N is B - A + 1, length(Part, N), append(Part, _, Rest), !.
 
 inf_big_items([], _, _, []).
 inf_big_items([big(I, Env, B, W)|Bs], A, C, [it(I, Part, W)|Its]) :-
@@ -665,8 +858,9 @@ inf_fit_items(fold(Op), _, Its, PPool, Extra) :-
     (   inf_fold_start(Op, S0)
     ->  Extra = none,
         forall(member(it(_, P, W), Its), ( inf_fold(Op, P, S0, R), inf_same(R, W) ))
-    ;   (   nonvar(Extra) -> Extra = _-SVec
-        ;   member(e(_, int, SX0, SVec), PPool), Extra = SX0-SVec
+    ;   inf_fold_bound_ok(Op, Its),
+        (   nonvar(Extra) -> Extra = _-SVec
+        ;   inf_fold_starts(Op, Its, PPool, SX0, SVec), Extra = SX0-SVec
         ),
         forall(member(it(I, P, W), Its),
                ( nth0(I, SVec, v(S)), integer(S), inf_fold(Op, P, S, R), inf_same(R, W) ))
@@ -677,10 +871,80 @@ inf_fit_items(first, A, Its, PPool, Extra) :-
         forall(member(it(I, P, W), Its), inf_first_fits(P, A, I, EVec, W))
     ;   forall(member(it(I, P, W), Its), inf_first_fits(P, A, I, none, W))
     ->  Extra = none
-    ;   member(e(_, int, EX, EVec), PPool),
+    ;   inf_first_true_ok(A, Its),
+        inf_first_defaults(Its, PPool, EX, EVec),
         forall(member(it(I, P, W), Its), inf_first_fits(P, A, I, EVec, W)),
         Extra = EX-EVec
     ).
+
+%% The defaults to try: at an item where no v holds, the default is the
+%% result there (since 2.13.0, as inf_fold_starts/5).
+inf_first_defaults(Its, PPool, EX, EVec) :-
+    (   member(it(I, P, v(W)), Its), \+ memberchk(v(true), P)
+    ->  inf_start_index(PPool, Ix),
+        ( get_assoc(I-W, Ix, Es) -> true ; Es = [] ),
+        member(EX-EVec, Es)
+    ;   member(e(_, int, EX, EVec), PPool)
+    ).
+
+%% Where a v holds, the least is that v whatever the default (since
+%% 2.13.0: asked before a default is sought).
+inf_first_true_ok(A, Its) :-
+    forall(member(it(_, P, W), Its),
+           (   inf_upto(P, v(true), Q), \+ memberchk(e(_), Q),
+               (   last(Q, v(true)) -> length(Q, N), V is A + N - 1, W == v(V) ; true )
+           )).
+
+%% A greatest is at least each item's values, a least at most (since
+%% 2.13.0: asked before a start is sought among the formulas of the
+%% parameters, which made each try 50).
+inf_fold_bound_ok(Op, Its) :-
+    forall(member(it(_, P, W), Its),
+           (   P == [] -> true
+           ;   \+ memberchk(e(_), P), W = v(WV), number(WV),
+               findall(X, member(v(X), P), Xs),
+               (   Op == greatest -> max_list(Xs, M), M =< WV
+               ;   Op == least -> min_list(Xs, M), M >= WV
+               ;   true
+               )
+           )).
+
+%% The starts to try: where an item's values are all below the result
+%% (or it has none), the start is the result there, so only the formulas
+%% with that value at that fact are tried (since 2.13.0: every formula of
+%% the parameters was tried by a whole fold, a million folds on
+%% mean_divisor's facts).
+inf_fold_starts(Op, Its, PPool, SX, SVec) :-
+    (   memberchk(Op, [greatest, least]),
+        member(it(I, P, v(W)), Its),
+        (   P == [] -> true
+        ;   findall(X, member(v(X), P), Xs),
+            ( Op == greatest -> max_list(Xs, M), M < W ; min_list(Xs, M), M > W )
+        )
+    ->  inf_start_index(PPool, Ix),
+        ( get_assoc(I-W, Ix, Es) -> true ; Es = [] ),
+        member(SX-SVec, Es)
+    ;   member(e(_, int, SX, SVec), PPool)
+    ).
+
+%% The formulas of the parameters by fact and value, made once a search.
+inf_start_index(PPool, Ix) :-
+    (   nb_current('$inf_start_ix', K-Ix0), K == PPool
+    ->  Ix = Ix0
+    ;   findall((I-V)-(SX-SVec), ( member(e(_, int, SX, SVec), PPool), nth0(I, SVec, v(V)) ), Ps),
+        keysort(Ps, Ps1),
+        inf_group_pairs(Ps1, Gs),
+        list_to_assoc(Gs, Ix),
+        nb_setval('$inf_start_ix', PPool-Ix)
+    ).
+
+inf_group_pairs([], []).
+inf_group_pairs([K-V|KVs], [K-[V|Vs]|Gs]) :-
+    inf_same_key(K, KVs, Vs, Rest),
+    inf_group_pairs(Rest, Gs).
+
+inf_same_key(K, [K1-V|KVs], [V|Vs], Rest) :- K1 == K, !, inf_same_key(K, KVs, Vs, Rest).
+inf_same_key(_, Rest, [], Rest).
 
 inf_fold_start(sum, 0).
 inf_fold_start(product, 1).
@@ -703,7 +967,7 @@ inf_fold(Op, [v(X)|Xs], S0, R) :-
     inf_fold_step(Op, S0, X, S),
     inf_fold(Op, Xs, S, R).
 
-inf_fold_step(list, S0, X, S) :- !, integer(X), append(S0, [X], S).
+inf_fold_step(list, S0, X, S) :- !, append(S0, [X], S).
 inf_fold_step(text, S0, X, S) :- !, string(X), string_concat(S0, X, S).
 inf_fold_step(Op, S0, X, S) :-
     number(X),
@@ -951,15 +1215,22 @@ inf_leaves(Vars, Hs, Leaves) :-
     findall(T-p(N), member(N-T, Vars), L1),
     findall(int-n(K), member(K, [0, 1, 2, 10]), L2),
     findall(T-X, ( member(piece(K), Hs), inf_piece(K, Vars, T, X) ), L3),
-    findall(T-X, ( inf_rtype(T), inf_empty(T, X) ), L4),
+    findall(T-X, ( inf_grows(T), inf_empty(T, X) ), L4),
     append([L1, L2, L3, L4], Leaves).
 
 %% The type of the result, whose calls the pool grows (a string's and a
 %% list's are grown only where the result is one).
 inf_rtype(T) :- nb_current('$inf_rtype', T0), T0 \== [], T = T0.
 
+%% A type the pool grows the calls of: the result's, and its elements'
+%% (since 2.13.0: a list of strings grows the strings' calls).
+inf_grows(T) :- inf_rtype(R), inf_part(R, T).
+
+inf_part(R, R).
+inf_part(list(E), T) :- inf_part(E, T).
+
 inf_empty(string, s(S)) :- atom_string('', S).
-inf_empty(list(int), l([])).
+inf_empty(list(_), l([])).
 
 inf_piece(divides, Vars, bool, eq(rem(p(N), p(v)), n(0))) :- memberchk(v-int, Vars), member(N-int, Vars), N \== v.
 inf_piece(even, Vars, bool, eq(rem(p(N), n(2)), n(0))) :- member(N-int, Vars).
@@ -967,11 +1238,11 @@ inf_piece(square, Vars, int, mul(p(N), p(N))) :- member(N-int, Vars).
 inf_piece(digit, Vars, int, rem(p(N), n(10))) :- member(N-int, Vars).
 inf_piece(bit, Vars, int, rem(p(N), n(2))) :- member(N-int, Vars).
 inf_piece(char_at, Vars, string, substring(p(S), sub(p(v), n(1)), p(v))) :- memberchk(v-int, Vars), member(S-string, Vars).
-inf_piece(item, Vars, int, get(p(X), sub(p(v), n(1)))) :- memberchk(v-int, Vars), member(X-list(int), Vars).
+inf_piece(item, Vars, E, get(p(X), sub(p(v), n(1)))) :- memberchk(v-int, Vars), member(X-list(E), Vars).
 inf_piece(reverse, Vars, string, substring(p(S), sub(len(p(S)), p(v)), add(sub(len(p(S)), p(v)), n(1)))) :-
     memberchk(v-int, Vars), member(S-string, Vars).
-inf_piece(reverse, Vars, int, get(p(X), sub(len(p(X)), p(v)))) :-
-    memberchk(v-int, Vars), member(X-list(int), Vars).
+inf_piece(reverse, Vars, E, get(p(X), sub(len(p(X)), p(v)))) :-
+    memberchk(v-int, Vars), member(X-list(E), Vars).
 
 %% A formula of size S: an operator over formulas whose sizes sum to S - 1.
 inf_compose(S, Levels, _, T, X) :-
@@ -991,11 +1262,11 @@ inf_compose(S, Levels, _, T, ite(C, A, B)) :-
     between(1, S1, I), between(1, S1, J), K is S1 - I - J, K >= 1,
     member(I-LC, Levels), member(J-LA, Levels), member(K-LB, Levels),
     member(e(_, bool, C, _), LC),
-    member(e(_, T, A, _), LA), memberchk(T, [int, float, string, list(int)]),
+    member(e(_, T, A, _), LA), ( memberchk(T, [int, float, string]) -> true ; T = list(_) ),
     member(e(_, T, B, _), LB),
     A \== B.
 inf_compose(S, Levels, _, T, X) :-
-    inf_rtype(T), memberchk(T, [string, list(int)]),
+    inf_grows(T), ( T == string -> true ; T = list(_) ),
     S1 is S - 1, S1 >= 3,
     between(1, S1, I), between(1, S1, J), K is S1 - I - J, K >= 1,
     member(I-LA, Levels), member(e(_, T, A, _), LA),
@@ -1008,10 +1279,10 @@ inf_unary(int, A, int, abs(A)) :- A \= n(_), A \= abs(_).
 inf_unary(bool, A, bool, not(A)) :- A \= not(_).
 inf_unary(int, A, float, float(A)) :- A \= n(_).
 inf_unary(string, A, int, len(A)).
-inf_unary(list(int), A, int, len(A)).
-inf_unary(int, A, string, str(A)) :- inf_rtype(string).
-inf_unary(int, A, string, char(A)) :- inf_rtype(string).
-inf_unary(int, A, list(int), lst(A)) :- inf_rtype(list(int)).
+inf_unary(list(_), A, int, len(A)).
+inf_unary(int, A, string, str(A)) :- inf_grows(string).
+inf_unary(int, A, string, char(A)) :- inf_grows(string).
+inf_unary(E, A, list(E), lst(A)) :- inf_grows(list(E)).
 
 inf_binary(int, int, A, B, int, X) :-
     member(Op, [add, sub, mul, quot, rem]),
@@ -1043,16 +1314,17 @@ inf_binary(float, float, A, B, bool, X) :-
     member(Op, [lt, le, gt, ge]),
     A \== B,
     X =.. [Op, A, B].
-inf_binary(list(int), int, A, B, int, get(A, B)) :- A = p(_).
+%% An element of a list parameter, or of an element of one (m[i][j]).
+inf_binary(list(E), int, A, B, E, get(A, B)) :- ( A = p(_) -> true ; A = get(p(_), _) ).
 inf_binary(T, T, A, B, T, add(A, B)) :-
-    memberchk(T, [string, list(int)]), inf_rtype(T),
+    ( T == string -> true ; T = list(_) ), inf_grows(T),
     \+ inf_empty(T, A), \+ inf_empty(T, B).
-inf_binary(list(int), int, A, B, list(int), X) :-
-    inf_rtype(list(int)),
-    member(Op, [append, remove]),
-    X =.. [Op, A, B].
+inf_binary(list(E), E, A, B, list(E), append(A, B)) :-
+    inf_grows(list(E)).
+inf_binary(list(E), int, A, B, list(E), remove(A, B)) :-
+    inf_grows(list(E)).
 inf_binary(T, T, A, B, bool, X) :-
-    memberchk(T, [string, list(int)]),
+    ( T == string -> true ; T = list(_) ),
     member(Op, [eq, ne]),
     A @< B,
     X =.. [Op, A, B].
@@ -1082,7 +1354,7 @@ inf_eval(char(A), Env, R) :- !,
     ).
 inf_eval(lst(A), Env, R) :- !,
     inf_eval(A, Env, RA),
-    ( RA = v(X), integer(X) -> R = v([X]) ; RA = v(_) -> R = e(type) ; R = RA ).
+    ( RA = v(X) -> R = v([X]) ; R = RA ).
 inf_eval(substring(S, I, J), Env, R) :- !,
     inf_eval3(S, I, J, Env, RS, RI, RJ),
     (   RS = v(XS), RI = v(XI), RJ = v(XJ), string(XS), integer(XI), integer(XJ)
@@ -1101,7 +1373,7 @@ inf_eval(sublist(Ls, I, J), Env, R) :- !,
     ).
 inf_eval(append(Ls, V), Env, R) :- !,
     inf_eval(Ls, Env, RL), inf_eval(V, Env, RV),
-    (   RL = v(XL), RV = v(XV), is_list(XL), integer(XV) -> append(XL, [XV], X), R = v(X)
+    (   RL = v(XL), RV = v(XV), is_list(XL) -> append(XL, [XV], X), R = v(X)
     ;   inf_first_error([RL, RV], R)
     ).
 inf_eval(remove(Ls, I), Env, R) :- !,

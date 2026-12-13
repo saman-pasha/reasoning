@@ -12,6 +12,80 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.13.0: the search's not-done tasks of 2.12.0
+
+The owner: "do the not done tasks as 2.13.0" (2.12.0's entry: a list of
+lists or of strings as the result, a fold of a formula of size 5 inside a
+formula, a helper of two folds). A MINOR: new result and parameter types
+and new forms of the inner search.
+
+- **A list of strings or of lists of ints** (`coding/plan/infer.pl`):
+  a result or a parameter of type `list(string)` or `list(list(int))`.
+  The pool grows the calls of the result's type and of each part of it
+  (`inf_grows/1`): `[x]`, `append`, `remove`, `get`, the element at v and
+  the word `reverse` are of any list, `m[i][j]` reads a list of lists, a
+  string parameter's character at v is a leaf where a part of the result
+  is a string, and a range may end at `len(s) - 1`. test/infer.pl's
+  section `texts`: nine tasks more (chars_of, suffixes, repeat_word,
+  prefixes, singletons, first_row, diagonal, word_lengths, concat_all),
+  `diagonal` found as `the list of m[v - 1][v - 1] for v from 1 to
+  len(m)`. A list of lists of strings is still refused.
+- **A fold of a formula of size 5, and the square of a fold**: the inner
+  form tries one fold of a formula of size 4 at most, then two folds,
+  then one fold of size 5, whose pool (4.3 s on is_perfect's facts) is made
+  only there; the formula outside may be the fold's square.
+  `sq_floor(n) is count_for_sq_floor(n) * count_for_sq_floor(n)`, the
+  helper `the number of v from 1 to n such that v <= (n quot v)`.
+- **A helper of two folds**: the formula outside combines two folds of
+  size 4 at most, `f - g`, `f + g`, `g - f`, `f * g` (an int's wanted
+  values looked up by the vector they need), `f quot g`, and for a bool a
+  comparison of the two, alone or after a test of the parameters. Each
+  fold is a helper (`sum_for_X`, `count_for_X`; the same kind twice
+  `sum_2_for_X`). `mean_divisor(n) is sum_for_mean_divisor(n) quot
+  count_for_mean_divisor(n)`, `divisor_score(n) is
+  count_for_divisor_score(n) + sum_for_divisor_score(n)`. Method B makes
+  each a concept (round `helper(Name)` for each, `coding/plan/derive.pl`
+  unchanged: its helper rounds are per name): test/derive.pl's section
+  `helpers_two`, lesson 16's section 10, one question, the model's
+  sum_divisors and count_divisors never asked about.
+- **A fault found on the way**: `inf_names_param/3` split a line at every
+  place the head stands, and a helper's call holds the head
+  (`count_for_sq_floor(n)`): no parameter was named, and a line with a
+  helper was refused by infer_definition/4. It takes off the head at the
+  line's start alone.
+- **The loop forms faster**: fold(greatest), fold(least) and first fit
+  the small facts before they seek a start, run the big facts one at a
+  time from the smallest, and look a start up by the value it must have
+  (`inf_start_index/2`); through 2.12.0 every fit of the small facts ran
+  the big facts for each of some 50 starts. On mean_divisor's facts:
+  greatest 93 s to 10.7 s, least 71 s to 8.4 s, first 26 s to 5.9 s,
+  product 12 s to 5.4 s, each with the pool's 4.7 s. The 2-state
+  iteration still takes its whole share when it finds nothing.
+- **The 35 tasks again** (btree_levels aside), the prompt 2.11.0's.
+  Answered from `cache/` alone, two tasks took a new path where the new
+  types gave the search a definition (word_lengths: a list of strings as
+  the parameter; transpose: a list of lists), and asked a question not in
+  the cache. Those two were asked live: 8 calls, 2 from the cache, **6
+  new questions, 4 442 prompt and 24 470 completion tokens**.
+  word_lengths was made, the search's definition used (round
+  `infer(word_lengths)`). transpose was not made, 27 rounds: the search
+  named helpers of the model's helper concepts on the way
+  (`count_for_all_same_length`, `sum_for_all_same_length`), and the last
+  repair wrote a RANGE line with a formula, as in 2.11.0 and 2.12.0.
+  Then the whole run was answered from `cache/` alone, with no
+  connection: **59 questions where 2.12.0 asked 57** (transpose 6 where
+  it asked 4, every other task as in 2.12.0); a definition of the search
+  tried in 15 rounds (2.12.0: 9), word_lengths and count_vowels' is_vowel
+  among them; the two helpers named both on transpose's way; is_prime's
+  first_past_sqrt_or_divisor given no definition by the search, so the
+  model's line was kept with no try (3 rounds where 2.12.0 had 4); 34 of
+  35 made, transpose and compound as in 2.11.0. A first replay of the
+  same code made count_primes in 14 rounds, as 2.11.0: the search of
+  has_divisor ends near its 10 s, and one run finds the mend and another
+  not. The lines are in `tools/plan/results.txt`.
+- **Not done**: a list of lists of strings or of floats; three folds; a
+  fold of a fold; more than two states.
+
 ## 2.12.0: the search, a fold inside a formula and text results
 
 The owner: "do the not done task" (2.11.0's entry: "the next step,

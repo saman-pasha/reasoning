@@ -485,6 +485,25 @@ session must keep:
   - **A string is an SWI string in the search, an atom in the facts**
     (`pls_ex_value(string, V, S)` wants an atom); `""` is codes in
     cocolog: `atom_string('', S)` is the empty string.
+* **reasoning 2.13.0: the search's not-done tasks of 2.12.0** (the owner:
+  "do the not done tasks as 2.13.0"). STATUS.md's 2.13.0 entry has the
+  numbers. What keeps it sound:
+  - **A type the pool grows is the result's or a part of it**
+    (`inf_grows/1`): a list of strings grows the strings' calls too. A new
+    result type goes into `inf_known_type/1` and needs its parts' calls.
+  - **The inner form's stages run in the order of their cost**: one fold
+    of size 4 at most, two folds, one fold of size 5 (its pool, 4.3 s on
+    is_perfect's facts, is built only there).
+  - **inf_names_param/3 takes off the head at the line's start alone**: a
+    helper's call holds the head (`count_for_sq_floor(n)`), and splitting
+    the line at every head left no parameter named.
+  - **A loop form's fit is tested before a start is sought, and a start
+    is looked up by the value it must have** (`inf_quick_items/4`,
+    `inf_fold_starts/5`, `inf_first_defaults/4`, `inf_start_index/2`):
+    through 2.12.0 every fit of the small facts ran the big facts once for
+    each of some 50 starts; fold(greatest) took 93 s on mean_divisor's
+    facts, 10.7 s now (the pool's 4.7 s among them). The 2-state iteration
+    still takes its whole share when it finds nothing.
 
 ## The answer loop (the owner, 2026-12-07)
 

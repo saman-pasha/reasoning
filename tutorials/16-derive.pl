@@ -69,6 +69,12 @@
 %% also finds a text or a list as a result: `the text of E for v from A
 %% to B', `the list of E for v from A to B' (test/infer.pl).
 %%
+%% TWO FOLDS (since 2.13.0). The formula may hold two folds, each a
+%% helper the reasoning names (`sum_for_NAME', `count_for_NAME'), or the
+%% square of one; and a fold's formula of v may be of size 5. Section 10
+%% shows two. A list of strings or of lists is a result the search finds
+%% too (`the list of substring(s, v - 1, v) for v from 1 to len(s)').
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -87,6 +93,7 @@ main :-
     own_definitions,
     one_question,
     a_helper,
+    two_helpers,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -379,6 +386,45 @@ a_helper :-
         must('the cases of the task is_perfect it gets wrong', W, [])
     ;   must('the program is made', Result, planned)
     ).
+
+%% ---- 10. two helpers ---------------------------------------------------------
+
+%% mean_divisor: the model's sentence calls two new concepts,
+%% sum_divisors and count_divisors. The search finds the sum of the
+%% divisors quot their number, two folds, and defines both helpers
+%% (rounds helper(sum_for_mean_divisor) and helper(count_for_mean_divisor)):
+%% one question, and neither of the model's concepts is asked about.
+two_helpers :-
+    retractall(reason_live_stub(_, _, _)),
+    dv_sig_probe_calls(sig(mean_divisor, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), lesson_mean_divisor(X, M),
+                 format(atom(L), 'OUTCOME: mean_divisor(~w) is ~w.', [X, M]) ), OLs),
+    append(['DEFINITION: mean_divisor(n) is sum_divisors(n) quot count_divisors(n).',
+            'RANGE: n is from 1 to 10000.',
+            'FACT: mean_divisor(1) is 1.', 'FACT: mean_divisor(6) is 3.', 'FACT: mean_divisor(12) is 4.',
+            'FACT: mean_divisor(7) is 4.', 'FACT: mean_divisor(10) is 4.', 'FACT: mean_divisor(9) is 4.',
+            'FACT: mean_divisor(15) is 6.', 'FACT: mean_divisor(28) is 9.'], OLs, Ls),
+    lesson_stub('THE CONCEPT TO DEFINE:\nmean_divisor(n: int)', derive, Ls),
+    Task = 'mean_divisor(n: int) -> int: the mean of the positive divisors of n, their sum quot their number. n is at least 1.',
+    reason_live_stats_reset,
+    program_derive(Task, [name(lesson)], Result),
+    reason_live_stats(St), memberchk(calls-N, St),
+    (   Result = planned(P, Sheets, Log)
+    ->  findall(R, member(round(R, _), Log), Rs),
+        must('the rounds', Rs, [derive(mean_divisor), infer(mean_divisor), helper(sum_for_mean_divisor),
+                                helper(count_for_mean_divisor), probe]),
+        must('the questions', N, 1),
+        memberchk(sheet(mean_divisor, _, _, _, C, _, _), Sheets),
+        show('the computation of mean_divisor', C),
+        findall(X, ( between(1, 200, X), lesson_mean_divisor(X, M), program_call(P, mean_divisor, [X], O), O \== value(M) ), Bad),
+        must('the inputs from 1 to 200 it gets wrong', Bad, [])
+    ;   must('the program is made', Result, planned)
+    ).
+
+lesson_mean_divisor(X, M) :-
+    aggregate_all(sum(D), ( between(1, X, D), X mod D =:= 0 ), S),
+    aggregate_all(count, ( between(1, X, D), X mod D =:= 0 ), C),
+    M is S // C.
 
 lesson_perfect(X, B) :-
     (   X > 0, aggregate_all(sum(D), ( between(1, X, D), D < X, X mod D =:= 0 ), X) -> B = true ; B = false ).
