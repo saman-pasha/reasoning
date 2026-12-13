@@ -247,6 +247,36 @@ writers write it.
   gives another budget). The model decides
   whether an example or a formula is wrong; the rules only find that the
   two disagree.
+- `plan/derive.pl` is METHOD B (since 2.8.0), beside `program_plan/3`'s
+  method A: `program_derive/2,3` makes the same program another way.
+  Method A asks the model for the whole design at once, the sheets of
+  every function. In method B the REASONING finds the functions: it keeps
+  an AGENDA of concepts and asks the model about ONE concept at a time --
+  its signature where the task does not give it, its definition as one
+  sentence of a fixed form, its ranges, the inputs it refuses, and facts.
+  The form of the sentence is the template: `H is E`, and cases `H is E1
+  when C1, E2 when C2, and E otherwise` (formula); `the number of V from
+  A to B such that C` (count); `the sum of`, `the product of`, `the list
+  of`, `the text of`, `the greatest of` or `the least of E for V from A
+  to B`, with `, starting from S` (fold); `the least V from A to B such
+  that C, or E if there is none` or `, or it raises NAME if there is
+  none` (first); `true when C for every V from A to B` or `for some`
+  (all, any); and `Start with X = E. While C, X becomes E. H is E.`
+  (iterate). The English words for the signs (`is greater than`, `plus`)
+  are read as the signs, outside the strings. A call in a definition of a
+  name that no concept is yet is a NEW CONCEPT: it goes on the agenda
+  (one definition's new concepts in the order of their names), and the
+  question about it gives the definition that uses it and every concept
+  known, so one representation of a structure goes through all of them.
+  When the agenda is empty, the concepts the task's concept reaches
+  become fact sheets, and method A's check runs: the program built, the
+  facts run by the reference, the edges run. Each fault goes back to the
+  concept it names, which is asked again with the fault said (round
+  `derive_repair`, two at most a concept), and a concept that a repair
+  names is asked in turn. Options: `name(N)`, `repairs(R)`,
+  `questions(Q)` (40 questions at most) and `edges(E)`. The model says
+  what each concept MEANS; the reasoning decides which concepts there
+  are, in what order they are asked, and when the program is whole.
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a
@@ -258,8 +288,10 @@ writers write it.
 `../tools/plan/code.pl` makes one task from a shell (`--target cocolog |
 python | c | ir`), and `../tools/plan/bench.pl` runs every task and
 counts the cases right by the reference and by the program written in
-each language. `../test/plan.pl` holds it all with a stub model, and
-`../tutorials/15-plan.pl` is the lesson.
+each language; each takes `--method plan | derive` (method A, the
+default, or method B). `../test/plan.pl` holds method A with a stub
+model and `../test/derive.pl` method B, and `../tutorials/15-plan.pl`
+and `../tutorials/16-derive.pl` are the lessons.
 
 ## Defaults
 

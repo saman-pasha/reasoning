@@ -325,6 +325,57 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
   list's range, the tree, the names a function may not take), so every
   reply of 2.6.0's run is stale.
 
+**reasoning 2.8.0 added method B, `coding/plan/derive.pl`** (the owner:
+"my goal is reasoning itself can find functions and their contents";
+"Keep this current way but add my proposed way too as another method").
+Method A (`program_plan/3`) asks the model for every sheet at once;
+method B (`program_derive/3`, `--method derive` on `tools/plan/code.pl`
+and `tools/plan/bench.pl`) keeps an AGENDA and asks about one concept at
+a time (coding/README.md's bullet, `test/derive.pl`, lesson 16). What a
+session must keep:
+
+* **The reasoning finds the concepts; the model says what each MEANS.** A
+  call in a definition of a name that is no builtin call and no known
+  concept is a new concept, put on the agenda (one definition's new ones
+  in the order of their names), and its question gives the definition
+  that uses it and every concept known. Nothing asks the model for a
+  list of functions or a design.
+* **The form of the definition's sentence is the template**
+  (`dv_definition/5`, `dv_form/3`, `dv_iterate/5`): `H is E`, cases
+  `... when C, ..., and E otherwise`, `the number of v from A to B such
+  that C`, `the sum of / the product of / the list of / the text of /
+  the greatest of / the least of E for v from A to B[, starting from S]`,
+  `the least v from A to B such that C, or E / it raises NAME if there is
+  none`, `true when C for every / for some v from A to B`, and `Start
+  with x = E. While C, x becomes E. H is E.` English words for the signs
+  are rewritten outside the strings (`dv_english/2`). The concept becomes
+  a fact sheet (`dv_sheet/3`) and the check is method A's: the program,
+  the facts by the reference, the edges.
+* **A fault goes back to the concept it names** (`dv_group/4`: `example
+  F(`, `edge F(` or `F: `, else the task's concept), and that concept is
+  asked again with the fault said (round `derive_repair`, `repairs(R)`
+  each, 2 by default); the whole run asks `questions(Q)` at most (40).
+* **The reader takes what the model writes where it can, and says why
+  where it cannot** (the live run's lessons): `H is Start with ...` is an
+  iteration (the model wrote the head first); a state or an update that
+  is no lower-case name is named in the fault with the rule (the prompt's
+  forms said `X = E`, and the model wrote `T = []`, which the formula
+  language refuses -- the forms now use `v`, `x`, `y` and say what a name
+  is); a concept of no inputs (`empty_btree()`) needs one fact, its one
+  value, where any other needs two; and a helper's question asks for its
+  SIGNATURE line FIRST and then all its other lines (`Give its
+  SIGNATURE.` got a reply of that one line).
+* **The prompt is `derive_prompt/1`, part of the cache's key**: a change
+  to it makes every method-B reply in `cache/` stale, as `plan_prompt/1`
+  does for method A; the two prompts are apart, so neither change touches
+  the other method's replies.
+* **Method B's check is as good as its facts**: the live B-Tree (STATUS.md,
+  2.8.0) passed every check and is wrong on trees of three levels or
+  more, which no fact of its concepts held; the task's cases in
+  `coding/plan/tasks.pl` are what found it. A method-B program is judged
+  by those cases and by a fuzz against a program apart from it, never by
+  its own rounds.
+
 ## The answer loop (the owner, 2026-12-07)
 
 **A question answered as a model would, from mining, expanding and

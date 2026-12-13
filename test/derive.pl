@@ -1,0 +1,456 @@
+%% test/derive.pl -- method B (coding/plan/derive.pl, since 2.8.0): the
+%% reasoning keeps an agenda of concepts and asks a model (a stub here)
+%% about one at a time; the definition's form chooses the template, and a
+%% call of a concept no one defined yet is a new question.
+%%
+%%     cocolog -s test/derive.pl
+%%
+%% The sections: the definition forms read alone; answers that do not
+%% read; a concept the reasoning finds (is_prime asks for count_divisors);
+%% an iteration with a refusal; a wrong fact and the repair; a task in
+%% words, its signature asked; lists and a helper; a binary search tree of
+%% nine concepts, held to a Prolog one on random keys and written in the
+%% three languages; and tools/plan/code.pl --method derive.
+
+:- use_module('test/prelude.pl').
+:- use_module('coding/plan/derive.pl').
+:- use_module('coding/plan/tasks.pl').
+:- use_module('coding/compiler/run.pl').
+:- use_module(library(reasoning/reason)).
+
+main :-
+    retractall(reason_live_stub(_, _, _)),
+    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, tree,
+                      written(cocolog), written(python), written(c), tool]),
+           once(S)),
+    retractall(reason_live_stub(_, _, _)),
+    checks_done.
+
+td_here(cocolog).
+td_here(python) :- shell('command -v python3', _, 0).
+td_here(c) :- shell('command -v clang', _, 0).
+
+%% A stub's reply: its lines joined.
+td_stub(Key, Round, Lines) :-
+    atomic_list_concat(Lines, '\n', Reply),
+    assertz(reason_live_stub(Key, Round, Reply)).
+
+%% ---- the forms ---------------------------------------------------------------------
+
+forms :-
+    section('the forms of a definition'),
+    forall(td_form(Line, Sig, Comp, Calls),
+           ( dv_definition(Line, Sig, C, K, F),
+             format(atom(L), 'reads: ~w', [Line]),
+             check(L, C-K-F, Comp-Calls-[]) )),
+    forall(td_form_refused(Line, Sig, Part),
+           ( dv_definition(Line, Sig, _, _, F),
+             atomic_list_concat(F, ' | ', FT),
+             (   sub_atom(FT, _, _, _, Part) -> Got = said ; Got = FT ),
+             format(atom(L), 'refuses: ~w', [Line]),
+             check(L, Got, said) )).
+
+td_form('f(n) is n * n + 1.', sig(f, [n-int], int),
+        json([kind-formula, value-'n * n + 1']), []).
+td_form('f(n) is n plus 1 times n.', sig(f, [n-int], int),
+        json([kind-formula, value-'n + 1 * n']), []).
+td_form('sign(n) is 1 when n is greater than 0, -1 when n < 0, and 0 otherwise.', sig(sign, [n-int], int),
+        json([kind-formula, value-'(if n > 0 then (1) else ((if n < 0 then (-1) else (0))))']), []).
+td_form('is_prime(n) is n > 1 and count_divisors(n) == 2.', sig(is_prime, [n-int], bool),
+        json([kind-formula, value-'n > 1 and count_divisors(n) == 2']), [count_divisors/1]).
+td_form('count_divisors(n) is the number of d from 1 to n such that n rem d is 0.', sig(count_divisors, [n-int], int),
+        json([kind-count, var-d, from-'1', to-n, where-'n rem d == 0']), []).
+td_form('total(xs) is the sum of xs[i] for i from 0 to len(xs) - 1.', sig(total, [xs-'list(int)'], int),
+        json([kind-fold, var-i, from-'0', to-'len(xs) - 1', start-'0', op-add, term-'xs[i]']), []).
+td_form('fact(n) is the product of k for k from 1 to n.', sig(fact, [n-int], int),
+        json([kind-fold, var-k, from-'1', to-n, start-'1', op-mul, term-k]), []).
+td_form('squares(n) is the list of k * k for k from 1 to n.', sig(squares, [n-int], 'list(int)'),
+        json([kind-fold, var-k, from-'1', to-n, start-'[]', op-add, term-'[k * k]']), []).
+td_form('top(xs) is the greatest of xs[i] for i from 1 to len(xs) - 1, starting from xs[0].', sig(top, [xs-'list(int)'], int),
+        json([kind-fold, var-i, from-'1', to-'len(xs) - 1', start-'xs[0]', op-max, term-'xs[i]']), []).
+td_form('word(n) is the text of piece(n, k) for k from 1 to n.', sig(word, [n-int], string),
+        json([kind-fold, var-k, from-'1', to-n, start-'\'\'', op-add, term-'piece(n, k)']), [piece/2]).
+td_form('least_factor(n) is the least d from 2 to n such that n rem d == 0, or n if there is none.', sig(least_factor, [n-int], int),
+        json([kind-first, var-d, from-'2', to-n, where-'n rem d == 0', otherwise-n]), []).
+td_form('first_neg(xs) is the least i from 0 to len(xs) - 1 such that xs[i] < 0, or it raises none_negative if there is none.', sig(first_neg, [xs-'list(int)'], int),
+        json([kind-first, var-i, from-'0', to-'len(xs) - 1', where-'xs[i] < 0', otherwise_raise-none_negative]), []).
+td_form('sorted(xs) is true when xs[i] <= xs[i + 1] for every i from 0 to len(xs) - 2.', sig(sorted, [xs-'list(int)'], bool),
+        json([kind-all, var-i, from-'0', to-'len(xs) - 2', where-'xs[i] <= xs[i + 1]']), []).
+td_form('has_zero(xs) is true when xs[i] is 0 for some i from 0 to len(xs) - 1.', sig(has_zero, [xs-'list(int)'], bool),
+        json([kind-any, var-i, from-'0', to-'len(xs) - 1', where-'xs[i] == 0']), []).
+td_form('Start with m = n, steps = 0. While m != 1, m becomes next(m), steps becomes steps + 1. collatz(n) is steps.', sig(collatz, [n-int], int),
+        json([kind-iterate, state-[json([name-m, start-n]), json([name-steps, start-'0'])], while-'m != 1',
+              update-[json([name-m, value-'next(m)']), json([name-steps, value-'steps + 1'])], result-steps]), [next/1]).
+td_form('collatz(n) is Start with m = n, steps = 0. While m != 1, m becomes next(m), steps becomes steps + 1. collatz(n) is steps.', sig(collatz, [n-int], int),
+        json([kind-iterate, state-[json([name-m, start-n]), json([name-steps, start-'0'])], while-'m != 1',
+              update-[json([name-m, value-'next(m)']), json([name-steps, value-'steps + 1'])], result-steps]), [next/1]).
+
+td_form_refused('g(n) is n * n.', sig(f, [n-int], int), 'it must begin with `f(n) is \'').
+td_form_refused('f(n) is n // 2.', sig(f, [n-int], int), 'the formula `n // 2\' does not read').
+td_form_refused('f(n) is the greatest of k for k from 1 to n.', sig(f, [n-int], int), 'is in none of the forms').
+td_form_refused('Start with m = n. f(n) is m.', sig(f, [n-int], int), 'an iteration is three sentences').
+td_form_refused('Start with m = n and k = 0. While m > 0, m becomes m - 1. f(n) is m.', sig(f, [n-int], int), 'does not read').
+td_form_refused('Start with T = [], i = 0. While i < n, T becomes T + [i], i becomes i + 1. f(n) is i.', sig(f, [n-int], int),
+                '`T = []\' is not `x = E\', a state x').
+td_form_refused('Start with t = [], i = 0. While i < n, t becomes t + [i], I becomes i + 1. f(n) is i.', sig(f, [n-int], int),
+                '`I becomes i + 1\' is not `x becomes E\'').
+td_form_refused('Start with t = [], i = 0. Until i == n, t becomes t + [i]. f(n) is i.', sig(f, [n-int], int),
+                'the second sentence must be `While C').
+
+%% ---- answers that do not read ------------------------------------------------------
+
+answers :-
+    section('answers that do not read'),
+    W = w(f, 1, root(sig(f, [n-int], int))),
+    forall(td_answer(Lines, Part),
+           ( atomic_list_concat(Lines, '\n', Reply),
+             dv_read(Reply, W, [], _, Fs),
+             atomic_list_concat(Fs, ' | ', FT),
+             (   sub_atom(FT, _, _, _, Part) -> Got = said ; Got = FT ),
+             format(atom(L), 'says: ~w', [Part]),
+             check(L, Got, said) )),
+    atomic_list_concat(['Here is the answer.', '- DEFINITION: f(n) is', '  n + 1.',
+                        '* FACT: f(1) is 2.', 'fact: f(-1) is 0.'], '\n', R1),
+    dv_read(R1, W, [], C1, F1),
+    check('a bullet, a line that goes on, a tag in small letters', F1, []),
+    C1 = c(_, _, _, def(Comp1, _, _, Facts1, _, _)),
+    check('and what they say', Comp1-Facts1,
+          json([kind-formula, value-'n + 1'])-[fact(f, [1], value(2)), fact(f, [-1], value(0))]),
+    atomic_list_concat(['SIGNATURE: g(n: int) -> int', 'DEFINITION: g(n) is n.', 'FACT: g(1) is 1.', 'FACT: g(2) is 2.'], '\n', R2),
+    dv_read(R2, w(h, 1, used(sig(f, [n-int], int), 'f(n) is h(n).')), [], _, F2),
+    check('a helper answered under another name', F2, ['SIGNATURE: the concept is h, not g']),
+    atomic_list_concat(['SIGNATURE: h(a: int, b: int) -> int', 'DEFINITION: h(a, b) is a.', 'FACT: h(1, 2) is 1.', 'FACT: h(2, 1) is 2.'], '\n', R3),
+    dv_read(R3, w(h, 1, used(sig(f, [n-int], int), 'f(n) is h(n).')), [], _, F3),
+    check('a helper with another number of inputs than its use', F3, ['SIGNATURE: h takes 1 input(s) where it is used, not 2']).
+
+td_answer(['FACT: f(1) is 2.'], 'the answer has no DEFINITION: line').
+td_answer(['DEFINITION: f(n) is n.', 'DEFINITION: f(n) is n + 1.', 'FACT: f(1) is 1.', 'FACT: f(2) is 2.'], 'more than one DEFINITION').
+td_answer(['DEFINITION: f(n) is n.', 'FACT: f(1) is 1.'], 'give two facts at least of f').
+td_answer(['DEFINITION: f(n) is n.', 'FACT: f(\'a\') is 1.', 'FACT: f(2) is 2.'], 'the arguments are JSON values').
+td_answer(['DEFINITION: f(n) is n.', 'FACT: f(1) gives 1.', 'FACT: f(2) is 2.'], 'is VALUE\' (a JSON value) or `raises NAME\'').
+td_answer(['DEFINITION: f(n) is n.', 'RANGE: m is from 1 to 2.', 'FACT: f(1) is 1.', 'FACT: f(2) is 2.'], 'does not name a parameter').
+td_answer(['DEFINITION: f(n) is n.', 'RANGE: n is from 1 to many.', 'FACT: f(1) is 1.', 'FACT: f(2) is 2.'], 'with two numbers').
+td_answer(['DEFINITION: f(n) is n.', 'REFUSES: it stops when n < 0.', 'FACT: f(1) is 1.', 'FACT: f(2) is 2.'], 'is not `it raises NAME when CONDITION.\'').
+
+%% ---- a concept the reasoning finds ---------------------------------------------------
+
+found :-
+    section('a concept the reasoning finds'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)', derive,
+            ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(7919) is true.']),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_divisors, a concept', derive,
+            ['SIGNATURE: count_divisors(n: int) -> int',
+             'DEFINITION: count_divisors(n) is the number of d from 1 to n such that n rem d is 0.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.', 'FACT: count_divisors(0) is 0.']),
+    plan_task(is_prime, _, Text, _),
+    reason_live_stats_reset,
+    program_derive(Text, [name(is_prime)], R),
+    (   R = planned(P, Sheets, Log)
+    ->  check('the questions: the task\'s concept, then the one its definition calls', Log,
+              [round(derive(is_prime), []), round(derive(count_divisors), [])]),
+        findall(F, member(sheet(F, _, _, _, _, _, _), Sheets), Fs),
+        check('the sheets, the task\'s first', Fs, [is_prime, count_divisors]),
+        reason_live_stats(St), memberchk(calls-NC, St),
+        check('two questions, two calls', NC, 2),
+        plan_task_check(P, is_prime, W),
+        check('the program gives every case of the task', W, [])
+    ;   check('is_prime derived', R, planned)
+    ),
+    %% the question about the helper says where it is used, and what is known
+    td_question(count_divisors, Q),
+    check('the helper\'s question says the definition that uses it',
+          Q, yes).
+
+%% The question the stub for a concept was asked (the log of the last run
+%% is not kept: the question is made again).
+td_question(count_divisors, yes) :-
+    dv_question('t', [c(is_prime, sig(is_prime, [n-int], bool), '', def(json([]), [], [], [], [count_divisors/1], 'is_prime(n) is n > 1 and count_divisors(n) == 2.'))],
+                w(count_divisors, 1, used(sig(is_prime, [n-int], bool), 'is_prime(n) is n > 1 and count_divisors(n) == 2.')),
+                none, U),
+    sub_atom(U, _, _, _, 'THE CONCEPT TO DEFINE:\ncount_divisors, a concept of 1 input(s), as this definition uses it:\n  is_prime(n: int) -> bool\n  DEFINITION: is_prime(n) is n > 1 and count_divisors(n) == 2.\nGive its SIGNATURE line first, then all its other lines.'),
+    sub_atom(U, _, _, _, 'KNOWN CONCEPTS:\nis_prime(n: int) -> bool\n  DEFINITION: is_prime(n) is n > 1 and count_divisors(n) == 2.'), !.
+td_question(_, no).
+
+%% ---- an iteration, and a refusal ---------------------------------------------------
+
+iteration :-
+    section('an iteration with a refusal'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\ncollatz_steps(n: int)', derive,
+            ['DEFINITION: Start with m = n, steps = 0. While m != 1, m becomes (if m rem 2 == 0 then m quot 2 else 3 * m + 1), steps becomes steps + 1. collatz_steps(n) is steps.',
+             'REFUSES: it raises not_positive when n < 1.',
+             'RANGE: n is from -1000 to 100000.',
+             'FACT: collatz_steps(1) is 0.', 'FACT: collatz_steps(6) is 8.',
+             'FACT: collatz_steps(0) raises not_positive.', 'FACT: collatz_steps(-5) raises not_positive.']),
+    plan_task(collatz_steps, _, Text, _),
+    program_derive(Text, [name(collatz)], R),
+    (   R = planned(P, [S], Log)
+    ->  check('one question', Log, [round(derive(collatz_steps), [])]),
+        S = sheet(_, _, _, Rq, Comp, _, _),
+        functor(Comp, K, _),
+        findall(X, member(require(_, X), Rq), Xs),
+        check('the template the sentence chose, and the refusal', K-Xs, iterate-[not_positive]),
+        plan_task_check(P, collatz_steps, W),
+        check('the program gives every case of the task', W, [])
+    ;   check('collatz_steps derived', R, planned)
+    ).
+
+%% ---- a wrong fact, and the repair --------------------------------------------------
+
+repair :-
+    section('a wrong fact, and the repair'),
+    retractall(reason_live_stub(_, _, _)),
+    Def = 'DEFINITION: Start with m = abs(n), s = 0. While m > 0, m becomes m quot 10, s becomes s + m rem 10. digit_sum(n) is s.',
+    td_stub('YOUR LAST ANSWER', derive_repair,
+            [Def, 'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(12345) is 15.', 'FACT: digit_sum(-909) is 18.',
+             'FACT: digit_sum(-9223372036854775808) raises int_overflow.']),
+    td_stub('THE CONCEPT TO DEFINE:\ndigit_sum(n: int)', derive,
+            [Def, 'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(12345) is 14.', 'FACT: digit_sum(-909) is 18.',
+             'FACT: digit_sum(-9223372036854775808) raises int_overflow.']),
+    plan_task(digit_sum, _, Text, _),
+    program_derive(Text, [name(ds)], R),
+    (   R = planned(P, _, Log)
+    ->  check('the question, the check\'s fault, the question again', Log,
+              [round(derive(digit_sum), []),
+               round(check, ['example digit_sum(12345): the example says the value 14, and the sheet\'s formulas give the value 15']),
+               round(derive_repair(digit_sum), [])]),
+        plan_task_check(P, digit_sum, W),
+        check('the program gives every case of the task', W, [])
+    ;   check('digit_sum derived', R, planned)
+    ),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:', derive, ['DEFINITION: f(n) is n.']),
+    td_stub('THE CONCEPT TO DEFINE:', derive_repair, ['DEFINITION: f(n) is n.']),
+    program_derive('f(n: int) -> int: n.', [repairs(1)], R2),
+    check('an answer that never reads: the faults, after the repairs allowed', R2,
+          failed(['FACT: give two facts at least of f, each with its outcome'],
+                 [round(derive(f), ['FACT: give two facts at least of f, each with its outcome']),
+                  round(derive_repair(f), ['FACT: give two facts at least of f, each with its outcome'])])).
+
+%% ---- a task in words ---------------------------------------------------------------
+
+in_words :-
+    section('a task in words: its signature asked'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('the function that the task asks for. Give its SIGNATURE line first', derive,
+            ['SIGNATURE: sum_squares(n: int) -> int',
+             'DEFINITION: sum_squares(n) is the sum of i * i for i from 1 to n.',
+             'RANGE: n is from 0 to 10000.',
+             'FACT: sum_squares(0) is 0.', 'FACT: sum_squares(3) is 14.', 'FACT: sum_squares(10) is 385.']),
+    program_derive('the sum of the squares of the integers from 1 to n', [], R),
+    (   R = planned(P, _, Log)
+    ->  check('the task\'s concept named by its signature', Log, [round(derive(sum_squares), [])]),
+        program_call(P, sum_squares, [100], [], O),
+        check('and it runs', O, value(338350))
+    ;   check('sum_squares derived', R, planned)
+    ).
+
+%% ---- a concept of no inputs -------------------------------------------------------
+
+%% A concept with no inputs has one value: one fact of it is all there is.
+no_inputs :-
+    section('a concept of no inputs: one fact'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nplus_base(n: int)', derive,
+            ['DEFINITION: plus_base(n) is n + base_value().', 'RANGE: n is from -100 to 100.',
+             'FACT: plus_base(1) is 11.', 'FACT: plus_base(-10) is 0.']),
+    td_stub('THE CONCEPT TO DEFINE:\nbase_value, a concept of 0 input(s)', derive,
+            ['SIGNATURE: base_value() -> int', 'DEFINITION: base_value() is 10.', 'FACT: base_value() is 10.']),
+    program_derive('plus_base(n: int) -> int: n plus ten.', [name(pb)], R),
+    (   R = planned(P, _, Log)
+    ->  check('two questions, no repair', Log, [round(derive(plus_base), []), round(derive(base_value), [])]),
+        forall(member(T, [cocolog, python, c]),
+               (   td_here(T)
+               ->  program_run(T, P, [1-call(plus_base, [5])], O),
+                   format(atom(L), 'run as ~w', [T]),
+                   check(L, O, outcomes([1-value(15)]))
+               ;   true
+               ))
+    ;   check('plus_base derived', R, planned)
+    ),
+    W = w(base_value, 0, used(sig(plus_base, [n-int], int), 'plus_base(n) is n + base_value().')),
+    atomic_list_concat(['SIGNATURE: base_value() -> int', 'DEFINITION: base_value() is 10.'], '\n', R2),
+    dv_read(R2, W, [], _, F2),
+    check('with no fact', F2, ['FACT: give the fact of base_value, its one value']).
+
+%% ---- lists and a helper ------------------------------------------------------------
+
+lists :-
+    section('lists and a helper'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nrunning_max(xs: list(int))', derive,
+            ['DEFINITION: running_max(xs) is the list of max_upto(xs, i) for i from 0 to len(xs) - 1.',
+             'RANGE: xs is from 0 to 100.',
+             'FACT: running_max([]) is [].', 'FACT: running_max([3, 1, 4]) is [3, 3, 4].',
+             'FACT: running_max([-2, -5]) is [-2, -2].']),
+    td_stub('THE CONCEPT TO DEFINE:\nmax_upto, a concept', derive,
+            ['SIGNATURE: max_upto(xs: list(int), i: int) -> int',
+             'DEFINITION: max_upto(xs, i) is the greatest of xs[j] for j from 1 to i, starting from xs[0].',
+             'RANGE: i is from 0 to 100.',
+             'FACT: max_upto([3, 1, 4], 1) is 3.', 'FACT: max_upto([3, 1, 4], 2) is 4.', 'FACT: max_upto([7], 0) is 7.']),
+    plan_task(running_max, _, Text, _),
+    program_derive(Text, [name(rm)], R),
+    (   R = planned(P, _, Log)
+    ->  check('two questions', Log, [round(derive(running_max), []), round(derive(max_upto), [])]),
+        plan_task_check(P, running_max, W),
+        check('the program gives every case of the task', W, [])
+    ;   check('running_max derived', R, planned)
+    ).
+
+%% ---- a tree: nine concepts ---------------------------------------------------------
+%%
+%% A binary search tree as a list of nodes [key, left, right], -1 for no
+%% child, the root at 0: the task names one function, and its definition
+%% and theirs name the eight others (the calls of one definition are asked
+%% in the order of their names).
+
+tree :-
+    section('a binary search tree: nine concepts, found one by one'),
+    retractall(reason_live_stub(_, _, _)),
+    td_bst_stubs,
+    td_bst_task(Text),
+    reason_live_stats_reset,
+    program_derive(Text, [name(bst)], R),
+    (   R = planned(P, Sheets, Log)
+    ->  findall(N, member(round(derive(N), _), Log), Ns),
+        check('the concepts, in the order the reasoning found them', Ns,
+              [bst_levels, bst_insert, tree_levels, attach, next_node, stops_at, children_of, keys_of, kids]),
+        findall(N, ( member(round(_, Fs), Log), Fs \== [], N = x ), Faulted),
+        check('no question answered with a fault', Faulted, []),
+        length(Sheets, NS),
+        check('nine sheets', NS, 9),
+        td_bst_calls(Calls),
+        findall(K, ( member(call(F, A), Calls), program_call(P, F, A, [steps(5000000)], O),
+                     A = [Ks], td_bst_levels(Ks, Want), O \== value(Want), K = Ks ), Bad),
+        length(Calls, NC),
+        format(atom(L), 'the program\'s levels are a Prolog tree\'s, over ~d key lists', [NC]),
+        check(L, Bad, []),
+        nb_setval('$td_bst', P)
+    ;   nb_setval('$td_bst', none),
+        check('the tree derived', R, planned)
+    ).
+
+td_bst_task('bst_levels(keys: list(int)) -> list(list(int)): insert the keys in their order into a binary search tree that is empty at the start (a key that is already in the tree leaves it as it is), and give the keys level by level: the first level the root\'s key, each level its keys from left to right.').
+
+td_bst_stubs :-
+    td_stub('THE CONCEPT TO DEFINE:\nbst_levels(keys: list(int))', derive,
+            ['DEFINITION: Start with tree = [], i = 0. While i < len(keys), tree becomes bst_insert(tree, keys[i]), i becomes i + 1. bst_levels(keys) is tree_levels(tree).',
+             'RANGE: keys is from 0 to 20.',
+             'FACT: bst_levels([]) is [].', 'FACT: bst_levels([2, 1, 3]) is [[2], [1, 3]].',
+             'FACT: bst_levels([1, 2, 3]) is [[1], [2], [3]].', 'FACT: bst_levels([5, 3, 8, 3]) is [[5], [3, 8]].']),
+    td_stub('THE CONCEPT TO DEFINE:\nbst_insert, a concept', derive,
+            ['SIGNATURE: bst_insert(nodes: list(list(int)), key: int) -> list(list(int))',
+             'DEFINITION: Start with tree = nodes, cur = 0, done = len(nodes) == 0. While not done, tree becomes attach(tree, cur, key), cur becomes next_node(tree, cur, key), done becomes stops_at(tree, cur, key). bst_insert(nodes, key) is (if len(nodes) == 0 then [[key, -1, -1]] else tree).',
+             'FACT: bst_insert([], 5) is [[5, -1, -1]].',
+             'FACT: bst_insert([[5, -1, -1]], 3) is [[5, 1, -1], [3, -1, -1]].',
+             'FACT: bst_insert([[5, 1, -1], [3, -1, -1]], 4) is [[5, 1, -1], [3, -1, 2], [4, -1, -1]].',
+             'FACT: bst_insert([[5, -1, -1]], 5) is [[5, -1, -1]].']),
+    td_stub('THE CONCEPT TO DEFINE:\ntree_levels, a concept', derive,
+            ['SIGNATURE: tree_levels(nodes: list(list(int))) -> list(list(int))',
+             'DEFINITION: Start with levels = [], frontier = (if len(nodes) == 0 then [] else [0]). While len(frontier) > 0, levels becomes append(levels, keys_of(nodes, frontier)), frontier becomes children_of(nodes, frontier). tree_levels(nodes) is levels.',
+             'FACT: tree_levels([]) is [].', 'FACT: tree_levels([[5, 1, 2], [3, -1, -1], [8, -1, -1]]) is [[5], [3, 8]].']),
+    td_stub('THE CONCEPT TO DEFINE:\nattach, a concept', derive,
+            ['SIGNATURE: attach(t: list(list(int)), c: int, k: int) -> list(list(int))',
+             'DEFINITION: attach(t, c, k) is set(append(t, [k, -1, -1]), c, [t[c][0], len(t), t[c][2]]) when k < t[c][0] and t[c][1] == -1, set(append(t, [k, -1, -1]), c, [t[c][0], t[c][1], len(t)]) when k > t[c][0] and t[c][2] == -1, and t otherwise.',
+             'FACT: attach([[5, -1, -1]], 0, 3) is [[5, 1, -1], [3, -1, -1]].',
+             'FACT: attach([[5, -1, -1]], 0, 8) is [[5, -1, 1], [8, -1, -1]].',
+             'FACT: attach([[5, 1, -1], [3, -1, -1]], 0, 4) is [[5, 1, -1], [3, -1, -1]].']),
+    td_stub('THE CONCEPT TO DEFINE:\nnext_node, a concept', derive,
+            ['SIGNATURE: next_node(t: list(list(int)), c: int, k: int) -> int',
+             'DEFINITION: next_node(t, c, k) is t[c][1] when k < t[c][0], t[c][2] when k > t[c][0], and c otherwise.',
+             'FACT: next_node([[5, 1, -1], [3, -1, -1]], 0, 4) is 1.',
+             'FACT: next_node([[5, 1, -1], [3, -1, -1]], 0, 5) is 0.',
+             'FACT: next_node([[5, 1, -1], [3, -1, -1]], 0, 9) is -1.']),
+    td_stub('THE CONCEPT TO DEFINE:\nstops_at, a concept', derive,
+            ['SIGNATURE: stops_at(t: list(list(int)), c: int, k: int) -> bool',
+             'DEFINITION: stops_at(t, c, k) is k == t[c][0] or (k < t[c][0] and t[c][1] == -1) or (k > t[c][0] and t[c][2] == -1).',
+             'FACT: stops_at([[5, 1, -1], [3, -1, -1]], 0, 4) is false.',
+             'FACT: stops_at([[5, 1, -1], [3, -1, -1]], 0, 5) is true.',
+             'FACT: stops_at([[5, 1, -1], [3, -1, -1]], 0, 9) is true.']),
+    td_stub('THE CONCEPT TO DEFINE:\nkeys_of, a concept', derive,
+            ['SIGNATURE: keys_of(nodes: list(list(int)), ids: list(int)) -> list(int)',
+             'DEFINITION: keys_of(nodes, ids) is the list of nodes[ids[i]][0] for i from 0 to len(ids) - 1.',
+             'FACT: keys_of([[5, 1, 2], [3, -1, -1], [8, -1, -1]], [1, 2]) is [3, 8].',
+             'FACT: keys_of([[5, 1, 2], [3, -1, -1], [8, -1, -1]], []) is [].']),
+    td_stub('THE CONCEPT TO DEFINE:\nchildren_of, a concept', derive,
+            ['SIGNATURE: children_of(nodes: list(list(int)), ids: list(int)) -> list(int)',
+             'DEFINITION: children_of(nodes, ids) is the sum of kids(nodes, ids[i]) for i from 0 to len(ids) - 1, starting from [].',
+             'FACT: children_of([[5, 1, 2], [3, -1, -1], [8, -1, -1]], [0]) is [1, 2].',
+             'FACT: children_of([[5, 1, 2], [3, -1, -1], [8, -1, -1]], [1, 2]) is [].']),
+    td_stub('THE CONCEPT TO DEFINE:\nkids, a concept', derive,
+            ['SIGNATURE: kids(nodes: list(list(int)), i: int) -> list(int)',
+             'DEFINITION: kids(nodes, i) is [nodes[i][1], nodes[i][2]] when nodes[i][1] != -1 and nodes[i][2] != -1, [nodes[i][1]] when nodes[i][1] != -1, [nodes[i][2]] when nodes[i][2] != -1, and [] otherwise.',
+             'FACT: kids([[5, 1, 2], [3, -1, -1], [8, -1, -1]], 0) is [1, 2].',
+             'FACT: kids([[5, 1, 2], [3, -1, -1], [8, -1, -1]], 1) is [].',
+             'FACT: kids([[5, -1, 1], [8, -1, -1]], 0) is [1].']).
+
+%% Random key lists, the same each run, and the levels of a Prolog tree.
+td_bst_calls(Calls) :-
+    set_random(seed(5)),
+    findall(call(bst_levels, [Ks]),
+            ( between(1, 30, I), N is I mod 21, length(Ks, N),
+              maplist([K]>>(K is random(15) - 5), Ks) ),
+            Calls).
+
+td_bst_levels(Ks, Levels) :-
+    foldl(td_bst_ins, Ks, nil, T),
+    td_bst_bfs([T], Levels).
+
+td_bst_ins(K, nil, t(K, nil, nil)) :- !.
+td_bst_ins(K, t(X, L, R), T) :-
+    (   K < X -> td_bst_ins(K, L, L1), T = t(X, L1, R)
+    ;   K > X -> td_bst_ins(K, R, R1), T = t(X, L, R1)
+    ;   T = t(X, L, R)
+    ).
+
+td_bst_bfs(Ts0, Levels) :-
+    exclude(==(nil), Ts0, Ts),
+    (   Ts == []
+    ->  Levels = []
+    ;   findall(K, member(t(K, _, _), Ts), Ks),
+        findall(C, ( member(t(_, L, R), Ts), member(C, [L, R]) ), Cs),
+        Levels = [Ks|Ls],
+        td_bst_bfs(Cs, Ls)
+    ).
+
+%% ---- written ----------------------------------------------------------------------
+
+written(Target) :-
+    format(atom(S), 'the tree, written in ~w', [Target]),
+    section(S),
+    nb_getval('$td_bst', P),
+    (   P == none
+    ->  format("  SKIP: the tree was not derived~n", [])
+    ;   td_here(Target)
+    ->  td_bst_calls(Cs),
+        findall(I-C, nth1(I, Cs, C), Calls),
+        length(Calls, N),
+        program_run(Target, P, Calls, R),
+        (   R = outcomes(Pairs)
+        ->  findall(I, ( member(I-call(F, A), Calls), memberchk(I-O, Pairs),
+                         program_call(P, F, A, [steps(5000000)], W), O \== W ), Bad),
+            length(Pairs, NP),
+            check('a line for each call', NP, N),
+            check('calls where the written program and the reference differ', Bad, [])
+        ;   check('the written program runs', R, outcomes)
+        )
+    ;   format("  SKIP: no ~w here~n", [Target])
+    ).
+
+%% ---- the tool ---------------------------------------------------------------------
+
+tool :-
+    section('tools/plan/code.pl --method derive'),
+    (   ( getenv('REASON_LIVE_KEY', K1), K1 \== '' ; getenv('ANTHROPIC_API_KEY', K2), K2 \== '' )
+    ->  format("  SKIP: a key is set, and the tool would call the model~n", [])
+    ;   cocolog_run('-s tools/plan/code.pl -- --method derive the factorial of n 2>&1', Text, Exit),
+        check('with no model: the exit', Exit, 1),
+        check('with no model: what it says', Text, 'not made: no model'),
+        cocolog_run('-s tools/plan/code.pl -- --method guess the factorial of n 2>&1', Text2, Exit2),
+        check('a method that is none', Exit2-Text2, 1-'--method: plan or derive')
+    ).

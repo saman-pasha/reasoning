@@ -9,6 +9,10 @@
 %%   --name N      the program's name (task)
 %%   --repairs R   repair rounds at most (2)
 %%   --file F      the task is the text of F
+%%   --method M    plan (the default: coding/plan/ask.pl, one question for
+%%                 every sheet) or derive (since 2.8.0: coding/plan/
+%%                 derive.pl, the reasoning asking about one concept at a
+%%                 time)
 %%
 %% The program goes to stdout; each round and its faults, and the
 %% examples run by the written program, go to stderr. Exit 0 where the
@@ -17,20 +21,31 @@
 %% REASON_LIVE_MODEL and the rest of its header.
 
 :- use_module('coding/plan/ask.pl').
+:- use_module('coding/plan/derive.pl').
 :- use_module('coding/compiler/run.pl').
 :- use_module(library(reasoning/reason)).
 
 main :-
-    current_prolog_flag(argv, [_|Args]),
+    current_prolog_flag(argv, [_|Args0]),
+    (   append(B, ['--method', M|A], Args0)
+    ->  (   memberchk(M, [plan, derive]) -> true
+        ;   format(user_error, "--method: plan or derive~n", []), halt(1)
+        ),
+        append(B, A, Args)
+    ;   M = plan, Args = Args0
+    ),
     (   catch(pc_options(Args, o(cocolog, task, 2, []), O), pc_usage(M), ( format(user_error, "~w~n", [M]), fail ))
     ->  true
-    ;   format(user_error, "usage: cocolog -s tools/plan/code.pl -- [--target cocolog|python|c|ir] [--name N] [--repairs R] [--file F | TASK WORDS ...]~n", []),
+    ;   format(user_error, "usage: cocolog -s tools/plan/code.pl -- [--method plan|derive] [--target cocolog|python|c|ir] [--name N] [--repairs R] [--file F | TASK WORDS ...]~n", []),
         halt(1)
     ),
     O = o(Target, Name, R, Words),
     (   Words == [] -> format(user_error, "no task~n", []), halt(1) ; true ),
     atomic_list_concat(Words, ' ', Task),
-    program_plan(Task, [name(Name), repairs(R)], Result),
+    (   M == derive
+    ->  program_derive(Task, [name(Name), repairs(R)], Result)
+    ;   program_plan(Task, [name(Name), repairs(R)], Result)
+    ),
     (   Result = planned(P, Sheets, Log)
     ->  pc_log(Log),
         pc_write(Target, P),

@@ -12,6 +12,54 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.8.0: method B, the reasoning finds the functions
+
+The owner: "In expand module i intended to reasoning itself investigate
+around the prompt context using llm as knowledgebase and after many
+cycle the reasoning itself can generate functions, but you ask it from
+the model. Keep this current way but add my proposed way too as another
+method, my goal is reasoning itself can find functions and their
+contents", then "Yes build method B first using stub then a real B-Tree
+test". A MINOR: a second method beside the first.
+
+- **Method B** (`coding/plan/derive.pl`, `program_derive/2,3`;
+  `--method derive` on `tools/plan/code.pl` and `tools/plan/bench.pl`):
+  the reasoning keeps an agenda of concepts and asks the model about one
+  at a time -- what it means, in a sentence whose form is the template,
+  its ranges, its refusals and facts. A call of a name that no concept is
+  yet is a new concept, asked about next with the definition that uses
+  it. When the agenda is empty, method A's check holds the whole (the
+  program, the facts by the reference, the edges), and each fault goes
+  back to the concept it names. Method A (`program_plan/3`) is as it was.
+- **The stub test** (`test/derive.pl`, in `run-tests.sh` as `derive`):
+  every form of a definition and the faults of each, answers that do not
+  read, is_prime asking for count_divisors, an iteration with a refusal,
+  a wrong fact and its repair, a task in words whose signature is asked,
+  a concept of no inputs, lists and a helper, and a binary search tree of
+  nine concepts found one by one, held to a Prolog tree on 30 key lists
+  and written in the three languages. Lesson 16 (`tutorials/16-derive.pl`).
+- **The live B-Tree** (btree_levels, REASON_LIVE_EFFORT=medium,
+  REASON_LIVE_MAX_TOKENS=64000, `questions(30)`): MADE, 19 concepts, 29
+  questions (19 first questions, 10 repairs; 26 calls and 3 replies from
+  the cache of a run stopped before), 178 164 completion tokens, and the
+  check passed after 5 rounds of it. **It is right on 5 of the task's 9
+  cases**, and on 190 of 300 random key lists against the Python B-Tree:
+  every tree of up to two levels (184 of 184) and 6 of 116 of three or
+  more. The model kept the tree as its own list of levels
+  (`levels_of_btree` is the identity), and a split of a node below the
+  root moves its keys and not its children. Its facts held trees of two
+  levels at most, so no check could see it: method B's check is as good
+  as the facts of the concepts. The programs written in Cocolog, Python
+  and C give the reference's outcome on all 300. Method A on the same
+  task (2.7.0): 3 calls, 85 831 tokens, 9 of 9 and 300 of 300.
+- **What the live run taught the reader** (two runs stopped and asked
+  again): a helper's question asks for its SIGNATURE line first and then
+  all its other lines (`Give its SIGNATURE.` got that one line); `H is
+  Start with ...` is an iteration; the prompt's forms name the variable
+  and the states `v`, `x`, `y` and say what a name is (with `X = E` in
+  the forms, the model wrote `T = []`), and a state that is no name is
+  named in the fault; a concept of no inputs needs one fact.
+
 ## 2.7.1: the 28 tasks of 2.6.0 asked again, German verbs, no rest after a reply with no text
 
 The owner: "rerun the 28 stale tasks with the 2.7.0 prompt", then "Fix

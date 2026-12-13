@@ -2,7 +2,11 @@
 %% program from the facts a language model gives, and each program held
 %% to the task's own cases, which the model never saw.
 %%
-%%     cocolog -s tools/plan/bench.pl -- [--repairs R] [ID ...]
+%%     cocolog -s tools/plan/bench.pl -- [--method plan|derive] [--repairs R] [ID ...]
+%%
+%% --method derive (since 2.8.0) makes each task by coding/plan/derive.pl's
+%% method B, the reasoning asking about one concept at a time; plan, the
+%% default, by coding/plan/ask.pl's one question for every sheet.
 %%
 %% A line a task: the rounds it took and the faults of each, then the
 %% task's cases right by the IR's reference and by the program written in
@@ -12,12 +16,18 @@
 %% is answered from the cache, with no call.
 
 :- use_module('coding/plan/ask.pl').
+:- use_module('coding/plan/derive.pl').
 :- use_module('coding/plan/tasks.pl').
 :- use_module('coding/compiler/run.pl').
 :- use_module(library(reasoning/reason)).
 
 main :-
-    current_prolog_flag(argv, [_|Args]),
+    current_prolog_flag(argv, [_|Args0]),
+    (   append(B, ['--method', M|A], Args0), memberchk(M, [plan, derive])
+    ->  append(B, A, Args)
+    ;   M = plan, Args = Args0
+    ),
+    nb_setval('$pb_method', M),
     (   Args = ['--repairs', R0|Ids0], atom_number(R0, R) -> true ; R = 2, Ids0 = Args ),
     (   Ids0 == [] -> findall(Id, plan_task(Id, _, _, _), Ids) ; Ids = Ids0 ),
     reason_live_stats_reset,
@@ -31,7 +41,11 @@ main :-
 pb_task(Id, R, Row) :-
     plan_task(Id, F, Text, Cases),
     length(Cases, N),
-    program_plan(Text, [name(Id), repairs(R)], Result),
+    nb_getval('$pb_method', M),
+    (   M == derive
+    ->  program_derive(Text, [name(Id), repairs(R)], Result)
+    ;   program_plan(Text, [name(Id), repairs(R)], Result)
+    ),
     (   Result = planned(P, _, Log)
     ->  pb_rounds(Log, RT),
         plan_task_check(P, Id, Wrong),
