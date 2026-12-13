@@ -691,10 +691,10 @@ tasks :-
 %% ---- the command line ----------------------------------------------------------------
 
 tool :-
-    section('tools/plan/code.pl'),
+    section('tools/plan/code.pl --method plan'),
     (   ( getenv('REASON_LIVE_KEY', K1), K1 \== '' ; getenv('ANTHROPIC_API_KEY', K2), K2 \== '' )
     ->  format("  SKIP: a key is set, and the tool would call the model~n", [])
-    ;   cocolog_run('-s tools/plan/code.pl -- the factorial of n 2>&1', Text, Exit),
+    ;   cocolog_run('-s tools/plan/code.pl -- --method plan the factorial of n 2>&1', Text, Exit),
         check('with no model: the exit', Exit, 1),
         check('with no model: what it says', Text, 'not made: no model')
     ).

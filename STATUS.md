@@ -12,6 +12,122 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.15.0: the not-done tasks of 2.14.0, and method B the foundation
+
+The owner: "Read feedback: do the not done tasks as 2.15.0 and make Method
+B the foundation of the next generation of the coding system." The
+review asked for a wider search (calls of other concepts inside a
+definition, compositions, more states), reusable knowledge, and the
+experiment where the model is disconnected once it has given the
+knowledge, and the reasoning discovers, composes, compiles and verifies a
+program it never made before. A MINOR: new forms and stages of the
+search, a new option of the search and of method B, a new entry
+(program_compose/4), and method B the tools' default.
+
+**The not-done tasks of 2.14.0** (coding/plan/infer.pl, test/infer.pl):
+
+- **A list of lists of lists**, as the result and as a parameter
+  (wrap_rows, `the list of [m[v - 1]] for v from 1 to len(m)`; corners,
+  `t[v - 1][0][0]`). A list four deep is still refused.
+- **Four folds**, for an int: (f op1 g) op2 (h op3 k), two pairs of the
+  folds over the first range, the second pair looked up by the values it
+  must have (`inf_inner_four/4`). odd_divisor_blend (the number of the
+  divisors times their sum, less the number of the odd ones times the
+  number of the even ones), 5.3 s of the inner form alone: `(count(n) *
+  sum(n)) - (count_3(n) * count_4(n))`, right from 1 to 120. Its four
+  folds were the 1st, 28th, 73rd and 121st of the 400 the stage makes:
+  the four-fold and the bool stages take the folds over the first range,
+  one of each vector of values, the lighter first (`inf_inner_main/2`,
+  89 there).
+- **Three folds for a bool**: (f op g) compared with h, f and g of the
+  first 16 of those folds and h of all; == and != looked up by the
+  values where the result is true (false), the others each given up at
+  its first value that misses (`inf_cmp_holds/4`). odd_sum_over_divisors
+  (the number of the divisors times their sum, under the sum of the odd
+  numbers up to n): 17.8 s of the inner form. Its facts needed care: with
+  fewer, one fold and a guard fit (`n > 1 and count(n) <= n quot 10`),
+  and the sum of the even numbers fit where the odd ones were meant (44
+  tells them apart).
+- **The inner form's time**: the first stage (one fold of size 4) takes
+  half of the form's share at most -- on 25 facts of a bool it took all
+  of it -- and the pool of size 5 is built only while time is left and
+  where its vectors hold 600 values at most (`inf_lctx_small/1`): on 22
+  facts of a bool it went past the stack limit.
+- **A fold of a fold of two parameters** (the form `nested2`): the inner
+  fold a helper of the concept's P and of m, which the outer v takes.
+  totient: `the number of v from 1 to n such that count_for_totient(n, v)
+  < 2`, the helper `the number of v from 1 to m such that ((m rem v) ==
+  0) and ((n rem v) == 0)`, 6.8 s. The inner folds are made over P from
+  0 to 8 and m from 0 to 10; a value past them is run directly.
+  infer_line_helpers/2 gives `helper(Name, Line, Facts, on2(P, M, Lo))`,
+  and method B makes it a concept of P and M (`dv_helper_of/8`).
+- **Four states** (a linear window: tetranacci, `w becomes ((s + t) + u)
+  + w`) and **a text or a list as a state** (bits_text, `s becomes str(x
+  rem 2) + s`; digits_list, `s becomes [x rem 10] + s`). The iteration's
+  share: one state, a text state, two states half the rest, three two
+  thirds of what is left, four the rest.
+
+**Method B the foundation** (coding/plan/derive.pl):
+
+- **The search calls the concepts it knows** (infer.pl's option
+  concepts(Ks)): a call of a known concept on distinct variables of its
+  types is a LEAF of the pool, and on an operation of two leaves a
+  formula of size 2; a memo keeps each value. With is_prime and fib
+  known: count_primes, `the number of v from 1 to n such that
+  is_prime(v)` (8.9 s); next_prime_gap, `the least v from 1 to n such
+  that is_prime(n + v)` (9.5 s); fib_sum, `s becomes s + fib(x)` (1.2
+  s). Method B gives the search every concept it knows but the one
+  searched and those that reach it, each run by its program with 20 000
+  steps a call (`dv_known_concepts/3`).
+- **A library of concepts** (program_derive/3's library(File)): a file
+  of concept(Name, Sig, Line, Refuses, Ranges, Facts) terms. The run
+  starts with the library's concepts known (but the task's own): the
+  agenda asks nothing of one, the search may call one, and the question
+  lists them. A program made writes the concepts it reaches that the
+  library has not (round library(Name) for each it took from there).
+- **A program composed with no model** (program_compose/4): the search
+  over the facts, with the library's concepts known and helpers of its
+  own, keeps the first definition the check holds, and the program is
+  built and checked. test/derive.pl's section `library` and lesson 16's
+  section 12: is_prime and count_divisors from the model once; then
+  count_primes from its eight facts and the library, **no call of the
+  model**: `count_primes(n) is the number of v from 1 to n such that
+  is_prime(v)`, right from 0 to 100, and learned into the library; then
+  twin_count, whose model definition calls is_prime: one question, the
+  library's is_prime and count_divisors taken.
+- **Method B is the tools' default**: tools/plan/code.pl and
+  tools/plan/bench.pl take `--method derive` unless told `--method plan`
+  (method A is kept), and code.pl takes `--library FILE`.
+- **tools/plan/compose.pl**: program_compose/4 from a shell, `--library
+  L SIGNATURE FACT ...`, no key read and no model asked: count_primes in
+  Python from a library of is_prime and count_divisors and eight facts,
+  the facts run by the written program 8 of 8 (test/derive.pl's section
+  `tool`).
+- **The 35 tasks again** (btree_levels aside), the prompt 2.11.0's, by
+  tools/plan/bench.pl's method B. A first replay from `cache/` alone
+  came to two questions not in it: calculate's second (the search now
+  gives definitions of left_operand and operator_symbol, so the question
+  after them is another) and transpose's fourth. The two tasks were
+  asked live: 4 new questions, 2 930 prompt and 12 545 completion
+  tokens. Then the whole run was answered from `cache/` alone, with no
+  connection: **59 questions, as 2.14.0**; 34 of 35 made. calculate
+  made in 18 rounds where 2.14.0 took 13: the check found 2 faults with
+  the search's two definitions and switched both back to the model's.
+  count_primes made in 11 rounds where 2.14.0 took 15: the search gave
+  no definition of is_prime, so the check of 10 faults and the two
+  switches after it are not there. transpose not made (28 rounds; 27 in
+  2.14.0), and compound as in 2.11.0. is_perfect took 3 rounds in the
+  first replay (the search found a definition that differed from the
+  model's on one fact, and the model's was kept) and 2 in the second:
+  its search ends near its time.
+  Before the replay the seven suite cases (version, program, plan,
+  derive, infer, coding, code) and lesson 16 were green. The lines are
+  in `tools/plan/results.txt`.
+- **Not done**: a call of a known concept on a bigger formula; a case of
+  more than one condition; three or four states in other shapes; a fold
+  of a fold of a fold; several new concepts the search would invent
+  together.
+
 ## 2.14.0: the search's not-done tasks of 2.13.0
 
 The owner: "do the not done tasks as 2.14.0" (2.13.0's entry: a list of

@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, tree,
+    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -766,6 +766,76 @@ helpers_two :-
 %% Since 2.14.0 a fold of a fold: count_primes as the number of v whose
 %% divisors are two, the inner fold a helper of one parameter, and the
 %% model's is_prime never asked about.
+%% ---- the concept library (since 2.15.0) ---------------------------------------------
+%%
+%% A program made keeps its concepts in a library; a later task takes
+%% them with no question, and a program is COMPOSED from facts and the
+%% library with no model at all.
+
+library :-
+    section('the concept library: concepts kept, taken with no question, and a program composed with no model'),
+    retractall(reason_live_stub(_, _, _)),
+    scratch(Dir), atom_concat(Dir, '/concepts.pl', LF),
+    %% 1. learned: is_prime and count_divisors from the model (as `found')
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)', derive,
+            ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(7919) is true.']),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_divisors, a concept', derive,
+            ['SIGNATURE: count_divisors(n: int) -> int',
+             'DEFINITION: count_divisors(n) is the number of d from 1 to n such that n rem d is 0.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.', 'FACT: count_divisors(0) is 0.']),
+    plan_task(is_prime, _, Text1, _),
+    program_derive(Text1, [name(is_prime), probes(0), infer(false), library(LF)], R1),
+    ( R1 = planned(_, _, _) -> G1 = planned ; G1 = R1 ),
+    check('is_prime made', G1, planned),
+    concept_library_read(LF, Lib1),
+    findall(N1, member(concept(N1, _, _, _, _, _), Lib1), Ns1),
+    check('the library: the two concepts', Ns1, [is_prime, count_divisors]),
+    %% 2. composed with no model: count_primes from its facts alone
+    retractall(reason_live_stub(_, _, _)),
+    reason_live_stats_reset,
+    findall(fact(count_primes, [X], value(M)), ( member(X, [0, 1, 2, 3, 10, 20, 30, 100]), td_count_primes(X, M) ), Fs2),
+    program_compose(sig(count_primes, [n-int], int), Fs2, [library(LF), ranges([range(n, 0, 100)])], R2),
+    reason_live_stats(St2), memberchk(calls-NC2, St2),
+    check('composed: no call of the model', NC2, 0),
+    (   R2 = planned(P2, _, Log2)
+    ->  check('composed: the rounds', Log2, [round(compose(count_primes), []), round(library(is_prime), []), round(library(count_divisors), [])]),
+        findall(X, ( between(0, 100, X), td_count_primes(X, M), program_call(P2, count_primes, [X], O), O \== value(M) ), Bad2),
+        check('composed: the program right from 0 to 100', Bad2, [])
+    ;   check('count_primes composed', R2, planned)
+    ),
+    concept_library_read(LF, Lib2),
+    findall(N2, member(concept(N2, _, _, _, _, _), Lib2), Ns2),
+    check('the library: count_primes learned', Ns2, [is_prime, count_divisors, count_primes]),
+    %% 3. a task whose definition calls a concept of the library: one
+    %% question, the concept taken from the library
+    Text3 = 'twin_count(n: int) -> int: the number of v from 2 to n such that v and v + 2 are both prime. n is at least 0.',
+    dv_sig_probe_calls(sig(twin_count, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), td_twins(X, M), format(atom(L), 'OUTCOME: twin_count(~w) is ~w.', [X, M]) ), OLs),
+    append(['DEFINITION: twin_count(n) is the number of v from 2 to n such that is_prime(v) and is_prime(v + 2).', 'RANGE: n is from 0 to 100.',
+            'FACT: twin_count(0) is 0.', 'FACT: twin_count(3) is 1.', 'FACT: twin_count(5) is 2.', 'FACT: twin_count(10) is 2.',
+            'FACT: twin_count(20) is 4.', 'FACT: twin_count(50) is 6.', 'FACT: twin_count(100) is 8.'], OLs, Lines3),
+    td_stub('THE CONCEPT TO DEFINE:\ntwin_count(n: int) -> int', derive, Lines3),
+    reason_live_stats_reset,
+    program_derive(Text3, [name(tw), library(LF)], R3),
+    reason_live_stats(St3), memberchk(calls-NC3, St3),
+    check('twin_count: one question', NC3, 1),
+    (   R3 = planned(P3, _, Log3)
+    ->  findall(N, ( member(round(N, _), Log3), N = library(_) ), LNs),
+        check('twin_count: the library\'s concepts taken', LNs, [library(is_prime), library(count_divisors)]),
+        findall(X, ( between(0, 100, X), td_twins(X, M), program_call(P3, twin_count, [X], O), O \== value(M) ), Bad3),
+        check('twin_count: the program right from 0 to 100', Bad3, [])
+    ;   check('twin_count derived', R3, planned)
+    ).
+
+td_twins(N, C) :-
+    aggregate_all(count, ( between(2, N, V), td_prime(V), V2 is V + 2, td_prime(V2) ), C).
+
+td_prime(V) :- V > 1, \+ ( between(2, V, D), D * D =< V, V mod D =:= 0 ).
+
 fold_of_fold :-
     section('a fold of a fold, a helper of one parameter the reasoning names and defines'),
     retractall(reason_live_stub(_, _, _)),
@@ -954,4 +1024,23 @@ tool :-
         check('with no model: what it says', Text, 'not made: no model'),
         cocolog_run('-s tools/plan/code.pl -- --method guess the factorial of n 2>&1', Text2, Exit2),
         check('a method that is none', Exit2-Text2, 1-'--method: plan or derive')
-    ).
+    ),
+    %% tools/plan/compose.pl reads no key and asks no model
+    section('tools/plan/compose.pl: a program from facts and a library, no model'),
+    scratch(Dir), atom_concat(Dir, '/lib.pl', LF),
+    setup_call_cleanup(open(LF, write, S),
+                       forall(td_lib_concept(C), ( writeq(S, C), write(S, '.'), nl(S) )),
+                       close(S)),
+    format(atom(Args), '-s tools/plan/compose.pl -- --library ~w --no-learn \'count_primes(n: int) -> int\' \'count_primes(0) is 0\' \'count_primes(1) is 0\' \'count_primes(2) is 1\' \'count_primes(3) is 2\' \'count_primes(10) is 4\' \'count_primes(20) is 8\' \'count_primes(30) is 10\' \'count_primes(100) is 25\' 2>&1 >/dev/null', [LF]),
+    cocolog_run(Args, Text3, Exit3),
+    check('compose: the exit', Exit3, 0),
+    check('compose: what it says', Text3,
+          'round 1 (compose(count_primes)): 0 fault(s)\nround 2 (library(is_prime)): 0 fault(s)\nround 3 (library(count_divisors)): 0 fault(s)\nthe facts run as cocolog: 8 of 8 as the reference'),
+    concept_library_read(LF, Lib),
+    length(Lib, NL),
+    check('compose --no-learn: the library as it was', NL, 2).
+
+td_lib_concept(concept(is_prime, sig(is_prime, [n-int], bool), 'is_prime(n) is n is greater than 1 and count_divisors(n) == 2.', [], [range(n, -10000, 10000)],
+                       [fact(is_prime, [1], value(@(false))), fact(is_prime, [2], value(@(true))), fact(is_prime, [9], value(@(false))), fact(is_prime, [7919], value(@(true)))])).
+td_lib_concept(concept(count_divisors, sig(count_divisors, [n-int], int), 'count_divisors(n) is the number of d from 1 to n such that n rem d is 0.', [], [range(n, -10000, 10000)],
+                       [fact(count_divisors, [1], value(1)), fact(count_divisors, [12], value(6)), fact(count_divisors, [0], value(0))])).

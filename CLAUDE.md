@@ -522,6 +522,39 @@ session must keep:
     states the rest (`inf_iter_budget/2`): through 2.13.0 two states took
     the whole share when they found nothing, and a third stage after them
     would never run.
+* **reasoning 2.15.0: the not-done tasks of 2.14.0, and method B the
+  foundation** (the owner: "do the not done tasks as 2.15.0 and make
+  Method B the foundation of the next generation of the coding system").
+  STATUS.md's 2.15.0 entry has the numbers. What keeps it sound:
+  - **A helper is helper/3 or helper/4, and helper/4's last argument is
+    on(P, Lo) or on2(P, M, Lo)** (a fold of a fold of one or of two
+    parameters). Every reader of infer_line_helpers/2 takes all three
+    (`dv_helper_of/8` in derive.pl, `tn_helper_sig/6` in test/infer.pl).
+  - **A known concept's closure must END**: the search calls it on every
+    value a pool meets, a negative one too, and a memo (`inf_kmemo/3`,
+    emptied as each search begins) keeps the value. Method B's closures
+    are `program_call/5` with 20 000 steps (`dv_kcall/4`); a test's
+    closure without a bound hung a scratch run for ever on fib(-1).
+  - **A known concept is a leaf only on distinct variables, and a call
+    inside a formula only on an operation of two leaves**
+    (`inf_kc_arg/1`): on every formula of a level the calls ran the
+    known programs on thousands of values each.
+  - **The library's concepts are Known from the start, but the one named
+    as the task's function**: the agenda skips a want that Known holds,
+    which is how a library concept is asked nothing; the root's want
+    must not be skipped. A planned result leaves its Root and Known in
+    `'$dv_final'` (dv_probe/4), from which the library learns the
+    concepts the program reaches and it lacks.
+  - **The inner form's first stage takes half of the form's time**, and
+    the pool of size 5 is made only while time is left and where its
+    vectors hold 600 values at most (`inf_lctx_small/1`): on 22 facts of
+    a bool it went past the stack limit after the form's time.
+  - **The four-fold and bool stages take the folds over the first range,
+    one of each vector, the lighter first** (`inf_inner_main/2`,
+    `inf_fd_weight/2`): in the 400 folds of the order the words give, a
+    plain sum of the divisors stood 121st.
+  - **Method B is the tools' default**: test/plan.pl's tool section
+    passes `--method plan`, or it holds method B's words.
 
 ## The answer loop (the owner, 2026-12-07)
 

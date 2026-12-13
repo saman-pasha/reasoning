@@ -3,6 +3,8 @@
 %%
 %%     program_derive(+Task, -Result)
 %%     program_derive(+Task, +Options, -Result)
+%%     program_compose(+Sig, +Facts, +Options, -Result)
+%%     concept_library_read(+File, -Concepts)
 %%     derive_prompt(-System)
 %%
 %% The owner (2026-12-13): "my goal is reasoning itself can find functions
@@ -152,10 +154,126 @@ program_derive(Task, Options, Result) :-
             ->  Tried0 = ['$asked'-Asked]
             ;   Tried0 = []
             )
-        ;   W = w('$root', _, root(none)), Tried0 = []
+        ;   W = w('$root', _, root(none)), Tried0 = [], F = '$root'
         ),
-        dv_loop(dv(Task, Name-E-PN, R, none, [], [W], Q, [], Tried0), Result)
+        (   memberchk(library(LF), Options)
+        ->  concept_library_read(LF, Lib),
+            dv_library_known(Lib, F, Known0)
+        ;   Known0 = []
+        ),
+        nb_setval('$dv_final', none),
+        dv_loop(dv(Task, Name-E-PN, R, none, Known0, [W], Q, [], Tried0), Result0),
+        (   nonvar(LF), Result0 = planned(P, Sheets, Log), nb_getval('$dv_final', Root-KnownF), Root \== none
+        ->  dv_library_used(Root, KnownF, Known0, Used),
+            findall(round(library(U), []), member(U, Used), LRs),
+            append(Log, LRs, Log1),
+            Result = planned(P, Sheets, Log1),
+            dv_library_learn(LF, Root, KnownF)
+        ;   Result = Result0
+        )
     ;   Result = failed(['no model'], [])
+    ).
+
+%% ---- the concept library (since 2.15.0) ----------------------------------------------
+%%
+%% The owner (2026-12-13), from a review: "make Method B the foundation of
+%% the next generation of the coding system": the knowledge a model gave
+%% once is KEPT. A library is a file of concept(Name, Sig, Line, Refuses,
+%% Ranges, Facts) terms, each a concept of a program the check and the
+%% probe held. With library(File), program_derive/3 starts with the
+%% library's concepts known (but one named as the task's function): the
+%% agenda asks nothing of one, the search calls them (infer.pl's
+%% concepts(Ks)), and the model's question lists them; a program made
+%% adds the concepts it reaches and the library had not (round
+%% library(Name) for each it took from there). program_compose/4 makes a
+%% program from facts and the library with NO model.
+
+%% The concepts of a library file ([] where there is none).
+concept_library_read(File, Cs) :-
+    (   exists_file(File)
+    ->  setup_call_cleanup(open(File, read, S), dv_lib_terms(S, Cs), close(S))
+    ;   Cs = []
+    ).
+
+dv_lib_terms(S, Cs) :-
+    read_term(S, T, []),
+    (   T == end_of_file -> Cs = []
+    ;   T = concept(_, _, _, _, _, _) -> Cs = [T|Cs1], dv_lib_terms(S, Cs1)
+    ;   dv_lib_terms(S, Cs)
+    ).
+
+%% The library's concepts made concepts, but those named Skip.
+dv_library_known(Lib, Skip, Known) :-
+    findall(C, ( member(E, Lib), E = concept(N, _, _, _, _, _), N \== Skip,
+                 catch(dv_lib_concept(E, C), _, fail) ), Known).
+
+dv_lib_concept(concept(N, Sig, Line, Rq, Rg, Facts), C) :-
+    dv_sig_text(Sig, ST),
+    format(atom(Ans), 'SIGNATURE: ~w~nDEFINITION: ~w.', [ST, Line]),
+    dv_line_concept(c(N, Sig, Ans, def(_, Rq, Rg, Facts, _, _)), Line, C).
+
+%% The concepts the program reaches that the library gave (in the order
+%% they are reached).
+dv_library_used(Root, Known, Known0, Used) :-
+    dv_reached(Root, Known, Cs),
+    findall(N, ( member(c(N, _, _, _), Cs), N \== Root, memberchk(c(N, _, _, _), Known0) ), Used).
+
+%% The concepts the program reaches, written to the library where it has
+%% none of their names.
+dv_library_learn(File, Root, Known) :-
+    concept_library_read(File, Lib),
+    dv_reached(Root, Known, Cs),
+    findall(concept(N, Sig, Line, Rq, Rg, Facts),
+            ( member(c(N, Sig, _, def(_, Rq, Rg, Facts, _, Line)), Cs),
+              atom(Line),
+              \+ memberchk(concept(N, _, _, _, _, _), Lib) ),
+            New),
+    (   New == [] -> true
+    ;   setup_call_cleanup(open(File, append, S),
+                           forall(member(E, New), ( writeq(S, E), write(S, '.'), nl(S) )),
+                           close(S))
+    ).
+
+%% program_compose(+Sig, +Facts, +Options, -Result): the function of Sig
+%% from its facts and the library, with NO model: the search, the
+%% library's concepts known (each a leaf it may call) and helpers of its
+%% own, keeps the first definition the check holds; the program is that
+%% concept and what it reaches. Result is planned(Program, Sheets, Log),
+%% Log [round(compose(Name), []), round(library(N), []) ...,
+%% round(helper(H), []) ...], or failed(Faults, Log). Options:
+%%   library(File)    the library (none: an empty one)
+%%   seconds(S)       cputime for the search (30)
+%%   ranges(Rg)       the parameters' ranges ([range(P, Lo, Hi)])
+%%   learn(B)         write the program's new concepts to the library (true)
+program_compose(Sig, Facts0, Options, Result) :-
+    Sig = sig(N, _, _),
+    (   memberchk(library(LF), Options) -> concept_library_read(LF, Lib) ; Lib = [], LF = none ),
+    (   memberchk(seconds(DS), Options) -> true ; DS = 30 ),
+    (   memberchk(ranges(Rg), Options) -> true ; Rg = [] ),
+    (   memberchk(learn(Learn), Options) -> true ; Learn = true ),
+    findall(fact(N, As, O), member(fact(N, As, O), Facts0), Facts),
+    dv_library_known(Lib, N, Known),
+    format(atom(Ans0), 'SIGNATURE: ~w', [N]),
+    C0 = c(N, Sig, Ans0, def(json([]), [], Rg, Facts, [], '')),
+    dv_known_concepts(N, Known, Ks),
+    NE = N-true-0,
+    (   Facts \== [],
+        catch(infer_definition(Sig, Facts, [deadline(DS), helpers(true), concepts(Ks),
+                                            verify(dv_try_line(C0, Known, NE, [], ''))], Line),
+              error(_, _), fail)
+    ->  dv_line_concept(C0, Line, Ci),
+        dv_line_helpers(C0, Line, Known, Hcs),
+        foldl([Ch, Ka, Kb]>>dv_replace(Ka, Ch, Kb), Hcs, Known, KnownH),
+        dv_replace(KnownH, Ci, Known1),
+        dv_reached(N, Known1, Cs),
+        findall(S, ( member(C1, Cs), dv_sheet(C1, S, []) ), Sheets),
+        plan_program(N, Sheets, P, []),
+        findall(round(library(U), []), ( member(c(U, _, _, _), Cs), U \== N, memberchk(c(U, _, _, _), Known) ), LRs),
+        findall(round(helper(HN), []), member(c(HN, _, _, _), Hcs), HRs),
+        append([[round(compose(N), [])], LRs, HRs], Log),
+        Result = planned(P, Sheets, Log),
+        (   Learn == true, LF \== none -> dv_library_learn(LF, N, Known1) ; true )
+    ;   Result = failed(['the search found no definition the facts and the library hold'], [round(compose(N), [])])
     ).
 
 %% ---- the loop ------------------------------------------------------------------------
@@ -538,10 +656,25 @@ dv_infer_concept(C0, Known, NE, Holdout, Excl, Ci) :-
     findall(fact(N, As, O), ( member(Fa, Facts), ( Fa = fact(N, As, O) ; Fa = taught(N, As, O) ) ), IFacts),
     IFacts \== [],
     dv_infer_on(DS),
-    catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), helpers(true), prefilter(dv_quick_line(C0, Known, Holdout)),
+    dv_known_concepts(N, Known, Ks),
+    catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), helpers(true), concepts(Ks), prefilter(dv_quick_line(C0, Known, Holdout)),
                                          verify(dv_try_line(C0, Known, NE, Holdout, Line0))], Line),
           error(_, _), fail),
     dv_line_concept(C0, Line, Ci).
+
+%% The concepts the search may call (since 2.15.0): each concept known
+%% with a definition, but N and those that reach N, run by its program.
+dv_known_concepts(N, Known, Ks) :-
+    findall(known(K, KTs, KT, dv_kcall(P, K)),
+            ( member(C, Known), C = c(K, sig(K, KPs, KT), _, _),
+              K \== N,
+              dv_reached(K, Known, Rs), \+ memberchk(c(N, _, _, _), Rs),
+              findall(T, member(_-T, KPs), KTs),
+              catch(dv_program_of(C, Known, P), _, fail) ),
+            Ks).
+
+dv_kcall(P, K, Vals, X) :-
+    program_call(P, K, Vals, [steps(20000)], value(X)).
 
 %% The cheap check before the real one: the line read, its program made
 %% with no edge check, and the held-out outcomes right.
@@ -591,6 +724,8 @@ dv_line_helpers(C0, Line, Known, Hcs) :-
 dv_helper_of(helper(HN, HL, HF), Ps, Rg, HN, HL, HF, Ps, Rg).
 dv_helper_of(helper(HN, HL, HF, on(P, Lo)), _, Rg, HN, HL, HF, [P-int], [range(P, Lo, Hi)]) :-
     ( memberchk(range(P, _, Hi0), Rg) -> Hi = Hi0 ; Hi = any ).
+dv_helper_of(helper(HN, HL, HF, on2(P, Q, Lo)), _, Rg, HN, HL, HF, [P-int, Q-int], [range(P, Lo0, Hi), range(Q, Lo, Hi)]) :-
+    ( memberchk(range(P, Lo0, Hi0), Rg) -> Hi = Hi0 ; Lo0 = 0, Hi = any ).
 
 dv_helpers_known(C0, Line, Known, Known1) :-
     dv_line_helpers(C0, Line, Known, Hcs),
@@ -738,7 +873,8 @@ dv_mend(N, Others, S0, S) :-
         findall(fact(N, As, O), ( member(Fa, Facts), ( Fa = fact(N, As, O) ; Fa = taught(N, As, O) ) ), IFacts),
         (   memberchk('$answers'-A, Tried), A = [fact(Root, _, _)|_] -> Answers = A ; Answers = [] ),
         ( Answers == [] -> Excl = [cases] ; Excl = [] ),
-        catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), helpers(true), prefilter(dv_quick_at(C0, Root, Known, Answers)),
+        dv_known_concepts(N, Known, Ks),
+        catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), helpers(true), concepts(Ks), prefilter(dv_quick_at(C0, Root, Known, Answers)),
                                              verify(dv_mend_line(C0, Root, Known, NE, Others, Answers, Line0))], Line),
               error(_, _), fail),
         dv_line_concept(C0, Line, Ci),
@@ -1058,9 +1194,12 @@ dv_probe(S, P, Sheets, Result) :-
             append(Log3, [round(located(G), [Said])], Log4),
             exclude(dv_counter_of(G), Tried2, Tried3),
             dv_loop(dv(T, NE, R, Root, Known3, Ws, Q2, Log4, Tried3), Result)
-        ;   Result = planned(P, Sheets, Log2)
+        ;   nb_setval('$dv_final', Root-Known1),
+            Result = planned(P, Sheets, Log2)
         )
-    ;   Result = planned(P, Sheets, Log)
+    ;   S = dv(_, _, _, _, Known0, _, _, _, _),
+        nb_setval('$dv_final', Root-Known0),
+        Result = planned(P, Sheets, Log)
     ).
 
 %% The probe's calls and the model's outcomes of them: those the first

@@ -23,7 +23,7 @@
 :- use_module('coding/ir/program.pl').
 
 main :-
-    forall(member(S, [words, forms, texts, inner, refused]), once(S)),
+    forall(member(S, [words, forms, texts, inner, known, refused]), once(S)),
     checks_done.
 
 %% ---- the words of a name --------------------------------------------------------------
@@ -85,6 +85,17 @@ ti(sig(tribonacci, [n-int], int), [[0]-0, [1]-0, [2]-1, [3]-1, [4]-2, [5]-4, [6]
 ti(sig(fib_product, [n-int], int), [[0]-1, [1]-1, [2]-1, [3]-2, [4]-6, [5]-30, [6]-240, [7]-3120, [10]-122522400],
    [[N], P]>>( findall(F, ( between(1, N, I), ti_fib(I, F) ), Fs), foldl([F, A0, A]>>(A is A0 * F), Fs, 1, P) ), Ins) :-
     findall([N], between(0, 14, N), Ins).
+%% Since 2.15.0 four states (tetranacci, a linear window), and a list or
+%% a text as the state (digits_list, bits_text).
+ti(sig(tetranacci, [n-int], int), [[0]-0, [1]-0, [2]-0, [3]-1, [4]-1, [5]-2, [6]-4, [7]-8, [8]-15, [12]-208],
+   [[N], F]>>ti_tetra(N, F), Ins) :-
+    findall([N], between(0, 40, N), Ins).
+ti(sig(digits_list, [n-int], 'list(int)'), [[123]-[1, 2, 3], [0]-[], [5]-[5], [100]-[1, 0, 0], [907]-[9, 0, 7]],
+   [[N], L]>>( N =:= 0 -> L = [] ; number_codes(N, Cs), maplist([C, D]>>(D is C - 0'0), Cs, L) ), Ins) :-
+    findall([N], between(0, 300, N), Ins).
+ti(sig(bits_text, [n-int], string), [[5]-'101', [0]-'', [1]-'1', [8]-'1000', [6]-'110'],
+   [[N], S]>>( N =:= 0 -> atom_string('', S) ; format(string(S), '~2r', [N]) ), Ins) :-
+    findall([N], between(0, 200, N), Ins).
 ti(sig(gcd, [a-int, b-int], int), [[12, 18]-6, [7, 5]-1, [0, 9]-9, [9, 0]-9, [-12, 18]-6, [100, 75]-25, [-20, 18]-2, [-9, 0]-9],
    [[A, B], G]>>(G is gcd(A, B)), Ins) :-
     findall([A, B], ( between(0, 12, I), between(0, 8, J), A is I * 7 - 20, B is J * 9 ), Ins).
@@ -104,6 +115,10 @@ ti_fib(N, A, B, F) :- M is N - 1, C is A + B, ti_fib(M, B, C, F).
 ti_trib(N, F) :- ti_trib(N, 0, 0, 1, F).
 ti_trib(0, A, _, _, A) :- !.
 ti_trib(N, A, B, C, F) :- M is N - 1, D is A + B + C, ti_trib(M, B, C, D, F).
+
+ti_tetra(N, F) :- ti_tetra(N, 0, 0, 0, 1, F).
+ti_tetra(0, A, _, _, _, A) :- !.
+ti_tetra(N, A, B, C, D, F) :- M is N - 1, E is A + B + C + D, ti_tetra(M, B, C, D, E, F).
 
 ti_lists(Ins) :-
     set_random(seed(31)),
@@ -243,6 +258,17 @@ tx(sig(first_words, [m-'list(list(string))'], 'list(string)'),
     findall([M], ( member(M0, [[], [[a]], [[ab, cd], [ef]], [[x, y], [z], ['', w]]]),
                    maplist([R0, R]>>maplist([A, S]>>atom_string(A, S), R0, R), M0, M) ), Ins).
 
+%% Since 2.15.0 a list of lists of lists, as the result and as a
+%% parameter.
+tx(sig(wrap_rows, [m-'list(list(int))'], 'list(list(list(int)))'),
+   [[[[1, 2], [3]]]-[[[1, 2]], [[3]]], [[]]-[], [[[5]]]-[[[5]]], [[[], [7, 8]]]-[[[]], [[7, 8]]]],
+   [[M], L]>>maplist([R, [R]]>>true, M, L), Ins) :-
+    Ins = [[[]], [[[0]]], [[[2, 7], [1, 8]]], [[[3, 1, 4], [], [2, 6, 5]]]].
+tx(sig(corners, [t-'list(list(list(int)))'], 'list(int)'),
+   [[[[[1, 2], [3]], [[4]]]]-[1, 4], [[]]-[], [[[[5, 6]]]]-[5], [[[[7]], [[8, 9], [0]], [[1]]]]-[7, 8, 1]],
+   [[T], L]>>maplist([[[X|_]|_], X]>>true, T, L), Ins) :-
+    Ins = [[[]], [[[[0]]]], [[[[2, 7], [1]], [[8]]]], [[[[3]], [[1, 4]], [[2, 6], [5]]]]].
+
 texts :-
     section('strings and lists as the result'),
     forall(tx(Sig, Fs0, Ref, Ins), ti_case(Sig, Fs0, Ref, Ins)).
@@ -313,6 +339,32 @@ tn(sig(count_perfects, [n-int], int),
    [[N], C]>>aggregate_all(count, ( between(1, N, V), aggregate_all(sum(D), ( between(1, V, D), V mod D =:= 0 ), S), S =:= 2 * V ), C), Ins) :-
     findall([N], between(0, 120, N), Ins).
 
+%% Since 2.15.0: four folds (odd_divisor_blend: the number of the divisors
+%% times their sum, less the number of the odd ones times the number of
+%% the even ones), and three folds for a bool (odd_sum_over_divisors:
+%% the number of the divisors times their sum under the sum of the odd
+%% numbers up to n).
+tn(sig(odd_divisor_blend, [n-int], int),
+   [[1]-1, [2]-5, [3]-8, [4]-19, [6]-44, [7]-16, [9]-39, [10]-68, [12]-160, [15]-96, [16]-151, [28]-328],
+   [[N], M]>>( findall(D, ( between(1, N, D), N mod D =:= 0 ), Ds), length(Ds, C), sum_list(Ds, S),
+               include([D]>>(D mod 2 =:= 1), Ds, Os), length(Os, O), E is C - O, M is C * S - O * E ), Ins) :-
+    findall([N], between(1, 120, N), Ins).
+tn(sig(odd_sum_over_divisors, [n-int], bool),
+   [[0]-false, [1]-false, [4]-false, [9]-false, [11]-true, [12]-false, [13]-true, [16]-false, [17]-true,
+    [21]-false, [25]-true, [26]-true, [30]-false, [44]-false, [45]-true, [60]-false, [64]-true, [72]-false, [96]-false, [100]-true, [108]-false,
+    [120]-false],
+   [[N], B]>>( findall(D, ( between(1, N, D), N mod D =:= 0 ), Ds), length(Ds, C), sum_list(Ds, S),
+               aggregate_all(sum(V), ( between(1, N, V), V mod 2 =:= 1 ), SO),
+               ( C * S < SO -> B = true ; B = false ) ), Ins) :-
+    findall([N], between(0, 120, N), Ins).
+
+%% Since 2.15.0: a fold of a fold of two parameters (totient: the number
+%% of v whose common divisors with n are one; the helper of n and m).
+tn(sig(totient, [n-int], int),
+   [[1]-1, [2]-1, [3]-2, [4]-2, [5]-4, [6]-2, [7]-6, [8]-4, [9]-6, [10]-4, [12]-4, [30]-8, [36]-12],
+   [[N], C]>>aggregate_all(count, ( between(1, N, V), G is gcd(N, V), G =:= 1 ), C), Ins) :-
+    findall([N], between(0, 120, N), Ins).
+
 inner :-
     section('a fold inside a formula: a helper concept the search defines'),
     forall(tn(Sig, Fs0, Ref, Ins), tn_case(Sig, Fs0, Ref, Ins)).
@@ -349,10 +401,45 @@ tn_program(Sig, Facts, Line, P) :-
     plan_program(t, [Sh|HShs], P, []),
     plan_examples(P, [Sh|HShs], []).
 
-%% A helper of the concept's parameters (a fold inside a formula), or of
-%% one int parameter (since 2.14.0, a fold of a fold: on(P, Lo)).
+%% A helper of the concept's parameters (a fold inside a formula), of
+%% one int parameter (since 2.14.0, a fold of a fold: on(P, Lo)), or of
+%% two (since 2.15.0: on2(P, Q, Lo)).
 tn_helper_sig(helper(HN, HL, HF), Ps, HN, HL, HF, sig(HN, Ps, int)).
 tn_helper_sig(helper(HN, HL, HF, on(P, _)), _, HN, HL, HF, sig(HN, [P-int], int)).
+tn_helper_sig(helper(HN, HL, HF, on2(P, Q, _)), _, HN, HL, HF, sig(HN, [P-int, Q-int], int)).
+
+%% ---- the concepts the search knows (since 2.15.0) ------------------------------------
+%%
+%% concepts(Ks): a known concept is a leaf of the search, its call run by
+%% its closure (in derive.pl the concept's program).
+
+tk(sig(count_primes, [n-int], int), [[0]-0, [1]-0, [2]-1, [3]-2, [10]-4, [20]-8, [30]-10, [100]-25],
+   'count_primes(n) is the number of v from 1 to n such that is_prime(v)').
+tk(sig(next_prime_gap, [n-int], int), [[2]-1, [3]-2, [5]-2, [7]-4, [11]-2, [13]-4, [23]-6],
+   'next_prime_gap(n) is the least v from 1 to n such that is_prime(n + v), or -1 if there is none').
+tk(sig(fib_sum, [n-int], int), [[0]-0, [1]-1, [2]-2, [3]-4, [4]-7, [5]-12, [6]-20, [10]-143],
+   'Start with x = n, s = 0. While x > 0, x becomes x - 1, s becomes s + fib(x). fib_sum(n) is s').
+
+known :-
+    section('the concepts the search knows: a call of each is a leaf'),
+    Ks = [known(is_prime, [int], bool, tk_prime), known(fib, [int], int, tk_fib)],
+    forall(tk(Sig, Fs0, Want),
+           ( Sig = sig(N, _, _),
+             findall(fact(N, As, value(V)), member(As-V, Fs0), Fs),
+             ( infer_definition(Sig, Fs, [deadline(30), concepts(Ks)], Line) -> true ; Line = none ),
+             check(N, Line, Want) )),
+    Sig1 = sig(count_primes, [n-int], int),
+    findall(fact(count_primes, As, value(V)), ( tk(Sig1, Fs1, _), member(As-V, Fs1) ), Fs2),
+    ( infer_definition(Sig1, Fs2, [deadline(3)], L2) -> true ; L2 = none ),
+    yes_no(sub_atom(L2, _, _, _, 'is_prime('), Y2),
+    check('no concept known: no call of one', Y2, no).
+
+tk_prime([N], B) :- ( N > 1, \+ ( between(2, N, D), D * D =< N, N mod D =:= 0 ) -> B = true ; B = false ).
+
+tk_fib([N], F) :- N >= 0, N =< 90, tk_fib(N, 0, 1, F).
+
+tk_fib(0, A, _, A) :- !.
+tk_fib(N, A, B, F) :- N1 is N - 1, C is A + B, tk_fib(N1, B, C, F).
 
 %% ---- what the search refuses ----------------------------------------------------------
 
@@ -360,8 +447,8 @@ refused :-
     section('what the search refuses'),
     yes_no(infer_definition(sig(f, [n-int], int), [fact(f, [1], value(2)), fact(f, [1], value(3))], [deadline(2)], _), Y1),
     check('two outcomes of one input', Y1, no),
-    yes_no(infer_definition(sig(f, [n-int], 'list(list(list(int)))'), [fact(f, [1], value([[[1]]]))], [deadline(2)], _), Y2),
-    check('a list of lists of lists as the result: the model\'s definition is kept', Y2, no),
+    yes_no(infer_definition(sig(f, [n-int], 'list(list(list(list(int))))'), [fact(f, [1], value([[[[1]]]]))], [deadline(2)], _), Y2),
+    check('a list four deep as the result: the model\'s definition is kept', Y2, no),
     yes_no(infer_definition(sig(f, [n-int], int), [fact(f, [1], value(2))], [deadline(2), verify(fail_all)], _), Y3),
     check('no candidate the check holds', Y3, no).
 

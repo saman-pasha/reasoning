@@ -358,10 +358,25 @@ writers write it.
   helper fold of one parameter (`count_primes(n) is the number of v from
   1 to n such that count_for_count_primes(v) == 2`, the helper counting
   the divisors of its parameter); and THREE STATES, a window (tribonacci)
-  or a sum or a product along a window of two. A list of lists of lists,
-  four folds, a fold of a fold of a fold and an iteration of four states
-  are not searched: the model's definition is kept for those
+  or a sum or a product along a window of two. Since 2.15.0 the search
+  CALLS THE CONCEPTS IT KNOWS (option `concepts(Ks)`: a call of one is a
+  leaf, `count_primes(n) is the number of v from 1 to n such that
+  is_prime(v)`; method B gives it every concept it knows, run by its
+  program), and finds a list of lists of lists, FOUR FOLDS, THREE FOLDS
+  FOR A BOOL, A FOLD OF A FOLD OF TWO PARAMETERS (the form `nested2`:
+  `totient(n) is the number of v from 1 to n such that
+  count_for_totient(n, v) < 2`), FOUR STATES (tetranacci) and A TEXT OR
+  A LIST AS A STATE (`s becomes str(x rem 2) + s`). A fold of a fold of
+  a fold is not searched: the model's definition is kept for it
   (`test/infer.pl`).
+- METHOD B THE FOUNDATION (since 2.15.0): `program_derive/3`'s
+  `library(File)` keeps the concepts of each program made in a LIBRARY
+  (concept(Name, Sig, Line, Refuses, Ranges, Facts) terms); a later task
+  starts with them known, and asks nothing of them. `program_compose/4`
+  makes a program from facts and the library with NO MODEL: the search
+  composes a definition over the library's concepts, and the program is
+  built and checked (`count_primes` from eight facts and a library of
+  is_prime and count_divisors, no call of a model).
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a
@@ -373,8 +388,10 @@ writers write it.
 `../tools/plan/code.pl` makes one task from a shell (`--target cocolog |
 python | c | ir`), and `../tools/plan/bench.pl` runs every task and
 counts the cases right by the reference and by the program written in
-each language; each takes `--method plan | derive` (method A, the
-default, or method B). `../test/plan.pl` holds method A with a stub
+each language; each takes `--method derive | plan` (method B, the
+default since 2.15.0, or method A), and code.pl `--library FILE`;
+`../tools/plan/compose.pl` makes a function from its facts and a library
+with no model (`--library L SIGNATURE FACT ...`). `../test/plan.pl` holds method A with a stub
 model and `../test/derive.pl` method B, and `../tutorials/15-plan.pl`
 and `../tutorials/16-derive.pl` are the lessons.
 

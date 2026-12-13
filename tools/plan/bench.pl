@@ -2,11 +2,12 @@
 %% program from the facts a language model gives, and each program held
 %% to the task's own cases, which the model never saw.
 %%
-%%     cocolog -s tools/plan/bench.pl -- [--method plan|derive] [--repairs R] [ID ...]
+%%     cocolog -s tools/plan/bench.pl -- [--method derive|plan] [--repairs R] [ID ...]
 %%
-%% --method derive (since 2.8.0) makes each task by coding/plan/derive.pl's
-%% method B, the reasoning asking about one concept at a time; plan, the
-%% default, by coding/plan/ask.pl's one question for every sheet.
+%% --method derive, the default since 2.15.0, makes each task by
+%% coding/plan/derive.pl's method B, the reasoning asking about one
+%% concept at a time; plan (the default through 2.14.0) by
+%% coding/plan/ask.pl's method A, one question for every sheet.
 %%
 %% A line a task: the rounds it took and the faults of each, then the
 %% task's cases right by the IR's reference and by the program written in
@@ -25,7 +26,7 @@ main :-
     current_prolog_flag(argv, [_|Args0]),
     (   append(B, ['--method', M|A], Args0), memberchk(M, [plan, derive])
     ->  append(B, A, Args)
-    ;   M = plan, Args = Args0
+    ;   M = derive, Args = Args0
     ),
     nb_setval('$pb_method', M),
     (   Args = ['--repairs', R0|Ids0], atom_number(R0, R) -> true ; R = 2, Ids0 = Args ),

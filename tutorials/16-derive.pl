@@ -83,6 +83,20 @@
 %% folds, a list of floats or of lists of strings, and an iteration of
 %% three states (test/infer.pl).
 %%
+%% THE CONCEPTS KNOWN, AND A LIBRARY OF THEM (since 2.15.0). Method B is
+%% the default of the tools now. The search CALLS the concepts it knows:
+%% `count_primes(n) is the number of v from 1 to n such that is_prime(v)'
+%% is a count whose condition is a known concept's call. A LIBRARY keeps
+%% the concepts of each program made (program_derive/3's library(File)):
+%% a later task starts with them known, and its questions name none of
+%% them. And program_compose/4 makes a program from facts and the library
+%% with NO model: the model gave the knowledge once, and the reasoning
+%% discovers, composes, builds and checks a program it never made before.
+%% Section 12 shows it. The search also finds four folds, three folds for
+%% a bool, a fold of a fold of two parameters (`count_for_totient(n, m)'),
+%% an iteration of four states, and a text or a list as a state
+%% (test/infer.pl).
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -103,6 +117,7 @@ main :-
     a_helper,
     two_helpers,
     fold_of_fold,
+    a_library,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -462,6 +477,40 @@ fold_of_fold :-
         must('the inputs from 0 to 100 it gets wrong', Bad, [])
     ;   must('the program is made', Result, planned)
     ).
+
+%% ---- 12. a library of concepts, and a program composed with no model ---------
+
+%% The model defines is_prime and count_divisors once; the library keeps
+%% them. Then count_primes is made from its facts and the library alone:
+%% no question, no call of a model.
+a_library :-
+    lesson_stubs,
+    tmp_file(concepts, LF),
+    plan_task(is_prime, _, Text, _),
+    program_derive(Text, [name(lesson), probes(0), infer(false), library(LF)], R1),
+    ( R1 = planned(_, _, _) -> G1 = planned ; G1 = R1 ),
+    must('is_prime is made', G1, planned),
+    concept_library_read(LF, Lib1),
+    findall(N1, member(concept(N1, _, _, _, _, _), Lib1), Ns1),
+    must('the concepts the library keeps', Ns1, [is_prime, count_divisors]),
+    retractall(reason_live_stub(_, _, _)),
+    reason_live_stats_reset,
+    findall(fact(count_primes, [X], value(M)),
+            ( member(X, [0, 1, 2, 3, 10, 20, 30, 100]), lesson_count_primes(X, M) ), Fs),
+    program_compose(sig(count_primes, [n-int], int), Fs, [library(LF), ranges([range(n, 0, 100)])], R2),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    must('the calls of the model', NC, 0),
+    (   R2 = planned(P, _, Log)
+    ->  must('the rounds', Log, [round(compose(count_primes), []), round(library(is_prime), []), round(library(count_divisors), [])]),
+        concept_library_read(LF, Lib2),
+        memberchk(concept(count_primes, _, Line, _, _, _), Lib2),
+        must('the definition the reasoning composed', Line,
+             'count_primes(n) is the number of v from 1 to n such that is_prime(v)'),
+        findall(X, ( between(0, 100, X), lesson_count_primes(X, M), program_call(P, count_primes, [X], O), O \== value(M) ), Bad),
+        must('the inputs from 0 to 100 it gets wrong', Bad, [])
+    ;   must('the program is composed', R2, planned)
+    ),
+    delete_file(LF).
 
 lesson_count_primes(X, C) :-
     aggregate_all(count, ( between(2, X, V), \+ ( between(2, V, D), D * D =< V, V mod D =:= 0 ) ), C).
