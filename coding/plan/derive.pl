@@ -77,6 +77,16 @@
 %%      the walk reads them, and asks again only of a call they do not
 %%      answer.
 %%
+%% SINCE 2.12.0 A HELPER THE REASONING NAMES. The search of a concept's
+%% definition (infer.pl, helpers(true)) may find a formula over a fold
+%% that no sentence of the language holds whole (`is_perfect(n) is (n >
+%% 0) and (sum_for_is_perfect(n) == (n + n))'): it names the fold a
+%% helper concept and defines it with facts of its own. The helpers are
+%% concepts of Known while the line is checked (dv_helpers_known/4), and
+%% kept when the line is used (round helper(Name), Tried's `'$helpers'');
+%% the model's own helper, which its definition names, is never asked
+%% about.
+%%
 %% The model gives no JSON, no kind's name and no list of functions: it
 %% defines one meaning at a time, and the program's parts are the ones
 %% the reasoning found. Result is the form of program_plan/3's:
@@ -93,7 +103,9 @@
 %% found one and the model's was kept), and round(switch(Concept), [])
 %% where a fault sent the concept back to the model's; since 2.11.0
 %% round(given(Concept), Faults) for a part an earlier answer gave, read
-%% with no question.
+%% with no question; since 2.12.0 round(helper(Name), []) for a helper
+%% concept the reasoning named and defined, after the round infer of the
+%% concept whose definition calls it.
 %% Options:
 %%   name(N)        the program's name (task)
 %%   repairs(R)     questions again about one concept, at most (2)
@@ -303,17 +315,18 @@ dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply
     append(Log, [round(Said, Fs0)], Log0),
     dv_outcomes(Reply, W, Prev, C0, Tried, Tried0),
     dv_reason(C0, Fs0, Known, NE, Tried0, C, Fs, Tried00, Log0, Log1),
-    dv_tried(N, Prev, Tried00, Tried1, K),
+    dv_tried(N, Prev, Tried00, Tried1h, K),
     (   Fs == []
-    ->  dv_keep_taught(Known, C, C1),
+    ->  dv_take_helpers(Tried1h, Known, KnownH, Tried1),
+        dv_keep_taught(KnownH, C, C1),
         C1 = c(CN, _, _, def(_, _, _, _, Calls, _)),
-        dv_replace(Known, C1, Known1),
+        dv_replace(KnownH, C1, Known1),
         ( Root == none -> Root1 = CN ; Root1 = Root ),
         dv_wants(Calls, CN, C1, Known1, Ws, Ws1),
         dv_next(Then, dv(T, NE, R, Root1, Known1, Ws1, Q, Log1, Tried1))
     ;   K >= R
     ->  dv_done(Then, failed(Fs, Log1))
-    ;   dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log1, Tried1), W, prev(Reply, Fs), Then)
+    ;   dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log1, Tried1h), W, prev(Reply, Fs), Then)
     ).
 
 dv_next(cont(Gs, Result), S) :- dv_repairs(Gs, S, Result).
@@ -479,7 +492,9 @@ dv_reason(C0, Fs0, Known, NE, Tried, C, Fs, Tried1, Log0, Log1) :-
         ->  Use = reasoning
         ;   Unknown \== []
         ->  Use = reasoning
-        ;   catch(dv_agree(Ci, C0, Known, Diff), error(_, _), Diff = 'the two definitions could not be run side by side'),
+        ;   Ci = c(_, _, _, def(_, _, _, _, _, CiLine)),
+            dv_helpers_known(C0, CiLine, Known, KnownH),
+            catch(dv_agree(Ci, C0, KnownH, Diff), error(_, _), Diff = 'the two definitions could not be run side by side'),
             (   Diff == none
             ->  Use = reasoning
             ;   dv_concept_faults(C0, Known, NE, Holdout, MFs), MFs \== []
@@ -491,8 +506,12 @@ dv_reason(C0, Fs0, Known, NE, Tried, C, Fs, Tried1, Log0, Log1) :-
         ->  C = Ci, Fs = [],
             exclude(dv_marker_of(N), Tried, Tried0),
             C0 = c(_, _, Ans0, _),
-            (   Fs0 == [] -> Tried1 = ['$model'-N-C0|Tried0] ; Tried1 = ['$unread'-N-prev(Ans0, Fs0)|Tried0] ),
-            append(Log0, [round(infer(N), [])], Log1)
+            (   Fs0 == [] -> Tried01 = ['$model'-N-C0|Tried0] ; Tried01 = ['$unread'-N-prev(Ans0, Fs0)|Tried0] ),
+            Ci = c(_, _, _, def(_, _, _, _, _, ILine)),
+            dv_line_helpers(C0, ILine, Known, Hcs),
+            findall(round(helper(HN), []), member(c(HN, _, _, _), Hcs), HRs),
+            ( Hcs == [] -> Tried1 = Tried01 ; Tried1 = ['$helpers'-Hcs|Tried01] ),
+            append(Log0, [round(infer(N), [])|HRs], Log1)
         ;   Use = model(D),
             C = C0, Fs = Fs0, Tried1 = Tried,
             append(Log0, [round(infer(N), [D])], Log1)
@@ -518,7 +537,7 @@ dv_infer_concept(C0, Known, NE, Holdout, Excl, Ci) :-
     findall(fact(N, As, O), ( member(Fa, Facts), ( Fa = fact(N, As, O) ; Fa = taught(N, As, O) ) ), IFacts),
     IFacts \== [],
     dv_infer_on(DS),
-    catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), prefilter(dv_quick_line(C0, Known, Holdout)),
+    catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), helpers(true), prefilter(dv_quick_line(C0, Known, Holdout)),
                                          verify(dv_try_line(C0, Known, NE, Holdout, Line0))], Line),
           error(_, _), fail),
     dv_line_concept(C0, Line, Ci).
@@ -535,7 +554,8 @@ dv_quick_line(C0, Known, Holdout, Line) :-
 dv_quick_at(_, _, _, [], _) :- !.
 dv_quick_at(C0, At, Known, Facts, Line) :-
     dv_line_concept(C0, Line, Ci),
-    dv_replace(Known, Ci, Known1),
+    dv_helpers_known(C0, Line, Known, Known0),
+    dv_replace(Known0, Ci, Known1),
     memberchk(c(At, AS, AA, AD), Known1),
     dv_program_of(c(At, AS, AA, AD), Known1, P),
     forall(member(fact(F, As, Right), Facts),
@@ -544,7 +564,35 @@ dv_quick_at(C0, At, Known, Facts, Line) :-
 dv_try_line(C0, Known, NE, Holdout, Line0, Line) :-
     Line \== Line0,
     dv_line_concept(C0, Line, Ci),
-    dv_concept_faults(Ci, Known, NE, Holdout, []).
+    dv_helpers_known(C0, Line, Known, Known0),
+    dv_concept_faults(Ci, Known0, NE, Holdout, []).
+
+%% The helper concepts a line of the search names (since 2.12.0: the fold
+%% inside a formula is a helper the search names and defines), made
+%% concepts: the concept's parameters, an int, the concept's ranges, the
+%% fold's values at the facts' inputs its facts. A helper whose name a
+%% concept known has already is left out (the line is then checked with
+%% that concept, and the check refuses it where the two differ).
+dv_line_helpers(C0, Line, Known, Hcs) :-
+    infer_line_helpers(Line, Hs),
+    C0 = c(_, sig(_, Ps, _), _, def(_, _, Rg, _, _, _)),
+    findall(Ch, ( member(helper(HN, HL, HF), Hs),
+                  \+ memberchk(c(HN, _, _, _), Known),
+                  HSig = sig(HN, Ps, int),
+                  dv_sig_text(HSig, HST),
+                  format(atom(Ans), 'SIGNATURE: ~w~nDEFINITION: ~w.', [HST, HL]),
+                  dv_line_concept(c(HN, HSig, Ans, def(_, [], Rg, HF, _, _)), HL, Ch) ), Hcs).
+
+dv_helpers_known(C0, Line, Known, Known1) :-
+    dv_line_helpers(C0, Line, Known, Hcs),
+    foldl([Ch, K0, K1]>>dv_replace(K0, Ch, K1), Hcs, Known, Known1).
+
+%% The helpers the reasoning's definition took, put in Known before it.
+dv_take_helpers(Tried0, Known0, Known, Tried) :-
+    (   selectchk('$helpers'-Hcs, Tried0, Tried)
+    ->  foldl([Ch, K0, K1]>>dv_replace(K0, Ch, K1), Hcs, Known0, Known)
+    ;   Known = Known0, Tried = Tried0
+    ).
 
 %% The concept with another definition line.
 dv_line_concept(c(N, Sig, Ans, def(_, Rq, Rg, Facts, _, _)), Line, c(N, Sig, Ans, def(Comp, Rq, Rg, Facts, Calls, Line))) :-
@@ -681,14 +729,17 @@ dv_mend(N, Others, S0, S) :-
         findall(fact(N, As, O), ( member(Fa, Facts), ( Fa = fact(N, As, O) ; Fa = taught(N, As, O) ) ), IFacts),
         (   memberchk('$answers'-A, Tried), A = [fact(Root, _, _)|_] -> Answers = A ; Answers = [] ),
         ( Answers == [] -> Excl = [cases] ; Excl = [] ),
-        catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), prefilter(dv_quick_at(C0, Root, Known, Answers)),
+        catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), helpers(true), prefilter(dv_quick_at(C0, Root, Known, Answers)),
                                              verify(dv_mend_line(C0, Root, Known, NE, Others, Answers, Line0))], Line),
               error(_, _), fail),
         dv_line_concept(C0, Line, Ci),
-        dv_replace(Known, Ci, Known1),
+        dv_line_helpers(C0, Line, Known, Hcs),
+        foldl([Ch, Ka, Kb]>>dv_replace(Ka, Ch, Kb), Hcs, Known, KnownH),
+        findall(round(helper(HN), []), member(c(HN, _, _, _), Hcs), HRs),
+        dv_replace(KnownH, Ci, Known1),
         K1 is K + 1,
         exclude(==('$mended'-N-K), Tried, Tried0),
-        append(Log, [round(infer(N), [])], Log1),
+        append(Log, [round(infer(N), [])|HRs], Log1),
         S = dv(T, NE, R, Root, Known1, Ws, Q, Log1, ['$mended'-N-K1|Tried0])
     ).
 
@@ -696,7 +747,8 @@ dv_mend_line(C0, Root, Known, Name-E-PN, Others, Answers, Line0, Line) :-
     Line \== Line0,
     dv_line_concept(C0, Line, Ci),
     C0 = c(N, _, _, _),
-    dv_replace(Known, Ci, Known1),
+    dv_helpers_known(C0, Line, Known, KnownH),
+    dv_replace(KnownH, Ci, Known1),
     ( E == false -> E1 = false ; E1 = steps(300000) ),
     dv_check(Root, Known1, Name-E1-PN, Outcome),
     (   Outcome = faults(Fs)

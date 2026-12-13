@@ -60,6 +60,15 @@
 %% probe asks the outcomes of the traced calls in one question. Section 8
 %% shows the first.
 %%
+%% A HELPER THE REASONING NAMES (since 2.12.0). Where no sentence of one
+%% form holds the facts, the search tries a fold INSIDE a formula: it
+%% names the fold a helper concept of its own, `sum_for_NAME' or
+%% `count_for_NAME', with its facts worked out from the fold, and the
+%% concept's sentence calls it. The model's own helper, which its
+%% definition names, is never asked about. Section 9 shows it. The search
+%% also finds a text or a list as a result: `the text of E for v from A
+%% to B', `the list of E for v from A to B' (test/infer.pl).
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -77,6 +86,7 @@ main :-
     the_probe,
     own_definitions,
     one_question,
+    a_helper,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -334,6 +344,44 @@ one_question :-
         must('the cases of the task is_prime it gets wrong', W, [])
     ;   must('the program is made', Result, planned)
     ).
+
+%% ---- 9. a helper the reasoning names -----------------------------------------
+
+%% is_perfect: the model's sentence calls sum_of_proper_divisors, a new
+%% concept, and its facts hold no sentence of one form. The search finds
+%% `(n > 0) and (sum_for_is_perfect(n) == (n + n))' and defines the helper
+%% sum_for_is_perfect as a fold (round helper(sum_for_is_perfect)): one
+%% question, and sum_of_proper_divisors is never asked about.
+a_helper :-
+    retractall(reason_live_stub(_, _, _)),
+    dv_sig_probe_calls(sig(is_perfect, [n-int], bool), Asked),
+    findall(L, ( member(call(_, [X]), Asked), lesson_perfect(X, B),
+                 format(atom(L), 'OUTCOME: is_perfect(~w) is ~w.', [X, B]) ), OLs),
+    append(['DEFINITION: is_perfect(n) is n > 0 and sum_of_proper_divisors(n) == n.',
+            'RANGE: n is from -100 to 10000.',
+            'FACT: is_perfect(6) is true.', 'FACT: is_perfect(28) is true.', 'FACT: is_perfect(496) is true.',
+            'FACT: is_perfect(1) is false.', 'FACT: is_perfect(12) is false.', 'FACT: is_perfect(0) is false.',
+            'FACT: is_perfect(-6) is false.', 'FACT: is_perfect(8) is false.', 'FACT: is_perfect(20) is false.'], OLs, Ls),
+    lesson_stub('THE CONCEPT TO DEFINE:\nis_perfect(n: int)', derive, Ls),
+    plan_task(is_perfect, _, Task, _),
+    reason_live_stats_reset,
+    program_derive(Task, [name(lesson)], Result),
+    reason_live_stats(St), memberchk(calls-N, St),
+    (   Result = planned(P, Sheets, Log)
+    ->  findall(R, member(round(R, _), Log), Rs),
+        must('the rounds', Rs, [derive(is_perfect), infer(is_perfect), helper(sum_for_is_perfect), probe]),
+        must('the questions', N, 1),
+        findall(F, member(sheet(F, _, _, _, _, _, _), Sheets), Fs),
+        must('the functions of the program: no sum_of_proper_divisors', Fs, [is_perfect, sum_for_is_perfect]),
+        memberchk(sheet(sum_for_is_perfect, _, _, _, C, _, _), Sheets),
+        show('the helper\'s computation', C),
+        plan_task_check(P, is_perfect, W),
+        must('the cases of the task is_perfect it gets wrong', W, [])
+    ;   must('the program is made', Result, planned)
+    ).
+
+lesson_perfect(X, B) :-
+    (   X > 0, aggregate_all(sum(D), ( between(1, X, D), D < X, X mod D =:= 0 ), X) -> B = true ; B = false ).
 
 lesson_digit_sum(X, S) :-
     Y is abs(X), number_codes(Y, Cs),

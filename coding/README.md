@@ -320,7 +320,9 @@ writers write it.
   ONE question, a part for each concept; and at a difference of the
   probe the walk asks the outcomes of the traced calls, level by level
   from the task's function (20 at most), in ONE question, and asks again
-  only of a call they do not answer.
+  only of a call they do not answer. Since 2.12.0 a definition the
+  reasoning found may call a HELPER it named and defined (below, round
+  `helper`).
 - `plan/infer.pl` (since 2.10.0, `infer_definition/4`): the reasoning
   finds a definition from facts. Candidates are sentences of the
   definition language, enumerated smallest first in each form (a
@@ -332,9 +334,20 @@ writers write it.
   (`count`, `sum`, `digits`, `bits`, `divisor`), never what fits. A
   candidate that fits every fact by a fast evaluator of the IR's
   arithmetic is held to the caller's check (`prefilter/1`, then
-  `verify/1`); one that names no parameter is never taken. A fold inside
-  a formula, a string or list result, and more than two states are not
-  searched: the model's definition is kept for those (`test/infer.pl`).
+  `verify/1`); one that names no parameter is never taken. Since 2.12.0
+  a string or a list of ints is a result it searches (a formula with
+  `+`, `str`, `char`, `substring`, `[x]`, `append`, `remove`,
+  `sublist`, cases, and the folds `the text of E for v from A to B` and
+  `the list of E for v from A to B`), and A FOLD INSIDE A FORMULA (the
+  form `inner`): where an int or a bool is a formula of a count or a sum
+  over v and of the parameters, the reasoning names the fold a HELPER
+  concept of its own (`sum_for_is_perfect`), defines it with the fold's
+  values as its facts, and the concept's sentence calls it
+  (`is_perfect(n) is (n > 0) and (sum_for_is_perfect(n) == (n + n))`);
+  method B makes the helper a concept (round `helper`), and the model's
+  own helper is never asked about. A list of lists or of strings as the
+  result and more than two states are not searched: the model's
+  definition is kept for those (`test/infer.pl`).
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a

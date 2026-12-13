@@ -16,7 +16,9 @@
 %% model's, the probe's outcomes in the first answer, two helpers in one
 %% question, a located concept mended without a question); one question
 %% a cycle (since 2.11.0: the tree of concepts in one answer, the repairs
-%% of a check in one question, the walk's outcomes in one question); a binary
+%% of a check in one question, the walk's outcomes in one question); a
+%% helper the reasoning names and defines (since 2.12.0: a fold inside a
+%% formula); a binary
 %% search tree of nine concepts, held to a Prolog one on random keys and
 %% written in the three languages; and tools/plan/code.pl --method
 %% derive. The sections before the probe's turn it off (probes(0)), and the
@@ -30,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, tree,
+    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -692,6 +694,45 @@ cycle_walk :-
 td_prefix(Xs, I, V) :- length(Ps, I), append(Ps, [X|_], Xs), sum_list(Ps, S0), V is S0 + X.
 
 td_running_sum(Xs, M) :- length(Xs, N), N1 is N - 1, findall(V, ( between(0, N1, I), td_prefix(Xs, I, V) ), M).
+
+%% ---- a helper the reasoning defines (since 2.12.0) --------------------------------------
+%%
+%% The model's is_perfect names a new concept; the reasoning finds
+%% is_perfect from the facts as a formula over a sum of the divisors, a
+%% helper it names (sum_for_is_perfect) and defines, held to the outcomes
+%% of the first answer: one question, and the model's new concept is never
+%% asked about.
+
+helper :-
+    section('a helper the reasoning names and defines'),
+    retractall(reason_live_stub(_, _, _)),
+    dv_sig_probe_calls(sig(is_perfect, [n-int], bool), Asked),
+    findall(L, ( member(call(_, [X]), Asked), td_perfect(X, B), format(atom(L), 'OUTCOME: is_perfect(~w) is ~w.', [X, B]) ), OLs),
+    append(['DEFINITION: is_perfect(n) is n > 0 and sum_of_proper_divisors(n) == n.', 'RANGE: n is from -100 to 10000.',
+            'FACT: is_perfect(6) is true.', 'FACT: is_perfect(28) is true.', 'FACT: is_perfect(496) is true.',
+            'FACT: is_perfect(1) is false.', 'FACT: is_perfect(12) is false.', 'FACT: is_perfect(0) is false.',
+            'FACT: is_perfect(-6) is false.', 'FACT: is_perfect(8) is false.', 'FACT: is_perfect(20) is false.'], OLs, Lines),
+    td_stub('THE CONCEPT TO DEFINE:\nis_perfect(n: int) -> bool', derive, Lines),
+    reason_live_stats_reset,
+    plan_task(is_perfect, _, Text, _),
+    program_derive(Text, [name(ip)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, Sheets, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('is_perfect: the rounds: the reasoning\'s definition and its helper', Ns,
+              [derive(is_perfect), infer(is_perfect), helper(sum_for_is_perfect), probe]),
+        check('is_perfect: one question', NC, 1),
+        findall(F, member(sheet(F, _, _, _, _, _, _), Sheets), Fs),
+        check('is_perfect: the functions, no sum_of_proper_divisors', Fs, [is_perfect, sum_for_is_perfect]),
+        plan_task_check(P, is_perfect, W),
+        check('is_perfect: the task\'s cases it gets wrong', W, []),
+        findall(X, ( between(-5, 600, X), td_perfect(X, B), program_call(P, is_perfect, [X], O), O \== value(B) ), Bad),
+        check('is_perfect: the program right from -5 to 600', Bad, [])
+    ;   check('is_perfect derived with a helper', R, planned)
+    ).
+
+td_perfect(X, B) :-
+    (   X > 0, aggregate_all(sum(D), ( between(1, X, D), D < X, X mod D =:= 0 ), X) -> B = true ; B = false ).
 
 %% ---- a tree: nine concepts ---------------------------------------------------------
 %%

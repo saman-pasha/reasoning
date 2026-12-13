@@ -463,6 +463,28 @@ session must keep:
     on where they answer every call of its batch.
   - **The prompt changed again** (the CONCEPT line, a concept defined in
     the same answer), so 2.10.0's method-B replies in `cache/` are stale.
+* **reasoning 2.12.0: the search's not-done task** (the owner: "do the not
+  done task"): a fold inside a formula, and a string or a list as the
+  result (`coding/plan/infer.pl`). STATUS.md's 2.12.0 entry has the
+  numbers. What keeps it sound:
+  - **ONE NAMESPACE**: two copies of infer.pl loaded in one process merge
+    their clauses; a copy under test is a copy of the whole repository on
+    `COCOLOG_LIBRARY`, never a second file beside the first.
+  - **A helper is a concept while its line is checked**: the search hands
+    its helpers out by infer_line_helpers/2 (the line under check, or one
+    kept), and derive.pl adds them to Known (`dv_helpers_known/4`) in
+    every place a line is run: `dv_quick_at/5`, `dv_try_line/6`,
+    `dv_agree`, `dv_mend_line`. A line run without its helper raises an
+    unknown call and is never taken.
+  - **The inner form costs**: the pool of formulas of v of size 5 is
+    4.3 s on is_perfect's facts and of size 4 0.3 s; the inner form asks
+    `inf_lctx(G, 4, _)`, and a later form that needs 5 makes it again. The
+    folds are made one at a time, a formula holding a hinted piece first
+    (all at once: 3 s). The pools' time is given back to the form's share
+    of the deadline (`inf_lctx/3`).
+  - **A string is an SWI string in the search, an atom in the facts**
+    (`pls_ex_value(string, V, S)` wants an atom); `""` is codes in
+    cocolog: `atom_string('', S)` is the empty string.
 
 ## The answer loop (the owner, 2026-12-07)
 

@@ -12,6 +12,58 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.12.0: the search, a fold inside a formula and text results
+
+The owner: "do the not done task" (2.11.0's entry: "the next step,
+2.12.0, is the search's"). A MINOR: a new form of the search, new
+result types, a new round (`helper`).
+
+- **A fold inside a formula** (`coding/plan/infer.pl`, the form
+  `inner`, option `helpers(true)`). Where an int or a bool is a formula
+  of a count or a sum over v and of the parameters, the search names the
+  fold a HELPER concept (`sum_for_is_perfect`), works out its facts from
+  the fold's values at the concept's inputs, and the concept's sentence
+  calls it: `is_perfect(n) is (n > 0) and (sum_for_is_perfect(n) == (n +
+  n))`, `abundance(n) is sum_for_abundance(n) - (n + n)`.
+  infer_line_helpers/2 gives a line's helpers.
+- **Method B uses them** (`coding/plan/derive.pl`): the helpers are
+  concepts while a line is checked, run side by side or mended
+  (`dv_helpers_known/4`), and kept when the line is used (round
+  `helper(Name)`). The model's own helper, which its definition names
+  (`sum_of_proper_divisors`), is never asked about: test/derive.pl's
+  section `helper`, lesson 16's section 9, one question.
+- **A string or a list of ints as the result**: a formula (`+`, `str`,
+  `char`, `substring`, `[x]`, `append`, `remove`, `sublist`, `''`,
+  `[]`), cases, `the text of E for v from A to B` and `the list of E
+  for v from A to B`; a string parameter gives its character at v as a
+  leaf, the word `reverse` the character or element at len - v.
+  test/infer.pl's section `texts`: nine tasks (reverse_string, stutter,
+  twice, show, squares_upto, reverse_list, double_all, add_last,
+  tail_of). These calls are grown only where the result is of their
+  type, so a search of an int or a bool is as it was.
+- **The cost**: the pool of formulas of v of size 5 took 4.3 s on
+  is_perfect's facts, size 4 0.3 s. The inner form asks for size 4 (a
+  later form that needs 5 makes it again), makes its folds one at a time
+  as the search asks, a formula that holds a hinted piece first (all at
+  once: 3 s), and the pools' time is given back to the form's share of
+  the deadline. is_perfect is found in 6.6 s of the 10 the search has
+  (the first cut: 10.3 s, found only with a deadline of 30). One big fact no longer makes the cap of v
+  60 (`inf_cap/2`).
+- **The 35 tasks again** (btree_levels aside): the prompt is 2.11.0's,
+  so every question the run asked was in `cache/`; answered from it
+  alone, with no connection: **57 questions where 2.11.0 asked 58**
+  (count_primes: the search mended has_divisor, and the repair of
+  primes_below was not asked); the search's definition took the place
+  of the model's in 8 rounds where 2.11.0's took 5 (reverse_string, a
+  string result, among them); 34 of 35 made, transpose and compound as
+  in 2.11.0. No helper was named there: the model's answers define every
+  concept their definitions call (2.11.0's `CONCEPT:` parts), so the
+  search runs only where an answer does not read or a fault is mended.
+  No new question, no token spent. The lines are in
+  `tools/plan/results.txt`.
+- **Not done**: a list of lists or of strings as the result; a fold of
+  a formula of size 5 inside a formula; a helper of two folds.
+
 ## 2.11.0: method B, one question a cycle
 
 The owner: "Is it possible at each cycle aggregate all question in one
