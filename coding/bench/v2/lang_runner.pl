@@ -4,7 +4,8 @@
 %%
 %%     --tasks A,B     lcs, stable_sort, calculator, mvccs_acid (default
 %%                     the first three)
-%%     --langs A,B     c, python, cocolog, swipl, cocolog_noguide
+%%     --langs A,B     c, python, cocolog, swipl, cocolog_noguide,
+%%                     c_guide, c_noguide, python_guide, python_noguide
 %%                     (default the first four)
 %%     --arms A,B      plain, reasoning, reasoning_ir, ir (default plain)
 %%     --ir-notes DIR  the prep phase's notes, for every arm but plain
@@ -269,7 +270,8 @@ v2_lang_usage :-
     format("  --doctor        print each language's toolchain; no model call~n", []),
     format("  --run           run the comparison~n", []),
     format("  --tasks A,B     lcs, stable_sort, calculator, mvccs_acid~n", []),
-    format("  --langs A,B     c, python, cocolog, swipl, cocolog_noguide~n", []),
+    format("  --langs A,B     c, python, cocolog, swipl, cocolog_noguide,~n", []),
+    format("                  c_guide, c_noguide, python_guide, python_noguide~n", []),
     format("  --arms A,B      plain, reasoning, reasoning_ir, ir, controlled, terms, concepts, outline, alt1, alt2, alt3~n", []),
     format("  --ir-notes DIR  the notes coding/bench/v2/ir_prep.pl wrote~n", []),
     format("  --trials N      trials per task and language~n", []),
@@ -332,8 +334,9 @@ v2_lang_tool_command(swipl, Cmd) :-
     v2_lang_swipl(Swipl),
     codegen_shell_quote(Swipl, QSwipl),
     format(atom(Cmd), '~w --version', [QSwipl]).
-v2_lang_tool_command(cocolog_noguide, Cmd) :-
-    v2_lang_tool_command(cocolog, Cmd).
+v2_lang_tool_command(Lang, Cmd) :-
+    v2_language_lane(Lang, Runtime),
+    v2_lang_tool_command(Runtime, Cmd).
 
 v2_lang_first_line(Text, Line) :-
     split_string(Text, "\n", " \t\r", Lines),

@@ -4428,8 +4428,9 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   79/180) -- for C and Python (`CODING_ENDPOINT_CONTROLLED_LANGS`; guided
   cocolog went 15/20 to 2/20 with it). **That gain was the hand-written
   note's: the note the model writes made Python 7/60 against 18/60**
-  (coding/bench/v2/results/model-controlled-python-20261121.md). The system prompt is the guide
-  alone: the checks, the about note and the IR note are not sent, and
+  (coding/bench/v2/results/model-controlled-python-20261121.md). The system prompt is the client's,
+  and a guide only where its switch is on (since 2.20.0): the checks,
+  the about note and the IR note are not sent, and
   `ir_prep.pl` still writes them for a benchmark arm. A restatement is
   kept as `reason_live_restatement(Task, Sentences)`, the WHOLE first turn
   its key, so it is in the committed store too. Its model is
@@ -4464,8 +4465,11 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   (`ep_auto_languages/2`: file names, language names, C standards,
   tools; `CODING_ENDPOINT_AUTO_DEFAULT`, python, where none), their
   guides (`ep_request_guide/3`) and its own backend model
-  (`CODING_ENDPOINT_AUTO_MODEL`). **Cocolog's guide is not sent**
-  (`CODING_ENDPOINT_COCOLOG_GUIDE=on` sends it) and **the controlled note
+  (`CODING_ENDPOINT_AUTO_MODEL`). **No guide is sent by default** (since
+  2.20.0): Cocolog's since 2.19.0, C's and Python's since a bench of 480
+  cells found no benefit (coding/bench/v2/results/guide-c-python-20261213.md);
+  `CODING_ENDPOINT_C_GUIDE`, `_PYTHON_GUIDE` and `_COCOLOG_GUIDE` `on`
+  send each (`ep_guide_on/1`). **The controlled note
   is every model's fallback**, by the owner's word: the measurement that
   turned it off for cocolog was of cocolog WITH its guide. **Method B
   keeps the IR, a task's, not a language's note**: `ep_derive_fn/6` a

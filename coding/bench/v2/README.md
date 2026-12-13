@@ -342,6 +342,41 @@ effort (`low` for `claude-sonnet-5-5`, whose lowest effort that is):
   all 40 cells by the end, at 338 045 tokens against the guided lane's
   2 264 582 for its 40 (`results/ir-mvccs-clear-20261120.md`).
 
+### The endpoint's guide in C and Python (2.20.0)
+
+Four lanes measure what the coding endpoint's guide for C and Python
+(`coding/endpoint/prompts/c.md`, `python.md`) is worth, as
+`cocolog_noguide` measures cocolog's:
+
+| lane | the system prompt | runtime and verifier |
+|---|---|---|
+| `c_guide` | a short base instruction, a blank line, `prompts/c.md` | `c`'s |
+| `c_noguide` | the base instruction alone | `c`'s |
+| `python_guide` | a short base instruction, a blank line, `prompts/python.md` | `python`'s |
+| `python_noguide` | the base instruction alone | `python`'s |
+
+Each is one direct call (`lang_gen.pl`'s `v2_lang_guided_code/5`), the
+guide after the base as `ep_add_guide/3` puts it after the client's
+system prompt; the requirement, the cases, the held-out split and the
+budget are the `c` or `python` lane's. The guide is written for an agent
+with tools, and one call cannot "compile and run the program before you
+say it is done": the repair loop gives each lane the same report.
+
+The run of 2026-12-13 (`results/guide-c-python-20261213.md`, the test
+written before it; 480 cells, 30 trials of the four tasks) found no
+benefit: the first program right 83/120 with C's guide against 91/120
+without, 86/120 with Python's against 97/120 (CMH one-sided p = 0.009
+for "worse"), the final program 108/120 against 103/120 and 113/120
+against 117/120, and C's guide 21 % more tokens. So since 2.20.0 the
+endpoint sends neither by default.
+
+**The run found a fault of the harness**: 51 of the 480 first programs
+ended with a closing fence and no opening one (the model's thinking
+ended with the opening fence), a syntax error. Since 2.20.0
+`v2_lang_strip_fence/2` takes such a line off; with it taken off, 36 of
+the 51 are right, and the guide is neither better nor worse in either
+language (C 89/120 against 95/120, Python 103/120 against 106/120).
+
 ## Declarative vs imperative (Phase 5)
 
 `form.sh` runs the paired experiment: for each reasoning task, an

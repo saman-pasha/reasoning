@@ -42,7 +42,7 @@ coding/
     httpd.pl          OpenCode's C, cocolog and Python models, in cocolog httpd
     httpd_core.pl     its pages, JSON, backend call and SSE synthesis
     derive_note.pl    method B's programs for the task's functions, the note
-    prompts/python.md Python's guide when the endpoint serves it
+    prompts/python.md Python's guide, sent with CODING_ENDPOINT_PYTHON_GUIDE=on
 ```
 
 A new language is a new directory with a `codegen.pl` module beside this
@@ -789,10 +789,10 @@ Four models are listed since reasoning 2.19.0, one a language and `auto`:
 
 | model | guide | note |
 |---|---|---|
-| `c` | `coding/endpoint/prompts/c.md`, C with clang, C99–C23 | method B's programs in C, else the task in controlled English |
+| `c` | none (`CODING_ENDPOINT_C_GUIDE=on` sends `coding/endpoint/prompts/c.md`, C with clang, C99–C23) | method B's programs in C, else the task in controlled English |
 | `cocolog` | none (`CODING_ENDPOINT_COCOLOG_GUIDE=on` sends cocolog's `SKILL.md` and its addendum) | method B's programs in Cocolog, else the controlled note |
-| `python` | `coding/endpoint/prompts/python.md`, Python 3 | method B's programs in Python, else the controlled note |
-| `auto` | the guides of the languages the task names | method B's programs in each of those languages, else the controlled note |
+| `python` | none (`CODING_ENDPOINT_PYTHON_GUIDE=on` sends `coding/endpoint/prompts/python.md`, Python 3) | method B's programs in Python, else the controlled note |
+| `auto` | the guides of the languages the task names, where their switches are on (none by default) | method B's programs in each of those languages, else the controlled note |
 
 Method B derives a task once, whatever the model: its programs are kept in
 the IR and written in each request's languages. Through 2.18 the endpoint

@@ -90,28 +90,45 @@ ep_read_text(Path, Text) :-
     catch(read_file_to_codes(Path, Codes), _, fail),
     atom_codes(Text, Codes).
 
+%% NO MODEL IS SENT A GUIDE BY DEFAULT (since 2.20.0). Cocolog's guide
+%% (SKILL.md and its addendum, 75 KB) is not sent since 2.19.0 (the owner:
+%% "Don't send guide for cocolog"), and C's and Python's
+%% (prompts/c.md, prompts/python.md) not since 2.20.0: in 480 cells of
+%% the bench (coding/bench/v2/results/guide-c-python-20261213.md) neither
+%% made the first or the final program right more often, Python's made
+%% the first one right less often (86/120 against 97/120, CMH p = 0.009),
+%% and C's cost 21 % more tokens. CODING_ENDPOINT_C_GUIDE,
+%% CODING_ENDPOINT_PYTHON_GUIDE and CODING_ENDPOINT_COCOLOG_GUIDE `on'
+%% send each as before.
 ep_guide(c, Guide) :-
-    ep_read_text('coding/endpoint/prompts/c.md', Guide).
-
-%% Cocolog's guide (SKILL.md and its addendum, 75 KB) is not sent since
-%% 2.19.0 (the owner: "Don't send guide for cocolog"):
-%% CODING_ENDPOINT_COCOLOG_GUIDE=on sends it as before.
+    (   ep_guide_on('CODING_ENDPOINT_C_GUIDE')
+    ->  ep_read_text('coding/endpoint/prompts/c.md', Guide)
+    ;   Guide = ''
+    ).
 ep_guide(cocolog, Guide) :-
-    (   ep_env('CODING_ENDPOINT_COCOLOG_GUIDE', off, Switch),
-        memberchk(Switch, [on, '1', yes, true])
+    (   ep_guide_on('CODING_ENDPOINT_COCOLOG_GUIDE')
     ->  ep_env('COCOLOG_SKILL', 'coding/cocolog/SKILL.md', SkillPath),
         ep_read_text(SkillPath, Skill),
         ep_read_text('coding/endpoint/prompts/cocolog.md', Add),
         atomic_list_concat([Skill, '\n\n', Add], Guide)
     ;   Guide = ''
     ).
-
 ep_guide(python, Guide) :-
-    ep_read_text('coding/endpoint/prompts/python.md', Guide).
+    (   ep_guide_on('CODING_ENDPOINT_PYTHON_GUIDE')
+    ->  ep_read_text('coding/endpoint/prompts/python.md', Guide)
+    ;   Guide = ''
+    ).
 
 %% auto (since 2.19.0) has no guide of its own: a request's guide is the
-%% guides of the languages its task names (ep_request_guide/3).
+%% guides of the languages its task names (ep_request_guide/3), each sent
+%% only where its switch is on.
 ep_guide(auto, '').
+
+%% A guide's switch: `on', `1', `yes' or `true' sends it; `off' is the
+%% default.
+ep_guide_on(Var) :-
+    ep_env(Var, off, Switch),
+    memberchk(Switch, [on, '1', yes, true]).
 
 %% The guide a request is sent with: its model's, and auto's the guides of
 %% the languages the task names (ep_auto_languages/2), joined.

@@ -2,22 +2,21 @@
 
 An OpenAI-compatible endpoint for [OpenCode](https://opencode.ai), written
 in cocolog with `library(httpd)`. OpenCode sends its normal agent
-conversation, tools and stream; the endpoint appends the language guide to
-the system prompt, puts after the task the programs this repository's
-reasoning derived for the functions the task names (method B, since
-reasoning 2.18.0), or, where it names none, the task said again in
-controlled English, and forwards the request to an OpenAI-compatible
-model.
+conversation, tools and stream; the endpoint puts after the task the
+programs this repository's reasoning derived for the functions the task
+names (method B, since reasoning 2.18.0), or, where it names none, the
+task said again in controlled English, and forwards the request to an
+OpenAI-compatible model.
 
 Four models are listed, one a language and `auto` (since reasoning
 2.19.0):
 
 | model | guide | note |
 |---|---|---|
-| `c` | `prompts/c.md`, C with clang and the sanitizers, C99 through C23 | method B's programs in C, else the controlled English note |
+| `c` | none (`CODING_ENDPOINT_C_GUIDE=on` sends `prompts/c.md`, C with clang and the sanitizers, C99 through C23, as through 2.19) | method B's programs in C, else the controlled English note |
 | `cocolog` | none (`CODING_ENDPOINT_COCOLOG_GUIDE=on` sends `coding/cocolog/SKILL.md` and `prompts/cocolog.md`, as through 2.18) | method B's programs in Cocolog, else the controlled English note |
-| `python` | `prompts/python.md`, Python 3 with `py_compile`, pytest or unittest | method B's programs in Python, else the controlled English note |
-| `auto` | the guides of the languages the task names | method B's programs in each language the task names, else the controlled English note |
+| `python` | none (`CODING_ENDPOINT_PYTHON_GUIDE=on` sends `prompts/python.md`, Python 3 with `py_compile`, pytest or unittest, as through 2.19) | method B's programs in Python, else the controlled English note |
+| `auto` | the guides of the languages the task names, where their switches are on (none by default) | method B's programs in each language the task names, else the controlled English note |
 
 **auto** reads the languages from the task, the session's first user
 turn (`ep_auto_languages/2`), in the order it first names them: a file
@@ -26,8 +25,16 @@ name of the language (`primes.py`, `lib.c`, `lib.h`, `main.pl`), its name
 tool (`pytest`, `unittest`, `pip`, `clang`, `gcc`, `Makefile`). A task
 that names none is `CODING_ENDPOINT_AUTO_DEFAULT`'s (`python`). Its
 backend model is `CODING_ENDPOINT_AUTO_MODEL`, else
-`CODING_ENDPOINT_MODEL`. A task for C and Python gets the C and Python
-guides and both programs; `C++` is no C.
+`CODING_ENDPOINT_MODEL`. A task for C and Python gets both programs (and
+the C and Python guides, where their switches are on); `C++` is no C.
+
+**No model is sent a guide by default** (since reasoning 2.20.0). In 480
+cells of the language bench (`coding/bench/v2/results/guide-c-python-20261213.md`)
+C's guide and Python's made neither the first nor the final program right
+more often, and C's cost 21 % more tokens; Cocolog's is not sent since
+2.19.0. `CODING_ENDPOINT_C_GUIDE`, `CODING_ENDPOINT_PYTHON_GUIDE` and
+`CODING_ENDPOINT_COCOLOG_GUIDE` set to `on` send each, after the client's
+system prompt, as through 2.19.
 
 **Method B derives a task once, whatever the model**: the programs are
 kept in the IR, a task's (the next section), and each request's note is
@@ -400,7 +407,8 @@ no key, or `CODING_ENDPOINT_RESTATE=off`, no model is asked: a task that
 is neither controlled English nor restated before gets no note.
 `REASON_LIVE_LOG=FILE` appends each round's prompt and reply to a file.
 
-The system prompt is the language guide alone. Through reasoning 1.17 the
+The system prompt is the client's, and the language guide after it where
+its switch is on. Through reasoning 1.17 the
 endpoint also sent, in the system prompt, the checks of a "Reasoning
 pre-pass" (two by default), "What the request is about" and "The request in
 the translator's IR", whose readings the model checked first
@@ -531,6 +539,8 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_DERIVE_MAX` | `12000`; a longer task gets no derived functions |
 | `CODING_ENDPOINT_PAGE_LIMIT` | `10000000000`; a page's inferences |
 | `CODING_ENDPOINT_CONTROLLED_LANGS` | `auto,c,cocolog,python`; the models the controlled note is sent for, `none` for none |
+| `CODING_ENDPOINT_C_GUIDE` | `off`; `on` sends C's guide (`prompts/c.md`; sent by default through 2.19.0) |
+| `CODING_ENDPOINT_PYTHON_GUIDE` | `off`; `on` sends Python's guide (`prompts/python.md`; sent by default through 2.19.0) |
 | `CODING_ENDPOINT_COCOLOG_GUIDE` | `off`; `on` sends Cocolog's guide (`SKILL.md` and `prompts/cocolog.md`) |
 | `CODING_ENDPOINT_AUTO_MODEL` | the backend model of `auto` |
 | `CODING_ENDPOINT_AUTO_DEFAULT` | `python`; auto's language where the task names none |
@@ -667,7 +677,8 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `config/codex.toml` | Codex's top-level defaults and provider block, with a placeholder token |
 | `config/codex-reasoning.config.toml` | Codex's `-p reasoning` profile |
 | `config/codex-model-catalog.json` | the four models for Codex's `/model` picker |
-| `prompts/c.md` | the C guide, every edition from C99 to C23 |
+| `prompts/c.md` | the C guide, every edition from C99 to C23 (sent with `CODING_ENDPOINT_C_GUIDE=on`) |
+| `prompts/python.md` | the Python guide (sent with `CODING_ENDPOINT_PYTHON_GUIDE=on`) |
 | `prompts/cocolog.md` | the cocolog addendum to `SKILL.md` |
 | `test.pl` | the local checks, no model and no socket |
 

@@ -4,8 +4,9 @@
 %%         --lang LANG --spec SPEC_FILE --out OUT_FILE --effort none|high \
 %%         --prev PREV_FILE|- --diag DIAG_FILE|-
 %%
-%% The parent runs this as a child. LANG is c, python, cocolog, swipl or
-%% cocolog_noguide. It writes the source to OUT_FILE and prints:
+%% The parent runs this as a child. LANG is c, python, cocolog, swipl,
+%% cocolog_noguide, c_guide, c_noguide, python_guide or python_noguide.
+%% It writes the source to OUT_FILE and prints:
 %%
 %%     USAGE Prompt Completion Total Reasoning CacheHit
 %%
@@ -13,7 +14,10 @@
 %% so its normal guide and obligations are part of the experiment. SWI has
 %% no generator in this tree; its path is a direct model call with a short
 %% SWI-Prolog system prompt. cocolog_noguide is the cocolog generator with
-%% its short --no-skill system prompt in place of the guide.
+%% its short --no-skill system prompt in place of the guide. c_guide and
+%% python_guide (since reasoning 2.20.0) are a direct call with a short
+%% base instruction and the coding endpoint's guide for the language;
+%% c_noguide and python_noguide the base instruction alone.
 
 :- use_module(library(llm)).
 :- use_module('coding/bench/v2/config.pl').
@@ -178,27 +182,75 @@ v2_lang_code(swipl, Spec, Options, Code) :-
 v2_lang_code(cocolog_noguide, Spec, Options, Code) :-
     use_module('coding/cocolog/codegen.pl'),
     codegen_cocolog_bare(Spec, main, Options, Code).
+v2_lang_code(c_guide, Spec, Options, Code) :-
+    v2_lang_guided_code(c, guide, Spec, Options, Code).
+v2_lang_code(c_noguide, Spec, Options, Code) :-
+    v2_lang_guided_code(c, noguide, Spec, Options, Code).
+v2_lang_code(python_guide, Spec, Options, Code) :-
+    v2_lang_guided_code(python, guide, Spec, Options, Code).
+v2_lang_code(python_noguide, Spec, Options, Code) :-
+    v2_lang_guided_code(python, noguide, Spec, Options, Code).
 
 v2_lang_swipl_code(Spec, Options, Code) :-
+    System = 'You are a SWI-Prolog programmer. Write a complete SWI-Prolog program with main/0 that reads standard input and writes standard output. Output only the source, with no Markdown fences and no explanation.',
+    v2_lang_direct_code(System, Spec, Options, Code).
+
+%% One direct call: the system prompt, the requirement, the reply with its
+%% fence taken off.
+v2_lang_direct_code(System, Spec, Options, Code) :-
     memberchk(provider(Provider), Options),
     memberchk(base_url(BaseUrl), Options),
     retractall(llm_provider(Provider, _, _)),
     assertz(llm_provider(Provider, BaseUrl, 'CODING_ENDPOINT_KEY_ENV')),
-    System = 'You are a SWI-Prolog programmer. Write a complete SWI-Prolog program with main/0 that reads standard input and writes standard output. Output only the source, with no Markdown fences and no explanation.',
     llm_chat([msg(system, System), msg(user, Spec)], Options, Reply),
     v2_lang_strip_fence(Reply, Code).
+
+%% THE ENDPOINT'S GUIDE (since reasoning 2.20.0): the base instruction,
+%% and in the `guide' lanes the endpoint's guide after a blank line, as
+%% ep_add_guide/3 puts it after the client's system prompt.
+v2_lang_guided_code(Lang, With, Spec, Options, Code) :-
+    v2_lang_guide_system(Lang, With, System),
+    v2_lang_direct_code(System, Spec, Options, Code).
+
+v2_lang_guide_system(Lang, noguide, System) :-
+    v2_lang_guide_base(Lang, System).
+v2_lang_guide_system(Lang, guide, System) :-
+    v2_lang_guide_base(Lang, Base),
+    format(atom(Path), 'coding/endpoint/prompts/~w.md', [Lang]),
+    read_file_to_codes(Path, Codes),
+    atom_codes(Guide, Codes),
+    atomic_list_concat([Base, '\n\n', Guide], System).
+
+v2_lang_guide_base(c, 'You are a C programmer. Write a complete C program that reads standard input and writes standard output. Output only the source, with no Markdown fences and no explanation.').
+v2_lang_guide_base(python, 'You are a Python programmer. Write a complete Python 3 program that reads standard input and writes standard output. Output only the source, with no Markdown fences and no explanation.').
 
 %% A reply is the code, with any Markdown fence taken off: leading and
 %% trailing blank space goes, an opening line that begins with ``` and
 %% the closing line that is ``` alone go. A closing fence that ends
 %% anything but a line of its own is left alone, since it may be the last
 %% three characters of a quoted string.
+%%
+%% A CLOSING FENCE WITH NO OPENING ONE GOES TOO (since reasoning 2.20.0):
+%% a thinking model can end its thinking with the opening fence and begin
+%% its text with the code, so the text ends with a line that is ``` alone
+%% and no line opens it. Through 2.19.0 that line stayed in the program, a
+%% syntax error in C and in Python: 51 of the 480 first programs of the
+%% guide run (results/guide-c-python-20261213.md) failed so, 36 of them
+%% right once the line was taken out.
 v2_lang_strip_fence(Reply, Code) :-
     v2_lang_trim_atom(Reply, Trimmed),
     (   sub_atom(Trimmed, 0, 3, _, '```')
     ->  v2_lang_drop_fence_line(Trimmed, Body0),
         v2_lang_trim_atom(Body0, Body),
         v2_lang_drop_closing_fence(Body, Inner),
+        v2_lang_trim_atom(Inner, Code)
+    ;   atom_length(Trimmed, Len),
+        Len > 3,
+        Start is Len - 3,
+        sub_atom(Trimmed, Start, 3, 0, '```'),
+        Prev is Start - 1,
+        sub_atom(Trimmed, Prev, 1, _, '\n')
+    ->  sub_atom(Trimmed, 0, Prev, _, Inner),
         v2_lang_trim_atom(Inner, Code)
     ;   Code = Trimmed
     ).

@@ -12,6 +12,38 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.20.0: no guide for C or Python, measured
+
+The owner: "Benchmark if guide hasn't got any meaningful effect remove
+from c and python too". A MINOR: the endpoint's default request changes,
+and the bench has four new lanes.
+
+- **The measurement** (`coding/bench/v2/results/guide-c-python-20261213.md`,
+  the test written before the run): lanes `c_guide`, `c_noguide`,
+  `python_guide`, `python_noguide` (one direct call, a short base
+  instruction with or without the endpoint's guide after it), the four
+  language tasks, 30 trials, 480 cells, about 820 calls and 8.8 million
+  tokens. The first program right: C 83/120 with the guide against
+  91/120 without (CMH: better p = 0.95), Python 86/120 against 97/120
+  (better p = 0.99; worse p = 0.009). The final program right: C 108/120
+  against 103/120 (better p = 0.16), Python 113/120 against 117/120. C's
+  guide cost 21 % more tokens. No benefit, so no guide.
+- **The endpoint sends no guide to any model by default**:
+  `CODING_ENDPOINT_C_GUIDE=on` and `CODING_ENDPOINT_PYTHON_GUIDE=on` send
+  `prompts/c.md` and `prompts/python.md` as through 2.19.0, beside
+  `CODING_ENDPOINT_COCOLOG_GUIDE` (`ep_guide_on/1`). auto joins the
+  guides whose switches are on.
+- **The bench's fence fault**: a reply that ended with a closing fence
+  and no opening one kept the fence line, a syntax error; 51 of the 480
+  first programs failed so, in every lane, 36 of them right with the line
+  taken out. `v2_lang_strip_fence/2` takes it off now. With it taken off
+  the guide is neither better nor worse in either language (C 89/120
+  against 95/120, Python 103/120 against 106/120): Python's harm was the
+  fence's.
+- **The auto model's live run** (the commit before, reasoning stays
+  2.19.0) is in coding/endpoint/README.md; NOTDONE.md has its finding,
+  a second try with the same token limit.
+
 ## 2.19.0: four models, auto, and the IR kept per task
 
 The owner: "add the auto model and keep the IR per task, and correct the

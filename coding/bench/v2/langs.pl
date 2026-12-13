@@ -18,6 +18,15 @@
 %% user prompt, the verifier, the runtime. The difference between the two
 %% lanes is what the guide is worth; the difference between it and `swipl'
 %% is what the runtime and the language's name are.
+%%
+%% THE ENDPOINT'S GUIDE IN C AND PYTHON (since reasoning 2.20.0): the lanes
+%% `c_guide' and `python_guide' are a direct call whose system prompt is a
+%% short base instruction and, after a blank line, the endpoint's guide for
+%% the language (coding/endpoint/prompts/c.md, python.md), as the endpoint
+%% puts it after the client's system prompt; `c_noguide' and
+%% `python_noguide' send the base instruction alone. Everything else is the
+%% `c' or `python' lane's: the requirement, the verifier, the runtime. The
+%% difference between the two is what the endpoint's guide is worth.
 
 :- use_module(library(process)).
 :- use_module(library(os)).
@@ -37,11 +46,24 @@ v2_language_supported(python).
 v2_language_supported(cocolog).
 v2_language_supported(swipl).
 v2_language_supported(cocolog_noguide).
+v2_language_supported(c_guide).
+v2_language_supported(c_noguide).
+v2_language_supported(python_guide).
+v2_language_supported(python_noguide).
 
 %% The runtime a lane's program runs on, which is the lane itself but for
-%% `cocolog_noguide', whose program is a cocolog program.
-v2_language_runtime(cocolog_noguide, cocolog) :- !.
-v2_language_runtime(Lang, Lang).
+%% a lane of another generator, whose program is its runtime's.
+v2_language_runtime(Lang, Runtime) :-
+    (   v2_language_lane(Lang, Runtime0)
+    ->  Runtime = Runtime0
+    ;   Runtime = Lang
+    ).
+
+v2_language_lane(cocolog_noguide, cocolog).
+v2_language_lane(c_guide, c).
+v2_language_lane(c_noguide, c).
+v2_language_lane(python_guide, python).
+v2_language_lane(python_noguide, python).
 
 v2_language_task(lcs).
 v2_language_task(stable_sort).
@@ -53,12 +75,19 @@ v2_language_extension(python, py).
 v2_language_extension(cocolog, pl).
 v2_language_extension(swipl, pl).
 v2_language_extension(cocolog_noguide, pl).
+v2_language_extension(c_guide, c).
+v2_language_extension(c_noguide, c).
+v2_language_extension(python_guide, py).
+v2_language_extension(python_noguide, py).
 
-v2_language_spec(c, Task, Spec) :-
+v2_language_spec(Lang, Task, Spec) :-
+    v2_language_supported(Lang),
+    v2_language_runtime(Lang, c),
     v2_task(Task, c, Spec, _, _, _, _).
 v2_language_spec(Lang, Task, Spec) :-
     v2_language_supported(Lang),
-    Lang \== c,
+    v2_language_runtime(Lang, Runtime),
+    Runtime \== c,
     v2_task(Task, c, SpecC, _, _, _, _),
     v2_language_c_head(Task, CHead),
     atom_concat(CHead, Rest, SpecC),
@@ -80,6 +109,10 @@ v2_language_head(swipl,
                  'Write a complete SWI-Prolog program whose main/0 reads standard input and writes standard output.').
 v2_language_head(cocolog_noguide, Head) :-
     v2_language_head(cocolog, Head).
+v2_language_head(python_guide, Head) :-
+    v2_language_head(python, Head).
+v2_language_head(python_noguide, Head) :-
+    v2_language_head(python, Head).
 
 %% ---- generation --------------------------------------------------------
 
@@ -203,7 +236,8 @@ v2_lang_number(String, N) :-
 
 %% ---- verification ------------------------------------------------------
 
-v2_language_verify(c, Task, Code, Verdict) :-
+v2_language_verify(Lang, Task, Code, Verdict) :-
+    v2_language_runtime(Lang, c),
     !,
     v2_verify(Task, Code, Verdict).
 v2_language_verify(Lang, Task, Code, Verdict) :-

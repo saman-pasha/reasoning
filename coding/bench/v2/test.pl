@@ -18,6 +18,7 @@
                 v2_language_spec/3,
                 v2_language_verify/4,
                 v2_language_runtime/2,
+                v2_language_extension/2,
                 v2_lang_empty_begin/0,
                 v2_lang_note_empty/1,
                 v2_lang_empty_list/1,
@@ -34,7 +35,8 @@
                 v2_lang_gen_args/7,
                 v2_lang_empty_reason/2,
                 v2_lang_retry_options/3,
-                v2_lang_usage_parts/6
+                v2_lang_usage_parts/6,
+                v2_lang_guide_system/3
               ]).
 :- use_module('coding/cocolog/codegen.pl',
               [ cocolog_skill_text/1 ]).
@@ -99,6 +101,7 @@ main :-
     test_lang_run,
     test_lang_ir,
     test_lang_reasoning,
+    test_lang_guide_lanes,
     test_reasoning,
     test_form_run,
     test_keep,
@@ -811,12 +814,19 @@ test_lang_fences :-
     QuotedFence = 'main :- writeln("```").',
     atomic_list_concat(['main :- writeln(hello).', '', ''], '\n',
                        TrailingLines),
+    atomic_list_concat(['main :- writeln(hello).', '```'], '\n',
+                       ClosingOnly),
+    atomic_list_concat(['main :- writeln(hello).', '```', ''], '\n',
+                       ClosingOnlyBlank),
     fence('main :- writeln(hello).', 'main :- writeln(hello).'),
     fence(FencedProlog, 'main :- writeln(hello).'),
     fence(FencedBare, 'main :- writeln(hello).'),
     fence(FencedLeading, 'main :- writeln(hello).'),
     fence(QuotedFence, 'main :- writeln("```").'),
     fence(TrailingLines, 'main :- writeln(hello).'),
+    fence(ClosingOnly, 'main :- writeln(hello).'),
+    fence(ClosingOnlyBlank, 'main :- writeln(hello).'),
+    fence('```', ''),
     fence('', '').
 
 fence(Reply, Expected) :-
@@ -1169,6 +1179,71 @@ test_lang_reasoning :-
           NPass, 3),
     retractall(v2test_seen_spec(_)),
     catch(c_clean_dir(NotesDir), _, true).
+
+%% THE GUIDE LANES (since reasoning 2.20.0): c_guide and python_guide send
+%% the base instruction and, after a blank line, the endpoint's guide for
+%% the language; c_noguide and python_noguide the base alone. Each lane is
+%% its runtime's requirement and verifier. No model is called.
+test_lang_guide_lanes :-
+    section('language guide lanes'),
+    findall(L-R, ( member(L, [c_guide, c_noguide, python_guide,
+                              python_noguide]),
+                   v2_language_supported(L),
+                   v2_language_runtime(L, R) ),
+            Runtimes),
+    check('the four guide lanes and their runtimes', Runtimes,
+          [c_guide-c, c_noguide-c, python_guide-python,
+           python_noguide-python]),
+    once(v2_language_runtime(c, RC)),
+    check('c is its own runtime', RC, c),
+    once(v2_language_spec(c, mvccs_acid, SpecC)),
+    once(v2_language_spec(c_guide, mvccs_acid, SpecCG)),
+    once(v2_language_spec(c_noguide, mvccs_acid, SpecCN)),
+    check('c_guide gets the C requirement', SpecCG, SpecC),
+    check('c_noguide gets the C requirement', SpecCN, SpecC),
+    once(v2_language_spec(python, lcs, SpecP)),
+    once(v2_language_spec(python_guide, lcs, SpecPG)),
+    once(v2_language_spec(python_noguide, lcs, SpecPN)),
+    check('python_guide gets the Python requirement', SpecPG, SpecP),
+    check('python_noguide gets the Python requirement', SpecPN, SpecP),
+    findall(L-E, ( member(L, [c_guide, c_noguide, python_guide,
+                              python_noguide]),
+                   v2_language_extension(L, E) ),
+            Exts),
+    check('the guide lanes keep their runtime\'s extension', Exts,
+          [c_guide-c, c_noguide-c, python_guide-py, python_noguide-py]),
+    forall(member(Lang, [c, python]), test_lang_guide_system(Lang)),
+    lcs_correct(CCode),
+    catch(once(v2_language_verify(c_noguide, lcs, CCode, CV)),
+          BallC,
+          ( format("c_noguide verify error: ~w~n", [BallC]), CV = error )),
+    check('a correct C LCS passes in c_noguide', CV, verdict(ok, ok)),
+    language_lcs_programs(PyCode, _, _),
+    (   v2_test_tool(python3)
+    ->  catch(once(v2_language_verify(python_guide, lcs, PyCode, PyV)),
+              BallP,
+              ( format("python_guide verify error: ~w~n", [BallP]),
+                PyV = error )),
+        check('a correct Python LCS passes in python_guide', PyV,
+              verdict(ok, ok))
+    ;   true
+    ).
+
+test_lang_guide_system(Lang) :-
+    once(v2_lang_guide_system(Lang, noguide, Base)),
+    once(v2_lang_guide_system(Lang, guide, System)),
+    format(atom(Path), 'coding/endpoint/prompts/~w.md', [Lang]),
+    read_file_to_codes(Path, Codes),
+    atom_codes(Guide, Codes),
+    atomic_list_concat([Base, '\n\n', Guide], Want),
+    format(atom(Name1), '~w: the guide lane is the base, a blank line and the endpoint\'s guide', [Lang]),
+    check(Name1, System, Want),
+    yes_no(sub_atom(Base, _, _, _, 'endpoint'), InBase),
+    format(atom(Name2), '~w: the base instruction holds none of the guide', [Lang]),
+    check(Name2, InBase, no),
+    yes_no(sub_atom(Base, _, _, _, 'Output only the source'), Only),
+    format(atom(Name3), '~w: the base asks for the source alone', [Lang]),
+    check(Name3, Only, yes).
 
 language_lcs_programs(Python, Cocolog, Swipl) :-
     atomic_list_concat([
