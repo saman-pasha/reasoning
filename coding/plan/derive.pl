@@ -60,6 +60,23 @@
 %%      to the whole program and to the task's outcomes; a repair is asked
 %%      only where neither holds.
 %%
+%% SINCE 2.11.0 ONE QUESTION A CYCLE. The owner: "Is it possible at each
+%% cycle aggregate all question in one call to model?":
+%%
+%%   e. THE TREE IN ONE ANSWER: every question asks the model to define,
+%%      after a line CONCEPT: name, the new concepts its definitions name,
+%%      and theirs, in the same answer. The parts are kept in Tried as
+%%      '$given'; a concept the agenda reaches with a part given is read
+%%      from it (round given(Concept)) and asked nothing;
+%%   f. ALL REPAIRS IN ONE QUESTION: after a check, the concepts whose
+%%      faults the reasoning cannot mend are asked again in one question
+%%      (`THERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN'), each part after a
+%%      line CONCEPT: name;
+%%   g. THE WALK ASKS ONCE: at a difference of the probe, one question
+%%      asks the outcomes of the traced calls level by level (20 at most);
+%%      the walk reads them, and asks again only of a call they do not
+%%      answer.
+%%
 %% The model gives no JSON, no kind's name and no list of functions: it
 %% defines one meaning at a time, and the program's parts are the ones
 %% the reasoning found. Result is the form of program_plan/3's:
@@ -74,7 +91,9 @@
 %% round(infer(Concept), []) where the reasoning's definition took the
 %% place of the model's (round(infer(Concept), [Difference]) where it
 %% found one and the model's was kept), and round(switch(Concept), [])
-%% where a fault sent the concept back to the model's.
+%% where a fault sent the concept back to the model's; since 2.11.0
+%% round(given(Concept), Faults) for a part an earlier answer gave, read
+%% with no question.
 %% Options:
 %%   name(N)        the program's name (task)
 %%   repairs(R)     questions again about one concept, at most (2)
@@ -88,7 +107,8 @@
 %% A stub for a test is reason_live_stub(Key, derive, Reply) (or
 %% derive_repair, derive_probe, derive_fact), Key a part of the question
 %% (`ALSO give the OUTCOME' the first question that asks outcomes, `THERE
-%% ARE SEVERAL CONCEPTS TO DEFINE' a question about several):
+%% ARE SEVERAL CONCEPTS TO DEFINE' a question about several, `THERE ARE
+%% SEVERAL CONCEPTS TO DEFINE AGAIN' a repair of several):
 %% `THE CONCEPT TO DEFINE:\nname' names the concept the question is
 %% about, and a call a probe's question asks about is written as it is
 %% (`  name(1, [2, 3])').
@@ -139,6 +159,8 @@ dv_loop(dv(T, NE, R, Root, Known, [W|Ws], Q, Log, Tried), Result) :- !,
     W = w(N, _, _),
     (   N \== '$root', memberchk(c(N, _, _, _), Known)
     ->  dv_loop(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Result)
+    ;   dv_given_want([W|Ws], Tried, GW, Part, Ws1, Tried1)
+    ->  dv_answer(dv(T, NE, R, Root, Known, Ws1, Q, Log, Tried1), GW, none, derive(given), Part, top(Result))
     ;   W = w(_, _, used(_, _)),
         dv_batch(Ws, Known, More, Ws1),
         More \== []
@@ -155,32 +177,96 @@ dv_loop(dv(T, NE, R, Root, Known, [], Q, Log, Tried), Result) :-
         dv_repairs(Groups, dv(T, NE, R, Root, Known, [], Q, Log1, Tried), Result)
     ).
 
-%% Each concept with faults asked again, in the order the concepts were
-%% defined; then the loop goes on (a new concept a repair names is on the
-%% agenda).
-dv_repairs([], S, Result) :-
-    dv_loop(S, Result).
-dv_repairs([N-Fs|Gs], S0, Result) :-
+%% Each concept with faults, in the order the concepts were defined: mended
+%% with no question where it can be (dv_suspect/3, dv_mend/4), else put
+%% on the list of the cycle's repairs; since 2.11.0 the repairs of one
+%% check are asked in ONE question (dv_ask_repairs/3), each concept's last
+%% answer and faults in a part of it; then the loop goes on (a new concept
+%% a repair names is on the agenda).
+dv_repairs(Gs, S, Result) :-
+    dv_repairs_(Gs, S, [], Result).
+
+dv_repairs_([], S, Asks0, Result) :-
+    reverse(Asks0, Asks),
+    (   Asks == []
+    ->  dv_loop(S, Result)
+    ;   Asks = [ask(W, Prev)]
+    ->  dv_ask(S, W, Prev, top(Result))
+    ;   dv_ask_repairs(S, Asks, top(Result))
+    ).
+dv_repairs_([N-Fs|Gs], S0, Asks, Result) :-
     S0 = dv(_, _, R, Root, Known, _, _, Log, Tried),
     findall(O, member(O-_, Gs), Others),
     (   dv_suspect(N, S0, S1)
-    ->  dv_repairs(Gs, S1, Result)
+    ->  dv_repairs_(Gs, S1, Asks, Result)
     ;   dv_suspect_unread(N, S0, S1, M, Prev)
     ->  memberchk(c(M, MSig, _, _), Known),
         dv_use(M, Root, Known, MSig, MUse),
         MSig = sig(_, MPs, _), length(MPs, MAr),
-        dv_ask(S1, w(M, MAr, MUse), Prev, cont(Gs, Result))
+        dv_add_ask(ask(w(M, MAr, MUse), Prev), Asks, Asks1),
+        dv_repairs_(Gs, S1, Asks1, Result)
     ;   dv_mend(N, Others, S0, S1)
-    ->  dv_repairs(Gs, S1, Result)
+    ->  dv_repairs_(Gs, S1, Asks, Result)
     ;   (   memberchk(N-K, Tried) -> true ; K = 0 ),
         (   K >= R
         ->  Result = failed(Fs, Log)
         ;   memberchk(c(N, Sig, Ans, _), Known),
             dv_use(N, Root, Known, Sig, Use),
             Sig = sig(_, Ps, _), length(Ps, Ar),
-            dv_ask(S0, w(N, Ar, Use), prev(Ans, Fs), cont(Gs, Result))
+            dv_add_ask(ask(w(N, Ar, Use), prev(Ans, Fs)), Asks, Asks1),
+            dv_repairs_(Gs, S0, Asks1, Result)
         )
     ).
+
+%% A concept is asked about once a cycle: its faults joined.
+dv_add_ask(ask(w(N, A, U), prev(Ans, Fs)), Asks0, Asks) :-
+    (   selectchk(ask(w(N, A0, U0), prev(Ans0, Fs0)), Asks0, Asks1)
+    ->  append(Fs0, Fs, Fs1), Asks = [ask(w(N, A0, U0), prev(Ans0, Fs1))|Asks1]
+    ;   Asks = [ask(w(N, A, U), prev(Ans, Fs))|Asks0]
+    ).
+
+%% The repairs of a cycle in one question: a part for each concept, its
+%% last answer and the faults; the reply cut by its CONCEPT: lines, each
+%% part read as that concept's repair answer, and a concept the reply
+%% did not answer asked alone.
+dv_ask_repairs(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Asks, Then) :-
+    (   Q =< 0
+    ->  dv_done(Then, failed(['the questions ran out before every concept was defined'], Log))
+    ;   derive_prompt(System),
+        dv_repairs_question(T, Known, Asks, User),
+        Q1 is Q - 1,
+        findall(W, member(ask(W, _), Asks), Batch),
+        (   lv_ask(derive_repair, System, User, Reply)
+        ->  dv_batch_parts(Reply, Batch, Items, Extras),
+            dv_give(Extras, Known, Tried, Tried1),
+            findall(rep(W, Prev, Part), ( member(item(W, Part), Items), memberchk(ask(W, Prev), Asks) ), Reps),
+            dv_repair_items(Reps, dv(T, NE, R, Root, Known, Ws, Q1, Log, Tried1), Then)
+        ;   findall(N, member(w(N, _, _), Batch), Ns),
+            append(Log, [round(derive_repair(Ns), ['the model gave no reply'])], Log1),
+            dv_done(Then, failed(['the model gave no reply'], Log1))
+        )
+    ).
+
+dv_repair_items([], S, Then) :- dv_next(Then, S).
+dv_repair_items([rep(W, Prev, Part)|Rs], S, Then) :-
+    W = w(N, _, _),
+    (   Part == none
+    ->  dv_ask(S, W, Prev, repairs(Rs, Then))
+    ;   dv_answer(S, W, Prev, derive_repair(N), Part, repairs(Rs, Then))
+    ).
+
+dv_repairs_question(Task, Known, Asks, User) :-
+    dv_known_text(Known, KT),
+    findall(B, ( member(ask(W, prev(Ans, Fs)), Asks),
+                 dv_want_text(W, WT),
+                 findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
+                 atomic_list_concat(Ls, '\n', FT),
+                 format(atom(B), 'THE CONCEPT TO DEFINE AGAIN:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w', [WT, Ans, FT]) ),
+            Bs),
+    atomic_list_concat(Bs, '\n\n', BT),
+    format(atom(User),
+           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
+           [Task, KT, BT]).
 
 %% One question: asked, read, and the concept kept or asked again.
 dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Then) :-
@@ -203,11 +289,15 @@ dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Then) :-
 %% answer), the reasoning's own definition put in the place of the
 %% model's where it finds one (dv_reason/10), and the concept kept or
 %% asked again.
-dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Round, Reply, Then) :-
+dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply0, Then) :-
     W = w(N, _, _),
+    dv_split_reply(Reply0, N, Reply, Extras),
+    dv_give(Extras, Known, Tried00a, Tried),
     dv_read(Reply, W, Known, C0, Fs0),
     (   N == '$root', Fs0 == [], C0 = c(CN0, _, _, _)
     ->  Said = derive(CN0)
+    ;   Round == derive(given)
+    ->  Said = given(N)
     ;   Said = Round
     ),
     append(Log, [round(Said, Fs0)], Log0),
@@ -229,10 +319,70 @@ dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Round, Reply, T
 dv_next(cont(Gs, Result), S) :- dv_repairs(Gs, S, Result).
 dv_next(top(Result), S) :- dv_loop(S, Result).
 dv_next(batch(Is, Then), S) :- dv_batch_items(Is, S, Then).
+dv_next(repairs(Rs, Then), S) :- dv_repair_items(Rs, S, Then).
 
 dv_done(cont(_, Result), Result).
 dv_done(top(Result), Result).
 dv_done(batch(_, Then), Result) :- dv_done(Then, Result).
+dv_done(repairs(_, Then), Result) :- dv_done(Then, Result).
+
+%% ---- the tree in one answer (since 2.11.0) -------------------------------------------
+%%
+%% An answer may define, after its own lines, the concepts its definition
+%% names and the ones theirs name, each after a line CONCEPT: name (the
+%% question asks it to). The reply is cut there: the lines before the
+%% first CONCEPT: line (or the part named for the concept asked) are the
+%% answer; every other part is GIVEN, kept in Tried as '$given'-[Name-
+%% Text], and read when the agenda comes to its concept, with no question
+%% (round given(Name)). A part of a concept known already is passed by;
+%% the first part given of a name is the one kept.
+
+dv_split_reply(Reply, N, Own, Extras) :-
+    atomic_list_concat(Ls, '\n', Reply),
+    dv_split_concepts(Ls, none, [], Parts0),
+    findall(Name-Text, ( member(Name-Lines, Parts0), atomic_list_concat(Lines, '\n', Text) ), Parts),
+    (   N \== '$root', memberchk(N-Own0, Parts), \+ dv_part_has_lines(unnamed, Parts)
+    ->  Own = Own0, OwnName = N
+    ;   N == '$root', \+ dv_part_has_lines(unnamed, Parts),
+        member(OwnName-Own, Parts), OwnName \== unnamed
+    ->  true
+    ;   memberchk(unnamed-Own0, Parts)
+    ->  Own = Own0, OwnName = unnamed
+    ;   Parts = [OwnName-Own|_]
+    ->  true
+    ;   Own = Reply, OwnName = unnamed
+    ),
+    findall(Name-Text, ( member(Name-Text, Parts), Name \== unnamed, Name \== OwnName ), Extras).
+
+%% The lines before the first CONCEPT: line hold a tagged line.
+dv_part_has_lines(Name, Parts) :-
+    memberchk(Name-Text, Parts),
+    dv_lines(Text, [_|_]).
+
+dv_give([], _, Tried, Tried) :- !.
+dv_give(Extras, Known, Tried0, Tried) :-
+    (   selectchk('$given'-G0, Tried0, Tried1) -> true ; G0 = [], Tried1 = Tried0 ),
+    findall(Name-Text, ( member(Name-Text, Extras), \+ memberchk(c(Name, _, _, _), Known),
+                         \+ memberchk(Name-_, G0) ), New0),
+    dv_first_names(New0, [], New),
+    append(G0, New, G1),
+    Tried = ['$given'-G1|Tried1].
+
+dv_first_names([], _, []).
+dv_first_names([N-T|Ps], Seen, Out) :-
+    (   memberchk(N, Seen) -> Out = Out1 ; Out = [N-T|Out1] ),
+    dv_first_names(Ps, [N|Seen], Out1).
+
+%% The first concept on the agenda whose part was given: taken off the
+%% agenda and out of '$given'.
+dv_given_want(Ws, Tried, W, Part, Ws1, Tried1) :-
+    memberchk('$given'-G, Tried),
+    member(W, Ws), W = w(N, _, used(_, _)),
+    memberchk(N-Part, G), !,
+    selectchk(W, Ws, Ws1),
+    selectchk(N-Part, G, G1),
+    selectchk('$given'-G, Tried, Tried0),
+    Tried1 = ['$given'-G1|Tried0].
 
 dv_tried(_, none, Tried, Tried, 0) :- !.
 dv_tried(N, prev(_, _), Tried0, [N-K|Tried1], K) :-
@@ -640,8 +790,9 @@ dv_ask_batch(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Batch, Then) :-
         dv_batch_question(T, Known, Batch, User),
         Q1 is Q - 1,
         (   lv_ask(derive, System, User, Reply)
-        ->  dv_batch_parts(Reply, Batch, Items),
-            dv_batch_items(Items, dv(T, NE, R, Root, Known, Ws, Q1, Log, Tried), Then)
+        ->  dv_batch_parts(Reply, Batch, Items, Extras),
+            dv_give(Extras, Known, Tried, Tried1),
+            dv_batch_items(Items, dv(T, NE, R, Root, Known, Ws, Q1, Log, Tried1), Then)
         ;   findall(N, member(w(N, _, _), Batch), Ns),
             append(Log, [round(derive(Ns), ['the model gave no reply'])], Log1),
             dv_done(Then, failed(['the model gave no reply'], Log1))
@@ -664,12 +815,15 @@ dv_batch_question(Task, Known, Batch, User) :-
     findall(B, ( member(W, Batch), dv_want_text(W, WT), format(atom(B), 'THE CONCEPT TO DEFINE:~n~w', [WT]) ), Bs),
     atomic_list_concat(Bs, '\n\n', BT),
     format(atom(User),
-           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines.',
+           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines. A concept that one of these definitions calls and that is not known is defined after them, each after a line CONCEPT: name, and so on until every concept named is defined.',
            [Task, KT, BT]).
 
 %% The parts of a reply, each with its concept: item(W, Part), Part none
 %% for a concept the reply did not answer.
 dv_batch_parts(Reply, Batch, Items) :-
+    dv_batch_parts(Reply, Batch, Items, _).
+
+dv_batch_parts(Reply, Batch, Items, Extras) :-
     atomic_list_concat(Ls, '\n', Reply),
     dv_split_concepts(Ls, none, [], Parts0),
     findall(Name-Text, ( member(Name0-Lines, Parts0), atomic_list_concat(Lines, '\n', Text),
@@ -677,7 +831,8 @@ dv_batch_parts(Reply, Batch, Items) :-
     findall(item(W, Part),
             ( member(W, Batch), W = w(N, _, _),
               ( memberchk(N-Part, Parts) -> true ; Part = none ) ),
-            Items).
+            Items),
+    findall(Name-Text, ( member(Name-Text, Parts), \+ memberchk(w(Name, _, _), Batch) ), Extras).
 
 dv_split_concepts([], Cur, Acc, Parts) :-
     dv_close_part(Cur, Acc, Acc1), reverse(Acc1, Parts).
@@ -1023,11 +1178,71 @@ dv_same_value(A, B) :-
     is_list(A), is_list(B),
     maplist(dv_same_value, A, B).
 
-%% The walk: the calls the call Id made, in their order, each once.
+%% The walk: the calls the call Id made, in their order, each once. Since
+%% 2.11.0 the walk asks once at its start: the outcomes of the traced
+%% calls level by level from the task's function's call (20 at most, none
+%% a fact of its concept answers), kept in Tried as '$oracle'; the walk
+%% reads them there, and asks again only of a call they do not answer.
 dv_locate(S0, P, F, As, Right, S, Found) :-
     program_call(P, F, As, [steps(5000000), trace(Rs)], _),
     (   memberchk(call(Id, 0, F, As, _), Rs) -> true ; Id = 1 ),
-    dv_descend(S0, Rs, Id, F, As, Right, S, Found).
+    dv_prefetch(S0, Rs, Id, F, S1),
+    dv_descend(S1, Rs, Id, F, As, Right, S, Found).
+
+dv_prefetch(S0, Rs, Id, F, S) :-
+    S0 = dv(_, _, _, _, Known, _, Q, _, _),
+    dv_levels([Id], Rs, Known, [], 20, Calls),
+    (   Q > 0, Calls \== []
+    ->  dv_oracle(S0, derive_fact(F), Calls, Answers, S1),
+        S1 = dv(T1, NE1, R1, Root1, Known1, Ws1, Q1, Log1, Tried1),
+        dv_oracle_keep(Answers, Tried1, Tried2),
+        S = dv(T1, NE1, R1, Root1, Known1, Ws1, Q1, Log1, Tried2)
+    ;   S = S0
+    ).
+
+%% The calls made by the calls of a level, then by theirs, each once, N at
+%% most, none whose outcome a fact of its concept says.
+dv_levels([], _, _, _, _, []) :- !.
+dv_levels(_, _, _, _, N, []) :- N =< 0, !.
+dv_levels(Ids, Rs, Known, Seen, N, Calls) :-
+    findall(c(CI, G, GA), ( member(P, Ids), member(call(CI, P, G, GA, _), Rs) ), Cs0),
+    dv_level_take(Cs0, Known, Seen, N, Taken, Seen1, N1),
+    findall(CI, member(c(CI, _, _), Cs0), Next),
+    findall(call(G, GA), member(c(_, G, GA), Taken), Here),
+    dv_levels(Next, Rs, Known, Seen1, N1, More),
+    append(Here, More, Calls).
+
+dv_level_take([], _, Seen, N, [], Seen, N).
+dv_level_take([c(CI, G, GA)|Cs], Known, Seen, N, Taken, Seen1, N1) :-
+    (   ( N =< 0 ; memberchk(G-GA, Seen) ; dv_known_outcome(Known, G, GA, _) )
+    ->  dv_level_take(Cs, Known, Seen, N, Taken, Seen1, N1)
+    ;   Taken = [c(CI, G, GA)|Taken1], N0 is N - 1,
+        dv_level_take(Cs, Known, [G-GA|Seen], N0, Taken1, Seen1, N1)
+    ).
+
+dv_oracle_keep(Answers, Tried0, [ '$oracle'-A1 | Tried1 ]) :-
+    (   selectchk('$oracle'-A0, Tried0, Tried1) -> true ; A0 = [], Tried1 = Tried0 ),
+    append(A0, Answers, A1).
+
+dv_oracle_has(dv(_, _, _, _, _, _, _, _, Tried), Calls) :-
+    memberchk('$oracle'-A0, Tried),
+    forall(member(call(G, GA), Calls), memberchk(fact(G, GA, _), A0)).
+
+%% The model's outcomes of some calls: those the walk's first question
+%% answered, and a question of the rest.
+dv_oracle_cached(S0, Round, Calls, Answers, S) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    (   memberchk('$oracle'-A0, Tried) -> true ; A0 = [] ),
+    findall(fact(G, GA, O), ( member(call(G, GA), Calls), memberchk(fact(G, GA, O), A0) ), Have),
+    findall(call(G, GA), ( member(call(G, GA), Calls), \+ memberchk(fact(G, GA, _), A0) ), Missing),
+    (   Missing == []
+    ->  Answers = Have, S = S0
+    ;   dv_oracle(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Round, Missing, New, S1),
+        S1 = dv(T1, NE1, R1, Root1, Known1, Ws1, Q1, Log1, Tried1),
+        dv_oracle_keep(New, Tried1, Tried2),
+        S = dv(T1, NE1, R1, Root1, Known1, Ws1, Q1, Log1, Tried2),
+        append(Have, New, Answers)
+    ).
 
 dv_descend(S0, Rs, Id, F, As, Right, S, Found) :-
     findall(c(CI, G, GA, GO), member(call(CI, Id, G, GA, GO), Rs), Cs0),
@@ -1055,11 +1270,13 @@ dv_children([C|Cs], S0, Rs, F, As, Right, S, Found) :-
         ->  dv_children(Cs, S0, Rs, F, As, Right, S, Found)
         ;   dv_descend(S0, Rs, CI, G, GA, KO, S, Found)
         )
-    ;   Q =< 0
+    ;   dv_batch([C|Cs], Known, 6, Batch, _),
+        findall(call(G1, GA1), member(c(_, G1, GA1, _), Batch), Calls),
+        Q =< 0, \+ dv_oracle_has(S0, Calls)
     ->  S = S0, Found = fact(F, As, Right)
     ;   dv_batch([C|Cs], Known, 6, Batch, Rest),
         findall(call(G1, GA1), member(c(_, G1, GA1, _), Batch), Calls),
-        dv_oracle(S0, derive_fact(F), Calls, Answers, S1a),
+        dv_oracle_cached(S0, derive_fact(F), Calls, Answers, S1a),
         dv_before_wrong(Batch, Answers, Before),
         findall(fact(G2, GA2, GR2),
                 ( member(c(_, G2, GA2, GO2), Before), memberchk(fact(G2, GA2, GR2), Answers),
@@ -1210,10 +1427,10 @@ dv_question(Task, Known, W, Prev, Tried, User) :-
     ->  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
         atomic_list_concat(Ls, '\n', FT),
         format(atom(User),
-               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~n~nAnswer with all the lines for this concept again, with each fault corrected. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one.',
+               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~n~nAnswer with all the lines for this concept again, with each fault corrected. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
                [Task, KT, WT, Ans, FT])
     ;   format(atom(User),
-               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nAnswer with the lines.',
+               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nAnswer with the lines. A concept that the definition calls and that is not known is defined after them, each after a line CONCEPT: name, and so on until every concept named is defined.',
                [Task, KT, WT])
     ).
 
@@ -1784,7 +2001,7 @@ dv_prompt_lines(1, [
 'OUTCOME: name(arg, ...) is VALUE.    or    OUTCOME: name(arg, ...) raises NAME.',
 '    only where the question asks for the outcomes of some calls: one line for each such call, in its order',
 'CONCEPT: name',
-'    only where the question asks about several concepts: before the lines of each, which then follow as for one concept',
+'    before the lines of each concept where an answer is about several: the concepts a question asks about, then each new concept that their definitions name, with its own lines, and so on until every concept named is defined',
 ''
     ]).
 
@@ -1814,7 +2031,7 @@ dv_prompt_lines(3, [
 'A value can be: if C then A else B, in brackets.',
 'Do not use // % = && || ! ** or calls of min or max.',
 '',
-'A CONCEPT THAT A DEFINITION NEEDS: write it as a call, name(args), with a new name of lower-case words joined by _ that says what it is (count_divisors(n), tree_height(nodes, i)). The rules ask you about each such concept next. A concept that is known already keeps its name and its meaning. A concept must not have the name of a call of the formulas (len, get, set, insert, append, remove, sublist, abs, float, trunc, code, substring, char, str, int), and must not call itself.',
+'A CONCEPT THAT A DEFINITION NEEDS: write it as a call, name(args), with a new name of lower-case words joined by _ that says what it is (count_divisors(n), tree_height(nodes, i)). Define it in the same answer, after a line CONCEPT: name, with its own lines (SIGNATURE, DEFINITION, its facts); the rules ask about a concept only where an answer does not define it. A concept that is known already keeps its name and its meaning. A concept must not have the name of a call of the formulas (len, get, set, insert, append, remove, sublist, abs, float, trunc, code, substring, char, str, int), and must not call itself.',
 ''
     ]).
 

@@ -186,3 +186,53 @@ compound            made, 4 round(s), faults 0,3,0,0  reference 5/5  cocolog 5/5
 second_largest      made, 11 round(s), faults 1,0,0,1,1,0,10,0,0,0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
 
 made 35 of 35
+
+# The same 35 tasks by method B of reasoning 2.11.0, one question a cycle (the same settings,
+# a ceiling of 150 000 completion tokens a worker): an answer defines the new concepts its
+# definition names, and theirs, after CONCEPT: lines; the repairs of a check are asked in
+# one question; the probe's walk asks the outcomes of the traced calls in one question.
+# The prompt is new, so every first answer was asked again (58 new questions, 376 391
+# completion tokens); a run of the same code was then answered from cache/ alone (no
+# connection), and its lines are these. 58 questions where 2.10.0 asked 76 and 2.9.0 110;
+# 21 tasks took one question; 28 parts were read with no question (round given). transpose
+# was not made (a helper's repair wrote a RANGE line with a formula, its last repair), and
+# compound was made wrong on 2 of its 5 cases: the model read the rate as a percent in its
+# first answer, its facts and its outcomes alike, which no check holds apart.
+
+factorial           made, 3 round(s), faults 1,0,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+count_divisors      made, 2 round(s), faults 0,0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
+range_mean          made, 2 round(s), faults 0,0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+is_perfect          made, 2 round(s), faults 0,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+reverse_digits      made, 3 round(s), faults 0,0,0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
+count_primes        made, 14 round(s), faults 1,0,0,0,1,0,2,0,0,0,10,0,0,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+is_palindrome       made, 2 round(s), faults 0,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+to_binary           made, 2 round(s), faults 0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+merge_sorted        made, 4 round(s), faults 0,0,0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+binary_search       made, 2 round(s), faults 0,0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
+gcd                 made, 2 round(s), faults 0,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+fibonacci           made, 2 round(s), faults 0,0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
+digital_root        made, 2 round(s), faults 0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+leap_year           made, 2 round(s), faults 0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+isqrt               made, 2 round(s), faults 0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+reverse_string      made, 2 round(s), faults 0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+word_count          made, 4 round(s), faults 1,0,0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+calculate           made, 13 round(s), faults 0,0,0,0,0,0,0,1,0,0,0,0,0  reference 9/9  cocolog 9/9  python 9/9  c 9/9
+transpose           NOT MADE, 9 round(s), faults 0,2,0,1,0,0,0,1,1
+join_words          made, 3 round(s), faults 0,0,0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+is_prime            made, 4 round(s), faults 0,0,1,0  reference 9/9  cocolog 9/9  python 9/9  c 9/9
+power               made, 2 round(s), faults 0,0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
+smallest_divisor    made, 3 round(s), faults 1,0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+triangle_kind       made, 6 round(s), faults 0,1,0,3,0,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+binomial            made, 7 round(s), faults 1,0,1,0,0,0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+count_vowels        made, 4 round(s), faults 1,0,0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+caesar              made, 5 round(s), faults 0,0,1,0,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+running_max         made, 5 round(s), faults 1,0,3,0,0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+word_lengths        made, 3 round(s), faults 0,0,0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+digit_sum           made, 2 round(s), faults 0,0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+collatz_steps       made, 2 round(s), faults 0,0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+to_fahrenheit       made, 5 round(s), faults 0,2,0,0,0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+count_bits          made, 2 round(s), faults 0,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+compound            made, 7 round(s), faults 0,1,0,6,0,0,0  reference 3/5  cocolog 3/5  python 3/5  c 3/5
+second_largest      made, 4 round(s), faults 0,0,0,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+
+made 34 of 35

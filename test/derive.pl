@@ -14,7 +14,9 @@
 %% reasoning's own definitions (since 2.10.0: a helper never asked, a
 %% definition that does not read replaced, a difference that keeps the
 %% model's, the probe's outcomes in the first answer, two helpers in one
-%% question, a located concept mended without a question); a binary
+%% question, a located concept mended without a question); one question
+%% a cycle (since 2.11.0: the tree of concepts in one answer, the repairs
+%% of a check in one question, the walk's outcomes in one question); a binary
 %% search tree of nine concepts, held to a Prolog one on random keys and
 %% written in the three languages; and tools/plan/code.pl --method
 %% derive. The sections before the probe's turn it off (probes(0)), and the
@@ -28,7 +30,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, tree,
+    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -571,6 +573,125 @@ own_probe :-
         check('running_max: the program, held to running maxima on 30 random lists', Bad, [])
     ;   check('running_max derived with the reasoning', R, planned)
     ).
+
+%% ---- one question a cycle (since 2.11.0) ----------------------------------------------
+%%
+%% An answer defines the concepts its definition names after CONCEPT:
+%% lines; the repairs of a check are asked in one question; the walk asks
+%% the outcomes of the traced calls in one question.
+
+cycle :-
+    section('one question a cycle'),
+    cycle_tree, cycle_repairs, cycle_walk.
+
+%% The root's answer defines its two helpers and the one a helper names:
+%% one question for four concepts.
+cycle_tree :-
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nhyp(a: int, b: int) -> int', derive,
+            ['DEFINITION: hyp(a, b) is sq_of(a) + sq_of(b) + twice(a * b).',
+             'RANGE: a is from -1000 to 1000.', 'RANGE: b is from -1000 to 1000.',
+             'FACT: hyp(1, 2) is 9.', 'FACT: hyp(0, 0) is 0.', 'FACT: hyp(2, 3) is 25.',
+             'CONCEPT: sq_of', 'SIGNATURE: sq_of(x: int) -> int', 'DEFINITION: sq_of(x) is x * x.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: sq_of(3) is 9.', 'FACT: sq_of(-2) is 4.',
+             'CONCEPT: twice', 'SIGNATURE: twice(x: int) -> int', 'DEFINITION: twice(x) is plus_self(x).', 'RANGE: x is from -1000000 to 1000000.',
+             'FACT: twice(3) is 6.', 'FACT: twice(0) is 0.',
+             'CONCEPT: plus_self', 'SIGNATURE: plus_self(x: int) -> int', 'DEFINITION: plus_self(x) is x + x.', 'RANGE: x is from -1000000 to 1000000.',
+             'FACT: plus_self(4) is 8.', 'FACT: plus_self(-1) is -2.']),
+    reason_live_stats_reset,
+    program_derive('hyp(a: int, b: int) -> int: the square of a + b.', [name(hy), probes(0), infer(false)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('hyp: the rounds: the root asked, three concepts read from its answer', Ns,
+              [derive(hyp), given(sq_of), given(twice), given(plus_self)]),
+        check('hyp: one question', NC, 1),
+        program_call(P, hyp, [3, 4], O),
+        check('hyp(3, 4)', O, value(49))
+    ;   check('hyp derived from one answer', R, planned)
+    ).
+
+%% Two helpers wrong (their facts held only in the whole program): the
+%% check's faults asked in one question, each concept a part of it.
+cycle_repairs :-
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\ntop(a: int, b: int) -> int', derive,
+            ['DEFINITION: top(a, b) is left_part(a) + right_part(b).',
+             'RANGE: a is from -1000 to 1000.', 'RANGE: b is from -1000 to 1000.',
+             'FACT: top(3, 2) is 13.', 'FACT: top(0, 0) is 0.', 'FACT: top(1, 1) is 2.',
+             'CONCEPT: left_part', 'SIGNATURE: left_part(x: int) -> int', 'DEFINITION: left_part(x) is sq_of(x) + 1.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: left_part(3) is 9.', 'FACT: left_part(0) is 0.',
+             'CONCEPT: right_part', 'SIGNATURE: right_part(y: int) -> int', 'DEFINITION: right_part(y) is sq_of(y) * 2.', 'RANGE: y is from -1000 to 1000.',
+             'FACT: right_part(2) is 4.', 'FACT: right_part(1) is 1.',
+             'CONCEPT: sq_of', 'SIGNATURE: sq_of(x: int) -> int', 'DEFINITION: sq_of(x) is x * x.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: sq_of(3) is 9.', 'FACT: sq_of(-2) is 4.']),
+    td_stub('THERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN', derive_repair,
+            ['CONCEPT: top', 'DEFINITION: top(a, b) is left_part(a) + right_part(b).',
+             'RANGE: a is from -1000 to 1000.', 'RANGE: b is from -1000 to 1000.',
+             'FACT: top(3, 2) is 13.', 'FACT: top(0, 0) is 0.', 'FACT: top(1, 1) is 2.',
+             'CONCEPT: left_part', 'SIGNATURE: left_part(x: int) -> int', 'DEFINITION: left_part(x) is sq_of(x).', 'RANGE: x is from -1000 to 1000.',
+             'FACT: left_part(3) is 9.', 'FACT: left_part(0) is 0.',
+             'CONCEPT: right_part', 'SIGNATURE: right_part(y: int) -> int', 'DEFINITION: right_part(y) is sq_of(y).', 'RANGE: y is from -1000 to 1000.',
+             'FACT: right_part(2) is 4.', 'FACT: right_part(1) is 1.']),
+    reason_live_stats_reset,
+    program_derive('top(a: int, b: int) -> int: the square of a plus the square of b.', [name(tp), probes(0), infer(false)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, ( member(round(N, _), Log), N = derive_repair(_) ), Ns),
+        check('top: the repairs of the check, one part a concept', Ns,
+              [derive_repair(top), derive_repair(left_part), derive_repair(right_part)]),
+        check('top: two questions', NC, 2),
+        program_call(P, top, [5, 6], O),
+        check('top(5, 6)', O, value(61))
+    ;   check('top derived with one repair question', R, planned)
+    ).
+
+%% A fault two levels down: the walk asks the outcomes of the calls of
+%% both levels in one question, and finds item_at with no other.
+cycle_walk :-
+    retractall(reason_live_stub(_, _, _)),
+    Sig = sig(running_sum, [xs-'list(int)'], 'list(int)'),
+    dv_sig_probe_calls(Sig, Asked),
+    findall(L, ( member(call(_, [Xs]), Asked), td_running_sum(Xs, M),
+                 format(atom(L), 'OUTCOME: running_sum(~w) is ~w.', [Xs, M]) ), OLs),
+    append(['DEFINITION: running_sum(xs) is the list of prefix_sum(xs, i) for i from 0 to len(xs) - 1.',
+            'RANGE: xs is from 0 to 100.',
+            'FACT: running_sum([]) is [].', 'FACT: running_sum([1, 2, 3]) is [1, 3, 6].',
+            'FACT: running_sum([4]) is [4].', 'FACT: running_sum([9223372036854775807, 1]) raises int_overflow.'], OLs, RLines0),
+    append(RLines0,
+           ['CONCEPT: prefix_sum', 'SIGNATURE: prefix_sum(xs: list(int), i: int) -> int',
+            'DEFINITION: prefix_sum(xs, i) is the sum of item_at(xs, j) for j from 0 to i.', 'RANGE: xs is from 0 to 100.', 'RANGE: i is from 0 to 99.',
+            'FACT: prefix_sum([1, 2, 3], 2) is 6.', 'FACT: prefix_sum([5], 0) is 5.',
+            'CONCEPT: item_at', 'SIGNATURE: item_at(xs: list(int), j: int) -> int',
+            'DEFINITION: item_at(xs, j) is xs[j] when j < 3, and 0 otherwise.', 'RANGE: xs is from 1 to 100.', 'RANGE: j is from 0 to 99.',
+            'FACT: item_at([5, 6, 7], 1) is 6.', 'FACT: item_at([5, 6, 7], 2) is 7.'], RLines),
+    td_stub('THE CONCEPT TO DEFINE:\nrunning_sum(xs: list(int))', derive, RLines),
+    findall(L, ( member(call(_, [Xs]), Asked), length(Xs, Len), Len1 is Len - 1, between(0, Len1, I),
+                 ( td_prefix(Xs, I, V), format(atom(L), 'FACT: prefix_sum(~w, ~w) is ~w.', [Xs, I, V])
+                 ; nth0(I, Xs, V), format(atom(L), 'FACT: item_at(~w, ~w) is ~w.', [Xs, I, V]) ) ), FLs),
+    td_stub('THE QUESTION:', derive_fact, FLs),
+    td_stub('THE CONCEPT TO DEFINE:\nitem_at', derive_repair,
+            ['SIGNATURE: item_at(xs: list(int), j: int) -> int', 'DEFINITION: item_at(xs, j) is xs[j].', 'RANGE: xs is from 1 to 100.', 'RANGE: j is from 0 to 99.',
+             'FACT: item_at([5, 6, 7], 1) is 6.', 'FACT: item_at([5, 6, 7], 2) is 7.']),
+    reason_live_stats_reset,
+    program_derive('running_sum(xs: list(int)) -> list(int): the sums of the first 1, 2, ... items of xs.',
+                   [name(rs), infer(false)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('running_sum: the rounds: one question of the walk, item_at located', Ns,
+              [derive(running_sum), given(prefix_sum), given(item_at), probe, derive_fact(running_sum),
+               located(item_at), check, derive_repair(item_at), probe]),
+        check('running_sum: three questions', NC, 3),
+        findall(Xs, ( member(Xs, [[], [1], [3, -1, 4, 1, 5, 9, 2, 6]]), td_running_sum(Xs, M),
+                      program_call(P, running_sum, [Xs], O), O \== value(M) ), Bad),
+        check('running_sum: the program right', Bad, [])
+    ;   check('running_sum derived with one question of the walk', R, planned)
+    ).
+
+td_prefix(Xs, I, V) :- length(Ps, I), append(Ps, [X|_], Xs), sum_list(Ps, S0), V is S0 + X.
+
+td_running_sum(Xs, M) :- length(Xs, N), N1 is N - 1, findall(V, ( between(0, N1, I), td_prefix(Xs, I, V) ), M).
 
 %% ---- a tree: nine concepts ---------------------------------------------------------
 %%

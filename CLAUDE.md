@@ -440,6 +440,29 @@ session must keep:
   - **strace stops the process at every system call** unless it is given
     `--seccomp-bpf`; the search reads the CPU clock very often, so a dry
     replay under plain `strace -f -e trace=connect` ran for minutes.
+* **reasoning 2.11.0: one question a cycle** (the owner: "Is it possible
+  at each cycle aggregate all question in one call to model?"). STATUS.md's
+  2.11.0 entry has the live run. What keeps it sound:
+  - **A reply is cut at its `CONCEPT:` lines** (`dv_split_reply/4`): the
+    part named for the concept asked, or the lines before the first
+    `CONCEPT:` line, is the answer; every other part is GIVEN, kept in
+    Tried as `'$given'` (the first part of a name; none of a concept
+    known), and read when the agenda comes to its concept (round
+    `given(Name)`, `dv_given_want/6`) before any question is asked. A
+    task with no signature (`'$root'`) whose reply begins with a
+    `CONCEPT:` line takes its first named part.
+  - **A cycle's repairs are collected, then asked** (`dv_repairs_/4`):
+    the mends without a question run first, each concept's faults are
+    joined (`dv_add_ask/3`), and two or more are ONE question
+    (`dv_ask_repairs/3`); a part the reply leaves out is asked alone. The
+    continuation `repairs(Rs, Then)` reads the parts one by one.
+  - **The walk asks its calls at its start** (`dv_prefetch/5`, level by
+    level, `dv_levels/6`, 20 at most, none a fact answers), kept as
+    `'$oracle'`; `dv_children/8` reads them (`dv_oracle_cached/5`) and
+    asks only of a call they leave out -- and with no question left, goes
+    on where they answer every call of its batch.
+  - **The prompt changed again** (the CONCEPT line, a concept defined in
+    the same answer), so 2.10.0's method-B replies in `cache/` are stale.
 
 ## The answer loop (the owner, 2026-12-07)
 

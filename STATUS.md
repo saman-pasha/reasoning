@@ -12,6 +12,49 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.11.0: method B, one question a cycle
+
+The owner: "Is it possible at each cycle aggregate all question in one
+call to model?", then "yes, do one call per cycle as 2.11.0". A MINOR: a
+new round (`given`), a new question (several repairs at once) and a new
+prompt.
+
+- **The tree in one answer.** Every question asks the model to define,
+  in the same answer and after a line `CONCEPT: name`, the new concepts
+  its definitions name, and theirs. The reasoning cuts the reply at
+  those lines (`dv_split_reply/4`), keeps each part (`'$given'`) and
+  reads it when its agenda comes to the concept (round `given`), with no
+  question. A part with faults is asked again as any answer is.
+- **All repairs in one question.** After a check, the mends that need
+  no question run first; the concepts whose faults remain are asked in
+  ONE question (`THERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN`), a part for
+  each, the reply cut by its `CONCEPT:` lines (`dv_ask_repairs/3`).
+- **The walk asks once.** At a difference of the probe, one question
+  asks the outcomes of the traced calls, level by level from the task's
+  function, 20 at most (`dv_prefetch/5`); the walk reads them and asks
+  again only of a call they do not answer.
+- **The live run** (35 tasks, btree_levels aside; the settings of 2.10.0,
+  150 000 completion tokens a worker at most): **58 questions where
+  2.10.0 asked 76** (-24 %) and 2.9.0 110; 21 tasks took one question; 28
+  parts were read with no question; calculate took 2 (2.10.0: 6, 2.9.0:
+  16), is_prime 1 (13), second_largest 1 (6), merge_sorted 1 (4). The
+  probe asked 2 questions of its own, and no walk ran. 58 new questions,
+  376 391 completion tokens; a run of the same code was then answered
+  from `cache/` alone, with no connection, line for line the same. The
+  lines are in `tools/plan/results.txt`.
+- **What the run got wrong**, each the model's answer and none the
+  cycle's: **34 of 35 made** (2.10.0: 35): transpose's helper
+  transpose_columns used its two repairs, the last answer a RANGE line
+  whose bound is a formula; and **compound was made wrong** on 2 of its 5
+  cases: the model read the yearly rate as a percent in its first answer
+  (`principal * power_float(1.0 + rate / 100.0, years)`), its facts and
+  the outcomes of the probe's inputs alike (rates 12.5, 37.0), so the
+  check and the probe agreed with it. 2.10.0's answer read a fraction.
+  A meaning that the facts and the outcomes share is beyond every check
+  here; the probe's float inputs may lead the model to it.
+- **Not done**: the next step, 2.12.0, is the search's (a fold inside a
+  formula, a string or a list as the result).
+
 ## 2.10.0: method B, the reasoning defines what it can itself
 
 The owner: "So reasoning couldn't solve anything and asks every little
@@ -68,7 +111,7 @@ reasoning inference power in method B". A MINOR: a new module
 - **Not done**: a fold inside a formula (is_perfect's sum of divisors
   compared with n) and a string or list result are not searched; the
   owner's next question, one call a cycle (all of a cycle's questions in
-  one), is the next step.
+  one), is the next step (done in 2.11.0).
 
 ## 2.9.0: method B's probe, the reasoning finds the concept at fault
 

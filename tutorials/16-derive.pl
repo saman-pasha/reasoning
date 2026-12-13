@@ -52,6 +52,14 @@
 %% reasoning's, the new concepts are never asked about. Sections 2 to 6
 %% turn this off (infer(false)) to show 2.9.0's flow; section 7 shows it.
 %%
+%% ONE QUESTION A CYCLE (since 2.11.0). Each question asks the model to
+%% define, in the same answer and after a line `CONCEPT: name', the new
+%% concepts its definition names, and theirs: the reasoning reads each
+%% part when its agenda comes to the concept, and asks nothing. The
+%% repairs a check finds are asked in one question, and the walk of the
+%% probe asks the outcomes of the traced calls in one question. Section 8
+%% shows the first.
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -68,6 +76,7 @@ main :-
     the_task_cases,
     the_probe,
     own_definitions,
+    one_question,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -292,6 +301,38 @@ own_definitions :-
         plan_task_check(P2, digit_sum, W2),
         must('the cases of the task digit_sum it gets wrong', W2, [])
     ;   must('digit_sum is made', R2, planned)
+    ).
+
+%% ---- 8. one question a cycle --------------------------------------------------
+
+%% Section 2's task, but the model's answer about is_prime also defines
+%% count_divisors, after a line CONCEPT: count_divisors. The reasoning
+%% reads the part when its agenda comes to count_divisors (round
+%% given(count_divisors)): one question, where section 2 asked two.
+one_question :-
+    retractall(reason_live_stub(_, _, _)),
+    lesson_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)', derive,
+                ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
+                 'RANGE: n is from -10000 to 10000.',
+                 'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+                 'FACT: is_prime(9) is false.', 'FACT: is_prime(7919) is true.',
+                 'CONCEPT: count_divisors',
+                 'SIGNATURE: count_divisors(n: int) -> int',
+                 'DEFINITION: count_divisors(n) is the number of d from 1 to n such that n rem d is 0.',
+                 'RANGE: n is from -10000 to 10000.',
+                 'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.',
+                 'FACT: count_divisors(0) is 0.']),
+    plan_task(is_prime, _, Task, _),
+    reason_live_stats_reset,
+    program_derive(Task, [name(lesson), probes(0), infer(false)], Result),
+    reason_live_stats(St), memberchk(calls-N, St),
+    (   Result = planned(P, _, Log)
+    ->  findall(R, member(round(R, _), Log), Rs),
+        must('the rounds', Rs, [derive(is_prime), given(count_divisors)]),
+        must('the questions', N, 1),
+        plan_task_check(P, is_prime, W),
+        must('the cases of the task is_prime it gets wrong', W, [])
+    ;   must('the program is made', Result, planned)
     ).
 
 lesson_digit_sum(X, S) :-

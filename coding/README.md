@@ -282,7 +282,8 @@ writers write it.
   `derive_probe`), and runs the program on them. Where one differs, it
   runs the program again with a trace (`program_call/5`'s `trace/1`) and
   WALKS the calls down from the task's function, asking the model what
-  each call should give (round `derive_fact`, six calls a question, the
+  each call should give (round `derive_fact`, six calls a question --
+  since 2.11.0 the traced calls at once, below --, the
   first wrong call walked into), until it stands at a call whose outcome
   is wrong while its own calls' are right -- an algorithmic debugging,
   the model the oracle. That concept takes the right outcome as a TAUGHT
@@ -310,7 +311,16 @@ writers write it.
   with no question: a helper below it that the reasoning defined is given
   the model's definition back (round `switch`), a concept's own fault is
   sent to a new search held to the whole program and to the outcomes
-  (round `infer`), and only then is a repair asked.
+  (round `infer`), and only then is a repair asked. Since 2.11.0 ONE
+  QUESTION A CYCLE: every question asks the model to define, in the same
+  answer, the new concepts its definitions name and theirs, each after a
+  line `CONCEPT: name`; the reasoning keeps the parts and reads each one
+  when its agenda comes to the concept (round `given`), with no question.
+  The repairs a check finds that the reasoning cannot mend are asked in
+  ONE question, a part for each concept; and at a difference of the
+  probe the walk asks the outcomes of the traced calls, level by level
+  from the task's function (20 at most), in ONE question, and asks again
+  only of a call they do not answer.
 - `plan/infer.pl` (since 2.10.0, `infer_definition/4`): the reasoning
   finds a definition from facts. Candidates are sentences of the
   definition language, enumerated smallest first in each form (a
