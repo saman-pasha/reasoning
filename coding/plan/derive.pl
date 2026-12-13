@@ -88,7 +88,11 @@
 %% kept when the line is used (round helper(Name), Tried's `'$helpers'');
 %% the model's own helper, which its definition names, is never asked
 %% about. Since 2.13.0 a line may name two helpers, each a concept (round
-%% helper(Name) for each).
+%% helper(Name) for each). Since 2.16.0 one helper's definition may call
+%% the other (the search's form nested3: a fold of a fold of a fold, or a
+%% formula of a fold of a fold): the two are made concepts together, and
+%% program_compose/4 makes such a program with no model
+%% (`cumulative_prime_count').
 %%
 %% The model gives no JSON, no kind's name and no list of functions: it
 %% defines one meaning at a time, and the program's parts are the ones

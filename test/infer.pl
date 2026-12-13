@@ -96,6 +96,20 @@ ti(sig(digits_list, [n-int], 'list(int)'), [[123]-[1, 2, 3], [0]-[], [5]-[5], [1
 ti(sig(bits_text, [n-int], string), [[5]-'101', [0]-'', [1]-'1', [8]-'1000', [6]-'110'],
    [[N], S]>>( N =:= 0 -> atom_string('', S) ; format(string(S), '~2r', [N]) ), Ins) :-
     findall([N], between(0, 200, N), Ins).
+%% Since 2.16.0 an accumulator along a window: three states, s + t * t
+%% along the fibonacci pair (fibonacci_square_sum), and four states, s +
+%% t along a window of three (tribonacci_sum); and three cases of two
+%% conditions (clamp).
+ti(sig(fibonacci_square_sum, [n-int], int), [[0]-0, [1]-1, [2]-2, [3]-6, [4]-15, [5]-40, [6]-104, [7]-273, [10]-4895],
+   [[N], S]>>( findall(Q, ( between(1, N, I), ti_fib(I, F), Q is F * F ), Qs), sum_list(Qs, S) ), Ins) :-
+    findall([N], between(0, 40, N), Ins).
+ti(sig(tribonacci_sum, [n-int], int), [[0]-0, [1]-0, [2]-0, [3]-1, [4]-2, [5]-4, [6]-8, [7]-15, [8]-28, [10]-96],
+   [[N], S]>>( N1 is N - 1, findall(T, ( between(0, N1, I), ti_trib(I, T) ), Ts), sum_list(Ts, S) ), Ins) :-
+    findall([N], between(0, 40, N), Ins).
+ti(sig(clamp, [x-int, lo-int, hi-int], int),
+   [[5, 0, 10]-5, [-3, 0, 10]-0, [15, 0, 10]-10, [0, 0, 10]-0, [10, 0, 10]-10, [7, 2, 4]-4, [1, 2, 4]-2, [3, 2, 4]-3, [-8, -5, 5]-(-5), [9, -5, 5]-5],
+   [[X, Lo, Hi], C]>>( X < Lo -> C = Lo ; X > Hi -> C = Hi ; C = X ), Ins) :-
+    findall([X, Lo, Hi], ( between(-12, 12, X), between(-4, 4, Lo), member(D, [0, 1, 3, 7]), Hi is Lo + D ), Ins).
 ti(sig(gcd, [a-int, b-int], int), [[12, 18]-6, [7, 5]-1, [0, 9]-9, [9, 0]-9, [-12, 18]-6, [100, 75]-25, [-20, 18]-2, [-9, 0]-9],
    [[A, B], G]>>(G is gcd(A, B)), Ins) :-
     findall([A, B], ( between(0, 12, I), between(0, 8, J), A is I * 7 - 20, B is J * 9 ), Ins).
@@ -365,14 +379,32 @@ tn(sig(totient, [n-int], int),
    [[N], C]>>aggregate_all(count, ( between(1, N, V), G is gcd(N, V), G =:= 1 ), C), Ins) :-
     findall([N], between(0, 120, N), Ins).
 
+%% Since 2.16.0: a fold of a fold of a fold, two helpers the search
+%% names together, the one's definition a call of the other
+%% (cumulative_prime_count: the sum over v of the number of primes up to
+%% v).
+tn(sig(cumulative_prime_count, [n-int], int),
+   [[0]-0, [1]-0, [2]-1, [3]-3, [4]-5, [5]-8, [6]-11, [7]-15, [8]-19, [10]-27, [12]-37, [20]-91, [30]-181],
+   [[N], S]>>aggregate_all(sum(C), ( between(1, N, V), tn_pi(V, C) ), S), Ins) :-
+    findall([N], between(0, 80, N), Ins).
+
+tn_pi(V, C) :- aggregate_all(count, ( between(2, V, W), \+ ( between(2, W, D), D * D =< W, W mod D =:= 0 ) ), C).
+
 inner :-
     section('a fold inside a formula: a helper concept the search defines'),
-    forall(tn(Sig, Fs0, Ref, Ins), tn_case(Sig, Fs0, Ref, Ins)).
+    forall(tn(Sig, Fs0, Ref, Ins), tn_case(Sig, Fs0, Ref, Ins, [])),
+    %% since 2.16.0, the formula over a fold of a fold, the second stage
+    %% of nested3, the forms before it left out
+    findall([N], between(0, 80, N), Ins3),
+    tn_case(sig(twice_prime_count, [n-int], int),
+            [[0]-0, [1]-0, [2]-2, [3]-4, [4]-4, [5]-6, [6]-6, [7]-8, [8]-8, [10]-8, [12]-10, [20]-16, [30]-20],
+            [[N], C]>>( tn_pi(N, P), C is 2 * P ), Ins3,
+            [exclude([affine, count, first, fold(sum), fold(product), fold(greatest), fold(least), formula(7), cases, iterate, inner, nested, nested2])]).
 
-tn_case(Sig, Fs0, Ref, Ins) :-
+tn_case(Sig, Fs0, Ref, Ins, Opts) :-
     Sig = sig(N, _, _),
     findall(fact(N, As, value(V)), member(As-V, Fs0), Fs),
-    (   infer_definition(Sig, Fs, [deadline(60), helpers(true), verify(tn_verify(Sig, Fs))], Line),
+    (   infer_definition(Sig, Fs, [deadline(60), helpers(true), verify(tn_verify(Sig, Fs))|Opts], Line),
         infer_line_helpers(Line, Hs),
         tn_program(Sig, Fs, Line, P)
     ->  findall(As-V-O, ( member(As, Ins), call(Ref, As, V),
@@ -391,9 +423,10 @@ tn_program(Sig, Facts, Line, P) :-
     Sig = sig(N, Ps, _),
     infer_line_helpers(Line, Hs),
     Hs \== [],
+    %% since 2.16.0 a helper may call another (nested3)
     findall(Sh, ( member(H, Hs), tn_helper_sig(H, Ps, HN, HL, HF, HSig),
-                  dv_definition(HL, HSig, HC, [], []),
-                  dv_sheet(c(HN, HSig, '', def(HC, [], [], HF, [], HL)), Sh, []) ), HShs),
+                  dv_definition(HL, HSig, HC, HCalls, []),
+                  dv_sheet(c(HN, HSig, '', def(HC, [], [], HF, HCalls, HL)), Sh, []) ), HShs),
     length(Hs, NH), length(HShs, NH),
     dv_definition(Line, Sig, Comp, Calls, []),
     C = c(N, Sig, '', def(Comp, [], [], Facts, Calls, Line)),
@@ -419,6 +452,10 @@ tk(sig(next_prime_gap, [n-int], int), [[2]-1, [3]-2, [5]-2, [7]-4, [11]-2, [13]-
    'next_prime_gap(n) is the least v from 1 to n such that is_prime(n + v), or -1 if there is none').
 tk(sig(fib_sum, [n-int], int), [[0]-0, [1]-1, [2]-2, [3]-4, [4]-7, [5]-12, [6]-20, [10]-143],
    'Start with x = n, s = 0. While x > 0, x becomes x - 1, s becomes s + fib(x). fib_sum(n) is s').
+%% Since 2.16.0 a call on a bigger formula, 1 + v * v (v * v a piece the
+%% word `square' gives).
+tk(sig(square_plus_one_primes, [n-int], int), [[0]-0, [1]-1, [2]-2, [3]-2, [4]-3, [5]-3, [6]-4, [10]-5, [14]-6, [20]-8, [30]-10, [40]-12],
+   'square_plus_one_primes(n) is the number of v from 1 to n such that is_prime(1 + (v * v))').
 
 known :-
     section('the concepts the search knows: a call of each is a leaf'),

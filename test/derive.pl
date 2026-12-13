@@ -829,7 +829,25 @@ library :-
         findall(X, ( between(0, 100, X), td_twins(X, M), program_call(P3, twin_count, [X], O), O \== value(M) ), Bad3),
         check('twin_count: the program right from 0 to 100', Bad3, [])
     ;   check('twin_count derived', R3, planned)
+    ),
+    %% 4. (since 2.16.0) composed with no model and no library: a fold of
+    %% a fold of a fold, two helpers the reasoning invents together
+    reason_live_stats_reset,
+    findall(fact(cumulative_prime_count, [X], value(M)),
+            ( member(X, [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 20, 30]), td_cumulative(X, M) ), Fs4),
+    program_compose(sig(cumulative_prime_count, [n-int], int), Fs4, [ranges([range(n, 0, 100)])], R4),
+    reason_live_stats(St4), memberchk(calls-NC4, St4),
+    check('cumulative_prime_count: no call of the model', NC4, 0),
+    (   R4 = planned(P4, _, Log4)
+    ->  check('cumulative_prime_count: the rounds, two helpers', Log4,
+              [round(compose(cumulative_prime_count), []), round(helper(count_for_cumulative_prime_count), []),
+               round(helper(count_2_for_cumulative_prime_count), [])]),
+        findall(X, ( between(0, 60, X), td_cumulative(X, M), program_call(P4, cumulative_prime_count, [X], O), O \== value(M) ), Bad4),
+        check('cumulative_prime_count: the program right from 0 to 60', Bad4, [])
+    ;   check('cumulative_prime_count composed', R4, planned)
     ).
+
+td_cumulative(N, S) :- aggregate_all(sum(C), ( between(1, N, V), td_count_primes(V, C) ), S).
 
 td_twins(N, C) :-
     aggregate_all(count, ( between(2, N, V), td_prime(V), V2 is V + 2, td_prime(V2) ), C).
@@ -1031,7 +1049,11 @@ tool :-
     setup_call_cleanup(open(LF, write, S),
                        forall(td_lib_concept(C), ( writeq(S, C), write(S, '.'), nl(S) )),
                        close(S)),
-    format(atom(Args), '-s tools/plan/compose.pl -- --library ~w --no-learn \'count_primes(n: int) -> int\' \'count_primes(0) is 0\' \'count_primes(1) is 0\' \'count_primes(2) is 1\' \'count_primes(3) is 2\' \'count_primes(10) is 4\' \'count_primes(20) is 8\' \'count_primes(30) is 10\' \'count_primes(100) is 25\' 2>&1 >/dev/null', [LF]),
+    %% (since 2.16.0 with n's range: with none, n is checked at the int's
+    %% edges, where a count of the primes to n has no outcome; 2.15.0's
+    %% search took a line that raised there, `is_prime(n) or is_prime(v)',
+    %% which gives 4 at 5)
+    format(atom(Args), '-s tools/plan/compose.pl -- --library ~w --no-learn --range n 0 100 \'count_primes(n: int) -> int\' \'count_primes(0) is 0\' \'count_primes(1) is 0\' \'count_primes(2) is 1\' \'count_primes(3) is 2\' \'count_primes(10) is 4\' \'count_primes(20) is 8\' \'count_primes(30) is 10\' \'count_primes(100) is 25\' 2>&1 >/dev/null', [LF]),
     cocolog_run(Args, Text3, Exit3),
     check('compose: the exit', Exit3, 0),
     check('compose: what it says', Text3,

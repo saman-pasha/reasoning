@@ -97,6 +97,18 @@
 %% an iteration of four states, and a text or a list as a state
 %% (test/infer.pl).
 %%
+%% TWO CONCEPTS INVENTED TOGETHER (since 2.16.0). The search names two
+%% helpers at once where the one's definition calls the other: a fold of
+%% a fold of a fold. From thirteen facts of cumulative_prime_count alone,
+%% with no model and no library, program_compose/4 finds `the sum of
+%% count_for_NAME(v) for v from 1 to n', the middle helper `the number of
+%% v from 1 to n such that count_2_for_NAME(v) == 2', and the inner one
+%% `the number of v from 1 to n such that (n rem v) == 0' -- the primes
+%% are the numbers of two divisors, and nobody told it so. Section 13
+%% shows it. The search also calls a known concept on a bigger formula
+%% (`is_prime(1 + (v * v))'), finds three cases of two conditions and an
+%% accumulator along a window of three or four states (test/infer.pl).
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -118,6 +130,7 @@ main :-
     two_helpers,
     fold_of_fold,
     a_library,
+    two_invented,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -511,6 +524,32 @@ a_library :-
     ;   must('the program is composed', R2, planned)
     ),
     delete_file(LF).
+
+%% ---- 13. two concepts invented together ----------------------------------------
+
+%% From thirteen facts alone, with no model and no library: the search
+%% names two helpers at once, the middle one calling the inner one.
+two_invented :-
+    retractall(reason_live_stub(_, _, _)),
+    reason_live_stats_reset,
+    findall(fact(cumulative_prime_count, [X], value(M)),
+            ( member(X, [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 20, 30]), lesson_cumulative(X, M) ), Fs),
+    program_compose(sig(cumulative_prime_count, [n-int], int), Fs, [ranges([range(n, 0, 100)])], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    must('the calls of the model', NC, 0),
+    (   R = planned(P, Sheets, Log)
+    ->  findall(H, member(round(helper(H), []), Log), Hs),
+        must('the helpers it invented', Hs, [count_for_cumulative_prime_count, count_2_for_cumulative_prime_count]),
+        findall(F, member(sheet(F, _, _, _, _, _, _), Sheets), Fns0), msort(Fns0, Fns),
+        must('the functions of the program', Fns,
+             [count_2_for_cumulative_prime_count, count_for_cumulative_prime_count, cumulative_prime_count]),
+        findall(X, ( between(0, 60, X), lesson_cumulative(X, M), program_call(P, cumulative_prime_count, [X], O), O \== value(M) ), Bad),
+        must('the inputs from 0 to 60 it gets wrong', Bad, [])
+    ;   must('the program is composed', R, planned)
+    ).
+
+lesson_cumulative(X, S) :-
+    aggregate_all(sum(C), ( between(1, X, V), lesson_count_primes(V, C) ), S).
 
 lesson_count_primes(X, C) :-
     aggregate_all(count, ( between(2, X, V), \+ ( between(2, V, D), D * D =< V, V mod D =:= 0 ) ), C).

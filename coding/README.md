@@ -366,9 +366,17 @@ writers write it.
   FOR A BOOL, A FOLD OF A FOLD OF TWO PARAMETERS (the form `nested2`:
   `totient(n) is the number of v from 1 to n such that
   count_for_totient(n, v) < 2`), FOUR STATES (tetranacci) and A TEXT OR
-  A LIST AS A STATE (`s becomes str(x rem 2) + s`). A fold of a fold of
-  a fold is not searched: the model's definition is kept for it
-  (`test/infer.pl`).
+  A LIST AS A STATE (`s becomes str(x rem 2) + s`). Since 2.16.0 a call
+  of a known concept takes a bigger formula (`is_prime(1 + (v * v))`),
+  the cases form THREE CASES OF TWO CONDITIONS (`clamp(x, lo, hi) is hi
+  when x > hi, lo when x < lo, and x otherwise`), the iteration AN
+  ACCUMULATOR ALONG A WINDOW of three or four states (`s becomes s + (t
+  * t)` along the fibonacci pair; the sum of the tribonacci numbers), and
+  the form `nested3` TWO HELPERS INVENTED TOGETHER, the one calling the
+  other: a fold of a fold of a fold (`cumulative_prime_count(n) is the
+  sum of count_for_NAME(v) for v from 1 to n`, the middle helper counting
+  the v whose inner helper, the number of divisors, is 2) and a formula
+  of a fold of a fold (`count_for_NAME(n) * 2`) (`test/infer.pl`).
 - METHOD B THE FOUNDATION (since 2.15.0): `program_derive/3`'s
   `library(File)` keeps the concepts of each program made in a LIBRARY
   (concept(Name, Sig, Line, Refuses, Ranges, Facts) terms); a later task
@@ -376,7 +384,10 @@ writers write it.
   makes a program from facts and the library with NO MODEL: the search
   composes a definition over the library's concepts, and the program is
   built and checked (`count_primes` from eight facts and a library of
-  is_prime and count_divisors, no call of a model).
+  is_prime and count_divisors, no call of a model). Since 2.16.0 it
+  invents two concepts together where no library holds them:
+  `cumulative_prime_count` from thirteen facts alone, its program right
+  from 0 to 60.
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a
@@ -391,7 +402,9 @@ counts the cases right by the reference and by the program written in
 each language; each takes `--method derive | plan` (method B, the
 default since 2.15.0, or method A), and code.pl `--library FILE`;
 `../tools/plan/compose.pl` makes a function from its facts and a library
-with no model (`--library L SIGNATURE FACT ...`). `../test/plan.pl` holds method A with a stub
+with no model (`--library L SIGNATURE FACT ...`; since 2.16.0 `--range P LO HI`
+for an int parameter, which a count over it wants: with none it is checked
+at the int's edges). `../test/plan.pl` holds method A with a stub
 model and `../test/derive.pl` method B, and `../tutorials/15-plan.pl`
 and `../tutorials/16-derive.pl` are the lessons.
 

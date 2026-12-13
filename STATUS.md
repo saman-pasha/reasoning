@@ -12,6 +12,106 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.16.0: the not-done tasks of 2.15.0
+
+The owner: "do the not done tasks as 2.16.0" (2.15.0's entry: a call of a
+known concept on a bigger formula; a case of more than one condition;
+three or four states in other shapes; a fold of a fold of a fold;
+several new concepts the search would invent together). A MINOR: a new
+form of the search (`nested3`), new stages, and new word hints.
+
+**The search** (coding/plan/infer.pl, test/infer.pl):
+
+- **A call of a known concept on a bigger formula**: of one parameter, on
+  a formula of the pool of size 2 to 5, made after the pool from the
+  formula's own values (`inf_kc_more/4`). square_plus_one_primes, with
+  is_prime and fib known: `the number of v from 1 to n such that
+  is_prime(1 + (v * v))`, 21.9 s. Three costs were found on the way and
+  cut: a call on values past 10 000 is not made (is_prime of 443
+  formulas took 6.5 s); where the name speaks of a known concept (a word
+  of four letters or more, one the start of the other: is_prime and
+  primes), only that concept's calls take a formula, and they are tried
+  first in the loop forms (fib known beside is_prime made the pool of
+  the formulas of v 21 s where it was 10); and a count tests a range by
+  the prefix sums of its condition's values (`inf_prefix/2`,
+  `inf_count_ok/5`) before it cuts any fact's values: the count of the
+  436 calls took 0.23 s where the form's whole share had not been enough.
+  The calls on formulas are made cheapest first (the least greatest
+  value) and for a tenth of the search's seconds at most: count_primes's
+  pool of v and n spent 14 s on them, and its composition took 26 s where
+  2.15.0's took 11 (15 s now; square_plus_one_primes's calls take 2 s).
+- **Three cases of two conditions**, a decision list, each formula and
+  each condition a set of facts as bits: clamp, `hi when x > hi, lo when
+  x < lo, and x otherwise`, 1.4 s, right on 900 inputs. The words clamp,
+  clip, bound, limit, sign, grade, classify, category, tier and bracket
+  put the cases form first.
+- **An accumulator along a window**, the stage `acc` after three states:
+  three states, `s becomes s + (t * t), t becomes u, u becomes t + u`
+  (fibonacci_square_sum, 10.8 s), and four states, s + t along a linear
+  window of three (tribonacci_sum, 8.4 s). The facts of no step or one
+  are held before the window's update is chosen. Run before three
+  states, the stage gave tribonacci and fib_product as accumulators of
+  four states, right but bigger; after them, each keeps its definition
+  of 2.15.0. The pool of the updates of one and two states is now made
+  once a search: each driver made it again, and the search of two states
+  passed its share of the time by 4 s.
+- **Two helpers invented together** (the form `nested3`), the one's
+  definition a call of the other, two stages:
+  - a fold of a fold of a fold: cumulative_prime_count, `the sum of
+    count_for_NAME(v) for v from 1 to n`, the middle helper `the number
+    of v from 1 to n such that count_2_for_NAME(v) == 2`, the inner `the
+    number of v from 1 to n such that (n rem v) == 0`, 1.8 s, right from
+    0 to 80;
+  - a formula of a fold of a fold: twice_prime_count, `count_for_NAME(n)
+    * 2` (the other forms left out in the test: none of them makes it).
+  The words primes, perfects, mean, average, cumulative and running put
+  the form first.
+
+- **Euclid's pair search ends a run that comes back to its state** (or
+  to the state before it: the run never ends): such runs took their 300
+  steps each, and gcd's line came 9.5 s into the form's 10 s share, in
+  2.15.0 too (test/infer.pl's gcd went red on one run); 5.5 s now.
+- **A stage of the states ends at its share**: past it, a time check that
+  failed alone left the rest of the pool's pairs to walk, and the stage
+  of two states took fibonacci_square_sum's search 4.5 s past its share,
+  so the accumulator's stage had none (red on one run). Stages 2, 3 and
+  acc now end at the first check past the share (a cut: the time and the
+  verifies only go down, so nothing more could come). fibonacci_square_sum
+  8.8 s, tribonacci_sum 8.1 s.
+
+**Method B** (coding/plan/derive.pl, test/derive.pl, lesson 16 section
+13): a helper may call another, and the two are made concepts together.
+**program_compose/4 makes cumulative_prime_count from thirteen facts
+alone, with no model and no library**: two helpers invented, the
+program right from 0 to 60, 3.9 s.
+
+**tools/plan/compose.pl takes `--range P LO HI`**, an int parameter's
+range. A finding: 2.15.0's test of the tool (count_primes from eight
+facts and a library, no range) passed on a WRONG program, `the number of
+v from 2 to n such that is_prime(n) or is_prime(v)`, which gives 4 at 5
+and n - 1 at each prime n. With no range, n is checked at the int's
+edges; the right line has no outcome there within 300 000 steps and is
+refused, and the wrong one raises `out_of_range` there (is_prime(n) of a
+big n), which the edge check takes. The 2.16.0 search tries the right
+lines first and its time ran out before the wrong one, so the tool said
+`not made`. The test now gives `--range n 0 100`, and the right line is
+made. The in-process composition (test/derive.pl's library section)
+always gave the range and made the right program.
+
+- **The 35 tasks again** (btree_levels aside), the prompt 2.11.0's, by
+  tools/plan/bench.pl's method B. A first replay from `cache/` alone
+  came to one question not in it, transpose's at its 12th round, and
+  transpose was asked live: 3 new questions, 2 812 prompt and 11 344
+  completion tokens. Then the whole run was answered from `cache/` alone
+  (no connection): 58 questions (2.15.0: 59), 34 of 35 made, the same
+  34. count_primes took 10 rounds (2.15.0: 11), fibonacci 3 (2.15.0: 2),
+  transpose was not made (24 rounds; 2.15.0: 28), and compound as in
+  2.11.0 (tools/plan/results.txt).
+- **Not done**: a call of a known concept of two parameters on a bigger
+  formula; four cases or more; an accumulator whose window is not
+  linear; a fold four folds deep; helpers that call each other in other
+  shapes than a fold of a fold.
+
 ## 2.15.0: the not-done tasks of 2.14.0, and method B the foundation
 
 The owner: "Read feedback: do the not done tasks as 2.15.0 and make Method

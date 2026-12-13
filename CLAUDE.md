@@ -555,6 +555,46 @@ session must keep:
     plain sum of the divisors stood 121st.
   - **Method B is the tools' default**: test/plan.pl's tool section
     passes `--method plan`, or it holds method B's words.
+* **reasoning 2.16.0: the not-done tasks of 2.15.0** (the owner: "do the
+  not done tasks as 2.16.0"). STATUS.md's 2.16.0 entry has the numbers.
+  What keeps it sound:
+  - **A call of a known concept on a bigger formula is made after the
+    pool** (`inf_kc_more/4`), never in its growth: as a part of the pool
+    every call would be an operand of the levels after it. Only on
+    values from -10 000 to 10 000 (is_prime of big values took 6.5 s),
+    and where the name speaks of known concepts (`inf_known_word/2`),
+    only theirs take a formula (`inf_known_on/3`): fib known beside
+    is_prime doubled the pool's time.
+  - **A count tests a range by prefix sums before it cuts any fact's
+    values** (`inf_prefix/2`, `inf_count_ok/5`): through 2.15.0 every
+    range of every condition cut every fact, and the calls of the known
+    concepts, which come last in the pool, were never reached.
+  - **The pool of the updates of one and two states is made once a
+    search** (`'$inf_upd'`): each driver made it again, and two states
+    passed their share of the time by 4 s on fibonacci_square_sum.
+  - **A helper may call another helper**: nested3 gives two, the middle
+    on(P, A) or of the concept's parameters, the inner on(P, A2); a
+    reader of a helper's line reads its calls (`tn_program/4` in
+    test/infer.pl: `dv_definition(HL, HSig, HC, HCalls, [])`).
+  - **A lambda over a pool takes its kind of entry first**: a foldl
+    whose lambda's head was `e(_, int, Y, YVec)` failed at the pool's
+    first bool, and the second stage of nested3 found nothing.
+  - **The calls on formulas have a budget**: cheapest first (the least
+    greatest value), a tenth of the search's seconds at most. The pools
+    of v are made under the whole search's deadline, so without it the
+    calls ran on to it: count_primes's composition took 26 s.
+  - **A stage that walks a big cross product ends at the first failed
+    time check** (`( inf_time_ok -> true ; !, fail )`): a check that
+    fails alone leaves the rest of the product to walk, and the stage
+    of two states passed its share by 4.5 s. A pair run that comes back
+    to its state, or the state before, fails at once (it never ends).
+  - **A variable of a clause is never a lambda's too**: `T` the time
+    beside `[K-TK-T, ...]>>` the type made every call fail, and the pools
+    with it.
+  - **The composition tool's test gives the range** (`--range n 0 100`):
+    with none, n is checked at the int's edges, the right count of
+    primes has no outcome there, and a wrong line that raises there
+    passed (2.15.0's test held it: `is_prime(n) or is_prime(v)`).
 
 ## The answer loop (the owner, 2026-12-07)
 
