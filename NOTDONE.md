@@ -4,6 +4,16 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+## From 2.19.0 (the auto model's live run, coding/endpoint/README.md)
+
+- **A reply that stopped at `max_tokens` is asked again with the same
+  limit.** live.pl's second try (`lv_backend_text/6`) sends the same body,
+  so a thinking model that used the whole `REASON_LIVE_MAX_TOKENS` (8000)
+  on its first try uses it again: `count_primes`'s edge repair stopped so
+  twice. The bench's generator (coding/bench/v2/lang_gen.pl, since 1.15.1)
+  sends such a reply again with twice the limit, at most 32000; the live
+  backend could do the same.
+
 ## From 2.18.1 (the endpoint's live run, coding/endpoint/README.md)
 
 - **An edge repair that hard-codes the outcomes at the range's end.**

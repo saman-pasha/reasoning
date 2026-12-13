@@ -191,7 +191,7 @@ merges the provider into `~/.config/opencode/opencode.json`, and
 `opencode2 models` then lists the `reasoning/...` models (twelve
 through 2.18, four since 2.19.0).
 
-### A multi-file project through the endpoint (2.18.1)
+### A multi-file project through the endpoint (2.18.1, 2.19.0)
 
 With OpenCode 2.5.1 and the configuration above, on a local endpoint
 whose backend was the test environment's model (a thinking model behind
@@ -210,6 +210,7 @@ opencode2 run --standalone --auto -m reasoning/python "$(cat task.txt)"
 |---|---|---|---|---|---|---|
 | 2.18.0 | 1 of 3 (`digit_sum`) | 185 s | 4, and a title | 40 389, 30 848; 2 322 | 3, and one that stopped at `max_tokens` with no text | 5 files, 32 tests pass |
 | 2.18.1 | 3 of 3 | 172 s | 4, and a title | 45 780, 42 368; 2 051 | 5 | 5 files, 30 tests pass |
+| 2.19.0, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 194 s | 5, and a title | 53 504, 43 520; 2 221 | 3, and a repair of `count_primes` that stopped twice at `max_tokens` with no text | 5 files, 33 tests pass |
 
 What the first run found, and 2.18.1 changed:
 
@@ -234,6 +235,20 @@ a RANGE was the answer, and the check took it. The derive's calls are
 small to send and large to answer on a thinking model: some 4 000 input
 and 21 000 output tokens for the five calls of the second run, thinking
 included.
+
+The third run (2.19.0) was the same task with `-m reasoning/auto`. The
+auto model read the task as Python (it names `.py` files and Python, and
+no other language), so the note held each derived function in Python and
+the request had Python's guide. The first request derived the functions
+(194 s); the four after it had the same note from the kept IR with no
+model call, in 0.9 to 3.2 s each. `count_primes` was not derived this
+time: its first reply failed the edge check at `count_primes(2147483647)`,
+as in the second run, and its repair stopped at `max_tokens` (8000) with
+no text twice; the second try sends the same request with the same limit
+(NOTDONE.md). The agent wrote `count_primes` as the count of
+`is_prime(k)` from 2 to n, the design of its first reply, and its own 33
+tests pass; `cli.py` answers `prime 7`, `count 100`, `digits -1234`, a
+word it does not know and `prime x` as the task says.
 
 ## The derived functions (method B)
 
