@@ -9,10 +9,12 @@
 # It binds every interface (library(tcp) has no host argument), so the
 # bearer token is the guard. Set CODING_ENDPOINT_PORT to move it.
 #
-# The endpoint adds one note to a C or Python request: the task said
-# again in controlled English, after the task (README, "The controlled
-# English note"). A model writes it once a task (REASON_LIVE_*, or the
-# IR repair's model and key where REASON_LIVE_KEY is unset).
+# The endpoint adds one note after the task: the programs method B
+# derived for the functions the task names by a signature line (README,
+# "The derived functions (method B)"), or, where it derives none, in C
+# and Python the task said again in controlled English (README, "The
+# controlled English note"). A model helps once a task (REASON_LIVE_*,
+# or the IR repair's model and key where REASON_LIVE_KEY is unset).
 #
 # The knowledge base is an embedded store, CODING_ENDPOINT_STORE
 # (coding/endpoint/store unless set): each task's restatement, and the

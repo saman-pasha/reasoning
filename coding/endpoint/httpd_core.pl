@@ -11,6 +11,7 @@
 :- use_module('coding/endpoint/reasoning_core.pl').
 :- use_module('coding/endpoint/ir_repair.pl').
 :- use_module('coding/languages.pl').
+:- use_module('coding/endpoint/derive_note.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -203,10 +204,25 @@ ep_last_user_text(Messages, Text) :-
 ep_task_text(Messages, Text) :-
     member(json(Pairs), Messages),
     memberchk(role-user, Pairs),
-    memberchk(content-Text, Pairs),
-    atom(Text),
+    memberchk(content-Content, Pairs),
+    ep_content_text(Content, Text),
     Text \== '',
     !.
+
+%% A turn's content is text, or (OpenCode 2, since 2.18.0) a list of
+%% parts: its text is the text parts' text, joined by newlines.
+ep_content_text(Content, Text) :-
+    atom(Content),
+    !,
+    Text = Content.
+ep_content_text(Parts, Text) :-
+    is_list(Parts),
+    findall(T, ( member(json(P), Parts),
+                 memberchk(type-text, P),
+                 memberchk(text-T, P),
+                 atom(T) ), Ts),
+    Ts \== [],
+    atomic_list_concat(Ts, '\n', Text).
 
 ep_title_request(Messages) :-
     Messages = [json(Pairs)|_],
@@ -541,10 +557,14 @@ ep_controlled_note(Sentences, Note) :-
 %% The note goes after the task in the turn ep_task_text/2 took it from.
 ep_append_task([json(Pairs)|Rest], Text, Note, [json(Pairs1)|Rest]) :-
     memberchk(role-user, Pairs),
-    memberchk(content-Text, Pairs),
+    memberchk(content-Content, Pairs),
+    ep_content_text(Content, Text),
     !,
-    atom_concat(Text, Note, Text1),
-    ep_json_set(json(Pairs), content, Text1, json(Pairs1)).
+    (   atom(Content)
+    ->  atom_concat(Text, Note, Content1)
+    ;   append(Content, [json([type-text, text-Note])], Content1)
+    ),
+    ep_json_set(json(Pairs), content, Content1, json(Pairs1)).
 ep_append_task([M|Rest], Text, Note, [M|Rest1]) :-
     ep_append_task(Rest, Text, Note, Rest1).
 
@@ -1220,6 +1240,7 @@ ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
     (   Stream == true -> StreamJson = @(true) ; StreamJson = @(false) ),
     ep_usage_json(Usage, UsagePairs0),
     ep_ir_stats(ir(IS, IRd, IWd, IRw, IUn, IRo, ICl, IPt, ICt, ICk, IWr)),
+    (   catch(nb_getval('$ep_derived', Derived), _, fail) -> true ; Derived = 0 ),
     append(UsagePairs0,
            [ir_sentences-IS, ir_read-IRd, ir_words-IWd, ir_rewrite-IRw,
             ir_unread-IUn, ir_rows-IRo, ir_calls-ICl,
@@ -1229,7 +1250,8 @@ ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
     json_codes(json([ts-Now, session-Session, project-Project,
                      seconds-Seconds, status-Status, model-Alias,
                      backend-Backend, effort-Effort, mode-Mode,
-                     reasoning-N, terms-Terms, stream-StreamJson,
+                     reasoning-N, derived-Derived, terms-Terms,
+                     stream-StreamJson,
                      messages-MessageCount, tools-ToolCount,
                      finish-Finish, continued-Continued | UsagePairs]),
                Codes),
@@ -1460,6 +1482,7 @@ ep_body_json_codes([C|Codes], [C|Out]) :-
 %% for another turn.
 ep_chat_body(Request, Body, Start, Reply) :-
     ep_ir_stats_reset,
+    nb_setval('$ep_derived', 0),
     (   ep_messages(Body, Messages),
         ep_loop_verdict(Messages, repeat(Signature, Count, Limit))
     ->  format(atom(Message),
@@ -1480,7 +1503,8 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ),
             ep_reasoning_setting(Request, Model0, Setting),
             ep_mode(Title, Setting, Mode),
-            ep_controlled(Alias, Mode, Title, Messages, Messages0, N),
+            ep_note(Alias, Mode, Title, Messages, Messages0, N, Derived),
+            nb_setval('$ep_derived', Derived),
             TermCount = 0,
             ep_backend_model(Alias, BackendModel),
             (   Title == true

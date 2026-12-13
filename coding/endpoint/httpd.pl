@@ -25,13 +25,16 @@ main :-
            [Port, Backend]),
     ep_english_template,
     ep_token(Token),
+    %% A page's inferences: method B's searches (derive_note.pl) are
+    %% bounded by their seconds, and one function's can pass 100 million.
+    ep_int('CODING_ENDPOINT_PAGE_LIMIT', 10000000000, PageLimit),
     (   Token == ''
     ->  format(user_error,
                "warning: CODING_ENDPOINT_TOKEN is empty; the port is open to every client~n", [])
     ;   format(user_error, "every request needs Authorization: Bearer TOKEN~n", [])
     ),
     httpd_serve(Port, [ max_request(16777216),
-                        page_limit(100000000),
+                        page_limit(PageLimit),
                         concurrency(none),
                         keep_alive(true),
                         read_timeout(15000),

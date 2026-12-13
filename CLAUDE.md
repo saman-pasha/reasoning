@@ -4437,6 +4437,22 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   `REASON_LIVE_KEY` is unset; test.pl answers it with
   `reason_live_stub/3` and a dummy key, and sets
   `CODING_ENDPOINT_RESTATE=off` for every other section.
+* **The coding endpoint's first note is method B's since 2.18.0**
+  (`ep_note/7` in coding/endpoint/derive_note.pl, the chat route's one
+  call): each signature line of the first user turn (`name(p: T) -> T:
+  meaning', a list item or in backticks, dv_task_signature/2 the
+  reader) is a `program_derive/3` task with a small budget, and each
+  program made goes after the task as `# The functions the reasoning
+  derived': the definitions and `program_source/3`'s program in the
+  request's language. The controlled note is the fallback, where the task
+  names no function or method B made none. What a task gave is kept as
+  `ep_derive_kept(Text, Language, Version, Note, D)`, nothing too; with
+  no model nothing is kept. A turn's content may be a list of parts
+  (`ep_content_text/2`: OpenCode 2), and the note is then one more part.
+  The trace's `derived` field counts the functions. A page's inference
+  limit is `CODING_ENDPOINT_PAGE_LIMIT` (10^10; 10^8 through 2.17.0 was
+  less than one search's work). test.pl's `test_derive` answers the
+  derive with stubs and the dummy key.
 
 **Where the data is, and who reads it:**
 

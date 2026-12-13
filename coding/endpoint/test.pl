@@ -74,6 +74,8 @@
                 ep_ir_reply/4, ep_ir_display/2, ep_ir_refused/1,
                 ep_ir_reading_text/2, ep_ir_try/2 ]).
 :- use_module(library(reasoning/typology), [ typology_meaning/3 ]).
+:- use_module('coding/endpoint/derive_note.pl',
+              [ ep_note/7, ep_derive_tasks/2, ep_derive_kept/5 ]).
 
 main :-
     setenv('CODING_ENDPOINT_TOKEN', 'test-token'),
@@ -107,6 +109,8 @@ main :-
     test_model_suffix,
     test_python,
     test_controlled_live,
+    test_derive_tasks,
+    test_derive,
     test_restate_backend,
     test_check_cap,
     test_zero_checks,
@@ -886,6 +890,122 @@ test_controlled_live :-
     retractall(reason_live_stub(_, _, _)),
     ep_controlled(python, reasoning, false, Messages, Messages3, _),
     check('with the restatement off, what was kept is still sent', Messages3, Messages1),
+    reason_live_forget,
+    reason_set_mode(static),
+    unsetenv('REASON_LIVE_KEY').
+
+%% ---- method B's note (since 2.18.0) --------------------------------------
+
+%% The signature lines of a task: list markers and backticks off, a meaning
+%% that goes on in the next lines joined, a name once, four at most.
+test_derive_tasks :-
+    Text = 'Make a package `nums` of two files.\n\n1. `is_prime(n: int) -> bool: true when n is a prime number.`\n   Numbers less than 2 are not prime.\n- total(xs: list of int) -> int: the sum of xs.\n* is_prime(n: int) -> bool: again.\n\nWrite tests too.',
+    ep_derive_tasks(Text, Tasks),
+    check('the signature lines, each with its meaning', Tasks,
+          [is_prime-'is_prime(n: int) -> bool: true when n is a prime number. Numbers less than 2 are not prime.',
+           total-'total(xs: list of int) -> int: the sum of xs.']),
+    ep_derive_tasks('Write a Python program that prints the sum of two numbers it reads.', None),
+    check('a task with no signature names no function', None, []),
+    setenv('CODING_ENDPOINT_DERIVE_FUNCTIONS', '1'),
+    ep_derive_tasks(Text, One),
+    unsetenv('CODING_ENDPOINT_DERIVE_FUNCTIONS'),
+    findall(F, member(F-_, One), Fs),
+    check('at most CODING_ENDPOINT_DERIVE_FUNCTIONS of them', Fs, [is_prime]).
+
+td_stub(Key, Lines) :-
+    atomic_list_concat(Lines, '\n', Reply),
+    assertz(reason_live_stub(Key, derive, Reply)).
+
+%% The note: the program method B made, written in the request's language,
+%% after the task in the turn it came from (a list of parts, OpenCode 2's);
+%% kept, so the next turn asks no model; the controlled note where method
+%% B makes none.
+test_derive :-
+    setenv('REASON_LIVE_KEY', 'test-live-key'),
+    retractall(reason_live_stub(_, _, _)),
+    retractall(ep_derive_kept(_, _, _, _, _)),
+    reason_live_forget,
+    reason_live_stats_reset,
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)',
+            ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(7919) is true.']),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_divisors, a concept',
+            ['SIGNATURE: count_divisors(n: int) -> int',
+             'DEFINITION: count_divisors(n) is the number of d from 1 to n such that n rem d is 0.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.',
+             'FACT: count_divisors(0) is 0.']),
+    Task = 'Write the module primes.py:\n\n- `is_prime(n: int) -> bool: true when n is a prime number.`\n\nand its tests.',
+    Messages = [json([role-system, content-'You code.']),
+                json([role-user, content-[json([type-text, text-Task])]])],
+    ep_note(python, reasoning, false, Messages, Messages1, N1, D1),
+    check('one function derived, no controlled note', N1-D1, 0-1),
+    (   Messages1 = [_, json(P1)],
+        memberchk(content-[json(T0), json(T1)], P1),
+        memberchk(text-Task, T0),
+        memberchk(text-Note, T1),
+        sub_atom(Note, 0, _, _, '\n\n# The functions the reasoning derived'),
+        sub_atom(Note, _, _, _, '## is_prime(n: int) -> bool: true when n is a prime number.\n\n- is_prime(n) is n is greater than 1 and count_divisors(n) == 2.\n- count_divisors(n) is'),
+        sub_atom(Note, _, _, _, '```python\n'),
+        sub_atom(Note, _, _, _, 'def is_prime(n: int) -> bool:'),
+        sub_atom(Note, _, _, _, 'def count_divisors(n: int) -> int:'),
+        sub_atom(Note, _, _, 0, '```')
+    ->  Got = noted
+    ;   Got = Messages1
+    ),
+    check('the note: the definitions and the program, as a part after the task', Got, noted),
+    reason_live_stats(Stats1),
+    memberchk(calls-Calls1, Stats1),
+    check('two concepts, two questions', Calls1, 2),
+    retractall(reason_live_stub(_, _, _)),
+    ep_note(python, reasoning, false, Messages, Messages2, _, D2),
+    reason_live_stats(Stats2),
+    memberchk(calls-Calls2, Stats2),
+    check('the next turn asks no model and sends what was kept',
+          Calls2-D2-Messages2, 2-1-Messages1),
+    findall(L, ep_derive_kept(_, L, _, _, _), Kept),
+    check('kept in the knowledge base, by language', Kept, [python]),
+    %% the same task in C: the program in C, the definitions the same
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)',
+            ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(7919) is true.']),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_divisors, a concept',
+            ['SIGNATURE: count_divisors(n: int) -> int',
+             'DEFINITION: count_divisors(n) is the number of d from 1 to n such that n rem d is 0.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.',
+             'FACT: count_divisors(0) is 0.']),
+    Messages3 = [json([role-user, content-Task])],
+    ep_note(c, reasoning, false, Messages3, Messages4, _, D4),
+    (   Messages4 = [json(P4)],
+        memberchk(content-C4, P4),
+        atom(C4),
+        sub_atom(C4, 0, _, _, Task),
+        sub_atom(C4, _, _, _, '```c\n')
+    ->  Got4 = D4-c
+    ;   Got4 = Messages4
+    ),
+    check('C: the program in C, after the task in its text', Got4, 1-c),
+    %% off, a title request, a turn not in the reasoning mode: no note
+    setenv('CODING_ENDPOINT_DERIVE', off),
+    retractall(ep_derive_kept(_, _, _, _, _)),
+    ep_note(python, reasoning, false, Messages, _, _, D5),
+    unsetenv('CODING_ENDPOINT_DERIVE'),
+    ep_note(python, reasoning, true, Messages, M6, _, D6),
+    ep_note(python, plain, false, Messages, M7, _, D7),
+    check('no derive when off, for a title, or out of the reasoning mode',
+          D5-D6-D7-M6-M7, 0-0-0-Messages-Messages),
+    %% a task that names no function: the controlled note, as before
+    retractall(reason_live_stub(_, _, _)),
+    ep_note(python, reasoning, false,
+            [json([role-user, content-'Alice owns a car. Bob sleeps.'])], _, N8, D8),
+    check('no function named: the controlled note', D8-N8, 0-2),
+    retractall(reason_live_stub(_, _, _)),
+    retractall(ep_derive_kept(_, _, _, _, _)),
     reason_live_forget,
     reason_set_mode(static),
     unsetenv('REASON_LIVE_KEY').

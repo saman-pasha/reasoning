@@ -12,6 +12,43 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.18.0: the coding endpoint on method B
+
+The owner: "for now refactor endpoint to use new reasoning derive
+(method B) and install opencode2 then use suggested config for opencode2
+to reach reasoning test endpoint and try to handle a multi-file project
+with opencode2 plus reasoning endpoint". A MINOR: a new note, new
+settings, a new trace field.
+
+**The note** (coding/endpoint/derive_note.pl, coding/endpoint/README.md
+"The derived functions (method B)"):
+
+- Each line of the session's first user turn that reads as a signature
+  with its meaning (`ep_derive_tasks/2`: list markers and backticks off,
+  the lines after it up to a blank line joined, a name once, four at
+  most) is a task of `program_derive/3`, with `repairs(1)`,
+  `questions(8)`, `probes(1)` and five seconds a search.
+- Each program made goes after the task, in that turn, under `# The
+  functions the reasoning derived': the definitions the reasoning used
+  (`'$dv_final'` and `dv_reached/3`), one a line, then the program in the
+  request's language (`program_source/3`). The controlled English note
+  is the fallback (`ep_note/7`).
+- Kept: `ep_derive_kept/5`, in the endpoint's embedded store, keyed by
+  the task's text, the language and the version; a task that gave
+  nothing is kept too. A second process read the note of a stub run from
+  the store with no model and no stub.
+- A turn's content may be a list of parts (`ep_content_text/2`), as
+  OpenCode 2 may send it; the note is then one more text part.
+- The page limit: `CODING_ENDPOINT_PAGE_LIMIT`, 10^10. One function of
+  the stub test took 27 million inferences with no search; the 10^8 of
+  2.17.0 was less than one search's five seconds.
+- The trace: `derived`, the functions the note carries.
+
+**Tests**: coding/endpoint/test.pl's `test_derive_tasks` (3 checks) and
+`test_derive` (9: the note with its definitions and program, a part
+after the task, two questions, the next turn with no model, kept by
+language, C, off, title, plain mode, and the fallback), green.
+
 ## 2.17.0: the not-done tasks of 2.16.0
 
 The owner: "do the not done tasks as 2.17.0" (2.16.0's entry: a call of

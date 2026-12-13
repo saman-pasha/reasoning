@@ -3,16 +3,19 @@
 An OpenAI-compatible endpoint for [OpenCode](https://opencode.ai), written
 in cocolog with `library(httpd)`. OpenCode sends its normal agent
 conversation, tools and stream; the endpoint appends the language guide to
-the system prompt, puts the task said again in controlled English after the
-task (C and Python), and forwards the request to an OpenAI-compatible model.
+the system prompt, puts after the task the programs this repository's
+reasoning derived for the functions the task names (method B, since
+reasoning 2.18.0), or, where it names none, the task said again in
+controlled English (C and Python), and forwards the request to an
+OpenAI-compatible model.
 
 Twelve model names are exposed:
 
 | model | guide and note |
 |---|---|
-| `c` | `prompts/c.md`, C with clang and the sanitizers, C99 through C23; the controlled English note |
-| `cocolog` | this repository's `coding/cocolog/SKILL.md`, `prompts/cocolog.md`; no note unless `CODING_ENDPOINT_CONTROLLED_LANGS` names cocolog |
-| `python` | `prompts/python.md`, Python 3 with `py_compile`, pytest or unittest; the controlled English note |
+| `c` | `prompts/c.md`, C with clang and the sanitizers, C99 through C23; the derived functions, else the controlled English note |
+| `cocolog` | this repository's `coding/cocolog/SKILL.md`, `prompts/cocolog.md`; the derived functions, and no controlled note unless `CODING_ENDPOINT_CONTROLLED_LANGS` names cocolog |
+| `python` | `prompts/python.md`, Python 3 with `py_compile`, pytest or unittest; the derived functions, else the controlled English note |
 | `c-r0`, `c-r2`, `c-r8` | the same C guide; `-r0` with no note, `-r2` and `-r8` as `c` |
 | `cocolog-r0`, `cocolog-r2`, `cocolog-r8` | the same cocolog guide; `-r0` with no note, `-r2` and `-r8` as `cocolog` |
 | `python-r0`, `python-r2`, `python-r8` | the same Python guide; `-r0` with no note, `-r2` and `-r8` as `python` |
@@ -165,9 +168,77 @@ opencode run --standalone --auto -m reasoning/c \
 `--auto` auto-approves OpenCode's shell and edit permissions; without it,
 OpenCode asks as usual.
 
+## The derived functions (method B)
+
+Since reasoning 2.18.0 the endpoint's first note is what the reasoning
+makes itself (`derive_note.pl`). Each line of the session's first user
+turn that reads as a signature with its meaning -- a list item, a line in
+backticks or a line of its own --
+
+```text
+- `count_primes(n: int) -> int: the number of primes from 2 to n.`
+  The lines after it, up to a blank line, go on with its meaning.
+```
+
+is a task of `program_derive/3` (`coding/plan/derive.pl`, method B): the
+model gives definitions and facts, the reasoning finds definitions from
+the facts itself, and the program is built, checked on the facts and on
+the edges of its inputs, and probed on bigger inputs. Each program made
+is written in the request's language (`program_source/3`,
+`coding/compiler/run.pl`: Python, C, or Cocolog in a `prolog` fence) and
+goes after the task in that turn:
+
+~~~text
+<the task, as the client sent it>
+
+# The functions the reasoning derived
+
+<what they are, and that the task decides>
+
+## count_primes(n: int) -> int: the number of primes from 2 to n.
+
+- count_primes(n) is the number of v from 1 to n such that is_prime(v)
+- is_prime(n) is ...
+
+```python
+<the program, with its runtime helpers>
+```
+~~~
+
+The agent still owns the files, the tools and the session: the note is
+knowledge the reasoning checked, not a reply. A turn whose content is a
+list of parts (OpenCode 2's) gets the note as one more text part.
+
+- A task gives at most `CODING_ENDPOINT_DERIVE_FUNCTIONS` functions (`4`),
+  each found once by its name; a task longer than
+  `CODING_ENDPOINT_DERIVE_MAX` characters (`12000`) gets none.
+- One function's search is small: `repairs(1)`,
+  `CODING_ENDPOINT_DERIVE_QUESTIONS` questions (`8`),
+  `CODING_ENDPOINT_DERIVE_PROBES` probe rounds (`1`) and
+  `CODING_ENDPOINT_DERIVE_SECONDS` of cputime a search (`5`). With
+  `CODING_ENDPOINT_DERIVE_LIBRARY=FILE` the concepts of a concept library
+  are known from the start, and the new ones are written there.
+- What a task gave is KEPT (`ep_derive_kept/5`, in the embedded store),
+  keyed by the task's text, the language and the reasoning's version, a
+  task that gave nothing too: the session's later turns send the same
+  first turn, and the next process reads the note from the store.
+- The model is `REASON_LIVE_*`'s, as the restatement's below (the IR
+  repair's settings where `REASON_LIVE_KEY` is unset). With no model,
+  nothing is derived and nothing is kept.
+- `CODING_ENDPOINT_DERIVE=off` derives nothing;
+  `CODING_ENDPOINT_DERIVE_LANGS` (`c,cocolog,python`) chooses the
+  languages.
+- A page may now take many inferences: `CODING_ENDPOINT_PAGE_LIMIT`
+  (`10000000000`; `100000000` through 2.17.0) is the page's limit, and
+  the search's seconds are what bound it.
+
+A task that names no function the reader reads, or whose functions
+method B makes none of, gets the controlled English note, below.
+
 ## The controlled English note
 
-The endpoint adds ONE note to a request, and only to C and Python: the
+Where method B makes no function, the endpoint adds this note, and only
+to C and Python: the
 task -- the session's first user turn -- said again in the controlled
 English this repository's reasoner reads, one sentence a line, after the
 task in that same turn:
@@ -294,8 +365,9 @@ completion request. A line carries the time, the session (`x-opencode-session`
 or Codex's `session-id`) and project
 ids, model, backend model, effort, `mode` (`reasoning`, `title`, or `plain`
 when the note is off),
-`reasoning`, the note's sentences (0 for no note; the number of checks
-through 1.17), `terms` (0 since 1.18.0), message and tool counts,
+`reasoning`, the controlled note's sentences (0 for no note; the number of
+checks through 1.17), `derived`, the functions method B made for the note
+(0 for none; since 2.18.0), `terms` (0 since 1.18.0), message and tool counts,
 `continued` (the extra backend calls made after a preamble), the HTTP
 status and the seconds. It also carries the backend's usage, the
 continuation's calls included, as
@@ -352,6 +424,15 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_TOKEN` | unset; one or more bearer tokens, comma-separated |
 | `CODING_ENDPOINT_ALLOW_ORIGIN` | the local OpenCode web origins |
 | `CODING_ENDPOINT_REASONING` | `on` for every model; `off` sends no note |
+| `CODING_ENDPOINT_DERIVE` | `on`; `off` derives no function (method B) |
+| `CODING_ENDPOINT_DERIVE_LANGS` | `c,cocolog,python`; the languages method B's note is sent for |
+| `CODING_ENDPOINT_DERIVE_FUNCTIONS` | `4`; the task's functions derived at most |
+| `CODING_ENDPOINT_DERIVE_QUESTIONS` | `8`; method B's questions for one function |
+| `CODING_ENDPOINT_DERIVE_PROBES` | `1`; the probe's rounds for one function |
+| `CODING_ENDPOINT_DERIVE_SECONDS` | `5`; cputime for one search |
+| `CODING_ENDPOINT_DERIVE_LIBRARY` | unset; a concept library file |
+| `CODING_ENDPOINT_DERIVE_MAX` | `12000`; a longer task gets no derived functions |
+| `CODING_ENDPOINT_PAGE_LIMIT` | `10000000000`; a page's inferences |
 | `CODING_ENDPOINT_CONTROLLED_LANGS` | `c,python`; the languages the note is sent for, `none` for none |
 | `CODING_ENDPOINT_CONTROLLED_MAX` | `12000`; a longer task gets no note |
 | `CODING_ENDPOINT_RESTATE` | `on`; `off` asks no model to restate a task |
@@ -476,6 +557,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 |---|---|
 | `httpd.pl` | the port, guards and `httpd_serve/2` |
 | `httpd_core.pl` | pages, JSON, backend call, the controlled English note, SSE synthesis, token/CORS, trace |
+| `derive_note.pl` | the derived functions: method B on the task's signatures, the note, kept |
 | `run-httpd.sh` | starts `httpd.pl` with the repository's library path |
 | `reasoning_core.pl` | obligations, contract and reasoner reading |
 | `ir_repair.pl` | the model's check of each reading, its help with a sentence read wrongly or not read, and what it taught, kept |
@@ -495,7 +577,8 @@ gave, `ir_checked` (right) and `ir_wrong`.
 - No incremental streaming: the backend reply is buffered.
 - A preamble continuation costs one more whole backend call; two at most,
   unless `CODING_ENDPOINT_CONTINUE_LIMIT` says otherwise.
-- One request at a time (`concurrency(none)`).
+- One request at a time (`concurrency(none)`), and a session's first
+  request waits for method B: some model calls and searches a function.
 - Every interface is bound; the bearer token is the guard.
 - A client that requests `stream: true` gets synthesized SSE, not live
   tokens.

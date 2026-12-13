@@ -41,6 +41,7 @@ coding/
   endpoint/
     httpd.pl          OpenCode's C, cocolog and Python models, in cocolog httpd
     httpd_core.pl     its pages, JSON, backend call and SSE synthesis
+    derive_note.pl    method B's programs for the task's functions, the note
     prompts/python.md Python's guide when the endpoint serves it
 ```
 
@@ -778,6 +779,11 @@ language's guide to the system prompt, keeps the client's conversation and
 tools, asks the backend for one whole reply, and synthesises the SSE
 response the client expects. It serves `/v1/chat/completions` and
 `/v1/models` (OpenCode) and `/v1/responses` (Codex), plus `/health`.
+Since reasoning 2.18.0 its note is method B's: for each function the
+task names by a signature line (`name(p: int) -> int: meaning`), the
+program `program_derive/3` made and checked, in the request's language,
+after the task (`derive_note.pl`; the controlled English note where it
+makes none).
 
 Twelve model names are exposed, three languages with four suite sizes:
 
