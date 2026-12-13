@@ -5,8 +5,7 @@
 # 20000 the model's thinking took the whole limit twice, and no reply was kept), its
 # second reply made it once a helper's index_error was no edge fault (its third, from
 # before that rule, is no longer asked). The replies are in cache/; a run with each
-# limit is answered from the files. The 28 tasks of 2.6.0, below, are stale under the
-# 2.7.0 prompt.
+# limit is answered from the files.
 
 running_max         made, 1 round(s), faults 0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
 second_largest      made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
@@ -26,12 +25,12 @@ made 1 of 1; every case right 1; cases right 9 of 9; every case right in all thr
 # 9 calls, 69 111 completion tokens; btree_levels at 64000, 3 calls, 85 831
 # completion tokens (40 086, 25 267 and 20 478).
 
-# tools/plan/bench.pl, the live run of reasoning 2.6.0: all 28 tasks under the 2.6.0
-# prompt (REASON_LIVE_EFFORT=medium, REASON_LIVE_MAX_TOKENS=20000). The 7 string tasks
-# were asked in a run before this one (8 calls) and are read here from cache/ (8 hits);
-# the 21 number tasks were asked again under the new prompt (24 calls; one reply stopped
-# at the token limit with no text and was asked once more). The 32 replies are in
-# cache/, so the same run again is answered from the files.
+# tools/plan/bench.pl, the 28 tasks of 2.6.0 asked again under the 2.7.0 prompt (reasoning
+# 2.7.1; REASON_LIVE_EFFORT=medium, REASON_LIVE_MAX_TOKENS=64000). A first try with 20000
+# made factorial and gcd, and is_prime's thinking took the whole limit twice; the model
+# then rested and the other 25 were not asked (a reply with no text rests nothing since
+# 2.7.1). The 32 replies of this run are in cache/, so the same run again is answered
+# from the files.
 
 factorial           made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
 gcd                 made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
@@ -41,10 +40,10 @@ collatz_steps       made, 1 round(s), faults 0  reference 4/4  cocolog 4/4  pyth
 count_divisors      made, 1 round(s), faults 0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
 fibonacci           made, 1 round(s), faults 0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
 power               made, 1 round(s), faults 0  reference 7/7  cocolog 7/7  python 7/7  c 7/7
-to_fahrenheit       made, 2 round(s), faults 2,0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
+to_fahrenheit       made, 1 round(s), faults 0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
 range_mean          made, 1 round(s), faults 0  reference 4/4  cocolog 4/4  python 4/4  c 4/4
 digital_root        made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
-smallest_divisor    made, 2 round(s), faults 1,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
+smallest_divisor    made, 3 round(s), faults 2,1,0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
 is_perfect          made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
 leap_year           made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
 triangle_kind       made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
@@ -56,11 +55,11 @@ compound            made, 2 round(s), faults 3,0  reference 5/5  cocolog 5/5  py
 count_primes        made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
 reverse_string      made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
 count_vowels        made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
-is_palindrome       made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
+is_palindrome       made, 2 round(s), faults 1,0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
 word_count          made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
 caesar              made, 1 round(s), faults 0  reference 6/6  cocolog 6/6  python 6/6  c 6/6
 to_binary           made, 1 round(s), faults 0  reference 5/5  cocolog 5/5  python 5/5  c 5/5
-calculate           made, 2 round(s), faults 2,0  reference 9/9  cocolog 9/9  python 9/9  c 9/9
+calculate           made, 1 round(s), faults 0  reference 9/9  cocolog 9/9  python 9/9  c 9/9
 
 made 28 of 28; every case right 28; cases right 160 of 160; every case right in all three written programs 28
-live: [calls-32,prompt_tokens-5959,completion_tokens-141912,cache_write_tokens-0,cache_read_tokens-32384,cache_hits-8,cost_nanodollars-0]
+live: [calls-32,prompt_tokens-13261,completion_tokens-191565,cache_write_tokens-0,cache_read_tokens-58112,cache_hits-0,cost_nanodollars-0]

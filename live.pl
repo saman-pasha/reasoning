@@ -1708,10 +1708,15 @@ lv_ty_row_(adverb, L, Us, J, ty_adverb(L, M, W), W) :-
     lv_ty_word(J, word, W), memberchk(W, Us),
     lv_ty_meaning(J, W, M),
     lv_ty_other(L, J, M).
+%% A verb row with "forms" (the prompt asks them of every language but
+%% English) gives its forms, whatever classes of conjugation the language
+%% has; one with "base" its base, past and participle. Through 2.7.0 the
+%% forms were read only for a language with no class, and German's and
+%% French's verb rows, given as the prompt asks, were lost (test/live.pl's
+%% German check, red since).
 lv_ty_row_(verb, L, Us, J, Row, W) :-
-    \+ ty_conjugation(L, _, _),
-    !,
     lv_get(J, forms, Fs), is_list(Fs),
+    !,
     findall(T-P-F, ( member(Fj, Fs), lv_ty_form(L, Fj, T, P, F) ), TPFs),
     once(( member(_-_-F1, TPFs), memberchk(F1, Us) )),
     lv_ty_meaning_given(J, _),
@@ -2093,8 +2098,12 @@ lv_backend(System, User, Reply) :-
 %% A REPLY WITH NO TEXT IS ASKED ONCE MORE (since 2.4.0): a model can end
 %% its turn after a thinking block alone (twice in coding/plan/'s first
 %% runs), and such a reply is not kept (lv_reply_cut/2), so the second
-%% try is a call of its own. Only a second reply with no text fails the
-%% call and rests the model.
+%% try is a call of its own. A second reply with no text fails the call,
+%% and since 2.7.1 it does NOT rest the model: the host answered (200),
+%% and the fault is this request's -- a model whose thinking took the whole
+%% REASON_LIVE_MAX_TOKENS -- so the next request is asked. Rested, the
+%% 2.7.0 run of the 28 tasks of 2.6.0 lost the 25 after the one that was
+%% cut.
 lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
     lv_post(Api, Url, Key, Body, J),
     (   lv_reply_text(Api, J, Reply),
@@ -2107,7 +2116,7 @@ lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
         lv_backend_text(Api, Url, Key, Body, T1, Reply)
     ;   lv_stop_reason(J, Stop),
         format(atom(Why), 'a reply with no text (it stopped: ~w)', [Stop]),
-        lv_failed(_, 200, Why),
+        lv_failed(_, 200, Why, no_rest),
         fail
     ).
 
@@ -2312,8 +2321,12 @@ lv_usage(Api, J) :-
     ;   true
     ).
 
-%% a failed call says why once, and rests the model for five minutes
+%% a failed call says why once, and rests the model for five minutes (a
+%% reply with no text, lv_backend_text/6: no rest)
 lv_failed(E, Status, Resp) :-
+    lv_failed(E, Status, Resp, rest).
+
+lv_failed(E, Status, Resp, Rest) :-
     (   nonvar(E)
     ->  format(atom(Why), '~q', [E])
     ;   is_list(Resp)
@@ -2325,7 +2338,7 @@ lv_failed(E, Status, Resp) :-
     (   var(Status) -> S = none ; S = Status ),
     catch(format(user_error, "reason live: the model call failed (status ~w): ~w~n", [S, Why]), _, true),
     get_time(Now),
-    nb_setval('$reason_live_rest', Now),
+    ( Rest == rest -> nb_setval('$reason_live_rest', Now) ; true ),
     nb_setval('$reason_live_failure', failed(S, Now)).
 
 %% The last failed call's status (an HTTP status, or none) and its time;

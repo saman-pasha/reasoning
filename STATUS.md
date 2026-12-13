@@ -12,6 +12,38 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.7.1: the 28 tasks of 2.6.0 asked again, German verbs, no rest after a reply with no text
+
+The owner: "rerun the 28 stale tasks with the 2.7.0 prompt", then "Fix
+the RED test". A PATCH: two faults of library(reasoning/live) mended, and
+the replies of the run.
+
+- **The 28 tasks of 2.6.0 under the 2.7.0 prompt**
+  (`tools/plan/results.txt`, REASON_LIVE_EFFORT=medium,
+  REASON_LIVE_MAX_TOKENS=64000): 28 of 28 made, 160 of 160 cases right
+  by the reference and by each program written in Cocolog, Python and C.
+  32 calls, 191 565 completion tokens (2.6.0's run of the same tasks:
+  141 912). 25 in one round; smallest_divisor in three (a Pollard
+  factoring, then a search with no outcome within a million steps at
+  2^31 - 1, then a search the edges pass), compound in two (a
+  float_overflow at the edges no example named) and is_palindrome in two
+  (`get` of a string). The 32 replies are in `cache/`.
+- **A reply with no text rests nothing** (`lv_failed/4`'s `no_rest`):
+  the first try, at 20000 tokens, made factorial and gcd; is_prime's
+  thinking took the whole limit twice, the live layer rested the model
+  for five minutes as after a refused call, and the other 25 tasks were
+  not asked. The host had answered (200): the fault was the one
+  request's. A refused or failed call rests the model as before.
+- **A German or French verb row in the form the prompt asks is read**
+  (`lv_ty_row_/6`): the prompt asks every language but English for a
+  verb's "forms", and the reader read "forms" only for a language with no
+  class of conjugation. German (weak, weak_e, strong) and French (er,
+  rir) have classes, so their verb rows were lost, and test/live.pl's
+  check `German: a noun with a capital is a noun no table has, not a
+  name' was red (since 1.225.0 at least: STATUS.md's 1.226.0 entry). The
+  clause is chosen by what the row has, "forms" or "base", and the check
+  is green.
+
 ## 2.7.0: lists, in the IR, its writers and the fact sheet
 
 The owner, after a B-Tree asked of the plan path came back as a linear

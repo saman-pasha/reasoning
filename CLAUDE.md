@@ -206,13 +206,21 @@ lesson 15). What a session must keep:
   task in one round in the last run, and once more a thinking block alone
   in the runs before it). **A reply with no text and no tool call is
   never kept in the cache** (live.pl's `lv_reply_cut/2`, since 2.4.0):
-  kept, it answered every later try of the request with nothing.
+  kept, it answered every later try of the request with nothing. **And
+  since 2.7.1 it rests nothing** (`lv_failed/4`'s `no_rest`): the host
+  answered, the fault is the one request's, and the next request is
+  asked; rested, the first 2.7.0 run of the 28 tasks of 2.6.0 lost the 25
+  after the one whose thinking took the whole limit.
 * **The plan run wants `REASON_LIVE_MAX_TOKENS=20000`** (2.5.0): the
   prompt with ranges and edges makes the model think much longer; at the
   default 8 000 is_prime's reply was a thinking block cut at the limit,
   twice. The line that asks once more names the stop reason
   (`max_tokens`); each such try is a full limit of output tokens paid for
-  nothing, and none is kept. **A rest
+  nothing, and none is kept. **Since 2.7.0's prompt (lists, trees) the
+  run wants 64000**: at 20000 the B-Tree's and is_prime's thinking took
+  the whole limit, two tries each; a higher limit costs only what is used,
+  and the cache keys on it, so the whole bench is asked with one limit.
+  **A rest
   stops calls, not the cache** (`lv_post/5`): through 2.4.0 a failed call
   made every later task of the run `no model`, the cached ones too, as
   `program_plan/3` asked `reason_live_ready`; it asks `pla_model` now,
