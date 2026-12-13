@@ -880,7 +880,10 @@ say who read a sample (the session is a language model, not a person).
 **The sample tool** prints `# SHORT` for a kind with too few whole
 lines and asks one kind alone where it is named before the files; a
 reply with no text at a limit wants a higher `REASON_LIVE_MAX_TOKENS`
-(the nouns of sample 6 took 32 000).
+(the nouns of sample 6 took 32 000). **Since 2.20.1 live.pl asks such a
+reply once more with twice the limit** (`lv_body_again/4`,
+`REASON_LIVE_RETRY_MAX_TOKENS`, 32000, at most); a reply with no text
+that did not stop at the limit is asked again as it was.
 
 Since 1.238.0 (the 1.237.0 not-done list): **an item's text is the
 model's sentence where the writer only moved its words**

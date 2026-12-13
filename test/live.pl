@@ -21,7 +21,7 @@ main :-
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
     second_round, context, bad_reply, kinds, explanation, tagger, restate,
-    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, tools_cache, forget, kept_words,
+    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, retry_limit, tools_cache, forget, kept_words,
     checks_done.
 
 %% ---- the words an answer keeps (since 1.206.0) --------------------------------
@@ -746,6 +746,76 @@ host_sse([': ping', '',
           'data: {"choices":[{"index":0,"delta":{"content":"[]}"},"finish_reason":"stop"}]}', '',
           'data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"cost":0.000002}}', '',
           'data: [DONE]', '']).
+
+%% 2.20.1: a reply the limit cut with no text is asked once more with
+%% twice the limit, REASON_LIVE_RETRY_MAX_TOKENS at most; any other reply
+%% with no text is asked again as it was. The replies are files of the
+%% cache, keyed by the request, so the URL answers nothing and a request
+%% the files miss would fail the case.
+retry_limit :-
+    section('a second try of a reply the limit cut asks twice the limit'),
+    fresh,
+    scratch(Dir),
+    Url = 'http://127.0.0.1:9/v1/messages',
+    forall(member(V-X, ['REASON_API_CACHE'-Dir, 'REASON_LIVE_URL'-Url,
+                        'REASON_LIVE_MODEL'-m, 'REASON_LIVE_KEY'-k,
+                        'REASON_LIVE_API'-anthropic]),
+           setenv(V, X)),
+    catch(unsetenv('REASON_LIVE_EFFORT'), _, true),
+    catch(unsetenv('REASON_LIVE_RETRY_MAX_TOKENS'), _, true),
+    Cut = '{"content":[{"type":"thinking","thinking":"..."}],"stop_reason":"max_tokens","usage":{"input_tokens":2,"output_tokens":100}}',
+    Ended = '{"content":[{"type":"thinking","thinking":"..."}],"stop_reason":"end_turn","usage":{"input_tokens":2,"output_tokens":5}}',
+    Text = '{"content":[{"type":"text","text":"the answer"}],"stop_reason":"end_turn","usage":{"input_tokens":2,"output_tokens":150}}',
+    retry_file(Url, 100, sys, 'cut once', Cut),
+    retry_file(Url, 200, sys, 'cut once', Text),
+    setenv('REASON_LIVE_MAX_TOKENS', 100),
+    ( lv_backend(sys, 'cut once', R1) -> true ; R1 = none ),
+    check('cut at 100 tokens, it is asked once more at 200, and answered',
+          R1, 'the answer'),
+    retry_file(Url, 100, sys, 'ended', Ended),
+    retry_file(Url, 200, sys, 'ended', Text),
+    ( lv_backend(sys, ended, R2) -> true ; R2 = none ),
+    check('a reply that ended with no text is asked again as it was', R2,
+          none),
+    nb_setval('$reason_live_rest', 0),
+    setenv('REASON_LIVE_MAX_TOKENS', 20000),
+    retry_file(Url, 20000, sys, 'near the cap', Cut),
+    retry_file(Url, 32000, sys, 'near the cap', Text),
+    ( lv_backend(sys, 'near the cap', R3) -> true ; R3 = none ),
+    check('twice the limit is 32000 at most', R3, 'the answer'),
+    setenv('REASON_LIVE_MAX_TOKENS', 32000),
+    retry_file(Url, 32000, sys, 'at the cap', Cut),
+    ( lv_backend(sys, 'at the cap', R4) -> true ; R4 = none ),
+    check('a request at the cap is asked again as it was', R4, none),
+    nb_setval('$reason_live_rest', 0),
+    setenv('REASON_LIVE_RETRY_MAX_TOKENS', 150),
+    setenv('REASON_LIVE_MAX_TOKENS', 100),
+    retry_file(Url, 100, sys, 'own cap', Cut),
+    retry_file(Url, 150, sys, 'own cap', Text),
+    ( lv_backend(sys, 'own cap', R5) -> true ; R5 = none ),
+    check('REASON_LIVE_RETRY_MAX_TOKENS sets the cap', R5, 'the answer'),
+    findall(S-N, ( member(S, [max_tokens, length, end_turn, stop]),
+                   lv_body_again(S, json([model-m, max_tokens-100]),
+                                 json(P), _),
+                   memberchk(max_tokens-N, P) ),
+            Again),
+    check('the stops of the limit are max_tokens and length', Again,
+          [max_tokens-150, length-150, end_turn-100, stop-100]),
+    forall(member(V, ['REASON_API_CACHE', 'REASON_LIVE_URL', 'REASON_LIVE_MODEL',
+                      'REASON_LIVE_KEY', 'REASON_LIVE_API', 'REASON_LIVE_MAX_TOKENS',
+                      'REASON_LIVE_RETRY_MAX_TOKENS']),
+           catch(unsetenv(V), _, true)),
+    nb_setval('$reason_live_rest', 0),
+    fresh.
+
+%% The cache file of the request lv_backend/3 sends with Max tokens holds
+%% Reply.
+retry_file(Url, Max, System, User, Reply) :-
+    lv_body(anthropic, Url, m, Max, System, User, Body),
+    json_codes(Body, Codes),
+    reason_api_cache_file(Url, Codes, File),
+    atom_codes(Reply, RCodes),
+    reason_api_cache_put(File, RCodes).
 
 %% 1.183.0: tools/logic/live.pl's cache= files a log's tool turns under
 %% the requests that asked them. A conversation the stub answers writes the

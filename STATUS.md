@@ -12,6 +12,30 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.20.1: a reply the limit cut is asked again with twice the limit
+
+The owner: "fix the max_tokens retry to double the limit". The finding of
+the auto model's live run (NOTDONE.md, from 2.19.0): live.pl's second try
+of a reply with no text (`lv_backend_text/6`) sent the same request, so a
+thinking model that had used the whole `REASON_LIVE_MAX_TOKENS` (8000) on
+its first try used it again -- `count_primes`'s edge repair stopped so
+twice.
+
+- **Where a reply stopped at its limit** (`max_tokens`, or `length` from
+  an OpenAI-compatible host) **with no text**, the second try asks
+  `max_tokens` twice what it was, `REASON_LIVE_RETRY_MAX_TOKENS` (32000)
+  at most (`lv_body_again/4`); any other reply with no text, and a
+  request already at the cap, is asked again as it was. The message on
+  stderr says the new limit. The bench's generator has done the same
+  since 1.15.1.
+- test/live.pl's `retry_limit` serves each try from the reply cache
+  (no call): cut at 100 and answered at 200, an `end_turn` with no text
+  asked again as it was, 20000 to 32000, at the cap the same request,
+  the cap set by its variable, and the stops that count as the limit.
+- The cache keeps the doubled request's answer under the doubled request:
+  the same request asked again is asked once at the first limit (its
+  reply with no text is not kept) and then answered from the cache.
+
 ## 2.20.0: no guide for C or Python, measured
 
 The owner: "Benchmark if guide hasn't got any meaningful effect remove

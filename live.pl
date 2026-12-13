@@ -122,6 +122,10 @@
 %%                             sends no field); with openai, reasoning_effort
 %%                             (since 1.191.0)
 %%     REASON_LIVE_MAX_TOKENS  the reply's limit, thinking included (8000)
+%%     REASON_LIVE_RETRY_MAX_TOKENS  the most a second try of a reply the
+%%                             limit cut with no text may ask: it asks
+%%                             twice the limit, this at most (32000; since
+%%                             2.20.1)
 %%     REASON_LIVE_TIMEOUT     seconds a call may take (120)
 %%     REASON_LIVE_RETRIES     tries more of a call the host refused as busy
 %%                             (429, 5xx) or that failed on the way (4; since
@@ -2104,6 +2108,16 @@ lv_backend(System, User, Reply) :-
 %% REASON_LIVE_MAX_TOKENS -- so the next request is asked. Rested, the
 %% 2.7.0 run of the 28 tasks of 2.6.0 lost the 25 after the one that was
 %% cut.
+%%
+%% THE SECOND TRY OF A REPLY THE LIMIT CUT ASKS TWICE THE LIMIT (since
+%% 2.20.1; lv_body_again/4): where the reply stopped at its limit
+%% (max_tokens, length), the request is sent again with max_tokens twice
+%% what it was, REASON_LIVE_RETRY_MAX_TOKENS (32000) at most; any other
+%% reply with no text is asked again as it was. Through 2.20.0 the second
+%% try was the same request, and a thinking model that had used the whole
+%% limit used it again: count_primes's edge repair in the auto model's live
+%% run (coding/endpoint/README.md) stopped so twice. The bench's generator
+%% has done the same since 1.15.1 (coding/bench/v2/lang_gen.pl).
 lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
     lv_post(Api, Url, Key, Body, J),
     (   lv_reply_text(Api, J, Reply),
@@ -2111,14 +2125,36 @@ lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
     ->  true
     ;   lv_stop_reason(J, Stop),
         Tries > 1
-    ->  catch(format(user_error, "reason live: a reply with no text (it stopped: ~w); asking once more~n", [Stop]), _, true),
+    ->  lv_body_again(Stop, Body, Body1, Note),
+        catch(format(user_error, "reason live: a reply with no text (it stopped: ~w); asking once more~w~n", [Stop, Note]), _, true),
         T1 is Tries - 1,
-        lv_backend_text(Api, Url, Key, Body, T1, Reply)
+        lv_backend_text(Api, Url, Key, Body1, T1, Reply)
     ;   lv_stop_reason(J, Stop),
         format(atom(Why), 'a reply with no text (it stopped: ~w)', [Stop]),
         lv_failed(_, 200, Why, no_rest),
         fail
     ).
+
+%% lv_body_again(+Stop, +Body, -Body1, -Note): the request a second try
+%% sends, and the words that say how it differs ('' where it does not).
+lv_body_again(Stop, json(Pairs0), json(Pairs), Note) :-
+    memberchk(Stop, [max_tokens, length]),
+    memberchk(max_tokens-N0, Pairs0),
+    integer(N0),
+    lv_int('REASON_LIVE_RETRY_MAX_TOKENS', 32000, Cap),
+    N is min(Cap, 2 * N0),
+    N > N0,
+    !,
+    lv_pair_set(Pairs0, max_tokens, N, Pairs),
+    format(atom(Note), ' with max_tokens ~d', [N]).
+lv_body_again(_, Body, Body, '').
+
+lv_pair_set([], _, _, []).
+lv_pair_set([K-_|Ps], K, V, [K-V|Qs]) :-
+    !,
+    lv_pair_set(Ps, K, V, Qs).
+lv_pair_set([P|Ps], K, V, [P|Qs]) :-
+    lv_pair_set(Ps, K, V, Qs).
 
 %% Why a reply stopped: Anthropic's stop_reason, OpenAI's finish_reason
 %% (max_tokens and length are the limit: REASON_LIVE_MAX_TOKENS).

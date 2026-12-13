@@ -251,8 +251,9 @@ the request had Python's guide. The first request derived the functions
 model call, in 0.9 to 3.2 s each. `count_primes` was not derived this
 time: its first reply failed the edge check at `count_primes(2147483647)`,
 as in the second run, and its repair stopped at `max_tokens` (8000) with
-no text twice; the second try sends the same request with the same limit
-(NOTDONE.md). The agent wrote `count_primes` as the count of
+no text twice; the second try sent the same request with the same limit
+(since 2.20.1 it asks twice the limit, `REASON_LIVE_RETRY_MAX_TOKENS`,
+32000, at most). The agent wrote `count_primes` as the count of
 `is_prime(k)` from 2 to n, the design of its first reply, and its own 33
 tests pass; `cli.py` answers `prime 7`, `count 100`, `digits -1234`, a
 word it does not know and `prime x` as the task says.
@@ -548,6 +549,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_RESTATE` | `on`; `off` asks no model to restate a task |
 | `REASON_LIVE_API`, `_URL`, `_KEY`, `_MODEL` | the restatement's model; the IR repair's settings where `REASON_LIVE_KEY` is unset |
 | `REASON_LIVE_RESTATE_ROUNDS` | `3`; calls at most for one restatement |
+| `REASON_LIVE_RETRY_MAX_TOKENS` | `32000`; a reply the limit cut with no text is asked once more with twice the limit, this at most (since 2.20.1) |
 | `CODING_ENDPOINT_REASONING_MIN` | `2`; `ir_prep.pl`'s checks only since 1.18.0 |
 | `CODING_ENDPOINT_REASONING_MAX` | `2`; `ir_prep.pl`'s checks only since 1.18.0 |
 | `x-coding-reasoning` header | per request: `0`/`off` for no note, a number for the note |
