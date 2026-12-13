@@ -51,6 +51,21 @@
 %% are refused by name: each means another thing in another language. An
 %% int is 64 bits and a float a double, as the IR says.
 %%
+%% STRINGS (since 2.6.0): a parameter or a result may be a string, a
+%% sequence of Unicode code points. In a formula a string is written in
+%% single or double quotes ('abc', with \' \" \\ \n \t), + of two strings
+%% is the two one after the other, == != < <= > >= compare two strings in
+%% the order of their code points, and six calls work on them: len(s) its
+%% code points, code(s, i) the code point at index i (0 the first),
+%% substring(s, i, j) the code points from index i to index j (i included,
+%% j not), char(n) the string of one code point, str(n) an int's digits
+%% and int(s) the int a string of digits says (an optional - first) --
+%% the IR's len, code_at, slice, char, str and parse, which raise
+%% index_error, invalid_code and not_a_number where it raises them. A
+%% fold may add strings (start and term two strings: the term after the
+%% value), or take the max or the min of them. An example's string is a
+%% JSON string. A string parameter's min and max are lengths.
+%%
 %% plan_sheet/3 reads a sheet from the JSON a model replied (library(json)'s
 %% term); plan_program/4 builds sheets into one checked program;
 %% plan_examples/3 runs each example by coding/ir/program.pl's reference
@@ -60,15 +75,19 @@
 %%
 %% THE RANGES (since 2.5.0): a number parameter may say the least and the
 %% greatest value the task allows (`min', `max'; none, any value of its
-%% type). plan_edges/3 runs each function on the edges of its parameters'
+%% type), and a string parameter the least and the greatest length (since
+%% 2.6.0). plan_edges/3 runs each function on the edges of its parameters'
 %% ranges -- coding/ir/program.pl's values of the type that lie in the
-%% range, and the range's own ends -- one parameter at a time, the others
+%% range, and the range's own ends (for a string, the first example's
+%% string, repeated or cut to each end's length, a million code points at
+%% most) -- one parameter at a time, the others
 %% as in the sheet's first example that gives a value. An input that gives
 %% no outcome within a million steps is a fault: the computation is right
 %% (the examples said so) and too long, which 2.4.0's live run met in
 %% isqrt, a search up through 0 to n, right on every example and too long
-%% at 2^63 - 1. An input that raises int_overflow, float_overflow or
-%% zero_division where no example of the function raises it is said too,
+%% at 2^63 - 1. An input that raises int_overflow, float_overflow,
+%% zero_division, index_error, invalid_code or not_a_number where no
+%% example of the function raises it is said too,
 %% as a question: the model adds an example where the task means it, or
 %% changes the computation or the range where it does not. A range is
 %% KEPT: the program raises out_of_range for an argument outside it, after
@@ -139,9 +158,9 @@ pls_name_ok(N) :-
     \+ sub_atom(N, _, _, _, '__').
 
 pls_type(T0, What, T) :-
-    (   memberchk(T0, [int, float, bool])
+    (   memberchk(T0, [int, float, bool, string])
     ->  T = T0
-    ;   pls_error('~w must be int, float or bool; it was ~q', [What, T0]),
+    ;   pls_error('~w must be int, float, bool or string; it was ~q', [What, T0]),
         T = int
     ).
 
@@ -158,8 +177,8 @@ pls_params(Ps0, Params) :-
 
 %% Each parameter's range: range(Min, Max), `any' for a bound the sheet
 %% does not give. A bound is a JSON number or the text of one (a formula
-%% that is a number: `-9223372036854775808'), an int for an int; a bool
-%% has none.
+%% that is a number: `-9223372036854775808'), an int for an int, a
+%% length (an int of 0 or more) for a string; a bool has none.
 pls_ranges(Ps0, Params, Ranges) :-
     (   is_list(Ps0), length(Ps0, N), length(Params, N)
     ->  findall(P-R, ( nth1(I, Ps0, P0), nth1(I, Params, param(P, T)),
@@ -184,6 +203,9 @@ pls_bound(B0, T, P, Which, B) :-
     ->  pls_error('parameter ~w is a bool, which has no ~w', [P, Which]), B = any
     ;   pls_bound_number(B0, V), pls_bound_fits(T, V, B)
     ->  true
+    ;   T == string
+    ->  pls_error('parameter ~w is a string: its ~w is a length, an int of 0 or more; it was ~q', [P, Which, B0]),
+        B = any
     ;   pls_error('parameter ~w: ~w must be a number that is a ~w; it was ~q', [P, Which, T, B0]),
         B = any
     ).
@@ -192,7 +214,8 @@ pls_bound_number(V, V) :- number(V), !.
 pls_bound_number(A, V) :- atom(A), plan_formula(A, ok(num(_, V))).
 
 pls_bound_fits(int, V, V) :- integer(V), !.
-pls_bound_fits(float, V, F) :- number(V), F is float(V).
+pls_bound_fits(float, V, F) :- number(V), !, F is float(V).
+pls_bound_fits(string, V, V) :- integer(V), V >= 0.
 
 pls_param(P0, I, param(N, T)) :-
     pls_field(P0, name, '', N0),
@@ -327,7 +350,7 @@ pls_examples(Ex0, Params, Result, _, Examples) :-
     ).
 
 pls_example(X, I, Params, Result, example(Args, Outcome)) :-
-    pls_field(X, args, none, A0),
+    pls_field(X, args, '$none', A0),
     length(Params, NP),
     (   is_list(A0), length(A0, NP)
     ->  (   maplist(pls_arg, Params, A0, Args) -> true
@@ -335,12 +358,12 @@ pls_example(X, I, Params, Result, example(Args, Outcome)) :-
         )
     ;   pls_error('example ~d: args must be a list with one value for each parameter (~d)', [I, NP]), fail
     ),
-    pls_field(X, value, none, V0),
-    pls_field(X, raise, none, K0),
-    (   K0 \== none
+    pls_field(X, value, '$none', V0),
+    pls_field(X, raise, '$none', K0),
+    (   K0 \== '$none'
     ->  format(atom(W), 'example ~d (raise)', [I]),
         pls_name(K0, W, K), Outcome = raised(K)
-    ;   V0 \== none, pls_ex_value(Result, V0, V)
+    ;   V0 \== '$none', pls_ex_value(Result, V0, V)
     ->  Outcome = value(V)
     ;   pls_error('example ~d: value must be a ~w, or raise a kind', [I, Result]), fail
     ).
@@ -353,14 +376,15 @@ pls_ex_value(float, V, F) :- number(V), !, F is float(V).
 pls_ex_value(bool, @(true), true) :- !.
 pls_ex_value(bool, @(false), false) :- !.
 pls_ex_value(bool, true, true) :- !.
-pls_ex_value(bool, false, false).
+pls_ex_value(bool, false, false) :- !.
+pls_ex_value(string, V, S) :- atom(V), atom_string(V, S), pgc_string(S).
 
 %% ---- the formula language -------------------------------------------------------------
 %%
 %% plan_formula(+Text, -Result): ok(AST) or error(Message). The AST:
-%% num(int, N), num(float, F), bool(B), name(N), call(F, Args),
-%% bin(Op, A, B) (add sub mul div quot rem eq ne lt le gt ge and or),
-%% un(Op, A) (neg not), cond(C, A, B).
+%% num(int, N), num(float, F), bool(B), str(S) (S a string), name(N),
+%% call(F, Args), bin(Op, A, B) (add sub mul div quot rem eq ne lt le gt
+%% ge and or), un(Op, A) (neg not), cond(C, A, B).
 
 plan_formula(Text, Result) :-
     catch(( atom_codes(Text, Cs),
@@ -376,9 +400,14 @@ plan_formula(Text, Result) :-
           pls_syntax(Msg),
           ( format(atom(M2), '`~w\' does not read: ~w', [Text, Msg]), Result = error(M2) )).
 
-%% -- tokens: num(Kind, N), name(N), kw(W), op(Text), bad(Text)
+%% -- tokens: num(Kind, N), str(S), name(N), kw(W), op(Text), bad(Text)
 
 pls_tokens([], []).
+pls_tokens([Q|Cs], [str(S)|Ts]) :-
+    ( Q =:= 0'' ; Q =:= 0'" ), !,
+    pls_quoted(Cs, Q, Body, Rest),
+    string_codes(S, Body),
+    pls_tokens(Rest, Ts).
 pls_tokens([C|Cs], Ts) :-
     pls_space(C), !,
     pls_tokens(Cs, Ts).
@@ -406,6 +435,27 @@ pls_tokens([C|_], _) :-
     atom_codes(A, [C]),
     format(atom(M), 'the character `~w\' is no part of a formula', [A]),
     throw(pls_syntax(M)).
+
+%% A string's text up to its closing quote, the same quote it opened
+%% with: \' \" \\ \n \t are the quote, the backslash, a new line and a tab.
+pls_quoted([], _, _, _) :-
+    throw(pls_syntax('a string has no closing quote')).
+pls_quoted([Q|Cs], Q, [], Cs) :- !.
+pls_quoted([0'\\, C|Cs], Q, [D|Ds], Rest) :- !,
+    (   pls_escape(C, D) -> true
+    ;   atom_codes(A, [0'\\, C]),
+        format(atom(M), '`~w\' is no escape in a string: write \\\' \\" \\\\ \\n or \\t', [A]),
+        throw(pls_syntax(M))
+    ),
+    pls_quoted(Cs, Q, Ds, Rest).
+pls_quoted([C|Cs], Q, [C|Ds], Rest) :-
+    pls_quoted(Cs, Q, Ds, Rest).
+
+pls_escape(0'', 0'').
+pls_escape(0'", 0'").
+pls_escape(0'\\, 0'\\).
+pls_escape(0'n, 10).
+pls_escape(0't, 9).
 
 pls_space(C) :- memberchk(C, [0' , 0'\t, 0'\n, 0'\r]).
 pls_letter(C) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C =:= 0'_ ).
@@ -464,6 +514,7 @@ pls_digits_over(Ds) :- atom_codes('9223372036854775808', Ds).
 
 pls_tok_text(num(_, over), '9223372036854775808') :- !.
 pls_tok_text(num(_, N), T) :- format(atom(T), '~w', [N]).
+pls_tok_text(str(S), T) :- pls_show(str(S), 0, T).
 pls_tok_text(name(N), N).
 pls_tok_text(kw(W), W).
 pls_tok_text(op(O), O).
@@ -538,6 +589,7 @@ pls_primary(_) --> [num(int, over)], !, { throw(pls_syntax('an int past 64 bits'
 pls_primary(num(K, N)) --> [num(K, N)], !.
 pls_primary(bool(true)) --> [kw(true)], !.
 pls_primary(bool(false)) --> [kw(false)], !.
+pls_primary(str(S)) --> [str(S)], !.
 pls_primary(call(F, Args)) --> [name(F), op('(')], !, pls_args(Args), pls_need(op(')')).
 pls_primary(bin(Op, A, B)) --> [kw(Op), op('(')], { memberchk(Op, [quot, rem]) }, !,
     pls_args(Args), pls_need(op(')')),
@@ -569,6 +621,11 @@ plan_said(AST, Text) :-
 
 pls_show(num(_, N), _, T) :- format(atom(T), '~w', [N]).
 pls_show(bool(B), _, B).
+pls_show(str(S), _, T) :-
+    string_codes(S, Cs),
+    phrase(pls_show_codes(Cs), Out),
+    atom_codes(Body, Out),
+    atomic_list_concat(['\'', Body, '\''], T).
 pls_show(name(N), _, N).
 pls_show(call(F, As), _, T) :-
     maplist(pls_show_arg, As, Ts),
@@ -590,6 +647,15 @@ pls_show(bin(Op, A, B), P, T) :-
     pls_paren(P, L, T0, T).
 
 pls_show_arg(A, T) :- pls_show(A, 0, T).
+
+pls_show_codes([]) --> [].
+pls_show_codes([C|Cs]) --> pls_show_code(C), pls_show_codes(Cs).
+
+pls_show_code(0'') --> !, [0'\\, 0''].
+pls_show_code(0'\\) --> !, [0'\\, 0'\\].
+pls_show_code(10) --> !, [0'\\, 0'n].
+pls_show_code(9) --> !, [0'\\, 0't].
+pls_show_code(C) --> [C].
 
 pls_paren(P, L, T0, T) :- ( P > L -> format(atom(T), '(~w)', [T0]) ; T = T0 ).
 
@@ -617,6 +683,10 @@ pls_op_show(rem, rem, 6).
 pls_ir(num(int, N), _, _, int(N), int).
 pls_ir(num(float, F), _, _, float(F), float).
 pls_ir(bool(B), _, _, bool(B), bool).
+pls_ir(str(S), _, _, string(S), string) :-
+    (   pgc_string(S) -> true
+    ;   throw(pls_type('a string holds a NUL or a surrogate, which no string of the IR holds'))
+    ).
 pls_ir(name(N), Env, _, var(N), T) :-
     (   memberchk(N-T, Env) -> true
     ;   findall(K, member(K-_, Env), Ks),
@@ -633,9 +703,17 @@ pls_ir(call(F, As), Env, Sigs, E, T) :-
     pls_number_or_say(TA, call(F, As)),
     pls_unary_type(Op, TA, T),
     E = unary(Op, IA).
+pls_ir(call(F, As), Env, Sigs, E, T) :-
+    pls_text_builtin(F, PTs, T), !,
+    length(As, NA), length(PTs, NP),
+    (   NA =:= NP -> true
+    ;   format(atom(M), '~w takes ~d arguments, not ~d', [F, NP, NA]), throw(pls_type(M))
+    ),
+    maplist(pls_ir_exact(Env, Sigs, F), As, PTs, IAs),
+    pls_text_ir(F, IAs, E).
 pls_ir(call(F, As), Env, Sigs, call(F, IAs), T) :-
     (   memberchk(F-sig(PTs, T), Sigs) -> true
-    ;   format(atom(M), '`~w\' is no function of this program, nor abs, float or trunc', [F]),
+    ;   format(atom(M), '`~w\' is no function of this program, nor one of abs, float, trunc, len, code, substring, char, str, int', [F]),
         throw(pls_type(M))
     ),
     length(As, NA), length(PTs, NP),
@@ -650,10 +728,11 @@ pls_ir(un(neg, A), Env, Sigs, unary(neg, IA), TA) :-
 pls_ir(un(not, A), Env, Sigs, unary(not, IA), bool) :-
     pls_ir(A, Env, Sigs, IA, TA),
     pls_bool_or_say(TA, un(not, A)).
-pls_ir(bin(Op, A, B), Env, Sigs, binary(Op, IA, IB), T) :-
+pls_ir(bin(Op, A, B), Env, Sigs, binary(Op1, IA, IB), T) :-
     pls_ir(A, Env, Sigs, IA, TA),
     pls_ir(B, Env, Sigs, IB, TB),
-    pls_binary_type(Op, TA, TB, bin(Op, A, B), T).
+    pls_binary_type(Op, TA, TB, bin(Op, A, B), T),
+    (   Op == add, TA == string -> Op1 = concat ; Op1 = Op ).
 pls_ir(cond(C, A, B), Env, Sigs, binary(or, binary(and, IC, IA), binary(and, unary(not, IC), IB)), bool) :-
     pls_lift(A, A1), pls_ir(A1, Env, Sigs, IA, TA),
     pls_lift(B, B1), pls_ir(B1, Env, Sigs, IB, TB),
@@ -661,7 +740,7 @@ pls_ir(cond(C, A, B), Env, Sigs, binary(or, binary(and, IC, IA), binary(and, una
     ->  pls_lift(C, C1), pls_ir(C1, Env, Sigs, IC, TC),
         pls_bool_or_say(TC, C)
     ;   plan_said(cond(C, A, B), S),
-        format(atom(M), '`~w\': an if ... then ... else ... that gives a number may stand as a whole value or in brackets, but not in the right side of `and\' or `or\', nor in a range\'s end', [S]),
+        format(atom(M), '`~w\': an if ... then ... else ... that gives a number or a string may stand as a whole value or in brackets, but not in the right side of `and\' or `or\', nor in a range\'s end', [S]),
         throw(pls_type(M))
     ).
 
@@ -673,9 +752,38 @@ pls_ir_arg(Env, Sigs, F, A, PT, IA) :-
         throw(pls_type(M))
     ).
 
+%% An argument of a string call: of the type it takes, exactly.
+pls_ir_exact(Env, Sigs, F, A, PT, IA) :-
+    pls_ir(A, Env, Sigs, IA, TA),
+    (   TA == PT -> true
+    ;   plan_said(A, S),
+        format(atom(M), '`~w\' is a ~w where ~w takes a ~w', [S, TA, F, PT]),
+        throw(pls_type(M))
+    ).
+
 pls_builtin(abs, abs).
 pls_builtin(float, float).
 pls_builtin(trunc, trunc).
+
+%% The calls on strings: each its parameters' types and its type, and the
+%% IR it is.
+pls_text_builtin(len, [string], int).
+pls_text_builtin(code, [string, int], int).
+pls_text_builtin(substring, [string, int, int], string).
+pls_text_builtin(char, [int], string).
+pls_text_builtin(str, [int], string).
+pls_text_builtin(int, [string], int).
+
+pls_text_ir(len, [S], unary(len, S)).
+pls_text_ir(code, [S, I], binary(code_at, S, I)).
+pls_text_ir(substring, [S, I, J], slice(S, I, J)).
+pls_text_ir(char, [N], unary(char, N)).
+pls_text_ir(str, [N], unary(str, N)).
+pls_text_ir(int, [S], unary(parse, S)).
+
+%% A name no function of a sheet may have: a call of it is the builtin.
+pls_builtin_name(F) :- pls_builtin(F, _).
+pls_builtin_name(F) :- pls_text_builtin(F, _, _).
 
 pls_unary_type(abs, T, T).
 pls_unary_type(float, _, float).
@@ -696,7 +804,13 @@ pls_bool_or_say(T, AST) :-
     ).
 
 pls_binary_type(Op, TA, TB, AST, T) :-
-    (   memberchk(Op, [add, sub, mul])
+    (   Op == add, ( TA == string ; TB == string )
+    ->  (   TA == string, TB == string -> T = string
+        ;   plan_said(AST, S),
+            format(atom(M), '`~w\' wants two numbers or two strings, and is given a ~w and a ~w (str(n) is the text of an int)', [S, TA, TB]),
+            throw(pls_type(M))
+        )
+    ;   memberchk(Op, [add, sub, mul])
     ->  pls_two_numbers(TA, TB, AST), pls_join(TA, TB, T)
     ;   Op == div
     ->  pls_two_numbers(TA, TB, AST), T = float
@@ -706,9 +820,14 @@ pls_binary_type(Op, TA, TB, AST, T) :-
             format(atom(M), '`~w\': quot and rem take two ints', [S]), throw(pls_type(M))
         )
     ;   memberchk(Op, [eq, ne])
-    ->  (   TA == bool, TB == bool -> true ; pls_two_numbers(TA, TB, AST) ), T = bool
+    ->  (   TA == bool, TB == bool -> true
+        ;   TA == string, TB == string -> true
+        ;   pls_two_numbers(TA, TB, AST)
+        ),
+        T = bool
     ;   memberchk(Op, [lt, le, gt, ge])
-    ->  pls_two_numbers(TA, TB, AST), T = bool
+    ->  (   TA == string, TB == string -> true ; pls_two_numbers(TA, TB, AST) ),
+        T = bool
     ;   pls_bool_or_say(TA, AST), pls_bool_or_say(TB, AST), T = bool
     ).
 
@@ -759,7 +878,12 @@ pls_function(sheet(F, Ps, T, Requires, Comp, _, Ranges), Sigs, function(F, Ps, T
     findall(P, member(param(P, _), Ps), Taken1),
     findall(G, member(G-_, Sigs), Fns),
     append(Taken1, Fns, Taken0),
-    catch(( forall(member(P, Taken1),
+    catch(( (   pls_builtin_name(F)
+            ->  format(atom(M1), '`~w\' is the name of a call the formulas have; give the function another name', [F]),
+                throw(pls_type(M1))
+            ;   true
+            ),
+            forall(member(P, Taken1),
                    (   memberchk(P, Fns)
                    ->  format(atom(M0), 'parameter `~w\' has a function\'s name', [P]),
                        throw(pls_type(M0))
@@ -788,18 +912,19 @@ pls_requires_ir([require(bad(_), _)|_], _, _, _) :-
 %% out_of_range. The edges are run inside the ranges alone, so an input
 %% outside them is one nothing checked, and the program refuses it rather
 %% than answer it: a computation that counts up through a max the model
-%% gave would answer wrong past it.
+%% gave would answer wrong past it. A string's range is its length's.
 pls_ranges_ir(Ps, Ranges, Stmts) :-
-    findall(if(binary(Op, var(P), Lit), [raise(out_of_range)], []),
+    findall(if(binary(Op, X, Lit), [raise(out_of_range)], []),
             ( member(param(P, T), Ps),
               memberchk(P-range(Lo, Hi), Ranges),
               ( Op = lt, B = Lo ; Op = gt, B = Hi ),
               number(B),
-              pls_bound_literal(T, B, Lit) ),
+              pls_bound_literal(T, P, B, X, Lit) ),
             Stmts).
 
-pls_bound_literal(int, B, int(B)).
-pls_bound_literal(float, B, float(B)).
+pls_bound_literal(int, P, B, var(P), int(B)).
+pls_bound_literal(float, P, B, var(P), float(B)).
+pls_bound_literal(string, P, B, unary(len, var(P)), int(B)).
 
 %% A condition: a formula of type bool. An if in it that gives a number
 %% is lifted out (pls_lift/2); one that gives a bool is said in place
@@ -971,10 +1096,14 @@ pls_comp(fold(Var, From, To, Start, Op, Term), T, Env, Sigs, Taken, Stmts) :-
     LEnv = [Var-int|Env],
     pls_slot_type(Start, 'fold (start)', Env, Sigs, TS),
     pls_slot_type(Term, 'fold (term)', LEnv, Sigs, TT),
-    pls_two_numbers_said(TS, TT, fold),
-    (   T == float -> AccT = float ; pls_join(TS, TT, AccT) ),
+    (   TS == string, TT == string
+    ->  (   Op == mul -> throw(pls_type('fold: op mul takes numbers; add, max and min take two strings too')) ; true ),
+        AccT = string
+    ;   pls_two_numbers_said(TS, TT, fold),
+        (   T == float -> AccT = float ; pls_join(TS, TT, AccT) )
+    ),
     pls_result_fits(AccT, T, fold),
-    pls_acc_base(Op, Base),
+    (   AccT == string, Op == add -> Base = text ; pls_acc_base(Op, Base) ),
     pls_fresh(Base, [Var|Taken], Acc),
     pls_value(Start, 'fold (start)', Env, Sigs, assign(Acc), AccT, SStart),
     (   memberchk(Op, [add, mul])
@@ -983,7 +1112,8 @@ pls_comp(fold(Var, From, To, Start, Op, Term), T, Env, Sigs, Taken, Stmts) :-
         ->  STerm = [], TermE = TE
         ;   pls_fresh(term, [Var, Acc|Taken], Tm), STerm = STerm0, TermE = var(Tm)
         ),
-        Step = [assign(Acc, binary(Op, var(Acc), TermE))]
+        (   AccT == string -> Op1 = concat ; Op1 = Op ),
+        Step = [assign(Acc, binary(Op1, var(Acc), TermE))]
     ;   pls_fresh(term, [Var, Acc|Taken], Tm),
         pls_value(Term, 'fold (term)', LEnv, Sigs, assign(Tm), AccT, STerm),
         ( Op == max -> Cmp = gt ; Cmp = lt ),
@@ -1062,7 +1192,7 @@ pls_range(From, To, Env, Sigs, IFrom, ITo) :-
 
 pls_two_numbers_said(TA, TB, Kind) :-
     (   memberchk(TA, [int, float]), memberchk(TB, [int, float]) -> true
-    ;   format(atom(M), '~w: start and term must be numbers', [Kind]),
+    ;   format(atom(M), '~w: start and term must be two numbers or two strings; they are a ~w and a ~w', [Kind, TA, TB]),
         throw(pls_type(M))
     ).
 
@@ -1142,10 +1272,13 @@ plan_mismatch_said(mismatch(F, Args, Said, Got), Text) :-
     Call =.. [F|Args],
     pls_outcome_said(Said, S),
     pls_outcome_said(Got, G),
-    format(atom(Text), 'example ~w: the example says ~w, and the sheet\'s formulas give ~w', [Call, S, G]).
+    format(atom(Text), 'example ~q: the example says ~w, and the sheet\'s formulas give ~w', [Call, S, G]).
 
-pls_outcome_said(value(V), T) :- format(atom(T), 'the value ~w', [V]).
+pls_outcome_said(value(V), T) :- format(atom(T), 'the value ~q', [V]).
 pls_outcome_said(raised(out_of_range), 'the error out_of_range (an argument is outside its parameter\'s min and max)') :- !.
+pls_outcome_said(raised(index_error), 'the error index_error (an index outside its string)') :- !.
+pls_outcome_said(raised(not_a_number), 'the error not_a_number (int(s) of a string that is not an optional - and digits)') :- !.
+pls_outcome_said(raised(invalid_code), 'the error invalid_code (char(n) of a number that is no code point)') :- !.
 pls_outcome_said(raised(K), T) :- format(atom(T), 'the error ~w', [K]).
 pls_outcome_said(limit, 'no answer within a million steps (a loop that does not end?)').
 pls_outcome_said(failed, 'nothing').
@@ -1204,11 +1337,35 @@ pls_base_args(Exs, Base) :-
 pls_edge_args(Ps, Ranges, Base, Args) :-
     nth1(I, Ps, param(P, T)),
     (   memberchk(P-R, Ranges) -> true ; R = range(any, any) ),
-    pls_edge_value(T, R, V),
+    nth1(I, Base, B),
+    pls_edge_value(T, R, B, V),
     I0 is I - 1,
     length(Pre, I0),
     append(Pre, [_|Post], Base),
     append(Pre, [V|Post], Args).
+
+pls_edge_value(string, range(Lo, Hi), B, V) :- !,
+    (   program_values(string, Vs), member(V, Vs),
+        string_length(V, N), pls_in(N, Lo, Hi)
+    ;   member(N0, [Lo, Hi]), integer(N0),
+        N is min(N0, 1000000),
+        pls_string_of_length(B, N, V)
+    ).
+pls_edge_value(T, R, _, V) :-
+    pls_edge_value(T, R, V).
+
+%% A string of N code points: S repeated and cut (`a' where S is empty).
+pls_string_of_length(S, N, V) :-
+    string_codes(S, Cs0),
+    (   Cs0 == [] -> Cs = [0'a] ; Cs = Cs0 ),
+    length(Cs, L),
+    K is N // L + 1,
+    length(Copies, K),
+    maplist(=(Cs), Copies),
+    append(Copies, All),
+    length(Take, N),
+    append(Take, _, All),
+    string_codes(V, Take).
 
 pls_edge_value(bool, _, V) :-
     member(V, [true, false]).
@@ -1226,15 +1383,30 @@ pls_in(V, Lo, Hi) :-
     ( Hi == any -> true ; V =< Hi ).
 
 pls_edge_fault(F, A, limit, N, _, T) :-
-    Call =.. [F|A],
+    pls_edge_call(F, A, Call),
     (   N =:= 1000000 -> Steps = 'a million steps' ; format(atom(Steps), '~d steps', [N]) ),
     format(atom(T), 'edge ~w: no outcome within ~w; every input in the ranges of the parameters must give its outcome within ~w: choose a computation of fewer steps, or give the range the task allows (min, max)', [Call, Steps, Steps]).
 pls_edge_fault(F, A, raised(K), _, Named, T) :-
-    memberchk(K, [int_overflow, float_overflow, zero_division]),
+    memberchk(K, [int_overflow, float_overflow, zero_division,
+                  index_error, invalid_code, not_a_number]),
     \+ memberchk(K, Named),
-    Call =.. [F|A],
+    pls_edge_call(F, A, Call),
     format(atom(T), 'edge ~w: raises ~w, and no example of ~w raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows', [Call, K, F]).
 pls_edge_fault(F, A, failed, _, _, T) :-
-    Call =.. [F|A],
+    pls_edge_call(F, A, Call),
     format(atom(T), 'edge ~w: no outcome (a fault of the rules, not of the sheet)', [Call]).
+
+%% The call of an edge as text, a string longer than 40 code points said
+%% by its start and its length.
+pls_edge_call(F, A, Call) :-
+    maplist(pls_edge_arg, A, Ts),
+    atomic_list_concat(Ts, ',', AT),
+    format(atom(Call), '~w(~w)', [F, AT]).
+
+pls_edge_arg(V, T) :-
+    (   string(V), string_length(V, N), N > 40
+    ->  sub_string(V, 0, 20, _, Start),
+        format(atom(T), '~q (a string of ~d code points, its first 20 these)', [Start, N])
+    ;   format(atom(T), '~q', [V])
+    ).
 

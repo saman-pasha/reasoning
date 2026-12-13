@@ -22,6 +22,13 @@
 %%   - AN INT BESIDE A FLOAT IS MADE A FLOAT FIRST, written float(...):
 %%     Python compares an int and a float exactly, which is not the IR's
 %%     meaning past 2^53.
+%%   - A STRING IS A str (since 2.6.0), whose index counts code points as
+%%     the IR's does; but Python's index may be negative and its slice
+%%     clips where the IR raises index_error, chr() makes a surrogate where
+%%     the IR raises invalid_code, and int() reads spaces, `+', `_' and
+%%     digits of other scripts where the IR raises not_a_number: _code(),
+%%     _slice(), _char() and _parse() say the IR's meaning. A literal is
+%%     written with escapes for all but printable ASCII.
 %%   - A NAME Python has -- a keyword, a soft keyword, a builtin the text
 %%     calls -- takes a `_' after it, as does a variable named like one of
 %%     the program's functions (which it would hide in its function)
@@ -43,7 +50,11 @@ program_python(Program, Text) :-
     Program = program(Name, Defs),
     pgp_fnames(Defs, FNames),
     pgp_functions(Defs, Program, FNames, Lines),
-    pgp_prelude(Name, Pre),
+    pgp_prelude(Name, Pre0),
+    (   program_has_strings(Program)
+    ->  pgp_string_helpers(SH), append(Pre0, SH, Pre)
+    ;   Pre = Pre0
+    ),
     append(Pre, Lines, All),
     atomic_list_concat(All, '\n', Body),
     atom_concat(Body, '\n', Text).
@@ -84,7 +95,7 @@ pgp_reserved(N) :-
                   import, in, is, lambda, nonlocal, not, or, pass, raise,
                   return, try, while, with, yield,
                   match, case, type,
-                  abs, float, int, math, super]).
+                  abs, float, int, math, super, len, str, chr, ord]).
 
 %% The Python name of each parameter and variable of a function: free of
 %% the reserved words, of every function's Python name and of each other.
@@ -181,6 +192,41 @@ pgp_prelude(Name, Lines) :-
              'def _trunc(x):',
              '    return _i(int(x))'].
 
+%% The string helpers, for a program with a string in it.
+pgp_string_helpers(
+    ['',
+     '',
+     'def _code(s, i):',
+     '    if i < 0 or i >= len(s):',
+     '        raise ProgramError(\'index_error\')',
+     '    return ord(s[i])',
+     '',
+     '',
+     'def _slice(s, i, j):',
+     '    if i < 0 or i > j or j > len(s):',
+     '        raise ProgramError(\'index_error\')',
+     '    return s[i:j]',
+     '',
+     '',
+     'def _char(n):',
+     '    if n < 1 or n > 0x10FFFF or 0xD800 <= n <= 0xDFFF:',
+     '        raise ProgramError(\'invalid_code\')',
+     '    return chr(n)',
+     '',
+     '',
+     'def _parse(s):',
+     '    neg = s[:1] == \'-\'',
+     '    d = s[1:] if neg else s',
+     '    if d == \'\':',
+     '        raise ProgramError(\'not_a_number\')',
+     '    for c in d:',
+     '        if c < \'0\' or c > \'9\':',
+     '            raise ProgramError(\'not_a_number\')',
+     '    t = d.lstrip(\'0\') or \'0\'',
+     '    if len(t) > 19:',
+     '        raise ProgramError(\'int_overflow\')',
+     '    return _i(-int(t) if neg else int(t))']).
+
 %% ---- functions ----------------------------------------------------------------------
 
 pgp_functions([], _, _, []).
@@ -201,6 +247,7 @@ pgp_functions([function(F, Ps, T, Body)|Ds], Program, FNames, Lines) :-
 pgp_hint(int, int).
 pgp_hint(float, float).
 pgp_hint(bool, bool).
+pgp_hint(string, str).
 pgp_hint(none, 'None').
 
 %% ---- statements ---------------------------------------------------------------------
@@ -332,6 +379,14 @@ pgp_expr(float(F), _, _, d(P, T), float) :-
     ( sub_atom(T, 0, 1, _, '-') -> P = 7 ; P = 9 ).
 pgp_expr(bool(true), _, _, d(9, 'True'), bool).
 pgp_expr(bool(false), _, _, d(9, 'False'), bool).
+pgp_expr(string(S), _, _, d(9, T), string) :-
+    pgp_string_literal(S, T).
+pgp_expr(slice(S, I, J), Ctx, Env, d(9, T), string) :-
+    pgp_expr(S, Ctx, Env, DS, _),
+    pgp_expr(I, Ctx, Env, DI, _),
+    pgp_expr(J, Ctx, Env, DJ, _),
+    pgp_text(DS, 0, XS), pgp_text(DI, 0, XI), pgp_text(DJ, 0, XJ),
+    format(atom(T), '_slice(~w, ~w, ~w)', [XS, XI, XJ]).
 pgp_expr(var(V), Ctx, Env, d(9, PyV), T) :-
     memberchk(V-T, Env),
     pgp_vname(Ctx, V, PyV).
@@ -392,9 +447,17 @@ pgp_binary(rem, DA, _, DB, _, d(9, T), int) :- !,
     pgp_text(DA, 0, XA),
     pgp_text(DB, 0, XB),
     format(atom(T), '_rem(~w, ~w)', [XA, XB]).
+pgp_binary(concat, DA, _, DB, _, d(5, T), string) :- !,
+    pgp_text(DA, 5, XA),
+    pgp_text(DB, 6, XB),
+    format(atom(T), '~w + ~w', [XA, XB]).
+pgp_binary(code_at, DA, _, DB, _, d(9, T), int) :- !,
+    pgp_text(DA, 0, XA),
+    pgp_text(DB, 0, XB),
+    format(atom(T), '_code(~w, ~w)', [XA, XB]).
 pgp_binary(Op, DA, TA, DB, TB, d(4, T), bool) :-
     pgp_compare(Op, Sym), !,
-    (   TA == bool
+    (   memberchk(TA, [bool, string])
     ->  CA = DA, CB = DB
     ;   pgp_numtype(TA, TB, NT),
         pgp_convert(DA, TA, NT, CA),
@@ -440,9 +503,40 @@ pgp_unary(not, DA, bool, d(3, T), bool) :- !,
 pgp_unary(float, DA, TA, D, float) :- !,
     pgp_convert(DA, TA, float, D).
 pgp_unary(trunc, DA, int, DA, int) :- !.
-pgp_unary(trunc, DA, float, d(9, T), int) :-
+pgp_unary(trunc, DA, float, d(9, T), int) :- !,
     pgp_text(DA, 0, X),
     format(atom(T), '_trunc(~w)', [X]).
+pgp_unary(Op, DA, _, d(9, T), RT) :-
+    pgp_string_fn(Op, Fn, RT),
+    pgp_text(DA, 0, X),
+    format(atom(T), '~w(~w)', [Fn, X]).
+
+pgp_string_fn(len, len, int).
+pgp_string_fn(char, '_char', string).
+pgp_string_fn(str, str, string).
+pgp_string_fn(parse, '_parse', int).
+
+%% A Python literal of a string: printable ASCII as it is (a quote and a
+%% backslash escaped), each other code point as \xHH, \uHHHH or
+%% \UHHHHHHHH.
+pgp_string_literal(S, T) :-
+    string_codes(S, Cs),
+    phrase(pgp_lit_codes(Cs), Out),
+    atom_codes(Body, Out),
+    atomic_list_concat(['\'', Body, '\''], T).
+
+pgp_lit_codes([]) --> [].
+pgp_lit_codes([C|Cs]) --> pgp_lit_code(C), pgp_lit_codes(Cs).
+
+pgp_lit_code(0'\\) --> !, "\\\\".
+pgp_lit_code(0'') --> !, "\\'".
+pgp_lit_code(C) --> { C >= 32, C =< 126 }, !, [C].
+pgp_lit_code(C) -->
+    {   C < 256 -> format(codes(H), '\\x~|~`0t~16r~2+', [C])
+    ;   C < 65536 -> format(codes(H), '\\u~|~`0t~16r~4+', [C])
+    ;   format(codes(H), '\\U~|~`0t~16r~8+', [C])
+    },
+    H.
 
 %% -X, with X bracketed where it is not a name, a literal or a call, or
 %% where its text begins with a minus.
@@ -470,6 +564,8 @@ pgp_driver(Program, Name, FNames, File, Calls) :-
     format("_m = importlib.util.module_from_spec(_spec)~n_spec.loader.exec_module(_m)~n~n~n", []),
     format("def _pl(v):~n", []),
     format("    if v is None:~n        return 'none'~n", []),
+    format("    if isinstance(v, str):~n", []),
+    format("        return '\"' + ''.join(c if ' ' <= c <= '~~' and c not in '\"\\\\' else '\\\\x%X\\\\' % ord(c) for c in v) + '\"'~n", []),
     format("    if isinstance(v, bool):~n        return 'true' if v else 'false'~n", []),
     format("    if isinstance(v, int):~n        return str(v)~n", []),
     format("    r = repr(v)~n", []),
@@ -497,4 +593,5 @@ pgp_driver(Program, Name, FNames, File, Calls) :-
 pgp_literal(float, A, X) :- integer(A), !, F is float(A), format(atom(X), '~w', [F]).
 pgp_literal(bool, true, 'True') :- !.
 pgp_literal(bool, false, 'False') :- !.
+pgp_literal(string, S, X) :- !, pgp_string_literal(S, X).
 pgp_literal(_, A, X) :- format(atom(X), '~w', [A]).

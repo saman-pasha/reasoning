@@ -12,6 +12,82 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.6.0: strings, in the IR, its writers and the fact sheet
+
+The owner, after a calculator made from a task in words had to take its
+operator as a number code: "add strings to the fact sheet". A MINOR
+version: a type, its constructs, three errors, a writer's helpers, a
+sheet's formula syntax and calls, a string range and seven tasks are new.
+
+| file | what |
+|---|---|
+| `coding/ir/program.pl` | the type `string`: Unicode code points, 1 to 0x10FFFF and no surrogate (no NUL). `string(S)`, `slice(S, I, J)`, unary `len`, `char`, `str` and `parse`, binary `concat` and `code_at`, and eq to ge on two strings in the order of their code points. `index_error`, `invalid_code` and `not_a_number` (a text's form asked before its size, `int_overflow`). A string a construct makes costs the reference a step a code point. `program_values(string, _)`: 27 strings (the empty one, letters past ASCII and past U+FFFF, the texts of the 64-bit bounds and just past them, texts `parse` refuses, 300 code points). `program_has_strings/1` |
+| `coding/compiler/cocolog.pl`, `python.pl`, `c.pl` | each writes the IR's string meaning: Cocolog's strings (the file sets `double_quotes`), `string_concat/3`, the standard order, and helpers that raise where Cocolog's predicates fail; Python's `str` with `_code()`, `_slice()`, `_char()`, `_parse()`; C's `PG_str` (a length and `int32_t` code points), static literals, slices as views, and one list of the strings a call made, freed after it |
+| `coding/compiler/run.pl` | reads a `"..."` of an outcome as a string |
+| `coding/programs/texts.pl` | 13 functions of strings, 39 stated cases: the third program the writers are held to |
+| `coding/plan/sheet.pl` | the type `string` for a parameter and a result; a text in single or double quotes in a formula; `+` of two strings; `len`, `code`, `substring`, `char`, `str`, `int`; a fold that adds strings or takes their max or min; a string example a JSON string; a string range is its length's, kept and run on its edges (the first example's string repeated or cut to each end's length); an edge's `index_error`, `invalid_code` or `not_a_number` no example names is a fault; a function may not have the name of one of the calls |
+| `coding/plan/ask.pl` | the prompt says the string type, its calls and its errors, a string's range, and the if in brackets |
+| `coding/plan/tasks.pl` | 7 string tasks, 41 cases: reverse_string, count_vowels, is_palindrome, word_count, caesar (k up to 2^63 - 1), to_binary and calculate, a calculator of a text such as `12+30`: 28 tasks, 160 cases |
+| `test/program.pl` | the texts program by the reference and by each writer: its 39 cases and 6 925 calls over the edges, every outcome the same; seven refusals of the check; a string past the step limit |
+| `test/plan.pl` | 7 hand-written string sheets (a fold that adds strings and one that takes the max, an all, a count with a refusal, a formula with a string if, a first and a calculator of a text) by the reference and each writer; the string formula syntax read and refused; five string faults of a sheet; a string's range kept and its edge; an index_error no example names; the hand-written calculator held to the task's nine cases |
+| `tutorials/15-plan.pl` | section 9: the calculator of a text, in three languages |
+
+What the work found:
+
+- A `sub_string/5` or a `string_code/3` out of range FAILS in Cocolog,
+  Python's slice CLIPS and its index may be negative, `chr()` makes a
+  surrogate, and `int()` reads `" 1"`, `"+1"`, `"1_0"`, `"١"` and refuses a
+  text of more than 4 300 digits with an error of its own: each writer
+  writes the IR's meaning out, and taking Python's slice check or C's
+  form check out made `test/program.pl` RED.
+- A string that doubles in a loop of 10 000 steps outgrew the memory of
+  the reference, and the kernel killed it: a string made is a step a code
+  point since.
+- Cocolog's `term_to_atom/2` of a string with a NUL writes the text to
+  the NUL alone: an IR string holds none.
+
+The live run of 2.6.0 (`tools/plan/bench.pl`, all 28 tasks under the
+2.6.0 prompt, REASON_LIVE_EFFORT=medium, REASON_LIVE_MAX_TOKENS=20000;
+the report is in `tools/plan/results.txt`): **28 of 28 tasks made, every
+case of every task right -- 160 of 160 -- by the reference and by each
+program written in Cocolog, Python and C.**
+
+- The 7 string tasks were asked first, alone: 8 calls, 3 456 prompt
+  tokens, 9 344 read from the model's cache, 27 823 completion tokens.
+  Six in one round; `calculate` in two: the first reply called `char`
+  with two arguments (a text and an index) at two places, the rules said
+  `char takes 1 arguments, not 2` for each, and the repair round wrote
+  both again.
+- Then all 28, the 7 string tasks read from `cache/` (8 hits) and the 21
+  number tasks asked again under the new prompt: 24 calls, 18 in one
+  round, `to_fahrenheit` (2 faults), `smallest_divisor` (1) and
+  `compound` (3) in two. One reply stopped at the 20 000-token limit
+  with no text and was asked once more (`lv_backend_text/6`). The run's
+  counts: 5 959 prompt tokens, 32 384 read from the model's cache,
+  141 912 completion tokens.
+- The 32 replies are in `cache/`, and the same run with a key that is no
+  key reads all 32 and calls nothing. 2.5.0's 25 replies stay in
+  `cache/`; they answer 2.5.0's prompt alone.
+
+The task said in words, `cocolog -s tools/plan/code.pl -- implement a
+simple calculator in cocolog`, was asked again under 2.6.0's prompt, and
+its reply is in `cache/` too. One round, 0 faults, and its 8 examples
+give the same outcome in the written Cocolog program as in the
+reference. Under 2.5.0 the model gave `calculator(a, b, op)` with three
+ints, as the prompt had no strings. Now it gives `calculate(expression)`,
+which reads a text such as `"12+30"` and gives a float.
+
+**A task the sheet language cannot hold is not refused** (a gap, not
+fixed): `implement a B-Tree in cocolog` asked by the same path gave
+`btree_search(keys, target)`, a linear search in a text such as
+`"1,3,5"`, in one round with 0 faults. The IR has no lists, records or
+trees, so the model made the task smaller, and the rules check a sheet
+against its own examples alone: a task with no stated cases cannot show
+that the program is not what it asked for. The same words asked of the
+model for a Cocolog program gave a B-Tree that held every invariant over
+500 keys at orders 3 to 7 (14 941 completion tokens, against the
+sheet's 9 408). Data structures in the IR come before such a task.
+
 ## 2.5.0: the edges of each function, in the ranges its task allows
 
 The step after 2.4.0 that the owner approved ("yes, next"): run each

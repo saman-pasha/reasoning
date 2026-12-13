@@ -34,6 +34,16 @@
 %%     evaluated into a variable of its own before a right operand that
 %%     can raise too, and before the call or the check the right one needs.
 %%   - A RAISE IS throw(program_error(Kind)).
+%%   - A STRING IS A Cocolog string (since 2.6.0): the file of a program
+%%     with a string in it sets double_quotes to string, so a literal
+%%     "..." is one, and its index counts characters, which are the IR's
+%%     code points. string_length/2, string_concat/3 and the standard
+%%     order (==, @<) are the IR's len, concat and comparisons; code_at,
+%%     slice, char, str and parse are helpers the writer adds at the end
+%%     of such a file (code_at__/3, slice__/4, char__/2, str__/2,
+%%     parse__/2), which raise index_error, invalid_code and not_a_number
+%%     where the IR does and Cocolog's own predicates would fail or take
+%%     another text.
 %%
 %% program_cocolog_driver/4 writes a file that loads the program file and
 %% runs Calls, each Id-call(Function, Args), printing one line a call,
@@ -132,7 +142,80 @@ pgk_file(Program, Name, Defs, Names) :-
     format("%% A raise is throw(program_error(Kind)). An integer past 64 bits~n", []),
     format("%% raises evaluation_error(int_overflow), and a float that is not~n", []),
     format("%% finite evaluation_error(float_overflow).~n", []),
-    forall(member(D, Defs), ( nl, pgk_function(Program, Names, D) )).
+    (   program_has_strings(Program)
+    ->  format("~n:- set_prolog_flag(double_quotes, string).~n", [])
+    ;   true
+    ),
+    forall(member(D, Defs), ( nl, pgk_function(Program, Names, D) )),
+    (   program_has_strings(Program)
+    ->  pgk_string_helpers(Hs),
+        forall(member(H, Hs), format("~w~n", [H]))
+    ;   true
+    ).
+
+%% The string helpers, for a program with a string in it.
+pgk_string_helpers(
+    ['',
+     '%% The string helpers of coding/compiler/cocolog.pl: each raises',
+     '%% the IR\'s error where the IR raises one.',
+     '',
+     'code_at__(S, I, C) :-',
+     '    string_length(S, N),',
+     '    (   I>=0,',
+     '        I<N',
+     '    ->  P is I+1,',
+     '        string_code(P, S, C)',
+     '    ;   throw(program_error(index_error))',
+     '    ).',
+     '',
+     'slice__(S, I, J, T) :-',
+     '    string_length(S, N),',
+     '    (   I>=0,',
+     '        I=<J,',
+     '        J=<N',
+     '    ->  L is J-I,',
+     '        sub_string(S, I, L, _, T)',
+     '    ;   throw(program_error(index_error))',
+     '    ).',
+     '',
+     'char__(C, S) :-',
+     '    (   C>=1,',
+     '        C=<1114111,',
+     '        \\+ ( C>=55296,',
+     '             C=<57343',
+     '           )',
+     '    ->  string_codes(S, [C])',
+     '    ;   throw(program_error(invalid_code))',
+     '    ).',
+     '',
+     'str__(N, S) :-',
+     '    number_codes(N, Cs),',
+     '    string_codes(S, Cs).',
+     '',
+     '%% The digits gathered below zero, so the least int is reached; a',
+     '%% positive number is negated after, which raises int_overflow past',
+     '%% 2^63 - 1.',
+     'parse__(S, V) :-',
+     '    string_codes(S, Cs),',
+     '    (   Cs=[0\'-|Ds]',
+     '    ->  Sign=neg',
+     '    ;   Ds=Cs,',
+     '        Sign=pos',
+     '    ),',
+     '    (   Ds\\==[],',
+     '        \\+ ( member(D, Ds),',
+     '             \\+ between(0\'0, 0\'9, D)',
+     '           )',
+     '    ->  foldl(digit__, Ds, 0, V0),',
+     '        (   Sign==neg',
+     '        ->  V=V0',
+     '        ;   V is -V0',
+     '        )',
+     '    ;   throw(program_error(not_a_number))',
+     '    ).',
+     '',
+     'digit__(D, V0, V) :-',
+     '    V is V0*10-(D-0\'0).']).
 
 pgk_function(Program, Names, function(F, Ps, T, Body)) :-
     memberchk(F-Target, Names),
@@ -335,6 +418,11 @@ pgk_zero(float(Z)) :- Z =:= 0.
 pgk_expr(int(N), _, _, val(N), int, true, Sc, Sc).
 pgk_expr(float(X), _, _, val(X), float, true, Sc, Sc).
 pgk_expr(bool(B), _, _, val(B), bool, true, Sc, Sc).
+pgk_expr(string(S), _, _, val(S), string, true, Sc, Sc).
+pgk_expr(slice(S, I, J), Ctx, Env, val(X), string, Pre, Sc0, Sc) :- !,
+    pgk_args([S, I, J], [string, int, int], Ctx, Env, [XS, XI, XJ], PreA, Sc0, Sc1),
+    pgk_temp('Text', X, Sc1, Sc),
+    pgk_and(PreA, slice__(XS, XI, XJ, X), Pre).
 pgk_expr(var(V), _, Env, val(X), T, true, Sc, Sc) :-
     memberchk(e(V, X, T), Env).
 pgk_expr(call(G, As), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
@@ -346,6 +434,14 @@ pgk_expr(call(G, As), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
     append(Vals, [X], Args),
     Call =.. [Target|Args],
     pgk_and(PreA, Call, Pre).
+pgk_expr(binary(concat, A, B), Ctx, Env, val(X), string, Pre, Sc0, Sc) :- !,
+    pgk_args([A, B], [string, string], Ctx, Env, [XA, XB], PreA, Sc0, Sc1),
+    pgk_temp('Text', X, Sc1, Sc),
+    pgk_and(PreA, string_concat(XA, XB, X), Pre).
+pgk_expr(binary(code_at, A, B), Ctx, Env, val(X), int, Pre, Sc0, Sc) :- !,
+    pgk_args([A, B], [string, int], Ctx, Env, [XA, XB], PreA, Sc0, Sc1),
+    pgk_temp('Code', X, Sc1, Sc),
+    pgk_and(PreA, code_at__(XA, XB, X), Pre).
 pgk_expr(binary(Op, A, B), Ctx, Env, val(X), bool, Pre, Sc0, Sc) :-
     pgk_bool_op(Op), !,
     pgk_test(binary(Op, A, B), Ctx, Env, G, Sc0, Sc1),
@@ -359,6 +455,12 @@ pgk_expr(unary(not, A), Ctx, Env, val(X), bool, Pre, Sc0, Sc) :- !,
     pgk_test(unary(not, A), Ctx, Env, G, Sc0, Sc1),
     pgk_temp('Bool', X, Sc1, Sc),
     Pre = ( G -> X = true ; X = false ).
+pgk_expr(unary(Op, A), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
+    pgk_string_op(Op, AT, T, Temp, Name), !,
+    pgk_args([A], [AT], Ctx, Env, [XA], PreA, Sc0, Sc1),
+    pgk_temp(Temp, X, Sc1, Sc),
+    G =.. [Name, XA, X],
+    pgk_and(PreA, G, Pre).
 pgk_expr(unary(Op, A), Ctx, Env, R, T, Pre, Sc0, Sc) :-
     pgk_expr(A, Ctx, Env, RA, TA, Pre, Sc0, Sc),
     pgk_term(RA, XA),
@@ -372,6 +474,13 @@ pgk_unary(trunc, float, X, _, ar(truncate(X)), int) :- !.
 pgk_unary(trunc, int, _, RA, RA, int).
 
 pgk_bool_op(Op) :- memberchk(Op, [eq, ne, lt, le, gt, ge, and, or]).
+
+%% A unary string operation: its argument's type, its type, the base of
+%% its value's name and the predicate that makes the value.
+pgk_string_op(len, string, int, 'Length', string_length).
+pgk_string_op(char, int, string, 'Text', char__).
+pgk_string_op(str, int, string, 'Text', str__).
+pgk_string_op(parse, string, int, 'Number', parse__).
 
 pgk_op(add, +).
 pgk_op(sub, -).
@@ -472,6 +581,10 @@ pgk_test(binary(Op, A, B), Ctx, Env, Goal, Sc0, Sc) :-
     (   TA == bool
     ->  pgk_term(RA, XA), pgk_term(RB, XB), Sc2 = Sc, PA1 = PA,
         ( Op == eq -> Test = (XA == XB) ; Test = (XA \== XB) )
+    ;   TA == string
+    ->  pgk_term(RA, XA), pgk_term(RB, XB), Sc2 = Sc, PA1 = PA,
+        pgk_order(Op, F2),
+        Test =.. [F2, XA, XB]
     ;   ( TA == int, TB == int -> T = int ; T = float ),
         pgk_ordered(RA, PA, RB, PB, RA1, PA1, Sc2, Sc),
         pgk_convert(RA1, TA, T, CA), pgk_convert(RB, TB, T, CB),
@@ -491,6 +604,15 @@ pgk_compare(lt, <).
 pgk_compare(le, =<).
 pgk_compare(gt, >).
 pgk_compare(ge, >=).
+
+%% Two strings compared: the standard order of two strings is the order
+%% of their code points.
+pgk_order(eq, ==).
+pgk_order(ne, \==).
+pgk_order(lt, @<).
+pgk_order(le, @=<).
+pgk_order(gt, @>).
+pgk_order(ge, @>=).
 
 pgk_and(true, G, G) :- !.
 pgk_and(G, true, G) :- !.
@@ -601,6 +723,10 @@ program_cocolog_driver(Program, File, Calls, Text) :-
 
 pgk_driver(Program, Names, File, Calls) :-
     format("%% The cases of ~w, written by coding/compiler/cocolog.pl.~n~n", [File]),
+    (   program_has_strings(Program)
+    ->  format(":- set_prolog_flag(double_quotes, string).~n", [])
+    ;   true
+    ),
     format(":- ensure_loaded(~q).~n~n", [File]),
     format("main :-~n    forall(case__(Id, Goal, Out), run__(Id, Goal, Out)).~n~n", []),
     format("run__(Id, Goal, Out) :-~n", []),

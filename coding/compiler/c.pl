@@ -26,6 +26,16 @@
 %%   - A RAISE IS A longjmp to the jmp_buf PG_handler points at, with the
 %%     kind in PG_raised: the caller sets the two up (the driver does).
 %%   - AN INT BESIDE A FLOAT IS MADE A FLOAT FIRST, written (double).
+%%   - A STRING IS A PG_str (since 2.6.0): a length and the code points,
+%%     each an int32_t, so a NUL is no end and an index counts code
+%%     points, as the IR's does. A string is never changed: a literal is a
+%%     static array, a slice a view of the string it is cut from, and
+%%     what PG_concat(), PG_char() and PG_str_of() make is kept in one
+%%     list that PG_strings_free() frees (the driver frees it after each
+%%     call; a program that makes more text in one call than the memory
+%%     holds raises out_of_memory, which the IR has not). PG_code(),
+%%     PG_slice(), PG_char() and PG_parse() raise the IR's errors, and
+%%     PG_cmp() orders two strings by their code points.
 %%   - A NAME C has -- a keyword, a name of the standard library, a name
 %%     ending in _t -- takes a `_' after it, as does a variable named like
 %%     one of the program's functions (program_c_name/3 says a function's
@@ -46,9 +56,14 @@ program_c(Program, Text) :-
     Program = program(Name, Defs),
     pgw_fnames(Defs, FNames),
     pgw_prelude(Name, Pre),
+    (   program_has_strings(Program)
+    ->  pgw_string_helpers(SH),
+        pgw_literal_arrays(Program, LA)
+    ;   SH = [], LA = []
+    ),
     pgw_protos(Defs, FNames, Protos),
     pgw_functions(Defs, Program, FNames, Lines),
-    append([Pre, Protos, Lines], All),
+    append([Pre, SH, LA, Protos, Lines], All),
     atomic_list_concat(All, '\n', Body),
     atom_concat(Body, '\n', Text).
 
@@ -276,6 +291,157 @@ pgw_prelude(Name, Lines) :-
              '}',
              ''].
 
+%% The string helpers, for a program with a string in it.
+pgw_string_helpers(
+    ['#include <stdlib.h>',
+     '#include <string.h>',
+     '',
+     'typedef struct {',
+     '    int64_t n;',
+     '    const int32_t *c;',
+     '} PG_str;',
+     '',
+     'typedef struct PG_block {',
+     '    struct PG_block *next;',
+     '    int32_t c[];',
+     '} PG_block;',
+     '',
+     'static PG_block *PG_blocks;',
+     '',
+     '/* Frees every string the calls made since the last time. */',
+     'void PG_strings_free(void)',
+     '{',
+     '    while (PG_blocks != NULL) {',
+     '        PG_block *b = PG_blocks;',
+     '        PG_blocks = b->next;',
+     '        free(b);',
+     '    }',
+     '}',
+     '',
+     'static int32_t *PG_new(int64_t n)',
+     '{',
+     '    PG_block *b = malloc(sizeof (PG_block) + (size_t) n * sizeof (int32_t));',
+     '    if (b == NULL)',
+     '        PG_raise("out_of_memory");',
+     '    b->next = PG_blocks;',
+     '    PG_blocks = b;',
+     '    return b->c;',
+     '}',
+     '',
+     'static inline int64_t PG_len(PG_str s)',
+     '{',
+     '    return s.n;',
+     '}',
+     '',
+     'static inline PG_str PG_concat(PG_str a, PG_str b)',
+     '{',
+     '    if (a.n == 0)',
+     '        return b;',
+     '    if (b.n == 0)',
+     '        return a;',
+     '    int32_t *c = PG_new(a.n + b.n);',
+     '    memcpy(c, a.c, (size_t) a.n * sizeof (int32_t));',
+     '    memcpy(c + a.n, b.c, (size_t) b.n * sizeof (int32_t));',
+     '    return (PG_str){a.n + b.n, c};',
+     '}',
+     '',
+     'static inline int64_t PG_code(PG_str s, int64_t i)',
+     '{',
+     '    if (i < 0 || i >= s.n)',
+     '        PG_raise("index_error");',
+     '    return s.c[i];',
+     '}',
+     '',
+     'static inline PG_str PG_slice(PG_str s, int64_t i, int64_t j)',
+     '{',
+     '    if (i < 0 || i > j || j > s.n)',
+     '        PG_raise("index_error");',
+     '    if (i == j)',
+     '        return (PG_str){0, NULL};',
+     '    return (PG_str){j - i, s.c + i};',
+     '}',
+     '',
+     'static inline PG_str PG_char(int64_t n)',
+     '{',
+     '    if (n < 1 || n > 0x10FFFF || (n >= 0xD800 && n <= 0xDFFF))',
+     '        PG_raise("invalid_code");',
+     '    int32_t *c = PG_new(1);',
+     '    c[0] = (int32_t) n;',
+     '    return (PG_str){1, c};',
+     '}',
+     '',
+     'static inline PG_str PG_str_of(int64_t v)',
+     '{',
+     '    uint64_t m = v < 0 ? (uint64_t) 0 - (uint64_t) v : (uint64_t) v;',
+     '    int32_t d[20];',
+     '    int k = 0;',
+     '    do {',
+     '        d[k++] = (int32_t) (\'0\' + m % 10);',
+     '        m /= 10;',
+     '    } while (m != 0);',
+     '    int64_t n = k + (v < 0);',
+     '    int32_t *c = PG_new(n);',
+     '    int64_t j = 0;',
+     '    if (v < 0)',
+     '        c[j++] = \'-\';',
+     '    while (k > 0)',
+     '        c[j++] = d[--k];',
+     '    return (PG_str){n, c};',
+     '}',
+     '',
+     '/* An optional - and the digits 0-9, gathered below zero so the least',
+     '   int is reached; the form is asked before the size. */',
+     'static inline int64_t PG_parse(PG_str s)',
+     '{',
+     '    bool neg = s.n > 0 && s.c[0] == \'-\';',
+     '    int64_t i = neg ? 1 : 0;',
+     '    if (i == s.n)',
+     '        PG_raise("not_a_number");',
+     '    for (int64_t k = i; k < s.n; k++)',
+     '        if (s.c[k] < \'0\' || s.c[k] > \'9\')',
+     '            PG_raise("not_a_number");',
+     '    int64_t v = 0;',
+     '    for (; i < s.n; i++)',
+     '        if (__builtin_mul_overflow(v, 10, &v) || __builtin_sub_overflow(v, s.c[i] - \'0\', &v))',
+     '            PG_raise("int_overflow");',
+     '    if (neg)',
+     '        return v;',
+     '    if (v == INT64_MIN)',
+     '        PG_raise("int_overflow");',
+     '    return -v;',
+     '}',
+     '',
+     'static inline int PG_cmp(PG_str a, PG_str b)',
+     '{',
+     '    int64_t n = a.n < b.n ? a.n : b.n;',
+     '    for (int64_t i = 0; i < n; i++)',
+     '        if (a.c[i] != b.c[i])',
+     '            return a.c[i] < b.c[i] ? -1 : 1;',
+     '    return a.n < b.n ? -1 : a.n > b.n;',
+     '}',
+     '']).
+
+%% The program's string literals, each once, in the order first met:
+%% PG_s1, PG_s2, ... (the empty string has none).
+pgw_literals(program(_, Defs), Ls) :-
+    findall(S, ( member(function(_, _, _, Body), Defs), pgw_sub_string(Body, S), string_length(S, L), L > 0 ), Ls0),
+    list_to_set(Ls0, Ls).
+
+pgw_sub_string(T, _) :- var(T), !, fail.
+pgw_sub_string(string(S), S) :- !.
+pgw_sub_string(T, S) :-
+    compound(T),
+    T =.. [_|Args],
+    member(A, Args),
+    pgw_sub_string(A, S).
+
+pgw_literal_arrays(Program, Lines) :-
+    pgw_literals(Program, Ls),
+    findall(L, ( nth1(I, Ls, S), string_codes(S, Cs),
+                 atomic_list_concat(Cs, ', ', Body),
+                 format(atom(L), 'static const int32_t PG_s~d[] = {~w};', [I, Body]) ), Lines0),
+    (   Lines0 == [] -> Lines = [] ; append(Lines0, [''], Lines) ).
+
 %% A prototype of each function.
 pgw_protos(Defs, FNames, Lines) :-
     findall(L, ( member(function(F, Ps, T, Body), Defs),
@@ -296,6 +462,7 @@ pgw_head(F, Ps, T, FNames, VNames, Head) :-
 pgw_ctype(int, int64_t).
 pgw_ctype(float, double).
 pgw_ctype(bool, bool).
+pgw_ctype(string, 'PG_str').
 pgw_ctype(none, void).
 
 %% ---- functions ----------------------------------------------------------------------
@@ -504,6 +671,21 @@ pgw_expr(float(F), _, _, d(P, T), float) :-
     ( sub_atom(T, 0, 1, _, '-') -> P = 7 ; P = 9 ).
 pgw_expr(bool(true), _, _, d(9, true), bool).
 pgw_expr(bool(false), _, _, d(9, false), bool).
+pgw_expr(string(S), Ctx, _, d(9, T), string) :-
+    (   string_length(S, 0)
+    ->  T = '(PG_str){0, NULL}'
+    ;   Ctx = x(Program, _, _, _),
+        pgw_literals(Program, Ls),
+        nth1(I, Ls, S0), S0 == S, !,
+        string_length(S, N),
+        format(atom(T), '(PG_str){~d, PG_s~d}', [N, I])
+    ).
+pgw_expr(slice(S, I, J), Ctx, Env, d(9, T), string) :-
+    pgw_expr(S, Ctx, Env, DS, _),
+    pgw_expr(I, Ctx, Env, DI, _),
+    pgw_expr(J, Ctx, Env, DJ, _),
+    pgw_text(DS, 0, XS), pgw_text(DI, 0, XI), pgw_text(DJ, 0, XJ),
+    format(atom(T), 'PG_slice(~w, ~w, ~w)', [XS, XI, XJ]).
 pgw_expr(var(V), Ctx, Env, d(9, CV), T) :-
     memberchk(V-T, Env),
     pgw_vname(Ctx, V, CV).
@@ -567,6 +749,19 @@ pgw_binary(rem, DA, _, DB, _, d(9, T), int) :- !,
     pgw_text(DA, 0, XA),
     pgw_text(DB, 0, XB),
     format(atom(T), 'PG_rem(~w, ~w)', [XA, XB]).
+pgw_binary(concat, DA, _, DB, _, d(9, T), string) :- !,
+    pgw_text(DA, 0, XA),
+    pgw_text(DB, 0, XB),
+    format(atom(T), 'PG_concat(~w, ~w)', [XA, XB]).
+pgw_binary(code_at, DA, _, DB, _, d(9, T), int) :- !,
+    pgw_text(DA, 0, XA),
+    pgw_text(DB, 0, XB),
+    format(atom(T), 'PG_code(~w, ~w)', [XA, XB]).
+pgw_binary(Op, DA, string, DB, _, d(P, T), bool) :-
+    pgw_compare(Op, Sym, P), !,
+    pgw_text(DA, 0, XA),
+    pgw_text(DB, 0, XB),
+    format(atom(T), 'PG_cmp(~w, ~w) ~w 0', [XA, XB, Sym]).
 pgw_binary(Op, DA, TA, DB, TB, d(P, T), bool) :-
     pgw_compare(Op, Sym, P), !,
     (   TA == bool
@@ -619,9 +814,18 @@ pgw_unary(not, DA, bool, d(7, T), bool) :- !,
 pgw_unary(float, DA, TA, D, float) :- !,
     pgw_convert(DA, TA, float, D).
 pgw_unary(trunc, DA, int, DA, int) :- !.
-pgw_unary(trunc, DA, float, d(9, T), int) :-
+pgw_unary(trunc, DA, float, d(9, T), int) :- !,
     pgw_text(DA, 0, X),
     format(atom(T), 'PG_trunc(~w)', [X]).
+pgw_unary(Op, DA, _, d(9, T), RT) :-
+    pgw_string_fn(Op, Fn, RT),
+    pgw_text(DA, 0, X),
+    format(atom(T), '~w(~w)', [Fn, X]).
+
+pgw_string_fn(len, 'PG_len', int).
+pgw_string_fn(char, 'PG_char', string).
+pgw_string_fn(str, 'PG_str_of', string).
+pgw_string_fn(parse, 'PG_parse', int).
 
 %% ---- the driver ---------------------------------------------------------------------
 %%
@@ -646,11 +850,21 @@ pgw_driver(Program, Defs, FNames, File, Calls) :-
     format("    else if (e == NULL) {~n        fputs(b, stdout);~n        fputs(\".0\", stdout);~n", []),
     format("    } else {~n        fwrite(b, 1, (size_t) (e - b), stdout);~n", []),
     format("        fputs(\".0\", stdout);~n        fputs(e, stdout);~n    }~n}~n~n", []),
+    (   program_has_strings(Program)
+    ->  format("static void PG_put_str(PG_str s)~n{~n    putchar('\"');~n", []),
+        format("    for (int64_t i = 0; i < s.n; i++) {~n", []),
+        format("        int32_t c = s.c[i];~n", []),
+        format("        if (c >= 32 && c <= 126 && c != '\"' && c != '\\\\')~n            putchar(c);~n", []),
+        format("        else~n            printf(\"\\\\x%X\\\\\", (unsigned) c);~n    }~n", []),
+        format("    putchar('\"');~n}~n~n", [])
+    ;   true
+    ),
     format("static void PG_put_atom(const char *s)~n{~n    putchar('\\'');~n", []),
     format("    for (; *s; s++) {~n        if (*s == '\\\\' || *s == '\\'')~n            putchar('\\\\');~n", []),
     format("        putchar(*s);~n    }~n    putchar('\\'');~n}~n~n", []),
+    (   program_has_strings(Program) -> Free = true ; Free = false ),
     forall(( member(function(F, Ps, T, _), Defs), memberchk(_-call(F, _), Calls) ),
-           pgw_runner(F, Ps, T, FNames)),
+           pgw_runner(F, Ps, T, FNames, Free)),
     format("int main(void)~n{~n", []),
     forall(member(Id-call(F, Args), Calls),
            (   once(program_signature(Program, F, PTs, _)),
@@ -660,7 +874,7 @@ pgw_driver(Program, Defs, FNames, File, Calls) :-
            )),
     format("    return 0;~n}~n", []).
 
-pgw_runner(F, Ps, T, FNames) :-
+pgw_runner(F, Ps, T, FNames, Free) :-
     memberchk(F-CF, FNames),
     length(Ps, N),
     pgw_upto(0, N, Is),
@@ -680,11 +894,13 @@ pgw_runner(F, Ps, T, FNames) :-
     ),
     format("    } else {~n        printf(\"case(%ld, raised(\", PG_id);~n", []),
     format("        PG_put_atom(PG_raised);~n        fputs(\"))\\n\", stdout);~n    }~n", []),
+    (   Free == true -> format("    PG_strings_free();~n", []) ; true ),
     format("    PG_handler = NULL;~n}~n~n", []).
 
 pgw_put(int) :- format("        printf(\"%lld\", (long long) PG_v);~n", []).
 pgw_put(float) :- format("        PG_put_double(PG_v);~n", []).
 pgw_put(bool) :- format("        fputs(PG_v ? \"true\" : \"false\", stdout);~n", []).
+pgw_put(string) :- format("        PG_put_str(PG_v);~n", []).
 
 pgw_upto(I, N, []) :- I >= N, !.
 pgw_upto(I, N, [I|Is]) :- I1 is I + 1, pgw_upto(I1, N, Is).
@@ -692,4 +908,12 @@ pgw_upto(I, N, [I|Is]) :- I1 is I + 1, pgw_upto(I1, N, Is).
 %% A call's argument as a C literal of its parameter's type.
 pgw_literal(float, A, X) :- integer(A), !, F is float(A), format(atom(X), '~w', [F]).
 pgw_literal(int, A, 'INT64_MIN') :- A =:= -9223372036854775808, !.
+pgw_literal(string, S, X) :- !,
+    (   string_length(S, 0)
+    ->  X = '(PG_str){0, NULL}'
+    ;   string_codes(S, Cs),
+        length(Cs, N),
+        atomic_list_concat(Cs, ', ', Body),
+        format(atom(X), '(PG_str){~d, (const int32_t[]){~w}}', [N, Body])
+    ).
 pgw_literal(_, A, X) :- format(atom(X), '~w', [A]).

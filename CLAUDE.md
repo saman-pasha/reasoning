@@ -94,7 +94,7 @@ writer**. What a session must keep:
   the text as a process, and `test/program.pl` compares every outcome with
   the reference's -- the stated cases and every function over
   `program_values/2`'s edges (7 894 calls of the calculator, 2 713 of the
-  shapes program, for each writer). A new writer is a target of the same
+  shapes program, 6 925 of the texts program, for each writer). A new writer is a target of the same
   sections (`written_cases/1`, `written_edges/1`, `refusal/1`, `names/1`);
   a new construct gets a function in `programs/shapes.pl` that uses it.
   **A zero is proved by a fault put in on purpose**: Python's flooring
@@ -218,6 +218,49 @@ lesson 15). What a session must keep:
   `program_plan/3` asked `reason_live_ready`; it asks `pla_model` now,
   which takes a resting model, and lv_post refuses a request not in the
   cache while the rest lasts.
+
+**reasoning 2.6.0 added strings** (the owner: "add strings to the fact
+sheet"): a type of the IR, of every writer and of the sheet
+(coding/README.md's sections, `coding/programs/texts.pl`, lesson 15's
+section 9). What a session must keep:
+
+* **A string of the IR holds no NUL and no surrogate** (`pgc_string/1`):
+  Cocolog's text made of an atom stops at a NUL (term_to_atom/2 of a
+  string with one writes the text to it), and library(json) refuses
+  `\u0000`; `char` of 0 or a surrogate raises `invalid_code` in every
+  target. An index counts code points in all three (Cocolog's
+  characters, Python's `str`, C's `int32_t` array).
+* **A string a construct makes costs the reference a step a code point**
+  (`pgi_made/1`): without it a loop that doubles a string ran 10 000 steps
+  and made a string past the memory, and the kernel killed the process
+  (the arm that took it out). A string edge of a max length is made at a
+  million code points at most for the same reason.
+* **A `"..."` is a string where a file says so**: `coding/programs/
+  texts.pl`, `coding/plan/tasks.pl`, `test/plan.pl` and lesson 15 set
+  `double_quotes` to `string` after their `use_module`s (a module's load
+  puts the flag back to codes); every other file of the repository keeps
+  codes, and `test/program.pl` makes its one string with `atom_string/2`.
+  A written Cocolog program with a string sets the flag at its head, and
+  so does its driver; `program_run/4,5` reads the outcomes with the flag
+  on (`pgr_outcomes/3`), each driver writing a string as `"..."` with
+  `\xHEX\` for all but printable ASCII.
+* **Each writer writes the IR's string meaning out** where its language's
+  is another: Python's negative index, clipping slice, `chr()` of a
+  surrogate and `int()` of spaces, `+`, `_`, other scripts' digits and
+  more than 4 300 digits (`_parse()` strips the zeros and counts 19);
+  Cocolog's `sub_string/5` and `string_code/3`, which fail where the IR
+  raises; C has no string, so `PG_str` is all of it. Each was proved by
+  taking it out: Python's clipping slice and C's parse with no form check
+  each made `test/program.pl` RED.
+* **C does not fix the order of a call's arguments**, and the C writer
+  writes nested calls: clang evaluates them from the first, as the IR
+  does, and texts case 16 (`add_texts("9223372036854775808", "x")`:
+  int_overflow, the first argument's error) holds it.
+* **The prompt changed** (`plan_prompt/1`: the string type, its calls, a
+  string's range, the three new errors of the edges, and `if C then A
+  else B` in brackets), so every reply of 2.5.0's run is stale. The run
+  of 2.6.0 asked all 28 tasks again (28 made, 160 of 160 cases right in
+  all three languages); its 32 replies are in `cache/`.
 
 ## The answer loop (the owner, 2026-12-07)
 

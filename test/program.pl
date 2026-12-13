@@ -6,7 +6,8 @@
 %% THE REFERENCE IS THE MEANING. program_call/4 runs the IR itself; a
 %% writer's program is run as a process of its own (coding/compiler/
 %% run.pl) on the same calls, and each outcome must be the same term:
-%% the stated cases of coding/programs/calculator.pl and shapes.pl, then
+%% the stated cases of coding/programs/calculator.pl, shapes.pl and
+%% texts.pl (strings, since 2.6.0), then
 %% every function over the edges of its arguments' types
 %% (program_values/2). Each writer -- Cocolog, Python (since 2.2.0), C
 %% (since 2.3.0) -- is held to the same sections. No model is asked
@@ -16,6 +17,7 @@
 :- use_module('coding/compiler/run.pl').
 :- use_module('coding/programs/calculator.pl').
 :- use_module('coding/programs/shapes.pl').
+:- use_module('coding/programs/texts.pl').
 
 main :-
     forall(member(S, [checker, reference,
@@ -45,6 +47,8 @@ checker :-
     check('the calculator passes the check', EC, []),
     shapes_program(S), program_check(S, ES),
     check('the shapes program passes the check', ES, []),
+    texts_program(X), program_check(X, EX),
+    check('the texts program passes the check', EX, []),
     forall(tp_bad(Label, Fs, Want),
            ( program_check(program(t, Fs), Got),
              atom_concat('refused: ', Label, L),
@@ -107,6 +111,29 @@ tp_bad('a function defined twice',
        [duplicate_function(f)]).
 tp_bad('a statement of no kind', [function(f, [], int, [frob(1)])],
        [shape(f, frob(1)), missing_return(f)]).
+tp_bad('a string added to an int',
+       [function(f, [param(s, string)], int, [return(binary(add, var(s), int(1)))])],
+       [type(f, binary(add, var(s), int(1)), numbers, string-int)]).
+tp_bad('a string compared with an int',
+       [function(f, [param(s, string)], bool, [return(binary(lt, var(s), int(1)))])],
+       [type(f, binary(lt, var(s), int(1)), 'two numbers or two strings', string-int)]).
+tp_bad('a slice by a float',
+       [function(f, [param(s, string)], string, [return(slice(var(s), int(0), float(1.0)))])],
+       [type(f, slice(var(s), int(0), float(1.0)), 'a string and two ints', string-int-float)]).
+tp_bad('str of a float',
+       [function(f, [param(x, float)], string, [return(unary(str, var(x)))])],
+       [type(f, unary(str, var(x)), an_int, float)]).
+tp_bad('a string literal that holds a NUL',
+       [function(f, [], string, [return(string(S))])],
+       [shape(f, string(S))]) :-
+    string_codes(S, [0'a, 0, 0'b]).
+tp_bad('a string literal that holds a surrogate',
+       [function(f, [], string, [return(string(S))])],
+       [shape(f, string(S))]) :-
+    string_codes(S, [0xD800]).
+tp_bad('a string returned from an int function',
+       [function(f, [param(s, string)], int, [return(var(s))])],
+       [return_value(f, int, string)]).
 
 %% ---- the reference ----------------------------------------------------------------
 
@@ -120,6 +147,16 @@ reference :-
     findall(I-G, ( shapes_case(I, F, A, W), program_call(S, F, A, G0),
                    G0 \== W, G = F/A-G0 ), BadS),
     check('every shapes case, by the reference', BadS, []),
+    texts_program(X),
+    findall(I-G, ( texts_case(I, F, A, W), program_call(X, F, A, G0),
+                   G0 \== W, G = F/A-G0 ), BadX),
+    check('every texts case, by the reference', BadX, []),
+    Long = program(t, [function(f, [param(s, string)], string,
+                                [while(bool(true), [assign(s, binary(concat, var(s), var(s)))]),
+                                 return(var(s))])]),
+    atom_string(ab, AB),
+    program_call(Long, f, [AB], [steps(10000)], OL),
+    check('a string past the step limit is stopped there (a step a code point made)', OL, limit),
     Forever = program(t, [function(f, [], int,
                                    [assign(i, int(0)),
                                     while(bool(true),
@@ -143,7 +180,12 @@ written_cases(Target) :-
         findall(I-call(F, A), shapes_case(I, F, A, _), CallsS),
         program_run(Target, S, CallsS, RS),
         tp_wrong(RS, shapes_case, WrongS),
-        check('every shapes case, by the written program', WrongS, [])
+        check('every shapes case, by the written program', WrongS, []),
+        texts_program(X),
+        findall(I-call(F, A), texts_case(I, F, A, _), CallsX),
+        program_run(Target, X, CallsX, RX),
+        tp_wrong(RX, texts_case, WrongX),
+        check('every texts case, by the written program', WrongX, [])
     ;   tp_absent(Target)
     ).
 
@@ -167,7 +209,11 @@ written_edges(Target) :-
         shapes_program(S),
         tp_edges(Target, S, shapes_domain, NS, DS),
         check('shapes calls over the edges', NS, 2713),
-        check('shapes calls where the two differ', DS, [])
+        check('shapes calls where the two differ', DS, []),
+        texts_program(X),
+        tp_edges(Target, X, texts_domain, NX, DX),
+        check('texts calls over the edges', NX, 6925),
+        check('texts calls where the two differ', DX, [])
     ;   tp_absent(Target)
     ).
 
@@ -214,7 +260,15 @@ cocolog_text :-
     program_cocolog(S, TS),
     tp_clause(TS, 'safe(', SF),
     check('the right side of an and knows what its left side showed', SF,
-          'safe(A, B, Return) :-\n    (   B=\\=0,\n        A//B>1\n    ->  Return=true\n    ;   Return=false\n    ).').
+          'safe(A, B, Return) :-\n    (   B=\\=0,\n        A//B>1\n    ->  Return=true\n    ;   Return=false\n    ).'),
+    texts_program(X),
+    program_cocolog(X, TX),
+    tp_clause(TX, 'repeat(', RP),
+    check('a string is a Cocolog string, made by string_concat/3', RP,
+          'repeat(S, N, Return) :-\n    (   N<0\n    ->  throw(program_error(negative))\n    ;   repeat__1(0, N, "", S, Return)\n    ).\nrepeat__1(K, N, R, S, Return) :-\n    (   K<N\n    ->  string_concat(R, S, Text__1),\n        K__1 is K+1,\n        repeat__1(K__1, N, Text__1, S, Return)\n    ;   Return=R\n    ).'),
+    tp_clause(TX, 'slice__(', SL),
+    check('a slice outside the string raises index_error, where sub_string/5 fails', SL,
+          'slice__(S, I, J, T) :-\n    string_length(S, N),\n    (   I>=0,\n        I=<J,\n        J=<N\n    ->  L is J-I,\n        sub_string(S, I, L, _, T)\n    ;   throw(program_error(index_error))\n    ).').
 
 %% The clauses of the text from the line that begins with Start to the
 %% first blank line after it.
@@ -242,6 +296,11 @@ python_text :-
     check('an int beside a float is made a float', B,
           'def between(x: float, lo: int, hi: int) -> bool:\n    return x >= float(lo) and x <= float(hi)'),
     tp_block(T, 'def _quot(', Q),
+    texts_program(X),
+    program_python(X, TX),
+    tp_block(TX, 'def count_of(', CO),
+    check('a slice is _slice(), which raises where Python\'s slice clips', CO,
+          'def count_of(s: str, c: str) -> int:\n    if len(c) != 1:\n        raise ProgramError(\'not_one_character\')\n    n = 0\n    i = 0\n    while i < len(s):\n        if _slice(s, i, _i(i + 1)) == c:\n            n = _i(n + 1)\n        i = _i(i + 1)\n    return n'),
     check('quot truncates where Python\'s // floors', Q,
           'def _quot(a, b):\n    if b == 0:\n        raise ProgramError(\'zero_division\')\n    q = abs(a) // abs(b)\n    return _i(q if (a < 0) == (b < 0) else -q)').
 
@@ -261,6 +320,14 @@ c_text :-
     tp_line_block(T, 'int64_t gcd(int64_t a, int64_t b)', G),
     check('a variable a loop first sets is declared at the head', G,
           'int64_t gcd(int64_t a, int64_t b)\n{\n    int64_t t;\n    int64_t x = PG_abs(a);\n    int64_t y = PG_abs(b);\n    while (y != 0) {\n        t = PG_rem(x, y);\n        x = y;\n        y = t;\n    }\n    return x;\n}'),
+    texts_program(X),
+    program_c(X, TX),
+    tp_line_block(TX, 'int64_t count_of(PG_str s, PG_str c)', CO),
+    check('a string is a PG_str, compared by PG_cmp()', CO,
+          'int64_t count_of(PG_str s, PG_str c)\n{\n    if (PG_len(c) != 1) {\n        PG_raise("not_one_character");\n    }\n    int64_t n = 0;\n    int64_t i = 0;\n    while (i < PG_len(s)) {\n        if (PG_cmp(PG_slice(s, i, PG_add(i, 1)), c) == 0) {\n            n = PG_add(n, 1);\n        }\n        i = PG_add(i, 1);\n    }\n    return n;\n}'),
+    tp_line_block(TX, 'static const int32_t PG_s2[] = {33, 32, 233, 8364, 128512};', L2),
+    check('a literal is a static array of its code points', L2,
+          'static const int32_t PG_s2[] = {33, 32, 233, 8364, 128512};\nstatic const int32_t PG_s3[] = {126};'),
     tp_block(T, 'static inline int64_t PG_rem(', R),
     check('rem of the least int by -1 is 0, never C\'s undefined %', R,
           'static inline int64_t PG_rem(int64_t a, int64_t b)\n{\n    if (b == 0)\n        PG_raise("zero_division");\n    if (b == -1)\n        return 0;\n    return a % b;\n}').

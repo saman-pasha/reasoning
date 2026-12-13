@@ -19,12 +19,20 @@
 %% is no sieve, and a million steps count the primes below some thousands;
 %% asked for every int, the model gave a max of its own once (2000), and
 %% once an example, 10 000, past a million steps.
+%% THE STRING TASKS (since 2.6.0) come last: reverse_string to
+%% calculate, a calculator of a text such as "12+30", the one the first
+%% demonstration of 2.5.0 could not ask (it had no strings, so its
+%% operator was a number code). caesar's k may be 2^63 - 1, which wraps
+%% to 7 and overflows where k is added before it is reduced; to_binary
+%% of 2^63 - 1 is 63 ones. A "..." in this file is a string.
 %% plan_task_check/3 runs a planned program on a task's cases by the IR's
 %% reference: Wrong is each Args-Said-Got where they differ, a float the
 %% same within a billionth of its size, or no_function(F) where the
 %% program has no function of the task's name.
 
 :- use_module('coding/ir/program.pl').
+
+:- set_prolog_flag(double_quotes, string).
 
 plan_task(factorial, factorial,
     'factorial(n: int) -> int: the factorial of n, 1 * 2 * ... * n, where the factorial of 0 is 1. Raise negative_input when n is negative.',
@@ -103,6 +111,37 @@ plan_task(count_primes, count_primes,
     'count_primes(n: int) -> int: how many prime numbers are less than n, for n at most 1000.',
     [[10]-value(4), [2]-value(0), [3]-value(1), [100]-value(25), [0]-value(0),
      [1000]-value(168)]).
+
+plan_task(reverse_string, reverse_string,
+    'reverse_string(s: string) -> string: the characters of s in the opposite order.',
+    [["abc"]-value("cba"), [""]-value(""), ["a"]-value("a"), ["héllo"]-value("olléh"),
+     ["日本😀"]-value("😀本日")]).
+plan_task(count_vowels, count_vowels,
+    'count_vowels(s: string) -> int: how many characters of s are one of a, e, i, o, u, A, E, I, O, U.',
+    [["Hello World"]-value(3), [""]-value(0), ["AEIOUaeiou"]-value(10), ["rhythm"]-value(0),
+     ["éa"]-value(1)]).
+plan_task(is_palindrome, is_palindrome,
+    'is_palindrome(s: string) -> bool: true when s reads the same from its end as from its start, each character as it is (a capital and a space count).',
+    [["racecar"]-value(true), ["abba"]-value(true), ["ab"]-value(false), [""]-value(true),
+     ["a"]-value(true), ["Aa"]-value(false)]).
+plan_task(word_count, word_count,
+    'word_count(s: string) -> int: how many words s has, a word being a run of characters none of which is a space (the character \' \').',
+    [["hello world"]-value(2), [""]-value(0), ["  a  b  "]-value(2), ["one"]-value(1),
+     [" "]-value(0)]).
+plan_task(caesar, caesar,
+    'caesar(s: string, k: int) -> string: s with each letter a to z moved k places forward in the alphabet, from z back to a, and each letter A to Z the same; every other character stays as it is. k can be any int, negative too.',
+    [["abc", 1]-value("bcd"), ["xyz", 3]-value("abc"), ["Hello, World!", 13]-value("Uryyb, Jbeyq!"),
+     ["abc", -1]-value("zab"), ["abc", 26]-value("abc"), ["a", 9223372036854775807]-value("h")]).
+plan_task(to_binary, to_binary,
+    'to_binary(n: int) -> string: the binary digits of n, with no leading zero ("0" for 0). Raise negative_input when n is negative.',
+    [[0]-value("0"), [5]-value("101"), [255]-value("11111111"),
+     [9223372036854775807]-value("111111111111111111111111111111111111111111111111111111111111111"),
+     [-1]-raised(negative_input)]).
+plan_task(calculate, calculate,
+    'calculate(expression: string) -> int: the value of a text A op B with no spaces, where A and B are integers in decimal (each may have a - first) and op is one of + - * /, the first of these four after the first character; / is an integer division that truncates toward zero. Raise no_operator when the text has no operator after its first character, not_a_number when A or B is not an integer, zero_division for a division by 0, and int_overflow when a number or the value is past 64 bits.',
+    [["12+30"]-value(42), ["-5-3"]-value(-8), ["6*7"]-value(42), ["7/2"]-value(3),
+     ["-7/2"]-value(-3), ["7/0"]-raised(zero_division), ["42"]-raised(no_operator),
+     ["4*x"]-raised(not_a_number), ["9223372036854775807+1"]-raised(int_overflow)]).
 
 plan_task_check(Program, Id, Wrong) :-
     plan_task(Id, F, _, Cases),

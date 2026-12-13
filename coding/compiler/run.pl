@@ -108,13 +108,17 @@ pgr_files(c, Program, Name, Dir, Source, Calls, Cmd) :-
     format(atom(Cmd), 'cd ~w && clang -std=c17 -O2 -Wall -Wextra -o ~w ~w -lm && ./~w',
            [QDir, Exe, Driver, Exe]).
 
-%% Each line case(Id, Outcome), read back as a term; a call no line names
-%% is missing.
+%% Each line case(Id, Outcome), read back as a term, a "..." a string (a
+%% string value, since 2.6.0); a call no line names is missing.
 pgr_outcomes(Codes, Calls, Pairs) :-
     pgr_lines(Codes, Lines),
-    findall(Id-O, ( member(L, Lines),
-                    catch(read_term_from_atom(L, case(Id, O), []), _, fail) ),
-            Got),
+    current_prolog_flag(double_quotes, DQ),
+    setup_call_cleanup(
+        set_prolog_flag(double_quotes, string),
+        findall(Id-O, ( member(L, Lines),
+                        catch(read_term_from_atom(L, case(Id, O), []), _, fail) ),
+                Got),
+        set_prolog_flag(double_quotes, DQ)),
     findall(Id-O, ( member(Id-_, Calls), ( memberchk(Id-O0, Got) -> O = O0 ; O = missing ) ), Pairs).
 
 pgr_lines(Codes, Lines) :-

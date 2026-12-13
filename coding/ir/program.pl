@@ -8,6 +8,7 @@
 %%     program_stmts_vars(+Program, +Vars, +Stmts, -VarsAfter)
 %%     program_reads(+Terms, -Names)
 %%     program_ends(+Stmts)
+%%     program_has_strings(+Program)
 %%     program_values(?Set, ?Values)
 %%
 %% A PROGRAM IS A TERM, written in no programming language, and each
@@ -24,8 +25,10 @@
 %%     function(Name, Params, Type, Body)      Params [param(Name, Type)]
 %%
 %% A type is int (a signed 64-bit integer), float (an IEEE double), bool
-%% (true or false), or, as a function's type alone, none. A body is a
-%% list of statements:
+%% (true or false), string (since 2.6.0: a sequence of Unicode code
+%% points, each from 1 to 0x10FFFF and none a surrogate, 0xD800 to
+%% 0xDFFF; no NUL, at which the text of many a tool stops), or, as a
+%% function's type alone, none. A body is a list of statements:
 %%
 %%     assign(Var, Expr)          the first assignment defines Var, its
 %%                                type the expression's; a later one
@@ -44,29 +47,53 @@
 %% An expression:
 %%
 %%     int(N)  float(F)  bool(true)  bool(false)  var(Name)
+%%     string(S)                  S a string (a Prolog string) of the
+%%                                code points above
 %%     call(F, Args)              an int argument to a float parameter
 %%                                is made a float
+%%     slice(S, I, J)             a string and two ints: the code points
+%%                                of S from index I to index J, I
+%%                                included and J not (index 0 is the
+%%                                first)
 %%     binary(Op, A, B)           add sub mul: numbers; two ints give an
 %%                                int, else both are made floats
 %%                                div: numbers, both made floats, a float
 %%                                quot rem: two ints; quot truncates
 %%                                toward zero, rem has the sign of A
-%%                                eq ne: two numbers or two bools
-%%                                lt le gt ge: two numbers; an int beside
-%%                                a float is made a float first
+%%                                eq ne: two numbers, two bools or two
+%%                                strings
+%%                                lt le gt ge: two numbers, or two
+%%                                strings in the order of their code
+%%                                points; an int beside a float is made
+%%                                a float first
 %%                                and or: two bools, B only where needed
+%%                                concat: two strings, A then B
+%%                                code_at: a string and an int, the code
+%%                                point at index B
 %%     unary(Op, A)               neg abs: a number, its type; not: a
 %%                                bool; float: a number made a float;
 %%                                trunc: a number made an int, toward
-%%                                zero
+%%                                zero; len: the number of code points
+%%                                of a string; char: an int made the
+%%                                string of that one code point; str: an
+%%                                int as its decimal digits, `-' first
+%%                                where it is negative; parse: a string
+%%                                that is an optional `-' and one or
+%%                                more of the digits 0-9 (nothing else:
+%%                                no space, no `+') as its int
 %%
 %% WHAT RAISES, in every target: an int result outside -2^63 .. 2^63-1
 %% (add, sub, mul, quot of the least int by -1, neg and abs of the least
-%% int, trunc of a float outside the range) raises int_overflow; a float
-%% result that is not finite raises float_overflow; div, quot and rem by
-%% zero (0 or 0.0) raise zero_division; raise(Kind) raises Kind. The rem
-%% of the least int by -1 is 0. A float that underflows is what IEEE
-%% makes of it. No construct makes a NaN.
+%% int, trunc of a float outside the range, parse of a number past it)
+%% raises int_overflow; a float result that is not finite raises
+%% float_overflow; div, quot and rem by zero (0 or 0.0) raise
+%% zero_division; code_at outside 0 .. len - 1 and slice outside
+%% 0 =< I =< J =< len raise index_error; char of an int that is no code
+%% point of a string raises invalid_code; parse of a string that is not
+%% of its form raises not_a_number (the form is asked first, then the
+%% size); raise(Kind) raises Kind. The rem of the least int by -1 is 0.
+%% A float that underflows is what IEEE makes of it. No construct makes a
+%% NaN. The operands of a construct are evaluated from the first.
 %%
 %% THE CHECK. program_check/2 answers [] for a program every writer can
 %% compile, else the errors, each a term: shape(Where, Term), name(Name),
@@ -84,7 +111,9 @@
 %% THE OUTCOME of program_call/4 is value(V), raised(Kind), or `limit'
 %% where the reference ran out of its ten million steps (a loop that does
 %% not end; some two microseconds a step); program_call/5's steps(N) sets
-%% another number.
+%% another number. A string that concat, slice, char or str makes costs a
+%% step a code point too, so a program that makes too much text ends in
+%% `limit', as one that loops too long does.
 %%
 %% THE EDGES. program_values/2 names the values a writer's program is
 %% held to over many inputs, by set: `int' the edges of a 64-bit integer
@@ -93,7 +122,11 @@
 %% `float' those of a double (the signed zeros, the bounds, a subnormal,
 %% values past the 64-bit integers, 2^53 and 2^63, where an int and a
 %% float compared exactly and compared as doubles part), `small' a few
-%% small ints (a loop's count, a power), `bool' the two.
+%% small ints (a loop's count, a power), `bool' the two, `string' (since
+%% 2.6.0) the empty string, one character, letters past ASCII and past
+%% the first 65536 code points, the texts of the 64-bit bounds and of
+%% numbers just past them, texts parse refuses (`+1', ` 1', `1a', `-'),
+%% and one of 300 code points.
 
 program_values(int, [0, 1, -1, 2, -2, 3, 7, -7, 10, 100,
                      2147483647, -2147483648, 4294967296,
@@ -106,6 +139,19 @@ program_values(float, [0.0, -0.0, 0.5, 1.5, -2.25, 1.0e308, -1.0e308,
                        9223372036854775808.0]).
 program_values(small, [-3, -1, 0, 1, 2, 5, 10, 62, 63, 64, 100]).
 program_values(bool, [true, false]).
+program_values(string, Vs) :-
+    findall(S, ( member(A, ['', a, 'Z', '0', '-1', ' ', ab, ba, 'Hello, World!',
+                            racecar, 'é', '€', '日本', '😀', 'a😀b',
+                            '9223372036854775807', '9223372036854775808',
+                            '-9223372036854775808', '-9223372036854775809',
+                            '+1', ' 1', '1a', '-', '007', '-0', '\t']),
+                 atom_string(A, S) ),
+            Vs0),
+    length(L, 100),
+    maplist(=(abc), L),
+    atomic_list_concat(L, Long0),
+    atom_string(Long0, Long),
+    append(Vs0, [Long], Vs).
 
 %% ---- the check ------------------------------------------------------------------
 
@@ -166,7 +212,7 @@ pgc_functions([D|Ds], Sigs, Es0, Es) :-
 
 pgc_function(function(F, Ps, T, Body), Sigs, Es0, Es) :-
     pgc_name_ok(F, Es0, Es1),
-    (   memberchk(T, [int, float, bool, none]) -> Es1 = Es2 ; Es1 = [return_type(F, T)|Es2] ),
+    (   memberchk(T, [int, float, bool, string, none]) -> Es1 = Es2 ; Es1 = [return_type(F, T)|Es2] ),
     pgc_params(Ps, F, [], Env, Es2, Es3),
     Ctx = c(F, Sigs, T),
     pgc_stmts(Body, Ctx, Env, _, Ends, Es3, Es4),
@@ -178,7 +224,7 @@ pgc_function(function(F, Ps, T, Body), Sigs, Es0, Es) :-
 pgc_params([], _, Env, Env, Es, Es).
 pgc_params([param(P, PT)|Ps], F, Env0, Env, Es0, Es) :-
     pgc_name_ok(P, Es0, Es1),
-    (   memberchk(PT, [int, float, bool]) -> Es1 = Es2 ; Es1 = [param_type(F, P, PT)|Es2] ),
+    (   memberchk(PT, [int, float, bool, string]) -> Es1 = Es2 ; Es1 = [param_type(F, P, PT)|Es2] ),
     (   memberchk(P-_, Env0)
     ->  Es2 = [duplicate_param(F, P)|Es3], Env1 = Env0
     ;   Es2 = Es3, append(Env0, [P-PT], Env1)
@@ -274,6 +320,8 @@ pgc_expr(c(F, _, _), _, float(X), T, Es0, Es) :- !,
     (   float(X) -> T = float, Es0 = Es ; T = error, Es0 = [shape(F, float(X))|Es] ).
 pgc_expr(c(F, _, _), _, bool(B), T, Es0, Es) :- !,
     (   memberchk(B, [true, false]) -> T = bool, Es0 = Es ; T = error, Es0 = [shape(F, bool(B))|Es] ).
+pgc_expr(c(F, _, _), _, string(S), T, Es0, Es) :- !,
+    (   pgc_string(S) -> T = string, Es0 = Es ; T = error, Es0 = [shape(F, string(S))|Es] ).
 pgc_expr(c(F, _, _), Env, var(V), T, Es0, Es) :- !,
     (   memberchk(V-T0, Env) -> T = T0, Es0 = Es ; T = error, Es0 = [undefined(F, V)|Es] ).
 pgc_expr(Ctx, Env, call(G, As), T, Es0, Es) :-
@@ -290,8 +338,19 @@ pgc_expr(Ctx, Env, binary(Op, A, B), T, Es0, Es) :-
     ;   Ctx = c(F, _, _), pgc_binary_want(Class, Want),
         T = error, Es2 = [type(F, binary(Op, A, B), Want, TA-TB)|Es]
     ).
+pgc_expr(Ctx, Env, slice(S, I, J), T, Es0, Es) :- !,
+    pgc_expr(Ctx, Env, S, TS, Es0, Es1),
+    pgc_expr(Ctx, Env, I, TI, Es1, Es2),
+    pgc_expr(Ctx, Env, J, TJ, Es2, Es3),
+    (   ( TS == error ; TI == error ; TJ == error )
+    ->  T = error, Es3 = Es
+    ;   TS == string, TI == int, TJ == int
+    ->  T = string, Es3 = Es
+    ;   Ctx = c(F, _, _),
+        T = error, Es3 = [type(F, slice(S, I, J), 'a string and two ints', TS-TI-TJ)|Es]
+    ).
 pgc_expr(Ctx, Env, unary(Op, A), T, Es0, Es) :-
-    memberchk(Op, [neg, abs, not, float, trunc]), !,
+    memberchk(Op, [neg, abs, not, float, trunc, len, char, str, parse]), !,
     pgc_expr(Ctx, Env, A, TA, Es0, Es1),
     (   TA == error
     ->  T = error, Es1 = Es
@@ -316,6 +375,18 @@ pgc_binary_class(gt, order).
 pgc_binary_class(ge, order).
 pgc_binary_class(and, logic).
 pgc_binary_class(or, logic).
+pgc_binary_class(concat, concat).
+pgc_binary_class(code_at, index).
+
+%% A string of the IR: code points from 1 to 0x10FFFF, none a surrogate.
+pgc_string(S) :-
+    string(S),
+    string_codes(S, Cs),
+    forall(member(C, Cs), pgc_code(C)).
+
+pgc_code(C) :-
+    integer(C), C >= 1, C =< 0x10FFFF,
+    \+ ( C >= 0xD800, C =< 0xDFFF ).
 
 pgc_number(int).
 pgc_number(float).
@@ -325,28 +396,42 @@ pgc_binary_type(arith, A, B, float) :- pgc_number(A), pgc_number(B).
 pgc_binary_type(div, A, B, float) :- pgc_number(A), pgc_number(B).
 pgc_binary_type(intop, int, int, int).
 pgc_binary_type(eq, bool, bool, bool) :- !.
+pgc_binary_type(eq, string, string, bool) :- !.
 pgc_binary_type(eq, A, B, bool) :- pgc_number(A), pgc_number(B).
+pgc_binary_type(order, string, string, bool) :- !.
 pgc_binary_type(order, A, B, bool) :- pgc_number(A), pgc_number(B).
 pgc_binary_type(logic, bool, bool, bool).
+pgc_binary_type(concat, string, string, string).
+pgc_binary_type(index, string, int, int).
 
 pgc_binary_want(arith, numbers).
 pgc_binary_want(div, numbers).
 pgc_binary_want(intop, ints).
-pgc_binary_want(eq, 'two numbers or two bools').
-pgc_binary_want(order, numbers).
+pgc_binary_want(eq, 'two numbers, two bools or two strings').
+pgc_binary_want(order, 'two numbers or two strings').
 pgc_binary_want(logic, bools).
+pgc_binary_want(concat, strings).
+pgc_binary_want(index, 'a string and an int').
 
 pgc_unary_type(neg, T, T) :- pgc_number(T).
 pgc_unary_type(abs, T, T) :- pgc_number(T).
 pgc_unary_type(not, bool, bool).
 pgc_unary_type(float, T, float) :- pgc_number(T).
 pgc_unary_type(trunc, T, int) :- pgc_number(T).
+pgc_unary_type(len, string, int).
+pgc_unary_type(char, int, string).
+pgc_unary_type(str, int, string).
+pgc_unary_type(parse, string, int).
 
 pgc_unary_want(neg, a_number).
 pgc_unary_want(abs, a_number).
 pgc_unary_want(not, a_bool).
 pgc_unary_want(float, a_number).
 pgc_unary_want(trunc, a_number).
+pgc_unary_want(len, a_string).
+pgc_unary_want(char, an_int).
+pgc_unary_want(str, an_int).
+pgc_unary_want(parse, a_string).
 
 %% A call: a function the program has, its number of arguments, and each
 %% argument fitting its parameter. Mode `value' wants a value of it.
@@ -412,6 +497,27 @@ pgr_read(T, V) :-
     member(A, Args),
     pgr_read(A, V).
 
+%% A program with a string in it: a string parameter or result, or a
+%% construct that makes or reads one (a writer adds its string helpers
+%% for it alone).
+program_has_strings(program(_, Defs)) :-
+    member(function(_, Ps, T, Body), Defs),
+    (   T == string
+    ;   memberchk(param(_, string), Ps)
+    ;   pgs_string_term(Body)
+    ), !.
+
+pgs_string_term(T) :- var(T), !, fail.
+pgs_string_term(string(_)) :- !.
+pgs_string_term(slice(_, _, _)) :- !.
+pgs_string_term(unary(Op, _)) :- memberchk(Op, [len, char, str, parse]), !.
+pgs_string_term(binary(Op, _, _)) :- memberchk(Op, [concat, code_at]), !.
+pgs_string_term(T) :-
+    compound(T),
+    T =.. [_|Args],
+    member(A, Args),
+    pgs_string_term(A), !.
+
 %% A list of statements every path through which returns or raises.
 program_ends(Stmts) :-
     last(Stmts, S),
@@ -445,6 +551,15 @@ pgi_tick :-
     (   N =< 0
     ->  throw(pgi_limit)
     ;   N1 is N - 1, nb_setval('$pgi_fuel', N1)
+    ).
+
+%% A string made: a step a code point.
+pgi_made(S) :-
+    string_length(S, K),
+    nb_getval('$pgi_fuel', N),
+    (   N < K
+    ->  throw(pgi_limit)
+    ;   N1 is N - K, nb_setval('$pgi_fuel', N1)
     ).
 
 pgi_call(Defs, F, Args, V) :-
@@ -497,6 +612,18 @@ pgi_stmt(do(call(G, As)), Defs, _, Env, normal(Env)) :-
 pgi_eval(int(N), _, _, N).
 pgi_eval(float(X), _, _, X).
 pgi_eval(bool(B), _, _, B).
+pgi_eval(string(S), _, _, S).
+pgi_eval(slice(S, I, J), Defs, Env, X) :-
+    pgi_eval(S, Defs, Env, XS),
+    pgi_eval(I, Defs, Env, XI),
+    pgi_eval(J, Defs, Env, XJ),
+    string_length(XS, N),
+    (   XI >= 0, XI =< XJ, XJ =< N
+    ->  L is XJ - XI,
+        sub_string(XS, XI, L, _, X),
+        pgi_made(X)
+    ;   throw(program_error(index_error))
+    ).
 pgi_eval(var(V), _, Env, X) :- memberchk(V=X, Env).
 pgi_eval(call(G, As), Defs, Env, X) :-
     pgi_evals(As, Defs, Env, Xs),
@@ -537,15 +664,33 @@ pgi_binary(lt, A, B, X) :- pgi_truth(pgi_compare(<, A, B), X).
 pgi_binary(le, A, B, X) :- pgi_truth(pgi_compare(=<, A, B), X).
 pgi_binary(gt, A, B, X) :- pgi_truth(pgi_compare(>, A, B), X).
 pgi_binary(ge, A, B, X) :- pgi_truth(pgi_compare(>=, A, B), X).
+pgi_binary(concat, A, B, X) :- string_concat(A, B, X), pgi_made(X).
+pgi_binary(code_at, S, I, X) :-
+    string_length(S, N),
+    (   I >= 0, I < N
+    ->  P is I + 1, string_code(P, S, X)
+    ;   throw(program_error(index_error))
+    ).
 
 pgi_nonzero(B) :-
     (   B =:= 0 -> throw(program_error(zero_division)) ; true ).
 
-pgi_compare(=:=, A, B) :- atom(A), !, A == B.
+pgi_compare(=:=, A, B) :- ( atom(A) ; string(A) ), !, A == B.
+pgi_compare(Op, A, B) :-
+    string(A), !,
+    compare(O, A, B),
+    pgi_order(Op, O).
 pgi_compare(Op, A, B) :-
     pgi_pair(A, B, A1, B1),
     G =.. [Op, A1, B1],
     call(G).
+
+pgi_order(<, <).
+pgi_order(=<, <).
+pgi_order(=<, =).
+pgi_order(>, >).
+pgi_order(>=, >).
+pgi_order(>=, =).
 
 pgi_truth(G, X) :-
     (   call(G) -> X = true ; X = false ).
@@ -555,3 +700,21 @@ pgi_unary(abs, A, X) :- X is abs(A).
 pgi_unary(not, A, X) :- ( A == true -> X = false ; X = true ).
 pgi_unary(float, A, X) :- X is float(A).
 pgi_unary(trunc, A, X) :- ( integer(A) -> X = A ; X is truncate(A) ).
+pgi_unary(len, S, N) :- string_length(S, N).
+pgi_unary(char, N, X) :-
+    (   pgc_code(N) -> string_codes(X, [N]), pgi_made(X)
+    ;   throw(program_error(invalid_code))
+    ).
+pgi_unary(str, N, X) :- number_codes(N, Cs), string_codes(X, Cs), pgi_made(X).
+pgi_unary(parse, S, X) :-
+    string_codes(S, Cs),
+    (   Cs = [0'-|Ds] -> Neg = true ; Ds = Cs, Neg = false ),
+    (   Ds \== [], forall(member(D, Ds), ( D >= 0'0, D =< 0'9 ))
+    ->  foldl(pgi_digit, Ds, 0, V),
+        (   Neg == true -> X = V ; X is -V )
+    ;   throw(program_error(not_a_number))
+    ).
+
+%% Digits gathered below zero, so the least int is reached: a positive
+%% number is then negated, and past 2^63 - 1 raises int_overflow.
+pgi_digit(D, V0, V) :- V is V0 * 10 - (D - 0'0).

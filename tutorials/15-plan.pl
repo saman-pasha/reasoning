@@ -33,7 +33,13 @@
 %% kept: the program refuses an argument outside it (out_of_range), as
 %% nothing checked it there.
 %%
-%% Section 6 needs a python3 and a clang on the path.
+%% STRINGS (since 2.6.0). A parameter or a result can be a string: in a
+%% formula a text in quotes ('abc'), + of two strings, the comparisons,
+%% and six calls -- len, code, substring, char, str and int(s). Section 9
+%% makes a calculator of a text such as "12+30". A string's min and max
+%% are lengths. A "..." in this lesson is a string.
+%%
+%% Sections 6 and 9 need a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/ask)).
 :- use_module(library(reasoning/coding/plan/tasks)).
@@ -41,6 +47,8 @@
 :- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/reason)).
 :- use_module(library(json)).
+
+:- set_prolog_flag(double_quotes, string).
 
 main :-
     a_sheet,
@@ -51,6 +59,7 @@ main :-
     written,
     the_task_cases,
     the_edges,
+    the_strings,
     format("~ndone~n", []).
 
 %% ---- 1. a sheet ---------------------------------------------------------------
@@ -202,6 +211,46 @@ the_edges :-
     must('with "max": 100, isqrt(101)', O3, raised(out_of_range)),
     program_call(P3, isqrt, [-1], O4),
     must('and isqrt(-1): the sheet\'s own refusal first', O4, raised(negative_input)).
+
+%% ---- 9. strings ---------------------------------------------------------------
+
+%% A calculator of a text "A op B": op_at is the index of the first of
+%% + - * / after the text's first character (so "-5-3" is -5 minus 3),
+%% and calculate takes int( ) of the two sides. int(s) raises
+%% not_a_number for a text that is no int, and the quot zero_division:
+%% neither needs a requires rule. The text is 40 characters at most.
+lesson_text(op_at, '{"name":"op_at","params":[{"name":"e","type":"string"}],"result":"int","computation":{"kind":"first","var":"i","from":"1","to":"len(e) - 1","where":"substring(e, i, i + 1) == \'+\' or substring(e, i, i + 1) == \'-\' or substring(e, i, i + 1) == \'*\' or substring(e, i, i + 1) == \'/\'","otherwise_raise":"no_operator"},"examples":[{"args":["12+30"],"value":2},{"args":["-5-3"],"value":2},{"args":["42"],"raise":"no_operator"}]}').
+lesson_text(calculate, '{"name":"calculate","params":[{"name":"e","type":"string","max":40}],"result":"int","computation":{"kind":"formula","value":"if substring(e, op_at(e), op_at(e) + 1) == \'+\' then int(substring(e, 0, op_at(e))) + int(substring(e, op_at(e) + 1, len(e))) else (if substring(e, op_at(e), op_at(e) + 1) == \'-\' then int(substring(e, 0, op_at(e))) - int(substring(e, op_at(e) + 1, len(e))) else (if substring(e, op_at(e), op_at(e) + 1) == \'*\' then int(substring(e, 0, op_at(e))) * int(substring(e, op_at(e) + 1, len(e))) else int(substring(e, 0, op_at(e))) quot int(substring(e, op_at(e) + 1, len(e)))))"},"examples":[{"args":["12+30"],"value":42},{"args":["-5-3"],"value":-8},{"args":["7/0"],"raise":"zero_division"},{"args":["4*x"],"raise":"not_a_number"},{"args":["42"],"raise":"no_operator"}]}').
+
+the_strings :-
+    findall(S, ( member(F, [calculate, op_at]), lesson_text(F, T),
+                 json_parse(T, J), plan_sheet(J, S, []) ), Sheets),
+    plan_program(lesson, Sheets, P, Errors),
+    must('the faults of the program', Errors, []),
+    plan_examples(P, Sheets, Ms),
+    must('the examples the formulas do not give', Ms, []),
+    plan_edges(P, Sheets, [steps(20000)], Fs),
+    must('the edge faults (the empty text, letters past ASCII, the texts of numbers, 40 characters)', Fs, []),
+    plan_task_check(P, calculate, Wrong),
+    must('the cases of the task calculate it gets wrong', Wrong, []),
+    program_call(P, calculate, ["-7/2"], O1),
+    must('calculate("-7/2"): quot truncates toward zero', O1, value(-3)),
+    program_call(P, calculate, ["1234567890+1234567890+1234567890+12345678"], O2),
+    must('a text of 41 characters', O2, raised(out_of_range)),
+    plan_formula('\'n = \' + str(n)', ok(AST)),
+    must('a formula with a string', AST, bin(add, str("n = "), call(str, [name(n)]))),
+    Calls = [1-call(calculate, ["12+30"]), 2-call(calculate, ["9223372036854775807+1"])],
+    Want = outcomes([1-value(42), 2-raised(int_overflow)]),
+    program_run(cocolog, P, Calls, R1),
+    must('run as Cocolog', R1, Want),
+    (   shell('command -v python3 >/dev/null', 0)
+    ->  program_run(python, P, Calls, R2), must('run as Python', R2, Want)
+    ;   show('python3', 'not on the path: skipped')
+    ),
+    (   shell('command -v clang >/dev/null', 0)
+    ->  program_run(c, P, Calls, R3), must('run as C', R3, Want)
+    ;   show('clang', 'not on the path: skipped')
+    ).
 
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy

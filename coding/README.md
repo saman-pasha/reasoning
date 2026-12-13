@@ -65,6 +65,17 @@ the rules' work, and the reference says what it must do.
   that does not fit, a path with no return, code after a return, ...).
   `program_call/4,5` runs the IR itself: it is the meaning.
   `program_values/2` names the edges of each type a writer is held to.
+  Since 2.6.0 a STRING is a type: a sequence of Unicode code points (1 to
+  0x10FFFF, no surrogate; no NUL, at which the text of many a tool
+  stops), with a literal, `slice` (from index I to index J, J not
+  included), `len`, `char` (the string of one code point), `str` (an
+  int's digits), `parse` (the int of an optional `-` and the digits 0-9,
+  nothing more), `concat`, `code_at`, and the comparisons in the order of
+  the code points. An index outside its string raises `index_error`, a
+  number that is no code point `invalid_code`, a text that is no int
+  `not_a_number` (its form is asked before its size, `int_overflow`). A
+  string a construct makes costs the reference a step a code point, so a
+  program that makes too much text ends in `limit`.
 - `compiler/cocolog.pl` writes Cocolog: a function is a predicate whose
   last argument is its value, an assignment a new variable, a loop a
   predicate of its own (`power__1`), an if whose branches both go on a
@@ -97,19 +108,34 @@ the rules' work, and the reference says what it must do.
   name ending in `_t` takes `_`; every function has a prototype, and a
   variable is declared where the body first sets it, or at the body's
   head where a branch or a loop does.
+- A string in each language (since 2.6.0): in Cocolog a string, the file
+  setting `double_quotes` to `string`, with `string_concat/3`,
+  `string_length/2`, the standard order (`@<`) and helpers that raise
+  the IR's errors where Cocolog's predicates would fail (`slice__/4`,
+  `code_at__/3`, `char__/2`, `str__/2`, `parse__/2`); in Python a `str`,
+  with `_code()`, `_slice()`, `_char()` and `_parse()` where Python's index
+  may be negative, its slice clips, `chr()` makes a surrogate and `int()`
+  reads spaces, `+`, `_` and the digits of other scripts; in C a `PG_str`,
+  a length and `int32_t` code points (a NUL is no end), a literal a static
+  array, a slice a view of its string, and what `PG_concat()`, `PG_char()`
+  and `PG_str_of()` make kept in one list that `PG_strings_free()` frees
+  (the driver frees it after each call). A writer adds its string helpers
+  only to a program with a string in it (`program_has_strings/1`).
 - `compiler/run.pl`: `program_run/4,5` writes the program and a driver
   into a directory and runs them as a process of their own (`cocolog -s`,
   `python3 -I -B`, `clang -std=c17 -O2` and the binary); each outcome
   (`value(V)`, `raised(Kind)`) is the same term `program_call/4` gives.
-- `programs/calculator.pl` (19 functions, 44 stated cases) and
-  `programs/shapes.pl` (14 functions, 26 cases) are the programs the
-  writers are held to.
+- `programs/calculator.pl` (19 functions, 44 stated cases),
+  `programs/shapes.pl` (14 functions, 26 cases) and, since 2.6.0,
+  `programs/texts.pl` (13 functions of strings, 39 cases) are the
+  programs the writers are held to.
 
 `../test/program.pl` holds the check's refusals, the reference on the
 stated cases, and for each writer the written program on the same cases
 and against the reference over every function and the edges of its
 arguments' types: 7 894 calls of the calculator, 2 713 of the shapes
-program, every outcome the same in Cocolog, in Python and in C.
+program, 6 925 of the texts program, every outcome the same in Cocolog,
+in Python and in C.
 `../tutorials/14-program.pl` is the lesson.
 
 ## From a task to the IR (since reasoning 2.4.0)
@@ -139,7 +165,13 @@ writers write it.
   `or`, where it would be decided where the formula does not look, nor in
   a range's end; eight at most in a formula); `//`, `%`, `=`, `&&`, `||`,
   `!` and `**` are refused by name, as each means another thing in another
-  language. `plan_examples/3` runs each example by the reference and
+  language. Since 2.6.0 a parameter or a result may be a `string`: a text
+  in single or double quotes in a formula (`'abc'`, with `\'`, `\"`,
+  `\\`, `\n`, `\t`), `+` of two strings, the comparisons, and `len(s)`,
+  `code(s, i)`, `substring(s, i, j)`, `char(n)`, `str(n)` and `int(s)`; a
+  fold may add strings (each term after the value) or take their max or
+  min; an example's string is a JSON string; a function may not have the
+  name of one of these calls. `plan_examples/3` runs each example by the reference and
   names each one whose outcome the formulas do not give. Since 2.5.0 a
   number parameter may give its range (`min`, `max`: what the task
   allows), and `plan_edges/3,4` runs each function on the edges of the
@@ -148,7 +180,11 @@ writers write it.
   first example that gives a value: an input with no outcome within a
   million steps is a fault (a computation right on every example and too
   long at the top: 2.4.0's isqrt), and so is an int_overflow,
-  float_overflow or zero_division no example of the function raises. A
+  float_overflow, zero_division, index_error, invalid_code or not_a_number
+  no example of the function raises. A string parameter's `min` and `max`
+  are lengths, and its edges are `program_values/2`'s strings of a length
+  inside the range and the first example's string repeated or cut to each
+  end's length (a million code points at most). A
   function's edges stop at its first input with no outcome. A range is
   KEPT: after the sheet's own refusals, an argument outside it raises
   `out_of_range`, so an input nothing checked is refused, never answered
@@ -162,9 +198,11 @@ writers write it.
   gives another budget). The model decides
   whether an example or a formula is wrong; the rules only find that the
   two disagree.
-- `plan/tasks.pl`: 21 tasks, each with cases whose outcomes were worked
+- `plan/tasks.pl`: 28 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
-  them), and `plan_task_check/3`, which holds a planned program to them.
+  them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a
+  text such as `12+30`, among them), and `plan_task_check/3`, which holds
+  a planned program to them.
 
 `../tools/plan/code.pl` makes one task from a shell (`--target cocolog |
 python | c | ir`), and `../tools/plan/bench.pl` runs every task and
