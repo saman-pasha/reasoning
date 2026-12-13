@@ -66,6 +66,26 @@
 %% value), or take the max or the min of them. An example's string is a
 %% JSON string. A string parameter's min and max are lengths.
 %%
+%% LISTS (since 2.7.0): a parameter or a result may be a list, its type
+%% written list(T) (list[T] is read as list(T)), T one of the types, a
+%% list among them. In a formula a list is written [a, b, c] -- [] the
+%% empty list, whose elements take their type from where it stands, an
+%% int among floats made a float -- xs[i] is the element at index i (0
+%% the first), + of two lists of one type is the second after the first,
+%% == and != compare two lists element by element, and seven calls work
+%% on them: len(xs), get(xs, i) (xs[i]), set(xs, i, v) (xs with the
+%% element at i made v), insert(xs, i, v) (v put before the element at
+%% i; i may be len(xs)), append(xs, v) (v put last), remove(xs, i) and
+%% sublist(xs, i, j) (the elements from index i to index j, j not
+%% included) -- the IR's len, get, set, insert, remove and sublist, which
+%% raise index_error where it raises it. No call changes a list: each
+%% makes a new one. A fold may add lists (start and term two lists of one
+%% type: the term after the value). An example's list is a JSON array,
+%% and so may a slot's formula be where it holds no JSON string (`"start":
+%% []' is `"start": "[]"'). A list parameter's min and max are lengths. A TREE is a list of nodes,
+%% each node a list, its children the indexes of other nodes of the same
+%% list.
+%%
 %% plan_sheet/3 reads a sheet from the JSON a model replied (library(json)'s
 %% term); plan_program/4 builds sheets into one checked program;
 %% plan_examples/3 runs each example by coding/ir/program.pl's reference
@@ -75,13 +95,20 @@
 %%
 %% THE RANGES (since 2.5.0): a number parameter may say the least and the
 %% greatest value the task allows (`min', `max'; none, any value of its
-%% type), and a string parameter the least and the greatest length (since
-%% 2.6.0). plan_edges/3 runs each function on the edges of its parameters'
-%% ranges -- coding/ir/program.pl's values of the type that lie in the
-%% range, and the range's own ends (for a string, the first example's
-%% string, repeated or cut to each end's length, a million code points at
-%% most) -- one parameter at a time, the others
-%% as in the sheet's first example that gives a value. An input that gives
+%% type), and a string or a list parameter the least and the greatest
+%% length (since 2.6.0; lists since 2.7.0). plan_edges/3 runs each
+%% function on the edges of its parameters' ranges --
+%% coding/ir/program.pl's values of the type that lie in the range, and
+%% the range's own ends (for a string, the first example's string,
+%% repeated or cut to each end's length, a million code points at most;
+%% for a list the same, 10 000 elements at most, as the reference finds
+%% an element by a walk along its list) -- one parameter at a time, the
+%% others
+%% as in the sheet's first example that gives a value. A list of lists --
+%% a tree's nodes, whose elements are indexes of the list -- has no
+%% values of its type for edges, as these would be nodes no tree holds:
+%% its edges are the empty list and the example's list repeated up to a
+%% longer end, which keeps each index on a node. An input that gives
 %% no outcome within a million steps is a fault: the computation is right
 %% (the examples said so) and too long, which 2.4.0's live run met in
 %% isqrt, a search up through 0 to n, right on every example and too long
@@ -158,11 +185,40 @@ pls_name_ok(N) :-
     \+ sub_atom(N, _, _, _, '__').
 
 pls_type(T0, What, T) :-
-    (   memberchk(T0, [int, float, bool, string])
-    ->  T = T0
-    ;   pls_error('~w must be int, float, bool or string; it was ~q', [What, T0]),
+    (   pls_type_text(T0, T1)
+    ->  T = T1
+    ;   pls_error('~w must be int, float, bool, string or list(T), T one of these; it was ~q', [What, T0]),
         T = int
     ).
+
+%% A type's text: int, float, bool, string, or list(T) (list[T] read as
+%% list(T)), spaces anywhere.
+pls_type_text(T0, T) :-
+    atom(T0),
+    atom_codes(T0, Cs0),
+    exclude(pls_space, Cs0, Cs),
+    phrase(pls_type_codes(T), Cs).
+
+pls_type_codes(T) --> pls_type_word(W), pls_type_rest(W, T).
+
+pls_type_word(W) --> pls_type_letters(Ls), { Ls \== [], atom_codes(W, Ls) }.
+
+pls_type_letters([C|Cs]) --> [C], { C >= 0'a, C =< 0'z }, !, pls_type_letters(Cs).
+pls_type_letters([]) --> [].
+
+pls_type_rest(list, list(T)) --> [0'(], !, pls_type_codes(T), [0')].
+pls_type_rest(list, list(T)) --> [0'[], !, pls_type_codes(T), [0']].
+pls_type_rest(W, W) --> { memberchk(W, [int, float, bool, string]) }.
+
+%% A type said in a message: an element type no formula has shown yet
+%% (of an empty list) is `?'.
+pls_ty(T0, Text) :-
+    copy_term(T0, T),
+    term_variables(T, Vs),
+    maplist(=('?'), Vs),
+    format(atom(Text), '~w', [T]).
+
+pls_list_type(T) :- nonvar(T), T = list(_).
 
 pls_params(Ps0, Params) :-
     (   is_list(Ps0)
@@ -203,8 +259,8 @@ pls_bound(B0, T, P, Which, B) :-
     ->  pls_error('parameter ~w is a bool, which has no ~w', [P, Which]), B = any
     ;   pls_bound_number(B0, V), pls_bound_fits(T, V, B)
     ->  true
-    ;   T == string
-    ->  pls_error('parameter ~w is a string: its ~w is a length, an int of 0 or more; it was ~q', [P, Which, B0]),
+    ;   ( T == string -> TN = string ; pls_list_type(T) -> TN = list )
+    ->  pls_error('parameter ~w is a ~w: its ~w is a length, an int of 0 or more; it was ~q', [P, TN, Which, B0]),
         B = any
     ;   pls_error('parameter ~w: ~w must be a number that is a ~w; it was ~q', [P, Which, T, B0]),
         B = any
@@ -216,6 +272,7 @@ pls_bound_number(A, V) :- atom(A), plan_formula(A, ok(num(_, V))).
 pls_bound_fits(int, V, V) :- integer(V), !.
 pls_bound_fits(float, V, F) :- number(V), !, F is float(V).
 pls_bound_fits(string, V, V) :- integer(V), V >= 0.
+pls_bound_fits(list(_), V, V) :- integer(V), V >= 0.
 
 pls_param(P0, I, param(N, T)) :-
     pls_field(P0, name, '', N0),
@@ -324,14 +381,22 @@ pls_named_formula(X, Kind, List, Key, I, N, F) :-
     pls_slot_formula(T, WF, F).
 
 %% A slot's text read as a formula: f(Where, AST), or bad(Where) once the
-%% error is said. A JSON number or boolean is its own text.
+%% error is said. A JSON number or boolean is its own text, and so is a
+%% JSON array of them and of such arrays (since 2.7.0: `"start": []' is
+%% the list `[]'); an array that holds a JSON string is refused by name,
+%% as its string could be a text or a formula.
 pls_slot_formula(T0, Where, F) :-
-    (   number(T0) -> format(atom(T), '~w', [T0])
-    ;   T0 == @(true) -> T = true
-    ;   T0 == @(false) -> T = false
+    (   is_list(T0)
+    ->  (   pls_json_text(T0, T) -> true
+        ;   pls_error('~w is a JSON array with a text in it; a formula is one JSON string, such as "[\'a\', x]"', [Where]),
+            T = '$bad'
+        )
+    ;   pls_json_text(T0, T) -> true
     ;   T = T0
     ),
-    (   atom(T), T \== ''
+    (   T == '$bad'
+    ->  F = bad(Where)
+    ;   atom(T), T \== ''
     ->  plan_formula(T, R),
         (   R = ok(AST) -> F = f(Where, AST)
         ;   R = error(Msg), pls_error('~w: ~w', [Where, Msg]), F = bad(Where)
@@ -339,6 +404,16 @@ pls_slot_formula(T0, Where, F) :-
     ;   pls_error('~w is missing', [Where]),
         F = bad(Where)
     ).
+
+%% The formula text of a JSON number, boolean, or array of these.
+pls_json_text(N, T) :- number(N), !, format(atom(T), '~w', [N]).
+pls_json_text(@(true), true) :- !.
+pls_json_text(@(false), false) :- !.
+pls_json_text(L, T) :-
+    is_list(L),
+    maplist(pls_json_text, L, Ts),
+    atomic_list_concat(Ts, ', ', In),
+    format(atom(T), '[~w]', [In]).
 
 %% The examples: each its arguments, one a parameter, of its type; and a
 %% value of the result's type or the kind it raises.
@@ -378,6 +453,7 @@ pls_ex_value(bool, @(false), false) :- !.
 pls_ex_value(bool, true, true) :- !.
 pls_ex_value(bool, false, false) :- !.
 pls_ex_value(string, V, S) :- atom(V), atom_string(V, S), pgc_string(S).
+pls_ex_value(list(T), V, L) :- is_list(V), maplist(pls_ex_value(T), V, L).
 
 %% ---- the formula language -------------------------------------------------------------
 %%
@@ -429,7 +505,7 @@ pls_tokens([A, B|Cs], [op(O)|Ts]) :-
     pls_tokens(Cs, Ts).
 pls_tokens([C|Cs], [op(O)|Ts]) :-
     atom_codes(O, [C]),
-    memberchk(O, ['<', '>', '+', '-', '*', '/', '(', ')', ',', '%', '=', '!']), !,
+    memberchk(O, ['<', '>', '+', '-', '*', '/', '(', ')', '[', ']', ',', '%', '=', '!']), !,
     pls_tokens(Cs, Ts).
 pls_tokens([C|_], _) :-
     atom_codes(A, [C]),
@@ -585,26 +661,36 @@ pls_unary(E) --> [op('-')], !, pls_unary(A),
     { (   A = num(K, N) -> N1 is -N, E = num(K, N1) ; E = un(neg, A) ) }.
 pls_unary(E) --> pls_primary(E).
 
-pls_primary(_) --> [num(int, over)], !, { throw(pls_syntax('an int past 64 bits')) }.
-pls_primary(num(K, N)) --> [num(K, N)], !.
-pls_primary(bool(true)) --> [kw(true)], !.
-pls_primary(bool(false)) --> [kw(false)], !.
-pls_primary(str(S)) --> [str(S)], !.
-pls_primary(call(F, Args)) --> [name(F), op('(')], !, pls_args(Args), pls_need(op(')')).
-pls_primary(bin(Op, A, B)) --> [kw(Op), op('(')], { memberchk(Op, [quot, rem]) }, !,
+%% A primary, then each index after it: xs[i][j] is get(get(xs, i), j).
+pls_primary(E) --> pls_atom(A), pls_index(A, E).
+
+pls_index(A, E) --> [op('[')], !, pls_expr(I), pls_need(op(']')), pls_index(call(get, [A, I]), E).
+pls_index(A, A) --> [].
+
+pls_atom(_) --> [num(int, over)], !, { throw(pls_syntax('an int past 64 bits')) }.
+pls_atom(num(K, N)) --> [num(K, N)], !.
+pls_atom(bool(true)) --> [kw(true)], !.
+pls_atom(bool(false)) --> [kw(false)], !.
+pls_atom(str(S)) --> [str(S)], !.
+pls_atom(lst(Items)) --> [op('[')], !, pls_items(Items), pls_need(op(']')).
+pls_atom(call(F, Args)) --> [name(F), op('(')], !, pls_args(Args), pls_need(op(')')).
+pls_atom(bin(Op, A, B)) --> [kw(Op), op('(')], { memberchk(Op, [quot, rem]) }, !,
     pls_args(Args), pls_need(op(')')),
     { (   Args = [A, B] -> true
       ;   format(atom(M), '~w( ) takes two arguments: write a ~w b, or ~w(a, b)', [Op, Op, Op]),
           throw(pls_syntax(M))
       ) }.
-pls_primary(name(N)) --> [name(N)], !.
-pls_primary(E) --> [op('(')], !, pls_expr(E), pls_need(op(')')).
-pls_primary(_) --> [T], !,
+pls_atom(name(N)) --> [name(N)], !.
+pls_atom(E) --> [op('(')], !, pls_expr(E), pls_need(op(')')).
+pls_atom(_) --> [T], !,
     { pls_tok_text(T, TT), format(atom(M), 'a value was wanted where `~w\' stands', [TT]), throw(pls_syntax(M)) }.
-pls_primary(_) --> [], { throw(pls_syntax('it ends where a value was wanted')) }.
+pls_atom(_) --> [], { throw(pls_syntax('it ends where a value was wanted')) }.
 
 pls_args([], S, S) :- S = [op(')')|_], !.
 pls_args([A|As], S0, S) :- pls_expr(A, S0, S1), pls_args_rest(As, S1, S).
+
+pls_items([], S, S) :- S = [op(']')|_], !.
+pls_items([A|As], S0, S) :- pls_expr(A, S0, S1), pls_args_rest(As, S1, S).
 pls_args_rest([A|As]) --> [op(',')], !, pls_expr(A), pls_args_rest(As).
 pls_args_rest([]) --> [].
 
@@ -627,6 +713,13 @@ pls_show(str(S), _, T) :-
     atom_codes(Body, Out),
     atomic_list_concat(['\'', Body, '\''], T).
 pls_show(name(N), _, N).
+pls_show(lst(Items), _, T) :-
+    maplist(pls_show_arg, Items, Ts),
+    atomic_list_concat(Ts, ', ', A),
+    format(atom(T), '[~w]', [A]).
+pls_show(call(get, [L, I]), _, T) :- !,
+    pls_show(L, 8, TL), pls_show(I, 0, TI),
+    format(atom(T), '~w[~w]', [TL, TI]).
 pls_show(call(F, As), _, T) :-
     maplist(pls_show_arg, As, Ts),
     atomic_list_concat(Ts, ', ', A),
@@ -694,6 +787,23 @@ pls_ir(name(N), Env, _, var(N), T) :-
         format(atom(M), '`~w\' is no name here (the names here: ~w)', [N, KT]),
         throw(pls_type(M))
     ).
+pls_ir(lst(Items), Env, Sigs, list(ET, IEs), list(ET)) :- !,
+    maplist(pls_ir_typed(Env, Sigs), Items, IEs0, Ts),
+    (   foldl(pls_join_type, Ts, _, ET0) -> true
+    ;   plan_said(lst(Items), S),
+        maplist(pls_ty, Ts, TTs), atomic_list_concat(TTs, ', ', TT),
+        format(atom(M), '`~w\': the elements of a list are of one type; these are ~w', [S, TT]),
+        throw(pls_type(M))
+    ),
+    ET = ET0,
+    maplist(pls_coerce_item(ET, lst(Items)), Items, IEs0, Ts, IEs).
+pls_ir(call(F, As), Env, Sigs, E, T) :-
+    pls_list_call(F, N), !,
+    length(As, NA),
+    (   NA =:= N -> true
+    ;   format(atom(M), '~w takes ~d arguments, not ~d', [F, N, NA]), throw(pls_type(M))
+    ),
+    pls_list_ir(F, As, Env, Sigs, E, T).
 pls_ir(call(F, As), Env, Sigs, E, T) :-
     pls_builtin(F, Op), !,
     (   As = [A] -> true
@@ -713,7 +823,7 @@ pls_ir(call(F, As), Env, Sigs, E, T) :-
     pls_text_ir(F, IAs, E).
 pls_ir(call(F, As), Env, Sigs, call(F, IAs), T) :-
     (   memberchk(F-sig(PTs, T), Sigs) -> true
-    ;   format(atom(M), '`~w\' is no function of this program, nor one of abs, float, trunc, len, code, substring, char, str, int', [F]),
+    ;   format(atom(M), '`~w\' is no function of this program, nor one of abs, float, trunc, len, code, substring, char, str, int, get, set, insert, append, remove, sublist', [F]),
         throw(pls_type(M))
     ),
     length(As, NA), length(PTs, NP),
@@ -729,10 +839,17 @@ pls_ir(un(not, A), Env, Sigs, unary(not, IA), bool) :-
     pls_ir(A, Env, Sigs, IA, TA),
     pls_bool_or_say(TA, un(not, A)).
 pls_ir(bin(Op, A, B), Env, Sigs, binary(Op1, IA, IB), T) :-
-    pls_ir(A, Env, Sigs, IA, TA),
-    pls_ir(B, Env, Sigs, IB, TB),
-    pls_binary_type(Op, TA, TB, bin(Op, A, B), T),
-    (   Op == add, TA == string -> Op1 = concat ; Op1 = Op ).
+    pls_ir(A, Env, Sigs, IA0, TA),
+    pls_ir(B, Env, Sigs, IB0, TB),
+    (   memberchk(Op, [add, eq, ne]), pls_list_type(TA), pls_list_type(TB),
+        pls_join_type(TA, TB, J),
+        pls_coerce(IA0, TA, J, IA1), pls_coerce(IB0, TB, J, IB1)
+    ->  IA = IA1, IB = IB1,
+        ( Op == add -> T = J ; T = bool )
+    ;   IA = IA0, IB = IB0,
+        pls_binary_type(Op, TA, TB, bin(Op, A, B), T)
+    ),
+    (   Op == add, ( TA == string ; pls_list_type(TA) ) -> Op1 = concat ; Op1 = Op ).
 pls_ir(cond(C, A, B), Env, Sigs, binary(or, binary(and, IC, IA), binary(and, unary(not, IC), IB)), bool) :-
     pls_lift(A, A1), pls_ir(A1, Env, Sigs, IA, TA),
     pls_lift(B, B1), pls_ir(B1, Env, Sigs, IB, TB),
@@ -745,10 +862,50 @@ pls_ir(cond(C, A, B), Env, Sigs, binary(or, binary(and, IC, IA), binary(and, una
     ).
 
 pls_ir_arg(Env, Sigs, F, A, PT, IA) :-
-    pls_ir(A, Env, Sigs, IA, TA),
-    (   ( TA == PT ; TA == int, PT == float ) -> true
-    ;   plan_said(A, S),
-        format(atom(M), '`~w\' is a ~w where ~w takes a ~w', [S, TA, F, PT]),
+    pls_ir(A, Env, Sigs, IA0, TA),
+    (   TA == int, PT == float -> IA = IA0
+    ;   pls_coerce(IA0, TA, PT, IA1) -> IA = IA1
+    ;   plan_said(A, S), pls_ty(TA, TAT),
+        format(atom(M), '`~w\' is a ~w where ~w takes a ~w', [S, TAT, F, PT]),
+        throw(pls_type(M))
+    ).
+
+pls_ir_typed(Env, Sigs, A, IE, T) :-
+    pls_ir(A, Env, Sigs, IE, T).
+
+%% TYPES WITH A HOLE (since 2.7.0): the elements of [] have no type until
+%% a formula shows one -- the place it is put, a list it is added to, an
+%% element put in it. The element type is a variable until then, and the
+%% types are unified, not compared; one still open when the function is
+%% built is an int (pls_function/3).
+pls_type_unify(A, B) :- var(A), !, A = B.
+pls_type_unify(A, B) :- var(B), !, B = A.
+pls_type_unify(list(A), list(B)) :- !, pls_type_unify(A, B).
+pls_type_unify(A, B) :- A == B.
+
+%% Two types joined: one type, an int and a float a float, or two lists
+%% whose elements' types join.
+pls_join_type(A, B, J) :- var(A), !, A = B, J = B.
+pls_join_type(A, B, J) :- var(B), !, B = A, J = A.
+pls_join_type(list(A), list(B), list(J)) :- !, pls_join_type(A, B, J).
+pls_join_type(A, B, A) :- A == B, !.
+pls_join_type(int, float, float) :- !.
+pls_join_type(float, int, float).
+
+%% A value of type T made a value of type Want: the same type; an int
+%% made a float; a list written out, each element made Want's element
+%% type.
+pls_coerce(E, T, Want, E) :- pls_type_unify(T, Want), !.
+pls_coerce(E, int, float, unary(float, E)) :- !.
+pls_coerce(list(ET, Items0), list(ET), list(W), list(W, Items)) :-
+    maplist(pls_coerce_elem(ET, W), Items0, Items).
+
+pls_coerce_elem(ET, W, E0, E) :- pls_coerce(E0, ET, W, E).
+
+pls_coerce_item(ET, AST, A, E0, T, E) :-
+    (   pls_coerce(E0, T, ET, E1) -> E = E1
+    ;   plan_said(AST, S), plan_said(A, SA), pls_ty(T, TT), pls_ty(ET, ETT),
+        format(atom(M), '`~w\': the element `~w\' is a ~w in a list of ~w', [S, SA, TT, ETT]),
         throw(pls_type(M))
     ).
 
@@ -781,9 +938,71 @@ pls_text_ir(char, [N], unary(char, N)).
 pls_text_ir(str, [N], unary(str, N)).
 pls_text_ir(int, [S], unary(parse, S)).
 
+%% THE CALLS ON LISTS (since 2.7.0): each its number of arguments; len
+%% takes a string or a list.
+pls_list_call(len, 1).
+pls_list_call(get, 2).
+pls_list_call(set, 3).
+pls_list_call(insert, 3).
+pls_list_call(append, 2).
+pls_list_call(remove, 2).
+pls_list_call(sublist, 3).
+
+pls_list_ir(len, [A], Env, Sigs, unary(len, IA), int) :-
+    pls_ir(A, Env, Sigs, IA, TA),
+    (   ( TA == string ; pls_list_type(TA) ) -> true
+    ;   plan_said(A, S), pls_ty(TA, TT),
+        format(atom(M), '`~w\' is a ~w where len takes a string or a list', [S, TT]),
+        throw(pls_type(M))
+    ).
+pls_list_ir(get, [L, I], Env, Sigs, get(IL, II), ET) :-
+    pls_list_of(get, L, Env, Sigs, IL, ET),
+    pls_ir_exact(Env, Sigs, get, I, int, II).
+pls_list_ir(set, [L, I, V], Env, Sigs, set(IL, II, IV), list(ET)) :-
+    pls_list_of(set, L, Env, Sigs, IL, ET),
+    pls_ir_exact(Env, Sigs, set, I, int, II),
+    pls_elem_of(set, V, ET, Env, Sigs, IV).
+pls_list_ir(insert, [L, I, V], Env, Sigs, insert(IL, II, IV), list(ET)) :-
+    pls_list_of(insert, L, Env, Sigs, IL, ET),
+    pls_ir_exact(Env, Sigs, insert, I, int, II),
+    pls_elem_of(insert, V, ET, Env, Sigs, IV).
+pls_list_ir(append, [L, V], Env, Sigs, insert(IL, unary(len, IL), IV), list(ET)) :-
+    pls_list_of(append, L, Env, Sigs, IL, ET),
+    pls_elem_of(append, V, ET, Env, Sigs, IV).
+pls_list_ir(remove, [L, I], Env, Sigs, remove(IL, II), list(ET)) :-
+    pls_list_of(remove, L, Env, Sigs, IL, ET),
+    pls_ir_exact(Env, Sigs, remove, I, int, II).
+pls_list_ir(sublist, [L, I, J], Env, Sigs, sublist(IL, II, IJ), list(ET)) :-
+    pls_list_of(sublist, L, Env, Sigs, IL, ET),
+    pls_ir_exact(Env, Sigs, sublist, I, int, II),
+    pls_ir_exact(Env, Sigs, sublist, J, int, IJ).
+
+%% The list a call works on, and its elements' type.
+pls_list_of(F, L, Env, Sigs, IL, ET) :-
+    pls_ir(L, Env, Sigs, IL, TL),
+    (   pls_list_type(TL) -> TL = list(ET)
+    ;   plan_said(L, S), pls_ty(TL, TT),
+        (   TL == string
+        ->  format(atom(M), '`~w\' is a string where ~w takes a list (code(s, i) and substring(s, i, j) read a string)', [S, F])
+        ;   format(atom(M), '`~w\' is a ~w where ~w takes a list', [S, TT, F])
+        ),
+        throw(pls_type(M))
+    ).
+
+%% A value put in a list: of the list's element type (an int made a
+%% float, a list written out made the element type).
+pls_elem_of(F, V, ET, Env, Sigs, IV) :-
+    pls_ir(V, Env, Sigs, IV0, TV),
+    (   pls_coerce(IV0, TV, ET, IV1) -> IV = IV1
+    ;   plan_said(V, S), pls_ty(TV, TT), pls_ty(ET, ETT),
+        format(atom(M), '`~w\' is a ~w where ~w puts an element of a list of ~w', [S, TT, F, ETT]),
+        throw(pls_type(M))
+    ).
+
 %% A name no function of a sheet may have: a call of it is the builtin.
 pls_builtin_name(F) :- pls_builtin(F, _).
 pls_builtin_name(F) :- pls_text_builtin(F, _, _).
+pls_builtin_name(F) :- pls_list_call(F, _).
 
 pls_unary_type(abs, T, T).
 pls_unary_type(float, _, float).
@@ -804,7 +1023,14 @@ pls_bool_or_say(T, AST) :-
     ).
 
 pls_binary_type(Op, TA, TB, AST, T) :-
-    (   Op == add, ( TA == string ; TB == string )
+    (   ( pls_list_type(TA) ; pls_list_type(TB) )
+    ->  plan_said(AST, S), pls_ty(TA, TAT), pls_ty(TB, TBT),
+        (   memberchk(Op, [add, eq, ne])
+        ->  format(atom(M), '`~w\' wants two lists of one type, and is given a ~w and a ~w', [S, TAT, TBT])
+        ;   format(atom(M), '`~w\': lists are joined with + and compared with == and != alone, and these are a ~w and a ~w', [S, TAT, TBT])
+        ),
+        throw(pls_type(M))
+    ;   Op == add, ( TA == string ; TB == string )
     ->  (   TA == string, TB == string -> T = string
         ;   plan_said(AST, S),
             format(atom(M), '`~w\' wants two numbers or two strings, and is given a ~w and a ~w (str(n) is the text of an int)', [S, TA, TB]),
@@ -848,7 +1074,9 @@ pls_value_type(cond(_, A, B), Env, Sigs, T) :- !,
     pls_value_type(B, Env, Sigs, TB),
     (   TA == TB -> T = TA
     ;   memberchk(TA, [int, float]), memberchk(TB, [int, float]) -> T = float
-    ;   format(atom(M), 'the two branches of an if are a ~w and a ~w', [TA, TB]),
+    ;   pls_list_type(TA), pls_list_type(TB), pls_join_type(TA, TB, J) -> T = J
+    ;   pls_ty(TA, TAT), pls_ty(TB, TBT),
+        format(atom(M), 'the two branches of an if are a ~w and a ~w', [TAT, TBT]),
         throw(pls_type(M))
     ).
 pls_value_type(AST, Env, Sigs, T) :-
@@ -892,7 +1120,9 @@ pls_function(sheet(F, Ps, T, Requires, Comp, _, Ranges), Sigs, function(F, Ps, T
             pls_requires_ir(Requires, Env, Sigs, Pre0),
             pls_ranges_ir(Ps, Ranges, Pre1),
             pls_comp(Comp, T, Env, Sigs, Taken0, Main)
-          -> append([Pre0, Pre1, Main], Body0), R = ok(Body0)
+          -> append([Pre0, Pre1, Main], Body0),
+             term_variables(Body0, Open), maplist(=(int), Open),
+             R = ok(Body0)
           ;  R = none ),
           pls_type(M), R = error(M)),
     (   R = ok(Body) -> true
@@ -925,6 +1155,7 @@ pls_ranges_ir(Ps, Ranges, Stmts) :-
 pls_bound_literal(int, P, B, var(P), int(B)).
 pls_bound_literal(float, P, B, var(P), float(B)).
 pls_bound_literal(string, P, B, unary(len, var(P)), int(B)).
+pls_bound_literal(list(_), P, B, unary(len, var(P)), int(B)).
 
 %% A condition: a formula of type bool. An if in it that gives a number
 %% is lifted out (pls_lift/2); one that gives a bool is said in place
@@ -990,8 +1221,10 @@ pls_hole(bin(Op, A, B), H, Ctx, Cd) :- !,
     ).
 pls_hole(un(Op, A), H, un(Op, CA), Cd) :- !,
     pls_hole(A, H, CA, Cd).
-pls_hole(call(F, As), H, call(F, CAs), Cd) :-
+pls_hole(call(F, As), H, call(F, CAs), Cd) :- !,
     pls_hole_args(As, H, CAs, Cd).
+pls_hole(lst(Items), H, lst(CIs), Cd) :-
+    pls_hole_args(Items, H, CIs, Cd).
 
 pls_hole_args([A|As], H, [CA|As], Cd) :-
     pls_hole(A, H, CA, Cd), !.
@@ -1010,6 +1243,8 @@ pls_count_ifs(un(_, A), N0, N) :- !,
     pls_count_ifs(A, N0, N).
 pls_count_ifs(call(_, As), N0, N) :- !,
     foldl(pls_count_ifs, As, N0, N).
+pls_count_ifs(lst(Items), N0, N) :- !,
+    foldl(pls_count_ifs, Items, N0, N).
 pls_count_ifs(_, N, N).
 
 
@@ -1047,11 +1282,10 @@ pls_value_ast(AST, W, Env, Sigs, Target, Want, [S]) :-
     pls_fit(T, Want, IE, IE1, AST, W),
     (   Target == return -> S = return(IE1) ; Target = assign(V), S = assign(V, IE1) ).
 
-pls_fit(T, T, E, E, _, _) :- !.
-pls_fit(int, float, E, unary(float, E), _, _) :- !.
+pls_fit(T, Want, E, E1, _, _) :- pls_coerce(E, T, Want, E1), !.
 pls_fit(T, Want, _, _, AST, W) :-
-    plan_said(AST, S),
-    format(atom(M), '~w: `~w\' is a ~w where a ~w is wanted', [W, S, T, Want]),
+    plan_said(AST, S), pls_ty(T, TT), pls_ty(Want, WT),
+    format(atom(M), '~w: `~w\' is a ~w where a ~w is wanted', [W, S, TT, WT]),
     throw(pls_type(M)).
 
 %% The type a value slot gives.
@@ -1081,7 +1315,9 @@ pls_loop_var(Var, Taken, Kind) :-
 %% float, anything else must be the same.
 pls_result_fits(VT, T, Kind) :-
     (   ( VT == T ; VT == int, T == float ) -> true
-    ;   format(atom(M), '~w gives a ~w, and the result is a ~w', [Kind, VT, T]),
+    ;   pls_list_type(VT), pls_list_type(T), pls_join_type(VT, T, J), J == T -> true
+    ;   pls_ty(VT, VTT), pls_ty(T, TT),
+        format(atom(M), '~w gives a ~w, and the result is a ~w', [Kind, VTT, TT]),
         throw(pls_type(M))
     ).
 
@@ -1099,11 +1335,24 @@ pls_comp(fold(Var, From, To, Start, Op, Term), T, Env, Sigs, Taken, Stmts) :-
     (   TS == string, TT == string
     ->  (   Op == mul -> throw(pls_type('fold: op mul takes numbers; add, max and min take two strings too')) ; true ),
         AccT = string
+    ;   pls_list_type(TS), pls_list_type(TT)
+    ->  (   Op == add -> true
+        ;   throw(pls_type('fold: with lists, op is add alone: the start, then each term put after the value'))
+        ),
+        (   pls_list_type(T) -> AccT = T
+        ;   pls_join_type(TS, TT, AccT) -> true
+        ;   pls_ty(TS, TST), pls_ty(TT, TTT),
+            format(atom(M), 'fold: start and term must be two lists of one type; they are a ~w and a ~w', [TST, TTT]),
+            throw(pls_type(M))
+        )
     ;   pls_two_numbers_said(TS, TT, fold),
         (   T == float -> AccT = float ; pls_join(TS, TT, AccT) )
     ),
     pls_result_fits(AccT, T, fold),
-    (   AccT == string, Op == add -> Base = text ; pls_acc_base(Op, Base) ),
+    (   AccT == string, Op == add -> Base = text
+    ;   pls_list_type(AccT) -> Base = items
+    ;   pls_acc_base(Op, Base)
+    ),
     pls_fresh(Base, [Var|Taken], Acc),
     pls_value(Start, 'fold (start)', Env, Sigs, assign(Acc), AccT, SStart),
     (   memberchk(Op, [add, mul])
@@ -1112,7 +1361,7 @@ pls_comp(fold(Var, From, To, Start, Op, Term), T, Env, Sigs, Taken, Stmts) :-
         ->  STerm = [], TermE = TE
         ;   pls_fresh(term, [Var, Acc|Taken], Tm), STerm = STerm0, TermE = var(Tm)
         ),
-        (   AccT == string -> Op1 = concat ; Op1 = Op ),
+        (   ( AccT == string ; pls_list_type(AccT) ) -> Op1 = concat ; Op1 = Op ),
         Step = [assign(Acc, binary(Op1, var(Acc), TermE))]
     ;   pls_fresh(term, [Var, Acc|Taken], Tm),
         pls_value(Term, 'fold (term)', LEnv, Sigs, assign(Tm), AccT, STerm),
@@ -1162,6 +1411,7 @@ pls_comp(iterate(States, While, Updates, Result), T, Env, Sigs, Taken, Stmts) :-
            ;   true
            )),
     pls_states(States, Env, Sigs, SEnv, SStart),
+    pls_update_types(Updates, SEnv, Sigs),
     pls_slot(While, WW, AW),
     pls_cond(AW, WW, SEnv, Sigs, IW),
     pls_updates(Updates, States, SEnv, Sigs, Taken, SUpd),
@@ -1192,7 +1442,8 @@ pls_range(From, To, Env, Sigs, IFrom, ITo) :-
 
 pls_two_numbers_said(TA, TB, Kind) :-
     (   memberchk(TA, [int, float]), memberchk(TB, [int, float]) -> true
-    ;   format(atom(M), '~w: start and term must be two numbers or two strings; they are a ~w and a ~w', [Kind, TA, TB]),
+    ;   pls_ty(TA, TAT), pls_ty(TB, TBT),
+        format(atom(M), '~w: start and term must be two numbers, two strings or two lists; they are a ~w and a ~w', [Kind, TAT, TBT]),
         throw(pls_type(M))
     ).
 
@@ -1232,12 +1483,32 @@ pls_updates(Updates, States, Env, Sigs, Taken, Stmts) :-
     ;   findall(N, member(state(N, _), States), SNs),
         append([Taken, SNs], Taken1),
         pls_next_names(Updates, Taken1, Nexts),
-        findall(S, ( member(N-F, Updates), memberchk(N-X, Nexts), memberchk(N-T, Env),
-                     format(atom(W), 'iterate update ~w', [N]),
-                     pls_value(F, W, Env, Sigs, assign(X), T, Ss), member(S, Ss) ), S1),
+        pls_update_stmts(Updates, Nexts, Env, Sigs, S1),
         findall(assign(N, var(X)), member(N-X, Nexts), S2),
         append(S1, S2, Stmts)
     ).
+
+%% Each update to its new name, in order (not in a findall/3: the types
+%% an update shows are kept).
+pls_update_stmts([], _, _, _, []).
+pls_update_stmts([N-F|Us], Nexts, Env, Sigs, Stmts) :-
+    memberchk(N-X, Nexts), memberchk(N-T, Env),
+    format(atom(W), 'iterate update ~w', [N]),
+    pls_value(F, W, Env, Sigs, assign(X), T, S1),
+    pls_update_stmts(Us, Nexts, Env, Sigs, S2),
+    append(S1, S2, Stmts).
+
+%% A state that starts as [] takes its elements' type from what an update
+%% puts in it, read before the loop's condition is.
+pls_update_types([], _, _).
+pls_update_types([N-F|Us], Env, Sigs) :-
+    (   memberchk(N-T, Env), pls_list_type(T),
+        catch(pls_slot_type(F, update, Env, Sigs, TU), pls_type(_), fail),
+        pls_list_type(TU)
+    ->  ignore(pls_type_unify(TU, T))
+    ;   true
+    ),
+    pls_update_types(Us, Env, Sigs).
 
 pls_next_names([], _, []).
 pls_next_names([N-_|Us], Taken, [N-X|Xs]) :-
@@ -1262,10 +1533,15 @@ plan_examples(Program, Sheets, Mismatches) :-
 
 pls_same(raised(K), raised(K)).
 pls_same(value(A), value(B)) :-
-    (   A == B -> true
-    ;   number(A), number(B),
-        abs(A - B) =< 1.0e-6 * max(1.0, max(abs(A), abs(B)))
-    ).
+    pls_same_value(A, B).
+
+pls_same_value(A, B) :- A == B, !.
+pls_same_value(A, B) :-
+    number(A), number(B), !,
+    abs(A - B) =< 1.0e-6 * max(1.0, max(abs(A), abs(B))).
+pls_same_value(A, B) :-
+    is_list(A), is_list(B),
+    maplist(pls_same_value, A, B).
 
 %% plan_mismatch_said(+Mismatch, -Text): a sentence for the model.
 plan_mismatch_said(mismatch(F, Args, Said, Got), Text) :-
@@ -1276,7 +1552,7 @@ plan_mismatch_said(mismatch(F, Args, Said, Got), Text) :-
 
 pls_outcome_said(value(V), T) :- format(atom(T), 'the value ~q', [V]).
 pls_outcome_said(raised(out_of_range), 'the error out_of_range (an argument is outside its parameter\'s min and max)') :- !.
-pls_outcome_said(raised(index_error), 'the error index_error (an index outside its string)') :- !.
+pls_outcome_said(raised(index_error), 'the error index_error (an index outside its string or list)') :- !.
 pls_outcome_said(raised(not_a_number), 'the error not_a_number (int(s) of a string that is not an optional - and digits)') :- !.
 pls_outcome_said(raised(invalid_code), 'the error invalid_code (char(n) of a number that is no code point)') :- !.
 pls_outcome_said(raised(K), T) :- format(atom(T), 'the error ~w', [K]).
@@ -1292,20 +1568,40 @@ pls_outcome_said(failed, 'nothing').
 %% function's edges stop at the first input with no outcome: the edges
 %% after it are larger, and each would run the whole budget again (the
 %% reference runs some 150 000 steps a second, and 2.4.0's isqrt took 21
-%% seconds over three of them).
+%% seconds over three of them). AN INDEX_ERROR IS NO FAULT OF A HELPER
+%% (since 2.7.0), a function another function of the program calls: its
+%% index is a place in a list its caller gives (a node of a tree), which
+%% no range of constants can say, and the edges and the examples of its
+%% callers still run it. Asked for one, a live run's model gave its
+%% B-Tree's helpers ranges of constants, and every example then raised
+%% out_of_range.
 
 plan_edges(Program, Sheets, Faults) :-
     plan_edges(Program, Sheets, [], Faults).
 
 plan_edges(Program, Sheets, Options, Faults) :-
     (   memberchk(steps(N), Options) -> true ; N = 1000000 ),
-    findall(T, ( member(S, Sheets), pls_edge_faults(Program, S, N, Ts), member(T, Ts) ), Faults).
+    pls_helpers(Program, Hs),
+    findall(T, ( member(S, Sheets), pls_edge_faults(Program, Hs, S, N, Ts), member(T, Ts) ), Faults).
 
-pls_edge_faults(Program, sheet(F, Ps, _, _, _, Exs, Ranges), N, Texts) :-
+%% The functions another function of the program calls.
+pls_helpers(program(_, Defs), Hs) :-
+    findall(G, ( member(function(F, _, _, Body), Defs), pls_calls_in(Body, G), G \== F ), Hs0),
+    sort(Hs0, Hs).
+
+pls_calls_in(call(G, _), G).
+pls_calls_in(T, G) :-
+    compound(T),
+    T =.. [_|As],
+    member(A, As),
+    pls_calls_in(A, G).
+
+pls_edge_faults(Program, Hs, sheet(F, Ps, _, _, _, Exs, Ranges), N, Texts) :-
     (   pls_base_args(Exs, Base)
     ->  findall(A, pls_edge_args(Ps, Ranges, Base, A), As0),
         list_to_set(As0, As),
-        findall(K, member(example(_, raised(K)), Exs), Named),
+        findall(K, member(example(_, raised(K)), Exs), Named0),
+        ( memberchk(F, Hs) -> Named = [index_error|Named0] ; Named = Named0 ),
         pls_edge_walk(As, Program, F, N, Named, 3, Texts)
     ;   Texts = []
     ).
@@ -1351,8 +1647,35 @@ pls_edge_value(string, range(Lo, Hi), B, V) :- !,
         N is min(N0, 1000000),
         pls_string_of_length(B, N, V)
     ).
+pls_edge_value(list(T), range(Lo, Hi), B, V) :- !,
+    (   T \= list(_)
+    ->  (   program_values(list(T), Vs), member(V, Vs),
+            length(V, N), pls_in(N, Lo, Hi)
+        ;   member(N0, [Lo, Hi]), integer(N0),
+            N is min(N0, 10000),
+            pls_list_of_length(B, T, N, V)
+        )
+    ;   (   pls_in(0, Lo, Hi), V = []
+        ;   length(B, LB),
+            member(N0, [Lo, Hi]), integer(N0),
+            N is min(N0, 10000), N > LB,
+            pls_list_of_length(B, T, N, V)
+        )
+    ).
 pls_edge_value(T, R, _, V) :-
     pls_edge_value(T, R, V).
+
+%% A list of N elements: B repeated and cut (of an empty B, the first
+%% value of the element type, which is no list).
+pls_list_of_length(B, T, N, V) :-
+    (   B == [] -> T \= list(_), program_values(T, [X|_]), Cycle = [X] ; Cycle = B ),
+    length(Cycle, L),
+    K is N // L + 1,
+    length(Copies, K),
+    maplist(=(Cycle), Copies),
+    append(Copies, All),
+    length(V, N),
+    append(V, _, All).
 
 %% A string of N code points: S repeated and cut (`a' where S is empty).
 pls_string_of_length(S, N, V) :-
@@ -1407,6 +1730,9 @@ pls_edge_arg(V, T) :-
     (   string(V), string_length(V, N), N > 40
     ->  sub_string(V, 0, 20, _, Start),
         format(atom(T), '~q (a string of ~d code points, its first 20 these)', [Start, N])
+    ;   is_list(V), length(V, N), N > 8
+    ->  length(Start, 5), append(Start, _, V),
+        format(atom(T), '~q (a list of ~d elements, its first 5 these)', [Start, N])
     ;   format(atom(T), '~q', [V])
     ).
 

@@ -12,6 +12,88 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.7.0: lists, in the IR, its writers and the fact sheet
+
+The owner, after a B-Tree asked of the plan path came back as a linear
+search over a text: "add lists to the IR so a B-Tree can be planned". A
+MINOR version: a type, its constructs, a writer's helpers, a sheet's
+formula syntax and calls, a list range and eight tasks are new.
+
+| file | what |
+|---|---|
+| `coding/ir/program.pl` | the type `list(T)`, T any type of the IR (a list of lists too). A list is never changed: `list(T, Items)`, `get`, `set`, `insert`, `remove` and `sublist`, unary `len`, `concat` of two lists of one type, `eq` and `ne` of two; an index outside the list `index_error`. A list type fits only itself (no int list where a float list stands). A list a construct makes costs the reference a step an element. Inside the reference a list is a compound `'$l'(E1, ..., En)`, so `get` and `len` take one step of the machine whatever the length; `program_call/5` makes the arguments so and the value back. `program_values(list(T), _)`: the empty list, lists of one and two elements, the type's values as one list, and 60 elements |
+| `coding/compiler/cocolog.pl`, `python.pl`, `c.pl` | each writes the IR's list meaning: Cocolog's lists with helpers that raise where `nth0/3` fails, Python's `list` with `_get()`, `_set()`, `_insert()`, `_remove()` and `_sublist()` that refuse a negative index and never clip, and C's `PG_list` (a length and an array of a union), every list a call made freed after it (`PG_free_all()`) |
+| `coding/programs/lists.pl` | 19 functions of lists, 44 stated cases: the fourth program the writers are held to |
+| `coding/plan/sheet.pl` | the type `list(T)` (also `list[T]`) for a parameter and a result; a slot's formula given as a JSON array of numbers, booleans and arrays; an index_error at an edge no fault of a helper (a function another calls); `[a, b]` and `[]` in a formula, `xs[i]`, `+` and `==`/`!=` of two lists; `len`, `get`, `set`, `insert`, `append`, `remove`, `sublist`; the elements of `[]` typed by where the list goes (an iterate's state is typed by its update before the loop is built), an open type at a function's end an int; a fold that adds lists; a list example a JSON array; a list range is its length's, kept and run on its edges (the first example's list repeated or cut to each end's length, 10 000 elements at most; a list of lists the empty one and the example made longer); an edge argument past eight elements said as its first five and its length |
+| `coding/plan/ask.pl` | the prompt says the list type, its calls, a list's range, a list of lists as a tree whose nodes name each other by their place, and the names a function may not take |
+| `coding/plan/tasks.pl` | 8 list tasks, 43 cases, worked out by a Python program apart from the IR: running_max, second_largest, merge_sorted, transpose, word_lengths, binary_search, join_words and btree_levels (a B-Tree of degree t built by CLRS's insert, its keys level by level): 36 tasks, 203 cases |
+| `test/program.pl` | the lists program by the reference and by each writer: its 44 cases and 2 464 calls over the edges, every outcome the same; eight refusals of the check; a list past the step limit |
+| `test/plan.pl` | 11 hand-written list sheets (one with its starts a JSON number and a JSON array) and a B-Tree of 19 sheets (insert with the splits, contains, the levels) by the reference and each writer; the list formula syntax read and refused; 16 list faults of a sheet; a list's range kept and its edges; an index_error at an edge a fault of a function no other calls and no fault of a helper; 36 B-Trees built and held to the invariants, every key found; the B-Tree's sheets held to btree_levels' nine cases |
+| `tutorials/14-program.pl`, `15-plan.pl` | section 9 of 14 and section 10 of 15: lists, and a matrix transposed from four sheets, in three languages |
+
+What the work found:
+
+- A B-Tree is lists of lists whose nodes name each other by their place
+  in a pool, the root at 0: no type of records was needed. The 19 sheets
+  of `test/plan.pl` were written by hand in the form the prompt asks of
+  the model, and the rules found every fault of their first drafts (a
+  call of a name no sheet defines, an index_error no example names on
+  five edges).
+- The reference first kept a list as a Prolog list, so `get` and `len`
+  walked it: a loop over 8 000 elements took 0.95 s and an edge of 10 000
+  elements 4.2 s. As the compound `'$l'(...)` they take 0.063 s and
+  0.33 s, and test/plan.pl's B-Tree checks went from 21.9 s to 10.0 s.
+- Python's index may be negative and its slice clips; Cocolog's `nth0/3`
+  fails out of range: each writer writes the IR's meaning out, as for
+  strings.
+
+The live run of 2.7.0 (`tools/plan/bench.pl`, the 8 list tasks under the
+2.7.0 prompt, REASON_LIVE_EFFORT=medium; the report is at the head of
+`tools/plan/results.txt`): **8 of 8 tasks made, every case right -- 43 of
+43 -- by the reference and by each program written in Cocolog, Python and
+C**, after two changes of the rules that the run showed were needed:
+
+- With REASON_LIVE_MAX_TOKENS=20000, seven tasks were made (transpose and
+  word_lengths in two rounds: a fold whose term was a list where a list
+  of lists was wanted, and a state's start written as the JSON array
+  `[]`, which the reader said was missing). For btree_levels, the model's
+  thinking took the whole limit twice, and no reply came. 9 calls, 69 111
+  completion tokens.
+- A slot's formula may be a JSON array since (`pls_json_text/2`), and
+  word_lengths is made in one round from the cached reply.
+- btree_levels asked again with 64000: the model planned a B-Tree in 16
+  functions (a pool of nodes, node 0 holding the root's index), and the
+  rules found 27 faults, all an index_error at an edge of a helper
+  (`keys_at([], 1)`, `children_at(tree, -1)`). Asked to name them or give
+  a range, the model gave the helpers' node indexes ranges of constants
+  (`"min": 1, "max": 1`), and every example then raised out_of_range. 3
+  calls, 85 831 completion tokens. A node index is a place in a list its
+  caller gives, which no range of constants can say, so an index_error is
+  no edge fault of a helper since (`pls_helpers/2`); the function the
+  task names keeps the rule. With it the cached second reply is made,
+  9 of 9, and over 300 random key lists and degrees its trees (up to 5
+  levels) are the levels of the Python B-Tree that worked out the task's
+  cases, in all three written programs, 0 differ.
+- The 28 tasks of 2.6.0 are stale under the new prompt and were not asked
+  again.
+
+The task said in words, `cocolog -s tools/plan/code.pl -- implement a
+B-Tree in cocolog` (REASON_LIVE_MAX_TOKENS=64000), was asked again: one
+round, 0 faults, 7 functions, 27 848 completion tokens, and the written
+Cocolog program gives the reference's outcome on its 32 examples. Its
+`btree_insert(nodes, key, t)` inserts one key into a pool of nodes (the
+root at 0, a node `[keys, children]`, the empty tree `[[[], []]]`), and a
+full node is split before the insertion goes down (CLRS). Over 300 random
+key lists inserted from the empty tree, every tree holds the invariants
+(keys in order, t - 1 to 2t - 1 keys a node, one more child than keys,
+the leaves at one depth, every key once), the written Cocolog, Python and
+C programs give the reference's outcome, and the levels are CLRS's with a
+key already in the tree stopped at the node where it is met, 300 of 300.
+Under 2.6.0 the same words gave a linear search over a text (9 408
+tokens); the model writing Cocolog directly gave a B-Tree in 14 941
+tokens. The plan path's B-Tree took 1.9 times those tokens, and its code
+is the rules', held to its examples and its edges in three languages.
+
 ## 2.6.0: strings, in the IR, its writers and the fact sheet
 
 The owner, after a calculator made from a task in words had to take its

@@ -6,8 +6,8 @@
 %% THE REFERENCE IS THE MEANING. program_call/4 runs the IR itself; a
 %% writer's program is run as a process of its own (coding/compiler/
 %% run.pl) on the same calls, and each outcome must be the same term:
-%% the stated cases of coding/programs/calculator.pl, shapes.pl and
-%% texts.pl (strings, since 2.6.0), then
+%% the stated cases of coding/programs/calculator.pl, shapes.pl,
+%% texts.pl (strings, since 2.6.0) and lists.pl (lists, since 2.7.0), then
 %% every function over the edges of its arguments' types
 %% (program_values/2). Each writer -- Cocolog, Python (since 2.2.0), C
 %% (since 2.3.0) -- is held to the same sections. No model is asked
@@ -18,6 +18,7 @@
 :- use_module('coding/programs/calculator.pl').
 :- use_module('coding/programs/shapes.pl').
 :- use_module('coding/programs/texts.pl').
+:- use_module('coding/programs/lists.pl').
 
 main :-
     forall(member(S, [checker, reference,
@@ -49,6 +50,8 @@ checker :-
     check('the shapes program passes the check', ES, []),
     texts_program(X), program_check(X, EX),
     check('the texts program passes the check', EX, []),
+    lists_program(LP), program_check(LP, EL),
+    check('the lists program passes the check', EL, []),
     forall(tp_bad(Label, Fs, Want),
            ( program_check(program(t, Fs), Got),
              atom_concat('refused: ', Label, L),
@@ -134,6 +137,34 @@ tp_bad('a string literal that holds a surrogate',
 tp_bad('a string returned from an int function',
        [function(f, [param(s, string)], int, [return(var(s))])],
        [return_value(f, int, string)]).
+tp_bad('an int set into a list of floats',
+       [function(f, [param(xs, list(float))], list(float), [return(set(var(xs), int(0), int(1)))])],
+       [type(f, set(var(xs), int(0), int(1)),
+             'a list, an int and a value of the list\'s element type', list(float)-int-int)]).
+tp_bad('a list of ints compared with a list of floats',
+       [function(f, [param(a, list(int)), param(b, list(float))], bool,
+                 [return(binary(eq, var(a), var(b)))])],
+       [type(f, binary(eq, var(a), var(b)),
+             'two numbers, two bools, two strings or two lists of one type', list(int)-list(float))]).
+tp_bad('a get by a float',
+       [function(f, [param(xs, list(int))], int, [return(get(var(xs), float(1.0)))])],
+       [type(f, get(var(xs), float(1.0)), 'a list and an int', list(int)-float)]).
+tp_bad('a list of no type',
+       [function(f, [param(xs, list(nope))], int, [return(int(0))])],
+       [param_type(f, xs, list(nope))]).
+tp_bad('len of an int',
+       [function(f, [param(a, int)], int, [return(unary(len, var(a)))])],
+       [type(f, unary(len, var(a)), 'a string or a list', int)]).
+tp_bad('a list of ints returned from a list(float) function',
+       [function(f, [param(xs, list(int))], list(float), [return(var(xs))])],
+       [return_value(f, list(float), list(int))]).
+tp_bad('a bool in a list of ints',
+       [function(f, [], list(int), [return(list(int, [int(1), bool(true)]))])],
+       [type(f, list(int, [int(1), bool(true)]), int, bool)]).
+tp_bad('two lists ordered by lt',
+       [function(f, [param(a, list(int)), param(b, list(int))], bool,
+                 [return(binary(lt, var(a), var(b)))])],
+       [type(f, binary(lt, var(a), var(b)), 'two numbers or two strings', list(int)-list(int))]).
 
 %% ---- the reference ----------------------------------------------------------------
 
@@ -151,12 +182,21 @@ reference :-
     findall(I-G, ( texts_case(I, F, A, W), program_call(X, F, A, G0),
                    G0 \== W, G = F/A-G0 ), BadX),
     check('every texts case, by the reference', BadX, []),
+    lists_program(LP),
+    findall(I-G, ( lists_case(I, F, A, W), program_call(LP, F, A, G0),
+                   G0 \== W, G = F/A-G0 ), BadL),
+    check('every lists case, by the reference', BadL, []),
     Long = program(t, [function(f, [param(s, string)], string,
                                 [while(bool(true), [assign(s, binary(concat, var(s), var(s)))]),
                                  return(var(s))])]),
     atom_string(ab, AB),
     program_call(Long, f, [AB], [steps(10000)], OL),
     check('a string past the step limit is stopped there (a step a code point made)', OL, limit),
+    LongL = program(t, [function(f, [param(xs, list(int))], list(int),
+                                 [while(bool(true), [assign(xs, binary(concat, var(xs), var(xs)))]),
+                                  return(var(xs))])]),
+    program_call(LongL, f, [[1, 2]], [steps(10000)], OLL),
+    check('a list past the step limit is stopped there (a step an element made)', OLL, limit),
     Forever = program(t, [function(f, [], int,
                                    [assign(i, int(0)),
                                     while(bool(true),
@@ -185,7 +225,12 @@ written_cases(Target) :-
         findall(I-call(F, A), texts_case(I, F, A, _), CallsX),
         program_run(Target, X, CallsX, RX),
         tp_wrong(RX, texts_case, WrongX),
-        check('every texts case, by the written program', WrongX, [])
+        check('every texts case, by the written program', WrongX, []),
+        lists_program(LP),
+        findall(I-call(F, A), lists_case(I, F, A, _), CallsL),
+        program_run(Target, LP, CallsL, RL),
+        tp_wrong(RL, lists_case, WrongL),
+        check('every lists case, by the written program', WrongL, [])
     ;   tp_absent(Target)
     ).
 
@@ -213,7 +258,11 @@ written_edges(Target) :-
         texts_program(X),
         tp_edges(Target, X, texts_domain, NX, DX),
         check('texts calls over the edges', NX, 6925),
-        check('texts calls where the two differ', DX, [])
+        check('texts calls where the two differ', DX, []),
+        lists_program(LP),
+        tp_edges(Target, LP, lists_domain, NL, DL),
+        check('lists calls over the edges', NL, 2464),
+        check('lists calls where the two differ', DL, [])
     ;   tp_absent(Target)
     ).
 
@@ -268,7 +317,15 @@ cocolog_text :-
           'repeat(S, N, Return) :-\n    (   N<0\n    ->  throw(program_error(negative))\n    ;   repeat__1(0, N, "", S, Return)\n    ).\nrepeat__1(K, N, R, S, Return) :-\n    (   K<N\n    ->  string_concat(R, S, Text__1),\n        K__1 is K+1,\n        repeat__1(K__1, N, Text__1, S, Return)\n    ;   Return=R\n    ).'),
     tp_clause(TX, 'slice__(', SL),
     check('a slice outside the string raises index_error, where sub_string/5 fails', SL,
-          'slice__(S, I, J, T) :-\n    string_length(S, N),\n    (   I>=0,\n        I=<J,\n        J=<N\n    ->  L is J-I,\n        sub_string(S, I, L, _, T)\n    ;   throw(program_error(index_error))\n    ).').
+          'slice__(S, I, J, T) :-\n    string_length(S, N),\n    (   I>=0,\n        I=<J,\n        J=<N\n    ->  L is J-I,\n        sub_string(S, I, L, _, T)\n    ;   throw(program_error(index_error))\n    ).'),
+    lists_program(LP),
+    program_cocolog(LP, TL),
+    tp_clause(TL, 'get__(', GT),
+    check('a list is a Cocolog list; a get outside it raises index_error, where nth0/3 fails', GT,
+          'get__(L, I, X) :-\n    length(L, N),\n    (   I>=0,\n        I<N\n    ->  nth0(I, L, X)\n    ;   throw(program_error(index_error))\n    ).'),
+    tp_clause(TL, 'same_floats(', SF2),
+    check('two lists of floats are equal by value (0.0 is -0.0), never by ==', SF2,
+          'same_floats(A, B, Return) :-\n    (   leq__(A, B)\n    ->  Return=true\n    ;   Return=false\n    ).').
 
 %% The clauses of the text from the line that begins with Start to the
 %% first blank line after it.
@@ -302,7 +359,15 @@ python_text :-
     check('a slice is _slice(), which raises where Python\'s slice clips', CO,
           'def count_of(s: str, c: str) -> int:\n    if len(c) != 1:\n        raise ProgramError(\'not_one_character\')\n    n = 0\n    i = 0\n    while i < len(s):\n        if _slice(s, i, _i(i + 1)) == c:\n            n = _i(n + 1)\n        i = _i(i + 1)\n    return n'),
     check('quot truncates where Python\'s // floors', Q,
-          'def _quot(a, b):\n    if b == 0:\n        raise ProgramError(\'zero_division\')\n    q = abs(a) // abs(b)\n    return _i(q if (a < 0) == (b < 0) else -q)').
+          'def _quot(a, b):\n    if b == 0:\n        raise ProgramError(\'zero_division\')\n    q = abs(a) // abs(b)\n    return _i(q if (a < 0) == (b < 0) else -q)'),
+    lists_program(LP),
+    program_python(LP, TL),
+    tp_block(TL, 'def _get(', GT),
+    check('a get is _get(), which raises where Python\'s l[-1] takes the last', GT,
+          'def _get(l, i):\n    if i < 0 or i >= len(l):\n        raise ProgramError(\'index_error\')\n    return l[i]'),
+    tp_block(TL, 'def drop(', DR),
+    check('a list is a list[...]; remove makes a new list', DR,
+          'def drop(xs: list[int], i: int) -> list[int]:\n    return _remove(xs, i)').
 
 %% The C text: the names, a loop, the helpers that keep the IR's meaning
 %% where C's is undefined.
@@ -330,7 +395,15 @@ c_text :-
           'static const int32_t PG_s2[] = {33, 32, 233, 8364, 128512};\nstatic const int32_t PG_s3[] = {126};'),
     tp_block(T, 'static inline int64_t PG_rem(', R),
     check('rem of the least int by -1 is 0, never C\'s undefined %', R,
-          'static inline int64_t PG_rem(int64_t a, int64_t b)\n{\n    if (b == 0)\n        PG_raise("zero_division");\n    if (b == -1)\n        return 0;\n    return a % b;\n}').
+          'static inline int64_t PG_rem(int64_t a, int64_t b)\n{\n    if (b == 0)\n        PG_raise("zero_division");\n    if (b == -1)\n        return 0;\n    return a % b;\n}'),
+    lists_program(LP),
+    program_c(LP, TL),
+    tp_line_block(TL, 'int64_t sum_all(PG_list xs)', SA),
+    check('a list is a PG_list, an element a member of a PG_val', SA,
+          'int64_t sum_all(PG_list xs)\n{\n    int64_t s = 0;\n    int64_t i = 0;\n    while (i < PG_llen(xs)) {\n        s = PG_add(s, PG_get(xs, i).i);\n        i = PG_add(i, 1);\n    }\n    return s;\n}'),
+    tp_line_block(TL, 'bool same_floats(PG_list a, PG_list b)', SF),
+    check('two lists are compared by PG_leq(), told the elements\' type', SF,
+          'bool same_floats(PG_list a, PG_list b)\n{\n    return PG_leq(a, b, "f");\n}').
 
 %% The lines of a text from the one that begins with Start to the first
 %% blank line after it.

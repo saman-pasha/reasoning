@@ -29,6 +29,12 @@
 %%     digits of other scripts where the IR raises not_a_number: _code(),
 %%     _slice(), _char() and _parse() say the IR's meaning. A literal is
 %%     written with escapes for all but printable ASCII.
+%%   - A LIST IS A list (since 2.7.0), which the written code never
+%%     changes in place: _set(), _insert(), _remove() and _sublist() make
+%%     a new one, and they and _get() raise index_error where Python's
+%%     index may be negative, its slice clips and its insert takes any
+%%     index. len() and + are the IR's len and concat, and == compares two
+%%     lists as the IR's eq does (each two numbers by value).
 %%   - A NAME Python has -- a keyword, a soft keyword, a builtin the text
 %%     calls -- takes a `_' after it, as does a variable named like one of
 %%     the program's functions (which it would hide in its function)
@@ -52,8 +58,12 @@ program_python(Program, Text) :-
     pgp_functions(Defs, Program, FNames, Lines),
     pgp_prelude(Name, Pre0),
     (   program_has_strings(Program)
-    ->  pgp_string_helpers(SH), append(Pre0, SH, Pre)
-    ;   Pre = Pre0
+    ->  pgp_string_helpers(SH), append(Pre0, SH, Pre1)
+    ;   Pre1 = Pre0
+    ),
+    (   program_has_lists(Program)
+    ->  pgp_list_helpers(LH), append(Pre1, LH, Pre)
+    ;   Pre = Pre1
     ),
     append(Pre, Lines, All),
     atomic_list_concat(All, '\n', Body),
@@ -95,7 +105,7 @@ pgp_reserved(N) :-
                   import, in, is, lambda, nonlocal, not, or, pass, raise,
                   return, try, while, with, yield,
                   match, case, type,
-                  abs, float, int, math, super, len, str, chr, ord]).
+                  abs, float, int, math, super, len, str, chr, ord, list]).
 
 %% The Python name of each parameter and variable of a function: free of
 %% the reserved words, of every function's Python name and of each other.
@@ -227,6 +237,39 @@ pgp_string_helpers(
      '        raise ProgramError(\'int_overflow\')',
      '    return _i(-int(t) if neg else int(t))']).
 
+%% The list helpers, for a program with a list in it.
+pgp_list_helpers(
+    ['',
+     '',
+     'def _get(l, i):',
+     '    if i < 0 or i >= len(l):',
+     '        raise ProgramError(\'index_error\')',
+     '    return l[i]',
+     '',
+     '',
+     'def _set(l, i, v):',
+     '    if i < 0 or i >= len(l):',
+     '        raise ProgramError(\'index_error\')',
+     '    return l[:i] + [v] + l[i + 1:]',
+     '',
+     '',
+     'def _insert(l, i, v):',
+     '    if i < 0 or i > len(l):',
+     '        raise ProgramError(\'index_error\')',
+     '    return l[:i] + [v] + l[i:]',
+     '',
+     '',
+     'def _remove(l, i):',
+     '    if i < 0 or i >= len(l):',
+     '        raise ProgramError(\'index_error\')',
+     '    return l[:i] + l[i + 1:]',
+     '',
+     '',
+     'def _sublist(l, i, j):',
+     '    if i < 0 or i > j or j > len(l):',
+     '        raise ProgramError(\'index_error\')',
+     '    return l[i:j]']).
+
 %% ---- functions ----------------------------------------------------------------------
 
 pgp_functions([], _, _, []).
@@ -248,6 +291,7 @@ pgp_hint(int, int).
 pgp_hint(float, float).
 pgp_hint(bool, bool).
 pgp_hint(string, str).
+pgp_hint(list(T), H) :- pgp_hint(T, HT), format(atom(H), 'list[~w]', [HT]).
 pgp_hint(none, 'None').
 
 %% ---- statements ---------------------------------------------------------------------
@@ -387,6 +431,31 @@ pgp_expr(slice(S, I, J), Ctx, Env, d(9, T), string) :-
     pgp_expr(J, Ctx, Env, DJ, _),
     pgp_text(DS, 0, XS), pgp_text(DI, 0, XI), pgp_text(DJ, 0, XJ),
     format(atom(T), '_slice(~w, ~w, ~w)', [XS, XI, XJ]).
+pgp_expr(list(ET, Items), Ctx, Env, d(9, T), list(ET)) :-
+    length(Items, N), length(Ts, N), maplist(=(ET), Ts),
+    pgp_args(Items, Ts, Ctx, Env, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '[~w]', [In]).
+pgp_expr(get(L, I), Ctx, Env, d(9, T), ET) :-
+    pgp_list_args(L, [I], [int], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '_get(~w)', [In]).
+pgp_expr(set(L, I, V), Ctx, Env, d(9, T), list(ET)) :-
+    pgp_list_args(L, [I, V], [int, ET], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '_set(~w)', [In]).
+pgp_expr(insert(L, I, V), Ctx, Env, d(9, T), list(ET)) :-
+    pgp_list_args(L, [I, V], [int, ET], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '_insert(~w)', [In]).
+pgp_expr(remove(L, I), Ctx, Env, d(9, T), list(ET)) :-
+    pgp_list_args(L, [I], [int], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '_remove(~w)', [In]).
+pgp_expr(sublist(L, I, J), Ctx, Env, d(9, T), list(ET)) :-
+    pgp_list_args(L, [I, J], [int, int], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '_sublist(~w)', [In]).
 pgp_expr(var(V), Ctx, Env, d(9, PyV), T) :-
     memberchk(V-T, Env),
     pgp_vname(Ctx, V, PyV).
@@ -404,6 +473,13 @@ pgp_expr(binary(Op, A, B), Ctx, Env, D, T) :-
 pgp_expr(unary(Op, A), Ctx, Env, D, T) :-
     pgp_expr(A, Ctx, Env, DA, TA),
     pgp_unary(Op, DA, TA, D, T).
+
+%% A list construct's operands: the list first, its element type ET
+%% taken from it, then the others, each made the type it goes to.
+pgp_list_args(L, Others, Types, Ctx, Env, ET, [XL|Xs]) :-
+    pgp_expr(L, Ctx, Env, DL, list(ET)),
+    pgp_text(DL, 0, XL),
+    pgp_args(Others, Types, Ctx, Env, Xs).
 
 pgp_args([], [], _, _, []).
 pgp_args([A|As], [PT|PTs], Ctx, Env, [X|Xs]) :-
@@ -447,7 +523,7 @@ pgp_binary(rem, DA, _, DB, _, d(9, T), int) :- !,
     pgp_text(DA, 0, XA),
     pgp_text(DB, 0, XB),
     format(atom(T), '_rem(~w, ~w)', [XA, XB]).
-pgp_binary(concat, DA, _, DB, _, d(5, T), string) :- !,
+pgp_binary(concat, DA, TA, DB, _, d(5, T), TA) :- !,
     pgp_text(DA, 5, XA),
     pgp_text(DB, 6, XB),
     format(atom(T), '~w + ~w', [XA, XB]).
@@ -457,7 +533,7 @@ pgp_binary(code_at, DA, _, DB, _, d(9, T), int) :- !,
     format(atom(T), '_code(~w, ~w)', [XA, XB]).
 pgp_binary(Op, DA, TA, DB, TB, d(4, T), bool) :-
     pgp_compare(Op, Sym), !,
-    (   memberchk(TA, [bool, string])
+    (   ( memberchk(TA, [bool, string]) ; TA = list(_) )
     ->  CA = DA, CB = DB
     ;   pgp_numtype(TA, TB, NT),
         pgp_convert(DA, TA, NT, CA),
@@ -566,6 +642,7 @@ pgp_driver(Program, Name, FNames, File, Calls) :-
     format("    if v is None:~n        return 'none'~n", []),
     format("    if isinstance(v, str):~n", []),
     format("        return '\"' + ''.join(c if ' ' <= c <= '~~' and c not in '\"\\\\' else '\\\\x%X\\\\' % ord(c) for c in v) + '\"'~n", []),
+    format("    if isinstance(v, list):~n        return '[' + ','.join(_pl(x) for x in v) + ']'~n", []),
     format("    if isinstance(v, bool):~n        return 'true' if v else 'false'~n", []),
     format("    if isinstance(v, int):~n        return str(v)~n", []),
     format("    r = repr(v)~n", []),
@@ -594,4 +671,8 @@ pgp_literal(float, A, X) :- integer(A), !, F is float(A), format(atom(X), '~w', 
 pgp_literal(bool, true, 'True') :- !.
 pgp_literal(bool, false, 'False') :- !.
 pgp_literal(string, S, X) :- !, pgp_string_literal(S, X).
+pgp_literal(list(T), L, X) :- !,
+    maplist(pgp_literal(T), L, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(X), '[~w]', [In]).
 pgp_literal(_, A, X) :- format(atom(X), '~w', [A]).

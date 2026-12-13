@@ -14,7 +14,11 @@
 %% corrected, a reply with no JSON, a sheet with faults, an edge fault
 %% repaired, the repairs spent; and coding/plan/tasks.pl's check of a
 %% planned program. Strings (since 2.6.0) are in each: a "..." in this
-%% file is a string.
+%% file is a string. Lists (since 2.7.0) have a section of their own: ten
+%% small sheets, the edges of a list, and a B-TREE planned from nineteen
+%% sheets -- its insertion CLRS's, which splits each full node on the way
+%% down -- held to the invariants of a B-Tree over 36 key lists, to
+%% coding/plan/tasks.pl's btree_levels, and run by each writer.
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/plan/ask.pl').
@@ -27,7 +31,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [formulas, sheet_faults, templates, edges,
+    forall(member(S, [formulas, sheet_faults, templates, edges, lists,
                       written(cocolog), written(python), written(c),
                       rounds, tasks, tool]),
            once(S)),
@@ -53,7 +57,10 @@ formulas :-
              check(L, Got, refused) )),
     plan_formula('(a + b) * c - d quot e rem 2', ok(A1)),
     plan_said(A1, S1),
-    check('a formula said again', S1, '(a + b) * c - d quot e rem 2').
+    check('a formula said again', S1, '(a + b) * c - d quot e rem 2'),
+    plan_formula('-xs[0] + [1, 2][k]', ok(A2)),
+    plan_said(A2, S2),
+    check('a formula of lists said again', S2, '-xs[0] + [1, 2][k]').
 
 tq_reads('n quot 2 rem 3', bin(rem, bin(quot, name(n), num(int, 2)), num(int, 3))).
 tq_reads('not a and b or c', bin(or, bin(and, un(not, name(a)), name(b)), name(c))).
@@ -69,6 +76,10 @@ tq_reads('s + \'a b\'', bin(add, name(s), str("a b"))).
 tq_reads('\'it\\\'s\\n\'', str("it's\n")).
 tq_reads('"é😀" < s', bin(lt, str("é😀"), name(s))).
 tq_reads('len(s) > code(s, 0)', bin(gt, call(len, [name(s)]), call(code, [name(s), num(int, 0)]))).
+tq_reads('[1, 2.5, x]', lst([num(int, 1), num(float, 2.5), name(x)])).
+tq_reads('[]', lst([])).
+tq_reads('xs[i + 1][0]', call(get, [call(get, [name(xs), bin(add, name(i), num(int, 1))]), num(int, 0)])).
+tq_reads('append(xs, [1]) != []', bin(ne, call(append, [name(xs), lst([num(int, 1)])]), lst([]))).
 
 tq_refused('a // b', 'write `quot\'').
 tq_refused('a % b', 'write `rem\'').
@@ -84,7 +95,9 @@ tq_refused('9223372036854775808', 'past 64 bits').
 tq_refused('-9223372036854775809', 'past 64 bits').
 tq_refused('1.5e400', 'past a double').
 tq_refused('3x', 'runs into a name').
-tq_refused('a[1]', 'no part of a formula').
+tq_refused('a[1:2]', 'no part of a formula').
+tq_refused('[1, 2', 'it ends where `]\' was wanted').
+tq_refused('xs[]', 'a value was wanted where `]\' stands').
 tq_refused('(a + b', 'it ends where').
 tq_refused('a +', 'it ends where a value was wanted').
 tq_refused('quot(n)', 'quot( ) takes two arguments').
@@ -115,8 +128,8 @@ tq_bad('{"name":"b4","params":[{"name":"n","type":"int"}],"result":"bool","compu
         'example 2: an argument is not of its parameter\'s type',
         'example 3: value must be a bool']).
 tq_bad('{"name":"Bad5","params":[{"name":"n","type":"str"}],"result":"list","requires":[{"when":"n <","raise":"Neg"}],"computation":{"kind":"loop"}}',
-       ['the function\'s name must be a name', 'parameter n\'s type must be int, float, bool or string',
-        'the result must be int, float, bool or string', 'requires 1 (when): `n <\' does not read',
+       ['the function\'s name must be a name', 'parameter n\'s type must be int, float, bool, string or list(T)',
+        'the result must be int, float, bool, string or list(T)', 'requires 1 (when): `n <\' does not read',
         'requires 1 (raise) must be a name', 'computation kind must be one of']).
 tq_bad('{"name":"b6","params":[{"name":"x","type":"float"}],"result":"int","computation":{"kind":"formula","value":"if x > 0 then trunc(x) else x"},"examples":[]}',
        ['`x\' is a float where an int is wanted']).
@@ -150,6 +163,39 @@ tq_bad('{"name":"len","params":[{"name":"s","type":"string"}],"result":"int","co
        ['`len\' is the name of a call the formulas have']).
 tq_bad('{"name":"b10","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"k","start":"n"}],"while":"k > 0","update":[],"result":"k"},"examples":[]}',
        ['no update, so the loop would never end']).
+tq_bad('{"name":"l1","params":[{"name":"xs","type":"list(nope)"}],"result":"int","computation":{"kind":"formula","value":"1"},"examples":[]}',
+       ['parameter xs\'s type must be int, float, bool, string or list(T), T one of these; it was \'list(nope)\'']).
+tq_bad('{"name":"l2","params":[{"name":"xs","type":"list(int)"}],"result":"int","computation":{"kind":"formula","value":"xs[1.5]"},"examples":[]}',
+       ['`1.5\' is a float where get takes an int']).
+tq_bad('{"name":"l3","params":[{"name":"s","type":"string"}],"result":"int","computation":{"kind":"formula","value":"s[0]"},"examples":[]}',
+       ['`s\' is a string where get takes a list (code(s, i) and substring(s, i, j) read a string)']).
+tq_bad('{"name":"l4","params":[{"name":"n","type":"int"}],"result":"list(int)","computation":{"kind":"formula","value":"[1, true]"},"examples":[]}',
+       ['`[1, true]\': the elements of a list are of one type; these are int, bool']).
+tq_bad('{"name":"l5","params":[{"name":"xs","type":"list(int)"}],"result":"list(int)","computation":{"kind":"formula","value":"xs + 1"},"examples":[]}',
+       ['`xs + 1\' wants two lists of one type, and is given a list(int) and an int']).
+tq_bad('{"name":"l6","params":[{"name":"xs","type":"list(int)"},{"name":"ys","type":"list(int)"}],"result":"bool","computation":{"kind":"formula","value":"xs < ys"},"examples":[]}',
+       ['lists are joined with + and compared with == and != alone']).
+tq_bad('{"name":"l7","params":[{"name":"xs","type":"list(int)"}],"result":"list(int)","computation":{"kind":"formula","value":"set(xs, 0, true)"},"examples":[]}',
+       ['`true\' is a bool where set puts an element of a list of int']).
+tq_bad('{"name":"l8","params":[{"name":"xs","type":"list(int)"}],"result":"list(int)","computation":{"kind":"fold","var":"i","from":"0","to":"2","start":"[]","op":"max","term":"[i]"},"examples":[]}',
+       ['fold: with lists, op is add alone']).
+tq_bad('{"name":"l9","params":[{"name":"xs","type":"list(int)","min":"a","max":-2}],"result":"int","computation":{"kind":"formula","value":"len(xs)"},"examples":[{"args":[5],"value":1}]}',
+       ['parameter xs is a list: its min is a length', 'parameter xs is a list: its max is a length',
+        'example 1: an argument is not of its parameter\'s type']).
+tq_bad('{"name":"l10","params":[{"name":"n","type":"int"}],"result":"list(int)","computation":{"kind":"formula","value":"[1.5]"},"examples":[]}',
+       ['`[1.5]\' is a list(float) where a list(int) is wanted']).
+tq_bad('{"name":"append","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n"},"examples":[]}',
+       ['`append\' is the name of a call the formulas have']).
+tq_bad('{"name":"l12","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"len(n)"},"examples":[]}',
+       ['`n\' is an int where len takes a string or a list']).
+tq_bad('{"name":"l13","params":[{"name":"xs","type":"list(int)"}],"result":"int","computation":{"kind":"formula","value":"get(xs, 1, 2)"},"examples":[]}',
+       ['get takes 2 arguments, not 3']).
+tq_bad('{"name":"l14","params":[{"name":"xs","type":"list(int)"},{"name":"ys","type":"list(float)"}],"result":"bool","computation":{"kind":"formula","value":"xs == ys"},"examples":[]}',
+       ['`xs == ys\' wants two lists of one type, and is given a list(int) and a list(float)']).
+tq_bad('{"name":"l15","params":[{"name":"xs","type":"list(int)"}],"result":"list(int)","computation":{"kind":"formula","value":"if len(xs) > 0 then xs else 0"},"examples":[]}',
+       ['`0\' is an int where a list(int) is wanted']).
+tq_bad('{"name":"l16","params":[{"name":"xs","type":"list(string)"}],"result":"list(string)","computation":{"kind":"iterate","state":[{"name":"out","start":["a"]}],"while":"false","update":[{"name":"out","value":"out"}],"result":"out"},"examples":[]}',
+       ['iterate state 1 (start) is a JSON array with a text in it; a formula is one JSON string']).
 
 %% ---- the templates -----------------------------------------------------------------
 %%
@@ -308,30 +354,236 @@ edges :-
     check('an index_error no example names, said', FI,
           ['edge first_code(""): raises index_error, and no example of first_code raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows']).
 
+%% ---- lists (since 2.7.0) ----------------------------------------------------------
+%%
+%% Ten small sheets of lists, each kind among them, worked out by hand;
+%% then the B-Tree.
+
+tq_list_sheet(sum_list, '{"name":"sum_list","params":[{"name":"xs","type":"list(int)"}],"result":"int","computation":{"kind":"fold","var":"i","from":"0","to":"len(xs) - 1","start":"0","op":"add","term":"xs[i]"},"examples":[{"args":[[1,2,3]],"value":6},{"args":[[]],"value":0},{"args":[[9223372036854775807,1]],"raise":"int_overflow"}]}').
+tq_list_sheet(squares, '{"name":"squares","params":[{"name":"xs","type":"list(int)"}],"result":"list(int)","computation":{"kind":"fold","var":"i","from":"0","to":"len(xs) - 1","start":"[]","op":"add","term":"[xs[i] * xs[i]]"},"examples":[{"args":[[1,-2,3]],"value":[1,4,9]},{"args":[[]],"value":[]},{"args":[[3037000500]],"raise":"int_overflow"}]}').
+tq_list_sheet(index_of, '{"name":"index_of","params":[{"name":"xs","type":"list(string)"},{"name":"s","type":"string"}],"result":"int","computation":{"kind":"first","var":"i","from":"0","to":"len(xs) - 1","where":"xs[i] == s","otherwise":"-1"},"examples":[{"args":[["a","b","c"],"b"],"value":1},{"args":[[],"a"],"value":-1},{"args":[["é"],"e"],"value":-1}]}').
+tq_list_sheet(reverse_list, '{"name":"reverse_list","params":[{"name":"xs","type":"list(int)"}],"result":"list(int)","computation":{"kind":"iterate","state":[{"name":"r","start":"[]"},{"name":"i","start":"0"}],"while":"i < len(xs)","update":[{"name":"r","value":"insert(r, 0, xs[i])"},{"name":"i","value":"i + 1"}],"result":"r"},"examples":[{"args":[[1,2,3]],"value":[3,2,1]},{"args":[[]],"value":[]}]}').
+tq_list_sheet(with_zero, '{"name":"with_zero","params":[{"name":"xs","type":"list(float)"}],"result":"list(float)","computation":{"kind":"formula","value":"[0] + xs"},"examples":[{"args":[[1.5]],"value":[0.0,1.5]},{"args":[[]],"value":[0.0]}]}').
+%% A start given as a JSON number and a JSON array (since 2.7.0: the
+%% model wrote it so in a live run, where "[]" was asked).
+tq_list_sheet(doubled, '{"name":"doubled","params":[{"name":"xs","type":"list(int)"}],"result":"list(int)","computation":{"kind":"iterate","state":[{"name":"i","start":0},{"name":"out","start":[]}],"while":"i < len(xs)","update":[{"name":"i","value":"i + 1"},{"name":"out","value":"append(out, 2 * xs[i])"}],"result":"out"},"examples":[{"args":[[1,-2,3]],"value":[2,-4,6]},{"args":[[]],"value":[]},{"args":[[4611686018427387904]],"raise":"int_overflow"}]}').
+tq_list_sheet(all_positive, '{"name":"all_positive","params":[{"name":"xs","type":"list(int)"}],"result":"bool","computation":{"kind":"all","var":"i","from":"0","to":"len(xs) - 1","where":"xs[i] > 0"},"examples":[{"args":[[1,2]],"value":true},{"args":[[1,0]],"value":false},{"args":[[]],"value":true}]}').
+tq_list_sheet(count_long, '{"name":"count_long","params":[{"name":"words","type":"list(string)"}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"len(words) - 1","where":"len(words[i]) > 3"},"examples":[{"args":[["tree","a","node"]],"value":2},{"args":[[]],"value":0}]}').
+tq_list_sheet(swap_pair, '{"name":"swap_pair","params":[{"name":"a","type":"int"},{"name":"b","type":"int"}],"result":"list(list(int))","computation":{"kind":"formula","value":"[[a, b], [b, a]]"},"examples":[{"args":[1,2],"value":[[1,2],[2,1]]},{"args":[0,0],"value":[[0,0],[0,0]]}]}').
+tq_list_sheet(drop_first, '{"name":"drop_first","params":[{"name":"xs","type":"list(bool)"}],"result":"list(bool)","requires":[{"when":"len(xs) == 0","raise":"empty_list"}],"computation":{"kind":"formula","value":"if xs[0] then remove(xs, 0) else sublist(xs, 1, len(xs))"},"examples":[{"args":[[true,false]],"value":[false]},{"args":[[false]],"value":[]},{"args":[[]],"raise":"empty_list"}]}').
+tq_list_sheet(same_rows, '{"name":"same_rows","params":[{"name":"a","type":"list(list(int))"},{"name":"b","type":"list(list(int))"}],"result":"bool","computation":{"kind":"formula","value":"a == b and a != [[]]"},"examples":[{"args":[[[1],[2,3]],[[1],[2,3]]],"value":true},{"args":[[[1]],[[1],[]]],"value":false},{"args":[[[]],[[]]],"value":false}]}').
+
+tq_list_sheets(Sheets) :-
+    findall(S, ( tq_list_sheet(_, T), json_parse(T, J), plan_sheet(J, S, []) ), Sheets).
+
+%% A B-TREE of minimum degree t, as nineteen sheets. The tree is a list of
+%% nodes, node 0 the root, each node [keys, children] with the children
+%% as indexes of the list; the empty tree is []. btree_insert inserts a
+%% key that is not in the tree yet by CLRS's insertion, which splits each
+%% full node (2t - 1 keys) on the way down: a full root is moved to a new
+%% index under a new root at 0, split_child puts the median of a full
+%% child in its parent and the upper half in a new node at the list's
+%% end. btree_levels gives the tree level by level (levels_of: a walk
+%% breadth first, its frontier a list of node indexes), as the task
+%% btree_levels asks. Each helper's examples were worked out by hand, and
+%% each raises index_error at an index outside the tree, which its
+%% examples name.
+
+tq_btree_sheet(btree_levels, '{"name":"btree_levels","params":[{"name":"keys","type":"list(int)","max":100},{"name":"t","type":"int","min":2,"max":1000}],"result":"list(list(list(int)))","requires":[{"when":"t < 2","raise":"invalid_degree"}],"computation":{"kind":"formula","value":"levels_of(btree_build(keys, t))"},"examples":[{"args":[[],2],"value":[]},{"args":[[1,2,3,4,5],2],"value":[[[2]],[[1],[3,4,5]]]},{"args":[[3,1],2],"value":[[[1,3]]]},{"args":[[1],1],"raise":"invalid_degree"}]}').
+tq_btree_sheet(btree_insert, '{"name":"btree_insert","params":[{"name":"tree","type":"list(list(list(int)))"},{"name":"key","type":"int"},{"name":"t","type":"int","min":2,"max":1000}],"result":"list(list(list(int)))","computation":{"kind":"formula","value":"if len(tree) == 0 then [[[key], []]] else (if btree_contains(tree, key) then tree else (if is_full(tree[0], t) then insert_nonfull(split_child(append(set(tree, 0, [[], [len(tree)]]), tree[0]), 0, 0, t), key, t) else insert_nonfull(tree, key, t)))"},"examples":[{"args":[[],5,2],"value":[[[5],[]]]},{"args":[[[[1,3],[]]],2,2],"value":[[[1,2,3],[]]]},{"args":[[[[1,2,3],[]]],4,2],"value":[[[2],[1,2]],[[1],[]],[[3,4],[]]]},{"args":[[[[1,2],[]]],2,2],"value":[[[1,2],[]]]},{"args":[[[[2],[1,2]],[[1],[]],[[3,4],[]]],5,2],"value":[[[2],[1,2]],[[1],[]],[[3,4,5],[]]]}]}').
+tq_btree_sheet(btree_build, '{"name":"btree_build","params":[{"name":"keys","type":"list(int)","max":100},{"name":"t","type":"int","min":2,"max":1000}],"result":"list(list(list(int)))","computation":{"kind":"iterate","state":[{"name":"tr","start":"[]"},{"name":"i","start":"0"}],"while":"i < len(keys)","update":[{"name":"tr","value":"btree_insert(tr, keys[i], t)"},{"name":"i","value":"i + 1"}],"result":"tr"},"examples":[{"args":[[1,2,3,4,5],2],"value":[[[2],[1,2]],[[1],[]],[[3,4,5],[]]]},{"args":[[],3],"value":[]},{"args":[[3,3],2],"value":[[[3],[]]]}]}').
+tq_btree_sheet(btree_contains, '{"name":"btree_contains","params":[{"name":"tree","type":"list(list(list(int)))"},{"name":"key","type":"int"}],"result":"bool","computation":{"kind":"iterate","state":[{"name":"at","start":"0"},{"name":"done","start":"len(tree) == 0"},{"name":"found","start":"false"}],"while":"not done","update":[{"name":"at","value":"if has(tree[at][0], key) or is_leaf(tree[at]) then at else child_at(tree, at, key)"},{"name":"done","value":"has(tree[at][0], key) or is_leaf(tree[at])"},{"name":"found","value":"has(tree[at][0], key)"}],"result":"found"},"examples":[{"args":[[],1],"value":false},{"args":[[[[2],[1,2]],[[1],[]],[[3,4,5],[]]],4],"value":true},{"args":[[[[2],[1,2]],[[1],[]],[[3,4,5],[]]],2],"value":true},{"args":[[[[2],[1,2]],[[1],[]],[[3,4,5],[]]],6],"value":false}]}').
+tq_btree_sheet(insert_nonfull, '{"name":"insert_nonfull","params":[{"name":"tree","type":"list(list(list(int)))","min":1},{"name":"key","type":"int"},{"name":"t","type":"int","min":2,"max":1000}],"result":"list(list(list(int)))","computation":{"kind":"iterate","state":[{"name":"tr","start":"tree"},{"name":"at","start":"0"},{"name":"done","start":"false"}],"while":"not done","update":[{"name":"tr","value":"grow(tr, at, key, t)"},{"name":"at","value":"if is_leaf(tr[at]) then at else descend(tr, at, key, t)"},{"name":"done","value":"is_leaf(tr[at])"}],"result":"tr"},"examples":[{"args":[[[[1,3],[]]],2,2],"value":[[[1,2,3],[]]]},{"args":[[[[2],[1,2]],[[1],[]],[[3,4],[]]],5,2],"value":[[[2],[1,2]],[[1],[]],[[3,4,5],[]]]}]}').
+tq_btree_sheet(grow, '{"name":"grow","params":[{"name":"tr","type":"list(list(list(int)))","min":1},{"name":"at","type":"int"},{"name":"key","type":"int"},{"name":"t","type":"int","min":2,"max":1000}],"result":"list(list(list(int)))","computation":{"kind":"formula","value":"if is_leaf(tr[at]) then set(tr, at, [insert(tr[at][0], slot(tr[at][0], key), key), []]) else (if is_full(tr[child_at(tr, at, key)], t) then split_child(tr, at, slot(tr[at][0], key), t) else tr)"},"examples":[{"args":[[[[1,3],[]]],0,2,2],"value":[[[1,2,3],[]]]},{"args":[[[[2],[1,2]],[[1],[]],[[3,4],[]]],0,5,2],"value":[[[2],[1,2]],[[1],[]],[[3,4],[]]]},{"args":[[[[1,3],[]]],1,2,2],"raise":"index_error"}]}').
+tq_btree_sheet(descend, '{"name":"descend","params":[{"name":"tr","type":"list(list(list(int)))","min":1},{"name":"at","type":"int"},{"name":"key","type":"int"},{"name":"t","type":"int","min":2,"max":1000}],"result":"int","computation":{"kind":"formula","value":"if is_full(tr[child_at(tr, at, key)], t) then (if key > tr[child_at(tr, at, key)][0][t - 1] then len(tr) else child_at(tr, at, key)) else child_at(tr, at, key)"},"examples":[{"args":[[[[2],[1,2]],[[1],[]],[[3,4],[]]],0,5,2],"value":2},{"args":[[[[5],[1,2]],[[1,2,3],[]],[[6],[]]],0,3,2],"value":3},{"args":[[[[5],[1,2]],[[1,2,3],[]],[[6],[]]],0,1,2],"value":1},{"args":[[[[2],[1,2]],[[1],[]],[[3,4],[]]],-1,5,2],"raise":"index_error"}]}').
+tq_btree_sheet(child_at, '{"name":"child_at","params":[{"name":"tr","type":"list(list(list(int)))","min":1},{"name":"at","type":"int"},{"name":"key","type":"int"}],"result":"int","computation":{"kind":"formula","value":"tr[at][1][slot(tr[at][0], key)]"},"examples":[{"args":[[[[10],[1,2]],[[5],[]],[[15],[]]],0,12],"value":2},{"args":[[[[10],[1,2]],[[5],[]],[[15],[]]],0,3],"value":1},{"args":[[[[10],[1,2]],[[5],[]],[[15],[]]],1,12],"raise":"index_error"}]}').
+tq_btree_sheet(split_child, '{"name":"split_child","params":[{"name":"tr","type":"list(list(list(int)))","min":1},{"name":"x","type":"int"},{"name":"i","type":"int"},{"name":"t","type":"int","min":2,"max":1000}],"result":"list(list(list(int)))","computation":{"kind":"formula","value":"split_at(tr, x, i, t, tr[x][1][i])"},"examples":[{"args":[[[[],[1]],[[1,2,3],[]]],0,0,2],"value":[[[2],[1,2]],[[1],[]],[[3],[]]]},{"args":[[[[],[1]],[[1,2,3],[]]],0,1,2],"raise":"index_error"}]}').
+tq_btree_sheet(split_at, '{"name":"split_at","params":[{"name":"tr","type":"list(list(list(int)))","min":1},{"name":"x","type":"int"},{"name":"i","type":"int"},{"name":"t","type":"int","min":2,"max":1000},{"name":"c","type":"int"}],"result":"list(list(list(int)))","computation":{"kind":"formula","value":"append(set(set(tr, c, left_half(tr[c], t)), x, [insert(tr[x][0], i, tr[c][0][t - 1]), insert(tr[x][1], i + 1, len(tr))]), right_half(tr[c], t))"},"examples":[{"args":[[[[],[1]],[[1,2,3],[]]],0,0,2,1],"value":[[[2],[1,2]],[[1],[]],[[3],[]]]},{"args":[[[[],[1]],[[1,2,3],[]]],0,0,2,2],"raise":"index_error"}]}').
+tq_btree_sheet(left_half, '{"name":"left_half","params":[{"name":"node","type":"list(list(int))","min":2,"max":2},{"name":"t","type":"int","min":2,"max":1000}],"result":"list(list(int))","computation":{"kind":"formula","value":"[sublist(node[0], 0, t - 1), if len(node[1]) == 0 then [] else sublist(node[1], 0, t)]"},"examples":[{"args":[[[1,2,3],[]],2],"value":[[1],[]]},{"args":[[[1,2,3],[4,5,6,7]],2],"value":[[1],[4,5]]},{"args":[[[1,2,3],[]],7],"raise":"index_error"}]}').
+tq_btree_sheet(right_half, '{"name":"right_half","params":[{"name":"node","type":"list(list(int))","min":2,"max":2},{"name":"t","type":"int","min":2,"max":1000}],"result":"list(list(int))","computation":{"kind":"formula","value":"[sublist(node[0], t, 2 * t - 1), if len(node[1]) == 0 then [] else sublist(node[1], t, 2 * t)]"},"examples":[{"args":[[[1,2,3],[]],2],"value":[[3],[]]},{"args":[[[1,2,3],[4,5,6,7]],2],"value":[[3],[6,7]]},{"args":[[[1,2,3],[]],3],"raise":"index_error"}]}').
+tq_btree_sheet(is_full, '{"name":"is_full","params":[{"name":"node","type":"list(list(int))","min":2,"max":2},{"name":"t","type":"int","min":2,"max":1000}],"result":"bool","computation":{"kind":"formula","value":"len(node[0]) == 2 * t - 1"},"examples":[{"args":[[[1,2,3],[]],2],"value":true},{"args":[[[1],[]],2],"value":false}]}').
+tq_btree_sheet(is_leaf, '{"name":"is_leaf","params":[{"name":"node","type":"list(list(int))","min":2,"max":2}],"result":"bool","computation":{"kind":"formula","value":"len(node[1]) == 0"},"examples":[{"args":[[[1],[]]],"value":true},{"args":[[[1],[1,2]]],"value":false}]}').
+tq_btree_sheet(slot, '{"name":"slot","params":[{"name":"keys","type":"list(int)"},{"name":"key","type":"int"}],"result":"int","computation":{"kind":"first","var":"j","from":"0","to":"len(keys) - 1","where":"key < keys[j]","otherwise":"len(keys)"},"examples":[{"args":[[10,20,30],25],"value":2},{"args":[[],5],"value":0},{"args":[[10],10],"value":1}]}').
+tq_btree_sheet(has, '{"name":"has","params":[{"name":"keys","type":"list(int)"},{"name":"key","type":"int"}],"result":"bool","computation":{"kind":"any","var":"j","from":"0","to":"len(keys) - 1","where":"keys[j] == key"},"examples":[{"args":[[1,2,3],2],"value":true},{"args":[[],1],"value":false}]}').
+tq_btree_sheet(levels_of, '{"name":"levels_of","params":[{"name":"tree","type":"list(list(list(int)))"}],"result":"list(list(list(int)))","computation":{"kind":"iterate","state":[{"name":"levels","start":"[]"},{"name":"frontier","start":"if len(tree) == 0 then [] else [0]"}],"while":"len(frontier) > 0","update":[{"name":"levels","value":"append(levels, keys_of(tree, frontier))"},{"name":"frontier","value":"children_of(tree, frontier)"}],"result":"levels"},"examples":[{"args":[[]],"value":[]},{"args":[[[[2],[1,2]],[[1],[]],[[3,4,5],[]]]],"value":[[[2]],[[1],[3,4,5]]]}]}').
+tq_btree_sheet(keys_of, '{"name":"keys_of","params":[{"name":"tree","type":"list(list(list(int)))"},{"name":"frontier","type":"list(int)"}],"result":"list(list(int))","computation":{"kind":"fold","var":"i","from":"0","to":"len(frontier) - 1","start":"[]","op":"add","term":"[tree[frontier[i]][0]]"},"examples":[{"args":[[[[2],[1,2]],[[1],[]],[[3,4,5],[]]],[1,2]],"value":[[1],[3,4,5]]},{"args":[[],[]],"value":[]},{"args":[[],[0]],"raise":"index_error"}]}').
+tq_btree_sheet(children_of, '{"name":"children_of","params":[{"name":"tree","type":"list(list(list(int)))"},{"name":"frontier","type":"list(int)"}],"result":"list(int)","computation":{"kind":"fold","var":"i","from":"0","to":"len(frontier) - 1","start":"[]","op":"add","term":"tree[frontier[i]][1]"},"examples":[{"args":[[[[2],[1,2]],[[1],[]],[[3,4,5],[]]],[0]],"value":[1,2]},{"args":[[[[2],[1,2]],[[1],[]],[[3,4,5],[]]],[1,2]],"value":[]},{"args":[[],[0]],"raise":"index_error"}]}').
+
+tq_btree_sheets(Sheets) :-
+    findall(S, ( tq_btree_sheet(_, T), json_parse(T, J), plan_sheet(J, S, []) ), Sheets).
+
+%% Key lists for btree_build: a size, a seed and a degree each.
+tq_btree_cases(Cases) :-
+    findall(Ks-T, ( member(N, [0, 1, 2, 3, 5, 8, 13, 21, 34]), member(T, [2, 3]),
+                    member(Seed, [1, 2]), M is max(1, N * 2),
+                    findall(K, ( between(1, N, I), K is (I * 7919 + Seed * 104729) mod M - M // 3 ), Ks) ),
+            Cases).
+
+%% A B-Tree of minimum degree T over the pool: every node reached once
+%% from node 0, the keys in order and each once, each node's count of
+%% keys in range (the root 1 to 2T - 1, the others T - 1 to 2T - 1), an
+%% inner node's children one more than its keys, every leaf at one
+%% depth.
+tq_btree_ok([], _, Keys) :- !, Keys == [].
+tq_btree_ok(Tree, T, Keys) :-
+    sort(Keys, Want),
+    tq_bt_node(Tree, T, 0, root, 0, Ds, Got, Seen),
+    Got == Want,
+    sort(Ds, [_]),
+    length(Tree, N), N1 is N - 1, numlist(0, N1, All),
+    msort(Seen, All).
+
+tq_bt_node(Tree, T, At, Kind, Depth, Ds, Keys, [At|Seen]) :-
+    nth0(At, Tree, [Ks, Cs]),
+    length(Ks, NK),
+    Max is 2 * T - 1, ( Kind == root -> Min = 1 ; Min is T - 1 ),
+    NK >= Min, NK =< Max,
+    (   Cs == []
+    ->  Ds = [Depth], Keys = Ks, Seen = []
+    ;   length(Cs, NC), NC =:= NK + 1,
+        D1 is Depth + 1,
+        tq_bt_children(Cs, Ks, Tree, T, D1, Ds, Keys, Seen)
+    ).
+
+tq_bt_children([C], [], Tree, T, D, Ds, Keys, Seen) :- !,
+    tq_bt_node(Tree, T, C, inner, D, Ds, Keys, Seen).
+tq_bt_children([C|Cs], [K|Ks], Tree, T, D, Ds, Keys, Seen) :-
+    tq_bt_node(Tree, T, C, inner, D, Ds1, K1, S1),
+    tq_bt_children(Cs, Ks, Tree, T, D, Ds2, K2, S2),
+    append(Ds1, Ds2, Ds), append(K1, [K|K2], Keys), append(S1, S2, Seen).
+
+lists :-
+    section('lists'),
+    findall(F, tq_list_sheet(F, _), Fs), length(Fs, NF),
+    tq_list_sheets(Sheets), length(Sheets, NS),
+    check('every hand-written sheet of lists reads', NS, NF),
+    plan_program(lists, Sheets, P, Es),
+    check('the sheets make a program that passes the check', Es, []),
+    plan_examples(P, Sheets, Ms),
+    check('every example, by the reference', Ms, []),
+    plan_edges(P, Sheets, [steps(20000)], Fe),
+    check('no edge of theirs is a fault', Fe, []),
+    P = program(_, Defs),
+    memberchk(function(squares, _, _, SB), Defs),
+    check('a fold that adds lists puts each term after the value',
+          SB, [assign(items, list(int, [])), assign(i, int(0)),
+               while(binary(le, var(i), binary(sub, unary(len, var(xs)), int(1))),
+                     [assign(items, binary(concat, var(items),
+                                           list(int, [binary(mul, get(var(xs), var(i)), get(var(xs), var(i)))]))),
+                      assign(i, binary(add, var(i), int(1)))]),
+               return(var(items))]),
+    memberchk(function(reverse_list, _, _, [RS|_]), Defs),
+    check('a state that starts as [] takes its elements\' type from its update', RS,
+          assign(r, list(int, []))),
+    memberchk(function(with_zero, _, _, WB), Defs),
+    check('an int in a list of floats is made a float', WB,
+          [return(binary(concat, list(float, [unary(float, int(0))]), var(xs)))]),
+    tq_edges('{"name":"sum_list","params":[{"name":"xs","type":"list(int)"}],"result":"int","computation":{"kind":"fold","var":"i","from":"0","to":"len(xs) - 1","start":"0","op":"add","term":"xs[i]"},"examples":[{"args":[[1,2,3]],"value":6},{"args":[[]],"value":0}]}', FO),
+    check('a list\'s edges hold the edges of its elements: an overflow no example names, said', FO,
+          ['edge sum_list([0,1,-1,2,-2] (a list of 20 elements, its first 5 these)): raises int_overflow, and no example of sum_list raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows',
+           'edge sum_list([0,1,-1,2,-2] (a list of 60 elements, its first 5 these)): raises int_overflow, and no example of sum_list raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows']),
+    tq_edges('{"name":"count_pairs","params":[{"name":"xs","type":"list(int)","max":100000}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"len(xs) * len(xs) - 1","where":"xs[i quot len(xs)] == xs[i rem len(xs)]"},"examples":[{"args":[[1,2,1]],"value":5},{"args":[[]],"value":0}]}', FQ),
+    check('a list\'s max length is an edge, the first example\'s list repeated, 10 000 elements at most', FQ,
+          ['edge count_pairs([1,2,1,1,2] (a list of 10000 elements, its first 5 these)): no outcome within 20000 steps; every input in the ranges of the parameters must give its outcome within 20000 steps: choose a computation of fewer steps, or give the range the task allows (min, max)']),
+    RK = '{"name":"root_key","params":[{"name":"nodes","type":"list(list(int))"}],"result":"int","computation":{"kind":"formula","value":"nodes[0][0]"},"examples":[{"args":[[[5,-1,-1]]],"value":5},{"args":[[[7,1,-1],[3,-1,-1]]],"value":7}]}',
+    tq_edges(RK, FR),
+    check('a list of lists (a tree\'s nodes): its edge is the empty list, no nodes of its type\'s values', FR,
+          ['edge root_key([]): raises index_error, and no example of root_key raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows']),
+    atomic_list_concat(RParts, '"type":"list(list(int))"', RK),
+    atomic_list_concat(RParts, '"type":"list(list(int))","min":1,"max":50', RK2),
+    tq_edges(RK2, FR2),
+    check('with min 1: the example\'s list repeated to 50 nodes keeps each index on a node, and no fault', FR2, []),
+    AT = '{"name":"at","params":[{"name":"xs","type":"list(int)"},{"name":"i","type":"int"}],"result":"int","computation":{"kind":"formula","value":"xs[i]"},"examples":[{"args":[[5,6],1],"value":6}]}',
+    LO = '{"name":"last_of","params":[{"name":"xs","type":"list(int)"}],"result":"int","requires":[{"when":"len(xs) == 0","raise":"empty"}],"computation":{"kind":"formula","value":"at(xs, len(xs) - 1)"},"examples":[{"args":[[1,2]],"value":2},{"args":[[]],"raise":"empty"}]}',
+    tq_edges(AT, FA),
+    check('a function no other calls: an index_error no example names is a fault', FA,
+          ['edge at([],1): raises index_error, and no example of at raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows',
+           'edge at([0],1): raises index_error, and no example of at raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows',
+           'edge at([5,6],-1): raises index_error, and no example of at raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows']),
+    findall(S, ( member(T, [AT, LO]), json_parse(T, J), plan_sheet(J, S, []) ), HS),
+    plan_program(h, HS, HP, []),
+    plan_edges(HP, HS, [steps(20000)], FH),
+    check('a helper, which another function calls: its index is its caller\'s to give, and no fault', FH, []),
+    tq_btree_sheets(BS), length(BS, NB),
+    check('the B-Tree: every sheet reads', NB, 19),
+    plan_program(btree, BS, BP, BE),
+    check('the B-Tree: the sheets make a program that passes the check', BE, []),
+    plan_examples(BP, BS, BM),
+    check('the B-Tree: every example, by the reference', BM, []),
+    plan_edges(BP, BS, BF),
+    check('the B-Tree: no edge is a fault, at a million steps an edge', BF, []),
+    tq_btree_cases(Cases), length(Cases, NC),
+    check('the B-Tree: the key lists', NC, 36),
+    findall(Ks-T-O, ( member(Ks-T, Cases),
+                      program_call(BP, btree_build, [Ks, T], [steps(5000000)], O),
+                      \+ ( O = value(Tr), tq_btree_ok(Tr, T, Ks) ) ), BadT),
+    check('the B-Tree: every tree btree_build makes is a B-Tree of its keys', BadT, []),
+    findall(Ks-T-K-O, ( member(Ks-T, Cases),
+                        program_call(BP, btree_build, [Ks, T], [steps(5000000)], value(Tr)),
+                        member(K, Ks),
+                        program_call(BP, btree_contains, [Tr, K], O), O \== value(true) ), BadK),
+    check('the B-Tree: each key put in is found', BadK, []),
+    findall(Ks-T-K, ( member(Ks-T, Cases), Ks \== [],
+                      program_call(BP, btree_build, [Ks, T], [steps(5000000)], value(Tr)),
+                      max_list(Ks, Mx), K is Mx + 1,
+                      \+ program_call(BP, btree_contains, [Tr, K], value(false)) ), BadN),
+    check('the B-Tree: a key not put in is not found', BadN, []),
+    program_call(BP, btree_insert, [[[[1,2,3],[]]], 4, 1], O1),
+    check('the B-Tree: a degree under 2 is out of its range', O1, raised(out_of_range)),
+    plan_task_check(BP, btree_levels, BW),
+    check('the B-Tree: btree_levels gives every case of the task', BW, []).
+
 %% Each writer's program: the sheets' examples, and every function over
 %% the edges of its parameters' types (an int from the small set, as a
-%% loop's bound).
+%% loop's bound); the lists' sheets the same; the B-Tree's btree_build of
+%% each key list and its btree_contains of the trees the reference made.
 written(Target) :-
     format(atom(T), 'the templates, written as ~w', [Target]),
     section(T),
     (   tq_here(Target)
     ->  tq_sheets(Sheets),
         plan_program(kinds, Sheets, P, []),
-        findall(call(F, A), ( member(sheet(F, _, _, _, _, Exs, _), Sheets), member(example(A, _), Exs) ), C1),
-        findall(call(F, A), ( member(sheet(F, Ps, _, _, _, _, _), Sheets), tq_args(Ps, A) ), C2),
-        append(C1, C2, Cs),
-        findall(I-C, nth1(I, Cs, C), Calls),
-        length(Calls, N),
-        program_run(Target, P, Calls, R),
-        (   R = outcomes(Pairs)
-        ->  findall(F/A-O-W, ( member(I-call(F, A), Calls), memberchk(I-O, Pairs),
-                               program_call(P, F, A, W), O \== W ), Bad),
-            length(Pairs, NP),
-            check('a line for each call', NP, N),
-            check('calls where the written program and the reference differ', Bad, [])
-        ;   check('the written program runs', R, outcomes)
-        )
+        tq_sheet_calls(Sheets, Cs),
+        tq_written(Target, P, Cs, ''),
+        tq_list_sheets(LS),
+        plan_program(lists, LS, LP, []),
+        tq_sheet_calls(LS, LCs),
+        tq_written(Target, LP, LCs, 'the lists: '),
+        tq_btree_sheets(BS),
+        plan_program(btree, BS, BP, []),
+        tq_btree_calls(BP, BCs),
+        tq_written(Target, BP, BCs, 'the B-Tree: ')
     ;   format("  SKIP: no ~w here~n", [Target])
+    ).
+
+tq_sheet_calls(Sheets, Cs) :-
+    findall(call(F, A), ( member(sheet(F, _, _, _, _, Exs, _), Sheets), member(example(A, _), Exs) ), C1),
+    findall(call(F, A), ( member(sheet(F, Ps, _, _, _, _, _), Sheets), tq_args(Ps, A) ), C2),
+    append(C1, C2, Cs).
+
+tq_btree_calls(BP, Cs) :-
+    tq_btree_cases(Cases),
+    findall(call(btree_build, [Ks, T]), member(Ks-T, Cases), C1),
+    findall(call(btree_contains, [Tr, K]),
+            ( member(Ks-T, Cases),
+              program_call(BP, btree_build, [Ks, T], [steps(5000000)], value(Tr)),
+              member(K, [-5, 0, 3, 17]) ), C2),
+    append(C1, C2, Cs).
+
+tq_written(Target, P, Cs, Pre) :-
+    findall(I-C, nth1(I, Cs, C), Calls),
+    length(Calls, N),
+    program_run(Target, P, Calls, R),
+    (   R = outcomes(Pairs)
+    ->  findall(F/A-O-W, ( member(I-call(F, A), Calls), memberchk(I-O, Pairs),
+                           program_call(P, F, A, [steps(5000000)], W), O \== W ), Bad),
+        length(Pairs, NP),
+        atom_concat(Pre, 'a line for each call', L1),
+        check(L1, NP, N),
+        atom_concat(Pre, 'calls where the written program and the reference differ', L2),
+        check(L2, Bad, [])
+    ;   atom_concat(Pre, 'the written program runs', L3),
+        check(L3, R, outcomes)
     ).
 
 tq_args([], []).
@@ -415,7 +667,7 @@ tq_wrong_factorial('{"functions":[{"name":"factorial","params":[{"name":"n","typ
 tasks :-
     section('the tasks and their check'),
     findall(Id, plan_task(Id, _, _, _), Ids), length(Ids, N),
-    check('the tasks', N, 28),
+    check('the tasks', N, 36),
     findall(Id, ( plan_task(Id, F, T, Cs),
                   \+ ( sub_atom(T, 0, _, _, F), length(Cs, K), K >= 4 ) ), Odd),
     check('each task names its function first, with four cases at least', Odd, []),

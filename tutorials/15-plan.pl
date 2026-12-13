@@ -39,7 +39,16 @@
 %% makes a calculator of a text such as "12+30". A string's min and max
 %% are lengths. A "..." in this lesson is a string.
 %%
-%% Sections 6 and 9 need a python3 and a clang on the path.
+%% LISTS (since 2.7.0). A type can be list(T), T a type, a list among
+%% them: in a formula [a, b, c], xs[i], + of two lists, == and !=, and
+%% the calls len, get, set, insert, append, remove and sublist. No call
+%% changes a list: each gives a new one. A fold may add lists, so a fold
+%% can build a list, or a list of lists. Section 10 makes transpose(m)
+%% from four sheets. A tree is a list of nodes that name each other by
+%% their indexes: ../test/plan.pl plans a B-Tree so, from nineteen
+%% sheets. A list's min and max are lengths.
+%%
+%% Sections 6, 9 and 10 need a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/ask)).
 :- use_module(library(reasoning/coding/plan/tasks)).
@@ -60,6 +69,7 @@ main :-
     the_task_cases,
     the_edges,
     the_strings,
+    the_lists,
     format("~ndone~n", []).
 
 %% ---- 1. a sheet ---------------------------------------------------------------
@@ -241,6 +251,58 @@ the_strings :-
     must('a formula with a string', AST, bin(add, str("n = "), call(str, [name(n)]))),
     Calls = [1-call(calculate, ["12+30"]), 2-call(calculate, ["9223372036854775807+1"])],
     Want = outcomes([1-value(42), 2-raised(int_overflow)]),
+    program_run(cocolog, P, Calls, R1),
+    must('run as Cocolog', R1, Want),
+    (   shell('command -v python3 >/dev/null', 0)
+    ->  program_run(python, P, Calls, R2), must('run as Python', R2, Want)
+    ;   show('python3', 'not on the path: skipped')
+    ),
+    (   shell('command -v clang >/dev/null', 0)
+    ->  program_run(c, P, Calls, R3), must('run as C', R3, Want)
+    ;   show('clang', 'not on the path: skipped')
+    ).
+
+%% ---- 10. lists ----------------------------------------------------------------
+
+%% transpose: a fold over the columns, each term a list of one column; a
+%% column is a fold over the rows, each term a list of one element. The
+%% refusal asks a helper, is_ragged (an `any'), and width is a formula
+%% that reads no row of an empty matrix. m has 100 rows at most.
+lesson_list(transpose, '{"name":"transpose","params":[{"name":"m","type":"list(list(int))","max":100}],"result":"list(list(int))","requires":[{"when":"is_ragged(m)","raise":"ragged"}],"computation":{"kind":"fold","var":"j","from":"0","to":"width(m) - 1","start":"[]","op":"add","term":"[column(m, j)]"},"examples":[{"args":[[[1,2,3],[4,5,6]]],"value":[[1,4],[2,5],[3,6]]},{"args":[[]],"value":[]},{"args":[[[1,2],[3]]],"raise":"ragged"}]}').
+lesson_list(column, '{"name":"column","params":[{"name":"m","type":"list(list(int))"},{"name":"j","type":"int"}],"result":"list(int)","computation":{"kind":"fold","var":"i","from":"0","to":"len(m) - 1","start":"[]","op":"add","term":"[m[i][j]]"},"examples":[{"args":[[[1,2],[3,4]],1],"value":[2,4]},{"args":[[],0],"value":[]},{"args":[[[1]],1],"raise":"index_error"}]}').
+lesson_list(width, '{"name":"width","params":[{"name":"m","type":"list(list(int))"}],"result":"int","computation":{"kind":"formula","value":"if len(m) == 0 then 0 else len(m[0])"},"examples":[{"args":[[[1,2,3]]],"value":3},{"args":[[]],"value":0}]}').
+lesson_list(is_ragged, '{"name":"is_ragged","params":[{"name":"m","type":"list(list(int))"}],"result":"bool","computation":{"kind":"any","var":"i","from":"1","to":"len(m) - 1","where":"len(m[i]) != len(m[0])"},"examples":[{"args":[[[1,2],[3]]],"value":true},{"args":[[[1],[2]]],"value":false},{"args":[[]],"value":false}]}').
+
+the_lists :-
+    plan_formula('m[i][j] + [1, 2][0]', ok(AST)),
+    must('a formula with an index and a list', AST,
+         bin(add, call(get, [call(get, [name(m), name(i)]), name(j)]),
+             call(get, [lst([num(int, 1), num(int, 2)]), num(int, 0)]))),
+    findall(S, ( member(F, [transpose, column, width, is_ragged]), lesson_list(F, T),
+                 json_parse(T, J), plan_sheet(J, S, []) ), Sheets),
+    plan_program(lesson, Sheets, P, Errors),
+    must('the faults of the program', Errors, []),
+    plan_examples(P, Sheets, Ms),
+    must('the examples the formulas do not give', Ms, []),
+    plan_edges(P, Sheets, [steps(20000)], Fs),
+    must('the edge faults (no rows, short rows, 100 rows)', Fs, []),
+    plan_task_check(P, transpose, Wrong),
+    must('the cases of the task transpose it gets wrong', Wrong, []),
+    P = program(_, Defs),
+    memberchk(function(column, _, _, Body), Defs),
+    must('the fold that builds a column, as the IR', Body,
+         [assign(items, list(int, [])), assign(i, int(0)),
+          while(binary(le, var(i), binary(sub, unary(len, var(m)), int(1))),
+                [assign(items, binary(concat, var(items), list(int, [get(get(var(m), var(i)), var(j))]))),
+                 assign(i, binary(add, var(i), int(1)))]),
+          return(var(items))]),
+    program_call(P, transpose, [[[1, 2, 3], [4, 5, 6], [7, 8, 9]]], O1),
+    must('transpose of a 3 x 3 matrix', O1, value([[1, 4, 7], [2, 5, 8], [3, 6, 9]])),
+    length(Rows, 101), maplist(=([1]), Rows),
+    program_call(P, transpose, [Rows], O2),
+    must('a matrix of 101 rows', O2, raised(out_of_range)),
+    Calls = [1-call(transpose, [[[1, 2, 3], [4, 5, 6]]]), 2-call(transpose, [[[1], [2, 3]]])],
+    Want = outcomes([1-value([[1, 4], [2, 5], [3, 6]]), 2-raised(ragged)]),
     program_run(cocolog, P, Calls, R1),
     must('run as Cocolog', R1, Want),
     (   shell('command -v python3 >/dev/null', 0)

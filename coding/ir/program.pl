@@ -9,6 +9,7 @@
 %%     program_reads(+Terms, -Names)
 %%     program_ends(+Stmts)
 %%     program_has_strings(+Program)
+%%     program_has_lists(+Program)
 %%     program_values(?Set, ?Values)
 %%
 %% A PROGRAM IS A TERM, written in no programming language, and each
@@ -27,8 +28,15 @@
 %% A type is int (a signed 64-bit integer), float (an IEEE double), bool
 %% (true or false), string (since 2.6.0: a sequence of Unicode code
 %% points, each from 1 to 0x10FFFF and none a surrogate, 0xD800 to
-%% 0xDFFF; no NUL, at which the text of many a tool stops), or, as a
-%% function's type alone, none. A body is a list of statements:
+%% 0xDFFF; no NUL, at which the text of many a tool stops), list(T)
+%% (since 2.7.0: a sequence of values of the type T, one of these types,
+%% a list too), or, as a function's type alone, none. A list is a value
+%% as an int is: no construct changes one, and set, insert, remove and
+%% the rest make a new list. Two list types fit only where they are the
+%% same: a list(int) is no list(float), though an int element of a
+%% list(float) literal is made a float (set and insert take a value of
+%% the element type itself: float(X) where X is an int). A tree is a list of nodes, each a list, its children the
+%% indexes of other nodes. A body is a list of statements:
 %%
 %%     assign(Var, Expr)          the first assignment defines Var, its
 %%                                type the expression's; a later one
@@ -55,26 +63,45 @@
 %%                                of S from index I to index J, I
 %%                                included and J not (index 0 is the
 %%                                first)
+%%     list(T, Es)                a list of the type list(T), its
+%%                                elements the values of Es in order,
+%%                                each fitting T
+%%     get(L, I)                  a list and an int: the element at index
+%%                                I (index 0 is the first)
+%%     set(L, I, V)               a new list, L with its element at index
+%%                                I replaced by V
+%%     insert(L, I, V)            a new list, L with V before its element
+%%                                at index I (at the end where I is the
+%%                                length)
+%%     remove(L, I)               a new list, L without its element at
+%%                                index I
+%%     sublist(L, I, J)           a new list, the elements of L from index
+%%                                I to index J, I included and J not
 %%     binary(Op, A, B)           add sub mul: numbers; two ints give an
 %%                                int, else both are made floats
 %%                                div: numbers, both made floats, a float
 %%                                quot rem: two ints; quot truncates
 %%                                toward zero, rem has the sign of A
-%%                                eq ne: two numbers, two bools or two
-%%                                strings
+%%                                eq ne: two numbers, two bools, two
+%%                                strings or two lists of one type (two
+%%                                lists are equal where they have the
+%%                                same length and each two elements at
+%%                                one index are equal)
 %%                                lt le gt ge: two numbers, or two
 %%                                strings in the order of their code
 %%                                points; an int beside a float is made
 %%                                a float first
 %%                                and or: two bools, B only where needed
-%%                                concat: two strings, A then B
+%%                                concat: two strings or two lists of one
+%%                                type, A then B
 %%                                code_at: a string and an int, the code
 %%                                point at index B
 %%     unary(Op, A)               neg abs: a number, its type; not: a
 %%                                bool; float: a number made a float;
 %%                                trunc: a number made an int, toward
 %%                                zero; len: the number of code points
-%%                                of a string; char: an int made the
+%%                                of a string, or of elements of a list;
+%%                                char: an int made the
 %%                                string of that one code point; str: an
 %%                                int as its decimal digits, `-' first
 %%                                where it is negative; parse: a string
@@ -87,7 +114,8 @@
 %% int, trunc of a float outside the range, parse of a number past it)
 %% raises int_overflow; a float result that is not finite raises
 %% float_overflow; div, quot and rem by zero (0 or 0.0) raise
-%% zero_division; code_at outside 0 .. len - 1 and slice outside
+%% zero_division; code_at, get, set and remove outside 0 .. len - 1,
+%% insert outside 0 .. len, and slice and sublist outside
 %% 0 =< I =< J =< len raise index_error; char of an int that is no code
 %% point of a string raises invalid_code; parse of a string that is not
 %% of its form raises not_a_number (the form is asked first, then the
@@ -112,8 +140,14 @@
 %% where the reference ran out of its ten million steps (a loop that does
 %% not end; some two microseconds a step); program_call/5's steps(N) sets
 %% another number. A string that concat, slice, char or str makes costs a
-%% step a code point too, so a program that makes too much text ends in
-%% `limit', as one that loops too long does.
+%% step a code point too, and a list that list, set, insert, remove,
+%% sublist or concat makes a step an element, so a program that makes too
+%% much text or copies too long a list ends in `limit', as one that loops
+%% too long does. Inside the reference a list is '$l'(E1, ..., En) (the
+%% atom '$l' when empty), so that len and get take the same time at any
+%% length: as a Prolog list, each walked it, and a loop over a list of
+%% 8 000 elements took a second. program_call/5 makes each argument so,
+%% and its value a Prolog list again.
 %%
 %% THE EDGES. program_values/2 names the values a writer's program is
 %% held to over many inputs, by set: `int' the edges of a 64-bit integer
@@ -126,7 +160,9 @@
 %% 2.6.0) the empty string, one character, letters past ASCII and past
 %% the first 65536 code points, the texts of the 64-bit bounds and of
 %% numbers just past them, texts parse refuses (`+1', ` 1', `1a', `-'),
-%% and one of 300 code points.
+%% and one of 300 code points, and list(T) (since 2.7.0) for any type T
+%% of a list: the empty list, one element, two in each order, two the
+%% same, every value of T's own set, and a list of 60 of them.
 
 program_values(int, [0, 1, -1, 2, -2, 3, 7, -7, 10, 100,
                      2147483647, -2147483648, 4294967296,
@@ -152,6 +188,26 @@ program_values(string, Vs) :-
     atomic_list_concat(L, Long0),
     atom_string(Long0, Long),
     append(Vs0, [Long], Vs).
+program_values(list(T), Vs) :-
+    pgv_elements(T, Es),
+    Es = [A, B|_],
+    length(Ks, 60),
+    pgv_cycle(Ks, Es, Es),
+    Vs = [[], [A], [A, B], [B, A], [A, A], Es, Ks].
+
+%% The values a list of T is made of: T's own set (the edges of an int
+%% for int), and for a list of lists the short lists of their own set.
+pgv_elements(list(T), Es) :- !,
+    program_values(list(T), Vs),
+    findall(V, ( member(V, Vs), length(V, N), N =< 2 ), Es).
+pgv_elements(T, Es) :-
+    program_values(T, Es).
+
+pgv_cycle([], _, _).
+pgv_cycle([K|Ks], [], All) :- !,
+    pgv_cycle([K|Ks], All, All).
+pgv_cycle([E|Ks], [E|Es], All) :-
+    pgv_cycle(Ks, Es, All).
 
 %% ---- the check ------------------------------------------------------------------
 
@@ -212,7 +268,7 @@ pgc_functions([D|Ds], Sigs, Es0, Es) :-
 
 pgc_function(function(F, Ps, T, Body), Sigs, Es0, Es) :-
     pgc_name_ok(F, Es0, Es1),
-    (   memberchk(T, [int, float, bool, string, none]) -> Es1 = Es2 ; Es1 = [return_type(F, T)|Es2] ),
+    (   ( T == none ; pgc_type(T) ) -> Es1 = Es2 ; Es1 = [return_type(F, T)|Es2] ),
     pgc_params(Ps, F, [], Env, Es2, Es3),
     Ctx = c(F, Sigs, T),
     pgc_stmts(Body, Ctx, Env, _, Ends, Es3, Es4),
@@ -221,10 +277,18 @@ pgc_function(function(F, Ps, T, Body), Sigs, Es0, Es) :-
     ;   Es4 = Es
     ).
 
+%% A type of a value: int, float, bool, string, or list(T) of one.
+pgc_type(T) :- var(T), !, fail.
+pgc_type(int).
+pgc_type(float).
+pgc_type(bool).
+pgc_type(string).
+pgc_type(list(T)) :- pgc_type(T).
+
 pgc_params([], _, Env, Env, Es, Es).
 pgc_params([param(P, PT)|Ps], F, Env0, Env, Es0, Es) :-
     pgc_name_ok(P, Es0, Es1),
-    (   memberchk(PT, [int, float, bool, string]) -> Es1 = Es2 ; Es1 = [param_type(F, P, PT)|Es2] ),
+    (   pgc_type(PT) -> Es1 = Es2 ; Es1 = [param_type(F, P, PT)|Es2] ),
     (   memberchk(P-_, Env0)
     ->  Es2 = [duplicate_param(F, P)|Es3], Env1 = Env0
     ;   Es2 = Es3, append(Env0, [P-PT], Env1)
@@ -349,6 +413,28 @@ pgc_expr(Ctx, Env, slice(S, I, J), T, Es0, Es) :- !,
     ;   Ctx = c(F, _, _),
         T = error, Es3 = [type(F, slice(S, I, J), 'a string and two ints', TS-TI-TJ)|Es]
     ).
+pgc_expr(Ctx, Env, list(ET, Items), T, Es0, Es) :-
+    is_list(Items), !,
+    Ctx = c(F, _, _),
+    (   pgc_type(ET)
+    ->  pgc_args(Items, Ctx, Env, ITs, Es0, Es1),
+        findall(type(F, list(ET, Items), ET, IT), ( member(IT, ITs), \+ pgc_fits(IT, ET) ), Bad),
+        (   memberchk(error, ITs) -> T = error, append(Bad, Es, Es1)
+        ;   Bad == [] -> T = list(ET), Es1 = Es
+        ;   T = error, append(Bad, Es, Es1)
+        )
+    ;   T = error, Es0 = [shape(F, list(ET, Items))|Es]
+    ).
+pgc_expr(Ctx, Env, get(L, I), T, Es0, Es) :- !,
+    pgc_list_op(Ctx, Env, get(L, I), [L, I], T, Es0, Es).
+pgc_expr(Ctx, Env, set(L, I, V), T, Es0, Es) :- !,
+    pgc_list_op(Ctx, Env, set(L, I, V), [L, I, V], T, Es0, Es).
+pgc_expr(Ctx, Env, insert(L, I, V), T, Es0, Es) :- !,
+    pgc_list_op(Ctx, Env, insert(L, I, V), [L, I, V], T, Es0, Es).
+pgc_expr(Ctx, Env, remove(L, I), T, Es0, Es) :- !,
+    pgc_list_op(Ctx, Env, remove(L, I), [L, I], T, Es0, Es).
+pgc_expr(Ctx, Env, sublist(L, I, J), T, Es0, Es) :- !,
+    pgc_list_op(Ctx, Env, sublist(L, I, J), [L, I, J], T, Es0, Es).
 pgc_expr(Ctx, Env, unary(Op, A), T, Es0, Es) :-
     memberchk(Op, [neg, abs, not, float, trunc, len, char, str, parse]), !,
     pgc_expr(Ctx, Env, A, TA, Es0, Es1),
@@ -360,6 +446,30 @@ pgc_expr(Ctx, Env, unary(Op, A), T, Es0, Es) :-
         T = error, Es1 = [type(F, unary(Op, A), Want, TA)|Es]
     ).
 pgc_expr(c(F, _, _), _, E, error, [shape(F, E)|Es], Es).
+
+%% A list construct: its operands' types, and the type it makes.
+pgc_list_op(Ctx, Env, E, Ops, T, Es0, Es) :-
+    pgc_args(Ops, Ctx, Env, Ts, Es0, Es1),
+    (   memberchk(error, Ts)
+    ->  T = error, Es1 = Es
+    ;   pgc_list_type(E, Ts, T0)
+    ->  T = T0, Es1 = Es
+    ;   Ctx = c(F, _, _), pgc_list_want(E, Want),
+        Ts = [T1|Tr], foldl([X, A0, A]>>(A = A0-X), Tr, T1, Got),
+        T = error, Es1 = [type(F, E, Want, Got)|Es]
+    ).
+
+pgc_list_type(get(_, _), [list(T), int], T).
+pgc_list_type(set(_, _, _), [list(T), int, V], list(T)) :- V == T.
+pgc_list_type(insert(_, _, _), [list(T), int, V], list(T)) :- V == T.
+pgc_list_type(remove(_, _), [list(T), int], list(T)).
+pgc_list_type(sublist(_, _, _), [list(T), int, int], list(T)).
+
+pgc_list_want(get(_, _), 'a list and an int').
+pgc_list_want(set(_, _, _), 'a list, an int and a value of the list\'s element type').
+pgc_list_want(insert(_, _, _), 'a list, an int and a value of the list\'s element type').
+pgc_list_want(remove(_, _), 'a list and an int').
+pgc_list_want(sublist(_, _, _), 'a list and two ints').
 
 pgc_binary_class(add, arith).
 pgc_binary_class(sub, arith).
@@ -397,20 +507,22 @@ pgc_binary_type(div, A, B, float) :- pgc_number(A), pgc_number(B).
 pgc_binary_type(intop, int, int, int).
 pgc_binary_type(eq, bool, bool, bool) :- !.
 pgc_binary_type(eq, string, string, bool) :- !.
+pgc_binary_type(eq, list(T), list(T), bool) :- !.
 pgc_binary_type(eq, A, B, bool) :- pgc_number(A), pgc_number(B).
 pgc_binary_type(order, string, string, bool) :- !.
 pgc_binary_type(order, A, B, bool) :- pgc_number(A), pgc_number(B).
 pgc_binary_type(logic, bool, bool, bool).
 pgc_binary_type(concat, string, string, string).
+pgc_binary_type(concat, list(T), list(T), list(T)).
 pgc_binary_type(index, string, int, int).
 
 pgc_binary_want(arith, numbers).
 pgc_binary_want(div, numbers).
 pgc_binary_want(intop, ints).
-pgc_binary_want(eq, 'two numbers, two bools or two strings').
+pgc_binary_want(eq, 'two numbers, two bools, two strings or two lists of one type').
 pgc_binary_want(order, 'two numbers or two strings').
 pgc_binary_want(logic, bools).
-pgc_binary_want(concat, strings).
+pgc_binary_want(concat, 'two strings or two lists of one type').
 pgc_binary_want(index, 'a string and an int').
 
 pgc_unary_type(neg, T, T) :- pgc_number(T).
@@ -419,6 +531,7 @@ pgc_unary_type(not, bool, bool).
 pgc_unary_type(float, T, float) :- pgc_number(T).
 pgc_unary_type(trunc, T, int) :- pgc_number(T).
 pgc_unary_type(len, string, int).
+pgc_unary_type(len, list(_), int).
 pgc_unary_type(char, int, string).
 pgc_unary_type(str, int, string).
 pgc_unary_type(parse, string, int).
@@ -428,7 +541,7 @@ pgc_unary_want(abs, a_number).
 pgc_unary_want(not, a_bool).
 pgc_unary_want(float, a_number).
 pgc_unary_want(trunc, a_number).
-pgc_unary_want(len, a_string).
+pgc_unary_want(len, 'a string or a list').
 pgc_unary_want(char, an_int).
 pgc_unary_want(str, an_int).
 pgc_unary_want(parse, a_string).
@@ -502,13 +615,18 @@ pgr_read(T, V) :-
 %% for it alone).
 program_has_strings(program(_, Defs)) :-
     member(function(_, Ps, T, Body), Defs),
-    (   T == string
-    ;   memberchk(param(_, string), Ps)
+    (   pgs_type_has(string, T)
+    ;   member(param(_, PT), Ps), pgs_type_has(string, PT)
     ;   pgs_string_term(Body)
     ), !.
 
+%% A type that is Want, or a list of one (at any depth).
+pgs_type_has(Want, T) :- T == Want, !.
+pgs_type_has(Want, list(T)) :- pgs_type_has(Want, T).
+
 pgs_string_term(T) :- var(T), !, fail.
 pgs_string_term(string(_)) :- !.
+pgs_string_term(list(T, _)) :- pgs_type_has(string, T), !.
 pgs_string_term(slice(_, _, _)) :- !.
 pgs_string_term(unary(Op, _)) :- memberchk(Op, [len, char, str, parse]), !.
 pgs_string_term(binary(Op, _, _)) :- memberchk(Op, [concat, code_at]), !.
@@ -517,6 +635,29 @@ pgs_string_term(T) :-
     T =.. [_|Args],
     member(A, Args),
     pgs_string_term(A), !.
+
+%% A program with a list in it: a list parameter or result, or a
+%% construct that makes or reads one (a writer adds its list helpers for
+%% it alone).
+program_has_lists(program(_, Defs)) :-
+    member(function(_, Ps, T, Body), Defs),
+    (   T = list(_)
+    ;   memberchk(param(_, list(_)), Ps)
+    ;   pgl_list_term(Body)
+    ), !.
+
+pgl_list_term(T) :- var(T), !, fail.
+pgl_list_term(list(_, Items)) :- is_list(Items), !.
+pgl_list_term(get(_, _)) :- !.
+pgl_list_term(set(_, _, _)) :- !.
+pgl_list_term(insert(_, _, _)) :- !.
+pgl_list_term(remove(_, _)) :- !.
+pgl_list_term(sublist(_, _, _)) :- !.
+pgl_list_term(T) :-
+    compound(T),
+    T =.. [_|Args],
+    member(A, Args),
+    pgl_list_term(A), !.
 
 %% A list of statements every path through which returns or raises.
 program_ends(Stmts) :-
@@ -536,9 +677,36 @@ program_call(Program, F, Args, Outcome) :-
 program_call(program(_, Defs), F, Args, Options, Outcome) :-
     (   memberchk(steps(Max), Options) -> true ; Max = 10000000 ),
     nb_setval('$pgi_fuel', Max),
-    catch(( pgi_call(Defs, F, Args, V) -> Outcome = value(V) ; Outcome = failed ),
+    catch(( pgi_entry(Defs, F, Args, V) -> Outcome = value(V) ; Outcome = failed ),
           Ball,
           pgi_ball(Ball, Outcome)).
+
+%% A call from outside: each argument made the reference's value of its
+%% parameter's type, and the value made a Prolog term again.
+pgi_entry(Defs, F, Args, V) :-
+    (   memberchk(function(F, Ps, _, _), Defs), length(Ps, N), length(Args, N)
+    ->  maplist(pgi_in_param, Ps, Args, Args1)
+    ;   Args1 = Args
+    ),
+    pgi_call(Defs, F, Args1, V0),
+    pgi_out(V0, V).
+
+pgi_in_param(param(_, T), A, V) :- pgi_in(T, A, V).
+
+pgi_in(list(T), V0, V) :- is_list(V0), !, maplist(pgi_in(T), V0, Vs), pgi_list(Vs, V).
+pgi_in(float, V0, V) :- integer(V0), !, V is float(V0).
+pgi_in(_, V, V).
+
+pgi_out(V0, V) :-
+    (   pgi_is_list(V0)
+    ->  pgi_elems(V0, Es0), maplist(pgi_out, Es0, V)
+    ;   V = V0
+    ).
+
+%% A list of the reference: its elements, its length.
+pgi_list(Es, X) :- X =.. ['$l'|Es].
+pgi_elems(X, Es) :- X =.. ['$l'|Es].
+pgi_is_list(X) :- nonvar(X), \+ string(X), functor(X, '$l', _).
 
 pgi_ball(program_error(K), raised(K)) :- !.
 pgi_ball(error(evaluation_error(int_overflow), _), raised(int_overflow)) :- !.
@@ -553,9 +721,9 @@ pgi_tick :-
     ;   N1 is N - 1, nb_setval('$pgi_fuel', N1)
     ).
 
-%% A string made: a step a code point.
+%% A string made: a step a code point; a list made: a step an element.
 pgi_made(S) :-
-    string_length(S, K),
+    (   string(S) -> string_length(S, K) ; functor(S, _, K) ),
     nb_getval('$pgi_fuel', N),
     (   N < K
     ->  throw(pgi_limit)
@@ -574,7 +742,9 @@ pgi_bind([param(P, T)|Ps], [A|As], [P=V|Env]) :-
     pgi_as(T, A, V),
     pgi_bind(Ps, As, Env).
 
-%% A value made the type it goes to: an int to a float.
+%% A value made the type it goes to: an int to a float (a list of
+%% floats holds floats alone: a literal's ints are made floats where it
+%% is made, and each list type fits itself alone).
 pgi_as(float, V0, V) :- integer(V0), !, V is float(V0).
 pgi_as(_, V, V).
 
@@ -624,6 +794,65 @@ pgi_eval(slice(S, I, J), Defs, Env, X) :-
         pgi_made(X)
     ;   throw(program_error(index_error))
     ).
+pgi_eval(list(T, Items), Defs, Env, X) :-
+    pgi_evals(Items, Defs, Env, Xs),
+    maplist(pgi_as(T), Xs, Ys),
+    pgi_list(Ys, X),
+    pgi_made(X).
+pgi_eval(get(L, I), Defs, Env, X) :-
+    pgi_evals([L, I], Defs, Env, [XL, XI]),
+    functor(XL, _, N),
+    (   XI >= 0, XI < N -> P is XI + 1, arg(P, XL, X) ; throw(program_error(index_error)) ).
+pgi_eval(set(L, I, V), Defs, Env, X) :-
+    pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
+    functor(XL, _, N),
+    (   XI >= 0, XI < N
+    ->  pgi_elems(XL, Es),
+        length(Before, XI),
+        append(Before, [_|After], Es),
+        append(Before, [XV|After], Es1),
+        pgi_list(Es1, X),
+        pgi_made(X)
+    ;   throw(program_error(index_error))
+    ).
+pgi_eval(insert(L, I, V), Defs, Env, X) :-
+    pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
+    functor(XL, _, N),
+    (   XI >= 0, XI =< N
+    ->  pgi_elems(XL, Es),
+        length(Before, XI),
+        append(Before, After, Es),
+        append(Before, [XV|After], Es1),
+        pgi_list(Es1, X),
+        pgi_made(X)
+    ;   throw(program_error(index_error))
+    ).
+pgi_eval(remove(L, I), Defs, Env, X) :-
+    pgi_evals([L, I], Defs, Env, [XL, XI]),
+    functor(XL, _, N),
+    (   XI >= 0, XI < N
+    ->  pgi_elems(XL, Es),
+        length(Before, XI),
+        append(Before, [_|After], Es),
+        append(Before, After, Es1),
+        pgi_list(Es1, X),
+        pgi_made(X)
+    ;   throw(program_error(index_error))
+    ).
+pgi_eval(sublist(L, I, J), Defs, Env, X) :-
+    pgi_evals([L, I, J], Defs, Env, [XL, XI, XJ]),
+    functor(XL, _, N),
+    (   XI >= 0, XI =< XJ, XJ =< N
+    ->  K is XJ - XI,
+        pgi_elems(XL, Es),
+        length(Before, XI),
+        append(Before, Rest, Es),
+        length(Es1, K),
+        append(Es1, _, Rest),
+        pgi_list(Es1, X),
+        pgi_made(X)
+    ;   throw(program_error(index_error))
+    ).
 pgi_eval(var(V), _, Env, X) :- memberchk(V=X, Env).
 pgi_eval(call(G, As), Defs, Env, X) :-
     pgi_evals(As, Defs, Env, Xs),
@@ -664,7 +893,12 @@ pgi_binary(lt, A, B, X) :- pgi_truth(pgi_compare(<, A, B), X).
 pgi_binary(le, A, B, X) :- pgi_truth(pgi_compare(=<, A, B), X).
 pgi_binary(gt, A, B, X) :- pgi_truth(pgi_compare(>, A, B), X).
 pgi_binary(ge, A, B, X) :- pgi_truth(pgi_compare(>=, A, B), X).
-pgi_binary(concat, A, B, X) :- string_concat(A, B, X), pgi_made(X).
+pgi_binary(concat, A, B, X) :-
+    (   string(A)
+    ->  string_concat(A, B, X)
+    ;   pgi_elems(A, EA), pgi_elems(B, EB), append(EA, EB, E), pgi_list(E, X)
+    ),
+    pgi_made(X).
 pgi_binary(code_at, S, I, X) :-
     string_length(S, N),
     (   I >= 0, I < N
@@ -675,6 +909,7 @@ pgi_binary(code_at, S, I, X) :-
 pgi_nonzero(B) :-
     (   B =:= 0 -> throw(program_error(zero_division)) ; true ).
 
+pgi_compare(=:=, A, B) :- pgi_is_list(A), !, pgi_lists_equal(A, B).
 pgi_compare(=:=, A, B) :- ( atom(A) ; string(A) ), !, A == B.
 pgi_compare(Op, A, B) :-
     string(A), !,
@@ -684,6 +919,22 @@ pgi_compare(Op, A, B) :-
     pgi_pair(A, B, A1, B1),
     G =.. [Op, A1, B1],
     call(G).
+
+%% Two lists equal: one length, and each two elements at one index
+%% equal as the IR's eq says (two numbers by value).
+pgi_lists_equal(A, B) :-
+    functor(A, _, N),
+    functor(B, _, N),
+    pgi_args_equal(1, N, A, B).
+
+pgi_args_equal(I, N, A, B) :-
+    (   I > N
+    ->  true
+    ;   arg(I, A, X), arg(I, B, Y),
+        pgi_compare(=:=, X, Y),
+        I1 is I + 1,
+        pgi_args_equal(I1, N, A, B)
+    ).
 
 pgi_order(<, <).
 pgi_order(=<, <).
@@ -700,7 +951,7 @@ pgi_unary(abs, A, X) :- X is abs(A).
 pgi_unary(not, A, X) :- ( A == true -> X = false ; X = true ).
 pgi_unary(float, A, X) :- X is float(A).
 pgi_unary(trunc, A, X) :- ( integer(A) -> X = A ; X is truncate(A) ).
-pgi_unary(len, S, N) :- string_length(S, N).
+pgi_unary(len, S, N) :- ( string(S) -> string_length(S, N) ; functor(S, _, N) ).
 pgi_unary(char, N, X) :-
     (   pgc_code(N) -> string_codes(X, [N]), pgi_made(X)
     ;   throw(program_error(invalid_code))

@@ -35,6 +35,13 @@
 %% int_overflow and INT64_MIN rem -1 a 0 where C's / and % are undefined,
 %% a raise a longjmp. Section 8 needs a clang on the path.
 %%
+%% LISTS (since 2.7.0): a type list(T), with a literal list(T, Items),
+%% get, set, insert, remove, sublist, len, concat, eq and ne. No construct
+%% changes a list: set, insert and remove make a new one. An index outside
+%% the list raises index_error. In Cocolog a list is a list, in Python a
+%% list, in C a PG_list (a length and an array). Section 9 needs a python3
+%% and a clang on the path for its last two lines.
+%%
 %% This is the place a model's work is meant to stop: a model may give
 %% FACTS -- what a word means, which function a task wants -- but the code
 %% is written by the rules, and the reference says what it must do.
@@ -51,6 +58,7 @@ main :-
     the_calculator,
     in_python,
     in_c,
+    the_lists,
     format("~ndone~n", []).
 
 %% ---- 1. a program as a term ---------------------------------------------------
@@ -203,6 +211,49 @@ in_c :-
         findall(I, ( member(I-G, Pairs), calculator_case(I, _, _, W), G \== W ), Wrong),
         must('calculator cases the C program gets wrong', Wrong, [])
     ;   show('clang', 'not on the path: section 8 skipped')
+    ).
+
+%% ---- 9. lists -----------------------------------------------------------------
+
+%% evens(xs) is the elements of xs at the indexes 0, 2, 4, ...: each put
+%% at the end of a list that starts empty (insert at len(r)). at(xs, i)
+%% is get, which raises index_error outside the list.
+lesson_lists(program(lists_lesson, [
+    function(evens, [param(xs, list(int))], list(int),
+             [assign(r, list(int, [])),
+              assign(i, int(0)),
+              while(binary(lt, var(i), unary(len, var(xs))),
+                    [assign(r, insert(var(r), unary(len, var(r)), get(var(xs), var(i)))),
+                     assign(i, binary(add, var(i), int(2)))]),
+              return(var(r))]),
+    function(at, [param(xs, list(int)), param(i, int)], int,
+             [return(get(var(xs), var(i)))])
+])).
+
+the_lists :-
+    lesson_lists(P),
+    program_check(P, E),
+    must('the faults of the program of lists', E, []),
+    program_call(P, evens, [[5, 6, 7, 8, 9]], O1),
+    must('evens([5, 6, 7, 8, 9])', O1, value([5, 7, 9])),
+    program_call(P, at, [[4, 5], 2], O2),
+    must('at([4, 5], 2)', O2, raised(index_error)),
+    program_check(program(t, [function(f, [param(xs, list(float))], list(float),
+                                       [return(set(var(xs), int(0), int(1)))])]), E2),
+    must('an int set into a list of floats is refused', E2,
+         [type(f, set(var(xs), int(0), int(1)),
+               'a list, an int and a value of the list\'s element type', list(float)-int-int)]),
+    Calls = [1-call(evens, [[1, 2, 3]]), 2-call(at, [[1], -1])],
+    Want = outcomes([1-value([1, 3]), 2-raised(index_error)]),
+    program_run(cocolog, P, Calls, R1),
+    must('run as Cocolog', R1, Want),
+    (   shell('command -v python3 >/dev/null', 0)
+    ->  program_run(python, P, Calls, R2), must('run as Python', R2, Want)
+    ;   show('python3', 'not on the path: skipped')
+    ),
+    (   shell('command -v clang >/dev/null', 0)
+    ->  program_run(c, P, Calls, R3), must('run as C', R3, Want)
+    ;   show('clang', 'not on the path: skipped')
     ).
 
 

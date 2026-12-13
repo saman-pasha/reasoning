@@ -23,6 +23,8 @@ coding/
   programs/
     calculator.pl     a calculator as IR, with its stated cases
     shapes.pl         the constructs the calculator does not use
+    texts.pl          functions of strings (since 2.6.0)
+    lists.pl          functions of lists, a tree among them (since 2.7.0)
   c/
     codegen.pl        C code from a written requirement, C99 to C23 (--std)
     run.pl            its command line
@@ -76,6 +78,20 @@ the rules' work, and the reference says what it must do.
   `not_a_number` (its form is asked before its size, `int_overflow`). A
   string a construct makes costs the reference a step a code point, so a
   program that makes too much text ends in `limit`.
+  Since 2.7.0 a LIST is a type: `list(T)`, T an int, a float, a bool, a
+  string or a list. A list is a value that no construct changes: `set`,
+  `insert` and `remove` make a new list. The constructs are a literal
+  `list(T, Items)`, `get(L, I)`, `set(L, I, V)`, `insert(L, I, V)` (I
+  from 0 to the length), `remove(L, I)`, `sublist(L, I, J)` (J not
+  included), `len`, `concat` of two lists of one type, and `eq` and `ne`
+  of two lists of one type, element by element (a number by its value,
+  so 0.0 is -0.0). Two list types fit only where they are the same: an
+  int in a literal of a `list(float)` is made a float, but `set` and
+  `insert` take a value of the list's element type exactly. An index
+  outside the list raises `index_error`, and a list a construct makes
+  costs the reference a step an element. A tree is a list of nodes, each
+  node a list, its children the indexes of other nodes (`bst_insert` in
+  `programs/lists.pl`).
 - `compiler/cocolog.pl` writes Cocolog: a function is a predicate whose
   last argument is its value, an assignment a new variable, a loop a
   predicate of its own (`power__1`), an if whose branches both go on a
@@ -118,24 +134,39 @@ the rules' work, and the reference says what it must do.
   reads spaces, `+`, `_` and the digits of other scripts; in C a `PG_str`,
   a length and `int32_t` code points (a NUL is no end), a literal a static
   array, a slice a view of its string, and what `PG_concat()`, `PG_char()`
-  and `PG_str_of()` make kept in one list that `PG_strings_free()` frees
+  and `PG_str_of()` make kept in one list that `PG_free_all()` frees
   (the driver frees it after each call). A writer adds its string helpers
   only to a program with a string in it (`program_has_strings/1`).
+- A list in each language (since 2.7.0): in Cocolog a list, with helpers
+  that raise `index_error` where `nth0/3` would fail (`get__/3`,
+  `set__/4`, `insert__/4`, `remove__/3`, `sublist__/4`) and `leq__/2`,
+  which compares two lists that hold floats by value (`==` tells 0.0
+  from -0.0); in Python a `list`, with `_get()`, `_set()`, `_insert()`,
+  `_remove()` and `_sublist()`, which raise where Python's index may be
+  negative and its slice clips, and each make a new list; in C a
+  `PG_list`, a length and an array of `PG_val` (a union of the five
+  kinds of value), made by `PG_list_of()`, read by `PG_get()`, compared
+  by `PG_leq()` (told the type of the elements), a sublist a view of its
+  list, and all of it kept in the list that `PG_free_all()` frees. A
+  writer adds its list helpers only to a program with a list in it
+  (`program_has_lists/1`).
 - `compiler/run.pl`: `program_run/4,5` writes the program and a driver
   into a directory and runs them as a process of their own (`cocolog -s`,
   `python3 -I -B`, `clang -std=c17 -O2` and the binary); each outcome
   (`value(V)`, `raised(Kind)`) is the same term `program_call/4` gives.
 - `programs/calculator.pl` (19 functions, 44 stated cases),
-  `programs/shapes.pl` (14 functions, 26 cases) and, since 2.6.0,
-  `programs/texts.pl` (13 functions of strings, 39 cases) are the
-  programs the writers are held to.
+  `programs/shapes.pl` (14 functions, 26 cases), since 2.6.0
+  `programs/texts.pl` (13 functions of strings, 39 cases) and, since
+  2.7.0, `programs/lists.pl` (19 functions of lists, 44 cases, among
+  them a binary search tree as a list of nodes) are the programs the
+  writers are held to.
 
 `../test/program.pl` holds the check's refusals, the reference on the
 stated cases, and for each writer the written program on the same cases
 and against the reference over every function and the edges of its
 arguments' types: 7 894 calls of the calculator, 2 713 of the shapes
-program, 6 925 of the texts program, every outcome the same in Cocolog,
-in Python and in C.
+program, 6 925 of the texts program, 2 464 of the lists program, every
+outcome the same in Cocolog, in Python and in C.
 `../tutorials/14-program.pl` is the lesson.
 
 ## From a task to the IR (since reasoning 2.4.0)
@@ -171,7 +202,18 @@ writers write it.
   `code(s, i)`, `substring(s, i, j)`, `char(n)`, `str(n)` and `int(s)`; a
   fold may add strings (each term after the value) or take their max or
   min; an example's string is a JSON string; a function may not have the
-  name of one of these calls. `plan_examples/3` runs each example by the reference and
+  name of one of these calls. Since 2.7.0 a type may be `list(T)` (T
+  one of the five, a list of lists too): a list in square brackets in a
+  formula (`[a, b]`, `[]`), an index `xs[i]`, `+` of two lists of one type
+  and `==`/`!=` of two, and `len(xs)`, `get(xs, i)`, `set(xs, i, v)`,
+  `insert(xs, i, v)`, `append(xs, v)`, `remove(xs, i)` and `sublist(xs,
+  i, j)`, each making a new list; the elements of `[]` take their type
+  from where the list goes (an iterate's state, an append), and one no
+  formula shows is an int; a fold may add lists (each term after the
+  value); an example's list is a JSON array. A tree is lists of lists
+  whose nodes name each other by their place, so a B-Tree is planned
+  (`test/plan.pl`'s nineteen sheets, CLRS's insert with its splits).
+  `plan_examples/3` runs each example by the reference and
   names each one whose outcome the formulas do not give. Since 2.5.0 a
   number parameter may give its range (`min`, `max`: what the task
   allows), and `plan_edges/3,4` runs each function on the edges of the
@@ -184,8 +226,15 @@ writers write it.
   no example of the function raises. A string parameter's `min` and `max`
   are lengths, and its edges are `program_values/2`'s strings of a length
   inside the range and the first example's string repeated or cut to each
-  end's length (a million code points at most). A
-  function's edges stop at its first input with no outcome. A range is
+  end's length (a million code points at most); a list's are lengths
+  too, its edges `program_values/2`'s lists inside the range and the first
+  example's list repeated or cut to each end's length (10 000 elements at
+  most), and a list of lists the empty one and the example made longer. A
+  function's edges stop at its first input with no outcome. Since 2.7.0
+  an index_error is no fault of a HELPER, a function another function of
+  the program calls: its index is a place in a list its caller gives (a
+  node of a tree), which no range of constants can say, and its callers'
+  edges and examples still run it. A range is
   KEPT: after the sheet's own refusals, an argument outside it raises
   `out_of_range`, so an input nothing checked is refused, never answered
   (a count up through a max the model gave would answer wrong past it).
@@ -198,10 +247,12 @@ writers write it.
   gives another budget). The model decides
   whether an example or a formula is wrong; the rules only find that the
   two disagree.
-- `plan/tasks.pl`: 28 tasks, each with cases whose outcomes were worked
+- `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a
-  text such as `12+30`, among them), and `plan_task_check/3`, which holds
+  text such as `12+30`, among them) and 8 of lists since 2.7.0
+  (`btree_levels`, a B-Tree's keys level by level, among them), and
+  `plan_task_check/3`, which holds
   a planned program to them.
 
 `../tools/plan/code.pl` makes one task from a shell (`--target cocolog |

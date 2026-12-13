@@ -262,6 +262,61 @@ section 9). What a session must keep:
   of 2.6.0 asked all 28 tasks again (28 made, 160 of 160 cases right in
   all three languages); its 32 replies are in `cache/`.
 
+**reasoning 2.7.0 added lists** (the owner: "add lists to the IR so a
+B-Tree can be planned"): a type of the IR, of every writer and of the
+sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
+14's section 9 and lesson 15's section 10). What a session must keep:
+
+* **Inside the reference a list is `'$l'(E1, ..., En)`, the atom `'$l'`
+  when empty** (`pgi_list/2`, `pgi_elems/2`, `pgi_is_list/1`), so `get`
+  and `len` are `arg/3` and `functor/3`: as a Prolog list each walked it,
+  and a loop over 8 000 elements took 0.95 s where it takes 0.063 s.
+  `program_call/5` makes each argument so by its parameter's type
+  (`pgi_in/3`) and the value back (`pgi_out/2`); **a new construct of the
+  reference reads and makes lists through those three**, never `[H|T]`.
+* **A list a construct makes costs the reference a step an element**
+  (`pgi_made/1`), as a string's code points do, and a list edge is made at
+  10 000 elements at most.
+* **A list type fits only itself**: an int list is no float list, and the
+  check refuses it (`test/program.pl`'s refusals). The sheet coerces
+  where it can see the whole list -- a literal's elements made floats, an
+  int put into a float list made a float (`pls_coerce/4`) -- and nowhere
+  else.
+* **The elements of `[]` are a variable type until a formula shows
+  them** (`pls_type_unify/2`, `pls_join_type/3`): an iterate's state is
+  typed by its update BEFORE the loop is built (`pls_update_types/3`), so
+  the update's own list gives it, and a type still open at a function's
+  end is an int (`pls_function/3`). `pls_update_stmts/5` keeps its
+  bindings, where a findall would have lost them.
+* **A list of lists is a tree**: its nodes name each other by their place
+  (the prompt's TREE paragraph), and a list of lists' edges are the empty
+  one and the example made longer, never `program_values/2`'s short
+  lists, which are no tree of the task's. `test/plan.pl`'s B-Tree
+  (`tq_btree_sheet/2`, 19 sheets) is the proof: 36 trees built and held
+  to the invariants (`tq_btree_ok/3`), and btree_levels' nine cases.
+* **An index of an index reads** (`m[i][j]` is `get(get(m, i), j)`), and
+  `a[1:2]` is refused: a part is `sublist`.
+* **A slot's formula may be a JSON array of numbers, booleans and arrays**
+  (`pls_json_text/2`): the live run's model wrote `"start": []`, and the
+  reader said `start is missing` and asked a repair round for it. An array
+  that holds a JSON string is refused by name, since its string could be a
+  text or a formula.
+* **An index_error at an edge is no fault of a helper** (`pls_helpers/2`,
+  a function another function of the program calls): the live run's
+  model, asked by 27 such faults to name them or give a range, gave its
+  B-Tree's node indexes ranges of constants (`"min": 1, "max": 1`), and
+  every example then raised out_of_range; the function the task names
+  keeps the rule, and any other error a helper raises at an edge is still
+  a fault. `test/plan.pl` holds both sides (`at` alone, `at` under
+  `last_of`).
+* **A reply is kept under its request, and `max_tokens` is part of it**:
+  the B-Tree task's reply was asked with `REASON_LIVE_MAX_TOKENS=64000` (at
+  20 000 the model's thinking took the whole limit, twice), and only a run
+  with that limit reads it back from `cache/`.
+* **The prompt changed** (`plan_prompt/1`: the list type, its calls, a
+  list's range, the tree, the names a function may not take), so every
+  reply of 2.6.0's run is stale.
+
 ## The answer loop (the owner, 2026-12-07)
 
 **A question answered as a model would, from mining, expanding and

@@ -44,6 +44,14 @@
 %%     parse__/2), which raise index_error, invalid_code and not_a_number
 %%     where the IR does and Cocolog's own predicates would fail or take
 %%     another text.
+%%   - A LIST IS A Cocolog list (since 2.7.0), which no goal changes, as
+%%     the IR's is never changed. length/2 and append/3 are the IR's len
+%%     and concat; get, set, insert, remove and sublist are helpers the
+%%     writer adds at the end of such a file (get__/3, set__/4, insert__/4,
+%%     remove__/3, sublist__/4), which raise index_error where the IR does
+%%     and nth0/3 would fail. Two lists are compared by ==, or by
+%%     leq__/2 where a float is in them (== tells 0.0 from -0.0, which the
+%%     IR's eq does not).
 %%
 %% program_cocolog_driver/4 writes a file that loads the program file and
 %% runs Calls, each Id-call(Function, Args), printing one line a call,
@@ -151,7 +159,80 @@ pgk_file(Program, Name, Defs, Names) :-
     ->  pgk_string_helpers(Hs),
         forall(member(H, Hs), format("~w~n", [H]))
     ;   true
+    ),
+    (   program_has_lists(Program)
+    ->  pgk_list_helpers(Ls),
+        forall(member(L, Ls), format("~w~n", [L]))
+    ;   true
     ).
+
+%% The list helpers, for a program with a list in it.
+pgk_list_helpers(
+    ['',
+     '%% The list helpers of coding/compiler/cocolog.pl: each raises',
+     '%% index_error where the IR raises it, and makes a new list.',
+     '',
+     'get__(L, I, X) :-',
+     '    length(L, N),',
+     '    (   I>=0,',
+     '        I<N',
+     '    ->  nth0(I, L, X)',
+     '    ;   throw(program_error(index_error))',
+     '    ).',
+     '',
+     'set__(L, I, X, L1) :-',
+     '    length(L, N),',
+     '    (   I>=0,',
+     '        I<N',
+     '    ->  length(B, I),',
+     '        append(B, [_|A], L),',
+     '        append(B, [X|A], L1)',
+     '    ;   throw(program_error(index_error))',
+     '    ).',
+     '',
+     'insert__(L, I, X, L1) :-',
+     '    length(L, N),',
+     '    (   I>=0,',
+     '        I=<N',
+     '    ->  length(B, I),',
+     '        append(B, A, L),',
+     '        append(B, [X|A], L1)',
+     '    ;   throw(program_error(index_error))',
+     '    ).',
+     '',
+     'remove__(L, I, L1) :-',
+     '    length(L, N),',
+     '    (   I>=0,',
+     '        I<N',
+     '    ->  length(B, I),',
+     '        append(B, [_|A], L),',
+     '        append(B, A, L1)',
+     '    ;   throw(program_error(index_error))',
+     '    ).',
+     '',
+     'sublist__(L, I, J, S) :-',
+     '    length(L, N),',
+     '    (   I>=0,',
+     '        I=<J,',
+     '        J=<N',
+     '    ->  K is J-I,',
+     '        length(B, I),',
+     '        append(B, R, L),',
+     '        length(S, K),',
+     '        append(S, _, R)',
+     '    ;   throw(program_error(index_error))',
+     '    ).',
+     '',
+     '%% Two lists equal as the IR says: each two numbers by value.',
+     'leq__([], []).',
+     'leq__([A|As], [B|Bs]) :-',
+     '    (   is_list(A)',
+     '    ->  leq__(A, B)',
+     '    ;   number(A)',
+     '    ->  A=:=B',
+     '    ;   A==B',
+     '    ),',
+     '    leq__(As, Bs).']).
 
 %% The string helpers, for a program with a string in it.
 pgk_string_helpers(
@@ -239,7 +320,7 @@ pgk_params([param(P, PT)|Ps], Sc0, Sc, Env0, Env, [X|Xs]) :-
 
 pgk_comment(Target, Ps, T) :-
     findall(A, ( member(param(P, _), Ps), pgk_capital(P, C), atom_concat('+', C, A) ), As),
-    findall(PT, member(param(_, PT), Ps), PTs),
+    findall(PT, ( member(param(_, PT0), Ps), format(atom(PT), '~w', [PT0]) ), PTs),
     append(As, ['-Return'], All),
     atomic_list_concat(All, ', ', ArgText),
     atomic_list_concat(PTs, ', ', TypeText),
@@ -423,6 +504,31 @@ pgk_expr(slice(S, I, J), Ctx, Env, val(X), string, Pre, Sc0, Sc) :- !,
     pgk_args([S, I, J], [string, int, int], Ctx, Env, [XS, XI, XJ], PreA, Sc0, Sc1),
     pgk_temp('Text', X, Sc1, Sc),
     pgk_and(PreA, slice__(XS, XI, XJ, X), Pre).
+pgk_expr(list(ET, Items), Ctx, Env, val(Xs), list(ET), Pre, Sc0, Sc) :- !,
+    length(Items, N),
+    length(Ts, N),
+    maplist(=(ET), Ts),
+    pgk_args(Items, Ts, Ctx, Env, Xs, Pre, Sc0, Sc).
+pgk_expr(get(L, I), Ctx, Env, val(X), ET, Pre, Sc0, Sc) :- !,
+    pgk_args([L, I], [list(ET), int], Ctx, Env, [XL, XI], PreA, Sc0, Sc1),
+    pgk_temp('Elem', X, Sc1, Sc),
+    pgk_and(PreA, get__(XL, XI, X), Pre).
+pgk_expr(set(L, I, V), Ctx, Env, val(X), list(ET), Pre, Sc0, Sc) :- !,
+    pgk_args([L, I, V], [list(ET), int, ET], Ctx, Env, [XL, XI, XV], PreA, Sc0, Sc1),
+    pgk_temp('List', X, Sc1, Sc),
+    pgk_and(PreA, set__(XL, XI, XV, X), Pre).
+pgk_expr(insert(L, I, V), Ctx, Env, val(X), list(ET), Pre, Sc0, Sc) :- !,
+    pgk_args([L, I, V], [list(ET), int, ET], Ctx, Env, [XL, XI, XV], PreA, Sc0, Sc1),
+    pgk_temp('List', X, Sc1, Sc),
+    pgk_and(PreA, insert__(XL, XI, XV, X), Pre).
+pgk_expr(remove(L, I), Ctx, Env, val(X), list(ET), Pre, Sc0, Sc) :- !,
+    pgk_args([L, I], [list(ET), int], Ctx, Env, [XL, XI], PreA, Sc0, Sc1),
+    pgk_temp('List', X, Sc1, Sc),
+    pgk_and(PreA, remove__(XL, XI, X), Pre).
+pgk_expr(sublist(L, I, J), Ctx, Env, val(X), list(ET), Pre, Sc0, Sc) :- !,
+    pgk_args([L, I, J], [list(ET), int, int], Ctx, Env, [XL, XI, XJ], PreA, Sc0, Sc1),
+    pgk_temp('List', X, Sc1, Sc),
+    pgk_and(PreA, sublist__(XL, XI, XJ, X), Pre).
 pgk_expr(var(V), _, Env, val(X), T, true, Sc, Sc) :-
     memberchk(e(V, X, T), Env).
 pgk_expr(call(G, As), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
@@ -434,10 +540,14 @@ pgk_expr(call(G, As), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
     append(Vals, [X], Args),
     Call =.. [Target|Args],
     pgk_and(PreA, Call, Pre).
-pgk_expr(binary(concat, A, B), Ctx, Env, val(X), string, Pre, Sc0, Sc) :- !,
-    pgk_args([A, B], [string, string], Ctx, Env, [XA, XB], PreA, Sc0, Sc1),
-    pgk_temp('Text', X, Sc1, Sc),
-    pgk_and(PreA, string_concat(XA, XB, X), Pre).
+pgk_expr(binary(concat, A, B), Ctx, Env, val(X), T, Pre, Sc0, Sc) :- !,
+    pgk_args([A, B], [T, T], Ctx, Env, [XA, XB], PreA, Sc0, Sc1),
+    (   T == string
+    ->  pgk_temp('Text', X, Sc1, Sc),
+        pgk_and(PreA, string_concat(XA, XB, X), Pre)
+    ;   pgk_temp('List', X, Sc1, Sc),
+        pgk_and(PreA, append(XA, XB, X), Pre)
+    ).
 pgk_expr(binary(code_at, A, B), Ctx, Env, val(X), int, Pre, Sc0, Sc) :- !,
     pgk_args([A, B], [string, int], Ctx, Env, [XA, XB], PreA, Sc0, Sc1),
     pgk_temp('Code', X, Sc1, Sc),
@@ -455,6 +565,11 @@ pgk_expr(unary(not, A), Ctx, Env, val(X), bool, Pre, Sc0, Sc) :- !,
     pgk_test(unary(not, A), Ctx, Env, G, Sc0, Sc1),
     pgk_temp('Bool', X, Sc1, Sc),
     Pre = ( G -> X = true ; X = false ).
+pgk_expr(unary(len, A), Ctx, Env, val(X), int, Pre, Sc0, Sc) :- !,
+    pgk_args([A], [AT], Ctx, Env, [XA], PreA, Sc0, Sc1),
+    pgk_temp('Length', X, Sc1, Sc),
+    (   AT == string -> G = string_length(XA, X) ; G = length(XA, X) ),
+    pgk_and(PreA, G, Pre).
 pgk_expr(unary(Op, A), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
     pgk_string_op(Op, AT, T, Temp, Name), !,
     pgk_args([A], [AT], Ctx, Env, [XA], PreA, Sc0, Sc1),
@@ -477,7 +592,6 @@ pgk_bool_op(Op) :- memberchk(Op, [eq, ne, lt, le, gt, ge, and, or]).
 
 %% A unary string operation: its argument's type, its type, the base of
 %% its value's name and the predicate that makes the value.
-pgk_string_op(len, string, int, 'Length', string_length).
 pgk_string_op(char, int, string, 'Text', char__).
 pgk_string_op(str, int, string, 'Text', str__).
 pgk_string_op(parse, string, int, 'Number', parse__).
@@ -585,6 +699,12 @@ pgk_test(binary(Op, A, B), Ctx, Env, Goal, Sc0, Sc) :-
     ->  pgk_term(RA, XA), pgk_term(RB, XB), Sc2 = Sc, PA1 = PA,
         pgk_order(Op, F2),
         Test =.. [F2, XA, XB]
+    ;   TA = list(_)
+    ->  pgk_term(RA, XA), pgk_term(RB, XB), Sc2 = Sc, PA1 = PA,
+        (   pgk_has_float(TA)
+        ->  ( Op == eq -> Test = leq__(XA, XB) ; Test = (\+ leq__(XA, XB)) )
+        ;   ( Op == eq -> Test = (XA == XB) ; Test = (XA \== XB) )
+        )
     ;   ( TA == int, TB == int -> T = int ; T = float ),
         pgk_ordered(RA, PA, RB, PB, RA1, PA1, Sc2, Sc),
         pgk_convert(RA1, TA, T, CA), pgk_convert(RB, TB, T, CB),
@@ -597,6 +717,9 @@ pgk_test(E, Ctx, Env, Goal, Sc0, Sc) :-
     pgk_expr(E, Ctx, Env, R, _, Pre, Sc0, Sc),
     pgk_term(R, X),
     pgk_and(Pre, X == true, Goal).
+
+pgk_has_float(float).
+pgk_has_float(list(T)) :- pgk_has_float(T).
 
 pgk_compare(eq, =:=).
 pgk_compare(ne, =\=).
@@ -747,4 +870,5 @@ pgk_driver(Program, Names, File, Calls) :-
            )).
 
 pgk_arg_as(float, A, F) :- integer(A), !, F is float(A).
+pgk_arg_as(list(T), A, L) :- is_list(A), !, maplist(pgk_arg_as(T), A, L).
 pgk_arg_as(_, A, A).

@@ -25,9 +25,15 @@
 %% operator was a number code). caesar's k may be 2^63 - 1, which wraps
 %% to 7 and overflows where k is added before it is reduced; to_binary
 %% of 2^63 - 1 is 63 ones. A "..." in this file is a string.
+%% THE LIST TASKS (since 2.7.0) come after them: running_max to
+%% join_words, then btree_levels, a B-Tree of CLRS's insertion given level
+%% by level (a form that names no node index, so that any layout of the
+%% nodes gives it). Their outcomes were worked out by a plain Python
+%% program apart from the IR (its B-Tree the textbook's, with nodes as
+%% objects).
 %% plan_task_check/3 runs a planned program on a task's cases by the IR's
 %% reference: Wrong is each Args-Said-Got where they differ, a float the
-%% same within a billionth of its size, or no_function(F) where the
+%% same within a billionth of its size (in a list too), or no_function(F) where the
 %% program has no function of the task's name.
 
 :- use_module('coding/ir/program.pl').
@@ -143,6 +149,46 @@ plan_task(calculate, calculate,
      ["-7/2"]-value(-3), ["7/0"]-raised(zero_division), ["42"]-raised(no_operator),
      ["4*x"]-raised(not_a_number), ["9223372036854775807+1"]-raised(int_overflow)]).
 
+plan_task(running_max, running_max,
+    'running_max(xs: list(int)) -> list(int): the list whose element at index i is the greatest of the elements of xs from index 0 to index i.',
+    [[[]]-value([]), [[3, 1, 4, 1, 5]]-value([3, 3, 4, 4, 5]), [[-2, -5]]-value([-2, -2]), [[7]]-value([7])]).
+plan_task(second_largest, second_largest,
+    'second_largest(xs: list(int)) -> int: the greatest element of xs that is less than the greatest element of xs. Raise too_few when xs has fewer than two different values.',
+    [[[3, 1, 4, 1, 5]]-value(4), [[5, 5, 4]]-value(4), [[2, 2]]-raised(too_few), [[]]-raised(too_few),
+     [[-1, -9223372036854775808]]-value(-9223372036854775808)]).
+plan_task(merge_sorted, merge_sorted,
+    'merge_sorted(a: list(int), b: list(int)) -> list(int): the elements of a and of b together, in ascending order, where a and b are each in ascending order; a value in both stays twice.',
+    [[[1, 4, 9], [2, 3, 10]]-value([1, 2, 3, 4, 9, 10]), [[], [1]]-value([1]), [[], []]-value([]),
+     [[1, 1], [1]]-value([1, 1, 1]), [[-5, 0], []]-value([-5, 0])]).
+plan_task(transpose, transpose,
+    'transpose(m: list(list(int))) -> list(list(int)): the rows of m made its columns, so that the element at [j][i] of the result is the element at [i][j] of m; m with no rows, or with rows of no elements, gives []. Raise ragged when the rows of m do not all have one length.',
+    [[[[1, 2, 3], [4, 5, 6]]]-value([[1, 4], [2, 5], [3, 6]]), [[]]-value([]), [[[1], [2]]]-value([[1, 2]]),
+     [[[1, 2], [3]]]-raised(ragged), [[[]]]-value([])]).
+plan_task(word_lengths, word_lengths,
+    'word_lengths(words: list(string)) -> list(int): the number of characters of each string of words, in order.',
+    [[["tree", "a", ""]]-value([4, 1, 0]), [[]]-value([]), [["héllo", "😀"]]-value([5, 1]),
+     [["a b", " "]]-value([3, 1])]).
+plan_task(binary_search, binary_search,
+    'binary_search(xs: list(int), x: int) -> int: the index of x in xs, where xs is in ascending order, has no value twice and has at most 100000 elements; -1 when x is not in xs.',
+    [[[1, 3, 5, 7], 5]-value(2), [[1, 3, 5, 7], 4]-value(-1), [[], 1]-value(-1), [[2], 2]-value(0),
+     [[-9223372036854775808, 0, 9223372036854775807], 9223372036854775807]-value(2),
+     [[1, 3, 5, 7], 1]-value(0), [[1, 3, 5, 7], 8]-value(-1)]).
+plan_task(join_words, join_words,
+    'join_words(words: list(string), sep: string) -> string: the strings of words in order, with sep between each two of them.',
+    [[["a", "b", "c"], ", "]-value("a, b, c"), [[], "-"]-value(""), [["x"], "-"]-value("x"),
+     [["", ""], "+"]-value("+")]).
+plan_task(btree_levels, btree_levels,
+    'btree_levels(keys: list(int), t: int) -> list(list(list(int))): insert the keys, in their order, into a B-Tree of minimum degree t that is empty at the start, and give the tree level by level: the first level holds the root, and each level is the list of its nodes from left to right, each node the list of its keys in ascending order. Insert by the algorithm of Cormen et al. (CLRS): a node is full when it has 2t - 1 keys; before the insertion goes down into a full node (the root too), that node is split: its median key goes up into its parent (a full root gets a new root above it), the keys less than the median stay in the node, and the keys greater than the median go into a new node at its right. A key that is already in the tree leaves the tree as it is. The empty tree has no levels ([]). keys has at most 100 keys. Raise invalid_degree when t is less than 2.',
+    [[[], 2]-value([]),
+     [[1, 2, 3, 4, 5], 2]-value([[[2]], [[1], [3, 4, 5]]]),
+     [[10, 20, 30, 40, 50, 60, 70, 80, 90], 2]-value([[[40]], [[20], [60]], [[10], [30], [50], [70, 80, 90]]]),
+     [[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], 3]-value([[[9]], [[3, 6], [12, 15]], [[1, 2], [4, 5], [7, 8], [10, 11], [13, 14], [16, 17, 18, 19, 20]]]),
+     [[5, 3, 5, 1], 2]-value([[[1, 3, 5]]]),
+     [[10, 9, 8, 7, 6, 5, 4, 3, 2, 1], 2]-value([[[7]], [[3, 5], [9]], [[1, 2], [4], [6], [8], [10]]]),
+     [[31, 93, 58, 23, 85, 50, 15, 77, 42, 7, 69, 34, 96, 61, 26, 88, 53, 18, 80, 45, 10, 72, 37, 2, 64, 29, 91, 56, 21, 83, 48, 13, 75, 40, 5, 67, 32, 94, 59, 24], 2]-value([[[58]], [[15, 31], [85]], [[7], [23], [37, 42, 50], [64, 69, 77], [93]], [[2, 5], [10, 13], [18, 21], [24, 26, 29], [32, 34], [40], [45, 48], [53, 56], [59, 61], [67], [72, 75], [80, 83], [88, 91], [94, 96]]]),
+     [[31, 93, 58, 23, 85, 50, 15, 77, 42, 7, 69, 34, 96, 61, 26, 88, 53, 18, 80, 45, 10, 72, 37, 2, 64, 29, 91, 56, 21, 83, 48, 13, 75, 40, 5, 67, 32, 94, 59, 24], 3]-value([[[45]], [[10, 18, 31], [58, 72, 85]], [[2, 5, 7], [13, 15], [21, 23, 24, 26, 29], [32, 34, 37, 40, 42], [48, 50, 53, 56], [59, 61, 64, 67, 69], [75, 77, 80, 83], [88, 91, 93, 94, 96]]]),
+     [[1], 1]-raised(invalid_degree)]).
+
 plan_task_check(Program, Id, Wrong) :-
     plan_task(Id, F, _, Cases),
     (   program_signature(Program, F, _, _)
@@ -156,7 +202,13 @@ plan_task_check(Program, Id, Wrong) :-
 
 plt_same(raised(K), raised(K)).
 plt_same(value(A), value(B)) :-
-    (   A == B -> true
-    ;   number(A), number(B),
-        abs(A - B) =< 1.0e-9 * max(1.0, max(abs(A), abs(B)))
-    ).
+    plt_same_value(A, B).
+
+%% A float the same within a billionth of its size, in a list too.
+plt_same_value(A, B) :- A == B, !.
+plt_same_value(A, B) :-
+    number(A), number(B), !,
+    abs(A - B) =< 1.0e-9 * max(1.0, max(abs(A), abs(B))).
+plt_same_value(A, B) :-
+    is_list(A), is_list(B),
+    maplist(plt_same_value, A, B).
