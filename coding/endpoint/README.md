@@ -6,23 +6,39 @@ conversation, tools and stream; the endpoint appends the language guide to
 the system prompt, puts after the task the programs this repository's
 reasoning derived for the functions the task names (method B, since
 reasoning 2.18.0), or, where it names none, the task said again in
-controlled English (C and Python), and forwards the request to an
-OpenAI-compatible model.
+controlled English, and forwards the request to an OpenAI-compatible
+model.
 
-Twelve model names are exposed:
+Four models are listed, one a language and `auto` (since reasoning
+2.19.0):
 
-| model | guide and note |
-|---|---|
-| `c` | `prompts/c.md`, C with clang and the sanitizers, C99 through C23; the derived functions, else the controlled English note |
-| `cocolog` | this repository's `coding/cocolog/SKILL.md`, `prompts/cocolog.md`; the derived functions, and no controlled note unless `CODING_ENDPOINT_CONTROLLED_LANGS` names cocolog |
-| `python` | `prompts/python.md`, Python 3 with `py_compile`, pytest or unittest; the derived functions, else the controlled English note |
-| `c-r0`, `c-r2`, `c-r8` | the same C guide; `-r0` with no note, `-r2` and `-r8` as `c` |
-| `cocolog-r0`, `cocolog-r2`, `cocolog-r8` | the same cocolog guide; `-r0` with no note, `-r2` and `-r8` as `cocolog` |
-| `python-r0`, `python-r2`, `python-r8` | the same Python guide; `-r0` with no note, `-r2` and `-r8` as `python` |
+| model | guide | note |
+|---|---|---|
+| `c` | `prompts/c.md`, C with clang and the sanitizers, C99 through C23 | method B's programs in C, else the controlled English note |
+| `cocolog` | none (`CODING_ENDPOINT_COCOLOG_GUIDE=on` sends `coding/cocolog/SKILL.md` and `prompts/cocolog.md`, as through 2.18) | method B's programs in Cocolog, else the controlled English note |
+| `python` | `prompts/python.md`, Python 3 with `py_compile`, pytest or unittest | method B's programs in Python, else the controlled English note |
+| `auto` | the guides of the languages the task names | method B's programs in each language the task names, else the controlled English note |
+
+**auto** reads the languages from the task, the session's first user
+turn (`ep_auto_languages/2`), in the order it first names them: a file
+name of the language (`primes.py`, `lib.c`, `lib.h`, `main.pl`), its name
+(`Python`, `C`, `Cocolog`, `Prolog`), a C standard (`C99` to `C23`) or a
+tool (`pytest`, `unittest`, `pip`, `clang`, `gcc`, `Makefile`). A task
+that names none is `CODING_ENDPOINT_AUTO_DEFAULT`'s (`python`). Its
+backend model is `CODING_ENDPOINT_AUTO_MODEL`, else
+`CODING_ENDPOINT_MODEL`. A task for C and Python gets the C and Python
+guides and both programs; `C++` is no C.
+
+**Method B derives a task once, whatever the model**: the programs are
+kept in the IR, a task's (the next section), and each request's note is
+written from them in its languages. The same task under `c`, then
+`python`, then `auto` asks the model once.
 
 Through reasoning 1.17 the number after `-r` was the number of reasoning
-checks sent. Since 1.18.0 the endpoint sends no checks (the next section),
-and the names stay because clients name them: `-r0` turns the note off.
+checks sent, and through 2.18 the endpoint listed `c-r0`, `c-r2`, `c-r8`
+and the same for `cocolog` and `python`. Since 2.19.0 they are not
+listed, and are still served for the clients that name them: `-r0` with
+no note, `-r2` and `-r8` as the base model.
 
 The endpoint is not a second agent loop. OpenCode still owns the read, edit
 and shell tools, the session and the permissions. Every model declares a
@@ -34,7 +50,7 @@ are chosen independently:
 
 ```sh
 reasoning/python#max          # the note and max model effort
-reasoning/c-r0#none           # plain mode, no note, no model effort
+reasoning/auto#none           # the task's languages, no model effort
 ```
 
 `settings.reasoningEffort` defaults to `none`, and OpenCode sends the chosen
@@ -78,12 +94,12 @@ unchanged. The extra calls are capped by
 to OpenCode's chat route.
 
 Copy `config/codex-model-catalog.json` to `~/.codex/model-catalog.json`.
-The catalog is what puts the twelve names in Codex's `/model` picker;
+The catalog is what puts the four names in Codex's `/model` picker;
 without it Codex lists only the models it ships. Then add to the top of
 `~/.codex/config.toml`, before any table:
 
 ```toml
-model = "cocolog"
+model = "auto"
 model_provider = "reasoning"
 model_context_window = 1000000
 model_auto_compact_token_limit = 900000
@@ -98,15 +114,15 @@ experimental_bearer_token = "TOKEN"
 `~/.codex/reasoning.config.toml`, selected with `codex -p reasoning`:
 
 ```toml
-model = "cocolog"
+model = "auto"
 model_provider = "reasoning"
 model_reasoning_effort = "none"
 model_context_window = 1000000
 model_auto_compact_token_limit = 900000
 ```
 
-`-m python-r8` picks another model, and `-c model_reasoning_effort=high`
-picks the backend's effort. The base config names `cocolog` and
+`-m python` picks another model, and `-c model_reasoning_effort=high`
+picks the backend's effort. The base config names `auto` and
 `reasoning` at the top level, so plain `codex` uses the same default
 without `-p`; the catalog supplies the model metadata (1M context, 900k
 auto-compaction) and the picker entries.
@@ -172,7 +188,8 @@ OpenCode 2 is the npm package `@opencode/cli`, whose binary is `opencode`
 and also `opencode2` (`npm install -g @opencode/cli`; the package named
 `opencode2` is a placeholder, not OpenCode). `coding/install/opencode-ubuntu.sh`
 merges the provider into `~/.config/opencode/opencode.json`, and
-`opencode2 models` then lists the twelve `reasoning/...` models.
+`opencode2 models` then lists the `reasoning/...` models (twelve
+through 2.18, four since 2.19.0).
 
 ### A multi-file project through the endpoint (2.18.1)
 
@@ -236,9 +253,10 @@ heading: the
 model gives definitions and facts, the reasoning finds definitions from
 the facts itself, and the program is built, checked on the facts and on
 the edges of its inputs, and probed on bigger inputs. Each program made
-is written in the request's language (`program_source/3`,
-`coding/compiler/run.pl`: Python, C, or Cocolog in a `prolog` fence) and
-goes after the task in that turn:
+is written in the request's languages (`program_source/3`,
+`coding/compiler/run.pl`: Python, C, or Cocolog in a `prolog` fence; the
+model's own language, or for `auto` each one the task names) and goes
+after the task in that turn:
 
 ~~~text
 <the task, as the client sent it>
@@ -270,17 +288,23 @@ list of parts (OpenCode 2's) gets the note as one more text part.
   `CODING_ENDPOINT_DERIVE_SECONDS` of cputime a search (`5`). With
   `CODING_ENDPOINT_DERIVE_LIBRARY=FILE` the concepts of a concept library
   are known from the start, and the new ones are written there.
-- What a task gave is KEPT (`ep_derive_kept/5`, in the embedded store),
-  keyed by the task's text, the language and the reasoning's version, a
-  task that gave nothing too: the session's later turns send the same
-  first turn, and the next process reads the note from the store.
+- What a task gave is KEPT AS ITS PROGRAMS IN THE IR (since 2.19.0):
+  `ep_derive_fn/6`, a row a function (its task line, its definitions,
+  its program, the IR's strings as `'$ir_str'(Atom)`: a string does not
+  survive the store), and `ep_derive_done/3` for the task, in the
+  embedded store, keyed by the task's text and the reasoning's version,
+  a task that gave nothing too. The note is written from them at each
+  request, in its languages: the session's later turns, the same task
+  under another model and the next process ask no model. Through 2.18
+  the note was kept, per language (`ep_derive_kept/5`), and another
+  language derived the task again.
 - The model is `REASON_LIVE_*`'s, as the restatement's below (the IR
   repair's settings where `REASON_LIVE_KEY` is unset, and since 2.18.1
   `CODING_ENDPOINT_IR_EFFORT` as `REASON_LIVE_EFFORT`: a thinking model
   given no effort spent a whole reply thinking). With no model, nothing
   is derived and nothing is kept.
 - `CODING_ENDPOINT_DERIVE=off` derives nothing;
-  `CODING_ENDPOINT_DERIVE_LANGS` (`c,cocolog,python`) chooses the
+  `CODING_ENDPOINT_DERIVE_LANGS` (`auto,c,cocolog,python`) chooses the
   languages.
 - A page may now take many inferences: `CODING_ENDPOINT_PAGE_LIMIT`
   (`10000000000`; `100000000` through 2.17.0) is the page's limit, and
@@ -291,8 +315,8 @@ method B makes none of, gets the controlled English note, below.
 
 ## The controlled English note
 
-Where method B makes no function, the endpoint adds this note, and only
-to C and Python: the
+Where method B makes no function, the endpoint adds this note, to every
+model since 2.19.0 (C and Python through 2.18): the
 task -- the session's first user turn -- said again in the controlled
 English this repository's reasoner reads, one sentence a line, after the
 task in that same turn:
@@ -326,9 +350,12 @@ programs right against 18/60 without it, and 48 % more tokens. With it,
 expects, against 27 of 60 without; the hand-written note has the
 sentence `Every command prints an answer.` and the model's has not.
 
-So it is on for C and Python and off for cocolog:
-`CODING_ENDPOINT_CONTROLLED_LANGS` (comma-separated, `c,python` unless set,
-`none` for no language) chooses. In Python it cost 5 % more tokens over
+So it was on for C and Python and off for cocolog through 2.18. Since
+2.19.0 it is on for every model (the owner: "return fallback like
+others"), and Cocolog's guide is not sent, so the measurement above, of
+cocolog WITH its guide, does not hold for it any more:
+`CODING_ENDPOINT_CONTROLLED_LANGS` (comma-separated, `auto,c,cocolog,python`
+unless set, `none` for no language) chooses. In Python it cost 5 % more tokens over
 the three runs and 8 % fewer calls. A task longer than
 `CODING_ENDPOINT_CONTROLLED_MAX` characters (`12000`) gets no note.
 
@@ -479,7 +506,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_ALLOW_ORIGIN` | the local OpenCode web origins |
 | `CODING_ENDPOINT_REASONING` | `on` for every model; `off` sends no note |
 | `CODING_ENDPOINT_DERIVE` | `on`; `off` derives no function (method B) |
-| `CODING_ENDPOINT_DERIVE_LANGS` | `c,cocolog,python`; the languages method B's note is sent for |
+| `CODING_ENDPOINT_DERIVE_LANGS` | `auto,c,cocolog,python`; the models method B's note is sent for |
 | `CODING_ENDPOINT_DERIVE_FUNCTIONS` | `4`; the task's functions derived at most |
 | `CODING_ENDPOINT_DERIVE_REPAIRS` | `2`; repairs for one concept (`1` through 2.18.0) |
 | `CODING_ENDPOINT_DERIVE_QUESTIONS` | `8`; method B's questions for one function |
@@ -488,7 +515,10 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_DERIVE_LIBRARY` | unset; a concept library file |
 | `CODING_ENDPOINT_DERIVE_MAX` | `12000`; a longer task gets no derived functions |
 | `CODING_ENDPOINT_PAGE_LIMIT` | `10000000000`; a page's inferences |
-| `CODING_ENDPOINT_CONTROLLED_LANGS` | `c,python`; the languages the note is sent for, `none` for none |
+| `CODING_ENDPOINT_CONTROLLED_LANGS` | `auto,c,cocolog,python`; the models the controlled note is sent for, `none` for none |
+| `CODING_ENDPOINT_COCOLOG_GUIDE` | `off`; `on` sends Cocolog's guide (`SKILL.md` and `prompts/cocolog.md`) |
+| `CODING_ENDPOINT_AUTO_MODEL` | the backend model of `auto` |
+| `CODING_ENDPOINT_AUTO_DEFAULT` | `python`; auto's language where the task names none |
 | `CODING_ENDPOINT_CONTROLLED_MAX` | `12000`; a longer task gets no note |
 | `CODING_ENDPOINT_RESTATE` | `on`; `off` asks no model to restate a task |
 | `REASON_LIVE_API`, `_URL`, `_KEY`, `_MODEL` | the restatement's model; the IR repair's settings where `REASON_LIVE_KEY` is unset |
@@ -521,7 +551,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `REASON_API_CACHE` | `cache/` in the repository's tree; where the IR check's and the restatement's replies are kept, keyed by the request (since 1.182.0), `off` for none |
 | `CODING_ENDPOINT_CACHE` | `off`; `on` keeps the chat route's replies in `REASON_API_CACHE` too, so the same request is answered from its file (since 1.183.0). Off by default: an agent's turn and a benchmark's trial are each a new sample, and with it on a trial run again is the first one's replay |
 | `COCOLOG_LIBRARY` | set by `run-httpd.sh` |
-| `COCOLOG_SKILL` | `coding/cocolog/SKILL.md`, this repository's copy of the guide |
+| `COCOLOG_SKILL` | `coding/cocolog/SKILL.md`, this repository's copy of the guide (sent with `CODING_ENDPOINT_COCOLOG_GUIDE=on`) |
 
 Despite its name, `CODING_ENDPOINT_KEY_ENV` holds the key itself; it is
 not the name of another variable. The generators, the benchmarks and the
@@ -565,8 +595,7 @@ become the top-level `system` string, assistant tool calls become
 `tool_use` blocks, tool results become `tool_result` blocks, and the reply's
 text, tool calls, stop reason and usage (including cached input) become the
 chat reply OpenCode and Codex read. `reasoning_effort` is not sent, because
-the Messages API has no such field; the deterministic checks still follow
-the model suffix (`-r0`, `-r2`, `-r8`).
+the Messages API has no such field.
 
 The request's `max_completion_tokens` is sent to the backend as
 `max_tokens` and capped by `CODING_ENDPOINT_MAX_TOKENS`. `stream_options` is
@@ -619,10 +648,10 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `live_ir.pl` | the check and the repair against a real model, on three benchmark requirements |
 | `store/` | the embedded store the endpoint runs on: the restatements, and the rows, rewrites and verdicts, committed |
 | `reasoning.pl` | the command-line form of the pre-pass |
-| `config/opencode.json` | the provider, the two models and their variants |
+| `config/opencode.json` | the provider, the four models and their variants; `reasoning/auto` the default |
 | `config/codex.toml` | Codex's top-level defaults and provider block, with a placeholder token |
 | `config/codex-reasoning.config.toml` | Codex's `-p reasoning` profile |
-| `config/codex-model-catalog.json` | the twelve models for Codex's `/model` picker |
+| `config/codex-model-catalog.json` | the four models for Codex's `/model` picker |
 | `prompts/c.md` | the C guide, every edition from C99 to C23 |
 | `prompts/cocolog.md` | the cocolog addendum to `SKILL.md` |
 | `test.pl` | the local checks, no model and no socket |

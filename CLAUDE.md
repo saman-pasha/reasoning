@@ -4456,7 +4456,23 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   `CODING_ENDPOINT_DERIVE_REPAIRS` is 2. OpenCode 2 is npm's
   `@opencode/cli` (binary `opencode2`; npm's `opencode2` is a placeholder);
   its live run on a five-file project is in coding/endpoint/README.md.
-  The trace's `derived` field counts the functions. A page's inference
+  The trace's `derived` field counts the functions.
+* **Four models since 2.19.0: `c`, `cocolog`, `python` and `auto`**
+  (coding/languages.pl's `codegen_language_models/1` and labels, which
+  `ep_models/1` and `ep_model_name/2` read; the `-rN` names are served
+  and not listed). `auto` takes the languages the first user turn names
+  (`ep_auto_languages/2`: file names, language names, C standards,
+  tools; `CODING_ENDPOINT_AUTO_DEFAULT`, python, where none), their
+  guides (`ep_request_guide/3`) and its own backend model
+  (`CODING_ENDPOINT_AUTO_MODEL`). **Cocolog's guide is not sent**
+  (`CODING_ENDPOINT_COCOLOG_GUIDE=on` sends it) and **the controlled note
+  is every model's fallback**, by the owner's word: the measurement that
+  turned it off for cocolog was of cocolog WITH its guide. **Method B
+  keeps the IR, a task's, not a language's note**: `ep_derive_fn/6` a
+  row a function, `ep_derive_done/3` the task, the IR's strings as
+  `'$ir_str'(Atom)` (`ep_ir_kept/2`; a string comes back from the store
+  as codes), and each request writes the note in its languages. In this
+  module `"..."` is codes: compare words as atoms. A page's inference
   limit is `CODING_ENDPOINT_PAGE_LIMIT` (10^10; 10^8 through 2.17.0 was
   less than one search's work). test.pl's `test_derive` answers the
   derive with stubs and the dummy key.

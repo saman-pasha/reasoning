@@ -12,6 +12,36 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.19.0: four models, auto, and the IR kept per task
+
+The owner: "add the auto model and keep the IR per task, and correct the
+model labels, so at end we have 1 model per language, 4 at total. Don't
+send guide for cocolog too and return fallback like others". A MINOR: a
+new model, a shorter model list, a changed guide and note for cocolog.
+
+- **Four models** listed: `c`, `cocolog`, `python`, `auto`, with labels
+  that say what each does (`Python 3, method B`). The `-r0`, `-r2` and
+  `-r8` names of before are served, not listed. The OpenCode and Codex
+  configurations name the four, `auto` their default; the install
+  scripts say `reasoning/auto`.
+- **auto**: the languages the task names, in its order
+  (`ep_auto_languages/2`), their guides, and method B's programs in each.
+  A task that names none is Python's.
+- **Cocolog**: no guide (75 KB a request), unless
+  `CODING_ENDPOINT_COCOLOG_GUIDE=on`; the controlled note is its fallback,
+  as every model's (`CODING_ENDPOINT_CONTROLLED_LANGS`
+  `auto,c,cocolog,python`). The 2/20 against 15/20 of 2026-11-21 was
+  cocolog with its guide; without it nothing is measured yet.
+- **The IR kept per task**: method B's programs in the IR
+  (`ep_derive_fn/6`, `ep_derive_done/3`), written in each request's
+  languages. Three processes over one store, after a fourth that derived
+  with stubs, wrote C, Cocolog and auto's Python with no model and no
+  stub.
+
+**Tests**: coding/endpoint/test.pl green, `test_auto` (8 checks) new,
+`test_derive`'s C note from the kept IR with no call and auto's two
+programs, C first.
+
 ## 2.18.1: OpenCode 2 on a multi-file project through the endpoint
 
 The owner's second half of the request: "install opencode2 then use

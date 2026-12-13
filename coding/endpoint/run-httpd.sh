@@ -11,9 +11,10 @@
 #
 # The endpoint adds one note after the task: the programs method B
 # derived for the functions the task names by a signature line (README,
-# "The derived functions (method B)"), or, where it derives none, in C
-# and Python the task said again in controlled English (README, "The
-# controlled English note"). A model helps once a task (REASON_LIVE_*,
+# "The derived functions (method B)"), or, where it derives none, the
+# task said again in controlled English (README, "The controlled English
+# note"). Four models: c, cocolog, python and auto, the languages the task
+# names. A model helps once a task (REASON_LIVE_*,
 # or the IR repair's model and key where REASON_LIVE_KEY is unset).
 #
 # The knowledge base is an embedded store, CODING_ENDPOINT_STORE

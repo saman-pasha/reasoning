@@ -158,4 +158,4 @@ if (-not $Token) {
 }
 Write-Host "No default model or provider was changed; select it with: codex -p reasoning"
 Write-Host "Restart Codex: codex app-server daemon restart"
-Write-Host "Try: codex -p reasoning -m c-r0 `"Reply with OK.`""
+Write-Host "Try: codex -p reasoning -m auto `"Reply with OK.`""

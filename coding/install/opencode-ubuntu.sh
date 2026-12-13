@@ -107,4 +107,4 @@ echo "  base URL: $BASE_URL"
 if [ -z "$TOKEN" ]; then
     echo "  apiKey: the existing one, or {env:CODING_ENDPOINT_TOKEN}; export it before running OpenCode"
 fi
-echo "Try: opencode -m reasoning/c-r0"
+echo "Try: opencode -m reasoning/auto"

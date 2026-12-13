@@ -36,12 +36,19 @@
 %%
 %% A task that names no function the signature reader reads, or whose
 %% functions method B makes none of, gets the controlled English note as
-%% before (C and Python; ep_controlled/6), so ep_note/7 is the one call
-%% the chat route makes. What a task gave is KEPT (ep_derive_kept/5, in
-%% the endpoint's embedded store under run-httpd.sh), keyed by the task's
-%% text, the language and the reasoning's version, a task that gave
-%% nothing too: a session's later turns send the same first turn, and
-%% must not derive it again.
+%% before (ep_controlled/6, every model since 2.19.0), so ep_note/7 is the
+%% one call the chat route makes.
+%%
+%% THE IR IS KEPT, ONE TASK ONE DERIVE (since 2.19.0): what method B made
+%% for a task is kept as its programs in the IR (ep_derive_fn/6, a row a
+%% function, and ep_derive_done/3 for the task, in the endpoint's embedded
+%% store under run-httpd.sh), keyed by the task's text and the reasoning's
+%% version, a task that gave nothing too. The note is written from them at
+%% each request in the request's languages: one for c, cocolog and python,
+%% and for auto the languages the task names (ep_auto_languages/2). So a
+%% session's later turns, the same task under another model and the next
+%% process ask no model. Through 2.18 the note was kept per language, and
+%% each language derived the task again.
 %%
 %% The model is REASON_LIVE_*'s, as the restatement's: where
 %% REASON_LIVE_KEY is unset, the IR repair's settings
@@ -50,7 +57,8 @@
 %%
 %% Settings:
 %%   CODING_ENDPOINT_DERIVE            on; off derives nothing
-%%   CODING_ENDPOINT_DERIVE_LANGS      c,cocolog,python; none for none
+%%   CODING_ENDPOINT_DERIVE_LANGS      auto,c,cocolog,python; the models
+%%                                     method B serves, none for none
 %%   CODING_ENDPOINT_DERIVE_FUNCTIONS  4; the task's functions derived
 %%   CODING_ENDPOINT_DERIVE_REPAIRS    2; repairs for one concept (1
 %%                                     through 2.18.0)
@@ -67,7 +75,8 @@
 :- use_module(library(reasoning/live)).
 :- use_module(library(reasoning/reason)).
 
-:- dynamic ep_derive_kept/5.
+:- dynamic ep_derive_fn/6.
+:- dynamic ep_derive_done/3.
 
 %% ep_note(+Language, +Mode, +Title, +Messages0, -Messages, -N, -D): the
 %% chat route's one note. D is the functions method B made (0 for none),
@@ -89,7 +98,8 @@ ep_derive(Language, Mode, Title, Messages0, Messages, D) :-
         ep_int('CODING_ENDPOINT_DERIVE_MAX', 12000, Max),
         atom_length(Text, Length),
         Length =< Max,
-        catch(ep_derived(Text, Language, Note, D0), _, fail),
+        ep_note_languages(Language, Text, Languages),
+        catch(ep_derived(Text, Languages, Note, D0), _, fail),
         D0 > 0
     ->  ep_append_task(Messages0, Text, Note, Messages),
         D = D0
@@ -100,31 +110,74 @@ ep_derive(Language, Mode, Title, Messages0, Messages, D) :-
 ep_derive_on(Language) :-
     ep_env('CODING_ENDPOINT_DERIVE', on, Switch),
     \+ memberchk(Switch, [off, '0', no, false]),
-    ep_env('CODING_ENDPOINT_DERIVE_LANGS', 'c,cocolog,python', V),
+    ep_env('CODING_ENDPOINT_DERIVE_LANGS', 'auto,c,cocolog,python', V),
     split_string(V, ",", " \t", Parts),
     member(Part, Parts),
     atom_string(Atom, Part),
     downcase_atom(Atom, Language),
     !.
 
-%% ep_derived(+Text, +Language, -Note, -D): kept, or made now and kept.
-ep_derived(Text, Language, Note, D) :-
+%% The languages a model's note is written in: its own, and auto's the
+%% ones the task names.
+ep_note_languages(auto, Text, Languages) :-
+    !,
+    ep_auto_languages(Text, Languages).
+ep_note_languages(Language, _, [Language]).
+
+%% ep_derived(+Text, +Languages, -Note, -D): the task's programs, kept or
+%% derived now and kept, written in Languages; D the functions written.
+ep_derived(Text, Languages, Note, D) :-
     reason_version(V),
-    (   ep_derive_kept(Text, Language, V, Note0, D0)
-    ->  Note = Note0, D = D0
+    (   ep_derive_done(Text, V, _)
+    ->  true
     ;   ep_derive_tasks(Text, Tasks),
         Tasks \== [],
         ep_restate_backend,
         pla_model
     ->  ep_derive_options(Options),
-        findall(Sec, ( member(Task, Tasks),
-                       ep_derive_one(Task, Language, Options, Sec) ), Secs),
-        length(Secs, D),
-        (   D > 0 -> ep_derive_note_text(Language, Secs, Note) ; Note = '' ),
-        %% a store that refuses the row (a clause past its page) keeps
-        %% nothing, and the note is sent all the same
-        catch(assertz(ep_derive_kept(Text, Language, V, Note, D)), _, true)
-    ;   Note = '', D = 0
+        findall(Fn, ( member(Task, Tasks),
+                      ep_derive_one(Task, Options, Fn) ), Fns),
+        ep_derive_keep(Text, V, Fns)
+    ;   fail
+    ),
+    !,
+    findall(fn(Task, Lines, Program),
+            ( ep_derive_fn(Text, V, _, Task, Lines, Kept),
+              ep_ir_unkept(Kept, Program) ),
+            Fns1),
+    findall(Sec, ( member(Fn, Fns1), ep_derive_section(Fn, Languages, Sec) ), Secs),
+    length(Secs, D),
+    (   D > 0 -> ep_derive_note_text(Secs, Note) ; Note = '' ).
+ep_derived(_, _, '', 0).
+
+%% A row a function, then the task's. A store that refuses a row (a clause
+%% past its page) keeps what it took, and the rows kept are what the note
+%% is written from.
+ep_derive_keep(Text, V, Fns) :-
+    forall(nth1(I, Fns, fn(Task, Lines, Program)),
+           (   ep_ir_kept(Program, Kept),
+               catch(assertz(ep_derive_fn(Text, V, I, Task, Lines, Kept)), _, true)
+           )),
+    length(Fns, N),
+    catch(assertz(ep_derive_done(Text, V, N)), _, true).
+
+%% A string does not survive the store (it comes back as codes), and the
+%% IR holds its string constants as strings (string(S)): each is kept as
+%% '$ir_str'(Atom).
+ep_ir_kept(T0, T) :-
+    (   string(T0)
+    ->  atom_string(A, T0), T = '$ir_str'(A)
+    ;   compound(T0)
+    ->  T0 =.. [F|As0], maplist(ep_ir_kept, As0, As), T =.. [F|As]
+    ;   T = T0
+    ).
+
+ep_ir_unkept(T0, T) :-
+    (   compound(T0), T0 = '$ir_str'(A), atom(A)
+    ->  atom_string(A, T)
+    ;   compound(T0)
+    ->  T0 =.. [F|As0], maplist(ep_ir_unkept, As0, As), T =.. [F|As]
+    ;   T = T0
     ).
 
 ep_derive_options([repairs(R), questions(Q), probes(P), infer_seconds(S)|Lib]) :-
@@ -208,33 +261,43 @@ ep_derive_first(Xs, N, Ys) :-
 
 %% ---- one function ---------------------------------------------------------
 %%
-%% ep_derive_one(+F-Task, +Language, +Options, -sec(Task, Lines, Code)):
-%% the program method B made for Task, written in Language, and the
-%% definitions of the concepts it reaches.
-ep_derive_one(F-Task, Language, Options, sec(Task, Lines, Code)) :-
+%% ep_derive_one(+F-Task, +Options, -fn(Task, Lines, Program)): the
+%% program method B made for Task, in the IR, and the definitions of the
+%% concepts it reaches. No language yet: the note writes it.
+ep_derive_one(F-Task, Options, fn(Task, Lines, Program)) :-
     catch(program_derive(Task, [name(F)|Options], Result), _, fail),
     Result = planned(Program, _, _),
     catch(nb_getval('$dv_final', Root-Known), _, fail),
     Root \== none,
     dv_reached(Root, Known, Cs),
     findall(Line, ( member(c(_, _, _, def(_, _, _, _, _, Line)), Cs),
-                    atom(Line), Line \== '' ), Lines),
-    catch(program_source(Language, Program, Codes), _, fail),
-    text_to_string(Codes, S),
-    atom_string(Code, S).
+                    atom(Line), Line \== '' ), Lines).
+
+%% A function's section: its program written in each of the languages
+%% (program_source/3), those a writer refuses left out; none written, no
+%% section.
+ep_derive_section(fn(Task, Lines, Program), Languages, sec(Task, Lines, Codes)) :-
+    findall(L-Code, ( member(L, Languages),
+                      catch(program_source(L, Program, Cs), _, fail),
+                      text_to_string(Cs, S),
+                      atom_string(Code, S) ), Codes),
+    Codes \== [].
 
 %% ---- the note ------------------------------------------------------------------
 
-ep_derive_note_text(Language, Secs, Note) :-
-    ep_derive_fence(Language, Fence),
-    findall(T, ( member(sec(Task, Lines, Code), Secs),
+ep_derive_note_text(Secs, Note) :-
+    findall(T, ( member(sec(Task, Lines, Codes), Secs),
                  findall(DL, ( member(L, Lines), format(atom(DL), '- ~w', [L]) ), DLs),
                  atomic_list_concat(DLs, '\n', Defs),
-                 format(atom(T), '## ~w~n~n~w~n~n```~w~n~w```', [Task, Defs, Fence, Code]) ),
+                 findall(B, ( member(Lang-Code, Codes),
+                              ep_derive_fence(Lang, Fence),
+                              format(atom(B), '```~w~n~w```', [Fence, Code]) ), Bs),
+                 atomic_list_concat(Bs, '\n\n', Blocks),
+                 format(atom(T), '## ~w~n~n~w~n~n~w', [Task, Defs, Blocks]) ),
             Ts),
     atomic_list_concat(Ts, '\n\n', Body),
     format(atom(Note),
-           '~n~n# The functions the reasoning derived~n~nThe repository''s reasoner (method B) made a program for each function this task names: a model gave definitions and facts, the reasoner found definitions from the facts itself, and the program was checked on the facts, on the edges of its inputs and on bigger inputs. Under each function are the definitions it used, one a line, then the program as the reasoner wrote it. Use them where they fit; the task decides what is right, and the files, names and interfaces are the task''s.~n~n~w',
+           '~n~n# The functions the reasoning derived~n~nThe repository''s reasoner (method B) made a program for each function this task names: a model gave definitions and facts, the reasoner found definitions from the facts itself, and the program was checked on the facts, on the edges of its inputs and on bigger inputs. Under each function are the definitions it used, one a line, then the program as the reasoner wrote it, in each language the request is for. Use them where they fit; the task decides what is right, and the files, names and interfaces are the task''s.~n~n~w',
            [Body]).
 
 ep_derive_fence(python, python) :- !.

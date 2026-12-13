@@ -13,8 +13,9 @@
 %%         Example     the program a dry run shows
 %%
 %%     codegen_language_models(-Names)
-%%         the OpenCode model names: every base, and its -r0, -r2 and -r8
-%%         variants. The endpoint serves exactly these.
+%%         the OpenCode model names the endpoint lists: one a language,
+%%         and auto (since 2.19.0; through 2.18 every base and its -r0,
+%%         -r2 and -r8 variants, which it still serves).
 %%
 %%     codegen_language_label(+Name, -Label)
 %%         the name OpenCode lists in /v1/models.
@@ -74,51 +75,14 @@ codegen_language(python,
 
 codegen_language_models(Names) :-
     codegen_languages(Bases),
-    findall(Name,
-            (   member(Base, Bases),
-                codegen_language_name(Base, Name)
-            ),
-            Names).
+    append(Bases, [auto], Names).
 
-codegen_language_name(Base, Name) :-
-    (   Name = Base
-    ;   format(atom(Name), '~w-r0', [Base])
-    ;   format(atom(Name), '~w-r2', [Base])
-    ;   format(atom(Name), '~w-r8', [Base])
-    ).
-
-codegen_language_label(c, 'C (C99-C23)').
-codegen_language_label(cocolog, cocolog).
-codegen_language_label(python, 'Python 3').
-codegen_language_label(Name, Label) :-
-    codegen_language_suffix(Name, Base, N),
-    codegen_language_label(Base, Plain),
-    codegen_language_prose(N, Prose),
-    format(atom(Label), '~w (r~w: ~w)', [Plain, N, Prose]).
-
-%% `python-r8' -> python, 8. A base with a hyphen in it (`r' is not one
-%% today) would still be read right to left, the suffix first.
-codegen_language_suffix(Name, Base, N) :-
-    atom(Name),
-    atom_string(Name, String),
-    split_string(String, "-", "", Parts),
-    reverse(Parts, [LastString|Rest]),
-    atom_string(Last, LastString),
-    atom_concat('r', Digits, Last),
-    atom_number(Digits, N),
-    integer(N),
-    Rest \== [],
-    atomic_list_concat(Rest, '-', Base0),
-    atom_string(Base, Base0),
-    codegen_languages(Bases),
-    memberchk(Base, Bases).
-
-codegen_language_prose(0, 'plain').
-codegen_language_prose(2, 'two checks').
-codegen_language_prose(8, 'eight checks').
-codegen_language_prose(N, Prose) :-
-    \+(memberchk(N, [0, 2, 8])),
-    format(atom(Prose), '~w checks', [N]).
+%% What each model does (since 2.19.0): method B's programs for the
+%% functions the task names, else the task in controlled English.
+codegen_language_label(c, 'C (C99-C23), method B').
+codegen_language_label(cocolog, 'Cocolog, method B').
+codegen_language_label(python, 'Python 3, method B').
+codegen_language_label(auto, 'Auto: the task''s languages, method B').
 
 codegen_language_base(Base) :-
     codegen_languages(Bases),

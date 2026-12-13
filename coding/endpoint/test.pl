@@ -26,6 +26,8 @@
                 ep_mode/3,
                 ep_alias/2,
                 ep_guide/2,
+                ep_request_guide/3,
+                ep_auto_languages/2,
                 ep_checks/2,
                 ep_sse/3,
                 ep_usage/2,
@@ -75,7 +77,8 @@
                 ep_ir_reading_text/2, ep_ir_try/2 ]).
 :- use_module(library(reasoning/typology), [ typology_meaning/3 ]).
 :- use_module('coding/endpoint/derive_note.pl',
-              [ ep_note/7, ep_derive_tasks/2, ep_derive_kept/5 ]).
+              [ ep_note/7, ep_derive_tasks/2, ep_derive_fn/6,
+                ep_derive_done/3, ep_ir_kept/2, ep_ir_unkept/2 ]).
 
 main :-
     setenv('CODING_ENDPOINT_TOKEN', 'test-token'),
@@ -111,6 +114,7 @@ main :-
     test_controlled_live,
     test_derive_tasks,
     test_derive,
+    test_auto,
     test_restate_backend,
     test_check_cap,
     test_zero_checks,
@@ -131,16 +135,19 @@ test_models :-
     ep_models_reply(request(get, '/v1/models', [], http(1, 1), [], []),
                     reply(200, _, Codes)),
     atom_codes(Text, Codes),
-    (   sub_atom(Text, _, _, _, '"id":"c-r8"'),
-        sub_atom(Text, _, _, _, '"id":"cocolog-r0"'),
-        sub_atom(Text, _, _, _, '"id":"python-r8"'),
-        sub_atom(Text, _, _, _, '"name":"Python (r8: the controlled note)"'),
+    (   sub_atom(Text, _, _, _, '"id":"c"'),
+        sub_atom(Text, _, _, _, '"id":"cocolog"'),
+        sub_atom(Text, _, _, _, '"id":"python"'),
+        sub_atom(Text, _, _, _, '"id":"auto"'),
+        \+ sub_atom(Text, _, _, _, '-r'),
+        sub_atom(Text, _, _, _, '"name":"Python 3, method B"'),
+        sub_atom(Text, _, _, _, '"name":"Auto: the task\'s languages, method B"'),
         sub_atom(Text, _, _, _, '"context_length":1000000'),
         sub_atom(Text, _, _, _, '"max_output_tokens":32768')
     ->  Got = all
     ;   Got = missing
     ),
-    check('models and limits', Got, all).
+    check('four models (one a language, and auto), their labels and limits', Got, all).
 
 test_health :-
     ep_health_reply(request(get, '/health', [], http(1, 1), [], []),
@@ -839,8 +846,8 @@ test_python :-
           2-noted-[json([role-system, content-'SYSTEM']),
                    json([role-assistant, content-'Done.']),
                    json([role-user, content-'Alice sleeps.'])]),
-    ep_controlled(cocolog, reasoning, false, Messages, Cocolog1, CocologN),
-    check('cocolog gets no note unless asked for', CocologN-Cocolog1, 0-Messages),
+    ep_controlled(cocolog, reasoning, false, Messages, _, CocologN),
+    check('cocolog gets the note too (2.19.0)', CocologN, 2),
     setenv('CODING_ENDPOINT_CONTROLLED_LANGS', 'Python, cocolog'),
     ep_controlled(cocolog, reasoning, false, Messages, _, AskedN),
     ep_controlled(c, reasoning, false, Messages, _, CN),
@@ -929,7 +936,8 @@ td_stub(Key, Lines) :-
 test_derive :-
     setenv('REASON_LIVE_KEY', 'test-live-key'),
     retractall(reason_live_stub(_, _, _)),
-    retractall(ep_derive_kept(_, _, _, _, _)),
+    retractall(ep_derive_fn(_, _, _, _, _, _)),
+    retractall(ep_derive_done(_, _, _)),
     reason_live_forget,
     reason_live_stats_reset,
     td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)',
@@ -971,9 +979,28 @@ test_derive :-
     memberchk(calls-Calls2, Stats2),
     check('the next turn asks no model and sends what was kept',
           Calls2-D2-Messages2, 2-1-Messages1),
-    findall(L, ep_derive_kept(_, L, _, _, _), Kept),
-    check('kept in the knowledge base, by language', Kept, [python]),
-    %% the same task in C: the program in C, the definitions the same
+    findall(I-F, ep_derive_fn(Task, _, I, F, _, _), Kept),
+    findall(DN, ep_derive_done(Task, _, DN), Done),
+    check('the IR kept for the task: a row a function, and the task\'s',
+          Kept-Done,
+          [1-'is_prime(n: int) -> bool: true when n is a prime number.']-[1]),
+    %% the same task in C: written from the IR kept, no model asked
+    Messages3 = [json([role-user, content-Task])],
+    ep_note(c, reasoning, false, Messages3, Messages4, _, D4),
+    reason_live_stats(Stats4),
+    memberchk(calls-Calls4, Stats4),
+    (   Messages4 = [json(P4)],
+        memberchk(content-C4, P4),
+        atom(C4),
+        sub_atom(C4, 0, _, _, Task),
+        sub_atom(C4, _, _, _, '```c\n'),
+        \+ sub_atom(C4, _, _, _, '```python')
+    ->  Got4 = D4-c-Calls4
+    ;   Got4 = Messages4
+    ),
+    check('C: the same task written in C from the IR kept, no model asked',
+          Got4, 1-c-2),
+    %% auto: a task that names C and Python, both programs, C first
     td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)',
             ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
              'RANGE: n is from -10000 to 10000.',
@@ -985,20 +1012,23 @@ test_derive :-
              'RANGE: n is from -10000 to 10000.',
              'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.',
              'FACT: count_divisors(0) is 0.']),
-    Messages3 = [json([role-user, content-Task])],
-    ep_note(c, reasoning, false, Messages3, Messages4, _, D4),
-    (   Messages4 = [json(P4)],
-        memberchk(content-C4, P4),
-        atom(C4),
-        sub_atom(C4, 0, _, _, Task),
-        sub_atom(C4, _, _, _, '```c\n')
-    ->  Got4 = D4-c
-    ;   Got4 = Messages4
+    Task9 = 'Write primes.c and primes.py, each with:\n\n- `is_prime(n: int) -> bool: true when n is a prime number.`',
+    ep_note(auto, reasoning, false, [json([role-user, content-Task9])], [json(P9)], _, D9),
+    memberchk(content-C9, P9),
+    (   sub_atom(C9, BC, _, _, '```c\n'),
+        sub_atom(C9, BP, _, _, '```python\n'),
+        BC < BP,
+        \+ sub_atom(C9, _, _, _, '```prolog')
+    ->  Got9 = D9-[c, python]
+    ;   Got9 = C9
     ),
-    check('C: the program in C, after the task in its text', Got4, 1-c),
+    check('auto: the program in each language the task names, in its order',
+          Got9, 1-[c, python]),
+    retractall(reason_live_stub(_, _, _)),
     %% off, a title request, a turn not in the reasoning mode: no note
     setenv('CODING_ENDPOINT_DERIVE', off),
-    retractall(ep_derive_kept(_, _, _, _, _)),
+    retractall(ep_derive_fn(_, _, _, _, _, _)),
+    retractall(ep_derive_done(_, _, _)),
     ep_note(python, reasoning, false, Messages, _, _, D5),
     unsetenv('CODING_ENDPOINT_DERIVE'),
     ep_note(python, reasoning, true, Messages, M6, _, D6),
@@ -1011,10 +1041,54 @@ test_derive :-
             [json([role-user, content-'Alice owns a car. Bob sleeps.'])], _, N8, D8),
     check('no function named: the controlled note', D8-N8, 0-2),
     retractall(reason_live_stub(_, _, _)),
-    retractall(ep_derive_kept(_, _, _, _, _)),
+    retractall(ep_derive_fn(_, _, _, _, _, _)),
+    retractall(ep_derive_done(_, _, _)),
     reason_live_forget,
     reason_set_mode(static),
     unsetenv('REASON_LIVE_KEY').
+
+%% auto (2.19.0): the languages a task names, their guides; Cocolog's
+%% guide is not sent unless asked for; the IR's strings kept as atoms.
+test_auto :-
+    findall(T-Ls,
+            ( member(T, ['Write primes.py and its pytest tests.',
+                         'Write a C library, lib.h and lib.c, and Python tests in test_lib.py.',
+                         'Write it in Cocolog: main.pl.',
+                         'Sort the list.']),
+              ep_auto_languages(T, Ls) ),
+            Got),
+    check('auto: the languages a task names, in its order; Python where none',
+          Got,
+          ['Write primes.py and its pytest tests.'-[python],
+           'Write a C library, lib.h and lib.c, and Python tests in test_lib.py.'-[c, python],
+           'Write it in Cocolog: main.pl.'-[cocolog],
+           'Sort the list.'-[python]]),
+    ep_alias('Auto', A),
+    check('auto is a model', A, auto),
+    ep_guide(c, GC), ep_guide(python, GP),
+    ep_request_guide(auto, [json([role-user, content-'Write lib.c and test_lib.py.'])], G2),
+    atomic_list_concat([GC, '\n\n', GP], Both),
+    check('auto: the guides of the languages the task names', G2, Both),
+    ep_guide(cocolog, G3),
+    ep_request_guide(auto, [json([role-user, content-'Write main.pl in Cocolog.'])], G4),
+    check('Cocolog\'s guide is not sent (2.19.0), by auto either', G3-G4, ''-''),
+    setenv('CODING_ENDPOINT_COCOLOG_GUIDE', on),
+    ep_guide(cocolog, G5),
+    unsetenv('CODING_ENDPOINT_COCOLOG_GUIDE'),
+    (   sub_atom(G5, _, _, _, 'cocolog') -> G5Got = sent ; G5Got = G5 ),
+    check('CODING_ENDPOINT_COCOLOG_GUIDE=on sends it', G5Got, sent),
+    Ms = [json([role-system, content-'S']), json([role-user, content-'x'])],
+    ep_add_guide(Ms, '', Ms1),
+    check('no guide, no change to the system turn', Ms1, Ms),
+    setenv('CODING_ENDPOINT_AUTO_MODEL', 'auto-backend'),
+    ep_backend_model(auto, BM),
+    unsetenv('CODING_ENDPOINT_AUTO_MODEL'),
+    check('CODING_ENDPOINT_AUTO_MODEL names auto\'s backend model', BM, 'auto-backend'),
+    atom_string(abc, SA), atom_string(d, SD),
+    IR = f(string(SA), [string(SD), 1, x]),
+    ep_ir_kept(IR, K), ep_ir_unkept(K, IR1),
+    (   K = f(string('$ir_str'(abc)), [string('$ir_str'(d)), 1, x]), IR1 == IR -> KGot = kept ; KGot = K-IR1 ),
+    check('the IR\'s strings are kept as atoms and read back as strings', KGot, kept).
 
 test_restate_backend :-
     forall(member(V, ['REASON_LIVE_KEY', 'REASON_LIVE_API', 'REASON_LIVE_URL',

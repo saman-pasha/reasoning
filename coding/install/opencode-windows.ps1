@@ -139,4 +139,4 @@ Write-Host "  base URL: $BaseUrl"
 if (-not $Token) {
     Write-Host "  apiKey: the existing one, or {env:CODING_ENDPOINT_TOKEN}; set it before running OpenCode"
 }
-Write-Host "Try: opencode -m reasoning/c-r0"
+Write-Host "Try: opencode -m reasoning/auto"

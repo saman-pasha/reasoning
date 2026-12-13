@@ -87,7 +87,7 @@ chosen default model; Codex still uses its existing `model` and
 `model_provider`. Select reasoning explicitly with:
 
 ```sh
-opencode -m reasoning/c-r0
+opencode -m reasoning/auto
 codex -p reasoning
 ```
 
@@ -138,6 +138,6 @@ curl -s -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
 and the client:
 
 ```sh
-opencode -m reasoning/c-r0 "Reply with OK."
-codex -p reasoning -m c-r0 "Reply with OK."
+opencode -m reasoning/auto "Reply with OK."
+codex -p reasoning -m auto "Reply with OK."
 ```

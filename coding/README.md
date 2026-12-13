@@ -785,18 +785,23 @@ program `program_derive/3` made and checked, in the request's language,
 after the task (`derive_note.pl`; the controlled English note where it
 makes none).
 
-Twelve model names are exposed, three languages with four suite sizes:
+Four models are listed since reasoning 2.19.0, one a language and `auto`:
 
-| model | guide | checks |
+| model | guide | note |
 |---|---|---|
-| `c`, `c-r0`, `c-r2`, `c-r8` | `coding/endpoint/prompts/c.md`, C with clang, C99–C23 | default two, none, two, eight |
-| `cocolog`, `cocolog-r0`, `cocolog-r2`, `cocolog-r8` | cocolog's `SKILL.md` plus the cocolog addendum | default two, none, two, eight |
-| `python`, `python-r0`, `python-r2`, `python-r8` | `coding/endpoint/prompts/python.md`, Python 3 | default two, none, two, eight |
+| `c` | `coding/endpoint/prompts/c.md`, C with clang, C99–C23 | method B's programs in C, else the task in controlled English |
+| `cocolog` | none (`CODING_ENDPOINT_COCOLOG_GUIDE=on` sends cocolog's `SKILL.md` and its addendum) | method B's programs in Cocolog, else the controlled note |
+| `python` | `coding/endpoint/prompts/python.md`, Python 3 | method B's programs in Python, else the controlled note |
+| `auto` | the guides of the languages the task names | method B's programs in each of those languages, else the controlled note |
 
-The `-rN` suffix selects the deterministic reasoning pre-pass; the client's
-effort setting selects the backend's own effort. A request header
-`x-coding-reasoning` overrides the suffix for one call. Every model
-advertises a 1,000,000-token context and a 32,768-token output limit.
+Method B derives a task once, whatever the model: its programs are kept in
+the IR and written in each request's languages. Through 2.18 the endpoint
+listed twelve names, every language with `-r0`, `-r2` and `-r8`; those
+are still served (`-r0` with no note, the others as the base) and listed
+no more. The client's effort setting selects the backend's own effort. A
+request header `x-coding-reasoning` (`0` for no note) overrides the model
+for one call. Every model advertises a 1,000,000-token context and a
+32,768-token output limit.
 `coding/endpoint/README.md` is the full reference for the routes, the
 pre-pass and the configuration files.
 
@@ -882,11 +887,11 @@ coding/endpoint/run-httpd.sh
 variable. `CODING_ENDPOINT_BACKEND` is the complete endpoint
 (`/chat/completions` or `/messages`), not a base URL.
 `CODING_ENDPOINT_C_MODEL`, `CODING_ENDPOINT_COCOLOG_MODEL` and
-`CODING_ENDPOINT_PYTHON_MODEL` override the model per language; otherwise
-all three use `CODING_ENDPOINT_MODEL`. Anthropic mode translates the
+`CODING_ENDPOINT_PYTHON_MODEL` override the model per language, and
+`CODING_ENDPOINT_AUTO_MODEL` auto's; otherwise all four use
+`CODING_ENDPOINT_MODEL`. Anthropic mode translates the
 system prompt, `tool_use`/`tool_result` blocks and usage both ways;
-`reasoning_effort` is not sent because the Messages API has no such field,
-and the suite still follows the model suffix (`-r0`, `-r2`, `-r8`).
+`reasoning_effort` is not sent because the Messages API has no such field.
 
 Codex ends a turn when a reply has no function call. If the reply ends on
 an announcement of the next action ("I’m running the gate now"), the
@@ -979,7 +984,7 @@ config rather than replacing it.
 
 ```sh
 opencode -m reasoning/c
-opencode -m reasoning/cocolog-r8
+opencode -m reasoning/auto
 opencode run --standalone --auto -m reasoning/c \
     "Write hello.c, compile it with clang, and run it."
 ```
@@ -1020,7 +1025,7 @@ profile as well, and either accepts another model:
 
 ```sh
 codex -p reasoning
-codex -p reasoning -m c-r8
+codex -p reasoning -m python
 codex -p reasoning -c model_reasoning_effort=high
 ```
 
@@ -1048,9 +1053,9 @@ A live completion, and a Codex turn through the same endpoint:
 curl -s http://127.0.0.1:8787/v1/chat/completions \
     -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
     -H 'Content-Type: application/json' \
-    -d '{"model":"c-r0","messages":[{"role":"user","content":"Reply with OK."}],"stream":false}'
+    -d '{"model":"auto","messages":[{"role":"user","content":"Reply with OK."}],"stream":false}'
 
-codex exec --skip-git-repo-check -m c-r0 "Reply with OK."
+codex exec --skip-git-repo-check -m auto "Reply with OK."
 ```
 
 Set `CODING_ENDPOINT_TRACE=/path/to/trace.jsonl` to record one JSON line

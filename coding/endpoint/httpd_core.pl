@@ -55,6 +55,11 @@ ep_backend_model(python, Model) :-
     (   M0 \== '' -> Model = M0
     ;   ep_env('CODING_ENDPOINT_MODEL', 'deepseek-chat', Model)
     ).
+ep_backend_model(auto, Model) :-
+    ep_env('CODING_ENDPOINT_AUTO_MODEL', '', M0),
+    (   M0 \== '' -> Model = M0
+    ;   ep_env('CODING_ENDPOINT_MODEL', 'deepseek-chat', Model)
+    ).
 
 %% Despite its name, CODING_ENDPOINT_KEY_ENV holds the backend key itself;
 %% it is not the name of another variable. The generators read the same one.
@@ -88,14 +93,86 @@ ep_read_text(Path, Text) :-
 ep_guide(c, Guide) :-
     ep_read_text('coding/endpoint/prompts/c.md', Guide).
 
+%% Cocolog's guide (SKILL.md and its addendum, 75 KB) is not sent since
+%% 2.19.0 (the owner: "Don't send guide for cocolog"):
+%% CODING_ENDPOINT_COCOLOG_GUIDE=on sends it as before.
 ep_guide(cocolog, Guide) :-
-    ep_env('COCOLOG_SKILL', 'coding/cocolog/SKILL.md', SkillPath),
-    ep_read_text(SkillPath, Skill),
-    ep_read_text('coding/endpoint/prompts/cocolog.md', Add),
-    atomic_list_concat([Skill, '\n\n', Add], Guide).
+    (   ep_env('CODING_ENDPOINT_COCOLOG_GUIDE', off, Switch),
+        memberchk(Switch, [on, '1', yes, true])
+    ->  ep_env('COCOLOG_SKILL', 'coding/cocolog/SKILL.md', SkillPath),
+        ep_read_text(SkillPath, Skill),
+        ep_read_text('coding/endpoint/prompts/cocolog.md', Add),
+        atomic_list_concat([Skill, '\n\n', Add], Guide)
+    ;   Guide = ''
+    ).
 
 ep_guide(python, Guide) :-
     ep_read_text('coding/endpoint/prompts/python.md', Guide).
+
+%% auto (since 2.19.0) has no guide of its own: a request's guide is the
+%% guides of the languages its task names (ep_request_guide/3).
+ep_guide(auto, '').
+
+%% The guide a request is sent with: its model's, and auto's the guides of
+%% the languages the task names (ep_auto_languages/2), joined.
+ep_request_guide(auto, Messages, Guide) :-
+    !,
+    (   ep_task_text(Messages, Text) -> true ; Text = '' ),
+    ep_auto_languages(Text, Languages),
+    findall(G, ( member(L, Languages), ep_guide(L, G), G \== '' ), Gs),
+    atomic_list_concat(Gs, '\n\n', Guide).
+ep_request_guide(Alias, _, Guide) :-
+    ep_guide(Alias, Guide).
+
+%% ep_auto_languages(+Text, -Languages): the languages a task names, in
+%% the order it first names them; CODING_ENDPOINT_AUTO_DEFAULT (python)
+%% where it names none. A word is a language's where it is a file name of
+%% the language (`primes.py', `lib.h', `main.pl'), its name (`Python',
+%% `C', `Cocolog', `Prolog'), a standard of it (`C99' to `C23') or a tool
+%% of it (`pytest', `clang').
+ep_auto_languages(Text, Languages) :-
+    split_string(Text, " \t\n\r()[]{}<>,;:!?\"'`*/\\|=", " .", Strings),
+    findall(L, ( member(S, Strings),
+                 atom_string(W, S),
+                 W \== '',
+                 ep_auto_word(W, L) ), Ls0),
+    ep_unique_first(Ls0, Ls),
+    (   Ls == []
+    ->  ep_env('CODING_ENDPOINT_AUTO_DEFAULT', python, D),
+        Languages = [D]
+    ;   Languages = Ls
+    ).
+
+%% A word is an atom; `"..."' in this file is codes.
+ep_auto_word(W, c) :-
+    (   memberchk(W, ['C', 'C89', 'C99', 'C11', 'C17', 'C23'])
+    ;   downcase_atom(W, Low), memberchk(Low, [clang, gcc, makefile])
+    ;   ep_auto_ext(W, ['.c', '.h'])
+    ),
+    !.
+ep_auto_word(W, python) :-
+    (   downcase_atom(W, Low),
+        memberchk(Low, [python, python3, pytest, unittest, pip])
+    ;   ep_auto_ext(W, ['.py'])
+    ),
+    !.
+ep_auto_word(W, cocolog) :-
+    (   downcase_atom(W, Low), memberchk(Low, [cocolog, prolog])
+    ;   ep_auto_ext(W, ['.pl'])
+    ),
+    !.
+
+%% A file name: a name, then the extension.
+ep_auto_ext(W, Exts) :-
+    member(E, Exts),
+    atom_concat(Stem, E, W),
+    Stem \== '',
+    !.
+
+ep_unique_first([], []).
+ep_unique_first([X|Xs], [X|Ys]) :-
+    exclude(==(X), Xs, Xs1),
+    ep_unique_first(Xs1, Ys).
 
 %% A model name may end in -rN: c-r8, cocolog-r2. The base chooses the
 %% language guide; -r0 turns the controlled English note off, and any
@@ -132,6 +209,8 @@ ep_alias(Model, Alias) :-
     ->  Alias = cocolog
     ;   Base == python
     ->  Alias = python
+    ;   Base == auto
+    ->  Alias = auto
     ).
 
 %% x-coding-reasoning wins; then a -rN model suffix; then the endpoint's
@@ -231,6 +310,8 @@ ep_title_request(Messages) :-
     atom(Content),
     sub_atom(Content, 0, _, _, 'You name conversations').
 
+ep_add_guide(Messages, '', Messages) :-
+    !.
 ep_add_guide([json(Pairs)|Rest], Guide, [json(Pairs1)|Rest]) :-
     memberchk(role-system, Pairs),
     !,
@@ -473,9 +554,13 @@ ep_fill_checks(General, Min, Max, Checks, Out) :-
 %% Python it made the first program right in 104 of 180 trials against 79
 %% of 180 (three runs, Cochran-Mantel-Haenszel one-sided p = 0.0058),
 %% in C it changed nothing, and in cocolog with its guide it made 2 of 20
-%% right against 15 of 20. So it is on for C and Python and off for cocolog
-%% (CODING_ENDPOINT_CONTROLLED_LANGS, comma-separated: c,python unless
-%% set; none for no language). The checks, the about note and the IR note
+%% right against 15 of 20. So it was on for C and Python and off for
+%% cocolog through 2.18. Since 2.19.0 it is on for every model, and
+%% cocolog's guide is not sent (the owner: "Don't send guide for cocolog
+%% too and return fallback like others"); method B's note comes first
+%% (ep_note/7). CODING_ENDPOINT_CONTROLLED_LANGS, comma-separated:
+%% auto,c,cocolog,python unless set; none for no model. The checks, the
+%% about note and the IR note
 %% are no longer sent (coding/bench/v2/ir_prep.pl still writes them for a
 %% benchmark), and the system prompt is the language guide alone.
 %%
@@ -511,7 +596,7 @@ ep_controlled(Language, Mode, Title, Messages0, Messages, N) :-
     ).
 
 ep_controlled_on(Language) :-
-    ep_env('CODING_ENDPOINT_CONTROLLED_LANGS', 'c,python', V),
+    ep_env('CODING_ENDPOINT_CONTROLLED_LANGS', 'auto,c,cocolog,python', V),
     split_string(V, ",", " \t", Parts),
     member(Part, Parts),
     atom_string(Atom, Part),
@@ -1504,7 +1589,7 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
     (   ep_json_get(Body, model, Model0),
         ep_alias(Model0, Alias),
         ep_messages(Body, Messages)
-    ->  (   ep_guide(Alias, Guide0)
+    ->  (   ep_request_guide(Alias, Messages, Guide0)
         ->  (   ep_title_request(Messages)
             ->  Title = true
             ;   Title = false
@@ -3089,22 +3174,14 @@ ep_responses_sse([Type-Event|Events], Codes) :-
 
 %% ---- routes ------------------------------------------------------------
 
-ep_models([c, 'c-r0', 'c-r2', 'c-r8',
-           cocolog, 'cocolog-r0', 'cocolog-r2', 'cocolog-r8',
-           python, 'python-r0', 'python-r2', 'python-r8']).
+%% The models listed (since 2.19.0): one a language and auto, from
+%% coding/languages.pl's table. A name with a -rN suffix is still served
+%% (ep_alias/2), -r0 with no note, and listed no more.
+ep_models(Names) :-
+    codegen_language_models(Names).
 
-ep_model_name(c, 'C (C99-C23)').
-ep_model_name('c-r0', 'C (r0: plain)').
-ep_model_name('c-r2', 'C (r2: the controlled note)').
-ep_model_name('c-r8', 'C (r8: the controlled note)').
-ep_model_name(cocolog, cocolog).
-ep_model_name('cocolog-r0', 'cocolog (r0: plain)').
-ep_model_name('cocolog-r2', 'cocolog (r2: the controlled note)').
-ep_model_name('cocolog-r8', 'cocolog (r8: the controlled note)').
-ep_model_name(python, 'Python 3').
-ep_model_name('python-r0', 'Python (r0: plain)').
-ep_model_name('python-r2', 'Python (r2: the controlled note)').
-ep_model_name('python-r8', 'Python (r8: the controlled note)').
+ep_model_name(Name, Label) :-
+    codegen_language_label(Name, Label).
 
 ep_models_reply(Request, reply(200, Headers, Codes)) :-
     ep_cors(Request, Cors),
