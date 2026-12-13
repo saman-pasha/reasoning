@@ -845,9 +845,48 @@ library :-
         findall(X, ( between(0, 60, X), td_cumulative(X, M), program_call(P4, cumulative_prime_count, [X], O), O \== value(M) ), Bad4),
         check('cumulative_prime_count: the program right from 0 to 60', Bad4, [])
     ;   check('cumulative_prime_count composed', R4, planned)
+    ),
+    %% 5. (since 2.17.0) composed with no model: two folds that share a
+    %% helper, the shared helper one round
+    reason_live_stats_reset,
+    findall(fact(mean_prime, [X], value(M)),
+            ( member(X, [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 20, 30]), td_mean_prime(X, M) ), Fs5),
+    program_compose(sig(mean_prime, [n-int], int), Fs5, [ranges([range(n, 2, 100)])], R5),
+    reason_live_stats(St5), memberchk(calls-NC5, St5),
+    check('mean_prime: no call of the model', NC5, 0),
+    (   R5 = planned(P5, _, Log5)
+    ->  check('mean_prime: the rounds, three helpers, one shared', Log5,
+              [round(compose(mean_prime), []), round(helper(sum_for_mean_prime), []),
+               round(helper(count_for_mean_prime), []), round(helper(count_2_for_mean_prime), [])]),
+        findall(X, ( between(2, 100, X), td_mean_prime(X, M), program_call(P5, mean_prime, [X], O), O \== value(M) ), Bad5),
+        check('mean_prime: the program right from 2 to 100', Bad5, [])
+    ;   check('mean_prime composed', R5, planned)
+    ),
+    %% 6. (since 2.17.0) composed with no model: a fold four folds deep,
+    %% three helpers in a chain
+    reason_live_stats_reset,
+    findall(fact(double_cumulative_prime_count, [X], value(M)),
+            ( member(X, [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 20, 30]), td_double_cumulative(X, M) ), Fs6),
+    program_compose(sig(double_cumulative_prime_count, [n-int], int), Fs6, [ranges([range(n, 0, 40)])], R6),
+    reason_live_stats(St6), memberchk(calls-NC6, St6),
+    check('double_cumulative_prime_count: no call of the model', NC6, 0),
+    (   R6 = planned(P6, _, Log6)
+    ->  check('double_cumulative_prime_count: the rounds, three helpers', Log6,
+              [round(compose(double_cumulative_prime_count), []), round(helper(sum_for_double_cumulative_prime_count), []),
+               round(helper(count_for_double_cumulative_prime_count), []), round(helper(count_2_for_double_cumulative_prime_count), [])]),
+        findall(X, ( between(0, 30, X), td_double_cumulative(X, M), program_call(P6, double_cumulative_prime_count, [X], O), O \== value(M) ), Bad6),
+        check('double_cumulative_prime_count: the program right from 0 to 30', Bad6, [])
+    ;   check('double_cumulative_prime_count composed', R6, planned)
     ).
 
 td_cumulative(N, S) :- aggregate_all(sum(C), ( between(1, N, V), td_count_primes(V, C) ), S).
+
+td_double_cumulative(N, S) :- aggregate_all(sum(C), ( between(1, N, V), td_cumulative(V, C) ), S).
+
+td_mean_prime(N, M) :-
+    aggregate_all(count, ( between(2, N, W), td_prime(W) ), C),
+    aggregate_all(sum(W), ( between(2, N, W), td_prime(W) ), S),
+    M is S // C.
 
 td_twins(N, C) :-
     aggregate_all(count, ( between(2, N, V), td_prime(V), V2 is V + 2, td_prime(V2) ), C).

@@ -12,6 +12,112 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.17.0: the not-done tasks of 2.16.0
+
+The owner: "do the not done tasks as 2.17.0" (2.16.0's entry: a call of
+a known concept of two parameters on a bigger formula; four cases or
+more; an accumulator whose window is not linear; a fold four folds
+deep; helpers that call each other in other shapes than a fold of a
+fold). A MINOR: two new forms of the search (`nested4`, `diamond`), new
+stages, new word hints, and a new order of the hinted forms.
+
+**The search** (coding/plan/infer.pl, test/infer.pl):
+
+- **A call of a known concept of two parameters on a bigger formula**:
+  on a formula of the pool and a leaf, either way round (`inf_kc_more/4`,
+  `inf_kc_vec2/4`). central_binomial, with binomial and is_prime known:
+  `binomial(n + n, n)`, 1.1 s; odd_central_binomial `binomial(n + (1 +
+  n), n)`, 1.1 s. Before, the search gave sum identities of 10 s. Where
+  a known concept the name speaks of has the concept's own type, the
+  formulas of size 7 come right after those of size 4
+  (`inf_khint_forms/3`): central_binomial was first `the sum of
+  binomial(n, v) * binomial(n, v)`, which is right but no call on a
+  bigger formula. The is_prime hint of a count leaves the order: the
+  scan of size 7 cost square_plus_one_primes 2 s.
+- **Three or four cases, one search** ordered by the values' total size
+  (`inf_case_values/6`, `inf_case_conds/5`): grade, `3 when s >= c, 2
+  when s >= b, 1 when s >= a, and 0 otherwise`, 2.8 s on 24 facts. A
+  value may be an int the facts give, after the leaves of size 1
+  (`inf_case_srxs/4`): the pool makes no operation of two constants, and
+  grade's 3 was no value; before the leaves, clamp became `0 otherwise`.
+  Three things were found on the way: the first three cases that fit
+  came before the four that are right (on twelve facts of grade, values
+  of size 11 in all against 4), so the two counts are one search; the
+  first four that fit overfit too, so the total size is deepened one at
+  a time; and with twelve facts none has s == a, so `s > a` fits as well
+  as `s >= a`: the test has 24. clamp keeps its line (1.5 s), and sign
+  is `x when 0 == x, and x quot abs(x) otherwise` (0.55 s). The first
+  full run of test/infer.pl found the cost of a cases form that finds
+  nothing: it took its whole share, and odd_sum_over_divisors (a bool,
+  found by the inner form after it at 51.7 s of 60 in 2.16.0) was not
+  found. Three cuts: a total the values left cannot reach is cut where
+  a value is chosen (a value is of size 5 at most); the totals stop at
+  12; and two conditions true at the same facts left are tried as one.
+  A cases form that finds nothing now takes 3.1 s on that bool (2.16.0:
+  2.3; the first cut: 21) and 1.1 s on fibonacci's facts (2.16.0: 0.9;
+  the first cut: 2.3); odd_sum_over_divisors 52.3 s.
+- **An accumulator along a window that is not linear**, a third shape of
+  the stage `acc`: s + t or s * t, t becomes u, u a formula of the pool
+  of t and u. fibonacci_power_sum (the sum of 1, 2, 2, 4, 8, 32, ...,
+  each the product of the two before): `Start with x = n, s = 0, t = 1,
+  u = 2. While x > 0, x becomes x - 1, s becomes s + t, t becomes u, u
+  becomes t * u`, 7.9 s. fibonacci_square_sum and tribonacci_sum keep
+  their lines of 2.16.0.
+- **A fold four folds deep** (the form `nested4`): three helpers, each a
+  fold of the next's values. double_cumulative_prime_count (the sum over
+  v of cumulative_prime_count(v)): `the sum of sum_for_NAME(v) for v
+  from 1 to n`, `sum_for_NAME(n) is the sum of count_for_NAME(v) for v
+  from 1 to n`, `count_for_NAME(n) is the number of v from 1 to n such
+  that count_2_for_NAME(v) == 2`, `count_2_for_NAME(n) is the number of
+  v from 1 to n such that (n rem v) == 0`; the search 2.0 s, right from
+  0 to 30. The test's first cut checked 61 inputs, and the program's
+  work grows as n to the fourth: 53 of the case's 55 s. The words double
+  and iterated put the form first (not twice and second: twice_prime_count
+  and second_largest have them).
+- **Two folds that share a helper** (the form `diamond`): a formula of
+  two folds of one inner helper over v from A to n, the formula f + h,
+  f - h, f * h (h looked up by the values it must have) or f quot h, and
+  a third shape of a fold, the sum of the v whose value passes a test
+  (`sumv`). mean_prime (the mean of the primes up to n): `sum_for_NAME(n)
+  quot count_for_NAME(n)`, `sum_for_NAME(n) is the sum of (if
+  count_2_for_NAME(v) == 2 then v else 0) for v from 1 to n`,
+  `count_for_NAME(n) is the number of v from 1 to n such that
+  count_2_for_NAME(v) == 2`, both calling `count_2_for_NAME(n) is the
+  number of v from 1 to n such that (n rem v) == 0`; 2.0 s alone, right
+  from 2 to 80. The words mean, average, ratio, share, fraction,
+  proportion, prime and perfect put the form first.
+- **A form two words of the name hint comes before a form one word
+  hints**, the order kept among forms of one count (`inf_forms/3`; the
+  name's words deduplicated first): mean hints inner, nested3 and
+  diamond, and the two before diamond took 37 of mean_prime's 39 s;
+  1.7 s now.
+
+**Method B** (test/derive.pl's library section, lesson 16 section 14):
+**program_compose/4 makes mean_prime and double_cumulative_prime_count
+from thirteen facts alone, with no model and no library**: mean_prime's
+three helpers, the shared one a round of its own once, the program right
+from 2 to 100, 2.0 s; double_cumulative_prime_count's three in a chain,
+right from 0 to 30, 4.0 s.
+
+- **The 35 tasks again** (btree_levels aside), the prompt 2.11.0's, by
+  tools/plan/bench.pl's method B. A first replay from `cache/` alone
+  came to one question not in it, transpose's at its 12th round (as in
+  2.16.0), and transpose was asked live: 3 new questions, 2 623 prompt
+  and 13 290 completion tokens. Then the whole run was answered from
+  `cache/` alone (no connection): 58 questions (2.16.0: 58), 34 of 35
+  made, the same 34. count_primes took 11 rounds (2.16.0: 10): the same
+  4 questions, and the round more is the reasoning's own definition of
+  has_divisor after its repair. transpose was not made (24 rounds, as
+  2.16.0), and compound as in 2.11.0 (tools/plan/results.txt).
+
+- **Not done**: a call of a known concept of three parameters, or of two
+  on two formulas bigger than a leaf; five cases or more, cases whose
+  values are more than 12 in size in all, or a case whose condition is
+  a formula of size 6 or more; an accumulator of five
+  states, or two accumulators; a fold five folds deep; two folds that
+  share a helper over different ranges; a helper of a helper over two
+  parameters.
+
 ## 2.16.0: the not-done tasks of 2.15.0
 
 The owner: "do the not done tasks as 2.16.0" (2.15.0's entry: a call of a

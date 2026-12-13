@@ -595,6 +595,39 @@ session must keep:
     with none, n is checked at the int's edges, the right count of
     primes has no outcome there, and a wrong line that raises there
     passed (2.15.0's test held it: `is_prime(n) or is_prime(v)`).
+* **reasoning 2.17.0: the not-done tasks of 2.16.0** (the owner: "do the
+  not done tasks as 2.17.0"). STATUS.md's 2.17.0 entry has the numbers.
+  What keeps it sound:
+  - **Three and four cases are ONE search, by the values' total size**:
+    the first fit of three cases came before the four that are right,
+    and overfit (grade on twelve facts). Grade's test has 24 facts: with
+    twelve, none has s == a, and `s > a` fits as well as `s >= a`.
+  - **An int the facts give is a case's value after the leaves of size
+    1** (`inf_case_srxs/4`): before them, clamp became `0 otherwise`.
+  - **A cases form that finds nothing must end soon**: it comes before
+    iterate and inner, and what it takes they lose. The deepening walks
+    each total again, so a total the values left cannot reach is cut
+    where a value is chosen, the totals stop at 12, and the conditions
+    are tried one for each set of facts they are true at among those
+    left. The first cut took its whole share (20 s on a bool of 22
+    facts), and odd_sum_over_divisors, found by inner at 52 s of 60, was
+    not found.
+  - **`inf_first_per_key` gives `Key-Value` pairs**: take the values
+    off, or every member/2 over them fails.
+  - **A form two words of the name hint comes first** (`inf_forms/3`;
+    the name's words are deduplicated first): mean hints inner, nested3
+    and diamond, and the two before diamond took 37 of mean_prime's 39 s.
+    nested4's words are double and iterated only: `twice` and `second`
+    are in other tasks' names (twice_prime_count, second_largest).
+  - **A test of a fold four folds deep runs its program on few inputs**:
+    the program's work grows as n to the fourth, and the check of 61
+    inputs took 53 of the case's 55 s (the search: 2.0 s).
+  - **The helpers of nested4 and diamond are the ones of nested3**
+    (`inf_n3_run`, `inf_nested_line`, `inf_kind_names`,
+    `inf_helper_facts`): a new shape of a middle (`sumv`, the sum of the
+    v whose value passes a test) goes into `inf_n3_step` and
+    `inf_nested_line`, never into `inf_nested_shape`, whose every shape
+    nested and nested3 try.
 
 ## The answer loop (the owner, 2026-12-07)
 

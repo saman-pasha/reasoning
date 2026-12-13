@@ -200,12 +200,40 @@
 %%     2'), given by infer_line_helpers/2 as two helpers. The words primes,
 %%     perfects, mean, average, cumulative and running put the form first.
 %%
-%% What the search does not do: a call of a known concept of two
-%% parameters on a formula bigger than an operation of two leaves, or of
-%% any concept on a value past 10 000; four cases or more; an
-%% accumulator whose window is not linear; a fold of four folds deep; a
-%% helper of a helper over two parameters, or helpers that call each
-%% other in other shapes than a fold of a fold.
+%% SINCE 2.17.0:
+%%   - A CALL OF A KNOWN CONCEPT OF TWO PARAMETERS ON A BIGGER FORMULA:
+%%     on a formula of the pool and a leaf, either way round
+%%     (`central_binomial(n) is binomial(n + n, n)'). Where a known
+%%     concept the name speaks of has the concept's own type, the formulas
+%%     of size 7 come right after those of size 4;
+%%   - THREE OR FOUR CASES, one search ordered by the total size of the
+%%     values, 12 at most (`grade(s, a, b, c) is 3 when s >= c, 2 when s
+%%     >= b, 1 when s >= a, and 0 otherwise'); the values may be the ints
+%%     the facts give, after the leaves of size 1;
+%%   - AN ACCUMULATOR ALONG A WINDOW THAT IS NOT LINEAR: s + t or s * t,
+%%     t becomes u, u a formula of the pool (`s becomes s + t, t becomes
+%%     u, u becomes t * u': the sum of the fibonacci powers of two);
+%%   - A FOLD FOUR FOLDS DEEP (the form `nested4'): three helpers, each a
+%%     fold of the next's values (`double_cumulative_prime_count(n) is the
+%%     sum of sum_for_NAME(v) for v from 1 to n'). The words double and
+%%     iterated put the form first;
+%%   - TWO FOLDS THAT SHARE A HELPER (the form `diamond'): a formula of
+%%     two folds of one inner helper (`mean_prime(n) is sum_for_NAME(n)
+%%     quot count_for_NAME(n)', `sum_for_NAME(n) is the sum of (if
+%%     count_2_for_NAME(v) == 2 then v else 0) for v from 1 to n'). The
+%%     words mean, average, ratio, share, fraction, proportion, prime and
+%%     perfect put the form first;
+%%   - A form two words of the name hint is tried before a form one word
+%%     hints.
+%%
+%% What the search does not do: a call of a known concept of three
+%% parameters, or of two on two formulas bigger than a leaf, or of any
+%% concept on a value past 10 000; five cases or more, cases whose
+%% values are more than 12 in size in all, or a case whose condition is
+%% a formula of size 6 or more; an
+%% accumulator of five states, or of two accumulators; a fold five folds
+%% deep; two folds that share a helper over different ranges, or a
+%% helper of a helper over two parameters.
 
 :- use_module('coding/plan/sheet.pl').
 
@@ -227,7 +255,7 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     (   memberchk(verifies(NV), Options) -> true ; NV = 30 ),
     (   memberchk(size(MaxS), Options) -> true ; MaxS = 7 ),
     (   memberchk(words(Ws0), Options) -> true ; Ws0 = [] ),
-    infer_words(Name, Ws1), append(Ws1, Ws0, Ws),
+    infer_words(Name, Ws1), append(Ws1, Ws0, Ws2), inf_dedup(Ws2, Ws),
     findall(H, ( member(Wd, Ws), inf_word(Wd, H) ), Hs0),
     (   inf_part(T, string), memberchk(_-string, Ps) -> Hs01 = [piece(char_at)|Hs0] ; Hs01 = Hs0 ),
     (   memberchk(_-list(_), Ps) -> Hs1 = [piece(item)|Hs01] ; Hs1 = Hs01 ),
@@ -260,9 +288,11 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     atomic_list_concat(PNs, ', ', PT),
     format(atom(Head), '~w(~w)', [Name, PT]),
     G = g(Head, Ps, T, EWs1, Hs, MaxS),
-    inf_forms(Hs, T, Forms0),
+    inf_forms(Hs, T, Forms00),
+    findall(K, ( member(K, KHs), memberchk(known(K, _, T, _), Ks) ), KHTs),
+    inf_khint_forms(KHTs, Forms00, Forms0),
     (   memberchk(exclude(Excl0), Options) -> true ; Excl0 = [] ),
-    (   memberchk(helpers(true), Options) -> Excl = Excl0 ; Excl = [inner, nested, nested2, nested3|Excl0] ),
+    (   memberchk(helpers(true), Options) -> Excl = Excl0 ; Excl = [inner, nested, nested2, nested3, nested4, diamond|Excl0] ),
     exclude([F]>>memberchk(F, Excl), Forms0, Forms),
     (   memberchk(verify(Goal), Options) -> true ; Goal = inf_true ),
     (   memberchk(prefilter(Pre), Options) -> true ; Pre = inf_true ),
@@ -272,7 +302,7 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     inf_slice(Deadline, Slice, NF),
     inf_time_ok,
     inf_form(Form, G, Line),
-    ( memberchk(Form, [inner, nested, nested2, nested3]) -> true ; nb_setval('$inf_helpers', none) ),
+    ( memberchk(Form, [inner, nested, nested2, nested3, nested4, diamond]) -> true ; nb_setval('$inf_helpers', none) ),
     inf_names_param(Line, Head, PNs),
     catch(call(Pre, Line), _, fail),
     inf_verify(Goal, Line), !,
@@ -395,6 +425,20 @@ inf_khint_first(Cs0, Cs) :-
     ;   Cs = Cs0
     ).
 
+%% Where the name speaks of a known concept of the concept's own type
+%% (since 2.17.0), the formulas of size 7 come right after those of size
+%% 4: the form scans the pool formula(4) made, and a call on a formula is
+%% often the whole concept. After the folds, central_binomial was `the
+%% sum of binomial(n, v) * binomial(n, v) for v from 0 to n', right,
+%% where `binomial(n + n, n)' is smaller. A concept of another type
+%% (is_prime for a count) leaves the order: the scan cost
+%% square_plus_one_primes 2 s.
+inf_khint_forms([], Fs, Fs) :- !.
+inf_khint_forms(_, [formula(4)|Fs0], [formula(4), formula(7)|Fs]) :-
+    memberchk(formula(7), Fs0), !,
+    exclude(==(formula(7)), Fs0, Fs).
+inf_khint_forms(_, Fs, Fs).
+
 inf_kc_of(kc(K, _), K) :- !.
 inf_kc_of(X, K) :- compound(X), X =.. [_|As], member(A, As), compound(A), inf_kc_of(A, K), !.
 
@@ -432,21 +476,28 @@ inf_word_(W, piece(reverse)) :- memberchk(W, [reverse, reversed, backwards]).
 inf_word_(W, form(inner)) :- memberchk(W, [perfect, abundance, abundant, deficient, sigma, mean, average, avg]).
 inf_word_(W, form(cases)) :- memberchk(W, [clamp, clip, bound, bounded, limit, limited, saturate, sign, signum, grade, classify, category, tier, bracket]).
 inf_word_(W, form(nested)) :- memberchk(W, [primes, perfects]).
+inf_word_(W, form(nested4)) :- memberchk(W, [double, iterated]).
 inf_word_(W, form(nested3)) :- memberchk(W, [primes, perfects, mean, average, avg, cumulative, running]).
+inf_word_(W, form(diamond)) :- memberchk(W, [mean, average, avg, ratio, share, fraction, proportion, prime, primes, perfect, perfects]).
 inf_word_(W, form(nested2)) :- memberchk(W, [totient, phi, coprime, coprimes, relatively]).
 inf_word_(W, piece(divides)) :- memberchk(W, [totient, phi, coprime, coprimes]).
 inf_word_(W, piece(divides)) :- memberchk(W, [primes, perfects]).
 
 %% The order of the forms: the hinted ones first, then all the rest.
+%% Since 2.17.0 a form two words of the name hint comes before a form one
+%% word hints (mean_prime: `mean' hints inner, nested3 and diamond, and
+%% `prime' diamond), the order kept among forms of one count.
 inf_forms(Hs, T, Forms) :-
     findall(F, member(form(F), Hs), Hinted0),
     inf_all_forms(T, All),
     include([F]>>memberchk(F, All), Hinted0, Hinted1),
-    inf_dedup(Hinted1, Hinted),
+    inf_dedup(Hinted1, Hinted2),
+    findall(NC-F, ( member(F, Hinted2), include(==(F), Hinted1, Fs1), length(Fs1, C), NC is -C ), CFs),
+    keysort(CFs, CFs1), pairs_values(CFs1, Hinted),
     findall(F, ( member(F, All), \+ memberchk(F, Hinted) ), Rest),
     append([formula(4)|Hinted], Rest, Forms).
 
-inf_all_forms(int, [affine, count, fold(sum), first, fold(product), fold(greatest), fold(least), formula(7), cases, iterate, inner, nested, nested2, nested3]).
+inf_all_forms(int, [affine, count, fold(sum), first, fold(product), fold(greatest), fold(least), formula(7), cases, iterate, inner, nested, nested2, nested3, nested4, diamond]).
 inf_all_forms(bool, [every, some, formula(7), cases, iterate, inner]).
 inf_all_forms(float, [affine, formula(7), fold(sum), cases]).
 inf_all_forms(string, [fold(text), formula(7), cases, iterate]).
@@ -489,41 +540,45 @@ inf_form(cases, G, Line) :-
     inf_text(X1, T1), inf_text(C, CT), inf_text(X2, T2),
     format(atom(Line), '~w is ~w when ~w, and ~w otherwise', [Head, T1, CT, T2]).
 %% Since 2.16.0, THREE CASES of two conditions, a decision list: E1 when
-%% C1, E2 when C2, and E3 otherwise. Each fact is a bit; a formula's
-%% bits are the facts it is right at, a condition's the facts it is true
-%% at and false at. E3 is chosen, then E2 right at one or more of the
-%% facts E3 is wrong at, then E1 right at all the others; C1 true at
-%% those and false where E1 is wrong, C2 true at the facts left that E3
-%% is wrong at and false where E2 is wrong. Each case takes a fact.
+%% C1, E2 when C2, and E3 otherwise; since 2.17.0 FOUR CASES too, E1
+%% when C1, E2 when C2, E3 when C3, and E4 otherwise. Each fact is a bit;
+%% a value's bits are the facts it is right at, a condition's the facts
+%% it is true at and false at. The values are chosen from the last back,
+%% each right at a fact no value after it is right at, the first right at
+%% all the facts the others leave (inf_case_values/6); then the
+%% conditions from the first, each true at every fact still left that no
+%% later value is right at, false where its own value is wrong, and
+%% taking a fact (inf_case_conds/5). The values' sizes are tried from the
+%% least total, three cases and then four at each: through 2.16.0 the
+%% first three values that fit were taken, and on twelve facts of grade
+%% the three cases `b quot (c - b) when s >= c, s quot (b quot 2) when s
+%% != (2 + a), and 1 otherwise' (the values' sizes 11 in all) came before
+%% the four `3 when s >= c, 2 when s >= b, 1 when s >= a, and 0
+%% otherwise' (4). A value may also be an int the facts give
+%% (inf_case_srxs/4): the pool makes no operation of two constants, and
+%% grade's 3 and sign's -1 were no values. A value is of size 5 at most,
+%% so a total the values left cannot reach is cut where it is chosen, and
+%% the values are 12 in size in all at most: a cases form that found
+%% nothing took its whole share, fibonacci's 1.5 s where 2.16.0's three
+%% cases took 0.1, and a bool of 22 facts 20 s, 18 of them on the totals
+%% past 12 (the conditions of each tuple of values).
 inf_form(cases, G, Line) :-
     G = g(Head, _, T, EWs, _, _),
     findall(v(W), member(_-W, EWs), Want),
     length(Want, NW), All is (1 << NW) - 1,
     inf_fpool(G, Pool),
-    findall(R-X, ( member(e(Sz, T, X, Vec), Pool), Sz =< 5, inf_right_mask(Vec, Want, 0, 0, R), R =\= 0 ), RXs0),
-    inf_first_per_key(RXs0, RXs1),
-    inf_first_n(RXs1, 200, RXs),
+    inf_case_srxs(Pool, T, Want, SRXs),
     findall(C-TM-FM, ( member(e(Sz, bool, C, CV), Pool), Sz =< 5, inf_bool_masks(CV, 0, 0, 0, TM, FM), TM =\= 0, FM =\= 0 ), Bs0),
     inf_first_per_key2(Bs0, Bs),
-    member(R3-X3, RXs),
-    Fm is All /\ \R3, Fm =\= 0,
+    between(3, 12, Tot),
+    member(K, [3, 4]), Tot >= K,
+    member(SL-RL-XL, SRXs), SL =< Tot - K + 1, Tot - SL =< 5 * (K - 1),
+    Need is All /\ \RL, Need =\= 0,
     inf_time_ok,
-    member(R2-X2, RXs), X2 \== X3,
-    R2 /\ Fm =\= 0,
-    M1 is Fm /\ \R2, M1 =\= 0,
-    member(R1-X1, RXs), X1 \== X2, X1 \== X3,
-    R1 /\ M1 =:= M1,
-    NotR1 is All /\ \R1,
-    member(C1-T1-F1, Bs),
-    T1 /\ M1 =:= M1, F1 /\ NotR1 =:= NotR1, T1 \/ F1 =:= All,
-    Rest is All /\ \T1,
-    M2 is Fm /\ Rest, M2 =\= 0,
-    NotR2 is Rest /\ \R2,
-    member(C2-T2-F2, Bs), C2 \== C1,
-    T2 /\ M2 =:= M2, F2 /\ NotR2 =:= NotR2, (T2 \/ F2) /\ Rest =:= Rest,
-    Rest /\ \T2 =\= 0, !,
-    inf_text(X1, TX1), inf_text(C1, TC1), inf_text(X2, TX2), inf_text(C2, TC2), inf_text(X3, TX3),
-    format(atom(Line), '~w is ~w when ~w, ~w when ~w, and ~w otherwise', [Head, TX1, TC1, TX2, TC2, TX3]).
+    Left is Tot - SL, K2 is K - 2,
+    inf_case_values(K2, SRXs, Need, Left, [RL-XL], Es),
+    inf_case_conds(Es, Bs, All, [], Cs), !,
+    inf_case_text(Head, Es, Cs, Line).
 
 %% count, fold, first, every and some: a range for v, then a formula of v.
 inf_form(Form, G, Line) :-
@@ -726,6 +781,184 @@ inf_form(nested3, G, Line) :-
     ),
     nb_setval('$inf_helpers', Line-Helpers).
 
+%% nested4 (since 2.17.0): A FOLD FOUR FOLDS DEEP, three helpers each a
+%% fold of the next's values: the outer over the second middle's, the
+%% second middle over the first's, the first over the inner's, the inner
+%% a fold of a formula (the double cumulative count of the primes: `the
+%% sum of sum_for_NAME(v) for v from 1 to n', `sum_for_NAME(n) is the sum
+%% of count_for_NAME(v) for v from 1 to n', `count_for_NAME(n) is the
+%% number of v from 1 to n such that count_2_for_NAME(v) == 2',
+%% `count_2_for_NAME(n) is the number of v from 1 to n such that (n rem
+%% v) == 0'). As nested3's first stage with one middle more; a middle's
+%% values seen before are not tried again.
+inf_form(nested4, G, Line) :-
+    G = g(Head, Ps, int, EWs, Hs, _),
+    member(P-int, Ps),
+    inf_time_ok,
+    inf_lctx(G, 4, l(Ranges0, _, Envs, _, _, _)),
+    inf_first_n(Ranges0, 12, Ranges),
+    findall(W, member(_-W, EWs), Wants),
+    inf_nested_ctx(P, Hs, KCap, NCtx),
+    inf_fold_cands(NCtx, [P-int], Hs, 0, 4, Cands0),
+    include([c(_, _, _, _, _, IBV)]>>forall(nth0(K, IBV, v(X)), ( integer(X), X =< K + 2 )), Cands0, Cands),
+    sub_atom(Head, Bo, 1, _, '('), sub_atom(Head, 0, Bo, _, Name),
+    empty_assoc(Seen0), nb_setval('$inf_n3seen', Seen0),
+    empty_assoc(Seen),
+    inf_fold_gen(Cands, NCtx, [], Seen, 300, Fd),
+    Fd = fd(IOp, IA, IB, IC, FVec),
+    GT =.. [g|FVec],
+    member(A2, [1, 0, 2]),
+    inf_nested_shape(MSh1),
+    inf_time_ok,
+    inf_n3_middle(MSh1, A2, GT, KCap, M1Vals),
+    inf_n3_new(m1(M1Vals)),
+    M1T =.. [g|M1Vals],
+    member(A3, [1, 0, 2]),
+    inf_nested_shape(MSh2),
+    inf_n3_middle(MSh2, A3, M1T, KCap, M2Vals),
+    inf_n3_new(m2(M2Vals)),
+    M2T =.. [g|M2Vals],
+    member(r(n(A), B, BV), Ranges),
+    inf_nested_items(BV, Envs, Wants, A, KCap, M2T, Small, Big0),
+    findall(Sh, ( inf_nested_shape(Sh), inf_nested_fits(Sh, Small) ), Shs),
+    Shs \== [],
+    exclude([B1-_]>>( B1 > 400 ), Big0, Big),
+    inf_nk_big(Big, A, KCap, P, Fd, [MSh1-A2, MSh2-A3], BigIts),
+    member(Sh, Shs),
+    inf_nested_fits(Sh, BigIts), !,
+    inf_shape_kind(MSh2, K2), inf_shape_kind(MSh1, K1),
+    inf_kind_names([K2, K1, IOp], Name, [M2Name, M1Name, IName]),
+    format(atom(M2Head), '~w(~w)', [M2Name, P]), format(atom(M2Call), '~w(v)', [M2Name]),
+    format(atom(M1Head), '~w(~w)', [M1Name, P]), format(atom(M1Call), '~w(v)', [M1Name]),
+    format(atom(IHead), '~w(~w)', [IName, P]), format(atom(ICall), '~w(v)', [IName]),
+    inf_nested_line(Sh, Head, A, B, call(M2Call, p('$g')), Line),
+    inf_nested_line(MSh2, M2Head, A3, p(P), call(M1Call, p('$g')), M2Line),
+    inf_nested_line(MSh1, M1Head, A2, p(P), call(ICall, p('$g')), M1Line),
+    ( IOp == count -> IForm = count ; IForm = fold(sum) ),
+    inf_loop_line(IForm, IHead, n(IA), IB, IC, none, ILine),
+    inf_helper_facts(M2Name, M2T, A, KCap, M2Facts),
+    inf_helper_facts(M1Name, M1T, A3, KCap, M1Facts),
+    inf_helper_facts(IName, GT, A2, KCap, IFacts),
+    nb_setval('$inf_helpers', Line-[helper(M2Name, M2Line, M2Facts, on(P, A)),
+                                    helper(M1Name, M1Line, M1Facts, on(P, A3)),
+                                    helper(IName, ILine, IFacts, on(P, A2))]).
+
+%% diamond (since 2.17.0): TWO FOLDS THAT SHARE A HELPER, a formula of
+%% two folds over v from A to n of one inner helper's values (the mean of
+%% the primes: `sum_for_NAME(n) quot count_for_NAME(n)', `sum_for_NAME(n)
+%% is the sum of (if count_2_for_NAME(v) == 2 then v else 0) for v from 1
+%% to n', `count_for_NAME(n) is the number of v from 1 to n such that
+%% count_2_for_NAME(v) == 2', and the two call `count_2_for_NAME(n) is the
+%% number of v from 1 to n such that (n rem v) == 0'). The folds are the
+%% nested form's shapes and a third, the sum of the v whose value passes a
+%% test; each shape's values at the facts are made once, from one running
+%% pass, and the formula is f + h, f - h, f * h (h looked up by the values
+%% it must have) or f quot h.
+inf_form(diamond, G, Line) :-
+    G = g(Head, [P-int], int, EWs, Hs, _),
+    inf_time_ok,
+    inf_lctx(G, 4, l(Ranges0, _, _, _, _, _)),
+    inf_first_n(Ranges0, 6, Ranges),
+    findall(v(W), member(_-W, EWs), Want),
+    inf_nested_ctx(P, Hs, KCap, NCtx),
+    inf_fold_cands(NCtx, [P-int], Hs, 0, 4, Cands0),
+    include([c(_, _, _, _, _, IBV)]>>forall(nth0(K, IBV, v(X)), ( integer(X), X =< K + 2 )), Cands0, Cands),
+    sub_atom(Head, Bo, 1, _, '('), sub_atom(Head, 0, Bo, _, Name),
+    empty_assoc(Seen),
+    inf_fold_gen(Cands, NCtx, [], Seen, 300, Fd),
+    Fd = fd(IOp, IA, IB, IC, FVec),
+    GT =.. [g|FVec],
+    member(r(n(A), B, BV), Ranges),
+    inf_time_ok,
+    findall(BB, member(v(BB), BV), BBs), length(BBs, NB), length(BV, NB),
+    min_list(BBs, MinB), MinB >= 0,
+    max_list(BBs, MaxB), MaxB =< 3000,
+    inf_n3_gall(Fd, P, KCap, GT, MaxB, GA),
+    inf_dm_vecs(MaxB, A, GA, BBs, Vecs, VIx),
+    inf_dm_pair(Vecs, VIx, Want, Op, Sh1, Sh2), !,
+    inf_shape_kind(Sh1, K1), inf_shape_kind(Sh2, K2),
+    inf_kind_names([K1, K2, IOp], Name, [N1, N2, IName]),
+    format(atom(H1), '~w(~w)', [N1, P]), format(atom(H2), '~w(~w)', [N2, P]),
+    format(atom(IHead), '~w(~w)', [IName, P]), format(atom(ICall), '~w(v)', [IName]),
+    Outer =.. [Op, p('$f'), p('$h')],
+    inf_outer_text(Outer, ['$f'-H1, '$h'-H2], OT),
+    format(atom(Line), '~w is ~w', [Head, OT]),
+    inf_nested_line(Sh1, H1, A, B, call(ICall, p('$g')), Line1),
+    inf_nested_line(Sh2, H2, A, B, call(ICall, p('$g')), Line2),
+    ( IOp == count -> IForm = count ; IForm = fold(sum) ),
+    inf_loop_line(IForm, IHead, n(IA), IB, IC, none, ILine),
+    inf_n3_run(0, KCap, Sh1, A, GT, v(0), M1Vals), M1T =.. [g|M1Vals],
+    inf_n3_run(0, KCap, Sh2, A, GT, v(0), M2Vals), M2T =.. [g|M2Vals],
+    inf_helper_facts(N1, M1T, A, KCap, F1),
+    inf_helper_facts(N2, M2T, A, KCap, F2),
+    inf_helper_facts(IName, GT, A, KCap, IFacts),
+    nb_setval('$inf_helpers', Line-[helper(N1, Line1, F1, on(P, A)),
+                                    helper(N2, Line2, F2, on(P, A)),
+                                    helper(IName, ILine, IFacts, on(P, A))]).
+
+%% The diamond's shapes: the nested form's, then the sum of the v whose
+%% value passes a test.
+inf_dm_shape(Sh) :- inf_nested_shape(Sh).
+inf_dm_shape(sumv(Op, X)) :-
+    member(X, [n(2), n(0), n(1)]),
+    member(Op, [eq, ne, lt, le, gt, ge]).
+
+%% Each shape's values at the facts' ends, the first shape of each vector
+%% kept, none constant; VIx the vectors by their values.
+inf_dm_vecs(MaxB, A, GA, BBs, Vecs, VIx) :-
+    findall(FV-Sh,
+            ( inf_dm_shape(Sh),
+              inf_n3_run(0, MaxB, Sh, A, GA, v(0), Run), RT =.. [g|Run],
+              findall(X, ( member(BB, BBs), BB1 is BB + 1, arg(BB1, RT, X) ), FV),
+              \+ memberchk(e(_), FV),
+              \+ ( FV = [F0|_], maplist(==(F0), FV) ) ),
+            Vecs0),
+    empty_assoc(I0),
+    foldl([FV-Sh, I1-L1, I2-L2]>>( get_assoc(FV, I1, _) -> I2-L2 = I1-L1 ; put_assoc(FV, I1, Sh, I2), L2 = [Sh-FV|L1] ), Vecs0, I0-[], VIx-Vecs1),
+    reverse(Vecs1, Vecs).
+
+%% Two shapes and the formula of their values that gives the facts'.
+inf_dm_pair(Vecs, VIx, Want, Op, Sh1, Sh2) :-
+    member(Sh1-FV1, Vecs),
+    (   member(Op, [add, sub, mul]),
+        inf_dm_need(Op, FV1, Want, FV2),
+        get_assoc(FV2, VIx, Sh2), Sh2 \== Sh1
+    ;   Op = quot,
+        member(Sh2-FV2, Vecs), Sh2 \== Sh1,
+        inf_vec_bin(quot, FV1, FV2, Want)
+    ).
+
+inf_dm_need(_, [], [], []).
+inf_dm_need(Op, [v(F)|Fs], [v(W)|Ws], [v(H)|Hs]) :-
+    integer(F), integer(W),
+    (   Op == add -> H is W - F
+    ;   Op == sub -> H is F - W
+    ;   F =\= 0, W mod F =:= 0, H is W // F
+    ),
+    inf_dm_need(Op, Fs, Ws, Hs).
+
+inf_shape_kind(sum, sum) :- !.
+inf_shape_kind(sumv(_, _), sum) :- !.
+inf_shape_kind(_, count).
+
+%% Names of helpers by their kinds: `sum_for_NAME', a second of a kind
+%% `sum_2_for_NAME', a third `sum_3_for_NAME'.
+inf_kind_names(Kinds, Name, Names) :-
+    inf_kind_names_(Kinds, Name, [], Names).
+
+inf_kind_names_([], _, _, []).
+inf_kind_names_([K|Ks], Name, Seen, [N|Ns]) :-
+    include(==(K), Seen, Same), length(Same, C),
+    (   C =:= 0 -> format(atom(N), '~w_for_~w', [K, Name])
+    ;   I is C + 1, format(atom(N), '~w_~w_for_~w', [K, I, Name])
+    ),
+    inf_kind_names_(Ks, Name, [K|Seen], Ns).
+
+%% A helper's facts: its values at Lo to Lo + 15 (KCap at most).
+inf_helper_facts(HName, VT, Lo, KCap, Facts) :-
+    K2 is min(KCap, Lo + 15),
+    findall(fact(HName, [K], value(X)), ( between(Lo, K2, K), K1 is K + 1, arg(K1, VT, v(X)) ), Facts).
+
 %% The first stage: a middle helper's values over 0 to KCap, then the
 %% outer over them as the nested form's.
 inf_n3_fff(Cands, NCtx, KCap, P, Ranges, Envs, Wants, Name, Head, Line, Helpers) :-
@@ -784,6 +1017,9 @@ inf_n3_step(sum, _, v(G), v(S0), R) :- !, ( inf_bin(add, S0, G, R0) -> R = R0 ; 
 inf_n3_step(count(Op, X), V, v(G), v(S0), v(S)) :-
     inf_eval(X, [v-V], v(XV)),
     ( inf_bin(Op, G, XV, v(true)) -> S is S0 + 1 ; S = S0 ).
+inf_n3_step(sumv(Op, X), V, v(G), v(S0), v(S)) :-
+    inf_eval(X, [v-V], v(XV)),
+    ( inf_bin(Op, G, XV, v(true)) -> S is S0 + V ; S = S0 ).
 
 %% A vector not tried before in this search.
 inf_n3_new(Vec) :-
@@ -795,6 +1031,11 @@ inf_n3_new(Vec) :-
 %% The big facts' items: the inner's values past the cap run directly (the
 %% nested form's, kept for the next range), the middle's by their sums.
 inf_n3_big(Big0, A, KCap, P, Fd, MSh, A2, Its) :-
+    inf_nk_big(Big0, A, KCap, P, Fd, [MSh-A2], Its).
+
+%% The same over a chain of middles, each over the one before (since
+%% 2.17.0, a fold four folds deep: two).
+inf_nk_big(Big0, A, KCap, P, Fd, Mids, Its) :-
     keysort(Big0, Big1), pairs_values(Big1, Big),
     (   Big == [] -> Its = []
     ;   last(Big, big(_, MaxB, _)),
@@ -802,8 +1043,7 @@ inf_n3_big(Big0, A, KCap, P, Fd, MSh, A2, Its) :-
         Fd = fd(_, _, _, _, FVec), GT =.. [g|FVec],
         findall(GV, ( between(0, MaxB, V), inf_nested_g(V, KCap, GT, GArr, GV0), ( GV0 = e(_) -> GV = GV0 ; GV = v(GV0) ) ), GAll),
         GT2 =.. [g|GAll],
-        inf_n3_run(0, MaxB, MSh, A2, GT2, v(0), MAll),
-        MT2 =.. [g|MAll],
+        foldl([MSh-A2, T0, T1]>>( inf_n3_run(0, MaxB, MSh, A2, T0, v(0), MAll), T1 =.. [g|MAll] ), Mids, GT2, MT2),
         findall(it(Pairs, W),
                 ( member(big(_, B, W), Big),
                   findall(V-MV, ( between(A, B, V), V1 is V + 1, arg(V1, MT2, MV0), ( MV0 = v(MV) -> true ; MV = MV0 ) ), Pairs) ),
@@ -1032,6 +1272,9 @@ inf_nested_line(sum, Head, A, B, E, Line) :-
 inf_nested_line(count(Op, X), Head, A, B, E, Line) :-
     C =.. [Op, E, X],
     inf_loop_line(count, Head, n(A), B, C, none, Line).
+inf_nested_line(sumv(Op, X), Head, A, B, E, Line) :-
+    C =.. [Op, E, X],
+    inf_loop_line(fold(sum), Head, n(A), B, ite(C, p(v), n(0)), none, Line).
 
 %% A helper's name: `sum_for_NAME', `count_for_NAME'; a second of the
 %% same kind `sum_2_for_NAME' (a third `sum_3_for_NAME'). Each fold is
@@ -1486,6 +1729,82 @@ inf_fpool(G, Pool) :-
     ).
 
 inf_first_n(L, N, F) :- length(L, Len), ( Len =< N -> F = L ; length(F, N), append(F, _, L) ).
+
+%% The values of the cases, Size-Bits-Value, the bits the facts each is
+%% right at: the formulas of size 5 at most, and (since 2.17.0) the ints
+%% the facts give, 1 000 at most in size, of size 1 after the leaves
+%% (first, clamp's `0 otherwise' came before its `x otherwise'); one of
+%% each set of facts, 200 at most.
+inf_case_srxs(Pool, T, Want, SRXs) :-
+    inf_case_consts(T, Want, RKs),
+    findall(Sz-(R-X), ( member(e(Sz, T, X, Vec), Pool), Sz =< 5, inf_right_mask(Vec, Want, 0, 0, R), R =\= 0 ), SRXs0),
+    findall(1-RX, member(1-RX, SRXs0), L1),
+    findall(1-RX, member(RX, RKs), LK),
+    findall(Sz-RX, ( member(Sz-RX, SRXs0), Sz > 1 ), L2),
+    append([L1, LK, L2], SRXs1),
+    findall(R-(Sz-R-X), member(Sz-(R-X), SRXs1), KSRXs),
+    inf_first_per_key(KSRXs, KSRXs1),
+    findall(SRX, member(_-SRX, KSRXs1), SRXs2),
+    inf_first_n(SRXs2, 200, SRXs).
+
+%% The ints the facts give, 1 000 at most in size.
+inf_case_consts(T, Want, RKs) :-
+    (   T == int
+    ->  findall(W, ( member(v(W), Want), integer(W), abs(W) =< 1000 ), Ws0),
+        sort(Ws0, Ws),
+        findall(R-n(W), ( member(W, Ws), findall(v(W), member(_, Want), WVec),
+                          inf_right_mask(WVec, Want, 0, 0, R) ), RKs)
+    ;   RKs = []
+    ).
+
+%% `H is E1 when C1, ..., and EK otherwise'.
+inf_case_text(Head, Es, Cs, Line) :-
+    append(Es1, [_-XL], Es),
+    findall(Tx, ( nth1(I, Es1, _-X), nth1(I, Cs, C), inf_text(X, XT), inf_text(C, CT),
+                  format(atom(Tx), '~w when ~w', [XT, CT]) ), Txs),
+    atomic_list_concat(Txs, ', ', Body),
+    inf_text(XL, LT),
+    format(atom(Line), '~w is ~w, and ~w otherwise', [Head, Body, LT]).
+
+%% inf_case_values(+K, +SRXs, +Need, +Left, +Es0, -Es): K + 1 values
+%% more before Es0 (the last of them first), their sizes Left in all,
+%% Need the facts no value of Es0 is right at: each takes one of them,
+%% and the first takes all that are left. The caller tries the totals
+%% from the least, so the values of the smallest sentence come first.
+inf_case_values(0, SRXs, Need, Left, Es0, [R-X|Es0]) :- !,
+    member(S-R-X, SRXs), S =:= Left,
+    R /\ Need =:= Need,
+    \+ memberchk(_-X, Es0).
+inf_case_values(K, SRXs, Need, Left, Es0, Es) :-
+    member(S-R-X, SRXs), S =< Left - K, Left - S =< 5 * K,
+    R /\ Need =\= 0,
+    \+ memberchk(_-X, Es0),
+    Need1 is Need /\ \R, Need1 =\= 0,
+    inf_time_ok,
+    K1 is K - 1, Left1 is Left - S,
+    inf_case_values(K1, SRXs, Need1, Left1, [R-X|Es0], Es).
+
+%% inf_case_conds(+Es, +Bs, +Rem, +Used, -Cs): a condition for each value
+%% but the last, Rem the facts no condition before has taken.
+inf_case_conds([R-_], _, Rem, _, []) :- !,
+    Rem /\ \R =:= 0.
+%% Two conditions true at the same facts of Rem are one from here on (a
+%% condition is defined on all of Rem): the first of each is tried alone.
+%% Without it each tuple of values tried every condition at each level,
+%% and a bool of 22 facts took 19 s to find no cases.
+inf_case_conds([R-_|Es], Bs, Rem, Used, [C|Cs]) :-
+    foldl([R1-_, L0, L1]>>( L1 is L0 \/ R1 ), Es, 0, Later),
+    Must is Rem /\ \Later,
+    findall(TR-C0, ( member(C0-TM-FM, Bs),
+                     (TM \/ FM) /\ Rem =:= Rem,
+                     TR is TM /\ Rem, TR =\= 0, TR =\= Rem,
+                     TR /\ \R =:= 0,
+                     TR /\ Must =:= Must,
+                     \+ memberchk(C0, Used) ), TCs0),
+    inf_first_per_key(TCs0, TCs),
+    member(TR-C, TCs),
+    Rem1 is Rem /\ \TR,
+    inf_case_conds(Es, Bs, Rem1, [C|Used], Cs).
 
 %% A formula's facts as bits (since 2.16.0): the facts it is right at.
 inf_right_mask([], [], _, R, R).
@@ -1998,7 +2317,12 @@ inf_iter_states(4, _, _, Seqs, Envs, int, Want, States) :-
 %% y or s * y (y one of t, u and w), t becomes u, u becomes w, and w a
 %% linear formula of t, u and w (the sum of the tribonacci numbers). Each
 %% state starts from 0 or 1. The four states are searched first: theirs
-%% is the smaller search.
+%% is the smaller search. Since 2.17.0 a third shape, A WINDOW THAT IS
+%% NOT LINEAR: s becomes s + y or s * y (y one of t and u: the sum or the
+%% product of the window's own terms), t becomes u, and u any formula of
+%% t, u and x of size 3 at most (`u becomes t * u'), t and u starting
+%% from 0, 1 or 2 (from 0 and 1 a product of the two is 0 or 1 for
+%% ever).
 inf_iter_states(acc, _, _, Seqs, Envs, int, Want, States) :-
     inf_state_starts(int, Starts),
     inf_iter3_pools(_, FPool),
@@ -2022,6 +2346,14 @@ inf_iter_states(acc, _, _, Seqs, Envs, int, Want, States) :-
         ( inf_time_ok -> true ; !, fail ),
         inf_iter_fits_short(Seqs, Envs, [s-S0-Acc, t-T0-p(u), u-U0-p(u)], s, Want),
         member(_-F, KEs),
+        States = [s-S0-Acc, t-T0-p(u), u-U0-F]
+    ;   member(S0, Starts),
+        member(Op, [add, mul]), member(Y, [p(t), p(u)]),
+        Acc =.. [Op, p(s), Y],
+        member(T0, [n(0), n(1), n(2)]), member(U0, [n(0), n(1), n(2)]),
+        ( inf_time_ok -> true ; !, fail ),
+        inf_iter_fits_short(Seqs, Envs, [s-S0-Acc, t-T0-p(u), u-U0-p(u)], s, Want),
+        member(F, FPool),
         States = [s-S0-Acc, t-T0-p(u), u-U0-F]
     ),
     inf_iter_fits(Seqs, Envs, States, s, Want).
@@ -2226,14 +2558,18 @@ inf_pool(Envs, Vars, _, Hs, MaxS, Pool) :-
 %% same values as a formula before it is dropped.
 inf_kc_more(Levels, MaxS, Seen0, More) :-
     nb_current('$inf_known', Ks),
-    findall(K-TA-T, ( member(known(K, [TA], T, _), Ks), inf_known_on(K, [TA], T) ), K1s),
-    K1s \== [], MaxS >= 4, !,
+    findall(K-[TA]-T, ( member(known(K, [TA], T, _), Ks), inf_known_on(K, [TA], T) ), K1s),
+    findall(K-[TA, TB]-T, ( member(known(K, [TA, TB], T, _), Ks), inf_known_on(K, [TA, TB], T) ), K2s),
+    append(K1s, K2s, KAs),
+    KAs \== [], MaxS >= 4, !,
     Top is min(MaxS, 5),
+    ( memberchk(1-Lv1, Levels) -> true ; Lv1 = [] ),
+    findall(TL-B-BVec, ( member(e(_, TL, B, BVec), Lv1), ( B = p(_) ; B = n(_) ) ), Leaves),
     findall(Sz-TA-A-Vec,
             ( between(2, Top, Sz), member(Sz-L, Levels),
               inf_first_n(L, 1500, L1),
               member(e(_, TA, A, Vec), L1),
-              memberchk(_-TA-_, K1s),
+              once(( member(_-KTs-_, KAs), memberchk(TA, KTs) )),
               \+ inf_kc_arg(A),
               \+ inf_kc_of(A, _),
               \+ ( member(v(X), Vec), \+ ( integer(X), X >= -10000, X =< 10000 ) ) ), Args0),
@@ -2243,28 +2579,48 @@ inf_kc_more(Levels, MaxS, Seen0, More) :-
     nb_getval('$inf_ds', DS),
     statistics(cputime, T0),
     KD is T0 + max(1.0, DS / 10),
-    inf_kc_more_(Args, K1s, KD, Seen0, [], More).
+    inf_kc_more_(Args, KAs, Leaves, KD, Seen0, [], More).
 inf_kc_more(_, _, _, []).
 
 %% A call's cost on an argument: its greatest value, in size.
 inf_kc_cost(Vec, C) :-
     foldl([R, M0, M1]>>( R = v(X) -> M1 is max(M0, abs(X)) ; M1 = M0 ), Vec, 0, C).
 
-inf_kc_more_([], _, _, _, Acc, More) :- reverse(Acc, More).
-inf_kc_more_([Sz-TA-A-Vec|Args], K1s, KD, Seen0, Acc0, More) :-
+%% Since 2.17.0 a concept of two parameters too: the formula in one place
+%% and a leaf of the pool (a variable or a constant) in the other,
+%% `binomial((2 * n) + 1, n)', two sizes more than the formula (a call on
+%% two leaves or operations of two leaves is the pool's own, inf_binary/6).
+inf_kc_more_([], _, _, _, _, Acc, More) :- reverse(Acc, More).
+inf_kc_more_([Sz-TA-A-Vec|Args], KAs, Leaves, KD, Seen0, Acc0, More) :-
     (   inf_time_ok, statistics(cputime, Tn), Tn < KD
-    ->  Sz1 is Sz + 1,
-        foldl([K-TK-T, S0-Ac0, S1-Ac1]>>(
-                  (   TK == TA,
-                      inf_kc_vec(K, Vec, KVec),
-                      \+ inf_all_errors(KVec),
+    ->  findall(KSz-T-Call-KVec,
+                (   member(K-[TA]-T, KAs),
+                    KSz is Sz + 1, Call = kc(K, [A]),
+                    inf_kc_vec(K, Vec, KVec)
+                ;   member(K-[T1, T2]-T, KAs),
+                    KSz is Sz + 2,
+                    member(TL-B-BVec, Leaves),
+                    (   T1 == TA, T2 == TL, Call = kc(K, [A, B]), inf_kc_vec2(K, Vec, BVec, KVec)
+                    ;   T1 == TL, T2 == TA, Call = kc(K, [B, A]), inf_kc_vec2(K, BVec, Vec, KVec)
+                    )
+                ), Calls),
+        foldl([KSz-T-Call-KVec, S0-Ac0, S1-Ac1]>>(
+                  (   \+ inf_all_errors(KVec),
                       \+ get_assoc(T-KVec, S0, _)
-                  ->  put_assoc(T-KVec, S0, x, S1), Ac1 = [e(Sz1, T, kc(K, [A]), KVec)|Ac0]
+                  ->  put_assoc(T-KVec, S0, x, S1), Ac1 = [e(KSz, T, Call, KVec)|Ac0]
                   ;   S1 = S0, Ac1 = Ac0
-                  )), K1s, Seen0-Acc0, Seen1-Acc1),
-        inf_kc_more_(Args, K1s, KD, Seen1, Acc1, More)
+                  )), Calls, Seen0-Acc0, Seen1-Acc1),
+        inf_kc_more_(Args, KAs, Leaves, KD, Seen1, Acc1, More)
     ;   reverse(Acc0, More)
     ).
+
+inf_kc_vec2(_, [], [], []).
+inf_kc_vec2(K, [R|Rs], [Q|Qs], [P|Ps]) :-
+    (   R = v(X), Q = v(Y) -> inf_kcall(K, [X, Y], P)
+    ;   R = e(_) -> P = R
+    ;   P = Q
+    ),
+    inf_kc_vec2(K, Rs, Qs, Ps).
 
 inf_kc_vec(_, [], []).
 inf_kc_vec(K, [R|Rs], [Q|Qs]) :-

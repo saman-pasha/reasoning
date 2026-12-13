@@ -376,7 +376,15 @@ writers write it.
   other: a fold of a fold of a fold (`cumulative_prime_count(n) is the
   sum of count_for_NAME(v) for v from 1 to n`, the middle helper counting
   the v whose inner helper, the number of divisors, is 2) and a formula
-  of a fold of a fold (`count_for_NAME(n) * 2`) (`test/infer.pl`).
+  of a fold of a fold (`count_for_NAME(n) * 2`). Since 2.17.0 a known
+  concept of two parameters takes a bigger formula (`central_binomial(n)
+  is binomial(n + n, n)`), the cases form FOUR CASES (`grade(s, a, b, c)
+  is 3 when s >= c, 2 when s >= b, 1 when s >= a, and 0 otherwise`), the
+  iteration AN ACCUMULATOR ALONG A WINDOW THAT IS NOT LINEAR (`u becomes
+  t * u`), the form `nested4` A FOLD FOUR FOLDS DEEP (three helpers in a
+  chain), and the form `diamond` TWO FOLDS THAT SHARE A HELPER
+  (`mean_prime(n) is sum_for_NAME(n) quot count_for_NAME(n)`, both
+  helpers calling the one that counts the divisors) (`test/infer.pl`).
 - METHOD B THE FOUNDATION (since 2.15.0): `program_derive/3`'s
   `library(File)` keeps the concepts of each program made in a LIBRARY
   (concept(Name, Sig, Line, Refuses, Ranges, Facts) terms); a later task
@@ -387,7 +395,8 @@ writers write it.
   is_prime and count_divisors, no call of a model). Since 2.16.0 it
   invents two concepts together where no library holds them:
   `cumulative_prime_count` from thirteen facts alone, its program right
-  from 0 to 60.
+  from 0 to 60; since 2.17.0 three: `mean_prime` (two helpers that share
+  the third) and `double_cumulative_prime_count` (three in a chain).
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a

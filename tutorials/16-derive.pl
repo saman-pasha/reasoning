@@ -109,6 +109,16 @@
 %% (`is_prime(1 + (v * v))'), finds three cases of two conditions and an
 %% accumulator along a window of three or four states (test/infer.pl).
 %%
+%% TWO FOLDS THAT SHARE A HELPER (since 2.17.0). From thirteen facts of
+%% mean_prime alone (the mean of the primes up to n), with no model and
+%% no library, program_compose/4 finds `sum_for_NAME(n) quot
+%% count_for_NAME(n)': two helpers, the sum and the number of the v whose
+%% divisors are two, and both call ONE third helper, the number of
+%% divisors, which the program defines once. Section 14 shows it. The
+%% search also finds a fold four folds deep (three helpers in a chain), a
+%% known concept of two parameters on a bigger formula (`binomial(n + n,
+%% n)'), four cases and a window that is not linear (test/infer.pl).
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -131,6 +141,7 @@ main :-
     fold_of_fold,
     a_library,
     two_invented,
+    a_shared_helper,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -547,6 +558,34 @@ two_invented :-
         must('the inputs from 0 to 60 it gets wrong', Bad, [])
     ;   must('the program is composed', R, planned)
     ).
+
+%% ---- 14. two folds that share a helper ------------------------------------------
+
+%% From thirteen facts alone, with no model and no library: the search
+%% names three helpers, and two of them call the third.
+a_shared_helper :-
+    retractall(reason_live_stub(_, _, _)),
+    reason_live_stats_reset,
+    findall(fact(mean_prime, [X], value(M)),
+            ( member(X, [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 20, 30]), lesson_mean_prime(X, M) ), Fs),
+    program_compose(sig(mean_prime, [n-int], int), Fs, [ranges([range(n, 2, 100)])], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    must('the calls of the model', NC, 0),
+    (   R = planned(P, Sheets, Log)
+    ->  findall(H, member(round(helper(H), []), Log), Hs),
+        must('the helpers it invented', Hs, [sum_for_mean_prime, count_for_mean_prime, count_2_for_mean_prime]),
+        findall(F, member(sheet(F, _, _, _, _, _, _), Sheets), Fns0), msort(Fns0, Fns),
+        must('the functions of the program', Fns,
+             [count_2_for_mean_prime, count_for_mean_prime, mean_prime, sum_for_mean_prime]),
+        findall(X, ( between(2, 100, X), lesson_mean_prime(X, M), program_call(P, mean_prime, [X], O), O \== value(M) ), Bad),
+        must('the inputs from 2 to 100 it gets wrong', Bad, [])
+    ;   must('the program is composed', R, planned)
+    ).
+
+lesson_mean_prime(X, M) :-
+    aggregate_all(count, ( between(2, X, V), \+ ( between(2, V, D), D * D =< V, V mod D =:= 0 ) ), C),
+    aggregate_all(sum(V), ( between(2, X, V), \+ ( between(2, V, D), D * D =< V, V mod D =:= 0 ) ), S),
+    M is S // C.
 
 lesson_cumulative(X, S) :-
     aggregate_all(sum(C), ( between(1, X, V), lesson_count_primes(V, C) ), S).

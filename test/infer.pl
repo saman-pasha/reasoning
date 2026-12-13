@@ -106,13 +106,31 @@ ti(sig(fibonacci_square_sum, [n-int], int), [[0]-0, [1]-1, [2]-2, [3]-6, [4]-15,
 ti(sig(tribonacci_sum, [n-int], int), [[0]-0, [1]-0, [2]-0, [3]-1, [4]-2, [5]-4, [6]-8, [7]-15, [8]-28, [10]-96],
    [[N], S]>>( N1 is N - 1, findall(T, ( between(0, N1, I), ti_trib(I, T) ), Ts), sum_list(Ts, S) ), Ins) :-
     findall([N], between(0, 40, N), Ins).
+%% Since 2.17.0 a window that is not linear: the sum of the powers of
+%% two at the fibonacci numbers, u becomes t * u from t = 1 and u = 2 (at
+%% 10 u becomes 2 ** 89, past 64 bits).
+ti(sig(fibonacci_power_sum, [n-int], int), [[0]-0, [1]-1, [2]-3, [3]-5, [4]-9, [5]-17, [6]-49, [7]-305, [8]-8497],
+   [[N], S]>>ti_fps(N, 0, 1, 2, S), Ins) :-
+    findall([N], between(0, 9, N), Ins).
 ti(sig(clamp, [x-int, lo-int, hi-int], int),
    [[5, 0, 10]-5, [-3, 0, 10]-0, [15, 0, 10]-10, [0, 0, 10]-0, [10, 0, 10]-10, [7, 2, 4]-4, [1, 2, 4]-2, [3, 2, 4]-3, [-8, -5, 5]-(-5), [9, -5, 5]-5],
    [[X, Lo, Hi], C]>>( X < Lo -> C = Lo ; X > Hi -> C = Hi ; C = X ), Ins) :-
     findall([X, Lo, Hi], ( between(-12, 12, X), between(-4, 4, Lo), member(D, [0, 1, 3, 7]), Hi is Lo + D ), Ins).
+%% Since 2.17.0 four cases of three conditions (grade), the values ints
+%% the facts give, and the smallest values first.
+ti(sig(grade, [s-int, a-int, b-int, c-int], int),
+   [[95, 50, 70, 90]-3, [75, 50, 70, 90]-2, [55, 50, 70, 90]-1, [20, 50, 70, 90]-0, [10, 5, 8, 12]-2, [8, 5, 8, 12]-2,
+    [6, 5, 8, 12]-1, [3, 5, 8, 12]-0, [40, 10, 30, 40]-3, [31, 10, 30, 40]-2, [12, 10, 30, 40]-1, [0, 10, 30, 40]-0,
+    [90, 60, 80, 85]-3, [84, 60, 80, 85]-2, [61, 60, 80, 85]-1, [59, 60, 80, 85]-0, [7, 1, 2, 3]-3, [2, 1, 2, 3]-2,
+    [1, 1, 2, 3]-1, [-4, 1, 2, 3]-0, [33, 20, 25, 33]-3, [26, 20, 25, 33]-2, [24, 20, 25, 33]-1, [19, 20, 25, 33]-0],
+   [[S, A, B, C], G]>>( S >= C -> G = 3 ; S >= B -> G = 2 ; S >= A -> G = 1 ; G = 0 ), Ins) :-
+    findall([S, A, B, C], ( member(A-B-C, [1-2-3, 2-5-9, 0-4-8, 3-6-10, -5-0-5]), between(-7, 12, S) ), Ins).
 ti(sig(gcd, [a-int, b-int], int), [[12, 18]-6, [7, 5]-1, [0, 9]-9, [9, 0]-9, [-12, 18]-6, [100, 75]-25, [-20, 18]-2, [-9, 0]-9],
    [[A, B], G]>>(G is gcd(A, B)), Ins) :-
     findall([A, B], ( between(0, 12, I), between(0, 8, J), A is I * 7 - 20, B is J * 9 ), Ins).
+
+ti_fps(0, S, _, _, S) :- !.
+ti_fps(N, S0, T, U, S) :- N1 is N - 1, S1 is S0 + T, U1 is T * U, ti_fps(N1, S1, U, U1, S).
 
 ti_fact(0, 1) :- !.
 ti_fact(N, F) :- M is N - 1, ti_fact(M, F0), F is F0 * N.
@@ -388,7 +406,28 @@ tn(sig(cumulative_prime_count, [n-int], int),
    [[N], S]>>aggregate_all(sum(C), ( between(1, N, V), tn_pi(V, C) ), S), Ins) :-
     findall([N], between(0, 80, N), Ins).
 
+%% Since 2.17.0: two folds that share a helper, a formula of the two
+%% (mean_prime: the sum of the primes up to n quot their number); no
+%% fact below 2, where the number is 0.
+tn(sig(mean_prime, [n-int], int),
+   [[2]-2, [3]-2, [4]-2, [5]-3, [6]-3, [7]-4, [8]-4, [10]-4, [11]-5, [12]-5, [13]-6, [20]-9, [30]-12],
+   [[N], M]>>( aggregate_all(count, ( between(2, N, W), tn_prime(W) ), Cn),
+               aggregate_all(sum(W), ( between(2, N, W), tn_prime(W) ), Sm),
+               M is Sm // Cn ), Ins) :-
+    findall([N], between(2, 80, N), Ins).
+
+%% Since 2.17.0: a fold four folds deep, three helpers each a fold of
+%% the next's values (double_cumulative_prime_count: the sum over v of
+%% cumulative_prime_count(v)); the inputs to 30, the program's work
+%% growing as n to the fourth.
+tn(sig(double_cumulative_prime_count, [n-int], int),
+   [[0]-0, [1]-0, [2]-1, [3]-4, [4]-9, [5]-17, [6]-28, [7]-43, [8]-62, [10]-112, [12]-181, [20]-706, [30]-2095],
+   [[N], S]>>aggregate_all(sum(C), ( between(1, N, V), aggregate_all(sum(P), ( between(1, V, W), tn_pi(W, P) ), C) ), S), Ins) :-
+    findall([N], between(0, 30, N), Ins).
+
 tn_pi(V, C) :- aggregate_all(count, ( between(2, V, W), \+ ( between(2, W, D), D * D =< W, W mod D =:= 0 ) ), C).
+
+tn_prime(W) :- W >= 2, \+ ( between(2, W, D), D * D =< W, W mod D =:= 0 ).
 
 inner :-
     section('a fold inside a formula: a helper concept the search defines'),
@@ -457,6 +496,15 @@ tk(sig(fib_sum, [n-int], int), [[0]-0, [1]-1, [2]-2, [3]-4, [4]-7, [5]-12, [6]-2
 tk(sig(square_plus_one_primes, [n-int], int), [[0]-0, [1]-1, [2]-2, [3]-2, [4]-3, [5]-3, [6]-4, [10]-5, [14]-6, [20]-8, [30]-10, [40]-12],
    'square_plus_one_primes(n) is the number of v from 1 to n such that is_prime(1 + (v * v))').
 
+%% Since 2.17.0 a concept of two parameters on a bigger formula, and the
+%% formulas of size 7 first where the name speaks of a known concept of
+%% the concept's type (before the folds the search gave the sum of the
+%% squares of binomial(n, v), right and bigger).
+tk2(sig(central_binomial, [n-int], int), [[0]-1, [1]-2, [2]-6, [3]-20, [4]-70, [5]-252, [6]-924, [8]-12870, [10]-184756],
+    'central_binomial(n) is binomial(n + n, n)').
+tk2(sig(odd_central_binomial, [n-int], int), [[0]-1, [1]-3, [2]-10, [3]-35, [4]-126, [5]-462, [6]-1716, [8]-24310, [10]-352716],
+    'odd_central_binomial(n) is binomial(n + (1 + n), n)').
+
 known :-
     section('the concepts the search knows: a call of each is a leaf'),
     Ks = [known(is_prime, [int], bool, tk_prime), known(fib, [int], int, tk_fib)],
@@ -465,11 +513,27 @@ known :-
              findall(fact(N, As, value(V)), member(As-V, Fs0), Fs),
              ( infer_definition(Sig, Fs, [deadline(30), concepts(Ks)], Line) -> true ; Line = none ),
              check(N, Line, Want) )),
+    Ks2 = [known(binomial, [int, int], int, tk_binom), known(is_prime, [int], bool, tk_prime)],
+    forall(tk2(Sig, Fs0, Want),
+           ( Sig = sig(N, _, _),
+             findall(fact(N, As, value(V)), member(As-V, Fs0), Fs),
+             ( infer_definition(Sig, Fs, [deadline(30), concepts(Ks2)], Line) -> true ; Line = none ),
+             check(N, Line, Want) )),
     Sig1 = sig(count_primes, [n-int], int),
     findall(fact(count_primes, As, value(V)), ( tk(Sig1, Fs1, _), member(As-V, Fs1) ), Fs2),
     ( infer_definition(Sig1, Fs2, [deadline(3)], L2) -> true ; L2 = none ),
     yes_no(sub_atom(L2, _, _, _, 'is_prime('), Y2),
     check('no concept known: no call of one', Y2, no).
+
+tk_binom([N, K], B) :-
+    integer(N), integer(K),
+    (   ( K < 0 ; K > N ) -> B = 0
+    ;   K1 is min(K, N - K),
+        (   K1 =:= 0 -> B = 1
+        ;   numlist(1, K1, Js),
+            foldl([J, A0, A]>>( A is A0 * (N - J + 1) // J ), Js, 1, B)
+        )
+    ).
 
 tk_prime([N], B) :- ( N > 1, \+ ( between(2, N, D), D * D =< N, N mod D =:= 0 ) -> B = true ; B = false ).
 
