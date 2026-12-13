@@ -42,6 +42,16 @@
 %% right. That concept takes the fact and is asked again. Sections 2 to 5
 %% turn the probe off (probes(0)); section 6 shows it.
 %%
+%% THE REASONING'S OWN DEFINITIONS (since 2.10.0). The model's facts are
+%% data: after each answer the reasoning SEARCHES a definition from them
+%% (coding/plan/infer.pl), smallest first, in the same sentence forms. The
+%% first question also asks the OUTCOMES of the probe's inputs, which the
+%% search never sees and which hold what it finds. Where the model's
+%% definition does not read, the reasoning's takes its place and no repair
+%% is asked; where it names new concepts and the outcomes hold the
+%% reasoning's, the new concepts are never asked about. Sections 2 to 6
+%% turn this off (infer(false)) to show 2.9.0's flow; section 7 shows it.
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -57,6 +67,7 @@ main :-
     written,
     the_task_cases,
     the_probe,
+    own_definitions,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -102,12 +113,12 @@ lesson_stub(Key, Round, Lines) :-
 lesson_program(P) :-
     lesson_stubs,
     plan_task(is_prime, _, Task, _),
-    program_derive(Task, [name(lesson), probes(0)], planned(P, _, _)).
+    program_derive(Task, [name(lesson), probes(0), infer(false)], planned(P, _, _)).
 
 a_concept_found :-
     lesson_stubs,
     plan_task(is_prime, _, Task, _),
-    program_derive(Task, [name(lesson), probes(0)], Result),
+    program_derive(Task, [name(lesson), probes(0), infer(false)], Result),
     (   Result = planned(_, Sheets, Log)
     ->  must('the questions the reasoning asked', Log,
              [round(derive(is_prime), []), round(derive(count_divisors), [])]),
@@ -137,7 +148,7 @@ a_repair :-
                 [Def, 'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(12345) is 15.',
                  'FACT: digit_sum(-9223372036854775808) raises int_overflow.']),
     plan_task(digit_sum, _, Task, _),
-    program_derive(Task, [name(lesson), probes(0)], Result),
+    program_derive(Task, [name(lesson), probes(0), infer(false)], Result),
     (   Result = planned(P, _, Log)
     ->  findall(R, member(round(R, _), Log), Rs),
         must('the rounds', Rs, [derive(digit_sum), check, derive_repair(digit_sum)]),
@@ -216,7 +227,7 @@ lesson_running_max_([X|Xs], M0, [M|Ms]) :- M is max(M0, X), lesson_running_max_(
 the_probe :-
     probe_stubs,
     plan_task(running_max, _, Task, _),
-    program_derive(Task, [name(lesson)], Result),
+    program_derive(Task, [name(lesson), infer(false)], Result),
     (   Result = planned(P, _, Log)
     ->  findall(R, ( member(round(R, _), Log), R \= derive_fact(_) ), Rs),
         must('the rounds, the questions about the calls aside', Rs,
@@ -229,6 +240,63 @@ the_probe :-
     ;   must('the program is made', Result, planned)
     ).
 
+%% ---- 7. the reasoning's own definitions ----------------------------------------
+
+%% Two answers, one question each. factorial: the model's sentence puts a
+%% product inside a case, which no form reads; the reasoning finds `the
+%% product of v for v from 1 to n' from the facts and no repair is asked.
+%% digit_sum: the model's sentence calls sum_of_digits, a new concept; the
+%% reasoning finds an iteration from the facts, the outcomes of the probe's
+%% inputs hold it, and sum_of_digits is never asked about.
+own_definitions :-
+    retractall(reason_live_stub(_, _, _)),
+    lesson_stub('THE CONCEPT TO DEFINE:\nfactorial(n: int)', derive,
+                ['REFUSES: it raises negative_input when n < 0.',
+                 'DEFINITION: factorial(n) is 1 when n == 0, the product of v for v from 1 to n otherwise.',
+                 'FACT: factorial(0) is 1.', 'FACT: factorial(1) is 1.', 'FACT: factorial(5) is 120.',
+                 'FACT: factorial(10) is 3628800.', 'FACT: factorial(20) is 2432902008176640000.',
+                 'FACT: factorial(21) raises int_overflow.', 'FACT: factorial(-1) raises negative_input.']),
+    plan_task(factorial, _, T1, _),
+    reason_live_stats_reset,
+    program_derive(T1, [name(lesson), probes(0)], R1),
+    reason_live_stats(S1), memberchk(calls-N1, S1),
+    (   R1 = planned(P1, Sh1, L1)
+    ->  findall(R-K, ( member(round(R, Fs), L1), length(Fs, K) ), Rs1),
+        must('factorial: the rounds and their faults', Rs1, [derive(factorial)-1, infer(factorial)-0]),
+        must('factorial: the questions', N1, 1),
+        memberchk(sheet(factorial, _, _, _, C1, _, _), Sh1),
+        show('the reasoning\'s computation', C1),
+        plan_task_check(P1, factorial, W1),
+        must('the cases of the task factorial it gets wrong', W1, [])
+    ;   must('factorial is made', R1, planned)
+    ),
+    retractall(reason_live_stub(_, _, _)),
+    dv_sig_probe_calls(sig(digit_sum, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), lesson_digit_sum(X, D),
+                 format(atom(L), 'OUTCOME: digit_sum(~w) is ~w.', [X, D]) ), OLs),
+    append(['DEFINITION: digit_sum(n) is sum_of_digits(abs(n)).',
+            'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(7) is 7.', 'FACT: digit_sum(123) is 6.',
+            'FACT: digit_sum(9999) is 36.', 'FACT: digit_sum(-45) is 9.', 'FACT: digit_sum(1000) is 1.',
+            'FACT: digit_sum(-9223372036854775808) raises int_overflow.'], OLs, Ls2),
+    lesson_stub('THE CONCEPT TO DEFINE:\ndigit_sum(n: int)', derive, Ls2),
+    plan_task(digit_sum, _, T2, _),
+    reason_live_stats_reset,
+    program_derive(T2, [name(lesson)], R2),
+    reason_live_stats(S2), memberchk(calls-N2, S2),
+    (   R2 = planned(P2, Sh2, L2)
+    ->  findall(R, member(round(R, _), L2), Rs2),
+        must('digit_sum: the rounds', Rs2, [derive(digit_sum), infer(digit_sum), probe]),
+        must('digit_sum: the questions', N2, 1),
+        findall(F, member(sheet(F, _, _, _, _, _, _), Sh2), Fs2),
+        must('the functions of the program: no sum_of_digits', Fs2, [digit_sum]),
+        plan_task_check(P2, digit_sum, W2),
+        must('the cases of the task digit_sum it gets wrong', W2, [])
+    ;   must('digit_sum is made', R2, planned)
+    ).
+
+lesson_digit_sum(X, S) :-
+    Y is abs(X), number_codes(Y, Cs),
+    foldl([C, A0, A]>>(A is A0 + C - 0'0), Cs, 0, S).
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support

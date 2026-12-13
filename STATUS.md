@@ -12,6 +12,64 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.10.0: method B, the reasoning defines what it can itself
+
+The owner: "So reasoning couldn't solve anything and asks every little
+steps from the model, review and try use less model call and use more
+reasoning inference power in method B". A MINOR: a new module
+(`coding/plan/infer.pl`), two options of `program_derive/3` (`infer(B)`,
+`infer_seconds(S)`), new rounds (`infer`, `switch`) and a new prompt.
+
+- **The review.** In 2.9.0 the reasoning read and checked, and the model
+  did all the defining: every concept a definition named was a question,
+  every fault a repair question, and the probe a question of its own.
+- **The search** (`infer_definition/4`): sentences of the definition
+  language, smallest first in each form, with two formulas of the same
+  values over the facts kept once; the name's words order the forms. A
+  sentence that fits every fact is held to the real check (the concept's
+  program, its facts, its edges). A sentence that names no parameter is
+  never taken. `test/infer.pl` holds 14 forms to a Prolog reference on
+  inputs the facts do not have.
+- **The rules** (`dv_reason/10`): the reasoning's definition takes the
+  model's place where the model's does not read (no repair is asked);
+  where the model's names new concepts and the outcomes the first
+  question asked of the probe's inputs (held out from the search) hold
+  the reasoning's (the new concepts are never asked about); and where
+  the two agree on 24 inputs within the ranges.
+- **Fewer questions without the search**: the first question asks those
+  outcomes, so the probe asks nothing of its own; the new concepts of one
+  definition are asked in one question (`CONCEPT:` parts, four at most);
+  a fault is mended first with no question (`dv_mend/4`, `dv_suspect/3`):
+  a helper below the fault that the reasoning defined gets the model's
+  definition back, a concept's own fault goes to a new search held to the
+  whole program and the outcomes, and only then is a repair asked.
+- **The live run** (35 tasks, btree_levels aside; REASON_LIVE_EFFORT=
+  medium, REASON_LIVE_MAX_TOKENS=64000, 4 workers): **35 of 35 made**, every
+  case right by the reference and in Cocolog, Python and C, against 32 of
+  35 in 2.9.0 (merge_sorted, is_prime and running_max were not made);
+  **76 questions against 110** (-31 %). 20 tasks took one question;
+  calculate 6 where 2.9.0 took 16; is_prime 13 (2.9.0: 11, not made). The
+  reasoning's definition took the model's place 8 times; most of the
+  saving is the probe's outcomes in the first answer and the batched
+  helpers. The final code's run was answered from `cache/` alone; the
+  release's runs asked 82 new questions, 436 971 completion tokens. The
+  lines are in `tools/plan/results.txt`.
+- **What the first code got wrong** (each found by the live run, each with
+  a test): the search raised int_overflow in 8 tasks whose facts were near
+  2^63 (the cap of v, the affine fit; every error in the search is now "no
+  definition"); a helper `first_occurrence(xs, i) is 0` fit its facts and
+  broke second_largest, its fault said of the caller (the constant rule,
+  and the callee suspected first); without held-out outcomes the lesson's
+  is_prime from four facts was wrong on three of the task's cases (the
+  rule on new concepts); a mend of max_upto fit its facts and broke
+  running_max's (a mend is held to the whole program); the model wrote
+  the prompt's gloss `the text of the strings E` into caesar's sentence
+  three times (read as `the text of E`).
+- **Not done**: a fold inside a formula (is_perfect's sum of divisors
+  compared with n) and a string or list result are not searched; the
+  owner's next question, one call a cycle (all of a cycle's questions in
+  one), is the next step.
+
 ## 2.9.0: method B's probe, the reasoning finds the concept at fault
 
 The owner: "Commit and push, fix repair loop to reach 300/300". A MINOR:

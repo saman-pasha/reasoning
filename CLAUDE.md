@@ -402,6 +402,44 @@ session must keep:
     of a type takes it through `dv_sig_terms/3` -- the first cut matched
     `list(T)` against the text, made no probe input at all, and the stub
     test was green over it.
+* **reasoning 2.10.0: the reasoning defines what it can itself** (the
+  owner: "use less model call and use more reasoning inference power in
+  method B"). `coding/plan/infer.pl` searches a definition from a
+  concept's facts, and `dv_reason/10` decides between it and the model's
+  after each answer; STATUS.md's 2.10.0 entry has the rules and the live
+  run. What keeps it sound:
+  - **A definition found from a few facts is a guess until something it
+    was not fitted to holds it.** The first question asks the OUTCOMES of
+    the probe's inputs (`dv_sig_probe_calls/2`, `'$asked'`), which the
+    search never sees (`dv_holdout/3`); the reasoning's definition takes
+    the place of one that calls NEW concepts only where they hold it --
+    the lesson's is_prime found from four facts was wrong on three of the
+    task's cases, and the live second_largest took `first_occurrence(xs,
+    i) is 0`, a constant that fit its helper's facts.
+  - **A sentence that names no parameter is never taken**
+    (`inf_names_param/3`).
+  - **A fault said of a caller suspects the callee the reasoning defined**
+    (`dv_suspect/3`, `dv_suspect_unread/5`): the check groups a fault to
+    the concept whose fact fails, so a wrong helper shows as its caller's
+    fault. The helper gets the model's definition back (`'$model'` in
+    Tried, round `switch`), or the repair question is the helper's
+    (`'$unread'`, where the model's did not read).
+  - **A mend is held to the WHOLE program and the task's outcomes**
+    (`dv_mend_line/8`), never to the concept's own faults alone: the first
+    cut mended max_upto from four facts into one that broke running_max's
+    own facts, whose faults were grouped to running_max.
+  - **Every error in the search is "no definition"**: the inference is
+    wrapped in catch/3 in `dv_infer_concept/6` and `dv_mend/4`, and the
+    search's own arithmetic is guarded -- the first live run raised
+    int_overflow in 8 tasks whose facts were near 2^63 (the cap of v, the
+    affine fit).
+  - **The prompt changed** (OUTCOME and CONCEPT tags, 6 to 10 facts), so
+    2.9.0's method-B replies in `cache/` are stale; the tests and the
+    lesson turn the search off (`infer(false)`) in the sections that show
+    2.9.0's flow.
+  - **strace stops the process at every system call** unless it is given
+    `--seccomp-bpf`; the search reads the CPU clock very often, so a dry
+    replay under plain `strace -f -e trace=connect` ran for minutes.
 
 ## The answer loop (the owner, 2026-12-07)
 

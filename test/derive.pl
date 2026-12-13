@@ -10,10 +10,15 @@
 %% an iteration with a refusal; a wrong fact and the repair; a task in
 %% words, its signature asked; a concept of no inputs; lists and a helper;
 %% the probe (since 2.9.0: a helper wrong only past its facts, found by
-%% asking about the calls the program made, and repaired); a binary
+%% asking about the calls the program made, and repaired); the
+%% reasoning's own definitions (since 2.10.0: a helper never asked, a
+%% definition that does not read replaced, a difference that keeps the
+%% model's, the probe's outcomes in the first answer, two helpers in one
+%% question, a located concept mended without a question); a binary
 %% search tree of nine concepts, held to a Prolog one on random keys and
 %% written in the three languages; and tools/plan/code.pl --method
-%% derive. The sections before the probe's turn it off (probes(0)).
+%% derive. The sections before the probe's turn it off (probes(0)), and the
+%% ones before the reasoning's own definitions turn those off (infer(false)).
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/plan/derive.pl').
@@ -23,7 +28,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, tree,
+    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -152,7 +157,7 @@ found :-
              'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.', 'FACT: count_divisors(0) is 0.']),
     plan_task(is_prime, _, Text, _),
     reason_live_stats_reset,
-    program_derive(Text, [name(is_prime), probes(0)], R),
+    program_derive(Text, [name(is_prime), probes(0), infer(false)], R),
     (   R = planned(P, Sheets, Log)
     ->  check('the questions: the task\'s concept, then the one its definition calls', Log,
               [round(derive(is_prime), []), round(derive(count_divisors), [])]),
@@ -174,7 +179,7 @@ found :-
 td_question(count_divisors, yes) :-
     dv_question('t', [c(is_prime, sig(is_prime, [n-int], bool), '', def(json([]), [], [], [], [count_divisors/1], 'is_prime(n) is n > 1 and count_divisors(n) == 2.'))],
                 w(count_divisors, 1, used(sig(is_prime, [n-int], bool), 'is_prime(n) is n > 1 and count_divisors(n) == 2.')),
-                none, U),
+                none, [], U),
     sub_atom(U, _, _, _, 'THE CONCEPT TO DEFINE:\ncount_divisors, a concept of 1 input(s), as this definition uses it:\n  is_prime(n: int) -> bool\n  DEFINITION: is_prime(n) is n > 1 and count_divisors(n) == 2.\nGive its SIGNATURE line first, then all its other lines.'),
     sub_atom(U, _, _, _, 'KNOWN CONCEPTS:\nis_prime(n: int) -> bool\n  DEFINITION: is_prime(n) is n > 1 and count_divisors(n) == 2.'), !.
 td_question(_, no).
@@ -191,7 +196,7 @@ iteration :-
              'FACT: collatz_steps(1) is 0.', 'FACT: collatz_steps(6) is 8.',
              'FACT: collatz_steps(0) raises not_positive.', 'FACT: collatz_steps(-5) raises not_positive.']),
     plan_task(collatz_steps, _, Text, _),
-    program_derive(Text, [name(collatz), probes(0)], R),
+    program_derive(Text, [name(collatz), probes(0), infer(false)], R),
     (   R = planned(P, [S], Log)
     ->  check('one question', Log, [round(derive(collatz_steps), [])]),
         S = sheet(_, _, _, Rq, Comp, _, _),
@@ -216,7 +221,7 @@ repair :-
             [Def, 'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(12345) is 14.', 'FACT: digit_sum(-909) is 18.',
              'FACT: digit_sum(-9223372036854775808) raises int_overflow.']),
     plan_task(digit_sum, _, Text, _),
-    program_derive(Text, [name(ds), probes(0)], R),
+    program_derive(Text, [name(ds), probes(0), infer(false)], R),
     (   R = planned(P, _, Log)
     ->  check('the question, the check\'s fault, the question again', Log,
               [round(derive(digit_sum), []),
@@ -229,7 +234,7 @@ repair :-
     retractall(reason_live_stub(_, _, _)),
     td_stub('THE CONCEPT TO DEFINE:', derive, ['DEFINITION: f(n) is n.']),
     td_stub('THE CONCEPT TO DEFINE:', derive_repair, ['DEFINITION: f(n) is n.']),
-    program_derive('f(n: int) -> int: n.', [repairs(1)], R2),
+    program_derive('f(n: int) -> int: n.', [repairs(1), infer(false)], R2),
     check('an answer that never reads: the faults, after the repairs allowed', R2,
           failed(['FACT: give two facts at least of f, each with its outcome'],
                  [round(derive(f), ['FACT: give two facts at least of f, each with its outcome']),
@@ -245,7 +250,7 @@ in_words :-
              'DEFINITION: sum_squares(n) is the sum of i * i for i from 1 to n.',
              'RANGE: n is from 0 to 10000.',
              'FACT: sum_squares(0) is 0.', 'FACT: sum_squares(3) is 14.', 'FACT: sum_squares(10) is 385.']),
-    program_derive('the sum of the squares of the integers from 1 to n', [probes(0)], R),
+    program_derive('the sum of the squares of the integers from 1 to n', [probes(0), infer(false)], R),
     (   R = planned(P, _, Log)
     ->  check('the task\'s concept named by its signature', Log, [round(derive(sum_squares), [])]),
         program_call(P, sum_squares, [100], [], O),
@@ -264,7 +269,7 @@ no_inputs :-
              'FACT: plus_base(1) is 11.', 'FACT: plus_base(-10) is 0.']),
     td_stub('THE CONCEPT TO DEFINE:\nbase_value, a concept of 0 input(s)', derive,
             ['SIGNATURE: base_value() -> int', 'DEFINITION: base_value() is 10.', 'FACT: base_value() is 10.']),
-    program_derive('plus_base(n: int) -> int: n plus ten.', [name(pb), probes(0)], R),
+    program_derive('plus_base(n: int) -> int: n plus ten.', [name(pb), probes(0), infer(false)], R),
     (   R = planned(P, _, Log)
     ->  check('two questions, no repair', Log, [round(derive(plus_base), []), round(derive(base_value), [])]),
         forall(member(T, [cocolog, python, c]),
@@ -297,7 +302,7 @@ lists :-
              'RANGE: i is from 0 to 100.',
              'FACT: max_upto([3, 1, 4], 1) is 3.', 'FACT: max_upto([3, 1, 4], 2) is 4.', 'FACT: max_upto([7], 0) is 7.']),
     plan_task(running_max, _, Text, _),
-    program_derive(Text, [name(rm), probes(0)], R),
+    program_derive(Text, [name(rm), probes(0), infer(false)], R),
     (   R = planned(P, _, Log)
     ->  check('two questions', Log, [round(derive(running_max), []), round(derive(max_upto), [])]),
         plan_task_check(P, running_max, W),
@@ -342,6 +347,13 @@ probe :-
                    Calls),
     length(Calls, NC),
     check('the probe\'s inputs: the longest fact\'s list made two and three times as long', NC, 2),
+    %% an int that 64 bits cannot hold ten times is kept, no input made of it
+    %% (the live run of the 36 tasks: digit_sum's fact of 2^62 raised)
+    catch(dv_probe_calls(f, [c(f, sig(f, [n-int], int), '',
+                               def(json([]), [], [], [fact(f, [3], value(3)), fact(f, [4611686018427387904], value(1))],
+                                   [], ''))], ICalls), E, ICalls = raised(E)),
+    check('the probe\'s inputs of an int: ten and fifteen times, a huge one kept', ICalls,
+          [call(f, [30]), call(f, [45])]),
     findall(L, ( member(call(_, [Xs]), Calls), td_running_max(Xs, M),
                  format(atom(L), 'FACT: running_max(~w) is ~w.', [Xs, M]) ), PLs),
     td_stub('THE QUESTION:', derive_probe, PLs),
@@ -349,7 +361,7 @@ probe :-
                  format(atom(L), 'FACT: max_upto(~w, ~w) is ~w.', [Xs, I, V]) ), FLs),
     td_stub('THE QUESTION:', derive_fact, FLs),
     plan_task(running_max, _, Text, _),
-    program_derive(Text, [name(rm)], R),
+    program_derive(Text, [name(rm), infer(false)], R),
     (   R = planned(P, Sheets, Log)
     ->  findall(N, ( member(round(N, _), Log), N \= derive_fact(_) ), Ns),
         check('the rounds (the questions about the calls aside)', Ns,
@@ -380,6 +392,186 @@ td_running_max([X|Xs], [X|Ms]) :- td_running_max_(Xs, X, Ms).
 td_running_max_([], _, []).
 td_running_max_([X|Xs], M0, [M|Ms]) :- M is max(M0, X), td_running_max_(Xs, M, Ms).
 
+%% ---- the reasoning's own definitions (since 2.10.0) ---------------------------------
+%%
+%% The model gives facts; the reasoning searches a definition from them
+%% (coding/plan/infer.pl) and asks only where it finds none.
+
+own :-
+    section('the reasoning\'s own definitions: fewer questions'),
+    own_helper, own_mend, own_differ, own_outcomes, own_batch, own_probe.
+
+%% The model's definition names a helper; the reasoning finds digit_sum
+%% from the facts, the outcomes of the probe's inputs (in the first
+%% answer) hold it, and the helper is never asked about.
+own_helper :-
+    retractall(reason_live_stub(_, _, _)),
+    dv_sig_probe_calls(sig(digit_sum, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), td_digit_sum(X, D), format(atom(L), 'OUTCOME: digit_sum(~w) is ~w.', [X, D]) ), OLs),
+    append(['DEFINITION: digit_sum(n) is sum_of_digits(abs(n)).', 'RANGE: n is from -1000000000 to 1000000000.',
+            'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(7) is 7.', 'FACT: digit_sum(123) is 6.',
+            'FACT: digit_sum(9999) is 36.', 'FACT: digit_sum(-45) is 9.', 'FACT: digit_sum(1000) is 1.'], OLs, Lines),
+    td_stub('THE CONCEPT TO DEFINE:\ndigit_sum(n: int) -> int', derive, Lines),
+    reason_live_stats_reset,
+    program_derive('digit_sum(n: int) -> int: the sum of the decimal digits of n (of -n where n is negative).',
+                   [name(ds)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('digit_sum: the rounds, the reasoning\'s definition held to the outcomes, the probe with no question', Ns,
+              [derive(digit_sum), infer(digit_sum), probe]),
+        check('digit_sum: one question, the helper never asked', NC, 1),
+        set_random(seed(5)),
+        findall(X, ( between(1, 40, _), X is random(200001) - 100000, program_call(P, digit_sum, [X], O),
+                     td_digit_sum(X, W), O \== value(W) ), Bad),
+        check('digit_sum: the program, held to the sum of the digits of 40 random ints', Bad, [])
+    ;   check('digit_sum derived', R, planned)
+    ),
+    %% Without the outcomes the reasoning's definition is a guess from six
+    %% facts: the helper is asked.
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\ndigit_sum(n: int) -> int', derive, Lines),
+    program_derive('digit_sum(n: int) -> int: the sum of the decimal digits of n (of -n where n is negative).',
+                   [name(ds), probes(0)], R2),
+    (   R2 = failed(_, Log2) -> findall(N, member(round(N, _), Log2), Ns2) ; Ns2 = R2 ),
+    check('digit_sum with no outcomes: the helper asked (the stub has no answer)', Ns2,
+          [derive(digit_sum), derive(sum_of_digits)]).
+
+td_fact(0, 1) :- !.
+td_fact(N, F) :- M is N - 1, td_fact(M, F0), F is F0 * N.
+
+td_digit_sum(X, S) :- Y is abs(X), number_codes(Y, Cs), foldl([C, A0, A]>>(A is A0 + C - 0'0), Cs, 0, S).
+
+%% The model's definition does not read (a fold inside a case); the
+%% reasoning's takes its place, and no repair is asked.
+own_mend :-
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nfactorial(n: int) -> int', derive,
+            ['DEFINITION: factorial(n) is 1 when n == 0, the product of v for v from 1 to n otherwise.',
+             'RANGE: n is from 0 to 20.',
+             'FACT: factorial(0) is 1.', 'FACT: factorial(1) is 1.', 'FACT: factorial(5) is 120.',
+             'FACT: factorial(10) is 3628800.', 'FACT: factorial(20) is 2432902008176640000.']),
+    reason_live_stats_reset,
+    program_derive('factorial(n: int) -> int: the product of the integers from 1 to n.', [name(fa), probes(0)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N-K, ( member(round(N, Fs), Log), length(Fs, K) ), Ns),
+        check('factorial: the model\'s definition does not read, the reasoning\'s is used', Ns,
+              [derive(factorial)-1, infer(factorial)-0]),
+        check('factorial: one question', NC, 1),
+        findall(X, ( between(0, 20, X), program_call(P, factorial, [X], O), td_fact(X, W), O \== value(W) ), Bad),
+        check('factorial: the program right from 0 to 20', Bad, [])
+    ;   check('factorial derived', R, planned)
+    ).
+
+%% Two facts fit n + n as well as n * n: the reasoning's definition and
+%% the model's differ on other inputs, the model's holds its facts, and
+%% the model's is kept.
+own_differ :-
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nsq(n: int) -> int', derive,
+            ['DEFINITION: sq(n) is n * n.', 'RANGE: n is from -1000 to 1000.',
+             'FACT: sq(0) is 0.', 'FACT: sq(2) is 4.']),
+    program_derive('sq(n: int) -> int: the square of n.', [name(sq), probes(0)], R),
+    (   R = planned(P, _, Log)
+    ->  (   memberchk(round(infer(sq), [D]), Log), sub_atom(D, 0, _, _, 'the reasoning\'s definition gives')
+        ->  Said = said ; Said = Log ),
+        check('sq: the difference said', Said, said),
+        program_call(P, sq, [3], O),
+        check('sq: the model\'s definition kept: sq(3)', O, value(9))
+    ;   check('sq derived', R, planned)
+    ).
+
+%% The first question asks the outcomes of the probe's inputs; they are
+%% held out from the search, and the probe asks no question of its own.
+own_outcomes :-
+    retractall(reason_live_stub(_, _, _)),
+    dv_sig_probe_calls(sig(count_bits, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), td_bits(X, B), format(atom(L), 'OUTCOME: count_bits(~w) is ~w.', [X, B]) ), OLs),
+    append(['DEFINITION: count_bits(n) is ones_in(n).', 'RANGE: n is from 0 to 1000000.',
+            'FACT: count_bits(0) is 0.', 'FACT: count_bits(1) is 1.', 'FACT: count_bits(7) is 3.',
+            'FACT: count_bits(8) is 1.', 'FACT: count_bits(10) is 2.'], OLs, Lines),
+    td_stub('ALSO give the OUTCOME of each of these calls of it', derive, Lines),
+    reason_live_stats_reset,
+    program_derive('count_bits(n: int) -> int: the number of ones in the binary form of n.', [name(cb)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('count_bits: the rounds: the answer, the reasoning\'s definition, the probe with no question', Ns,
+              [derive(count_bits), infer(count_bits), probe]),
+        check('count_bits: one question', NC, 1),
+        findall(X, ( between(0, 300, X), program_call(P, count_bits, [X], O), td_bits(X, B), O \== value(B) ), Bad),
+        check('count_bits: the program right from 0 to 300', Bad, [])
+    ;   check('count_bits derived', R, planned)
+    ).
+
+td_bits(0, 0) :- !.
+td_bits(X, B) :- Y is X >> 1, td_bits(Y, B0), B is B0 + (X /\ 1).
+
+%% Two helpers in one question; the reasoning finds neither (their facts
+%% are thin, and no outcome is held out), so the model's are used.
+own_batch :-
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nhyp(a: int, b: int) -> int', derive,
+            ['DEFINITION: hyp(a, b) is sq_of(a) + sq_of(b) + twice(a * b).',
+             'RANGE: a is from -1000 to 1000.', 'RANGE: b is from -1000 to 1000.',
+             'FACT: hyp(1, 2) is 9.', 'FACT: hyp(0, 0) is 0.', 'FACT: hyp(2, 3) is 25.']),
+    td_stub('THERE ARE SEVERAL CONCEPTS TO DEFINE', derive,
+            ['CONCEPT: sq_of', 'SIGNATURE: sq_of(x: int) -> int', 'DEFINITION: sq_of(x) is x * x.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: sq_of(3) is 9.', 'FACT: sq_of(-2) is 4.',
+             'CONCEPT: twice', 'SIGNATURE: twice(x: int) -> int', 'DEFINITION: twice(x) is x + x.', 'RANGE: x is from -1000000 to 1000000.',
+             'FACT: twice(3) is 6.', 'FACT: twice(0) is 0.']),
+    reason_live_stats_reset,
+    program_derive('hyp(a: int, b: int) -> int: the square of a + b.', [name(hy), probes(0), infer(false)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('hyp: the rounds: two helpers from one question', Ns, [derive(hyp), derive(sq_of), derive(twice)]),
+        check('hyp: two questions', NC, 2),
+        program_call(P, hyp, [3, 4], O),
+        check('hyp(3, 4)', O, value(49))
+    ;   check('hyp derived', R, planned)
+    ).
+
+%% The probe's inputs' outcomes come with the first answer (no probe
+%% question); its fault, located at max_upto, is mended by the reasoning's
+%% search from max_upto's facts and the taught one, held to the outcomes
+%% of running_max: no repair is asked.
+own_probe :-
+    retractall(reason_live_stub(_, _, _)),
+    dv_sig_probe_calls(sig(running_max, [xs-'list(int)'], 'list(int)'), Asked),
+    findall(L, ( member(call(_, [Xs]), Asked), td_running_max(Xs, M),
+                 format(atom(L), 'OUTCOME: running_max(~w) is ~w.', [Xs, M]) ), OLs),
+    append(['DEFINITION: running_max(xs) is the list of max_upto(xs, i) for i from 0 to len(xs) - 1.',
+            'RANGE: xs is from 0 to 100.',
+            'FACT: running_max([]) is [].', 'FACT: running_max([3, 1, 4]) is [3, 3, 4].',
+            'FACT: running_max([-2, -5]) is [-2, -2].'], OLs, RLines),
+    td_stub('THE CONCEPT TO DEFINE:\nrunning_max(xs: list(int))', derive, RLines),
+    td_stub('THE CONCEPT TO DEFINE:\nmax_upto, a concept', derive,
+            ['SIGNATURE: max_upto(xs: list(int), i: int) -> int',
+             'DEFINITION: max_upto(xs, i) is the greatest of xs[j] for j from abs(i - 1) to i, starting from xs[0].',
+             'RANGE: i is from 0 to 100.',
+             'FACT: max_upto([3, 1, 4], 1) is 3.', 'FACT: max_upto([3, 1, 4], 2) is 4.', 'FACT: max_upto([7], 0) is 7.']),
+    findall(L, ( member(call(_, [Xs]), Asked), td_running_max(Xs, M), nth0(I, M, V),
+                 format(atom(L), 'FACT: max_upto(~w, ~w) is ~w.', [Xs, I, V]) ), FLs),
+    td_stub('THE QUESTION:', derive_fact, FLs),
+    reason_live_stats_reset,
+    plan_task(running_max, _, Text, _),
+    program_derive(Text, [name(rm)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('running_max: the rounds: the probe from the first answer, max_upto mended by the reasoning', Ns,
+              [derive(running_max), derive(max_upto), probe, derive_fact(running_max), located(max_upto), check,
+               infer(max_upto), probe]),
+        check('running_max: three questions, no probe question and no repair', NC, 3),
+        set_random(seed(9)),
+        findall(Xs, ( between(1, 30, K), N is K mod 12, length(Xs, N), maplist([E]>>(E is random(41) - 20), Xs) ), Lists),
+        findall(Xs, ( member(Xs, Lists), td_running_max(Xs, M), program_call(P, running_max, [Xs], O), O \== value(M) ), Bad),
+        check('running_max: the program, held to running maxima on 30 random lists', Bad, [])
+    ;   check('running_max derived with the reasoning', R, planned)
+    ).
+
 %% ---- a tree: nine concepts ---------------------------------------------------------
 %%
 %% A binary search tree as a list of nodes [key, left, right], -1 for no
@@ -393,7 +585,7 @@ tree :-
     td_bst_stubs,
     td_bst_task(Text),
     reason_live_stats_reset,
-    program_derive(Text, [name(bst), probes(0)], R),
+    program_derive(Text, [name(bst), probes(0), infer(false)], R),
     (   R = planned(P, Sheets, Log)
     ->  findall(N, member(round(derive(N), _), Log), Ns),
         check('the concepts, in the order the reasoning found them', Ns,

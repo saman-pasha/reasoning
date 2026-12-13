@@ -294,7 +294,37 @@ writers write it.
   rounds; 0 for none). The model says what each concept MEANS and what a
   call should give; the reasoning decides which concepts there are, in
   what order they are asked, which calls to ask about, and when the
-  program is whole.
+  program is whole. Since 2.10.0 THE REASONING DEFINES WHAT IT CAN
+  ITSELF (`infer(B)`, true; `infer_seconds(S)`, 10): after each answer it
+  searches a definition of the concept from the model's facts
+  (`plan/infer.pl`, below). Where the model's sentence does not read,
+  the reasoning's takes its place and no repair is asked; where it calls
+  new concepts and the concept is the task's function, the reasoning's
+  takes its place where the OUTCOMES the first question asked of the
+  probe's inputs hold it too (they are held out from the search), and the
+  new concepts are never asked about; else the two are run side by side on
+  24 inputs within the ranges, and the reasoning's is used where they
+  agree. The probe asks nothing of its own when the first answer gave
+  those outcomes, the new concepts of one definition are asked in ONE
+  question (`CONCEPT:` before each part), and a fault is mended first
+  with no question: a helper below it that the reasoning defined is given
+  the model's definition back (round `switch`), a concept's own fault is
+  sent to a new search held to the whole program and to the outcomes
+  (round `infer`), and only then is a repair asked.
+- `plan/infer.pl` (since 2.10.0, `infer_definition/4`): the reasoning
+  finds a definition from facts. Candidates are sentences of the
+  definition language, enumerated smallest first in each form (a
+  formula, `x * A + B`, a count, a sum, a product, the greatest or least,
+  the first such v, every, some, cases, an iteration of one or two states
+  over a driver taken down by 1, by quot 10 or by quot 2, and Euclid's
+  pair), with two formulas of the same values over the facts kept once
+  (observational equivalence); the words of the name order the forms
+  (`count`, `sum`, `digits`, `bits`, `divisor`), never what fits. A
+  candidate that fits every fact by a fast evaluator of the IR's
+  arithmetic is held to the caller's check (`prefilter/1`, then
+  `verify/1`); one that names no parameter is never taken. A fold inside
+  a formula, a string or list result, and more than two states are not
+  searched: the model's definition is kept for those (`test/infer.pl`).
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a

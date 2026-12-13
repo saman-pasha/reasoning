@@ -38,6 +38,28 @@
 %%      should give, to the concept whose outcome is wrong while its own
 %%      calls' are right, and that concept takes the fact and is repaired.
 %%
+%% SINCE 2.10.0 THE REASONING DEFINES WHAT IT CAN ITSELF. The owner:
+%% "reasoning couldn't solve anything and asks every little steps from
+%% the model ... use less model call and use more reasoning inference
+%% power in method B". The model's facts are the reasoning's data:
+%%
+%%   a. after each answer the reasoning searches a definition of the
+%%      concept from its facts (coding/plan/infer.pl): where the model's
+%%      does not read, or names concepts not known yet, or the two agree,
+%%      the reasoning's is used -- no repair is asked, and the concepts
+%%      the model's named are never asked about (dv_reason/10);
+%%   b. the probe's inputs are made from the task's signature at the
+%%      start, and the first question asks their OUTCOMES with the
+%%      definition: the probe asks nothing of its own, and the outcomes
+%%      are held out from the search, a check of what it found;
+%%   c. the concepts a definition names are asked in ONE question (four
+%%      at most, CONCEPT: before each) where they are several;
+%%   d. a fault grouped to a concept is mended first without a question
+%%      (dv_mend/4): the model's own definition where the reasoning's was
+%%      in use, then a new search from the facts and the taught ones, held
+%%      to the whole program and to the task's outcomes; a repair is asked
+%%      only where neither holds.
+%%
 %% The model gives no JSON, no kind's name and no list of functions: it
 %% defines one meaning at a time, and the program's parts are the ones
 %% the reasoning found. Result is the form of program_plan/3's:
@@ -48,22 +70,32 @@
 %% since 2.9.0 round(derive_probe(Concept) | derive_fact(Concept),
 %% Faults) for a question of the probe (the calls the model gave no
 %% outcome of), round(probe, Differences), and round(located(Concept),
-%% [Sentence]) for the concept the walk found.
+%% [Sentence]) for the concept the walk found; since 2.10.0
+%% round(infer(Concept), []) where the reasoning's definition took the
+%% place of the model's (round(infer(Concept), [Difference]) where it
+%% found one and the model's was kept), and round(switch(Concept), [])
+%% where a fault sent the concept back to the model's.
 %% Options:
 %%   name(N)        the program's name (task)
 %%   repairs(R)     questions again about one concept, at most (2)
 %%   questions(Q)   questions in all, at most (40)
 %%   edges(E)       as program_plan/3's
 %%   probes(P)      rounds of the probe, at most (4; 0 for none)
+%%   infer(B)       the reasoning's own definitions (true; false: 2.9.0's
+%%                  flow, every definition the model's)
+%%   infer_seconds(S)  cputime for one search (10)
 %%
 %% A stub for a test is reason_live_stub(Key, derive, Reply) (or
-%% derive_repair, derive_probe, derive_fact), Key a part of the question:
+%% derive_repair, derive_probe, derive_fact), Key a part of the question
+%% (`ALSO give the OUTCOME' the first question that asks outcomes, `THERE
+%% ARE SEVERAL CONCEPTS TO DEFINE' a question about several):
 %% `THE CONCEPT TO DEFINE:\nname' names the concept the question is
 %% about, and a call a probe's question asks about is written as it is
 %% (`  name(1, [2, 3])').
 
 :- use_module('coding/plan/sheet.pl').
 :- use_module('coding/plan/ask.pl').
+:- use_module('coding/plan/infer.pl').
 :- use_module('coding/ir/program.pl').
 :- use_module(library(reasoning/live)).
 :- use_module(library(json)).
@@ -77,12 +109,19 @@ program_derive(Task, Options, Result) :-
     (   memberchk(questions(Q), Options) -> true ; Q = 40 ),
     (   memberchk(edges(E), Options) -> true ; E = true ),
     (   memberchk(probes(PN), Options) -> true ; PN = 4 ),
+    (   memberchk(infer(IB), Options) -> true ; IB = true ),
+    (   memberchk(infer_seconds(IS), Options) -> true ; IS = 10 ),
+    ( IB == true -> nb_setval('$dv_infer', on(IS)) ; nb_setval('$dv_infer', off) ),
     (   pla_model
     ->  (   dv_task_signature(Task, Sig)
-        ->  Sig = sig(F, Ps, _), length(Ps, N), W = w(F, N, root(Sig))
-        ;   W = w('$root', _, root(none))
+        ->  Sig = sig(F, Ps, _), length(Ps, N), W = w(F, N, root(Sig)),
+            (   PN > 0, dv_sig_probe_calls(Sig, Asked), Asked \== []
+            ->  Tried0 = ['$asked'-Asked]
+            ;   Tried0 = []
+            )
+        ;   W = w('$root', _, root(none)), Tried0 = []
         ),
-        dv_loop(dv(Task, Name-E-PN, R, none, [], [W], Q, [], []), Result)
+        dv_loop(dv(Task, Name-E-PN, R, none, [], [W], Q, [], Tried0), Result)
     ;   Result = failed(['no model'], [])
     ).
 
@@ -100,6 +139,10 @@ dv_loop(dv(T, NE, R, Root, Known, [W|Ws], Q, Log, Tried), Result) :- !,
     W = w(N, _, _),
     (   N \== '$root', memberchk(c(N, _, _, _), Known)
     ->  dv_loop(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Result)
+    ;   W = w(_, _, used(_, _)),
+        dv_batch(Ws, Known, More, Ws1),
+        More \== []
+    ->  dv_ask_batch(dv(T, NE, R, Root, Known, Ws1, Q, Log, Tried), [W|More], top(Result))
     ;   dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, none, top(Result))
     ).
 dv_loop(dv(T, NE, R, Root, Known, [], Q, Log, Tried), Result) :-
@@ -119,13 +162,24 @@ dv_repairs([], S, Result) :-
     dv_loop(S, Result).
 dv_repairs([N-Fs|Gs], S0, Result) :-
     S0 = dv(_, _, R, Root, Known, _, _, Log, Tried),
-    (   memberchk(N-K, Tried) -> true ; K = 0 ),
-    (   K >= R
-    ->  Result = failed(Fs, Log)
-    ;   memberchk(c(N, Sig, Ans, _), Known),
-        dv_use(N, Root, Known, Sig, Use),
-        Sig = sig(_, Ps, _), length(Ps, Ar),
-        dv_ask(S0, w(N, Ar, Use), prev(Ans, Fs), cont(Gs, Result))
+    findall(O, member(O-_, Gs), Others),
+    (   dv_suspect(N, S0, S1)
+    ->  dv_repairs(Gs, S1, Result)
+    ;   dv_suspect_unread(N, S0, S1, M, Prev)
+    ->  memberchk(c(M, MSig, _, _), Known),
+        dv_use(M, Root, Known, MSig, MUse),
+        MSig = sig(_, MPs, _), length(MPs, MAr),
+        dv_ask(S1, w(M, MAr, MUse), Prev, cont(Gs, Result))
+    ;   dv_mend(N, Others, S0, S1)
+    ->  dv_repairs(Gs, S1, Result)
+    ;   (   memberchk(N-K, Tried) -> true ; K = 0 ),
+        (   K >= R
+        ->  Result = failed(Fs, Log)
+        ;   memberchk(c(N, Sig, Ans, _), Known),
+            dv_use(N, Root, Known, Sig, Use),
+            Sig = sig(_, Ps, _), length(Ps, Ar),
+            dv_ask(S0, w(N, Ar, Use), prev(Ans, Fs), cont(Gs, Result))
+        )
     ).
 
 %% One question: asked, read, and the concept kept or asked again.
@@ -134,39 +188,51 @@ dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Then) :-
     (   Q =< 0
     ->  dv_done(Then, failed(['the questions ran out before every concept was defined'], Log))
     ;   derive_prompt(System),
-        dv_question(T, Known, W, Prev, User),
+        dv_question(T, Known, W, Prev, Tried, User),
         (   Prev == none -> Round = derive(N) ; Round = derive_repair(N) ),
         Round =.. [RN|_],
         Q1 is Q - 1,
         (   lv_ask(RN, System, User, Reply)
-        ->  dv_read(Reply, W, Known, C, Fs),
-            (   N == '$root', Fs == [], C = c(CN0, _, _, _)
-            ->  Said = derive(CN0)
-            ;   Said = Round
-            ),
-            append(Log, [round(Said, Fs)], Log1),
-            dv_tried(N, Prev, Tried, Tried1, K),
-            (   Fs == []
-            ->  dv_keep_taught(Known, C, C1),
-                C1 = c(CN, _, _, def(_, _, _, _, Calls, _)),
-                dv_replace(Known, C1, Known1),
-                ( Root == none -> Root1 = CN ; Root1 = Root ),
-                dv_wants(Calls, CN, C1, Known1, Ws, Ws1),
-                dv_next(Then, dv(T, NE, R, Root1, Known1, Ws1, Q1, Log1, Tried1))
-            ;   K >= R
-            ->  dv_done(Then, failed(Fs, Log1))
-            ;   dv_ask(dv(T, NE, R, Root, Known, Ws, Q1, Log1, Tried1), W, prev(Reply, Fs), Then)
-            )
+        ->  dv_answer(dv(T, NE, R, Root, Known, Ws, Q1, Log, Tried), W, Prev, Round, Reply, Then)
         ;   append(Log, [round(Round, ['the model gave no reply'])], Log1),
             dv_done(Then, failed(['the model gave no reply'], Log1))
         )
     ).
 
+%% An answer read: its outcomes kept (the task's function's first
+%% answer), the reasoning's own definition put in the place of the
+%% model's where it finds one (dv_reason/10), and the concept kept or
+%% asked again.
+dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Round, Reply, Then) :-
+    W = w(N, _, _),
+    dv_read(Reply, W, Known, C0, Fs0),
+    (   N == '$root', Fs0 == [], C0 = c(CN0, _, _, _)
+    ->  Said = derive(CN0)
+    ;   Said = Round
+    ),
+    append(Log, [round(Said, Fs0)], Log0),
+    dv_outcomes(Reply, W, Prev, C0, Tried, Tried0),
+    dv_reason(C0, Fs0, Known, NE, Tried0, C, Fs, Tried00, Log0, Log1),
+    dv_tried(N, Prev, Tried00, Tried1, K),
+    (   Fs == []
+    ->  dv_keep_taught(Known, C, C1),
+        C1 = c(CN, _, _, def(_, _, _, _, Calls, _)),
+        dv_replace(Known, C1, Known1),
+        ( Root == none -> Root1 = CN ; Root1 = Root ),
+        dv_wants(Calls, CN, C1, Known1, Ws, Ws1),
+        dv_next(Then, dv(T, NE, R, Root1, Known1, Ws1, Q, Log1, Tried1))
+    ;   K >= R
+    ->  dv_done(Then, failed(Fs, Log1))
+    ;   dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log1, Tried1), W, prev(Reply, Fs), Then)
+    ).
+
 dv_next(cont(Gs, Result), S) :- dv_repairs(Gs, S, Result).
 dv_next(top(Result), S) :- dv_loop(S, Result).
+dv_next(batch(Is, Then), S) :- dv_batch_items(Is, S, Then).
 
 dv_done(cont(_, Result), Result).
 dv_done(top(Result), Result).
+dv_done(batch(_, Then), Result) :- dv_done(Then, Result).
 
 dv_tried(_, none, Tried, Tried, 0) :- !.
 dv_tried(N, prev(_, _), Tried0, [N-K|Tried1], K) :-
@@ -206,6 +272,436 @@ dv_use(N, _, Known, _, used(USig, Line)) :-
     member(c(_, USig, _, def(_, _, _, _, Calls, Line)), Known),
     memberchk(N/_, Calls), !.
 dv_use(_, _, _, Sig, root(Sig)).
+
+%% ---- the reasoning's own definitions (since 2.10.0) ---------------------------------
+%%
+%% The owner: "use less model call and use more reasoning inference
+%% power in method B". After each answer the reasoning SEARCHES a
+%% definition of the concept from its facts (coding/plan/infer.pl,
+%% infer_definition/4): candidates in the definition language, smallest
+%% first, each held to the facts by a fast evaluator and then to the real
+%% check -- the concept's program, its facts, the edges (300 000 steps
+%% each), and for the task's function the OUTCOMES the first question
+%% asked, which no candidate was fitted to (a held-out set). Then:
+%%
+%%   - the model's definition does not read: the reasoning's is used, and
+%%     no repair is asked;
+%%   - the model's definition names concepts not known yet, and the
+%%     concept is the task's function, whose held-out outcomes the
+%%     reasoning's holds too: the reasoning's is used, and those concepts
+%%     are never asked about (without outcomes to hold it to, a definition
+%%     found from a few facts is a guess: the lesson's is_prime from four
+%%     facts was wrong on three of the task's cases, and the concepts are
+%%     asked);
+%%   - else the two are run on inputs within the ranges (dv_agree/5); the
+%%     reasoning's is used where they agree, or where the model's fails
+%%     its own facts; the model's where they differ and it holds them.
+%%
+%% Where the reasoning's is used, the log has round(infer(C), []) and the
+%% model's concept is kept ('$model'-C-Concept in Tried; '$unread'-C-
+%% prev(Answer, Faults) where it did not read): a fault the check finds
+%% later in that concept is mended first by the model's definition (round
+%% switch(C)), then by a new search with the facts and the taught facts
+%% (round infer(C)), and only then asked (dv_mend/4). A fault of a concept
+%% that CALLS such a concept suspects the callee first (dv_suspect/3): a
+%% helper's definition the reasoning found from a few facts may fit them
+%% and be wrong where the caller needs it, and the fault is said of the
+%% caller. The callees the reasoning defined are given the model's
+%% definitions back (round switch(C)), or, where the model's did not
+%% read, the repair question is about the callee.
+%% Where no held-out outcome and no definition of the model's can be
+%% compared, the search leaves out the form of cases, the one form that
+%% fits a few facts most easily.
+
+dv_infer_on(S) :- nb_current('$dv_infer', on(S)).
+
+dv_reason(C0, Fs0, Known, NE, Tried, C, Fs, Tried1, Log0, Log1) :-
+    (   dv_infer_on(_),
+        nonvar(C0),
+        C0 = c(N, _, _, def(_, _, _, _, MCalls, _)),
+        forall(member(F, Fs0), dv_definition_fault(F)),
+        dv_holdout(N, Tried, Holdout),
+        findall(M, ( member(M/_, MCalls), \+ memberchk(c(M, _, _, _), Known) ), Unknown),
+        \+ ( Fs0 == [], Unknown \== [], Holdout == [] ),
+        (   Holdout == [], Fs0 \== [] -> Excl = [cases] ; Excl = [] ),
+        dv_infer_concept(C0, Known, NE, Holdout, Excl, Ci)
+    ->  (   Fs0 \== []
+        ->  Use = reasoning
+        ;   Unknown \== []
+        ->  Use = reasoning
+        ;   catch(dv_agree(Ci, C0, Known, Diff), error(_, _), Diff = 'the two definitions could not be run side by side'),
+            (   Diff == none
+            ->  Use = reasoning
+            ;   dv_concept_faults(C0, Known, NE, Holdout, MFs), MFs \== []
+            ->  Use = reasoning
+            ;   Use = model(Diff)
+            )
+        ),
+        (   Use == reasoning
+        ->  C = Ci, Fs = [],
+            exclude(dv_marker_of(N), Tried, Tried0),
+            C0 = c(_, _, Ans0, _),
+            (   Fs0 == [] -> Tried1 = ['$model'-N-C0|Tried0] ; Tried1 = ['$unread'-N-prev(Ans0, Fs0)|Tried0] ),
+            append(Log0, [round(infer(N), [])], Log1)
+        ;   Use = model(D),
+            C = C0, Fs = Fs0, Tried1 = Tried,
+            append(Log0, [round(infer(N), [D])], Log1)
+        )
+    ;   C = C0, Fs = Fs0, Tried1 = Tried, Log1 = Log0
+    ).
+
+dv_marker_of(N, '$model'-N-_).
+dv_marker_of(N, '$unread'-N-_).
+
+dv_definition_fault(F) :-
+    (   F == 'the answer has no DEFINITION: line' -> true ; sub_atom(F, 0, _, _, 'DEFINITION') ).
+
+%% The outcomes the first question asked of the task's function: held out
+%% from the search, and its check.
+dv_holdout(N, Tried, Holdout) :-
+    (   memberchk('$answers'-A, Tried), A = [fact(N, _, _)|_] -> Holdout = A ; Holdout = [] ).
+
+%% The reasoning's definition of a concept, from its facts and what it was
+%% taught: a candidate the real check holds.
+dv_infer_concept(C0, Known, NE, Holdout, Excl, Ci) :-
+    C0 = c(N, Sig, _, def(_, _, _, Facts, _, Line0)),
+    findall(fact(N, As, O), ( member(Fa, Facts), ( Fa = fact(N, As, O) ; Fa = taught(N, As, O) ) ), IFacts),
+    IFacts \== [],
+    dv_infer_on(DS),
+    catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), prefilter(dv_quick_line(C0, Known, Holdout)),
+                                         verify(dv_try_line(C0, Known, NE, Holdout, Line0))], Line),
+          error(_, _), fail),
+    dv_line_concept(C0, Line, Ci).
+
+%% The cheap check before the real one: the line read, its program made
+%% with no edge check, and the held-out outcomes right.
+dv_quick_line(_, _, [], _) :- !.
+dv_quick_line(C0, Known, Holdout, Line) :-
+    C0 = c(N, _, _, _),
+    dv_quick_at(C0, N, Known, Holdout, Line).
+
+%% The same of the outcomes of the concept At's calls (the task's
+%% function's, where a concept it reaches is mended).
+dv_quick_at(_, _, _, [], _) :- !.
+dv_quick_at(C0, At, Known, Facts, Line) :-
+    dv_line_concept(C0, Line, Ci),
+    dv_replace(Known, Ci, Known1),
+    memberchk(c(At, AS, AA, AD), Known1),
+    dv_program_of(c(At, AS, AA, AD), Known1, P),
+    forall(member(fact(F, As, Right), Facts),
+           ( program_call(P, F, As, [steps(100000)], Got), dv_same_outcome(Right, Got) )).
+
+dv_try_line(C0, Known, NE, Holdout, Line0, Line) :-
+    Line \== Line0,
+    dv_line_concept(C0, Line, Ci),
+    dv_concept_faults(Ci, Known, NE, Holdout, []).
+
+%% The concept with another definition line.
+dv_line_concept(c(N, Sig, Ans, def(_, Rq, Rg, Facts, _, _)), Line, c(N, Sig, Ans, def(Comp, Rq, Rg, Facts, Calls, Line))) :-
+    dv_definition(Line, Sig, Comp, Calls0, []),
+    findall(M/A, ( member(refuses(_, Cd), Rq), dv_calls(Cd, M/A) ), Calls1),
+    append(Calls0, Calls1, Calls2),
+    exclude(dv_self(N), Calls2, Calls3),
+    sort(Calls3, Calls).
+
+%% A concept checked in the program of what it reaches: its facts, its
+%% edges (300 000 steps each), and the held-out outcomes; the faults.
+dv_concept_faults(C, Known, Name-E-PN, Holdout, Faults) :-
+    C = c(N, _, _, _),
+    dv_replace(Known, C, Known1),
+    ( E == false -> E1 = false ; E1 = steps(300000) ),
+    dv_check(N, Known1, Name-E1-PN, Outcome),
+    (   Outcome = faults(Faults)
+    ->  true
+    ;   Outcome = ok(P, _),
+        findall(Tx, ( member(fact(F, As, Right), Holdout),
+                      program_call(P, F, As, [steps(300000)], Got),
+                      \+ dv_same_outcome(Right, Got),
+                      dv_difference_said(m(F, As, Right, Got), Tx) ), Faults)
+    ).
+
+%% The reasoning's concept and the model's run on 24 inputs within the
+%% ranges (a seed of their own): none where they agree on each, else the
+%% first input where they differ, said.
+dv_agree(Ci, Cm, Known, Diff) :-
+    Ci = c(N, Sig, _, def(_, _, Ranges, _, _, _)),
+    (   dv_program_of(Ci, Known, Pi),
+        dv_program_of(Cm, Known, Pm),
+        dv_random_inputs(Sig, Ranges, 24, Inputs)
+    ->  (   member(As, Inputs),
+            program_call(Pi, N, As, [steps(200000)], Oi),
+            program_call(Pm, N, As, [steps(200000)], Om),
+            \+ dv_same_outcome(Oi, Om)
+        ->  dv_call_text(N, As, CT), dv_outcome_text(Oi, IT), dv_outcome_text(Om, MT),
+            format(atom(Diff), 'the reasoning\'s definition gives ~w at ~w, the model\'s ~w', [IT, CT, MT])
+        ;   Diff = none
+        )
+    ;   Diff = 'the two definitions could not be run side by side'
+    ).
+
+dv_program_of(C, Known, P) :-
+    C = c(N, _, _, _),
+    dv_replace(Known, C, Known1),
+    dv_reached(N, Known1, Cs),
+    findall(S, ( member(C1, Cs), dv_sheet(C1, S, []) ), Sheets),
+    length(Cs, NC), length(Sheets, NC),
+    plan_program(N, Sheets, P, []).
+
+%% Inputs within the ranges: ints from the range (-50 to 300 where it
+%% says nothing, a thousand values at most), floats likewise, strings
+%% and lists of a length in the range (0 to 10 where it says nothing).
+dv_random_inputs(Sig, Ranges, N, Inputs) :-
+    dv_sig_terms(Sig, Ps, _),
+    set_random(seed(4242)),
+    findall(As, ( between(1, N, I), maplist(dv_random_arg(Ranges, I), Ps, As) ), Inputs).
+
+dv_random_arg(Ranges, I, P-T, V) :-
+    dv_bounds(Ranges, P, T, Lo, Hi),
+    (   T == int -> ( I mod 2 =:= 0 -> Hi1 is min(Hi, Lo + 20) ; Hi1 = Hi ), V is Lo + random(Hi1 - Lo + 1)
+    ;   T == float -> V is Lo + random(1000) * (Hi - Lo) / 1000.0
+    ;   T == bool -> ( random(2) =:= 0 -> V = true ; V = false )
+    ;   T == string -> L is Lo + random(Hi - Lo + 1),
+        findall(C, ( between(1, L, _), K is random(16), nth0(K, `abcdeiouxyz AEI,`, C) ), Cs),
+        string_codes(V, Cs)
+    ;   T = list(int) -> L is Lo + random(Hi - Lo + 1),
+        findall(X, ( between(1, L, _), X is random(81) - 20 ), V)
+    ).
+
+dv_bounds(Ranges, P, T, Lo, Hi) :-
+    (   memberchk(range(P, Lo0, Hi0), Ranges) -> true ; Lo0 = any, Hi0 = any ),
+    (   memberchk(T, [int, float])
+    ->  ( number(Lo0) -> Lo1 = Lo0 ; Lo1 = -50 ),
+        ( number(Hi0) -> Hi1 = Hi0 ; Hi1 is max(Lo1, 300) ),
+        Lo2 is max(Lo1, -1000), Hi2 is min(Hi1, Lo2 + 1000),
+        ( T == int -> Lo is truncate(Lo2), Hi is max(Lo, truncate(Hi2)) ; Lo = Lo2, Hi is max(Lo2, Hi2) )
+    ;   ( number(Lo0) -> Lo = Lo0 ; Lo = 0 ),
+        ( number(Hi0) -> Hi is min(Hi0, Lo + 12) ; Hi is Lo + 10 )
+    ).
+
+%% The concepts a concept with faults reaches (itself not) whose
+%% definition the reasoning found and the model's reads: each given the
+%% model's back, once.
+dv_suspect(N, S0, S) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    dv_reached(N, Known, Cs),
+    findall(M-Cm, ( member(c(M, _, _, _), Cs), M \== N, memberchk('$model'-M-Cm, Tried) ), Ms),
+    Ms \== [],
+    foldl(dv_switch_one, Ms, s(Known, Ws, Log, Tried), s(Known1, Ws1, Log1, Tried1)),
+    S = dv(T, NE, R, Root, Known1, Ws1, Q, Log1, Tried1).
+
+dv_switch_one(M-Cm, s(Known, Ws, Log, Tried), s(Known1, Ws1, Log1, Tried1)) :-
+    exclude(dv_marker_of(M), Tried, Tried1),
+    dv_keep_taught(Known, Cm, Cm1),
+    Cm1 = c(_, _, _, def(_, _, _, _, Calls, _)),
+    dv_replace(Known, Cm1, Known1),
+    dv_wants(Calls, M, Cm1, Known1, Ws, Ws1),
+    append(Log, [round(switch(M), [])], Log1).
+
+%% The first such concept whose model's definition did not read: asked
+%% again with that answer and its faults.
+dv_suspect_unread(N, S0, S, M, Prev) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    dv_reached(N, Known, Cs),
+    member(c(M, _, _, _), Cs), M \== N,
+    memberchk('$unread'-M-Prev, Tried), !,
+    exclude(dv_marker_of(M), Tried, Tried1),
+    S = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried1).
+
+%% A concept with faults mended without a question: the model's own
+%% definition where the reasoning's was in use (once), else a new search
+%% from the facts and the taught facts (twice at most) that leaves the
+%% program with no fault of the concept, no fault of a concept that had
+%% none (Others: the concepts with faults besides it), and the outcomes
+%% the task's function was asked right.
+dv_mend(N, Others, S0, S) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    (   memberchk('$model'-N-Cm, Tried)
+    ->  exclude(dv_marker_of(N), Tried, Tried1),
+        dv_keep_taught(Known, Cm, Cm1),
+        Cm1 = c(_, _, _, def(_, _, _, _, Calls, _)),
+        dv_replace(Known, Cm1, Known1),
+        dv_wants(Calls, N, Cm1, Known1, Ws, Ws1),
+        append(Log, [round(switch(N), [])], Log1),
+        S = dv(T, NE, R, Root, Known1, Ws1, Q, Log1, Tried1)
+    ;   dv_infer_on(DS),
+        ( memberchk('$mended'-N-K, Tried) -> true ; K = 0 ),
+        K < 2,
+        memberchk(c(N, Sig, _, def(_, _, _, Facts, _, Line0)), Known),
+        C0 = c(N, Sig, _, _), memberchk(C0, Known),
+        findall(fact(N, As, O), ( member(Fa, Facts), ( Fa = fact(N, As, O) ; Fa = taught(N, As, O) ) ), IFacts),
+        (   memberchk('$answers'-A, Tried), A = [fact(Root, _, _)|_] -> Answers = A ; Answers = [] ),
+        ( Answers == [] -> Excl = [cases] ; Excl = [] ),
+        catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), prefilter(dv_quick_at(C0, Root, Known, Answers)),
+                                             verify(dv_mend_line(C0, Root, Known, NE, Others, Answers, Line0))], Line),
+              error(_, _), fail),
+        dv_line_concept(C0, Line, Ci),
+        dv_replace(Known, Ci, Known1),
+        K1 is K + 1,
+        exclude(==('$mended'-N-K), Tried, Tried0),
+        append(Log, [round(infer(N), [])], Log1),
+        S = dv(T, NE, R, Root, Known1, Ws, Q, Log1, ['$mended'-N-K1|Tried0])
+    ).
+
+dv_mend_line(C0, Root, Known, Name-E-PN, Others, Answers, Line0, Line) :-
+    Line \== Line0,
+    dv_line_concept(C0, Line, Ci),
+    C0 = c(N, _, _, _),
+    dv_replace(Known, Ci, Known1),
+    ( E == false -> E1 = false ; E1 = steps(300000) ),
+    dv_check(Root, Known1, Name-E1-PN, Outcome),
+    (   Outcome = faults(Fs)
+    ->  dv_group(Fs, Root, Known1, Groups),
+        forall(member(G-_, Groups), ( G \== N, memberchk(G, Others) )),
+        dv_quick_at(C0, Root, Known, Answers, Line)
+    ;   Outcome = ok(P, _),
+        forall(member(fact(F, As, Right), Answers),
+               ( program_call(P, F, As, [steps(300000)], Got), dv_same_outcome(Right, Got) ))
+    ).
+
+%% ---- the outcomes the first question asks (since 2.10.0) ----------------------------
+%%
+%% The probe's inputs are made from the task's signature before anything
+%% is asked, and the task's function's first question asks their OUTCOMES
+%% too: the probe needs no question of its own, and the outcomes are held
+%% out from the reasoning's search (dv_holdout/3). An outcome of an input
+%% the ranges the answer gives leave out is dropped.
+
+dv_sig_probe_calls(Sig, Calls) :-
+    Sig = sig(F, _, _),
+    dv_sig_terms(Sig, Ps, _),
+    set_random(seed(2027)),
+    findall(call(F, As),
+            ( between(0, 3, J),
+              findall(A, ( nth0(I, Ps, P-T), dv_probe_value(T, I, J, A0), dv_arg_ref(P-T, A0, A) ), As),
+              length(As, N), length(Ps, N) ),
+            Calls0),
+    dv_first_of(Calls0, Calls).
+
+dv_probe_value(int, I, J, V) :-
+    nth0(I, [[13, 37, 250, 1000], [26, 12, 100, 450], [3, 5, 2, 7]], L), !, nth0(J, L, V).
+dv_probe_value(int, _, J, V) :- nth0(J, [4, 9, 1, 6], V).
+dv_probe_value(float, _, J, V) :- nth0(J, [12.5, 37.0, 0.25, 1000.0], V).
+dv_probe_value(bool, _, J, V) :- nth0(J, [true, false, true, false], V).
+dv_probe_value(string, _, J, V) :-
+    nth0(J, ['the quick brown fox', 'Hello, World!', 'racecar', 'a man a plan a canal panama'], V).
+dv_probe_value(list(int), _, J, V) :-
+    nth0(J, [12, 18, 7, 25], L),
+    findall(X, ( between(1, L, _), X is random(81) - 20 ), V).
+
+dv_outcomes(Reply, W, Prev, C, Tried, Tried1) :-
+    (   Prev == none, W = w(_, _, root(Sig)), Sig \== none,
+        nonvar(C),
+        memberchk('$asked'-Asked, Tried),
+        \+ memberchk('$answers'-_, Tried),
+        C = c(N, CSig, _, def(_, _, Ranges, _, _, _))
+    ->  dv_lines(Reply, Tagged),
+        dv_sig_terms(CSig, Ps, T),
+        findall(fact(N, As, O),
+                ( member(outcome-Tx, Tagged),
+                  dv_fact(Tx, N, fact(N, As0, O0)),
+                  length(Ps, K), length(As0, K),
+                  catch(maplist(dv_arg_ref, Ps, As0, As), _, fail),
+                  catch(dv_outcome_ref(T, O0, O), _, fail),
+                  memberchk(call(N, As), Asked),
+                  dv_within_ranges(Ps, As, Ranges) ),
+                A0),
+        dv_first_answers(A0, [], A),
+        ( A == [] -> Tried1 = Tried ; Tried1 = ['$answers'-A|Tried] )
+    ;   Tried1 = Tried
+    ).
+
+dv_within_ranges(Ps, As, Ranges) :-
+    forall(( nth1(I, Ps, P-_), nth1(I, As, A), memberchk(range(P, Lo, Hi), Ranges) ),
+           ( ( number(A) -> X = A ; string(A) -> string_length(A, X) ; is_list(A) -> length(A, X) ; X = none ),
+             ( X == none -> true ; ( Lo == any -> true ; X >= Lo ), ( Hi == any -> true ; X =< Hi ) ) )).
+
+%% ---- several concepts in one question (since 2.10.0) --------------------------------
+%%
+%% The concepts a definition names are asked about together, four at most,
+%% in one question: each answered after a line CONCEPT: name. A part is
+%% matched to its concept by that line, or else by its SIGNATURE line; a
+%% concept with no part is asked alone, after the others.
+
+dv_batch(Ws, Known, More, Rest) :-
+    dv_batch_(Ws, Known, 3, More, Rest).
+
+dv_batch_([W|Ws], Known, K, [W|More], Rest) :-
+    K > 0,
+    W = w(N, _, used(_, _)),
+    \+ memberchk(c(N, _, _, _), Known), !,
+    K1 is K - 1,
+    dv_batch_(Ws, Known, K1, More, Rest).
+dv_batch_(Ws, _, _, [], Ws).
+
+dv_ask_batch(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Batch, Then) :-
+    (   Q =< 0
+    ->  dv_done(Then, failed(['the questions ran out before every concept was defined'], Log))
+    ;   derive_prompt(System),
+        dv_batch_question(T, Known, Batch, User),
+        Q1 is Q - 1,
+        (   lv_ask(derive, System, User, Reply)
+        ->  dv_batch_parts(Reply, Batch, Items),
+            dv_batch_items(Items, dv(T, NE, R, Root, Known, Ws, Q1, Log, Tried), Then)
+        ;   findall(N, member(w(N, _, _), Batch), Ns),
+            append(Log, [round(derive(Ns), ['the model gave no reply'])], Log1),
+            dv_done(Then, failed(['the model gave no reply'], Log1))
+        )
+    ).
+
+dv_batch_items([], S, Then) :- dv_next(Then, S).
+dv_batch_items([item(W, Part)|Is], S, Then) :-
+    W = w(N, _, _),
+    S = dv(_, _, _, _, Known, _, _, _, _),
+    (   memberchk(c(N, _, _, _), Known)
+    ->  dv_batch_items(Is, S, Then)
+    ;   Part == none
+    ->  dv_ask(S, W, none, batch(Is, Then))
+    ;   dv_answer(S, W, none, derive(N), Part, batch(Is, Then))
+    ).
+
+dv_batch_question(Task, Known, Batch, User) :-
+    dv_known_text(Known, KT),
+    findall(B, ( member(W, Batch), dv_want_text(W, WT), format(atom(B), 'THE CONCEPT TO DEFINE:~n~w', [WT]) ), Bs),
+    atomic_list_concat(Bs, '\n\n', BT),
+    format(atom(User),
+           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines.',
+           [Task, KT, BT]).
+
+%% The parts of a reply, each with its concept: item(W, Part), Part none
+%% for a concept the reply did not answer.
+dv_batch_parts(Reply, Batch, Items) :-
+    atomic_list_concat(Ls, '\n', Reply),
+    dv_split_concepts(Ls, none, [], Parts0),
+    findall(Name-Text, ( member(Name0-Lines, Parts0), atomic_list_concat(Lines, '\n', Text),
+                         dv_part_name(Name0, Text, Name) ), Parts),
+    findall(item(W, Part),
+            ( member(W, Batch), W = w(N, _, _),
+              ( memberchk(N-Part, Parts) -> true ; Part = none ) ),
+            Items).
+
+dv_split_concepts([], Cur, Acc, Parts) :-
+    dv_close_part(Cur, Acc, Acc1), reverse(Acc1, Parts).
+dv_split_concepts([L0|Ls], Cur, Acc, Parts) :-
+    dv_trim(L0, L1), dv_strip_bullet(L1, L),
+    (   dv_tag(L, concept, Name0)
+    ->  dv_close_part(Cur, Acc, Acc1),
+        dv_strip_dot(Name0, Name1), dv_trim(Name1, Name),
+        dv_split_concepts(Ls, Name-[], Acc1, Parts)
+    ;   Cur == none
+    ->  dv_split_concepts(Ls, unnamed-[L0], Acc, Parts)
+    ;   Cur = Name-Lines,
+        append(Lines, [L0], Lines1),
+        dv_split_concepts(Ls, Name-Lines1, Acc, Parts)
+    ).
+
+dv_close_part(none, Acc, Acc) :- !.
+dv_close_part(Part, Acc, [Part|Acc]).
+
+dv_part_name(unnamed, Text, Name) :- !,
+    dv_lines(Text, Tagged),
+    memberchk(signature-ST, Tagged),
+    dv_parse_signature(ST, sig(Name, _, _)).
+dv_part_name(Name, _, Name).
 
 %% ---- the check ----------------------------------------------------------------------
 
@@ -317,21 +813,16 @@ dv_ident_codes(R, [], R).
 %% after a repair; the check says the fact to its repair round as any
 %% fact's, and its repairs start again. A call whose outcome a fact of its
 %% concept says is known, and asked of nobody; an outcome the model gave
-%% and the program agrees with is taught too. `probes' rounds at most.
+%% and the program agrees with is taught too, for the calls of a batch
+%% before its first wrong one (dv_before_wrong/3). `probes' rounds at most.
 
 dv_probe(S, P, Sheets, Result) :-
-    S = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    S = dv(T, NE, R, Root, _, Ws, _, Log, Tried),
     NE = _-_-PN,
     (   memberchk('$probe'-K, Tried) -> true ; K = 0 ),
     (   K < PN,
-        Q > 0,
-        dv_probe_calls(Root, Known, Calls),
-        Calls \== []
-    ->  (   memberchk('$answers'-Answers, Tried)
-        ->  S1 = S
-        ;   dv_oracle(S, derive_probe(Root), Calls, Answers, S1)
-        ),
-        findall(m(F, As, Right, Got),
+        dv_probe_ask(S, Calls, Answers, S1)
+    ->  findall(m(F, As, Right, Got),
                 ( member(call(F, As), Calls), memberchk(fact(F, As, Right), Answers),
                   program_call(P, F, As, [steps(5000000)], Got),
                   \+ dv_same_outcome(Right, Got) ),
@@ -354,6 +845,21 @@ dv_probe(S, P, Sheets, Result) :-
         ;   Result = planned(P, Sheets, Log2)
         )
     ;   Result = planned(P, Sheets, Log)
+    ).
+
+%% The probe's calls and the model's outcomes of them: those the first
+%% question asked (since 2.10.0, `$answers'), or asked now of the facts'
+%% calls made bigger (dv_probe_calls/3).
+dv_probe_ask(S, Calls, Answers, S1) :-
+    S = dv(_, _, _, Root, Known, _, Q, _, Tried),
+    (   memberchk('$answers'-Answers, Tried)
+    ->  findall(call(F, As), member(fact(F, As, _), Answers), Calls),
+        Calls \== [],
+        S1 = S
+    ;   Q > 0,
+        dv_probe_calls(Root, Known, Calls),
+        Calls \== [],
+        dv_oracle(S, derive_probe(Root), Calls, Answers, S1)
     ).
 
 dv_counter(N, K, Tried0, [N-K|Tried]) :-
@@ -381,7 +887,8 @@ dv_outcome_text(O, T) :- format(atom(T), '~w', [O]).
 %% most): an int list of random ints over five times the span of the
 %% fact's own (a seed of its own, so that a run asks the same), any other
 %% list the fact's elements again; with no list argument, each int
-%% argument ten and fifteen times the fact's, within its range.
+%% argument ten and fifteen times the fact's, within its range (one that
+%% 64 bits cannot hold so is kept as it is).
 dv_probe_calls(Root, Known, Calls) :-
     memberchk(c(Root, Sig, _, def(_, _, Ranges, Facts, _, _)), Known),
     dv_sig_terms(Sig, Ps, _),
@@ -432,8 +939,11 @@ dv_grow(Ps, As0, Ranges, Times, Seed, As) :-
     ).
 
 dv_grow_int(Ranges, Times, P-int, A0, A) :-
-    integer(A0), !,
-    A1 is A0 * Times * 5,
+    integer(A0),
+    current_prolog_flag(max_integer, Max),
+    M is Times * 5,
+    abs(A0) =< Max // M, !,
+    A1 is A0 * M,
     dv_within(Ranges, P, A1, A).
 dv_grow_int(_, _, _, A, A).
 
@@ -682,9 +1192,20 @@ dv_keep_taught(Known, C0, C) :-
 
 %% ---- the questions ------------------------------------------------------------------
 
+%% dv_question/5 is 2.9.0's: a question with nothing asked besides.
 dv_question(Task, Known, W, Prev, User) :-
+    dv_question(Task, Known, W, Prev, [], User).
+
+dv_question(Task, Known, W, Prev, Tried, User) :-
     dv_known_text(Known, KT),
-    dv_want_text(W, WT),
+    dv_want_text(W, WT0),
+    (   Prev == none, W = w(_, _, root(Sig)), Sig \== none,
+        memberchk('$asked'-Asked, Tried)
+    ->  findall(L, ( member(call(G, As), Asked), dv_call_text(G, As, CT), format(atom(L), '  ~w', [CT]) ), Ls0),
+        atomic_list_concat(Ls0, '\n', AT),
+        format(atom(WT), '~w~nALSO give the OUTCOME of each of these calls of it, one OUTCOME: line each, from what the task means:~n~w', [WT0, AT])
+    ;   WT = WT0
+    ),
     (   Prev = prev(Ans, Fs)
     ->  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
         atomic_list_concat(Ls, '\n', FT),
@@ -740,7 +1261,10 @@ dv_read(Reply, W, Known, C, Faults) :-
             ;   N \== N0, memberchk(c(N, _, _, _), Known)
             ->  format(atom(F2), 'SIGNATURE: ~w is a concept known already; give the task\'s function a name of its own', [N]), Faults = [F2]
             ;   dv_definition_line(Tagged, Line),
-                dv_definition(Line, Sig, Comp, Calls0, F3),
+                (   Line == ''
+                ->  Comp = json([]), Calls0 = [], F3 = ['the answer has no DEFINITION: line']
+                ;   dv_definition(Line, Sig, Comp, Calls0, F3)
+                ),
                 findall(Fr, ( member(range-T, Tagged), dv_range(T, Ps, Fr) ), Rs),
                 findall(Fr, ( member(Fr, Rs), Fr \= range(_, _, _) ), F4),
                 findall(Fr, ( member(Fr, Rs), Fr = range(_, _, _) ), Ranges),
@@ -770,14 +1294,11 @@ dv_read(Reply, W, Known, C, Faults) :-
 dv_self(N, N/_).
 
 dv_read_fault(Tagged, _, F) :-
-    \+ memberchk(definition-_, Tagged),
-    F = 'the answer has no DEFINITION: line'.
-dv_read_fault(Tagged, _, F) :-
     findall(x, member(definition-_, Tagged), [_, _|_]),
     F = 'the answer has more than one DEFINITION: line; give one definition'.
 
 dv_definition_line(Tagged, Line) :-
-    memberchk(definition-Line, Tagged).
+    (   memberchk(definition-Line, Tagged) -> true ; Line = '' ).
 
 %% The lines of a reply: each that begins with a tag (SIGNATURE, DEFINITION,
 %% RANGE, REFUSES, FACT; a `-' or `*' before it passed over), a line with
@@ -814,7 +1335,7 @@ dv_strip_bullet(L0, L) :-
 
 dv_tag(L, Tag, Text) :-
     member(Tag-W, [signature-'SIGNATURE:', definition-'DEFINITION:', range-'RANGE:',
-                   refuses-'REFUSES:', fact-'FACT:']),
+                   refuses-'REFUSES:', fact-'FACT:', outcome-'OUTCOME:', concept-'CONCEPT:']),
     atom_length(W, N),
     sub_atom(L, 0, N, _, W0),
     upcase_atom(W0, W),
@@ -928,7 +1449,18 @@ dv_same_head(H0, Head) :-
     atomic_list_concat(W2, ' ', Head), atomic_list_concat(W2, '', A).
 
 %% The forms after `HEAD is ': the JSON of the computation, and the texts
-%% of its formulas (each rewritten from English, below).
+%% of its formulas (each rewritten from English, below). `the text of the
+%% strings E for ...' and `the text of (the strings E for ...)' are `the
+%% text of E for ...': the prompt's gloss of the form, copied into the
+%% sentence (2.10.0's live caesar, three times).
+dv_form(R, J, Ts) :-
+    dv_starts(R, 'the text of ', R1),
+    (   dv_starts(R1, '(the strings ', R2), sub_atom(R2, B, 1, 0, ')')
+    ->  sub_atom(R2, 0, B, 1, R3)
+    ;   dv_starts(R1, 'the strings ', R3)
+    ), !,
+    atom_concat('the text of ', R3, R4),
+    dv_form(R4, J, Ts).
 dv_form(R, json([kind-count, var-V, from-A, to-B, where-C]), [A, B, C]) :-
     dv_starts(R, 'the number of ', R1), !,
     dv_range_of(R1, V, A, B0),
@@ -1248,7 +1780,11 @@ dv_prompt_lines(1, [
 'REFUSES: it raises NAME when CONDITION.',
 '    one line for each kind of input that the concept refuses, in the order they are tested, before the definition',
 'FACT: name(arg, ...) is VALUE.    or    FACT: name(arg, ...) raises NAME.',
-'    4 to 8 facts for the function that the task asks for, 2 to 5 for another concept; each argument and value as JSON: a string in double quotes, a list in square brackets, true, false',
+'    6 to 10 facts for the function that the task asks for, 3 to 6 for another concept; each argument and value as JSON: a string in double quotes, a list in square brackets, true, false',
+'OUTCOME: name(arg, ...) is VALUE.    or    OUTCOME: name(arg, ...) raises NAME.',
+'    only where the question asks for the outcomes of some calls: one line for each such call, in its order',
+'CONCEPT: name',
+'    only where the question asks about several concepts: before the lines of each, which then follow as for one concept',
 ''
     ]).
 
@@ -1289,5 +1825,5 @@ dv_prompt_lines(4, [
 'A TREE or a graph is a list of nodes: each node is a list, and a node refers to another node by its index in the list of nodes. Keep one representation of a structure in all its concepts: the known concepts show it.',
 '',
 'THE CHECK: the rules run each function on the edges of its ranges (the ends, and values such as 0, -1, 2^31 and 2^63 - 1 inside them; for a string or a list, the empty one, short ones, and the first fact\'s made as long as the ends). Each such input must give its outcome within a million steps; for a range of large numbers, a definition that halves or divides, not one that counts through the range. An int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number of the function that the task asks for must be in a fact, where the task means it.',
-'FACTS: find the outcome of each fact from the MEANING of the concept, not from your definition: the facts are the check of the definition. Include the edge cases (zero, negative values, the empty string, the empty list, the smallest inputs) and each error that the concept raises.'
+'FACTS: find the outcome of each fact from the MEANING of the concept, not from your definition: the facts are the check of the definition, and the rules also find definitions from the facts themselves, so give facts that tell the concept apart from a near one: small inputs and larger ones, not only the smallest. Include the edge cases (zero, negative values, the empty string, the empty list, the smallest inputs) and each error that the concept raises.'
     ]).
