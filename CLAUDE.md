@@ -539,8 +539,16 @@ session must keep:
   - **A cycle's repairs are collected, then asked** (`dv_repairs_/4`):
     the mends without a question run first, each concept's faults are
     joined (`dv_add_ask/3`), and two or more are ONE question
-    (`dv_ask_repairs/3`); a part the reply leaves out is asked alone. The
-    continuation `repairs(Rs, Then)` reads the parts one by one.
+    (`dv_ask_repairs/3`). The continuation `repairs(Rs, Miss, Then)`
+    reads the parts one by one, and since 2.24.14 the parts the reply
+    leaves out (Miss) are asked again at the end in one question (one
+    alone), and a concept that the task's concept no longer reaches
+    (`dv_still_reached/2`, round `unreached(N)`) is not asked again; a
+    derive question's parts the same way (`batch(Is, Miss, Then)`).
+    Through 2.24.13 each part left out was a question of its own: a cut
+    reply to is_prime's nine helpers spent its eight questions, and a
+    helper that a repair before it had stopped calling ended count_primes
+    (coding/endpoint/README.md, the seventh run).
   - **The walk asks its calls at its start** (`dv_prefetch/5`, level by
     level, `dv_levels/6`, 20 at most, none a fact answers), kept as
     `'$oracle'`; `dv_children/8` reads them (`dv_oracle_cached/5`) and

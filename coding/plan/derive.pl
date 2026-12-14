@@ -450,13 +450,61 @@ dv_ask_repairs(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Asks, Then) :-
         )
     ).
 
-dv_repair_items([], S, Then) :- dv_next(Then, S).
-dv_repair_items([rep(W, Prev, Part)|Rs], S, Then) :-
-    W = w(N, _, _),
-    (   Part == none
-    ->  dv_ask(S, W, Prev, repairs(Rs, Then))
-    ;   dv_answer(S, W, Prev, derive_repair(N), Part, repairs(Rs, Then))
+%% The parts of a repair question's reply (since 2.24.14): each part the
+%% reply answered is read, in order; then the concepts it did not answer
+%% are asked again, all in one question (one alone), and a concept that
+%% the task's concept no longer reaches (dv_reached/3) is passed by
+%% (round(unreached(N), []) in the log), at its turn and again before the
+%% question. Through 2.24.13 each concept the reply did not answer was a
+%% question of its own, asked where it stood in the list made when the
+%% reply came: in the auto model's seventh live run
+%% (coding/endpoint/README.md) a cut reply answered one of is_prime's
+%% nine helpers, and the others, one question each, spent the function's
+%% eight questions; and count_small_divisors, which is_prime's answer
+%% before it no longer called, was asked all the same, and that failed
+%% call ended count_primes.
+dv_repair_items(Rs, S, Then) :-
+    dv_repair_items(Rs, [], S, Then).
+
+dv_repair_items([], Miss, S0, Then) :-
+    reverse(Miss, Asks0),
+    dv_asks_reached(Asks0, S0, Asks, S),
+    (   Asks == []
+    ->  dv_next(Then, S)
+    ;   Asks = [ask(W, Prev)]
+    ->  dv_ask(S, W, Prev, Then)
+    ;   dv_ask_repairs(S, Asks, Then)
     ).
+dv_repair_items([rep(W, Prev, Part)|Rs], Miss, S0, Then) :-
+    W = w(N, _, _),
+    (   \+ dv_still_reached(N, S0)
+    ->  dv_log_unreached(N, S0, S),
+        dv_repair_items(Rs, Miss, S, Then)
+    ;   Part == none
+    ->  dv_repair_items(Rs, [ask(W, Prev)|Miss], S0, Then)
+    ;   dv_answer(S0, W, Prev, derive_repair(N), Part, repairs(Rs, Miss, Then))
+    ).
+
+%% The asks whose concepts the task's concept still reaches; each other
+%% one noted in the log.
+dv_asks_reached([], S, [], S).
+dv_asks_reached([ask(W, Prev)|As], S0, Out, S) :-
+    W = w(N, _, _),
+    (   dv_still_reached(N, S0)
+    ->  Out = [ask(W, Prev)|Out1], S1 = S0
+    ;   dv_log_unreached(N, S0, S1), Out = Out1
+    ),
+    dv_asks_reached(As, S1, Out1, S).
+
+dv_still_reached(N, dv(_, _, _, Root, Known, _, _, _, _)) :-
+    (   ( Root == none ; N == Root )
+    ->  true
+    ;   dv_reached(Root, Known, Cs),
+        memberchk(c(N, _, _, _), Cs)
+    ).
+
+dv_log_unreached(N, dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), dv(T, NE, R, Root, Known, Ws, Q, Log1, Tried)) :-
+    append(Log, [round(unreached(N), [])], Log1).
 
 dv_repairs_question(Task, Known, Asks, User) :-
     dv_known_text(Known, KT),
@@ -545,13 +593,13 @@ dv_lifted_reach([M|Ms], Lifted, Seen, Out) :-
 
 dv_next(cont(Gs, Result), S) :- dv_repairs(Gs, S, Result).
 dv_next(top(Result), S) :- dv_loop(S, Result).
-dv_next(batch(Is, Then), S) :- dv_batch_items(Is, S, Then).
-dv_next(repairs(Rs, Then), S) :- dv_repair_items(Rs, S, Then).
+dv_next(batch(Is, Miss, Then), S) :- dv_batch_items(Is, Miss, S, Then).
+dv_next(repairs(Rs, Miss, Then), S) :- dv_repair_items(Rs, Miss, S, Then).
 
 dv_done(cont(_, Result), Result).
 dv_done(top(Result), Result).
-dv_done(batch(_, Then), Result) :- dv_done(Then, Result).
-dv_done(repairs(_, Then), Result) :- dv_done(Then, Result).
+dv_done(batch(_, _, Then), Result) :- dv_done(Then, Result).
+dv_done(repairs(_, _, Then), Result) :- dv_done(Then, Result).
 
 %% ---- the tree in one answer (since 2.11.0) -------------------------------------------
 %%
@@ -1061,8 +1109,9 @@ dv_within_ranges(Ps, As, Ranges) :-
 %%
 %% The concepts a definition names are asked about together, four at most,
 %% in one question: each answered after a line CONCEPT: name. A part is
-%% matched to its concept by that line, or else by its SIGNATURE line; a
-%% concept with no part is asked alone, after the others.
+%% matched to its concept by that line, or else by its SIGNATURE line; the
+%% concepts with no part are asked again after the others, in one question
+%% (one alone).
 
 dv_batch(Ws, Known, More, Rest) :-
     dv_batch_(Ws, Known, 3, More, Rest).
@@ -1091,15 +1140,30 @@ dv_ask_batch(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Batch, Then) :-
         )
     ).
 
-dv_batch_items([], S, Then) :- dv_next(Then, S).
-dv_batch_items([item(W, Part)|Is], S, Then) :-
+%% The parts of a reply read in order; then the concepts it did not
+%% answer and no answer defined are asked again, all in one question (one
+%% alone; since 2.24.14, through 2.24.13 each alone where it stood).
+dv_batch_items(Is, S, Then) :-
+    dv_batch_items(Is, [], S, Then).
+
+dv_batch_items([], Miss, S, Then) :-
+    S = dv(_, _, _, _, Known, _, _, _, _),
+    reverse(Miss, Ws0),
+    findall(W, ( member(W, Ws0), W = w(N, _, _), \+ memberchk(c(N, _, _, _), Known) ), Ws),
+    (   Ws == []
+    ->  dv_next(Then, S)
+    ;   Ws = [W]
+    ->  dv_ask(S, W, none, Then)
+    ;   dv_ask_batch(S, Ws, Then)
+    ).
+dv_batch_items([item(W, Part)|Is], Miss, S, Then) :-
     W = w(N, _, _),
     S = dv(_, _, _, _, Known, _, _, _, _),
     (   memberchk(c(N, _, _, _), Known)
-    ->  dv_batch_items(Is, S, Then)
+    ->  dv_batch_items(Is, Miss, S, Then)
     ;   Part == none
-    ->  dv_ask(S, W, none, batch(Is, Then))
-    ;   dv_answer(S, W, none, derive(N), Part, batch(Is, Then))
+    ->  dv_batch_items(Is, [W|Miss], S, Then)
+    ;   dv_answer(S, W, none, derive(N), Part, batch(Is, Miss, Then))
     ).
 
 dv_batch_question(Task, Known, Batch, User) :-

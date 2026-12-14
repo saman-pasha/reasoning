@@ -12,6 +12,43 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.14: the parts a reply left out, asked again together
+
+Two open items of the auto model's seventh live run (NOTDONE.md,
+coding/endpoint/README.md): `is_prime`'s nine helpers spent the
+function's eight questions, and `count_primes` failed on a repair of a
+concept that nothing called any more.
+
+- **The parts a reply left out are asked again in one question**
+  (coding/plan/derive.pl, `dv_repair_items/4`, `dv_batch_items/4`): the
+  parts the reply answered are read first, in order; then the concepts
+  it did not answer are asked again, all in one question (one alone).
+  Through 2.24.13 each was a question of its own, asked where it stood:
+  a reply that the limit cut part way answered one of nine helpers, and
+  six questions went on the others, one at a time. The same holds for a
+  derive question of several new concepts.
+- **A concept that the task's concept no longer reaches is not asked
+  again** (`dv_still_reached/2`): at its turn in the list, and again
+  before the question, a concept that no reached concept calls is passed
+  by, with `round(unreached(N), [])` in the log. Through 2.24.13 the list
+  was made when the reply came, and in the run `is_prime`'s answer before
+  it called `has_divisor` in place of `count_small_divisors`, but
+  `count_small_divisors` was asked all the same. The model spent that
+  question on a new Miller-Rabin test, its reply stopped twice at
+  `max_tokens` with no text, and the failed call ended `count_primes`. If
+  a later answer calls such a concept again, the check finds its faults
+  and asks again.
+
+Test: test/derive.pl's `cycle` section, two new parts. `sum3`: a derive
+question of three concepts whose reply answers one; the other two are
+asked again in one question, three questions in all. `top5`: a repair
+question of five concepts whose reply answers two, `left_part` now
+calling `sq_of` in place of `old_sq`; `old_sq` is passed by, and
+`mid_part` and `right_part` are asked again in one question, three
+questions in all. With the reach test off, `top5` is red; with
+derive.pl of 2.24.13, both are red (the model gave no reply to a
+question asked alone).
+
 ## 2.24.13: the search counts its steps
 
 The open item of 2.24.3 (NOTDONE.md): test/infer.pl's searches had 30 or

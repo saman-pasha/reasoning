@@ -16,7 +16,9 @@
 %% model's, the probe's outcomes in the first answer, two helpers in one
 %% question, a located concept mended without a question); one question
 %% a cycle (since 2.11.0: the tree of concepts in one answer, the repairs
-%% of a check in one question, the walk's outcomes in one question); a
+%% of a check in one question, the walk's outcomes in one question; since
+%% 2.24.14 the parts a reply did not answer asked again in one question,
+%% and a concept that nothing reaches any more not asked again); a
 %% helper the reasoning names and defines (since 2.12.0: a fold inside a
 %% formula); a binary
 %% search tree of nine concepts, held to a Prolog one on random keys and
@@ -629,7 +631,7 @@ own_probe :-
 
 cycle :-
     section('one question a cycle'),
-    cycle_tree, cycle_repairs, cycle_walk.
+    cycle_tree, cycle_repairs, cycle_missing, cycle_unreached, cycle_walk.
 
 %% The root's answer defines its two helpers and the one a helper names:
 %% one question for four concepts.
@@ -691,6 +693,80 @@ cycle_repairs :-
         program_call(P, top, [5, 6], O),
         check('top(5, 6)', O, value(61))
     ;   check('top derived with one repair question', R, planned)
+    ).
+
+%% A reply that answers one of three concepts: the two it did not answer
+%% are asked again in one question (since 2.24.14; through 2.24.13 each
+%% alone).
+cycle_missing :-
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nsum3(a: int, b: int) -> int', derive,
+            ['DEFINITION: sum3(a, b) is p_one(a) + p_two(b) + p_three(a).',
+             'RANGE: a is from -1000 to 1000.', 'RANGE: b is from -1000 to 1000.',
+             'FACT: sum3(3, 2) is 16.', 'FACT: sum3(0, 0) is 0.', 'FACT: sum3(1, 1) is 4.']),
+    td_stub('THE CONCEPT TO DEFINE:\np_one, a concept', derive,
+            ['CONCEPT: p_one', 'SIGNATURE: p_one(x: int) -> int', 'DEFINITION: p_one(x) is x * x.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: p_one(3) is 9.', 'FACT: p_one(-2) is 4.']),
+    td_stub('THERE ARE SEVERAL CONCEPTS TO DEFINE.', derive,
+            ['CONCEPT: p_two', 'SIGNATURE: p_two(y: int) -> int', 'DEFINITION: p_two(y) is y * 2.', 'RANGE: y is from -1000 to 1000.',
+             'FACT: p_two(2) is 4.', 'FACT: p_two(0) is 0.',
+             'CONCEPT: p_three', 'SIGNATURE: p_three(x: int) -> int', 'DEFINITION: p_three(x) is x.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: p_three(3) is 3.', 'FACT: p_three(-4) is -4.']),
+    reason_live_stats_reset,
+    program_derive('sum3(a: int, b: int) -> int: the square of a, plus twice b, plus a.', [name(s3), probes(0), infer(false)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, member(round(N, _), Log), Ns),
+        check('sum3: the rounds: p_one answered, p_two and p_three asked again together', Ns,
+              [derive(sum3), derive(p_one), derive(p_three), derive(p_two)]),
+        check('sum3: three questions', NC, 3),
+        program_call(P, sum3, [5, 6], O),
+        check('sum3(5, 6)', O, value(42))
+    ;   check('sum3 derived with the missing parts in one question', R, planned)
+    ).
+
+%% A repair reply that answers two of five concepts: the answer of
+%% left_part no longer calls old_sq, so old_sq is not asked again, and
+%% mid_part and right_part are asked again in one question (since
+%% 2.24.14; through 2.24.13 each of the three alone).
+cycle_unreached :-
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\ntop5(a: int, b: int) -> int', derive,
+            ['DEFINITION: top5(a, b) is left_part(a) + right_part(b) + mid_part(b).',
+             'RANGE: a is from -1000 to 1000.', 'RANGE: b is from -1000 to 1000.',
+             'FACT: top5(3, 2) is 15.', 'FACT: top5(0, 0) is 0.', 'FACT: top5(1, 1) is 3.',
+             'CONCEPT: left_part', 'SIGNATURE: left_part(x: int) -> int', 'DEFINITION: left_part(x) is old_sq(x) + 1.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: left_part(3) is 9.', 'FACT: left_part(0) is 0.',
+             'CONCEPT: right_part', 'SIGNATURE: right_part(y: int) -> int', 'DEFINITION: right_part(y) is sq_of(y) * 2.', 'RANGE: y is from -1000 to 1000.',
+             'FACT: right_part(2) is 4.', 'FACT: right_part(1) is 1.',
+             'CONCEPT: mid_part', 'SIGNATURE: mid_part(y: int) -> int', 'DEFINITION: mid_part(y) is y + 1.', 'RANGE: y is from -1000 to 1000.',
+             'FACT: mid_part(2) is 2.', 'FACT: mid_part(0) is 0.',
+             'CONCEPT: old_sq', 'SIGNATURE: old_sq(x: int) -> int', 'DEFINITION: old_sq(x) is x * x + 1.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: old_sq(3) is 9.', 'FACT: old_sq(0) is 0.',
+             'CONCEPT: sq_of', 'SIGNATURE: sq_of(x: int) -> int', 'DEFINITION: sq_of(x) is x * x.', 'RANGE: x is from -1000 to 1000.',
+             'FACT: sq_of(3) is 9.', 'FACT: sq_of(-2) is 4.']),
+    td_stub('left_part(x) is old_sq(x) + 1', derive_repair,
+            ['CONCEPT: top5', 'DEFINITION: top5(a, b) is left_part(a) + right_part(b) + mid_part(b).',
+             'RANGE: a is from -1000 to 1000.', 'RANGE: b is from -1000 to 1000.',
+             'FACT: top5(3, 2) is 15.', 'FACT: top5(0, 0) is 0.', 'FACT: top5(1, 1) is 3.',
+             'CONCEPT: left_part', 'SIGNATURE: left_part(x: int) -> int', 'DEFINITION: left_part(x) is sq_of(x).', 'RANGE: x is from -1000 to 1000.',
+             'FACT: left_part(3) is 9.', 'FACT: left_part(0) is 0.']),
+    td_stub('THERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN', derive_repair,
+            ['CONCEPT: right_part', 'SIGNATURE: right_part(y: int) -> int', 'DEFINITION: right_part(y) is sq_of(y).', 'RANGE: y is from -1000 to 1000.',
+             'FACT: right_part(2) is 4.', 'FACT: right_part(1) is 1.',
+             'CONCEPT: mid_part', 'SIGNATURE: mid_part(y: int) -> int', 'DEFINITION: mid_part(y) is y.', 'RANGE: y is from -1000 to 1000.',
+             'FACT: mid_part(2) is 2.', 'FACT: mid_part(0) is 0.']),
+    reason_live_stats_reset,
+    program_derive('top5(a: int, b: int) -> int: the square of a, plus the square of b, plus b.', [name(t5), probes(0), infer(false)], R),
+    reason_live_stats(St), memberchk(calls-NC, St),
+    (   R = planned(P, _, Log)
+    ->  findall(N, ( member(round(N, _), Log), ( N = derive_repair(_) ; N = unreached(_) ) ), Ns),
+        check('top5: the repairs: old_sq passed by, mid_part and right_part asked again together', Ns,
+              [derive_repair(top5), derive_repair(left_part), unreached(old_sq), derive_repair(mid_part), derive_repair(right_part)]),
+        check('top5: three questions', NC, 3),
+        program_call(P, top5, [5, 6], O),
+        check('top5(5, 6)', O, value(67))
+    ;   check('top5 derived with old_sq passed by', R, planned)
     ).
 
 %% A fault two levels down: the walk asks the outcomes of the calls of
