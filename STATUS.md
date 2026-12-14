@@ -12,6 +12,65 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.22.0: a list no one else can see is changed in place
+
+The owner: "fix the sieve so a list is changed in place". The finding of
+the auto model's fifth live run (2.21.0, NOTDONE.md): a list of the IR is
+a value, so `set(flags, i, false)` copied the list at each mark, and the
+model's sieve for `count_primes` gave no answer within a million steps at
+n = 1000. The IR keeps its meaning; what changed is how the reference and
+the writers run it.
+
+- **`coding/ir/owned.pl` (new) finds the lists only one variable can
+  reach**: a variable owns the list a construct made for it (a literal,
+  set, insert, remove, concat, a copy, or a call of a function whose every
+  value is a list it owns), and a variable whose old list is not read
+  again moves it to another. Owning ends where the list can be reached
+  again: named by another variable while it is still read, put in another
+  list, cut by `sublist` (a view in C), or given to a call whose value
+  holds a list. An if keeps what both branches own, a while what is owned
+  before it and after its body, by turns. Where a set, insert or remove
+  is of an owned list, its old list is dead after the statement and its
+  variable stands nowhere else in the statement, it is `set_in`,
+  `insert_in` or `remove_in`. A function CONSUMES a list parameter its
+  body changes in place or gives to a consuming parameter; found by turns
+  from the guess that each one does. The program's own calls give such a
+  parameter a list they own, moved where it is dead after the call and
+  named once, else `copy(E)`.
+- **The reference runs the rewrite** (coding/ir/program.pl): a list is
+  `'$l'(N, B)`, B with room to grow; a set in place is `setarg/3` and no
+  step, an insert or a remove in place a step an element moved, a full B
+  twice its room for a step an element. The last program's rewrite is
+  kept, so a check of many calls pays the pass once.
+- **The writers run it too**: Python's `_set_in`, `_insert_in`,
+  `_remove_in` and a function `_own_F` that F calls with a copy; C's
+  `PG_list` has a `cap` (last, so the driver's `{N, PG_dK}` still reads,
+  0 = lent), `PG_mine()` copies a lent list at its first change and grows
+  a full one to twice its room, and F lends its parameter to `PG_own_F`;
+  Cocolog's `set_in__/4`, `insert_in__/4` and `remove_in__/3` change the
+  list's cells by `setarg/3`, `F__own` takes the list `copy__/2` made.
+  So that a list a construct makes owns its cells, Cocolog's `set__`,
+  `insert__`, `remove__` copy the tail they kept through 2.21.0 and
+  concat is `lconcat__/3`, and C's `PG_lconcat()` no longer gives back
+  one side when the other is empty. A clause body's list is made anew at
+  each call in Cocolog (`lit(L) :- L = [1,2,3]`, a `setarg/3` on one call's
+  list, and the next call's list is `[1,2,3]`), which `set_in__/4`
+  stands on.
+
+The numbers (the live run's sieve, its four definitions read by
+`dv_definition` and built by `plan_program`): `count_primes(1000)` was
+`limit` within 1 000 000 steps and is 168 in 4 772; 10 000 is 1 229 in
+55 824; 100 000 is 9 592 in 543 335, where 10^8 steps were not enough.
+In Cocolog `get` still walks its list (NOTDONE.md).
+
+Tests: test/program.pl (a section on the pass over
+`coding/programs/inplace.pl` -- a sieve, a remove in a loop, inserts at
+both ends, a row of a list of lists replaced, and seven traps, each a
+list another value can still see -- its 22 cases by the reference and
+by each writer, 1 058 calls over the edges by each writer, the sieve of
+100 000 in the step budget and in Python and C; Python's `drop` is now
+`_own_drop` and a copying `drop`); lesson 14's section 10.
+
 ## 2.21.0: a case's value may be a count or a fold
 
 The owner: "yes, fix the formula reader". The finding of the auto model's

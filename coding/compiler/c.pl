@@ -38,11 +38,21 @@
 %%     PG_cmp() orders two strings by their code points.
 %%   - A LIST IS A PG_list (since 2.7.0): a length and its elements, each
 %%     a PG_val, the union of an int64_t, a double, a bool, a PG_str and a
-%%     PG_list, the writer choosing the member by the IR's type. A list is
-%%     never changed: PG_list_of() copies a literal's elements, PG_set(),
-%%     PG_insert(), PG_remove() and PG_lconcat() make a new list, a
-%%     sublist is a view, and all of it is kept in the list PG_free_all()
-%%     frees. PG_get() and the rest raise index_error where the IR does.
+%%     PG_list, the writer choosing the member by the IR's type.
+%%     PG_list_of() copies a literal's elements, PG_set(), PG_insert(),
+%%     PG_remove() and PG_lconcat() make a new list, a sublist is a view,
+%%     and all of it is kept in the list PG_free_all() frees. PG_get() and
+%%     the rest raise index_error where the IR does.
+%%   - A LIST NO OTHER VARIABLE CAN REACH IS CHANGED IN PLACE (since
+%%     2.22.0, coding/ir/owned.pl): PG_set_in(), PG_insert_in() and
+%%     PG_remove_in() change its array, which cap says is the list's own
+%%     and how many elements it has room for. A list with cap 0 is lent
+%%     (a literal of the driver, a view, a parameter from outside): its
+%%     first change copies it (PG_mine()), and an insert that finds no room
+%%     copies it into twice the room. A function that changes the list of
+%%     a parameter is PG_own_F(), which the program's own calls call; F
+%%     lends that parameter (cap 0) and calls it. PG_copy() is the IR's
+%%     copy.
 %%     PG_leq() compares two lists element by element, by a text that
 %%     says the element type (i, f, b, s, or l and the type of a list's
 %%     elements), and the driver writes a list by the same text.
@@ -75,8 +85,10 @@ program_c(Program, Text) :-
     ->  pgw_list_helpers(LH), append(SH0, LH, SH)
     ;   SH = SH0
     ),
-    pgw_protos(Defs, FNames, Protos),
-    pgw_functions(Defs, Program, FNames, Lines),
+    program_owned(Program, owned(_, ODefs, Consumed)),
+    nb_setval('$pgw_own', Consumed),
+    pgw_protos(ODefs, FNames, Protos),
+    pgw_functions(ODefs, Program, FNames, Lines),
     append([Pre, SH, LA, Protos, Lines], All),
     atomic_list_concat(All, '\n', Body),
     atom_concat(Body, '\n', Text).
@@ -455,6 +467,7 @@ pgw_list_helpers(
      'struct PG_list {',
      '    int64_t n;',
      '    const PG_val *v;',
+     '    int64_t cap;',
      '};',
      '',
      'union PG_val {',
@@ -476,7 +489,7 @@ pgw_list_helpers(
      '        return (PG_list){0, NULL};',
      '    PG_val *v = PG_vals(n);',
      '    memcpy(v, src, (size_t) n * sizeof (PG_val));',
-     '    return (PG_list){n, v};',
+     '    return (PG_list){n, v, n};',
      '}',
      '',
      'static inline int64_t PG_llen(PG_list l)',
@@ -498,7 +511,7 @@ pgw_list_helpers(
      '    PG_val *v = PG_vals(l.n);',
      '    memcpy(v, l.v, (size_t) l.n * sizeof (PG_val));',
      '    v[i] = x;',
-     '    return (PG_list){l.n, v};',
+     '    return (PG_list){l.n, v, l.n};',
      '}',
      '',
      'static inline PG_list PG_insert(PG_list l, int64_t i, PG_val x)',
@@ -511,7 +524,7 @@ pgw_list_helpers(
      '    v[i] = x;',
      '    if (l.n > i)',
      '        memcpy(v + i + 1, l.v + i, (size_t) (l.n - i) * sizeof (PG_val));',
-     '    return (PG_list){l.n + 1, v};',
+     '    return (PG_list){l.n + 1, v, l.n + 1};',
      '}',
      '',
      'static inline PG_list PG_remove(PG_list l, int64_t i)',
@@ -525,7 +538,7 @@ pgw_list_helpers(
      '        memcpy(v, l.v, (size_t) i * sizeof (PG_val));',
      '    if (l.n - 1 > i)',
      '        memcpy(v + i, l.v + i + 1, (size_t) (l.n - 1 - i) * sizeof (PG_val));',
-     '    return (PG_list){l.n - 1, v};',
+     '    return (PG_list){l.n - 1, v, l.n - 1};',
      '}',
      '',
      'static inline PG_list PG_sublist(PG_list l, int64_t i, int64_t j)',
@@ -539,14 +552,72 @@ pgw_list_helpers(
      '',
      'static inline PG_list PG_lconcat(PG_list a, PG_list b)',
      '{',
-     '    if (a.n == 0)',
-     '        return b;',
-     '    if (b.n == 0)',
-     '        return a;',
+     '    if (a.n + b.n == 0)',
+     '        return (PG_list){0, NULL};',
      '    PG_val *v = PG_vals(a.n + b.n);',
-     '    memcpy(v, a.v, (size_t) a.n * sizeof (PG_val));',
-     '    memcpy(v + a.n, b.v, (size_t) b.n * sizeof (PG_val));',
-     '    return (PG_list){a.n + b.n, v};',
+     '    if (a.n > 0)',
+     '        memcpy(v, a.v, (size_t) a.n * sizeof (PG_val));',
+     '    if (b.n > 0)',
+     '        memcpy(v + a.n, b.v, (size_t) b.n * sizeof (PG_val));',
+     '    return (PG_list){a.n + b.n, v, a.n + b.n};',
+     '}',
+     '',
+     'static inline PG_list PG_copy(PG_list l)',
+     '{',
+     '    return PG_list_of(l.n, l.v);',
+     '}',
+     '',
+     '/* The buffer of a list a variable owns, with room for at least room',
+     '   elements: its own where cap says so, else a new one its elements',
+     '   are copied into (a list with cap 0 is lent: a literal of the',
+     '   driver, a view, a parameter of a function called from outside). */',
+     'static PG_val *PG_mine(PG_list *l, int64_t room)',
+     '{',
+     '    if (l->cap >= room)',
+     '        return (PG_val *) l->v;',
+     '    int64_t c = 2 * l->cap;',
+     '    if (c < room)',
+     '        c = room;',
+     '    if (c < 4)',
+     '        c = 4;',
+     '    PG_val *v = PG_vals(c);',
+     '    if (l->n > 0)',
+     '        memcpy(v, l->v, (size_t) l->n * sizeof (PG_val));',
+     '    l->v = v;',
+     '    l->cap = c;',
+     '    return v;',
+     '}',
+     '',
+     'static inline PG_list PG_set_in(PG_list l, int64_t i, PG_val x)',
+     '{',
+     '    if (i < 0 || i >= l.n)',
+     '        PG_raise("index_error");',
+     '    PG_val *v = PG_mine(&l, l.n);',
+     '    v[i] = x;',
+     '    return l;',
+     '}',
+     '',
+     'static inline PG_list PG_insert_in(PG_list l, int64_t i, PG_val x)',
+     '{',
+     '    if (i < 0 || i > l.n)',
+     '        PG_raise("index_error");',
+     '    PG_val *v = PG_mine(&l, l.n + 1);',
+     '    if (l.n > i)',
+     '        memmove(v + i + 1, v + i, (size_t) (l.n - i) * sizeof (PG_val));',
+     '    v[i] = x;',
+     '    l.n++;',
+     '    return l;',
+     '}',
+     '',
+     'static inline PG_list PG_remove_in(PG_list l, int64_t i)',
+     '{',
+     '    if (i < 0 || i >= l.n)',
+     '        PG_raise("index_error");',
+     '    PG_val *v = PG_mine(&l, l.n);',
+     '    if (l.n - 1 > i)',
+     '        memmove(v + i, v + i + 1, (size_t) (l.n - 1 - i) * sizeof (PG_val));',
+     '    l.n--;',
+     '    return l;',
      '}',
      '',
      '/* Two lists equal as the IR says, t the type of their elements: i, f,',
@@ -609,15 +680,32 @@ pgw_literal_arrays(Program, Lines) :-
 
 %% A prototype of each function.
 pgw_protos(Defs, FNames, Lines) :-
+    nb_getval('$pgw_own', Consumed),
     findall(L, ( member(function(F, Ps, T, Body), Defs),
                  pgw_vnames(Ps, Body, FNames, VNames),
-                 pgw_head(F, Ps, T, FNames, VNames, H),
+                 (   memberchk(F-_, Consumed), pgw_head(own, F, Ps, T, FNames, VNames, H)
+                 ;   pgw_head(F, Ps, T, FNames, VNames, H)
+                 ),
                  atom_concat(H, ';', L) ),
             Ls),
     append(Ls, [''], Lines).
 
 pgw_head(F, Ps, T, FNames, VNames, Head) :-
     memberchk(F-CF, FNames),
+    pgw_head_named(CF, Ps, T, VNames, Head).
+
+%% The head of the function that changes the lists of F's parameters in
+%% place: the function the program's own calls call (F copies none of
+%% them: it lends them, cap 0, and the first change copies).
+pgw_head(own, F, Ps, T, FNames, VNames, Head) :-
+    memberchk(F-CF, FNames),
+    pgw_own_name(CF, OF),
+    pgw_head_named(OF, Ps, T, VNames, Head).
+
+pgw_own_name(CF, OF) :-
+    atom_concat('PG_own_', CF, OF).
+
+pgw_head_named(CF, Ps, T, VNames, Head) :-
     findall(A, ( member(param(P, PT), Ps), memberchk(P-CP, VNames), pgw_ctype(PT, CT),
                  format(atom(A), '~w ~w', [CT, CP]) ), As),
     (   As == [] -> ArgText = void ; atomic_list_concat(As, ', ', ArgText) ),
@@ -636,7 +724,23 @@ pgw_ctype(none, void).
 pgw_functions([], _, _, []).
 pgw_functions([function(F, Ps, T, Body)|Ds], Program, FNames, Lines) :-
     pgw_vnames(Ps, Body, FNames, VNames),
-    pgw_head(F, Ps, T, FNames, VNames, Head),
+    nb_getval('$pgw_own', Consumed),
+    (   memberchk(F-Ks, Consumed)
+    ->  pgw_head(own, F, Ps, T, FNames, VNames, Head),
+        pgw_head(F, Ps, T, FNames, VNames, PubHead),
+        findall(L, ( nth1(K, Ps, param(P, _)), memberchk(K, Ks), memberchk(P-CP, VNames),
+                     format(atom(L), '    ~w.cap = 0;', [CP]) ), Lends),
+        findall(CP, ( member(param(P, _), Ps), memberchk(P-CP, VNames) ), CPs),
+        atomic_list_concat(CPs, ', ', CallArgs),
+        memberchk(F-CF, FNames), pgw_own_name(CF, OF),
+        (   T == none
+        ->  format(atom(Call), '    ~w(~w);', [OF, CallArgs])
+        ;   format(atom(Call), '    return ~w(~w);', [OF, CallArgs])
+        ),
+        append([[PubHead, '{'], Lends, [Call, '}', '']], Pub)
+    ;   pgw_head(F, Ps, T, FNames, VNames, Head),
+        Pub = []
+    ),
     findall(P-PT, member(param(P, PT), Ps), Env0),
     Ctx = x(Program, FNames, VNames, T),
     pgw_var_types(Body, Ctx, Env0, Types),
@@ -648,7 +752,7 @@ pgw_functions([function(F, Ps, T, Body)|Ds], Program, FNames, Lines) :-
     append(PNs, Nested, Declared0),
     pgw_stmts(Body, Ctx, Env0, _, 4, top, Declared0, _, BodyLines, []),
     pgw_functions(Ds, Program, FNames, Rest),
-    append([[Head, '{'], Decls, BodyLines, ['}', '']], This),
+    append([[Head, '{'], Decls, BodyLines, ['}', ''], Pub], This),
     append(This, Rest, Lines).
 
 %% The type of each variable a body assigns, as the check types it.
@@ -883,13 +987,30 @@ pgw_expr(sublist(L, I, J), Ctx, Env, d(9, T), list(ET)) :-
     pgw_list_args(L, [I, J], [int, int], Ctx, Env, ET, Xs),
     atomic_list_concat(Xs, ', ', In),
     format(atom(T), 'PG_sublist(~w)', [In]).
+pgw_expr(set_in(L, I, V), Ctx, Env, d(9, T), list(ET)) :-
+    pgw_list_args(L, [I, V], [int, ET], Ctx, Env, ET, [XL, XI, XV]),
+    pgw_member(ET, M),
+    format(atom(T), 'PG_set_in(~w, ~w, (PG_val){.~w = ~w})', [XL, XI, M, XV]).
+pgw_expr(insert_in(L, I, V), Ctx, Env, d(9, T), list(ET)) :-
+    pgw_list_args(L, [I, V], [int, ET], Ctx, Env, ET, [XL, XI, XV]),
+    pgw_member(ET, M),
+    format(atom(T), 'PG_insert_in(~w, ~w, (PG_val){.~w = ~w})', [XL, XI, M, XV]).
+pgw_expr(remove_in(L, I), Ctx, Env, d(9, T), list(ET)) :-
+    pgw_list_args(L, [I], [int], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), 'PG_remove_in(~w)', [In]).
+pgw_expr(copy(L), Ctx, Env, d(9, T), list(ET)) :-
+    pgw_list_args(L, [], [], Ctx, Env, ET, [XL]),
+    format(atom(T), 'PG_copy(~w)', [XL]).
 pgw_expr(var(V), Ctx, Env, d(9, CV), T) :-
     memberchk(V-T, Env),
     pgw_vname(Ctx, V, CV).
 pgw_expr(call(G, As), Ctx, Env, d(9, T), RT) :-
     Ctx = x(Program, FNames, _, _),
     once(program_signature(Program, G, PTs, RT)),
-    memberchk(G-CG, FNames),
+    memberchk(G-CG0, FNames),
+    nb_getval('$pgw_own', Consumed),
+    (   memberchk(G-_, Consumed) -> pgw_own_name(CG0, CG) ; CG = CG0 ),
     pgw_args(As, PTs, Ctx, Env, Xs),
     atomic_list_concat(Xs, ', ', ArgText),
     format(atom(T), '~w(~w)', [CG, ArgText]).

@@ -42,6 +42,13 @@
 %% list, in C a PG_list (a length and an array). Section 9 needs a python3
 %% and a clang on the path for its last two lines.
 %%
+%% IN PLACE (since 2.22.0): a list is still a value, but where no other
+%% variable and no other list can see a list, its set, insert and remove
+%% change it in place (coding/ir/owned.pl), which no part of the program
+%% can tell. A sieve then counts the primes below 100 000 in fewer than a
+%% million steps of the reference, where each mark used to copy the
+%% list. Section 10.
+%%
 %% This is the place a model's work is meant to stop: a model may give
 %% FACTS -- what a word means, which function a task wants -- but the code
 %% is written by the rules, and the reference says what it must do.
@@ -59,6 +66,7 @@ main :-
     in_python,
     in_c,
     the_lists,
+    in_place,
     format("~ndone~n", []).
 
 %% ---- 1. a program as a term ---------------------------------------------------
@@ -256,6 +264,47 @@ the_lists :-
     ;   show('clang', 'not on the path: skipped')
     ).
 
+
+%% ---- 10. lists changed in place -------------------------------------------------
+
+%% A sieve: flags(n) is n + 1 trues, each put at the end; mark(fs, p, n)
+%% sets the multiples of p from p * p to false; primes(n) counts the
+%% flags still true, giving its list to mark and taking it back.
+lesson_sieve(program(sieve_lesson, [
+    function(flags, [param(n, int)], list(bool),
+             [assign(xs, list(bool, [])), assign(i, int(0)),
+              while(binary(le, var(i), var(n)),
+                    [assign(xs, insert(var(xs), unary(len, var(xs)), bool(true))),
+                     assign(i, binary(add, var(i), int(1)))]),
+              return(var(xs))]),
+    function(mark, [param(fs, list(bool)), param(p, int), param(n, int)], list(bool),
+             [assign(i, binary(mul, var(p), var(p))),
+              while(binary(le, var(i), var(n)),
+                    [assign(fs, set(var(fs), var(i), bool(false))),
+                     assign(i, binary(add, var(i), var(p)))]),
+              return(var(fs))]),
+    function(primes, [param(n, int)], int,
+             [if(binary(lt, var(n), int(2)), [return(int(0))], []),
+              assign(fs, call(flags, [var(n)])), assign(c, int(0)), assign(p, int(2)),
+              while(binary(le, var(p), var(n)),
+                    [if(get(var(fs), var(p)),
+                        [assign(c, binary(add, var(c), int(1))),
+                         assign(fs, call(mark, [var(fs), var(p), var(n)]))],
+                        []),
+                     assign(p, binary(add, var(p), int(1)))]),
+              return(var(c))])
+])).
+
+in_place :-
+    lesson_sieve(P),
+    program_owned(P, owned(_, Fns, Consumed)),
+    must('the functions that change the list they are given', Consumed, [mark-[1]]),
+    memberchk(function(mark, _, _, [_, while(_, [assign(fs, Set)|_])|_]), Fns),
+    must('the mark, done in place', Set, set_in(var(fs), var(i), bool(false))),
+    program_call(P, primes, [100000], [steps(1000000)], O),
+    must('primes(100000) within a million steps', O, value(9592)),
+    program_run(cocolog, P, [1-call(primes, [1000])], R),
+    must('primes(1000), run as Cocolog', R, outcomes([1-value(168)])).
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support

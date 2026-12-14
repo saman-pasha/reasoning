@@ -93,6 +93,18 @@ the rules' work, and the reference says what it must do.
   costs the reference a step an element. A tree is a list of nodes, each
   node a list, its children the indexes of other nodes (`bst_insert` in
   `programs/lists.pl`).
+  Since 2.22.0 a list that NO OTHER VARIABLE AND NO OTHER LIST CAN REACH
+  is changed in place: `ir/owned.pl` finds each `set`, `insert` and
+  `remove` of such a list (a variable owns the list a construct made for
+  it, until the list is named again where it is still read, put in
+  another list, cut by `sublist`, or given to a call whose value holds a
+  list), and each function that changes the list of a parameter, which
+  the program's own calls give a list they own (or a copy); the
+  reference and the three writers run the result, and no part of the
+  program can tell. A sieve's mark costs the reference no step where it
+  cost a copy of the list: the primes below 100 000 in 543 335 steps
+  (`programs/inplace.pl`, which holds the traps too: a list another
+  variable, another list or a later read can still see is copied).
 - `compiler/cocolog.pl` writes Cocolog: a function is a predicate whose
   last argument is its value, an assignment a new variable, a loop a
   predicate of its own (`power__1`), an if whose branches both go on a

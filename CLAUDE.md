@@ -282,10 +282,13 @@ B-Tree can be planned"): a type of the IR, of every writer and of the
 sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
 14's section 9 and lesson 15's section 10). What a session must keep:
 
-* **Inside the reference a list is `'$l'(E1, ..., En)`, the atom `'$l'`
-  when empty** (`pgi_list/2`, `pgi_elems/2`, `pgi_is_list/1`), so `get`
-  and `len` are `arg/3` and `functor/3`: as a Prolog list each walked it,
-  and a loop over 8 000 elements took 0.95 s where it takes 0.063 s.
+* **Inside the reference a list is `'$l'(N, B)`** (2.22.0; through
+  2.21.0 `'$l'(E1, ..., En)`), N its length and B a term `'$b'` whose
+  first N arguments are its elements -- B may hold more, the room an
+  insert in place grows into (`pgi_list/2`, `pgi_elems/2`,
+  `pgi_is_list/1`, `pgi_len/2`) -- so `get` and `len` are `arg/3` and a
+  field: as a Prolog list each walked it, and a loop over 8 000 elements
+  took 0.95 s where it takes 0.063 s.
   `program_call/5` makes each argument so by its parameter's type
   (`pgi_in/3`) and the value back (`pgi_out/2`); **a new construct of the
   reference reads and makes lists through those three**, never `[H|T]`.
@@ -311,6 +314,31 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
   to the invariants (`tq_btree_ok/3`), and btree_levels' nine cases.
 * **An index of an index reads** (`m[i][j]` is `get(get(m, i), j)`), and
   `a[1:2]` is refused: a part is `sublist`.
+* **A list no other variable or list can reach is changed in place**
+  (2.22.0, `coding/ir/owned.pl`, `program_owned/2`; test/program.pl's
+  in-place section and `coding/programs/inplace.pl`). The reference and
+  every writer run the pass's rewrite: `set_in`, `insert_in`,
+  `remove_in` and `copy`, and a table of the functions that change a
+  parameter's list (each written twice: the program's own calls call
+  the one that changes it -- `_own_F`, `PG_own_F`, `F__own` -- and F
+  copies, or in C lends with cap 0). What a session must keep:
+  - **The rule is the whole statement's**: an in-place op needs its
+    variable to own the list, its old list dead after the statement (or
+    the statement assigns it), and no other occurrence in the statement
+    outside the op; a move into a consuming call, one occurrence alone.
+    A new construct of the IR that makes a list is `pgo_fresh/2`'s, and
+    one whose value may HOLD a list of its operands is
+    `pgo_retains/3`'s, or the pass changes a list another value sees.
+  - **A writer's helper that makes a list shares no cell, no array, with
+    another** (Cocolog's `set__`, `insert__`, `remove__` and `lconcat__`
+    copy the tail; C's `PG_lconcat` copies an empty side): a list a
+    construct makes is owned, and a change in place of it would change
+    the list it shares with. `sublist` is no new list (C's is a view).
+  - **A clause body's list is made anew at each call** in Cocolog (the
+    test in the 2.22.0 STATUS entry), which `set_in__/4` stands on.
+  - **The reference keeps the last program's rewrite** (`nb_setval`
+    `'$pgi_owned'`, compared by `==`), so a check of many calls pays the
+    pass once.
 * **A slot's formula may be a JSON array of numbers, booleans and arrays**
   (`pls_json_text/2`): the live run's model wrote `"start": []`, and the
   reader said `start is missing` and asked a repair round for it. An array

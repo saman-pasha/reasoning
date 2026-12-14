@@ -7,7 +7,8 @@
 %% writer's program is run as a process of its own (coding/compiler/
 %% run.pl) on the same calls, and each outcome must be the same term:
 %% the stated cases of coding/programs/calculator.pl, shapes.pl,
-%% texts.pl (strings, since 2.6.0) and lists.pl (lists, since 2.7.0), then
+%% texts.pl (strings, since 2.6.0), lists.pl (lists, since 2.7.0) and
+%% inplace.pl (lists changed in place, since 2.22.0), then
 %% every function over the edges of its arguments' types
 %% (program_values/2). Each writer -- Cocolog, Python (since 2.2.0), C
 %% (since 2.3.0) -- is held to the same sections. No model is asked
@@ -19,9 +20,10 @@
 :- use_module('coding/programs/shapes.pl').
 :- use_module('coding/programs/texts.pl').
 :- use_module('coding/programs/lists.pl').
+:- use_module('coding/programs/inplace.pl').
 
 main :-
-    forall(member(S, [checker, reference,
+    forall(member(S, [checker, reference, in_place,
                       written_cases(cocolog), written_edges(cocolog),
                       cocolog_text, refusal(cocolog), names(cocolog),
                       written_cases(python), written_edges(python),
@@ -186,6 +188,10 @@ reference :-
     findall(I-G, ( lists_case(I, F, A, W), program_call(LP, F, A, G0),
                    G0 \== W, G = F/A-G0 ), BadL),
     check('every lists case, by the reference', BadL, []),
+    inplace_program(IP),
+    findall(I-G, ( inplace_case(I, F, A, W), program_call(IP, F, A, G0),
+                   G0 \== W, G = F/A-G0 ), BadI),
+    check('every in-place case, by the reference', BadI, []),
     Long = program(t, [function(f, [param(s, string)], string,
                                 [while(bool(true), [assign(s, binary(concat, var(s), var(s)))]),
                                  return(var(s))])]),
@@ -204,6 +210,51 @@ reference :-
                                     return(var(i))])]),
     program_call(Forever, f, [], [steps(10000)], OF),
     check('a loop that never ends is stopped at the step limit', OF, limit).
+
+%% ---- lists changed in place ----------------------------------------------------
+
+%% coding/ir/owned.pl on inplace.pl: what it changes in place, what it
+%% copies, what it keeps, and the sieve of method B's template in the
+%% reference's step budget.
+in_place :-
+    section('lists changed in place (coding/ir/owned.pl)'),
+    inplace_program(P),
+    program_owned(P, owned(inplace, Ds, C)),
+    check('the functions that change a list parameter in place', C,
+          [mark_multiples-[1], no_zeros-[1], both-[1]]),
+    findall(F-Ks, ( member(function(F, _, _, B), Ds), tp_owned_forms(B, Ks) ), Forms),
+    check('each change in place and each copy, by function', Forms,
+          [true_flags-[insert_in], mark_multiples-[set_in], count_primes-[],
+           no_zeros-[remove_in], interleave-[insert_in, insert_in, insert_in],
+           grid_row-[set_in], alias_kept-[], loop_alias-[], element_kept-[],
+           consumed_kept-[copy], both-[set_in], same_twice-[copy], pick-[]]),
+    memberchk(function(count_primes, _, _, CB), Ds),
+    (   tp_has(CB, call(mark_multiples, [var(flags), var(p), var(n)])) -> Moved = yes ; Moved = no ),
+    check('count_primes gives its list to mark_multiples as it is, no copy made', Moved, yes),
+    program_call(P, count_primes, [100000], [steps(1000000)], O),
+    check('a sieve of 100 000 numbers in fewer than a million steps', O, value(9592)),
+    program_call(P, true_flags, [3], [steps(1000000)], O3),
+    check('a list made at its back, one element at a time', O3,
+          value([true, true, true, true])),
+    lists_program(LP),
+    program_owned(LP, owned(lists, _, CL)),
+    check('lists.pl: the functions that change a list parameter in place', CL,
+          [sorted_insert-[1], drop-[1], replace_all-[1], bst_insert-[1]]).
+
+%% The in-place constructs and copies of a body, in order.
+tp_owned_forms(B, Ks) :-
+    findall(N, ( tp_sub(B, K), compound(K), functor(K, N, _),
+                 memberchk(N, [set_in, insert_in, remove_in, copy]) ),
+            Ks).
+
+tp_has(T, S) :- tp_sub(T, S0), S0 == S, !.
+
+tp_sub(T, T).
+tp_sub(T, S) :-
+    compound(T),
+    T =.. [_|As],
+    member(A, As),
+    tp_sub(A, S).
 
 %% ---- the writers -----------------------------------------------------------------
 
@@ -230,7 +281,18 @@ written_cases(Target) :-
         findall(I-call(F, A), lists_case(I, F, A, _), CallsL),
         program_run(Target, LP, CallsL, RL),
         tp_wrong(RL, lists_case, WrongL),
-        check('every lists case, by the written program', WrongL, [])
+        check('every lists case, by the written program', WrongL, []),
+        inplace_program(IP),
+        findall(I-call(F, A), inplace_case(I, F, A, _), CallsI),
+        program_run(Target, IP, CallsI, RI),
+        tp_wrong(RI, inplace_case, WrongI),
+        check('every in-place case, by the written program', WrongI, []),
+        (   Target == cocolog
+        ->  true
+        ;   program_run(Target, IP, [1-call(count_primes, [100000])], RS100),
+            check('a sieve of 100 000 numbers, its lists changed in place', RS100,
+                  outcomes([1-value(9592)]))
+        )
     ;   tp_absent(Target)
     ).
 
@@ -262,7 +324,11 @@ written_edges(Target) :-
         lists_program(LP),
         tp_edges(Target, LP, lists_domain, NL, DL),
         check('lists calls over the edges', NL, 2464),
-        check('lists calls where the two differ', DL, [])
+        check('lists calls where the two differ', DL, []),
+        inplace_program(IP),
+        tp_edges(Target, IP, inplace_domain, NI, DI),
+        check('in-place calls over the edges', NI, 1058),
+        check('in-place calls where the two differ', DI, [])
     ;   tp_absent(Target)
     ).
 
@@ -365,9 +431,15 @@ python_text :-
     tp_block(TL, 'def _get(', GT),
     check('a get is _get(), which raises where Python\'s l[-1] takes the last', GT,
           'def _get(l, i):\n    if i < 0 or i >= len(l):\n        raise ProgramError(\'index_error\')\n    return l[i]'),
+    tp_block(TL, 'def _own_drop(', DO),
+    check('a list is a list[...]; a remove of a list no one else reads is done in place', DO,
+          'def _own_drop(xs: list[int], i: int) -> list[int]:\n    return _remove_in(xs, i)'),
     tp_block(TL, 'def drop(', DR),
-    check('a list is a list[...]; remove makes a new list', DR,
-          'def drop(xs: list[int], i: int) -> list[int]:\n    return _remove(xs, i)').
+    check('the function of the program\'s name copies the list it changes', DR,
+          'def drop(xs: list[int], i: int) -> list[int]:\n    return _own_drop(list(xs), i)'),
+    tp_block(TL, 'def middle(', MI),
+    check('a sublist makes a new list (Python\'s slice)', MI,
+          'def middle(xs: list[str], i: int, j: int) -> list[str]:\n    return _sublist(xs, i, j)').
 
 %% The C text: the names, a loop, the helpers that keep the IR's meaning
 %% where C's is undefined.

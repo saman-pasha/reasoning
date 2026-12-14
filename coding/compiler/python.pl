@@ -29,12 +29,16 @@
 %%     digits of other scripts where the IR raises not_a_number: _code(),
 %%     _slice(), _char() and _parse() say the IR's meaning. A literal is
 %%     written with escapes for all but printable ASCII.
-%%   - A LIST IS A list (since 2.7.0), which the written code never
-%%     changes in place: _set(), _insert(), _remove() and _sublist() make
-%%     a new one, and they and _get() raise index_error where Python's
-%%     index may be negative, its slice clips and its insert takes any
-%%     index. len() and + are the IR's len and concat, and == compares two
-%%     lists as the IR's eq does (each two numbers by value).
+%%   - A LIST IS A list (since 2.7.0): _set(), _insert(), _remove() and
+%%     _sublist() make a new one, and they and _get() raise index_error
+%%     where Python's index may be negative, its slice clips and its
+%%     insert takes any index. len() and + are the IR's len and concat,
+%%     and == compares two lists as the IR's eq does (each two numbers by
+%%     value). Since 2.22.0 a list no other variable can reach is changed
+%%     in place (coding/ir/owned.pl): _set_in(), _insert_in() and
+%%     _remove_in(), with the same checks. A function that changes the
+%%     list of a parameter is _own_F, which the program's own calls call;
+%%     F copies that list (list()) and calls it.
 %%   - A NAME Python has -- a keyword, a soft keyword, a builtin the text
 %%     calls -- takes a `_' after it, as does a variable named like one of
 %%     the program's functions (which it would hide in its function)
@@ -55,7 +59,9 @@ program_python(Program, Text) :-
     ),
     Program = program(Name, Defs),
     pgp_fnames(Defs, FNames),
-    pgp_functions(Defs, Program, FNames, Lines),
+    program_owned(Program, owned(_, ODefs, Consumed)),
+    nb_setval('$pgp_own', Consumed),
+    pgp_functions(ODefs, Program, FNames, Lines),
     pgp_prelude(Name, Pre0),
     (   program_has_strings(Program)
     ->  pgp_string_helpers(SH), append(Pre0, SH, Pre1)
@@ -268,7 +274,28 @@ pgp_list_helpers(
      'def _sublist(l, i, j):',
      '    if i < 0 or i > j or j > len(l):',
      '        raise ProgramError(\'index_error\')',
-     '    return l[i:j]']).
+     '    return l[i:j]',
+     '',
+     '',
+     'def _set_in(l, i, v):',
+     '    if i < 0 or i >= len(l):',
+     '        raise ProgramError(\'index_error\')',
+     '    l[i] = v',
+     '    return l',
+     '',
+     '',
+     'def _insert_in(l, i, v):',
+     '    if i < 0 or i > len(l):',
+     '        raise ProgramError(\'index_error\')',
+     '    l.insert(i, v)',
+     '    return l',
+     '',
+     '',
+     'def _remove_in(l, i):',
+     '    if i < 0 or i >= len(l):',
+     '        raise ProgramError(\'index_error\')',
+     '    del l[i]',
+     '    return l']).
 
 %% ---- functions ----------------------------------------------------------------------
 
@@ -280,12 +307,30 @@ pgp_functions([function(F, Ps, T, Body)|Ds], Program, FNames, Lines) :-
                  format(atom(A), '~w: ~w', [PyP, H]) ), As),
     atomic_list_concat(As, ', ', ArgText),
     pgp_hint(T, TH),
-    format(atom(Head), 'def ~w(~w) -> ~w:', [PyF, ArgText, TH]),
     findall(P-PT, member(param(P, PT), Ps), Env0),
     Ctx = x(Program, FNames, VNames, T),
     pgp_stmts(Body, Ctx, Env0, _, 4, BodyLines, []),
     pgp_functions(Ds, Program, FNames, Rest),
-    append(['', '', Head|BodyLines], Rest, Lines).
+    nb_getval('$pgp_own', Consumed),
+    (   memberchk(F-Ks, Consumed)
+    ->  pgp_own_name(PyF, OwnF),
+        format(atom(OwnHead), 'def ~w(~w) -> ~w:', [OwnF, ArgText, TH]),
+        findall(X, ( nth1(K, Ps, param(P, _)), memberchk(P-PyP, VNames),
+                     (   memberchk(K, Ks) -> format(atom(X), 'list(~w)', [PyP]) ; X = PyP ) ),
+                Xs),
+        atomic_list_concat(Xs, ', ', CallText),
+        format(atom(Head), 'def ~w(~w) -> ~w:', [PyF, ArgText, TH]),
+        format(atom(Wrap), '    return ~w(~w)', [OwnF, CallText]),
+        append(['', '', OwnHead|BodyLines], ['', '', Head, Wrap|Rest], Lines)
+    ;   format(atom(Head), 'def ~w(~w) -> ~w:', [PyF, ArgText, TH]),
+        append(['', '', Head|BodyLines], Rest, Lines)
+    ).
+
+%% The function that changes the lists of a function's parameters in
+%% place: the function the program's own calls call; the function of the
+%% program's name copies those lists and calls it.
+pgp_own_name(PyF, OwnF) :-
+    atom_concat('_own_', PyF, OwnF).
 
 pgp_hint(int, int).
 pgp_hint(float, float).
@@ -456,13 +501,31 @@ pgp_expr(sublist(L, I, J), Ctx, Env, d(9, T), list(ET)) :-
     pgp_list_args(L, [I, J], [int, int], Ctx, Env, ET, Xs),
     atomic_list_concat(Xs, ', ', In),
     format(atom(T), '_sublist(~w)', [In]).
+pgp_expr(set_in(L, I, V), Ctx, Env, d(9, T), list(ET)) :-
+    pgp_list_args(L, [I, V], [int, ET], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '_set_in(~w)', [In]).
+pgp_expr(insert_in(L, I, V), Ctx, Env, d(9, T), list(ET)) :-
+    pgp_list_args(L, [I, V], [int, ET], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '_insert_in(~w)', [In]).
+pgp_expr(remove_in(L, I), Ctx, Env, d(9, T), list(ET)) :-
+    pgp_list_args(L, [I], [int], Ctx, Env, ET, Xs),
+    atomic_list_concat(Xs, ', ', In),
+    format(atom(T), '_remove_in(~w)', [In]).
+pgp_expr(copy(L), Ctx, Env, d(9, T), list(ET)) :-
+    pgp_expr(L, Ctx, Env, DL, list(ET)),
+    pgp_text(DL, 0, XL),
+    format(atom(T), 'list(~w)', [XL]).
 pgp_expr(var(V), Ctx, Env, d(9, PyV), T) :-
     memberchk(V-T, Env),
     pgp_vname(Ctx, V, PyV).
 pgp_expr(call(G, As), Ctx, Env, d(9, T), RT) :-
     Ctx = x(Program, FNames, _, _),
     once(program_signature(Program, G, PTs, RT)),
-    memberchk(G-PyG, FNames),
+    memberchk(G-PyG0, FNames),
+    nb_getval('$pgp_own', Consumed),
+    (   memberchk(G-_, Consumed) -> pgp_own_name(PyG0, PyG) ; PyG = PyG0 ),
     pgp_args(As, PTs, Ctx, Env, Xs),
     atomic_list_concat(Xs, ', ', ArgText),
     format(atom(T), '~w(~w)', [PyG, ArgText]).

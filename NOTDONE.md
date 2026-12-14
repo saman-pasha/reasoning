@@ -4,17 +4,31 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+## From 2.22.0 (coding/ir/owned.pl, lists changed in place)
+
+STATUS.md's 2.22.0 entry has what was done.
+
+- **In Cocolog `get` walks its list.** The Cocolog writer's list is a
+  Prolog list, so `get__/3` costs the length (`length/2`) and the index,
+  and the sieve of 2.22.0 is still quadratic in Cocolog, where the
+  reference, Python and C are linear. The writer could keep a list as the
+  reference does, a term and its length, and make a Prolog list only at
+  a function the program's caller sees.
+- **An element of a list is never owned.** `row = grid[i]; row2 =
+  set(row, j, v); grid = set(grid, i, row2)` changes `grid` in place but
+  copies the row: `get` gives a list another list holds. A pass that took
+  an element out of an owned list (`grid` no longer reaching it) could
+  own it.
+- **A list given to a consuming parameter and read after is copied
+  whole**, even where the call changes nothing on that path (a mark of a
+  prime past the square root). Copy-on-write, as C's lent lists already
+  do, would copy only at the first change.
+- **Appending by concat is not in place.** `xs + [x]` makes a new list
+  each time; `insert(xs, len(xs), x)` is in place. The pass could read
+  `concat(var(V), list(T, [X]))` of an owned V as an insert at the end.
+
 ## From 2.21.0 (the auto model's third live run, coding/endpoint/README.md)
 
-- **A sieve in the IR is quadratic.** `set(xs, i, v)` gives a new list,
-  so a loop that marks a list of n flags copies it at each mark. The
-  model's sieve for `count_primes` gave no answer within a million steps
-  at n = 1000. The model went to a sieve because the edge check asked
-  for fewer steps at `count_primes(2147483647)`: the task gives no range.
-  A list that is an iteration's state and that no other value names could
-  be changed in place by the writers. Or the edge fault could ask for the
-  range the task means first, where a count or a fold over the range is
-  right on every fact.
 - **A fold in an iteration's start does not read.** `Start with flags =
   the list of true for i from 0 to n, ...` was refused, and two repairs
   went on it before the model made a helper. The reader could take a

@@ -289,7 +289,9 @@ of true for i from 0 to n` (a fold in an iteration's start), did not
 read, and two repairs went on it before a helper, `true_flags`, made the
 list. In the IR, `set` gives a new list, so each mark copies the list:
 the check found no answer within a million steps at `count_primes(1000)`,
-and the repairs were spent (NOTDONE.md). `is_prime` was derived as a
+and the repairs were spent (NOTDONE.md; since 2.22.0 that sieve's
+marks are in place, and the reference counts the primes below 100 000 in
+543 335 steps). `is_prime` was derived as a
 Miller-Rabin test of six concepts (`mr_witness_any`, `is_mr_witness`,
 `modular_mul`, `modular_pow`, `decompose_power_of_two`) after five
 repairs of edges and ranges, and `digit_sum` from its first answer. Two

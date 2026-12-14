@@ -143,11 +143,26 @@
 %% step a code point too, and a list that list, set, insert, remove,
 %% sublist or concat makes a step an element, so a program that makes too
 %% much text or copies too long a list ends in `limit', as one that loops
-%% too long does. Inside the reference a list is '$l'(E1, ..., En) (the
-%% atom '$l' when empty), so that len and get take the same time at any
-%% length: as a Prolog list, each walked it, and a loop over a list of
-%% 8 000 elements took a second. program_call/5 makes each argument so,
-%% and its value a Prolog list again.
+%% too long does. Inside the reference a list is '$l'(N, B), N its
+%% length and B a term '$b' whose first N arguments are its elements, so
+%% that len and get take the same time at any length: as a Prolog list,
+%% each walked it, and a loop over a list of 8 000 elements took a
+%% second. program_call/5 makes each argument so, and its value a Prolog
+%% list again.
+%%
+%% IN PLACE (since 2.22.0). program_call/5 runs the program as
+%% coding/ir/owned.pl rewrites it: each set, insert and remove of a list
+%% that no other variable and no other list can reach is done in the list
+%% itself (set_in, insert_in, remove_in, setarg/3 on B), which no part of
+%% the program can tell from a new list. A set in place costs no step; an
+%% insert or a remove in place a step an element it moves, and an insert
+%% that finds B full a step an element for a B of twice the room (four at
+%% least). So a loop that marks a list of n flags costs n steps, where
+%% each mark used to copy the list: a sieve counts the primes below
+%% 100 000 in 543 335 steps. A list argument from outside is made anew,
+%% so a function that changes its parameter's list changes no caller's.
+%% program_expr_type/4 and program_stmts_vars/4 take the rewritten
+%% constructs too (owned_plain/2).
 %%
 %% THE TRACE (since 2.9.0). program_call/5's trace(Calls) gives each call
 %% of a function the run made, in the order the calls began:
@@ -590,13 +605,15 @@ program_signature(program(_, Defs), F, PTs, T) :-
 
 %% The type of an expression of a checked program, Vars the Name-Type of
 %% the variables defined where it stands.
-program_expr_type(Program, Vars, Expr, Type) :-
+program_expr_type(Program, Vars, Expr0, Type) :-
+    owned_plain(Expr0, Expr),
     pgc_sigs(Program, Sigs),
     pgc_expr(c(none, Sigs, none), Vars, Expr, Type, _, []).
 
 %% The variables defined after Stmts (where they do not end), from Vars
 %% defined before: the check's own rule.
-program_stmts_vars(Program, Vars, Stmts, After) :-
+program_stmts_vars(Program, Vars, Stmts0, After) :-
+    owned_plain(Stmts0, Stmts),
     pgc_sigs(Program, Sigs),
     pgc_stmts(Stmts, c(none, Sigs, none), Vars, After, _, _, []).
 
@@ -680,12 +697,15 @@ pge_ends(if(_, Th, El)) :- program_ends(Th), program_ends(El).
 
 %% ---- the reference ----------------------------------------------------------------
 
+:- use_module('coding/ir/owned.pl').
+
 :- dynamic pgi_traced/5.
 
 program_call(Program, F, Args, Outcome) :-
     program_call(Program, F, Args, [], Outcome).
 
-program_call(program(_, Defs), F, Args, Options, Outcome) :-
+program_call(Program, F, Args, Options, Outcome) :-
+    pgi_owned_defs(Program, Defs),
     (   memberchk(steps(Max), Options) -> true ; Max = 10000000 ),
     nb_setval('$pgi_fuel', Max),
     (   memberchk(trace(Calls), Options)
@@ -701,6 +721,17 @@ program_call(program(_, Defs), F, Args, Options, Outcome) :-
     ;   catch(( pgi_entry(Defs, F, Args, V) -> Outcome = value(V) ; Outcome = failed ),
               Ball,
               pgi_ball(Ball, Outcome))
+    ).
+
+%% The functions the reference runs: the program's, with each set,
+%% insert and remove that coding/ir/owned.pl finds sound done in place.
+%% The last program asked is kept with its answer: a check runs one
+%% program on many calls.
+pgi_owned_defs(Program, Defs) :-
+    (   nb_current('$pgi_owned', P-D), P == Program
+    ->  Defs = D
+    ;   program_owned(Program, owned(_, Defs, _)),
+        nb_setval('$pgi_owned', Program-Defs)
     ).
 
 %% A call from outside: each argument made the reference's value of its
@@ -725,10 +756,23 @@ pgi_out(V0, V) :-
     ;   V = V0
     ).
 
-%% A list of the reference: its elements, its length.
-pgi_list(Es, X) :- X =.. ['$l'|Es].
-pgi_elems(X, Es) :- X =.. ['$l'|Es].
-pgi_is_list(X) :- nonvar(X), \+ string(X), functor(X, '$l', _).
+%% A list of the reference: '$l'(N, B), N its length and B a term '$b'
+%% whose first N arguments are its elements (B may have more, room a
+%% list changed in place grows into; the atom '$b' has none).
+pgi_list(Es, '$l'(N, B)) :- length(Es, N), B =.. ['$b'|Es].
+pgi_elems('$l'(N, B), Es) :-
+    functor(B, _, C),
+    (   C =:= N -> B =.. [_|Es] ; pgi_take(1, N, B, Es) ).
+pgi_is_list(X) :- compound(X), X = '$l'(_, _).
+pgi_len('$l'(N, _), N).
+
+pgi_take(I, N, B, Es) :-
+    (   I > N
+    ->  Es = []
+    ;   arg(I, B, E), Es = [E|Es1],
+        I1 is I + 1,
+        pgi_take(I1, N, B, Es1)
+    ).
 
 pgi_ball(program_error(K), raised(K)) :- !.
 pgi_ball(error(evaluation_error(int_overflow), _), raised(int_overflow)) :- !.
@@ -745,7 +789,11 @@ pgi_tick :-
 
 %% A string made: a step a code point; a list made: a step an element.
 pgi_made(S) :-
-    (   string(S) -> string_length(S, K) ; functor(S, _, K) ),
+    (   string(S) -> string_length(S, K) ; pgi_len(S, K) ),
+    pgi_spend(K).
+
+%% K steps spent at once: an element a list changed in place moves.
+pgi_spend(K) :-
     nb_getval('$pgi_fuel', N),
     (   N < K
     ->  throw(pgi_limit)
@@ -845,11 +893,11 @@ pgi_eval(list(T, Items), Defs, Env, X) :-
     pgi_made(X).
 pgi_eval(get(L, I), Defs, Env, X) :-
     pgi_evals([L, I], Defs, Env, [XL, XI]),
-    functor(XL, _, N),
-    (   XI >= 0, XI < N -> P is XI + 1, arg(P, XL, X) ; throw(program_error(index_error)) ).
+    XL = '$l'(N, B),
+    (   XI >= 0, XI < N -> P is XI + 1, arg(P, B, X) ; throw(program_error(index_error)) ).
 pgi_eval(set(L, I, V), Defs, Env, X) :-
     pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
-    functor(XL, _, N),
+    pgi_len(XL, N),
     (   XI >= 0, XI < N
     ->  pgi_elems(XL, Es),
         length(Before, XI),
@@ -861,7 +909,7 @@ pgi_eval(set(L, I, V), Defs, Env, X) :-
     ).
 pgi_eval(insert(L, I, V), Defs, Env, X) :-
     pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
-    functor(XL, _, N),
+    pgi_len(XL, N),
     (   XI >= 0, XI =< N
     ->  pgi_elems(XL, Es),
         length(Before, XI),
@@ -873,7 +921,7 @@ pgi_eval(insert(L, I, V), Defs, Env, X) :-
     ).
 pgi_eval(remove(L, I), Defs, Env, X) :-
     pgi_evals([L, I], Defs, Env, [XL, XI]),
-    functor(XL, _, N),
+    pgi_len(XL, N),
     (   XI >= 0, XI < N
     ->  pgi_elems(XL, Es),
         length(Before, XI),
@@ -885,7 +933,7 @@ pgi_eval(remove(L, I), Defs, Env, X) :-
     ).
 pgi_eval(sublist(L, I, J), Defs, Env, X) :-
     pgi_evals([L, I, J], Defs, Env, [XL, XI, XJ]),
-    functor(XL, _, N),
+    pgi_len(XL, N),
     (   XI >= 0, XI =< XJ, XJ =< N
     ->  K is XJ - XI,
         pgi_elems(XL, Es),
@@ -897,6 +945,37 @@ pgi_eval(sublist(L, I, J), Defs, Env, X) :-
         pgi_made(X)
     ;   throw(program_error(index_error))
     ).
+pgi_eval(set_in(L, I, V), Defs, Env, X) :-
+    pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
+    XL = '$l'(N, B),
+    (   XI >= 0, XI < N
+    ->  P is XI + 1, setarg(P, B, XV), X = XL
+    ;   throw(program_error(index_error))
+    ).
+pgi_eval(insert_in(L, I, V), Defs, Env, X) :-
+    pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
+    XL = '$l'(N, B0),
+    (   XI >= 0, XI =< N
+    ->  pgi_room(N, B0, B),
+        pgi_shift_up(N, XI, B),
+        P is XI + 1, setarg(P, B, XV),
+        N1 is N + 1, X = '$l'(N1, B)
+    ;   throw(program_error(index_error))
+    ).
+pgi_eval(remove_in(L, I), Defs, Env, X) :-
+    pgi_evals([L, I], Defs, Env, [XL, XI]),
+    XL = '$l'(N, B),
+    (   XI >= 0, XI < N
+    ->  P is XI + 2,
+        pgi_shift_down(P, N, B),
+        N1 is N - 1, X = '$l'(N1, B)
+    ;   throw(program_error(index_error))
+    ).
+pgi_eval(copy(L), Defs, Env, X) :-
+    pgi_eval(L, Defs, Env, XL),
+    pgi_elems(XL, Es),
+    pgi_list(Es, X),
+    pgi_made(X).
 pgi_eval(var(V), _, Env, X) :- memberchk(V=X, Env).
 pgi_eval(call(G, As), Defs, Env, X) :-
     pgi_evals(As, Defs, Env, Xs),
@@ -919,6 +998,54 @@ pgi_evals([], _, _, []).
 pgi_evals([A|As], Defs, Env, [X|Xs]) :-
     pgi_eval(A, Defs, Env, X),
     pgi_evals(As, Defs, Env, Xs).
+
+%% A buffer with room for one more element: B0 itself, or a new one of
+%% twice its size (four at least) holding its N elements, a step each.
+pgi_room(N, B0, B) :-
+    functor(B0, _, C),
+    (   N < C
+    ->  B = B0
+    ;   C1 is max(4, 2 * C),
+        pgi_spend(N),
+        functor(B, '$b', C1),
+        pgi_fill(1, N, B0, B)
+    ).
+
+pgi_fill(I, N, B0, B) :-
+    (   I > N
+    ->  true
+    ;   arg(I, B0, E), arg(I, B, E),
+        I1 is I + 1,
+        pgi_fill(I1, N, B0, B)
+    ).
+
+%% The elements at indexes I .. N - 1 moved one place up, a step each.
+pgi_shift_up(N, I, B) :-
+    K is N - I,
+    pgi_spend(K),
+    pgi_up(N, I, B).
+
+pgi_up(P, I, B) :-
+    (   P =< I
+    ->  true
+    ;   arg(P, B, E), P1 is P + 1, setarg(P1, B, E),
+        P0 is P - 1,
+        pgi_up(P0, I, B)
+    ).
+
+%% The elements at places P .. N moved one place down, a step each.
+pgi_shift_down(P, N, B) :-
+    K is N - P + 1,
+    (   K > 0 -> pgi_spend(K) ; true ),
+    pgi_down(P, N, B).
+
+pgi_down(P, N, B) :-
+    (   P > N
+    ->  true
+    ;   arg(P, B, E), P0 is P - 1, setarg(P0, B, E),
+        P1 is P + 1,
+        pgi_down(P1, N, B)
+    ).
 
 %% Two numbers as the IR combines them: two ints as they are, else both
 %% made floats.
@@ -966,9 +1093,7 @@ pgi_compare(Op, A, B) :-
 
 %% Two lists equal: one length, and each two elements at one index
 %% equal as the IR's eq says (two numbers by value).
-pgi_lists_equal(A, B) :-
-    functor(A, _, N),
-    functor(B, _, N),
+pgi_lists_equal('$l'(N, A), '$l'(N, B)) :-
     pgi_args_equal(1, N, A, B).
 
 pgi_args_equal(I, N, A, B) :-
@@ -995,7 +1120,7 @@ pgi_unary(abs, A, X) :- X is abs(A).
 pgi_unary(not, A, X) :- ( A == true -> X = false ; X = true ).
 pgi_unary(float, A, X) :- X is float(A).
 pgi_unary(trunc, A, X) :- ( integer(A) -> X = A ; X is truncate(A) ).
-pgi_unary(len, S, N) :- ( string(S) -> string_length(S, N) ; functor(S, _, N) ).
+pgi_unary(len, S, N) :- ( string(S) -> string_length(S, N) ; pgi_len(S, N) ).
 pgi_unary(char, N, X) :-
     (   pgc_code(N) -> string_codes(X, [N]), pgi_made(X)
     ;   throw(program_error(invalid_code))
