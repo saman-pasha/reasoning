@@ -198,7 +198,7 @@ merges the provider into `~/.config/opencode/opencode.json`, and
 `opencode2 models` then lists the `reasoning/...` models (twelve
 through 2.18, four since 2.19.0).
 
-### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1, 2.21.0, 2.23.0, 2.24.13)
+### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1, 2.21.0, 2.23.0, 2.24.13, 2.24.15)
 
 With OpenCode 2.5.1 and the configuration above, on a local endpoint
 whose backend was the test environment's model (a thinking model behind
@@ -222,6 +222,7 @@ opencode2 run --standalone --auto -m reasoning/python "$(cat task.txt)"
 | 2.21.0, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 552 s | 6, and two titles | 75 169, 66 304; 2 635 | 12 with text, and 2 that stopped at `max_tokens` with no text, each asked again at 16 000 | 5 files, 29 tests pass |
 | 2.23.0, `reasoning/auto` | 3 of 3 | 480 s | 5, and two titles | 74 497, 61 056; 8 844 | 6 with text, and 3 that stopped at `max_tokens` with no text, each asked again at 16 000 | 5 files, 49 tests pass |
 | 2.24.13, `reasoning/auto` | 1 of 3 (`digit_sum`) | 732 s | 8, and two titles | 94 778, 84 864; 6 838 | 14 with text (2 of them cut part way at `max_tokens`), and 3 with no text: 2 that stopped at 8 000, each asked again at 16 000, and 1 that stopped at 16 000 | 5 files, 14 tests pass |
+| 2.24.15, `reasoning/auto` | 3 of 3 | 587 s | 6, and two titles | 116 206, 104 448; 10 929 | 6 with text (1 of them cut part way at 16 000), and 2 with no text that stopped at 8 000, each asked again at 16 000 | 5 files, 36 tests pass |
 
 What the first run found, and 2.18.1 changed:
 
@@ -394,6 +395,44 @@ with brute force on the fifth run's ranges. `is_prime` is true of 2^31 -
 pseudoprimes of the sixth run, but its trial division of 2^61 - 1 did not
 end in two minutes. `count_primes` gives 9 592 for 100 000 and 78 498 for
 a million. The CLI answers as the task says.
+
+The eighth run (2.24.15) was the seventh again, with the repairs of
+2.24.14 and the second tries of 2.24.15. All three functions were
+derived, the first time since the sixth run. `is_prime`'s first reply
+stopped at `max_tokens` (8 000) with no text. Asked again at 16 000, it
+stopped there too, part way through a fact (`FACT: add_mod(`), and as the
+last try its text was the reply. It was a Miller-Rabin test with the
+twelve prime bases from 2 to 37 over six helper concepts (`miller_rabin`,
+`factor_twos`, `mr_pass`, `pow_mod`, `mul_mod`, `add_mod`), and
+`mul_mod` multiplies by doubling with `add_mod`, so no product passes 64
+bits. The cut fact cost one repair of `add_mod` alone. Then the edges
+of five helpers raised zero_division or int_overflow (`mul_mod(3, 5, 0)`,
+`add_mod(0, -9223372036854775808, 1)`). The one repair question for the
+five stopped at 8 000 with no text, and asked again at 16 000 it answered
+all five, each with ranges for its parameters (n from 3, a modulus from
+1, `mr_pass`'s base from 2 to 37).
+`count_primes`'s derive had `is_prime` and its six helpers as known
+concepts (2.24.0), the first time a live run used them: its first reply
+was the case with a count of `is_prime(v)`, and it defined no `is_prime`
+of its own. Its one repair was for the edge at 2147483647, more than a
+million steps, and the model gave n the range up to 1 200, as the sixth
+run's model gave 1 000. `digit_sum` was derived from its first answer.
+None of the faults that 2.24.14 and 2.24.15 mend came up: every repair
+question's reply answered all of its concepts, and no reply that the
+limit cut part way had a try left. Of the 8 derive calls (6 questions),
+the 6 that had text used 3 835 input tokens past the cache and 40 683
+output; the two with no text used 3 145 and 16 000. The first request
+took 587 s, most of it the derive calls; the five requests after it had
+the same note (`"derived":3` in the trace) in 1.3 to 22.7 s each. The
+agent wrote all three functions itself again: a Miller-Rabin test with
+the sixth run's seven bases below 2^64 (and trial division past it), a
+sieve over a `bytearray`, and the digits of `abs(n)`. Its 36 tests pass,
+and the three functions agree with brute force on the fifth run's
+ranges. `is_prime` is true of 2^31 - 1, 2^61 - 1, 2^64 - 59, 1 000 000 007
+and 999 999 999 989, and false of three strong pseudoprimes
+(3215031751, 341550071728321 and 3825123056546413051), all in under a
+millisecond; `count_primes` gives 9 592 for 100 000 and 78 498 for a
+million. The CLI answers as the task says.
 
 ## The derived functions (method B)
 

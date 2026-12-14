@@ -42,6 +42,11 @@ cache; and the replay of a reply that ended with no text twice, which
 fails from the cache with status 200. Four are red with live.pl of
 2.24.14, and two with only the keep at the last try taken out.
 
+The auto model's live run after it (coding/endpoint/README.md, the
+eighth run) derived all three functions, `count_primes` with the
+`is_prime` of the first function as a known concept. None of the faults
+that 2.24.14 and 2.24.15 mend came up in it. The agent's 36 tests pass.
+
 ## 2.24.14: the parts a reply left out, asked again together
 
 Two open items of the auto model's seventh live run (NOTDONE.md,
