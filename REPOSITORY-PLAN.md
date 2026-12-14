@@ -1,0 +1,266 @@
+# Repository plan
+
+Written 2026-12-14, at reasoning 2.25.1. The owner asked for a plan from a
+review of the run on a real repository (coding/endpoint/README.md, "A task
+in a real repository" and "The same session resumed, with the claim
+check"). The review's point: the reasoning stops helping where a task
+names no function. It must move from function synthesis to a change of a
+repository that it plans, makes and verifies itself.
+
+This file gives the facts the plan starts from, what the review gets right
+and what it misses, the measure, the stages, and the decisions that are
+the owner's. Change it as the work moves.
+
+## The facts (checked on 2026-12-14)
+
+- **Method B helps only a task that names its functions.**
+  `coding/endpoint/derive_note.pl` reads signatures such as
+  `count_primes(n: int) -> int: ...` from the first user turn. "Do one item
+  from the not done list" has none, so both runs on Cocolog derived nothing
+  (`"derived":0` in every trace record).
+- **The endpoint is not an agent loop.** OpenCode owns the files, the
+  shell, the session and the decisions (coding/endpoint/README.md).
+- **The program IR is functions.** `coding/ir/program.pl` has functions,
+  expressions, loops, strings and lists. It has no module, file, table,
+  effect, resource or error construction.
+- **`coding/cocolog/codegen.pl` asks a model for a whole program** and for
+  repairs. It is the conventional loop, not the one this plan wants.
+- **The claim check (2.25.0) checks the agent's belief against itself.**
+  In the second run the agent wrote five checks of its own reading of
+  swipl's C. All five held. A review against swipl 9.0.4's source found
+  twelve differences (NOTDONE.md has the open item).
+- **The model agent did both tasks, and both had faults that a review
+  found.** `thread_initialization/1` took every answer of a goal;
+  `thread_create/3` read its options in twelve ways that are not swipl's.
+  The corrected tasks are commits `1c4418c` and `db360be` on Cocolog's
+  branch `reasoning-coding-test`.
+
+## What the review gets right
+
+- The bottleneck is not the formula search. It is that a repository task
+  is not yet a thing the reasoning can represent, plan or check.
+- Truth must come from evidence that is not the model's: the reference
+  system run on the same goal, the reference's source with its place, and
+  tests that both systems run.
+- The reasoning must own the loop: what to read, what to change, what to
+  run, when to repair, when to stop. The model answers questions.
+- The last test is independence: after the knowledge stage, cut the model
+  off, and the reasoning must still finish the task.
+
+## What the review misses, and what this plan changes
+
+1. **The oracle is cheap.** Cocolog's reference is swipl 9.0.4, and Ubuntu
+   24.04's `swi-prolog-nox` is 9.0.4 (`apt-cache policy` says
+   `9.0.4+dfsg-3.1ubuntu4`). It is not installed on the box now. Cocolog's
+   own suite already holds 186 files of `test/files/` to it.
+2. **The first task's specification is already written.** Cocolog's
+   NOTDONE.md has "Postfix operators: notes from the paused work": three
+   tables of swipl's answers (op/3 and current_op/3, reading, writing),
+   swipl's source functions that explain them, and a plan of the places in
+   Cocolog's code. The reasoning's job is to make these tables executable
+   and to measure them, not to make them again with a model. The item was
+   paused at the owner's word, so it needs the owner's go (below).
+3. **Cocolog already says its change rules.** Its CLAUDE.md has rules of
+   the form "a new X goes into Y" (15 in bold, more in the text: "A new C
+   builtin wants a line in `library/flow/modes.pl`", "A new builtin gets
+   its row"), and its derived tables have generators (`tools/autoload`,
+   `tools/props`, `tools/det`, `tools/ctype`, `tools/dwim`). The
+   repository model reads these. It does not find them from nothing.
+4. **A model-free change of the reader is research, not a first stage.**
+   Postfix operators change the hottest loop of Cocolog's reader, which its
+   rules measure by instruction counts (`tools/flow/zero.sh`) because a
+   small change there moved its registers before. The independence test
+   comes first to the KINDS of change that recur. Cocolog's history shows
+   which recur: of 1 074 commits on master, 47 touch
+   `library/flow/modes.pl` (a new builtin) and 153 touch `test/files/` (a
+   case held to swipl).
+5. **One layer at a time.** The review's twenty new files and five IR
+   layers become seven stages. Each stage is one reasoning release, with a
+   stub test before any live run, and adds an IR only where a stage needs
+   it.
+
+## The measure
+
+For each task the loop does, the store keeps:
+
+- **Acceptance:** each goal of the task's acceptance set gives the same
+  answer in Cocolog and in swipl (the oracle), and each goal of its
+  regression set still does.
+- **Rules:** each rule of the change's kind is met (the repository model).
+- **Tests:** the narrow cases the repository model names are green. The
+  full suite is never run without the owner's word (Cocolog's rule).
+- **The deterministic share:** the lines of the committed diff that a
+  writer of the reasoning made, over all its lines. This number must grow
+  from stage to stage. It is the measure of "reasoning did the work".
+- **The model's use:** calls and tokens, by step.
+- **Resume:** a loop stopped at any step goes on from the store.
+
+The end goal: one task of a covered kind finished with the model cut off
+after the knowledge step (stage 6).
+
+## The stages
+
+### Stage 0: the oracle (2.26.0)
+
+`coding/repo/oracle.pl`: `oracle_compare(+Prelude, +Goal, -Verdict)` runs
+a goal, after a prelude of directives, in Cocolog and in swipl, each in a
+child process of its own under `timeout`. Each prints one line in one form:
+`answer(T)` with its variables numbered, `false`, `error(Formal)`, or
+`syntax_error(Id)` (the context kept apart, as an option). Verdict is
+`same(A)` or `differ(Cocolog, Swipl)`. A text goal (`a ff` read) is read by
+`term_to_atom/2` in both systems. The harness refuses a swipl that is not
+9.0.4, by name, as Cocolog's `files` case does.
+
+- Environment: install `swi-prolog-nox` 9.0.4 (the owner's go, below).
+- Acceptance: each row of the three postfix tables in Cocolog's NOTDONE.md
+  is turned into a goal; swipl's answer is the table's (the notes are still
+  true, and the harness reads them right); Cocolog's master differs on each
+  (the gap, measured). No model call.
+
+### Stage 1: the claim check asks the oracle (2.27.0)
+
+A second block kind beside ```` ```check ````: ```` ```compare ```` holds a
+prelude and goals, and gives no expected answer. The endpoint runs each
+goal through the oracle; a difference is a finding. The prompt asks for
+`compare` blocks wherever a claim is about swipl, and keeps `check` blocks
+for a claim with no reference. This closes the open item in NOTDONE.md.
+
+- Acceptance: the agent's `thread_create/3` version, rebuilt from the
+  session's record as a fixture, is given hand-written `compare` blocks by
+  a stub backend; the findings name the twelve differences. The same blocks
+  over `db360be` find none. No live run is needed.
+
+### Stage 2: the repository model (2.28.0)
+
+`coding/repo/discover.pl` reads Cocolog at a commit, with no model:
+
+- files and their kinds: `lib/*.cicili` (and which file each `impl-`
+  piece belongs to), `modules/*/`, `library/*.pl`, `tutorials/`,
+  `test/*.pl` with the case names from `test/run.pl`'s `pl_names/1`,
+  `test/files/`, the documents;
+- definitions: Cicili `(func NAME`, the macro tables (`*builtins*`,
+  `*error-contexts*`, `*functor-names*`, a module's predicate table),
+  Prolog clause heads;
+- the generators and what they write;
+- the rules, written by hand as facts from CLAUDE.md, each with its line
+  as evidence: `rule(Kind, obligation(Where, What), evidence(File, Line))`.
+
+The model is kept in the endpoint's embedded store, keyed by the commit.
+
+- Acceptance: for `1c4418c`, `db360be` and twenty master commits of known
+  kinds, the files a change kind predicts cover the files the diff
+  touched; each file missed or predicted in vain is listed.
+
+### Stage 3: a NOT DONE item as a measured specification (2.29.0)
+
+`coding/repo/notdone.pl` reads NOTDONE.md with no model: each item's bold
+title, its release in brackets, its code spans, and the notes section and
+tables it points to. From them it makes goals. The model may propose more
+goals (edge cases) as TEXT; their answers come from the oracle, never from
+the model. The specification is facts:
+
+```prolog
+task(Item, Title, Release).
+goal(Item, Id, Prelude, GoalText).
+current(Item, Id, CocologAnswer).     % run at the commit
+required(Item, Id, SwiplAnswer).      % run by the oracle
+evidence(Item, Id, notes(File, Line)).
+```
+
+The acceptance set is the goals that differ; the regression set is the
+goals that are the same now.
+
+- Acceptance: the postfix specification holds every table row with
+  swipl's answer; `thread_initialization/1` and `thread_create/3` differ
+  on master and are empty at `db360be` (the two commits close them).
+
+### Stage 4: the loop the reasoning owns (2.30.0, the first live task)
+
+`coding/repo/loop.pl`, a state machine kept in the store, one row a step:
+chosen, specified, planned, patched(N), built, tested, accepted,
+documented, committed. Each step keeps its input and its output, so a
+stopped loop goes on from its last row. OpenCode is not used. The loop
+runs git, the build and the cases itself.
+
+- **Plan:** the places to change, from the repository model, the change's
+  kind and its rules (for postfix: the notes' plan names them).
+- **Patch:** the model writes a patch to the named places, given the
+  failing goals, the code of those places, the rules and Cocolog's Cicili
+  notes. In this stage this one step stays the model's, by design, and the
+  deterministic share says how much.
+- **Build and test:** `make` (release, clang), the module builds, the
+  narrow cases the model names, the new swipl-held case, the oracle's
+  acceptance and regression sets, and the cost of a start and of a
+  consult (Cocolog's rule for the reader).
+- **Repair:** the goals that still differ and the build's errors go back
+  to the patch step, with a limit of rounds; each attempt is a branch of
+  its own, and an attempt given up is kept in the store with why.
+- **Documents:** the STATUS.md, NOTDONE.md and COMPAT.md entries are
+  written from the specification and the results by a writer; the version
+  is bumped by Cocolog's rule.
+- **Commit:** to `reasoning-coding-test`, with `[skip ci]`.
+
+- Acceptance: the first task (the owner's choice, below) is done: its
+  acceptance set the same as swipl's, its regression set unchanged, the
+  narrow cases green, the rules met, the cost of a start and a consult
+  measured; and a run stopped in the middle goes on from the store.
+
+### Stage 5: transformations for the kinds that recur (2.31.0 and after)
+
+From Cocolog's history (the commits and STATUS.md's entries), the
+recurring kinds: a new engine builtin, a new predicate of a loadable
+module, a new case held to swipl, an error-context row, a has_type clause,
+an option list. Each kind is a transformation with preconditions (the
+repository model), obligations (the rules) and WRITERS for the parts that
+are rows, tables, test sections and document entries. An implementation
+IR is added only for what a kind needs. The first one is the option list:
+swipl's `PL_option_t` tables are declarative C (`{ ATOM_alias, OPT_ATOM }`,
+...), read with no model, and a writer makes the Cicili option reader from
+them, as `pl-option.c` reads options. That is the part the agent got wrong
+in twelve ways.
+
+- Acceptance: `thread_create/3` done again from master by the kind "a
+  module predicate with an option list": the option reader, the rows, the
+  test section (from the oracle) and the documents come from writers; the
+  model writes at most the thread's start. The deterministic share is
+  measured and kept.
+
+### Stage 6: the independence test
+
+An open task of a covered kind: from Cocolog's NOTDONE.md, or from
+COMPAT.md's list of swipl's system predicates that Cocolog does not define
+(434 at 3.82.1, in groups). The loop may ask the model only in the
+knowledge step (stage 3's extra goals, questions about the reference).
+Then the model is cut off (no key; the cache only replays). The loop must
+finish: patch, build, tests, oracle, documents, commit. This is the
+review's last criterion. Postfix operators are not expected to pass it.
+
+## Decisions that are the owner's
+
+1. **The first live task (stage 4).** Postfix operators have a written
+   specification and a plan, and were paused at the owner's word on
+   2026-11-26. If the pause stands, another item of NOTDONE.md goes first.
+2. **swipl 9.0.4 on the box.** `apt-get install swi-prolog-nox` in this
+   environment, and in the environment's setup script so that a new
+   session has it.
+3. **Where the loop commits.** This plan uses Cocolog's
+   `reasoning-coding-test` branch, `[skip ci]`, as the two tasks so far.
+4. **The model budget.** Stages 0 to 3 and 5 make no live run; their tests
+   use stubs. Stage 4 makes one live run, stage 6 one. The API credit is
+   limited, so each live run has a cap on calls (a setting), and its cache
+   is kept so that a replay costs nothing.
+
+## Rules that stay
+
+- Cocolog's: narrow cases only, the full suite only at the owner's word,
+  release builds with clang, no build output committed, a version bump in
+  the same commit, `[skip ci]`.
+- The reasoning's: a stub test for each stage, the live log and the cache,
+  no key in any file, documents and versions as CLAUDE.md says.
+
+## Not in this plan
+
+- Dicts as a task: after a reader task has been done by the loop.
+- A general implementation IR before a second kind needs it.
+- Other repositories: Cocolog first, because its tests, its compatibility
+  tables, its reference and its rules are what the loop checks against.

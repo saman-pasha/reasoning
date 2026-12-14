@@ -4652,6 +4652,9 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   claim, verdict and code) to FILE. The guard is against a mistake, not a
   hostile writer: the model that writes a check already runs commands in
   the agent.
+  REPOSITORY-PLAN.md (2026-12-14) is the plan of what comes after it: the
+  reasoning owns the loop of a repository task, and its truth comes from
+  swipl run on the same goal (the oracle), not from the model.
 
 **Where the data is, and who reads it:**
 

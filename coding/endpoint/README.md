@@ -542,7 +542,8 @@ answers, and the task committed to the same branch.
 Why the claim check did not find them: each check was the agent's own
 reading written as Prolog, and the reference was C. A check of what the
 code does against what the agent believes swipl does holds when the
-belief is wrong. NOTDONE.md has it as an open item.
+belief is wrong. NOTDONE.md has it as an open item, and
+REPOSITORY-PLAN.md the plan for what comes next.
 
 ## The derived functions (method B)
 
