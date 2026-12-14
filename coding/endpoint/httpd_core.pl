@@ -12,6 +12,7 @@
 :- use_module('coding/endpoint/ir_repair.pl').
 :- use_module('coding/languages.pl').
 :- use_module('coding/endpoint/derive_note.pl').
+:- use_module('coding/endpoint/claims.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -1351,11 +1352,14 @@ ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
     ep_usage_json(Usage, UsagePairs0),
     ep_ir_stats(ir(IS, IRd, IWd, IRw, IUn, IRo, ICl, IPt, ICt, ICk, IWr)),
     (   catch(nb_getval('$ep_derived', Derived), _, fail) -> true ; Derived = 0 ),
+    ep_claims_stats(claims(CP, CR, CH, CF)),
     append(UsagePairs0,
            [ir_sentences-IS, ir_read-IRd, ir_words-IWd, ir_rewrite-IRw,
             ir_unread-IUn, ir_rows-IRo, ir_calls-ICl,
             ir_prompt_tokens-IPt, ir_completion_tokens-ICt,
-            ir_checked-ICk, ir_wrong-IWr],
+            ir_checked-ICk, ir_wrong-IWr,
+            claims_passes-CP, claims_run-CR, claims_held-CH,
+            claims_failed-CF],
            UsagePairs),
     json_codes(json([ts-Now, session-Session, project-Project,
                      seconds-Seconds, status-Status, model-Alias,
@@ -1593,6 +1597,7 @@ ep_body_json_codes([C|Codes], [C|Out]) :-
 ep_chat_body(Request, Body, Start, Reply) :-
     ep_ir_stats_reset,
     nb_setval('$ep_derived', 0),
+    ep_claims_reset,
     (   ep_messages(Body, Messages),
         ep_loop_verdict(Messages, repeat(Signature, Count, Limit))
     ->  format(atom(Message),
@@ -1650,7 +1655,11 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ),
             Status = Status0,
             ep_continue_reply(Body1, Alias, Title, ToolCount, Status0, Resp0,
-                              Resp),
+                              RespK),
+            %% a reply that ends the turn of a task that names no
+            %% function: the reasoner runs the claims (claims.pl)
+            ep_claims_reply(Request, Body1, Alias, Title, Mode, Derived,
+                            ToolCount, Status0, RespK, Resp),
             (   Status =:= 200, Stream == true
             ->  (   catch(ep_sse(Resp, Alias, Sse), _, fail)
                 ->  append(Cors, ['Content-Type'-'text/event-stream',

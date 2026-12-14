@@ -486,8 +486,8 @@ to the backend model:
 |---|---|---|---|---|---|---|
 | 137 | 48 976 371 | 48 587 648 (99.2 %) | 88 684 | 58 981 | 468 826 | 801 s |
 
-So on a task in a real repository the endpoint is a pass-through today.
-`NOTDONE.md` has it as an open item.
+So on a task in a real repository the endpoint was a pass-through.
+2.25.0 adds the claim check (below, "The claim check").
 
 ## The derived functions (method B)
 
@@ -703,6 +703,66 @@ session needs to know before committing it:
   open checks: x86-64 and Apple silicon are both little-endian, so it travels
   between them.
 
+## The claim check (a task that names no function, since 2.25.0)
+
+Method B helps a task that names its functions. A task such as "do one
+item from the not done list" names none, and through 2.24.15 the endpoint
+passed its turns to the backend with the task said again in controlled
+English and nothing more. The run on a real repository (above) showed
+what that misses: the agent read a clause it had quoted the wrong way,
+and wrote its code and its test from that reading.
+
+So where method B derived nothing, the reasoner checks the agent's claims
+when the agent's turn ends. A reply with no tool call that the backend
+stopped of its own accord is not sent to the agent at once. The endpoint
+asks the backend, after the same conversation and with the same tools, for
+the claims the work depends on, each as one Prolog check:
+
+````
+```check
+claim('One sentence: what the code does.').
+% the code the claim is about, as Prolog clauses
+check :- <a goal that succeeds only if the claim is true>.
+```
+````
+
+`claim_run.pl` runs each block in a process of its own, in a directory of
+its own, under `timeout`. It reads the block's terms before it runs any,
+and refuses a directive other than `dynamic/1` and `discontiguous/1`, a
+clause of its own names, and any name of a file, a process, the network,
+the environment, a load, a flag or a halt. Then it consults the block and
+proves `check` under an inference limit, and says `holds`, `fails`,
+`error(Ball)`, `limit`, `refused(Why)` or `syntax(Ball)`.
+
+A check that fails or raises is a finding. The backend is then asked once
+more, with each check that does not hold (its claim, its code and how it
+ended) and the claims that hold, and told to find out whether the code or
+the claim is wrong and to correct the change, its tests and its notes. The
+agent gets THAT reply, headed by what the reasoner found:
+
+```
+[The reasoner ran 2 checks of the claims this work depends on; 1 does not hold:
+- $thread_init takes every answer of a goal (the check failed)]
+```
+
+so the finding stays in the agent's history. Where every check holds, or
+the backend writes none, the agent gets its own reply. A pass that goes
+wrong (a backend error, a reply that does not read) gives the agent its
+own reply too.
+
+The guard against a block is a guard against a mistake, not against a
+hostile writer: the model that writes the check already runs commands in
+the agent. The question costs one backend call, which a backend with a
+prefix cache reads mostly from its cache (the conversation is the one it
+has just seen), and a finding one more.
+
+| setting | default | what |
+|---|---|---|
+| `CODING_ENDPOINT_CLAIMS` | `on` | `off` checks nothing |
+| `CODING_ENDPOINT_CLAIMS_LIMIT` | `2` | the passes a user turn (a session and its user messages) |
+| `CODING_ENDPOINT_CLAIMS_MAX` | `5` | the checks a pass runs |
+| `CODING_ENDPOINT_CLAIMS_SECONDS` | `20` | the time a check has |
+
 ## Trace
 
 Set `CODING_ENDPOINT_TRACE=/path/to/trace.jsonl` to write one JSON line per
@@ -713,8 +773,9 @@ when the note is off),
 `reasoning`, the controlled note's sentences (0 for no note; the number of
 checks through 1.17), `derived`, the functions method B made for the note
 (0 for none; since 2.18.0), `terms` (0 since 1.18.0), message and tool counts,
-`continued` (the extra backend calls made after a preamble), the HTTP
-status and the seconds. It also carries the backend's usage, the
+`continued` (the extra backend calls made after a preamble),
+`claims_passes`, `claims_run`, `claims_held` and `claims_failed` (the
+claim check, since 2.25.0), the HTTP status and the seconds. It also carries the backend's usage, the
 continuation's calls included, as
 `prompt_tokens`, `completion_tokens`, `reasoning_tokens`, `total_tokens`
 and `cache_hit_tokens`, all zero when the backend reports none. The
@@ -884,6 +945,9 @@ stub model (`reason_live_stub/3`), and the IR repair's checks with another
 (`ep_ir_model_stub/3`): a reading judged wrong and rewritten, a reading
 confirmed, a rewrite read wrongly and caught, and a child process on an
 embedded store that learns what a second child then reads with no call.
+The claim check (`test_claims`) runs each kind of block in its own process,
+and one whole pass against a backend that a child process serves on a
+local port: a check that fails, checks that hold, and a turn past its limit.
 
 `live_ir.pl` runs the check and the repair against a real model on three
 benchmark requirements, and costs money; it prints each reading in English
@@ -909,6 +973,8 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `httpd.pl` | the port, guards and `httpd_serve/2` |
 | `httpd_core.pl` | pages, JSON, backend call, the controlled English note, SSE synthesis, token/CORS, trace |
 | `derive_note.pl` | the derived functions: method B on the task's signatures, the note, kept |
+| `claims.pl` | the claim check: the question, the blocks, the finding, the reply (since 2.25.0) |
+| `claim_run.pl` | one check, read, refused or run apart in a process of its own |
 | `run-httpd.sh` | starts `httpd.pl` with the repository's library path |
 | `reasoning_core.pl` | obligations, contract and reasoner reading |
 | `ir_repair.pl` | the model's check of each reading, its help with a sentence read wrongly or not read, and what it taught, kept |

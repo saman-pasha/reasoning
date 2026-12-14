@@ -4627,6 +4627,28 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   limit is `CODING_ENDPOINT_PAGE_LIMIT` (10^10; 10^8 through 2.17.0 was
   less than one search's work). test.pl's `test_derive` answers the
   derive with stubs and the dummy key.
+* **A task that names no function gets the claim check** (2.25.0,
+  coding/endpoint/claims.pl, the owner: "make the reasoning help on
+  tasks that name no function"): where method B derived nothing, a
+  reply that ends the agent's turn (no tool call, finish `stop`) is
+  followed by one more backend call in the same conversation, which asks
+  for the claims the work depends on as ```` ```check ```` blocks
+  (`claim(Text).`, the clauses, `check :- Goal.`). claim_run.pl runs each
+  block in a process of its own (`cocolog -s claim_run.pl -- FILE`, under
+  `timeout`, in a directory of its own): it READS the terms first and
+  refuses a directive but dynamic/discontiguous, a head of its own, and
+  any name of a file, process, network, environment, load, flag or halt
+  (`'$cr_deny'/1`, by name anywhere in the file), then consults it and
+  proves `check` under `call_with_inference_limit/3`. A check that fails
+  or raises is a finding: the backend is asked once more with the
+  checks that do not hold, and the agent gets that reply headed by what
+  the reasoner found (`ep_claims_found/3`), so its history keeps it. A
+  pass that goes wrong gives the agent its own reply. A user's turn
+  (`Session-N`, N its user messages) has `CODING_ENDPOINT_CLAIMS_LIMIT`
+  passes (2), kept in a global, not the store. The trace's
+  `claims_passes`, `claims_run`, `claims_held` and `claims_failed`
+  count them. The guard is against a mistake, not a hostile writer: the
+  model that writes a check already runs commands in the agent.
 
 **Where the data is, and who reads it:**
 

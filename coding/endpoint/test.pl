@@ -127,6 +127,7 @@ main :-
     test_ir_store,
     test_ir_kept,
     test_chat_kept,
+    test_claims,
     unsetenv('CODING_ENDPOINT_TOKEN'),
     unsetenv('CODING_ENDPOINT_RESTATE'),
     checks_done.
@@ -1831,6 +1832,209 @@ test_chat_kept :-
     format(atom(Clean), 'rm -rf ~w', [Dir]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% 2.25.0: the claim check (claims.pl, claim_run.pl). The blocks are
+%% read from a reply, each is run apart and judged, and a pass against a
+%% backend of three requests: a check that fails sends the backend the
+%% checks and gives the agent the reply to that, headed by what the
+%% reasoner found; checks that hold leave the reply as it was; a turn
+%% past CODING_ENDPOINT_CLAIMS_LIMIT asks nothing.
+claim_block(ti, Block) :-
+    atomic_list_concat(
+        [ 'claim(''$thread_init takes every answer of a goal'').',
+          ':- dynamic(''$at_thread_initialization''/1).',
+          ':- dynamic(m/1).',
+          '''$thread_init'' :- ( ''$at_thread_initialization''(G), ( call(G) -> fail ; fail ) ; true ).',
+          '''$at_thread_initialization''((member(Y, [1,2,3]), assertz(m(Y)))).',
+          'check :- ''$thread_init'', findall(Y, m(Y), L), L == [1,2,3].' ], '\n', Block).
+claim_block(sorts, Block) :-
+    atomic_list_concat(
+        [ 'claim(''msort/2 keeps duplicates'').',
+          'check :- msort([b,a,b], L), L == [a,b,b].' ], '\n', Block).
+claim_block(shell, 'claim(''x'').\ncheck :- shell(''echo hi'').').
+claim_block(raises, 'claim(''y'').\ncheck :- X is foo + 1, X > 0.').
+claim_block(bare, 'check :- true.').
+claim_block(directive, ':- write(hi).\nclaim(''z'').\ncheck.').
+
+claim_text(Names, Text) :-
+    findall(Part,
+            ( member(N, Names),
+              claim_block(N, B),
+              format(atom(Part), 'A check:\n\n```check\n~w\n```\n', [B]) ),
+            Parts),
+    atomic_list_concat(['Here are the checks.\n\n'|Parts], Text0),
+    atom_concat(Text0, '```prolog\nnot(a, check).\n```\n', Text).
+
+test_claims :-
+    claim_text([ti, sorts], Text1),
+    ep_claim_blocks(Text1, Blocks1),
+    claim_block(ti, B1), claim_block(sorts, B2),
+    check('the claim check reads each ```check block and no other',
+          Blocks1, [B1, B2]),
+    setenv('CODING_ENDPOINT_CLAIMS_MAX', '1'),
+    ep_claim_blocks(Text1, Blocks1a),
+    check('CODING_ENDPOINT_CLAIMS_MAX blocks at most', Blocks1a, [B1]),
+    unsetenv('CODING_ENDPOINT_CLAIMS_MAX'),
+    ep_claim_blocks('```check   \nclaim(a).\ncheck.\n```', Blocks1b),
+    check('a fence with spaces after it opens a block', Blocks1b,
+          ['claim(a).\ncheck.']),
+    ep_claim_blocks('no checks', Blocks1c),
+    check('no blocks in a reply that has none', Blocks1c, []),
+    os_pid(Pid),
+    format(atom(Dir), '/tmp/ep_claims_test_~w', [Pid]),
+    catch(make_directory(Dir), _, true),
+    forall(member(N-Want, [ti-fails, sorts-holds, shell-refused,
+                           raises-error, bare-holds, directive-refused]),
+           (   claim_block(N, B),
+               ep_claim_run(Dir, 1, B, verdict(C, V)),
+               functor(V, Got, _),
+               format(atom(Name), 'the check ~w gives ~w', [N, Want]),
+               check(Name, Got, Want),
+               (   N == ti
+               ->  check('a verdict names its claim', C,
+                         '$thread_init takes every answer of a goal')
+               ;   N == bare
+               ->  check('a check with no claim/1 has none', C, '')
+               ;   true
+               )
+           )),
+    ep_claim_run(Dir, 2, 'claim(''loops'').\nl :- l.\ncheck :- l.', verdict(_, VL)),
+    check('a check that does not end is stopped', VL, limit),
+    format(atom(Clean), 'rm -rf ~w', [Dir]),
+    proc_run(Clean, 60000, _, _),
+    claim_block(ti, BT), claim_block(sorts, BS),
+    Results = [r(BT, verdict('ti claim', fails)), r(BS, verdict('sorts claim', holds))],
+    ep_claims_nudge(Results, Nudge),
+    (   sub_atom(Nudge, _, _, _, '## ti claim'),
+        sub_atom(Nudge, _, _, _, 'The check failed'),
+        sub_atom(Nudge, _, _, _, BT),
+        sub_atom(Nudge, _, _, _, 'These checks hold:\n\n- sorts claim'),
+        \+ sub_atom(Nudge, _, _, _, '## sorts claim')
+    ->  NOK = yes
+    ;   NOK = no
+    ),
+    check('the backend is told each check that does not hold, and which hold', NOK, yes),
+    findall(V-F,
+            ( member(V, [fails, error(e), holds, limit, refused(r), syntax(s)]),
+              ( ep_claim_failed(r(b, verdict(c, V))) -> F = yes ; F = no ) ),
+            Findings),
+    check('a check that fails or raises is a finding, and no other',
+          Findings, [fails-yes, error(e)-yes, holds-no, limit-no,
+                     refused(r)-no, syntax(s)-no]),
+    continue_reply('All done.', [], stop, Final),
+    continue_reply('All done.', [continue_call], stop, WithCall),
+    continue_reply('All d', [], length, Cut),
+    ( ep_reply_final(Final) -> F1 = yes ; F1 = no ),
+    ( ep_reply_final(WithCall) -> F2 = yes ; F2 = no ),
+    ( ep_reply_final(Cut) -> F3 = yes ; F3 = no ),
+    check('a reply with no tool call that stopped ends the turn', F1-F2-F3, yes-no-no),
+    Tools = [json([type-function, function-json([name-bash])])],
+    Req1 = request(post, '/v1/chat/completions', [], http(1, 1),
+                   ['x-opencode-session'-ses_claims_1], []),
+    Req2 = request(post, '/v1/chat/completions', [], http(1, 1),
+                   ['x-opencode-session'-ses_claims_2], []),
+    Body1 = json([model-python, tools-Tools,
+                  messages-[json([role-user, content-'Do one item.'])]]),
+    Body2 = json([model-python, tools-Tools,
+                  messages-[json([role-user, content-'Do one item. ALLHOLD'])]]),
+    forall(member(Why-Args,
+                  ['a title request'-[true, reasoning, 0, 3, 200, Final],
+                   'a task method B derived'-[false, reasoning, 1, 3, 200, Final],
+                   'a request with no tools'-[false, reasoning, 0, 0, 200, Final],
+                   'plain mode'-[false, plain, 0, 3, 200, Final],
+                   'a reply with a tool call'-[false, reasoning, 0, 3, 200, WithCall]]),
+           (   ep_claims_reset,
+               Args = [Ti, Mo, De, TC, St, R0],
+               ep_claims_reply(Req1, Body1, python, Ti, Mo, De, TC, St, R0, R),
+               ep_claims_stats(S),
+               format(atom(Name), '~w is not checked', [Why]),
+               check(Name, S-R, claims(0, 0, 0, 0)-R0)
+           )),
+    setenv('CODING_ENDPOINT_CLAIMS', off),
+    ep_claims_reset,
+    ep_claims_reply(Req1, Body1, python, false, reasoning, 0, 3, 200, Final, ROff),
+    ep_claims_stats(SOff),
+    check('CODING_ENDPOINT_CLAIMS=off checks nothing', SOff-ROff, claims(0, 0, 0, 0)-Final),
+    unsetenv('CODING_ENDPOINT_CLAIMS'),
+    claims_server(Dir2, SPid),
+    ep_claims_reset,
+    ep_claims_reply(Req1, Body1, python, false, reasoning, 0, 3, 200, Final, RF),
+    ep_claims_stats(SF),
+    check('a pass runs the checks: two, one held, one failed', SF, claims(1, 2, 1, 1)),
+    ep_reply_text(RF, TF),
+    (   sub_atom(TF, 0, _, _, '[The reasoner ran 2 checks of the claims this work depends on; 1 does not hold:\n- $thread_init takes every answer of a goal (the check failed)]'),
+        sub_atom(TF, _, _, 0, 'I will read the clause again.')
+    ->  TFOK = yes
+    ;   TFOK = TF
+    ),
+    check('the agent gets the reply to the checks, headed by what failed', TFOK, yes),
+    ( ep_reply_final(RF) -> RFF = final ; RFF = goes_on ),
+    check('and its tool call, so the turn goes on', RFF, goes_on),
+    ep_claims_reset,
+    ep_claims_reply(Req2, Body2, python, false, reasoning, 0, 3, 200, Final, RH),
+    ep_claims_stats(SH),
+    check('checks that hold: one pass, one check', SH, claims(1, 1, 1, 0)),
+    ep_reply_text(RH, TH),
+    check('and the agent gets its own reply', TH, 'All done.'),
+    setenv('CODING_ENDPOINT_CLAIMS_LIMIT', '1'),
+    ep_claims_reset,
+    ep_claims_reply(Req1, Body1, python, false, reasoning, 0, 3, 200, Final, RL),
+    ep_claims_stats(SL),
+    check('a turn past CODING_ENDPOINT_CLAIMS_LIMIT asks nothing', SL-RL,
+          claims(0, 0, 0, 0)-Final),
+    unsetenv('CODING_ENDPOINT_CLAIMS_LIMIT'),
+    ( proc_wait(SPid, 10000, E) -> true ; proc_stop(SPid), E = stopped ),
+    check('the backend was asked three times', E, 0),
+    forall(member(V, ['CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV']), unsetenv(V)),
+    format(atom(Clean2), 'rm -rf ~w', [Dir2]),
+    proc_run(Clean2, 60000, _, _),
+    !.
+
+%% A backend of three requests: the claims (one check fails, one holds),
+%% the reply to the checks (a tool call), and for a task that says
+%% ALLHOLD the claims that hold.
+claims_server(Dir, SPid) :-
+    os_pid(Pid),
+    format(atom(Dir), '/tmp/ep_claims_srv_~w', [Pid]),
+    catch(make_directory(Dir), _, true),
+    format(atom(Srv), '~w/server.pl', [Dir]),
+    claim_text([ti, sorts], Claims),
+    claim_text([sorts], Hold),
+    Fix = json([role-assistant, content-'I will read the clause again.',
+                tool_calls-[json([id-call_1, type-function,
+                                  function-json([name-bash,
+                                                 arguments-'{"command":"ls"}'])])]]),
+    json_codes(json([id-x, choices-[json([index-0, message-Fix,
+                                          finish_reason-tool_calls])]]), FixC),
+    atom_codes(FixA, FixC),
+    claims_reply_atom(Claims, ClaimsA),
+    claims_reply_atom(Hold, HoldA),
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, B), reply(200, [], R)) :- stub_reply(B, R))]),
+          format(S, "~q.~n", [(stub_reply(B0, R0) :- ( atom(B0) -> A0 = B0 ; atom_codes(A0, B0) ), ( sub_atom(A0, _, _, _, 'The reasoner ran your checks') -> stub(fix, R0) ; sub_atom(A0, _, _, _, 'ALLHOLD') -> stub(hold, R0) ; stub(claims, R0) ))]),
+          format(S, "~q.~n", [stub(fix, FixA)]),
+          format(S, "~q.~n", [stub(claims, ClaimsA)]),
+          format(S, "~q.~n", [stub(hold, HoldA)]),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 3).']) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
+    proc_spawn(Cmd, SPid),
+    format(atom(Wait), 'for i in $(seq 80); do lsof -iTCP:~w -sTCP:LISTEN >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1', [Port]),
+    proc_run(Wait, 20000, _, _),
+    format(atom(Url), 'http://127.0.0.1:~w/v1/chat/completions', [Port]),
+    setenv('CODING_ENDPOINT_BACKEND', Url),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'test-claims-key'),
+    unsetenv('CODING_ENDPOINT_API'),
+    unsetenv('CODING_ENDPOINT_CACHE').
+
+claims_reply_atom(Text, Atom) :-
+    json_codes(json([id-x, choices-[json([index-0,
+                                          message-json([role-assistant, content-Text]),
+                                          finish_reason-stop])]]), Codes),
+    atom_codes(Atom, Codes).
 
 continue_reply(Text, Calls, Finish, Codes) :-
     (   Calls == []

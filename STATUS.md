@@ -12,7 +12,32 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
-## 2.24.15: a reply the limit cut part way, asked again
+## 2.25.0: the reasoner runs the claims of a task that names no function
+
+The owner: "make the reasoning help on tasks that name no function". The
+open item of the run on a real repository (NOTDONE.md, coding/endpoint/
+README.md): the endpoint passed every turn of such a task to the backend,
+and the agent's one fault was a wrong reading of a clause it had quoted,
+which its own test held.
+
+The claim check (coding/endpoint/claims.pl, claim_run.pl): where method B
+derived nothing, a reply that ends the agent's turn is followed by one
+more backend call, which asks for the claims the work depends on as
+Prolog checks. Each is read, refused or run in a process of its own. A
+check that fails or raises sends the backend the checks once more, and
+the agent gets that reply, headed by what the reasoner found. A user's
+turn has two passes at most. The trace counts the passes, the checks run,
+held and failed.
+
+PROVED: coding/endpoint/test.pl's `test_claims`, 29 checks: the blocks
+read from a reply, the six verdicts (the agent's reading of swipl's
+`( call(Goal) -> fail ; fail )` fails), a loop stopped, the backend's
+message, what is not checked (a title, a derived task, no tools, plain
+mode, a reply with a tool call, `off`), and a pass against a backend of
+three requests: a failed check and the reply to it, checks that hold, a
+turn past the limit. Four arms red, each one rule out: the turn's limit,
+the derived task, the directive, an error as a finding.
+
 
 The last two open items of the auto model's seventh live run
 (NOTDONE.md, coding/endpoint/README.md).
