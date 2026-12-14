@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, tree,
+    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -1086,6 +1086,62 @@ lifted :-
     ),
     check('a count without its parentheses: the fault says how to write it', G4, said),
     retractall(reason_live_stub(_, _, _)).
+
+iteration_start :-
+    section('an iteration whose start, update or result is a form: a helper the reasoning names'),
+    retractall(reason_live_stub(_, _, _)),
+    %% 1. a state's start that is a list
+    td_stub('THE CONCEPT TO DEFINE:\ncount_even(n: int)', derive,
+            ['DEFINITION: count_even(n) is Start with flags = the list of i rem 2 == 0 for i from 0 to n, i = 0, c = 0. While i <= n, c becomes if get(flags, i) then c + 1 else c, i becomes i + 1. count_even(n) is c.',
+             'RANGE: n is from -10 to 1000.',
+             'FACT: count_even(0) is 1.', 'FACT: count_even(1) is 1.', 'FACT: count_even(4) is 3.',
+             'FACT: count_even(10) is 6.', 'FACT: count_even(-3) is 0.']),
+    reason_live_stats_reset,
+    program_derive('count_even(n: int) -> int: the number of even numbers from 0 to n.', [name(count_even), probes(0), infer(false)], R1),
+    reason_live_stats(St1), memberchk(calls-NC1, St1),
+    check('count_even: one question', NC1, 1),
+    (   R1 = planned(P1, _, Log1)
+    ->  findall(N, member(round(N, _), Log1), Rs1),
+        check('count_even: the helper named in the rounds', Rs1, [derive(count_even), lifted(list_for_count_even)]),
+        findall(X, ( between(-5, 200, X), td_count_even(X, W), program_call(P1, count_even, [X], O), O \== value(W) ), Bad1),
+        check('count_even: the program right from -5 to 200', Bad1, [])
+    ;   check('count_even derived', R1, planned)
+    ),
+    program_derive_concepts(Cs1),
+    (   memberchk(concept(list_for_count_even, S1, _, _, Rg1, _), Cs1) -> G1 = S1-Rg1 ; G1 = Cs1 ),
+    check('count_even: the helper a list of truths, n\'s range', G1,
+          sig(list_for_count_even, [n-int], 'list(bool)')-[range(n, -10, 1000)]),
+    %% 2. the parts, read alone
+    forall(member(Case-Want, [
+        it(f, 'Start with s = the sum of v for v from 1 to n, k = 0. While k < 3, s becomes s + k, k becomes k + 1. f(n) is s.')
+          -('Start with s = sum_for_f(n), k = 0. While k < 3, s becomes s + k, k becomes k + 1. f(n) is s.'-[sum_for_f]),
+        it(g, 'g(n) is Start with x = 0, y = 1. While x < n, x becomes x + the number of v from 1 to y such that true, y becomes y + 1. g(n) is the sum of v for v from 1 to n.')
+          -('g(n) is Start with x = 0, y = 1. While x < n, x becomes x + the number of v from 1 to y such that true, y becomes y + 1. g(n) is sum_for_g(n).'-[sum_for_g]),
+        it(h, 'h(n) is Start with x = the least v from 2 to n such that n rem v == 0, or n if there is none, y = 1. While y < 2, y becomes y + 1. h(n) is x.')
+          -('h(n) is Start with x = first_for_h(n), y = 1. While y < 2, y becomes y + 1. h(n) is x.'-[first_for_h]),
+        it(k, 'k(n) is Start with x = 0. While x < n, x becomes the number of v from 1 to x such that true. k(n) is x.')
+          -('k(n) is Start with x = 0. While x < n, x becomes the number of v from 1 to x such that true. k(n) is x.'-[]),
+        it(m, 'm(n) is Start with x = 0. While x < n, x becomes x + 1, and y becomes the number of v from 1 to n such that true. m(n) is x.')
+          -('m(n) is Start with x = 0. While x < n, x becomes x + 1, and y becomes count_for_m(n). m(n) is x.'-[count_for_m])]),
+           (   Case = it(Nm, Line),
+               (   dv_lift(Line, sig(Nm, [n-int], int), Line1, Hs)
+               ->  findall(HN, member(h(HN, _, _), Hs), HNs), Got = Line1-HNs
+               ;   Got = failed
+               ),
+               format(atom(What), '~w: the iteration\'s parts read', [Nm]),
+               check(What, Got, Want)
+           )),
+    %% 3. a form that reads a state is left, and its fault says how
+    (   dv_definition('k(n) is Start with x = 0. While x < n, x becomes the number of v from 1 to x such that true. k(n) is x.',
+                      sig(k, [n-int], int), _, _, [F3]),
+        sub_atom(F3, _, _, _, 'is written in parentheses')
+    ->  G3 = said
+    ;   G3 = not_said
+    ),
+    check('a form that reads a state: the fault says how to write it', G3, said),
+    retractall(reason_live_stub(_, _, _)).
+
+td_count_even(N, C) :- ( N < 0 -> C = 0 ; C is N // 2 + 1 ).
 
 td_sigma(N, S) :-
     aggregate_all(sum(C), ( between(1, N, V), aggregate_all(count, ( between(1, V, D), V mod D =:= 0 ), C) ), S0),

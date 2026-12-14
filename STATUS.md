@@ -12,6 +12,37 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.3: an iteration whose start is a form
+
+The open item of 2.21.0 (NOTDONE.md): `Start with flags = the list of
+true for i from 0 to n, ...` was refused, and two repairs went on it
+before the model made a helper.
+
+- **An iteration's part that is a form is put in parentheses before the
+  lift** (coding/plan/derive.pl, `dv_iter_wrap/3`): a state's start
+  (`x = E`), an update (`x becomes E`) and the result (`H is E`), where E
+  is a count, a fold, a list, a text, the greatest, the least, the first
+  or a truth, and reads no name but the concept's parameters and its own
+  variable. 2.24.2's lift then makes it a helper. A part that ends `, or
+  E if there is none' or `, starting from S' is one part
+  (`dv_join_parts/2`, as a case's value is).
+- **A form that reads a state is left as it is**: a state's type is not
+  known, and the lift takes a name that is no parameter for an int. Its
+  fault says how to write it, in parentheses, as a concept of its own
+  (`dv_form_inside/1` now asks at the formula's start too: in an
+  iteration's part the form is the whole text).
+- **A list of truths is a `list(bool)`** (`dv_lift_truth/2`): true or
+  false, a comparison, a not, an and or an or, or a parameter of type
+  bool. Through 2.24.2 a lifted list of them was a `list(int)`.
+
+Tests: test/derive.pl's `iteration_start` (a start that is a list of
+truths: one question, the round `lifted(list_for_count_even)`, the
+program right from -5 to 200, the helper's type and range; five
+iterations read alone; the fault of a form that reads a state). Red with
+the wrap taken out (six checks), with the truth type taken out (two),
+with the hint at the start taken out (one), and with the join taken out
+(one).
+
 ## 2.24.2: a count or a fold inside a formula is a helper the reasoning names
 
 The open item of 2.23.0 (NOTDONE.md): the auto model's fourth live run

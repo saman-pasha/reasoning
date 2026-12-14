@@ -1922,8 +1922,67 @@ dv_strip_dot(T0, T) :-
 %% dv_lift(+Line0, +Sig, -Line, -Helpers): Helpers [h(Name, Sig, Line)],
 %% in the order they were made.
 dv_lift(Line0, sig(N, Ps, _), Line, Hs) :-
-    dv_lift_text(Line0, N, Ps, [], Line, Hs0),
+    dv_iter_wrap(Line0, Ps, Line1),
+    dv_lift_text(Line1, N, Ps, [], Line, Hs0),
     reverse(Hs0, Hs).
+
+%% An iteration's start, update or result that is a form (since 2.24.3),
+%% `Start with flags = the list of true for i from 0 to n, ...': put in
+%% parentheses where the form reads no name but the concept's parameters
+%% and its own variable (a state's type is not known), so that the lift
+%% takes it as a helper. A form that reads a state is left as it is.
+dv_iter_wrap(Line0, Ps, Line) :-
+    (   dv_strip_dot(Line0, LineN),
+        ( LineN == Line0 -> Dot = '' ; Dot = '.' ),
+        dv_iter_parts(LineN, Pre, Rest),
+        dv_split_top(Rest, '. ', [S0, W0, R0])
+    ->  dv_split_top(S0, ',', SPs0), dv_join_parts(SPs0, SPs),
+        maplist(dv_iter_wrap_part(' = ', Ps), SPs, SPs1),
+        atomic_list_concat(SPs1, ', ', S1),
+        (   dv_starts(W0, 'while ', W1), dv_find_top(W1, ',', C0, U0)
+        ->  sub_atom(W0, 0, 6, _, WW),
+            dv_trim(C0, C),
+            dv_split_top(U0, ',', UPs0), dv_join_parts(UPs0, UPs),
+            maplist(dv_iter_wrap_part(' becomes ', Ps), UPs, UPs1),
+            atomic_list_concat(UPs1, ', ', U1),
+            atomic_list_concat([WW, C, ', ', U1], W2)
+        ;   W2 = W0
+        ),
+        dv_iter_wrap_part(' is ', Ps, R0, R1),
+        atomic_list_concat([S1, W2, R1], '. ', Rest1),
+        atomic_list_concat([Pre, Rest1, Dot], Line)
+    ;   Line = Line0
+    ).
+
+%% `Start with REST' or `HEAD is Start with REST': the text up to REST.
+dv_iter_parts(Line, Pre, Rest) :-
+    (   dv_starts(Line, 'start with ', Rest)
+    ->  sub_atom(Line, 0, 11, _, Pre)
+    ;   dv_find_top(Line, ' is ', H, R1),
+        dv_starts(R1, 'start with ', Rest),
+        sub_atom(R1, 0, 11, _, SW),
+        atomic_list_concat([H, ' is ', SW], Pre)
+    ).
+
+dv_iter_wrap_part(Sep, Ps, P0, P) :-
+    dv_trim(P0, P1),
+    (   dv_starts(P1, 'and ', P2) -> sub_atom(P1, 0, 4, _, And) ; P2 = P1, And = '' ),
+    (   dv_find_top(P2, Sep, X0, E0),
+        dv_trim(X0, X),
+        ( Sep == ' is ' -> true ; dv_is_name(X) ),
+        dv_trim(E0, E),
+        dv_iter_liftable(E, Ps)
+    ->  atomic_list_concat([And, X, Sep, '(', E, ')'], P)
+    ;   P = P1
+    ).
+
+dv_iter_liftable(E, Ps) :-
+    dv_lift_prefix(E, _),
+    dv_form(E, json([kind-K|CP]), Texts),
+    \+ memberchk(K, [formula, cases]),
+    memberchk(var-V, CP),
+    forall(( member(Tx, Texts), plan_formula(Tx, ok(AST)), dv_ast_name(AST, X) ),
+           ( X == V ; memberchk(X-_, Ps) )).
 
 dv_lift_text(T0, N, Ps, Acc0, T, Acc) :-
     (   dv_lift_group(T0, Pre, G, Post)
@@ -2004,14 +2063,30 @@ dv_lift_type(all, _, _, bool) :- !.
 dv_lift_type(any, _, _, bool) :- !.
 dv_lift_type(text, _, _, str) :- !.
 dv_lift_type(list, Texts, HPs, T) :- !,
-    last(Texts, Term),
+    last(Texts, Term0),
+    (   atom_concat('[', T1, Term0), atom_concat(Term, ']', T1) -> true ; Term = Term0 ),
     (   sub_atom(Term, _, _, _, '"') -> E = str
+    ;   dv_lift_truth(Term, HPs) -> E = bool
     ;   dv_lift_floaty(Texts, HPs) -> E = float
     ;   E = int
     ),
     format(atom(T), 'list(~w)', [E]).
 dv_lift_type(_, Texts, HPs, T) :-
     ( dv_lift_floaty(Texts, HPs) -> T = float ; T = int ).
+
+%% A term that is a truth (since 2.24.3): true or false, a comparison, a
+%% not, an and or an or, or a parameter of type bool.
+dv_lift_truth(Term, HPs) :-
+    plan_formula(Term, ok(AST)),
+    (   AST = bool(_)
+    ->  true
+    ;   AST = un(not, _)
+    ->  true
+    ;   AST = bin(Op, _, _)
+    ->  memberchk(Op, [gt, lt, ge, le, eq, ne, and, or])
+    ;   AST = name(X)
+    ->  memberchk(X-bool, HPs)
+    ).
 
 dv_lift_floaty(Texts, HPs) :-
     member(Tx, Texts),
@@ -2356,13 +2431,14 @@ dv_formula_fault(T, F) :-
     ),
     format(atom(F), 'DEFINITION: the formula `~w\' does not read: ~w~w', [T, M, Hint]).
 
-%% A form's words after the start of a formula (since 2.24.2): a count or
-%% a fold written in it with no parentheses.
+%% A form's words in a formula (since 2.24.2): a count or a fold written
+%% in it with no parentheses. Since 2.24.3 at the formula's start too: an
+%% iteration's part that is a form the wrap did not take (it reads a
+%% state), which in parentheses is a helper.
 dv_form_inside(T) :-
     member(P, ['the number of ', 'the sum of ', 'the product of ', 'the list of ',
                'the text of ', 'the greatest of ', 'the least of ']),
-    sub_atom(T, B, _, _, P),
-    B > 0,
+    sub_atom(T, _, _, _, P),
     !.
 
 %% The calls a formula makes of a name that is no call of the formula

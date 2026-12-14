@@ -4,6 +4,17 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+## From 2.24.3 (the suites on the session's box)
+
+- **The searches with a deadline miss on a slower box.** test/infer.pl's
+  `inner' and `known' sections give each search 30 or 60 seconds of the
+  clock. On one box, an hour after they were green, one or two searches
+  found nothing in their time, a different one at each run
+  (odd_sum_over_divisors, count_perfects, square_plus_one_primes), at
+  2.24.2 as at 2.24.3; lesson 16's is_perfect section, the same. A
+  search could count its steps, not the clock, or a test could take the
+  deadline from a probe of the box's speed.
+
 ## From 2.23.0 (the auto model's fourth live run, coding/endpoint/README.md)
 
 STATUS.md's 2.24.0 entry has what was done of it.
@@ -32,13 +43,6 @@ STATUS.md's 2.22.0 entry has what was done.
 - **Appending by concat is not in place.** `xs + [x]` makes a new list
   each time; `insert(xs, len(xs), x)` is in place. The pass could read
   `concat(var(V), list(T, [X]))` of an owned V as an insert at the end.
-
-## From 2.21.0 (the auto model's third live run, coding/endpoint/README.md)
-
-- **A fold in an iteration's start does not read.** `Start with flags =
-  the list of true for i from 0 to n, ...` was refused, and two repairs
-  went on it before the model made a helper. The reader could take a
-  form as a state's start, as 2.21.0 takes it as a case's value.
 
 ## From 2.18.1 (the endpoint's live run, coding/endpoint/README.md)
 

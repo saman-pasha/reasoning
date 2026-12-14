@@ -411,6 +411,9 @@ session must keep:
   it), no facts, and the round `lifted(Name)`. The inner group first, so
   a fold in a fold is two helpers. **A new form of `dv_form/3` gets its
   prefix in `dv_lift_prefix/2`**, or it is refused inside a formula.
+  Since 2.24.3 an iteration's start, update or result that is a form is
+  put in parentheses first (`dv_iter_wrap/3`), where it reads only the
+  concept's parameters: a state's type is not known.
 * **A fault goes back to the concept it names** (`dv_group/4`: `example
   F(`, `edge F(` or `F: `, else the task's concept), and that concept is
   asked again with the fault said (round `derive_repair`, `repairs(R)`
