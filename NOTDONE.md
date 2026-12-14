@@ -4,6 +4,20 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+## From 2.20.1 (the auto model's second live run, coding/endpoint/README.md)
+
+- **A count or a sum as a case's value is refused by the formula
+  reader.** `count_primes(n) is 0 when n < 2, and the number of v from 2
+  to n such that is_prime(v) otherwise` and `... and the sum of (if
+  is_prime(v) then 1 else 0) for v from 2 to n otherwise` each did not
+  read (``unexpected `number' after the value``, ``unexpected `sum'``),
+  where `count_primes(n) is the number of v from 2 to n such that
+  is_prime(v)` alone reads. A model writes the case naturally, from a
+  task that says "0 when n is less than 2", and two repairs went on the
+  form. The reader could take a fold where a case's value stands, or the
+  fault could say how to write it (a helper, or the fold alone where its
+  range is empty below the case).
+
 ## From 2.18.1 (the endpoint's live run, coding/endpoint/README.md)
 
 - **An edge repair that hard-codes the outcomes at the range's end.**

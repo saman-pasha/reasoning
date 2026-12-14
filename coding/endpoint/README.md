@@ -198,7 +198,7 @@ merges the provider into `~/.config/opencode/opencode.json`, and
 `opencode2 models` then lists the `reasoning/...` models (twelve
 through 2.18, four since 2.19.0).
 
-### A multi-file project through the endpoint (2.18.1, 2.19.0)
+### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1)
 
 With OpenCode 2.5.1 and the configuration above, on a local endpoint
 whose backend was the test environment's model (a thinking model behind
@@ -218,6 +218,7 @@ opencode2 run --standalone --auto -m reasoning/python "$(cat task.txt)"
 | 2.18.0 | 1 of 3 (`digit_sum`) | 185 s | 4, and a title | 40 389, 30 848; 2 322 | 3, and one that stopped at `max_tokens` with no text | 5 files, 32 tests pass |
 | 2.18.1 | 3 of 3 | 172 s | 4, and a title | 45 780, 42 368; 2 051 | 5 | 5 files, 30 tests pass |
 | 2.19.0, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 194 s | 5, and a title | 53 504, 43 520; 2 221 | 3, and a repair of `count_primes` that stopped twice at `max_tokens` with no text | 5 files, 33 tests pass |
+| 2.20.1, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 163 s | 7, and a title | 78 708, 72 192; 3 364 | 6, each with text | 5 files, 37 tests pass |
 
 What the first run found, and 2.18.1 changed:
 
@@ -257,6 +258,22 @@ no text twice; the second try sent the same request with the same limit
 `is_prime(k)` from 2 to n, the design of its first reply, and its own 33
 tests pass; `cli.py` answers `prime 7`, `count 100`, `digits -1234`, a
 word it does not know and `prime x` as the task says.
+
+The fourth run (2.20.1) was the third again, now with no guide (2.20.0)
+and the second try at twice the limit (2.20.1). No reply stopped at its
+limit, so the second try was not used: the six derive calls (2 349 input
+tokens past the cache, 18 020 output) each had text. `count_primes`
+failed for another cause, the formula reader. Its first reply put the
+count in a case, `count_primes(n) is 0 when n < 2, and the number of v
+from 2 to n such that is_prime(v) otherwise`, which the reader refused
+(``unexpected `number' after the value``); its first repair put a sum in
+a case, `the sum of (if is_prime(v) then 1 else 0) for v from 2 to n`,
+refused the same way; and its second gave the plain count again, with
+`is_prime` redefined as a count of divisors from 2 to n - 1. The two
+repairs were spent there (NOTDONE.md). `digit_sum` took one repair (its
+last sentence was not `digit_sum(n) is E`). The agent's files had the
+note's two designs, `count_primes` as a count of `is_prime(k)` from 2 to
+n, and its 37 tests pass; `cli.py` answers as the third run's did.
 
 ## The derived functions (method B)
 
