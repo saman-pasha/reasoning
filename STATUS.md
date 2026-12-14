@@ -12,6 +12,34 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.13: the search counts its steps
+
+The open item of 2.24.3 (NOTDONE.md): test/infer.pl's searches had 30 or
+60 seconds of cputime each, and on one box, an hour after they were
+green, one or two found nothing in their time, a different one at each
+run (odd_sum_over_divisors, count_perfects, square_plus_one_primes);
+lesson 16's is_perfect section the same.
+
+- **The clock is the search's steps** (coding/plan/infer.pl,
+  `inf_now/1`): `statistics(inferences, _)` over 20 million, in place of
+  the cputime at the nine places the search reads its clock. The steps
+  of a nested search (findall/3, forall/2) are counted as they are made.
+- **20 million a second** is the top of the rates on this box: the 18
+  helper searches of the inner section made 15.6 to 20.7 million steps a
+  second of cputime, the 28 of the forms section 14.8 to 19.9. So each
+  search has the steps its time gave it here, or more. Here
+  odd_sum_over_divisors took 53.5 of its 60 s (998 million steps), and
+  sq_floor 36.3 s, odd_divisor_blend 44.0 s: a box slower by a tenth
+  missed the first. Now a search finds the same line at each run and on
+  every box; a slower box takes more time for it.
+- **`clock(cpu)`** keeps the old clock; `deadline(S)` is S seconds of the
+  search's clock, as before.
+
+Test: test/infer.pl's new section, the search's clock: a search of ten
+facts that no form fits, cut by its deadline of 4 s, made 80 020 472
+steps at each of two runs. Red with the cputime clock as the default
+(77 867 183 and 75 976 756 steps).
+
 ## 2.24.12: a fold five folds deep, two ranges, a chain over two parameters
 
 The last three open items of 2.17.0 (NOTDONE.md): the search's chains of

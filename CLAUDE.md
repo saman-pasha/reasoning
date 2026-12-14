@@ -750,6 +750,13 @@ session must keep:
     middle. With four facts a range, the rows kept for an inner
     (`inf_c2_rows/5`) and a middle's values tried once whatever its
     inner, the case took 12.7 s.
+  - **The search's clock is its steps** (2.24.13, `inf_now/1`): 20
+    million steps a second, the top of the rates of test/infer.pl's
+    searches on this box (14.8 to 20.7 million a second of cputime). A
+    search finds the same line at each run and on every box. A search
+    cut by its deadline makes the deadline's steps and a few thousand
+    more; a test that times a search reads `statistics(inferences, _)`,
+    never the cputime. clock(cpu) is the old clock.
 
 ## The answer loop (the owner, 2026-12-07)
 

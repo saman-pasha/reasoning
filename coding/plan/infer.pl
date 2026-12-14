@@ -51,15 +51,19 @@
 %% caller's verify(Goal) holds it to the real check (the reference, the
 %% edges): call(Goal, Line). A candidate that fails there is passed over
 %% and the search goes on, verifies(N) of them at most (30). The search
-%% ends at its deadline (deadline(Seconds) of cputime, 10), and fails
-%% where it found none.
+%% ends at its deadline (deadline(Seconds) of the search's clock, 10),
+%% and fails where it found none. Since 2.24.13 the clock is the
+%% search's STEPS, 20 million a second (inf_now/1): a search finds the
+%% same line on every box, however fast or busy; clock(cpu) reads the
+%% processor's time, as through 2.24.12.
 %%
 %% Options:
 %%   verify(Goal)     the real check of a sentence (none: every fit taken)
 %%   prefilter(Goal)  a cheap check before verify(Goal), call(Goal, Line):
 %%                    a sentence it refuses is not counted in verifies(N)
 %%   words(Ws)        more words to hint from (the name's are always read)
-%%   deadline(S)      seconds of cputime for the search (10)
+%%   deadline(S)      seconds of the search's clock for the search (10)
+%%   clock(C)         steps (20 million a second) or cpu (steps)
 %%   verifies(N)      sentences held to verify(Goal), at most (30)
 %%   size(N)          the greatest size of a formula (7)
 %%   exclude(Forms)   forms not searched (cases: where nothing holds the
@@ -317,7 +321,9 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     (   inf_part(T, string), memberchk(_-string, Ps) -> Hs01 = [piece(char_at)|Hs0] ; Hs01 = Hs0 ),
     (   memberchk(_-list(_), Ps) -> Hs1 = [piece(item)|Hs01] ; Hs1 = Hs01 ),
     Hs = [result(T)|Hs1],
-    statistics(cputime, T0s), Deadline is T0s + DS,
+    (   memberchk(clock(Clock), Options) -> true ; Clock = steps ),
+    nb_setval('$inf_clock', Clock),
+    inf_now(T0s), Deadline is T0s + DS,
     nb_setval('$inf_deadline', Deadline),
     nb_setval('$inf_form_deadline', Deadline),
     nb_setval('$inf_verified', NV),
@@ -405,16 +411,29 @@ inf_verify(Goal, Line) :-
     N1 is N - 1, nb_setval('$inf_verified', N1),
     catch(call(Goal, Line), _, fail).
 
+%% The search's clock, in seconds (since 2.24.13): its steps, 20 million
+%% a second. The searches of test/infer.pl made 14.8 to 20.7 million
+%% steps a second of cputime on the box their deadlines were set on, so
+%% each has the steps its time gave it there, and the same line on every
+%% box. Through 2.24.12 the clock was cputime: odd_sum_over_divisors took
+%% 53.5 of its 60 s there, and on a slower box, or a busy one, one or two
+%% searches found nothing in their time, a different one at each run.
+%% clock(cpu) reads the processor's time.
+inf_now(T) :-
+    (   nb_current('$inf_clock', cpu) -> statistics(cputime, T)
+    ;   statistics(inferences, I), T is I / 20000000
+    ).
+
 %% A form's share of the time: Slice seconds, and never past the whole
 %% search's deadline.
 inf_slice(Deadline, Slice, _) :-
-    statistics(cputime, T),
+    inf_now(T),
     D is min(Deadline, T + Slice),
     nb_setval('$inf_form_deadline', D).
 
 inf_time_ok :-
     nb_getval('$inf_form_deadline', D),
-    statistics(cputime, T),
+    inf_now(T),
     T < D,
     nb_getval('$inf_verified', N),
     N > 0.
@@ -2072,12 +2091,12 @@ inf_lctx_make(Ps, Envs, Hs, Cap, VS, LCtx) :-
     nb_getval('$inf_form_deadline', FD),
     nb_getval('$inf_deadline', D),
     nb_setval('$inf_form_deadline', D),
-    statistics(cputime, Ta),
+    inf_now(Ta),
     inf_ranges(Ps, Envs, Hs, Ranges),
     inf_vctx(Envs, Cap, VEnvs, Segs),
     inf_pool(VEnvs, [v-int|Ps], [v], Hs, VS, VPool),
     inf_pool(Envs, Ps, [], Hs, 3, PPool),
-    statistics(cputime, Tb),
+    inf_now(Tb),
     FD1 is min(D, FD + (Tb - Ta)),
     nb_setval('$inf_form_deadline', FD1),
     LCtx = l(Ranges, Segs, Envs, VPool, PPool, Cap).
@@ -2691,7 +2710,7 @@ inf_iter_driver(Head, _Ps, IPs, T, Envs, Want, Hs, Line) :-
               \+ maplist(==([]), Seqs) ),
             Drivers),
     nb_getval('$inf_form_deadline', FD),
-    statistics(cputime, TD), FDm is TD + max(0.0, FD - TD) * 5 / 6,
+    inf_now(TD), FDm is TD + max(0.0, FD - TD) * 5 / 6,
     member(NS, [1, text, 2, 3, acc, 4, acc2, acc5]),
     inf_iter_budget(NS, FDm, FD),
     member(dr(Start, Cond, Upd, Seqs), Drivers),
@@ -2722,7 +2741,7 @@ inf_iter_budget(acc2, _, FD) :- inf_iter_share(FD, 0.5).
 inf_iter_budget(acc5, _, FD) :- nb_setval('$inf_form_deadline', FD).
 
 inf_iter_share(FD, K) :-
-    statistics(cputime, T),
+    inf_now(T),
     D is T + max(0.0, FD - T) * K,
     nb_setval('$inf_form_deadline', D).
 
@@ -3117,7 +3136,7 @@ inf_kc_more(Levels, MaxS, Seen0, More) :-
     ),
     nb_getval('$inf_ds', DS),
     inf_kc_leaves3(K3s, Leaves, Seen0, Seen1, More0),
-    statistics(cputime, T0),
+    inf_now(T0),
     KD is T0 + max(1.0, DS / 10),
     inf_kc_more_(Args, KAs, Leaves, KD, Seen1, _, [], More1),
     append(More0, More1, More).
@@ -3138,7 +3157,7 @@ inf_kc_cost(Vec, C) :-
 %% so it fits no fact; the cheapest formulas are many of them).
 inf_kc_more_([], _, _, _, Seen, Seen, Acc, More) :- reverse(Acc, More).
 inf_kc_more_([Sz-TA-A-Vec|Args], KAs, Leaves, KD, Seen0, Seen, Acc0, More) :-
-    (   inf_time_ok, statistics(cputime, Tn), Tn < KD
+    (   inf_time_ok, inf_now(Tn), Tn < KD
     ->  findall(KSz-T-Call-KVec,
                 (   member(K-[TA]-T, KAs),
                     \+ inf_kc_arg(A),

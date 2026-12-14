@@ -23,7 +23,7 @@
 :- use_module('coding/ir/program.pl').
 
 main :-
-    forall(member(S, [words, forms, texts, inner, known, refused]), once(S)),
+    forall(member(S, [words, forms, texts, inner, known, refused, search_clock]), once(S)),
     checks_done.
 
 %% ---- the words of a name --------------------------------------------------------------
@@ -640,3 +640,26 @@ refused :-
     check('no candidate the check holds', Y3, no).
 
 fail_all(_) :- fail.
+
+%% ---- the search's clock (since 2.24.13) -----------------------------------------------
+%%
+%% The clock is the search's steps, 20 million a second: a search its
+%% deadline ends makes the deadline's steps, the same at each run
+%% (through 2.24.12 the clock was cputime, and the steps changed at each
+%% run: 105 to 109 million in 6 s on the box of 2.24.12).
+
+search_clock :-
+    section('the search\'s clock: its steps'),
+    findall(fact(noise, [N], value(V)), nth1(N, [7, 3, 19, 2, 11, 40, 1, 23, 5, 17], V), Fs),
+    clock_steps(Fs, U1, L1),
+    clock_steps(Fs, U2, _),
+    check('no definition of the noise', L1, none),
+    check('the same steps at each run', U1, U2),
+    ( U1 >= 80000000, U1 < 81000000 -> In = yes ; In = U1 ),
+    check('the deadline\'s steps: 4 s is 80 million', In, yes).
+
+clock_steps(Fs, U, L) :-
+    statistics(inferences, I0),
+    ( infer_definition(sig(noise, [n-int], int), Fs, [deadline(4)], L0) -> L = L0 ; L = none ),
+    statistics(inferences, I1),
+    U is I1 - I0.
