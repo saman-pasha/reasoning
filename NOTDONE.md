@@ -4,6 +4,24 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+## From 2.23.0 (the auto model's fourth live run, coding/endpoint/README.md)
+
+- **The functions of one task are derived apart.** Each function's
+  derive starts with no known concept (`KNOWN CONCEPTS: none yet`), so
+  `count_primes` derived an `is_prime` of its own (a count of divisors up
+  to the square root, n to 1 000) beside the first function's
+  Miller-Rabin `is_prime`, which had passed every check. The note held two
+  definitions of one name. The endpoint could give each function the
+  concepts that the functions before it made, as
+  `CODING_ENDPOINT_DERIVE_LIBRARY` gives a library's concepts.
+- **A count or a fold inside a formula does not read.** `is_prime(n) is
+  n >= 2 and (the number of v from 2 to n - 1 such that n rem v == 0) ==
+  0` was refused with ``)' was wanted where `number' stands``. The fault
+  does not say that a count must be a concept of its own, and one repair
+  went on it. The reader could take the count as a helper concept, as
+  2.21.0 takes a count as a case's value, or the fault could say what to
+  do.
+
 ## From 2.22.0 (coding/ir/owned.pl, lists changed in place)
 
 STATUS.md's 2.22.0 entry has what was done.
@@ -30,7 +48,8 @@ STATUS.md's 2.22.0 entry has what was done.
 - **A reply with no text is not cached.** A replay from the cache of a
   run whose reply was asked again (2.20.1) misses that first request
   (with no key, a 401), and the replay goes another way from there. The
-  cache could keep the reply with no text under its own request.
+  cache could keep the reply with no text under its own request. The
+  auto model's fourth run (2.23.0) had three such replies.
 
 ## From 2.18.1 (the endpoint's live run, coding/endpoint/README.md)
 

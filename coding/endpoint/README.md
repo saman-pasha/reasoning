@@ -198,7 +198,7 @@ merges the provider into `~/.config/opencode/opencode.json`, and
 `opencode2 models` then lists the `reasoning/...` models (twelve
 through 2.18, four since 2.19.0).
 
-### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1, 2.21.0)
+### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1, 2.21.0, 2.23.0)
 
 With OpenCode 2.5.1 and the configuration above, on a local endpoint
 whose backend was the test environment's model (a thinking model behind
@@ -220,6 +220,7 @@ opencode2 run --standalone --auto -m reasoning/python "$(cat task.txt)"
 | 2.19.0, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 194 s | 5, and a title | 53 504, 43 520; 2 221 | 3, and a repair of `count_primes` that stopped twice at `max_tokens` with no text | 5 files, 33 tests pass |
 | 2.20.1, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 163 s | 7, and a title | 78 708, 72 192; 3 364 | 6, each with text | 5 files, 37 tests pass |
 | 2.21.0, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 552 s | 6, and two titles | 75 169, 66 304; 2 635 | 12 with text, and 2 that stopped at `max_tokens` with no text, each asked again at 16 000 | 5 files, 29 tests pass |
+| 2.23.0, `reasoning/auto` | 3 of 3 | 480 s | 5, and two titles | 74 497, 61 056; 8 844 | 6 with text, and 3 that stopped at `max_tokens` with no text, each asked again at 16 000 | 5 files, 49 tests pass |
 
 What the first run found, and 2.18.1 changed:
 
@@ -307,6 +308,40 @@ the three functions agree with brute force (`is_prime` from -50 to 2999,
 `count_primes` from -5 to 2999, `digit_sum` from -5000 to 4999). The CLI
 answers `true`, `false`, the counts, the digit sums and `error` as the
 task says.
+
+The sixth run (2.23.0) was the fifth again, with the lists of 2.22.0 and
+2.23.0. All three functions were derived, the first time since the
+second run (2.18.1). `is_prime` was a Miller-Rabin test with seven bases
+(2, 325, 9375, 28178, 450775, 9780504, 1795265022) over five helper
+concepts (`passes_base`, `witness_squares`, `pow_mod`, `mul_mod`,
+`add_mod`); one repair gave the helpers ranges, where their edges raised
+zero_division or int_overflow or took more than a million steps
+(`passes_base(1, 2)`). `count_primes`'s first reply was the fifth run's
+case with a count, and it read. Its `is_prime`, `n >= 2 and (the number
+of v from 2 to n - 1 such that n rem v == 0) == 0`, did not read: a count
+is no formula (the formula language has no loop). The first repair made
+the count a concept of its own, `count_divisors`. The second repair was
+for the edges at 2147483647: the model gave n the range -1 000 000 to
+1 000 and counted the divisors up to the square root
+(`count_proper_divisors`). There was no sieve this time, so the lists
+changed in place (2.22.0) were not used. Each function's derive starts
+with no known concept, so `count_primes` derived an `is_prime` of its own
+beside the Miller-Rabin test of the first function (NOTDONE.md).
+`digit_sum` was derived from its first answer. Three replies stopped at
+`max_tokens` (8000) with no text. Each was asked again at 16 000 and then
+had text (11 360, 9 970 and 9 597 output tokens). The six derive calls
+that had text used 2 071 input tokens past the cache and 39 916 output;
+the three replies with no text are not in that count. The first request
+took 480 s, most of it the nine derive calls. The agent wrote `is_prime`
+with the derived program's design: a Miller-Rabin test with the same
+seven bases, with Python's `pow`, trial division by the primes to 37
+first, and trial division past 2^64. It wrote `count_primes` as a sieve
+over a `bytearray` and `digit_sum` from `str(abs(n))`. Its 49 tests pass,
+and the three functions agree with brute force on the fifth run's ranges.
+`is_prime` is true of 2^31 - 1, 2^61 - 1 and 2^64 - 59 and false of two
+strong pseudoprimes (3215031751, 341550071728321); `count_primes` gives
+9 592 for 100 000 and 78 498 for a million. The CLI answers as the task
+says.
 
 ## The derived functions (method B)
 

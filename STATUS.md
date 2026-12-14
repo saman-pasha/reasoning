@@ -47,6 +47,11 @@ predicates of a function with lists; the sieve of 100 000 by every writer,
 Cocolog now too; every case and edge by each writer as before); lesson
 14's section 10 runs `primes(100000)` as Cocolog.
 
+The auto model's live run after it (coding/endpoint/README.md, the sixth
+run) derived all three functions. Its `count_primes` was a count, not a
+sieve, so it did not use the lists changed in place; it found two open
+items (NOTDONE.md).
+
 ## 2.22.0: a list no one else can see is changed in place
 
 The owner: "fix the sieve so a list is changed in place". The finding of
