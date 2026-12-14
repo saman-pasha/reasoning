@@ -47,6 +47,13 @@ eighth run) derived all three functions, `count_primes` with the
 `is_prime` of the first function as a known concept. None of the faults
 that 2.24.14 and 2.24.15 mend came up in it. The agent's 36 tests pass.
 
+A run on a real repository after it (coding/endpoint/README.md, "A task
+in a real repository"): OpenCode on a fresh clone of the Cocolog
+repository, asked to do one item of its NOTDONE.md. The agent made
+`thread_initialization/1` run its goal in each later thread, with one
+difference from swipl. The task names no function, so the reasoning
+derived nothing; NOTDONE.md has that as an open item.
+
 ## 2.24.14: the parts a reply left out, asked again together
 
 Two open items of the auto model's seventh live run (NOTDONE.md,

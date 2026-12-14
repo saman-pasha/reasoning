@@ -434,6 +434,61 @@ and 999 999 999 989, and false of three strong pseudoprimes
 millisecond; `count_primes` gives 9 592 for 100 000 and 78 498 for a
 million. The CLI answers as the task says.
 
+### A task in a real repository through the endpoint (2.24.15)
+
+The multi-file project above is a task that names its functions. This run
+gave the agent a real repository and a task that names none: a fresh
+clone of the Cocolog repository (the interpreter the reasoning runs on),
+OpenCode 2 in it with `opencode2 run --standalone --auto -m reasoning/auto`,
+and the prompt "do one item from the not done list". The clone's push was
+turned off.
+
+What the agent did. It read `NOTDONE.md`, looked at postfix operators and
+at `thread_initialization/1`, and took the second: swipl runs its goal
+now and at the start of each thread made after it, and cocolog ran it
+only now. It read swipl 9.0.4's `pl-thread.c`, `boot/init.pl`,
+`boot/toplevel.pl` and `library/thread.pl` from GitHub. It changed ten
+files (+315, -48): a table of the process's goals, kept as canonical text,
+and a new C row `'$thread_init'/2` that adds to it (`lib/builtins.cicili`,
+`lib/builtins-db.cicili`, `lib/module.cicili`); a new SDK function,
+`coco_m_run_thread_isolated`, that runs the goals in a new thread's own
+store before its goal, and library(thread) calls it; a section
+`thread_inits` in `test/thread.pl`; the COMPAT.md row out, `NOTDONE.md`,
+`STATUS.md`, and version 3.82.2. Some builds stopped on its own Cicili
+errors (brackets that did not close), and it corrected each. Then the
+release build with the embedded store passed. It obeyed the repository's
+CLAUDE.md: it ran the `thread` case alone (green), not the suite, linted
+`test/thread.pl` (clean), and did not commit.
+
+The background job that ran the agent stopped at 30 minutes (a limit of
+the session that started it, not of the agent). The same session went on
+with the message "Continue the task." and finished in 352 s more.
+
+The checks after it: the `thread` case is green again, the dialect card's
+cites are all anchored (`tool.sh card --check`), and the `flowchart` case
+is green with library(stream) and the flow tables built.
+
+One difference from swipl 9.0.4 remains. swipl's `'$thread_init'` runs
+`( call(Goal) -> fail ; fail )`, so a new thread takes the FIRST answer
+of each goal. The new code takes ALL the answers in a new thread:
+`thread_initialization((member(Y, [1,2,3]), assertz(m(Y))))` asserts 1, 2
+and 3 in the thread, where swipl's asserts 1. The agent's test expects all
+the answers, and its comment says that swipl's loop drains them: it read
+the if-then-else as a failure-driven loop. In the calling thread the goal
+takes its first answer, as in swipl.
+
+What the reasoning did: nothing of its own. The task names no function
+and no signature, so method B derived nothing (`"derived":0` in all 137
+records of the trace), and the endpoint passed each of the agent's turns
+to the backend model:
+
+| backend calls | prompt tokens | from the backend's cache | completion tokens | of them reasoning | largest prompt | backend time |
+|---|---|---|---|---|---|---|
+| 137 | 48 976 371 | 48 587 648 (99.2 %) | 88 684 | 58 981 | 468 826 | 801 s |
+
+So on a task in a real repository the endpoint is a pass-through today.
+`NOTDONE.md` has it as an open item.
+
 ## The derived functions (method B)
 
 Since reasoning 2.18.0 the endpoint's first note is what the reasoning
