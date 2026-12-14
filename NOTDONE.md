@@ -15,18 +15,6 @@ out of this file; when a release finds a new one, it comes here.
   search could count its steps, not the clock, or a test could take the
   deadline from a probe of the box's speed.
 
-## From 2.23.0 (the auto model's fourth live run, coding/endpoint/README.md)
-
-STATUS.md's 2.24.0 entry has what was done of it.
-
-- **A function a helper of an earlier function names is derived
-  again.** Since 2.24.0 a task's functions share their concepts in the
-  order the task names them, and the concept named as the function
-  itself is not taken (its meaning and its ranges are a helper's). So a
-  task that names `count_primes` before `is_prime` still gives two
-  definitions of `is_prime`. The derive could start from that concept's
-  definition and hold it to the task's own facts and ranges, or the
-  functions could be derived in the order their calls need.
 ## From 2.22.0 (coding/ir/owned.pl, lists changed in place)
 
 STATUS.md's 2.22.0 entry has what was done.

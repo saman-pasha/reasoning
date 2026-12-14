@@ -276,15 +276,52 @@ ep_derive_first(Xs, N, Ys) :-
 %% `is_prime' of its own beside the task's, and the note held two
 %% definitions of one name. A function method B made none of adds
 %% nothing.
-ep_derive_all([], _, _, []).
-ep_derive_all([Task|Tasks], Options, Known, Fns) :-
-    (   ep_derive_one(Task, [known(Known)|Options], Fn, Made)
-    ->  Fns = [Fn|Fns1],
+%%
+%% A FUNCTION A LATER ONE'S NAME NAMES IS BUILT AGAIN (since 2.24.4): where
+%% an earlier function reaches a concept of its own that a later function
+%% of the task is named (count_primes before is_prime: count_primes's
+%% helper is_prime), the earlier function is built again with the later
+%% function's concepts in place of its own, with no model
+%% (program_rebuild/4), and kept so where every fact and edge holds; so
+%% the note has one definition of the name, the task's.
+ep_derive_all(Tasks, Options, Known, Fns) :-
+    ep_derive_each(Tasks, Options, Known, Ds),
+    ep_derive_settle(Ds, Fns).
+
+ep_derive_each([], _, _, []).
+ep_derive_each([F-Task|Tasks], Options, Known, Ds) :-
+    (   ep_derive_one(F-Task, [known(Known)|Options], Fn, Made)
+    ->  Ds = [d(F, Fn, Made)|Ds1],
         ep_known_add(Made, Known, Known1)
-    ;   Fns = Fns1,
+    ;   Ds = Ds1,
         Known1 = Known
     ),
-    ep_derive_all(Tasks, Options, Known1, Fns1).
+    ep_derive_each(Tasks, Options, Known1, Ds1).
+
+%% Each function, built again where a later function is named by one of
+%% its own concepts and the build holds; else as it was made.
+ep_derive_settle([], []).
+ep_derive_settle([d(F, Fn, Made)|Ds], [Fn1|Fns]) :-
+    findall(MG, ( member(d(G, _, MG), Ds), G \== F,
+                  memberchk(concept(G, _, _, _, _, _), Made) ), MGs),
+    (   MGs \== [],
+        foldl(ep_concepts_over, MGs, Made, Made1),
+        program_rebuild(F, Made1, [], planned(P, _, Reached)),
+        Fn = fn(Task, _, _)
+    ->  findall(L, member(concept(_, _, L, _, _, _), Reached), Lines),
+        Fn1 = fn(Task, Lines, P)
+    ;   Fn1 = Fn
+    ),
+    ep_derive_settle(Ds, Fns).
+
+%% Concepts with those of Over put in place of the ones of their names,
+%% and the rest of Over after them.
+ep_concepts_over(Over, Cs0, Cs) :-
+    findall(C1, ( member(C, Cs0), C = concept(N, _, _, _, _, _),
+                  (   member(O, Over), O = concept(N, _, _, _, _, _) -> C1 = O ; C1 = C ) ), Cs1),
+    findall(O, ( member(O, Over), O = concept(N, _, _, _, _, _),
+                 \+ memberchk(concept(N, _, _, _, _, _), Cs0) ), New),
+    append(Cs1, New, Cs).
 
 %% The concepts known, and those of Made that no known one names after
 %% them.

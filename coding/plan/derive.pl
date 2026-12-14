@@ -5,6 +5,7 @@
 %%     program_derive(+Task, +Options, -Result)
 %%     program_compose(+Sig, +Facts, +Options, -Result)
 %%     program_derive_concepts(-Concepts)
+%%     program_rebuild(+Root, +Concepts, +Options, -Result)
 %%     concept_library_read(+File, -Concepts)
 %%     derive_prompt(-System)
 %%
@@ -231,6 +232,32 @@ program_derive_concepts(Cs) :-
                   atom(Line) ),
                 Cs)
     ;   Cs = []
+    ).
+
+%% program_rebuild(+Root, +Concepts, +Options, -Result) (since 2.24.4):
+%% the program of Root from concepts already made (the library's terms,
+%% as program_derive_concepts/1 gives them), with NO model: the concepts
+%% Root reaches made sheets, the program built, and the check a derive
+%% makes -- each concept's facts run by the reference, then the edges
+%% (edges(false) for none). Result is planned(Program, Sheets, Reached),
+%% Reached the concepts the program reaches, Root first, or
+%% failed(Faults). The coding endpoint builds a function again so with
+%% the concepts a later function of its task made
+%% (coding/endpoint/derive_note.pl).
+program_rebuild(Root, Concepts, Options, Result) :-
+    (   memberchk(edges(E), Options) -> true ; E = true ),
+    findall(C, ( member(T, Concepts), catch(dv_lib_concept(T, C), _, fail) ), Known),
+    length(Concepts, N0), length(Known, N1),
+    (   N0 =:= N1, memberchk(c(Root, _, _, _), Known)
+    ->  catch(dv_check(Root, Known, Root-E-0, Outcome), _, Outcome = faults(['the check raised'])),
+        (   Outcome = ok(P, Sheets)
+        ->  dv_reached(Root, Known, Rs),
+            findall(T, ( member(c(N, _, _, _), Rs), member(T, Concepts), T = concept(N, _, _, _, _, _) ), Reached),
+            Result = planned(P, Sheets, Reached)
+        ;   Outcome = faults(Fs),
+            Result = failed(Fs)
+        )
+    ;   Result = failed(['a concept given does not read, or none is the root'])
     ).
 
 %% The concepts of a library file ([] where there is none).

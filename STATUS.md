@@ -12,6 +12,39 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.4: a function a later function's name names is built again
+
+The open item of 2.23.0 (NOTDONE.md): since 2.24.0 a task's functions
+share their concepts in the order the task names them, and the concept
+named as the function itself is not taken. So a task that names
+`count_primes` before `is_prime` gave two definitions of `is_prime`:
+count_primes's helper, and the task's function.
+
+- **`program_rebuild/4`** (coding/plan/derive.pl): the program of a
+  root from concepts already made (the library's terms), with NO model:
+  the concepts the root reaches made sheets, the program built, and the
+  check a derive makes, each concept's facts by the reference and then
+  the edges. It answers `planned(Program, Sheets, Reached)` or
+  `failed(Faults)`.
+- **The endpoint builds an earlier function again**
+  (coding/endpoint/derive_note.pl, `ep_derive_settle/2`): after every
+  function of the task is derived, a function that reaches a concept of
+  its own named as a later function is built again with the later
+  function's concepts in place of its own (`ep_concepts_over/3`), and
+  kept so where the build holds; else as it was made. The note then has
+  one definition of the name, the task's, and the helper the earlier
+  function made for it is gone.
+- The functions are still derived in the order the task names them: the
+  calls a function needs are known only once it is derived.
+
+Tests: test/derive.pl's `rebuilt` (built again with no question, the
+program right from 0 to 100; an is_prime whose own facts hold and
+count_primes's do not: failed; no root: failed), red with the check
+taken out (one); coding/endpoint/test.pl's check of a task that names
+count_primes before is_prime (four questions, count_primes's section
+lists the task's is_prime and count_divisors, no `count_for_is_prime'
+left in the note), red with the settle taken out.
+
 ## 2.24.3: an iteration whose start is a form
 
 The open item of 2.21.0 (NOTDONE.md): `Start with flags = the list of

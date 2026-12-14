@@ -1071,6 +1071,7 @@ test_derive :-
           Got10, 2-3-[1-'is_prime(n: int) -> bool: true when n is a prime number.',
                       2-'count_primes(n: int) -> int: the number of primes from 2 to n.']),
     retractall(reason_live_stub(_, _, _)),
+    test_derive_order,
     %% off, a title request, a turn not in the reasoning mode: no note
     setenv('CODING_ENDPOINT_DERIVE', off),
     retractall(ep_derive_fn(_, _, _, _, _, _)),
@@ -1092,6 +1093,59 @@ test_derive :-
     reason_live_forget,
     reason_set_mode(static),
     unsetenv('REASON_LIVE_KEY').
+
+%% 2.24.4: count_primes before is_prime -- count_primes's helper is_prime
+%% is the model's for a helper; the task's is_prime, made after it, is put
+%% in its place and the build checked with no model, so the note has one
+%% is_prime.
+test_derive_order :-
+    retractall(ep_derive_fn(_, _, _, _, _, _)),
+    retractall(ep_derive_done(_, _, _)),
+    reason_live_stats_reset,
+    td_stub('THE CONCEPT TO DEFINE:\ncount_primes(n: int)',
+            ['DEFINITION: count_primes(n) is the number of v from 2 to n such that is_prime(v).',
+             'RANGE: n is from -100 to 100.',
+             'FACT: count_primes(1) is 0.', 'FACT: count_primes(2) is 1.',
+             'FACT: count_primes(10) is 4.', 'FACT: count_primes(30) is 10.',
+             'FACT: count_primes(100) is 25.']),
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime, a concept',
+            ['SIGNATURE: is_prime(n: int) -> bool',
+             'DEFINITION: is_prime(n) is n >= 2 and (the number of d from 2 to n - 1 such that n rem d == 0) == 0.',
+             'RANGE: n is from -100 to 100.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(97) is true.']),
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)',
+            ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(7919) is true.']),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_divisors, a concept',
+            ['SIGNATURE: count_divisors(n: int) -> int',
+             'DEFINITION: count_divisors(n) is the number of d from 1 to n such that n rem d is 0.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.',
+             'FACT: count_divisors(0) is 0.']),
+    Task11 = 'Write primes.py with:\n\n- `count_primes(n: int) -> int: the number of primes from 2 to n.`\n- `is_prime(n: int) -> bool: true when n is a prime number.`',
+    ep_note(python, reasoning, false, [json([role-user, content-Task11])], [json(P11)], _, D11),
+    memberchk(content-C11, P11),
+    reason_live_stats(Stats11),
+    memberchk(calls-Calls11, Stats11),
+    (   sub_atom(C11, BC11, _, _, '## count_primes(n: int)'),
+        sub_atom(C11, BI11, _, _, '## is_prime(n: int)'),
+        BC11 < BI11,
+        L11 is BI11 - BC11,
+        sub_atom(C11, BC11, L11, _, Sec11)
+    ->  (   sub_atom(Sec11, _, _, _, '- count_primes(n) is the number of v from 2 to n such that is_prime(v).\n- is_prime(n) is n is greater than 1 and count_divisors(n) == 2.\n- count_divisors(n) is')
+        ->  One11 = the_task_s
+        ;   One11 = Sec11
+        ),
+        ( sub_atom(C11, _, _, _, 'count_for_is_prime') -> Lone11 = helper_left ; Lone11 = none_left ),
+        Got11 = D11-Calls11-One11-Lone11
+    ;   Got11 = C11
+    ),
+    check('a function a later function\'s name names: built again on the task\'s, four questions (2.24.4)',
+          Got11, 2-4-the_task_s-none_left),
+    retractall(reason_live_stub(_, _, _)).
 
 %% auto (2.19.0): the languages a task names, their guides; Cocolog's
 %% guide is not sent unless asked for; the IR's strings kept as atoms.

@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, tree,
+    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -1140,6 +1140,49 @@ iteration_start :-
     ),
     check('a form that reads a state: the fault says how to write it', G3, said),
     retractall(reason_live_stub(_, _, _)).
+
+rebuilt :-
+    section('a program built again from concepts already made, with no model'),
+    retractall(reason_live_stub(_, _, _)),
+    CP = concept(count_primes, sig(count_primes, [n-int], int),
+                 'count_primes(n) is the number of v from 2 to n such that is_prime(v).', [],
+                 [range(n, -100, 100)],
+                 [fact(count_primes, [1], value(0)), fact(count_primes, [2], value(1)),
+                  fact(count_primes, [10], value(4)), fact(count_primes, [30], value(10)),
+                  fact(count_primes, [100], value(25))]),
+    IP = concept(is_prime, sig(is_prime, [n-int], bool),
+                 'is_prime(n) is n is greater than 1 and count_divisors(n) == 2.', [],
+                 [range(n, -10000, 10000)],
+                 [fact(is_prime, [1], value(false)), fact(is_prime, [2], value(true)),
+                  fact(is_prime, [9], value(false)), fact(is_prime, [7919], value(true))]),
+    CD = concept(count_divisors, sig(count_divisors, [n-int], int),
+                 'count_divisors(n) is the number of d from 1 to n such that n rem d is 0.', [],
+                 [range(n, -10000, 10000)],
+                 [fact(count_divisors, [1], value(1)), fact(count_divisors, [12], value(6)),
+                  fact(count_divisors, [0], value(0))]),
+    %% 1. the concepts hold: the program, and what it reaches
+    reason_live_stats_reset,
+    program_rebuild(count_primes, [CP, IP, CD], [], R1),
+    reason_live_stats(St1), memberchk(calls-NC1, St1),
+    (   R1 = planned(P1, _, Reached1)
+    ->  findall(N, member(concept(N, _, _, _, _, _), Reached1), Ns1),
+        findall(X, ( between(0, 100, X), td_count_primes(X, W), program_call(P1, count_primes, [X], O), O \== value(W) ), Bad1),
+        G1 = NC1-Ns1-Bad1
+    ;   G1 = R1
+    ),
+    check('built again: no question, the root first, the program right from 0 to 100', G1,
+          0-[count_primes, is_prime, count_divisors]-[]),
+    %% 2. an is_prime its own facts hold and count_primes's do not
+    IPw = concept(is_prime, sig(is_prime, [n-int], bool), 'is_prime(n) is n > 1.', [],
+                  [range(n, -10000, 10000)],
+                  [fact(is_prime, [1], value(false)), fact(is_prime, [2], value(true)), fact(is_prime, [3], value(true))]),
+    program_rebuild(count_primes, [CP, IPw], [], R2),
+    ( R2 = failed([_|_]) -> G2 = failed ; G2 = R2 ),
+    check('a concept the root\'s facts do not hold: failed, with the faults', G2, failed),
+    %% 3. no root among the concepts
+    program_rebuild(count_primes, [IP, CD], [], R3),
+    ( R3 = failed(_) -> G3 = failed ; G3 = R3 ),
+    check('no root among the concepts: failed', G3, failed).
 
 td_count_even(N, C) :- ( N < 0 -> C = 0 ; C is N // 2 + 1 ).
 

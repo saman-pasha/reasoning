@@ -4520,7 +4520,11 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   share their concepts since 2.24.0**: they are derived in the order the
   task names them, each with `known(Concepts)` the concepts of the
   functions before it (`ep_derive_all/4`, `program_derive_concepts/1`),
-  and the concept named as the function itself is derived anew.
+  and the concept named as the function itself is derived anew. Since
+  2.24.4 an earlier function that reaches a concept of its own named as
+  a later function is built again with the later one's concepts
+  (`ep_derive_settle/2` over `program_rebuild/4`, no model), kept so
+  where its facts and edges hold: one definition of the name.
 * **Four models since 2.19.0: `c`, `cocolog`, `python` and `auto`**
   (coding/languages.pl's `codegen_language_models/1` and labels, which
   `ep_models/1` and `ep_model_name/2` read; the `-rN` names are served
