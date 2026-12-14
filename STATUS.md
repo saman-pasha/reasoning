@@ -12,6 +12,27 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.1: a reply the limit cut is kept in the cache
+
+The open item of 2.21.0 (NOTDONE.md): a reply with no text was never
+kept, so a replay from the cache of a run whose reply was asked again
+(2.20.1, twice the limit) sent the first request to the host -- with no
+key, a 401 -- and went another way from there. The auto model's fourth
+live run had three such replies.
+
+- **A reply the limit cut is kept where its second try is another
+  request** (live.pl, `lv_backend_text/6`; `lv_post/6` says where the
+  host's reply had no text and so was not kept). A replay reads it, sends
+  the second request, finds that one kept too, and takes the run's own
+  path with no call.
+- **A reply with no text whose second try is the same request is still
+  not kept**: the second try would read it again.
+
+Tests: test/live.pl's `retry_limit` (a host of four requests: the reply
+cut at 100 and answered at 200, then gone, and the replay takes both from
+the cache -- red with the write taken out; a reply that ended with no
+text twice is not kept).
+
 ## 2.24.0: the functions of one task share their concepts
 
 The owner: "share concepts between the functions of one task". The

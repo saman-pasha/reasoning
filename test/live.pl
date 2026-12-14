@@ -801,12 +801,64 @@ retry_limit :-
             Again),
     check('the stops of the limit are max_tokens and length', Again,
           [max_tokens-150, length-150, end_turn-100, stop-100]),
+    retry_kept(Cut, Ended, Text),
     forall(member(V, ['REASON_API_CACHE', 'REASON_LIVE_URL', 'REASON_LIVE_MODEL',
                       'REASON_LIVE_KEY', 'REASON_LIVE_API', 'REASON_LIVE_MAX_TOKENS',
                       'REASON_LIVE_RETRY_MAX_TOKENS']),
            catch(unsetenv(V), _, true)),
     nb_setval('$reason_live_rest', 0),
     fresh.
+
+%% 2.24.1: a reply the limit cut is kept where its second try is another
+%% request, so a replay from the cache takes the run's own path with no
+%% call; one whose second try is the same request is not kept. The host
+%% here answers four requests, by their bodies, and is gone before the
+%% replay.
+retry_kept(Cut, Ended, Text) :-
+    scratch(Dir),
+    atomic_list_concat([Dir, '/kept'], CDir),
+    setenv('REASON_API_CACHE', CDir),
+    setenv('REASON_LIVE_RETRIES', 0),
+    atomic_list_concat([Dir, '/host.pl'], Srv),
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(httpd_page('/v1/messages', request(_, _, _, _, _, B), reply(200, [], R)) :-
+                                  ( is_list(B) -> atom_codes(A, B) ; A = B ),
+                                  (   sub_atom(A, _, _, _, ended) -> R = Ended
+                                  ;   sub_atom(A, _, _, _, '"max_tokens":100,') -> R = Cut
+                                  ;   R = Text
+                                  ))]),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 4).']) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    cocolog(C),
+    sh_join(['timeout 25 ', C, ' -s ', Srv, ' -- ', Port, ' >/dev/null 2>&1'], Cmd),
+    spawn(Cmd, Pid),
+    sh_join(['lsof -iTCP:', Port, ' -sTCP:LISTEN >/dev/null 2>&1'], Listening),
+    ( proc_until(sh_exit(Listening, 0), 8000, 100) -> true ; true ),
+    format(atom(Url), 'http://127.0.0.1:~d/v1/messages', [Port]),
+    setenv('REASON_LIVE_URL', Url),
+    setenv('REASON_LIVE_MAX_TOKENS', 100),
+    catch(unsetenv('REASON_LIVE_RETRY_MAX_TOKENS'), _, true),
+    nb_setval('$reason_live_rest', 0),
+    ( lv_backend(sys, 'kept cut', R1) -> true ; R1 = none ),
+    check('the host cuts the reply at 100, and answers at 200', R1, 'the answer'),
+    ( lv_backend(sys, ended, R2) -> true ; R2 = none ),
+    nb_setval('$reason_live_rest', 0),
+    check('a reply that ended with no text twice fails the call', R2, none),
+    ( proc_wait(Pid, 10000, _) -> true ; proc_stop(Pid) ),
+    reason_live_stats_reset,
+    ( lv_backend(sys, 'kept cut', R3) -> true ; R3 = none ),
+    reason_live_stats(St3), memberchk(cache_hits-H3, St3),
+    check('the host gone, the replay takes the run\'s path from the cache: both requests kept',
+          R3-H3, 'the answer'-2),
+    lv_body(anthropic, Url, m, 100, sys, ended, Body4),
+    json_codes(Body4, Codes4),
+    reason_api_cache_file(Url, Codes4, File4),
+    ( exists_file(File4) -> G4 = kept ; G4 = not_kept ),
+    check('a reply with no text whose second try is the same request is not kept', G4, not_kept),
+    catch(unsetenv('REASON_LIVE_RETRIES'), _, true),
+    nb_setval('$reason_live_rest', 0).
 
 %% The cache file of the request lv_backend/3 sends with Max tokens holds
 %% Reply.

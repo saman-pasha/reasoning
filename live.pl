@@ -2101,8 +2101,8 @@ lv_backend(System, User, Reply) :-
 
 %% A REPLY WITH NO TEXT IS ASKED ONCE MORE (since 2.4.0): a model can end
 %% its turn after a thinking block alone (twice in coding/plan/'s first
-%% runs), and such a reply is not kept (lv_reply_cut/2), so the second
-%% try is a call of its own. A second reply with no text fails the call,
+%% runs), and such a reply is not kept (lv_reply_cut/2) where the second
+%% try is the same request, so that try is a call of its own. A second reply with no text fails the call,
 %% and since 2.7.1 it does NOT rest the model: the host answered (200),
 %% and the fault is this request's -- a model whose thinking took the whole
 %% REASON_LIVE_MAX_TOKENS -- so the next request is asked. Rested, the
@@ -2118,14 +2118,27 @@ lv_backend(System, User, Reply) :-
 %% limit used it again: count_primes's edge repair in the auto model's live
 %% run (coding/endpoint/README.md) stopped so twice. The bench's generator
 %% has done the same since 1.15.1 (coding/bench/v2/lang_gen.pl).
+%%
+%% A REPLY THE LIMIT CUT IS KEPT WHERE THE SECOND TRY IS ANOTHER REQUEST
+%% (since 2.24.1): the cache keeps it under its own request, so a replay
+%% from the cache reads it, sends the second request and finds that one
+%% kept too -- the run's own path, with no call. Through 2.24.0 no reply
+%% with no text was kept, and a replay of a run whose reply was asked again
+%% sent the first request to the host (with no key, a 401) and went
+%% another way from there. A reply with no text whose second try is the
+%% same request is still not kept: the second try would read it again.
 lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
-    lv_post(Api, Url, Key, Body, J),
+    lv_post(Api, Url, Key, Body, J, Cut),
     (   lv_reply_text(Api, J, Reply),
         Reply \== ''
     ->  true
     ;   lv_stop_reason(J, Stop),
         Tries > 1
     ->  lv_body_again(Stop, Body, Body1, Note),
+        (   Note \== '', Cut = cut(File, Kept)
+        ->  reason_api_cache_put(File, Kept)
+        ;   true
+        ),
         catch(format(user_error, "reason live: a reply with no text (it stopped: ~w); asking once more~w~n", [Stop, Note]), _, true),
         T1 is Tries - 1,
         lv_backend_text(Api, Url, Key, Body1, T1, Reply)
@@ -2172,6 +2185,12 @@ lv_stop_reason(J, Stop) :-
 %% kept the rest, and coding/plan/'s run, whose last 19 tasks were in the
 %% cache, made none of them after one task's call failed.
 lv_post(Api, Url, Key, Body, J) :-
+    lv_post(Api, Url, Key, Body, J, _).
+
+%% lv_post(+Api, +Url, +Key, +Body, -J, -Cut): Cut is cut(File, Kept)
+%% where the host's reply had no text and so was not kept (File the
+%% request's cache file, Kept the reply), else none.
+lv_post(Api, Url, Key, Body, J, Cut) :-
     json_codes(Body, Codes),
     (   reason_api_cache_file(Url, Codes, File)
     ->  true
@@ -2180,7 +2199,8 @@ lv_post(Api, Url, Key, Body, J) :-
     (   File \== none,
         reason_api_cache_get(File, Kept),
         catch(json_parse(Kept, J), _, fail)
-    ->  lv_count(cache_hits)
+    ->  lv_count(cache_hits),
+        Cut = none
     ;   lv_resting
     ->  catch(format(user_error, "reason live: the model rests after a failed call; a request not in the cache is not asked~n", []), _, true),
         fail
@@ -2194,7 +2214,13 @@ lv_post(Api, Url, Key, Body, J) :-
             integer(Status), Status >= 200, Status < 300,
             lv_reply_json(Stream, Resp, J, Kept)
         ->  lv_usage(Api, J),
-            ( File \== none, \+ lv_reply_cut(Api, J) -> reason_api_cache_put(File, Kept) ; true )
+            (   File == none
+            ->  Cut = none
+            ;   lv_reply_cut(Api, J)
+            ->  Cut = cut(File, Kept)
+            ;   reason_api_cache_put(File, Kept),
+                Cut = none
+            )
         ;   lv_failed(E, Status, Resp),
             fail
         )

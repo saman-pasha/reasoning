@@ -47,11 +47,6 @@ STATUS.md's 2.22.0 entry has what was done.
   the list of true for i from 0 to n, ...` was refused, and two repairs
   went on it before the model made a helper. The reader could take a
   form as a state's start, as 2.21.0 takes it as a case's value.
-- **A reply with no text is not cached.** A replay from the cache of a
-  run whose reply was asked again (2.20.1) misses that first request
-  (with no key, a 401), and the replay goes another way from there. The
-  cache could keep the reply with no text under its own request. The
-  auto model's fourth run (2.23.0) had three such replies.
 
 ## From 2.18.1 (the endpoint's live run, coding/endpoint/README.md)
 
