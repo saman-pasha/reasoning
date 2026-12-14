@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, tree,
+    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -923,6 +923,88 @@ library :-
         check('double_cumulative_prime_count: the program right from 0 to 30', Bad6, [])
     ;   check('double_cumulative_prime_count composed', R6, planned)
     ).
+
+%% ---- concepts given (since 2.24.0) -------------------------------------------------
+%%
+%% The concepts one program made, given to the next derive with
+%% known(Concepts): taken with no question, a round known(Name) each, and
+%% nothing written. The endpoint gives a task's functions so the concepts
+%% of the functions before them (coding/endpoint/derive_note.pl).
+
+shared :-
+    section('concepts given: what one program made is known to the next derive'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)', derive,
+            ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(7919) is true.']),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_divisors, a concept', derive,
+            ['SIGNATURE: count_divisors(n: int) -> int',
+             'DEFINITION: count_divisors(n) is the number of d from 1 to n such that n rem d is 0.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: count_divisors(1) is 1.', 'FACT: count_divisors(12) is 6.', 'FACT: count_divisors(0) is 0.']),
+    plan_task(is_prime, _, Text1, _),
+    program_derive(Text1, [name(is_prime), probes(0), infer(false)], R1),
+    ( R1 = planned(_, _, _) -> G1 = planned ; G1 = R1 ),
+    check('is_prime made', G1, planned),
+    program_derive_concepts(Cs1),
+    findall(N1, member(concept(N1, _, _, _, _, _), Cs1), Ns1),
+    check('its concepts, the function first', Ns1, [is_prime, count_divisors]),
+    (   memberchk(concept(is_prime, _, L1, _, _, F1), Cs1)
+    ->  length(F1, NF1), G1b = L1-NF1
+    ;   G1b = Cs1
+    ),
+    check('a concept keeps its line and its facts', G1b,
+          'is_prime(n) is n is greater than 1 and count_divisors(n) == 2.'-4),
+    %% 2. twin_count with them known: one question, both taken
+    retractall(reason_live_stub(_, _, _)),
+    Text2 = 'twin_count(n: int) -> int: the number of v from 2 to n such that v and v + 2 are both prime. n is at least 0.',
+    dv_sig_probe_calls(sig(twin_count, [n-int], int), Asked),
+    findall(L, ( member(call(_, [X]), Asked), td_twins(X, M), format(atom(L), 'OUTCOME: twin_count(~w) is ~w.', [X, M]) ), OLs),
+    append(['DEFINITION: twin_count(n) is the number of v from 2 to n such that is_prime(v) and is_prime(v + 2).', 'RANGE: n is from 0 to 100.',
+            'FACT: twin_count(0) is 0.', 'FACT: twin_count(3) is 1.', 'FACT: twin_count(5) is 2.', 'FACT: twin_count(10) is 2.',
+            'FACT: twin_count(20) is 4.', 'FACT: twin_count(50) is 6.', 'FACT: twin_count(100) is 8.'], OLs, Lines2),
+    td_stub('THE CONCEPT TO DEFINE:\ntwin_count(n: int) -> int', derive, Lines2),
+    reason_live_stats_reset,
+    program_derive(Text2, [name(tw), known(Cs1)], R2),
+    reason_live_stats(St2), memberchk(calls-NC2, St2),
+    check('twin_count: one question', NC2, 1),
+    (   R2 = planned(P2, _, Log2)
+    ->  findall(N, ( member(round(N, _), Log2), N = known(_) ), KNs),
+        check('twin_count: the concepts given, taken', KNs, [known(is_prime), known(count_divisors)]),
+        findall(X, ( between(0, 100, X), td_twins(X, M), program_call(P2, twin_count, [X], O), O \== value(M) ), Bad2),
+        check('twin_count: the program right from 0 to 100', Bad2, [])
+    ;   check('twin_count derived', R2, planned)
+    ),
+    program_derive_concepts(Cs2),
+    findall(N2, member(concept(N2, _, _, _, _, _), Cs2), Ns2),
+    check('twin_count\'s concepts: its own and the two it took', Ns2, [twin_count, is_prime, count_divisors]),
+    %% 3. the concept named as the task's function is not taken: is_prime
+    %% asked again, count_divisors taken
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)', derive,
+            ['DEFINITION: is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
+             'RANGE: n is from -10000 to 10000.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(7919) is true.']),
+    reason_live_stats_reset,
+    program_derive(Text1, [name(is_prime), probes(0), infer(false), known(Cs1)], R3),
+    reason_live_stats(St3), memberchk(calls-NC3, St3),
+    (   R3 = planned(_, _, Log3)
+    ->  findall(N, ( member(round(N, _), Log3), N = known(_) ), KNs3),
+        G3 = NC3-KNs3
+    ;   G3 = R3
+    ),
+    check('the task\'s own function asked again, the rest taken', G3, 1-[known(count_divisors)]),
+    %% 4. a derive that made nothing gives no concepts
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nnothing_here', derive, ['no lines']),
+    program_derive('half(n: int) -> int: n divided by two.', [name(half), probes(0), known(Cs1)], R4),
+    program_derive_concepts(Cs4),
+    ( R4 = failed(_, _) -> G4 = failed-Cs4 ; G4 = R4 ),
+    check('a derive that failed: no concepts', G4, failed-[]),
+    retractall(reason_live_stub(_, _, _)).
 
 td_cumulative(N, S) :- aggregate_all(sum(C), ( between(1, N, V), td_count_primes(V, C) ), S).
 

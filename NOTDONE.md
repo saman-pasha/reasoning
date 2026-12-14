@@ -6,14 +6,16 @@ out of this file; when a release finds a new one, it comes here.
 
 ## From 2.23.0 (the auto model's fourth live run, coding/endpoint/README.md)
 
-- **The functions of one task are derived apart.** Each function's
-  derive starts with no known concept (`KNOWN CONCEPTS: none yet`), so
-  `count_primes` derived an `is_prime` of its own (a count of divisors up
-  to the square root, n to 1 000) beside the first function's
-  Miller-Rabin `is_prime`, which had passed every check. The note held two
-  definitions of one name. The endpoint could give each function the
-  concepts that the functions before it made, as
-  `CODING_ENDPOINT_DERIVE_LIBRARY` gives a library's concepts.
+STATUS.md's 2.24.0 entry has what was done of it.
+
+- **A function a helper of an earlier function names is derived
+  again.** Since 2.24.0 a task's functions share their concepts in the
+  order the task names them, and the concept named as the function
+  itself is not taken (its meaning and its ranges are a helper's). So a
+  task that names `count_primes` before `is_prime` still gives two
+  definitions of `is_prime`. The derive could start from that concept's
+  definition and hold it to the task's own facts and ranges, or the
+  functions could be derived in the order their calls need.
 - **A count or a fold inside a formula does not read.** `is_prime(n) is
   n >= 2 and (the number of v from 2 to n - 1 such that n rem v == 0) ==
   0` was refused with ``)' was wanted where `number' stands``. The fault

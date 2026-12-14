@@ -50,6 +50,13 @@
 %% process ask no model. Through 2.18 the note was kept per language, and
 %% each language derived the task again.
 %%
+%% ONE TASK'S FUNCTIONS SHARE THEIR CONCEPTS (since 2.24.0): the
+%% functions are derived in the order the task names them, and each
+%% function's derive knows the concepts the functions before it made
+%% (ep_derive_all/4; program_derive/3's known(Concepts)). A concept named
+%% as the function itself is not taken: it is derived as the task means
+%% it.
+%%
 %% The model is REASON_LIVE_*'s, as the restatement's: where
 %% REASON_LIVE_KEY is unset, the IR repair's settings
 %% (ep_restate_backend/0). With no model, nothing is derived and nothing
@@ -135,8 +142,7 @@ ep_derived(Text, Languages, Note, D) :-
         ep_restate_backend,
         pla_model
     ->  ep_derive_options(Options),
-        findall(Fn, ( member(Task, Tasks),
-                      ep_derive_one(Task, Options, Fn) ), Fns),
+        ep_derive_all(Tasks, Options, [], Fns),
         ep_derive_keep(Text, V, Fns)
     ;   fail
     ),
@@ -259,19 +265,49 @@ ep_derive_first(Xs, N, Ys) :-
     length(Xs, L),
     (   L =< N -> Ys = Xs ; length(Ys, N), append(Ys, _, Xs) ).
 
+%% ---- the functions, in order ----------------------------------------------
+%%
+%% ep_derive_all(+Tasks, +Options, +Known, -Fns): each task's function in
+%% the order the task names them, ONE TASK'S FUNCTIONS SHARING THEIR
+%% CONCEPTS (since 2.24.0): a function's derive knows the concepts the
+%% functions before it made (program_derive/3's known(Concepts)), so a
+%% concept made and checked once is called again and asked nothing. In
+%% the auto model's fourth live run (2.23.0) `count_primes' derived an
+%% `is_prime' of its own beside the task's, and the note held two
+%% definitions of one name. A function method B made none of adds
+%% nothing.
+ep_derive_all([], _, _, []).
+ep_derive_all([Task|Tasks], Options, Known, Fns) :-
+    (   ep_derive_one(Task, [known(Known)|Options], Fn, Made)
+    ->  Fns = [Fn|Fns1],
+        ep_known_add(Made, Known, Known1)
+    ;   Fns = Fns1,
+        Known1 = Known
+    ),
+    ep_derive_all(Tasks, Options, Known1, Fns1).
+
+%% The concepts known, and those of Made that no known one names after
+%% them.
+ep_known_add(Made, Known, Known1) :-
+    findall(C, ( member(C, Made), C = concept(N, _, _, _, _, _),
+                 \+ memberchk(concept(N, _, _, _, _, _), Known) ), New),
+    append(Known, New, Known1).
+
 %% ---- one function ---------------------------------------------------------
 %%
-%% ep_derive_one(+F-Task, +Options, -fn(Task, Lines, Program)): the
+%% ep_derive_one(+F-Task, +Options, -fn(Task, Lines, Program), -Made): the
 %% program method B made for Task, in the IR, and the definitions of the
-%% concepts it reaches. No language yet: the note writes it.
-ep_derive_one(F-Task, Options, fn(Task, Lines, Program)) :-
+%% concepts it reaches; Made those concepts as program_derive/3's terms.
+%% No language yet: the note writes it.
+ep_derive_one(F-Task, Options, fn(Task, Lines, Program), Made) :-
     catch(program_derive(Task, [name(F)|Options], Result), _, fail),
     Result = planned(Program, _, _),
     catch(nb_getval('$dv_final', Root-Known), _, fail),
     Root \== none,
     dv_reached(Root, Known, Cs),
     findall(Line, ( member(c(_, _, _, def(_, _, _, _, _, Line)), Cs),
-                    atom(Line), Line \== '' ), Lines).
+                    atom(Line), Line \== '' ), Lines),
+    program_derive_concepts(Made).
 
 %% A function's section: its program written in each of the languages
 %% (program_source/3), those a writer refuses left out; none written, no

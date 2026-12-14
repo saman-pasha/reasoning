@@ -4,6 +4,7 @@
 %%     program_derive(+Task, -Result)
 %%     program_derive(+Task, +Options, -Result)
 %%     program_compose(+Sig, +Facts, +Options, -Result)
+%%     program_derive_concepts(-Concepts)
 %%     concept_library_read(+File, -Concepts)
 %%     derive_prompt(-System)
 %%
@@ -122,6 +123,10 @@
 %%   infer(B)       the reasoning's own definitions (true; false: 2.9.0's
 %%                  flow, every definition the model's)
 %%   infer_seconds(S)  cputime for one search (10)
+%%   library(File)  a concept library (below): its concepts known, and
+%%                  the program's new ones written to it
+%%   known(Cs)      concepts known from the start, the library's terms
+%%                  (since 2.24.0, below); nothing is written
 %%
 %% A stub for a test is reason_live_stub(Key, derive, Reply) (or
 %% derive_repair, derive_probe, derive_fact), Key a part of the question
@@ -162,17 +167,28 @@ program_derive(Task, Options, Result) :-
         ),
         (   memberchk(library(LF), Options)
         ->  concept_library_read(LF, Lib),
-            dv_library_known(Lib, F, Known0)
-        ;   Known0 = []
+            dv_library_known(Lib, F, KnownL)
+        ;   KnownL = []
         ),
+        (   memberchk(known(Given), Options)
+        ->  findall(G, ( member(G, Given), G = concept(GN, _, _, _, _, _),
+                         \+ memberchk(c(GN, _, _, _), KnownL) ), Given1),
+            dv_library_known(Given1, F, KnownG)
+        ;   KnownG = []
+        ),
+        append(KnownL, KnownG, Known0),
         nb_setval('$dv_final', none),
         dv_loop(dv(Task, Name-E-PN, R, none, Known0, [W], Q, [], Tried0), Result0),
-        (   nonvar(LF), Result0 = planned(P, Sheets, Log), nb_getval('$dv_final', Root-KnownF), Root \== none
-        ->  dv_library_used(Root, KnownF, Known0, Used),
+        (   Result0 = planned(P, Sheets, Log),
+            ( nonvar(LF) ; KnownG \== [] ),
+            nb_getval('$dv_final', Root-KnownF), Root \== none
+        ->  dv_library_used(Root, KnownF, KnownL, Used),
             findall(round(library(U), []), member(U, Used), LRs),
-            append(Log, LRs, Log1),
+            dv_library_used(Root, KnownF, KnownG, UsedG),
+            findall(round(known(U), []), member(U, UsedG), KRs),
+            append([Log, LRs, KRs], Log1),
             Result = planned(P, Sheets, Log1),
-            dv_library_learn(LF, Root, KnownF)
+            (   nonvar(LF) -> dv_library_learn(LF, Root, KnownF) ; true )
         ;   Result = Result0
         )
     ;   Result = failed(['no model'], [])
@@ -191,6 +207,31 @@ program_derive(Task, Options, Result) :-
 %% adds the concepts it reaches and the library had not (round
 %% library(Name) for each it took from there). program_compose/4 makes a
 %% program from facts and the library with NO model.
+
+%% KNOWN CONCEPTS GIVEN (since 2.24.0): with known(Concepts), a list of
+%% the library's terms, program_derive/3 starts with those concepts known
+%% too, after the library's (a name the library holds is the library's,
+%% and the one named as the task's function is not taken), and Log gets
+%% round(known(Name), []) for each the program took from them. So the
+%% functions of one task share their concepts: program_derive_concepts/1
+%% gives what a program made reaches, and the next function's derive
+%% takes it (coding/endpoint/derive_note.pl). Nothing is written to a
+%% file.
+
+%% program_derive_concepts(-Concepts): after a program_derive/3 that
+%% answered planned, the concepts its program reaches, the task's
+%% function first, as the library's terms concept(Name, Sig, Line,
+%% Refuses, Ranges, Facts); [] where it made none.
+program_derive_concepts(Cs) :-
+    (   catch(nb_getval('$dv_final', Root-Known), _, fail),
+        Root \== none
+    ->  dv_reached(Root, Known, Rs),
+        findall(concept(N, Sig, Line, Rq, Rg, Facts),
+                ( member(c(N, Sig, _, def(_, Rq, Rg, Facts, _, Line)), Rs),
+                  atom(Line) ),
+                Cs)
+    ;   Cs = []
+    ).
 
 %% The concepts of a library file ([] where there is none).
 concept_library_read(File, Cs) :-

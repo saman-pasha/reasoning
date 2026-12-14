@@ -4505,7 +4505,11 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   `CODING_ENDPOINT_DERIVE_REPAIRS` is 2. OpenCode 2 is npm's
   `@opencode/cli` (binary `opencode2`; npm's `opencode2` is a placeholder);
   its live run on a five-file project is in coding/endpoint/README.md.
-  The trace's `derived` field counts the functions.
+  The trace's `derived` field counts the functions. **A task's functions
+  share their concepts since 2.24.0**: they are derived in the order the
+  task names them, each with `known(Concepts)` the concepts of the
+  functions before it (`ep_derive_all/4`, `program_derive_concepts/1`),
+  and the concept named as the function itself is derived anew.
 * **Four models since 2.19.0: `c`, `cocolog`, `python` and `auto`**
   (coding/languages.pl's `codegen_language_models/1` and labels, which
   `ep_models/1` and `ep_model_name/2` read; the `-rN` names are served

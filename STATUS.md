@@ -12,6 +12,39 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.0: the functions of one task share their concepts
+
+The owner: "share concepts between the functions of one task". The
+finding of the auto model's fourth live run (2.23.0, NOTDONE.md): each
+function's derive started with no known concept, so `count_primes`
+derived an `is_prime` of its own (a count of divisors up to the square
+root, n to 1 000) beside the task's Miller-Rabin `is_prime`, which had
+passed every check, and the note held two definitions of one name.
+
+- **`program_derive/3` takes `known(Concepts)`** (coding/plan/derive.pl):
+  concepts known from the start, in the library's terms
+  (`concept(Name, Sig, Line, Refuses, Ranges, Facts)`), after a library's
+  and with no file. The agenda asks nothing of one, the search calls
+  them, the questions list them with their definitions, and the log gets
+  `round(known(Name), [])` for each the program takes. A name the
+  library holds is the library's, and the concept named as the task's
+  function is not taken.
+- **`program_derive_concepts/1`** gives, after a derive that answered
+  `planned`, the concepts its program reaches, the function first, in
+  the same terms; `[]` where it made none.
+- **The endpoint derives a task's functions in order, each knowing the
+  concepts of the functions before it** (`ep_derive_all/4` in
+  coding/endpoint/derive_note.pl). A function method B made none of adds
+  nothing.
+
+Tests: test/derive.pl's section `shared` (the concepts one program made;
+twin_count with them known, one question, both taken, right from 0 to
+100; the task's own function asked again while the rest are taken; a
+derive that failed gives none); coding/endpoint/test.pl (a task of
+is_prime and count_primes: three questions, both made, count_primes's
+section on the same is_prime -- red with the option taken out); lesson
+16's section 15.
+
 ## 2.23.0: the Cocolog writer's get does not walk the list
 
 The owner: "fix the Cocolog writer so get does not walk the list". The

@@ -396,6 +396,15 @@ list of parts (OpenCode 2's) gets the note as one more text part.
   `CODING_ENDPOINT_DERIVE_SECONDS` of cputime a search (`5`). With
   `CODING_ENDPOINT_DERIVE_LIBRARY=FILE` the concepts of a concept library
   are known from the start, and the new ones are written there.
+- A task's functions SHARE THEIR CONCEPTS (since 2.24.0): they are
+  derived in the order the task names them, and each function's derive
+  knows the concepts the functions before it made (`ep_derive_all/4`,
+  `program_derive/3`'s `known(Concepts)`). In the sixth live run below
+  (2.23.0) `count_primes` derived an `is_prime` of its own beside the
+  task's `is_prime`, and the note held two definitions of one name; now
+  `count_primes` calls the `is_prime` made and checked before it, and
+  asks nothing of it. A concept named as the function itself is not
+  taken: it is derived as the task means it.
 - What a task gave is KEPT AS ITS PROGRAMS IN THE IR (since 2.19.0):
   `ep_derive_fn/6`, a row a function (its task line, its definitions,
   its program, the IR's strings as `'$ir_str'(Atom)`: a string does not

@@ -418,6 +418,12 @@ writers write it.
   `cumulative_prime_count` from thirteen facts alone, its program right
   from 0 to 60; since 2.17.0 three: `mean_prime` (two helpers that share
   the third) and `double_cumulative_prime_count` (three in a chain).
+  Since 2.24.0 `known(Concepts)` gives `program_derive/3` concepts known
+  from the start with no file (the library's terms; round
+  `known(Name)` for each the program takes), and
+  `program_derive_concepts/1` gives the concepts a program made reaches:
+  the coding endpoint derives a task's functions in order, each knowing
+  the concepts of the functions before it.
 - `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a

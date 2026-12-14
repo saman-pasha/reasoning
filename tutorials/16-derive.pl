@@ -120,6 +120,14 @@
 %% known concept of two parameters on a bigger formula (`binomial(n + n,
 %% n)'), four cases and a window that is not linear (test/infer.pl).
 %%
+%% ONE TASK'S FUNCTIONS SHARE THEIR CONCEPTS (since 2.24.0). With
+%% known(Concepts), program_derive/3 starts with those concepts known, as
+%% a library's are, and writes nothing; program_derive_concepts/1 gives
+%% the concepts a program made reaches. So a second function of a task
+%% calls the concepts the first made, and asks nothing of them: section 15
+%% makes is_prime (two questions), then count_primes with one question.
+%% The coding endpoint derives a task's functions so (derive_note.pl).
+%%
 %% Section 4 needs a python3 and a clang on the path.
 
 :- use_module(library(reasoning/coding/plan/derive)).
@@ -143,6 +151,7 @@ main :-
     a_library,
     two_invented,
     a_shared_helper,
+    concepts_given,
     retractall(reason_live_stub(_, _, _)),
     format("~ndone~n", []).
 
@@ -590,6 +599,43 @@ a_shared_helper :-
         findall(X, ( between(2, 100, X), lesson_mean_prime(X, M), program_call(P, mean_prime, [X], O), O \== value(M) ), Bad),
         must('the inputs from 2 to 100 it gets wrong', Bad, [])
     ;   must('the program is composed', R, planned)
+    ).
+
+%% ---- 15. concepts given: one task's functions share them -----------------------
+
+%% is_prime is made (two questions: is_prime and count_divisors), and its
+%% concepts are given to the next derive: count_primes takes both, and
+%% only count_primes is asked about.
+concepts_given :-
+    lesson_stubs,
+    reason_live_stats_reset,
+    plan_task(is_prime, _, Text1, _),
+    program_derive(Text1, [name(is_prime), probes(0), infer(false)], R1),
+    ( R1 = planned(_, _, _) -> G1 = planned ; G1 = R1 ),
+    must('is_prime is made', G1, planned),
+    program_derive_concepts(Cs),
+    findall(N, member(concept(N, _, _, _, _, _), Cs), Ns),
+    must('the concepts it made', Ns, [is_prime, count_divisors]),
+    reason_live_stats(St1), memberchk(calls-NC1, St1),
+    must('the calls of the model for is_prime', NC1, 2),
+    retractall(reason_live_stub(_, _, _)),
+    lesson_stub('THE CONCEPT TO DEFINE:\ncount_primes(n: int)', derive,
+                ['DEFINITION: count_primes(n) is the number of v from 2 to n such that is_prime(v).',
+                 'RANGE: n is from 0 to 100.',
+                 'FACT: count_primes(1) is 0.', 'FACT: count_primes(2) is 1.',
+                 'FACT: count_primes(10) is 4.', 'FACT: count_primes(30) is 10.',
+                 'FACT: count_primes(100) is 25.']),
+    reason_live_stats_reset,
+    program_derive('count_primes(n: int) -> int: the number of primes from 2 to n.',
+                   [name(count_primes), probes(0), infer(false), known(Cs)], R2),
+    reason_live_stats(St2), memberchk(calls-NC2, St2),
+    must('the calls of the model for count_primes', NC2, 1),
+    (   R2 = planned(P, _, Log)
+    ->  findall(K, member(round(known(K), []), Log), Ks),
+        must('the concepts it took, asked nothing', Ks, [is_prime, count_divisors]),
+        findall(X, ( between(0, 100, X), lesson_count_primes(X, M), program_call(P, count_primes, [X], O), O \== value(M) ), Bad),
+        must('the inputs from 0 to 100 it gets wrong', Bad, [])
+    ;   must('count_primes is made', R2, planned)
     ).
 
 lesson_mean_prime(X, M) :-
