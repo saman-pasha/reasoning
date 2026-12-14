@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, tree,
+    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -1005,6 +1005,91 @@ shared :-
     ( R4 = failed(_, _) -> G4 = failed-Cs4 ; G4 = R4 ),
     check('a derive that failed: no concepts', G4, failed-[]),
     retractall(reason_live_stub(_, _, _)).
+
+lifted :-
+    section('a count or a fold inside a formula: a helper the reasoning names'),
+    retractall(reason_live_stub(_, _, _)),
+    %% 1. the reply a live model gave: the count inside the formula
+    td_stub('THE CONCEPT TO DEFINE:\nis_prime(n: int)', derive,
+            ['DEFINITION: is_prime(n) is n >= 2 and (the number of v from 2 to n - 1 such that n rem v == 0) == 0.',
+             'RANGE: n is from -1000 to 1000.',
+             'FACT: is_prime(1) is false.', 'FACT: is_prime(2) is true.',
+             'FACT: is_prime(9) is false.', 'FACT: is_prime(97) is true.']),
+    reason_live_stats_reset,
+    program_derive('is_prime(n: int) -> bool: true when n is a prime number.', [name(is_prime), probes(0), infer(false)], R1),
+    reason_live_stats(St1), memberchk(calls-NC1, St1),
+    check('is_prime: one question', NC1, 1),
+    (   R1 = planned(P1, _, Log1)
+    ->  findall(N, member(round(N, _), Log1), Rs1),
+        check('is_prime: the helper named in the rounds', Rs1, [derive(is_prime), lifted(count_for_is_prime)]),
+        findall(X, ( between(-5, 200, X), program_call(P1, is_prime, [X], O),
+                     ( td_prime(X) -> W = value(true) ; W = value(false) ), O \== W ), Bad1),
+        check('is_prime: the program right from -5 to 200', Bad1, [])
+    ;   check('is_prime derived', R1, planned)
+    ),
+    program_derive_concepts(Cs1),
+    (   memberchk(concept(is_prime, _, L1, _, _, _), Cs1),
+        memberchk(concept(count_for_is_prime, S1, H1, _, Rg1, F1), Cs1)
+    ->  G1 = L1-S1-H1-Rg1-F1
+    ;   G1 = Cs1
+    ),
+    check('is_prime: the line calls the helper; the helper takes n\'s range, no facts', G1,
+          'is_prime(n) is n >= 2 and count_for_is_prime(n) == 0.'-sig(count_for_is_prime, [n-int], int)
+          -'count_for_is_prime(n) is the number of v from 2 to n - 1 such that n rem v == 0'-[range(n, -1000, 1000)]-[]),
+    %% 2. a fold inside a fold inside a formula: two helpers, the inner
+    %% one's range the outer loop's
+    retractall(reason_live_stub(_, _, _)),
+    findall(L, ( member(X, [1, 2, 5, 10, 20]), td_sigma(X, Y), format(atom(L), 'FACT: f(~w) is ~w.', [X, Y]) ), Fs2),
+    td_stub('THE CONCEPT TO DEFINE:\nf(n: int)', derive,
+            ['DEFINITION: f(n) is (the sum of (the number of d from 1 to v such that v rem d == 0) for v from 1 to n) + 1.',
+             'RANGE: n is from 0 to 300.'|Fs2]),
+    program_derive('f(n: int) -> int: one more than the sum of the numbers of divisors from 1 to n.', [name(f), probes(0), infer(false)], R2),
+    (   R2 = planned(P2, _, Log2)
+    ->  findall(N, member(round(N, _), Log2), Rs2),
+        check('f: the two helpers named, the inner one first', Rs2, [derive(f), lifted(count_for_f), lifted(sum_for_f)]),
+        findall(X, ( between(0, 100, X), td_sigma(X, W), program_call(P2, f, [X], O), O \== value(W) ), Bad2),
+        check('f: the program right from 0 to 100', Bad2, [])
+    ;   check('f derived', R2, planned)
+    ),
+    program_derive_concepts(Cs2),
+    findall(N-Rg, member(concept(N, _, _, _, Rg, _), Cs2), NRs2),
+    check('f: the ranges, the inner one from its loop', NRs2,
+          [f-[range(n, 0, 300)], sum_for_f-[range(n, 0, 300)], count_for_f-[range(v, 1, 300)]]),
+    %% 3. the forms, read alone
+    forall(member(Case-Want, [
+        lf(g, 'g(xs) is (true when get(xs, i) > 0 for every i from 0 to len(xs) - 1) and len(xs) > 0', [xs-'list(int)'], bool)
+          -('g(xs) is all_for_g(xs) and len(xs) > 0'-[all_for_g-sig(all_for_g, [xs-'list(int)'], bool)]),
+        lf(h, 'h(n) is (the number of v from 1 to n such that v rem 2 == 0) - (the number of v from 1 to n such that v rem 3 == 0)', [n-int], int)
+          -('h(n) is count_for_h(n) - count_2_for_h(n)'-[count_for_h-sig(count_for_h, [n-int], int), count_2_for_h-sig(count_2_for_h, [n-int], int)]),
+        lf(m, 'm(x, n) is (the sum of x * v for v from 1 to n) / 2.0', [x-float, n-int], float)
+          -('m(x, n) is sum_for_m(x, n) / 2.0'-[sum_for_m-sig(sum_for_m, [x-float, n-int], float)]),
+        lf(q, 'q(n) is (the least v from 2 to n such that n rem v == 0, or n if there is none) + 0', [n-int], int)
+          -('q(n) is first_for_q(n) + 0'-[first_for_q-sig(first_for_q, [n-int], int)]),
+        lf(w, 'w(xs) is (the list of get(xs, i) * 2 for i from 0 to len(xs) - 1)', [xs-'list(int)'], 'list(int)')
+          -('w(xs) is list_for_w(xs)'-[list_for_w-sig(list_for_w, [xs-'list(int)'], 'list(int)')]),
+        lf(k, 'k(n) is (n + 1) * 2', [n-int], int)-('k(n) is (n + 1) * 2'-[]),
+        lf(s, 's(t) is t == "(the number of v from 1 to 2 such that true)"', [t-str], bool)
+          -('s(t) is t == "(the number of v from 1 to 2 such that true)"'-[])]),
+           (   Case = lf(Nm, Line, Ps, T),
+               (   dv_lift(Line, sig(Nm, Ps, T), Line1, Hs)
+               ->  findall(HN-HS, member(h(HN, HS, _), Hs), HNs), Got = Line1-HNs
+               ;   Got = failed
+               ),
+               format(atom(What), '~w: a form in parentheses read', [Nm]),
+               check(What, Got, Want)
+           )),
+    %% 4. a form written without its parentheses: the fault says how
+    (   dv_formula_fault('n >= 2 and the number of v from 2 to n such that n rem v == 0 == 0', F4),
+        sub_atom(F4, _, _, _, 'is written in parentheses')
+    ->  G4 = said
+    ;   G4 = not_said
+    ),
+    check('a count without its parentheses: the fault says how to write it', G4, said),
+    retractall(reason_live_stub(_, _, _)).
+
+td_sigma(N, S) :-
+    aggregate_all(sum(C), ( between(1, N, V), aggregate_all(count, ( between(1, V, D), V mod D =:= 0 ), C) ), S0),
+    S is S0 + 1.
 
 td_cumulative(N, S) :- aggregate_all(sum(C), ( between(1, N, V), td_count_primes(V, C) ), S).
 

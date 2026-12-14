@@ -469,7 +469,8 @@ dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply
     W = w(N, _, _),
     dv_split_reply(Reply0, N, Reply, Extras),
     dv_give(Extras, Known, Tried00a, Tried),
-    dv_read(Reply, W, Known, C0, Fs0),
+    dv_read(Reply, W, Known, C0, Fs0, Lifted),
+    foldl([Cl, Ka, Kb]>>dv_replace(Ka, Cl, Kb), Lifted, Known, KnownL),
     (   N == '$root', Fs0 == [], C0 = c(CN0, _, _, _)
     ->  Said = derive(CN0)
     ;   Round == derive(given)
@@ -478,10 +479,14 @@ dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply
     ),
     append(Log, [round(Said, Fs0)], Log0),
     dv_outcomes(Reply, W, Prev, C0, Tried, Tried0),
-    dv_reason(C0, Fs0, Known, NE, Tried0, C, Fs, Tried00, Log0, Log1),
+    dv_reason(C0, Fs0, KnownL, NE, Tried0, C, Fs, Tried00, Log0, Log1a),
     dv_tried(N, Prev, Tried00, Tried1h, K),
     (   Fs == []
-    ->  dv_take_helpers(Tried1h, Known, KnownH, Tried1),
+    ->  dv_lifted_reached(C, Lifted, Keep),
+        foldl([Cl, Ka, Kb]>>dv_replace(Ka, Cl, Kb), Keep, Known, KnownK),
+        findall(round(lifted(LN), []), member(c(LN, _, _, _), Keep), LRs),
+        append(Log1a, LRs, Log1),
+        dv_take_helpers(Tried1h, KnownK, KnownH, Tried1),
         dv_keep_taught(KnownH, C, C1),
         C1 = c(CN, _, _, def(_, _, _, _, Calls, _)),
         dv_replace(KnownH, C1, Known1),
@@ -489,8 +494,26 @@ dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply
         dv_wants(Calls, CN, C1, Known1, Ws, Ws1),
         dv_next(Then, dv(T, NE, R, Root1, Known1, Ws1, Q, Log1, Tried1))
     ;   K >= R
-    ->  dv_done(Then, failed(Fs, Log1))
-    ;   dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log1, Tried1h), W, prev(Reply, Fs), Then)
+    ->  dv_done(Then, failed(Fs, Log1a))
+    ;   dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log1a, Tried1h), W, prev(Reply, Fs), Then)
+    ).
+
+%% The lifted helpers the concept reaches: those its definition calls, and
+%% those theirs call.
+dv_lifted_reached(C, Lifted, Keep) :-
+    C = c(_, _, _, def(_, _, _, _, Calls, _)),
+    findall(M, member(M/_, Calls), Ms),
+    dv_lifted_reach(Ms, Lifted, [], Names),
+    findall(Cl, ( member(Cl, Lifted), Cl = c(LN, _, _, _), memberchk(LN, Names) ), Keep).
+
+dv_lifted_reach([], _, Seen, Seen).
+dv_lifted_reach([M|Ms], Lifted, Seen, Out) :-
+    (   \+ memberchk(M, Seen),
+        memberchk(c(M, _, _, def(_, _, _, _, Calls, _)), Lifted)
+    ->  findall(X, member(X/_, Calls), Xs),
+        append(Ms, Xs, Ms1),
+        dv_lifted_reach(Ms1, Lifted, [M|Seen], Out)
+    ;   dv_lifted_reach(Ms, Lifted, Seen, Out)
     ).
 
 dv_next(cont(Gs, Result), S) :- dv_repairs(Gs, S, Result).
@@ -1706,30 +1729,39 @@ dv_sig_text(sig(N, Ps, T), Text) :-
 %% the concept is read).
 
 dv_read(Reply, W, Known, C, Faults) :-
+    dv_read(Reply, W, Known, C, Faults, _).
+
+%% dv_read(+Reply, +Want, +Known, -Concept, -Faults, -Lifted): Lifted the
+%% helpers the reasoning took out of the definition's formulas (since
+%% 2.24.2, dv_lift/4), each a concept.
+dv_read(Reply, W, Known, C, Faults, Lifted) :-
     dv_lines(Reply, Tagged),
     W = w(N0, Ar0, Use),
     findall(F, dv_read_fault(Tagged, Use, F), F0),
     (   F0 \== []
-    ->  Faults = F0
+    ->  Faults = F0, Lifted = []
     ;   dv_signature(Tagged, Use, Sig, F1),
         (   F1 \== []
-        ->  Faults = F1
+        ->  Faults = F1, Lifted = []
         ;   Sig = sig(N, Ps, _),
             length(Ps, Ar),
             (   N0 \== '$root', N \== N0
-            ->  format(atom(F2), 'SIGNATURE: the concept is ~w, not ~w', [N0, N]), Faults = [F2]
+            ->  format(atom(F2), 'SIGNATURE: the concept is ~w, not ~w', [N0, N]), Faults = [F2], Lifted = []
             ;   nonvar(Ar0), Ar \== Ar0
-            ->  format(atom(F2), 'SIGNATURE: ~w takes ~d input(s) where it is used, not ~d', [N, Ar0, Ar]), Faults = [F2]
+            ->  format(atom(F2), 'SIGNATURE: ~w takes ~d input(s) where it is used, not ~d', [N, Ar0, Ar]), Faults = [F2], Lifted = []
             ;   N \== N0, memberchk(c(N, _, _, _), Known)
-            ->  format(atom(F2), 'SIGNATURE: ~w is a concept known already; give the task\'s function a name of its own', [N]), Faults = [F2]
-            ;   dv_definition_line(Tagged, Line),
-                (   Line == ''
-                ->  Comp = json([]), Calls0 = [], F3 = ['the answer has no DEFINITION: line']
-                ;   dv_definition(Line, Sig, Comp, Calls0, F3)
-                ),
+            ->  format(atom(F2), 'SIGNATURE: ~w is a concept known already; give the task\'s function a name of its own', [N]), Faults = [F2], Lifted = []
+            ;   dv_definition_line(Tagged, Line0),
                 findall(Fr, ( member(range-T, Tagged), dv_range(T, Ps, Fr) ), Rs),
                 findall(Fr, ( member(Fr, Rs), Fr \= range(_, _, _) ), F4),
                 findall(Fr, ( member(Fr, Rs), Fr = range(_, _, _) ), Ranges),
+                (   Line0 == ''
+                ->  Line = '', Comp = json([]), Calls0 = [], F3 = ['the answer has no DEFINITION: line'], Lifted = []
+                ;   dv_lift(Line0, Sig, Line, Hs),
+                    dv_lifted_concepts(Hs, Ranges, Lifted, FL),
+                    dv_definition(Line, Sig, Comp, Calls0, F30),
+                    append(F30, FL, F3)
+                ),
                 findall(Rq, ( member(refuses-T, Tagged), dv_refuses(T, Rq) ), Rq0),
                 findall(Rq, ( member(Rq, Rq0), Rq \= refuses(_, _) ), F5),
                 findall(Rq, ( member(Rq, Rq0), Rq = refuses(_, _) ), Requires),
@@ -1866,6 +1898,198 @@ dv_is_name(N) :-
 
 dv_strip_dot(T0, T) :-
     (   sub_atom(T0, B, 1, 0, '.') -> sub_atom(T0, 0, B, _, T1), dv_trim(T1, T) ; T = T0 ).
+
+%% ---- a form inside a formula (since 2.24.2) ---------------------------------------
+%%
+%% A COUNT OR A FOLD INSIDE A FORMULA IS A HELPER THE REASONING NAMES. The
+%% formula language has no loop, so `is_prime(n) is n >= 2 and (the number
+%% of v from 2 to n - 1 such that n rem v == 0) == 0' did not read, and in
+%% the auto model's fourth live run (2.23.0) a repair went on it. A form in
+%% parentheses -- `(the number of ...)', `(the sum of ... for ...)', the
+%% product, the list, the text, the greatest and the least of, `(the
+%% least v ...)', `(true when C for every / for some ...)' -- is taken out
+%% of the formula: the reasoning names it a helper (`count_for_NAME',
+%% `sum_for_NAME', `count_2_for_NAME' for a second of one kind, as
+%% infer.pl names its own), of the names its formulas use that it does not
+%% bind (the concept's parameters with their types and ranges, any other
+%% name an int: an enclosing form's variable), defines it with the form,
+%% and calls it where the form stood. A form inside the form is taken out
+%% first. dv_read/6 gives the helpers, each a concept with no facts of its
+%% own: the concept's facts and edges check them, and its question shows
+%% them as known. The log has round(lifted(Name), []) for each helper the
+%% concept uses.
+
+%% dv_lift(+Line0, +Sig, -Line, -Helpers): Helpers [h(Name, Sig, Line)],
+%% in the order they were made.
+dv_lift(Line0, sig(N, Ps, _), Line, Hs) :-
+    dv_lift_text(Line0, N, Ps, [], Line, Hs0),
+    reverse(Hs0, Hs).
+
+dv_lift_text(T0, N, Ps, Acc0, T, Acc) :-
+    (   dv_lift_group(T0, Pre, G, Post)
+    ->  dv_lift_text(G, N, Ps, Acc0, G1, Acc1),
+        (   dv_lift_one(G1, N, Ps, Acc1, Call, H)
+        ->  Acc2 = [H|Acc1],
+            dv_lift_text(Post, N, Ps, Acc2, Post1, Acc),
+            atomic_list_concat([Pre, Call, Post1], T)
+        ;   dv_lift_text(Post, N, Ps, Acc1, Post1, Acc),
+            atomic_list_concat([Pre, '(', G1, ')', Post1], T)
+        )
+    ;   T = T0, Acc = Acc0
+    ).
+
+%% The first group `( FORM )' outside the strings: the text before its
+%% `(', the text inside, and the text after its `)'.
+dv_lift_group(T, Pre, G, Post) :-
+    sub_atom(T, B, 1, _, '('),
+    sub_atom(T, 0, B, _, Pre),
+    dv_quotes_closed(Pre),
+    B1 is B + 1,
+    sub_atom(T, B1, _, 0, After0),
+    dv_trim(After0, After),
+    dv_lift_prefix(After, _),
+    sub_atom(T, E, 1, _, ')'),
+    E > B,
+    L is E - B1,
+    sub_atom(T, B1, L, _, G0),
+    dv_top(G0),
+    !,
+    dv_trim(G0, G),
+    E1 is E + 1,
+    sub_atom(T, E1, _, 0, Post).
+
+%% The prefixes of the forms that are taken out, and each one's word.
+dv_lift_prefix(T, Kind) :-
+    member(P-Kind, ['the number of '-count, 'the sum of '-sum, 'the product of '-product,
+                    'the list of '-list, 'the text of '-text, 'the greatest of '-greatest,
+                    'the least of '-least, 'the least '-first, 'true when '-truth]),
+    dv_starts(T, P, _),
+    !.
+
+%% One form taken out: the call that stands for it, and the helper.
+dv_lift_one(G, N, Ps, Acc, Call, h(HN, sig(HN, HPs, HT), HLine)) :-
+    dv_lift_prefix(G, Kind0),
+    dv_form(G, Comp, Texts),
+    Comp = json([kind-K|_]),
+    \+ memberchk(K, [formula, cases]),
+    (   Kind0 == truth -> Kind = K ; Kind = Kind0 ),
+    findall(X, ( member(Tx, Texts), plan_formula(Tx, ok(AST)), dv_ast_name(AST, X) ), Xs0),
+    Comp = json(CP),
+    memberchk(var-V, CP),
+    findall(P, ( member(P-_, Ps), memberchk(P, Xs0) ), XsP),
+    findall(X, ( member(X, Xs0), X \== V, \+ memberchk(X-_, Ps) ), XsO0),
+    list_to_set(XsO0, XsO),
+    append(XsP, XsO, Xs),
+    findall(X-XT, ( member(X, Xs), ( memberchk(X-XT, Ps) -> true ; XT = int ) ), HPs),
+    dv_lift_type(Kind, Texts, HPs, HT),
+    dv_lift_name(Kind, N, Acc, HN),
+    atomic_list_concat(Xs, ', ', XT0),
+    format(atom(Call), '~w(~w)', [HN, XT0]),
+    format(atom(HLine), '~w is ~w', [Call, G]).
+
+dv_ast_name(name(X), X).
+dv_ast_name(T, X) :-
+    compound(T),
+    T \= name(_),
+    T =.. [_|As],
+    member(A, As),
+    dv_ast_name(A, X).
+
+%% The helper's result: a count, the least v an int, a truth a bool, a text
+%% a str, a list of the term's type, and a sum, a product, a greatest or a
+%% least an int unless a float takes part.
+dv_lift_type(count, _, _, int) :- !.
+dv_lift_type(first, _, _, int) :- !.
+dv_lift_type(all, _, _, bool) :- !.
+dv_lift_type(any, _, _, bool) :- !.
+dv_lift_type(text, _, _, str) :- !.
+dv_lift_type(list, Texts, HPs, T) :- !,
+    last(Texts, Term),
+    (   sub_atom(Term, _, _, _, '"') -> E = str
+    ;   dv_lift_floaty(Texts, HPs) -> E = float
+    ;   E = int
+    ),
+    format(atom(T), 'list(~w)', [E]).
+dv_lift_type(_, Texts, HPs, T) :-
+    ( dv_lift_floaty(Texts, HPs) -> T = float ; T = int ).
+
+dv_lift_floaty(Texts, HPs) :-
+    member(Tx, Texts),
+    plan_formula(Tx, ok(AST)),
+    (   dv_ast_has(AST, num(float, _))
+    ;   dv_ast_has(AST, call(float, _))
+    ;   dv_ast_name(AST, X), memberchk(X-float, HPs)
+    ),
+    !.
+
+dv_ast_has(T, P) :- subsumes_term(P, T), !.
+dv_ast_has(T, P) :-
+    compound(T),
+    T =.. [_|As],
+    member(A, As),
+    dv_ast_has(A, P),
+    !.
+
+%% `count_for_NAME', then `count_2_for_NAME' ... where a helper of the
+%% line has the name.
+dv_lift_name(Kind, N, Acc, HN) :-
+    between(1, 50, I),
+    (   I =:= 1 -> format(atom(HN), '~w_for_~w', [Kind, N]) ; format(atom(HN), '~w_~d_for_~w', [Kind, I, N]) ),
+    \+ memberchk(h(HN, _, _), Acc),
+    !.
+
+%% The helpers as concepts, each with the ranges of the concept's
+%% parameters it takes and no facts; Faults what a helper's definition
+%% does not read.
+dv_lifted_concepts(Hs, Ranges, Cs, Faults) :-
+    findall(HL, member(h(_, _, HL), Hs), Lines),
+    findall(Ch, ( member(h(HN, HSig, HL), Hs),
+                  HSig = sig(_, HPs, _),
+                  findall(Rg, ( member(P-_, HPs), dv_lifted_range(P, Ranges, Lines, Rg) ), HRg),
+                  dv_sig_text(HSig, HST),
+                  format(atom(HA), 'SIGNATURE: ~w~nDEFINITION: ~w.', [HST, HL]),
+                  dv_line_concept(c(HN, HSig, HA, def(_, [], HRg, [], _, _)), HL, Ch) ),
+            Cs),
+    findall(F, ( member(h(_, HSig, HL), Hs),
+                 dv_definition(HL, HSig, _, _, HF),
+                 member(F, HF) ),
+            Faults).
+
+%% A helper's parameter's range: the concept's where it is the concept's
+%% parameter; else the range of the loop that binds it in another helper
+%% (`v from A to B'), A where it is an int and B's greatest value (an
+%% int, or a parameter P, P - K, P + K with P's range).
+dv_lifted_range(P, Ranges, _, range(P, Lo, Hi)) :-
+    memberchk(range(P, Lo, Hi), Ranges), !.
+dv_lifted_range(P, Ranges, Lines, range(P, Lo, Hi)) :-
+    format(atom(Pat), ' ~w from ', [P]),
+    member(L, Lines),
+    sub_atom(L, B, Len, _, Pat),
+    sub_atom(L, 0, B, _, Pre), dv_quotes_closed(Pre),
+    B1 is B + Len,
+    sub_atom(L, B1, _, 0, R0),
+    dv_find_top(R0, ' to ', A0, R1),
+    dv_trim(A0, A),
+    atom_number(A, Lo), integer(Lo),
+    dv_lifted_end(R1, E0),
+    dv_trim(E0, E),
+    dv_lifted_hi(E, Ranges, Hi),
+    !.
+
+%% The end of a range's text: up to ` such that ', ` for ', `, ' or the end.
+dv_lifted_end(R, E) :-
+    (   member(S, [' such that ', ' for ', ',']), dv_find_top(R, S, E, _) -> true ; E = R ).
+
+dv_lifted_hi(E, _, Hi) :- atom_number(E, Hi), integer(Hi), !.
+dv_lifted_hi(E, Ranges, Hi) :- memberchk(range(E, _, Hi), Ranges), integer(Hi), !.
+dv_lifted_hi(E, Ranges, Hi) :-
+    member(Op, [' - ', ' + ']),
+    dv_find_top(E, Op, P0, K0),
+    dv_trim(P0, P), dv_trim(K0, K1),
+    atom_number(K1, K), integer(K),
+    memberchk(range(P, _, H0), Ranges), integer(H0),
+    !,
+    ( Op == ' - ' -> Hi is H0 - K ; Hi is H0 + K ).
 
 %% ---- the definition -----------------------------------------------------------------
 %%
@@ -2126,7 +2350,20 @@ dv_rewrite(From-To, T0, T) :-
 dv_formula_fault(T, F) :-
     plan_formula(T, R),
     R = error(M),
-    format(atom(F), 'DEFINITION: the formula `~w\' does not read: ~w', [T, M]).
+    (   dv_form_inside(T)
+    ->  Hint = '; a count or a fold inside a formula is written in parentheses, `(the number of v from A to B such that C)\', and then it is a concept of its own'
+    ;   Hint = ''
+    ),
+    format(atom(F), 'DEFINITION: the formula `~w\' does not read: ~w~w', [T, M, Hint]).
+
+%% A form's words after the start of a formula (since 2.24.2): a count or
+%% a fold written in it with no parentheses.
+dv_form_inside(T) :-
+    member(P, ['the number of ', 'the sum of ', 'the product of ', 'the list of ',
+               'the text of ', 'the greatest of ', 'the least of ']),
+    sub_atom(T, B, _, _, P),
+    B > 0,
+    !.
 
 %% The calls a formula makes of a name that is no call of the formula
 %% language: Name/Arity.

@@ -16,14 +16,6 @@ STATUS.md's 2.24.0 entry has what was done of it.
   definitions of `is_prime`. The derive could start from that concept's
   definition and hold it to the task's own facts and ranges, or the
   functions could be derived in the order their calls need.
-- **A count or a fold inside a formula does not read.** `is_prime(n) is
-  n >= 2 and (the number of v from 2 to n - 1 such that n rem v == 0) ==
-  0` was refused with ``)' was wanted where `number' stands``. The fault
-  does not say that a count must be a concept of its own, and one repair
-  went on it. The reader could take the count as a helper concept, as
-  2.21.0 takes a count as a case's value, or the fault could say what to
-  do.
-
 ## From 2.22.0 (coding/ir/owned.pl, lists changed in place)
 
 STATUS.md's 2.22.0 entry has what was done.

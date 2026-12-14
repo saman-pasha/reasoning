@@ -403,6 +403,14 @@ session must keep:
   `starting from` or `or` goes on the part before it. The concept becomes
   a fact sheet (`dv_sheet/3`) and the check is method A's: the program,
   the facts by the reference, the edges.
+* **A form in parentheses inside a formula is a helper** (2.24.2,
+  `dv_lift/4`): `n >= 2 and (the number of v from 2 to n - 1 such that n
+  rem v == 0) == 0` is read as `n >= 2 and count_for_is_prime(n) == 0`,
+  the helper a concept of its own with the parameters its form reads, its
+  type the form's, its range the parameter's (or the loop's that binds
+  it), no facts, and the round `lifted(Name)`. The inner group first, so
+  a fold in a fold is two helpers. **A new form of `dv_form/3` gets its
+  prefix in `dv_lift_prefix/2`**, or it is refused inside a formula.
 * **A fault goes back to the concept it names** (`dv_group/4`: `example
   F(`, `edge F(` or `F: `, else the task's concept), and that concept is
   asked again with the fault said (round `derive_repair`, `repairs(R)`

@@ -12,6 +12,54 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.2: a count or a fold inside a formula is a helper the reasoning names
+
+The open item of 2.23.0 (NOTDONE.md): the auto model's fourth live run
+wrote `is_prime(n) is n >= 2 and (the number of v from 2 to n - 1 such
+that n rem v == 0) == 0`, the reader refused it with ``)' was wanted
+where `number' stands``, and one repair went on it.
+
+- **A form in parentheses inside a formula is lifted out**
+  (coding/plan/derive.pl, `dv_lift/4`): a `(` outside quotes followed by
+  a count, a sum, a product, a list, a text, the greatest, the least, the
+  first (`the least v from A to B such that C`) or a truth (`true when C
+  for every / for some ...`), up to its own `)`, becomes a call of a
+  helper the reasoning names, `count_for_F`, `sum_for_F`, `all_for_F`,
+  ... (`count_2_for_F` for a second one), and the helper is a concept of
+  its own, `H(args) is FORM`. The inner group is lifted first, so a fold
+  inside a fold inside a formula is two helpers.
+- **A helper's parameters are the names its form reads, not the loop's
+  own**: the concept's parameters first, in their order and with their
+  types, any other name an int. Its type is the form's: a count and a
+  first an int, a truth a bool, a text a str, a list `list(str)` where its
+  term holds a string, `list(float)` where it holds a float, else
+  `list(int)`, and a sum, a product, the greatest and the least a float
+  where they hold one, else an int.
+- **A helper's range is its parameter's**: the concept's where the
+  parameter is the concept's, else the range of the loop that binds it in
+  another helper (`v from 1 to n`: 1 to n's greatest value; `n - K` and
+  `n + K` too). It has no facts: it is held by the concept's facts, as a
+  helper the search makes is.
+- **A helper is kept where the concept the reasoning settles on calls
+  it**, and the log names it, `round(lifted(Name), [])`.
+- **A form written without its parentheses is a fault that says how**:
+  `dv_formula_fault/2` adds "a count or a fold inside a formula is
+  written in parentheses, `(the number of v from A to B such that C)',
+  and then it is a concept of its own" where the text holds a form.
+- A group with no form after its `(`, and one inside a string, is left
+  as it was.
+
+The live sentence derives with one question now, and the program is
+right from -5 to 200.
+
+Tests: test/derive.pl's `lifted` (the live sentence: one question, the
+round, the program, the helper's line, range and facts; a fold inside a
+fold inside a formula: two helpers, the inner range from its loop, the
+program right from 0 to 100; seven forms read alone; the fault's words).
+Red with `dv_lift/4` the identity (nine checks: neither derive is
+planned, and five of the forms are not read), and with the loop's range
+taken out (the inner helper's range).
+
 ## 2.24.1: a reply the limit cut is kept in the cache
 
 The open item of 2.21.0 (NOTDONE.md): a reply with no text was never
