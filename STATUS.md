@@ -12,6 +12,31 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.25.1: the claim check keeps its checks
+
+The resumed run on a real repository (coding/endpoint/README.md, "The same
+session resumed, with the claim check"): the agent did `thread_create/3`,
+the claim check ran five checks and all held, and a review against swipl
+9.0.4's source found twelve differences, which were corrected by hand and
+committed to the Cocolog repository's branch `reasoning-coding-test` with
+the first task. The checks the pass ran were not kept: the trace counts
+them and no more.
+
+`CODING_ENDPOINT_CLAIMS_LOG=FILE` (claims.pl, `ep_claims_log/5`): each pass
+appends `claims_pass(Session-N, Pass, Run, Held, Failed).` and, a check,
+`claim_check(Session-N, Pass, I, Claim, Verdict, Code).`, terms that
+read_term/2 reads back. Unset, nothing is written, and a write that fails
+changes no reply.
+
+The new open item (NOTDONE.md): a check is the agent's own reading of the
+reference written as Prolog, so where the reference is not Prolog and the
+reading is wrong, the check holds.
+
+PROVED: coding/endpoint/test.pl's `test_claims`, 31 checks: the log of the
+two passes against the three-request backend, each pass's counts and each
+check's verdict, and a check's claim and code read back. One arm red: the
+log's call out, the two new checks red.
+
 ## 2.25.0: the reasoner runs the claims of a task that names no function
 
 The owner: "make the reasoning help on tasks that name no function". The

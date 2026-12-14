@@ -4647,8 +4647,11 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   (`Session-N`, N its user messages) has `CODING_ENDPOINT_CLAIMS_LIMIT`
   passes (2), kept in a global, not the store. The trace's
   `claims_passes`, `claims_run`, `claims_held` and `claims_failed`
-  count them. The guard is against a mistake, not a hostile writer: the
-  model that writes a check already runs commands in the agent.
+  count them, and `CODING_ENDPOINT_CLAIMS_LOG=FILE` (2.25.1) appends
+  each pass's `claims_pass/5` and each check's `claim_check/6` (its
+  claim, verdict and code) to FILE. The guard is against a mistake, not a
+  hostile writer: the model that writes a check already runs commands in
+  the agent.
 
 **Where the data is, and who reads it:**
 

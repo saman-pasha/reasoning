@@ -1839,6 +1839,18 @@ test_chat_kept :-
 %% checks and gives the agent the reply to that, headed by what the
 %% reasoner found; checks that hold leave the reply as it was; a turn
 %% past CODING_ENDPOINT_CLAIMS_LIMIT asks nothing.
+%% the terms of a claims log, one a line
+claims_log_terms(File, Terms) :-
+    (   catch(read_file_to_codes(File, Codes), _, fail)
+    ->  atom_codes(Text, Codes),
+        atomic_list_concat(Lines, '\n', Text),
+        findall(T, ( member(L, Lines), L \== '', term_to_atom(T, L) ), Terms)
+    ;   Terms = []
+    ).
+
+claims_log_short(claims_pass(K, P, R, H, F), pass(K, P, R, H, F)).
+claims_log_short(claim_check(K, P, I, _, V, _), check(K, P, I, V)).
+
 claim_block(ti, Block) :-
     atomic_list_concat(
         [ 'claim(''$thread_init takes every answer of a goal'').',
@@ -1957,6 +1969,9 @@ test_claims :-
     check('CODING_ENDPOINT_CLAIMS=off checks nothing', SOff-ROff, claims(0, 0, 0, 0)-Final),
     unsetenv('CODING_ENDPOINT_CLAIMS'),
     claims_server(Dir2, SPid),
+    format(atom(LogF), '/tmp/ep_claims_log_~w.pl', [Pid]),
+    catch(delete_file(LogF), _, true),
+    setenv('CODING_ENDPOINT_CLAIMS_LOG', LogF),
     ep_claims_reset,
     ep_claims_reply(Req1, Body1, python, false, reasoning, 0, 3, 200, Final, RF),
     ep_claims_stats(SF),
@@ -1976,6 +1991,21 @@ test_claims :-
     check('checks that hold: one pass, one check', SH, claims(1, 1, 1, 0)),
     ep_reply_text(RH, TH),
     check('and the agent gets its own reply', TH, 'All done.'),
+    unsetenv('CODING_ENDPOINT_CLAIMS_LOG'),
+    claims_log_terms(LogF, LogTs),
+    catch(delete_file(LogF), _, true),
+    findall(Short, ( member(LT, LogTs), claims_log_short(LT, Short) ), Shorts),
+    check('CODING_ENDPOINT_CLAIMS_LOG keeps each pass and each check',
+          Shorts,
+          [pass(ses_claims_1-1, 1, 2, 1, 1), check(ses_claims_1-1, 1, 1, fails),
+           check(ses_claims_1-1, 1, 2, holds), pass(ses_claims_2-1, 1, 1, 1, 0),
+           check(ses_claims_2-1, 1, 1, holds)]),
+    (   LogTs = [_, claim_check(_, _, _, LC, _, LB)|_]
+    ->  true
+    ;   LC = none, LB = none
+    ),
+    check('and a check''s claim and its code', LC-LB,
+          '$thread_init takes every answer of a goal'-BT),
     setenv('CODING_ENDPOINT_CLAIMS_LIMIT', '1'),
     ep_claims_reset,
     ep_claims_reply(Req1, Body1, python, false, reasoning, 0, 3, 200, Final, RL),

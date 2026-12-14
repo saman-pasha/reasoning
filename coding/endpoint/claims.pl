@@ -41,6 +41,8 @@
 %%   CODING_ENDPOINT_CLAIMS_LIMIT    2; the passes a user turn
 %%   CODING_ENDPOINT_CLAIMS_MAX      5; the checks a pass runs
 %%   CODING_ENDPOINT_CLAIMS_SECONDS  20; the time a check has
+%%   CODING_ENDPOINT_CLAIMS_LOG      unset; a file each pass appends its
+%%                                   checks to (2.25.1, ep_claims_log/5)
 
 :- use_module(library(json)).
 :- use_module(library(process)).
@@ -87,7 +89,7 @@ ep_claims_reply(Request, Body, Alias, Title, Mode, Derived, ToolCount,
         ep_claims_turn(Request, Body, Key),
         ep_claims_room(Key)
     ->  ep_claims_note_pass(Key),
-        (   catch(ep_claims_pass(Body, Alias, Resp0, Resp1), _, fail)
+        (   catch(ep_claims_pass(Key, Body, Alias, Resp0, Resp1), _, fail)
         ->  Resp = Resp1
         ;   Resp = Resp0
         )
@@ -142,7 +144,7 @@ ep_claims_note_pass(Key) :-
 
 %% ---- the pass -----------------------------------------------------------
 
-ep_claims_pass(Body, Alias, Resp0, Resp) :-
+ep_claims_pass(Key, Body, Alias, Resp0, Resp) :-
     ep_claims_count(1, 0, 0, 0),
     ep_claims_ask_body(Body, Resp0, Body1),
     ep_forward(Body1, Alias, Status1, Resp1),
@@ -155,6 +157,7 @@ ep_claims_pass(Body, Alias, Resp0, Resp) :-
     length(Failed, NFailed),
     NHeld is NRun - NFailed,
     ep_claims_count(0, NRun, NHeld, NFailed),
+    catch(ep_claims_log(Key, Results, NRun, NHeld, NFailed), _, true),
     ep_usage(Resp0, U0),
     ep_usage(Resp1, U1),
     ep_usage_add(U0, U1, U01),
@@ -179,6 +182,36 @@ ep_claims_pass(Body, Alias, Resp0, Resp) :-
             ep_reply_with_text(Resp0, Text, Resp0a),
             ep_reply_usage(Resp0a, U01, Resp)
         )
+    ).
+
+%% ---- the log (2.25.1) ----------------------------------------------------
+%%
+%% CODING_ENDPOINT_CLAIMS_LOG names a file that each pass appends to, as
+%% Prolog terms that read_term/2 reads back:
+%%
+%%     claims_pass(Session-N, Pass, Run, Held, Failed).
+%%     claim_check(Session-N, Pass, I, Claim, Verdict, Block).
+%%
+%% one claims_pass/5 and then one claim_check/6 a check, so that the
+%% checks a run made and what each said are kept after the run: the first
+%% run on a real repository (README) ran five checks, all held, and kept
+%% none of them. Unset, nothing is written; a write that fails changes no
+%% reply.
+ep_claims_log(Key, Results, NRun, NHeld, NFailed) :-
+    ep_env('CODING_ENDPOINT_CLAIMS_LOG', '', File),
+    (   File == ''
+    ->  true
+    ;   ep_claims_passes(Key, Pass),
+        findall(claim_check(Key, Pass, I, C, V, Block),
+                nth1(I, Results, r(Block, verdict(C, V))),
+                Checks),
+        findall(Line,
+                ( member(T, [claims_pass(Key, Pass, NRun, NHeld, NFailed)|Checks]),
+                  format(atom(Line), '~q.~n', [T]) ),
+                Lines),
+        atomic_list_concat(Lines, Text),
+        atom_codes(Text, Codes),
+        append_file_from_codes(File, Codes)
     ).
 
 ep_claims_join(Found, '', Found) :- !.

@@ -16,7 +16,8 @@
 # note"). Four models: c, cocolog, python and auto, the languages the task
 # names. Where it derives none, the agent's last reply of a turn is
 # followed by the claim check (README, "The claim check"): the reasoner
-# runs the claims the work depends on as Prolog checks. A model helps once
+# runs the claims the work depends on as Prolog checks, and
+# CODING_ENDPOINT_CLAIMS_LOG=FILE keeps each check. A model helps once
 # a task (REASON_LIVE_*,
 # or the IR repair's model and key where REASON_LIVE_KEY is unset).
 #

@@ -489,6 +489,61 @@ to the backend model:
 So on a task in a real repository the endpoint was a pass-through.
 2.25.0 adds the claim check (below, "The claim check").
 
+### The same session resumed, with the claim check (2.25.0)
+
+The fault of the first task was corrected by hand (`$thread_init` takes
+the first answer of a goal, as swipl's), and the task was committed to a
+branch of the Cocolog repository, `reasoning-coding-test`. Then the same
+OpenCode session was resumed under 2.25.0 with the same prompt, "do one
+item from the not done list".
+
+What the agent did. It took the next item, `thread_create/3`, which
+library(thread) did not have. It read swipl 9.0.4's `pl-thread.c` from
+GitHub, wrote a C row for `thread_create/3` with swipl's options (alias,
+detached, at_exit, c_stack, debug, stack_limit, inherit_from, affinity,
+queue_max_size), at_exit's goal run in the thread's store after its goal,
+an alias that `thread_join/2` and `thread_detach/1` take, a test section,
+and the notes. It built the interpreter and the module, ran the thread
+and library cases (green) and said it was done.
+
+What the reasoning did. Method B derived nothing (`"derived":0`). The
+agent's last reply went through the claim check: one pass, five checks
+written, five held, none failed, so the agent got its own reply. The
+checks were not kept (the trace counts them), which 2.25.1 corrects with
+`CODING_ENDPOINT_CLAIMS_LOG`.
+
+| backend calls | prompt tokens | from the backend's cache | completion tokens | of them reasoning | largest prompt | agent's time |
+|---|---|---|---|---|---|---|
+| 44 | 23 595 861 | 23 532 672 (99.7 %) | 53 809 | 33 701 | 1 138 396 | 1 254 s |
+
+(The largest prompt is the last record, which adds the turn's own call
+and the claim check's call.)
+
+What a review found. The agent read `pl_thread_create()` but not
+`pl-option.c`, which reads the options, and wrote the rules of the option
+reader from what it expected. Against swipl 9.0.4's source the change
+differed in twelve places: no goal was checked callable; an option of one
+argument that swipl does not name raised `domain_error(thread_option, _)`,
+where swipl passes it by (its test held this as the answer); `c_stack`
+was read in kilobytes, where swipl's is bytes; the Id was checked only
+with an alias, with `instantiation_error` where swipl's is
+`uninstantiation_error(Id)`; `Name = Value`, a boolean's bare name and
+`on`, `off`, `0` and `1` were refused; a boolean's type was `boolean`
+where swipl's is `bool`; a term of two arguments raised `domain_error`
+where swipl's is `type_error(option, _)`; a `stack` option swipl does
+not have was taken; a taken alias raised cocolog's own error where
+swipl's is `permission_error(create, thread, Alias)`; the list was read
+whole before any option, so two errors came in another order;
+`inherit_from` was not checked; and the Id was unified with the job's
+copy of the alias, which a detached thread that had ended had freed.
+These were corrected by hand, held by 35 lines of the thread case's
+answers, and the task committed to the same branch.
+
+Why the claim check did not find them: each check was the agent's own
+reading written as Prolog, and the reference was C. A check of what the
+code does against what the agent believes swipl does holds when the
+belief is wrong. NOTDONE.md has it as an open item.
+
 ## The derived functions (method B)
 
 Since reasoning 2.18.0 the endpoint's first note is what the reasoning
@@ -762,6 +817,7 @@ has just seen), and a finding one more.
 | `CODING_ENDPOINT_CLAIMS_LIMIT` | `2` | the passes a user turn (a session and its user messages) |
 | `CODING_ENDPOINT_CLAIMS_MAX` | `5` | the checks a pass runs |
 | `CODING_ENDPOINT_CLAIMS_SECONDS` | `20` | the time a check has |
+| `CODING_ENDPOINT_CLAIMS_LOG` | unset | a file each pass appends to (2.25.1): `claims_pass(Session-N, Pass, Run, Held, Failed).` and, a check, `claim_check(Session-N, Pass, I, Claim, Verdict, Code).` |
 
 ## Trace
 
@@ -947,7 +1003,8 @@ confirmed, a rewrite read wrongly and caught, and a child process on an
 embedded store that learns what a second child then reads with no call.
 The claim check (`test_claims`) runs each kind of block in its own process,
 and one whole pass against a backend that a child process serves on a
-local port: a check that fails, checks that hold, and a turn past its limit.
+local port: a check that fails, checks that hold, a turn past its limit, and
+the log of the two passes (`CODING_ENDPOINT_CLAIMS_LOG`) read back.
 
 `live_ir.pl` runs the check and the repair against a real model on three
 benchmark requirements, and costs money; it prints each reading in English
