@@ -44,21 +44,25 @@
 %%     parse__/2), which raise index_error, invalid_code and not_a_number
 %%     where the IR does and Cocolog's own predicates would fail or take
 %%     another text.
-%%   - A LIST IS A Cocolog list (since 2.7.0). length/2 is the IR's len;
-%%     get, set, insert, remove, sublist and concat are helpers the writer
-%%     adds at the end of such a file (get__/3, set__/4, insert__/4,
-%%     remove__/3, sublist__/4, lconcat__/3), which raise index_error
-%%     where the IR does and nth0/3 would fail. Two lists are compared by
-%%     ==, or by leq__/2 where a float is in them (== tells 0.0 from -0.0,
-%%     which the IR's eq does not). Since 2.22.0 a list no other variable
-%%     can reach is changed in place (coding/ir/owned.pl): set_in__/4,
-%%     insert_in__/4 and remove_in__/3 change its cells by setarg/3, so
-%%     each list the other helpers make shares no cell with another
-%%     (through 2.21.0 set__/4 kept the tail of its list, and append/3 its
-%%     second list). A function that changes the list of a parameter is
-%%     Name__own, which the program's own calls call; Name copies that
-%%     list (copy__/2) and calls it. get still walks the list (an index is
-%%     no place in a Prolog list).
+%%   - A LIST IS list__(N, B) inside the program (since 2.23.0): its
+%%     length N, and B, a term items__(...) whose first N arguments are
+%%     its elements, so get is arg/3 and len a field, at any length
+%%     (through 2.22.0 a Prolog list, which get and len walked: a sieve of
+%%     10 000 numbers took 28 s, of 100 000 it takes 0.4). get, set,
+%%     insert, remove, sublist, concat and len are helpers the writer adds
+%%     at the end of such a file (get__/3, set__/4, insert__/4, remove__/3,
+%%     sublist__/4, lconcat__/3, len__/2), which raise index_error where
+%%     the IR does; two lists are compared by leq__/2 (each two numbers by
+%%     value, so 0.0 is -0.0, which == would tell apart, and the room in B
+%%     past N is no element). Since 2.22.0 a list no other variable can
+%%     reach is changed in place (coding/ir/owned.pl): set_in__/4 and
+%%     remove_in__/3 change B by setarg/3, and insert_in__/4 too where B
+%%     has room, else it makes B twice as big. A function with a list in
+%%     its parameters or its value is two predicates: Name__own, which the
+%%     program's own calls call, and Name, which makes each Prolog list it
+%%     is given a new list__ (in__/2) and its value a Prolog list again
+%%     (out__/2), so its caller gives and takes Prolog lists and no list of
+%%     its caller is changed.
 %%
 %% program_cocolog_driver/4 writes a file that loads the program file and
 %% runs Calls, each Id-call(Function, Args), printing one line a call,
@@ -71,8 +75,7 @@ program_cocolog(Program, Text) :-
     pgk_valid(Program),
     Program = program(Name, Defs),
     pgk_names(Defs, Names),
-    program_owned(Program, owned(_, ODefs, Consumed)),
-    nb_setval('$pgk_own', Consumed),
+    program_owned(Program, owned(_, ODefs, _)),
     with_output_to(atom(Text), pgk_file(Program, Name, ODefs, Names)).
 
 pgk_valid(Program) :-
@@ -178,131 +181,209 @@ pgk_file(Program, Name, Defs, Names) :-
 %% The list helpers, for a program with a list in it.
 pgk_list_helpers(
     ['',
-     '%% The list helpers of coding/compiler/cocolog.pl: each raises',
-     '%% index_error where the IR raises it. set__/4, insert__/4,',
-     '%% remove__/3 and lconcat__/3 make a new list that shares no cell',
-     '%% with another; set_in__/4, insert_in__/4 and remove_in__/3 change',
-     '%% the cells of a list only one variable can reach (setarg/3).',
+     '%% The list helpers of coding/compiler/cocolog.pl. Inside the program a',
+     '%% list is list__(N, B): its length N, and B, a term items__(...) whose',
+     '%% first N arguments are its elements (B may have more arguments: the',
+     '%% room an insert in place grows into), so get and len take the same',
+     '%% time at any length. in__/2 and out__/2 make a Prolog list one and',
+     '%% back, where the program is called. Each helper raises index_error',
+     '%% where the IR raises it. set__/4, insert__/4, remove__/3, sublist__/4,',
+     '%% lconcat__/3 and copy__/2 make a new list; set_in__/4, insert_in__/4',
+     '%% and remove_in__/3 change a list only one variable can reach',
+     '%% (setarg/3).',
      '',
-     'get__(L, I, X) :-',
-     '    length(L, N),',
+     'in__(X, Y) :-',
+     '    (   is_list(X)',
+     '    ->  maplist(in__, X, Ys),',
+     '        make__(Ys, Y)',
+     '    ;   Y=X',
+     '    ).',
+     '',
+     'out__(X, Y) :-',
+     '    (   compound(X),',
+     '        X=list__(_, _)',
+     '    ->  items__(X, Es),',
+     '        maplist(out__, Es, Y)',
+     '    ;   Y=X',
+     '    ).',
+     '',
+     'make__(Es, list__(N, B)) :-',
+     '    length(Es, N),',
+     '    B=..[items__|Es].',
+     '',
+     'items__(list__(N, B), Es) :-',
+     '    functor(B, _, C),',
+     '    (   C=:=N',
+     '    ->  B=..[_|Es]',
+     '    ;   take__(1, N, B, Es)',
+     '    ).',
+     '',
+     'take__(I, N, B, Es) :-',
+     '    (   I>N',
+     '    ->  Es=[]',
+     '    ;   arg(I, B, E),',
+     '        Es=[E|Es1],',
+     '        I1 is I+1,',
+     '        take__(I1, N, B, Es1)',
+     '    ).',
+     '',
+     'len__(list__(N, _), N).',
+     '',
+     'get__(list__(N, B), I, X) :-',
      '    (   I>=0,',
      '        I<N',
-     '    ->  nth0(I, L, X)',
+     '    ->  P is I+1,',
+     '        arg(P, B, X)',
      '    ;   throw(program_error(index_error))',
      '    ).',
      '',
      'set__(L, I, X, L1) :-',
-     '    length(L, N),',
+     '    L=list__(N, _),',
      '    (   I>=0,',
      '        I<N',
-     '    ->  length(B, I),',
-     '        append(B, [_|A], L),',
-     '        append(A, [], A1),',
-     '        append(B, [X|A1], L1)',
+     '    ->  copy__(L, L1),',
+     '        L1=list__(_, B),',
+     '        P is I+1,',
+     '        setarg(P, B, X)',
      '    ;   throw(program_error(index_error))',
      '    ).',
      '',
      'insert__(L, I, X, L1) :-',
-     '    length(L, N),',
+     '    L=list__(N, _),',
      '    (   I>=0,',
      '        I=<N',
-     '    ->  length(B, I),',
-     '        append(B, A, L),',
-     '        append(A, [], A1),',
-     '        append(B, [X|A1], L1)',
+     '    ->  items__(L, Es),',
+     '        length(Bf, I),',
+     '        append(Bf, Af, Es),',
+     '        append(Bf, [X|Af], Es1),',
+     '        make__(Es1, L1)',
      '    ;   throw(program_error(index_error))',
      '    ).',
      '',
      'remove__(L, I, L1) :-',
-     '    length(L, N),',
+     '    L=list__(N, _),',
      '    (   I>=0,',
      '        I<N',
-     '    ->  length(B, I),',
-     '        append(B, [_|A], L),',
-     '        append(A, [], A1),',
-     '        append(B, A1, L1)',
+     '    ->  items__(L, Es),',
+     '        length(Bf, I),',
+     '        append(Bf, [_|Af], Es),',
+     '        append(Bf, Af, Es1),',
+     '        make__(Es1, L1)',
      '    ;   throw(program_error(index_error))',
      '    ).',
      '',
      'sublist__(L, I, J, S) :-',
-     '    length(L, N),',
+     '    L=list__(N, B),',
      '    (   I>=0,',
      '        I=<J,',
      '        J=<N',
-     '    ->  K is J-I,',
-     '        length(B, I),',
-     '        append(B, R, L),',
-     '        length(S, K),',
-     '        append(S, _, R)',
+     '    ->  From is I+1,',
+     '        take__(From, J, B, Es),',
+     '        make__(Es, S)',
      '    ;   throw(program_error(index_error))',
      '    ).',
      '',
      'lconcat__(A, B, C) :-',
-     '    append(B, [], B1),',
-     '    append(A, B1, C).',
+     '    items__(A, EA),',
+     '    items__(B, EB),',
+     '    append(EA, EB, E),',
+     '    make__(E, C).',
      '',
      'copy__(L, L1) :-',
-     '    append(L, [], L1).',
+     '    items__(L, Es),',
+     '    make__(Es, L1).',
      '',
      'set_in__(L, I, X, L) :-',
-     '    length(L, N),',
+     '    L=list__(N, B),',
      '    (   I>=0,',
      '        I<N',
-     '    ->  cell__(I, L, C),',
-     '        setarg(1, C, X)',
+     '    ->  P is I+1,',
+     '        setarg(P, B, X)',
      '    ;   throw(program_error(index_error))',
      '    ).',
      '',
-     'insert_in__(L, I, X, L1) :-',
-     '    length(L, N),',
+     'insert_in__(list__(N, B0), I, X, list__(N1, B)) :-',
      '    (   I>=0,',
      '        I=<N',
-     '    ->  (   I=:=0',
-     '        ->  L1=[X|L]',
-     '        ;   I0 is I-1,',
-     '            cell__(I0, L, C),',
-     '            arg(2, C, T),',
-     '            setarg(2, C, [X|T]),',
-     '            L1=L',
-     '        )',
+     '    ->  room__(N, B0, B),',
+     '        up__(N, I, B),',
+     '        P is I+1,',
+     '        setarg(P, B, X),',
+     '        N1 is N+1',
      '    ;   throw(program_error(index_error))',
      '    ).',
      '',
-     'remove_in__(L, I, L1) :-',
-     '    length(L, N),',
+     'remove_in__(list__(N, B), I, list__(N1, B)) :-',
      '    (   I>=0,',
      '        I<N',
-     '    ->  (   I=:=0',
-     '        ->  L=[_|L1]',
-     '        ;   I0 is I-1,',
-     '            cell__(I0, L, C),',
-     '            arg(2, C, [_|T]),',
-     '            setarg(2, C, T),',
-     '            L1=L',
-     '        )',
+     '    ->  P is I+2,',
+     '        down__(P, N, B),',
+     '        N1 is N-1',
      '    ;   throw(program_error(index_error))',
      '    ).',
      '',
-     '%% The cell of a list whose first element is at index I.',
-     'cell__(I, L, C) :-',
-     '    (   I=:=0',
-     '    ->  C=L',
-     '    ;   L=[_|T],',
-     '        I1 is I-1,',
-     '        cell__(I1, T, C)',
+     '%% B0 itself where it has room for one more element, else a term of',
+     '%% twice its room (four at least) holding its N elements.',
+     'room__(N, B0, B) :-',
+     '    functor(B0, _, C),',
+     '    (   N<C',
+     '    ->  B=B0',
+     '    ;   C1 is max(4, 2*C),',
+     '        functor(B, items__, C1),',
+     '        fill__(1, N, B0, B)',
      '    ).',
      '',
-     '%% Two lists equal as the IR says: each two numbers by value.',
-     'leq__([], []).',
-     'leq__([A|As], [B|Bs]) :-',
-     '    (   is_list(A)',
-     '    ->  leq__(A, B)',
-     '    ;   number(A)',
-     '    ->  A=:=B',
-     '    ;   A==B',
-     '    ),',
-     '    leq__(As, Bs).']).
+     'fill__(I, N, B0, B) :-',
+     '    (   I>N',
+     '    ->  true',
+     '    ;   arg(I, B0, E),',
+     '        arg(I, B, E),',
+     '        I1 is I+1,',
+     '        fill__(I1, N, B0, B)',
+     '    ).',
+     '',
+     '%% The elements at the places I + 1 .. P moved one place up, from P.',
+     'up__(P, I, B) :-',
+     '    (   P=<I',
+     '    ->  true',
+     '    ;   arg(P, B, E),',
+     '        P1 is P+1,',
+     '        setarg(P1, B, E),',
+     '        P0 is P-1,',
+     '        up__(P0, I, B)',
+     '    ).',
+     '',
+     '%% The elements at the places P .. N moved one place down.',
+     'down__(P, N, B) :-',
+     '    (   P>N',
+     '    ->  true',
+     '    ;   arg(P, B, E),',
+     '        P0 is P-1,',
+     '        setarg(P0, B, E),',
+     '        P1 is P+1,',
+     '        down__(P1, N, B)',
+     '    ).',
+     '',
+     '%% Two lists equal as the IR says: one length, and each two elements',
+     '%% equal (two numbers by value, two lists as lists).',
+     'leq__(list__(N, A), list__(N, B)) :-',
+     '    leq__(1, N, A, B).',
+     '',
+     'leq__(I, N, A, B) :-',
+     '    (   I>N',
+     '    ->  true',
+     '    ;   arg(I, A, X),',
+     '        arg(I, B, Y),',
+     '        (   compound(X),',
+     '            X=list__(_, _)',
+     '        ->  leq__(X, Y)',
+     '        ;   number(X)',
+     '        ->  X=:=Y',
+     '        ;   X==Y',
+     '        ),',
+     '        I1 is I+1,',
+     '        leq__(I1, N, A, B)',
+     '    ).']).
 
 %% The string helpers, for a program with a string in it.
 pgk_string_helpers(
@@ -370,10 +451,9 @@ pgk_string_helpers(
 
 pgk_function(Program, Names, function(F, Ps, T, Body)) :-
     memberchk(F-Name, Names),
-    nb_getval('$pgk_own', Consumed),
-    (   memberchk(F-Ks, Consumed)
+    (   pgk_wrapped(Program, F)
     ->  pgk_own_name(Name, Target),
-        pgk_public(Name, Target, Ps, Ks, T)
+        pgk_public(Name, Target, Ps, T)
     ;   Target = Name
     ),
     nb_setval('$pgk_aux', 0),
@@ -387,21 +467,34 @@ pgk_function(Program, Names, function(F, Ps, T, Body)) :-
     pgk_print(Head, Goal, VNs),
     forall(member(aux(H, G, V), Aux), pgk_print(H, G, V)).
 
-%% The predicate that changes the lists of a function's parameters in
-%% place: the predicate the program's own calls call. The predicate of
-%% the function's name copies those lists and calls it.
+%% A function with a list in its parameters or its value is written as
+%% two predicates: Name__own, which the program's own calls call and
+%% which takes and gives lists as list__(N, B), and Name, which makes each
+%% Prolog list it is given one (in__/2: a new term, so Name__own may
+%% change it in place) and the value a Prolog list again (out__/2).
 pgk_own_name(Name, Own) :-
     atom_concat(Name, '__own', Own).
 
-pgk_public(Name, Own, Ps, Ks, T) :-
+pgk_wrapped(Program, F) :-
+    once(program_signature(Program, F, PTs, T)),
+    (   pgk_list_type(T) -> true ; member(PT, PTs), pgk_list_type(PT) ), !.
+
+pgk_list_type(T) :- nonvar(T), T = list(_).
+
+pgk_public(Name, Own, Ps, T) :-
     pgk_params(Ps, sc([], []), Sc1, [], _, Vars),
-    pgk_fresh('Return', Out, Sc1, sc(U2, V2)),
-    pgk_lend(Ps, Vars, 1, Ks, Vars1, Copies, sc(U2, V2), sc(_, VNs)),
+    pgk_fresh('Return', Out, Sc1, Sc2),
+    pgk_lend(Ps, Vars, Vars1, Ins, Sc2, Sc3),
     append(Vars, [Out], Args),
     Head =.. [Name|Args],
-    append(Vars1, [Out], OwnArgs),
+    (   pgk_list_type(T)
+    ->  pgk_temp('Return', Out1, Sc3, sc(_, VNs)),
+        Outs = [out__(Out1, Out)]
+    ;   Out1 = Out, Sc3 = sc(_, VNs), Outs = []
+    ),
+    append(Vars1, [Out1], OwnArgs),
     Call =.. [Own|OwnArgs],
-    append(Copies, [Call], Goals),
+    append([Ins, [Call], Outs], Goals),
     pgk_conj(Goals, Body),
     pgk_comment(Name, Ps, T),
     pgk_print(Head, Body, VNs),
@@ -411,16 +504,15 @@ pgk_conj([G], G) :- !.
 pgk_conj([G|Gs], (G, C)) :-
     pgk_conj(Gs, C).
 
-pgk_lend([], [], _, _, [], [], Sc, Sc).
-pgk_lend([param(P, _)|Ps], [X|Xs], K, Ks, [Y|Ys], Gs, Sc0, Sc) :-
-    (   memberchk(K, Ks)
+pgk_lend([], [], [], [], Sc, Sc).
+pgk_lend([param(P, PT)|Ps], [X|Xs], [Y|Ys], Gs, Sc0, Sc) :-
+    (   pgk_list_type(PT)
     ->  pgk_capital(P, Cap),
         pgk_temp(Cap, Y, Sc0, Sc1),
-        Gs = [copy__(X, Y)|Gs1]
+        Gs = [in__(X, Y)|Gs1]
     ;   Y = X, Sc1 = Sc0, Gs = Gs1
     ),
-    K1 is K + 1,
-    pgk_lend(Ps, Xs, K1, Ks, Ys, Gs1, Sc1, Sc).
+    pgk_lend(Ps, Xs, Ys, Gs1, Sc1, Sc).
 
 pgk_params([], Sc, Sc, Env, Env, []).
 pgk_params([param(P, PT)|Ps], Sc0, Sc, Env0, Env, [X|Xs]) :-
@@ -615,11 +707,12 @@ pgk_expr(slice(S, I, J), Ctx, Env, val(X), string, Pre, Sc0, Sc) :- !,
     pgk_args([S, I, J], [string, int, int], Ctx, Env, [XS, XI, XJ], PreA, Sc0, Sc1),
     pgk_temp('Text', X, Sc1, Sc),
     pgk_and(PreA, slice__(XS, XI, XJ, X), Pre).
-pgk_expr(list(ET, Items), Ctx, Env, val(Xs), list(ET), Pre, Sc0, Sc) :- !,
+pgk_expr(list(ET, Items), Ctx, Env, val(list__(N, B)), list(ET), Pre, Sc0, Sc) :- !,
     length(Items, N),
     length(Ts, N),
     maplist(=(ET), Ts),
-    pgk_args(Items, Ts, Ctx, Env, Xs, Pre, Sc0, Sc).
+    pgk_args(Items, Ts, Ctx, Env, Xs, Pre, Sc0, Sc),
+    B =.. [items__|Xs].
 pgk_expr(get(L, I), Ctx, Env, val(X), ET, Pre, Sc0, Sc) :- !,
     pgk_args([L, I], [list(ET), int], Ctx, Env, [XL, XI], PreA, Sc0, Sc1),
     pgk_temp('Elem', X, Sc1, Sc),
@@ -664,8 +757,7 @@ pgk_expr(call(G, As), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
     pgk_args(As, PTs, Ctx, Env, Vals, PreA, Sc0, Sc1),
     pgk_temp('Value', X, Sc1, Sc),
     memberchk(G-Target0, Names),
-    nb_getval('$pgk_own', Consumed),
-    (   memberchk(G-_, Consumed) -> pgk_own_name(Target0, Target) ; Target = Target0 ),
+    (   pgk_wrapped(Program, G) -> pgk_own_name(Target0, Target) ; Target = Target0 ),
     append(Vals, [X], Args),
     Call =.. [Target|Args],
     pgk_and(PreA, Call, Pre).
@@ -697,7 +789,7 @@ pgk_expr(unary(not, A), Ctx, Env, val(X), bool, Pre, Sc0, Sc) :- !,
 pgk_expr(unary(len, A), Ctx, Env, val(X), int, Pre, Sc0, Sc) :- !,
     pgk_args([A], [AT], Ctx, Env, [XA], PreA, Sc0, Sc1),
     pgk_temp('Length', X, Sc1, Sc),
-    (   AT == string -> G = string_length(XA, X) ; G = length(XA, X) ),
+    (   AT == string -> G = string_length(XA, X) ; G = len__(XA, X) ),
     pgk_and(PreA, G, Pre).
 pgk_expr(unary(Op, A), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
     pgk_string_op(Op, AT, T, Temp, Name), !,
@@ -830,10 +922,7 @@ pgk_test(binary(Op, A, B), Ctx, Env, Goal, Sc0, Sc) :-
         Test =.. [F2, XA, XB]
     ;   TA = list(_)
     ->  pgk_term(RA, XA), pgk_term(RB, XB), Sc2 = Sc, PA1 = PA,
-        (   pgk_has_float(TA)
-        ->  ( Op == eq -> Test = leq__(XA, XB) ; Test = (\+ leq__(XA, XB)) )
-        ;   ( Op == eq -> Test = (XA == XB) ; Test = (XA \== XB) )
-        )
+        ( Op == eq -> Test = leq__(XA, XB) ; Test = (\+ leq__(XA, XB)) )
     ;   ( TA == int, TB == int -> T = int ; T = float ),
         pgk_ordered(RA, PA, RB, PB, RA1, PA1, Sc2, Sc),
         pgk_convert(RA1, TA, T, CA), pgk_convert(RB, TB, T, CB),
@@ -847,8 +936,6 @@ pgk_test(E, Ctx, Env, Goal, Sc0, Sc) :-
     pgk_term(R, X),
     pgk_and(Pre, X == true, Goal).
 
-pgk_has_float(float).
-pgk_has_float(list(T)) :- pgk_has_float(T).
 
 pgk_compare(eq, =:=).
 pgk_compare(ne, =\=).

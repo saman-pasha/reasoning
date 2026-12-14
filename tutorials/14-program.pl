@@ -38,8 +38,10 @@
 %% LISTS (since 2.7.0): a type list(T), with a literal list(T, Items),
 %% get, set, insert, remove, sublist, len, concat, eq and ne. No construct
 %% changes a list: set, insert and remove make a new one. An index outside
-%% the list raises index_error. In Cocolog a list is a list, in Python a
-%% list, in C a PG_list (a length and an array). Section 9 needs a python3
+%% the list raises index_error. In Cocolog a list is list__(N, B), a
+%% length and a term whose arguments are the elements (since 2.23.0; a
+%% Prolog list where the program is called), in Python a list, in C a
+%% PG_list (a length and an array). Section 9 needs a python3
 %% and a clang on the path for its last two lines.
 %%
 %% IN PLACE (since 2.22.0): a list is still a value, but where no other
@@ -303,8 +305,8 @@ in_place :-
     must('the mark, done in place', Set, set_in(var(fs), var(i), bool(false))),
     program_call(P, primes, [100000], [steps(1000000)], O),
     must('primes(100000) within a million steps', O, value(9592)),
-    program_run(cocolog, P, [1-call(primes, [1000])], R),
-    must('primes(1000), run as Cocolog', R, outcomes([1-value(168)])).
+    program_run(cocolog, P, [1-call(primes, [100000])], R),
+    must('primes(100000), run as Cocolog', R, outcomes([1-value(9592)])).
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support

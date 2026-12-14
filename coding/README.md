@@ -150,11 +150,16 @@ the rules' work, and the reference says what it must do.
   and `PG_str_of()` make kept in one list that `PG_free_all()` frees
   (the driver frees it after each call). A writer adds its string helpers
   only to a program with a string in it (`program_has_strings/1`).
-- A list in each language (since 2.7.0): in Cocolog a list, with helpers
-  that raise `index_error` where `nth0/3` would fail (`get__/3`,
-  `set__/4`, `insert__/4`, `remove__/3`, `sublist__/4`) and `leq__/2`,
-  which compares two lists that hold floats by value (`==` tells 0.0
-  from -0.0); in Python a `list`, with `_get()`, `_set()`, `_insert()`,
+- A list in each language (since 2.7.0): in Cocolog `list__(N, B)`
+  inside the program (since 2.23.0; a Prolog list through 2.22.0, which
+  `get` walked), N the length and B a term whose arguments are the
+  elements, so `get__/3` is `arg/3`, with helpers that raise
+  `index_error` where the IR does (`get__/3`, `set__/4`, `insert__/4`,
+  `remove__/3`, `sublist__/4`) and `leq__/2`, which compares two lists
+  element by element (a number by value: `==` tells 0.0 from -0.0); a
+  function with a list in its signature is `Name__own` inside the
+  program and `Name` where it is called, which turns Prolog lists into
+  `list__` terms and back (`in__/2`, `out__/2`); in Python a `list`, with `_get()`, `_set()`, `_insert()`,
   `_remove()` and `_sublist()`, which raise where Python's index may be
   negative and its slice clips, and each make a new list; in C a
   `PG_list`, a length and an array of `PG_val` (a union of the five

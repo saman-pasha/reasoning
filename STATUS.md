@@ -12,6 +12,41 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.23.0: the Cocolog writer's get does not walk the list
+
+The owner: "fix the Cocolog writer so get does not walk the list". The
+open item of 2.22.0 (NOTDONE.md): the Cocolog writer's list was a Prolog
+list, so `get__/3` took its length (`length/2`) and walked to the index,
+and a sieve in Cocolog stayed quadratic where the reference, Python and
+C were linear.
+
+- **Inside the written program a list is `list__(N, B)`**, as the
+  reference's is: N its length, B a term `items__(...)` whose first N
+  arguments are the elements, with room past them for an insert in place
+  (twice as big when full). `get__/3` is `arg/3`, `len__/2` a field, a set
+  in place `setarg/3`; set, insert, remove, sublist, concat and copy make
+  a new term; two lists are compared by `leq__/2` always, as `==` would
+  see the room past N. A literal is the term in the clause, made anew at
+  each call.
+- **A Prolog list only where the program is called**: a function with a
+  list in its parameters or its value is two predicates, `Name__own`,
+  which the program's own calls call, and `Name`, which makes each list
+  it is given a new term (`in__/2`, at any depth) and its value a Prolog
+  list again (`out__/2`). The new term is also the copy 2.22.0's
+  `copy__/2` made for a parameter the function changes, so the driver and
+  any caller give and take Prolog lists, and none of theirs changes.
+
+The numbers (`coding/programs/inplace.pl`'s `count_primes`, as a process
+of the written Cocolog program, on one machine): 2.22.0's writer took
+28.4 s for 10 000 and did not end 30 000 within two minutes; 2.23.0's
+takes 0.07 s for 10 000, 0.13 s for 30 000 and 0.38 s for 100 000, and
+counts the 78 498 primes below a million.
+
+Tests: test/program.pl (the Cocolog text: `get__/3` by `arg/3`, the two
+predicates of a function with lists; the sieve of 100 000 by every writer,
+Cocolog now too; every case and edge by each writer as before); lesson
+14's section 10 runs `primes(100000)` as Cocolog.
+
 ## 2.22.0: a list no one else can see is changed in place
 
 The owner: "fix the sieve so a list is changed in place". The finding of
@@ -61,7 +96,7 @@ The numbers (the live run's sieve, its four definitions read by
 `dv_definition` and built by `plan_program`): `count_primes(1000)` was
 `limit` within 1 000 000 steps and is 168 in 4 772; 10 000 is 1 229 in
 55 824; 100 000 is 9 592 in 543 335, where 10^8 steps were not enough.
-In Cocolog `get` still walks its list (NOTDONE.md).
+In Cocolog `get` still walked its list; 2.23.0 made it `arg/3`.
 
 Tests: test/program.pl (a section on the pass over
 `coding/programs/inplace.pl` -- a sieve, a remove in a loop, inserts at

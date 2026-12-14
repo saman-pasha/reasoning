@@ -287,12 +287,9 @@ written_cases(Target) :-
         program_run(Target, IP, CallsI, RI),
         tp_wrong(RI, inplace_case, WrongI),
         check('every in-place case, by the written program', WrongI, []),
-        (   Target == cocolog
-        ->  true
-        ;   program_run(Target, IP, [1-call(count_primes, [100000])], RS100),
-            check('a sieve of 100 000 numbers, its lists changed in place', RS100,
-                  outcomes([1-value(9592)]))
-        )
+        program_run(Target, IP, [1-call(count_primes, [100000])], RS100),
+        check('a sieve of 100 000 numbers, its lists changed in place', RS100,
+              outcomes([1-value(9592)]))
     ;   tp_absent(Target)
     ).
 
@@ -387,11 +384,17 @@ cocolog_text :-
     lists_program(LP),
     program_cocolog(LP, TL),
     tp_clause(TL, 'get__(', GT),
-    check('a list is a Cocolog list; a get outside it raises index_error, where nth0/3 fails', GT,
-          'get__(L, I, X) :-\n    length(L, N),\n    (   I>=0,\n        I<N\n    ->  nth0(I, L, X)\n    ;   throw(program_error(index_error))\n    ).'),
-    tp_clause(TL, 'same_floats(', SF2),
+    check('a list is list__(N, B); a get is arg/3, and outside the list raises index_error', GT,
+          'get__(list__(N, B), I, X) :-\n    (   I>=0,\n        I<N\n    ->  P is I+1,\n        arg(P, B, X)\n    ;   throw(program_error(index_error))\n    ).'),
+    tp_clause(TL, 'same_floats__own(', SF2),
     check('two lists of floats are equal by value (0.0 is -0.0), never by ==', SF2,
-          'same_floats(A, B, Return) :-\n    (   leq__(A, B)\n    ->  Return=true\n    ;   Return=false\n    ).').
+          'same_floats__own(A, B, Return) :-\n    (   leq__(A, B)\n    ->  Return=true\n    ;   Return=false\n    ).'),
+    tp_clause(TL, 'same_floats(', SF3),
+    check('the predicate of the function\'s name makes each Prolog list it is given a list__', SF3,
+          'same_floats(A, B, Return) :-\n    in__(A, A__1),\n    in__(B, B__1),\n    same_floats__own(A__1, B__1, Return).'),
+    tp_clause(TL, 'reversed(', RV),
+    check('and a list it gives a Prolog list again', RV,
+          'reversed(Xs, Return) :-\n    in__(Xs, Xs__1),\n    reversed__own(Xs__1, Return__1),\n    out__(Return__1, Return).').
 
 %% The clauses of the text from the line that begins with Start to the
 %% first blank line after it.

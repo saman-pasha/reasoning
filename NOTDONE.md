@@ -8,12 +8,6 @@ out of this file; when a release finds a new one, it comes here.
 
 STATUS.md's 2.22.0 entry has what was done.
 
-- **In Cocolog `get` walks its list.** The Cocolog writer's list is a
-  Prolog list, so `get__/3` costs the length (`length/2`) and the index,
-  and the sieve of 2.22.0 is still quadratic in Cocolog, where the
-  reference, Python and C are linear. The writer could keep a list as the
-  reference does, a term and its length, and make a Prolog list only at
-  a function the program's caller sees.
 - **An element of a list is never owned.** `row = grid[i]; row2 =
   set(row, j, v); grid = set(grid, i, row2)` changes `grid` in place but
   copies the row: `get` gives a list another list holds. A pass that took

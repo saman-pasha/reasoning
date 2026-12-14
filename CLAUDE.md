@@ -334,8 +334,16 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
     copy the tail; C's `PG_lconcat` copies an empty side): a list a
     construct makes is owned, and a change in place of it would change
     the list it shares with. `sublist` is no new list (C's is a view).
-  - **A clause body's list is made anew at each call** in Cocolog (the
-    test in the 2.22.0 STATUS entry), which `set_in__/4` stands on.
+  - **A clause body's term is made anew at each call** in Cocolog (the
+    test in the 2.22.0 STATUS entry), which `set_in__/4` stands on: a
+    literal list is `list__(N, items__(...))` in the clause.
+  - **The Cocolog writer's list is `list__(N, B)` inside the program**
+    (2.23.0), as the reference's is; a Prolog list only where the
+    program is called: a function with a list in its signature is
+    `Name__own`, and `Name` converts by `in__/2` and `out__/2`. **A new
+    list construct in the Cocolog writer reads and makes lists through
+    the helpers** (`items__/2`, `make__/2`, `len__/2`), never `[H|T]`
+    or `==` (the room past N is no element).
   - **The reference keeps the last program's rewrite** (`nb_setval`
     `'$pgi_owned'`, compared by `==`), so a check of many calls pays the
     pass once.
