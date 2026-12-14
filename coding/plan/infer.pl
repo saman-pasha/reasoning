@@ -226,8 +226,20 @@
 %%   - A form two words of the name hint is tried before a form one word
 %%     hints.
 %%
+%% SINCE 2.24.9:
+%%   - A CALL OF A KNOWN CONCEPT OF THREE PARAMETERS: on three leaves of
+%%     the pool, of size 4 (`clamped_value(n) is clamp(n, 0, 10)'), and on
+%%     a formula of the pool and two leaves (`clamp(n + n, 0, 10)'), after
+%%     the pool, a formula that raises at a fact passed over;
+%%   - A CALL OF A KNOWN CONCEPT OF TWO PARAMETERS ON TWO FORMULAS, at
+%%     least one bigger than an operation of two leaves
+%%     (`shifted_binomial(n) is binomial(1 + (n * n), 2 + n)'): the
+%%     formula form's, after the pool, each pair held to the facts one at
+%%     a time.
+%%
 %% What the search does not do: a call of a known concept of three
-%% parameters, or of two on two formulas bigger than a leaf, or of any
+%% parameters on more than one formula, or of four parameters on
+%% anything but distinct variables, or of any
 %% concept on a value past 10 000; five cases or more, cases whose
 %% values are more than 12 in size in all, or a case whose condition is
 %% a formula of size 6 or more; an
@@ -515,10 +527,44 @@ inf_form(formula(S0), G, Line) :-
     findall(v(W), member(_-W, EWs), Want),
     inf_fpool(G, Pool),
     member(e(Sz, T, X, Vec), Pool),
-    Sz =< S,
+    inf_fsize_ok(Sz, S0, S, X),
     inf_time_ok,
     inf_same_vec(Vec, Want),
     inf_text(X, XT),
+    format(atom(Line), '~w is ~w', [Head, XT]).
+%% Since 2.24.9, after the pool, a call of a known concept of two
+%% parameters on two formulas of the pool, at least one bigger than an
+%% operation of two leaves (`binomial(1 + (n * n), 2 + n)', of size 9):
+%% each formula A of size 2 to 5, the cheapest first, with each of the
+%% 300 cheapest B in either place, neither raising at a fact and each of
+%% ints from -10 000 to 10 000; a pair is held to the facts one at a time
+%% and dropped at the first it is wrong at, so most cost one call. In
+%% the pool, where nothing says what a call must give, a formula took 600
+%% calls at every fact, and binomial(1 + (n * n), 2 + n)'s first formula,
+%% the 259th by cost, was not reached in three seconds.
+inf_form(formula(S0), G, Line) :-
+    S0 >= 7,
+    G = g(Head, _, T, EWs, _, _),
+    findall(K-TA-TB, ( inf_known_on(K, [TA, TB], T) ), K2s),
+    K2s \== [],
+    findall(v(W), member(_-W, EWs), Want),
+    inf_fpool(G, Pool),
+    findall(C-(Sz-TX-X-Vec),
+            ( member(e(Sz, TX, X, Vec), Pool), Sz >= 2, Sz =< 5,
+              once(( member(_-T1-T2, K2s), ( TX == T1 ; TX == T2 ) )),
+              \+ inf_kc_of(X, _),
+              \+ ( member(R, Vec), \+ ( R = v(Y), integer(Y), Y >= -10000, Y =< 10000 ) ),
+              inf_kc_cost(Vec, C) ), CAs0),
+    keysort(CAs0, CAs1), pairs_values(CAs1, As),
+    inf_first_n(As, 300, Bs),
+    member(_-TA-A-AV, As), \+ inf_kc_arg(A),
+    inf_time_ok,
+    member(K-T1-T2, K2s),
+    member(_-TB-B-BV, Bs), B \== A,
+    (   T1 == TA, T2 == TB, Call = kc(K, [A, B]), inf_kc_fits2(K, AV, BV, Want)
+    ;   T1 == TB, T2 == TA, Call = kc(K, [B, A]), inf_kc_fits2(K, BV, AV, Want)
+    ),
+    inf_text(Call, XT),
     format(atom(Line), '~w is ~w', [Head, XT]).
 
 %% cases: E1 where C, E2 elsewhere; E1 and E2 each right on a part of the
@@ -895,6 +941,13 @@ inf_form(diamond, G, Line) :-
     nb_setval('$inf_helpers', Line-[helper(N1, Line1, F1, on(P, A)),
                                     helper(N2, Line2, F2, on(P, A)),
                                     helper(IName, ILine, IFacts, on(P, A))]).
+
+%% Since 2.24.9 a call of a known concept of three parameters on a
+%% formula and two leaves, which comes after the whole pool, is taken by
+%% formula(7) one size past the greatest (`clamp(1 + (n * n), 0, 10)' is
+%% of size 8).
+inf_fsize_ok(Sz, _, S, _) :- Sz =< S, !.
+inf_fsize_ok(Sz, S0, S, kc(_, [_, _, _])) :- S0 >= 7, Sz =< S + 1.
 
 %% The diamond's shapes: the nested form's, then the sum of the v whose
 %% value passes a test.
@@ -2560,7 +2613,8 @@ inf_kc_more(Levels, MaxS, Seen0, More) :-
     nb_current('$inf_known', Ks),
     findall(K-[TA]-T, ( member(known(K, [TA], T, _), Ks), inf_known_on(K, [TA], T) ), K1s),
     findall(K-[TA, TB]-T, ( member(known(K, [TA, TB], T, _), Ks), inf_known_on(K, [TA, TB], T) ), K2s),
-    append(K1s, K2s, KAs),
+    findall(K-[TA, TB, TC]-T, ( member(known(K, [TA, TB, TC], T, _), Ks), inf_known_on(K, [TA, TB, TC], T) ), K3s),
+    append([K1s, K2s, K3s], KAs),
     KAs \== [], MaxS >= 4, !,
     Top is min(MaxS, 5),
     ( memberchk(1-Lv1, Levels) -> true ; Lv1 = [] ),
@@ -2570,16 +2624,21 @@ inf_kc_more(Levels, MaxS, Seen0, More) :-
               inf_first_n(L, 1500, L1),
               member(e(_, TA, A, Vec), L1),
               once(( member(_-KTs-_, KAs), memberchk(TA, KTs) )),
-              \+ inf_kc_arg(A),
               \+ inf_kc_of(A, _),
-              \+ ( member(v(X), Vec), \+ ( integer(X), X >= -10000, X =< 10000 ) ) ), Args0),
-    findall(C-Ar, ( member(Ar, Args0), Ar = _-_-_-Vec1, inf_kc_cost(Vec1, C) ), CArgs),
-    keysort(CArgs, CArgs1),
-    pairs_values(CArgs1, Args),
+              \+ ( member(v(X), Vec), \+ ( integer(X), X >= -10000, X =< 10000 ) ) ), All0),
+    findall(C-Ar, ( member(Ar, All0), Ar = _-_-_-Vec1, inf_kc_cost(Vec1, C) ), CAll),
+    keysort(CAll, CAll1),
+    pairs_values(CAll1, All),
+    (   K3s == []
+    ->  exclude([_-_-A1-_]>>inf_kc_arg(A1), All, Args)
+    ;   Args = All
+    ),
     nb_getval('$inf_ds', DS),
+    inf_kc_leaves3(K3s, Leaves, Seen0, Seen1, More0),
     statistics(cputime, T0),
     KD is T0 + max(1.0, DS / 10),
-    inf_kc_more_(Args, KAs, Leaves, KD, Seen0, [], More).
+    inf_kc_more_(Args, KAs, Leaves, KD, Seen1, _, [], More1),
+    append(More0, More1, More).
 inf_kc_more(_, _, _, []).
 
 %% A call's cost on an argument: its greatest value, in size.
@@ -2590,29 +2649,80 @@ inf_kc_cost(Vec, C) :-
 %% and a leaf of the pool (a variable or a constant) in the other,
 %% `binomial((2 * n) + 1, n)', two sizes more than the formula (a call on
 %% two leaves or operations of two leaves is the pool's own, inf_binary/6).
-inf_kc_more_([], _, _, _, _, Acc, More) :- reverse(Acc, More).
-inf_kc_more_([Sz-TA-A-Vec|Args], KAs, Leaves, KD, Seen0, Acc0, More) :-
+%% Since 2.24.9 a concept of three parameters too: the formula (an
+%% operation of two leaves among them) in one place and two leaves in the
+%% others, `clamp(n + n, 0, 10)', three sizes more than the formula; a
+%% formula that raises at a fact is passed over (the call raises there,
+%% so it fits no fact; the cheapest formulas are many of them).
+inf_kc_more_([], _, _, _, Seen, Seen, Acc, More) :- reverse(Acc, More).
+inf_kc_more_([Sz-TA-A-Vec|Args], KAs, Leaves, KD, Seen0, Seen, Acc0, More) :-
     (   inf_time_ok, statistics(cputime, Tn), Tn < KD
     ->  findall(KSz-T-Call-KVec,
                 (   member(K-[TA]-T, KAs),
+                    \+ inf_kc_arg(A),
                     KSz is Sz + 1, Call = kc(K, [A]),
                     inf_kc_vec(K, Vec, KVec)
                 ;   member(K-[T1, T2]-T, KAs),
+                    \+ inf_kc_arg(A),
                     KSz is Sz + 2,
                     member(TL-B-BVec, Leaves),
                     (   T1 == TA, T2 == TL, Call = kc(K, [A, B]), inf_kc_vec2(K, Vec, BVec, KVec)
                     ;   T1 == TL, T2 == TA, Call = kc(K, [B, A]), inf_kc_vec2(K, BVec, Vec, KVec)
                     )
+                ;   member(K-[T1, T2, T3]-T, KAs),
+                    \+ memberchk(e(_), Vec),
+                    KSz is Sz + 3,
+                    member(TB-B-BVec, Leaves), member(TC-C-CVec, Leaves),
+                    (   T1 == TA, T2 == TB, T3 == TC, As = [A, B, C], Vs = [Vec, BVec, CVec]
+                    ;   T1 == TB, T2 == TA, T3 == TC, As = [B, A, C], Vs = [BVec, Vec, CVec]
+                    ;   T1 == TB, T2 == TC, T3 == TA, As = [B, C, A], Vs = [BVec, CVec, Vec]
+                    ),
+                    Call = kc(K, As), inf_kc_vecn(K, Vs, KVec)
                 ), Calls),
-        foldl([KSz-T-Call-KVec, S0-Ac0, S1-Ac1]>>(
-                  (   \+ inf_all_errors(KVec),
-                      \+ get_assoc(T-KVec, S0, _)
-                  ->  put_assoc(T-KVec, S0, x, S1), Ac1 = [e(KSz, T, Call, KVec)|Ac0]
-                  ;   S1 = S0, Ac1 = Ac0
-                  )), Calls, Seen0-Acc0, Seen1-Acc1),
-        inf_kc_more_(Args, KAs, Leaves, KD, Seen1, Acc1, More)
-    ;   reverse(Acc0, More)
+        inf_kc_add(Calls, Seen0, Seen1, Acc0, Acc1),
+        inf_kc_more_(Args, KAs, Leaves, KD, Seen1, Seen, Acc1, More)
+    ;   Seen = Seen0, reverse(Acc0, More)
     ).
+
+inf_kc_add(Calls, Seen0, Seen, Acc0, Acc) :-
+    foldl([KSz-T-Call-KVec, S0-Ac0, S1-Ac1]>>(
+              (   \+ inf_all_errors(KVec),
+                  \+ get_assoc(T-KVec, S0, _)
+              ->  put_assoc(T-KVec, S0, x, S1), Ac1 = [e(KSz, T, Call, KVec)|Ac0]
+              ;   S1 = S0, Ac1 = Ac0
+              )), Calls, Seen0-Acc0, Seen-Acc).
+
+%% Since 2.24.9 a concept of three parameters on three leaves of the pool
+%% (`clamp(n, 0, 10)'), of size 4: the pool's leaf is a call on three
+%% distinct variables alone (inf_kargs/3).
+inf_kc_leaves3([], _, Seen, Seen, []) :- !.
+inf_kc_leaves3(K3s, Leaves, Seen0, Seen, More) :-
+    findall(4-T-kc(K, [A, B, C])-KVec,
+            (   member(K-[T1, T2, T3]-T, K3s),
+                member(T1-A-AV, Leaves), member(T2-B-BV, Leaves), member(T3-C-CV, Leaves),
+                \+ ( A = p(_), B = p(_), C = p(_), A \== B, A \== C, B \== C ),
+                inf_kc_vecn(K, [AV, BV, CV], KVec)
+            ), Calls),
+    inf_kc_add(Calls, Seen0, Seen, [], Acc),
+    reverse(Acc, More).
+
+%% A call of a concept of two parameters right at every fact, held to
+%% them one at a time.
+inf_kc_fits2(_, [], [], []).
+inf_kc_fits2(K, [v(X)|Xs], [v(Y)|Ys], [W|Ws]) :-
+    inf_kcall(K, [X, Y], R),
+    inf_same(R, W),
+    inf_kc_fits2(K, Xs, Ys, Ws).
+
+%% A call's values on N vectors of its arguments' values: the first
+%% error, else the call.
+inf_kc_vecn(_, [[]|_], []) :- !.
+inf_kc_vecn(K, Vs, [P|Ps]) :-
+    maplist([[R|Rs], R, Rs]>>true, Vs, Rs0, Rest),
+    (   memberchk(e(E), Rs0) -> P = e(E)
+    ;   maplist([v(X), X]>>true, Rs0, Xs), inf_kcall(K, Xs, P)
+    ),
+    inf_kc_vecn(K, Rest, Ps).
 
 inf_kc_vec2(_, [], [], []).
 inf_kc_vec2(K, [R|Rs], [Q|Qs], [P|Ps]) :-

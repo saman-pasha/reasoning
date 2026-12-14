@@ -649,7 +649,11 @@ session must keep:
     values from -10 000 to 10 000 (is_prime of big values took 6.5 s),
     and where the name speaks of known concepts (`inf_known_word/2`),
     only theirs take a formula (`inf_known_on/3`): fib known beside
-    is_prime doubled the pool's time.
+    is_prime doubled the pool's time. A call of three parameters on a
+    formula passes by a formula that raises at a fact, and a call of two
+    on two formulas is the formula form's alone, held to the facts one
+    at a time (2.24.9, `inf_kc_fits2/4`): in the pool it did not reach
+    its pair in its slice.
   - **A count tests a range by prefix sums before it cuts any fact's
     values** (`inf_prefix/2`, `inf_count_ok/5`): through 2.15.0 every
     range of every condition cut every fact, and the calls of the known

@@ -504,6 +504,17 @@ tk2(sig(central_binomial, [n-int], int), [[0]-1, [1]-2, [2]-6, [3]-20, [4]-70, [
     'central_binomial(n) is binomial(n + n, n)').
 tk2(sig(odd_central_binomial, [n-int], int), [[0]-1, [1]-3, [2]-10, [3]-35, [4]-126, [5]-462, [6]-1716, [8]-24310, [10]-352716],
     'odd_central_binomial(n) is binomial(n + (1 + n), n)').
+%% Since 2.24.9 a concept of two parameters on two formulas, one of them
+%% bigger than an operation of two leaves.
+tk2(sig(shifted_binomial, [n-int], int), [[0]-0, [1]-0, [2]-5, [3]-252, [4]-12376, [5]-657800, [6]-38608020, [7]-2505433700, [8]-179013799328],
+    'shifted_binomial(n) is binomial(1 + (n * n), 2 + n)').
+
+%% Since 2.24.9 a concept of three parameters: on three leaves, and on a
+%% formula and two leaves.
+tk3(sig(clamped_value, [n-int], int), [[-3]-0, [0]-0, [4]-4, [7]-7, [10]-10, [12]-10, [25]-10],
+    'clamped_value(n) is clamp(n, 0, 10)').
+tk3(sig(clamped_twice, [n-int], int), [[-2]-0, [0]-0, [1]-2, [3]-6, [4]-8, [5]-10, [6]-10, [9]-10],
+    'clamped_twice(n) is clamp(n + n, 0, 10)').
 
 known :-
     section('the concepts the search knows: a call of each is a leaf'),
@@ -518,6 +529,12 @@ known :-
            ( Sig = sig(N, _, _),
              findall(fact(N, As, value(V)), member(As-V, Fs0), Fs),
              ( infer_definition(Sig, Fs, [deadline(30), concepts(Ks2)], Line) -> true ; Line = none ),
+             check(N, Line, Want) )),
+    Ks3 = [known(clamp, [int, int, int], int, tk_clamp)],
+    forall(tk3(Sig, Fs0, Want),
+           ( Sig = sig(N, _, _),
+             findall(fact(N, As, value(V)), member(As-V, Fs0), Fs),
+             ( infer_definition(Sig, Fs, [deadline(30), concepts(Ks3)], Line) -> true ; Line = none ),
              check(N, Line, Want) )),
     Sig1 = sig(count_primes, [n-int], int),
     findall(fact(count_primes, As, value(V)), ( tk(Sig1, Fs1, _), member(As-V, Fs1) ), Fs2),
@@ -534,6 +551,8 @@ tk_binom([N, K], B) :-
             foldl([J, A0, A]>>( A is A0 * (N - J + 1) // J ), Js, 1, B)
         )
     ).
+
+tk_clamp([X, Lo, Hi], V) :- V is max(Lo, min(Hi, X)).
 
 tk_prime([N], B) :- ( N > 1, \+ ( between(2, N, D), D * D =< N, N mod D =:= 0 ) -> B = true ; B = false ).
 

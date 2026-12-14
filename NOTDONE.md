@@ -19,10 +19,6 @@ out of this file; when a release finds a new one, it comes here.
 
 STATUS.md's 2.17.0 entry has what was done and the numbers.
 
-- **A call of a known concept of three parameters**, or of two
-  parameters on two formulas bigger than a leaf. Since 2.17.0 a concept
-  of two parameters takes a formula of the pool and a leaf, either way
-  round (`binomial(n + n, n)`), and nothing bigger.
 - **Five cases or more.** The cases form tries three and four cases in
   one search by the values' total size.
 - **Cases whose values are more than 12 in size in all.** The search

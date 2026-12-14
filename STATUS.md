@@ -12,6 +12,41 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.9: the search calls a known concept of three parameters, and of two on two formulas
+
+The first open item of 2.17.0 (NOTDONE.md): the search called a known
+concept of three parameters only on three distinct variables, and one of
+two on a formula and a leaf at most.
+
+- **Three parameters** (coding/plan/infer.pl, `inf_kc_more/4`): a call
+  on three leaves of the pool, of size 4, but the pool's own three
+  distinct variables (`inf_kc_leaves3/5`), and on a formula of the pool
+  of size 2 to 5 and two leaves, in any place, three sizes more than the
+  formula, after the pool; a formula that raises at a fact is passed
+  over (the call raises there, so it fits no fact, and the cheapest
+  formulas by value are many of them: they took the whole slice). The
+  formula form takes such a call one size past its greatest
+  (`inf_fsize_ok/4`).
+- **Two parameters on two formulas** (a second clause of the formula
+  form): each formula A of size 2 to 5 that is no operation of two
+  leaves, the cheapest first, with each of the 300 cheapest formulas in
+  either place, neither raising at a fact; a pair is held to the facts
+  one at a time (`inf_kc_fits2/4`), so most cost one call. Made in the
+  pool, where nothing says what a call must give, each formula took 600
+  calls at every fact, and binomial(1 + (n * n), 2 + n)'s first formula,
+  the 259th by cost, was not reached in three seconds.
+
+Tests: test/infer.pl's known section, clamped_value (`clamp(n, 0, 10)`),
+clamped_twice (`clamp(n + n, 0, 10)`, where the search gave before `the
+number of v from 1 to n + n such that v <= 10`, right too) and
+shifted_binomial (`binomial(1 + (n * n), 2 + n)`, where it gave the sum
+of binomial(v, 1 + n) for v from 1 to n * n, the hockey-stick identity,
+right and bigger). Red with the leaves taken out (clamped_value is
+`clamp(n, n quot (n - 1), 10)`), with the calls on a formula taken out
+(clamped_twice the count) and with the pairs taken out (shifted_binomial
+the sum). square_plus_one_primes missed its deadline in most runs of the
+section, at 2.24.8 as at 2.24.9 (the open item of 2.24.3).
+
 ## 2.24.8: a list lent to a consuming call is copied at its first change
 
 The open item of 2.22.0 (NOTDONE.md): a list given to a parameter that
