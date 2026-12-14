@@ -40,6 +40,13 @@ facts that no form fits, cut by its deadline of 4 s, made 80 020 472
 steps at each of two runs. Red with the cputime clock as the default
 (77 867 183 and 75 976 756 steps).
 
+The auto model's live run after it (coding/endpoint/README.md, the
+seventh run) derived only `digit_sum`. `is_prime`'s nine Miller-Rabin
+helpers spent the function's eight questions, and `count_primes` failed
+on a repair of a concept that nothing called any more. The agent wrote
+the three functions itself, and its 14 tests pass. NOTDONE.md has the
+four findings.
+
 ## 2.24.12: a fold five folds deep, two ranges, a chain over two parameters
 
 The last three open items of 2.17.0 (NOTDONE.md): the search's chains of

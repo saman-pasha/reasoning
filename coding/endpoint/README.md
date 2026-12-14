@@ -198,7 +198,7 @@ merges the provider into `~/.config/opencode/opencode.json`, and
 `opencode2 models` then lists the `reasoning/...` models (twelve
 through 2.18, four since 2.19.0).
 
-### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1, 2.21.0, 2.23.0)
+### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1, 2.21.0, 2.23.0, 2.24.13)
 
 With OpenCode 2.5.1 and the configuration above, on a local endpoint
 whose backend was the test environment's model (a thinking model behind
@@ -221,6 +221,7 @@ opencode2 run --standalone --auto -m reasoning/python "$(cat task.txt)"
 | 2.20.1, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 163 s | 7, and a title | 78 708, 72 192; 3 364 | 6, each with text | 5 files, 37 tests pass |
 | 2.21.0, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 552 s | 6, and two titles | 75 169, 66 304; 2 635 | 12 with text, and 2 that stopped at `max_tokens` with no text, each asked again at 16 000 | 5 files, 29 tests pass |
 | 2.23.0, `reasoning/auto` | 3 of 3 | 480 s | 5, and two titles | 74 497, 61 056; 8 844 | 6 with text, and 3 that stopped at `max_tokens` with no text, each asked again at 16 000 | 5 files, 49 tests pass |
+| 2.24.13, `reasoning/auto` | 1 of 3 (`digit_sum`) | 732 s | 8, and two titles | 94 778, 84 864; 6 838 | 14 with text (2 of them cut part way at `max_tokens`), and 3 with no text: 2 that stopped at 8 000, each asked again at 16 000, and 1 that stopped at 16 000 | 5 files, 14 tests pass |
 
 What the first run found, and 2.18.1 changed:
 
@@ -342,6 +343,56 @@ and the three functions agree with brute force on the fifth run's ranges.
 strong pseudoprimes (3215031751, 341550071728321); `count_primes` gives
 9 592 for 100 000 and 78 498 for a million. The CLI answers as the task
 says.
+
+The seventh run (2.24.13) was the sixth again, with the concepts shared
+between the functions of one task (2.24.0) and the search of 2.24.1 to
+2.24.13. Only `digit_sum` was derived, from its first answer: `Start with
+x = n, s = 0. While x != 0, x becomes quot(x, 10), s becomes s +
+abs(rem(x, 10)).` `is_prime`'s first reply stopped at `max_tokens`
+(8 000) with no text. Asked again at 16 000, it gave a Miller-Rabin test
+with the sixth run's seven bases, over nine helper concepts
+(`is_prime_check`, `miller_rabin_witness`, `check_witness`,
+`squared_to_s`, `mod_pow`, `mul_mod`, `add_mod`, `odd_part`,
+`count_twos`). The check found edge faults in all nine: products past 64
+bits (`mul_mod(9223372036854775807, 3, 5)` raises int_overflow), a
+division by zero (`miller_rabin_witness(2, 0, 1, 3)`) and loops of more
+than a million steps (`count_twos(1)`, `odd_part(1)`). The one repair
+question for the nine stopped at `max_tokens` part way through its text,
+and it answered `is_prime_check` alone. Then each of the others was asked
+alone, a question each. After six of them, the function's eight questions
+(`CODING_ENDPOINT_DERIVE_QUESTIONS`) were spent, and `is_prime` was not
+derived.
+
+Thus `count_primes`'s derive had no known concept (`KNOWN CONCEPTS: none
+yet`): only the concepts of a derived function are shared. Its first
+reply was the sixth run's case with a count. Its `is_prime` had a count
+inside a formula, which did not read, and the first repair made the count
+a concept, `count_small_divisors`. At 2147483647, the edges of all three
+concepts took more than a million steps. The repair question for the
+three stopped at `max_tokens` part way, in the middle of a fact
+(`FACT: count_primes(2) is`), and one repair went on that fact; then
+`count_primes` had the range -2 147 483 648 to 2 000. `is_prime`, asked
+alone, came back as a test of the divisors up to the square root through
+a new helper, `has_divisor`, and did not call `count_small_divisors`.
+But `count_small_divisors` was still on the list of the concepts that the
+cut reply had not answered, and it was asked alone too. The model spent
+that question on a new design (a Miller-Rabin test again, for a concept
+that nothing called). Its reply stopped at 8 000 and again at 16 000 with
+no text, the call failed, and `count_primes` was not derived
+(NOTDONE.md). Of the 17 derive calls, the 14 that had text used 15 287
+input tokens past the cache and 61 084 output. Two replies with no text
+(at 8 000) are in the cache; the third (at 16 000) is not, because the
+cache keeps no reply with no text at the last try. The first request
+took 732 s, the longest of the seven runs, most of it the derive calls;
+the seven requests after it had the same note (`"derived":1` in the
+trace) in 1.0 to 12.5 s each. The agent wrote all three functions itself
+(trial division by 6k - 1 and 6k + 1, a sieve over a `bytearray`, the
+digits of `abs(n)`). Its 14 tests pass, and the three functions agree
+with brute force on the fifth run's ranges. `is_prime` is true of 2^31 -
+1, 1 000 000 007 and 999 999 999 989 and false of the two strong
+pseudoprimes of the sixth run, but its trial division of 2^61 - 1 did not
+end in two minutes. `count_primes` gives 9 592 for 100 000 and 78 498 for
+a million. The CLI answers as the task says.
 
 ## The derived functions (method B)
 
