@@ -1806,13 +1806,84 @@ dv_read(Reply, W, Known, C, Faults, Lifted) :-
                 append(Calls0, Calls1, Calls2),
                 exclude(dv_self(N), Calls2, Calls3),
                 sort(Calls3, Calls),
-                append([F3, F4, F5, F6, F8], Faults),
+                (   F3 == [] -> dv_end_case_faults(Line, Sig, Facts, Ranges, F9) ; F9 = [] ),
+                append([F3, F4, F5, F6, F8, F9], Faults),
                 C = c(N, Sig, Reply, def(Comp, Requires, Ranges, Facts, Calls, Line))
             )
         )
     ).
 
 dv_self(N, N/_).
+
+%% ---- a case that writes out the outcomes at the range's end (since 2.24.5)
+%%
+%% The endpoint's live run (2.18.1): count_primes failed the edge check
+%% at count_primes(2147483647), more than a million steps, and the repair
+%% was `count_primes(n) is 0 when n < 2, 105097565 when n >= 2147483647,
+%% 105097564 when n >= 2147483646, and count_primes_slow(n) otherwise',
+%% which the check took. A case whose value is a number past every fact's
+%% value, and whose condition holds at no fact's input and at an end of
+%% the range (each parameter at its range's end, or at an int's end where
+%% no RANGE says), is an outcome written out where the definition cannot
+%% go. It is refused, and the fault says what to give. A condition the
+%% evaluation here cannot read (a call, a list) is no such case.
+dv_end_case_faults(Line0, sig(N, Ps, _), Facts, Ranges, Faults) :-
+    dv_strip_dot(Line0, Line),
+    (   dv_find_top(Line, ' is ', _, R),
+        catch(dv_cases(R, Cases, _), _, fail),
+        findall(A, ( member(fact(N, _, value(O)), Facts), number(O), A is abs(O) ), As),
+        As \== []
+    ->  max_list(As, Most),
+        findall(F, ( member(V0-C0, Cases),
+                     dv_e(V0, V), atom(V), atom_number(V, X), abs(X) > Most,
+                     dv_e(C0, C), plan_formula(C, ok(AST)),
+                     forall(member(fact(N, Args, _), Facts), dv_case_value(AST, Ps, Args, false)),
+                     dv_case_at_end(AST, Ps, Ranges),
+                     format(atom(F), 'DEFINITION: the case `~w when ~w\' holds at no fact\'s input but at an end of the range, and gives ~w, past every fact\'s value: an outcome is not written out where the definition cannot go; give a definition that reaches it, or a RANGE that ends where the definition can go', [V0, C0, V0]) ),
+                Faults)
+    ;   Faults = []
+    ).
+
+%% The value of a condition at some inputs (ints and floats alone).
+dv_case_value(AST, Ps, Args, V) :-
+    findall(P-A, ( nth1(I, Ps, P-_), nth1(I, Args, A) ), Env),
+    forall(member(_-A, Env), number(A)),
+    catch(dv_cv(AST, Env, V0), _, fail),
+    V = V0.
+
+%% An end of the range where the condition holds: each parameter at its
+%% RANGE's least or greatest value, an int's where none is said.
+dv_case_at_end(AST, Ps, Ranges) :-
+    findall(Ends, ( member(P-T, Ps),
+                    (   memberchk(range(P, Lo, Hi), Ranges), number(Lo), number(Hi) -> Ends = [Lo, Hi]
+                    ;   T == int -> Ends = [-2147483648, 2147483647]
+                    ;   Ends = []
+                    ) ),
+            EndsL),
+    maplist(member, Args, EndsL),
+    dv_case_value(AST, Ps, Args, true),
+    !.
+
+dv_cv(num(_, X), _, X).
+dv_cv(bool(B), _, B).
+dv_cv(name(X), Env, V) :- memberchk(X-V, Env).
+dv_cv(un(neg, A), Env, V) :- dv_cv(A, Env, X), number(X), V is -X.
+dv_cv(un(not, A), Env, V) :- dv_cv(A, Env, X), dv_cnot(X, V).
+dv_cv(bin(Op, A, B), Env, V) :- dv_cv(A, Env, X), dv_cv(B, Env, Y), dv_cop(Op, X, Y, V).
+
+dv_cnot(true, false).
+dv_cnot(false, true).
+
+dv_cop(and, X, Y, V) :- memberchk(X, [true, false]), memberchk(Y, [true, false]), ( X == true, Y == true -> V = true ; V = false ).
+dv_cop(or, X, Y, V) :- memberchk(X, [true, false]), memberchk(Y, [true, false]), ( ( X == true ; Y == true ) -> V = true ; V = false ).
+dv_cop(Op, X, Y, V) :-
+    number(X), number(Y),
+    (   memberchk(Op-G, [gt-(>), ge-(>=), lt-(<), le-(=<), eq-(=:=), ne-(=\=)])
+    ->  T =.. [G, X, Y], ( call(T) -> V = true ; V = false )
+    ;   Op == add -> V is X + Y
+    ;   Op == sub -> V is X - Y
+    ;   Op == mul -> V is X * Y
+    ).
 
 dv_read_fault(Tagged, _, F) :-
     findall(x, member(definition-_, Tagged), [_, _|_]),

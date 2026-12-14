@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, tree,
+    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, end_case, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -1183,6 +1183,49 @@ rebuilt :-
     program_rebuild(count_primes, [IP, CD], [], R3),
     ( R3 = failed(_) -> G3 = failed ; G3 = R3 ),
     check('no root among the concepts: failed', G3, failed).
+
+end_case :-
+    section('a case that writes out the outcomes at the range\'s end: refused'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\ntri(n: int)', derive,
+            ['DEFINITION: tri(n) is 0 when n < 1, 2305843008139952128 when n >= 2147483647, 2305843005992468481 when n >= 2147483646, and the sum of v for v from 1 to n otherwise.',
+             'RANGE: n is from 0 to 2147483647.',
+             'FACT: tri(0) is 0.', 'FACT: tri(1) is 1.', 'FACT: tri(4) is 10.', 'FACT: tri(10) is 55.']),
+    td_stub('YOUR LAST ANSWER', derive_repair,
+            ['DEFINITION: tri(n) is 0 when n < 1, and n * (n + 1) quot 2 otherwise.',
+             'RANGE: n is from 0 to 2147483647.',
+             'FACT: tri(0) is 0.', 'FACT: tri(1) is 1.', 'FACT: tri(4) is 10.', 'FACT: tri(10) is 55.']),
+    program_derive('tri(n: int) -> int: the sum of the integers from 1 to n.', [name(tri), probes(0), infer(false)], R),
+    (   R = planned(P, _, Log)
+    ->  findall(N-NF, ( member(round(N, Fs), Log), length(Fs, NF) ), Rs),
+        check('the two cases refused, the definition asked again', Rs, [derive(tri)-2, derive_repair(tri)-0]),
+        (   Log = [round(_, [F1|_])|_], sub_atom(F1, 0, _, _, 'DEFINITION: the case `2305843008139952128 when n >= 2147483647\' holds at no fact\'s input but at an end of the range')
+        ->  G1 = said
+        ;   G1 = Log
+        ),
+        check('the fault names the case', G1, said),
+        findall(X, ( member(X, [0, 1, 4, 10, 1000, 2147483646, 2147483647]), W is X * (X + 1) // 2,
+                     program_call(P, tri, [X], O), O \== value(W) ), Bad),
+        check('the program right at the facts and at the range\'s end', Bad, [])
+    ;   check('tri derived', R, planned)
+    ),
+    %% the forms read alone: the faults of each
+    Fs2 = [fact(count_primes, [1], value(0)), fact(count_primes, [2], value(1)),
+           fact(count_primes, [10], value(4)), fact(count_primes, [100], value(25))],
+    findall(NF2, ( member(L2-Rg2, [
+        'count_primes(n) is 0 when n < 2, 105097565 when n >= 2147483647, 105097564 when n >= 2147483646, and count_primes_slow(n) otherwise.'-[range(n, 0, 2147483647)],
+        'count_primes(n) is 0 when n < 2, 105097565 when n >= 2147483647, and count_primes_slow(n) otherwise.'-[],
+        'count_primes(n) is -1 when n < 0, and count_primes_slow(n) otherwise.'-[range(n, -100, 100)],
+        'count_primes(n) is 0 when n < 2, 1 when n == 2, and count_primes_slow(n) otherwise.'-[range(n, -100, 100)],
+        'count_primes(n) is 99 when n > 1000, and count_primes_slow(n) otherwise.'-[range(n, -100, 100)],
+        'count_primes(n) is 99 when n > 50, and count_primes_slow(n) otherwise.'-[range(n, -100, 1000)],
+        'count_primes(n) is 99 when is_big(n), and count_primes_slow(n) otherwise.'-[range(n, -100, 1000)],
+        'count_primes(n) is the number of v from 2 to n such that is_prime(v).'-[]]),
+                   dv_end_case_faults(L2, sig(count_primes, [n-int], int), Fs2, Rg2, F2s),
+                   length(F2s, NF2) ),
+            NFs2),
+    check('the forms: two such cases, one with no RANGE (an int\'s end), and six that are none', NFs2, [2, 1, 0, 0, 0, 0, 0, 0]),
+    retractall(reason_live_stub(_, _, _)).
 
 td_count_even(N, C) :- ( N < 0 -> C = 0 ; C is N // 2 + 1 ).
 

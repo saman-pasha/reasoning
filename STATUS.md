@@ -12,6 +12,39 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.5: a case that writes out the outcomes at the range's end is refused
+
+The open item of 2.18.1 (NOTDONE.md): the endpoint's live run asked
+`count_primes(n: int) -> int`, its program failed the edge check at
+`count_primes(2147483647)` (more than a million steps), and the repair
+was `count_primes(n) is 0 when n < 2, 105097565 when n >= 2147483647,
+105097564 when n >= 2147483646, and count_primes_slow(n) otherwise`,
+which the check took.
+
+- **A case is refused where all three hold** (coding/plan/derive.pl,
+  `dv_end_case_faults/5`, read with the definition by `dv_read/6`): its
+  value is a number past every fact's value (in magnitude); its condition
+  is false at every fact's input; and it is true at an end of the range,
+  each parameter at its RANGE's least or greatest value, or at an int's
+  (-2147483648, 2147483647) where no RANGE says. The fault names the case
+  and says to give a definition that reaches it, or a RANGE that ends
+  where the definition can go; the concept is asked again.
+- **A condition the reasoning cannot evaluate is no such case**: the
+  evaluation (`dv_cv/3`) takes numbers, the parameters, the comparisons,
+  and, or, not, +, - and *; a call or a list in the condition, or a
+  parameter that is no number, gives no fault.
+- `-1 when n < 0` is not refused (its value is no bigger than the
+  facts'), nor `99 when n > 1000` with a RANGE that ends at 100 (it holds
+  at no end), nor a case a fact's input meets.
+
+Tests: test/derive.pl's `end_case` (a triangle number whose first answer
+writes out tri(2147483647) and tri(2147483646): both cases refused, the
+definition asked again, the program right at the facts and at the
+range's end; eight forms read alone). Red with the check taken out (the
+written-out program taken with no repair, as in the live run), with the
+value rule taken out (`-1 when n < 0` refused) and with the end rule
+taken out (`99 when n > 1000` refused).
+
 ## 2.24.4: a function a later function's name names is built again
 
 The open item of 2.23.0 (NOTDONE.md): since 2.24.0 a task's functions

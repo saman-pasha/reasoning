@@ -403,6 +403,11 @@ session must keep:
   `starting from` or `or` goes on the part before it. The concept becomes
   a fact sheet (`dv_sheet/3`) and the check is method A's: the program,
   the facts by the reference, the edges.
+* **A case that writes out outcomes at the range's end is refused**
+  (2.24.5, `dv_end_case_faults/5`): its value a number past every fact's
+  value, its condition false at every fact's input and true at an end of
+  the range. Only a condition `dv_cv/3` can evaluate is asked: a call in
+  it gives no fault.
 * **A form in parentheses inside a formula is a helper** (2.24.2,
   `dv_lift/4`): `n >= 2 and (the number of v from 2 to n - 1 such that n
   rem v == 0) == 0` is read as `n >= 2 and count_for_is_prime(n) == 0`,
