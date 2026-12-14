@@ -12,6 +12,55 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.12: a fold five folds deep, two ranges, a chain over two parameters
+
+The last three open items of 2.17.0 (NOTDONE.md): the search's chains of
+helpers were four folds deep at most, the two folds of `diamond` ran over
+one range, and no chain held a helper of two parameters.
+
+- **A fold five folds deep** (coding/plan/infer.pl, the form `nested5`):
+  four helpers, each a fold of the next's values, nested4's with a third
+  middle. All the shapes of the second and third middles are 8 649 for
+  one first middle, so the form has two stages, each half of its time:
+  the second and the third middle sums first (nine for one first middle),
+  then all the shapes. The words triple and cumulative put it first.
+- **Two folds that share a helper over different ranges** (the form
+  `diamond`): where no pair of shapes over one range gives the facts,
+  the two folds go over two of the first twelve ranges, f + h, f - h or
+  f * h, h looked up by the values it must have: `primes_between(n) is
+  count_for_NAME(n) - count_2_for_NAME(n)`, the first the number of the
+  v from 1 to n + n such that count_3_for_NAME(v) == 2, the second from
+  1 to n. A helper's facts are now its values at the end of its own
+  range (`inf_dm_hvt/8`; through 2.24.11 the run to each k, right only
+  where the range ends at the parameter). The words between and
+  interval put the form first.
+- **A helper of a helper of two parameters** (the form `chain2`): the
+  outer a fold of a middle helper of one parameter, the middle a fold of
+  nested2's inner helper of two: `cumulative_totient(n) is the sum of
+  count_for_NAME(v) for v from 1 to n`, `count_for_NAME(n) is the number
+  of v from 1 to n such that count_2_for_NAME(n, v) < 2`,
+  `count_2_for_NAME(n, m) is the number of v from 1 to m such that ((m
+  rem v) == 0) and ((n rem v) == 0)`. The inner's rows past nested2's
+  grid are run directly and kept for the inner (`inf_c2_rows/5`), the
+  middle's values are made from 0 to 12, a middle of values seen before
+  is not tried again, and a range is tried where four facts or more end
+  in 0 to 12. Its first cut found nothing in 60 s: a range with three
+  facts (`n * n`) let two middles in three fit, and each ran the other
+  facts directly. The words totient and cumulative put it first.
+- **The order of the forms one word hints** is the order of the clauses
+  of `inf_word_/2`: chain2's clause comes after nested2's, so `totient`
+  still tries nested2 first. nested5 and chain2 come after diamond in
+  the list of all the forms, so a search that does not hint them is as
+  it was until diamond.
+
+Tests: test/infer.pl's inner section, triple_cumulative_prime_count
+(5.5 s, the inputs to 20: the program's work grows as n to the fifth),
+primes_between (5.3 s) and cumulative_totient (12.7 s), each held to a
+reference on inputs the facts do not have. Red with nested5 taken out
+(triple_cumulative_prime_count), with diamond's second stage taken out
+(primes_between), with the helper's facts the old run (primes_between)
+and with chain2 taken out (cumulative_totient).
+
 ## 2.24.11: two accumulators, and an accumulator of five states
 
 The open item of 2.17.0 (NOTDONE.md): the iteration's accumulator stage

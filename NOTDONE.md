@@ -14,15 +14,3 @@ out of this file; when a release finds a new one, it comes here.
   2.24.2 as at 2.24.3; lesson 16's is_perfect section, the same. A
   search could count its steps, not the clock, or a test could take the
   deadline from a probe of the box's speed.
-
-## From 2.17.0 (coding/plan/infer.pl, the search of method B)
-
-STATUS.md's 2.17.0 entry has what was done and the numbers.
-
-- **A fold five folds deep.** The form `nested4` puts two middle
-  helpers between the inner fold and the outer.
-- **Two folds that share a helper over different ranges.** The form
-  `diamond` runs both folds over v from the same A to n.
-- **A helper of a helper over two parameters.** `nested2` gives a helper
-  of two parameters, and `nested3` and `nested4` chains of helpers of
-  one; no chain holds a helper of two.

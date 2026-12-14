@@ -467,6 +467,31 @@ tn(sig(double_cumulative_prime_count, [n-int], int),
    [[N], S]>>aggregate_all(sum(C), ( between(1, N, V), aggregate_all(sum(P), ( between(1, V, W), tn_pi(W, P) ), C) ), S), Ins) :-
     findall([N], between(0, 30, N), Ins).
 
+%% Since 2.24.12: a fold five folds deep, four helpers each a fold of the
+%% next's values (triple_cumulative_prime_count: the sum over v of
+%% double_cumulative_prime_count(v)); the inputs to 20, the program's
+%% work growing as n to the fifth.
+tn(sig(triple_cumulative_prime_count, [n-int], int),
+   [[0]-0, [1]-0, [2]-1, [3]-5, [4]-14, [5]-31, [6]-59, [7]-102, [8]-164, [10]-361, [12]-686, [20]-4210],
+   [[N], S]>>aggregate_all(sum(C), ( between(1, N, V), aggregate_all(sum(D), ( between(1, V, W), aggregate_all(sum(P), ( between(1, W, U), tn_pi(U, P) ), D) ), C) ), S), Ins) :-
+    findall([N], between(0, 20, N), Ins).
+
+%% Since 2.24.12: two folds that share a helper over different ranges
+%% (primes_between: the number of the primes from n + 1 to n + n, the
+%% primes up to n + n less the primes up to n).
+tn(sig(primes_between, [n-int], int),
+   [[0]-0, [1]-1, [2]-1, [3]-1, [4]-2, [5]-1, [6]-2, [7]-2, [8]-2, [10]-4, [12]-4, [15]-4, [20]-4, [25]-6, [30]-7],
+   [[N], C]>>( N2 is N + N, tn_pi(N2, A), tn_pi(N, B), C is A - B ), Ins) :-
+    findall([N], between(0, 60, N), Ins).
+
+%% Since 2.24.12: a helper of a helper of two parameters
+%% (cumulative_totient: the sum over v of the totient of v, the
+%% totient's helper of v and of a second parameter).
+tn(sig(cumulative_totient, [n-int], int),
+   [[0]-0, [1]-1, [2]-2, [3]-4, [4]-6, [5]-10, [6]-12, [7]-18, [8]-22, [10]-32, [12]-46, [15]-72, [20]-128, [30]-278],
+   [[N], S]>>aggregate_all(sum(C), ( between(1, N, V), aggregate_all(count, ( between(1, V, W), G is gcd(V, W), G =:= 1 ), C) ), S), Ins) :-
+    findall([N], between(0, 60, N), Ins).
+
 tn_pi(V, C) :- aggregate_all(count, ( between(2, V, W), \+ ( between(2, W, D), D * D =< W, W mod D =:= 0 ) ), C).
 
 tn_prime(W) :- W >= 2, \+ ( between(2, W, D), D * D =< W, W mod D =:= 0 ).

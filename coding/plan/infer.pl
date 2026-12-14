@@ -258,6 +258,24 @@
 %%     along a linear window of four (the sum of the tetranacci numbers),
 %%     after four states, with the last sixth of the iteration's time.
 %%
+%% SINCE 2.24.12:
+%%   - A FOLD FIVE FOLDS DEEP (the form `nested5'): four helpers, each a
+%%     fold of the next's values (`triple_cumulative_prime_count(n) is the
+%%     sum of sum_for_NAME(v) for v from 1 to n'), the second and the third
+%%     middle sums in the first half of the time. The words triple and
+%%     cumulative put the form first;
+%%   - TWO FOLDS THAT SHARE A HELPER OVER DIFFERENT RANGES (the form
+%%     `diamond'): `primes_between(n) is count_for_NAME(n) -
+%%     count_2_for_NAME(n)', the first the number of the v from 1 to n + n
+%%     such that count_3_for_NAME(v) == 2, the second from 1 to n. The
+%%     words between and interval put the form first;
+%%   - A HELPER OF A HELPER OF TWO PARAMETERS (the form `chain2'): the
+%%     outer a fold of a middle helper of one parameter, the middle a fold
+%%     of nested2's inner helper of two (`cumulative_totient(n) is the sum
+%%     of count_for_NAME(v) for v from 1 to n', `count_for_NAME(n) is the
+%%     number of v from 1 to n such that count_2_for_NAME(n, v) == 1').
+%%     The words totient and cumulative put the form first.
+%%
 %% What the search does not do: a call of a known concept of three
 %% parameters on more than one formula, or of four parameters on
 %% anything but distinct variables, or of any
@@ -266,8 +284,12 @@
 %% a formula of size 8 or more (the median of three: `((a - b) * (a -
 %% c)) <= 0' is of size 9); an
 %% accumulator of six states, or of two accumulators along a window of
-%% three or more, or of three accumulators; a fold five folds deep; two folds that share a helper over different ranges, or a
-%% helper of a helper over two parameters.
+%% three or more, or of three accumulators; a fold six folds deep, or
+%% five deep whose second or third middle is no sum where every sum gave
+%% none in half the form's time; two folds over different ranges whose
+%% formula is a quot, or over ranges past the first twelve; a helper of
+%% a helper of a helper over two parameters, or a chain whose helper of
+%% two parameters is not the inner.
 
 :- use_module('coding/plan/sheet.pl').
 
@@ -308,6 +330,7 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     nb_setval('$inf_fds', none),
     nb_setval('$inf_nctx', none),
     nb_setval('$inf_n2ctx', none),
+    nb_setval('$inf_c2rows', none),
     nb_setval('$inf_nbig', none),
     nb_setval('$inf_iter3', none-none),
     nb_setval('$inf_upd', []),
@@ -327,7 +350,7 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     findall(K, ( member(K, KHs), memberchk(known(K, _, T, _), Ks) ), KHTs),
     inf_khint_forms(KHTs, Forms00, Forms0),
     (   memberchk(exclude(Excl0), Options) -> true ; Excl0 = [] ),
-    (   memberchk(helpers(true), Options) -> Excl = Excl0 ; Excl = [inner, nested, nested2, nested3, nested4, diamond|Excl0] ),
+    (   memberchk(helpers(true), Options) -> Excl = Excl0 ; Excl = [inner, nested, nested2, nested3, nested4, diamond, nested5, chain2|Excl0] ),
     exclude([F]>>( memberchk(F, Excl) ; F = cases(_), memberchk(cases, Excl) ), Forms0, Forms),
     (   memberchk(verify(Goal), Options) -> true ; Goal = inf_true ),
     (   memberchk(prefilter(Pre), Options) -> true ; Pre = inf_true ),
@@ -337,7 +360,7 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     inf_slice(Deadline, Slice, NF),
     inf_time_ok,
     inf_form(Form, G, Line),
-    ( memberchk(Form, [inner, nested, nested2, nested3, nested4, diamond]) -> true ; nb_setval('$inf_helpers', none) ),
+    ( memberchk(Form, [inner, nested, nested2, nested3, nested4, diamond, nested5, chain2]) -> true ; nb_setval('$inf_helpers', none) ),
     inf_names_param(Line, Head, PNs),
     catch(call(Pre, Line), _, fail),
     inf_verify(Goal, Line), !,
@@ -514,8 +537,10 @@ inf_word_(W, form(cases(big))) :- inf_cases_word(W).
 inf_word_(W, form(nested)) :- memberchk(W, [primes, perfects]).
 inf_word_(W, form(nested4)) :- memberchk(W, [double, iterated]).
 inf_word_(W, form(nested3)) :- memberchk(W, [primes, perfects, mean, average, avg, cumulative, running]).
-inf_word_(W, form(diamond)) :- memberchk(W, [mean, average, avg, ratio, share, fraction, proportion, prime, primes, perfect, perfects]).
+inf_word_(W, form(diamond)) :- memberchk(W, [mean, average, avg, ratio, share, fraction, proportion, prime, primes, perfect, perfects, between, interval]).
+inf_word_(W, form(nested5)) :- memberchk(W, [triple, cumulative]).
 inf_word_(W, form(nested2)) :- memberchk(W, [totient, phi, coprime, coprimes, relatively]).
+inf_word_(W, form(chain2)) :- memberchk(W, [totient, phi, coprime, coprimes, relatively, cumulative, running]).
 inf_word_(W, piece(divides)) :- memberchk(W, [totient, phi, coprime, coprimes]).
 inf_word_(W, piece(divides)) :- memberchk(W, [primes, perfects]).
 
@@ -536,7 +561,7 @@ inf_forms(Hs, T, Forms) :-
     findall(F, ( member(F, All), \+ memberchk(F, Hinted) ), Rest),
     append([formula(4)|Hinted], Rest, Forms).
 
-inf_all_forms(int, [affine, count, fold(sum), first, fold(product), fold(greatest), fold(least), formula(7), cases, iterate, inner, nested, nested2, nested3, nested4, diamond, cases(big)]).
+inf_all_forms(int, [affine, count, fold(sum), first, fold(product), fold(greatest), fold(least), formula(7), cases, iterate, inner, nested, nested2, nested3, nested4, diamond, nested5, chain2, cases(big)]).
 inf_all_forms(bool, [every, some, formula(7), cases, iterate, inner, cases(big)]).
 inf_all_forms(float, [affine, formula(7), fold(sum), cases, cases(big)]).
 inf_all_forms(string, [fold(text), formula(7), cases, iterate, cases(big)]).
@@ -966,12 +991,19 @@ inf_form(nested4, G, Line) :-
 %% nested form's shapes and a third, the sum of the v whose value passes a
 %% test; each shape's values at the facts are made once, from one running
 %% pass, and the formula is f + h, f - h, f * h (h looked up by the values
-%% it must have) or f quot h.
+%% it must have) or f quot h. Since 2.24.12 THE TWO FOLDS MAY RUN OVER
+%% DIFFERENT RANGES, where one range gives none of an inner's pairs: f
+%% over one of the first twelve ranges and h over another, f + h, f - h
+%% or f * h (the number of the primes from n + 1 to n + n:
+%% `count_for_NAME(n) - count_2_for_NAME(n)', the first over v from 1 to
+%% n + n, the second from 1 to n). A helper's facts are its values at the
+%% end of its own range.
 inf_form(diamond, G, Line) :-
     G = g(Head, [P-int], int, EWs, Hs, _),
     inf_time_ok,
     inf_lctx(G, 4, l(Ranges0, _, _, _, _, _)),
     inf_first_n(Ranges0, 6, Ranges),
+    inf_first_n(Ranges0, 12, Ranges12),
     findall(v(W), member(_-W, EWs), Want),
     inf_nested_ctx(P, Hs, KCap, NCtx),
     inf_fold_cands(NCtx, [P-int], Hs, 0, 4, Cands0),
@@ -981,14 +1013,20 @@ inf_form(diamond, G, Line) :-
     inf_fold_gen(Cands, NCtx, [], Seen, 300, Fd),
     Fd = fd(IOp, IA, IB, IC, FVec),
     GT =.. [g|FVec],
-    member(r(n(A), B, BV), Ranges),
-    inf_time_ok,
-    findall(BB, member(v(BB), BV), BBs), length(BBs, NB), length(BV, NB),
-    min_list(BBs, MinB), MinB >= 0,
-    max_list(BBs, MaxB), MaxB =< 3000,
-    inf_n3_gall(Fd, P, KCap, GT, MaxB, GA),
-    inf_dm_vecs(MaxB, A, GA, BBs, Vecs, VIx),
-    inf_dm_pair(Vecs, VIx, Want, Op, Sh1, Sh2), !,
+    (   member(r(n(A1), B1, BV), Ranges),
+        inf_time_ok,
+        inf_dm_range(Fd, P, KCap, GT, A1, BV, Vecs, VIx),
+        inf_dm_pair(Vecs, VIx, Want, Op, Sh1, Sh2),
+        A2 = A1, B2 = B1
+    ;   inf_time_ok,
+        findall(rv(A, B, Vecs, VIx),
+                ( member(r(n(A), B, BV), Ranges12), inf_dm_range(Fd, P, KCap, GT, A, BV, Vecs, VIx) ),
+                RVs),
+        member(rv(A1, B1, Vecs1, _), RVs),
+        member(rv(A2, B2, _, VIx2), RVs),
+        A1-B1 \== A2-B2,
+        inf_dm_pair2(Vecs1, VIx2, Want, Op, Sh1, Sh2)
+    ), !,
     inf_shape_kind(Sh1, K1), inf_shape_kind(Sh2, K2),
     inf_kind_names([K1, K2, IOp], Name, [N1, N2, IName]),
     format(atom(H1), '~w(~w)', [N1, P]), format(atom(H2), '~w(~w)', [N2, P]),
@@ -996,18 +1034,236 @@ inf_form(diamond, G, Line) :-
     Outer =.. [Op, p('$f'), p('$h')],
     inf_outer_text(Outer, ['$f'-H1, '$h'-H2], OT),
     format(atom(Line), '~w is ~w', [Head, OT]),
-    inf_nested_line(Sh1, H1, A, B, call(ICall, p('$g')), Line1),
-    inf_nested_line(Sh2, H2, A, B, call(ICall, p('$g')), Line2),
+    inf_nested_line(Sh1, H1, A1, B1, call(ICall, p('$g')), Line1),
+    inf_nested_line(Sh2, H2, A2, B2, call(ICall, p('$g')), Line2),
     ( IOp == count -> IForm = count ; IForm = fold(sum) ),
     inf_loop_line(IForm, IHead, n(IA), IB, IC, none, ILine),
-    inf_n3_run(0, KCap, Sh1, A, GT, v(0), M1Vals), M1T =.. [g|M1Vals],
-    inf_n3_run(0, KCap, Sh2, A, GT, v(0), M2Vals), M2T =.. [g|M2Vals],
-    inf_helper_facts(N1, M1T, A, KCap, F1),
-    inf_helper_facts(N2, M2T, A, KCap, F2),
-    inf_helper_facts(IName, GT, A, KCap, IFacts),
-    nb_setval('$inf_helpers', Line-[helper(N1, Line1, F1, on(P, A)),
-                                    helper(N2, Line2, F2, on(P, A)),
-                                    helper(IName, ILine, IFacts, on(P, A))]).
+    inf_dm_hvt(Fd, P, KCap, GT, Sh1, A1, B1, M1T),
+    inf_dm_hvt(Fd, P, KCap, GT, Sh2, A2, B2, M2T),
+    inf_helper_facts(N1, M1T, A1, KCap, F1),
+    inf_helper_facts(N2, M2T, A2, KCap, F2),
+    inf_helper_facts(IName, GT, A1, KCap, IFacts),
+    nb_setval('$inf_helpers', Line-[helper(N1, Line1, F1, on(P, A1)),
+                                    helper(N2, Line2, F2, on(P, A2)),
+                                    helper(IName, ILine, IFacts, on(P, A1))]).
+
+%% nested5 (since 2.24.12): A FOLD FIVE FOLDS DEEP, four helpers each a
+%% fold of the next's values: nested4's with a third middle (the triple
+%% cumulative count of the primes: `the sum of sum_for_NAME(v) for v
+%% from 1 to n', `sum_for_NAME(n) is the sum of sum_2_for_NAME(v) for v
+%% from 1 to n', `sum_2_for_NAME(n) is the sum of count_for_NAME(v) for v
+%% from 1 to n', then nested4's two). Two stages, each half of the form's
+%% time: the second and the third middle sums first (a cumulative of a
+%% cumulative: nine of them a first middle, where all the shapes are
+%% 8 649), then all the shapes. The words triple and cumulative put the
+%% form first.
+inf_form(nested5, G, Line) :-
+    G = g(Head, Ps, int, EWs, Hs, _),
+    member(P-int, Ps),
+    inf_time_ok,
+    inf_lctx(G, 4, l(Ranges0, _, Envs, _, _, _)),
+    inf_first_n(Ranges0, 12, Ranges),
+    findall(W, member(_-W, EWs), Wants),
+    inf_nested_ctx(P, Hs, KCap, NCtx),
+    inf_fold_cands(NCtx, [P-int], Hs, 0, 4, Cands0),
+    include([c(_, _, _, _, _, IBV)]>>forall(nth0(K, IBV, v(X)), ( integer(X), X =< K + 2 )), Cands0, Cands),
+    sub_atom(Head, Bo, 1, _, '('), sub_atom(Head, 0, Bo, _, Name),
+    nb_getval('$inf_form_deadline', FD),
+    (   inf_iter_share(FD, 0.5), Upper = sums
+    ;   nb_setval('$inf_form_deadline', FD), Upper = all
+    ),
+    empty_assoc(Seen0), nb_setval('$inf_n3seen', Seen0),
+    empty_assoc(Seen),
+    inf_fold_gen(Cands, NCtx, [], Seen, 300, Fd),
+    Fd = fd(IOp, IA, IB, IC, FVec),
+    GT =.. [g|FVec],
+    member(A2, [1, 0, 2]),
+    inf_nested_shape(MSh1),
+    inf_time_ok,
+    inf_n3_middle(MSh1, A2, GT, KCap, M1Vals),
+    inf_n3_new(m1(M1Vals)),
+    M1T =.. [g|M1Vals],
+    member(A3, [1, 0, 2]),
+    inf_n5_shape(Upper, MSh2),
+    inf_n3_middle(MSh2, A3, M1T, KCap, M2Vals),
+    inf_n3_new(m2(M2Vals)),
+    M2T =.. [g|M2Vals],
+    member(A4, [1, 0, 2]),
+    inf_n5_shape(Upper, MSh3),
+    inf_time_ok,
+    inf_n3_middle(MSh3, A4, M2T, KCap, M3Vals),
+    inf_n3_new(m3(M3Vals)),
+    M3T =.. [g|M3Vals],
+    member(r(n(A), B, BV), Ranges),
+    inf_nested_items(BV, Envs, Wants, A, KCap, M3T, Small, Big0),
+    findall(Sh, ( inf_nested_shape(Sh), inf_nested_fits(Sh, Small) ), Shs),
+    Shs \== [],
+    exclude([B1-_]>>( B1 > 400 ), Big0, Big),
+    inf_nk_big(Big, A, KCap, P, Fd, [MSh1-A2, MSh2-A3, MSh3-A4], BigIts),
+    member(Sh, Shs),
+    inf_nested_fits(Sh, BigIts), !,
+    inf_shape_kind(MSh3, K3), inf_shape_kind(MSh2, K2), inf_shape_kind(MSh1, K1),
+    inf_kind_names([K3, K2, K1, IOp], Name, [M3Name, M2Name, M1Name, IName]),
+    format(atom(M3Head), '~w(~w)', [M3Name, P]), format(atom(M3Call), '~w(v)', [M3Name]),
+    format(atom(M2Head), '~w(~w)', [M2Name, P]), format(atom(M2Call), '~w(v)', [M2Name]),
+    format(atom(M1Head), '~w(~w)', [M1Name, P]), format(atom(M1Call), '~w(v)', [M1Name]),
+    format(atom(IHead), '~w(~w)', [IName, P]), format(atom(ICall), '~w(v)', [IName]),
+    inf_nested_line(Sh, Head, A, B, call(M3Call, p('$g')), Line),
+    inf_nested_line(MSh3, M3Head, A4, p(P), call(M2Call, p('$g')), M3Line),
+    inf_nested_line(MSh2, M2Head, A3, p(P), call(M1Call, p('$g')), M2Line),
+    inf_nested_line(MSh1, M1Head, A2, p(P), call(ICall, p('$g')), M1Line),
+    ( IOp == count -> IForm = count ; IForm = fold(sum) ),
+    inf_loop_line(IForm, IHead, n(IA), IB, IC, none, ILine),
+    inf_helper_facts(M3Name, M3T, A, KCap, M3Facts),
+    inf_helper_facts(M2Name, M2T, A4, KCap, M2Facts),
+    inf_helper_facts(M1Name, M1T, A3, KCap, M1Facts),
+    inf_helper_facts(IName, GT, A2, KCap, IFacts),
+    nb_setval('$inf_helpers', Line-[helper(M3Name, M3Line, M3Facts, on(P, A)),
+                                    helper(M2Name, M2Line, M2Facts, on(P, A4)),
+                                    helper(M1Name, M1Line, M1Facts, on(P, A3)),
+                                    helper(IName, ILine, IFacts, on(P, A2))]).
+
+%% chain2 (since 2.24.12): A HELPER OF A HELPER OF TWO PARAMETERS, a
+%% fold of a fold of a fold whose inner is nested2's: the outer a count
+%% or a sum over v of a middle helper of one int parameter, the middle a
+%% count or a sum over v from 0, 1 or 2 to its parameter of the inner
+%% helper of the middle's parameter and of v, the inner a fold of the two
+%% (the sum of the totients: `cumulative_totient(n) is the sum of
+%% count_for_NAME(v) for v from 1 to n', `count_for_NAME(n) is the number
+%% of v from 1 to n such that count_2_for_NAME(n, v) == 1',
+%% `count_2_for_NAME(n, m) is the number of v from 1 to m such that ((n
+%% rem v) == 0) and ((m rem v) == 0)'). The inner's values are nested2's
+%% grid (the first parameter 0 to 8, the second 0 to 10) and past it run
+%% directly, a row of the first parameter at a time, kept for the inner;
+%% the middle's are made from 0 to 12, and a middle of values seen before
+%% (with another inner too) is not tried again. A range is tried where
+%% four facts or more end in 0 to 12 (with three, `n * n' at 0, 1 and 2,
+%% one middle in two fitted and was run on the others); a fact whose
+%% range ends past 12 is run directly up to 60, and past that left to the
+%% check. The words totient, phi, coprime, coprimes, relatively,
+%% cumulative and running put the form first.
+inf_form(chain2, G, Line) :-
+    G = g(Head, Ps, int, EWs, Hs, _),
+    member(P-int, Ps),
+    inf_time_ok,
+    once(( member(Q, [m, k, j]), Q \== P )),
+    inf_lctx(G, 4, l(Ranges0, _, Envs, _, _, _)),
+    inf_first_n(Ranges0, 12, Ranges),
+    findall(W, member(_-W, EWs), Wants),
+    inf_nested2_ctx(P, Q, Hs, NCtx),
+    inf_fold_cands(NCtx, [P-int, Q-int], Hs, 0, 4, Cands0),
+    include([c(_, _, _, _, _, IBV)]>>forall(nth0(I, IBV, X0),
+                                            ( X0 = v(X), integer(X), K1 is I // 11, K2 is I mod 11, X =< max(K1, K2) + 2 )),
+            Cands0, Cands),
+    sub_atom(Head, Bo, 1, _, '('), sub_atom(Head, 0, Bo, _, Name),
+    empty_assoc(Seen0), nb_setval('$inf_n3seen', Seen0),
+    empty_assoc(Seen),
+    inf_fold_gen(Cands, NCtx, [], Seen, 300, Fd),
+    Fd = fd(IOp, IA, IB, IC, FVec),
+    GT =.. [g|FVec],
+    inf_c2_rows(Fd, P, Q, 12, Rows),
+    member(A2, [1, 0, 2]),
+    inf_nested_shape(MSh),
+    inf_time_ok,
+    findall(MV, ( between(0, 12, N), N1 is N + 1, arg(N1, Rows, Row), inf_n3_over(MSh, A2, N, Row, v(0), MV) ), MVals),
+    \+ ( MVals = [M0|_], maplist(==(M0), MVals) ),
+    inf_n3_new(c2(MVals)),
+    MT =.. [g|MVals],
+    member(r(n(A), B, BV), Ranges),
+    inf_nested_items(BV, Envs, Wants, A, 12, MT, Small, Big0),
+    Small = [_, _, _, _|_],
+    findall(Sh, ( inf_nested_shape(Sh), inf_nested_fits(Sh, Small) ), Shs),
+    Shs \== [],
+    exclude([B1-_]>>( B1 > 60 ), Big0, Big),
+    inf_c2_big(Big, A, P, Q, Fd, MSh, A2, BigIts),
+    member(Sh, Shs),
+    inf_nested_fits(Sh, BigIts), !,
+    inf_shape_kind(MSh, MK),
+    inf_kind_names([MK, IOp], Name, [MName, IName]),
+    format(atom(MHead), '~w(~w)', [MName, P]), format(atom(MCall), '~w(v)', [MName]),
+    format(atom(IHead), '~w(~w, ~w)', [IName, P, Q]), format(atom(ICall), '~w(~w, v)', [IName, P]),
+    inf_nested_line(Sh, Head, A, B, call(MCall, p('$g')), Line),
+    inf_nested_line(MSh, MHead, A2, p(P), call(ICall, p('$g')), MLine),
+    ( IOp == count -> IForm = count ; IForm = fold(sum) ),
+    inf_loop_line(IForm, IHead, n(IA), IB, IC, none, ILine),
+    inf_helper_facts(MName, MT, A, 12, MFacts),
+    findall(fact(IName, [K1, K2], value(X)),
+            ( between(1, 8, K1), between(A2, 10, K2), I is K1 * 11 + K2 + 1, arg(I, GT, v(X)) ), IFacts),
+    nb_setval('$inf_helpers', Line-[helper(MName, MLine, MFacts, on(P, A)),
+                                    helper(IName, ILine, IFacts, on2(P, Q, A2))]).
+
+%% The shapes' values at the ends of one range, by their values (none
+%% past 3000 or under 0).
+inf_dm_range(Fd, P, KCap, GT, A, BV, Vecs, VIx) :-
+    findall(BB, member(v(BB), BV), BBs), length(BBs, NB), length(BV, NB),
+    min_list(BBs, MinB), MinB >= 0,
+    max_list(BBs, MaxB), MaxB =< 3000,
+    inf_n3_gall(Fd, P, KCap, GT, MaxB, GA),
+    inf_dm_vecs(MaxB, A, GA, BBs, Vecs, VIx).
+
+%% Two shapes over two ranges and the formula of their values that
+%% gives the facts' (since 2.24.12): the shapes may be the same.
+inf_dm_pair2(Vecs1, VIx2, Want, Op, Sh1, Sh2) :-
+    member(Sh1-FV1, Vecs1),
+    member(Op, [add, sub, mul]),
+    inf_dm_need(Op, FV1, Want, FV2),
+    get_assoc(FV2, VIx2, Sh2).
+
+%% A helper's values at 0 to KCap: the shape over v from A to the end of
+%% its range at each (since 2.24.12; through 2.24.11 the run to each k,
+%% right only where the range ends at the parameter), e(range) where the
+%% end is no int from 0 to 3000.
+inf_dm_hvt(Fd, P, KCap, GT, Sh, A, B, VT) :-
+    findall(BK, ( between(0, KCap, K),
+                  ( inf_eval(B, [P-K], v(BK0)), integer(BK0), BK0 >= 0, BK0 =< 3000 -> BK = BK0 ; BK = none ) ), BKs),
+    include(integer, BKs, Ints), max_list([0|Ints], MaxBK),
+    inf_n3_gall(Fd, P, KCap, GT, MaxBK, GA),
+    inf_n3_run(0, MaxBK, Sh, A, GA, v(0), Run), RT =.. [g|Run],
+    findall(X, ( member(BK, BKs), ( integer(BK) -> BK1 is BK + 1, arg(BK1, RT, X) ; X = e(range) ) ), Vals),
+    VT =.. [g|Vals].
+
+%% The shapes of nested5's second and third middles: sums, then all.
+inf_n5_shape(sums, sum).
+inf_n5_shape(all, Sh) :- inf_nested_shape(Sh).
+
+%% The inner's row at N: its values at N and 0 to 10.
+inf_c2_row(GT, N, Row) :-
+    I0 is N * 11,
+    findall(GV, ( between(1, 11, J), I is I0 + J, arg(I, GT, GV) ), GVs),
+    Row =.. [g|GVs].
+
+%% The inner's rows from 0 to MaxB, each its values at the row and 0
+%% to it: the grid's up to 8, run directly past it; made once an inner.
+inf_c2_rows(Fd, P, Q, MaxB, RowsT) :-
+    (   nb_current('$inf_c2rows', Fd0-M0-R0), Fd0 == Fd, M0 >= MaxB
+    ->  RowsT = R0
+    ;   Fd = fd(Op, IA, IB, IC, FVec),
+        GT =.. [g|FVec],
+        findall(Row, ( between(0, MaxB, N),
+                       (   N =< 8 -> inf_c2_row(GT, N, Row)
+                       ;   findall(GV, ( between(0, N, M), inf_nested2_at(Op, IA, IB, IC, P, Q, N, M, GV) ), GVs),
+                           Row =.. [g|GVs]
+                       ) ), Rows),
+        RowsT =.. [rows|Rows],
+        nb_setval('$inf_c2rows', Fd-MaxB-RowsT)
+    ).
+
+%% The big facts' items: the middle's value at each v from A to the
+%% fact's B, the inner run directly past the grid, made once a middle.
+inf_c2_big(Big0, A, P, Q, Fd, MSh, A2, Its) :-
+    keysort(Big0, Big1), pairs_values(Big1, Big),
+    (   Big == [] -> Its = []
+    ;   last(Big, big(_, MaxB, _)),
+        inf_c2_rows(Fd, P, Q, MaxB, RowsT),
+        findall(MV, ( between(0, MaxB, N), N1 is N + 1, arg(N1, RowsT, Row),
+                      inf_n3_over(MSh, A2, N, Row, v(0), MV) ), MVs),
+        MT =.. [g|MVs],
+        findall(it(Pairs, W),
+                ( member(big(_, B, W), Big),
+                  findall(V-X, ( between(A, B, V), V1 is V + 1, arg(V1, MT, X0), ( X0 = v(X) -> true ; X = X0 ) ), Pairs) ),
+                Its),
+        \+ ( member(it(Ps, _), Its), memberchk(_-e(_), Ps) )
+    ).
 
 %% Since 2.24.9 a call of a known concept of three parameters on a
 %% formula and two leaves, which comes after the whole pool, is taken by

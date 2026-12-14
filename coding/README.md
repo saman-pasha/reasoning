@@ -405,7 +405,15 @@ writers write it.
   t * u`), the form `nested4` A FOLD FOUR FOLDS DEEP (three helpers in a
   chain), and the form `diamond` TWO FOLDS THAT SHARE A HELPER
   (`mean_prime(n) is sum_for_NAME(n) quot count_for_NAME(n)`, both
-  helpers calling the one that counts the divisors) (`test/infer.pl`).
+  helpers calling the one that counts the divisors). Since 2.24.12 the
+  form `nested5` A FOLD FIVE FOLDS DEEP (four helpers in a chain:
+  `triple_cumulative_prime_count`), the form `diamond` two folds OVER
+  DIFFERENT RANGES (`primes_between(n) is count_for_NAME(n) -
+  count_2_for_NAME(n)`, the first over v from 1 to n + n, the second from
+  1 to n), and the form `chain2` A HELPER OF A HELPER OF TWO PARAMETERS
+  (`cumulative_totient(n) is the sum of count_for_NAME(v) for v from 1
+  to n`, the middle the totient over nested2's inner helper of n and m)
+  (`test/infer.pl`).
 - METHOD B THE FOUNDATION (since 2.15.0): `program_derive/3`'s
   `library(File)` keeps the concepts of each program made in a LIBRARY
   (concept(Name, Sig, Line, Refuses, Ranges, Facts) terms); a later task

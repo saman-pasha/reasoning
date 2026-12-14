@@ -735,6 +735,21 @@ session must keep:
     v whose value passes a test) goes into `inf_n3_step` and
     `inf_nested_line`, never into `inf_nested_shape`, whose every shape
     nested and nested3 try.
+  - **Among the forms one word hints, the clauses of `inf_word_/2`
+    give the order** (2.24.12): the hints are found word by word, each
+    word's clauses in their order. chain2's clause is after nested2's,
+    so `totient` tries nested2 first; with chain2's clause first,
+    totient's search would give chain2 its share before nested2. A new
+    form's words go into a clause after the forms that the same words
+    hint before it.
+  - **chain2's time is in the outer's check of its middles**
+    (2.24.12): at first it found cumulative_totient in no 60 s. A range
+    with three facts in the grid (`n * n' at 0, 1 and 2) let two middles
+    in three fit there, and each such middle ran the other facts
+    directly; the inner's rows past the grid were made again for each
+    middle. With four facts a range, the rows kept for an inner
+    (`inf_c2_rows/5`) and a middle's values tried once whatever its
+    inner, the case took 12.7 s.
 
 ## The answer loop (the owner, 2026-12-07)
 
