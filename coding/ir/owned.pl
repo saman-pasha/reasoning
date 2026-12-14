@@ -31,7 +31,10 @@
 %% element of another list, can reach that list. A list a construct makes
 %% (list, set, insert, remove, copy, concat of two lists, and a call of a
 %% function whose value is always a list it owns) is owned by the
-%% variable it is assigned to. Owning ends where the list is put where it
+%% variable it is assigned to. A list of one element joined to the end of
+%% a list V owns (`xs + [x]', binary(concat, var(V), list(T, [X]))) is
+%% insert_in(var(V), len(V), X), and joined to its start insert_in(var(V),
+%% 0, X), under the rule of an insert (since 2.24.6). Owning ends where the list is put where it
 %% can be reached again: a variable assigned var(V) while V is still read
 %% later, an element of a list (list, the value of set or insert),
 %% sublist (a view of the list in C), or an argument of a call whose
@@ -353,6 +356,21 @@ pgo_expr(remove(var(V), I), X, Ctx, St0, E2, St) :- !,
     (   pgo_in_place(V, remove(var(V), I), [I2], X, Ctx, St1)
     ->  E2 = remove_in(var(V), I2), pgo_mutate(V, St1, St)
     ;   E2 = remove(var(V), I2), St = St1
+    ).
+%% A list of one element joined to the end or the start of V's list
+%% (since 2.24.6): an insert at len(V) or at 0, done in place where V owns
+%% its list, as an insert is.
+pgo_expr(binary(concat, var(V), list(T, [Y])), X, Ctx, St0, E2, St) :- !,
+    pgo_expr(Y, X, Ctx, St0, Y2, St1),
+    (   pgo_in_place(V, binary(concat, var(V), list(T, [Y])), [Y2], X, Ctx, St1)
+    ->  E2 = insert_in(var(V), unary(len, var(V)), Y2), pgo_mutate(V, St1, St)
+    ;   E2 = binary(concat, var(V), list(T, [Y2])), St = St1
+    ).
+pgo_expr(binary(concat, list(T, [Y]), var(V)), X, Ctx, St0, E2, St) :- !,
+    pgo_expr(Y, X, Ctx, St0, Y2, St1),
+    (   pgo_in_place(V, binary(concat, list(T, [Y]), var(V)), [Y2], X, Ctx, St1)
+    ->  E2 = insert_in(var(V), int(0), Y2), pgo_mutate(V, St1, St)
+    ;   E2 = binary(concat, list(T, [Y2]), var(V)), St = St1
     ).
 pgo_expr(call(G, As), X, Ctx, St0, call(G, As2), St) :-
     is_list(As), !,

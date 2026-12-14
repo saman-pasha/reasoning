@@ -17,7 +17,9 @@
 %% gives its list to that function and takes it back (count_primes);
 %% elements removed in a loop from a parameter (no_zeros); a list made
 %% at its front and at its back (interleave); a list of lists whose row
-%% is replaced (grid_row).
+%% is replaced (grid_row); since 2.24.6 a list made at its back by a join
+%% of one element, `xs + [x]' (squares), and at its front, `[x] + r'
+%% (reversed).
 %%
 %% KEPT, each a trap for a pass that would change too much: a list a
 %% second variable names and the program reads after (alias_kept), the
@@ -25,8 +27,9 @@
 %% (element_kept), a list given to a consuming function and read after
 %% (consumed_kept), one list given to two parameters, one consumed
 %% (same_twice over both), a list one branch of an if names twice
-%% (pick), and a row read out of a list of lists before the list is
-%% changed (grid_row's row).
+%% (pick), a row read out of a list of lists before the list is
+%% changed (grid_row's row), and a join of one element to a list the
+%% program reads after (concat_kept).
 
 inplace_program(program(inplace, [
     function(true_flags, [param(n, int)], list(bool),
@@ -107,7 +110,22 @@ inplace_program(program(inplace, [
              [assign(a, list(int, [int(1), int(2)])),
               if(var(flag), [assign(b, var(a))], [assign(b, list(int, [int(3), int(4)]))]),
               assign(c, set(var(b), int(0), int(9))),
-              return(binary(concat, var(a), var(c)))])
+              return(binary(concat, var(a), var(c)))]),
+    function(squares, [param(n, int)], list(int),
+             [assign(xs, list(int, [])), assign(i, int(0)),
+              while(binary(lt, var(i), var(n)),
+                    [assign(xs, binary(concat, var(xs), list(int, [binary(mul, var(i), var(i))]))),
+                     assign(i, binary(add, var(i), int(1)))]),
+              return(var(xs))]),
+    function(reversed, [param(xs, list(int))], list(int),
+             [assign(r, list(int, [])), assign(i, int(0)),
+              while(binary(lt, var(i), unary(len, var(xs))),
+                    [assign(r, binary(concat, list(int, [get(var(xs), var(i))]), var(r))),
+                     assign(i, binary(add, var(i), int(1)))]),
+              return(var(r))]),
+    function(concat_kept, [param(xs, list(int))], list(int),
+             [assign(ys, binary(concat, var(xs), list(int, [int(1)]))),
+              return(binary(concat, var(xs), var(ys)))])
 ])).
 
 inplace_case(1, true_flags, [3], value([true, true, true, true])).
@@ -132,6 +150,12 @@ inplace_case(19, consumed_kept, [[true, true, true]], value([true, true, true, t
 inplace_case(20, same_twice, [[true, true]], value([false, true, true, true])).
 inplace_case(21, pick, [true], value([1, 2, 9, 2])).
 inplace_case(22, pick, [false], value([1, 2, 9, 4])).
+inplace_case(23, squares, [3], value([0, 1, 4])).
+inplace_case(24, squares, [0], value([])).
+inplace_case(25, reversed, [[1, 2, 3]], value([3, 2, 1])).
+inplace_case(26, reversed, [[]], value([])).
+inplace_case(27, concat_kept, [[5]], value([5, 5, 1])).
+inplace_case(28, concat_kept, [[]], value([1])).
 
 inplace_domain(true_flags, [small]).
 inplace_domain(mark_multiples, [list(bool), small, small]).
@@ -146,3 +170,6 @@ inplace_domain(consumed_kept, [list(bool)]).
 inplace_domain(both, [list(bool), list(bool)]).
 inplace_domain(same_twice, [list(bool)]).
 inplace_domain(pick, [bool]).
+inplace_domain(squares, [small]).
+inplace_domain(reversed, [list(int)]).
+inplace_domain(concat_kept, [list(int)]).

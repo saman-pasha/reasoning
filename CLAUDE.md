@@ -329,6 +329,8 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
     A new construct of the IR that makes a list is `pgo_fresh/2`'s, and
     one whose value may HOLD a list of its operands is
     `pgo_retains/3`'s, or the pass changes a list another value sees.
+    Since 2.24.6 a join of one element to an owned list (`xs + [x]`,
+    `[x] + xs`) is an `insert_in` at its end or its start.
   - **A writer's helper that makes a list shares no cell, no array, with
     another** (Cocolog's `set__`, `insert__`, `remove__` and `lconcat__`
     copy the tail; C's `PG_lconcat` copies an empty side): a list a

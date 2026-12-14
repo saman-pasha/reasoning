@@ -28,9 +28,6 @@ STATUS.md's 2.22.0 entry has what was done.
   whole**, even where the call changes nothing on that path (a mark of a
   prime past the square root). Copy-on-write, as C's lent lists already
   do, would copy only at the first change.
-- **Appending by concat is not in place.** `xs + [x]` makes a new list
-  each time; `insert(xs, len(xs), x)` is in place. The pass could read
-  `concat(var(V), list(T, [X]))` of an owned V as an insert at the end.
 
 ## From 2.17.0 (coding/plan/infer.pl, the search of method B)
 

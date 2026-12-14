@@ -227,7 +227,8 @@ in_place :-
           [true_flags-[insert_in], mark_multiples-[set_in], count_primes-[],
            no_zeros-[remove_in], interleave-[insert_in, insert_in, insert_in],
            grid_row-[set_in], alias_kept-[], loop_alias-[], element_kept-[],
-           consumed_kept-[copy], both-[set_in], same_twice-[copy], pick-[]]),
+           consumed_kept-[copy], both-[set_in], same_twice-[copy], pick-[],
+           squares-[insert_in], reversed-[insert_in], concat_kept-[]]),
     memberchk(function(count_primes, _, _, CB), Ds),
     (   tp_has(CB, call(mark_multiples, [var(flags), var(p), var(n)])) -> Moved = yes ; Moved = no ),
     check('count_primes gives its list to mark_multiples as it is, no copy made', Moved, yes),
@@ -236,6 +237,9 @@ in_place :-
     program_call(P, true_flags, [3], [steps(1000000)], O3),
     check('a list made at its back, one element at a time', O3,
           value([true, true, true, true])),
+    program_call(P, squares, [100000], [steps(1000000)], OSq),
+    ( OSq = value(LSq) -> length(LSq, NSq), last(LSq, ZSq), GSq = NSq-ZSq ; GSq = OSq ),
+    check('a list of 100 000 made by xs + [x] in fewer than a million steps (2.24.6)', GSq, 100000-9999800001),
     lists_program(LP),
     program_owned(LP, owned(lists, _, CL)),
     check('lists.pl: the functions that change a list parameter in place', CL,
@@ -324,7 +328,7 @@ written_edges(Target) :-
         check('lists calls where the two differ', DL, []),
         inplace_program(IP),
         tp_edges(Target, IP, inplace_domain, NI, DI),
-        check('in-place calls over the edges', NI, 1058),
+        check('in-place calls over the edges', NI, 1083),
         check('in-place calls where the two differ', DI, [])
     ;   tp_absent(Target)
     ).

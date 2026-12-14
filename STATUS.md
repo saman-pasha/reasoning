@@ -12,6 +12,29 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.6: a join of one element to an owned list is done in place
+
+The open item of 2.22.0 (NOTDONE.md): `xs + [x]` made a new list at each
+turn, where `insert(xs, len(xs), x)` was in place, so a list made at its
+back by a join took n * n steps.
+
+- **The pass reads a join of one element as an insert**
+  (coding/ir/owned.pl, `pgo_expr/6`): `binary(concat, var(V), list(T,
+  [X]))` is `insert_in(var(V), len(V), X)`, and `binary(concat, list(T,
+  [X]), var(V))` is `insert_in(var(V), 0, X)`, under the rule of an
+  insert: V owns its list, its old list is dead after the statement, and
+  V stands nowhere else in it. Else the join stays a join. No writer
+  changed: each writes `insert_in` in place already.
+- A join of two lists stays a join (a new list).
+
+Tests: test/program.pl's in-place section and coding/programs/inplace.pl
+(squares, a list made by `xs + [x]`; reversed, by `[x] + r`;
+concat_kept, a join whose list is read after: kept), a list of 100 000
+made by `xs + [x]` in fewer than a million steps of the reference, and
+the written programs in Cocolog, Python and C on every case and over the
+edges (1 083 calls, 25 new, none that differs). Red with the two clauses
+taken out (the forms, and the 100 000 stopped at the step limit).
+
 ## 2.24.5: a case that writes out the outcomes at the range's end is refused
 
 The open item of 2.18.1 (NOTDONE.md): the endpoint's live run asked
