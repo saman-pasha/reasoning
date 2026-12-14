@@ -15,9 +15,10 @@
 :- use_module(library(reasoning/coding/repo/postfix)).
 :- use_module(library(reasoning/coding/repo/discover)).
 :- use_module(library(reasoning/coding/repo/fixtures/changes)).
+:- use_module(library(reasoning/coding/repo/notdone)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -263,3 +264,111 @@ model_store(C) :-
     check('a second process reads the model from the store, with no checkout', SOK, yes),
     format(atom(Clean), 'rm -rf ''~w''', [Dir]),
     proc_run(Clean, 60000, _, _).
+
+%% ---- a NOT DONE item as a measured specification (2.29.0, stage 3) --------
+%%
+%% Cocolog's NOTDONE.md at master's b323c42 (3.82.1), in the same checkout
+%% as the model's commits. The measures need swipl 9.0.4, and the thread
+%% items two builds: one before the branch's tasks (3.82.1: $NOTDONE_BEFORE,
+%% else ../cocolog) and one at db360be (3.82.3: the checkout itself).
+
+notdone :-
+    section('a NOT DONE item as a measured specification'),
+    (   repo_checkout(C)
+    ->  notdone_read(C),
+        (   have_swipl
+        ->  notdone_postfix(C),
+            notdone_threads(C)
+        ;   format("  SKIP the measures: swipl 9.0.4 is not installed~n", [])
+        )
+    ;   format("  SKIP: no checkout with the commits of fixtures/changes.pl (REPO_CHECKOUT)~n", [])
+    ).
+
+notdone_read(C) :-
+    notdone_items(C, b323c42, Items),
+    length(Items, NI),
+    check('the items of NOTDONE.md, up to "Kept on purpose"', NI, 18),
+    ( memberchk(item('Postfix operators', R1, S1, L1, _, N1), Items) -> true ; R1 = none ),
+    check('an item: its release, its section, its line and the notes it points to',
+          R1-S1-L1-N1, ['3.2.0']-'Gaps against swipl'-13-'Postfix operators: notes from the paused work'),
+    ( memberchk(item('thread_create/3', R2, _, _, Sp2, _), Items) -> true ; R2 = none ),
+    check('an item with no release, its title''s code span read',
+          R2-Sp2, []-['thread_create/3'-23, 'thread_create/2'-24, 'thread_create/3'-25]),
+    repo_discover(C, b323c42, Facts),
+    findall(S-Gs, ( member(S, ['thread_create/3', ':- include(library(lists)).', 'op(200, xf, ff)',
+                               'a ff', 'pl-read.c']),
+                    nd_span_goals(Facts, S, Gs) ),
+            SGs),
+    check('the goals a code span makes',
+          SGs, ['thread_create/3'-[g('findall(E, catch((\\+ \\+ thread_create(_, _, _), E = none), error(E, _), true), L)', batch)],
+                ':- include(library(lists)).'-[g('include(library(lists))', alone)],
+                'op(200, xf, ff)'-[g('op(200, xf, ff)', alone)],
+                'a ff'-[g('term_to_atom(T, \'a ff\')', batch)],
+                'pl-read.c'-[]]),
+    notdone_spec(C, b323c42, 'Postfix operators', [], spec(_, _, Pre, Gs)),
+    postfix_prelude(PP),
+    subtract(PP, ['op(200, xf, \'++\')'], PP1),
+    check('the postfix notes'' declarations, the prelude: stage 0''s but ''++''', Pre, PP1),
+    length(Gs, NG),
+    check('the postfix item''s goals, the prelude''s among them', NG, 89).
+
+%% the notes' tables against stage 0's fixture: swipl's answer to each row
+%% the fixture has, all but the two `++' rows the notes declare nothing for
+notdone_postfix(C) :-
+    notdone_spec(C, b323c42, 'Postfix operators', [], Spec),
+    current_prolog_flag(executable, Exe),
+    notdone_measure(Spec, [cocolog(Exe), context(true), seconds(20)], Fs),
+    findall(Id, ( member(goal(_, Id, _, T), Fs), postfix_case(_, T, _) ), Rows),
+    length(Rows, NR),
+    check('49 of the spec''s goals are rows of stage 0''s fixture', NR, 49),
+    findall(T, ( member(goal(_, Id, _, T), Fs), postfix_case(_, T, W),
+                 memberchk(required(_, Id, R), Fs), R \== W ), Unlike),
+    check('swipl answers each as the fixture pinned, but the rows the notes declare no ++ for',
+          Unlike, ['format(atom(A), \'~q\', [\'++\'(a)])',
+                   'format(atom(A), \'~q\', [\'++\'(\'++\'(a))])']),
+    notdone_sets(Fs, Acc, _),
+    (   member(goal(_, Id1, _, 'op(200, xf, ff)'), Fs),
+        memberchk(current(_, Id1, Cur), Fs),
+        sub_atom(Cur, _, _, _, 'domain_error(operator_specifier')
+    ->  ( memberchk(Id1, Acc) -> OK = yes ; OK = no ),
+        check('where op/3 refuses xf, the declaration is in the acceptance set', OK, yes)
+    ;   format("info: this cocolog takes op(200, xf, ff)~n", [])
+    ).
+
+notdone_threads(C) :-
+    (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
+    absolute_file_name(B, BA),
+    absolute_file_name(C, CA),
+    atom_concat(BA, '/cocolog', BExe), atom_concat(BA, '/library', BLib),
+    atom_concat(CA, '/cocolog', AExe), atom_concat(CA, '/library', ALib),
+    (   notdone_version(BExe, '3.82.1'), notdone_version(AExe, '3.82.3')
+    ->  notdone_proposals('coding/repo/fixtures/thread_create.md', batch, TC),
+        notdone_proposals('coding/repo/fixtures/thread_initialization.md', alone, TI),
+        length(TC, NTC), length(TI, NTI),
+        check('the proposals: the stage 1 goals and three of thread_initialization/1', NTC-NTI, 22-3),
+        notdone_counts(C, 'thread_initialization/1', TI, BExe, BLib, Ib, _),
+        notdone_counts(C, 'thread_initialization/1', TI, AExe, ALib, Ia, _),
+        check('thread_initialization/1: 2 goals differ before the task, none at db360be', Ib-Ia, 2/2-0/4),
+        notdone_counts(C, 'thread_create/3', TC, BExe, BLib, Cb, Db),
+        notdone_counts(C, 'thread_create/3', TC, AExe, ALib, Ca, Da),
+        check('thread_create/3: 23 goals differ before the task, 1 at db360be', Cb-Ca, 23/1-1/23),
+        subtract(Da, Db, New),
+        check('db360be''s one is a goal the same before it: thread_create/2 of an unbound goal',
+              New, ['findall(E, catch((\\+ \\+ thread_create(_, _), E = none), error(E, _), true), L)'])
+    ;   format("  SKIP the thread items: no 3.82.1 build (NOTDONE_BEFORE, ../cocolog) or the checkout's is not 3.82.3~n", [])
+    ).
+
+notdone_version(Exe, V) :-
+    format(atom(Cmd), 'exec ''~w'' --version 2>/dev/null', [Exe]),
+    catch(proc_run(Cmd, 30000, Out, 0), _, fail),
+    atom_codes(A, Out),
+    atom_concat('cocolog ', V, W),
+    sub_atom(A, 0, _, _, W).
+
+%% NA/NR, the acceptance and the regression sets' sizes; the goals that differ
+notdone_counts(C, Title, Proposals, Exe, Lib, NA/NR, Differ) :-
+    notdone_spec(C, b323c42, Title, Proposals, Spec),
+    notdone_measure(Spec, [cocolog(Exe), library(Lib), seconds(20)], Fs),
+    notdone_sets(Fs, Acc, Reg),
+    length(Acc, NA), length(Reg, NR),
+    findall(T, ( member(goal(_, Id, _, T), Fs), memberchk(Id, Acc) ), Differ).

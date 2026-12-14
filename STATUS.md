@@ -12,6 +12,65 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.29.0: a NOT DONE item as a measured specification (stage 3 of the repository plan)
+
+coding/repo/notdone.pl reads Cocolog's NOTDONE.md at a commit with git
+and no model: its items (18 at master's b323c42, each `- **Title**
+(release)` under a section before "Kept on purpose"), each item's code
+spans, and the notes section an item points to (`The section "X"`):
+its declarations (the `:- G.` of a ```prolog block, the prelude), its
+tables (a `text` column read with term_to_atom/2, a `term` column
+written by the writer the next column names) and its other spans, but
+for a plan's subsections. A span is a goal by a rule (`nd_span_goals/3`):
+`Name/Arity` a probe whose answer is the formal error of a call with
+unbound arguments, or `none`; `:- G` the goal G, run alone; a call of a
+predicate the commit's model (stage 2) lists as swipl's system
+predicate, run alone; any other text read; a file's name no goal. Goals
+may also come from elsewhere as TEXT (`notdone_proposals/3` reads them
+from ```compare blocks, the claim check's form). `notdone_measure/3`
+runs every goal through the oracle and gives the plan's facts:
+`task/3`, `goal/4`, `current/3` (the build under test), `required/3`
+(swipl 9.0.4), `evidence/3` (the NOTDONE.md line, or the proposal);
+`notdone_sets/3` the acceptance set (the goals whose two answers
+differ) and the regression set (those the same now).
+
+**The measures.** The postfix item makes 11 declarations and 89 goals,
+no model asked. 49 of them are rows of stage 0's fixture, and swipl
+answers 47 as the fixture pinned; the other two are the `'++'` rows, for
+which the notes declare nothing (stage 0's finding). The two thread
+items, each with goals given as proposals (stage 1's 22 for
+`thread_create/3`, three for `thread_initialization/1`), measured on a
+build before the branch's tasks (3.82.1) and on db360be (3.82.3):
+
+| item | 3.82.1: differ / same | db360be: differ / same |
+|---|---|---|
+| `thread_initialization/1` | 2 / 2 | 0 / 4 |
+| `thread_create/3` | 23 / 1 | 1 / 23 |
+
+**A regression db360be made, found by the regression set.** The one
+goal is the probe of `thread_create/2`, a span of the item's own text,
+and it was the same before the task: swipl's `thread_create/2` starts a
+thread for an unbound goal (its meta-predicate makes the goal `user:_`,
+and the thread ends `exception(instantiation_error)`), as 3.82.1's did.
+db360be's `thread_create/2`, the hand correction's, raises
+`instantiation_error` in the caller. The plan's acceptance, that the
+thread items are empty at db360be, holds for `thread_initialization/1`
+and not for `thread_create/3`, for this reason. Not fixed here: it is a
+change to Cocolog's branch.
+
+**Found on the way**: Cocolog has no `normalize_space/2`, which swipl
+has (notdone.pl writes its own, `nd_squash/2`). And a probe must keep a
+handle out of its answer: swipl's thread handle prints its address,
+which changes at every run.
+
+PROVED: test/repo.pl's `notdone` section, GREEN with REPO_CHECKOUT (and
+the 3.82.1 build at ../cocolog or NOTDONE_BEFORE; SKIP by name without
+them or without swipl 9.0.4): the items, the goals of five kinds of
+span, the postfix prelude and goals, swipl's answers to the fixture's
+rows, the table above and the regression's goal. Two arms red: the notes'
+tables not read, and a probe that keeps the error's context and the
+handle. cocolint clean.
+
 ## 2.28.0: the repository model (stage 2 of the repository plan)
 
 coding/repo/discover.pl reads a Cocolog checkout AT A COMMIT with git

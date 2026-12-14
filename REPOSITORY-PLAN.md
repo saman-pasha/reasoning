@@ -208,6 +208,15 @@ goals that are the same now.
   swipl's answer; `thread_initialization/1` and `thread_create/3` differ
   on master and are empty at `db360be` (the two commits close them).
 
+**Done at 2.29.0** (STATUS.md). The specification is made from the
+item's own text and its notes with no model; goals from elsewhere come
+as text (`notdone_proposals/3`). The postfix notes give 11 declarations
+and 89 goals, and swipl answers the fixture's rows as pinned but the two
+`'++'` rows the notes declare nothing for. `thread_initialization/1` is
+empty at db360be. `thread_create/3` is not: one goal, `thread_create/2`
+of an unbound goal, was the same before the task and differs at db360be,
+a regression the hand correction made, which the regression set found.
+
 ### Stage 4: the loop the reasoning owns (2.30.0, the first live task)
 
 `coding/repo/loop.pl`, a state machine kept in the store, one row a step:

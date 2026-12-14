@@ -4702,6 +4702,19 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   `model` section needs a checkout holding fixtures/changes.pl's commits
   (`REPO_CHECKOUT`; the branch's two are in a clone of reasoning-coding-test)
   and SKIPs by name without one; its table of the measure is pinned.
+* **A NOT DONE item is measured, never believed** (2.29.0,
+  coding/repo/notdone.pl, stage 3): goals are made from the item's code
+  spans and its notes' tables by rule, and from proposals as text; what
+  each must answer is swipl's answer, by the oracle. **A probe keeps
+  handles and contexts out of its answer** (`nd_probe/3`, findall/3 of
+  the formal error under `\+ \+`): swipl's thread handle prints an
+  address, so a probe that binds one differs at every run. **The
+  regression set is the point as much as the acceptance set**: a goal the
+  same before a change and different after it is a regression, and the
+  first measure found one in db360be. Cocolog has no `normalize_space/2`:
+  use `nd_squash/2`. The `notdone` section of test/repo.pl needs
+  REPO_CHECKOUT, swipl 9.0.4 and a 3.82.1 build (../cocolog or
+  NOTDONE_BEFORE) beside the checkout's 3.82.3, and SKIPs each by name.
 
 **Where the data is, and who reads it:**
 
