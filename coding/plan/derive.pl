@@ -1874,6 +1874,31 @@ dv_same_head(H0, Head) :-
 %% strings E for ...' and `the text of (the strings E for ...)' are `the
 %% text of E for ...': the prompt's gloss of the form, copied into the
 %% sentence (2.10.0's live caesar, three times).
+%%
+%% CASES, `E1 when C1, E2 when C2, and E otherwise', are read first,
+%% whatever form their first value has. Where each value is a plain
+%% formula the computation is a formula, one if in another (as through
+%% 2.20.1); where a value is in another form -- `the number of ...',
+%% `the sum of ...', `the least v ...', `true when C for every ...' --
+%% the computation is of the kind cases (since 2.21.0), each value its own
+%% computation. 2.20.1's live count_primes wrote `0 when n < 2, and the
+%% number of v from 2 to n such that is_prime(v) otherwise', which the
+%% formula language could not read, and two repairs went on the form.
+dv_form(R, J, Ts) :-
+    dv_cases(R, Cases0, Else0), !,
+    (   forall(( member(V0-_, Cases0) ; V0 = Else0 ), dv_plain_value(V0))
+    ->  maplist(dv_case_plain, Cases0, Cases),
+        dv_e(Else0, Else),
+        dv_cases_text(Cases, Else, E),
+        J = json([kind-formula, value-E]),
+        findall(X, ( member(Ca-Cb, Cases), member(X, [Ca, Cb]) ), Ts0),
+        append(Ts0, [Else], Ts)
+    ;   maplist(dv_case_form, Cases0, CJs, CTss),
+        dv_form(Else0, EJ, ETs),
+        J = json([kind-cases, cases-CJs, otherwise-EJ]),
+        append(CTss, CTs),
+        append(CTs, ETs, Ts)
+    ).
 dv_form(R, J, Ts) :-
     dv_starts(R, 'the text of ', R1),
     (   dv_starts(R1, '(the strings ', R2), sub_atom(R2, B, 1, 0, ')')
@@ -1920,24 +1945,56 @@ dv_form(R, json([kind-Kind, var-V, from-A, to-B, where-C]), [A, B, C]) :-
     dv_find_top(R1, Q, C1, R2), !,
     dv_range_of(R2, V, A, B0),
     dv_e(B0, B), dv_e(C1, C).
-dv_form(R, json([kind-formula, value-E]), Texts) :-
-    (   dv_find_top(R, ' when ', _, _)
-    ->  dv_split_top(R, ',', Parts),
-        append(Cases0, [Last0], Parts),
-        Cases0 \== [],
-        (   dv_starts(Last0, 'and ', L1) -> true ; L1 = Last0 ),
-        dv_find_top(L1, ' otherwise', E0, Tail), dv_trim(Tail, ''),
-        dv_e(E0, Else),
-        maplist(dv_case, Cases0, Cases),
-        dv_cases_text(Cases, Else, E),
-        findall(X, ( member(Ca-Cb, Cases), member(X, [Ca, Cb]) ), Ts0),
-        append(Ts0, [Else], Texts)
-    ;   dv_e(R, E), Texts = [E]
+dv_form(R, json([kind-formula, value-E]), [E]) :-
+    \+ dv_find_top(R, ' when ', _, _),
+    dv_e(R, E).
+
+%% The cases of a definition, as texts: [Value-Condition], and the value
+%% otherwise. The parts are joined by commas at the top level; a part that
+%% begins `starting from ' or `or ' goes on the part before it (a fold's
+%% start, the least's value if there is none). A case's condition is after
+%% its LAST `when' at the top level, as a value may be `true when C for
+%% every v ...'.
+dv_cases(R, Cases, Else) :-
+    dv_find_top(R, ' when ', _, _),
+    dv_split_top(R, ',', Parts0),
+    dv_join_parts(Parts0, Parts),
+    append(Cases0, [Last0], Parts),
+    Cases0 \== [],
+    (   dv_starts(Last0, 'and ', L1) -> true ; L1 = Last0 ),
+    dv_find_top(L1, ' otherwise', E0, Tail), dv_trim(Tail, ''),
+    dv_trim(E0, Else),
+    maplist(dv_case_texts, Cases0, Cases).
+
+dv_join_parts([], []).
+dv_join_parts([P|Ps], Out) :-
+    dv_join_parts(Ps, P, Out).
+
+dv_join_parts([], P, [P]).
+dv_join_parts([Q|Qs], P, Out) :-
+    (   ( dv_starts(Q, 'starting from ', _) ; dv_starts(Q, 'or ', _) )
+    ->  atomic_list_concat([P, ', ', Q], P1),
+        dv_join_parts(Qs, P1, Out)
+    ;   Out = [P|Out1],
+        dv_join_parts(Qs, Q, Out1)
     ).
 
-dv_case(T0, E-C) :-
-    dv_find_top(T0, ' when ', E0, C0),
-    dv_e(E0, E), dv_e(C0, C).
+dv_case_texts(T0, V-C) :-
+    dv_find_last_top(T0, ' when ', V0, C0),
+    dv_trim(V0, V), dv_trim(C0, C).
+
+%% A value that is in none of the forms but the formula.
+dv_plain_value(V0) :-
+    \+ ( dv_form(V0, json([kind-K|_]), _), K \== formula ).
+
+dv_case_plain(V0-C0, V-C) :-
+    dv_e(V0, V), dv_e(C0, C).
+
+dv_case_form(V0-C0, json([when-C, computation-VJ]), [C|VTs]) :-
+    dv_e(C0, C),
+    (   dv_form(V0, VJ, VTs) -> true
+    ;   dv_e(V0, V), VJ = json([kind-formula, value-V]), VTs = [V]
+    ).
 
 dv_cases_text([], Else, Else).
 dv_cases_text([E-C|Cs], Else, T) :-
@@ -2139,6 +2196,14 @@ dv_find_top(T, P, Before, After) :-
     B2 is B + L,
     sub_atom(T, B2, _, 0, After).
 
+dv_find_last_top(T, P, Before, After) :-
+    findall(B, ( sub_atom(T, B, _, _, P), sub_atom(T, 0, B, _, Pre), dv_top(Pre) ), Bs),
+    last(Bs, B),
+    atom_length(P, L),
+    sub_atom(T, 0, B, _, Before),
+    B2 is B + L,
+    sub_atom(T, B2, _, 0, After).
+
 dv_split_top(T, Sep, [P|Ps]) :-
     (   dv_find_top(T, Sep, P0, A)
     ->  dv_trim(P0, P),
@@ -2213,6 +2278,7 @@ dv_prompt_lines(2, [
 'THE FORMS OF A DEFINITION. H is the head, the name and the parameters as in the signature: name(a, b).',
 'H is E.',
 'H is E1 when C1, E2 when C2, and E3 otherwise.',
+'    each of E1, E2 and E3 can also be one of the forms below, without H is: 0 when n < 2, and the number of v from 2 to n such that C otherwise',
 'H is the number of v from A to B such that C.',
 'H is the sum of E for v from A to B.',
 '    also: the product of; the list of (a list of the values of E); the text of (the strings E one after the other); add `, starting from S` to start from S',

@@ -37,6 +37,12 @@
 %%                                            the condition holds, every update
 %%                                            at once, each from the old
 %%                                            values; then the result
+%%   cases     cases otherwise                each case a condition (when)
+%%                                            and a computation of any kind
+%%                                            (since 2.21.0); the first case
+%%                                            whose condition holds gives the
+%%                                            value, else the computation
+%%                                            otherwise
 %%
 %% THE FORMULA LANGUAGE is a value written as in most languages:
 %% + - * / (a division that gives a float), `quot' (an int division that
@@ -132,7 +138,9 @@
 %%               Otherwise) | all(...) | any(...) | iterate(States, While,
 %%               Updates, Result); each slot a formula (pls_f/2's terms),
 %%               Otherwise a formula or raise(Kind), States [state(N, F)],
-%%               Updates [N-F]
+%%               Updates [N-F]; or cases(Cases, Otherwise), Cases
+%%               [case(When, Computation)], When a formula, Otherwise a
+%%               Computation
 %%   Examples    [example(Args, Outcome)], Outcome value(V) or raised(K)
 %%   Ranges      [N-range(Min, Max)], a parameter each, a bound `any' where
 %%               the sheet gives none
@@ -300,12 +308,36 @@ pls_require(R0, I, require(F, Kind)) :-
 
 pls_computation(C0, Computation) :-
     pls_field(C0, kind, '', Kind),
-    (   pls_kind_slots(Kind, Slots)
+    (   Kind == cases
+    ->  pls_cases(C0, Computation)
+    ;   pls_kind_slots(Kind, Slots)
     ->  findall(S-F, ( member(S, Slots), pls_kind_slot(C0, Kind, S, F) ), Got),
         pls_kind_term(Kind, C0, Got, Computation)
-    ;   pls_error('computation kind must be one of formula, fold, count, first, all, any, iterate; it was ~q', [Kind]),
+    ;   pls_error('computation kind must be one of formula, fold, count, first, all, any, iterate, cases; it was ~q', [Kind]),
         Computation = none
     ).
+
+%% CASES (since 2.21.0): `cases', a list of {when, computation}, one at
+%% least, and `otherwise', a computation; each computation of any kind,
+%% so a case's value may be a count or a fold (`0 when n < 2, and the
+%% number of v from 2 to n such that is_prime(v) otherwise', which the
+%% formula language cannot say: it has no loop).
+pls_cases(C0, cases(Cases, Otherwise)) :-
+    pls_field(C0, cases, [], Cs0),
+    (   is_list(Cs0), Cs0 \== []
+    ->  findall(case(W, C),
+                ( nth1(I, Cs0, X),
+                  pls_field(X, when, '', W0),
+                  format(atom(Where), 'cases ~d (when)', [I]),
+                  pls_slot_formula(W0, Where, W),
+                  pls_field(X, computation, json([]), XC),
+                  pls_computation(XC, C) ),
+                Cases)
+    ;   pls_error('cases: cases must be a list of {when, computation}, one at least', []),
+        Cases = []
+    ),
+    pls_field(C0, otherwise, json([]), O0),
+    pls_computation(O0, Otherwise).
 
 pls_kind_slots(formula, [value]).
 pls_kind_slots(fold, [from, to, start, op, term]).
@@ -1403,6 +1435,8 @@ pls_comp(all(Var, From, To, Where), T, Env, Sigs, Taken, Stmts) :-
     pls_quantifier(all, Var, From, To, Where, T, Env, Sigs, Taken, Stmts).
 pls_comp(any(Var, From, To, Where), T, Env, Sigs, Taken, Stmts) :-
     pls_quantifier(any, Var, From, To, Where, T, Env, Sigs, Taken, Stmts).
+pls_comp(cases(Cases, Otherwise), T, Env, Sigs, Taken, Stmts) :-
+    pls_cases_ir(Cases, Otherwise, T, Env, Sigs, Taken, [], Stmts).
 pls_comp(iterate(States, While, Updates, Result), T, Env, Sigs, Taken, Stmts) :-
     forall(member(state(N, _), States),
            (   memberchk(N, Taken), \+ memberchk(N-_, Env)
@@ -1419,6 +1453,39 @@ pls_comp(iterate(States, While, Updates, Result), T, Env, Sigs, Taken, Stmts) :-
     pls_result_fits(RT, T, iterate),
     pls_value(Result, 'iterate (result)', SEnv, Sigs, return, T, SRes),
     append([SStart, [while(IW, SUpd)], SRes], Stmts).
+
+%% Each case an if whose branch is its computation's template, every
+%% branch ending in a return; the otherwise's template after them. A
+%% name a branch makes (an accumulator, a state) is taken for the
+%% branches after it, so one name has one type in the function; a loop's
+%% variable, an int in every branch, may be the same.
+pls_cases_ir([], Otherwise, T, Env, Sigs, Taken, _, Stmts) :-
+    pls_comp(Otherwise, T, Env, Sigs, Taken, Stmts).
+pls_cases_ir([case(W, C)|Cs], Otherwise, T, Env, Sigs, Taken, Loops0, [if(IW, S, [])|Stmts]) :-
+    pls_slot(W, WW, AW),
+    pls_cond(AW, WW, Env, Sigs, IW),
+    pls_comp(C, T, Env, Sigs, Taken, S),
+    (   pls_comp_var(C, V) -> Loops = [V|Loops0] ; Loops = Loops0 ),
+    pls_stmts_assigned(S, As),
+    findall(A, ( member(A, As), \+ memberchk(A, Loops), \+ memberchk(A, Taken) ), New),
+    append(Taken, New, Taken1),
+    pls_cases_ir(Cs, Otherwise, T, Env, Sigs, Taken1, Loops, Stmts).
+
+pls_comp_var(fold(V, _, _, _, _, _), V).
+pls_comp_var(count(V, _, _, _), V).
+pls_comp_var(first(V, _, _, _, _), V).
+pls_comp_var(all(V, _, _, _), V).
+pls_comp_var(any(V, _, _, _), V).
+
+pls_stmts_assigned(Ss, As) :-
+    findall(A, ( member(S, Ss), pls_stmt_assigned(S, A) ), As0),
+    sort(As0, As).
+
+pls_stmt_assigned(assign(A, _), A).
+pls_stmt_assigned(if(_, Th, El), A) :-
+    ( member(S, Th) ; member(S, El) ), pls_stmt_assigned(S, A).
+pls_stmt_assigned(while(_, B), A) :-
+    member(S, B), pls_stmt_assigned(S, A).
 
 pls_quantifier(Kind, Var, From, To, Where, T, Env, Sigs, Taken, Stmts) :-
     pls_loop_var(Var, Taken, Kind),

@@ -32,7 +32,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, tree,
+    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -68,6 +68,20 @@ td_form('f(n) is n plus 1 times n.', sig(f, [n-int], int),
         json([kind-formula, value-'n + 1 * n']), []).
 td_form('sign(n) is 1 when n is greater than 0, -1 when n < 0, and 0 otherwise.', sig(sign, [n-int], int),
         json([kind-formula, value-'(if n > 0 then (1) else ((if n < 0 then (-1) else (0))))']), []).
+td_form('count_primes(n) is 0 when n < 2, and the number of v from 2 to n such that is_prime(v) otherwise.', sig(count_primes, [n-int], int),
+        json([kind-cases, cases-[json([when-'n < 2', computation-json([kind-formula, value-'0'])])],
+              otherwise-json([kind-count, var-v, from-'2', to-n, where-'is_prime(v)'])]), [is_prime/1]).
+td_form('count_primes(n) is 0 when n < 2, and the sum of (if is_prime(v) then 1 else 0) for v from 2 to n otherwise.', sig(count_primes, [n-int], int),
+        json([kind-cases, cases-[json([when-'n < 2', computation-json([kind-formula, value-'0'])])],
+              otherwise-json([kind-fold, var-v, from-'2', to-n, start-'0', op-add, term-'(if is_prime(v) then 1 else 0)'])]), [is_prime/1]).
+td_form('s(n) is the sum of k for k from 1 to n, starting from 5 when n > 0, the least d from 1 to 9 such that d * d > -n, or 9 if there is none when n > -50, and -1 otherwise.', sig(s, [n-int], int),
+        json([kind-cases, cases-[json([when-'n > 0', computation-json([kind-fold, var-k, from-'1', to-n, start-'5', op-add, term-k])]),
+                                 json([when-'n > -50', computation-json([kind-first, var-d, from-'1', to-'9', where-'d * d > -n', otherwise-'9'])])],
+              otherwise-json([kind-formula, value-'-1'])]), []).
+td_form('p(n) is false when n < 2, true when n rem d != 0 for every d from 2 to n - 1 when n < 100, and n rem 2 is 1 otherwise.', sig(p, [n-int], bool),
+        json([kind-cases, cases-[json([when-'n < 2', computation-json([kind-formula, value-false])]),
+                                 json([when-'n < 100', computation-json([kind-all, var-d, from-'2', to-'n - 1', where-'n rem d != 0'])])],
+              otherwise-json([kind-formula, value-'n rem 2 == 1'])]), []).
 td_form('is_prime(n) is n > 1 and count_divisors(n) == 2.', sig(is_prime, [n-int], bool),
         json([kind-formula, value-'n > 1 and count_divisors(n) == 2']), [count_divisors/1]).
 td_form('count_divisors(n) is the number of d from 1 to n such that n rem d is 0.', sig(count_divisors, [n-int], int),
@@ -100,6 +114,8 @@ td_form('collatz(n) is Start with m = n, steps = 0. While m != 1, m becomes next
 td_form_refused('g(n) is n * n.', sig(f, [n-int], int), 'it must begin with `f(n) is \'').
 td_form_refused('f(n) is n // 2.', sig(f, [n-int], int), 'the formula `n // 2\' does not read').
 td_form_refused('f(n) is the greatest of k for k from 1 to n.', sig(f, [n-int], int), 'is in none of the forms').
+td_form_refused('f(n) is 0 when n < 2, and the number of v from 2 to n such that v // 2 otherwise.', sig(f, [n-int], int),
+                'the formula `v // 2\' does not read').
 td_form_refused('Start with m = n. f(n) is m.', sig(f, [n-int], int), 'an iteration is three sentences').
 td_form_refused('Start with m = n and k = 0. While m > 0, m becomes m - 1. f(n) is m.', sig(f, [n-int], int), 'does not read').
 td_form_refused('Start with T = [], i = 0. While i < n, T becomes T + [i], i becomes i + 1. f(n) is i.', sig(f, [n-int], int),
@@ -177,6 +193,34 @@ found :-
     td_question(count_divisors, Q),
     check('the helper\'s question says the definition that uses it',
           Q, yes).
+
+%% A case's value that is a count (2.21.0): 2.20.1's live definition of
+%% count_primes, which the formula language did not read.
+cases_found :-
+    section('a case whose value is a count'),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_primes(n: int)', derive,
+            ['DEFINITION: count_primes(n) is 0 when n is less than 3, and the number of v from 2 to n - 1 such that is_prime(v) otherwise.',
+             'RANGE: n is from -1000 to 1000.',
+             'FACT: count_primes(10) is 4.', 'FACT: count_primes(2) is 0.', 'FACT: count_primes(3) is 1.',
+             'FACT: count_primes(0) is 0.', 'FACT: count_primes(-5) is 0.', 'FACT: count_primes(100) is 25.',
+             'CONCEPT: is_prime',
+             'SIGNATURE: is_prime(n: int) -> bool',
+             'DEFINITION: is_prime(n) is false when n < 2, and true when n rem d != 0 for every d from 2 to n - 1 otherwise.',
+             'RANGE: n is from -1000 to 1000.',
+             'FACT: is_prime(2) is true.', 'FACT: is_prime(9) is false.', 'FACT: is_prime(1) is false.', 'FACT: is_prime(97) is true.']),
+    plan_task(count_primes, _, Text, _),
+    reason_live_stats_reset,
+    program_derive(Text, [name(count_primes), probes(0), infer(false)], R),
+    (   R = planned(P, Sheets, _)
+    ->  findall(F-K, ( member(sheet(F, _, _, _, C, _, _), Sheets), functor(C, K, _) ), FKs),
+        check('the two sheets, each of the kind cases', FKs, [count_primes-cases, is_prime-cases]),
+        reason_live_stats(St), memberchk(calls-NC, St),
+        check('one question, one call', NC, 1),
+        plan_task_check(P, count_primes, W),
+        check('the program gives every case of the task', W, [])
+    ;   check('count_primes derived', R, planned)
+    ).
 
 %% The question the stub for a concept was asked (the log of the last run
 %% is not kept: the question is made again).
@@ -446,12 +490,13 @@ td_fact(N, F) :- M is N - 1, td_fact(M, F0), F is F0 * N.
 
 td_digit_sum(X, S) :- Y is abs(X), number_codes(Y, Cs), foldl([C, A0, A]>>(A is A0 + C - 0'0), Cs, 0, S).
 
-%% The model's definition does not read (a fold inside a case); the
-%% reasoning's takes its place, and no repair is asked.
+%% The model's definition does not read (a fold inside a case's formula:
+%% since 2.21.0 a case's value may be a fold, not a part of a formula);
+%% the reasoning's takes its place, and no repair is asked.
 own_mend :-
     retractall(reason_live_stub(_, _, _)),
     td_stub('THE CONCEPT TO DEFINE:\nfactorial(n: int) -> int', derive,
-            ['DEFINITION: factorial(n) is 1 when n == 0, the product of v for v from 1 to n otherwise.',
+            ['DEFINITION: factorial(n) is 1 when n == 0, n * the product of v for v from 1 to n - 1 otherwise.',
              'RANGE: n is from 0 to 20.',
              'FACT: factorial(0) is 1.', 'FACT: factorial(1) is 1.', 'FACT: factorial(5) is 120.',
              'FACT: factorial(10) is 3628800.', 'FACT: factorial(20) is 2432902008176640000.']),

@@ -12,6 +12,56 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.21.0: a case's value may be a count or a fold
+
+The owner: "yes, fix the formula reader". The finding of the auto model's
+second live run (2.20.1, NOTDONE.md): `count_primes(n) is 0 when n < 2,
+and the number of v from 2 to n such that is_prime(v) otherwise` did not
+read, nor its repair with `the sum of (if is_prime(v) then 1 else 0) for
+v from 2 to n` in the same place. Each case's value went to the formula
+reader, which has no loop, and two repairs were spent on the form.
+
+- **The sheet has a kind `cases`** (coding/plan/sheet.pl, `pls_cases/2`):
+  `cases`, a list of `{when, computation}`, and `otherwise`, a
+  computation, each computation of any kind. Its template
+  (`pls_cases_ir/8`) is an if for each case, in order, whose branch is
+  that computation's template, ending in a return, and the otherwise's
+  template after them. A name that a branch makes (an accumulator, a
+  state) is taken for the branches after it (`total`, then `total_2`), so
+  one name has one type in the function; a loop's variable, an int in
+  every branch, may be the same.
+- **Method B reads cases first** (coding/plan/derive.pl, `dv_cases/3`),
+  whatever form their first value has. Where every value is a plain
+  formula, the computation is one formula of nested ifs, as before (the
+  JSON is the same to the byte). Where a value is in another form -- a
+  count, a fold, `the least v ...`, `true when C for every ...` -- it is
+  of the kind `cases`. A case's condition is after its LAST top-level
+  `when` (a value may be `true when C for every v ...`), and a part that
+  begins `starting from` or `or` goes on the part before it (a fold's
+  start, the least's value if there is none). Through 2.20.1 a first
+  value that was a count was read as a count whose condition held the
+  rest of the sentence.
+- **The prompt says so**, under the cases form: each value can also be
+  one of the forms, without `H is`, with the example above.
+- A fold INSIDE a case's formula (`n * the product of v for v from 1 to
+  n - 1`) still does not read: the value must be the whole form. The
+  search's helper concepts (2.12.0) still cover a fold inside a formula.
+  test/derive.pl's and lesson 16's `factorial` mend, whose sentence
+  `1 when n == 0, the product of v for v from 1 to n otherwise` was the
+  example of a definition that does not read, now reads; both take that
+  sentence instead.
+
+Tests: test/derive.pl (four new forms, a refusal, and a section where
+the stub's `count_primes` and `is_prime` are both of the kind cases --
+one with a count, one with `true when ... for every ...` -- one question,
+and the program gives every case of the task); test/plan.pl (a section:
+a sheet of the kind cases with two folds and a count, its IR's names,
+seven outcomes by the reference, three refusals, and the program written
+in Cocolog, Python and C, each the reference's outcomes); lesson 16
+(`count_primes` read as cases).
+
+No live run was made for this change.
+
 ## 2.20.1: a reply the limit cut is asked again with twice the limit
 
 The owner: "fix the max_tokens retry to double the limit". The finding of

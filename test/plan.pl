@@ -31,7 +31,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [formulas, sheet_faults, templates, edges, lists,
+    forall(member(S, [formulas, sheet_faults, templates, cases, edges, lists,
                       written(cocolog), written(python), written(c),
                       rounds, tasks, tool]),
            once(S)),
@@ -230,6 +230,44 @@ tq_sheet(calculate, '{"name":"calculate","params":[{"name":"e","type":"string"}]
 
 tq_sheets(Sheets) :-
     findall(S, ( tq_sheet(_, T), json_parse(T, J), plan_sheet(J, S, []) ), Sheets).
+
+%% ---- cases whose values are computations (2.21.0) ---------------------------------
+
+tq_cases_sheet('{"name":"piecewise","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"cases","cases":[{"when":"n < 0","computation":{"kind":"fold","var":"i","from":"n","to":"-1","start":"0","op":"add","term":"i"}},{"when":"n > 100","computation":{"kind":"count","var":"i","from":"1","to":"n","where":"i rem 7 == 0"}}],"otherwise":{"kind":"fold","var":"i","from":"1","to":"n","start":"0","op":"add","term":"i * i"}},"examples":[{"args":[-3],"value":-6},{"args":[200],"value":28},{"args":[3],"value":14},{"args":[0],"value":0}]}').
+
+cases :-
+    section('cases whose values are computations'),
+    tq_cases_sheet(T), json_parse(T, J), plan_sheet(J, S, E1),
+    check('a sheet of the kind cases reads', E1, []),
+    S = sheet(_, _, _, _, C, _, _), functor(C, K, _),
+    check('its kind', K, cases),
+    plan_program(cases, [S], P, E2),
+    check('it makes a program that passes the check', E2, []),
+    plan_examples(P, [S], Ms),
+    check('every example, by the reference', Ms, []),
+    P = program(_, [function(piecewise, _, _, Body)]),
+    (   Body = [if(_, [assign(N1, _)|_], []), if(_, [assign(N2, _)|_], []), assign(N3, _)|_]
+    ->  Ns = [N1, N2, N3]
+    ;   Ns = Body
+    ),
+    check('an if a case, the otherwise after them; a name each, the loop\'s alike', Ns, [total, count, total_2]),
+    findall(O, ( member(A, [-3, -1, 0, 3, 100, 101, 200]), program_call(P, piecewise, [A], O) ), Os),
+    check('its outcomes, by the reference', Os,
+          [value(-6), value(-1), value(0), value(14), value(338350), value(14), value(28)]),
+    forall(member(Bad-Part,
+                  ['{"kind":"cases","cases":[],"otherwise":{"kind":"formula","value":"0"}}'-'cases must be a list of {when, computation}, one at least',
+                   '{"kind":"cases","cases":[{"when":"n < 0","computation":{"kind":"loop"}}],"otherwise":{"kind":"formula","value":"0"}}'-'computation kind must be one of',
+                   '{"kind":"cases","cases":[{"when":"n //","computation":{"kind":"formula","value":"1"}}],"otherwise":{"kind":"formula","value":"0"}}'-'cases 1 (when)']),
+           ( atomic_list_concat(['{"name":"f","params":[{"name":"n","type":"int"}],"result":"int","computation":', Bad, ',"examples":[]}'], BT),
+             json_parse(BT, BJ), plan_sheet(BJ, _, BE),
+             atomic_list_concat(BE, ' | ', BET),
+             (   sub_atom(BET, _, _, _, Part) -> Got = said ; Got = BET ),
+             format(atom(L), 'refused: ~w', [Part]),
+             check(L, Got, said) )),
+    forall(( member(Tg, [cocolog, python, c]), tq_here(Tg) ),
+           ( findall(call(piecewise, [A]), member(A, [-3, -1, 0, 3, 100, 101, 200]), Cs),
+             format(atom(Pre), 'the cases, written as ~w: ', [Tg]),
+             tq_written(Tg, P, Cs, Pre) )).
 
 templates :-
     section('the templates, by the reference'),

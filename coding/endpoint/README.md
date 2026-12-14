@@ -270,7 +270,8 @@ from 2 to n such that is_prime(v) otherwise`, which the reader refused
 a case, `the sum of (if is_prime(v) then 1 else 0) for v from 2 to n`,
 refused the same way; and its second gave the plain count again, with
 `is_prime` redefined as a count of divisors from 2 to n - 1. The two
-repairs were spent there (NOTDONE.md). `digit_sum` took one repair (its
+repairs were spent there. Since 2.21.0 the reader takes both sentences:
+a case's value may be a count or a fold (the computation kind `cases`). `digit_sum` took one repair (its
 last sentence was not `digit_sum(n) is E`). The agent's files had the
 note's two designs, `count_primes` as a count of `is_prime(k)` from 2 to
 n, and its 37 tests pass; `cli.py` answers as the third run's did.

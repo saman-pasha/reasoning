@@ -355,7 +355,16 @@ session must keep:
   `the least v from A to B such that C, or E / it raises NAME if there is
   none`, `true when C for every / for some v from A to B`, and `Start
   with x = E. While C, x becomes E. H is E.` English words for the signs
-  are rewritten outside the strings (`dv_english/2`). The concept becomes
+  are rewritten outside the strings (`dv_english/2`). **Cases are read
+  first** (`dv_cases/3`, 2.21.0): where every value is a plain formula
+  the computation is one formula of nested ifs, as before; where a value
+  is another form (`0 when n < 2, and the number of v from 2 to n such
+  that is_prime(v) otherwise`) it is the sheet's kind `cases`
+  (`pls_cases/2`, `pls_cases_ir/8`), an if a case, each branch its own
+  template; a name a branch makes is taken for the branches after it, a
+  loop's variable excepted. A case's condition is after its LAST `when`
+  (a value may be `true when C for every ...`), and a part that begins
+  `starting from` or `or` goes on the part before it. The concept becomes
   a fact sheet (`dv_sheet/3`) and the check is method A's: the program,
   the facts by the reference, the edges.
 * **A fault goes back to the concept it names** (`dv_group/4`: `example

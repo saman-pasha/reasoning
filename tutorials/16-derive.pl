@@ -24,8 +24,9 @@
 %% THE FORM OF A SENTENCE IS THE TEMPLATE. `the number of d from 1 to n
 %% such that C' is a count; `the sum of E for i from A to B' a fold;
 %% `Start with ... While ... H is E.' an iteration; `E1 when C1, ..., and
-%% E otherwise' cases. English words for the signs (`is greater than',
-%% `plus') are read as the signs.
+%% E otherwise' cases, each value a formula or (since 2.21.0) one of the
+%% other forms. English words for the signs (`is greater than', `plus')
+%% are read as the signs.
 %%
 %% THE CHECK. When the agenda is empty, each concept becomes a fact sheet,
 %% and the sheets the program, as in lesson 15: the facts are run by the
@@ -159,7 +160,14 @@ a_definition :-
     dv_definition('is_prime(n) is n is greater than 1 and count_divisors(n) == 2.',
                   sig(is_prime, [n-int], bool), C2, K2, []),
     must('is_prime as a formula', C2, json([kind-formula, value-'n > 1 and count_divisors(n) == 2'])),
-    must('the concept is_prime needs', K2, [count_divisors/1]).
+    must('the concept is_prime needs', K2, [count_divisors/1]),
+    dv_definition('count_primes(n) is 0 when n < 2, and the number of v from 2 to n such that is_prime(v) otherwise.',
+                  sig(count_primes, [n-int], int), C3, K3, F3),
+    must('a case whose value is a count: no fault (since 2.21.0)', F3, []),
+    must('the kind cases, each value its own computation', C3,
+         json([kind-cases, cases-[json([when-'n < 2', computation-json([kind-formula, value-'0'])])],
+               otherwise-json([kind-count, var-v, from-'2', to-n, where-'is_prime(v)'])])),
+    must('the concept count_primes needs', K3, [is_prime/1]).
 
 %% ---- 2. a concept the reasoning finds -----------------------------------------
 
@@ -317,8 +325,10 @@ the_probe :-
 %% ---- 7. the reasoning's own definitions ----------------------------------------
 
 %% Two answers, one question each. factorial: the model's sentence puts a
-%% product inside a case, which no form reads; the reasoning finds `the
-%% product of v for v from 1 to n' from the facts and no repair is asked.
+%% product inside a case's formula (`n * the product of ...'), which no
+%% form reads -- a case's value may be a product, not a part of one; the
+%% reasoning finds `the product of v for v from 1 to n' from the facts and
+%% no repair is asked.
 %% digit_sum: the model's sentence calls sum_of_digits, a new concept; the
 %% reasoning finds an iteration from the facts, the outcomes of the probe's
 %% inputs hold it, and sum_of_digits is never asked about.
@@ -326,7 +336,7 @@ own_definitions :-
     retractall(reason_live_stub(_, _, _)),
     lesson_stub('THE CONCEPT TO DEFINE:\nfactorial(n: int)', derive,
                 ['REFUSES: it raises negative_input when n < 0.',
-                 'DEFINITION: factorial(n) is 1 when n == 0, the product of v for v from 1 to n otherwise.',
+                 'DEFINITION: factorial(n) is 1 when n == 0, n * the product of v for v from 1 to n - 1 otherwise.',
                  'FACT: factorial(0) is 1.', 'FACT: factorial(1) is 1.', 'FACT: factorial(5) is 120.',
                  'FACT: factorial(10) is 3628800.', 'FACT: factorial(20) is 2432902008176640000.',
                  'FACT: factorial(21) raises int_overflow.', 'FACT: factorial(-1) raises negative_input.']),

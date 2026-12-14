@@ -263,7 +263,10 @@ writers write it.
   that C, or E if there is none` or `, or it raises NAME if there is
   none` (first); `true when C for every V from A to B` or `for some`
   (all, any); and `Start with X = E. While C, X becomes E. H is E.`
-  (iterate). The English words for the signs (`is greater than`, `plus`)
+  (iterate). Since 2.21.0 a case's value may be one of the other forms,
+  `0 when n < 2, and the number of v from 2 to n such that is_prime(v)
+  otherwise` (cases: an if for each case, each branch its own template).
+  The English words for the signs (`is greater than`, `plus`)
   are read as the signs, outside the strings. A call in a definition of a
   name that no concept is yet is a NEW CONCEPT: it goes on the agenda
   (one definition's new concepts in the order of their names), and the
