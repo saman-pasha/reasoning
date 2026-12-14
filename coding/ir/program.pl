@@ -161,6 +161,9 @@
 %% each mark used to copy the list: a sieve counts the primes below
 %% 100 000 in 543 335 steps. A list argument from outside is made anew,
 %% so a function that changes its parameter's list changes no caller's.
+%% Since 2.24.8 a list a variable owns and reads after a call that
+%% consumes it is lent (lend, no step), and copied, a step an element,
+%% at the first change of V's list or of the list given (pgi_lend/1).
 %% program_expr_type/4 and program_stmts_vars/4 take the rewritten
 %% constructs too (owned_plain/2).
 %%
@@ -758,9 +761,11 @@ pgi_out(V0, V) :-
 
 %% A list of the reference: '$l'(N, B), N its length and B a term '$b'
 %% whose first N arguments are its elements (B may have more, room a
-%% list changed in place grows into; the atom '$b' has none).
+%% list changed in place grows into; the atom '$b' has none), or '$c'
+%% of such a term, a list lent (pgi_lend/1).
 pgi_list(Es, '$l'(N, B)) :- length(Es, N), B =.. ['$b'|Es].
-pgi_elems('$l'(N, B), Es) :-
+pgi_elems('$l'(N, B0), Es) :-
+    pgi_buf(B0, B),
     functor(B, _, C),
     (   C =:= N -> B =.. [_|Es] ; pgi_take(1, N, B, Es) ).
 pgi_is_list(X) :- compound(X), X = '$l'(_, _).
@@ -893,7 +898,8 @@ pgi_eval(list(T, Items), Defs, Env, X) :-
     pgi_made(X).
 pgi_eval(get(L, I), Defs, Env, X) :-
     pgi_evals([L, I], Defs, Env, [XL, XI]),
-    XL = '$l'(N, B),
+    XL = '$l'(N, B0),
+    pgi_buf(B0, B),
     (   XI >= 0, XI < N -> P is XI + 1, arg(P, B, X) ; throw(program_error(index_error)) ).
 pgi_eval(set(L, I, V), Defs, Env, X) :-
     pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
@@ -946,27 +952,32 @@ pgi_eval(sublist(L, I, J), Defs, Env, X) :-
     ;   throw(program_error(index_error))
     ).
 pgi_eval(set_in(L, I, V), Defs, Env, X) :-
-    pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
-    XL = '$l'(N, B),
+    pgi_evals([L, I, V], Defs, Env, [XL0, XI, XV]),
+    pgi_len(XL0, N),
     (   XI >= 0, XI < N
-    ->  P is XI + 1, setarg(P, B, XV), X = XL
+    ->  pgi_own(XL0, N, XL),
+        XL = '$l'(_, B),
+        P is XI + 1, setarg(P, B, XV), X = XL
     ;   throw(program_error(index_error))
     ).
 pgi_eval(insert_in(L, I, V), Defs, Env, X) :-
-    pgi_evals([L, I, V], Defs, Env, [XL, XI, XV]),
-    XL = '$l'(N, B0),
+    pgi_evals([L, I, V], Defs, Env, [XL0, XI, XV]),
+    pgi_len(XL0, N),
     (   XI >= 0, XI =< N
-    ->  pgi_room(N, B0, B),
+    ->  N1 is N + 1,
+        pgi_own(XL0, N1, '$l'(_, B0)),
+        pgi_room(N, B0, B),
         pgi_shift_up(N, XI, B),
         P is XI + 1, setarg(P, B, XV),
-        N1 is N + 1, X = '$l'(N1, B)
+        X = '$l'(N1, B)
     ;   throw(program_error(index_error))
     ).
 pgi_eval(remove_in(L, I), Defs, Env, X) :-
-    pgi_evals([L, I], Defs, Env, [XL, XI]),
-    XL = '$l'(N, B),
+    pgi_evals([L, I], Defs, Env, [XL0, XI]),
+    pgi_len(XL0, N),
     (   XI >= 0, XI < N
-    ->  P is XI + 2,
+    ->  pgi_own(XL0, N, '$l'(_, B)),
+        P is XI + 2,
         pgi_shift_down(P, N, B),
         N1 is N - 1, X = '$l'(N1, B)
     ;   throw(program_error(index_error))
@@ -976,6 +987,9 @@ pgi_eval(copy(L), Defs, Env, X) :-
     pgi_elems(XL, Es),
     pgi_list(Es, X),
     pgi_made(X).
+pgi_eval(lend(L), Defs, Env, X) :-
+    pgi_eval(L, Defs, Env, X),
+    pgi_lend(X).
 pgi_eval(var(V), _, Env, X) :- memberchk(V=X, Env).
 pgi_eval(call(G, As), Defs, Env, X) :-
     pgi_evals(As, Defs, Env, Xs),
@@ -998,6 +1012,34 @@ pgi_evals([], _, _, []).
 pgi_evals([A|As], Defs, Env, [X|Xs]) :-
     pgi_eval(A, Defs, Env, X),
     pgi_evals(As, Defs, Env, Xs).
+
+%% A LENT LIST (since 2.24.8): lend(var(V)) gives V's list as it is,
+%% with no step, and makes its B '$c'(B) in V's list (setarg/3), which
+%% the list given shares: one buffer, its elements read through the
+%% '$c' (pgi_buf/2). A change in place of a list whose B is '$c'(B1)
+%% first makes it a list of its own, its N elements in a new '$b' with
+%% room for Room (four at least), a step an element; the other keeps
+%% the '$c', so its first change copies too.
+pgi_lend(X) :-
+    X = '$l'(_, B0),
+    (   B0 = '$c'(_)
+    ->  true
+    ;   setarg(2, X, '$c'(B0))
+    ).
+
+pgi_buf(B0, B) :-
+    (   B0 = '$c'(B1) -> B = B1 ; B = B0 ).
+
+pgi_own(XL, Room, X) :-
+    XL = '$l'(N, B0),
+    (   B0 = '$c'(B1)
+    ->  pgi_spend(N),
+        C is max(4, Room),
+        functor(B, '$b', C),
+        pgi_fill(1, N, B1, B),
+        X = '$l'(N, B)
+    ;   X = XL
+    ).
 
 %% A buffer with room for one more element: B0 itself, or a new one of
 %% twice its size (four at least) holding its N elements, a step each.
@@ -1093,7 +1135,8 @@ pgi_compare(Op, A, B) :-
 
 %% Two lists equal: one length, and each two elements at one index
 %% equal as the IR's eq says (two numbers by value).
-pgi_lists_equal('$l'(N, A), '$l'(N, B)) :-
+pgi_lists_equal('$l'(N, A0), '$l'(N, B0)) :-
+    pgi_buf(A0, A), pgi_buf(B0, B),
     pgi_args_equal(1, N, A, B).
 
 pgi_args_equal(I, N, A, B) :-

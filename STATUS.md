@@ -12,6 +12,44 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.8: a list lent to a consuming call is copied at its first change
+
+The open item of 2.22.0 (NOTDONE.md): a list given to a parameter that
+the function changes in place, and read after the call, was copied
+whole, even where the call changed nothing on its path (a mark of a
+prime past the square root).
+
+- **The pass lends it** (coding/ir/owned.pl, `pgo_args/9`): where the
+  argument is a variable that owns its list and is read after, the
+  argument is `lend(var(V))`, not `copy(var(V))`. A list no variable
+  owns is still copied (another variable may reach it, and in C that
+  variable's `cap` says nothing of the lend).
+- **Each change in place copies a lent list first.** The reference
+  (coding/ir/program.pl): `pgi_lend/1` makes the list's B `'$c'(B)` in
+  the variable's list (setarg/3), which the list given shares, at no
+  step; `pgi_own/3` copies a `'$c'` list before `set_in`, `insert_in` or
+  `remove_in`, a step an element, and `pgi_buf/2` reads its elements
+  through the `'$c'`. C: `PG_lend(&v)` sets `v.cap` to 0 and gives `v`,
+  so `PG_mine()` copies each at its first change. Cocolog: `lend__/2`
+  makes B `lent__(B)`, `own__/3` copies, `buf__/2` reads (get, items,
+  sublist, eq). Python copies at the lend (`list()`): a Python list has
+  no room for the mark.
+
+Tests: coding/programs/inplace.pl's peek_marks (a list of 4000 lent to
+mark_count 3998 times, which changes it only for p * p below 4000: 62
+calls), in fewer than a million steps of the reference, where each call
+copied 4000 before; lend_kept over keep_back, a trap on four paths (the
+lent list or the list given back changed after the call, by the callee
+or not); the written programs in Cocolog, Python and C on every case and
+over the edges (1 306 calls, none that differs). Red with the copy kept
+(the step limit), with the reference's `'$c'` list changed in place (the
+four lend_kept cases), with the lend that does not mark the variable's
+list (lend_kept's first), and with C's `PG_lend()` and Cocolog's
+`lend__/2` and `own__/3` each without its part (the four cases, by the
+written program). Cocolog's writer puts a literal list in place of a
+variable at each use, a new term each time, so lend_kept makes its list
+by a join.
+
 ## 2.24.7: a row taken out of a list of lists is changed in place
 
 The open item of 2.22.0 (NOTDONE.md): `row = grid[i]; row2 = set(row, j,

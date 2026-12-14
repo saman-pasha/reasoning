@@ -15,15 +15,6 @@ out of this file; when a release finds a new one, it comes here.
   search could count its steps, not the clock, or a test could take the
   deadline from a probe of the box's speed.
 
-## From 2.22.0 (coding/ir/owned.pl, lists changed in place)
-
-STATUS.md's 2.22.0 entry has what was done.
-
-- **A list given to a consuming parameter and read after is copied
-  whole**, even where the call changes nothing on that path (a mark of a
-  prime past the square root). Copy-on-write, as C's lent lists already
-  do, would copy only at the first change.
-
 ## From 2.17.0 (coding/plan/infer.pl, the search of method B)
 
 STATUS.md's 2.17.0 entry has what was done and the numbers.

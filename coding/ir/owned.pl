@@ -18,12 +18,19 @@
 %%     insert_in(var(V), I, X)    is insert(var(V), I, X), done in V's list
 %%     remove_in(var(V), I)       is remove(var(V), I), done in V's list
 %%     copy(E)                    is a new list with the elements of E
+%%     lend(var(V))               is V's list, given as it is: V's list
+%%                                and the list given are each copied at
+%%                                their first change (since 2.24.8)
 %%
 %% stand where the pass found them sound, and Consumed is a list of
 %% F-Ks: function F changes in place the lists it is given for its
 %% parameters Ks (from 1). A call of F inside the program gives each such
 %% parameter a list no other variable can see (a copy(E) where it had
-%% none); a call from outside the program must do the same, and a writer
+%% none, or since 2.24.8 lend(var(V)) where V owns its list and is read
+%% after: the copy is made at the first change of either, so a call
+%% that changes nothing on its path copies nothing; the reference and
+%% the C and Cocolog writers do so, the Python writer copies at the
+%% lend); a call from outside the program must do the same, and a writer
 %% writes F as a function that copies those parameters and calls the
 %% function that changes them.
 %%
@@ -57,7 +64,7 @@
 %% lists. Each turn asks only what the turn before allowed, so the
 %% answer is sound whatever it ends on.
 %%
-%% owned_plain/2 makes set_in, insert_in, remove_in and copy the
+%% owned_plain/2 makes set_in, insert_in, remove_in, copy and lend the
 %% constructs they stand for again, at any depth: what the checker and
 %% the writers' types ask of them.
 
@@ -254,7 +261,7 @@ pgo_keeps_element(call(G, As), V, Ctx) :- !,
 pgo_keeps_element(E, V, Ctx) :-
     compound(E),
     functor(E, F, _),
-    memberchk(F, [set, insert, remove, set_in, insert_in, remove_in, sublist, copy, binary]),
+    memberchk(F, [set, insert, remove, set_in, insert_in, remove_in, sublist, copy, lend, binary]),
     \+ ( E = binary(Op, _, _), Op \== concat ),
     E =.. [_|As],
     member(A, As), pgo_keeps_element(A, V, Ctx), !.
@@ -527,7 +534,8 @@ pgo_mutate(V, st(O, M0, R), st(O, M, R)) :-
 
 %% The arguments of a call of G: a list given to a parameter G consumes
 %% is moved where it is owned, dead after the statement and named once,
-%% made where the argument makes a list, and copied otherwise.
+%% made where the argument makes a list, lent where a variable owns it
+%% and it is read after (since 2.24.8), and copied otherwise.
 pgo_args([], _, _, _, _, _, St, [], St).
 pgo_args([A|As], K, Ks, G, X, Ctx, St0, [B|Bs], St) :-
     pgo_expr(A, X, Ctx, St0, A2, St1),
@@ -537,6 +545,8 @@ pgo_args([A|As], K, Ks, G, X, Ctx, St0, [B|Bs], St) :-
         ->  B = A2, pgo_mutate(V, St1, St2a), pgo_st_del(V, St2a, St2)
         ;   pgo_made(A2, Ctx)
         ->  B = A2, St2 = St1
+        ;   A2 = var(V), St1 = st(O, _, _), memberchk(V-_, O)
+        ->  B = lend(A2), St2 = St1
         ;   B = copy(A2), St2 = St1
         )
     ;   B = A2, St2 = St1
@@ -579,6 +589,7 @@ pgo_retains(sublist(L, _, _), V, Ctx) :- !,
     pgo_retains(L, V, Ctx).
 pgo_retains(copy(L), V, Ctx) :- !,
     pgo_not_var(L), pgo_retains(L, V, Ctx).
+pgo_retains(lend(_), _, _) :- !, fail.
 pgo_retains(binary(concat, A, B), V, Ctx) :- !,
     (   pgo_not_var(A), pgo_retains(A, V, Ctx) -> true ; pgo_not_var(B), pgo_retains(B, V, Ctx) ).
 pgo_retains(call(G, As), V, Ctx) :- !,
@@ -600,6 +611,8 @@ owned_plain(insert_in(L, I, X), insert(L2, I2, X2)) :- !,
 owned_plain(remove_in(L, I), remove(L2, I2)) :- !,
     owned_plain(L, L2), owned_plain(I, I2).
 owned_plain(copy(E), E2) :- !,
+    owned_plain(E, E2).
+owned_plain(lend(E), E2) :- !,
     owned_plain(E, E2).
 owned_plain(T, T2) :-
     compound(T), !,

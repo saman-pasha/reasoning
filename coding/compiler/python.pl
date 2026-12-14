@@ -38,7 +38,9 @@
 %%     in place (coding/ir/owned.pl): _set_in(), _insert_in() and
 %%     _remove_in(), with the same checks. A function that changes the
 %%     list of a parameter is _own_F, which the program's own calls call;
-%%     F copies that list (list()) and calls it.
+%%     F copies that list (list()) and calls it. The IR's lend (since
+%%     2.24.8) is a copy here, list(): a Python list has no room for a
+%%     mark that says it is lent.
 %%   - A NAME Python has -- a keyword, a soft keyword, a builtin the text
 %%     calls -- takes a `_' after it, as does a variable named like one of
 %%     the program's functions (which it would hide in its function)
@@ -517,6 +519,8 @@ pgp_expr(copy(L), Ctx, Env, d(9, T), list(ET)) :-
     pgp_expr(L, Ctx, Env, DL, list(ET)),
     pgp_text(DL, 0, XL),
     format(atom(T), 'list(~w)', [XL]).
+pgp_expr(lend(L), Ctx, Env, D, T) :-
+    pgp_expr(copy(L), Ctx, Env, D, T).
 pgp_expr(var(V), Ctx, Env, d(9, PyV), T) :-
     memberchk(V-T, Env),
     pgp_vname(Ctx, V, PyV).

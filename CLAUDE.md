@@ -318,7 +318,7 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
   (2.22.0, `coding/ir/owned.pl`, `program_owned/2`; test/program.pl's
   in-place section and `coding/programs/inplace.pl`). The reference and
   every writer run the pass's rewrite: `set_in`, `insert_in`,
-  `remove_in` and `copy`, and a table of the functions that change a
+  `remove_in`, `copy` and (2.24.8) `lend`, and a table of the functions that change a
   parameter's list (each written twice: the program's own calls call
   the one that changes it -- `_own_F`, `PG_own_F`, `F__own` -- and F
   copies, or in C lends with cap 0). What a session must keep:
@@ -338,6 +338,14 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
     if or a loop only where both ways keep it. A new IR construct that
     can give out an element goes into `pgo_keeps_element/3`, or a row
     another value holds is changed in place.
+  - **A list a variable owns and reads after a consuming call is LENT**
+    (2.24.8, `lend(var(V))`): the variable's list and the list given
+    share one buffer, marked (`'$c'(B)` in the reference, `lent__(B)` in
+    Cocolog, `cap` 0 in C), and each change in place copies a marked
+    list first (`pgi_own/3`, `own__/3`, `PG_mine()`). A new reader of a
+    list's buffer reads it through the mark (`pgi_buf/2`, `buf__/2`),
+    and a new change in place copies a marked list first, or the other
+    holder sees the change. Python copies at the lend.
   - **A writer's helper that makes a list shares no cell, no array, with
     another** (Cocolog's `set__`, `insert__`, `remove__` and `lconcat__`
     copy the tail; C's `PG_lconcat` copies an empty side): a list a

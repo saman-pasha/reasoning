@@ -221,7 +221,7 @@ in_place :-
     inplace_program(P),
     program_owned(P, owned(inplace, Ds, C)),
     check('the functions that change a list parameter in place', C,
-          [mark_multiples-[1], no_zeros-[1], both-[1]]),
+          [mark_multiples-[1], no_zeros-[1], both-[1], mark_count-[1], keep_back-[1]]),
     findall(F-Ks, ( member(function(F, _, _, B), Ds), tp_owned_forms(B, Ks) ), Forms),
     check('each change in place and each copy, by function', Forms,
           [true_flags-[insert_in], mark_multiples-[set_in], count_primes-[],
@@ -230,7 +230,9 @@ in_place :-
            consumed_kept-[copy], both-[set_in], same_twice-[copy], pick-[],
            squares-[insert_in], reversed-[insert_in], concat_kept-[],
            grid_fill-[insert_in, set_in, set_in], shared_rows-[set_in, insert_in], read_between-[set_in],
-           twice_rows-[set_in], kept_row-[set_in], branch_row-[set_in]]),
+           twice_rows-[set_in], kept_row-[set_in], branch_row-[set_in],
+           mark_count-[set_in], peek_marks-[insert_in, lend], keep_back-[set_in],
+           lend_kept-[lend, set_in, set_in]]),
     memberchk(function(count_primes, _, _, CB), Ds),
     (   tp_has(CB, call(mark_multiples, [var(flags), var(p), var(n)])) -> Moved = yes ; Moved = no ),
     check('count_primes gives its list to mark_multiples as it is, no copy made', Moved, yes),
@@ -245,6 +247,8 @@ in_place :-
     tp_grid_program(GP),
     program_call(GP, grid_mark, [20], [steps(1000000)], OG),
     check('20 rows of 300, each element set through a row taken out and put back, in fewer than a million steps (2.24.7)', OG, value(6000)),
+    program_call(P, peek_marks, [4000], [steps(1000000)], OPk),
+    check('a list of 4000 lent to a consuming call 3998 times, copied only by the 62 calls that change it, in fewer than a million steps (2.24.8)', OPk, value(12923)),
     lists_program(LP),
     program_owned(LP, owned(lists, _, CL)),
     check('lists.pl: the functions that change a list parameter in place', CL,
@@ -285,7 +289,7 @@ tp_grid_program(program(grid, [
 %% The in-place constructs and copies of a body, in order.
 tp_owned_forms(B, Ks) :-
     findall(N, ( tp_sub(B, K), compound(K), functor(K, N, _),
-                 memberchk(N, [set_in, insert_in, remove_in, copy]) ),
+                 memberchk(N, [set_in, insert_in, remove_in, copy, lend]) ),
             Ks).
 
 tp_has(T, S) :- tp_sub(T, S0), S0 == S, !.
@@ -365,7 +369,7 @@ written_edges(Target) :-
         check('lists calls where the two differ', DL, []),
         inplace_program(IP),
         tp_edges(Target, IP, inplace_domain, NI, DI),
-        check('in-place calls over the edges', NI, 1160),
+        check('in-place calls over the edges', NI, 1306),
         check('in-place calls where the two differ', DI, [])
     ;   tp_absent(Target)
     ).
@@ -425,8 +429,8 @@ cocolog_text :-
     lists_program(LP),
     program_cocolog(LP, TL),
     tp_clause(TL, 'get__(', GT),
-    check('a list is list__(N, B); a get is arg/3, and outside the list raises index_error', GT,
-          'get__(list__(N, B), I, X) :-\n    (   I>=0,\n        I<N\n    ->  P is I+1,\n        arg(P, B, X)\n    ;   throw(program_error(index_error))\n    ).'),
+    check('a list is list__(N, B), B lent__(B1) where it is lent (2.24.8); a get is arg/3, and outside the list raises index_error', GT,
+          'get__(list__(N, B0), I, X) :-\n    buf__(B0, B),\n    (   I>=0,\n        I<N\n    ->  P is I+1,\n        arg(P, B, X)\n    ;   throw(program_error(index_error))\n    ).'),
     tp_clause(TL, 'same_floats__own(', SF2),
     check('two lists of floats are equal by value (0.0 is -0.0), never by ==', SF2,
           'same_floats__own(A, B, Return) :-\n    (   leq__(A, B)\n    ->  Return=true\n    ;   Return=false\n    ).'),

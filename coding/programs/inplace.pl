@@ -20,7 +20,9 @@
 %% is replaced (grid_row); since 2.24.6 a list made at its back by a join
 %% of one element, `xs + [x]' (squares), and at its front, `[x] + r'
 %% (reversed); since 2.24.7 a row taken out of a list of lists, changed
-%% and put back (grid_fill).
+%% and put back (grid_fill); since 2.24.8 a list lent to a consuming
+%% function at each turn of a loop that reads it after (peek_marks over
+%% mark_count, which changes it only for p * p below its length).
 %%
 %% KEPT, each a trap for a pass that would change too much: a list a
 %% second variable names and the program reads after (alias_kept), the
@@ -35,9 +37,17 @@
 %% read no more), and a row the program reads
 %% through the list of lists before the row is put back (read_between),
 %% a row a variable keeps before another variable takes it out
-%% (kept_row), and the same in one branch of an if (branch_row).
+%% (kept_row), and the same in one branch of an if (branch_row), and a
+%% lent list and the list a consuming function gives back from it, each
+%% changed after the call, by the function or by neither (lend_kept over
+%% keep_back).
 
-inplace_program(program(inplace, [
+inplace_program(program(inplace, Fs)) :-
+    inplace_functions(F1),
+    inplace_lent_functions(F2),
+    append(F1, F2, Fs).
+
+inplace_functions([
     function(true_flags, [param(n, int)], list(bool),
              [assign(xs, list(bool, [])), assign(i, int(0)),
               while(binary(le, var(i), var(n)),
@@ -179,7 +189,40 @@ inplace_program(program(inplace, [
               assign(row2, set(var(row), int(0), var(n))),
               assign(grid, set(var(grid), int(0), var(row2))),
               return(binary(concat, var(keep), get(var(grid), int(0))))])
-])).
+]).
+
+%% Since 2.24.8: a list lent to a consuming function (lend).
+inplace_lent_functions([
+    function(mark_count, [param(s, list(bool)), param(p, int)], int,
+             [if(binary(lt, var(p), int(1)), [raise(bad_step)], []),
+              assign(k, int(0)), assign(j, binary(mul, var(p), var(p))),
+              while(binary(lt, var(j), unary(len, var(s))),
+                    [if(get(var(s), var(j)),
+                        [assign(s, set(var(s), var(j), bool(false))),
+                         assign(k, binary(add, var(k), int(1)))], []),
+                     assign(j, binary(add, var(j), var(p)))]),
+              return(var(k))]),
+    function(peek_marks, [param(n, int)], int,
+             [assign(s, list(bool, [])), assign(i, int(0)),
+              while(binary(lt, var(i), var(n)),
+                    [assign(s, binary(concat, var(s), list(bool, [bool(true)]))),
+                     assign(i, binary(add, var(i), int(1)))]),
+              assign(t, int(0)), assign(p, int(2)),
+              while(binary(lt, var(p), var(n)),
+                    [assign(t, binary(add, var(t), call(mark_count, [var(s), var(p)]))),
+                     assign(p, binary(add, var(p), int(1)))]),
+              return(var(t))]),
+    function(keep_back, [param(xs, list(int)), param(flag, bool)], list(int),
+             [if(var(flag), [assign(xs, set(var(xs), int(0), int(9)))], []),
+              return(var(xs))]),
+    function(lend_kept, [param(f, bool), param(g, bool), param(n, int)], list(int),
+             [assign(a, binary(concat, list(int, [int(1), int(2)]), list(int, [int(3)]))),
+              assign(b, call(keep_back, [var(a), var(f)])),
+              if(var(g),
+                 [assign(a, set(var(a), int(1), var(n)))],
+                 [assign(b, set(var(b), int(2), var(n)))]),
+              return(binary(concat, var(a), var(b)))])
+]).
 
 inplace_case(1, true_flags, [3], value([true, true, true, true])).
 inplace_case(2, true_flags, [-1], value([])).
@@ -217,6 +260,17 @@ inplace_case(33, kept_row, [7], value([0, 0, 7, 0])).
 inplace_case(34, branch_row, [true, 7], value([0, 0, 7, 0])).
 inplace_case(35, branch_row, [false, 7], value([9, 7, 0])).
 inplace_case(36, twice_rows, [7], value([[7, 0], [0, 0]])).
+inplace_case(37, peek_marks, [10], value(4)).
+inplace_case(38, peek_marks, [2], value(0)).
+inplace_case(39, mark_count, [[true, true, true, true, true], 2], value(1)).
+inplace_case(40, mark_count, [[true], 0], raised(bad_step)).
+inplace_case(41, keep_back, [[5, 6], true], value([9, 6])).
+inplace_case(42, keep_back, [[], true], raised(index_error)).
+inplace_case(43, keep_back, [[5], false], value([5])).
+inplace_case(44, lend_kept, [false, true, 7], value([1, 7, 3, 1, 2, 3])).
+inplace_case(45, lend_kept, [false, false, 7], value([1, 2, 3, 1, 2, 7])).
+inplace_case(46, lend_kept, [true, true, 7], value([1, 7, 3, 9, 2, 3])).
+inplace_case(47, lend_kept, [true, false, 7], value([1, 2, 3, 9, 2, 7])).
 
 inplace_domain(true_flags, [small]).
 inplace_domain(mark_multiples, [list(bool), small, small]).
@@ -240,3 +294,7 @@ inplace_domain(read_between, [small]).
 inplace_domain(twice_rows, [small]).
 inplace_domain(kept_row, [small]).
 inplace_domain(branch_row, [bool, small]).
+inplace_domain(mark_count, [list(bool), small]).
+inplace_domain(peek_marks, [small]).
+inplace_domain(keep_back, [list(int), bool]).
+inplace_domain(lend_kept, [bool, bool, small]).

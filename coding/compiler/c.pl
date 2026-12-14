@@ -52,7 +52,9 @@
 %%     copies it into twice the room. A function that changes the list of
 %%     a parameter is PG_own_F(), which the program's own calls call; F
 %%     lends that parameter (cap 0) and calls it. PG_copy() is the IR's
-%%     copy.
+%%     copy, and PG_lend() its lend (since 2.24.8): the variable's list
+%%     and the list given both cap 0, so the first change of either
+%%     copies it.
 %%     PG_leq() compares two lists element by element, by a text that
 %%     says the element type (i, f, b, s, or l and the type of a list's
 %%     elements), and the driver writes a list by the same text.
@@ -567,6 +569,15 @@ pgw_list_helpers(
      '    return PG_list_of(l.n, l.v);',
      '}',
      '',
+     '/* A list a variable owns, given to a parameter that may change it while',
+     '   the variable is read after: lent (cap 0) to both, so the first change',
+     '   of either copies it, and a call that changes nothing copies nothing. */',
+     'static inline PG_list PG_lend(PG_list *l)',
+     '{',
+     '    l->cap = 0;',
+     '    return *l;',
+     '}',
+     '',
      '/* The buffer of a list a variable owns, with room for at least room',
      '   elements: its own where cap says so, else a new one its elements',
      '   are copied into (a list with cap 0 is lent: a literal of the',
@@ -1002,6 +1013,10 @@ pgw_expr(remove_in(L, I), Ctx, Env, d(9, T), list(ET)) :-
 pgw_expr(copy(L), Ctx, Env, d(9, T), list(ET)) :-
     pgw_list_args(L, [], [], Ctx, Env, ET, [XL]),
     format(atom(T), 'PG_copy(~w)', [XL]).
+pgw_expr(lend(var(V)), Ctx, Env, d(9, T), list(ET)) :-
+    memberchk(V-list(ET), Env),
+    pgw_vname(Ctx, V, CV),
+    format(atom(T), 'PG_lend(&~w)', [CV]).
 pgw_expr(var(V), Ctx, Env, d(9, CV), T) :-
     memberchk(V-T, Env),
     pgw_vname(Ctx, V, CV).
