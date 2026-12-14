@@ -128,6 +128,8 @@ main :-
     test_ir_kept,
     test_chat_kept,
     test_claims,
+    test_compare,
+    test_compare_fixture,
     unsetenv('CODING_ENDPOINT_TOKEN'),
     unsetenv('CODING_ENDPOINT_RESTATE'),
     checks_done.
@@ -1968,7 +1970,7 @@ test_claims :-
     ep_claims_stats(SOff),
     check('CODING_ENDPOINT_CLAIMS=off checks nothing', SOff-ROff, claims(0, 0, 0, 0)-Final),
     unsetenv('CODING_ENDPOINT_CLAIMS'),
-    claims_server(Dir2, SPid),
+    claims_server(Dir2, 3, SPid),
     format(atom(LogF), '/tmp/ep_claims_log_~w.pl', [Pid]),
     catch(delete_file(LogF), _, true),
     setenv('CODING_ENDPOINT_CLAIMS_LOG', LogF),
@@ -2023,7 +2025,7 @@ test_claims :-
 %% A backend of three requests: the claims (one check fails, one holds),
 %% the reply to the checks (a tool call), and for a task that says
 %% ALLHOLD the claims that hold.
-claims_server(Dir, SPid) :-
+claims_server(Dir, Serves, SPid) :-
     os_pid(Pid),
     format(atom(Dir), '/tmp/ep_claims_srv_~w', [Pid]),
     catch(make_directory(Dir), _, true),
@@ -2039,14 +2041,19 @@ claims_server(Dir, SPid) :-
     atom_codes(FixA, FixC),
     claims_reply_atom(Claims, ClaimsA),
     claims_reply_atom(Hold, HoldA),
+    compare_text(CompareT),
+    claims_reply_atom(CompareT, CompareA),
+    claims_reply_atom('no checks', NoneA),
     setup_call_cleanup(open(Srv, write, S),
         ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
           format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, B), reply(200, [], R)) :- stub_reply(B, R))]),
-          format(S, "~q.~n", [(stub_reply(B0, R0) :- ( atom(B0) -> A0 = B0 ; atom_codes(A0, B0) ), ( sub_atom(A0, _, _, _, 'The reasoner ran your checks') -> stub(fix, R0) ; sub_atom(A0, _, _, _, 'ALLHOLD') -> stub(hold, R0) ; stub(claims, R0) ))]),
+          format(S, "~q.~n", [(stub_reply(B0, R0) :- ( atom(B0) -> A0 = B0 ; atom_codes(A0, B0) ), ( sub_atom(A0, _, _, _, 'The reasoner ran your checks') -> stub(fix, R0) ; sub_atom(A0, _, _, _, 'ALLHOLD') -> stub(hold, R0) ; sub_atom(A0, _, _, _, 'COMPARE') -> ( sub_atom(A0, _, _, _, '# Claims about what SWI-Prolog does') -> stub(compare, R0) ; stub(none, R0) ) ; stub(claims, R0) ))]),
           format(S, "~q.~n", [stub(fix, FixA)]),
           format(S, "~q.~n", [stub(claims, ClaimsA)]),
           format(S, "~q.~n", [stub(hold, HoldA)]),
-          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 3).']) ),
+          format(S, "~q.~n", [stub(compare, CompareA)]),
+          format(S, "~q.~n", [stub(none, NoneA)]),
+          format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], ~w).~n", [Serves]) ),
         close(S)),
     Port is 30000 + random(30000),
     current_prolog_flag(executable, Exe),
@@ -2059,6 +2066,155 @@ claims_server(Dir, SPid) :-
     setenv('CODING_ENDPOINT_KEY_ENV', 'test-claims-key'),
     unsetenv('CODING_ENDPOINT_API'),
     unsetenv('CODING_ENDPOINT_CACHE').
+
+%% A compare block (2.27.0) with one goal Cocolog answers as swipl does
+%% and one it answers otherwise BY DESIGN: Cocolog's integers are 64 bits
+%% (`bounded' true, COMPAT.md), swipl's are unbounded.
+compare_block('claim(''Integers are unbounded, as in swipl.'').\n% the flag\natom_length(abc, N).\ncurrent_prolog_flag(bounded, B).').
+
+compare_text(Text) :-
+    compare_block(B),
+    format(atom(Text), 'The claims.\n\n```compare\n~w\n```\n', [B]).
+
+%% The comparison (2.27.0): compare blocks, the names a goal may not use,
+%% the verdicts, the question, and the oracle run on the running Cocolog
+%% against swipl 9.0.4 through the endpoint, where swipl 9.0.4 is there.
+test_compare :-
+    ep_claim_blocks('```compare\nclaim(a).\nx.\n```\n```check\nclaim(b).\ncheck.\n```\n```compare x\ny.\n```', B1),
+    check('a ```compare block is read beside a ```check block',
+          B1, [compare('claim(a).\nx.'), 'claim(b).\ncheck.', compare('y.')]),
+    ep_compare_parse('claim(''it is so'').\n% a note\n:- op(200, xf, ff).\n\nX = (a ff), write_canonical(X).\n  atom_length(abc, N) .',
+                     C2, P2, G2),
+    check('a compare block''s claim, prelude goals and goals, as text',
+          C2-P2-G2,
+          'it is so'-['op(200, xf, ff)']-['X = (a ff), write_canonical(X)', 'atom_length(abc, N)']),
+    findall(N-W,
+            ( member(N-T, [shell-'shell(ls)', open-'open(f, read, S)',
+                           quoted-'call(''delete_file'', x)',
+                           prefix-'tcp_connect(h:1, S)', load-'use_module(library(lists))',
+                           string-'atom_length("open", N)',
+                           code-'X = 0''s, Y = ''Shell''',
+                           allowed-'thread_create(true, I, []), op(200, xf, ff), halt']),
+              (   ep_compare_denied_in([T], W0) -> W = W0 ; W = none ) ),
+            Ws),
+    check('the names a compared goal may not use, read from its text',
+          Ws, [shell-shell, open-open, quoted-delete_file, prefix-tcp_connect,
+               load-use_module, string-none, code-none, allowed-none]),
+    ep_compare_run(none, 'claim(c).\natom_length(abc, N).', verdict(CN, VN)),
+    functor(VN, VNN, _),
+    check('with no build or no swipl 9.0.4 a comparison does not run', CN-VNN, c-unrun),
+    ep_compare_run(none, 'claim(c).\n% nothing', VE),
+    check('a compare block with no goal is refused', VE, verdict(c, refused('no goal'))),
+    ep_compare_run(none, 'claim(c).\nshell(ls).', VS),
+    check('and one that names what a goal may not use',
+          VS, verdict(c, refused('the name shell'))),
+    findall(V-F,
+            ( member(V, [differs([d(g, a, b)]), holds, unrun(u), refused(r)]),
+              ( ep_claim_failed(r(b, verdict(c, V))) -> F = yes ; F = no ) ),
+            Fs),
+    check('a comparison that found a goal answered differently is a finding, and no other',
+          Fs, [differs([d(g, a, b)])-yes, holds-no, unrun(u)-no, refused(r)-no]),
+    ep_claims_prompt(none, Q0),
+    ep_claims_prompt([cocolog(x)], Q1),
+    (   \+ sub_atom(Q0, _, _, _, '```compare'),
+        sub_atom(Q1, _, _, _, '```compare'),
+        sub_atom(Q1, _, _, _, 'At most 20 goals a block'),
+        sub_atom(Q1, 0, _, _, Q0)
+    ->  QOK = yes
+    ;   QOK = no
+    ),
+    check('the question asks for compare blocks only where the comparison is on', QOK, yes),
+    Rs = [r(compare(x), verdict(cl, differs([d('p(1)', 'error(e)', 'answers([p(1)],"")')])))],
+    ep_claims_nudge(Rs, Nudge),
+    ep_claims_found(Rs, 1, Found),
+    (   sub_atom(Nudge, _, _, _, '## cl\n\nThe repository''s Cocolog and swipl 9.0.4 answer these goals differently:\n\n- `p(1)`\n  - Cocolog: `error(e)`\n  - swipl: `answers([p(1)],"")`'),
+        sub_atom(Nudge, _, _, _, 'swipl''s answer is the reference'),
+        Found == '[The reasoner ran 1 checks of the claims this work depends on; 1 does not hold:\n- cl (the check found 1 goal that swipl 9.0.4 answers differently)]'
+    ->  NOK = yes
+    ;   NOK = Nudge-Found
+    ),
+    check('the backend is told each goal answered differently, and the agent which claim', NOK, yes),
+    (   catch(oracle_swipl_version(swipl, '9.0.4'), _, fail)
+    ->  test_compare_live
+    ;   format("  SKIP the comparison against swipl: no swipl 9.0.4~n")
+    ).
+
+test_compare_live :-
+    current_prolog_flag(executable, Exe),
+    file_directory_name(Exe, ExeDir),
+    atom_concat(ExeDir, '/library', Lib),
+    setenv('CODING_ENDPOINT_COMPARE', Exe),
+    ep_compare_setting(Cmp),
+    check('CODING_ENDPOINT_COMPARE turns the comparison on, its library its directory''s',
+          Cmp, [cocolog(Exe), library(Lib), reference(swipl, swipl), seconds(20)]),
+    compare_block(Block),
+    ep_compare_run(Cmp, Block, verdict(Claim, V)),
+    (   V = differs(Ds)
+    ->  findall(G, member(d(G, _, _), Ds), Gs)
+    ;   Gs = V
+    ),
+    check('the oracle finds the goal the two systems answer differently, and no other',
+          Claim-Gs, 'Integers are unbounded, as in swipl.'-['current_prolog_flag(bounded, B)']),
+    Tools = [json([type-function, function-json([name-bash])])],
+    Req = request(post, '/v1/chat/completions', [], http(1, 1),
+                  ['x-opencode-session'-ses_claims_3], []),
+    Body = json([model-python, tools-Tools,
+                 messages-[json([role-user, content-'Do one item. COMPARE'])]]),
+    continue_reply('All done.', [], stop, Final),
+    claims_server(Dir, 2, SPid),
+    ep_claims_reset,
+    ep_claims_reply(Req, Body, python, false, reasoning, 0, 3, 200, Final, R),
+    ep_claims_stats(S),
+    check('a pass runs the compare block the question asked for, a finding', S, claims(1, 1, 0, 1)),
+    ep_reply_text(R, T),
+    (   sub_atom(T, 0, _, _, '[The reasoner ran 1 checks of the claims this work depends on; 1 does not hold:\n- Integers are unbounded, as in swipl. (the check found 1 goal that swipl 9.0.4 answers differently)]'),
+        sub_atom(T, _, _, 0, 'I will read the clause again.')
+    ->  TOK = yes
+    ;   TOK = T
+    ),
+    check('the agent gets the reply to the finding, headed by the claim', TOK, yes),
+    ( proc_wait(SPid, 10000, E) -> true ; proc_stop(SPid), E = stopped ),
+    check('the backend was asked twice', E, 0),
+    forall(member(Var, ['CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV',
+                        'CODING_ENDPOINT_COMPARE']),
+           unsetenv(Var)),
+    format(atom(Clean), 'rm -rf ~w', [Dir]),
+    proc_run(Clean, 60000, _, _),
+    !.
+
+%% The acceptance of REPOSITORY-PLAN.md's stage 1: the thread_create/3
+%% compare blocks (coding/repo/fixtures/thread_create.md) over the agent's
+%% version find every point of the review but one, and over db360be, the
+%% version corrected by hand, none. The fixture is a build:
+%% tools/repo/thread_fixture.sh makes it and names the two settings.
+test_compare_fixture :-
+    (   getenv('REPO_FIXTURE_COCOLOG', Checkout), Checkout \== '',
+        getenv('REPO_FIXTURE_AGENT', AgentLib), AgentLib \== '',
+        catch(oracle_swipl_version(swipl, '9.0.4'), _, fail)
+    ->  read_file_to_codes('coding/repo/fixtures/thread_create.md', Cs),
+        atom_codes(Text, Cs),
+        ep_claim_blocks(Text, Blocks),
+        atom_concat(Checkout, '/cocolog', Exe),
+        atom_concat(Checkout, '/library', FixedLib),
+        setenv('CODING_ENDPOINT_COMPARE', Exe),
+        setenv('CODING_ENDPOINT_COMPARE_LIBRARY', AgentLib),
+        ep_claims_run_all(Blocks, RA),
+        setenv('CODING_ENDPOINT_COMPARE_LIBRARY', FixedLib),
+        ep_claims_run_all(Blocks, RF),
+        unsetenv('CODING_ENDPOINT_COMPARE'),
+        unsetenv('CODING_ENDPOINT_COMPARE_LIBRARY'),
+        findall(G, ( member(r(_, verdict(_, differs(Ds))), RA), member(d(G, _, _), Ds) ), GA),
+        length(GA, NA),
+        findall(L, ( member(r(compare(B), _), RA), ep_compare_parse(B, _, _, Gs), length(Gs, L) ), Ls),
+        sum_list(Ls, NG),
+        check('the agent''s version: 21 of the 22 goals answered differently', NA-NG, 21-22),
+        findall(G, ( member(r(compare(B), _), RA), ep_compare_parse(B, _, _, Gs), member(G, Gs), \+ memberchk(G, GA) ), Same),
+        check('the one it answers as swipl: the alias of a thread that ended, a race',
+              Same, ['findall(I, (thread_create(true, I, [alias(zz), detached(true)]), sleep(0.3)), L)']),
+        findall(V, member(r(_, verdict(_, V)), RF), VF),
+        check('db360be, corrected by hand: every goal answered as swipl', VF, [holds, holds])
+    ;   format("  SKIP the thread_create/3 fixture: REPO_FIXTURE_COCOLOG and REPO_FIXTURE_AGENT unset (tools/repo/thread_fixture.sh), or no swipl 9.0.4~n")
+    ).
 
 claims_reply_atom(Text, Atom) :-
     json_codes(json([id-x, choices-[json([index-0,

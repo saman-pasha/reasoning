@@ -12,6 +12,56 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.27.0: the claim check asks the oracle (stage 1 of the repository plan)
+
+A check is the agent's own reading of the reference written as Prolog,
+so where the reading is wrong the check holds: in the resumed run
+(2.25.1) five checks held over the twelve differences a review found.
+Where the reference is swipl, the reasoner now runs it.
+
+**The compare block** (coding/endpoint/claims.pl). With
+`CODING_ENDPOINT_COMPARE` naming the repository's Cocolog binary, and
+swipl 9.0.4 on the box (`ep_compare_setting/1`), the claim check's
+question also asks for ```` ```compare ```` blocks: a claim, then one goal
+a line and no expected answer, a line that begins with `:-` run first.
+The endpoint does not read the goals: each system reads them as text.
+The oracle (coding/repo/oracle.pl) runs them in that build, with its own
+`library/` (the oracle's new option `library(Path)`), and in swipl 9.0.4.
+A goal the two answer differently is a finding, `differs(Ds)`: the
+backend is shown each such goal with both answers and told that swipl's
+answer is the reference, and the agent gets the reply headed by the
+claim. A goal may not name a file, a process, the network, the
+environment or a load, read from its text (a goal one system cannot read
+has no term to walk); unlike a check it may name op/3, a flag, a thread
+or a halt. A block with no goal or a name it may not use is
+`refused(Why)`, one the oracle could not run `unrun(Why)`, and neither is
+a finding. Without the build or swipl 9.0.4 the question is as it was.
+
+**The acceptance** (the plan's stage 1). The agent's `thread_create/3`
+is its OpenCode session's last snapshot of `modules/thread/thread.cicili`
+(coding/repo/fixtures/thread-agent.patch, over db360be; its changes to
+`lib/` are in db360be), built by tools/repo/thread_fixture.sh beside a
+checkout built at db360be. Two compare blocks, hand-written for the
+review's points (coding/repo/fixtures/thread_create.md, 22 goals), run
+over each. Over the agent's version 21 goals differ, and they cover 13
+of the review's 14 points; the 14th, an Id bound to the freed copy of a
+detached thread's alias, is a race the goal does not reach (the thread
+had not ended when its Id was bound). Over db360be, corrected by hand,
+no goal differs. The blocks run through `ep_claims_run_all/2`, not
+through a stub backend; the whole pass through a stub backend is
+`test_compare_live` (below).
+
+PROVED: coding/endpoint/test.pl, 321 checks, GREEN with the fixture's two
+settings: `test_compare` (the block, its claim, prelude and goals, the
+names a goal may not use, the verdicts, the question, a block run on the
+running Cocolog against swipl 9.0.4, and a whole pass against a stub
+backend whose finding is `current_prolog_flag(bounded, B)`, which
+Cocolog answers otherwise by design) and `test_compare_fixture` (the
+acceptance; SKIP by name without its settings or swipl 9.0.4). Three arms
+red: a difference no finding (5 FAILs), every goal taken as the same (6),
+the question without the compare part (4). test/repo.pl GREEN; cocolint
+clean.
+
 ## 2.26.0: the oracle (stage 0 of the repository plan)
 
 The owner said yes to the plan's four decisions (2026-12-14): the pause on

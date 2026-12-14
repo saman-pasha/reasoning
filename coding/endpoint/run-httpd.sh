@@ -17,7 +17,10 @@
 # names. Where it derives none, the agent's last reply of a turn is
 # followed by the claim check (README, "The claim check"): the reasoner
 # runs the claims the work depends on as Prolog checks, and
-# CODING_ENDPOINT_CLAIMS_LOG=FILE keeps each check. A model helps once
+# CODING_ENDPOINT_CLAIMS_LOG=FILE keeps each check; with
+# CODING_ENDPOINT_COMPARE=the repository's cocolog binary, a claim about
+# what swipl does is run in that build and in swipl 9.0.4 (README, "The
+# comparison"). A model helps once
 # a task (REASON_LIVE_*,
 # or the IR repair's model and key where REASON_LIVE_KEY is unset).
 #

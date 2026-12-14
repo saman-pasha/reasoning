@@ -4670,6 +4670,24 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   (findnsols/4's frame) in both systems, so `context(false)`, the
   default, compares the formal alone. coding/repo/postfix.pl is
   Cocolog's postfix notes as 77 goals with swipl's answers.
+* **The claim check asks the oracle** (2.27.0, claims.pl's ```` ```compare
+  ```` blocks, stage 1): with `CODING_ENDPOINT_COMPARE` naming the
+  repository's Cocolog binary and swipl 9.0.4 there
+  (`ep_compare_setting/1`, else the question is 2.25's), a block's goals,
+  one a line, run in that build and in swipl through `oracle_batch/4`,
+  with the build's own `library/` (the oracle's `library(Path)`: without
+  it the child reads the endpoint's COCOLOG_LIBRARY and another
+  thread.so). **The endpoint never reads a goal**: it takes lines as
+  text, so a goal Cocolog cannot read is an answer, not an error, and
+  the names a goal may not use are read from the text
+  (`ep_compare_names/2`). Only `differs(Ds)` is a finding; `refused` and
+  `unrun` are not. **The acceptance needs a build**:
+  `tools/repo/thread_fixture.sh CHECKOUT OUT` makes the agent's
+  library(thread) beside a checkout built at db360be, and
+  `REPO_FIXTURE_COCOLOG`/`REPO_FIXTURE_AGENT` give it to the endpoint
+  test, which SKIPs that section by name without them. A known
+  difference a test relies on is one Cocolog keeps by design (`bounded`,
+  COMPAT.md), not a gap that a release may close.
 
 **Where the data is, and who reads it:**
 

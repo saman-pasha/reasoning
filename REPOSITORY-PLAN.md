@@ -143,6 +143,19 @@ for a claim with no reference. This closes the open item in NOTDONE.md.
   a stub backend; the findings name the twelve differences. The same blocks
   over `db360be` find none. No live run is needed.
 
+**Done at 2.27.0** (STATUS.md, coding/endpoint/README.md "The
+comparison"). The comparison is on where `CODING_ENDPOINT_COMPARE` names
+the repository's build and swipl 9.0.4 is there. The fixture is the
+agent's `thread.cicili` from its session's last snapshot, as a patch over
+db360be, built by `tools/repo/thread_fixture.sh`. The review's list has
+14 points, not twelve; 22 goals cover them, and over the agent's version
+21 differ, 13 points found. The 14th, an Id bound to freed memory, is a
+race no goal reached. Over db360be none differs. The fixture's blocks
+run through the claim check's runner; the stub backend runs a block of
+its own (a goal Cocolog answers otherwise by design), which proves the
+pass. A claim whose reference is neither Prolog nor swipl (a C library,
+a standard) still rests on the agent's reading.
+
 ### Stage 2: the repository model (2.28.0)
 
 `coding/repo/discover.pl` reads Cocolog at a commit, with no model:

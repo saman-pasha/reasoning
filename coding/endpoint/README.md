@@ -819,6 +819,48 @@ has just seen), and a finding one more.
 | `CODING_ENDPOINT_CLAIMS_MAX` | `5` | the checks a pass runs |
 | `CODING_ENDPOINT_CLAIMS_SECONDS` | `20` | the time a check has |
 | `CODING_ENDPOINT_CLAIMS_LOG` | unset | a file each pass appends to (2.25.1): `claims_pass(Session-N, Pass, Run, Held, Failed).` and, a check, `claim_check(Session-N, Pass, I, Claim, Verdict, Code).` |
+| `CODING_ENDPOINT_COMPARE` | unset | the repository's Cocolog binary (2.27.0): turns the comparison on where swipl 9.0.4 is there |
+| `CODING_ENDPOINT_COMPARE_LIBRARY` | the binary's directory's `library/` | the build's library path |
+| `CODING_ENDPOINT_COMPARE_SWIPL` | `swipl` | the reference |
+| `CODING_ENDPOINT_COMPARE_GOALS` | `20` | the goals of a compare block |
+
+### The comparison (since 2.27.0)
+
+A check is the agent's own reading of the reference, written as Prolog, so
+where the reading is wrong the check holds: in the run above, five checks
+held over twelve differences from swipl. Where the reference is swipl,
+the reasoner can run it. With `CODING_ENDPOINT_COMPARE` naming the
+repository's build of Cocolog, and swipl 9.0.4 on the box, the question
+also asks for compare blocks: a claim, then one goal a line and no
+expected answer (a line that begins with `:-` runs first):
+
+```compare
+claim('thread_create/3 reads its options as swipl''s PL_scan_options() does.').
+findall(S, (thread_create(true, I, [foo(1)]), thread_join(I, S)), L).
+thread_create(true, _, [detached(maybe)]).
+```
+
+The oracle (`coding/repo/oracle.pl`, REPOSITORY-PLAN.md's stage 0) runs
+the goals in the build, as it stands, and in swipl 9.0.4, and each goal
+the two answer differently is a finding (`differs(Ds)`): the backend is
+shown each such goal with both answers, and told that swipl's answer is
+the reference. A goal may not name a file, a process, the network, the
+environment or a load (the names are read from its text); unlike a check
+it may name op/3, a flag, a thread or a halt. A block with no goal or a
+name it may not use is `refused(Why)`, and one the oracle could not run
+`unrun(Why)`; neither is a finding. Without the build or swipl 9.0.4 the
+question is as it was.
+
+The acceptance (REPOSITORY-PLAN.md, stage 1): the agent's
+`thread_create/3`, as its session's last snapshot holds it
+(`coding/repo/fixtures/thread-agent.patch`), and two compare blocks
+hand-written for the review's points (`coding/repo/fixtures/
+thread_create.md`, 22 goals). Over the agent's version 21 goals differ;
+the one that does not is the alias of a detached thread that has ended
+when its Id is bound, which is a race the goal does not reach. Over
+db360be, the version corrected by hand, none differs.
+`tools/repo/thread_fixture.sh CHECKOUT OUT` builds the fixture: the
+agent's `library(thread)` beside a checkout built at db360be.
 
 ## Trace
 
@@ -1006,6 +1048,13 @@ The claim check (`test_claims`) runs each kind of block in its own process,
 and one whole pass against a backend that a child process serves on a
 local port: a check that fails, checks that hold, a turn past its limit, and
 the log of the two passes (`CODING_ENDPOINT_CLAIMS_LOG`) read back.
+The comparison (`test_compare`) reads compare blocks and the names a goal
+may not use, runs a block on the running Cocolog against swipl 9.0.4
+(SKIP by name without swipl 9.0.4), and runs a whole pass whose finding is
+a goal Cocolog answers otherwise by design (`bounded`); with
+`REPO_FIXTURE_COCOLOG` and `REPO_FIXTURE_AGENT` set
+(`tools/repo/thread_fixture.sh`), `test_compare_fixture` is the stage's
+acceptance, and SKIPs by name without them.
 
 `live_ir.pl` runs the check and the repair against a real model on three
 benchmark requirements, and costs money; it prints each reading in English

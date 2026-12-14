@@ -47,6 +47,9 @@
 %% Options:
 %%   cocolog(Exe)          the Cocolog under test: $ORACLE_COCOLOG, else
 %%                         the running one
+%%   library(Path)         its COCOLOG_LIBRARY (2.27.0): a repository's
+%%                         build reads its own modules; unset, the child
+%%                         takes the caller's
 %%   reference(Kind, Exe)  the reference: swipl and $ORACLE_SWIPL, else
 %%                         `swipl'; Kind cocolog compares two Cocologs
 %%   swipl_version(V)      the swipl version required, '9.0.4'; `any'
@@ -180,7 +183,7 @@ oracle_child(sys(Kind, Exe), Prelude, Goals, Options, Seconds, Lines, Exit) :-
     oracle_runner_text(Prelude, Goals, Options, Text),
     atom_codes(Text, Codes),
     write_file_from_codes(File, Codes),
-    oracle_command(Kind, Exe, Dir, Seconds, Cmd),
+    oracle_command(Kind, Exe, Dir, Seconds, Options, Cmd),
     Ms is (Seconds + 10) * 1000,
     (   catch(proc_run(Cmd, Ms, Out, Exit0), _, fail)
     ->  Exit = Exit0
@@ -192,10 +195,20 @@ oracle_child(sys(Kind, Exe), Prelude, Goals, Options, Seconds, Lines, Exit) :-
     atomic_list_concat(Raw, '\n', OutA),
     findall(l(F, K, I, T), ( member(R, Raw), oracle_line(R, F, K, I, T) ), Lines).
 
-oracle_command(cocolog, Exe, Dir, S, Cmd) :-
-    format(atom(Cmd), 'cd ''~w'' && exec timeout ~w ''~w'' -s runner.pl 2>/dev/null',
-           [Dir, S, Exe]).
-oracle_command(swipl, Exe, Dir, S, Cmd) :-
+oracle_command(Kind, Exe, Dir, S, Cmd) :-
+    oracle_command(Kind, Exe, Dir, S, [], Cmd).
+
+%% library(Path) names the library path the Cocolog under test reads
+%% (COCOLOG_LIBRARY): a repository's build reads its own modules, not
+%% the ones on the path of the process that runs the oracle
+oracle_command(cocolog, Exe, Dir, S, Options, Cmd) :-
+    (   memberchk(library(Lib), Options)
+    ->  format(atom(Env), 'env COCOLOG_LIBRARY=''~w'' ', [Lib])
+    ;   Env = ''
+    ),
+    format(atom(Cmd), 'cd ''~w'' && exec ~wtimeout ~w ''~w'' -s runner.pl 2>/dev/null',
+           [Dir, Env, S, Exe]).
+oracle_command(swipl, Exe, Dir, S, _, Cmd) :-
     format(atom(Cmd),
            'cd ''~w'' && exec timeout ~w ''~w'' -f none -q -g main -t halt runner.pl 2>/dev/null',
            [Dir, S, Exe]).
