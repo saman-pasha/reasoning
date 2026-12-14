@@ -4,6 +4,26 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+## From 2.21.0 (the auto model's third live run, coding/endpoint/README.md)
+
+- **A sieve in the IR is quadratic.** `set(xs, i, v)` gives a new list,
+  so a loop that marks a list of n flags copies it at each mark. The
+  model's sieve for `count_primes` gave no answer within a million steps
+  at n = 1000. The model went to a sieve because the edge check asked
+  for fewer steps at `count_primes(2147483647)`: the task gives no range.
+  A list that is an iteration's state and that no other value names could
+  be changed in place by the writers. Or the edge fault could ask for the
+  range the task means first, where a count or a fold over the range is
+  right on every fact.
+- **A fold in an iteration's start does not read.** `Start with flags =
+  the list of true for i from 0 to n, ...` was refused, and two repairs
+  went on it before the model made a helper. The reader could take a
+  form as a state's start, as 2.21.0 takes it as a case's value.
+- **A reply with no text is not cached.** A replay from the cache of a
+  run whose reply was asked again (2.20.1) misses that first request
+  (with no key, a 401), and the replay goes another way from there. The
+  cache could keep the reply with no text under its own request.
+
 ## From 2.18.1 (the endpoint's live run, coding/endpoint/README.md)
 
 - **An edge repair that hard-codes the outcomes at the range's end.**

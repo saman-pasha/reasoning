@@ -60,7 +60,9 @@ seven outcomes by the reference, three refusals, and the program written
 in Cocolog, Python and C, each the reference's outcomes); lesson 16
 (`count_primes` read as cases).
 
-No live run was made for this change.
+The auto model's live run after it (coding/endpoint/README.md, the fifth
+run) read `count_primes`'s case with a count, as this change intends;
+the function then failed on the edge check and a sieve (NOTDONE.md).
 
 ## 2.20.1: a reply the limit cut is asked again with twice the limit
 

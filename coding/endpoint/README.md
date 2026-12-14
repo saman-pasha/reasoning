@@ -198,7 +198,7 @@ merges the provider into `~/.config/opencode/opencode.json`, and
 `opencode2 models` then lists the `reasoning/...` models (twelve
 through 2.18, four since 2.19.0).
 
-### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1)
+### A multi-file project through the endpoint (2.18.1, 2.19.0, 2.20.1, 2.21.0)
 
 With OpenCode 2.5.1 and the configuration above, on a local endpoint
 whose backend was the test environment's model (a thinking model behind
@@ -219,6 +219,7 @@ opencode2 run --standalone --auto -m reasoning/python "$(cat task.txt)"
 | 2.18.1 | 3 of 3 | 172 s | 4, and a title | 45 780, 42 368; 2 051 | 5 | 5 files, 30 tests pass |
 | 2.19.0, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 194 s | 5, and a title | 53 504, 43 520; 2 221 | 3, and a repair of `count_primes` that stopped twice at `max_tokens` with no text | 5 files, 33 tests pass |
 | 2.20.1, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 163 s | 7, and a title | 78 708, 72 192; 3 364 | 6, each with text | 5 files, 37 tests pass |
+| 2.21.0, `reasoning/auto` | 2 of 3 (`is_prime`, `digit_sum`) | 552 s | 6, and two titles | 75 169, 66 304; 2 635 | 12 with text, and 2 that stopped at `max_tokens` with no text, each asked again at 16 000 | 5 files, 29 tests pass |
 
 What the first run found, and 2.18.1 changed:
 
@@ -271,10 +272,39 @@ a case, `the sum of (if is_prime(v) then 1 else 0) for v from 2 to n`,
 refused the same way; and its second gave the plain count again, with
 `is_prime` redefined as a count of divisors from 2 to n - 1. The two
 repairs were spent there. Since 2.21.0 the reader takes both sentences:
-a case's value may be a count or a fold (the computation kind `cases`). `digit_sum` took one repair (its
-last sentence was not `digit_sum(n) is E`). The agent's files had the
-note's two designs, `count_primes` as a count of `is_prime(k)` from 2 to
-n, and its 37 tests pass; `cli.py` answers as the third run's did.
+a case's value may be a count or a fold (the computation kind `cases`).
+`digit_sum` took one repair (its last sentence was not `digit_sum(n) is
+E`). The agent's files had the note's two designs, `count_primes` as a
+count of `is_prime(k)` from 2 to n, and its 37 tests pass; `cli.py`
+answers as the third run's did.
+
+The fifth run (2.21.0) was the fourth again, with the reader of 2.21.0.
+`count_primes`'s first reply was the fourth run's sentence, and it READ:
+the kind `cases`, a count of `is_prime(v)` in its otherwise. The check's
+one fault was the edge `count_primes(2147483647)`, more than a million
+steps, as the task gives no range. The repair kept the case and put a
+sieve in place of the count, with n from the least int to 100 000: a
+list of n + 1 flags, marked with `set` in a loop. Its start, `the list
+of true for i from 0 to n` (a fold in an iteration's start), did not
+read, and two repairs went on it before a helper, `true_flags`, made the
+list. In the IR, `set` gives a new list, so each mark copies the list:
+the check found no answer within a million steps at `count_primes(1000)`,
+and the repairs were spent (NOTDONE.md). `is_prime` was derived as a
+Miller-Rabin test of six concepts (`mr_witness_any`, `is_mr_witness`,
+`modular_mul`, `modular_pow`, `decompose_power_of_two`) after five
+repairs of edges and ranges, and `digit_sum` from its first answer. Two
+replies stopped at `max_tokens` with no text. Each was asked again at
+16 000 (2.20.1) and then had text: the first time live.pl's second try at
+twice the limit was used in a live run. The derive calls that had text
+used 7 940 input tokens past the cache and 56 035 output. The two replies
+with no text are not in that count: the cache keeps no such reply. The first request took 552 s, most
+of it the fourteen derive calls. The agent wrote all three functions
+itself (trial division, a sieve over a `bytearray`, the digits of
+`str(abs(n))`), and none of the derived programs. Its 29 tests pass, and
+the three functions agree with brute force (`is_prime` from -50 to 2999,
+`count_primes` from -5 to 2999, `digit_sum` from -5000 to 4999). The CLI
+answers `true`, `false`, the counts, the digit sums and `error` as the
+task says.
 
 ## The derived functions (method B)
 
