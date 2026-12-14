@@ -700,7 +700,18 @@ session must keep:
     are tried one for each set of facts they are true at among those
     left. The first cut took its whole share (20 s on a bool of 22
     facts), and odd_sum_over_divisors, found by inner at 52 s of 60, was
-    not found.
+    not found. Since 2.24.10 what passes those bounds is the form
+    `cases(big)`, the LAST form (right after cases where the name's
+    words hint it), so a search it finds nothing in loses no form's
+    time. It picks a value and a condition at each level
+    (`inf_cb/9`): picking the values first, as cases does, its tuples
+    took the whole share on twenty facts of five cases. Two lower bounds
+    (`inf_cb_room/5`) end a total early: the first alone left letter
+    grade's total 4 six seconds. A case takes two facts at least, and
+    five cases need three facts a case. Its conditions of size 6 and 7
+    are made from the values of the pool's formulas
+    (`inf_cb_cmps/3`): the pool keeps the first 6 000 of a size, and
+    its comparisons of a formula of size 5 come after them.
   - **`inf_first_per_key` gives `Key-Value` pairs**: take the values
     off, or every member/2 over them fails.
   - **A form two words of the name hint comes first** (`inf_forms/3`;

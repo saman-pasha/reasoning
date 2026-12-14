@@ -19,13 +19,6 @@ out of this file; when a release finds a new one, it comes here.
 
 STATUS.md's 2.17.0 entry has what was done and the numbers.
 
-- **Five cases or more.** The cases form tries three and four cases in
-  one search by the values' total size.
-- **Cases whose values are more than 12 in size in all.** The search
-  stops at 12: past it, a cases form that found nothing took its whole
-  share of the time, and the forms after it lost it.
-- **A case whose condition is a formula of size 6 or more.** A condition
-  is a bool formula of the pool of size 5 at most.
 - **An accumulator of five states, or two accumulators.** The stage
   `acc` has three shapes: a window of two whose u is linear, a linear
   window of three, and (since 2.17.0) a window of two whose u is any

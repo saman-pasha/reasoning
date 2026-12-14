@@ -18,7 +18,8 @@
 %% fewest parts that fit the facts) in each form of the language:
 %%
 %%   formula   H is E.
-%%   cases     H is E1 when C, and E2 otherwise.
+%%   cases     H is E1 when C, and E2 otherwise (and cases(big), since
+%%             2.24.10: up to six cases, bigger values and conditions).
 %%   count     H is the number of v from A to B such that C.
 %%   fold      H is the sum (product, greatest, least) of E for v from A
 %%             to B[, starting from S].
@@ -237,12 +238,26 @@
 %%     formula form's, after the pool, each pair held to the facts one at
 %%     a time.
 %%
+%% SINCE 2.24.10:
+%%   - FIVE AND SIX CASES, VALUES OF SIZE 7 AND 30 IN ALL, CONDITIONS OF
+%%     SIZE 7 (the form `cases(big)', the last form, or right after the
+%%     cases form where the name's words hint it): `letter_grade(s, a, b,
+%%     c, d) is 0 when s < a, 1 when s < b, 2 when s < c, 3 when s < d,
+%%     and 4 otherwise', `direction_step(p, d) is p when 1 < (d - 2), p -
+%%     d when 1 == d, p - 10 when d > 2, 1 + p when d <= 0, and 10 + p
+%%     otherwise' (values 13 in size), `sign_of_sum(a, b, c) is 0 when (a
+%%     + b) == (0 - c), 1 when (a + b) > (0 - c), and (0 - 1) otherwise'.
+%%     A condition of size 6 or 7 is a comparison of two formulas of the
+%%     pool, or `and' or `or' of two comparisons of size 3. The word
+%%     direction hints the cases forms.
+%%
 %% What the search does not do: a call of a known concept of three
 %% parameters on more than one formula, or of four parameters on
 %% anything but distinct variables, or of any
-%% concept on a value past 10 000; five cases or more, cases whose
-%% values are more than 12 in size in all, or a case whose condition is
-%% a formula of size 6 or more; an
+%% concept on a value past 10 000; seven cases or more, cases whose
+%% values are more than 30 in size in all, or a case whose condition is
+%% a formula of size 8 or more (the median of three: `((a - b) * (a -
+%% c)) <= 0' is of size 9); an
 %% accumulator of five states, or of two accumulators; a fold five folds
 %% deep; two folds that share a helper over different ranges, or a
 %% helper of a helper over two parameters.
@@ -250,6 +265,7 @@
 :- use_module('coding/plan/sheet.pl').
 
 :- dynamic inf_kmemo/3.
+:- dynamic inf_cb_no/3.
 
 %% ---- the entry ------------------------------------------------------------------------
 
@@ -305,7 +321,7 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     inf_khint_forms(KHTs, Forms00, Forms0),
     (   memberchk(exclude(Excl0), Options) -> true ; Excl0 = [] ),
     (   memberchk(helpers(true), Options) -> Excl = Excl0 ; Excl = [inner, nested, nested2, nested3, nested4, diamond|Excl0] ),
-    exclude([F]>>memberchk(F, Excl), Forms0, Forms),
+    exclude([F]>>( memberchk(F, Excl) ; F = cases(_), memberchk(cases, Excl) ), Forms0, Forms),
     (   memberchk(verify(Goal), Options) -> true ; Goal = inf_true ),
     (   memberchk(prefilter(Pre), Options) -> true ; Pre = inf_true ),
     length(Forms, NF),
@@ -486,7 +502,8 @@ inf_word_(W, piece(digit)) :- memberchk(W, [digit, digits, reverse, decimal]).
 inf_word_(W, piece(bit)) :- memberchk(W, [bit, bits, binary]).
 inf_word_(W, piece(reverse)) :- memberchk(W, [reverse, reversed, backwards]).
 inf_word_(W, form(inner)) :- memberchk(W, [perfect, abundance, abundant, deficient, sigma, mean, average, avg]).
-inf_word_(W, form(cases)) :- memberchk(W, [clamp, clip, bound, bounded, limit, limited, saturate, sign, signum, grade, classify, category, tier, bracket]).
+inf_word_(W, form(cases)) :- inf_cases_word(W).
+inf_word_(W, form(cases(big))) :- inf_cases_word(W).
 inf_word_(W, form(nested)) :- memberchk(W, [primes, perfects]).
 inf_word_(W, form(nested4)) :- memberchk(W, [double, iterated]).
 inf_word_(W, form(nested3)) :- memberchk(W, [primes, perfects, mean, average, avg, cumulative, running]).
@@ -494,6 +511,9 @@ inf_word_(W, form(diamond)) :- memberchk(W, [mean, average, avg, ratio, share, f
 inf_word_(W, form(nested2)) :- memberchk(W, [totient, phi, coprime, coprimes, relatively]).
 inf_word_(W, piece(divides)) :- memberchk(W, [totient, phi, coprime, coprimes]).
 inf_word_(W, piece(divides)) :- memberchk(W, [primes, perfects]).
+
+%% The words that put the cases forms first (since 2.24.10 direction).
+inf_cases_word(W) :- memberchk(W, [clamp, clip, bound, bounded, limit, limited, saturate, sign, signum, grade, classify, category, tier, bracket, direction]).
 
 %% The order of the forms: the hinted ones first, then all the rest.
 %% Since 2.17.0 a form two words of the name hint comes before a form one
@@ -509,11 +529,11 @@ inf_forms(Hs, T, Forms) :-
     findall(F, ( member(F, All), \+ memberchk(F, Hinted) ), Rest),
     append([formula(4)|Hinted], Rest, Forms).
 
-inf_all_forms(int, [affine, count, fold(sum), first, fold(product), fold(greatest), fold(least), formula(7), cases, iterate, inner, nested, nested2, nested3, nested4, diamond]).
-inf_all_forms(bool, [every, some, formula(7), cases, iterate, inner]).
-inf_all_forms(float, [affine, formula(7), fold(sum), cases]).
-inf_all_forms(string, [fold(text), formula(7), cases, iterate]).
-inf_all_forms(list(_), [fold(list), formula(7), cases, iterate]).
+inf_all_forms(int, [affine, count, fold(sum), first, fold(product), fold(greatest), fold(least), formula(7), cases, iterate, inner, nested, nested2, nested3, nested4, diamond, cases(big)]).
+inf_all_forms(bool, [every, some, formula(7), cases, iterate, inner, cases(big)]).
+inf_all_forms(float, [affine, formula(7), fold(sum), cases, cases(big)]).
+inf_all_forms(string, [fold(text), formula(7), cases, iterate, cases(big)]).
+inf_all_forms(list(_), [fold(list), formula(7), cases, iterate, cases(big)]).
 
 inf_dedup([], []).
 inf_dedup([X|Xs], [X|Ys]) :- exclude(==(X), Xs, Xs1), inf_dedup(Xs1, Ys).
@@ -624,6 +644,46 @@ inf_form(cases, G, Line) :-
     Left is Tot - SL, K2 is K - 2,
     inf_case_values(K2, SRXs, Need, Left, [RL-XL], Es),
     inf_case_conds(Es, Bs, All, [], Cs), !,
+    inf_case_text(Head, Es, Cs, Line).
+%% cases(big) (since 2.24.10): a decision list past the cases form's
+%% bounds: two to six cases (`letter_grade(s, a, b, c, d) is 0 when s <
+%% a, 1 when s < b, 2 when s < c, 3 when s < d, and 4 otherwise'), each
+%% value of size 7 at most and 30 in all at most (`direction_step(p, d)
+%% is p when 1 < (d - 2), p - d when 1 == d, p - 10 when d > 2, 1 + p
+%% when d <= 0, and 10 + p otherwise', 13), each condition of size 7 at
+%% most (`sign_of_sum(a, b, c) is 0 when (a + b) == (0 - c), 1 when (a +
+%% b) > (0 - c), and (0 - 1) otherwise'). The cases form picks a tuple of
+%% values and then the conditions, and its tuples grow with the cases:
+%% on twenty facts of five cases its 70 values took the whole share and
+%% reached no total past 7. Here each level picks a value and a
+%% condition true at facts it is right at (inf_cb/9), the totals from the
+%% least, two lower bounds cutting a total early, and a level of facts,
+%% budget and levels that gave nothing is not tried again. Each case
+%% takes two facts at least, and a list of five cases or more is tried
+%% only on three facts a case: ten facts are cut into five cases of two
+%% that fit any ten values. It is the last form of all, so a search it
+%% finds nothing in has spent the time of no form before it; where the
+%% name's words hint the cases form it comes right after it. With the
+%% cases form before it, on fibonacci's, tetranacci's and fib_product's
+%% facts it found nothing in 0.4 to 2 s more.
+inf_form(cases(big), G, Line) :-
+    G = g(Head, _, T, EWs, _, MaxS),
+    findall(v(W), member(_-W, EWs), Want),
+    length(Want, NW), All is (1 << NW) - 1,
+    MaxV is min(MaxS, 7),
+    MaxC is max(3, min(6, NW // 3)) - 1,
+    inf_fpool(G, Pool),
+    inf_case_srxs(Pool, T, Want, MaxV, 400, SRXs0),
+    findall(S-SRX, ( member(SRX, SRXs0), SRX = S-_-_ ), KSRXs),
+    keysort(KSRXs, KSRXs1), pairs_values(KSRXs1, SRXs),
+    findall(C-TM-FM, ( member(e(Sz, bool, C, CV), Pool), Sz =< MaxV, inf_bool_masks(CV, 0, 0, 0, TM, FM), TM =\= 0, FM =\= 0 ), Bs0),
+    inf_cb_cmps(Pool, MaxV, Bs1),
+    append(Bs0, Bs1, Bs2),
+    inf_first_per_key2(Bs2, Bs),
+    retractall(inf_cb_no(_, _, _)),
+    between(2, 30, Tot),
+    inf_time_ok,
+    inf_cb(All, Tot, MaxC, SRXs, Bs, [], [], Es, Cs), !,
     inf_case_text(Head, Es, Cs, Line).
 
 %% count, fold, first, every and some: a range for v, then a formula of v.
@@ -1789,8 +1849,11 @@ inf_first_n(L, N, F) :- length(L, Len), ( Len =< N -> F = L ; length(F, N), appe
 %% (first, clamp's `0 otherwise' came before its `x otherwise'); one of
 %% each set of facts, 200 at most.
 inf_case_srxs(Pool, T, Want, SRXs) :-
+    inf_case_srxs(Pool, T, Want, 5, 200, SRXs).
+%% Since 2.24.10 of size MaxV at most, the first N.
+inf_case_srxs(Pool, T, Want, MaxV, N, SRXs) :-
     inf_case_consts(T, Want, RKs),
-    findall(Sz-(R-X), ( member(e(Sz, T, X, Vec), Pool), Sz =< 5, inf_right_mask(Vec, Want, 0, 0, R), R =\= 0 ), SRXs0),
+    findall(Sz-(R-X), ( member(e(Sz, T, X, Vec), Pool), Sz =< MaxV, inf_right_mask(Vec, Want, 0, 0, R), R =\= 0 ), SRXs0),
     findall(1-RX, member(1-RX, SRXs0), L1),
     findall(1-RX, member(RX, RKs), LK),
     findall(Sz-RX, ( member(Sz-RX, SRXs0), Sz > 1 ), L2),
@@ -1798,7 +1861,111 @@ inf_case_srxs(Pool, T, Want, SRXs) :-
     findall(R-(Sz-R-X), member(Sz-(R-X), SRXs1), KSRXs),
     inf_first_per_key(KSRXs, KSRXs1),
     findall(SRX, member(_-SRX, KSRXs1), SRXs2),
-    inf_first_n(SRXs2, 200, SRXs).
+    inf_first_n(SRXs2, N, SRXs).
+
+%% inf_cb(+Rem, +B, +L, +SRXs, +Bs, +UX, +UC, -Es, -Cs) (since 2.24.10):
+%% the cases of the facts Rem, their values B in size in all, L
+%% conditions more at most; UX and UC the values and conditions taken.
+%% The last value is right at all of Rem; before it, each value right at
+%% two facts of Rem at least, the smallest first, with each condition
+%% defined at all of Rem that is true at facts of Rem the value is right
+%% at alone (the first condition of each set of facts, the condition
+%% true at the most facts first).
+inf_cb(Rem, B, _, SRXs, _, UX, UC, [Rem-X], []) :-
+    UC \== [],
+    popcount(Rem) >= 2,
+    member(S-R-X, SRXs), S =:= B, R /\ Rem =:= Rem,
+    \+ memberchk(X, UX), !.
+inf_cb(Rem, B, L, SRXs, Bs, UX, UC, Es, Cs) :-
+    L > 0, B >= 2,
+    \+ inf_cb_no(Rem, B, L),
+    (   inf_cb_room(Rem, B, L, SRXs, UX),
+        inf_cb_take(Rem, B, L, SRXs, Bs, UX, UC, Es, Cs)
+    *-> true
+    ;   assertz(inf_cb_no(Rem, B, L)), fail
+    ).
+
+%% The conditions of size 6 and 7 (since 2.24.10): the pool's are few
+%% (it keeps the first 6 000 formulas of a size, and its comparisons of a
+%% formula of size 5 and a leaf come after them), so a comparison of two
+%% int formulas of the pool is made from their values: the first 600 of
+%% size 5, 300 of size 4 and 200 of size 3 or less, the two sizes 5 or 6
+%% in all (`((a + b) + c) > 0'); and `and' and `or' of two comparisons
+%% of the pool of size 3, defined at the same facts (`(a >= b) and (a >=
+%% c)').
+inf_cb_cmps(Pool, MaxV, Cs) :-
+    MaxV >= 6, !,
+    findall(Sz-(X-Ns), ( between(1, 5, Sz),
+                         ( Sz =:= 5 -> N = 600 ; Sz =:= 4 -> N = 300 ; N = 200 ),
+                         findall(X0-Vec0, member(e(Sz, int, X0, Vec0), Pool), L0),
+                         inf_first_n(L0, N, L1),
+                         member(X-Vec, L1),
+                         maplist([v(V), V]>>integer(V), Vec, Ns) ), SXs),
+    findall(C-TM-FM,
+            ( member(SA-(A-AN), SXs), member(SB-(B-BN), SXs),
+              S is SA + SB + 1, S >= 6, S =< MaxV,
+              SA >= SB, ( SA =:= SB -> A @< B ; true ),
+              inf_cmp_masks(AN, BN, 0, 0, 0, 0, LT, EQ, GT),
+              member(Op-TM-FM, [lt-LT-(EQ \/ GT), le-(LT \/ EQ)-GT, gt-GT-(LT \/ EQ),
+                                ge-(GT \/ EQ)-LT, eq-EQ-(LT \/ GT), ne-(LT \/ GT)-EQ]),
+              popcount(TM) >= 2, popcount(FM) >= 2,
+              C =.. [Op, A, B] ), Cs0),
+    findall(C-TM-FM, ( member(C-TM0-FM0, Cs0), TM is TM0, FM is FM0 ), Cs1),
+    findall(C0-T0-F0, ( member(e(3, bool, C0, V0), Pool), inf_bool_masks(V0, 0, 0, 0, T0, F0) ), B3s),
+    findall(C-TM-FM, ( member(A-TA-FA, B3s), member(B-TB-FB, B3s), A @< B,
+                       TA \/ FA =:= TB \/ FB,
+                       member(Op-TM-FM, [and-(TA /\ TB)-(FA \/ FB), or-(TA \/ TB)-(FA /\ FB)]),
+                       popcount(TM) >= 2, popcount(FM) >= 2,
+                       C =.. [Op, A, B] ), Cs2),
+    findall(C-TM-FM, ( member(C-TM0-FM0, Cs2), TM is TM0, FM is FM0 ), Cs3),
+    append(Cs1, Cs3, Cs).
+inf_cb_cmps(_, _, []).
+
+%% Two int vectors compared: the facts where the first is less, equal and
+%% greater.
+inf_cmp_masks([], [], _, LT, EQ, GT, LT, EQ, GT).
+inf_cmp_masks([A|As], [B|Bs], I, LT0, EQ0, GT0, LT, EQ, GT) :-
+    Bit is 1 << I,
+    (   A < B -> LT1 is LT0 \/ Bit, EQ1 = EQ0, GT1 = GT0
+    ;   A =:= B -> LT1 = LT0, EQ1 is EQ0 \/ Bit, GT1 = GT0
+    ;   LT1 = LT0, EQ1 = EQ0, GT1 is GT0 \/ Bit
+    ),
+    I1 is I + 1,
+    inf_cmp_masks(As, Bs, I1, LT1, EQ1, GT1, LT, EQ, GT).
+
+%% Two lower bounds. The facts left over the most of them one value of
+%% the budget is right at are the values still needed at least, each of
+%% size one at least; and the values' sizes are the budget, so a value
+%% is right at facts left in size at least as their share of it: N facts
+%% left on a budget of B need a value right at N * S / B of them at
+%% least of size S. On 27 facts of five grades, where `s quot b' is right
+%% at 10 and each grade at 6, the total 4 took 6 s with the first alone.
+inf_cb_room(Rem, B, L, SRXs, UX) :-
+    N is popcount(Rem),
+    foldl([S-R-X, M0, M]>>( S =< B, \+ memberchk(X, UX) -> M is max(M0, popcount(R /\ Rem)) ; M = M0 ), SRXs, 0, Max),
+    Max > 0,
+    Need is (N + Max - 1) // Max,
+    Need =< B, Need =< L + 1,
+    once(( member(S-R-X, SRXs), S =< B, popcount(R /\ Rem) * B >= N * S, \+ memberchk(X, UX) )).
+
+inf_cb_take(Rem, B, L, SRXs, Bs, UX, UC, [TR-X|Es], [C|Cs]) :-
+    MaxX is B - 1,
+    findall(S0-R0-X0, ( member(S0-R0-X0, SRXs), S0 =< MaxX, popcount(R0 /\ Rem) >= 2,
+                        \+ memberchk(X0, UX) ), Xs),
+    Xs \== [],
+    findall(TR0-C0, ( member(C0-TM-FM, Bs),
+                      (TM \/ FM) /\ Rem =:= Rem,
+                      TR0 is TM /\ Rem, popcount(TR0) >= 2,
+                      popcount(Rem /\ \TR0) >= 2,
+                      \+ memberchk(C0, UC) ), TCs0),
+    inf_first_per_key(TCs0, TCs1),
+    findall(NK-TC, ( member(TC, TCs1), TC = TR1-_, NK is -popcount(TR1) ), NTCs),
+    keysort(NTCs, NTCs1), pairs_values(NTCs1, TCs),
+    member(S-R-X, Xs),
+    inf_time_ok,
+    member(TR-C, TCs), TR /\ \R =:= 0,
+    B1 is B - S, Rem1 is Rem /\ \TR, L1 is L - 1,
+    inf_cb(Rem1, B1, L1, SRXs, Bs, [X|UX], [C|UC], Es, Cs).
 
 %% The ints the facts give, 1 000 at most in size.
 inf_case_consts(T, Want, RKs) :-
@@ -3092,7 +3259,7 @@ inf_err(_, e(error)).
 
 inf_texts(Xs, Ts) :- maplist(inf_text, Xs, Ts).
 
-inf_text(n(K), T) :- !, ( K < 0 -> format(atom(T), '(0 - ~w)', [-K]) ; format(atom(T), '~w', [K]) ).
+inf_text(n(K), T) :- !, ( K < 0 -> M is -K, format(atom(T), '(0 - ~w)', [M]) ; format(atom(T), '~w', [K]) ).
 inf_text(b(B), B) :- !.
 inf_text(p(N), N) :- !.
 inf_text(s(_), '\'\'') :- !.

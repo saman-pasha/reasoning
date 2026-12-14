@@ -12,6 +12,57 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.10: five and six cases, bigger values and bigger conditions
+
+Three open items of 2.17.0 (NOTDONE.md): the cases form tried three and
+four cases, values of size 5 and 12 in all at most, and conditions of
+the pool of size 5 at most.
+
+- **A new form, `cases(big)`** (coding/plan/infer.pl): two to six cases,
+  each value of size 7 at most and 30 in all at most, each condition of
+  size 7 at most. It is the last form of all, so a search it finds
+  nothing in loses no form's time; where the name's words hint the
+  cases form (and, new, the word direction), it comes right after it.
+  `exclude([cases])` takes both.
+- **A value and a condition at each level** (`inf_cb/9`): the values
+  right at two facts still left, the smallest first, each with the
+  conditions true at facts it is right at, the condition true at the
+  most first; the totals from the least; a level of facts, budget and
+  levels that gave nothing is not tried again. The cases form's way,
+  a tuple of values and then the conditions, took the whole share on
+  twenty facts of five cases and reached no total past 7.
+- **Two lower bounds end a total early** (`inf_cb_room/5`): the facts
+  left over the most of them one value is right at are the values still
+  needed, and a value must be right at its share of the facts by its
+  size. On letter_grade's 27 facts the first alone left total 4 six
+  seconds; with both the form takes under a second.
+- **Conditions of size 6 and 7** (`inf_cb_cmps/3`): a comparison of two
+  int formulas of the pool (the first 600 of size 5, 300 of size 4, 200
+  of size 3 or less), and `and` or `or` of two comparisons of size 3,
+  made from the formulas' values. The pool keeps the first 6 000
+  formulas of a size, and its comparisons of a formula of size 5 come
+  after them.
+- **An overfit guard**: a case takes two facts at least, and five or six
+  cases need three facts a case. With the cases form before it, on
+  fibonacci's, tetranacci's and fib_product's facts it found nothing, in
+  0.4 to 2 s more.
+- **A negative int is written `(0 - 1)`** (`inf_text/2`): it was `(0 - -
+  -1)`, `-K` written unevaluated; it read back right.
+
+Tests: test/infer.pl's forms section, letter_grade (five cases, 27
+facts: `0 when s < a, 1 when s < b, 2 when s < c, 3 when s < d, and 4
+otherwise`), direction_step (on a board ten wide, values 13 in size:
+`p when 1 < (d - 2), p - d when 1 == d, p - 10 when d > 2, 1 + p when d <=
+0, and 10 + p otherwise`) and sign_of_sum (conditions of size 7: `0 when
+(a + b) == (0 - c), 1 when (a + b) > (0 - c), and (0 - 1) otherwise`,
+held word for word), each held to a reference on inputs the facts do not
+have. Red with four cases at most (letter_grade; direction_step then
+takes four cases of values 14 in size, right too), with totals of 12 at
+most (direction_step), with the conditions of the pool alone
+(sign_of_sum) and with the old text of a negative int (sign_of_sum's
+line). The median of three is not found: its condition
+`((a - b) * (a - c)) <= 0` is of size 9.
+
 ## 2.24.9: the search calls a known concept of three parameters, and of two on two formulas
 
 The first open item of 2.17.0 (NOTDONE.md): the search called a known
