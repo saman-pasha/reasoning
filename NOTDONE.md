@@ -14,11 +14,11 @@ out of this file; when a release finds a new one, it comes here.
   stage 1, the claim check's compare blocks (2.27.0), stage 2, the
   repository model (2.28.0), which covers about half of an engine
   change's files, and stage 3, a NOT DONE item as a measured
-  specification (2.29.0); stages 4 to 6 are open. Found for Cocolog's
-  branch `reasoning-coding-test`: db360be's `thread_create/2` raises
-  `instantiation_error` for an unbound goal, where swipl's (and 3.82.1's)
-  starts a thread that raises it (STATUS.md, 2.29.0). Found for Cocolog:
-  no `normalize_space/2`. Stage 3 takes the gap the oracle found in Cocolog:
+  specification (2.29.0); stages 4 to 6 are open. The regression stage
+  3 found in db360be's `thread_create/2` is fixed on Cocolog's branch
+  (8df0ac1, 3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no
+  `normalize_space/2`; a thread that raised gives `thread_join/2` its
+  ball as text (the branch's NOTDONE.md). Stage 3 takes the gap the oracle found in Cocolog:
   `term_string/3` and `read_term_from_atom/3` leave
   `subterm_positions(P)` unbound, where swipl binds it.
 - **A claim whose reference is neither Prolog nor swipl** (2.27.0, from

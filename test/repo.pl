@@ -270,7 +270,8 @@ model_store(C) :-
 %% Cocolog's NOTDONE.md at master's b323c42 (3.82.1), in the same checkout
 %% as the model's commits. The measures need swipl 9.0.4, and the thread
 %% items two builds: one before the branch's tasks (3.82.1: $NOTDONE_BEFORE,
-%% else ../cocolog) and one at db360be (3.82.3: the checkout itself).
+%% else ../cocolog) and the checkout's own: db360be (3.82.3), whose one
+%% regression the measure found, or 8df0ac1 (3.82.4), which fixed it.
 
 notdone :-
     section('a NOT DONE item as a measured specification'),
@@ -341,7 +342,10 @@ notdone_threads(C) :-
     absolute_file_name(C, CA),
     atom_concat(BA, '/cocolog', BExe), atom_concat(BA, '/library', BLib),
     atom_concat(CA, '/cocolog', AExe), atom_concat(CA, '/library', ALib),
-    (   notdone_version(BExe, '3.82.1'), notdone_version(AExe, '3.82.3')
+    (   notdone_version(BExe, '3.82.1'),
+        (   notdone_version(AExe, '3.82.3') -> After = '3.82.3'
+        ;   notdone_version(AExe, '3.82.4') -> After = '3.82.4'
+        )
     ->  notdone_proposals('coding/repo/fixtures/thread_create.md', batch, TC),
         notdone_proposals('coding/repo/fixtures/thread_initialization.md', alone, TI),
         length(TC, NTC), length(TI, NTI),
@@ -351,11 +355,16 @@ notdone_threads(C) :-
         check('thread_initialization/1: 2 goals differ before the task, none at db360be', Ib-Ia, 2/2-0/4),
         notdone_counts(C, 'thread_create/3', TC, BExe, BLib, Cb, Db),
         notdone_counts(C, 'thread_create/3', TC, AExe, ALib, Ca, Da),
-        check('thread_create/3: 23 goals differ before the task, 1 at db360be', Cb-Ca, 23/1-1/23),
         subtract(Da, Db, New),
-        check('db360be''s one is a goal the same before it: thread_create/2 of an unbound goal',
-              New, ['findall(E, catch((\\+ \\+ thread_create(_, _), E = none), error(E, _), true), L)'])
-    ;   format("  SKIP the thread items: no 3.82.1 build (NOTDONE_BEFORE, ../cocolog) or the checkout's is not 3.82.3~n", [])
+        (   After == '3.82.3'
+        ->  check('thread_create/3: 23 goals differ before the task, 1 at db360be', Cb-Ca, 23/1-1/23),
+            check('db360be''s one is a goal the same before it: thread_create/2 of an unbound goal',
+                  New, ['findall(E, catch((\\+ \\+ thread_create(_, _), E = none), error(E, _), true), L)'])
+        ;   check('thread_create/3: 23 goals differ before the task, none at 3.82.4, which fixed db360be''s regression',
+                  Cb-Ca, 23/1-0/24),
+            check('and no goal the same before it differs', New, [])
+        )
+    ;   format("  SKIP the thread items: no 3.82.1 build (NOTDONE_BEFORE, ../cocolog) or the checkout's is not 3.82.3 or 3.82.4~n", [])
     ).
 
 notdone_version(Exe, V) :-

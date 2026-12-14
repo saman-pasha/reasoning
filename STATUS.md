@@ -12,6 +12,26 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.29.1: the regression the measure found, fixed in Cocolog
+
+At the owner's word, Cocolog's branch `reasoning-coding-test` has
+8df0ac1 (3.82.4): `thread_create/2` starts a thread for any goal, as
+swipl's, whose `meta_predicate thread_create(0, -)` hands /3 the goal
+`user:G`; the error is the thread's. db360be's test had pinned the
+caller's error for `thread_create(1, _)`, and was corrected; its other
+pinned errors were held to swipl 9.0.4 again and hold. Measured again
+(stage 3): no goal of `thread_create/3` or `thread_initialization/1`
+differs from swipl at 3.82.4, and none that was the same on 3.82.1
+differs. Found on the way, and put in the branch's NOTDONE.md: a thread
+that raised gives `thread_join/2` its ball as text,
+`error('uncaught exception: ...')`, where swipl gives `exception(Ball)`.
+
+test/repo.pl's `notdone` section takes the checkout's build at 3.82.3
+(the regression) or 3.82.4 (none), and tools/repo/thread_fixture.sh any
+build of the branch from db360be on. PROVED: test/repo.pl GREEN on the
+3.82.4 build, coding/endpoint/test.pl GREEN with the fixture made on it,
+the version case GREEN, cocolint clean.
+
 ## 2.29.0: a NOT DONE item as a measured specification (stage 3 of the repository plan)
 
 coding/repo/notdone.pl reads Cocolog's NOTDONE.md at a commit with git
