@@ -19,10 +19,6 @@ out of this file; when a release finds a new one, it comes here.
 
 STATUS.md's 2.17.0 entry has what was done and the numbers.
 
-- **An accumulator of five states, or two accumulators.** The stage
-  `acc` has three shapes: a window of two whose u is linear, a linear
-  window of three, and (since 2.17.0) a window of two whose u is any
-  formula of the pool.
 - **A fold five folds deep.** The form `nested4` puts two middle
   helpers between the inner fold and the outer.
 - **Two folds that share a helper over different ranges.** The form

@@ -112,6 +112,17 @@ ti(sig(tribonacci_sum, [n-int], int), [[0]-0, [1]-0, [2]-0, [3]-1, [4]-2, [5]-4,
 ti(sig(fibonacci_power_sum, [n-int], int), [[0]-0, [1]-1, [2]-3, [3]-5, [4]-9, [5]-17, [6]-49, [7]-305, [8]-8497],
    [[N], S]>>ti_fps(N, 0, 1, 2, S), Ins) :-
     findall([N], between(0, 9, N), Ins).
+%% Since 2.24.11 two accumulators along a window of two (the sum of the
+%% products of the first fibonacci numbers: past 13 the loop's last step
+%% makes the next product, past 64 bits) and an accumulator of five
+%% states (the sum of the tetranacci numbers).
+ti(sig(fibonacci_product_sum, [n-int], int), [[0]-0, [1]-1, [2]-2, [3]-4, [4]-10, [5]-40, [6]-280, [7]-3400, [8]-68920, [9]-2296600],
+   [[N], S]>>( findall(P, ( between(1, N, K), findall(F, ( between(1, K, J), ti_fib(J, F) ), Fs),
+                             foldl([F, A0, A]>>(A is A0 * F), Fs, 1, P) ), Ps), sum_list(Ps, S) ), Ins) :-
+    findall([N], between(0, 13, N), Ins).
+ti(sig(tetranacci_sum, [n-int], int), [[0]-0, [1]-0, [2]-0, [3]-0, [4]-1, [5]-2, [6]-4, [7]-8, [8]-16, [9]-31, [10]-60, [12]-224, [14]-833],
+   [[N], S]>>( N1 is N - 1, findall(T, ( between(0, N1, I), ti_tetra(I, T) ), Ts), sum_list(Ts, S) ), Ins) :-
+    findall([N], between(0, 30, N), Ins).
 ti(sig(clamp, [x-int, lo-int, hi-int], int),
    [[5, 0, 10]-5, [-3, 0, 10]-0, [15, 0, 10]-10, [0, 0, 10]-0, [10, 0, 10]-10, [7, 2, 4]-4, [1, 2, 4]-2, [3, 2, 4]-3, [-8, -5, 5]-(-5), [9, -5, 5]-5],
    [[X, Lo, Hi], C]>>( X < Lo -> C = Lo ; X > Hi -> C = Hi ; C = X ), Ins) :-

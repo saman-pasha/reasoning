@@ -251,6 +251,13 @@
 %%     pool, or `and' or `or' of two comparisons of size 3. The word
 %%     direction hints the cases forms.
 %%
+%% SINCE 2.24.11:
+%%   - TWO ACCUMULATORS ALONG A WINDOW OF TWO (`s becomes s + r, r becomes
+%%     r * t, t becomes u, u becomes t + u': the sum of the products of
+%%     the first fibonacci numbers) and AN ACCUMULATOR OF FIVE STATES
+%%     along a linear window of four (the sum of the tetranacci numbers),
+%%     after four states, with the last sixth of the iteration's time.
+%%
 %% What the search does not do: a call of a known concept of three
 %% parameters on more than one formula, or of four parameters on
 %% anything but distinct variables, or of any
@@ -258,8 +265,8 @@
 %% values are more than 30 in size in all, or a case whose condition is
 %% a formula of size 8 or more (the median of three: `((a - b) * (a -
 %% c)) <= 0' is of size 9); an
-%% accumulator of five states, or of two accumulators; a fold five folds
-%% deep; two folds that share a helper over different ranges, or a
+%% accumulator of six states, or of two accumulators along a window of
+%% three or more, or of three accumulators; a fold five folds deep; two folds that share a helper over different ranges, or a
 %% helper of a helper over two parameters.
 
 :- use_module('coding/plan/sheet.pl').
@@ -2428,8 +2435,9 @@ inf_iter_driver(Head, _Ps, IPs, T, Envs, Want, Hs, Line) :-
               \+ maplist(==([]), Seqs) ),
             Drivers),
     nb_getval('$inf_form_deadline', FD),
-    member(NS, [1, text, 2, 3, acc, 4]),
-    inf_iter_budget(NS, FD),
+    statistics(cputime, TD), FDm is TD + max(0.0, FD - TD) * 5 / 6,
+    member(NS, [1, text, 2, 3, acc, 4, acc2, acc5]),
+    inf_iter_budget(NS, FDm, FD),
     member(dr(Start, Cond, Upd, Seqs), Drivers),
     inf_time_ok,
     inf_iter_states(NS, IPs, Hs, Seqs, Envs, T, Want, States),
@@ -2442,13 +2450,20 @@ inf_iter_driver(Head, _Ps, IPs, T, Envs, Want, Hs, Line) :-
 %% states since 2.15.0, the accumulator since 2.16.0, after three states:
 %% before them it gave tribonacci and fib_product as accumulators of four
 %% states, the smaller definitions passed over). One state and a text or
-%% a list as the state take what they need.
-inf_iter_budget(1, _).
-inf_iter_budget(text, _).
-inf_iter_budget(2, FD) :- inf_iter_share(FD, 0.5).
-inf_iter_budget(3, FD) :- inf_iter_share(FD, 0.5).
-inf_iter_budget(acc, FD) :- inf_iter_share(FD, 0.6667).
-inf_iter_budget(4, FD) :- nb_setval('$inf_form_deadline', FD).
+%% a list as the state take what they need. Since 2.24.11 two and three
+%% states and the accumulator share five sixths of the form's time (FDm),
+%% and four states, two accumulators (half of what four states leave)
+%% and an accumulator of five states (the rest) the last sixth with what
+%% the others left: after the others' shares, the new stages had 0.2 to
+%% 0.5 s of the 10, and tetranacci_sum was found 0.1 s before its end.
+inf_iter_budget(1, _, _).
+inf_iter_budget(text, _, _).
+inf_iter_budget(2, FDm, _) :- inf_iter_share(FDm, 0.5).
+inf_iter_budget(3, FDm, _) :- inf_iter_share(FDm, 0.5).
+inf_iter_budget(acc, FDm, _) :- inf_iter_share(FDm, 0.6667).
+inf_iter_budget(4, _, FD) :- nb_setval('$inf_form_deadline', FD).
+inf_iter_budget(acc2, _, FD) :- inf_iter_share(FD, 0.5).
+inf_iter_budget(acc5, _, FD) :- nb_setval('$inf_form_deadline', FD).
 
 inf_iter_share(FD, K) :-
     statistics(cputime, T),
@@ -2576,6 +2591,50 @@ inf_iter_states(acc, _, _, Seqs, Envs, int, Want, States) :-
         member(F, FPool),
         States = [s-S0-Acc, t-T0-p(u), u-U0-F]
     ),
+    inf_iter_fits(Seqs, Envs, States, s, Want).
+%% Since 2.24.11 TWO ACCUMULATORS ALONG A WINDOW OF TWO (acc2): s becomes
+%% s + r or s * r, r becomes r + y or r * y (y one of t and u), t becomes
+%% u, and u a linear formula a * t + b * u + c, each of a, b and c 0, 1 or
+%% 2; s and r start from 0 or 1, t and u from 0, 1 or 2
+%% (`fibonacci_product_sum(n)', the sum of the products of the first
+%% fibonacci numbers: `s becomes s + r, r becomes r * t, t becomes u, u
+%% becomes t + u'). The facts of no step or one are held before u's
+%% update is chosen. A state r is no name where a parameter is r.
+inf_iter_states(acc2, _, _, Seqs, Envs, int, Want, States) :-
+    \+ ( Envs = [Env1|_], memberchk(r-_, Env1) ),
+    inf_state_starts(int, Starts),
+    findall(K-E, ( member(A, [0, 1, 2]), member(B, [0, 1, 2]), member(C, [0, 1, 2]), A + B > 0,
+                   K is A + B + C, inf_linear_c([A-t, B-u], C, E) ), KEs0),
+    keysort(KEs0, KEs),
+    member(S0, Starts), member(R0, Starts),
+    member(Op1, [add, mul]), Acc1 =.. [Op1, p(s), p(r)],
+    member(Op2, [add, mul]), member(Y, [p(t), p(u)]), Acc2 =.. [Op2, p(r), Y],
+    member(T0, [n(0), n(1), n(2)]), member(U0, [n(0), n(1), n(2)]),
+    ( inf_time_ok -> true ; !, fail ),
+    inf_iter_fits_short(Seqs, Envs, [s-S0-Acc1, r-R0-Acc2, t-T0-p(u), u-U0-p(u)], s, Want),
+    member(_-F, KEs),
+    States = [s-S0-Acc1, r-R0-Acc2, t-T0-p(u), u-U0-F],
+    inf_iter_fits(Seqs, Envs, States, s, Want).
+%% Since 2.24.11 AN ACCUMULATOR OF FIVE STATES (acc5): s becomes s + y or
+%% s * y (y one of t, u, w and r) along a linear window of four, t
+%% becomes u, u becomes w, w becomes r, and r a linear formula of the
+%% four, each 0, 1 or 2 times (tetranacci_sum: `s becomes s + t, ..., r
+%% becomes ((t + u) + w) + r'). Each state starts from 0 or 1; the facts
+%% of no step or one are held before r's update is chosen.
+inf_iter_states(acc5, _, _, Seqs, Envs, int, Want, States) :-
+    \+ ( Envs = [Env1|_], memberchk(r-_, Env1) ),
+    inf_state_starts(int, Starts),
+    findall(K-E, ( member(A, [0, 1, 2]), member(B, [0, 1, 2]), member(C, [0, 1, 2]), member(D, [0, 1, 2]),
+                   B + C + D > 0, K is A + B + C + D, inf_linear([A-t, B-u, C-w, D-r], E) ), KEs0),
+    keysort(KEs0, KEs),
+    member(S0, Starts),
+    member(Op, [add, mul]), member(Y, [p(t), p(u), p(w), p(r)]),
+    Acc =.. [Op, p(s), Y],
+    member(T0, Starts), member(U0, Starts), member(W0, Starts), member(R0, Starts),
+    ( inf_time_ok -> true ; !, fail ),
+    inf_iter_fits_short(Seqs, Envs, [s-S0-Acc, t-T0-p(u), u-U0-p(w), w-W0-p(r), r-R0-p(r)], s, Want),
+    member(_-E, KEs),
+    States = [s-S0-Acc, t-T0-p(u), u-U0-p(w), w-W0-p(r), r-R0-E],
     inf_iter_fits(Seqs, Envs, States, s, Want).
 %% A text or a list as the state (since 2.15.0): s starts empty, and at
 %% each step a formula of x (and the parameters, size 3 at most) is put

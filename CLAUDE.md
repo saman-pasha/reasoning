@@ -712,6 +712,13 @@ session must keep:
     are made from the values of the pool's formulas
     (`inf_cb_cmps/3`): the pool keeps the first 6 000 of a size, and
     its comparisons of a formula of size 5 come after them.
+  - **The iteration's stages after three states keep a sixth of its
+    time** (2.24.11, `inf_iter_budget/3`): two and three states and the
+    accumulator share five sixths, and four states, two accumulators
+    (acc2) and five states (acc5) the rest. They come last because
+    before two states they give bigger lines for what fewer states
+    define (fibonacci as five states); after the shares of the others
+    they had 0.2 to 0.5 s of the 10.
   - **`inf_first_per_key` gives `Key-Value` pairs**: take the values
     off, or every member/2 over them fails.
   - **A form two words of the name hint comes first** (`inf_forms/3`;

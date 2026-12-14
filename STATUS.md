@@ -12,6 +12,39 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.11: two accumulators, and an accumulator of five states
+
+The open item of 2.17.0 (NOTDONE.md): the iteration's accumulator stage
+had three shapes, each of one accumulator along a window of two or
+three.
+
+- **Two accumulators along a window of two** (coding/plan/infer.pl,
+  stage `acc2`): s becomes s + r or s * r, r becomes r + y or r * y (y
+  one of t and u), t becomes u, u a linear formula a * t + b * u + c; s
+  and r start from 0 or 1, t and u from 0, 1 or 2. The facts of no step
+  or one are held before u's update is chosen.
+- **An accumulator of five states** (stage `acc5`): s becomes s + y or
+  s * y (y one of t, u, w and r) along a linear window of four, r a sum
+  of the four each 0, 1 or 2 times.
+- **Their time** (`inf_iter_budget/3`): they come after four states.
+  Put before two states, they gave bigger lines for what fewer states
+  define (fibonacci as five states, fib_product as two accumulators). Two
+  and three states and the accumulator now share five sixths of the
+  iteration's time, and four states, acc2 (half of what four states
+  leave) and acc5 the rest: after the others' shares the new stages had
+  0.2 to 0.5 s of the 10, and tetranacci_sum was found 0.1 s before the
+  end; now 0.85 to 1 s each, and the existing cases give the same lines
+  sooner (tetranacci 8.4 s where it was 9.8). A state r is no name where
+  a parameter is r.
+
+Tests: test/infer.pl's forms section, fibonacci_product_sum (`s becomes
+s + r, r becomes r * t, t becomes u, u becomes t + u`, held to n = 13:
+at 14 the loop's last step makes the next product, past 64 bits) and
+tetranacci_sum (`s becomes s + t, ..., r becomes ((t + u) + w) + r`),
+each held to a reference on inputs the facts do not have. Red with acc2
+taken out (fibonacci_product_sum) and with acc5 taken out
+(tetranacci_sum).
+
 ## 2.24.10: five and six cases, bigger values and bigger conditions
 
 Three open items of 2.17.0 (NOTDONE.md): the cases form tried three and
