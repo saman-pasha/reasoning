@@ -12,6 +12,45 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.7: a row taken out of a list of lists is changed in place
+
+The open item of 2.22.0 (NOTDONE.md): `row = grid[i]; row2 = set(row, j,
+v); grid = set(grid, i, row2)` changed `grid` in place but copied the
+row, since `get` gives a list another list holds.
+
+- **A list of lists can be DEEP** (coding/ir/owned.pl, `deep` among a
+  variable's origins): each of its elements a list no other variable or
+  element can reach. A list of lists made in the statement of lists made
+  there or moved there, each once, is deep (an empty one too); a set, an
+  insert or a remove in place of a deep list keeps it deep where the
+  element put is made or moved (`pgo_deep_origins/6`); a statement whose
+  value may keep an element of it ends it (`pgo_deep_drop/4`,
+  `pgo_keeps_element/3`: an element got out into a variable, a list or a
+  call that gives a list); an if or a loop keeps it only where both ways
+  do (`pgo_meet/3`). A parameter's list is never deep.
+- **A take** (`pgo_take_window/4`): `R = get(G, I)` of a deep G,
+  followed in the same block by statements that assign or do and that
+  read and assign neither G nor I's variables, and then by `G = set(G, I,
+  X)`, X reading no G. R owns the element from the take on, so a change
+  of R is done in place: G's slot is not read until it is written over.
+  No writer changed; each writes the change in place already, and in C
+  the row and the slot share one array until the write (no array is
+  freed before the program's end).
+
+Tests: test/program.pl's in-place section and coding/programs/inplace.pl:
+grid_fill (rows taken out in a loop: in place), and six traps kept --
+shared_rows and twice_rows (one list twice in the grid), read_between
+(the grid read before the row is put back), kept_row and branch_row (a
+variable keeps the row first, in one branch of an if for the second);
+20 rows of 300, each element set through a take, in fewer than a
+million steps of the reference; the written programs in Cocolog, Python
+and C on every case and over the edges (1 160 calls, none that differs).
+Red with the take taken out (the step limit), the read between allowed
+(read_between and kept_row wrong), the list used twice allowed
+(twice_rows wrong), the element kept not ending deep (kept_row and
+branch_row wrong), and the meet keeping deep from one way (branch_row
+wrong).
+
 ## 2.24.6: a join of one element to an owned list is done in place
 
 The open item of 2.22.0 (NOTDONE.md): `xs + [x]` made a new list at each

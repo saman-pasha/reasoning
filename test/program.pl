@@ -228,7 +228,9 @@ in_place :-
            no_zeros-[remove_in], interleave-[insert_in, insert_in, insert_in],
            grid_row-[set_in], alias_kept-[], loop_alias-[], element_kept-[],
            consumed_kept-[copy], both-[set_in], same_twice-[copy], pick-[],
-           squares-[insert_in], reversed-[insert_in], concat_kept-[]]),
+           squares-[insert_in], reversed-[insert_in], concat_kept-[],
+           grid_fill-[insert_in, set_in, set_in], shared_rows-[set_in, insert_in], read_between-[set_in],
+           twice_rows-[set_in], kept_row-[set_in], branch_row-[set_in]]),
     memberchk(function(count_primes, _, _, CB), Ds),
     (   tp_has(CB, call(mark_multiples, [var(flags), var(p), var(n)])) -> Moved = yes ; Moved = no ),
     check('count_primes gives its list to mark_multiples as it is, no copy made', Moved, yes),
@@ -240,10 +242,45 @@ in_place :-
     program_call(P, squares, [100000], [steps(1000000)], OSq),
     ( OSq = value(LSq) -> length(LSq, NSq), last(LSq, ZSq), GSq = NSq-ZSq ; GSq = OSq ),
     check('a list of 100 000 made by xs + [x] in fewer than a million steps (2.24.6)', GSq, 100000-9999800001),
+    tp_grid_program(GP),
+    program_call(GP, grid_mark, [20], [steps(1000000)], OG),
+    check('20 rows of 300, each element set through a row taken out and put back, in fewer than a million steps (2.24.7)', OG, value(6000)),
     lists_program(LP),
     program_owned(LP, owned(lists, _, CL)),
     check('lists.pl: the functions that change a list parameter in place', CL,
           [sorted_insert-[1], drop-[1], replace_all-[1], bst_insert-[1]]).
+
+%% A list of N rows of 300 zeros, each element of each row set to 1 by a
+%% take (the row out, the element set, the row put back), and the count
+%% of the ones: with the row copied at each set, 300 elements copied a
+%% set.
+tp_grid_program(program(grid, [
+    function(grid_mark, [param(n, int)], int,
+             [assign(grid, list(list(int), [])), assign(i, int(0)),
+              while(binary(lt, var(i), var(n)),
+                    [assign(r, list(int, [])), assign(j, int(0)),
+                     while(binary(lt, var(j), int(300)),
+                           [assign(r, binary(concat, var(r), list(int, [int(0)]))),
+                            assign(j, binary(add, var(j), int(1)))]),
+                     assign(grid, binary(concat, var(grid), list(list(int), [var(r)]))),
+                     assign(i, binary(add, var(i), int(1)))]),
+              assign(i, int(0)),
+              while(binary(lt, var(i), var(n)),
+                    [assign(j, int(0)),
+                     while(binary(lt, var(j), int(300)),
+                           [assign(row, get(var(grid), var(i))),
+                            assign(row, set(var(row), var(j), int(1))),
+                            assign(grid, set(var(grid), var(i), var(row))),
+                            assign(j, binary(add, var(j), int(1)))]),
+                     assign(i, binary(add, var(i), int(1)))]),
+              assign(c, int(0)), assign(i, int(0)),
+              while(binary(lt, var(i), var(n)),
+                    [assign(j, int(0)),
+                     while(binary(lt, var(j), int(300)),
+                           [assign(c, binary(add, var(c), get(get(var(grid), var(i)), var(j)))),
+                            assign(j, binary(add, var(j), int(1)))]),
+                     assign(i, binary(add, var(i), int(1)))]),
+              return(var(c))])])).
 
 %% The in-place constructs and copies of a body, in order.
 tp_owned_forms(B, Ks) :-
@@ -328,7 +365,7 @@ written_edges(Target) :-
         check('lists calls where the two differ', DL, []),
         inplace_program(IP),
         tp_edges(Target, IP, inplace_domain, NI, DI),
-        check('in-place calls over the edges', NI, 1083),
+        check('in-place calls over the edges', NI, 1160),
         check('in-place calls where the two differ', DI, [])
     ;   tp_absent(Target)
     ).

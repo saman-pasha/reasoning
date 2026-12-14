@@ -331,6 +331,13 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
     `pgo_retains/3`'s, or the pass changes a list another value sees.
     Since 2.24.6 a join of one element to an owned list (`xs + [x]`,
     `[x] + xs`) is an `insert_in` at its end or its start.
+  - **A row taken out of a DEEP list of lists is owned** (2.24.7,
+    `pgo_take_window/4`): deep is `deep` among the origins, made where
+    each element is made or moved there once, ended by any statement
+    whose value may keep an element (`pgo_keeps_element/3`), kept by an
+    if or a loop only where both ways keep it. A new IR construct that
+    can give out an element goes into `pgo_keeps_element/3`, or a row
+    another value holds is changed in place.
   - **A writer's helper that makes a list shares no cell, no array, with
     another** (Cocolog's `set__`, `insert__`, `remove__` and `lconcat__`
     copy the tail; C's `PG_lconcat` copies an empty side): a list a

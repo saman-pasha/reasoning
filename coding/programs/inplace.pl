@@ -19,7 +19,8 @@
 %% at its front and at its back (interleave); a list of lists whose row
 %% is replaced (grid_row); since 2.24.6 a list made at its back by a join
 %% of one element, `xs + [x]' (squares), and at its front, `[x] + r'
-%% (reversed).
+%% (reversed); since 2.24.7 a row taken out of a list of lists, changed
+%% and put back (grid_fill).
 %%
 %% KEPT, each a trap for a pass that would change too much: a list a
 %% second variable names and the program reads after (alias_kept), the
@@ -29,7 +30,12 @@
 %% (same_twice over both), a list one branch of an if names twice
 %% (pick), a row read out of a list of lists before the list is
 %% changed (grid_row's row), and a join of one element to a list the
-%% program reads after (concat_kept).
+%% program reads after (concat_kept), a row of a list of lists that
+%% holds one list twice (shared_rows, and twice_rows, where the list is
+%% read no more), and a row the program reads
+%% through the list of lists before the row is put back (read_between),
+%% a row a variable keeps before another variable takes it out
+%% (kept_row), and the same in one branch of an if (branch_row).
 
 inplace_program(program(inplace, [
     function(true_flags, [param(n, int)], list(bool),
@@ -125,7 +131,54 @@ inplace_program(program(inplace, [
               return(var(r))]),
     function(concat_kept, [param(xs, list(int))], list(int),
              [assign(ys, binary(concat, var(xs), list(int, [int(1)]))),
-              return(binary(concat, var(xs), var(ys)))])
+              return(binary(concat, var(xs), var(ys)))]),
+    function(grid_fill, [param(n, int)], list(list(int)),
+             [assign(grid, list(list(int), [])), assign(i, int(0)),
+              while(binary(lt, var(i), var(n)),
+                    [assign(grid, binary(concat, var(grid), list(list(int), [list(int, [int(0), int(0), int(0)])]))),
+                     assign(i, binary(add, var(i), int(1)))]),
+              assign(i, int(0)),
+              while(binary(lt, var(i), var(n)),
+                    [assign(row, get(var(grid), var(i))),
+                     assign(row2, set(var(row), int(1), var(i))),
+                     assign(grid, set(var(grid), var(i), var(row2))),
+                     assign(i, binary(add, var(i), int(1)))]),
+              return(var(grid))]),
+    function(shared_rows, [param(n, int)], list(list(int)),
+             [assign(a, list(int, [int(0), int(0)])),
+              assign(grid, list(list(int), [var(a), var(a)])),
+              assign(row, get(var(grid), int(0))),
+              assign(row2, set(var(row), int(0), var(n))),
+              assign(grid, set(var(grid), int(0), var(row2))),
+              return(binary(concat, var(grid), list(list(int), [var(a)])))]),
+    function(read_between, [param(n, int)], list(int),
+             [assign(grid, list(list(int), [list(int, [int(0), int(0)]), list(int, [int(1), int(1)])])),
+              assign(row, get(var(grid), int(0))),
+              assign(row2, set(var(row), int(0), var(n))),
+              assign(x, get(get(var(grid), int(0)), int(0))),
+              assign(grid, set(var(grid), int(0), var(row2))),
+              return(binary(concat, list(int, [var(x)]), get(var(grid), int(0))))]),
+    function(twice_rows, [param(n, int)], list(list(int)),
+             [assign(a, list(int, [int(0), int(0)])),
+              assign(grid, list(list(int), [var(a), var(a)])),
+              assign(row, get(var(grid), int(0))),
+              assign(row2, set(var(row), int(0), var(n))),
+              assign(grid, set(var(grid), int(0), var(row2))),
+              return(var(grid))]),
+    function(kept_row, [param(n, int)], list(int),
+             [assign(grid, list(list(int), [list(int, [int(0), int(0)])])),
+              assign(keep, get(var(grid), int(0))),
+              assign(row, get(var(grid), int(0))),
+              assign(row2, set(var(row), int(0), var(n))),
+              assign(grid, set(var(grid), int(0), var(row2))),
+              return(binary(concat, var(keep), get(var(grid), int(0))))]),
+    function(branch_row, [param(flag, bool), param(n, int)], list(int),
+             [assign(grid, list(list(int), [list(int, [int(0), int(0)])])),
+              if(var(flag), [assign(keep, get(var(grid), int(0)))], [assign(keep, list(int, [int(9)]))]),
+              assign(row, get(var(grid), int(0))),
+              assign(row2, set(var(row), int(0), var(n))),
+              assign(grid, set(var(grid), int(0), var(row2))),
+              return(binary(concat, var(keep), get(var(grid), int(0))))])
 ])).
 
 inplace_case(1, true_flags, [3], value([true, true, true, true])).
@@ -156,6 +209,14 @@ inplace_case(25, reversed, [[1, 2, 3]], value([3, 2, 1])).
 inplace_case(26, reversed, [[]], value([])).
 inplace_case(27, concat_kept, [[5]], value([5, 5, 1])).
 inplace_case(28, concat_kept, [[]], value([1])).
+inplace_case(29, grid_fill, [3], value([[0, 0, 0], [0, 1, 0], [0, 2, 0]])).
+inplace_case(30, grid_fill, [0], value([])).
+inplace_case(31, shared_rows, [7], value([[7, 0], [0, 0], [0, 0]])).
+inplace_case(32, read_between, [7], value([0, 7, 0])).
+inplace_case(33, kept_row, [7], value([0, 0, 7, 0])).
+inplace_case(34, branch_row, [true, 7], value([0, 0, 7, 0])).
+inplace_case(35, branch_row, [false, 7], value([9, 7, 0])).
+inplace_case(36, twice_rows, [7], value([[7, 0], [0, 0]])).
 
 inplace_domain(true_flags, [small]).
 inplace_domain(mark_multiples, [list(bool), small, small]).
@@ -173,3 +234,9 @@ inplace_domain(pick, [bool]).
 inplace_domain(squares, [small]).
 inplace_domain(reversed, [list(int)]).
 inplace_domain(concat_kept, [list(int)]).
+inplace_domain(grid_fill, [small]).
+inplace_domain(shared_rows, [small]).
+inplace_domain(read_between, [small]).
+inplace_domain(twice_rows, [small]).
+inplace_domain(kept_row, [small]).
+inplace_domain(branch_row, [bool, small]).

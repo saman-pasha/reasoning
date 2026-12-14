@@ -177,8 +177,122 @@ pgo_read(T, V) :-
 
 pgo_stmts([], _, St, [], St).
 pgo_stmts([A|As], Ctx, St0, [S|Ss], St) :-
-    pgo_stmt(A, Ctx, St0, S, St1),
+    (   pgo_take_window(A, As, St0, R)
+    ->  A = a(S, _, none),
+        St0 = st(O0, M0, R0),
+        pgo_owned_put(R, [taken], O0, O1),
+        St1 = st(O1, M0, R0)
+    ;   pgo_stmt(A, Ctx, St0, S, St1a),
+        pgo_deep_drop(A, Ctx, St1a, St1)
+    ),
     pgo_stmts(As, Ctx, St1, Ss, St).
+
+%% ---- an element taken out of a list of lists (since 2.24.7) ------------------------
+%%
+%% A list G owns is DEEP where each of its elements is a list no other
+%% variable or element can reach: `deep' among G's origins. A list of
+%% lists made of lists made in the statement (or moved there) is deep,
+%% and an empty one; a set, an insert or a remove done in place of a deep
+%% list keeps it deep where the element put is made or moved; a statement
+%% whose value may keep an element of G ends it.
+%%
+%% A TAKE: `R = get(G, I)' of a deep G, followed in the same block by
+%% statements that assign or do and read and assign neither G nor I's
+%% variables, and then by `G = set(G, I, X)', X reading no G. R owns the
+%% element from the take on (origins [taken]): G[I] is not read until it
+%% is written over, so a change of R in place is seen by nobody. So
+%% `row = grid[i]; row2 = set(row, j, v); grid = set(grid, i, row2)'
+%% changes the row in place too.
+pgo_take_window(a(assign(R, get(var(G), I)), _, none), As, st(O, _, _), R) :-
+    R \== G,
+    memberchk(G-Os, O),
+    memberchk(deep, Os),
+    pgo_reads(I, IVs),
+    \+ memberchk(G, IVs),
+    pgo_take_rest(As, G, I, IVs).
+
+pgo_take_rest([a(assign(W, E), _, none)|As], G, I, IVs) :-
+    (   W == G
+    ->  E = set(var(U), I2, X), U == G, I2 == I,
+        pgo_reads(X, XVs), \+ memberchk(G, XVs)
+    ;   \+ memberchk(W, IVs),
+        pgo_reads(E, EVs), \+ memberchk(G, EVs),
+        pgo_take_rest(As, G, I, IVs)
+    ).
+pgo_take_rest([a(do(E), _, none)|As], G, I, IVs) :-
+    pgo_reads(E, EVs), \+ memberchk(G, EVs),
+    pgo_take_rest(As, G, I, IVs).
+
+%% After a statement: a deep list one of whose elements the statement's
+%% value may keep is deep no longer (a statement that assigns G itself
+%% has its deep decided by pgo_assigned/7).
+pgo_deep_drop(a(assign(W, E), _, none), Ctx, st(O0, M, R), st(O, M, R)) :- !,
+    findall(V-Os,
+            ( member(V-Os0, O0),
+              (   memberchk(deep, Os0), V \== W, pgo_keeps_element(E, V, Ctx)
+              ->  ord_subtract(Os0, [deep], Os)
+              ;   Os = Os0
+              ) ),
+            O).
+pgo_deep_drop(_, _, St, St).
+
+%% E's value may hold an element of V's list: V's list itself, an element
+%% got out of it, or a value made of one.
+pgo_keeps_element(E, _, _) :- var(E), !, fail.
+pgo_keeps_element(E, V, Ctx) :- pgo_retains(E, V, Ctx), !.
+pgo_keeps_element(get(var(U), _), V, _) :- U == V, !.
+pgo_keeps_element(get(L, _), V, Ctx) :- !,
+    \+ ( nonvar(L), L = get(var(U), _), U == V ),
+    pgo_keeps_element(L, V, Ctx).
+pgo_keeps_element(list(_, Items), V, Ctx) :- !,
+    member(It, Items), pgo_keeps_element(It, V, Ctx), !.
+pgo_keeps_element(call(G, As), V, Ctx) :- !,
+    Ctx = ctx(Sigs, _, _),
+    memberchk(G-sig(_, RT), Sigs),
+    pgo_holds_list(RT),
+    member(A, As), pgo_keeps_element(A, V, Ctx), !.
+pgo_keeps_element(E, V, Ctx) :-
+    compound(E),
+    functor(E, F, _),
+    memberchk(F, [set, insert, remove, set_in, insert_in, remove_in, sublist, copy, binary]),
+    \+ ( E = binary(Op, _, _), Op \== concat ),
+    E =.. [_|As],
+    member(A, As), pgo_keeps_element(A, V, Ctx), !.
+
+%% The origins of W's new list with `deep' where it is deep.
+pgo_deep_origins(E2, Out, Ctx, OBefore, Os0, Os) :-
+    ord_subtract(Os0, [deep], Os1),
+    (   pgo_deep_made(E2, Out, Ctx, OBefore)
+    ->  ord_union(Os1, [deep], Os)
+    ;   Os = Os1
+    ).
+
+pgo_deep_made(list(T, Items), Out, Ctx, O) :- !,
+    nonvar(T), T = list(_),
+    pgo_occurrences(list(T, Items), Occ),
+    forall(member(It, Items), pgo_unshared(It, Out, Ctx, O, Occ)).
+pgo_deep_made(set_in(var(V), _, X), Out, Ctx, O) :- !,
+    pgo_deep_var(V, O),
+    pgo_occurrences(X, Occ),
+    pgo_unshared(X, Out, Ctx, O, Occ).
+pgo_deep_made(insert_in(var(V), _, X), Out, Ctx, O) :- !,
+    pgo_deep_var(V, O),
+    pgo_occurrences(X, Occ),
+    pgo_unshared(X, Out, Ctx, O, Occ).
+pgo_deep_made(remove_in(var(V), _), _, _, O) :-
+    pgo_deep_var(V, O).
+
+pgo_deep_var(V, O) :-
+    memberchk(V-Os, O), memberchk(deep, Os).
+
+%% A value put in a list that no variable or element can reach after
+%% the statement: made there, or an owned list moved there.
+pgo_unshared(X, _, Ctx, _, _) :-
+    pgo_made(X, Ctx), !.
+pgo_unshared(var(U), Out, _, O, Occ) :-
+    memberchk(U-_, O),
+    \+ ord_memberchk(U, Out),
+    memberchk(U-1, Occ).
 
 pgo_stmt(a(assign(W, E), Out, none), Ctx, St0, assign(W, E2), St) :- !,
     pgo_expr_top(E, W, Out, Ctx, St0, E2, St1),
@@ -210,8 +324,9 @@ pgo_assigned(W, E2, Out, Ctx, st(OBefore, _, _), St1, St) :-
         pgo_owned_del(V, O1, O2),
         pgo_owned_put(W, Origins, O2, O3),
         St = st(O3, M, R)
-    ;   pgo_fresh_origins(E2, Ctx, OBefore, Origins)
-    ->  pgo_drop_retained(E2, Ctx, St1, st(O2, M, R)),
+    ;   pgo_fresh_origins(E2, Ctx, OBefore, Origins0)
+    ->  pgo_deep_origins(E2, Out, Ctx, OBefore, Origins0, Origins),
+        pgo_drop_retained(E2, Ctx, St1, st(O2, M, R)),
         pgo_owned_put(W, Origins, O2, O3),
         St = st(O3, M, R)
     ;   pgo_drop_retained(E2, Ctx, St1, st(O2, M, R)),
@@ -276,7 +391,8 @@ pgo_merge_rest(MT, RT, O, ME, RE, st(O, M, R)) :-
 %% Owned in both, the origins of both.
 pgo_meet(OA, OB, O) :-
     findall(V-Os,
-            ( member(V-OsA, OA), memberchk(V-OsB, OB), ord_union(OsA, OsB, Os) ),
+            ( member(V-OsA, OA), memberchk(V-OsB, OB), ord_union(OsA, OsB, Os0),
+              (   memberchk(deep, OsA), memberchk(deep, OsB) -> Os = Os0 ; ord_subtract(Os0, [deep], Os) ) ),
             O).
 
 pgo_ends(Stmts) :-

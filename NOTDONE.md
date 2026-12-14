@@ -19,11 +19,6 @@ out of this file; when a release finds a new one, it comes here.
 
 STATUS.md's 2.22.0 entry has what was done.
 
-- **An element of a list is never owned.** `row = grid[i]; row2 =
-  set(row, j, v); grid = set(grid, i, row2)` changes `grid` in place but
-  copies the row: `get` gives a list another list holds. A pass that took
-  an element out of an owned list (`grid` no longer reaching it) could
-  own it.
 - **A list given to a consuming parameter and read after is copied
   whole**, even where the call changes nothing on that path (a mark of a
   prime past the square root). Copy-on-write, as C's lent lists already
