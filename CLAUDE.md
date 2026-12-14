@@ -4688,6 +4688,20 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   test, which SKIPs that section by name without them. A known
   difference a test relies on is one Cocolog keeps by design (`bounded`,
   COMPAT.md), not a gap that a release may close.
+* **The repository model is read with git at a commit** (2.28.0,
+  coding/repo/discover.pl, stage 2): `git grep` and `git show` of the
+  commit, never a checkout of it, so a model of any commit costs about a
+  second. **A row defines a predicate only in `*builtins*` or a module's
+  `*NAME-predicates*`**, and its file is its C function's
+  (`repo_def_table/1`): `*iso-predicates*` named thread_create/3 before
+  it existed. A generator's output is no definition. **A prediction is
+  made on the PARENT's model** (`repo_score/4`), as a change finds the
+  repository. A rule is a fact with an anchor, a text of its line in
+  CLAUDE.md or NOTDONE.md (`repo_rule/5`): a rule whose anchor is gone at
+  a commit has `evidence(none, 0)` and test/repo.pl says so. test/repo.pl's
+  `model` section needs a checkout holding fixtures/changes.pl's commits
+  (`REPO_CHECKOUT`; the branch's two are in a clone of reasoning-coding-test)
+  and SKIPs by name without one; its table of the measure is pinned.
 
 **Where the data is, and who reads it:**
 

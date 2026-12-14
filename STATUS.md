@@ -12,6 +12,66 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.28.0: the repository model (stage 2 of the repository plan)
+
+coding/repo/discover.pl reads a Cocolog checkout AT A COMMIT with git
+alone (ls-tree, grep, show; no checkout of the commit, no model) and
+gives facts: every file and its kind (924 at db360be); each Cicili
+function (4 484), each row of a macro table with the C function after
+its arity (4 126), each Prolog clause head with its arity where its line
+closes it (20 533, in .pl files and in Cicili files' Prolog halves); the
+cases of test/run.pl's pl_names/1 (69); 13 rules written by hand from
+CLAUDE.md and NOTDONE.md, each found by an anchor in the file at the
+commit, so a rule whose line is gone says `evidence(none, 0)`; the five
+generators and the files they write, where no definition is looked for;
+and the modules whose public names a first call loads. A commit takes
+about 1 s. `repo_model/2` keeps the facts as `repo_fact(Commit, F)`:
+under `--embed` they are in the store, and a second process reads them
+with no checkout.
+
+`repo_predict/3` says which files a change touches. A change is
+`change(Kind, Subjects, Options)`: Kind engine, module(M), library(L),
+notes(Files) or tutorial(Path), its subjects the predicates it is about.
+A subject's files are where it is defined: the C function a definition
+table's row names (`*builtins*`, a module's `*NAME-predicates*`; not
+`*iso-predicates*` or a generated table), or a clause of its name and
+arity. A subject with no definition is new, and the rules for a new one
+apply (its *error-contexts* row, its autoload line where its module is
+one a first call loads). A rule that names a directory predicts a NEW
+file there (`new_file(Dir, Suffix)`). `repo_score/4` predicts on the
+model of the commit's PARENT and holds it to the files the commit
+touched.
+
+The measure (coding/repo/fixtures/changes.pl, 22 commits of known kind,
+written by hand from their messages):
+
+| kind | commits | touched | covered | missed | in vain |
+|---|---|---|---|---|---|
+| notes | 5 | 5 | 5 | 0 | 0 |
+| tutorial | 1 | 1 | 1 | 0 | 0 |
+| module | 2 | 20 | 15 | 5 | 0 |
+| engine | 12 | 142 | 67 | 75 | 15 |
+| library | 2 | 30 | 14 | 16 | 0 |
+| all | 22 | 198 | 102 | 96 | 15 |
+
+The plan's acceptance, that the prediction covers what the diff
+touched, holds for notes, the tutorial and nearly for the two branch
+tasks: they miss only the engine's side of a module's new predicate
+(`lib/module.cicili`, `lib/sdk.cicili`, and for 1c4418c
+`lib/builtins-db.cicili`). It does not hold for engine changes: about
+half of their files are where the work went, not where the subject is
+defined (`lib/solve-loop.cicili` for a depth limit), other tests than a
+new file held to swipl (`test/engine.pl`), and notes (SKILL.md,
+TRACING.md). The measure is the starting point the later stages are
+held to, not a pass.
+
+PROVED: test/repo.pl's `model` section, GREEN with REPO_CHECKOUT naming
+a clone that holds the 22 commits (SKIP by name without one): the facts
+at db360be, a prediction at 1c4418c for thread_create/3 (new) and /2
+(known), the table above, the branch tasks' misses, and the store read
+by a second process. Two arms red: a row's C function not followed (the
+table moves), the model not read from the store. cocolint clean.
+
 ## 2.27.0: the claim check asks the oracle (stage 1 of the repository plan)
 
 A check is the agent's own reading of the reference written as Prolog,

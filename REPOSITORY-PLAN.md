@@ -177,6 +177,14 @@ The model is kept in the endpoint's embedded store, keyed by the commit.
   kinds, the files a change kind predicts cover the files the diff
   touched; each file missed or predicted in vain is listed.
 
+**Done at 2.28.0** (STATUS.md has the table). The model is read with git
+at a commit and kept in the store by `repo_model/2`. Of the 198 files the
+22 commits touched, the prediction covers 102 and names 15 in vain:
+notes and the tutorial wholly, the two branch tasks but for the engine's
+side of a new module predicate, engine changes about half. The acceptance
+as written ("cover") is not met for engine changes; the numbers are the
+measure stage 4 starts from.
+
 ### Stage 3: a NOT DONE item as a measured specification (2.29.0)
 
 `coding/repo/notdone.pl` reads NOTDONE.md with no model: each item's bold

@@ -13,9 +13,11 @@
 :- use_module('test/prelude.pl').
 :- use_module(library(reasoning/coding/repo/oracle)).
 :- use_module(library(reasoning/coding/repo/postfix)).
+:- use_module(library(reasoning/coding/repo/discover)).
+:- use_module(library(reasoning/coding/repo/fixtures/changes)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -147,3 +149,117 @@ postfix :-
 
 ref_text(same(T), T).
 ref_text(differ(_, T), T).
+
+%% ---- the repository model (2.28.0, stage 2) --------------------------------
+%%
+%% A Cocolog checkout that holds the commits of
+%% coding/repo/fixtures/changes.pl: $REPO_CHECKOUT, else ../cocolog. The
+%% branch reasoning-coding-test's two commits are in a clone of it.
+
+repo_checkout(C) :-
+    (   getenv('REPO_CHECKOUT', C0), C0 \== '' -> C = C0 ; C = '../cocolog' ),
+    forall(known_change(Cm, _),
+           ( format(atom(Cmd), 'cd ''~w'' && git cat-file -e ~w^{commit} 2>/dev/null', [C, Cm]),
+             proc_run(Cmd, 30000, _, 0) )).
+
+model :-
+    section('the repository model'),
+    (   repo_checkout(C)
+    ->  model_facts(C),
+        model_predict(C),
+        model_score(C),
+        model_store(C)
+    ;   format("  SKIP: no checkout with the commits of fixtures/changes.pl (REPO_CHECKOUT)~n", [])
+    ).
+
+model_facts(C) :-
+    repo_discover(C, db360be, Fs),
+    ( memberchk(file('modules/thread/thread.cicili', K1), Fs) -> true ; K1 = none ),
+    check('a file and its kind', K1, module(thread)),
+    ( memberchk(def(row('thread-predicates', thread_create, 3, Fn), P2, _), Fs) -> true ; Fn = none, P2 = none ),
+    check('a row of a module''s table, its C function and its file',
+          Fn-P2, th_create3-'modules/thread/thread.cicili'),
+    ( memberchk(def(func(th_create3), P3, _), Fs) -> true ; P3 = none ),
+    check('a Cicili function''s file', P3, 'modules/thread/thread.cicili'),
+    ( memberchk(def(clause(repo_discover, A4), _, _), Fs) -> true ; A4 = none ),
+    check('no clause of another repository', A4, none),
+    ( memberchk(case(thread), Fs) -> CT = yes ; CT = no ),
+    check('a case of test/run.pl''s pl_names/1', CT, yes),
+    findall(K-W, ( member(rule(K, obligation(W, _), _), Fs) ), Rules),
+    length(Rules, NR),
+    check('every rule written by hand is read', NR, 13),
+    findall(R, ( member(R, Fs), ( R = rule(_, _, evidence(none, _)) ; R = generator(_, _, evidence(none, _)) ) ), NoEv),
+    check('and each rule and generator has its line at the commit', NoEv, []),
+    ( memberchk(rule(version, _, evidence(EF, EL)), Fs) -> true ; EF = none, EL = 0 ),
+    check('a rule''s evidence', EF-EL, 'CLAUDE.md'-255),
+    findall(M, member(at_module(M), Fs), Ats),
+    check('the modules a first call loads', Ats, [signal, stream, thread]).
+
+model_predict(C) :-
+    repo_discover(C, '1c4418c', Fs),
+    repo_predict(Fs, change(module(thread), [thread_create/3], [from(notdone)]), P1),
+    check('thread_create/3 at 1c4418c: new, so its row, its autoload line and its item',
+          P1, ['COMPAT.md', 'NOTDONE.md', 'STATUS.md', 'cocolog.cicili',
+               'lib/autoload.cicili', 'lib/solve.cicili',
+               'modules/thread/thread.cicili', 'test/thread.pl']),
+    repo_predict(Fs, change(module(thread), [thread_create/2], []), P2),
+    check('thread_create/2: known, so where it is defined',
+          P2, ['COMPAT.md', 'STATUS.md', 'cocolog.cicili',
+               'modules/thread/thread.cicili', 'test/thread.pl']).
+
+%% the 22 commits: what the model covers, kind by kind, measured, and the
+%% two branch tasks' misses named
+model_score(C) :-
+    findall(Kind-s(NT, NM, NV),
+            ( known_change(Cm, Ch),
+              repo_score(C, Cm, Ch, score(T, M, V)),
+              arg(1, Ch, K0), functor(K0, Kind, _),
+              length(T, NT), length(M, NM), length(V, NV),
+              (   memberchk(Cm, ['1c4418c', db360be])
+              ->  nb_setval(Cm, M)
+              ;   true
+              ) ),
+            Rows),
+    findall(Kind-Sum,
+            ( member(Kind, [notes, tutorial, module, engine, library]),
+              findall(S, member(Kind-S, Rows), Ss),
+              model_sum(Ss, Sum) ),
+            Sums),
+    check('touched, missed and in vain, by kind (2.28.0''s measure)',
+          Sums, [notes-s(5, 0, 0), tutorial-s(1, 0, 0), module-s(20, 5, 0),
+                 engine-s(142, 75, 15), library-s(30, 16, 0)]),
+    nb_getval('1c4418c', M1), nb_getval(db360be, M2),
+    check('the branch tasks miss the engine''s side alone',
+          M1-M2, ['lib/builtins-db.cicili', 'lib/module.cicili', 'lib/sdk.cicili']-
+                 ['lib/module.cicili', 'lib/sdk.cicili']).
+
+model_sum(Ss, s(T, M, V)) :-
+    foldl([s(A, B, D), s(A0, B0, D0), s(A1, B1, D1)]>>(A1 is A0 + A, B1 is B0 + B, D1 is D0 + D),
+          Ss, s(0, 0, 0), s(T, M, V)).
+
+%% the model kept in an embedded store, keyed by its commit: a second
+%% process reads it with no git
+model_store(C) :-
+    scratch(Dir),
+    absolute_file_name(C, CA),
+    format(atom(Prog), '~w/m.pl', [Dir]),
+    current_prolog_flag(executable, Exe),
+    format(atom(Text),
+           ':- use_module(library(reasoning/coding/repo/discover)).~nmain :- current_prolog_flag(argv, Av), last(Av, Co), repo_model(Co, db360be), aggregate_all(count, repo_fact(db360be, _), N), aggregate_all(count, repo_fact(db360be, case(_)), Nc), format("~~w ~~w~~n", [N, Nc]).~n',
+           []),
+    atom_codes(Text, Codes),
+    write_file_from_codes(Prog, Codes),
+    format(atom(Cmd1), 'cd ''~w'' && ''~w'' --embed store -s m.pl -- ''~w'' 2>&1', [Dir, Exe, CA]),
+    proc_run(Cmd1, 300000, O1, E1),
+    format(atom(Cmd2), 'cd ''~w'' && ''~w'' --embed store -s m.pl -- /nonexistent 2>&1', [Dir, Exe]),
+    proc_run(Cmd2, 300000, O2, E2),
+    atom_codes(A1, O1), atom_codes(A2, O2),
+    (   E1 =:= 0, E2 =:= 0, A1 == A2,
+        atomic_list_concat([N1, Nc1|_], ' ', A1), atom_number(N1, NN), NN > 20000,
+        sub_atom(Nc1, 0, _, _, '69')
+    ->  SOK = yes
+    ;   SOK = E1-A1-E2-A2
+    ),
+    check('a second process reads the model from the store, with no checkout', SOK, yes),
+    format(atom(Clean), 'rm -rf ''~w''', [Dir]),
+    proc_run(Clean, 60000, _, _).
