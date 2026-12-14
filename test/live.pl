@@ -772,6 +772,20 @@ retry_limit :-
     ( lv_backend(sys, 'cut once', R1) -> true ; R1 = none ),
     check('cut at 100 tokens, it is asked once more at 200, and answered',
           R1, 'the answer'),
+    CutText = '{"content":[{"type":"text","text":"the ans"}],"stop_reason":"max_tokens","usage":{"input_tokens":2,"output_tokens":100}}',
+    CutText2 = '{"content":[{"type":"text","text":"the answ"}],"stop_reason":"max_tokens","usage":{"input_tokens":2,"output_tokens":200}}',
+    retry_file(Url, 100, sys, 'part cut', CutText),
+    retry_file(Url, 200, sys, 'part cut', Text),
+    ( lv_backend(sys, 'part cut', P1) -> true ; P1 = none ),
+    check('2.24.15: cut part way at 100, it is asked once more at 200, and answered', P1, 'the answer'),
+    retry_file(Url, 100, sys, 'part then none', CutText),
+    retry_file(Url, 200, sys, 'part then none', Cut),
+    ( lv_backend(sys, 'part then none', P2) -> true ; P2 = none ),
+    check('2.24.15: cut part way, and no text at 200: the text the limit cut is the reply', P2, 'the ans'),
+    retry_file(Url, 100, sys, 'part twice', CutText),
+    retry_file(Url, 200, sys, 'part twice', CutText2),
+    ( lv_backend(sys, 'part twice', P3) -> true ; P3 = none ),
+    check('2.24.15: cut part way twice: the second try\'s text', P3, 'the answ'),
     retry_file(Url, 100, sys, 'ended', Ended),
     retry_file(Url, 200, sys, 'ended', Text),
     ( lv_backend(sys, ended, R2) -> true ; R2 = none ),
@@ -787,6 +801,9 @@ retry_limit :-
     retry_file(Url, 32000, sys, 'at the cap', Cut),
     ( lv_backend(sys, 'at the cap', R4) -> true ; R4 = none ),
     check('a request at the cap is asked again as it was', R4, none),
+    retry_file(Url, 32000, sys, 'part at the cap', CutText),
+    ( lv_backend(sys, 'part at the cap', P4) -> true ; P4 = none ),
+    check('2.24.15: a request at the cap cut part way: its text, not asked again', P4, 'the ans'),
     nb_setval('$reason_live_rest', 0),
     setenv('REASON_LIVE_RETRY_MAX_TOKENS', 150),
     setenv('REASON_LIVE_MAX_TOKENS', 100),
@@ -801,7 +818,7 @@ retry_limit :-
             Again),
     check('the stops of the limit are max_tokens and length', Again,
           [max_tokens-150, length-150, end_turn-100, stop-100]),
-    retry_kept(Cut, Ended, Text),
+    retry_kept(Cut, Ended, Text, CutText),
     forall(member(V, ['REASON_API_CACHE', 'REASON_LIVE_URL', 'REASON_LIVE_MODEL',
                       'REASON_LIVE_KEY', 'REASON_LIVE_API', 'REASON_LIVE_MAX_TOKENS',
                       'REASON_LIVE_RETRY_MAX_TOKENS']),
@@ -811,10 +828,10 @@ retry_limit :-
 
 %% 2.24.1: a reply the limit cut is kept where its second try is another
 %% request, so a replay from the cache takes the run's own path with no
-%% call; one whose second try is the same request is not kept. The host
-%% here answers four requests, by their bodies, and is gone before the
-%% replay.
-retry_kept(Cut, Ended, Text) :-
+%% call. 2.24.15: the last try's reply with no text is kept too, and a
+%% reply cut part way is asked again. The host here answers six requests,
+%% by their bodies, and is gone before the replay.
+retry_kept(Cut, Ended, Text, CutText) :-
     scratch(Dir),
     atomic_list_concat([Dir, '/kept'], CDir),
     setenv('REASON_API_CACHE', CDir),
@@ -825,10 +842,12 @@ retry_kept(Cut, Ended, Text) :-
           format(S, "~q.~n", [(httpd_page('/v1/messages', request(_, _, _, _, _, B), reply(200, [], R)) :-
                                   ( is_list(B) -> atom_codes(A, B) ; A = B ),
                                   (   sub_atom(A, _, _, _, ended) -> R = Ended
+                                  ;   sub_atom(A, _, _, _, 'part then none'), sub_atom(A, _, _, _, '"max_tokens":100,') -> R = CutText
+                                  ;   sub_atom(A, _, _, _, 'part then none') -> R = Cut
                                   ;   sub_atom(A, _, _, _, '"max_tokens":100,') -> R = Cut
                                   ;   R = Text
                                   ))]),
-          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 4).']) ),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 6).']) ),
         close(S)),
     Port is 30000 + random(30000),
     cocolog(C),
@@ -846,17 +865,26 @@ retry_kept(Cut, Ended, Text) :-
     ( lv_backend(sys, ended, R2) -> true ; R2 = none ),
     nb_setval('$reason_live_rest', 0),
     check('a reply that ended with no text twice fails the call', R2, none),
+    ( lv_backend(sys, 'part then none', R5) -> true ; R5 = none ),
+    check('2.24.15: the host cuts the reply part way at 100, and gives no text at 200: the first text', R5, 'the ans'),
     ( proc_wait(Pid, 10000, _) -> true ; proc_stop(Pid) ),
     reason_live_stats_reset,
     ( lv_backend(sys, 'kept cut', R3) -> true ; R3 = none ),
     reason_live_stats(St3), memberchk(cache_hits-H3, St3),
     check('the host gone, the replay takes the run\'s path from the cache: both requests kept',
           R3-H3, 'the answer'-2),
-    lv_body(anthropic, Url, m, 100, sys, ended, Body4),
-    json_codes(Body4, Codes4),
-    reason_api_cache_file(Url, Codes4, File4),
-    ( exists_file(File4) -> G4 = kept ; G4 = not_kept ),
-    check('a reply with no text whose second try is the same request is not kept', G4, not_kept),
+    reason_live_stats_reset,
+    ( lv_backend(sys, 'part then none', R6) -> true ; R6 = none ),
+    reason_live_stats(St6), memberchk(cache_hits-H6, St6),
+    check('2.24.15: the replay of the reply cut part way: both tries from the cache',
+          R6-H6, 'the ans'-2),
+    reason_live_stats_reset,
+    nb_setval('$reason_live_rest', 0),
+    ( lv_backend(sys, ended, R7) -> true ; R7 = none ),
+    reason_live_stats(St7), memberchk(cache_hits-H7, St7),
+    ( reason_live_failure(F7, _) -> true ; F7 = none ),
+    check('2.24.15: the last try\'s reply with no text is kept: the replay fails the call from the cache (status 200)',
+          R7-H7-F7, none-2-200),
     catch(unsetenv('REASON_LIVE_RETRIES'), _, true),
     nb_setval('$reason_live_rest', 0).
 

@@ -381,8 +381,9 @@ that nothing called). Its reply stopped at 8 000 and again at 16 000 with
 no text, the call failed, and `count_primes` was not derived
 (NOTDONE.md). Of the 17 derive calls, the 14 that had text used 15 287
 input tokens past the cache and 61 084 output. Two replies with no text
-(at 8 000) are in the cache; the third (at 16 000) is not, because the
-cache keeps no reply with no text at the last try. The first request
+(at 8 000) are in the cache; the third (at 16 000) is not, because
+through 2.24.14 the cache kept no reply with no text at the last try
+(since 2.24.15 it does). The first request
 took 732 s, the longest of the seven runs, most of it the derive calls;
 the seven requests after it had the same note (`"derived":1` in the
 trace) in 1.0 to 12.5 s each. The agent wrote all three functions itself
@@ -694,7 +695,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_RESTATE` | `on`; `off` asks no model to restate a task |
 | `REASON_LIVE_API`, `_URL`, `_KEY`, `_MODEL` | the restatement's model; the IR repair's settings where `REASON_LIVE_KEY` is unset |
 | `REASON_LIVE_RESTATE_ROUNDS` | `3`; calls at most for one restatement |
-| `REASON_LIVE_RETRY_MAX_TOKENS` | `32000`; a reply the limit cut with no text is asked once more with twice the limit, this at most (since 2.20.1) |
+| `REASON_LIVE_RETRY_MAX_TOKENS` | `32000`; a reply the limit cut is asked once more with twice the limit, this at most (since 2.20.1 with no text, since 2.24.15 with some text too) |
 | `CODING_ENDPOINT_REASONING_MIN` | `2`; `ir_prep.pl`'s checks only since 1.18.0 |
 | `CODING_ENDPOINT_REASONING_MAX` | `2`; `ir_prep.pl`'s checks only since 1.18.0 |
 | `x-coding-reasoning` header | per request: `0`/`off` for no note, a number for the note |

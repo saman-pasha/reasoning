@@ -2126,14 +2126,43 @@ lv_backend(System, User, Reply) :-
 %% with no text was kept, and a replay of a run whose reply was asked again
 %% sent the first request to the host (with no key, a 401) and went
 %% another way from there. A reply with no text whose second try is the
-%% same request is still not kept: the second try would read it again.
+%% same request is not kept: the second try would read it again.
+%%
+%% A REPLY THE LIMIT CUT PART WAY IS ASKED AGAIN TOO (since 2.24.15): a
+%% reply that stopped at its limit (max_tokens, length) WITH some text is
+%% asked again at twice the limit, as one with no text is; where the
+%% second try has no text, the first try's text is the reply. Through
+%% 2.24.14 such a text was the reply as it stood: in the auto model's
+%% seventh live run (coding/endpoint/README.md) a repair question of nine
+%% concepts was answered for one, and another stopped in the middle of a
+%% fact, which cost a repair. A reply the limit cut with text is kept by
+%% lv_post/6 as any reply with text is.
+%%
+%% THE LAST TRY'S REPLY WITH NO TEXT IS KEPT (since 2.24.15): where no
+%% try is left, the reply is kept under its request, so a replay of the
+%% run fails the call there with no request to the host, as the run did
+%% (through 2.24.14 the replay sent it, and with no key the call failed
+%% with a 401 and rested the model). A later run that shares the cache
+%% reads that reply too: a new cache, or the file taken out, asks the
+%% model again.
 lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
+    lv_backend_text(Api, Url, Key, Body, Tries, '', Reply).
+
+%% Prev: the text of an earlier try that the limit cut ('' for none).
+lv_backend_text(Api, Url, Key, Body, Tries, Prev, Reply) :-
     lv_post(Api, Url, Key, Body, J, Cut),
-    (   lv_reply_text(Api, J, Reply),
-        Reply \== ''
-    ->  true
-    ;   lv_stop_reason(J, Stop),
-        Tries > 1
+    ( lv_reply_text(Api, J, Text) -> true ; Text = '' ),
+    lv_stop_reason(J, Stop),
+    (   Text \== '',
+        Tries > 1,
+        lv_body_again(Stop, Body, Body1, Note),
+        Note \== ''
+    ->  catch(format(user_error, "reason live: a reply the limit cut part way (it stopped: ~w); asking once more~w~n", [Stop, Note]), _, true),
+        T1 is Tries - 1,
+        lv_backend_text(Api, Url, Key, Body1, T1, Text, Reply)
+    ;   Text \== ''
+    ->  Reply = Text
+    ;   Tries > 1
     ->  lv_body_again(Stop, Body, Body1, Note),
         (   Note \== '', Cut = cut(File, Kept)
         ->  reason_api_cache_put(File, Kept)
@@ -2141,11 +2170,18 @@ lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
         ),
         catch(format(user_error, "reason live: a reply with no text (it stopped: ~w); asking once more~w~n", [Stop, Note]), _, true),
         T1 is Tries - 1,
-        lv_backend_text(Api, Url, Key, Body1, T1, Reply)
-    ;   lv_stop_reason(J, Stop),
-        format(atom(Why), 'a reply with no text (it stopped: ~w)', [Stop]),
-        lv_failed(_, 200, Why, no_rest),
-        fail
+        lv_backend_text(Api, Url, Key, Body1, T1, Prev, Reply)
+    ;   (   Cut = cut(File, Kept)
+        ->  reason_api_cache_put(File, Kept)
+        ;   true
+        ),
+        (   Prev \== ''
+        ->  catch(format(user_error, "reason live: the second try had no text (it stopped: ~w); the text the limit cut is the reply~n", [Stop]), _, true),
+            Reply = Prev
+        ;   format(atom(Why), 'a reply with no text (it stopped: ~w)', [Stop]),
+            lv_failed(_, 200, Why, no_rest),
+            fail
+        )
     ).
 
 %% lv_body_again(+Stop, +Body, -Body1, -Note): the request a second try

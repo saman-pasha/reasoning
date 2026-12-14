@@ -212,8 +212,11 @@ lesson 15). What a session must keep:
   turn after a thinking block with no text; `medium` gave sheets (every
   task in one round in the last run, and once more a thinking block alone
   in the runs before it). **A reply with no text and no tool call is
-  never kept in the cache** (live.pl's `lv_reply_cut/2`, since 2.4.0):
-  kept, it answered every later try of the request with nothing. **And
+  not kept in the cache where a try of the same request is left**
+  (live.pl's `lv_reply_cut/2`, since 2.4.0): kept, it answered that try
+  with nothing. Where the second try is another request (2.24.1), and at
+  the last try (2.24.15), it is kept, so a replay takes the run's path
+  with no call. **And
   since 2.7.1 it rests nothing** (`lv_failed/4`'s `no_rest`): the host
   answered, the fault is the one request's, and the next request is
   asked; rested, the first 2.7.0 run of the 28 tasks of 2.6.0 lost the 25
@@ -1013,7 +1016,10 @@ reply with no text at a limit wants a higher `REASON_LIVE_MAX_TOKENS`
 (the nouns of sample 6 took 32 000). **Since 2.20.1 live.pl asks such a
 reply once more with twice the limit** (`lv_body_again/4`,
 `REASON_LIVE_RETRY_MAX_TOKENS`, 32000, at most); a reply with no text
-that did not stop at the limit is asked again as it was.
+that did not stop at the limit is asked again as it was. **Since 2.24.15
+a reply the limit cut part way, with some text, is asked again too**
+(`lv_backend_text/7`), and where the second try has no text the first
+try's text is the reply.
 
 Since 1.238.0 (the 1.237.0 not-done list): **an item's text is the
 model's sentence where the writer only moved its words**

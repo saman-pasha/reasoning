@@ -12,6 +12,36 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.24.15: a reply the limit cut part way, asked again
+
+The last two open items of the auto model's seventh live run
+(NOTDONE.md, coding/endpoint/README.md).
+
+- **A reply that stopped at its limit with some text is asked again at
+  twice the limit** (live.pl, `lv_backend_text/7`), as one with no text
+  is since 2.20.1; where the second try has no text, the first try's
+  text is the reply, and where the request is at the cap
+  (`REASON_LIVE_RETRY_MAX_TOKENS`), its text is the reply with no second
+  try. Through 2.24.14 a text the limit cut was the reply as it stood: in
+  the run, a repair question of nine concepts was answered for one, and
+  another stopped in the middle of a fact (`FACT: count_primes(2) is`),
+  which cost a repair.
+- **The last try's reply with no text is kept in the cache**: a replay of
+  the run fails the call there with no request to the host, as the run
+  did. Through 2.24.14 the replay sent that request, and with no key the
+  call failed with a 401 and rested the model. A later run that shares
+  the cache reads that reply too; a new cache, or the file taken out,
+  asks the model again.
+
+Test: test/live.pl's section on the second try, seven new checks. From
+cache files: cut part way at 100 and answered at 200; cut part way and
+no text at 200 (the first text); cut part way twice (the second text);
+at the cap (its text). With a host that is gone before the replay: the
+reply cut part way and then none, and its replay, both tries from the
+cache; and the replay of a reply that ended with no text twice, which
+fails from the cache with status 200. Four are red with live.pl of
+2.24.14, and two with only the keep at the last try taken out.
+
 ## 2.24.14: the parts a reply left out, asked again together
 
 Two open items of the auto model's seventh live run (NOTDONE.md,
