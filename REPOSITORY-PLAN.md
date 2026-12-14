@@ -117,6 +117,19 @@ child process of its own under `timeout`. Each prints one line in one form:
   true, and the harness reads them right); Cocolog's master differs on each
   (the gap, measured). No model call.
 
+**Done at 2.26.0** (STATUS.md). What was built differs from the sketch
+above in its forms: a goal's answer is `answers(Solutions, Output)` (the
+first ten, and what it wrote), `error(Ball)`, `unread(Ball)`, `timeout` or
+`ended(Exit)`, each compared as canonical text, and the goals of a batch
+run in one child of each system. The acceptance held but for one
+correction: of the notes' 77 goals Cocolog 3.82 answers 67 differently,
+not every one (10 are the same: a `yfx`, `fy` or `fx` declaration, a
+prefix or infix reading, a write with no postfix operator). The notes
+omit `op(200, xf, '++')`; postfix.pl's prelude has it. The oracle's
+first run also found that Cocolog's `term_string/3` and
+`read_term_from_atom/3` leave `subterm_positions(P)` unbound, where
+swipl binds it: an item for stage 3.
+
 ### Stage 1: the claim check asks the oracle (2.27.0)
 
 A second block kind beside ```` ```check ````: ```` ```compare ```` holds a
@@ -236,6 +249,11 @@ finish: patch, build, tests, oracle, documents, commit. This is the
 review's last criterion. Postfix operators are not expected to pass it.
 
 ## Decisions that are the owner's
+
+**Taken on 2026-12-14** ("yes to all four"): postfix operators are the
+first live task; swipl 9.0.4 is installed here and in the Default
+environment's setup script; the loop commits to `reasoning-coding-test`
+with `[skip ci]`; two live runs, each with a cap on calls.
 
 1. **The first live task (stage 4).** Postfix operators have a written
    specification and a plan, and were paused at the owner's word on

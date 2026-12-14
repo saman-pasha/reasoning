@@ -1,0 +1,149 @@
+%% library(reasoning/coding/repo/oracle) -- the oracle (2.26.0;
+%% REPOSITORY-PLAN.md, stage 0).
+%%
+%%     cocolog -s test/repo.pl        from this repository's root
+%%
+%% The oracle's mechanics, against a second run of the same Cocolog (no
+%% swipl needed): its lines, its answers, a goal that ends its child, the
+%% two forms of an error. Then, where swipl 9.0.4 is installed, the
+%% reference: Cocolog's notes on postfix operators held to swipl
+%% (coding/repo/postfix.pl), and the gap of a Cocolog with no postfix
+%% operator measured.
+
+:- use_module('test/prelude.pl').
+:- use_module(library(reasoning/coding/repo/oracle)).
+:- use_module(library(reasoning/coding/repo/postfix)).
+
+main :-
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix]), once(S)),
+    checks_done.
+
+self(Options) :-
+    current_prolog_flag(executable, Exe),
+    Options = [reference(cocolog, Exe), seconds(5)].
+
+verdict_texts(Vs, Ts) :-
+    findall(T, ( member(v(_, V), Vs), ( V = same(T) -> true ; T = V ) ), Ts).
+
+%% A runner's line, and what is no line of its.
+lines :-
+    section('the runner''s lines'),
+    ( oracle_line('full(goal,3,answers([a],"x")).', F1, K1, I1, T1) -> true ; F1 = none ),
+    check('a full line', F1-K1-I1-T1, full-goal-3-'answers([a],"x")'),
+    ( oracle_line('formal(pre,12,error(f(a,b))).', F2, K2, I2, T2) -> true ; F2 = none ),
+    check('a formal line, commas in its answer', F2-K2-I2-T2, formal-pre-12-'error(f(a,b))'),
+    ( oracle_line(hello, _, _, _, _) -> L3 = yes ; L3 = no ),
+    check('a line of the goal''s own is passed by', L3, no),
+    ( oracle_line('full(other,1,x).', _, _, _, _) -> L4 = yes ; L4 = no ),
+    check('a kind that is no pre and no goal is passed by', L4, no).
+
+%% Each kind of answer, written alike by two runs of one Cocolog.
+mechanics :-
+    section('answers, in one canonical form'),
+    self(O),
+    Goals = ['X = "s"', 'member(X, [a,b])', 'write(hi), nl', 'atom_length(1, 2, 3)',
+             'fail', 'X = f(Y, Y, _)'],
+    oracle_batch([], Goals, O, oracle(P, Vs)),
+    check('no prelude, no prelude verdicts', P, []),
+    ( oracle_same(Vs) -> S = yes ; S = Vs ),
+    check('two runs of one Cocolog answer the same', S, yes),
+    verdict_texts(Vs, Ts),
+    check('the answers', Ts,
+          ['answers([=([115],[115])],"")',
+           'answers([member(a,[a,b]),member(b,[a,b])],"")',
+           'answers([\',\'(write(hi),nl)],"hi\\n")',
+           'error(existence_error(procedure,/(atom_length,3)))',
+           'answers([],"")',
+           'answers([=(f(A,A,B),f(A,A,B))],"")']),
+    oracle_compare([], 'X = "s"', [double_quotes(string)|O], V2),
+    check('double_quotes(string) reads a string', V2, same('answers([=("s","s")],"")')),
+    oracle_compare([], 'member(X, [a,b])', [solutions(1)|O], V3),
+    check('solutions(1): the first answer', V3, same('answers([member(a,[a,b])],"")')),
+    oracle_compare([], 'f(', O, same(T4)),
+    ( sub_atom(T4, 0, _, _, 'unread(syntax_error(') -> R4 = yes ; R4 = T4 ),
+    check('a goal whose text does not read', R4, yes),
+    oracle_compare(['op(700, xfx, ===>)'], 'term_to_atom(T, ''a ===> b'')', O, V5),
+    check('a prelude''s operator reads the goals after it', V5,
+          same('answers([term_to_atom(===>(a,b),\'a ===> b\')],"")')),
+    ( oracle_differing(Vs, D) -> true ; D = none ),
+    check('no goal differs', D, []).
+
+%% A goal that ends its child: the goals after it run alone.
+ends :-
+    section('a child that ends'),
+    self(O0),
+    O = [seconds(2)|O0],
+    oracle_batch([], [true, halt, 'repeat, fail', 'X = 1'], O, oracle(_, Vs)),
+    verdict_texts(Vs, Ts),
+    check('a halt, a goal out of time, and the goals after them',
+          Ts, ['answers([true],"")', 'ended(0)', timeout, 'answers([=(1,1)],"")']),
+    oracle_batch([halt], [true], O, oracle(Ps, Gs)),
+    check('a prelude goal that ends the child ends each goal', Ps-Gs,
+          [v(halt, same('ended(0)'))]-[v(true, same('ended(0)'))]).
+
+%% context(false) compares an error's formal alone; context(true) the ball.
+forms :-
+    section('the two forms of an error'),
+    self(O),
+    oracle_compare([], 'atom_length(1, 2, 3)', [context(true)|O], same(T)),
+    (   sub_atom(T, 0, _, _, 'error(error(existence_error(procedure,/(atom_length,3)),context(')
+    ->  R = yes
+    ;   R = T
+    ),
+    check('context(true): the whole ball', R, yes).
+
+%% The reference: swipl 9.0.4, and no other.
+have_swipl :-
+    oracle_swipl_version(swipl, '9.0.4').
+
+reference :-
+    section('the reference'),
+    (   have_swipl
+    ->  catch(oracle_compare([], true, [swipl_version('9.9.9')], _),
+              error(oracle_reference(swipl, V), _), true),
+        check('a swipl of another version is refused, by its version', V, '9.0.4'),
+        oracle_compare([], 'X = "s"', [], V2),
+        check('double_quotes is set alike: a string literal reads as codes in both',
+              V2, same('answers([=([115],[115])],"")')),
+        oracle_compare([], 'term_string(T, ''a + b'', [subterm_positions(P)])', [], V3),
+        ( V3 = differ(_, _) -> R3 = differ ; R3 = V3 ),
+        check('a gap the oracle found: term_string/3 binds no subterm_positions',
+              R3, differ)
+    ;   format("  SKIP: swipl 9.0.4 is not installed (the oracle's reference)~n", [])
+    ).
+
+%% Cocolog's notes on postfix operators, every row, held to swipl; and
+%% the gap of a Cocolog with no postfix operator.
+postfix :-
+    section('postfix operators: the notes held to swipl'),
+    (   have_swipl
+    ->  postfix_prelude(Pre),
+        findall(G, postfix_case(prelude, G, _), Gs),
+        oracle_batch(Pre, Gs, [context(true)], oracle(PVs, GVs)),
+        findall(v(G, V), ( postfix_case(alone, G, _),
+                           oracle_compare([], G, [context(true)], V) ), AVs),
+        append([PVs, GVs, AVs], All),
+        findall(G, ( member(v(G, V), PVs), ref_text(V, T), \+ postfix_pre(G, T) ), BadP),
+        findall(G, ( member(v(G, V), GVs), ref_text(V, T), \+ postfix_case(prelude, G, T) ), BadG),
+        findall(G, ( member(v(G, V), AVs), ref_text(V, T), \+ postfix_case(alone, G, T) ), BadA),
+        length(All, N),
+        check('the goals: twelve declarations, 56 after them, 9 alone', N, 77),
+        check('swipl answers each declaration as the notes say', BadP, []),
+        check('swipl answers each goal after them as the notes say', BadG, []),
+        check('swipl answers each goal alone as the notes say', BadA, []),
+        findall(G, member(v(G, same(_)), All), Same),
+        length(Same, NS),
+        Differ is N - NS,
+        (   memberchk(v('op(200, xf, ff)', differ(C, _)), PVs),
+            sub_atom(C, 0, _, _, 'error(error(domain_error(operator_specifier,xf)')
+        ->  findall(G, postfix_cocolog_same(G), Want),
+            check('a Cocolog with no postfix operator answers these as swipl does', Same, Want),
+            check('and differs on the rest', Differ, 67)
+        ;   format("  the Cocolog under test has postfix operators: ~w of ~w differ~n",
+                   [Differ, N])
+        )
+    ;   format("  SKIP: swipl 9.0.4 is not installed (the oracle's reference)~n", [])
+    ).
+
+ref_text(same(T), T).
+ref_text(differ(_, T), T).

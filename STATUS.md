@@ -12,6 +12,54 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.26.0: the oracle (stage 0 of the repository plan)
+
+The owner said yes to the plan's four decisions (2026-12-14): the pause on
+postfix operators is lifted and they are the first live task (stage 4);
+swipl 9.0.4 is installed on the box and in the environment's setup
+script; the loop commits to Cocolog's `reasoning-coding-test` branch with
+`[skip ci]`; two live runs (stages 4 and 6), each with a cap on calls.
+
+**swipl 9.0.4** is Ubuntu 24.04's `swi-prolog-nox`, now installed here.
+The Default environment's setup script installs it where `swipl
+--version` does not say 9.0.4. The script is not proved until a new
+session starts on it.
+
+**The oracle** (coding/repo/oracle.pl): `oracle_compare/3,4` and
+`oracle_batch/4` run the same goal texts in Cocolog and in swipl, one
+child process of each for a batch, and say goal by goal `same(Text)` or
+`differ(Cocolog, Swipl)`. Each system reads the texts with
+term_to_atom/2 at run time (so a text one system cannot read is a
+verdict, `unread(Ball)`, not a load error), runs each goal under
+findnsols/4 with its output captured, and writes `answers(Solutions,
+Output)` or `error(Ball)` in one canonical form, compared as text. A
+child that ends before a goal's line runs each such goal again alone,
+whose answer is that run's, `timeout` or `ended(Exit)`. A swipl that is
+not 9.0.4 is refused by name. `double_quotes` is set at run time, as
+Cocolog puts the flag back to `codes` after a module load (`-s`).
+
+**The postfix notes as goals** (coding/repo/postfix.pl): Cocolog's
+NOTDONE.md item "Postfix operators: notes from the paused work" (3.78.21)
+is 12 declarations and 77 goals, each with swipl's whole answer. Every
+row of the notes holds in swipl 9.0.4; the notes leave out one
+declaration, `op(200, xf, '++')`, which their `'++'(a)` rows need.
+Cocolog 3.82 answers 67 of the 77 differently and 10 the same (a
+`yfx`/`fy`/`fx` declaration, a prefix or infix reading, the writes with
+no postfix operator in them): the plan's "differs on each" was wrong,
+and the gap is now a number.
+
+**Found for Cocolog, not yet in its NOTDONE.md**: `term_string/3` and
+`read_term_from_atom/3` leave `subterm_positions(P)` unbound, where
+swipl binds it. The oracle found it in its first run; it goes to stage
+3's list.
+
+PROVED: test/repo.pl (case `repo`), GREEN: the mechanics against Cocolog
+itself (`reference(cocolog, Exe)`), a halt, a time-out and a goal that
+does not read; the context option; the refusal of another swipl; and
+the postfix goals, swipl's answers equal to the pinned ones and Cocolog's
+10 the same. Two arms red: every verdict made `same` (4 FAILs), and no
+goal run again alone (the ends section). cocolint clean.
+
 ## 2.25.1: the claim check keeps its checks
 
 The resumed run on a real repository (coding/endpoint/README.md, "The same

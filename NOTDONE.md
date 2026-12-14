@@ -9,8 +9,12 @@ out of this file; when a release finds a new one, it comes here.
   itself, in seven stages (the oracle, the claim check with the oracle, the
   repository model, a NOT DONE item as a measured specification, the loop
   the reasoning owns, transformations for the kinds that recur, the
-  independence test). Not started; four decisions are the owner's (the
-  plan's last section). Its stage 1 closes the item below.
+  independence test). The owner took the four decisions on 2026-12-14
+  (postfix operators first). Stage 0, the oracle, is done (2.26.0);
+  stages 1 to 6 are open. Stage 1 closes the item below. Stage 3 takes
+  the gap the oracle found in Cocolog: `term_string/3` and
+  `read_term_from_atom/3` leave `subterm_positions(P)` unbound, where
+  swipl binds it.
 - **A claim whose truth is in a reference that is not Prolog** (2.25.1,
   coding/endpoint/README.md, "The same session resumed, with the claim
   check"). The claim check runs the checks the backend writes, and a

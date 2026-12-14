@@ -4655,6 +4655,21 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   REPOSITORY-PLAN.md (2026-12-14) is the plan of what comes after it: the
   reasoning owns the loop of a repository task, and its truth comes from
   swipl run on the same goal (the oracle), not from the model.
+* **The oracle runs a goal in Cocolog and in swipl 9.0.4** (2.26.0,
+  coding/repo/oracle.pl, stage 0 of REPOSITORY-PLAN.md; the case
+  `repo`): goal TEXTS, read by each system at run time with
+  term_to_atom/2, one child of each a batch, a goal run again alone where
+  its child ended first; each answer written in one canonical form and
+  compared as text. **The case needs swipl 9.0.4** (`swi-prolog-nox` on
+  Ubuntu 24.04, installed by the Default environment's setup script):
+  its reference section SKIPs by name without it, and the oracle refuses
+  another version (`error(oracle_reference(swipl, V), _)`). **Set
+  `double_quotes` at run time, never by a directive**, in a runner that
+  Cocolog loads with `-s`: Cocolog puts the flag back to `codes` after a
+  module load. An error's context names `setup_call_catcher_cleanup/4`
+  (findnsols/4's frame) in both systems, so `context(false)`, the
+  default, compares the formal alone. coding/repo/postfix.pl is
+  Cocolog's postfix notes as 77 goals with swipl's answers.
 
 **Where the data is, and who reads it:**
 
