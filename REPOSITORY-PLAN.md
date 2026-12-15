@@ -255,7 +255,12 @@ in one process and finished from the store in another. **The live run
 declarations part done (9 of the 51 goals answer as swipl's, nothing
 moved, the cost of a start +0.03 %), the reader's part not -- more than
 one reply of the model holds. Eight faults of the loop it found are
-fixed. What stays open is in NOTDONE.md.
+fixed. **The second live run (2.30.3)**, an attempt each for the reader's
+sub-parts: 4 calls more; 26 of the 51 goals answer as swipl's (the
+declarations, a postfix operator after an operand, 4 of the errors),
+nothing moved, the cost of a start +1.93 %. It stopped where the model
+sent one edit with a bracket too many five times; four faults of the loop
+it found are fixed. What stays open is in NOTDONE.md.
 
 ### Stage 5: transformations for the kinds that recur (2.31.0 and after)
 

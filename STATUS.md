@@ -12,6 +12,74 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.3: the second live run, an attempt a sub-part
+
+At the owner's word: an attempt for each of the reader's sub-parts, then
+a second live run with a cap of calls. The run went on from the first
+run's store, from attempt 9's tree, with a cap of 17 calls (8 more than
+the first run's 9), the same model and host. **Not accepted**: 25 of the
+51 goals still differ. Nothing was committed to Cocolog; the attempts are
+the clone's local branches `loop/postfix1/10` to `16`.
+
+| attempt | part | edits | tokens (prompt + reply) | goals that differ |
+|---|---|---|---|---|
+| 10 | read/after_operand | 3 applied, `lib/syntax.cicili`, built | 5 384 + 29 487 | 42 to 38 (4 of read/errors) |
+| 11 | read/after_operand | 1 applied, built | 5 873 + 17 620 | 38 to 25 (the part's 13) |
+| 12, 13 | read/infix_postfix | 1 refused each: brackets | 5 119 + 31 082, 4 568 + 44 236 | 25 |
+| 14 to 16 | read/infix_postfix | the same reply, from the cache | none | 25 |
+
+26 of the 51 goals answer as swipl's now: the 9 declarations (the first
+run), the 13 of a postfix operator after an operand and 4 of the errors.
+None of the 38 that answered as swipl's moved; the narrow cases are green
+but the writer's own `files:postfix`, which is red until every goal
+answers. What is left, by part: an infix operator that is also postfix 5,
+a prefix operator before a postfix one 1, errors and positions 3, the
+writer 16. The run spent 4 calls and 143 369 tokens (prompt tokens less
+the cache's reads); the two runs 13 calls and 757 680 tokens.
+
+The cost of attempt 11's tree: a start 37 355 072 instructions, +707 047
+(+1.93 %) against the base, and a consult 43 211 795, +775 887 (+1.83 %).
+Attempt 10's edit made it (attempt 9's was +10 232). The loop accepts on
+the goals and the cases, and does not weigh the cost (NOTDONE.md).
+
+The reasoning stopped the run after attempt 16: from attempt 12 on, the
+model sent the same edit, a REPLACE part of 6 581 characters that closes
+one bracket more than its SEARCH part. Four faults of the loop, fixed:
+
+- **A refusal for brackets was said as a SEARCH not found.** The repair
+  text put both under "their SEARCH part was not found once". Now each
+  has its heading, and the one for brackets says that its edits were not
+  applied and how to make the change: several small edits, each balanced
+  (`loop_repair_text/4`).
+- **A reply from the cache was counted as a call.** The prompts of
+  attempts 14 to 16 were the same as 13's, the cache gave its reply, no
+  token was spent, and the cap counted three calls. A reply from the cache
+  is no call now (`loop_asked/3`, by the client's `cache_hits`).
+- **The same refused reply came again with no word of it.** When the
+  last replies were the same and none of their edits was applied, the
+  prompt says how many times it came and asks for the change another way
+  (`loop_same_replies/3`). The prompt changes, so the cache does not
+  answer it.
+- **The writer's part had no places**: the notes' writer bullet names no
+  code. A reader's or a writer's part whose lines name no place takes the
+  definitions, in the Cicili files of the plan's places, whose name holds
+  its verb and whose code (a line before its comment) holds a word of its
+  lines; the best by the functions it calls that the plan's places call
+  too, then by its words and how often; two at most
+  (`loop_verb_places/6`). The writer's is `coco-write-fun-body`, which
+  calls `coco_op_infix` as the reader does. The repository model now
+  finds a DEFMACRO two spaces in (nine in `lib/`, that one among them),
+  and a part's own places are in its prompt where the plan's list has
+  not got them.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (74 checks; 9 new: the
+plan's six parts, the writer's place, the two headings, a reply from the
+cache, the same replies counted, a part's words, a body's words and the
+functions it names). Four arms red: with no order by the calls the writer
+gets two places; with macros at the margin alone, `coco_b_write_term`;
+with one heading the refusal is mixed in; with the cache counted,
+model(1, 0, 0). cocolint clean.
+
 ## 2.30.2: the reader's four sub-parts, an attempt each
 
 At the owner's word, after the first live run: each italic sub-bullet of

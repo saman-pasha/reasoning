@@ -7,7 +7,8 @@
 %%     file(Path, Kind)            every file, and what it is (repo_kind/2)
 %%     def(Def, Path, Line)        func(Name), a Cicili function;
 %%                                 macro(Name) and table(Name), a Cicili
-%%                                 DEFMACRO and a DEFPARAMETER (2.30.0);
+%%                                 DEFMACRO and a DEFPARAMETER (2.30.0), at the margin or two
+%%                                 spaces in (2.30.3);
 %%                                 row(Table, Name, Arity, Fn), a row of a
 %%                                 macro table (*builtins*, *error-contexts*,
 %%                                 a module's predicate table), Fn the C
@@ -141,7 +142,7 @@ repo_defs(Checkout, Commit, Defs) :-
               \+ repo_kind(P, vendored),
               repo_after(T, '(func ', Rest), repo_word(Rest, N) ),
             Funcs),
-    format(atom(A5), 'grep -n -E "^\\((DEFMACRO|DEFPARAMETER) " ~w -- "*.cicili"', [Commit]),
+    format(atom(A5), 'grep -n -E "^ {0,2}\\((DEFMACRO|DEFPARAMETER) " ~w -- "*.cicili"', [Commit]),
     repo_git(Checkout, A5, L5),
     findall(def(D, P, Ln),
             ( member(L, L5), repo_grep_line(L, Commit, P, Ln, T),

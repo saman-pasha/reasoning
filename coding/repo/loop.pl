@@ -257,29 +257,148 @@ loop_plan_data(Options, plan(Kind, Places, Rules, Cases, Slug, Parts)) :-
     loop_opt(Options, cases(Cases0), []),
     atom_concat('files:', Slug, FileCase),
     append(Cases0, [FileCase], Cases),
-    loop_parts(Facts, PLines, PSpans0, Places, Parts).
+    loop_parts(src(C, Base), Facts, PLines, PSpans0, Places, Parts).
 
 %% the parts of the work, in the notes' order: part(Name, Places, Text),
 %% Places the place(File, Name) its spans found. A part with italic
 %% sub-bullets (the reader's four) is those sub-parts, Name P/Key, each
 %% with its own lines and spans and its parent bullet's; a part has a
-%% place, or is a sub-part
-loop_parts(Facts, PLines, PSpans, Places, Parts) :-
+%% place, or is a sub-part. A reader's or a writer's part whose lines
+%% name no place takes its places by its verb (loop_verb_places/6)
+loop_parts(Src, Facts, PLines, PSpans, Places, Parts) :-
     findall(P, ( member(P-_, PLines), P \== none ), Ps0),
     loop_uniq(Ps0, Ps1),
     exclude([P]>>( atom(P), memberchk(P/_, Ps1) ), Ps1, Ps),
     findall(part(P, Names, Text),
             ( member(P, Ps),
               ( P = Top/_ -> Own = [P, Top] ; Own = [P] ),
+              findall(L, ( member(Q-L, PLines), memberchk(Q, Own) ), Ls),
+              atomic_list_concat(Ls, '\n', Text),
               findall(place(F, Name),
                       ( member(Q-S, PSpans), memberchk(Q, Own),
                         loop_place(Facts, S, F, Name),
                         memberchk(place(F, Name), Places) ), Names0),
-              sort(Names0, Names),
-              once(( Names \== [] ; P = _/_ )),
-              findall(L, ( member(Q-L, PLines), memberchk(Q, Own) ), Ls),
-              atomic_list_concat(Ls, '\n', Text) ),
+              sort(Names0, Names1),
+              (   Names1 == [], atom(P)
+              ->  loop_verb_places(Src, Facts, P, Text, Places, Names)
+              ;   Names = Names1
+              ),
+              once(( Names \== [] ; P = _/_ )) ),
             Parts).
+
+%% the places of a part whose lines name none (the notes' writer: "a
+%% postfix branch after the prefix one"): the definitions, in the Cicili
+%% files of the plan's places, whose name holds the part's verb and whose
+%% code -- a line's text before its comment -- holds a word of the part's,
+%% five letters or more. The best by the functions it calls that the
+%% plan's places call too (a writer calls the lookups the reader does),
+%% then by the words it holds and by how often; two at most
+loop_verb_places(src(C, Base), Facts, P, Text, Places, Names) :-
+    loop_part_verbs(P, Verbs),
+    loop_text_words(Text, Verbs, Words),
+    Words \== [],
+    findall(F, ( member(place(F, _), Places), sub_atom(F, _, _, 0, '.cicili') ), Fs0),
+    sort(Fs0, Fs),
+    findall(F-Ls, ( member(F, Fs),
+                    format(atom(Args), 'show ~w:~w', [Base, F]),
+                    catch(repo_git(C, Args, Ls), _, fail) ), FLs),
+    findall(N, member(def(func(N), _, _), Facts), Fns0),
+    sort(Fns0, Fns),
+    findall(I, ( member(place(F, Name), Places), Name \== file,
+                 memberchk(F-Ls, FLs),
+                 loop_def_body(Ls, Name, Body),
+                 loop_body_names(Body, Fns, Is), member(I, Is) ), Others0),
+    sort(Others0, Others),
+    findall(Sh-D-T-place(F, Name),
+            ( member(F-Ls, FLs),
+              member(def(Df, F, _), Facts),
+              ( Df = func(Name) ; Df = macro(Name) ),
+              once(( member(V, Verbs), sub_atom(Name, _, _, _, V) )),
+              loop_def_body(Ls, Name, Body),
+              loop_code_words(Body, Words, D-T), D > 0,
+              loop_body_names(Body, Fns, Is),
+              ord_subtract(Is, [Name], Is1),
+              ord_intersection(Is1, Others, Sh0), length(Sh0, Sh) ),
+            Scored),
+    Scored \== [],
+    findall(S, member(S-_, Scored), Ss), msort(Ss, Ss1), last(Ss1, Max),
+    findall(Pl, member(Max-Pl, Scored), Best0),
+    sort(Best0, Best),
+    length(Best, NB), Take is min(NB, 2), length(Names, Take),
+    append(Names, _, Best), !.
+loop_verb_places(_, _, _, _, _, []).
+
+%% a definition's lines, from its first to the next definition's
+loop_def_body(Ls, Name, Body) :-
+    loop_def_line(Ls, Name, Start),
+    findall(X, ( nth1(K, Ls, X), K >= Start ), Rest),
+    loop_until_def(Rest, Body).
+
+%% the functions (of Fns, an ordered set) a body's code names
+loop_body_names(Body, Fns, Is) :-
+    findall(Code, ( member(L, Body), ( sub_atom(L, B, _, _, ';') -> sub_atom(L, 0, B, _, Code) ; Code = L ) ), Codes),
+    atomic_list_concat(Codes, ' ', All),
+    atom_codes(All, Cs),
+    loop_ident_runs(Cs, Runs),
+    findall(W, ( member(R, Runs), atom_codes(W, R) ), Ws0),
+    sort(Ws0, Ws),
+    ord_intersection(Ws, Fns, Is).
+
+loop_ident_runs([], []).
+loop_ident_runs([C|Cs], Runs) :-
+    (   loop_ident_code(C)
+    ->  loop_ident([C|Cs], R, Rest), Runs = [R|Runs1], loop_ident_runs(Rest, Runs1)
+    ;   loop_ident_runs(Cs, Runs)
+    ).
+
+loop_ident([C|Cs], [C|R], Rest) :-
+    loop_ident_code(C), !,
+    loop_ident(Cs, R, Rest).
+loop_ident(Cs, [], Cs).
+
+loop_ident_code(C) :-
+    (   C >= 0'a, C =< 0'z -> true
+    ;   C >= 0'A, C =< 0'Z -> true
+    ;   C >= 0'0, C =< 0'9 -> true
+    ;   C == 0'_ -> true
+    ;   C == 0'-
+    ).
+
+loop_part_verbs(read, [read, parse]).
+loop_part_verbs(write, [write]).
+
+%% a part's words: its text's runs of letters, five or more, lower case,
+%% none that holds a verb
+loop_text_words(Text, Verbs, Words) :-
+    downcase_atom(Text, T),
+    atom_codes(T, Cs),
+    loop_letter_runs(Cs, Runs),
+    findall(W, ( member(R, Runs), length(R, L), L >= 5, atom_codes(W, R),
+                 \+ ( member(V, Verbs), sub_atom(W, _, _, _, V) ) ), Ws),
+    sort(Ws, Words).
+
+loop_letter_runs([], []).
+loop_letter_runs([C|Cs], Runs) :-
+    (   C >= 0'a, C =< 0'z
+    ->  loop_letters([C|Cs], R, Rest), Runs = [R|Runs1], loop_letter_runs(Rest, Runs1)
+    ;   loop_letter_runs(Cs, Runs)
+    ).
+
+loop_letters([C|Cs], [C|R], Rest) :-
+    C >= 0'a, C =< 0'z, !,
+    loop_letters(Cs, R, Rest).
+loop_letters(Cs, [], Cs).
+
+%% how many of the words the code of a body holds, and how many times:
+%% D-T, so that of two bodies with as many words the one that names them
+%% more is the better
+loop_code_words(Body, Words, D-T) :-
+    findall(Code, ( member(L, Body), ( sub_atom(L, B, _, _, ';') -> sub_atom(L, 0, B, _, Code0) ; Code0 = L ),
+                    downcase_atom(Code0, Code) ), Codes),
+    atomic_list_concat(Codes, '\n', All),
+    findall(W-N, ( member(W, Words), aggregate_all(count, sub_atom(All, _, _, _, W), N), N > 0 ), WNs),
+    length(WNs, D),
+    findall(N, member(_-N, WNs), Ns), sum_list(Ns, T).
 
 loop_uniq([], []).
 loop_uniq([X|Xs], [X|Ys]) :-
@@ -306,7 +425,8 @@ loop_do(Task, Options, patched(N)) :-
     ),
     reason_live_stats(S1),
     loop_stats_delta(S0, S1, Model0),
-    loop_asked(Model0, Model),
+    loop_stat(S0, S1, cache_hits, Hits),
+    loop_asked(Model0, Hits, Model),
     loop_keep_text(Task, Options, patch, N, Reply, ReplyFile),
     loop_blocks(Reply, Blocks),
     loop_apply(W, Blocks, Applied, Failed),
@@ -545,10 +665,13 @@ loop_stats_delta(S0, S1, model(Calls, Prompt, Completion)) :-
     loop_stat(S0, S1, completion_tokens, Completion).
 
 %% every request counts against the cap, one that failed too: the client
-%% counts a call only where it answered
-loop_asked(model(K0, P, C), model(K, P, C)) :-
+%% counts a call only where it answered. A reply the cache gave is no
+%% request (2.30.3: the second live run counted three such replies, no
+%% token spent, as calls)
+loop_asked(model(K0, P, C), Hits, model(K, P, C)) :-
     (   K0 > 0 -> K = K0
     ;   P + C > 0 -> K = 1
+    ;   Hits > 0 -> K = 0
     ;   K = 1
     ).
 
@@ -864,8 +987,14 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User) :
         ->  read_file_to_codes(RF0, RCs), atom_codes(RA, RCs),
             atom_length(RA, RL), RHL is min(RL, 400), sub_atom(RA, 0, RHL, _, RHead),
             format(atom(NoEdit), '~n## The last reply had no edit block~n~nIt began:~n~n```~n~w~n```~n~nAnswer with edit blocks only: no tool calls, no commands.~n', [RHead]),
-            atom_concat(Before0, NoEdit, Before)
-        ;   Before = Before0
+            atom_concat(Before0, NoEdit, Before1)
+        ;   Before1 = Before0
+        ),
+        loop_same_replies(Task, N, Same),
+        (   Same >= 2
+        ->  format(atom(SameText), '~n## The same reply came ~w times, and no edit of it was applied~n~nDo not send it again. Read above why its edits were not applied, and make the change another way: smaller edits, one place at a time.~n', [Same]),
+            atom_concat(Before1, SameText, Before)
+        ;   Before = Before1
         ),
         ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 )
     ),
@@ -878,7 +1007,8 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User) :
                         loop_goal_class(Ctx, Parts, Id, G, P1), P1 == Focus ), Acc0, Acc),
         findall(Pl, ( member(part(P, Ns, _), Parts), P \== Focus, member(Pl, Ns) ), Others),
         memberchk(part(Focus, FocusPlaces, FocusPlan), Parts),
-        exclude([Pl]>>( memberchk(Pl, Others), \+ memberchk(Pl, FocusPlaces) ), Places0, Places),
+        exclude([Pl]>>( memberchk(Pl, Others), \+ memberchk(Pl, FocusPlaces) ), Places0, Places1),
+        append(Places1, FocusPlaces, Places2), sort(Places2, Places),
         length(Acc0, NAll), length(Acc, NF),
         findall(P, member(part(P, _, _), Parts), PartNames),
         format(atom(FocusText),
@@ -912,16 +1042,47 @@ loop_known_measure(Task, Acc, Facts) :-
         loop_read_kept(SF, _-Facts)
     ).
 
+%% how many attempts back from N - 1 sent the same reply, none of whose
+%% edits was applied: a prompt that does not change gets the same reply
+%% from the cache, so the prompt says so and changes
+loop_same_replies(Task, N, K) :-
+    N0 is N - 1,
+    (   N0 >= 1,
+        loop_data(Task, patched(N0), patch(F0, 0, _, _, _)),
+        loop_reply_text(F0, T0), T0 \== ''
+    ->  loop_same_back(Task, N0, T0, 1, K)
+    ;   K = 0
+    ).
+
+loop_same_back(Task, J, T0, K0, K) :-
+    J1 is J - 1,
+    (   J1 >= 1,
+        loop_data(Task, patched(J1), patch(F1, 0, _, _, _)),
+        loop_reply_text(F1, T1), T1 == T0
+    ->  K1 is K0 + 1, loop_same_back(Task, J1, T0, K1, K)
+    ;   K = K0
+    ).
+
+loop_reply_text(F, T) :-
+    catch(read_file_to_codes(F, Cs), _, fail),
+    atom_codes(T, Cs).
+
 loop_repair_text(R, Failed, Cases, Text) :-
     (   R = build_failed(F)
     ->  read_file_to_codes(F, Cs), atom_codes(Log, Cs),
         format(atom(T1), '~n## The last attempt did not build, and its edits were not kept~n~nThe places below are as they stood before it. Its build said:~n~n```~n~w~n```~n', [Log])
     ;   T1 = ''
     ),
-    (   Failed == [] -> T2 = ''
-    ;   atomic_list_concat(Failed, '\n', FT),
-        format(atom(T2), '~n## Edits of the last attempt that were not applied (their SEARCH part was not found once)~n~n~w~n', [FT])
+    partition([Wy]>>sub_atom(Wy, _, _, _, 'bracket(s) open'), Failed, BrF, NotF),
+    (   NotF == [] -> T2a = ''
+    ;   atomic_list_concat(NotF, '\n', FT),
+        format(atom(T2a), '~n## Edits of the last attempt whose SEARCH part was not found once~n~nThey were not applied.~n~n~w~n', [FT])
     ),
+    (   BrF == [] -> T2b = ''
+    ;   atomic_list_concat(BrF, '\n', BT),
+        format(atom(T2b), '~n## Edits of the last attempt that were refused, as their brackets do not balance~n~nThey were not applied: the places below show the code without them. The REPLACE part of an edit must leave as many brackets open as its SEARCH part. Make a big change as several small edits, each one balanced, and count the brackets of each before you send it.~n~n~w~n', [BT])
+    ),
+    atom_concat(T2a, T2b, T2),
     findall(C, member(C-red, Cases), Red),
     (   Red == [] -> T3 = ''
     ;   format(atom(T3), '~n## Cases that are red: ~w~n', [Red])
@@ -1101,6 +1262,7 @@ loop_until_def([L|Ls], [L|Body]) :- loop_until_def_(Ls, Body).
 loop_until_def_([], []).
 loop_until_def_([L|Ls], Body) :-
     (   ( sub_atom(L, 0, _, _, '(DEFMACRO ') ; sub_atom(L, 0, _, _, '(DEFPARAMETER ')
+        ; sub_atom(L, 0, _, _, '  (DEFMACRO ') ; sub_atom(L, 0, _, _, '  (DEFPARAMETER ')
         ; sub_atom(L, 0, _, _, '  (func ') ; sub_atom(L, 0, _, _, '  (static) (func ')
         ; sub_atom(L, 0, _, _, '  (static)') ; sub_atom(L, 0, _, _, '  (decl)')
         ; sub_atom(L, 0, _, _, '  (weak)') ; sub_atom(L, 0, _, _, '  (inline)') )

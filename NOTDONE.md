@@ -15,22 +15,30 @@ out of this file; when a release finds a new one, it comes here.
   repository model (2.28.0), which covers about half of an engine
   change's files, and stage 3, a NOT DONE item as a measured
   specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
-  model). Stage 4's live run (2.30.1) did the declarations and not the
-  reader (the item below); stages 5 and 6 are open.
-- **The reader's part of postfix operators** (2.30.1, STATUS.md): more
-  than one reply of the model holds -- an attempt cut at 64 000 tokens,
-  two that thought to the limit with no text. Since 2.30.2 the notes'
-  four sub-bullets of the reader are an attempt each, with their own
-  goals and code; the second live run is to say whether that is enough.
-  The write
-  part has no places: the notes' writer bullet names no code, so the
-  plan must find the writer's functions another way. The regression stage
-  3 found in db360be's `thread_create/2` is fixed on Cocolog's branch
-  (8df0ac1, 3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no
-  `normalize_space/2`; a thread that raised gives `thread_join/2` its
-  ball as text (the branch's NOTDONE.md). Stage 3 takes the gap the oracle found in Cocolog:
+  model). Stage 4's two live runs (2.30.1, 2.30.3) did the declarations
+  and half of the reader, not the rest (the item below); stages 5 and 6
+  are open.
+- **The rest of postfix operators** (2.30.3, STATUS.md): 25 of the 51
+  goals still differ after the second live run -- an infix operator that
+  is also postfix 5, a prefix operator before a postfix one 1, errors and
+  positions 3, the writer 16. The model's edit for the first of them
+  closed one bracket too many, five times; since 2.30.3 the repair text
+  says so under its own heading, and a reply that comes again is said.
+  The writer's part has its place now (`coco-write-fun-body`). The next
+  run is to say whether those are enough. The regression stage 3 found in
+  db360be's `thread_create/2` is fixed on Cocolog's branch (8df0ac1,
+  3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no `normalize_space/2`;
+  a thread that raised gives `thread_join/2` its ball as text (the
+  branch's NOTDONE.md). Stage 3 takes the gap the oracle found in Cocolog:
   `term_string/3` and `read_term_from_atom/3` leave
   `subterm_positions(P)` unbound, where swipl binds it.
+- **The loop does not weigh the cost** (2.30.3): it accepts on the goals
+  and the cases, and the cost of a start and of a consult is measured and
+  written down, not held to a limit. The second live run's tree costs a
+  start +1.93 % and a consult +1.83 %, where Cocolog's notes for the
+  reader say to watch exactly that. What could answer it: a limit in the
+  task's options, and the cost in the repair text when the tree passes
+  it, with the functions whose instructions grew.
 - **A claim whose reference is neither Prolog nor swipl** (2.27.0, from
   2.25.1's item, which stage 1 closed where the reference is swipl). A
   check is the agent's own reading of its reference, so where the

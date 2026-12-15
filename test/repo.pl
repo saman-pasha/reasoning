@@ -278,6 +278,7 @@ notdone :-
     section('a NOT DONE item as a measured specification'),
     (   repo_checkout(C)
     ->  notdone_read(C),
+        notdone_plan(C),
         (   have_swipl
         ->  notdone_postfix(C),
             notdone_threads(C)
@@ -316,6 +317,19 @@ notdone_read(C) :-
 
 %% the notes' tables against stage 0's fixture: swipl's answer to each row
 %% the fixture has, all but the two `++' rows the notes declare nothing for
+%% the plan's parts for the postfix item (2.30.3): the writer's lines name
+%% no place, and the part takes the definition whose name holds `write',
+%% whose code holds a word of its lines and calls what the reader calls
+notdone_plan(C) :-
+    loop_plan_data([checkout(C), base(b323c42), item('Postfix operators')],
+                   plan(_, _, _, _, _, Parts)),
+    findall(P, member(part(P, _, _), Parts), Ps),
+    check('the plan''s parts: op/3, the reader''s four, the writer',
+          Ps, [declare, read/after_operand, read/infix_postfix, read/prefix_postfix, read/errors, write]),
+    ( memberchk(part(write, Ws, _), Parts) -> true ; Ws = none ),
+    check('the writer''s place, found by its verb, its words and what it calls',
+          Ws, [place('lib/syntax.cicili', 'coco-write-fun-body')]).
+
 notdone_postfix(C) :-
     notdone_spec(C, b323c42, 'Postfix operators', [], Spec),
     current_prolog_flag(executable, Exe),
@@ -442,7 +456,49 @@ loop_rules :-
           Keys, ['term_to_atom(T, \'a ff\')'-after_operand, 'term_to_atom(T, \'a ip = b\')'-infix_postfix,
                  'term_to_atom(T, \'pq a pq\')'-prefix_postfix, 'term_to_atom(T, \'- tf\')'-prefix_postfix,
                  'term_to_atom(T, \'a ff ff\')'-errors,
-                 'term_string(T, \'a ff\', [subterm_positions(P)])'-errors]).
+                 'term_string(T, \'a ff\', [subterm_positions(P)])'-errors]),
+    loop_rules_repair.
+
+%% 2.30.3, from the second live run: a refusal for brackets is said as one,
+%% a reply the cache gave is no call, the same refused reply twice is said
+%% (the prompt changes, so the cache does not answer it again), and a
+%% body's words and the functions it names
+loop_rules_repair :-
+    ( loop_bracket_fault('lib/x.cicili', '(a b)', '(a b))', Wb) -> true ; Wb = none ),
+    loop_repair_text(m, ['- lib/x.cicili: `(c d)...`', Wb], [], Rt),
+    findall(H, ( member(H, ['whose SEARCH part was not found once', 'refused, as their brackets do not balance']),
+                 sub_atom(Rt, _, _, _, H) ), Hs),
+    check('the repair text says a SEARCH not found and a refusal for brackets apart',
+          Hs, ['whose SEARCH part was not found once', 'refused, as their brackets do not balance']),
+    (   sub_atom(Rt, BN, _, _, 'not found once'), sub_atom(Rt, BR, _, _, 'refused:'), BN < BR,
+        sub_atom(Rt, BB, _, _, 'brackets do not balance'), BB < BR,
+        \+ ( sub_atom(Rt, BC, _, _, '(c d)'), BC > BB )
+    ->  Ord = apart
+    ;   Ord = mixed
+    ),
+    check('each edit under its own heading', Ord, apart),
+    loop_asked(model(0, 0, 0), 1, M1),
+    loop_asked(model(0, 0, 0), 0, M2),
+    loop_asked(model(1, 900, 40), 0, M3),
+    check('a reply from the cache is no call; a request that failed is one',
+          M1-M2-M3, model(0, 0, 0)-model(1, 0, 0)-model(1, 900, 40)),
+    scratch(Dir),
+    os_pid(Pid),
+    format(atom(Task), 'same~w', [Pid]),
+    forall(member(K-Text-Ap, [1-'FILE: a\nx'-1, 2-'FILE: b\ny'-0, 3-'FILE: b\ny'-0, 4-'FILE: b\ny'-0]),
+           ( format(atom(F), '~w/r~w.txt', [Dir, K]), atom_codes(Text, Cs), write_file_from_codes(F, Cs),
+             loop_note(Task, patched(K), patch(F, Ap, [], [], model(1, 0, 0))) )),
+    findall(N-S, ( member(N, [2, 3, 4, 5]), loop_same_replies(Task, N, S) ), Ns),
+    check('how many attempts back sent the same reply, none of it applied',
+          Ns, [2-0, 3-1, 4-2, 5-3]),
+    retractall(loop_row(Task, _, _, _)),
+    Body = ['  (func coco_w ((int a))', '    (coco_op_prefix a) ; the prefix branch', '    (coco_op_prefix b) (coco_other))'],
+    loop_text_words('a postfix branch after the prefix one', [write], Words),
+    check('a part''s words: five letters or more', Words, [after, branch, postfix, prefix]),
+    loop_code_words(Body, Words, DT),
+    check('the words a body''s code holds, its comments apart, and how often', DT, 1-2),
+    loop_body_names(Body, [coco_op_prefix, coco_other, coco_x], Is),
+    check('the functions a body names', Is, [coco_op_prefix, coco_other]).
 
 %% ---- the loop the reasoning owns (2.30.0, stage 4) --------------------------
 %%
