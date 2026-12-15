@@ -12,6 +12,75 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.1: the loop's first live run, on postfix operators
+
+The owner's first task for stage 4: NOTDONE.md's "Postfix operators",
+on Cocolog's branch `reasoning-coding-test` at 8df0ac1 (3.82.4), the
+model the one the earlier live runs used, through the Anthropic form of
+its host. **Not accepted**: the loop gave up at its cap, and nothing was
+committed to Cocolog. Its attempts are the clone's local branches
+`loop/postfix1/1` to `9`.
+
+What the reasoning did, with no model: the specification (89 goals, 51
+that swipl 9.0.4 answers otherwise, 38 the same), the places (the notes'
+plan's spans found in the repository model: `*op-types*`,
+`coco_op_type_of`, `coco_b_ops` behind `'$ops'/4`, `current_op/3`, the
+operator lines of `lib/state.cicili`, and the reader's
+`coco-parse-term-body`, `coco_starts_term`, `coco_term_misfit`,
+`coco_term_pending`, `coco_term_px_atom`), the parts of the work (the
+plan's bullets: declare and read), each build, each measure, and the
+cost of a start and a consult (36 648 025 and 42 435 908 instructions
+at the base).
+
+| attempt | part | edits | prompt / completion tokens | build | goals that differ |
+|---|---|---|---|---|---|
+| 1 | declare | 3 applied | 12 021 / 18 448 | ok | 42 of 51 |
+| 2-4 | declare (the reader's goals, by a bug) | 2, 1, 2 applied | 6 627 / 39 022; 3 420 / 16 909; 3 354 / 25 927 | ok | 42 |
+| 5 | declare | 1 not found | 3 326 / 16 716 | - | 42 |
+| 6 | read | 6 applied | 8 428 / 64 000 (cut at the limit) | failed: brackets left open | - |
+| 7 | read | 1 applied, 1 refused (its brackets) | 17 732 / 113 667 | failed: a function the refused edit defined | - |
+| 8, 9 | read | none: the model thought to the limit, twice each | 8 446 / 128 000; 268 / 128 000 | - | 42 |
+
+Attempt 1 made the 9 `op/3` declarations answer as swipl does (xf and
+yf in `*op-types*` and `coco_op_type_of`, a postfix kind in `'$ops'/4`),
+and no goal of the regression set moved in any attempt; a start costs
+10 232 instructions more (+0.03 %) and a consult 5 641 (+0.01 %). The
+reader was not done: its part is more than one reply of this model holds
+(64 000 tokens, thinking included). The prompt counts are the API's
+`input_tokens`, which leave out what it read from its cache (attempt 9's
+268). Before the counted run, three requests went to the first prompts
+(below) and two more were stopped in flight.
+
+**What the run taught the loop**, each fixed in coding/repo/loop.pl and
+held by test/repo.pl's new `loop_rules` section (two arms red):
+
+- The model answered the first prompt with a call of a tool (`bash`,
+  `ls`): the system part now says it has no tools and no shell, and a
+  repair after a reply with no edit says so and quotes its start.
+- One call for the whole feature thought to the limit with no text: the
+  work is split into the notes' plan's parts (`loop_part_spans/3`), and
+  an attempt does the first part with a goal that differs
+  (`loop_focus/4`), with that part's places alone.
+- A goal's part asked with the part bound took every goal for
+  `declare`: four attempts got the reader's goals with the declarations'
+  places. `loop_goal_in/2` asks it unbound.
+- A failed call was not counted against the cap: every request is now.
+- An edit cut at the limit left seven brackets open, and a build of
+  five minutes found it: an edit of a Cicili file whose REPLACE part does
+  not balance as its SEARCH part does is refused and named
+  (`loop_bracket_fault/4`), with no build.
+- The next attempt started from a tree that did not build: it starts
+  from the last that did (`loop_good_attempt/3`), and is told the last
+  attempt's edits were not kept.
+- A failed build's last lines were a Lisp backtrace: the first error
+  lines come first (`unknown symbol: coco_op_postfix`).
+- Rows written in a process a signal stopped were lost: each row is
+  committed as it is written. Each measure has a file of its own.
+  `loop_back/2` and `loop_stop/2` take rows back and set a stop.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (63 checks; the stub task
+again from start to documents across two processes); cocolint clean.
+
 ## 2.30.0: the loop the reasoning owns (stage 4 of the repository plan, its machinery)
 
 coding/repo/loop.pl does one task of Cocolog's NOTDONE.md with no

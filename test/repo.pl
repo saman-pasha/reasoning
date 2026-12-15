@@ -16,9 +16,10 @@
 :- use_module(library(reasoning/coding/repo/discover)).
 :- use_module(library(reasoning/coding/repo/fixtures/changes)).
 :- use_module(library(reasoning/coding/repo/notdone)).
+:- use_module(library(reasoning/coding/repo/loop)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, loop_rules, loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -381,6 +382,44 @@ notdone_counts(C, Title, Proposals, Exe, Lib, NA/NR, Differ) :-
     notdone_sets(Fs, Acc, Reg),
     length(Acc, NA), length(Reg, NR),
     findall(T, ( member(goal(_, Id, _, T), Fs), memberchk(Id, Acc) ), Differ).
+
+%% ---- the loop's own rules (2.30.1): no build, no model --------------------------
+%%
+%% What the live run on postfix operators taught the loop: an edit of a
+%% Cicili file must keep its brackets as they were (a reply cut at its
+%% limit left seven open); a goal is of one part of the work, asked with
+%% the part unbound (asked with it bound, every goal was `declare', and
+%% four attempts got the reader's goals with the declarations' places);
+%% the first part in the plan's order with a goal that differs is the
+%% attempt's.
+
+loop_rules :-
+    section('the loop''s own rules'),
+    loop_brackets('(a "(" ; ( a comment\n b #\\( )', B1),
+    check('a bracket in a string, a comment or an escape is none', B1, 0),
+    (   loop_bracket_fault('lib/x.cicili', '(a b)', '(a (b)', W2) -> F2 = W2 ; F2 = none ),
+    (   sub_atom(F2, _, _, _, 'refused: its SEARCH part leaves 0 bracket(s) open and its REPLACE part 1') -> R2 = refused ; R2 = F2 ),
+    check('an edit that opens a bracket it does not close is refused', R2, refused),
+    (   loop_bracket_fault('lib/x.cicili', '  (b c)', '  (b (c d))', _) -> R3 = refused ; R3 = kept ),
+    check('one that keeps them balanced is kept', R3, kept),
+    (   loop_bracket_fault('test/x.pl', '(', '((', _) -> R4 = refused ; R4 = kept ),
+    check('a file that is not Cicili is not asked', R4, kept),
+    findall(G-P, ( member(G, ['term_to_atom(T, \'a ff\')', 'format(atom(A), \'~q\', [ff(a)])',
+                              'op(200, xf, ff)', 'findall(P-T, current_op(P, T, ip), L)']),
+                   once(loop_goal_part(G, P)) ), Ps),
+    check('each goal is of one part of the work',
+          Ps, ['term_to_atom(T, \'a ff\')'-read, 'format(atom(A), \'~q\', [ff(a)])'-write,
+               'op(200, xf, ff)'-declare, 'findall(P-T, current_op(P, T, ip), L)'-declare]),
+    ( loop_goal_in('term_to_atom(T, \'a ff\')', declare) -> R5 = declare ; R5 = not_declare ),
+    check('a read is no declaration, asked with the part bound', R5, not_declare),
+    Goals = [g(1, 'op(200, xf, ff)', pre, x), g(2, 'term_to_atom(T, \'a ff\')', batch, x),
+             g(3, 'format(atom(A), \'~q\', [ff(a)])', batch, x)],
+    Parts = [part(declare, [a]), part(read, [b])],
+    loop_focus(Parts, Goals, [1, 2, 3], F1),
+    loop_focus(Parts, Goals, [2, 3], F2b),
+    loop_focus(Parts, Goals, [3], F3),
+    check('an attempt''s part: the first in the plan''s order with a goal that differs',
+          F1-F2b-F3, declare-read-none).
 
 %% ---- the loop the reasoning owns (2.30.0, stage 4) --------------------------
 %%

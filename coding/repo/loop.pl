@@ -6,7 +6,10 @@
 %% of the knowledge base, loop_row(Task, N, Step, Data), so under `cocolog
 %% --embed' a loop stopped at any step goes on from its last row in another
 %% process (loop_run/1). A text too long for a row (a reply, a build's log)
-%% is a file of the task's keep directory, which the row names.
+%% is a file of the task's keep directory, which the row names. Each row is
+%% committed as it is written (zigurat_commit/0): an embedded store commits
+%% at a clean halt only, and a loop stopped by a signal lost the rows of
+%% its process.
 %%
 %%     chosen          the task's configuration, the base commit resolved
 %%     worktree        a git worktree of the checkout at the base
@@ -36,6 +39,8 @@
 %%     loop_start(+Task, +Options)    a new loop, run to its end or a stop
 %%     loop_run(+Task)                go on from the last row
 %%     loop_rows(+Task, -Rows)        N-Step-Data, in order
+%%     loop_back(+Task, +Step)        the rows after Step's last taken away
+%%     loop_stop(+Task, +Step)        the next run stops after Step
 %%     loop_measure(+Task, -Measure)  the plan's measure of a loop's rows
 %%
 %% Options: checkout(Dir), branch(B), base(Commit) (the branch's head),
@@ -68,6 +73,7 @@ loop_last(Task, N, S, D) :-
 loop_note(Task, Step, Data) :-
     (   loop_last(Task, N0, _, _) -> N is N0 + 1 ; N = 1 ),
     assertz(loop_row(Task, N, Step, Data)),
+    catch(zigurat_commit, _, true),
     loop_say(Task, N, Step, Data).
 
 loop_say(Task, N, Step, Data) :-
@@ -81,6 +87,20 @@ loop_data(Task, Step, Data) :-
     last(Rows, _) ,
     findall(D, member(_-Step-D, Rows), Ds),
     last(Ds, Data).
+
+%% loop_back(+Task, +Step): the rows after the last row of Step taken
+%% away, so that loop_run/1 does the steps after it again
+loop_back(Task, Step) :-
+    findall(N, ( loop_row(Task, N, S, _), loop_step_is(S, Step) ), Ns),
+    last(Ns, N0),
+    forall(( loop_row(Task, N, S, D), N > N0 ), retract(loop_row(Task, N, S, D))).
+
+%% loop_stop(+Task, +Step): the next run stops after Step
+loop_stop(Task, Step) :-
+    loop_config(Task, O0),
+    exclude([X]>>(X = stop_after(_)), O0, O1),
+    retract(loop_row(Task, N, chosen, _)), !,
+    assertz(loop_row(Task, N, chosen, config([stop_after(Step)|O1]))).
 
 loop_config(Task, Options) :-
     loop_data(Task, chosen, config(Options)).
@@ -206,10 +226,12 @@ loop_do(Task, Options, planned) :-
     nd_lines(C, SC, Lines),
     nd_items(Lines, Items),
     memberchk(item(Item, _, _, _, ISpans, Notes), Items),
-    loop_plan_spans(Lines, Notes, PSpans),
+    loop_plan_spans(Lines, Notes, PSpans0),
+    findall(S, member(_-S, PSpans0), PSpans),
     findall(S, ( member(S-_, ISpans) ; member(S, PSpans) ), Spans0),
     sort(Spans0, Spans),
-    findall(place(F, Name), ( member(S, Spans), loop_place(Facts, S, F, Name) ), Places0),
+    findall(place(F, Name), ( member(S, Spans), loop_place(Facts, S, F, Name),
+                              \+ sub_atom(F, 0, _, _, 'test/') ), Places0),
     sort(Places0, Places),
     loop_kind(Places, Kind),
     findall(rule(K, W, What, Ev),
@@ -220,28 +242,34 @@ loop_do(Task, Options, planned) :-
     loop_opt(Options, cases(Cases0), []),
     atom_concat('files:', Slug, FileCase),
     append(Cases0, [FileCase], Cases),
-    loop_note(Task, planned, plan(Kind, Places, Rules, Cases, Slug)).
+    findall(part(Part, Names),
+            ( member(Part, [declare, read, write]),
+              findall(Name, ( member(Part-S, PSpans0), member(place(_, Name), Places), Name == S ), Names0),
+              sort(Names0, Names), Names \== [] ),
+            Parts),
+    loop_note(Task, planned, plan(Kind, Places, Rules, Cases, Slug, Parts)).
 
 loop_do(Task, Options, patched(N)) :-
     loop_data(Task, worktree, W),
-    loop_data(Task, planned, plan(Kind, Places, Rules, _, Slug)),
+    loop_data(Task, planned, plan(Kind, Places, Rules, _, Slug, Parts)),
     loop_data(Task, specified, spec(SpecFile, _, _, _, _)),
     loop_read_kept(SpecFile, Spec-_),
     memberchk(base(Base), Options),
-    (   N =:= 1
-    ->  From = Base
-    ;   N0 is N - 1, atomic_list_concat(['loop/', Task, '/', N0], From)
+    (   loop_good_attempt(Task, N, K)
+    ->  atomic_list_concat(['loop/', Task, '/', K], From)
+    ;   From = Base
     ),
     atomic_list_concat(['loop/', Task, '/', N], Branch),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
-    loop_prompt(Task, Options, N, Kind, Places, Rules, Spec, System, User),
+    loop_prompt(Task, Options, N, Kind, Places, Rules, Parts, Spec, System, User),
     reason_live_stats(S0),
     (   catch(lv_ask(loop_patch, System, User, Reply), E, (print_message(error, E), fail))
     ->  true
     ;   Reply = ''
     ),
     reason_live_stats(S1),
-    loop_stats_delta(S0, S1, Model),
+    loop_stats_delta(S0, S1, Model0),
+    loop_asked(Model0, Model),
     loop_keep_text(Task, Options, patch, N, Reply, ReplyFile),
     loop_blocks(Reply, Blocks),
     loop_apply(W, Blocks, Applied, Failed),
@@ -283,8 +311,9 @@ loop_do(Task, Options, tested(N)) :-
         loop_measure_spec(Options, Spec, Facts),
         notdone_sets(Facts, Acc, Reg),
         subtract(Reg0, Reg, Broken),
-        loop_keep(Task, Options, 'measure.pl', Facts, MF),
-        loop_data(Task, planned, plan(_, _, _, Cases, _)),
+        format(atom(MName), 'measure-~w.pl', [N]),
+        loop_keep(Task, Options, MName, Facts, MF),
+        loop_data(Task, planned, plan(_, _, _, Cases, _, _)),
         findall(Case-V, ( member(Case, Cases), loop_case(Options, Case, V) ), CaseVs),
         loop_costs(Options, Cost),
         loop_note(Task, tested(N), results(MF, Acc, Broken, CaseVs, Cost))
@@ -325,6 +354,13 @@ loop_do(Task, Options, committed) :-
     ;   Pushed = no
     ),
     loop_note(Task, committed, commit(Sha, Pushed)).
+
+%% the last attempt before N whose tree built: a next attempt starts from
+%% it, never from a tree that does not build
+loop_good_attempt(Task, N, K) :-
+    findall(K0, ( loop_row(Task, _, tested(K0), results(R, _, _, _, _)),
+                  K0 < N, R \= build_failed(_) ), Ks),
+    last(Ks, K).
 
 loop_last_attempt(Task, N) :-
     findall(K, loop_row(Task, _, accepted(K), _), Ks),
@@ -400,7 +436,7 @@ loop_build_each([K|Ks], W, Env, Log, Out) :-
     loop_sh(Cmd, 1800, _, Exit),
     (   Exit =:= 0
     ->  loop_build_each(Ks, W, Env, Log, Out)
-    ;   format(atom(Tail), 'tail -60 ''~w''', [Log]),
+    ;   format(atom(Tail), '{ grep -n -i -m4 -A4 "unhandled\\|error:\\|error \\|unknown symbol\\|end of file" ''~w''; echo ...; tail -20 ''~w''; }', [Log, Log]),
         loop_sh(Tail, 60, Out, _)
     ).
 
@@ -471,6 +507,14 @@ loop_stats_delta(S0, S1, model(Calls, Prompt, Completion)) :-
     loop_stat(S0, S1, prompt_tokens, Prompt),
     loop_stat(S0, S1, completion_tokens, Completion).
 
+%% every request counts against the cap, one that failed too: the client
+%% counts a call only where it answered
+loop_asked(model(K0, P, C), model(K, P, C)) :-
+    (   K0 > 0 -> K = K0
+    ;   P + C > 0 -> K = 1
+    ;   K = 1
+    ).
+
 loop_stat(S0, S1, K, D) :-
     ( memberchk(K-A, S0) -> true ; A = 0 ),
     ( memberchk(K-B, S1) -> true ; B = 0 ),
@@ -507,15 +551,61 @@ loop_keep_text(Task, Options, Kind, N, Text, File) :-
 
 %% ---- the plan -------------------------------------------------------------------------
 
-%% the code spans of the notes' plan subsection (`### The plan')
+%% the code spans of the notes' plan subsection (`### The plan'), each
+%% with the part of the work its bullet is: declare (op/3 and the tables
+%% of the operators), read (the reader) or write (the writer)
 loop_plan_spans(_, '', []) :- !.
 loop_plan_spans(Lines, Notes, Spans) :-
     atom_concat('## ', Notes, Head),
     (   nth1(N0, Lines, Head)
     ->  findall(L, ( nth1(N, Lines, L), N > N0 ), After),
         loop_plan_part(After, out, Part),
-        findall(S, ( member(L, Part), nd_spans(L, Ss), member(S, Ss) ), Spans)
+        loop_part_spans(Part, none, Spans)
     ;   Spans = []
+    ).
+
+loop_part_spans([], _, []).
+loop_part_spans([L|Ls], P0, Spans) :-
+    (   atom_concat('- **', H, L)
+    ->  downcase_atom(H, HL),
+        (   sub_atom(HL, _, _, _, 'op/3') -> P = declare
+        ;   sub_atom(HL, _, _, _, reader) -> P = read
+        ;   sub_atom(HL, _, _, _, writer) -> P = write
+        ;   sub_atom(HL, _, _, _, 'everything else') -> P = declare
+        ;   P = none
+        )
+    ;   P = P0
+    ),
+    nd_spans(L, Ss),
+    findall(P-S, member(S, Ss), Here),
+    append(Here, Rest, Spans),
+    loop_part_spans(Ls, P, Rest).
+
+%% the part of the work a goal needs: its read, its write, or the rest
+loop_goal_part(G, read) :-
+    ( sub_atom(G, 0, _, _, 'term_to_atom(') ; sub_atom(G, 0, _, _, 'term_string(')
+    ; sub_atom(G, 0, _, _, 'read_term') ), !.
+loop_goal_part(G, write) :-
+    ( sub_atom(G, 0, _, _, 'format(') ; sub_atom(G, 0, _, _, 'with_output_to(')
+    ; sub_atom(G, 0, _, _, 'string_chars(') ; sub_atom(G, 0, _, _, 'print(')
+    ; sub_atom(G, 0, _, _, 'write') ), !.
+loop_goal_part(_, declare).
+
+%% a goal is of Part: its one part, asked with the part unbound (the
+%% clauses above take any goal for declare)
+loop_goal_in(G, Part) :-
+    once(loop_goal_part(G, P0)),
+    P0 == Part.
+
+%% the part an attempt works on: the first, in the plan's order, with a
+%% goal that still differs; none where the plan has no parts
+loop_focus(Parts, Goals, Acc, Focus) :-
+    (   member(part(P, _), Parts),
+        member(Id, Acc),
+        memberchk(g(Id, G, _, _), Goals),
+        loop_goal_in(G, P)
+    ->  Focus = P
+    ;   Focus = none
     ).
 
 loop_plan_part([], _, []).
@@ -539,7 +629,7 @@ loop_place(Facts, S, F, S) :-
     ),
     \+ memberchk(generator(_, F, _), Facts).
 loop_place(Facts, S, F, Place) :-
-    nd_pi(S, Name, Arity),
+    loop_pi(S, Name, Arity),
     member(def(row(T, Name, Arity, Fn), F0, _), Facts),
     repo_def_table(T),
     (   Fn \== '', memberchk(def(func(Fn), F1, _), Facts)
@@ -562,6 +652,20 @@ loop_place(Facts, S, F, S) :-
     catch(term_to_atom(Name, Q), _, fail),
     member(def(clause(Name, A), F, _), Facts),
     ( A == '?' -> true ; A =:= Arity ).
+
+%% Name/Arity, the name plain or quoted
+loop_pi(S, Name, Arity) :-
+    (   nd_pi(S, Name, Arity)
+    ->  true
+    ;   atom_codes(S, [39|_]),
+        sub_atom(S, B, 1, _, '/'), B > 0,
+        sub_atom(S, 0, B, _, Q),
+        B1 is B + 1,
+        sub_atom(S, B1, _, 0, A0),
+        atom_number(A0, Arity),
+        catch(term_to_atom(Name, Q), _, fail),
+        atom(Name)
+    ).
 
 loop_kind(Places, Kind) :-
     findall(F, member(place(F, _), Places), Fs),
@@ -586,7 +690,7 @@ loop_slug(Options, Item, Slug) :-
 
 %% ---- the prompt ------------------------------------------------------------------
 
-loop_prompt(Task, Options, N, Kind, Places, Rules, Spec, System, User) :-
+loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User) :-
     loop_data(Task, worktree, W),
     memberchk(checkout(C), Options),
     loop_cicili_notes(C, Notes),
@@ -599,6 +703,10 @@ loop_prompt(Task, Options, N, Kind, Places, Rules, Spec, System, User) :-
           '=======',
           'the lines that take their place',
           '>>>>>>> REPLACE',
+          '',
+          'You have no tools and no shell: you cannot run a command or read a file, and a call of a tool is not answered. Everything you need is in this message. Your answer is edit blocks and nothing else.',
+          '',
+          'Keep each edit small: a SEARCH part of a few lines that is found once, and no line in a REPLACE part that does not change. Your reply has a limit, and an edit cut at the limit leaves its brackets open: the reasoning refuses an edit of a Cicili file whose brackets do not balance as its SEARCH part''s do.',
           '',
           'An empty SEARCH part makes a new file of the REPLACE part. Do not edit STATUS.md, NOTDONE.md, COMPAT.md, CLAUDE.md, the version or test/files/: the reasoning writes them. Keep every change behind what the task needs: a program that uses none of it must take exactly the paths it takes now.',
           '',
@@ -613,14 +721,44 @@ loop_prompt(Task, Options, N, Kind, Places, Rules, Spec, System, User) :-
     ->  Broken = [], Before = ''
     ;   N0 is N - 1,
         loop_data(Task, tested(N0), results(R, _, Broken0, Cases, _)),
-        loop_data(Task, patched(N0), patch(_, _, Failed, _, _)),
-        loop_repair_text(R, Failed, Cases, Before),
+        loop_data(Task, patched(N0), patch(RF0, NAp0, Failed0, _, _)),
+        (   R = build_failed(_)
+        ->  read_file_to_codes(RF0, BCs), atom_codes(BA, BCs),
+            loop_blocks(BA, Bs0),
+            findall(Why, ( member(edit(BF, BS, BR), Bs0),
+                           loop_brackets(BS, X), loop_brackets(BR, Y), X =\= Y,
+                           atom_length(BS, BL), BHL is min(BL, 120), sub_atom(BS, 0, BHL, _, BH),
+                           format(atom(Why), '- ~w: `~w...` -- its SEARCH part leaves ~w bracket(s) open and its REPLACE part ~w', [BF, BH, X, Y]) ),
+                    BWs),
+            append(Failed0, BWs, Failed)
+        ;   Failed = Failed0
+        ),
+        loop_repair_text(R, Failed, Cases, Before0),
+        (   NAp0 =:= 0, Failed == []
+        ->  read_file_to_codes(RF0, RCs), atom_codes(RA, RCs),
+            atom_length(RA, RL), RHL is min(RL, 400), sub_atom(RA, 0, RHL, _, RHead),
+            format(atom(NoEdit), '~n## The last reply had no edit block~n~nIt began:~n~n```~n~w~n```~n~nAnswer with edit blocks only: no tool calls, no commands.~n', [RHead]),
+            atom_concat(Before0, NoEdit, Before)
+        ;   Before = Before0
+        ),
         ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 )
     ),
-    loop_known_measure(Task, Acc, Facts),
+    loop_known_measure(Task, Acc0, Facts),
+    loop_focus(Parts, Goals, Acc0, Focus),
+    (   Focus == none
+    ->  Acc = Acc0, Places = Places0, FocusText = ''
+    ;   include([Id]>>( memberchk(g(Id, G, _, _), Goals), loop_goal_in(G, Focus) ), Acc0, Acc),
+        findall(Nm, ( member(part(P, Ns), Parts), P \== Focus, member(Nm, Ns) ), Others),
+        memberchk(part(Focus, FocusNames), Parts),
+        exclude([place(_, Nm)]>>( memberchk(Nm, Others), \+ memberchk(Nm, FocusNames) ), Places0, Places),
+        length(Acc0, NAll), length(Acc, NF),
+        format(atom(FocusText),
+               '~n# This attempt: the ~w part~n~nThe task is done in parts, each attempt one: the plan''s parts are ~w. This attempt does the ~w part alone: its ~w goal(s) below, of the ~w that still differ. The other parts come in later attempts. A goal that answers as swipl now must still answer so.~n',
+               [Focus, Parts, Focus, NF, NAll])
+    ),
     loop_goal_lines(Facts, Goals, Acc, 60, AccText),
     loop_goal_lines(Facts, Goals, Broken, 30, BrokenText),
-    loop_places_text(W, Places, PlacesText),
+    loop_places_text(W, Item, Places, PlacesText),
     findall(L, ( member(rule(_, Where, What, evidence(F, Ln)), Rules),
                  format(atom(L), '- ~w: ~w (~w:~w)', [Where, What, F, Ln]) ), RLs),
     atomic_list_concat(RLs, '\n', RulesText),
@@ -630,8 +768,8 @@ loop_prompt(Task, Options, N, Kind, Places, Rules, Spec, System, User) :-
     ;   atomic_list_concat([Before, '\n## Goals that answered as swipl before and do not now\n\n', BrokenText, '\n'], Repair)
     ),
     format(atom(User),
-           '# The task: ~w~n~n~w~n~n# The change~n~nIts kind: ~q. The repository''s rules for it, kept by the reasoning where they are documents:~n~w~n~n# What swipl 9.0.4 answers and this build does not~n~nEach goal runs after these declarations, in a fresh process, read as text by each system:~n~w~n~nAn answer is answers(Solutions, Output) or error(Formal), written as write_canonical/1 writes it.~n~n~w~n~w~n# The places to change, as they stand now~n~n~w~n',
-           [Item, TaskText, Kind, RulesText, PreText, AccText, Repair, PlacesText]).
+           '# The task: ~w~n~n~w~n~n# The change~n~nIts kind: ~q. The repository''s rules for it, kept by the reasoning where they are documents:~n~w~n~w~n# What swipl 9.0.4 answers and this build does not~n~nEach goal runs after these declarations, in a fresh process, read as text by each system:~n~w~n~nAn answer is answers(Solutions, Output) or error(Formal), written as write_canonical/1 writes it.~n~n~w~n~w~n# The places to change, as they stand now~n~n~w~n',
+           [Item, TaskText, Kind, RulesText, FocusText, PreText, AccText, Repair, PlacesText]).
 
 %% the goals that differ by the last measure there is, and its facts
 loop_known_measure(Task, Acc, Facts) :-
@@ -645,7 +783,7 @@ loop_known_measure(Task, Acc, Facts) :-
 loop_repair_text(R, Failed, Cases, Text) :-
     (   R = build_failed(F)
     ->  read_file_to_codes(F, Cs), atom_codes(Log, Cs),
-        format(atom(T1), '~n## The last attempt did not build~n~n```~n~w~n```~n', [Log])
+        format(atom(T1), '~n## The last attempt did not build, and its edits were not kept~n~nThe places below are as they stood before it. Its build said:~n~n```~n~w~n```~n', [Log])
     ;   T1 = ''
     ),
     (   Failed == [] -> T2 = ''
@@ -712,17 +850,36 @@ loop_cicili_notes(C, Notes) :-
 %% each place's text in the worktree as it stands: a definition from its
 %% line to the next definition, 400 lines at most; a file named, its first
 %% 200
-loop_places_text(W, Places, Text) :-
-    findall(T, ( member(place(F, Name), Places), loop_place_text(W, F, Name, T) ), Ts),
+loop_places_text(W, Item, Places, Text) :-
+    findall(T, ( member(place(F, Name), Places), loop_place_text(W, Item, F, Name, T) ), Ts),
     atomic_list_concat(Ts, '\n', Text).
 
-loop_place_text(W, F, Name, T) :-
+%% a file named: the lines around each line with a word of the item's
+%% title (`operator' of "Postfix operators"), 12 each way
+loop_place_text(W, Item, F, file, T) :- !,
+    atomic_list_concat([W, '/', F], Path),
+    catch(read_file_to_codes(Path, Cs), _, fail),
+    atom_codes(A, Cs),
+    atomic_list_concat(Ls, '\n', A),
+    loop_title_words(Item, Words),
+    findall(K, ( nth1(K, Ls, L), downcase_atom(L, LL),
+                 member(Wd, Words), sub_atom(LL, _, _, _, Wd) ), Hits0),
+    sort(Hits0, Hits),
+    findall(K, ( member(H, Hits), between(-12, 12, D), K is H + D, K >= 1 ), Ks0),
+    sort(Ks0, Ks1),
+    length(Ls, NL),
+    include([K]>>(K =< NL), Ks1, Ks),
+    loop_windows(Ks, Ls, Body),
+    format(atom(T), '## the lines of ~w that name the task (~w)~n~n```~n~w~n```~n', [F, Words, Body]).
+loop_place_text(W, _, F, Name, T) :-
     atomic_list_concat([W, '/', F], Path),
     catch(read_file_to_codes(Path, Cs), _, fail),
     atom_codes(A, Cs),
     atomic_list_concat(Ls, '\n', A),
     (   Name == file
     ->  Start = 1, Max = 200
+    ;   loop_pi(Name, _, _)
+    ->  loop_def_line(Ls, Name, Start), Max = 40
     ;   loop_def_line(Ls, Name, Start), Max = 400
     ),
     findall(L, ( nth1(K, Ls, L), K >= Start, K < Start + Max ), Body0),
@@ -737,8 +894,31 @@ loop_def_line(Ls, Name, N) :-
     sub_atom(L, _, _, _, Pat),
     \+ sub_atom(L, _, _, _, '(decl)'), !.
 loop_def_line(Ls, Name, N) :-
+    loop_pi(Name, PN, _),
+    format(atom(Head), '"~q(', [PN]),
+    nth1(N, Ls, L),
+    sub_atom(L, _, _, _, Head), !.
+loop_def_line(Ls, Name, N) :-
     nth1(N, Ls, L),
     sub_atom(L, _, _, _, Name), !.
+
+%% the words of a title, four letters or more, a plural's s off
+loop_title_words(Item, Words) :-
+    downcase_atom(Item, I),
+    split_string(I, ' ,:;()', ' ,:;()', Ws0),
+    findall(W, ( member(W0, Ws0), atom_string(W1, W0), atom_length(W1, L), L >= 4,
+                 ( sub_atom(W1, B, 1, 0, s) -> sub_atom(W1, 0, B, _, W) ; W = W1 ) ),
+            Words).
+
+%% numbered lines, a gap between windows marked
+loop_windows(Ks, Ls, Text) :-
+    findall(X, ( nth1(I, Ks, K), nth1(K, Ls, L),
+                 (   I > 1, I0 is I - 1, nth1(I0, Ks, KP), K =\= KP + 1
+                 ->  format(atom(X), '...~n~w', [L])
+                 ;   X = L
+                 ) ),
+            Xs),
+    atomic_list_concat(Xs, '\n', Text).
 
 %% the lines up to the next definition at the left margin or one indent in
 loop_until_def([L|Ls], [L|Body]) :- loop_until_def_(Ls, Body).
@@ -788,7 +968,9 @@ loop_trim(L, T) :- split_string(L, '', ' \t\r', [S]), atom_string(T, S).
 loop_apply(_, [], [], []).
 loop_apply(W, [edit(F, S, R)|Es], Applied, Failed) :-
     atomic_list_concat([W, '/', F], Path),
-    (   S == ''
+    (   loop_bracket_fault(F, S, R, Why)
+    ->  Applied = A1, Failed = [Why|F1]
+    ;   S == ''
     ->  loop_write_file(Path, R),
         Applied = [F|A1], Failed = F1
     ;   catch(read_file_to_codes(Path, Cs), _, fail),
@@ -806,6 +988,47 @@ loop_apply(W, [edit(F, S, R)|Es], Applied, Failed) :-
         Applied = A1, Failed = [Why|F1]
     ),
     loop_apply(W, Es, A1, F1).
+
+%% an edit of a Cicili file must leave its brackets as they were: the
+%% REPLACE part balanced as the SEARCH part is (a new file, to 0). A
+%% bracket inside a string, a comment or a character's escape is none.
+loop_bracket_fault(F, S, R, Why) :-
+    sub_atom(F, _, _, 0, '.cicili'),
+    loop_brackets(S, BS),
+    loop_brackets(R, BR),
+    BS =\= BR,
+    atom_length(S, SL), HL is min(SL, 120), sub_atom(S, 0, HL, _, Head),
+    format(atom(Why), '- ~w: `~w...` -- refused: its SEARCH part leaves ~w bracket(s) open and its REPLACE part ~w', [F, Head, BS, BR]).
+
+loop_brackets(Text, B) :-
+    atom_codes(Text, Cs),
+    loop_br(Cs, 0, B).
+
+loop_br([], B, B).
+loop_br([C|Cs], B0, B) :-
+    (   C == 0';
+    ->  loop_skip_line(Cs, R), loop_br(R, B0, B)
+    ;   C == 34
+    ->  loop_skip_str(Cs, R), loop_br(R, B0, B)
+    ;   C == 0'#, Cs = [92, _|R]
+    ->  loop_br(R, B0, B)
+    ;   C == 0'(
+    ->  B1 is B0 + 1, loop_br(Cs, B1, B)
+    ;   C == 0')
+    ->  B1 is B0 - 1, loop_br(Cs, B1, B)
+    ;   loop_br(Cs, B0, B)
+    ).
+
+loop_skip_line([], []).
+loop_skip_line([C|Cs], R) :-
+    (   C == 10 -> R = Cs ; loop_skip_line(Cs, R) ).
+
+loop_skip_str([], []).
+loop_skip_str([C|Cs], R) :-
+    (   C == 92, Cs = [_|Cs1] -> loop_skip_str(Cs1, R)
+    ;   C == 34 -> R = Cs
+    ;   loop_skip_str(Cs, R)
+    ).
 
 loop_write_file(Path, Text) :-
     file_directory_name(Path, D),
@@ -850,7 +1073,7 @@ loop_write_docs(Task, Options, W, N, Version, Files) :-
     findall(P-C, ( loop_row(Task, _, patched(_), patch(_, _, _, _, model(_, P, C))) ), PCs),
     findall(P, member(P-_, PCs), Ps), sum_list(Ps, PT),
     findall(C, member(_-C, PCs), Cs), sum_list(Cs, CT),
-    loop_data(Task, planned, plan(Kind, _, _, _, Slug)),
+    loop_data(Task, planned, plan(Kind, _, _, _, Slug, _)),
     findall(Ca, member(Ca-_, Cases), CaseNames),
     findall(T, ( member(Ca, CaseNames),
                  ( atom_concat('files:', F, Ca) -> format(atom(T), '`cocolog -s test/files.pl -- ~w`', [F])

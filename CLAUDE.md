@@ -4727,7 +4727,15 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   worktree's `./cocolog` is a link to `binary(Path)`, and the worktree's
   `library/` comes before the checkout's on COCOLOG_LIBRARY. The model is
   `lv_ask/4` (round `loop_patch`), so its stub, cache and counts are
-  live.pl's.
+  live.pl's. **Since the live run (2.30.1)**: a row is committed as it is
+  written (`zigurat_commit/0`), every request counts against the cap, an
+  attempt does one part of the notes' plan (`loop_focus/4`; ask a goal's
+  part UNBOUND, `loop_goal_in/2`), an edit of a Cicili file that changes
+  the bracket balance is refused before any build, and an attempt starts
+  from the last tree that built. The live settings were the earlier runs'
+  (`REASON_LIVE_API=anthropic`, the URL `$TEST_BASE_URL/v1/messages`,
+  effort `low`, 64 000 tokens); the API's `input_tokens` leave out its
+  cache's reads.
 
 **Where the data is, and who reads it:**
 

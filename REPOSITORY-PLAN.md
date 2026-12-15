@@ -250,8 +250,12 @@ runs git, the build and the cases itself.
 
 **The machinery is done at 2.30.0** (STATUS.md): coding/repo/loop.pl,
 proved on a task with a known answer and a stub for the model, stopped
-in one process and finished from the store in another. The live run on
-postfix operators is the stage's acceptance, still to come.
+in one process and finished from the store in another. **The live run
+(2.30.1) did not meet the acceptance**: 9 attempts, 9 calls; the
+declarations part done (9 of the 51 goals answer as swipl's, nothing
+moved, the cost of a start +0.03 %), the reader's part not -- more than
+one reply of the model holds. Eight faults of the loop it found are
+fixed. What stays open is in NOTDONE.md.
 
 ### Stage 5: transformations for the kinds that recur (2.31.0 and after)
 

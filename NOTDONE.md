@@ -15,8 +15,17 @@ out of this file; when a release finds a new one, it comes here.
   repository model (2.28.0), which covers about half of an engine
   change's files, and stage 3, a NOT DONE item as a measured
   specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
-  model); stage 4's live run on postfix operators and stages 5 and 6 are
-  open. The regression stage
+  model). Stage 4's live run (2.30.1) did the declarations and not the
+  reader (the item below); stages 5 and 6 are open.
+- **The reader's part of postfix operators** (2.30.1, STATUS.md): more
+  than one reply of the model holds -- an attempt cut at 64 000 tokens,
+  two that thought to the limit with no text. What could do it: finer
+  parts, the notes' four sub-bullets of the reader each an attempt with
+  its own goals (an operator after an operand; an infix operator that is
+  also postfix; a prefix operator before a postfix one; errors and
+  positions); or the reader's place shown as a smaller window. The write
+  part has no places: the notes' writer bullet names no code, so the
+  plan must find the writer's functions another way. The regression stage
   3 found in db360be's `thread_create/2` is fixed on Cocolog's branch
   (8df0ac1, 3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its
