@@ -218,6 +218,20 @@ loop_do(Task, Options, specified) :-
     loop_note(Task, specified, spec(File, NA, NR, Acc, Reg)).
 
 loop_do(Task, Options, planned) :-
+    loop_plan_data(Options, Plan),
+    loop_note(Task, planned, Plan).
+
+%% loop_replan(+Task): the plan made again in its own row, the rows after
+%% it kept: a loop's attempts go on under the new plan
+loop_replan(Task) :-
+    loop_config(Task, Options),
+    loop_plan_data(Options, Plan),
+    retract(loop_row(Task, N, planned, _)), !,
+    assertz(loop_row(Task, N, planned, Plan)),
+    catch(zigurat_commit, _, true),
+    loop_say(Task, N, planned, Plan).
+
+loop_plan_data(Options, plan(Kind, Places, Rules, Cases, Slug, Parts)) :-
     memberchk(checkout(C), Options),
     memberchk(base(Base), Options),
     loop_opt(Options, spec_commit(SC), Base),
@@ -226,7 +240,8 @@ loop_do(Task, Options, planned) :-
     nd_lines(C, SC, Lines),
     nd_items(Lines, Items),
     memberchk(item(Item, _, _, _, ISpans, Notes), Items),
-    loop_plan_spans(Lines, Notes, PSpans0),
+    loop_plan_lines(Lines, Notes, PLines),
+    findall(P-S, ( member(P-L, PLines), nd_spans(L, Ss), member(S, Ss) ), PSpans0),
     findall(S, member(_-S, PSpans0), PSpans),
     findall(S, ( member(S-_, ISpans) ; member(S, PSpans) ), Spans0),
     sort(Spans0, Spans),
@@ -242,12 +257,34 @@ loop_do(Task, Options, planned) :-
     loop_opt(Options, cases(Cases0), []),
     atom_concat('files:', Slug, FileCase),
     append(Cases0, [FileCase], Cases),
-    findall(part(Part, Names),
-            ( member(Part, [declare, read, write]),
-              findall(Name, ( member(Part-S, PSpans0), member(place(_, Name), Places), Name == S ), Names0),
-              sort(Names0, Names), Names \== [] ),
-            Parts),
-    loop_note(Task, planned, plan(Kind, Places, Rules, Cases, Slug, Parts)).
+    loop_parts(Facts, PLines, PSpans0, Places, Parts).
+
+%% the parts of the work, in the notes' order: part(Name, Places, Text),
+%% Places the place(File, Name) its spans found. A part with italic
+%% sub-bullets (the reader's four) is those sub-parts, Name P/Key, each
+%% with its own lines and spans and its parent bullet's; a part has a
+%% place, or is a sub-part
+loop_parts(Facts, PLines, PSpans, Places, Parts) :-
+    findall(P, ( member(P-_, PLines), P \== none ), Ps0),
+    loop_uniq(Ps0, Ps1),
+    exclude([P]>>( atom(P), memberchk(P/_, Ps1) ), Ps1, Ps),
+    findall(part(P, Names, Text),
+            ( member(P, Ps),
+              ( P = Top/_ -> Own = [P, Top] ; Own = [P] ),
+              findall(place(F, Name),
+                      ( member(Q-S, PSpans), memberchk(Q, Own),
+                        loop_place(Facts, S, F, Name),
+                        memberchk(place(F, Name), Places) ), Names0),
+              sort(Names0, Names),
+              once(( Names \== [] ; P = _/_ )),
+              findall(L, ( member(Q-L, PLines), memberchk(Q, Own) ), Ls),
+              atomic_list_concat(Ls, '\n', Text) ),
+            Parts).
+
+loop_uniq([], []).
+loop_uniq([X|Xs], [X|Ys]) :-
+    exclude(==(X), Xs, Xs1),
+    loop_uniq(Xs1, Ys).
 
 loop_do(Task, Options, patched(N)) :-
     loop_data(Task, worktree, W),
@@ -551,35 +588,50 @@ loop_keep_text(Task, Options, Kind, N, Text, File) :-
 
 %% ---- the plan -------------------------------------------------------------------------
 
-%% the code spans of the notes' plan subsection (`### The plan'), each
-%% with the part of the work its bullet is: declare (op/3 and the tables
-%% of the operators), read (the reader) or write (the writer)
-loop_plan_spans(_, '', []) :- !.
-loop_plan_spans(Lines, Notes, Spans) :-
+%% the lines of the notes' plan subsection (`### The plan'), each with the
+%% part of the work its bullet is: declare (op/3 and the tables of the
+%% operators), read (the reader), write (the writer) or none; an italic
+%% sub-bullet (`  - *Title.*') is a part of its own, Top/Key
+loop_plan_lines(_, '', []) :- !.
+loop_plan_lines(Lines, Notes, PLines) :-
     atom_concat('## ', Notes, Head),
     (   nth1(N0, Lines, Head)
     ->  findall(L, ( nth1(N, Lines, L), N > N0 ), After),
         loop_plan_part(After, out, Part),
-        loop_part_spans(Part, none, Spans)
-    ;   Spans = []
+        loop_part_lines(Part, none, none, PLines)
+    ;   PLines = []
     ).
 
-loop_part_spans([], _, []).
-loop_part_spans([L|Ls], P0, Spans) :-
+loop_part_lines([], _, _, []).
+loop_part_lines([L|Ls], Top0, Cur0, [Cur-L|Rest]) :-
     (   atom_concat('- **', H, L)
     ->  downcase_atom(H, HL),
-        (   sub_atom(HL, _, _, _, 'op/3') -> P = declare
-        ;   sub_atom(HL, _, _, _, reader) -> P = read
-        ;   sub_atom(HL, _, _, _, writer) -> P = write
-        ;   sub_atom(HL, _, _, _, 'everything else') -> P = declare
-        ;   P = none
-        )
-    ;   P = P0
+        (   sub_atom(HL, _, _, _, 'op/3') -> Top = declare
+        ;   sub_atom(HL, _, _, _, reader) -> Top = read
+        ;   sub_atom(HL, _, _, _, writer) -> Top = write
+        ;   sub_atom(HL, _, _, _, 'everything else') -> Top = declare
+        ;   Top = none
+        ),
+        Cur = Top
+    ;   atom_concat('  - *', T, L), Top0 \== none
+    ->  Top = Top0,
+        downcase_atom(T, TL),
+        loop_sub_key(TL, Key),
+        Cur = Top0/Key
+    ;   atom_concat('  - ', _, L)
+    ->  Top = Top0, Cur = Top0
+    ;   Top = Top0, Cur = Cur0
     ),
-    nd_spans(L, Ss),
-    findall(P-S, member(S, Ss), Here),
-    append(Here, Rest, Spans),
-    loop_part_spans(Ls, P, Rest).
+    loop_part_lines(Ls, Top, Cur, Rest).
+
+%% a sub-bullet's key, by the words of its title
+loop_sub_key(T, Key) :-
+    (   sub_atom(T, _, _, _, 'after an operand') -> Key = after_operand
+    ;   sub_atom(T, _, _, _, 'also postfix') -> Key = infix_postfix
+    ;   sub_atom(T, _, _, _, 'prefix operator before') -> Key = prefix_postfix
+    ;   ( sub_atom(T, _, _, _, error) ; sub_atom(T, _, _, _, position) ) -> Key = errors
+    ;   Key = other
+    ).
 
 %% the part of the work a goal needs: its read, its write, or the rest
 loop_goal_part(G, read) :-
@@ -597,13 +649,87 @@ loop_goal_in(G, Part) :-
     once(loop_goal_part(G, P0)),
     P0 == Part.
 
+%% loop_goal_class(+Ctx, +Parts, +Id, +G, -Part): the part of a goal by the
+%% plan's parts: a read goal is of the reader's sub-part its text needs,
+%% where the plan has them (loop_read_key/4). Ctx is ctx(Prelude, Facts).
+loop_goal_class(Ctx, Parts, Id, G, Part) :-
+    once(loop_goal_part(G, P0)),
+    (   P0 == read, memberchk(part(read/_, _, _), Parts)
+    ->  loop_read_key(Ctx, Id, G, Key),
+        (   memberchk(part(read/Key, _, _), Parts) -> Part = read/Key ; Part = read/other )
+    ;   Part = P0
+    ).
+
+%% the reader's sub-part a read goal needs: errors and positions where it
+%% asks for positions; the infix operator that is also postfix where its
+%% text names one; the prefix operator before a postfix one where it names
+%% a name both prefix and postfix, or has a prefix operator right before a
+%% postfix one; errors and positions where swipl's answer is a syntax
+%% error; else a postfix operator after an operand. The operators are the
+%% prelude's declarations, and -, + and \+.
+loop_read_key(ctx(Prelude, Facts), Id, G, Key) :-
+    (   sub_atom(G, _, _, _, subterm_positions)
+    ->  Key = errors
+    ;   catch(term_to_atom(T, G), _, fail), arg(2, T, Text), atom(Text),
+        loop_tokens(Text, Toks),
+        loop_prelude_ops(Prelude, Ops),
+        (   member(X, Toks), memberchk(X-infix, Ops), memberchk(X-postfix, Ops)
+        ->  Key = infix_postfix
+        ;   (   member(X, Toks), memberchk(X-prefix, Ops), memberchk(X-postfix, Ops)
+            ;   append(_, [A, B|_], Toks), memberchk(A-prefix, Ops), memberchk(B-postfix, Ops)
+            )
+        ->  Key = prefix_postfix
+        ;   memberchk(required(_, Id, S), Facts), sub_atom(S, 0, _, _, 'error(syntax_error')
+        ->  Key = errors
+        ;   Key = after_operand
+        )
+    ).
+
+%% Name-Kind of each operator the prelude declares, and the standard
+%% prefix operators a text may name
+loop_prelude_ops(Prelude, Ops) :-
+    findall(N-K, ( member(P, Prelude), catch(term_to_atom(op(_, Ty, N), P), _, fail),
+                   atom(Ty), loop_op_kind(Ty, K) ), Ops0),
+    append(Ops0, ['-'-prefix, '+'-prefix, '\\+'-prefix], Ops).
+
+loop_op_kind(T, prefix) :- memberchk(T, [fy, fx]), !.
+loop_op_kind(T, postfix) :- memberchk(T, [xf, yf]), !.
+loop_op_kind(_, infix).
+
+%% a text's tokens: names, runs of symbol characters, and each other
+%% character but layout on its own
+loop_tokens(Text, Toks) :-
+    atom_codes(Text, Cs),
+    loop_toks(Cs, Toks).
+
+loop_toks([], []).
+loop_toks([C|Cs], Toks) :-
+    (   code_type(C, space)
+    ->  loop_toks(Cs, Toks)
+    ;   code_type(C, csym)
+    ->  loop_run(csym, [C|Cs], W, R), atom_codes(A, W), Toks = [A|T1], loop_toks(R, T1)
+    ;   loop_symbol_char(C)
+    ->  loop_run(symbol, [C|Cs], W, R), atom_codes(A, W), Toks = [A|T1], loop_toks(R, T1)
+    ;   atom_codes(A, [C]), Toks = [A|T1], loop_toks(Cs, T1)
+    ).
+
+loop_run(Kind, [C|Cs], [C|W], R) :-
+    (   Kind == csym -> code_type(C, csym) ; loop_symbol_char(C) ), !,
+    loop_run(Kind, Cs, W, R).
+loop_run(_, Cs, [], Cs).
+
+loop_symbol_char(C) :-
+    atom_codes('#$&*+-./:<=>?@^~\\', Cs),
+    memberchk(C, Cs).
+
 %% the part an attempt works on: the first, in the plan's order, with a
 %% goal that still differs; none where the plan has no parts
-loop_focus(Parts, Goals, Acc, Focus) :-
-    (   member(part(P, _), Parts),
+loop_focus(Parts, Goals, Acc, Ctx, Focus) :-
+    (   member(part(P, _, _), Parts),
         member(Id, Acc),
         memberchk(g(Id, G, _, _), Goals),
-        loop_goal_in(G, P)
+        loop_goal_class(Ctx, Parts, Id, G, P0),
+        P0 == P
     ->  Focus = P
     ;   Focus = none
     ).
@@ -744,21 +870,27 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User) :
         ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 )
     ),
     loop_known_measure(Task, Acc0, Facts),
-    loop_focus(Parts, Goals, Acc0, Focus),
+    Ctx = ctx(Prelude, Facts),
+    loop_focus(Parts, Goals, Acc0, Ctx, Focus),
     (   Focus == none
     ->  Acc = Acc0, Places = Places0, FocusText = ''
-    ;   include([Id]>>( memberchk(g(Id, G, _, _), Goals), loop_goal_in(G, Focus) ), Acc0, Acc),
-        findall(Nm, ( member(part(P, Ns), Parts), P \== Focus, member(Nm, Ns) ), Others),
-        memberchk(part(Focus, FocusNames), Parts),
-        exclude([place(_, Nm)]>>( memberchk(Nm, Others), \+ memberchk(Nm, FocusNames) ), Places0, Places),
+    ;   include([Id]>>( memberchk(g(Id, G, _, _), Goals),
+                        loop_goal_class(Ctx, Parts, Id, G, P1), P1 == Focus ), Acc0, Acc),
+        findall(Pl, ( member(part(P, Ns, _), Parts), P \== Focus, member(Pl, Ns) ), Others),
+        memberchk(part(Focus, FocusPlaces, FocusPlan), Parts),
+        exclude([Pl]>>( memberchk(Pl, Others), \+ memberchk(Pl, FocusPlaces) ), Places0, Places),
         length(Acc0, NAll), length(Acc, NF),
+        findall(P, member(part(P, _, _), Parts), PartNames),
         format(atom(FocusText),
-               '~n# This attempt: the ~w part~n~nThe task is done in parts, each attempt one: the plan''s parts are ~w. This attempt does the ~w part alone: its ~w goal(s) below, of the ~w that still differ. The other parts come in later attempts. A goal that answers as swipl now must still answer so.~n',
-               [Focus, Parts, Focus, NF, NAll])
+               '~n# This attempt: the ~w part~n~nThe task is done in parts, an attempt each: ~w. This attempt does the ~w part alone: its ~w goal(s) below, of the ~w that still differ. The other parts come in later attempts. A goal that answers as swipl now must still answer so. The notes'' plan for this part:~n~n~w~n',
+               [Focus, PartNames, Focus, NF, NAll, FocusPlan])
     ),
     loop_goal_lines(Facts, Goals, Acc, 60, AccText),
     loop_goal_lines(Facts, Goals, Broken, 30, BrokenText),
-    loop_places_text(W, Item, Places, PlacesText),
+    loop_places_text(W, Item, Places, PlacesText0),
+    findall(F, member(place(F, _), Places), PFs0), sort(PFs0, PFs),
+    loop_callees_text(W, PFs, PlacesText0, CalleesText),
+    atom_concat(PlacesText0, CalleesText, PlacesText),
     findall(L, ( member(rule(_, Where, What, evidence(F, Ln)), Rules),
                  format(atom(L), '- ~w: ~w (~w:~w)', [Where, What, F, Ln]) ), RLs),
     atomic_list_concat(RLs, '\n', RulesText),
@@ -831,6 +963,50 @@ loop_item_line(Lines, L0, K) :-
 
 loop_section_line(Lines, N0, K) :-
     forall(( between(N0, K, J), J > N0 ), ( nth1(J, Lines, L), \+ sub_atom(L, 0, 3, _, '## ') )).
+
+%% the functions the places' code calls: each `coco_' word of the text
+%% that a `(func NAME' line of the worktree's lib/ defines, with that
+%% line, 60 at most -- the operations the model may use, such as the
+%% operator tables' lookups
+loop_callees_text(W, Files, Text, Callees) :-
+    loop_tokens(Text, Toks0),
+    sort(Toks0, Toks),
+    include([T]>>sub_atom(T, 0, _, _, coco_), Toks, Cs),
+    format(atom(Cmd), 'cd ''~w'' && grep -h -E "^ *(\\((static|inline|weak|cold)\\) )*\\(func coco_" lib/*.cicili', [W]),
+    (   loop_sh(Cmd, 120, Out, 0) -> true ; Out = '' ),
+    atomic_list_concat(Ls, '\n', Out),
+    findall(L2, ( member(C, Cs),
+                  atom_concat('(func ', C, P0), atom_concat(P0, ' ', P),
+                  once(( member(L, Ls), sub_atom(L, _, _, _, P) )),
+                  \+ sub_atom(Text, _, _, _, L),
+                  split_string(L, '', ' ', [L1]), atom_string(L2, L1) ),
+            Sigs0),
+    length(Sigs0, NS),
+    (   NS > 60 -> length(Sigs, 60), append(Sigs, _, Sigs0) ; Sigs = Sigs0 ),
+    findall(B, ( member(C, Cs), member(F, Files),
+                 loop_short_body(W, F, C, B) ), Bodies0),
+    length(Bodies0, NB),
+    (   NB > 8 -> length(Bodies, 8), append(Bodies, _, Bodies0) ; Bodies = Bodies0 ),
+    atomic_list_concat(Bodies, '\n', BT),
+    (   Sigs == []
+    ->  Callees = ''
+    ;   atomic_list_concat(Sigs, '\n', ST),
+        format(atom(Callees), '~n## The functions this code calls, as they are declared~n~n```~n~w~n```~n~n## Those of them of the same file, 30 lines or fewer, whole~n~n~w~n', [ST, BT])
+    ).
+
+%% a function's text, where its file defines it in 30 lines or fewer
+loop_short_body(W, F, C, B) :-
+    atomic_list_concat([W, '/', F], Path),
+    catch(read_file_to_codes(Path, Cs), _, fail),
+    atom_codes(A, Cs),
+    atomic_list_concat(Ls, '\n', A),
+    atom_concat('(func ', C, P0), atom_concat(P0, ' ', P),
+    nth1(N, Ls, L), sub_atom(L, _, _, _, P), \+ sub_atom(L, _, _, _, '(decl)'), !,
+    findall(X, ( nth1(K, Ls, X), K >= N, K < N + 31 ), Body0),
+    loop_until_def(Body0, Body),
+    length(Body, NL), NL =< 30,
+    atomic_list_concat(Body, '\n', BT),
+    format(atom(B), '```~n~w~n```~n', [BT]).
 
 %% the "Cicili, as it is actually written" section of the checkout's
 %% CLAUDE.md

@@ -12,6 +12,34 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.2: the reader's four sub-parts, an attempt each
+
+At the owner's word, after the first live run: each italic sub-bullet of
+the notes' plan is a part of its own (`loop_part_lines/4`): the reader's
+four, `read/after_operand`, `read/infix_postfix`, `read/prefix_postfix`
+and `read/errors`, each with its own lines of the notes -- given to the
+attempt as its plan -- and the code its lines and its parent bullet name.
+A part keeps its places themselves, File and Name, so a place found
+under another name than its span (`'$ops'/4`, `coco_b_ops`) stays its
+part's. A read goal's sub-part is the reasoning's, from its text, the
+prelude and swipl's answer (`loop_read_key/4`): positions asked, errors;
+a name the prelude declares infix and postfix (`ip`), the infix operator
+that is also postfix; a name prefix and postfix (`pq`), or a prefix
+operator right before a postfix one (`- tf`), the prefix before a postfix
+one; swipl's answer a syntax error, errors; else after an operand. On the
+postfix item's 26 read goals that still differ: 13, 5, 1 and 7.
+
+The prompt also gives the functions the shown code calls, each by its
+declaration line, and the short ones of the same file whole
+(`loop_callees_text/4`: `coco_op_infix`, which a postfix lookup is
+written like). `loop_replan/1` makes a loop's plan again in its own row,
+its attempts kept. The first attempt of the reader's first part gets a
+prompt of 24 809 characters where the whole reader's was 41 338.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (65 checks: the plan's lines
+tagged, a read goal's sub-part, the focus); two arms red (no sub-part
+keyed, no prelude operators). cocolint clean.
+
 ## 2.30.1: the loop's first live run, on postfix operators
 
 The owner's first task for stage 4: NOTDONE.md's "Postfix operators",
