@@ -269,7 +269,11 @@ that Cocolog has not got. **The fourth live run (at 2.30.5)**, which
 refuses such an edit before the build: 2 calls more; the same 48 of 51.
 One attempt built and moved nothing; in the other, the edits that called
 a function a refused edit defined were applied, a fault fixed in 2.30.6.
-What stays open is in NOTDONE.md.
+**The fifth live run (at 2.30.7)**, with the probe: 2 calls more; the
+same 48 of 51. The probe said why attempt 25 did nothing (the operand's
+name taken wrongly); the model's next edits called functions Cocolog has
+not got or syntax.cicili cannot call, one of them offered by a refusal,
+a fault fixed in 2.30.8. What stays open is in NOTDONE.md.
 
 ### Stage 5: transformations for the kinds that recur (2.31.0 and after)
 

@@ -1410,7 +1410,7 @@ loop_apply_(W, Voc, [edit(F, S, R)|Es], Applied, Failed) :-
     atomic_list_concat([W, '/', F], Path),
     (   loop_bracket_fault(F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
-    ;   loop_name_fault(Voc, F, S, R, Why)
+    ;   loop_name_fault(Voc, file(Path), F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
     ;   S == ''
     ->  loop_write_file(Path, R),
@@ -1458,7 +1458,15 @@ loop_vocabulary(W, Blocks, voc(Prefix, Known, Defined)) :-
 %% reply defines, or its SEARCH part holds: a name of the repository's
 %% prefix, called and found nowhere, refuses it (the third live run: two
 %% builds stopped at `unknown symbol: coco_is_atom')
-loop_name_fault(voc(Prefix, Known, Defined), F, S, R, Why) :-
+loop_name_fault(Voc, F, S, R, Why) :-
+    loop_name_fault(Voc, all, F, S, R, Why).
+
+%% Seen: the names the edited file calls or defines (file(Path): read
+%% from it where a name is refused), or all. The names
+%% the refusal offers are of them alone (2.30.8: the fifth live run's
+%% attempt 27 took `coco_m_is_atom' from an earlier refusal's list, a
+%% function of lib/module.cicili, which lib/syntax.cicili cannot call)
+loop_name_fault(voc(Prefix, Known, Defined), Seen, F, S, R, Why) :-
     Prefix \== none,
     sub_atom(F, _, _, 0, '.cicili'),
     loop_called(R, Prefix, Called),
@@ -1467,14 +1475,29 @@ loop_name_fault(voc(Prefix, Known, Defined), F, S, R, Why) :-
                  \+ ord_memberchk(X, Known), \+ memberchk(X, Defined) ), Xs0),
     sort(Xs0, Xs),
     Xs = [X|_],
-    loop_name_like(Known, Prefix, X, Like),
+    (   Seen == all -> Offer = Known
+    ;   Seen = file(Path) -> loop_file_names(Path, Prefix, Ns), ord_intersection(Known, Ns, Offer)
+    ;   ord_intersection(Known, Seen, Offer)
+    ),
+    loop_name_like(Offer, Prefix, X, Like),
     (   Like == []
-    ->  LikeText = 'No name it has holds the same words.'
+    ->  LikeText = 'No name this file calls holds the same words.'
     ;   atomic_list_concat(Like, ', ', LT),
-        format(atom(LikeText), 'Names it has with the same words: ~w.', [LT])
+        format(atom(LikeText), 'Names this file calls or defines with the same words: ~w.', [LT])
     ),
     atom_length(S, SL), HL is min(SL, 120), sub_atom(S, 0, HL, _, Head),
     format(atom(Why), '- ~w: `~w...` -- refused: it calls `~w`, which the repository does not have. ~w', [F, Head, X, LikeText]).
+
+%% the names of the prefix a file calls or defines, as an ordered set
+loop_file_names(Path, Prefix, Names) :-
+    (   Prefix \== none,
+        catch(read_file_to_codes(Path, Cs), _, fail)
+    ->  atom_codes(T, Cs),
+        loop_called(T, Prefix, Called),
+        findall(D, ( loop_defines(T, D), atom_concat(Prefix, _, D) ), Ds),
+        append(Called, Ds, Ns0), sort(Ns0, Names)
+    ;   Names = []
+    ).
 
 %% the names of the prefix a text calls: each right after a bracket, a
 %% line's comment apart

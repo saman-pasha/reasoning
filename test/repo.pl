@@ -523,7 +523,8 @@ loop_rules_names(Dir) :-
     atom_codes('(func coco_m_is_atom ((int a)) (return a))\n(func coco_atom_is_user ((int a)) (return a))\n(func coco_w ((int a))\n  (return (coco_m_is_atom a)))\n', C1),
     atom_concat(W, '/a.cicili', A),
     write_file_from_codes(A, C1),
-    format(atom(G), 'cd ''~w'' && git init -q && git add a.cicili && git -c user.name=t -c user.email=t@t commit -q -m a', [W]),
+    atom_concat(W, '/b.cicili', Bf), atom_codes('(func coco_b_is_atom ((int a)) (return a))\n', Cb), write_file_from_codes(Bf, Cb),
+    format(atom(G), 'cd ''~w'' && git init -q && git add a.cicili b.cicili && git -c user.name=t -c user.email=t@t commit -q -m a', [W]),
     shell(G, 0),
     Blocks = [edit('a.cicili', '  (return (coco_m_is_atom a)))', '  (return (coco_is_atom a)))'),
               edit('a.cicili', '(func coco_w ((int a))', '(func coco_w ((int a)) ; (coco_gone x)'),
@@ -533,11 +534,11 @@ loop_rules_names(Dir) :-
     length(Applied, NA),
     check('a called name nothing has is refused; one in a comment, or one the reply defines, is not',
           NA, 2),
-    (   Failed = [Why], sub_atom(Why, _, _, _, 'refused: it calls `coco_is_atom`, which the repository does not have. Names it has with the same words: coco_m_is_atom, coco_atom_is_user.')
+    (   Failed = [Why], sub_atom(Why, _, _, _, 'refused: it calls `coco_is_atom`, which the repository does not have. Names this file calls or defines with the same words: coco_m_is_atom, coco_atom_is_user.')
     ->  R = said
     ;   R = Failed
     ),
-    check('the refusal names the names it has with the same words', R, said),
+    check('the refusal names the names this file calls or defines with the same words, not another file''s (coco_b_is_atom)', R, said),
     Blocks2 = [edit('a.cicili', '(func coco_w ((int a))',
                     '(func coco_two ((int a)) (return (coco_none a)))\n(func coco_w ((int a))'),
                edit('a.cicili', '(func coco_m_is_atom ((int a)) (return a))',

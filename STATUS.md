@@ -12,6 +12,41 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.8: the fifth live run, and a refusal offers only names the file can call
+
+At the owner's word, at 2.30.7: 2 calls more, from attempt 25's tree,
+with the probe. **Not accepted**: the same 3 goals differ, and nothing
+was committed to Cocolog.
+
+| attempt | part | edits | tokens (prompt + reply) | goals that differ |
+|---|---|---|---|---|
+| 27 | write | 1 applied; the build failed | 9 262 + 11 733 | -- |
+| 28 | write | 5 refused: each calls `coco_is_atom` | 9 007 + 19 027 | 3 |
+
+The probe worked in the loop: before attempt 27, attempt 25's tree was
+probed (`probe-25.txt`), and the prompt said what 2.30.7's entry says --
+the new test answered 0 at each call, and `coco_op_postfix` was asked of
+`<bad-atom>`. Attempt 27 wrote the test again, now through
+`coco_m_is_atom`, and the build stopped at `unknown symbol:
+coco_m_is_atom`: a function of lib/module.cicili, the modules' SDK, which
+lib/syntax.cicili cannot call. The model took it from attempt 26's
+refusal, which offered it as a name of the same words. Attempt 28 went
+back to `coco_is_atom`, and the check refused all five edits.
+
+**The fault, fixed**: a refusal offered any name of the tree with the
+same words. Now it offers only names the edited file calls or defines,
+read from the file where a name is refused (`loop_file_names/3`,
+`loop_name_fault/6`); where there is none it says so. The check itself is
+as it was.
+
+The run spent 2 calls and 49 029 tokens; the five runs 25 calls and
+1 087 641 tokens.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (85 checks; the refusal's
+check now holds a second file's `coco_b_is_atom` out of the names
+offered). One arm red: with every name of the tree offered, it is
+offered first. cocolint clean.
+
 ## 2.30.7: the probe says what the added functions did
 
 After the fourth live run, whose attempt 25 built and moved nothing. When

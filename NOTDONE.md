@@ -15,15 +15,21 @@ out of this file; when a release finds a new one, it comes here.
   repository model (2.28.0), which covers about half of an engine
   change's files, and stage 3, a NOT DONE item as a measured
   specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
-  model). Stage 4's four live runs (2.30.1, 2.30.3, and at 2.30.4 and
-  2.30.5) did the declarations, the reader and most of the writer: 48 of
-  the 51 goals (the item below); stages 5 and 6 are open.
-- **The rest of postfix operators** (the fourth live run, STATUS.md,
-  2.30.6): 3 of the 51 goals still differ at the best attempts
+  model). Stage 4's five live runs (2.30.1, 2.30.3, and at 2.30.4,
+  2.30.5 and 2.30.7) did the declarations, the reader and most of the
+  writer: 48 of the 51 goals (the item below); stages 5 and 6 are open.
+- **The rest of postfix operators** (the fifth live run, STATUS.md,
+  2.30.8): 3 of the 51 goals still differ at the best attempts
   (`loop/postfix1/23` and `25` in the clone): the writer's brackets round
   an atom that is only a postfix operator where it is an operand
-  (`(ff)ff`, `(ff)+a`, `- (ff)`). Attempt 25 wrote the test and the
-  brackets, built, and moved nothing. The regression stage 3 found in
+  (`(ff)ff`, `(ff)+a`, `- (ff)`). The probe of attempt 25 says why its
+  test did nothing: it takes the operand's name wrongly (`<bad-atom>`).
+  The model's next three attempts tried to test the operand through a
+  function Cocolog has not got (`coco_is_atom`) or cannot call there
+  (`coco_m_is_atom`). What could answer it: the prompt shows how the code
+  around the places tests a cell's kind and takes an atom's name (the
+  definitions of the macros and functions it uses for that), not only the
+  names of the functions it calls. The regression stage 3 found in
   db360be's `thread_create/2` is fixed on Cocolog's branch (8df0ac1,
   3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no `normalize_space/2`;
   a thread that raised gives `thread_join/2` its ball as text (the
