@@ -30,14 +30,6 @@ out of this file; when a release finds a new one, it comes here.
   branch's NOTDONE.md). Stage 3 takes the gap the oracle found in
   Cocolog: `term_string/3` and `read_term_from_atom/3` leave
   `subterm_positions(P)` unbound, where swipl binds it.
-- **Why a change did nothing** (2.30.6): the loop says which goals still
-  differ, not why the code the model added did not change them. Attempt
-  25's test of an operand answered 0 where swipl's brackets go, and the
-  next prompt could only say the goals were the same. What could answer
-  it: a probe build of the attempt's tree with Cicili's `--info`, the new
-  function's arguments and answers written by an `info!` form the
-  reasoning puts round its calls (CLAUDE.md, "Cicili's log levels"), and
-  what it wrote for the goals that did not move given to the next prompt.
 - **The loop does not weigh the cost** (2.30.3): it accepts on the goals
   and the cases, and the cost of a start and of a consult is measured and
   written down, not held to a limit. The second live run's tree costs a

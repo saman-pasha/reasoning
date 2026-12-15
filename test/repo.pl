@@ -551,7 +551,34 @@ loop_rules_names(Dir) :-
     ( sub_atom(Rt, _, _, _, 'as they call a function the repository does not have') -> H = heading ; H = none ),
     check('the repair text says it under its own heading', H, heading),
     loop_vocabulary(Dir, [], V),
-    check('no prefix where no function is, and no check', V, voc(none, [], [])).
+    check('no prefix where no function is, and no check', V, voc(none, [], [])),
+    loop_rules_probe(W).
+
+%% 2.30.7, the probe: the functions a branch added, each wrapped by one of
+%% its old name that writes the call, and a goal's calls summed up
+loop_rules_probe(W) :-
+    atom_concat(W, '/a.cicili', A),
+    read_file_to_codes(A, Cs0), atom_codes(T0, Cs0),
+    atom_concat(T0, '\n  (static) (func coco_new ((int a) (const char * s) (coco_strbuf * b))\n                      (out int)\n    (return a))\n', T1),
+    atom_codes(T1, Cs1), write_file_from_codes(A, Cs1),
+    format(atom(G), 'cd ''~w'' && git -c user.name=t -c user.email=t@t commit -q -a -m b && git rev-parse HEAD^', [W]),
+    proc_run(G, 60000, O, _), atom_codes(OA, O), atomic_list_concat([Base|_], '\n', OA),
+    loop_probe_new(W, Base, 'HEAD', FNs),
+    check('the functions a branch added since the base', FNs, ['a.cicili'-coco_new, 'a.cicili'-coco_new_one]),
+    (   loop_probe_wrap(T1, coco_new, T2) -> true ; T2 = '' ),
+    findall(P, ( member(P, ['  (static) (func coco_new__probe ((int a)',
+                            '  (static) (func coco_new ((int a) (const char * s) (coco_strbuf * b)) (out int)',
+                            '    (let ((int probe_r . #''(coco_new__probe a s b)))',
+                            '(fprintf stderr "PROBE coco_new(a=%ld s=%s) -> %ld\\n" (cast long a) (? s s "(null)") (cast long probe_r))']),
+                 sub_atom(T2, _, _, _, P) ), Ps),
+    length(Ps, NP),
+    check('the function renamed, and one of its old name that calls it and writes its numbers, its text and its answer',
+          NP, 4),
+    loop_brackets(T1, B1), loop_brackets(T2, B2),
+    check('the file''s brackets balance after it as before', B2, B1),
+    loop_probe_summary(g, [coco_a, coco_b], ['PROBE coco_a(x=1) -> 0', 'PROBE coco_a(x=1) -> 0', 'PROBE coco_a(x=2) -> 1'], ST),
+    check('a goal''s calls: how many, the most made first, and a function not reached',
+          ST, '### `g`\n\n- `coco_a`: 3 call(s): `(x=1) -> 0` x2; `(x=2) -> 1` x1\n- `coco_b`: not called\n').
 
 %% ---- the loop the reasoning owns (2.30.0, stage 4) --------------------------
 %%

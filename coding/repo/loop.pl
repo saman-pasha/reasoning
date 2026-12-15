@@ -25,7 +25,10 @@
 %%     patched(N)      the model's edits, applied on a branch of their own
 %%                     (loop/TASK/N, from the attempt before it), with the
 %%                     writer's test file: test/files/SLUG.pl, the
-%%                     specification's goals run by both systems
+%%                     specification's goals run by both systems; where
+%%                     the attempt it begins from built and moved none of
+%%                     its part's goals, a probe of that tree first (the
+%%                     probe, below; 2.30.7)
 %%     built(N)        make where lib/, the root, embed/ or client/ moved;
 %%                     a module's build where modules/M/ did
 %%     tested(N)       the specification measured again, the regression set
@@ -419,6 +422,7 @@ loop_do(Task, Options, patched(N)) :-
     ;   From = Base
     ),
     atomic_list_concat(['loop/', Task, '/', N], Branch),
+    loop_probe_make(Task, Options, N),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
     loop_prompt(Task, Options, N, Kind, Places, Rules, Parts, Spec, System, User, Focus),
     (   Focus == none -> true ; loop_note(Task, focus(N), Focus) ),
@@ -1056,10 +1060,11 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
         ),
         loop_same_replies(Task, N, Same),
         (   Same >= 2
-        ->  format(atom(SameText), '~n## The same reply came ~w times, and no edit of it was applied~n~nDo not send it again. Read above why its edits were not applied, and make the change another way: smaller edits, one place at a time.~n', [Same]),
-            atom_concat(Before1, SameText, Before)
-        ;   Before = Before1
+        ->  format(atom(SameText), '~n## The same reply came ~w times, and no edit of it was applied~n~nDo not send it again. Read above why its edits were not applied, and make the change another way: smaller edits, one place at a time.~n', [Same])
+        ;   SameText = ''
         ),
+        loop_probe_text(Task, Options, N, ProbeText),
+        atomic_list_concat([Before1, SameText, ProbeText], Before),
         ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 )
     ),
     loop_known_measure(Task, Acc0, Facts),
@@ -1372,6 +1377,8 @@ loop_upto([L|Ls], Mark, Before, After) :-
 
 loop_trim(L, T) :- split_string(L, '', ' \t\r', [S]), atom_string(T, S).
 
+loop_trim_nl(L, T) :- split_string(L, '', ' \t\r\n', [S]), atom_string(T, S).
+
 %% each edit applied where its SEARCH part is found once; the others named
 loop_apply(W, Blocks, Applied, Failed) :-
     loop_vocabulary(W, Blocks, Voc0),
@@ -1502,6 +1509,260 @@ loop_name_like(Known, Prefix, X, Like) :-
     findall(K, member(_-K, Sorted), Ks),
     length(Ks, NK), Take is min(NK, 6), length(Like, Take), append(Like, _, Ks).
 loop_name_like(_, _, _, []).
+
+%% ---- the probe (2.30.7) ----------------------------------------------------------
+%%
+%% An attempt that built and moved none of its part's goals says nothing of
+%% why. The probe says what the functions the attempts added did: a copy
+%% of the attempt's tree (a worktree of its own) in which each such
+%% function is renamed NAME__probe and a function of the old name calls it
+%% and writes its arguments and its answer on stderr, one line a call; the
+%% copy built; each goal of the part that did not move run on it; the
+%% calls made while the goal ran, counted and shown with their arguments
+%% and answers, given to the next attempt.
+
+%% the functions a branch added to the Cicili files since the base:
+%% File-Name, a declaration apart
+loop_probe_new(C, Base, Branch, FNs) :-
+    format(atom(Args), 'diff ~w ~w -- "*.cicili"', [Base, Branch]),
+    catch(repo_git(C, Args, Ls), _, Ls = []),
+    loop_probe_new_(Ls, none, '+', Plus),
+    loop_probe_new_(Ls, none, '-', Minus),
+    findall(F-N, ( member(F-N, Plus), \+ memberchk(_-N, Minus) ), FNs0),
+    sort(FNs0, FNs).
+
+%% the functions whose definition line the diff's lines of Sign hold (a
+%% function changed has its line on both sides)
+loop_probe_new_([], _, _, []).
+loop_probe_new_([L|Ls], F0, Sign, FNs) :-
+    (   atom_concat('+++ b/', F, L)
+    ->  loop_probe_new_(Ls, F, Sign, FNs)
+    ;   ( sub_atom(L, 0, 3, _, '+++') ; sub_atom(L, 0, 3, _, '---') )
+    ->  loop_probe_new_(Ls, F0, Sign, FNs)
+    ;   F0 \== none, sub_atom(L, 0, 1, _, Sign), \+ sub_atom(L, _, _, _, '(decl)'),
+        sub_atom(L, B, _, _, '(func '), S is B + 6, sub_atom(L, S, _, 0, Rest),
+        loop_name_at(Rest, N)
+    ->  FNs = [F0-N|FNs1], loop_probe_new_(Ls, F0, Sign, FNs1)
+    ;   loop_probe_new_(Ls, F0, Sign, FNs)
+    ).
+
+%% a function's text with its probe: Text0 the file, Text the file with
+%% NAME renamed NAME__probe and the wrapper after its body; fails where its
+%% header is not read
+loop_probe_wrap(Text0, Name, Text) :-
+    atomic_list_concat(Ls, '\n', Text0),
+    atom_concat('(func ', Name, Pat0), atom_concat(Pat0, ' ', Pat),
+    nth1(I, Ls, L), sub_atom(L, LB, _, _, Pat), \+ sub_atom(L, _, _, _, '(decl)'), !,
+    findall(X, ( nth1(K, Ls, X), K >= I ), Rest),
+    loop_until_def(Rest, Body),
+    length(Body, NB),
+    atomic_list_concat(Body, '\n', BodyText),
+    sub_atom(BodyText, PB, _, _, Pat),
+    atom_length(Pat, PL), PA is PB + PL,
+    sub_atom(BodyText, PA, _, 0, AfterName),
+    loop_sexp(AfterName, ParamsText, After1),
+    loop_params(ParamsText, Params),
+    loop_trim_nl(After1, After2),
+    (   sub_atom(After2, 0, _, _, '(out ')
+    ->  loop_sexp(After2, OutText, _),
+        sub_atom(OutText, 5, _, 1, OutType0), loop_trim_nl(OutType0, OutType)
+    ;   OutType = void
+    ),
+    ( sub_atom(L, 0, LB, _, Lead), sub_atom(Lead, _, _, _, '(static)') -> St = '(static) ' ; St = '' ),
+    loop_probe_wrapper(St, Name, ParamsText, Params, OutType, Wrapper),
+    atom_concat(Pat0, '__probe ', NewPat),
+    atomic_list_concat(Parts, Pat, L), atomic_list_concat(Parts, NewPat, L1),
+    I0 is I - 1, length(Pre, I0), append(Pre, [_|_], Ls),
+    IE is I + NB, findall(X, ( nth1(K, Ls, X), K >= IE ), Post),
+    findall(X, ( nth1(K, Ls, X), K > I, K < IE ), Mid),
+    append([Pre, [L1], Mid, [Wrapper], Post], Ls2),
+    atomic_list_concat(Ls2, '\n', Text).
+
+%% the balanced bracket a text begins with (after layout), and the rest
+loop_sexp(Text, Sexp, Rest) :-
+    loop_trim_nl(Text, T),
+    atom_codes(T, [0'(|Cs]),
+    loop_sexp_(Cs, 1, Got, RestCs),
+    atom_codes(Sexp, [0'(|Got]),
+    atom_codes(Rest, RestCs).
+
+loop_sexp_([C|Cs], D0, [C|Got], Rest) :-
+    (   C == 0'( -> D is D0 + 1 ; C == 0') -> D is D0 - 1 ; D = D0 ),
+    (   D =:= 0 -> Got = [], Rest = Cs ; loop_sexp_(Cs, D, Got, Rest) ).
+
+%% the parameters of a parameter list: p(TypeTokens, Name)
+loop_params(Text, Params) :-
+    sub_atom(Text, 1, _, 1, Inner),
+    loop_param_list(Inner, Params).
+
+loop_param_list(Text, Params) :-
+    loop_trim_nl(Text, T),
+    (   T == '' -> Params = []
+    ;   loop_sexp(T, P, Rest),
+        sub_atom(P, 1, _, 1, PI),
+        split_string(PI, " \t\n", " \t\n", Ws0), exclude([Q]>>string_length(Q, 0), Ws0, Ws1),
+        maplist([S, A]>>atom_string(A, S), Ws1, Ws),
+        append(Type, [Name], Ws),
+        Params = [p(Type, Name)|Ps],
+        loop_param_list(Rest, Ps)
+    ).
+
+%% the wrapper: a function of the old name that calls NAME__probe and
+%% writes the call on stderr
+loop_probe_wrapper(St, Name, ParamsText, Params, OutType, W) :-
+    findall(F-A, ( member(p(T, N), Params), loop_probe_fmt(T, N, F, A) ), FAs),
+    findall(F, member(F-_, FAs), Fs), atomic_list_concat(Fs, ' ', FmtArgs),
+    findall(A, member(_-A, FAs), As0), atomic_list_concat(As0, ' ', ArgsText),
+    findall(N, member(p(_, N), Params), Ns), atomic_list_concat(Ns, ' ', CallArgs),
+    atomic_list_concat([Name, '__probe'], Inner),
+    (   OutType == void
+    ->  atomic_list_concat(['  ', St, '(func ', Name, ' ', ParamsText, '\n',
+                            '    (fprintf stderr "PROBE ', Name, '(', FmtArgs, ')\\n" ', ArgsText, ')\n',
+                            '    (', Inner, ' ', CallArgs, '))\n'], W)
+    ;   atomic_list_concat(TT, ' ', OutType),
+        (   loop_probe_fmt(TT, probe_r, RF0, RA) -> atom_concat('probe_r=', RF, RF0) ; RF = '?', RA = '' ),
+        atomic_list_concat(['  ', St, '(func ', Name, ' ', ParamsText, ' (out ', OutType, ')\n',
+                            '    (let ((', OutType, ' probe_r . #''(', Inner, ' ', CallArgs, ')))\n',
+                            '      (fprintf stderr "PROBE ', Name, '(', FmtArgs, ') -> ', RF, '\\n" ', ArgsText, ' ', RA, ')\n',
+                            '      (return probe_r)))\n'], W)
+    ).
+
+%% how an argument is written: a text as %s, a number as %ld or %g, any
+%% other pointer not at all
+loop_probe_fmt(T, N, F, A) :-
+    (   ( T == [char, '*'] ; T == [const, char, '*'] )
+    ->  atom_concat(N, '=%s', F), format(atom(A), '(? ~w ~w "(null)")', [N, N])
+    ;   memberchk('*', T)
+    ->  fail
+    ;   T = [Ty], memberchk(Ty, [double, float])
+    ->  atom_concat(N, '=%g', F), format(atom(A), '(cast double ~w)', [N])
+    ;   last(T, Ty), memberchk(Ty, [int, long, short, char, uchar, unsigned, bool,
+                                    u8, u16, u32, u64, i8, i16, i32, i64, size_t, ssize_t])
+    ->  atom_concat(N, '=%ld', F), format(atom(A), '(cast long ~w)', [N])
+    ).
+
+%% the probe of attempt K, made once, where attempt N begins from K's tree
+%% and K moved none of its part's goals: keep/TASK/probe-K.txt
+loop_probe_make(Task, Options, N) :-
+    (   loop_good_attempt(Task, N, K),
+        loop_probe_file(Task, Options, K, PF),
+        \+ exists_file(PF),
+        loop_probe_wanted(Task, K, Part, Ids)
+    ->  catch(loop_probe(Task, Options, K, Part, Ids, Text), E,
+              ( print_message(error, E), Text = '' )),
+        atom_codes(Text, Cs),
+        write_file_from_codes(PF, Cs)
+    ;   true
+    ).
+
+loop_probe_file(Task, Options, K, PF) :-
+    loop_keep_dir(Task, Options, Dir),
+    format(atom(PF), '~w/probe-~w.txt', [Dir, K]).
+
+%% the probe's text for attempt N: the probe of the tree it begins from
+loop_probe_text(Task, Options, N, Text) :-
+    (   loop_good_attempt(Task, N, K),
+        loop_probe_file(Task, Options, K, PF),
+        exists_file(PF)
+    ->  read_file_to_codes(PF, Cs), atom_codes(Text, Cs)
+    ;   Text = ''
+    ).
+
+%% attempt K worked on Part, built, and moved none of its goals: Ids the
+%% goals of Part that differ after it
+loop_probe_wanted(Task, K, Part, Ids) :-
+    loop_data(Task, focus(K), Part),
+    loop_data(Task, tested(K), results(R, After, _, _, _)),
+    R \= build_failed(_), After \== unknown,
+    loop_acc_before(Task, K, Before),
+    loop_data(Task, planned, plan(_, _, _, _, _, Parts)),
+    loop_data(Task, specified, spec(SF, _, _, _, _)),
+    loop_read_kept(SF, spec(_, _, Prelude, Goals)-_),
+    loop_read_kept(R, Facts),
+    Ctx = ctx(Prelude, Facts),
+    loop_part_count(Parts, Goals, Ctx, Part, Before, N0),
+    loop_part_count(Parts, Goals, Ctx, Part, After, N1),
+    N1 >= N0, N1 > 0,
+    findall(Id, ( member(Id, After), memberchk(g(Id, G, _, _), Goals),
+                  loop_goal_class(Ctx, Parts, Id, G, P1), P1 == Part ), Ids).
+
+%% the goals that differed before attempt K: the last measure before it
+loop_acc_before(Task, K, Before) :-
+    loop_rows(Task, Rows),
+    findall(A, ( member(_-tested(K0)-results(R, A, _, _, _), Rows), K0 < K,
+                 R \= build_failed(_), A \== unknown ), As),
+    (   last(As, Before) -> true ; loop_data(Task, specified, spec(_, _, _, Before, _)) ).
+
+loop_probe(Task, Options, K, Part, Ids, Text) :-
+    memberchk(checkout(C), Options),
+    memberchk(base(Base), Options),
+    loop_data(Task, worktree, W),
+    atom_concat(W, '-probe', WP),
+    atomic_list_concat(['loop/', Task, '/', K], Branch),
+    (   exists_directory(WP)
+    ->  loop_git(WP, ['checkout -q -f --detach ', Branch], _)
+    ;   loop_git(C, ['worktree add -q --detach ''', WP, ''' ', Branch], _)
+    ),
+    loop_probe_new(C, Base, Branch, FNs),
+    findall(Nm, ( member(F-Nm, FNs), loop_probe_apply(WP, F, Nm) ), Wrapped0),
+    sort(Wrapped0, Wrapped),
+    (   Wrapped == []
+    ->  Text = ''
+    ;   loop_build([work(WP)|Options], [make], Out),
+        (   Out == ok
+        ->  loop_data(Task, specified, spec(SF, _, _, _, _)),
+            loop_read_kept(SF, spec(_, _, Prelude, Goals)-_),
+            loop_library([work(WP)|Options], Lib),
+            atom_concat(WP, '/cocolog', Bin),
+            findall(T, ( member(Id, Ids), memberchk(g(Id, G, _, _), Goals),
+                         loop_probe_goal(WP, Bin, Lib, Prelude, Id, G, Lines),
+                         loop_probe_summary(G, Wrapped, Lines, T) ), Ts),
+            atomic_list_concat(Ts, '\n', Body),
+            findall(Q, ( member(Nm, Wrapped), format(atom(Q), '`~w`', [Nm]) ), Qs),
+            atomic_list_concat(Qs, ', ', NamesText),
+            format(atom(Text), '~n## What the functions the attempts added did (a probe of attempt ~w)~n~nAttempt ~w built and moved none of the ~w goals below. In a copy of its tree each function the attempts added (~w) wrote its arguments (a number or a text; no other pointer) and its answer at each call. These are the calls made while each goal ran; a function not called was not reached.~n~n~w~n', [K, K, Part, NamesText, Body])
+        ;   Text = ''
+        )
+    ).
+
+loop_probe_apply(WP, F, Nm) :-
+    atomic_list_concat([WP, '/', F], Path),
+    read_file_to_codes(Path, Cs), atom_codes(T0, Cs),
+    loop_probe_wrap(T0, Nm, T1),
+    atom_codes(T1, Cs1),
+    write_file_from_codes(Path, Cs1).
+
+%% the probe lines one goal's run wrote between its two marks
+loop_probe_goal(WP, Bin, Lib, Prelude, Id, G, Lines) :-
+    format(atom(PF), '~w/probe_~w.pl', [WP, Id]),
+    findall(D, ( member(P, Prelude), format(atom(D), ':- ~w.~n', [P]) ), Ds),
+    format(atom(M), 'main :- format(user_error, "PROBE-GOAL~~n", []), catch((~w -> true ; true), _, true), format(user_error, "PROBE-END~~n", []).~n', [G]),
+    atomic_list_concat(Ds, D1), atom_concat(D1, M, Prog),
+    atom_codes(Prog, Cs), write_file_from_codes(PF, Cs),
+    format(atom(Cmd), 'cd ''~w'' && COCOLOG_LIBRARY=''~w'' timeout 60 ''~w'' -s ''~w'' 2>&1 >/dev/null | sed -n ''/^PROBE-GOAL/,/^PROBE-END/p'' | grep ''^PROBE '' | head -5000', [WP, Lib, Bin, PF]),
+    loop_sh(Cmd, 120, Out, _),
+    atomic_list_concat(Ls0, '\n', Out),
+    exclude(==(''), Ls0, Lines).
+
+%% a goal's calls of each probed function: how many, and the most made
+%% ones, six at most, each with how often
+loop_probe_summary(G, Names, Lines, T) :-
+    findall(L, ( member(Nm, Names),
+                 atomic_list_concat(['PROBE ', Nm, '('], P),
+                 findall(Rest, ( member(Ln, Lines), atom_concat(P, R0, Ln), atom_concat('(', R0, Rest) ), Calls),
+                 length(Calls, NC),
+                 (   NC =:= 0
+                 ->  format(atom(L), '- `~w`: not called', [Nm])
+                 ;   msort(Calls, Sorted), clumped(Sorted, Cl),
+                     findall(NK-Cx, ( member(Cx-Kx, Cl), NK is -Kx ), NCl0), msort(NCl0, NCl),
+                     length(NCl, NN), Take is min(NN, 6), length(Show, Take), append(Show, _, NCl),
+                     findall(S, ( member(NK-Cx, Show), Kx is -NK, format(atom(S), '`~w` x~w', [Cx, Kx]) ), Ss),
+                     atomic_list_concat(Ss, '; ', SsT),
+                     ( NN > Take -> More = '; ...' ; More = '' ),
+                     format(atom(L), '- `~w`: ~w call(s): ~w~w', [Nm, NC, SsT, More])
+                 ) ), Ls),
+    atomic_list_concat(Ls, '\n', LT),
+    format(atom(T), '### `~w`~n~n~w~n', [G, LT]).
 
 %% an edit of a Cicili file must leave its brackets as they were: the
 %% REPLACE part balanced as the SEARCH part is (a new file, to 0). A

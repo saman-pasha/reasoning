@@ -12,6 +12,33 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.7: the probe says what the added functions did
+
+After the fourth live run, whose attempt 25 built and moved nothing. When
+an attempt begins from a tree whose attempt built and moved none of its
+part's goals, the loop first probes that tree (`loop_probe_make/3`, once,
+kept as `probe-K.txt`): a worktree of its own at the attempt's branch;
+each function the attempts added since the base (`loop_probe_new/4`: a
+definition line on the diff's `+` side and not on its `-` side) renamed
+`NAME__probe`, and a function of the old name put after it that calls it
+and writes on stderr its arguments -- a number as `%ld`, a text as `%s`,
+no other pointer -- and its answer (`loop_probe_wrap/3`); the copy built
+with `make`; each goal of the part that did not move run on it between two
+marks; and the calls of each function summed up, the most made first,
+and a function not called named so (`loop_probe_summary/4`). The next
+prompt has it under its own heading.
+
+On attempt 25's tree, built by hand: for `format(atom(A), '~q', [ff(ff)])`
+the new test `coco_write_postfix_atom` was called once and answered 0,
+and `coco_op_postfix` was asked of the name `<bad-atom>` where it should
+be `ff`: the attempts' functions take the operand's name wrongly, which no
+prompt before could say.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (85 checks; 4 new: the
+functions a branch added, a changed one apart; the wrapper; the file's
+brackets after it; a goal's calls summed up). One arm red: with the `-`
+side not read, a changed function counts as added. cocolint clean.
+
 ## 2.30.6: the fourth live run, and a refused edit takes its definitions with it
 
 At the owner's word, at 2.30.5: 2 calls more, from attempt 23's tree, for
