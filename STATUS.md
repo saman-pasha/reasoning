@@ -12,6 +12,44 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.6: the fourth live run, and a refused edit takes its definitions with it
+
+At the owner's word, at 2.30.5: 2 calls more, from attempt 23's tree, for
+the writer's last 3 goals. **Not accepted**: the loop gave up at its cap,
+the same 3 goals short. Nothing was committed to Cocolog.
+
+| attempt | part | edits | tokens (prompt + reply) | goals that differ |
+|---|---|---|---|---|
+| 25 | write | 5 applied, built | 7 984 + 14 948 | 3: the same 3 |
+| 26 | write | 2 applied, 3 refused; the build failed | 7 024 + 18 323 | -- |
+
+Attempt 25 added `coco_write_postfix_atom`, a test of whether an operand
+is an atom that is only a postfix operator, and brackets where it
+answers 1; the build was good, nothing moved, and the 3 goals are written
+as before (`ff ff`, `ff+a`, `-ff`): the test answers 0 where swipl's
+brackets go. The loop says which goals still differ, not why a change
+did nothing (NOTDONE.md). Attempt 26's first edit defined
+`coco_write_operator_atom` and called `coco_is_atom` again; 2.30.5
+refused it, but its other edits, which call the function it defined, were
+applied, and the build stopped at `unknown symbol:
+coco_write_operator_atom`.
+
+**The fault, fixed**: the names a reply defines counted every edit's
+definitions, a refused edit's too. Now they come from the edits the
+checks keep alone, again until nothing changes (`loop_voc_settle/3`): an
+edit refused takes its definitions with it, and so the edits that call
+them. Held to attempt 26's reply against the tree it began from, all five
+edits are refused, the first for `coco_is_atom` and the others for
+`coco_write_operator_atom`; attempt 25's are all kept.
+
+The run spent 2 calls and 48 279 tokens; the four runs 23 calls and
+1 038 612 tokens. Attempt 25's tree costs what 23's did (a start
++2.04 %).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (81 checks; 1 new: a
+refused edit's definition and its caller, both refused). One arm red:
+with every definition counted, the caller is applied. cocolint clean.
+
 ## 2.30.5: an edit that calls what the repository has not got
 
 From the third live run, whose two failed builds stopped at `unknown

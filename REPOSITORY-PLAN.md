@@ -265,7 +265,11 @@ not move giving way: 8 calls more; 48 of the 51 goals answer as swipl's
 (the reader done, the writer all but its brackets round an atom that is
 only a postfix operator), nothing moved, the cost of a start +2.04 %.
 No edit was refused; two builds stopped at a function the model named
-that Cocolog has not got. What stays open is in NOTDONE.md.
+that Cocolog has not got. **The fourth live run (at 2.30.5)**, which
+refuses such an edit before the build: 2 calls more; the same 48 of 51.
+One attempt built and moved nothing; in the other, the edits that called
+a function a refused edit defined were applied, a fault fixed in 2.30.6.
+What stays open is in NOTDONE.md.
 
 ### Stage 5: transformations for the kinds that recur (2.31.0 and after)
 

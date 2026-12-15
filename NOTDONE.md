@@ -15,21 +15,29 @@ out of this file; when a release finds a new one, it comes here.
   repository model (2.28.0), which covers about half of an engine
   change's files, and stage 3, a NOT DONE item as a measured
   specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
-  model). Stage 4's three live runs (2.30.1, 2.30.3, and the third at
-  2.30.4) did the declarations, the reader and most of the writer: 48 of
+  model). Stage 4's four live runs (2.30.1, 2.30.3, and at 2.30.4 and
+  2.30.5) did the declarations, the reader and most of the writer: 48 of
   the 51 goals (the item below); stages 5 and 6 are open.
-- **The rest of postfix operators** (the third live run, STATUS.md): 3 of
-  the 51 goals still differ at the best attempt (`loop/postfix1/23` in
-  the clone): the writer's brackets round an atom that is only a postfix
-  operator where it is an operand (`(ff)ff`, `(ff)+a`, `- (ff)`). The
-  loop gave up at its cap; the next attempt goes on from 23's tree. The
-  regression stage 3 found in db360be's `thread_create/2` is fixed on
-  Cocolog's branch (8df0ac1, 3.82.4; STATUS.md, 2.29.1). Found for
-  Cocolog: no `normalize_space/2`; a thread that raised gives
-  `thread_join/2` its ball as text (the branch's NOTDONE.md). Stage 3
-  takes the gap the oracle found in Cocolog: `term_string/3` and
-  `read_term_from_atom/3` leave `subterm_positions(P)` unbound, where
-  swipl binds it.
+- **The rest of postfix operators** (the fourth live run, STATUS.md,
+  2.30.6): 3 of the 51 goals still differ at the best attempts
+  (`loop/postfix1/23` and `25` in the clone): the writer's brackets round
+  an atom that is only a postfix operator where it is an operand
+  (`(ff)ff`, `(ff)+a`, `- (ff)`). Attempt 25 wrote the test and the
+  brackets, built, and moved nothing. The regression stage 3 found in
+  db360be's `thread_create/2` is fixed on Cocolog's branch (8df0ac1,
+  3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no `normalize_space/2`;
+  a thread that raised gives `thread_join/2` its ball as text (the
+  branch's NOTDONE.md). Stage 3 takes the gap the oracle found in
+  Cocolog: `term_string/3` and `read_term_from_atom/3` leave
+  `subterm_positions(P)` unbound, where swipl binds it.
+- **Why a change did nothing** (2.30.6): the loop says which goals still
+  differ, not why the code the model added did not change them. Attempt
+  25's test of an operand answered 0 where swipl's brackets go, and the
+  next prompt could only say the goals were the same. What could answer
+  it: a probe build of the attempt's tree with Cicili's `--info`, the new
+  function's arguments and answers written by an `info!` form the
+  reasoning puts round its calls (CLAUDE.md, "Cicili's log levels"), and
+  what it wrote for the goals that did not move given to the next prompt.
 - **The loop does not weigh the cost** (2.30.3): it accepts on the goals
   and the cases, and the cost of a start and of a consult is measured and
   written down, not held to a limit. The second live run's tree costs a

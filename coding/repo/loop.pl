@@ -1374,8 +1374,29 @@ loop_trim(L, T) :- split_string(L, '', ' \t\r', [S]), atom_string(T, S).
 
 %% each edit applied where its SEARCH part is found once; the others named
 loop_apply(W, Blocks, Applied, Failed) :-
-    loop_vocabulary(W, Blocks, Voc),
+    loop_vocabulary(W, Blocks, Voc0),
+    loop_voc_settle(Blocks, Voc0, Voc),
     loop_apply_(W, Voc, Blocks, Applied, Failed).
+
+%% the names the reply defines, from the edits the checks keep alone: an
+%% edit refused takes its definitions with it, and so the edits that call
+%% them (2.30.6: the fourth live run's first edit defined a function and
+%% called one nothing has; refused, its other edits called the function
+%% it defined, and the build stopped there)
+loop_voc_settle(Blocks, voc(P, K, D0), Voc) :-
+    findall(N, ( member(edit(F, S, R), Blocks),
+                 \+ loop_bracket_fault(F, S, R, _),
+                 \+ loop_name_fault(voc(P, K, D0), F, S, R, _),
+                 loop_defines(R, N) ), Ns),
+    sort(Ns, D1),
+    (   D1 == D0 -> Voc = voc(P, K, D0) ; loop_voc_settle(Blocks, voc(P, K, D1), Voc) ).
+
+%% a name a text defines: a function or a macro
+loop_defines(R, D) :-
+    member(Form, ['(func ', '(DEFMACRO ']),
+    sub_atom(R, B, FL, _, Form), S is B + FL,
+    sub_atom(R, S, _, 0, Rest),
+    loop_name_at(Rest, D).
 
 loop_apply_(_, _, [], [], []).
 loop_apply_(W, Voc, [edit(F, S, R)|Es], Applied, Failed) :-
@@ -1421,10 +1442,7 @@ loop_vocabulary(W, Blocks, voc(Prefix, Known, Defined)) :-
         loop_sh(C2, 120, O2, _),
         atomic_list_concat(L2, '\n', O2),
         exclude(==(''), L2, K0), sort(K0, Known),
-        findall(D, ( member(edit(_, _, R), Blocks),
-                     member(Form, ['(func ', '(DEFMACRO ']),
-                     sub_atom(R, B, FL, _, Form), S is B + FL,
-                     sub_atom(R, S, _, 0, Rest), loop_name_at(Rest, D) ), Ds),
+        findall(D, ( member(edit(_, _, R), Blocks), loop_defines(R, D) ), Ds),
         sort(Ds, Defined)
     ;   Prefix = none, Known = [], Defined = []
     ).
