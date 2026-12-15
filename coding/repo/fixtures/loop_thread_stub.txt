@@ -1,0 +1,101 @@
+The stub's reply for the loop's test (coding/repo/loop.pl): db360be's
+thread_create/2 regression fixed as 8df0ac1 fixed it, as edit blocks.
+
+FILE: modules/thread/thread.cicili
+<<<<<<< SEARCH
+
+  ;;; thread_create/2 is thread_create/3 with no options, as swipl's clause
+  ;;; over it: both check in pl_thread_create()'s order -- the goal callable,
+  ;;; the options, at_exit's goal callable, the thread inherit_from names,
+  ;;; the Id unbound or the alias given (uninstantiation_error(Id), named
+  ;;; `thread_create/3' bare with its argument's place, swipl's
+=======
+
+  ;;; thread_create/2 is thread_create/3 with no options, as swipl's clause
+  ;;; over it, but for the goal: swipl's /2 is `meta_predicate
+  ;;; thread_create(0, -)', so the goal /3 is handed is always `user:G', a
+  ;;; compound, and an unbound or non-callable G is the thread's error
+  ;;; (its status exception(error(instantiation_error, _))), never the
+  ;;; caller's (3.82.4; db360be raised it in the caller). /3 checks in
+  ;;; pl_thread_create()'s order -- the goal callable as given (`user:_'
+  ;;; passes), the options, at_exit's goal callable, the thread inherit_from names,
+  ;;; the Id unbound or the alias given (uninstantiation_error(Id), named
+  ;;; `thread_create/3' bare with its argument's place, swipl's
+>>>>>>> REPLACE
+
+FILE: modules/thread/thread.cicili
+<<<<<<< SEARCH
+              (pthread_attr_t attr))
+          (memset (aof o) 0 (sizeof th_opts))
+          (if (== (coco_m_functor e goal nil) nil)
+              (return (coco_m_type_error e "callable" goal)))
+          (if with_opts
+=======
+              (pthread_attr_t attr))
+          (memset (aof o) 0 (sizeof th_opts))
+          (if (and with_opts (== (coco_m_functor e goal nil) nil))
+              (return (coco_m_type_error e "callable" goal)))
+          (if with_opts
+>>>>>>> REPLACE
+
+FILE: test/thread.pl
+<<<<<<< SEARCH
+    atom_concat(D, '/tco.pl', F1),
+    fixture(F1, [
+        'err(G) :-',
+        '    catch((G, write(no_error)), error(F, context(P, M)),',
+=======
+    atom_concat(D, '/tco.pl', F1),
+    fixture(F1, [
+        'raised(error(M)) :-',
+        '    atom_concat(\'uncaught exception: \', B, M),',
+        '    term_to_atom(error(F, _), B), print(F), nl.',
+        'err(G) :-',
+        '    catch((G, write(no_error)), error(F, context(P, M)),',
+>>>>>>> REPLACE
+
+FILE: test/thread.pl
+<<<<<<< SEARCH
+        '                  [c_stack(16777216)]),',
+        '    channel_recv(Ch4, L5), thread_join(I5, _), print(L5), nl,',
+        '    channel_new(Hold), channel_new(Ready),',
+        '    thread_create((channel_send(Ready, up), channel_recv(Hold, _)), held, [alias(held)]),',
+=======
+        '                  [c_stack(16777216)]),',
+        '    channel_recv(Ch4, L5), thread_join(I5, _), print(L5), nl,',
+        '    thread_create(_, I6), thread_join(I6, S6), raised(S6),',
+        '    thread_create(1, I7), thread_join(I7, S7), raised(S7),',
+        '    thread_create(user:_, I8, []), thread_join(I8, S8), raised(S8),',
+        '    channel_new(Hold), channel_new(Ready),',
+        '    thread_create((channel_send(Ready, up), channel_recv(Hold, _)), held, [alias(held)]),',
+>>>>>>> REPLACE
+
+FILE: test/thread.pl
+<<<<<<< SEARCH
+    atomic_list_concat([
+        true, done, true, exited, true, true, bare, 16777216,
+        'permission_error(create,thread,held)-(system:thread_create/3)-\'Alias name already taken\'',
+        'permission_error(create,thread,main)-(system:thread_create/3)-\'Alias name already taken\'',
+=======
+    atomic_list_concat([
+        true, done, true, exited, true, true, bare, 16777216,
+        instantiation_error, 'type_error(callable,1)', instantiation_error,
+        'permission_error(create,thread,held)-(system:thread_create/3)-\'Alias name already taken\'',
+        'permission_error(create,thread,main)-(system:thread_create/3)-\'Alias name already taken\'',
+>>>>>>> REPLACE
+
+FILE: test/thread.pl
+<<<<<<< SEARCH
+        'type_error(callable,1)-(system:thread_create/3)',
+        'uninstantiation_error(foo)-thread_create/3-\'2-nd argument\'',
+        'type_error(callable,1)-(system:thread_create/3)',
+        'type_error(option,bad(1,2))-(system:thread_create/3)',
+        'type_error(bool,maybe)-(system:thread_create/3)'], '\n', Want1),
+=======
+        'type_error(callable,1)-(system:thread_create/3)',
+        'uninstantiation_error(foo)-thread_create/3-\'2-nd argument\'',
+        no_error,
+        'type_error(option,bad(1,2))-(system:thread_create/3)',
+        'type_error(bool,maybe)-(system:thread_create/3)'], '\n', Want1),
+>>>>>>> REPLACE
+

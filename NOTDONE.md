@@ -14,7 +14,9 @@ out of this file; when a release finds a new one, it comes here.
   stage 1, the claim check's compare blocks (2.27.0), stage 2, the
   repository model (2.28.0), which covers about half of an engine
   change's files, and stage 3, a NOT DONE item as a measured
-  specification (2.29.0); stages 4 to 6 are open. The regression stage
+  specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
+  model); stage 4's live run on postfix operators and stages 5 and 6 are
+  open. The regression stage
   3 found in db360be's `thread_create/2` is fixed on Cocolog's branch
   (8df0ac1, 3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its

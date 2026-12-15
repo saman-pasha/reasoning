@@ -6,6 +6,8 @@
 %%
 %%     file(Path, Kind)            every file, and what it is (repo_kind/2)
 %%     def(Def, Path, Line)        func(Name), a Cicili function;
+%%                                 macro(Name) and table(Name), a Cicili
+%%                                 DEFMACRO and a DEFPARAMETER (2.30.0);
 %%                                 row(Table, Name, Arity, Fn), a row of a
 %%                                 macro table (*builtins*, *error-contexts*,
 %%                                 a module's predicate table), Fn the C
@@ -139,6 +141,17 @@ repo_defs(Checkout, Commit, Defs) :-
               \+ repo_kind(P, vendored),
               repo_after(T, '(func ', Rest), repo_word(Rest, N) ),
             Funcs),
+    format(atom(A5), 'grep -n -E "^\\((DEFMACRO|DEFPARAMETER) " ~w -- "*.cicili"', [Commit]),
+    repo_git(Checkout, A5, L5),
+    findall(def(D, P, Ln),
+            ( member(L, L5), repo_grep_line(L, Commit, P, Ln, T),
+              \+ repo_kind(P, vendored),
+              (   repo_after(T, '(DEFMACRO ', R1)
+              ->  repo_macro_name(R1, N), D = macro(N)
+              ;   repo_after(T, '(DEFPARAMETER *', R2),
+                  repo_table_name(R2, N), D = table(N)
+              ) ),
+            Macros),
     format(atom(A2), 'grep -n -E "^\\(DEFPARAMETER \\*|\\(\\"[^\\"]+\\" +[0-9]+" ~w -- "*.cicili"', [Commit]),
     repo_git(Checkout, A2, L2),
     repo_rows(L2, Commit, '', '', Rows),
@@ -156,7 +169,18 @@ repo_defs(Checkout, Commit, Defs) :-
               repo_head_arity(T, N, A) ),
             Clauses0),
     sort(Clauses0, Clauses),
-    append([Funcs, Rows, Clauses], Defs).
+    append([Funcs, Macros, Rows, Clauses], Defs).
+
+%% a macro's name: up to the first space or bracket
+repo_macro_name(R, N) :-
+    atom_codes(R, Cs),
+    repo_macro_codes(Cs, Ns),
+    atom_codes(N, Ns).
+
+repo_macro_codes([C|Cs], [C|Ns]) :-
+    \+ memberchk(C, [0' , 0'(, 0')]), !,
+    repo_macro_codes(Cs, Ns).
+repo_macro_codes(_, []).
 
 %% COMMIT:PATH:LINE:TEXT
 repo_grep_line(L, Commit, P, Ln, T) :-

@@ -12,6 +12,63 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.0: the loop the reasoning owns (stage 4 of the repository plan, its machinery)
+
+coding/repo/loop.pl does one task of Cocolog's NOTDONE.md with no
+OpenCode: it runs git, the builds, the cases and the oracle itself, and
+the model writes the code's edits and nothing else. Each step is a row
+of the knowledge base, `loop_row(Task, N, Step, Data)`: chosen,
+worktree, based, specified, planned, patched(N), built(N), tested(N),
+accepted(N) or given_up(Why), documented, committed. Under `--embed` a
+loop stopped after any step goes on from its last row in another
+process (`loop_run/1`); a long text (a reply, a build's log, the
+specification and each measure) is a file of the task's keep directory,
+which the row names.
+
+- **planned**: the places to change are the code spans of the item and
+  of its notes' plan subsection, found in the repository model (a
+  function, a DEFMACRO or a DEFPARAMETER -- which discover.pl now reads
+  -- a file, a predicate's row and its C function); the change's kind
+  and its rules come from the model.
+- **patched(N)**: the prompt gives the item's text and its notes, the
+  goals that differ with both answers, on a repair the goals that moved,
+  the edits that did not apply, the build's last lines and the red cases,
+  the code of each place as it stands, the rules, and Cocolog's notes on
+  writing Cicili. The reply is edit blocks (`FILE:`, SEARCH, REPLACE),
+  each applied where its SEARCH part is found once; each attempt is a
+  branch of its own, `loop/TASK/N`, from the attempt before it. The model
+  is `lv_ask/4` of library(reasoning/live): its settings, its cache, its
+  stub and its counts. The writer adds `test/files/SLUG.pl`: the
+  specification's goals, run by both systems under Cocolog's files case,
+  one goal a line.
+- **built(N)**: make where lib/, the root, embed/ or client/ moved, a
+  module's build where modules/M/ did; a build that fails gives its last
+  60 lines to the next attempt.
+- **tested(N)**: the specification measured on the build, the regression
+  set held, the cases, and the instructions of a start and of a consult
+  (callgrind) where valgrind is there.
+- **documented**: the writer bumps the version, appends STATUS.md's
+  entry, takes the item and its notes out of NOTDONE.md, and makes the
+  whole one commit; the deterministic share is the writer's lines over
+  the commit's. **committed** fast-forwards the branch, and pushes where
+  the configuration says.
+
+`loop_measure/2` gives the plan's measure of a loop: its state,
+attempts, calls, tokens, the share, the goals that differed before and
+differ now, and the goals of the regression set that moved.
+
+PROVED: test/repo.pl's `loop` section, GREEN with REPO_CHECKOUT (SKIP by
+name without it, swipl 9.0.4 or Cicili): db360be's thread_create/2
+regression done by the loop with a stub model whose reply is 8df0ac1's
+change as edit blocks (coding/repo/fixtures/loop_thread_stub.txt); one
+process stops after `planned`, a second goes on from the store to the
+documents: one attempt, one call, 1 goal differed and none does, none of
+the 23 moved, the thread case and the writer's file green, the version
+3.82.4, one commit of the model's 20 lines and the writer's more. Two
+arms red: no edit applied, and the stop not taken back on resume. The
+test removes its worktree and its branches. cocolint clean. The live run
+on the owner's first task, postfix operators, is next.
+
 ## 2.29.1: the regression the measure found, fixed in Cocolog
 
 At the owner's word, Cocolog's branch `reasoning-coding-test` has

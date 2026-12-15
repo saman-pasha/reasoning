@@ -57,6 +57,9 @@
 %%   solutions(N)          10
 %%   seconds(S)            10, a goal run alone; a batch S + one a goal
 %%   double_quotes(F)      codes
+%%   forms(Forms)          the forms a runner prints (2.30.0): [full,
+%%                         formal]; a file of Cocolog's test/files/, held
+%%                         byte for byte to swipl, prints [formal]
 %%
 %% swipl that is not the version required raises
 %% error(oracle_reference(swipl, Version), _): an answer of another swipl
@@ -250,9 +253,10 @@ oracle_line(Raw, Form, Kind, I, Text) :-
 oracle_runner_text(Prelude, Goals, Options, Text) :-
     (   memberchk(double_quotes(DQ), Options) -> true ; DQ = codes ),
     (   memberchk(solutions(N), Options) -> true ; N = 10 ),
+    (   memberchk(forms(Forms), Options) -> true ; Forms = [full, formal] ),
     format(atom(Data),
-           '''$o_dq''(~q).~n''$o_prelude''(~q).~n''$o_goals''(~q).~n''$o_limit''(~q).~n',
-           [DQ, Prelude, Goals, N]),
+           '''$o_dq''(~q).~n''$o_prelude''(~q).~n''$o_goals''(~q).~n''$o_limit''(~q).~n''$o_forms''(~q).~n',
+           [DQ, Prelude, Goals, N, Forms]),
     oracle_runner_clauses(Clauses),
     atom_concat(Data, Clauses, Text).
 
@@ -264,9 +268,10 @@ oracle_runner_clauses(
 ''$o_each''([], _, _).
 ''$o_each''([T|Ts], K, I) :-
     ''$o_one''(T, R),
-    ''$o_say''(full, K, I, R),
+    ''$o_forms''(Fs),
+    ( memberchk(full, Fs) -> ''$o_say''(full, K, I, R) ; true ),
     ''$o_formal''(R, F),
-    ''$o_say''(formal, K, I, F),
+    ( memberchk(formal, Fs) -> ''$o_say''(formal, K, I, F) ; true ),
     I1 is I + 1,
     ''$o_each''(Ts, K, I1).
 ''$o_one''(Text, R) :-

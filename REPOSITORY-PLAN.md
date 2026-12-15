@@ -248,6 +248,11 @@ runs git, the build and the cases itself.
   narrow cases green, the rules met, the cost of a start and a consult
   measured; and a run stopped in the middle goes on from the store.
 
+**The machinery is done at 2.30.0** (STATUS.md): coding/repo/loop.pl,
+proved on a task with a known answer and a stub for the model, stopped
+in one process and finished from the store in another. The live run on
+postfix operators is the stage's acceptance, still to come.
+
 ### Stage 5: transformations for the kinds that recur (2.31.0 and after)
 
 From Cocolog's history (the commits and STATUS.md's entries), the

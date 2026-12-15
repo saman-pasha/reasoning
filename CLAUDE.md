@@ -4715,6 +4715,19 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   use `nd_squash/2`. The `notdone` section of test/repo.pl needs
   REPO_CHECKOUT, swipl 9.0.4 and a 3.82.1 build (../cocolog or
   NOTDONE_BEFORE) beside the checkout's 3.82.3, and SKIPs each by name.
+* **The loop the reasoning owns** (2.30.0, coding/repo/loop.pl, stage 4):
+  each step a row, `loop_row/4`, so a loop goes on from the store; long
+  texts are files of the keep directory, never a row (a clause must fit
+  a page). **It adds to git only what a step wrote** (the applied edits'
+  files, the writer's), never `git add -A`: a worktree holds the build's
+  output. **A loop's work is a git worktree of the checkout and its
+  attempts are branches `loop/TASK/N` there**: the checkout's own branch
+  moves only at `committed`; a test that runs a loop removes the
+  worktree and every `loop/TASK/*` branch. Where no make runs, the
+  worktree's `./cocolog` is a link to `binary(Path)`, and the worktree's
+  `library/` comes before the checkout's on COCOLOG_LIBRARY. The model is
+  `lv_ask/4` (round `loop_patch`), so its stub, cache and counts are
+  live.pl's.
 
 **Where the data is, and who reads it:**
 

@@ -18,7 +18,7 @@
 :- use_module(library(reasoning/coding/repo/notdone)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -381,3 +381,71 @@ notdone_counts(C, Title, Proposals, Exe, Lib, NA/NR, Differ) :-
     notdone_sets(Fs, Acc, Reg),
     length(Acc, NA), length(Reg, NR),
     findall(T, ( member(goal(_, Id, _, T), Fs), memberchk(Id, Acc) ), Differ).
+
+%% ---- the loop the reasoning owns (2.30.0, stage 4) --------------------------
+%%
+%% The loop on a task whose answer is known, with a stub for the model:
+%% db360be's thread_create/2 regression, the stub's reply 8df0ac1's change
+%% as edit blocks (coding/repo/fixtures/loop_thread_stub.txt). One process
+%% starts it under --embed and stops after `planned'; a second goes on
+%% from the store to the documents. It needs the checkout's commits, a
+%% built Cocolog there, swipl 9.0.4 and Cicili for the module's build.
+
+loop :-
+    section('the loop the reasoning owns'),
+    (   repo_checkout(C),
+        have_swipl,
+        absolute_file_name(C, CA),
+        atom_concat(CA, '/cocolog', Bin),
+        exists_file(Bin),
+        (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
+        exists_directory(Ci)
+    ->  loop_stub_run(CA, Bin, Ci)
+    ;   format("  SKIP: the loop wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili (CICILI)~n", [])
+    ).
+
+loop_stub_run(C, Bin, Ci) :-
+    scratch(Dir),
+    os_pid(Pid),
+    format(atom(Task), 'stub~w', [Pid]),
+    format(atom(Prog), '~w/l.pl', [Dir]),
+    absolute_file_name('coding/repo/fixtures/loop_thread_stub.txt', Stub),
+    absolute_file_name('coding/repo/fixtures/thread_create.md', Props),
+    atom_concat(Dir, '/work', Work),
+    atom_concat(Dir, '/keep', Keep),
+    format(atom(Text),
+           ':- use_module(library(reasoning/coding/repo/loop)).~n:- dynamic(reason_live_stub/3).~nmain :- read_file_to_codes(~q, Cs), atom_codes(S, Cs), assertz(reason_live_stub(\'thread_create/3\', loop_patch, S)), current_prolog_flag(argv, Av), last(Av, M), ( M == start -> loop_start(~q, [checkout(~q), base(db360be), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), stop_after(planned)]) ; loop_run(~q) ), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), ( loop_data(~q, documented, docs(Sha, V, _, _)) -> true ; Sha = none, V = none ), format("~~q.~~n", [result(Steps, Me, Sha, V)]).~n',
+           [Stub, Task, C, Props, Work, Keep, Bin, Ci, Task, Task, Task, Task]),
+    atom_codes(Text, Codes),
+    write_file_from_codes(Prog, Codes),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd1), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' -- start 2>/dev/null', [Dir, Exe, Dir, Prog]),
+    proc_run(Cmd1, 600000, O1, E1),
+    format(atom(Cmd2), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' -- resume 2>/dev/null', [Dir, Exe, Dir, Prog]),
+    proc_run(Cmd2, 1200000, O2, E2),
+    atom_codes(A1, O1), atom_codes(A2, O2),
+    (   catch(term_to_atom(result(S1, _, _, _), A1), _, fail) -> true ; S1 = A1 ),
+    check('the first process stops after planned',
+          E1-S1, 0-[chosen, worktree, based, specified, planned]),
+    (   catch(term_to_atom(result(S2, M2, Sha, V2), A2), _, fail) -> true ; S2 = A2, M2 = none, Sha = none, V2 = none ),
+    check('the second goes on from the store to the documents',
+          E2-S2, 0-[chosen, worktree, based, specified, planned, patched(1), built(1),
+                    tested(1), accepted(1), documented]),
+    (   M2 = measure(documented, 1, 1, _, share(Wr, 20, _), 1-0, 0), Wr > 20
+    ->  MOK = yes
+    ;   MOK = M2
+    ),
+    check('one attempt, one call; 1 goal differed, none now, none moved; the model''s 20 lines are the fewer',
+          MOK, yes),
+    check('the version the writer gave', V2, '3.82.4'),
+    (   Sha \== none
+    ->  format(atom(Cmd3), 'cd ''~w'' && git show --name-only --format= ~w', [C, Sha]),
+        proc_run(Cmd3, 60000, O3, _),
+        atom_codes(A3, O3), atomic_list_concat(Fs0, '\n', A3), exclude(==(''), Fs0, Fs)
+    ;   Fs = none
+    ),
+    check('one commit: the model''s edits, the writer''s test file, the entry and the version',
+          Fs, ['STATUS.md', 'cocolog.cicili', 'modules/thread/thread.cicili',
+               'test/files/thread_create_3.pl', 'test/thread.pl']),
+    format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
+    proc_run(Clean, 120000, _, _).
