@@ -12,6 +12,26 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.4: a part that does not move gives way
+
+Before the third live run. The second run gave one part, the infix
+operator that is also postfix, five attempts, the same edit refused each
+time, and the other three parts none. Now an attempt's part comes from
+the attempts before it (`loop_focus_seq/6`): a part whose last two
+attempts made none of its goals answer as swipl's gives way to the next
+part, in the plan's order, with a goal that differs; one that moved a
+goal keeps its turn; where every such part gave way, the one with the
+fewest such attempts in a row goes first, the first in the plan's order.
+The loop notes each attempt's part in a row of its own, `focus(N)`,
+before its call (a stopped loop goes on from it to `patched(N)`), and
+reads the history from those rows: an attempt made before 2.30.4 has
+none and counts for no part.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (76 checks; 2 new: the
+order of the parts over five histories, the history read from the rows).
+One arm red: with no limit on a part's attempts, the third history stays
+on its first part. cocolint clean.
+
 ## 2.30.3: the second live run, an attempt a sub-part
 
 At the owner's word: an attempt for each of the reader's sub-parts, then

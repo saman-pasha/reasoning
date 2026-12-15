@@ -20,6 +20,8 @@
 %%     planned         the places to change (the notes' plan and the item's
 %%                     spans, found in the repository model), the change's
 %%                     kind, its rules, the cases to run
+%%     focus(N)        the part of the plan attempt N works on, noted
+%%                     before its call (loop_focus_seq/6, 2.30.4)
 %%     patched(N)      the model's edits, applied on a branch of their own
 %%                     (loop/TASK/N, from the attempt before it), with the
 %%                     writer's test file: test/files/SLUG.pl, the
@@ -150,6 +152,7 @@ loop_next(_, _, worktree, based).
 loop_next(_, _, based, specified).
 loop_next(_, _, specified, planned).
 loop_next(_, _, planned, patched(1)).
+loop_next(_, _, focus(N), patched(N)).
 loop_next(Task, _, patched(N), Next) :-
     (   loop_data(Task, patched(N), patch(_, _, _, nothing, _))
     ->  Next = tested(N)
@@ -417,7 +420,8 @@ loop_do(Task, Options, patched(N)) :-
     ),
     atomic_list_concat(['loop/', Task, '/', N], Branch),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
-    loop_prompt(Task, Options, N, Kind, Places, Rules, Parts, Spec, System, User),
+    loop_prompt(Task, Options, N, Kind, Places, Rules, Parts, Spec, System, User, Focus),
+    (   Focus == none -> true ; loop_note(Task, focus(N), Focus) ),
     reason_live_stats(S0),
     (   catch(lv_ask(loop_patch, System, User, Reply), E, (print_message(error, E), fail))
     ->  true
@@ -857,6 +861,61 @@ loop_focus(Parts, Goals, Acc, Ctx, Focus) :-
     ;   Focus = none
     ).
 
+%% the part an attempt works on, from the attempts before it (2.30.4):
+%% History the attempts whose part a focus(N) row names, each
+%% Part-Before-After, the goals that differed before and after it (a
+%% build that failed changed nothing). A part whose last two attempts
+%% made none of its goals answer as swipl's gives way to the next part,
+%% in the plan's order, with a goal that differs; where every such part
+%% did so, the one with the fewest such attempts in a row, the first in
+%% the plan's order. The second live run gave one part five attempts, the
+%% same edit refused each time, and the other parts none
+loop_focus_seq(Parts, Goals, Ctx, History, Acc, Focus) :-
+    foldl(loop_focus_step(Parts, Goals, Ctx), History, [], Stalls),
+    loop_focus_stalled(Parts, Goals, Ctx, Acc, Stalls, Focus).
+
+loop_focus_step(Parts, Goals, Ctx, F-Before-After, S0, S1) :-
+    loop_part_count(Parts, Goals, Ctx, F, Before, N0),
+    loop_part_count(Parts, Goals, Ctx, F, After, N1),
+    ( memberchk(F-K0, S0) -> true ; K0 = 0 ),
+    ( N1 < N0 -> K1 = 0 ; K1 is K0 + 1 ),
+    exclude([X]>>(X = F-_), S0, S2),
+    S1 = [F-K1|S2].
+
+loop_focus_stalled(Parts, Goals, Ctx, Acc, Stalls, Focus) :-
+    findall(K-I-P, ( nth1(I, Parts, part(P, _, _)),
+                     loop_part_count(Parts, Goals, Ctx, P, Acc, N), N > 0,
+                     ( memberchk(P-K, Stalls) -> true ; K = 0 ) ), Open),
+    (   member(K-_-P, Open), K < 2
+    ->  Focus = P
+    ;   msort(Open, [_-_-P|_])
+    ->  Focus = P
+    ;   Focus = none
+    ).
+
+%% how many of the goals in Acc are of part P
+loop_part_count(Parts, Goals, Ctx, P, Acc, N) :-
+    aggregate_all(count, ( member(Id, Acc), memberchk(g(Id, G, _, _), Goals),
+                           loop_goal_class(Ctx, Parts, Id, G, P1), P1 == P ), N).
+
+%% the attempts whose part a focus row names, in order, each
+%% Part-Before-After
+loop_focus_history(Task, History) :-
+    loop_data(Task, specified, spec(_, _, _, A0, _)),
+    loop_rows(Task, Rows),
+    loop_hist(Rows, A0, none, History).
+
+loop_hist([], _, _, []).
+loop_hist([_-Step-D|Rows], Prev, Pend, H) :-
+    (   Step = focus(N)
+    ->  loop_hist(Rows, Prev, N-D, H)
+    ;   Step = tested(N), D = results(R, A, _, _, _)
+    ->  ( ( R = build_failed(_) ; A == unknown ) -> After = Prev ; After = A ),
+        (   Pend = N-F -> H = [F-Prev-After|H1] ; H = H1 ),
+        loop_hist(Rows, After, none, H1)
+    ;   loop_hist(Rows, Prev, Pend, H)
+    ).
+
 loop_plan_part([], _, []).
 loop_plan_part([L|Ls], State, Part) :-
     (   sub_atom(L, 0, 3, _, '## ')
@@ -939,7 +998,12 @@ loop_slug(Options, Item, Slug) :-
 
 %% ---- the prompt ------------------------------------------------------------------
 
-loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User) :-
+loop_prompt(Task, Options, N, Kind, Places, Rules, Parts, Spec, System, User) :-
+    loop_prompt(Task, Options, N, Kind, Places, Rules, Parts, Spec, System, User, _).
+
+%% the same, and the part the attempt works on (none where the plan has no
+%% parts)
+loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, Focus) :-
     loop_data(Task, worktree, W),
     memberchk(checkout(C), Options),
     loop_cicili_notes(C, Notes),
@@ -1000,7 +1064,8 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User) :
     ),
     loop_known_measure(Task, Acc0, Facts),
     Ctx = ctx(Prelude, Facts),
-    loop_focus(Parts, Goals, Acc0, Ctx, Focus),
+    loop_focus_history(Task, History),
+    loop_focus_seq(Parts, Goals, Ctx, History, Acc0, Focus),
     (   Focus == none
     ->  Acc = Acc0, Places = Places0, FocusText = ''
     ;   include([Id]>>( memberchk(g(Id, G, _, _), Goals),
