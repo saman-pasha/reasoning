@@ -12,6 +12,30 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.5: an edit that calls what the repository has not got
+
+From the third live run, whose two failed builds stopped at `unknown
+symbol: coco_is_atom`. Before an edit of a Cicili file is applied, the
+reasoning reads the names it calls (each right after a bracket, a line's
+comment apart) of the repository's prefix -- the first word of most of
+its functions, `coco` -- and refuses the edit where one of them is found
+nowhere in the tree's Cicili and C, is not in its SEARCH part, and no
+edit of the same reply defines it (`loop_name_fault/5`,
+`loop_vocabulary/3`). The refusal names the names the repository has with
+the same words (`coco_m_is_atom, coco_atom_is_tnil, coco_atom_is_user`),
+and the repair text says it under its own heading. A repository with no
+such prefix is not checked.
+
+Held to the third run's replies, each against the tree its attempt began
+from: attempts 22 and 24 are refused, for `coco_is_atom` alone, and
+attempts 17 to 21 and 23 are not.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (80 checks; 4 new, on a
+scratch repository: a name nothing has refused, one in a comment and one
+the reply defines not, the refusal's words, the heading, no prefix no
+check). One arm red: with no name check, all three edits are applied.
+cocolint clean.
+
 ## The third live run: 48 of the 51 goals (reasoning stays 2.30.4)
 
 At the owner's word, a cap of 8 calls more, at 2.30.4: the plan made

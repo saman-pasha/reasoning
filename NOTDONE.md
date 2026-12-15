@@ -30,13 +30,6 @@ out of this file; when a release finds a new one, it comes here.
   takes the gap the oracle found in Cocolog: `term_string/3` and
   `read_term_from_atom/3` leave `subterm_positions(P)` unbound, where
   swipl binds it.
-- **A function the model calls that the repository does not have** (the
-  third live run): two of its eight builds stopped at `unknown symbol:
-  coco_is_atom`, the second after the first was shown it. The reasoning
-  knows every definition (the repository model). What could answer it:
-  before the build, each name an edit calls that no definition has,
-  refused as the brackets are, with the definitions whose names hold its
-  words and the way the shown code does the same (a cell's tag).
 - **The loop does not weigh the cost** (2.30.3): it accepts on the goals
   and the cases, and the cost of a start and of a consult is measured and
   written down, not held to a limit. The second live run's tree costs a

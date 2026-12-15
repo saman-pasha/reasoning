@@ -511,7 +511,38 @@ loop_rules_repair :-
     loop_code_words(Body, Words, DT),
     check('the words a body''s code holds, its comments apart, and how often', DT, 1-2),
     loop_body_names(Body, [coco_op_prefix, coco_other, coco_x], Is),
-    check('the functions a body names', Is, [coco_op_prefix, coco_other]).
+    check('the functions a body names', Is, [coco_op_prefix, coco_other]),
+    loop_rules_names(Dir).
+
+%% 2.30.5, from the third live run: an edit of a Cicili file that calls a
+%% name of the repository's prefix that nothing has is refused before the
+%% build, with the names it has of the same words
+loop_rules_names(Dir) :-
+    atom_concat(Dir, '/names', W),
+    make_directory(W),
+    atom_codes('(func coco_m_is_atom ((int a)) (return a))\n(func coco_atom_is_user ((int a)) (return a))\n(func coco_w ((int a))\n  (return (coco_m_is_atom a)))\n', C1),
+    atom_concat(W, '/a.cicili', A),
+    write_file_from_codes(A, C1),
+    format(atom(G), 'cd ''~w'' && git init -q && git add a.cicili && git -c user.name=t -c user.email=t@t commit -q -m a', [W]),
+    shell(G, 0),
+    Blocks = [edit('a.cicili', '  (return (coco_m_is_atom a)))', '  (return (coco_is_atom a)))'),
+              edit('a.cicili', '(func coco_w ((int a))', '(func coco_w ((int a)) ; (coco_gone x)'),
+              edit('a.cicili', '(func coco_atom_is_user ((int a)) (return a))',
+                   '(func coco_atom_is_user ((int a)) (return (coco_new_one a)))\n(func coco_new_one ((int a)) (return a))')],
+    loop_apply(W, Blocks, Applied, Failed),
+    length(Applied, NA),
+    check('a called name nothing has is refused; one in a comment, or one the reply defines, is not',
+          NA, 2),
+    (   Failed = [Why], sub_atom(Why, _, _, _, 'refused: it calls `coco_is_atom`, which the repository does not have. Names it has with the same words: coco_m_is_atom, coco_atom_is_user.')
+    ->  R = said
+    ;   R = Failed
+    ),
+    check('the refusal names the names it has with the same words', R, said),
+    loop_repair_text(m, Failed, [], Rt),
+    ( sub_atom(Rt, _, _, _, 'as they call a function the repository does not have') -> H = heading ; H = none ),
+    check('the repair text says it under its own heading', H, heading),
+    loop_vocabulary(Dir, [], V),
+    check('no prefix where no function is, and no check', V, voc(none, [], [])).
 
 %% ---- the loop the reasoning owns (2.30.0, stage 4) --------------------------
 %%

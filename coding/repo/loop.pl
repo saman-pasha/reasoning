@@ -1138,7 +1138,8 @@ loop_repair_text(R, Failed, Cases, Text) :-
         format(atom(T1), '~n## The last attempt did not build, and its edits were not kept~n~nThe places below are as they stood before it. Its build said:~n~n```~n~w~n```~n', [Log])
     ;   T1 = ''
     ),
-    partition([Wy]>>sub_atom(Wy, _, _, _, 'bracket(s) open'), Failed, BrF, NotF),
+    partition([Wy]>>sub_atom(Wy, _, _, _, 'bracket(s) open'), Failed, BrF, Rest0),
+    partition([Wy]>>sub_atom(Wy, _, _, _, 'which the repository does not have'), Rest0, NmF, NotF),
     (   NotF == [] -> T2a = ''
     ;   atomic_list_concat(NotF, '\n', FT),
         format(atom(T2a), '~n## Edits of the last attempt whose SEARCH part was not found once~n~nThey were not applied.~n~n~w~n', [FT])
@@ -1147,7 +1148,11 @@ loop_repair_text(R, Failed, Cases, Text) :-
     ;   atomic_list_concat(BrF, '\n', BT),
         format(atom(T2b), '~n## Edits of the last attempt that were refused, as their brackets do not balance~n~nThey were not applied: the places below show the code without them. The REPLACE part of an edit must leave as many brackets open as its SEARCH part. Make a big change as several small edits, each one balanced, and count the brackets of each before you send it.~n~n~w~n', [BT])
     ),
-    atom_concat(T2a, T2b, T2),
+    (   NmF == [] -> T2c = ''
+    ;   atomic_list_concat(NmF, '\n', NT),
+        format(atom(T2c), '~n## Edits of the last attempt that were refused, as they call a function the repository does not have~n~nThey were not applied. Call only what the places below show, what the repository has, or what an edit of the same reply defines.~n~n~w~n', [NT])
+    ),
+    atomic_list_concat([T2a, T2b, T2c], T2),
     findall(C, member(C-red, Cases), Red),
     (   Red == [] -> T3 = ''
     ;   format(atom(T3), '~n## Cases that are red: ~w~n', [Red])
@@ -1368,10 +1373,16 @@ loop_upto([L|Ls], Mark, Before, After) :-
 loop_trim(L, T) :- split_string(L, '', ' \t\r', [S]), atom_string(T, S).
 
 %% each edit applied where its SEARCH part is found once; the others named
-loop_apply(_, [], [], []).
-loop_apply(W, [edit(F, S, R)|Es], Applied, Failed) :-
+loop_apply(W, Blocks, Applied, Failed) :-
+    loop_vocabulary(W, Blocks, Voc),
+    loop_apply_(W, Voc, Blocks, Applied, Failed).
+
+loop_apply_(_, _, [], [], []).
+loop_apply_(W, Voc, [edit(F, S, R)|Es], Applied, Failed) :-
     atomic_list_concat([W, '/', F], Path),
     (   loop_bracket_fault(F, S, R, Why)
+    ->  Applied = A1, Failed = [Why|F1]
+    ;   loop_name_fault(Voc, F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
     ;   S == ''
     ->  loop_write_file(Path, R),
@@ -1390,7 +1401,89 @@ loop_apply(W, [edit(F, S, R)|Es], Applied, Failed) :-
         format(atom(Why), '- ~w: `~w...`', [F, Head0]),
         Applied = A1, Failed = [Why|F1]
     ),
-    loop_apply(W, Es, A1, F1).
+    loop_apply_(W, Voc, Es, A1, F1).
+
+%% the names an edit may call (2.30.5): voc(Prefix, Known, Defined),
+%% Prefix the first word of most of the repository's functions (coco),
+%% Known every name of the tree's Cicili and C that begins with it,
+%% Defined what the reply's own edits define. No prefix, no check
+loop_vocabulary(W, Blocks, voc(Prefix, Known, Defined)) :-
+    format(atom(C1), 'cd ''~w'' && git grep -h -o -E "\\(func [A-Za-z][A-Za-z0-9]*[_-]" -- "*.cicili" 2>/dev/null', [W]),
+    loop_sh(C1, 120, O1, _),
+    atomic_list_concat(L1, '\n', O1),
+    findall(P, ( member(L, L1), atom_concat('(func ', P0, L), atom_length(P0, N0), N0 > 1,
+                 N1 is N0 - 1, sub_atom(P0, 0, N1, _, P) ), Ps),
+    length(Ps, NPs),
+    (   NPs > 0,
+        msort(Ps, Sorted), clumped(Sorted, Counts),
+        member(Prefix-K, Counts), K * 2 >= NPs
+    ->  format(atom(C2), 'cd ''~w'' && git grep -h -o -E "~w[_-][A-Za-z0-9_-]+" -- "*.cicili" "*.c" "*.h" 2>/dev/null | sort -u', [W, Prefix]),
+        loop_sh(C2, 120, O2, _),
+        atomic_list_concat(L2, '\n', O2),
+        exclude(==(''), L2, K0), sort(K0, Known),
+        findall(D, ( member(edit(_, _, R), Blocks),
+                     member(Form, ['(func ', '(DEFMACRO ']),
+                     sub_atom(R, B, FL, _, Form), S is B + FL,
+                     sub_atom(R, S, _, 0, Rest), loop_name_at(Rest, D) ), Ds),
+        sort(Ds, Defined)
+    ;   Prefix = none, Known = [], Defined = []
+    ).
+
+%% an edit of a Cicili file must call only names the repository has, the
+%% reply defines, or its SEARCH part holds: a name of the repository's
+%% prefix, called and found nowhere, refuses it (the third live run: two
+%% builds stopped at `unknown symbol: coco_is_atom')
+loop_name_fault(voc(Prefix, Known, Defined), F, S, R, Why) :-
+    Prefix \== none,
+    sub_atom(F, _, _, 0, '.cicili'),
+    loop_called(R, Prefix, Called),
+    loop_called(S, Prefix, Had),
+    findall(X, ( member(X, Called), \+ memberchk(X, Had),
+                 \+ ord_memberchk(X, Known), \+ memberchk(X, Defined) ), Xs0),
+    sort(Xs0, Xs),
+    Xs = [X|_],
+    loop_name_like(Known, Prefix, X, Like),
+    (   Like == []
+    ->  LikeText = 'No name it has holds the same words.'
+    ;   atomic_list_concat(Like, ', ', LT),
+        format(atom(LikeText), 'Names it has with the same words: ~w.', [LT])
+    ),
+    atom_length(S, SL), HL is min(SL, 120), sub_atom(S, 0, HL, _, Head),
+    format(atom(Why), '- ~w: `~w...` -- refused: it calls `~w`, which the repository does not have. ~w', [F, Head, X, LikeText]).
+
+%% the names of the prefix a text calls: each right after a bracket, a
+%% line's comment apart
+loop_called(Text, Prefix, Names) :-
+    atomic_list_concat(Ls, '\n', Text),
+    findall(N, ( member(L, Ls), ( sub_atom(L, B, _, _, ';') -> sub_atom(L, 0, B, _, Code) ; Code = L ),
+                 sub_atom(Code, P, 1, _, '('), S is P + 1,
+                 sub_atom(Code, S, _, 0, Rest), loop_name_at(Rest, N),
+                 atom_concat(Prefix, Tail, N), sub_atom(Tail, 0, 1, _, Sep),
+                 ( Sep == '_' ; Sep == '-' ) ), Ns),
+    sort(Ns, Names).
+
+%% the name a text begins with
+loop_name_at(Text, Name) :-
+    atom_codes(Text, Cs),
+    loop_ident(Cs, NCs, _),
+    NCs = [C0|_], C0 \== 0'-,
+    atom_codes(Name, NCs).
+
+%% the names of Known with every word of X but its prefix, the shortest
+%% first, six at most
+loop_name_like(Known, Prefix, X, Like) :-
+    atom_concat(Prefix, Tail, X),
+    split_string(Tail, "_-", "", Ws0),
+    exclude([Q]>>string_length(Q, 0), Ws0, Ws),
+    Ws \== [], !,
+    findall(L-K, ( member(K, Known), K \== X,
+                   split_string(K, "_-", "", KWs),
+                   forall(member(Wd, Ws), memberchk(Wd, KWs)),
+                   atom_length(K, L) ), LKs),
+    msort(LKs, Sorted),
+    findall(K, member(_-K, Sorted), Ks),
+    length(Ks, NK), Take is min(NK, 6), length(Like, Take), append(Like, _, Ks).
+loop_name_like(_, _, _, []).
 
 %% an edit of a Cicili file must leave its brackets as they were: the
 %% REPLACE part balanced as the SEARCH part is (a new file, to 0). A
