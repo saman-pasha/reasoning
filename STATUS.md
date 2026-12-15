@@ -12,6 +12,45 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## The third live run: 48 of the 51 goals (reasoning stays 2.30.4)
+
+At the owner's word, a cap of 8 calls more, at 2.30.4: the plan made
+again (the writer's part has its place), the same store, model and host.
+**Not accepted**: the loop gave up at its cap, 3 goals short. Nothing was
+committed to Cocolog; the attempts are the clone's local branches
+`loop/postfix1/17` to `24`, the best `loop/postfix1/23`.
+
+| attempt | part | edits | tokens (prompt + reply) | goals that differ |
+|---|---|---|---|---|
+| 17 | read/infix_postfix | 4 applied, built | 5 313 + 26 936 | 25 to 22: the part's 5 answer, 2 that answered do not (`a ip - b`, `a ip \| b`) |
+| 18 | read/infix_postfix | 1 applied, built | 5 618 + 17 780 | 20: the 2 answer again |
+| 19 | read/prefix_postfix | 2 applied, built | 6 135 + 22 528 | 19 |
+| 20 | read/errors | 2 applied, built | 6 774 + 16 305 | 17 |
+| 21 | read/errors | 1 applied, built | 6 845 + 16 137 | 16: the reader done |
+| 22 | write | 5 applied; the build failed | 7 964 + 16 392 | -- |
+| 23 | write | 5 applied, built | 7 829 + 32 948 | 3 |
+| 24 | write | 5 applied; the build failed | 7 098 + 30 051 | -- |
+
+No edit was refused: the bracket heading of 2.30.3 worked, and attempt 17
+made in four small edits the change attempts 12 to 16 had tried as one.
+Each part's turn came as 2.30.4 says. Both failed builds stopped at the
+same name, `unknown symbol: coco_is_atom`: the model called a function
+Cocolog does not have (it tests a cell's tag; `coco_m_is_atom` is the
+modules' SDK's). Attempt 23, given the build's error, built; attempt 24,
+from 23's tree, made the same call again.
+
+At attempt 23 the reader and the declarations answer as swipl's: 48 of the
+51 goals, and none of the 38 moved. The 3 left are the writer's brackets
+round an atom that is only a postfix operator, where it is an operand:
+swipl writes `(ff)ff`, `(ff)+a` and `- (ff)`, attempt 23 `ff ff`, `ff+a`
+and `-ff`. The cost of attempt 23's tree: a start 37 396 094
+instructions, +748 069 (+2.04 %) against the base, and a consult
+43 262 901, +826 993 (+1.95 %); most of it attempt 10's (+707 047).
+
+The run spent 8 calls and 232 653 tokens; the three runs 21 calls and
+990 333 tokens (the loop's rows count 24: three are the cache's replies
+of the second run, counted before 2.30.3).
+
 ## 2.30.4: a part that does not move gives way
 
 Before the third live run. The second run gave one part, the infix

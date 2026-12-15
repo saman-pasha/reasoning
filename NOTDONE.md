@@ -15,27 +15,33 @@ out of this file; when a release finds a new one, it comes here.
   repository model (2.28.0), which covers about half of an engine
   change's files, and stage 3, a NOT DONE item as a measured
   specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
-  model). Stage 4's two live runs (2.30.1, 2.30.3) did the declarations
-  and half of the reader, not the rest (the item below); stages 5 and 6
-  are open.
-- **The rest of postfix operators** (2.30.3, STATUS.md): 25 of the 51
-  goals still differ after the second live run -- an infix operator that
-  is also postfix 5, a prefix operator before a postfix one 1, errors and
-  positions 3, the writer 16. The model's edit for the first of them
-  closed one bracket too many, five times; since 2.30.3 the repair text
-  says so under its own heading, and a reply that comes again is said.
-  The writer's part has its place now (`coco-write-fun-body`). The next
-  run is to say whether those are enough. The regression stage 3 found in
-  db360be's `thread_create/2` is fixed on Cocolog's branch (8df0ac1,
-  3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no `normalize_space/2`;
-  a thread that raised gives `thread_join/2` its ball as text (the
-  branch's NOTDONE.md). Stage 3 takes the gap the oracle found in Cocolog:
-  `term_string/3` and `read_term_from_atom/3` leave
-  `subterm_positions(P)` unbound, where swipl binds it.
+  model). Stage 4's three live runs (2.30.1, 2.30.3, and the third at
+  2.30.4) did the declarations, the reader and most of the writer: 48 of
+  the 51 goals (the item below); stages 5 and 6 are open.
+- **The rest of postfix operators** (the third live run, STATUS.md): 3 of
+  the 51 goals still differ at the best attempt (`loop/postfix1/23` in
+  the clone): the writer's brackets round an atom that is only a postfix
+  operator where it is an operand (`(ff)ff`, `(ff)+a`, `- (ff)`). The
+  loop gave up at its cap; the next attempt goes on from 23's tree. The
+  regression stage 3 found in db360be's `thread_create/2` is fixed on
+  Cocolog's branch (8df0ac1, 3.82.4; STATUS.md, 2.29.1). Found for
+  Cocolog: no `normalize_space/2`; a thread that raised gives
+  `thread_join/2` its ball as text (the branch's NOTDONE.md). Stage 3
+  takes the gap the oracle found in Cocolog: `term_string/3` and
+  `read_term_from_atom/3` leave `subterm_positions(P)` unbound, where
+  swipl binds it.
+- **A function the model calls that the repository does not have** (the
+  third live run): two of its eight builds stopped at `unknown symbol:
+  coco_is_atom`, the second after the first was shown it. The reasoning
+  knows every definition (the repository model). What could answer it:
+  before the build, each name an edit calls that no definition has,
+  refused as the brackets are, with the definitions whose names hold its
+  words and the way the shown code does the same (a cell's tag).
 - **The loop does not weigh the cost** (2.30.3): it accepts on the goals
   and the cases, and the cost of a start and of a consult is measured and
   written down, not held to a limit. The second live run's tree costs a
-  start +1.93 % and a consult +1.83 %, where Cocolog's notes for the
+  start +1.93 % and a consult +1.83 % (the third's best, +2.04 % and
+  +1.95 %), where Cocolog's notes for the
   reader say to watch exactly that. What could answer it: a limit in the
   task's options, and the cost in the repair text when the tree passes
   it, with the functions whose instructions grew.

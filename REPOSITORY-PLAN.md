@@ -260,7 +260,12 @@ sub-parts: 4 calls more; 26 of the 51 goals answer as swipl's (the
 declarations, a postfix operator after an operand, 4 of the errors),
 nothing moved, the cost of a start +1.93 %. It stopped where the model
 sent one edit with a bracket too many five times; four faults of the loop
-it found are fixed. What stays open is in NOTDONE.md.
+it found are fixed. **The third live run (at 2.30.4)**, a part that does
+not move giving way: 8 calls more; 48 of the 51 goals answer as swipl's
+(the reader done, the writer all but its brackets round an atom that is
+only a postfix operator), nothing moved, the cost of a start +2.04 %.
+No edit was refused; two builds stopped at a function the model named
+that Cocolog has not got. What stays open is in NOTDONE.md.
 
 ### Stage 5: transformations for the kinds that recur (2.31.0 and after)
 
