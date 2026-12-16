@@ -21,6 +21,8 @@ coding/
     cocolog.pl        the IR written as Cocolog, by rules, no model
     python.pl         the IR written as Python 3, by rules, no model
     c.pl              the IR written as C17, by rules, no model
+    cicili.pl         the IR written as Cicili over Cocolog's module SDK,
+                      systems code too (since 2.33.0)
     run.pl            a written program run as a process on calls
   programs/
     calculator.pl     a calculator as IR, with its stated cases

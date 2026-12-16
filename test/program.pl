@@ -24,9 +24,13 @@
 :- use_module('coding/programs/lists.pl').
 :- use_module('coding/programs/inplace.pl').
 :- use_module('coding/programs/predicates.pl').
+:- use_module('coding/compiler/cicili.pl').
+:- use_module(library(reasoning/coding/repo/options)).
+:- use_module(library(reasoning/coding/repo/option_ir)).
+:- use_module(library(reasoning/coding/repo/loop)).
 
 main :-
-    forall(member(S, [checker, reference, in_place, systems,
+    forall(member(S, [checker, reference, in_place, systems, cicili_text,
                       written_cases(cocolog), written_edges(cocolog),
                       cocolog_text, refusal(cocolog), names(cocolog),
                       written_cases(python), written_edges(python),
@@ -75,7 +79,84 @@ systems :-
           Ws, [cocolog-[host, pred, table, term], python-[host, pred, table, term], c-[host, pred, table, term]]),
     calculator_program(CP),
     program_systems(CP, CS),
-    check('a program of values alone has no systems part', CS, []).
+    check('a program of values alone has no systems part', CS, []),
+    maplist(atom_string, [r, type_error, integer], [SR, STE, SI]),
+    RP = program(rec, [record(box, [field(n, int, int(7)), field(t, term, none), field(s, string, none)]),
+                       function(fill, [param(b, rec(box)), param(x, term)], none,
+                                [set_field(var(b), n, int(1)), set_field(var(b), t, var(x)), return]),
+                       function(run, [param(x, term), param(out, term)], pred,
+                                [assign(b, new_record(box)), do(call(fill, [var(b), var(x)])),
+                                 assign(k, field(var(b), n)), reset(var(b)),
+                                 if(unify(var(out), t_compound(string(SR), [t_int(var(k)), t_int(field(var(b), n))])), [succeed], [fail])]),
+                       function(bad, [param(x, term)], pred,
+                                [throw(t_compound(string(STE), [t_atom(string(SI)), var(x)]))]),
+                       function(same, [param(x, term)], pred,
+                                [if(same_cell(var(x), tail(var(x))), [succeed], [fail])])]),
+    program_check(RP, ER),
+    program_call(RP, run, [a, O5], R5),
+    program_call(RP, bad, [_], R6),
+    program_call(RP, bad, [foo], R7),
+    L8 = [a|L8], program_call(RP, same, [L8], R8),
+    program_call(RP, same, [[a, a]], R9),
+    check('a record is passed by its place and reset to its defaults; a type error of an unbound culprit is an instantiation error; one cell is not two equal ones',
+          ER-R5-O5-R6-R7-R8-R9, []-succeeded-r(1, 7)-raised_error(instantiation_error)-raised_error(type_error(integer, foo))-succeeded-failed).
+
+%% ---- the Cicili writer (2.33.0): its rules, without a build ------------------------
+%%
+%% test/repo.pl builds what it writes in a module of Cocolog's (the option
+%% reader, the 24 goals of thread_create/3); here, what the writer's text
+%% must be whatever it writes, and what it refuses.
+
+cicili_text :-
+    section('the Cicili writer: its rules, and what it refuses'),
+    predicates_program(P),
+    program_cicili(P, [prefix(pr_)], T),
+    (   loop_form_fault('modules/m/m.cicili', '', T, W) -> F1 = W ; F1 = none ),
+    loop_brackets(T, B1),
+    check('a program of systems code written: none of the forms the live runs broke, its brackets balanced',
+          F1-B1, none-0),
+    findall(N, ( member(N, ['(static)\n  (func pr_first_atom ((coco_engine * e) (size_t l)) (out int)',
+                            '(func pr_list_length ((coco_engine * e) (size_t l) (size_t n)) (out int)',
+                            '(coco_m_mark e)', '(coco_m_undo e', '(and (coco_m_is_atom e',
+                            '(return (coco_m_permission_error e "create" "name" name))',
+                            '(return (coco_m_uninstantiation_error e id))']),
+                 \+ sub_atom(T, _, _, _, N) ), Missing),
+    check('a predicate answers by the SDK''s protocol, a failed unification gives its bindings back, an atom is no [], an ISO error is its SDK raiser',
+          Missing, []),
+    (   sub_atom(T, A1, _, _, '(func pr_bind_then_fail'), sub_atom(T, A2, _, _, '(func pr_either'), A1 < A2
+    ->  O1 = callee_first ; O1 = other ),
+    check('a function after what it calls', O1, callee_first),
+    atomic_list_concat(TLs, '\n', T),
+    aggregate_all(count, ( member(TL, TLs), sub_atom(TL, _, _, _, '(coco_m_unify e') ), NU),
+    aggregate_all(count, ( member(TL, TLs), sub_atom(TL, _, _, _, '(if (not t__'), sub_atom(TL, _, _, _, '(coco_m_undo e') ), NUndo),
+    check('each unification gives its bindings back where it fails (seven in the program of predicates)', NU-NUndo, 7-7),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Fx),
+    option_spec([Fx], thread_create/3, OS),
+    option_ir(OS, OP),
+    program_cicili(OP, [prefix(th_create3_)], OT),
+    findall(N, ( member(N, ['(func th_create3_options ((coco_engine * e) (size_t t) (th_create3_opts * o)) (out int)',
+                            '(func th_create3_opt_atom ((coco_engine * e) (size_t v) (const char ** out)) (out int)',
+                            '(func th_create3_list_cyclic ((coco_engine * e) (size_t t)) (out int)',
+                            '(th_create3_opts_init o)']),
+                 \+ sub_atom(OT, _, _, _, N) ), OMissing),
+    check('the option reader written from the IR: a record by its place, a value that can raise through `out'', a function that cannot by its value',
+          OMissing, []),
+    catch(( program_cicili(P, [prefix(pr_), sdk([coco_m_type_error, coco_m_permission_error, coco_m_instantiation_error])], _), R2 = written ),
+          error(E2, _), R2 = E2),
+    atom_string(uninstantiation_error, SU),
+    check('a raiser the target''s SDK does not declare is refused, naming the formal',
+          R2, missing_raiser(t_compound(string(SU), [var(id)]))),
+    findall(K-R, ( member(K-Body, [t_var-[if(unify(var(x), t_var), [succeed], [fail])],
+                                  term_eq-[if(term_eq(var(x), var(x)), [succeed], [fail])],
+                                  mul-[assign(n, binary(mul, int(2), int(3))), succeed]]),
+                   catch(( program_cicili(program(u, [function(f, [param(x, term)], pred, Body)]), [], _), R = written ),
+                         error(unsupported(U), _), ( U = binary(Op, _, _) -> R = unsupported(Op) ; U = Op0 -> R = unsupported(Op0) ))),
+            Rs),
+    check('what the writer does not write yet is refused, never written wrong',
+          Rs, [t_var-unsupported(t_var), term_eq-unsupported(term_eq(var(x), var(x))), mul-unsupported(mul)]),
+    catch(( program_cicili(program(r, [function(f, [param(x, term)], pred, [if(call(f, [var(x)]), [succeed], [fail])])]), [], _), R3 = written ),
+          error(unsupported(U3), _), R3 = U3),
+    check('a recursion is refused (no declarations written yet)', R3, recursion(f)).
 
 %% A target whose language this machine has, else the section says so.
 tp_here(cocolog).

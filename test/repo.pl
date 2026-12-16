@@ -19,6 +19,8 @@
 :- use_module(library(reasoning/coding/repo/loop)).
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/repo/kinds)).
+:- use_module(library(reasoning/coding/repo/option_ir)).
+:- use_module(library(reasoning/coding/compiler/cicili)).
 
 main :-
     forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, loop_rules, loop, kind]), once(S)),
@@ -455,7 +457,9 @@ options :-
         absolute_file_name(C, CA), atom_concat(CA, '/cocolog', Exe), exists_file(Exe),
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
         exists_directory(Ci)
-    ->  options_ab(CA, Exe, Ci, R)
+    ->  option_ir(S, PIR),
+        program_cicili(PIR, [prefix(th_create3_)], RIR),
+        options_ab(CA, Exe, Ci, RIR)
     ;   format("  SKIP the build: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
     ).
 
@@ -482,7 +486,7 @@ options_ab(C, Exe, Ci, Reader) :-
     atom_codes(T1, Cs1), write_file_from_codes(F, Cs1),
     format(atom(Build), 'cd ''~w'' && mkdir -p library && env CICILI=''~w'' OUT=''~w/library'' sh modules/thread/build.sh > ''~w/build.log'' 2>&1', [W, Ci, W, Dir]),
     proc_run(Build, 900000, _, BE),
-    check('8df0ac1''s thread module builds with the written reader in place of its own', BE, 0),
+    check('8df0ac1''s thread module builds with the reader written from the IR (option_ir/2, coding/compiler/cicili.pl) in place of its own', BE, 0),
     format(atom(Lib), '~w/library:~w/library', [W, C]),
     notdone_proposals('coding/repo/fixtures/thread_create.md', batch, TC),
     notdone_spec(C, b323c42, 'thread_create/3', TC, Spec),

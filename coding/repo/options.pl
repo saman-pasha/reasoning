@@ -45,7 +45,8 @@
             option_calls/2,
             option_registrations/2,
             swipl_source/2,
-            option_reader/3
+            option_reader/3,
+            or_default_number/2
           ]).
 
 :- use_module(library(process)).
@@ -574,3 +575,4 @@ or_locals(Opts, Locals) :-
     ;   Ls = Ls0
     ),
     atomic_list_concat(Ls, Locals).
+

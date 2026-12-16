@@ -12,6 +12,74 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.33.0: the Cicili writer (stage 5's general path, step 5f)
+
+coding/compiler/cicili.pl writes a program of the IR as Cicili over
+Cocolog's module SDK, by rules, no model, as the IR's other writers write
+Cocolog's Prolog, Python and C. **The proof**: swipl's option table for
+thread_create/3, made a program of the IR (coding/repo/option_ir.pl) and
+written by this writer, put in 8df0ac1's thread module in place of its
+reader, builds at the first build and answers thread_create/3's 24 goals
+as swipl 9.0.4 does -- the proof 2.31.0's text writer passed, now by the
+general path: swipl's table, the IR, the writer.
+
+- **What it writes**: a record as a struct with its init function; a
+  function `(static)`, after what it calls; a predicate answering by the
+  SDK's protocol (1, 0, or a raise's answer); a function that can raise
+  (a throw, an int add or sub, a call of one that can, a host predicate)
+  answering 1 or the raise's answer, its value through a last parameter
+  `out'; any other function returning its value. A call passes a raise
+  on; a predicate's call that failed, and a unification that failed, give
+  their bindings back (coco_m_mark, coco_m_undo).
+- **The SDK map** is facts of the writer's: each test of a term the SDK's
+  call or a helper over it, where the SDK reads otherwise than Prolog --
+  coco_m_is_atom is true of [], so an atom is that and no []; an ISO
+  formal its SDK raiser (instantiation, type, domain, existence,
+  permission, resource, evaluation, uninstantiation where the SDK has
+  it, else coco_m_error_msg). `sdk(Names)' names what the target's SDK
+  declares, and a raiser not there is refused as missing_raiser(Formal).
+- **The rules the live runs taught are the writer's properties**: every
+  local declared once at the function's head with `. VALUE', nil, aof, no
+  C in (code ...), each name once, callees first. Its text passes the
+  loop's form check, its brackets balance.
+- **Refused, never written wrong**: unsupported(What) for what it does
+  not write yet (t_var, term_eq, t_compound outside a throw, lists of
+  values, strings beyond eq and ne, floats, mul, quot, rem, neg, abs),
+  and a recursion (no declarations written yet).
+
+To the IR (coding/ir/program.pl): **records** (`record(R, Fields)`, the
+type rec(R) passed by its place, new_record, field, set_field, reset);
+**same_cell(A, B)**, one term and not two equal ones; atom_text([]) is
+"[]", as swipl's C takes [] for an atom; a type error of an unbound
+culprit is an instantiation error, as PL_error() and coco_m_type_error()
+make it.
+
+**The kind writes its reader by the IR now** (coding/repo/kinds.pl): the
+stub run of thread_create/3 is accepted in one attempt with it, the
+writers' share 62.7 % (58 % with the text writer's shorter reader).
+options.pl's text writer stays for its own checks; the kind no longer
+calls it.
+
+The modules of the IR load by the library path now (`library(reasoning/
+coding/ir/...)'), so a loop run from any directory loads them.
+
+PROVED: test/program.pl GREEN (155 checks; 9 new: records, same_cell and
+the unbound culprit in the reference; the writer's text with none of the
+forms the live runs broke and its brackets balanced; the SDK's protocol,
+the undoing of bindings, an atom that is no [], the raisers; callees
+first; every unification's undoing; the option reader's signatures;
+missing_raiser; unsupported; a recursion refused). test/repo.pl GREEN
+with REPO_CHECKOUT (117 checks): the A/B build of the reader written from
+the IR (24 goals as swipl's), the kind's stub run accepted with it.
+test/derive.pl, test/infer.pl, test/plan.pl, test/answer.pl and
+coding/test.pl GREEN. The first cut's faults the checks found: the
+order of the functions left a choice point a failed check backtracked
+into; the reference's reset set its fields inside forall/2, which undoes
+setarg/3; and the IR's modules loaded by paths relative to the working
+directory. Five arms, each red: an atom that takes [] in; a unification's
+failure not undone; a record parameter no pointer; no function taken to
+raise; reset by forall/2. cocolint clean.
+
 ## 2.32.0: the IR for systems code (stage 5's general path, step 5e)
 
 The owner's decision of 2026-12-16: the model is a knowledge base, and

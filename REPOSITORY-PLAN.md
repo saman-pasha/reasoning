@@ -402,7 +402,10 @@ writers, and the model answers only questions of fact.
 - **5f. The Cicili writer** from the IR, over the SDK map read from
   lib/sdk.cicili's declarations. Proof: the option reader of 2.31.0, made
   again as IR and written by this writer, answers the 24 goals as the
-  text writer's does.
+  text writer's does. **Done at 2.33.0** (STATUS.md): coding/compiler/
+  cicili.pl, the reader made by coding/repo/option_ir.pl; it builds in
+  8df0ac1's module at the first build and answers the 24 goals; the
+  kind writes its reader by this path.
 - **5g. The C reader** of swipl's foreign predicates, with the API facts
   of the PL_* calls they use: first pl_thread_create(), then the foreign
   predicates of the acceptance set.

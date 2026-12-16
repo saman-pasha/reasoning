@@ -143,6 +143,14 @@
 %%     host(H, PTs, T)            a function the target system has and the
 %%                                program calls: its parameter types and
 %%                                its type (pred: a bool)
+%%     record(R, Fields)          (since 2.33.0) a record, a C struct:
+%%                                Fields field(F, T, Default), T int,
+%%                                bool, string or term, Default a literal
+%%                                of T or none (a string or a term not
+%%                                given); the type rec(R) is a record
+%%                                PASSED BY ITS PLACE, so a function that
+%%                                sets a field of its parameter sets the
+%%                                caller's
 %%
 %% Statements: succeed and fail (a predicate's ends); throw(F), F a
 %% term, which raises the ISO error error(F, Context), the Context the
@@ -161,7 +169,19 @@
 %% unify(A, B), a bool, true where the two unify (bindings kept), false
 %% where they do not (none made); term_eq(A, B), a bool, identity (==).
 %% A table: table_has(Tb, K), a bool; table_get(Tb, K) (a key not there
-%% raises key_error). A host: host(H, Args).
+%% raises key_error). A host: host(H, Args). A record (since 2.33.0):
+%% new_record(R), a record with its defaults, as an assignment's value;
+%% field(var(V), F); the statements set_field(var(V), F, E) and
+%% reset(var(V)), its fields back to their defaults. A failure undoes
+%% what the failed call wrote into a record, as it undoes its bindings;
+%% a target writes fields in place and keeps them, so a program reads no
+%% record a call that failed or raised wrote. same_cell(A, B) (since
+%% 2.33.0), a bool: A and B are one term, not two equal ones (swipl's
+%% same_term/2): a cycle's walkers meet so. atom_text([]) is "[]" (since
+%% 2.33.0): swipl's C takes [] for an atom, where Prolog's atom/1 does
+%% not. throw(type_error(T, C)) of an unbound C raises instantiation_error
+%% (since 2.33.0), as swipl's PL_error() and Cocolog's
+%% coco_m_type_error() make it.
 %%
 %% What raises: a term read of a term that is not of its kind (atom_text
 %% of no atom, head of no list cell) raises term_kind; arg outside 1 ..
@@ -187,8 +207,9 @@
 %% return_value(F, Want, Got), missing_value(F), value_in_none(F),
 %% missing_return(F) and dead_code(F, Stmt); for systems code also
 %% missing_end(F), return_in_pred(F), end_outside_pred(F, Stmt),
-%% unknown_table(F, Tb), unknown_host(F, H), table_type(Tb, KT, VT) and
-%% host_type(H, PTs, T). A variable must be defined
+%% unknown_table(F, Tb), unknown_host(F, H), table_type(Tb, KT, VT),
+%% host_type(H, PTs, T), and since 2.33.0 record_type(R),
+%% unknown_record(F, R) and unknown_field(F, R, Field). A variable must be defined
 %% on every path before it is read: one an if defines in one branch alone
 %% is not defined after it, and one a while's body defines is not defined
 %% after the loop. A name is a lower-case letter, then letters, digits
@@ -311,12 +332,21 @@ pgc_program(Name, Defs, Es0, Es) :-
             Sigs0),
     findall(host(H)-sig(PTs, T), member(host(H, PTs, T), Good), HSigs),
     findall(table(Tb)-tab(KT, VT), member(table(Tb, KT, VT), Good), TSigs),
-    append([Sigs0, HSigs, TSigs], Sigs),
+    findall(record(R)-rec(Fs), member(record(R, Fs), Good), RSigs),
+    append([Sigs0, HSigs, TSigs, RSigs], Sigs),
     pgc_duplicates(Good, Es2, Es3),
     pgc_decls(Good, Es3, Es4),
     pgc_functions(Good, Sigs, Es4, Es).
 
 %% A table's or a host's declaration (since 2.32.0): its name, its types.
+%% a record field's default: a literal of its type, or none (a term or a
+%% string not given)
+pgc_default(int, int(N)) :- integer(N).
+pgc_default(bool, bool(B)) :- memberchk(B, [true, false]).
+pgc_default(string, string(S)) :- pgc_string(S).
+pgc_default(string, none).
+pgc_default(term, none).
+
 pgc_decls([], Es, Es).
 pgc_decls([D|Ds], Es0, Es) :-
     (   D = table(Tb, KT, VT)
@@ -327,6 +357,11 @@ pgc_decls([D|Ds], Es0, Es) :-
     ->  pgc_name_ok(H, Es0, Es1),
         (   forall(member(PT, PTs), pgc_type(PT)), ( pgc_type(T) ; memberchk(T, [none, pred]) )
         ->  Es1 = Es2 ; Es1 = [host_type(H, PTs, T)|Es2] )
+    ;   D = record(R, Fs)
+    ->  pgc_name_ok(R, Es0, Es1),
+        (   forall(member(field(FN, FT, FD), Fs),
+                   ( pgc_name(FN), memberchk(FT, [int, bool, string, term]), pgc_default(FT, FD) ))
+        ->  Es1 = Es2 ; Es1 = [record_type(R)|Es2] )
     ;   Es0 = Es2
     ),
     pgc_decls(Ds, Es2, Es).
@@ -355,6 +390,7 @@ pgc_defs_shape([D|Ds], Good, Es0, Es) :-
             forall(member(P, Ps), P = param(_, _))
         ;   D = table(_, _, _)
         ;   D = host(_, PTs, _), is_list(PTs)
+        ;   D = record(_, Fs), is_list(Fs), forall(member(F, Fs), F = field(_, _, _))
         )
     ->  Good = [D|Good1], Es0 = Es1
     ;   Good = Good1, Es0 = [shape(function, D)|Es1]
@@ -362,7 +398,7 @@ pgc_defs_shape([D|Ds], Good, Es0, Es) :-
     pgc_defs_shape(Ds, Good1, Es1, Es).
 
 pgc_duplicates(Defs, Es0, Es) :-
-    findall(F, ( member(D, Defs), ( D = function(F, _, _, _) ; D = table(F, _, _) ; D = host(F, _, _) ) ), Fs),
+    findall(F, ( member(D, Defs), ( D = function(F, _, _, _) ; D = table(F, _, _) ; D = host(F, _, _) ; D = record(F, _) ) ), Fs),
     msort(Fs, Sorted),
     findall(duplicate_function(F), ( append(_, [F, F|_], Sorted) ), Dups0),
     sort(Dups0, Dups),
@@ -393,6 +429,7 @@ pgc_type(float).
 pgc_type(bool).
 pgc_type(string).
 pgc_type(term).
+pgc_type(rec(R)) :- atom(R).
 pgc_type(list(T)) :- pgc_type(T).
 
 pgc_params([], _, Env, Env, Es, Es).
@@ -469,6 +506,13 @@ pgc_stmt(table_put(Tb, K, V), Ctx, Env, Env, no, Es0, Es) :- !,
     pgc_table(Ctx, Env, table_put(Tb, K, V), Tb, K, Es0, Es1, VT),
     pgc_expr(Ctx, Env, V, TV, Es1, Es2),
     pgc_want(Ctx, table_put(Tb, K, V), VT, TV, Es2, Es).
+pgc_stmt(set_field(var(V), FN, E), Ctx, Env, Env, no, Es0, Es) :- !,
+    pgc_field(Ctx, Env, V, FN, set_field(var(V), FN, E), FT, Es0, Es1),
+    pgc_expr(Ctx, Env, E, TE, Es1, Es2),
+    ( FT == error -> Es2 = Es ; pgc_want(Ctx, set_field(var(V), FN, E), FT, TE, Es2, Es) ).
+pgc_stmt(reset(var(V)), Ctx, Env, Env, no, Es0, Es) :- !,
+    Ctx = c(F, _, _),
+    (   memberchk(V-rec(_), Env) -> Es0 = Es ; Es0 = [type(F, reset(var(V)), record, V)|Es] ).
 pgc_stmt(table_remove(Tb, K), Ctx, Env, Env, no, Es0, Es) :- !,
     pgc_table(Ctx, Env, table_remove(Tb, K), Tb, K, Es0, Es, _).
 pgc_stmt(do(host(H, As)), Ctx, Env, Env, no, Es0, Es) :-
@@ -601,6 +645,11 @@ pgc_expr(Ctx, Env, t_is(Kind, A), T, Es0, Es) :-
     ;   TA == term -> T = bool, Es1 = Es
     ;   Ctx = c(F, _, _), T = error, Es1 = [type(F, t_is(Kind, A), term, TA)|Es]
     ).
+pgc_expr(Ctx, _, new_record(R), T, Es0, Es) :- !,
+    Ctx = c(F, Sigs, _),
+    (   memberchk(record(R)-rec(_), Sigs) -> T = rec(R), Es0 = Es ; T = error, Es0 = [unknown_record(F, R)|Es] ).
+pgc_expr(Ctx, Env, field(var(V), FN), T, Es0, Es) :- !,
+    pgc_field(Ctx, Env, V, FN, field(var(V), FN), T, Es0, Es).
 pgc_expr(Ctx, Env, table_has(Tb, K), T, Es0, Es) :- !,
     pgc_table(Ctx, Env, table_has(Tb, K), Tb, K, Es0, Es, VT),
     ( VT == error -> T = error ; T = bool ).
@@ -628,12 +677,26 @@ pgc_term_expr(head(A), [A], [term], term).
 pgc_term_expr(tail(A), [A], [term], term).
 pgc_term_expr(unify(A, B), [A, B], [term, term], bool).
 pgc_term_expr(term_eq(A, B), [A, B], [term, term], bool).
+pgc_term_expr(same_cell(A, B), [A, B], [term, term], bool).
 
 pgc_all_fit([], []).
 pgc_all_fit([T|Ts], [W|Ws]) :- pgc_fits(T, W), pgc_all_fit(Ts, Ws).
 
 pgc_want(_, _, W, T, Es, Es) :- pgc_fits(T, W), !.
 pgc_want(c(F, _, _), E, W, T, [type(F, E, W, T)|Es], Es).
+
+%% A record's field: V a variable of a record type, FN a field of it; FT
+%% its type, `error' where a fault was said
+pgc_field(Ctx, Env, V, FN, E, FT, Es0, Es) :-
+    Ctx = c(F, Sigs, _),
+    (   memberchk(V-rec(R), Env), memberchk(record(R)-rec(Fs), Sigs)
+    ->  (   memberchk(field(FN, FT0, _), Fs) -> FT = FT0, Es0 = Es
+        ;   FT = error, Es0 = [unknown_field(F, R, FN)|Es]
+        )
+    ;   memberchk(V-_, Env)
+    ->  FT = error, Es0 = [type(F, E, record, V)|Es]
+    ;   FT = error, Es0 = [undefined(F, V)|Es]
+    ).
 
 %% A table named by the program, and its key of the table's key type: VT
 %% the table's value type, `error' where a fault was said
@@ -824,7 +887,8 @@ pgc_sigs(program(_, Defs), Sigs) :-
             Sigs0),
     findall(host(H)-sig(PTs, T), member(host(H, PTs, T), Defs), HSigs),
     findall(table(Tb)-tab(KT, VT), member(table(Tb, KT, VT), Defs), TSigs),
-    append([Sigs0, HSigs, TSigs], Sigs).
+    findall(record(R)-rec(Fs), member(record(R, Fs), Defs), RSigs),
+    append([Sigs0, HSigs, TSigs, RSigs], Sigs).
 
 %% The parts of systems code a program uses (since 2.32.0), sorted: term,
 %% pred, table, host; [] for a program of values alone. A writer that
@@ -835,6 +899,7 @@ program_systems(program(_, Defs), Parts) :-
 
 pgy_part(Defs, table) :- memberchk(table(_, _, _), Defs).
 pgy_part(Defs, host) :- memberchk(host(_, _, _), Defs).
+pgy_part(Defs, record) :- memberchk(record(_, _), Defs).
 pgy_part(Defs, pred) :- memberchk(function(_, _, pred, _), Defs).
 pgy_part(Defs, term) :-
     member(function(_, Ps, T, B), Defs),
@@ -860,7 +925,7 @@ pgy_term_construct(t_cons/2). pgy_term_construct(t_compound/2). pgy_term_constru
 pgy_term_construct(atom_text/1). pgy_term_construct(int_value/1). pgy_term_construct(functor_name/1).
 pgy_term_construct(functor_arity/1). pgy_term_construct(arg/2). pgy_term_construct(head/1).
 pgy_term_construct(tail/1). pgy_term_construct(unify/2). pgy_term_construct(term_eq/2).
-pgy_term_construct(throw/1).
+pgy_term_construct(throw/1). pgy_term_construct(same_cell/2).
 
 %% Every variable name an expression, a statement or a list of them reads.
 program_reads(Terms, Names) :-
@@ -937,7 +1002,7 @@ pge_ends(if(_, Th, El)) :- program_ends(Th), program_ends(El).
 
 %% ---- the reference ----------------------------------------------------------------
 
-:- use_module('coding/ir/owned.pl').
+:- use_module(library(reasoning/coding/ir/owned)).
 
 :- dynamic pgi_traced/5.
 
@@ -1150,11 +1215,25 @@ pgi_stmt(do(call(G, As)), Defs, _, Env, normal(Env)) :-
 pgi_stmt(succeed, _, _, _, ended('$pgi_succeeded')).
 pgi_stmt(fail, _, _, _, ended('$pgi_failed')).
 pgi_stmt(throw(E), Defs, _, Env, _) :-
-    pgi_eval(E, Defs, Env, X),
+    pgi_eval(E, Defs, Env, X0),
+    %% a type error whose culprit is unbound is an instantiation error, as
+    %% swipl's PL_error() and Cocolog's coco_m_type_error() make it
+    (   X0 = type_error(Ty, C), var(C), Ty \== variable -> X = instantiation_error ; X = X0 ),
     throw(pgi_error(X)).
 pgi_stmt(table_put(Tb, K, V), Defs, _, Env, normal(Env)) :-
     pgi_evals([K, V], Defs, Env, [XK, XV]),
     pgi_table_update(Tb, XK, put(XV)).
+pgi_stmt(set_field(var(V), FN, E), Defs, _, Env, normal(Env)) :-
+    pgi_eval(E, Defs, Env, X),
+    memberchk(V=R, Env),
+    pgi_field_pos(Defs, R, FN, P),
+    setarg(P, R, X).
+pgi_stmt(reset(var(V)), Defs, _, Env, normal(Env)) :-
+    memberchk(V=R, Env),
+    arg(1, R, RN),
+    memberchk(record(RN, Fs), Defs),
+    %% a walk, not forall/2: a forall's setarg/3 is undone as it ends
+    pgi_reset(Fs, 2, R).
 pgi_stmt(table_remove(Tb, K), Defs, _, Env, normal(Env)) :-
     pgi_eval(K, Defs, Env, XK),
     pgi_table_update(Tb, XK, remove).
@@ -1300,7 +1379,10 @@ pgi_eval(t_is(Kind, A), Defs, Env, X) :-
     ( pgi_term_is(Kind, XA) -> X = true ; X = false ).
 pgi_eval(atom_text(A), Defs, Env, X) :-
     pgi_eval(A, Defs, Env, XA),
-    ( atom(XA) -> atom_string(XA, X) ; throw(program_error(term_kind)) ).
+    (   atom(XA) -> atom_string(XA, X)
+    ;   XA == [] -> X = "[]"
+    ;   throw(program_error(term_kind))
+    ).
 pgi_eval(int_value(A), Defs, Env, X) :-
     pgi_eval(A, Defs, Env, XA),
     ( integer(XA) -> X = XA ; throw(program_error(term_kind)) ).
@@ -1335,6 +1417,17 @@ pgi_eval(unify(A, B), Defs, Env, X) :-
 pgi_eval(term_eq(A, B), Defs, Env, X) :-
     pgi_evals([A, B], Defs, Env, [XA, XB]),
     ( XA == XB -> X = true ; X = false ).
+pgi_eval(new_record(R), Defs, _, X) :-
+    memberchk(record(R, Fs), Defs),
+    findall(V, ( member(field(_, _, D), Fs), pgi_default(D, V) ), Vs),
+    X =.. ['$r', R|Vs].
+pgi_eval(field(var(V), FN), Defs, Env, X) :-
+    memberchk(V=R, Env),
+    pgi_field_pos(Defs, R, FN, P),
+    arg(P, R, X).
+pgi_eval(same_cell(A, B), Defs, Env, X) :-
+    pgi_evals([A, B], Defs, Env, [XA, XB]),
+    ( same_term(XA, XB) -> X = true ; X = false ).
 pgi_eval(table_has(Tb, K), Defs, Env, X) :-
     pgi_eval(K, Defs, Env, XK),
     pgi_table_pairs(Tb, Ps),
@@ -1378,6 +1471,23 @@ pgi_term_is(compound, X) :- compound(X).
 pgi_term_is(callable, X) :- callable(X).
 pgi_term_is(cons, X) :- pgi_cell(X).
 pgi_term_is(nil, X) :- X == [].
+
+%% a record of the reference: '$r'(Name, F1, ..., Fn), changed in place by
+%% setarg/3; a field's place in it, and a default's value
+pgi_field_pos(Defs, R, FN, P) :-
+    arg(1, R, RN),
+    memberchk(record(RN, Fs), Defs),
+    nth1(I, Fs, field(FN, _, _)), !,
+    P is I + 1.
+
+pgi_reset([], _, _).
+pgi_reset([field(_, _, D)|Fs], P, R) :-
+    pgi_default(D, X), setarg(P, R, X),
+    P1 is P + 1,
+    pgi_reset(Fs, P1, R).
+
+pgi_default(none, '$none') :- !.
+pgi_default(D, X) :- pgi_eval(D, [], [], X).
 
 %% a list's cell, [H|T]
 pgi_cell(X) :- nonvar(X), X = [_|_].

@@ -12,8 +12,11 @@
 %% loadable module's predicate that takes an option list as swipl's
 %% does. Its writers:
 %%
-%%   - the option reader (options:option_reader/3) from swipl's table,
-%%     read from Sources (swipl's src/ files, options:option_spec/3), put
+%%   - the option reader from swipl's table, read from Sources (swipl's
+%%     src/ files, options:option_spec/3), made a program of the IR
+%%     (option_ir:option_ir/2) and written by the Cicili writer
+%%     (coding/compiler/cicili.pl) since 2.33.0, through 2.32 by
+%%     options:option_reader/3's text, put
 %%     in modules/MODULE/MODULE.cicili before the leading comment of the
 %%     module's first function (the reader calls the SDK alone; Cicili
 %%     wants a definition before its first use);
@@ -61,11 +64,17 @@
 
 :- use_module(library(process)).
 :- use_module(library(reasoning/coding/repo/options)).
+:- use_module(library(reasoning/coding/repo/option_ir)).
+:- use_module(library(reasoning/coding/compiler/cicili)).
 
 %% the reader a kind writes
 kind_reader(option_list(N/A, _, P, Srcs), Spec, Reader) :-
     option_spec(Srcs, N/A, Spec),
-    option_reader(Spec, P, Reader).
+    %% through the IR since 2.33.0: swipl's table, the reader as a program
+    %% of the IR (option_ir/2), written by the Cicili writer
+    option_ir(Spec, Program),
+    atom_concat(P, '_', Prefix),
+    program_cicili(Program, [prefix(Prefix)], Reader).
 
 kind_write(K, W, Parts) :-
     kind_write(K, W, [], Parts).
