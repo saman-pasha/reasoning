@@ -29,7 +29,7 @@
 :- use_module(library(reasoning/coding/repo/c_facts)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, loop_rules, loop, kind, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, loop_rules, loop, kind, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -406,6 +406,51 @@ notdone_counts(C, Title, Proposals, Exe, Lib, NA/NR, Differ) :-
     notdone_sets(Fs, Acc, Reg),
     length(Acc, NA), length(Reg, NR),
     findall(T, ( member(goal(_, Id, _, T), Fs), memberchk(Id, Acc) ), Differ).
+
+%% ---- the general acceptance: its set, and what the reasoning lacks (2.40.0) ----
+%%
+%% REPOSITORY-PLAN.md's general acceptance, beside thread_create/3 (options):
+%% normalize_space/2 (text), char_conversion/2 with current_char_conversion/2
+%% (state) and library(option) (a library written in Prolog), each a
+%% predicate master does not define and NOTDONE.md does not list. Their
+%% goals are coding/repo/fixtures/*.md, their answers swipl's; the C of the
+%% two of swipl's C is coding/repo/fixtures/swipl_*.c, translated with no
+%% fact to name what the reasoning lacks for each.
+
+acceptance_set :-
+    section('the general acceptance: the set, its goals, and what the reasoning lacks for each'),
+    (   repo_checkout(C), have_swipl,
+        (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
+        absolute_file_name(B, BA),
+        atom_concat(BA, '/cocolog', BExe), atom_concat(BA, '/library', BLib),
+        notdone_version(BExe, '3.82.1')
+    ->  findall(T-N, ( member(T-F-Bt, ['normalize_space/2'-'normalize_space.md'-batch,
+                                       'char_conversion/2'-'char_conversion.md'-alone,
+                                       'option/2'-'option.md'-batch]),
+                       atom_concat('coding/repo/fixtures/', F, P),
+                       notdone_proposals(P, Bt, Ps),
+                       notdone_counts(C, T, Ps, BExe, BLib, N, _) ), TNs),
+        check('the set''s specifications from master (3.82.1), no item of NOTDONE.md: each goal''s answer swipl''s, every one different now',
+              TNs, ['normalize_space/2'-15/0, 'char_conversion/2'-10/0, 'option/2'-10/0])
+    ;   format("  SKIP the specifications: they want REPO_CHECKOUT, swipl 9.0.4 and a 3.82.1 build (NOTDONE_BEFORE, ../cocolog)~n", [])
+    ),
+    acceptance_dry('coding/repo/fixtures/swipl_normalize_space.c', normalize_space, R1),
+    check('normalize_space/2 with no fact: its output to the sink its first argument names is no API fact''s (setupOutputRedirect)',
+          R1, [missing-[redir_context], cond_assign-[setupOutputRedirect], system-[unknown]]),
+    acceptance_dry('coding/repo/fixtures/swipl_char_conversion.c', pl_char_conversion, R2),
+    check('char_conversion/2 with no fact: PL_get_char no API fact''s, its table a C array',
+          R2, [missing-['PL_get_char'], missing-['char_conversion_table[]']]),
+    acceptance_dry('coding/repo/fixtures/swipl_char_conversion.c', pl_current_char_conversion, R3),
+    (   member(system-N3, R3), memberchk('FRG_REDO', N3), member(system-N4, R3), memberchk('ForeignRedoInt', N4)
+    ->  W3 = nondeterministic ; W3 = R3 ),
+    check('current_char_conversion/2 with no fact: a nondeterministic foreign predicate (FRG_REDO, ForeignRedoInt), which the IR has no form for',
+          W3, nondeterministic).
+
+%% the open parts of a C function of swipl's translated with no fact
+acceptance_dry(File, CName, Opens) :-
+    read_file_to_codes(File, Cs), atom_codes(T, Cs),
+    swipl_program(T, CName, [facts([])], R),
+    (   R = open(_, Os) -> findall(W-Ns, member(open(_, W, Ns), Os), Opens) ; Opens = R ).
 
 %% ---- swipl's option tables and the reader written from one (2.31.0) --------
 %%

@@ -12,6 +12,59 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.40.0: the general acceptance, its set and what the reasoning lacks (step GA1)
+
+The owner's choice (2026-12-16): the general acceptance of stage 5's
+general path. REPOSITORY-PLAN.md asks for predicates from the list of
+swipl's system predicates Cocolog does not define -- at least one of
+text, one with options, one with state, and one library predicate written
+in Prolog -- each done from master with no line of code from the model.
+The list counted again on master (3.82.1): 338 of swipl 9.0.4's 662
+system predicates whose names do not begin with `$` are not answered.
+
+The set, beside thread_create/3 (options; 19 of 23 goals at the sixth
+live run, 2.39.0):
+
+| group | predicates | swipl's source | goals |
+|---|---|---|---|
+| text | normalize_space/2 | os/pl-ctype.c, C | 15 |
+| state | char_conversion/2, current_char_conversion/2 | pl-read.c, C (a table of 257 characters) | 10 |
+| library in Prolog | option/2,3, select_option/3,4, merge_options/3 | library/option.pl | 10 |
+
+- **A predicate that is no NOTDONE.md item** (notdone.pl): where the title
+  names no item and is an indicator, the specification is its probe (the
+  call with unbound arguments, its formal error or none) and the goals of
+  the proposals, each answer swipl's, run by the oracle. Through 2.39.0 a
+  specification came from an item alone.
+- **The goals** (coding/repo/fixtures/normalize_space.md, char_conversion.md,
+  option.md, compare blocks as the claim check takes them): the outputs
+  to an atom, a string, codes, chars and codes with a tail, and swipl's
+  three refusals; the table read back after a write, enumerated, counted,
+  each goal putting it back and run alone; the options read, defaulted,
+  selected and merged. All 35 answer otherwise on master; none the same.
+- **swipl's C of the two C predicates** (fixtures/swipl_normalize_space.c,
+  swipl_char_conversion.c: swipl's lines as they stand), translated with
+  no fact, names what the reasoning lacks:
+
+| predicate | what stays open |
+|---|---|
+| normalize_space/2 | the output to the sink its first argument names (`setupOutputRedirect`, a `redir_context`); its helpers loop over characters |
+| char_conversion/2 | `PL_get_char`, no API fact; the table a C array |
+| current_char_conversion/2 | a nondeterministic foreign predicate (`FRG_REDO`, `ForeignRedoInt`), which the IR has no form for |
+| library(option) | no kind takes a library written in Prolog |
+
+Next (REPOSITORY-PLAN.md): GA2 the library kind, GA3 the state, GA4 the
+text, GA5 the live runs.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (174 checks, no SKIP; 4
+new, the section `acceptance_set`: the set's specifications from master,
+15, 10 and 10 goals, every one different; and the three named gaps).
+test/program.pl, test/plan.pl, test/derive.pl, test/infer.pl,
+test/answer.pl, coding/test.pl and test/version.pl GREEN. Two arms, each
+red at the specifications' check: no specification of a predicate that
+is no item (none made); no probe (14, 9 and 9). cocolint: 0 HARD, 0 WARN
+over the two files.
+
 ## 2.39.0: facts that do not agree with each other, and the sixth live run
 
 The fifth live run of the knowledge step (2.38.0) lost six goals to facts

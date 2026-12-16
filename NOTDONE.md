@@ -53,9 +53,11 @@ out of this file; when a release finds a new one, it comes here.
   and gave up at its six calls (STATUS.md has what each try taught). The
   sixth (2.39.0, with the check of facts that do not agree) built at its
   first attempt with one question: 19 of the 23 goals as swipl, none
-  moved, 4 left (three of aliases, and the `inherit_from` gap). Next: the
-  items below, then the general acceptance (REPOSITORY-PLAN.md). Stage 6
-  is open.
+  moved, 4 left (three of aliases, and the `inherit_from` gap). The
+  general acceptance began at 2.40.0: its set (normalize_space/2,
+  char_conversion/2 with current_char_conversion/2, library(option)),
+  their specifications, and what the reasoning lacks for each, named.
+  Next: its steps GA2 to GA5 (REPOSITORY-PLAN.md), then stage 6.
 - **The knowledge step's live run, what is open** (2.38.0):
   - the aliases (the sixth try's three goals): the model says Cocolog
     keeps no table of aliases (`threadTable` none), where the stub's facts

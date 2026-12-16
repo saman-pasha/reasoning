@@ -452,6 +452,37 @@ writers, and the model answers only questions of fact.
   questions asked, their tokens and the reasoning's share are measured
   for each. Then stage 6, as written below, is this loop with the model
   cut off.
+  In steps, each a release:
+  - **GA1. The set and what the reasoning lacks. Done at 2.40.0**
+    (STATUS.md): beside thread_create/3 (options), normalize_space/2
+    (text), char_conversion/2 with current_char_conversion/2 (state) and
+    library(option)'s option/2,3, select_option/3,4 and merge_options/3
+    (a library written in Prolog) -- each missing on master (3.82.1, 338
+    of swipl's 662 system predicates are) and no item of NOTDONE.md, so
+    a specification takes a predicate's indicator (notdone.pl): its
+    probe and the goals of coding/repo/fixtures/*.md, 15, 10 and 10,
+    their answers swipl's. Translated with no fact, swipl's C names what
+    the reasoning lacks: an output to the sink an argument names
+    (setupOutputRedirect) and loops over characters (normalize_space/2);
+    PL_get_char and a C array as the module's state (char_conversion/2);
+    a nondeterministic foreign predicate (current_char_conversion/2); and
+    no kind takes a library written in Prolog.
+  - **GA2. The library kind** (library(option)): the reasoning carries a
+    swipl library written in Prolog as Cocolog carries the others, by the
+    repository's own rules (lib/swipl, the autoload tables, the lists of
+    tools/det and tools/props run again under the reference swipl).
+  - **GA3. State** (the two conversions): API facts for PL_get_char and
+    PL_unify_char; a C array the module's state, its first entries the
+    loop of its initialiser; a nondeterministic foreign predicate (its
+    first call and its redo over a counted context) as an enumeration of
+    the IR's.
+  - **GA4. Text** (normalize_space/2): loops translated; text read
+    (PL_get_text, a character at a time) and the output to a sink (an
+    atom, a string, codes, chars, codes with a tail) as API facts and
+    forms of the IR.
+  - **GA5. The live runs**, measured per predicate: the calls, the
+    tokens, the facts asked and refused, the goals, the reasoning's
+    share.
 
 **Kept from what is there**: the oracle, the specification, the
 repository model, the loop's steps and its checks, the option tables'

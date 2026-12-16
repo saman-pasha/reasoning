@@ -34,6 +34,9 @@
 %%
 %%     notdone_items(+Checkout, +Commit, -Items)
 %%     notdone_spec(+Checkout, +Commit, +Title, +Proposals, -Spec)
+%%         (since 2.40.0 Title may be Name/Arity of a predicate the target
+%%         does not define and NOTDONE.md does not list: its probe and the
+%%         proposals' goals)
 %%     notdone_measure(+Spec, +OracleOptions, -Facts)
 %%     notdone_sets(+Facts, -Acceptance, -Regression)
 
@@ -267,9 +270,26 @@ nd_write_goal(D, S, G) :-
 %% spec(Item, Releases, Prelude, Goals): Prelude the goal texts run first;
 %% Goals g(Id, Text, Batch, Evidence), the prelude's goals first
 
-notdone_spec(Checkout, Commit, Title, Proposals, spec(Title, Releases, Prelude, Goals)) :-
+notdone_spec(Checkout, Commit, Title, Proposals, Spec) :-
     nd_lines(Checkout, Commit, Lines),
     nd_items(Lines, Items),
+    (   memberchk(item(Title, _, _, _, _, _), Items)
+    ->  nd_item_spec(Checkout, Commit, Lines, Items, Title, Proposals, Spec)
+    ;   nd_pi(Title, Name, Arity)
+    ->  nd_missing_spec(Title, Name, Arity, Proposals, Spec)
+    ).
+
+%% a predicate the target does not define, no item of NOTDONE.md (2.40.0,
+%% the general acceptance: one of swipl's system predicates the target
+%% does not answer, or a library's): the probe of its indicator, then the
+%% proposals' goals
+nd_missing_spec(Title, Name, Arity, Proposals, spec(Title, [], [], Goals)) :-
+    nd_probe(Name, Arity, G0),
+    findall(e(G, B, proposal(From)), member(proposal(From, G, B), Proposals), Es1),
+    nd_dedup([e(G0, batch, missing(Title))|Es1], [], Es),
+    findall(g(Id, G, B, Ev), nth1(Id, Es, e(G, B, Ev)), Goals).
+
+nd_item_spec(Checkout, Commit, Lines, Items, Title, Proposals, spec(Title, Releases, Prelude, Goals)) :-
     memberchk(item(Title, Releases, _, _, ISpans, Notes), Items),
     repo_discover(Checkout, Commit, Facts),
     nd_notes(Lines, Notes, Ps, Rows, NSpans),
