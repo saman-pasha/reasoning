@@ -12,6 +12,50 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.31.1: the kind in the loop, "a module predicate with an option list"
+
+`coding/repo/kinds.pl` holds the kinds; the first,
+`option_list(Name/Arity, Module, Prefix, Sources)`, writes three parts
+with no model (`kind_write/3`):
+
+- the option reader of 2.31.0, before the leading comment of the
+  module's first function -- it calls the SDK alone, and Cicili wants a
+  function defined before its first use; the first cut put it before the
+  sibling's function (thread_create/2's), the start's helper above that
+  called it, and the build stopped at `unknown symbol` (`kind_reader_insert/4`);
+- the predicate's row in the module's predicate table, after its
+  sibling's, in its spacing (`kind_row_insert/4`);
+- where swipl's predicate is a system predicate (asked of swipl), its row
+  of `*error-contexts*`, after the table's last row of a name sharing its
+  first word, unless it is there (`kind_ectx_insert/3`).
+
+The loop takes a task's `kind(K)` in a step of its own, `written`, after
+`planned`: the writers on the base, committed as `loop/TASK/0`, which the
+first attempt begins from. The prompt says what they wrote -- the parts,
+the struct, the defaults, the reader's signature -- and what is left: the
+predicate's C function, which the row names (`kind_prompt/4`); the
+sibling's function is a place of the prompt (`kind_places/3`). The share
+counts the writers' lines as the reasoning's, the model's being the
+attempts' diff from `loop/TASK/0`; the commit message names the parts
+(`kind_message/3`).
+
+The stub run: thread_create/3 from 1c4418c (the tree before db360be),
+its engine files db360be's so that the 3.82.4 binary serves and only the
+module builds; the writers write the reader (195 lines) and the row; the
+stub's reply is the rest of 8df0ac1's module, made as the diff from the
+writers' tree to 8df0ac1's module with the written reader for its own
+(`coding/repo/fixtures/kind_thread_stub.txt`: five edits, 181 lines in and
+25 out -- th_known, th_create_common, the start, at_exit and the alias in
+the job). One attempt: it builds, the 24 goals answer as swipl's, the
+`thread` case and the file case are green, and the writers' share of the
+commit is 58 % (282 lines against the model's 204).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (102 checks; 4 new: the
+error-context row placed once, and not again; the run's steps; the
+measure and the share). One arm red: with no `written` step, the stub's
+edits call a reader that is not there, and the loop gives up at its two
+rounds. cocolint clean.
+
 ## 2.31.0: swipl's option tables read, and the option reader written (stage 5)
 
 Stage 5 begins, at the owner's word: the kinds that recur, each a

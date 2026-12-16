@@ -307,8 +307,12 @@ in twelve ways.
 the `PL_scan_options()` calls (six of each in pl-thread.c, paired), and
 writes the Cicili reader from a table; put in place of 8df0ac1's
 hand-written reader, it answers thread_create/3's 24 goals as swipl does.
-Next: the kind in the loop (its writers applied before the model, the
-model asked for the start alone), then the acceptance run from master.
+**The kind is in the loop at 2.31.1**: `coding/repo/kinds.pl`, a step
+`written` that applies the writers (the reader, the module's row, the
+error-context row) before the first attempt and tells the model what they
+wrote; a stub run of thread_create/3 from 1c4418c is accepted in one
+attempt, the writers' share of its commit 58 %. Next: the acceptance run
+from master with a live model.
 
 ### Stage 6: the independence test
 

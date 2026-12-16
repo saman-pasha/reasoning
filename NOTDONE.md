@@ -19,8 +19,9 @@ out of this file; when a release finds a new one, it comes here.
   operators answer as swipl's, all 51 goals, and the loop committed it to
   Cocolog's `reasoning-coding-test` (`3ecd9c6`, 3.83.0; STATUS.md). Stage 5
   began at 2.31.0: swipl's option tables read and the option reader
-  written from them (proved on thread_create/3's module); the kind in the
-  loop and its acceptance run are next. Stage 6 is open.
+  written from them (proved on thread_create/3's module), 2.31.1 the kind
+  in the loop (its writers before the first attempt; a stub run accepted,
+  the writers' share 58 %); its live acceptance run is next. Stage 6 is open.
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
   as text (the branch's NOTDONE.md); `term_string/3` and

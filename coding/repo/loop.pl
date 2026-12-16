@@ -20,6 +20,11 @@
 %%     planned         the places to change (the notes' plan and the item's
 %%                     spans, found in the repository model), the change's
 %%                     kind, its rules, the cases to run
+%%     written         where the task has a kind (kind(K), library(reasoning/
+%%                     coding/repo/kinds)), its writers' parts on the base,
+%%                     a branch loop/TASK/0 the first attempt begins from;
+%%                     the prompt says what they wrote, and their lines are
+%%                     the reasoning's in the share (2.31.1)
 %%     focus(N)        the part of the plan attempt N works on, noted
 %%                     before its call (loop_focus_seq/6, 2.30.4)
 %%     patched(N)      the model's edits, applied on a branch of their own
@@ -61,6 +66,7 @@
 :- use_module(library(reasoning/coding/repo/oracle)).
 :- use_module(library(reasoning/coding/repo/discover)).
 :- use_module(library(reasoning/coding/repo/notdone)).
+:- use_module(library(reasoning/coding/repo/kinds)).
 :- use_module(library(reasoning/live)).
 
 :- dynamic(loop_row/4).
@@ -154,7 +160,9 @@ loop_next(_, _, chosen, worktree).
 loop_next(_, _, worktree, based).
 loop_next(_, _, based, specified).
 loop_next(_, _, specified, planned).
-loop_next(_, _, planned, patched(1)).
+loop_next(_, Options, planned, Next) :-
+    (   memberchk(kind(_), Options) -> Next = written ; Next = patched(1) ).
+loop_next(_, _, written, patched(1)).
 loop_next(_, _, focus(N), patched(N)).
 loop_next(Task, _, patched(N), Next) :-
     (   loop_data(Task, patched(N), patch(_, _, _, nothing, _))
@@ -419,12 +427,18 @@ loop_do(Task, Options, patched(N)) :-
     memberchk(base(Base), Options),
     (   loop_good_attempt(Task, N, K)
     ->  atomic_list_concat(['loop/', Task, '/', K], From)
+    ;   loop_data(Task, written, _)
+    ->  atomic_list_concat(['loop/', Task, '/0'], From)
     ;   From = Base
     ),
     atomic_list_concat(['loop/', Task, '/', N], Branch),
     loop_probe_make(Task, Options, N),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
-    loop_prompt(Task, Options, N, Kind, Places, Rules, Parts, Spec, System, User, Focus),
+    (   loop_data(Task, written, _), memberchk(kind(KK), Options), kind_places(KK, W, KPs)
+    ->  append(Places, KPs, Places1)
+    ;   Places1 = Places
+    ),
+    loop_prompt(Task, Options, N, Kind, Places1, Rules, Parts, Spec, System, User, Focus),
     (   Focus == none -> true ; loop_note(Task, focus(N), Focus) ),
     reason_live_stats(S0),
     (   catch(lv_ask(loop_patch, System, User, Reply), E, (print_message(error, E), fail))
@@ -490,11 +504,32 @@ loop_do(Task, _, accepted(N)) :-
 loop_do(Task, _, given_up(Why)) :-
     loop_note(Task, given_up(Why), kept).
 
+%% the kind's writers (2.31.1), on the base, a branch loop/TASK/0 of their
+%% own that the first attempt begins from
+loop_do(Task, Options, written) :-
+    loop_data(Task, worktree, W),
+    memberchk(base(Base), Options),
+    memberchk(kind(K), Options),
+    atomic_list_concat(['loop/', Task, '/0'], Branch),
+    loop_git(W, ['checkout -q -f -B ', Branch, ' ', Base], _),
+    kind_write(K, W, Parts),
+    findall(F, member(part(_, F, _), Parts), Fs0), sort(Fs0, Fs),
+    findall(['''', F, ''' '], member(F, Fs), Qs0), append(Qs0, Qs1), atomic_list_concat(Qs1, Qs),
+    loop_git(W, ['add -- ', Qs], _),
+    loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q -m ''loop ', Task, ' written'''], _),
+    loop_note(Task, written, written(Parts)).
+
 loop_do(Task, Options, documented) :-
     loop_data(Task, worktree, W),
     memberchk(base(Base), Options),
     loop_last_attempt(Task, N),
-    loop_git(W, ['diff --numstat ', Base, ' HEAD'], ModelStat0),
+    (   loop_data(Task, written, _)
+    ->  atomic_list_concat(['loop/', Task, '/0'], W0),
+        loop_git(W, ['diff --numstat ', Base, ' ', W0], WrittenStat),
+        loop_git(W, ['diff --numstat ', W0, ' HEAD'], ModelStat0)
+    ;   WrittenStat = [],
+        loop_git(W, ['diff --numstat ', Base, ' HEAD'], ModelStat0)
+    ),
     loop_write_docs(Task, Options, W, N, Version, DocFiles),
     findall(['''', F, ''' '], member(F, DocFiles), DQs0),
     append(DQs0, DQs1), atomic_list_concat(DQs1, DQs),
@@ -505,7 +540,7 @@ loop_do(Task, Options, documented) :-
     loop_git(W, ['reset -q --soft ', Base], _),
     loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q -F ''', MsgFile, ''''], _),
     loop_git(W, ['rev-parse HEAD'], [Sha]),
-    loop_share(ModelStat0, DocStat, Options, Share),
+    loop_share(ModelStat0, DocStat, WrittenStat, Share),
     loop_note(Task, documented, docs(Sha, Version, DocFiles, Share)).
 
 loop_do(Task, Options, committed) :-
@@ -1091,7 +1126,11 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
     findall(F, member(place(F, _), Places), PFs0), sort(PFs0, PFs),
     loop_callees_text(W, PFs, PlacesText0, CalleesText),
     loop_brief_text(W, PFs, BriefText),
-    atomic_list_concat([PlacesText0, CalleesText, BriefText], PlacesText),
+    (   loop_data(Task, written, written(KParts)), memberchk(kind(KK), Options)
+    ->  kind_prompt(KK, KParts, W, KindText)
+    ;   KindText = ''
+    ),
+    atomic_list_concat([PlacesText0, CalleesText, BriefText, KindText], PlacesText),
     findall(L, ( member(rule(_, Where, What, evidence(F, Ln)), Rules),
                  format(atom(L), '- ~w: ~w (~w:~w)', [Where, What, F, Ln]) ), RLs),
     atomic_list_concat(RLs, '\n', RulesText),
@@ -2091,14 +2130,18 @@ loop_message(Task, Options, Version, Msg) :-
     memberchk(item(Item), Options),
     loop_last_attempt(Task, N),
     loop_calls(Task, Calls),
+    (   loop_data(Task, written, written(Parts)), memberchk(kind(K), Options)
+    ->  kind_message(K, Parts, Written)
+    ;   Written = ''
+    ),
     format(atom(Msg),
-           '~w, as swipl''s (~w) [skip ci]~n~nNOTDONE.md''s item, done by the reasoning''s loop (task ~w): the model wrote the code''s edits in ~w attempt(s) and ~w call(s); the specification, the test file, this entry and the version are the reasoning''s.~n~nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>~nClaude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa~n',
-           [Item, Version, Task, N, Calls]).
+           '~w, as swipl''s (~w) [skip ci]~n~nNOTDONE.md''s item, done by the reasoning''s loop (task ~w): the model wrote the code''s edits in ~w attempt(s) and ~w call(s); the specification, the test file, ~wthis entry and the version are the reasoning''s.~n~nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>~nClaude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa~n',
+           [Item, Version, Task, N, Calls, Written]).
 
-%% the deterministic share: the writer's lines over all the lines of the
-%% commit -- the model's are the attempt's diff but for the writer's test
-%% file
-loop_share(ModelStat, DocStat, _, share(Writer, Model, Pct)) :-
+%% the deterministic share: the writers' lines over all the lines of the
+%% commit -- the model's are the attempts' diff but for the writer's test
+%% file; the kind's writers' (2.31.1) are the written step's diff
+loop_share(ModelStat, DocStat, WrittenStat, share(Writer, Model, Pct)) :-
     loop_numstat(ModelStat, MFiles),
     loop_numstat(DocStat, DFiles),
     findall(L, ( member(F-L, MFiles), \+ sub_atom(F, 0, _, _, 'test/files/') ), MLs),
@@ -2107,7 +2150,10 @@ loop_share(ModelStat, DocStat, _, share(Writer, Model, Pct)) :-
     sum_list(TLs, TL),
     findall(L, member(_-L, DFiles), DLs),
     sum_list(DLs, DL),
-    Writer is TL + DL,
+    loop_numstat(WrittenStat, WFiles),
+    findall(L, member(_-L, WFiles), WLs),
+    sum_list(WLs, WL),
+    Writer is TL + DL + WL,
     Total is Writer + Model,
     (   Total =:= 0 -> Pct = 0 ; Pct is round(1000 * Writer / Total) / 10 ).
 

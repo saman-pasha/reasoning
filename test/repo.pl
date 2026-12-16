@@ -18,9 +18,10 @@
 :- use_module(library(reasoning/coding/repo/notdone)).
 :- use_module(library(reasoning/coding/repo/loop)).
 :- use_module(library(reasoning/coding/repo/options)).
+:- use_module(library(reasoning/coding/repo/kinds)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, loop_rules, loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, loop_rules, loop, kind]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -777,5 +778,83 @@ loop_stub_run(C, Bin, Ci) :-
     check('one commit: the model''s edits, the writer''s test file, the entry and the version',
           Fs, ['STATUS.md', 'cocolog.cicili', 'modules/thread/thread.cicili',
                'test/files/thread_create_3.pl', 'test/thread.pl']),
+    format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
+    proc_run(Clean, 120000, _, _).
+
+%% ---- the kind in the loop (2.31.1, stage 5) -----------------------------------
+%%
+%% "A module predicate with an option list" in the loop, with a stub for
+%% the model: thread_create/3 from 1c4418c (the tree before db360be), its
+%% engine files (lib/module.cicili, lib/sdk.cicili, lib/solve.cicili,
+%% lib/autoload.cicili) db360be's, so that the checkout's 3.82.4 binary is
+%% the engine and only the thread module builds. The writers write the
+%% option reader and the module's row (the error context row is there
+%% already); the stub's reply is the rest of 8df0ac1's module
+%% (coding/repo/fixtures/kind_thread_stub.txt: th_known, the start, at_exit
+%% and the alias in the job, 274 lines). One process, to the documents.
+
+kind :-
+    section('the kind "a module predicate with an option list", in the loop'),
+    read_file_to_codes('coding/repo/fixtures/swipl_options.c', Cs0), atom_codes(Fx, Cs0),
+    (   repo_checkout(C)
+    ->  format(atom(GS), 'cd ''~w'' && git show 1c4418c:lib/solve.cicili', [C]),
+        proc_run(GS, 60000, SO, _), atom_codes(S0, SO),
+        (   kind_ectx_insert(S0, thread_create/3, S1) -> true ; S1 = S0 ),
+        atom_length(S0, L0), atom_length(S1, L1), D1 is L1 - L0,
+        (   sub_atom(S1, B1, _, _, '("thread_detach" 1) ("mutex_create" 1 :BARE)\n    ("thread_create" 3)')
+        ->  sub_atom(S1, 0, B1, _, Before), (sub_atom(Before, _, _, _, '(DEFPARAMETER *error-contexts*') -> R1 = after_thread_rows ; R1 = elsewhere)
+        ;   R1 = missing
+        ),
+        check('the error-context row, after the table''s last thread_ row, once', R1-D1, after_thread_rows-24),
+        (   kind_ectx_insert(S1, thread_create/3, _) -> R2 = again ; R2 = none ),
+        check('and not again where it is there', R2, none)
+    ;   format("  SKIP the error-context row: no checkout~n", [])
+    ),
+    (   repo_checkout(C2),
+        have_swipl,
+        absolute_file_name(C2, CA),
+        atom_concat(CA, '/cocolog', Bin),
+        exists_file(Bin),
+        (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
+        exists_directory(Ci)
+    ->  kind_stub_run(CA, Bin, Ci, Fx)
+    ;   format("  SKIP the run: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
+    ).
+
+kind_stub_run(C, Bin, Ci, _) :-
+    scratch(Dir),
+    os_pid(Pid),
+    format(atom(Task), 'kind~w', [Pid]),
+    atom_concat(Dir, '/base', BW),
+    format(atom(MkBase), 'cd ''~w'' && git worktree add -q --detach ''~w'' 1c4418c && cd ''~w'' && git checkout -q db360be -- lib/module.cicili lib/sdk.cicili lib/solve.cicili lib/autoload.cicili && git -c user.name=t -c user.email=t@t commit -q -m ''stub base'' && git rev-parse HEAD', [C, BW, BW]),
+    proc_run(MkBase, 120000, BO, 0),
+    atom_codes(BA, BO), atomic_list_concat([Base|_], '\n', BA),
+    format(atom(RmBase), 'cd ''~w'' && git worktree remove --force ''~w''', [C, BW]),
+    proc_run(RmBase, 60000, _, _),
+    format(atom(Prog), '~w/k.pl', [Dir]),
+    absolute_file_name('coding/repo/fixtures/kind_thread_stub.txt', Stub),
+    absolute_file_name('coding/repo/fixtures/thread_create.md', Props),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Src),
+    atom_concat(Dir, '/work', Work),
+    atom_concat(Dir, '/keep', Keep),
+    format(atom(Text),
+           ':- use_module(library(reasoning/coding/repo/loop)).~n:- dynamic(reason_live_stub/3).~nmain :- read_file_to_codes(~q, Cs), atom_codes(S, Cs), assertz(reason_live_stub(\'th_create3_options\', loop_patch, S)), loop_start(~q, [checkout(~q), base(~q), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), kind(option_list(thread_create/3, thread, th_create3, [~q]))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), format("~~q.~~n", [result(Steps, Me)]).~n',
+           [Stub, Task, C, Base, Props, Work, Keep, Bin, Ci, Src, Task, Task]),
+    atom_codes(Text, Codes),
+    write_file_from_codes(Prog, Codes),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' 2>''~w/err.txt''', [Dir, Exe, Dir, Prog, Dir]),
+    proc_run(Cmd, 1800000, O, E),
+    atom_codes(A, O),
+    (   catch(term_to_atom(result(Steps, M), A), _, fail) -> true ; Steps = A, M = none ),
+    check('the steps: written before the first attempt, one attempt accepted, the documents',
+          E-Steps, 0-[chosen, worktree, based, specified, planned, written, patched(1), built(1),
+                      tested(1), accepted(1), documented]),
+    (   M = measure(documented, 1, 1, _, share(Wr, Mo, Pct), 23-0, 0), Wr > Mo
+    ->  MOK = yes, format("  (the writers' share: ~w %)~n", [Pct])
+    ;   MOK = M
+    ),
+    check('23 goals differed, none now, none moved; the writers'' lines more than the model''s',
+          MOK, yes),
     format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
     proc_run(Clean, 120000, _, _).

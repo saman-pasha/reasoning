@@ -36,7 +36,7 @@
 %%     swipl_source(+Rel, -Text)          a file of swipl 9.0.4's src/,
 %%                                        fetched once into a cache
 %%
-%% Sources is a list of texts (the files' contents) or of paths relative to
+%% Sources is a list of texts (the files' contents), of absolute paths, or of paths relative to
 %% swipl's src/ ('pl-thread.c', 'pl-ext.c'), read with swipl_source/2.
 
 :- module(options,
@@ -85,6 +85,7 @@ swipl_src_dir(Dir) :-
 source_texts([], []).
 source_texts([S|Ss], [T|Ts]) :-
     (   sub_atom(S, _, _, _, '\n') -> T = S
+    ;   sub_atom(S, 0, 1, _, '/'), exists_file(S) -> read_file_to_codes(S, Cs), atom_codes(T, Cs)
     ;   sub_atom(S, _, _, 0, '.c') -> swipl_source(S, T)
     ;   T = S
     ),
