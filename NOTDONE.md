@@ -47,9 +47,26 @@ out of this file; when a release finds a new one, it comes here.
   change; with the stub's facts thread_create/3 builds at the first
   attempt and answers 23 of the 24 goals as swipl, the 24th the gap the
   facts name). Since 2.37.0 swipl's C is read by cicilang where it is
-  built (coding/repo/c_facts.pl, the owner's request). Next: the live run of it, with the model as the knowledge
-  base, then the general acceptance (REPOSITORY-PLAN.md). Stage 6 is
-  open.
+  built (coding/repo/c_facts.pl, the owner's request). The live run with
+  the model as the knowledge base (5h3, 2.38.0): five tries; the fifth
+  built at its first attempt, 13 of the 23 goals as swipl and none moved,
+  and gave up at its six calls (STATUS.md has what each try taught). Next:
+  the items below, a live run again, then the general acceptance
+  (REPOSITORY-PLAN.md). Stage 6 is open.
+- **The knowledge step's live run, what is open** (2.38.0):
+  - facts that do not agree with each other: the model said
+    `unify_thread_id` is the sibling's work while its `sibling` head gave
+    the thread a fresh variable, so nothing bound `Id` (six of the ten
+    goals left). What could answer it: the predicate's output arguments
+    that no statement of the program binds, named before the build and
+    asked.
+  - the model's `sibling` fact changed between rounds (the predicate's own
+    `Id`, then a fresh variable), and each round's took the place of the
+    last.
+  - three rounds an attempt and six calls: attempt 2's repair turned the
+    alias facts right and the calls ran out with two keys open.
+  - a reply's thinking can take its whole limit (the first try, at effort
+    medium and 32 000 tokens).
 - **swipl's own C read whole by cicilang** (2.37.0): coding/repo/c_facts.pl
   reads the fixture, the part of pl-thread.c the tests use, in under a
   second. swipl's pl-thread.c itself needs swipl's config.h and the

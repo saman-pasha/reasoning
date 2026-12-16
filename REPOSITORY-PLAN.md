@@ -435,7 +435,12 @@ writers, and the model answers only questions of fact.
     calls, no line of the change the model's.
   - **5h3. The live run** of 5h2, the model the knowledge base, measured
     as the stub run is: the calls, the tokens, the facts asked and
-    refused, the goals.
+    refused, the goals. **Run at 2.37.0 and 2.38.0** (STATUS.md): five
+    tries; the fifth built at its first attempt, 13 of the 23 goals as
+    swipl, none moved, and gave up at its six calls. What the tries
+    taught is the reasoning's in 2.38.0: each key asked with its roles,
+    a fact that fits none refused, a bare key read by its text. Open:
+    facts that do not agree with each other (NOTDONE.md).
 - **Acceptance, general**: a set of predicates from COMPAT.md's list of
   swipl's system predicates that Cocolog does not define, across its
   groups -- at least one of text, one with options (thread_create/3),

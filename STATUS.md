@@ -12,6 +12,84 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.38.0: the live run of the knowledge step (stage 5's general path, step 5h3), and what it taught
+
+The owner's go-ahead (2026-12-16): the loop of 2.36.0 with the model as
+the knowledge base -- thread_create/3 from the stub run's base (1c4418c
+with db360be's engine), `knowledge(facts)`, two attempts and six calls at
+most, the model asked facts and nothing else. Five tries; the code between
+them changed only the reasoning, never what the model is asked to be.
+
+| try | at | what happened |
+|---|---|---|
+| 1 | 2.37.0, effort medium, a limit of 32 000 | no fact: each reply thought through its whole limit and wrote no text, twice an attempt |
+| 2 | 2.37.0, effort low, a limit of 64 000 | facts in three rounds, 4 calls, 78 810 tokens; six statements open: nine keys written bare were dropped, `none` and `sibling` came where the translation reads a value (`GD->cleaning`, `info->detached`), and a field the sibling writes was no meaning a write takes |
+| 3 | the roles' first cut | 4 calls, 86 144 tokens; three statements open: `get_thread` a helper though its C holds goto, a conditional value's condition read with no role, and a helper's local asked as a key |
+| 4 | those three fixed | the facts closed the program, but it was no program: the `sibling` head passed the predicate's own `Id` where a fact read `sibling(2)` after the call; the loop stopped on the writer's error, 54 287 tokens |
+| 5 | the sibling's argument and the program check | **attempt 1 built** (its three rounds the cache's, the same prompts as try 4's): 13 of the 23 goals answer as swipl, none of the regression set moved, thread's case green. Attempt 2's repair turned `aliasThread` and `unify_thread_id` into helpers (what binds `Id` and keeps the aliases) and ran out of its calls with two keys open. 6 calls, 67 290 tokens |
+
+About 440 000 tokens in all, most of them the model's thinking. Not
+accepted: given up at the calls, 10 goals still different -- six that
+meet an unbound `Id` (the facts said `unify_thread_id` is the sibling's
+work, and the sibling's head gives the thread a fresh variable, so
+nothing binds `Id`), three of aliases (`aliasThread` a gap at attempt 1),
+and `inherit_from(nosuch)`, the gap the stub's facts name too. No line of
+the change was the model's.
+
+What 2.38.0 changes, each the reasoning's and none particular to
+thread_create/3:
+
+- **The roles** (swipl_ir.pl: swipl_ir_roles/1, swipl_role_fits/2): each
+  key where the translation reads it -- `test` (read as a truth: a value,
+  a table, or none, which reads as false), `compare` (an integer),
+  `test_call`, `write`, `call`, `type` (none), `no_inline` (a function
+  whose C holds goto: no helper), `read` (a value the translation
+  evaluates: value(V)). Every statement notes its keys' roles before it is
+  translated, a conditional value's condition among them.
+- **The knowledge step asks with them** (knowledge.pl): each key's line
+  says its roles and the meanings that fit, and the reading refuses a fact
+  that fits none, counted, so the key is asked again. The rounds ask the
+  keys still missing and those whose fact fits none of their roles
+  (loop.pl's loop_facts_misfit/3); the repair's facts are read with the
+  roles a translation of them meets.
+- **A key written bare is read by its text** where it is a key asked:
+  Prolog reads `CLN_NORMAL` as a variable and `GD->cleaning` as a term.
+- **The translation**: a field the sibling writes (`sibling`) is the
+  sibling's work, as `none` is; a local whose declaration stays open is a
+  local all the same, one of a struct type a variable of that type (its
+  fields keyed by the type, never by the local's name); an open table asks
+  the table, never the operation's name (`put` was asked); a sibling's
+  head that passes the predicate's own argument J makes `sibling(J)` that
+  argument after the call, and what reads it goes after the call.
+- **The loop checks the program before it writes it**: a program the IR's
+  check refuses is a failed attempt, `invalid(Errors)`, not an error that
+  ends the loop.
+
+Replayed offline, the pool of try 5's facts (a later reply's fact over an
+earlier one's) through the whole loop: one statement stays open,
+`th->alias` given `none` where the translation reads its value -- the key
+the next live round asks again, with its role.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (167 checks, no SKIP: the
+whole run 166 and one red, the stub run's count of calls, three where it
+was four, its check set to three and the section run again alone; 7
+new: a key written bare read by its text and a fact that fits none of its
+roles refused; the prompt's roles; the roles of pl_thread_create()'s keys;
+the stub's facts fitting their roles and two that do not; a field the
+sibling writes; a local of a struct type and an open table; a sibling's
+head that passes the predicate's own argument). The stub run of the facts
+loop needs three calls where it needed four (its first round asks the
+fields by their struct's type, the local's rule), 23 goals to one as
+before. test/program.pl,
+test/plan.pl, test/derive.pl, test/infer.pl, test/answer.pl, coding/test.pl
+and test/version.pl GREEN. Eight arms, each red at its own check: the
+roles not asked by the reading; `none` taken for a compared name; no
+local kept for a struct type; the table's operation asked; no argument
+after a call that passes it; no `sibling` for a write; no bare key read;
+no roles in the prompt. A ninth, the binding of a bare key's variable to
+its name, stayed green: the text match covered it, and it went. cocolint:
+0 HARD, 0 WARN over the four files.
+
 ## 2.37.0: C and C++ files read as facts, through cicilang
 
 The owner's request (2026-12-16): read C and C++ files as facts with

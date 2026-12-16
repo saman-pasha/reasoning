@@ -21,6 +21,17 @@
 %% none). Differs is the text of the goals the built predicate still
 %% answers otherwise than swipl.
 %%
+%% THE ROLES (2.38.0): a key may come as K-Roles, its roles where the
+%% translation read it (swipl_ir_roles/1). The prompt says each key's
+%% roles and the meanings that fit them, and the reading refuses a fact
+%% whose meaning fits none (swipl_role_fits/2), counted with the other
+%% lines refused, so its key is asked again. A key written bare, which
+%% Prolog reads as a variable (`fact(CLN_NORMAL, none).'), is read by its
+%% text where it is a key asked (kn_quote_key/3): in the first live run
+%% of this step (2.37.0) nine keys of forty-seven came so and were asked a
+%% second time; and so is a key with `->' or `.' written bare
+%% (`fact(GD->cleaning, ...)', which Prolog reads as a term).
+%%
 %% THE GRAMMAR (knowledge_fact/1) is swipl_ir.pl's: fact(Key, Meaning),
 %% Key an atom, Meaning none, value(V), sibling, call(Goal),
 %% state(Tb, KT, VT, Init), helper or gap(Why); and fact(sibling, Head).
@@ -33,6 +44,8 @@
             knowledge_fact/1,
             knowledge_merge/3
           ]).
+
+:- use_module(library(reasoning/coding/repo/swipl_ir)).
 
 %% ---- the grammar ---------------------------------------------------------------
 
@@ -89,12 +102,34 @@ kn_scan([], _, Fs, Fs, R, R).
 kn_scan([L|Ls], Keys, Fs0, Fs, R0, R) :-
     (   kn_skip_line(L)
     ->  kn_scan(Ls, Keys, Fs0, Fs, R0, R)
-    ;   sub_atom(L, 0, _, _, 'fact('), kn_read_fact([L|Ls], 1, T, Rest)
-    ->  (   T = fact(K, _), ( K == sibling ; memberchk(K, Keys) )
+    ;   sub_atom(L, 0, _, _, 'fact('), kn_quote_key(L, Keys, LQ), kn_read_fact([LQ|Ls], 1, T, Rest)
+    ->  (   T = fact(K, M), ( K == sibling ; kn_asked(Keys, K, M) )
         ->  kn_scan(Rest, Keys, [T|Fs0], Fs, R0, R)
         ;   R1 is R0 + 1, kn_scan(Rest, Keys, Fs0, Fs, R1, R)
         )
     ;   R1 is R0 + 1, kn_scan(Ls, Keys, Fs0, Fs, R1, R)
+    ).
+
+%% a key asked written bare at the head of a fact's line, quoted: Prolog
+%% reads `GD->cleaning' as a term and `CLN_NORMAL' as a variable; the
+%% longest key asked that the text after `fact(' begins with, a comma
+%% after it
+kn_quote_key(L, Keys, LQ) :-
+    sub_atom(L, 5, _, 0, R0), kn_trim(R0, R),
+    (   \+ sub_atom(R, 0, 1, _, ''''),
+        findall(N-K, ( member(KR, Keys), ( KR = K-_ -> true ; K = KR ), atom(K),
+                       sub_atom(R, 0, N, _, K), sub_atom(R, N, _, 0, After), kn_trim(After, AT),
+                       sub_atom(AT, 0, 1, _, ',') ), NKs),
+        NKs \== [], max_member(_-K1, NKs)
+    ->  atom_length(K1, N1), sub_atom(R, N1, _, 0, Tail),
+        format(atom(LQ), 'fact(~q~w', [K1, Tail])
+    ;   LQ = L
+    ).
+
+%% K is a key asked, and M fits each of its roles
+kn_asked(Keys, K, M) :-
+    (   memberchk(K-Rs, Keys) -> forall(member(R, Rs), swipl_role_fits(R, M))
+    ;   memberchk(K, Keys)
     ).
 
 %% a fact over N lines, N up to five
@@ -158,12 +193,18 @@ kn_meanings(_/_, CName, Text) :-
 '# The meanings (the Meaning of a fact is one of these)~n~n- `none`: Cocolog has no counterpart, and nothing a caller of the predicate can observe needs one.~n- `value(V)`: it is V in Cocolog: `bool(true)`, `bool(false)`, `int(N)`, `string("S")`, `same(Name)` (the C variable Name of ~w()), `sibling(I)` (the I-th argument of the sibling''s call, after the call).~n- `sibling`: it is a part of the work Cocolog''s sibling predicate does (the key `sibling` says that call).~n- `call(Goal)`: a call of it is Cocolog''s predicate Goal, its arguments `arg(I)` (the I-th argument of the predicate), `sibling(I)`, `same(Name)`, an atom or an integer.~n- `state(Table, KeyType, ValueType, Init)`: a table the reasoning keeps in the module, KeyType `int` or `string`, ValueType `int`, `string` or `bool`, Init the list of Key-Value it starts with.~n- `helper`: a function of swipl''s whose own C (below) the reasoning reads and puts in place.~n- `gap(''Why'')`: Cocolog cannot do it; Why says what differs from swipl.~n~nThe key `sibling` is asked as `fact(sibling, Head)`: Head is the call of Cocolog''s predicate that does the work, each argument `arg(I)` or `new` (a fresh variable it binds).',
            [CName]).
 
-%% each key, what it is, and the lines of swipl's C it stands in
+%% each key, what it is, where it stands and the meanings that fit there,
+%% and the lines of swipl's C it stands in
 kn_keys_text(Keys, CText, Text) :-
     atomic_list_concat(CLs, '\n', CText),
-    findall(L, ( member(K, Keys), kn_key_line(K, CLs, L) ), Ls),
+    findall(L, ( member(KR, Keys), kn_key_line(KR, CLs, L) ), Ls),
     atomic_list_concat(Ls, '\n', Text).
 
+kn_key_line(sibling-_, CLs, L) :- !, kn_key_line(sibling, CLs, L).
+kn_key_line(K-Rs, CLs, L) :- !,
+    kn_key_line(K, CLs, L0),
+    kn_roles_text(Rs, RT),
+    (   RT == '' -> L = L0 ; format(atom(L), '~w~n  (~w)', [L0, RT]) ).
 kn_key_line(sibling, _, '- `sibling`: the call of Cocolog''s predicate that does the work (the key `sibling`).') :- !.
 kn_key_line(K, CLs, L) :-
     kn_key_kind(K, CLs, Kind, Probe),
@@ -184,6 +225,35 @@ kn_key_kind(K, CLs, 'a function', Probe) :-
 kn_key_kind(K, CLs, 'a type', K) :-
     member(CL, CLs), atom_concat(K, ' *', P), sub_atom(CL, _, _, _, P), !.
 kn_key_kind(K, _, 'a name', K).
+
+%% where a key stands and which meanings fit it there
+kn_roles_text(Rs, Text) :-
+    findall(W, ( member(R, Rs), kn_role_words(R, W) ), Ws),
+    (   Ws == []
+    ->  Text = ''
+    ;   atomic_list_concat(Ws, ', ', WT),
+        findall(N, ( kn_meaning_sample(N, M), forall(member(R, Rs), swipl_role_fits(R, M)) ), Ns),
+        findall(Q, ( member(N, Ns), format(atom(Q), '`~w`', [N]) ), Qs),
+        atomic_list_concat(Qs, ', ', QT),
+        format(atom(Text), '~w: the meanings that fit are ~w', [WT, QT])
+    ).
+
+kn_role_words(test, 'read as a truth in a condition, where `none` reads as false').
+kn_role_words(compare, 'compared in a condition, so the reasoning needs its integer, `value(int(N))`').
+kn_role_words(test_call, 'called in a condition').
+kn_role_words(write, 'written').
+kn_role_words(call, 'called').
+kn_role_words(type, 'a variable is declared of this type').
+kn_role_words(read, 'read as a value, so the reasoning needs it in Cocolog, `value(V)`').
+kn_role_words(no_inline, 'its C holds goto, which the reasoning does not translate, so not `helper`').
+
+kn_meaning_sample('none', none).
+kn_meaning_sample('value(V)', value(int(0))).
+kn_meaning_sample('sibling', sibling).
+kn_meaning_sample('call(Goal)', call(g)).
+kn_meaning_sample('state(...)', state(t, int, int, [])).
+kn_meaning_sample('helper', helper).
+kn_meaning_sample('gap(Why)', gap(w)).
 
 kn_target_text(Module, Rows, SibText, Text) :-
     findall(L, ( member(N/A-F, Rows), format(atom(L), '- ~w/~w: ~w', [N, A, F]) ), Ls),

@@ -42,11 +42,27 @@
 %% read as the API facts say -- each name that is nothing to the IR
 %% (GET_LD, PRED_LD) defined empty.
 %%
+%% THE ROLES (2.38.0; swipl_ir_roles/1, swipl_role_fits/2): where each key
+%% stands in the statements the last translation read, and so which
+%% meanings the translation can use of it. A name or a field read as a
+%% truth in a condition is `test' (its value, value(V); a table,
+%% state(...), true; none, false); one compared there `compare' (its
+%% integer, value(int(N))); a function called in a condition `test_call'
+%% (and `no_inline' where its C holds goto: no helper); a name the
+%% translation evaluates as a value `read' (value(V)); a field or a name written
+%% `write'; a function called for its effect `call'; a struct type a
+%% variable is declared of `type' (none); any other read `value'. The
+%% knowledge step shows each key its roles and refuses a fact that fits
+%% none of them, so a fact of the wrong kind is asked again, not used: in
+%% the first live run of the knowledge step (2.37.0) `GD->cleaning' came
+%% back none and `info->detached' sibling, where the translation reads a
+%% value, and six statements stayed open.
+%%
 %% Options: spec(Spec), the option table PL_scan_options names
 %% (options:option_spec/3), its record the IR variable `o'.
 
 :- module(swipl_ir, [swipl_ir/3, swipl_ir/4, swipl_program/4, swipl_api/2, swipl_raises/4, swipl_ir_measure/2,
-                     swipl_ir_defines/1]).
+                     swipl_ir_defines/1, swipl_ir_roles/1, swipl_role_fits/2]).
 :- use_module(library(reasoning/coding/repo/c_facts)).
 
 :- use_module(library(reasoning/coding/repo/c_reader)).
@@ -141,7 +157,7 @@ swipl_ir(F, Options, Ir) :- swipl_ir(F, Options, Ir, _).
 %% Missing), the gaps the facts said and the keys no fact covers
 swipl_ir(function(_, Params, Body), Options, ir(Stmts, Open), report(Gaps, Missing)) :-
     nb_setval('$si_open', []), nb_setval('$si_n', 0),
-    nb_setval('$si_gaps', []), nb_setval('$si_const', []),
+    nb_setval('$si_gaps', []), nb_setval('$si_const', []), nb_setval('$si_roles', []), nb_setval('$si_goto', []),
     findall(N-T, ( member(param(CT, N), Params), swipl_api(type(CT), T) ), Env0),
     nb_setval('$si_env', Env0),
     si_options_vars(Body, Options, OVars),
@@ -171,9 +187,117 @@ si_stmts([S|Ss], Ctx, Out) :-
     ( is_list(Ir) -> append(Ir, Rest, Out) ; Out = [Ir|Rest] ),
     si_stmts(Ss, Ctx, Rest).
 
-%% a statement, or open(N) with what keeps it so
+%% a statement, or open(N) with what keeps it so; its keys' roles noted
+%% first
 si_stmt(S, Ctx, Ir) :-
+    si_roles_note(S, Ctx),
     catch(si_stmt_(S, Ctx, Ir), si_open(Why, Names), si_note_open(S, Ctx, Why, Names, Ir)).
+
+%% ---- the roles ------------------------------------------------------------------
+
+%% swipl_ir_roles(-Roles): each key the last translation met, K-Rs, Rs its
+%% roles
+swipl_ir_roles(Roles) :-
+    (   nb_current('$si_roles', Ps) -> true ; Ps = [] ),
+    findall(K, member(K-_, Ps), Ks0), sort(Ks0, Ks),
+    findall(K-Rs, ( member(K, Ks), findall(R, member(K-R, Ps), Rs0), sort(Rs0, Rs) ), Roles).
+
+%% swipl_role_fits(+Role, +Meaning): the translation can use Meaning of a
+%% key that stands in Role
+swipl_role_fits(test, M) :- !, ( M = value(_) ; M = state(_, _, _, _) ; M == none ), !.
+swipl_role_fits(compare, M) :- !, M = value(int(N)), integer(N).
+swipl_role_fits(test_call, M) :- !, ( M == sibling ; M == helper ; M = value(_) ; M = gap(_) ; M = call(_) ), !.
+swipl_role_fits(write, M) :- !, ( M == none ; M == sibling ; M = value(_) ; M = state(_, _, _, _) ; M = gap(_) ), !.
+swipl_role_fits(call, M) :- !, ( M == none ; M == sibling ; M == helper ; M = value(_) ; M = gap(_) ; M = call(_) ), !.
+swipl_role_fits(type, M) :- !, M == none.
+swipl_role_fits(no_inline, M) :- !, M \== helper.
+swipl_role_fits(read, M) :- !, M = value(_).
+swipl_role_fits(_, _).
+
+%% a role the translation meets where it evaluates a name (`read')
+si_role_add(K, R) :-
+    (   nb_current('$si_roles', Ps0) -> true ; Ps0 = [] ),
+    (   memberchk(K-R, Ps0) -> true ; append(Ps0, [K-R], Ps), nb_setval('$si_roles', Ps) ).
+
+si_roles_note(S, Ctx) :-
+    (   si_facts_on(Ctx)
+    ->  findall(K-R, catch(si_key_role(S, Ctx, K, R), _, fail), New0),
+        findall(K-no_inline, ( member(K-R0, New0), memberchk(R0, [call, test_call]), si_goto_helper(K, Ctx) ), New1),
+        append(New0, New1, New),
+        nb_getval('$si_roles', Ps0),
+        findall(P, ( member(P, New), \+ memberchk(P, Ps0) ), Add0), list_to_set(Add0, Add),
+        append(Ps0, Add, Ps), nb_setval('$si_roles', Ps)
+    ;   true
+    ).
+
+%% where each key of a statement stands: an if's condition (its branches
+%% are statements of their own), a write and its value, a call, a
+%% declaration and its value, a return
+si_key_role(if(C, _, _), Ctx, K, R) :- !, si_cond_role(C, Ctx, K, R).
+si_key_role(expr(assign(_, L, V)), Ctx, K, R) :- !,
+    (   si_path_or_name(L, Ctx), si_key_in(L, Ctx, K), si_key(L, K), R = write
+    ;   si_value_role(L, Ctx, K, R), \+ si_key(L, K)
+    ;   si_value_role(V, Ctx, K, R)
+    ).
+si_key_role(expr(E), Ctx, K, R) :- !, si_value_role(E, Ctx, K, R).
+si_key_role(decl(CT, _, I), Ctx, K, R) :- !,
+    (   \+ swipl_api(type(CT), _), si_type_base(CT, K), R = type
+    ;   I \== none, si_value_role(I, Ctx, K, R)
+    ).
+si_key_role(return(E), Ctx, K, R) :- !, si_value_role(E, Ctx, K, R).
+
+si_path_or_name(E, Ctx) :- ( si_path(E) ; E = id(_), si_fact_name(E, Ctx) ), !.
+
+%% a function of the sources whose C holds goto, which si_inline/5 does
+%% not read: each function asked once a translation
+si_goto_helper(F, Ctx) :-
+    (   nb_current('$si_goto', Seen), memberchk(F-G, Seen)
+    ->  G == yes
+    ;   Ctx = ctx(_, _, Os),
+        (   (   memberchk(unit(U), Os) -> catch(c_facts_function(U, F, function(_, _, B)), _, fail)
+            ;   memberchk(text(T), Os), ( memberchk(defined(D), Os) -> COs = [defined(D)] ; COs = [] ),
+                catch(c_function(T, F, COs, function(_, _, B)), _, fail)
+            ),
+            si_sub(B, goto(_))
+        ->  G = yes ; G = no
+        ),
+        ( nb_current('$si_goto', S0) -> true ; S0 = [] ),
+        nb_setval('$si_goto', [F-G|S0]),
+        G == yes
+    ).
+
+%% a condition: a name or a field read is a test, a function called a
+%% test call, its arguments values
+si_cond_role(un('!', X), Ctx, K, R) :- !, si_cond_role(X, Ctx, K, R).
+si_cond_role(bin(Op, A, B), Ctx, K, R) :-
+    memberchk(Op, ['&&', '||']), !,
+    ( si_cond_role(A, Ctx, K, R) ; si_cond_role(B, Ctx, K, R) ).
+si_cond_role(bin(Op, A, B), Ctx, K, R) :-
+    memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']), !,
+    member(E, [A, B]),
+    (   si_path_or_name(E, Ctx) -> si_key_in(E, Ctx, K), si_key(E, K), R = compare
+    ;   si_value_role(E, Ctx, K, R)
+    ).
+si_cond_role(assign(_, _, V), Ctx, K, R) :- !, si_cond_role(V, Ctx, K, R).
+si_cond_role(cast(_, X), Ctx, K, R) :- !, si_cond_role(X, Ctx, K, R).
+si_cond_role(call(id(F), As), Ctx, K, R) :- !,
+    (   \+ si_api_name(F), K = F, R = test_call
+    ;   member(A, As), si_value_role(A, Ctx, K, R)
+    ).
+si_cond_role(E, Ctx, K, test) :- si_path_or_name(E, Ctx), !, si_key_in(E, Ctx, K), si_key(E, K).
+si_cond_role(E, Ctx, K, R) :- si_value_role(E, Ctx, K, R).
+
+%% a value: a function called is a call, a name or a field read a value;
+%% a conditional value's condition is a condition
+si_value_role(cond(C, A, B), Ctx, K, R) :- !,
+    ( si_cond_role(C, Ctx, K, R) ; si_value_role(A, Ctx, K, R) ; si_value_role(B, Ctx, K, R) ).
+si_value_role(call(id(F), As), Ctx, K, R) :- !,
+    (   \+ si_api_name(F), K = F, R = call
+    ;   member(A, As), si_value_role(A, Ctx, K, R)
+    ).
+si_value_role(E, Ctx, K, value) :- si_path_or_name(E, Ctx), !, si_key_in(E, Ctx, K).
+si_value_role(X, Ctx, K, R) :- is_list(X), !, member(Y, X), si_value_role(Y, Ctx, K, R).
+si_value_role(X, Ctx, K, R) :- compound(X), X =.. [_|As], member(A, As), si_value_role(A, Ctx, K, R).
 
 %% a statement open for facts it lacks names every key it holds with none
 %% (an if's condition names its own, its branches theirs)
@@ -182,10 +306,20 @@ si_note_open(S, Ctx, missing, Names0, Ir) :-
     findall(K, ( si_key_in(S, Ctx, K), \+ si_fact(Ctx, K, _) ), Ks),
     append(Names0, Ks, Names),
     si_note_open(S, nofacts, missing, Names, Ir).
-si_note_open(_, _, Why, Names0, open(N)) :-
+si_note_open(S, _, Why, Names0, open(N)) :-
+    si_open_local(S),
     sort(Names0, Names),
     nb_getval('$si_n', N0), N is N0 + 1, nb_setval('$si_n', N),
     nb_getval('$si_open', Os), nb_setval('$si_open', [open(N, Why, Names)|Os]).
+
+%% a local whose declaration stays open is a local all the same (2.38.0):
+%% the statements after it read it as one, never as a key to ask (the
+%% third live run asked `unify_thread_id_name', a helper's local); one of
+%% a struct type a variable of that type, its fields keys by the type (the
+%% fifth asked `aliasthread_th->alias')
+si_open_local(decl(CT, N, _)) :- swipl_api(type(CT), T), !, si_env_add(N, T).
+si_open_local(decl(CT, N, _)) :- !, si_type_base(CT, B), si_env_add(N, machine(B)).
+si_open_local(_).
 
 si_stmt_(S, Ctx, Ir) :- si_facts_on(Ctx), si_fstmt(S, Ctx, Ir0), !, Ir = Ir0.
 si_stmt_(macro(M), _, skip) :- swipl_api(nothing(M), _), !.
@@ -513,6 +647,7 @@ si_const_value(id(X), N) :- swipl_api(const(X), int(N)), !.
 %% keeps its constant: a call that comes back succeeded); to an option's
 %% variable, nothing a fact keeps; to a machine variable, a field or a
 %% global, nothing, the calls of its value made where they do something
+%% (a field the sibling writes too, its fact `sibling', since 2.38.0)
 si_fassign(id(V), R, Ctx, Ir) :- si_local(V), !,
     (   R = call(id(F), Args), \+ si_api_name(F)
     ->  si_fcall_effect(F, Args, Ctx, Ir)
@@ -526,7 +661,7 @@ si_fassign(id(V), R, Ctx, skip) :- si_ovar(V, Ctx), !,
     ).
 si_fassign(L, R, Ctx, Ir) :-
     si_meaning(L, Ctx, M),
-    (   ( M == none ; M = value(_) ; M = state(_, _, _, _) ; M = gap(_) )
+    (   ( M == none ; M == sibling ; M = value(_) ; M = state(_, _, _, _) ; M = gap(_) )
     ->  ( M = gap(W) -> si_key(L, K), si_gap(K, W) ; true ),
         si_fvalue_calls(R, Ctx, Ir)
     ;   si_missing(expr(assign('=', L, R)), Ctx)
@@ -567,7 +702,9 @@ si_htable(put, [id(G), K, V], Ctx, table_put(Tb, IK, IV)) :- si_state(G, Ctx, Tb
 si_htable(remove, [id(G), K], Ctx, table_remove(Tb, IK)) :- si_state(G, Ctx, Tb, KT, _), !,
     si_expr(K, Ctx, K0), si_as(KT, K0, IK).
 si_htable(_, [id(G)|_], Ctx, skip) :- si_fact(Ctx, G, none), !.
-si_htable(Op, Args, Ctx, _) :- si_missing(call(id(Op), Args), Ctx).
+%% open for the table's facts: its arguments' keys, never the operation's
+%% name (the fifth live run asked `put')
+si_htable(_, Args, Ctx, _) :- si_missing(Args, Ctx).
 
 si_state(G, Ctx, Tb, KT, VT) :- si_fact(Ctx, G, state(Tb, KT, VT, _)).
 
@@ -700,6 +837,7 @@ si_fexpr(cast(_, E), Ctx, G, IE) :- si_expr(E, Ctx, G, IE).
 si_fexpr(str(A), _, _, string(S)) :- atom_string(A, S).
 si_fexpr(id(X), _, _, V) :- swipl_api(const(X), V).
 si_fexpr(E, Ctx, _, IE) :- ( si_path(E) ; E = id(_), si_fact_name(E, Ctx) ),
+    ( catch(si_key(E, K), _, fail) -> si_role_add(K, read) ; true ),
     si_meaning(E, Ctx, value(V)), si_value_expr(V, Ctx, IE).
 
 si_value_expr(bool(B), _, bool(B)).
@@ -867,7 +1005,10 @@ si_sibling_call(Head, PNs, Options, Call) :-
     findall(J-X-New, ( nth1(J, HAs, HA), si_head_arg(HA, J, PNs, X, New) ), JXs),
     findall(assign(V, t_var), member(_-_-new(V), JXs), News),
     findall(X, member(_-X-_, JXs), Args),
-    append(News, [if(unary(not, host(Fn, [t_compound(string(S), Args)])), [fail], [])], Call).
+    %% where the head passes the predicate's own argument, sibling(J) after
+    %% the call is that argument (2.38.0)
+    findall(assign(V, var(P)), ( member(J-var(P)-old, JXs), atom_concat(sib, J, V) ), Olds),
+    append([News, [if(unary(not, host(Fn, [t_compound(string(S), Args)])), [fail], [])], Olds], Call).
 
 si_head_arg(arg(I), _, PNs, var(P), old) :- !, nth1(I, PNs, P).
 si_head_arg(new, J, _, var(V), new(V)) :- !, atom_concat(sib, J, V).
@@ -886,7 +1027,7 @@ si_drop_marks([S|Ss], Out) :-
 %% it checks stays before the call, what reads the call's output goes
 %% after it
 si_reorder(Pre, Call, All, Stay, Moved) :-
-    findall(V, member(assign(V, t_var), Call), Gives),
+    findall(V, ( member(assign(V, E), Call), ( E == t_var ; E = var(_) ) ), Gives),
     si_reorder_(Pre, All, Gives, Stay, Moved).
 
 si_reorder_([], _, _, [], []).

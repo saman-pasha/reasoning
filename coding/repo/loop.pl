@@ -83,6 +83,7 @@
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
+:- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/live)).
 
 :- dynamic(loop_row/4).
@@ -657,7 +658,9 @@ loop_facts_attempt(Task, Options, N, K) :-
     loop_asked(Model0, Hits, Model),
     format(atom(FName), 'facts-~w.pl', [N]),
     loop_keep(Task, Options, FName, Facts, FactsFile),
-    (   Result = program(P, _)
+    (   Result = program(P, _), program_check(P, PEs), PEs \== []
+    ->  Written = 0, Failed = [invalid(PEs)], Applied = []
+    ;   Result = program(P, _)
     ->  K = option_list(Name/A, M, Pref, _),
         atom_concat(Pref, '_', Prefix),
         kind_sdk_decls(W, Decls),
@@ -698,7 +701,8 @@ loop_facts_last(Task, N, Facts) :-
 
 %% the predicate from swipl's C and the facts: a repair question where the
 %% last attempt was built and answered otherwise than swipl, then the
-%% rounds for the keys still missing
+%% rounds for the keys still missing and those whose fact fits none of
+%% their roles (2.38.0), each asked with its roles
 loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     K = option_list(PI, M, _, Srcs),
     PI = Name/_,
@@ -714,7 +718,11 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     Ask = ask(PI, CName, [], Text, M, Rows, SibText),
     (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs)
     ->  knowledge_repair_prompt(Ask, Facts0, Differs, Sys, User),
-        findall(Kf, member(fact(Kf, _), Facts0), Keys0),
+        %% the facts' keys with the roles a translation of them meets: a
+        %% corrected fact that fits none is refused (2.38.0)
+        catch(swipl_program(Text, CName, [facts(Facts0)|Os], _), _, true),
+        swipl_ir_roles(Roles0),
+        findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0),
         loop_facts_call(Task, Options, N, 0, Sys, User, Keys0, New, _),
         knowledge_merge(Facts0, New, Facts1)
     ;   Facts1 = Facts0
@@ -726,18 +734,32 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
     loop_opt(Options, calls(Calls), 4),
     loop_calls(Task, Used0),
     nb_getval('$loop_facts_calls', Now),
-    (   R0 = open(Missing, _), Missing \== [], R =< 3, Used0 + Now < Calls
+    (   R0 = open(Missing, _)
+    ->  swipl_ir_roles(Roles), loop_facts_misfit(Facts0, Roles, Misfit),
+        append(Missing, Misfit, Ks0), sort(Ks0, Ks)
+    ;   Ks = []
+    ),
+    (   Ks \== [], R =< 3, Used0 + Now < Calls
     ->  Ask = ask(PI, CName, _, CT, M, Rows, Sib),
-        knowledge_prompt(ask(PI, CName, Missing, CT, M, Rows, Sib), Sys, User),
-        loop_facts_call(Task, Options, N, R, Sys, User, Missing, New, _),
+        findall(K-Rs, ( member(K, Ks), ( memberchk(K-Rs, Roles) -> true ; Rs = [] ) ), KRs),
+        exclude([fact(K, _)]>>memberchk(K, Misfit), Facts0, Kept),
+        knowledge_prompt(ask(PI, CName, KRs, CT, M, Rows, Sib), Sys, User),
+        loop_facts_call(Task, Options, N, R, Sys, User, KRs, New, _),
         (   New == []
         ->  Facts = Facts0, Result = R0
-        ;   knowledge_merge(Facts0, New, Facts1),
+        ;   knowledge_merge(Kept, New, Facts1),
             R1 is R + 1,
             loop_facts_rounds(Task, Options, N, R1, Ask, Text, CName, Os, Facts1, Facts, Result)
         )
     ;   Facts = Facts0, Result = R0
     ).
+
+%% the keys whose fact fits none of the meanings where the translation
+%% read them (2.38.0): asked again, with their roles
+loop_facts_misfit(Facts, Roles, Keys) :-
+    findall(K, ( member(fact(K, M), Facts), K \== sibling, memberchk(K-Rs, Roles),
+                 \+ forall(member(R, Rs), swipl_role_fits(R, M)) ), Keys0),
+    sort(Keys0, Keys).
 
 %% one call of the model, its prompt and reply kept, its reply read as facts
 loop_facts_call(Task, Options, N, R, Sys, User, Keys, New, Refused) :-
