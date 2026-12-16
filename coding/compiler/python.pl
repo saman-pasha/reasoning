@@ -59,6 +59,13 @@ program_python(Program, Text) :-
     ->  true
     ;   throw(error(invalid_program(Errors), program_python/2))
     ),
+    % a program of systems code (terms, predicates, tables, hosts; since
+    % 2.32.0) is not this writer's
+    program_systems(Program, Sys),
+    (   Sys == []
+    ->  true
+    ;   throw(error(invalid_program([systems_code(python, Sys)]), program_python/2))
+    ),
     Program = program(Name, Defs),
     pgp_fnames(Defs, FNames),
     program_owned(Program, owned(_, ODefs, Consumed)),

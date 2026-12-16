@@ -75,6 +75,13 @@ program_c(Program, Text) :-
     ->  true
     ;   throw(error(invalid_program(Errors), program_c/2))
     ),
+    % a program of systems code (terms, predicates, tables, hosts; since
+    % 2.32.0) is not this writer's
+    program_systems(Program, Sys),
+    (   Sys == []
+    ->  true
+    ;   throw(error(invalid_program([systems_code(c, Sys)]), program_c/2))
+    ),
     Program = program(Name, Defs),
     pgw_fnames(Defs, FNames),
     pgw_prelude(Name, Pre),

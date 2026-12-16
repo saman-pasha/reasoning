@@ -395,7 +395,10 @@ writers, and the model answers only questions of fact.
 
 - **5e. The IR for systems code** (coding/ir): terms, errors, tables,
   host calls; the reference interpreter's model of terms; tests that the
-  IR's meaning is fixed once.
+  IR's meaning is fixed once. **Done at 2.32.0** (STATUS.md): a type
+  `term`, predicates (`pred`), ISO errors (`throw`), tables and host
+  calls, checked and run by the reference; coding/programs/predicates.pl
+  holds 22 cases of the shapes a foreign predicate has.
 - **5f. The Cicili writer** from the IR, over the SDK map read from
   lib/sdk.cicili's declarations. Proof: the option reader of 2.31.0, made
   again as IR and written by this writer, answers the 24 goals as the

@@ -11,8 +11,10 @@
 %% inplace.pl (lists changed in place, since 2.22.0), then
 %% every function over the edges of its arguments' types
 %% (program_values/2). Each writer -- Cocolog, Python (since 2.2.0), C
-%% (since 2.3.0) -- is held to the same sections. No model is asked
-%% anything here.
+%% (since 2.3.0) -- is held to the same sections. And systems code (since
+%% 2.32.0): coding/programs/predicates.pl's terms, predicates, errors,
+%% tables and host calls held to the reference, and each writer of values
+%% alone refusing it. No model is asked anything here.
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/compiler/run.pl').
@@ -21,9 +23,10 @@
 :- use_module('coding/programs/texts.pl').
 :- use_module('coding/programs/lists.pl').
 :- use_module('coding/programs/inplace.pl').
+:- use_module('coding/programs/predicates.pl').
 
 main :-
-    forall(member(S, [checker, reference, in_place,
+    forall(member(S, [checker, reference, in_place, systems,
                       written_cases(cocolog), written_edges(cocolog),
                       cocolog_text, refusal(cocolog), names(cocolog),
                       written_cases(python), written_edges(python),
@@ -32,6 +35,47 @@ main :-
                       c_text, refusal(c), names(c)]),
            once(S)),
     checks_done.
+
+%% ---- systems code (2.32.0): terms, predicates, errors, tables, hosts ----------------
+
+systems :-
+    section('systems code: terms, predicates, errors, tables, host calls'),
+    predicates_program(P),
+    program_check(P, E0),
+    check('the program of predicates passes the check', E0, []),
+    findall(I-R, ( predicates_case(I, F, As, Os, Want, After),
+                   program_call(P, F, As, Os, O),
+                   ( O == Want, call(After) -> R = ok ; R = got(O) ) ), Rs),
+    findall(I, member(I-ok, Rs), Oks),
+    findall(I-R, ( member(I-R, Rs), R \== ok ), Bad),
+    length(Oks, NOk),
+    check('each case of the program of predicates as stated (22): a term read, a binding undone, an option list, a registry, a host',
+          NOk-Bad, 22-[]),
+    program_call(P, register, [w, 1], [tables([names-[]]), tables_out(T1)], O1),
+    program_call(P, register, [w, 2], [tables(T1), tables_out(T2)], O2),
+    program_call(P, unregister, [w], [tables(T2), tables_out(T3)], O3),
+    atom_string(w, SW),
+    check('a table is the module''s state across calls: given, changed, handed back',
+          [O1-T1, O2-T2, O3-T3],
+          [succeeded-[names-[SW-1]], raised_error(permission_error(create, name, w))-[names-[SW-1]], succeeded-[names-[]]]),
+    program_check(program(n, [function(f, [], int, [succeed]),
+                              function(g, [param(x, term)], pred, [if(t_is(atom, var(x)), [succeed], [])]),
+                              function(h, [], pred, [return(int(1))]),
+                              function(k, [param(x, int)], bool, [return(t_is(atom, var(x)))]),
+                              function(q, [], none, [do(host(nope, []))]),
+                              function(r, [], bool, [return(table_has(nt, string("a")))]),
+                              table(bad, float, int)]), E1),
+    check('the check says what systems code may not do: an end outside a predicate, a path of a predicate that does not end, a return in one, a term read of no term, an unknown host, an unknown table, a table''s types',
+          E1, [table_type(bad, float, int), end_outside_pred(f, succeed), missing_end(g), return_in_pred(h),
+               type(k, t_is(atom, var(x)), term, int), unknown_host(q, nope), unknown_table(r, nt)]),
+    findall(Tg-S, ( member(Tg, [cocolog, python, c]),
+                    catch(( program_source(Tg, P, _), S = written ),
+                          error(invalid_program([systems_code(Tg, S0)]), _), S = S0) ), Ws),
+    check('each writer of values alone refuses a program of systems code, naming its parts',
+          Ws, [cocolog-[host, pred, table, term], python-[host, pred, table, term], c-[host, pred, table, term]]),
+    calculator_program(CP),
+    program_systems(CP, CS),
+    check('a program of values alone has no systems part', CS, []).
 
 %% A target whose language this machine has, else the section says so.
 tp_here(cocolog).

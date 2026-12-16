@@ -86,6 +86,13 @@ pgk_valid(Program) :-
     (   Errors == []
     ->  true
     ;   throw(error(invalid_program(Errors), program_cocolog/2))
+    ),
+    % a program of systems code (terms, predicates, tables, hosts; since
+    % 2.32.0) is not this writer's
+    program_systems(Program, Sys),
+    (   Sys == []
+    ->  true
+    ;   throw(error(invalid_program([systems_code(cocolog, Sys)]), program_cocolog/2))
     ).
 
 program_cocolog_name(program(_, Defs), F, Name) :-

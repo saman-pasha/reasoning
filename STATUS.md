@@ -12,6 +12,68 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.32.0: the IR for systems code (stage 5's general path, step 5e)
+
+The owner's decision of 2026-12-16: the model is a knowledge base, and
+the reasoning writes all the code, in any language, through one IR and
+its writers, for any predicate (REPOSITORY-PLAN.md, stage 5's general
+path). Step 5e makes the Program IR of coding/ir/program.pl wide enough
+for code that lives in a Prolog system -- a foreign predicate, its
+state, its calls of the system's own functions -- and holds it to the
+reference, as every construct of the IR is held. Nothing in it is of one
+predicate of one system.
+
+- **A type `term`**: a Prolog term, a handle of the target's (a cell in
+  Cocolog, a term_t in swipl's C).
+- **A predicate**: `function(F, Ps, pred, Body)`, each path ending with
+  `succeed`, `fail` or `throw(F)`. A call of one is a bool: true where it
+  succeeded, its bindings kept; false where it failed, its bindings
+  undone. `throw(F)` raises the ISO error error(F, Context), the context
+  the target's own, as swipl's PL_error() and Cocolog's
+  coco_m_*_error() make it.
+- **Terms made and read**: t_atom, t_string, t_int, t_nil, t_cons, t_var,
+  t_compound; t_is(Kind, T) for var, atom, integer, float, number,
+  atomic, string, compound, callable, cons and nil; atom_text,
+  int_value, functor_name, functor_arity, arg, head, tail; unify (a
+  bool, no binding where it fails) and term_eq.
+- **Tables**: `table(Tb, KT, VT)`, the module's state kept across calls
+  (table_has, table_get, table_put, table_remove).
+- **Host calls**: `host(H, PTs, T)`, a function the target system has,
+  called by `host(H, Args)` and typed by its declaration.
+- **The reference** runs it all: a term is a Prolog term, unify is
+  Prolog's, a predicate's failure undoes its bindings by backtracking,
+  tables are given and handed back (tables(T0), tables_out(T)), and each
+  host function is a model given to the call (hosts([H-Goal])).
+- **The check** says what systems code may not do: missing_end,
+  return_in_pred, end_outside_pred, unknown_table, unknown_host,
+  table_type, host_type, and a term read of no term.
+- **The writers of values alone** (Cocolog's Prolog, Python, C) refuse a
+  program of systems code, naming its parts (program_systems/2); the
+  Cicili writer (step 5f) is the first to take it.
+
+coding/programs/predicates.pl is the first program of systems code: a
+term read (a list's first element; a list walked, an improper one
+refused; a compound taken apart), a binding undone (unify then fail; a
+predicate called from another), an option list read as swipl's are
+(Name(Value), an unknown one passed by, one that is no compound
+refused), a registry kept across calls (a name taken twice refused with
+permission_error, then given back) and a host call after the checks a
+creating predicate makes, in order (the goal callable, the id unbound,
+the name not taken). Its 22 cases are held to the reference.
+
+PROVED: test/program.pl GREEN (146 checks; 6 new: the program of
+predicates passes the check; its 22 cases; a table given, changed and
+handed back across calls; the check's seven new faults; each writer of
+values alone refusing systems code, naming its parts; a program of
+values with no systems part). test/derive.pl (193), test/infer.pl (93),
+test/plan.pl (184), test/answer.pl, coding/test.pl and the tutorials 14,
+15 and 16 GREEN: the IR's values are as they were. test/plan.pl found
+the first cut's fault: it took any atom `term' for the type, so a value
+program with a name `term' was refused as systems code; the type and the
+constructs alone count now. Four arms, each red: a predicate's failure
+not undoing its bindings; a predicate's call that keeps a failed callee's
+bindings; no missing_end; the Python writer not refusing. cocolint clean.
+
 ## 2.31.5: the third live acceptance run of stage 5, and what it taught
 
 The run at 2.31.4: thread_create/3 from master, the kind's writers first

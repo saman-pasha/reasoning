@@ -11,6 +11,7 @@
 %%     program_has_strings(+Program)
 %%     program_has_lists(+Program)
 %%     program_values(?Set, ?Values)
+%%     program_systems(+Program, -Parts)
 %%
 %% A PROGRAM IS A TERM, written in no programming language, and each
 %% writer (coding/compiler/) makes it the source of one language. The
@@ -123,6 +124,60 @@
 %% A float that underflows is what IEEE makes of it. No construct makes a
 %% NaN. The operands of a construct are evaluated from the first.
 %%
+%% SYSTEMS CODE (since 2.32.0; REPOSITORY-PLAN.md, stage 5's general path,
+%% step 5e). The same IR, made wide enough for code that lives in a Prolog
+%% system: a foreign predicate, its state, its calls of the system's own
+%% functions. Written by the reasoning from facts, never by a model, and
+%% held to the oracle in this reference before any target is built.
+%%
+%%     term                       a type: a Prolog term, a handle of the
+%%                                target's (a cell, a term_t)
+%%     function(F, Ps, pred, B)   a PREDICATE: it ends each path with
+%%                                succeed, fail or throw; a call of it is
+%%                                a bool, true where it succeeded (its
+%%                                bindings kept) and false where it
+%%                                failed (its bindings undone)
+%%     table(Tb, KT, VT)          a table of the program's state, kept
+%%                                across calls: keys int or string,
+%%                                values int, string or bool
+%%     host(H, PTs, T)            a function the target system has and the
+%%                                program calls: its parameter types and
+%%                                its type (pred: a bool)
+%%
+%% Statements: succeed and fail (a predicate's ends); throw(F), F a
+%% term, which raises the ISO error error(F, Context), the Context the
+%% target's own (the predicate's), as swipl's PL_error() and Cocolog's
+%% coco_m_*_error() make it; table_put(Tb, K, V); table_remove(Tb, K);
+%% do(host(H, Args)).
+%%
+%% Expressions, a term made: t_atom(S) and t_string(S) of a string;
+%% t_int(I); t_nil, the empty list; t_cons(H, T); t_var, a fresh
+%% variable; t_compound(Name, Args), Name a string and Args terms (none:
+%% the atom). A term read: t_is(Kind, T), a bool, Kind var, atom,
+%% integer, float, number, atomic, string, compound, callable, cons
+%% (a list's cell) or nil; atom_text(T), a string; int_value(T), an int;
+%% functor_name(T) and functor_arity(T) of an atom or a compound that is
+%% no list cell; arg(I, T), from 1; head(T), tail(T) of a list cell;
+%% unify(A, B), a bool, true where the two unify (bindings kept), false
+%% where they do not (none made); term_eq(A, B), a bool, identity (==).
+%% A table: table_has(Tb, K), a bool; table_get(Tb, K) (a key not there
+%% raises key_error). A host: host(H, Args).
+%%
+%% What raises: a term read of a term that is not of its kind (atom_text
+%% of no atom, head of no list cell) raises term_kind; arg outside 1 ..
+%% arity raises index_error. The outcome of a predicate's call from
+%% outside is `succeeded' (the caller's terms bound as the call left
+%% them), `failed' (no binding left), raised_error(F) for throw(F), or
+%% raised(Kind) and limit as a function's. program_call/5 takes
+%% tables(T0) and tables_out(T), the tables as Name-Pairs, each Pairs a
+%% sorted list of Key-Value; and hosts([H-Goal]), the reference's model
+%% of each host function, called as call(Goal, Args, Value) (a host
+%% predicate's Value true or false, a Goal that fails false; a host
+%% function's Goal that fails raises host_failed, one with no model
+%% no_host). program_systems/2 names the systems parts a program uses;
+%% the writers of values alone refuse such a program
+%% (systems_code(Target, Parts)).
+%%
 %% THE CHECK. program_check/2 answers [] for a program every writer can
 %% compile, else the errors, each a term: shape(Where, Term), name(Name),
 %% duplicate_function(F), duplicate_param(F, P), param_type(F, P, T),
@@ -130,7 +185,10 @@
 %% arity(F, G, N), type(F, Expr, Want, Got), condition(F, Expr, Got),
 %% retype(F, Var, Was, Now), branch_type(F, Var), void_value(F, G),
 %% return_value(F, Want, Got), missing_value(F), value_in_none(F),
-%% missing_return(F) and dead_code(F, Stmt). A variable must be defined
+%% missing_return(F) and dead_code(F, Stmt); for systems code also
+%% missing_end(F), return_in_pred(F), end_outside_pred(F, Stmt),
+%% unknown_table(F, Tb), unknown_host(F, H), table_type(Tb, KT, VT) and
+%% host_type(H, PTs, T). A variable must be defined
 %% on every path before it is read: one an if defines in one branch alone
 %% is not defined after it, and one a while's body defines is not defined
 %% after the loop. A name is a lower-case letter, then letters, digits
@@ -250,9 +308,28 @@ pgc_program(Name, Defs, Es0, Es) :-
     pgc_defs_shape(Defs, Good, Es1, Es2),
     findall(F-sig(PTs, T),
             ( member(function(F, Ps, T, _), Good), findall(PT, member(param(_, PT), Ps), PTs) ),
-            Sigs),
+            Sigs0),
+    findall(host(H)-sig(PTs, T), member(host(H, PTs, T), Good), HSigs),
+    findall(table(Tb)-tab(KT, VT), member(table(Tb, KT, VT), Good), TSigs),
+    append([Sigs0, HSigs, TSigs], Sigs),
     pgc_duplicates(Good, Es2, Es3),
-    pgc_functions(Good, Sigs, Es3, Es).
+    pgc_decls(Good, Es3, Es4),
+    pgc_functions(Good, Sigs, Es4, Es).
+
+%% A table's or a host's declaration (since 2.32.0): its name, its types.
+pgc_decls([], Es, Es).
+pgc_decls([D|Ds], Es0, Es) :-
+    (   D = table(Tb, KT, VT)
+    ->  pgc_name_ok(Tb, Es0, Es1),
+        (   memberchk(KT, [int, string]), memberchk(VT, [int, string, bool])
+        ->  Es1 = Es2 ; Es1 = [table_type(Tb, KT, VT)|Es2] )
+    ;   D = host(H, PTs, T)
+    ->  pgc_name_ok(H, Es0, Es1),
+        (   forall(member(PT, PTs), pgc_type(PT)), ( pgc_type(T) ; memberchk(T, [none, pred]) )
+        ->  Es1 = Es2 ; Es1 = [host_type(H, PTs, T)|Es2] )
+    ;   Es0 = Es2
+    ),
+    pgc_decls(Ds, Es2, Es).
 
 pgc_dedupe([], []).
 pgc_dedupe([E|Es], [E|Out]) :-
@@ -274,15 +351,18 @@ pgc_name(Name) :-
 
 pgc_defs_shape([], [], Es, Es).
 pgc_defs_shape([D|Ds], Good, Es0, Es) :-
-    (   D = function(_, Ps, _, Body), is_list(Ps), is_list(Body),
-        forall(member(P, Ps), P = param(_, _))
+    (   (   D = function(_, Ps, _, Body), is_list(Ps), is_list(Body),
+            forall(member(P, Ps), P = param(_, _))
+        ;   D = table(_, _, _)
+        ;   D = host(_, PTs, _), is_list(PTs)
+        )
     ->  Good = [D|Good1], Es0 = Es1
     ;   Good = Good1, Es0 = [shape(function, D)|Es1]
     ),
     pgc_defs_shape(Ds, Good1, Es1, Es).
 
 pgc_duplicates(Defs, Es0, Es) :-
-    findall(F, member(function(F, _, _, _), Defs), Fs),
+    findall(F, ( member(D, Defs), ( D = function(F, _, _, _) ; D = table(F, _, _) ; D = host(F, _, _) ) ), Fs),
     msort(Fs, Sorted),
     findall(duplicate_function(F), ( append(_, [F, F|_], Sorted) ), Dups0),
     sort(Dups0, Dups),
@@ -290,16 +370,18 @@ pgc_duplicates(Defs, Es0, Es) :-
 
 pgc_functions([], _, Es, Es).
 pgc_functions([D|Ds], Sigs, Es0, Es) :-
-    pgc_function(D, Sigs, Es0, Es1),
+    (   D = function(_, _, _, _) -> pgc_function(D, Sigs, Es0, Es1) ; Es0 = Es1 ),
     pgc_functions(Ds, Sigs, Es1, Es).
 
 pgc_function(function(F, Ps, T, Body), Sigs, Es0, Es) :-
     pgc_name_ok(F, Es0, Es1),
-    (   ( T == none ; pgc_type(T) ) -> Es1 = Es2 ; Es1 = [return_type(F, T)|Es2] ),
+    (   ( T == none ; T == pred ; pgc_type(T) ) -> Es1 = Es2 ; Es1 = [return_type(F, T)|Es2] ),
     pgc_params(Ps, F, [], Env, Es2, Es3),
     Ctx = c(F, Sigs, T),
     pgc_stmts(Body, Ctx, Env, _, Ends, Es3, Es4),
-    (   Ends == no, T \== none
+    (   Ends == no, T == pred
+    ->  Es4 = [missing_end(F)|Es]
+    ;   Ends == no, T \== none
     ->  Es4 = [missing_return(F)|Es]
     ;   Es4 = Es
     ).
@@ -310,6 +392,7 @@ pgc_type(int).
 pgc_type(float).
 pgc_type(bool).
 pgc_type(string).
+pgc_type(term).
 pgc_type(list(T)) :- pgc_type(T).
 
 pgc_params([], _, Env, Env, Es, Es).
@@ -366,11 +449,31 @@ pgc_stmt(return(E), Ctx, Env, Env, yes, Es0, Es) :- !,
     Ctx = c(F, _, T),
     pgc_expr(Ctx, Env, E, TE, Es0, Es1),
     (   T == none -> Es1 = [value_in_none(F)|Es]
+    ;   T == pred -> Es1 = [return_in_pred(F)|Es]
     ;   pgc_fits(TE, T) -> Es1 = Es
     ;   Es1 = [return_value(F, T, TE)|Es]
     ).
 pgc_stmt(return, c(F, _, T), Env, Env, yes, Es0, Es) :- !,
-    (   T == none -> Es0 = Es ; Es0 = [missing_value(F)|Es] ).
+    (   T == none -> Es0 = Es
+    ;   T == pred -> Es0 = [return_in_pred(F)|Es]
+    ;   Es0 = [missing_value(F)|Es]
+    ).
+pgc_stmt(succeed, c(F, _, T), Env, Env, yes, Es0, Es) :- !,
+    (   T == pred -> Es0 = Es ; Es0 = [end_outside_pred(F, succeed)|Es] ).
+pgc_stmt(fail, c(F, _, T), Env, Env, yes, Es0, Es) :- !,
+    (   T == pred -> Es0 = Es ; Es0 = [end_outside_pred(F, fail)|Es] ).
+pgc_stmt(throw(E), Ctx, Env, Env, yes, Es0, Es) :- !,
+    pgc_expr(Ctx, Env, E, TE, Es0, Es1),
+    pgc_want(Ctx, throw(E), term, TE, Es1, Es).
+pgc_stmt(table_put(Tb, K, V), Ctx, Env, Env, no, Es0, Es) :- !,
+    pgc_table(Ctx, Env, table_put(Tb, K, V), Tb, K, Es0, Es1, VT),
+    pgc_expr(Ctx, Env, V, TV, Es1, Es2),
+    pgc_want(Ctx, table_put(Tb, K, V), VT, TV, Es2, Es).
+pgc_stmt(table_remove(Tb, K), Ctx, Env, Env, no, Es0, Es) :- !,
+    pgc_table(Ctx, Env, table_remove(Tb, K), Tb, K, Es0, Es, _).
+pgc_stmt(do(host(H, As)), Ctx, Env, Env, no, Es0, Es) :-
+    is_list(As), !,
+    pgc_host(Ctx, Env, H, As, void, _, Es0, Es).
 pgc_stmt(raise(K), c(F, _, _), Env, Env, yes, Es0, Es) :- !,
     (   pgc_name(K) -> Es0 = Es ; Es0 = [shape(F, raise(K))|Es] ).
 pgc_stmt(do(call(G, As)), Ctx, Env, Env, no, Es0, Es) :-
@@ -472,7 +575,101 @@ pgc_expr(Ctx, Env, unary(Op, A), T, Es0, Es) :-
     ;   Ctx = c(F, _, _), pgc_unary_want(Op, Want),
         T = error, Es1 = [type(F, unary(Op, A), Want, TA)|Es]
     ).
+pgc_expr(Ctx, Env, E, T, Es0, Es) :-
+    pgc_term_expr(E, Ops, Want, T0), !,
+    pgc_args(Ops, Ctx, Env, Ts, Es0, Es1),
+    (   memberchk(error, Ts)
+    ->  T = error, Es1 = Es
+    ;   pgc_all_fit(Ts, Want)
+    ->  T = T0, Es1 = Es
+    ;   Ctx = c(F, _, _), T = error, Es1 = [type(F, E, Want, Ts)|Es]
+    ).
+pgc_expr(Ctx, Env, t_compound(N, As), T, Es0, Es) :-
+    is_list(As), !,
+    pgc_expr(Ctx, Env, N, TN, Es0, Es1),
+    pgc_args(As, Ctx, Env, Ts, Es1, Es2),
+    (   ( TN == error ; memberchk(error, Ts) )
+    ->  T = error, Es2 = Es
+    ;   TN == string, forall(member(X, Ts), X == term)
+    ->  T = term, Es2 = Es
+    ;   Ctx = c(F, _, _), T = error, Es2 = [type(F, t_compound(N, As), 'a string and terms', TN-Ts)|Es]
+    ).
+pgc_expr(Ctx, Env, t_is(Kind, A), T, Es0, Es) :-
+    memberchk(Kind, [var, atom, integer, float, number, atomic, string, compound, callable, cons, nil]), !,
+    pgc_expr(Ctx, Env, A, TA, Es0, Es1),
+    (   TA == error -> T = error, Es1 = Es
+    ;   TA == term -> T = bool, Es1 = Es
+    ;   Ctx = c(F, _, _), T = error, Es1 = [type(F, t_is(Kind, A), term, TA)|Es]
+    ).
+pgc_expr(Ctx, Env, table_has(Tb, K), T, Es0, Es) :- !,
+    pgc_table(Ctx, Env, table_has(Tb, K), Tb, K, Es0, Es, VT),
+    ( VT == error -> T = error ; T = bool ).
+pgc_expr(Ctx, Env, table_get(Tb, K), T, Es0, Es) :- !,
+    pgc_table(Ctx, Env, table_get(Tb, K), Tb, K, Es0, Es, T).
+pgc_expr(Ctx, Env, host(H, As), T, Es0, Es) :-
+    is_list(As), !,
+    pgc_host(Ctx, Env, H, As, value, T, Es0, Es).
 pgc_expr(c(F, _, _), _, E, error, [shape(F, E)|Es], Es).
+
+%% The constructs on terms (since 2.32.0): their operands, the types the
+%% operands must have, and the type they make.
+pgc_term_expr(t_atom(S), [S], [string], term).
+pgc_term_expr(t_string(S), [S], [string], term).
+pgc_term_expr(t_int(I), [I], [int], term).
+pgc_term_expr(t_nil, [], [], term).
+pgc_term_expr(t_var, [], [], term).
+pgc_term_expr(t_cons(H, R), [H, R], [term, term], term).
+pgc_term_expr(atom_text(A), [A], [term], string).
+pgc_term_expr(int_value(A), [A], [term], int).
+pgc_term_expr(functor_name(A), [A], [term], string).
+pgc_term_expr(functor_arity(A), [A], [term], int).
+pgc_term_expr(arg(I, A), [I, A], [int, term], term).
+pgc_term_expr(head(A), [A], [term], term).
+pgc_term_expr(tail(A), [A], [term], term).
+pgc_term_expr(unify(A, B), [A, B], [term, term], bool).
+pgc_term_expr(term_eq(A, B), [A, B], [term, term], bool).
+
+pgc_all_fit([], []).
+pgc_all_fit([T|Ts], [W|Ws]) :- pgc_fits(T, W), pgc_all_fit(Ts, Ws).
+
+pgc_want(_, _, W, T, Es, Es) :- pgc_fits(T, W), !.
+pgc_want(c(F, _, _), E, W, T, [type(F, E, W, T)|Es], Es).
+
+%% A table named by the program, and its key of the table's key type: VT
+%% the table's value type, `error' where a fault was said
+pgc_table(Ctx, Env, E, Tb, K, Es0, Es, VT) :-
+    Ctx = c(F, Sigs, _),
+    (   memberchk(table(Tb)-tab(KT, VT0), Sigs)
+    ->  pgc_expr(Ctx, Env, K, TK, Es0, Es1),
+        (   TK == error -> VT = error, Es1 = Es
+        ;   pgc_fits(TK, KT) -> VT = VT0, Es1 = Es
+        ;   VT = error, Es1 = [type(F, E, KT, TK)|Es]
+        )
+    ;   VT = error, Es0 = [unknown_table(F, Tb)|Es]
+    ).
+
+%% A call of a host function the program declares: its arguments as a
+%% call's are; a host predicate's value is a bool.
+pgc_host(Ctx, Env, H, As, Mode, T, Es0, Es) :-
+    Ctx = c(F, Sigs, _),
+    pgc_args(As, Ctx, Env, ATs, Es0, Es1),
+    (   memberchk(host(H)-sig(PTs, RT), Sigs)
+    ->  length(As, N), length(PTs, NP),
+        (   N =\= NP
+        ->  T = error, Es1 = [arity(F, host(H), N)|Es]
+        ;   findall(type(F, host(H, As), PT, AT),
+                    ( nth1(I, PTs, PT), nth1(I, ATs, AT), \+ pgc_fits(AT, PT) ),
+                    Bad),
+            (   Bad \== []
+            ->  T = error, append(Bad, Es, Es1)
+            ;   Mode == value, RT == none
+            ->  T = error, Es1 = [void_value(F, host(H))|Es]
+            ;   RT == pred -> T = bool, Es1 = Es
+            ;   T = RT, Es1 = Es
+            )
+        )
+    ;   T = error, Es1 = [unknown_host(F, H)|Es]
+    ).
 
 %% A list construct: its operands' types, and the type it makes.
 pgc_list_op(Ctx, Env, E, Ops, T, Es0, Es) :-
@@ -589,6 +786,7 @@ pgc_call(Ctx, Env, G, As, Mode, T, Es0, Es) :-
             ->  T = error, append(Bad, Es, Es1)
             ;   Mode == value, RT == none
             ->  T = error, Es1 = [void_value(F, G)|Es]
+            ;   RT == pred -> T = bool, Es1 = Es
             ;   T = RT, Es1 = Es
             )
         )
@@ -623,7 +821,46 @@ program_stmts_vars(Program, Vars, Stmts0, After) :-
 pgc_sigs(program(_, Defs), Sigs) :-
     findall(F-sig(PTs, T),
             ( member(function(F, Ps, T, _), Defs), findall(PT, member(param(_, PT), Ps), PTs) ),
-            Sigs).
+            Sigs0),
+    findall(host(H)-sig(PTs, T), member(host(H, PTs, T), Defs), HSigs),
+    findall(table(Tb)-tab(KT, VT), member(table(Tb, KT, VT), Defs), TSigs),
+    append([Sigs0, HSigs, TSigs], Sigs).
+
+%% The parts of systems code a program uses (since 2.32.0), sorted: term,
+%% pred, table, host; [] for a program of values alone. A writer that
+%% takes values alone refuses a program with any.
+program_systems(program(_, Defs), Parts) :-
+    findall(P, pgy_part(Defs, P), Ps),
+    sort(Ps, Parts).
+
+pgy_part(Defs, table) :- memberchk(table(_, _, _), Defs).
+pgy_part(Defs, host) :- memberchk(host(_, _, _), Defs).
+pgy_part(Defs, pred) :- memberchk(function(_, _, pred, _), Defs).
+pgy_part(Defs, term) :-
+    member(function(_, Ps, T, B), Defs),
+    (   pgy_type_term(T)
+    ;   member(param(_, PT), Ps), pgy_type_term(PT)
+    ;   pgy_body_term(B)
+    ), !.
+
+%% a type that is term or holds it; a body with a construct on terms, or a
+%% list literal of terms (a name that is `term' is no type)
+pgy_type_term(T) :- nonvar(T), ( T == term -> true ; T = list(E), pgy_type_term(E) ).
+
+pgy_body_term(X) :- var(X), !, fail.
+pgy_body_term(X) :-
+    compound(X),
+    (   functor(X, N, A), pgy_term_construct(N/A) -> true
+    ;   X = list(ET, _), pgy_type_term(ET) -> true
+    ;   X =.. [_|As], member(A1, As), pgy_body_term(A1)
+    ), !.
+
+pgy_term_construct(t_atom/1). pgy_term_construct(t_string/1). pgy_term_construct(t_int/1).
+pgy_term_construct(t_cons/2). pgy_term_construct(t_compound/2). pgy_term_construct(t_is/2).
+pgy_term_construct(atom_text/1). pgy_term_construct(int_value/1). pgy_term_construct(functor_name/1).
+pgy_term_construct(functor_arity/1). pgy_term_construct(arg/2). pgy_term_construct(head/1).
+pgy_term_construct(tail/1). pgy_term_construct(unify/2). pgy_term_construct(term_eq/2).
+pgy_term_construct(throw/1).
 
 %% Every variable name an expression, a statement or a list of them reads.
 program_reads(Terms, Names) :-
@@ -711,20 +948,49 @@ program_call(Program, F, Args, Options, Outcome) :-
     pgi_owned_defs(Program, Defs),
     (   memberchk(steps(Max), Options) -> true ; Max = 10000000 ),
     nb_setval('$pgi_fuel', Max),
+    pgi_state_begin(Defs, Options),
+    program_call_(Defs, F, Args, Options, Outcome),
+    pgi_state_end(Options).
+
+program_call_(Defs, F, Args, Options, Outcome) :-
     (   memberchk(trace(Calls), Options)
     ->  retractall(pgi_traced(_, _, _, _, _)),
         nb_setval('$pgi_trace', 1-0),
-        catch(( pgi_entry(Defs, F, Args, V) -> Outcome = value(V) ; Outcome = failed ),
+        catch(( pgi_entry(Defs, F, Args, V) -> pgi_outcome(V, Outcome) ; Outcome = failed ),
               Ball,
               pgi_ball(Ball, Outcome)),
         nb_setval('$pgi_trace', off),
         findall(call(I, Pa, G, As, O), pgi_traced(I, Pa, G, As, O), Calls0),
         msort(Calls0, Calls),
         retractall(pgi_traced(_, _, _, _, _))
-    ;   catch(( pgi_entry(Defs, F, Args, V) -> Outcome = value(V) ; Outcome = failed ),
+    ;   catch(( pgi_entry(Defs, F, Args, V) -> pgi_outcome(V, Outcome) ; Outcome = failed ),
               Ball,
               pgi_ball(Ball, Outcome))
     ).
+
+%% a predicate's success is `succeeded', its arguments bound as the call
+%% left them; a function's value is value(V)
+pgi_outcome('$pgi_succeeded', succeeded) :- !.
+pgi_outcome(V, value(V)).
+
+%% THE STATE OF A SYSTEMS PROGRAM (since 2.32.0): its tables, the module's
+%% state across calls, Name-Pairs, each Pairs a sorted list of Key-Value,
+%% given by tables(T0) and handed back by tables_out(T); and its host
+%% functions' models, hosts([Name-Goal]), each Goal called with the
+%% arguments' values and the value: call(Goal, Args, Value) (a host
+%% predicate's Value true or false; a Goal that fails is false).
+pgi_state_begin(Defs, Options) :-
+    findall(Tb-[], member(table(Tb, _, _), Defs), T00),
+    (   memberchk(tables(T0), Options)
+    ->  findall(Tb-Ps, ( member(Tb-_, T00), ( memberchk(Tb-Ps0, T0) -> Ps = Ps0 ; Ps = [] ) ), T1)
+    ;   T1 = T00
+    ),
+    nb_setval('$pgi_tables', T1),
+    (   memberchk(hosts(Hs), Options) -> true ; Hs = [] ),
+    nb_setval('$pgi_hosts', Hs).
+
+pgi_state_end(Options) :-
+    (   memberchk(tables_out(T), Options) -> nb_getval('$pgi_tables', T) ; true ).
 
 %% The functions the reference runs: the program's, with each set,
 %% insert and remove that coding/ir/owned.pl finds sound done in place.
@@ -745,6 +1011,8 @@ pgi_entry(Defs, F, Args, V) :-
     ;   Args1 = Args
     ),
     pgi_call(Defs, F, Args1, V0),
+    %% a predicate that failed fails here, so its bindings are undone
+    V0 \== '$pgi_failed',
     pgi_out(V0, V).
 
 pgi_in_param(param(_, T), A, V) :- pgi_in(T, A, V).
@@ -780,6 +1048,7 @@ pgi_take(I, N, B, Es) :-
     ).
 
 pgi_ball(program_error(K), raised(K)) :- !.
+pgi_ball(pgi_error(F), raised_error(F)) :- !.
 pgi_ball(error(evaluation_error(int_overflow), _), raised(int_overflow)) :- !.
 pgi_ball(error(evaluation_error(float_overflow), _), raised(float_overflow)) :- !.
 pgi_ball(pgi_limit, limit) :- !.
@@ -832,7 +1101,10 @@ pgi_call_(Defs, F, Args, V) :-
     pgi_tick,
     pgi_bind(Ps, Args, Env),
     pgi_stmts(Body, Defs, T, Env, R),
-    (   R = returned(V0) -> pgi_as(T, V0, V) ; V = none ).
+    (   R = returned(V0) -> pgi_as(T, V0, V)
+    ;   R = ended(V0) -> V = V0
+    ;   V = none
+    ).
 
 pgi_bind([], [], []).
 pgi_bind([param(P, T)|Ps], [A|As], [P=V|Env]) :-
@@ -875,6 +1147,19 @@ pgi_stmt(raise(K), _, _, _, _) :-
     throw(program_error(K)).
 pgi_stmt(do(call(G, As)), Defs, _, Env, normal(Env)) :-
     pgi_eval(call(G, As), Defs, Env, _).
+pgi_stmt(succeed, _, _, _, ended('$pgi_succeeded')).
+pgi_stmt(fail, _, _, _, ended('$pgi_failed')).
+pgi_stmt(throw(E), Defs, _, Env, _) :-
+    pgi_eval(E, Defs, Env, X),
+    throw(pgi_error(X)).
+pgi_stmt(table_put(Tb, K, V), Defs, _, Env, normal(Env)) :-
+    pgi_evals([K, V], Defs, Env, [XK, XV]),
+    pgi_table_update(Tb, XK, put(XV)).
+pgi_stmt(table_remove(Tb, K), Defs, _, Env, normal(Env)) :-
+    pgi_eval(K, Defs, Env, XK),
+    pgi_table_update(Tb, XK, remove).
+pgi_stmt(do(host(H, As)), Defs, _, Env, normal(Env)) :-
+    pgi_eval(host(H, As), Defs, Env, _).
 
 pgi_eval(int(N), _, _, N).
 pgi_eval(float(X), _, _, X).
@@ -993,7 +1278,81 @@ pgi_eval(lend(L), Defs, Env, X) :-
 pgi_eval(var(V), _, Env, X) :- memberchk(V=X, Env).
 pgi_eval(call(G, As), Defs, Env, X) :-
     pgi_evals(As, Defs, Env, Xs),
-    pgi_call(Defs, G, Xs, X).
+    (   memberchk(function(G, _, pred, _), Defs)
+    ->  %% a predicate's call is true where it succeeded, its bindings
+        %% kept; false where it failed, its bindings undone
+        (   pgi_call(Defs, G, Xs, R), R == '$pgi_succeeded' -> X = true ; X = false )
+    ;   pgi_call(Defs, G, Xs, X)
+    ).
+%% ---- terms (since 2.32.0): a term of the IR is a Prolog term ----------------
+pgi_eval(t_atom(S), Defs, Env, X) :- pgi_eval(S, Defs, Env, XS), atom_string(X, XS).
+pgi_eval(t_string(S), Defs, Env, X) :- pgi_eval(S, Defs, Env, X).
+pgi_eval(t_int(I), Defs, Env, X) :- pgi_eval(I, Defs, Env, X).
+pgi_eval(t_nil, _, _, []).
+pgi_eval(t_var, _, _, _).
+pgi_eval(t_cons(H, R), Defs, Env, [XH|XR]) :- pgi_evals([H, R], Defs, Env, [XH, XR]).
+pgi_eval(t_compound(N, As), Defs, Env, X) :-
+    pgi_eval(N, Defs, Env, XN), atom_string(A, XN),
+    pgi_evals(As, Defs, Env, Xs),
+    X =.. [A|Xs].
+pgi_eval(t_is(Kind, A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    ( pgi_term_is(Kind, XA) -> X = true ; X = false ).
+pgi_eval(atom_text(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    ( atom(XA) -> atom_string(XA, X) ; throw(program_error(term_kind)) ).
+pgi_eval(int_value(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    ( integer(XA) -> X = XA ; throw(program_error(term_kind)) ).
+pgi_eval(functor_name(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    (   ( atom(XA) ; compound(XA) ), \+ pgi_cell(XA)
+    ->  functor(XA, N, _), atom_string(N, X)
+    ;   throw(program_error(term_kind))
+    ).
+pgi_eval(functor_arity(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    (   ( atom(XA) ; compound(XA) ), \+ pgi_cell(XA)
+    ->  functor(XA, _, X)
+    ;   throw(program_error(term_kind))
+    ).
+pgi_eval(arg(I, A), Defs, Env, X) :-
+    pgi_evals([I, A], Defs, Env, [XI, XA]),
+    (   compound(XA), \+ pgi_cell(XA)
+    ->  functor(XA, _, N),
+        ( XI >= 1, XI =< N -> arg(XI, XA, X) ; throw(program_error(index_error)) )
+    ;   throw(program_error(term_kind))
+    ).
+pgi_eval(head(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    ( pgi_cell(XA) -> XA = [X|_] ; throw(program_error(term_kind)) ).
+pgi_eval(tail(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    ( pgi_cell(XA) -> XA = [_|X] ; throw(program_error(term_kind)) ).
+pgi_eval(unify(A, B), Defs, Env, X) :-
+    pgi_evals([A, B], Defs, Env, [XA, XB]),
+    ( XA = XB -> X = true ; X = false ).
+pgi_eval(term_eq(A, B), Defs, Env, X) :-
+    pgi_evals([A, B], Defs, Env, [XA, XB]),
+    ( XA == XB -> X = true ; X = false ).
+pgi_eval(table_has(Tb, K), Defs, Env, X) :-
+    pgi_eval(K, Defs, Env, XK),
+    pgi_table_pairs(Tb, Ps),
+    ( memberchk(XK-_, Ps) -> X = true ; X = false ).
+pgi_eval(table_get(Tb, K), Defs, Env, X) :-
+    pgi_eval(K, Defs, Env, XK),
+    pgi_table_pairs(Tb, Ps),
+    ( memberchk(XK-X0, Ps) -> X = X0 ; throw(program_error(key_error)) ).
+pgi_eval(host(H, As), Defs, Env, X) :-
+    pgi_evals(As, Defs, Env, Xs),
+    nb_getval('$pgi_hosts', Hs),
+    (   memberchk(H-Goal, Hs)
+    ->  (   memberchk(host(H, _, pred), Defs)
+        ->  ( call(Goal, Xs, X0), X0 == true -> X = true ; X = false )
+        ;   ( call(Goal, Xs, X) -> true ; throw(program_error(host_failed)) )
+        )
+    ;   throw(program_error(no_host))
+    ).
 pgi_eval(binary(and, A, B), Defs, Env, X) :- !,
     pgi_eval(A, Defs, Env, XA),
     (   XA == true -> pgi_eval(B, Defs, Env, X) ; X = false ).
@@ -1007,6 +1366,33 @@ pgi_eval(binary(Op, A, B), Defs, Env, X) :-
 pgi_eval(unary(Op, A), Defs, Env, X) :-
     pgi_eval(A, Defs, Env, XA),
     pgi_unary(Op, XA, X).
+
+pgi_term_is(var, X) :- var(X).
+pgi_term_is(atom, X) :- atom(X).
+pgi_term_is(integer, X) :- integer(X).
+pgi_term_is(float, X) :- float(X).
+pgi_term_is(number, X) :- number(X).
+pgi_term_is(atomic, X) :- atomic(X).
+pgi_term_is(string, X) :- string(X).
+pgi_term_is(compound, X) :- compound(X).
+pgi_term_is(callable, X) :- callable(X).
+pgi_term_is(cons, X) :- pgi_cell(X).
+pgi_term_is(nil, X) :- X == [].
+
+%% a list's cell, [H|T]
+pgi_cell(X) :- nonvar(X), X = [_|_].
+
+%% a table's pairs, and a change of them: put(V) or remove
+pgi_table_pairs(Tb, Ps) :-
+    nb_getval('$pgi_tables', T),
+    ( memberchk(Tb-Ps, T) -> true ; Ps = [] ).
+
+pgi_table_update(Tb, K, Change) :-
+    nb_getval('$pgi_tables', T0),
+    ( select(Tb-Ps0, T0, Rest) -> true ; Ps0 = [], Rest = T0 ),
+    ( select(K-_, Ps0, Ps1) -> true ; Ps1 = Ps0 ),
+    ( Change = put(V) -> msort([K-V|Ps1], Ps) ; Ps = Ps1 ),
+    nb_setval('$pgi_tables', [Tb-Ps|Rest]).
 
 pgi_evals([], _, _, []).
 pgi_evals([A|As], Defs, Env, [X|Xs]) :-

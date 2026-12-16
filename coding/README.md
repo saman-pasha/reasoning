@@ -14,7 +14,9 @@ coding/
   test.pl             the coding helpers' checks
   (the version case is ../test/version.pl, run by ../run-tests.sh)
   ir/
-    program.pl        a program as a term: its check and its reference
+    program.pl        a program as a term: its check and its reference;
+                      since 2.32.0 systems code too (terms, predicates,
+                      ISO errors, tables, host calls)
   compiler/
     cocolog.pl        the IR written as Cocolog, by rules, no model
     python.pl         the IR written as Python 3, by rules, no model
@@ -25,6 +27,8 @@ coding/
     shapes.pl         the constructs the calculator does not use
     texts.pl          functions of strings (since 2.6.0)
     lists.pl          functions of lists, a tree among them (since 2.7.0)
+    predicates.pl     predicates of a Prolog system: the first program
+                      of systems code (since 2.32.0)
   c/
     codegen.pl        C code from a written requirement, C99 to C23 (--std)
     run.pl            its command line

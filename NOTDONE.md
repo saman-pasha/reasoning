@@ -35,7 +35,8 @@ out of this file; when a release finds a new one, it comes here.
   path (2026-12-16): the model is a knowledge base and writes no code;
   the reasoning writes all the code through one IR and its writers, for
   any predicate, not for thread_create/3 alone (REPOSITORY-PLAN.md, stage
-  5's general path; its steps 5e to 5h are next). Stage 6 is open.
+  5's general path). Step 5e, the IR for systems code, is done (2.32.0);
+  5f, the Cicili writer, is next. Stage 6 is open.
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
   as text (the branch's NOTDONE.md); `term_string/3` and
