@@ -440,6 +440,8 @@ loop_do(Task, Options, patched(N)) :-
     ),
     loop_prompt(Task, Options, N, Kind, Places1, Rules, Parts, Spec, System, User, Focus),
     (   Focus == none -> true ; loop_note(Task, focus(N), Focus) ),
+    atomic_list_concat(['# System\n\n', System, '\n\n# User\n\n', User], PromptText),
+    loop_keep_text(Task, Options, prompt, N, PromptText, _),
     reason_live_stats(S0),
     (   catch(lv_ask(loop_patch, System, User, Reply), E, (print_message(error, E), fail))
     ->  true
@@ -1046,7 +1048,12 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
     loop_data(Task, worktree, W),
     memberchk(checkout(C), Options),
     loop_cicili_notes(C, Notes),
-    atomic_list_concat(
+    loop_cicili_skill(Options, Skill),
+    (   Skill == ''
+    ->  SkillLines = []
+    ;   SkillLines = ['Cicili''s own guide for agents (the sections of its SKILL.md on the language: read it before you write a form):', '', Skill, '']
+    ),
+    System0Lines =
         [ 'You change Cocolog, a Prolog system written in Cicili (Lisp-syntax C), so that it answers as SWI-Prolog 9.0.4 does. Your answer is edits and nothing else, each a block:',
           '',
           'FILE: path/from/the/repository/root',
@@ -1068,11 +1075,15 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
           '- the address of x: (aof x); what p points at: (cof p); a member: (-> p m) through a pointer, ($ s m) of a struct;',
           '- null: nil;',
           '- a loadable module (modules/) is Cicili over its SDK, never C in (code "...").',
-          '',
-          'How Cicili is written (the repository''s notes):',
+          ''
+        | SkillLines ],
+    atomic_list_concat(System0Lines, '\n', System0),
+    atomic_list_concat(
+        [ 'How Cicili is written (the repository''s notes):',
           '',
           Notes
-        ], '\n', System),
+        ], '\n', System1),
+    atomic_list_concat([System0, '\n', System1], System),
     memberchk(item(Item), Options),
     loop_task_text(Options, Item, TaskText),
     Spec = spec(_, _, Prelude, Goals),
@@ -1397,6 +1408,36 @@ loop_cicili_notes(C, Notes) :-
         )
     ;   Notes = ''
     ).
+
+%% Cicili's own guide for agents (2.31.3): the sections of the Cicili
+%% checkout's SKILL.md on the language -- the model, the reading rules, the
+%% clause index, functions and let, lib/ as the declaration source (to
+%% 7.1, what the prelude loads) and (code ...) -- for the first live run of
+%% stage 5 had the repository's notes alone, and wrote C in every reply
+loop_cicili_skill(Options, Text) :-
+    loop_opt(Options, cicili(Ci), '/home/user/cicili'),
+    atom_concat(Ci, '/SKILL.md', F),
+    catch(read_file_to_codes(F, Cs), _, fail), !,
+    atom_codes(A, Cs),
+    atomic_list_concat(Ls, '\n', A),
+    loop_skill_lines(Ls, skip, Keep),
+    atomic_list_concat(Keep, '\n', Text).
+loop_cicili_skill(_, '').
+
+loop_skill_lines([], _, []).
+loop_skill_lines([L|Ls], S0, Out) :-
+    (   sub_atom(L, 0, _, _, '## ')
+    ->  ( loop_skill_section(L) -> S = keep ; S = skip )
+    ;   sub_atom(L, 0, _, _, '### 7.2')
+    ->  S = skip
+    ;   S = S0
+    ),
+    (   S == keep -> Out = [L|Out1] ; Out = Out1 ),
+    loop_skill_lines(Ls, S, Out1).
+
+loop_skill_section(L) :-
+    member(P, ['## 1.', '## 3.', '## 4.', '## 5.', '## 7.', '## 9.']),
+    sub_atom(L, 0, _, _, P), !.
 
 %% each place's text in the worktree as it stands: a definition from its
 %% line to the next definition, 400 lines at most; a file named, its first

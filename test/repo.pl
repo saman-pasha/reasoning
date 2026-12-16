@@ -752,6 +752,19 @@ loop_rules_forms :-
     ->  Said11 = said ; Said11 = F11 ),
     check('an edit that is not Cicili is not applied, and the repair text says why under its own heading',
           A11-T11-Said11, ['lib/a.cicili']-'(func f () (out int) (return 1))\n'-said),
+    scratch(D12),
+    atom_concat(D12, '/SKILL.md', P12),
+    atomic_list_concat(['# SKILL', '## 1. model', 'm1', '## 2. build', 'b2', '## 3. rules', 'r3',
+                        '### The type descriptor', 't3', '## 6. macros', 'x6', '## 7. lib', 'l7',
+                        '### 7.1 prelude', 'p71', '### 7.2 opt-in', 'o72', '## 8. C++', 'c8',
+                        '## 9. code', 'k9', '## 10. errors', 'e10'], '\n', S12),
+    atom_codes(S12, C12), write_file_from_codes(P12, C12),
+    loop_cicili_skill([cicili(D12)], K12),
+    atomic_list_concat(Ks12, '\n', K12),
+    exclude([X12]>>sub_atom(X12, 0, _, _, '#'), Ks12, B12),
+    loop_cicili_skill([cicili('/nowhere')], N12),
+    check('Cicili''s guide for agents: the sections on the language, none on the build, macros, C++ or errors; none where it is not',
+          B12-N12, [m1, r3, t3, l7, p71, k9]-''),
     loop_name_like([coco_m_arg, coco_m_atom, coco_get, coco_x], coco, coco_get_arg, Like),
     check('a name none of whose words all stand in one name: those with the most of them, the shortest first',
           Like, [coco_get, coco_m_arg]).
@@ -839,6 +852,13 @@ loop_stub_run(C, Bin, Ci) :-
 kind :-
     section('the kind "a module predicate with an option list", in the loop'),
     read_file_to_codes('coding/repo/fixtures/swipl_options.c', Cs0), atom_codes(Fx, Cs0),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', FxP),
+    kind_prompt(option_list(thread_create/3, thread, th_create3, [FxP]),
+                [part(reader(th_create3), 'modules/thread/thread.cicili', 195)], none, KP),
+    findall(H-NH, ( member(H, ['(func th_create3_opts_init', '(func th_create3_options', 'Yours: the C function `th_create3`']),
+                    aggregate_all(count, sub_atom(KP, _, _, _, H), NH) ), KHs),
+    check('the model is shown the reader whole (its signature said, and then its text), as an example of the module''s Cicili, and what is its own',
+          KHs, ['(func th_create3_opts_init'-1, '(func th_create3_options'-2, 'Yours: the C function `th_create3`'-1]),
     (   repo_checkout(C)
     ->  format(atom(GS), 'cd ''~w'' && git show 1c4418c:lib/solve.cicili', [C]),
         proc_run(GS, 60000, SO, _), atom_codes(S0, SO),
@@ -899,5 +919,16 @@ kind_stub_run(C, Bin, Ci, _) :-
     ),
     check('23 goals differed, none now, none moved; the writers'' lines more than the model''s',
           MOK, yes),
+    format(atom(PF), '~w/~w/prompt-1.txt', [Keep, Task]),
+    (   catch(read_file_to_codes(PF, PCs), _, fail)
+    ->  atom_codes(PA, PCs),
+        findall(H, ( member(H, ['## 1. The one-sentence model', '## 4. The complete C core clause index',
+                                '(func th_create3_opts_init', 'How Cicili is written (the repository''s notes)']),
+                     once(sub_atom(PA, _, _, _, H)) ), PHs)
+    ;   PHs = no_prompt_kept
+    ),
+    check('the first attempt''s prompt is kept: Cicili''s guide, the written reader, the repository''s notes',
+          PHs, ['## 1. The one-sentence model', '## 4. The complete C core clause index',
+                '(func th_create3_opts_init', 'How Cicili is written (the repository''s notes)']),
     format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
     proc_run(Clean, 120000, _, _).

@@ -315,7 +315,9 @@ attempt, the writers' share of its commit 58 %. **The first live
 acceptance run (2.31.2) was not accepted**: six calls, no attempt built,
 as the model wrote C in each reply (`(&`, `NULL`, C in `(code "...")`, a
 `let` value with no `. #'`). 2.31.2 refuses such an edit before a build
-and the system prompt says the forms. Next: the acceptance run again.
+and the system prompt says the forms; 2.31.3 adds Cicili's own guide for
+agents (its SKILL.md's sections on the language) and the written reader
+whole. Next: the acceptance run again.
 
 ### Stage 6: the independence test
 

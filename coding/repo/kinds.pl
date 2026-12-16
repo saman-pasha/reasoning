@@ -180,24 +180,14 @@ kind_swipl_system(N/A) :-
 
 %% ---- what the model is told -------------------------------------------------------
 
-kind_prompt(option_list(N/A, M, P, _), Parts, W, Text) :-
-    atomic_list_concat(['modules/', M, '/', M, '.cicili'], MF),
-    kind_read(W, MF, T),
-    (   sub_atom(T, B, _, _, '(struct '), atom_concat('(struct ', P, SP), sub_atom(T, B, _, _, SP)
-    ->  sub_atom(T, B, _, 0, R0), sub_atom(R0, E, _, _, '))'), !, E2 is E + 2,
-        sub_atom(R0, 0, E2, _, Struct)
-    ;   Struct = ''
-    ),
-    (   sub_atom(T, B2, _, _, '(func '), format(atom(IP), '(func ~w_opts_init', [P]), sub_atom(T, B2, _, _, IP)
-    ->  sub_atom(T, B2, _, 0, R2), sub_atom(R2, E3, _, _, '\n\n'), !, E4 is E3 + 2,
-        sub_atom(R2, 0, E4, _, Init0), atom_concat('  (static)\n  ', Init0, Init)
-    ;   Init = ''
-    ),
+kind_prompt(K, Parts, _, Text) :-
+    K = option_list(N/A, _, P, _),
+    kind_reader(K, _, Reader),
     findall(L, ( member(part(What, F, NL), Parts), kind_part_line(What, F, NL, L) ), Ls),
     atomic_list_concat(Ls, '\n', PT),
     format(atom(Text),
-'~n# What the reasoning wrote (in the places above; do not write it again)~n~nThe kind of this change is "a module predicate with an option list". The reasoning wrote these parts from swipl''s own option table for ~w/~w (pl-thread.c''s PL_option_t table, read as pl-option.c reads it):~n~n~w~n~nThe option reader: `(func ~w_options ((coco_engine * e) (size_t t) (~w_opts * o)) (out int))` reads the option list T into o, as swipl does, and answers 1, or the error''s answer (return it as it is). It calls ~w_opts_init first. The struct it fills, has_O set where O was given:~n~n```~n~w~n```~n~n```~n~w```~n~nYours: the C function `~w`, which the module''s row for ~w/~w names, `(func ~w ((coco_engine * e) (size_t g)) (out int))` as the module''s other predicates'' functions are, and whatever it needs that is not above: it reads the options with ~w_options and starts the predicate''s work.~n',
-           [N, A, PT, P, P, P, Struct, Init, P, N, A, P, P]).
+'~n# What the reasoning wrote (in the places above; do not write it again)~n~nThe kind of this change is "a module predicate with an option list". The reasoning wrote these parts from swipl''s own option table for ~w/~w (pl-thread.c''s PL_option_t table, read as pl-option.c reads it):~n~n~w~n~nThe option reader: `(func ~w_options ((coco_engine * e) (size_t t) (~w_opts * o)) (out int))` reads the option list T into o, as swipl does, and answers 1, or the error''s answer (return it as it is). It calls ~w_opts_init first; has_O is set where O was given. Here it is whole, as it stands in the module: Cicili over the same SDK your function calls, so read it as an example of the forms -- a local, a call''s value, a list walked, an atom''s text, an error raised:~n~n```~n~w~n```~n~nYours: the C function `~w`, which the module''s row for ~w/~w names, `(func ~w ((coco_engine * e) (size_t g)) (out int))` as the module''s other predicates'' functions are, and whatever it needs that is not above: it reads the options with ~w_options and starts the predicate''s work.~n',
+           [N, A, PT, P, P, P, Reader, P, N, A, P, P]).
 
 kind_part_line(reader(P), F, NL, L) :-
     format(atom(L), '- the option reader ~w_options and its struct ~w_opts, ~w lines in ~w;', [P, P, NL, F]).

@@ -12,6 +12,40 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.31.3: the model is told Cicili, from Cicili's own guide
+
+The owner's question after 2.31.2: does the model not need to know how
+Cocolog's modules are written in Cicili? It did, and it was told little:
+the four forms of 2.31.2, Cocolog's CLAUDE.md notes on Cicili (the traps,
+not the language), the SDK's declarations and one function of the module
+(`th_create`). It was not told the language, and it was not shown the
+reader the reasoning wrote, only its struct and its signature.
+
+- **Cicili's guide for agents in the system prompt** (`loop_cicili_skill/2`):
+  the sections of the Cicili checkout's SKILL.md on the language -- the
+  model, the reading rules, the clause index, functions and `let`, `lib/`
+  as the declaration source with what the prelude loads, and `(code ...)`
+  as the fire escape; not the build, the macros, C++ or the errors.
+  332 lines, 14,688 characters, from the checkout the loop's `cicili(Dir)`
+  names; nothing where there is none.
+- **The written reader whole in the kind's text** (`kind_prompt/4`): the
+  195 lines of Cicili over the same SDK, in the same module, which the
+  model's function calls -- an example of a local, a call's value, a list
+  walked, an atom's text and an error raised.
+- **Each attempt's prompt is kept** beside its reply (`prompt-N.txt` in
+  the keep directory), so what the model was told can be read after the
+  run.
+
+A prompt of the run grows by about 24,500 characters (some 6,500
+tokens).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (109 checks; 3 new: the
+guide's sections kept and the others not, none where there is no
+checkout; the reader whole in the kind's text; the stub run's first
+prompt kept, with the guide, the reader and the notes). Three arms, each
+red: no guide in the system prompt; the kind's text without the reader;
+no prompt kept. cocolint clean.
+
 ## 2.31.2: the first live acceptance run of stage 5, and what it taught
 
 The run: thread_create/3 from master (`b323c42`, Cocolog 3.82.1), the
