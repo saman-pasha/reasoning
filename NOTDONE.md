@@ -28,13 +28,10 @@ out of this file; when a release finds a new one, it comes here.
   second run (2.31.4) built at attempt 2, 17 of 24 goals; 2.31.4 shows the
   model its own functions, refuses a name defined twice, and writes the
   autoload row and the SDK raiser the specification needs (by hand, with
-  them, attempt 2's function answers all 24). The run again is next. Stage 6 is open.
-- **A build of an attempt that applied nothing** (2.31.2, from stage 5's
-  live run): where every edit of a reply is refused, the loop still builds
-  the tree, which is the last good one (or the written one) as it was.
-  Three of the run's six builds were such. What could answer it: an
-  attempt that applied nothing takes the last build's result, and its
-  repair text says only the refusals.
+  them, attempt 2's function answers all 24). Its third run (2.31.5) built
+  nothing: each reply called th_create before its definition, with no
+  `(decl)` or with one written without it; 2.31.5 refuses both before a
+  build, saying the declaration to write. The run again is next. Stage 6 is open.
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
   as text (the branch's NOTDONE.md); `term_string/3` and

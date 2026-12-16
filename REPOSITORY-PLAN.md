@@ -320,7 +320,9 @@ agents (its SKILL.md's sections on the language) and the written reader
 whole. **The second run (2.31.4) built at attempt 2**, 17 of 24 goals;
 2.31.4 adds two writers (the autoload row, an SDK raiser the specification
 needs), shows an attempt the functions the last one added, and refuses a
-name defined twice. Next: the acceptance run again.
+name defined twice. The third run (2.31.5) built nothing: a call of
+th_create before its definition, with no `(decl)`; 2.31.5 refuses that
+before a build. Next: the acceptance run again.
 
 ### Stage 6: the independence test
 

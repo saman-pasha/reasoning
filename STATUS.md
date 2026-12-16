@@ -12,6 +12,55 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.31.5: the third live acceptance run of stage 5, and what it taught
+
+The run at 2.31.4: thread_create/3 from master, the kind's writers first
+(now with the autoload row and the SDK raiser), a cap of six model calls.
+Six calls, 200,898 tokens; no attempt built; given up at its six rounds,
+all 24 goals still different. Not accepted. Each reply put th_create3
+after the written reader and before th_create, which it called:
+
+| attempt | what happened |
+|---|---|
+| 1, 3, 5 | `(func th_create ((coco_engine * e) (size_t g)) (out int))` as a forward declaration, with no `(decl)`: a second definition, refused by 2.31.4's twice check -- whose words, "change the definition where it stands", were not the fault |
+| 2 | refused: a `let` value with no `. #'`, and the same declaration |
+| 4, 6 | no declaration at all: built, and Cicili stopped at `unknown symbol: th_create` |
+
+And four of the six builds were of the written tree as it stood: attempts
+1, 2, 3 and 5 applied no edit, each began from the written tree, and each
+built it again (some five minutes a build), to the same failure.
+
+What 2.31.5 changes, each before any build:
+
+- **A `(func ...)` with no body is refused as a declaration without
+  `(decl)`** (a form of `loop_form_fault/4`): "a declaration alone is
+  `(decl) (func NAME (PARAMS) (out TYPE))`".
+- **A call before its definition is refused** (`loop_order_fault/5`): in
+  the file as the edit leaves it, a function of the file the REPLACE part
+  calls whose first definition comes after the call, with no `(decl)`
+  before it; the refusal gives the declaration to write, the definition's
+  own header after `(decl)`. The code is read where it stands, its
+  comments and strings made spaces (`loop_code_mask/2`), so an offset in
+  it is an offset in the file.
+- **An attempt that applied no edit takes the failure of the tree it
+  began from** (`loop_build_reuse/5`): where an earlier attempt that
+  applied none began from the same tree and its build failed, no build.
+
+Replayed from the run's replies over the written tree: 1, 3 and 5 are
+refused as declarations without `(decl)`, 2 as before, 4 and 6 for the
+call of th_create before its definition, each saying `(decl) (func
+th_create ((coco_engine * e) (size_t g)) (out int))`; the reply that
+built in the second run (its attempt 2) is kept.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (117 checks; 3 new: a
+`(func ...)` with no body refused and a declaration and a definition
+kept; a call before its definition refused with the declaration to write,
+one after it, one declared and one in a comment kept, in a file whose
+head is a comment; an attempt with no edit from a failed tree takes the
+failure, one with an edit is built). Four arms, each red: no body-less
+form; no order check; no reuse; the order check over the code text with
+its comments taken out. cocolint clean.
+
 ## 2.31.4: the second live acceptance run of stage 5, and what it taught
 
 The run at 2.31.3: thread_create/3 from master (`b323c42`), the kind's

@@ -424,13 +424,7 @@ loop_do(Task, Options, patched(N)) :-
     loop_data(Task, planned, plan(Kind, Places, Rules, _, Slug, Parts)),
     loop_data(Task, specified, spec(SpecFile, _, _, _, _)),
     loop_read_kept(SpecFile, Spec-_),
-    memberchk(base(Base), Options),
-    (   loop_good_attempt(Task, N, K)
-    ->  atomic_list_concat(['loop/', Task, '/', K], From)
-    ;   loop_data(Task, written, _)
-    ->  atomic_list_concat(['loop/', Task, '/0'], From)
-    ;   From = Base
-    ),
+    loop_attempt_from(Task, Options, N, From),
     atomic_list_concat(['loop/', Task, '/', N], Branch),
     loop_probe_make(Task, Options, N),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
@@ -486,6 +480,31 @@ loop_attempt_places(Task, Options, From, Places0, Places) :-
     append(Places0, APs, Places1),
     list_to_set(Places1, Places).
 
+loop_build_reuse(Task, Options, N, Ks, F) :-
+    loop_data(Task, patched(N), patch(_, 0, _, _, _)),
+    loop_attempt_from(Task, Options, N, From),
+    loop_row(Task, _, built(M), build(Ks, failed(F))), M < N,
+    loop_data(Task, patched(M), patch(_, 0, _, _, _)),
+    loop_attempt_from(Task, Options, M, From), !.
+
+%% the tree an attempt begins from: the last good attempt's, else the
+%% written tree, else the base
+loop_attempt_from(Task, Options, N, From) :-
+    memberchk(base(Base), Options),
+    (   loop_good_attempt(Task, N, K)
+    ->  atomic_list_concat(['loop/', Task, '/', K], From)
+    ;   loop_data(Task, written, _)
+    ->  atomic_list_concat(['loop/', Task, '/0'], From)
+    ;   From = Base
+    ).
+
+%% an attempt that applied no edit, from a tree an earlier attempt that
+%% applied none began from too and whose build failed, takes that failure
+%% and builds nothing (2.31.5: four of the third live run's six builds
+%% were of the written tree as it stood, each some five minutes)
+loop_do(Task, Options, built(N)) :-
+    loop_build_reuse(Task, Options, N, Ks, F), !,
+    loop_note(Task, built(N), build(Ks, failed(F))).
 loop_do(Task, Options, built(N)) :-
     loop_data(Task, worktree, W),
     memberchk(base(Base), Options),
@@ -1613,6 +1632,8 @@ loop_apply_(W, Voc, [edit(F, S, R)|Es], Applied, Failed) :-
     ->  Applied = A1, Failed = [Why|F1]
     ;   loop_twice_fault(Path, F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
+    ;   loop_order_fault(Path, F, S, R, Why)
+    ->  Applied = A1, Failed = [Why|F1]
     ;   loop_name_fault(Voc, file(Path), F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
     ;   S == ''
@@ -2092,6 +2113,94 @@ loop_twice_fault(Path, F, S, R, Why) :-
     atom_length(R, RL), HL is min(RL, 120), sub_atom(R, 0, HL, _, Head),
     format(atom(Why), '- ~w: `~w...` -- refused: it defines ~w again, which the file defines already (in the places above): change the definition where it stands, in an edit whose SEARCH part is its lines', [F, Head, NsT]).
 
+%% an edit must not call a function of its file before the file defines or
+%% declares it (2.31.5): the third live run of stage 5 put th_create3
+%% before th_create, which it called, and Cicili stopped twice at `unknown
+%% symbol: th_create'. In the file as the edit leaves it, a name the
+%% REPLACE part calls whose first definition (a function of the file's
+%% top) comes after the call, with no declaration before the call, is
+%% refused, saying the declaration to write
+loop_order_fault(Path, F, S, R, Why) :-
+    sub_atom(F, _, _, 0, '.cicili'),
+    S \== '',
+    catch(read_file_to_codes(Path, Cs), _, fail),
+    atom_codes(Text, Cs),
+    aggregate_all(count, sub_atom(Text, _, _, _, S), 1),
+    sub_atom(Text, B, SL, _, S), !,
+    sub_atom(Text, 0, B, _, Pre), E is B + SL, sub_atom(Text, E, _, 0, Post),
+    atomic_list_concat([Pre, R, Post], T2),
+    loop_code_mask(T2, C2),
+    atom_length(Pre, P0), atom_length(R, RL), P1 is P0 + RL,
+    sub_atom(C2, P0, RL, _, CR),
+    loop_call_heads(CR, Calls0), sort(Calls0, Calls),
+    findall(N-Hd, ( member(N, Calls),
+                    atom_concat('(func ', N, FH0), atom_concat(FH0, ' ', FH),
+                    loop_first_def(C2, FH, D, Hd), D > P0,
+                    once(( sub_atom(C2, CP, _, _, '('), CP >= P0, CP < P1,
+                           CP1 is CP + 1, sub_atom(C2, CP1, NL, _, N), atom_length(N, NL),
+                           NE is CP1 + NL, \+ ( sub_atom(C2, NE, 1, _, Ch), loop_ident_atom(Ch) ),
+                           CP < D )),
+                    atom_concat('(decl) ', FH, DH),
+                    \+ ( sub_atom(C2, DP, _, _, DH), DP < CP ) ), NHs),
+    NHs \== [],
+    findall(T, ( member(N-Hd, NHs), format(atom(T), '`~w` (write `(decl) ~w` before the call, or put this code after its definition)', [N, Hd]) ), Ts),
+    atomic_list_concat(Ts, '; ', TT),
+    atom_length(R, RL2), HL is min(RL2, 120), sub_atom(R, 0, HL, _, Head),
+    format(atom(Why), '- ~w: `~w...` -- refused: it calls a function of this file before the file defines or declares it, and Cicili wants a function defined or declared before its first use: ~w', [F, Head, TT]).
+
+%% a text with its comments and the insides of its strings made spaces:
+%% its code, each character where it stood
+loop_code_mask(Text, Code) :-
+    atom_codes(Text, Cs),
+    loop_cm(Cs, Ds),
+    atom_codes(Code, Ds).
+
+loop_cm([], []).
+loop_cm([C|Cs], Ds) :-
+    (   C == 0';
+    ->  loop_cm_line([C|Cs], Ds, Ds1, R), loop_cm(R, Ds1)
+    ;   C == 34
+    ->  Ds = [34|Ds1], loop_cm_str(Cs, Ds1, Ds2, R), loop_cm(R, Ds2)
+    ;   Ds = [C|Ds1], loop_cm(Cs, Ds1)
+    ).
+
+loop_cm_line([], T, T, []).
+loop_cm_line([C|Cs], D0, D, R) :-
+    (   C == 10 -> D0 = D, R = [C|Cs]
+    ;   D0 = [32|D1], loop_cm_line(Cs, D1, D, R)
+    ).
+
+loop_cm_str([], D, D, []).
+loop_cm_str([C|Cs], D0, D, R) :-
+    (   C == 92, Cs = [_|Cs1] -> D0 = [32, 32|D1], loop_cm_str(Cs1, D1, D, R)
+    ;   C == 34 -> D0 = [34|D], R = Cs
+    ;   D0 = [32|D1], loop_cm_str(Cs, D1, D, R)
+    ).
+
+%% the first top definition of a function in a code text: its offset and
+%% its header, (func NAME (PARAMS) (out TYPE))
+loop_first_def(Code, FH, D, Hd) :-
+    sub_atom(Code, D, _, _, FH),
+    D7 is D - 7, ( D7 >= 0 -> sub_atom(Code, D7, 7, _, Bf) ; Bf = '' ), Bf \== '(decl) ',
+    sub_atom(Code, D, _, 0, Rest), loop_sexp(Rest, Fm, _),
+    sub_atom(Fm, 1, _, 1, In), loop_items(In, [func, Nm, Ps, O|_]),
+    sub_atom(O, 0, 5, _, '(out '), !,
+    format(atom(Hd), '(func ~w ~w ~w)', [Nm, Ps, O]).
+
+loop_ident_atom(Ch) :- atom_codes(Ch, [C]), loop_ident_code(C).
+
+%% the names a code text calls: each word right after a `('
+loop_call_heads(Code, Names) :-
+    atom_codes(Code, Cs),
+    loop_call_heads_(Cs, Names).
+
+loop_call_heads_([], []).
+loop_call_heads_([C|Cs], Ns) :-
+    (   C == 0'(, loop_ident(Cs, W, Rest), W = [W0|_], W0 \== 0'-, \+ ( W0 >= 0'0, W0 =< 0'9 )
+    ->  atom_codes(N, W), Ns = [N|Ns1], loop_call_heads_(Rest, Ns1)
+    ;   loop_call_heads_(Cs, Ns)
+    ).
+
 %% the names a code text defines: each `(func NAME' not declared alone
 %% ((decl) on its line) and each `(var ... NAME' (its last word before
 %% its value or its array)
@@ -2131,6 +2240,7 @@ loop_form_msg(local, 'A local whose value a call makes is (TYPE NAME . #''(f x))
 loop_form_msg(aof, 'The address of x is (aof x), never (& x).').
 loop_form_msg(nil, 'A null pointer is nil, never NULL.').
 loop_form_msg(code, 'A loadable module is Cicili over its SDK: no C in (code "...") (the repository''s rule).').
+loop_form_msg(proto, 'A declaration alone is (decl) (func NAME (PARAMS) (out TYPE)); a (func ...) with no body is a second definition of NAME.').
 
 %% each place a form is broken, once
 loop_form_hit(_, Code, local) :-
@@ -2145,6 +2255,15 @@ loop_form_hit(_, Code, nil) :-
 loop_form_hit(F, Code, code) :-
     sub_atom(F, 0, _, _, 'modules/'),
     sub_atom(Code, _, _, _, '(code "').
+%% (2.31.5: the third live run of stage 5 forward-declared th_create
+%% three times with no (decl))
+loop_form_hit(_, Code, proto) :-
+    atomic_list_concat(Ls, '\n', Code),
+    member(L, Ls), \+ sub_atom(L, _, _, _, '(decl)'),
+    sub_atom(L, B, _, _, '(func '), sub_atom(L, B, _, 0, Rest),
+    loop_sexp(Rest, Fm, _),
+    sub_atom(Fm, 1, _, 1, In), loop_items(In, [func, _, Ps, O]),
+    sub_atom(Ps, 0, 1, _, '('), sub_atom(O, 0, 5, _, '(out ').
 
 %% a binding that gives its name a call's value with no `. #''': its items
 %% hold no `.' and its last is a list, or the item after its `.' is a list
