@@ -24,8 +24,11 @@ out of this file; when a release finds a new one, it comes here.
   the writers' share 58 %). Its first live acceptance run (2.31.2) gave
   up at its six calls: the model wrote C, not Cicili, in each reply; 2.31.2
   refuses such an edit before a build, saying what Cicili writes, and
-  2.31.3 gives the model Cicili's own guide and the written reader. The
-  run again is next. Stage 6 is open.
+  2.31.3 gives the model Cicili's own guide and the written reader. Its
+  second run (2.31.4) built at attempt 2, 17 of 24 goals; 2.31.4 shows the
+  model its own functions, refuses a name defined twice, and writes the
+  autoload row and the SDK raiser the specification needs (by hand, with
+  them, attempt 2's function answers all 24). The run again is next. Stage 6 is open.
 - **A build of an attempt that applied nothing** (2.31.2, from stage 5's
   live run): where every edit of a reply is refused, the loop still builds
   the tree, which is the last good one (or the written one) as it was.

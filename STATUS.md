@@ -12,6 +12,80 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.31.4: the second live acceptance run of stage 5, and what it taught
+
+The run at 2.31.3: thread_create/3 from master (`b323c42`), the kind's
+writers first, a cap of six model calls. With Cicili's guide and the
+written reader in its prompt, the model's second attempt built, and 17
+of the 24 goals answered as swipl's. Six calls, 197,789 tokens; given up
+at its six rounds, seven goals still different. Not accepted, but the
+first run of stage 5 with a build.
+
+| attempt | what happened |
+|---|---|
+| 1 | refused by name: `coco_m_uninstantiation_error`, which master has not |
+| 2 | **built**: 17 of 24 goals |
+| 3 | refused: C in `(code "...")` |
+| 4, 5, 6 | each defined `th_create3` again beside attempt 2's: Cicili stopped at `inner exists` |
+
+What the run's record showed, each deterministic:
+
+- **The model never saw its own function.** Attempt 3 on began from
+  attempt 2's tree, but the places were the plan's and the kind's
+  (`th_create`, twice), never what attempt 2 added. Each attempt wrote
+  `th_create3` again.
+- **The autoload row was missing.** Master's lib/autoload.cicili, which
+  tools/autoload/tables.pl generates from the modules' sources, has no
+  row for thread_create/3, so a first call of it in a fresh process was
+  an unknown procedure: goal 1, and goals 19 to 24, which the oracle ran
+  again each in a fresh process after goal 19 crashed.
+- **The SDK had no raiser for `uninstantiation_error(Culprit)`.**
+  db360be added one; at master the model had none, and attempt 2 called
+  `coco_m_error_msg` with `nil`, which crashes. Run by hand with
+  library(thread) loaded, attempt 2's function answered `alias(main)`,
+  `inherit_from(nosuch)` and the unbound options as swipl's.
+
+What 2.31.4 changes:
+
+- **An attempt's places hold the functions the attempt it begins from
+  added** (`loop_attempt_places/5`: the diff from the written tree, so
+  not the writers' reader), each place once; and the kind's text says
+  the function stands there, to be changed where it stands.
+- **An edit that defines a name the file defines already is refused**
+  before any build (`loop_twice_fault/5`): a function or a top variable
+  the REPLACE part defines, which the file would hold more than once
+  after the edit. A declaration alone is no definition. Replayed, it
+  refuses attempts 4, 5 and 6 and keeps attempt 2.
+- **Two more writers of the kind** (`kind_write/4`): the autoload row,
+  by the repository's own generator run with the base's binary (on master
+  it writes db360be's row, byte for byte); and an SDK raiser the
+  specification needs and the SDK lacks -- for an answer
+  `error(uninstantiation_error(_))`, `coco_m_uninstantiation_error(e,
+  culprit)` declared and defined in lib/module.cicili after the
+  permission error's, over the seam's `coco_m_raise`, and declared in
+  lib/sdk.cicili.
+
+**A proof by hand of what is left**: master's tree, 2.31.4's writers
+(the reader, the three rows, the autoload row, the SDK raiser), and
+attempt 2's function with its crashing call `(coco_m_error_msg e
+"uninstantiation_error" nil nil id nil)` made `(coco_m_uninstantiation_error
+e id)`: it builds, and the specification's file answers all 24 goals as
+swipl 9.0.4 does, byte for byte. Not the loop's acceptance -- the
+`thread` case, the costs and the documents are the loop's to run -- but
+what was missing after attempt 2 was the writers' and one call the model
+can now see.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (114 checks; 5 new: a
+name defined twice refused, a definition changed where it stands or a
+declaration defined kept; the raiser placed after the permission error's
+and not again; the writers on master -- the autoload row db360be's by the
+generator, the raiser, neither again; the model told its function
+stands in the places; the stub run's next attempt shown the functions
+its last attempt added and not the writers'). Five arms, each red: no
+places from the last attempt; no twice check; no autoload writer; no
+raiser writer; the kind's text silent on the function that stands.
+cocolint clean.
+
 ## 2.31.3: the model is told Cicili, from Cicili's own guide
 
 The owner's question after 2.31.2: does the model not need to know how

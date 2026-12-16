@@ -317,7 +317,10 @@ as the model wrote C in each reply (`(&`, `NULL`, C in `(code "...")`, a
 `let` value with no `. #'`). 2.31.2 refuses such an edit before a build
 and the system prompt says the forms; 2.31.3 adds Cicili's own guide for
 agents (its SKILL.md's sections on the language) and the written reader
-whole. Next: the acceptance run again.
+whole. **The second run (2.31.4) built at attempt 2**, 17 of 24 goals;
+2.31.4 adds two writers (the autoload row, an SDK raiser the specification
+needs), shows an attempt the functions the last one added, and refuses a
+name defined twice. Next: the acceptance run again.
 
 ### Stage 6: the independence test
 

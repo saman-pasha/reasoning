@@ -435,9 +435,10 @@ loop_do(Task, Options, patched(N)) :-
     loop_probe_make(Task, Options, N),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
     (   loop_data(Task, written, _), memberchk(kind(KK), Options), kind_places(KK, W, KPs)
-    ->  append(Places, KPs, Places1)
-    ;   Places1 = Places
+    ->  append(Places, KPs, PlacesK)
+    ;   PlacesK = Places
     ),
+    loop_attempt_places(Task, Options, From, PlacesK, Places1),
     loop_prompt(Task, Options, N, Kind, Places1, Rules, Parts, Spec, System, User, Focus),
     (   Focus == none -> true ; loop_note(Task, focus(N), Focus) ),
     atomic_list_concat(['# System\n\n', System, '\n\n# User\n\n', User], PromptText),
@@ -469,6 +470,21 @@ loop_do(Task, Options, patched(N)) :-
     ),
     length(Applied, NAp),
     loop_note(Task, patched(N), patch(ReplyFile, NAp, Failed, What, Model)).
+
+%% the places of an attempt: the plan's and the kind's, and the functions
+%% the attempt it begins from added (2.31.4: the second live run of stage
+%% 5 showed none, and its attempts 4 to 6 each defined the function of
+%% attempt 2 again, not seeing it), each once
+loop_attempt_places(Task, Options, From, Places0, Places) :-
+    memberchk(base(Base), Options),
+    (   loop_data(Task, written, _) -> atomic_list_concat(['loop/', Task, '/0'], W0) ; W0 = Base ),
+    (   From \== W0, memberchk(checkout(C), Options)
+    ->  loop_probe_new(C, W0, From, FNs),
+        findall(place(PF, PNm), member(PF-PNm, FNs), APs)
+    ;   APs = []
+    ),
+    append(Places0, APs, Places1),
+    list_to_set(Places1, Places).
 
 loop_do(Task, Options, built(N)) :-
     loop_data(Task, worktree, W),
@@ -514,7 +530,10 @@ loop_do(Task, Options, written) :-
     memberchk(kind(K), Options),
     atomic_list_concat(['loop/', Task, '/0'], Branch),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', Base], _),
-    kind_write(K, W, Parts),
+    loop_data(Task, specified, spec(SF, _, _, _, _)),
+    loop_read_kept(SF, _-Facts),
+    findall(Req, member(required(_, _, Req), Facts), Answers),
+    kind_write(K, W, Answers, Parts),
     findall(F, member(part(_, F, _), Parts), Fs0), sort(Fs0, Fs),
     findall(['''', F, ''' '], member(F, Fs), Qs0), append(Qs0, Qs1), atomic_list_concat(Qs1, Qs),
     loop_git(W, ['add -- ', Qs], _),
@@ -1592,6 +1611,8 @@ loop_apply_(W, Voc, [edit(F, S, R)|Es], Applied, Failed) :-
     ->  Applied = A1, Failed = [Why|F1]
     ;   loop_form_fault(F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
+    ;   loop_twice_fault(Path, F, S, R, Why)
+    ->  Applied = A1, Failed = [Why|F1]
     ;   loop_name_fault(Voc, file(Path), F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
     ;   S == ''
@@ -2042,6 +2063,49 @@ loop_probe_summary(G, Names, Lines, T) :-
                  ) ), Ls),
     atomic_list_concat(Ls, '\n', LT),
     format(atom(T), '### `~w`~n~n~w~n', [G, LT]).
+
+%% an edit must not define a name the file defines already (2.31.4): the
+%% second live run of stage 5 built three trees whose function stood
+%% twice, and Cicili stopped each at `inner exists'. A name the REPLACE
+%% part defines (a function or a variable of the file's top) that the
+%% file would hold more than once after the edit -- its count in the file,
+%% less its count in the SEARCH part, plus its count in the REPLACE part --
+%% is refused, saying where to change it
+loop_twice_fault(Path, F, S, R, Why) :-
+    sub_atom(F, _, _, 0, '.cicili'),
+    S \== '',
+    catch(read_file_to_codes(Path, Cs), _, fail),
+    atom_codes(Text, Cs),
+    loop_code_text(R, CR),
+    loop_top_defs(CR, DR),
+    DR \== [],
+    loop_code_text(S, CS), loop_top_defs(CS, DS),
+    loop_code_text(Text, CT), loop_top_defs(CT, DT),
+    sort(DR, Ns0),
+    findall(N, ( member(N, Ns0),
+                 aggregate_all(count, member(N, DT), NT),
+                 aggregate_all(count, member(N, DS), NS),
+                 aggregate_all(count, member(N, DR), NR),
+                 NT - NS + NR > 1 ), Ns),
+    Ns \== [],
+    atomic_list_concat(Ns, ', ', NsT),
+    atom_length(R, RL), HL is min(RL, 120), sub_atom(R, 0, HL, _, Head),
+    format(atom(Why), '- ~w: `~w...` -- refused: it defines ~w again, which the file defines already (in the places above): change the definition where it stands, in an edit whose SEARCH part is its lines', [F, Head, NsT]).
+
+%% the names a code text defines: each `(func NAME' not declared alone
+%% ((decl) on its line) and each `(var ... NAME' (its last word before
+%% its value or its array)
+loop_top_defs(Code, Names) :-
+    atomic_list_concat(Ls, '\n', Code),
+    findall(N, ( member(L, Ls), \+ sub_atom(L, _, _, _, '(decl)'),
+                 sub_atom(L, B, _, _, '(func '), S is B + 6,
+                 sub_atom(L, S, _, 0, Rest), loop_name_at(Rest, N) ), Fs),
+    findall(N, ( sub_atom(Code, B, _, _, '(var '), sub_atom(Code, B, _, 0, Rest),
+                 loop_sexp(Rest, V, _), sub_atom(V, 1, _, 1, In), loop_items(In, Is),
+                 ( append(Pre, ['.'|_], Is) -> true ; Pre = Is ),
+                 exclude([X]>>( sub_atom(X, 0, 1, _, '[') ; sub_atom(X, 0, 1, _, '(') ; X == '*' ), Pre, Ws),
+                 last(Ws, N) ), Vs),
+    append(Fs, Vs, Names).
 
 %% an edit of a Cicili file must be Cicili (2.31.2): the live run of stage
 %% 5 wrote C into its six replies -- `(&' in three, C in `(code ...)' in

@@ -731,6 +731,17 @@ loop_rules_forms :-
                                                  code-'no C in (code']), sub_atom(Why, _, _, _, P) ), W)
                    ;   W = []
                    ) ), Ws),
+    scratch(D13),
+    atom_concat(D13, '/lib/t.cicili', P13),
+    atom_codes('  (static)\n  (var int t_n . 0)\n  (decl) (func t_g ((int x)) (out int))\n  (func t_f ((int x)) (out int)\n        (return x))\n', C13),
+    loop_write_file(P13, ''), write_file_from_codes(P13, C13),
+    findall(K13-V13, ( member(K13-S13-R13, [again-'  (decl) (func t_g ((int x)) (out int))'-'  (decl) (func t_g ((int x)) (out int))\n  (func t_f ((int y)) (out int) (return y))',
+                                           changed-'  (func t_f ((int x)) (out int)\n        (return x))'-'  (func t_f ((int x)) (out int)\n        (return (+ x 1)))',
+                                           var-'  (decl) (func t_g ((int x)) (out int))'-'  (decl) (func t_g ((int x)) (out int))\n  (var char t_n [8])',
+                                           declared-'  (func t_f ((int x)) (out int)\n        (return x))'-'  (func t_f ((int x)) (out int)\n        (return x))\n  (func t_g ((int x)) (out int) (return x))']),
+                       ( loop_twice_fault(P13, 'lib/t.cicili', S13, R13, _) -> V13 = refused ; V13 = kept ) ), Ws13),
+    check('an edit that defines a name the file defines already is refused; one that changes the definition where it stands, or defines what was declared alone, is not',
+          Ws13, [again-refused, changed-kept, var-refused, declared-kept]),
     check('the forms refused, each saying what Cicili writes; a comment and a string apart',
           Ws, [1-[local], 2-[], 3-[aof], 4-[nil], 5-[code], 6-[], 7-[local], 8-[]]),
     S9 = '  (@define (code "timespec struct timespec"))',
@@ -859,6 +870,15 @@ kind :-
                     aggregate_all(count, sub_atom(KP, _, _, _, H), NH) ), KHs),
     check('the model is shown the reader whole (its signature said, and then its text), as an example of the module''s Cicili, and what is its own',
           KHs, ['(func th_create3_opts_init'-1, '(func th_create3_options'-2, 'Yours: the C function `th_create3`'-1]),
+    scratch(KD),
+    atom_concat(KD, '/modules/thread/thread.cicili', KDF),
+    loop_write_file(KDF, '  (func th_create3 ((coco_engine * e) (size_t g)) (out int)\n        (return 1))\n'),
+    kind_prompt(option_list(thread_create/3, thread, th_create3, [FxP]),
+                [part(reader(th_create3), 'modules/thread/thread.cicili', 195)], KD, KP2),
+    (   sub_atom(KP2, _, _, _, 'It stands in the places above'), \+ sub_atom(KP, _, _, _, 'It stands in the places above')
+    ->  KS = said ; KS = not_said ),
+    check('where an earlier attempt wrote the function, the model is told it stands in the places, to change it there',
+          KS, said),
     (   repo_checkout(C)
     ->  format(atom(GS), 'cd ''~w'' && git show 1c4418c:lib/solve.cicili', [C]),
         proc_run(GS, 60000, SO, _), atom_codes(S0, SO),
@@ -870,7 +890,24 @@ kind :-
         ),
         check('the error-context row, after the table''s last thread_ row, once', R1-D1, after_thread_rows-24),
         (   kind_ectx_insert(S1, thread_create/3, _) -> R2 = again ; R2 = none ),
-        check('and not again where it is there', R2, none)
+        check('and not again where it is there', R2, none),
+        format(atom(GM), 'cd ''~w'' && git show b323c42:lib/module.cicili', [C]),
+        format(atom(GK), 'cd ''~w'' && git show b323c42:lib/sdk.cicili', [C]),
+        proc_run(GM, 60000, MO, _), atom_codes(M0, MO),
+        proc_run(GK, 60000, KO, _), atom_codes(K0, KO),
+        (   kind_raiser_insert(uninstantiation_error, M0-K0, M1-K1, RL)
+        ->  aggregate_all(count, sub_atom(M1, _, _, _, 'coco_m_uninstantiation_error ((coco_engine * e) (size_t culprit))'), NM),
+            aggregate_all(count, sub_atom(K1, _, _, _, '(decl) (func coco_m_uninstantiation_error ((coco_engine * e) (size_t culprit)) (out int))'), NK),
+            (   sub_atom(M1, BD, _, _, '(func coco_m_uninstantiation_error'), sub_atom(M1, BP, _, _, '(func coco_m_permission_error ('),
+                sub_atom(M1, BR, _, _, '(func coco_m_resource_error ('), BP < BD, BD < BR
+            ->  RW = between ; RW = elsewhere ),
+            R3 = NM-NK-RW-RL,
+            (   kind_raiser_insert(uninstantiation_error, M1-K1, _, _) -> R4 = again ; R4 = none )
+        ;   R3 = none, R4 = none
+        ),
+        check('an SDK raiser the specification needs: declared and defined in the module seam, after the permission error''s, and declared in the SDK',
+              R3-R4, 2-1-between-7-none),
+        kind_writers_on_master(C, FxP)
     ;   format("  SKIP the error-context row: no checkout~n", [])
     ),
     (   repo_checkout(C2),
@@ -882,6 +919,34 @@ kind :-
         exists_directory(Ci)
     ->  kind_stub_run(CA, Bin, Ci, Fx)
     ;   format("  SKIP the run: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
+    ).
+
+%% the kind's writers on master's tree (2.31.4): the autoload row by the
+%% repository's own generator, as db360be's; the SDK raiser the answers
+%% ask for; nothing more where the tree has them already
+kind_writers_on_master(C, Src) :-
+    absolute_file_name(C, CA),
+    atom_concat(CA, '/cocolog', Bin),
+    (   exists_file(Bin)
+    ->  scratch(Dir),
+        atom_concat(Dir, '/kw', KW),
+        format(atom(Mk), 'cd ''~w'' && git worktree add -q --detach ''~w'' b323c42 && ln -s ''~w'' ''~w/cocolog''', [CA, KW, Bin, KW]),
+        proc_run(Mk, 120000, _, 0),
+        K = option_list(thread_create/3, thread, th_create3, [Src]),
+        As = ['error(uninstantiation_error(foo))', 'error(type_error(bool,maybe))'],
+        kind_write(K, KW, As, Parts),
+        findall(W, member(part(W, _, _), Parts), Ws),
+        format(atom(Df), 'cd ''~w'' && git diff --quiet db360be -- lib/autoload.cicili && echo same', [KW]),
+        proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
+        ( sub_atom(DA, 0, 4, _, same) -> Au = same ; Au = differs ),
+        kind_write(K, KW, As, Parts2),
+        findall(W2, ( member(part(W2, _, _), Parts2), ( W2 = autoload(_) ; W2 = raiser(_) ) ), Ws2),
+        format(atom(Rm), 'cd ''~w'' && git worktree remove --force ''~w''', [CA, KW]),
+        proc_run(Rm, 60000, _, _),
+        check('the writers on master: the reader, the rows, the autoload row (db360be''s, by the generator) and the SDK raiser; none of the last two again',
+              Ws-Au-Ws2, [reader(th_create3), row(thread_create/3, th_create3), error_context(thread_create/3),
+                          autoload(thread_create/3), raiser(uninstantiation_error), raiser_decl(uninstantiation_error)]-same-[])
+    ;   format("  SKIP the writers on master: the checkout is not built~n", [])
     ).
 
 kind_stub_run(C, Bin, Ci, _) :-
@@ -901,15 +966,15 @@ kind_stub_run(C, Bin, Ci, _) :-
     atom_concat(Dir, '/work', Work),
     atom_concat(Dir, '/keep', Keep),
     format(atom(Text),
-           ':- use_module(library(reasoning/coding/repo/loop)).~n:- dynamic(reason_live_stub/3).~nmain :- read_file_to_codes(~q, Cs), atom_codes(S, Cs), assertz(reason_live_stub(\'th_create3_options\', loop_patch, S)), loop_start(~q, [checkout(~q), base(~q), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), kind(option_list(thread_create/3, thread, th_create3, [~q]))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), format("~~q.~~n", [result(Steps, Me)]).~n',
-           [Stub, Task, C, Base, Props, Work, Keep, Bin, Ci, Src, Task, Task]),
+           ':- use_module(library(reasoning/coding/repo/loop)).~n:- dynamic(reason_live_stub/3).~nmain :- read_file_to_codes(~q, Cs), atom_codes(S, Cs), assertz(reason_live_stub(\'th_create3_options\', loop_patch, S)), loop_start(~q, [checkout(~q), base(~q), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), kind(option_list(thread_create/3, thread, th_create3, [~q]))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), loop_attempt_places(~q, [base(~q), checkout(~q)], \'loop/~w/1\', [], Pl), format("~~q.~~n", [result(Steps, Me, Pl)]).~n',
+           [Stub, Task, C, Base, Props, Work, Keep, Bin, Ci, Src, Task, Task, Task, Base, C, Task]),
     atom_codes(Text, Codes),
     write_file_from_codes(Prog, Codes),
     current_prolog_flag(executable, Exe),
     format(atom(Cmd), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' 2>''~w/err.txt''', [Dir, Exe, Dir, Prog, Dir]),
     proc_run(Cmd, 1800000, O, E),
     atom_codes(A, O),
-    (   catch(term_to_atom(result(Steps, M), A), _, fail) -> true ; Steps = A, M = none ),
+    (   catch(term_to_atom(result(Steps, M, Pl), A), _, fail) -> true ; Steps = A, M = none, Pl = [] ),
     check('the steps: written before the first attempt, one attempt accepted, the documents',
           E-Steps, 0-[chosen, worktree, based, specified, planned, written, patched(1), built(1),
                       tested(1), accepted(1), documented]),
@@ -919,6 +984,11 @@ kind_stub_run(C, Bin, Ci, _) :-
     ),
     check('23 goals differed, none now, none moved; the writers'' lines more than the model''s',
           MOK, yes),
+    findall(PNm, member(place(_, PNm), Pl), PNs),
+    (   memberchk(th_create3, PNs), \+ memberchk(th_create3_options, PNs), \+ memberchk(th_create3_opts_init, PNs)
+    ->  POK = yes ; POK = PNs ),
+    check('the next attempt''s places hold the functions the last attempt added, not the writers''',
+          POK, yes),
     format(atom(PF), '~w/~w/prompt-1.txt', [Keep, Task]),
     (   catch(read_file_to_codes(PF, PCs), _, fail)
     ->  atom_codes(PA, PCs),

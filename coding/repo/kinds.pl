@@ -23,11 +23,23 @@
 %%     *error-contexts* (lib/solve.cicili), after the table's last row of
 %%     a name that shares the predicate's first word, unless it is there.
 %%
+%%   - (2.31.4) the row of lib/autoload.cicili, by the repository's own
+%%     generator (tools/autoload/tables.pl) run with the base's binary, so
+%%     a first call of the predicate loads its module;
+%%   - (2.31.4) an SDK raiser the specification needs and the SDK lacks:
+%%     where a goal's answer is error(KIND(Culprit)) for a KIND whose one
+%%     argument is the culprit (uninstantiation_error), coco_m_KIND(e,
+%%     culprit) in lib/module.cicili (declared and defined, after the
+%%     permission error's, over the module seam's coco_m_raise) and
+%%     declared in lib/sdk.cicili.
+%%
 %% Left to the model: Prefix's C function, the predicate's start, which
 %% the row names and which reads the options with PREFIX_options/3.
 %%
 %%     kind_write(+Kind, +Worktree, -Parts)
-%%         applies the writers; Parts a list of part(What, File, Lines)
+%%     kind_write(+Kind, +Worktree, +Answers, -Parts)
+%%         applies the writers; Parts a list of part(What, File, Lines);
+%%         Answers the specification's required answers, as text
 %%     kind_reader_insert(+ModText, +Name/Arity, +Reader, -ModText2)
 %%     kind_row_insert(+ModText, +Name/Arity, +Prefix, -ModText2)
 %%     kind_ectx_insert(+SolveText, +Name/Arity, -SolveText2)
@@ -36,6 +48,8 @@
 
 :- module(kinds,
           [ kind_write/3,
+            kind_write/4,
+            kind_raiser_insert/4,
             kind_reader_insert/4,
             kind_row_insert/4,
             kind_ectx_insert/3,
@@ -54,6 +68,15 @@ kind_reader(option_list(N/A, _, P, Srcs), Spec, Reader) :-
     option_reader(Spec, P, Reader).
 
 kind_write(K, W, Parts) :-
+    kind_write(K, W, [], Parts).
+
+kind_write(K, W, Answers, Parts) :-
+    kind_write_main(K, W, Parts0),
+    kind_write_autoload(K, W, Parts1),
+    kind_write_raisers(Answers, W, Parts2),
+    append([Parts0, Parts1, Parts2], Parts).
+
+kind_write_main(K, W, Parts) :-
     K = option_list(N/A, M, P, _),
     kind_reader(K, _, Reader),
     atomic_list_concat(['modules/', M, '/', M, '.cicili'], MF),
@@ -73,6 +96,92 @@ kind_write(K, W, Parts) :-
         )
     ;   Parts = Parts0
     ).
+
+%% ---- the autoload row (2.31.4) ---------------------------------------------------
+
+%% the repository's generator run again with the base's binary: where it
+%% writes another table (the module is one it reads and the row is new),
+%% the table is replaced and the part is said
+kind_write_autoload(option_list(N/A, _, _, _), W, Parts) :-
+    atomic_list_concat([W, '/tools/autoload/tables.pl'], Gen),
+    atomic_list_concat([W, '/cocolog'], Bin),
+    exists_file(Gen), exists_file(Bin),
+    format(atom(Cmd), 'cd ''~w'' && ./cocolog -q --local run tools/cocolint/clauses.pl tools/cocolint/build.pl tools/autoload/tables.pl at_main', [W]),
+    proc_run(Cmd, 600000, Out, 0),
+    atom_codes(New, Out),
+    sub_atom(New, _, _, _, '(DEFPARAMETER'),
+    kind_read(W, 'lib/autoload.cicili', Old),
+    New \== Old,
+    format(atom(Row), '("~w" ~w ', [N, A]),
+    sub_atom(New, _, _, _, Row), \+ sub_atom(Old, _, _, _, Row), !,
+    kind_write_file(W, 'lib/autoload.cicili', New),
+    Parts = [part(autoload(N/A), 'lib/autoload.cicili', 1)].
+kind_write_autoload(_, _, []).
+
+%% ---- an SDK raiser the specification needs (2.31.4) ----------------------------
+
+%% the errors of one argument, that argument the culprit
+kind_culprit_error(uninstantiation_error).
+
+kind_write_raisers(Answers, W, Parts) :-
+    findall(Kd, ( member(Ans, Answers), kind_answer_error(Ans, Kd), kind_culprit_error(Kd) ), Ks0),
+    sort(Ks0, Ks),
+    foldl(kind_write_raiser(W), Ks, [], Parts).
+
+kind_write_raiser(W, Kd, P0, P) :-
+    kind_read(W, 'lib/module.cicili', M0),
+    kind_read(W, 'lib/sdk.cicili', S0),
+    (   kind_raiser_insert(Kd, M0-S0, M1-S1, Lines)
+    ->  kind_write_file(W, 'lib/module.cicili', M1),
+        kind_write_file(W, 'lib/sdk.cicili', S1),
+        append(P0, [part(raiser(Kd), 'lib/module.cicili', Lines), part(raiser_decl(Kd), 'lib/sdk.cicili', 1)], P)
+    ;   P = P0
+    ).
+
+%% the formal of an answer error(F), or of an answer whose findall's
+%% list holds one (error(F, _) caught)
+kind_answer_error(Ans, Kd) :-
+    catch(term_to_atom(T, Ans), _, fail),
+    (   T = error(F) -> true
+    ;   T = answers([findall(_, _, L)], _), member(F, L)
+    ),
+    compound(F), functor(F, Kd, 1).
+
+%% the raiser: its declaration after the permission error's in the
+%% module's declarations and in the SDK's, its definition after the
+%% permission error's; none where the SDK has it
+kind_raiser_insert(Kd, M0-S0, M-S, Lines) :-
+    format(atom(Fn), 'coco_m_~w', [Kd]),
+    atomic_list_concat(['(func ', Fn, ' '], FnP),
+    \+ sub_atom(S0, _, _, _, FnP),
+    \+ sub_atom(M0, _, _, _, FnP),
+    format(atom(Decl), '  ;;; ~w(Culprit) (written by the reasoning''s kind: the error a\n  ;;; module raises when Culprit had to be otherwise)\n  (decl) (func ~w ((coco_engine * e) (size_t culprit)) (out int))\n', [Kd, Fn]),
+    format(atom(Def), '  (func ~w ((coco_engine * e) (size_t culprit)) (out int)\n        (let ((coco_machine * m . #''(-> e m)) (size_t args [1]))\n          (set (nth 0 args) culprit)\n          (return (coco_m_raise e (coco_make m "~w" 1 args)))))\n\n', [Fn, Kd]),
+    format(atom(SDecl), '(decl) (func ~w ((coco_engine * e) (size_t culprit)) (out int))\n', [Fn]),
+    kind_after_decl(M0, '  (decl) (func coco_m_permission_error (', Decl, M1),
+    kind_after_def(M1, '  (func coco_m_permission_error (', Def, M),
+    kind_after_decl(S0, '(decl) (func coco_m_permission_error (', SDecl, S),
+    kind_lines(Decl, L1), kind_lines(Def, L2), Lines is L1 + L2 - 3.
+
+%% TEXT after the declaration that begins with HEAD: after the line that
+%% ends it, `(out int))'
+kind_after_decl(T0, Head, Text, T) :-
+    sub_atom(T0, B, _, _, Head), !,
+    sub_atom(T0, B, _, 0, R0),
+    sub_atom(R0, E, _, _, '(out int))\n'), !,
+    P is B + E + 11,
+    sub_atom(T0, 0, P, _, Pre), sub_atom(T0, P, _, 0, Post),
+    atomic_list_concat([Pre, Text, Post], T).
+
+%% TEXT after the definition that begins with HEAD: after the blank line
+%% that ends it
+kind_after_def(T0, Head, Text, T) :-
+    sub_atom(T0, B, _, _, Head), !,
+    sub_atom(T0, B, _, 0, R0),
+    sub_atom(R0, E, _, _, '\n\n'), !,
+    P is B + E + 2,
+    sub_atom(T0, 0, P, _, Pre), sub_atom(T0, P, _, 0, Post),
+    atomic_list_concat([Pre, Text, Post], T).
 
 %% ---- the reader's place ---------------------------------------------------------
 
@@ -180,17 +289,30 @@ kind_swipl_system(N/A) :-
 
 %% ---- what the model is told -------------------------------------------------------
 
-kind_prompt(K, Parts, _, Text) :-
-    K = option_list(N/A, _, P, _),
+kind_prompt(K, Parts, W, Text) :-
+    K = option_list(N/A, M, P, _),
     kind_reader(K, _, Reader),
-    findall(L, ( member(part(What, F, NL), Parts), kind_part_line(What, F, NL, L) ), Ls),
+    findall(L, ( member(part(What, F, NL), Parts), kind_part_line(What, F, NL, L), L \== '' ), Ls),
+    %% the function an earlier attempt wrote (2.31.4: the second live run's
+    %% attempts 4 to 6 each defined it again, not seeing it)
+    atomic_list_concat(['modules/', M, '/', M, '.cicili'], MF),
+    format(atom(FP), '(func ~w (', [P]),
+    (   catch(kind_read(W, MF, MT), _, fail), sub_atom(MT, _, _, _, FP)
+    ->  format(atom(Stands), ' It stands in the places above, from an earlier attempt: change it where it stands, in edits whose SEARCH part is its lines; never define it, or a name it defines, a second time.', [])
+    ;   Stands = ''
+    ),
     atomic_list_concat(Ls, '\n', PT),
     format(atom(Text),
-'~n# What the reasoning wrote (in the places above; do not write it again)~n~nThe kind of this change is "a module predicate with an option list". The reasoning wrote these parts from swipl''s own option table for ~w/~w (pl-thread.c''s PL_option_t table, read as pl-option.c reads it):~n~n~w~n~nThe option reader: `(func ~w_options ((coco_engine * e) (size_t t) (~w_opts * o)) (out int))` reads the option list T into o, as swipl does, and answers 1, or the error''s answer (return it as it is). It calls ~w_opts_init first; has_O is set where O was given. Here it is whole, as it stands in the module: Cicili over the same SDK your function calls, so read it as an example of the forms -- a local, a call''s value, a list walked, an atom''s text, an error raised:~n~n```~n~w~n```~n~nYours: the C function `~w`, which the module''s row for ~w/~w names, `(func ~w ((coco_engine * e) (size_t g)) (out int))` as the module''s other predicates'' functions are, and whatever it needs that is not above: it reads the options with ~w_options and starts the predicate''s work.~n',
-           [N, A, PT, P, P, P, Reader, P, N, A, P, P]).
+'~n# What the reasoning wrote (in the places above; do not write it again)~n~nThe kind of this change is "a module predicate with an option list". The reasoning wrote these parts from swipl''s own option table for ~w/~w (pl-thread.c''s PL_option_t table, read as pl-option.c reads it):~n~n~w~n~nThe option reader: `(func ~w_options ((coco_engine * e) (size_t t) (~w_opts * o)) (out int))` reads the option list T into o, as swipl does, and answers 1, or the error''s answer (return it as it is). It calls ~w_opts_init first; has_O is set where O was given. Here it is whole, as it stands in the module: Cicili over the same SDK your function calls, so read it as an example of the forms -- a local, a call''s value, a list walked, an atom''s text, an error raised:~n~n```~n~w~n```~n~nYours: the C function `~w`, which the module''s row for ~w/~w names, `(func ~w ((coco_engine * e) (size_t g)) (out int))` as the module''s other predicates'' functions are, and whatever it needs that is not above: it reads the options with ~w_options and starts the predicate''s work.~w~n',
+           [N, A, PT, P, P, P, Reader, P, N, A, P, P, Stands]).
 
 kind_part_line(reader(P), F, NL, L) :-
     format(atom(L), '- the option reader ~w_options and its struct ~w_opts, ~w lines in ~w;', [P, P, NL, F]).
+kind_part_line(autoload(N/A), F, _, L) :-
+    format(atom(L), '- the row ("~w" ~w ...) of ~w, by the repository''s own generator (tools/autoload/tables.pl), so a first call of ~w/~w loads its module;', [N, A, F, N, A]).
+kind_part_line(raiser(Kd), F, _, L) :-
+    format(atom(L), '- the SDK''s `(func coco_m_~w ((coco_engine * e) (size_t culprit)) (out int))`, in ~w (declared and defined) and declared in lib/sdk.cicili: it raises ~w(Culprit) and answers as the other raisers do (return its answer as it is);', [Kd, F, Kd]).
+kind_part_line(raiser_decl(_), _, _, '') :- !.
 kind_part_line(row(N/A, P), F, _, L) :-
     format(atom(L), '- the row ("~w" ~w ~w) of the module''s predicate table in ~w;', [N, A, P, F]).
 kind_part_line(error_context(N/A), F, _, L) :-
@@ -230,5 +352,7 @@ kind_message(option_list(N/A, _, _, _), Parts, Text) :-
     format(atom(Text), '~w (written from swipl''s option table for ~w/~w), ', [WT, N, A]).
 
 kind_part_word(reader(_), 'the option reader').
+kind_part_word(autoload(_), 'the autoload row').
+kind_part_word(raiser(Kd), W) :- format(atom(W), 'the SDK''s coco_m_~w', [Kd]).
 kind_part_word(row(_, _), 'the module''s row').
 kind_part_word(error_context(_), 'the error-context row').
