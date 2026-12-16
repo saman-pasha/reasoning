@@ -322,7 +322,104 @@ whole. **The second run (2.31.4) built at attempt 2**, 17 of 24 goals;
 needs), shows an attempt the functions the last one added, and refuses a
 name defined twice. The third run (2.31.5) built nothing: a call of
 th_create before its definition, with no `(decl)`; 2.31.5 refuses that
-before a build. Next: the acceptance run again.
+before a build. **The owner stopped the edit-block path on 2026-12-16**:
+the model writes no code; the next section is the path.
+
+### Stage 5, the general path: the reasoning writes all the code (2026-12-16)
+
+**The owner's decision** (2026-12-16): "The model is only for knowledge
+base not for coding and reasoning itself should write all the code in any
+language if needed", and "it should be general solution which lets
+reasoning code them not only specific for thread_create".
+
+**Why.** In the three live runs of stage 5 (2.31.2 to 2.31.5, about
+620,000 tokens), every failure was code the model wrote: Cicili forms,
+where a function stands, a declaration, a SEARCH anchor. None was a fault
+of knowledge. A check of the model's code catches each fault, but each
+catch costs a call, and the next run finds another fault. So the model
+writes no code. The reasoning writes every line through one IR and its
+writers, and the model answers only questions of fact.
+
+**The parts, none of them for one predicate:**
+
+1. **Knowledge is facts, in one fact language** (the fact sheets of
+   method B, made wider). There are four sources, asked in this order:
+   - the oracle (stage 0, stage 3): a goal and swipl's answer;
+   - the reference source, read by a reader (part 3): swipl's C and its
+     Prolog, with no model;
+   - the repository model (stage 2): where code goes, the tables a new
+     name is registered in, the build, the API a file can call (its
+     declarations and their comments);
+   - the model, only for a fact that none of the three gives: what a C
+     helper of the reference does, what an API function of the target
+     does. The answer is read as facts, never as code. Each fact is
+     checked before it is used: by the oracle, by a probe (a small
+     program built and run), or against the reference source. A fact
+     that fails is asked again once, then the task stops and names it.
+2. **One IR, the Program IR of coding/ir/program.pl, made wide enough for
+   systems code**: a term handle and the operations on terms (dereference,
+   the type tests, unify, construct, arg, functor, a list walked), errors
+   (raise an ISO formal), host state (a table of names or numbers: find,
+   add, remove) and host calls (a function the repository has, typed by
+   its declaration). The reference interpreter gets a model of terms, so
+   an IR program runs and is checked against the oracle's goals before
+   any target is built, as program_call/4 is now.
+3. **Readers, from a source language into the IR**: the subset of C that
+   swipl's foreign predicates are written in (PRED_IMPL and foreign
+   functions; declarations, if, return, calls, assignments, loops,
+   switch; each PL_* call through its API facts), and Prolog clauses (a
+   library predicate of swipl's). A construct the reader cannot read is a
+   fact question (part 1), never a guess.
+4. **Writers, from the IR into each target**: Cocolog's Prolog, Python
+   and C (there now), and Cicili, over Cocolog's module SDK and in its
+   engine (lib/). A writer takes the target's API facts (which SDK call is
+   which IR operation) and the target's forms. Every rule the live runs
+   taught is a property of the writer, not a check of a model's text: a
+   local made with `. #'`, `(decl)` before a first use, `nil`, `aof`, no
+   C in `(code ...)`, each name defined once, the function after what it
+   calls.
+5. **The kinds become compositions of writers**: "a new predicate of
+   module M" is its function (from the IR), its row, its autoload row,
+   its error-context row, its test file and its documents; "an option
+   list" is the option reader, made from the IR as the rest is; a missing
+   SDK piece (a raiser, a table) is IR and a writer.
+6. **The loop writes and repairs the IR, not the files**: specify, plan,
+   knowledge (read, then ask facts), the IR, the IR run against the
+   oracle's goals, the code written, built, tested by the oracle. Where a
+   goal still differs, the reasoning finds the part of the IR that
+   answers it (method B's probe), asks a fact question about that part,
+   or searches a repair of the IR (derive.pl's search). The edit blocks
+   stay only for a kind that has no writer yet.
+
+**The steps, each measured:**
+
+- **5e. The IR for systems code** (coding/ir): terms, errors, tables,
+  host calls; the reference interpreter's model of terms; tests that the
+  IR's meaning is fixed once.
+- **5f. The Cicili writer** from the IR, over the SDK map read from
+  lib/sdk.cicili's declarations. Proof: the option reader of 2.31.0, made
+  again as IR and written by this writer, answers the 24 goals as the
+  text writer's does.
+- **5g. The C reader** of swipl's foreign predicates, with the API facts
+  of the PL_* calls they use: first pl_thread_create(), then the foreign
+  predicates of the acceptance set.
+- **5h. The loop without code from the model**: for a kind with writers,
+  the patched step is facts, IR, code; the model is asked only in the
+  knowledge step.
+- **Acceptance, general**: a set of predicates from COMPAT.md's list of
+  swipl's system predicates that Cocolog does not define, across its
+  groups -- at least one of text, one with options (thread_create/3),
+  one with state, and one library predicate written in Prolog -- each
+  done from master with no line of code from the model. The fact
+  questions asked, their tokens and the reasoning's share are measured
+  for each. Then stage 6, as written below, is this loop with the model
+  cut off.
+
+**Kept from what is there**: the oracle, the specification, the
+repository model, the loop's steps and its checks, the option tables'
+reader, the kinds' writers of rows and tables, the Program IR, its
+reference interpreter and its three writers, method B's facts, probe and
+search.
 
 ### Stage 6: the independence test
 

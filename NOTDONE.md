@@ -31,7 +31,11 @@ out of this file; when a release finds a new one, it comes here.
   them, attempt 2's function answers all 24). Its third run (2.31.5) built
   nothing: each reply called th_create before its definition, with no
   `(decl)` or with one written without it; 2.31.5 refuses both before a
-  build, saying the declaration to write. The run again is next. Stage 6 is open.
+  build, saying the declaration to write. The owner then stopped that
+  path (2026-12-16): the model is a knowledge base and writes no code;
+  the reasoning writes all the code through one IR and its writers, for
+  any predicate, not for thread_create/3 alone (REPOSITORY-PLAN.md, stage
+  5's general path; its steps 5e to 5h are next). Stage 6 is open.
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
   as text (the branch's NOTDONE.md); `term_string/3` and
