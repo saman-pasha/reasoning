@@ -15,32 +15,22 @@ out of this file; when a release finds a new one, it comes here.
   repository model (2.28.0), which covers about half of an engine
   change's files, and stage 3, a NOT DONE item as a measured
   specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
-  model). Stage 4's five live runs (2.30.1, 2.30.3, and at 2.30.4,
-  2.30.5 and 2.30.7) did the declarations, the reader and most of the
-  writer: 48 of the 51 goals (the item below); stages 5 and 6 are open.
-- **The rest of postfix operators** (the fifth live run, STATUS.md,
-  2.30.8): 3 of the 51 goals still differ at the best attempts
-  (`loop/postfix1/23` and `25` in the clone): the writer's brackets round
-  an atom that is only a postfix operator where it is an operand
-  (`(ff)ff`, `(ff)+a`, `- (ff)`). The probe of attempt 25 says why its
-  test did nothing: it takes the operand's name wrongly (`<bad-atom>`).
-  The model's next three attempts tried to test the operand through a
-  function Cocolog has not got (`coco_is_atom`) or cannot call there
-  (`coco_m_is_atom`). Since 2.30.9 the prompt gives the comment above
-  each declaration it shows (`coco_arg`'s "The caller derefs it") and a
-  brief of what the file can call (`coco_deref` among it); the next run
-  is to say whether that is enough. The regression stage 3 found in
-  db360be's `thread_create/2` is fixed on Cocolog's branch (8df0ac1,
-  3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no `normalize_space/2`;
-  a thread that raised gives `thread_join/2` its ball as text (the
-  branch's NOTDONE.md). Stage 3 takes the gap the oracle found in
-  Cocolog: `term_string/3` and `read_term_from_atom/3` leave
-  `subterm_positions(P)` unbound, where swipl binds it.
+  model). Stage 4 is done: its sixth live run (at 2.30.9) made postfix
+  operators answer as swipl's, all 51 goals, and the loop committed it to
+  Cocolog's `reasoning-coding-test` (`3ecd9c6`, 3.83.0; STATUS.md).
+  Stages 5 and 6 are open.
+- **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
+  `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
+  as text (the branch's NOTDONE.md); `term_string/3` and
+  `read_term_from_atom/3` leave `subterm_positions(P)` unbound, where swipl
+  binds it (the oracle's find; stage 3 takes it). The regression stage 3
+  found in db360be's `thread_create/2` is fixed on the branch (8df0ac1,
+  3.82.4; STATUS.md, 2.29.1).
 - **The loop does not weigh the cost** (2.30.3): it accepts on the goals
   and the cases, and the cost of a start and of a consult is measured and
   written down, not held to a limit. The second live run's tree costs a
-  start +1.93 % and a consult +1.83 % (the third's best, +2.04 % and
-  +1.95 %), where Cocolog's notes for the
+  start +1.93 % and a consult +1.83 %; the tree the sixth run committed to
+  Cocolog +2.04 % and +1.95 %, where Cocolog's notes for the
   reader say to watch exactly that. What could answer it: a limit in the
   task's options, and the cost in the repair text when the tree passes
   it, with the functions whose instructions grew.

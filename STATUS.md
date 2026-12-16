@@ -12,6 +12,47 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## The sixth live run: postfix operators accepted (reasoning stays 2.30.9)
+
+At the owner's word, at 2.30.9: 2 calls more, from attempt 28's tree
+(attempt 25's), with the probe, the comments and the brief. **Accepted**:
+all 51 goals answer as swipl 9.0.4's, none of the 38 that did moved, and
+every case is green (`files:op_reduce`, `files:prefix_write`,
+`files:write_spacing`, `files:syntax_text` and the writer's own
+`files:postfix`). The loop wrote the documents, set Cocolog's version to
+3.83.0 (a minor: new syntax a program can use), and committed and pushed
+`3ecd9c6` to Cocolog's `reasoning-coding-test`, `[skip ci]`: lib/syntax.cicili,
+lib/builtins-db.cicili, test/files/postfix.pl, STATUS.md, NOTDONE.md (the
+item and its notes out) and the version.
+
+| attempt | part | edits | tokens (prompt + reply) | goals that differ |
+|---|---|---|---|---|
+| 29 | write | 5 applied, built | 15 357 + 14 825 | 3: the same 3 |
+| 30 | write | 4 applied, built | 15 262 + 10 318 | 0 |
+
+The prompt held what 2.30.9 adds -- `coco_arg`'s comment "The caller
+derefs it", `coco_deref` in the brief -- and the probe of attempt 28's
+tree (`<bad-atom>`). Attempt 29 tested the operand again without
+`coco_deref` and moved nothing; attempt 30 called it, eight times, and the
+three goals answered. No edit of the run was refused.
+
+Checked after the push, outside the loop: cocolint over
+test/files/postfix.pl, 0 HARD, 0 WARN; the dialect card's check, 33
+cites anchored. The cost of the accepted tree: a start 37 396 125
+instructions, +748 100 (+2.04 %) against the base, and a consult
+43 264 071, +828 163 (+1.95 %); most of it attempt 10's. The loop does
+not weigh it (NOTDONE.md).
+
+Stage 4's acceptance is met: the first task's acceptance set the same as
+swipl's, its regression set unchanged, the narrow cases green, the
+rules met, the cost measured, and a run stopped in the middle went on
+from the store (each of the six runs). The six runs: 30 attempts, 27 calls
+the model answered and 3 replies from the cache (counted as calls before
+2.30.3, so the commit message says 30), 1 143 403 tokens. The deterministic
+share of the commit's lines: 321 of the reasoning's (the specification's
+test file, the documents, the version) against 231 of the model's code,
+58.2 %.
+
 ## 2.30.9: what the model is shown of the functions it may call
 
 At the owner's question after the fifth live run: why could the model

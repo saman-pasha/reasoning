@@ -273,7 +273,14 @@ a function a refused edit defined were applied, a fault fixed in 2.30.6.
 same 48 of 51. The probe said why attempt 25 did nothing (the operand's
 name taken wrongly); the model's next edits called functions Cocolog has
 not got or syntax.cicili cannot call, one of them offered by a refusal,
-a fault fixed in 2.30.8. What stays open is in NOTDONE.md.
+a fault fixed in 2.30.8. **The sixth live run (at 2.30.9)**, with each
+declaration's comment and a brief of what the file can call: 2 calls
+more; **accepted**, all 51 goals as swipl's, nothing moved, the cases
+green; the loop committed and pushed it to `reasoning-coding-test`
+(`3ecd9c6`, Cocolog 3.83.0). **Stage 4's acceptance is met.** In all:
+30 attempts, 27 calls answered by the model, 1 143 403 tokens; the
+deterministic share of the commit's lines 58.2 %; the cost of a start
++2.04 %, not weighed (NOTDONE.md). What stays open is in NOTDONE.md.
 
 ### Stage 5: transformations for the kinds that recur (2.31.0 and after)
 
