@@ -200,7 +200,12 @@ kn_keys_text(Keys, CText, Text) :-
     findall(L, ( member(KR, Keys), kn_key_line(KR, CLs, L) ), Ls),
     atomic_list_concat(Ls, '\n', Text).
 
-kn_key_line(sibling-_, CLs, L) :- !, kn_key_line(sibling, CLs, L).
+kn_key_line(sibling-Rs, CLs, L) :- !,
+    kn_key_line(sibling, CLs, L0),
+    (   memberchk(binds(P), Rs)
+    ->  format(atom(L), '~w~n  (swipl''s C binds the predicate''s argument `~w`, and with the facts given nothing does: a head that passes it, `arg(I)`, binds it; `new` binds a fresh variable, and another fact must bind the argument)', [L0, P])
+    ;   L = L0
+    ).
 kn_key_line(K-Rs, CLs, L) :- !,
     kn_key_line(K, CLs, L0),
     kn_roles_text(Rs, RT),
@@ -245,6 +250,8 @@ kn_role_words(write, 'written').
 kn_role_words(call, 'called').
 kn_role_words(type, 'a variable is declared of this type').
 kn_role_words(read, 'read as a value, so the reasoning needs it in Cocolog, `value(V)`').
+kn_role_words(binds(P), W) :-
+    format(atom(W), 'swipl''s C binds the predicate''s argument `~w` through it, and with the facts given nothing does: keep that binding (`sibling` only where the `sibling` head passes the argument)', [P]).
 kn_role_words(no_inline, 'its C holds goto, which the reasoning does not translate, so not `helper`').
 
 kn_meaning_sample('none', none).

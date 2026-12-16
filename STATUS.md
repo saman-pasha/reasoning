@@ -12,6 +12,61 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.39.0: facts that do not agree with each other, and the sixth live run
+
+The fifth live run of the knowledge step (2.38.0) lost six goals to facts
+that did not agree: the model said that unify_thread_id() is the sibling's
+work, while its `sibling` head gave the thread a fresh variable, so
+nothing bound `Id`. 2.39.0 finds that before the build.
+
+- **An argument swipl's C binds must be bound by the program the facts
+  make** (swipl_ir.pl: `binds(check)`, si_unbound/4): a term parameter
+  that swipl's C binds -- by a unification of the API's (PL_unify and its
+  kin), or as an argument of a helper of the sources whose parameter in
+  that place is bound so, three helpers deep -- must be unified in the
+  program, or handed to a call of the target's (the sibling's among them).
+  Else there is no program: open(N, unbound, [P|Via]), Via the helpers the
+  C binds it through, each of them and the key `sibling` noted with the
+  role binds(P).
+- **The loop asks them again** (loop.pl): the rounds translate with the
+  check and ask the helpers and the sibling's head of an argument left
+  unbound; the prompt says the binding to keep, at the helper and at the
+  head (a head that passes the argument, `arg(I)`, binds it). Of a
+  function an argument is bound through, `none` and a value are no
+  meaning. Where nothing more can be asked and only such arguments keep
+  the program open, the program is the facts' all the same
+  (loop_facts_settle/6): the goals measure it.
+- The fifth try's facts of attempt 1, through the check: no program, `id`
+  unbound through unify_thread_id, that key and `sibling` asked again.
+
+**The sixth live try** (this code; low effort, a limit of 64 000, eight
+calls at most): attempt 1 asked one question, 21 464 tokens, and the
+model's facts closed the whole program and agreed with each other (its
+head passed `Id`, `thread_create(arg(1), arg(2))`). It built: 19 of the
+23 goals answer as swipl, none of the regression set moved, thread's
+case green. Attempt 2's repair turned the alias facts into helpers; then
+the model said Cocolog keeps no table of aliases (`threadTable` none) and
+twice gave `th->alias` none where the translation reads its value, so the
+program stayed open and the attempt wrote nothing. Given up: 5 calls,
+66 934 tokens, 4 goals left -- three of aliases and
+`thread_create(true, _, [inherit_from(nosuch)])`, the gap the stub's
+facts name too (the stub's run ends at that one). No line of the change
+was the model's. The six tries of step 5h3 used some 507 000 tokens.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (170 checks, no SKIP; 3
+new: an argument bound through a helper and left unbound by facts that do
+not agree, the helper and the sibling noted; a head that passes the
+argument binds it, the program taken where nothing more is asked, and
+`none` no meaning of a function an argument is bound through; the
+prompt's words at the head and at the helper). The stub run of the facts
+loop is 2.38.0's: three calls, 23 goals to one. test/program.pl,
+test/plan.pl, test/derive.pl, test/infer.pl, test/answer.pl,
+coding/test.pl and test/version.pl GREEN. Six arms, each red at its own
+check: no check; no helper on the way; a call of the target's that is
+handed the argument not counted; no program where nothing more is asked;
+`none` a meaning of such a function; no words at the sibling's head.
+cocolint: 0 HARD, 0 WARN over the four files.
+
 ## 2.38.0: the live run of the knowledge step (stage 5's general path, step 5h3), and what it taught
 
 The owner's go-ahead (2026-12-16): the loop of 2.36.0 with the model as

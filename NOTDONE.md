@@ -50,16 +50,22 @@ out of this file; when a release finds a new one, it comes here.
   built (coding/repo/c_facts.pl, the owner's request). The live run with
   the model as the knowledge base (5h3, 2.38.0): five tries; the fifth
   built at its first attempt, 13 of the 23 goals as swipl and none moved,
-  and gave up at its six calls (STATUS.md has what each try taught). Next:
-  the items below, a live run again, then the general acceptance
-  (REPOSITORY-PLAN.md). Stage 6 is open.
+  and gave up at its six calls (STATUS.md has what each try taught). The
+  sixth (2.39.0, with the check of facts that do not agree) built at its
+  first attempt with one question: 19 of the 23 goals as swipl, none
+  moved, 4 left (three of aliases, and the `inherit_from` gap). Next: the
+  items below, then the general acceptance (REPOSITORY-PLAN.md). Stage 6
+  is open.
 - **The knowledge step's live run, what is open** (2.38.0):
-  - facts that do not agree with each other: the model said
-    `unify_thread_id` is the sibling's work while its `sibling` head gave
-    the thread a fresh variable, so nothing bound `Id` (six of the ten
-    goals left). What could answer it: the predicate's output arguments
-    that no statement of the program binds, named before the build and
-    asked.
+  - the aliases (the sixth try's three goals): the model says Cocolog
+    keeps no table of aliases (`threadTable` none), where the stub's facts
+    have the reasoning keep one (`state(...)`). What the meanings offer
+    the model, and how the prompt says that the reasoning may keep a
+    table where the target has none, is open.
+  - a fact given again after it was refused (`th->alias` none, twice,
+    where its value is read): a third round asks the same. What could
+    answer it: the refusal's reason in the next prompt, and no third ask
+    of a key answered the same way twice.
   - the model's `sibling` fact changed between rounds (the predicate's own
     `Id`, then a fresh variable), and each round's took the place of the
     last.

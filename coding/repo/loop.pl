@@ -730,13 +730,16 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     loop_facts_rounds(Task, Options, N, 1, Ask, Text, CName, Os, Facts1, Facts, Result).
 
 loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Result) :-
-    catch(swipl_program(Text, CName, [facts(Facts0)|Os], R0), E, R0 = error(E)),
+    catch(swipl_program(Text, CName, [facts(Facts0), binds(check)|Os], R0), E, R0 = error(E)),
     loop_opt(Options, calls(Calls), 4),
     loop_calls(Task, Used0),
     nb_getval('$loop_facts_calls', Now),
-    (   R0 = open(Missing, _)
+    (   R0 = open(Missing, Opens)
     ->  swipl_ir_roles(Roles), loop_facts_misfit(Facts0, Roles, Misfit),
-        append(Missing, Misfit, Ks0), sort(Ks0, Ks)
+        %% an argument swipl's C binds and the facts leave unbound: the
+        %% helpers it is bound through and the sibling's head asked again
+        findall(K, ( member(open(_, unbound, [_|Via]), Opens), ( member(K, Via) ; K = sibling ) ), UKs),
+        append([Missing, Misfit, UKs], Ks0), sort(Ks0, Ks)
     ;   Ks = []
     ),
     (   Ks \== [], R =< 3, Used0 + Now < Calls
@@ -746,13 +749,20 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
         knowledge_prompt(ask(PI, CName, KRs, CT, M, Rows, Sib), Sys, User),
         loop_facts_call(Task, Options, N, R, Sys, User, KRs, New, _),
         (   New == []
-        ->  Facts = Facts0, Result = R0
+        ->  Facts = Facts0, loop_facts_settle(R0, Text, CName, Os, Facts0, Result)
         ;   knowledge_merge(Kept, New, Facts1),
             R1 is R + 1,
             loop_facts_rounds(Task, Options, N, R1, Ask, Text, CName, Os, Facts1, Facts, Result)
         )
-    ;   Facts = Facts0, Result = R0
+    ;   Facts = Facts0, loop_facts_settle(R0, Text, CName, Os, Facts0, Result)
     ).
+
+%% where nothing more is asked and only arguments left unbound keep the
+%% program open, the program as the facts make it: the goals measure it
+loop_facts_settle(open(_, Opens), Text, CName, Os, Facts, Result) :-
+    Opens \== [], forall(member(O, Opens), O = open(_, unbound, _)), !,
+    catch(swipl_program(Text, CName, [facts(Facts)|Os], Result), E, Result = error(E)).
+loop_facts_settle(R, _, _, _, _, R).
 
 %% the keys whose fact fits none of the meanings where the translation
 %% read them (2.38.0): asked again, with their roles

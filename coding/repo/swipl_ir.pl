@@ -49,7 +49,9 @@
 %% state(...), true; none, false); one compared there `compare' (its
 %% integer, value(int(N))); a function called in a condition `test_call'
 %% (and `no_inline' where its C holds goto: no helper); a name the
-%% translation evaluates as a value `read' (value(V)); a field or a name written
+%% translation evaluates as a value `read' (value(V)); a function swipl's C
+%% binds an argument P of the predicate through, `binds(P)' (2.39.0:
+%% helper, call, sibling or gap, never none); a field or a name written
 %% `write'; a function called for its effect `call'; a struct type a
 %% variable is declared of `type' (none); any other read `value'. The
 %% knowledge step shows each key its roles and refuses a fact that fits
@@ -212,6 +214,7 @@ swipl_role_fits(call, M) :- !, ( M == none ; M == sibling ; M == helper ; M = va
 swipl_role_fits(type, M) :- !, M == none.
 swipl_role_fits(no_inline, M) :- !, M \== helper.
 swipl_role_fits(read, M) :- !, M = value(_).
+swipl_role_fits(binds(_), M) :- !, ( M == helper ; M == sibling ; M = call(_) ; M = gap(_) ), !.
 swipl_role_fits(_, _).
 
 %% a role the translation meets where it evaluates a name (`read')
@@ -248,17 +251,19 @@ si_key_role(return(E), Ctx, K, R) :- !, si_value_role(E, Ctx, K, R).
 
 si_path_or_name(E, Ctx) :- ( si_path(E) ; E = id(_), si_fact_name(E, Ctx) ), !.
 
+%% a function of the sources, read from cicilang's unit or from the text
+si_function_of(F, ctx(_, _, Os), Fn) :-
+    (   memberchk(unit(U), Os) -> catch(c_facts_function(U, F, Fn), _, fail)
+    ;   memberchk(text(T), Os), ( memberchk(defined(D), Os) -> COs = [defined(D)] ; COs = [] ),
+        catch(c_function(T, F, COs, Fn), _, fail)
+    ).
+
 %% a function of the sources whose C holds goto, which si_inline/5 does
 %% not read: each function asked once a translation
 si_goto_helper(F, Ctx) :-
     (   nb_current('$si_goto', Seen), memberchk(F-G, Seen)
     ->  G == yes
-    ;   Ctx = ctx(_, _, Os),
-        (   (   memberchk(unit(U), Os) -> catch(c_facts_function(U, F, function(_, _, B)), _, fail)
-            ;   memberchk(text(T), Os), ( memberchk(defined(D), Os) -> COs = [defined(D)] ; COs = [] ),
-                catch(c_function(T, F, COs, function(_, _, B)), _, fail)
-            ),
-            si_sub(B, goto(_))
+    ;   (   si_function_of(F, Ctx, function(_, _, B)), si_sub(B, goto(_))
         ->  G = yes ; G = no
         ),
         ( nb_current('$si_goto', S0) -> true ; S0 = [] ),
@@ -947,10 +952,52 @@ swipl_program(Text, CName, Options, Result) :-
     ->  Result = open([sibling], [])
     ;   findall(P, member(param(_, P), Ps), PNs),
         si_assemble(Stmts0, PNs, Options, Stmts),
-        (   memberchk(pred(Name), Options) -> true ; Name = CName ),
-        si_program(Name, PNs, Stmts, Options, Program),
-        Result = program(Program, Gaps)
+        (   memberchk(binds(check), Options), si_unbound(F, Stmts, [text(Text)|Options], Us), Us \== []
+        ->  Result = open([], Us)
+        ;   (   memberchk(pred(Name), Options) -> true ; Name = CName ),
+            si_program(Name, PNs, Stmts, Options, Program),
+            Result = program(Program, Gaps)
+        )
     ).
+
+%% ---- the arguments swipl's C binds (2.39.0) -------------------------------------
+%%
+%% With binds(check), a program whose facts leave unbound a term argument
+%% that swipl's C binds is no program: open(N, unbound, [P|Via]), Via the
+%% helpers of the sources the C binds it through, each such helper and the
+%% key `sibling' noted with the role binds(P). Facts that do not agree with
+%% each other end so: in the live run of 2.38.0 the model said that
+%% unify_thread_id() is the sibling's work while its `sibling' head gave
+%% the thread a fresh variable, and nothing bound Id.
+si_unbound(F, Stmts, Os, Us) :-
+    Ctx = ctx([], [], Os),
+    findall(P-Via, ( si_c_binds(F, Ctx, P, Via), \+ si_prog_binds(Stmts, P) ), PVs),
+    findall(open(0, unbound, [P|Via]), member(P-Via, PVs), Us),
+    forall(( member(P-Via, PVs), ( member(K, Via) ; K = sibling ) ), si_role_add(K, binds(P))).
+
+%% a term parameter P that swipl's C binds: by a unification of the API's
+%% (PL_unify and its kin), Via []; or as an argument of a helper of the
+%% sources whose parameter in that place is bound so, Via its name first,
+%% three deep at most
+si_c_binds(function(_, Params, Body), Ctx, P, Via) :-
+    member(param(CT, P), Params), swipl_api(type(CT), term),
+    once(si_binds_in(Body, P, Ctx, 3, Via)).
+
+si_binds_in(Body, P, _, _, []) :-
+    si_sub(Body, call(id(F), Args)), swipl_api(value(F, _), unify(_, _)), memberchk(id(P), Args), !.
+si_binds_in(Body, P, Ctx, D, [H|Via]) :-
+    D > 0, si_sub(Body, call(id(H), Args)), \+ si_api_name(H),
+    nth1(I, Args, id(P)),
+    si_function_of(H, Ctx, function(_, HPs, HB)),
+    nth1(I, HPs, param(_, Q)), D1 is D - 1,
+    si_binds_in(HB, Q, Ctx, D1, Via).
+
+%% the program binds P: a unification of it, or a call of the target's
+%% that is handed it (the sibling's among them)
+si_prog_binds(Stmts, P) :-
+    (   si_sub(Stmts, unify(A, B)), ( A == var(P) ; B == var(P) )
+    ;   si_sub(Stmts, host(_, As)), si_sub(As, var(P))
+    ), !.
 
 si_program(Name, PNs, Stmts, Options, program(Name, Defs)) :-
     (   memberchk(spec(Spec), Options)

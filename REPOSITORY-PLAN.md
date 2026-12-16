@@ -439,8 +439,11 @@ writers, and the model answers only questions of fact.
     tries; the fifth built at its first attempt, 13 of the 23 goals as
     swipl, none moved, and gave up at its six calls. What the tries
     taught is the reasoning's in 2.38.0: each key asked with its roles,
-    a fact that fits none refused, a bare key read by its text. Open:
-    facts that do not agree with each other (NOTDONE.md).
+    a fact that fits none refused, a bare key read by its text; and at
+    2.39.0 facts that do not agree with each other found before the
+    build. The sixth try built at its first attempt with one question,
+    19 of the 23 goals as swipl (the stub's facts give 22). Open: the
+    aliases, and a fact given again after it was refused (NOTDONE.md).
 - **Acceptance, general**: a set of predicates from COMPAT.md's list of
   swipl's system predicates that Cocolog does not define, across its
   groups -- at least one of text, one with options (thread_create/3),

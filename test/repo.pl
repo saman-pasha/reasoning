@@ -667,7 +667,38 @@ ir_facts :-
         \+ ( nth1(IU, B6, SU), IU < IC, term_to_atom(SU, TU), sub_atom(TU, _, _, _, sib2) )
     ->  S6 = E6 ; S6 = R6 ),
     check('a sibling''s head that passes the predicate''s own argument: sibling(2) after the call is that argument, and what reads it goes after the call',
-          S6, []).
+          S6, []),
+    ir_facts_binds(Fs).
+
+%% facts that do not agree with each other (2.39.0): an argument swipl's C
+%% binds, which the program the facts make leaves unbound
+ir_facts_binds(Fs) :-
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Fx),
+    option_spec([Fx], thread_create/3, Spec),
+    Os = [defined(['O_PLMT']), spec(Spec), pred(thread_create), hosts([thread_create/2-th_create, thread_detach/1-th_detach])],
+    swipl_program(Cs, pl_thread_create, [facts(Fs), binds(check)|Os], R0),
+    exclude([F]>>memberchk(F, [fact(unify_thread_id, _)]), Fs, Fs1),
+    Fs2 = [fact(unify_thread_id, sibling)|Fs1],
+    swipl_program(Cs, pl_thread_create, [facts(Fs2), binds(check)|Os], R1),
+    swipl_ir_roles(Ro1),
+    findall(K-binds(P), ( member(K-Rs, Ro1), memberchk(binds(P), Rs) ), Bs),
+    ( R0 = program(_, _) -> W0 = program ; W0 = R0 ),
+    check('an argument swipl''s C binds through a helper (unify_thread_id), left unbound where the facts call the helper the sibling''s work and its head gives a fresh variable: no program, the helper and the sibling noted',
+          W0-R1-Bs, program-open([], [open(0, unbound, [id, unify_thread_id])])-[sibling-binds(id), unify_thread_id-binds(id)]),
+    exclude([F]>>memberchk(F, [fact(sibling, _)]), Fs2, Fs3),
+    swipl_program(Cs, pl_thread_create, [facts([fact(sibling, thread_create(arg(1), arg(2)))|Fs3]), binds(check)|Os], R2),
+    loop_facts_settle(R1, Cs, pl_thread_create, Os, Fs2, R3),
+    ( R2 = program(_, _) -> W2 = program ; W2 = R2 ), ( R3 = program(_, _) -> W3 = program ; W3 = R3 ),
+    ( swipl_role_fits(binds(id), none) -> BN = fits ; BN = refused ),
+    check('a head that passes the argument binds it (a program); where nothing more is asked the program is the facts'' all the same; none is no meaning of a function an argument is bound through',
+          W2-W3-BN, program-program-refused),
+    atom_codes(CT, Cs),
+    knowledge_prompt(ask(thread_create/3, pl_thread_create, [sibling-[binds(id)], unify_thread_id-[test_call, binds(id)]], CT, thread, [], ''), _, U),
+    findall(H, ( member(H, ['(swipl''s C binds the predicate''s argument `id`, and with the facts given nothing does: a head that passes it, `arg(I)`, binds it',
+                            'swipl''s C binds the predicate''s argument `id` through it, and with the facts given nothing does: keep that binding']),
+                 \+ sub_atom(U, _, _, _, H) ), HM),
+    check('the prompt says the binding to keep, at the sibling''s head and at the helper', HM, []).
 
 ir_stmt_word(assign(o, new_record(_)), record) :- !.
 ir_stmt_word(if(unary(not, t_is(callable, _)), _, _), callable) :- !.
