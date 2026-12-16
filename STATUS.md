@@ -12,6 +12,86 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.35.0: the facts close the open parts (stage 5's general path, step 5h, first part)
+
+coding/repo/swipl_ir.pl takes `facts(Fs)`: the knowledge base's answers
+about swipl's names, never code, and with them makes a foreign predicate
+a program of the IR WHOLE (`swipl_program/4`). **The proof**:
+pl_thread_create() and the two helpers it calls, with 39 facts
+(coding/repo/fixtures/thread_create_facts.pl, the stub's answers), is a
+program that checks clean: the option reader's definitions, a table of
+aliases, two host predicates and thread_create/3 itself. The reference
+runs it on the goals of the acceptance set that call the predicate
+alone, the hosts modelled, and answers each as swipl 9.0.4 does but the
+one a fact names a gap.
+
+- **The facts** are `fact(Key, Meaning)`. A key is one of swipl's names:
+  a function (`alloc_thread`), a global or a path from one
+  (`GD->thread.enabled`), a struct type (`PL_thread_info_t`) or one of its
+  fields (`PL_thread_info_t->detached`); a variable of a struct type is
+  its type, so a fact holds in a helper too. A meaning is one of seven:
+  `none` (no counterpart, nothing observable), `value(V)` (a constant,
+  `same(Name)` a variable of the predicate's, `sibling(I)` the sibling's
+  output), `sibling` (a part of the work the target's sibling predicate
+  does), `call(Goal)` (the target's predicate), `state(Tb, KT, VT,
+  Init)` (a table the reasoning keeps; swipl's hash table calls over it
+  are the table's), `helper` (a function of swipl's, read and inlined),
+  `gap(Why)` (what the target cannot do: the predicate goes on as if it
+  held, and the gap is said). `fact(sibling, Head)` says the sibling's
+  call, `hosts([PI-CFunction])` its C function.
+- **The translation with the facts**: a statement that only declares,
+  sets or calls a name of no counterpart is dropped; a condition the facts
+  decide is its branch (`rc == 0` while every assignment of rc is a call
+  that came back); a helper is inlined where it stands as `if (!H(...))
+  { failure }` or `if (H(...)) { ... } else { failure }`, its locals named
+  after it, its parameters the caller's arguments, its returns of FALSE
+  the failure, of a unification its test, of TRUE at its end nothing; a
+  helper with `goto` is refused by name. A name no fact covers leaves its
+  part open, and the result names every key of the part to ask.
+- **The assembly**: the sibling's call is made once, where the last part
+  of its work stood, its `new` arguments fresh variables; each statement
+  before it that reads its output moves after it, in its order, and an
+  `if` whose condition reads none of it and whose variables are read
+  inside it alone is split, so what it checks stays before the call:
+  swipl's order -- the alias checked before the thread starts, put in the
+  table, Id unified and the thread detached after. Then nothing after an
+  end, no variable no statement reads.
+- **What it gives for thread_create/3**: 13 statements, 4 gaps said
+  (get_thread: no lookup by alias; register_event_hook: no at_exit goal;
+  set_affinity; pthread_attr_setstacksize: the C stack fixed). In the
+  reference: thread_create(1, _, []) type_error(callable, 1); a bound Id
+  uninstantiation_error(foo), with an alias that is another too;
+  alias(main) and an alias held by a live thread permission_error(create,
+  thread, A); alias(zz) binds Id to zz; foo(1) and the option errors as
+  the reader gives them; inherit_from(nosuch) succeeds, where swipl's is
+  existence_error(thread, nosuch) -- the gap, said.
+
+To the IR (coding/ir/program.pl): `table(Tb, KT, VT, Init)`, a table
+with its first entries, in the check and the reference. To the API facts:
+`const char *` is text, TRUE and FALSE constants, PL_register_atom,
+PL_record, PL_context and C's assert nothing to the IR, PL_exception(0)
+false after a call that came back, PL_new_term_ref and PL_put_atom,
+PL_no_memory a raise, swipl's hash tables. An option's variable read as C
+reads it: a number is true where it is not 0 (c_stack(0) is no c_stack);
+an atom or a term where it was given. The C reader: a declarator's value
+ends at its comma (`atom_t alias = NULL_ATOM, idname;` read as one value,
+a comma expression). The c_read section's measure is (7, 14, 43): the
+declaration of `func` is no part left open now.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (142 checks; 16 new: the
+program whole and checked clean with its 4 gaps; swipl's order; the
+table and the hosts; 8 calls answered as swipl's; an alias held across
+calls; the gap's answer; a fact not given names its keys; goto refused;
+the sibling asked for). test/program.pl, test/version.pl, test/plan.pl,
+test/derive.pl, test/infer.pl, test/answer.pl and coding/test.pl GREEN.
+Six arms, each red at its own check: no move after the call (sib2 read
+before it is set); no split (the alias checked after the thread starts);
+no inlining (both helpers open); no constant folding (the error branch
+of rc open); no first entries in the reference's table (alias(main)
+succeeds); no renaming of a helper's locals (aliasThread's rc = TRUE
+taken for the predicate's, and its error branch open). cocolint: 0 HARD,
+0 WARN over the five files.
+
 ## 2.34.0: the reader of swipl's C (stage 5's general path, step 5g)
 
 coding/repo/c_reader.pl reads C as swipl's sources write it, and

@@ -40,7 +40,11 @@ out of this file; when a release finds a new one, it comes here.
   the IR answers thread_create/3's 24 goals); 5g, the reader of swipl's
   C, is done (2.34.0: pl_thread_create() read whole, its guards, option
   scan and raises made the IR's, forty-four parts open by name); 5h, the
-  loop with no code from the model, is next. Stage 6 is open.
+  loop with no code from the model, has its first part done (2.35.0: the
+  knowledge base's facts close the open parts, and pl_thread_create() is
+  a program of the IR whole, four gaps said); its second part, the
+  knowledge step asked in the loop and the function written in Cicili, is
+  next. Stage 6 is open.
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
   as text (the branch's NOTDONE.md); `term_string/3` and

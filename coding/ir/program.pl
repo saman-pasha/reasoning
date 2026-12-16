@@ -140,6 +140,10 @@
 %%     table(Tb, KT, VT)          a table of the program's state, kept
 %%                                across calls: keys int or string,
 %%                                values int, string or bool
+%%     table(Tb, KT, VT, Init)    (since 2.35.0) the same, its first
+%%                                entries Init, a list of K-V literals
+%%                                (the state a system starts with:
+%%                                swipl's alias `main')
 %%     host(H, PTs, T)            a function the target system has and the
 %%                                program calls: its parameter types and
 %%                                its type (pred: a bool)
@@ -331,7 +335,7 @@ pgc_program(Name, Defs, Es0, Es) :-
             ( member(function(F, Ps, T, _), Good), findall(PT, member(param(_, PT), Ps), PTs) ),
             Sigs0),
     findall(host(H)-sig(PTs, T), member(host(H, PTs, T), Good), HSigs),
-    findall(table(Tb)-tab(KT, VT), member(table(Tb, KT, VT), Good), TSigs),
+    findall(table(Tb)-tab(KT, VT), pg_table(Good, Tb, KT, VT, _), TSigs),
     findall(record(R)-rec(Fs), member(record(R, Fs), Good), RSigs),
     append([Sigs0, HSigs, TSigs, RSigs], Sigs),
     pgc_duplicates(Good, Es2, Es3),
@@ -349,9 +353,10 @@ pgc_default(term, none).
 
 pgc_decls([], Es, Es).
 pgc_decls([D|Ds], Es0, Es) :-
-    (   D = table(Tb, KT, VT)
+    (   pg_table([D], Tb, KT, VT, Init)
     ->  pgc_name_ok(Tb, Es0, Es1),
-        (   memberchk(KT, [int, string]), memberchk(VT, [int, string, bool])
+        (   memberchk(KT, [int, string]), memberchk(VT, [int, string, bool]),
+            forall(member(K-V, Init), ( pgc_literal(KT, K), pgc_literal(VT, V) ))
         ->  Es1 = Es2 ; Es1 = [table_type(Tb, KT, VT)|Es2] )
     ;   D = host(H, PTs, T)
     ->  pgc_name_ok(H, Es0, Es1),
@@ -389,6 +394,7 @@ pgc_defs_shape([D|Ds], Good, Es0, Es) :-
     (   (   D = function(_, Ps, _, Body), is_list(Ps), is_list(Body),
             forall(member(P, Ps), P = param(_, _))
         ;   D = table(_, _, _)
+        ;   D = table(_, _, _, I), is_list(I), forall(member(X, I), X = _-_)
         ;   D = host(_, PTs, _), is_list(PTs)
         ;   D = record(_, Fs), is_list(Fs), forall(member(F, Fs), F = field(_, _, _))
         )
@@ -398,7 +404,7 @@ pgc_defs_shape([D|Ds], Good, Es0, Es) :-
     pgc_defs_shape(Ds, Good1, Es1, Es).
 
 pgc_duplicates(Defs, Es0, Es) :-
-    findall(F, ( member(D, Defs), ( D = function(F, _, _, _) ; D = table(F, _, _) ; D = host(F, _, _) ; D = record(F, _) ) ), Fs),
+    findall(F, ( member(D, Defs), ( D = function(F, _, _, _) ; D = table(F, _, _) ; D = table(F, _, _, _) ; D = host(F, _, _) ; D = record(F, _) ) ), Fs),
     msort(Fs, Sorted),
     findall(duplicate_function(F), ( append(_, [F, F|_], Sorted) ), Dups0),
     sort(Dups0, Dups),
@@ -886,7 +892,7 @@ pgc_sigs(program(_, Defs), Sigs) :-
             ( member(function(F, Ps, T, _), Defs), findall(PT, member(param(_, PT), Ps), PTs) ),
             Sigs0),
     findall(host(H)-sig(PTs, T), member(host(H, PTs, T), Defs), HSigs),
-    findall(table(Tb)-tab(KT, VT), member(table(Tb, KT, VT), Defs), TSigs),
+    findall(table(Tb)-tab(KT, VT), pg_table(Defs, Tb, KT, VT, _), TSigs),
     findall(record(R)-rec(Fs), member(record(R, Fs), Defs), RSigs),
     append([Sigs0, HSigs, TSigs, RSigs], Sigs).
 
@@ -897,7 +903,8 @@ program_systems(program(_, Defs), Parts) :-
     findall(P, pgy_part(Defs, P), Ps),
     sort(Ps, Parts).
 
-pgy_part(Defs, table) :- memberchk(table(_, _, _), Defs).
+pgy_part(Defs, table) :- once(pg_table(Defs, _, _, _, _)).
+
 pgy_part(Defs, host) :- memberchk(host(_, _, _), Defs).
 pgy_part(Defs, record) :- memberchk(record(_, _), Defs).
 pgy_part(Defs, pred) :- memberchk(function(_, _, pred, _), Defs).
@@ -907,6 +914,20 @@ pgy_part(Defs, term) :-
     ;   member(param(_, PT), Ps), pgy_type_term(PT)
     ;   pgy_body_term(B)
     ), !.
+
+%% a table of the definitions, of either form: its first entries Init, []
+%% where it has none
+pg_table(Defs, Tb, KT, VT, Init) :-
+    member(D, Defs),
+    (   D = table(Tb, KT, VT) -> Init = []
+    ;   D = table(Tb, KT, VT, Init)
+    ).
+
+%% a literal of a table's type: an int an integer, a string a string, a
+%% bool true or false
+pgc_literal(int, X) :- integer(X).
+pgc_literal(string, X) :- string(X), pgc_string(X).
+pgc_literal(bool, X) :- memberchk(X, [true, false]).
 
 %% a type that is term or holds it; a body with a construct on terms, or a
 %% list literal of terms (a name that is `term' is no type)
@@ -1045,9 +1066,9 @@ pgi_outcome(V, value(V)).
 %% arguments' values and the value: call(Goal, Args, Value) (a host
 %% predicate's Value true or false; a Goal that fails is false).
 pgi_state_begin(Defs, Options) :-
-    findall(Tb-[], member(table(Tb, _, _), Defs), T00),
+    findall(Tb-Ps, ( pg_table(Defs, Tb, _, _, Init), msort(Init, Ps) ), T00),
     (   memberchk(tables(T0), Options)
-    ->  findall(Tb-Ps, ( member(Tb-_, T00), ( memberchk(Tb-Ps0, T0) -> Ps = Ps0 ; Ps = [] ) ), T1)
+    ->  findall(Tb-Ps, ( member(Tb-Ps1, T00), ( memberchk(Tb-Ps0, T0) -> Ps = Ps0 ; Ps = Ps1 ) ), T1)
     ;   T1 = T00
     ),
     nb_setval('$pgi_tables', T1),

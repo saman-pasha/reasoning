@@ -23,9 +23,11 @@
 :- use_module(library(reasoning/coding/compiler/cicili)).
 :- use_module(library(reasoning/coding/repo/c_reader)).
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
+:- use_module(library(reasoning/coding/ir/program)).
+:- use_module(library(reasoning/coding/repo/fixtures/thread_create_facts)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, loop_rules, loop, kind]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, loop_rules, loop, kind]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -496,7 +498,9 @@ c_read :-
     option_spec([Fx], thread_create/3, Spec),
     swipl_ir(F, [spec(Spec)], R),
     swipl_ir_measure(R, M),
-    check('the statements and conditions made the IR''s, and the parts left open', M, measure(7, 14, 44)),
+    %% 43 since 2.35.0: `const char *' is text to the API facts, so the
+    %% declaration of func is no part left open
+    check('the statements and conditions made the IR''s, and the parts left open', M, measure(7, 14, 43)),
     R = ir(Stmts, Open),
     atom_string(type_error, TE), atom_string(callable, CA), atom_string(uninstantiation_error, UE),
     (   memberchk(if(unary(not, t_is(callable, var(goal))), [throw(t_compound(string(TE), [t_atom(string(CA)), var(goal)]))], []), Stmts),
@@ -506,9 +510,9 @@ c_read :-
                                                 binary(and, field(var(o), has_alias),
                                                             binary(eq, atom_text(var(id)), field(var(o), alias_name)))))),
                      [open(_), throw(t_compound(string(UE), [var(id)]))], []), Stmts),
-        memberchk(if(field(var(o), has_stack_limit), [open(_)], [open(_)]), Stmts)
+        memberchk(if(binary(ne, field(var(o), stack_limit), int(0)), [open(_)], [open(_)]), Stmts)
     ->  G = yes ; G = no ),
-    check('the guards: the goal callable, the options read into the record, the id unbound or the alias, an option by its place (&stack is stack_limit)',
+    check('the guards: the goal callable, the options read into the record, the id unbound or the alias, an option by its place (&stack is stack_limit, a number read as C reads it: not 0)',
           G, yes),
     findall(N, ( member(open(_, _, Ns), Open), member(N, Ns) ), All), sort(All, Names),
     findall(N, ( member(N, [alloc_thread, free_thread_info, get_thread, aliasThread, unify_thread_id, pthread_create]),
@@ -552,6 +556,97 @@ options_ab(C, Exe, Ci, Reader) :-
     check('and answers thread_create/3''s goals as swipl does: none of 24 differs', NA/NR, 0/24),
     format(atom(Rm), 'cd ''~w'' && git worktree remove --force ''~w''', [C, W]),
     proc_run(Rm, 120000, _, _).
+
+%% ---- the facts close the open parts (2.35.0, stage 5's general path, 5h1) ------
+%%
+%% The knowledge base's answers about pl_thread_create()'s names
+%% (coding/repo/fixtures/thread_create_facts.pl, the stub's) make it a
+%% program of the IR whole: the option reader's, a table of aliases, two
+%% host predicates (thread_create/2's and thread_detach/1's C functions),
+%% and the predicate. The reference runs it on the goals of the acceptance
+%% set that call the predicate alone, the hosts modelled, and answers as
+%% swipl 9.0.4 does, but where a fact says a gap.
+
+ir_m_create([thread_create(_, 7)], true).
+ir_m_detach([thread_detach(_)], true).
+
+ir_facts_program(Fs, R) :-
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Fx),
+    option_spec([Fx], thread_create/3, Spec),
+    swipl_program(Cs, pl_thread_create,
+                  [defined(['O_PLMT']), spec(Spec), facts(Fs), pred(thread_create),
+                   hosts([thread_create/2-th_create, thread_detach/1-th_detach])], R).
+
+ir_call(P, G, I, O, T0, T, Out) :-
+    program_call(P, thread_create, [G, I, O],
+                 [hosts([th_create-ir_m_create, th_detach-ir_m_detach]), tables(T0), tables_out(T)], Out).
+
+ir_facts :-
+    section('the facts close the open parts: the predicate a program of the IR'),
+    thread_create_facts(Fs),
+    ir_facts_program(Fs, R),
+    (   R = program(P, Gaps) -> program_check(P, Es) ; P = none, Gaps = [], Es = R ),
+    findall(K, member(gap(K, _), Gaps), GKs),
+    check('every part closed by the facts, the program checked clean, the gaps said',
+          Es-GKs, []-[get_thread, register_event_hook, set_affinity, pthread_attr_setstacksize]),
+    (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
+    ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
+    ;   Ws = none
+    ),
+    check('in swipl''s order: the checks and the alias''s before the sibling''s call; what reads its output after it',
+          Ws, [record, callable, options, at_exit, id, alias_taken, fresh, sibling, alias_put, name, unify, detach, succeed]),
+    findall(table(T, KT, VT, I), member(table(T, KT, VT, I), Defs), Tbs),
+    findall(H, member(host(H, _, _), Defs), Hs),
+    atom_string(main, MainS),
+    check('the state a table with its first entry, the target''s predicates hosts by their C functions',
+          Tbs-Hs, [table(aliases, string, int, [MainS-1])]-[th_create, th_detach]),
+    forall(member(G-Id-O-Want-Bound,
+                  [1-_-[]-raised_error(type_error(callable, 1))-none,
+                   true-foo-[]-raised_error(uninstantiation_error(foo))-none,
+                   true-foo-[alias(b1)]-raised_error(uninstantiation_error(foo))-none,
+                   true-_-[alias(main)]-raised_error(permission_error(create, thread, main))-none,
+                   true-_-[alias(zz), detached(true)]-succeeded-zz,
+                   true-_-[foo(1)]-succeeded-7,
+                   true-_-[detached(maybe)]-raised_error(type_error(bool, maybe))-none,
+                   true-_-[detached(true)|x]-raised_error(type_error(list, x))-none]),
+           (   ir_call(P, G, Id, O, [], _, Out),
+               ( Out == succeeded -> Got = Out-Id ; Got = Out-none ),
+               format(atom(Name), 'the reference answers thread_create(~q, Id, ~q) as swipl', [G, O]),
+               check(Name, Got, Want-Bound) )),
+    ir_call(P, sleep(1), _, [alias(a1)], [], T1, O1),
+    ir_call(P, true, _, [alias(a1)], T1, _, O2),
+    check('an alias held across calls: a second thread of it refused', O1-O2,
+          succeeded-raised_error(permission_error(create, thread, a1))),
+    ir_call(P, true, _, [inherit_from(nosuch)], [], _, O3),
+    check('the gap said, and so: inherit_from(nosuch) is no existence error, where swipl''s is', O3, succeeded),
+    exclude([F]>>memberchk(F, [fact(aliasThread, _), fact('PL_thread_info_t->detached', _)]), Fs, Fs1),
+    ir_facts_program(Fs1, R1),
+    ( R1 = open(M1, _) -> true ; M1 = R1 ),
+    check('a fact not given leaves its part open, the keys to ask named', M1,
+          ['PL_thread_info_t->detached', aliasThread]),
+    exclude([F]>>memberchk(F, [fact(get_thread, _)]), Fs, Fs2),
+    ir_facts_program([fact(get_thread, helper)|Fs2], R2),
+    (   R2 = open(_, O2s) -> findall(W2-Ns2, member(open(_, W2, Ns2), O2s), WNs) ; WNs = R2 ),
+    check('a helper with goto is refused by name, never inlined', WNs, [helper_goto-[get_thread]]),
+    exclude([F]>>memberchk(F, [fact(sibling, _)]), Fs, Fs3),
+    ir_facts_program(Fs3, R3),
+    check('the sibling not said: asked for', R3, open([sibling], [])).
+
+ir_stmt_word(assign(o, new_record(_)), record) :- !.
+ir_stmt_word(if(unary(not, t_is(callable, _)), _, _), callable) :- !.
+ir_stmt_word(if(unary(not, call(options, _)), _, _), options) :- !.
+ir_stmt_word(if(binary(and, field(_, has_at_exit), _), _, _), at_exit) :- !.
+ir_stmt_word(if(binary(and, unary(not, t_is(var, _)), _), _, _), id) :- !.
+ir_stmt_word(if(field(_, has_alias), [if(table_has(_, _), _, _)], []), alias_taken) :- !.
+ir_stmt_word(assign(_, t_var), fresh) :- !.
+ir_stmt_word(if(unary(not, host(th_create, _)), _, _), sibling) :- !.
+ir_stmt_word(if(field(_, has_alias), [table_put(_, _, _)], []), alias_put) :- !.
+ir_stmt_word(if(field(_, has_alias), [assign(_, _)], [assign(_, _)]), name) :- !.
+ir_stmt_word(if(unary(not, unify(_, _)), _, _), unify) :- !.
+ir_stmt_word(if(binary(ne, field(_, detached), int(0)), _, _), detach) :- !.
+ir_stmt_word(succeed, succeed) :- !.
+ir_stmt_word(S, other(S)).
 
 %% ---- the loop's own rules (2.30.1): no build, no model --------------------------
 %%

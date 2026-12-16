@@ -348,7 +348,10 @@ c_declarators(Ts, TWs, [decl(Type, Name, Init)|Ds], R) :-
     (   R1 = [p('[')|R2] -> c_balanced(R2, ']', '[', _, R3), Arr = ' []' ; R3 = R1, Arr = '' ),
     append(TWs, Stars, TW1), atomic_list_concat(TW1, ' ', Type0), atom_concat(Type0, Arr, Type),
     (   R3 = [p('=')|R4]
-    ->  c_expr_upto(R4, [',', ';'], Init, R5)
+    ->  %% a declarator's value is an assignment expression: its comma
+        %% begins the next declarator (2.35.0; `atom_t alias = NULL_ATOM,
+        %% idname;' read as one value, a comma expression)
+        c_assign(R4, Init, R5)
     ;   Init = none, R5 = R3
     ),
     (   R5 = [p(',')|R6] -> c_declarators(R6, TWs, Ds, R)

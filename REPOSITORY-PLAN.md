@@ -415,7 +415,19 @@ writers, and the model answers only questions of fact.
   names the 44 parts it leaves open -- the fact questions of 5h.
 - **5h. The loop without code from the model**: for a kind with writers,
   the patched step is facts, IR, code; the model is asked only in the
-  knowledge step.
+  knowledge step. In two parts:
+  - **5h1. The facts close the open parts. Done at 2.35.0** (STATUS.md):
+    swipl_ir.pl's facts(Fs), seven meanings of a name of swipl's (none,
+    value, sibling, call, state, helper, gap); swipl_program/4 makes the
+    predicate a program of the IR whole; the reference answers the
+    acceptance set's calls of thread_create/3 as swipl's, but where a
+    fact says a gap.
+  - **5h2. The knowledge step and the code**: the questions from the
+    keys a translation lacks, the model's answer read as facts alone (a
+    reply with code refused), the program written by the Cicili writer
+    (fresh variables and terms built, the predicate's entry, a table's
+    first entries) and put in the module by the kind; the loop's patched
+    step for a kind with writers is this, and the stub run is measured.
 - **Acceptance, general**: a set of predicates from COMPAT.md's list of
   swipl's system predicates that Cocolog does not define, across its
   groups -- at least one of text, one with options (thread_create/3),

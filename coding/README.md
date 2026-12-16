@@ -16,7 +16,8 @@ coding/
   ir/
     program.pl        a program as a term: its check and its reference;
                       since 2.32.0 systems code too (terms, predicates,
-                      ISO errors, tables, host calls)
+                      ISO errors, tables, host calls; since 2.35.0 a
+                      table's first entries)
   compiler/
     cocolog.pl        the IR written as Cocolog, by rules, no model
     python.pl         the IR written as Python 3, by rules, no model
