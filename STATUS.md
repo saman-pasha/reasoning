@@ -12,6 +12,61 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.31.2: the first live acceptance run of stage 5, and what it taught
+
+The run: thread_create/3 from master (`b323c42`, Cocolog 3.82.1), the
+kind "a module predicate with an option list", a cap of six model calls.
+The specification is 24 goals that answer differently, none that
+regresses. The writers wrote their three parts with no model: the option
+reader (195 lines), the module's row and the error-context row. The model
+was to write the predicate's C function. Six attempts, six calls, 220,326
+tokens (each prompt 2.8 to 4.7 thousand tokens), and no attempt built:
+given up at its six rounds, all 24 goals still different. Not accepted.
+
+What the six replies were: C, not Cicili. Replayed through 2.31.2's
+check (each reply from the run's cache), each of the six is refused
+before a build:
+
+| reply | what the check says | what the run did |
+|---|---|---|
+| 1 | `(& x)` | refused by name (`coco_get_arg`), then a build of the written tree |
+| 2 | a bracket, a `let` value with no `. #'`, `(&`, `NULL` | refused for its brackets |
+| 3 | a `let` value with no `. #'`, C in `(code "...")` | a build: `wrong type descriptor -4` |
+| 4 | C in `(code "...")` | a build: `static declaration follows non-static` |
+| 5 | `(&`, C in `(code "...")` | a build: `unknown symbol: &` |
+| 6 | a bracket | refused for its brackets |
+
+What 2.31.2 changes:
+
+- **An edit of a Cicili file must be Cicili** (`loop_form_fault/4` in the
+  apply chain, after the bracket check and before the name check). The
+  code of the REPLACE part, its comments dropped and its strings emptied,
+  is held to four forms: a local whose value a call makes is `(TYPE NAME
+  . #'(f x))`; the address of x is `(aof x)`; a null pointer is `nil`;
+  and in `modules/` no C in `(code "...")` (Cocolog's rule). An edit that
+  breaks a form more often than its SEARCH part did is refused, so a
+  module's own `(@define (code "..."))` is no fault of the edit. The
+  repair text says each refusal under its own heading, with what Cicili
+  writes instead.
+- **The system prompt says the four forms** before "How Cicili is
+  written", and that the reasoning refuses an edit that breaks them.
+- **A name refused offers the names nearest it**: where no name the file
+  calls or defines holds all the words of the refused name, the names
+  that hold the most of them, the shortest first (`coco_get_arg` offers
+  `coco_m_arg`). The refusal says "with its words".
+
+Attempts 1, 2 and 6 applied nothing and still built the written tree
+(the row names a function that is not there). That costs a build, not a
+call; NOTDONE.md has it.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (106 checks; 4 new: the
+forms, a comment and a string apart; a form the SEARCH part broke; an
+edit refused through the apply chain and the repair heading; the names
+nearest a refused one). Four arms, each one check red: no form check in
+the chain; the code text read a line at a time (a string's `(let (` taken
+for code); a form counted in the REPLACE part alone (a module's own
+`(code "...")` refused); no fallback for the names. cocolint clean.
+
 ## 2.31.1: the kind in the loop, "a module predicate with an option list"
 
 `coding/repo/kinds.pl` holds the kinds; the first,

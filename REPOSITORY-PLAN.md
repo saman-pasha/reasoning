@@ -311,8 +311,11 @@ hand-written reader, it answers thread_create/3's 24 goals as swipl does.
 `written` that applies the writers (the reader, the module's row, the
 error-context row) before the first attempt and tells the model what they
 wrote; a stub run of thread_create/3 from 1c4418c is accepted in one
-attempt, the writers' share of its commit 58 %. Next: the acceptance run
-from master with a live model.
+attempt, the writers' share of its commit 58 %. **The first live
+acceptance run (2.31.2) was not accepted**: six calls, no attempt built,
+as the model wrote C in each reply (`(&`, `NULL`, C in `(code "...")`, a
+`let` value with no `. #'`). 2.31.2 refuses such an edit before a build
+and the system prompt says the forms. Next: the acceptance run again.
 
 ### Stage 6: the independence test
 

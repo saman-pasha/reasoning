@@ -565,7 +565,8 @@ loop_rules :-
                  'term_to_atom(T, \'pq a pq\')'-prefix_postfix, 'term_to_atom(T, \'- tf\')'-prefix_postfix,
                  'term_to_atom(T, \'a ff ff\')'-errors,
                  'term_string(T, \'a ff\', [subterm_positions(P)])'-errors]),
-    loop_rules_repair.
+    loop_rules_repair,
+    loop_rules_forms.
 
 %% 2.30.3, from the second live run: a refusal for brackets is said as one,
 %% a reply the cache gave is no call, the same refused reply twice is said
@@ -630,7 +631,7 @@ loop_rules_names(Dir) :-
     length(Applied, NA),
     check('a called name nothing has is refused; one in a comment, or one the reply defines, is not',
           NA, 2),
-    (   Failed = [Why], sub_atom(Why, _, _, _, 'refused: it calls `coco_is_atom`, which the repository does not have. Names this file calls or defines with the same words: coco_m_is_atom, coco_atom_is_user.')
+    (   Failed = [Why], sub_atom(Why, _, _, _, 'refused: it calls `coco_is_atom`, which the repository does not have. Names this file calls or defines with its words: coco_m_is_atom, coco_atom_is_user.')
     ->  R = said
     ;   R = Failed
     ),
@@ -712,6 +713,48 @@ loop_rules_visible(W) :-
     loop_def_comments(['  ;;; one', '  ;;; two', '  (func coco_x ((int a))', '  (code)', '  (func coco_y ()'], [], DCs),
     check('each definition line with the comment right above it',
           DCs, ['  (func coco_x ((int a))'-[';;; one', ';;; two'], '  (func coco_y ()'-[]]).
+
+%% 2.31.2, from stage 5's live run: an edit that is not Cicili is refused
+%% before the build, saying what Cicili writes; a name refused offers the
+%% names that hold some of its words where none holds all
+loop_rules_forms :-
+    findall(N-W, ( member(N-F-R, [1-'lib/a.cicili'-'(let ((int rc (f x))) rc)',
+                                  2-'lib/a.cicili'-'(let ((int rc . #''(f x)) (pthread_attr_t attr) (char b [8])) rc)',
+                                  3-'lib/a.cicili'-'(g (& x))',
+                                  4-'lib/a.cicili'-'(if (== p NULL) 0) ; NULL in a comment',
+                                  5-'modules/m/m.cicili'-'(code "int x;")',
+                                  6-'lib/a.cicili'-'(code "int x;")',
+                                  7-'lib/a.cicili'-'(let ((size_t a . (f x))) a)',
+                                  8-'lib/a.cicili'-'(set s "(let ((int a (f)))")']),
+                   (   loop_form_fault(F, '', R, Why)
+                   ->  findall(K, ( member(K-P, [local-'A local whose value', aof-'(aof x)', nil-'is nil',
+                                                 code-'no C in (code']), sub_atom(Why, _, _, _, P) ), W)
+                   ;   W = []
+                   ) ), Ws),
+    check('the forms refused, each saying what Cicili writes; a comment and a string apart',
+          Ws, [1-[local], 2-[], 3-[aof], 4-[nil], 5-[code], 6-[], 7-[local], 8-[]]),
+    S9 = '  (@define (code "timespec struct timespec"))',
+    (   loop_form_fault('modules/m/m.cicili', S9, '  (@define (code "timespec struct timespec"))\n  (decl) (func f ((int x)) (out int))', _)
+    ->  K9 = refused ; K9 = kept ),
+    (   loop_form_fault('modules/m/m.cicili', S9, '  (@define (code "timespec struct timespec"))\n  (code "int y;")', _)
+    ->  K10 = refused ; K10 = kept ),
+    check('a form the SEARCH part already broke is no fault of the edit; one more is',
+          K9-K10, kept-refused),
+    scratch(D11),
+    atom_concat(D11, '/lib/a.cicili', P11),
+    atom_codes('(func f () (out int) (return 0))\n', C11), loop_write_file(P11, ''), write_file_from_codes(P11, C11),
+    loop_apply_(D11, voc(none, [], [], []), [edit('lib/a.cicili', '(return 0)', '(let ((int a (g))) (return a))'),
+                                             edit('lib/a.cicili', '(return 0)', '(return 1)')], A11, F11),
+    read_file_to_codes(P11, D11c), atom_codes(T11, D11c),
+    loop_repair_text(m, F11, [], R11),
+    (   F11 = [W11], sub_atom(W11, _, _, _, 'not Cicili'),
+        sub_atom(R11, _, _, _, 'refused, as they are not Cicili')
+    ->  Said11 = said ; Said11 = F11 ),
+    check('an edit that is not Cicili is not applied, and the repair text says why under its own heading',
+          A11-T11-Said11, ['lib/a.cicili']-'(func f () (out int) (return 1))\n'-said),
+    loop_name_like([coco_m_arg, coco_m_atom, coco_get, coco_x], coco, coco_get_arg, Like),
+    check('a name none of whose words all stand in one name: those with the most of them, the shortest first',
+          Like, [coco_get, coco_m_arg]).
 
 %% ---- the loop the reasoning owns (2.30.0, stage 4) --------------------------
 %%

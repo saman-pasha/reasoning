@@ -21,7 +21,16 @@ out of this file; when a release finds a new one, it comes here.
   began at 2.31.0: swipl's option tables read and the option reader
   written from them (proved on thread_create/3's module), 2.31.1 the kind
   in the loop (its writers before the first attempt; a stub run accepted,
-  the writers' share 58 %); its live acceptance run is next. Stage 6 is open.
+  the writers' share 58 %). Its first live acceptance run (2.31.2) gave
+  up at its six calls: the model wrote C, not Cicili, in each reply; 2.31.2
+  refuses such an edit before a build, saying what Cicili writes. The run
+  again is next. Stage 6 is open.
+- **A build of an attempt that applied nothing** (2.31.2, from stage 5's
+  live run): where every edit of a reply is refused, the loop still builds
+  the tree, which is the last good one (or the written one) as it was.
+  Three of the run's six builds were such. What could answer it: an
+  attempt that applied nothing takes the last build's result, and its
+  repair text says only the refusals.
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
   as text (the branch's NOTDONE.md); `term_string/3` and

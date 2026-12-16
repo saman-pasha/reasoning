@@ -1062,6 +1062,13 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
           '',
           'An empty SEARCH part makes a new file of the REPLACE part. Do not edit STATUS.md, NOTDONE.md, COMPAT.md, CLAUDE.md, the version or test/files/: the reasoning writes them. Keep every change behind what the task needs: a program that uses none of it must take exactly the paths it takes now.',
           '',
+          'Cicili is Lisp-syntax C, not C. The reasoning refuses an edit of a Cicili file that breaks these forms, before any build:',
+          '',
+          '- a local: (let ((TYPE NAME . VALUE) ...) BODY); a value a call makes is written #''(f x): (let ((size_t a . #''(coco_m_arg e g 0)) (int rc . 0)) ...); (TYPE NAME) alone declares it with no value;',
+          '- the address of x: (aof x); what p points at: (cof p); a member: (-> p m) through a pointer, ($ s m) of a struct;',
+          '- null: nil;',
+          '- a loadable module (modules/) is Cicili over its SDK, never C in (code "...").',
+          '',
           'How Cicili is written (the repository''s notes):',
           '',
           Notes
@@ -1184,7 +1191,8 @@ loop_repair_text(R, Failed, Cases, Text) :-
     ;   T1 = ''
     ),
     partition([Wy]>>sub_atom(Wy, _, _, _, 'bracket(s) open'), Failed, BrF, Rest0),
-    partition([Wy]>>sub_atom(Wy, _, _, _, '-- refused: it calls `'), Rest0, NmF, NotF),
+    partition([Wy]>>sub_atom(Wy, _, _, _, '-- refused: not Cicili'), Rest0, FmF, Rest1),
+    partition([Wy]>>sub_atom(Wy, _, _, _, '-- refused: it calls `'), Rest1, NmF, NotF),
     (   NotF == [] -> T2a = ''
     ;   atomic_list_concat(NotF, '\n', FT),
         format(atom(T2a), '~n## Edits of the last attempt whose SEARCH part was not found once~n~nThey were not applied.~n~n~w~n', [FT])
@@ -1197,7 +1205,11 @@ loop_repair_text(R, Failed, Cases, Text) :-
     ;   atomic_list_concat(NmF, '\n', NT),
         format(atom(T2c), '~n## Edits of the last attempt that were refused, as they call a function the repository does not have, or one the edited file cannot call~n~nThey were not applied. Call only what the places below show, what the brief below lists, or what an edit of the same reply defines.~n~n~w~n', [NT])
     ),
-    atomic_list_concat([T2a, T2b, T2c], T2),
+    (   FmF == [] -> T2d = ''
+    ;   atomic_list_concat(FmF, '\n', MT),
+        format(atom(T2d), '~n## Edits of the last attempt that were refused, as they are not Cicili~n~nThey were not applied. Each says what Cicili writes instead.~n~n~w~n', [MT])
+    ),
+    atomic_list_concat([T2a, T2b, T2c, T2d], T2),
     findall(C, member(C-red, Cases), Red),
     (   Red == [] -> T3 = ''
     ;   format(atom(T3), '~n## Cases that are red: ~w~n', [Red])
@@ -1537,6 +1549,8 @@ loop_apply_(W, Voc, [edit(F, S, R)|Es], Applied, Failed) :-
     atomic_list_concat([W, '/', F], Path),
     (   loop_bracket_fault(F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
+    ;   loop_form_fault(F, S, R, Why)
+    ->  Applied = A1, Failed = [Why|F1]
     ;   loop_name_fault(Voc, file(Path), F, S, R, Why)
     ->  Applied = A1, Failed = [Why|F1]
     ;   S == ''
@@ -1660,7 +1674,7 @@ loop_name_fault(voc(Prefix, Known, Defined, Vis), Seen, F, S, R, Why) :-
     (   Like == []
     ->  LikeText = 'No name this file calls holds the same words.'
     ;   atomic_list_concat(Like, ', ', LT),
-        format(atom(LikeText), 'Names this file calls or defines with the same words: ~w.', [LT])
+        format(atom(LikeText), 'Names this file calls or defines with its words: ~w.', [LT])
     ),
     (   How == none
     ->  WhyX = 'which the repository does not have'
@@ -1719,8 +1733,18 @@ loop_name_like(Known, Prefix, X, Like) :-
                    split_string(K, "_-", "", KWs),
                    forall(member(Wd, Ws), memberchk(Wd, KWs)),
                    atom_length(K, L) ), LKs),
-    msort(LKs, Sorted),
-    findall(K, member(_-K, Sorted), Ks),
+    (   LKs \== []
+    ->  msort(LKs, Sorted),
+        findall(K, member(_-K, Sorted), Ks)
+    ;   %% none holds them all (2.31.2: coco_get_arg, where the module calls
+        %% coco_m_arg): those that hold the most of them, the shortest first
+        findall(NN-L-K, ( member(K, Known), K \== X,
+                          split_string(K, "_-", "", KWs),
+                          aggregate_all(count, ( member(Wd, Ws), memberchk(Wd, KWs) ), Nw), Nw > 0,
+                          NN is -Nw, atom_length(K, L) ), NLKs),
+        msort(NLKs, Sorted),
+        findall(K, member(_-_-K, Sorted), Ks)
+    ),
     length(Ks, NK), Take is min(NK, 6), length(Like, Take), append(Like, _, Ks).
 loop_name_like(_, _, _, []).
 
@@ -1977,6 +2001,104 @@ loop_probe_summary(G, Names, Lines, T) :-
                  ) ), Ls),
     atomic_list_concat(Ls, '\n', LT),
     format(atom(T), '### `~w`~n~n~w~n', [G, LT]).
+
+%% an edit of a Cicili file must be Cicili (2.31.2): the live run of stage
+%% 5 wrote C into its six replies -- `(&' in three, C in `(code ...)' in
+%% three, a value a call makes bound with no `. #'` in two, NULL in one --
+%% and three of them went to a build that failed. The code of the REPLACE
+%% part (its comments dropped, its strings emptied) is held to the forms
+%% below: an edit that breaks one more often than its SEARCH part did is
+%% refused, saying what Cicili writes. Each of the six is refused now.
+loop_form_fault(F, S, R, Why) :-
+    sub_atom(F, _, _, 0, '.cicili'),
+    loop_code_text(S, CS),
+    loop_code_text(R, CR),
+    findall(M, ( loop_form_msg(K, M),
+                 aggregate_all(count, loop_form_hit(F, CR, K), NR),
+                 aggregate_all(count, loop_form_hit(F, CS, K), NS),
+                 NR > NS ), Ms),
+    Ms \== [],
+    atomic_list_concat(Ms, ' ', MT),
+    atom_length(R, RL), HL is min(RL, 120), sub_atom(R, 0, HL, _, Head),
+    format(atom(Why), '- ~w: `~w...` -- refused: not Cicili: ~w', [F, Head, MT]).
+
+loop_form_msg(local, 'A local whose value a call makes is (TYPE NAME . #''(f x)), as `(size_t a . #''(coco_m_arg e g 0))''; (TYPE NAME) alone has no value.').
+loop_form_msg(aof, 'The address of x is (aof x), never (& x).').
+loop_form_msg(nil, 'A null pointer is nil, never NULL.').
+loop_form_msg(code, 'A loadable module is Cicili over its SDK: no C in (code "...") (the repository''s rule).').
+
+%% each place a form is broken, once
+loop_form_hit(_, Code, local) :-
+    sub_atom(Code, P, _, _, '(let ('), S is P + 5,
+    sub_atom(Code, S, _, 0, Rest), loop_sexp(Rest, BL, _),
+    sub_atom(BL, 1, _, 1, Inner), loop_items(Inner, Bs),
+    member(B, Bs), loop_bad_binding(B).
+loop_form_hit(_, Code, aof) :-
+    sub_atom(Code, _, _, _, '(&').
+loop_form_hit(_, Code, nil) :-
+    loop_code_idents(Code, Ws), member('NULL', Ws).
+loop_form_hit(F, Code, code) :-
+    sub_atom(F, 0, _, _, 'modules/'),
+    sub_atom(Code, _, _, _, '(code "').
+
+%% a binding that gives its name a call's value with no `. #''': its items
+%% hold no `.' and its last is a list, or the item after its `.' is a list
+loop_bad_binding(B) :-
+    sub_atom(B, 0, 1, _, '('),
+    sub_atom(B, 1, _, 1, In),
+    loop_items(In, Is),
+    Is = [_, _|_],
+    (   \+ memberchk('.', Is)
+    ->  last(Is, L), sub_atom(L, 0, 1, _, '(')
+    ;   append(_, ['.', V], Is), sub_atom(V, 0, 1, _, '(')
+    ).
+
+%% the items of a list's text: a list whole, #'(...) whole, a string
+%% whole, else a word up to layout or a bracket
+loop_items(Text, Items) :-
+    loop_trim_nl(Text, T),
+    (   T == ''
+    ->  Items = []
+    ;   sub_atom(T, 0, 1, _, '(')
+    ->  loop_sexp(T, S, Rest), Items = [S|Is], loop_items(Rest, Is)
+    ;   sub_atom(T, 0, 3, _, '#''(')
+    ->  sub_atom(T, 2, _, 0, T2), loop_sexp(T2, S0, Rest), atom_concat('#''', S0, S),
+        Items = [S|Is], loop_items(Rest, Is)
+    ;   sub_atom(T, 0, 1, _, '"')
+    ->  sub_atom(T, 1, _, 0, T1), ( sub_atom(T1, E, _, _, '"') -> true ; atom_length(T1, E) ),
+        E1 is E + 2, sub_atom(T, 0, E1, _, S), sub_atom(T, E1, _, 0, Rest),
+        Items = [S|Is], loop_items(Rest, Is)
+    ;   atom_codes(T, Cs), loop_word(Cs, WCs, RCs),
+        ( WCs == [] -> RCs = [_|R2], atom_codes(Rest, R2), loop_items(Rest, Items)
+        ; atom_codes(S, WCs), atom_codes(Rest, RCs), Items = [S|Is], loop_items(Rest, Is) )
+    ).
+
+loop_word([C|Cs], [C|W], R) :-
+    \+ code_type(C, space), C \== 0'(, C \== 0'), !,
+    loop_word(Cs, W, R).
+loop_word(Cs, [], Cs).
+
+%% the code of a text: its comments dropped and each string emptied, the
+%% quotes kept, so a word in a comment or a string is no code
+loop_code_text(Text, Code) :-
+    atom_codes(Text, Cs),
+    loop_ct(Cs, Ds),
+    atom_codes(Code, Ds).
+
+loop_ct([], []).
+loop_ct([C|Cs], Ds) :-
+    (   C == 0';
+    ->  loop_skip_line(Cs, R), Ds = [10|Ds1], loop_ct(R, Ds1)
+    ;   C == 34
+    ->  loop_skip_str(Cs, R), Ds = [34, 34|Ds1], loop_ct(R, Ds1)
+    ;   Ds = [C|Ds1], loop_ct(Cs, Ds1)
+    ).
+
+%% the words of a code text: its identifiers
+loop_code_idents(Code, Ws) :-
+    atom_codes(Code, Cs),
+    loop_ident_runs(Cs, Runs),
+    findall(W, ( member(R, Runs), atom_codes(W, R) ), Ws).
 
 %% an edit of a Cicili file must leave its brackets as they were: the
 %% REPLACE part balanced as the SEARCH part is (a new file, to 0). A
