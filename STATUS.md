@@ -12,6 +12,51 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.31.0: swipl's option tables read, and the option reader written (stage 5)
+
+Stage 5 begins, at the owner's word: the kinds that recur, each a
+transformation whose parts that are rows, tables and code a writer makes.
+The first is "a module predicate with an option list". swipl reads a
+predicate's options with PL_scan_options() (src/os/pl-option.c) over a
+table that is declarative C, `static const PL_option_t
+make_thread_options[] = { { ATOM_alias, OPT_ATOM }, ... }`, and
+`coding/repo/options.pl` reads it with no model:
+
+- **The tables and the calls** (`option_tables/2`, `option_calls/2`,
+  `option_registrations/2`, `option_spec/3`): each table's entries (the
+  option, its kind, OPT_INF); each `PL_scan_options(List, Flags, "type",
+  Table, &v, ...)` call, its flags (OPT_ALL), the option type its errors
+  name, and for each option the C variable it is read into and that
+  variable's initializer in the function; the predicate the function is,
+  from `FRG("thread_create", 3, pl_thread_create, ...)` or
+  `PRED_IMPL("name", 2, f, ...)`. swipl's sources are fetched once, pinned
+  to V9.0.4, the oracle's swipl (`swipl_source/2`). Over the whole of
+  pl-thread.c: six tables, six calls, each paired.
+- **The writer** (`option_reader/3`): the Cicili of a loadable module that
+  reads the options as vscan_options() and get_optval() read them -- a
+  struct with has_O and O for each option (an atom's text as O_name too),
+  an init with the C defaults that are numbers (`debug` -1), the value
+  readers of the kinds the table uses (bool as PL_get_bool_ex(), size as
+  PL_get_size_ex() with OPT_INF's inf, int64, atom), and the walk:
+  `Name(V)`, `Name = V`, a boolean's bare name, an unknown option passed
+  by (OPT_ALL's domain_error(Type, E)), type_error(option, E),
+  type_error(list, Tail), the cycle check at the 1001st element. A kind no
+  SDK function raises the errors of (string, int, uint64, double, locale)
+  refuses the table. Not swipl's: the iso flag, and a dict of options.
+
+The proof: 8df0ac1's thread module, its hand-written `th_options` (3.82.3,
+written by an agent and corrected by hand) taken out and the written
+reader put in, the start's eight names changed to the written struct's,
+builds, and answers the 24 goals of thread_create/3's specification as
+swipl 9.0.4 does, as the hand-written reader did.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (98 checks; 9 new: the
+fixture's two tables, thread_create/3's spec, a PRED_IMPL with OPT_INF,
+the reader's parts, no reader of a kind not used, OPT_ALL, a kind
+refused, and the A/B build held to swipl). Two arms red: OPT_INF not
+read; an unknown option refused -- 2 of the goals then differ. cocolint
+clean.
+
 ## The sixth live run: postfix operators accepted (reasoning stays 2.30.9)
 
 At the owner's word, at 2.30.9: 2 calls more, from attempt 28's tree

@@ -17,8 +17,10 @@ out of this file; when a release finds a new one, it comes here.
   specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
   model). Stage 4 is done: its sixth live run (at 2.30.9) made postfix
   operators answer as swipl's, all 51 goals, and the loop committed it to
-  Cocolog's `reasoning-coding-test` (`3ecd9c6`, 3.83.0; STATUS.md).
-  Stages 5 and 6 are open.
+  Cocolog's `reasoning-coding-test` (`3ecd9c6`, 3.83.0; STATUS.md). Stage 5
+  began at 2.31.0: swipl's option tables read and the option reader
+  written from them (proved on thread_create/3's module); the kind in the
+  loop and its acceptance run are next. Stage 6 is open.
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
   as text (the branch's NOTDONE.md); `term_string/3` and

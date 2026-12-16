@@ -17,9 +17,10 @@
 :- use_module(library(reasoning/coding/repo/fixtures/changes)).
 :- use_module(library(reasoning/coding/repo/notdone)).
 :- use_module(library(reasoning/coding/repo/loop)).
+:- use_module(library(reasoning/coding/repo/options)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, loop_rules, loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, loop_rules, loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -396,6 +397,99 @@ notdone_counts(C, Title, Proposals, Exe, Lib, NA/NR, Differ) :-
     notdone_sets(Fs, Acc, Reg),
     length(Acc, NA), length(Reg, NR),
     findall(T, ( member(goal(_, Id, _, T), Fs), memberchk(Id, Acc) ), Differ).
+
+%% ---- swipl's option tables and the reader written from one (2.31.0) --------
+%%
+%% Stage 5's first kind, a module predicate with an option list: swipl's
+%% PL_option_t table and the PL_scan_options() call that reads it, read
+%% with no model (coding/repo/fixtures/swipl_options.c, excerpts of swipl
+%% 9.0.4), and the Cicili reader written from the table. With a checkout,
+%% Cicili and swipl: 8df0ac1's thread module with its hand-written reader
+%% replaced by the written one, built and held to swipl on the 22 option
+%% goals of fixtures/thread_create.md.
+
+options :-
+    section('swipl''s option tables, and the reader written from one'),
+    read_file_to_codes('coding/repo/fixtures/swipl_options.c', Cs), atom_codes(T, Cs),
+    option_tables(T, Ts),
+    findall(N-NO, ( member(table(N, Os), Ts), length(Os, NO) ), NOs),
+    check('the tables and how many options each', NOs, [make_thread_options-9, make_engine_options-3]),
+    option_spec([T], thread_create/3, S),
+    check('thread_create/3: the call''s option type and flags, each option''s kind, C variable and default',
+          S, spec(thread_create/3, thread_option, [],
+                  [opt(alias, atom, false, alias, 'NULL_ATOM'), opt(debug, bool, false, debug, '-1'),
+                   opt(detached, bool, false, detached, 'FALSE'), opt(stack_limit, size, false, stack, '0'),
+                   opt(c_stack, size, false, c_stack, '0'), opt(at_exit, term, false, at_exit, '0'),
+                   opt(inherit_from, term, false, inherit_from, '0'), opt(affinity, term, false, affinity, '0'),
+                   opt(queue_max_size, size, false, queue_max_size, '0')])),
+    option_spec([T], '$engine_create'/3, S2),
+    check('a PRED_IMPL predicate, and OPT_INF',
+          S2, spec('$engine_create'/3, engine_option, [],
+                   [opt(stack_limit, size, true, stack, '0'), opt(alias, atom, false, alias, 'NULL_ATOM'),
+                    opt(inherit_from, term, false, inherit_from, '0')])),
+    option_reader(S, th_create3, R),
+    loop_brackets(R, B),
+    findall(F, ( member(F, ['(struct th_create3_opts', '(func th_create3_opts_init', '(set (-> o debug) -1)',
+                            '(func th_create3_opt_bool', '(func th_create3_opt_size', '(func th_create3_opt_atom',
+                            '(func th_create3_options', '(set (-> o has_at_exit) 1)', '(set (-> o alias_name) an)']),
+                 \+ sub_atom(R, _, _, _, F) ), Missing),
+    check('the reader: its brackets balance, and it has the struct, the defaults, the kinds'' readers and the walk',
+          B-Missing, 0-[]),
+    (   \+ sub_atom(R, _, _, _, opt_int64), \+ sub_atom(R, _, _, _, 'coco_m_domain_error e "thread_option"')
+    ->  R1 = none
+    ;   R1 = extra
+    ),
+    check('no reader of a kind the table does not use', R1, none),
+    option_reader(spec(p/2, p_option, [all], [opt(n, int64, false, n, '0'), opt(z, size, true, z, '0')]), p, R2),
+    (   sub_atom(R2, _, _, _, 'coco_m_domain_error e "p_option" h'), sub_atom(R2, _, _, _, '"infinite"'),
+        sub_atom(R2, _, _, _, '(func p_opt_int64')
+    ->  R3 = yes
+    ;   R3 = R2
+    ),
+    check('OPT_ALL''s domain_error, OPT_INF''s inf, a 64-bit integer', R3, yes),
+    catch(( option_reader(spec(q/1, q_option, [], [opt(s, string, false, s, '0')]), q, _), R4 = written ),
+          error(E4, _), R4 = E4),
+    check('a kind no SDK function raises the errors of is refused', R4, option_kind(string)),
+    (   repo_checkout(C), have_swipl,
+        absolute_file_name(C, CA), atom_concat(CA, '/cocolog', Exe), exists_file(Exe),
+        (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
+        exists_directory(Ci)
+    ->  options_ab(CA, Exe, Ci, R)
+    ;   format("  SKIP the build: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
+    ).
+
+%% 8df0ac1's thread module with the written reader for the hand-written
+%% one, the start's names changed to the written struct's
+options_ab(C, Exe, Ci, Reader) :-
+    scratch(Dir),
+    atom_concat(Dir, '/w', W),
+    format(atom(Add), 'cd ''~w'' && git worktree add -q --detach ''~w'' 8df0ac1', [C, W]),
+    proc_run(Add, 120000, _, 0),
+    atom_concat(W, '/modules/thread/thread.cicili', F),
+    read_file_to_codes(F, Cs), atom_codes(T0, Cs),
+    sub_atom(T0, S, _, _, '  ;;; thread_create/3''s options (3.82.3), read as swipl 9.0.4''s'),
+    sub_atom(T0, E0, _, _, '  (static)\n  (func th_job_alias_clear'),
+    sub_atom(T0, 0, S, _, Pre),
+    sub_atom(T0, E0, _, 0, Post0),
+    foldl([A-Bb, X0, X]>>( atomic_list_concat(Ps, A, X0), atomic_list_concat(Ps, Bb, X) ),
+          ['(th_opts o)'-'(th_create3_opts o)', '(sizeof th_opts)'-'(sizeof th_create3_opts)',
+           '(th_options e '-'(th_create3_options e ', '($ o has_exit)'-'($ o has_at_exit)',
+           '($ o has_inherit)'-'($ o has_inherit_from)', '($ o inherit)'-'($ o inherit_from)',
+           '($ o alias)'-'($ o alias_name)', '($ o alias_t)'-'($ o alias)'],
+          Post0, Post),
+    atomic_list_concat([Pre, Reader, '\n', Post], T1),
+    atom_codes(T1, Cs1), write_file_from_codes(F, Cs1),
+    format(atom(Build), 'cd ''~w'' && mkdir -p library && env CICILI=''~w'' OUT=''~w/library'' sh modules/thread/build.sh > ''~w/build.log'' 2>&1', [W, Ci, W, Dir]),
+    proc_run(Build, 900000, _, BE),
+    check('8df0ac1''s thread module builds with the written reader in place of its own', BE, 0),
+    format(atom(Lib), '~w/library:~w/library', [W, C]),
+    notdone_proposals('coding/repo/fixtures/thread_create.md', batch, TC),
+    notdone_spec(C, b323c42, 'thread_create/3', TC, Spec),
+    notdone_measure(Spec, [cocolog(Exe), library(Lib), seconds(20)], Fs),
+    notdone_sets(Fs, Acc, Reg), length(Acc, NA), length(Reg, NR),
+    check('and answers thread_create/3''s goals as swipl does: none of 24 differs', NA/NR, 0/24),
+    format(atom(Rm), 'cd ''~w'' && git worktree remove --force ''~w''', [C, W]),
+    proc_run(Rm, 120000, _, _).
 
 %% ---- the loop's own rules (2.30.1): no build, no model --------------------------
 %%

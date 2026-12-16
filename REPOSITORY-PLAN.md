@@ -302,6 +302,14 @@ in twelve ways.
   model writes at most the thread's start. The deterministic share is
   measured and kept.
 
+**The tables and the reader are done at 2.31.0** (STATUS.md):
+`coding/repo/options.pl` reads swipl 9.0.4's `PL_option_t` tables and
+the `PL_scan_options()` calls (six of each in pl-thread.c, paired), and
+writes the Cicili reader from a table; put in place of 8df0ac1's
+hand-written reader, it answers thread_create/3's 24 goals as swipl does.
+Next: the kind in the loop (its writers applied before the model, the
+model asked for the start alone), then the acceptance run from master.
+
 ### Stage 6: the independence test
 
 An open task of a covered kind: from Cocolog's NOTDONE.md, or from
