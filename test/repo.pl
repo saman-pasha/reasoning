@@ -26,9 +26,10 @@
 :- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/coding/repo/fixtures/thread_create_facts)).
 :- use_module(library(reasoning/coding/repo/knowledge)).
+:- use_module(library(reasoning/coding/repo/c_facts)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, loop_rules, loop, kind, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, loop_rules, loop, kind, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -1334,3 +1335,86 @@ facts_stub_run(C, Bin, Ci) :-
           DW-PK, program_and_row-facts_asked),
     format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
     proc_run(Clean, 120000, _, _).
+
+%% ---- C and C++ read by cicilang, made facts (2.37.0) ------------------------------
+%%
+%% cicilang (github.com/saman-pasha/cicilang) reads a file whole into its
+%% AST in a child process, and coding/repo/c_facts.pl makes it facts and
+%% c_reader.pl's tree. Where cicilang is not built, the section says SKIP.
+
+c_facts :-
+    section('C and C++ read by cicilang, made facts'),
+    (   c_facts_available([])
+    ->  c_facts_checks
+    ;   format("  SKIP: no cicilang built (CICILANG_HOME, library/cicilang.so)~n", [])
+    ).
+
+c_facts_checks :-
+    absolute_file_name('coding/repo/fixtures/swipl_thread_create.c', F),
+    swipl_ir_defines(D0), Os = [defines(['O_PLMT'|D0])],
+    c_facts_ast(F, Os, U),
+    c_facts_of_unit(U, F, Fs),
+    findall(N-St-L, member(c_function(N, St, _, _, at(_, L)), Fs), Fns),
+    findall(N, member(c_prototype(N, _, _), Fs), Pro),
+    (   memberchk(c_field(pl_thread_create, 'PL_thread_info_t->detached', _), Fs),
+        memberchk(c_call(pl_thread_create, aliasThread, at(_, 127)), Fs),
+        memberchk(c_local(pl_thread_create, info, 'PL_thread_info_t *', at(_, 51)), Fs)
+    ->  Inside = yes ; Inside = no ),
+    check('swipl''s file read by cicilang: its definitions at their lines, its declarations, a field by its struct''s type, a call, a local',
+          Fns-Pro-Inside,
+          [aliasThread-none-13, pl_thread_create-none-48, get_thread-static-196, unify_thread_id-none-246]-[get_thread, unify_thread_id]-yes),
+    read_file_to_codes(F, Cs),
+    findall(N, ( member(N, [aliasThread, pl_thread_create, get_thread, unify_thread_id]),
+                 c_facts_function(U, N, function(_, Pa, Ba)),
+                 c_function(Cs, N, [defined(['O_PLMT'])], function(_, Pb, Bb)),
+                 exclude(==(macro('GET_LD')), Bb, Bb1),
+                 Pa-Ba == Pb-Bb1 ), Same),
+    check('each definition as c_reader.pl''s tree, the same tree (GET_LD, which the API facts call nothing, defined empty)',
+          Same, [aliasThread, pl_thread_create, get_thread, unify_thread_id]),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Fx),
+    option_spec([Fx], thread_create/3, Spec),
+    thread_create_facts(TF),
+    POs = [defined(['O_PLMT']), spec(Spec), facts(TF), pred(thread_create), hosts([thread_create/2-th_create, thread_detach/1-th_detach])],
+    swipl_program(Cs, pl_thread_create, POs, R1),
+    swipl_program(Cs, pl_thread_create, [unit(U)|POs], R2),
+    ( R1 = program(_, _), R1 == R2 -> SP = same ; SP = differ ),
+    ( catch(swipl_program(Cs, pl_thread_create, [unit(unit([]))|POs], R3), _, fail) -> E3 = R3 ; E3 = none ),
+    check('the predicate''s program from cicilang''s reading is the program from c_reader''s; a unit without the function gives none', SP-E3, same-none),
+    c_facts_ast(F, [auto_types(false)|Os], U0),
+    c_facts_function(U0, pl_thread_create, function(_, _, B0)),
+    c_facts_function(U, pl_thread_create, function(_, _, B1)),
+    ( B0 = [S0|_] -> true ; S0 = none ), ( B1 = [S1|_] -> true ; S1 = none ),
+    check('a type of a header not read: `T * v;'' at first a product, read again a declaration of T an opaque type',
+          S0-S1, expr(bin(*, id('PL_thread_info_t'), id(info)))-decl('PL_thread_info_t *', info, none)),
+    c_facts_ast(F, [defines(D0)], UN),
+    c_facts_of_unit(UN, F, FsN),
+    aggregate_all(count, member(c_function(_, _, _, _, _), FsN), NN),
+    c_facts_ast(F, Os, UD), c_facts_of_unit(UD, F, FsD),
+    aggregate_all(count, member(c_function(_, _, _, _, _), FsD), ND),
+    check('a fresh copy each read: under other -D''s the file is read again, never served as first read', NN-ND, 0-4),
+    scratch(Dir),
+    atom_concat(Dir, '/h.h', H), atom_concat(Dir, '/m.c', MC), atom_concat(Dir, '/k.cpp', KC), atom_concat(Dir, '/bad.c', BC),
+    loop_write_file(H, 'typedef struct thread_info { int pl_tid; int detached; } PL_thread_info_t;\n#define FRG(n, a, f, fl) { n, a, f, fl }\nint helper(int x);\n'),
+    loop_write_file(MC, '#include "h.h"\nstruct reg { const char *name; int arity; void *fn; int flags; };\nstatic int pl_t(int x) { PL_thread_info_t *info = 0; if (info->detached) return helper(x); return x; }\nstatic struct reg table[] = { FRG("t", 1, pl_t, 0), FRG("u", 2, pl_t, 0) };\n'),
+    c_facts_read(MC, [], FM),
+    findall(V, member(c_row(table, V, _), FM), Rows),
+    (   memberchk(c_define('FRG', _, at(H, 2)), FM), memberchk(c_typedef('PL_thread_info_t', 'struct thread_info', at(H, 1)), FM),
+        memberchk(c_member(thread_info, detached, int), FM), memberchk(c_include(MC, H), FM),
+        memberchk(c_call(pl_t, helper, _), FM), memberchk(c_field(pl_t, 'PL_thread_info_t->detached', _), FM)
+    ->  HF = yes ; HF = no ),
+    atom_string(t, ST), atom_string(u, SU),
+    check('a header''s facts at its own lines (a #define, a typedef, a struct''s members); a table''s rows through its macro',
+          HF-Rows, yes-[[ST, 1, pl_t, 0], [SU, 2, pl_t, 0]]),
+    loop_write_file(KC, 'namespace geo {\nstruct Point { int x; int y; int sum() const { return x + y; } };\nint twice(const Point &p) { return 2 * p.sum(); }\n}\nclass Box { public: int w; Box(int w0) : w(w0) {} int area(int h) { return w * h; } };\nstruct Derived : public Box { Derived() : Box(1) {} };\nint main() { geo::Point p{1, 2}; Box b(3); return geo::twice(p) + b.area(4); }\n'),
+    c_facts_read(KC, [], FK),
+    findall(X, ( member(X, [c_struct('geo::Point', struct, at(KC, 2)), c_member('geo::Point', x, int),
+                            c_function('Box::area', method, 'int (int)', [h-int], at(KC, 5)),
+                            c_function('geo::twice', none, 'int (const Point &)', [p-'const Point &'], at(KC, 3)),
+                            c_base('Derived', 'Box'), c_call(main, 'geo::twice', at(KC, 7)), c_call(main, 'Box::area', at(KC, 7)),
+                            c_local(main, p, 'geo::Point', at(KC, 7))]),
+                 \+ memberchk(X, FK) ), KMissing),
+    check('C++: a namespace''s and a class''s names qualified, a method a function of its class, a base, calls by qualified name and by the receiver''s class',
+          KMissing, []),
+    loop_write_file(BC, 'int f(void) { return @; }\n'),
+    catch(( c_facts_ast(BC, [], _), BR = read ), error(BE, _), ( BE = cicilang(error(syntax_error(cicilang_ast(BF, BW, BX)), _)), ( BW = line(BL) ; BX = line(BL) ) -> BR = syntax_error(BF, BL) ; BR = BE )),
+    check('what cicilang does not read is its error, named at the file and its line, never a guess', BR, syntax_error(BC, 1)).

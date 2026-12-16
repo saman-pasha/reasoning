@@ -74,8 +74,11 @@
             kind_rows/3,
             kind_sibling_text/3,
             kind_program_insert/4,
-            kind_sdk_decls/2
+            kind_sdk_decls/2,
+            kind_swipl_unit/4
           ]).
+:- use_module(library(reasoning/coding/repo/c_facts)).
+:- use_module(library(reasoning/coding/repo/swipl_ir)).
 
 :- use_module(library(process)).
 :- use_module(library(reasoning/coding/repo/options)).
@@ -370,6 +373,21 @@ kind_swipl_function(option_list(N/A, _, _, Srcs), Text, CName, Ds) :-
     kind_swipl_defined(Ds),
     member(Text, Ts),
     catch(c_function(Text, CName, [defined(Ds)], _), error(_, _), fail), !.
+
+%% kind_swipl_unit(+Kind, +Options, -CName, -Unit) (2.37.0): the source
+%% that holds swipl's function of the predicate, read whole by cicilang
+%% (coding/repo/c_facts.pl) with swipl's build's macros and the API facts'
+%% empty names; Options c_facts_ast/3's
+kind_swipl_unit(option_list(N/A, _, _, Srcs), Options, CName, Unit) :-
+    findall(T, ( member(S, Srcs), read_file_to_codes(S, Cs), atom_codes(T, Cs) ), Ts),
+    atomic_list_concat(Ts, '\n', All),
+    option_registrations(All, Regs),
+    memberchk(N/A-R, Regs),
+    ( R = pred(_, CName) -> true ; CName = R ),
+    kind_swipl_defined(Ds0), swipl_ir_defines(Ds1), append(Ds0, Ds1, Ds),
+    member(S, Srcs),
+    catch(c_facts_ast(S, [defines(Ds)|Options], Unit), error(_, _), fail),
+    catch(c_facts_function(Unit, CName, _), _, fail), !.
 
 %% kind_rows(+Kind, +Worktree, -Rows): the module's predicate table, each
 %% Name/Arity-CFunction

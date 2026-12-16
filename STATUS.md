@@ -12,6 +12,84 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.37.0: C and C++ files read as facts, through cicilang
+
+The owner's request (2026-12-16): read C and C++ files as facts with
+cicilang (github.com/saman-pasha/cicilang, a C and C++ compiler written on
+Cocolog). coding/repo/c_facts.pl runs cicilang's reader on a file, takes
+its AST back as a term and makes facts of it, each with the file and the
+line where it stands. The reasoning then asks these facts, not the text:
+what a file defines, declares and calls, the fields a function reads, the
+types, the rows of a table. c_reader.pl stays as the fall-back where
+cicilang is not built.
+
+- **The reading** (c_facts_ast/3): a child process loads library(cicilang)
+  over an embedded store of its own (cicilang keeps the headers it read
+  there, read once) and writes the AST canonical; the parent reads it
+  back. Options: -D's, -I's, cicilang's checkout, the store, a timeout,
+  and opaque types.
+- **A fresh copy each read**: cicilang's store keys a read by the file's
+  path and time, not by the -D's or by what stands before the file, so
+  the same file read under other -D's was served as the first read (0
+  definitions under no -D, then 0 again under `O_PLMT`, where there are
+  4). The copy is read in the file's own directory's include path, and
+  the lines of its items and statements are taken back to the file's (the
+  copy's first line holds the opaque types; cicilang does not apply a
+  `#line` to its lines). An error names the file and its line, not the
+  copy.
+- **A type of a header not read**: `PL_thread_info_t *info;` with no
+  header that declares the type reads as a product. Where a statement
+  `T * v;` stands and T names no variable, the file is read again with T
+  an opaque type (`typedef struct cf_opaque_K T;` on the copy's first
+  line, dropped from the answer).
+- **The facts** (c_facts_of_unit/3): c_function, c_param, c_prototype,
+  c_call, c_local, c_field (`PL_thread_info_t->detached`, by the base's
+  type where it is known), c_global, c_typedef, c_struct and c_member,
+  c_define (a `#define` whole), c_include, c_row (a table's rows through
+  its macro: `FRG("t", 1, pl_t, 0)` is `["t", 1, pl_t, 0]`). In C++ a
+  name in a namespace or a class is qualified (`geo::twice`,
+  `Box::area`), a method and a constructor are functions of their class,
+  c_base names a base, and a call of a method is its receiver's class's
+  where the receiver's type is known.
+- **The translation reads cicilang's tree**: c_facts_function/3 gives a
+  definition as c_reader.pl's tree, so swipl_ir.pl translates it unchanged
+  (`swipl_program/4`'s `unit(U)`). The four definitions of
+  fixtures/swipl_thread_create.c read by cicilang are c_reader's trees,
+  and pl_thread_create()'s program from either reading is the same term.
+  swipl's GET_LD and PRED_LD, which the API facts say do nothing, are -D'd
+  empty (swipl_ir_defines/1). The fixture now declares get_thread() and
+  unify_thread_id() before it defines them, as swipl's pl-thread.c (its
+  line 495) and pl-thread.h do: cicilang refuses a call of a name not
+  declared, as C99 does.
+- **The loop**: with cicilang built, the kind's knowledge step reads
+  swipl's function through it (kind_swipl_unit/4); `c_reader(own)` keeps
+  c_reader.pl's reading.
+
+Not done (NOTDONE.md): swipl's own pl-thread.c with its own headers. It
+needs swipl's config.h and the headers its build generates; with a
+config.h made by hand the read ran for more than fifteen minutes and was
+stopped. The fixture is the part of it the tests read.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (160 checks, no SKIP; 8
+new, the section `c_facts`: swipl's file's definitions at their lines,
+its declarations, a field by its struct's type, a call and a local; each
+definition c_reader.pl's tree; the same program, and none from a unit
+without the function; a type of a header not read; a fresh copy each
+read; a header's facts at its own lines and a table's rows through its
+macro; C++'s qualified names, methods, a base and calls by the receiver's
+class; a syntax error named at the file's line). The stub run of the
+facts loop builds and answers as at 2.36.0, the knowledge step given
+swipl's function by cicilang (kind_swipl_unit/4 gives
+pl_thread_create()'s unit for its kind). test/program.pl, test/plan.pl, test/derive.pl, test/infer.pl,
+test/answer.pl, coding/test.pl and test/version.pl GREEN. Seven arms,
+each red at its own checks: the copy at one path with one time (the
+store's first read served again: five checks); no opaque-type pass (four);
+no line taken back (the file's lines and C++'s); the error's place not
+taken back; C++'s items' lines not taken back; an `if` left unread in
+the tree (the same tree, the same program); the unit not read by
+swipl_program (the program from a unit without the function). cocolint:
+0 HARD, 0 WARN over the five files.
+
 ## 2.36.0: the loop with no code from the model (stage 5's general path, step 5h, second part)
 
 The loop's patched step for a kind with writers asks the model FACTS and

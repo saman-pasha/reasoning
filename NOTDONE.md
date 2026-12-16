@@ -46,9 +46,23 @@ out of this file; when a release finds a new one, it comes here.
   (2.36.0: the loop asks the model facts alone and writes the whole
   change; with the stub's facts thread_create/3 builds at the first
   attempt and answers 23 of the 24 goals as swipl, the 24th the gap the
-  facts name). Next: the live run of it, with the model as the knowledge
+  facts name). Since 2.37.0 swipl's C is read by cicilang where it is
+  built (coding/repo/c_facts.pl, the owner's request). Next: the live run of it, with the model as the knowledge
   base, then the general acceptance (REPOSITORY-PLAN.md). Stage 6 is
   open.
+- **swipl's own C read whole by cicilang** (2.37.0): coding/repo/c_facts.pl
+  reads the fixture, the part of pl-thread.c the tests use, in under a
+  second. swipl's pl-thread.c itself needs swipl's config.h and the
+  headers swipl's build generates (pl-vmi.h, the atom and functor tables);
+  with a config.h made by hand the read ran more than fifteen minutes and
+  was stopped. What could answer it: the headers of a built swipl 9.0.4
+  as -I's, and the time of the read measured per header.
+- **Found for cicilang on the way** (2.37.0; its repository is not this
+  one's to change): its store keys a read by the file's path and time and
+  the reader's version, not by the -D's nor by the text before the file,
+  so a file read again under other -D's is served as its first read
+  (c_facts.pl reads a fresh copy each time); and its AST takes no `#line`
+  into its lines.
 - **The gap of thread_create/3 without model code** (2.36.0):
   `thread_create(true, _, [inherit_from(nosuch)])` succeeds where swipl
   raises existence_error(thread, nosuch). swipl's get_thread() walks its

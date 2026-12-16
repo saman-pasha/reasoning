@@ -5,6 +5,11 @@
 
 #ifdef O_PLMT
 
+/* declared before these definitions, as swipl's pl-thread.c (its line 495)
+   and pl-thread.h declare them */
+static int	get_thread(term_t t, PL_thread_info_t **info, int warn);
+static int	unify_thread_id(term_t id, PL_thread_info_t *info);
+
 int
 aliasThread(int tid, atom_t type, atom_t name)
 { GET_LD

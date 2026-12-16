@@ -36,10 +36,18 @@
 %% the ISO formals its body raises: what the knowledge base would be
 %% asked of it, read from the source where the source has it.
 %%
+%% A function read by cicilang (coding/repo/c_facts.pl) is translated as
+%% one c_reader.pl read (2.37.0): unit(Unit) in Options takes the function
+%% and its helpers from cicilang's unit, which swipl_ir_defines/1's -D's
+%% read as the API facts say -- each name that is nothing to the IR
+%% (GET_LD, PRED_LD) defined empty.
+%%
 %% Options: spec(Spec), the option table PL_scan_options names
 %% (options:option_spec/3), its record the IR variable `o'.
 
-:- module(swipl_ir, [swipl_ir/3, swipl_ir/4, swipl_program/4, swipl_api/2, swipl_raises/4, swipl_ir_measure/2]).
+:- module(swipl_ir, [swipl_ir/3, swipl_ir/4, swipl_program/4, swipl_api/2, swipl_raises/4, swipl_ir_measure/2,
+                     swipl_ir_defines/1]).
+:- use_module(library(reasoning/coding/repo/c_facts)).
 
 :- use_module(library(reasoning/coding/repo/c_reader)).
 :- use_module(library(reasoning/coding/repo/option_ir)).
@@ -119,6 +127,11 @@ swipl_api(htable(lookupHTable, has), true).
 swipl_api(htable(addNewHTable, put), true).
 swipl_api(htable(deleteHTable, remove), true).
 swipl_api(htable(newHTable, new), true).
+
+%% the -D's a reading of swipl's C takes for the API facts: each name that
+%% is nothing to the IR defined empty
+swipl_ir_defines(Ds) :-
+    findall(D, ( swipl_api(nothing(M), _), atom_concat(M, '=', D) ), Ds).
 
 %% ---- the translation ---------------------------------------------------------------
 
@@ -587,7 +600,10 @@ si_inline(H, Args, Fail, Ctx, Ir) :-
     Ctx = ctx(Env, OV, Os),
     (   memberchk(text(T), Os) -> true ; throw(si_open(helper_text, [H])) ),
     (   memberchk(defined(D), Os) -> COs = [defined(D)] ; COs = [] ),
-    (   catch(c_function(T, H, COs, function(_, Ps, B)), error(_, _), fail) -> true
+    (   (   memberchk(unit(U), Os) -> c_facts_function(U, H, function(_, Ps, B))
+        ;   catch(c_function(T, H, COs, function(_, Ps, B)), error(_, _), fail)
+        )
+    ->  true
     ;   throw(si_open(helper_unread, [H]))
     ),
     (   si_sub(B, goto(_)) -> throw(si_open(helper_goto, [H])) ; true ),
@@ -784,7 +800,7 @@ si_simplify(X, X).
 
 swipl_program(Text, CName, Options, Result) :-
     (   memberchk(defined(D), Options) -> COs = [defined(D)] ; COs = [] ),
-    c_function(Text, CName, COs, F),
+    (   memberchk(unit(U), Options) -> c_facts_function(U, CName, F) ; c_function(Text, CName, COs, F) ),
     F = function(_, Ps, _),
     swipl_ir(F, [text(Text)|Options], ir(Stmts0, Open), report(Gaps, Missing)),
     (   Open \== []

@@ -69,7 +69,9 @@
 %% (coding/compiler/cicili.pl) and puts it in the module before its
 %% dispatcher. An attempt after one that did not pass asks which facts
 %% are wrong, showing the goals that still differ. Every line of the
-%% change is the reasoning's.
+%% change is the reasoning's. Since 2.37.0 swipl's C is read by cicilang
+%% where it is built (coding/repo/c_facts.pl), else by c_reader.pl;
+%% c_reader(own) keeps c_reader.pl.
 
 :- use_module(library(process)).
 :- use_module(library(reasoning/coding/repo/oracle)).
@@ -77,6 +79,7 @@
 :- use_module(library(reasoning/coding/repo/notdone)).
 :- use_module(library(reasoning/coding/repo/kinds)).
 :- use_module(library(reasoning/coding/repo/knowledge)).
+:- use_module(library(reasoning/coding/repo/c_facts)).
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
@@ -703,7 +706,11 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     option_spec(Srcs, PI, OSpec),
     kind_rows(K, W, Rows),
     kind_sibling_text(K, W, SibText),
-    Os = [defined(Ds), spec(OSpec), pred(Name), hosts(Rows)],
+    (   \+ memberchk(c_reader(own), Options), c_facts_available([]),
+        kind_swipl_unit(K, [], _, Unit)
+    ->  Os = [unit(Unit), defined(Ds), spec(OSpec), pred(Name), hosts(Rows)]
+    ;   Os = [defined(Ds), spec(OSpec), pred(Name), hosts(Rows)]
+    ),
     Ask = ask(PI, CName, [], Text, M, Rows, SibText),
     (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs)
     ->  knowledge_repair_prompt(Ask, Facts0, Differs, Sys, User),

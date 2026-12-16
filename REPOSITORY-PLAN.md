@@ -413,6 +413,9 @@ writers, and the model answers only questions of fact.
   whole; coding/repo/swipl_ir.pl makes pl_thread_create()'s guards,
   option scan and raises the IR's by the API facts (swipl_api/2) and
   names the 44 parts it leaves open -- the fact questions of 5h.
+  Since 2.37.0 the C is read by cicilang where it is built
+  (coding/repo/c_facts.pl: the file made facts, a definition c_reader's
+  tree), c_reader.pl the fall-back.
 - **5h. The loop without code from the model**: for a kind with writers,
   the patched step is facts, IR, code; the model is asked only in the
   knowledge step. In two parts:
