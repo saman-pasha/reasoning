@@ -26,10 +26,10 @@ out of this file; when a release finds a new one, it comes here.
   test did nothing: it takes the operand's name wrongly (`<bad-atom>`).
   The model's next three attempts tried to test the operand through a
   function Cocolog has not got (`coco_is_atom`) or cannot call there
-  (`coco_m_is_atom`). What could answer it: the prompt shows how the code
-  around the places tests a cell's kind and takes an atom's name (the
-  definitions of the macros and functions it uses for that), not only the
-  names of the functions it calls. The regression stage 3 found in
+  (`coco_m_is_atom`). Since 2.30.9 the prompt gives the comment above
+  each declaration it shows (`coco_arg`'s "The caller derefs it") and a
+  brief of what the file can call (`coco_deref` among it); the next run
+  is to say whether that is enough. The regression stage 3 found in
   db360be's `thread_create/2` is fixed on Cocolog's branch (8df0ac1,
   3.82.4; STATUS.md, 2.29.1). Found for Cocolog: no `normalize_space/2`;
   a thread that raised gives `thread_join/2` its ball as text (the

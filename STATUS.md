@@ -12,6 +12,47 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.30.9: what the model is shown of the functions it may call
+
+At the owner's question after the fifth live run: why could the model
+not find `coco_m_is_atom`? It cannot look: it has no tools, and its
+prompt gave the code of the place, 29 declaration lines of the functions
+that code calls (no comment, no macro) and the same file's short
+functions -- no brief of the repository's functions. It guessed
+`coco_is_atom`; 2.30.5's refusal offered `coco_m_is_atom`, a function of
+lib/module.cicili, which cocolog.cicili imports after lib/syntax.cicili
+(line 240 against 223) and which takes a `coco_engine *`. And the cause
+of `<bad-atom>` was in a comment the prompt never showed: above
+`coco_arg`, "The caller derefs it". `coco_deref` was in no prompt of the
+five runs. Three changes:
+
+- **A declaration shown comes with its comment**: the `;;;` lines right
+  above each definition the prompt gives, four at most
+  (`loop_def_comments/3`).
+- **A brief of what the place's file can call** (`loop_brief_text/3`):
+  the `(decl)` declarations and the macros of the files a root imports
+  before it, and of the file itself, a line each, 300 at most, the file
+  first (`loop_visible_files/4`, `loop_imports/3`, `loop_file_brief/3`).
+  For lib/syntax.cicili: six files, 18 950 characters, `coco_deref` and
+  `coco-tag-is` among them, `coco_m_is_atom` not.
+- **The name check refuses a name the edited file cannot call**, not only
+  a name nothing has (`loop_name_fault/6`: "which lib/syntax.cicili
+  cannot call: only files after it have it"); a name the reply defines
+  counts only for its own file and the files that see it
+  (`loop_defined_for/4`: an edit may repeat a definition's line it does
+  not move).
+
+Held to the runs' replies, each against the tree its attempt began from:
+attempts 22, 24, 26, 27 and 28 are refused (27 for `coco_m_is_atom`), and
+the seven that built (17 to 21, 23, 25) are not.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (89 checks; 4 new, on a
+scratch repository whose root imports a.cicili and then b.cicili: a call
+from the first into the second refused and the other way applied, the
+refusal's words, the brief of each file, a definition with its comment).
+Three arms red: no visibility, no comments, a brief of the file alone.
+cocolint clean.
+
 ## 2.30.8: the fifth live run, and a refusal offers only names the file can call
 
 At the owner's word, at 2.30.7: 2 calls more, from attempt 25's tree,

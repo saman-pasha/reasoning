@@ -1090,7 +1090,8 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
     loop_places_text(W, Item, Places, PlacesText0),
     findall(F, member(place(F, _), Places), PFs0), sort(PFs0, PFs),
     loop_callees_text(W, PFs, PlacesText0, CalleesText),
-    atom_concat(PlacesText0, CalleesText, PlacesText),
+    loop_brief_text(W, PFs, BriefText),
+    atomic_list_concat([PlacesText0, CalleesText, BriefText], PlacesText),
     findall(L, ( member(rule(_, Where, What, evidence(F, Ln)), Rules),
                  format(atom(L), '- ~w: ~w (~w:~w)', [Where, What, F, Ln]) ), RLs),
     atomic_list_concat(RLs, '\n', RulesText),
@@ -1144,7 +1145,7 @@ loop_repair_text(R, Failed, Cases, Text) :-
     ;   T1 = ''
     ),
     partition([Wy]>>sub_atom(Wy, _, _, _, 'bracket(s) open'), Failed, BrF, Rest0),
-    partition([Wy]>>sub_atom(Wy, _, _, _, 'which the repository does not have'), Rest0, NmF, NotF),
+    partition([Wy]>>sub_atom(Wy, _, _, _, '-- refused: it calls `'), Rest0, NmF, NotF),
     (   NotF == [] -> T2a = ''
     ;   atomic_list_concat(NotF, '\n', FT),
         format(atom(T2a), '~n## Edits of the last attempt whose SEARCH part was not found once~n~nThey were not applied.~n~n~w~n', [FT])
@@ -1155,7 +1156,7 @@ loop_repair_text(R, Failed, Cases, Text) :-
     ),
     (   NmF == [] -> T2c = ''
     ;   atomic_list_concat(NmF, '\n', NT),
-        format(atom(T2c), '~n## Edits of the last attempt that were refused, as they call a function the repository does not have~n~nThey were not applied. Call only what the places below show, what the repository has, or what an edit of the same reply defines.~n~n~w~n', [NT])
+        format(atom(T2c), '~n## Edits of the last attempt that were refused, as they call a function the repository does not have, or one the edited file cannot call~n~nThey were not applied. Call only what the places below show, what the brief below lists, or what an edit of the same reply defines.~n~n~w~n', [NT])
     ),
     atomic_list_concat([T2a, T2b, T2c], T2),
     findall(C, member(C-red, Cases), Red),
@@ -1202,20 +1203,23 @@ loop_section_line(Lines, N0, K) :-
 
 %% the functions the places' code calls: each `coco_' word of the text
 %% that a `(func NAME' line of the worktree's lib/ defines, with that
-%% line, 60 at most -- the operations the model may use, such as the
-%% operator tables' lookups
+%% line and the `;;;' comment right above it, four lines at most (2.30.9:
+%% the line of coco_arg alone hid "The caller derefs it"), 60 at most --
+%% the operations the model may use, such as the operator tables' lookups
 loop_callees_text(W, Files, Text, Callees) :-
     loop_tokens(Text, Toks0),
     sort(Toks0, Toks),
     include([T]>>sub_atom(T, 0, _, _, coco_), Toks, Cs),
-    format(atom(Cmd), 'cd ''~w'' && grep -h -E "^ *(\\((static|inline|weak|cold)\\) )*\\(func coco_" lib/*.cicili', [W]),
+    format(atom(Cmd), 'cd ''~w'' && grep -h -B4 -E "^ *(\\((static|inline|weak|cold)\\) )*\\(func coco_" lib/*.cicili', [W]),
     (   loop_sh(Cmd, 120, Out, 0) -> true ; Out = '' ),
     atomic_list_concat(Ls, '\n', Out),
-    findall(L2, ( member(C, Cs),
-                  atom_concat('(func ', C, P0), atom_concat(P0, ' ', P),
-                  once(( member(L, Ls), sub_atom(L, _, _, _, P) )),
-                  \+ sub_atom(Text, _, _, _, L),
-                  split_string(L, '', ' ', [L1]), atom_string(L2, L1) ),
+    loop_def_comments(Ls, [], Defs),
+    findall(Sig, ( member(C, Cs),
+                   atom_concat('(func ', C, P0), atom_concat(P0, ' ', P),
+                   once(( member(L-Cm, Defs), sub_atom(L, _, _, _, P) )),
+                   \+ sub_atom(Text, _, _, _, L),
+                   split_string(L, '', ' ', [L1]), atom_string(L2, L1),
+                   append(Cm, [L2], SLs), atomic_list_concat(SLs, '\n', Sig) ),
             Sigs0),
     length(Sigs0, NS),
     (   NS > 60 -> length(Sigs, 60), append(Sigs, _, Sigs0) ; Sigs = Sigs0 ),
@@ -1226,8 +1230,92 @@ loop_callees_text(W, Files, Text, Callees) :-
     atomic_list_concat(Bodies, '\n', BT),
     (   Sigs == []
     ->  Callees = ''
-    ;   atomic_list_concat(Sigs, '\n', ST),
-        format(atom(Callees), '~n## The functions this code calls, as they are declared~n~n```~n~w~n```~n~n## Those of them of the same file, 30 lines or fewer, whole~n~n~w~n', [ST, BT])
+    ;   atomic_list_concat(Sigs, '\n\n', ST),
+        format(atom(Callees), '~n## The functions this code calls, as they are declared, each with its comment~n~n```~n~w~n```~n~n## Those of them of the same file, 30 lines or fewer, whole~n~n~w~n', [ST, BT])
+    ).
+
+%% each definition line of grep's output with the `;;;' lines right above
+%% it (four at most), Line-Comments
+loop_def_comments([], _, []).
+loop_def_comments([L|Ls], Run, Out) :-
+    loop_trim(L, T),
+    (   sub_atom(L, _, _, _, '(func coco_'), \+ sub_atom(L, _, _, _, '(decl)'),
+        sub_atom(T, 0, 1, _, '(')
+    ->  length(Run, NR), Drop is max(0, NR - 4), length(Skip, Drop), append(Skip, Cm, Run),
+        Out = [L-Cm|Out1], loop_def_comments(Ls, [], Out1)
+    ;   sub_atom(T, 0, 2, _, ';;')
+    ->  append(Run, [T], Run1), loop_def_comments(Ls, Run1, Out)
+    ;   loop_def_comments(Ls, [], Out)
+    ).
+
+%% what the code of the places' files can call (2.30.9): the `(decl)'
+%% declarations and the macros of the files each sees -- those its root
+%% imports before it, and itself -- 300 at most, the file itself first and
+%% then the others in their order
+loop_brief_text(W, Files, Text) :-
+    findall(F, ( member(F, Files), sub_atom(F, _, _, 0, '.cicili') ), Fs0),
+    sort(Fs0, Fs),
+    findall(V, ( member(F, Fs), loop_visible_files(W, F, Vs0, _),
+                 ( append(Vs1, [F], Vs0) -> true ; Vs1 = Vs0 ),
+                 ( V = F ; member(V, Vs1) ) ), Vs2),
+    loop_uniq(Vs2, Vs),
+    findall(V-Es, ( member(V, Vs), loop_file_brief(W, V, Es), Es \== [] ), VEs0),
+    loop_brief_cap(VEs0, 300, VEs),
+    (   VEs == []
+    ->  Text = ''
+    ;   findall(B, ( member(V-Es, VEs), atomic_list_concat(Es, '\n', ET),
+                     format(atom(B), '### ~w~n~n```~n~w~n```~n', [V, ET]) ), Bs),
+        atomic_list_concat(Bs, '\n', BT),
+        findall(V, member(V-_, VEs), VNs), atomic_list_concat(VNs, ', ', VT),
+        format(atom(Text), '~n## What this code can call: the declarations and the macros of the files it sees (~w)~n~nA function or a macro that is not here, in the places above, or in an edit of the same reply cannot be called from these places.~n~n~w', [VT, BT])
+    ).
+
+loop_brief_cap([], _, []).
+loop_brief_cap([V-Es|VEs], N, Out) :-
+    (   N =< 0
+    ->  Out = []
+    ;   length(Es, NE),
+        (   NE > N -> length(Es1, N), append(Es1, _, Es) ; Es1 = Es ),
+        N1 is N - NE,
+        Out = [V-Es1|Out1],
+        loop_brief_cap(VEs, N1, Out1)
+    ).
+
+%% a file's declarations, `(func NAME (PARAMS) (out T))', and its macros,
+%% `(DEFMACRO NAME (PARAMS))', a line each
+loop_file_brief(W, F, Es) :-
+    atomic_list_concat([W, '/', F], Path),
+    (   catch(read_file_to_codes(Path, Cs), _, fail)
+    ->  atom_codes(T, Cs),
+        atomic_list_concat(Ls, '\n', T),
+        loop_brief_walk(Ls, Es)
+    ;   Es = []
+    ).
+
+loop_brief_walk([], []).
+loop_brief_walk([L|Rest], Es) :-
+    (   sub_atom(L, B, _, _, '(decl) (func '), S is B + 7
+    ->  sub_atom(L, S, _, 0, L0), loop_join_form(L0, Rest, E), Es = [E|Es1]
+    ;   loop_trim(L, Tm), atom_concat('(DEFMACRO ', R0, Tm),
+        loop_name_at(R0, N), atom_concat(N, R1, R0),
+        loop_sexp(R1, Ps, _)
+    ->  format(atom(E), '(DEFMACRO ~w ~w)', [N, Ps]), Es = [E|Es1]
+    ;   Es = Es1
+    ),
+    loop_brief_walk(Rest, Es1).
+
+%% a form that may go on over the next lines, joined to one line
+loop_join_form(L0, Rest, E) :-
+    loop_join_lines(L0, Rest, 3, J),
+    split_string(J, " \t\n", " \t\n", Ws0), exclude([Q]>>string_length(Q, 0), Ws0, Ws),
+    atomic_list_concat(Ws, ' ', E0),
+    (   loop_sexp(E0, E, _) -> true ; E = E0 ).
+
+loop_join_lines(J0, Rest, K, J) :-
+    loop_brackets(J0, B),
+    (   B =< 0 -> J = J0
+    ;   K > 0, Rest = [L|Ls] -> atomic_list_concat([J0, ' ', L], J1), K1 is K - 1, loop_join_lines(J1, Ls, K1, J)
+    ;   J = J0
     ).
 
 %% a function's text, where its file defines it in 30 lines or fewer
@@ -1390,13 +1478,13 @@ loop_apply(W, Blocks, Applied, Failed) :-
 %% them (2.30.6: the fourth live run's first edit defined a function and
 %% called one nothing has; refused, its other edits called the function
 %% it defined, and the build stopped there)
-loop_voc_settle(Blocks, voc(P, K, D0), Voc) :-
-    findall(N, ( member(edit(F, S, R), Blocks),
+loop_voc_settle(Blocks, voc(P, K, D0, V), Voc) :-
+    findall(F-N, ( member(edit(F, S, R), Blocks),
                  \+ loop_bracket_fault(F, S, R, _),
-                 \+ loop_name_fault(voc(P, K, D0), F, S, R, _),
+                 \+ loop_name_fault(voc(P, K, D0, V), F, S, R, _),
                  loop_defines(R, N) ), Ns),
     sort(Ns, D1),
-    (   D1 == D0 -> Voc = voc(P, K, D0) ; loop_voc_settle(Blocks, voc(P, K, D1), Voc) ).
+    (   D1 == D0 -> Voc = voc(P, K, D0, V) ; loop_voc_settle(Blocks, voc(P, K, D1, V), Voc) ).
 
 %% a name a text defines: a function or a macro
 loop_defines(R, D) :-
@@ -1431,11 +1519,14 @@ loop_apply_(W, Voc, [edit(F, S, R)|Es], Applied, Failed) :-
     ),
     loop_apply_(W, Voc, Es, A1, F1).
 
-%% the names an edit may call (2.30.5): voc(Prefix, Known, Defined),
+%% the names an edit may call (2.30.5): voc(Prefix, Known, Defined, Vis),
 %% Prefix the first word of most of the repository's functions (coco),
 %% Known every name of the tree's Cicili and C that begins with it,
-%% Defined what the reply's own edits define. No prefix, no check
-loop_vocabulary(W, Blocks, voc(Prefix, Known, Defined)) :-
+%% Defined what the reply's own edits define, File-Name, and Vis, for each
+%% Cicili file the reply edits that a root imports, File-v(Files, Names):
+%% the files the root imports before it and the file itself, and the names
+%% they hold, the ones it can call (2.30.9). No prefix, no check
+loop_vocabulary(W, Blocks, voc(Prefix, Known, Defined, Vis)) :-
     format(atom(C1), 'cd ''~w'' && git grep -h -o -E "\\(func [A-Za-z][A-Za-z0-9]*[_-]" -- "*.cicili" 2>/dev/null', [W]),
     loop_sh(C1, 120, O1, _),
     atomic_list_concat(L1, '\n', O1),
@@ -1449,10 +1540,54 @@ loop_vocabulary(W, Blocks, voc(Prefix, Known, Defined)) :-
         loop_sh(C2, 120, O2, _),
         atomic_list_concat(L2, '\n', O2),
         exclude(==(''), L2, K0), sort(K0, Known),
-        findall(D, ( member(edit(_, _, R), Blocks), loop_defines(R, D) ), Ds),
-        sort(Ds, Defined)
-    ;   Prefix = none, Known = [], Defined = []
+        findall(G-D, ( member(edit(G, _, R), Blocks), loop_defines(R, D) ), Ds),
+        sort(Ds, Defined),
+        findall(F, ( member(edit(F, _, _), Blocks), sub_atom(F, _, _, 0, '.cicili') ), Fs0),
+        sort(Fs0, Fs),
+        findall(F-v(Vs, KV), ( member(F, Fs), loop_visible_files(W, F, Vs, root(_)),
+                        loop_files_names(W, Vs, Prefix, KV) ), Vis)
+    ;   Prefix = none, Known = [], Defined = [], Vis = []
     ).
+
+%% the files a Cicili file can call into, in their order: where a root
+%% imports it (`(import "./F")'), the files the root imports before it and
+%% itself (root(R)); else the files it imports and itself (own)
+loop_visible_files(W, F, Vs, How) :-
+    format(atom(Cmd), 'cd ''~w'' && git grep -l -F ''(import "./~w")'' -- "*.cicili" 2>/dev/null', [W, F]),
+    loop_sh(Cmd, 60, Out, _),
+    atomic_list_concat(Rs0, '\n', Out), exclude(==(''), Rs0, Rs),
+    (   Rs = [R|_]
+    ->  loop_imports(W, R, Is),
+        (   append(Before, [F|_], Is) -> append(Before, [F], Vs) ; Vs = [F] ),
+        How = root(R)
+    ;   loop_imports(W, F, Is),
+        append(Is, [F], Vs0), sort(Vs0, Vs),
+        How = own
+    ).
+
+%% the files a Cicili file imports, in order, as paths from the tree's top
+loop_imports(W, R, Is) :-
+    atomic_list_concat([W, '/', R], Path),
+    (   catch(read_file_to_codes(Path, Cs), _, fail)
+    ->  atom_codes(T, Cs),
+        file_directory_name(R, D),
+        atomic_list_concat(Ls, '\n', T),
+        findall(I, ( member(L, Ls), sub_atom(L, B, _, _, '(import "./'), S is B + 11,
+                     sub_atom(L, S, _, 0, Rest), once(sub_atom(Rest, E, _, _, '"')),
+                     sub_atom(Rest, 0, E, _, I0),
+                     ( D == '.' -> I = I0 ; atomic_list_concat([D, '/', I0], I) ) ), Is0),
+        loop_uniq(Is0, Is)
+    ;   Is = []
+    ).
+
+%% every name of the prefix the files hold, as an ordered set
+loop_files_names(W, Fs, Prefix, Names) :-
+    findall(Q, ( member(F, Fs), format(atom(Q), ' ''~w''', [F]) ), Qs),
+    atomic_list_concat(Qs, QT),
+    format(atom(Cmd), 'cd ''~w'' && grep -h -o -E "~w[_-][A-Za-z0-9_-]+"~w 2>/dev/null | sort -u', [W, Prefix, QT]),
+    loop_sh(Cmd, 120, Out, _),
+    atomic_list_concat(Ls, '\n', Out), exclude(==(''), Ls, Ns0),
+    sort(Ns0, Names).
 
 %% an edit of a Cicili file must call only names the repository has, the
 %% reply defines, or its SEARCH part holds: a name of the repository's
@@ -1466,15 +1601,18 @@ loop_name_fault(Voc, F, S, R, Why) :-
 %% the refusal offers are of them alone (2.30.8: the fifth live run's
 %% attempt 27 took `coco_m_is_atom' from an earlier refusal's list, a
 %% function of lib/module.cicili, which lib/syntax.cicili cannot call)
-loop_name_fault(voc(Prefix, Known, Defined), Seen, F, S, R, Why) :-
+loop_name_fault(voc(Prefix, Known, Defined, Vis), Seen, F, S, R, Why) :-
     Prefix \== none,
     sub_atom(F, _, _, 0, '.cicili'),
     loop_called(R, Prefix, Called),
     loop_called(S, Prefix, Had),
-    findall(X, ( member(X, Called), \+ memberchk(X, Had),
-                 \+ ord_memberchk(X, Known), \+ memberchk(X, Defined) ), Xs0),
+    ( memberchk(F-v(_, KV), Vis) -> true ; KV = all ),
+    findall(X-How, ( member(X, Called), \+ memberchk(X, Had), \+ loop_defined_for(F, X, Defined, Vis),
+                     (   \+ ord_memberchk(X, Known) -> How = none
+                     ;   KV \== all, \+ ord_memberchk(X, KV) -> How = unseen
+                     ) ), Xs0),
     sort(Xs0, Xs),
-    Xs = [X|_],
+    Xs = [X-How|_],
     (   Seen == all -> Offer = Known
     ;   Seen = file(Path) -> loop_file_names(Path, Prefix, Ns), ord_intersection(Known, Ns, Offer)
     ;   ord_intersection(Known, Seen, Offer)
@@ -1485,8 +1623,22 @@ loop_name_fault(voc(Prefix, Known, Defined), Seen, F, S, R, Why) :-
     ;   atomic_list_concat(Like, ', ', LT),
         format(atom(LikeText), 'Names this file calls or defines with the same words: ~w.', [LT])
     ),
+    (   How == none
+    ->  WhyX = 'which the repository does not have'
+    ;   format(atom(WhyX), 'which ~w cannot call: only files after it have it', [F])
+    ),
     atom_length(S, SL), HL is min(SL, 120), sub_atom(S, 0, HL, _, Head),
-    format(atom(Why), '- ~w: `~w...` -- refused: it calls `~w`, which the repository does not have. ~w', [F, Head, X, LikeText]).
+    format(atom(Why), '- ~w: `~w...` -- refused: it calls `~w`, ~w. ~w', [F, Head, X, WhyX, LikeText]).
+
+%% a name an edit of the reply defines, for file F: one of F's own edits,
+%% or of a file F sees (an edit may repeat a definition's line it does not
+%% move: the definition stays in its file)
+loop_defined_for(F, X, Defined, Vis) :-
+    member(G-X, Defined),
+    (   G == F -> true
+    ;   memberchk(F-v(Vs, _), Vis) -> memberchk(G, Vs)
+    ;   true
+    ), !.
 
 %% the names of the prefix a file calls or defines, as an ordered set
 loop_file_names(Path, Prefix, Names) :-

@@ -520,11 +520,12 @@ loop_rules_repair :-
 loop_rules_names(Dir) :-
     atom_concat(Dir, '/names', W),
     make_directory(W),
-    atom_codes('(func coco_m_is_atom ((int a)) (return a))\n(func coco_atom_is_user ((int a)) (return a))\n(func coco_w ((int a))\n  (return (coco_m_is_atom a)))\n', C1),
+    atom_codes('(func coco_m_is_atom ((int a)) (return a))\n(func coco_atom_is_user ((int a)) (return a))\n(func coco_w ((int a))\n  (return (coco_m_is_atom a)))\n(DEFMACRO coco-am (x) x)\n', C1),
     atom_concat(W, '/a.cicili', A),
     write_file_from_codes(A, C1),
-    atom_concat(W, '/b.cicili', Bf), atom_codes('(func coco_b_is_atom ((int a)) (return a))\n', Cb), write_file_from_codes(Bf, Cb),
-    format(atom(G), 'cd ''~w'' && git init -q && git add a.cicili b.cicili && git -c user.name=t -c user.email=t@t commit -q -m a', [W]),
+    atom_concat(W, '/b.cicili', Bf), atom_codes('(decl) (func coco_b_is_atom ((int a)) (out int))\n(func coco_b_is_atom ((int a)) (return a))\n(DEFMACRO coco-bm (x) x)\n', Cb), write_file_from_codes(Bf, Cb),
+    atom_concat(W, '/r.cicili', Rf), atom_codes('(import "./a.cicili")\n(import "./b.cicili")\n', Cr), write_file_from_codes(Rf, Cr),
+    format(atom(G), 'cd ''~w'' && git init -q && git add a.cicili b.cicili r.cicili && git -c user.name=t -c user.email=t@t commit -q -m a', [W]),
     shell(G, 0),
     Blocks = [edit('a.cicili', '  (return (coco_m_is_atom a)))', '  (return (coco_is_atom a)))'),
               edit('a.cicili', '(func coco_w ((int a))', '(func coco_w ((int a)) ; (coco_gone x)'),
@@ -552,8 +553,9 @@ loop_rules_names(Dir) :-
     ( sub_atom(Rt, _, _, _, 'as they call a function the repository does not have') -> H = heading ; H = none ),
     check('the repair text says it under its own heading', H, heading),
     loop_vocabulary(Dir, [], V),
-    check('no prefix where no function is, and no check', V, voc(none, [], [])),
-    loop_rules_probe(W).
+    check('no prefix where no function is, and no check', V, voc(none, [], [], [])),
+    loop_rules_probe(W),
+    loop_rules_visible(W).
 
 %% 2.30.7, the probe: the functions a branch added, each wrapped by one of
 %% its old name that writes the call, and a goal's calls summed up
@@ -580,6 +582,41 @@ loop_rules_probe(W) :-
     loop_probe_summary(g, [coco_a, coco_b], ['PROBE coco_a(x=1) -> 0', 'PROBE coco_a(x=1) -> 0', 'PROBE coco_a(x=2) -> 1'], ST),
     check('a goal''s calls: how many, the most made first, and a function not reached',
           ST, '### `g`\n\n- `coco_a`: 3 call(s): `(x=1) -> 0` x2; `(x=2) -> 1` x1\n- `coco_b`: not called\n').
+
+%% 2.30.9, after the fifth live run: a file calls only what the files a
+%% root imports before it, and itself, have; the prompt's brief lists what
+%% they declare; a declaration shown comes with its comment
+loop_rules_visible(W) :-
+    Blocks = [edit('a.cicili', '(func coco_m_is_atom ((int a)) (return a))',
+                   '(func coco_m_is_atom ((int a)) (return (coco_b_is_atom a)))'),
+              edit('b.cicili', '(func coco_b_is_atom ((int a)) (return a))',
+                   '(func coco_b_is_atom ((int a)) (return (coco_m_is_atom a)))')],
+    loop_apply(W, Blocks, Applied, Failed),
+    check('a file that a root imports first may not call what a later one has; the later may call the first',
+          Applied, ['b.cicili']),
+    (   Failed = [Wy], sub_atom(Wy, _, _, _, 'refused: it calls `coco_b_is_atom`, which a.cicili cannot call: only files after it have it.')
+    ->  R = said
+    ;   R = Failed
+    ),
+    check('the refusal says the file cannot call it', R, said),
+    loop_brief_text(W, ['a.cicili'], BA),
+    loop_brief_text(W, ['b.cicili'], BB),
+    (   sub_atom(BA, _, _, _, '(DEFMACRO coco-am (x))'), \+ sub_atom(BA, _, _, _, coco_b_is_atom)
+    ->  RA = listed
+    ;   RA = BA
+    ),
+    (   sub_atom(BB, _, _, _, '(func coco_b_is_atom ((int a)) (out int))'),
+        sub_atom(BB, _, _, _, '(DEFMACRO coco-bm (x))'),
+        sub_atom(BB, _, _, _, '(DEFMACRO coco-am (x))'),
+        sub_atom(BB, _, _, _, '(b.cicili, a.cicili)')
+    ->  RB = listed
+    ;   RB = BB
+    ),
+    check('the brief: the declarations and the macros of the files a file sees, none of a later file''s',
+          RA-RB, listed-listed),
+    loop_def_comments(['  ;;; one', '  ;;; two', '  (func coco_x ((int a))', '  (code)', '  (func coco_y ()'], [], DCs),
+    check('each definition line with the comment right above it',
+          DCs, ['  (func coco_x ((int a))'-[';;; one', ';;; two'], '  (func coco_y ()'-[]]).
 
 %% ---- the loop the reasoning owns (2.30.0, stage 4) --------------------------
 %%
