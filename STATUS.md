@@ -12,6 +12,73 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.34.0: the reader of swipl's C (stage 5's general path, step 5g)
+
+coding/repo/c_reader.pl reads C as swipl's sources write it, and
+coding/repo/swipl_ir.pl makes a foreign predicate's body statements of
+the IR where the meaning of each of its API calls is a fact, and names
+every other part, never guessed. No model: the reading is rules, the
+API's meanings are facts. **The proof**: pl_thread_create(), the C of
+thread_create/3 in swipl 9.0.4's pl-thread.c, read whole; its guards on
+its arguments, its option scan and its raises made the IR's, and what
+stays open named -- the facts the knowledge base must give for the rest.
+
+- **The C reader** (`c_function/3,4`, `c_functions/2,4`, `c_tokens/2,3`):
+  lines joined at a backslash, `#ifdef`, `#ifndef`, `#else` and `#endif`
+  kept by the names `defined(Names)` gives (`#if` and `#elif` skipped),
+  tokens, strings that stand together joined; a definition found by its
+  name and its body, `PRED_IMPL("name", N, c, f)` taken for one whose
+  parameters are A1 to AN; statements (declarations, macros as
+  statements, `WITH_LD(x) S`, every C control) and expressions by C's
+  precedence, casts, brace initialisers. What it cannot read it says:
+  `c_syntax(Where, Near)`. **pl-thread.c with O_PLMT defined: 223 of its
+  228 definitions are read whole**; the five not read are a cast to a
+  function pointer and three macros whose argument is a type or no
+  expression (DEBUG's, CPU_USER's, QueryFrame's).
+- **The API facts** (`swipl_api/2`): the type tests (PL_is_callable and
+  its kin; PL_is_atom true of [], as swipl's C), the getters whose output
+  the same condition reads (PL_get_atom, PL_get_integer, PL_get_int64),
+  the unifications, the raisers (PL_error with its ERR_ codes,
+  PL_type_error and its kin), the ends (TRUE, FALSE, fail, succeed), the
+  C types of terms, atoms and integers, and the names that are no
+  statement (GET_LD, PRED_LD). An ATOM_name constant is the text name.
+- **The translation** (`swipl_ir/3`): ir(Stmts, Open), each statement the
+  facts do not cover open(N), and Open a list of open(N, system, Names),
+  the C names that keep it open -- a helper's call, a field of swipl's
+  structures, its global state. `PL_scan_options(...)' is option_ir.pl's
+  reader, its output variables the record's fields BY THEIR PLACE in the
+  call (`&stack' is the option stack_limit's), and a test of such a
+  variable the field's `has_' flag; `X == ATOM_alias' compares the
+  option's text. `swipl_raises/4` reads a helper's definition in the same
+  text and names the ISO formals its body raises.
+- **What it gives for thread_create/3**: measure(7, 14, 44) -- seven
+  statements of the IR, fourteen conditions, forty-four parts open (the
+  thread's structures, its queue, its creation; each a fact question for
+  the knowledge base, step 5h). The helpers' raises read from their
+  source: get_thread existence_error(thread, _) and type_error(thread,
+  _), aliasThread permission_error(create, _, _), unify_thread_id none.
+  Across pl-thread.c, one of the 60 functions that take a term is
+  translated whole (set_affinity); the rest are swipl's machinery, which
+  stays open by name.
+
+test/repo.pl's new section `c_read' holds it over a fixture
+(coding/repo/fixtures/swipl_thread_create.c, the four definitions of
+pl-thread.c it needs, under swipl's BSD-2 licence).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (126 checks; 9 new:
+pl_thread_create's 43 statements and its parameters; the fixture's four
+definitions read whole; O_PLMT not defined keeps nothing; a macro's
+lines joined and two strings joined; a syntax error named; the measure;
+the guards on the goal, the alias option and the id made the IR's; the
+machinery's names open; the helpers' raises). test/version.pl GREEN.
+Five arms, each red at its own check: the option variables taken by
+name, not by place (measure(8, 13, 43)); a getter's output not read in
+its condition (measure(6, 13, 44)); `#ifdef' keeping what it names
+whatever is defined (the four definitions read where none should be); a
+string literal no name of a raise (get_thread's raises lose `thread');
+the keywords not kept from a definition's name (`if' read as one).
+cocolint: 0 HARD, 0 WARN over the three files.
+
 ## 2.33.0: the Cicili writer (stage 5's general path, step 5f)
 
 coding/compiler/cicili.pl writes a program of the IR as Cicili over

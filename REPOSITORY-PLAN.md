@@ -408,7 +408,11 @@ writers, and the model answers only questions of fact.
   kind writes its reader by this path.
 - **5g. The C reader** of swipl's foreign predicates, with the API facts
   of the PL_* calls they use: first pl_thread_create(), then the foreign
-  predicates of the acceptance set.
+  predicates of the acceptance set. **Done at 2.34.0** (STATUS.md):
+  coding/repo/c_reader.pl reads 223 of pl-thread.c's 228 definitions
+  whole; coding/repo/swipl_ir.pl makes pl_thread_create()'s guards,
+  option scan and raises the IR's by the API facts (swipl_api/2) and
+  names the 44 parts it leaves open -- the fact questions of 5h.
 - **5h. The loop without code from the model**: for a kind with writers,
   the patched step is facts, IR, code; the model is asked only in the
   knowledge step.

@@ -21,9 +21,11 @@
 :- use_module(library(reasoning/coding/repo/kinds)).
 :- use_module(library(reasoning/coding/repo/option_ir)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
+:- use_module(library(reasoning/coding/repo/c_reader)).
+:- use_module(library(reasoning/coding/repo/swipl_ir)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, loop_rules, loop, kind]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, loop_rules, loop, kind]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -462,6 +464,61 @@ options :-
         options_ab(CA, Exe, Ci, RIR)
     ;   format("  SKIP the build: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
     ).
+
+%% ---- swipl's C read, and made the IR's where its API is known (2.34.0) ----------
+%%
+%% The fixture is swipl 9.0.4's pl_thread_create() and three helpers it
+%% calls, read with O_PLMT defined; its option table the options fixture's.
+
+c_read :-
+    section('swipl''s C read, and made the IR''s where its API is known'),
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs),
+    Os = [defined(['O_PLMT'])],
+    c_function(Cs, pl_thread_create, Os, F),
+    F = function(_, Ps, B), length(B, NB),
+    check('pl_thread_create() read: its parameters, its 43 statements', Ps-NB,
+          [param(term_t, goal), param(term_t, id), param(term_t, options)]-43),
+    c_functions(Cs, Os, Read, NotRead),
+    check('each definition of the fixture read whole', Read-NotRead,
+          [aliasThread, get_thread, pl_thread_create, unify_thread_id]-[]),
+    c_functions(Cs, [], Read0, _),
+    check('O_PLMT not defined: the file''s #ifdef keeps nothing of it', Read0, []),
+    atom_codes(Src, [0'#, 0'd, 0'e, 0'f, 0'i, 0'n, 0'e, 0' , 0'M, 0'(, 0'x, 0'), 0' , 0'\\, 10, 0' , 0'(, 0'x, 0'+, 0'1, 0'), 10,
+                     0'i, 0'n, 0't, 0' , 0'a, 0' , 0'=, 0' , 0'M, 0'(, 0'2, 0'), 0';, 0' , 0'c, 0'h, 0'a, 0'r, 0' , 0'*, 0's, 0' , 0'=, 0' ,
+                     0'", 0'a, 0'b, 0'", 0' , 0'", 0'c, 0'd, 0'", 0';]),
+    c_tokens(Src, Ts),
+    atom_codes(ab, AB), atom_codes(abcd, ABCD), AB = AB,
+    check('a macro''s lines joined and dropped with it; strings side by side are one',
+          Ts, [id(int), id(a), p(=), id('M'), p('('), num(2), p(')'), p(;), id(char), p(*), id(s), p(=), str(ABCD), p(;)]),
+    catch(( c_function('int f(void) { x = @; }', f, _), R1 = read ), error(E1, _), R1 = E1),
+    check('a construct outside the subset is named, never guessed', R1, c_syntax(token, @)),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Fx),
+    option_spec([Fx], thread_create/3, Spec),
+    swipl_ir(F, [spec(Spec)], R),
+    swipl_ir_measure(R, M),
+    check('the statements and conditions made the IR''s, and the parts left open', M, measure(7, 14, 44)),
+    R = ir(Stmts, Open),
+    atom_string(type_error, TE), atom_string(callable, CA), atom_string(uninstantiation_error, UE),
+    (   memberchk(if(unary(not, t_is(callable, var(goal))), [throw(t_compound(string(TE), [t_atom(string(CA)), var(goal)]))], []), Stmts),
+        memberchk(if(unary(not, call(options, [var(options), var(o)])), [open(_), fail], []), Stmts),
+        memberchk(if(binary(and, unary(not, t_is(var, var(id))),
+                         unary(not, binary(and, binary(or, t_is(atom, var(id)), t_is(nil, var(id))),
+                                                binary(and, field(var(o), has_alias),
+                                                            binary(eq, atom_text(var(id)), field(var(o), alias_name)))))),
+                     [open(_), throw(t_compound(string(UE), [var(id)]))], []), Stmts),
+        memberchk(if(field(var(o), has_stack_limit), [open(_)], [open(_)]), Stmts)
+    ->  G = yes ; G = no ),
+    check('the guards: the goal callable, the options read into the record, the id unbound or the alias, an option by its place (&stack is stack_limit)',
+          G, yes),
+    findall(N, ( member(open(_, _, Ns), Open), member(N, Ns) ), All), sort(All, Names),
+    findall(N, ( member(N, [alloc_thread, free_thread_info, get_thread, aliasThread, unify_thread_id, pthread_create]),
+                 \+ memberchk(N, Names) ), Unnamed),
+    check('swipl''s machinery named as open, never guessed', Unnamed, []),
+    swipl_raises(Cs, get_thread, Os, GR),
+    swipl_raises(Cs, aliasThread, Os, AR),
+    swipl_raises(Cs, unify_thread_id, Os, UR),
+    check('what a helper raises, read from its own definition', GR-AR-UR,
+          [existence_error(thread, '_'), type_error(thread, '_')]-[permission_error(create, '_', '_')]-[]).
 
 %% 8df0ac1's thread module with the written reader for the hand-written
 %% one, the start's names changed to the written struct's
