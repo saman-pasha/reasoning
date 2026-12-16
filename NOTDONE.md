@@ -42,9 +42,20 @@ out of this file; when a release finds a new one, it comes here.
   scan and raises made the IR's, forty-four parts open by name); 5h, the
   loop with no code from the model, has its first part done (2.35.0: the
   knowledge base's facts close the open parts, and pl_thread_create() is
-  a program of the IR whole, four gaps said); its second part, the
-  knowledge step asked in the loop and the function written in Cicili, is
-  next. Stage 6 is open.
+  a program of the IR whole, four gaps said); its second part is done
+  (2.36.0: the loop asks the model facts alone and writes the whole
+  change; with the stub's facts thread_create/3 builds at the first
+  attempt and answers 23 of the 24 goals as swipl, the 24th the gap the
+  facts name). Next: the live run of it, with the model as the knowledge
+  base, then the general acceptance (REPOSITORY-PLAN.md). Stage 6 is
+  open.
+- **The gap of thread_create/3 without model code** (2.36.0):
+  `thread_create(true, _, [inherit_from(nosuch)])` succeeds where swipl
+  raises existence_error(thread, nosuch). swipl's get_thread() walks its
+  thread handles with goto, over atoms its threads are blobs of: the
+  translation refuses goto by name, and the target's thread module has no
+  lookup of a thread by name or alias (its aliases are the predicate's own
+  table now, never freed by thread_join/2, which takes a number alone).
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
   `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
   as text (the branch's NOTDONE.md); `term_string/3` and

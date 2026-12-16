@@ -12,6 +12,86 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.36.0: the loop with no code from the model (stage 5's general path, step 5h, second part)
+
+The loop's patched step for a kind with writers asks the model FACTS and
+nothing else (`knowledge(facts)`): the reasoning makes the predicate from
+swipl's own C and those facts, writes it in Cicili and puts it in the
+module. **The proof**: thread_create/3 from 1c4418c's tree with
+db360be's engine, the stub answering the facts of
+coding/repo/fixtures/thread_create_facts.pl. The module builds at the
+first attempt; 23 of the acceptance set's 24 goals answer as swipl 9.0.4
+does; the one that differs, `thread_create(true, _, [inherit_from(nosuch)])`
+(swipl's existence_error(thread, nosuch)), is the gap the facts named
+before the build (no lookup of a thread by name in the target). No line
+of the change is the model's: four calls, each answered with facts.
+
+- **The knowledge step** (coding/repo/knowledge.pl): the prompt names
+  each key the translation lacks, what it is (a function, a field of the
+  struct, a type, a name) and the lines of swipl's C it stands in, the
+  seven meanings, the module's predicates and the sibling's function as
+  it stands; the system prompt asks for facts and says code is dropped.
+  The reply is read line by line: a line that begins `fact(' and reads,
+  with up to four lines after it, as a fact of the grammar about a key
+  asked is taken; every other line -- prose, code, a fact of no meaning,
+  one about a key not asked -- is dropped and counted. The rounds ask the
+  keys still missing (three at most an attempt, within the loop's calls):
+  for thread_create/3, 47 keys, then 17 (the helpers' own, once inlined),
+  then 2. An attempt after one that built and still differs asks which
+  facts are wrong, showing those goals, and takes the corrected ones.
+- **The kind** (coding/repo/kinds.pl): swipl's C function of the
+  predicate by swipl's registration of it (FRG or PRED_IMPL), from the
+  source that reads it whole; the module's predicate table as the hosts;
+  the sibling's function text; the target SDK's declarations
+  (lib/sdk.cicili); the program put before the module's dispatcher,
+  between two marks, so a later attempt's takes the earlier one's place;
+  the writers without the reader where the program holds it.
+- **The Cicili writer**: a fresh variable and a compound made by
+  coco_m_read_term of a skeleton's text (`'thread_create'(_,_)'), the
+  SDK's one way to make a term with variables, each argument unified in; a
+  table's first entries, put at its first use; a string key the table's
+  own copy (strdup, freed when it goes); the module's entry, the goal's
+  arguments to the predicate; a raise called as the target's SDK declares
+  it (`sdk_decls'): db360be's coco_m_uninstantiation_error takes the
+  predicate, its arity and a message.
+- **The IR**: `throw(F, context(Pred, Arity, Msg))`, the context swipl's
+  PL_error() makes where it names its predicate; its outcome
+  raised_error(F, context(Pred/Arity, Msg)). swipl_ir.pl makes it from
+  `PL_error("thread_create", 3, NULL, ERR_UNINSTANTIATION, 2, id)':
+  context(thread_create/3, '2-nd argument'), swipl's own answer, which
+  the built predicate now gives too (the first build of this step wrote
+  the two-argument raiser and stopped there).
+- **The loop**: `knowledge(facts)` makes the patched step the knowledge
+  step (loop_facts_attempt/4), keeps each prompt, reply and the facts,
+  and counts every line of the change as the reasoning's.
+
+Not done: the gap. get_thread is a helper whose C walks its thread
+handles with goto, over atoms swipl's threads are blobs of; the
+translation refuses goto by name, and the target's thread module has no
+lookup by name. The live run, with the model as the knowledge base, is
+next.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (152 checks, no SKIP; 10
+new: a reply read as facts alone, its prose, code, a fact of no meaning
+and one of a key not asked dropped and counted; the grammar; the prompt,
+asking no code; swipl's function from the source that reads it whole;
+the module's predicates, the sibling's text and the SDK's raiser as
+declared; the program before the dispatcher, a later attempt's in the
+earlier one's place; and the stub run: its steps, four calls and 23 goals
+to one, the one the gap, the program between its marks and no edit
+asked). test/program.pl GREEN (157 checks; 2 new: the writer's new forms,
+and the reference's first entry and context). test/plan.pl, test/derive.pl,
+test/infer.pl, test/answer.pl, coding/test.pl and test/version.pl GREEN.
+Seven arms, each red at its own check: a reply's line taken that is no
+fact of the grammar; the marks ignored (two programs in the module); a
+skeleton's name unquoted; a table's first entries not written; the SDK's
+declarations ignored (the two-argument raiser); the context of
+PL_error("thread_create", 3, ...) dropped; the first source taken for
+swipl's function (the cut-down copy). The first build of the stub run
+stopped at the raiser written with two arguments where db360be's SDK
+takes five: what made the writer read the SDK's declarations. cocolint:
+0 HARD, 0 WARN over the eight files.
+
 ## 2.35.0: the facts close the open parts (stage 5's general path, step 5h, first part)
 
 coding/repo/swipl_ir.pl takes `facts(Fs)`: the knowledge base's answers

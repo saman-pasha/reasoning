@@ -191,7 +191,11 @@
 %% of no atom, head of no list cell) raises term_kind; arg outside 1 ..
 %% arity raises index_error. The outcome of a predicate's call from
 %% outside is `succeeded' (the caller's terms bound as the call left
-%% them), `failed' (no binding left), raised_error(F) for throw(F), or
+%% them), `failed' (no binding left), raised_error(F) for throw(F),
+%% raised_error(F, context(Pred/Arity, Msg)) for throw(F, context(Pred,
+%% Arity, Msg)) (since 2.36.0: the context swipl's PL_error() makes where
+%% it names its predicate, Pred a string literal, Arity an int, Msg a
+%% string literal or none, an unbound message), or
 %% raised(Kind) and limit as a function's. program_call/5 takes
 %% tables(T0) and tables_out(T), the tables as Name-Pairs, each Pairs a
 %% sorted list of Key-Value; and hosts([H-Goal]), the reference's model
@@ -508,6 +512,15 @@ pgc_stmt(fail, c(F, _, T), Env, Env, yes, Es0, Es) :- !,
 pgc_stmt(throw(E), Ctx, Env, Env, yes, Es0, Es) :- !,
     pgc_expr(Ctx, Env, E, TE, Es0, Es1),
     pgc_want(Ctx, throw(E), term, TE, Es1, Es).
+pgc_stmt(throw(E, C), Ctx, Env, Env, yes, Es0, Es) :- !,
+    pgc_expr(Ctx, Env, E, TE, Es0, Es1),
+    pgc_want(Ctx, throw(E, C), term, TE, Es1, Es2),
+    Ctx = c(F, _, _),
+    (   C = context(string(P), int(A), M), pgc_string(P), integer(A),
+        ( M == none ; M = string(MS), pgc_string(MS) )
+    ->  Es2 = Es
+    ;   Es2 = [shape(F, throw(E, C))|Es]
+    ).
 pgc_stmt(table_put(Tb, K, V), Ctx, Env, Env, no, Es0, Es) :- !,
     pgc_table(Ctx, Env, table_put(Tb, K, V), Tb, K, Es0, Es1, VT),
     pgc_expr(Ctx, Env, V, TV, Es1, Es2),
@@ -946,7 +959,7 @@ pgy_term_construct(t_cons/2). pgy_term_construct(t_compound/2). pgy_term_constru
 pgy_term_construct(atom_text/1). pgy_term_construct(int_value/1). pgy_term_construct(functor_name/1).
 pgy_term_construct(functor_arity/1). pgy_term_construct(arg/2). pgy_term_construct(head/1).
 pgy_term_construct(tail/1). pgy_term_construct(unify/2). pgy_term_construct(term_eq/2).
-pgy_term_construct(throw/1). pgy_term_construct(same_cell/2).
+pgy_term_construct(throw/1). pgy_term_construct(throw/2). pgy_term_construct(same_cell/2).
 
 %% Every variable name an expression, a statement or a list of them reads.
 program_reads(Terms, Names) :-
@@ -1135,6 +1148,7 @@ pgi_take(I, N, B, Es) :-
 
 pgi_ball(program_error(K), raised(K)) :- !.
 pgi_ball(pgi_error(F), raised_error(F)) :- !.
+pgi_ball(pgi_error(F, ctx(PI, M)), raised_error(F, C)) :- !, C =.. [context, PI, M].
 pgi_ball(error(evaluation_error(int_overflow), _), raised(int_overflow)) :- !.
 pgi_ball(error(evaluation_error(float_overflow), _), raised(float_overflow)) :- !.
 pgi_ball(pgi_limit, limit) :- !.
@@ -1241,6 +1255,11 @@ pgi_stmt(throw(E), Defs, _, Env, _) :-
     %% swipl's PL_error() and Cocolog's coco_m_type_error() make it
     (   X0 = type_error(Ty, C), var(C), Ty \== variable -> X = instantiation_error ; X = X0 ),
     throw(pgi_error(X)).
+pgi_stmt(throw(E, context(string(P), int(A), M)), Defs, _, Env, _) :-
+    pgi_eval(E, Defs, Env, X),
+    atom_string(PA, P),
+    (   M = string(MS) -> atom_string(MA, MS) ; true ),
+    throw(pgi_error(X, ctx(PA/A, MA))).
 pgi_stmt(table_put(Tb, K, V), Defs, _, Env, normal(Env)) :-
     pgi_evals([K, V], Defs, Env, [XK, XV]),
     pgi_table_update(Tb, XK, put(XV)).

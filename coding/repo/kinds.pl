@@ -48,6 +48,15 @@
 %%     kind_ectx_insert(+SolveText, +Name/Arity, -SolveText2)
 %%     kind_prompt(+Kind, +Parts, +Worktree, -Text)
 %%         what the model is told the writers wrote
+%%
+%% (2.36.0) Where the loop asks the model facts alone (knowledge(facts)),
+%% the predicate's start is the reasoning's too: kind_swipl_function/4
+%% finds swipl's C function of the predicate, kind_rows/3 the module's
+%% predicates (the program's hosts), kind_sibling_text/3 the sibling's
+%% text for the knowledge prompt, kind_sdk_decls/2 the target SDK's
+%% declarations, and kind_program_insert/4 puts the written program
+%% before the module's dispatcher; kind_write/5's no_reader leaves the
+%% reader to that program.
 
 :- module(kinds,
           [ kind_write/3,
@@ -59,13 +68,20 @@
             kind_prompt/4,
             kind_reader/3,
             kind_places/3,
-            kind_message/3
+            kind_message/3,
+            kind_write/5,
+            kind_swipl_function/4,
+            kind_rows/3,
+            kind_sibling_text/3,
+            kind_program_insert/4,
+            kind_sdk_decls/2
           ]).
 
 :- use_module(library(process)).
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/repo/option_ir)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
+:- use_module(library(reasoning/coding/repo/c_reader)).
 
 %% the reader a kind writes
 kind_reader(option_list(N/A, _, P, Srcs), Spec, Reader) :-
@@ -80,21 +96,31 @@ kind_write(K, W, Parts) :-
     kind_write(K, W, [], Parts).
 
 kind_write(K, W, Answers, Parts) :-
-    kind_write_main(K, W, Parts0),
+    kind_write(K, W, Answers, [], Parts).
+
+%% kind_write(+Kind, +Worktree, +Answers, +Options, -Parts): Options
+%% no_reader where the predicate's program, written later from the facts
+%% (2.36.0), holds the reader
+kind_write(K, W, Answers, Options, Parts) :-
+    kind_write_main(K, W, Options, Parts0),
     kind_write_autoload(K, W, Parts1),
     kind_write_raisers(Answers, W, Parts2),
     append([Parts0, Parts1, Parts2], Parts).
 
-kind_write_main(K, W, Parts) :-
+kind_write_main(K, W, Options, Parts) :-
     K = option_list(N/A, M, P, _),
-    kind_reader(K, _, Reader),
     atomic_list_concat(['modules/', M, '/', M, '.cicili'], MF),
     kind_read(W, MF, T0),
-    kind_reader_insert(T0, N/A, Reader, T1),
+    (   memberchk(no_reader, Options)
+    ->  T1 = T0, RParts = []
+    ;   kind_reader(K, _, Reader),
+        kind_reader_insert(T0, N/A, Reader, T1),
+        kind_lines(Reader, RL),
+        RParts = [part(reader(P), MF, RL)]
+    ),
     kind_row_insert(T1, N/A, P, T2),
     kind_write_file(W, MF, T2),
-    kind_lines(Reader, RL),
-    Parts0 = [part(reader(P), MF, RL), part(row(N/A, P), MF, 1)],
+    append(RParts, [part(row(N/A, P), MF, 1)], Parts0),
     (   kind_swipl_system(N/A)
     ->  SF = 'lib/solve.cicili',
         kind_read(W, SF, S0),
@@ -326,6 +352,102 @@ kind_part_line(row(N/A, P), F, _, L) :-
     format(atom(L), '- the row ("~w" ~w ~w) of the module''s predicate table in ~w;', [N, A, P, F]).
 kind_part_line(error_context(N/A), F, _, L) :-
     format(atom(L), '- the row ("~w" ~w) of *error-contexts* in ~w, so its errors name system:~w/~w as swipl''s do.', [N, A, F, N, A]).
+
+%% ---- the predicate from swipl's C (2.36.0, stage 5's general path, 5h) -----------
+
+%% swipl's build: the macros its sources are read with (threads on)
+kind_swipl_defined(['O_PLMT']).
+
+%% kind_swipl_function(+Kind, -Text, -CName, -Defined): the C function of
+%% swipl's that implements the predicate, by swipl's own registration of
+%% it (FRG or PRED_IMPL), from the first source that reads it whole
+kind_swipl_function(option_list(N/A, _, _, Srcs), Text, CName, Ds) :-
+    findall(T, ( member(S, Srcs), read_file_to_codes(S, Cs), atom_codes(T, Cs) ), Ts),
+    atomic_list_concat(Ts, '\n', All),
+    option_registrations(All, Regs),
+    memberchk(N/A-R, Regs),
+    ( R = pred(_, CName) -> true ; CName = R ),
+    kind_swipl_defined(Ds),
+    member(Text, Ts),
+    catch(c_function(Text, CName, [defined(Ds)], _), error(_, _), fail), !.
+
+%% kind_rows(+Kind, +Worktree, -Rows): the module's predicate table, each
+%% Name/Arity-CFunction
+kind_rows(option_list(_, M, _, _), W, Rows) :-
+    atomic_list_concat(['modules/', M, '/', M, '.cicili'], MF),
+    kind_read(W, MF, T),
+    atomic_list_concat(Ls, '\n', T),
+    findall(Nm/A-Fn, ( member(L, Ls), kind_row_of(L, Nm, A, Fn) ), Rows0),
+    list_to_set(Rows0, Rows).
+
+kind_row_of(L, Nm, A, Fn) :-
+    sub_atom(L, B, _, _, '("'), B1 is B + 2,
+    sub_atom(L, B1, _, 0, R0),
+    sub_atom(R0, E, _, _, '"'), !,
+    sub_atom(R0, 0, E, _, Nm),
+    E1 is E + 1, sub_atom(R0, E1, _, 0, R1),
+    split_string(R1, " )", " )", Ws0), exclude([X]>>string_length(X, 0), Ws0, [AS, FS|_]),
+    number_string(A, AS), integer(A),
+    atom_string(Fn, FS), atom(Fn),
+    sub_atom(Fn, 0, 1, _, C), char_type(C, csymf).
+
+%% the text of the sibling's function in the module ('' where there is no
+%% sibling): from its (func line to the blank line after it
+kind_sibling_text(option_list(N/A, M, _, _), W, Text) :-
+    atomic_list_concat(['modules/', M, '/', M, '.cicili'], MF),
+    kind_read(W, MF, T),
+    atomic_list_concat(Ls, '\n', T),
+    (   kind_sibling_fn(Ls, N/A, Fn),
+        format(atom(Head), '(func ~w (', [Fn]),
+        sub_atom(T, B, _, _, Head),
+        sub_atom(T, B, _, 0, R0),
+        ( sub_atom(R0, E, _, _, '\n\n') -> sub_atom(R0, 0, E, _, Body) ; Body = R0 )
+    ->  atom_concat('  ', Body, Text)
+    ;   Text = ''
+    ).
+
+%% kind_sdk_decls(+Worktree, -Decls): Name-N for each coco_m_* function
+%% lib/sdk.cicili declares, N its parameters (the engine among them)
+kind_sdk_decls(W, Decls) :-
+    kind_read(W, 'lib/sdk.cicili', T),
+    findall(Fn-N, kind_sdk_decl(T, Fn, N), Decls0),
+    list_to_set(Decls0, Decls).
+
+kind_sdk_decl(T, Fn, N) :-
+    sub_atom(T, B, _, _, '(func coco_m_'), B1 is B + 6,
+    sub_atom(T, B1, _, 0, R0),
+    once(sub_atom(R0, E, _, _, ' (')),
+    sub_atom(R0, 0, E, _, Fn),
+    E1 is E + 2, sub_atom(R0, E1, _, 0, R1),
+    atom_codes(R1, Cs),
+    kind_groups(Cs, 0, 0, N).
+
+%% the groups at the top of a parameter list up to its closing bracket
+kind_groups([], _, N, N).
+kind_groups([C|Cs], D, N0, N) :-
+    (   C =:= 0'( -> ( D =:= 0 -> N1 is N0 + 1 ; N1 = N0 ), D1 is D + 1, kind_groups(Cs, D1, N1, N)
+    ;   C =:= 0') -> ( D =:= 0 -> N = N0 ; D1 is D - 1, kind_groups(Cs, D1, N0, N) )
+    ;   kind_groups(Cs, D, N0, N)
+    ).
+
+%% the predicate's program in the module, before the line that emits its
+%% dispatcher: after every function it can call. Between two marks, so a
+%% later attempt's program takes the place of the earlier one's.
+kind_program_insert(T0, N/A, Prog, T) :-
+    format(atom(Begin), '  ;;; <the reasoning''s program for ~w/~w>', [N, A]),
+    format(atom(End), '  ;;; </the reasoning''s program for ~w/~w>', [N, A]),
+    atomic_list_concat([Begin, '\n', Prog, '\n', End, '\n'], Block),
+    (   sub_atom(T0, B, _, _, Begin), sub_atom(T0, EB, EL, _, End), EB > B
+    ->  sub_atom(T0, 0, B, _, Pre), EE is EB + EL + 1,
+        sub_atom(T0, EE, _, 0, Post),
+        atomic_list_concat([Pre, Block, Post], T)
+    ;   sub_atom(T0, D, _, _, '(coco-emit-module-dispatch'),
+        sub_atom(T0, 0, D, _, Pre0),
+        findall(I, sub_atom(Pre0, I, 1, _, '\n'), Is), last(Is, LS),
+        L1 is LS + 1,
+        sub_atom(T0, 0, L1, _, Pre), sub_atom(T0, L1, _, 0, Post),
+        atomic_list_concat([Pre, Block, '\n', Post], T)
+    ).
 
 %% ---- files ------------------------------------------------------------------------
 

@@ -146,17 +146,54 @@ cicili_text :-
     atom_string(uninstantiation_error, SU),
     check('a raiser the target''s SDK does not declare is refused, naming the formal',
           R2, missing_raiser(t_compound(string(SU), [var(id)]))),
-    findall(K-R, ( member(K-Body, [t_var-[if(unify(var(x), t_var), [succeed], [fail])],
+    atom_string(a, SA),
+    findall(K-R, ( member(K-Body, [t_string-[if(unify(var(x), t_string(string(SA))), [succeed], [fail])],
                                   term_eq-[if(term_eq(var(x), var(x)), [succeed], [fail])],
                                   mul-[assign(n, binary(mul, int(2), int(3))), succeed]]),
                    catch(( program_cicili(program(u, [function(f, [param(x, term)], pred, Body)]), [], _), R = written ),
                          error(unsupported(U), _), ( U = binary(Op, _, _) -> R = unsupported(Op) ; U = Op0 -> R = unsupported(Op0) ))),
             Rs),
     check('what the writer does not write yet is refused, never written wrong',
-          Rs, [t_var-unsupported(t_var), term_eq-unsupported(term_eq(var(x), var(x))), mul-unsupported(mul)]),
+          Rs, [t_string-unsupported(t_string(string(SA))), term_eq-unsupported(term_eq(var(x), var(x))), mul-unsupported(mul)]),
+    cicili_new_forms,
     catch(( program_cicili(program(r, [function(f, [param(x, term)], pred, [if(call(f, [var(x)]), [succeed], [fail])])]), [], _), R3 = written ),
           error(unsupported(U3), _), R3 = U3),
     check('a recursion is refused (no declarations written yet)', R3, recursion(f)).
+
+%% the forms 2.36.0 added: a fresh variable and a compound made from a
+%% skeleton's text, a table's first entries and its own copy of a string
+%% key, the module's entry, a raise as the target's SDK declares it
+cicili_new_forms :-
+    atom_string(main, SM), atom_string(goal, SG), atom_string(p, SP),
+    atom_string('2-nd argument', SMsg), atom_string(uninstantiation_error, SUE),
+    W = program(w, [table(names, string, int, [SM-1]),
+                    host(hcall, [term], pred),
+                    function(p, [param(x, term), param(y, term)], pred,
+                             [ assign(v, t_var),
+                               if(unary(not, host(hcall, [t_compound(string(SG), [var(x), var(v)])])), [fail], []),
+                               if(table_has(names, atom_text(var(x))), [throw(t_compound(string(SUE), [var(x)]), context(string(SP), int(2), string(SMsg)))], []),
+                               table_put(names, atom_text(var(x)), int(2)),
+                               table_remove(names, atom_text(var(x))),
+                               if(unary(not, unify(var(y), var(v))), [throw(t_compound(string(SUE), [var(y)]))], []),
+                               succeed ])]),
+    program_check(W, WEs),
+    program_cicili(W, [prefix(w_), entry(w_entry, p), sdk_decls([coco_m_uninstantiation_error-5])], WT),
+    loop_brackets(WT, WB),
+    findall(N, ( member(N, ['(coco_m_read_term e "_")', '(coco_m_read_term e "\'goal\'(_,_)")', '(coco_m_unify e (coco_m_arg e',
+                            '(static) (var int w_names_ready . 0)', '(strdup "main")', '(var char * w_names_k [256])',
+                            '(strdup (coco_m_atom', '(free (nth', '(func w_entry ((coco_engine * e) (size_t g)) (out int)',
+                            '(return (w_p e (coco_m_arg e g 0) (coco_m_arg e g 1)))',
+                            '(coco_m_uninstantiation_error e x "p" 2 "2-nd argument")',
+                            '(coco_m_uninstantiation_error e y nil 0 nil)']),
+                 \+ sub_atom(WT, _, _, _, N) ), WMissing),
+    check('a fresh variable and a compound from a skeleton''s text, a table''s first entries and its copy of a string key, the module''s entry, a raise as the SDK declares it',
+          WEs-WB-WMissing, []-0-[]),
+    program_call(W, p, [abc, Y1], [hosts([hcall-cicili_m_call]), tables_out(T1)], O1),
+    program_call(W, p, [main, _], [hosts([hcall-cicili_m_call])], O2),
+    check('in the reference: the table''s first entry there, a raise with its context, a key put and removed', O1-Y1-T1-O2,
+          succeeded-7-[names-[SM-1]]-raised_error(uninstantiation_error(main), context(p/2, '2-nd argument'))).
+
+cicili_m_call([goal(_, 7)], true).
 
 %% A target whose language this machine has, else the section says so.
 tp_here(cocolog).

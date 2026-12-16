@@ -18,6 +18,20 @@
 %%                    raiser not among them is refused as
 %%                    missing_raiser(Formal) (without the option every
 %%                    raiser of the map is taken as there)
+%%     sdk_decls(Ds)  (since 2.36.0) Name-N for each function the target's
+%%                    SDK declares, N its parameters: a raiser is called
+%%                    as declared (db360be's coco_m_uninstantiation_error
+%%                    takes the predicate, its arity and a message)
+%%     entry(C, F)    (since 2.36.0) a function C of the module's
+%%                    predicate table, `(func C ((coco_engine * e) (size_t
+%%                    g)) (out int))', which calls the predicate F with the
+%%                    goal's arguments, written last and not static
+%%
+%% (2.36.0) A fresh variable and a compound made (t_var, t_compound) are
+%% read from a skeleton's text, `'name'(_, ...)', by coco_m_read_term,
+%% the SDK's one way to make a term with variables, and each argument
+%% unified in. A table's first entries are put by its find at its first
+%% use; a string key is the table's own copy (strdup), freed when it goes.
 %%
 %% THE RULES the live runs of stage 5 taught are properties of this
 %% writer, not checks of a model's text: a local is declared once, at the
@@ -39,9 +53,9 @@
 %% the writer's own over the SDK (the list's cell and its end), where the
 %% SDK reads otherwise than Prolog does: coco_m_is_atom is true of [], so
 %% an atom is that and no []. Refused as unsupported(What): a construct
-%% this writer does not write yet (t_var, t_string, t_compound outside a
-%% throw, term_eq, lists of values, string operations other than eq and
-%% ne, floats, mul, quot, rem, neg, abs), never written wrong.
+%% this writer does not write yet (t_string, term_eq, lists of values,
+%% string operations other than eq and ne, floats, mul, quot, rem, neg,
+%% abs), never written wrong.
 
 :- use_module(library(reasoning/coding/ir/program)).
 
@@ -56,14 +70,15 @@ program_cicili(Program, Options, Text) :-
     once(cw_throwing(Defs, Throwing)),
     cw_order(Defs, Order),
     findall(T, ( member(record(R, Fs), Defs), cw_record(P, R, Fs, T) ), RTs),
-    findall(T, ( member(table(Tb, KT, VT), Defs), cw_table(P, Tb, KT, VT, T) ), TTs),
+    findall(T, ( pg_table(Defs, Tb, KT, VT, Init), cw_table(P, Tb, KT, VT, Init, T) ), TTs),
     nb_setval('$cw_helpers', []),
     findall(T, ( member(F, Order), memberchk(function(F, Ps, Ty, B), Defs),
                  cw_function(P, Program, Throwing, function(F, Ps, Ty, B), T) ), FTs),
     nb_getval('$cw_helpers', Hs0), sort(Hs0, Hs),
     findall(T, ( member(H, Hs), cw_helper(P, H, T) ), HTs),
+    findall(T, ( memberchk(entry(CE, FE), Options), cw_entry(P, Defs, CE, FE, T) ), ETs),
     append([[';;; written by the reasoning from a program of the IR (coding/compiler/cicili.pl),\n;;; over Cocolog\'s module SDK; do not edit by hand: write the program again\n'],
-            RTs, TTs, HTs, FTs], Parts),
+            RTs, TTs, HTs, FTs, ETs], Parts),
     atomic_list_concat(Parts, '\n', Text).
 
 cw_unsupported(What) :-
@@ -84,7 +99,7 @@ cw_throwing_fix(Defs, T0, T) :-
 %% a raise in the body itself: a throw, an add or a sub, a host predicate
 cw_raises_here(B) :-
     cw_sub(B, X),
-    (   X = throw(_) ; X = binary(add, _, _) ; X = binary(sub, _, _) ; X = raise(_) ; X = host(_, _) ), !.
+    (   X = throw(_) ; X = throw(_, _) ; X = binary(add, _, _) ; X = binary(sub, _, _) ; X = raise(_) ; X = host(_, _) ), !.
 
 cw_sub(X, X).
 cw_sub(X, Y) :- compound(X), X =.. [_|As], member(A, As), cw_sub(A, Y).
@@ -161,6 +176,16 @@ cw_default_text(string(S), T) :- cw_string_text(S, T).
 cw_int_text(N, T) :-
     (   N =:= -9223372036854775808 -> T = '(- -9223372036854775807 1)' ; format(atom(T), '~d', [N]) ).
 
+%% the text of a compound's skeleton, its name quoted and an anonymous
+%% variable an argument: `'name'(_,_)'; a name a quote or a backslash would
+%% need escaping in is refused
+cw_skeleton(S, As, T) :-
+    (   ( sub_string(S, _, _, _, "'") ; sub_string(S, _, _, _, "\\") ; sub_string(S, _, _, _, "\"") ; sub_string(S, _, _, _, "\n") )
+    ->  cw_unsupported(name_escape(S))
+    ;   length(As, N), length(Us, N), maplist(=('_'), Us), atomic_list_concat(Us, ',', UT),
+        format(atom(T), '"\'~w\'(~w)"', [S, UT])
+    ).
+
 cw_string_text(S, T) :-
     (   sub_string(S, _, _, _, "\\") ; sub_string(S, _, _, _, "\"") ; sub_string(S, _, _, _, "\n") )
     ->  cw_unsupported(string_escape(S))
@@ -168,22 +193,51 @@ cw_string_text(S, T) :-
 
 %% ---- tables: the module's state, a fixed room of 256 ------------------------------
 
-cw_table(P, Tb, KT, VT, Text) :-
+cw_table(P, Tb, KT, VT, Init, Text) :-
     cw_name(P, Tb, N),
-    cw_ctype(P, KT, CK), cw_ctype(P, VT, CV),
-    (   KT == string -> Same = '(== 0 (strcmp (nth i ~w_k) k))' ; Same = '(== (nth i ~w_k) k)' ),
+    cw_ctype(P, KT, CK0), cw_ctype(P, VT, CV),
+    (   KT == string -> CK = 'char *', Same = '(== 0 (strcmp (nth i ~w_k) k))' ; CK = CK0, Same = '(== (nth i ~w_k) k)' ),
     format(atom(SameT), Same, [N]),
+    length(Init, NI),
+    findall(L, ( nth0(I, Init, K-V), cw_init_entry(N, KT, VT, I, K, V, L) ), Ls),
+    (   Init == []
+    ->  Ready = '', InitT = ''
+    ;   format(atom(Ready), '  (static) (var int ~w_ready . 0)~n', [N]),
+        atomic_list_concat(Ls, ' ', LT),
+        format(atom(InitT), '        (if (not ~w_ready) (block (set ~w_ready 1) ~w (set ~w_n ~w)))~n', [N, N, LT, N, NI])
+    ),
     format(atom(Text),
 '  (static) (var ~w ~w_k [256])
   (static) (var ~w ~w_v [256])
   (static) (var int ~w_n . 0)
-
+~w
   (static)
   (func ~w_find ((~w k)) (out int)
-        (for ((int i . 0)) (< i ~w_n) ((++ i))
+~w        (for ((int i . 0)) (< i ~w_n) ((++ i))
           (if ~w (return i)))
         (return -1))
-', [CK, N, CV, N, N, N, CK, N, SameT]).
+', [CK, N, CV, N, N, Ready, N, CK0, InitT, N, SameT]).
+
+%% a first entry, put at the table's first use: a string key its copy
+cw_init_entry(N, KT, VT, I, K, V, L) :-
+    cw_literal(KT, K, CK), cw_literal(VT, V, CV),
+    (   KT == string
+    ->  format(atom(L), '(set (nth ~w ~w_k) (strdup ~w)) (set (nth ~w ~w_v) ~w)', [I, N, CK, I, N, CV])
+    ;   format(atom(L), '(set (nth ~w ~w_k) ~w) (set (nth ~w ~w_v) ~w)', [I, N, CK, I, N, CV])
+    ).
+
+cw_literal(int, X, X).
+cw_literal(bool, true, 1).
+cw_literal(bool, false, 0).
+cw_literal(string, S, C) :- cw_string_text(S, C).
+
+%% the module's predicate: the goal's arguments, the predicate called
+cw_entry(P, Defs, CE, FE, Text) :-
+    memberchk(function(FE, Ps, pred, _), Defs),
+    cw_name(P, FE, N),
+    findall(A, ( nth0(I, Ps, _), format(atom(A), '(coco_m_arg e g ~w)', [I]) ), As),
+    atomic_list_concat([N, e|As], ' ', CallT),
+    format(atom(Text), '  ;;; the module''s predicate: its goal''s arguments to ~w\n  (func ~w ((coco_engine * e) (size_t g)) (out int)\n        (return (~w)))\n', [N, CE, CallT]).
 
 %% ---- helpers over the SDK, written once where a function uses them ----------------
 
@@ -370,6 +424,22 @@ cw_stmt(throw(F), Ctx, Ind, T) :- !,
     cw_raiser(F, Ctx, Pre, C),
     format(atom(L), '(return ~w)', [C]),
     cw_lines(Pre, Ind, L, T).
+%% (2.36.0) a raise whose context names its predicate, as swipl's
+%% PL_error("name", arity, ...) does: by the SDK's raiser that takes the
+%% predicate, where the target's SDK declares one so; else the raiser
+%% alone, its context the target's own
+cw_stmt(throw(F, context(string(P), int(A), M)), Ctx, Ind, T) :- !,
+    (   F = t_compound(string("uninstantiation_error"), [X]),
+        cw_sdk_params(coco_m_uninstantiation_error, 5)
+    ->  cw_sdk_has(coco_m_uninstantiation_error, F),
+        cw_expr(X, Ctx, Pre, CX),
+        cw_string_text(P, CP),
+        ( M = string(MS) -> cw_string_text(MS, CM) ; CM = nil ),
+        format(atom(L), '(return (coco_m_uninstantiation_error e ~w ~w ~w ~w))', [CX, CP, A, CM])
+    ;   cw_raiser(F, Ctx, Pre, C),
+        format(atom(L), '(return ~w)', [C])
+    ),
+    cw_lines(Pre, Ind, L, T).
 cw_stmt(raise(K), _, Ind, T) :- !,
     format(atom(L), '(return (coco_m_error e "~w" "the program raised it"))', [K]),
     cw_lines([], Ind, L, T).
@@ -393,17 +463,25 @@ cw_stmt(table_put(Tb, K, V), Ctx, Ind, T) :- !,
     append(P1, P2, Pre),
     Ctx = ctx(P, _, _, _, _, _), cw_name(P, Tb, N),
     cw_temp(int, I),
-    format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (block (if (>= ~w_n 256) (return (coco_m_resource_error e "table"))) (set ~w ~w_n) (set ~w_n (+ ~w_n 1)))) (set (nth ~w ~w_k) ~w) (set (nth ~w ~w_v) ~w))',
-           [I, N, CK, I, N, I, N, N, N, I, N, CK, I, N, CV]),
+    (   cw_table_key(Ctx, Tb, string)
+    ->  format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (block (if (>= ~w_n 256) (return (coco_m_resource_error e "table"))) (set (nth ~w_n ~w_k) (strdup ~w)) (if (== (nth ~w_n ~w_k) nil) (return (coco_m_resource_error e "memory"))) (set ~w ~w_n) (set ~w_n (+ ~w_n 1)))) (set (nth ~w ~w_v) ~w))',
+               [I, N, CK, I, N, N, N, CK, N, N, I, N, N, N, I, N, CV])
+    ;   format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (block (if (>= ~w_n 256) (return (coco_m_resource_error e "table"))) (set ~w ~w_n) (set ~w_n (+ ~w_n 1)))) (set (nth ~w ~w_k) ~w) (set (nth ~w ~w_v) ~w))',
+               [I, N, CK, I, N, I, N, N, N, I, N, CK, I, N, CV])
+    ),
     cw_lines(Pre, Ind, L, T).
 cw_stmt(table_remove(Tb, K), Ctx, Ind, T) :- !,
     cw_expr(K, Ctx, Pre, CK),
     Ctx = ctx(P, _, _, _, _, _), cw_name(P, Tb, N),
     cw_temp(int, I),
-    format(atom(L), '(block (set ~w (~w_find ~w)) (if (>= ~w 0) (block (set ~w_n (- ~w_n 1)) (set (nth ~w ~w_k) (nth ~w_n ~w_k)) (set (nth ~w ~w_v) (nth ~w_n ~w_v)))))',
-           [I, N, CK, I, N, N, I, N, N, N, I, N, N, N]),
+    (   cw_table_key(Ctx, Tb, string) -> format(atom(Fr), '(free (nth ~w ~w_k)) ', [I, N]) ; Fr = '' ),
+    format(atom(L), '(block (set ~w (~w_find ~w)) (if (>= ~w 0) (block ~w(set ~w_n (- ~w_n 1)) (set (nth ~w ~w_k) (nth ~w_n ~w_k)) (set (nth ~w ~w_v) (nth ~w_n ~w_v)))))',
+           [I, N, CK, I, Fr, N, N, I, N, N, N, I, N, N, N]),
     cw_lines(Pre, Ind, L, T).
 cw_stmt(S, _, _, _) :- cw_unsupported(S).
+
+%% the key type of a table of the program
+cw_table_key(ctx(_, program(_, Defs), _, _, _, _), Tb, KT) :- once(pg_table(Defs, Tb, KT, _, _)).
 
 cw_lines_only(Pre, Ind, T) :-
     cw_ind(Ind, Pad),
@@ -439,12 +517,20 @@ cw_raiser_(t_compound(string(K), [t_atom(string(A))]), _, [], C, Fn) :-
     format(atom(C), '(~w e "~w")', [Fn, A]).
 cw_raiser_(t_compound(string("uninstantiation_error"), [X]), Ctx, Pre, C, coco_m_uninstantiation_error) :- !,
     cw_expr(X, Ctx, Pre, CX),
-    format(atom(C), '(coco_m_uninstantiation_error e ~w)', [CX]).
+    (   cw_sdk_params(coco_m_uninstantiation_error, 5)
+    ->  format(atom(C), '(coco_m_uninstantiation_error e ~w nil 0 nil)', [CX])
+    ;   format(atom(C), '(coco_m_uninstantiation_error e ~w)', [CX])
+    ).
 cw_raiser_(t_compound(string(K), [t_atom(string(A)), X]), Ctx, Pre, C, coco_m_error_msg) :- !,
     cw_expr(X, Ctx, Pre, CX),
     format(atom(C), '(coco_m_error_msg e "~w" "~w" nil ~w nil)', [K, A, CX]).
 cw_raiser_(t_compound(string(K), [t_atom(string(A))]), _, [], C, coco_m_error_msg) :-
     format(atom(C), '(coco_m_error_msg e "~w" "~w" nil (cast size_t -1) nil)', [K, A]).
+
+%% the parameters a function of the target's SDK takes, the engine among
+%% them, as sdk_decls([Name-N]) says (2.36.0)
+cw_sdk_params(Fn, N) :-
+    nb_getval('$cw_opts', Os), memberchk(sdk_decls(Ds), Os), memberchk(Fn-N, Ds).
 
 cw_sdk_has(Fn, F) :-
     nb_getval('$cw_opts', Os),
@@ -545,6 +631,16 @@ cw_expr(t_atom(S), Ctx, Pre, C) :- !,
 cw_expr(t_int(I), Ctx, Pre, C) :- !,
     cw_expr(I, Ctx, Pre, CI), format(atom(C), '(coco_m_new_int e ~w)', [CI]).
 cw_expr(t_nil, _, [], '(coco_m_nil e)') :- !.
+cw_expr(t_var, _, [], '(coco_m_read_term e "_")') :- !.
+cw_expr(t_compound(string(S), []), Ctx, Pre, C) :- !, cw_expr(t_atom(string(S)), Ctx, Pre, C).
+cw_expr(t_compound(string(S), As), Ctx, Pre, C) :- !,
+    cw_skeleton(S, As, Sk),
+    findall(PA-CA, ( member(A, As), cw_expr(A, Ctx, PA, CA) ), PCs),
+    findall(PA, member(PA-_, PCs), PAs), append(PAs, Pre0),
+    cw_temp(size_t, C),
+    format(atom(L0), '(set ~w (coco_m_read_term e ~w))', [C, Sk]),
+    findall(L, ( nth0(I, PCs, _-CA), format(atom(L), '(coco_m_unify e (coco_m_arg e ~w ~w) ~w)', [C, I, CA]) ), Ls),
+    append([Pre0, [L0], Ls], Pre).
 cw_expr(t_cons(H, R), Ctx, Pre, C) :- !,
     cw_expr(H, Ctx, PH, CH), cw_expr(R, Ctx, PR, CR), append(PH, PR, Pre),
     format(atom(C), '(coco_m_cons e ~w ~w)', [CH, CR]).

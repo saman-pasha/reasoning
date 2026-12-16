@@ -1,0 +1,195 @@
+%% library(reasoning/coding/repo/knowledge) -- the knowledge step: the
+%% facts the reasoning asks the model, and the reading of its answer
+%% (2.36.0; REPOSITORY-PLAN.md, stage 5's general path, step 5h).
+%%
+%% The model is a knowledge base: it is asked what swipl's names are in
+%% the target, and its reply is read as facts and nothing else. Every line
+%% that is no fact of the grammar below is dropped and counted, code among
+%% them: the reasoning writes all the code itself, from swipl's C, the
+%% facts and the IR's writers.
+%%
+%%     knowledge_prompt(+Ask, -System, -User)
+%%     knowledge_repair_prompt(+Ask, +Facts, +Differs, -System, -User)
+%%     knowledge_parse(+Reply, +Keys, -Facts, -Refused)
+%%     knowledge_fact(?Fact)
+%%     knowledge_merge(+Old, +New, -Facts)
+%%
+%% Ask is ask(PI, CName, Missing, CText, Module, Rows, SiblingText): the
+%% predicate N/A, swipl's C function and its source text, the keys no fact
+%% covers, the module, its predicate table as Name/Arity-CFunction, and
+%% the text of the sibling's function in the module ('' where there is
+%% none). Differs is the text of the goals the built predicate still
+%% answers otherwise than swipl.
+%%
+%% THE GRAMMAR (knowledge_fact/1) is swipl_ir.pl's: fact(Key, Meaning),
+%% Key an atom, Meaning none, value(V), sibling, call(Goal),
+%% state(Tb, KT, VT, Init), helper or gap(Why); and fact(sibling, Head).
+%% A term of no such shape is no fact, whatever else it is.
+
+:- module(knowledge,
+          [ knowledge_prompt/3,
+            knowledge_repair_prompt/5,
+            knowledge_parse/4,
+            knowledge_fact/1,
+            knowledge_merge/3
+          ]).
+
+%% ---- the grammar ---------------------------------------------------------------
+
+knowledge_fact(fact(sibling, Head)) :- !,
+    compound(Head), Head =.. [N|As], atom(N),
+    forall(member(A, As), ( A = arg(I), integer(I), I >= 1 ; A == new )).
+knowledge_fact(fact(K, M)) :-
+    atom(K), kn_meaning(M).
+
+kn_meaning(none).
+kn_meaning(sibling).
+kn_meaning(helper).
+kn_meaning(gap(W)) :- ( atom(W) ; string(W) ).
+kn_meaning(value(V)) :- kn_value(V).
+kn_meaning(call(G)) :-
+    compound(G), G =.. [N|As], atom(N),
+    forall(member(A, As), kn_goal_arg(A)).
+kn_meaning(state(Tb, KT, VT, Init)) :-
+    atom(Tb), memberchk(KT, [int, string]), memberchk(VT, [int, string, bool]),
+    is_list(Init), forall(member(K-V, Init), ( kn_literal(KT, K), kn_literal(VT, V) )).
+
+kn_value(bool(B)) :- memberchk(B, [true, false]).
+kn_value(int(N)) :- integer(N).
+kn_value(string(S)) :- kn_text(S).
+kn_value(same(N)) :- atom(N).
+kn_value(sibling(I)) :- integer(I), I >= 1.
+
+kn_goal_arg(arg(I)) :- !, integer(I), I >= 1.
+kn_goal_arg(sibling(I)) :- !, integer(I), I >= 1.
+kn_goal_arg(same(N)) :- !, atom(N).
+kn_goal_arg(X) :- ( atom(X) ; integer(X) ), !.
+
+kn_literal(int, X) :- integer(X).
+kn_literal(string, X) :- kn_text(X).
+kn_literal(bool, X) :- memberchk(X, [true, false]).
+
+kn_text(X) :- ( string(X) ; atom(X) ; is_list(X), X \== [], forall(member(C, X), integer(C)) ), !.
+
+%% ---- reading a reply -----------------------------------------------------------
+
+%% knowledge_parse(+Reply, +Keys, -Facts, -Refused): each line that begins
+%% `fact(' and reads, with up to four lines after it, as a fact of the
+%% grammar about a key asked (or the sibling), the last of two about one
+%% key; Refused the count of the reply's other lines that are not blank,
+%% comments or a fence: prose, code, a fact of no key asked
+knowledge_parse(Reply, Keys, Facts, Refused) :-
+    atomic_list_concat(Ls0, '\n', Reply),
+    maplist(kn_trim, Ls0, Ls),
+    kn_scan(Ls, Keys, [], Fs0, 0, Refused),
+    reverse(Fs0, Fs1),
+    kn_last_each(Fs1, Facts).
+
+kn_scan([], _, Fs, Fs, R, R).
+kn_scan([L|Ls], Keys, Fs0, Fs, R0, R) :-
+    (   kn_skip_line(L)
+    ->  kn_scan(Ls, Keys, Fs0, Fs, R0, R)
+    ;   sub_atom(L, 0, _, _, 'fact('), kn_read_fact([L|Ls], 1, T, Rest)
+    ->  (   T = fact(K, _), ( K == sibling ; memberchk(K, Keys) )
+        ->  kn_scan(Rest, Keys, [T|Fs0], Fs, R0, R)
+        ;   R1 is R0 + 1, kn_scan(Rest, Keys, Fs0, Fs, R1, R)
+        )
+    ;   R1 is R0 + 1, kn_scan(Ls, Keys, Fs0, Fs, R1, R)
+    ).
+
+%% a fact over N lines, N up to five
+kn_read_fact(Ls, N, T, Rest) :-
+    N =< 5, length(Ls, Len), N =< Len,
+    length(Take, N), append(Take, Rest0, Ls),
+    atomic_list_concat(Take, ' ', Txt0),
+    (   sub_atom(Txt0, _, 1, 0, '.') -> sub_atom(Txt0, 0, _, 1, Txt) ; Txt = Txt0 ),
+    (   catch(term_to_atom(T0, Txt), _, fail), ground(T0), knowledge_fact(T0)
+    ->  T = T0, Rest = Rest0
+    ;   N1 is N + 1, kn_read_fact(Ls, N1, T, Rest)
+    ).
+
+kn_skip_line(L) :-
+    kn_trim(L, T),
+    (   T == '' ; sub_atom(T, 0, 1, _, '%') ; sub_atom(T, 0, 3, _, '```') ).
+
+kn_blank(C) :- kn_trim(C, '').
+
+%% a text without the layout at its ends, and each run of layout inside
+%% it one space (Cocolog has no normalize_space/2)
+kn_trim(A, T) :-
+    split_string(A, " \t\r\n", " \t\r\n", Ws0),
+    exclude(==(""), Ws0, Ws),
+    atomic_list_concat(Ws, ' ', T).
+
+kn_last_each(Fs, Out) :-
+    findall(K, member(fact(K, _), Fs), Ks0), sort(Ks0, Ks),
+    findall(fact(K, M), ( member(K, Ks), findall(M0, member(fact(K, M0), Fs), Ms), last(Ms, M) ), Out).
+
+%% the facts of New in place of Old's about the same keys
+knowledge_merge(Old, New, Facts) :-
+    findall(fact(K, M), ( member(fact(K, M), Old), \+ memberchk(fact(K, _), New) ), Kept),
+    append(Kept, New, Facts).
+
+%% ---- the prompt ---------------------------------------------------------------
+
+knowledge_prompt(ask(N/A, CName, Missing, CText, Module, Rows, SibText), System, User) :-
+    kn_system(System),
+    kn_meanings(N/A, CName, Meanings),
+    kn_keys_text(Missing, CText, KeysT),
+    kn_target_text(Module, Rows, SibText, TargetT),
+    format(atom(User),
+'# The task~n~nThe reasoning makes Cocolog''s predicate ~w/~w, in modules/~w/~w.cicili, from swipl''s own C function ~w() below, translated by rules. Where that C names swipl''s own machinery, the reasoning needs to know what the name is in Cocolog''s module. Give one fact for each key under "The keys".~n~n~w~n~n# The keys~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
+           [N, A, Module, Module, CName, Meanings, KeysT, CText, TargetT]).
+
+knowledge_repair_prompt(ask(N/A, CName, _, CText, Module, Rows, SibText), Facts, Differs, System, User) :-
+    kn_system(System),
+    kn_meanings(N/A, CName, Meanings),
+    findall(L, ( member(F, Facts), format(atom(L), '~q.', [F]) ), Ls),
+    atomic_list_concat(Ls, '\n', FactsT),
+    kn_target_text(Module, Rows, SibText, TargetT),
+    format(atom(User),
+'# The task~n~nThe reasoning made Cocolog''s predicate ~w/~w, in modules/~w/~w.cicili, from swipl''s own C function ~w() below and the facts that follow. Built, it still answers these goals otherwise than swipl:~n~n~w~n~nWhich facts are wrong? Give each of them again, corrected, as a fact line; give no fact that is right.~n~n# The facts~n~n```~n~w~n```~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
+           [N, A, Module, Module, CName, Differs, FactsT, Meanings, CText, TargetT]).
+
+kn_system('You are a knowledge base about SWI-Prolog''s C sources and about the Cocolog module the reasoning is extending. Answer with facts only, one per line, each a Prolog term `fact(Key, Meaning).` whose Key is one of the keys asked, written exactly as given. Write no code, no explanation and no Markdown: the reasoning writes all the code itself from your facts, and any line that is not such a fact is dropped.').
+
+kn_meanings(_/_, CName, Text) :-
+    format(atom(Text),
+'# The meanings (the Meaning of a fact is one of these)~n~n- `none`: Cocolog has no counterpart, and nothing a caller of the predicate can observe needs one.~n- `value(V)`: it is V in Cocolog: `bool(true)`, `bool(false)`, `int(N)`, `string("S")`, `same(Name)` (the C variable Name of ~w()), `sibling(I)` (the I-th argument of the sibling''s call, after the call).~n- `sibling`: it is a part of the work Cocolog''s sibling predicate does (the key `sibling` says that call).~n- `call(Goal)`: a call of it is Cocolog''s predicate Goal, its arguments `arg(I)` (the I-th argument of the predicate), `sibling(I)`, `same(Name)`, an atom or an integer.~n- `state(Table, KeyType, ValueType, Init)`: a table the reasoning keeps in the module, KeyType `int` or `string`, ValueType `int`, `string` or `bool`, Init the list of Key-Value it starts with.~n- `helper`: a function of swipl''s whose own C (below) the reasoning reads and puts in place.~n- `gap(''Why'')`: Cocolog cannot do it; Why says what differs from swipl.~n~nThe key `sibling` is asked as `fact(sibling, Head)`: Head is the call of Cocolog''s predicate that does the work, each argument `arg(I)` or `new` (a fresh variable it binds).',
+           [CName]).
+
+%% each key, what it is, and the lines of swipl's C it stands in
+kn_keys_text(Keys, CText, Text) :-
+    atomic_list_concat(CLs, '\n', CText),
+    findall(L, ( member(K, Keys), kn_key_line(K, CLs, L) ), Ls),
+    atomic_list_concat(Ls, '\n', Text).
+
+kn_key_line(sibling, _, '- `sibling`: the call of Cocolog''s predicate that does the work (the key `sibling`).') :- !.
+kn_key_line(K, CLs, L) :-
+    kn_key_kind(K, CLs, Kind, Probe),
+    findall(T, ( member(CL, CLs), sub_atom(CL, _, _, _, Probe), kn_trim(CL, T) ), Ts0),
+    list_to_set(Ts0, Ts1),
+    (   Ts1 = [T1, T2|_] -> Ts = [T1, T2] ; Ts = Ts1 ),
+    findall(Q, ( member(T, Ts), format(atom(Q), '`~w`', [T]) ), Qs),
+    atomic_list_concat(Qs, '; ', QT),
+    (   QT == '' -> format(atom(L), '- `~w` (~w)', [K, Kind])
+    ;   format(atom(L), '- `~w` (~w): ~w', [K, Kind, QT])
+    ).
+
+kn_key_kind(K, _, 'a field of the struct', Probe) :-
+    sub_atom(K, B, _, _, '->'), !,
+    sub_atom(K, B, _, 0, Probe).
+kn_key_kind(K, CLs, 'a function', Probe) :-
+    atom_concat(K, '(', Probe), member(CL, CLs), sub_atom(CL, _, _, _, Probe), !.
+kn_key_kind(K, CLs, 'a type', K) :-
+    member(CL, CLs), atom_concat(K, ' *', P), sub_atom(CL, _, _, _, P), !.
+kn_key_kind(K, _, 'a name', K).
+
+kn_target_text(Module, Rows, SibText, Text) :-
+    findall(L, ( member(N/A-F, Rows), format(atom(L), '- ~w/~w: ~w', [N, A, F]) ), Ls),
+    atomic_list_concat(Ls, '\n', RT),
+    (   SibText == ''
+    ->  SibT = ''
+    ;   format(atom(SibT), '~n~n# The sibling''s function in the module, as it stands (Cicili)~n~n```~n~w~n```', [SibText])
+    ),
+    format(atom(Text), '# Cocolog''s module ~w: its predicates and their C functions~n~n~w~w', [Module, RT, SibT]).

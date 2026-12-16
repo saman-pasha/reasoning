@@ -25,9 +25,10 @@
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/coding/repo/fixtures/thread_create_facts)).
+:- use_module(library(reasoning/coding/repo/knowledge)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, loop_rules, loop, kind]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, loop_rules, loop, kind, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -503,16 +504,17 @@ c_read :-
     check('the statements and conditions made the IR''s, and the parts left open', M, measure(7, 14, 43)),
     R = ir(Stmts, Open),
     atom_string(type_error, TE), atom_string(callable, CA), atom_string(uninstantiation_error, UE),
+    atom_string(thread_create, TCS), atom_string('2-nd argument', ArgS),
     (   memberchk(if(unary(not, t_is(callable, var(goal))), [throw(t_compound(string(TE), [t_atom(string(CA)), var(goal)]))], []), Stmts),
         memberchk(if(unary(not, call(options, [var(options), var(o)])), [open(_), fail], []), Stmts),
         memberchk(if(binary(and, unary(not, t_is(var, var(id))),
                          unary(not, binary(and, binary(or, t_is(atom, var(id)), t_is(nil, var(id))),
                                                 binary(and, field(var(o), has_alias),
                                                             binary(eq, atom_text(var(id)), field(var(o), alias_name)))))),
-                     [open(_), throw(t_compound(string(UE), [var(id)]))], []), Stmts),
+                     [open(_), throw(t_compound(string(UE), [var(id)]), context(string(TCS), int(3), string(ArgS)))], []), Stmts),
         memberchk(if(binary(ne, field(var(o), stack_limit), int(0)), [open(_)], [open(_)]), Stmts)
     ->  G = yes ; G = no ),
-    check('the guards: the goal callable, the options read into the record, the id unbound or the alias, an option by its place (&stack is stack_limit, a number read as C reads it: not 0)',
+    check('the guards: the goal callable, the options read into the record, the id unbound or the alias (its context swipl''s PL_error("thread_create", 3, ...) makes), an option by its place (&stack is stack_limit, a number read as C reads it: not 0)',
           G, yes),
     findall(N, ( member(open(_, _, Ns), Open), member(N, Ns) ), All), sort(All, Names),
     findall(N, ( member(N, [alloc_thread, free_thread_info, get_thread, aliasThread, unify_thread_id, pthread_create]),
@@ -603,8 +605,8 @@ ir_facts :-
           Tbs-Hs, [table(aliases, string, int, [MainS-1])]-[th_create, th_detach]),
     forall(member(G-Id-O-Want-Bound,
                   [1-_-[]-raised_error(type_error(callable, 1))-none,
-                   true-foo-[]-raised_error(uninstantiation_error(foo))-none,
-                   true-foo-[alias(b1)]-raised_error(uninstantiation_error(foo))-none,
+                   true-foo-[]-raised_error(uninstantiation_error(foo), context(thread_create/3, '2-nd argument'))-none,
+                   true-foo-[alias(b1)]-raised_error(uninstantiation_error(foo), context(thread_create/3, '2-nd argument'))-none,
                    true-_-[alias(main)]-raised_error(permission_error(create, thread, main))-none,
                    true-_-[alias(zz), detached(true)]-succeeded-zz,
                    true-_-[foo(1)]-succeeded-7,
@@ -1188,5 +1190,147 @@ kind_stub_run(C, Bin, Ci, _) :-
     check('the first attempt''s prompt is kept: Cicili''s guide, the written reader, the repository''s notes',
           PHs, ['## 1. The one-sentence model', '## 4. The complete C core clause index',
                 '(func th_create3_opts_init', 'How Cicili is written (the repository''s notes)']),
+    format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
+    proc_run(Clean, 120000, _, _).
+
+%% ---- the knowledge step (2.36.0, stage 5's general path, 5h2) -------------------
+%%
+%% The model is asked facts and nothing else: its reply is read as facts of
+%% swipl_ir.pl's grammar about the keys asked (coding/repo/knowledge.pl),
+%% every other line dropped and counted, code among them. The kind finds
+%% swipl's C function of the predicate, the module's predicates as hosts,
+%% the sibling's text for the prompt, the target SDK's declarations, and
+%% puts the written program before the module's dispatcher.
+
+knowledge :-
+    section('the knowledge step: facts asked, facts read, code refused'),
+    Reply = 'The facts follow.\n```\nfact(alloc_thread, sibling).\n(func th_create3 ((coco_engine * e) (size_t g)) (out int) (return 1))\nfact(aliasThread,\n     helper).\nfact(nope, wrong(1)).\nfact(threadTable, state(aliases, string, int, ["main"-1])).\nfact(unasked, none).\n% a comment\n```\n',
+    knowledge_parse(Reply, [alloc_thread, aliasThread, threadTable, nope], Fs, Ref),
+    findall(K, member(fact(K, _), Fs), Ks),
+    check('a reply read as facts of the grammar about the keys asked (a fact over two lines too); prose, code, a fact of no meaning and one of a key not asked dropped and counted',
+          Ks-Ref, [aliasThread, alloc_thread, threadTable]-4),
+    findall(F, ( member(F, [fact(a, call(g(arg(1), sibling(2), same(x), b, 3))), fact(a, call(g(foo(1)))),
+                            fact(a, state(t, string, float, [])), fact(a, value(same(x))), fact(a, value(x)),
+                            fact(sibling, h(arg(1), new)), fact(sibling, h(new(2))), fact(a, gap('why'))]),
+                 knowledge_fact(F) ), Good),
+    check('the grammar: a call''s arguments, a table''s types, a value, the sibling''s head, a gap', Good,
+          [fact(a, call(g(arg(1), sibling(2), same(x), b, 3))), fact(a, value(same(x))), fact(sibling, h(arg(1), new)), fact(a, gap(why))]),
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs), atom_codes(CT, Cs),
+    knowledge_prompt(ask(thread_create/3, pl_thread_create, ['PL_thread_info_t->detached', alloc_thread, 'PL_thread_info_t', sibling],
+                         CT, thread, [thread_create/2-th_create], '  (func th_create ((coco_engine * e) (size_t g)) (out int)'),
+                     Sys, User),
+    findall(H, ( member(H, ['- `PL_thread_info_t->detached` (a field of the struct): `info->detached = detached;`',
+                            '- `alloc_thread` (a function): `if ( !(info = alloc_thread()) )`',
+                            '- `PL_thread_info_t` (a type)', '- `sibling`: the call of', '- `gap(''Why'')`',
+                            '- thread_create/2: th_create', '(func th_create ((coco_engine * e)', 'pl_thread_create(term_t goal']),
+                 \+ sub_atom(User, _, _, _, H) ), HMissing),
+    (   sub_atom(User, _, _, _, 'SEARCH') -> Edits = asked ; sub_atom(Sys, _, _, _, 'Write no code') -> Edits = none ; Edits = unsaid ),
+    check('the prompt: each key with what it is and the line of swipl''s C it stands in, the meanings, the module''s predicates and the sibling''s text; no code asked for',
+          HMissing-Edits, []-none),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', F1),
+    absolute_file_name('coding/repo/fixtures/swipl_thread_create.c', F2),
+    K = option_list(thread_create/3, thread, th_create3, [F1, F2]),
+    kind_swipl_function(K, Text, CName, Ds),
+    ( sub_atom(Text, _, _, _, 'aliasThread(int tid') -> From = second ; From = first ),
+    check('swipl''s C function of the predicate by its registration, from the source that reads it whole (the first holds a cut-down copy)',
+          CName-Ds-From, pl_thread_create-['O_PLMT']-second),
+    (   repo_checkout(C)
+    ->  knowledge_kind(C, K)
+    ;   format("  SKIP the kind's module parts: no checkout~n", [])
+    ).
+
+knowledge_kind(C, K) :-
+    scratch(Dir),
+    format(atom(Mk), 'mkdir -p ''~w/modules/thread'' ''~w/lib'' && cd ''~w'' && git show 1c4418c:modules/thread/thread.cicili > ''~w/modules/thread/thread.cicili'' && git show db360be:lib/sdk.cicili > ''~w/lib/sdk.cicili''',
+           [Dir, Dir, C, Dir, Dir]),
+    proc_run(Mk, 60000, _, 0),
+    kind_rows(K, Dir, Rows), length(Rows, NR),
+    (   memberchk(thread_create/2-th_create, Rows), memberchk(thread_detach/1-th_detach, Rows) -> RH = yes ; RH = no ),
+    kind_sibling_text(K, Dir, ST),
+    ( sub_atom(ST, 0, _, _, '  (func th_create ((coco_engine * e) (size_t g)) (out int)') -> SH = yes ; SH = no ),
+    kind_sdk_decls(Dir, Decls),
+    ( memberchk(coco_m_uninstantiation_error-UN, Decls) -> true ; UN = none ),
+    check('the module''s predicates as hosts, the sibling''s text, the SDK''s raiser as it is declared there (db360be''s takes the predicate)',
+          NR-RH-SH-UN, 23-yes-yes-5),
+    atom_concat(Dir, '/modules/thread/thread.cicili', MF),
+    read_file_to_codes(MF, MCs), atom_codes(M0, MCs),
+    kind_program_insert(M0, thread_create/3, '  ;;; qzx first program', M1),
+    kind_program_insert(M1, thread_create/3, '  ;;; qzx second program', M2),
+    aggregate_all(count, sub_atom(M2, _, _, _, ';;; <the reasoning''s program for thread_create/3>'), NB),
+    (   sub_atom(M2, B2, _, _, ';;; qzx second program'), sub_atom(M2, D2, _, _, '(coco-emit-module-dispatch'), B2 < D2,
+        \+ sub_atom(M2, _, _, _, ';;; qzx first program')
+    ->  IH = before_dispatch ; IH = elsewhere ),
+    check('the program before the module''s dispatcher, between marks: a later attempt''s in the place of the earlier one''s',
+          NB-IH, 1-before_dispatch).
+
+%% ---- the loop with no code from the model (2.36.0, 5h2) -----------------------
+%%
+%% thread_create/3 from 1c4418c's tree with db360be's engine files, as the
+%% kind's stub run, with knowledge(facts): the stub answers the facts of
+%% coding/repo/fixtures/thread_create_facts.pl, and the reasoning writes
+%% the whole change. The one goal that still differs is the gap the facts
+%% name, so the loop gives up after its two attempts, measured.
+
+facts_loop :-
+    section('the loop with no code from the model: facts asked, the predicate written by the reasoning'),
+    (   repo_checkout(C2),
+        have_swipl,
+        absolute_file_name(C2, CA),
+        atom_concat(CA, '/cocolog', Bin),
+        exists_file(Bin),
+        (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
+        exists_directory(Ci)
+    ->  facts_stub_run(CA, Bin, Ci)
+    ;   format("  SKIP the run: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
+    ).
+
+facts_stub_run(C, Bin, Ci) :-
+    scratch(Dir),
+    os_pid(Pid),
+    format(atom(Task), 'facts~w', [Pid]),
+    atom_concat(Dir, '/base', BW),
+    format(atom(MkBase), 'cd ''~w'' && git worktree add -q --detach ''~w'' 1c4418c && cd ''~w'' && git checkout -q db360be -- lib/module.cicili lib/sdk.cicili lib/solve.cicili lib/autoload.cicili && git -c user.name=t -c user.email=t@t commit -q -m ''stub base'' && git rev-parse HEAD', [C, BW, BW]),
+    proc_run(MkBase, 120000, BO, 0),
+    atom_codes(BA, BO), atomic_list_concat([Base|_], '\n', BA),
+    format(atom(RmBase), 'cd ''~w'' && git worktree remove --force ''~w''', [C, BW]),
+    proc_run(RmBase, 60000, _, _),
+    format(atom(Prog), '~w/f.pl', [Dir]),
+    absolute_file_name('coding/repo/fixtures/thread_create.md', Props),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Src1),
+    absolute_file_name('coding/repo/fixtures/swipl_thread_create.c', Src2),
+    atom_concat(Dir, '/work', Work),
+    atom_concat(Dir, '/keep', Keep),
+    format(atom(Text),
+           ':- use_module(library(reasoning/coding/repo/loop)).~n:- use_module(library(reasoning/coding/repo/fixtures/thread_create_facts)).~n:- dynamic(reason_live_stub/3).~nmain :- thread_create_facts(Fs), findall(L, ( member(F, Fs), format(atom(L), \'~~q.\', [F]) ), Ls), atomic_list_concat(Ls, \'\\n\', S), assertz(reason_live_stub(pl_thread_create, loop_facts, S)), loop_start(~q, [checkout(~q), base(~q), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(4), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), knowledge(facts), kind(option_list(thread_create/3, thread, th_create3, [~q, ~q]))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), format("~~q.~~n", [result(Steps, Me)]).~n',
+           [Task, C, Base, Props, Work, Keep, Bin, Ci, Src1, Src2, Task, Task]),
+    atom_codes(Text, Codes),
+    write_file_from_codes(Prog, Codes),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' 2>''~w/err.txt''', [Dir, Exe, Dir, Prog, Dir]),
+    proc_run(Cmd, 1800000, O, E),
+    atom_codes(A, O),
+    (   catch(term_to_atom(result(Steps, M), A), _, fail) -> true ; Steps = A, M = none ),
+    check('the steps: the module''s row written, an attempt built and tested, a second that asked which facts are wrong, given up',
+          E-Steps, 0-[chosen, worktree, based, specified, planned, written, patched(1), built(1), tested(1),
+                      patched(2), tested(2), given_up(rounds(2))]),
+    (   M = measure(_, 2, Calls, _, _, Before-After, Broken) -> MR = Calls-Before-After-Broken ; MR = M ),
+    check('four calls of the model, facts alone; 23 goals differed, one now, none moved', MR, 4-23-1-0),
+    format(atom(MF2), '~w/~w/measure-2.pl', [Keep, Task]),
+    format(atom(SF), '~w/~w/spec.pl', [Keep, Task]),
+    (   catch(( loop_read_kept(MF2, Fs2), loop_read_kept(SF, spec(_, _, _, Goals)-_) ), _, fail),
+        findall(G, ( member(current(_, Id, Cur), Fs2), memberchk(required(_, Id, Req), Fs2), Cur \== Req,
+                     memberchk(g(Id, G, _, _), Goals) ), Diff)
+    ->  true ; Diff = none ),
+    check('the goal that still differs is the gap the facts name: no lookup of a thread by name',
+          Diff, ['thread_create(true, _, [inherit_from(nosuch)])']),
+    format(atom(Df), 'cd ''~w'' && git diff --numstat ~w loop/~w/1 -- modules/thread/thread.cicili && git show loop/~w/1:modules/thread/thread.cicili | grep -c ''the reasoning.s program for thread_create/3''', [C, Base, Task, Task]),
+    proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
+    (   sub_atom(DA, _, _, _, 'modules/thread/thread.cicili'), sub_atom(DA, _, _, 0, '2\n') -> DW = program_and_row ; DW = DA ),
+    format(atom(PF), '~w/~w/facts-prompt-1-1.txt', [Keep, Task]),
+    (   catch(read_file_to_codes(PF, PCs), _, fail), atom_codes(PA, PCs),
+        sub_atom(PA, _, _, _, '# The keys'), \+ sub_atom(PA, _, _, _, 'SEARCH')
+    ->  PK = facts_asked ; PK = other ),
+    check('the module holds the reasoning''s program between its marks; the model was asked facts, never edits',
+          DW-PK, program_and_row-facts_asked),
     format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
     proc_run(Clean, 120000, _, _).

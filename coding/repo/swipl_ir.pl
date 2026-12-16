@@ -191,10 +191,10 @@ si_stmt_(expr(id(F)), _, Ir) :- swipl_api(end(F), Ir), !.
 si_stmt_(return(id(F)), _, Ir) :- swipl_api(end(F), Ir), !.
 si_stmt_(return(num(1)), _, succeed) :- !.
 si_stmt_(return(num(0)), _, fail) :- !.
-si_stmt_(return(call(id(F), Args)), Ctx, throw(Formal)) :-
-    si_raise(F, Args, Ctx, Formal), !.
-si_stmt_(expr(call(id(F), Args)), Ctx, throw(Formal)) :-
-    si_raise(F, Args, Ctx, Formal), !.
+si_stmt_(return(call(id(F), Args)), Ctx, Throw) :-
+    si_throw(F, Args, Ctx, Throw), !.
+si_stmt_(expr(call(id(F), Args)), Ctx, Throw) :-
+    si_throw(F, Args, Ctx, Throw), !.
 si_stmt_(if(C, Th, El), Ctx, Ir) :- !,
     si_cond(C, Ctx, IC),
     si_stmts(Th, Ctx, ITh0), exclude(==(skip), ITh0, ITh),
@@ -203,6 +203,23 @@ si_stmt_(if(C, Th, El), Ctx, Ir) :- !,
 si_stmt_(block(Ss), Ctx, Ir) :- !, si_stmts(Ss, Ctx, Ir).
 si_stmt_(S, _, _) :-
     si_names(S, Names), throw(si_open(system, Names)).
+
+%% the throw of a raise; where PL_error names its predicate, with the
+%% context swipl's PL_error() makes, context(Pred/Arity, Msg): the
+%% message given, or an uninstantiation error's `N-th argument' (2.36.0)
+si_throw(F, Args, Ctx, Throw) :-
+    si_raise(F, Args, Ctx, Formal),
+    (   F == 'PL_error', Args = [str(P), num(A), M, id(Code)|Rest], integer(A)
+    ->  si_error_msg(Code, M, Rest, Msg), atom_string(P, PS),
+        Throw = throw(Formal, context(string(PS), int(A), Msg))
+    ;   Throw = throw(Formal)
+    ).
+
+si_error_msg(_, str(M), _, string(S)) :- !, atom_string(M, S).
+si_error_msg('ERR_UNINSTANTIATION', id('NULL'), [num(N)|_], string(S)) :- integer(N), N > 0, !,
+    (   N =:= 1 -> Sf = st ; N =:= 2 -> Sf = nd ; Sf = th ),
+    format(string(S), "~w-~w argument", [N, Sf]).
+si_error_msg(_, _, _, none).
 
 %% a raise: PL_error(_, _, _, ERR_X, Args...) or PL_X_error(...)
 si_raise('PL_error', [_, _, _, id(Code)|Args], Ctx, Formal) :-
@@ -598,7 +615,7 @@ si_rename(X, H, Ls, Sub, Y) :-
 
 %% a helper's return: a raise; FALSE, the failure; TRUE at its end,
 %% nothing; a unification at its end, its test
-si_hreturn(call(id(F), Args), Ctx, _, throw(Formal)) :- si_raise(F, Args, Ctx, Formal), !.
+si_hreturn(call(id(F), Args), Ctx, _, Throw) :- si_throw(F, Args, Ctx, Throw), !.
 si_hreturn(call(id(F), []), _, _, throw(Formal)) :- swipl_api(raise_call(F, 0), Formal), !.
 si_hreturn(E, Ctx, Fail, Ir) :- si_truth_const(E, B), !,
     (   B =:= 0 -> Ir = Fail
@@ -912,6 +929,7 @@ si_tidy1(S, [S]).
 si_end(fail).
 si_end(succeed).
 si_end(throw(_)).
+si_end(throw(_, _)).
 
 %% an assignment of a value with no effect to a variable no statement
 %% reads, taken away, until none is left

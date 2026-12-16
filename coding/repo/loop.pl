@@ -60,13 +60,26 @@
 %% modules([M, ...])), binary(Path) (where no make runs: the build to
 %% run), cases(Cs), slug(S), version(patch | minor), commit(none | local |
 %% push), stop_after(Step), cicili(Dir), ziguratip(Dir), consult(File)
-%% (the file whose consult is the cost measured), seconds(S).
+%% (the file whose consult is the cost measured), seconds(S), and
+%% knowledge(facts) (2.36.0, with kind(K)): THE MODEL WRITES NO CODE. Its
+%% patched step asks the model facts about swipl's names
+%% (coding/repo/knowledge.pl), the knowledge base's answers alone; the
+%% reasoning makes the predicate a program of the IR from swipl's own C
+%% and the facts (swipl_ir.pl's swipl_program/4), writes it in Cicili
+%% (coding/compiler/cicili.pl) and puts it in the module before its
+%% dispatcher. An attempt after one that did not pass asks which facts
+%% are wrong, showing the goals that still differ. Every line of the
+%% change is the reasoning's.
 
 :- use_module(library(process)).
 :- use_module(library(reasoning/coding/repo/oracle)).
 :- use_module(library(reasoning/coding/repo/discover)).
 :- use_module(library(reasoning/coding/repo/notdone)).
 :- use_module(library(reasoning/coding/repo/kinds)).
+:- use_module(library(reasoning/coding/repo/knowledge)).
+:- use_module(library(reasoning/coding/repo/swipl_ir)).
+:- use_module(library(reasoning/coding/repo/options)).
+:- use_module(library(reasoning/coding/compiler/cicili)).
 :- use_module(library(reasoning/live)).
 
 :- dynamic(loop_row/4).
@@ -420,6 +433,9 @@ loop_uniq([X|Xs], [X|Ys]) :-
     loop_uniq(Xs1, Ys).
 
 loop_do(Task, Options, patched(N)) :-
+    memberchk(knowledge(facts), Options), memberchk(kind(K), Options), !,
+    loop_facts_attempt(Task, Options, N, K).
+loop_do(Task, Options, patched(N)) :-
     loop_data(Task, worktree, W),
     loop_data(Task, planned, plan(Kind, Places, Rules, _, Slug, Parts)),
     loop_data(Task, specified, spec(SpecFile, _, _, _, _)),
@@ -552,7 +568,8 @@ loop_do(Task, Options, written) :-
     loop_data(Task, specified, spec(SF, _, _, _, _)),
     loop_read_kept(SF, _-Facts),
     findall(Req, member(required(_, _, Req), Facts), Answers),
-    kind_write(K, W, Answers, Parts),
+    (   memberchk(knowledge(facts), Options) -> KOs = [no_reader] ; KOs = [] ),
+    kind_write(K, W, Answers, KOs, Parts),
     findall(F, member(part(_, F, _), Parts), Fs0), sort(Fs0, Fs),
     findall(['''', F, ''' '], member(F, Fs), Qs0), append(Qs0, Qs1), atomic_list_concat(Qs1, Qs),
     loop_git(W, ['add -- ', Qs], _),
@@ -563,7 +580,10 @@ loop_do(Task, Options, documented) :-
     loop_data(Task, worktree, W),
     memberchk(base(Base), Options),
     loop_last_attempt(Task, N),
-    (   loop_data(Task, written, _)
+    (   memberchk(knowledge(facts), Options)
+    ->  loop_git(W, ['diff --numstat ', Base, ' HEAD'], WrittenStat),
+        ModelStat0 = []
+    ;   loop_data(Task, written, _)
     ->  atomic_list_concat(['loop/', Task, '/0'], W0),
         loop_git(W, ['diff --numstat ', Base, ' ', W0], WrittenStat),
         loop_git(W, ['diff --numstat ', W0, ' HEAD'], ModelStat0)
@@ -605,6 +625,134 @@ loop_good_attempt(Task, N, K) :-
 loop_last_attempt(Task, N) :-
     findall(K, loop_row(Task, _, accepted(K), _), Ks),
     last(Ks, N).
+
+%% ---- the knowledge step (2.36.0, stage 5's general path, 5h) ---------------------
+%%
+%% An attempt of a loop with knowledge(facts): on its branch, from the
+%% tree the attempt begins from, the facts asked in rounds (each a call of
+%% the model, three at most an attempt, within the loop's calls), the
+%% program made from swipl's C and the facts, written in Cicili and put in
+%% the module, with the test file; its row patch(FactsFile, Written,
+%% Failed, What, Model), Written 1 where the program was made, Failed
+%% [open(Keys)] where facts were still missing.
+
+loop_facts_attempt(Task, Options, N, K) :-
+    loop_data(Task, worktree, W),
+    loop_data(Task, planned, plan(_, _, _, _, Slug, _)),
+    loop_data(Task, specified, spec(SpecFile, _, _, _, _)),
+    loop_read_kept(SpecFile, Spec-_),
+    loop_attempt_from(Task, Options, N, From),
+    atomic_list_concat(['loop/', Task, '/', N], Branch),
+    loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
+    loop_facts_last(Task, N, Facts0),
+    nb_setval('$loop_facts_calls', 0),
+    reason_live_stats(S0),
+    loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result),
+    reason_live_stats(S1),
+    loop_stats_delta(S0, S1, Model0),
+    loop_stat(S0, S1, cache_hits, Hits),
+    loop_asked(Model0, Hits, Model),
+    format(atom(FName), 'facts-~w.pl', [N]),
+    loop_keep(Task, Options, FName, Facts, FactsFile),
+    (   Result = program(P, _)
+    ->  K = option_list(Name/A, M, Pref, _),
+        atom_concat(Pref, '_', Prefix),
+        kind_sdk_decls(W, Decls),
+        findall(SF, member(SF-_, Decls), SNs),
+        program_cicili(P, [prefix(Prefix), entry(Pref, Name), sdk(SNs), sdk_decls(Decls)], Text),
+        atomic_list_concat(['modules/', M, '/', M, '.cicili'], MF),
+        atomic_list_concat([W, '/', MF], MPath),
+        read_file_to_codes(MPath, MCs), atom_codes(MT0, MCs),
+        kind_program_insert(MT0, Name/A, Text, MT),
+        loop_write_file(MPath, MT),
+        Written = 1, Failed = [], Applied = [MF]
+    ;   Result = open(Keys, _)
+    ->  Written = 0, Failed = [open(Keys)], Applied = []
+    ;   Written = 0, Failed = [Result], Applied = []
+    ),
+    loop_write_test(W, Slug, Spec, TestFile),
+    atom_concat(W, '/', WS),
+    atom_concat(WS, TestRel, TestFile),
+    sort([TestRel|Applied], Touched),
+    findall(['''', F, ''' '], member(F, Touched), Qs0),
+    append(Qs0, Qs1), atomic_list_concat(Qs1, Qs),
+    loop_git(W, ['add -A -- ', Qs], _),
+    loop_git(W, ['diff --cached --name-only'], Changed),
+    (   Changed == []
+    ->  What = nothing
+    ;   loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q -m ''loop ', Task, ' attempt ', N, ''''], _),
+        What = Changed
+    ),
+    loop_note(Task, patched(N), patch(FactsFile, Written, Failed, What, Model)).
+
+%% the facts the last attempt kept, [] for the first
+loop_facts_last(Task, N, Facts) :-
+    N1 is N - 1,
+    (   N1 >= 1, loop_data(Task, patched(N1), patch(F, _, _, _, _)), catch(loop_read_kept(F, Facts0), _, fail)
+    ->  Facts = Facts0
+    ;   Facts = []
+    ).
+
+%% the predicate from swipl's C and the facts: a repair question where the
+%% last attempt was built and answered otherwise than swipl, then the
+%% rounds for the keys still missing
+loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
+    K = option_list(PI, M, _, Srcs),
+    PI = Name/_,
+    kind_swipl_function(K, Text, CName, Ds),
+    option_spec(Srcs, PI, OSpec),
+    kind_rows(K, W, Rows),
+    kind_sibling_text(K, W, SibText),
+    Os = [defined(Ds), spec(OSpec), pred(Name), hosts(Rows)],
+    Ask = ask(PI, CName, [], Text, M, Rows, SibText),
+    (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs)
+    ->  knowledge_repair_prompt(Ask, Facts0, Differs, Sys, User),
+        findall(Kf, member(fact(Kf, _), Facts0), Keys0),
+        loop_facts_call(Task, Options, N, 0, Sys, User, Keys0, New, _),
+        knowledge_merge(Facts0, New, Facts1)
+    ;   Facts1 = Facts0
+    ),
+    loop_facts_rounds(Task, Options, N, 1, Ask, Text, CName, Os, Facts1, Facts, Result).
+
+loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Result) :-
+    catch(swipl_program(Text, CName, [facts(Facts0)|Os], R0), E, R0 = error(E)),
+    loop_opt(Options, calls(Calls), 4),
+    loop_calls(Task, Used0),
+    nb_getval('$loop_facts_calls', Now),
+    (   R0 = open(Missing, _), Missing \== [], R =< 3, Used0 + Now < Calls
+    ->  Ask = ask(PI, CName, _, CT, M, Rows, Sib),
+        knowledge_prompt(ask(PI, CName, Missing, CT, M, Rows, Sib), Sys, User),
+        loop_facts_call(Task, Options, N, R, Sys, User, Missing, New, _),
+        (   New == []
+        ->  Facts = Facts0, Result = R0
+        ;   knowledge_merge(Facts0, New, Facts1),
+            R1 is R + 1,
+            loop_facts_rounds(Task, Options, N, R1, Ask, Text, CName, Os, Facts1, Facts, Result)
+        )
+    ;   Facts = Facts0, Result = R0
+    ).
+
+%% one call of the model, its prompt and reply kept, its reply read as facts
+loop_facts_call(Task, Options, N, R, Sys, User, Keys, New, Refused) :-
+    format(atom(PN), 'facts-prompt-~w', [R]),
+    atomic_list_concat(['# System\n\n', Sys, '\n\n# User\n\n', User], PT),
+    loop_keep_text(Task, Options, PN, N, PT, _),
+    (   catch(lv_ask(loop_facts, Sys, User, Reply), E, (print_message(error, E), fail)) -> true ; Reply = '' ),
+    nb_getval('$loop_facts_calls', C0), C1 is C0 + 1, nb_setval('$loop_facts_calls', C1),
+    format(atom(RN), 'facts-reply-~w', [R]),
+    loop_keep_text(Task, Options, RN, N, Reply, _),
+    knowledge_parse(Reply, Keys, New, Refused).
+
+%% the goals the last attempt answered otherwise than swipl, as text
+loop_facts_differs(Task, N, Spec, Text) :-
+    N1 is N - 1,
+    loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)),
+    R \= build_failed(_),
+    ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 ),
+    append(Acc0, Broken, Ids), Ids \== [],
+    Spec = spec(_, _, _, Goals),
+    loop_known_measure(Task, Acc0, Facts),
+    loop_goal_lines(Facts, Goals, Ids, 30, Text).
 
 %% ---- git and the shell --------------------------------------------------------
 

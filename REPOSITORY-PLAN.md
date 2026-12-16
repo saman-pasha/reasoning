@@ -422,12 +422,17 @@ writers, and the model answers only questions of fact.
     predicate a program of the IR whole; the reference answers the
     acceptance set's calls of thread_create/3 as swipl's, but where a
     fact says a gap.
-  - **5h2. The knowledge step and the code**: the questions from the
-    keys a translation lacks, the model's answer read as facts alone (a
-    reply with code refused), the program written by the Cicili writer
-    (fresh variables and terms built, the predicate's entry, a table's
-    first entries) and put in the module by the kind; the loop's patched
-    step for a kind with writers is this, and the stub run is measured.
+  - **5h2. The knowledge step and the code. Done at 2.36.0**
+    (STATUS.md): the questions from the keys a translation lacks, the
+    model's answer read as facts alone (every other line dropped and
+    counted), the program written by the Cicili writer and put in the
+    module by the kind; the loop's patched step with knowledge(facts) is
+    this. The stub run: the module builds at the first attempt, 23 of the
+    24 goals answer as swipl, the 24th is the gap the facts name; four
+    calls, no line of the change the model's.
+  - **5h3. The live run** of 5h2, the model the knowledge base, measured
+    as the stub run is: the calls, the tokens, the facts asked and
+    refused, the goals.
 - **Acceptance, general**: a set of predicates from COMPAT.md's list of
   swipl's system predicates that Cocolog does not define, across its
   groups -- at least one of text, one with options (thread_create/3),

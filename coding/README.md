@@ -17,13 +17,16 @@ coding/
     program.pl        a program as a term: its check and its reference;
                       since 2.32.0 systems code too (terms, predicates,
                       ISO errors, tables, host calls; since 2.35.0 a
-                      table's first entries)
+                      table's first entries; since 2.36.0 a raise with
+                      the context swipl's PL_error() names)
   compiler/
     cocolog.pl        the IR written as Cocolog, by rules, no model
     python.pl         the IR written as Python 3, by rules, no model
     c.pl              the IR written as C17, by rules, no model
     cicili.pl         the IR written as Cicili over Cocolog's module SDK,
-                      systems code too (since 2.33.0)
+                      systems code too (since 2.33.0); since 2.36.0
+                      terms made, a table's first entries, a module's
+                      entry, a raise as the target's SDK declares it
     run.pl            a written program run as a process on calls
   programs/
     calculator.pl     a calculator as IR, with its stated cases
