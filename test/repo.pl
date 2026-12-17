@@ -1363,6 +1363,7 @@ ir_facts :-
     ir_facts_startup(Fs),
     ir_facts_goto(Fs),
     ir_facts_gap_reading(Fs),
+    ir_facts_reask(Fs),
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
     ;   Ws = none
@@ -1460,8 +1461,47 @@ ir_facts_written(Fs, R) :-
     (   RB == R -> WB = same ; WB = RB ),
     check('and so is a constant the facts give it (bool(false), the third live run''s repair): the program is the stub''s',
           WB, same),
+    ir_facts_program([fact('thread_handle->alias', value(same(name)))|Fs1], RN),
+    (   RN == R -> WN = same ; WN = RN ),
+    check('and so is the writing helper''s own parameter, same(name) (2.60.0: the fourth live run; in unify_thread_id() name is the local the read sets): the program is the stub''s',
+          WN, same),
     check('same(Name) of a helper''s parameter (aliasThread()''s tid) is the argument its call passes, info->pl_tid: the program is the stub''s (2.59.0: through 2.58.0 open for tid)',
           WT, same).
+
+%% (2.60.0) 2.59.0's fourth live run: the model called the new key
+%% isTextAtom `none', which fits no role of a test, the parse refused it,
+%% and the rounds stopped with the program open. A fact refused for its
+%% roles is noted (knowledge_misfits/1), and its key is asked again with
+%% the fact named; the stub model answers `none' first and a call after.
+ir_facts_reask(Fs) :-
+    knowledge_parse('fact(isTextAtom, none).', [isTextAtom-[test_call]], New0, _),
+    knowledge_misfits(Mis0),
+    knowledge:kn_keys_text([isTextAtom-[test_call, misfit(none)]], '', KT0),
+    (   sub_atom(KT0, _, _, _, 'the fact given before, `none`, fits none of the meanings that fit here') -> Said0 = said ; Said0 = KT0 ),
+    check('a fact that fits none of its roles is refused and noted, and the question of its key names it',
+          New0-Mis0-Said0, []-[isTextAtom-none]-said),
+    findall(F, ( member(F, Fs), F \= fact(get_thread, _) ), Fs1),
+    append([fact(get_thread, helper), fact(symbol_thread_handle, call(integer(same(symbol)))),
+            fact('thread_handle->info', value(bool(true))), fact('thread_handle->engine_id', value(same(symbol))),
+            fact('GD->thread.highest_id', value(int(255))), fact('GD->thread.threads[]->status', none),
+            fact('THREAD_STATUS_INVALID', value(bool(false)))], Fs1, Facts0),
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs), atom_codes(CT, Cs),
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Fx),
+    option_spec([Fx], thread_create/3, Spec),
+    Os = [defined(['O_PLMT']), spec(Spec), pred(thread_create), hosts([thread_create/2-th_create, thread_detach/1-th_detach])],
+    scratch(Keep),
+    assertz(reason_live_stub('fits none of the meanings that fit here', loop_facts, 'fact(isTextAtom, call(atom(same(symbol))))')),
+    assertz(reason_live_stub('`isTextAtom`', loop_facts, 'fact(isTextAtom, none).')),
+    nb_setval('$loop_facts_calls', 0), nb_setval('$loop_facts_why', []), nb_setval('$loop_facts_hist', []),
+    catch(loop:loop_facts_rounds(reask260, [calls(4), keep(Keep)], 1, 1,
+                                 ask(thread_create/3, pl_thread_create, [], CT, thread, [], ''),
+                                 Cs, pl_thread_create, Os, Facts0, Facts, Result), E, ( Facts = [], Result = error(E) )),
+    retractall(reason_live_stub(_, _, _)),
+    nb_getval('$loop_facts_calls', Calls),
+    (   memberchk(fact(isTextAtom, M), Facts) -> true ; M = none_given ),
+    (   Result = program(_, _) -> RK = program ; RK = Result ),
+    check('the key asked again with the fact named, and the second answer closes the program (2.60.0: through 2.59.0 the rounds stopped at the refused reply)',
+          Calls-M-RK, 2-call(atom(same(symbol)))-program).
 
 %% (2.59.0) 2.58.0's live run: the model called THREAD_STATUS_INVALID()
 %% and symbol_thread_handle() gaps, and a gap in a condition read as if it

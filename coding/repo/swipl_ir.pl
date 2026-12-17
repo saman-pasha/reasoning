@@ -383,6 +383,9 @@ swipl_role_fits(typed(_, Got), M) :- !, M \= value(Got).
 %% (2.47.0) a key asked again for a fact that gave no value where one is
 %% read: not that fact
 swipl_role_fits(refused(M0), M) :- !, M \= M0.
+%% (2.60.0) a key asked again for a fact that fit none of its roles: not
+%% that fact
+swipl_role_fits(misfit(M0), M) :- !, M \= M0.
 %% (2.58.0) a table swipl's start-up puts entries in: a state whose Init
 %% holds each key
 swipl_role_fits(startup(Es), M) :- !,
@@ -1490,8 +1493,8 @@ swipl_program(Text, CName, Options0, Result) :-
 %% said `none', and a thread made with an alias was named by its number.
 si_derive_fields(Main, Text, Options0, Options) :-
     (   memberchk(facts(Fs0), Options0),
-        findall(K-V, ( member(fact(K, M), Fs0), si_field_overruled(M), si_field_key(K, T, Fd),
-                       si_field_source(Main, Text, Options0, T, Fd, V) ), KVs),
+        findall(K-V, ( member(fact(K, M), Fs0), si_field_key(K, T, Fd), si_field_candidate(M),
+                       si_field_source(Main, Text, Options0, T, Fd, V, WPs), si_field_overruled(M, WPs, V) ), KVs),
         KVs \== []
     ->  findall(F, ( member(F0, Fs0), ( F0 = fact(K, _), memberchk(K-V, KVs) -> F = fact(K, value(same(V))) ; F = F0 ) ), Fs),
         findall(derived(K, value(same(V))), member(K-V, KVs), Ds),
@@ -1500,17 +1503,24 @@ si_derive_fields(Main, Text, Options0, Options) :-
     ).
 
 %% (2.59.0) what the facts may say of such a field that the reasoning
-%% overrules: none, or a constant, which a variable's write is not (2.59.0's
-%% third live run: the repair gave `thread_handle->alias' bool(false))
-si_field_overruled(none) :- !.
-si_field_overruled(value(C)) :- ( C = bool(_) ; C = int(_) ; C = string(_) ), !.
+%% overrules: none; a constant, which a variable's write is not (2.59.0's
+%% third live run: the repair gave `thread_handle->alias' bool(false));
+%% the writing helper's own parameter, same(P), which names a variable of
+%% the helper's alone (the fourth run gave same(name), aliasThread()'s
+%% parameter, and in unify_thread_id() `name' is the local the read sets)
+si_field_candidate(none) :- !.
+si_field_candidate(value(C)) :- ( C = bool(_) ; C = int(_) ; C = string(_) ; C = same(_) ), !.
+
+si_field_overruled(none, _, _) :- !.
+si_field_overruled(value(same(P)), WPs, V) :- !, P \== V, memberchk(P, WPs).
+si_field_overruled(value(_), _, _).
 
 si_field_key(K, T, Fd) :-
     atom(K), atomic_list_concat([T, Fd], '->', K), \+ sub_atom(T, _, _, _, '.'), \+ sub_atom(Fd, _, _, _, '.').
 
 %% the predicate's variable V every write of T->Fd takes, through a helper's
 %% parameter, with a read of it somewhere
-si_field_source(function(N, MPs, MB), Text, Os, T, Fd, V) :-
+si_field_source(function(N, MPs, MB), Text, Os, T, Fd, V, WPs) :-
     Ctx = ctx([], [], [text(Text)|Os]),
     findall(H, ( si_sub(MB, call(id(H), _)), \+ si_api_name(H) ), Hs0), sort(Hs0, Hs),
     findall(H-Fn, ( member(H, Hs), si_function_of(H, Ctx, Fn) ), HFs),
@@ -1522,6 +1532,7 @@ si_field_source(function(N, MPs, MB), Text, Os, T, Fd, V) :-
                   si_sub(MB, call(id(H), As)), nth1(I, As, id(V0)), si_sub(MB, decl(_, V0, _)) ), Vs0),
     length(Ws, NW), length(Vs0, NV), NV >= NW,
     sort(Vs0, [V]),
+    findall(P, member(w(_, _, id(P)), Ws), WPs0), sort(WPs0, WPs),
     findall(Fn, member(_-Fn, HFs), Fns),
     once(( member(function(_, Ps3, B3), [function(N, MPs, MB)|Fns]), si_read_field(B3, Ps3, T, Fd) )).
 

@@ -1145,8 +1145,18 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
         knowledge_prompt(ask(PI, CName, KRs, CT, M, Rows, Sib), Sys, User),
         loop_facts_call(Task, Options, N, R, Sys, User, KRs, New, _),
         loop_facts_note_answers(New),
-        (   New == []
+        %% (2.60.0) a fact refused for its roles: its key asked again, the
+        %% fact named (2.59.0's fourth live run: `isTextAtom' given none,
+        %% where a call is a test, and the rounds stopped there)
+        knowledge_misfits(Mis),
+        findall(MK-misfit(MM), member(MK-MM, Mis), MWs),
+        ( nb_current('$loop_facts_why', Wh2) -> true ; Wh2 = [] ),
+        append(Wh2, MWs, Wh3), list_to_set(Wh3, Wh4), nb_setval('$loop_facts_why', Wh4),
+        (   New == [], Mis == []
         ->  Facts = Facts0, loop_facts_settle(R0, Text, CName, Os, Facts0, Result)
+        ;   New == []
+        ->  R1 is R + 1,
+            loop_facts_rounds(Task, Options, N, R1, Ask, Text, CName, Os, Facts0, Facts, Result)
         ;   loop_facts_keep_sibling(Ks, Kept, New, New1),
             knowledge_merge(Kept, New1, Facts1),
             R1 is R + 1,

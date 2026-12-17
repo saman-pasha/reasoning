@@ -42,6 +42,7 @@
             knowledge_repair_prompt/5,
             knowledge_repair_prompt/6,
             knowledge_parse/4,
+            knowledge_misfits/1,
             knowledge_fact/1,
             knowledge_merge/3
           ]).
@@ -96,6 +97,7 @@ kn_text(X) :- ( string(X) ; atom(X) ; is_list(X), X \== [], forall(member(C, X),
 %% key; Refused the count of the reply's other lines that are not blank,
 %% comments or a fence: prose, code, a fact of no key asked
 knowledge_parse(Reply, Keys, Facts, Refused) :-
+    nb_setval('$kn_misfit', []),
     atomic_list_concat(Ls0, '\n', Reply),
     maplist(kn_trim, Ls0, Ls),
     kn_scan(Ls, Keys, [], Fs0, 0, Refused),
@@ -149,7 +151,7 @@ kn_scan([L|Ls], Keys, Fs0, Fs, R0, R) :-
     ;   sub_atom(L, 0, _, _, 'fact('), kn_quote_key(L, Keys, LQ), kn_read_fact([LQ|Ls], 1, T, Rest)
     ->  (   T = fact(K, M), ( K == sibling ; kn_asked(Keys, K, M) )
         ->  kn_scan(Rest, Keys, [T|Fs0], Fs, R0, R)
-        ;   R1 is R0 + 1, kn_scan(Rest, Keys, Fs0, Fs, R1, R)
+        ;   kn_misfit_note(T, Keys), R1 is R0 + 1, kn_scan(Rest, Keys, Fs0, Fs, R1, R)
         )
     ;   R1 is R0 + 1, kn_scan(Ls, Keys, Fs0, Fs, R1, R)
     ).
@@ -169,6 +171,17 @@ kn_quote_key(L, Keys, LQ) :-
         format(atom(LQ), 'fact(~q~w', [K1, Tail])
     ;   LQ = L
     ).
+
+%% (2.60.0) a fact of a key asked that fits none of its roles, K-M, kept for
+%% the loop to ask again with its reason (knowledge_misfits/1)
+kn_misfit_note(fact(K, M), Keys) :-
+    memberchk(K-_, Keys), !,
+    ( nb_current('$kn_misfit', L0) -> true ; L0 = [] ),
+    nb_setval('$kn_misfit', [K-M|L0]).
+kn_misfit_note(_, _).
+
+%% the facts the last parse refused for their roles, K-M
+knowledge_misfits(L) :- ( nb_current('$kn_misfit', L0) -> reverse(L0, L) ; L = [] ).
 
 %% K is a key asked, and M fits each of its roles
 kn_asked(Keys, K, M) :-
@@ -374,6 +387,9 @@ kn_role_words(typed(T, Got), W) :-
 
 kn_role_words(refused(M), W) :-
     format(atom(W), 'the fact given before, `~q`, gives no value where swipl''s C reads one: give the value it is, or say what else it is', [M]).
+%% (2.60.0) a fact refused for its roles
+kn_role_words(misfit(M), W) :-
+    format(atom(W), 'the fact given before, `~q`, fits none of the meanings that fit here: give one of them', [M]).
 %% (2.58.0) a table swipl's start-up puts entries in
 kn_role_words(startup(Es), W) :-
     findall(Q, ( member(e(K, F, L), Es), format(atom(Q), '`~w` (`~w` in ~w())', [K, L, F]) ), Qs),

@@ -12,6 +12,42 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.60.0: run G, three rounds, and the two gaps it found
+
+The owner's request after 2.59.0: run the live loop again with three
+rounds. Run G was the loop of runs E and F (27 goals, the knowledge base
+an endpoint's model at effort low) with rounds(3) and calls(12), so that
+the third round was not cut by run F's limit of eight calls.
+
+| run | code | calls | tokens | goals that differ: before, attempts 1, 2, 3 | what it found |
+|---|---|---|---|---|---|
+| G | 2.59.0 | 8 | 145 128 | 27, open, 3, open | attempt 1 gave `thread_handle->alias` a table, which no field is; attempt 2 built with goals 24, 25 and 28 otherwise; attempt 3's repair question named `symbol_thread_handle`, and the model gave `call(integer(same(symbol)))`, `same(alias)`, `same(symbol)` and the table `"main"-1`, all right, and then called the key that needed, `isTextAtom`, `none`, which the role check refused: the rounds stopped there with the program open |
+
+Two gaps of the reasoning's, each with its check and an arm that turns
+it red:
+
+- **A refused reply ended the rounds.** A fact that fits none of its key's
+  roles is refused by the parse; through 2.59.0 a round whose every fact
+  was refused gave nothing new and the rounds stopped. Now the parse notes
+  each such fact (`knowledge_misfits/1`), the loop asks its key again with
+  the fact named (`misfit(M)`, "the fact given before, `none`, fits none
+  of the meanings that fit here"), and a reply that fits closes the
+  program (test/repo.pl's `ir_facts_reask/1`, a stub model that answers
+  `none` and then a call). Over attempt 3's facts with `isTextAtom` a
+  type test, this release's program answers `inherit_from(nosuch)`,
+  `(main)` and `(1)` and `alias(main)` as swipl's.
+- **The writing helper's own parameter.** Attempt 2 gave
+  `thread_handle->alias` `same(name)`: `name` is aliasThread()'s
+  parameter, through which the predicate's `alias` comes, and in
+  unify_thread_id(), where the field is read, `name` is the local the read
+  sets. The field rule overrules `same(P)` of a parameter P of a writing
+  helper as it overrules `none` and a constant (`si_field_overruled/3`).
+
+PROVED: test/repo.pl GREEN (254 checks; its four thread items GREEN
+against the 3.82.4 build, 16 checks); run-tests.sh program, plan, derive,
+infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN;
+the three arms RED; run G above, on 2.59.0.
+
 ## 2.59.0: a gap in a condition, a raise a goal does not want, and goals of a thread that is there
 
 The owner's request after 2.58.0: fix how a gap reads in a condition and
