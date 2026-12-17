@@ -12,6 +12,39 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## Run I: the work breakdown live (reasoning stays 2.63.0)
+
+Run I was run H's loop (27 goals, rounds 3, calls 12, effort low) on
+2.63.0's code, the first live run with the breakdown. 4 model calls,
+85 245 tokens (run H: 8 calls, 113 416), 3 attempts, `given_up(rounds(3))`;
+the best attempt had 4 goals that differ (23 of 27 as swipl).
+
+| attempt | piece | tokens | goals that differ | checked after it |
+|---|---|---|---|---|
+| 1 | the whole item | 36 552 (2 calls) | 15: 3-8, 11, 21-28 | `1`, 2.2-2.5, 3.1, 3.2 done |
+| 2 | `2` the option list (15 goals) | 25 278 | 10: 3-5, 7, 8, 11, 21-24 | `4` done |
+| 3 | `2.1` the goals that raise nothing (7 goals) | 23 415 | 4: 21-24 | `2`, `2.1` done |
+
+The phases were as designed: INITIATING chosen to wbs, WORKING patched(1)
+to checked(3), FINALIZING given_up(rounds(3)).
+
+What the model's facts were. Attempt 1 made the field `detached` a state
+of the thread table of type bool and called `thread_detach(sibling(1))`:
+the option goals that read `detached` differed (no earlier run had this).
+Attempt 2's question named only piece 2's goals; its reply changed those
+two facts (the type int, `sibling(2)`), which closed piece 4 (goals 25-28)
+as well. Attempt 3's question named only piece 2.1's goals; its reply
+changed one fact (`detached` the value of the option), which closed piece 2.
+Each narrowed question changed only the facts of its piece.
+
+What stayed open. Piece 3 (goals 21-24: an alias, and inherit_from of the
+running thread and of an alias) had no cycle: attempt 1's facts made
+`aliasThread` a gap ("thread aliases are not supported") and `get_thread` a
+gap ("inherit_from is not supported"), as in two runs of four before, and
+the three rounds went to piece 2 first, the first open piece. A cycle
+works on one piece; where fewer rounds are left than open pieces, the
+loop has no rule yet to take more than one (NOTDONE.md).
+
 ## 2.63.0: the loop's work breakdown, and its three phases
 
 The owner's requests after 2.62.0: "The loop each cycle should do a WBS
@@ -76,7 +109,7 @@ attempt naming its piece; the documented loop's finalizing pieces each
 done. The step lists of the loop's other checks have `wbs`, `checked`,
 `cycle` and `finalized` where they now are.
 
-PROVED: test/repo.pl GREEN (268 checks; its four thread items GREEN against the 3.82.4 build, 16 checks); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; four arms RED (the split, the piece under the parent, the narrowed question, the version rule). No live run of it yet.
+PROVED: test/repo.pl GREEN (268 checks; its four thread items GREEN against the 3.82.4 build, 16 checks); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; four arms RED (the split, the piece under the parent, the narrowed question, the version rule). Its live run is run I, above.
 
 ## 2.62.0: the repair question after an attempt that was not built
 

@@ -23,16 +23,16 @@ out of this file; when a release finds a new one, it comes here.
   refused for its roles is asked again; since 2.61.0 a sibling head that
   passes an argument the program binds is a fresh variable there, and a
   table's first entries are read in the model's forms. No run since the
-  27 goals (E to H) has answered all of them: each found a gap of the
+  27 goals (E to I) has answered all of them: each found a gap of the
   reasoning's, fixed in the next release, and each time the model's facts
   differed (aliasThread() a gap at a first attempt in two runs of four, a
   field a table, `symbol_thread_handle` a gap). Since 2.62.0 an attempt
   after one that was not built gets the last built attempt's repair
-  question; no live run has had it yet. Not in the set:
+  question; no live run has had it yet (run I built every attempt). Not in the set:
   `inherit_from(99)`, a number that names no thread, which swipl refuses
   and the target cannot tell from a live one (its module keeps no table
   of threads the program can read).
-- **The work breakdown, what is open** (2.63.0): the loop builds the
+- **The work breakdown, what is open** (2.63.0; run I): the loop builds the
   breakdown and works one piece a cycle where it asks the knowledge base
   facts (knowledge(facts)); a loop whose model writes the code's edits
   keeps its focus rows (2.30.4) and has no breakdown yet. The option-list
@@ -42,7 +42,12 @@ out of this file; when a release finds a new one, it comes here.
   the three phases yet (the owner chose the loop first). A finalizing
   piece is open where the commit did not change its rule's file, also
   where nothing was needed there (a COMPAT.md row for a change that is
-  swipl's in every way). No live run has had the breakdown yet.
+  swipl's in every way). Run I (STATUS.md) had the breakdown live: each
+  narrowed question changed only its piece's facts and closed it, but a
+  cycle takes one piece, so with three rounds piece 3 (goals 21-24) had
+  none. Open: a rule for the cycles when fewer rounds are left than open
+  pieces (for example, the last round asks about every open piece, each
+  named in one question).
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run
