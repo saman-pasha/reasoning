@@ -63,6 +63,13 @@ out of this file; when a release finds a new one, it comes here.
   (2.42.0: char_conversion/2 and current_char_conversion/2 read from
   swipl's C and written whole, no model asked; the 10 goals as swipl's).
   Next: GA4 and GA5 (REPOSITORY-PLAN.md), then stage 6.
+- **The tiers, what is open** (2.43.0): tensorflow's and bigint's modules
+  keep a hand-written dispatcher the target's scanners do not read, so
+  their names are in no tier of the model. A tier 2 library of Prolog
+  (library/*.pl) is no autoload of Cocolog's: a carried library's callee
+  that only such a library defines is said, in_library(PI, Lib), and not
+  reached. The names of library/*.pl are every clause head of it (one
+  namespace), its helpers too.
 - **The system kind, what is open** (2.42.0): a part of swipl's C the API
   facts leave open is said (open(Keys)) and nothing is written: asking the
   knowledge base for such a kind's keys, as the option kind's loop does,

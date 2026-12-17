@@ -29,9 +29,10 @@
 :- use_module(library(reasoning/coding/repo/c_facts)).
 :- use_module(library(reasoning/coding/repo/library_kind)).
 :- use_module(library(reasoning/coding/repo/system_kind)).
+:- use_module(library(reasoning/coding/repo/tiers)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, library_kind, system_kind, loop_rules, loop, kind, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, loop_rules, loop, kind, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -456,6 +457,86 @@ acceptance_dry(File, CName, Opens) :-
     read_file_to_codes(File, Cs), atom_codes(T, Cs),
     swipl_program(T, CName, [facts([])], R),
     (   R = open(_, Os) -> findall(W-Ns, member(open(_, W, Ns), Os), Opens) ; Opens = R ).
+
+%% ---- the target's tiers (2.43.0) ---------------------------------------------------
+%%
+%% Cocolog's tier 1 (compiled in, or read at start-up) and tier 2 (loaded
+%% by a first call of a name the autoload table lists, or by use_module/1),
+%% read from a commit by tiers.pl with the target's own scanners: where a
+%% name lives, where a change puts a predicate, and the binary's `no' of a
+%% library kind's callees sorted by them.
+
+tiers :-
+    section('the target''s tiers: tier 1 compiled in or read at start, tier 2 loaded by a first call or by use_module/1, read from a commit by the target''s own scanners'),
+    (   repo_checkout(C), have_swipl,
+        (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
+        absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
+        notdone_version(BExe, '3.82.1')
+    ->  tiers_read(C, b323c42, BExe, Ts),
+        tiers_checks(C, BExe, Ts)
+    ;   format("  SKIP the tiers: they want REPO_CHECKOUT, swipl 9.0.4 and a 3.82.1 build (NOTDONE_BEFORE, ../cocolog)~n", [])
+    ).
+
+tiers_checks(C, BExe, Ts) :-
+    findall(N, member(lib(N, 1, compiled, _, _), Ts), Comp),
+    findall(N, member(lib(N, 1, preloaded, _, _), Ts), Pre),
+    findall(N, member(lib(N, 2, autoload, _, _), Ts), Auto),
+    findall(N, member(lib(N, 2, use_module, _, _), Ts), Use), length(Use, NU),
+    check('the tiers of master: the compiled modules, the libraries read at start, the autoloaded, and how many a program loads',
+          Comp-Pre-Auto-NU,
+          [apply, builtins, dcg, files, library, lists, solve, 'zigurat-mod']
+          -[aggregate, assoc, async, dcg_basics, dcg_high_order, ordsets, pairs, print_message, ugraphs, yall]
+          -[signal, sort, stream, thread]-37),
+    findall(P-W, ( member(P, [memberchk/2, findall/3, list_to_assoc/2, go/1, print_message/2, open/3, predsort/3, thread_create/2, re_match/2, http_form_decode/2, foo_bar/1]),
+                   ( tiers_where(Ts, P, W) -> true ; W = none ) ), PWs),
+    check('where a name lives: compiled, read at start, autoloaded, in a library to load, or nowhere',
+          PWs,
+          [memberchk/2-where(lists, 1, compiled), findall/3-where(builtins, 1, compiled),
+           list_to_assoc/2-where(assoc, 1, preloaded), go/1-where(async, 1, preloaded),
+           print_message/2-where(print_message, 1, preloaded), open/3-where(stream, 2, autoload),
+           predsort/3-where(sort, 2, autoload), thread_create/2-where(thread, 2, autoload),
+           re_match/2-where(text, 2, use_module), http_form_decode/2-where(http, 2, use_module), foo_bar/1-none]),
+    findall(P-Pl, ( member(P, [char_conversion/2, normalize_space/2, option/2, thread_create/3, predsort/3, list_to_ord_set/2]),
+                    tiers_swipl_module(P, M), tiers_place(Ts, P, M, Pl) ), PPs),
+    check('where a change puts a predicate: the builtins for swipl''s system predicates, beside a sibling, swipl''s library carried, or there already',
+          PPs,
+          [char_conversion/2-builtins, normalize_space/2-builtins, option/2-carry(option),
+           thread_create/3-beside(thread, 2, autoload), predsort/3-there(sort, 2, autoload),
+           list_to_ord_set/2-there(ordsets, 1, preloaded)]),
+    tiers_sort(Ts, [list_to_assoc/2, go/1, predsort/3, open/3, re_match/2, http_form_decode/2, is_dict/1], M1, R1, I1),
+    findall(P, member(P-_, R1), RPs),
+    check('the binary''s no sorted: what tier 1 or a first call reaches no question, what a library to load defines said, the rest asked',
+          M1-RPs-I1,
+          [is_dict/1]-[list_to_assoc/2, go/1, predsort/3, open/3]-[re_match/2-where(text, 2, use_module), http_form_decode/2-where(http, 2, use_module)]),
+    tiers_carry_clash(C, BExe).
+
+%% the library kind's place: swipl's library(ordsets) is no carry, Cocolog
+%% reads its own at start-up
+tiers_carry_clash(C, BExe) :-
+    scratch(Dir), atom_concat(Dir, '/w', W),
+    format(atom(Add), 'cd ''~w'' && git worktree add -q --detach ''~w'' b323c42 && ln -s ''~w'' ''~w/cocolog''', [C, W, BExe, W]),
+    proc_run(Add, 120000, _, 0),
+    lk_test_src(ordsets, Src),
+    catch(( library_kind:lk_place_check(W, ordsets, Src), R = none ), error(lk_place(N, Cl), _), ( length(Cl, K), R = N-K )),
+    lk_test_src(option, Src2),
+    catch(( library_kind:lk_place_check(W, option, Src2), R2 = ok ), error(E2, _), R2 = E2),
+    check('the library kind''s place: library(ordsets) refused, its 20 exports there already; library(option) a carry',
+          R-R2, (ordsets-20)-ok),
+    %% a callee a tier 2 module defines: the module autoloaded
+    lk_autoload_modules(W, [text], AParts),
+    atom_concat(W, '/lib/autoload.cicili', AF), read_file_to_codes(AF, ACs), atom_codes(AT, ACs),
+    atom_concat(W, '/tools/autoload/tables.pl', TF), read_file_to_codes(TF, TCs), atom_codes(TT, TCs),
+    (   sub_atom(AT, _, _, _, '("re_match" 2 "text")'), sub_atom(TT, _, _, _, 'text') -> AR = autoloaded ; AR = no ),
+    %% the loop's two uses: a library's callees the binary lacks, and a
+    %% system kind's places
+    loop:loop_library_missing(W, BExe, [list_to_assoc/2, go/1, predsort/3, re_match/2, http_form_decode/2, is_dict/1], LM, LMods, LOpen),
+    loop:loop_system_misplaced(W, [char_conversion/2-pl_char_conversion, thread_create/3-pl_thread_create], LMis),
+    check('the loop sorts a library''s callees by the tiers: one asked, a module to autoload, a library of Prolog said; a system kind''s predicate whose place is beside a sibling refused',
+          LM-LMods-LOpen-LMis,
+          [is_dict/1]-[text]-[in_library(http_form_decode/2, http)]-[place(thread_create/3, beside(thread, 2, autoload))]),
+    format(atom(Rm), 'cd ''~w'' && git worktree remove --force ''~w''', [C, W]), proc_run(Rm, 120000, _, _),
+    check('a callee a tier 2 module defines: the module in the autoload generator''s list, its names in the table made again',
+          AParts-AR, [part(at_modules, 'tools/autoload/tables.pl', 1), part(table, 'lib/autoload.cicili', 1)]-autoloaded).
 
 %% ---- the system kind (2.42.0, GA3) -------------------------------------------------
 %%

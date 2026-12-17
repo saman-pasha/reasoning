@@ -56,14 +56,17 @@
             lk_prompt/5,
             lk_clauses/3,
             lk_insert/4,
-            lk_insert_marked/4
+            lk_insert_marked/4,
+            lk_autoload_modules/3
           ]).
 
 :- use_module(library(process)).
+:- use_module(library(reasoning/coding/repo/tiers)).
 
 %% ---- the writers ----------------------------------------------------------------
 
 lk_write(Name, Src, W, Parts) :-
+    lk_place_check(W, Name, Src),
     lk_module(Src, Mod, _),
     file_base_name(Src, Base),
     read_file_to_codes(Src, SCs), atom_codes(ST, SCs),
@@ -106,6 +109,25 @@ lk_edit(W, Rel, Edit) :-
     read_file_to_codes(P, Cs), atom_codes(T0, Cs),
     call(Edit, T0, T),
     lk_write_file(W, Rel, T).
+
+%% (2.43.0) the library's place by the target's tiers (tiers.pl): no
+%% export of it that the target defines already, in either tier, and no
+%% library of its name there; a library the target has is no carry
+lk_place_check(W, Name, Src) :-
+    atom_concat(W, '/cocolog', Exe),
+    tiers_read(W, 'HEAD', Exe, Ts),
+    lk_module(Src, _, Exports),
+    findall(PI-P, ( member(PI, Exports), tiers_place(Ts, PI, library(Name), P), P \= carry(_) ), Clashes),
+    (   Clashes == [] -> true ; throw(error(lk_place(Name, Clashes), lk_write/4)) ).
+
+%% (2.43.0) the modules a carried library's callees are in, added to the
+%% autoload generator's at_modules/1 and the table made again: a first
+%% call of such a name loads its module, as swipl's autoloader loads one
+lk_autoload_modules(_, [], []) :- !.
+lk_autoload_modules(W, Mods, [part(at_modules, 'tools/autoload/tables.pl', N), part(table, 'lib/autoload.cicili', 1)]) :-
+    length(Mods, N),
+    forall(member(M, Mods), lk_edit(W, 'tools/autoload/tables.pl', lk_list_add('at_modules([', M))),
+    lk_run(W, '''./cocolog'' -q --local run tools/cocolint/clauses.pl tools/cocolint/build.pl tools/autoload/tables.pl at_main > lib/autoload.cicili').
 
 %% the README's row after the last row of its table of files
 lk_readme_row(Base, Up, T0, T) :-

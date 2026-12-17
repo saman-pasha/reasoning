@@ -82,6 +82,7 @@
 :- use_module(library(reasoning/coding/repo/c_facts)).
 :- use_module(library(reasoning/coding/repo/library_kind)).
 :- use_module(library(reasoning/coding/repo/system_kind)).
+:- use_module(library(reasoning/coding/repo/tiers)).
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
@@ -723,7 +724,8 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
     lk_callees(Src, Callees),
     atom_concat(W, '/cocolog', Exe),
     loop_library(Options, Lib),
-    lk_missing(Exe, Lib, Callees, Missing0),
+    lk_missing(Exe, Lib, Callees, Missing00),
+    loop_library_missing(W, Exe, Missing00, Missing0, Mods, InLibOpen),
     findall(PI, ( member(fact(K, _), Facts0), catch(term_to_atom(PI, K), _, fail) ), Known),
     append(Known, Missing0, Missing1), sort(Missing1, Missing),
     (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs) -> true ; Differs = '' ),
@@ -742,10 +744,15 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
         read_file_to_codes(BF, BCs), atom_codes(BT0, BCs),
         lk_insert(BT0, Name, Lines, BT),
         loop_write_file(BF, BT),
-        length(Lines, Written), Applied = ['lib/builtins.cicili']
-    ;   Written = 0, Applied = []
+        length(Lines, Written0), Applied0 = ['lib/builtins.cicili']
+    ;   Written0 = 0, Applied0 = []
     ),
-    (   Open == [] -> Failed = [] ; Failed = [open(Open)] ),
+    lk_autoload_modules(W, Mods, AParts),
+    findall(F, member(part(_, F, _), AParts), AFs),
+    findall(L, member(part(_, _, L), AParts), ALs), sum_list(ALs, AL),
+    Written is Written0 + AL, append(Applied0, AFs, Applied),
+    (   Open == [] -> Failed0 = [] ; Failed0 = [open(Open)] ),
+    append(Failed0, InLibOpen, Failed),
     loop_write_test(W, Slug, Spec, TestFile),
     atom_concat(W, '/', WS),
     atom_concat(WS, TestRel, TestFile),
@@ -777,11 +784,16 @@ loop_system_attempt(Task, Options, N, Kind) :-
     atomic_list_concat(['loop/', Task, '/', N], Branch),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
     reason_live_stats(S0),
-    sk_program(Kind, R),
+    %% (2.43.0) each predicate's place by the target's tiers: the builtins
+    %% module, or nothing is written
+    Kind = system(Ps, _, _),
+    loop_system_misplaced(W, Ps, Misplaced),
+    (   Misplaced \== [] -> R = misplaced(Misplaced) ; sk_program(Kind, R) ),
     (   R = program(_, _, _, _)
     ->  sk_write(Kind, R, W, Parts),
         findall(F, member(part(_, F, _), Parts), Fs0), sort(Fs0, Applied),
         findall(L, member(part(_, _, L), Parts), Ls), sum_list(Ls, Written), Failed = []
+    ;   R = misplaced(Mis) -> Applied = [], Written = 0, Failed = Mis
     ;   R = open(Missing, _), Applied = [], Written = 0, Failed = [open(Missing)]
     ),
     reason_live_stats(S1),
@@ -804,6 +816,25 @@ loop_system_attempt(Task, Options, N, Kind) :-
         What = Changed
     ),
     loop_note(Task, patched(N), patch(FactsFile, Written, Failed, What, Model)).
+
+%% (2.43.0) the binary's no of a library's callees sorted by the target's
+%% tiers (tiers.pl): a name tier 1 or the autoloader reaches is no
+%% question; one a tier 2 module defines is reached by its module's
+%% autoload row (Mods); one a tier 2 library of Prolog defines is said,
+%% in_library(PI, Lib), never asked; the rest are the keys
+loop_library_missing(W, Exe, Missing00, Missing0, Mods, InLibOpen) :-
+    tiers_read(W, 'HEAD', Exe, Ts),
+    tiers_sort(Ts, Missing00, Missing0, _, InLib),
+    findall(M, ( member(_-where(M, 2, use_module), InLib), member(lib(M, 2, use_module, MF, _), Ts), sub_atom(MF, 0, 8, _, 'modules/') ), Mods0),
+    sort(Mods0, Mods),
+    findall(in_library(PI, L), ( member(PI-where(L, _, _), InLib), \+ memberchk(L, Mods) ), InLibOpen).
+
+%% (2.43.0) the system kind's predicates whose place by the tiers is not
+%% the builtins module: place(PI, Place)
+loop_system_misplaced(W, Ps, Misplaced) :-
+    atom_concat(W, '/cocolog', Exe),
+    tiers_read(W, 'HEAD', Exe, Ts),
+    findall(place(PI, P), ( member(PI-_, Ps), tiers_swipl_module(PI, M), tiers_place(Ts, PI, M, P), P \== builtins ), Misplaced).
 
 %% the rounds: the keys no fact answers yet asked, three rounds at most,
 %% within the loop's calls

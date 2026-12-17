@@ -12,6 +12,57 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.43.0: the target's tiers in the loop
+
+The owner's question (2026-12-17): does the loop know Cocolog's tier 1
+and tier 2 libraries? It did not, as a model: each kind's place was fixed
+in its code, and the library kind asked the binary's current_predicate/1
+which callees Cocolog lacks -- which says no of a preloaded library's
+export (list_to_assoc/2, go/1), of a name a first call autoloads
+(predsort/3) and of a tier 2 module's (re_match/2). Such a callee would
+have been asked of the model. 2.43.0 gives the loop a model of the tiers.
+
+- **tiers.pl reads them from a commit**, with the target's own scanners:
+  the files of lib, modules, library and tools by git archive, each
+  module's public names by the autoload generator's at_names/2 (cocolint's
+  two scanners, the C rows and the Prolog half's heads), each library's
+  exports by its module/2, and each library/*.pl's clause heads with its
+  parts' (`%% library(NAME), part:`), run by a Cocolog binary there.
+  Tier 1: the compiled modules (8 with public names on master), the
+  libraries read at start-up (lb_always's 8 and coco_library_preload's
+  async and print_message). Tier 2: autoloaded (signal, sort, stream,
+  thread, from tools/autoload/tables.pl), and 37 a program loads with
+  use_module/1.
+- **tiers_where/3** says where a name lives; **tiers_place/4** where a
+  change puts a predicate, by CLAUDE.md's rules: there already; beside
+  a sibling (thread_create/3 beside thread_create/2, the thread module);
+  the builtins for one of swipl's system predicates (char_conversion/2,
+  normalize_space/2); a library of swipl's library's name; else swipl's
+  file carried (option/2). tiers_swipl_module/2 asks the reference swipl
+  which module defines a predicate.
+- **The library kind** sorts the binary's no by the tiers
+  (tiers_sort/5): a name tier 1 or a first call reaches is no question;
+  one a tier 2 module defines puts the module in the autoload generator's
+  at_modules/1 and makes the table again; one a tier 2 library of Prolog
+  defines is said, in_library(PI, Lib), never asked. Before it carries a
+  library it checks the place: library(ordsets) is refused, its 20
+  exports in Cocolog already.
+- **The system kind** writes nothing for a predicate whose place is not
+  the builtins module (place(PI, Place)).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (194 checks, no SKIP; 7
+new, the section `tiers`: master's tiers; where eleven names live; where
+six predicates go; the binary's no sorted; the library kind's place; the
+loop's two uses; a module autoloaded). The sections library_kind and
+system_kind GREEN with the tiers in their attempts. test/program.pl,
+test/plan.pl, test/derive.pl, test/infer.pl, test/answer.pl,
+coding/test.pl and test/version.pl GREEN. Nine arms, each red at its
+check: the preloaded libraries taken for tier 2; library/*.pl's heads not
+read; the autoload list not read; a name defined already not `there';
+no sibling; the loop's sort taken out; the library kind's place check
+taken out; the system kind's place check taken out; the pieces with no
+public name kept. cocolint: 0 HARD, 0 WARN over the four files.
+
 ## 2.42.0: foreign predicates with state, and a nondeterministic one (step GA3)
 
 The general acceptance's predicates with state, char_conversion/2 and

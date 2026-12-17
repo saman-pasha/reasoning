@@ -487,6 +487,9 @@ writers, and the model answers only questions of fact.
     first call, its redo and three clauses of the target's Prolog), and
     system_kind.pl (the builtins module's program, rows, clauses and mode
     line); from master, with no model asked, the 10 goals as swipl's.
+  - **The tiers** (2.43.0, the owner's question): the loop reads the
+    target's tier 1 and tier 2 libraries from a commit (tiers.pl), sorts
+    a library's missing callees by them and checks each kind's place.
   - **GA4. Text** (normalize_space/2): loops translated; text read
     (PL_get_text, a character at a time) and the output to a sink (an
     atom, a string, codes, chars, codes with a tail) as API facts and
