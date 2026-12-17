@@ -327,7 +327,12 @@ notdone_read(C) :-
     subtract(PP, ['op(200, xf, \'++\')'], PP1),
     check('the postfix notes'' declarations, the prelude: stage 0''s but ''++''', Pre, PP1),
     length(Gs, NG),
-    check('the postfix item''s goals, the prelude''s among them', NG, 89).
+    check('the postfix item''s goals, the prelude''s among them', NG, 89),
+    %% (2.49.0) a library to carry, no item and no predicate: its proposals
+    (   catch(notdone_spec(C, b323c42, 'library(random)', [proposal(f, 'random_between(3, 3, X)', batch), proposal(f, 'random_member(X, [a])', batch)], LS), _, fail)
+    ->  true ; LS = none ),
+    check('a library to carry, no item of NOTDONE.md: the goals of its proposals alone',
+          LS, spec('library(random)', [], [], [g(1, 'random_between(3, 3, X)', batch, proposal(f)), g(2, 'random_member(X, [a])', batch, proposal(f))])).
 
 %% the notes' tables against stage 0's fixture: swipl's answer to each row
 %% the fixture has, all but the two `++' rows the notes declare nothing for
@@ -881,11 +886,91 @@ library_kind_checks(Src) :-
         ->  IH = in_place ; IH = elsewhere ),
         check('the clauses go into the builtins'' Prolog half between marks, before its last clause''s comment; a later attempt''s in their place',
               NB-IH, 1-in_place),
+        library_kind_moves(C, BT0),
+        library_kind_parts,
         library_kind_loop(C, Src)
     ;   format("  SKIP the kind's loop: no checkout~n", [])
     ).
 
 %% the loop's stub run to its first patch, on master
+%% (2.49.0) an export the target defines by clauses of a Prolog half, which
+%% swipl defines in the library carried, moves into it: random/1 of
+%% library(random), whose clause Cocolog's builtins hold
+library_kind_moves(C, BT0) :-
+    (   lk_test_src(random, RSrc)
+    ->  lk_half_clauses(BT0, random/1, RKs),
+        lk_half_clauses(BT0, bagof/3, BKs),
+        length(RKs, NR), length(BKs, NB),
+        check('the clauses of a Prolog half by their heads: random/1 one string line, bagof/3 one',
+              NR-NB, 1-1),
+        scratch(D1),
+        atom_concat(D1, '/lib', DL), make_directory(DL),
+        atom_concat(DL, '/builtins.cicili', P1),
+        atom_codes(BT0, BC0), write_file_from_codes(P1, BC0),
+        lk_move(D1, move(random/1, 'lib/builtins.cicili'), Part1),
+        read_file_to_codes(P1, BC1), atom_codes(BT1, BC1),
+        (   sub_atom(BT1, _, _, _, '"random(R) :- R is random_float."') -> R1 = kept ; R1 = out ),
+        (   sub_atom(BT1, _, _, _, ';; ---- random/1 ---') -> M1 = kept ; M1 = out ),
+        (   sub_atom(BT1, _, _, _, '"bagof(T, G0, B) :-'), sub_atom(BT1, _, _, _, ';; ---- atom_concat/3 and string_concat/3') -> O1 = kept ; O1 = lost ),
+        aggregate_all(count, sub_atom(BT0, _, 3, _, '\n\n\n'), NG0),
+        aggregate_all(count, sub_atom(BT1, _, 3, _, '\n\n\n'), NG1),
+        ( NG1 =:= NG0 -> G1 = single ; G1 = double ),
+        lk_half_clauses(BT1, random/1, RKs1),
+        check('a moved export''s clauses go out of the half with the comment block that names it, one blank line kept; the rest stays',
+              Part1-R1-M1-O1-G1-RKs1, part(moved(random/1), 'lib/builtins.cicili', 6)-out-out-kept-single-[]),
+        atom_concat(C, '/cocolog', Exe),
+        %% the tiers at 3ecd9c6, before the stage 6 run carried the library
+        %% (f4fbe4a), and its builtins in a directory of their own
+        scratch(D2),
+        atom_concat(D2, '/lib', DL2), make_directory(DL2),
+        atom_concat(DL2, '/builtins.cicili', PB2), write_file_from_codes(PB2, BC0),
+        (   catch(( tiers_read(C, '3ecd9c6', Exe, Ts),
+                    lk_module(RSrc, _, REx),
+                    lk_moves(D2, Ts, random, REx, Moves),
+                    lk_tiers_moved(Ts, Moves, Ts1),
+                    tiers_place(Ts, random/3, library(random), P0),
+                    tiers_place(Ts1, random/3, library(random), P2),
+                    tiers_place(Ts1, random/1, library(random), P3) ), E2, ( print_message(error, E2), fail ))
+        ->  true ; Moves = none, P0 = none, P2 = none, P3 = none ),
+        check('the tiers say random/1 is the builtins'' clauses, swipl''s library(random)''s own: it moves, and the library, random/3 with it, is a carry',
+              Moves-P0-P2-P3, [move(random/1, 'lib/builtins.cicili')]-beside(builtins, 1, compiled)-carry(random)-carry(random))
+    ;   format("  SKIP the moved export: no library(random)~n", [])
+    ).
+
+%% (2.49.0) the lesson's claims, the acknowledgements of the tree's lint
+%% and the cases of the files they touch
+library_kind_parts :-
+    (   lk_claim(2, 'random_between(3, 3, X)', 'answers([random_between(3,3,3)],"")', claim(H1, C1)),
+        lk_claim(4, 'catch(random_between(a, 3, X), error(E, _), true)', 'answers([catch(random_between(a,3,A),error(type_error(integer,a),B),true)],"")', claim(_, C2)),
+        lk_claim(3, 'maybe(0, 5)', 'answers([],"")', claim(_, C3)),
+        lk_claim(5, 'random_member(X, foo)', 'error(type_error(list,foo))', claim(_, C5))
+    ->  true ; H1 = none, C1 = none, C2 = none, C3 = none, C5 = none ),
+    check('a claim of the lesson: the goal''s variables every answer binds, named with its number, one the claim names once `_''; a failure no answer; an error the formal it raises',
+          H1-C1-C2-C3-C5,
+          claim_2-'claim_2 :-\n    format("~n-- ~w~n", [\'random_between(3, 3, X)\']),\n    findall([X2], random_between(3, 3, X2), Got),\n    must(\'random_between(3, 3, X): X\', Got, [[3]]).\n'
+          -'claim_4 :-\n    format("~n-- ~w~n", [\'catch(random_between(a, 3, X), error(E, _), true)\']),\n    findall([E4], catch(random_between(a, 3, _), error(E4, _), true), Got),\n    must(\'catch(random_between(a, 3, X), error(E, _), true): E\', Got, [[type_error(integer, a)]]).\n'
+          -'claim_3 :-\n    format("~n-- ~w~n", [\'maybe(0, 5)\']),\n    findall(yes, maybe(0, 5), Got),\n    must(\'maybe(0, 5)\', Got, []).\n'
+          -'claim_5 :-\n    format("~n-- ~w~n", [\'random_member(X, foo)\']),\n    catch(( findall(yes, random_member(_, foo), _), Got = none ), error(Ball, _), Got = raised(Ball)),\n    must(\'random_member(X, foo) raises\', Got, raised(type_error(list, foo))).\n'),
+    scratch(D),
+    atom_concat(D, '/test', DT), make_directory(DT),
+    forall(member(F-T, ['test/h.pl'-':- multifile prolog:message//1.\nprolog:message(a) --> [a].\n',
+                        'test/m.pl'-'maybe :- true.\nother :- maybe.\n',
+                        'test/c.pl'-'maybe :- true.\nother :- random_between(1, 2, _).\n']),
+           ( atomic_list_concat([D, '/', F], P), atom_codes(T, Cs), write_file_from_codes(P, Cs) )),
+    Ex = [random/1, random_between/3, maybe/0],
+    findall(F-R, ( member(F-L-K, ['test/h.pl'-2-'message/3', 'test/m.pl'-1-'maybe/0', 'test/c.pl'-1-'maybe/0']),
+                   ( lk_ack_reason(D, F, L, K, random, Ex, Why) -> ( sub_atom(Why, 0, _, _, 'a clause of the multifile hook prolog:message') -> R = hook ; sub_atom(Why, 0, _, _, 'library(random) is read by a first call') -> R = no_call ; R = Why ) ; R = none ) ),
+            Rs),
+    check('an N1 the carry makes is acknowledged where the file proves it harmless: a multifile hook''s clause, a file that calls no export it does not define; not one that calls one',
+          Rs, ['test/h.pl'-hook, 'test/m.pl'-no_call, 'test/c.pl'-none]),
+    lk_ack_insert(D, 'test/m.pl', [1-why]),
+    atom_concat(D, '/test/m.pl', PM), read_file_to_codes(PM, MCs), atom_codes(MT, MCs),
+    check('the acknowledgement at the end of its line: no line moves', MT, 'maybe :- true.   % cocolint: N1 -- why\nother :- maybe.\n'),
+    findall(F-C, ( member(F, ['test/files/message_hooks.pl', 'tutorials/library/56-print_message.pl', 'test/nosuchdir/x.pl']),
+                   ( loop_file_case(D, F, C) -> true ; C = none ) ), FCs),
+    check('the case of a file an acknowledgement touched: a test fixture''s, a lesson''s; none where the case is not there',
+          FCs, ['test/files/message_hooks.pl'-'files:message_hooks', 'tutorials/library/56-print_message.pl'-lesson(print_message), 'test/nosuchdir/x.pl'-none]).
+
 library_kind_loop(C, Src) :-
     (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
     absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
@@ -914,7 +999,12 @@ library_kind_loop(C, Src) :-
         exclude([F]>>sub_atom(F, 0, _, _, 'test/'), Fs1, Files),
         check('the change: swipl''s file and its row, the three generators'' lists and their tables, the clause in the builtins',
               Files, ['lib/autoload.cicili', 'lib/builtins.cicili', 'lib/swipl-det.cicili', 'lib/swipl-props.cicili',
-                      'lib/swipl/README.md', 'lib/swipl/option.pl', 'tools/autoload/tables.pl', 'tools/det/tables.pl', 'tools/props/tables.pl']),
+                      'lib/swipl/README.md', 'lib/swipl/option.pl', 'tools/autoload/tables.pl', 'tools/det/tables.pl', 'tools/props/tables.pl',
+                      'tutorials/library/61-option.pl', 'tutorials/library/README.md']),
+        format(atom(LSh), 'cd ''~w'' && git show loop/~w/1:tutorials/library/61-option.pl | grep -c ''^claim_[0-9]* :-'' ; git show loop/~w/1:tutorials/library/61-option.pl | grep -c ''^    format("~~ndone~~n").$'' ; git show loop/~w/1:tutorials/library/README.md | grep -c ''^| 61-option | ''', [C, Task, Task, Task]),
+        proc_run(LSh, 60000, LO, _), atom_codes(LA, LO),
+        check('the lesson the target''s rule asks of a new library: a claim a goal of the specification, done last, and its row in the README',
+              LA, '10\n1\n1\n'),
         format(atom(Sh), 'cd ''~w'' && git show loop/~w/1:lib/swipl/option.pl | cmp -s - ''~w'' && git show loop/~w/1:lib/autoload.cicili | grep -c ''"option"''', [C, Task, Src, Task]),
         proc_run(Sh, 60000, SO, SE), atom_codes(SA, SO),
         format(atom(PF), '~w/~w/facts-prompt-1-1.txt', [Keep, Task]),

@@ -12,6 +12,115 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.49.0: stage 6, the independence test, passed: library(random) carried by the loop with the model cut off
+
+**The task.** REPOSITORY-PLAN.md's stage 6: an open task of a covered
+kind, the model asked in the knowledge step alone, then cut off, and the
+loop must finish: patch, build, tests, oracle, documents, commit. The task
+is library(random), which COMPAT.md's "Useful to add" list names (item 1,
+swipl's libraries written in Prolog) and Cocolog did not carry: sixteen
+exports, none defined in Cocolog. Its specification is
+coding/repo/fixtures/random.md, 38 goals whose answers no random draw can
+change (a draw with one answer, a failure, an error, or what every draw
+holds, collected by findall/3), each run under swipl 9.0.4 by the oracle.
+
+**What the task taught, each a rule of the reasoning now (no rule is
+random's alone):**
+
+- *An export the target defines as clauses of a Prolog half moves into the
+  carried library* (library_kind.pl, `lk_moves/5`, `lk_move/3`). Cocolog's
+  builtins held `random(R) :- R is random_float.`, which is swipl's
+  library(random)'s own random/1; the tier check (2.43.0) refused the
+  carry for it, and without that check the two definitions would be one
+  predicate in Cocolog's one namespace: a preview with the library loaded
+  answered `random_permutation/2` eight times. Where the reference swipl
+  says the export is the carried library's (`tiers_swipl_module/2`) and the
+  target defines it by clauses of a module's Prolog half (the half's
+  strings grouped into clauses and read, `lk_half_clauses/3`), the carry
+  takes those clauses out, with the comment block whose first line names
+  the export, and the place check reads the tiers as they stand after the
+  move (random/3, a sibling of the moved random/1, is a carry then). An
+  export the target defines any other way stays a clash.
+- *A new library gets its lesson in the same commit* (the target's rule,
+  repo_discover's `new_library`): the plan's kind is `library(Name)` where
+  the kind is a carry, and each attempt writes tutorials/library/NN-Name.pl
+  from the specification (`lk_lesson/6`): a claim a goal, the values of
+  its variables that every answer of swipl's binds ground, one list an
+  answer, `yes` where an answer binds none, and for a goal that raises a
+  claim that it raises swipl's formal; each claim a predicate of its
+  own, its variables named with its number, one it names once `_`; the
+  lessons' must/3; `done` last; and the lesson's row in the tutorials'
+  README. A case `lesson(Name)` runs it as test/tutorials.pl runs one.
+- *The tree's lint stays clean* (`lk_lint_acks/4`): the target's linter
+  reads lib/swipl/*.pl as tier 1, so a file that defines a name the
+  carried file defines is a new N1. The kind lints the files that define
+  one (git grep, then the target's own lint.sh) and acknowledges each N1
+  that names the carried file where the file proves it harmless, at the
+  end of its line (a line of its own moved test/flowchart.pl's line 82):
+  a clause of a multifile hook the carried file adds to as well
+  (`prolog:message//1`, three files), or a file that calls no export it
+  does not define (`maybe/0`, `maybe/2` of two flowchart fixtures). The
+  loop runs the cases of the files it touched too
+  (`loop_touched_cases/3`: `files:B`, a test directory's case, a lesson).
+- *A library is an item with no predicate* (notdone.pl,
+  `nd_proposals_spec/3`): `library(random)` is no line of NOTDONE.md and
+  no indicator; its specification is its proposals' goals.
+- *The documents say what is true*: the source of an item (`from(Text)`,
+  NOTDONE.md's item by default), that the model wrote no code and what
+  the reasoning wrote (the moved clauses and the acknowledgements among
+  it), and the kind as a carry, in the STATUS entry and in the commit
+  message.
+- Found and fixed on the way: a helper of 2.49.0's own named `lk_body/2`
+  joined library_kind.pl's `lk_body/2`, and the library's directives were
+  read as its calls (`module/2`, `if/1`, ... asked as facts); renamed
+  `lk_ack_body/2`. And the place check keeps its arity 3 (`lk_place_check/3`,
+  the moves its fourth argument's), which the tiers checks call.
+
+**The runs** (each from `reasoning-coding-test`'s head `3ecd9c6`, rounds
+2, calls 2, cases library and lint, version minor):
+
+| run | model | calls | tokens | attempts | cases | result |
+|---|---|---|---|---|---|---|
+| stub | the stub's two facts | 1 (stub) | 0 | 1 | 8 green | documented, 3.84.0 |
+| A | live, the knowledge step alone | 1 | 4 443 + 12 016 | 1 | 8 green | documented, 3.84.0 |
+| B | cut off: no key, no host | 1 (the cache) | 0 | 1 | 8 green | committed `f4fbe4a`, 3.84.0 |
+
+The model's facts in run A were the stub's: `current_arithmetic_function/1`
+succeeds of every call (`value(bool(true))`: the library's load asks it
+of `random_float`, which Cocolog evaluates) and `existence_error/2` is not
+reached (`none`: it stands in the `:- else.` branch of
+`:- if(current_predicate(random_property/1))`, which Cocolog answers).
+Run B's key was a dummy, and every proxy variable named an address where
+nothing listens (curl through them: exit 7; without them the endpoint
+answers 401): its one request was answered from run A's cache, which was
+the same file after it. The eight cases: library, lint,
+`files:library_random`, `lesson(random)`, and those of the files the
+acknowledgements touched, `files:message_hooks`, `files:print_message`,
+flowchart, `lesson(print_message)`. 37 goals answer as swipl now, the one
+that did before still does. The commit (18 files, 868 lines in, 19 out:
+the library, its README row, the three generators' lists and tables, the
+moved clause, the five acknowledgements, the facts' clause, the test file,
+the lesson and its row, the entry, the version) is the reasoning's to the
+line (share 887 lines, 100 %), and is pushed to `reasoning-coding-test`
+(`[skip ci]`).
+
+The checks (9 new, 225 in all): the half's clauses by their heads; a
+moved export's clauses out with its comment, one blank line kept, the rest
+in place; the tiers that make random/1 a move and random/3 a carry; a
+claim's text for a goal with an answer, an error and a failure; an N1
+acknowledged for a hook and for a file that calls no export, not for one
+that calls one; the acknowledgement at the end of its line; the case of a
+touched file; a library as an item; and the option loop's lesson (10
+claims, `done`, its row). Each red on its arm (the tiers read before the
+move; no names in a claim; no claim of a raise; no hook reason; an acknowledgement on a line
+of its own; no `files:` case; no library item; no lesson in the attempt).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (225 checks, no SKIP);
+run-tests.sh program, plan, derive, infer, answer, coding and version
+GREEN; cocolint 0 HARD, 0 WARN over the five files changed. Cocolog:
+`f4fbe4a`'s eight cases green in run B (the loop's own), and the lesson
+and the lint case by hand on the stub run's tree.
+
 ## 2.48.0: an attempt that wrote no program is not built; the library kind's probe quotes its goal for the shell
 
 **An attempt that wrote no program and left facts open is not built.**
@@ -54,7 +163,6 @@ probe: `[]`, with the shell's syntax error).
 PROVED: test/repo.pl GREEN with REPO_CHECKOUT (216 checks, no SKIP);
 run-tests.sh program, plan, derive, infer, answer, coding and version
 GREEN; cocolint 0 HARD, 0 WARN over the three files changed.
-
 
 ## 2.47.0: the open gap of the live runs closed: every fact the reasoning cannot use is named and asked again with its reason
 

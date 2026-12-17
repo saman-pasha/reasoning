@@ -523,6 +523,26 @@ Then the model is cut off (no key; the cache only replays). The loop must
 finish: patch, build, tests, oracle, documents, commit. This is the
 review's last criterion. Postfix operators are not expected to pass it.
 
+**Done (2.49.0).** The task: library(random), which COMPAT.md's "Useful to
+add" list names (item 1) and Cocolog did not carry, of the library kind.
+Run A asked the model once, in the knowledge step (two facts:
+`current_arithmetic_function/1` succeeds of every call, `existence_error/2`
+is not reached), 4 443 prompt and 12 016 completion tokens, and was
+accepted at its first attempt. Run B, the test, had no key (a dummy) and
+every proxy variable set to an address where nothing listens, so a
+request run A's cache did not hold could reach no host (curl through the
+same variables: exit 7; without them the endpoint answers 401). Its one
+request was answered from the cache, the cache unchanged after it; the
+loop wrote, built, ran its eight cases green (library, lint, the test
+file, the new lesson, the two files and the lesson the lint
+acknowledgements touched, flowchart), 37 goals as swipl and none moved,
+wrote the documents and committed `f4fbe4a` (3.84.0, `[skip ci]`) to
+`reasoning-coding-test`, pushed. Every line of the change is the
+reasoning's (share 887 lines, 100 %). What the task taught is 2.49.0's:
+an export the target defines as clauses moves into the carried library,
+the lesson a new library needs, the tree's lint kept clean, and a
+library as an item with no predicate (STATUS.md).
+
 ## Decisions that are the owner's
 
 **Taken on 2026-12-14** ("yes to all four"): postfix operators are the

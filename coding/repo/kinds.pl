@@ -507,8 +507,15 @@ kind_message(option_list(N/A, _, _, _), Parts, Text) :-
     format(atom(Text), '~w (written from swipl''s option table for ~w/~w), ', [WT, N, A]).
 
 %% (2.42.0) the library kind's and the system kind's words
-kind_message(library(Name, _), _, Text) :-
-    format(atom(Text), 'swipl''s library(~w) with its README row, its generators'' lists and their tables (the repository''s own rules), the clauses the facts give, ', [Name]).
+kind_message(library(Name, _), Parts, Text) :-
+    format(atom(T0), 'swipl''s library(~w) with its README row, its generators'' lists and their tables (the repository''s own rules), ', [Name]),
+    %% (2.49.0) an export the target defined as clauses, moved into the
+    %% library, and the tree's lint findings the carry made, acknowledged
+    findall(M, ( member(part(moved(N/A), F, _), Parts), format(atom(M), '~w/~w''s clauses taken out of ~w (the library defines it), ', [N, A, F]) ), Ms),
+    atomic_list_concat(Ms, '', T1),
+    findall(F, member(part(lint_ack, F, _), Parts), AFs), length(AFs, NA),
+    (   NA > 0 -> format(atom(T2), 'the N1 findings of the tree''s lint the carry made, acknowledged where ~w file(s) prove them harmless, ', [NA]) ; T2 = '' ),
+    atomic_list_concat([T0, T1, T2, 'the clauses the facts give, '], Text).
 kind_message(system(Preds, _, _), Parts, Text) :-
     findall(PI, ( member(N/A-_, Preds), format(atom(PI), '~w/~w', [N, A]) ), PIs),
     atomic_list_concat(PIs, ', ', PT),

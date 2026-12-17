@@ -300,7 +300,9 @@ loop_plan_data(Options, plan(Kind, Places, Rules, Cases, Slug, Parts)) :-
     findall(place(F, Name), ( member(S, Spans), loop_place(Facts, S, F, Name),
                               \+ sub_atom(F, 0, _, _, 'test/') ), Places0),
     sort(Places0, Places),
-    loop_kind(Places, Kind),
+    %% (2.49.0) a kind the options name says the change's kind: a swipl
+    %% library carried is library(Name), whose rules ask a lesson
+    (   memberchk(kind(library(LName, _)), Options) -> Kind = library(LName) ; loop_kind(Places, Kind) ),
     findall(rule(K, W, What, Ev),
             ( loop_obligation(Kind, K),
               memberchk(rule(K, obligation(W, What), Ev), Facts) ),
@@ -308,7 +310,8 @@ loop_plan_data(Options, plan(Kind, Places, Rules, Cases, Slug, Parts)) :-
     loop_slug(Options, Item, Slug),
     loop_opt(Options, cases(Cases0), []),
     atom_concat('files:', Slug, FileCase),
-    append(Cases0, [FileCase], Cases),
+    (   Kind = library(LN) -> LCases = [lesson(LN)] ; LCases = [] ),
+    append(Cases0, [FileCase|LCases], Cases),
     loop_parts(src(C, Base), Facts, PLines, PSpans0, Places, Parts).
 
 %% the parts of the work, in the notes' order: part(Name, Places, Text),
@@ -575,7 +578,9 @@ loop_do(Task, Options, tested(N)) :-
         subtract(Reg0, Reg, Broken),
         format(atom(MName), 'measure-~w.pl', [N]),
         loop_keep(Task, Options, MName, Facts, MF),
-        loop_data(Task, planned, plan(_, _, _, Cases, _, _)),
+        loop_data(Task, planned, plan(_, _, _, Cases0, _, _)),
+        loop_touched_cases(Task, Options, Extra),
+        append(Cases0, Extra, Cases),
         findall(Case-V, ( member(Case, Cases), loop_case(Options, Case, V) ), CaseVs),
         loop_costs(Options, Cost),
         loop_note(Task, tested(N), results(MF, Acc, Broken, CaseVs, Cost))
@@ -737,7 +742,7 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
     loop_data(Task, worktree, W),
     loop_data(Task, planned, plan(_, _, _, _, Slug, _)),
     loop_data(Task, specified, spec(SpecFile, _, _, _, _)),
-    loop_read_kept(SpecFile, Spec-_),
+    loop_read_kept(SpecFile, Spec-SFacts),
     loop_attempt_from(Task, Options, N, From),
     atomic_list_concat(['loop/', Task, '/', N], Branch),
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
@@ -777,9 +782,14 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
     (   Open == [] -> Failed0 = [] ; Failed0 = [open(Open)] ),
     append(Failed0, InLibOpen, Failed),
     loop_write_test(W, Slug, Spec, TestFile),
+    %% (2.49.0) the lesson the target's rule asks of a new library, from
+    %% the specification, as the test is
+    Spec = spec(_, _, _, LGoals),
+    lk_lesson(W, Name, Src, LGoals, SFacts, LParts),
+    findall(F, member(part(_, F, _), LParts), LFs),
     atom_concat(W, '/', WS),
     atom_concat(WS, TestRel, TestFile),
-    sort([TestRel|Applied], Touched),
+    append([TestRel|Applied], LFs, Touched0), sort(Touched0, Touched),
     findall(['''', F, ''' '], member(F, Touched), Qs0),
     append(Qs0, Qs1), atomic_list_concat(Qs1, Qs),
     loop_git(W, ['add -A -- ', Qs], _),
@@ -1208,6 +1218,24 @@ loop_measure_spec(Options, Spec, Facts) :-
 
 %% a case: NAME, `./cocolog -s test/run.pl -- NAME'; files:NAME, the files
 %% case's file NAME; its verdict green or red
+%% (2.49.0) the lesson a library's attempt wrote, run as test/tutorials.pl
+%% runs one: green where it exits 0, no claim fails, and its last line is
+%% `done'
+loop_case(Options, lesson(Name), V) :- !,
+    memberchk(work(W), Options),
+    loop_env(Options, Env),
+    (   loop_lesson_file(W, Name, Rel)
+    ->  format(atom(Cmd), 'cd ''~w'' && env ~w ./cocolog run ''~w'' main 2>&1', [W, Env, Rel]),
+        loop_sh(Cmd, 1800, Out, Exit),
+        atomic_list_concat(Ls0, '\n', Out),
+        exclude(==(''), Ls0, Ls),
+        (   Exit =:= 0, \+ sub_atom(Out, _, _, _, 'BUT THIS LESSON SAYS'), last(Ls, done)
+        ->  V = green
+        ;   V = red
+        )
+    ;   V = red
+    ).
+
 loop_case(Options, Case, V) :-
     memberchk(work(W), Options),
     loop_env(Options, Env),
@@ -2916,14 +2944,34 @@ loop_write_docs(Task, Options, W, N, Version, Files) :-
     loop_data(Task, planned, plan(Kind, _, _, _, Slug, _)),
     findall(Ca, member(Ca-_, Cases), CaseNames),
     findall(T, ( member(Ca, CaseNames),
-                 ( atom_concat('files:', F, Ca) -> format(atom(T), '`cocolog -s test/files.pl -- ~w`', [F])
+                 ( Ca = lesson(LN), loop_lesson_file(W, LN, LRel) -> format(atom(T), '`cocolog run ~w main`', [LRel])
+                 ; atom(Ca), atom_concat('files:', F, Ca) -> format(atom(T), '`cocolog -s test/files.pl -- ~w`', [F])
                  ; format(atom(T), '`cocolog -s test/run.pl -- ~w`', [Ca]) ) ), CaseTexts),
+    %% (2.49.0) where the item comes from, what the model gave, the kind
+    format(atom(From0), 'NOTDONE.md''s item "~w"', [Item]),
+    loop_opt(Options, from(From), From0),
+    (   loop_data(Task, written, written(WParts)), memberchk(kind(WK), Options)
+    ->  kind_message(WK, WParts, WrittenT)
+    ;   WrittenT = ''
+    ),
+    (   memberchk(kind(library(_, _)), Options)
+    ->  LessonT = 'the lesson and its row in the tutorials'' README, '
+    ;   LessonT = ''
+    ),
+    (   memberchk(knowledge(facts), Options)
+    ->  format(atom(ModelT), 'The model wrote no code: it was asked ~w call(s) of facts (prompt tokens ~w, completion tokens ~w), and every line of the change is the reasoning''s, in ~w attempt(s): ~w~wthe specification, the test file, this entry and the version.', [Calls, PT, CT, N, WrittenT, LessonT])
+    ;   format(atom(ModelT), 'The model wrote the edits of the code: attempts ~w, calls ~w, prompt tokens ~w, completion tokens ~w.', [N, Calls, PT, CT])
+    ),
+    (   memberchk(kind(library(KN, _)), Options)
+    ->  format(atom(KindT), 'swipl''s library(~w) carried, as lib/swipl carries swipl''s others, with the lesson the repository''s rule asks of a new library', [KN])
+    ;   format(atom(KindT), '~q', [Kind])
+    ),
     atomic_list_concat(CaseTexts, ', ', CasesText),
     loop_cost_text(Cost0, C0T),
     loop_cost_text(Cost1, C1T),
     format(atom(Entry),
-           '~n## ~w, as swipl''s (~w)~n~nNOTDONE.md''s item "~w", done by the reasoning''s loop (its coding/repo/loop.pl). The model wrote the edits of the code: attempts ~w, calls ~w, prompt tokens ~w, completion tokens ~w. The specification is the reasoning''s (its coding/repo/notdone.pl): ~w goal(s) that swipl 9.0.4 answered otherwise before, and ~w that it answered the same. Now every goal is answered as swipl answers it, none of the second set moved, and test/files/~w.pl holds them all, run by both systems. The change''s kind: ~q.~n~nThe cost of a start and of a consult, in instructions (callgrind): ~w before, ~w after. The binary measured carries the version before this entry''s.~n~nPROVED: ~w green.~n',
-           [Item, Version, Item, N, Calls, PT, CT, NA0, NR0, Slug, Kind, C0T, C1T, CasesText]),
+           '~n## ~w, as swipl''s (~w)~n~n~w, done by the reasoning''s loop (its coding/repo/loop.pl). ~w The specification is the reasoning''s (its coding/repo/notdone.pl): ~w goal(s) that swipl 9.0.4 answered otherwise before, and ~w that it answered the same. Now every goal is answered as swipl answers it, none of the second set moved, and test/files/~w.pl holds them all, run by both systems. The change''s kind: ~w.~n~nThe cost of a start and of a consult, in instructions (callgrind): ~w before, ~w after. The binary measured carries the version before this entry''s.~n~nPROVED: ~w green.~n',
+           [Item, Version, From, ModelT, NA0, NR0, Slug, KindT, C0T, C1T, CasesText]),
     atom_concat(W, '/STATUS.md', SPath),
     read_file_to_codes(SPath, SCs), atom_codes(SA, SCs),
     atom_concat(SA, Entry, SNew),
@@ -2985,11 +3033,15 @@ loop_message(Task, Options, Version, Msg) :-
     ->  kind_message(K, Parts, Written)
     ;   Written = ''
     ),
+    (   memberchk(kind(library(_, _)), Options)
+    ->  LessonT = 'the lesson and its row in the tutorials'' README, '
+    ;   LessonT = ''
+    ),
     (   memberchk(knowledge(facts), Options)
     ->  %% (2.42.0) the model gave facts alone, or nothing
         format(atom(Msg),
-               '~w, as swipl''s (~w) [skip ci]~n~nDone by the reasoning''s loop (task ~w) in ~w attempt(s): the model wrote no code, and was asked ~w call(s) of facts; ~wthe specification, the test file, this entry and the version are the reasoning''s.~n~nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>~nClaude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa~n',
-               [Item, Version, Task, N, Calls, Written])
+               '~w, as swipl''s (~w) [skip ci]~n~nDone by the reasoning''s loop (task ~w) in ~w attempt(s): the model wrote no code, and was asked ~w call(s) of facts; ~w~wthe specification, the test file, this entry and the version are the reasoning''s.~n~nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>~nClaude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa~n',
+               [Item, Version, Task, N, Calls, Written, LessonT])
     ;   format(atom(Msg),
                '~w, as swipl''s (~w) [skip ci]~n~nNOTDONE.md''s item, done by the reasoning''s loop (task ~w): the model wrote the code''s edits in ~w attempt(s) and ~w call(s); the specification, the test file, ~wthis entry and the version are the reasoning''s.~n~nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>~nClaude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa~n',
                [Item, Version, Task, N, Calls, Written])
@@ -3038,3 +3090,33 @@ loop_measure(Task, measure(State, Attempts, Calls, Tokens, Share, Acc0-Acc, Brok
     ->  length(A, Acc), length(B, Broken)
     ;   Acc = Acc0, Broken = 0
     ).
+
+%% (2.49.0) the lesson of a library in the worktree: tutorials/library/NN-Name.pl
+loop_lesson_file(W, Name, Rel) :-
+    atom_concat(W, '/tutorials/library', Dir),
+    catch(directory_files(Dir, Fs), _, fail),
+    atomic_list_concat(['-', Name, '.pl'], Suffix),
+    member(F, Fs), atom_concat(_, Suffix, F),
+    atom_concat(Pre, Suffix, F), catch(atom_number(Pre, _), _, fail), !,
+    atom_concat('tutorials/library/', F, Rel).
+
+%% (2.49.0) the cases of the files a kind's writers touched beyond its
+%% own (a library carry's acknowledgements, part(lint_ack, F, _)), each
+%% run with the attempt's: a test fixture's case (test/D/F.pl, test/D.pl's
+%% case D; test/files/B.pl, files:B) and a lesson's (lesson(B)), once
+loop_touched_cases(Task, Options, Cases) :-
+    memberchk(work(W), Options),
+    (   loop_data(Task, written, written(Parts)) -> true ; Parts = [] ),
+    findall(C, ( member(part(lint_ack, F, _), Parts), loop_file_case(W, F, C) ), Cs0),
+    list_to_set(Cs0, Cases).
+
+loop_file_case(_, F, C) :-
+    atom_concat('test/files/', B0, F), file_name_extension(B, pl, B0), !,
+    atom_concat('files:', B, C).
+loop_file_case(W, F, D) :-
+    atom_concat('test/', R, F), atomic_list_concat([D, _], '/', R), !,
+    atomic_list_concat([W, '/test/', D, '.pl'], P), exists_file(P).
+loop_file_case(_, F, lesson(B)) :-
+    atom_concat('tutorials/library/', B0, F), file_name_extension(N, pl, B0),
+    atomic_list_concat([_|Rs], '-', N), Rs \== [], !,
+    atomic_list_concat(Rs, '-', B).

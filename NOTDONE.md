@@ -68,7 +68,13 @@ out of this file; when a release finds a new one, it comes here.
   runs, is done (2.46.0, STATUS.md has the table): option/2,
   char_conversion/2 and normalize_space/2 documented at the first attempt
   with 1, 0 and 0 calls; thread_create/3 given up in every run, 3 goals
-  left at best (2.47.0). Next: stage 6 (REPOSITORY-PLAN.md).
+  left at best (2.47.0). Stage 6, the independence test, is done
+  (2.49.0): library(random), an open item of COMPAT.md's list, carried
+  by the loop with the model asked once in the knowledge step (run A,
+  16 459 tokens), then again with the model cut off (no key, every
+  request that is not in run A's cache unable to reach a host): patch,
+  build, eight cases, oracle, documents and commit (`f4fbe4a`, 3.84.0, on
+  `reasoning-coding-test`), every line the reasoning's.
 - **The tiers, what is open** (2.43.0): tensorflow's and bigint's modules
   keep a hand-written dispatcher the target's scanners do not read, so
   their names are in no tier of the model. A tier 2 library of Prolog
@@ -168,3 +174,16 @@ out of this file; when a release finds a new one, it comes here.
   reference is a C library or a standard and the reading is wrong, the
   check holds. What could answer it: a quotation of the reference's lines
   that the check's expected answer must come from.
+- **The library kind, what is open** (2.49.0): a carry leaves COMPAT.md's
+  "Useful to add" list naming the library it carried (a list of prose the
+  kind does not edit). The tree's lint findings a carry makes are
+  acknowledged only where the file proves them harmless (a multifile
+  hook's clause; a file that calls no export it does not define): the
+  linter's reading of a carried file's `M:Head' as user's Head (Cocolog
+  keeps `prolog:message//1' apart, as `'$prolog_message'/3') is the
+  linter's, and is not changed. An export the target defines in C, or in
+  a library of its own, is still a clash: only clauses of a Prolog half
+  move. The lesson's claims are the specification's goals as they stand:
+  a goal whose answers bind no variable ground says `yes'. The STATUS
+  entry of a run whose knowledge step the cache answered counts the
+  request as a call, with no tokens.

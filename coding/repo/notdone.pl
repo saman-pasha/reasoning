@@ -277,12 +277,24 @@ notdone_spec(Checkout, Commit, Title, Proposals, Spec) :-
     ->  nd_item_spec(Checkout, Commit, Lines, Items, Title, Proposals, Spec)
     ;   nd_pi(Title, Name, Arity)
     ->  nd_missing_spec(Title, Name, Arity, Proposals, Spec)
+    ;   nd_library_title(Title)
+    ->  nd_proposals_spec(Title, Proposals, Spec)
     ).
 
 %% a predicate the target does not define, no item of NOTDONE.md (2.40.0,
 %% the general acceptance: one of swipl's system predicates the target
 %% does not answer, or a library's): the probe of its indicator, then the
 %% proposals' goals
+%% (2.49.0) a library to carry, no item of NOTDONE.md and no predicate
+%% (`library(random)'): the proposals' goals alone
+nd_library_title(Title) :-
+    catch(term_to_atom(library(N), Title), _, fail), atom(N).
+
+nd_proposals_spec(Title, Proposals, spec(Title, [], [], Goals)) :-
+    findall(e(G, B, proposal(From)), member(proposal(From, G, B), Proposals), Es1),
+    nd_dedup(Es1, [], Es),
+    findall(g(Id, G, B, Ev), nth1(Id, Es, e(G, B, Ev)), Goals).
+
 nd_missing_spec(Title, Name, Arity, Proposals, spec(Title, [], [], Goals)) :-
     nd_probe(Name, Arity, G0),
     findall(e(G, B, proposal(From)), member(proposal(From, G, B), Proposals), Es1),
