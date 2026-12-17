@@ -1109,6 +1109,20 @@ ir_facts :-
     findall(K, member(gap(K, _), Gaps), GKs),
     check('every part closed by the facts, the program checked clean, the gaps said',
           Es-GKs, []-[get_thread, register_event_hook, set_affinity, pthread_attr_setstacksize]),
+    %% (2.46.0) GA5's live run: a value of the wrong type left the program
+    %% open with no key to ask
+    ir_facts_program([fact('thread_handle->alias', value(bool(false)))|Fs], RT),
+    (   RT = open(_, OT) -> loop:loop_facts_type_keys(OT, TKs) ; TKs = RT ),
+    check('a value fact of the wrong type (a bool where swipl''s C reads a term) names its key, which the loop asks again',
+          TKs, ['thread_handle->alias']),
+    %% and it is asked with its reason, and the same value refused again
+    knowledge:kn_keys_text(['thread_handle->alias'-[write, typed(term, bool(false))]], '', TKT),
+    (   sub_atom(TKT, _, _, _, 'needs a Prolog term'), sub_atom(TKT, _, _, _, '`value(bool(false))`, is not one') -> TWhy = said ; TWhy = TKT ),
+    knowledge_parse('fact(thread_handle->alias, value(bool(false))).\nfact(get_thread, helper).',
+                    ['thread_handle->alias'-[write, typed(term, bool(false))], get_thread-[call]], TFs, TRef),
+    findall(K, member(fact(K, _), TFs), TFKs),
+    check('its question says the type swipl''s C needs and the value refused; a reply of the same value is refused',
+          TWhy-TFKs-TRef, said-[get_thread]-1),
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
     ;   Ws = none

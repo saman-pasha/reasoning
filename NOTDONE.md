@@ -64,8 +64,11 @@ out of this file; when a release finds a new one, it comes here.
   swipl's C and written whole, no model asked; the 10 goals as swipl's).
   GA4, the text, is done (2.45.0: normalize_space/2 read from swipl's C
   with its own functions and written whole as clauses of the builtins'
-  Prolog half, no model asked; the 15 goals as swipl's). Next: GA5
-  (REPOSITORY-PLAN.md), then stage 6.
+  Prolog half, no model asked; the 15 goals as swipl's). GA5, the live
+  runs, is done (2.46.0, STATUS.md has the table): option/2,
+  char_conversion/2 and normalize_space/2 documented at the first attempt
+  with 1, 0 and 0 calls; thread_create/3 given up in three runs, 4 goals
+  left at best. Next: stage 6 (REPOSITORY-PLAN.md).
 - **The tiers, what is open** (2.43.0): tensorflow's and bigint's modules
   keep a hand-written dispatcher the target's scanners do not read, so
   their names are in no tier of the model. A tier 2 library of Prolog
@@ -80,6 +83,14 @@ out of this file; when a release finds a new one, it comes here.
   (PL_get_text's CVT_STRING). An error of a predicate the builtins module
   serves in C has its context unbound, where swipl's names the predicate
   (one written as clauses names it, 2.45.0).
+- **The live acceptance, what is open** (2.46.0): the model's facts for
+  thread_create/3 change from run to run, and twice said Cocolog has no
+  thread aliases. A `none` for a field swipl's C reads
+  (`thread_handle->symbol`) leaves a `system` open part with no key to
+  ask, so the attempt writes nothing; a fact whose value is of the wrong
+  type is named and asked again since 2.46.0, but the model gave the same
+  value in a later repair. The four goals left at best are the sixth run's:
+  three of aliases and inherit_from's gap.
 - **The text kind, what is open** (2.45.0): the Cicili writer writes no
   string, so a program that makes one is written as clauses of the
   builtins' Prolog half, which run slower than C would; its text is made

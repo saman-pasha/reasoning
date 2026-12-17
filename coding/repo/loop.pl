@@ -683,8 +683,10 @@ loop_facts_attempt(Task, Options, N, K) :-
         kind_program_insert(MT0, Name/A, Text, MT),
         loop_write_file(MPath, MT),
         Written = 1, Failed = [], Applied = [MF]
-    ;   Result = open(Keys, _)
-    ->  Written = 0, Failed = [open(Keys)], Applied = []
+    ;   Result = open(Keys0, Opens)
+    ->  %% (2.46.0) a key whose value is of the wrong type is said too
+        loop_facts_type_keys(Opens, TKs), append(Keys0, TKs, Keys),
+        Written = 0, Failed = [open(Keys)], Applied = []
     ;   Written = 0, Failed = [Result], Applied = []
     ),
     loop_write_test(W, Slug, Spec, TestFile),
@@ -907,13 +909,19 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
         %% an argument swipl's C binds and the facts leave unbound: the
         %% helpers it is bound through and the sibling's head asked again
         findall(K, ( member(open(_, unbound, [_|Via]), Opens), ( member(K, Via) ; K = sibling ) ), UKs),
-        append([Missing, Misfit, UKs], Ks0), sort(Ks0, Ks)
-    ;   Ks = []
+        %% (2.46.0) a key whose value fact made the wrong type: asked again
+        loop_facts_type_keys(Opens, TKs),
+        append([Missing, Misfit, UKs, TKs], Ks0), sort(Ks0, Ks),
+        append(Misfit, TKs, Drop)
+    ;   Ks = [], Drop = []
     ),
     (   Ks \== [], R =< 3, Used0 + Now < Calls
     ->  Ask = ask(PI, CName, _, CT, M, Rows, Sib),
-        findall(K-Rs, ( member(K, Ks), ( memberchk(K-Rs, Roles) -> true ; Rs = [] ) ), KRs),
-        exclude([fact(K, _)]>>memberchk(K, Misfit), Facts0, Kept),
+        findall(K-Rs, ( member(K, Ks), ( memberchk(K-Rs0, Roles) -> true ; Rs0 = [] ),
+                        %% (2.46.0) a type key's reason: the type swipl's C needs
+                        findall(typed(T, E), ( member(open(_, type, Ns), Opens), memberchk(K, Ns), member(T-E, Ns) ), Ts),
+                        append(Rs0, Ts, Rs) ), KRs),
+        exclude([fact(K, _)]>>memberchk(K, Drop), Facts0, Kept),
         knowledge_prompt(ask(PI, CName, KRs, CT, M, Rows, Sib), Sys, User),
         loop_facts_call(Task, Options, N, R, Sys, User, KRs, New, _),
         (   New == []
@@ -924,6 +932,12 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
         )
     ;   Facts = Facts0, loop_facts_settle(R0, Text, CName, Os, Facts0, Result)
     ).
+
+%% (2.46.0) the keys a translation open for a type names: a value fact of
+%% the wrong type for where swipl's C reads it (swipl_ir:si_note_open/5)
+loop_facts_type_keys(Opens, Keys) :-
+    findall(K, ( member(open(_, type, Ns), Opens), member(K, Ns), atom(K) ), Ks0),
+    sort(Ks0, Keys).
 
 %% where nothing more is asked and only arguments left unbound keep the
 %% program open, the program as the facts make it: the goals measure it

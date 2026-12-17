@@ -501,7 +501,11 @@ writers, and the model answers only questions of fact.
     from master, with no model asked, the 15 goals as swipl's.
   - **GA5. The live runs**, measured per predicate: the calls, the
     tokens, the facts asked and refused, the goals, the reasoning's
-    share.
+    share. **Done at 2.46.0** (STATUS.md has the table): option/2,
+    char_conversion/2 and normalize_space/2 at the first attempt (1, 0
+    and 0 calls, every goal as swipl's, the reasoning's share 100 %);
+    thread_create/3 given up in three runs, 4 goals left at best; a
+    fact of the wrong type now named and asked again with its reason.
 
 **Kept from what is there**: the oracle, the specification, the
 repository model, the loop's steps and its checks, the option tables'

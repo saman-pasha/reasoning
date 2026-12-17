@@ -253,6 +253,17 @@ kn_role_words(read, 'read as a value, so the reasoning needs it in Cocolog, `val
 kn_role_words(binds(P), W) :-
     format(atom(W), 'swipl''s C binds the predicate''s argument `~w` through it, and with the facts given nothing does: keep that binding (`sibling` only where the `sibling` head passes the argument)', [P]).
 kn_role_words(no_inline, 'its C holds goto, which the reasoning does not translate, so not `helper`').
+%% (2.46.0) a value the translation could not use where swipl's C needs a
+%% value of type T
+kn_role_words(typed(T, Got), W) :-
+    kn_type_words(T, TW),
+    format(atom(W), 'its value is used where swipl''s C needs ~w, and the fact given, `value(~q)`, is not one: give its value as ~w, or say what else it is', [TW, Got, TW]).
+
+kn_type_words(term, 'a Prolog term (an atom, a compound, the argument a `sibling(I)` names)') :- !.
+kn_type_words(int, 'an integer') :- !.
+kn_type_words(bool, 'a truth') :- !.
+kn_type_words(string, 'a text') :- !.
+kn_type_words(T, W) :- format(atom(W), 'a ~w', [T]).
 
 kn_meaning_sample('none', none).
 kn_meaning_sample('value(V)', value(int(0))).

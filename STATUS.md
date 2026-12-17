@@ -12,6 +12,64 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.46.0: the live runs of the acceptance set, measured (step GA5)
+
+The general acceptance's predicates run by the loop from their bases,
+the model the knowledge base (an endpoint's model, effort low), each run
+with a cache of its own so every call is real and counted. The model is
+asked facts alone, never code.
+
+| predicate | kind | the end | attempts | calls | tokens | goals that differ, before and after | the reasoning's share |
+|---|---|---|---|---|---|---|---|
+| option/2 (library(option)) | library | documented | 1 | 1 | 7 495 | 10, 0 | 100 % of 496 lines |
+| char_conversion/2, current_char_conversion/2 | system | documented | 1 | 0 | 0 | 10, 0 | 100 % of 338 lines |
+| normalize_space/2 | system, text | documented | 1 | 0 | 0 | 15, 0 | 100 % of 102 lines |
+| thread_create/3, run 1 | option list | given up after 2 | 2 | 5 | 99 065 | 23, 11 | -- |
+| thread_create/3, run 2 | option list | given up after 2 | 2 | 5 | 46 544 | 23, 4 | -- |
+| thread_create/3, run 3 | option list | given up after 2 | 2 | 6 | 99 291 | 23, 4 | -- |
+
+All runs together: 17 calls, some 252 000 tokens. The three predicates
+the reasoning reads whole from swipl's C or swipl's library are done at
+the first attempt, two of them with no question at all. thread_create/3,
+whose C calls into swipl's thread machinery, depends on what the model
+answers, and its answers change from run to run: in runs 1 and 3 its
+first facts said Cocolog has no thread aliases (aliasThread a gap), and
+in run 1 that left 11 goals; with the alias facts right at the first
+attempt (runs 2 and 3), 4 goals are left, the same four as the sixth run
+of 2.39.0 (three of aliases, and inherit_from's gap).
+
+**What the runs found, and what is done about it.** A fact whose value
+is of the wrong type for where swipl's C uses it -- in all three runs the
+model gave `thread_handle->alias` the value `bool(false)`, where the C
+reads and writes an atom -- left the program open for a type with no key
+named, so the loop's next round asked nothing about it and the attempt
+wrote nothing (`open([])`). Since 2.46.0:
+
+- the translation names that key beside the types (swipl_ir.pl,
+  `si_note_open/5` for `type`, where facts are on: the key whose value
+  fact makes the expression of the wrong type);
+- the loop asks it again in its next round (`loop_facts_type_keys/2`),
+  with its reason: a role `typed(T, Value)`, which the question says (the
+  type swipl's C needs, and the value given that is not one;
+  knowledge.pl) and by which a reply of the same value is refused
+  (`swipl_role_fits/2`);
+- the patch row names such a key among the open ones.
+
+Run 3 had the fix: the model was asked again with the reason, and its
+next reply was `none`; a later round's repair gave `bool(false)` again
+and `thread_handle->symbol` `none`, which leaves a `system` open part
+(the field the C reads where the fact says Cocolog has none) with no key
+to ask. That one stays open (NOTDONE.md).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (202 checks, no SKIP; 2
+new in the facts' section: a value of the wrong type names its key, which
+the loop asks again; its question says the type and the value refused,
+and a reply of the same value is refused). test/program.pl,
+test/plan.pl, test/derive.pl, test/infer.pl, test/answer.pl,
+coding/test.pl and test/version.pl GREEN. One arm, red at its check: the
+key not named (no key to ask). cocolint: 0 HARD, 0 WARN over the four
+files.
+
 ## 2.45.0: text (step GA4)
 
 The general acceptance's text predicate, normalize_space/2, is done from

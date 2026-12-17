@@ -364,6 +364,8 @@ swipl_role_fits(type, M) :- !, M == none.
 swipl_role_fits(no_inline, M) :- !, M \== helper.
 swipl_role_fits(read, M) :- !, M = value(_).
 swipl_role_fits(binds(_), M) :- !, ( M == helper ; M == sibling ; M = call(_) ; M = gap(_) ), !.
+%% (2.46.0) a key asked again for a value of the wrong type: not that value
+swipl_role_fits(typed(_, Got), M) :- !, M \= value(Got).
 swipl_role_fits(_, _).
 
 %% a role the translation meets where it evaluates a name (`read')
@@ -460,6 +462,17 @@ si_note_open(S, Ctx, missing, Names0, Ir) :-
     findall(K, ( si_key_in(S, Ctx, K), \+ si_fact(Ctx, K, _) ), Ks),
     append(Names0, Ks, Names),
     si_note_open(S, nofacts, missing, Names, Ir).
+%% (2.46.0) a statement open for a type, where a key's value fact made the
+%% expression of the wrong type: the key named beside the types, so the
+%% loop asks that fact again (GA5's live run: `thread_handle->alias' given
+%% bool(false) where swipl's C reads a term left the program open with no
+%% key to ask)
+si_note_open(S, Ctx, type, Names0, Ir) :-
+    si_facts_on(Ctx), !,
+    findall(K, ( member(_-E, Names0), si_key_in(S, Ctx, K), si_fact(Ctx, K, value(V)),
+                 catch(si_value_expr(V, Ctx, E1), _, fail), E1 == E ), Ks0),
+    sort(Ks0, Ks), append(Names0, Ks, Names),
+    si_note_open(S, nofacts, type, Names, Ir).
 si_note_open(S, _, Why, Names0, open(N)) :-
     si_open_local(S),
     sort(Names0, Names),
