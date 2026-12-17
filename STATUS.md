@@ -12,6 +12,56 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.57.0: the live test of the knowledge step's rules, and a table's name made the IR's
+
+**The live test** (the owner's request after 2.56.0): the option kind's
+loop on thread_create/3, as 2.47.0's runs 4 to 8 ran it (the branch's
+`live base` d80e233, rounds 2, calls 8, the knowledge base an endpoint's
+model at effort low), three times. Runs A and B on 2.56.0, run C on this
+release's code.
+
+| run | code | calls | tokens | goals that differ: before, first attempt, last | what it found |
+|---|---|---|---|---|---|
+| A | 2.56.0 | 3 | 82 343 | 23, 4, 4 | the repair gave `threadTable` a table, `state(threadTable, ...)`, and the program was refused whole for that name: nothing built |
+| B | 2.56.0 | 4 | 89 389 | 23, 4, 4 | the same, for `queueTable` and `threadTable` |
+| C | 2.57.0 | 4 | 85 696 | 23, 4, 3 | the table named `thread_table`: built, one goal more answered as swipl's |
+
+Against 2.47.0's runs 4 to 8, whose first attempts left 11, 23, 3, 4 and
+10 goals, each first attempt here left 4, with one call in A and C and
+two in B. In every run's repair the model gave swipl's thread table as a
+table the reasoning keeps (the meaning `state(...)`, which 2.50.0's
+sentence in the prompt asks for), as 2.47.0's best run (6) did and
+2.38.0's sixth try did not (`none`). The three
+runs: 11 calls, 257 428 tokens.
+
+**What the test taught, a rule now** (coding/repo/knowledge.pl,
+`kn_norm_fact/2`, `kn_table_name/2`): the model names a table after
+swipl's C variable, and the IR takes a name of a-z first and then a-z,
+0-9 and _ alone, so every fact of the round was lost to one name. A
+table's name is now made the IR's as the facts are read: the words of a
+camel case and of a C path joined by _ and in lower case
+(`threadTable` thread_table, `GD->thread.aliases` gd_thread_aliases),
+`t_` before a digit, `table` where nothing is left.
+
+What run C leaves: goal 21 (`alias(main)`, which swipl refuses: the
+model's table starts empty, where swipl's holds `main`), goal 24 (a
+detached thread's handle is its alias in swipl) and goal 23
+(inherit_from, the gap NOTDONE.md names). The model's facts are what
+these need; NOTDONE.md's live acceptance entry says so.
+
+Found on the way, for Cocolog: cocolint 0 HARD, 0 WARN over a file whose
+clause `Name = table` (a prefix operator's atom before `;`) Cocolog's
+reader refuses as swipl's does; written `(table)` here.
+
+The checks (1 new, 245 in all): a table's names made the IR's, and a
+fact read so. Red on its arm (the names kept as given).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (241 checks; the notdone
+section, unchanged since 2.51.0, GREEN alone with the 3.82.4 build, its
+four thread items with it: 245); run-tests.sh
+program and version GREEN (knowledge.pl is read by the loop alone);
+cocolint 0 HARD, 0 WARN over the two Prolog files changed; the live run C.
+
 ## 2.56.0: the Cocolog writer names each entry in a raise's context
 
 **The task.** One part of NOTDONE.md's "The text kind, what is open"

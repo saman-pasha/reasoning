@@ -2319,7 +2319,15 @@ knowledge_asks :-
           Ks-Rep-Ks2, [y, z, w]-[x]-[w, y, z]),
     knowledge_prompt(ask(f/1, f, [t], 'int t;', m, [], ''), _, U),
     ( sub_atom(U, _, _, _, 'that Cocolog has none of, this is the answer, not `none`') -> W = said ; W = unsaid ),
-    check('the prompt says a table swipl keeps and Cocolog has none of is the reasoning''s to keep', W, said).
+    check('the prompt says a table swipl keeps and Cocolog has none of is the reasoning''s to keep', W, said),
+    knowledge_table_names.
+
+%% (2.57.0) a table's name the model gives made a name of the IR
+knowledge_table_names :-
+    findall(N, ( member(T, [threadTable, 'GD->thread.aliases', aliases, '9lives', '->']), kn_table_name(T, N) ), Ns),
+    knowledge_parse('fact(threadTable, state(threadTable, string, int, ["main"-1])).', [threadTable], Fs, _),
+    check('(2.57.0) a table''s name made a name of the IR: words of a camel case and of a C path joined by _, lower case, a digit first and nothing given named',
+          Ns-Fs, [thread_table, gd_thread_aliases, aliases, t_9lives, table]-[fact(threadTable, state(thread_table, string, int, ["main"-1]))]).
 
 knowledge_kind(C, K) :-
     scratch(Dir),

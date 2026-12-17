@@ -10,20 +10,17 @@ out of this file; when a release finds a new one, it comes here.
   edited, so a carried library's callee that only such a library defines
   is said, in_library(PI, Lib), and not reached. That is the target's
   design: an autoload of its tier 2 Prolog libraries is Cocolog's to add.
-- **The live acceptance, what is open** (2.47.0): no attempt ends open
-  with no key since 2.47.0 (a fact the program cannot use is named and
-  asked again with its reason, and the repair question names the facts
-  that keep out a raise a goal wants); the best live run of
-  thread_create/3 left 3 of its 23 goals. What is left is the model's:
-  its facts change from run to run (a first attempt left 4 goals in one
-  run and 10 in the next), and an attempt gives up after its two rounds.
-  inherit_from's goal stays a gap: get_thread() holds goto, which the
-  reasoning does not translate. (An attempt whose program stays open is
-  not built since 2.48.0. Since 2.50.0 a key the model answered the same
-  way twice is not asked a third time, a `sibling` fact the round did
-  not ask for takes no held one's place, and the prompt says a table swipl keeps that
-  Cocolog has none of is the reasoning's to keep: the knowledge step's
-  live run of 2.38.0 found the three.)
+- **The live acceptance, what is open** (2.47.0; 2.57.0's live test): no
+  attempt ends open with no key since 2.47.0, an attempt whose program
+  stays open is not built since 2.48.0, and since 2.50.0 the knowledge
+  step asks no key a third time, keeps the sibling it holds, and says a
+  table swipl keeps is the reasoning's. In 2.57.0's three live runs each
+  first attempt left 4 of the 23 goals, and the last run 3: goal 21
+  (`alias(main)`, which swipl refuses: the model's table starts empty,
+  where swipl's holds `main`), goal 24 (a detached thread's handle is
+  its alias in swipl) and goal 23 (inherit_from: get_thread() holds goto,
+  which the reasoning does not translate). What is left is the model's
+  facts, and an attempt gives up after its two rounds.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

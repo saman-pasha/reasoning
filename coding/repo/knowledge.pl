@@ -100,7 +100,47 @@ knowledge_parse(Reply, Keys, Facts, Refused) :-
     maplist(kn_trim, Ls0, Ls),
     kn_scan(Ls, Keys, [], Fs0, 0, Refused),
     reverse(Fs0, Fs1),
-    kn_last_each(Fs1, Facts).
+    maplist(kn_norm_fact, Fs1, Fs2),
+    kn_last_each(Fs2, Facts).
+
+%% (2.57.0) a table's name made a name of the IR (a-z first, then a-z, 0-9
+%% and _): the model names a table after swipl's C variable, `threadTable',
+%% and the program the facts made was refused whole for that name (the
+%% live test of 2.50.0's rules, both runs' repair attempts)
+kn_norm_fact(fact(K, state(Tb, KT, VT, I)), fact(K, state(Tb1, KT, VT, I))) :- !,
+    kn_table_name(Tb, Tb1).
+kn_norm_fact(F, F).
+
+%% `threadTable' thread_table, `GD->thread.aliases' gd_thread_aliases: an
+%% upper-case letter after a lower-case one or a digit begins a word, any
+%% other character that is no letter, digit or _ ends one
+kn_table_name(Tb, Name) :-
+    atom_codes(Tb, Cs),
+    kn_tn_codes(Cs, 0'_, Ws0),
+    kn_tn_squeeze(Ws0, Ws1),
+    kn_tn_trim(Ws1, Ws2), reverse(Ws2, R0), kn_tn_trim(R0, R1), reverse(R1, Ws),
+    (   Ws == [] -> Name = (table)
+    ;   Ws = [C|_], C >= 0'a, C =< 0'z -> atom_codes(Name, Ws)
+    ;   atom_codes(N0, Ws), atom_concat(t_, N0, Name)
+    ).
+
+kn_tn_codes([], _, []).
+kn_tn_codes([C|Cs], P, Out) :-
+    (   C >= 0'A, C =< 0'Z
+    ->  L is C + 32,
+        (   ( P >= 0'a, P =< 0'z ; P >= 0'0, P =< 0'9 ) -> Out = [0'_, L|Out1] ; Out = [L|Out1] )
+    ;   ( C >= 0'a, C =< 0'z ; C >= 0'0, C =< 0'9 ; C =:= 0'_ )
+    ->  Out = [C|Out1]
+    ;   Out = [0'_|Out1]
+    ),
+    kn_tn_codes(Cs, C, Out1).
+
+kn_tn_squeeze([0'_, 0'_|Cs], Out) :- !, kn_tn_squeeze([0'_|Cs], Out).
+kn_tn_squeeze([C|Cs], [C|Out]) :- !, kn_tn_squeeze(Cs, Out).
+kn_tn_squeeze([], []).
+
+kn_tn_trim([0'_|Cs], Out) :- !, kn_tn_trim(Cs, Out).
+kn_tn_trim(Cs, Cs).
 
 kn_scan([], _, Fs, Fs, R, R).
 kn_scan([L|Ls], Keys, Fs0, Fs, R0, R) :-
