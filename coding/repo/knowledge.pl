@@ -40,6 +40,7 @@
 :- module(knowledge,
           [ knowledge_prompt/3,
             knowledge_repair_prompt/5,
+            knowledge_repair_prompt/6,
             knowledge_parse/4,
             knowledge_fact/1,
             knowledge_merge/3
@@ -78,9 +79,12 @@ kn_goal_arg(sibling(I)) :- !, integer(I), I >= 1.
 kn_goal_arg(same(N)) :- !, atom(N).
 kn_goal_arg(X) :- ( atom(X) ; integer(X) ), !.
 
-kn_literal(int, X) :- integer(X).
-kn_literal(string, X) :- kn_text(X).
-kn_literal(bool, X) :- memberchk(X, [true, false]).
+%% (2.47.0) a table's literal as the meanings write a value too: int(N),
+%% string("S"), bool(B) (a live run's `string("main")' was refused, and
+%% its table with it)
+kn_literal(int, X) :- ( integer(X) ; X = int(N), integer(N) ), !.
+kn_literal(string, X) :- ( kn_text(X) ; X = string(S), kn_text(S) ), !.
+kn_literal(bool, X) :- ( memberchk(X, [true, false]) ; X = bool(B), memberchk(B, [true, false]) ), !.
 
 kn_text(X) :- ( string(X) ; atom(X) ; is_list(X), X \== [], forall(member(C, X), integer(C)) ), !.
 
@@ -176,15 +180,44 @@ knowledge_prompt(ask(N/A, CName, Missing, CText, Module, Rows, SibText), System,
 '# The task~n~nThe reasoning makes Cocolog''s predicate ~w/~w, in modules/~w/~w.cicili, from swipl''s own C function ~w() below, translated by rules. Where that C names swipl''s own machinery, the reasoning needs to know what the name is in Cocolog''s module. Give one fact for each key under "The keys".~n~n~w~n~n# The keys~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
            [N, A, Module, Module, CName, Meanings, KeysT, CText, TargetT]).
 
-knowledge_repair_prompt(ask(N/A, CName, _, CText, Module, Rows, SibText), Facts, Differs, System, User) :-
+knowledge_repair_prompt(Ask, Facts, Differs, System, User) :-
+    knowledge_repair_prompt(Ask, Facts, Differs, [], System, User).
+
+%% (2.47.0) Drops: drop(Formal, Key-Meaning pairs), a raise of swipl's C
+%% that a goal above wants and that the facts of its condition keep out
+knowledge_repair_prompt(ask(N/A, CName, _, CText, Module, Rows, SibText), Facts, Differs, Drops, System, User) :-
     kn_system(System),
     kn_meanings(N/A, CName, Meanings),
     findall(L, ( member(F, Facts), format(atom(L), '~q.', [F]) ), Ls),
     atomic_list_concat(Ls, '\n', FactsT),
     kn_target_text(Module, Rows, SibText, TargetT),
+    kn_drops_text(Drops, DropsT),
     format(atom(User),
-'# The task~n~nThe reasoning made Cocolog''s predicate ~w/~w, in modules/~w/~w.cicili, from swipl''s own C function ~w() below and the facts that follow. Built, it still answers these goals otherwise than swipl:~n~n~w~n~nWhich facts are wrong? Give each of them again, corrected, as a fact line; give no fact that is right.~n~n# The facts~n~n```~n~w~n```~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
-           [N, A, Module, Module, CName, Differs, FactsT, Meanings, CText, TargetT]).
+'# The task~n~nThe reasoning made Cocolog''s predicate ~w/~w, in modules/~w/~w.cicili, from swipl''s own C function ~w() below and the facts that follow. Built, it still answers these goals otherwise than swipl:~n~n~w~n~nWhich facts are wrong? Give each of them again, corrected, as a fact line; give no fact that is right.~n~n~w# The facts~n~n```~n~w~n```~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
+           [N, A, Module, Module, CName, Differs, DropsT, FactsT, Meanings, CText, TargetT]).
+
+%% the raises the facts keep out: each with the facts of its condition,
+%% one or more of which is wrong; '' where there is none
+kn_drops_text([], '') :- !.
+kn_drops_text(Drops, Text) :-
+    findall(L, ( member(drop(S, KMs), Drops), kn_shape_text(S, ST),
+                 findall(Q, ( member(K-M, KMs), format(atom(Q), '`~w` (given `~q`)', [K, M]) ), Qs),
+                 atomic_list_concat(Qs, ', ', QT),
+                 format(atom(L), '- swipl raises `~w` where a condition holds that ~w decide; with these facts it never holds, and the program never raises it', [ST, QT]) ),
+            Ls),
+    atomic_list_concat(Ls, '\n', LT),
+    format(atom(Text), '# The facts that keep out a raise these goals want~n~nOne or more of the facts named in each line is wrong:~n~n~w~n~n', [LT]).
+
+%% a raise's shape as Prolog writes it: `_' an argument it does not fix,
+%% arg(I) the predicate's I-th argument
+kn_shape_text(S, T) :-
+    (   compound(S)
+    ->  S =.. [F|As],
+        findall(X, ( member(A, As), ( A == '_' -> X = '$VAR'('_') ; nonvar(A), A = arg(I) -> format(atom(AN), 'Arg~w', [I]), X = '$VAR'(AN) ; X = A ) ), Xs),
+        S1 =.. [F|Xs]
+    ;   S1 = S
+    ),
+    format(atom(T), '~W', [S1, [quoted(true), numbervars(true)]]).
 
 kn_system('You are a knowledge base about SWI-Prolog''s C sources and about the Cocolog module the reasoning is extending. Answer with facts only, one per line, each a Prolog term `fact(Key, Meaning).` whose Key is one of the keys asked, written exactly as given. Write no code, no explanation and no Markdown: the reasoning writes all the code itself from your facts, and any line that is not such a fact is dropped.').
 
@@ -213,7 +246,7 @@ kn_key_line(K-Rs, CLs, L) :- !,
 kn_key_line(sibling, _, '- `sibling`: the call of Cocolog''s predicate that does the work (the key `sibling`).') :- !.
 kn_key_line(K, CLs, L) :-
     kn_key_kind(K, CLs, Kind, Probe),
-    findall(T, ( member(CL, CLs), sub_atom(CL, _, _, _, Probe), kn_trim(CL, T) ), Ts0),
+    kn_key_lines(K, Probe, CLs, Ts0),
     list_to_set(Ts0, Ts1),
     (   Ts1 = [T1, T2|_] -> Ts = [T1, T2] ; Ts = Ts1 ),
     findall(Q, ( member(T, Ts), format(atom(Q), '`~w`', [T]) ), Qs),
@@ -221,6 +254,36 @@ kn_key_line(K, CLs, L) :-
     (   QT == '' -> format(atom(L), '- `~w` (~w)', [K, Kind])
     ;   format(atom(L), '- `~w` (~w): ~w', [K, Kind, QT])
     ).
+
+%% (2.47.0) the lines of a struct's field: where a variable declared of the
+%% struct's type reads it (`thread_handle *th': `th->symbol'), else where
+%% any variable does (`->symbol'; through 2.46.0 always so, and the lines
+%% of another struct's field of that name were shown for it)
+kn_key_lines(K, Probe, CLs, Ts) :-
+    sub_atom(K, B, _, _, '->'), sub_atom(K, 0, B, _, S), \+ sub_atom(S, _, _, _, '->'),
+    findall(V, ( member(CL, CLs), kn_decl_var(CL, S, V) ), Vs0), sort(Vs0, Vs), Vs \== [],
+    findall(T, ( member(CL, CLs), member(V, Vs), atom_concat(V, Probe, P),
+                 sub_atom(CL, _, _, _, P), kn_trim(CL, T) ), Ts),
+    Ts \== [], !.
+kn_key_lines(_, Probe, CLs, Ts) :-
+    findall(T, ( member(CL, CLs), sub_atom(CL, _, _, _, Probe), kn_trim(CL, T) ), Ts).
+
+%% V is declared in the line CL as a pointer to S: `S *V'
+kn_decl_var(CL, S, V) :-
+    atom_codes(CL, Cs), atom_codes(S, SCs),
+    append(Pre, Rest0, Cs), append(SCs, Rest1, Rest0),
+    (   Pre == [] -> true ; last(Pre, C0), \+ kn_ident_code(C0) ),
+    kn_skip_blank(Rest1, R2), R2 = [0'*|R3], kn_skip_blank(R3, R4),
+    R4 = [C1|_], kn_ident_code(C1), \+ code_type(C1, digit),
+    kn_take_ident(R4, VCs), atom_codes(V, VCs).
+
+kn_ident_code(C) :- ( code_type(C, alnum) ; C =:= 0'_ ), !.
+
+kn_skip_blank([C|Cs], R) :- ( C =:= 32 ; C =:= 9 ), !, kn_skip_blank(Cs, R).
+kn_skip_blank(Cs, Cs).
+
+kn_take_ident([C|Cs], [C|Is]) :- kn_ident_code(C), !, kn_take_ident(Cs, Is).
+kn_take_ident(_, []).
 
 kn_key_kind(K, _, 'a field of the struct', Probe) :-
     sub_atom(K, B, _, _, '->'), !,
@@ -258,6 +321,9 @@ kn_role_words(no_inline, 'its C holds goto, which the reasoning does not transla
 kn_role_words(typed(T, Got), W) :-
     kn_type_words(T, TW),
     format(atom(W), 'its value is used where swipl''s C needs ~w, and the fact given, `value(~q)`, is not one: give its value as ~w, or say what else it is', [TW, Got, TW]).
+
+kn_role_words(refused(M), W) :-
+    format(atom(W), 'the fact given before, `~q`, gives no value where swipl''s C reads one: give the value it is, or say what else it is', [M]).
 
 kn_type_words(term, 'a Prolog term (an atom, a compound, the argument a `sibling(I)` names)') :- !.
 kn_type_words(int, 'an integer') :- !.

@@ -12,6 +12,100 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.47.0: the open gap of the live runs closed: every fact the reasoning cannot use is named and asked again with its reason
+
+2.46.0's live runs of thread_create/3 left attempts that ended open with
+no key named (`open([])`): the loop then asked nothing and wrote nothing.
+Each cause found is closed by a general rule, each held by a check of
+test/repo.pl's facts' section and red in its arm. Four more live runs
+(4 to 7, then 8) found the next cause each time; each is closed here.
+
+- **A fact that gives no value where swipl's C reads one** (swipl_ir.pl):
+  open for that fact, `open(N, fact, [Key, given(Meaning)])`; through
+  2.46.0 the field's bare name (`symbol`). The loop asks the key again
+  with its reason, the role `refused(Meaning)` (knowledge.pl: "the fact
+  given before, `none`, gives no value where swipl's C reads one"), and a
+  reply of the same fact is refused.
+- **A call fact**: `call(A = B)` is the IR's own `unify` (run 5's model
+  answered `unify_thread_id` so, a unification, and `=/2` was no
+  predicate of the module: `host_missing`, no key); a call of any other
+  predicate the module does not serve opens for that fact, its key named.
+- **A value of the wrong type**: PL_unify_atom() of a value that is no
+  text opens for a type and names its key (through 2.46.0 it made
+  `t_atom(bool(false))`, a program no check passes, and the loop said
+  `invalid' and asked nothing).
+- **A `?:' whose condition the facts decide** reads the branch it takes
+  alone: the branch never run reads no fact (run 4: `th->alias ?
+  th->alias : th->symbol` with the alias `none` opened for that `none`).
+- **The C lines a struct's field is asked with** are those of variables
+  declared of that struct's type (`thread_handle *th`: `th->symbol`);
+  through 2.46.0 every `->symbol`, and the question about
+  `thread_handle->symbol` showed `PL_thread_info_t`'s lines.
+- **A reason is kept for the attempt**: a key whose fact a round refused
+  and dropped is asked in a later round with that reason still
+  (`loop_facts_ask_roles/6`); through 2.46.0 it was asked as merely
+  missing. The building of a round's question was a block inside the loop
+  with a variable clash (`M`, the module's name, in `given(M)`), so the
+  2.46.0 `refused` reason never reached a question; it is a predicate of
+  its own now, and a check holds it.
+- **The raises the facts keep out** (swipl_ir.pl, loop.pl,
+  knowledge.pl): where a condition folds to a constant by the facts and
+  drops a branch, the translation notes the formals swipl's C raises in
+  it and the facts of the condition (`swipl_ir_dropped/1`; a culprit that
+  is the predicate's own parameter `arg(I)`); a helper given a gap keeps
+  out the formals its own C raises (swipl_raises/4). Where a goal the last
+  attempt still answers otherwise wants such a raise (its required answer
+  `error(F)`, F fitting the formal, `arg(I)` the goal's I-th argument), the
+  repair question names those facts: "swipl raises
+  `permission_error(create,thread,_)` where a condition holds that
+  `queueTable` (given `none`), `threadTable` (given `none`) decide; with
+  these facts it never holds". After a repair the program is made again,
+  and where the repaired facts uncover the next fact that keeps a wanted
+  raise out (run 7: aliasThread made a helper, its table `none`), the
+  question is asked again, twice more at most.
+- **A table's first entries** are read as the meanings write a value too
+  (`string("main")-int(1)`); run 6's table was refused on that form.
+
+THE LIVE RUNS (thread_create/3 from its base, as 2.46.0's; each with a
+cache of its own):
+
+| run | with | calls | tokens | goals that differ, before and after | what it found |
+|---|---|---|---|---|---|
+| 4 | the type key named | 5 | 66 458 | 23, 11 | a `?:' branch not taken read its fact; a reason lost between rounds |
+| 5 | the dead branch, reasons kept | 2 | 28 876 | 23, 23 | `call(A = B)` refused as no host (open, no key: nothing asked) |
+| 6 | the call fact | 4 | 64 283 | 23, 3 | the best of all the runs: given the named facts, the model made the table and the helpers right; the table's `string("main")` refused |
+| 7 | the table's literal | 6 | 83 342 | 23, 4 | aliasThread repaired, its own table `none` then kept the raise out |
+| 8 | a repair asked again | 5 | 65 595 | 23, 10 | its first facts wrong elsewhere (the thread's id, joined) |
+
+Runs 4 to 8 together: 22 calls, 308 554 tokens. From run 6 on, no
+attempt ended open with no key: every fact the program cannot use is
+named, asked again with its reason, and the repair question names the
+facts that keep a wanted raise out. What is left is the model's
+knowledge, which changes from run to run (a first attempt with 4 goals
+left in one run and 10 in the next); and inherit_from (goal 23), whose
+helper get_thread() holds goto, which the reasoning does not translate
+(the model's `helper` is refused by that role), so it stays a gap.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (214 checks, no SKIP; 12
+new in the facts' section: a fact that gives no value names its key; a
+struct's field asked with its own lines; the raises the facts decide
+away noted, the culprit the goal's argument; the loop finds them from the
+goals that still differ; the repair question names them; a `?:' reads
+the branch it takes; PL_unify_atom() of no text names its key; a call of
+`=' a unification and of a predicate the module does not serve named; a
+table's literal written as a value; a helper given a gap keeps out what
+it raises; a repair asked again for the next fact; a reason kept for the
+attempt. The 2.46.0 check of a value of the wrong type moved to the
+branch the `?:' takes). test/program.pl, test/plan.pl, test/derive.pl,
+test/infer.pl, test/answer.pl, coding/test.pl and test/version.pl GREEN.
+Thirteen arms, each red at its check: the fact's key not named; the
+lines by the field's name alone; no notes of what the facts drop; no
+culprit arg(I) (the cleaning check's raise matched the alias goal); no
+repair section; both branches of a decided `?:' read; PL_unify_atom()
+with no text check; no unify for `='; host_missing kept; the wrapped
+literal refused; a gap helper's raises not noted; the reasons not kept;
+no question asked again. cocolint: 0 HARD, 0 WARN over the four files.
+
 ## 2.46.0: the live runs of the acceptance set, measured (step GA5)
 
 The general acceptance's predicates run by the loop from their bases,

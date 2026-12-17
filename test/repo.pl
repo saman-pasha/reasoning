@@ -1111,10 +1111,13 @@ ir_facts :-
           Es-GKs, []-[get_thread, register_event_hook, set_affinity, pthread_attr_setstacksize]),
     %% (2.46.0) GA5's live run: a value of the wrong type left the program
     %% open with no key to ask
-    ir_facts_program([fact('thread_handle->alias', value(bool(false)))|Fs], RT),
-    (   RT = open(_, OT) -> loop:loop_facts_type_keys(OT, TKs) ; TKs = RT ),
+    %% (since 2.47.0 a `?:' its condition decides reads the branch it takes
+    %% alone: alias `none' takes th->symbol, here of the wrong type)
+    findall(F, ( member(F, Fs), F \= fact('thread_handle->alias', _), F \= fact('thread_handle->symbol', _) ), FsT),
+    ir_facts_program([fact('thread_handle->alias', none), fact('thread_handle->symbol', value(bool(false)))|FsT], RT),
+    (   RT = open(_, OT) -> loop:loop_facts_unusable_keys(OT, TKs) ; TKs = RT ),
     check('a value fact of the wrong type (a bool where swipl''s C reads a term) names its key, which the loop asks again',
-          TKs, ['thread_handle->alias']),
+          TKs, ['thread_handle->symbol']),
     %% and it is asked with its reason, and the same value refused again
     knowledge:kn_keys_text(['thread_handle->alias'-[write, typed(term, bool(false))]], '', TKT),
     (   sub_atom(TKT, _, _, _, 'needs a Prolog term'), sub_atom(TKT, _, _, _, '`value(bool(false))`, is not one') -> TWhy = said ; TWhy = TKT ),
@@ -1123,6 +1126,7 @@ ir_facts :-
     findall(K, member(fact(K, _), TFs), TFKs),
     check('its question says the type swipl''s C needs and the value refused; a reply of the same value is refused',
           TWhy-TFKs-TRef, said-[get_thread]-1),
+    ir_facts_gap(Fs),
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
     ;   Ws = none
@@ -1202,6 +1206,107 @@ ir_facts :-
 
 %% facts that do not agree with each other (2.39.0): an argument swipl's C
 %% binds, which the program the facts make leaves unbound
+%% (2.47.0) the gap the live runs of 2.46.0 left: facts that keep the
+%% program open with no key named, or that keep out a raise a goal wants
+ir_facts_gap(Fs) :-
+    %% a fact that gives no value where swipl's C reads one
+    findall(F, ( member(F, Fs), F \= fact('thread_handle->symbol', _) ), Fs1),
+    ir_facts_program([fact('thread_handle->symbol', none)|Fs1], RS),
+    (   RS = open(_, OS) -> loop:loop_facts_unusable_keys(OS, SKs), findall(O, member(open(_, fact, O), OS), SOs) ; SKs = RS, SOs = [] ),
+    check('a fact that gives no value where swipl''s C reads one names its key and the fact, which the loop asks again (2.47.0: the field''s bare name through 2.46.0)',
+          SKs-SOs, ['thread_handle->symbol']-[['thread_handle->symbol', given(none)]]),
+    %% the C lines a struct's field is asked with
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs), atom_codes(CT, Cs),
+    knowledge:kn_keys_text(['thread_handle->symbol', 'PL_thread_info_t->symbol'], CT, KT),
+    atomic_list_concat(KLs, '\n', KT),
+    findall(W, ( member(L, KLs), ( sub_atom(L, _, _, _, 'th->symbol') -> W = th ; sub_atom(L, _, _, _, 'info->symbol') -> W = info ; W = none ) ), KWs),
+    check('a struct''s field is asked with the lines of variables of that struct''s type (th->symbol, info->symbol), not every field of its name',
+          KWs, [th, info]),
+    %% the raises a fact keeps out: noted, matched to the goal that wants it
+    findall(F, ( member(F, Fs), F \= fact(threadTable, _) ), Fs2),
+    ir_facts_program([fact(threadTable, none)|Fs2], _),
+    swipl_ir_dropped(Ds),
+    findall(S-Ks, ( member(dropped(Ss, KMs), Ds), member(S, Ss), functor(S, permission_error, 3), findall(K, member(K-_, KMs), Ks) ), SKs2),
+    G = (thread_create(sleep(1), _, [alias(a1)]), thread_create(true, _, [alias(a1)])),
+    findall(S, ( member(S-_, SKs2), loop:loop_formal_fits(S, permission_error(create, thread, a1), G, thread_create/3) ), Fit),
+    check('a raise the facts decide away is noted with its condition''s facts (the alias check''s, and the cleaning check''s, its culprit the goal argument), and a goal''s wanted error fits the one its call can make',
+          SKs2-Fit,
+          [permission_error(create, thread, arg(1))-['CLN_NORMAL', 'GD->cleaning', 'GD->thread.enabled'],
+           permission_error(create, thread, '_')-[queueTable, threadTable]]
+          -[permission_error(create, thread, '_')]),
+    %% as the loop finds them: the goals the last attempt answered otherwise,
+    %% their required answers as the measure keeps them
+    loop:loop_drops_wanted(Ds, [21, 22],
+                           [required('thread_create/3', 21, 'error(permission_error(create,thread,main))'),
+                            required('thread_create/3', 22, 'error(permission_error(create,thread,a1))')],
+                           [g(21, 'thread_create(true, _, [alias(main)])', x, y),
+                            g(22, 'thread_create(sleep(1), _, [alias(a1)]), thread_create(true, _, [alias(a1)])', x, y)],
+                           thread_create/3, Drops),
+    findall(S-Ks, ( member(drop(S, KMs), Drops), findall(K, member(K-_, KMs), Ks) ), DKs),
+    check('the loop finds them from the goals that still differ: the alias check''s raise, and not the cleaning check''s',
+          DKs, [permission_error(create, thread, '_')-[queueTable, threadTable]]),
+    knowledge:kn_drops_text([drop(permission_error(create, thread, '_'), [queueTable-none, threadTable-none])], DT),
+    (   sub_atom(DT, _, _, _, '`permission_error(create,thread,_)`'), sub_atom(DT, _, _, _, '`threadTable` (given `none`)') -> DW = said ; DW = DT ),
+    check('the repair question names the raise and the facts that keep it out', DW, said),
+    %% a branch of `?:' the facts decide away reads no fact
+    findall(F, ( member(F, Fs), F \= fact('thread_handle->alias', _), F \= fact('thread_handle->symbol', _) ), Fs3),
+    ir_facts_program([fact('thread_handle->alias', none), fact('thread_handle->symbol', value(sibling(2)))|Fs3], RT3),
+    (   RT3 = program(_, _) -> T3 = program ; RT3 = open(_, O3) -> T3 = O3 ; T3 = RT3 ),
+    check('a `?:'' whose condition the facts decide reads the branch it takes alone (th->alias `none'': th->symbol)', T3, program),
+    %% an atom's text that is no string: open for a type, its key named
+    T6 = 'static foreign_t\npl_x(term_t t)\n{ thread_handle *th = create_thread_handle(0);\n\n  return PL_unify_atom(t, th->symbol);\n}\n',
+    swipl_program(T6, pl_x, [facts([fact(create_thread_handle, sibling), fact(thread_handle, none),
+                                    fact('thread_handle->symbol', value(bool(false)))]), pred(x)], R6),
+    (   R6 = open(_, O6) -> loop:loop_facts_unusable_keys(O6, K6) ; K6 = R6 ),
+    check('PL_unify_atom() of a value that is no text: open for a type, its key named (through 2.46.0 t_atom(bool(false)), a program no check passes)',
+          K6, ['thread_handle->symbol']),
+    %% a call fact: `=' the IR's unify; a predicate the module does not
+    %% serve names its key
+    findall(F, ( member(F, Fs), F \= fact(unify_thread_id, _) ), Fs7),
+    ir_facts_program([fact(unify_thread_id, call(arg(2) = sibling(2)))|Fs7], R7),
+    (   R7 = program(program(_, D7), _), last(D7, function(_, _, _, B7)),
+        once(loop:loop_sub_term(B7, unify(var(id), var(sib2)))) -> W7 = unify ; W7 = R7 ),
+    ir_facts_program([fact(unify_thread_id, call(no_such_pred(arg(2))))|Fs7], R8),
+    (   R8 = open(_, O8) -> loop:loop_facts_unusable_keys(O8, K8) ; K8 = R8 ),
+    check('a call fact of `='' is the IR''s unify; a call of a predicate the module does not serve opens for that fact, its key named (through 2.46.0 host_missing, no key)',
+          W7-K8, unify-[unify_thread_id]),
+    %% a table's first entries written as the meanings write a value
+    knowledge_parse('fact(threadTable, state(aliases, string, int, [string("main")-int(1)])).', [threadTable], TF9, TR9),
+    findall(F, ( member(F, Fs), F \= fact(threadTable, _) ), Fs9),
+    append(TF9, Fs9, Fs9a),
+    ir_facts_program(Fs9a, R9),
+    (   R9 = program(program(_, D9), _), memberchk(table(aliases, string, int, I9), D9) -> true ; I9 = R9 ),
+    atom_string(main, S9),
+    check('a table''s first entry written as a value is (string("main")-int(1)): read, and the table starts with it',
+          TR9-I9, 0-[S9-1]),
+    %% a helper called a gap keeps out what it raises
+    findall(F, ( member(F, Fs), F \= fact(aliasThread, _) ), Fs4),
+    ir_facts_program([fact(aliasThread, gap('no aliases'))|Fs4], RP4),
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', C4s), atom_codes(T4, C4s),
+    loop:loop_gap_raises(T4, [defined(['O_PLMT'])], RP4, GDs),
+    loop:loop_drops_wanted(GDs, [22], [required('thread_create/3', 22, 'error(permission_error(create,thread,a1))')],
+                           [g(22, 'thread_create(sleep(1), _, [alias(a1)]), thread_create(true, _, [alias(a1)])', x, y)],
+                           thread_create/3, GDrops),
+    findall(K, ( member(drop(_, KMs4), GDrops), member(K-_, KMs4) ), GKs),
+    check('a helper the facts call a gap keeps out what its own C raises: aliasThread, named for the goal that wants its raise',
+          GKs, [aliasThread]),
+    %% a repair that uncovers the next fact keeping a raise out asks again
+    loop:loop_drops_new([drop(permission_error(create, '_', '_'), [aliasThread-gap(w)]),
+                         drop(permission_error(create, thread, '_'), [queueTable-none, threadTable-none])],
+                        [aliasThread-gap(w)], New10),
+    findall(K, ( member(drop(_, KMs10), New10), member(K-_, KMs10) ), K10),
+    check('after a repair, the facts that keep a wanted raise out and that no question of the attempt named are asked again (aliasThread named: its table now)',
+          K10, [queueTable, threadTable]),
+    %% the reasons a round asks a key with, kept for the attempt
+    loop:loop_facts_ask_roles(['thread_handle->alias', 'thread_handle->symbol', threadTable],
+                              ['thread_handle->alias'-[test], threadTable-[test]],
+                              [open(1, fact, ['thread_handle->symbol', given(none)])],
+                              ['thread_handle->alias'-typed(term, bool(false))], KRs5, Why5),
+    check('a key is asked with the reason its fact was refused, this round''s or an earlier one''s, and the reasons are kept for the attempt',
+          KRs5-Why5,
+          ['thread_handle->alias'-[test, typed(term, bool(false))], 'thread_handle->symbol'-[refused(none)], threadTable-[test]]
+          -['thread_handle->alias'-typed(term, bool(false)), 'thread_handle->symbol'-refused(none)]).
+
 ir_facts_binds(Fs) :-
     read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs),
     absolute_file_name('coding/repo/fixtures/swipl_options.c', Fx),

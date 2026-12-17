@@ -67,8 +67,8 @@ out of this file; when a release finds a new one, it comes here.
   Prolog half, no model asked; the 15 goals as swipl's). GA5, the live
   runs, is done (2.46.0, STATUS.md has the table): option/2,
   char_conversion/2 and normalize_space/2 documented at the first attempt
-  with 1, 0 and 0 calls; thread_create/3 given up in three runs, 4 goals
-  left at best. Next: stage 6 (REPOSITORY-PLAN.md).
+  with 1, 0 and 0 calls; thread_create/3 given up in every run, 3 goals
+  left at best (2.47.0). Next: stage 6 (REPOSITORY-PLAN.md).
 - **The tiers, what is open** (2.43.0): tensorflow's and bigint's modules
   keep a hand-written dispatcher the target's scanners do not read, so
   their names are in no tier of the model. A tier 2 library of Prolog
@@ -83,14 +83,17 @@ out of this file; when a release finds a new one, it comes here.
   (PL_get_text's CVT_STRING). An error of a predicate the builtins module
   serves in C has its context unbound, where swipl's names the predicate
   (one written as clauses names it, 2.45.0).
-- **The live acceptance, what is open** (2.46.0): the model's facts for
-  thread_create/3 change from run to run, and twice said Cocolog has no
-  thread aliases. A `none` for a field swipl's C reads
-  (`thread_handle->symbol`) leaves a `system` open part with no key to
-  ask, so the attempt writes nothing; a fact whose value is of the wrong
-  type is named and asked again since 2.46.0, but the model gave the same
-  value in a later repair. The four goals left at best are the sixth run's:
-  three of aliases and inherit_from's gap.
+- **The live acceptance, what is open** (2.47.0): no attempt ends open
+  with no key since 2.47.0 (a fact the program cannot use is named and
+  asked again with its reason, and the repair question names the facts
+  that keep out a raise a goal wants); the best live run of
+  thread_create/3 left 3 of its 23 goals. What is left is the model's:
+  its facts change from run to run (a first attempt left 4 goals in one
+  run and 10 in the next), and an attempt gives up after its two rounds.
+  inherit_from's goal stays a gap: get_thread() holds goto, which the
+  reasoning does not translate. An attempt whose program stays open still
+  builds (its row with no program fails the build) and costs that time;
+  it asks no call.
 - **The text kind, what is open** (2.45.0): the Cicili writer writes no
   string, so a program that makes one is written as clauses of the
   builtins' Prolog half, which run slower than C would; its text is made

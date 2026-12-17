@@ -685,7 +685,7 @@ loop_facts_attempt(Task, Options, N, K) :-
         Written = 1, Failed = [], Applied = [MF]
     ;   Result = open(Keys0, Opens)
     ->  %% (2.46.0) a key whose value is of the wrong type is said too
-        loop_facts_type_keys(Opens, TKs), append(Keys0, TKs, Keys),
+        loop_facts_unusable_keys(Opens, TKs), append(Keys0, TKs, Keys),
         Written = 0, Failed = [open(Keys)], Applied = []
     ;   Written = 0, Failed = [Result], Applied = []
     ),
@@ -876,6 +876,8 @@ loop_facts_last(Task, N, Facts) :-
 loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     K = option_list(PI, M, _, Srcs),
     PI = Name/_,
+    %% (2.47.0) the reasons a fact was refused for, kept for the attempt
+    nb_setval('$loop_facts_why', []),
     kind_swipl_function(K, Text, CName, Ds),
     option_spec(Srcs, PI, OSpec),
     kind_rows(K, W, Rows),
@@ -887,17 +889,129 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     ),
     Ask = ask(PI, CName, [], Text, M, Rows, SibText),
     (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs)
-    ->  knowledge_repair_prompt(Ask, Facts0, Differs, Sys, User),
-        %% the facts' keys with the roles a translation of them meets: a
-        %% corrected fact that fits none is refused (2.38.0)
-        catch(swipl_program(Text, CName, [facts(Facts0)|Os], _), _, true),
-        swipl_ir_roles(Roles0),
-        findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0),
-        loop_facts_call(Task, Options, N, 0, Sys, User, Keys0, New, _),
-        knowledge_merge(Facts0, New, Facts1)
+    ->  loop_facts_repair(Task, Options, N, 0, [], Ask, Text, CName, Os, Spec, PI, Differs, Facts0, Facts1)
     ;   Facts1 = Facts0
     ),
     loop_facts_rounds(Task, Options, N, 1, Ask, Text, CName, Os, Facts1, Facts, Result).
+
+%% the repair question: the facts that made the last build, the goals it
+%% still answers otherwise, and (2.47.0) the facts that keep out a raise
+%% those goals want. The facts' keys go with the roles a translation of
+%% them meets: a corrected fact that fits none is refused (2.38.0).
+%% (2.47.0) A repair can uncover the next fact that keeps a raise out (a
+%% helper made a helper, its own condition a table given `none'): the
+%% program is made again from the repaired facts, and while facts keep out
+%% a wanted raise that no question of the attempt named as they stand, the
+%% question is asked again, twice more at most, within the loop's calls.
+%% R is the question's number (0 the first; its files facts-prompt-1R-N),
+%% Asked the Key-Meaning pairs the questions named.
+loop_facts_repair(Task, Options, N, R, Asked, Ask, Text, CName, Os, Spec, PI, Differs, Facts0, Facts) :-
+    catch(swipl_program(Text, CName, [facts(Facts0)|Os], RP), _, RP = none),
+    swipl_ir_roles(Roles0),
+    loop_facts_dropped(Task, N, Spec, PI, Text, Os, RP, Drops0),
+    (   R =:= 0 -> Drops = Drops0
+    ;   loop_drops_new(Drops0, Asked, Drops)
+    ),
+    loop_opt(Options, calls(Calls), 4),
+    loop_calls(Task, Used0),
+    nb_getval('$loop_facts_calls', Now),
+    (   ( R =:= 0 ; Drops \== [] ), R =< 2, Used0 + Now < Calls
+    ->  knowledge_repair_prompt(Ask, Facts0, Differs, Drops, Sys, User),
+        findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0),
+        ( R =:= 0 -> PR = 0 ; PR is 10 + R ),
+        loop_facts_call(Task, Options, N, PR, Sys, User, Keys0, New, _),
+        knowledge_merge(Facts0, New, Facts1),
+        findall(K-M, ( member(drop(_, KMs), Drops), member(K-M, KMs) ), Named),
+        append(Asked, Named, Asked1),
+        (   New == [] -> Facts = Facts1
+        ;   R1 is R + 1,
+            loop_facts_repair(Task, Options, N, R1, Asked1, Ask, Text, CName, Os, Spec, PI, Differs, Facts1, Facts)
+        )
+    ;   Facts = Facts0
+    ).
+
+%% the notes of facts that keep out a raise that no earlier question of
+%% the attempt named as they stand
+loop_drops_new(Drops0, Asked, Drops) :-
+    findall(drop(S, KMs), ( member(drop(S, KMs), Drops0), \+ forall(member(KM, KMs), memberchk(KM, Asked)) ), Drops).
+
+%% (2.47.0) the raises of swipl's C that the facts decided away
+%% (swipl_ir_dropped/1) and that a goal the last attempt still answered
+%% otherwise wants: drop(Formal, Key-Meaning pairs), the facts of the
+%% condition that keeps the raise out. A formal's culprit arg(I) is the
+%% I-th argument of the goal's call of the predicate. A helper the facts
+%% call a gap keeps out what its own C raises (swipl_raises/4): its fact
+%% is named the same way.
+loop_facts_dropped(Task, N, Spec, PI, Text, Os, RP, Drops) :-
+    N1 is N - 1,
+    (   loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)), R \= build_failed(_)
+    ->  ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 ),
+        append(Acc0, Broken, Ids),
+        Spec = spec(_, _, _, Goals),
+        loop_known_measure(Task, Acc0, Facts),
+        swipl_ir_dropped(Ds0),
+        loop_gap_raises(Text, Os, RP, GDs),
+        append(Ds0, GDs, Ds),
+        loop_drops_wanted(Ds, Ids, Facts, Goals, PI, Drops)
+    ;   Drops = []
+    ).
+
+%% each key asked in a round with its roles and its reasons: Ks the keys,
+%% Roles the translation's, Opens its open parts, Why0 the reasons earlier
+%% rounds of the attempt refused a fact for (Key-Reason), Why1 those and
+%% this round's. A reason is typed(Type, Value) (2.46.0: a value of the
+%% wrong type) or refused(Meaning) (2.47.0: a fact that gives no value
+%% where swipl's C reads one), kept where the key is asked again as missing
+%% after its fact was dropped.
+loop_facts_ask_roles(Ks, Roles, Opens, Why0, KRs, Why1) :-
+    findall(K-Rs,
+            ( member(K, Ks),
+              ( memberchk(K-Rs0, Roles) -> true ; Rs0 = [] ),
+              findall(typed(TT, TE), ( member(open(_, type, Ns), Opens), memberchk(K, Ns), member(TT-TE, Ns) ), Ts),
+              findall(refused(GM), ( member(open(_, fact, Ns), Opens), memberchk(K, Ns), member(given(GM), Ns) ), Us),
+              findall(X, member(K-X, Why0), Ws),
+              append([Rs0, Ts, Us, Ws], Rs1), list_to_set(Rs1, Rs) ),
+            KRs),
+    findall(K-X, ( member(K-Rs, KRs), member(X, Rs), ( X = typed(_, _) ; X = refused(_) ) ), New),
+    append(Why0, New, Why2), list_to_set(Why2, Why1).
+
+%% the helpers of swipl's C a program's facts call gaps, with the formals
+%% each raises: dropped(Formals, [Helper-gap(Why)])
+loop_gap_raises(Text, Os, RP, GDs) :-
+    (   RP = program(_, Gaps) -> true ; Gaps = [] ),
+    (   memberchk(defined(D), Os) -> COs = [defined(D)] ; COs = [] ),
+    findall(dropped(Fs, [K-gap(W)]),
+            ( member(gap(K, W), Gaps), atom(K),
+              catch(swipl_raises(Text, K, COs, Fs), _, fail), Fs \== [] ),
+            GDs).
+
+%% the notes whose raise a goal of Ids wants, its required answer
+%% error(W) in the measure's Facts, its text in Goals
+loop_drops_wanted(Ds, Ids, Facts, Goals, PI, Drops) :-
+    findall(drop(S, KMs),
+            ( member(dropped(Ss, KMs), Ds), member(S, Ss), member(Id, Ids),
+              memberchk(required(_, Id, Req), Facts), catch(term_to_atom(error(W), Req), _, fail),
+              memberchk(g(Id, GT, _, _), Goals), catch(term_to_atom(G, GT), _, fail),
+              loop_formal_fits(S, W, G, PI) ),
+            Drops0),
+    sort(Drops0, Drops).
+
+%% a raise's shape fits the error a goal wants: its name and arity, each
+%% argument `_', the same atom, or arg(I), the I-th argument of a call of
+%% the predicate in the goal
+loop_formal_fits(S, W, _, _) :- atom(S), !, S == W.
+loop_formal_fits(S, W, G, Name/Arity) :-
+    compound(S), compound(W),
+    S =.. [F|SAs], W =.. [F|WAs], length(SAs, L), length(WAs, L),
+    findall(C, ( loop_sub_term(G, C), compound(C), functor(C, Name, Arity) ), Cs),
+    forall(nth1(J, SAs, SA),
+           (   SA == '_' -> true
+           ;   nonvar(SA), SA = arg(I) -> nth1(J, WAs, WA), once(( member(C, Cs), arg(I, C, CA), CA == WA ))
+           ;   nth1(J, WAs, WA), SA == WA
+           )).
+
+loop_sub_term(T, T).
+loop_sub_term(T, S) :- compound(T), T =.. [_|As], member(A, As), loop_sub_term(A, S).
 
 loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Result) :-
     catch(swipl_program(Text, CName, [facts(Facts0), binds(check)|Os], R0), E, R0 = error(E)),
@@ -910,17 +1024,16 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
         %% helpers it is bound through and the sibling's head asked again
         findall(K, ( member(open(_, unbound, [_|Via]), Opens), ( member(K, Via) ; K = sibling ) ), UKs),
         %% (2.46.0) a key whose value fact made the wrong type: asked again
-        loop_facts_type_keys(Opens, TKs),
+        loop_facts_unusable_keys(Opens, TKs),
         append([Missing, Misfit, UKs, TKs], Ks0), sort(Ks0, Ks),
         append(Misfit, TKs, Drop)
     ;   Ks = [], Drop = []
     ),
     (   Ks \== [], R =< 3, Used0 + Now < Calls
     ->  Ask = ask(PI, CName, _, CT, M, Rows, Sib),
-        findall(K-Rs, ( member(K, Ks), ( memberchk(K-Rs0, Roles) -> true ; Rs0 = [] ),
-                        %% (2.46.0) a type key's reason: the type swipl's C needs
-                        findall(typed(T, E), ( member(open(_, type, Ns), Opens), memberchk(K, Ns), member(T-E, Ns) ), Ts),
-                        append(Rs0, Ts, Rs) ), KRs),
+        ( nb_current('$loop_facts_why', Wh0) -> true ; Wh0 = [] ),
+        loop_facts_ask_roles(Ks, Roles, Opens, Wh0, KRs, Wh1),
+        nb_setval('$loop_facts_why', Wh1),
         exclude([fact(K, _)]>>memberchk(K, Drop), Facts0, Kept),
         knowledge_prompt(ask(PI, CName, KRs, CT, M, Rows, Sib), Sys, User),
         loop_facts_call(Task, Options, N, R, Sys, User, KRs, New, _),
@@ -934,9 +1047,11 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
     ).
 
 %% (2.46.0) the keys a translation open for a type names: a value fact of
-%% the wrong type for where swipl's C reads it (swipl_ir:si_note_open/5)
-loop_facts_type_keys(Opens, Keys) :-
-    findall(K, ( member(open(_, type, Ns), Opens), member(K, Ns), atom(K) ), Ks0),
+%% the wrong type for where swipl's C reads it (swipl_ir:si_note_open/5);
+%% (2.47.0) and those open for a fact that gives no value where swipl's C
+%% reads one
+loop_facts_unusable_keys(Opens, Keys) :-
+    findall(K, ( member(open(_, W, Ns), Opens), memberchk(W, [type, fact]), member(K, Ns), atom(K) ), Ks0),
     sort(Ks0, Keys).
 
 %% where nothing more is asked and only arguments left unbound keep the
