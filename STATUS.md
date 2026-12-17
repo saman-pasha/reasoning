@@ -12,6 +12,42 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.54.0: the tiers read a dispatcher written by hand
+
+**The task.** NOTDONE.md's "The tiers, what is open" (2.43.0).
+
+- *A module whose dispatcher is written by hand has its names* (tiers.pl,
+  `tr_hand_module/4`, `tr_dispatch_names/3`): bigint's and tensorflow's
+  modules register a dispatcher of their own, which the target's scanners
+  (the autoload generator's at_names/2) do not read, so their names were
+  in no tier. The tiers now read the function a module registers,
+  `(coco_module_register "NAME" FN ...)`, and each `(strcmp Var "Name")`
+  in its body under the last `(== arity N)` before it is Name/N:
+  library(bigint) its 17 names, library(tensorflow) its 2 (the tensor_*
+  names are torch's backend, which it attaches to). Master's libraries a
+  program loads are 39, where they were 37.
+- *The names of library/*.pl are every clause head*: not a defect. The
+  target has one namespace, so once a library of Prolog is loaded each of
+  its heads is callable, its helpers too; a callee a helper defines is
+  reached by that load. It is out of NOTDONE.md.
+
+What stays open, as the target's design: a tier 2 library of Prolog is
+no autoload of Cocolog's, and a carried file of lib/swipl is swipl's own,
+not edited, so a callee that only such a library defines is said,
+in_library(PI, Lib), and not reached.
+
+The checks (2 new, 243 in all): a dispatcher's names under the arity
+they stand in, another function's none; bigint's 17 and tensorflow's 2
+read from master, and master's count of libraries to load. Each red on its
+arm (no hand-written module read; the arity not kept).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (239 checks; the notdone
+section, unchanged since 2.51.0, GREEN alone with the 3.82.4 build, its
+four thread items with it: 243); run-tests.sh program GREEN at this tree,
+and plan, derive, infer, answer, coding and version GREEN at 2.55.0's
+tree, which holds this code; cocolint 0 HARD, 0 WARN over the Prolog
+files changed.
+
 ## 2.53.0: the system kind asks the knowledge base, reads a string of one character, and names its errors
 
 **The task.** NOTDONE.md's "The system kind, what is open" (2.42.0), its

@@ -476,6 +476,7 @@ acceptance_dry(File, CName, Opens) :-
 
 tiers :-
     section('the target''s tiers: tier 1 compiled in or read at start, tier 2 loaded by a first call or by use_module/1, read from a commit by the target''s own scanners'),
+    tiers_dispatch,
     (   repo_checkout(C), have_swipl,
         (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
         absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
@@ -484,6 +485,18 @@ tiers :-
         tiers_checks(C, BExe, Ts)
     ;   format("  SKIP the tiers: they want REPO_CHECKOUT, swipl 9.0.4 and a 3.82.1 build (NOTDONE_BEFORE, ../cocolog)~n", [])
     ).
+
+%% (2.54.0) the names of a dispatcher written by hand: each strcmp under
+%% the arity it stands in, in the registered function's body alone
+tiers_dispatch :-
+    atomic_list_concat([
+        '  (func other ((coco_engine * e)) (out int) (if (== 0 (strcmp op "add")) (return 1)))',
+        '  (func xd ((coco_engine * e) (const char * name) (uint32_t arity) (size_t g) (int * found)) (out int)',
+        '    (cond ((== arity 2) (cond ((== 0 (strcmp name "x_b")) (return 1)) ((== 0 (strcmp name "x_a")) (return 1))))',
+        '          ((== arity 3) (if (== 0 (strcmp name "x_c")) (return 1)))))',
+        '  (func after () (out int) (if (== 0 (strcmp name "y")) (return 0)))'], '\n', T),
+    ( tr_dispatch_names(T, xd, Ks) -> true ; Ks = none ),
+    check('(2.54.0) a dispatcher written by hand: each name under the arity it stands in, another function''s none', Ks, [x_a/2, x_b/2, x_c/3]).
 
 tiers_checks(C, BExe, Ts) :-
     findall(N, member(lib(N, 1, compiled, _, _), Ts), Comp),
@@ -494,7 +507,10 @@ tiers_checks(C, BExe, Ts) :-
           Comp-Pre-Auto-NU,
           [apply, builtins, dcg, files, library, lists, solve, 'zigurat-mod']
           -[aggregate, assoc, async, dcg_basics, dcg_high_order, ordsets, pairs, print_message, ugraphs, yall]
-          -[signal, sort, stream, thread]-37),
+          -[signal, sort, stream, thread]-39),
+    findall(N-Ks, ( member(lib(N, 2, use_module, _, Ks0), Ts), memberchk(N, [bigint, tensorflow]), length(Ks0, NK), ( memberchk(bigint_mod_pow/4, Ks0) -> Ks = NK-mod_pow ; Ks = NK-Ks0 ) ), HMs),
+    check('(2.54.0) a module whose dispatcher is written by hand: its names read from the dispatcher it registers',
+          HMs, [bigint-(17-mod_pow), tensorflow-(2-[tensorflow_seed/1, tensorflow_version/1])]),
     findall(P-W, ( member(P, [memberchk/2, findall/3, list_to_assoc/2, go/1, print_message/2, open/3, predsort/3, thread_create/2, re_match/2, http_form_decode/2, foo_bar/1]),
                    ( tiers_where(Ts, P, W) -> true ; W = none ) ), PWs),
     check('where a name lives: compiled, read at start, autoloaded, in a library to load, or nowhere',

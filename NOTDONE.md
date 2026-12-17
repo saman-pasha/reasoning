@@ -4,13 +4,12 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
-- **The tiers, what is open** (2.43.0): tensorflow's and bigint's modules
-  keep a hand-written dispatcher the target's scanners do not read, so
-  their names are in no tier of the model. A tier 2 library of Prolog
-  (library/*.pl) is no autoload of Cocolog's: a carried library's callee
-  that only such a library defines is said, in_library(PI, Lib), and not
-  reached. The names of library/*.pl are every clause head of it (one
-  namespace), its helpers too.
+- **The tiers, what is open** (2.43.0; 2.54.0 reads a dispatcher written
+  by hand): a tier 2 library of Prolog (library/*.pl) is no autoload of
+  Cocolog's, and a carried file of lib/swipl is swipl's own and not
+  edited, so a carried library's callee that only such a library defines
+  is said, in_library(PI, Lib), and not reached. That is the target's
+  design: an autoload of its tier 2 Prolog libraries is Cocolog's to add.
 - **The live acceptance, what is open** (2.47.0): no attempt ends open
   with no key since 2.47.0 (a fact the program cannot use is named and
   asked again with its reason, and the repair question names the facts

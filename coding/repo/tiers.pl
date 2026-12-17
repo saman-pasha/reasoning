@@ -82,7 +82,66 @@ tiers_read_in(D, Exe, Tiers) :-
     %% a piece of a compiled module with no public name of its own is no
     %% library (the builtins' dispatcher, the engine's files)
     findall(T, ( tr_lib(Facts, Always, Preloaded, AtMods, AtLibs, T), T = lib(_, _, _, _, Ks), Ks \== [] ), Tiers0),
-    sort(Tiers0, Tiers).
+    %% (2.54.0) a module whose dispatcher is written by hand, which no
+    %% scanner of the target reads (bigint's, tensorflow's): its names
+    %% read from the dispatcher it registers
+    findall(N, member(lib(N, 2, _, _, _), Tiers0), Have),
+    findall(L, tr_hand_module(D, AtMods, Have, L), Hand),
+    append(Tiers0, Hand, Tiers1),
+    sort(Tiers1, Tiers).
+
+%% (2.54.0) a module of modules/NAME that registers a dispatcher written
+%% by hand, `(coco_module_register "NAME" FN ...)': lib(NAME, 2, Load,
+%% File, Names), Names read from FN's body (tr_dispatch_names/3)
+tr_hand_module(D, AtMods, Have, lib(Name, 2, Load, Rel, Ks)) :-
+    atom_concat(D, '/modules/*/*.cicili', Pat),
+    expand_file_name(Pat, Fs), member(F, Fs),
+    read_file_to_codes(F, Cs), atom_codes(T, Cs),
+    sub_atom(T, B, L, _, '(coco_module_register "'), B1 is B + L,
+    sub_atom(T, B1, _, 0, R), once(sub_atom(R, Q, _, _, '"')), sub_atom(R, 0, Q, _, Name),
+    Q1 is Q + 1, sub_atom(R, Q1, _, 0, R1),
+    tr_ident(R1, FN),
+    \+ memberchk(Name, Have),
+    tr_dispatch_names(T, FN, Ks), Ks \== [],
+    atom_concat(D, '/', DS), atom_concat(DS, Rel, F),
+    ( memberchk(Name, AtMods) -> Load = autoload ; Load = use_module ).
+
+%% the identifier at the start of a text, after its spaces
+tr_ident(R, Id) :-
+    atom_codes(R, Cs0), tr_skip_spaces(Cs0, Cs1),
+    tr_ident_codes(Cs1, ICs), ICs \== [], atom_codes(Id, ICs).
+
+tr_skip_spaces([C|Cs], R) :- memberchk(C, [0' , 0'\n, 0'\t]), !, tr_skip_spaces(Cs, R).
+tr_skip_spaces(Cs, Cs).
+
+tr_ident_codes([C|Cs], [C|Is]) :- ( code_type(C, csym) ; C =:= 0'- ), !, tr_ident_codes(Cs, Is).
+tr_ident_codes(_, []).
+
+%% (2.54.0) the names a dispatcher written by hand answers: in the body of
+%% `(func FN ...)', each `(strcmp Var "Name")' under the last `(== arity
+%% N)' before it is Name/N, sorted
+tr_dispatch_names(T, FN, Ks) :-
+    format(atom(Head), '(func ~w (', [FN]),
+    once(sub_atom(T, B, _, _, Head)),
+    sub_atom(T, B, _, 0, R0),
+    (   findall(P, ( sub_atom(R0, P, _, _, '(func '), P > 0 ), [P1|_]) -> sub_atom(R0, 0, P1, _, Body) ; Body = R0 ),
+    findall(P-a(N), ( sub_atom(Body, P, L, _, '(== arity '), P2 is P + L,
+                      sub_atom(Body, P2, _, 0, Ra), once(sub_atom(Ra, E, _, _, ')')),
+                      sub_atom(Ra, 0, E, _, NA), atom_number(NA, N), integer(N) ), As),
+    findall(P-n(X), ( sub_atom(Body, P, L, _, '(strcmp '), P2 is P + L,
+                      sub_atom(Body, P2, _, 0, Rn), once(sub_atom(Rn, Q, _, _, ' "')),
+                      sub_atom(Rn, 0, Q, _, Id), \+ sub_atom(Id, _, _, _, ' '), \+ sub_atom(Id, _, _, _, '('),
+                      Q2 is Q + 2, sub_atom(Rn, Q2, _, 0, Rs), once(sub_atom(Rs, Q3, _, _, '"')),
+                      sub_atom(Rs, 0, Q3, _, X) ), Ns),
+    append(As, Ns, Es0), keysort(Es0, Es),
+    tr_dispatch_fold(Es, none, Ks0),
+    sort(Ks0, Ks).
+
+tr_dispatch_fold([], _, []).
+tr_dispatch_fold([_-a(N)|Es], _, Ks) :- !, tr_dispatch_fold(Es, N, Ks).
+tr_dispatch_fold([_-n(X)|Es], A, Ks) :-
+    (   integer(A) -> Ks = [X/A|Ks1] ; Ks = Ks1 ),
+    tr_dispatch_fold(Es, A, Ks1).
 
 tr_text(D, Rel, T) :-
     atomic_list_concat([D, '/', Rel], F),
