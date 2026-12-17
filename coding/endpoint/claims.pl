@@ -311,6 +311,7 @@ ep_claims_prompt_checks(Lines) :-
           '- One block is one whole Prolog file (SWI-Prolog syntax), run alone in a fresh process. It may define its own predicates and declare `:- dynamic(Name/Arity).`; no other directive.',
           '- No file, process, network, environment, load, flag or halt: the reasoner refuses a block that names one.',
           '- `check` must end in a few seconds.',
+          '- Where the code a claim is about is neither Prolog nor SWI-Prolog''s (a C library, a standard, a source you fetched), quote the lines of it that the expected answer comes from, as a fact `quote(''path/in/the/repository'', FirstLine, LastLine, "the lines, exactly").` before `check`. The reasoner reads the file and refuses a check whose quotation is not what the file holds there.',
           '- At most 5 blocks. If no claim can be checked in Prolog, answer `no checks`.'
         ].
 
@@ -417,13 +418,73 @@ ep_claim_run(Dir, I, Block, Verdict) :-
     ->  true
     ;   Out = '', Exit = -1
     ),
-    (   ep_claim_verdict(Out, Verdict0)
+    (   ep_claim_verdict(Out, Verdict1),
+        ep_claim_quoted(File, Verdict1, Verdict0)
     ->  Verdict = Verdict0
     ;   Exit =:= 124
     ->  Verdict = verdict('', limit)
     ;   format(atom(Why), 'the check ended with exit status ~w and said nothing', [Exit]),
         Verdict = verdict('', error(Why))
     ).
+
+%% (2.55.0) A CLAIM ABOUT CODE THAT IS NEITHER PROLOG NOR SWIPL QUOTES ITS
+%% REFERENCE. A check is the agent's own reading of its reference, so
+%% where the reference is a C library, a standard or a source fetched and
+%% the reading is wrong, the check holds (NOTDONE.md, 2.27.0). A block may
+%% hold facts quote(File, First, Last, Text): the lines First to Last of
+%% File, a path in the repository (CODING_ENDPOINT_QUOTE_ROOT, else the
+%% directory of CODING_ENDPOINT_COMPARE's binary), as the agent read them.
+%% The endpoint reads the file and compares, each line's spaces at its ends
+%% and runs of spaces inside it taken as one: a quotation that is not
+%% there makes the verdict misquoted([q(File, First, Last, Lines)]), Lines
+%% what the file holds there (none where the file is not in the
+%% repository), whatever the check gave; a quotation where no root is set
+%% is not compared.
+ep_claim_quoted(File, verdict(C, V0), verdict(C, V)) :-
+    (   ep_quote_root(Root),
+        catch(ep_claim_terms(File, Ts), _, fail),
+        findall(q(F, A, B, Have),
+                ( member(T, Ts), nonvar(T), T = quote(F, A, B, Text),
+                  ep_quote_check(Root, F, A, B, Text, Have), Have \== ok ),
+                Qs),
+        Qs \== []
+    ->  V = misquoted(Qs)
+    ;   V = V0
+    ).
+
+ep_quote_root(Root) :-
+    (   getenv('CODING_ENDPOINT_QUOTE_ROOT', R0), R0 \== ''
+    ->  Root = R0
+    ;   getenv('CODING_ENDPOINT_COMPARE', B0), B0 \== ''
+    ->  file_directory_name(B0, Root)
+    ).
+
+ep_claim_terms(File, Ts) :-
+    setup_call_cleanup(open(File, read, S), ep_claim_read(S, Ts), close(S)).
+
+ep_claim_read(S, Ts) :-
+    read_term(S, T, []),
+    (   T == end_of_file -> Ts = [] ; Ts = [T|Ts1], ep_claim_read(S, Ts1) ).
+
+%% ok where the file is in the repository and its lines First to Last are
+%% the text's; else the lines the file holds there, or none where it is no
+%% file of the repository or has no such lines
+ep_quote_check(Root, F, A, B, Text, Result) :-
+    (   atomic(F), integer(A), integer(B), A >= 1, B >= A,
+        atom_string(FA, F), \+ sub_atom(FA, 0, _, _, '/'), \+ sub_atom(FA, _, _, _, '..'),
+        atomic_list_concat([Root, '/', FA], Path), exists_file(Path),
+        read_file_to_codes(Path, Cs), atom_codes(All, Cs),
+        atomic_list_concat(Ls, '\n', All), length(Ls, NL), B =< NL
+    ->  findall(L, ( between(A, B, I), nth1(I, Ls, L) ), Have),
+        (   catch(text_to_string(Text, TS), _, fail) -> atom_string(TA, TS), atomic_list_concat(Want, '\n', TA) ; Want = [] ),
+        maplist(ep_quote_norm, Have, HN), maplist(ep_quote_norm, Want, WN),
+        (   HN == WN -> Result = ok ; Result = Have )
+    ;   Result = none
+    ).
+
+ep_quote_norm(L, N) :-
+    split_string(L, " \t\r", " \t\r", Ws0), exclude(==(""), Ws0, Ws),
+    atomic_list_concat(Ws, ' ', N).
 
 ep_claim_runner(Runner) :-
     absolute_file_name('coding/endpoint/claim_run.pl', Runner).
@@ -449,6 +510,7 @@ ep_claim_failed(r(_, verdict(_, V))) :-
     ;   nonvar(V),
         (   V = error(_)
         ;   V = differs(_)
+        ;   V = misquoted(_)
         )
     ),
     !.
@@ -490,6 +552,21 @@ ep_claim_section(r(_, verdict(C, differs(Ds))), Section) :- !,
     format(atom(Section),
            '## ~w~n~nThe repository''s Cocolog and swipl 9.0.4 answer these goals differently:~n~n~w',
            [Name, List]).
+%% (2.55.0) a quotation the file does not hold: the lines it does hold
+ep_claim_section(r(_, verdict(C, misquoted(Qs))), Section) :- !,
+    ep_claim_name(C, Name),
+    findall(Item,
+            ( member(q(F, A, B, Have), Qs),
+              (   Have == none
+              ->  format(atom(Item), '- `~w` lines ~w to ~w: no such lines in a file of the repository', [F, A, B])
+              ;   atomic_list_concat(Have, '\n', HT),
+                  format(atom(Item), '- `~w` lines ~w to ~w hold:~n~n```~n~w~n```', [F, A, B, HT])
+              ) ),
+            Items),
+    atomic_list_concat(Items, '\n', List),
+    format(atom(Section),
+           '## ~w~n~nThe check quotes lines its reference does not hold there, so its expected answer does not come from the reference. Read the lines again and write the check from them:~n~n~w',
+           [Name, List]).
 ep_claim_section(r(Block, verdict(C, V)), Section) :-
     ep_claim_name(C, Name),
     ep_claim_outcome(V, Outcome),
@@ -504,6 +581,10 @@ ep_claim_outcome(differs(Ds), Outcome) :- !,
     length(Ds, N),
     (   N =:= 1 -> W = goal ; W = goals ),
     format(atom(Outcome), 'found ~w ~w that swipl 9.0.4 answers differently', [N, W]).
+ep_claim_outcome(misquoted(Qs), Outcome) :- !,
+    length(Qs, N),
+    (   N =:= 1 -> W = quotation ; W = quotations ),
+    format(atom(Outcome), 'quotes its reference wrongly (~w ~w)', [N, W]).
 ep_claim_outcome(error(T), Outcome) :- !,
     format(atom(Outcome), 'raised ~w', [T]).
 ep_claim_outcome(V, Outcome) :-

@@ -1853,6 +1853,41 @@ claims_log_terms(File, Terms) :-
 claims_log_short(claims_pass(K, P, R, H, F), pass(K, P, R, H, F)).
 claims_log_short(claim_check(K, P, I, _, V, _), check(K, P, I, V)).
 
+%% (2.55.0) a claim about code that is neither Prolog nor swipl's quotes
+%% the lines of its reference: the endpoint reads the file and compares
+claims_quotes(Dir) :-
+    format(atom(Root), '~w/root', [Dir]),
+    format(atom(Mk), 'mkdir -p ~w/src', [Root]),
+    proc_run(Mk, 60000, _, 0),
+    format(atom(CF), '~w/src/a.c', [Root]),
+    atom_codes('int\nf(int x)\n{  return x + 1; }\n', CCs),
+    write_file_from_codes(CF, CCs),
+    setenv('CODING_ENDPOINT_QUOTE_ROOT', Root),
+    Good = 'claim(''f adds one'').\nquote(''src/a.c'', 2, 3, "f(int x)\\n{ return x + 1; }").\nf(X, Y) :- Y is X + 1.\ncheck :- f(1, 2).',
+    Bad = 'claim(''f adds two'').\nquote(''src/a.c'', 3, 3, "{ return x + 2; }").\nf(X, Y) :- Y is X + 2.\ncheck :- f(1, 3).',
+    Out = 'claim(''outside'').\nquote(''../a.c'', 1, 1, "int").\ncheck.',
+    ep_claim_run(Dir, 3, Good, verdict(_, V1)),
+    ep_claim_run(Dir, 4, Bad, verdict(_, V2)),
+    ep_claim_run(Dir, 5, Out, verdict(_, V3)),
+    unsetenv('CODING_ENDPOINT_QUOTE_ROOT'),
+    ep_claim_run(Dir, 6, Bad, verdict(_, V4)),
+    check('a quotation the file holds lets the check run; one it does not hold, or of no file of the repository, is misquoted with the lines there; with no root none is compared',
+          V1-V2-V3-V4,
+          holds-misquoted([q('src/a.c', 3, 3, ['{  return x + 1; }'])])-misquoted([q('../a.c', 1, 1, none)])-holds),
+    ep_claims_nudge([r(Bad, verdict('f adds two', V2))], Nudge),
+    (   sub_atom(Nudge, _, _, _, '## f adds two'),
+        sub_atom(Nudge, _, _, _, '- `src/a.c` lines 3 to 3 hold:\n\n```\n{  return x + 1; }\n```')
+    ->  NOK = said
+    ;   NOK = Nudge
+    ),
+    check('the backend is told the lines its quotation got wrong, as the file holds them', NOK, said),
+    ep_claims_prompt_checks(PLs), atomic_list_concat(PLs, '\n', PT),
+    (   sub_atom(PT, _, _, _, 'neither Prolog nor SWI-Prolog''s'), sub_atom(PT, _, _, _, '`quote(''path/in/the/repository'', FirstLine, LastLine, "the lines, exactly").`')
+    ->  PQ = said
+    ;   PQ = PT
+    ),
+    check('the question asks a claim about code that is neither Prolog nor swipl''s to quote its reference', PQ, said).
+
 claim_block(ti, Block) :-
     atomic_list_concat(
         [ 'claim(''$thread_init takes every answer of a goal'').',
@@ -1914,6 +1949,7 @@ test_claims :-
            )),
     ep_claim_run(Dir, 2, 'claim(''loops'').\nl :- l.\ncheck :- l.', verdict(_, VL)),
     check('a check that does not end is stopped', VL, limit),
+    claims_quotes(Dir),
     format(atom(Clean), 'rm -rf ~w', [Dir]),
     proc_run(Clean, 60000, _, _),
     claim_block(ti, BT), claim_block(sorts, BS),

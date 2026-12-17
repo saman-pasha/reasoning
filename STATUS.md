@@ -12,6 +12,44 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.55.0: a claim about code that is neither Prolog nor swipl quotes its reference
+
+**The task.** NOTDONE.md's "A claim whose reference is neither Prolog nor
+swipl" (2.27.0): a check is the agent's own reading of its reference, so
+where the reference is a C library, a standard or a source fetched and
+the reading is wrong, the check holds. Stage 1 closed it where the
+reference is swipl (the compare blocks run swipl itself).
+
+**What the endpoint does now** (coding/endpoint/claims.pl): the question
+asks a claim about such code to quote the lines its expected answer comes
+from, `quote('path/in/the/repository', First, Last, "the lines")`, before
+`check`. The endpoint reads the file and compares (`ep_claim_quoted/3`,
+`ep_quote_check/6`): each line's spaces at its ends, and runs of spaces in
+it, taken as one. A quotation the file does not hold there, or of no file
+of the repository (an absolute path, `..`), makes the verdict
+misquoted([q(File, First, Last, Lines)]) whatever the check gave, and the
+backend is told the lines the file does hold: "Read the lines again and
+write the check from them". The repository is CODING_ENDPOINT_QUOTE_ROOT,
+else the directory of CODING_ENDPOINT_COMPARE's binary; with neither, no
+quotation is compared.
+
+What a quotation proves, and what not: that the lines the check names are
+the reference's, so a check written from a misread file is refused; not
+that the check's expected answer follows from them, which stays the
+agent's reading.
+
+The checks (3 new in coding/endpoint/test.pl, 321 there): a quotation the
+file holds lets the check run, one it does not hold, or of no file of the
+repository, is misquoted with the lines there, none compared with no
+root; the backend told the lines; the question's rule. Each red on its arm
+(no comparison; misquoted not a finding; no rule in the question).
+
+PROVED: coding/endpoint/test.pl GREEN (321); test/repo.pl GREEN with
+REPO_CHECKOUT (239 checks; the notdone section GREEN alone with the
+3.82.4 build, its four thread items with it: 243); run-tests.sh program,
+plan, derive, infer, answer and coding GREEN at this tree (version
+here); cocolint 0 HARD, 0 WARN over the Prolog files changed.
+
 ## 2.54.0: the tiers read a dispatcher written by hand
 
 **The task.** NOTDONE.md's "The tiers, what is open" (2.43.0).

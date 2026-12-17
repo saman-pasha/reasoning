@@ -862,6 +862,34 @@ db360be, the version corrected by hand, none differs.
 `tools/repo/thread_fixture.sh CHECKOUT OUT` builds the fixture: the
 agent's `library(thread)` beside a checkout built at db360be.
 
+### A quoted reference (since 2.55.0)
+
+Where the code a claim is about is neither Prolog nor swipl's (a C
+library, a standard, a source fetched), no system can be run as the
+reference, so the question asks the check to quote the lines its expected
+answer comes from, a fact before `check`:
+
+```check
+claim('f adds one.').
+quote('src/a.c', 2, 3, "f(int x)\n{ return x + 1; }").
+f(X, Y) :- Y is X + 1.
+check :- f(1, 2).
+```
+
+The endpoint reads the file in the repository (`CODING_ENDPOINT_QUOTE_ROOT`,
+else the directory of `CODING_ENDPOINT_COMPARE`'s binary) and compares
+its lines First to Last with the quotation, each line's spaces at its ends
+and runs of spaces in it taken as one. A quotation the file does not hold
+there, or of no file of the repository, makes the verdict
+`misquoted([q(File, First, Last, Lines)])`, a finding whatever the check
+gave, and the backend is shown the lines the file does hold. It proves
+that the lines the check names are the reference's, not that the check
+follows from them. With no root set, no quotation is compared.
+
+| setting | default | what |
+|---|---|---|
+| `CODING_ENDPOINT_QUOTE_ROOT` | the directory of `CODING_ENDPOINT_COMPARE`'s binary | the repository a quotation's path is read in (2.55.0) |
+
 ## Trace
 
 Set `CODING_ENDPOINT_TRACE=/path/to/trace.jsonl` to write one JSON line per

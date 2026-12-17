@@ -61,12 +61,6 @@ out of this file; when a release finds a new one, it comes here.
   translation refuses goto by name, and the target's thread module has no
   lookup of a thread by name or alias (its aliases are the predicate's own
   table now, never freed by thread_join/2, which takes a number alone).
-- **A claim whose reference is neither Prolog nor swipl** (2.27.0, from
-  2.25.1's item, which stage 1 closed where the reference is swipl). A
-  check is the agent's own reading of its reference, so where the
-  reference is a C library or a standard and the reading is wrong, the
-  check holds. What could answer it: a quotation of the reference's lines
-  that the check's expected answer must come from.
 - **The library kind, what is open** (2.49.0; 2.52.0 marks COMPAT.md and
   counts a cached answer as no call): the tree's lint findings a carry
   makes are acknowledged only where the file proves them harmless (a
