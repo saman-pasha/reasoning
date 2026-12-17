@@ -12,6 +12,44 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.44.0: cicilang 1.6.161's answer to the reasoning's report, checked
+
+The owner's request (2026-12-17): pull cicilang and check its points.
+cicilang 1.6.161 took up the report this repository recorded at 2.37.0
+(NOTDONE.md, "Found for cicilang on the way"). Each point, checked here
+on cicilang b9142c8 (its module rebuilt, `ccl_version` 1.6.161):
+
+1. **Its store keys a read by the macros the read begins with.** A file
+   read through the store under no -D, then -DWITH_FNS, then none again
+   gives 1, 3 and 1 functions, in one process and in the next; 1.6.158
+   gave 1, 1 and 1, the first read served. So c_facts.pl reads a file
+   ITSELF where no opaque type is needed, and the store serves it again
+   where the macros are the same; through 2.43.0 every read was a fresh
+   copy. The copy stays for the second read, which declares the opaque
+   types on its first line.
+2. **`#line`**: its driver's diagnostics take it (`orig.c:40: error:
+   expected expression`, and `use of undeclared identifier` there too).
+   Its tree and the reader's error term keep the file's own lines, as its
+   Not done record says, so a copy's lines are still taken one back.
+3. **`T *v;` with no T declared** is clang's reading, an expression and
+   `use of undeclared identifier 'T'`, which cicilang's driver says in
+   clang's words. The reader gives the product, and c_facts.pl reads it
+   as a type of a header not read, as it did.
+4. **A call of a function with no declaration** is refused as clang
+   refuses it (`call to undeclared function`), in clang's words. The
+   reasoning reads swipl's C with the reader alone, which does not check
+   it.
+
+The check of point 1 in test/repo.pl's `c_facts` read swipl's file with
+its opaque types, so its last read was always a fresh copy and the check
+was green on 1.6.158 too: it reads the file itself now, GREEN on 1.6.161
+and red on 1.6.158 (`4-4`, the first read served).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (194 checks, no SKIP).
+test/program.pl, test/plan.pl, test/derive.pl, test/infer.pl,
+test/answer.pl, coding/test.pl and test/version.pl GREEN. cocolint: 0
+HARD, 0 WARN over the two files.
+
 ## 2.43.0: the target's tiers in the loop
 
 The owner's question (2026-12-17): does the loop know Cocolog's tier 1

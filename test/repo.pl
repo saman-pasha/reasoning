@@ -1813,12 +1813,16 @@ c_facts_checks :-
     ( B0 = [S0|_] -> true ; S0 = none ), ( B1 = [S1|_] -> true ; S1 = none ),
     check('a type of a header not read: `T * v;'' at first a product, read again a declaration of T an opaque type',
           S0-S1, expr(bin(*, id('PL_thread_info_t'), id(info)))-decl('PL_thread_info_t *', info, none)),
-    c_facts_ast(F, [defines(D0)], UN),
+    %% the file itself each time (no opaque type, so no copy): the store
+    %% holds its read under Os from the section's first read
+    c_facts_ast(F, [auto_types(false), defines(D0)], UN),
     c_facts_of_unit(UN, F, FsN),
     aggregate_all(count, member(c_function(_, _, _, _, _), FsN), NN),
-    c_facts_ast(F, Os, UD), c_facts_of_unit(UD, F, FsD),
+    c_facts_ast(F, [auto_types(false)|Os], UD), c_facts_of_unit(UD, F, FsD),
     aggregate_all(count, member(c_function(_, _, _, _, _), FsD), ND),
-    check('a fresh copy each read: under other -D''s the file is read again, never served as first read', NN-ND, 0-4),
+    %% (2.44.0) the file itself read, no copy: cicilang's store keys a read
+    %% by its macros since 1.6.161
+    check('under other -D''s the file is read again, never served as its first read (cicilang''s store keys a read by its macros)', NN-ND, 0-4),
     scratch(Dir),
     atom_concat(Dir, '/h.h', H), atom_concat(Dir, '/m.c', MC), atom_concat(Dir, '/k.cpp', KC), atom_concat(Dir, '/bad.c', BC),
     loop_write_file(H, 'typedef struct thread_info { int pl_tid; int detached; } PL_thread_info_t;\n#define FRG(n, a, f, fl) { n, a, f, fl }\nint helper(int x);\n'),

@@ -102,11 +102,19 @@ out of this file; when a release finds a new one, it comes here.
   was stopped. What could answer it: the headers of a built swipl 9.0.4
   as -I's, and the time of the read measured per header.
 - **Found for cicilang on the way** (2.37.0; its repository is not this
-  one's to change): its store keys a read by the file's path and time and
-  the reader's version, not by the -D's nor by the text before the file,
-  so a file read again under other -D's is served as its first read
-  (c_facts.pl reads a fresh copy each time); and its AST takes no `#line`
-  into its lines.
+  one's to change), and what its 1.6.161 did of it (2.44.0): its store
+  kept a read by the file's path and time, not by the -D's, so a file read
+  again under other -D's was served as its first read -- fixed, the
+  store's key holds the read's macros, and c_facts.pl reads a file itself
+  where no opaque type is needed (a copy each read through 2.43.0); and its
+  AST takes no `#line` into its lines -- its driver's diagnostics take it
+  now, `orig.c:40`, while the tree and the reader's error keep the file's
+  own lines (cicilang's Not done), so c_facts.pl's copy still takes its
+  lines one back. The report's two other items were the reasoning's own:
+  `T *v;` with no T declared is an expression and clang's `use of
+  undeclared identifier`, and a call of a function with no declaration is
+  refused as clang refuses it; c_facts.pl reads the first as a type of a
+  header not read, a declaration of an opaque type.
 - **The gap of thread_create/3 without model code** (2.36.0):
   `thread_create(true, _, [inherit_from(nosuch)])` succeeds where swipl
   raises existence_error(thread, nosuch). swipl's get_thread() walks its

@@ -114,20 +114,26 @@ cf_read(AF, Options, Types, Unit) :-
     cf_tmp_base(Base),
     atom_concat(Base, '.pl', Prog),
     atom_concat(Base, '.ast', Out),
-    %% A FRESH COPY EACH READ: cicilang's store keeps a file's read under
-    %% its path and time, not the -D's nor what stands before it, so the
-    %% file itself read under other definitions was served as first read.
-    %% The copy carries the opaque types on its first line, and the lines
-    %% of its own items and statements are taken one back to the file's
-    %% (cicilang keeps the lines of the text it reads; it does not apply a
-    %% #line to them). The file's directory is the first of the include
-    %% path, where its quoted #include lines look
-    file_name_extension(_, Ext, AF), file_name_extension(Base, Ext, Read),
-    findall(L, ( nth1(K, Types, T), format(atom(L), 'typedef struct cf_opaque_~w ~w;', [K, T]) ), Ls),
-    atomic_list_concat(Ls, ' ', TL),
-    read_file_to_codes(AF, FCs), atom_codes(FT, FCs),
-    format(atom(WT), '~w~n~w', [TL, FT]),
-    cf_write(Read, WT),
+    %% THE FILE ITSELF, or a copy that declares the opaque types: since
+    %% cicilang 1.6.161 its store keys a read by the macros it begins
+    %% with, so the file read under other -D's is read again, and served
+    %% from the store where it was read under the same ones (2.44.0;
+    %% through 2.43.0 every read was a fresh copy, as the store kept a read
+    %% by its path and time alone). A copy carries the opaque types on its
+    %% first line, and the lines of its own items and statements are taken
+    %% one back to the file's (cicilang's tree keeps the lines of the text
+    %% it reads: a #line moves its diagnostics' places, not the tree's).
+    %% The file's directory is the first of the include path, where its
+    %% quoted #include lines look
+    (   Types == []
+    ->  Read = AF, Copy = no
+    ;   file_name_extension(_, Ext, AF), file_name_extension(Base, Ext, Read),
+        findall(L, ( nth1(K, Types, T), format(atom(L), 'typedef struct cf_opaque_~w ~w;', [K, T]) ), Ls),
+        atomic_list_concat(Ls, ' ', TL),
+        read_file_to_codes(AF, FCs), atom_codes(FT, FCs),
+        format(atom(WT), '~w~n~w', [TL, FT]),
+        cf_write(Read, WT), Copy = yes
+    ),
     file_directory_name(AF, FDir),
     Is1 = [FDir|Is],
     format(atom(PT),
@@ -143,12 +149,14 @@ cf_read(AF, Options, Types, Unit) :-
     ->  true
     ;   atom_codes(OA, OutCs), R = error(child(Status, OA))
     ),
-    catch(delete_file(Prog), _, true), catch(delete_file(Out), _, true), catch(delete_file(Read), _, true),
+    catch(delete_file(Prog), _, true), catch(delete_file(Out), _, true),
+    (   Copy == yes -> catch(delete_file(Read), _, true) ; true ),
     (   R = ok(unit(Items0)) -> true
-    ;   R = error(E0) -> cf_error_place(E0, Read, AF, E), throw(error(cicilang(E), c_facts_ast/3))
+    ;   R = error(E0), Copy == yes -> cf_error_place(E0, Read, AF, E), throw(error(cicilang(E), c_facts_ast/3))
+    ;   R = error(E) -> throw(error(cicilang(E), c_facts_ast/3))
     ),
     exclude(cf_wrapper_item, Items0, Items1),
-    cf_shift(Items1, Items),
+    (   Copy == yes -> cf_shift(Items1, Items) ; Items = Items1 ),
     Unit = unit(Items).
 
 %% an error names the file and its line, not the copy's
