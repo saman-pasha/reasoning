@@ -12,6 +12,32 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.57.1: cicilang 1.6.165 measured against the reasoning's readings
+
+The owner asked for feedback for cicilang. Its latest commit, 1.6.165,
+was built apart (the reasoning's own build of 1.6.161 left as it is) and
+the reasoning's checks of what cicilang reads run over it: test/repo.pl's
+sections "C and C++ read by cicilang, made facts" and "the facts close the
+open parts" GREEN (46 checks), with no change to coding/repo/c_facts.pl.
+Its tree and error terms carry `#line`'s lines since 1.6.162 (a function
+after `#line 1 "orig.c"` at line 1, where 1.6.161 said 3); c_facts.pl's
+copy writes no `#line` and takes its lines one back itself, so it reads
+both versions alike.
+
+Two findings, for cicilang (NOTDONE.md, "Found for cicilang on the way"):
+an unterminated conditional in an included header is reported at the
+including file's name with the header's line (`m.c:3`, where clang says
+`./u.h:3:2`), in the command and in cicilang_ast/2's error term; and
+`cicilang -fsyntax-only` of a three-line file that defines swipl's
+pl-incl.h guard and then includes it does not end in 100 s, where
+`cicilang -E` of it answers in 0.24 s. The read of swipl's pl-thread.c
+whole, measured per cut of pl-incl.h, is in NOTDONE.md's entry.
+
+Documents and the version alone: the reasoning's code is 2.57.0's.
+
+PROVED: run-tests.sh version GREEN; the two test/repo.pl sections GREEN
+over cicilang 1.6.165.
+
 ## 2.57.0: the live test of the knowledge step's rules, and a table's name made the IR's
 
 **The live test** (the owner's request after 2.56.0): the option kind's

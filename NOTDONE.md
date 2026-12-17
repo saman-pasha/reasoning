@@ -30,27 +30,33 @@ out of this file; when a release finds a new one, it comes here.
   with predicates, terms and records, not yet with a table, a host
   function or a list. PL_get_text() is read with CVT_ATOMIC alone (the
   flags normalize_space/2 gives it).
-- **swipl's own C read whole by cicilang** (2.37.0): coding/repo/c_facts.pl
-  reads the fixture, the part of pl-thread.c the tests use, in under a
-  second. swipl's pl-thread.c itself needs swipl's config.h and the
-  headers swipl's build generates (pl-vmi.h, the atom and functor tables);
-  with a config.h made by hand the read ran more than fifteen minutes and
-  was stopped. What could answer it: the headers of a built swipl 9.0.4
-  as -I's, and the time of the read measured per header.
-- **Found for cicilang on the way** (2.37.0; its repository is not this
-  one's to change), and what its 1.6.161 did of it (2.44.0): its store
-  kept a read by the file's path and time, not by the -D's, so a file read
-  again under other -D's was served as its first read -- fixed, the
-  store's key holds the read's macros, and c_facts.pl reads a file itself
-  where no opaque type is needed (a copy each read through 2.43.0); and its
-  AST takes no `#line` into its lines -- its driver's diagnostics take it
-  now, `orig.c:40`, while the tree and the reader's error keep the file's
-  own lines (cicilang's Not done), so c_facts.pl's copy still takes its
-  lines one back. The report's two other items were the reasoning's own:
-  `T *v;` with no T declared is an expression and clang's `use of
-  undeclared identifier`, and a call of a function with no declaration is
-  refused as clang refuses it; c_facts.pl reads the first as a type of a
-  header not read, a declaration of an opaque type.
+- **swipl's own C read whole by cicilang** (2.37.0; measured again at
+  2.57.1 with cicilang 1.6.165): coding/repo/c_facts.pl reads the
+  fixture, the part of pl-thread.c the tests use, in under a second.
+  swipl's pl-thread.c itself needs swipl's config.h and the headers
+  swipl's build generates (the atom and functor tables), and no swipl
+  build was made here. Without them: SWI-Prolog.h alone is read in 1.3 s,
+  a copy of pl-incl.h cut before its line 2858 in 12 to 14 s, and one cut
+  after that line (`#include "pl-util.h"`, which includes pl-incl.h back
+  before its own guard) does not end in 280 s, nor does pl-thread.c in
+  300 s. `cicilang -fsyntax-only` of a file that defines pl-incl.h's
+  guard and then includes it does not end in 100 s, where `cicilang -E`
+  of it answers in 0.24 s: reported to cicilang (the owner, 2026-12-17).
+  What could answer it: cicilang's side, then the headers of a built
+  swipl 9.0.4 as -I's.
+- **Found for cicilang on the way** (2.37.0 and 2.57.1; its repository is
+  not this one's to change): its store keeps a read by the macros it
+  begins with since 1.6.161, and its tree and its error terms carry
+  `#line`'s lines since 1.6.162 (checked with 1.6.165: a function after
+  `#line 1 "orig.c"` is at line 1, where 1.6.161 said 3); c_facts.pl's
+  copy writes no `#line` and takes its lines one back itself, which reads
+  both versions alike. Open there: an unterminated conditional in an
+  included header is reported at the including file's name with the
+  header's line (`m.c:3`, the error term's `here('m.c', 3)`, where clang
+  says `./u.h:3:2`), and the guarded include above. The reasoning's own
+  readings of the 2.44.0 report stand: `T *v;` with no T declared is an
+  expression, and a call of a function with no declaration is refused, as
+  clang does; c_facts.pl reads the first as a type of a header not read.
 - **The gap of thread_create/3 without model code** (2.36.0):
   `thread_create(true, _, [inherit_from(nosuch)])` succeeds where swipl
   raises existence_error(thread, nosuch). swipl's get_thread() walks its
