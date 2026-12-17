@@ -12,6 +12,64 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.59.0: a gap in a condition, a raise a goal does not want, and goals of a thread that is there
+
+The owner's request after 2.58.0: fix how a gap reads in a condition and
+add goals of a thread that is there.
+
+**The goals.** coding/repo/fixtures/thread_create_there.md, a compare
+block of four goals of the inherit_from/1 option, each `[x]` in swipl
+9.0.4: `inherit_from(main)`, `inherit_from(1)`, a thread that is still
+running by its id, and one by its alias. Stage 1's set,
+thread_create.md, stays as it is (its counts are its tests'); a loop
+takes both files as proposals.
+
+**A gap in a condition** (`si_gap_reading/7` in coding/repo/swipl_ir.pl).
+A gap goes on as if it held, and in 2.58.0's live run that made
+THREAD_STATUS_INVALID() hold for every thread. Where a gap decides a
+condition, and the branch it takes certainly raises or fails, while the
+reading of the gap as false does not make a branch that certainly raises
+or fails, the gap reads false. Each branch is asked by a trial
+translation whose state is put back after (`si_trial/1`); a branch with
+an open part is no certain failure. The knowledge step's meanings say so.
+
+**A raise a goal does not want.** 2.47.0 names the facts that keep out a
+raise a goal wants. Now the reasoning also notes each branch that facts
+decide into, with what it raises and the facts of its condition
+(`si_made/3`, `made(Formals, Facts)`). A goal that gets such a raise
+where swipl's answer is no such raise names those facts in the repair
+question (`loop_made_unwanted/6`, coding/repo/knowledge.pl's
+`kn_drops_text/2`): "the program raises `type_error(thread,_)`, where
+swipl does not, on the branch a condition takes that `isTextAtom` (given
+`value(bool(false))`) decide".
+
+**Two rules the live runs showed missing.** `same(Name)` of a helper's
+parameter is the argument its call passes (`si_same/3`: the second run's
+`PL_thread_info_t->symbol` `value(same(tid))`, aliasThread()'s first
+parameter, kept the program open). And the field rule of 2.58.0
+overrules a constant as well as `none` (`si_field_overruled/1`): the
+third run's repair gave `thread_handle->alias` `bool(false)`.
+
+| run | code | calls | tokens | goals that differ: before, first attempt, second | what it found |
+|---|---|---|---|---|---|
+| E | 2.59.0 before the last two rules | 5 | 112 618 | 27, 4, open | the model called aliasThread() and get_thread() gaps (the four new goals answered as swipl's, goals 21 to 24 not); its repair made them helpers, and `same(tid)` kept the program open |
+| F | 2.59.0 before the constant rule | 5 | 98 234 | 27, 3, 3 | the first attempt's `isTextAtom` and `symbol_thread_handle` `bool(false)` made type_error of every thread; the repair question named both as raises the goals do not want, and the model gave `call(atom(same(symbol)))` and `call(integer(same(symbol)))`; then `thread_handle->alias` `bool(false)` and `thread_handle->info` `none` left goals 24, 25 and 28 |
+
+Over run F's last facts this release's code answers goal 24 as swipl's
+(the constant overruled). `thread_handle->info` `none` still makes
+`inherit_from(main)` and `inherit_from(tw1)` raise existence_error, and
+the repair question names that fact and the raise; run F had used its
+two rounds.
+
+Each rule has its check and an arm that turns it red (six arms: the gap
+reading, the made note, its match to a goal, a value's note, a helper's
+parameter, a constant overruled).
+
+PROVED: test/repo.pl GREEN (251 checks; its four thread items GREEN
+against the 3.82.4 build, 16 checks); run-tests.sh program, plan, derive,
+infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN;
+the six arms RED; the two live runs above.
+
 ## 2.58.0: the three goals 2.57.0's live test left
 
 The owner's request after 2.57.1: fix the three goals of thread_create/3

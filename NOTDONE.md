@@ -10,21 +10,26 @@ out of this file; when a release finds a new one, it comes here.
   edited, so a carried library's callee that only such a library defines
   is said, in_library(PI, Lib), and not reached. That is the target's
   design: an autoload of its tier 2 Prolog libraries is Cocolog's to add.
-- **The live acceptance, what is open** (2.47.0; 2.58.0's live run): no
+- **The live acceptance, what is open** (2.47.0; 2.59.0's live runs): no
   attempt ends open with no key since 2.47.0, an attempt whose program
   stays open is not built since 2.48.0, and since 2.50.0 the knowledge
   step asks no key a third time, keeps the sibling it holds, and says a
-  table swipl keeps is the reasoning's. 2.58.0's live run answered all 23
-  goals as swipl at its first attempt (3 calls), where 2.57.0's left 3.
-  What is open: the set has no goal of a thread that is there, and with
-  that run's facts `inherit_from(main)` and `inherit_from(1)` raise
-  existence_error where swipl takes them. The model called
-  `symbol_thread_handle` and `THREAD_STATUS_INVALID` gaps, and a gap in a
-  condition goes on as if the condition held, which for a test whose truth
-  is the failure (a status invalid) is the failure. Two steps: goals of a
-  thread that is there in the set (fixtures/thread_create.md), and a gap
-  read as the branch that does not raise, or asked again with that
-  reason.
+  table swipl keeps is the reasoning's. 2.58.0's run answered stage 1's
+  23 goals as swipl at its first attempt. Since 2.59.0 the set has four
+  goals more, of a thread that is there (fixtures/thread_create_there.md),
+  a gap in a condition reads so the predicate goes on where the other
+  reading certainly raises, and a raise the facts make that a goal does
+  not want names those facts in the repair question. In 2.59.0's last run
+  that question led the model from `bool(false)` to the right type tests
+  for `isTextAtom` and `symbol_thread_handle`; what was left after its two
+  rounds was `thread_handle->info` given `none` (a found handle's info
+  read as absent: `inherit_from(main)` and `inherit_from(tw1)` raise),
+  which the next repair question names. The model's facts vary from run to
+  run (one run called aliasThread() a gap at its first attempt); the rules
+  can only name what is wrong. Not in the set: `inherit_from(99)`, a
+  number that names no thread, which swipl refuses and the target cannot
+  tell from a live one (its module keeps no table of threads the program
+  can read).
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

@@ -1011,7 +1011,7 @@ loop_facts_repair(Task, Options, N, R, Asked, Ask, Text, CName, Os, Spec, PI, Di
         loop_facts_call(Task, Options, N, PR, Sys, User, Keys0, New, _),
         loop_facts_note_answers(New),
         knowledge_merge(Facts0, New, Facts1),
-        findall(K-M, ( member(drop(_, KMs), Drops), member(K-M, KMs) ), Named),
+        findall(K-M, ( member(D, Drops), D =.. [_, _, KMs], member(K-M, KMs) ), Named),
         append(Asked, Named, Asked1),
         (   New == [] -> Facts = Facts1
         ;   R1 is R + 1,
@@ -1023,7 +1023,7 @@ loop_facts_repair(Task, Options, N, R, Asked, Ask, Text, CName, Os, Spec, PI, Di
 %% the notes of facts that keep out a raise that no earlier question of
 %% the attempt named as they stand
 loop_drops_new(Drops0, Asked, Drops) :-
-    findall(drop(S, KMs), ( member(drop(S, KMs), Drops0), \+ forall(member(KM, KMs), memberchk(KM, Asked)) ), Drops).
+    findall(D, ( member(D, Drops0), D =.. [_, _, KMs], \+ forall(member(KM, KMs), memberchk(KM, Asked)) ), Drops).
 
 %% (2.47.0) the raises of swipl's C that the facts decided away
 %% (swipl_ir_dropped/1) and that a goal the last attempt still answered
@@ -1042,7 +1042,9 @@ loop_facts_dropped(Task, N, Spec, PI, Text, Os, RP, Drops) :-
         swipl_ir_dropped(Ds0),
         loop_gap_raises(Text, Os, RP, GDs),
         append(Ds0, GDs, Ds),
-        loop_drops_wanted(Ds, Ids, Facts, Goals, PI, Drops)
+        loop_drops_wanted(Ds, Ids, Facts, Goals, PI, Drops1),
+        loop_made_unwanted(Ds, Ids, Facts, Goals, PI, Drops2),
+        append(Drops1, Drops2, Drops)
     ;   Drops = []
     ).
 
@@ -1085,6 +1087,20 @@ loop_drops_wanted(Ds, Ids, Facts, Goals, PI, Drops) :-
               loop_formal_fits(S, W, G, PI) ),
             Drops0),
     sort(Drops0, Drops).
+
+%% (2.59.0) the notes of a branch a gap decides into whose raise a goal of
+%% Ids gets where swipl's answer is no such raise: made(Formal, the gap
+%% facts), its current answer error(W) in the measure's Facts
+loop_made_unwanted(Ds, Ids, Facts, Goals, PI, Made) :-
+    findall(made(S, KMs),
+            ( member(made(Ss, KMs), Ds), member(S, Ss), member(Id, Ids),
+              memberchk(current(_, Id, Cur), Facts), catch(term_to_atom(error(W), Cur), _, fail),
+              memberchk(g(Id, GT, _, _), Goals), catch(term_to_atom(G, GT), _, fail),
+              loop_formal_fits(S, W, G, PI),
+              memberchk(required(_, Id, Req), Facts),
+              \+ ( catch(term_to_atom(error(W2), Req), _, fail), loop_formal_fits(S, W2, G, PI) ) ),
+            Made0),
+    sort(Made0, Made).
 
 %% a raise's shape fits the error a goal wants: its name and arity, each
 %% argument `_', the same atom, or arg(I), the I-th argument of a call of

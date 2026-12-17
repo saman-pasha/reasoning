@@ -246,9 +246,17 @@ kn_drops_text(Drops, Text) :-
                  findall(Q, ( member(K-M, KMs), format(atom(Q), '`~w` (given `~q`)', [K, M]) ), Qs),
                  atomic_list_concat(Qs, ', ', QT),
                  format(atom(L), '- swipl raises `~w` where a condition holds that ~w decide; with these facts it never holds, and the program never raises it', [ST, QT]) ),
-            Ls),
+            Ls1),
+    %% (2.59.0) a raise a gap makes that these goals do not want
+    findall(L, ( member(made(S, KMs), Drops), kn_shape_text(S, ST),
+                 findall(Q, ( member(K-M, KMs), format(atom(Q), '`~w` (given `~q`)', [K, M]) ), Qs),
+                 atomic_list_concat(Qs, ', ', QT),
+                 format(atom(L), '- the program raises `~w`, where swipl does not, on the branch a condition takes that ~w decide: give what each is in Cocolog (a value, a call, a helper), so that the condition is decided as swipl''s is', [ST, QT]) ),
+            Ls2),
+    append(Ls1, Ls2, Ls), Ls \== [], !,
     atomic_list_concat(Ls, '\n', LT),
-    format(atom(Text), '# The facts that keep out a raise these goals want~n~nOne or more of the facts named in each line is wrong:~n~n~w~n~n', [LT]).
+    format(atom(Text), '# The facts that keep out a raise these goals want, or make one they do not~n~nOne or more of the facts named in each line is wrong:~n~n~w~n~n', [LT]).
+kn_drops_text(_, '').
 
 %% a raise's shape as Prolog writes it: `_' an argument it does not fix,
 %% arg(I) the predicate's I-th argument
@@ -265,7 +273,7 @@ kn_system('You are a knowledge base about SWI-Prolog''s C sources and about the 
 
 kn_meanings(_/_, CName, Text) :-
     format(atom(Text),
-'# The meanings (the Meaning of a fact is one of these)~n~n- `none`: Cocolog has no counterpart, and nothing a caller of the predicate can observe needs one.~n- `value(V)`: it is V in Cocolog: `bool(true)`, `bool(false)`, `int(N)`, `string("S")`, `same(Name)` (the C variable Name of ~w(), or of the helper the key stands in where the helper has one), `sibling(I)` (the I-th argument of the sibling''s call, after the call).~n- `sibling`: it is a part of the work Cocolog''s sibling predicate does (the key `sibling` says that call).~n- `call(Goal)`: a call of it is Cocolog''s predicate Goal (one of the module''s, or a type test of Prolog''s core, such as `integer(same(Name))` or `atom(same(Name))`), its arguments `arg(I)` (the I-th argument of the predicate), `sibling(I)`, `same(Name)`, an atom or an integer.~n- `state(Table, KeyType, ValueType, Init)`: a table the reasoning keeps in the module, KeyType `int` or `string`, ValueType `int`, `string` or `bool`, Init the list of Key-Value it starts with. Where swipl keeps a table (a C variable or a hash table of its own) that Cocolog has none of, this is the answer, not `none`: the reasoning makes the table itself, and `none` drops what swipl keeps.~n- `helper`: a function of swipl''s whose own C (below) the reasoning reads and puts in place.~n- `gap(''Why'')`: Cocolog cannot do it; Why says what differs from swipl.~n~nThe key `sibling` is asked as `fact(sibling, Head)`: Head is the call of Cocolog''s predicate that does the work, each argument `arg(I)` or `new` (a fresh variable it binds).',
+'# The meanings (the Meaning of a fact is one of these)~n~n- `none`: Cocolog has no counterpart, and nothing a caller of the predicate can observe needs one.~n- `value(V)`: it is V in Cocolog: `bool(true)`, `bool(false)`, `int(N)`, `string("S")`, `same(Name)` (the C variable Name of ~w(), or of the helper the key stands in where the helper has one), `sibling(I)` (the I-th argument of the sibling''s call, after the call).~n- `sibling`: it is a part of the work Cocolog''s sibling predicate does (the key `sibling` says that call).~n- `call(Goal)`: a call of it is Cocolog''s predicate Goal (one of the module''s, or a type test of Prolog''s core, such as `integer(same(Name))` or `atom(same(Name))`), its arguments `arg(I)` (the I-th argument of the predicate), `sibling(I)`, `same(Name)`, an atom or an integer.~n- `state(Table, KeyType, ValueType, Init)`: a table the reasoning keeps in the module, KeyType `int` or `string`, ValueType `int`, `string` or `bool`, Init the list of Key-Value it starts with. Where swipl keeps a table (a C variable or a hash table of its own) that Cocolog has none of, this is the answer, not `none`: the reasoning makes the table itself, and `none` drops what swipl keeps.~n- `helper`: a function of swipl''s whose own C (below) the reasoning reads and puts in place.~n- `gap(''Why'')`: Cocolog cannot do it; Why says what differs from swipl. In a condition the reasoning reads a gap so that the predicate goes on, so a test the target can make is better given as a `value` or a `call`.~n~nThe key `sibling` is asked as `fact(sibling, Head)`: Head is the call of Cocolog''s predicate that does the work, each argument `arg(I)` or `new` (a fresh variable it binds).',
            [CName]).
 
 %% each key, what it is, where it stands and the meanings that fit there,

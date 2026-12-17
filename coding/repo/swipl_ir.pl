@@ -815,7 +815,10 @@ si_name(X, N) :- compound(X), X =.. [_|As], member(A, As), si_name(A, N).
 %%               FALSE the failure, of a unification its test, of TRUE at
 %%               its end nothing, a raise a raise
 %%   gap(Why)    what the target cannot do: the predicate goes on as if it
-%%               held, and the gap is said
+%%               held, and the gap is said; in a condition (2.59.0), as
+%%               if it did not hold where holding makes the branch taken
+%%               certainly raise or fail and not holding does not
+%%               (si_gap_reading/7)
 %%
 %% The key `sibling' says the sibling's call: fact(sibling, Head), Head's
 %% arguments arg(I) or new (a fresh variable, the sibling's output), and
@@ -1150,8 +1153,11 @@ si_fif(un('!', call(id(F), [T, un('&', id(V))])), Th, El, Ctx, Ir) :-
     exclude(==(skip), T0, T1), exclude(==(skip), E0, E1),
     Ir = if(unary(not, IC), T1, [assign(V, IE)|E1]).
 si_fif(C, Th, El, Ctx, Ir) :-
+    ( nb_current('$si_pre', Pre0) -> true ; Pre0 = [] ),
     catch(si_cond(C, Ctx, IC0), si_open(missing, _), si_missing(C, Ctx)),
-    si_simplify(IC0, IC),
+    si_simplify(IC0, IC1),
+    (   si_gap_reading(C, Ctx, Th, El, Pre0, IC1, IC2) -> IC = IC2 ; IC = IC1 ),
+    (   ( IC == bool(true) ; IC == bool(false) ) -> si_taken(IC, Th, El, BrT), si_made(BrT, C, Ctx) ; true ),
     (   IC == bool(true) -> si_dropped(El, C, Ctx), si_stmts(Th, Ctx, Ir)
     ;   IC == bool(false) -> si_dropped(Th, C, Ctx), si_stmts(El, Ctx, Ir)
     ;   si_stmts(Th, Ctx, T0), si_stmts(El, Ctx, E0),
@@ -1181,8 +1187,8 @@ si_inline(H, Args, Fail, Ctx, Ir) :-
     si_rename(B, HL, Ls, Sub, B1),
     si_mixed_terms(B1),
     si_reads_note(B1),
-    exclude([X]>>( X = helper(_, _) ; X = tail(_) ), Os, Os0),
-    si_stmts(B1, ctx(Env, OV, [helper(H, Fail), tail(true)|Os0]), Ir0),
+    exclude([X]>>( X = helper(_, _) ; X = tail(_) ; X = hsub(_) ), Os, Os0),
+    si_stmts(B1, ctx(Env, OV, [helper(H, Fail), tail(true), hsub(Sub)|Os0]), Ir0),
     exclude(==(skip), Ir0, Ir).
 
 si_rename(id(X), H, Ls, Sub, Y) :- !,
@@ -1250,7 +1256,7 @@ si_fcond(call(id(F), _), Ctx, _, IC) :- \+ si_api_name(F), !,
     si_meaning(id(F), Ctx, M),
     (   M == sibling -> IC = bool(true)
     ;   M = value(V) -> si_value_truth(V, Ctx, IC)
-    ;   M = gap(W) -> si_gap(F, W), IC = bool(true)
+    ;   M = gap(W) -> si_gap(F, W), ( nb_current('$si_gap_truth', false) -> IC = bool(false) ; IC = bool(true) )
     ;   M = call(Goal) -> si_call_test(F, Goal, Ctx, IC)
     ;   throw(si_open(cond_call, [F]))
     ).
@@ -1275,14 +1281,19 @@ si_value_truth(bool(B), _, bool(B)).
 si_value_truth(int(N), _, bool(B)) :- ( N =\= 0 -> B = true ; B = false ).
 si_value_truth(string(_), _, bool(true)).
 %% (2.58.0) same(Name) in a helper put in place: the helper's own variable
-%% Name where it has one (its locals renamed after it, si_inline/5), else
-%% the predicate's
-si_same(X, ctx(_, _, Os), X1) :-
+%% Name where it has one (its locals renamed after it, si_inline/5), and
+%% (2.59.0) where Name is a parameter of the helper, the argument its call
+%% passes (2.59.0's second live run: `PL_thread_info_t->symbol' given
+%% value(same(tid)), aliasThread()'s first parameter); else the
+%% predicate's variable
+si_same(X, ctx(_, _, Os), id(X1)) :-
     memberchk(helper(H, _), Os), downcase_atom(H, HL), atomic_list_concat([HL, '_', X], X1),
     nb_getval('$si_env', Env), memberchk(X1-_, Env), !.
-si_same(X, _, X).
+si_same(X, ctx(_, _, Os), A) :-
+    memberchk(hsub(Sub), Os), memberchk(X-A, Sub), !.
+si_same(X, _, id(X)).
 
-si_value_truth(same(X0), Ctx, IC) :- si_same(X0, Ctx, X), si_cond(id(X), Ctx, [], IC).
+si_value_truth(same(X0), Ctx, IC) :- si_same(X0, Ctx, E), si_cond(E, Ctx, [], IC).
 si_value_truth(sibling(_), _, bool(true)).
 
 si_fexpr(cast(_, E), Ctx, G, IE) :- si_expr(E, Ctx, G, IE).
@@ -1295,7 +1306,7 @@ si_fexpr(E, Ctx, _, IE) :- ( si_path(E) ; E = id(_), si_fact_name(E, Ctx) ),
 si_value_expr(bool(B), _, bool(B)).
 si_value_expr(int(N), _, int(N)).
 si_value_expr(string(S), _, string(S)).
-si_value_expr(same(X0), Ctx, E) :- si_same(X0, Ctx, X), si_expr(id(X), Ctx, [], E).
+si_value_expr(same(X0), Ctx, E) :- si_same(X0, Ctx, SE), si_expr(SE, Ctx, [], E).
 si_value_expr(sibling(I), _, var(V)) :- atom_concat(sib, I, V).
 
 %% the type of an expression of the IR, as far as the translation needs it
@@ -1362,7 +1373,7 @@ si_host_fn(ctx(_, _, Os), PI, Fn) :-
 
 si_goal_arg(sibling(I), _, var(V)) :- !, atom_concat(sib, I, V).
 si_goal_arg(arg(I), ctx(_, _, Os), var(P)) :- !, memberchk(params(Ps), Os), nth1(I, Ps, P).
-si_goal_arg(same(X0), Ctx, E) :- !, si_same(X0, Ctx, X), si_expr(id(X), Ctx, [], E0), si_as(term, E0, E).
+si_goal_arg(same(X0), Ctx, E) :- !, si_same(X0, Ctx, SE), si_expr(SE, Ctx, [], E0), si_as(term, E0, E).
 si_goal_arg(X, _, t_int(int(X))) :- integer(X), !.
 si_goal_arg(X, _, t_atom(string(S))) :- atom(X), !, atom_string(X, S).
 
@@ -1383,6 +1394,22 @@ si_dropped(Stmts, C, Ctx) :-
         (   KMs == [] -> true
         ;   nb_getval('$si_dropped', D0), append(D0, [dropped(Fs, KMs)], D), nb_setval('$si_dropped', D)
         )
+    ).
+
+%% (2.59.0) a branch the facts decide into: the formals it raises and the
+%% facts of its condition, made(Formals, Key-Meaning pairs), which a goal
+%% that gets such a raise where swipl's does not names (loop.pl,
+%% loop_made_unwanted/6)
+si_made(Stmts, C, Ctx) :-
+    (   Ctx = ctx(_, _, Os), memberchk(params(Ps), Os) -> true ; Ps = [] ),
+    setup_call_cleanup(nb_setval('$si_shape_params', Ps),
+                       findall(F, ( si_sub(Stmts, S), si_raise_stmt(S, F0), si_formal_text(F0, F) ), Fs0),
+                       nb_setval('$si_shape_params', [])),
+    sort(Fs0, Fs),
+    findall(K-M, ( catch(si_key_in(C, Ctx, K), _, fail), si_fact(Ctx, K, M) ), KMs0),
+    sort(KMs0, KMs),
+    (   ( Fs == [] ; KMs == [] ) -> true
+    ;   nb_getval('$si_dropped', D0), append(D0, [made(Fs, KMs)], D), nb_setval('$si_dropped', D)
     ).
 
 swipl_ir_dropped(D) :- ( nb_current('$si_dropped', D0) -> D = D0 ; D = [] ).
@@ -1451,7 +1478,8 @@ swipl_program(Text, CName, Options0, Result) :-
 
 %% ---- a field written and read back (2.58.0) ---------------------------------------
 %%
-%% A field of a struct the facts call `none' (the target has no such struct)
+%% A field of a struct the facts call `none' (the target has no such struct),
+%% or since 2.59.0 a constant,
 %% that swipl's C writes in a helper the predicate calls, from a parameter
 %% the call passes the predicate's own variable V, and reads elsewhere, is
 %% no `none': what the predicate wrote it reads back. It is value(same(V)),
@@ -1462,14 +1490,20 @@ swipl_program(Text, CName, Options0, Result) :-
 %% said `none', and a thread made with an alias was named by its number.
 si_derive_fields(Main, Text, Options0, Options) :-
     (   memberchk(facts(Fs0), Options0),
-        findall(K-V, ( member(fact(K, none), Fs0), si_field_key(K, T, Fd),
+        findall(K-V, ( member(fact(K, M), Fs0), si_field_overruled(M), si_field_key(K, T, Fd),
                        si_field_source(Main, Text, Options0, T, Fd, V) ), KVs),
         KVs \== []
-    ->  findall(F, ( member(F0, Fs0), ( F0 = fact(K, none), memberchk(K-V, KVs) -> F = fact(K, value(same(V))) ; F = F0 ) ), Fs),
+    ->  findall(F, ( member(F0, Fs0), ( F0 = fact(K, _), memberchk(K-V, KVs) -> F = fact(K, value(same(V))) ; F = F0 ) ), Fs),
         findall(derived(K, value(same(V))), member(K-V, KVs), Ds),
         select(facts(Fs0), Options0, Os1), append([facts(Fs)|Os1], Ds, Options)
     ;   Options = Options0
     ).
+
+%% (2.59.0) what the facts may say of such a field that the reasoning
+%% overrules: none, or a constant, which a variable's write is not (2.59.0's
+%% third live run: the repair gave `thread_handle->alias' bool(false))
+si_field_overruled(none) :- !.
+si_field_overruled(value(C)) :- ( C = bool(_) ; C = int(_) ; C = string(_) ), !.
 
 si_field_key(K, T, Fd) :-
     atom(K), atomic_list_concat([T, Fd], '->', K), \+ sub_atom(T, _, _, _, '.'), \+ sub_atom(Fd, _, _, _, '.').
@@ -1686,6 +1720,70 @@ si_mixed_terms(B) :-
                  swipl_api(type(CT2), T2), memberchk(T2, [string, int]), T1 \== T2 ), Vs0),
     sort(Vs0, Vs),
     forall(member(V, Vs), si_env_add(V, term)).
+
+%% ---- a gap in a condition (2.59.0) -------------------------------------------------
+%%
+%% A gap is what the target cannot do, and the predicate goes on as if it
+%% held. In a condition that reading can be the failure: 2.58.0's live
+%% run called THREAD_STATUS_INVALID() a gap, so a thread's status read as
+%% invalid, and inherit_from(1) raised existence_error where swipl takes
+%% it. Where a gap decides a condition, and the branch it takes certainly
+%% raises or fails while the reading of the gap as false does not make a
+%% branch that certainly raises or fails, the gap reads false: the
+%% predicate goes on. Each branch is asked by a trial translation, its
+%% state put back after (si_trial/1); a branch with an open part is no
+%% certain failure.
+si_gap_reading(C, Ctx, Th, El, Pre0, IC1, IC2) :-
+    si_cond_gap(C, Ctx),
+    si_taken(IC1, Th, El, Br1),
+    si_trial(si_branch_stops(Br1, Ctx)),
+    si_trial(( si_gap_false(si_cond(C, Ctx, ICt0)), si_simplify(ICt0, ICt) )),
+    ICt \== IC1,
+    (   si_taken(ICt, Th, El, Br2) -> \+ si_trial(si_branch_stops(Br2, Ctx)) ; true ),
+    nb_setval('$si_pre', Pre0),
+    si_gap_false(si_cond(C, Ctx, IC20)),
+    si_simplify(IC20, IC2).
+
+%% a call in the condition whose fact is a gap
+si_cond_gap(C, Ctx) :-
+    si_sub(C, call(id(F), _)), \+ si_api_name(F),
+    catch(si_meaning(id(F), Ctx, M), _, fail), M = gap(_), !.
+
+si_taken(bool(true), Th, _, Th).
+si_taken(bool(false), _, El, El).
+
+%% the goal under the gaps read false
+si_gap_false(G) :-
+    nb_setval('$si_gap_truth', false),
+    (   catch(G, E, ( nb_setval('$si_gap_truth', true), throw(E) ))
+    ->  nb_setval('$si_gap_truth', true)
+    ;   nb_setval('$si_gap_truth', true), fail
+    ).
+
+%% a goal of the translation whose effects on its state are put back
+si_trial(G) :-
+    findall(K-V, ( member(K, ['$si_open', '$si_n', '$si_gaps', '$si_const', '$si_roles', '$si_goto', '$si_dropped',
+                              '$si_env', '$si_pre', '$si_boxes', '$si_gtypes', '$si_ovars', '$si_read', '$si_fresh',
+                              '$si_rw', '$si_shape_params', '$si_srcfn_types', '$si_gap_truth']),
+                   nb_current(K, V) ), Saved),
+    (   catch(G, _, fail) -> R = true ; R = false ),
+    forall(member(K-V, Saved), nb_setval(K, V)),
+    R == true.
+
+%% the statements, translated, certainly raise or fail
+si_branch_stops(Br, Ctx) :-
+    Br \== [],
+    si_stmts(Br, Ctx, Ir0), exclude(==(skip), Ir0, Ir),
+    \+ si_sub(Ir, open(_)),
+    si_ir_stops(Ir).
+
+si_ir_stops(Irs) :-
+    last(Irs, S),
+    (   S = throw(_) -> true
+    ;   S = throw(_, _) -> true
+    ;   S == fail -> true
+    ;   S = if(_, A, B), A \== [], B \== [], si_ir_stops(A), si_ir_stops(B)
+    ).
 
 %% ---- the arguments swipl's C binds (2.39.0) -------------------------------------
 %%

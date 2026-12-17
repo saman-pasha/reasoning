@@ -1362,6 +1362,7 @@ ir_facts :-
     ir_facts_written(Fs, R),
     ir_facts_startup(Fs),
     ir_facts_goto(Fs),
+    ir_facts_gap_reading(Fs),
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
     ;   Ws = none
@@ -1449,7 +1450,72 @@ ir_facts_written(Fs, R) :-
     ir_facts_program([fact('thread_handle->alias', none)|Fs1], RW),
     (   RW == R -> W = same ; W = RW ),
     check('a field the facts call none that a helper writes from the predicate''s own variable (th->alias = name in aliasThread(..., alias)) and a function reads back (unify_thread_id) is value(same(alias)): the program is the one the stub''s facts make (2.58.0: through 2.57.1 a thread with an alias was named by its number)',
-          W, same).
+          W, same),
+    %% (2.59.0) the second live run: same(Name) of a helper's parameter is the
+    %% argument its call passes
+    findall(F, ( member(F, Fs), F \= fact('PL_thread_info_t->symbol', _) ), FsT),
+    ir_facts_program([fact('PL_thread_info_t->symbol', value(same(tid)))|FsT], RT),
+    (   RT == R -> WT = same ; WT = RT ),
+    ir_facts_program([fact('thread_handle->alias', value(bool(false)))|Fs1], RB),
+    (   RB == R -> WB = same ; WB = RB ),
+    check('and so is a constant the facts give it (bool(false), the third live run''s repair): the program is the stub''s',
+          WB, same),
+    check('same(Name) of a helper''s parameter (aliasThread()''s tid) is the argument its call passes, info->pl_tid: the program is the stub''s (2.59.0: through 2.58.0 open for tid)',
+          WT, same).
+
+%% (2.59.0) 2.58.0's live run: the model called THREAD_STATUS_INVALID()
+%% and symbol_thread_handle() gaps, and a gap in a condition read as if it
+%% held, so every thread was no thread. A gap reads so the predicate goes
+%% on where the other reading certainly raises; where a gap still leads to
+%% a raise a goal does not want, the repair question names it.
+ir_facts_gap_reading(Fs) :-
+    findall(F, ( member(F, Fs), F \= fact(get_thread, _) ), Fs1),
+    Base = [fact(get_thread, helper),
+            fact('thread_handle->info', value(bool(true))),
+            fact('thread_handle->engine_id', value(same(symbol))),
+            fact('GD->thread.highest_id', value(int(255))),
+            fact('GD->thread.threads[]->status', none),
+            fact('THREAD_STATUS_INVALID', gap('a thread slot has a live flag, no status'))],
+    append([fact(symbol_thread_handle, call(integer(same(symbol)))), fact(isTextAtom, call(atom(same(symbol))))|Base], Fs1, Fs2),
+    ir_facts_program(Fs2, R2),
+    (   R2 = program(P2, _)
+    ->  findall(O-Out, ( member(O, [[inherit_from(1)], [inherit_from(main)], [inherit_from(nosuch)]]), ir_call(P2, true, _, O, [], _, Out) ), Outs2)
+    ;   Outs2 = R2
+    ),
+    check('a gap in a condition reads so the predicate goes on, where reading it as held makes the branch certainly raise: THREAD_STATUS_INVALID() a gap, a thread that is there is no error (2.59.0: through 2.58.0 every thread read as invalid)',
+          Outs2, [[inherit_from(1)]-succeeded, [inherit_from(main)]-succeeded,
+                  [inherit_from(nosuch)]-raised_error(existence_error(thread, nosuch))]),
+    %% the live run's other gap: a raise it makes that a goal does not want
+    %% (its facts the live run's: a handle that is none has no info)
+    findall(F, ( member(F, Base), F \= fact('thread_handle->info', _) ), Base3),
+    append([fact(symbol_thread_handle, gap('thread ids are slot integers')), fact(isTextAtom, call(atom(same(symbol)))),
+            fact('thread_handle->info', none)|Base3], Fs1, Fs3),
+    ir_facts_program(Fs3, R3),
+    (   R3 = program(P3, _) -> ir_call(P3, true, _, [inherit_from(main)], [], _, O3) ; O3 = R3 ),
+    swipl_ir_dropped(Ds),
+    G = 'findall(x, thread_create(true, _, [inherit_from(main)]), L)',
+    loop:loop_made_unwanted(Ds, [25], [current('thread_create/3', 25, 'error(type_error(thread,main))'),
+                                      required('thread_create/3', 25, 'answers([findall(x,thread_create(true,A,[inherit_from(main)]),[x])],"")')],
+                            [g(25, G, x, y)], thread_create/3, Made),
+    knowledge:kn_drops_text(Made, MT),
+    (   sub_atom(MT, _, _, _, '`type_error(thread,_)`, where swipl does not'), sub_atom(MT, _, _, _, '`symbol_thread_handle` (given `gap(') -> Said = said ; Said = MT ),
+    check('a gap that still leads to a raise a goal does not want is named in the repair question with the raise (symbol_thread_handle() a gap: main read as no thread)',
+          O3-Made-Said,
+          raised_error(type_error(thread, main))-[made(type_error(thread, '_'), [symbol_thread_handle-gap('thread ids are slot integers')])]-said),
+    %% a value that decides a condition into a raise is named the same way
+    findall(F, ( member(F, Base), F \= fact('THREAD_STATUS_INVALID', _) ), Base4),
+    append([fact(symbol_thread_handle, call(integer(same(symbol)))), fact(isTextAtom, call(atom(same(symbol)))),
+            fact('THREAD_STATUS_INVALID', value(bool(true)))|Base4], Fs1, Fs4),
+    ir_facts_program(Fs4, R4),
+    (   R4 = program(P4, _) -> ir_call(P4, true, _, [inherit_from(1)], [], _, O4) ; O4 = R4 ),
+    swipl_ir_dropped(Ds4),
+    G4 = 'findall(x, thread_create(true, _, [inherit_from(1)]), L)',
+    loop:loop_made_unwanted(Ds4, [26], [current('thread_create/3', 26, 'error(existence_error(thread,1))'),
+                                       required('thread_create/3', 26, 'answers([findall(x,thread_create(true,A,[inherit_from(1)]),[x])],"")')],
+                            [g(26, G4, x, y)], thread_create/3, Made4),
+    (   member(made(existence_error(thread, '_'), KMs4), Made4), memberchk('THREAD_STATUS_INVALID'-value(bool(true)), KMs4) -> N4 = named ; N4 = Made4 ),
+    check('and so is a value that decides a condition into such a raise (THREAD_STATUS_INVALID() given true: every thread read as invalid)',
+          O4-N4, raised_error(existence_error(thread, 1))-named).
 
 %% (2.58.0) the live test of 2.57.0: get_thread() holds goto, so it was no
 %% helper and inherit_from(nosuch) made a thread. Its gotos taken out, and
