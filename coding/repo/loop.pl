@@ -60,7 +60,10 @@
 %% modules([M, ...])), binary(Path) (where no make runs: the build to
 %% run), cases(Cs), slug(S), version(patch | minor), commit(none | local |
 %% push), stop_after(Step), cicili(Dir), ziguratip(Dir), consult(File)
-%% (the file whose consult is the cost measured), seconds(S), and
+%% (the file whose consult is the cost measured), cost_limit(P) (2.51.0:
+%% an attempt whose start or consult costs more than P per cent above the
+%% base's is not accepted, and the next attempt is told by how much and
+%% which functions grew; none by default), seconds(S), and
 %% knowledge(facts) (2.36.0, with kind(K)): THE MODEL WRITES NO CODE. Its
 %% patched step asks the model facts about swipl's names
 %% (coding/repo/knowledge.pl), the knowledge base's answers alone; the
@@ -195,7 +198,8 @@ loop_next(_, _, built(N), tested(N)).
 loop_next(Task, Options, tested(N), Next) :-
     loop_data(Task, tested(N), R),
     (   R = results(MF, [], [], Cases, _), loop_measured(MF),
-        \+ member(_-red, Cases)
+        \+ member(_-red, Cases),
+        loop_cost_check(Task, Options, N, ok)
     ->  Next = accepted(N)
     ;   loop_opt(Options, rounds(Rounds), 3),
         loop_opt(Options, calls(Calls), 4),
@@ -248,7 +252,7 @@ loop_do(Task, Options, based) :-
     loop_opt(Options, base_build(BB), make),
     loop_build(Options, BB, Out),
     (   Out == ok
-    ->  loop_costs(Options, Cost),
+    ->  loop_costs(Task, Options, based, Cost),
         loop_note(Task, based, built(BB, Cost))
     ;   throw(error(loop_base_build(Out), _))
     ).
@@ -582,7 +586,8 @@ loop_do(Task, Options, tested(N)) :-
         loop_touched_cases(Task, Options, Extra),
         append(Cases0, Extra, Cases),
         findall(Case-V, ( member(Case, Cases), loop_case(Options, Case, V) ), CaseVs),
-        loop_costs(Options, Cost),
+        format(atom(CTag), 'tested-~w', [N]),
+        loop_costs(Task, Options, CTag, Cost),
         loop_note(Task, tested(N), results(MF, Acc, Broken, CaseVs, Cost))
     ).
 
@@ -1293,22 +1298,24 @@ loop_case(Options, Case, V) :-
     ).
 
 %% the instructions of a start and of a consult, where valgrind is there
-loop_costs(Options, Cost) :-
+loop_costs(Task, Options, Tag, Cost) :-
     loop_binary(Options, Bin),
     loop_library(Options, Lib),
     memberchk(work(W), Options),
     loop_opt(Options, consult(CF), 'library/xml.pl'),
     (   \+ memberchk(costs(no), Options),
         loop_sh('command -v valgrind >/dev/null 2>&1', 30, _, 0)
-    ->  loop_ir(W, Lib, Bin, 'query true', Start),
+    ->  loop_cost_file(Task, Options, Tag, start, FS),
+        loop_cost_file(Task, Options, Tag, consult, FC),
+        loop_ir(W, Lib, Bin, 'query true', FS, Start),
         format(atom(R), 'run ~w true', [CF]),
-        loop_ir(W, Lib, Bin, R, Consult),
+        loop_ir(W, Lib, Bin, R, FC, Consult),
         Cost = cost(Start, Consult)
     ;   Cost = none
     ).
 
-loop_ir(W, Lib, Bin, Args, Ir) :-
-    format(atom(Cmd), 'cd ''~w'' && COCOLOG_LIBRARY=''~w'' valgrind --tool=callgrind --callgrind-out-file=/dev/null ''~w'' --local ~w 2>&1 >/dev/null | grep "Collected"', [W, Lib, Bin, Args]),
+loop_ir(W, Lib, Bin, Args, Out, Ir) :-
+    format(atom(Cmd), 'cd ''~w'' && COCOLOG_LIBRARY=''~w'' valgrind --tool=callgrind --callgrind-out-file=''~w'' ''~w'' --local ~w 2>&1 >/dev/null | grep "Collected"', [W, Lib, Out, Bin, Args]),
     (   loop_sh(Cmd, 600, Out, 0),
         atomic_list_concat(Parts, ' ', Out),
         last(Parts, L0),
@@ -1316,6 +1323,88 @@ loop_ir(W, Lib, Bin, Args, Ir) :-
         number_string(Ir, S)
     ->  true
     ;   Ir = none
+    ).
+
+%% (2.51.0) THE COST HELD TO A LIMIT. cost_limit(P): an attempt whose tree
+%% costs a start or a consult more than P per cent above the base's
+%% instructions (callgrind) is not accepted; the next attempt's repair
+%% text says by how much, and the functions whose instructions grew most
+%% (the base's and the attempt's call profiles, kept beside the loop's
+%% other files). Where either cost was not measured, or no limit is set,
+%% nothing is held: Check is ok.
+loop_cost_file(Task, Options, Tag, What, File) :-
+    (   memberchk(keep(_), Options)
+    ->  loop_keep_dir(Task, Options, Dir),
+        format(atom(File), '~w/cost-~w-~w.cg', [Dir, Tag, What])
+    ;   File = '/dev/null'
+    ).
+
+loop_cost_check(Task, Options, N, Check) :-
+    (   memberchk(cost_limit(P), Options), number(P),
+        loop_data(Task, based, built(_, cost(S0, C0))),
+        loop_data(Task, tested(N), results(_, _, _, _, cost(S1, C1))),
+        number(S0), number(C0), number(S1), number(C1), S0 > 0, C0 > 0
+    ->  PS is (S1 - S0) * 100 / S0,
+        PC is (C1 - C0) * 100 / C0,
+        (   PS =< P, PC =< P
+        ->  Check = ok
+        ;   format(atom(Tag), 'tested-~w', [N]),
+            loop_cost_grew(Task, Options, based, Tag, Grew),
+            Check = over(P, PS, PC, Grew)
+        )
+    ;   Check = ok
+    ).
+
+%% the functions whose instructions grew most from one profile to the
+%% other, start and consult together: Fn-Delta, the five largest growths
+loop_cost_grew(Task, Options, Tag0, Tag1, Grew) :-
+    findall(Fn-D,
+            ( member(What, [start, consult]),
+              loop_cost_file(Task, Options, Tag0, What, F0),
+              loop_cost_file(Task, Options, Tag1, What, F1),
+              loop_cost_functions(F0, Fs0), loop_cost_functions(F1, Fs1),
+              member(Fn-I1, Fs1),
+              ( memberchk(Fn-I0, Fs0) -> true ; I0 = 0 ),
+              D is I1 - I0, D > 0 ),
+            Ds0),
+    msort(Ds0, Ds1),
+    loop_cost_sum(Ds1, Ds2),
+    findall(D-Fn, member(Fn-D, Ds2), Ps0), msort(Ps0, Ps1), reverse(Ps1, Ps),
+    findall(Fn-D, ( nth1(I, Ps, D-Fn), I =< 5 ), Grew).
+
+loop_cost_sum([], []).
+loop_cost_sum([Fn-D|T], [Fn-S|R]) :-
+    loop_cost_same(T, Fn, D, S, T1),
+    loop_cost_sum(T1, R).
+
+loop_cost_same([Fn-D|T], Fn, A, S, T1) :- !, A1 is A + D, loop_cost_same(T, Fn, A1, S, T1).
+loop_cost_same(T, _, S, S, T).
+
+%% a profile's functions and their instructions (callgrind_annotate)
+loop_cost_functions(File, Fs) :-
+    (   File \== '/dev/null', exists_file(File)
+    ->  format(atom(Cmd), 'callgrind_annotate --threshold=100 ''~w'' 2>/dev/null', [File]),
+        loop_sh(Cmd, 120, Out, _),
+        atomic_list_concat(Ls, '\n', Out),
+        findall(Fn-Ir, ( member(L, Ls), loop_cost_line(L, Fn, Ir) ), Fs)
+    ;   Fs = []
+    ).
+
+%% `1,590,111 ( 4.26%)  ???:coco_intern_len [/path/cocolog]'
+loop_cost_line(L, Fn, Ir) :-
+    split_string(L, " ", " ", Ws0), exclude(==(""), Ws0, [IrS|Rest]),
+    split_string(IrS, ",", "", Ds), atomic_list_concat(Ds, '', IrA),
+    catch(atom_number(IrA, Ir), _, fail), integer(Ir),
+    member(W, Rest), sub_string(W, B, _, _, ':'), !,
+    B1 is B + 1, sub_string(W, B1, _, 0, FnS), FnS \== "", atom_string(Fn, FnS).
+
+%% the repair text's section where the last attempt cost past the limit
+loop_cost_repair_text(Task, Options, N0, Text) :-
+    (   loop_cost_check(Task, Options, N0, over(P, PS, PC, Grew))
+    ->  findall(L, ( member(Fn-D, Grew), format(atom(L), '- `~w`: ~D more instructions', [Fn, D]) ), Ls),
+        atomic_list_concat(Ls, '\n', GT),
+        format(atom(Text), '~n## The last attempt cost too much~n~nIts tree costs a start ~2f % and a consult ~2f % more instructions than the base, where the limit is ~w %. The functions whose instructions grew most:~n~n~w~n~nMake the change cheaper: no work at start-up or at each clause read that the goals do not need.~n', [PS, PC, P, GT])
+    ;   Text = ''
     ).
 
 loop_stats_delta(S0, S1, model(Calls, Prompt, Completion)) :-
@@ -1717,7 +1806,7 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
             append(Failed0, BWs, Failed)
         ;   Failed = Failed0
         ),
-        loop_repair_text(R, Failed, Cases, Before0),
+        loop_repair_text(Task, Options, N0, R, Failed, Cases, Before0),
         (   NAp0 =:= 0, Failed == []
         ->  read_file_to_codes(RF0, RCs), atom_codes(RA, RCs),
             atom_length(RA, RL), RHL is min(RL, 400), sub_atom(RA, 0, RHL, _, RHead),
@@ -1808,6 +1897,13 @@ loop_same_back(Task, J, T0, K0, K) :-
 loop_reply_text(F, T) :-
     catch(read_file_to_codes(F, Cs), _, fail),
     atom_codes(T, Cs).
+
+%% (2.51.0) the repair text, and where the last attempt cost past the
+%% limit, by how much
+loop_repair_text(Task, Options, N0, R, Failed, Cases, Text) :-
+    loop_repair_text(R, Failed, Cases, T0),
+    loop_cost_repair_text(Task, Options, N0, CostT),
+    atom_concat(T0, CostT, Text).
 
 loop_repair_text(R, Failed, Cases, Text) :-
     (   R = build_failed(F)
@@ -3011,7 +3107,8 @@ loop_write_docs(Task, Options, W, N, Version, Files) :-
     ),
     atomic_list_concat(CaseTexts, ', ', CasesText),
     loop_cost_text(Cost0, C0T),
-    loop_cost_text(Cost1, C1T),
+    loop_cost_text(Cost1, C1T0),
+    loop_cost_limit_text(Options, C1T0, C1T),
     format(atom(Entry),
            '~n## ~w, as swipl''s (~w)~n~n~w, done by the reasoning''s loop (its coding/repo/loop.pl). ~w The specification is the reasoning''s (its coding/repo/notdone.pl): ~w goal(s) that swipl 9.0.4 answered otherwise before, and ~w that it answered the same. Now every goal is answered as swipl answers it, none of the second set moved, and test/files/~w.pl holds them all, run by both systems. The change''s kind: ~w.~n~nThe cost of a start and of a consult, in instructions (callgrind): ~w before, ~w after. The binary measured carries the version before this entry''s.~n~nPROVED: ~w green.~n',
            [Item, Version, From, ModelT, NA0, NR0, Slug, KindT, C0T, C1T, CasesText]),
@@ -3021,6 +3118,13 @@ loop_write_docs(Task, Options, W, N, Version, Files) :-
     loop_write_file(SPath, SNew),
     loop_notdone_out(W, Options, Item, NDone),
     Files = ['STATUS.md', 'cocolog.cicili'|NDone].
+
+%% (2.51.0) the cost after, and the limit it was held to
+loop_cost_limit_text(Options, T0, T) :-
+    (   memberchk(cost_limit(CL), Options)
+    ->  format(atom(T), '~w (the limit ~w % above)', [T0, CL])
+    ;   T = T0
+    ).
 
 loop_cost_text(cost(S, C), T) :- !,
     format(atom(T), '~w and ~w', [S, C]).

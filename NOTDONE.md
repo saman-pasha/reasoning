@@ -76,14 +76,6 @@ out of this file; when a release finds a new one, it comes here.
   binds it (the oracle's find; stage 3 takes it). The regression stage 3
   found in db360be's `thread_create/2` is fixed on the branch (8df0ac1,
   3.82.4; STATUS.md, 2.29.1).
-- **The loop does not weigh the cost** (2.30.3): it accepts on the goals
-  and the cases, and the cost of a start and of a consult is measured and
-  written down, not held to a limit. The second live run's tree costs a
-  start +1.93 % and a consult +1.83 %; the tree the sixth run committed to
-  Cocolog +2.04 % and +1.95 %, where Cocolog's notes for the
-  reader say to watch exactly that. What could answer it: a limit in the
-  task's options, and the cost in the repair text when the tree passes
-  it, with the functions whose instructions grew.
 - **A claim whose reference is neither Prolog nor swipl** (2.27.0, from
   2.25.1's item, which stage 1 closed where the reference is swipl). A
   check is the agent's own reading of its reference, so where the

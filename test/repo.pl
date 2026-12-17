@@ -1723,6 +1723,7 @@ loop_rules_forms :-
     check('an attempt that applied no edit, from a tree whose build failed already, takes that failure; one that applied an edit is built',
           R15-R16, [make]-b1-built),
     loop_rules_unbuilt(Pid15),
+    loop_rules_cost(Pid15),
     check('the forms refused, each saying what Cicili writes; a comment and a string apart',
           Ws, [1-[local], 2-[], 3-[aof], 4-[nil], 5-[code], 6-[], 7-[local], 8-[]]),
     (   loop_form_fault('lib/a.cicili', '', '  (func th_create ((coco_engine * e) (size_t g)) (out int))\n', W9a), sub_atom(W9a, _, _, _, 'A declaration alone is (decl)')
@@ -1766,6 +1767,58 @@ loop_rules_forms :-
     loop_name_like([coco_m_arg, coco_m_atom, coco_get, coco_x], coco, coco_get_arg, Like),
     check('a name none of whose words all stand in one name: those with the most of them, the shortest first',
           Like, [coco_get, coco_m_arg]).
+
+%% (2.51.0) the cost held to a limit: an attempt past it is not accepted,
+%% the repair text says by how much; with no limit, or no measure, nothing
+%% is held
+loop_rules_cost(Pid) :-
+    format(atom(T), 'cost~w', [Pid]),
+    loop_note(T, based, built(x, cost(1000, 2000))),
+    loop_note(T, tested(1), results(m, [], [], [lib-green], cost(1015, 2010))),
+    loop_cost_check(T, [cost_limit(1)], 1, C1),
+    loop_cost_check(T, [cost_limit(2)], 1, C2),
+    loop_cost_check(T, [], 1, C3),
+    ( loop_next(T, [cost_limit(1), rounds(3), calls(4)], tested(1), X1) -> true ; X1 = none ),
+    ( loop_next(T, [cost_limit(2), rounds(3), calls(4)], tested(1), X2) -> true ; X2 = none ),
+    loop_cost_repair_text(T, [cost_limit(1)], 1, RT),
+    ( sub_atom(RT, _, _, _, 'costs a start 1.50 % and a consult 0.50 % more instructions than the base, where the limit is 1 %') -> W = said ; W = RT ),
+    loop_cost_repair_text(T, [cost_limit(2)], 1, RT2),
+    loop_repair_text(T, [cost_limit(1)], 1, results(m, [], [], [lib-green], cost(1015, 2010)), [], [lib-green], RT3),
+    ( sub_atom(RT3, _, _, _, '## The last attempt cost too much') -> W3 = said ; W3 = unsaid ),
+    retractall(loop_row(T, _, _, _)),
+    loop_note(T, based, built(x, none)),
+    loop_note(T, tested(1), results(m, [], [], [], none)),
+    loop_cost_check(T, [cost_limit(1)], 1, C4),
+    retractall(loop_row(T, _, _, _)),
+    check('an attempt past the cost limit is not accepted, and the next one is told by how much; under it, with no limit or with nothing measured it is',
+          C1-C2-C3-X1-X2-W-RT2-W3-C4, over(1, 1.5, 0.5, [])-ok-ok-patched(2)-accepted(1)-said-''-said-ok),
+    loop_cost_limit_text([cost_limit(2)], 's, c', L1), loop_cost_limit_text([], 's, c', L2),
+    check('the entry says the limit the cost was held to', L1-L2, 's, c (the limit 2 % above)'-'s, c'),
+    ( loop_cost_line('1,590,111 ( 4.26%)  ???:coco_intern_len [/x/cocolog]', Fn, Ir) -> true ; Fn = none, Ir = none ),
+    ( loop_cost_line('37,353,157 (100.0%)  PROGRAM TOTALS', _, _) -> Tot = read ; Tot = passed ),
+    check('a function''s instructions read from callgrind_annotate''s line; the totals line is none', Fn-Ir-Tot, coco_intern_len-1590111-passed),
+    loop_rules_cost_grew(Pid).
+
+%% (2.51.0) the functions whose instructions grew, from the base's and the
+%% attempt's profiles kept beside the loop's files
+loop_rules_cost_grew(Pid) :-
+    (   loop_sh('command -v callgrind_annotate >/dev/null 2>&1', 30, _, 0)
+    ->  format(atom(T), 'grew~w', [Pid]),
+        scratch(K),
+        loop_keep_dir(T, [keep(K)], Dir),
+        format(atom(FA), '~w/cost-based-start.cg', [Dir]),
+        format(atom(FB), '~w/cost-tested-1-start.cg', [Dir]),
+        atom_codes('events: Ir\nfl=a.c\nfn=foo\n1 100\nfn=bar\n1 50\n', ACs), write_file_from_codes(FA, ACs),
+        atom_codes('events: Ir\nfl=a.c\nfn=foo\n1 400\nfn=bar\n1 40\nfn=baz\n1 70\n', BCs), write_file_from_codes(FB, BCs),
+        loop_cost_grew(T, [keep(K)], based, 'tested-1', G),
+        loop_note(T, based, built(x, cost(1000, 2000))),
+        loop_note(T, tested(1), results(m, [], [], [lib-green], cost(1100, 2000))),
+        loop_cost_repair_text(T, [keep(K), cost_limit(5)], 1, RT),
+        retractall(loop_row(T, _, _, _)),
+        ( sub_atom(RT, _, _, _, '- `foo`: 300 more instructions\n- `baz`: 70 more instructions') -> W = said ; W = RT ),
+        check('the functions whose instructions grew most, the largest first, in the repair text; one that fell is none', G-W, [foo-300, baz-70]-said)
+    ;   format("  SKIP the functions that grew: no callgrind_annotate~n", [])
+    ).
 
 %% (2.48.0) an attempt that wrote no program and left facts open is not
 %% built: it goes to its test, whose result is unbuilt(File) and no

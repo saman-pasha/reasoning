@@ -12,6 +12,50 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.51.0: the loop holds the cost to a limit
+
+**The task.** NOTDONE.md's "The loop does not weigh the cost" (2.30.3):
+the loop accepted an attempt on its goals and its cases, and the cost of
+a start and of a consult was measured and written down, never held to a
+limit. The tree the sixth live run committed to Cocolog cost a start
++2.04 % and a consult +1.95 %, where Cocolog's notes say to watch exactly
+that.
+
+**What the reasoning does now** (coding/repo/loop.pl):
+
+- *An option `cost_limit(P)`*: an attempt whose tree costs a start or a
+  consult more than P per cent above the base's instructions (callgrind,
+  as before) is not accepted (`loop_cost_check/4`, asked by `loop_next/4`
+  beside the goals and the cases); with no limit, or where either cost was
+  not measured, nothing is held.
+- *The profiles are kept*: each measure writes its call profile beside
+  the loop's other files (`cost-based-start.cg`, `cost-tested-N-consult.cg`,
+  ..., `loop_cost_file/5`, with `keep(Dir)`), where through 2.50.0 it went
+  to /dev/null.
+- *The next attempt is told by how much, and where*: the repair text has
+  a section "The last attempt cost too much" (`loop_repair_text/7` over
+  the repair text and `loop_cost_repair_text/4`): the two percentages, the
+  limit, and the five functions whose instructions grew most from the
+  base's profile to the attempt's, start and consult together
+  (`loop_cost_grew/5`, from `callgrind_annotate`'s lines,
+  `loop_cost_line/3`).
+- *The entry says the limit*: the cost after is followed by "(the limit P
+  % above)" where a limit was set (`loop_cost_limit_text/3`).
+
+The checks (4 new, 232 in all): an attempt past the limit not accepted
+and one under it accepted, with no limit or no measure nothing held, the
+repair text's numbers and its section in the whole repair text; a
+function's line of callgrind_annotate read, its totals line none; the
+functions that grew from two profiles, the largest first, one that fell
+none, in the repair text; the entry's limit. Each red on its arm (the
+check not asked by `loop_next/4`; the limit not compared; the cost not in
+the repair text; the growths not sorted; no limit in the entry).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (228 checks, the notdone
+section's four thread items GREEN alone with the 3.82.4 build: 232); run-tests.sh
+program, plan, derive, infer, answer, coding and version GREEN; cocolint
+0 HARD, 0 WARN over the two Prolog files changed.
+
 ## 2.50.0: the knowledge step: no key asked a third time, the sibling kept, a table the reasoning keeps
 
 **The task.** NOTDONE.md's "knowledge step's live run" entry (2.38.0):
