@@ -109,9 +109,28 @@ knowledge_parse(Reply, Keys, Facts, Refused) :-
 %% and _): the model names a table after swipl's C variable, `threadTable',
 %% and the program the facts made was refused whole for that name (the
 %% live test of 2.50.0's rules, both runs' repair attempts)
-kn_norm_fact(fact(K, state(Tb, KT, VT, I)), fact(K, state(Tb1, KT, VT, I))) :- !,
-    kn_table_name(Tb, Tb1).
+kn_norm_fact(fact(K, state(Tb, KT, VT, I0)), fact(K, state(Tb1, KT, VT, I))) :- !,
+    kn_table_name(Tb, Tb1),
+    kn_norm_init(I0, I).
+
 kn_norm_fact(F, F).
+
+%% (2.61.0) a table's first entries Key-Value, written as the model writes
+%% them: a pair as a list, [Key, Value] (2.59.0's first live run), and a key
+%% or a value in the form a value takes, string("main")-int(0) (2.60.0's
+%% run, which the start-up's role refused twice)
+kn_norm_init(I0, I) :- is_list(I0), !, maplist(kn_norm_entry, I0, I).
+kn_norm_init(I, I).
+
+kn_norm_entry(E0, K-V) :-
+    (   E0 = K0-V0 -> true ; E0 = [K0, V0] -> true ),
+    !, kn_norm_lit(K0, K), kn_norm_lit(V0, V).
+kn_norm_entry(E, E).
+
+kn_norm_lit(string(S), S) :- !.
+kn_norm_lit(int(N), N) :- integer(N), !.
+kn_norm_lit(bool(B), B) :- !.
+kn_norm_lit(X, X).
 
 %% `threadTable' thread_table, `GD->thread.aliases' gd_thread_aliases: an
 %% upper-case letter after a lower-case one or a digit begins a word, any
@@ -148,7 +167,7 @@ kn_scan([], _, Fs, Fs, R, R).
 kn_scan([L|Ls], Keys, Fs0, Fs, R0, R) :-
     (   kn_skip_line(L)
     ->  kn_scan(Ls, Keys, Fs0, Fs, R0, R)
-    ;   sub_atom(L, 0, _, _, 'fact('), kn_quote_key(L, Keys, LQ), kn_read_fact([LQ|Ls], 1, T, Rest)
+    ;   sub_atom(L, 0, _, _, 'fact('), kn_quote_key(L, Keys, LQ), kn_read_fact([LQ|Ls], 1, T0, Rest), kn_norm_fact(T0, T)
     ->  (   T = fact(K, M), ( K == sibling ; kn_asked(Keys, K, M) )
         ->  kn_scan(Rest, Keys, [T|Fs0], Fs, R0, R)
         ;   kn_misfit_note(T, Keys), R1 is R0 + 1, kn_scan(Rest, Keys, Fs0, Fs, R1, R)

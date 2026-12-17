@@ -12,6 +12,48 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.61.0: run H, and the two gaps it found
+
+The owner's request after 2.60.0: run the three-round live loop again.
+Run H was run G's loop (27 goals, rounds 3, calls 12) on 2.60.0's code.
+
+| run | code | calls | tokens | goals that differ: before, attempts 1, 2, 3 | what it found |
+|---|---|---|---|---|---|
+| H | 2.60.0 | 8 | 113 416 | 27, 4, open, 4 | attempt 1 called aliasThread() and get_thread() gaps (goals 21 to 24); attempt 2 gave `threadTable` the first entry `string("main")-int(0)`, which the start-up's role refused twice; attempt 3, with that entry as `"main"-(-1)`, raised uninstantiation_error for every alias (goals 22, 24, 28) and type_error for `inherit_from(main)` (goal 25) |
+
+No attempt answered the 27 goals as swipl's. No repair question came
+after attempt 2, which was not built, so attempt 3's rounds asked the keys
+still open alone: `symbol_thread_handle` stayed the gap the repair
+question had named in run G.
+
+Two gaps of the reasoning's, each with its check and an arm that turns
+it red:
+
+- **Two binders of one argument.** The model's sibling head was
+  `thread_create(arg(1), arg(2))`, which binds the predicate's Id to the
+  thread's number, and unify_thread_id(), a helper put in place, binds
+  the same Id to the alias where there is one: they did not agree, and
+  swipl's C raised uninstantiation_error. Where the program binds an
+  argument itself (a unification of it in the translation), the head's
+  `arg(I)` is a fresh variable, `new` (`si_head_bound/4`). A head that
+  passes an argument the program binds no other way is 2.38.0's, as it
+  was.
+- **A table's first entries in the model's forms.** A pair written as a
+  list, `["main", 1]`, and a key or a value in the form a value takes,
+  `string("main")-int(0)`, are read as `"main"-1` and `"main"-0`
+  (`kn_norm_init/2` in coding/repo/knowledge.pl), before the roles are
+  asked of the fact.
+
+Over attempt 3's facts this release's program binds `alias(zz)`'s Id to
+`zz` and gives `alias(main)` swipl's permission_error, as goals 22, 24
+and 28 want; `inherit_from(main)` still raises type_error there, which
+the repair question names (`symbol_thread_handle`, a gap).
+
+PROVED: test/repo.pl GREEN (256 checks; its four thread items GREEN
+against the 3.82.4 build, 16 checks); run-tests.sh program, plan, derive,
+infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN;
+the two arms RED; run H above, on 2.60.0.
+
 ## 2.60.0: run G, three rounds, and the two gaps it found
 
 The owner's request after 2.59.0: run the live loop again with three

@@ -1874,7 +1874,7 @@ si_sibling(Stmts0, PNs, Options, Stmts) :-
         (   nth1(I, Stmts0, sibling_call), \+ ( nth1(J, Stmts0, sibling_call), J > I ) -> true
         ;   throw(error(sibling_inside_condition, swipl_program/4))
         ),
-        si_sibling_call(Head, PNs, Options, Call),
+        si_sibling_call(Head, PNs, Options, Stmts0, Call),
         length(Pre0, I), append(Pre0, After0, Stmts0), append(Pre1, [sibling_call], Pre0),
         si_drop_marks(Pre1, Pre), si_drop_marks(After0, After),
         si_reorder(Pre, Call, Stmts0, Stay, Moved),
@@ -1882,19 +1882,28 @@ si_sibling(Stmts0, PNs, Options, Stmts) :-
     ;   Stmts = Stmts0
     ).
 
-si_sibling_call(Head, PNs, Options, Call) :-
+si_sibling_call(Head, PNs, Options, Stmts0, Call) :-
     Head =.. [N|HAs], length(HAs, A),
     (   memberchk(hosts(Hs), Options), memberchk(N/A-Fn, Hs) -> true
     ;   throw(error(missing_host(N/A), swipl_program/4))
     ),
     atom_string(N, S),
-    findall(J-X-New, ( nth1(J, HAs, HA), si_head_arg(HA, J, PNs, X, New) ), JXs),
+    findall(J-X-New, ( nth1(J, HAs, HA0), si_head_bound(HA0, PNs, Stmts0, HA), si_head_arg(HA, J, PNs, X, New) ), JXs),
     findall(assign(V, t_var), member(_-_-new(V), JXs), News),
     findall(X, member(_-X-_, JXs), Args),
     %% where the head passes the predicate's own argument, sibling(J) after
     %% the call is that argument (2.38.0)
     findall(assign(V, var(P)), ( member(J-var(P)-old, JXs), atom_concat(sib, J, V) ), Olds),
     append([News, [if(unary(not, host(Fn, [t_compound(string(S), Args)])), [fail], [])], Olds], Call).
+
+%% (2.61.0) the head passes the predicate's argument where the program binds
+%% that argument itself (a unification swipl's C makes, unify_thread_id()
+%% put in place): two binders that need not agree, the thread's number and
+%% its alias, and 2.60.0's live run raised uninstantiation_error for every
+%% alias. The head's place is a fresh variable then, `new', and what the
+%% program binds is the argument
+si_head_bound(arg(I), PNs, Stmts, new) :- nth1(I, PNs, P), si_sub(Stmts, unify(var(P), _)), !.
+si_head_bound(HA, _, _, HA).
 
 si_head_arg(arg(I), _, PNs, var(P), old) :- !, nth1(I, PNs, P).
 si_head_arg(new, J, _, var(V), new(V)) :- !, atom_concat(sib, J, V).

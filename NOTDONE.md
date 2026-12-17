@@ -10,7 +10,7 @@ out of this file; when a release finds a new one, it comes here.
   edited, so a carried library's callee that only such a library defines
   is said, in_library(PI, Lib), and not reached. That is the target's
   design: an autoload of its tier 2 Prolog libraries is Cocolog's to add.
-- **The live acceptance, what is open** (2.47.0; 2.60.0's live run): no
+- **The live acceptance, what is open** (2.47.0; 2.61.0's live run): no
   attempt ends open with no key since 2.47.0, an attempt whose program
   stays open is not built since 2.48.0, and since 2.50.0 the knowledge
   step asks no key a third time, keeps the sibling it holds, and says a
@@ -20,16 +20,19 @@ out of this file; when a release finds a new one, it comes here.
   a gap in a condition reads so the predicate goes on where the other
   reading certainly raises, and a raise the facts make that a goal does
   not want names those facts in the repair question; since 2.60.0 a fact
-  refused for its roles is asked again. No run since the 27 goals has
-  answered all of them: run F's repair question led the model to the
-  right type tests for `isTextAtom` and `symbol_thread_handle`, and run
-  G's third attempt gave every fact of get_thread() right but one, which
-  2.60.0 asks again. The model's facts vary from run to run (one run
-  called aliasThread() a gap at its first attempt, another gave a field a
-  table); the rules can only name what is wrong. Not in the set:
+  refused for its roles is asked again; since 2.61.0 a sibling head that
+  passes an argument the program binds is a fresh variable there, and a
+  table's first entries are read in the model's forms. No run since the
+  27 goals (E to H) has answered all of them: each found a gap of the
+  reasoning's, fixed in the next release, and each time the model's facts
+  differed (aliasThread() a gap at a first attempt in two runs of four, a
+  field a table, `symbol_thread_handle` a gap). Two steps that would make
+  a run less dependent on its first answers: a repair question after an
+  attempt that was not built (the last built attempt's measure, the
+  facts since named), and more rounds. Not in the set:
   `inherit_from(99)`, a number that names no thread, which swipl refuses
-  and the target cannot tell from a live one (its module keeps no table of
-  threads the program can read).
+  and the target cannot tell from a live one (its module keeps no table
+  of threads the program can read).
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

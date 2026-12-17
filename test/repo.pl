@@ -1432,13 +1432,15 @@ ir_facts :-
     ( memberchk(threadTable, M5) -> TT = asked ; TT = M5 ),
     check('a local of a struct type whose fact does not fit is still a variable of that type, its fields keys by the type; an open table asks the table, never the operation''s name',
           Bad5-TT, []-asked),
-    exclude([F]>>memberchk(F, [fact(sibling, _)]), Fs, Fs6),
-    ir_facts_program([fact(sibling, thread_create(arg(1), arg(2)))|Fs6], R6),
+    %% (2.61.0) where the program binds the argument no other way:
+    %% unify_thread_id() the sibling's work
+    exclude([F]>>memberchk(F, [fact(sibling, _), fact(unify_thread_id, _)]), Fs, Fs6),
+    ir_facts_program([fact(sibling, thread_create(arg(1), arg(2))), fact(unify_thread_id, sibling)|Fs6], R6),
     (   R6 = program(P6, _), program_check(P6, E6), P6 = program(_, D6), last(D6, function(_, _, _, B6)),
         nth1(IC, B6, if(unary(not, host(th_create, _)), _, _)), nth1(IA, B6, assign(sib2, var(id))), IA =:= IC + 1,
         \+ ( nth1(IU, B6, SU), IU < IC, term_to_atom(SU, TU), sub_atom(TU, _, _, _, sib2) )
     ->  S6 = E6 ; S6 = R6 ),
-    check('a sibling''s head that passes the predicate''s own argument: sibling(2) after the call is that argument, and what reads it goes after the call',
+    check('a sibling''s head that passes the predicate''s own argument, which the program binds no other way: sibling(2) after the call is that argument, and what reads it goes after the call',
           S6, []),
     ir_facts_binds(Fs).
 
@@ -1465,6 +1467,20 @@ ir_facts_written(Fs, R) :-
     (   RN == R -> WN = same ; WN = RN ),
     check('and so is the writing helper''s own parameter, same(name) (2.60.0: the fourth live run; in unify_thread_id() name is the local the read sets): the program is the stub''s',
           WN, same),
+    %% (2.61.0) 2.60.0's live run: the sibling's head passed the predicate's
+    %% Id, arg(2), where unify_thread_id() put in place binds it
+    findall(F, ( member(F, Fs), F \= fact(sibling, _) ), FsH),
+    ir_facts_program([fact(sibling, thread_create(arg(1), arg(2)))|FsH], RH),
+    (   RH == R -> WH = same ; WH = RH ),
+    check('a sibling head that passes an argument the program binds itself (unify_thread_id()) is a fresh variable there: the program is the stub''s, whose head says new (2.61.0: through 2.60.0 the two bindings disagreed, uninstantiation_error for every alias)',
+          WH, same),
+    %% (2.61.0) a table's first entries in the form of a value
+    knowledge_parse('fact(threadTable, state(threadTable, string, int, [string("main")-int(0)])).', [threadTable-[startup([e(main, 'PL_initialise', x)])]], TN, _),
+    (   TN = [fact(threadTable, state(_, string, int, [TK-TV]))], text_to_string(TK, TS), atom_string(TA, TS) -> TW = TA-TV ; TW = TN ),
+    knowledge_parse('fact(threadTable, state(t, string, int, [["main", 1]])).', [threadTable-[startup([e(main, 'PL_initialise', x)])]], TN2, _),
+    (   TN2 = [fact(threadTable, state(_, string, int, [TK2-TV2]))], text_to_string(TK2, TS2), atom_string(TA2, TS2) -> TW2 = TA2-TV2 ; TW2 = TN2 ),
+    check('a table''s first entry written as a value, string("main")-int(0), or as a list, ["main", 1], is the entry "main"-0, "main"-1, and fits the start-up''s role (2.61.0: through 2.60.0 refused twice, the attempt open)',
+          TW-TW2, main-0-(main-1)),
     check('same(Name) of a helper''s parameter (aliasThread()''s tid) is the argument its call passes, info->pl_tid: the program is the stub''s (2.59.0: through 2.58.0 open for tid)',
           WT, same).
 
