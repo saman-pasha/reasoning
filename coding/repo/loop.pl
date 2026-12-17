@@ -909,6 +909,8 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     PI = Name/_,
     %% (2.47.0) the reasons a fact was refused for, kept for the attempt
     nb_setval('$loop_facts_why', []),
+    %% (2.50.0) each key's answers in the attempt, in order
+    nb_setval('$loop_facts_hist', []),
     kind_swipl_function(K, Text, CName, Ds),
     option_spec(Srcs, PI, OSpec),
     kind_rows(K, W, Rows),
@@ -951,6 +953,7 @@ loop_facts_repair(Task, Options, N, R, Asked, Ask, Text, CName, Os, Spec, PI, Di
         findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0),
         ( R =:= 0 -> PR = 0 ; PR is 10 + R ),
         loop_facts_call(Task, Options, N, PR, Sys, User, Keys0, New, _),
+        loop_facts_note_answers(New),
         knowledge_merge(Facts0, New, Facts1),
         findall(K-M, ( member(drop(_, KMs), Drops), member(K-M, KMs) ), Named),
         append(Asked, Named, Asked1),
@@ -1056,8 +1059,9 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
         findall(K, ( member(open(_, unbound, [_|Via]), Opens), ( member(K, Via) ; K = sibling ) ), UKs),
         %% (2.46.0) a key whose value fact made the wrong type: asked again
         loop_facts_unusable_keys(Opens, TKs),
-        append([Missing, Misfit, UKs, TKs], Ks0), sort(Ks0, Ks),
-        append(Misfit, TKs, Drop)
+        append([Missing, Misfit, UKs, TKs], Ks0),
+        append(Misfit, TKs, Drop),
+        loop_facts_to_ask(Ks0, Ks)
     ;   Ks = [], Drop = []
     ),
     (   Ks \== [], R =< 3, Used0 + Now < Calls
@@ -1068,14 +1072,53 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
         exclude([fact(K, _)]>>memberchk(K, Drop), Facts0, Kept),
         knowledge_prompt(ask(PI, CName, KRs, CT, M, Rows, Sib), Sys, User),
         loop_facts_call(Task, Options, N, R, Sys, User, KRs, New, _),
+        loop_facts_note_answers(New),
         (   New == []
         ->  Facts = Facts0, loop_facts_settle(R0, Text, CName, Os, Facts0, Result)
-        ;   knowledge_merge(Kept, New, Facts1),
+        ;   loop_facts_keep_sibling(Ks, Kept, New, New1),
+            knowledge_merge(Kept, New1, Facts1),
             R1 is R + 1,
             loop_facts_rounds(Task, Options, N, R1, Ask, Text, CName, Os, Facts1, Facts, Result)
         )
     ;   Facts = Facts0, loop_facts_settle(R0, Text, CName, Os, Facts0, Result)
     ).
+
+%% (2.50.0) the keys a round asks: a key the model answered the same way
+%% the last two times is not asked a third time: its answer stands, and
+%% the part stays open
+loop_facts_to_ask(Ks0, Ks) :-
+    sort(Ks0, Ks1),
+    ( nb_current('$loop_facts_hist', Hist) -> true ; Hist = [] ),
+    loop_facts_repeated(Ks1, Hist, Ks, _).
+
+%% (2.50.0) a `sibling' fact the model gave where the round did not ask
+%% for it does not take the place of one the facts hold: in the knowledge
+%% step's live run the sibling changed between rounds (the predicate's own
+%% Id, then a fresh variable) and each round's took the place of the
+%% last. One given unasked where the facts hold none is taken: it saves
+%% the round that would ask it.
+loop_facts_keep_sibling(Ks, Kept, New0, New) :-
+    (   \+ memberchk(sibling, Ks), memberchk(fact(sibling, _), Kept)
+    ->  exclude([fact(K, _)]>>(K == sibling), New0, New)
+    ;   New = New0
+    ).
+
+%% (2.50.0) the keys to ask, less those the model answered the same way the
+%% last two times it was asked (Hist, Key-[Answer, ...] newest first):
+%% Repeated, kept as answered. In the knowledge step's live run a fact
+%% refused twice for the same answer was asked a third time, and the
+%% third answer was the same.
+loop_facts_repeated(Ks0, Hist, Ks, Repeated) :-
+    partition([K]>>( memberchk(K-[A, B|_], Hist), A =@= B ), Ks0, Repeated, Ks).
+
+%% each answer a call gave, put first in its key's history
+loop_facts_note_answers(New) :-
+    ( nb_current('$loop_facts_hist', H0) -> true ; H0 = [] ),
+    foldl(loop_facts_note_answer, New, H0, H),
+    nb_setval('$loop_facts_hist', H).
+
+loop_facts_note_answer(fact(K, M), H0, [K-[M|Ms]|H1]) :-
+    (   selectchk(K-Ms, H0, H1) -> true ; Ms = [], H1 = H0 ).
 
 %% (2.46.0) the keys a translation open for a type names: a value fact of
 %% the wrong type for where swipl's C reads it (swipl_ir:si_note_open/5);

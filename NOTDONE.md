@@ -4,77 +4,6 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
-- **The repository plan** (REPOSITORY-PLAN.md, 2026-12-14): from function
-  synthesis to a repository change the reasoning plans, makes and checks
-  itself, in seven stages (the oracle, the claim check with the oracle, the
-  repository model, a NOT DONE item as a measured specification, the loop
-  the reasoning owns, transformations for the kinds that recur, the
-  independence test). The owner took the four decisions on 2026-12-14
-  (postfix operators first). Stage 0, the oracle, is done (2.26.0),
-  stage 1, the claim check's compare blocks (2.27.0), stage 2, the
-  repository model (2.28.0), which covers about half of an engine
-  change's files, and stage 3, a NOT DONE item as a measured
-  specification (2.29.0), and stage 4's loop (2.30.0, proved with a stub
-  model). Stage 4 is done: its sixth live run (at 2.30.9) made postfix
-  operators answer as swipl's, all 51 goals, and the loop committed it to
-  Cocolog's `reasoning-coding-test` (`3ecd9c6`, 3.83.0; STATUS.md). Stage 5
-  began at 2.31.0: swipl's option tables read and the option reader
-  written from them (proved on thread_create/3's module), 2.31.1 the kind
-  in the loop (its writers before the first attempt; a stub run accepted,
-  the writers' share 58 %). Its first live acceptance run (2.31.2) gave
-  up at its six calls: the model wrote C, not Cicili, in each reply; 2.31.2
-  refuses such an edit before a build, saying what Cicili writes, and
-  2.31.3 gives the model Cicili's own guide and the written reader. Its
-  second run (2.31.4) built at attempt 2, 17 of 24 goals; 2.31.4 shows the
-  model its own functions, refuses a name defined twice, and writes the
-  autoload row and the SDK raiser the specification needs (by hand, with
-  them, attempt 2's function answers all 24). Its third run (2.31.5) built
-  nothing: each reply called th_create before its definition, with no
-  `(decl)` or with one written without it; 2.31.5 refuses both before a
-  build, saying the declaration to write. The owner then stopped that
-  path (2026-12-16): the model is a knowledge base and writes no code;
-  the reasoning writes all the code through one IR and its writers, for
-  any predicate, not for thread_create/3 alone (REPOSITORY-PLAN.md, stage
-  5's general path). Step 5e, the IR for systems code, is done (2.32.0);
-  5f, the Cicili writer, is done (2.33.0: the option reader written from
-  the IR answers thread_create/3's 24 goals); 5g, the reader of swipl's
-  C, is done (2.34.0: pl_thread_create() read whole, its guards, option
-  scan and raises made the IR's, forty-four parts open by name); 5h, the
-  loop with no code from the model, has its first part done (2.35.0: the
-  knowledge base's facts close the open parts, and pl_thread_create() is
-  a program of the IR whole, four gaps said); its second part is done
-  (2.36.0: the loop asks the model facts alone and writes the whole
-  change; with the stub's facts thread_create/3 builds at the first
-  attempt and answers 23 of the 24 goals as swipl, the 24th the gap the
-  facts name). Since 2.37.0 swipl's C is read by cicilang where it is
-  built (coding/repo/c_facts.pl, the owner's request). The live run with
-  the model as the knowledge base (5h3, 2.38.0): five tries; the fifth
-  built at its first attempt, 13 of the 23 goals as swipl and none moved,
-  and gave up at its six calls (STATUS.md has what each try taught). The
-  sixth (2.39.0, with the check of facts that do not agree) built at its
-  first attempt with one question: 19 of the 23 goals as swipl, none
-  moved, 4 left (three of aliases, and the `inherit_from` gap). The
-  general acceptance began at 2.40.0: its set (normalize_space/2,
-  char_conversion/2 with current_char_conversion/2, library(option)),
-  their specifications, and what the reasoning lacks for each, named.
-  GA2, the library kind, is done (2.41.0: library(option) carried by the
-  repository's rules, the dict predicates it calls asked as facts; with
-  the stub's facts the 10 goals as swipl's). GA3, the state, is done
-  (2.42.0: char_conversion/2 and current_char_conversion/2 read from
-  swipl's C and written whole, no model asked; the 10 goals as swipl's).
-  GA4, the text, is done (2.45.0: normalize_space/2 read from swipl's C
-  with its own functions and written whole as clauses of the builtins'
-  Prolog half, no model asked; the 15 goals as swipl's). GA5, the live
-  runs, is done (2.46.0, STATUS.md has the table): option/2,
-  char_conversion/2 and normalize_space/2 documented at the first attempt
-  with 1, 0 and 0 calls; thread_create/3 given up in every run, 3 goals
-  left at best (2.47.0). Stage 6, the independence test, is done
-  (2.49.0): library(random), an open item of COMPAT.md's list, carried
-  by the loop with the model asked once in the knowledge step (run A,
-  16 459 tokens), then again with the model cut off (no key, every
-  request that is not in run A's cache unable to reach a host): patch,
-  build, eight cases, oracle, documents and commit (`f4fbe4a`, 3.84.0, on
-  `reasoning-coding-test`), every line the reasoning's.
 - **The tiers, what is open** (2.43.0): tensorflow's and bigint's modules
   keep a hand-written dispatcher the target's scanners do not read, so
   their names are in no tier of the model. A tier 2 library of Prolog
@@ -98,7 +27,11 @@ out of this file; when a release finds a new one, it comes here.
   run and 10 in the next), and an attempt gives up after its two rounds.
   inherit_from's goal stays a gap: get_thread() holds goto, which the
   reasoning does not translate. (An attempt whose program stays open is
-  not built since 2.48.0.)
+  not built since 2.48.0. Since 2.50.0 a key the model answered the same
+  way twice is not asked a third time, a `sibling` fact the round did
+  not ask for takes no held one's place, and the prompt says a table swipl keeps that
+  Cocolog has none of is the reasoning's to keep: the knowledge step's
+  live run of 2.38.0 found the three.)
 - **The text kind, what is open** (2.45.0): the Cicili writer writes no
   string, so a program that makes one is written as clauses of the
   builtins' Prolog half, which run slower than C would; its text is made
@@ -108,23 +41,6 @@ out of this file; when a release finds a new one, it comes here.
   with a table, a host function or a list; where a program has more than
   one entry, a raise's context is unbound. PL_get_text() is read with
   CVT_ATOMIC alone (the flags normalize_space/2 gives it).
-- **The knowledge step's live run, what is open** (2.38.0):
-  - the aliases (the sixth try's three goals): the model says Cocolog
-    keeps no table of aliases (`threadTable` none), where the stub's facts
-    have the reasoning keep one (`state(...)`). What the meanings offer
-    the model, and how the prompt says that the reasoning may keep a
-    table where the target has none, is open.
-  - a fact given again after it was refused (`th->alias` none, twice,
-    where its value is read): a third round asks the same. What could
-    answer it: the refusal's reason in the next prompt, and no third ask
-    of a key answered the same way twice.
-  - the model's `sibling` fact changed between rounds (the predicate's own
-    `Id`, then a fresh variable), and each round's took the place of the
-    last.
-  - three rounds an attempt and six calls: attempt 2's repair turned the
-    alias facts right and the calls ran out with two keys open.
-  - a reply's thinking can take its whole limit (the first try, at effort
-    medium and 32 000 tokens).
 - **swipl's own C read whole by cicilang** (2.37.0): coding/repo/c_facts.pl
   reads the fixture, the part of pl-thread.c the tests use, in under a
   second. swipl's pl-thread.c itself needs swipl's config.h and the
@@ -154,8 +70,8 @@ out of this file; when a release finds a new one, it comes here.
   lookup of a thread by name or alias (its aliases are the predicate's own
   table now, never freed by thread_join/2, which takes a number alone).
 - **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
-  `normalize_space/2`; a thread that raised gives `thread_join/2` its ball
-  as text (the branch's NOTDONE.md); `term_string/3` and
+  `normalize_space/2` on the branch (the loop wrote it at 2.45.0 and
+  2.46.0 with no commit); `term_string/3` and
   `read_term_from_atom/3` leave `subterm_positions(P)` unbound, where swipl
   binds it (the oracle's find; stage 3 takes it). The regression stage 3
   found in db360be's `thread_create/2` is fixed on the branch (8df0ac1,

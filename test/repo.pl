@@ -2066,10 +2066,35 @@ knowledge :-
     ( sub_atom(Text, _, _, _, 'aliasThread(int tid') -> From = second ; From = first ),
     check('swipl''s C function of the predicate by its registration, from the source that reads it whole (the first holds a cut-down copy)',
           CName-Ds-From, pl_thread_create-['O_PLMT']-second),
+    knowledge_asks,
     (   repo_checkout(C)
     ->  knowledge_kind(C, K)
     ;   format("  SKIP the kind's module parts: no checkout~n", [])
     ).
+
+%% (2.50.0) what the knowledge step asks: a sibling fact given unasked
+%% takes no held one's place; a key answered the same way twice not asked a third
+%% time; the prompt's word on a table the reasoning keeps
+knowledge_asks :-
+    S0 = [fact(sibling, h(arg(1))), fact(a, none)],
+    loop_facts_keep_sibling([a], S0, [fact(sibling, h(new)), fact(a, gap(x))], S1),
+    loop_facts_keep_sibling([a, sibling], S0, [fact(sibling, h(new)), fact(a, gap(x))], S2),
+    loop_facts_keep_sibling([a], [fact(a, none)], [fact(sibling, h(new))], S3),
+    check('a sibling fact given where the round did not ask for it does not take the place of the one held; asked, or where none is held, it is taken',
+          S1-S2-S3, [fact(a, gap(x))]-[fact(sibling, h(new)), fact(a, gap(x))]-[fact(sibling, h(new))]),
+    nb_setval('$loop_facts_hist', []),
+    loop_facts_note_answers([fact(x, none), fact(y, none)]),
+    loop_facts_note_answers([fact(x, none), fact(y, gap(w))]),
+    loop_facts_note_answers([fact(z, none)]),
+    nb_getval('$loop_facts_hist', H),
+    loop_facts_repeated([x, y, z, w], H, Ks, Rep),
+    loop_facts_to_ask([z, x, w, y, x], Ks2),
+    nb_setval('$loop_facts_hist', []),
+    check('a key the model answered the same way the last two times is not asked again; one answered two ways, once, or never is',
+          Ks-Rep-Ks2, [y, z, w]-[x]-[w, y, z]),
+    knowledge_prompt(ask(f/1, f, [t], 'int t;', m, [], ''), _, U),
+    ( sub_atom(U, _, _, _, 'that Cocolog has none of, this is the answer, not `none`') -> W = said ; W = unsaid ),
+    check('the prompt says a table swipl keeps and Cocolog has none of is the reasoning''s to keep', W, said).
 
 knowledge_kind(C, K) :-
     scratch(Dir),

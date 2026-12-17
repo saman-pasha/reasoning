@@ -12,6 +12,62 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.50.0: the knowledge step: no key asked a third time, the sibling kept, a table the reasoning keeps
+
+**The task.** NOTDONE.md's "knowledge step's live run" entry (2.38.0):
+five things the live runs with the model as the knowledge base found,
+each a cost in rounds and calls. Three are rules of the reasoning now,
+the other two were settled before and are taken out of the file with them.
+
+- *A key the model answered the same way the last two times is not asked
+  a third time* (loop.pl, `loop_facts_to_ask/2` over
+  `loop_facts_repeated/4`): each answer of a round is noted by its key
+  (`loop_facts_note_answers/1`, the repair's too, a history the knowledge
+  step begins empty), and a round asks no key whose last two answers are
+  variants. Its answer stands, and the part it closes stays open: in the
+  sixth try `th->alias` came back `none` twice where its value is read,
+  and a third round would have asked it again.
+- *A `sibling` fact given where the round did not ask for it takes no
+  held one's place* (`loop_facts_keep_sibling/4`): in the live run the
+  sibling changed between rounds (the predicate's own `Id`, then a fresh
+  variable), and each round's took the place of the last. One given
+  unasked where the facts hold none is taken: it saves the round that
+  would ask it. (A first cut took a sibling only where its key was asked;
+  the stub's loop then needed a fourth call, and test/repo.pl's
+  facts_loop said so: 4-23-1-0 where it wants 3-23-1-0.)
+- *The prompt says that a table swipl keeps and Cocolog has none of is
+  the reasoning's to keep* (knowledge.pl, the meaning `state(...)`): where
+  swipl keeps a C variable or a hash table of its own, `state(...)` is the
+  answer and not `none`, since `none` drops what swipl keeps. The sixth
+  try's three alias goals were that: the model said Cocolog keeps no
+  table of aliases (`threadTable` none), where the stub's facts have the
+  reasoning keep one.
+- Settled before: a reply's thinking took its whole limit only at effort
+  medium and 32 000 tokens (2.37.0's first try); every run since ran at
+  effort low with a limit of 64 000. And three rounds and six calls an
+  attempt ran out with two keys open in the sixth try; the two rules above
+  take the rounds those keys cost.
+
+NOTDONE.md: the repository plan's entry is out (its seven stages are done:
+stage 6 at 2.49.0, STATUS.md has each stage), and so is the knowledge
+step's; the live acceptance entry says the 2.50.0 rules, and "Found for
+Cocolog" no longer names thread_join/2's ball as text (fixed on the branch
+by OpenCode with the reasoning endpoint, `72b1be6`, 3.84.1) and says
+normalize_space/2 is still not on the branch.
+
+The checks (3 new, 228 in all): a sibling given unasked kept out where
+one is held, taken where it is asked or none is held; a key answered the
+same way twice not asked again, one answered two ways, once or never
+asked, the round's keys sorted; the prompt's sentence. Each red on its
+arm (the sibling taken whatever was asked; no history read; no sentence).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (224 checks: the branch's binary is
+3.85.0 now, and the notdone section's four thread items want one at 3.82.3 or
+3.82.4; that section run alone with a 3.82.4 build of `8df0ac1` is GREEN,
+its 16 checks, so 228 in all);
+run-tests.sh program, plan, derive, infer, answer, coding and version
+GREEN; cocolint 0 HARD, 0 WARN over the three Prolog files changed.
+
 ## 2.49.0: stage 6, the independence test, passed: library(random) carried by the loop with the model cut off
 
 **The task.** REPOSITORY-PLAN.md's stage 6: an open task of a covered
