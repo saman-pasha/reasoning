@@ -1359,6 +1359,9 @@ ir_facts :-
     check('its question says the type swipl''s C needs and the value refused; a reply of the same value is refused',
           TWhy-TFKs-TRef, said-[get_thread]-1),
     ir_facts_gap(Fs),
+    ir_facts_written(Fs, R),
+    ir_facts_startup(Fs),
+    ir_facts_goto(Fs),
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
     ;   Ws = none
@@ -1397,7 +1400,8 @@ ir_facts :-
     exclude([F]>>memberchk(F, [fact(get_thread, _)]), Fs, Fs2),
     ir_facts_program([fact(get_thread, helper)|Fs2], R2),
     (   R2 = open(_, O2s) -> findall(W2-Ns2, member(open(_, W2, Ns2), O2s), WNs) ; WNs = R2 ),
-    check('a helper with goto is refused by name, never inlined', WNs, [helper_goto-[get_thread]]),
+    check('a helper with goto is read with its gotos taken out, and the names its C reads that no fact covers are asked (2.58.0: through 2.57.1 refused by name, never inlined)', WNs,
+          [missing-[symbol_thread_handle], missing-['GD->thread.highest_id', 'GD->thread.threads[]->status', 'THREAD_STATUS_INVALID']]),
     exclude([F]>>memberchk(F, [fact(sibling, _)]), Fs, Fs3),
     ir_facts_program(Fs3, R3),
     check('the sibling not said: asked for', R3, open([sibling], [])),
@@ -1438,6 +1442,69 @@ ir_facts :-
 
 %% facts that do not agree with each other (2.39.0): an argument swipl's C
 %% binds, which the program the facts make leaves unbound
+%% (2.58.0) the live test of 2.57.0: a field swipl's C writes in a helper
+%% from the predicate's own variable and reads back is no `none'
+ir_facts_written(Fs, R) :-
+    findall(F, ( member(F, Fs), F \= fact('thread_handle->alias', _) ), Fs1),
+    ir_facts_program([fact('thread_handle->alias', none)|Fs1], RW),
+    (   RW == R -> W = same ; W = RW ),
+    check('a field the facts call none that a helper writes from the predicate''s own variable (th->alias = name in aliasThread(..., alias)) and a function reads back (unify_thread_id) is value(same(alias)): the program is the one the stub''s facts make (2.58.0: through 2.57.1 a thread with an alias was named by its number)',
+          W, same).
+
+%% (2.58.0) the live test of 2.57.0: get_thread() holds goto, so it was no
+%% helper and inherit_from(nosuch) made a thread. Its gotos taken out, and
+%% the knowledge base's facts for the names it reads, it is put in place.
+ir_facts_goto(Fs) :-
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs),
+    c_function(Cs, get_thread, [defined(['O_PLMT'])], function(_, _, B0)),
+    swipl_ir:si_ungoto(B0, B),
+    (   swipl_ir:si_sub(B, goto(_)) -> G = goto_left ; swipl_ir:si_sub(B, label(_)) -> G = label_left ; G = none ),
+    findall(F, swipl_ir:si_sub(B, while(id(F), _)), Ws),
+    findall(x, swipl_ir:si_sub(B, call(id('PL_existence_error'), _)), Xs), length(Xs, NX),
+    check('get_thread()''s gotos taken out: the label whose statements end in a return copied at its three gotos, the label gone back to a loop while its flag is set',
+          G-Ws-NX, none-[again_from_symbol]-3),
+    findall(F, ( member(F, Fs), F \= fact(get_thread, _) ), Fs1),
+    append([fact(get_thread, helper),
+            fact(symbol_thread_handle, call(integer(same(symbol)))),
+            fact(isTextAtom, call(atom(same(symbol)))),
+            fact('thread_handle->info', value(bool(true))),
+            fact('THREAD_STATUS_INVALID', value(bool(false))),
+            fact('thread_handle->engine_id', value(same(symbol))),
+            fact('GD->thread.highest_id', value(int(255))),
+            fact('GD->thread.threads[]->status', none)], Fs1, Fs2),
+    ir_facts_program(Fs2, R),
+    (   R = program(P, _) -> program_check(P, Es) ; P = none, Es = R ),
+    findall(O-Out, ( member(O, [[inherit_from(nosuch)], [inherit_from(1)], [inherit_from(main)], [inherit_from(foo(1))]]),
+                     ( P == none -> Out = none ; ir_call(P, true, _, O, [], _, Out) ) ), Outs),
+    check('with get_thread a helper (its locals of two kinds terms, a getter''s output set where it holds, a table''s value kept by a condition, a type test of the core a call, a helper''s own variable its same(Name)): the program checked clean, and inherit_from as swipl''s (2.58.0: through 2.57.1 no existence error)',
+          Es-Outs,
+          []-[[inherit_from(nosuch)]-raised_error(existence_error(thread, nosuch)), [inherit_from(1)]-succeeded,
+              [inherit_from(main)]-succeeded, [inherit_from(foo(1))]-raised_error(type_error(thread, foo(1)))]).
+
+%% (2.58.0) the live test of 2.57.0: a table swipl's start-up puts entries in
+%% starts with them (threadTable holds `main' from PL_initialise() on)
+ir_facts_startup(Fs) :-
+    swipl_startup_texts(STs),
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs), atom_codes(CT, Cs),
+    append(STs, [CT], All),
+    swipl_startup_entries(All, ['O_PLMT'], Es),
+    check('swipl''s start-up read: a call in PL_initialise() of a function that puts its parameter in a table as the key, an ATOM_ in its place, is an entry the table starts with',
+          Es, [threadTable-e(main, 'PL_initialise', 'aliasThread(PL_thread_self(), ATOM_thread, ATOM_main);')]),
+    findall(F, ( member(F, Fs), F \= fact(threadTable, _) ), Fs1),
+    Fs2 = [fact(threadTable, state(thread_table, string, int, []))|Fs1],
+    absolute_file_name('coding/repo/fixtures/swipl_options.c', Fx),
+    option_spec([Fx], thread_create/3, Spec),
+    swipl_program(Cs, pl_thread_create,
+                  [defined(['O_PLMT']), spec(Spec), facts(Fs2), pred(thread_create),
+                   hosts([thread_create/2-th_create, thread_detach/1-th_detach]), startup(Es)], _),
+    swipl_ir_roles(Roles),
+    loop:loop_facts_misfit(Fs2, Roles, Mis),
+    (   memberchk(threadTable-Rs, Roles), forall(member(R, Rs), swipl_role_fits(R, state(t, string, int, ["main"-1]))) -> Main = fits ; Main = refused ),
+    (   memberchk(threadTable-Rs2, Roles) -> knowledge:kn_keys_text([threadTable-Rs2], CT, KT) ; KT = '' ),
+    (   sub_atom(KT, _, _, _, 'start-up puts these keys in it before any goal: `main`') -> Said = said ; Said = KT ),
+    check('a state of that table whose Init lacks the entry fits none of its roles and is asked again, its question naming the entry and the start-up''s call; one that holds it fits (2.58.0: through 2.57.1 the live run''s empty table made a thread named main)',
+          Mis-Main-Said, [threadTable]-fits-said).
+
 %% (2.47.0) the gap the live runs of 2.46.0 left: facts that keep the
 %% program open with no key named, or that keep out a raise a goal wants
 ir_facts_gap(Fs) :-

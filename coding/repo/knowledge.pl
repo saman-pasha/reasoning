@@ -265,7 +265,7 @@ kn_system('You are a knowledge base about SWI-Prolog''s C sources and about the 
 
 kn_meanings(_/_, CName, Text) :-
     format(atom(Text),
-'# The meanings (the Meaning of a fact is one of these)~n~n- `none`: Cocolog has no counterpart, and nothing a caller of the predicate can observe needs one.~n- `value(V)`: it is V in Cocolog: `bool(true)`, `bool(false)`, `int(N)`, `string("S")`, `same(Name)` (the C variable Name of ~w()), `sibling(I)` (the I-th argument of the sibling''s call, after the call).~n- `sibling`: it is a part of the work Cocolog''s sibling predicate does (the key `sibling` says that call).~n- `call(Goal)`: a call of it is Cocolog''s predicate Goal, its arguments `arg(I)` (the I-th argument of the predicate), `sibling(I)`, `same(Name)`, an atom or an integer.~n- `state(Table, KeyType, ValueType, Init)`: a table the reasoning keeps in the module, KeyType `int` or `string`, ValueType `int`, `string` or `bool`, Init the list of Key-Value it starts with. Where swipl keeps a table (a C variable or a hash table of its own) that Cocolog has none of, this is the answer, not `none`: the reasoning makes the table itself, and `none` drops what swipl keeps.~n- `helper`: a function of swipl''s whose own C (below) the reasoning reads and puts in place.~n- `gap(''Why'')`: Cocolog cannot do it; Why says what differs from swipl.~n~nThe key `sibling` is asked as `fact(sibling, Head)`: Head is the call of Cocolog''s predicate that does the work, each argument `arg(I)` or `new` (a fresh variable it binds).',
+'# The meanings (the Meaning of a fact is one of these)~n~n- `none`: Cocolog has no counterpart, and nothing a caller of the predicate can observe needs one.~n- `value(V)`: it is V in Cocolog: `bool(true)`, `bool(false)`, `int(N)`, `string("S")`, `same(Name)` (the C variable Name of ~w(), or of the helper the key stands in where the helper has one), `sibling(I)` (the I-th argument of the sibling''s call, after the call).~n- `sibling`: it is a part of the work Cocolog''s sibling predicate does (the key `sibling` says that call).~n- `call(Goal)`: a call of it is Cocolog''s predicate Goal (one of the module''s, or a type test of Prolog''s core, such as `integer(same(Name))` or `atom(same(Name))`), its arguments `arg(I)` (the I-th argument of the predicate), `sibling(I)`, `same(Name)`, an atom or an integer.~n- `state(Table, KeyType, ValueType, Init)`: a table the reasoning keeps in the module, KeyType `int` or `string`, ValueType `int`, `string` or `bool`, Init the list of Key-Value it starts with. Where swipl keeps a table (a C variable or a hash table of its own) that Cocolog has none of, this is the answer, not `none`: the reasoning makes the table itself, and `none` drops what swipl keeps.~n- `helper`: a function of swipl''s whose own C (below) the reasoning reads and puts in place.~n- `gap(''Why'')`: Cocolog cannot do it; Why says what differs from swipl.~n~nThe key `sibling` is asked as `fact(sibling, Head)`: Head is the call of Cocolog''s predicate that does the work, each argument `arg(I)` or `new` (a fresh variable it binds).',
            [CName]).
 
 %% each key, what it is, where it stands and the meanings that fit there,
@@ -342,7 +342,7 @@ kn_roles_text(Rs, Text) :-
     (   Ws == []
     ->  Text = ''
     ;   atomic_list_concat(Ws, ', ', WT),
-        findall(N, ( kn_meaning_sample(N, M), forall(member(R, Rs), swipl_role_fits(R, M)) ), Ns),
+        findall(N, ( kn_meaning_sample(N, M), forall(member(R, Rs), kn_sample_fits(R, M)) ), Ns),
         findall(Q, ( member(N, Ns), format(atom(Q), '`~w`', [N]) ), Qs),
         atomic_list_concat(Qs, ', ', QT),
         format(atom(Text), '~w: the meanings that fit are ~w', [WT, QT])
@@ -357,7 +357,7 @@ kn_role_words(type, 'a variable is declared of this type').
 kn_role_words(read, 'read as a value, so the reasoning needs it in Cocolog, `value(V)`').
 kn_role_words(binds(P), W) :-
     format(atom(W), 'swipl''s C binds the predicate''s argument `~w` through it, and with the facts given nothing does: keep that binding (`sibling` only where the `sibling` head passes the argument)', [P]).
-kn_role_words(no_inline, 'its C holds goto, which the reasoning does not translate, so not `helper`').
+kn_role_words(no_inline, 'its C holds a goto the reasoning cannot take out, so not `helper`').
 %% (2.46.0) a value the translation could not use where swipl's C needs a
 %% value of type T
 kn_role_words(typed(T, Got), W) :-
@@ -366,6 +366,16 @@ kn_role_words(typed(T, Got), W) :-
 
 kn_role_words(refused(M), W) :-
     format(atom(W), 'the fact given before, `~q`, gives no value where swipl''s C reads one: give the value it is, or say what else it is', [M]).
+%% (2.58.0) a table swipl's start-up puts entries in
+kn_role_words(startup(Es), W) :-
+    findall(Q, ( member(e(K, F, L), Es), format(atom(Q), '`~w` (`~w` in ~w())', [K, L, F]) ), Qs),
+    atomic_list_concat(Qs, ', ', QT),
+    format(atom(W), 'swipl''s start-up puts these keys in it before any goal: ~w; so it is a `state(...)` whose Init holds each of them, its value what that entry is in Cocolog', [QT]).
+
+%% a sample meaning of the list a role allows: a start-up's state is any
+%% state there, its words say the Init
+kn_sample_fits(startup(_), M) :- !, M = state(_, _, _, _).
+kn_sample_fits(R, M) :- swipl_role_fits(R, M).
 
 kn_type_words(term, 'a Prolog term (an atom, a compound, the argument a `sibling(I)` names)') :- !.
 kn_type_words(int, 'an integer') :- !.

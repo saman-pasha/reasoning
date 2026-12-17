@@ -49,7 +49,8 @@
 %% truth in a condition is `test' (its value, value(V); a table,
 %% state(...), true; none, false); one compared there `compare' (its
 %% integer, value(int(N))); a function called in a condition `test_call'
-%% (and `no_inline' where its C holds goto: no helper); a name the
+%% (and `no_inline' where its C holds a goto si_ungoto/2 cannot take out:
+%% no helper); a name the
 %% translation evaluates as a value `read' (value(V)); a function swipl's C
 %% binds an argument P of the predicate through, `binds(P)' (2.39.0:
 %% helper, call, sibling or gap, never none); a field or a name written
@@ -65,7 +66,8 @@
 %% (options:option_spec/3), its record the IR variable `o'.
 
 :- module(swipl_ir, [swipl_ir/3, swipl_ir/4, swipl_program/4, swipl_system/4, swipl_api/2, swipl_raises/4, swipl_ir_measure/2,
-                     swipl_ir_defines/1, swipl_ir_roles/1, swipl_role_fits/2, swipl_ir_dropped/1]).
+                     swipl_ir_defines/1, swipl_ir_roles/1, swipl_role_fits/2, swipl_ir_dropped/1,
+                     swipl_startup_entries/3, swipl_startup_texts/1]).
 :- use_module(library(reasoning/coding/repo/c_facts)).
 
 :- use_module(library(reasoning/coding/repo/c_reader)).
@@ -278,6 +280,11 @@ swipl_api(htable(addNewHTable, put), true).
 swipl_api(htable(deleteHTable, remove), true).
 swipl_api(htable(newHTable, new), true).
 
+%% (2.58.0) swipl's start-up, which runs before any goal and puts the first
+%% entries in its tables: the function and where the reasoning reads it
+%% (an excerpt of swipl's C, swipl_startup_entries/3)
+swipl_api(startup('PL_initialise'), 'coding/repo/fixtures/swipl_init.c').
+
 %% the -D's a reading of swipl's C takes for the API facts: each name that
 %% is nothing to the IR defined empty
 swipl_ir_defines(Ds) :-
@@ -289,7 +296,8 @@ swipl_ir(F, Options, Ir) :- swipl_ir(F, Options, Ir, _).
 
 %% swipl_ir(+Function, +Options, -Ir, -Report): Report report(Gaps,
 %% Missing), the gaps the facts said and the keys no fact covers
-swipl_ir(function(_, Params, Body), Options, ir(Stmts, Open), report(Gaps, Missing)) :-
+swipl_ir(function(_, Params, Body0), Options, ir(Stmts, Open), report(Gaps, Missing)) :-
+    si_ungoto(Body0, Body),
     nb_setval('$si_open', []), nb_setval('$si_n', 0),
     nb_setval('$si_gaps', []), nb_setval('$si_const', []), nb_setval('$si_roles', []), nb_setval('$si_goto', []), nb_setval('$si_dropped', []),
     (   memberchk(globals(Gs), Options)
@@ -300,13 +308,17 @@ swipl_ir(function(_, Params, Body), Options, ir(Stmts, Open), report(Gaps, Missi
     findall(N-T, ( member(param(CT, N), Params), si_param_type(CT, T) ), Env0),
     si_boxed_locals(Body, Options, Boxes),
     nb_setval('$si_boxes', Boxes),
+    nb_setval('$si_read', []),
     nb_setval('$si_env', Env0),
+    si_mixed_terms(Body),
+    si_reads_note(Body),
     si_options_vars(Body, Options, OVars),
     nb_setval('$si_ovars', OVars),
     findall(N, member(param(_, N), Params), PNs),
     Ctx = ctx(Env0, OVars, [params(PNs)|Options]),
     si_stmts(Body, Ctx, Stmts0),
     exclude(==(skip), Stmts0, Stmts),
+    si_startup_roles(Options),
     nb_getval('$si_open', Open0), reverse(Open0, Open),
     nb_getval('$si_gaps', Gaps0), reverse(Gaps0, Gaps),
     findall(K, ( member(open(_, missing, Ks), Open), member(K, Ks) ), Ms0), sort(Ms0, Missing).
@@ -371,6 +383,12 @@ swipl_role_fits(typed(_, Got), M) :- !, M \= value(Got).
 %% (2.47.0) a key asked again for a fact that gave no value where one is
 %% read: not that fact
 swipl_role_fits(refused(M0), M) :- !, M \= M0.
+%% (2.58.0) a table swipl's start-up puts entries in: a state whose Init
+%% holds each key
+swipl_role_fits(startup(Es), M) :- !,
+    M = state(_, _, _, Init), is_list(Init),
+    forall(member(e(K, _, _), Es),
+           ( member(K0-_, Init), catch(text_to_string(K0, S0), _, fail), atom_string(K, S0) )).
 swipl_role_fits(_, _).
 
 %% a role the translation meets where it evaluates a name (`read')
@@ -419,7 +437,7 @@ si_function_of(F, ctx(_, _, Os), Fn) :-
 si_goto_helper(F, Ctx) :-
     (   nb_current('$si_goto', Seen), memberchk(F-G, Seen)
     ->  G == yes
-    ;   (   si_function_of(F, Ctx, function(_, _, B)), si_sub(B, goto(_))
+    ;   (   si_function_of(F, Ctx, function(_, _, B0)), si_ungoto(B0, B), si_sub(B, goto(_))
         ->  G = yes ; G = no
         ),
         ( nb_current('$si_goto', S0) -> true ; S0 = [] ),
@@ -556,7 +574,7 @@ si_stmt_(decl(CT, N, Init), Ctx, Ir) :- !,
     ;   swipl_api(type(CT), T), si_env_add(N, T),
         (   Init == none -> Ir = skip
         ;   memberchk(CT, [term_t, atom_t]), memberchk(Init, [num(0), id('NULL_ATOM')]) -> Ir = skip
-        ;   si_expr(Init, Ctx, E), Ir = assign(N, E)
+        ;   si_expr(Init, Ctx, E0), si_set_as(N, E0, E), Ir = assign(N, E)
         )
     ).
 si_stmt_(expr(id(F)), _, Ir) :- swipl_api(end(F), Ir), !.
@@ -688,6 +706,8 @@ si_cond(bin(Op, A, B), Ctx, G, IC) :-
         IC = binary(and, field(var(o), H), binary(eq, IA, field(var(o), VN)))
     ;   si_expr(A, Ctx, G, IA), si_expr(B, Ctx, G, IB), IC = binary(IOp, IA, IB)
     ).
+%% (2.58.0) an int local read as a truth: a goto's flag (si_ungoto/2)
+si_cond(id(V), _, _, binary(ne, var(V), int(0))) :- si_local(V), si_type(var(V), int), !.
 si_cond(C, _, _, _) :- si_names(C, Ns), throw(si_open(system, Ns)).
 
 %% the getters of a condition's left side: V-Value, where PL_get_X(T, &V)
@@ -957,7 +977,7 @@ si_const_value(id(X), N) :- swipl_api(const(X), int(N)), !.
 si_fassign(id(V), R, Ctx, Ir) :- si_local(V), !,
     (   R = call(id(F), Args), \+ si_api_name(F)
     ->  si_fcall_effect(F, Args, Ctx, Ir)
-    ;   si_expr(R, Ctx, E), Ir = assign(V, E),
+    ;   si_expr(R, Ctx, E0), si_set_as(V, E0, E), Ir = assign(V, E),
         ( E = int(N) -> si_const_set(V, N) ; si_const_drop(V) )
     ).
 si_fassign(id(V), R, Ctx, skip) :- si_ovar(V, Ctx), !,
@@ -1114,6 +1134,21 @@ si_fif(call(id(H), Args), Th, El, Ctx, Ir) :- si_fact(Ctx, H, helper), !,
     si_inline(H, Args, Fail, CtxT, Ir1),
     si_stmts(Th, Ctx, Ir2), exclude(==(skip), Ir2, Ir3),
     append(Ir1, Ir3, Ir).
+%% (2.58.0) a getter's output read after it, `if (PL_get_atom(t, &a)) {
+%% ... a ... }', `if (!PL_get_integer(t, &i)) { failure } ... i ...': set
+%% where the getter holds, from its value
+si_fif(call(id(F), [T, un('&', id(V))]), Th, El, Ctx, Ir) :-
+    swipl_api(getter(F, 2), get(Test, Out, _)), si_read_var(V), !,
+    si_fill(Test, [T], Ctx, IC), si_fill(Out, [T], Ctx, IE0), si_set_as(V, IE0, IE),
+    si_stmts(Th, Ctx, T0), si_stmts(El, Ctx, E0),
+    exclude(==(skip), T0, T1), exclude(==(skip), E0, E1),
+    Ir = if(IC, [assign(V, IE)|T1], E1).
+si_fif(un('!', call(id(F), [T, un('&', id(V))])), Th, El, Ctx, Ir) :-
+    swipl_api(getter(F, 2), get(Test, Out, _)), si_read_var(V), !,
+    si_fill(Test, [T], Ctx, IC), si_fill(Out, [T], Ctx, IE0), si_set_as(V, IE0, IE),
+    si_stmts(Th, Ctx, T0), si_stmts(El, Ctx, E0),
+    exclude(==(skip), T0, T1), exclude(==(skip), E0, E1),
+    Ir = if(unary(not, IC), T1, [assign(V, IE)|E1]).
 si_fif(C, Th, El, Ctx, Ir) :-
     catch(si_cond(C, Ctx, IC0), si_open(missing, _), si_missing(C, Ctx)),
     si_simplify(IC0, IC),
@@ -1130,12 +1165,13 @@ si_inline(H, Args, Fail, Ctx, Ir) :-
     Ctx = ctx(Env, OV, Os),
     (   memberchk(text(T), Os) -> true ; throw(si_open(helper_text, [H])) ),
     (   memberchk(defined(D), Os) -> COs = [defined(D)] ; COs = [] ),
-    (   (   memberchk(unit(U), Os) -> c_facts_function(U, H, function(_, Ps, B))
-        ;   catch(c_function(T, H, COs, function(_, Ps, B)), error(_, _), fail)
+    (   (   memberchk(unit(U), Os) -> c_facts_function(U, H, function(_, Ps, B0))
+        ;   catch(c_function(T, H, COs, function(_, Ps, B0)), error(_, _), fail)
         )
     ->  true
     ;   throw(si_open(helper_unread, [H]))
     ),
+    si_ungoto(B0, B),
     (   si_sub(B, goto(_)) -> throw(si_open(helper_goto, [H])) ; true ),
     length(Ps, NP),
     (   length(Args, NP) -> true ; throw(si_open(helper_arity, [H])) ),
@@ -1143,6 +1179,8 @@ si_inline(H, Args, Fail, Ctx, Ir) :-
     findall(L, si_sub(B, decl(_, L, _)), Ls0), sort(Ls0, Ls),
     downcase_atom(H, HL),
     si_rename(B, HL, Ls, Sub, B1),
+    si_mixed_terms(B1),
+    si_reads_note(B1),
     exclude([X]>>( X = helper(_, _) ; X = tail(_) ), Os, Os0),
     si_stmts(B1, ctx(Env, OV, [helper(H, Fail), tail(true)|Os0]), Ir0),
     exclude(==(skip), Ir0, Ir).
@@ -1186,6 +1224,19 @@ si_fcond(bin(Op, A, B), Ctx, _, bool(R)) :-
     memberchk(Op-G, ['=='-(=:=), '!='-(=\=), '<'-(<), '>'-(>), '<='-(=<), '>='-(>=)]),
     si_const_expr(A, Ctx, VA), si_const_expr(B, Ctx, VB), !,
     ( call(G, VA, VB) -> R = true ; R = false ).
+%% (2.58.0) a table's lookup whose value the condition keeps, `(w =
+%% lookupHTable(T, K))': the value set where the key is there
+si_fcond(assign('=', id(V), E), Ctx, _, table_has(Tb, IK)) :-
+    si_uncast(E, call(id(F), [id(T), K])), swipl_api(htable(F, has), _), si_state(T, Ctx, Tb, KT, VT), !,
+    si_expr(K, Ctx, K0), si_as(KT, K0, IK),
+    (   si_type(var(V), term) -> ( VT == int -> GV = t_int(table_get(Tb, IK)) ; GV = t_atom(table_get(Tb, IK)) )
+    ;   GV = table_get(Tb, IK)
+    ),
+    (   si_type(var(V), term) -> D = t_int(int(0)) ; VT == int -> D = int(0) ; D = string("") ),
+    si_const_drop(V),
+    si_pre_add(assign(V, D)),
+    si_pre_add(if(table_has(Tb, IK), [assign(V, GV)], [])),
+    si_env_add(V, VT).
 si_fcond(assign('=', L, call(id(F), Args)), Ctx, G, IC) :- \+ si_api_name(F), !,
     (   L = id(V), \+ si_local(V), \+ si_ovar(V, Ctx) -> true ; throw(si_open(cond_assign, [F])) ),
     si_fcond(call(id(F), Args), Ctx, G, IC).
@@ -1223,7 +1274,15 @@ si_const_expr(E, Ctx, N) :- ( si_path(E) ; E = id(_), si_fact_name(E, Ctx) ),
 si_value_truth(bool(B), _, bool(B)).
 si_value_truth(int(N), _, bool(B)) :- ( N =\= 0 -> B = true ; B = false ).
 si_value_truth(string(_), _, bool(true)).
-si_value_truth(same(X), Ctx, IC) :- si_cond(id(X), Ctx, [], IC).
+%% (2.58.0) same(Name) in a helper put in place: the helper's own variable
+%% Name where it has one (its locals renamed after it, si_inline/5), else
+%% the predicate's
+si_same(X, ctx(_, _, Os), X1) :-
+    memberchk(helper(H, _), Os), downcase_atom(H, HL), atomic_list_concat([HL, '_', X], X1),
+    nb_getval('$si_env', Env), memberchk(X1-_, Env), !.
+si_same(X, _, X).
+
+si_value_truth(same(X0), Ctx, IC) :- si_same(X0, Ctx, X), si_cond(id(X), Ctx, [], IC).
 si_value_truth(sibling(_), _, bool(true)).
 
 si_fexpr(cast(_, E), Ctx, G, IE) :- si_expr(E, Ctx, G, IE).
@@ -1236,7 +1295,7 @@ si_fexpr(E, Ctx, _, IE) :- ( si_path(E) ; E = id(_), si_fact_name(E, Ctx) ),
 si_value_expr(bool(B), _, bool(B)).
 si_value_expr(int(N), _, int(N)).
 si_value_expr(string(S), _, string(S)).
-si_value_expr(same(X), Ctx, E) :- si_expr(id(X), Ctx, [], E).
+si_value_expr(same(X0), Ctx, E) :- si_same(X0, Ctx, X), si_expr(id(X), Ctx, [], E).
 si_value_expr(sibling(I), _, var(V)) :- atom_concat(sib, I, V).
 
 %% the type of an expression of the IR, as far as the translation needs it
@@ -1283,6 +1342,11 @@ si_as(T, E, _) :- throw(si_open(type, [T-E])).
 %% 2.46.0 host_missing, which named the predicate and no key to ask)
 si_call_test(_, A = B, Ctx, unify(IA, IB)) :- !,
     si_goal_arg(A, Ctx, IA), si_goal_arg(B, Ctx, IB).
+%% (2.58.0) a type test of the core, integer(same(symbol)): the IR's own
+si_call_test(_, Goal, Ctx, t_is(Kind, IA)) :-
+    compound(Goal), Goal =.. [Kind, A],
+    memberchk(Kind, [var, atom, integer, float, number, atomic, string, compound, callable]), !,
+    si_goal_arg(A, Ctx, IA).
 si_call_test(K, Goal, Ctx, host(Fn, [T])) :-
     catch(si_target_term(Goal, Ctx, Fn, T), si_open(host_missing, _),
           throw(si_open(fact, [K, given(call(Goal))]))).
@@ -1298,7 +1362,7 @@ si_host_fn(ctx(_, _, Os), PI, Fn) :-
 
 si_goal_arg(sibling(I), _, var(V)) :- !, atom_concat(sib, I, V).
 si_goal_arg(arg(I), ctx(_, _, Os), var(P)) :- !, memberchk(params(Ps), Os), nth1(I, Ps, P).
-si_goal_arg(same(X), Ctx, E) :- !, si_expr(id(X), Ctx, [], E0), si_as(term, E0, E).
+si_goal_arg(same(X0), Ctx, E) :- !, si_same(X0, Ctx, X), si_expr(id(X), Ctx, [], E0), si_as(term, E0, E).
 si_goal_arg(X, _, t_int(int(X))) :- integer(X), !.
 si_goal_arg(X, _, t_atom(string(S))) :- atom(X), !, atom_string(X, S).
 
@@ -1365,10 +1429,11 @@ si_simplify(X, X).
 %%     end nothing; an if a constant decides, its branch; a variable no
 %%     statement reads, unset.
 
-swipl_program(Text, CName, Options, Result) :-
-    (   memberchk(defined(D), Options) -> COs = [defined(D)] ; COs = [] ),
-    (   memberchk(unit(U), Options) -> c_facts_function(U, CName, F) ; c_function(Text, CName, COs, F) ),
+swipl_program(Text, CName, Options0, Result) :-
+    (   memberchk(defined(D), Options0) -> COs = [defined(D)] ; COs = [] ),
+    (   memberchk(unit(U), Options0) -> c_facts_function(U, CName, F) ; c_function(Text, CName, COs, F) ),
     F = function(_, Ps, _),
+    si_derive_fields(F, Text, Options0, Options),
     swipl_ir(F, [text(Text)|Options], ir(Stmts0, Open), report(Gaps, Missing)),
     (   Open \== []
     ->  Result = open(Missing, Open)
@@ -1383,6 +1448,244 @@ swipl_program(Text, CName, Options, Result) :-
             Result = program(Program, Gaps)
         )
     ).
+
+%% ---- a field written and read back (2.58.0) ---------------------------------------
+%%
+%% A field of a struct the facts call `none' (the target has no such struct)
+%% that swipl's C writes in a helper the predicate calls, from a parameter
+%% the call passes the predicate's own variable V, and reads elsewhere, is
+%% no `none': what the predicate wrote it reads back. It is value(same(V)),
+%% the reasoning's, where every write of it is so and V is the same
+%% (fact(K, derived(value(same(V)))) noted in the options). The live test of
+%% 2.57.0: `th->alias = name' in aliasThread(..., alias), read by
+%% unify_thread_id()'s `th->alias ? th->alias : th->symbol'; the model
+%% said `none', and a thread made with an alias was named by its number.
+si_derive_fields(Main, Text, Options0, Options) :-
+    (   memberchk(facts(Fs0), Options0),
+        findall(K-V, ( member(fact(K, none), Fs0), si_field_key(K, T, Fd),
+                       si_field_source(Main, Text, Options0, T, Fd, V) ), KVs),
+        KVs \== []
+    ->  findall(F, ( member(F0, Fs0), ( F0 = fact(K, none), memberchk(K-V, KVs) -> F = fact(K, value(same(V))) ; F = F0 ) ), Fs),
+        findall(derived(K, value(same(V))), member(K-V, KVs), Ds),
+        select(facts(Fs0), Options0, Os1), append([facts(Fs)|Os1], Ds, Options)
+    ;   Options = Options0
+    ).
+
+si_field_key(K, T, Fd) :-
+    atom(K), atomic_list_concat([T, Fd], '->', K), \+ sub_atom(T, _, _, _, '.'), \+ sub_atom(Fd, _, _, _, '.').
+
+%% the predicate's variable V every write of T->Fd takes, through a helper's
+%% parameter, with a read of it somewhere
+si_field_source(function(N, MPs, MB), Text, Os, T, Fd, V) :-
+    Ctx = ctx([], [], [text(Text)|Os]),
+    findall(H, ( si_sub(MB, call(id(H), _)), \+ si_api_name(H) ), Hs0), sort(Hs0, Hs),
+    findall(H-Fn, ( member(H, Hs), si_function_of(H, Ctx, Fn) ), HFs),
+    findall(w(H, Ps, R), ( member(H-function(_, Ps, B), HFs),
+                           si_sub(B, expr(assign('=', arrow(id(X), Fd), R))), si_decl_type(B, Ps, X, T) ), Ws),
+    Ws \== [],
+    \+ ( si_sub(MB, expr(assign('=', arrow(id(X), Fd), _))), si_decl_type(MB, MPs, X, T) ),
+    findall(V0, ( member(w(H, Ps, R), Ws), R = id(P), nth1(I, Ps, param(_, P)),
+                  si_sub(MB, call(id(H), As)), nth1(I, As, id(V0)), si_sub(MB, decl(_, V0, _)) ), Vs0),
+    length(Ws, NW), length(Vs0, NV), NV >= NW,
+    sort(Vs0, [V]),
+    findall(Fn, member(_-Fn, HFs), Fns),
+    once(( member(function(_, Ps3, B3), [function(N, MPs, MB)|Fns]), si_read_field(B3, Ps3, T, Fd) )).
+
+%% X is declared, or a parameter, of the struct type T
+si_decl_type(B, Ps, X, T) :-
+    (   si_sub(B, decl(CT, X, _)) ; member(param(CT, X), Ps) ), !,
+    si_type_base(CT, T).
+
+%% a read of T->Fd: an occurrence of the field that no assignment writes
+si_read_field(B, Ps, T, Fd) :-
+    findall(Y, si_sub(B, arrow(id(Y), Fd)), Ys),
+    findall(Y, si_sub(B, assign(_, arrow(id(Y), Fd), _)), Ws),
+    length(Ys, NY), length(Ws, NW), NY > NW,
+    member(Y, Ys), si_decl_type(B, Ps, Y, T), !.
+
+%% ---- what swipl's start-up puts in a table (2.58.0) ------------------------------
+%%
+%% A table the facts make a state starts with the entries swipl's start-up
+%% puts in it before any goal. The live test of 2.57.0 gave threadTable no
+%% entry, and `thread_create(true, _, [alias(main)])' made a thread where
+%% swipl raises permission_error(create, thread, main): the alias `main' is
+%% the main thread's from PL_initialise() on. The reasoning reads the
+%% start-up (swipl_api(startup(F), File)): a call there of a function the
+%% sources define that puts its I-th parameter in the table as the key, the
+%% atom ATOM_Key in that place, is an entry the table starts with. The
+%% table's key gets the role startup(Entries), which only a state whose
+%% Init holds each key fits; the value is the knowledge base's, what the
+%% entry is in the target.
+
+%% swipl_startup_texts(-Texts): the start-up's C, each File the API names
+swipl_startup_texts(Texts) :-
+    findall(T, ( swipl_api(startup(_), Rel),
+                 catch(absolute_file_name(library(reasoning/Rel), F, [access(read)]), _, fail),
+                 read_file_to_codes(F, Cs), atom_codes(T, Cs) ), Ts0),
+    sort(Ts0, Texts).
+
+%% swipl_startup_entries(+Texts, +Defined, -Entries): Table-e(Key, Fn, Line),
+%% Line the start-up's call as swipl writes it
+swipl_startup_entries(Texts, Ds, Entries) :-
+    findall(T-e(Key, Fn, Line),
+            ( swipl_api(startup(Fn), _), member(ST, Texts),
+              catch(c_function(ST, Fn, [defined(Ds)], function(_, _, SB)), _, fail),
+              si_sub(SB, call(id(W), As)), \+ si_api_name(W),
+              member(WT, Texts), catch(c_function(WT, W, [defined(Ds)], function(_, WPs, WB)), _, fail),
+              si_sub(WB, call(id(Put), [id(T), K, _])), swipl_api(htable(Put, put), _),
+              si_uncast(K, id(P)), nth1(I, WPs, param(_, P)),
+              nth1(I, As, id(A)), atom_concat('ATOM_', Key, A),
+              si_startup_line(ST, W, A, Line) ),
+            Es0),
+    sort(Es0, Entries).
+
+si_uncast(cast(_, E), X) :- !, si_uncast(E, X).
+si_uncast(E, E).
+
+si_startup_line(Text, W, A, Line) :-
+    atomic_list_concat(Ls, '\n', Text),
+    member(L, Ls), sub_atom(L, _, _, _, W), sub_atom(L, _, _, _, A), !,
+    split_string(L, "", " \t", [S]), atom_string(Line, S).
+
+%% the start-up role of each table the translation met
+si_startup_roles(Options) :-
+    (   memberchk(startup(Es), Options)
+    ->  nb_getval('$si_roles', Ps),
+        findall(T, ( member(T-_, Es), memberchk(T-_, Ps) ), Ts0), sort(Ts0, Ts),
+        forall(member(T, Ts), ( findall(E, member(T-E, Es), TEs), si_role_add(T, startup(TEs)) ))
+    ;   true
+    ).
+
+%% ---- goto taken out (2.58.0) -----------------------------------------------------
+%%
+%% swipl's C jumps: get_thread() goes to `no_thread' from three places and
+%% back to `from_symbol' from one. Through 2.57.1 a helper whose C held a
+%% goto was no helper (the role no_inline), and the live test's get_thread
+%% was a gap: inherit_from(nosuch) made a thread where swipl raises
+%% existence_error(thread, nosuch). Two rewrites take a goto out, each
+%% keeping what the C does:
+%%   - a label whose statements up to the end of its block never fall
+%%     through (each way ends in a return): each goto to it is a copy of
+%%     those statements, and the label goes. The copy names no local of a
+%%     block (only the parameters and the function's own first locals),
+%%     so it means the same wherever a goto stood;
+%%   - a label every goto to which stands in the statements after it, at
+%%     their end (nothing of them runs after the goto): those statements
+%%     are a loop that runs again while a flag of its own is set, each
+%%     goto setting the flag.
+%% Statements after a goto up to the next label never run, and go first.
+%% A function that holds a goto after the rewrites is still no helper.
+
+si_ungoto(B0, B) :-
+    (   si_sub(B0, goto(_))
+    ->  si_dead_after_goto(B0, B1),
+        findall(L, si_sub(B1, label(L)), Ls0), list_to_set(Ls0, Ls),
+        foldl(si_ungoto_fwd, Ls, B1, B2),
+        findall(L, si_sub(B2, label(L)), Ms0), list_to_set(Ms0, Ms),
+        foldl(si_ungoto_back, Ms, B2, B)
+    ;   B = B0
+    ).
+
+%% the statements after a goto, up to the next label, dropped
+si_dead_after_goto(X, Y) :- is_list(X), !, si_dead_list(X, Y).
+si_dead_after_goto(X, Y) :- compound(X), !, X =.. [F|As], maplist(si_dead_after_goto, As, Bs), Y =.. [F|Bs].
+si_dead_after_goto(X, X).
+
+si_dead_list([], []).
+si_dead_list([goto(L)|Ss], [goto(L)|Out]) :- !,
+    si_skip_to_label(Ss, Rest), si_dead_list(Rest, Out).
+si_dead_list([S|Ss], [T|Out]) :- si_dead_after_goto(S, T), si_dead_list(Ss, Out).
+
+si_skip_to_label([], []).
+si_skip_to_label([label(L)|Ss], [label(L)|Ss]) :- !.
+si_skip_to_label([_|Ss], Rest) :- si_skip_to_label(Ss, Rest).
+
+%% a forward label: its tail copied at each goto
+si_ungoto_fwd(L, B0, B) :-
+    (   si_label_tail(B0, L, T),
+        \+ si_sub(T, label(_)), \+ si_sub(T, goto(L)),
+        si_never_falls(T),
+        findall(V, ( member(S, B0), S = decl(_, V, _) ), Top),
+        \+ ( si_sub(T, id(V)), si_sub(B0, decl(_, V, _)), \+ memberchk(V, Top), \+ si_sub(T, decl(_, V, _)) )
+    ->  si_goto_copy(B0, L, T, B)
+    ;   B = B0
+    ).
+
+si_label_tail(X, L, T) :- is_list(X), append(_, [label(L)|T], X), !.
+si_label_tail(X, L, T) :- is_list(X), !, member(S, X), si_label_tail(S, L, T), !.
+si_label_tail(X, L, T) :- compound(X), X =.. [_|As], member(A, As), si_label_tail(A, L, T), !.
+
+%% each way through the statements ends in a return
+si_never_falls(Ss) :- last(Ss, S), si_never_falls_stmt(S).
+si_never_falls_stmt(return(_)).
+si_never_falls_stmt(if(_, A, B)) :- A \== [], B \== [], si_never_falls(A), si_never_falls(B).
+
+si_goto_copy(X, L, T, Y) :- is_list(X), !, si_goto_copy_list(X, L, T, Y).
+si_goto_copy(X, L, T, Y) :- compound(X), !, X =.. [F|As], maplist([A, B]>>si_goto_copy(A, L, T, B), As, Bs), Y =.. [F|Bs].
+si_goto_copy(X, _, _, X).
+
+si_goto_copy_list([], _, _, []).
+si_goto_copy_list([goto(L)|Ss], L, T, Out) :- !, append(T, Rest, Out), si_goto_copy_list(Ss, L, T, Rest).
+si_goto_copy_list([label(L)|Ss], L, T, Out) :- !, si_goto_copy_list(Ss, L, T, Out).
+si_goto_copy_list([S|Ss], L, T, [S1|Out]) :- si_goto_copy(S, L, T, S1), si_goto_copy_list(Ss, L, T, Out).
+
+%% a backward label: the statements after it a loop while its flag is set
+si_ungoto_back(L, B0, B) :-
+    findall(x, si_sub(B0, goto(L)), Gs), length(Gs, NG),
+    (   si_back_rewrite(B0, L, NG, B1) -> B = B1 ; B = B0 ).
+
+si_back_rewrite(X, L, NG, Y) :- is_list(X), append(Pre, [label(L)|R], X), !,
+    findall(x, si_sub(R, goto(L)), Gs), length(Gs, NG),
+    findall(x, ( si_tail_stmt(R, S), S == goto(L) ), Ts), length(Ts, NG),
+    atom_concat(again_, L, Flag),
+    si_goto_set(R, L, Flag, R1),
+    append(Pre, [decl(int, Flag, num(1)), while(id(Flag), [expr(assign(=, id(Flag), num(0)))|R1])], Y).
+si_back_rewrite(X, L, NG, Y) :- is_list(X), !,
+    append(Bf, [S|Af], X), si_sub(S, label(L)), !,
+    si_back_rewrite(S, L, NG, S1), append(Bf, [S1|Af], Y).
+si_back_rewrite(X, L, NG, Y) :- compound(X),
+    X =.. [F|As], append(Bf, [A|Af], As), si_sub(A, label(L)), !,
+    si_back_rewrite(A, L, NG, A1), append(Bf, [A1|Af], Bs), Y =.. [F|Bs].
+
+%% a statement at the end of the statements: nothing of them runs after it
+si_tail_stmt(Ss, S) :- last(Ss, S0), ( S = S0 ; S0 = if(_, A, B), ( si_tail_stmt(A, S) ; si_tail_stmt(B, S) ) ).
+
+si_goto_set(goto(L), L, Flag, expr(assign(=, id(Flag), num(1)))) :- !.
+si_goto_set(X, L, Flag, Y) :- is_list(X), !, maplist([A, B]>>si_goto_set(A, L, Flag, B), X, Y).
+si_goto_set(X, L, Flag, Y) :- compound(X), !, X =.. [F|As], maplist([A, B]>>si_goto_set(A, L, Flag, B), As, Bs), Y =.. [F|Bs].
+si_goto_set(X, _, _, X).
+
+%% (2.58.0) a local set from a variable of another kind (get_thread()'s
+%% `symbol = w', an atom set from a word): a term, which holds either
+%% the variables a body reads: an occurrence that is no getter's output
+%% (&V) and no assignment's left side, kept for the translation
+si_reads_note(B) :-
+    findall(V, si_sub(B, id(V)), Vs0), msort(Vs0, Vs1), clumped_pairs(Vs1, Ps),
+    findall(V, ( member(V-N, Ps), findall(x, si_sub(B, un('&', id(V))), As), findall(x, si_sub(B, assign(_, id(V), _)), Ls),
+                 length(As, NA), length(Ls, NL), N > NA + NL ), Rs),
+    ( nb_current('$si_read', R0) -> true ; R0 = [] ),
+    append(R0, Rs, R1), sort(R1, R), nb_setval('$si_read', R).
+
+clumped_pairs([], []).
+clumped_pairs([X|Xs], [X-N|Ps]) :- clumped_run(Xs, X, 1, N, Rest), clumped_pairs(Rest, Ps).
+clumped_run([Y|Ys], X, N0, N, Rest) :- Y == X, !, N1 is N0 + 1, clumped_run(Ys, X, N1, N, Rest).
+clumped_run(Ys, _, N, N, Ys).
+
+si_read_var(V) :- nb_current('$si_read', R), memberchk(V, R).
+
+%% a value set into a local: as a term where the local is one
+si_set_as(V, E0, E) :-
+    (   si_type(var(V), TV), TV == term -> si_as(term, E0, E)
+    ;   si_type(var(V), TV), memberchk(TV, [int, string]), si_type(E0, term) -> si_as(TV, E0, E)
+    ;   E = E0
+    ).
+
+si_mixed_terms(B) :-
+    findall(V, ( si_sub(B, decl(CT, V, _)), swipl_api(type(CT), T1), memberchk(T1, [string, int]),
+                 si_sub(B, expr(assign('=', id(V), id(W)))), si_sub(B, decl(CT2, W, _)),
+                 swipl_api(type(CT2), T2), memberchk(T2, [string, int]), T1 \== T2 ), Vs0),
+    sort(Vs0, Vs),
+    forall(member(V, Vs), si_env_add(V, term)).
 
 %% ---- the arguments swipl's C binds (2.39.0) -------------------------------------
 %%

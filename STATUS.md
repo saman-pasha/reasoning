@@ -12,6 +12,99 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.58.0: the three goals 2.57.0's live test left
+
+The owner's request after 2.57.1: fix the three goals of thread_create/3
+the live test left answering otherwise than swipl. Each fix is a rule of
+the reasoning's; the knowledge base still gives facts alone.
+
+**Goal 24, `findall(I, (thread_create(true, I, [alias(zz),
+detached(true)]), sleep(0.3)), L)`** (swipl `[zz]`, the program `[5]`).
+The model called `thread_handle->alias` `none`, and unify_thread_id()'s
+`th->alias ? th->alias : th->symbol` then read the number. A field of a
+struct the facts call `none` that swipl's C writes in a helper the
+predicate calls, from a parameter the call passes the predicate's own
+variable V, and that a function reads back is `value(same(V))`, the
+reasoning's (`si_derive_fields/4` in coding/repo/swipl_ir.pl, before the
+translation, the derived fact noted in the options): here aliasThread()'s
+`th->alias = name`, called `aliasThread(info->pl_tid, ATOM_thread,
+alias)`. A field that is only written, or written from more than one
+variable, stays as the facts say.
+
+**Goal 21, `thread_create(true, _, [alias(main)])`** (swipl
+permission_error(create, thread, main), the program a thread). The model
+gave `threadTable` a table with no entry; swipl's start-up gives the main
+thread the alias `main` before any goal. The reasoning reads swipl's
+start-up: `swipl_api(startup('PL_initialise'), File)`, the file an
+excerpt of src/pl-init.c (coding/repo/fixtures/swipl_init.c, its lines
+1168-1173). A call there of a function the sources define that puts its
+I-th parameter in a table as the key (an htable put), the atom ATOM_Key in
+that place, is an entry the table starts with (`swipl_startup_entries/3`);
+the loop reads it with the task's sources (`loop_startup/4`) and hands it
+to the translation as `startup(Entries)`. The table's key then has the
+role `startup(Entries)`: its question says the start-up's call, and a
+`state` whose Init lacks the key fits none of its roles and is asked
+again (`swipl_role_fits/2`, coding/repo/knowledge.pl's
+`kn_role_words/2`).
+
+**Goal 23, `thread_create(true, _, [inherit_from(nosuch)])`** (swipl
+existence_error(thread, nosuch), the program a thread). get_thread()
+holds goto, so it was no helper (the role `no_inline`) and the model
+called it a gap. The reasoning takes the gotos out (`si_ungoto/2`): a
+label whose statements up to the end of its block never fall through has
+each goto replaced by a copy of them (the copy naming no local of a
+block); a label every goto to which stands after it, at the end of the
+statements after it, makes those statements a loop that runs again while
+a flag of its own is set. get_thread() then reads, with five more rules
+the IR needed for it, each general:
+
+- a local set from a variable of another kind (`symbol = w`, an atom from
+  a word) is a term;
+- a getter's output read after it (`if (PL_get_atom(t, &a)) { ... a ...
+  }`, `if (!PL_get_integer(t, &i)) { failure } ... i ...`) is set where
+  the getter holds;
+- a table's lookup whose value a condition keeps (`(w =
+  lookupHTable(T, K))`) sets the value where the key is there;
+- an int local read as a truth (the loop's flag);
+- `call(Goal)` takes a type test of the core (`integer(same(symbol))`),
+  and `same(Name)` in a helper put in place is the helper's own variable
+  where it has one.
+
+With the facts of a knowledge base for get_thread()'s names (test/repo.pl,
+`ir_facts_goto/1`: `symbol_thread_handle` `call(integer(same(symbol)))`,
+`isTextAtom` `call(atom(same(symbol)))`, the handle's fields, the range)
+the program checks clean, and `inherit_from(nosuch)`, `(1)`, `(main)`
+and `(foo(1))` answer as swipl's.
+
+Each rule has its check and an arm that turns it red (nine arms: the
+field, the start-up role, the goto rewrite and goal 23's six rules of
+the IR).
+
+**The live run** (the same loop as 2.57.0's runs: the branch's `live
+base` d80e233, rounds 2, calls 8, the knowledge base an endpoint's model
+at effort low), once on this release's code:
+
+| run | code | calls | tokens | goals that differ: before, first attempt | what it found |
+|---|---|---|---|---|---|
+| D | 2.58.0 | 3 | 77 125 | 23, 0 | accepted at its first attempt, the reasoning's share 100 % |
+
+The model called `thread_handle->alias` `none` again, and the rule made
+it the predicate's `alias`; it first gave `threadTable` the Init
+`[["main", 0]]`, which fits no `state` (an entry is Key-Value), was asked
+again with the start-up's call and gave `"main"-(-1)`; it called
+get_thread `helper`, and its names `symbol_thread_handle` and
+`THREAD_STATUS_INVALID` gaps. A gap in a condition goes on as if the
+condition held, so with these facts every atom and every integer is no
+thread: `inherit_from(nosuch)` raises as swipl's, and so do
+`inherit_from(main)` and `inherit_from(1)`, which swipl takes. No goal of
+the set names a thread that is there (NOTDONE.md, "The live acceptance,
+what is open").
+
+PROVED: test/repo.pl GREEN (246 checks; its four thread items GREEN
+against the 3.82.4 build, 16 checks); run-tests.sh program, plan, derive,
+infer, answer and coding GREEN; coding/endpoint/test.pl GREEN; the nine
+arms RED; the live run above.
+
 ## 2.57.1: cicilang 1.6.165 measured against the reasoning's readings
 
 The owner asked for feedback for cicilang. Its latest commit, 1.6.165,

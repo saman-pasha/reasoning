@@ -10,17 +10,21 @@ out of this file; when a release finds a new one, it comes here.
   edited, so a carried library's callee that only such a library defines
   is said, in_library(PI, Lib), and not reached. That is the target's
   design: an autoload of its tier 2 Prolog libraries is Cocolog's to add.
-- **The live acceptance, what is open** (2.47.0; 2.57.0's live test): no
+- **The live acceptance, what is open** (2.47.0; 2.58.0's live run): no
   attempt ends open with no key since 2.47.0, an attempt whose program
   stays open is not built since 2.48.0, and since 2.50.0 the knowledge
   step asks no key a third time, keeps the sibling it holds, and says a
-  table swipl keeps is the reasoning's. In 2.57.0's three live runs each
-  first attempt left 4 of the 23 goals, and the last run 3: goal 21
-  (`alias(main)`, which swipl refuses: the model's table starts empty,
-  where swipl's holds `main`), goal 24 (a detached thread's handle is
-  its alias in swipl) and goal 23 (inherit_from: get_thread() holds goto,
-  which the reasoning does not translate). What is left is the model's
-  facts, and an attempt gives up after its two rounds.
+  table swipl keeps is the reasoning's. 2.58.0's live run answered all 23
+  goals as swipl at its first attempt (3 calls), where 2.57.0's left 3.
+  What is open: the set has no goal of a thread that is there, and with
+  that run's facts `inherit_from(main)` and `inherit_from(1)` raise
+  existence_error where swipl takes them. The model called
+  `symbol_thread_handle` and `THREAD_STATUS_INVALID` gaps, and a gap in a
+  condition goes on as if the condition held, which for a test whose truth
+  is the failure (a status invalid) is the failure. Two steps: goals of a
+  thread that is there in the set (fixtures/thread_create.md), and a gap
+  read as the branch that does not raise, or asked again with that
+  reason.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run
@@ -57,13 +61,12 @@ out of this file; when a release finds a new one, it comes here.
   readings of the 2.44.0 report stand: `T *v;` with no T declared is an
   expression, and a call of a function with no declaration is refused, as
   clang does; c_facts.pl reads the first as a type of a header not read.
-- **The gap of thread_create/3 without model code** (2.36.0):
-  `thread_create(true, _, [inherit_from(nosuch)])` succeeds where swipl
-  raises existence_error(thread, nosuch). swipl's get_thread() walks its
-  thread handles with goto, over atoms its threads are blobs of: the
-  translation refuses goto by name, and the target's thread module has no
-  lookup of a thread by name or alias (its aliases are the predicate's own
-  table now, never freed by thread_join/2, which takes a number alone).
+- **The alias table of thread_create/3 without model code** (2.36.0;
+  2.58.0): get_thread() is read since 2.58.0 (its gotos taken out), so
+  `inherit_from(nosuch)` raises existence_error(thread, nosuch) as
+  swipl's. The aliases are the predicate's own table, filled by swipl's
+  start-up and by `alias(A)`, and never freed by thread_join/2, which
+  takes a number alone and is not the predicate's.
 - **The library kind, what is open** (2.49.0; 2.52.0 marks COMPAT.md and
   counts a cached answer as no call): the tree's lint findings a carry
   makes are acknowledged only where the file proves them harmless (a

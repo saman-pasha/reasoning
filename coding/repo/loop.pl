@@ -961,15 +961,27 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     kind_sibling_text(K, W, SibText),
     (   \+ memberchk(c_reader(own), Options), c_facts_available([]),
         kind_swipl_unit(K, [], _, Unit)
-    ->  Os = [unit(Unit), defined(Ds), spec(OSpec), pred(Name), hosts(Rows)]
-    ;   Os = [defined(Ds), spec(OSpec), pred(Name), hosts(Rows)]
+    ->  Os0 = [unit(Unit), defined(Ds), spec(OSpec), pred(Name), hosts(Rows)]
+    ;   Os0 = [defined(Ds), spec(OSpec), pred(Name), hosts(Rows)]
     ),
+    %% (2.58.0) what swipl's start-up puts in the tables
+    loop_startup(Srcs, Ds, Os0, Os),
     Ask = ask(PI, CName, [], Text, M, Rows, SibText),
     (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs)
     ->  loop_facts_repair(Task, Options, N, 0, [], Ask, Text, CName, Os, Spec, PI, Differs, Facts0, Facts1)
     ;   Facts1 = Facts0
     ),
     loop_facts_rounds(Task, Options, N, 1, Ask, Text, CName, Os, Facts1, Facts, Result).
+
+%% (2.58.0) the start-up's entries of the tables (swipl_startup_entries/3),
+%% read from swipl's start-up and the task's sources: startup(Entries) in
+%% the translation's options where there are any
+loop_startup(Srcs, Ds, Os0, Os) :-
+    swipl_startup_texts(STs),
+    findall(T, ( member(S, Srcs), catch(read_file_to_codes(S, Cs), _, fail), atom_codes(T, Cs) ), Ts),
+    append(STs, Ts, All),
+    swipl_startup_entries(All, Ds, Es),
+    (   Es == [] -> Os = Os0 ; append(Os0, [startup(Es)], Os) ).
 
 %% the repair question: the facts that made the last build, the goals it
 %% still answers otherwise, and (2.47.0) the facts that keep out a raise
