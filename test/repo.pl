@@ -803,6 +803,7 @@ text_kind :-
     ->  text_kind_program(P, Es, Ls, Gaps),
         text_kind_reference(P),
         catch(text_kind_clauses(P, Es), E1, check('the Cocolog writer', raised(E1), clauses)),
+        catch(text_kind_entries, E3, check('the Cocolog writer of two entries', raised(E3), clauses)),
         (   repo_checkout(C)
         ->  catch(text_kind_write(C, Spec, R), E2, check('the writer', raised(E2), written)),
             text_kind_loop(C)
@@ -859,6 +860,30 @@ text_kind_shown(T, X) :-
 
 %% the Cocolog writer's clauses, run by a second process: swipl's answers,
 %% the context swipl's names too, and no warning as they load
+%% (2.56.0) a program of two entries written as clauses: each entry a
+%% clause that names itself in a raise's context, as swipl's PL_error()
+%% names the foreign predicate whose C runs, the one called too where its
+%% C calls the other's function
+text_kind_entries :-
+    atom_string(type_error, TyS), atom_string(integer, InS),
+    P = program(me, [function(e1, [param(t, term)], pred,
+                              [ if(t_is(integer, var(t)), [succeed],
+                                   [throw(t_compound(string(TyS), [t_atom(string(InS)), var(t)]))]) ]),
+                     function(e2, [param(t, term)], pred, [ if(call(e1, [var(t)]), [succeed], [fail]) ])]),
+    program_cocolog_clauses(P, [prefix('$m_'), entries([entry(p1, 1, e1), entry(p2, 1, e2)])], Lines),
+    scratch(Dir),
+    atom_concat(Dir, '/half.pl', Half), atom_concat(Dir, '/goals.pl', Goals),
+    atomic_list_concat(Lines, '\n', HT), atom_concat(HT, '\n', HT1),
+    atom_codes(HT1, HCs), write_file_from_codes(Half, HCs),
+    format(atom(Drv), ':- consult(~q).~ngo :- forall(member(G, [p1(1), p1(a), p2(a)]), ( catch(( G -> R = succeeded ; R = failed ), error(F, context(C, _)), R = raised(F, C)), writeq(R), nl )).~n', [Half]),
+    atom_codes(Drv, DCs), write_file_from_codes(Goals, DCs),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), '''~w'' run ''~w'' go 2>&1', [Exe, Goals]),
+    proc_run(Cmd, 120000, Out, _),
+    atom_codes(OA, Out), atomic_list_concat(OLs0, '\n', OA), exclude(==(''), OLs0, OLs),
+    check('(2.56.0) two entries written as clauses: each names itself in a raise''s context, the one called too where it calls the other''s function',
+          OLs, ['succeeded', 'raised(type_error(integer,a),system:p1/1)', 'raised(type_error(integer,a),system:p2/1)']).
+
 text_kind_clauses(P, Es) :-
     program_cocolog_clauses(P, [prefix('$coco_rs_normalize_space_'), entries(Es)], Lines),
     length(Lines, NL),

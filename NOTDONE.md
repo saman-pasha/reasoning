@@ -24,15 +24,15 @@ out of this file; when a release finds a new one, it comes here.
   not ask for takes no held one's place, and the prompt says a table swipl keeps that
   Cocolog has none of is the reasoning's to keep: the knowledge step's
   live run of 2.38.0 found the three.)
-- **The text kind, what is open** (2.45.0): the Cicili writer writes no
-  string, so a program that makes one is written as clauses of the
-  builtins' Prolog half, which run slower than C would; its text is made
-  a character at a time by concatenation, a new string each time, as the
-  IR says (normalize_space/2 of a long text is quadratic). The Cocolog
-  writer writes systems code with predicates, terms and records, not yet
-  with a table, a host function or a list; where a program has more than
-  one entry, a raise's context is unbound. PL_get_text() is read with
-  CVT_ATOMIC alone (the flags normalize_space/2 gives it).
+- **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
+  raise's context): the Cicili writer writes no string, so a program that
+  makes one is written as clauses of the builtins' Prolog half, which run
+  slower than C would; its text is made a character at a time by
+  concatenation, a new string each time, as the IR says (normalize_space/2
+  of a long text is quadratic). The Cocolog writer writes systems code
+  with predicates, terms and records, not yet with a table, a host
+  function or a list. PL_get_text() is read with CVT_ATOMIC alone (the
+  flags normalize_space/2 gives it).
 - **swipl's own C read whole by cicilang** (2.37.0): coding/repo/c_facts.pl
   reads the fixture, the part of pl-thread.c the tests use, in under a
   second. swipl's pl-thread.c itself needs swipl's config.h and the

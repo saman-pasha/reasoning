@@ -106,7 +106,7 @@ pgk_names(Defs, Names) :-
     pgk_sys(sys(P, Entries, _)), !,
     findall(F-Name,
             ( member(function(F, _, _, _), Defs),
-              (   memberchk(entry(Name, _, F), Entries) -> true ; atom_concat(P, F, Name) ) ),
+              (   Entries = [_], memberchk(entry(Name, _, F), Entries) -> true ; atom_concat(P, F, Name) ) ),
             Names).
 pgk_names(Defs, Names) :-
     findall(F-Name,
@@ -1333,13 +1333,41 @@ pgk_sys_text(Program, P, Text) :-
     with_output_to(atom(T1),
                    forall(member(D, Defs),
                           ( D = function(_, _, _, _) -> pgk_function(Program, Names, D) ; true ))),
+    with_output_to(atom(T0), pgk_entry_wrappers(Defs, Names)),
     nb_getval('$pgk_used', Used0),
     pgk_helper_closure(Used0, Used),
     nb_getval('$pgk_sys', sys(_, _, Ctx)),
     with_output_to(atom(T2),
                    forall(( member(B, Used), pgk_sys_helper(B, Ctx, C0) ),
                           ( pgk_rename_helpers(C0, P, C), pgk_print_clause(C) ))),
-    atom_concat(T1, T2, Text).
+    atomic_list_concat([T0, T1, T2], Text).
+
+%% (2.56.0) THE CONTEXT OF A RAISE WHERE A PROGRAM HAS MORE THAN ONE ENTRY.
+%% Each function is written under its `$' name, and each entry is a clause
+%% of its own that calls it under a catch: a raise names no predicate (the
+%% helper raise/1 cannot know whose call it is in), and the catch names
+%% the entry in a context the raise left unbound, as swipl's PL_error()
+%% names the foreign predicate whose C is running -- the entry called,
+%% also where its C calls another entry's function, as the program's own
+%% calls do here. A context bound already is kept.
+pgk_entry_wrappers(Defs, Names) :-
+    (   pgk_sys(sys(_, Es, _)), Es = [_, _|_]
+    ->  forall(( member(entry(N, A, F), Es), memberchk(function(F, Ps, T, _), Defs), memberchk(F-Int, Names) ),
+               ( length(Ps, NP), ( T == pred -> NA = NP ; NA is NP + 1 ),
+                 length(Vs, NA),
+                 pgk_arg_names(Vs, 1, VNs0),
+                 Head =.. [N|Vs], Call =.. [Int|Vs],
+                 % cocolint: C2 -- the ball an entry raised, its context named as swipl's PL_error() names it
+                 Goal = catch(Call, error(EF, EC), ( var(EC) -> throw(error(EF, context(system:N/A, _))) ; throw(error(EF, EC)) )),
+                 append(VNs0, ['Formal'=EF, 'Context'=EC], VNs),
+                 pgk_print(Head, Goal, VNs) ))
+    ;   true
+    ).
+
+pgk_arg_names([], _, []).
+pgk_arg_names([V|Vs], I, [N=V|NVs]) :-
+    format(atom(N), 'A~w', [I]), I1 is I + 1,
+    pgk_arg_names(Vs, I1, NVs).
 
 pgk_sys(S) :- nb_current('$pgk_sys', S0), !, S = S0.
 pgk_sys(none).

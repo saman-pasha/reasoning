@@ -12,6 +12,42 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.56.0: the Cocolog writer names each entry in a raise's context
+
+**The task.** One part of NOTDONE.md's "The text kind, what is open"
+(2.45.0): where a program written as clauses (coding/compiler/cocolog.pl,
+`program_cocolog_clauses/3`) has more than one entry, a raise's context
+was unbound, where swipl's PL_error() names the foreign predicate whose C
+runs.
+
+**What the writer does now**: with two entries or more, each function is
+written under its `$` name, and each entry is a clause of its own that
+calls it under a catch (`pgk_entry_wrappers/2`): a raise whose context is
+unbound gets `context(system:Name/Arity, _)` of the entry called; a
+context bound already is kept. The entry called is the one named also
+where its C calls another entry's function, as swipl names the foreign
+predicate running and not the C function: the program's own calls go to
+the `$` names, never through another entry's clause. A program of one
+entry is written as before, its raise naming it directly.
+
+What stays open of the item: the Cicili writer writes no string (a
+program that makes one is written as clauses); a text is made a character
+at a time by concatenation (normalize_space/2 of a long text is
+quadratic); the Cocolog writer writes no table, host function or list;
+PL_get_text() is read with CVT_ATOMIC alone.
+
+The checks (1 new, 244 in all): two entries' clauses run by another
+process, each raise naming the entry called, the one called too where it
+calls the other's function. Red on each of its two arms (no entry
+clauses; entry clauses with no catch).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (240 checks; the notdone
+section GREEN alone with the 3.82.4 build, its four thread items with
+it: 244); run-tests.sh program, coding and version GREEN at this tree, and
+plan, derive, infer and answer at 2.55.0's (the change is in the
+writer's systems code alone, which they do not write); cocolint 0 HARD,
+0 WARN over the Prolog files changed.
+
 ## 2.55.0: a claim about code that is neither Prolog nor swipl quotes its reference
 
 **The task.** NOTDONE.md's "A claim whose reference is neither Prolog nor
