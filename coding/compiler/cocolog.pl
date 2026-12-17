@@ -3,6 +3,7 @@
 %%     program_cocolog(+Program, -Text)
 %%     program_cocolog_driver(+Program, +ProgramFile, +Calls, -Text)
 %%     program_cocolog_name(+Program, +Function, -Name)
+%%     program_cocolog_clauses(+Program, +Options, -Lines)   (2.45.0, at the end)
 %%
 %% program_cocolog/2 writes a checked program (coding/ir/program.pl) as
 %% the text of a Cocolog file. No model writes any of it: each construct
@@ -72,7 +73,7 @@
 %% case(Id, Outcome), Outcome value(V), raised(Kind), failed or error(E),
 %% as coding/compiler/run.pl reads it.
 
-:- use_module('coding/ir/program.pl').
+:- use_module(library(reasoning/coding/ir/program)).
 
 program_cocolog(Program, Text) :-
     pgk_valid(Program),
@@ -101,6 +102,12 @@ program_cocolog_name(program(_, Defs), F, Name) :-
 
 %% ---- names ------------------------------------------------------------------------
 
+pgk_names(Defs, Names) :-
+    pgk_sys(sys(P, Entries, _)), !,
+    findall(F-Name,
+            ( member(function(F, _, _, _), Defs),
+              (   memberchk(entry(Name, _, F), Entries) -> true ; atom_concat(P, F, Name) ) ),
+            Names).
 pgk_names(Defs, Names) :-
     findall(F-Name,
             ( member(function(F, Ps, _, _), Defs),
@@ -161,7 +168,11 @@ pgk_aux_name(Target, Name) :-
     nb_getval('$pgk_aux', N0),
     N is N0 + 1,
     nb_setval('$pgk_aux', N),
-    format(atom(Name), '~w__~w', [Target, N]).
+    (   pgk_sys(sys(P, _, _)), \+ sub_atom(Target, 0, _, _, P)
+    ->  atom_concat(P, Target, T1)
+    ;   T1 = Target
+    ),
+    format(atom(Name), '~w__~w', [T1, N]).
 
 %% ---- the file ---------------------------------------------------------------------
 
@@ -511,9 +522,9 @@ pgk_function(Program, Names, function(F, Ps, T, Body)) :-
     pgk_fresh('Return', Out, Sc1, Sc2),
     Ctx = x(Program, Names, Target),
     pgk_stmts(Body, Ctx, Env, k(T, Out, ret), Goal, Sc2, sc(_, VNs), Aux, []),
-    append(Vars, [Out], Args),
+    (   T == pred -> Args = Vars ; append(Vars, [Out], Args) ),
     Head =.. [Target|Args],
-    pgk_comment(Target, Ps, T),
+    (   pgk_sys(sys(_, _, _)) -> true ; pgk_comment(Target, Ps, T) ),
     pgk_print(Head, Goal, VNs),
     forall(member(aux(H, G, V), Aux), pgk_print(H, G, V)).
 
@@ -595,9 +606,9 @@ pgk_stmts([S|Rest], Ctx, Env, K, Goal, Sc0, Sc, A0, A) :-
 
 pgk_end(ret, none, Out, _, Out = none) :- !.
 pgk_end(ret, _, _, _, throw(program_error(missing_return))).
-pgk_end(jump(P, Ls), _, Out, Env, Goal) :-
+pgk_end(jump(P, Ls), T, Out, Env, Goal) :-
     pgk_values(Ls, Env, Xs),
-    append(Xs, [Out], Args),
+    pgk_out_arg(T, Xs, Out, Args),
     Goal =.. [P|Args].
 
 %% The values of names, the variables themselves (findall/3 would copy
@@ -634,6 +645,39 @@ pgk_stmt(return(E), _, Ctx, Env, k(T, Out, _), Goal, Sc0, Sc, A, A) :-
     pgk_and(Pre, Set, Goal).
 pgk_stmt(return, _, _, _, k(_, Out, _), Out = none, Sc, Sc, A, A).
 pgk_stmt(raise(Kind), _, _, _, _, throw(program_error(Kind)), Sc, Sc, A, A).
+%% ---- systems code (since 2.45.0; program_cocolog_clauses/3) -----------------------
+%% A predicate's ends are true and fail; a raise is the program's raise
+%% helper, which makes swipl's ISO error with the context of the entry; a
+%% record is a term of its fields, each set by setarg/3 (undone where the
+%% call fails, as the IR says).
+pgk_stmt(succeed, _, _, _, _, true, Sc, Sc, A, A).
+pgk_stmt(fail, _, _, _, _, fail, Sc, Sc, A, A).
+pgk_stmt(throw(E), _, Ctx, Env, _, Goal, Sc0, Sc, A, A) :-
+    pgk_args([E], [term], Ctx, Env, [X], Pre, Sc0, Sc),
+    pgk_helper(raise, H), G =.. [H, X],
+    pgk_and(Pre, G, Goal).
+pgk_stmt(throw(E, context(string(P), int(Ar), M)), _, Ctx, Env, _, Goal, Sc0, Sc, A, A) :-
+    pgk_args([E], [term], Ctx, Env, [X], Pre, Sc0, Sc),
+    atom_string(PA, P),
+    (   M = string(MS) -> atom_string(MA, MS) ; true ),
+    % cocolint: C2 -- the goal the written program throws, the context swipl's PL_error() makes; no ball is matched here
+    pgk_and(Pre, throw(error(X, context(PA/Ar, MA))), Goal).
+pgk_stmt(set_field(var(V), F, E), Rest, Ctx, Env, K, Goal, Sc0, Sc, A0, A) :-
+    memberchk(e(V, XV, rec(RN)), Env),
+    Ctx = x(Program, _, _),
+    pgk_field(Program, RN, F, P, FT),
+    pgk_args([E], [FT], Ctx, Env, [X], Pre, Sc0, Sc1),
+    pgk_stmts(Rest, Ctx, Env, K, GRest, Sc1, Sc, A0, A),
+    pgk_and(Pre, setarg(P, XV, X), G1),
+    pgk_and(G1, GRest, Goal).
+pgk_stmt(reset(var(V)), Rest, Ctx, Env, K, Goal, Sc0, Sc, A0, A) :-
+    memberchk(e(V, XV, rec(RN)), Env),
+    Ctx = x(program(_, Defs), _, _),
+    memberchk(record(RN, Fs), Defs),
+    pgk_field_goals(Fs, 1, setarg, XV, Sets),
+    pgk_conj(Sets, G0),
+    pgk_stmts(Rest, Ctx, Env, K, GRest, Sc0, Sc, A0, A),
+    pgk_and(G0, GRest, Goal).
 pgk_stmt(do(call(G, As)), Rest, Ctx, Env, K, Goal, Sc0, Sc, A0, A) :-
     pgk_expr(call(G, As), Ctx, Env, _, _, Pre, Sc0, Sc1),
     pgk_stmts(Rest, Ctx, Env, K, GRest, Sc1, Sc, A0, A),
@@ -644,11 +688,11 @@ pgk_stmt(if(C, Th, El), Rest, Ctx, Env, K, Goal, Sc0, Sc, A0, A) :-
     (   Rest == []
     ->  pgk_stmts(Th, Ctx, EnvYes, K, GT, Sc1, Sc2, A0, A1),
         pgk_stmts(El, Ctx, EnvNo, K, GE, Sc2, Sc, A1, A)
-    ;   program_ends(Th)
+    ;   pgk_ends(Th)
     ->  pgk_stmts(Th, Ctx, EnvYes, K, GT, Sc1, Sc2, A0, A1),
         append(El, Rest, ElRest),
         pgk_stmts(ElRest, Ctx, EnvNo, K, GE, Sc2, Sc, A1, A)
-    ;   program_ends(El)
+    ;   pgk_ends(El)
     ->  append(Th, Rest, ThRest),
         pgk_stmts(ThRest, Ctx, EnvYes, K, GT, Sc1, Sc2, A0, A1),
         pgk_stmts(El, Ctx, EnvNo, K, GE, Sc2, Sc, A1, A)
@@ -675,7 +719,7 @@ pgk_stmt(while(C, B), Rest, Ctx, Env, K, Goal, Sc, Sc, A0, A) :-
     A0 = [aux(Head, (GC -> GB ; GR), VNs)|A1],
     pgk_stmts(B, Ctx, LYes, k(T, LOut, jump(L, Ls)), GB, LSc2, LSc3, A1, A2),
     pgk_stmts(Rest, Ctx, LNo, k(T, LOut, Next), GR, LSc3, sc(_, VNs), A2, A),
-    append(LVars, [LOut], Args),
+    pgk_out_arg(T, LVars, LOut, Args),
     Head =.. [L|Args].
 
 %% A variable that is the value of a name: never bound in place of the
@@ -702,8 +746,13 @@ pgk_meet(If, Rest, Ctx, Env, k(T, _, Next), J, Ls, A0, A) :-
     pgk_fresh('Return', JOut, JSc0, JSc1),
     A0 = [aux(Head, GR, VNs)|A1],
     pgk_stmts(Rest, Ctx, JEnv, k(T, JOut, Next), GR, JSc1, sc(_, VNs), A1, A),
-    append(JVars, [JOut], Args),
+    pgk_out_arg(T, JVars, JOut, Args),
     Head =.. [J|Args].
+
+%% A predicate (since 2.45.0) has no value: its loops and meeting
+%% predicates take no argument for one.
+pgk_out_arg(pred, Xs, _, Xs) :- !.
+pgk_out_arg(_, Xs, Out, Args) :- append(Xs, [Out], Args).
 
 pgk_next_reads(ret, []).
 pgk_next_reads(jump(_, Ls), Ls).
@@ -756,7 +805,8 @@ pgk_expr(string(S), _, _, val(S), string, true, Sc, Sc).
 pgk_expr(slice(S, I, J), Ctx, Env, val(X), string, Pre, Sc0, Sc) :- !,
     pgk_args([S, I, J], [string, int, int], Ctx, Env, [XS, XI, XJ], PreA, Sc0, Sc1),
     pgk_temp('Text', X, Sc1, Sc),
-    pgk_and(PreA, slice__(XS, XI, XJ, X), Pre).
+    pgk_helper(slice, H), G =.. [H, XS, XI, XJ, X],
+    pgk_and(PreA, G, Pre).
 pgk_expr(list(ET, Items), Ctx, Env, val(list__(N, B)), list(ET), Pre, Sc0, Sc) :- !,
     length(Items, N),
     length(Ts, N),
@@ -803,6 +853,70 @@ pgk_expr(lend(L), Ctx, Env, val(X), list(ET), Pre, Sc0, Sc) :- !,
     pgk_args([L], [list(ET)], Ctx, Env, [XL], PreA, Sc0, Sc1),
     pgk_temp('List', X, Sc1, Sc),
     pgk_and(PreA, lend__(XL, X), Pre).
+%% systems code (since 2.45.0): a predicate's call is a bool; a term is
+%% made or read by a goal, the readers by the program's helpers, which
+%% raise the IR's error where the IR raises one; a record is made by
+%% functor/3 (a term of its own at each making, never one the clause
+%% holds) and its fields read by arg/3
+pgk_expr(call(G, As), Ctx, Env, val(X), bool, Pre, Sc0, Sc) :-
+    pgk_pred(Ctx, G), !,
+    pgk_test(call(G, As), Ctx, Env, Call, Sc0, Sc1),
+    pgk_temp('Bool', X, Sc1, Sc),
+    Pre = ( Call -> X = true ; X = false ).
+pgk_expr(E, Ctx, Env, val(X), bool, Pre, Sc0, Sc) :-
+    pgk_term_test(E), !,
+    pgk_test(E, Ctx, Env, G, Sc0, Sc1),
+    pgk_temp('Bool', X, Sc1, Sc),
+    Pre = ( G -> X = true ; X = false ).
+pgk_expr(t_string(S), Ctx, Env, val(X), term, Pre, Sc0, Sc) :- !,
+    pgk_args([S], [string], Ctx, Env, [X], Pre, Sc0, Sc).
+pgk_expr(t_int(I), Ctx, Env, val(X), term, Pre, Sc0, Sc) :- !,
+    pgk_args([I], [int], Ctx, Env, [X], Pre, Sc0, Sc).
+pgk_expr(t_nil, _, _, val([]), term, true, Sc, Sc) :- !.
+pgk_expr(t_var, _, _, val(X), term, true, Sc0, Sc) :- !,
+    pgk_temp('T', X, Sc0, Sc).
+pgk_expr(t_atom(S), Ctx, Env, val(X), term, Pre, Sc0, Sc) :- !,
+    pgk_args([S], [string], Ctx, Env, [XS], PreA, Sc0, Sc1),
+    pgk_temp('Atom', X, Sc1, Sc),
+    pgk_and(PreA, atom_string(X, XS), Pre).
+pgk_expr(t_cons(H, R), Ctx, Env, val(X), term, Pre, Sc0, Sc) :- !,
+    pgk_args([H, R], [term, term], Ctx, Env, [XH, XR], PreA, Sc0, Sc1),
+    pgk_temp('List', X, Sc1, Sc),
+    pgk_and(PreA, X = [XH|XR], Pre).
+pgk_expr(t_compound(string(N), []), _, _, val(A), term, true, Sc, Sc) :- !,
+    atom_string(A, N).
+pgk_expr(t_compound(string(N), As), Ctx, Env, val(X), term, Pre, Sc0, Sc) :- !,
+    length(As, K), length(Ts, K), maplist(=(term), Ts),
+    pgk_args(As, Ts, Ctx, Env, Xs, PreA, Sc0, Sc1),
+    atom_string(A, N), T =.. [A|Xs],
+    pgk_temp('Term', X, Sc1, Sc),
+    pgk_and(PreA, X = T, Pre).
+pgk_expr(t_compound(N, As), Ctx, Env, val(X), term, Pre, Sc0, Sc) :- !,
+    length(As, K), length(Ts, K), maplist(=(term), Ts),
+    pgk_args([N|As], [string|Ts], Ctx, Env, [XN|Xs], PreA, Sc0, Sc1),
+    pgk_temp('Name', XA, Sc1, Sc2),
+    pgk_temp('Term', X, Sc2, Sc),
+    pgk_and(PreA, (atom_string(XA, XN), X =.. [XA|Xs]), Pre).
+pgk_expr(E, Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
+    pgk_term_reader(E, Base, Args, PTs, T, Temp), !,
+    pgk_args(Args, PTs, Ctx, Env, Xs, PreA, Sc0, Sc1),
+    pgk_temp(Temp, X, Sc1, Sc),
+    pgk_helper(Base, H), append(Xs, [X], HAs), G =.. [H|HAs],
+    pgk_and(PreA, G, Pre).
+pgk_expr(new_record(RN), Ctx, _, val(X), rec(RN), Pre, Sc0, Sc) :- !,
+    Ctx = x(program(_, Defs), _, _),
+    memberchk(record(RN, Fs), Defs),
+    length(Fs, N),
+    pgk_record_name(RN, F),
+    pgk_temp('Rec', X, Sc0, Sc),
+    pgk_field_goals(Fs, 1, arg, X, Sets),
+    pgk_conj([functor(X, F, N)|Sets], Pre).
+pgk_expr(field(var(V), F), Ctx, Env, val(X), FT, arg(P, XV, X), Sc0, Sc) :- !,
+    memberchk(e(V, XV, rec(RN)), Env),
+    Ctx = x(Program, _, _),
+    pgk_field(Program, RN, F, P, FT),
+    pgk_capital(F, Cap),
+    pgk_temp(Cap, X, Sc0, Sc).
 pgk_expr(var(V), _, Env, val(X), T, true, Sc, Sc) :-
     memberchk(e(V, X, T), Env).
 pgk_expr(call(G, As), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
@@ -826,7 +940,8 @@ pgk_expr(binary(concat, A, B), Ctx, Env, val(X), T, Pre, Sc0, Sc) :- !,
 pgk_expr(binary(code_at, A, B), Ctx, Env, val(X), int, Pre, Sc0, Sc) :- !,
     pgk_args([A, B], [string, int], Ctx, Env, [XA, XB], PreA, Sc0, Sc1),
     pgk_temp('Code', X, Sc1, Sc),
-    pgk_and(PreA, code_at__(XA, XB, X), Pre).
+    pgk_helper(code_at, H), G =.. [H, XA, XB, X],
+    pgk_and(PreA, G, Pre).
 pgk_expr(binary(Op, A, B), Ctx, Env, val(X), bool, Pre, Sc0, Sc) :-
     pgk_bool_op(Op), !,
     pgk_test(binary(Op, A, B), Ctx, Env, G, Sc0, Sc1),
@@ -846,7 +961,8 @@ pgk_expr(unary(len, A), Ctx, Env, val(X), int, Pre, Sc0, Sc) :- !,
     (   AT == string -> G = string_length(XA, X) ; G = len__(XA, X) ),
     pgk_and(PreA, G, Pre).
 pgk_expr(unary(Op, A), Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
-    pgk_string_op(Op, AT, T, Temp, Name), !,
+    pgk_string_op(Op, AT, T, Temp, Base), !,
+    pgk_helper(Base, Name),
     pgk_args([A], [AT], Ctx, Env, [XA], PreA, Sc0, Sc1),
     pgk_temp(Temp, X, Sc1, Sc),
     G =.. [Name, XA, X],
@@ -867,9 +983,9 @@ pgk_bool_op(Op) :- memberchk(Op, [eq, ne, lt, le, gt, ge, and, or]).
 
 %% A unary string operation: its argument's type, its type, the base of
 %% its value's name and the predicate that makes the value.
-pgk_string_op(char, int, string, 'Text', char__).
-pgk_string_op(str, int, string, 'Text', str__).
-pgk_string_op(parse, string, int, 'Number', parse__).
+pgk_string_op(char, int, string, 'Text', char).
+pgk_string_op(str, int, string, 'Text', str).
+pgk_string_op(parse, string, int, 'Number', parse).
 
 pgk_op(add, +).
 pgk_op(sub, -).
@@ -963,6 +1079,29 @@ pgk_test(binary(or, A, B), Ctx, Env, (GA ; GB), Sc0, Sc) :- !,
     pgk_test(B, Ctx, EnvB, GB, Sc1, Sc).
 pgk_test(unary(not, A), Ctx, Env, \+ GA, Sc0, Sc) :- !,
     pgk_test(A, Ctx, Env, GA, Sc0, Sc).
+%% systems code (since 2.45.0): a predicate's call is its goal; a term's
+%% kind, a unification, identity and one cell are Cocolog's own tests
+pgk_test(call(G, As), Ctx, Env, Goal, Sc0, Sc) :-
+    pgk_pred(Ctx, G), !,
+    Ctx = x(Program, Names, _),
+    once(program_signature(Program, G, PTs, _)),
+    pgk_args(As, PTs, Ctx, Env, Vals, PreA, Sc0, Sc),
+    memberchk(G-Target, Names),
+    Call =.. [Target|Vals],
+    pgk_and(PreA, Call, Goal).
+pgk_test(t_is(K, A), Ctx, Env, Goal, Sc0, Sc) :- !,
+    pgk_args([A], [term], Ctx, Env, [X], PreA, Sc0, Sc),
+    pgk_kind(K, X, G),
+    pgk_and(PreA, G, Goal).
+pgk_test(unify(A, B), Ctx, Env, Goal, Sc0, Sc) :- !,
+    pgk_args([A, B], [term, term], Ctx, Env, [XA, XB], PreA, Sc0, Sc),
+    pgk_and(PreA, XA = XB, Goal).
+pgk_test(term_eq(A, B), Ctx, Env, Goal, Sc0, Sc) :- !,
+    pgk_args([A, B], [term, term], Ctx, Env, [XA, XB], PreA, Sc0, Sc),
+    pgk_and(PreA, XA == XB, Goal).
+pgk_test(same_cell(A, B), Ctx, Env, Goal, Sc0, Sc) :- !,
+    pgk_args([A, B], [term, term], Ctx, Env, [XA, XB], PreA, Sc0, Sc),
+    pgk_and(PreA, same_term(XA, XB), Goal).
 pgk_test(binary(Op, A, B), Ctx, Env, Goal, Sc0, Sc) :-
     pgk_compare(Op, F), !,
     pgk_expr(A, Ctx, Env, RA, TA, PA, Sc0, Sc1),
@@ -1022,6 +1161,13 @@ pgk_print(Head, Body, VNs0) :-
     reverse(VNs0, Oldest),
     pgk_names_of(Oldest, Occ, [], VNs),
     Opts = [quoted(true), variable_names(VNs), spacing(next_argument)],
+    (   pgk_sys(sys(_, _, _))
+    ->  (   Body == true -> C = Head ; C = (Head :- Body) ),
+        write_term(C, Opts), write('.'), nl
+    ;   pgk_print_laid(Head, Body, Opts)
+    ).
+
+pgk_print_laid(Head, Body, Opts) :-
     write_term(Head, Opts),
     (   Body == true
     ->  true
@@ -1142,3 +1288,266 @@ pgk_driver(Program, Names, File, Calls) :-
 pgk_arg_as(float, A, F) :- integer(A), !, F is float(A).
 pgk_arg_as(list(T), A, L) :- is_list(A), !, maplist(pgk_arg_as(T), A, L).
 pgk_arg_as(_, A, A).
+
+%% ---- systems code (since 2.45.0) --------------------------------------------------
+%%
+%%     program_cocolog_clauses(+Program, +Options, -Lines)
+%%
+%% A program of systems code (a predicate, terms, records; not a table, a
+%% host or a list yet) written as clauses for a system's Prolog half, one
+%% clause a line: Options prefix(P), the start of every name the program
+%% makes (`$coco_rs_normalize_space_'), and entries(Es), each
+%% entry(Name, Arity, F), the function F written under the public name
+%% Name. A raise is error(Formal, context(system:Name/Arity, _)) where the
+%% program has one entry, as swipl's PL_error() names the foreign
+%% predicate it raises in; with more than one, the context is unbound.
+%% The lines begin by setting double_quotes to string and end by setting
+%% it back to codes, so a string of the IR is a Cocolog string.
+
+program_cocolog_clauses(Program, Options, Lines) :-
+    program_check(Program, Errors),
+    (   Errors == [] -> true
+    ;   throw(error(invalid_program(Errors), program_cocolog_clauses/3))
+    ),
+    program_systems(Program, Sys),
+    subtract(Sys, [pred, term, record], Bad0),
+    (   program_has_lists(Program) -> Bad = [list|Bad0] ; Bad = Bad0 ),
+    (   Bad == [] -> true
+    ;   throw(error(invalid_program([systems_code(cocolog, Bad)]), program_cocolog_clauses/3))
+    ),
+    memberchk(prefix(P), Options),
+    (   memberchk(entries(Es), Options) -> true ; Es = [] ),
+    (   Es = [entry(N, A, _)] -> Ctx = context(system:N/A, _) ; true ),
+    setup_call_cleanup(nb_setval('$pgk_sys', sys(P, Es, Ctx)),
+                       pgk_sys_text(Program, P, Text),
+                       nb_setval('$pgk_sys', none)),
+    atomic_list_concat(Ls0, '\n', Text),
+    exclude(==(''), Ls0, Ls1),
+    append([[':- set_prolog_flag(double_quotes, string).'], Ls1,
+            [':- set_prolog_flag(double_quotes, codes).']], Lines).
+
+pgk_sys_text(Program, P, Text) :-
+    Program = program(_, Defs),
+    pgk_names(Defs, Names),
+    nb_setval('$pgk_used', []),
+    with_output_to(atom(T1),
+                   forall(member(D, Defs),
+                          ( D = function(_, _, _, _) -> pgk_function(Program, Names, D) ; true ))),
+    nb_getval('$pgk_used', Used0),
+    pgk_helper_closure(Used0, Used),
+    nb_getval('$pgk_sys', sys(_, _, Ctx)),
+    with_output_to(atom(T2),
+                   forall(( member(B, Used), pgk_sys_helper(B, Ctx, C0) ),
+                          ( pgk_rename_helpers(C0, P, C), pgk_print_clause(C) ))),
+    atom_concat(T1, T2, Text).
+
+pgk_sys(S) :- nb_current('$pgk_sys', S0), !, S = S0.
+pgk_sys(none).
+
+%% A helper's name: Base__ in a program's file, the prefix and Base in
+%% systems code, where the use is noted so the helper is written after
+pgk_helper(Base, Name) :-
+    pgk_sys(sys(P, _, _)), !,
+    atom_concat(P, Base, Name),
+    nb_getval('$pgk_used', U0),
+    (   memberchk(Base, U0) -> true ; nb_setval('$pgk_used', [Base|U0]) ).
+pgk_helper(Base, Name) :-
+    atom_concat(Base, '__', Name).
+
+pgk_helper_closure(U0, U) :-
+    findall(D, ( member(B, U0), pgk_helper_needs(B, D) ), Ds),
+    append(U0, Ds, U1),
+    sort(U1, U2),
+    (   U2 == U0 -> U = U2 ; sort(U0, S0), ( U2 == S0 -> U = U2 ; pgk_helper_closure(U2, U) ) ).
+
+pgk_helper_needs(parse, digit).
+
+pgk_pred(x(Program, _, _), G) :-
+    once(program_signature(Program, G, _, pred)).
+
+pgk_term_test(t_is(_, _)).
+pgk_term_test(unify(_, _)).
+pgk_term_test(term_eq(_, _)).
+pgk_term_test(same_cell(_, _)).
+
+%% A term read by a helper: its base name, its operands and their types,
+%% its type and the base of its value's name.
+pgk_term_reader(t_char(I), t_char, [I], [int], term, 'Atom').
+pgk_term_reader(t_codes(S, R), t_codes, [S, R], [string, term], term, 'List').
+pgk_term_reader(t_chars(S, R), t_chars, [S, R], [string, term], term, 'List').
+pgk_term_reader(atom_text(A), atom_text, [A], [term], string, 'Text').
+pgk_term_reader(atomic_text(A), atomic_text, [A], [term], string, 'Text').
+pgk_term_reader(atom_char(A), atom_char, [A], [term], int, 'Code').
+pgk_term_reader(int_value(A), int_value, [A], [term], int, 'Int').
+pgk_term_reader(functor_name(A), functor_name, [A], [term], string, 'Name').
+pgk_term_reader(functor_arity(A), functor_arity, [A], [term], int, 'Arity').
+pgk_term_reader(arg(I, A), arg_of, [I, A], [int, term], term, 'Arg').
+pgk_term_reader(head(A), head_of, [A], [term], term, 'Head').
+pgk_term_reader(tail(A), tail_of, [A], [term], term, 'Tail').
+
+%% A term's kind as a Cocolog test.
+pgk_kind(var, X, var(X)).
+pgk_kind(atom, X, atom(X)).
+pgk_kind(integer, X, integer(X)).
+pgk_kind(float, X, float(X)).
+pgk_kind(number, X, number(X)).
+pgk_kind(atomic, X, atomic(X)).
+pgk_kind(string, X, string(X)).
+pgk_kind(compound, X, compound(X)).
+pgk_kind(callable, X, callable(X)).
+pgk_kind(cons, X, (compound(X), X = [_|_])).
+pgk_kind(nil, X, X == []).
+
+%% A record's field: its place in the record's term, from 1, and its type.
+pgk_field(program(_, Defs), RN, F, P, FT) :-
+    memberchk(record(RN, Fs), Defs),
+    nth1(P, Fs, field(F, FT, _)), !.
+
+pgk_record_name(RN, F) :-
+    (   pgk_sys(sys(P, _, _)) -> atom_concat(P, RN, F) ; F = RN ).
+
+%% The goals that give each field of a record X its default, in order (a
+%% walk: findall/3 would copy X). arg/3 binds a field of a new record,
+%% and gives none to a field whose default is none; setarg/3 sets each.
+pgk_field_goals([], _, _, _, []).
+pgk_field_goals([field(_, _, D0)|Fs], I, How, X, Gs) :-
+    pgk_default(D0, D),
+    (   How == arg, D0 == none -> Gs = Gs1 ; G =.. [How, I, X, D], Gs = [G|Gs1] ),
+    I1 is I + 1,
+    pgk_field_goals(Fs, I1, How, X, Gs1).
+
+%% A field's default as a Cocolog value: none, a fresh variable.
+pgk_default(int(N), N).
+pgk_default(float(X), X).
+pgk_default(bool(B), B).
+pgk_default(string(S), S).
+pgk_default(none, _).
+
+%% The paths of a predicate end in succeed, fail or a raise as well.
+pgk_ends(Stmts) :-
+    last(Stmts, S),
+    pgk_end_stmt(S).
+
+pgk_end_stmt(return(_)).
+pgk_end_stmt(return).
+pgk_end_stmt(raise(_)).
+pgk_end_stmt(succeed).
+pgk_end_stmt(fail).
+pgk_end_stmt(throw(_)).
+pgk_end_stmt(throw(_, _)).
+pgk_end_stmt(if(_, Th, El)) :- pgk_ends(Th), pgk_ends(El).
+
+%% A clause on a line: quoted, a variable met once `_', the others named.
+pgk_print_clause(C) :-
+    copy_term(C, C1),
+    numbervars(C1, 0, _, [singletons(true)]),
+    write_term(C1, [quoted(true), numbervars(true), spacing(next_argument)]),
+    write('.'), nl.
+
+%% The helpers' names in systems code: the prefix before each.
+pgk_rename_helpers(X, P, Y) :-
+    (   var(X) -> Y = X
+    ;   atom(X) -> ( pgk_sys_helper_name(X) -> atom_concat(P, X, Y) ; Y = X )
+    ;   compound(X)
+    ->  X =.. [F|As],
+        maplist([A, B]>>pgk_rename_helpers(A, P, B), As, Bs),
+        (   pgk_sys_helper_name(F) -> atom_concat(P, F, F1) ; F1 = F ),
+        Y =.. [F1|Bs]
+    ;   Y = X
+    ).
+
+pgk_sys_helper_name(N) :-
+    memberchk(N, [raise, code_at, slice, char, str, parse, digit, t_char, t_codes, t_chars,
+                  atom_text, atomic_text, atom_char, int_value, functor_name, functor_arity,
+                  arg_of, head_of, tail_of]).
+
+%% The helpers of systems code, each written once with its base names; the
+%% prefix is put before them as they are written. raise takes the
+%% program's context, and makes a type error of an unbound culprit an
+%% instantiation error (swipl's PL_error()).
+pgk_sys_helper(raise, Ctx,
+               ( raise(F) :-
+                     (   F = type_error(T, C), var(C), T \== variable
+                     ->  E = instantiation_error
+                     ;   E = F
+                     ),
+                     throw(error(E, Ctx)) )).
+pgk_sys_helper(code_at, _,
+               ( code_at(S, I, C) :-
+                     string_length(S, N),
+                     (   I >= 0, I < N
+                     ->  P is I + 1, string_code(P, S, C)
+                     ;   throw(program_error(index_error))
+                     ) )).
+pgk_sys_helper(slice, _,
+               ( slice(S, I, J, T) :-
+                     string_length(S, N),
+                     (   I >= 0, I =< J, J =< N
+                     ->  L is J - I, sub_string(S, I, L, _, T)
+                     ;   throw(program_error(index_error))
+                     ) )).
+pgk_sys_helper(char, _,
+               ( char(C, S) :-
+                     (   C >= 1, C =< 1114111, \+ ( C >= 55296, C =< 57343 )
+                     ->  string_codes(S, [C])
+                     ;   throw(program_error(invalid_code))
+                     ) )).
+pgk_sys_helper(str, _, ( str(N, S) :- number_codes(N, Cs), string_codes(S, Cs) )).
+pgk_sys_helper(parse, _,
+               ( parse(S, V) :-
+                     string_codes(S, Cs),
+                     (   Cs = [0'-|Ds] -> Sign = neg ; Ds = Cs, Sign = pos ),
+                     (   Ds \== [], \+ ( member(D, Ds), \+ between(0'0, 0'9, D) )
+                     ->  foldl(digit, Ds, 0, V0),
+                         (   Sign == neg -> V = V0 ; V is -V0 )
+                     ;   throw(program_error(not_a_number))
+                     ) )).
+pgk_sys_helper(digit, _, ( digit(D, V0, V) :- V is V0 * 10 - (D - 0'0) )).
+pgk_sys_helper(t_char, _,
+               ( t_char(I, X) :-
+                     (   I >= 0, I =< 1114111 -> char_code(X, I) ; throw(program_error(invalid_code)) ) )).
+pgk_sys_helper(t_codes, _, ( t_codes(S, R, X) :- string_codes(S, Cs), append(Cs, R, X) )).
+pgk_sys_helper(t_chars, _, ( t_chars(S, R, X) :- string_chars(S, Cs), append(Cs, R, X) )).
+pgk_sys_helper(atom_text, _,
+               ( atom_text(A, S) :-
+                     (   atom(A) -> atom_string(A, S)
+                     ;   A == [] -> S = "[]"
+                     ;   throw(program_error(term_kind))
+                     ) )).
+pgk_sys_helper(atomic_text, _,
+               ( atomic_text(A, S) :-
+                     (   string(A) -> S = A
+                     ;   atomic(A) -> format(string(S), '~w', [A])
+                     ;   throw(program_error(term_kind))
+                     ) )).
+pgk_sys_helper(atom_char, _,
+               ( atom_char(A, C) :-
+                     (   atom(A) -> ( atom_length(A, 1) -> char_code(A, C) ; C = -1 )
+                     ;   A == [] -> C = -1
+                     ;   throw(program_error(term_kind))
+                     ) )).
+pgk_sys_helper(int_value, _,
+               ( int_value(A, I) :- ( integer(A) -> I = A ; throw(program_error(term_kind)) ) )).
+pgk_sys_helper(functor_name, _,
+               ( functor_name(A, S) :-
+                     (   ( atom(A) ; compound(A), \+ A = [_|_] )
+                     ->  functor(A, N, _), atom_string(N, S)
+                     ;   throw(program_error(term_kind))
+                     ) )).
+pgk_sys_helper(functor_arity, _,
+               ( functor_arity(A, N) :-
+                     (   ( atom(A) ; compound(A), \+ A = [_|_] )
+                     ->  functor(A, _, N)
+                     ;   throw(program_error(term_kind))
+                     ) )).
+pgk_sys_helper(arg_of, _,
+               ( arg_of(I, A, X) :-
+                     (   compound(A), \+ A = [_|_]
+                     ->  functor(A, _, N),
+                         (   I >= 1, I =< N -> arg(I, A, X) ; throw(program_error(index_error)) )
+                     ;   throw(program_error(term_kind))
+                     ) )).
+pgk_sys_helper(head_of, _,
+               ( head_of(A, H) :- ( compound(A), A = [H0|_] -> H = H0 ; throw(program_error(term_kind)) ) )).
+pgk_sys_helper(tail_of, _,
+               ( tail_of(A, T) :- ( compound(A), A = [_|T0] -> T = T0 ; throw(program_error(term_kind)) ) )).

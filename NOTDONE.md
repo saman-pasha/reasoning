@@ -62,7 +62,10 @@ out of this file; when a release finds a new one, it comes here.
   the stub's facts the 10 goals as swipl's). GA3, the state, is done
   (2.42.0: char_conversion/2 and current_char_conversion/2 read from
   swipl's C and written whole, no model asked; the 10 goals as swipl's).
-  Next: GA4 and GA5 (REPOSITORY-PLAN.md), then stage 6.
+  GA4, the text, is done (2.45.0: normalize_space/2 read from swipl's C
+  with its own functions and written whole as clauses of the builtins'
+  Prolog half, no model asked; the 15 goals as swipl's). Next: GA5
+  (REPOSITORY-PLAN.md), then stage 6.
 - **The tiers, what is open** (2.43.0): tensorflow's and bigint's modules
   keep a hand-written dispatcher the target's scanners do not read, so
   their names are in no tier of the model. A tier 2 library of Prolog
@@ -74,9 +77,18 @@ out of this file; when a release finds a new one, it comes here.
   facts leave open is said (open(Keys)) and nothing is written: asking the
   knowledge base for such a kind's keys, as the option kind's loop does,
   is not done yet. PL_get_char() reads no string of one character
-  (PL_get_text's CVT_STRING, GA4's text). An error of a predicate the
-  builtins module serves has its context unbound, where swipl's names the
-  predicate.
+  (PL_get_text's CVT_STRING). An error of a predicate the builtins module
+  serves in C has its context unbound, where swipl's names the predicate
+  (one written as clauses names it, 2.45.0).
+- **The text kind, what is open** (2.45.0): the Cicili writer writes no
+  string, so a program that makes one is written as clauses of the
+  builtins' Prolog half, which run slower than C would; its text is made
+  a character at a time by concatenation, a new string each time, as the
+  IR says (normalize_space/2 of a long text is quadratic). The Cocolog
+  writer writes systems code with predicates, terms and records, not yet
+  with a table, a host function or a list; where a program has more than
+  one entry, a raise's context is unbound. PL_get_text() is read with
+  CVT_ATOMIC alone (the flags normalize_space/2 gives it).
 - **The knowledge step's live run, what is open** (2.38.0):
   - the aliases (the sixth try's three goals): the model says Cocolog
     keeps no table of aliases (`threadTable` none), where the stub's facts

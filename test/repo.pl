@@ -29,10 +29,11 @@
 :- use_module(library(reasoning/coding/repo/c_facts)).
 :- use_module(library(reasoning/coding/repo/library_kind)).
 :- use_module(library(reasoning/coding/repo/system_kind)).
+:- use_module(library(reasoning/coding/compiler/cocolog)).
 :- use_module(library(reasoning/coding/repo/tiers)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, loop_rules, loop, kind, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -438,8 +439,10 @@ acceptance_set :-
     ;   format("  SKIP the specifications: they want REPO_CHECKOUT, swipl 9.0.4 and a 3.82.1 build (NOTDONE_BEFORE, ../cocolog)~n", [])
     ),
     acceptance_dry('coding/repo/fixtures/swipl_normalize_space.c', normalize_space, R1),
-    check('normalize_space/2 with no fact: its output to the sink its first argument names is no API fact''s (setupOutputRedirect)',
-          R1, [missing-[redir_context], cond_assign-[setupOutputRedirect], system-[unknown]]),
+    %% since 2.45.0 the text, the separators and the sink are API facts,
+    %% and the file's own functions swipl_system/4's (the section text_kind)
+    check('normalize_space/2 alone, no fact: since 2.45.0 the output to a sink an API fact; all it lacks the file''s own function, which swipl_system/4 translates',
+          R1, [cond_assign-[write_normalize_space]]),
     acceptance_dry('coding/repo/fixtures/swipl_char_conversion.c', pl_char_conversion, R2),
     %% since 2.42.0 PL_get_char is an API fact, and the table and the
     %% redo are swipl_system/4's (the section system_kind): a function
@@ -661,6 +664,167 @@ system_kind_loop(C) :-
         atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Files),
         check('the change: the program, the rows and the clauses in the builtins, the mode table''s line, the test file',
               Files, ['lib/builtins-db.cicili', 'lib/builtins.cicili', 'library/flow/modes.pl', 'test/files/char_conversion_2.pl']),
+        format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
+        proc_run(Clean, 120000, _, _)
+    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
+    ).
+
+%% ---- the text kind (2.45.0, GA4) ---------------------------------------------------
+%%
+%% swipl's normalize_space/2 (pl-ctype.c) made one program from swipl's C:
+%% the text a term is (PL_get_text), read a character at a time; the
+%% output to the sink its first argument names (setupOutputRedirect: an
+%% atom, a string, codes, chars, codes with a tail); the C's own static
+%% functions translated where they are reached. The Cicili writer writes
+%% no string yet, so the system kind writes the program by the Cocolog
+%% writer as clauses of the builtins' Prolog half.
+
+text_kind :-
+    section('the text kind: normalize_space/2 made one program from swipl''s C, written as clauses of the builtins'' Prolog half'),
+    Spec = system([normalize_space/2-normalize_space], 'coding/repo/fixtures/swipl_normalize_space.c', none),
+    (   catch(sk_program(Spec, R0), E0, R0 = raised(E0)) -> R = R0 ; R = failed ),
+    (   R = program(P, Es, Ls, Gaps)
+    ->  text_kind_program(P, Es, Ls, Gaps),
+        text_kind_reference(P),
+        catch(text_kind_clauses(P, Es), E1, check('the Cocolog writer', raised(E1), clauses)),
+        (   repo_checkout(C)
+        ->  catch(text_kind_write(C, Spec, R), E2, check('the writer', raised(E2), written)),
+            text_kind_loop(C)
+        ;   format("  SKIP the kind's writer and loop: no checkout~n", [])
+        )
+    ;   check('normalize_space/2 made one program', R, program)
+    ).
+
+text_kind_program(P, Es, Ls, Gaps) :-
+    program_check(P, Errs), P = program(_, Defs),
+    findall(F, member(function(F, _, _, _), Defs), Fns),
+    findall(Rc-Fs, ( member(record(Rc, Fs0), Defs), findall(F, member(field(F, _, _), Fs0), Fs) ), Rcs),
+    check('one program: the API helpers (the text, the separators, the sink), the predicate, the file''s own three functions; a box for each size_t * and the sink a record',
+          Errs-Rcs-Fns-Es-Ls-Gaps,
+          []-[box-[v], redir-[spec, text]]
+          -[unicode_separator, redir_setup, redir_close, pl_get_text_atomic, normalize_space, write_normalize_space, skip_separators, copy_non_separators]
+          -[entry(normalize_space, 2, normalize_space)]-[]-[]).
+
+%% swipl's answers, with the context swipl's names left out (the
+%% reference's raise has none)
+text_kind_goal(atom(_), ' a\t\tb\n ').
+text_kind_goal(codes(_), ' x\t y ').
+text_kind_goal(chars(_), ab).
+text_kind_goal(codes(_, _), ' a b').
+text_kind_goal(atom(_), 123).
+text_kind_goal(atom(_), '').
+text_kind_goal(atom('a b'), ' a\t b ').
+text_kind_goal(atom(xy), ' a b ').
+text_kind_goal(atom(_), f(x)).
+text_kind_goal(atom(_), _).
+text_kind_goal(foo(_), abc).
+text_kind_goal(_, abc).
+text_kind_goal(atom(_), [97, 32, 32, 98]).
+text_kind_goal(atom(_), 'a\u00A0\u3000b').
+text_kind_goal(atom(_), 'a\u0085b').
+
+text_kind_reference(P) :-
+    findall(O-R, ( text_kind_goal(O, I), program_call(P, normalize_space, [O, I], [], R) ), ORs),
+    findall(X, ( member(O-R, ORs), text_kind_shown(O-R, X) ), Xs),
+    check('the reference answers as swipl: each sink, a number''s text, no text, a test, the errors, swipl''s white space (U+00A0, U+3000; not U+0085)',
+          Xs,
+          ['atom(\'a b\')-succeeded', 'codes([120,32,121])-succeeded', 'chars([a,b])-succeeded',
+           'codes([97,32,98|_],_)-succeeded', 'atom(\'123\')-succeeded', 'atom(\'\')-succeeded',
+           'atom(\'a b\')-succeeded', 'atom(xy)-failed',
+           'atom(_)-raised_error(type_error(atomic,f(x)))', 'atom(_)-raised_error(instantiation_error)',
+           'foo(_)-raised_error(type_error(output,foo(_)))', '_-raised_error(instantiation_error)',
+           'atom(_)-raised_error(type_error(atomic,[97,32,32,98]))', 'atom(\'a b\')-succeeded',
+           'atom(\'a\\x85\\b\')-succeeded']).
+
+%% a term as text, each variable `_'
+text_kind_shown(T, X) :-
+    copy_term(T, T1), term_variables(T1, Vs), maplist(=('$VAR'('_')), Vs),
+    format(atom(X), '~q', [T1]).
+
+%% the Cocolog writer's clauses, run by a second process: swipl's answers,
+%% the context swipl's names too, and no warning as they load
+text_kind_clauses(P, Es) :-
+    program_cocolog_clauses(P, [prefix('$coco_rs_normalize_space_'), entries(Es)], Lines),
+    length(Lines, NL),
+    scratch(Dir),
+    atom_concat(Dir, '/half.pl', Half), atom_concat(Dir, '/goals.pl', Goals),
+    atomic_list_concat(Lines, '\n', HT), atom_concat(HT, '\n', HT1),
+    atom_codes(HT1, HCs), write_file_from_codes(Half, HCs),
+    findall(L, ( text_kind_goal(O, I), format(atom(L), 'g(~q, ~q).', [O, I]) ), GLs),
+    atomic_list_concat(GLs, '\n', GT),
+    format(atom(Drv), ':- consult(~q).~n~w~ngo :- forall(g(O, I), ( catch(( normalize_space(O, I) -> R = succeeded ; R = failed ), E, R = raised(E)), copy_term(O-R, T), numbervars(T, 0, _), writeq(T), nl )).~n', [Half, GT]),
+    atom_codes(Drv, DCs), write_file_from_codes(Goals, DCs),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), '''~w'' run ''~w'' go 2>&1', [Exe, Goals]),
+    proc_run(Cmd, 120000, Out, _),
+    atom_codes(OA, Out), atomic_list_concat(OLs0, '\n', OA), exclude(==(''), OLs0, OLs),
+    check('the Cocolog writer: the program as clauses of a Prolog half (a `$'' name each, the strings Cocolog''s), run by another process with no warning: swipl''s answers, and the context swipl''s errors name',
+          NL-OLs,
+          27-['atom(\'a b\')-succeeded', 'codes([120,32,121])-succeeded', 'chars([a,b])-succeeded',
+              'codes([97,32,98|A],A)-succeeded', 'atom(\'123\')-succeeded', 'atom(\'\')-succeeded',
+              'atom(\'a b\')-succeeded', 'atom(xy)-failed',
+              'atom(A)-raised(error(type_error(atomic,f(x)),context(system:normalize_space/2,B)))',
+              'atom(A)-raised(error(instantiation_error,context(system:normalize_space/2,B)))',
+              'foo(A)-raised(error(type_error(output,foo(B)),context(system:normalize_space/2,C)))',
+              'A-raised(error(instantiation_error,context(system:normalize_space/2,B)))',
+              'atom(A)-raised(error(type_error(atomic,[97,32,32,98]),context(system:normalize_space/2,B)))',
+              'atom(\'a b\')-succeeded', 'atom(\'a\\x85\\b\')-succeeded']).
+
+%% the writer on master's builtins, twice: the clauses between marks in the
+%% Prolog half, nothing else written, a second write in the first's place
+text_kind_write(C, Spec, R) :-
+    scratch(Dir),
+    atom_concat(Dir, '/lib', DL), atom_concat(Dir, '/library', DY), atom_concat(DY, '/flow', DF),
+    make_directory(DL), make_directory(DY), make_directory(DF),
+    Files = ['lib/builtins.cicili', 'lib/builtins-db.cicili', 'library/flow/modes.pl'],
+    forall(member(F, Files),
+           ( format(atom(Sh), 'cd ''~w'' && git show b323c42:~w > ''~w/~w''', [C, F, Dir, F]), proc_run(Sh, 60000, _, 0) )),
+    findall(Tx, ( member(F, Files), atomic_list_concat([Dir, '/', F], FF), read_file_to_codes(FF, Cs), atom_codes(Tx, Cs) ), [_, D0, M0]),
+    sk_write(Spec, R, Dir, Parts),
+    findall(Tx, ( member(F, Files), atomic_list_concat([Dir, '/', F], FF), read_file_to_codes(FF, Cs), atom_codes(Tx, Cs) ), [B1, D1, M1]),
+    sk_write(Spec, R, Dir, _),
+    findall(Tx, ( member(F, Files), atomic_list_concat([Dir, '/', F], FF), read_file_to_codes(FF, Cs), atom_codes(Tx, Cs) ), [B2, D2, M2]),
+    (   [B1, D1, M1] == [B2, D2, M2] -> Again = same ; Again = other ),
+    (   D1 == D0, M1 == M0 -> Else = untouched ; Else = written ),
+    (   sub_atom(B1, L1, _, _, '"normalize_space(A1, A2):-'), sub_atom(B1, M9, _, _, ';; current_module/1 (3.78.0)'), L1 < M9,
+        sub_atom(B1, S1, _, _, '":- set_prolog_flag(double_quotes, string)."'), S1 < L1,
+        sub_atom(B1, E1, _, _, '":- set_prolog_flag(double_quotes, codes)."'), L1 < E1
+    ->  Placed = in_place ; Placed = elsewhere ),
+    check('the writer: the clauses in the Prolog half between marks, strings read as strings in them alone; no row, no program in C, no mode line; a second write in the first''s place',
+          Parts-Placed-Else-Again,
+          [part(clauses, 'lib/builtins.cicili', 27)]-in_place-untouched-same).
+
+%% the loop's stub run to its first patch, on master: the whole change the
+%% reasoning's, no model asked
+text_kind_loop(C) :-
+    (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
+    absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
+    (   notdone_version(BExe, '3.82.1'),
+        (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' )
+    ->  scratch(Dir),
+        os_pid(Pid), format(atom(Task), 'txt~w', [Pid]),
+        atom_concat(Dir, '/work', Work), atom_concat(Dir, '/keep', Keep),
+        format(atom(Prog), '~w/l.pl', [Dir]),
+        absolute_file_name('coding/repo/fixtures/normalize_space.md', Props),
+        absolute_file_name('coding/repo/fixtures/swipl_normalize_space.c', Src),
+        format(atom(Text),
+               ':- use_module(library(reasoning/coding/repo/loop)).~nmain :- loop_start(~q, [checkout(~q), base(b323c42), spec_commit(b323c42), item(\'normalize_space/2\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([])), binary(~q), cases([]), costs(no), commit(none), cicili(~q), knowledge(facts), stop_after(patched(1)), kind(system([normalize_space/2-normalize_space], ~q, none))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), findall(D, member(_-patched(1)-D, Rows), Ds), format("~~q.~~n", [result(Steps, Ds)]).~n',
+               [Task, C, Props, Work, Keep, BExe, Ci, Src, Task]),
+        atom_codes(Text, TCs), write_file_from_codes(Prog, TCs),
+        current_prolog_flag(executable, Exe),
+        format(atom(Cmd), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' 2>''~w/err.txt''', [Dir, Exe, Dir, Prog, Dir]),
+        proc_run(Cmd, 1800000, O, E),
+        atom_codes(A, O),
+        (   catch(term_to_atom(result(Steps, Ds), A), _, fail) -> true ; Steps = A, Ds = [] ),
+        (   Ds = [patch(_, Wr, Fl, _, model(Calls, _, _))] -> true ; Wr = none, Fl = none, Calls = none ),
+        check('the loop to its first patch: the clauses written by the reasoning, nothing open, no model asked',
+              E-Steps-Wr-Fl-Calls,
+              0-[chosen, worktree, based, specified, planned, written, patched(1)]-27-[]-0),
+        format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
+        proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
+        atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Files),
+        check('the change: the clauses in the builtins, the test file',
+              Files, ['lib/builtins.cicili', 'test/files/normalize_space_2.pl']),
         format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
         proc_run(Clean, 120000, _, _)
     ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])

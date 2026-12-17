@@ -490,10 +490,15 @@ writers, and the model answers only questions of fact.
   - **The tiers** (2.43.0, the owner's question): the loop reads the
     target's tier 1 and tier 2 libraries from a commit (tiers.pl), sorts
     a library's missing callees by them and checks each kind's place.
-  - **GA4. Text** (normalize_space/2): loops translated; text read
-    (PL_get_text, a character at a time) and the output to a sink (an
-    atom, a string, codes, chars, codes with a tail) as API facts and
-    forms of the IR.
+  - **GA4. Text** (normalize_space/2). **Done at 2.45.0** (STATUS.md): text read
+    (PL_get_text, a character at a time; swipl's white space) and the
+    output to a sink (an atom, a string, codes, chars, codes with a tail)
+    as API facts and forms of the IR; the file's own static functions
+    translated where they are reached, a scalar handed by its place a
+    record of one field; the Cocolog writer for systems code
+    (predicates, terms, records), which writes the program as clauses of
+    the builtins' Prolog half where the Cicili writer writes no string;
+    from master, with no model asked, the 15 goals as swipl's.
   - **GA5. The live runs**, measured per predicate: the calls, the
     tokens, the facts asked and refused, the goals, the reasoning's
     share.

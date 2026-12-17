@@ -38,11 +38,15 @@
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/library_kind)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
+:- use_module(library(reasoning/coding/compiler/cocolog)).
 
 sk_program(system(Preds, Sources, Setup), Result) :-
     read_file_to_codes(Sources, Cs), atom_codes(Text, Cs),
-    read_file_to_codes(Setup, SCs), atom_codes(SetupText, SCs),
-    swipl_system(Text, Preds, [setup(SetupText), defined(['GET_LD=', 'PRED_LD='])], Result).
+    (   Setup == none -> SOs = []
+    ;   read_file_to_codes(Setup, SCs), atom_codes(SetupText, SCs), SOs = [setup(SetupText)]
+    ),
+    append(SOs, [defined(['GET_LD=', 'PRED_LD='])], Os),
+    swipl_system(Text, Preds, Os, Result).
 
 %% the label of a change: its predicates, `char_conversion/2,
 %% current_char_conversion/2'
@@ -55,7 +59,27 @@ sk_prefix(system([Name/_-_|_], _, _), P) :- atomic_list_concat([coco_rs_, Name, 
 sk_write(Spec, program(Program, Entries, Clauses, _), W, Parts) :-
     sk_label(Spec, Label), sk_prefix(Spec, P),
     findall(entry(CE, F), ( member(entry(_, _, F), Entries), atomic_list_concat([P, entry_, F], CE) ), EOs),
-    program_cicili(Program, [prefix(P)|EOs], Code),
+    (   catch(program_cicili(Program, [prefix(P)|EOs], Code), error(unsupported(_), _), fail)
+    ->  sk_write_c(Spec, Program, Entries, Clauses, Label, P, Code, W, Parts)
+    ;   sk_write_half(Spec, Program, Entries, Clauses, Label, W, Parts)
+    ).
+
+%% (2.45.0) a program the Cicili writer refuses (a string made: it writes
+%% none yet) is written by the Cocolog writer as clauses of the builtins'
+%% Prolog half (coding/compiler/cocolog.pl, program_cocolog_clauses/3),
+%% its names after `$coco_rs_NAME_', a `$' name the engine's own; a
+%% predicate of clauses wants no row and no mode line
+sk_write_half(Spec, Program, Entries, Clauses, Label, W, Parts) :-
+    Spec = system([Name/_-_|_], _, _),
+    atomic_list_concat(['$coco_rs_', Name, '_'], HP),
+    program_cocolog_clauses(Program, [prefix(HP), entries(Entries)], Lines0),
+    append(Lines0, Clauses, Lines),
+    sk_edit(W, 'lib/builtins.cicili', clauses(Label, Lines)),
+    length(Lines, NL),
+    Parts = [part(clauses, 'lib/builtins.cicili', NL)].
+
+sk_write_c(Spec, Program, Entries, Clauses, Label, P, Code, W, Parts) :-
+    Spec = system(_, _, _),
     findall(R, ( member(entry(N, A, F), Entries), atomic_list_concat([P, entry_, F], CE),
                  format(atom(R), '    ("~w" ~w ~w)', [N, A, CE]) ), Rows),
     sk_edit(W, 'lib/builtins-db.cicili', code(Label, Code)),

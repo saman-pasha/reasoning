@@ -112,6 +112,14 @@ swipl_api(end('FALSE'), fail).
 swipl_api(end('TRUE'), succeed).
 %% the C types and what the IR holds of them
 swipl_api(type(term_t), term).
+%% (2.45.0) text and an output (src/os/pl-ctype.c's normalize_space/2):
+%% PL_chars_t a text, read as the IR's string; IOSTREAM * the output a
+%% redir_context names, a record of the program (swipl_api_record/2)
+swipl_api(type('PL_chars_t'), string).
+swipl_api(type('PL_chars_t *'), string).
+swipl_api(type('IOSTREAM *'), rec(redir)).
+swipl_api(type(redir_context), rec(redir)).
+swipl_api(type(size_t), int).
 swipl_api(type(atom_t), string).
 swipl_api(type(int), int).
 swipl_api(type(long), int).
@@ -121,6 +129,12 @@ swipl_api(type(word), int).
 %% names that are nothing to the IR
 swipl_api(nothing('GET_LD'), true).
 swipl_api(nothing('PRED_LD'), true).
+
+%% (2.45.0) the records the API's structures are: a redir_context, its
+%% term and the text written to it; a scalar a function of the sources
+%% is handed the place of (`size_t *i'), a box of one int
+swipl_api_record(redir, record(redir, [field(spec, term, none), field(text, string, string(""))])).
+swipl_api_record(box, record(box, [field(v, int, int(0))])).
 
 %% the functions of the IR an API fact names, as swipl's C defines them
 swipl_api_helper(pl_get_char,
@@ -149,6 +163,45 @@ swipl_api_helper(pl_get_char,
                                     [ assign(ha, atom_char(var(h))),
                                       if(binary(ne, var(ha), int(-1)), [return(var(ha))], []) ], []) ]) ], []) ], []) ]) ]),
         throw(t_compound(string("type_error"), [t_atom(string("character")), var(t)]))
+    ])).
+swipl_api_helper(pl_get_text_atomic,
+    function(pl_get_text_atomic, [param(t, term)], string, [
+        if(t_is(var, var(t)), [throw(t_atom(string("instantiation_error")))], []),
+        if(t_is(atomic, var(t)), [return(atomic_text(var(t)))], []),
+        throw(t_compound(string("type_error"), [t_atom(string("atomic")), var(t)]))
+    ])).
+swipl_api_helper(unicode_separator,
+    function(unicode_separator, [param(c, int)], bool, [
+        if(binary(and, binary(ge, var(c), int(9)), binary(le, var(c), int(13))), [return(bool(true))], []),
+        if(binary(and, binary(ge, var(c), int(8192)), binary(le, var(c), int(8202))), [return(bool(true))], []),
+        if(binary(or, binary(or, binary(or, binary(eq, var(c), int(32)), binary(eq, var(c), int(160))),
+                                  binary(or, binary(eq, var(c), int(5760)), binary(eq, var(c), int(8232)))),
+                       binary(or, binary(or, binary(eq, var(c), int(8233)), binary(eq, var(c), int(8239))),
+                                  binary(or, binary(eq, var(c), int(8287)), binary(eq, var(c), int(12288))))),
+           [return(bool(true))], []),
+        return(bool(false))
+    ])).
+swipl_api_helper(redir_setup,
+    function(redir_setup, [param(r, rec(redir)), param(spec, term)], pred, [
+        if(t_is(var, var(spec)), [throw(t_atom(string("instantiation_error")))], []),
+        if(t_is(compound, var(spec)),
+           [ assign(n, functor_name(var(spec))), assign(a, functor_arity(var(spec))),
+             if(binary(or, binary(and, binary(eq, var(a), int(1)),
+                                       binary(or, binary(or, binary(eq, var(n), string("atom")), binary(eq, var(n), string("string"))),
+                                                  binary(or, binary(eq, var(n), string("codes")), binary(eq, var(n), string("chars"))))),
+                           binary(and, binary(eq, var(a), int(2)), binary(eq, var(n), string("codes")))),
+                [ set_field(var(r), spec, var(spec)), set_field(var(r), text, string("")), succeed ], []) ], []),
+        throw(t_compound(string("type_error"), [t_atom(string("output")), var(spec)]))
+    ])).
+swipl_api_helper(redir_close,
+    function(redir_close, [param(r, rec(redir))], pred, [
+        assign(spec, field(var(r), spec)), assign(s, field(var(r), text)),
+        assign(n, functor_name(var(spec))), assign(a, functor_arity(var(spec))),
+        if(binary(eq, var(n), string("atom")), [ if(unify(arg(int(1), var(spec)), t_atom(var(s))), [succeed], [fail]) ], []),
+        if(binary(eq, var(n), string("string")), [ if(unify(arg(int(1), var(spec)), t_string(var(s))), [succeed], [fail]) ], []),
+        if(binary(eq, var(n), string("chars")), [ if(unify(arg(int(1), var(spec)), t_chars(var(s), t_nil)), [succeed], [fail]) ], []),
+        if(binary(eq, var(a), int(2)), [ if(unify(arg(int(1), var(spec)), t_codes(var(s), arg(int(2), var(spec)))), [succeed], [fail]) ], []),
+        if(unify(arg(int(1), var(spec)), t_codes(var(s), t_nil)), [succeed], [fail])
     ])).
 swipl_api_helper(pl_unify_char,
     function(pl_unify_char, [param(t, term), param(c, int), param(how, int)], pred, [
@@ -193,6 +246,22 @@ swipl_api(raise_call('PL_no_memory', 0), t_compound(string("resource_error"), [t
 swipl_api(getter_raise('PL_get_char', 3), pl_get_char).
 swipl_api(value('PL_unify_char', 3), call(pl_unify_char, ['$1', '$2', '$3'])).
 swipl_api(const('PL_CHAR'), int(1)).
+%% (2.45.0) PL_get_text(T, &Text, CVT_ATOMIC|CVT_EXCEPTION): the text of an
+%% atomic term, raising where T is none; get_chr_from_text(T, &At): the
+%% code at At, At one further, -1 at the end; unicode_separator(C): swipl's
+%% PlBlankW(), the codes swipl 9.0.4 takes for one (asked of swipl itself,
+%% each code point's normalize_space/2); Sputcode(C, Out): C appended to
+%% Out's text, never below 0; setupOutputRedirect(Spec, &Ctx, FALSE) and
+%% closeOutputRedirect(&Ctx): the output a term names (atom, string,
+%% codes, codes with a tail, chars), checked and then unified with the
+%% text; discardOutputRedirect: nothing the IR keeps
+swipl_api(getter_text('PL_get_text', 3), pl_get_text_atomic).
+swipl_api(effect('get_chr_from_text', 2), true).
+swipl_api(value_fn('unicode_separator', 1), call(unicode_separator, [1])).
+swipl_api(effect('Sputcode', 2), true).
+swipl_api(value_fn('setupOutputRedirect', 3), call(redir_setup, [2, 1])).
+swipl_api(value_fn('closeOutputRedirect', 1), call(redir_close, [1])).
+swipl_api(nothing_call('discardOutputRedirect'), true).
 swipl_api(const('PL_CODE'), int(0)).
 swipl_api(const('PL_BYTE'), int(0)).
 %% (2.42.0) a foreign frame: opened, it is nothing to the IR; rewound, the
@@ -226,7 +295,9 @@ swipl_ir(function(_, Params, Body), Options, ir(Stmts, Open), report(Gaps, Missi
     ;   TT = []
     ),
     nb_setval('$si_gtypes', TT),
-    findall(N-T, ( member(param(CT, N), Params), swipl_api(type(CT), T) ), Env0),
+    findall(N-T, ( member(param(CT, N), Params), si_param_type(CT, T) ), Env0),
+    si_boxed_locals(Body, Options, Boxes),
+    nb_setval('$si_boxes', Boxes),
     nb_setval('$si_env', Env0),
     si_options_vars(Body, Options, OVars),
     nb_setval('$si_ovars', OVars),
@@ -404,6 +475,41 @@ si_open_local(decl(CT, N, _)) :- swipl_api(type(CT), T), !, si_env_add(N, T).
 si_open_local(decl(CT, N, _)) :- !, si_type_base(CT, B), si_env_add(N, machine(B)).
 si_open_local(_).
 
+%% (2.45.0) a function of the program's own (mode(fn(Type))): its returns
+si_stmt_(return, Ctx, return) :- si_fn_mode(Ctx, _), !.
+si_stmt_(return(id(B)), Ctx, return(int(V))) :- si_fn_mode(Ctx, int), memberchk(B-V, ['TRUE'-1, 'FALSE'-0, succeed-1, fail-0]), !.
+si_stmt_(return(E), Ctx, return(IE)) :- si_fn_mode(Ctx, T), T \== none, !,
+    si_expr(E, Ctx, IE0), si_as(T, IE0, IE).
+%% a predicate's return of an int local: its truth (not a helper's, inlined:
+%% its returns are the helper's own rule's, si_hreturn/4)
+si_stmt_(return(id(V)), Ctx, if(binary(ne, var(V), int(0)), [succeed], [fail])) :-
+    \+ si_fn_mode(Ctx, _), Ctx = ctx(_, _, Os), \+ memberchk(helper(_, _), Os),
+    si_type(var(V), int), si_local(V), !.
+%% a record's declaration (a redir_context), a boxed scalar's, a text's
+si_stmt_(decl(CT, N, Init), _, Ir) :- swipl_api(type(CT), rec(R)), !,
+    si_env_add(N, rec(R)),
+    ( Init == none -> Ir = assign(N, new_record(R)) ; throw(si_open(system, [CT])) ).
+si_stmt_(decl(CT, N, Init), Ctx, Ir) :- si_boxed(N), !,
+    si_env_add(N, rec(box)),
+    (   Init == none -> Ir = assign(N, new_record(box))
+    ;   ( swipl_api(type(CT), _) -> true ; throw(si_open(system, [CT])) ),
+        si_expr(Init, Ctx, IE0), si_as(int, IE0, IE),
+        Ir = [assign(N, new_record(box)), set_field(var(N), v, IE)]
+    ).
+%% a write through a box: `*i = at'
+si_stmt_(expr(assign('=', un('*', id(P)), E)), Ctx, set_field(var(P), v, IE)) :- si_boxed(P), !,
+    si_expr(E, Ctx, IE0), si_as(int, IE0, IE).
+si_stmt_(expr(assign('=', id(P), E)), Ctx, set_field(var(P), v, IE)) :- si_boxed(P), !,
+    si_expr(E, Ctx, IE0), si_as(int, IE0, IE).
+%% a call of a function of the sources, or of an API function with a
+%% value, for its effect
+si_stmt_(expr(call(id(F), Args)), Ctx, do(IE)) :- si_srcfn(Ctx, F, _), !,
+    si_expr(call(id(F), Args), Ctx, IE).
+%% an int local set from a function of the sources or the API: a truth
+%% made 1 or 0
+si_stmt_(expr(assign('=', id(V), E)), Ctx, Ir) :-
+    E = call(id(F), _), ( si_srcfn(Ctx, F, _) ; swipl_api(value_fn(F, _), _) ), si_local(V), !,
+    si_expr(E, Ctx, IE), si_set_int(V, IE, Ir).
 si_stmt_(expr(assign('=', index(id(A), I), V)), Ctx, table_put(Tb, KE, VE)) :-
     si_cstate(Ctx, A, Tb, Off, VT), !,
     si_expr(I, Ctx, IE0), si_as(int, IE0, IE), si_ckey(IE, Off, KE),
@@ -503,6 +609,23 @@ si_term_arg(A, Ctx, E) :- si_expr(A, Ctx, E).
 %% output read in the same condition, an option given
 si_cond(C, Ctx, IC) :- si_cond(C, Ctx, [], IC).
 
+%% (2.45.0) `(rc = f(...))' as a condition: the assignment made before
+%% it, the condition the local's truth
+si_cond(assign('=', id(V), E), Ctx, _, binary(ne, var(V), int(0))) :-
+    E = call(id(F), _), ( si_srcfn(Ctx, F, _) ; swipl_api(value_fn(F, _), _) ), si_local(V), !,
+    si_expr(E, Ctx, IE), si_set_int(V, IE, Ir), si_list(Ir, Irs),
+    forall(member(S, Irs), si_pre_add(S)).
+%% PL_get_text(T, &V, CVT_ATOMIC|CVT_EXCEPTION): V the text, the call
+%% made before the condition (it raises where T is no atomic term)
+si_cond(call(id(F), [T, un('&', id(V)), Fl]), Ctx, _, bool(true)) :-
+    swipl_api(getter_text(F, 3), H), !,
+    (   Fl == bin('|', id('CVT_ATOMIC'), id('CVT_EXCEPTION')) -> true ; throw(si_open(system, [F])) ),
+    si_term_arg(T, Ctx, IT),
+    si_pre_add(assign(V, call(H, [IT]))), si_env_add(V, string).
+si_cond(call(id(F), Args), Ctx, _, IE) :-
+    ( si_srcfn(Ctx, F, _) ; swipl_api(value_fn(F, _), _) ), !,
+    si_expr(call(id(F), Args), Ctx, IE0),
+    ( si_type(IE0, int) -> IE = binary(ne, IE0, int(0)) ; IE = IE0 ).
 si_cond(C, Ctx, G, IC) :- si_facts_on(Ctx), si_fcond(C, Ctx, G, IC0), !, IC = IC0.
 si_cond(un('!', A), Ctx, G, unary(not, IA)) :- !, si_cond(A, Ctx, G, IA).
 si_cond(bin('&&', A, B), Ctx, G, binary(and, IA, IB)) :- !,
@@ -555,6 +678,28 @@ si_getters(_, G, G).
 
 si_expr(E, Ctx, IE) :- si_expr(E, Ctx, [], IE).
 
+%% (2.45.0) a box read, a text's length, a character, the stream a
+%% redir_context is, the calls of the sources' functions and the API's
+si_expr(id(X), _, _, field(var(X), v)) :- si_boxed(X), !.
+si_expr(un('*', id(P)), _, _, field(var(P), v)) :- si_boxed(P), !.
+si_expr(dot(id(T), length), _, _, unary(len, var(T))) :- si_type(var(T), string), !.
+si_expr(dot(id(R), stream), _, _, var(R)) :- si_type(var(R), rec(redir)), !.
+si_expr(chr(C), _, _, int(C)) :- integer(C), !.
+si_expr(call(id(F), Args), Ctx, _, call(F, IArgs)) :- si_srcfn(Ctx, F, PTs), !,
+    length(Args, N), ( length(PTs, N) -> true ; throw(si_open(system, [F])) ),
+    maplist([PT, A, IA]>>si_arg_for(PT, A, Ctx, IA), PTs, Args, IArgs).
+si_expr(call(id(F), Args), Ctx, _, call(H, IArgs)) :- swipl_api(value_fn(F, N), call(H, Is)), length(Args, N), !,
+    swipl_api_helper(H, function(_, HPs, _, _)),
+    findall(IA, ( nth1(K, Is, I), nth1(I, Args, A), nth1(K, HPs, param(_, PT)), si_arg_for(PT, A, Ctx, IA) ), IArgs).
+si_expr(call(id(F), [T, un('&', id(At))]), Ctx, _, var(Tmp)) :- F == get_chr_from_text, swipl_api(effect(F, 2), _), !,
+    si_expr(T, Ctx, IT0), si_as(string, IT0, IT),
+    si_fresh(chr, Tmp), si_env_add(Tmp, int),
+    si_pre_add(if(binary(lt, var(At), unary(len, IT)),
+                  [assign(Tmp, binary(code_at, IT, var(At))), assign(At, binary(add, var(At), int(1)))],
+                  [assign(Tmp, int(-1))])).
+si_expr(call(id(F), [C, Out]), Ctx, _, int(0)) :- F == 'Sputcode', swipl_api(effect(F, 2), _), !,
+    si_expr(C, Ctx, IC0), si_as(int, IC0, IC), si_arg_for(rec(redir), Out, Ctx, IO),
+    si_pre_add(set_field(IO, text, binary(concat, field(IO, text), unary(char, IC)))).
 si_expr(index(id(A), I), Ctx, G, table_get(Tb, KE)) :- si_cstate(Ctx, A, Tb, Off, _), !,
     si_expr(I, Ctx, G, IE0), si_as(int, IE0, IE), si_ckey(IE, Off, KE).
 si_expr(frg_context, _, _, int_value(var(redo_in))) :- !.
@@ -672,6 +817,7 @@ si_api_name(F) :-
     ;   swipl_api(raise_call(F, _), _) ; memberchk(F, ['PL_error', 'PL_scan_options'])
     ;   swipl_api(getter_raise(F, _), _) ; swipl_api(frame_open(F), _) ; swipl_api(frame_rewind(F), _)
     ;   memberchk(F, ['ForeignControl', 'ForeignContextInt', 'ForeignRedoInt'])
+    ;   swipl_api(getter_text(F, _), _) ; swipl_api(effect(F, _), _) ; swipl_api(value_fn(F, _), _)
     ), !.
 
 %% what a name or a path means; a machine variable alone is none
@@ -841,6 +987,50 @@ si_cstate(ctx(_, _, Os), A, Tb, Off, VT) :-
     ;   memberchk(global(A, _, alias(Tb, Off)), Gs), memberchk(global(Tb, CT, array(_)), Gs)
     ),
     swipl_api(type(CT), VT), !.
+
+%% (2.45.0) a parameter's type: the API's, or a box for a scalar handed by
+%% its place (`size_t *i')
+si_param_type(CT, T) :- swipl_api(type(CT), T), !.
+si_param_type(CT, rec(box)) :- si_scalar_ptr(CT).
+
+si_scalar_ptr(CT) :- memberchk(CT, ['size_t *', 'int *', 'long *', 'int64_t *', 'unsigned int *']).
+
+si_fn_mode(ctx(_, _, Os), T) :- memberchk(mode(fn(T)), Os).
+
+%% the functions of the sources the program holds: F-ParamTypes
+si_srcfn(ctx(_, _, Os), F, PTs) :- memberchk(srcfns(Ss), Os), memberchk(F-PTs, Ss).
+
+si_boxed(V) :- nb_current('$si_boxes', Bs), memberchk(V, Bs), !.
+si_boxed(V) :- nb_getval('$si_env', Env), memberchk(V-T, Env), T == rec(box), !.
+
+%% the locals a function hands by their place to a function of the
+%% sources whose parameter there is a box
+si_boxed_locals(Body, Options, Boxes) :-
+    (   memberchk(srcfns(Ss), Options)
+    ->  findall(X, ( si_sub(Body, call(id(F), Args)), memberchk(F-PTs, Ss),
+                     nth1(K, Args, un('&', id(X))), nth1(K, PTs, rec(box)) ), Bs0),
+        sort(Bs0, Boxes)
+    ;   Boxes = []
+    ).
+
+%% an argument for a parameter of type PT
+si_arg_for(PT, un('&', id(X)), _, var(X)) :- memberchk(PT, [rec(_), string]), !.
+si_arg_for(rec(_), dot(id(R), stream), _, var(R)) :- !.
+si_arg_for(rec(_), id(P), _, var(P)) :- !.
+si_arg_for(term, A, Ctx, IA) :- !, si_term_arg(A, Ctx, IA0), si_as(term, IA0, IA).
+si_arg_for(PT, A, Ctx, IA) :- si_expr(A, Ctx, IA0), si_as(PT, IA0, IA).
+
+%% an int local set from a value: a truth made 1 or 0
+si_set_int(V, IE, Ir) :-
+    (   ( si_type(IE, bool) ; si_type(IE, pred) )
+    ->  Ir = if(IE, [assign(V, int(1))], [assign(V, int(0))])
+    ;   Ir = assign(V, IE)
+    ),
+    si_const_drop(V).
+
+si_fresh(Base, N) :-
+    ( nb_current('$si_fresh', K0) -> true ; K0 = 0 ), K is K0 + 1, nb_setval('$si_fresh', K),
+    format(atom(N), '~w_~w', [Base, K]).
 
 si_ckey(IE, 0, IE) :- !.
 si_ckey(int(N), Off, int(M)) :- !, M is N + Off.
@@ -1019,6 +1209,10 @@ si_type(int(_), int) :- !.
 si_type(bool(_), bool) :- !.
 si_type(int_value(_), int) :- !.
 si_type(atom_char(_), int) :- !.
+si_type(unary(len, _), int) :- !.
+si_type(binary(code_at, _, _), int) :- !.
+si_type(field(var(R), F), T) :- si_type(var(R), rec(Rc)), swipl_api_record(Rc, record(_, Fs)), memberchk(field(F, T, _), Fs), !.
+si_type(call(F, _), T) :- nb_current('$si_srcfn_types', Ts), memberchk(F-T, Ts), !.
 si_type(binary(Op, _, _), int) :- memberchk(Op, [add, sub, mul]), !.
 si_type(table_get(Tb, _), T) :- nb_current('$si_gtypes', TT), memberchk(Tb-T, TT), !.
 si_type(call(H, _), T) :- swipl_api_helper(H, function(_, _, T, _)), !.
@@ -1413,9 +1607,14 @@ swipl_system(Text, Preds, Options, Result) :-
     (   memberchk(defined(D), Options) -> COs = [defined(D)] ; COs = [] ),
     c_globals(Text, COs, Gs),
     (   memberchk(facts(_), Options) -> Os0 = Options ; Os0 = [facts([])|Options] ),
-    Os = [globals(Gs), text(Text)|Os0],
+    si_srcfns(Text, COs, Preds, Ss, FTs),
+    nb_setval('$si_srcfn_types', FTs),
+    Os = [srcfns(Ss), globals(Gs), text(Text)|Os0],
     si_inits(Text, COs, Gs, Os, Inits),
-    findall(R, ( member(P, Preds), si_pred_parts(Text, COs, P, Os, R) ), Rs),
+    findall(R, ( member(P, Preds), si_pred_parts(Text, COs, P, Os, R) ), Rs0),
+    findall(F, ( member(parts(Fs0, _, _, _), Rs0), si_sub(Fs0, call(F, _)), memberchk(F-_, Ss) ), Called0),
+    si_src_reach(Text, COs, Os, Called0, [], SrcRs),
+    append(Rs0, SrcRs, Rs),
     (   member(open(_, _), Rs)
     ->  findall(M, ( member(open(Ms, _), Rs), member(M, Ms) ), Ms0), sort(Ms0, Missing),
         findall(O, ( member(open(_, Os1), Rs), member(O, Os1) ), Open),
@@ -1425,7 +1624,10 @@ swipl_system(Text, Preds, Options, Result) :-
         findall(L, ( member(parts(_, _, Ls, _), Rs), member(L, Ls) ), Clauses),
         findall(G, ( member(parts(_, _, _, Gps), Rs), member(G, Gps) ), Gaps),
         si_api_helpers(Fns0, Hs),
-        append(Hs, Fns0, Fns),
+        append(Hs, Fns0, Fns1),
+        findall(Rc, ( si_sub(Fns1, rec(Rc)) ; si_sub(Fns1, new_record(Rc)) ), Rcs0), sort(Rcs0, Rcs),
+        findall(Def, ( member(Rc, Rcs), swipl_api_record(Rc, Def) ), RDefs),
+        append(RDefs, Fns1, Fns),
         findall(table(Tb, int, VT, Init),
                 ( member(global(Tb, CT, array(_)), Gs), swipl_api(type(CT), VT),
                   once(( si_sub(Fns, X), si_table_op(X, Tb) )),
@@ -1434,6 +1636,49 @@ swipl_system(Text, Preds, Options, Result) :-
         append(Tables, Fns, Defs),
         Preds = [Name0/_-_|_],
         Result = program(program(Name0, Defs), Entries, Clauses, Gaps)
+    ).
+
+%% (2.45.0) the functions of the sources beside the predicates: each
+%% F-ParamTypes, and its type, none where it returns no value, else int
+si_srcfns(Text, COs, Preds, Ss, FTs) :-
+    c_functions(Text, COs, All, _),
+    findall(CN, member(_-CN, Preds), PCs),
+    findall(F-PTs, ( member(F, All), \+ memberchk(F, PCs),
+                     catch(c_function(Text, F, COs, function(_, Ps, _)), _, fail),
+                     findall(PT, ( member(param(CT, _), Ps), ( si_param_type(CT, PT) -> true ; PT = unknown(CT) ) ), PTs) ), Ss),
+    findall(F-T, ( member(F-_, Ss), c_function(Text, F, COs, function(_, _, B)),
+                   ( si_sub(B, return(_)) -> T = int ; T = none ) ), FTs).
+
+%% the functions of the sources the program reaches, each translated in
+%% the mode of a function of its type
+si_src_reach(_, _, _, [], _, []) :- !.
+si_src_reach(Text, COs, Os, [F|Fs], Done, Rs) :-
+    (   memberchk(F, Done)
+    ->  si_src_reach(Text, COs, Os, Fs, Done, Rs)
+    ;   si_src_fun(Text, COs, F, Os, R),
+        (   R = parts(Fns, _, _, _)
+        ->  memberchk(srcfns(Ss), Os),
+            findall(G, ( si_sub(Fns, call(G, _)), memberchk(G-_, Ss) ), New)
+        ;   New = []
+        ),
+        append(Fs, New, Fs1),
+        Rs = [R|Rs1],
+        si_src_reach(Text, COs, Os, Fs1, [F|Done], Rs1)
+    ).
+
+si_src_fun(Text, COs, F, Os, R) :-
+    c_function(Text, F, COs, function(_, Ps, Body)),
+    nb_getval('$si_srcfn_types', FTs), memberchk(F-T, FTs),
+    swipl_ir(function(F, Ps, Body), [mode(fn(T))|Os], ir(Stmts0, Open), report(Gaps, Missing)),
+    (   Open \== [] -> R = open(Missing, Open)
+    ;   findall(P, member(param(_, P), Ps), PNs),
+        si_assemble(Stmts0, PNs, Os, Stmts1),
+        (   last(Stmts1, L), ( L = return ; L = return(_) ) -> Stmts = Stmts1
+        ;   T == none -> append(Stmts1, [return], Stmts)
+        ;   append(Stmts1, [return(int(0))], Stmts)
+        ),
+        findall(param(P, PT), ( member(param(CT, P), Ps), si_param_type(CT, PT) ), IPs),
+        R = parts([function(F, IPs, T, Stmts)], [], [], Gaps)
     ).
 
 si_table_op(table_put(Tb, _, _), Tb).
@@ -1487,7 +1732,8 @@ si_init_run(Body, Gs, Os, TPs) :-
 
 %% a predicate's functions, its rows and its Prolog
 si_pred_parts(Text, COs, Name/Arity-CName, Os, R) :-
-    c_function(Text, CName, COs, function(_, Ps, Body)),
+    c_function(Text, CName, COs, function(_, Ps0, Body0)),
+    si_param_names(Ps0, Body0, Ps, Body),
     (   memberchk(param(control_t, H), Ps)
     ->  si_frg_split(Body, H, FirstB, NextB),
         exclude(=(param(control_t, _)), Ps, TPs),
@@ -1509,6 +1755,21 @@ si_pred_parts(Text, COs, Name/Arity-CName, Os, R) :-
         ;   R0 = fun(Fs, Gps), R = parts(Fs, [entry(Name, Arity, Name)], [], Gps)
         )
     ).
+
+%% (2.45.0) a parameter whose name is no name of the IR (PRED_IMPL's A1)
+%% is named in lower case, in the parameters and in the body
+si_param_names(Ps0, B0, Ps, B) :-
+    findall(X-id(Y), ( member(param(_, X), Ps0), \+ si_ir_name(X), downcase_atom(X, Y) ), Sub),
+    (   Sub == [] -> Ps = Ps0, B = B0
+    ;   findall(param(T, Y), ( member(param(T, X), Ps0), ( memberchk(X-id(Y), Sub) -> true ; Y = X ) ), Ps),
+        si_subst(B0, Sub, B)
+    ).
+
+si_subst(id(X), Sub, Y) :- !, ( memberchk(X-Y0, Sub) -> Y = Y0 ; Y = id(X) ).
+si_subst(X, _, X) :- \+ compound(X), !.
+si_subst(X, Sub, Y) :- X =.. [F|As], maplist([A, B]>>si_subst(A, Sub, B), As, Bs), Y =.. [F|Bs].
+
+si_ir_name(X) :- atom_codes(X, [C|_]), C >= 0'a, C =< 0'z.
 
 %% one function of the program, and the predicates its rewound conditions are
 si_one(Fn, Params, Body, Os, R) :-

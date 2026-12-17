@@ -165,13 +165,17 @@
 %% Expressions, a term made: t_atom(S) and t_string(S) of a string;
 %% t_int(I); t_char(I) (since 2.42.0), the atom of the one character whose
 %% code is I, 0 to 0x10FFFF (swipl's codeToAtom()), else invalid_code;
+%% t_codes(S, R) and t_chars(S, R) (since 2.45.0), the codes or the
+%% one-character atoms of the string S in front of the term R;
 %% t_nil, the empty list; t_cons(H, T); t_var, a fresh
 %% variable; t_compound(Name, Args), Name a string and Args terms (none:
 %% the atom). A term read: t_is(Kind, T), a bool, Kind var, atom,
 %% integer, float, number, atomic, string, compound, callable, cons
 %% (a list's cell) or nil; atom_text(T), a string; int_value(T), an int;
 %% atom_char(T) (since 2.42.0), the code of an atom of one character, -1
-%% of any other atom or [] (swipl's charCode());
+%% of any other atom or [] (swipl's charCode()); atomic_text(T) (since
+%% 2.45.0), the text of an atomic term as swipl writes it (an atom's name,
+%% a string itself, a number), term_kind of any other;
 %% functor_name(T) and functor_arity(T) of an atom or a compound that is
 %% no list cell; arg(I, T), from 1; head(T), tail(T) of a list cell;
 %% unify(A, B), a bool, true where the two unify (bindings kept), false
@@ -689,12 +693,15 @@ pgc_term_expr(t_atom(S), [S], [string], term).
 pgc_term_expr(t_string(S), [S], [string], term).
 pgc_term_expr(t_int(I), [I], [int], term).
 pgc_term_expr(t_char(I), [I], [int], term).
+pgc_term_expr(t_codes(S, R), [S, R], [string, term], term).
+pgc_term_expr(t_chars(S, R), [S, R], [string, term], term).
 pgc_term_expr(t_nil, [], [], term).
 pgc_term_expr(t_var, [], [], term).
 pgc_term_expr(t_cons(H, R), [H, R], [term, term], term).
 pgc_term_expr(atom_text(A), [A], [term], string).
 pgc_term_expr(int_value(A), [A], [term], int).
 pgc_term_expr(atom_char(A), [A], [term], int).
+pgc_term_expr(atomic_text(A), [A], [term], string).
 pgc_term_expr(functor_name(A), [A], [term], string).
 pgc_term_expr(functor_arity(A), [A], [term], int).
 pgc_term_expr(arg(I, A), [I, A], [int, term], term).
@@ -962,6 +969,7 @@ pgy_body_term(X) :-
 
 pgy_term_construct(t_atom/1). pgy_term_construct(t_string/1). pgy_term_construct(t_int/1).
 pgy_term_construct(t_char/1). pgy_term_construct(atom_char/1).
+pgy_term_construct(t_codes/2). pgy_term_construct(t_chars/2). pgy_term_construct(atomic_text/1).
 pgy_term_construct(t_cons/2). pgy_term_construct(t_compound/2). pgy_term_construct(t_is/2).
 pgy_term_construct(atom_text/1). pgy_term_construct(int_value/1). pgy_term_construct(functor_name/1).
 pgy_term_construct(functor_arity/1). pgy_term_construct(arg/2). pgy_term_construct(head/1).
@@ -1431,6 +1439,16 @@ pgi_eval(atom_text(A), Defs, Env, X) :-
     pgi_eval(A, Defs, Env, XA),
     (   atom(XA) -> atom_string(XA, X)
     ;   XA == [] -> X = "[]"
+    ;   throw(program_error(term_kind))
+    ).
+pgi_eval(t_codes(S, R), Defs, Env, X) :-
+    pgi_evals([S, R], Defs, Env, [XS, XR]), string_codes(XS, Cs), append(Cs, XR, X).
+pgi_eval(t_chars(S, R), Defs, Env, X) :-
+    pgi_evals([S, R], Defs, Env, [XS, XR]), string_chars(XS, Cs), append(Cs, XR, X).
+pgi_eval(atomic_text(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    (   string(XA) -> X = XA
+    ;   atomic(XA) -> format(string(X), '~w', [XA])
     ;   throw(program_error(term_kind))
     ).
 pgi_eval(atom_char(A), Defs, Env, X) :-

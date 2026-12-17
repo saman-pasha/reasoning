@@ -12,6 +12,92 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.45.0: text (step GA4)
+
+The general acceptance's text predicate, normalize_space/2, is done from
+master with no line of code from the model and no question to it: the
+reasoning reads swipl's C (src/os/pl-ctype.c) and writes the whole
+change.
+
+- **Text and an output as API facts** (swipl_ir.pl): PL_get_text() with
+  CVT_ATOMIC, the text of an atomic term or swipl's error (an unbound
+  term instantiation_error, any other type_error(atomic, T)); the text
+  read a character at a time (get_chr_from_text: the code at an index,
+  the index one further, -1 at the end); swipl's white space
+  (unicode_separator(): 9 to 13, the space, U+00A0, U+1680, U+2000 to
+  U+200A, U+2028, U+2029, U+202F, U+205F, U+3000, read from swipl, not
+  U+0085); the output to the sink a term names (setupOutputRedirect(),
+  Sputcode(), closeOutputRedirect(): an atom, a string, codes, chars,
+  codes with a tail; another term type_error(output, T), an unbound one
+  instantiation_error), each a function of the IR the program holds.
+- **Three forms of the IR** (program.pl): t_codes(S, R) and t_chars(S, R),
+  a string's codes or characters in front of a term, and atomic_text(T),
+  the text of an atomic term as swipl writes it; in the check, the
+  reference and the Cocolog writer.
+- **The file's own functions** (`swipl_system/4`): a static function of
+  the file a predicate reaches (write_normalize_space(),
+  skip_separators(), copy_non_separators()) is translated as a function
+  of the program, its returns the IR's; a scalar handed by its place
+  (`size_t *`, a local whose address is taken) a record of one field, a
+  box; the API's redir_context a record; a parameter whose name is no
+  name of the IR (PRED_IMPL's A1) named in lower case.
+- **The Cocolog writer writes systems code** (coding/compiler/cocolog.pl,
+  `program_cocolog_clauses/3`): a predicate of the IR a predicate (succeed
+  true, fail fail), a term made or read by a goal or a helper that raises
+  the IR's error where the IR does, a record a term made by functor/3 and
+  set by setarg/3 (a failure undoes it, as the IR says), a raise swipl's
+  ISO error with the context of the program's entry
+  (context(system:normalize_space/2, _), swipl's PL_error()), one clause
+  a line, every name after a prefix (a `$' name, the engine's own), the
+  strings read as strings. Not yet: a table, a host function, a list.
+- **The system kind writes clauses where the Cicili writer cannot**
+  (system_kind.pl): the Cicili writer writes no string, so a program that
+  makes one is written by the Cocolog writer as clauses of the builtins'
+  Prolog half, between marks; no row, no program in C, no mode line (a
+  predicate of clauses wants none). A kind with no setup file is
+  `system(Preds, Sources, none)`.
+
+THE LOOP, END TO END (kind(system([normalize_space/2-normalize_space],
+Src, none)), knowledge(facts), from master, cases flowchart and library):
+one attempt, its 27 lines of the Prolog half written by the reasoning,
+nothing open and no model call; built with `make` at the first try; the
+15 goals of fixtures/normalize_space.md all as swipl's (on master all 15
+differed), and 18 goals more held to swipl's text, the errors' context
+too; flowchart, library and the test file GREEN; accepted at the first
+attempt and documented, the commit 101 lines, the reasoning's share
+100 %. The run built the thread module in its own work tree
+(base_build(modules([thread]))), so the coding-test checkout's library/
+was not touched, where GA3's run put master's thread.so there and back.
+
+Not swipl's: the text is made a character at a time, a new string each
+time, as the IR says, so a long text costs its length squared; swipl's
+predicate is C.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (200 checks, no SKIP; 6
+new, the section `text_kind`: one program and its parts; the reference's
+answers as swipl's, 15 goals; the Cocolog writer's clauses run by a
+second process with no warning, swipl's answers and the context its
+errors name; the writer's place in the Prolog half and a second write in
+the first's place, nothing else written; the loop to its first patch
+with no model asked; the change's files). The dry check of
+`acceptance_set` says what normalize_space/2 lacks alone now: the file's
+own function, which swipl_system/4 translates. test/program.pl,
+test/plan.pl, test/derive.pl, test/infer.pl, test/answer.pl,
+coding/test.pl and test/version.pl GREEN. Eleven arms, each red at its
+check: a parameter named A1 kept (no program: two names the IR
+refuses); the file's own functions not translated (no program); U+00A0
+no white space (the reference, the clauses); a record's defaults set by
+findall/3, on a copy (the clauses, the writer); a predicate's aux
+clauses given a value argument (a load warning: the clauses); the raise
+with no context (the clauses); no fallback from the Cicili writer (the
+writer raises); the double_quotes lines not written (the clauses, the
+writer); a predicate's succeed and fail not taken for ends (the clauses,
+the writer); a kind with no setup file not read (no program); the
+predicate's `return rc' rule taken inside an inlined helper (the first
+full run: thread_create/3's alias check, three checks of the facts'
+section and two of the loop's). cocolint: 0 HARD, 0 WARN over the seven
+files, one acknowledged (a goal the writer builds, no ball matched).
+
 ## 2.44.0: cicilang 1.6.161's answer to the reasoning's report, checked
 
 The owner's request (2026-12-17): pull cicilang and check its points.

@@ -509,10 +509,13 @@ kind_message(option_list(N/A, _, _, _), Parts, Text) :-
 %% (2.42.0) the library kind's and the system kind's words
 kind_message(library(Name, _), _, Text) :-
     format(atom(Text), 'swipl''s library(~w) with its README row, its generators'' lists and their tables (the repository''s own rules), the clauses the facts give, ', [Name]).
-kind_message(system(Preds, _, _), _, Text) :-
+kind_message(system(Preds, _, _), Parts, Text) :-
     findall(PI, ( member(N/A-_, Preds), format(atom(PI), '~w/~w', [N, A]) ), PIs),
     atomic_list_concat(PIs, ', ', PT),
-    format(atom(Text), 'the program of ~w from swipl''s C with its rows, its clauses and its mode line, ', [PT]).
+    (   memberchk(part(program, _, _), Parts)
+    ->  format(atom(Text), 'the program of ~w from swipl''s C with its rows, its clauses and its mode line, ', [PT])
+    ;   format(atom(Text), 'the program of ~w from swipl''s C written as clauses of the builtins'' Prolog half, ', [PT])
+    ).
 
 kind_part_word(reader(_), 'the option reader').
 kind_part_word(autoload(_), 'the autoload row').
