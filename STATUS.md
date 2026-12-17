@@ -12,6 +12,69 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.53.0: the system kind asks the knowledge base, reads a string of one character, and names its errors
+
+**The task.** NOTDONE.md's "The system kind, what is open" (2.42.0), its
+three parts, each a rule of the reasoning now:
+
+- *The parts the API facts leave open are asked* (loop.pl,
+  `loop_system_rounds/8`): through 2.52.0 such a part was said,
+  open(Keys), and nothing was written. With knowledge(facts) the loop now
+  asks the knowledge base for the keys, as the option kind's loop does:
+  the question names the first predicate, its C function and the place,
+  the builtins module (knowledge.pl, `kn_place/2`: "lib/builtins-db.cicili
+  (the builtins module, compiled into the binary)", where it said
+  modules/M/M.cicili), and holds the whole source; a key answered the same
+  way twice is not asked again (2.50.0); three rounds at most, within the
+  loop's calls. The facts go to swipl_system/4 (`sk_program/3`), are kept
+  with the attempt, and an attempt that asked counts its calls.
+- *PL_get_char() reads a string of one character* (PL_get_text's
+  CVT_STRING): a new expression of the IR, `string_char(T)`, the code of
+  a string of one character and -1 of any other term (coding/ir/program.pl,
+  its reference; the Cocolog writer's helper clause; the Cicili writer's
+  helper over coco_m_text), and the API fact of PL_get_char() asks it
+  after the atom's case. `char_conversion("a", c)` with a string, which
+  swipl takes, raised type_error(character, "a") in the reference.
+- *An error of a C row names its predicate*: each entry of a predicate
+  swipl calls a system one gets its row of *error-contexts*
+  (lib/solve.cicili; system_kind.pl, `sk_ectx/4`): ("Name" Arity), and
+  for a nondeterministic predicate's first call and redo a row that maps
+  them to it, (`"$Name_first" 3 :MAP "system" "Name" Arity`), as swipl
+  names system:current_char_conversion/2. A row goes after the rows that
+  share its first word, else before the table's last line of rows
+  (kinds.pl, `kind_ectx_insert_row/4`).
+
+**A build proves the written code**: the loop on the branch's head
+(`88d9c19`, 3.85.0), the specification the fixture's ten goals and three
+more (`atom_string(a, S), char_conversion(S, b), ...`, and each
+predicate's error context), commit none: the change built at its first
+attempt, the Cicili helper `string_char` and the three rows of
+*error-contexts* with it, and all 13 goals answered as swipl's; the cases
+lint and `files:char_conversion_2` green.
+
+A fixture holds the first rule: swipl_char_conversion_open.c, the
+excerpts with one line added that reads swipl's GD->cleaning, which no
+API fact names; the stub answers the two keys, and the loop's first patch
+writes the whole change with one question.
+
+The checks (6 new, 241 in all): string_char/1 in the reference and in
+the two writers; a string of one character read by the program's
+PL_get_char(), a longer one refused; the error-context rows in place and
+written once, the Cicili helper in the program; a row no row shares a
+first word with before the table's last line; the open keys, the facts
+that close them, the question's place; the loop's one question and its
+facts kept. Each red on its arm (nine arms: no string in PL_get_char(),
+no rows, no fallback place, no question, the module's place for the
+builtins, the Cocolog writer's and the Cicili writer's string_char, the
+reference's, an empty target section).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (237 checks; the notdone
+section, unchanged since 2.51.0, GREEN alone with the 3.82.4 build, its
+four thread items with it: 241); run-tests.sh program GREEN at this tree,
+and plan, derive, infer, answer, coding and version GREEN at 2.55.0's
+tree, which holds this code; the build above; cocolint 0 HARD, 0 WARN
+over the Prolog files changed.
+
 ## 2.52.0: the library kind's documents: COMPAT.md, and a cached answer is no call
 
 **The task.** NOTDONE.md's "The library kind, what is open" (2.49.0), its

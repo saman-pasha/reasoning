@@ -284,6 +284,26 @@ cw_helper(P, t_char, T) :-
           (set (nth n u) 0)
           (return (coco_m_new_atom e u))))
 ', [P]).
+%% (2.53.0) the code of a string of one character, -1 of any other term
+%% (PL_get_text's CVT_STRING): no variable, no atom or compound, no
+%% integer, and text coco_m_text reads whole into eight bytes (it reads
+%% no float)
+cw_helper(P, string_char, T) :-
+    format(atom(T),
+'  ;;; the code of a string of one character; -1 of any other term
+  (static)
+  (func ~w_string_char ((coco_engine * e) (size_t t)) (out i64)
+        (let ((char b [8]) (size_t n . 0) (size_t i . 0) (i64 c . -1))
+          (if (coco_m_is_var e t) (return -1))
+          (if (!= (coco_m_functor e t nil) nil) (return -1))
+          (if (coco_m_int e t (aof c)) (return -1))
+          (if (not (coco_m_text e t b 8)) (return -1))
+          (set n (strlen b))
+          (if (== n 0) (return -1))
+          (set c (coco_m_utf8_get b n (aof i)))
+          (if (!= i n) (return -1))
+          (return c)))
+', [P]).
 cw_helper(P, atom_char, T) :-
     format(atom(T),
 '  ;;; the code of an atom of one character; -1 of any other
@@ -672,6 +692,9 @@ cw_expr(t_char(I), Ctx, Pre, C) :- !,
 cw_expr(atom_char(A), Ctx, Pre, C) :- !,
     Ctx = ctx(P, _, _, _, _, _),
     cw_expr(A, Ctx, Pre, CA), cw_need(atom_char), format(atom(C), '(~w_atom_char e ~w)', [P, CA]).
+cw_expr(string_char(A), Ctx, Pre, C) :- !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(A, Ctx, Pre, CA), cw_need(string_char), format(atom(C), '(~w_string_char e ~w)', [P, CA]).
 cw_expr(t_nil, _, [], '(coco_m_nil e)') :- !.
 cw_expr(t_var, _, [], '(coco_m_read_term e "_")') :- !.
 cw_expr(t_compound(string(S), []), Ctx, Pre, C) :- !, cw_expr(t_atom(string(S)), Ctx, Pre, C).

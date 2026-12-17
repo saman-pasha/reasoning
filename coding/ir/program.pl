@@ -173,7 +173,9 @@
 %% integer, float, number, atomic, string, compound, callable, cons
 %% (a list's cell) or nil; atom_text(T), a string; int_value(T), an int;
 %% atom_char(T) (since 2.42.0), the code of an atom of one character, -1
-%% of any other atom or [] (swipl's charCode()); atomic_text(T) (since
+%% of any other atom or [] (swipl's charCode()); string_char(T) (since
+%% 2.53.0), the code of a string of one character, -1 of any other term
+%% (PL_get_text's CVT_STRING in PL_get_char()); atomic_text(T) (since
 %% 2.45.0), the text of an atomic term as swipl writes it (an atom's name,
 %% a string itself, a number), term_kind of any other;
 %% functor_name(T) and functor_arity(T) of an atom or a compound that is
@@ -701,6 +703,7 @@ pgc_term_expr(t_cons(H, R), [H, R], [term, term], term).
 pgc_term_expr(atom_text(A), [A], [term], string).
 pgc_term_expr(int_value(A), [A], [term], int).
 pgc_term_expr(atom_char(A), [A], [term], int).
+pgc_term_expr(string_char(A), [A], [term], int).
 pgc_term_expr(atomic_text(A), [A], [term], string).
 pgc_term_expr(functor_name(A), [A], [term], string).
 pgc_term_expr(functor_arity(A), [A], [term], int).
@@ -968,7 +971,7 @@ pgy_body_term(X) :-
     ), !.
 
 pgy_term_construct(t_atom/1). pgy_term_construct(t_string/1). pgy_term_construct(t_int/1).
-pgy_term_construct(t_char/1). pgy_term_construct(atom_char/1).
+pgy_term_construct(t_char/1). pgy_term_construct(atom_char/1). pgy_term_construct(string_char/1).
 pgy_term_construct(t_codes/2). pgy_term_construct(t_chars/2). pgy_term_construct(atomic_text/1).
 pgy_term_construct(t_cons/2). pgy_term_construct(t_compound/2). pgy_term_construct(t_is/2).
 pgy_term_construct(atom_text/1). pgy_term_construct(int_value/1). pgy_term_construct(functor_name/1).
@@ -1457,6 +1460,9 @@ pgi_eval(atom_char(A), Defs, Env, X) :-
     ;   XA == [] -> X = -1
     ;   throw(program_error(term_kind))
     ).
+pgi_eval(string_char(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA),
+    (   string(XA), string_length(XA, 1) -> string_code(1, XA, X) ; X = -1 ).
 pgi_eval(int_value(A), Defs, Env, X) :-
     pgi_eval(A, Defs, Env, XA),
     ( integer(XA) -> X = XA ; throw(program_error(term_kind)) ).

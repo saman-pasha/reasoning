@@ -33,19 +33,25 @@
 %% sk_program/2 answers program(Program, Entries, Clauses, Gaps) or
 %% open(Missing, Open), as swipl_system/4 does.
 
-:- module(system_kind, [sk_program/2, sk_write/4, sk_rows_insert/4, sk_code_insert/4, sk_label/2]).
+:- module(system_kind, [sk_program/2, sk_program/3, sk_write/4, sk_rows_insert/4, sk_code_insert/4, sk_label/2]).
 
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/library_kind)).
+:- use_module(library(reasoning/coding/repo/kinds), [kind_ectx_insert_row/4, kind_swipl_system/1]).
 :- use_module(library(reasoning/coding/compiler/cicili)).
 :- use_module(library(reasoning/coding/compiler/cocolog)).
 
-sk_program(system(Preds, Sources, Setup), Result) :-
+sk_program(Spec, Result) :-
+    sk_program(Spec, [], Result).
+
+%% (2.53.0) with the knowledge base's facts, which close the parts the
+%% API facts leave open (swipl_ir's facts(Fs), as the option kind's)
+sk_program(system(Preds, Sources, Setup), Facts, Result) :-
     read_file_to_codes(Sources, Cs), atom_codes(Text, Cs),
     (   Setup == none -> SOs = []
     ;   read_file_to_codes(Setup, SCs), atom_codes(SetupText, SCs), SOs = [setup(SetupText)]
     ),
-    append(SOs, [defined(['GET_LD=', 'PRED_LD='])], Os),
+    append(SOs, [defined(['GET_LD=', 'PRED_LD=']), facts(Facts)], Os),
     swipl_system(Text, Preds, Os, Result).
 
 %% the label of a change: its predicates, `char_conversion/2,
@@ -93,8 +99,45 @@ sk_write_c(Spec, Program, Entries, Clauses, Label, P, Code, W, Parts) :-
     ;   sk_edit(W, 'library/flow/modes.pl', modes(Label, Modes)),
         length(Modes, NM), MParts = [part(modes, 'library/flow/modes.pl', NM)]
     ),
+    sk_ectx(Spec, Entries, W, EParts),
     atomic_list_concat(CLs, '\n', Code), length(CLs, NC), length(Rows, NR),
-    append([[part(program, 'lib/builtins-db.cicili', NC), part(rows, 'lib/builtins.cicili', NR)], CParts, MParts], Parts).
+    append([[part(program, 'lib/builtins-db.cicili', NC), part(rows, 'lib/builtins.cicili', NR)], CParts, MParts, EParts], Parts).
+
+%% (2.53.0) THE ERRORS NAME THE PREDICATE, as swipl's do: a C row of the
+%% builtins raises with its context unbound unless *error-contexts*
+%% (lib/solve.cicili) has a row of its name, so each entry of a
+%% predicate swipl calls a system one gets its row: ("Name" Arity) for the
+%% predicate's own entry, and for the first call and the redo of a
+%% nondeterministic one (`$Name_first', `$Name_next') a row that
+%% maps them to the predicate, (... :MAP "system" "Name" Arity). Where the tree
+%% has no lib/solve.cicili, or the row is there, nothing is written.
+sk_ectx(system(Preds, _, _), Entries, W, Parts) :-
+    SF = 'lib/solve.cicili',
+    atomic_list_concat([W, '/', SF], SP),
+    (   exists_file(SP)
+    ->  read_file_to_codes(SP, Cs), atom_codes(T0, Cs),
+        findall(PN/PA-Row, ( member(entry(N, A, _), Entries), sk_ectx_row(Preds, N, A, PN/PA, Row) ), Rs),
+        foldl(sk_ectx_put, Rs, T0-[], T-Parts0),
+        reverse(Parts0, Parts1),
+        findall(part(error_context(PI), SF, 1), member(PI, Parts1), Parts),
+        (   T == T0 -> true ; atom_codes(T, TCs), write_file_from_codes(SP, TCs) )
+    ;   Parts = []
+    ).
+
+sk_ectx_row(Preds, N, A, N/A, Row) :-
+    memberchk(N/A-_, Preds), kind_swipl_system(N/A), !,
+    format(atom(Row), '("~w" ~w)', [N, A]).
+sk_ectx_row(Preds, N, A, PN/PA, Row) :-
+    atom_concat('$', Rest, N),
+    member(PN/PA-_, Preds),
+    ( atom_concat(PN, '_first', Rest) ; atom_concat(PN, '_next', Rest) ), !,
+    kind_swipl_system(PN/PA),
+    format(atom(Row), '("~w" ~w :MAP "system" "~w" ~w)', [N, A, PN, PA]).
+
+sk_ectx_put(PI-Row, T0-Ps0, T-Ps) :-
+    PI = PN/_,
+    (   kind_ectx_insert_row(T0, PN, Row, T1) -> T = T1, Ps = [PI|Ps0] ; T = T0, Ps = Ps0 ).
+
 
 %% the mode table's line of each C row a program names (the target's rule:
 %% `a new C builtin wants a line in library/flow/modes.pl'), read from the

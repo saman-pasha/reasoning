@@ -1378,6 +1378,7 @@ pgk_term_reader(t_chars(S, R), t_chars, [S, R], [string, term], term, 'List').
 pgk_term_reader(atom_text(A), atom_text, [A], [term], string, 'Text').
 pgk_term_reader(atomic_text(A), atomic_text, [A], [term], string, 'Text').
 pgk_term_reader(atom_char(A), atom_char, [A], [term], int, 'Code').
+pgk_term_reader(string_char(A), string_char, [A], [term], int, 'Code').
 pgk_term_reader(int_value(A), int_value, [A], [term], int, 'Int').
 pgk_term_reader(functor_name(A), functor_name, [A], [term], string, 'Name').
 pgk_term_reader(functor_arity(A), functor_arity, [A], [term], int, 'Arity').
@@ -1458,7 +1459,7 @@ pgk_rename_helpers(X, P, Y) :-
 
 pgk_sys_helper_name(N) :-
     memberchk(N, [raise, code_at, slice, char, str, parse, digit, t_char, t_codes, t_chars,
-                  atom_text, atomic_text, atom_char, int_value, functor_name, functor_arity,
+                  atom_text, atomic_text, atom_char, string_char, int_value, functor_name, functor_arity,
                   arg_of, head_of, tail_of]).
 
 %% The helpers of systems code, each written once with its base names; the
@@ -1526,6 +1527,9 @@ pgk_sys_helper(atom_char, _,
                      ;   A == [] -> C = -1
                      ;   throw(program_error(term_kind))
                      ) )).
+pgk_sys_helper(string_char, _,
+               ( string_char(A, C) :-
+                     (   string(A), string_length(A, 1) -> string_code(1, A, C) ; C = -1 ) )).
 pgk_sys_helper(int_value, _,
                ( int_value(A, I) :- ( integer(A) -> I = A ; throw(program_error(term_kind)) ) )).
 pgk_sys_helper(functor_name, _,

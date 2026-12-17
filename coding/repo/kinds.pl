@@ -65,6 +65,8 @@
             kind_reader_insert/4,
             kind_row_insert/4,
             kind_ectx_insert/3,
+            kind_ectx_insert_row/4,
+            kind_swipl_system/1,
             kind_prompt/4,
             kind_reader/3,
             kind_places/3,
@@ -300,15 +302,25 @@ kind_spaces(_, []).
 %% ("Name" Arity) in *error-contexts*, after the table's last row of a
 %% name that shares the predicate's first word; fails where it is there
 kind_ectx_insert(T0, N/A, T) :-
+    format(atom(Row), '("~w" ~w)', [N, A]),
+    kind_ectx_insert_row(T0, N, Row, T).
+
+%% (2.53.0) a row of *error-contexts* (Row its text) after the table's
+%% last row of a name that shares the first word of N, or where none does
+%% before the table's last line of rows (the one its brackets close);
+%% fails where the row is there
+kind_ectx_insert_row(T0, N, Row, T) :-
     atomic_list_concat(Ls, '\n', T0),
     nth1(I0, Ls, L0), sub_atom(L0, 0, _, _, '(DEFPARAMETER *error-contexts*'), !,
     kind_table_end(Ls, I0, IE),
-    format(atom(Row), '("~w" ~w)', [N, A]),
     \+ ( between(I0, IE, J), nth1(J, Ls, LJ), sub_atom(LJ, _, _, _, Row) ),
     atomic_list_concat([W0|_], '_', N),
     format(atom(Q), '("~w_', [W0]),
     findall(J, ( between(I0, IE, J), nth1(J, Ls, LJ), sub_atom(LJ, _, _, _, Q) ), Js),
-    last(Js, JL),
+    (   Js \== [] -> last(Js, JL)
+    ;   findall(J, ( between(I0, IE, J), nth1(J, Ls, LJ), sub_atom(LJ, _, _, _, '("') ), Rs),
+        last(Rs, RL), JL is RL - 1
+    ),
     nth1(JL, Ls, LL), atom_codes(LL, LCs), kind_spaces(LCs, Ind), atom_codes(IndA, Ind),
     atom_concat(IndA, Row, NewL),
     length(Pre, JL), append(Pre, Post, Ls),

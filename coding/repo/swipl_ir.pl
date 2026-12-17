@@ -152,7 +152,9 @@ swipl_api_helper(pl_get_char,
                   if(binary(ne, var(cc), int(-1)), [return(var(cc))], []),
                   if(binary(ne, var(eof), int(0)),
                      [ if(binary(eq, atom_text(var(t)), string("end_of_file")), [return(int(-1))], []) ], []) ],
-                [ if(t_is(cons, var(t)),
+                [ assign(sc, string_char(var(t))),
+                  if(binary(ne, var(sc), int(-1)), [return(var(sc))], []),
+                  if(t_is(cons, var(t)),
                      [ if(t_is(nil, tail(var(t))),
                           [ assign(h, head(var(t))),
                             if(t_is(integer, var(h)),
@@ -240,9 +242,9 @@ swipl_api(raise_call('PL_no_memory', 0), t_compound(string("resource_error"), [t
 %% PL_get_char(T, &C, Eof) a getter that raises where T is no character
 %% (its output read after the condition it stands in, the call made before
 %% it), PL_unify_char(T, C, How) a unification; each a function of the IR
-%% the program holds (swipl_api_helper/2). A string of one character is
-%% not read yet (PL_get_text's CVT_STRING): it raises type_error(character,
-%% S) where swipl reads it.
+%% the program holds (swipl_api_helper/2). Since 2.53.0 a string of one
+%% character is read too (PL_get_text's CVT_STRING, string_char/1 of the
+%% IR).
 swipl_api(getter_raise('PL_get_char', 3), pl_get_char).
 swipl_api(value('PL_unify_char', 3), call(pl_unify_char, ['$1', '$2', '$3'])).
 swipl_api(const('PL_CHAR'), int(1)).

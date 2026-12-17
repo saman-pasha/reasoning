@@ -173,12 +173,13 @@ knowledge_merge(Old, New, Facts) :-
 
 knowledge_prompt(ask(N/A, CName, Missing, CText, Module, Rows, SibText), System, User) :-
     kn_system(System),
+    kn_place(Module, Place),
     kn_meanings(N/A, CName, Meanings),
     kn_keys_text(Missing, CText, KeysT),
     kn_target_text(Module, Rows, SibText, TargetT),
     format(atom(User),
-'# The task~n~nThe reasoning makes Cocolog''s predicate ~w/~w, in modules/~w/~w.cicili, from swipl''s own C function ~w() below, translated by rules. Where that C names swipl''s own machinery, the reasoning needs to know what the name is in Cocolog''s module. Give one fact for each key under "The keys".~n~n~w~n~n# The keys~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
-           [N, A, Module, Module, CName, Meanings, KeysT, CText, TargetT]).
+'# The task~n~nThe reasoning makes Cocolog''s predicate ~w/~w, in ~w, from swipl''s own C function ~w() below, translated by rules. Where that C names swipl''s own machinery, the reasoning needs to know what the name is in Cocolog''s module. Give one fact for each key under "The keys".~n~n~w~n~n# The keys~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
+           [N, A, Place, CName, Meanings, KeysT, CText, TargetT]).
 
 knowledge_repair_prompt(Ask, Facts, Differs, System, User) :-
     knowledge_repair_prompt(Ask, Facts, Differs, [], System, User).
@@ -187,14 +188,15 @@ knowledge_repair_prompt(Ask, Facts, Differs, System, User) :-
 %% that a goal above wants and that the facts of its condition keep out
 knowledge_repair_prompt(ask(N/A, CName, _, CText, Module, Rows, SibText), Facts, Differs, Drops, System, User) :-
     kn_system(System),
+    kn_place(Module, Place),
     kn_meanings(N/A, CName, Meanings),
     findall(L, ( member(F, Facts), format(atom(L), '~q.', [F]) ), Ls),
     atomic_list_concat(Ls, '\n', FactsT),
     kn_target_text(Module, Rows, SibText, TargetT),
     kn_drops_text(Drops, DropsT),
     format(atom(User),
-'# The task~n~nThe reasoning made Cocolog''s predicate ~w/~w, in modules/~w/~w.cicili, from swipl''s own C function ~w() below and the facts that follow. Built, it still answers these goals otherwise than swipl:~n~n~w~n~nWhich facts are wrong? Give each of them again, corrected, as a fact line; give no fact that is right.~n~n~w# The facts~n~n```~n~w~n```~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
-           [N, A, Module, Module, CName, Differs, DropsT, FactsT, Meanings, CText, TargetT]).
+'# The task~n~nThe reasoning made Cocolog''s predicate ~w/~w, in ~w, from swipl''s own C function ~w() below and the facts that follow. Built, it still answers these goals otherwise than swipl:~n~n~w~n~nWhich facts are wrong? Give each of them again, corrected, as a fact line; give no fact that is right.~n~n~w# The facts~n~n```~n~w~n```~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
+           [N, A, Place, CName, Differs, DropsT, FactsT, Meanings, CText, TargetT]).
 
 %% the raises the facts keep out: each with the facts of its condition,
 %% one or more of which is wrong; '' where there is none
@@ -339,6 +341,13 @@ kn_meaning_sample('state(...)', state(t, int, int, [])).
 kn_meaning_sample('helper', helper).
 kn_meaning_sample('gap(Why)', gap(w)).
 
+%% (2.53.0) where the predicate is made: a loadable module's file, or the
+%% builtins module (the system kind), which is compiled in
+kn_place(builtins, 'lib/builtins-db.cicili (the builtins module, compiled into the binary)') :- !.
+kn_place(Module, Place) :- format(atom(Place), 'modules/~w/~w.cicili', [Module, Module]).
+
+%% (2.53.0) nothing where no row and no sibling is given (the system kind)
+kn_target_text(_, [], '', '') :- !.
 kn_target_text(Module, Rows, SibText, Text) :-
     findall(L, ( member(N/A-F, Rows), format(atom(L), '- ~w/~w: ~w', [N, A, F]) ), Ls),
     atomic_list_concat(Ls, '\n', RT),

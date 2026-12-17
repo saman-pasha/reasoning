@@ -11,13 +11,6 @@ out of this file; when a release finds a new one, it comes here.
   that only such a library defines is said, in_library(PI, Lib), and not
   reached. The names of library/*.pl are every clause head of it (one
   namespace), its helpers too.
-- **The system kind, what is open** (2.42.0): a part of swipl's C the API
-  facts leave open is said (open(Keys)) and nothing is written: asking the
-  knowledge base for such a kind's keys, as the option kind's loop does,
-  is not done yet. PL_get_char() reads no string of one character
-  (PL_get_text's CVT_STRING). An error of a predicate the builtins module
-  serves in C has its context unbound, where swipl's names the predicate
-  (one written as clauses names it, 2.45.0).
 - **The live acceptance, what is open** (2.47.0): no attempt ends open
   with no key since 2.47.0 (a fact the program cannot use is named and
   asked again with its reason, and the repair question names the facts

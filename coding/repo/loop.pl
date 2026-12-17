@@ -810,9 +810,10 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
 %% predicates of one state made ONE program of the IR from swipl's C and
 %% the API facts (swipl_ir:swipl_system/4), written by the reasoning into
 %% the builtins module with their rows, their Prolog and their modes; the
-%% test file; no model asked where the API facts cover every part. A part
-%% they leave open is said, open(Keys), and nothing is written: asking
-%% the knowledge base for such a kind's keys is not done yet (NOTDONE.md).
+%% test file; no model asked where the API facts cover every part. Since
+%% 2.53.0 the parts they leave open are asked of the knowledge base with
+%% knowledge(facts), as the option kind's keys are (loop_system_rounds/8);
+%% a part still open is said, open(Keys), and nothing is written.
 loop_system_attempt(Task, Options, N, Kind) :-
     loop_data(Task, worktree, W),
     loop_data(Task, planned, plan(_, _, _, _, Slug, _)),
@@ -826,7 +827,12 @@ loop_system_attempt(Task, Options, N, Kind) :-
     %% module, or nothing is written
     Kind = system(Ps, _, _),
     loop_system_misplaced(W, Ps, Misplaced),
-    (   Misplaced \== [] -> R = misplaced(Misplaced) ; sk_program(Kind, R) ),
+    loop_facts_last(Task, N, Facts0),
+    nb_setval('$loop_facts_calls', 0),
+    nb_setval('$loop_facts_hist', []),
+    (   Misplaced \== [] -> R = misplaced(Misplaced), Facts = Facts0
+    ;   loop_system_rounds(Task, Options, N, 1, Kind, Facts0, Facts, R)
+    ),
     (   R = program(_, _, _, _)
     ->  sk_write(Kind, R, W, Parts),
         findall(F, member(part(_, F, _), Parts), Fs0), sort(Fs0, Applied),
@@ -835,11 +841,14 @@ loop_system_attempt(Task, Options, N, Kind) :-
     ;   R = open(Missing, _), Applied = [], Written = 0, Failed = [open(Missing)]
     ),
     reason_live_stats(S1),
-    %% the client's count as it is: this attempt sends no request of its
-    %% own (loop_asked/3 counts one where an attempt that asks sent one)
-    loop_stats_delta(S0, S1, Model),
+    %% the client's count as it is where the attempt asked nothing
+    %% (loop_asked/3 counts one where an attempt that asks sent one)
+    loop_stats_delta(S0, S1, Model0),
+    (   nb_getval('$loop_facts_calls', 0) -> Model = Model0
+    ;   loop_stat(S0, S1, cache_hits, Hits), loop_asked(Model0, Hits, Model)
+    ),
     format(atom(FName), 'facts-~w.pl', [N]),
-    loop_keep(Task, Options, FName, [], FactsFile),
+    loop_keep(Task, Options, FName, Facts, FactsFile),
     loop_write_test(W, Slug, Spec, TestFile),
     atom_concat(W, '/', WS),
     atom_concat(WS, TestRel, TestFile),
@@ -866,6 +875,36 @@ loop_library_missing(W, Exe, Missing00, Missing0, Mods, InLibOpen) :-
     findall(M, ( member(_-where(M, 2, use_module), InLib), member(lib(M, 2, use_module, MF, _), Ts), sub_atom(MF, 0, 8, _, 'modules/') ), Mods0),
     sort(Mods0, Mods),
     findall(in_library(PI, L), ( member(PI-where(L, _, _), InLib), \+ memberchk(L, Mods) ), InLibOpen).
+
+%% (2.53.0) THE SYSTEM KIND'S ROUNDS: the program made from swipl's C,
+%% the API facts and the knowledge base's facts; while parts stay open and
+%% the loop has knowledge(facts), their keys are asked (a key answered the
+%% same way twice is not asked again), three rounds at most, within the
+%% loop's calls. The question names the first predicate and its C
+%% function, the place the builtins module, and the whole source as the C.
+loop_system_rounds(Task, Options, N, R, Kind, Facts0, Facts, Result) :-
+    sk_program(Kind, Facts0, R0),
+    loop_opt(Options, calls(Calls), 4),
+    loop_calls(Task, Used0),
+    nb_getval('$loop_facts_calls', Now),
+    (   R0 = open(Missing, Opens), memberchk(knowledge(facts), Options),
+        loop_facts_to_ask(Missing, Ks), Ks \== [],
+        R =< 3, Used0 + Now < Calls
+    ->  Kind = system([PI-CName|_], Src, _),
+        read_file_to_codes(Src, SCs), atom_codes(CText, SCs),
+        swipl_ir_roles(Roles),
+        loop_facts_ask_roles(Ks, Roles, Opens, [], KRs, _),
+        knowledge_prompt(ask(PI, CName, KRs, CText, builtins, [], ''), Sys, User),
+        loop_facts_call(Task, Options, N, R, Sys, User, KRs, New, _),
+        loop_facts_note_answers(New),
+        (   New == []
+        ->  Facts = Facts0, Result = R0
+        ;   knowledge_merge(Facts0, New, Facts1),
+            R1 is R + 1,
+            loop_system_rounds(Task, Options, N, R1, Kind, Facts1, Facts, Result)
+        )
+    ;   Facts = Facts0, Result = R0
+    ).
 
 %% (2.43.0) the system kind's predicates whose place by the tiers is not
 %% the builtins module: place(PI, Place)
