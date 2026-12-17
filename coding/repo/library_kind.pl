@@ -62,6 +62,7 @@
 
 :- use_module(library(process)).
 :- use_module(library(reasoning/coding/repo/tiers)).
+:- use_module(library(reasoning/coding/shell)).
 
 %% ---- the writers ----------------------------------------------------------------
 
@@ -236,8 +237,13 @@ lk_missing(_, _, [], []) :- !.
 lk_missing(Exe, Lib, Callees, Missing) :-
     format(atom(L), '~q', [Callees]),
     format(atom(G), 'forall(member(P, ~w), ( catch(current_predicate(P), _, fail) -> true ; writeq(P), nl ))', [L]),
-    format(atom(Cmd), 'COCOLOG_LIBRARY=''~w'' ''~w'' -q query ~q 2>/dev/null', [Lib, Exe, G]),
-    proc_run(Cmd, 120000, Out, _),
+    %% (2.48.0) the goal quoted for the shell, POSIX's way: a callee whose
+    %% name holds a quote ('$x'/1) broke a goal written with ~q, and the
+    %% probe that did not run read as nothing missing
+    codegen_shell_quote(Lib, QLib), codegen_shell_quote(Exe, QExe), codegen_shell_quote(G, QG),
+    format(atom(Cmd), 'COCOLOG_LIBRARY=~w ~w -q query ~w 2>/dev/null', [QLib, QExe, QG]),
+    proc_run(Cmd, 120000, Out, St),
+    (   St == 0 -> true ; throw(error(lk_probe(St, Callees), _)) ),
     atom_codes(A, Out),
     atomic_list_concat(Ls, '\n', A),
     findall(PI, ( member(Ln, Ls), Ln \== '', catch(term_to_atom(PI, Ln), _, fail), PI = _/_, memberchk(PI, Callees) ), Missing).

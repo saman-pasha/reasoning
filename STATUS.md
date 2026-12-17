@@ -12,6 +12,50 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.48.0: an attempt that wrote no program is not built; the library kind's probe quotes its goal for the shell
+
+**An attempt that wrote no program and left facts open is not built.**
+Through 2.47.0 such an attempt (its patch row `patch(F, 0, [open(Keys)],
+_, _)`) went to its build like any other: the kind's row named a
+program that was not there, the build failed and cost its time (the
+whole binary or the module), and the result said `build_failed`. Now
+`loop_next/4` sends it from `patched(N)` to `tested(N)`, and the test
+step notes `results(unbuilt(File), unknown, [], [], none)`, File a kept
+text that names the keys left open. `loop_measured/1` is the one test of
+"a result that was built and measured" (`build_failed` and `unbuilt`
+are not), in the seven places that asked `R \= build_failed(_)`: the
+acceptance, the attempt a next one starts from, the facts that differ,
+the measure. The loop goes on to the next round as before.
+
+**The library kind's probe quotes its goal for the shell.**
+`lk_missing/4` asks the target's binary which of the library's callees
+it lacks, with one `cocolog query GOAL` whose goal it wrote with `~q`
+into the shell command. A callee whose name holds a quote (`'$x'/1`,
+which `~q` writes as `'$x'`) broke the shell's single quotes: the shell
+said `Syntax error: "(" unexpected`, the probe printed nothing, and the
+kind read "nothing missing". Found as stage 6 began: library(random)
+read as lacking nothing, where it lacks `current_arithmetic_function/1`
+and `existence_error/2`; library(terms) lacked four and library(nb_set)
+four, all read as none. The goal, the binary and the library path are
+quoted now by `codegen_shell_quote/2` (coding/shell.pl, POSIX's way),
+and a probe that does not exit 0 raises `lk_probe(Status, Callees)`
+rather than answer.
+
+The checks (2 new, 216 in all): an attempt with `open(Keys)` and no
+program goes from `patched(1)` to `tested(1)`, its result `unbuilt(F)`
+with F naming both keys, no measure (`loop_measured/1` fails of it),
+and the loop's next step `patched(2)`; one that wrote its program goes
+to `built(2)`. The probe of `['$lk_no_such'/1, atom_length/2,
+'it''s'/0, msort/2]` answers `['$lk_no_such'/1, 'it''s'/0]`. Each red
+on its arm (the loop rule taken out: `built(1)` and no result; the
+`unbuilt` case taken out of `loop_measured/1`: `measured`; 2.47.0's
+probe: `[]`, with the shell's syntax error).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (216 checks, no SKIP);
+run-tests.sh program, plan, derive, infer, answer, coding and version
+GREEN; cocolint 0 HARD, 0 WARN over the three files changed.
+
+
 ## 2.47.0: the open gap of the live runs closed: every fact the reasoning cannot use is named and asked again with its reason
 
 2.46.0's live runs of thread_create/3 left attempts that ended open with

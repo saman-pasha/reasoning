@@ -863,6 +863,12 @@ library_kind_checks(Src) :-
     lk_clauses(Fs, Lines, Gaps),
     check('the facts make the clauses: is_dict/1 fails of every term; the dict calls behind it none; a gap said',
           Lines-Gaps, ['is_dict(_) :- fail.']-[gap('dict_create/3', 'Cocolog has no dicts')]),
+    %% (2.48.0) a callee whose name holds a quote reaches the probe whole
+    current_prolog_flag(executable, Exe0),
+    (   catch(lk_missing(Exe0, '/nonexistent', ['$lk_no_such'/1, atom_length/2, 'it''s'/0, msort/2], Mi0), E0, Mi0 = raised(E0))
+    ->  true ; Mi0 = failed ),
+    check('the probe of the target asks each callee, a name with a quote too: what it lacks, and nothing it has',
+          Mi0, ['$lk_no_such'/1, 'it''s'/0]),
     (   repo_checkout(C)
     ->  format(atom(GC), 'cd ''~w'' && git show b323c42:lib/builtins.cicili', [C]),
         proc_run(GC, 60000, BCs, 0), atom_codes(BT0, BCs),
@@ -1626,6 +1632,7 @@ loop_rules_forms :-
     ( loop_build_reuse(T15, [base(b)], 3, _, _) -> R16 = reused ; R16 = built ),
     check('an attempt that applied no edit, from a tree whose build failed already, takes that failure; one that applied an edit is built',
           R15-R16, [make]-b1-built),
+    loop_rules_unbuilt(Pid15),
     check('the forms refused, each saying what Cicili writes; a comment and a string apart',
           Ws, [1-[local], 2-[], 3-[aof], 4-[nil], 5-[code], 6-[], 7-[local], 8-[]]),
     (   loop_form_fault('lib/a.cicili', '', '  (func th_create ((coco_engine * e) (size_t g)) (out int))\n', W9a), sub_atom(W9a, _, _, _, 'A declaration alone is (decl)')
@@ -1669,6 +1676,30 @@ loop_rules_forms :-
     loop_name_like([coco_m_arg, coco_m_atom, coco_get, coco_x], coco, coco_get_arg, Like),
     check('a name none of whose words all stand in one name: those with the most of them, the shortest first',
           Like, [coco_get, coco_m_arg]).
+
+%% (2.48.0) an attempt that wrote no program and left facts open is not
+%% built: it goes to its test, whose result is unbuilt(File) and no
+%% measure; one that wrote its program is built
+loop_rules_unbuilt(Pid) :-
+    format(atom(T17), 'unbuilt~w', [Pid]),
+    scratch(D17),
+    loop_note(T17, patched(1), patch(f1, 0, [open([th_alias, 'thread_handle->symbol'])], ['test/files/t.pl'], model(1, 0, 0))),
+    loop_note(T17, patched(2), patch(f2, 12, [], ['modules/thread/thread.cicili'], model(1, 0, 0))),
+    loop_next(T17, [], patched(1), N17a),
+    loop_next(T17, [], patched(2), N17b),
+    (   catch(loop_do(T17, [keep(D17)], tested(1)), _, fail),
+        loop_data(T17, tested(1), results(U17, A17, B17, C17, _))
+    ->  true
+    ;   U17 = none, A17 = none, B17 = none, C17 = none
+    ),
+    (   U17 = unbuilt(UF17), read_file_to_codes(UF17, UC17), atom_codes(UT17, UC17),
+        sub_atom(UT17, _, _, _, 'th_alias, thread_handle->symbol')
+    ->  W17 = said ; W17 = U17 ),
+    ( loop_next(T17, [rounds(3), calls(4)], tested(1), X17) -> true ; X17 = none ),
+    ( loop_measured(unbuilt(x)) -> M17 = measured ; M17 = unmeasured ),
+    retractall(loop_row(T17, _, _, _)),
+    check('an attempt that wrote no program and left facts open goes to its test unbuilt, saying the keys; its result is no measure and the loop goes on; one that wrote its program is built',
+          N17a-N17b-W17-A17-B17-C17-X17-M17, tested(1)-built(2)-said-unknown-[]-[]-patched(2)-unmeasured).
 
 %% ---- the loop the reasoning owns (2.30.0, stage 4) --------------------------
 %%

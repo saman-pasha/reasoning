@@ -187,12 +187,14 @@ loop_next(_, _, focus(N), patched(N)).
 loop_next(Task, _, patched(N), Next) :-
     (   loop_data(Task, patched(N), patch(_, _, _, nothing, _))
     ->  Next = tested(N)
+    ;   loop_patch_open(Task, N, _)
+    ->  Next = tested(N)
     ;   Next = built(N)
     ).
 loop_next(_, _, built(N), tested(N)).
 loop_next(Task, Options, tested(N), Next) :-
     loop_data(Task, tested(N), R),
-    (   R = results(MF, [], [], Cases, _), MF \= build_failed(_),
+    (   R = results(MF, [], [], Cases, _), loop_measured(MF),
         \+ member(_-red, Cases)
     ->  Next = accepted(N)
     ;   loop_opt(Options, rounds(Rounds), 3),
@@ -211,6 +213,20 @@ loop_next(_, Options, documented, Next) :-
     ).
 loop_next(_, _, committed, done).
 loop_next(_, _, given_up(_), done).
+
+%% (2.48.0) an attempt whose patch wrote no program and left facts open is
+%% not built: its build would fail on the program that is not there, and
+%% cost the build's time; its result is unbuilt(File), File the keys that
+%% stayed open
+loop_patch_open(Task, N, Keys) :-
+    loop_data(Task, patched(N), patch(_, 0, Failed, _, _)),
+    findall(K, ( member(open(Ks), Failed), member(K, Ks) ), Keys),
+    memberchk(open(_), Failed).
+
+%% a result that was measured: built and tested
+loop_measured(R) :-
+    R \= build_failed(_),
+    R \= unbuilt(_).
 
 loop_calls(Task, Used) :-
     findall(K, ( loop_row(Task, _, patched(_), patch(_, _, _, _, model(K, _, _))) ), Ks),
@@ -545,7 +561,12 @@ loop_do(Task, Options, built(N)) :-
     loop_note(Task, built(N), build(Kinds, Out)).
 
 loop_do(Task, Options, tested(N)) :-
-    (   loop_data(Task, built(N), build(_, failed(F)))
+    (   \+ loop_data(Task, built(N), _), loop_patch_open(Task, N, Keys)
+    ->  atomic_list_concat(Keys, ', ', KT),
+        format(atom(UT), 'not built: the attempt wrote no program; the facts left open: ~w~n', [KT]),
+        loop_keep_text(Task, Options, unbuilt, N, UT, F),
+        loop_note(Task, tested(N), results(unbuilt(F), unknown, [], [], none))
+    ;   loop_data(Task, built(N), build(_, failed(F)))
     ->  loop_note(Task, tested(N), results(build_failed(F), unknown, [], [], none))
     ;   loop_data(Task, specified, spec(SpecFile, _, _, _, Reg0)),
         loop_read_kept(SpecFile, Spec-_),
@@ -630,7 +651,7 @@ loop_do(Task, Options, committed) :-
 %% it, never from a tree that does not build
 loop_good_attempt(Task, N, K) :-
     findall(K0, ( loop_row(Task, _, tested(K0), results(R, _, _, _, _)),
-                  K0 < N, R \= build_failed(_) ), Ks),
+                  K0 < N, loop_measured(R) ), Ks),
     last(Ks, K).
 
 loop_last_attempt(Task, N) :-
@@ -944,7 +965,7 @@ loop_drops_new(Drops0, Asked, Drops) :-
 %% is named the same way.
 loop_facts_dropped(Task, N, Spec, PI, Text, Os, RP, Drops) :-
     N1 is N - 1,
-    (   loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)), R \= build_failed(_)
+    (   loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)), loop_measured(R)
     ->  ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 ),
         append(Acc0, Broken, Ids),
         Spec = spec(_, _, _, Goals),
@@ -1083,7 +1104,7 @@ loop_facts_call(Task, Options, N, R, Sys, User, Keys, New, Refused) :-
 loop_facts_differs(Task, N, Spec, Text) :-
     N1 is N - 1,
     loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)),
-    R \= build_failed(_),
+    loop_measured(R),
     ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 ),
     append(Acc0, Broken, Ids), Ids \== [],
     Spec = spec(_, _, _, Goals),
@@ -1685,7 +1706,7 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
 
 %% the goals that differ by the last measure there is, and its facts
 loop_known_measure(Task, Acc, Facts) :-
-    findall(R-A, ( loop_row(Task, _, tested(_), results(R, A, _, _, _)), R \= build_failed(_) ), Ms),
+    findall(R-A, ( loop_row(Task, _, tested(_), results(R, A, _, _, _)), loop_measured(R) ), Ms),
     (   last(Ms, R-Acc)
     ->  loop_read_kept(R, Facts)
     ;   loop_data(Task, specified, spec(SF, _, _, Acc, _)),
@@ -2478,7 +2499,7 @@ loop_probe_text(Task, Options, N, Text) :-
 loop_probe_wanted(Task, K, Part, Ids) :-
     loop_data(Task, focus(K), Part),
     loop_data(Task, tested(K), results(R, After, _, _, _)),
-    R \= build_failed(_), After \== unknown,
+    loop_measured(R), After \== unknown,
     loop_acc_before(Task, K, Before),
     loop_data(Task, planned, plan(_, _, _, _, _, Parts)),
     loop_data(Task, specified, spec(SF, _, _, _, _)),
@@ -2495,7 +2516,7 @@ loop_probe_wanted(Task, K, Part, Ids) :-
 loop_acc_before(Task, K, Before) :-
     loop_rows(Task, Rows),
     findall(A, ( member(_-tested(K0)-results(R, A, _, _, _), Rows), K0 < K,
-                 R \= build_failed(_), A \== unknown ), As),
+                 loop_measured(R), A \== unknown ), As),
     (   last(As, Before) -> true ; loop_data(Task, specified, spec(_, _, _, Before, _)) ).
 
 loop_probe(Task, Options, K, Part, Ids, Text) :-

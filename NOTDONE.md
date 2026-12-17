@@ -91,9 +91,8 @@ out of this file; when a release finds a new one, it comes here.
   its facts change from run to run (a first attempt left 4 goals in one
   run and 10 in the next), and an attempt gives up after its two rounds.
   inherit_from's goal stays a gap: get_thread() holds goto, which the
-  reasoning does not translate. An attempt whose program stays open still
-  builds (its row with no program fails the build) and costs that time;
-  it asks no call.
+  reasoning does not translate. (An attempt whose program stays open is
+  not built since 2.48.0.)
 - **The text kind, what is open** (2.45.0): the Cicili writer writes no
   string, so a program that makes one is written as clauses of the
   builtins' Prolog half, which run slower than C would; its text is made
