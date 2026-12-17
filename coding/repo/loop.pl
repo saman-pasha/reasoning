@@ -80,6 +80,7 @@
 :- use_module(library(reasoning/coding/repo/kinds)).
 :- use_module(library(reasoning/coding/repo/knowledge)).
 :- use_module(library(reasoning/coding/repo/c_facts)).
+:- use_module(library(reasoning/coding/repo/library_kind)).
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
@@ -270,7 +271,9 @@ loop_plan_data(Options, plan(Kind, Places, Rules, Cases, Slug, Parts)) :-
     repo_discover(C, Base, Facts),
     nd_lines(C, SC, Lines),
     nd_items(Lines, Items),
-    memberchk(item(Item, _, _, _, ISpans, Notes), Items),
+    %% an item NOTDONE.md does not list (2.41.0, the general acceptance's
+    %% predicates) has no spans and no notes: its places are the kind's
+    (   memberchk(item(Item, _, _, _, ISpans, Notes), Items) -> true ; ISpans = [], Notes = '' ),
     loop_plan_lines(Lines, Notes, PLines),
     findall(P-S, ( member(P-L, PLines), nd_spans(L, Ss), member(S, Ss) ), PSpans0),
     findall(S, member(_-S, PSpans0), PSpans),
@@ -640,6 +643,8 @@ loop_last_attempt(Task, N) :-
 %% Failed, What, Model), Written 1 where the program was made, Failed
 %% [open(Keys)] where facts were still missing.
 
+loop_facts_attempt(Task, Options, N, library(Name, Src)) :- !,
+    loop_library_attempt(Task, Options, N, Name, Src).
 loop_facts_attempt(Task, Options, N, K) :-
     loop_data(Task, worktree, W),
     loop_data(Task, planned, plan(_, _, _, _, Slug, _)),
@@ -690,6 +695,89 @@ loop_facts_attempt(Task, Options, N, K) :-
         What = Changed
     ),
     loop_note(Task, patched(N), patch(FactsFile, Written, Failed, What, Model)).
+
+%% THE LIBRARY KIND'S ATTEMPT (2.41.0; library_kind.pl): the predicates
+%% the library calls that the target lacks are the keys -- those the facts
+%% of the last attempt name, and those the build in the worktree lacks --
+%% asked in rounds while some are not answered (an attempt after one that
+%% built and differs shows the goals that differ); the clauses the facts
+%% make go into the builtins' Prolog half between marks. No line of the
+%% change is the model's: the library is swipl's own, the clauses the
+%% facts', the tables their generators'.
+loop_library_attempt(Task, Options, N, Name, Src) :-
+    loop_data(Task, worktree, W),
+    loop_data(Task, planned, plan(_, _, _, _, Slug, _)),
+    loop_data(Task, specified, spec(SpecFile, _, _, _, _)),
+    loop_read_kept(SpecFile, Spec-_),
+    loop_attempt_from(Task, Options, N, From),
+    atomic_list_concat(['loop/', Task, '/', N], Branch),
+    loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
+    loop_facts_last(Task, N, Facts0),
+    nb_setval('$loop_facts_calls', 0),
+    reason_live_stats(S0),
+    lk_callees(Src, Callees),
+    atom_concat(W, '/cocolog', Exe),
+    loop_library(Options, Lib),
+    lk_missing(Exe, Lib, Callees, Missing0),
+    findall(PI, ( member(fact(K, _), Facts0), catch(term_to_atom(PI, K), _, fail) ), Known),
+    append(Known, Missing0, Missing1), sort(Missing1, Missing),
+    (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs) -> true ; Differs = '' ),
+    (   Differs \== '' -> Facts1 = [] ; Facts1 = Facts0 ),
+    loop_library_rounds(Task, Options, N, 1, Name, Src, Missing, Differs, Facts1, Facts),
+    reason_live_stats(S1),
+    loop_stats_delta(S0, S1, Model0),
+    loop_stat(S0, S1, cache_hits, Hits),
+    loop_asked(Model0, Hits, Model),
+    format(atom(FName), 'facts-~w.pl', [N]),
+    loop_keep(Task, Options, FName, Facts, FactsFile),
+    lk_clauses(Facts, Lines, _),
+    findall(K, ( member(PI, Missing), format(atom(K), '~q', [PI]), \+ memberchk(fact(K, _), Facts) ), Open),
+    (   Lines \== []
+    ->  atomic_list_concat([W, '/lib/builtins.cicili'], BF),
+        read_file_to_codes(BF, BCs), atom_codes(BT0, BCs),
+        lk_insert(BT0, Name, Lines, BT),
+        loop_write_file(BF, BT),
+        length(Lines, Written), Applied = ['lib/builtins.cicili']
+    ;   Written = 0, Applied = []
+    ),
+    (   Open == [] -> Failed = [] ; Failed = [open(Open)] ),
+    loop_write_test(W, Slug, Spec, TestFile),
+    atom_concat(W, '/', WS),
+    atom_concat(WS, TestRel, TestFile),
+    sort([TestRel|Applied], Touched),
+    findall(['''', F, ''' '], member(F, Touched), Qs0),
+    append(Qs0, Qs1), atomic_list_concat(Qs1, Qs),
+    loop_git(W, ['add -A -- ', Qs], _),
+    loop_git(W, ['diff --cached --name-only'], Changed),
+    (   Changed == []
+    ->  What = nothing
+    ;   loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q -m ''loop ', Task, ' attempt ', N, ''''], _),
+        What = Changed
+    ),
+    loop_note(Task, patched(N), patch(FactsFile, Written, Failed, What, Model)).
+
+%% the rounds: the keys no fact answers yet asked, three rounds at most,
+%% within the loop's calls
+loop_library_rounds(Task, Options, N, R, Name, Src, Missing, Differs, Facts0, Facts) :-
+    findall(PI, ( member(PI, Missing), format(atom(K), '~q', [PI]), \+ memberchk(fact(K, _), Facts0) ), Ask),
+    loop_opt(Options, calls(Calls), 4),
+    loop_calls(Task, Used0),
+    nb_getval('$loop_facts_calls', Now),
+    (   Ask \== [], R =< 3, Used0 + Now < Calls
+    ->  lk_prompt(Name, Src, Ask, Sys, User0),
+        (   Differs == '' -> User = User0
+        ;   format(atom(User), '~w~n# The goals that still answer otherwise than swipl~n~nThe library carried with the facts of the last attempt still answers these goals otherwise than swipl''s; give every fact again, the wrong ones corrected.~n~n~w~n', [User0, Differs])
+        ),
+        findall(K, ( member(PI, Ask), format(atom(K), '~q', [PI]) ), Keys),
+        loop_facts_call(Task, Options, N, R, Sys, User, Keys, New, _),
+        (   New == []
+        ->  Facts = Facts0
+        ;   knowledge_merge(Facts0, New, Facts1),
+            R1 is R + 1,
+            loop_library_rounds(Task, Options, N, R1, Name, Src, Missing, Differs, Facts1, Facts)
+        )
+    ;   Facts = Facts0
+    ).
 
 %% the facts the last attempt kept, [] for the first
 loop_facts_last(Task, N, Facts) :-

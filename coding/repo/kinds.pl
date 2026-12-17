@@ -79,6 +79,7 @@
           ]).
 :- use_module(library(reasoning/coding/repo/c_facts)).
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
+:- use_module(library(reasoning/coding/repo/library_kind)).
 
 :- use_module(library(process)).
 :- use_module(library(reasoning/coding/repo/options)).
@@ -104,6 +105,8 @@ kind_write(K, W, Answers, Parts) :-
 %% kind_write(+Kind, +Worktree, +Answers, +Options, -Parts): Options
 %% no_reader where the predicate's program, written later from the facts
 %% (2.36.0), holds the reader
+kind_write(library(Name, Src), W, _, _, Parts) :- !,
+    lk_write(Name, Src, W, Parts).
 kind_write(K, W, Answers, Options, Parts) :-
     kind_write_main(K, W, Options, Parts0),
     kind_write_autoload(K, W, Parts1),

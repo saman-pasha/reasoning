@@ -12,6 +12,58 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.41.0: the library kind (step GA2)
+
+The general acceptance's library written in Prolog, library(option), is
+done from master with no line of code from the model.
+
+- **The kind `library(Name, Src)`** (coding/repo/library_kind.pl, its
+  writer in kinds.pl): swipl's file carried as Cocolog carries its
+  others, by the repository's own rules (CLAUDE.md, on carrying a swipl
+  library): the file as it stands in lib/swipl, its README row, its name
+  in `at_libraries/1`, its module in the lists of tools/det/tables.pl and
+  tools/props/tables.pl, and the three tables generated again in the work
+  tree (the autoload table by the target's own binary, the two others by
+  the reference swipl). Eight parts.
+- **What the library calls that the target lacks is asked as facts**:
+  the library's callees (its clauses' goals, through the control
+  constructs, less its own heads, what its directives import and the
+  constructs), each asked of the target's binary in a child; the ones it
+  does not define are the keys of the knowledge step. The meanings are
+  `none` (no call reached), `value(bool(false))`, `value(bool(true))`,
+  `call(Goal)` with `arg(I)`, and `gap(Why)`. For library(option) the
+  five dict predicates: the model's facts say is_dict/1 fails, the three
+  calls behind it are never reached, and dict_create/3 is a gap.
+- **The reasoning writes the clauses** (`is_dict(_) :- fail.`) into the
+  builtins' Prolog half, between marks of its own before the comment of
+  the half's last clause; a later attempt puts its clauses in their place.
+- **The loop takes the kind** (loop.pl): an attempt of a library is the
+  keys still missing, asked with the facts already given; an item that no
+  NOTDONE.md item names plans with no spans and no notes.
+
+The loop's end-to-end run with the stub's facts (coding/repo/fixtures/
+option_facts.txt), from master: the kind's 8 parts written, one call,
+the clause written, `make` built the binary, and the 10 goals of
+fixtures/option.md answered as swipl's (on master all 10 differed); the
+case files:option_2 GREEN. Its `library` case was red only because that
+work tree had no modules built (`base_build(modules([]))`): with
+master's modules linked in, `test/run.pl -- library` is GREEN. cocolint
+over the four changed .pl files of the work tree: 0 HARD, 0 WARN.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (180 checks, no SKIP; 6
+new, the section `library_kind`: the module, its exports and callees; the
+facts made clauses; the clauses' place in the builtins; the loop to its
+first patch, the change's nine files, swipl's file as it stands, the
+autoload table's 7 rows, the five keys asked). test/program.pl,
+test/plan.pl, test/derive.pl, test/infer.pl, test/answer.pl,
+coding/test.pl and test/version.pl GREEN. Six arms, each red at its
+check: no README row (the change's files); the imports not taken out
+(two callees too many); the clauses after the comment; the singletons
+named (`is_dict(A) :- fail.`); an item NOTDONE.md does not name not
+planned (the loop ends, exit 1, at its plan); the library's attempt taken as a
+C predicate's (the loop ends, exit 1, before its patch). cocolint: 0 HARD, 0 WARN
+over the four files.
+
 ## 2.40.0: the general acceptance, its set and what the reasoning lacks (step GA1)
 
 The owner's choice (2026-12-16): the general acceptance of stage 5's

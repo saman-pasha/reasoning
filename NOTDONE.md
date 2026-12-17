@@ -57,7 +57,10 @@ out of this file; when a release finds a new one, it comes here.
   general acceptance began at 2.40.0: its set (normalize_space/2,
   char_conversion/2 with current_char_conversion/2, library(option)),
   their specifications, and what the reasoning lacks for each, named.
-  Next: its steps GA2 to GA5 (REPOSITORY-PLAN.md), then stage 6.
+  GA2, the library kind, is done (2.41.0: library(option) carried by the
+  repository's rules, the dict predicates it calls asked as facts; with
+  the stub's facts the 10 goals as swipl's). Next: GA3 to GA5
+  (REPOSITORY-PLAN.md), then stage 6.
 - **The knowledge step's live run, what is open** (2.38.0):
   - the aliases (the sixth try's three goals): the model says Cocolog
     keeps no table of aliases (`threadTable` none), where the stub's facts

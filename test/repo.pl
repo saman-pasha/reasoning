@@ -27,9 +27,10 @@
 :- use_module(library(reasoning/coding/repo/fixtures/thread_create_facts)).
 :- use_module(library(reasoning/coding/repo/knowledge)).
 :- use_module(library(reasoning/coding/repo/c_facts)).
+:- use_module(library(reasoning/coding/repo/library_kind)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, loop_rules, loop, kind, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, library_kind, loop_rules, loop, kind, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -451,6 +452,99 @@ acceptance_dry(File, CName, Opens) :-
     read_file_to_codes(File, Cs), atom_codes(T, Cs),
     swipl_program(T, CName, [facts([])], R),
     (   R = open(_, Os) -> findall(W-Ns, member(open(_, W, Ns), Os), Opens) ; Opens = R ).
+
+%% ---- the library kind (2.41.0, GA2) ------------------------------------------------
+%%
+%% swipl's library(option) carried as Cocolog carries its others, by the
+%% repository's own rules (library_kind.pl), the predicates it calls that
+%% Cocolog lacks asked as facts. The loop's stub run stops after its first
+%% patch: the build of the whole binary and the goals are proved by hand
+%% (STATUS.md, 2.41.0).
+
+library_kind :-
+    section('the library kind: swipl''s library carried by the repository''s own rules, the predicates it calls that the target lacks asked as facts'),
+    (   have_swipl, lk_test_src(option, Src)
+    ->  library_kind_checks(Src)
+    ;   format("  SKIP the library kind: it wants swipl 9.0.4~n", [])
+    ).
+
+lk_test_src(Lib, Src) :-
+    format(atom(Cmd), 'swipl -q -g "absolute_file_name(library(~w), F, [file_type(prolog), access(read)]), write(F), halt" 2>/dev/null', [Lib]),
+    proc_run(Cmd, 60000, Out, 0), atom_codes(Src, Out), Src \== ''.
+
+library_kind_checks(Src) :-
+    lk_module(Src, Mod, Exports),
+    ( memberchk(option/2, Exports), memberchk(merge_options/3, Exports) -> EH = yes ; EH = no ),
+    lk_callees(Src, Cs),
+    findall(P, ( member(P, [is_dict/1, get_dict/3, del_dict/4, dict_pairs/3, dict_create/3]), \+ memberchk(P, Cs) ), NotIn),
+    findall(P, ( member(P, [selectchk/3, must_be/2, option/2, (',')/2]), memberchk(P, Cs) ), In),
+    check('the library''s module and exports read from its module/2; its callees, less its own, what its directives import and the control constructs',
+          Mod-EH-NotIn-In, swi_option-yes-[]-[]),
+    read_file_to_codes('coding/repo/fixtures/option_facts.txt', FCs), atom_codes(FT, FCs),
+    findall(K, ( member(P, [is_dict/1, get_dict/3, del_dict/4, dict_pairs/3, dict_create/3]), format(atom(K), '~q', [P]) ), Keys),
+    knowledge_parse(FT, Keys, Fs, _),
+    lk_clauses(Fs, Lines, Gaps),
+    check('the facts make the clauses: is_dict/1 fails of every term; the dict calls behind it none; a gap said',
+          Lines-Gaps, ['is_dict(_) :- fail.']-[gap('dict_create/3', 'Cocolog has no dicts')]),
+    (   repo_checkout(C)
+    ->  format(atom(GC), 'cd ''~w'' && git show b323c42:lib/builtins.cicili', [C]),
+        proc_run(GC, 60000, BCs, 0), atom_codes(BT0, BCs),
+        lk_insert(BT0, option, Lines, BT1),
+        lk_insert(BT1, option, ['x(_) :- fail.'], BT2),
+        aggregate_all(count, sub_atom(BT2, _, _, _, ';; <the reasoning''s clauses for library(option)>'), NB),
+        (   sub_atom(BT1, P1, _, _, '"is_dict(_) :- fail."'), sub_atom(BT1, P2, _, _, ';; current_module/1 (3.78.0)'), P1 < P2,
+            sub_atom(BT1, P3, _, _, '(DEFPARAMETER *builtins-prolog*'), P3 < P1,
+            \+ sub_atom(BT2, _, _, _, 'is_dict(_) :- fail.'), sub_atom(BT2, _, _, _, '"x(_) :- fail."')
+        ->  IH = in_place ; IH = elsewhere ),
+        check('the clauses go into the builtins'' Prolog half between marks, before its last clause''s comment; a later attempt''s in their place',
+              NB-IH, 1-in_place),
+        library_kind_loop(C, Src)
+    ;   format("  SKIP the kind's loop: no checkout~n", [])
+    ).
+
+%% the loop's stub run to its first patch, on master
+library_kind_loop(C, Src) :-
+    (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
+    absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
+    (   notdone_version(BExe, '3.82.1'),
+        (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' )
+    ->  scratch(Dir),
+        os_pid(Pid), format(atom(Task), 'lib~w', [Pid]),
+        atom_concat(Dir, '/work', Work), atom_concat(Dir, '/keep', Keep),
+        format(atom(Prog), '~w/l.pl', [Dir]),
+        absolute_file_name('coding/repo/fixtures/option.md', Props),
+        absolute_file_name('coding/repo/fixtures/option_facts.txt', FF),
+        format(atom(Text),
+               ':- use_module(library(reasoning/coding/repo/loop)).~n:- dynamic(reason_live_stub/3).~nmain :- read_file_to_codes(~q, Cs), atom_codes(S, Cs), assertz(reason_live_stub(\'library(option)\', loop_facts, S)), loop_start(~q, [checkout(~q), base(b323c42), spec_commit(b323c42), item(\'option/2\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([])), binary(~q), cases([library]), costs(no), commit(none), cicili(~q), knowledge(facts), stop_after(patched(1)), kind(library(option, ~q))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), format("~~q.~~n", [result(Steps)]).~n',
+               [FF, Task, C, Props, Work, Keep, BExe, Ci, Src, Task]),
+        atom_codes(Text, TCs), write_file_from_codes(Prog, TCs),
+        current_prolog_flag(executable, Exe),
+        format(atom(Cmd), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' 2>''~w/err.txt''', [Dir, Exe, Dir, Prog, Dir]),
+        proc_run(Cmd, 1800000, O, E),
+        atom_codes(A, O),
+        (   catch(term_to_atom(result(Steps), A), _, fail) -> true ; Steps = A ),
+        check('the loop to its first patch: the kind''s writers, then the facts asked and the clauses written',
+              E-Steps, 0-[chosen, worktree, based, specified, planned, written, patched(1)]),
+        format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
+        proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
+        atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Fs1),
+        exclude([F]>>sub_atom(F, 0, _, _, 'test/'), Fs1, Files),
+        check('the change: swipl''s file and its row, the three generators'' lists and their tables, the clause in the builtins',
+              Files, ['lib/autoload.cicili', 'lib/builtins.cicili', 'lib/swipl-det.cicili', 'lib/swipl-props.cicili',
+                      'lib/swipl/README.md', 'lib/swipl/option.pl', 'tools/autoload/tables.pl', 'tools/det/tables.pl', 'tools/props/tables.pl']),
+        format(atom(Sh), 'cd ''~w'' && git show loop/~w/1:lib/swipl/option.pl | cmp -s - ''~w'' && git show loop/~w/1:lib/autoload.cicili | grep -c ''"option"''', [C, Task, Src, Task]),
+        proc_run(Sh, 60000, SO, SE), atom_codes(SA, SO),
+        format(atom(PF), '~w/~w/facts-prompt-1-1.txt', [Keep, Task]),
+        (   catch(read_file_to_codes(PF, PCs), _, fail), atom_codes(PA, PCs),
+            forall(member(K, ['is_dict/1', 'get_dict/3', 'del_dict/4', 'dict_pairs/3', 'dict_create/3']),
+                   ( format(atom(KL), '- `''~w''`', [K]), sub_atom(PA, _, _, _, KL) ))
+        ->  PK = asked ; PK = other ),
+        check('swipl''s file as it stands, the autoload table''s rows of its exports (7), and the keys asked the five predicates the target lacks',
+              SE-SA-PK, 0-'7\n'-asked),
+        format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
+        proc_run(Clean, 120000, _, _)
+    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
+    ).
 
 %% ---- swipl's option tables and the reader written from one (2.31.0) --------
 %%

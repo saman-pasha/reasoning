@@ -471,6 +471,11 @@ writers, and the model answers only questions of fact.
     swipl library written in Prolog as Cocolog carries the others, by the
     repository's own rules (lib/swipl, the autoload tables, the lists of
     tools/det and tools/props run again under the reference swipl).
+    **Done at 2.41.0** (STATUS.md): coding/repo/library_kind.pl, eight
+    parts; the library's callees the target lacks asked as facts (none,
+    a truth, a call of the target's, a gap) and made clauses of the
+    builtins' Prolog half; from master, with the stub's facts, the 10
+    goals of library(option) as swipl's.
   - **GA3. State** (the two conversions): API facts for PL_get_char and
     PL_unify_char; a C array the module's state, its first entries the
     loop of its initialiser; a nondeterministic foreign predicate (its

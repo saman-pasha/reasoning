@@ -1,0 +1,5 @@
+fact('is_dict/1', value(bool(false))).
+fact('get_dict/3', none).
+fact('del_dict/4', none).
+fact('dict_pairs/3', none).
+fact('dict_create/3', gap('Cocolog has no dicts')).
