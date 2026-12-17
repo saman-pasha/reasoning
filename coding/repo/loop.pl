@@ -1416,8 +1416,12 @@ loop_stats_delta(S0, S1, model(Calls, Prompt, Completion)) :-
 %% counts a call only where it answered. A reply the cache gave is no
 %% request (2.30.3: the second live run counted three such replies, no
 %% token spent, as calls)
+%% (2.52.0) lv_ask/4 counts every ask, one the cache answered too: the
+%% requests sent are the asks less the cache's answers (run B of stage 6
+%% counted its one cached answer as a call)
 loop_asked(model(K0, P, C), Hits, model(K, P, C)) :-
-    (   K0 > 0 -> K = K0
+    K1 is K0 - Hits,
+    (   K1 > 0 -> K = K1
     ;   P + C > 0 -> K = 1
     ;   Hits > 0 -> K = 0
     ;   K = 1
@@ -3098,7 +3102,11 @@ loop_write_docs(Task, Options, W, N, Version, Files) :-
     ;   LessonT = ''
     ),
     (   memberchk(knowledge(facts), Options)
-    ->  format(atom(ModelT), 'The model wrote no code: it was asked ~w call(s) of facts (prompt tokens ~w, completion tokens ~w), and every line of the change is the reasoning''s, in ~w attempt(s): ~w~wthe specification, the test file, this entry and the version.', [Calls, PT, CT, N, WrittenT, LessonT])
+    ->  (   Calls =:= 0, loop_facts_cached(Task)
+        ->  CacheT = ' (its facts were the answers an earlier run''s questions got, read from the cache)'
+        ;   CacheT = ''
+        ),
+        format(atom(ModelT), 'The model wrote no code: it was asked ~w call(s) of facts~w (prompt tokens ~w, completion tokens ~w), and every line of the change is the reasoning''s, in ~w attempt(s): ~w~wthe specification, the test file, this entry and the version.', [Calls, CacheT, PT, CT, N, WrittenT, LessonT])
     ;   format(atom(ModelT), 'The model wrote the edits of the code: attempts ~w, calls ~w, prompt tokens ~w, completion tokens ~w.', [N, Calls, PT, CT])
     ),
     (   memberchk(kind(library(KN, _)), Options)
@@ -3116,7 +3124,7 @@ loop_write_docs(Task, Options, W, N, Version, Files) :-
     read_file_to_codes(SPath, SCs), atom_codes(SA, SCs),
     atom_concat(SA, Entry, SNew),
     loop_write_file(SPath, SNew),
-    loop_notdone_out(W, Options, Item, NDone),
+    loop_docs_out(W, Options, Item, Version, NDone),
     Files = ['STATUS.md', 'cocolog.cicili'|NDone].
 
 %% (2.51.0) the cost after, and the limit it was held to
@@ -3267,3 +3275,50 @@ loop_file_case(_, F, lesson(B)) :-
     atom_concat('tutorials/library/', B0, F), file_name_extension(N, pl, B0),
     atomic_list_concat([_|Rs], '-', N), Rs \== [], !,
     atomic_list_concat(Rs, '-', B).
+
+%% (2.52.0) a carried library's mentions in COMPAT.md, each marked as
+%% carried since the version: its lists of what is not there name the
+%% library (library(random) in "Useful to add", item 1, and in the
+%% arithmetic section's last lines), and a carry that leaves them says
+%% what is no longer true. Files is ['COMPAT.md'] where one was marked.
+loop_compat_carried(W, Name, Version, Files) :-
+    atom_concat(W, '/COMPAT.md', P),
+    (   exists_file(P)
+    ->  read_file_to_codes(P, Cs), atom_codes(T0, Cs),
+        format(atom(Mention), '`library(~w)`', [Name]),
+        format(atom(Mark), ' (carried since ~w)', [Version]),
+        atomic_list_concat(Parts, Mention, T0),
+        loop_compat_join(Parts, Mention, Mark, T),
+        (   T == T0 -> Files = [] ; loop_write_file(P, T), Files = ['COMPAT.md'] )
+    ;   Files = []
+    ).
+
+%% the parts put back together, a mark after each mention not marked yet
+loop_compat_join([P], _, _, P) :- !.
+loop_compat_join([P, Q|Ps], Mention, Mark, T) :-
+    (   sub_atom(Q, 0, _, _, ' (carried since ') -> M = Mention ; atom_concat(Mention, Mark, M) ),
+    loop_compat_join([Q|Ps], Mention, Mark, T1),
+    atomic_list_concat([P, M, T1], T).
+
+%% (2.52.0) the documents the entry's commit changes beside STATUS.md:
+%% NOTDONE.md's item out, and a carried library's mentions in COMPAT.md
+%% marked carried
+loop_docs_out(W, Options, Item, Version, Files) :-
+    loop_notdone_out(W, Options, Item, NDone),
+    (   memberchk(kind(library(CN, _)), Options)
+    ->  loop_compat_carried(W, CN, Version, CFs), append(NDone, CFs, Files)
+    ;   Files = NDone
+    ).
+
+%% (2.52.0) what the entry says of facts no request was sent for
+loop_cache_text(Task, Calls, T) :-
+    (   Calls =:= 0, loop_facts_cached(Task)
+    ->  T = ' (its facts were the answers an earlier run''s questions got, read from the cache)'
+    ;   T = ''
+    ).
+
+%% (2.52.0) an attempt asked no request and had facts: the cache gave them
+loop_facts_cached(Task) :-
+    loop_row(Task, _, patched(_), patch(FF, _, _, _, model(0, _, _))),
+    catch(loop_read_kept(FF, Fs), _, fail),
+    Fs = [_|_], !.

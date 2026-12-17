@@ -69,29 +69,18 @@ out of this file; when a release finds a new one, it comes here.
   translation refuses goto by name, and the target's thread module has no
   lookup of a thread by name or alias (its aliases are the predicate's own
   table now, never freed by thread_join/2, which takes a number alone).
-- **Found for Cocolog on the way** (2.29.0 to the sixth live run): no
-  `normalize_space/2` on the branch (the loop wrote it at 2.45.0 and
-  2.46.0 with no commit); `term_string/3` and
-  `read_term_from_atom/3` leave `subterm_positions(P)` unbound, where swipl
-  binds it (the oracle's find; stage 3 takes it). The regression stage 3
-  found in db360be's `thread_create/2` is fixed on the branch (8df0ac1,
-  3.82.4; STATUS.md, 2.29.1).
 - **A claim whose reference is neither Prolog nor swipl** (2.27.0, from
   2.25.1's item, which stage 1 closed where the reference is swipl). A
   check is the agent's own reading of its reference, so where the
   reference is a C library or a standard and the reading is wrong, the
   check holds. What could answer it: a quotation of the reference's lines
   that the check's expected answer must come from.
-- **The library kind, what is open** (2.49.0): a carry leaves COMPAT.md's
-  "Useful to add" list naming the library it carried (a list of prose the
-  kind does not edit). The tree's lint findings a carry makes are
-  acknowledged only where the file proves them harmless (a multifile
-  hook's clause; a file that calls no export it does not define): the
-  linter's reading of a carried file's `M:Head' as user's Head (Cocolog
-  keeps `prolog:message//1' apart, as `'$prolog_message'/3') is the
-  linter's, and is not changed. An export the target defines in C, or in
-  a library of its own, is still a clash: only clauses of a Prolog half
-  move. The lesson's claims are the specification's goals as they stand:
-  a goal whose answers bind no variable ground says `yes'. The STATUS
-  entry of a run whose knowledge step the cache answered counts the
-  request as a call, with no tokens.
+- **The library kind, what is open** (2.49.0; 2.52.0 marks COMPAT.md and
+  counts a cached answer as no call): the tree's lint findings a carry
+  makes are acknowledged only where the file proves them harmless (a
+  multifile hook's clause; a file that calls no export it does not
+  define): the linter's reading of a carried file's `M:Head' as user's
+  Head (Cocolog keeps `prolog:message//1' apart, as `'$prolog_message'/3')
+  is the linter's, and is not changed. An export the target defines in C,
+  or in a library of its own, is still a clash: only clauses of a Prolog
+  half move.

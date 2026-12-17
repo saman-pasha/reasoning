@@ -1724,6 +1724,7 @@ loop_rules_forms :-
           R15-R16, [make]-b1-built),
     loop_rules_unbuilt(Pid15),
     loop_rules_cost(Pid15),
+    loop_rules_library_docs(Pid15),
     check('the forms refused, each saying what Cicili writes; a comment and a string apart',
           Ws, [1-[local], 2-[], 3-[aof], 4-[nil], 5-[code], 6-[], 7-[local], 8-[]]),
     (   loop_form_fault('lib/a.cicili', '', '  (func th_create ((coco_engine * e) (size_t g)) (out int))\n', W9a), sub_atom(W9a, _, _, _, 'A declaration alone is (decl)')
@@ -1819,6 +1820,41 @@ loop_rules_cost_grew(Pid) :-
         check('the functions whose instructions grew most, the largest first, in the repair text; one that fell is none', G-W, [foo-300, baz-70]-said)
     ;   format("  SKIP the functions that grew: no callgrind_annotate~n", [])
     ).
+
+%% (2.52.0) a request the cache answered is no call; a carried library's
+%% mentions in COMPAT.md marked; an attempt whose facts the cache gave
+loop_rules_library_docs(Pid) :-
+    loop_asked(model(1, 0, 0), 1, M1),
+    loop_asked(model(2, 10, 20), 1, M2),
+    loop_asked(model(0, 0, 0), 0, M3),
+    check('the requests sent are the asks less the cache''s answers; a call that failed counts',
+          M1-M2-M3, model(0, 0, 0)-model(1, 10, 20)-model(1, 0, 0)),
+    scratch(D),
+    atom_concat(D, '/COMPAT.md', P),
+    atom_codes('the rest of `library(random)`, are not here\n- `library(random)` (`random_between/3`) asks\n- `library(random)` (carried since 3.0.0) x\n', Cs),
+    write_file_from_codes(P, Cs),
+    atom_concat(D, '/NOTDONE.md', NP),
+    atom_codes('# Not done\n', NCs), write_file_from_codes(NP, NCs),
+    loop_docs_out(D, [kind(library(random, x))], 'nothing', '3.84.0', F1),
+    read_file_to_codes(P, Cs1), atom_codes(T1, Cs1),
+    loop_compat_carried(D, random, '3.84.0', F2),
+    write_file_from_codes(P, Cs),
+    loop_docs_out(D, [kind(system)], 'nothing', '3.84.0', F0),
+    loop_compat_carried(D, gensym, '3.84.0', F3),
+    check('a carried library''s mentions in COMPAT.md marked carried since the version, a marked one left; marked once; another kind marks none',
+          F1-T1-F2-F3-F0, ['COMPAT.md']-'the rest of `library(random)` (carried since 3.84.0), are not here\n- `library(random)` (carried since 3.84.0) (`random_between/3`) asks\n- `library(random)` (carried since 3.0.0) x\n'-[]-[]-[]),
+    format(atom(T), 'cached~w', [Pid]),
+    atom_concat(D, '/facts.pl', FF),
+    atom_codes('[fact(a, none)].\n', FCs), write_file_from_codes(FF, FCs),
+    loop_note(T, patched(1), patch(FF, 1, [], [x], model(0, 0, 0))),
+    loop_cache_text(T, 0, C1),
+    retractall(loop_row(T, _, _, _)),
+    loop_note(T, patched(1), patch(FF, 1, [], [x], model(1, 5, 5))),
+    loop_cache_text(T, 0, C2),
+    loop_cache_text(T, 1, C3),
+    retractall(loop_row(T, _, _, _)),
+    check('the entry says an attempt that sent no request and had facts read them from the cache',
+          C1-C2-C3, ' (its facts were the answers an earlier run''s questions got, read from the cache)'-''-'').
 
 %% (2.48.0) an attempt that wrote no program and left facts open is not
 %% built: it goes to its test, whose result is unbuilt(File) and no

@@ -12,6 +12,53 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.52.0: the library kind's documents: COMPAT.md, and a cached answer is no call
+
+**The task.** NOTDONE.md's "The library kind, what is open" (2.49.0), its
+two parts on the documents a carry writes:
+
+- *COMPAT.md says the library is carried*: a carry left the file's lists
+  naming the library it carried ("Useful to add", item 1, and the
+  arithmetic section's last lines named library(random) after `f4fbe4a`).
+  The commit of a library carry now marks each mention of
+  `` `library(Name)` `` in COMPAT.md "(carried since V)", V the version of
+  the commit, and a mention marked already is left (`loop_compat_carried/4`,
+  through `loop_docs_out/5`, which also takes the item out of NOTDONE.md);
+  COMPAT.md is then one of the commit's files.
+- *A request the cache answered is no call*: `lv_ask/4` counts every ask,
+  one the cache answered too, so stage 6's run B counted its one cached
+  answer as a call with no tokens. The requests sent are now the asks less
+  the cache's answers (`loop_asked/3`); a call that failed still counts.
+  And the entry says where an attempt that sent no request had facts: "(its
+  facts were the answers an earlier run's questions got, read from the
+  cache)" (`loop_cache_text/3`, `loop_facts_cached/1`).
+
+What the entry kept open: an export the target defines in C, or in a
+library of its own, is still a clash (only clauses of a Prolog half move),
+and the linter's reading of a carried file's `M:Head` is the linter's. A
+lesson's claim of a goal whose answers bind nothing ground says `yes`,
+which is what the goal says: no defect, so it is out of NOTDONE.md.
+
+**And "Found for Cocolog on the way"** is out of NOTDONE.md: the loop
+carried normalize_space/2 to `reasoning-coding-test` (`d592531`, 3.86.0:
+the system kind with no model call, one attempt, the 15 goals as swipl's,
+the cases lint and `files:normalize_space_2` green, every line of the
+change the reasoning's), and the branch's NOTDONE.md has the
+subterm_positions(P) gap (`a535a8d`, documentation, 3.86.0 stays).
+
+The checks (3 new, 235 in all): the requests sent less the cache's
+answers, a failed call counted; a carried library's mentions marked once,
+a marked one left, another kind's commit marking none; the entry's words
+for facts from the cache. Each red on its arm (the cache's answers
+counted; no COMPAT.md mark; no words for the cache).
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (231 checks; the notdone
+section, unchanged since 2.51.0, GREEN alone with the 3.82.4 build, its
+four thread items with it: 235);
+run-tests.sh program GREEN at this tree, and plan, derive, infer, answer,
+coding and version GREEN at 2.55.0's tree, which holds this code;
+cocolint 0 HARD, 0 WARN over the two Prolog files changed.
+
 ## 2.51.0: the loop holds the cost to a limit
 
 **The task.** NOTDONE.md's "The loop does not weigh the cost" (2.30.3):
