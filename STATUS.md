@@ -12,6 +12,72 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.63.0: the loop's work breakdown, and its three phases
+
+The owner's requests after 2.62.0: "The loop each cycle should do a WBS
+work breakdown structure and check which one is done and tested; each
+cycle work should be one piece of previous or parent work"; "Each prompt
+answering process should contain initiating, working and finalizing";
+and "Version bumping is one of finalizing processes if the repo has
+version specified somewhere". The loop first (the owner's choice); the
+coding endpoint's prompts later.
+
+**The work breakdown** (coding/repo/wbs.pl, the loop's new step `wbs`,
+the last of INITIATING, with knowledge(facts)). The reasoning builds the
+tree from the specification alone: the item at the root; a piece for each
+claim block of its proposals (the claim its name; `notdone_proposal_blocks/2`
+in coding/repo/notdone.pl reads them) and for the goals of its notes; and
+in a block whose goals want answers of more than one kind, a piece for
+each kind (a raise of one error, or no raise). thread_create/3's 28 goals:
+
+    - 0 thread_create/3 (28 goals)
+      - 1 the goals of the item's notes (2 goals)
+      - 2 thread_create/3 reads its options as swipl's PL_scan_options() does. (15 goals)
+        - 2.1 the goals that raise nothing (7 goals)
+        - 2.2 the goals that raise type_error(bool, ...) (4 goals)
+        - ...
+      - 3 thread_create/3 checks its goal, its Id and its alias as swipl's pl_thread_create() does. (7 goals)
+        - 3.1 the goals that raise type_error(callable, ...) (1 goals)
+        - 3.3 the goals that raise permission_error(create, ...) (2 goals)
+        - ...
+      - 4 thread_create/3 takes inherit_from of a thread that is there, as swipl's get_thread() does. (4 goals)
+
+**WORKING: one piece a cycle, checked.** Attempt 1 works on the whole
+item. After each attempt a new step, `checked(N)`, says which pieces are
+done and tested (every goal under the piece answered as swipl's, measured)
+or open, and which piece done before is open now (broken); an attempt that
+was not built moves none. Before each next attempt a new step, `cycle(N)`,
+chooses its piece: a broken piece first; else, where the last cycle's piece
+is open, its first open piece, or itself, split into a piece a goal after
+two cycles that did not close it; where the last cycle's piece is done,
+the first open piece under its parent, and so up (`wbs_next/5`). The
+attempt's repair question names its piece and shows the piece's goals
+alone, and the facts that keep out or make a raise are those of the
+piece's goals.
+
+**FINALIZING: each piece checked.** `documented` bumps the version only
+where the plan has the repository's version rule (repo_discover/3 reads it
+from the repository: Cocolog's CLAUDE.md names cocolog.cicili), in the
+file that rule names: its quoted X.Y.Z on a line that names a version, or
+a bare one there (`loop_bump/4`); a repository with no such rule keeps no
+version, and none is bumped. A new step, `finalized`, checks each
+finalizing piece: each rule of the plan done where the commit changed its
+file (the version where it was bumped), and the commit.
+
+**THE PHASES.** Each step is in one phase: INITIATING chosen to wbs,
+WORKING cycle, focus, patched, built, tested and checked, FINALIZING
+accepted or given_up, documented, finalized and committed
+(`wbs_phase/2`, `loop_phases/2`).
+
+Its checks: test/repo.pl's section "the work breakdown and the three
+phases" (the tree, the status, the next piece in each case, the split,
+the text, the phases, the version in three files); the stub loop's second
+attempt naming its piece; the documented loop's finalizing pieces each
+done. The step lists of the loop's other checks have `wbs`, `checked`,
+`cycle` and `finalized` where they now are.
+
+PROVED: test/repo.pl GREEN (268 checks; its four thread items GREEN against the 3.82.4 build, 16 checks); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; four arms RED (the split, the piece under the parent, the narrowed question, the version rule). No live run of it yet.
+
 ## 2.62.0: the repair question after an attempt that was not built
 
 The owner's request after 2.61.0: add a repair question after an attempt

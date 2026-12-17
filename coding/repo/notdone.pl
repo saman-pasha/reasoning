@@ -369,6 +369,31 @@ nd_squash(T, A) :-
     exclude(==(""), Parts, Words),
     atomic_list_concat(Words, ' ', A).
 
+%% (2.63.0) notdone_proposal_blocks(+File, -Blocks): the ```compare blocks of
+%% a file, each block(Claim, Goals), the goals as notdone_proposals/3 reads
+%% them (the work breakdown's first level, coding/repo/wbs.pl)
+notdone_proposal_blocks(File, Blocks) :-
+    read_file_to_codes(File, Cs),
+    atom_codes(A, Cs),
+    atomic_list_concat(Ls, '\n', A),
+    nd_blocks(Ls, Blocks).
+
+nd_blocks([], []).
+nd_blocks([L|Ls], Blocks) :-
+    (   sub_atom(L, 0, _, _, '```compare')
+    ->  nd_block_lines(Ls, Body, Rest),
+        nd_block_goals(['```compare'|Body], out, Gs),
+        (   member(CL, Body), nd_squash(CL, CL1), sub_atom(CL1, 0, _, _, 'claim('),
+            catch(term_to_atom(claim(Claim), CL1), _, fail) -> true ; Claim = '' ),
+        Blocks = [block(Claim, Gs)|Bs],
+        nd_blocks(Rest, Bs)
+    ;   nd_blocks(Ls, Blocks)
+    ).
+
+nd_block_lines([], [], []).
+nd_block_lines([L|Ls], [], Ls) :- sub_atom(L, 0, 3, _, '```'), !.
+nd_block_lines([L|Ls], [L|Body], Rest) :- nd_block_lines(Ls, Body, Rest).
+
 %% notdone_proposals(+File, +Batch, -Proposals): the goals of a file's
 %% ```compare blocks, one a line as the claim check takes them (claims.pl),
 %% each proposal(File, Text, Batch): `alone' for goals that change what a

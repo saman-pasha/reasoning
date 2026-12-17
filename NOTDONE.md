@@ -32,6 +32,17 @@ out of this file; when a release finds a new one, it comes here.
   `inherit_from(99)`, a number that names no thread, which swipl refuses
   and the target cannot tell from a live one (its module keeps no table
   of threads the program can read).
+- **The work breakdown, what is open** (2.63.0): the loop builds the
+  breakdown and works one piece a cycle where it asks the knowledge base
+  facts (knowledge(facts)); a loop whose model writes the code's edits
+  keeps its focus rows (2.30.4) and has no breakdown yet. The option-list
+  kind's repair question is narrowed to the cycle's piece; the library and
+  system kinds build the breakdown and check it, but their questions still
+  show every goal that differs. The coding endpoint's prompts do not have
+  the three phases yet (the owner chose the loop first). A finalizing
+  piece is open where the commit did not change its rule's file, also
+  where nothing was needed there (a COMPAT.md row for a change that is
+  swipl's in every way). No live run has had the breakdown yet.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

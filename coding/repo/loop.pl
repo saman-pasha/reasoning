@@ -25,6 +25,14 @@
 %%                     a branch loop/TASK/0 the first attempt begins from;
 %%                     the prompt says what they wrote, and their lines are
 %%                     the reasoning's in the share (2.31.1)
+%%     wbs             (2.63.0, with knowledge(facts)) the work breakdown
+%%                     structure: the item, its claim blocks, each block's
+%%                     kinds of answer (coding/repo/wbs.pl); the last step
+%%                     of INITIATING
+%%     cycle(N)        (2.63.0) the piece of the breakdown attempt N works
+%%                     on: one piece of the last cycle's or of its parent's;
+%%                     its repair question names the piece and shows its
+%%                     goals alone. Attempt 1 works on the whole item
 %%     focus(N)        the part of the plan attempt N works on, noted
 %%                     before its call (loop_focus_seq/6, 2.30.4)
 %%     patched(N)      the model's edits, applied on a branch of their own
@@ -38,13 +46,24 @@
 %%                     a module's build where modules/M/ did
 %%     tested(N)       the specification measured again, the regression set
 %%                     held, the cases, the costs
+%%     checked(N)      (2.63.0) which pieces are done and tested after
+%%                     attempt N, from its measure: done, open or broken
 %%     accepted(N)     every goal answered as swipl, none of the regression
 %%                     set moved, every case green
 %%     given_up(Why)   the rounds or the calls ran out; the attempts stay
 %%     documented      the writer: STATUS.md's entry, the item out of
 %%                     NOTDONE.md, the version, one commit of the whole
+%%     finalized       (2.63.0) the finalizing pieces checked: each rule of
+%%                     the plan (the version, bumped where the repository
+%%                     has a version rule and nowhere else; STATUS.md;
+%%                     NOTDONE.md; ...) done where the commit changed its
+%%                     file, and the commit
 %%     committed       the branch fast-forwarded to it (and pushed, where
 %%                     the configuration says)
+%%
+%% THE PHASES (2.63.0): INITIATING chosen to wbs, WORKING cycle, focus,
+%% patched, built, tested and checked, FINALIZING accepted or given_up,
+%% documented, finalized and committed (loop_phases/2).
 %%
 %%     loop_start(+Task, +Options)    a new loop, run to its end or a stop
 %%     loop_run(+Task)                go on from the last row
@@ -88,6 +107,7 @@
 :- use_module(library(reasoning/coding/repo/tiers)).
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/options)).
+:- use_module(library(reasoning/coding/repo/wbs)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
 :- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/live)).
@@ -185,7 +205,10 @@ loop_next(_, _, based, specified).
 loop_next(_, _, specified, planned).
 loop_next(_, Options, planned, Next) :-
     (   memberchk(kind(_), Options) -> Next = written ; Next = patched(1) ).
-loop_next(_, _, written, patched(1)).
+loop_next(_, Options, written, Next) :-
+    (   memberchk(knowledge(facts), Options) -> Next = wbs ; Next = patched(1) ).
+loop_next(_, _, wbs, patched(1)).
+loop_next(_, _, cycle(N), patched(N)).
 loop_next(_, _, focus(N), patched(N)).
 loop_next(Task, _, patched(N), Next) :-
     (   loop_data(Task, patched(N), patch(_, _, _, nothing, _))
@@ -195,7 +218,25 @@ loop_next(Task, _, patched(N), Next) :-
     ;   Next = built(N)
     ).
 loop_next(_, _, built(N), tested(N)).
+loop_next(Task, _, tested(N), checked(N)) :-
+    loop_data(Task, wbs, _), !.
 loop_next(Task, Options, tested(N), Next) :-
+    loop_after_tested(Task, Options, N, patched, Next).
+loop_next(Task, Options, checked(N), Next) :-
+    loop_after_tested(Task, Options, N, cycle, Next).
+loop_next(_, _, accepted(_), documented).
+loop_next(_, _, documented, finalized).
+loop_next(_, Options, finalized, Next) :-
+    (   loop_opt(Options, commit(Commit), none), Commit \== none
+    ->  Next = committed
+    ;   Next = done
+    ).
+loop_next(_, _, committed, done).
+loop_next(_, _, given_up(_), done).
+
+%% after attempt N was tested (and, with a WBS, checked): accepted, given up,
+%% or the next attempt, its first step Step(N + 1)
+loop_after_tested(Task, Options, N, Step, Next) :-
     loop_data(Task, tested(N), R),
     (   R = results(MF, [], [], Cases, _), loop_measured(MF),
         \+ member(_-red, Cases),
@@ -206,17 +247,36 @@ loop_next(Task, Options, tested(N), Next) :-
         loop_calls(Task, Used),
         (   N >= Rounds -> Next = given_up(rounds(N))
         ;   Used >= Calls -> Next = given_up(calls(Used))
-        ;   N1 is N + 1, Next = patched(N1)
+        ;   N1 is N + 1, Next =.. [Step, N1]
         )
     ).
-loop_next(_, _, accepted(_), documented).
-loop_next(_, Options, documented, Next) :-
-    (   loop_opt(Options, commit(Commit), none), Commit \== none
-    ->  Next = committed
-    ;   Next = done
+
+%% (2.63.0) the tree as the last cycle left it (a piece split), else the
+%% wbs step's
+loop_wbs_tree(Task, Tree) :-
+    (   loop_data(Task, cycle(_), _)
+    ->  loop_rows(Task, Rows),
+        findall(T, member(_-cycle(_)-cycle(_, _, _, T), Rows), Ts), last(Ts, Tree)
+    ;   loop_data(Task, wbs, wbs(Tree))
     ).
-loop_next(_, _, committed, done).
-loop_next(_, _, given_up(_), done).
+
+%% the cycles up to attempt N, the last first, Id-Done: attempt 1 the root
+loop_wbs_history(Task, N, S, Hist) :-
+    findall(K-Id, ( between(2, N, K), loop_data(Task, cycle(K), cycle(Id, _, _, _)) ), KIs),
+    findall(Id-D, ( member(_-Id, KIs), ( memberchk(Id-done, S) -> D = true ; D = false ) ), H0),
+    append([['0'-false], H0], H1),
+    reverse(H1, Hist).
+
+%% the goal ids of attempt N's piece, where a cycle chose one
+loop_cycle_ids(Task, N, Id, Name, Ids) :-
+    loop_data(Task, cycle(N), cycle(Id, Name, Ids, _)), Id \== '0'.
+
+%% (2.63.0) the loop's rows by phase: initiating, working, finalizing, each
+%% Phase-Steps
+loop_phases(Task, Phases) :-
+    loop_rows(Task, Rows),
+    findall(P-S, ( member(_-S-_, Rows), wbs_phase(S, P) ), PSs),
+    findall(P-Ss, ( member(P, [initiating, working, finalizing]), findall(S, member(P-S, PSs), Ss) ), Phases).
 
 %% (2.48.0) an attempt whose patch wrote no program and left facts open is
 %% not built: its build would fail on the program that is not there, and
@@ -618,6 +678,37 @@ loop_do(Task, Options, written) :-
     loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q --allow-empty -m ''loop ', Task, ' written'''], _),
     loop_note(Task, written, written(Parts)).
 
+%% (2.63.0) INITIATING ends with the work breakdown (coding/repo/wbs.pl):
+%% the item's tree from its specification, its goals and their required
+%% answers
+loop_do(Task, Options, wbs) :-
+    memberchk(item(Item), Options),
+    loop_data(Task, specified, spec(SF, _, _, _, _)),
+    loop_read_kept(SF, spec(_, _, _, Goals)-Facts),
+    findall(Id-R, member(required(_, Id, R), Facts), Req),
+    wbs_build(Item, spec(Goals, Req), Tree),
+    loop_note(Task, wbs, wbs(Tree)).
+%% (2.63.0) WORKING: after each attempt, which pieces are done and tested,
+%% from its measure (an attempt that was not built moves none)
+loop_do(Task, _, checked(N)) :-
+    loop_wbs_tree(Task, Tree),
+    loop_data(Task, tested(N), results(R, _, _, _, _)),
+    (   loop_measured(R), catch(loop_read_kept(R, Facts), _, fail) -> M = Facts ; M = none ),
+    N0 is N - 1,
+    (   N0 >= 1, loop_data(Task, checked(N0), checked(S0, _)) -> true ; S0 = [] ),
+    wbs_status(Tree, M, S0, S),
+    findall(Id, member(Id-done, S), Done),
+    loop_note(Task, checked(N), checked(S, Done)).
+%% (2.63.0) WORKING: the piece the next attempt works on, one piece of the
+%% last cycle's work or of its parent's
+loop_do(Task, _, cycle(N)) :-
+    loop_wbs_tree(Task, Tree),
+    N0 is N - 1,
+    loop_data(Task, checked(N0), checked(S, _)),
+    loop_wbs_history(Task, N0, S, Hist),
+    wbs_next(Tree, S, Hist, Tree1, Next),
+    (   Next == none -> Tree1 = node(Id, Name, Ids, _) ; Next = node(Id, Name, Ids, _) ),
+    loop_note(Task, cycle(N), cycle(Id, Name, Ids, Tree1)).
 loop_do(Task, Options, documented) :-
     loop_data(Task, worktree, W),
     memberchk(base(Base), Options),
@@ -644,6 +735,29 @@ loop_do(Task, Options, documented) :-
     loop_git(W, ['rev-parse HEAD'], [Sha]),
     loop_share(ModelStat0, DocStat, WrittenStat, Share),
     loop_note(Task, documented, docs(Sha, Version, DocFiles, Share)).
+
+%% (2.63.0) FINALIZING: which of the finalizing pieces are done, each a rule
+%% of the plan (the version where the repository has one, STATUS.md's
+%% entry, the item out of NOTDONE.md, a row of COMPAT.md, a lesson) and
+%% the commit: done where the commit changed the rule's file (the version:
+%% bumped), open where it did not
+loop_do(Task, _, finalized) :-
+    loop_data(Task, worktree, W),
+    loop_config(Task, Options),
+    memberchk(base(Base), Options),
+    loop_data(Task, documented, docs(Sha, Version, _, _)),
+    loop_data(Task, planned, plan(_, _, Rules, _, _, _)),
+    loop_git(W, ['diff --name-only ', Base, ' ', Sha], Changed),
+    findall(piece(K, File, S),
+            ( member(rule(K, File, _, _), Rules),
+              (   K == version -> ( Version \== none, memberchk(File, Changed) -> S = done ; S = open )
+              ;   memberchk(File, Changed) -> S = done
+              ;   S = open
+              ) ),
+            Ps0),
+    ( memberchk(piece(version, _, _), Ps0) -> Ps1 = Ps0 ; Ps1 = [piece(version, none, not_kept)|Ps0] ),
+    append(Ps1, [piece(commit, Sha, done)], Pieces),
+    loop_note(Task, finalized, finalized(Pieces)).
 
 loop_do(Task, Options, committed) :-
     memberchk(checkout(C), Options),
@@ -1038,7 +1152,9 @@ loop_facts_dropped(Task, N, Spec, PI, Text, Os, RP, Drops) :-
     (   loop_last_measured(Task, N, N1),
         loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)), loop_measured(R)
     ->  ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 ),
-        append(Acc0, Broken, Ids),
+        append(Acc0, Broken, Ids1),
+        %% (2.63.0) the cycle's piece
+        (   loop_cycle_ids(Task, N, _, _, PIds), include([I]>>memberchk(I, PIds), Ids1, Ids2), Ids2 \== [] -> Ids = Ids2 ; Ids = Ids1 ),
         Spec = spec(_, _, _, Goals),
         loop_known_measure(Task, Acc0, Facts),
         swipl_ir_dropped(Ds0),
@@ -1253,7 +1369,12 @@ loop_last_measured(Task, N, M) :-
 loop_facts_differs_since(Task, N, Spec, Facts0, Text) :-
     loop_last_measured(Task, N, M),
     M1 is M + 1,
-    loop_facts_differs(Task, M1, Spec, T0),
+    %% (2.63.0) the cycle's piece: its goals alone, named
+    (   loop_cycle_ids(Task, N, PId, PName, PIds), loop_facts_differs(Task, M1, Spec, PIds, T00)
+    ->  length(PIds, NP),
+        format(atom(T0), '(This attempt works on one piece of the item, `~w` ~w, ~w goals: the goals below are the ones of it that differ.)~n~n~w', [PId, PName, NP, T00])
+    ;   loop_facts_differs(Task, M1, Spec, T0)
+    ),
     N1 is N - 1,
     (   M =:= N1
     ->  Text = T0
@@ -1273,11 +1394,17 @@ loop_facts_differs_since(Task, N, Spec, Facts0, Text) :-
 
 %% the goals the last attempt answered otherwise than swipl, as text
 loop_facts_differs(Task, N, Spec, Text) :-
+    loop_facts_differs(Task, N, Spec, all, Text).
+
+%% (2.63.0) Only the goal ids of a cycle's piece, or all
+loop_facts_differs(Task, N, Spec, Only, Text) :-
     N1 is N - 1,
     loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)),
     loop_measured(R),
     ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 ),
-    append(Acc0, Broken, Ids), Ids \== [],
+    append(Acc0, Broken, Ids0),
+    ( Only == all -> Ids = Ids0 ; include([I]>>memberchk(I, Only), Ids0, Ids) ),
+    Ids \== [],
     Spec = spec(_, _, _, Goals),
     loop_known_measure(Task, Acc0, Facts),
     loop_goal_lines(Facts, Goals, Ids, 30, Text).
@@ -3189,7 +3316,8 @@ loop_list_text(Xs, Text) :-
 
 loop_write_docs(Task, Options, W, N, Version, Files) :-
     memberchk(item(Item), Options),
-    loop_bump(W, Options, Version),
+    loop_version_bump(Task, W, Options, Version, VFiles),
+    ( Version == none -> VT = 'no version' ; VT = Version ),
     loop_data(Task, specified, spec(_, NA0, NR0, _, _)),
     loop_data(Task, tested(N), results(_, _, _, Cases, Cost1)),
     loop_data(Task, based, built(_, Cost0)),
@@ -3232,13 +3360,13 @@ loop_write_docs(Task, Options, W, N, Version, Files) :-
     loop_cost_limit_text(Options, C1T0, C1T),
     format(atom(Entry),
            '~n## ~w, as swipl''s (~w)~n~n~w, done by the reasoning''s loop (its coding/repo/loop.pl). ~w The specification is the reasoning''s (its coding/repo/notdone.pl): ~w goal(s) that swipl 9.0.4 answered otherwise before, and ~w that it answered the same. Now every goal is answered as swipl answers it, none of the second set moved, and test/files/~w.pl holds them all, run by both systems. The change''s kind: ~w.~n~nThe cost of a start and of a consult, in instructions (callgrind): ~w before, ~w after. The binary measured carries the version before this entry''s.~n~nPROVED: ~w green.~n',
-           [Item, Version, From, ModelT, NA0, NR0, Slug, KindT, C0T, C1T, CasesText]),
+           [Item, VT, From, ModelT, NA0, NR0, Slug, KindT, C0T, C1T, CasesText]),
     atom_concat(W, '/STATUS.md', SPath),
     read_file_to_codes(SPath, SCs), atom_codes(SA, SCs),
     atom_concat(SA, Entry, SNew),
     loop_write_file(SPath, SNew),
-    loop_docs_out(W, Options, Item, Version, NDone),
-    Files = ['STATUS.md', 'cocolog.cicili'|NDone].
+    loop_docs_out(W, Options, Item, VT, NDone),
+    append(['STATUS.md'|VFiles], NDone, Files).
 
 %% (2.51.0) the cost after, and the limit it was held to
 loop_cost_limit_text(Options, T0, T) :-
@@ -3251,27 +3379,61 @@ loop_cost_text(cost(S, C), T) :- !,
     format(atom(T), '~w and ~w', [S, C]).
 loop_cost_text(_, 'not measured').
 
-%% the patch of the version, or its minor for a new feature
-loop_bump(W, Options, Version) :-
-    atom_concat(W, '/cocolog.cicili', P),
+%% (2.63.0) FINALIZING: the version bumped where the repository says it has
+%% one (the owner: "Version bumping is one of finalizing processes if the
+%% repo has version specified somewhere"): the plan's rule(version, File,
+%% ...), which repo_discover/3 reads from the repository's rules
+%% (Cocolog's CLAUDE.md: cocolog.cicili's coco_version_text). No rule, no
+%% version: Version none and no file
+loop_version_bump(Task, W, Options, Version, [File]) :-
+    loop_data(Task, planned, plan(_, _, Rules, _, _, _)),
+    memberchk(rule(version, File, _, _), Rules),
+    loop_bump(W, File, Options, Version), !.
+loop_version_bump(_, _, _, none, []).
+
+%% the patch of the version in File, or its minor for a new feature: the
+%% first line that names a version and holds one, X.Y.Z
+loop_bump(W, File, Options, Version) :-
+    atomic_list_concat([W, '/', File], P),
     read_file_to_codes(P, Cs), atom_codes(A, Cs),
-    Pre = '(func coco_version_text () (out const char *) (return "',
-    sub_atom(A, B, L, _, Pre), !,
-    S is B + L,
-    sub_atom(A, S, _, 0, R), sub_atom(R, E, 1, _, '"'), !,
-    sub_atom(R, 0, E, _, Old),
-    atomic_list_concat([X, Y, Z], '.', Old),
+    atomic_list_concat(Ls, '\n', A),
+    (   nth1(I, Ls, L), downcase_atom(L, LD), sub_atom(LD, _, _, _, version),
+        loop_semver_in(L, B, Old, X, Y, Z), B > 0, B0 is B - 1, sub_atom(L, B0, 1, _, Q), memberchk(Q, ['"', '\''])
+    ->  true
+    ;   nth1(I, Ls, L), downcase_atom(L, LD), sub_atom(LD, _, _, _, version),
+        loop_semver_in(L, B, Old, X, Y, Z)
+    ), !,
     atom_number(Y, YN), atom_number(Z, ZN),
     (   memberchk(version(minor), Options)
     ->  Y1 is YN + 1, Z1 = 0
     ;   Y1 = YN, Z1 is ZN + 1
     ),
     atomic_list_concat([X, Y1, Z1], '.', Version),
-    atomic_list_concat([Pre, Old, '"'], OldText),
-    atomic_list_concat([Pre, Version, '"'], NewText),
-    atomic_list_concat(Parts, OldText, A),
-    atomic_list_concat(Parts, NewText, ANew),
+    atom_length(Old, OL),
+    sub_atom(L, 0, B, _, Before), E is B + OL, sub_atom(L, E, _, 0, After),
+    atomic_list_concat([Before, Version, After], L1),
+    nth1(I, Ls, _, Rest), nth1(I, Ls1, L1, Rest),
+    atomic_list_concat(Ls1, '\n', ANew),
     loop_write_file(P, ANew).
+
+%% the first X.Y.Z of a line, its offset: digits, a dot, digits, a dot,
+%% digits, no digit or dot around it
+loop_semver_in(L, B, Old, X, Y, Z) :-
+    sub_atom(L, B, 1, _, C), char_type(C, digit(_)),
+    ( B =:= 0 -> true ; B0 is B - 1, sub_atom(L, B0, 1, _, P), \+ char_type(P, digit(_)), P \== '.' ),
+    sub_atom(L, B, _, 0, R),
+    loop_digits(R, X, R1), sub_atom(R1, 0, 1, _, '.'), sub_atom(R1, 1, _, 0, R2),
+    loop_digits(R2, Y, R3), sub_atom(R3, 0, 1, _, '.'), sub_atom(R3, 1, _, 0, R4),
+    loop_digits(R4, Z, R5),
+    \+ ( sub_atom(R5, 0, 1, _, N), ( char_type(N, digit(_)) ; N == '.' ) ),
+    atomic_list_concat([X, Y, Z], '.', Old), !.
+
+loop_digits(A, D, Rest) :-
+    atom_codes(A, Cs), loop_digit_codes(Cs, Ds, RCs), Ds \== [],
+    atom_codes(D, Ds), atom_codes(Rest, RCs).
+loop_digit_codes([C|Cs], [C|Ds], R) :- C >= 0'0, C =< 0'9, !, loop_digit_codes(Cs, Ds, R).
+loop_digit_codes(Cs, [], Cs).
+
 
 %% the item's lines out of NOTDONE.md, and the notes section it points to
 loop_notdone_out(W, _, Item, Files) :-
@@ -3293,7 +3455,8 @@ loop_notdone_out(W, _, Item, Files) :-
     ;   Files = []
     ).
 
-loop_message(Task, Options, Version, Msg) :-
+loop_message(Task, Options, Version0, Msg) :-
+    ( Version0 == none -> Version = 'no version' ; Version = Version0 ),
     memberchk(item(Item), Options),
     loop_last_attempt(Task, N),
     loop_calls(Task, Calls),

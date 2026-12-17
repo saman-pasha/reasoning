@@ -33,7 +33,7 @@
 :- use_module(library(reasoning/coding/repo/tiers)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -722,7 +722,7 @@ system_kind_loop(C) :-
         ( integer(Wr), Wr > 250 -> Big = true ; Big = Wr ),
         check('the loop to its first patch: the whole change written by the reasoning (its lines past 250), nothing open, no model asked',
               E-Steps-Fl-Calls-Big,
-              0-[chosen, worktree, based, specified, planned, written, patched(1)]-[]-0-true),
+              0-[chosen, worktree, based, specified, planned, written, wbs, patched(1)]-[]-0-true),
         format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
         proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
         atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Files),
@@ -779,7 +779,7 @@ system_kind_ask(C) :-
         ( catch(loop_read_kept(FF, Fs), _, fail) -> length(Fs, NF) ; NF = none ),
         check('the loop to its first patch: one question of the two open keys, its facts kept, the whole change written by the reasoning, nothing open',
               E-Steps-Fl-Calls-NF-Big,
-              0-[chosen, worktree, based, specified, planned, written, patched(1)]-[]-1-2-true),
+              0-[chosen, worktree, based, specified, planned, written, wbs, patched(1)]-[]-1-2-true),
         format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
         proc_run(Clean, 120000, _, _)
     ;   format("  SKIP the kind's questions in the loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
@@ -960,7 +960,7 @@ text_kind_loop(C) :-
         (   Ds = [patch(_, Wr, Fl, _, model(Calls, _, _))] -> true ; Wr = none, Fl = none, Calls = none ),
         check('the loop to its first patch: the clauses written by the reasoning, nothing open, no model asked',
               E-Steps-Wr-Fl-Calls,
-              0-[chosen, worktree, based, specified, planned, written, patched(1)]-27-[]-0),
+              0-[chosen, worktree, based, specified, planned, written, wbs, patched(1)]-27-[]-0),
         format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
         proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
         atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Files),
@@ -1128,7 +1128,7 @@ library_kind_loop(C, Src) :-
         atom_codes(A, O),
         (   catch(term_to_atom(result(Steps), A), _, fail) -> true ; Steps = A ),
         check('the loop to its first patch: the kind''s writers, then the facts asked and the clauses written',
-              E-Steps, 0-[chosen, worktree, based, specified, planned, written, patched(1)]),
+              E-Steps, 0-[chosen, worktree, based, specified, planned, written, wbs, patched(1)]),
         format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
         proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
         atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Fs1),
@@ -2275,9 +2275,10 @@ loop_stub_run(C, Bin, Ci) :-
     absolute_file_name('coding/repo/fixtures/thread_create.md', Props),
     atom_concat(Dir, '/work', Work),
     atom_concat(Dir, '/keep', Keep),
+    atom_concat(Dir, '/fin.pl', FinF),
     format(atom(Text),
-           ':- use_module(library(reasoning/coding/repo/loop)).~n:- dynamic(reason_live_stub/3).~nmain :- read_file_to_codes(~q, Cs), atom_codes(S, Cs), assertz(reason_live_stub(\'thread_create/3\', loop_patch, S)), current_prolog_flag(argv, Av), last(Av, M), ( M == start -> loop_start(~q, [checkout(~q), base(db360be), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), stop_after(planned)]) ; loop_run(~q) ), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), ( loop_data(~q, documented, docs(Sha, V, _, _)) -> true ; Sha = none, V = none ), format("~~q.~~n", [result(Steps, Me, Sha, V)]).~n',
-           [Stub, Task, C, Props, Work, Keep, Bin, Ci, Task, Task, Task, Task]),
+           ':- use_module(library(reasoning/coding/repo/loop)).~n:- dynamic(reason_live_stub/3).~nmain :- read_file_to_codes(~q, Cs), atom_codes(S, Cs), assertz(reason_live_stub(\'thread_create/3\', loop_patch, S)), current_prolog_flag(argv, Av), last(Av, M), ( M == start -> loop_start(~q, [checkout(~q), base(db360be), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), stop_after(planned)]) ; loop_run(~q) ), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), ( loop_data(~q, documented, docs(Sha, V, _, _)) -> true ; Sha = none, V = none ), ( loop_data(~q, finalized, finalized(Pc)) -> true ; Pc = none ), open(~q, write, FS), format(FS, "~~q.~~n", [Pc]), close(FS), format("~~q.~~n", [result(Steps, Me, Sha, V)]).~n',
+           [Stub, Task, C, Props, Work, Keep, Bin, Ci, Task, Task, Task, Task, Task, FinF]),
     atom_codes(Text, Codes),
     write_file_from_codes(Prog, Codes),
     current_prolog_flag(executable, Exe),
@@ -2292,14 +2293,22 @@ loop_stub_run(C, Bin, Ci) :-
     (   catch(term_to_atom(result(S2, M2, Sha, V2), A2), _, fail) -> true ; S2 = A2, M2 = none, Sha = none, V2 = none ),
     check('the second goes on from the store to the documents',
           E2-S2, 0-[chosen, worktree, based, specified, planned, patched(1), built(1),
-                    tested(1), accepted(1), documented]),
-    (   M2 = measure(documented, 1, 1, _, share(Wr, 20, _), 1-0, 0), Wr > 20
+                    tested(1), accepted(1), documented, finalized]),
+    (   M2 = measure(finalized, 1, 1, _, share(Wr, 20, _), 1-0, 0), Wr > 20
     ->  MOK = yes
     ;   MOK = M2
     ),
     check('one attempt, one call; 1 goal differed, none now, none moved; the model''s 20 lines are the fewer',
           MOK, yes),
     check('the version the writer gave', V2, '3.82.4'),
+    %% (2.63.0) the finalizing pieces, each done
+    format(atom(FinT), '~w/fin.pl', [Dir]),
+    (   catch(loop_read_kept(FinT, Pieces), _, fail) -> true ; Pieces = none ),
+    (   is_list(Pieces), memberchk(piece(version, 'cocolog.cicili', done), Pieces), memberchk(piece(status, 'STATUS.md', done), Pieces),
+        memberchk(piece(commit, _, done), Pieces)
+    ->  FW = done ; FW = Pieces ),
+    check('finalizing: the version bumped in the file the repository''s rule names, STATUS.md''s entry and the commit, each checked done (2.63.0)',
+          FW, done),
     (   Sha \== none
     ->  format(atom(Cmd3), 'cd ''~w'' && git show --name-only --format= ~w', [C, Sha]),
         proc_run(Cmd3, 60000, O3, _),
@@ -2441,8 +2450,8 @@ kind_stub_run(C, Bin, Ci, _) :-
     (   catch(term_to_atom(result(Steps, M, Pl), A), _, fail) -> true ; Steps = A, M = none, Pl = [] ),
     check('the steps: written before the first attempt, one attempt accepted, the documents',
           E-Steps, 0-[chosen, worktree, based, specified, planned, written, patched(1), built(1),
-                      tested(1), accepted(1), documented]),
-    (   M = measure(documented, 1, 1, _, share(Wr, Mo, Pct), 23-0, 0), Wr > Mo
+                      tested(1), accepted(1), documented, finalized]),
+    (   M = measure(finalized, 1, 1, _, share(Wr, Mo, Pct), 23-0, 0), Wr > Mo
     ->  MOK = yes, format("  (the writers' share: ~w %)~n", [Pct])
     ;   MOK = M
     ),
@@ -2629,8 +2638,8 @@ facts_stub_run(C, Bin, Ci) :-
     atom_codes(A, O),
     (   catch(term_to_atom(result(Steps, M), A), _, fail) -> true ; Steps = A, M = none ),
     check('the steps: the module''s row written, an attempt built and tested, a second that asked which facts are wrong, given up',
-          E-Steps, 0-[chosen, worktree, based, specified, planned, written, patched(1), built(1), tested(1),
-                      patched(2), tested(2), given_up(rounds(2))]),
+          E-Steps, 0-[chosen, worktree, based, specified, planned, written, wbs, patched(1), built(1), tested(1), checked(1),
+                      cycle(2), patched(2), tested(2), checked(2), given_up(rounds(2))]),
     (   M = measure(_, 2, Calls, _, _, Before-After, Broken) -> MR = Calls-Before-After-Broken ; MR = M ),
     check('three calls of the model, facts alone (since 2.38.0 a round fewer: the first asks the fields by their struct''s type); 23 goals differed, one now, none moved', MR, 3-23-1-0),
     format(atom(MF2), '~w/~w/measure-2.pl', [Keep, Task]),
@@ -2641,6 +2650,14 @@ facts_stub_run(C, Bin, Ci) :-
     ->  true ; Diff = none ),
     check('the goal that still differs is the gap the facts name: no lookup of a thread by name',
           Diff, ['thread_create(true, _, [inherit_from(nosuch)])']),
+    %% (2.63.0) the second attempt's piece, named in its repair question
+    format(atom(RF), '~w/~w/facts-prompt-0-2.txt', [Keep, Task]),
+    (   catch(read_file_to_codes(RF, RCs), _, fail), atom_codes(RA, RCs),
+        sub_atom(RA, _, _, _, 'This attempt works on one piece of the item'), sub_atom(RA, _, _, _, 'inherit_from(nosuch)'),
+        \+ sub_atom(RA, _, _, _, 'detached(maybe)')
+    ->  PW = piece ; PW = none ),
+    check('the second attempt works on one piece: its repair question names the piece and shows its goals alone (2.63.0)',
+          PW, piece),
     format(atom(Df), 'cd ''~w'' && git diff --numstat ~w loop/~w/1 -- modules/thread/thread.cicili && git show loop/~w/1:modules/thread/thread.cicili | grep -c ''the reasoning.s program for thread_create/3''', [C, Base, Task, Task]),
     proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
     (   sub_atom(DA, _, _, _, 'modules/thread/thread.cicili'), sub_atom(DA, _, _, 0, '2\n') -> DW = program_and_row ; DW = DA ),
@@ -2739,3 +2756,77 @@ c_facts_checks :-
     loop_write_file(BC, 'int f(void) { return @; }\n'),
     catch(( c_facts_ast(BC, [], _), BR = read ), error(BE, _), ( BE = cicilang(error(syntax_error(cicilang_ast(BF, BW, BX)), _)), ( BW = line(BL) ; BX = line(BL) ) -> BR = syntax_error(BF, BL) ; BR = BE )),
     check('what cicilang does not read is its error, named at the file and its line, never a guess', BR, syntax_error(BC, 1)).
+
+%% ---- the work breakdown and the three phases (2.63.0) ---------------------------
+%%
+%% The owner's requests after 2.62.0: each cycle of the loop works on one
+%% piece of a work breakdown structure, a piece of the previous cycle's
+%% work or of its parent's, and checks which pieces are done and tested;
+%% the work is initiating, working and finalizing; bumping the version is
+%% finalizing, where the repository has one.
+wbs_section :-
+    section('the work breakdown and the three phases'),
+    absolute_file_name('coding/repo/fixtures/thread_create.md', F1),
+    absolute_file_name('coding/repo/fixtures/thread_create_there.md', F2),
+    notdone_proposals(F1, batch, P1), notdone_proposals(F2, batch, P2), append(P1, P2, Ps),
+    findall(g(Id, G, batch, proposal(F)), nth1(Id, Ps, proposal(F, G, _)), Goals),
+    %% the second block's goals want three kinds of answer
+    Req = [16-'error(type_error(callable,1))', 17-'error(uninstantiation_error(foo))', 18-'error(uninstantiation_error(foo))',
+           19-'error(permission_error(create,thread,main))', 20-'error(permission_error(create,thread,a1))',
+           21-'error(existence_error(thread,nosuch))', 22-'answers([x])'],
+    wbs_build('thread_create/3', spec(Goals, Req), Tree),
+    Tree = node('0', _, All, Cs),
+    findall(Id-N-K, ( member(node(Id, _, Ids, Ch), Cs), length(Ids, N), length(Ch, K) ), Shape),
+    length(All, NAll),
+    check('the item''s tree: a piece each claim block, the second block a piece each kind of answer its goals want',
+          NAll-Shape, 26-['1'-15-0, '2'-7-5, '3'-4-0]),
+    wbs_node(Tree, '2.3', node(_, N23, I23, _)),
+    check('a piece''s name and goals', N23-I23, 'the goals that raise permission_error(create, ...)'-[19, 20]),
+    %% a measure: every goal answered as swipl's but goal 20
+    findall(current(p, Id, a), ( between(1, 26, Id), Id \== 20 ), Cur), findall(required(p, Id, a), between(1, 26, Id), Rq),
+    append([current(p, 20, b)|Cur], Rq, M1),
+    wbs_status(Tree, M1, [], S1),
+    findall(Id, member(Id-open, S1), Open1),
+    check('done and tested where every goal of the piece is, open up to the root where one is not', Open1, ['0', '2', '2.3']),
+    wbs_next(Tree, S1, ['0'-false], T1, X1), X1 = node(Id1, _, _, _),
+    wbs_next(T1, S1, ['2'-false, '0'-false], T2, X2), X2 = node(Id2, _, _, _),
+    wbs_next(T2, S1, ['2.3'-false, '2'-false, '0'-false], T3, X3), X3 = node(Id3, _, _, _),
+    wbs_next(T3, S1, ['2.3'-false, '2.3'-false, '2'-false, '0'-false], _, X4), X4 = node(Id4, N4, I4, _),
+    check('each cycle one piece of the last one''s work: the root, its open block, the block''s open piece, that piece again, then split, a goal each',
+          [Id1, Id2, Id3, Id4-N4-I4], ['2', '2.3', '2.3', '2.3.1'-'goal 19'-[19]]),
+    %% the piece done, a sibling open that was never done: a piece of the
+    %% parent's work
+    findall(current(p, Id, a), ( between(1, 26, Id), Id \== 20, Id \== 22 ), Cur0), append([current(p, 20, b), current(p, 22, b)|Cur0], Rq, M0),
+    wbs_status(Tree, M0, [], S0),
+    findall(current(p, Id, a), ( between(1, 26, Id), Id \== 22 ), Cur2), append([current(p, 22, b)|Cur2], Rq, M2),
+    wbs_status(Tree, M2, S0, S2),
+    ( member(_-broken, S2) -> NB = broken ; NB = none ),
+    wbs_next(Tree, S2, ['2.3'-true, '2'-false, '0'-false], _, X5), X5 = node(Id5, _, _, _),
+    check('the last cycle''s piece done: the next open piece under its parent', NB-Id5, none-'2.5'),
+    %% a piece done before and open now is broken, and comes first
+    wbs_status(Tree, M1, S2, S3),
+    ( memberchk('2.3'-broken, S3) -> B3 = broken ; B3 = S3 ),
+    wbs_next(Tree, S3, ['2.5'-false, '2'-false, '0'-false], _, X6), X6 = node(Id6, _, _, _),
+    check('a piece done before and open now is broken, and the next cycle works on it first', B3-Id6, broken-'2.3'),
+    wbs_text(Tree, S1, WT),
+    ( sub_atom(WT, _, _, _, '    - 2.3 the goals that raise permission_error(create, ...) (2 goals): open') -> WS = said ; WS = WT ),
+    check('the tree as text, a line a piece and its status', WS, said),
+    findall(P, ( member(St, [chosen, planned, written, wbs, cycle(2), patched(2), tested(2), checked(2), accepted(2), documented, finalized, committed]),
+                 wbs_phase(St, P) ), Phs),
+    check('each step in its phase: initiating, working, finalizing',
+          Phs, [initiating, initiating, initiating, initiating, working, working, working, working, finalizing, finalizing, finalizing, finalizing]),
+    wbs_versions.
+
+%% the version bumped where the repository has one, in the file its rule names
+wbs_versions :-
+    scratch(Dir),
+    atom_concat(Dir, '/a.cicili', A), atom_codes(';; since 3.1.0 the version\n  (func coco_version_text () (out const char *) (return "3.82.3"))\n', CA), write_file_from_codes(A, CA),
+    atom_concat(Dir, '/package.json', J), atom_codes('{\n  "name": "x",\n  "version": "1.2.9"\n}\n', CJ), write_file_from_codes(J, CJ),
+    atom_concat(Dir, '/n.txt', N), atom_codes('nothing here\n', CN), write_file_from_codes(N, CN),
+    ( loop:loop_bump(Dir, 'a.cicili', [], VA) -> true ; VA = none ),
+    ( loop:loop_bump(Dir, 'package.json', [version(minor)], VJ) -> true ; VJ = none ),
+    ( loop:loop_bump(Dir, 'n.txt', [], VN) -> true ; VN = none ),
+    read_file_to_codes(A, CA2), atom_codes(AA2, CA2),
+    ( sub_atom(AA2, _, _, _, '(return "3.82.4")'), sub_atom(AA2, _, _, _, 'since 3.1.0') -> AW = bumped ; AW = AA2 ),
+    check('the version bumped in the file the repository''s rule names: its quoted X.Y.Z on a line that names a version (a comment''s left), the minor where asked; a file with none, no version',
+          VA-AW-VJ-VN, '3.82.4'-bumped-'1.3.0'-none).
