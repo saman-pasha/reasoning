@@ -12,6 +12,43 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.62.0: the repair question after an attempt that was not built
+
+The owner's request after 2.61.0: add a repair question after an attempt
+that was not built, before more live runs.
+
+Through 2.61.0 the repair question (the goals the last attempt answered
+otherwise, the facts that keep out a raise a goal wants or make one it
+does not) came only after an attempt that was built and measured. In run
+H, attempt 2 was not built (a table's entry its role refused twice), so
+attempt 3 asked the keys still open alone, and `symbol_thread_handle`,
+which run G's repair question had named, stayed a gap.
+
+Now the attempt after one that was not built gets the repair question of
+the last attempt that was built (`loop_facts_differs_since/5`,
+`loop_last_measured/3` in coding/repo/loop.pl): its goals and answers,
+then what left the attempt in between open, and each fact changed since,
+its meaning then and now:
+
+    These are the answers of attempt 1, the last one that was built.
+    Attempt 2 was not built: its facts left `threadTable` open. The
+    facts changed since attempt 1:
+
+    - `isTextAtom`: `value(bool(false))` then, `call(atom(same(symbol)))` now
+    - `threadTable`: not given then, `state(...)` now
+
+The facts that keep out or make a raise are read from that attempt's
+measure too (`loop_facts_dropped/8`). An attempt after a built one is
+asked as before.
+
+Its check (test/repo.pl's `ir_facts_unbuilt_repair/0`, the rows of three
+attempts) and an arm that turns it red.
+
+PROVED: test/repo.pl GREEN (257 checks; its four thread items GREEN
+against the 3.82.4 build, 16 checks); run-tests.sh program, plan, derive,
+infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN;
+the arm RED. No live run of it yet.
+
 ## 2.61.0: run H, and the two gaps it found
 
 The owner's request after 2.60.0: run the three-round live loop again.

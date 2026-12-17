@@ -967,7 +967,9 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     %% (2.58.0) what swipl's start-up puts in the tables
     loop_startup(Srcs, Ds, Os0, Os),
     Ask = ask(PI, CName, [], Text, M, Rows, SibText),
-    (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs)
+    %% (2.62.0) after an attempt that was not built, the repair question of
+    %% the last attempt that was
+    (   Facts0 \== [], loop_facts_differs_since(Task, N, Spec, Facts0, Differs)
     ->  loop_facts_repair(Task, Options, N, 0, [], Ask, Text, CName, Os, Spec, PI, Differs, Facts0, Facts1)
     ;   Facts1 = Facts0
     ),
@@ -1033,8 +1035,8 @@ loop_drops_new(Drops0, Asked, Drops) :-
 %% call a gap keeps out what its own C raises (swipl_raises/4): its fact
 %% is named the same way.
 loop_facts_dropped(Task, N, Spec, PI, Text, Os, RP, Drops) :-
-    N1 is N - 1,
-    (   loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)), loop_measured(R)
+    (   loop_last_measured(Task, N, N1),
+        loop_data(Task, tested(N1), results(R, Acc0, Broken0, _, _)), loop_measured(R)
     ->  ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 ),
         append(Acc0, Broken, Ids),
         Spec = spec(_, _, _, Goals),
@@ -1234,6 +1236,40 @@ loop_facts_call(Task, Options, N, R, Sys, User, Keys, New, Refused) :-
     format(atom(RN), 'facts-reply-~w', [R]),
     loop_keep_text(Task, Options, RN, N, Reply, _),
     knowledge_parse(Reply, Keys, New, Refused).
+
+%% (2.62.0) the last attempt before N whose build was measured
+loop_last_measured(Task, N, M) :-
+    N1 is N - 1, N1 >= 1,
+    findall(K, ( between(1, N1, K), loop_data(Task, tested(K), results(R, _, _, _, _)), loop_measured(R) ), Ks),
+    last(Ks, M).
+
+%% (2.62.0) THE REPAIR QUESTION AFTER AN ATTEMPT THAT WAS NOT BUILT. Through
+%% 2.61.0 a repair question came only after a built attempt: in 2.60.0's
+%% live run attempt 2 was not built, attempt 3 asked the keys still open
+%% alone, and the facts attempt 1's answers had shown wrong were never
+%% named again. The goals the last measured attempt M answered otherwise,
+%% and where the attempt before N was not built, what left it open and the
+%% facts changed since M, each with its meaning then and now
+loop_facts_differs_since(Task, N, Spec, Facts0, Text) :-
+    loop_last_measured(Task, N, M),
+    M1 is M + 1,
+    loop_facts_differs(Task, M1, Spec, T0),
+    N1 is N - 1,
+    (   M =:= N1
+    ->  Text = T0
+    ;   (   loop_data(Task, patched(N1), patch(_, _, Opens, _, _)), member(open(OKs), Opens) -> true ; OKs = [] ),
+        findall(Q, ( member(K, OKs), format(atom(Q), '`~w`', [K]) ), Qs),
+        atomic_list_concat(Qs, ', ', QT),
+        (   loop_data(Task, patched(M), patch(FM, _, _, _, _)), catch(loop_read_kept(FM, FactsM), _, fail) -> true ; FactsM = [] ),
+        findall(L, ( member(fact(K, New), Facts0), \+ memberchk(fact(K, New), FactsM),
+                     (   memberchk(fact(K, Old), FactsM)
+                     ->  format(atom(L), '- `~w`: `~q` then, `~q` now', [K, Old, New])
+                     ;   format(atom(L), '- `~w`: not given then, `~q` now', [K, New])
+                     ) ), Ls),
+        (   Ls == [] -> LT = '(none)' ; atomic_list_concat(Ls, '\n', LT) ),
+        format(atom(Text), '~w~n~nThese are the answers of attempt ~w, the last one that was built. Attempt ~w was not built: its facts left ~w open. The facts changed since attempt ~w:~n~n~w',
+               [T0, M, N1, QT, M, LT])
+    ).
 
 %% the goals the last attempt answered otherwise than swipl, as text
 loop_facts_differs(Task, N, Spec, Text) :-

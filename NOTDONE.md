@@ -26,10 +26,9 @@ out of this file; when a release finds a new one, it comes here.
   27 goals (E to H) has answered all of them: each found a gap of the
   reasoning's, fixed in the next release, and each time the model's facts
   differed (aliasThread() a gap at a first attempt in two runs of four, a
-  field a table, `symbol_thread_handle` a gap). Two steps that would make
-  a run less dependent on its first answers: a repair question after an
-  attempt that was not built (the last built attempt's measure, the
-  facts since named), and more rounds. Not in the set:
+  field a table, `symbol_thread_handle` a gap). Since 2.62.0 an attempt
+  after one that was not built gets the last built attempt's repair
+  question; no live run has had it yet. Not in the set:
   `inherit_from(99)`, a number that names no thread, which swipl refuses
   and the target cannot tell from a live one (its module keeps no table
   of threads the program can read).

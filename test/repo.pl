@@ -1364,6 +1364,7 @@ ir_facts :-
     ir_facts_goto(Fs),
     ir_facts_gap_reading(Fs),
     ir_facts_reask(Fs),
+    ir_facts_unbuilt_repair,
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
     ;   Ws = none
@@ -1483,6 +1484,44 @@ ir_facts_written(Fs, R) :-
           TW-TW2, main-0-(main-1)),
     check('same(Name) of a helper''s parameter (aliasThread()''s tid) is the argument its call passes, info->pl_tid: the program is the stub''s (2.59.0: through 2.58.0 open for tid)',
           WT, same).
+
+%% (2.62.0) 2.60.0's live run: attempt 2 was not built, and attempt 3 had
+%% no repair question. After an attempt that was not built, the repair
+%% question is the last built attempt's, with what left the attempt open
+%% and the facts changed since.
+ir_facts_unbuilt_repair :-
+    scratch(Dir),
+    os_pid(Pid),
+    format(atom(Task), 'unbuilt~w', [Pid]),
+    atom_concat(Dir, '/measure-1.pl', MF), atom_concat(Dir, '/facts-1.pl', F1), atom_concat(Dir, '/facts-2.pl', F2),
+    G = 'findall(x, thread_create(true, _, [inherit_from(main)]), L)',
+    format(atom(MT), '~q.~n', [[current('thread_create/3', 25, 'error(type_error(thread,main))'),
+                                required('thread_create/3', 25, 'answers([x])')]]),
+    atom_codes(MT, MC), write_file_from_codes(MF, MC),
+    format(atom(FT1), '~q.~n', [[fact(symbol_thread_handle, gap(w)), fact(isTextAtom, value(bool(false)))]]),
+    atom_codes(FT1, C1), write_file_from_codes(F1, C1),
+    Facts2 = [fact(symbol_thread_handle, gap(w)), fact(isTextAtom, call(atom(same(symbol)))), fact(threadTable, state(t, string, int, []))],
+    format(atom(FT2), '~q.~n', [Facts2]),
+    atom_codes(FT2, C2), write_file_from_codes(F2, C2),
+    loop_note(Task, patched(1), patch(F1, 1, [], [x], model(1, 0, 0))),
+    loop_note(Task, tested(1), results(MF, [25], [], [], none)),
+    loop_note(Task, patched(2), patch(F2, 0, [open([threadTable])], nothing, model(1, 0, 0))),
+    loop_note(Task, tested(2), results(unbuilt(x), unknown, [], [], none)),
+    Spec = spec(x, x, x, [g(25, G, x, y)]),
+    (   loop:loop_facts_differs_since(Task, 3, Spec, Facts2, Text) -> true ; Text = none ),
+    (   loop:loop_facts_differs(Task, 3, Spec, Old) -> true ; Old = none ),
+    retractall(loop_row(Task, _, _, _)),
+    (   atom(Text),
+        sub_atom(Text, _, _, _, 'inherit_from(main)'),
+        sub_atom(Text, _, _, _, 'These are the answers of attempt 1, the last one that was built. Attempt 2 was not built: its facts left `threadTable` open.'),
+        sub_atom(Text, _, _, _, '- `isTextAtom`: `value(bool(false))` then, `call(atom(same(symbol)))` now'),
+        sub_atom(Text, _, _, _, '- `threadTable`: not given then'),
+        \+ sub_atom(Text, _, _, _, '`symbol_thread_handle`:')
+    ->  Said = said
+    ;   Said = Text
+    ),
+    check('after an attempt that was not built, the repair question is the last built attempt''s goals, what left the attempt open, and each fact changed since (2.62.0: through 2.61.0 none, as the old question still has it)',
+          Said-Old, said-none).
 
 %% (2.60.0) 2.59.0's fourth live run: the model called the new key
 %% isTextAtom `none', which fits no role of a test, the parse refused it,
