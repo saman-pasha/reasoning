@@ -12,6 +12,97 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.42.0: foreign predicates with state, and a nondeterministic one (step GA3)
+
+The general acceptance's predicates with state, char_conversion/2 and
+current_char_conversion/2, are done from master with no line of code
+from the model and no question to it: the reasoning reads swipl's C and
+writes the whole change.
+
+- **The file's state** (c_reader.pl, `c_globals/3`): a declaration at file
+  scope -- `static int char_table[257];` an array,
+  `static int *char_conversion_table = &char_table[1];` a pointer into it
+  at an offset -- read as state. The translation (swipl_ir.pl) makes such
+  an array a table of the program, its key the index (a pointer's index
+  plus its offset), never a key to ask.
+- **The state's first entries are swipl's own**: the functions swipl's
+  setup calls with no argument (coding/repo/fixtures/swipl_setup.c,
+  pl-setup.c's lines) that write the state are translated and RUN BY THE
+  IR'S REFERENCE (`program_call/5`), and the tables they leave are the
+  first entries: initCharConversion()'s loop gives the 257 entries,
+  -1 to 255.
+- **Loops**: `for`, `while`, `++` and `--`, made the IR's `while`; what a
+  loop's body and step assign is no constant in its condition.
+- **API facts as swipl's C defines them** (pl-privitf.c): PL_get_char() a
+  getter that raises where its term is no character (an integer, an atom
+  of one character, a list of one), its call made before the condition it
+  stands in; PL_unify_char() a unification; each a function of the IR the
+  program holds. Two term primitives of the IR: `t_char(I)`, the atom of a
+  code (swipl's codeToAtom()), and `atom_char(T)`, the code of an atom of
+  one character or -1 (charCode()), in the check, the reference and the
+  Cicili writer.
+- **A nondeterministic foreign predicate** (`swipl_system/4`): the switch
+  on ForeignControl() split into the first call (FRG_FIRST_CALL; its one
+  answer, or the context its `break' hands on) and the redo (FRG_REDO;
+  ForeignContextInt() read, ForeignRedoInt() the next context), two
+  predicates of the program, and three clauses of the target's Prolog over
+  them, which try each context on a copy of the arguments. The condition
+  whose bindings PL_rewind_foreign_frame() undoes is a predicate of its
+  own, whose failure undoes them.
+- **One program for predicates that share a state**, its table written
+  once; the Cicili writer takes an entry for each predicate, and a table
+  keeps room for 256 entries beyond its first ones.
+- **The kind `system(Preds, Sources, Setup)`** (system_kind.pl): the
+  program before the builtins module's dispatcher, a row of
+  `*builtins-predicates*` for each predicate the program serves, the
+  clauses in the builtins' Prolog half, and the mode table's line
+  (library/flow/modes.pl, the target's rule for a new C builtin), read
+  from the program: an argument a raising getter reads first `+', a
+  predicate with no path that fails `det'; each between marks.
+
+PROOF ON A BUILD: the change written from master (the program 254 lines,
+3 rows, 3 clauses, a mode line), built with `make` at the first try; the
+10 goals of fixtures/char_conversion.md all answer as swipl's (on master
+all 10 differed), and current_char_conversion(a, foo),
+char_conversion(0x110000, a), char_conversion(-1, a) and
+char_conversion([a], b) too; the target's cases flowchart, lint, library
+and files GREEN. Not swipl's: an error's context is unbound, where
+swipl's names system:char_conversion/2; Cocolog's atom of the code 0 is
+'' (its own char_code/2's), so current_char_conversion/2's first answer
+is that atom.
+
+THE LOOP, END TO END (kind(system(...)), knowledge(facts), from master,
+cases flowchart and library): one attempt, its 259 lines written by the
+reasoning, nothing open and no model call; built with `make`; no goal
+differing; flowchart, library and the test file GREEN; accepted at the
+first attempt and documented, the commit 338 lines, the reasoning's share
+100 %. The run's cases find modules in its work tree, then in the
+coding-test checkout's library/, whose thread.so is that branch's build,
+with no thread_create/2 at master's interface: a first run gave up on the
+`library` case for it. Master's thread.so was put there for the second
+run and the branch's put back after (the checkout's own checks measure
+that build). A run that builds the modules its cases need in its own work
+tree, base_build(modules([thread])), wants no such step.
+
+PROVED: test/repo.pl GREEN with REPO_CHECKOUT (187 checks, no SKIP; 7
+new, the section `system_kind`: the file's state; the Prolog of the
+nondeterministic predicate; one program, its 257 first entries, its
+functions, rows and clauses; the reference's answers as swipl's; the
+writers' places and a second write in the first's place; the loop to its
+first patch with no model asked; the change's files). Two checks of
+`acceptance_set` say what GA1's dry runs lack now. test/program.pl,
+test/plan.pl, test/derive.pl, test/infer.pl, test/answer.pl,
+coding/test.pl and test/version.pl GREEN. Ten arms, each red at its check: the pointer into the array not read
+(the state, then no program); no setup run (no first entries); what a
+loop assigns kept a constant in its condition (the setup's loop never
+ends); the raising getter's call not made before its condition (an
+undefined variable); the rewound condition left as it stood (no
+program); an if whose two branches end not taken for an end (dead
+code); no copy in the redo clause (the Prolog); a table's room 256 (the
+writer); every argument `?' (the mode line); the loop's attempt not the
+system kind's (the loop). cocolint: 0 HARD,
+0 WARN over the nine files.
+
 ## 2.41.0: the library kind (step GA2)
 
 The general acceptance's library written in Prolog, library(option), is

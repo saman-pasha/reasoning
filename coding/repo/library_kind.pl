@@ -55,7 +55,8 @@
             lk_missing/4,
             lk_prompt/5,
             lk_clauses/3,
-            lk_insert/4
+            lk_insert/4,
+            lk_insert_marked/4
           ]).
 
 :- use_module(library(process)).
@@ -280,8 +281,13 @@ lk_text(C, L) :-
 %% the clauses between marks before the comment of *builtins-prolog*'s
 %% last clause; a block an earlier attempt put there in their place
 lk_insert(T0, Name, Lines, T) :-
-    format(atom(Open), '           ;; <the reasoning''s clauses for library(~w)>', [Name]),
-    format(atom(Close), '           ;; </the reasoning''s clauses for library(~w)>', [Name]),
+    format(atom(Label), 'library(~w)', [Name]),
+    lk_insert_marked(T0, Label, Lines, T).
+
+%% (2.42.0) the same for clauses of any change, named by Label
+lk_insert_marked(T0, Label, Lines, T) :-
+    format(atom(Open), '           ;; <the reasoning''s clauses for ~w>', [Label]),
+    format(atom(Close), '           ;; </the reasoning''s clauses for ~w>', [Label]),
     atomic_list_concat(Ls0, '\n', T0),
     (   nth1(I0, Ls0, Open), nth1(I1, Ls0, Close), I1 > I0
     ->  N0 is I0 - 1, length(Pre, N0), append(Pre, _, Ls0),

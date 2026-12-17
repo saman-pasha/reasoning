@@ -6,6 +6,7 @@
 %%     swipl_ir(+Function, +Options, -Result)
 %%     swipl_ir(+Function, +Options, -Result, -Report)
 %%     swipl_program(+Text, +CName, +Options, -Result)
+%%     swipl_system(+Text, +Preds, +Options, -Result)   (2.42.0, below)
 %%     swipl_api(?CCall, ?Meaning)
 %%     swipl_raises(+Text, +Helper, +Options, -Formals)
 %%
@@ -63,12 +64,13 @@
 %% Options: spec(Spec), the option table PL_scan_options names
 %% (options:option_spec/3), its record the IR variable `o'.
 
-:- module(swipl_ir, [swipl_ir/3, swipl_ir/4, swipl_program/4, swipl_api/2, swipl_raises/4, swipl_ir_measure/2,
+:- module(swipl_ir, [swipl_ir/3, swipl_ir/4, swipl_program/4, swipl_system/4, swipl_api/2, swipl_raises/4, swipl_ir_measure/2,
                      swipl_ir_defines/1, swipl_ir_roles/1, swipl_role_fits/2]).
 :- use_module(library(reasoning/coding/repo/c_facts)).
 
 :- use_module(library(reasoning/coding/repo/c_reader)).
 :- use_module(library(reasoning/coding/repo/option_ir)).
+:- use_module(library(reasoning/coding/ir/program)).
 
 :- set_prolog_flag(double_quotes, string).
 
@@ -119,6 +121,46 @@ swipl_api(type(word), int).
 %% names that are nothing to the IR
 swipl_api(nothing('GET_LD'), true).
 swipl_api(nothing('PRED_LD'), true).
+
+%% the functions of the IR an API fact names, as swipl's C defines them
+swipl_api_helper(pl_get_char,
+    function(pl_get_char, [param(t, term), param(eof, int)], int, [
+        if(t_is(integer, var(t)),
+           [ assign(chr, int_value(var(t))),
+             if(binary(ge, var(chr), int(0)),
+                [ if(binary(gt, var(chr), int(1114111)),
+                     [throw(t_compound(string("domain_error"), [t_atom(string("character")), var(t)]))], []),
+                  return(var(chr)) ], []),
+             if(binary(ne, var(eof), int(0)),
+                [ if(binary(eq, var(chr), int(-1)), [return(int(-1))], []) ], []) ],
+           [ if(binary(or, t_is(atom, var(t)), t_is(nil, var(t))),
+                [ assign(cc, atom_char(var(t))),
+                  if(binary(ne, var(cc), int(-1)), [return(var(cc))], []),
+                  if(binary(ne, var(eof), int(0)),
+                     [ if(binary(eq, atom_text(var(t)), string("end_of_file")), [return(int(-1))], []) ], []) ],
+                [ if(t_is(cons, var(t)),
+                     [ if(t_is(nil, tail(var(t))),
+                          [ assign(h, head(var(t))),
+                            if(t_is(integer, var(h)),
+                               [ assign(hc, int_value(var(h))),
+                                 if(binary(ge, var(hc), int(0)),
+                                    [ if(binary(le, var(hc), int(1114111)), [return(var(hc))], []) ], []) ],
+                               [ if(t_is(atom, var(h)),
+                                    [ assign(ha, atom_char(var(h))),
+                                      if(binary(ne, var(ha), int(-1)), [return(var(ha))], []) ], []) ]) ], []) ], []) ]) ]),
+        throw(t_compound(string("type_error"), [t_atom(string("character")), var(t)]))
+    ])).
+swipl_api_helper(pl_unify_char,
+    function(pl_unify_char, [param(t, term), param(c, int), param(how, int)], pred, [
+        if(t_is(var, var(t)),
+           [ if(binary(eq, var(how), int(1)),
+                [ if(binary(eq, var(c), int(-1)),
+                     [ if(unify(var(t), t_atom(string("end_of_file"))), [succeed], [fail]) ],
+                     [ if(unify(var(t), t_char(var(c))), [succeed], [fail]) ]) ],
+                [ if(unify(var(t), t_int(var(c))), [succeed], [fail]) ]) ],
+           [ assign(c2, call(pl_get_char, [var(t), int(1)])),
+             if(binary(eq, var(c), var(c2)), [succeed], [fail]) ])
+    ])).
 %% (2.35.0) text in C's own types; the constants of a C truth
 swipl_api(type('const char *'), string).
 swipl_api(type('char *'), string).
@@ -141,6 +183,25 @@ swipl_api(put('PL_put_integer', 2), t_int('$2')).
 %% a raise with no arguments
 swipl_api(raise_call('PL_no_memory', 0), t_compound(string("resource_error"), [t_atom(string("memory"))])).
 %% swipl's hash tables (pl-table.c): over a table the facts say is state
+%% (2.42.0) swipl's characters, as src/pl-privitf.c defines them:
+%% PL_get_char(T, &C, Eof) a getter that raises where T is no character
+%% (its output read after the condition it stands in, the call made before
+%% it), PL_unify_char(T, C, How) a unification; each a function of the IR
+%% the program holds (swipl_api_helper/2). A string of one character is
+%% not read yet (PL_get_text's CVT_STRING): it raises type_error(character,
+%% S) where swipl reads it.
+swipl_api(getter_raise('PL_get_char', 3), pl_get_char).
+swipl_api(value('PL_unify_char', 3), call(pl_unify_char, ['$1', '$2', '$3'])).
+swipl_api(const('PL_CHAR'), int(1)).
+swipl_api(const('PL_CODE'), int(0)).
+swipl_api(const('PL_BYTE'), int(0)).
+%% (2.42.0) a foreign frame: opened, it is nothing to the IR; rewound, the
+%% condition before it is a predicate of its own, whose failure undoes
+%% what it bound (swipl_system/4)
+swipl_api(type(fid_t), int).
+swipl_api(frame_open('PL_open_foreign_frame'), true).
+swipl_api(frame_rewind('PL_rewind_foreign_frame'), true).
+
 swipl_api(htable(lookupHTable, has), true).
 swipl_api(htable(addNewHTable, put), true).
 swipl_api(htable(deleteHTable, remove), true).
@@ -160,6 +221,11 @@ swipl_ir(F, Options, Ir) :- swipl_ir(F, Options, Ir, _).
 swipl_ir(function(_, Params, Body), Options, ir(Stmts, Open), report(Gaps, Missing)) :-
     nb_setval('$si_open', []), nb_setval('$si_n', 0),
     nb_setval('$si_gaps', []), nb_setval('$si_const', []), nb_setval('$si_roles', []), nb_setval('$si_goto', []),
+    (   memberchk(globals(Gs), Options)
+    ->  findall(Tb-VT, ( member(global(Tb, CT, array(_)), Gs), swipl_api(type(CT), VT) ), TT)
+    ;   TT = []
+    ),
+    nb_setval('$si_gtypes', TT),
     findall(N-T, ( member(param(CT, N), Params), swipl_api(type(CT), T) ), Env0),
     nb_setval('$si_env', Env0),
     si_options_vars(Body, Options, OVars),
@@ -193,7 +259,19 @@ si_stmts([S|Ss], Ctx, Out) :-
 %% first
 si_stmt(S, Ctx, Ir) :-
     si_roles_note(S, Ctx),
-    catch(si_stmt_(S, Ctx, Ir), si_open(Why, Names), si_note_open(S, Ctx, Why, Names, Ir)).
+    ( nb_current('$si_pre', Old) -> true ; Old = [] ), nb_setval('$si_pre', []),
+    catch(si_stmt_(S, Ctx, Ir0), si_open(Why, Names), si_note_open(S, Ctx, Why, Names, Ir0)),
+    nb_getval('$si_pre', Pre), nb_setval('$si_pre', Old),
+    (   ( Pre == [] ; Ir0 = open(_) ) -> Ir = Ir0
+    ;   ( is_list(Ir0) -> L0 = Ir0 ; Ir0 == skip -> L0 = [] ; L0 = [Ir0] ),
+        append(Pre, L0, Ir)
+    ).
+
+%% a statement a condition needs made before it (2.42.0): a raising
+%% getter's call, its output the variable the condition reads
+si_pre_add(S) :-
+    ( nb_current('$si_pre', P0) -> true ; P0 = [] ),
+    append(P0, [S], P), nb_setval('$si_pre', P).
 
 %% ---- the roles ------------------------------------------------------------------
 
@@ -326,6 +404,24 @@ si_open_local(decl(CT, N, _)) :- swipl_api(type(CT), T), !, si_env_add(N, T).
 si_open_local(decl(CT, N, _)) :- !, si_type_base(CT, B), si_env_add(N, machine(B)).
 si_open_local(_).
 
+si_stmt_(expr(assign('=', index(id(A), I), V)), Ctx, table_put(Tb, KE, VE)) :-
+    si_cstate(Ctx, A, Tb, Off, VT), !,
+    si_expr(I, Ctx, IE0), si_as(int, IE0, IE), si_ckey(IE, Off, KE),
+    si_expr(V, Ctx, VE0), si_as(VT, VE0, VE).
+si_stmt_(for(I, C, S, B), Ctx, Ir) :- !,
+    ( I == none -> II = [] ; si_stmt(expr(I), Ctx, II0), si_list(II0, II) ),
+    ( S == none -> SB = B ; append(B, [expr(S)], SB) ),
+    si_loop(C, SB, Ctx, W),
+    append(II, [W], Ir).
+si_stmt_(while(C, B), Ctx, W) :- !, si_loop(C, B, Ctx, W).
+si_stmt_(expr(post(Op, id(V))), _, Ir) :- si_local(V), si_step(Op, V, Ir), !.
+si_stmt_(expr(pre(Op, id(V))), _, Ir) :- si_local(V), si_step(Op, V, Ir), !.
+si_stmt_(if(un('!', assign('=', id(_), call(id(F), []))), _, []), _, skip) :- swipl_api(frame_open(F), _), !.
+si_stmt_(expr(call(id(F), _)), _, rewind) :- swipl_api(frame_rewind(F), _), !.
+si_stmt_(frg_start(E), Ctx, Ir) :- !, si_frg_ctx(E, Ctx, Ir).
+si_stmt_(frg_redo(E), Ctx, Ir) :- !, si_frg_ctx(E, Ctx, Ir).
+si_stmt_(frg_det(E), Ctx, if(IC, [if(unary(not, unify(var(redo_out), t_atom(string("det")))), [fail], []), succeed], [fail])) :- !,
+    si_cond(E, Ctx, IC).
 si_stmt_(S, Ctx, Ir) :- si_facts_on(Ctx), si_fstmt(S, Ctx, Ir0), !, Ir = Ir0.
 si_stmt_(macro(M), _, skip) :- swipl_api(nothing(M), _), !.
 si_stmt_(macro(M), _, _) :- !, throw(si_open(system, [M])).
@@ -347,6 +443,9 @@ si_stmt_(return(call(id(F), Args)), Ctx, Throw) :-
     si_throw(F, Args, Ctx, Throw), !.
 si_stmt_(expr(call(id(F), Args)), Ctx, Throw) :-
     si_throw(F, Args, Ctx, Throw), !.
+si_stmt_(return(E), Ctx, if(IC, [succeed], [fail])) :-
+    E = call(id(F), Args), length(Args, N), swipl_api(value(F, N), _), !,
+    si_cond(E, Ctx, IC).
 si_stmt_(if(C, Th, El), Ctx, Ir) :- !,
     si_cond(C, Ctx, IC),
     si_stmts(Th, Ctx, ITh0), exclude(==(skip), ITh0, ITh),
@@ -416,6 +515,14 @@ si_cond(call(id(F), Args), Ctx, _, IC) :-
 si_cond(call(id(F), [T, un('&', id(_))]), Ctx, _, IC) :-
     swipl_api(getter(F, 2), get(Test, _, _)), !,
     si_fill(Test, [T], Ctx, IC).
+si_cond(call(id(F), [T, un('&', id(V)), Eof]), Ctx, _, bool(true)) :-
+    swipl_api(getter_raise(F, 3), H), !,
+    si_term_arg(T, Ctx, IT), si_expr(Eof, Ctx, IE0), si_as(int, IE0, IE),
+    si_pre_add(assign(V, call(H, [IT, IE]))),
+    si_const_drop(V), si_env_add(V, int).
+si_cond(call(id(F), Args), Ctx, _, IC) :-
+    length(Args, N), swipl_api(value(F, N), P), !,
+    si_fill(P, Args, Ctx, IC).
 %% PL_scan_options(List, ...): the option reader of option_ir.pl, into the
 %% record o
 si_cond(call(id('PL_scan_options'), [L|_]), Ctx, _, call(options, [IL, var(o)])) :-
@@ -448,6 +555,12 @@ si_getters(_, G, G).
 
 si_expr(E, Ctx, IE) :- si_expr(E, Ctx, [], IE).
 
+si_expr(index(id(A), I), Ctx, G, table_get(Tb, KE)) :- si_cstate(Ctx, A, Tb, Off, _), !,
+    si_expr(I, Ctx, G, IE0), si_as(int, IE0, IE), si_ckey(IE, Off, KE).
+si_expr(frg_context, _, _, int_value(var(redo_in))) :- !.
+si_expr(bin(Op, A, B), Ctx, G, binary(IOp, IA, IB)) :-
+    memberchk(Op-IOp, ['+'-add, '-'-sub, '*'-mul]), !,
+    si_expr(A, Ctx, G, IA0), si_as(int, IA0, IA), si_expr(B, Ctx, G, IB0), si_as(int, IB0, IB).
 si_expr(E, Ctx, G, IE) :- si_facts_on(Ctx), si_fexpr(E, Ctx, G, IE0), !, IE = IE0.
 si_expr(id(V), Ctx, G, IE) :- memberchk(V-T-F, G), !,
     swipl_api(getter(F, 2), get(_, Out, _)), si_fill(Out, [T], Ctx, IE).
@@ -548,7 +661,7 @@ si_path(E) :- ( E = arrow(_, _) ; E = dot(_, _) ; E = index(_, _) ), !.
 %% a name the facts cover: no local of the translation's, no option's
 %% variable, no ATOM_x, no constant or end of the API's
 si_fact_name(id(V), Ctx) :-
-    \+ si_local(V), \+ si_ovar(V, Ctx), \+ sub_atom(V, 0, 5, _, 'ATOM_'),
+    \+ si_local(V), \+ si_ovar(V, Ctx), \+ sub_atom(V, 0, 5, _, 'ATOM_'), \+ si_cstate(Ctx, V, _, _, _),
     \+ swipl_api(const(V), _), \+ swipl_api(end(V), _).
 
 %% a function of the API's own
@@ -557,6 +670,8 @@ si_api_name(F) :-
     ;   swipl_api(raise(F, _), _) ; swipl_api(nothing_call(F), _) ; swipl_api(put(F, _), _)
     ;   swipl_api(new_ref(F), _) ; swipl_api(htable(F, _), _) ; swipl_api(test_value(F, _), _)
     ;   swipl_api(raise_call(F, _), _) ; memberchk(F, ['PL_error', 'PL_scan_options'])
+    ;   swipl_api(getter_raise(F, _), _) ; swipl_api(frame_open(F), _) ; swipl_api(frame_rewind(F), _)
+    ;   memberchk(F, ['ForeignControl', 'ForeignContextInt', 'ForeignRedoInt'])
     ), !.
 
 %% what a name or a path means; a machine variable alone is none
@@ -577,6 +692,7 @@ si_key_in(call(id(F), As), Ctx, K) :- !,
     (   \+ si_api_name(F), K = F
     ;   member(A, As), si_key_in(A, Ctx, K)
     ).
+si_key_in(index(id(A), I), Ctx, K) :- si_cstate(Ctx, A, _, _, _), !, si_key_in(I, Ctx, K).
 si_key_in(E, Ctx, K) :- si_path(E), !,
     (   si_path_root(E, id(V)), \+ si_local(V), \+ si_ovar(V, Ctx), si_key(E, K)
     ;   si_sub(E, index(_, I)), si_key_in(I, Ctx, K)
@@ -712,6 +828,49 @@ si_htable(_, [id(G)|_], Ctx, skip) :- si_fact(Ctx, G, none), !.
 si_htable(_, Args, Ctx, _) :- si_missing(Args, Ctx).
 
 si_state(G, Ctx, Tb, KT, VT) :- si_fact(Ctx, G, state(Tb, KT, VT, _)).
+
+%% ---- C state, loops and a nondeterministic predicate's parts (2.42.0) ----------
+%%
+%% A file-scope array of the sources (c_reader:c_globals/3), or a pointer
+%% into one, is a table of the program (option globals(Gs)): its key the
+%% index the array is read at (a pointer's index plus its offset into the
+%% array), its values the array's type; never a key to ask.
+si_cstate(ctx(_, _, Os), A, Tb, Off, VT) :-
+    memberchk(globals(Gs), Os),
+    (   memberchk(global(A, CT, array(_)), Gs) -> Tb = A, Off = 0
+    ;   memberchk(global(A, _, alias(Tb, Off)), Gs), memberchk(global(Tb, CT, array(_)), Gs)
+    ),
+    swipl_api(type(CT), VT), !.
+
+si_ckey(IE, 0, IE) :- !.
+si_ckey(int(N), Off, int(M)) :- !, M is N + Off.
+si_ckey(IE, Off, binary(add, IE, int(Off))).
+
+si_list(X, L) :- ( is_list(X) -> exclude(==(skip), X, L) ; X == skip -> L = [] ; L = [X] ).
+
+%% a loop: what its body and its step assign is no constant in its
+%% condition; a condition that needs a statement before it is not read
+si_loop(C, B, Ctx, while(IC, IB)) :-
+    forall(( si_sub(B, X), si_assigned(X, V) ), si_const_drop(V)),
+    ( nb_current('$si_pre', Old) -> true ; Old = [] ), nb_setval('$si_pre', []),
+    ( C == none -> IC = bool(true) ; si_cond(C, Ctx, IC) ),
+    nb_getval('$si_pre', Pre), nb_setval('$si_pre', Old),
+    ( Pre == [] -> true ; throw(si_open(system, [loop_condition])) ),
+    si_untail(Ctx, CtxB),
+    si_stmts(B, CtxB, IB0), exclude(==(skip), IB0, IB1),
+    si_tidy(IB1, IB).
+
+si_assigned(assign(_, id(V), _), V).
+si_assigned(post(_, id(V)), V).
+si_assigned(pre(_, id(V)), V).
+
+si_step('++', V, assign(V, binary(add, var(V), int(1)))) :- si_const_drop(V).
+si_step('--', V, assign(V, binary(sub, var(V), int(1)))) :- si_const_drop(V).
+
+%% a nondeterministic predicate's context handed on: its start (the first
+%% call) or the next try's (a redo), an int in redo_out
+si_frg_ctx(E, Ctx, [if(unary(not, unify(var(redo_out), t_int(IE))), [fail], []), succeed]) :-
+    si_expr(E, Ctx, IE0), si_as(int, IE0, IE).
 
 %% an if: a helper's `if (!H(...)) { failure }', or `if (H(...)) { then }
 %% else { failure }', inlined; else its
@@ -859,6 +1018,10 @@ si_type(string(_), string) :- !.
 si_type(int(_), int) :- !.
 si_type(bool(_), bool) :- !.
 si_type(int_value(_), int) :- !.
+si_type(atom_char(_), int) :- !.
+si_type(binary(Op, _, _), int) :- memberchk(Op, [add, sub, mul]), !.
+si_type(table_get(Tb, _), T) :- nb_current('$si_gtypes', TT), memberchk(Tb-T, TT), !.
+si_type(call(H, _), T) :- swipl_api_helper(H, function(_, _, T, _)), !.
 si_type(atom_text(_), string) :- !.
 si_type(E, term) :- compound(E), functor(E, F, _), sub_atom(F, 0, 2, _, t_), F \== t_is, !.
 si_type(t_nil, term) :- !.
@@ -1128,12 +1291,15 @@ si_tidy1(if(C0, T0, E0), P) :- !,
     ;   T == [], E == [] -> P = []
     ;   P = [if(C, T, E)]
     ).
+si_tidy1(while(C, B0), [while(C, B)]) :- !, si_tidy(B0, B).
 si_tidy1(S, [S]).
 
 si_end(fail).
 si_end(succeed).
 si_end(throw(_)).
 si_end(throw(_, _)).
+%% (2.42.0) an if whose two branches end ends
+si_end(if(_, T, E)) :- last(T, LT), si_end(LT), last(E, LE), si_end(LE).
 
 %% an assignment of a value with no effect to a variable no statement
 %% reads, taken away, until none is left
@@ -1217,3 +1383,222 @@ si_count1(open(_), A, A) :- !.
 si_count1(if(_, Th, El), T0-C0, A) :- !,
     C1 is C0 + 1, si_count(Th, T0-C1, A1), si_count(El, A1, A).
 si_count1(_, T0-C, T-C) :- T is T0 + 1.
+
+%% ---- predicates that share their state, one program (2.42.0) ---------------------
+%%
+%% swipl_system(+Text, +Preds, +Options, -Result): the foreign predicates
+%% Preds of Text, each Name/Arity-CName, made ONE program of the IR that
+%% holds the state they share: the file-scope arrays they read and write
+%% (c_reader:c_globals/3), each a table. Its first entries are the ones
+%% swipl's setup makes: each function of Text that the setup's text
+%% (Options setup(SetupText): swipl's lines that call it) calls with no
+%% argument is translated and run by the IR's reference (program_call/5),
+%% and the tables it leaves are the first entries.
+%%
+%% A predicate whose C takes a control_t is nondeterministic (swipl's
+%% FRG_FIRST_CALL and FRG_REDO): its first call and its redo are two
+%% predicates of the program, '$Name_first'(A1, ..., An, C) and
+%% '$Name_next'(C0, A1, ..., An, C), C `det' where the call answered alone,
+%% else the integer context the next try starts from (ForeignRedoInt), and
+%% Name/Arity is three clauses of the target's Prolog over them, which try
+%% each context on a copy of the arguments and unify the arguments with
+%% it, so backtracking keeps the context. A condition whose bindings
+%% swipl's C undoes with PL_rewind_foreign_frame() is a predicate of its
+%% own, whose failure undoes them.
+%%
+%% Result: program(Program, Entries, Clauses, Gaps), Entries
+%% entry(Name, Arity, Function) for each predicate the target's table
+%% calls, Clauses the lines of the target's Prolog; or open(Missing, Open).
+swipl_system(Text, Preds, Options, Result) :-
+    (   memberchk(defined(D), Options) -> COs = [defined(D)] ; COs = [] ),
+    c_globals(Text, COs, Gs),
+    (   memberchk(facts(_), Options) -> Os0 = Options ; Os0 = [facts([])|Options] ),
+    Os = [globals(Gs), text(Text)|Os0],
+    si_inits(Text, COs, Gs, Os, Inits),
+    findall(R, ( member(P, Preds), si_pred_parts(Text, COs, P, Os, R) ), Rs),
+    (   member(open(_, _), Rs)
+    ->  findall(M, ( member(open(Ms, _), Rs), member(M, Ms) ), Ms0), sort(Ms0, Missing),
+        findall(O, ( member(open(_, Os1), Rs), member(O, Os1) ), Open),
+        Result = open(Missing, Open)
+    ;   findall(F, ( member(parts(Fs, _, _, _), Rs), member(F, Fs) ), Fns0),
+        findall(E, ( member(parts(_, Es, _, _), Rs), member(E, Es) ), Entries),
+        findall(L, ( member(parts(_, _, Ls, _), Rs), member(L, Ls) ), Clauses),
+        findall(G, ( member(parts(_, _, _, Gps), Rs), member(G, Gps) ), Gaps),
+        si_api_helpers(Fns0, Hs),
+        append(Hs, Fns0, Fns),
+        findall(table(Tb, int, VT, Init),
+                ( member(global(Tb, CT, array(_)), Gs), swipl_api(type(CT), VT),
+                  once(( si_sub(Fns, X), si_table_op(X, Tb) )),
+                  ( memberchk(Tb-Init, Inits) -> true ; Init = [] ) ),
+                Tables),
+        append(Tables, Fns, Defs),
+        Preds = [Name0/_-_|_],
+        Result = program(program(Name0, Defs), Entries, Clauses, Gaps)
+    ).
+
+si_table_op(table_put(Tb, _, _), Tb).
+si_table_op(table_get(Tb, _), Tb).
+si_table_op(table_has(Tb, _), Tb).
+si_table_op(table_remove(Tb, _), Tb).
+
+%% the functions of the IR the API facts name, those they name in turn too
+si_api_helpers(Fns, Hs) :-
+    findall(H, ( si_sub(Fns, call(H, _)), swipl_api_helper(H, _) ), H0), sort(H0, H1),
+    si_api_helpers_(H1, [], Names),
+    findall(Def, ( member(H, Names), swipl_api_helper(H, Def) ), Hs).
+
+si_api_helpers_([], Seen, Seen).
+si_api_helpers_([H|Hs], Seen, Out) :-
+    (   memberchk(H, Seen) -> si_api_helpers_(Hs, Seen, Out)
+    ;   swipl_api_helper(H, Def),
+        findall(G, ( si_sub(Def, call(G, _)), swipl_api_helper(G, _) ), Gs),
+        append(Hs, Gs, Hs1),
+        si_api_helpers_(Hs1, [H|Seen], Out)
+    ).
+
+%% the setup's calls: each `Name();' of its text
+si_setup_calls(ST, Calls) :-
+    c_tokens(ST, Ts),
+    findall(F, append(_, [id(F), p('('), p(')'), p(';')|_], Ts), Calls0),
+    sort(Calls0, Calls).
+
+si_inits(Text, COs, Gs, Os, Inits) :-
+    (   memberchk(setup(ST), Os) -> si_setup_calls(ST, Calls) ; Calls = [] ),
+    findall(Tb-Pairs,
+            ( member(F, Calls),
+              catch(c_function(Text, F, COs, function(_, [], Body)), _, fail),
+              si_init_run(Body, Gs, Os, TPs),
+              member(Tb-Pairs, TPs) ),
+            Inits).
+
+%% a setup function run by the reference: the tables it writes, as it
+%% leaves them
+si_init_run(Body, Gs, Os, TPs) :-
+    swipl_ir(function(setup, [], Body), Os, ir(Stmts0, []), _),
+    exclude(==(skip), Stmts0, Stmts1), si_tidy(Stmts1, Stmts),
+    findall(Tb, ( si_sub(Stmts, X), si_table_op(X, Tb) ), Tbs0), sort(Tbs0, Tbs),
+    Tbs \== [],
+    findall(table(Tb, int, VT), ( member(Tb, Tbs), memberchk(global(Tb, CT, array(_)), Gs), swipl_api(type(CT), VT) ), Ts),
+    append(Ts, [function(setup, [], none, Stmts)], Defs),
+    program_check(program(setup, Defs), []),
+    program_call(program(setup, Defs), setup, [], [tables_out(TPs0)], Out),
+    Out \= raised(_), Out \== limit,
+    findall(Tb-Ps, ( member(Tb, Tbs), memberchk(Tb-Ps, TPs0) ), TPs).
+
+%% a predicate's functions, its rows and its Prolog
+si_pred_parts(Text, COs, Name/Arity-CName, Os, R) :-
+    c_function(Text, CName, COs, function(_, Ps, Body)),
+    (   memberchk(param(control_t, H), Ps)
+    ->  si_frg_split(Body, H, FirstB, NextB),
+        exclude(=(param(control_t, _)), Ps, TPs),
+        atom_concat(Name, '_first', F1), atom_concat(Name, '_next', F2),
+        append(TPs, [param(term_t, redo_out)], P1),
+        append([param(term_t, redo_in)|TPs], [param(term_t, redo_out)], P2),
+        si_one(F1, P1, FirstB, Os, R1), si_one(F2, P2, NextB, Os, R2),
+        (   R1 = open(_, _) -> R = R1
+        ;   R2 = open(_, _) -> R = R2
+        ;   R1 = fun(Fs1, G1), R2 = fun(Fs2, G2),
+            append(Fs1, Fs2, Fs), append(G1, G2, Gps),
+            A1 is Arity + 1, A2 is Arity + 2,
+            atomic_list_concat(['$', Name, '_first'], N1), atomic_list_concat(['$', Name, '_next'], N2),
+            swipl_redo_clauses(Name, Arity, Ls),
+            R = parts(Fs, [entry(N1, A1, F1), entry(N2, A2, F2)], Ls, Gps)
+        )
+    ;   si_one(Name, Ps, Body, Os, R0),
+        (   R0 = open(_, _) -> R = R0
+        ;   R0 = fun(Fs, Gps), R = parts(Fs, [entry(Name, Arity, Name)], [], Gps)
+        )
+    ).
+
+%% one function of the program, and the predicates its rewound conditions are
+si_one(Fn, Params, Body, Os, R) :-
+    swipl_ir(function(Fn, Params, Body), Os, ir(Stmts0, Open), report(Gaps, Missing)),
+    (   Open \== [] -> R = open(Missing, Open)
+    ;   findall(P, member(param(_, P), Params), PNs),
+        si_assemble(Stmts0, PNs, Os, Stmts1),
+        nb_setval('$si_rw', 0),
+        si_rewinds(Stmts1, Fn, Stmts, Helpers),
+        findall(param(P, T), ( member(param(CT, P), Params), swipl_api(type(CT), T) ), IPs),
+        R = fun([function(Fn, IPs, pred, Stmts)|Helpers], Gaps)
+    ).
+
+%% a condition whose bindings the C rewinds after it: a predicate of its
+%% own, Fn_tryN, its parameters the variables it reads
+si_rewinds([], _, [], []).
+si_rewinds([if(C, Th0, []), rewind|Ss], Fn, [if(call(H, Args), Th, [])|Out], [Def|Hs]) :- !,
+    nb_getval('$si_rw', N0), N is N0 + 1, nb_setval('$si_rw', N),
+    format(atom(H), '~w_try~w', [Fn, N]),
+    findall(V, si_sub(C, var(V)), Vs0), sort(Vs0, Vs),
+    nb_getval('$si_env', Env),
+    findall(param(V, T), ( member(V, Vs), ( memberchk(V-T0, Env) -> T = T0 ; T = term ) ), HPs),
+    findall(var(V), member(V, Vs), Args),
+    Def = function(H, HPs, pred, [if(C, [succeed], [fail])]),
+    si_rewinds(Th0, Fn, Th, H1),
+    si_rewinds(Ss, Fn, Out, H2), append([H1, H2], Hs0), Hs = Hs0.
+si_rewinds([S0|Ss], Fn, [S|Out], Hs) :-
+    si_rewinds_in(S0, Fn, S, H1),
+    si_rewinds(Ss, Fn, Out, H2), append(H1, H2, Hs).
+
+si_rewinds_in(if(C, T0, E0), Fn, if(C, T, E), Hs) :- !,
+    si_rewinds(T0, Fn, T, H1), si_rewinds(E0, Fn, E, H2), append(H1, H2, Hs).
+si_rewinds_in(while(C, B0), Fn, while(C, B), Hs) :- !, si_rewinds(B0, Fn, B, Hs).
+si_rewinds_in(S, _, S, []).
+
+%% swipl's switch on ForeignControl(h), split: the first call (its case
+%% FRG_FIRST_CALL, a `break' the context handed on, a return of a value
+%% the call's one answer) and the redo (its case FRG_REDO, the context
+%% ForeignContextInt(h) read, then what follows the switch: ForeignRedoInt
+%% the context handed on); FRG_CUTTED frees nothing the IR holds
+si_frg_split(Body, H, First, Next) :-
+    append(Pre, [switch(call(id('ForeignControl'), [id(H)]), Cases)|Post], Body), !,
+    si_case(Cases, 'FRG_FIRST_CALL', FC0),
+    si_case(Cases, 'FRG_REDO', RC0),
+    (   append(RC1, [break], RC0) -> true ; RC1 = RC0 ),
+    (   member(expr(assign('=', id(CV), X)), RC1), si_sub(X, call(id('ForeignContextInt'), _)) -> true
+    ;   throw(error(no_context(H), swipl_system/4))
+    ),
+    (   append(FC1, [break], FC0) -> FC2 = FC1, End = [frg_start(id(CV))] ; FC2 = FC0, End = [] ),
+    si_frg_mark(FC2, first, FC3),
+    si_frg_mark(RC1, next, RC2),
+    si_frg_mark(Post, next, Post1),
+    append([Pre, FC3, End], First),
+    append([Pre, RC2, Post1], Next).
+si_frg_split(_, H, _, _) :- throw(error(no_foreign_control(H), swipl_system/4)).
+
+si_case(Cases, Label, Ss) :-
+    append(_, [case(id(Label))|After], Cases), !,
+    si_until_label(After, Ss0),
+    ( Ss0 = [block(B)] -> Ss = B ; Ss = Ss0 ).
+si_case(_, Label, _) :- throw(error(no_case(Label), swipl_system/4)).
+
+si_until_label([], []).
+si_until_label([S|_], []) :- ( S = case(_) ; S == default ), !.
+si_until_label([S|Ss], [S|Out]) :- si_until_label(Ss, Out).
+
+%% the markers: a first call's answer alone; a redo's context read and
+%% handed on; succeed, an answer with no redo
+si_frg_mark(X, W, Y) :- is_list(X), !, maplist([A, B]>>si_frg_mark(A, W, B), X, Y).
+si_frg_mark(return(E), first, frg_det(E)) :- E = call(_, _), !.
+si_frg_mark(return(id(T)), _, frg_det(num(1))) :- memberchk(T, ['TRUE', succeed]), !.
+si_frg_mark(return(num(1)), _, frg_det(num(1))) :- !.
+si_frg_mark(expr(id(succeed)), _, frg_det(num(1))) :- !.
+si_frg_mark(expr(call(id('ForeignRedoInt'), [E])), next, frg_redo(E)) :- !.
+si_frg_mark(call(id('ForeignContextInt'), _), next, frg_context) :- !.
+si_frg_mark(X, _, X) :- \+ compound(X), !.
+si_frg_mark(X, W, Y) :- X =.. [F|As], maplist([A, B]>>si_frg_mark(A, W, B), As, Bs), Y =.. [F|Bs].
+
+%% the target's Prolog over a nondeterministic predicate's two parts: the
+%% first call; then each context tried on a copy of the arguments, the
+%% arguments unified with what it bound, the next context kept on
+%% backtracking
+swipl_redo_clauses(Name, Arity, [L1, L2, L3]) :-
+    findall(A, ( between(1, Arity, I), atom_concat('A', I, A) ), As),
+    findall(B, ( between(1, Arity, I), atom_concat('B', I, B) ), Bs),
+    findall('_', between(1, Arity, _), Us),
+    atomic_list_concat(As, ', ', AT), atomic_list_concat(Bs, ', ', BT), atomic_list_concat(Us, ', ', UT),
+    atomic_list_concat(['$', Name, '_first'], N1), atomic_list_concat(['$', Name, '_next'], N2),
+    atomic_list_concat(['$', Name, '_redo'], N3),
+    format(atom(L1), '~q(~w) :- ~q(~w, C), ~q(C, ~w).', [Name, AT, N1, AT, N3, AT]),
+    format(atom(L2), '~q(det, ~w) :- !.', [N3, UT]),
+    format(atom(L3), '~q(C0, ~w) :- copy_term(f(~w), f(~w)), ~q(C0, ~w, C), ( f(~w) = f(~w) ; C \\== det, ~q(C, ~w) ).',
+           [N3, AT, AT, BT, N2, BT, AT, BT, N3, AT]).

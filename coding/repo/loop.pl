@@ -81,6 +81,7 @@
 :- use_module(library(reasoning/coding/repo/knowledge)).
 :- use_module(library(reasoning/coding/repo/c_facts)).
 :- use_module(library(reasoning/coding/repo/library_kind)).
+:- use_module(library(reasoning/coding/repo/system_kind)).
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
@@ -579,8 +580,10 @@ loop_do(Task, Options, written) :-
     kind_write(K, W, Answers, KOs, Parts),
     findall(F, member(part(_, F, _), Parts), Fs0), sort(Fs0, Fs),
     findall(['''', F, ''' '], member(F, Fs), Qs0), append(Qs0, Qs1), atomic_list_concat(Qs1, Qs),
-    loop_git(W, ['add -- ', Qs], _),
-    loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q -m ''loop ', Task, ' written'''], _),
+    (   Fs == [] -> true ; loop_git(W, ['add -- ', Qs], _) ),
+    %% a kind that writes all in its attempt (system_kind.pl) writes
+    %% nothing here: the step's branch is the base's commit again
+    loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q --allow-empty -m ''loop ', Task, ' written'''], _),
     loop_note(Task, written, written(Parts)).
 
 loop_do(Task, Options, documented) :-
@@ -645,6 +648,8 @@ loop_last_attempt(Task, N) :-
 
 loop_facts_attempt(Task, Options, N, library(Name, Src)) :- !,
     loop_library_attempt(Task, Options, N, Name, Src).
+loop_facts_attempt(Task, Options, N, system(Ps, Src, Setup)) :- !,
+    loop_system_attempt(Task, Options, N, system(Ps, Src, Setup)).
 loop_facts_attempt(Task, Options, N, K) :-
     loop_data(Task, worktree, W),
     loop_data(Task, planned, plan(_, _, _, _, Slug, _)),
@@ -741,6 +746,50 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
     ;   Written = 0, Applied = []
     ),
     (   Open == [] -> Failed = [] ; Failed = [open(Open)] ),
+    loop_write_test(W, Slug, Spec, TestFile),
+    atom_concat(W, '/', WS),
+    atom_concat(WS, TestRel, TestFile),
+    sort([TestRel|Applied], Touched),
+    findall(['''', F, ''' '], member(F, Touched), Qs0),
+    append(Qs0, Qs1), atomic_list_concat(Qs1, Qs),
+    loop_git(W, ['add -A -- ', Qs], _),
+    loop_git(W, ['diff --cached --name-only'], Changed),
+    (   Changed == []
+    ->  What = nothing
+    ;   loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q -m ''loop ', Task, ' attempt ', N, ''''], _),
+        What = Changed
+    ),
+    loop_note(Task, patched(N), patch(FactsFile, Written, Failed, What, Model)).
+
+%% THE SYSTEM KIND'S ATTEMPT (2.42.0; system_kind.pl): swipl's foreign
+%% predicates of one state made ONE program of the IR from swipl's C and
+%% the API facts (swipl_ir:swipl_system/4), written by the reasoning into
+%% the builtins module with their rows, their Prolog and their modes; the
+%% test file; no model asked where the API facts cover every part. A part
+%% they leave open is said, open(Keys), and nothing is written: asking
+%% the knowledge base for such a kind's keys is not done yet (NOTDONE.md).
+loop_system_attempt(Task, Options, N, Kind) :-
+    loop_data(Task, worktree, W),
+    loop_data(Task, planned, plan(_, _, _, _, Slug, _)),
+    loop_data(Task, specified, spec(SpecFile, _, _, _, _)),
+    loop_read_kept(SpecFile, Spec-_),
+    loop_attempt_from(Task, Options, N, From),
+    atomic_list_concat(['loop/', Task, '/', N], Branch),
+    loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
+    reason_live_stats(S0),
+    sk_program(Kind, R),
+    (   R = program(_, _, _, _)
+    ->  sk_write(Kind, R, W, Parts),
+        findall(F, member(part(_, F, _), Parts), Fs0), sort(Fs0, Applied),
+        findall(L, member(part(_, _, L), Parts), Ls), sum_list(Ls, Written), Failed = []
+    ;   R = open(Missing, _), Applied = [], Written = 0, Failed = [open(Missing)]
+    ),
+    reason_live_stats(S1),
+    %% the client's count as it is: this attempt sends no request of its
+    %% own (loop_asked/3 counts one where an attempt that asks sent one)
+    loop_stats_delta(S0, S1, Model),
+    format(atom(FName), 'facts-~w.pl', [N]),
+    loop_keep(Task, Options, FName, [], FactsFile),
     loop_write_test(W, Slug, Spec, TestFile),
     atom_concat(W, '/', WS),
     atom_concat(WS, TestRel, TestFile),
@@ -2755,9 +2804,15 @@ loop_message(Task, Options, Version, Msg) :-
     ->  kind_message(K, Parts, Written)
     ;   Written = ''
     ),
-    format(atom(Msg),
-           '~w, as swipl''s (~w) [skip ci]~n~nNOTDONE.md''s item, done by the reasoning''s loop (task ~w): the model wrote the code''s edits in ~w attempt(s) and ~w call(s); the specification, the test file, ~wthis entry and the version are the reasoning''s.~n~nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>~nClaude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa~n',
-           [Item, Version, Task, N, Calls, Written]).
+    (   memberchk(knowledge(facts), Options)
+    ->  %% (2.42.0) the model gave facts alone, or nothing
+        format(atom(Msg),
+               '~w, as swipl''s (~w) [skip ci]~n~nDone by the reasoning''s loop (task ~w) in ~w attempt(s): the model wrote no code, and was asked ~w call(s) of facts; ~wthe specification, the test file, this entry and the version are the reasoning''s.~n~nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>~nClaude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa~n',
+               [Item, Version, Task, N, Calls, Written])
+    ;   format(atom(Msg),
+               '~w, as swipl''s (~w) [skip ci]~n~nNOTDONE.md''s item, done by the reasoning''s loop (task ~w): the model wrote the code''s edits in ~w attempt(s) and ~w call(s); the specification, the test file, ~wthis entry and the version are the reasoning''s.~n~nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>~nClaude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa~n',
+               [Item, Version, Task, N, Calls, Written])
+    ).
 
 %% the deterministic share: the writers' lines over all the lines of the
 %% commit -- the model's are the attempts' diff but for the writer's test

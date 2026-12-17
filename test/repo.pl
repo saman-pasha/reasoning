@@ -28,9 +28,10 @@
 :- use_module(library(reasoning/coding/repo/knowledge)).
 :- use_module(library(reasoning/coding/repo/c_facts)).
 :- use_module(library(reasoning/coding/repo/library_kind)).
+:- use_module(library(reasoning/coding/repo/system_kind)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, library_kind, loop_rules, loop, kind, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, library_kind, system_kind, loop_rules, loop, kind, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -439,12 +440,15 @@ acceptance_set :-
     check('normalize_space/2 with no fact: its output to the sink its first argument names is no API fact''s (setupOutputRedirect)',
           R1, [missing-[redir_context], cond_assign-[setupOutputRedirect], system-[unknown]]),
     acceptance_dry('coding/repo/fixtures/swipl_char_conversion.c', pl_char_conversion, R2),
-    check('char_conversion/2 with no fact: PL_get_char no API fact''s, its table a C array',
-          R2, [missing-['PL_get_char'], missing-['char_conversion_table[]']]),
+    %% since 2.42.0 PL_get_char is an API fact, and the table and the
+    %% redo are swipl_system/4's (the section system_kind): a function
+    %% translated alone, as at 2.40.0, lacks only the file's state
+    check('char_conversion/2 alone, no fact and no state: its table a C array, all it lacks (PL_get_char an API fact since 2.42.0)',
+          R2, [missing-['char_conversion_table[]']]),
     acceptance_dry('coding/repo/fixtures/swipl_char_conversion.c', pl_current_char_conversion, R3),
-    (   member(system-N3, R3), memberchk('FRG_REDO', N3), member(system-N4, R3), memberchk('ForeignRedoInt', N4)
+    (   member(system-N3, R3), memberchk('FRG_REDO', N3), memberchk('ForeignControl', N3)
     ->  W3 = nondeterministic ; W3 = R3 ),
-    check('current_char_conversion/2 with no fact: a nondeterministic foreign predicate (FRG_REDO, ForeignRedoInt), which the IR has no form for',
+    check('current_char_conversion/2 alone: its switch on ForeignControl (FRG_REDO) is no statement of one function; swipl_system/4 splits it',
           W3, nondeterministic).
 
 %% the open parts of a C function of swipl's translated with no fact
@@ -452,6 +456,134 @@ acceptance_dry(File, CName, Opens) :-
     read_file_to_codes(File, Cs), atom_codes(T, Cs),
     swipl_program(T, CName, [facts([])], R),
     (   R = open(_, Os) -> findall(W-Ns, member(open(_, W, Ns), Os), Opens) ; Opens = R ).
+
+%% ---- the system kind (2.42.0, GA3) -------------------------------------------------
+%%
+%% swipl's char_conversion/2 and current_char_conversion/2, two foreign
+%% predicates over one table of 257 characters, made ONE program of the
+%% IR from swipl's C and the API facts alone (swipl_ir:swipl_system/4):
+%% the table from c_globals/3, its first entries what swipl's setup
+%% function leaves, run by the reference; the nondeterministic predicate's
+%% first call and redo; the rewound condition a predicate of its own. The
+%% kind writes it into the builtins module (system_kind.pl). The build of
+%% the change and its goals are proved by hand (STATUS.md, 2.42.0).
+
+system_kind :-
+    section('the system kind: foreign predicates of one state made one program from swipl''s C, its first entries run by the reference'),
+    read_file_to_codes('coding/repo/fixtures/swipl_char_conversion.c', Cs), atom_codes(T, Cs),
+    c_globals(T, [], Gs),
+    check('the file''s state read: an array, and a pointer into it at an offset', Gs,
+          [global(char_table, int, array(257)), global(char_conversion_table, int, alias(char_table, 1))]),
+    Spec = system([char_conversion/2-pl_char_conversion, current_char_conversion/2-pl_current_char_conversion],
+                  'coding/repo/fixtures/swipl_char_conversion.c', 'coding/repo/fixtures/swipl_setup.c'),
+    sk_program(Spec, R),
+    (   R = program(P, Es, Ls, Gaps)
+    ->  system_kind_program(P, Es, Ls, Gaps),
+        system_kind_reference(P),
+        (   repo_checkout(C) -> system_kind_write(C, Spec, R), system_kind_loop(C)
+        ;   format("  SKIP the kind's writers and loop: no checkout~n", [])
+        )
+    ;   check('the two predicates made one program', R, program)
+    ).
+
+system_kind_program(P, Es, Ls, Gaps) :-
+    program_check(P, Errs), P = program(_, Defs),
+    ( memberchk(table(char_table, int, int, Init), Defs) -> true ; Init = [] ), length(Init, NI),
+    ( Init = [F0|_], last(Init, FL) -> true ; F0 = none, FL = none ),
+    findall(F, member(function(F, _, _, _), Defs), Fns),
+    length(Ls, NL),
+    check('the nondeterministic predicate''s Prolog: its first call, then each context tried on a copy of the arguments',
+          Ls,
+          ['current_char_conversion(A1, A2) :- \'$current_char_conversion_first\'(A1, A2, C), \'$current_char_conversion_redo\'(C, A1, A2).',
+           '\'$current_char_conversion_redo\'(det, _, _) :- !.',
+           '\'$current_char_conversion_redo\'(C0, A1, A2) :- copy_term(f(A1, A2), f(B1, B2)), \'$current_char_conversion_next\'(C0, B1, B2, C), ( f(A1, A2) = f(B1, B2) ; C \\== det, \'$current_char_conversion_redo\'(C, A1, A2) ).']),
+    check('one program: the table''s 257 first entries swipl''s setup makes, the two API helpers, the predicates, the rewound condition; three rows and three clauses',
+          Errs-NI-F0-FL-Fns-Es-NL-Gaps,
+          []-257-(0 - -1)-(256-255)
+          -[pl_unify_char, pl_get_char, char_conversion, current_char_conversion_first, current_char_conversion_next, current_char_conversion_next_try1]
+          -[entry(char_conversion, 2, char_conversion), entry('$current_char_conversion_first', 3, current_char_conversion_first),
+            entry('$current_char_conversion_next', 4, current_char_conversion_next)]
+          -3-[]).
+
+system_kind_reference(P) :-
+    program_call(P, char_conversion, [a, b], [tables_out(T1)], O1),
+    program_call(P, current_char_conversion_first, [a, X2, C2], [tables(T1)], O2),
+    program_call(P, current_char_conversion_first, [_, _, C3], [tables(T1)], O3),
+    program_call(P, current_char_conversion_next, [97, U4, b, C4], [tables(T1)], O4),
+    program_call(P, char_conversion, [ab, c], [], O5),
+    program_call(P, char_conversion, [_, c], [], O6),
+    program_call(P, current_char_conversion_first, [ab, _, _], [], O7),
+    program_call(P, char_conversion, [a, 1], [tables_out(T8)], O8),
+    program_call(P, current_char_conversion_first, [a, X9, _], [tables(T8)], O9),
+    char_code(One, 1),
+    check('the reference answers as swipl: the write read back, the first call''s one answer, the walk from a context, swipl''s errors, a code taken for its character',
+          [O1, O2-X2-C2, O3-C3, O4-U4-C4, O5, O6, O7, O8, O9-X9],
+          [succeeded, succeeded-b-det, succeeded-0, succeeded-a-98, raised_error(type_error(character, ab)),
+           raised_error(instantiation_error), raised_error(type_error(character, ab)), succeeded, succeeded-One]).
+
+%% the writers on master's three files, twice: the second puts its parts in
+%% the first's place
+system_kind_write(C, Spec, R) :-
+    scratch(Dir),
+    atom_concat(Dir, '/lib', DL), atom_concat(Dir, '/library', DY), atom_concat(DY, '/flow', DF),
+    make_directory(DL), make_directory(DY), make_directory(DF),
+    forall(member(F, ['lib/builtins.cicili', 'lib/builtins-db.cicili', 'library/flow/modes.pl']),
+           ( format(atom(Sh), 'cd ''~w'' && git show b323c42:~w > ''~w/~w''', [C, F, Dir, F]), proc_run(Sh, 60000, _, 0) )),
+    sk_write(Spec, R, Dir, Parts),
+    findall(F-K, member(part(K, F, _), Parts), FKs),
+    findall(Tx, ( member(F, ['lib/builtins.cicili', 'lib/builtins-db.cicili', 'library/flow/modes.pl']),
+                  atomic_list_concat([Dir, '/', F], FF), read_file_to_codes(FF, Cs), atom_codes(Tx, Cs) ), [B1, D1, M1]),
+    sk_write(Spec, R, Dir, _),
+    findall(Tx, ( member(F, ['lib/builtins.cicili', 'lib/builtins-db.cicili', 'library/flow/modes.pl']),
+                  atomic_list_concat([Dir, '/', F], FF), read_file_to_codes(FF, Cs), atom_codes(Tx, Cs) ), [B2, D2, M2]),
+    (   [B1, D1, M1] == [B2, D2, M2] -> Again = same ; Again = other ),
+    (   sub_atom(B1, R1, _, _, '("$current_char_conversion_next" 4 '), sub_atom(B1, H1, _, _, '("halt"                    1 coco_b_halt1)))'), R1 < H1,
+        sub_atom(B1, L1, _, _, '"current_char_conversion(A1, A2) :- '), sub_atom(B1, M0, _, _, ';; current_module/1 (3.78.0)'), L1 < M0,
+        sub_atom(D1, P1, _, _, '(func coco_rs_char_conversion_entry_char_conversion '), sub_atom(D1, Q1, _, _, '(coco-emit-module-dispatch coco_b_dispatch'), P1 < Q1,
+        sub_atom(M1, S1, _, _, 'flow_mode(char_conversion, 2, [''+'', ''+''], det).'), sub_atom(M1, Z1, _, _, 'flow_mode(zigurat_alive, 2,'), Z1 < S1,
+        sub_atom(D1, _, _, _, '(static) (var i64 coco_rs_char_conversion_char_table_k [513])')
+    ->  Placed = in_place ; Placed = elsewhere ),
+    check('the writers: the program before the dispatcher (the table''s room its 257 first entries and 256 more), the rows before the table''s last, the clauses in the Prolog half, the mode table''s line; a second write in the first''s place',
+          FKs-Placed-Again,
+          ['lib/builtins-db.cicili'-program, 'lib/builtins.cicili'-rows, 'lib/builtins.cicili'-clauses, 'library/flow/modes.pl'-modes]-in_place-same).
+
+%% the loop's stub run to its first patch, on master: the whole change the
+%% reasoning's, no model asked
+system_kind_loop(C) :-
+    (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
+    absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
+    (   notdone_version(BExe, '3.82.1'),
+        (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' )
+    ->  scratch(Dir),
+        os_pid(Pid), format(atom(Task), 'sys~w', [Pid]),
+        atom_concat(Dir, '/work', Work), atom_concat(Dir, '/keep', Keep),
+        format(atom(Prog), '~w/l.pl', [Dir]),
+        absolute_file_name('coding/repo/fixtures/char_conversion.md', Props),
+        absolute_file_name('coding/repo/fixtures/swipl_char_conversion.c', Src),
+        absolute_file_name('coding/repo/fixtures/swipl_setup.c', Setup),
+        format(atom(Text),
+               ':- use_module(library(reasoning/coding/repo/loop)).~nmain :- loop_start(~q, [checkout(~q), base(b323c42), spec_commit(b323c42), item(\'char_conversion/2\'), proposals([~q-alone]), work(~q), keep(~q), rounds(2), calls(2), base_build(modules([])), binary(~q), cases([]), costs(no), commit(none), cicili(~q), knowledge(facts), stop_after(patched(1)), kind(system([char_conversion/2-pl_char_conversion, current_char_conversion/2-pl_current_char_conversion], ~q, ~q))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), findall(D, member(_-patched(1)-D, Rows), Ds), format("~~q.~~n", [result(Steps, Ds)]).~n',
+               [Task, C, Props, Work, Keep, BExe, Ci, Src, Setup, Task]),
+        atom_codes(Text, TCs), write_file_from_codes(Prog, TCs),
+        current_prolog_flag(executable, Exe),
+        format(atom(Cmd), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' 2>''~w/err.txt''', [Dir, Exe, Dir, Prog, Dir]),
+        proc_run(Cmd, 1800000, O, E),
+        atom_codes(A, O),
+        (   catch(term_to_atom(result(Steps, Ds), A), _, fail) -> true ; Steps = A, Ds = [] ),
+        (   Ds = [patch(_, Wr, Fl, _, model(Calls, _, _))] -> true ; Wr = none, Fl = none, Calls = none ),
+        ( integer(Wr), Wr > 250 -> Big = true ; Big = Wr ),
+        check('the loop to its first patch: the whole change written by the reasoning (its lines past 250), nothing open, no model asked',
+              E-Steps-Fl-Calls-Big,
+              0-[chosen, worktree, based, specified, planned, written, patched(1)]-[]-0-true),
+        format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
+        proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
+        atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Files),
+        check('the change: the program, the rows and the clauses in the builtins, the mode table''s line, the test file',
+              Files, ['lib/builtins-db.cicili', 'lib/builtins.cicili', 'library/flow/modes.pl', 'test/files/char_conversion_2.pl']),
+        format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
+        proc_run(Clean, 120000, _, _)
+    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
+    ).
 
 %% ---- the library kind (2.41.0, GA2) ------------------------------------------------
 %%

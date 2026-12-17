@@ -105,6 +105,9 @@ kind_write(K, W, Answers, Parts) :-
 %% kind_write(+Kind, +Worktree, +Answers, +Options, -Parts): Options
 %% no_reader where the predicate's program, written later from the facts
 %% (2.36.0), holds the reader
+%% (2.42.0) swipl's foreign predicates of one state: the whole change is
+%% the attempt's (system_kind.pl), as it reads the facts it may lack
+kind_write(system(_, _, _), _, _, _, []) :- !.
 kind_write(library(Name, Src), W, _, _, Parts) :- !,
     lk_write(Name, Src, W, Parts).
 kind_write(K, W, Answers, Options, Parts) :-
@@ -502,6 +505,14 @@ kind_message(option_list(N/A, _, _, _), Parts, Text) :-
     findall(W, ( member(part(What, _, _), Parts), kind_part_word(What, W) ), Ws),
     atomic_list_concat(Ws, ', ', WT),
     format(atom(Text), '~w (written from swipl''s option table for ~w/~w), ', [WT, N, A]).
+
+%% (2.42.0) the library kind's and the system kind's words
+kind_message(library(Name, _), _, Text) :-
+    format(atom(Text), 'swipl''s library(~w) with its README row, its generators'' lists and their tables (the repository''s own rules), the clauses the facts give, ', [Name]).
+kind_message(system(Preds, _, _), _, Text) :-
+    findall(PI, ( member(N/A-_, Preds), format(atom(PI), '~w/~w', [N, A]) ), PIs),
+    atomic_list_concat(PIs, ', ', PT),
+    format(atom(Text), 'the program of ~w from swipl''s C with its rows, its clauses and its mode line, ', [PT]).
 
 kind_part_word(reader(_), 'the option reader').
 kind_part_word(autoload(_), 'the autoload row').

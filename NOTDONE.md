@@ -59,8 +59,17 @@ out of this file; when a release finds a new one, it comes here.
   their specifications, and what the reasoning lacks for each, named.
   GA2, the library kind, is done (2.41.0: library(option) carried by the
   repository's rules, the dict predicates it calls asked as facts; with
-  the stub's facts the 10 goals as swipl's). Next: GA3 to GA5
-  (REPOSITORY-PLAN.md), then stage 6.
+  the stub's facts the 10 goals as swipl's). GA3, the state, is done
+  (2.42.0: char_conversion/2 and current_char_conversion/2 read from
+  swipl's C and written whole, no model asked; the 10 goals as swipl's).
+  Next: GA4 and GA5 (REPOSITORY-PLAN.md), then stage 6.
+- **The system kind, what is open** (2.42.0): a part of swipl's C the API
+  facts leave open is said (open(Keys)) and nothing is written: asking the
+  knowledge base for such a kind's keys, as the option kind's loop does,
+  is not done yet. PL_get_char() reads no string of one character
+  (PL_get_text's CVT_STRING, GA4's text). An error of a predicate the
+  builtins module serves has its context unbound, where swipl's names the
+  predicate.
 - **The knowledge step's live run, what is open** (2.38.0):
   - the aliases (the sixth try's three goals): the model says Cocolog
     keeps no table of aliases (`threadTable` none), where the stub's facts

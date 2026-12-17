@@ -25,7 +25,9 @@
 %%     entry(C, F)    (since 2.36.0) a function C of the module's
 %%                    predicate table, `(func C ((coco_engine * e) (size_t
 %%                    g)) (out int))', which calls the predicate F with the
-%%                    goal's arguments, written last and not static
+%%                    goal's arguments, written last and not static; one
+%%                    for each predicate of the table the program serves
+%%                    (since 2.42.0, predicates that share a state)
 %%
 %% (2.36.0) A fresh variable and a compound made (t_var, t_compound) are
 %% read from a skeleton's text, `'name'(_, ...)', by coco_m_read_term,
@@ -76,7 +78,7 @@ program_cicili(Program, Options, Text) :-
                  cw_function(P, Program, Throwing, function(F, Ps, Ty, B), T) ), FTs),
     nb_getval('$cw_helpers', Hs0), sort(Hs0, Hs),
     findall(T, ( member(H, Hs), cw_helper(P, H, T) ), HTs),
-    findall(T, ( memberchk(entry(CE, FE), Options), cw_entry(P, Defs, CE, FE, T) ), ETs),
+    findall(T, ( member(entry(CE, FE), Options), cw_entry(P, Defs, CE, FE, T) ), ETs),
     append([[';;; written by the reasoning from a program of the IR (coding/compiler/cicili.pl),\n;;; over Cocolog\'s module SDK; do not edit by hand: write the program again\n'],
             RTs, TTs, HTs, FTs, ETs], Parts),
     atomic_list_concat(Parts, '\n', Text).
@@ -191,14 +193,21 @@ cw_string_text(S, T) :-
     ->  cw_unsupported(string_escape(S))
     ;   format(atom(T), '"~w"', [S]).
 
-%% ---- tables: the module's state, a fixed room of 256 ------------------------------
+%% ---- tables: the module's state, a room of 256 beyond its first entries ----------
+%% (256 through 2.41.0; since 2.42.0 a table swipl's setup fills, such as
+%% its 257 characters, keeps room for 256 more)
+
+cw_room(Init, R) :- length(Init, N), R is 256 + N.
+
+cw_table_room(ctx(_, program(_, Defs), _, _, _, _), Tb, R) :-
+    once(pg_table(Defs, Tb, _, _, Init)), cw_room(Init, R).
 
 cw_table(P, Tb, KT, VT, Init, Text) :-
     cw_name(P, Tb, N),
     cw_ctype(P, KT, CK0), cw_ctype(P, VT, CV),
     (   KT == string -> CK = 'char *', Same = '(== 0 (strcmp (nth i ~w_k) k))' ; CK = CK0, Same = '(== (nth i ~w_k) k)' ),
     format(atom(SameT), Same, [N]),
-    length(Init, NI),
+    length(Init, NI), cw_room(Init, Room),
     findall(L, ( nth0(I, Init, K-V), cw_init_entry(N, KT, VT, I, K, V, L) ), Ls),
     (   Init == []
     ->  Ready = '', InitT = ''
@@ -207,8 +216,8 @@ cw_table(P, Tb, KT, VT, Init, Text) :-
         format(atom(InitT), '        (if (not ~w_ready) (block (set ~w_ready 1) ~w (set ~w_n ~w)))~n', [N, N, LT, N, NI])
     ),
     format(atom(Text),
-'  (static) (var ~w ~w_k [256])
-  (static) (var ~w ~w_v [256])
+'  (static) (var ~w ~w_k [~w])
+  (static) (var ~w ~w_v [~w])
   (static) (var int ~w_n . 0)
 ~w
   (static)
@@ -216,7 +225,7 @@ cw_table(P, Tb, KT, VT, Init, Text) :-
 ~w        (for ((int i . 0)) (< i ~w_n) ((++ i))
           (if ~w (return i)))
         (return -1))
-', [CK, N, CV, N, N, Ready, N, CK0, InitT, N, SameT]).
+', [CK, N, Room, CV, N, Room, N, Ready, N, CK0, InitT, N, SameT]).
 
 %% a first entry, put at the table's first use: a string key its copy
 cw_init_entry(N, KT, VT, I, K, V, L) :-
@@ -260,6 +269,33 @@ cw_helper(P, is_nil, T) :-
   (func ~w_is_nil ((coco_engine * e) (size_t t)) (out int)
         (let ((size_t n . 1))
           (return (and (coco_m_list_length e t (aof n)) (== n 0)))))
+', [P]).
+
+%% (2.42.0) a character as swipl's C makes and reads one: the atom of a
+%% code (codeToAtom), and the code of an atom of one character, -1 of any
+%% other (charCode)
+cw_helper(P, t_char, T) :-
+    format(atom(T),
+'  ;;; the atom of the one character whose code is c
+  (static)
+  (func ~w_t_char ((coco_engine * e) (i64 c)) (out size_t)
+        (let ((char u [8]) (int n . 0))
+          (set n (coco_m_utf8_enc u c))
+          (set (nth n u) 0)
+          (return (coco_m_new_atom e u))))
+', [P]).
+cw_helper(P, atom_char, T) :-
+    format(atom(T),
+'  ;;; the code of an atom of one character; -1 of any other
+  (static)
+  (func ~w_atom_char ((coco_engine * e) (size_t t)) (out i64)
+        (let ((const char * s . #''(coco_m_atom e t)) (size_t n . 0) (size_t i . 0) (i64 c . -1))
+          (if (== s nil) (return -1))
+          (set n (strlen s))
+          (if (== n 0) (return -1))
+          (set c (coco_m_utf8_get s n (aof i)))
+          (if (!= i n) (return -1))
+          (return c)))
 ', [P]).
 
 %% ---- one function ------------------------------------------------------------------
@@ -462,18 +498,18 @@ cw_stmt(table_put(Tb, K, V), Ctx, Ind, T) :- !,
     cw_expr(K, Ctx, P1, CK), cw_expr(V, Ctx, P2, CV),
     append(P1, P2, Pre),
     Ctx = ctx(P, _, _, _, _, _), cw_name(P, Tb, N),
-    cw_temp(int, I),
+    cw_temp(int, I), cw_table_room(Ctx, Tb, Room),
     (   cw_table_key(Ctx, Tb, string)
-    ->  format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (block (if (>= ~w_n 256) (return (coco_m_resource_error e "table"))) (set (nth ~w_n ~w_k) (strdup ~w)) (if (== (nth ~w_n ~w_k) nil) (return (coco_m_resource_error e "memory"))) (set ~w ~w_n) (set ~w_n (+ ~w_n 1)))) (set (nth ~w ~w_v) ~w))',
-               [I, N, CK, I, N, N, N, CK, N, N, I, N, N, N, I, N, CV])
-    ;   format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (block (if (>= ~w_n 256) (return (coco_m_resource_error e "table"))) (set ~w ~w_n) (set ~w_n (+ ~w_n 1)))) (set (nth ~w ~w_k) ~w) (set (nth ~w ~w_v) ~w))',
-               [I, N, CK, I, N, I, N, N, N, I, N, CK, I, N, CV])
+    ->  format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (block (if (>= ~w_n ~w) (return (coco_m_resource_error e "table"))) (set (nth ~w_n ~w_k) (strdup ~w)) (if (== (nth ~w_n ~w_k) nil) (return (coco_m_resource_error e "memory"))) (set ~w ~w_n) (set ~w_n (+ ~w_n 1)))) (set (nth ~w ~w_v) ~w))',
+               [I, N, CK, I, N, Room, N, N, CK, N, N, I, N, N, N, I, N, CV])
+    ;   format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (block (if (>= ~w_n ~w) (return (coco_m_resource_error e "table"))) (set ~w ~w_n) (set ~w_n (+ ~w_n 1)))) (set (nth ~w ~w_k) ~w) (set (nth ~w ~w_v) ~w))',
+               [I, N, CK, I, N, Room, I, N, N, N, I, N, CK, I, N, CV])
     ),
     cw_lines(Pre, Ind, L, T).
 cw_stmt(table_remove(Tb, K), Ctx, Ind, T) :- !,
     cw_expr(K, Ctx, Pre, CK),
     Ctx = ctx(P, _, _, _, _, _), cw_name(P, Tb, N),
-    cw_temp(int, I),
+    cw_temp(int, I), cw_table_room(Ctx, Tb, Room),
     (   cw_table_key(Ctx, Tb, string) -> format(atom(Fr), '(free (nth ~w ~w_k)) ', [I, N]) ; Fr = '' ),
     format(atom(L), '(block (set ~w (~w_find ~w)) (if (>= ~w 0) (block ~w(set ~w_n (- ~w_n 1)) (set (nth ~w ~w_k) (nth ~w_n ~w_k)) (set (nth ~w ~w_v) (nth ~w_n ~w_v)))))',
            [I, N, CK, I, Fr, N, N, I, N, N, N, I, N, N, N]),
@@ -630,6 +666,12 @@ cw_expr(t_atom(S), Ctx, Pre, C) :- !,
     cw_expr(S, Ctx, Pre, CS), format(atom(C), '(coco_m_new_atom e ~w)', [CS]).
 cw_expr(t_int(I), Ctx, Pre, C) :- !,
     cw_expr(I, Ctx, Pre, CI), format(atom(C), '(coco_m_new_int e ~w)', [CI]).
+cw_expr(t_char(I), Ctx, Pre, C) :- !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(I, Ctx, Pre, CI), cw_need(t_char), format(atom(C), '(~w_t_char e ~w)', [P, CI]).
+cw_expr(atom_char(A), Ctx, Pre, C) :- !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(A, Ctx, Pre, CA), cw_need(atom_char), format(atom(C), '(~w_atom_char e ~w)', [P, CA]).
 cw_expr(t_nil, _, [], '(coco_m_nil e)') :- !.
 cw_expr(t_var, _, [], '(coco_m_read_term e "_")') :- !.
 cw_expr(t_compound(string(S), []), Ctx, Pre, C) :- !, cw_expr(t_atom(string(S)), Ctx, Pre, C).

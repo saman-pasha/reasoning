@@ -480,7 +480,13 @@ writers, and the model answers only questions of fact.
     PL_unify_char; a C array the module's state, its first entries the
     loop of its initialiser; a nondeterministic foreign predicate (its
     first call and its redo over a counted context) as an enumeration of
-    the IR's.
+    the IR's. **Done at 2.42.0** (STATUS.md): c_reader.pl's file-scope
+    state, the setup's function run by the IR's reference for the first
+    entries, loops, the two API facts as IR functions, swipl_system/4
+    (one program for predicates of one state; a nondeterministic one its
+    first call, its redo and three clauses of the target's Prolog), and
+    system_kind.pl (the builtins module's program, rows, clauses and mode
+    line); from master, with no model asked, the 10 goals as swipl's.
   - **GA4. Text** (normalize_space/2): loops translated; text read
     (PL_get_text, a character at a time) and the output to a sink (an
     atom, a string, codes, chars, codes with a tail) as API facts and

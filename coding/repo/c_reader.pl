@@ -5,6 +5,7 @@
 %%     c_function(+Text, +Name, -Function)
 %%     c_functions(+Text, -Names)
 %%     c_tokens(+Text, -Tokens)
+%%     c_globals(+Text, +Options, -Globals)   (2.42.0, below)
 %%
 %% c_function/3 finds the definition of Name in Text -- a C function
 %% `Type Name(Params) { ... }', or swipl's PRED_IMPL("name", Arity, cname,
@@ -33,7 +34,7 @@
 %% WHAT IS NOT READ is said, never guessed: a construct outside the subset
 %% raises c_syntax(Where, Tokens), Tokens the next few.
 
-:- module(c_reader, [c_function/3, c_function/4, c_functions/2, c_functions/4, c_tokens/2, c_tokens/3]).
+:- module(c_reader, [c_function/3, c_function/4, c_functions/2, c_functions/4, c_tokens/2, c_tokens/3, c_globals/3]).
 
 :- set_prolog_flag(double_quotes, codes).
 
@@ -55,6 +56,43 @@ c_functions(Text, Options, Names, NotRead) :-
     sort(NRs0, NRs),
     findall(N, member(N-ok, NRs), Names),
     findall(N-R, ( member(N-R, NRs), R \== ok ), NotRead).
+
+%% c_globals(+Text, +Options, -Globals) (2.42.0): the declarations at file
+%% scope, each global(Name, Type, What): array(N) for `T Name[N];',
+%% alias(Of, K) for `T *Name = &Of[K];' (Name the array Of read from its
+%% K-th element), value(V) for `T Name = V;' and value(0) for `T Name;'
+%% (C makes a static 0). An extern declaration, a prototype, a typedef, a
+%% struct and an initialiser in braces are passed by: they define no
+%% state the reader can name.
+c_globals(Text, Options, Gs) :-
+    c_tokens(Text, Options, Ts),
+    c_top(Ts, [], Ds),
+    findall(G, ( member(D, Ds), c_global(D, G) ), Gs).
+
+%% the token runs at file scope that end in `;', a function's or a
+%% struct's braces dropped with what stood before them
+c_top([], _, []).
+c_top([p('{')|Ts], _, Ds) :- !,
+    (   c_balanced(Ts, '}', '{', _, Rest) -> true ; Rest = [] ),
+    c_top(Rest, [], Ds).
+c_top([p(';')|Ts], Acc, [D|Ds]) :- !, reverse(Acc, D), c_top(Ts, [], Ds).
+c_top([p('(')|Ts], Acc, Ds) :- !,
+    (   c_balanced(Ts, ')', '(', In, Rest) -> true ; In = Ts, Rest = [] ),
+    reverse(In, RIn), append([p(')')|RIn], [p('(')|Acc], Acc1),
+    c_top(Rest, Acc1, Ds).
+c_top([T|Ts], Acc, Ds) :- c_top(Ts, [T|Acc], Ds).
+
+c_global(D0, global(Name, Type, What)) :-
+    \+ memberchk(p('('), D0), \+ memberchk(id(extern), D0), \+ memberchk(id(typedef), D0),
+    exclude(==(id(static)), D0, D),
+    (   append(TTs, [p(*), id(Name), p(=), p(&), id(Of), p('['), num(K), p(']')], D) -> What = alias(Of, K)
+    ;   append(TTs, [id(Name), p('['), num(N), p(']')], D) -> What = array(N)
+    ;   append(TTs, [id(Name), p(=), num(V)], D) -> What = value(V)
+    ;   append(TTs, [id(Name), p(=), p(-), num(V0)], D) -> V is -V0, What = value(V)
+    ;   append(TTs, [id(Name)], D) -> What = value(0)
+    ),
+    TTs \== [], forall(member(X, TTs), X = id(_)),
+    c_type_text(TTs, Type).
 
 %% ---- tokens ---------------------------------------------------------------------
 

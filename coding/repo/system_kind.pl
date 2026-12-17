@@ -1,0 +1,153 @@
+%% library(reasoning/coding/repo/system_kind) -- the kind of change that
+%% carries swipl's foreign predicates of one state into the target's
+%% builtins module (2.42.0; REPOSITORY-PLAN.md, the general acceptance's
+%% step GA3).
+%%
+%%     sk_program(+Spec, -Result)
+%%     sk_write(+Spec, +Result, +Worktree, -Parts)
+%%     sk_rows_insert(+Text0, +Label, +Rows, -Text)
+%%     sk_code_insert(+Text0, +Label, +Code, -Text)
+%%
+%% Spec is system(Preds, Sources, Setup): Preds the predicates, each
+%% Name/Arity-CName, CName swipl's C function of it; Sources the file of
+%% swipl's C that defines them and the state they share; Setup the file of
+%% swipl's lines that call its setup functions (pl-setup.c's). The
+%% reasoning writes the whole change, no model asked where the API facts
+%% cover every part (swipl_ir:swipl_system/4):
+%%
+%%   lib/builtins-db.cicili   the program, written by the Cicili writer
+%%                            (coding/compiler/cicili.pl), between marks
+%%                            before the module's dispatcher, which wants a
+%%                            definition before its use
+%%   lib/builtins.cicili      a row of *builtins-predicates* for each
+%%                            predicate the program serves, between marks
+%%                            before the table's last row; and the clauses
+%%                            of a nondeterministic predicate in the
+%%                            builtins' Prolog half
+%%                            (library_kind:lk_insert_marked/4)
+%%
+%% The rows, the program's names and the marks carry the first
+%% predicate's name, so a second change of the kind stands beside the
+%% first and a later attempt puts its own in their place.
+%%
+%% sk_program/2 answers program(Program, Entries, Clauses, Gaps) or
+%% open(Missing, Open), as swipl_system/4 does.
+
+:- module(system_kind, [sk_program/2, sk_write/4, sk_rows_insert/4, sk_code_insert/4, sk_label/2]).
+
+:- use_module(library(reasoning/coding/repo/swipl_ir)).
+:- use_module(library(reasoning/coding/repo/library_kind)).
+:- use_module(library(reasoning/coding/compiler/cicili)).
+
+sk_program(system(Preds, Sources, Setup), Result) :-
+    read_file_to_codes(Sources, Cs), atom_codes(Text, Cs),
+    read_file_to_codes(Setup, SCs), atom_codes(SetupText, SCs),
+    swipl_system(Text, Preds, [setup(SetupText), defined(['GET_LD=', 'PRED_LD='])], Result).
+
+%% the label of a change: its predicates, `char_conversion/2,
+%% current_char_conversion/2'
+sk_label(system(Preds, _, _), Label) :-
+    findall(PI, ( member(N/A-_, Preds), format(atom(PI), '~w/~w', [N, A]) ), PIs),
+    atomic_list_concat(PIs, ', ', Label).
+
+sk_prefix(system([Name/_-_|_], _, _), P) :- atomic_list_concat([coco_rs_, Name, '_'], P).
+
+sk_write(Spec, program(Program, Entries, Clauses, _), W, Parts) :-
+    sk_label(Spec, Label), sk_prefix(Spec, P),
+    findall(entry(CE, F), ( member(entry(_, _, F), Entries), atomic_list_concat([P, entry_, F], CE) ), EOs),
+    program_cicili(Program, [prefix(P)|EOs], Code),
+    findall(R, ( member(entry(N, A, F), Entries), atomic_list_concat([P, entry_, F], CE),
+                 format(atom(R), '    ("~w" ~w ~w)', [N, A, CE]) ), Rows),
+    sk_edit(W, 'lib/builtins-db.cicili', code(Label, Code)),
+    sk_edit(W, 'lib/builtins.cicili', rows(Label, Rows)),
+    (   Clauses == [] -> CParts = []
+    ;   sk_edit(W, 'lib/builtins.cicili', clauses(Label, Clauses)),
+        CParts = [part(clauses, 'lib/builtins.cicili', 1)]
+    ),
+    sk_modes(Program, Entries, Modes),
+    (   Modes == [] -> MParts = []
+    ;   sk_edit(W, 'library/flow/modes.pl', modes(Label, Modes)),
+        length(Modes, NM), MParts = [part(modes, 'library/flow/modes.pl', NM)]
+    ),
+    atomic_list_concat(CLs, '\n', Code), length(CLs, NC), length(Rows, NR),
+    append([[part(program, 'lib/builtins-db.cicili', NC), part(rows, 'lib/builtins.cicili', NR)], CParts, MParts], Parts).
+
+%% the mode table's line of each C row a program names (the target's rule:
+%% `a new C builtin wants a line in library/flow/modes.pl'), read from the
+%% program: an argument whose first use is a raising getter's read is
+%% `+', any other `?'; a predicate with no path that fails is det, else
+%% semidet. A `$' name is the engine's own and wants none.
+sk_modes(program(_, Defs), Entries, Modes) :-
+    findall(L, ( member(entry(N, A, F), Entries), \+ sub_atom(N, 0, 1, _, '$'),
+                 memberchk(function(F, Ps, pred, B), Defs),
+                 findall(M, ( member(param(P, _), Ps), sk_mode(B, P, M) ), Ms),
+                 ( sk_sub(B, fail) -> D = semidet ; D = det ),
+                 findall(Q, ( member(M, Ms), format(atom(Q), '''~w''', [M]) ), Qs),
+                 atomic_list_concat(Qs, ', ', QT),
+                 format(atom(L), 'flow_mode(~q, ~w, [~w], ~w).', [N, A, QT, D]) ),
+            Modes).
+
+sk_mode(B, P, '+') :-
+    once(( member(S, B), sk_sub(S, var(P)) )),
+    S = assign(_, call(pl_get_char, [var(P)|_])), !.
+sk_mode(_, _, '?').
+
+sk_sub(X, X).
+sk_sub(X, Y) :- compound(X), X =.. [_|As], member(A, As), sk_sub(A, Y).
+
+%% the lines between marks after the table's last flow_mode/4 line
+sk_modes_insert(T0, Label, Modes, T) :-
+    format(atom(Open), '%% <the reasoning''s modes for ~w>', [Label]),
+    format(atom(Close), '%% </the reasoning''s modes for ~w>', [Label]),
+    atomic_list_concat(Ls0, '\n', T0),
+    (   nth1(I0, Ls0, Open), nth1(I1, Ls0, Close), I1 > I0
+    ->  N0 is I0 - 1, length(Pre, N0), append(Pre, _, Ls0),
+        length(Upto, I1), append(Upto, Post, Ls0)
+    ;   findall(I, ( nth1(I, Ls0, L), sub_atom(L, 0, _, _, 'flow_mode(') ), Is), last(Is, E),
+        length(Pre, E), append(Pre, Post, Ls0)
+    ),
+    append([Pre, [Open], Modes, [Close], Post], Ls),
+    atomic_list_concat(Ls, '\n', T).
+
+sk_edit(W, Rel, Edit) :-
+    atomic_list_concat([W, '/', Rel], F),
+    read_file_to_codes(F, Cs), atom_codes(T0, Cs),
+    sk_apply(Edit, T0, T),
+    atom_codes(T, TCs), write_file_from_codes(F, TCs).
+
+sk_apply(code(L, C), T0, T) :- sk_code_insert(T0, L, C, T).
+sk_apply(rows(L, Rs), T0, T) :- sk_rows_insert(T0, L, Rs, T).
+sk_apply(clauses(L, Cs), T0, T) :- lk_insert_marked(T0, L, Cs, T).
+sk_apply(modes(L, Ms), T0, T) :- sk_modes_insert(T0, L, Ms, T).
+
+%% the rows between marks before the table's last row; an earlier attempt's
+%% in their place
+sk_rows_insert(T0, Label, Rows, T) :-
+    format(atom(Open), '    ;; <the reasoning''s rows for ~w>', [Label]),
+    format(atom(Close), '    ;; </the reasoning''s rows for ~w>', [Label]),
+    atomic_list_concat(Ls0, '\n', T0),
+    (   nth1(I0, Ls0, Open), nth1(I1, Ls0, Close), I1 > I0
+    ->  N0 is I0 - 1, length(Pre, N0), append(Pre, _, Ls0),
+        length(Upto, I1), append(Upto, Post, Ls0)
+    ;   nth1(D, Ls0, DL), sub_atom(DL, 0, _, _, '(DEFPARAMETER *builtins-predicates*'),
+        once(( nth1(E, Ls0, EL), E > D, sub_atom(EL, _, _, 0, ')))') )),
+        E0 is E - 1, length(Pre, E0), append(Pre, Post, Ls0)
+    ),
+    append([Pre, [Open], Rows, [Close], Post], Ls),
+    atomic_list_concat(Ls, '\n', T).
+
+%% the program between marks before the dispatcher's line
+sk_code_insert(T0, Label, Code, T) :-
+    format(atom(Open), '  ;;; <the reasoning''s program for ~w>', [Label]),
+    format(atom(Close), '  ;;; </the reasoning''s program for ~w>', [Label]),
+    atomic_list_concat(Ls0, '\n', T0),
+    (   nth1(I0, Ls0, Open), nth1(I1, Ls0, Close), I1 > I0
+    ->  N0 is I0 - 1, length(Pre, N0), append(Pre, _, Ls0),
+        length(Upto, I1), append(Upto, Post0, Ls0),
+        ( Post0 = [''|Post] -> true ; Post = Post0 )
+    ;   once(( nth1(E, Ls0, EL), sub_atom(EL, _, _, _, '(coco-emit-module-dispatch coco_b_dispatch') )),
+        E0 is E - 1, length(Pre, E0), append(Pre, Post, Ls0)
+    ),
+    atomic_list_concat(CLs, '\n', Code),
+    append([Pre, [Open], CLs, [Close, ''], Post], Ls),
+    atomic_list_concat(Ls, '\n', T).
