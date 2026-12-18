@@ -12,6 +12,25 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.70.2: a reply the endpoint asked for again keeps no thinking
+
+The third OpenCode run, resumed under 2.70.1, read its prompt from the
+cache (5.28 million of its 5.77 million prompt tokens), and its 24th
+request was refused: `Invalid signature in thinking block. The block is
+bound to a different conversation`. The endpoint asks the backend again
+where a reply ends a turn too early (a continuation's nudge) or where the
+claims of a task that names no function do not hold (the claims' note).
+The reply it returns was made in a conversation the client never holds,
+and Anthropic's API binds a signed thinking block to the conversation
+that made it. Now such a reply keeps no thinking (`ep_thinking_unkeep/2`):
+its turn is replayed with no thinking block, which the API takes.
+
+Its check: coding/endpoint/test.pl: a reply the endpoint asked for again
+keeps no thinking; one it passed on as it came keeps it.
+
+PROVED: coding/endpoint/test.pl GREEN (326 checks); one arm RED (the
+unkeep taken out).
+
 ## 2.70.1: Anthropic's own API signs its thinking from the start
 
 The endpoint learned that a backend signs its thinking only from a signed

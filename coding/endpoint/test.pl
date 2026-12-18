@@ -56,6 +56,7 @@
                 ep_anthropic_body/2,
                 ep_anthropic_reply/4,
                 ep_chat_memo/2,
+                ep_thinking_unkeep/2,
                 ep_chat_restore/3,
                 ep_backend_url/1,
                 ep_backend_timeout/1,
@@ -661,6 +662,21 @@ test_anthropic :-
     test_first_block(call_6, F6),
     check('a cold turn to Anthropic''s own API carries no thinking block, to another backend the placeholder (2.70.1: after a restart the placeholder was refused)',
           F5-F6, json([type-tool_use, id-call_5, name-shell, input-json([])])-json([type-thinking, thinking-'other text'])),
+    %% (2.70.2) a reply the endpoint asked for again keeps no thinking: it
+    %% was made in a conversation the client never holds
+    Signed7 = json([id-'msg_7', model-x,
+                    content-[json([type-thinking, thinking-t7, signature-sig7]),
+                             json([type-tool_use, id-call_7, name-shell, input-json([])])],
+                    stop_reason-tool_use, usage-json([input_tokens-1, output_tokens-1])]),
+    json_codes(Signed7, S7Codes), ep_anthropic_reply(200, S7Codes, _, Chat7),
+    append(Chat7, " ", Other7),
+    (   ep_thinking_unkeep(Chat7, Chat7) -> Same7 = unkept ; Same7 = kept ),
+    test_first_block(call_7, F7a),
+    ignore(ep_thinking_unkeep(Other7, Chat7)),
+    test_first_block(call_7, F7b),
+    check('a reply the endpoint asked for again keeps no thinking; one it passed on as it came keeps it (2.70.2: replayed, Anthropic refused it as bound to another conversation)',
+          Same7-F7a-F7b,
+          kept-json([type-thinking, thinking-t7, signature-sig7])-json([type-tool_use, id-call_7, name-shell, input-json([])])),
     %% (2.69.2) a backend's error is the client's error: through 2.69.1 the
     %% chat route's memo failed on a reply with no choice, and the client
     %% was told 405

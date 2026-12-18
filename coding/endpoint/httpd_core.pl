@@ -968,6 +968,28 @@ ep_signed_note(Content, Text, Calls) :-
     (   Calls == [] -> true ; ep_memo_calls_key(Calls, CK), ep_signed_put(CK, Kept) ),
     (   Text == '' -> true ; ep_memo_text_key(Text, TK), ep_signed_put(TK, Kept) ).
 
+%% (2.70.2) A REPLY ASKED FOR IN ANOTHER CONVERSATION KEEPS NO THINKING.
+%% Where the endpoint asks the backend again (a continuation's nudge, the
+%% claims' note), the reply it returns was made in a conversation the
+%% client never holds, and Anthropic's API binds a thinking block to the
+%% conversation that made it: replayed, the block was refused (`Invalid
+%% signature in thinking block. The block is bound to a different
+%% conversation`), the third OpenCode run's 24th request after it resumed.
+%% Such a reply's turn carries no thinking.
+ep_thinking_unkeep(Resp0, Resp) :-
+    Resp \== Resp0,
+    catch(json_parse(Resp, json(Pairs)), _, fail),
+    memberchk(choices-[json(Choice)|_], Pairs),
+    memberchk(message-json(Message), Choice),
+    (   memberchk(tool_calls-Calls, Message), is_list(Calls), Calls \== []
+    ->  ep_memo_calls_key(Calls, CK), ep_signed_put(CK, [])
+    ;   true
+    ),
+    (   memberchk(content-Text, Message), atom(Text), Text \== ''
+    ->  ep_memo_text_key(Text, TK), ep_signed_put(TK, [])
+    ;   true
+    ).
+
 ep_signed_get(Key, Blocks) :-
     catch(nb_getval('$ep_signed_memo', Memo), _, fail),
     memberchk(Key-Blocks, Memo).
@@ -1750,6 +1772,9 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             %% function: the reasoner runs the claims (claims.pl)
             ep_claims_reply(Request, Body1, Alias, Title, Mode, Derived,
                             ToolCount, Status0, RespK, Resp),
+            %% (2.70.2) a reply the endpoint asked for again (a continuation,
+            %% the claims' note) was made in another conversation
+            ignore(ep_thinking_unkeep(Resp0, Resp)),
             (   Status =:= 200, Stream == true
             ->  (   catch(ep_sse(Resp, Alias, Sse), _, fail)
                 ->  append(Cors, ['Content-Type'-'text/event-stream',
