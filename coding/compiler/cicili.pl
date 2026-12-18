@@ -98,10 +98,12 @@ cw_throwing_fix(Defs, T0, T) :-
     sort(New0, New),
     (   New == [] -> T = T0 ; append(T0, New, T1), cw_throwing_fix(Defs, T1, T) ).
 
-%% a raise in the body itself: a throw, an add or a sub, a host predicate
+%% a raise in the body itself: a throw, an add or a sub, a host predicate,
+%% and (2.68.0) a term read of a term not of its kind
 cw_raises_here(B) :-
     cw_sub(B, X),
-    (   X = throw(_) ; X = throw(_, _) ; X = binary(add, _, _) ; X = binary(sub, _, _) ; X = raise(_) ; X = host(_, _) ), !.
+    (   X = throw(_) ; X = throw(_, _) ; X = binary(add, _, _) ; X = binary(sub, _, _) ; X = raise(_) ; X = host(_, _)
+    ;   X = int_value(_) ; X = atom_text(_) ), !.
 
 cw_sub(X, X).
 cw_sub(X, Y) :- compound(X), X =.. [_|As], member(A, As), cw_sub(A, Y).
@@ -529,7 +531,7 @@ cw_stmt(table_put(Tb, K, V), Ctx, Ind, T) :- !,
 cw_stmt(table_remove(Tb, K), Ctx, Ind, T) :- !,
     cw_expr(K, Ctx, Pre, CK),
     Ctx = ctx(P, _, _, _, _, _), cw_name(P, Tb, N),
-    cw_temp(int, I), cw_table_room(Ctx, Tb, Room),
+    cw_temp(int, I),
     (   cw_table_key(Ctx, Tb, string) -> format(atom(Fr), '(free (nth ~w ~w_k)) ', [I, N]) ; Fr = '' ),
     format(atom(L), '(block (set ~w (~w_find ~w)) (if (>= ~w 0) (block ~w(set ~w_n (- ~w_n 1)) (set (nth ~w ~w_k) (nth ~w_n ~w_k)) (set (nth ~w ~w_v) (nth ~w_n ~w_v)))))',
            [I, N, CK, I, Fr, N, N, I, N, N, N, I, N, N, N]),
@@ -653,11 +655,19 @@ cw_expr(t_is(K, A), Ctx, Pre, C) :- !,
     cw_expr(A, Ctx, PA, CA),
     cw_is(K, CA, Ctx, PK, C),
     append(PA, PK, Pre).
+%% (2.68.0) A TERM READ OF A TERM NOT OF ITS KIND RAISES term_kind, as the
+%% IR's reference and the Cocolog writer raise it (cocolog_error, its
+%% message beginning `term_kind'). Through 2.67.0 this writer read on: an
+%% atom's int was 0, and in run L the built module raised existence_error
+%% where the reference raised term_kind, so the fault finder found no goal
+%% the two answered alike.
 cw_expr(atom_text(A), Ctx, Pre, C) :- !,
-    cw_expr(A, Ctx, Pre, CA), format(atom(C), '(coco_m_atom e ~w)', [CA]).
+    cw_expr(A, Ctx, PA, CA), cw_temp('const char *', N),
+    format(atom(L), '(block (set ~w (coco_m_atom e ~w)) (if (== ~w nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))', [N, CA, N]),
+    append(PA, [L], Pre), C = N.
 cw_expr(int_value(A), Ctx, Pre, C) :- !,
     cw_expr(A, Ctx, PA, CA), cw_temp(i64, N),
-    format(atom(L), '(coco_m_int e ~w (aof ~w))', [CA, N]),
+    format(atom(L), '(if (not (coco_m_int e ~w (aof ~w))) (return (coco_m_error e "term_kind" "the program read a term of another kind")))', [CA, N]),
     append(PA, [L], Pre), C = N.
 cw_expr(functor_name(A), Ctx, Pre, C) :- !,
     cw_expr(A, Ctx, Pre, CA), format(atom(C), '(coco_m_functor e ~w nil)', [CA]).

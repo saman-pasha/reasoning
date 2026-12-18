@@ -51,25 +51,21 @@ out of this file; when a release finds a new one, it comes here.
   `aliasThread` and `get_thread`); the model is asked, not told. Run K
   (2.65.0) never asked the lessons' question: its attempt 1 gave every
   corrected fact as corrected.
-- **The fault finder, what is open** (2.67.0): it runs for the option-list
-  kind (a module predicate with an option list); the system kind's
-  programs, and the library and text kinds' clauses, are not run yet (for
-  clauses, Cocolog's --backtrace and library(flow/debug) are the tools).
-  The reference runs a goal of the predicate's calls, conjunctions,
-  findall/3, true and sleep/1, and models each host as one that succeeds:
-  a goal of thread_join/2 or the like is `unknown`, and a host's own
-  refusal is not seen. Candidates are the meanings of a function called in
-  a condition and of a name read as a truth; a value read or compared (a
-  number, a field, a table's entries) is not searched.
-- **Run L's findings** (2.67.0, run L in STATUS.md): (1) where the API
-  refuses every call (run L's first try: a model name the API does not
-  know), the loop runs all its rounds with no answer; it should stop at the
-  first refusal and say why; (2) the reference and the target part ways on
-  one program: with `symbol_thread_handle` a gap and `isTextAtom` not
-  given, the reference raised `term_kind` for goals 23, 25 and 28 where the
-  built module raised existence_error, so the fault finder had no
-  calibrated target; the IR's reference and the Cicili writer read that
-  program otherwise.
+- **The fault finder, what is open** (2.67.0; 2.68.0): it runs for the
+  option-list kind (a module predicate with an option list); the system
+  kind's programs, and the library and text kinds' clauses, are not run
+  yet (for clauses, Cocolog's --backtrace and library(flow/debug) are the
+  tools). The reference runs a goal of the predicate's calls,
+  conjunctions, findall/3, true and sleep/1, and models each host as one
+  that succeeds: a goal of thread_join/2 or the like is `unknown`, and a
+  host's own refusal is not seen. Candidates are the meanings of a function
+  called in a condition and of a name read as a truth; a value read or
+  compared (a number, a field, a table's entries) is not searched. A fix
+  that needs two facts at once, or a key the facts have not given (run L's
+  attempt 2: `symbol_thread_handle` a test needs `isTextAtom`), is no
+  single candidate. Of the term reads, `int_value` and `atom_text` raise
+  term_kind in the Cicili writer as in the reference; `functor_name`,
+  `arg` and the others still read on there. No live run of 2.68.0 yet.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

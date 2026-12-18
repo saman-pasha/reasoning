@@ -1719,7 +1719,16 @@ ir_facts_fault(Fs2) :-
     findall(O, ( member(G, ['thread_create(true, _, [alias(main)]), true', 'findall(I, (thread_create(true, I, []), sleep(0.1)), L)', 'thread_join(1, _)']),
                  ir_fault_make(Fs2, P), fault_outcome(P, thread_create/3, G, O) ), Os),
     check('a goal in the reference: a conjunction, findall/3 and sleep/1 run, any other goal unknown',
-          Os, [raised(permission_error(create, thread, main)), succeeded, unknown]).
+          Os, [raised(permission_error(create, thread, main)), succeeded, unknown]),
+    %% (2.68.0) a program error of the reference is the target's of that
+    %% name: the Cicili writer's cocolog_error, the Cocolog writer's
+    %% program_error
+    fault_kind('error(cocolog_error(\'term_kind: the program read a term of another kind\'))', PK1),
+    fault_kind('error(program_error(term_kind))', PK2),
+    fault_outcome(program(k, [function(k, [param(x, term), param(y, term), param(z, term)], pred, [assign(i, int_value(var(x))), succeed])]), k/3, 'k(a, _, _)', PK0),
+    findall(Y, ( member(Y, [PK1, PK2, raised(existence_error(thread, main))]), fault_same(PK0, Y) ), PKs),
+    check('a program error of the reference is the target''s of that name, either writer''s, and no other raise (2.68.0)',
+          PK0-PKs, raised(program(term_kind))-[PK1, PK2]).
 
 %% (2.66.0) run K: a helper split around the sibling's call: what its part
 %% after the call reads of the assignments left before it is copied there
@@ -3096,6 +3105,20 @@ wbs_gaps65 :-
           BL-M1-M2-M3-R1-R2, 2000-1999-64000-none-json([model-m, max_tokens-3000])-none),
     check('the forecast for the round left at the mean attempt (3000): over, not stop', Fc, forecast(9000, over)),
     retractall(loop_row(T, _, _, _)),
+    %% (2.68.0) the API refused the attempt's calls: the loop stops there
+    T5 = refused_check, retractall(loop_row(T5, _, _, _)),
+    assertz(loop_row(T5, 1, chosen, config([]))),
+    assertz(loop_row(T5, 2, patched(1), patch(nofile, 0, [open([k])], nothing, model(1, 0, 0)))),
+    assertz(loop_row(T5, 3, tested(1), results(unbuilt(x), unknown, [], [], none))),
+    get_time(Now5), Before5 is Now5 - 10, After5 is Now5 + 1,
+    nb_setval('$loop_attempt_t0', Now5),
+    findall(St-Nx, ( member(St-At, [404-After5, 401-After5, 429-After5, 500-After5, 404-Before5]),
+                     nb_setval('$reason_live_failure', failed(St, At)),
+                     ( loop:loop_after_tested(T5, [rounds(3), calls(12)], 1, cycle, Nx) -> true ; Nx = none ) ), RNs),
+    nb_setval('$reason_live_failure', failed(none, 0)),
+    retractall(loop_row(T5, _, _, _)),
+    check('the API refused the attempt''s calls (a request, a key or a model it does not take): the loop gives up at once; a failure that can pass, or one before the attempt, is no refusal (2.68.0: run L''s first try ran three rounds with no answer)',
+          RNs, [404-given_up(model_refused(404)), 401-given_up(model_refused(401)), 429-cycle(2), 500-cycle(2), 404-cycle(2)]),
     %% the check before the build
     scratch(D),
     atom_concat(D, '/spec.pl', SF),

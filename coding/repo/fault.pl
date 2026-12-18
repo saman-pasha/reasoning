@@ -84,6 +84,9 @@ fr_out(succeeded, succeeded) :- !.
 fr_out(failed, failed) :- !.
 fr_out(raised_error(F), raised(F)) :- !.
 fr_out(raised_error(F, _), raised(F)) :- !.
+%% (2.68.0) a program error of the reference (term_kind, key_error, ...)
+%% is the target's program error of that name
+fr_out(raised(K), raised(program(K))) :- atom(K), !.
 fr_out(raised(K), raised(K)) :- !.
 fr_out(_, unknown).
 
@@ -119,6 +122,11 @@ fault_same(A, B) :-
     ;   A == B
     ).
 
+%% (2.68.0) the reference's program error K: the Cicili writer's
+%% cocolog_error, its message beginning K, or the Cocolog writer's
+%% program_error(K)
+fr_formal_like(program(K), B) :- !, fr_program_error(B, K).
+fr_formal_like(A, program(K)) :- !, fr_program_error(A, K).
 fr_formal_like(A, B) :-
     (   compound(A), compound(B)
     ->  functor(A, F, N), functor(B, F, N),
@@ -260,3 +268,7 @@ fault_text(fault(Changes, Choices, _, _), Text) :-
     append(L1, L2, Ls),
     atomic_list_concat(Ls, '\n', LT),
     format(atom(Text), '~n~n# What the reasoning found in its own reference~n~nThe reasoning ran the goals in its reference interpreter of the program, and tried the meanings each fact on the path to a wrong answer may have:~n~n~w', [LT]).
+
+fr_program_error(program(K), K) :- !.
+fr_program_error(program_error(K), K) :- !.
+fr_program_error(cocolog_error(M), K) :- atom(M), sub_atom(M, 0, _, _, K).

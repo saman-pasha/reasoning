@@ -81,7 +81,9 @@
 %%                     set moved, every case green
 %%     given_up(Why)   the rounds, the calls or (2.64.0) the tokens ran out
 %%                     (the next attempt, costing as the last, would pass
-%%                     tokens(T)); the attempts stay
+%%                     tokens(T)), or (2.68.0) the model's API refused the
+%%                     attempt's calls (model_refused(Status)); the
+%%                     attempts stay
 %%     documented      the writer: STATUS.md's entry, the item out of
 %%                     NOTDONE.md, the version, one commit of the whole
 %%     finalized       (2.63.0) the finalizing pieces checked: each rule of
@@ -297,7 +299,9 @@ loop_after_tested(Task, Options, N, Step, Next) :-
         loop_opt(Options, calls(Calls), 4),
         loop_calls(Task, Used),
         loop_tokens(Task, UsedT, _),
-        (   N >= Rounds -> Next = given_up(rounds(N))
+        %% (2.68.0) the model's API refused the attempt's calls
+        (   loop_model_refused(Task, N, St) -> Next = given_up(model_refused(St))
+        ;   N >= Rounds -> Next = given_up(rounds(N))
         ;   Used >= Calls -> Next = given_up(calls(Used))
         %% (2.64.0) the cost's stop rule: the next attempt would pass the
         %% tokens the configuration gives; since 2.65.0 where its first
@@ -308,6 +312,20 @@ loop_after_tested(Task, Options, N, Step, Next) :-
         ;   N1 is N + 1, Next =.. [Step, N1]
         )
     ).
+
+%% (2.68.0) THE MODEL'S API REFUSED THE ATTEMPT: its calls brought back no
+%% token, and the live client's last failure, since the attempt began, is
+%% a refusal (400, 401, 403, 404: a request, a key or a model the API does
+%% not take), which no later round can mend. Run L's first try: the API
+%% did not know the model's name, the client rested after the first
+%% refusal, and the loop ran its three rounds with no answer. A failure
+%% that can pass (408, 429, 5xx) is no refusal: the rounds go on.
+loop_model_refused(Task, N, Status) :-
+    loop_data(Task, patched(N), patch(_, _, _, _, model(K, P, C))),
+    K >= 1, P + C =:= 0,
+    reason_live_failure(Status, T),
+    nb_current('$loop_attempt_t0', T0), number(T0), T >= T0,
+    memberchk(Status, [400, 401, 403, 404]).
 
 %% (2.65.0) one more call of the model fits the loop's limits: its calls
 %% (Used0 the attempts' before this one, Now this attempt's), and where
@@ -333,6 +351,7 @@ loop_call_fits(Task, Options, Used0, Now, Calls) :-
 loop_attempt_tokens_start(Task, Options) :-
     loop_live_tokens(T0),
     nb_setval('$loop_facts_tok0', T0),
+    get_time(Now), nb_setval('$loop_attempt_t0', Now),
     (   memberchk(tokens(T), Options), number(T)
     ->  loop_tokens(Task, UsedT, _),
         B is T0 + T - UsedT,

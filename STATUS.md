@@ -12,6 +12,53 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.68.0: run L's two findings
+
+**1. The loop stops where the model's API refuses its calls**
+(`loop_model_refused/3`, `given_up(model_refused(Status))`). Run L's
+first try: the API did not know the model's name, the live client rested
+after the first refusal, and the loop ran its three rounds with no
+answer. Now an attempt whose calls brought back no token, where the live
+client's last failure since the attempt began is a refusal (400, 401, 403,
+404: a request, a key or a model the API does not take), ends the loop
+there, saying the status. A failure that can pass (408, 429, 5xx) is no
+refusal: the rounds go on.
+
+**2. The reference and the built module read a term of another kind
+alike.** In run L the fault finder found no goal the two answered alike:
+for goals 23, 25 and 28 the reference raised `term_kind` (get_thread()'s
+`i` read as an int from `symbol`, an atom there) where the module raised
+existence_error. The IR says a term read of a term not of its kind raises
+term_kind, and the reference and the Cocolog writer raise it; the Cicili
+writer read on (`coco_m_int` refused, its value left 0, so `i < 1` made
+the thread no thread). Now the Cicili writer raises it too: `int_value`
+and `atom_text` of a term not of their kind return the SDK's
+`cocolog_error` with a message beginning `term_kind`, and a function that
+reads so can raise (it answers through `out`). The fault finder takes a
+program error of the reference as the target's of that name: the Cicili
+writer's cocolog_error, the Cocolog writer's program_error.
+
+With run L's attempt 2 facts, the target answering goals 23, 25 and 28 as
+the 2.68.0 writer does, the fault finder calibrates all three as targets,
+finds 7 suspects (`symbol_thread_handle` a gap among them) and 18
+candidates in 2.0 s, and takes none: the fix needs two facts at once, one
+of them a key the facts did not give yet (`isTextAtom`), so no single
+meaning makes a program, and the question goes to the knowledge base, as
+it went in run L (NOTDONE.md).
+
+Also: a singleton variable the Cicili writer's table_remove had (a warning
+at every load of test/program.pl).
+
+Its checks: test/repo.pl: the loop's answer after an attempt whose calls
+the API refused (404 and 401 stop it; 429, 500 and a refusal before the
+attempt do not); a program error of the reference the same as either
+writer's and no other raise. test/program.pl: the Cicili writer's
+`int_value` raises term_kind and its function answers through `out`, as
+the reference raises it; the table forms with `atom_text` read into a
+local first.
+
+PROVED: test/repo.pl GREEN (303 checks, no warning at its load); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (10 checks), the thread module built with the writer's new reads; run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; five arms RED (the refusal's stop, a 429 taken for a refusal, the writer's int_value check, its function's raising mode, the program error's match). No live run of 2.68.0 yet.
+
 ## Run L: every goal as swipl's, live (reasoning stays 2.67.0)
 
 Run L was run K's loop (27 goals, rounds 3, calls 12, effort low,

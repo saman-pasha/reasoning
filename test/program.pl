@@ -155,6 +155,19 @@ cicili_text :-
             Rs),
     check('what the writer does not write yet is refused, never written wrong',
           Rs, [t_string-unsupported(t_string(string(SA))), term_eq-unsupported(term_eq(var(x), var(x))), mul-unsupported(mul)]),
+    %% (2.68.0) a term read of a term not of its kind raises term_kind, as
+    %% the reference and the Cocolog writer raise it; the function can
+    %% raise, so it answers through `out'
+    program_cicili(program(k, [function(g, [param(x, term)], int, [return(int_value(var(x)))]),
+                               function(h, [param(x, term)], pred, [if(binary(eq, call(g, [var(x)]), int(1)), [succeed], [fail])])]),
+                   [prefix(k_)], KT),
+    findall(N, ( member(N, ['(func k_g ((coco_engine * e) (size_t x) (i64 * out)) (out int)',
+                            '(if (not (coco_m_int e x (aof t__',
+                            '(return (coco_m_error e "term_kind" "the program read a term of another kind"))']),
+                 \+ sub_atom(KT, _, _, _, N) ), KMissing),
+    program_call(program(k, [function(g, [param(x, term)], int, [return(int_value(var(x)))])]), g, [a], KO),
+    check('a term read of a term not of its kind raises term_kind in the writer as in the reference (2.68.0: the writer read on, an atom''s int its 0)',
+          KMissing-KO, []-raised(term_kind)),
     cicili_new_forms,
     catch(( program_cicili(program(r, [function(f, [param(x, term)], pred, [if(call(f, [var(x)]), [succeed], [fail])])]), [], _), R3 = written ),
           error(unsupported(U3), _), R3 = U3),
@@ -181,7 +194,7 @@ cicili_new_forms :-
     loop_brackets(WT, WB),
     findall(N, ( member(N, ['(coco_m_read_term e "_")', '(coco_m_read_term e "\'goal\'(_,_)")', '(coco_m_unify e (coco_m_arg e',
                             '(static) (var int w_names_ready . 0)', '(strdup "main")', '(var char * w_names_k [257])',
-                            '(strdup (coco_m_atom', '(free (nth', '(func w_entry ((coco_engine * e) (size_t g)) (out int)',
+                            '(strdup t__', '(set t__', '(coco_m_atom e x)', '(free (nth', '(func w_entry ((coco_engine * e) (size_t g)) (out int)',
                             '(return (w_p e (coco_m_arg e g 0) (coco_m_arg e g 1)))',
                             '(coco_m_uninstantiation_error e x "p" 2 "2-nd argument")',
                             '(coco_m_uninstantiation_error e y nil 0 nil)']),
