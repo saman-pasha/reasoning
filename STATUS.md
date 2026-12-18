@@ -12,6 +12,28 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.77.0: PL_get_text() with no CVT_EXCEPTION
+
+NOTDONE.md's text kind entry, after 2.74.0: a PL_get_text call with no
+CVT_EXCEPTION left the program open. With no CVT_EXCEPTION swipl's call
+returns FALSE where the term is no text, and raises nothing (swipl's
+atomic_list_concat/3 reads its separator so). Now such a call of the
+same six classes is read as two helpers made from the helper of the same
+flags with CVT_EXCEPTION (`si_cvt_helper_try/3`): pl_get_text_okM
+answers whether the call reads, each raise an answer of false, and
+pl_get_text_nxM the text it reads or "" (the text a FALSE call leaves,
+which the C reads no further); the condition is ok's, the text nx's.
+CVT_VARIABLE, the CVT_WRITE flags and CVT_VARNOFAIL stay open.
+
+Its check: test/repo.pl, the PL_get_text section: a C function that reads
+its argument's text and returns FALSE where it does not, translated and
+run on eleven terms under three sets of flags, fails where the same with
+CVT_EXCEPTION raises and succeeds where it succeeds; CVT_WRITE stays open.
+
+PROVED: test/repo.pl GREEN (325 checks); `run-tests.sh version` and
+`coding` GREEN; one arm RED (the reading with no CVT_EXCEPTION taken
+out).
+
 ## 2.76.0: the Cocolog writer writes lists of systems code
 
 NOTDONE.md's text kind entry, after 2.75.0: the Cocolog writer refused a

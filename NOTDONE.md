@@ -81,11 +81,11 @@ out of this file; when a release finds a new one, it comes here.
   predicate of the half) and since 2.76.0 lists (the list helpers under
   the program's prefix). A host is the target's own C function, which no
   Prolog half can call: by design no host is written there. PL_get_text() is read with any flags of its six
-  classes and CVT_EXCEPTION since 2.74.0 (through 2.73.0 CVT_ATOMIC
-  alone); CVT_VARIABLE, the CVT_WRITE flags, CVT_VARNOFAIL and a call
-  with no CVT_EXCEPTION (one that fails where swipl's returns FALSE) stay
-  open, and a list's code 0 or surrogate raises invalid_code in the IR,
-  whose strings hold neither, where swipl makes the text.
+  classes, with CVT_EXCEPTION since 2.74.0 (through 2.73.0 CVT_ATOMIC
+  alone) and with none since 2.77.0 (the call FALSE where the term is no
+  text); CVT_VARIABLE, the CVT_WRITE flags and CVT_VARNOFAIL stay open,
+  and a list's code 0 or surrogate raises invalid_code in the IR, whose
+  strings hold neither, where swipl makes the text.
 - **swipl's own C read whole by cicilang** (2.37.0; measured again at
   2.57.1 with cicilang 1.6.165): coding/repo/c_facts.pl reads the
   fixture, the part of pl-thread.c the tests use, in under a second.

@@ -192,6 +192,30 @@ swipl_api_helper(H, Def) :-
     atom(H), atom_concat(pl_get_text_m, MA, H),
     catch(atom_number(MA, M), _, fail), integer(M),
     si_text_helper(H, M, Def).
+%% (2.77.0) the same flags with no CVT_EXCEPTION: the call returns FALSE
+%% where the term is no text, and raises nothing. pl_get_text_okM answers
+%% whether it reads, pl_get_text_nxM the text it reads or "" (the text a
+%% FALSE call leaves, which the C reads no further): the helper above with
+%% each raise an answer of false, or of "".
+swipl_api_helper(H, function(H, Ps, T, Body)) :-
+    atom(H),
+    (   atom_concat(pl_get_text_ok, MA, H) -> How = ok, T = bool
+    ;   atom_concat(pl_get_text_nx, MA, H) -> How = nx, T = string
+    ),
+    catch(atom_number(MA, M), _, fail), integer(M),
+    si_text_helper(H, M, function(_, Ps, _, Body0)),
+    si_text_try(How, Body0, Body).
+
+si_text_try(How, Ss0, Ss) :- maplist(si_text_try_stmt(How), Ss0, Ss).
+
+si_text_try_stmt(ok, throw(_), return(bool(false))) :- !.
+si_text_try_stmt(nx, throw(_), return(string(""))) :- !.
+si_text_try_stmt(ok, return(_), return(bool(true))) :- !.
+si_text_try_stmt(How, if(C, A0, B0), if(C, A, B)) :- !,
+    si_text_try(How, A0, A), si_text_try(How, B0, B).
+si_text_try_stmt(How, while(C, B0), while(C, B)) :- !,
+    si_text_try(How, B0, B).
+si_text_try_stmt(_, S, S).
 
 swipl_api_helper(unicode_separator,
     function(unicode_separator, [param(c, int)], bool, [
@@ -723,6 +747,16 @@ si_cvt_bits('CVT_ATOMIC', 51).
 si_cvt_bits('CVT_ALL', 55).
 si_cvt_bits('CVT_EXCEPTION', 0).
 
+%% (2.77.0) the helpers of a call's flags with no CVT_EXCEPTION
+si_cvt_helper_try(Fl, HOk, HNx) :-
+    si_cvt_flags(Fl, Ns),
+    \+ memberchk('CVT_EXCEPTION', Ns),
+    forall(member(N, Ns), si_cvt_bits(N, _)),
+    foldl([N, M0, M]>>( si_cvt_bits(N, B), M is M0 \/ B ), Ns, 0, Mask),
+    Mask =\= 0,
+    format(atom(HOk), 'pl_get_text_ok~w', [Mask]),
+    format(atom(HNx), 'pl_get_text_nx~w', [Mask]).
+
 %% the helper of a PL_get_text call's flags: CVT_ATOMIC's the 2.45.0 one
 si_cvt_helper(Fl, H) :-
     si_cvt_flags(Fl, Ns),
@@ -786,11 +820,16 @@ si_cond(assign('=', id(V), E), Ctx, _, binary(ne, var(V), int(0))) :-
     forall(member(S, Irs), si_pre_add(S)).
 %% PL_get_text(T, &V, CVT_ATOMIC|CVT_EXCEPTION): V the text, the call
 %% made before the condition (it raises where T is no atomic term)
-si_cond(call(id(F), [T, un('&', id(V)), Fl]), Ctx, _, bool(true)) :-
+si_cond(call(id(F), [T, un('&', id(V)), Fl]), Ctx, _, IC) :-
     swipl_api(getter_text(F, 3), _), !,
-    (   si_cvt_helper(Fl, H) -> true ; throw(si_open(system, [F])) ),
-    si_term_arg(T, Ctx, IT),
-    si_pre_add(assign(V, call(H, [IT]))), si_env_add(V, string).
+    (   si_cvt_helper(Fl, H)
+    ->  si_term_arg(T, Ctx, IT), si_pre_add(assign(V, call(H, [IT]))), IC = bool(true)
+    ;   si_cvt_helper_try(Fl, HOk, HNx)
+    ->  %% (2.77.0) no CVT_EXCEPTION: the condition is whether it reads
+        si_term_arg(T, Ctx, IT), si_pre_add(assign(V, call(HNx, [IT]))), IC = call(HOk, [IT])
+    ;   throw(si_open(system, [F]))
+    ),
+    si_env_add(V, string).
 si_cond(call(id(F), Args), Ctx, _, IE) :-
     ( si_srcfn(Ctx, F, _) ; swipl_api(value_fn(F, _), _) ), !,
     si_expr(call(id(F), Args), Ctx, IE0),

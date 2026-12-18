@@ -148,8 +148,19 @@ cvt_text :-
     S3 = bin('|', id('CVT_ATOM'), id('CVT_LIST')),
     S4 = bin('|', id('CVT_WRITE'), id('CVT_EXCEPTION')),
     findall(H, ( member(Fl, [S1, S2, S3, S4]), ( swipl_ir:si_cvt_helper(Fl, H0) -> H = H0 ; H = open ) ), Hs),
-    check('a call''s flags name its helper: CVT_ATOMIC''s the one of 2.45.0, any other set of the six classes its own; with no CVT_EXCEPTION, or with CVT_WRITE, the call stays open (2.74.0: any but CVT_ATOMIC|CVT_EXCEPTION was open)',
+    check('a call''s flags name its helper: CVT_ATOMIC''s the one of 2.45.0, any other set of the six classes its own; with no CVT_EXCEPTION it is no such call, and with CVT_WRITE none (2.74.0: any but CVT_ATOMIC|CVT_EXCEPTION was open)',
           Hs, [pl_get_text_m5, pl_get_text_atomic, open, open]),
+    %% (2.77.0) with no CVT_EXCEPTION the call returns FALSE where the term
+    %% is no text: a C function translated and run, each set of flags
+    %% succeeding where the same with CVT_EXCEPTION succeeds and failing
+    %% where that one raises
+    findall(Fl-Ok, ( member(Fl, ['CVT_ATOM|CVT_STRING', 'CVT_LIST', 'CVT_ALL']),
+                     atom_concat(Fl, '|CVT_EXCEPTION', FlE),
+                     cvt_c_run(Fl, OsN), cvt_c_run(FlE, OsE),
+                     ( maplist(cvt_c_agree, OsN, OsE) -> Ok = agree ; Ok = OsN-OsE ) ), Ags),
+    cvt_c_run('CVT_WRITE', OsW),
+    check('PL_get_text with no CVT_EXCEPTION: a predicate that returns FALSE where it does not read fails where the same with CVT_EXCEPTION raises, and succeeds where it succeeds; CVT_WRITE stays open (2.77.0: open)',
+          Ags-OsW, ['CVT_ATOM|CVT_STRING'-agree, 'CVT_LIST'-agree, 'CVT_ALL'-agree]-open),
     (   have_swipl
     ->  F = 'coding/repo/fixtures/cvt_text.pl',
         load_files(F, [if(true)]),
@@ -269,6 +280,22 @@ cocolog_lists :-
     ),
     check('a program with a list is written for a Prolog half, its list helpers under its own prefix, and two such programs in one process each answer as the IR''s reference does (2.76.0: refused, systems_code(cocolog, [list]))',
           R, []-IR-IR-type_error(atom, 1)).
+
+%% a C function that reads its argument's text with flags Fl and succeeds
+%% where it reads, translated and run on terms: each Term-Outcome, or open
+cvt_c_run(Fl, Os) :-
+    format(atom(T), 'static foreign_t~npl_t(term_t in)~n{ PL_chars_t tin;~n~n  if ( !PL_get_text(in, &tin, ~w) )~n    return FALSE;~n  return TRUE;~n}~n', [Fl]),
+    swipl_system(T, [t/1-pl_t], [facts([])], R),
+    (   R = program(P, _, _, _)
+    ->  P = program(Fn, _),
+        atom_string(s, S),
+        findall(X-O, ( member(X, [abc, S, 1, 1.5, f(x), [0'a], [a, b], [a|b], [0'a|_], [foo], _]),
+                       catch(program_call(P, Fn, [X], O), E, O = caught(E)) ), Os)
+    ;   Os = open
+    ).
+
+cvt_c_agree(X-succeeded, X-succeeded).
+cvt_c_agree(X-failed, X-raised_error(_)).
 
 cvt_ir(55, value(S), R) :- !, ( string_length(S, 0) -> R = empty ; string_code(1, S, C), R = code(C) ).
 cvt_ir(_, value(S), value(S)) :- !.
