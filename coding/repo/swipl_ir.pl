@@ -379,7 +379,11 @@ swipl_ir_roles(Roles) :-
 swipl_role_fits(test, M) :- !, ( M = value(_) ; M = state(_, _, _, _) ; M == none ), !.
 swipl_role_fits(compare, M) :- !, M = value(int(N)), integer(N).
 swipl_role_fits(test_call, M) :- !, ( M == sibling ; M == helper ; M = value(_) ; M = gap(_) ; M = call(_) ), !.
-swipl_role_fits(write, M) :- !, ( M == none ; M == sibling ; M = value(_) ; M = state(_, _, _, _) ; M = gap(_) ), !.
+%% (2.69.1) a value written is no table: `info->detached = detached' given
+%% state(...) dropped the write and read the field as true in a condition
+%% (run M); a table is what swipl's newHTable() makes (write_table)
+swipl_role_fits(write, M) :- !, ( M == none ; M == sibling ; M = value(_) ; M = gap(_) ), !.
+swipl_role_fits(write_table, M) :- !, ( M == none ; M == sibling ; M = state(_, _, _, _) ; M = gap(_) ), !.
 swipl_role_fits(call, M) :- !, ( M == none ; M == sibling ; M == helper ; M = value(_) ; M = gap(_) ; M = call(_) ), !.
 swipl_role_fits(type, M) :- !, M == none.
 swipl_role_fits(no_inline, M) :- !, M \== helper.
@@ -428,7 +432,8 @@ si_roles_note(S, Ctx) :-
 %% declaration and its value, a return
 si_key_role(if(C, _, _), Ctx, K, R) :- !, si_cond_role(C, Ctx, K, R).
 si_key_role(expr(assign(_, L, V)), Ctx, K, R) :- !,
-    (   si_path_or_name(L, Ctx), si_key_in(L, Ctx, K), si_key(L, K), R = write
+    (   si_path_or_name(L, Ctx), si_key_in(L, Ctx, K), si_key(L, K),
+        ( si_table_made(V) -> R = write_table ; R = write )
     ;   si_value_role(L, Ctx, K, R), \+ si_key(L, K)
     ;   si_value_role(V, Ctx, K, R)
     ).
@@ -1004,6 +1009,12 @@ si_fassign(id(V), R, Ctx, skip) :- si_ovar(V, Ctx), !,
     ->  ( M = gap(W) -> si_gap(F, W) ; true )
     ;   throw(si_open(option_set, [V]))
     ).
+%% (2.69.1) a table given where swipl's C sets a value is no meaning of
+%% it: the fact is asked again (through 2.69.0 the write was dropped, and
+%% the field read as true in a condition: run M's threads all detached)
+si_fassign(L, R, Ctx, _) :-
+    si_meaning(L, Ctx, M), M = state(_, _, _, _), \+ si_table_made(R), !,
+    si_key(L, K), throw(si_open(fact, [K, given(M)])).
 si_fassign(L, R, Ctx, Ir) :-
     si_meaning(L, Ctx, M),
     (   ( M == none ; M == sibling ; M = value(_) ; M = state(_, _, _, _) ; M = gap(_) )
@@ -1616,6 +1627,9 @@ swipl_startup_values(Texts, Ds, Values) :-
 
 si_uncast(cast(_, E), X) :- !, si_uncast(E, X).
 si_uncast(E, E).
+
+%% (2.69.1) a value that is a table swipl's C makes (newHTable())
+si_table_made(V) :- si_uncast(V, call(id(F), _)), swipl_api(htable(F, new), _).
 
 si_startup_line(Text, W, A, Line) :-
     atomic_list_concat(Ls, '\n', Text),

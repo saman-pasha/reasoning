@@ -12,6 +12,33 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.69.1: run M's finding, a field set to a value given a table
+
+swipl's C sets `info->detached = detached` and tests `if
+(info->detached)`. Run M's facts (and run L's) gave the field a table,
+`state(th_detached, int, bool, [])`. The translation took a table for any
+key it writes (`swipl_role_fits(write, state(...))`), dropped the write,
+and read a field given a table as true in a condition: so the statement
+under the test, a call of thread_detach/1 in run M's facts, was made for
+every thread, and six goals that join a thread raised. In run L the
+statement was the sibling's work and nothing showed it.
+
+Now a key the C sets to a value has the role `write`, which a table does
+not fit; a key the C sets to what newHTable() makes has the role
+`write_table`, which a table fits (`si_table_made/1`). A table given
+where a value is set opens the program for that fact
+(`si_fassign/4`: open(fact, [Key, given(Meaning)])), and the fact is a
+misfit asked again with its roles, as any fact that fits none (2.60.0).
+The question's role words say so: written, the meanings that fit are
+`none` and `value(V)`. Run M's and run L's last facts both make the program
+open now, naming `PL_thread_info_t->detached`.
+
+Its checks: test/repo.pl: the field given a table makes the program open
+and is a misfit, and a table newHTable() makes still fits a state; the
+question's role words for a field read as a truth and written.
+
+PROVED: test/repo.pl GREEN (311 checks, no warning at its load); its four thread items GREEN against the 3.82.4 build (16 checks) and the stub loop GREEN against it (10 checks); run-tests.sh program, coding and version GREEN; coding/endpoint/test.pl GREEN; two arms RED (a table fitting a written field again, the assignment's refusal taken out). Run M's and run L's last facts make the program open, naming the field, outside the suites. No live run of 2.69.1 yet.
+
 ## Run M: 2.69.0 live, the pair search found run L's fix (reasoning stays 2.69.0)
 
 Run M was run L's loop (27 goals, rounds 3, calls 12, effort low,

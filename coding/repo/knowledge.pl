@@ -430,7 +430,9 @@ kn_roles_text(Rs, Text) :-
 kn_role_words(test, 'read as a truth in a condition, where `none` reads as false').
 kn_role_words(compare, 'compared in a condition, so the reasoning needs its integer, `value(int(N))`').
 kn_role_words(test_call, 'called in a condition').
+%% (2.69.1) a value written there: no `state`, which is a table
 kn_role_words(write, 'written').
+kn_role_words(write_table, 'set to a table swipl''s newHTable() makes').
 kn_role_words(call, 'called').
 kn_role_words(type, 'a variable is declared of this type').
 kn_role_words(read, 'read as a value, so the reasoning needs it in Cocolog, `value(V)`').
