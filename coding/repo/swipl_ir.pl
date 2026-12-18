@@ -66,7 +66,7 @@
 %% (options:option_spec/3), its record the IR variable `o'.
 
 :- module(swipl_ir, [swipl_ir/3, swipl_ir/4, swipl_program/4, swipl_system/4, swipl_api/2, swipl_raises/4, swipl_ir_measure/2,
-                     swipl_ir_defines/1, swipl_ir_roles/1, swipl_role_fits/2, swipl_ir_dropped/1,
+                     swipl_ir_defines/1, swipl_ir_roles/1, swipl_role_fits/2, swipl_ir_dropped/1, swipl_ir_dropped_sys/1,
                      swipl_startup_entries/3, swipl_startup_values/3, swipl_startup_texts/1]).
 :- use_module(library(reasoning/coding/repo/c_facts)).
 
@@ -328,7 +328,26 @@ swipl_ir(function(_, Params, Body0), Options, ir(Stmts, Open), report(Gaps, Miss
     si_startup_roles(Options),
     nb_getval('$si_open', Open0), reverse(Open0, Open),
     nb_getval('$si_gaps', Gaps0), reverse(Gaps0, Gaps),
-    findall(K, ( member(open(_, missing, Ks), Open), member(K, Ks) ), Ms0), sort(Ms0, Missing).
+    findall(K, ( member(open(_, missing, Ks), Open), member(K, Ks) ), Ms0), sort(Ms0, Missing),
+    si_dropped_keep.
+
+%% (2.72.0) THE NOTES OF EVERY FUNCTION A SYSTEM TRANSLATES: swipl_ir/4
+%% begins each function's notes afresh, so after swipl_system/4 only its
+%% last function's were left; while a system is translated
+%% ('$si_dropped_all' a list) each function's notes are added to it, and
+%% swipl_ir_dropped_sys/1 reads the system's whole list (the system kind's
+%% check before the build)
+si_dropped_keep :-
+    (   nb_current('$si_dropped_all', A0), is_list(A0)
+    ->  nb_getval('$si_dropped', D), append(A0, D, A), nb_setval('$si_dropped_all', A)
+    ;   true
+    ).
+
+si_dropped_end :-
+    (   nb_current('$si_dropped_all', A), is_list(A) -> nb_setval('$si_dropped_sys', A) ; true ),
+    nb_setval('$si_dropped_all', none).
+
+swipl_ir_dropped_sys(D) :- ( nb_current('$si_dropped_sys', D0), is_list(D0) -> D = D0 ; D = [] ).
 
 %% the option variables: each C variable PL_scan_options writes (&V, in
 %% the call's order), paired with the table's option in its place: V-O-K,
@@ -1822,7 +1841,7 @@ si_gap_false(G) :-
 
 %% a goal of the translation whose effects on its state are put back
 si_trial(G) :-
-    findall(K-V, ( member(K, ['$si_open', '$si_n', '$si_gaps', '$si_const', '$si_roles', '$si_goto', '$si_dropped',
+    findall(K-V, ( member(K, ['$si_open', '$si_n', '$si_gaps', '$si_const', '$si_roles', '$si_goto', '$si_dropped', '$si_dropped_all',
                               '$si_env', '$si_pre', '$si_boxes', '$si_gtypes', '$si_ovars', '$si_read', '$si_fresh',
                               '$si_rw', '$si_shape_params', '$si_srcfn_types', '$si_gap_truth']),
                    nb_current(K, V) ), Saved),
@@ -2172,6 +2191,13 @@ si_count1(_, T0-C, T-C) :- T is T0 + 1.
 %% entry(Name, Arity, Function) for each predicate the target's table
 %% calls, Clauses the lines of the target's Prolog; or open(Missing, Open).
 swipl_system(Text, Preds, Options, Result) :-
+    nb_setval('$si_dropped_all', []),
+    (   catch(swipl_system_(Text, Preds, Options, Result0), E, ( si_dropped_end, throw(E) ))
+    ->  si_dropped_end, Result = Result0
+    ;   si_dropped_end, fail
+    ).
+
+swipl_system_(Text, Preds, Options, Result) :-
     (   memberchk(defined(D), Options) -> COs = [defined(D)] ; COs = [] ),
     c_globals(Text, COs, Gs),
     (   memberchk(facts(_), Options) -> Os0 = Options ; Os0 = [facts([])|Options] ),

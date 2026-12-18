@@ -43,8 +43,9 @@ out of this file; when a release finds a new one, it comes here.
   where it asks the knowledge base facts (knowledge(facts)); a loop whose
   model writes the code's edits keeps its focus rows (2.30.4) and has
   neither yet. Since 2.69.0 every kind's question is narrowed to the
-  cycle's pieces, but only the option-list kind has the check before the
-  build and the lessons' question (2.65.0). The coding endpoint's prompts
+  cycle's pieces, and since 2.72.0 the system kind (and so the text kind)
+  has the check before the build and the lessons' question, as the
+  option-list kind has since 2.65.0; the library kind asks no facts. The coding endpoint's prompts
   do not have the process groups yet (the owner chose the loop first).
   The finalizing pieces say not_needed where the change does not meet a
   rule's condition (2.69.0); CLAUDE.md's notes and test/files/'s file

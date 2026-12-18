@@ -12,6 +12,39 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.72.0: the system kind has the lessons' question and the check before the build
+
+NOTDONE.md's project frame entry: only the option-list kind had the check
+before the build and the lessons' question (2.65.0). The system kind
+(char_conversion/2, and the text kind's normalize_space/2, which goes
+the same way) asked its open keys and, since 2.69.0, a repair question,
+and no more. Now, after its rounds, it asks the lessons' question of a
+fact the attempt gave with a meaning the register says an earlier run
+corrected (round 30, then 31 and 32), and then the check before the
+build of a raise the program makes on a branch that facts new in the
+attempt decide and that no goal of the specification wants (round 20,
+then 21 and 22): `loop_system_lessons/9` and `loop_system_check/9`, each
+once an attempt, within the loop's calls, with knowledge(facts). The
+system's rounds take those round numbers (`loop_round_ok/1`, where they
+took 1 to 3).
+
+The raises are the notes of every function the system translates:
+swipl_ir/4 begins each function's notes afresh, so after swipl_system/4
+only the last function's were left. While a system is translated each
+function's notes are added to a list of its own, which
+`swipl_ir_dropped_sys/1` reads, and a goal of any of its predicates may
+want a raise (`loop_unwanted_made_in/5`). The library kind asks no facts,
+so neither question is its.
+
+Its checks: test/repo.pl, the kinds section: the lessons' question asked
+of a corrected fact and not of one the attempt began with; the raises no
+goal of any predicate wants; the check's question asked; a system's notes
+every function's.
+
+PROVED: test/repo.pl GREEN (318 checks); `run-tests.sh version` and
+`coding` GREEN; three arms RED (each step taken out, and the notes kept
+per function alone).
+
 ## 2.71.0: the fault finder tries three facts at once
 
 NOTDONE.md's fault finder entry: a fix of two facts at once was found

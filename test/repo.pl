@@ -1375,6 +1375,7 @@ ir_facts :-
     ir_facts_reask(Fs),
     ir_facts_unbuilt_repair,
     kinds_cycle_question,
+    kinds_system_steps,
     ir_facts_split,
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
@@ -1513,6 +1514,67 @@ ir_facts_written(Fs, R) :-
 %% the system kind asks which given facts are wrong, where through 2.68.0
 %% it asked only the keys still open and each next attempt made the same
 %% program
+%% (2.72.0) the system kind's lessons and check before the build, as the
+%% option kind's (2.65.0): through 2.71.0 the system kind had neither
+kinds_system_steps :-
+    scratch(Dir),
+    os_pid(Pid),
+    format(atom(Task), 'ksteps~w', [Pid]),
+    Kind = system([char_conversion/2-pl_char_conversion, current_char_conversion/2-pl_current_char_conversion],
+                  'coding/repo/fixtures/swipl_char_conversion.c', 'coding/repo/fixtures/swipl_setup.c'),
+    atom_concat(Dir, '/risks.pl', RF),
+    atom_codes('risks([wrong(cc, charTable, gap(w), table)]).\n', RC), write_file_from_codes(RF, RC),
+    atom_concat(Dir, '/spec.pl', SF),
+    atom_codes('spec(a,b,c,[g(1,\'char_conversion(a, b)\',batch,x),g(2,\'current_char_conversion(a, X)\',batch,x)])-[required(p,1,\'answers([x])\'),required(p,2,\'error(type_error(character,a))\')].\n', SC),
+    write_file_from_codes(SF, SC),
+    assertz(loop_row(Task, 1, chosen, config([]))),
+    assertz(loop_row(Task, 1, specified, spec(SF, 1, 0, [1, 2], []))),
+    assertz(reason_live_stub(pl_char_conversion, loop_facts, 'fact(charTable, gap(w)).')),
+    Os = [knowledge(facts), calls(4), keep(Dir), item(cc), risks(RF)],
+    Facts1 = [fact(charTable, gap(w))],
+    %% the lessons: charTable given gap(w), which an earlier run corrected
+    nb_setval('$loop_facts_calls', 0),
+    (   catch(loop:loop_system_lessons(Task, Os, 2, Kind, [], Facts1, open([x], []), _, _), E1,
+              ( print_message(error, E1), fail )) -> true ; true ),
+    format(atom(PF1), '~w/~w/facts-prompt-30-2.txt', [Dir, Task]),
+    (   catch(read_file_to_codes(PF1, P1Cs), _, fail), atom_codes(P1T, P1Cs),
+        sub_atom(P1T, _, _, _, 'an earlier run gave it'), sub_atom(P1T, _, _, _, charTable)
+    ->  L1 = asked ; L1 = none ),
+    %% a lesson not due (the fact the attempt began with) asks nothing
+    nb_setval('$loop_facts_calls', 0),
+    loop:loop_system_lessons(Task, Os, 3, Kind, Facts1, Facts1, open([x], []), _, _),
+    nb_getval('$loop_facts_calls', C2),
+    check('the system kind asks the lessons'' question of a fact an earlier run corrected, and none where the attempt began with it (2.72.0: only the option kind had it)',
+          L1-C2, asked-0),
+    %% the check before the build: a raise the new facts decide that no
+    %% goal wants; one a goal of the second predicate wants is none
+    Ds = [made([type_error(character, '_')], [charTable-gap(w)]),
+          made([domain_error(conversion, '_')], [charTable-gap(w)])],
+    loop:loop_unwanted_made_in(Task, [char_conversion/2, current_char_conversion/2], Ds, [], Made),
+    check('the raises no goal of any of the system''s predicates wants (a type error goal 2 of current_char_conversion/2 wants is none)',
+          Made, [made(domain_error(conversion, '_'), [charTable-gap(w)])]),
+    nb_setval('$si_dropped_sys', Ds),
+    nb_setval('$loop_facts_calls', 0),
+    (   catch(loop:loop_system_check(Task, Os, 4, Kind, [], Facts1, program(x, [], [], []), _, _), E2,
+              ( print_message(error, E2), fail )) -> true ; true ),
+    format(atom(PF2), '~w/~w/facts-prompt-20-4.txt', [Dir, Task]),
+    (   catch(read_file_to_codes(PF2, P2Cs), _, fail), atom_codes(P2T, P2Cs),
+        sub_atom(P2T, _, _, _, 'finds a raise that no goal wants'), sub_atom(P2T, _, _, _, domain_error)
+    ->  K2 = asked ; K2 = none ),
+    nb_setval('$si_dropped_sys', []),
+    retractall(reason_live_stub(_, _, _)),
+    retractall(loop_row(Task, _, _, _)),
+    check('the system kind asks the check before the build of a raise no goal wants (2.72.0: only the option kind had it)',
+          K2, asked),
+    %% the notes of every function a system translates, not the last's alone
+    nb_setval('$si_dropped_all', []),
+    nb_setval('$si_dropped', [made([a], [k-1])]), swipl_ir:si_dropped_keep,
+    nb_setval('$si_dropped', [made([b], [k-2])]), swipl_ir:si_dropped_keep,
+    swipl_ir:si_dropped_end, swipl_ir_dropped_sys(Sys3), nb_getval('$si_dropped_all', All3),
+    nb_setval('$si_dropped', []), nb_setval('$si_dropped_sys', []),
+    check('a system''s notes are every function''s, and the list is closed after it (2.72.0: swipl_ir/4 began each function''s afresh)',
+          Sys3-All3, [made([a], [k-1]), made([b], [k-2])]-none).
+
 kinds_cycle_question :-
     scratch(Dir),
     os_pid(Pid),

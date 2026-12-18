@@ -1439,7 +1439,11 @@ loop_system_attempt(Task, Options, N, Kind) :-
     nb_setval('$loop_facts_hist', []),
     (   Misplaced \== [] -> R = misplaced(Misplaced), Facts = Facts0
     ;   loop_system_repair(Task, Options, N, Kind, Spec, Facts0, FactsR),
-        loop_system_rounds(Task, Options, N, 1, Kind, FactsR, Facts, R)
+        loop_system_rounds(Task, Options, N, 1, Kind, FactsR, Facts1, R1),
+        %% (2.72.0) the lessons of earlier runs, then the check before the
+        %% build, as the option kind has them since 2.65.0
+        loop_system_lessons(Task, Options, N, Kind, Facts0, Facts1, R1, Facts2, R2),
+        loop_system_check(Task, Options, N, Kind, Facts0, Facts2, R2, Facts, R)
     ),
     (   R = program(_, _, _, _)
     ->  sk_write(Kind, R, W, Parts),
@@ -1497,7 +1501,7 @@ loop_system_rounds(Task, Options, N, R, Kind, Facts0, Facts, Result) :-
     nb_getval('$loop_facts_calls', Now),
     (   R0 = open(Missing, Opens), memberchk(knowledge(facts), Options),
         loop_facts_to_ask(Missing, Ks), Ks \== [],
-        R =< 3, loop_call_fits(Task, Options, Used0, Now, Calls)
+        loop_round_ok(R), loop_call_fits(Task, Options, Used0, Now, Calls)
     ->  Kind = system([PI-CName|_], Src, _),
         read_file_to_codes(Src, SCs), atom_codes(CText, SCs),
         swipl_ir_roles(Roles),
@@ -1513,6 +1517,67 @@ loop_system_rounds(Task, Options, N, R, Kind, Facts0, Facts, Result) :-
         )
     ;   Facts = Facts0, Result = R0
     ).
+
+%% (2.72.0) THE SYSTEM KIND'S LESSONS AND CHECK BEFORE THE BUILD, the
+%% option kind's (loop_facts_lessons/12, loop_facts_check/13, 2.65.0): a
+%% fact the attempt gave with a meaning the register says an earlier run
+%% corrected is asked about at once (round 30, then 31 and 32), and a raise
+%% the program makes on a branch that facts new in the attempt decide, which
+%% no goal of the specification wants, is asked about before the build
+%% (round 20, then 21 and 22) -- each once an attempt, within the loop's
+%% calls, with knowledge(facts). The raises are the notes of every function
+%% the system translated (swipl_ir_dropped_sys/1); a goal of any of its
+%% predicates may want one. Through 2.71.0 only the option kind had them.
+loop_system_lessons(Task, Options, N, Kind, Start, Facts0, Result0, Facts, Result) :-
+    loop_lessons_due(Options, Start, Facts0, Ls),
+    loop_opt(Options, calls(Calls), 4), loop_calls(Task, Used0), nb_getval('$loop_facts_calls', Now),
+    (   Ls \== [], memberchk(knowledge(facts), Options),
+        loop_call_fits(Task, Options, Used0, Now, Calls)
+    ->  loop_system_ask(Kind, Ask),
+        knowledge_lessons_prompt(Ask, Facts0, Ls, Sys, User),
+        loop_system_keys(Facts0, Keys0),
+        loop_facts_call(Task, Options, N, 30, Sys, User, Keys0, New, _),
+        loop_facts_note_answers(New),
+        (   New == []
+        ->  Facts = Facts0, Result = Result0
+        ;   knowledge_merge(Facts0, New, Facts1),
+            loop_system_rounds(Task, Options, N, 31, Kind, Facts1, Facts, Result)
+        )
+    ;   Facts = Facts0, Result = Result0
+    ).
+
+loop_system_check(Task, Options, N, Kind, Start, Facts0, Result0, Facts, Result) :-
+    Kind = system(Ps, _, _),
+    (   Result0 = program(_, _, _, _)
+    ->  swipl_ir_dropped_sys(Ds),
+        findall(PI, member(PI-_, Ps), PIs),
+        loop_unwanted_made_in(Task, PIs, Ds, Start, Made)
+    ;   Made = []
+    ),
+    loop_opt(Options, calls(Calls), 4), loop_calls(Task, Used0), nb_getval('$loop_facts_calls', Now),
+    (   Made \== [], memberchk(knowledge(facts), Options),
+        loop_call_fits(Task, Options, Used0, Now, Calls)
+    ->  loop_system_ask(Kind, Ask),
+        knowledge_check_prompt(Ask, Facts0, Made, Sys, User),
+        loop_system_keys(Facts0, Keys0),
+        loop_facts_call(Task, Options, N, 20, Sys, User, Keys0, New, _),
+        loop_facts_note_answers(New),
+        (   New == []
+        ->  Facts = Facts0, Result = Result0
+        ;   knowledge_merge(Facts0, New, Facts1),
+            loop_system_rounds(Task, Options, N, 21, Kind, Facts1, Facts, Result)
+        )
+    ;   Facts = Facts0, Result = Result0
+    ).
+
+%% the question's head for a system: its first predicate and C function,
+%% the builtins module, the whole source as the C
+loop_system_ask(system([PI-CName|_], Src, _), ask(PI, CName, [], CText, builtins, [], '')) :-
+    read_file_to_codes(Src, SCs), atom_codes(CText, SCs).
+
+loop_system_keys(Facts0, Keys0) :-
+    swipl_ir_roles(Roles0),
+    findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0).
 
 %% (2.69.0) THE SYSTEM KIND'S REPAIR QUESTION: where the last measured
 %% attempt still answered goals otherwise than swipl, the facts that made it
@@ -1717,6 +1782,11 @@ loop_facts_check(Task, Options, N, Ask, Text, CName, Os, PI, Start, Facts0, Resu
 %% and no goal of the specification wants: made(Formal, Key-Meaning pairs)
 loop_unwanted_made(Task, PI, Start, Made) :-
     swipl_ir_dropped(Ds),
+    loop_unwanted_made_in(Task, [PI], Ds, Start, Made).
+
+%% (2.72.0) the same of the notes Ds, a goal of any of the predicates PIs
+%% wanting a raise
+loop_unwanted_made_in(Task, PIs, Ds, Start, Made) :-
     loop_data(Task, specified, spec(SF, _, _, _, _)),
     loop_read_kept(SF, spec(_, _, _, Goals)-SFacts),
     findall(made(S, KMs),
@@ -1724,7 +1794,7 @@ loop_unwanted_made(Task, PI, Start, Made) :-
               once(( member(K-M, KMs), \+ memberchk(fact(K, M), Start) )),
               \+ ( member(required(_, Id, Req), SFacts), catch(term_to_atom(error(W), Req), _, fail),
                    memberchk(g(Id, GT, _, _), Goals), catch(term_to_atom(G, GT), _, fail),
-                   loop_formal_fits(S, W, G, PI) ) ),
+                   member(PI, PIs), loop_formal_fits(S, W, G, PI) ) ),
             Made0),
     sort(Made0, Made).
 
