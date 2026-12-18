@@ -1539,6 +1539,7 @@ ir_facts :-
     ir_facts_unbuilt_repair,
     kinds_cycle_question,
     kinds_system_steps,
+    kinds_system_fault,
     ir_facts_split,
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
@@ -1677,6 +1678,46 @@ ir_facts_written(Fs, R) :-
 %% the system kind asks which given facts are wrong, where through 2.68.0
 %% it asked only the keys still open and each next attempt made the same
 %% program
+%% (2.78.0) the fault finder for the system kind: a system's goals run by
+%% their entries' functions; a search over them; the loop's own on the
+%% char_conversion program
+sysf_make(Facts, program(f, [function(f, [param(x, term)], pred, [if(t_is(integer, var(x)), [succeed], [fail])]),
+                             function(g, [param(x, term)], pred, [if(Test, [succeed], [fail])]),
+                             function(h, [param(x, term), param(y, term)], pred, [succeed])])) :-
+    (   memberchk(fact(k, yes), Facts) -> Test = t_is(atom, var(x)) ; Test = bool(false) ).
+
+kinds_system_fault :-
+    Es = entries([a/1-f, b/1-g, c/1-h]),
+    sysf_make([fact(k, yes)], P),
+    findall(G-O, ( member(G, ['a(1)', 'b(1)', 'b(x)', 'c(1)', '(a(1), b(x))', 'd(1)']), fault_outcome(P, Es, G, O) ), Os),
+    check('a system''s goals run in the reference by their entries'' functions; an entry whose function takes other arguments, or no entry, is unknown (2.78.0: one predicate''s alone)',
+          Os, ['a(1)'-succeeded, 'b(1)'-failed, 'b(x)'-succeeded, 'c(1)'-unknown, '(a(1), b(x))'-succeeded, 'd(1)'-unknown]),
+    fault_search(sysf_make, [fact(k, no)], [g(1, 'b(x)'), g(2, 'a(1)')],
+                 [1-'answers([],"")'-'answers([b(x)],"")', 2-'answers([a(1)],"")'-'answers([a(1)],"")'],
+                 [k-[yes, no]], Es, R2),
+    check('the fault finder over a system''s entries: the fact on the path to a wrong answer of one predicate is changed, the other''s goal kept',
+          R2, fault([change(k, no, yes, [1])], [], [1], [1])),
+    %% the loop's own, on the char_conversion program: a goal the target
+    %% answered as the reference does and swipl otherwise is its target
+    scratch(Dir),
+    os_pid(Pid),
+    format(atom(Task), 'ksfault~w', [Pid]),
+    Kind = system([char_conversion/2-pl_char_conversion, current_char_conversion/2-pl_current_char_conversion],
+                  'coding/repo/fixtures/swipl_char_conversion.c', 'coding/repo/fixtures/swipl_setup.c'),
+    atom_concat(Dir, '/measure-1.pl', MF),
+    format(atom(MT), '~q.~n', [[current('char_conversion/2', 1, 'answers([x],"")'),
+                                required('char_conversion/2', 1, 'error(type_error(character,ab))')]]),
+    atom_codes(MT, MC), write_file_from_codes(MF, MC),
+    assertz(loop_row(Task, 1, chosen, config([]))),
+    loop_note(Task, tested(1), results(MF, [1], [], [], none)),
+    Spec = spec(x, x, x, [g(1, 'char_conversion(a, b)', x, y)]),
+    (   catch(loop:loop_system_fault_find(Task, [knowledge(facts), keep(Dir)], 2, Kind, Spec, [fact(unused, value(1))], _, F3), E3,
+              ( print_message(error, E3), fail ))
+    ->  true ; F3 = none ),
+    retractall(loop_row(Task, _, _, _)),
+    check('the system kind''s fault finder runs the goals in the system''s reference: a goal it answers as the target did and swipl otherwise is its target (no fact on its path, so no change)',
+          F3, fault([], [], [], [1])).
+
 %% (2.72.0) the system kind's lessons and check before the build, as the
 %% option kind's (2.65.0): through 2.71.0 the system kind had neither
 kinds_system_steps :-

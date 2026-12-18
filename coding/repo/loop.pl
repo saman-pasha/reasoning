@@ -1438,7 +1438,13 @@ loop_system_attempt(Task, Options, N, Kind) :-
     loop_attempt_tokens_start(Task, Options),
     nb_setval('$loop_facts_hist', []),
     (   Misplaced \== [] -> R = misplaced(Misplaced), Facts = Facts0
-    ;   loop_system_repair(Task, Options, N, Kind, Spec, Facts0, FactsR),
+    ;   %% (2.78.0) the fault finder first, as the option kind's (2.67.0)
+        loop_system_fault_find(Task, Options, N, Kind, Spec, Facts0, FactsF, Fault),
+        fault_text(Fault, FT),
+        (   loop_fault_all_fixed(Task, N, Fault)
+        ->  FactsR = FactsF
+        ;   loop_system_repair(Task, Options, N, Kind, Spec, FactsF, FT, FactsR)
+        ),
         loop_system_rounds(Task, Options, N, 1, Kind, FactsR, Facts1, R1),
         %% (2.72.0) the lessons of earlier runs, then the check before the
         %% build, as the option kind has them since 2.65.0
@@ -1579,6 +1585,53 @@ loop_system_keys(Facts0, Keys0) :-
     swipl_ir_roles(Roles0),
     findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0).
 
+%% (2.78.0) THE FAULT FINDER FOR THE SYSTEM KIND (coding/repo/fault.pl,
+%% the option kind's since 2.67.0): the specification's goals run in the
+%% reasoning's own reference of the system's program, each goal by its
+%% predicate's entry; where a goal answers as the last built attempt did
+%% and otherwise than swipl, the facts on the path to that answer (the
+%% notes of every function, swipl_ir_dropped_sys/1, and the program's gaps)
+%% are tried in the meanings their roles allow. What it finds goes into
+%% the system's repair question; where it fixes every goal the question
+%% would name, the question is not asked. Through 2.77.0 the system kind
+%% had no fault finder.
+loop_system_fault_find(Task, Options, N, Kind, Spec, Facts0, Facts, Fault) :-
+    Kind = system(_, Src, _),
+    (   memberchk(knowledge(facts), Options), Facts0 \== [],
+        loop_last_measured(Task, N, M),
+        loop_data(Task, tested(M), results(MF, _, _, _, _)), loop_measured(MF),
+        catch(loop_read_kept(MF, Meas0), _, fail),
+        Spec = spec(_, _, _, Goals0),
+        catch(sk_program(Kind, Facts0, R0), _, fail),
+        R0 = program(P0, Entries, _, Gaps0),
+        program_check(P0, [])
+    ->  swipl_ir_dropped_sys(Notes),
+        read_file_to_codes(Src, SCs), atom_codes(Text, SCs),
+        findall(Nm/Ar-Fn, member(entry(Nm, Ar, Fn), Entries), Es),
+        findall(g(Id, T), member(g(Id, T, _, _), Goals0), Goals),
+        findall(Id-C-R, ( member(current(_, Id, C), Meas0), memberchk(required(_, Id, R), Meas0) ), Meas),
+        swipl_ir_roles(Roles),
+        findall(gap(K, G), member(gap(K, G), Gaps0), Gaps),
+        fault_goals(P0, entries(Es), Goals, O0),
+        findall(Rq-O, ( member(Id-O, O0), memberchk(Id-C-R, Meas), fault_kind(C, CK), fault_same(O, CK),
+                        fault_kind(R, Rq), \+ fault_same(O, Rq) ), Wrong),
+        fault_suspects(Notes, Gaps, Wrong, [], Keys),
+        findall(K-Ms, ( member(K, Keys), memberchk(K-Rs, Roles), fault_candidates(K, Rs, Text, Ms), Ms \== [] ), Sus),
+        fault_search(loop_system_fault_make(Kind), Facts0, Goals, Meas, Sus, entries(Es), Fault),
+        Fault = fault(Changes, _, _, _),
+        foldl([change(K, _, Mn, _), F0, F1]>>loop_fault_set(F0, K, Mn, F1), Changes, Facts0, Facts),
+        format(atom(FName), 'fault-~w.pl', [N]),
+        loop_keep(Task, Options, FName, Fault, _),
+        format(user_error, "loop ~w: the fault finder: ~q~n", [Task, Fault])
+    ;   Facts = Facts0, Fault = fault([], [], [], [])
+    ).
+
+%% a system's program of the facts, made and checked clean
+loop_system_fault_make(Kind, Facts, P) :-
+    catch(sk_program(Kind, Facts, R), _, fail),
+    R = program(P, _, _, _),
+    program_check(P, []).
+
 %% (2.69.0) THE SYSTEM KIND'S REPAIR QUESTION: where the last measured
 %% attempt still answered goals otherwise than swipl, the facts that made it
 %% and those goals (the cycle's pieces' alone, loop_kind_differs/4), as the
@@ -1586,11 +1639,16 @@ loop_system_keys(Facts0, Keys0) :-
 %% kind asked only the keys still open: a fact given wrong was never asked
 %% again, and each next attempt made the same program.
 loop_system_repair(Task, Options, N, Kind, Spec, Facts0, Facts) :-
+    loop_system_repair(Task, Options, N, Kind, Spec, Facts0, '', Facts).
+
+%% (2.78.0) the same, Extra (what the fault finder found) after the goals
+loop_system_repair(Task, Options, N, Kind, Spec, Facts0, Extra, Facts) :-
     loop_opt(Options, calls(Calls), 4),
     loop_calls(Task, Used0),
     nb_getval('$loop_facts_calls', Now),
     (   memberchk(knowledge(facts), Options), Facts0 \== [],
-        loop_kind_differs(Task, N, Spec, Differs),
+        loop_kind_differs(Task, N, Spec, Differs0),
+        atom_concat(Differs0, Extra, Differs),
         loop_call_fits(Task, Options, Used0, Now, Calls)
     ->  Kind = system([PI-CName|_], Src, _),
         read_file_to_codes(Src, SCs), atom_codes(CText, SCs),

@@ -84,6 +84,21 @@ fr_run(findall(_, G, _), P, PI, Hs, T0, T, O) :- !,
     (   O1 == failed -> O = succeeded ; O = O1 ).
 fr_run(true, _, _, _, T, T, succeeded) :- !.
 fr_run(sleep(_), _, _, _, T, T, succeeded) :- !.
+%% (2.78.0) a system's goals: PI entries(Es), each Name/Arity-Function,
+%% a goal of an entry run by its function where it takes the goal's
+%% arguments (a function of an enumeration's first or next answer takes
+%% more: its goal is unknown)
+fr_run(G, P, entries(Es), Hs, T0, T, O) :-
+    compound(G), functor(G, Name, Arity),
+    memberchk(Name/Arity-Fn, Es), !,
+    P = program(_, Defs),
+    (   memberchk(function(Fn, Ps, _, _), Defs), length(Ps, Arity)
+    ->  G =.. [_|Args],
+        (   T0 == none -> Os = [hosts(Hs), tables_out(T)] ; Os = [hosts(Hs), tables(T0), tables_out(T)] ),
+        program_call(P, Fn, Args, Os, Out),
+        fr_out(Out, O)
+    ;   T = T0, O = unknown
+    ).
 fr_run(G, P, Name/Arity, Hs, T0, T, O) :-
     compound(G), functor(G, Name, Arity), !,
     G =.. [_|Args],

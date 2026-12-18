@@ -56,11 +56,14 @@ out of this file; when a release finds a new one, it comes here.
   in the process that ran its attempts; a correction whose goals the
   reference cannot run is kept unchecked. Run K (2.65.0) never asked the
   lessons' question: its attempt 1 gave every corrected fact as corrected.
-- **The fault finder, what is open** (2.67.0 to 2.69.0): it runs for the
-  option-list kind (a module predicate with an option list); the system
-  kind's programs, and the library and text kinds' clauses, are not run
-  yet (for clauses, Cocolog's --backtrace and library(flow/debug) are the
-  tools). The reference runs a goal of the predicate's calls,
+- **The fault finder, what is open** (2.67.0 to 2.69.0, 2.78.0): it runs
+  for the option-list kind (a module predicate with an option list) and
+  since 2.78.0 the system kind (and so the text kind), a system's goals by
+  their entries' functions; an enumeration's goals (current_char_conversion/2
+  with its first argument unbound) are unknown, its first and next
+  functions taking more arguments than its goal. The library kind moves
+  clauses and asks no facts, so it has none to search (for clauses,
+  Cocolog's --backtrace and library(flow/debug) are the tools). The reference runs a goal of the predicate's calls,
   conjunctions, findall/3, true and sleep/1, and models each host as one
   that succeeds: a goal of thread_join/2 or the like is `unknown`, and a
   host's own refusal is not seen. Candidates are the meanings of a function

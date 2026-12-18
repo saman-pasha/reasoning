@@ -12,6 +12,35 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.78.0: the fault finder for the system kind
+
+NOTDONE.md's fault finder entry: it ran for the option-list kind alone
+(2.67.0). Now the system kind (and so the text kind, which goes the same
+way) runs it before its repair question (`loop_system_fault_find/8`):
+the specification's goals run in the reasoning's own reference of the
+system's program, each goal by its predicate's entry (fault.pl takes
+`entries(Es)`, each Name/Arity-Function, where it took one predicate);
+where a goal answers as the last built attempt did and otherwise than
+swipl, the facts on its path -- the notes of every function the system
+translated (`swipl_ir_dropped_sys/1`, 2.72.0) and the program's gaps --
+are tried in the meanings their roles allow. What it finds goes into
+the system's repair question (`loop_system_repair/8`, the found text
+after the goals); where it fixes every goal the question would name, the
+question is not asked. A goal of an enumeration (current_char_conversion/2
+with its first argument unbound) is unknown: its first and next
+functions take more arguments than its goal.
+
+Its checks: test/repo.pl, the kinds section: a system's goals run by
+their entries' functions, an entry of other arguments or none unknown; a
+fault search over entries changes the fact on one predicate's path and
+keeps the other's goal; and the loop's own, on the char_conversion
+program, takes as its target a goal the target answered as the
+reference does and swipl otherwise.
+
+PROVED: test/repo.pl GREEN (328 checks); `run-tests.sh version` and
+`coding` GREEN; two arms RED (the entries taken out of the reference; the
+loop's system fault finder taken out).
+
 ## 2.77.0: PL_get_text() with no CVT_EXCEPTION
 
 NOTDONE.md's text kind entry, after 2.74.0: a PL_get_text call with no
