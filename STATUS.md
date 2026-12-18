@@ -12,6 +12,31 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.73.0: the coding endpoint's prompts have the process groups
+
+NOTDONE.md's project frame entry: the loop works as a project since
+2.64.0 (PMBOK's five process groups), and the coding endpoint's prompts
+had none, as the owner chose the loop first. Now every request but a
+title's is sent a short frame after its language guide (none by default)
+in the system prompt: initiating (the goal, and what shows it is done),
+planning (pieces each tested alone, the files each changes), executing
+(one piece at a time), monitoring and controlling (each piece's test
+against the reference, and the reasoner's claims), and closing (what the
+repository requires of each change, then what was done, checked and left
+open). A question alone is answered as it is. The text is the same on
+every request, so the backend's prompt cache keeps it.
+`CODING_ENDPOINT_PROJECT_FRAME=off` sends none (`ep_frame_guide/2`).
+
+Not measured: the bench that found the language guides of no use (2.20.0)
+has not run with the frame. The endpoint checks no closing obligation
+itself; its claims check is the monitoring it does.
+
+Its check: coding/endpoint/test.pl: a request is sent the five process
+groups after its guide; the switch off sends none.
+
+PROVED: coding/endpoint/test.pl GREEN (327 checks); `run-tests.sh version`
+and `coding` GREEN; one arm RED (the frame taken out).
+
 ## 2.72.0: the system kind has the lessons' question and the check before the build
 
 NOTDONE.md's project frame entry: only the option-list kind had the check

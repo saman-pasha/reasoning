@@ -56,6 +56,7 @@
                 ep_anthropic_body/2,
                 ep_anthropic_reply/4,
                 ep_chat_memo/2,
+                ep_frame_guide/2,
                 ep_thinking_unkeep/2,
                 ep_chat_restore/3,
                 ep_backend_url/1,
@@ -245,7 +246,24 @@ test_guard :-
     ->  Got = prepended
     ;   Got = wrong
     ),
-    check('a missing system prompt gets one', Got, prepended).
+    check('a missing system prompt gets one', Got, prepended),
+    %% (2.73.0) the work as a project: PMBOK's five process groups after
+    %% the language guide, the frame alone where there is none, none when
+    %% switched off
+    unsetenv('CODING_ENDPOINT_PROJECT_FRAME'),
+    ep_frame_guide('', F1), ep_frame_guide('GUIDE', F2),
+    ep_add_guide([json([role-system, content-agent])], F1, [json(P3)]), memberchk(content-C3, P3),
+    (   sub_atom(F1, 0, _, _, '# The work as a project'),
+        forall(member(Grp, ['1. Initiating', '2. Planning', '3. Executing', '4. Monitoring and controlling', '5. Closing']),
+               sub_atom(F1, _, _, _, Grp)),
+        atomic_list_concat(['GUIDE', '\n\n', F1], F2),
+        atomic_list_concat(['agent', '\n\n', F1], C3)
+    ->  FR = framed ; FR = F1-F2 ),
+    setenv('CODING_ENDPOINT_PROJECT_FRAME', off),
+    ep_frame_guide('', F4), ep_frame_guide('GUIDE', F5),
+    unsetenv('CODING_ENDPOINT_PROJECT_FRAME'),
+    check('a request is sent the five process groups after its guide, in the system prompt; CODING_ENDPOINT_PROJECT_FRAME off sends none (2.73.0: no frame)',
+          FR-F4-F5, framed-''-'GUIDE').
 
 test_task_text :-
     Messages = [ json([role-system, content-agent]),

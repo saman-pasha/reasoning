@@ -125,6 +125,40 @@ ep_guide(python, Guide) :-
 %% only where its switch is on.
 ep_guide(auto, '').
 
+%% (2.73.0) THE WORK AS A PROJECT. The owner: each prompt is a project's
+%% statement, and its answer the project's five process groups (PMBOK:
+%% initiating, planning, executing, monitoring and controlling, closing).
+%% The loop has worked so since 2.64.0; the endpoint's prompts had none.
+%% Now every request but a title's is sent the frame below, after the
+%% guide its languages have (none by default, ep_guide/2): a short text,
+%% the same each time, so the backend's prompt cache keeps it.
+%% CODING_ENDPOINT_PROJECT_FRAME `off' sends none. Not measured: the
+%% bench that found the language guides of no use (2.20.0) has not run
+%% with it.
+ep_frame_on :-
+    ep_env('CODING_ENDPOINT_PROJECT_FRAME', on, V),
+    \+ memberchk(V, [off, '0', no, false]).
+
+ep_frame_text(
+'# The work as a project
+
+Do the task as a small project, in five process groups:
+
+1. Initiating: say the goal in one sentence, and what shows that it is done (a test, or the answers of the reference).
+2. Planning: divide the work into pieces that you can test one at a time. Name the files that each piece changes.
+3. Executing: do one piece at a time.
+4. Monitoring and controlling: after each piece, run its test and compare the result with the reference. A piece that does not pass is not done. If the reasoner says that a claim does not hold, correct the work or say why the claim is wrong.
+5. Closing: do what the repository requires for each change (for example its version, its notes of what changed and of what is not done, its tests). Then say what you did, what you checked, and what stays open.
+
+If the request is only a question, answer it: the five groups are for work that changes files.').
+
+ep_frame_guide(Guide0, Guide) :-
+    (   ep_frame_on
+    ->  ep_frame_text(F),
+        (   Guide0 == '' -> Guide = F ; atomic_list_concat([Guide0, '\n\n', F], Guide) )
+    ;   Guide = Guide0
+    ).
+
 %% A guide's switch: `on', `1', `yes' or `true' sends it; `off' is the
 %% default.
 ep_guide_on(Var) :-
@@ -1736,7 +1770,9 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ep_backend_model(Alias, BackendModel),
             (   Title == true
             ->  Body1 = Body
-            ;   ep_add_guide(Messages0, Guide0, Messages1),
+            ;   %% (2.73.0) the work as a project: PMBOK's five process groups
+                ep_frame_guide(Guide0, Guide1),
+                ep_add_guide(Messages0, Guide1, Messages1),
                 ep_chat_restore(Request, Messages1, Messages2),
                 ep_json_set(Body, messages, Messages2, Body1)
             ),

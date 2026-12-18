@@ -46,7 +46,9 @@ out of this file; when a release finds a new one, it comes here.
   cycle's pieces, and since 2.72.0 the system kind (and so the text kind)
   has the check before the build and the lessons' question, as the
   option-list kind has since 2.65.0; the library kind asks no facts. The coding endpoint's prompts
-  do not have the process groups yet (the owner chose the loop first).
+  have the process groups since 2.73.0, as a frame in the system prompt
+  (CODING_ENDPOINT_PROJECT_FRAME), not measured yet; the endpoint checks
+  no closing obligation itself (its claims check is the monitoring).
   The finalizing pieces say not_needed where the change does not meet a
   rule's condition (2.69.0); CLAUDE.md's notes and test/files/'s file
   swipl also runs stay open, as the loop writes neither. A lesson's
