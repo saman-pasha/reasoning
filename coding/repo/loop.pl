@@ -319,10 +319,19 @@ loop_call_fits(Task, Options, Used0, Now, Calls) :-
     ;   true
     ).
 
-%% the model's tokens since the attempt began
-loop_attempt_tokens_start :-
+%% the model's tokens since the attempt began; and (2.66.0) where
+%% tokens(T) is set, the live client's budget: what T leaves after the
+%% attempts before this one, each request's max_tokens held to it
+%% (reason_live_budget/1), so no call passes T
+loop_attempt_tokens_start(Task, Options) :-
     loop_live_tokens(T0),
-    nb_setval('$loop_facts_tok0', T0).
+    nb_setval('$loop_facts_tok0', T0),
+    (   memberchk(tokens(T), Options), number(T)
+    ->  loop_tokens(Task, UsedT, _),
+        B is T0 + T - UsedT,
+        reason_live_budget(B)
+    ;   reason_live_budget(none)
+    ).
 
 loop_attempt_tokens(AT) :-
     loop_live_tokens(T1),
@@ -1158,7 +1167,7 @@ loop_facts_attempt(Task, Options, N, K) :-
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
     loop_facts_last(Task, N, Facts0),
     nb_setval('$loop_facts_calls', 0),
-    loop_attempt_tokens_start,
+    loop_attempt_tokens_start(Task, Options),
     reason_live_stats(S0),
     loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result),
     reason_live_stats(S1),
@@ -1220,7 +1229,7 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
     loop_facts_last(Task, N, Facts0),
     nb_setval('$loop_facts_calls', 0),
-    loop_attempt_tokens_start,
+    loop_attempt_tokens_start(Task, Options),
     reason_live_stats(S0),
     lk_callees(Src, Callees),
     atom_concat(W, '/cocolog', Exe),
@@ -1297,7 +1306,7 @@ loop_system_attempt(Task, Options, N, Kind) :-
     loop_system_misplaced(W, Ps, Misplaced),
     loop_facts_last(Task, N, Facts0),
     nb_setval('$loop_facts_calls', 0),
-    loop_attempt_tokens_start,
+    loop_attempt_tokens_start(Task, Options),
     nb_setval('$loop_facts_hist', []),
     (   Misplaced \== [] -> R = misplaced(Misplaced), Facts = Facts0
     ;   loop_system_rounds(Task, Options, N, 1, Kind, Facts0, Facts, R)
@@ -1551,7 +1560,12 @@ loop_startup(Srcs, Ds, Os0, Os) :-
     findall(T, ( member(S, Srcs), catch(read_file_to_codes(S, Cs), _, fail), atom_codes(T, Cs) ), Ts),
     append(STs, Ts, All),
     swipl_startup_entries(All, Ds, Es),
-    (   Es == [] -> Os = Os0 ; append(Os0, [startup(Es)], Os) ).
+    %% (2.66.0) the values the API knows an entry starts with
+    swipl_startup_values(All, Ds, Vs),
+    (   Es == [] -> Os = Os0
+    ;   Vs == [] -> append(Os0, [startup(Es)], Os)
+    ;   append(Os0, [startup(Es), startup_values(Vs)], Os)
+    ).
 
 %% the repair question: the facts that made the last build, the goals it
 %% still answers otherwise, and (2.47.0) the facts that keep out a raise

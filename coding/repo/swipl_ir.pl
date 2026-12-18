@@ -67,7 +67,7 @@
 
 :- module(swipl_ir, [swipl_ir/3, swipl_ir/4, swipl_program/4, swipl_system/4, swipl_api/2, swipl_raises/4, swipl_ir_measure/2,
                      swipl_ir_defines/1, swipl_ir_roles/1, swipl_role_fits/2, swipl_ir_dropped/1,
-                     swipl_startup_entries/3, swipl_startup_texts/1]).
+                     swipl_startup_entries/3, swipl_startup_values/3, swipl_startup_texts/1]).
 :- use_module(library(reasoning/coding/repo/c_facts)).
 
 :- use_module(library(reasoning/coding/repo/c_reader)).
@@ -284,6 +284,13 @@ swipl_api(htable(newHTable, new), true).
 %% entries in its tables: the function and where the reasoning reads it
 %% (an excerpt of swipl's C, swipl_startup_entries/3)
 swipl_api(startup('PL_initialise'), 'coding/repo/fixtures/swipl_init.c').
+%% (2.66.0) what a call of swipl's API answers at the start-up: the main
+%% thread is swipl's thread 1 (thread_property(main, id(1))), so the entry
+%% aliasThread(PL_thread_self(), ATOM_thread, ATOM_main) puts in its table
+%% is thread 1, in the numbering swipl's C then checks (get_thread()'s
+%% `i < 1'). Run K's facts gave `main' 0, Cocolog's own number, and
+%% inherit_from(main) raised existence_error.
+swipl_api(startup_value('PL_thread_self'), 1).
 
 %% the -D's a reading of swipl's C takes for the API facts: each name that
 %% is nothing to the IR defined empty
@@ -392,6 +399,12 @@ swipl_role_fits(startup(Es), M) :- !,
     M = state(_, _, _, Init), is_list(Init),
     forall(member(e(K, _, _), Es),
            ( member(K0-_, Init), catch(text_to_string(K0, S0), _, fail), atom_string(K, S0) )).
+%% (2.66.0) an entry whose value at the start-up swipl's API gives: a number
+%% the Init gives it is that number (swipl's numbering, which its C checks)
+swipl_role_fits(startup_value(K, V), M) :- !,
+    M = state(_, _, _, Init), is_list(Init),
+    \+ ( member(K0-V0, Init), catch(text_to_string(K0, S0), _, fail), atom_string(K, S0),
+         number(V0), V0 =\= V ).
 swipl_role_fits(_, _).
 
 %% a role the translation meets where it evaluates a name (`read')
@@ -1584,6 +1597,23 @@ swipl_startup_entries(Texts, Ds, Entries) :-
             Es0),
     sort(Es0, Entries).
 
+%% (2.66.0) swipl_startup_values(+Texts, +Defined, -Values): Table-v(Key, V),
+%% the value an entry starts with where the start-up's call passes a call
+%% of swipl's API whose answer at the start-up the API facts give
+%% (swipl_api(startup_value(F), V))
+swipl_startup_values(Texts, Ds, Values) :-
+    findall(T-v(Key, V),
+            ( swipl_api(startup(Fn), _), member(ST, Texts),
+              catch(c_function(ST, Fn, [defined(Ds)], function(_, _, SB)), _, fail),
+              si_sub(SB, call(id(W), As)), \+ si_api_name(W),
+              member(WT, Texts), catch(c_function(WT, W, [defined(Ds)], function(_, WPs, WB)), _, fail),
+              si_sub(WB, call(id(Put), [id(T), K, _])), swipl_api(htable(Put, put), _),
+              si_uncast(K, id(P)), nth1(I, WPs, param(_, P)),
+              nth1(I, As, id(A)), atom_concat('ATOM_', Key, A),
+              member(call(id(F), _), As), swipl_api(startup_value(F), V) ),
+            Vs0),
+    sort(Vs0, Values).
+
 si_uncast(cast(_, E), X) :- !, si_uncast(E, X).
 si_uncast(E, E).
 
@@ -1597,7 +1627,12 @@ si_startup_roles(Options) :-
     (   memberchk(startup(Es), Options)
     ->  nb_getval('$si_roles', Ps),
         findall(T, ( member(T-_, Es), memberchk(T-_, Ps) ), Ts0), sort(Ts0, Ts),
-        forall(member(T, Ts), ( findall(E, member(T-E, Es), TEs), si_role_add(T, startup(TEs)) ))
+        forall(member(T, Ts), ( findall(E, member(T-E, Es), TEs), si_role_add(T, startup(TEs)) )),
+        %% (2.66.0) the value an entry starts with, where the API knows it
+        (   memberchk(startup_values(Vs), Options)
+        ->  forall(( member(T-v(K, V), Vs), memberchk(T, Ts) ), si_role_add(T, startup_value(K, V)))
+        ;   true
+        )
     ;   true
     ).
 
@@ -1947,8 +1982,21 @@ si_splittable(S, All, D) :-
                NA =:= NS
            )).
 
-si_split([], _, [], []).
-si_split([S|Ss], D, A, B) :-
+%% (2.66.0) a part moved after the call that reads a variable an
+%% assignment left before it sets: the two are blocks apart, and the
+%% variable was the IR's undefined there (run K: get_thread()'s `symbol'
+%% and its loop's flag, set in the check before the sibling's call and
+%% read by the loop after it, once the facts kept the loop). The
+%% assignments it needs, and those they read, are copied at the moved
+%% part's start, in their order: each sets a variable once in the part
+%% left before, from an expression that calls nothing of the target
+si_split(Ss, D, A, B) :-
+    si_split_raw(Ss, D, A, B0),
+    si_split_needs(A, B0, Copies),
+    append(Copies, B0, B).
+
+si_split_raw([], _, [], []).
+si_split_raw([S|Ss], D, A, B) :-
     si_reads(S, Rs),
     (   \+ ( member(V, Rs), memberchk(V, D) ) -> A = [S|A1], B = B1
     ;   S = if(C, T, E), si_reads(C, CRs), \+ ( member(V, CRs), memberchk(V, D) ),
@@ -1957,7 +2005,21 @@ si_split([S|Ss], D, A, B) :-
         B = [if(C, T2, E2)|B1]
     ;   A = A1, B = [S|B1]
     ),
-    si_split(Ss, D, A1, B1).
+    si_split_raw(Ss, D, A1, B1).
+
+si_split_needs(_, [], []) :- !.
+si_split_needs(A, B, Copies) :-
+    si_reads(B, Rs0),
+    si_needs_close(A, Rs0, Needed),
+    findall(assign(V, E), ( member(assign(V, E), A), memberchk(V, Needed),
+                           aggregate_all(count, member(assign(V, _), A), 1),
+                           \+ si_sub(E, host(_, _)) ), Copies).
+
+%% the variables B reads and those the assignments of A that set them read
+si_needs_close(A, Vs0, Vs) :-
+    findall(R, ( member(assign(V, E), A), memberchk(V, Vs0), si_sub(E, var(R)), \+ memberchk(R, Vs0) ), New0),
+    sort(New0, New),
+    (   New == [] -> Vs = Vs0 ; append(Vs0, New, Vs1), si_needs_close(A, Vs1, Vs) ).
 
 si_reads(S, Rs) :- findall(V, si_sub(S, var(V)), Rs0), sort(Rs0, Rs).
 

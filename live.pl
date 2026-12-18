@@ -2095,7 +2095,8 @@ lv_backend(System, User, Reply) :-
     lv_key(Api, Key),
     lv_model(Model),
     lv_url(Api, Url),
-    lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max),
+    lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max0),
+    lv_budget_cap(System, User, Max0, Max),
     lv_body(Api, Url, Model, Max, System, User, Body),
     lv_backend_text(Api, Url, Key, Body, 2, Reply).
 
@@ -2155,16 +2156,16 @@ lv_backend_text(Api, Url, Key, Body, Tries, Prev, Reply) :-
     lv_stop_reason(J, Stop),
     (   Text \== '',
         Tries > 1,
-        lv_body_again(Stop, Body, Body1, Note),
-        Note \== ''
+        lv_body_again(Stop, Body, Body1a, Note),
+        Note \== '',
+        lv_budget_retry(Body1a, Body1)
     ->  catch(format(user_error, "reason live: a reply the limit cut part way (it stopped: ~w); asking once more~w~n", [Stop, Note]), _, true),
         T1 is Tries - 1,
         lv_backend_text(Api, Url, Key, Body1, T1, Text, Reply)
     ;   Text \== ''
     ->  Reply = Text
-    ;   Tries > 1
-    ->  lv_body_again(Stop, Body, Body1, Note),
-        (   Note \== '', Cut = cut(File, Kept)
+    ;   Tries > 1, lv_body_again(Stop, Body, Body1a, Note), lv_budget_retry(Body1a, Body1)
+    ->  (   Note \== '', Cut = cut(File, Kept)
         ->  reason_api_cache_put(File, Kept)
         ;   true
         ),
@@ -2183,6 +2184,50 @@ lv_backend_text(Api, Url, Key, Body, Tries, Prev, Reply) :-
             fail
         )
     ).
+
+%% (2.66.0) A TOKEN BUDGET HELD EXACTLY. reason_live_budget(B): B the count
+%% of prompt and completion tokens (reason_live_stats/1's) this process may
+%% reach, or none. Where one is set, a request's max_tokens is what the
+%% budget leaves less its prompt's estimate (the prompt's characters over
+%% two: more than its tokens), and a request it leaves under 1000 tokens is
+%% not sent; a second try is held the same way. Run K: the coding loop's
+%% limit was held by the mean of its calls, and one call that thought four
+%% times as long as the mean ended the run 2 594 tokens past it.
+reason_live_budget(B) :- nb_setval('$reason_live_budget', B).
+
+lv_budget_cap(System, User, Max0, Max) :-
+    (   nb_current('$reason_live_budget', B), integer(B)
+    ->  atom_length(System, LS), atom_length(User, LU),
+        In is (LS + LU) // 2,
+        nb_setval('$reason_live_inest', In),
+        lv_live_used(Used),
+        Left is B - Used - In,
+        (   Left >= 1000
+        ->  Max is min(Max0, Left)
+        ;   catch(format(user_error, "reason live: the token budget leaves ~d; no request~n", [Left]), _, true),
+            fail
+        )
+    ;   Max = Max0
+    ).
+
+lv_budget_retry(Body0, Body) :-
+    (   nb_current('$reason_live_budget', B), integer(B)
+    ->  ( nb_current('$reason_live_inest', In), integer(In) -> true ; In = 0 ),
+        lv_live_used(Used),
+        Left is B - Used - In,
+        Left >= 1000,
+        (   Body0 = json(Ps0), memberchk(max_tokens-N0, Ps0), integer(N0), N0 > Left
+        ->  lv_pair_set(Ps0, max_tokens, Left, Ps), Body = json(Ps)
+        ;   Body = Body0
+        )
+    ;   Body = Body0
+    ).
+
+lv_live_used(U) :-
+    reason_live_stats(S),
+    ( memberchk(prompt_tokens-P, S) -> true ; P = 0 ),
+    ( memberchk(completion_tokens-C, S) -> true ; C = 0 ),
+    U is P + C.
 
 %% lv_body_again(+Stop, +Body, -Body1, -Note): the request a second try
 %% sends, and the words that say how it differs ('' where it does not).

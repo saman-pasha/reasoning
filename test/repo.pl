@@ -1365,6 +1365,7 @@ ir_facts :-
     ir_facts_gap_reading(Fs),
     ir_facts_reask(Fs),
     ir_facts_unbuilt_repair,
+    ir_facts_split,
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
     ;   Ws = none
@@ -1642,6 +1643,19 @@ ir_facts_goto(Fs) :-
           []-[[inherit_from(nosuch)]-raised_error(existence_error(thread, nosuch)), [inherit_from(1)]-succeeded,
               [inherit_from(main)]-succeeded, [inherit_from(foo(1))]-raised_error(type_error(thread, foo(1)))]).
 
+%% (2.66.0) run K: a helper split around the sibling's call: what its part
+%% after the call reads of the assignments left before it is copied there
+ir_facts_split :-
+    Ss = [assign(a, var(x)),
+          if(var(c), [assign(s, var(a)), assign(flag, int(1)), assign(h, host(f, [])),
+                      while(var(flag), [assign(flag, int(0)), assign(r, var(sib2)), assign(r2, var(s)), assign(r3, var(h))])], [])],
+    swipl_ir:si_split(Ss, [sib2], A, B),
+    check('the part after the call: the assignments it reads copied first, in their order, at each level, and those they read (one that calls the target not copied)',
+          B, [assign(a, var(x)), if(var(c), [assign(s, var(a)), assign(flag, int(1)),
+                                          while(var(flag), [assign(flag, int(0)), assign(r, var(sib2)), assign(r2, var(s)), assign(r3, var(h))])], [])]),
+    check('the part before the call unchanged', A,
+          [assign(a, var(x)), if(var(c), [assign(s, var(a)), assign(flag, int(1)), assign(h, host(f, []))], [])]).
+
 %% (2.58.0) the live test of 2.57.0: a table swipl's start-up puts entries in
 %% starts with them (threadTable holds `main' from PL_initialise() on)
 ir_facts_startup(Fs) :-
@@ -1664,7 +1678,27 @@ ir_facts_startup(Fs) :-
     (   memberchk(threadTable-Rs2, Roles) -> knowledge:kn_keys_text([threadTable-Rs2], CT, KT) ; KT = '' ),
     (   sub_atom(KT, _, _, _, 'start-up puts these keys in it before any goal: `main`') -> Said = said ; Said = KT ),
     check('a state of that table whose Init lacks the entry fits none of its roles and is asked again, its question naming the entry and the start-up''s call; one that holds it fits (2.58.0: through 2.57.1 the live run''s empty table made a thread named main)',
-          Mis-Main-Said, [threadTable]-fits-said).
+          Mis-Main-Said, [threadTable]-fits-said),
+    %% (2.66.0) run K: the facts gave `main' 0, Cocolog's own number, and
+    %% get_thread()'s `i < 1' made it no thread
+    swipl_startup_values(All, ['O_PLMT'], Vs),
+    swipl_program(Cs, pl_thread_create,
+                  [defined(['O_PLMT']), spec(Spec), facts(Fs2), pred(thread_create),
+                   hosts([thread_create/2-th_create, thread_detach/1-th_detach]), startup(Es), startup_values(Vs)], _),
+    swipl_ir_roles(Roles3),
+    (   memberchk(threadTable-Rs3, Roles3),
+        forall(member(R3, Rs3), swipl_role_fits(R3, state(t, string, int, ["main"-1]))),
+        \+ forall(member(R3, Rs3), swipl_role_fits(R3, state(t, string, int, [[109, 97, 105, 110]-0])))
+    ->  Num = held ; Num = Rs3 ),
+    (   memberchk(threadTable-Rs4, Roles3) -> knowledge:kn_keys_text([threadTable-Rs4], CT, KT4) ; KT4 = '' ),
+    (   sub_atom(KT4, _, _, _, 'puts `main` in it with the number 1') -> Said4 = said ; Said4 = KT4 ),
+    check('the value an entry starts with where the API knows the start-up''s call (PL_thread_self() is thread 1): a state that gives it another number is asked again, its question naming the number (2.66.0: run K''s `main` 0)',
+          Vs-Num-Said4, [threadTable-v(main, 1)]-held-said),
+    absolute_file_name('coding/repo/fixtures/swipl_thread_create.c', TCF),
+    loop:loop_startup([TCF], ['O_PLMT'], [], Os5),
+    ( memberchk(startup_values(V5), Os5) -> true ; V5 = none ),
+    check('the loop''s translation takes the values with the entries', V5, [threadTable-v(main, 1)]).
+.
 
 %% (2.47.0) the gap the live runs of 2.46.0 left: facts that keep the
 %% program open with no key named, or that keep out a raise a goal wants
@@ -2947,7 +2981,7 @@ wbs_gaps65 :-
     ( loop:loop_after_tested(T, [rounds(3), calls(12), tokens(7000)], 2, cycle, N2) -> true ; N2 = none ),
     check('the stop rule by the call: 6000 tokens in 4 calls, the next call 1500 at their mean; tokens(8000) goes on (2.64.0 took the last attempt''s 5000 and stopped), tokens(7000) stops',
           N1-N2, cycle(3)-given_up(tokens(6000))),
-    loop:loop_attempt_tokens_start,
+    loop:loop_attempt_tokens_start(T, []),
     ( loop:loop_call_fits(T, [tokens(8000)], 4, 0, 12) -> F1 = fits ; F1 = no ),
     ( loop:loop_call_fits(T, [tokens(7000)], 4, 0, 12) -> F2 = fits ; F2 = no ),
     ( loop:loop_call_fits(T, [], 4, 8, 12) -> F3 = fits ; F3 = no ),
@@ -2955,6 +2989,21 @@ wbs_gaps65 :-
           [F1, F2, F3], [fits, no, no]),
     ( loop_do(T, [rounds(3), calls(12), tokens(8000)], controlled(2)) -> true ; true ),
     ( loop_data(T, controlled(2), control(_, _, Fc, _, _)) -> true ; Fc = none ),
+    %% (2.66.0) each request held to the limit exactly: the live client's
+    %% budget, what tokens(8000) leaves after the attempts' 6000
+    loop:loop_attempt_tokens_start(T, [tokens(8000)]),
+    loop:loop_live_tokens(L0), nb_getval('$reason_live_budget', B1), BL is B1 - L0,
+    ( lv_budget_cap('s', 'u', 64000, M1) -> true ; M1 = none ),
+    reason_live_budget(none),
+    ( lv_budget_cap('s', 'u', 64000, M2) -> true ; M2 = none ),
+    reason_live_budget(L0), ( lv_budget_cap('s', 'u', 64000, M3) -> true ; M3 = none ),
+    LB is L0 + 3001, reason_live_budget(LB),
+    ( lv_budget_retry(json([model-m, max_tokens-8000]), R1) -> true ; R1 = none ),
+    reason_live_budget(L0),
+    ( lv_budget_retry(json([max_tokens-8000]), R2) -> true ; R2 = none ),
+    reason_live_budget(none),
+    check('each request held to the limit: its max_tokens what the budget leaves less its prompt (2000 - 1); none sent under 1000 tokens left; a second try held the same way; no budget, no hold',
+          BL-M1-M2-M3-R1-R2, 2000-1999-64000-none-json([model-m, max_tokens-3000])-none),
     check('the forecast for the round left at the mean attempt (3000): over, not stop', Fc, forecast(9000, over)),
     retractall(loop_row(T, _, _, _)),
     %% the check before the build

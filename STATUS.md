@@ -12,6 +12,56 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.66.0: run K's three findings
+
+Run K (2.65.0, live) found three things; the owner asked to fix them.
+
+**1. A helper split around the sibling's call keeps what it reads**
+(`si_split/4` in coding/repo/swipl_ir.pl, `si_split_needs/3`). The
+program puts swipl's checks before the sibling's call and what reads the
+call's output after it, splitting an `if` into two. Run K's attempt 2
+gave `er->info` a value, which kept get_thread()'s loop on its
+`from_symbol` label: the assignments of `symbol` and the loop's flag
+stayed before the call, the loop that reads them moved after it, into
+another block, and the IR refused the program (`undefined`), so the
+attempt was lost. Now the assignments the moved part reads, and those
+they read, are copied at its start, at each level, in their order; one
+that calls the target is not copied. Run K's attempt 2 facts make a
+program the IR's check takes clean.
+
+**2. The token limit is held exactly** (`reason_live_budget/1`,
+`lv_budget_cap/4`, `lv_budget_retry/2` in live.pl). Run K ended 2 594
+tokens past its limit. What a call costs is mostly its reply, the model's
+thinking (run K's cache: 5 444 to 33 201 reply tokens a call), which no
+mean and no prompt size foretells. So where `tokens(T)` is set, each
+attempt gives the live client a budget, what T leaves; each request's
+max_tokens is what the budget leaves less its prompt (its characters over
+two), a request it leaves under 1 000 tokens is not sent, and a second try
+is held the same way. The mean of the calls (2.65.0) still decides
+whether an attempt starts.
+
+**3. A start-up entry's value is swipl's** (`swipl_startup_values/3`,
+`swipl_api(startup_value('PL_thread_self'), 1)`, the role
+`startup_value(Key, V)`). Run K's facts gave the thread table `main` 0,
+Cocolog's own number, and get_thread()'s `i < 1` made it no thread (goal
+25, `inherit_from(main)`). The cause was the reasoning's own question: its
+start-up role asked for "what that entry is in Cocolog". Now the role asks
+for what swipl's start-up puts there, as swipl's C reads it, and where
+swipl's API gives the value a start-up call passes (the main thread is
+swipl's thread 1), a table whose Init gives the entry another number is
+refused and asked again, the number named. The meaning `state(...)` says
+that each value is as swipl's C reads it.
+
+Its checks: test/repo.pl: the split (the copies at each level, a host's
+call not copied, the part before the call unchanged); each request's
+max_tokens held to the budget, no request under 1 000 tokens left, a
+second try held, none without a budget; the start-up value read from
+swipl's start-up, a state with `main` 0 refused and one with `main` 1
+taken, the question naming the number, and the loop's translation taking
+the values.
+
+PROVED: test/repo.pl GREEN (293 checks); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (9 checks); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; run K's attempt 2 facts make a program the IR's check takes clean; five arms RED (the copies of the split, the request's max_tokens, the second try's, the start-up value's role, the loop's translation without the values). No live run of 2.66.0 yet.
+
 ## Run K: run J's gaps fixed, live (reasoning stays 2.65.0)
 
 Run K was run J's loop (27 goals, rounds 3, calls 12, effort low,
@@ -54,8 +104,11 @@ What run K found open (NOTDONE.md):
   assignments of `symbol` and the loop's flag stay in the check before the
   call, the loop that reads them moves after it, into another block. The
   attempt was lost.
-- **A call's cost is not its mean**: a repair question carries the whole
-  C and the facts, and costs about twice the mean of all calls.
+- **A call's cost is not its mean**: what a call costs is mostly its
+  reply, the model's thinking: the cache's records of run K's eight
+  calls give 146 to 4 923 prompt tokens and 5 444 to 33 201 reply tokens
+  (2.66.0 corrects this line: it first said the repair question's prompt
+  made it dear).
 - **Goal 25** (`inherit_from(main)`): the facts give `main` the number 0
   in the thread table, Cocolog's main thread, and swipl's `i < 1` (its
   thread numbers start at 1) makes that no thread.

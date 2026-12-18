@@ -49,17 +49,7 @@ out of this file; when a release finds a new one, it comes here.
   some may be changes that did not help (run J's three besides
   `aliasThread` and `get_thread`); the model is asked, not told. Run K
   (2.65.0) never asked the lessons' question: its attempt 1 gave every
-  corrected fact as corrected.
-- **Run K's findings** (2.65.0, run K in STATUS.md): (1) a helper split
-  around the sibling's call loses what its check part set: get_thread()'s
-  `symbol` and its loop's flag are set before the call, read by the loop
-  after it, in another block, and the IR refuses the program (`si_split`
-  in coding/repo/swipl_ir.pl; run K lost attempt 2 to it); (2) a call is
-  held to the token limit by the mean of the calls, but a repair question
-  costs about twice the mean (run K ended 2 594 tokens past 150 000): the
-  next call's size can be read from its own prompt; (3) a number swipl's
-  C compares with a constant of swipl's numbering (`i < 1`) where the
-  facts give Cocolog's numbers (`main` 0): goal 25, `inherit_from(main)`.
+  corrected fact as corrected. No live run of 2.66.0 yet.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run
