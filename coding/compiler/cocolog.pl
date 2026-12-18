@@ -1190,7 +1190,8 @@ pgk_print(Head, Body, VNs0) :-
     pgk_names_of(Oldest, Occ, [], VNs),
     Opts = [quoted(true), variable_names(VNs), spacing(next_argument)],
     (   pgk_sys(sys(_, _, _))
-    ->  (   Body == true -> C = Head ; C = (Head :- Body) ),
+    ->  pgk_sys_list_goals(Body, Body1),
+        (   Body1 == true -> C = Head ; C = (Head :- Body1) ),
         write_term(C, Opts), write('.'), nl
     ;   pgk_print_laid(Head, Body, Opts)
     ).
@@ -1322,10 +1323,8 @@ pgk_arg_as(_, A, A).
 %%     program_cocolog_clauses(+Program, +Options, -Lines)
 %%
 %% A program of systems code (a predicate, terms, records, and since
-%% 2.75.0 tables; not a host, which is the target's own C function and no
-%% Prolog half can call it, nor a list yet: a list is written with the
-%% helpers of a program's own file, len__/2 and the rest, whose names two
-%% programs in one half would both define) written as clauses for a
+%% 2.75.0 tables, since 2.76.0 lists; not a host, which is the target's
+%% own C function and no Prolog half can call it) written as clauses for a
 %% system's Prolog half, one
 %% clause a line: Options prefix(P), the start of every name the program
 %% makes (`$coco_rs_normalize_space_'), and entries(Es), each
@@ -1342,8 +1341,7 @@ program_cocolog_clauses(Program, Options, Lines) :-
     ;   throw(error(invalid_program(Errors), program_cocolog_clauses/3))
     ),
     program_systems(Program, Sys),
-    subtract(Sys, [pred, term, record, table], Bad0),
-    (   program_has_lists(Program) -> Bad = [list|Bad0] ; Bad = Bad0 ),
+    subtract(Sys, [pred, term, record, table], Bad),
     (   Bad == [] -> true
     ;   throw(error(invalid_program([systems_code(cocolog, Bad)]), program_cocolog_clauses/3))
     ),
@@ -1362,6 +1360,13 @@ pgk_sys_text(Program, P, Text) :-
     Program = program(_, Defs),
     pgk_names(Defs, Names),
     nb_setval('$pgk_used', []),
+    (   program_has_lists(Program)
+    ->  pgk_list_helper_clauses(LCs),
+        findall(N/A, ( member(C, LCs), ( C = (H :- _) -> true ; H = C ), functor(H, N, A) ), LPIs0),
+        sort(LPIs0, LPIs),
+        nb_setval('$pgk_sys_lists', lists(P, LPIs))
+    ;   nb_setval('$pgk_sys_lists', none), LCs = []
+    ),
     with_output_to(atom(T1),
                    forall(member(D, Defs),
                           ( D = function(_, _, _, _) -> pgk_function(Program, Names, D) ; true ))),
@@ -1373,7 +1378,68 @@ pgk_sys_text(Program, P, Text) :-
     with_output_to(atom(T2),
                    forall(( member(B, Used), pgk_sys_helper(B, Ctx, C0) ),
                           ( pgk_rename_helpers(C0, P, C), pgk_print_clause(C) ))),
-    atomic_list_concat([TT, T0, T1, T2], Text).
+    with_output_to(atom(T3),
+                   forall(member(C, LCs), ( pgk_sys_list_clause(C, C1), pgk_print_clause(C1) ))),
+    nb_setval('$pgk_sys_lists', none),
+    atomic_list_concat([TT, T0, T1, T2, T3], Text).
+
+%% (2.76.0) A LIST OF SYSTEMS CODE is written as a program's own file
+%% writes it (list__(N, B), the helpers of pgk_list_helpers/1), but the
+%% helpers' predicates take the program's prefix where a goal names them
+%% -- a clause's head, a goal of its body, a closure maplist/N calls --
+%% so two programs in one half define helpers of their own; list__,
+%% items__ and lent__ as data keep their names. The helpers are read from
+%% their text, a clause ending at a line that ends with its full stop.
+pgk_list_helper_clauses(Cs) :-
+    pgk_list_helpers(Ls),
+    pgk_clause_texts(Ls, [], Ts),
+    findall(C, ( member(T, Ts), term_to_atom(C, T) ), Cs).
+
+pgk_clause_texts([], _, []).
+pgk_clause_texts([L|Ls], Acc, Ts) :-
+    (   ( L == '' ; sub_atom(L, 0, _, _, '%') )
+    ->  pgk_clause_texts(Ls, Acc, Ts)
+    ;   append(Acc, [L], Acc1),
+        (   sub_atom(L, _, 1, 0, '.')
+        ->  atomic_list_concat(Acc1, '\n', T), Ts = [T|Ts1],
+            pgk_clause_texts(Ls, [], Ts1)
+        ;   pgk_clause_texts(Ls, Acc1, Ts)
+        )
+    ).
+
+pgk_sys_list_clause((H :- B), (H1 :- B1)) :- !,
+    pgk_sys_list_goal(H, H1), pgk_sys_list_goals(B, B1).
+pgk_sys_list_clause(H, H1) :-
+    pgk_sys_list_goal(H, H1).
+
+%% a body's goals, the list helpers' renamed where the program has lists
+pgk_sys_list_goals(B, B1) :-
+    (   nb_current('$pgk_sys_lists', lists(_, _)) -> pgk_sys_list_walk(B, B1) ; B1 = B ).
+
+pgk_sys_list_walk(G, G) :- var(G), !.
+pgk_sys_list_walk((A, B), (A1, B1)) :- !, pgk_sys_list_walk(A, A1), pgk_sys_list_walk(B, B1).
+pgk_sys_list_walk((A ; B), (A1 ; B1)) :- !, pgk_sys_list_walk(A, A1), pgk_sys_list_walk(B, B1).
+pgk_sys_list_walk((A -> B), (A1 -> B1)) :- !, pgk_sys_list_walk(A, A1), pgk_sys_list_walk(B, B1).
+pgk_sys_list_walk((A *-> B), (A1 *-> B1)) :- !, pgk_sys_list_walk(A, A1), pgk_sys_list_walk(B, B1).
+pgk_sys_list_walk(\+ A, \+ A1) :- !, pgk_sys_list_walk(A, A1).
+pgk_sys_list_walk(findall(T, G, L), findall(T, G1, L)) :- !, pgk_sys_list_walk(G, G1).
+pgk_sys_list_walk(forall(C, A), forall(C1, A1)) :- !, pgk_sys_list_walk(C, C1), pgk_sys_list_walk(A, A1).
+pgk_sys_list_walk(catch(G, E, R), catch(G1, E, R1)) :- !, pgk_sys_list_walk(G, G1), pgk_sys_list_walk(R, R1).
+pgk_sys_list_walk(G, G1) :-
+    compound(G), G =.. [maplist, F|As], atom(F), !,
+    length(As, N), pgk_sys_list_name(F, N, F1), G1 =.. [maplist, F1|As].
+pgk_sys_list_walk(G, G1) :-
+    pgk_sys_list_goal(G, G1).
+
+pgk_sys_list_goal(G, G1) :-
+    (   callable(G), functor(G, N, A), pgk_sys_list_name(N, A, N1), N1 \== N
+    ->  G =.. [_|As], G1 =.. [N1|As]
+    ;   G1 = G
+    ).
+
+pgk_sys_list_name(N, A, N1) :-
+    nb_getval('$pgk_sys_lists', lists(P, PIs)),
+    (   memberchk(N/A, PIs) -> atom_concat(P, N, N1) ; N1 = N ).
 
 %% (2.75.0) A TABLE OF SYSTEMS CODE is a dynamic predicate of the half,
 %% `<prefix>tab_<Table>'(Key, Value), its first entries (the state the

@@ -12,6 +12,30 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.76.0: the Cocolog writer writes lists of systems code
+
+NOTDONE.md's text kind entry, after 2.75.0: the Cocolog writer refused a
+list in systems code. A list is written as a program's own file writes
+it (list__(N, B) and the helpers of `pgk_list_helpers/1`), whose
+predicates are named for that file: in one Prolog half two programs
+would both define len__/2 and the rest, and each would be the other's
+clauses. Now, in systems code, the helpers' predicates take the
+program's prefix wherever a goal names them -- a clause's head, a goal
+of a body, a closure maplist/N calls (`pgk_sys_list_walk/2`) -- and the
+data functors list__, items__ and lent__ keep their names. The helpers
+are read from their text, a clause ending at a line that ends with its
+full stop (`pgk_list_helper_clauses/1`).
+
+Its checks: test/repo.pl, a section of its own: a predicate that builds
+a list of a text's codes is written twice under two prefixes, no helper
+left unprefixed, and the two loaded into one process each answer as the
+IR's reference does, its raise too.
+
+PROVED: test/repo.pl GREEN (324 checks); `run-tests.sh version` and
+`coding` GREEN; one arm RED (the helpers left unprefixed: the
+two programs' helpers are each other's clauses, and loaded so they ran
+out of memory, which the check now asks before it loads them).
+
 ## 2.75.0: the Cocolog writer writes a table of systems code
 
 NOTDONE.md's text kind entry: the Cocolog writer, which writes a system's

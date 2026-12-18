@@ -77,12 +77,10 @@ out of this file; when a release finds a new one, it comes here.
   slower than C would; its text is made a character at a time by
   concatenation, a new string each time, as the IR says (normalize_space/2
   of a long text is quadratic). The Cocolog writer writes systems code
-  with predicates, terms and records, and since 2.75.0 tables (a dynamic
-  predicate of the half); not yet a list, whose helpers (len__/2 and the
-  rest, items__ a data functor too) would need names of the program's
-  own, as two programs in one half would both define them. A host is the
-  target's own C function, which no Prolog half can call: by design no
-  host is written there. PL_get_text() is read with any flags of its six
+  with predicates, terms and records, since 2.75.0 tables (a dynamic
+  predicate of the half) and since 2.76.0 lists (the list helpers under
+  the program's prefix). A host is the target's own C function, which no
+  Prolog half can call: by design no host is written there. PL_get_text() is read with any flags of its six
   classes and CVT_EXCEPTION since 2.74.0 (through 2.73.0 CVT_ATOMIC
   alone); CVT_VARIABLE, the CVT_WRITE flags, CVT_VARNOFAIL and a call
   with no CVT_EXCEPTION (one that fails where swipl's returns FALSE) stay

@@ -34,7 +34,7 @@
 :- use_module(library(reasoning/coding/repo/fault)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -228,6 +228,47 @@ cocolog_tables :-
               N2-Ds, 18-[])
     ;   format("  SKIP the comparison: no clauses written, or swipl 9.0.4 is not installed~n", [])
     ).
+
+%% (2.76.0) lists of systems code: two programs written in one half, each
+%% with its own list helpers; through 2.75.0 the writer refused a list
+cocolog_lists :-
+    section('the Cocolog writer: lists of systems code'),
+    atom_string(type_error, TE), atom_string(atom, AT),
+    Body = [ if(t_is(atom, var(t)), [], [throw(t_compound(string(TE), [t_atom(string(AT)), var(t)]))]),
+             assign(s, atom_text(var(t))),
+             assign(xs, list(int, [])),
+             assign(i, int(0)),
+             while(binary(lt, var(i), unary(len, var(s))),
+                   [ assign(xs, insert(var(xs), unary(len, var(xs)), binary(code_at, var(s), var(i)))),
+                     assign(xs, insert(var(xs), unary(len, var(xs)), binary(code_at, var(s), var(i)))),
+                     assign(i, binary(add, var(i), int(1))) ]),
+             assign(r, t_nil),
+             assign(j, unary(len, var(xs))),
+             while(binary(gt, var(j), int(0)),
+                   [ assign(j, binary(sub, var(j), int(1))),
+                     assign(r, t_cons(t_int(get(var(xs), var(j))), var(r))) ]),
+             if(unify(var(out), var(r)), [succeed], [fail]) ],
+    P = program(dbl, [function(dbl, [param(t, term), param(out, term)], pred, Body)]),
+    findall(T-O, ( member(T, [ab, '']), program_call(P, dbl, [T, O], succeeded) ), IR),
+    (   catch(( program_cocolog_clauses(P, [prefix('$l1_'), entries([entry(t_dbl1, 2, dbl)])], L1),
+                program_cocolog_clauses(P, [prefix('$l2_'), entries([entry(t_dbl2, 2, dbl)])], L2) ), _, fail)
+    ->  findall(L, ( member(L, L1), member(Pre, ['len__(', 'get__(', 'insert__(', 'make__(', 'items__(']), sub_atom(L, 0, _, _, Pre) ), Bare)
+    ;   Bare = refused
+    ),
+    %% loaded only where each program's helpers are its own: two programs'
+    %% helpers of one name are each other's clauses
+    (   Bare == []
+    ->  scratch(D), format(atom(WF), '~w/lists.pl', [D]),
+        append(L1, L2, Ls), atomic_list_concat(Ls, '\n', LT), atom_concat(LT, '\n', LT1), atom_codes(LT1, LC),
+        write_file_from_codes(WF, LC), load_files(WF, [if(true)]),
+        findall(T-O, ( member(T, [ab, '']), call(t_dbl1, T, O) ), W1),
+        findall(T-O, ( member(T, [ab, '']), call(t_dbl2, T, O) ), W2),
+        catch(( call(t_dbl1, 1, _) -> E3 = none ; E3 = fail ), error(E3, _), true),
+        R = Bare-W1-W2-E3
+    ;   R = Bare
+    ),
+    check('a program with a list is written for a Prolog half, its list helpers under its own prefix, and two such programs in one process each answer as the IR''s reference does (2.76.0: refused, systems_code(cocolog, [list]))',
+          R, []-IR-IR-type_error(atom, 1)).
 
 cvt_ir(55, value(S), R) :- !, ( string_length(S, 0) -> R = empty ; string_code(1, S, C), R = code(C) ).
 cvt_ir(_, value(S), value(S)) :- !.
