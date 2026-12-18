@@ -12,6 +12,27 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.71.0: the fault finder tries three facts at once
+
+NOTDONE.md's fault finder entry: a fix of two facts at once was found
+since 2.69.0, three at once was not. Now, where no single change and no
+pair fixes a target, `fr_triple/10` tries triples: three suspects'
+candidates together, or a pair and a meaning of a key their facts leave
+open (the triples with an opened key first, of 100 pairs at most), 400
+triples at most. The triple whose program fixes the most targets, every
+guarded goal kept, is taken where it is the only one; where several fix
+as many, none is, and the knowledge base is asked as before. The search
+runs only where the single and the pair searches found nothing, so a run
+the pair search answers costs what it did.
+
+Its checks: test/repo.pl, the IR facts section: a program that answers as
+swipl only where three facts all say yes is fixed by the three changes; a
+pair and the key it leaves open, likewise; two triples that fix as much
+are no fix.
+
+PROVED: test/repo.pl GREEN (314 checks); `run-tests.sh version` and
+`coding` GREEN; one arm RED (the triple search taken out).
+
 ## 2.70.3: the oracle's runner is UTF-8 for swipl too
 
 The fourth OpenCode item on Cocolog (an unknown procedure's near names

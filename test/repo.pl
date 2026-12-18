@@ -1707,7 +1707,8 @@ ir_facts_goto(Fs) :-
           []-[[inherit_from(nosuch)]-raised_error(existence_error(thread, nosuch)), [inherit_from(1)]-succeeded,
               [inherit_from(main)]-succeeded, [inherit_from(foo(1))]-raised_error(type_error(thread, foo(1)))]),
     ir_facts_fault(Fs2),
-    ir_fault_pairs.
+    ir_fault_pairs,
+    ir_fault_triples.
 
 %% (2.67.0) THE FAULT FINDER: the goals run in the reasoning's own
 %% reference; a fact on the path to a wrong answer tried in the meanings
@@ -1739,6 +1740,35 @@ ir_fault_pairs :-
            fault([change(c, no, yes, [1]), change(a, no, yes, [1])], [], [1], [1])]),
     check('a pair whose second key has several meanings that fix the goals: the first key''s one meaning taken, the second a choice named with it (run L''s attempt 2)',
           R4-W4, fault([change(a, no, yes, [1])], [choice(b, [yes, maybe], [1], with(a))], [], [1])-said).
+
+%% (2.71.0) three facts at once: a program whose goal answers as swipl's
+%% only where a, b and c all say yes; d, where given, is another way for
+%% c, and e a key that a and b given yes leave open
+ir_triple_make(Facts, program(k, [function(k, [param(x, term)], pred, Body)])) :-
+    findall(K-V, member(fact(K, V), Facts), KVs),
+    (   memberchk(a-yes, KVs), memberchk(b-yes, KVs),
+        ( memberchk(c-yes, KVs) ; memberchk(d-yes, KVs) ; memberchk(e-yes, KVs) )
+    ->  Body = [succeed]
+    ;   Body = [fail]
+    ).
+ir_triple_opened(Facts, e-[yes, no]) :-
+    memberchk(fact(a, yes), Facts), memberchk(fact(b, yes), Facts), \+ memberchk(fact(e, _), Facts).
+
+ir_fault_triples :-
+    G = [g(1, 'k(1)')], Meas = [1-'answers([],"")'-'answers([k(1)],"")'],
+    YN = [yes, no],
+    fault_search(ir_triple_make, [fact(a, no), fact(b, no), fact(c, no)], G, Meas,
+                 [a-YN, b-YN, c-YN], k/1, R1),
+    fault_search(ir_triple_make, ir_triple_opened, [fact(a, no), fact(b, no)], G, Meas,
+                 [a-YN, b-YN], k/1, R2),
+    fault_search(ir_triple_make, [fact(a, no), fact(b, no), fact(c, no), fact(d, no)], G, Meas,
+                 [a-YN, b-YN, c-YN, d-YN], k/1, R3),
+    check('the fault finder: a fix of three facts at once, three suspects together or a pair and a meaning of the key it leaves open (2.71.0: no pair fixes it, so through 2.70.3 none)',
+          [R1, R2],
+          [fault([change(c, no, yes, [1]), change(b, no, yes, [1]), change(a, no, yes, [1])], [], [1], [1]),
+           fault([change(e, none, yes, [1]), change(b, no, yes, [1]), change(a, no, yes, [1])], [], [1], [1])]),
+    check('two triples that fix as much: none is taken, the knowledge base is asked as before',
+          R3, fault([], [], [], [1])).
 
 ir_fault_make(Facts, P) :-
     ir_facts_program(Facts, R), R = program(P, _), program_check(P, []).

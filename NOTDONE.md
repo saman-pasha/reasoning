@@ -65,7 +65,8 @@ out of this file; when a release finds a new one, it comes here.
   compared (a number, a field, a table's entries) is not searched. Since
   2.69.0 a fix of two facts at once is found (two suspects, or a candidate
   and a key it leaves open, 400 pairs at most: run L's attempt 2 in 26 s);
-  three at once is not. Every term read of the IR raises as the reference
+  since 2.71.0 three at once where no pair fixes it, the one best triple
+  of 400 at most; four at once is not. Every term read of the IR raises as the reference
   does in both writers since 2.69.0. Run M (2.69.0) found run L's pair live; its goals of thread_join/2 the reference could not run. Run N (2.69.1) needed no repair.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that

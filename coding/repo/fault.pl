@@ -44,6 +44,10 @@
 %% program fixes the most targets, guarded goals kept, is taken where it is
 %% one; 400 pairs are tried at most. Through 2.68.0 such a fix was no
 %% candidate.
+%%
+%% THREE FACTS AT ONCE (2.71.0). Where no pair fixes a target, three are
+%% tried: three suspects' candidates, or a pair and a meaning of a key
+%% their facts leave open (fr_triple/10); the one best triple is taken.
 
 :- module(fault, [fault_goals/4, fault_outcome/5, fault_kind/2, fault_same/2,
                   fault_suspects/5, fault_candidates/4, fault_search/7, fault_search/8, fault_text/2]).
@@ -251,6 +255,16 @@ fr_rounds(R, Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, C,
                 findall(choice(K, Ms, FIds2, with(KO)), ( member(K-Ms-KO, [K1-M1s-K2, K2-M2s-K1]), Ms = [_, _|_] ), Hs),
                 append(Cs, C0, C), append(H0, Hs, H), Fixed = []
             )
+        ;   fr_triple(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0,
+                      triple(K1, M1, K2, M2, K3, M3, FIds3))
+        ->  %% (2.71.0) three facts at once
+            findall(change(K, Old, M, FIds3),
+                    ( member(K-M, [K3-M3, K2-M2, K1-M1]),
+                      ( memberchk(fact(K, Old), Facts0) -> true ; Old = none ) ), Cs3),
+            fr_set(Facts0, K1, M1, Fa3), fr_set(Fa3, K2, M2, Fb3), fr_set(Fb3, K3, M3, Facts3),
+            append(Cs3, C0, C3),
+            fr_rounds_after(R, Make, Opened, Facts3, Goals, Targets, Guarded, Suspects, PI,
+                            C3, C, H0, H, FIds3, Fixed)
         ;   C = C0, H = H0, Fixed = []
         )
     ;   aggregate_all(max(N), member(score(N, _, _, _), Ss), Best),
@@ -308,6 +322,44 @@ fr_pair(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Pair) :
     (   M1s = [M1], M2s = [M2] -> Pair = pair(K1, M1, K2, M2, FIds)
     ;   Pair = pair_choice(K1, M1s, K2, M2s, FIds)
     ).
+
+%% (2.71.0) THREE FACTS AT ONCE, where no pair fixes a target: three
+%% suspects' candidates together, or a pair and a meaning of a key their
+%% facts leave open, 400 triples at most (the triples with an opened key
+%% first, of 100 pairs at most). The triple whose program fixes the most
+%% targets, guarded goals kept, is taken where it is the only one; where
+%% several fix as many, none is, and the knowledge base is asked as
+%% before. Through 2.70.3 a fix of three facts was no candidate.
+fr_triple(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0,
+          triple(K1, M1, K2, M2, K3, M3, FIds)) :-
+    findall(K-M, ( member(K-Ms, Suspects), \+ memberchk(change(K, _, _, _), C0),
+                   member(M, Ms), \+ memberchk(fact(K, M), Facts0) ), Singles),
+    findall(A-MA-B-MB, ( member(A-MA, Singles), member(B-MB, Singles), A @< B ), Pairs0),
+    fr_first(100, Pairs0, Pairs),
+    findall(t(A, MA, B, MB, Co, MC),
+            ( Opened \== none, member(A-MA-B-MB, Pairs),
+              fr_set(Facts0, A, MA, Fa), fr_set(Fa, B, MB, Fb),
+              catch(call(Opened, Fb, Co-MCs), _, fail), Co \== A, Co \== B,
+              member(MC, MCs) ), Ts2),
+    findall(t(A, MA, B, MB, Co, MC),
+            ( member(A-MA-B-MB, Pairs0), member(Co-MC, Singles), B @< Co ), Ts1),
+    append(Ts2, Ts1, Ts0),
+    fr_first(400, Ts0, Ts),
+    findall(score(N, A, MA, B, MB, Co, MC, F),
+            ( member(t(A, MA, B, MB, Co, MC), Ts),
+              fr_set(Facts0, A, MA, Fa), fr_set(Fa, B, MB, Fb),
+              fr_try(Make, Fb, Co, MC, Goals, Targets, Guarded, PI, F),
+              length(F, N), N > 0 ),
+            Ss),
+    Ss \== [],
+    aggregate_all(max(N), member(score(N, _, _, _, _, _, _, _), Ss), Best),
+    findall(s, member(score(Best, _, _, _, _, _, _, _), Ss), [_]),
+    memberchk(score(Best, K1, M1, K2, M2, K3, M3, FIds), Ss).
+
+%% the first N of a list, or all of it
+fr_first(N, L0, L) :-
+    length(L0, Len),
+    (   Len > N -> length(L, N), append(L, _, L0) ; L = L0 ).
 
 %% a candidate's targets fixed, where its program is made and no guarded
 %% goal answers otherwise
