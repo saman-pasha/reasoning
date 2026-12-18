@@ -32,21 +32,27 @@ out of this file; when a release finds a new one, it comes here.
   `inherit_from(99)`, a number that names no thread, which swipl refuses
   and the target cannot tell from a live one (its module keeps no table
   of threads the program can read).
-- **The project frame, what is open** (2.63.0, 2.64.0; run I): the loop
-  runs as a project (PMBOK's five process groups, the charter, the plans,
-  the control, the lessons) and works by the breakdown where it asks the
-  knowledge base facts (knowledge(facts)); a loop whose model writes the
-  code's edits keeps its focus rows (2.30.4) and has neither yet. The
-  option-list kind's repair question is narrowed to the cycle's pieces;
-  the library and system kinds build the breakdown and check it, but their
-  questions still show every goal that differs. The coding endpoint's
-  prompts do not have the process groups yet (the owner chose the loop
-  first). A finalizing piece is open where the commit did not change its
-  rule's file, also where nothing was needed there (a COMPAT.md row for a
-  change that is swipl's in every way). The risk register orders the
-  pieces before attempt 1; a risk is not yet matched with the facts the
-  model gives at attempt 1 (for example `aliasThread` given a gap again).
-  No live run of 2.64.0 yet.
+- **The project frame, what is open** (2.63.0, 2.64.0; runs I and J): the
+  loop runs as a project (PMBOK's five process groups, the charter, the
+  plans, the control, the lessons) and works by the breakdown where it
+  asks the knowledge base facts (knowledge(facts)); a loop whose model
+  writes the code's edits keeps its focus rows (2.30.4) and has neither
+  yet. The option-list kind's repair question is narrowed to the cycle's
+  pieces; the library and system kinds build the breakdown and check it,
+  but their questions still show every goal that differs. The coding
+  endpoint's prompts do not have the process groups yet (the owner chose
+  the loop first). A finalizing piece is open where the commit did not
+  change its rule's file, also where nothing was needed there (a COMPAT.md
+  row for a change that is swipl's in every way). The risk register orders
+  the pieces before attempt 1; a risk is not yet matched with the facts
+  the model gives at attempt 1 (`aliasThread` given a gap again in run J).
+  Run J found two more: the cost forecast takes the last attempt's cost,
+  and an attempt whose repair made new helpers (13 new keys, three more
+  rounds) made the forecast stop the loop before the question that would
+  have named its wrong fact (`isTextAtom` given `value(bool(false))`); and
+  a raise the new facts make that a goal does not want is named only in
+  the next attempt's question, never checked inside the attempt that made
+  it.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

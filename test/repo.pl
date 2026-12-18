@@ -2627,9 +2627,10 @@ facts_stub_run(C, Bin, Ci) :-
     absolute_file_name('coding/repo/fixtures/swipl_thread_create.c', Src2),
     atom_concat(Dir, '/work', Work),
     atom_concat(Dir, '/keep', Keep),
-    %% (2.64.0) a copy of the reasoning's risk register
+    %% (2.64.0) a copy of a risk register: run I's lessons (the reasoning's
+    %% own, coding/repo/risks.pl, moves with each live run)
     atom_concat(Dir, '/risks.pl', RiskF),
-    read_file_to_codes('coding/repo/risks.pl', RCs0), write_file_from_codes(RiskF, RCs0),
+    read_file_to_codes('coding/repo/fixtures/risks_stub.pl', RCs0), write_file_from_codes(RiskF, RCs0),
     format(atom(Text),
            ':- use_module(library(reasoning/coding/repo/loop)).~n:- use_module(library(reasoning/coding/repo/fixtures/thread_create_facts)).~n:- dynamic(reason_live_stub/3).~nmain :- thread_create_facts(Fs), findall(L, ( member(F, Fs), format(atom(L), \'~~q.\', [F]) ), Ls), atomic_list_concat(Ls, \'\\n\', S), assertz(reason_live_stub(pl_thread_create, loop_facts, S)), loop_start(~q, [checkout(~q), base(~q), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(4), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), knowledge(facts), risks(~q), kind(option_list(thread_create/3, thread, th_create3, [~q, ~q]))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), findall(St-D, ( member(_-St-D, Rows), memberchk(St, [charter, plans, controlled(1), lessons]) ), Pm), format("~~q.~~n", [result(Steps, Me, Pm)]).~n',
            [Task, C, Base, Props, Work, Keep, Bin, Ci, RiskF, Src1, Src2, Task, Task]),

@@ -12,6 +12,49 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## Run J: the project frame live (reasoning stays 2.64.0)
+
+Run J was run I's loop (27 goals, rounds 3, calls 12, effort low) on
+2.64.0's code, with the reasoning's risk register (run I's lessons) and a
+token limit of 150 000. 5 model calls, 86 126 tokens, 2 attempts,
+`given_up(tokens(86126))`; the best attempt had 3 goals that differ (24
+of 27 as swipl; run I: 23 of 27, 85 245 tokens, 3 attempts).
+
+| attempt | pieces | calls, tokens | goals that differ | checked and controlled after it |
+|---|---|---|---|---|
+| 1 | the whole item | 1, 17 372 | 4: 21-24 | `1`, `2`, `4` done; `3` open; forecast 52 116, within |
+| 2 | `3` the goal, Id and alias checks (the register's first) | 4, 68 754 | 3: 23, 25, 28 | `3.3` done; `4` broken; forecast 154 880, stop |
+
+What each part of the frame did:
+
+- **The charter and the plans** were as designed: the ten areas (seven
+  apply), the management plan in the keep directory, and the register's
+  pieces first under the root (`3` score 2, then `2` and `4`).
+- **The risk order acted.** Attempt 1 again gave `aliasThread` and
+  `get_thread` as gaps ("not supported"), and piece 3 was open. Cycle 2
+  took piece 3 first. Its narrowed question named those two facts, the
+  model made both helpers, and the alias goals 21, 22 and 24 answered as
+  swipl's.
+- **The change broke a piece, and the control saw it.** The helpers'
+  bodies needed 13 new keys, asked in three more rounds of attempt 2. One
+  of them, `isTextAtom`, was given `value(bool(false))`, so every atom that
+  `inherit_from` names raises `type_error(thread, X)`. Goal 23 still
+  differs, and piece 4 (goals 25 and 28, inherit_from of a thread that is
+  there) went from done to broken: `controlled(2)` says `broke(['4'])`,
+  which a next cycle would take first.
+- **The stop rule acted.** After attempt 2, 86 126 tokens were used and the
+  last attempt took 68 754; a third like it would pass 150 000 (154 880),
+  so the loop stopped before it. The repair question of a third attempt
+  would have named `isTextAtom` (2.59.0's rule for a raise the goals do not
+  want). The limit was the run's choice; the forecast takes the last
+  attempt's cost, and attempt 2 was dear because the new helpers asked new
+  keys (NOTDONE.md).
+- **The lessons** wrote the register again: piece 3 score 4 (open, 1
+  cycle), piece 4 score 3 (open), the options piece out (done at attempt 1
+  twice). `coding/repo/risks.pl` holds them now; the stub loop's check
+  reads a register of its own, `coding/repo/fixtures/risks_stub.pl` (run
+  I's).
+
 ## 2.64.0: the loop as a project, PMBOK's five process groups
 
 The owner's request after run I: "each prompt is like a project's
@@ -85,7 +128,7 @@ question); the stub loop's charter (ten areas), plans (the register's
 piece first, the plan written), control after attempt 1, and lessons (the
 register's scores moved); the step lists of the loop's other checks.
 
-PROVED: test/repo.pl GREEN (278 checks, the full run; its section of the work breakdown GREEN alone with the check added after that run started, the lessons rule: 16 checks); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (9 checks); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; five arms RED (the schedule, the risk order, the stop rule, the register's scores, the sentence of two pieces). No live run of 2.64.0 yet.
+PROVED: test/repo.pl GREEN (278 checks, the full run; its section of the work breakdown GREEN alone with the check added after that run started, the lessons rule: 16 checks); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (9 checks); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; five arms RED (the schedule, the risk order, the stop rule, the register's scores, the sentence of two pieces). Its live run is run J, above.
 
 ## Run I: the work breakdown live (reasoning stays 2.63.0)
 
