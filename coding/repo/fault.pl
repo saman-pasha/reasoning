@@ -35,9 +35,18 @@
 %% best is taken where it is one; where several are best, they are a
 %% choice the knowledge base makes. Three rounds at most, each taking one
 %% change.
+%%
+%% TWO FACTS AT ONCE (2.69.0). Where no single candidate fixes a target, a
+%% pair is tried: two suspects' candidates together, and a candidate with
+%% each meaning of a key its facts leave open (a closure the caller gives,
+%% fault_search/8: run L's attempt 2 wanted `symbol_thread_handle' a test
+%% that calls `isTextAtom', a key no fact had given). The pair whose
+%% program fixes the most targets, guarded goals kept, is taken where it is
+%% one; 400 pairs are tried at most. Through 2.68.0 such a fix was no
+%% candidate.
 
 :- module(fault, [fault_goals/4, fault_outcome/5, fault_kind/2, fault_same/2,
-                  fault_suspects/5, fault_candidates/4, fault_search/7, fault_text/2]).
+                  fault_suspects/5, fault_candidates/4, fault_search/7, fault_search/8, fault_text/2]).
 
 :- use_module(library(reasoning/coding/ir/program)).
 
@@ -201,6 +210,12 @@ fr_defines(CText, K) :-
 %% FixedIds), Fixed the targets the changes fix in the reference, Targets
 %% the calibrated goals swipl answers otherwise.
 fault_search(Make, Facts0, Goals, Measured, Suspects, PI, Result) :-
+    fault_search(Make, none, Facts0, Goals, Measured, Suspects, PI, Result).
+
+%% (2.69.0) Opened: none, or a closure call(Opened, Facts, Key-Candidates)
+%% that gives each key the facts leave open with the meanings its roles
+%% allow
+fault_search(Make, Opened, Facts0, Goals, Measured, Suspects, PI, Result) :-
     call(Make, Facts0, P0),
     fault_goals(P0, PI, Goals, O0),
     findall(Id-Req, ( member(Id-Cur-Req0, Measured), memberchk(Id-O, O0), fault_kind(Cur, CK),
@@ -208,12 +223,12 @@ fault_search(Make, Facts0, Goals, Measured, Suspects, PI, Result) :-
     findall(Id-Req, ( member(Id-Req, Cal), memberchk(Id-O, O0), \+ fault_same(O, Req) ), Targets),
     findall(Id-Req, ( member(Id-Req, Cal), memberchk(Id-O, O0), fault_same(O, Req) ), Guarded),
     findall(Id, member(Id-_, Targets), TIds),
-    fr_rounds(3, Make, Facts0, Goals, Targets, Guarded, Suspects, PI, [], Changes, [], Choices, Fixed),
+    fr_rounds(3, Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, [], Changes, [], Choices, Fixed),
     Result = fault(Changes, Choices, Fixed, TIds).
 
-fr_rounds(0, _, _, _, _, _, _, _, C, C, H, H, []) :- !.
-fr_rounds(_, _, _, _, [], _, _, _, C, C, H, H, []) :- !.
-fr_rounds(R, Make, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, C, H0, H, Fixed) :-
+fr_rounds(0, _, _, _, _, _, _, _, _, C, C, H, H, []) :- !.
+fr_rounds(_, _, _, _, _, [], _, _, _, C, C, H, H, []) :- !.
+fr_rounds(R, Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, C, H0, H, Fixed) :-
     findall(score(N, K, M, FIds),
             ( member(K-Ms, Suspects), \+ memberchk(change(K, _, _, _), C0),
               member(M, Ms), \+ memberchk(fact(K, M), Facts0),
@@ -221,24 +236,77 @@ fr_rounds(R, Make, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, C, H0, H, 
               length(FIds, N), N > 0 ),
             Ss),
     (   Ss == []
-    ->  C = C0, H = H0, Fixed = []
+    ->  (   fr_pair(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Pair)
+        ->  (   Pair = pair(K1, M1, K2, M2, FIds2)
+            ->  ( memberchk(fact(K1, Old1), Facts0) -> true ; Old1 = none ),
+                ( memberchk(fact(K2, Old2), Facts0) -> true ; Old2 = none ),
+                fr_set(Facts0, K1, M1, Fa), fr_set(Fa, K2, M2, Facts1),
+                fr_rounds_after(R, Make, Opened, Facts1, Goals, Targets, Guarded, Suspects, PI,
+                                [change(K2, Old2, M2, FIds2), change(K1, Old1, M1, FIds2)|C0], C, H0, H, FIds2, Fixed)
+            ;   %% several meanings: a key of one meaning taken, each other
+                %% one a choice the knowledge base makes
+                Pair = pair_choice(K1, M1s, K2, M2s, FIds2),
+                findall(change(K, Old, M, FIds2), ( member(K-[M], [K1-M1s, K2-M2s]),
+                                                    ( memberchk(fact(K, Old), Facts0) -> true ; Old = none ) ), Cs),
+                findall(choice(K, Ms, FIds2, with(KO)), ( member(K-Ms-KO, [K1-M1s-K2, K2-M2s-K1]), Ms = [_, _|_] ), Hs),
+                append(Cs, C0, C), append(H0, Hs, H), Fixed = []
+            )
+        ;   C = C0, H = H0, Fixed = []
+        )
     ;   aggregate_all(max(N), member(score(N, _, _, _), Ss), Best),
         findall(K-M-FIds, member(score(Best, K, M, FIds), Ss), Bs),
         findall(K, member(K-_-_, Bs), BKs0), list_to_set(BKs0, BKs),
         (   BKs = [K1], findall(M, member(K1-M-_, Bs), [M1]), memberchk(K1-M1-FIds1, Bs)
         ->  ( memberchk(fact(K1, Old), Facts0) -> true ; Old = none ),
             fr_set(Facts0, K1, M1, Facts1),
-            exclude([Id-_]>>memberchk(Id, FIds1), Targets, Targets1),
-            findall(Id-Rq, ( member(Id-Rq, Targets), memberchk(Id, FIds1) ), NewG),
-            append(Guarded, NewG, Guarded1),
-            R1 is R - 1,
-            fr_rounds(R1, Make, Facts1, Goals, Targets1, Guarded1, Suspects, PI,
-                      [change(K1, Old, M1, FIds1)|C0], C, H0, H, Fixed1),
-            append(FIds1, Fixed1, Fixed)
+            fr_rounds_after(R, Make, Opened, Facts1, Goals, Targets, Guarded, Suspects, PI,
+                            [change(K1, Old, M1, FIds1)|C0], C, H0, H, FIds1, Fixed)
         ;   findall(choice(K, Ms, FIds), ( member(K, BKs), findall(M, member(K-M-_, Bs), Ms),
                                            memberchk(K-_-FIds, Bs) ), New),
             append(H0, New, H), C = C0, Fixed = []
         )
+    ).
+
+%% the next round after a change that fixed FIds: those targets guarded
+fr_rounds_after(R, Make, Opened, Facts1, Goals, Targets, Guarded, Suspects, PI, C1, C, H0, H, FIds, Fixed) :-
+    exclude([Id-_]>>memberchk(Id, FIds), Targets, Targets1),
+    findall(Id-Rq, ( member(Id-Rq, Targets), memberchk(Id, FIds) ), NewG),
+    append(Guarded, NewG, Guarded1),
+    R1 is R - 1,
+    fr_rounds(R1, Make, Opened, Facts1, Goals, Targets1, Guarded1, Suspects, PI, C1, C, H0, H, Fixed1),
+    append(FIds, Fixed1, Fixed).
+
+%% (2.69.0) the best pair where it is one: two suspects' candidates, or a
+%% candidate and a meaning of a key its facts leave open. Where the best
+%% pairs are every meaning of a few of one key with every one of a few of
+%% another, pair_choice(K1, Meanings1, K2, Meanings2, Fixed): a key of one
+%% meaning taken, the other the knowledge base's choice (run L's attempt
+%% 2: `symbol_thread_handle' an integer or a number test, with
+%% `isTextAtom' true or an atom, atomic or callable test, fix all three)
+fr_pair(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Pair) :-
+    findall(K-M, ( member(K-Ms, Suspects), \+ memberchk(change(K, _, _, _), C0),
+                   member(M, Ms), \+ memberchk(fact(K, M), Facts0) ), Singles),
+    findall(K-M-K2o-Ms2, ( Opened \== none, member(K-M, Singles), fr_set(Facts0, K, M, F1),
+                           catch(call(Opened, F1, K2o-Ms2), _, fail), K2o \== K ), Opens),
+    findall(p(A, MA, B, MB), ( member(A-MA, Singles), member(B-MB, Singles), A @< B ), Ps1),
+    findall(p(A, MA, B, MB), ( member(A-MA-B-MBs, Opens), member(MB, MBs) ), Ps2),
+    append(Ps2, Ps1, Ps0),
+    length(Ps0, NP), ( NP > 400 -> length(Ps, 400), append(Ps, _, Ps0) ; Ps = Ps0 ),
+    findall(score(N, A, MA, B, MB, F),
+            ( member(p(A, MA, B, MB), Ps), fr_set(Facts0, A, MA, Fa),
+              fr_try(Make, Fa, B, MB, Goals, Targets, Guarded, PI, F),
+              length(F, N), N > 0 ),
+            Ss),
+    Ss \== [],
+    aggregate_all(max(N), member(score(N, _, _, _, _, _), Ss), Best),
+    findall(s(A, MA, B, MB, F), member(score(Best, A, MA, B, MB, F), Ss), Bs),
+    Bs = [s(K1, _, K2, _, FIds)|_],
+    forall(member(s(A, _, B, _, F), Bs), ( A == K1, B == K2, F == FIds )),
+    findall(MA, member(s(_, MA, _, _, _), Bs), M1s0), list_to_set(M1s0, M1s),
+    findall(MB, member(s(_, _, _, MB, _), Bs), M2s0), list_to_set(M2s0, M2s),
+    forall(( member(MA, M1s), member(MB, M2s) ), memberchk(s(K1, MA, K2, MB, _), Bs)),
+    (   M1s = [M1], M2s = [M2] -> Pair = pair(K1, M1, K2, M2, FIds)
+    ;   Pair = pair_choice(K1, M1s, K2, M2s, FIds)
     ).
 
 %% a candidate's targets fixed, where its program is made and no guarded
@@ -265,7 +333,11 @@ fault_text(fault(Changes, Choices, _, _), Text) :-
     findall(L, ( member(choice(K, Ms, Ids), Choices),
                  findall(Q, ( member(M, Ms), format(atom(Q), '`~q`', [M]) ), Qs), atomic_list_concat(Qs, ', ', QT),
                  format(atom(L), '- `~w`: each of ~w makes the reasoning''s reference answer goals ~w as swipl does: give the one that is right', [K, QT, Ids]) ), L2),
-    append(L1, L2, Ls),
+    %% (2.69.0) a meaning of a pair: with the other key's meaning named here
+    findall(L, ( member(choice(K, Ms, Ids, with(KO)), Choices),
+                 findall(Q, ( member(M, Ms), format(atom(Q), '`~q`', [M]) ), Qs), atomic_list_concat(Qs, ', ', QT),
+                 format(atom(L), '- `~w`: each of ~w, together with the meaning of `~w` named here, makes the reasoning''s reference answer goals ~w as swipl does (no single fact does): give the one that is right', [K, QT, KO, Ids]) ), L3),
+    append([L1, L2, L3], Ls),
     atomic_list_concat(Ls, '\n', LT),
     format(atom(Text), '~n~n# What the reasoning found in its own reference~n~nThe reasoning ran the goals in its reference interpreter of the program, and tried the meanings each fact on the path to a wrong answer may have:~n~n~w', [LT]).
 

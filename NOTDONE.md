@@ -29,29 +29,27 @@ out of this file; when a release finds a new one, it comes here.
   differed (aliasThread() a gap at a first attempt in two runs of four, a
   field a table, `symbol_thread_handle` a gap). Since 2.62.0 an attempt
   after one that was not built gets the last built attempt's repair
-  question; no live run has had it yet (run I built every attempt). Not in the set:
+  question; no live run has had it yet (run I built every attempt; the one attempt run L did not build was its first). Not in the set:
   `inherit_from(99)`, a number that names no thread, which swipl refuses
   and the target cannot tell from a live one (its module keeps no table
   of threads the program can read).
-- **The project frame, what is open** (2.63.0 to 2.65.0; runs I and J):
-  the loop runs as a project (PMBOK's five process groups, the charter,
-  the plans, the control, the lessons) and works by the breakdown where it
-  asks the knowledge base facts (knowledge(facts)); a loop whose model
-  writes the code's edits keeps its focus rows (2.30.4) and has neither
-  yet. The option-list kind's repair question is narrowed to the cycle's
-  pieces, and only that kind has the check before the build and the
-  lessons' question (2.65.0); the library and system kinds build the
-  breakdown and check it, but their questions still show every goal that
-  differs. The coding endpoint's prompts do not have the process groups
-  yet (the owner chose the loop first). A finalizing piece is open where
-  the commit did not change its rule's file, also where nothing was needed
-  there (a COMPAT.md row for a change that is swipl's in every way). The
-  corrections a lesson keeps are every key a better attempt changed, so
-  some may be changes that did not help (run J's three besides
-  `aliasThread` and `get_thread`); the model is asked, not told. Run K
-  (2.65.0) never asked the lessons' question: its attempt 1 gave every
-  corrected fact as corrected.
-- **The fault finder, what is open** (2.67.0; 2.68.0): it runs for the
+- **The project frame, what is open** (2.63.0 to 2.65.0; runs I and J;
+  2.69.0): the loop runs as a project (PMBOK's five process groups, the
+  charter, the plans, the control, the lessons) and works by the breakdown
+  where it asks the knowledge base facts (knowledge(facts)); a loop whose
+  model writes the code's edits keeps its focus rows (2.30.4) and has
+  neither yet. Since 2.69.0 every kind's question is narrowed to the
+  cycle's pieces, but only the option-list kind has the check before the
+  build and the lessons' question (2.65.0). The coding endpoint's prompts
+  do not have the process groups yet (the owner chose the loop first).
+  The finalizing pieces say not_needed where the change does not meet a
+  rule's condition (2.69.0); CLAUDE.md's notes and test/files/'s file
+  swipl also runs stay open, as the loop writes neither. A lesson's
+  correction is checked in the reference since 2.69.0, for the option kind
+  in the process that ran its attempts; a correction whose goals the
+  reference cannot run is kept unchecked. Run K (2.65.0) never asked the
+  lessons' question: its attempt 1 gave every corrected fact as corrected.
+- **The fault finder, what is open** (2.67.0 to 2.69.0): it runs for the
   option-list kind (a module predicate with an option list); the system
   kind's programs, and the library and text kinds' clauses, are not run
   yet (for clauses, Cocolog's --backtrace and library(flow/debug) are the
@@ -60,12 +58,11 @@ out of this file; when a release finds a new one, it comes here.
   that succeeds: a goal of thread_join/2 or the like is `unknown`, and a
   host's own refusal is not seen. Candidates are the meanings of a function
   called in a condition and of a name read as a truth; a value read or
-  compared (a number, a field, a table's entries) is not searched. A fix
-  that needs two facts at once, or a key the facts have not given (run L's
-  attempt 2: `symbol_thread_handle` a test needs `isTextAtom`), is no
-  single candidate. Of the term reads, `int_value` and `atom_text` raise
-  term_kind in the Cicili writer as in the reference; `functor_name`,
-  `arg` and the others still read on there. No live run of 2.68.0 yet.
+  compared (a number, a field, a table's entries) is not searched. Since
+  2.69.0 a fix of two facts at once is found (two suspects, or a candidate
+  and a key it leaves open, 400 pairs at most: run L's attempt 2 in 26 s);
+  three at once is not. Every term read of the IR raises as the reference
+  does in both writers since 2.69.0. No live run of 2.68.0 or 2.69.0 yet.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

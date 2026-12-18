@@ -178,8 +178,9 @@
 %% (PL_get_text's CVT_STRING in PL_get_char()); atomic_text(T) (since
 %% 2.45.0), the text of an atomic term as swipl writes it (an atom's name,
 %% a string itself, a number), term_kind of any other;
-%% functor_name(T) and functor_arity(T) of an atom or a compound that is
-%% no list cell; arg(I, T), from 1; head(T), tail(T) of a list cell;
+%% functor_name(T) and functor_arity(T) of an atom ([] too, since 2.69.0:
+%% swipl's PL_get_name_arity() takes it, as atom_text does) or a compound
+%% that is no list cell; arg(I, T), from 1; head(T), tail(T) of a list cell;
 %% unify(A, B), a bool, true where the two unify (bindings kept), false
 %% where they do not (none made); term_eq(A, B), a bool, identity (==).
 %% A table: table_has(Tb, K), a bool; table_get(Tb, K) (a key not there
@@ -1468,13 +1469,15 @@ pgi_eval(int_value(A), Defs, Env, X) :-
     ( integer(XA) -> X = XA ; throw(program_error(term_kind)) ).
 pgi_eval(functor_name(A), Defs, Env, X) :-
     pgi_eval(A, Defs, Env, XA),
-    (   ( atom(XA) ; compound(XA) ), \+ pgi_cell(XA)
+    (   XA == []
+    ->  X = "[]"
+    ;   ( atom(XA) ; compound(XA) ), \+ pgi_cell(XA)
     ->  functor(XA, N, _), atom_string(N, X)
     ;   throw(program_error(term_kind))
     ).
 pgi_eval(functor_arity(A), Defs, Env, X) :-
     pgi_eval(A, Defs, Env, XA),
-    (   ( atom(XA) ; compound(XA) ), \+ pgi_cell(XA)
+    (   ( atom(XA) ; XA == [] ; compound(XA) ), \+ pgi_cell(XA)
     ->  functor(XA, _, X)
     ;   throw(program_error(term_kind))
     ).

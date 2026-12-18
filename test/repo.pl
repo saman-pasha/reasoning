@@ -1366,6 +1366,7 @@ ir_facts :-
     ir_facts_gap_reading(Fs),
     ir_facts_reask(Fs),
     ir_facts_unbuilt_repair,
+    kinds_cycle_question,
     ir_facts_split,
     (   P = program(_, Defs), last(Defs, function(thread_create, _, pred, Body))
     ->  findall(W, ( member(S, Body), ir_stmt_word(S, W) ), Ws)
@@ -1486,6 +1487,48 @@ ir_facts_written(Fs, R) :-
           TW-TW2, main-0-(main-1)),
     check('same(Name) of a helper''s parameter (aliasThread()''s tid) is the argument its call passes, info->pl_tid: the program is the stub''s (2.59.0: through 2.58.0 open for tid)',
           WT, same).
+
+%% (2.69.0) the library and system kinds' questions are the cycle's
+%% pieces' goals alone, named, as the option kind's are since 2.63.0; and
+%% the system kind asks which given facts are wrong, where through 2.68.0
+%% it asked only the keys still open and each next attempt made the same
+%% program
+kinds_cycle_question :-
+    scratch(Dir),
+    os_pid(Pid),
+    format(atom(Task), 'kcycle~w', [Pid]),
+    atom_concat(Dir, '/measure-1.pl', MF),
+    G25 = 'char_conversion(a, b)', G26 = 'current_char_conversion(a, X)',
+    format(atom(MT), '~q.~n', [[current('char_conversion/2', 25, 'error(x)'), required('char_conversion/2', 25, 'answers([y])'),
+                                current('current_char_conversion/2', 26, 'error(z)'), required('current_char_conversion/2', 26, 'answers([w])')]]),
+    atom_codes(MT, MC), write_file_from_codes(MF, MC),
+    loop_note(Task, tested(1), results(MF, [25, 26], [], [], none)),
+    loop_note(Task, cycle(2), cycle('1.2', 'the conversion table', [25], tree, schedule(2, []))),
+    Spec = spec(x, x, x, [g(25, G25, x, y), g(26, G26, x, y)]),
+    (   loop:loop_kind_differs(Task, 2, Spec, D2) -> true ; D2 = none ),
+    (   atom(D2), sub_atom(D2, _, _, _, '`1.2` the conversion table'), sub_atom(D2, _, _, _, G25),
+        \+ sub_atom(D2, _, _, _, G26)
+    ->  N2 = narrowed ; N2 = D2 ),
+    (   loop:loop_kind_differs(Task, 3, Spec, D3), sub_atom(D3, _, _, _, G25), sub_atom(D3, _, _, _, G26) -> N3 = all ; N3 = no ),
+    check('the library and system kinds'' question: the cycle''s pieces'' goals alone, named; a next attempt with no cycle every goal (2.69.0: every goal that differed)',
+          N2-N3, narrowed-all),
+    Kind = system([char_conversion/2-pl_char_conversion, current_char_conversion/2-pl_current_char_conversion],
+                  'coding/repo/fixtures/swipl_char_conversion.c', 'coding/repo/fixtures/swipl_setup.c'),
+    Facts0 = [fact(charTable, gap(w))],
+    assertz(reason_live_stub(pl_char_conversion, loop_facts, 'fact(charTable, gap(w)).')),
+    nb_setval('$loop_facts_calls', 0),
+    Os = [knowledge(facts), calls(4), keep(Dir)],
+    (   catch(loop:loop_system_repair(Task, Os, 2, Kind, Spec, Facts0, _), E, ( print_message(error, E), fail )) -> true ; true ),
+    retractall(reason_live_stub(_, _, _)),
+    nb_getval('$loop_facts_calls', Calls),
+    format(atom(PF), '~w/~w/facts-prompt-0-2.txt', [Dir, Task]),
+    (   catch(read_file_to_codes(PF, PCs), _, fail), atom_codes(PT, PCs),
+        sub_atom(PT, _, _, _, 'Which facts are wrong?'), sub_atom(PT, _, _, _, G25), \+ sub_atom(PT, _, _, _, G26),
+        sub_atom(PT, _, _, _, 'fact(charTable,gap(w))')
+    ->  Q = asked ; Q = none ),
+    retractall(loop_row(Task, _, _, _)),
+    check('the system kind asks which of its given facts are wrong, the cycle''s goals named (2.69.0: only the keys still open were asked)',
+          Calls-Q, 1-asked).
 
 %% (2.62.0) 2.60.0's live run: attempt 2 was not built, and attempt 3 had
 %% no repair question. After an attempt that was not built, the repair
@@ -1643,11 +1686,40 @@ ir_facts_goto(Fs) :-
           Es-Outs,
           []-[[inherit_from(nosuch)]-raised_error(existence_error(thread, nosuch)), [inherit_from(1)]-succeeded,
               [inherit_from(main)]-succeeded, [inherit_from(foo(1))]-raised_error(type_error(thread, foo(1)))]),
-    ir_facts_fault(Fs2).
+    ir_facts_fault(Fs2),
+    ir_fault_pairs.
 
 %% (2.67.0) THE FAULT FINDER: the goals run in the reasoning's own
 %% reference; a fact on the path to a wrong answer tried in the meanings
 %% its roles allow
+%% (2.69.0) two facts at once: a program whose goal answers as swipl's
+%% only where a and b (or a and c) both say yes; a with yes and no b
+%% given makes no program, and b is the key it leaves open
+ir_pair_make(Facts, program(k, [function(k, [param(x, term)], pred, Body)])) :-
+    memberchk(fact(a, A), Facts),
+    (   memberchk(fact(c, C), Facts) -> true ; C = none ),
+    (   A == yes, C == none -> memberchk(fact(b, B), Facts) ; B = none ),
+    (   A == yes, ( B == yes ; B == maybe ; C == yes ) -> Body = [succeed] ; Body = [fail] ).
+ir_pair_opened(Facts, b-[yes, no]) :-
+    memberchk(fact(a, yes), Facts), \+ memberchk(fact(c, _), Facts), \+ memberchk(fact(b, _), Facts).
+ir_pair_opened2(Facts, b-[yes, maybe, no]) :- ir_pair_opened(Facts, _).
+
+ir_fault_pairs :-
+    G = [g(1, 'k(1)')], Meas = [1-'answers([],"")'-'answers([k(1)],"")'],
+    fault_search(ir_pair_make, [fact(a, no)], G, Meas, [a-[yes, no]], k/1, R1),
+    fault_search(ir_pair_make, ir_pair_opened, [fact(a, no)], G, Meas, [a-[yes, no]], k/1, R2),
+    fault_search(ir_pair_make, ir_pair_opened, [fact(a, no), fact(c, no)], G, Meas, [a-[yes, no], c-[yes, no]], k/1, R3),
+    fault_search(ir_pair_make, ir_pair_opened2, [fact(a, no)], G, Meas, [a-[yes, no]], k/1, R4),
+    fault_text(R4, T4),
+    (   sub_atom(T4, _, _, _, '- `b`: each of `yes`, `maybe`, together with the meaning of `a` named here') -> W4 = said ; W4 = T4 ),
+    check('the fault finder: a fix of two facts at once, a candidate and a meaning of the key it leaves open, or two suspects together (2.69.0: no single candidate, so none)',
+          [R1, R2, R3],
+          [fault([], [], [], [1]),
+           fault([change(b, none, yes, [1]), change(a, no, yes, [1])], [], [1], [1]),
+           fault([change(c, no, yes, [1]), change(a, no, yes, [1])], [], [1], [1])]),
+    check('a pair whose second key has several meanings that fix the goals: the first key''s one meaning taken, the second a choice named with it (run L''s attempt 2)',
+          R4-W4, fault([change(a, no, yes, [1])], [choice(b, [yes, maybe], [1], with(a))], [], [1])-said).
+
 ir_fault_make(Facts, P) :-
     ir_facts_program(Facts, R), R = program(P, _), program_check(P, []).
 
@@ -1720,6 +1792,16 @@ ir_facts_fault(Fs2) :-
                  ir_fault_make(Fs2, P), fault_outcome(P, thread_create/3, G, O) ), Os),
     check('a goal in the reference: a conjunction, findall/3 and sleep/1 run, any other goal unknown',
           Os, [raised(permission_error(create, thread, main)), succeeded, unknown]),
+    %% (2.69.0) a lesson's correction checked in the reference: put back
+    %% alone, its old meaning moves goals of its cycle (helped), none of
+    %% them though every one is answered (not shown: the register drops
+    %% it), or a goal is unknown there (kept)
+    findall(V, ( member(Ids-Gs-Fx, [[1, 2, 3, 4, 5]-Goals-wrong(i, 'THREAD_STATUS_INVALID', value(bool(true)), value(bool(false))),
+                                    [1, 2, 3, 4, 5]-Goals-wrong(i, nosuch_key, gap(w), x),
+                                    [9]-[g(9, 'thread_join(1, _)')|Goals]-wrong(i, nosuch_key, gap(w), x)]),
+                 loop:loop_fix_shown(ir_fault_make, Fs2, Gs, thread_create/3, Ids, Fx, V) ), FVs),
+    check('a lesson''s correction put back alone in the reference: it moves the goals it fixed, or none though each is answered (not kept), or a goal is unknown there (kept) (2.69.0: every correction was kept)',
+          FVs, [helped([2, 3]), not_shown, unknown]),
     %% (2.68.0) a program error of the reference is the target's of that
     %% name: the Cicili writer's cocolog_error, the Cocolog writer's
     %% program_error
@@ -2429,6 +2511,18 @@ loop_stub_run(C, Bin, Ci) :-
     ->  FW = done ; FW = Pieces ),
     check('finalizing: the version bumped in the file the repository''s rule names, STATUS.md''s entry and the commit, each checked done (2.63.0)',
           FW, done),
+    ( is_list(Pieces) -> findall(K-S, ( member(piece(K, _, S), Pieces), S \== done ), NotDone) ; NotDone = none ),
+    ( NotDone = [compat-not_needed(_), notdone-not_needed(_)] -> FN = yes ; FN = NotDone ),
+    check('finalizing: a piece whose condition this change does not meet is not needed, never open (2.69.0: a COMPAT.md row for a change that is swipl''s in every way was open)',
+          FN, yes),
+    Ch1 = ['modules/thread/thread.cicili', 'STATUS.md'],
+    St1 = ['M\tmodules/thread/thread.cicili', 'A\ttest/files/t.pl'],
+    findall(K1, ( member(K1, [builtin_modes, error_context, card, new_library, tutorial_run, new_case_skip, autoload, notdone, notes, swipl_file]),
+                  loop_piece_unneeded(K1, Ch1, St1, ['+  (code "x")'], _) ), Un1),
+    findall(K2, ( member(K2, [builtin_modes, card, new_library, new_case_skip, autoload]),
+                  loop_piece_unneeded(K2, ['lib/solve.cicili'], ['A\tlibrary/x.pl', 'A\ttest/x.pl'], ['+    ("x_new" 2 coco_x_new)'], _) ), Un2),
+    check('each rule by its condition: a builtin''s and the card''s by lib/, a library''s and a case''s by an added file, autoload by a new row of a module''s table',
+          Un1-Un2, [builtin_modes, error_context, card, new_library, tutorial_run, new_case_skip, autoload, notdone]-[]),
     (   Sha \== none
     ->  format(atom(Cmd3), 'cd ''~w'' && git show --name-only --format= ~w', [C, Sha]),
         proc_run(Cmd3, 60000, O3, _),

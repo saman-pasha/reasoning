@@ -1562,13 +1562,15 @@ pgk_sys_helper(int_value, _,
                ( int_value(A, I) :- ( integer(A) -> I = A ; throw(program_error(term_kind)) ) )).
 pgk_sys_helper(functor_name, _,
                ( functor_name(A, S) :-
-                     (   ( atom(A) ; compound(A), \+ A = [_|_] )
+                     (   A == []
+                     ->  S = "[]"
+                     ;   ( atom(A) ; compound(A), \+ A = [_|_] )
                      ->  functor(A, N, _), atom_string(N, S)
                      ;   throw(program_error(term_kind))
                      ) )).
 pgk_sys_helper(functor_arity, _,
                ( functor_arity(A, N) :-
-                     (   ( atom(A) ; compound(A), \+ A = [_|_] )
+                     (   ( atom(A) ; A == [] ; compound(A), \+ A = [_|_] )
                      ->  functor(A, _, N)
                      ;   throw(program_error(term_kind))
                      ) )).

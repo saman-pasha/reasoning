@@ -99,11 +99,13 @@ cw_throwing_fix(Defs, T0, T) :-
     (   New == [] -> T = T0 ; append(T0, New, T1), cw_throwing_fix(Defs, T1, T) ).
 
 %% a raise in the body itself: a throw, an add or a sub, a host predicate,
-%% and (2.68.0) a term read of a term not of its kind
+%% and (2.68.0, 2.69.0) a term read of a term not of its kind
 cw_raises_here(B) :-
     cw_sub(B, X),
     (   X = throw(_) ; X = throw(_, _) ; X = binary(add, _, _) ; X = binary(sub, _, _) ; X = raise(_) ; X = host(_, _)
-    ;   X = int_value(_) ; X = atom_text(_) ), !.
+    ;   X = int_value(_) ; X = atom_text(_)
+    ;   X = functor_name(_) ; X = functor_arity(_) ; X = arg(_, _) ; X = head(_) ; X = tail(_)
+    ;   X = atom_char(_) ), !.
 
 cw_sub(X, X).
 cw_sub(X, Y) :- compound(X), X =.. [_|As], member(A, As), cw_sub(A, Y).
@@ -662,26 +664,49 @@ cw_expr(t_is(K, A), Ctx, Pre, C) :- !,
 %% where the reference raised term_kind, so the fault finder found no goal
 %% the two answered alike.
 cw_expr(atom_text(A), Ctx, Pre, C) :- !,
-    cw_expr(A, Ctx, PA, CA), cw_temp('const char *', N),
-    format(atom(L), '(block (set ~w (coco_m_atom e ~w)) (if (== ~w nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))', [N, CA, N]),
+    cw_expr(A, Ctx, PA, CA), cw_temp('const char *', N), cw_kind_raise(term_kind, R),
+    format(atom(L), '(block (set ~w (coco_m_atom e ~w)) (if (== ~w nil) ~w))', [N, CA, N, R]),
     append(PA, [L], Pre), C = N.
 cw_expr(int_value(A), Ctx, Pre, C) :- !,
-    cw_expr(A, Ctx, PA, CA), cw_temp(i64, N),
-    format(atom(L), '(if (not (coco_m_int e ~w (aof ~w))) (return (coco_m_error e "term_kind" "the program read a term of another kind")))', [CA, N]),
+    cw_expr(A, Ctx, PA, CA), cw_temp(i64, N), cw_kind_raise(term_kind, R),
+    format(atom(L), '(if (not (coco_m_int e ~w (aof ~w))) ~w)', [CA, N, R]),
     append(PA, [L], Pre), C = N.
+%% (2.69.0) functor_name, functor_arity, arg, head, tail and atom_char raise
+%% too, each where the reference raises: a functor of no atom or compound
+%% that is no list cell, an argument of no such compound or outside 1 ..
+%% arity (index_error), a head or a tail of no list cell, a character of
+%% no atom. Through 2.68.0 they read on, and a function that reads a term
+%% raises: its mode is the raising one (cw_raises_here).
 cw_expr(functor_name(A), Ctx, Pre, C) :- !,
-    cw_expr(A, Ctx, Pre, CA), format(atom(C), '(coco_m_functor e ~w nil)', [CA]).
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(A, Ctx, PA, CA), cw_temp(size_t, T), cw_temp('const char *', N),
+    cw_need(is_cons), cw_kind_raise(term_kind, R),
+    format(atom(L1), '(set ~w ~w)', [T, CA]),
+    format(atom(L2), '(set ~w (coco_m_functor e ~w nil))', [N, T]),
+    format(atom(L3), '(if (or (== ~w nil) (~w_is_cons e ~w)) ~w)', [N, P, T, R]),
+    append(PA, [L1, L2, L3], Pre), C = N.
 cw_expr(functor_arity(A), Ctx, Pre, C) :- !,
-    cw_expr(A, Ctx, PA, CA), cw_temp(u32, U),
-    format(atom(L), '(coco_m_functor e ~w (aof ~w))', [CA, U]),
-    append(PA, [L], Pre), format(atom(C), '(cast i64 ~w)', [U]).
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(A, Ctx, PA, CA), cw_temp(size_t, T), cw_temp(u32, U),
+    cw_need(is_cons), cw_kind_raise(term_kind, R),
+    format(atom(L1), '(set ~w ~w)', [T, CA]),
+    format(atom(L2), '(if (or (== (coco_m_functor e ~w (aof ~w)) nil) (~w_is_cons e ~w)) ~w)', [T, U, P, T, R]),
+    append(PA, [L1, L2], Pre), format(atom(C), '(cast i64 ~w)', [U]).
 cw_expr(arg(I, A), Ctx, Pre, C) :- !,
-    cw_expr(I, Ctx, PI, CI), cw_expr(A, Ctx, PA, CA), append(PI, PA, Pre),
-    format(atom(C), '(coco_m_arg e ~w (cast u32 (- ~w 1)))', [CA, CI]).
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(I, Ctx, PI, CI), cw_expr(A, Ctx, PA, CA),
+    cw_temp(i64, K), cw_temp(size_t, T), cw_temp(u32, U),
+    cw_need(is_cons), cw_kind_raise(term_kind, R1), cw_kind_raise(index_error, R2),
+    format(atom(L1), '(set ~w ~w)', [K, CI]),
+    format(atom(L2), '(set ~w ~w)', [T, CA]),
+    format(atom(L3), '(if (or (or (== (coco_m_functor e ~w (aof ~w)) nil) (== ~w 0)) (~w_is_cons e ~w)) ~w)', [T, U, U, P, T, R1]),
+    format(atom(L4), '(if (or (< ~w 1) (> ~w (cast i64 ~w))) ~w)', [K, K, U, R2]),
+    append([PI, [L1], PA, [L2, L3, L4]], Pre),
+    format(atom(C), '(coco_m_arg e ~w (cast u32 (- ~w 1)))', [T, K]).
 cw_expr(head(A), Ctx, Pre, C) :- !,
-    cw_expr(A, Ctx, Pre, CA), format(atom(C), '(coco_m_arg e ~w 0)', [CA]).
+    cw_cell_read(A, Ctx, 0, Pre, C).
 cw_expr(tail(A), Ctx, Pre, C) :- !,
-    cw_expr(A, Ctx, Pre, CA), format(atom(C), '(coco_m_arg e ~w 1)', [CA]).
+    cw_cell_read(A, Ctx, 1, Pre, C).
 cw_expr(unify(A, B), Ctx, Pre, C) :- !,
     cw_expr(A, Ctx, PA, CA), cw_expr(B, Ctx, PB, CB),
     cw_temp(size_t, M), cw_temp(int, R),
@@ -701,7 +726,10 @@ cw_expr(t_char(I), Ctx, Pre, C) :- !,
     cw_expr(I, Ctx, Pre, CI), cw_need(t_char), format(atom(C), '(~w_t_char e ~w)', [P, CI]).
 cw_expr(atom_char(A), Ctx, Pre, C) :- !,
     Ctx = ctx(P, _, _, _, _, _),
-    cw_expr(A, Ctx, Pre, CA), cw_need(atom_char), format(atom(C), '(~w_atom_char e ~w)', [P, CA]).
+    cw_expr(A, Ctx, PA, CA), cw_temp(size_t, T), cw_need(atom_char), cw_kind_raise(term_kind, R),
+    format(atom(L1), '(set ~w ~w)', [T, CA]),
+    format(atom(L2), '(if (not (coco_m_is_atom e ~w)) ~w)', [T, R]),
+    append(PA, [L1, L2], Pre), format(atom(C), '(~w_atom_char e ~w)', [P, T]).
 cw_expr(string_char(A), Ctx, Pre, C) :- !,
     Ctx = ctx(P, _, _, _, _, _),
     cw_expr(A, Ctx, Pre, CA), cw_need(string_char), format(atom(C), '(~w_string_char e ~w)', [P, CA]).
@@ -732,6 +760,18 @@ cw_expr(table_get(Tb, K), Ctx, Pre, C) :- !,
     format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (return (coco_m_error e "key_error" "a table has no such key"))))', [I, N, CK, I]),
     append(PK, [L], Pre), format(atom(C), '(nth ~w ~w_v)', [I, N]).
 cw_expr(E, _, _, _) :- cw_unsupported(E).
+
+%% the head (0) or the tail (1) of a list cell, term_kind of any other term
+cw_cell_read(A, Ctx, I, Pre, C) :-
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(A, Ctx, PA, CA), cw_temp(size_t, T), cw_need(is_cons), cw_kind_raise(term_kind, R),
+    format(atom(L1), '(set ~w ~w)', [T, CA]),
+    format(atom(L2), '(if (not (~w_is_cons e ~w)) ~w)', [P, T, R]),
+    append(PA, [L1, L2], Pre), format(atom(C), '(coco_m_arg e ~w ~w)', [T, I]).
+
+%% the raise of a program error, as the reference throws program_error(K)
+cw_kind_raise(term_kind, '(return (coco_m_error e "term_kind" "the program read a term of another kind"))').
+cw_kind_raise(index_error, '(return (coco_m_error e "index_error" "the program read an argument past the term"))').
 
 cw_cmp_op(eq, '=='). cw_cmp_op(ne, '!='). cw_cmp_op(lt, '<').
 cw_cmp_op(le, '<='). cw_cmp_op(gt, '>'). cw_cmp_op(ge, '>=').

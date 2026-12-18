@@ -1019,14 +1019,20 @@ loop_do(Task, Options, lessons) :-
               loop_lesson_outcome(Id, NSs, Out),
               loop_piece_cycles(Task, Id, Cy) ),
             Ls),
-    loop_lesson_fixes(Task, Item, Fixes),
+    loop_lesson_fix_ids(Task, Item, FIs),
+    loop_fixes_checked(Task, FIs, Fixes, NotShown),
     loop_opt(Options, risks(RF), none),
     (   RF == none -> true ; loop_risks_write(RF, Item, Ls, Fixes) ),
     findall(L, ( member(lesson(Id, Nm, Out, Cy), Ls), format(atom(L), '- `~w` ~w: ~w, ~w cycle(s) worked on it', [Id, Nm, Out, Cy]) ), TLs),
     atomic_list_concat(TLs, '\n', TL),
     findall(L, ( member(wrong(_, K, O, Nw), Fixes), format(atom(L), '- `~w`: `~q` corrected to `~q`', [K, O, Nw]) ), FLs),
     ( FLs == [] -> FL = '(none)' ; atomic_list_concat(FLs, '\n', FL) ),
-    format(atom(Text), '# The lessons of ~w~n~n~w~n~n## The facts the cycles corrected~n~n~w~n~nThe risk register: ~w.~n', [Item, TL, FL, RF]),
+    findall(L, ( member(wrong(_, K, O, Nw), NotShown), format(atom(L), '- `~w`: `~q` corrected to `~q`', [K, O, Nw]) ), NLs),
+    (   NLs == [] -> NL = ''
+    ;   atomic_list_concat(NLs, '\n', NL0),
+        format(atom(NL), '~n~n## The corrections the reference did not show to help~n~nPut back alone in the last facts, each of these moved no goal of its cycle''s pieces in the reasoning''s reference; the register does not keep them.~n~n~w', [NL0])
+    ),
+    format(atom(Text), '# The lessons of ~w~n~n~w~n~n## The facts the cycles corrected~n~n~w~w~n~nThe risk register: ~w.~n', [Item, TL, FL, NL, RF]),
     loop_keep_text(Task, Options, lessons, 0, Text, File),
     loop_note(Task, lessons, lessons(Ls, Fixes, RF, File)).
 
@@ -1055,8 +1061,15 @@ loop_piece_cycles(Task, Id, Cy) :-
 %% both were measured and attempt K's pieces had fewer goals that differ
 %% after it than before: wrong(Item, Key, Meaning, Corrected)
 loop_lesson_fixes(Task, Item, Fixes) :-
+    loop_lesson_fix_ids(Task, Item, FIs),
+    findall(F, member(F-_, FIs), Fixes0),
+    sort(Fixes0, Fixes).
+
+%% (2.69.0) each correction with the goal ids of the cycle that made it:
+%% Fix-PIds
+loop_lesson_fix_ids(Task, Item, FIs) :-
     loop_rows(Task, Rows),
-    findall(wrong(Item, Key, Old, New),
+    findall(wrong(Item, Key, Old, New)-PIds,
             ( member(_-cycle(K)-_, Rows),
               loop_cycle_ids(Task, K, _, _, PIds),
               K0 is K - 1,
@@ -1067,8 +1080,51 @@ loop_lesson_fixes(Task, Item, Fixes) :-
               loop_data(Task, patched(K0), patch(F0, _, _, _, _)), catch(loop_read_kept(F0, Fs0), _, fail),
               loop_data(Task, patched(K), patch(F1, _, _, _, _)), catch(loop_read_kept(F1, Fs1), _, fail),
               member(fact(Key, New), Fs1), memberchk(fact(Key, Old), Fs0), Old \== New ),
-            Fixes0),
-    sort(Fixes0, Fixes).
+            FIs0),
+    sort(FIs0, FIs).
+
+%% (2.69.0) THE CORRECTIONS CHECKED IN THE REFERENCE. Through 2.68.0 a lesson
+%% kept every key a better attempt changed, and some were changes that did
+%% not help (run J's three besides `aliasThread` and `get_thread`): the next
+%% run asked them again. Each is put back alone, its old meaning in the last
+%% attempt's facts, and the goals of its cycle's pieces run in the
+%% reasoning's reference (fault.pl): a correction under which no such goal
+%% moves, each of them answered (none unknown), is not shown to help and
+%% the register does not keep it. Where the loop made no program of facts
+%% in this process (the option kind's context), every correction is kept.
+loop_fixes_checked(Task, FIs, Fixes, NotShown) :-
+    (   nb_current('$loop_make_ctx', ctx(Task, Text, CName, Os, PI)),
+        findall(K, loop_row(Task, _, patched(K), _), Ks), last(Ks, N),
+        loop_data(Task, patched(N), patch(FF, _, _, _, _)), catch(loop_read_kept(FF, Facts), _, fail),
+        loop_data(Task, specified, spec(SpecFile, _, _, _, _)),
+        loop_read_kept(SpecFile, spec(_, _, _, Goals0)-_)
+    ->  findall(g(Id, T), member(g(Id, T, _, _), Goals0), Goals),
+        Make = loop_fault_make(Text, CName, Os),
+        findall(F-V, ( member(F-PIds, FIs), loop_fix_shown(Make, Facts, Goals, PI, PIds, F, V) ), FVs),
+        findall(F, ( member(F-V, FVs), V \== not_shown ), Fixes0),
+        findall(F, member(F-not_shown, FVs), NotShown0),
+        sort(Fixes0, Fixes), sort(NotShown0, NotShown),
+        format(user_error, "loop ~w: the corrections checked: ~q~n", [Task, FVs])
+    ;   findall(F, member(F-_, FIs), Fixes0), sort(Fixes0, Fixes), NotShown = []
+    ).
+
+%% helped(Moved) where putting the old meaning back moves goals of Ids (or
+%% makes no program: helped(unmade)); not_shown where every goal of Ids is
+%% answered and none moves; unknown otherwise
+loop_fix_shown(Make, Facts, Goals0, PI, Ids, wrong(_, K, Old, _), V) :-
+    (   Ids == [] -> Goals = Goals0 ; include([g(I, _)]>>memberchk(I, Ids), Goals0, Goals) ),
+    loop_fault_set(Facts, K, Old, FactsR),
+    (   Goals == [] -> V = unknown
+    ;   \+ call(Make, Facts, _) -> V = unknown
+    ;   \+ call(Make, FactsR, _) -> V = helped(unmade)
+    ;   call(Make, Facts, P1), call(Make, FactsR, P2),
+        fault_goals(P1, PI, Goals, O1), fault_goals(P2, PI, Goals, O2),
+        findall(Id, ( member(Id-A, O1), memberchk(Id-B, O2), A \=@= B ), Moved),
+        (   Moved \== [] -> V = helped(Moved)
+        ;   \+ member(_-unknown, O1) -> V = not_shown
+        ;   V = unknown
+        )
+    ).
 
 %% the register written again: the item's scores moved by its lessons, and
 %% (2.65.0) its corrections, each in the place of one of the same key and
@@ -1127,7 +1183,11 @@ loop_do(Task, Options, documented) :-
 %% of the plan (the version where the repository has one, STATUS.md's
 %% entry, the item out of NOTDONE.md, a row of COMPAT.md, a lesson) and
 %% the commit: done where the commit changed the rule's file (the version:
-%% bumped), open where it did not
+%% bumped; a directory's rule, a file under it), not_needed(Why) where the
+%% rule's condition does not hold for this change (2.69.0), open where it
+%% does and the commit did not change the file. Through 2.68.0 a piece was
+%% open wherever its file was not changed, a COMPAT.md row for a change
+%% that is swipl's in every way among them.
 loop_do(Task, _, finalized) :-
     loop_data(Task, worktree, W),
     loop_config(Task, Options),
@@ -1135,16 +1195,59 @@ loop_do(Task, _, finalized) :-
     loop_data(Task, documented, docs(Sha, Version, _, _)),
     loop_data(Task, planned, plan(_, _, Rules, _, _, _)),
     loop_git(W, ['diff --name-only ', Base, ' ', Sha], Changed),
+    loop_git(W, ['diff --name-status ', Base, ' ', Sha], Status),
+    loop_git(W, ['diff -U0 ', Base, ' ', Sha, ' -- modules/'], Hunks),
     findall(piece(K, File, S),
             ( member(rule(K, File, _, _), Rules),
               (   K == version -> ( Version \== none, memberchk(File, Changed) -> S = done ; S = open )
-              ;   memberchk(File, Changed) -> S = done
+              ;   loop_piece_changed(File, Changed) -> S = done
+              ;   loop_piece_unneeded(K, Changed, Status, Hunks, Why) -> S = not_needed(Why)
               ;   S = open
               ) ),
             Ps0),
     ( memberchk(piece(version, _, _), Ps0) -> Ps1 = Ps0 ; Ps1 = [piece(version, none, not_kept)|Ps0] ),
     append(Ps1, [piece(commit, Sha, done)], Pieces),
     loop_note(Task, finalized, finalized(Pieces)).
+
+%% a rule's file changed, or a file under a rule's directory
+loop_piece_changed(File, Changed) :-
+    (   memberchk(File, Changed) -> true
+    ;   sub_atom(File, _, 1, 0, '/'), member(C, Changed), sub_atom(C, 0, _, _, File) -> true
+    ).
+
+%% (2.69.0) the rules whose condition this change does not meet. The
+%% loop finalizes an accepted attempt alone, which answered every goal as
+%% swipl's: a COMPAT.md row is for what is not.
+loop_piece_unneeded(compat, _, _, _, 'every goal answered as swipl''s: no row for what is not swipl''s').
+loop_piece_unneeded(K, Changed, _, _, 'no file of lib/ changed: no new C builtin') :-
+    memberchk(K, [builtin_modes, error_context]),
+    \+ loop_changed_under('lib/', Changed).
+loop_piece_unneeded(card, Changed, _, _, 'no edit to lib/ or cocolog.cicili') :-
+    \+ loop_changed_under('lib/', Changed), \+ memberchk('cocolog.cicili', Changed).
+loop_piece_unneeded(K, _, Status, _, 'no new library') :-
+    memberchk(K, [new_library, tutorial_run]),
+    \+ ( loop_added(Status, P),
+         ( sub_atom(P, 0, _, _, 'library/') ; sub_atom(P, 0, _, _, 'modules/'), sub_atom(P, _, _, 0, '.cicili') ) ).
+loop_piece_unneeded(new_case_skip, _, Status, _, 'no new case of test/') :-
+    \+ ( loop_added(Status, P), sub_atom(P, 0, 5, _, 'test/'), sub_atom(P, 5, _, 0, R),
+         \+ sub_atom(R, _, _, _, '/'), sub_atom(R, _, 3, 0, '.pl') ).
+loop_piece_unneeded(autoload, _, _, Hunks, 'no new public name in a module''s table') :-
+    \+ ( member(H, Hunks), loop_table_row_added(H) ).
+loop_piece_unneeded(notdone, Changed, _, _, 'the item is no entry of NOTDONE.md') :-
+    \+ memberchk('NOTDONE.md', Changed).
+
+loop_changed_under(Dir, Changed) :-
+    member(C, Changed), sub_atom(C, 0, _, _, Dir), !.
+
+%% a path git's --name-status says was added
+loop_added(Status, P) :-
+    member(L, Status), sub_atom(L, 0, 2, _, 'A\t'), sub_atom(L, 2, _, 0, P).
+
+%% an added line of a module's predicate table: ("name" N function)
+loop_table_row_added(H) :-
+    sub_atom(H, 0, 1, _, '+'), \+ sub_atom(H, 0, 3, _, '+++'),
+    atomic_list_concat([_, _, After|_], '"', H),
+    sub_atom(After, 0, 1, _, ' '), sub_atom(After, 1, 1, _, D), char_type(D, digit(_)).
 
 loop_do(Task, Options, committed) :-
     memberchk(checkout(C), Options),
@@ -1264,7 +1367,7 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
     loop_library_missing(W, Exe, Missing00, Missing0, Mods, InLibOpen),
     findall(PI, ( member(fact(K, _), Facts0), catch(term_to_atom(PI, K), _, fail) ), Known),
     append(Known, Missing0, Missing1), sort(Missing1, Missing),
-    (   Facts0 \== [], loop_facts_differs(Task, N, Spec, Differs) -> true ; Differs = '' ),
+    (   Facts0 \== [], loop_kind_differs(Task, N, Spec, Differs) -> true ; Differs = '' ),
     (   Differs \== '' -> Facts1 = [] ; Facts1 = Facts0 ),
     loop_library_rounds(Task, Options, N, 1, Name, Src, Missing, Differs, Facts1, Facts),
     reason_live_stats(S1),
@@ -1335,7 +1438,8 @@ loop_system_attempt(Task, Options, N, Kind) :-
     loop_attempt_tokens_start(Task, Options),
     nb_setval('$loop_facts_hist', []),
     (   Misplaced \== [] -> R = misplaced(Misplaced), Facts = Facts0
-    ;   loop_system_rounds(Task, Options, N, 1, Kind, Facts0, Facts, R)
+    ;   loop_system_repair(Task, Options, N, Kind, Spec, Facts0, FactsR),
+        loop_system_rounds(Task, Options, N, 1, Kind, FactsR, Facts, R)
     ),
     (   R = program(_, _, _, _)
     ->  sk_write(Kind, R, W, Parts),
@@ -1410,6 +1514,41 @@ loop_system_rounds(Task, Options, N, R, Kind, Facts0, Facts, Result) :-
     ;   Facts = Facts0, Result = R0
     ).
 
+%% (2.69.0) THE SYSTEM KIND'S REPAIR QUESTION: where the last measured
+%% attempt still answered goals otherwise than swipl, the facts that made it
+%% and those goals (the cycle's pieces' alone, loop_kind_differs/4), as the
+%% option kind asks (knowledge_repair_prompt/6). Through 2.68.0 the system
+%% kind asked only the keys still open: a fact given wrong was never asked
+%% again, and each next attempt made the same program.
+loop_system_repair(Task, Options, N, Kind, Spec, Facts0, Facts) :-
+    loop_opt(Options, calls(Calls), 4),
+    loop_calls(Task, Used0),
+    nb_getval('$loop_facts_calls', Now),
+    (   memberchk(knowledge(facts), Options), Facts0 \== [],
+        loop_kind_differs(Task, N, Spec, Differs),
+        loop_call_fits(Task, Options, Used0, Now, Calls)
+    ->  Kind = system([PI-CName|_], Src, _),
+        read_file_to_codes(Src, SCs), atom_codes(CText, SCs),
+        swipl_ir_roles(Roles0),
+        knowledge_repair_prompt(ask(PI, CName, [], CText, builtins, [], ''), Facts0, Differs, [], Sys, User),
+        findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0),
+        loop_facts_call(Task, Options, N, 0, Sys, User, Keys0, New, _),
+        loop_facts_note_answers(New),
+        knowledge_merge(Facts0, New, Facts)
+    ;   Facts = Facts0
+    ).
+
+%% (2.69.0) the goals the last measured attempt answered otherwise, for the
+%% library and system kinds' questions: the cycle's pieces' alone where the
+%% schedule chose some, named, as the option kind's question has them since
+%% 2.63.0. Through 2.68.0 the two kinds showed every goal that differed.
+loop_kind_differs(Task, N, Spec, Differs) :-
+    loop_last_measured(Task, N, M), M1 is M + 1,
+    (   loop_cycle_ids(Task, N, _, _, PIds), loop_facts_differs(Task, M1, Spec, PIds, T0)
+    ->  loop_cycle_sentence(Task, N, PS), format(atom(Differs), '~w~n~n~w', [PS, T0])
+    ;   loop_facts_differs(Task, M1, Spec, Differs)
+    ).
+
 %% (2.43.0) the system kind's predicates whose place by the tiers is not
 %% the builtins module: place(PI, Place)
 loop_system_misplaced(W, Ps, Misplaced) :-
@@ -1471,6 +1610,9 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     %% (2.58.0) what swipl's start-up puts in the tables
     loop_startup(Srcs, Ds, Os0, Os),
     Ask = ask(PI, CName, [], Text, M, Rows, SibText),
+    %% (2.69.0) what makes a program of facts, for the lessons' check of
+    %% the corrections (loop_fixes_checked/5)
+    nb_setval('$loop_make_ctx', ctx(Task, Text, CName, Os, PI)),
     %% (2.62.0) after an attempt that was not built, the repair question of
     %% the last attempt that was
     (   Facts0 \== [], loop_facts_differs_since(Task, N, Spec, Facts0, Differs0)
@@ -1612,7 +1754,8 @@ loop_fault_find(Task, Options, N, Text, CName, Os, Spec, PI, Facts0, Facts, Faul
                         fault_kind(R, Rq), \+ fault_same(O, Rq) ), Wrong),
         fault_suspects(Notes, Gaps, Wrong, [], Keys),
         findall(K-Ms, ( member(K, Keys), memberchk(K-Rs, Roles), fault_candidates(K, Rs, Text, Ms), Ms \== [] ), Sus),
-        fault_search(Make, Facts0, Goals, Meas, Sus, PI, Fault),
+        %% (2.69.0) the keys a candidate's facts leave open, with their meanings
+        fault_search(Make, loop_fault_opened(Text, CName, Os), Facts0, Goals, Meas, Sus, PI, Fault),
         Fault = fault(Changes, _, _, _),
         foldl([change(K, _, Mn, _), F0, F1]>>loop_fault_set(F0, K, Mn, F1), Changes, Facts0, Facts),
         format(atom(FName), 'fault-~w.pl', [N]),
@@ -1620,6 +1763,21 @@ loop_fault_find(Task, Options, N, Text, CName, Os, Spec, PI, Facts0, Facts, Faul
         format(user_error, "loop ~w: the fault finder: ~q~n", [Task, Fault])
     ;   Facts = Facts0, Fault = fault([], [], [], [])
     ).
+
+%% (2.69.0) a key the facts leave open, with the meanings its roles allow:
+%% one not given, or one whose fact the new program reads where it fits no
+%% role (run L's attempt 2: `isTextAtom' given none, which a test of
+%% `symbol_thread_handle' called as a function)
+loop_fault_opened(Text, CName, Os, Facts, K-Ms) :-
+    catch(swipl_program(Text, CName, [facts(Facts), binds(check)|Os], R), _, fail),
+    R = open(Missing, Opens),
+    %% the roles as this translation noted them: a key it met first has
+    %% none in a table read before it
+    swipl_ir_roles(Roles),
+    loop_facts_unusable_keys(Opens, TKs),
+    append(Missing, TKs, Ks0), list_to_set(Ks0, Ks),
+    member(K, Ks), memberchk(K-Rs, Roles),
+    fault_candidates(K, Rs, Text, Ms), Ms \== [].
 
 %% a program of the facts, made and checked clean; its gaps kept
 loop_fault_make(Text, CName, Os, Facts, P) :-

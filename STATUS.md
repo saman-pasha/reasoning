@@ -12,6 +12,82 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.69.0: the not-done items of the frame, the fault finder and the writer
+
+**1. A fix of two facts at once** (`fault.pl`, `fr_pair`). Where no
+single candidate fixes a target, the fault finder tries pairs: two
+suspects' candidates together, and a candidate with each meaning of a key
+its facts leave open (`fault_search/8`'s closure; the loop's
+`loop_fault_opened/5`: a key not given, or a given fact the new program
+reads where it fits no role). 400 pairs at most. The best pair is taken
+where it is one; where the best pairs are every meaning of a few of one
+key with every one of a few of another, a key of one meaning is taken and
+the other is a choice the question names with it (`choice/4`, `with(K)`).
+With run L's attempt 2 facts (the target answering goals 23, 25 and 28 as
+the 2.68.0 writer does), 2.68.0 found nothing; 2.69.0 finds in 26 s that
+`symbol_thread_handle` an integer or a number test, together with
+`isTextAtom` true or an atom, atomic or callable test, answers all three
+as swipl's, which is what run L's attempt 3 gave. A key's roles are read
+after the translation that met it: a table read before it has none for a
+key it met first, and the first cut found no opened key that way.
+
+**2. The Cicili writer's other term reads raise as the reference does.**
+`functor_name`, `functor_arity`, `arg` (index_error outside 1 .. arity),
+`head`, `tail` and `atom_char` of a term not of their kind return the
+SDK's cocolog_error, its message beginning `term_kind` (or
+`index_error`), and a function that reads so can raise: its mode is the
+raising one (the option reader's `list_cyclic` answers through `out`
+now). Through 2.68.0 they read on (`coco_m_arg` of an atom, the functor of
+a list cell). A scratch module of six such predicates, built by Cicili
+and clang and loaded, answered 24 cases as the reference does. The one
+difference it found was the reference's: `functor_name([])` raised there,
+where swipl's PL_get_name_arity() takes `[]`, as `atom_text([])` already
+did. The reference and the Cocolog writer give `[]` its name now.
+
+**3. A finalizing piece that is not needed says so**
+(`loop_piece_unneeded/5`). Each rule of the repository is a piece:
+`done` where the commit changed its file (a directory's rule: a file under
+it), `not_needed(Why)` where the change does not meet its condition, else
+`open`. The loop finalizes an accepted attempt alone, which answered every
+goal as swipl's, so a COMPAT.md row is not needed; a builtin's line and an
+error context row are not needed where no file of lib/ changed; the
+card's check where neither lib/ nor cocolog.cicili changed; a tutorial
+and its run where no library was added; a case's allowed skip where no
+case was added; the autoload table where no row was added to a module's
+predicate table; NOTDONE.md where the item is no entry of it. Through
+2.68.0 each of these was open.
+
+**4. The library and system kinds' questions are the cycle's pieces'**
+(`loop_kind_differs/4`), as the option kind's are since 2.63.0: the goals
+of the pieces the schedule chose, named. And the system kind asks which
+given facts are wrong (`loop_system_repair/7`, the option kind's
+knowledge_repair_prompt/6): through 2.68.0 it asked only the keys still
+open, so a fact given wrong was never asked again and each next attempt
+made the same program.
+
+**5. A lesson's corrections are checked in the reference**
+(`loop_fixes_checked/4`, `loop_fix_shown/7`). Each correction is put back
+alone (its old meaning in the last attempt's facts) and the goals of the
+cycle that made it run in the reasoning's reference: one under which no
+such goal moves, each of them answered there, is not shown to help, the
+lessons say so, and the register does not keep it. One that moves a goal,
+or makes no program, is kept; one whose goals the reference cannot run
+(unknown) is kept too. Through 2.68.0 every key a better attempt changed
+was kept, and the next run asked again what may have changed for nothing
+(run J's three). The check needs the option kind's program context of the
+same process (`$loop_make_ctx`); a loop resumed in another process keeps
+every correction.
+
+Its checks: test/repo.pl: the pair search (a key left open, two suspects,
+a pair's choice named with its other key); the finalizing pieces of the
+stub loop (COMPAT.md and NOTDONE.md not needed) and each rule by its
+condition; the library and system kinds' question narrowed and the system
+kind's repair question; a correction that helped, one not shown to help,
+one unknown. test/program.pl: the writer's new raises and the reference's
+answers; `list_cyclic` through `out`.
+
+PROVED: test/repo.pl GREEN (310 checks, no warning at its load); its four thread items GREEN against the 3.82.4 build (16 checks), the thread module built with the writer's new term reads, and the stub loop GREEN against it (10 checks); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; seven arms RED (the pair search, the writer's new raises, the reference's name of `[]`, the COMPAT.md piece not needed, the narrowed question, the system kind's repair question, a correction not shown to help). The pair search with run L's attempt 2 facts in 26 s, and a scratch module of the writer's new reads built and loaded (24 cases as the reference), outside the suites. No live run of 2.69.0 yet.
+
 ## 2.68.0: run L's two findings
 
 **1. The loop stops where the model's API refuses its calls**
