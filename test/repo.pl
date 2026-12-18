@@ -34,7 +34,7 @@
 :- use_module(library(reasoning/coding/repo/fault)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -138,6 +138,61 @@ reference :-
               V4, same('answers([\',\'(atom_length(caf\u00E9,4),atom_codes(\u03B1\u03B2,[945,946]))],"")'))
     ;   format("  SKIP: swipl 9.0.4 is not installed (the oracle's reference)~n", [])
     ).
+
+%% (2.74.0) PL_get_text()'s flags: the reasoning's helper of each set held
+%% to swipl's builtins that read with it (coding/repo/fixtures/cvt_text.pl)
+cvt_text :-
+    section('PL_get_text''s flags, held to swipl'),
+    S1 = bin('|', bin('|', id('CVT_ATOM'), id('CVT_LIST')), id('CVT_EXCEPTION')),
+    S2 = bin('|', id('CVT_ATOMIC'), id('CVT_EXCEPTION')),
+    S3 = bin('|', id('CVT_ATOM'), id('CVT_LIST')),
+    S4 = bin('|', id('CVT_WRITE'), id('CVT_EXCEPTION')),
+    findall(H, ( member(Fl, [S1, S2, S3, S4]), ( swipl_ir:si_cvt_helper(Fl, H0) -> H = H0 ; H = open ) ), Hs),
+    check('a call''s flags name its helper: CVT_ATOMIC''s the one of 2.45.0, any other set of the six classes its own; with no CVT_EXCEPTION, or with CVT_WRITE, the call stays open (2.74.0: any but CVT_ATOMIC|CVT_EXCEPTION was open)',
+          Hs, [pl_get_text_m5, pl_get_text_atomic, open, open]),
+    (   have_swipl
+    ->  F = 'coding/repo/fixtures/cvt_text.pl',
+        load_files(F, [if(true)]),
+        set_prolog_flag(double_quotes, codes),
+        cvt_terms(Ts),
+        with_output_to(string(Mine),
+            forall(( member(M, [5, 6, 55]), member(T, Ts) ),
+                   ( format(atom(H), 'pl_get_text_m~w', [M]), swipl_ir:swipl_api_helper(H, Def), cvt_term(T, X),
+                     catch(program_call(program(H, [Def]), H, [X], O), E, O = caught(E)),
+                     cvt_ir(M, O, R), cvt_line(M, T, R) ))),
+        format(atom(Cmd), 'LC_ALL=C.UTF-8 swipl -q -g cvt_main -t halt ~w', [F]),
+        proc_run(Cmd, 60000, SwiCs, _), string_codes(Swi, SwiCs),
+        split_string(Mine, "\n", "", ML), split_string(Swi, "\n", "", SL), length(SL, NL),
+        findall(A-B, ( nth1(I, ML, A), nth1(I, SL, B), A \== B ), Diffs),
+        check('PL_get_text of the flags of text_to_string/2, string_codes/2 and get_string_code/3: the helpers answer each of 24 terms as swipl''s builtins do (an atom, a string, numbers, lists of codes or characters, partial, improper, out of range)',
+              NL-Diffs, 71-[]),
+        %% and as the Cocolog writer writes them (the text kind's path), run
+        %% in Cocolog
+        scratch(D),
+        forall(member(M, [5, 6, 55]),
+               ( format(atom(H), 'pl_get_text_m~w', [M]), swipl_ir:swipl_api_helper(H, Def),
+                 program_cocolog_clauses(program(H, [Def]), [prefix('$t_'), entries([])], Ls),
+                 format(atom(WF), '~w/cvtw_~w.pl', [D, M]),
+                 atomic_list_concat(Ls, '\n', LT), atom_concat(LT, '\n', LT1), atom_codes(LT1, LC), write_file_from_codes(WF, LC) )),
+        absolute_file_name(F, AF),
+        format(atom(RT), ':- ensure_loaded(~q).~n:- ensure_loaded(~q).~n:- ensure_loaded(~q).~n:- ensure_loaded(~q).~n~w',
+               [AF, D/'cvtw_5.pl', D/'cvtw_6.pl', D/'cvtw_55.pl',
+                'cvt_n(55, S, R) :- !, ( string_length(S, 0) -> R = empty ; string_code(1, S, C), R = code(C) ).\ncvt_n(_, S, value(S)).\ngo :- set_prolog_flag(double_quotes, codes), cvt_terms(Ts), forall(( member(M, [5, 6, 55]), member(T, Ts) ), ( format(atom(P), \'$t_pl_get_text_m~w\', [M]), G =.. [P, X, S], cvt_term(T, X), catch(( call(G) -> cvt_n(M, S, R) ; R = fail ), E, ( E = error(Fm, _) -> R = error(Fm) ; R = caught(E) )), cvt_line(M, T, R) )).\n']),
+        format(atom(RF), '~w/run.pl', [D]), atom_codes(RT, RC), write_file_from_codes(RF, RC),
+        current_prolog_flag(executable, Exe),
+        format(atom(Cmd2), '~w run ~w go 2>&1', [Exe, RF]),
+        proc_run(Cmd2, 120000, CoCs, _), string_codes(Co, CoCs),
+        split_string(Co, "\n", "", CL),
+        findall(A-B, ( nth1(I, CL, A), nth1(I, SL, B), A \== B ), Diffs2), length(CL, NC),
+        check('...and the Cocolog writer''s clauses of them, run in Cocolog, answer each as swipl''s builtins do',
+              NC-Diffs2, 71-[])
+    ;   format("  SKIP the comparison: swipl 9.0.4 is not installed~n", [])
+    ).
+
+cvt_ir(55, value(S), R) :- !, ( string_length(S, 0) -> R = empty ; string_code(1, S, C), R = code(C) ).
+cvt_ir(_, value(S), value(S)) :- !.
+cvt_ir(_, raised_error(E), error(E)) :- !.
+cvt_ir(_, O, other(O)).
 
 %% Cocolog's notes on postfix operators, every row, held to swipl; and
 %% the gap of a Cocolog with no postfix operator.

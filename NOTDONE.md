@@ -78,8 +78,12 @@ out of this file; when a release finds a new one, it comes here.
   concatenation, a new string each time, as the IR says (normalize_space/2
   of a long text is quadratic). The Cocolog writer writes systems code
   with predicates, terms and records, not yet with a table, a host
-  function or a list. PL_get_text() is read with CVT_ATOMIC alone (the
-  flags normalize_space/2 gives it).
+  function or a list. PL_get_text() is read with any flags of its six
+  classes and CVT_EXCEPTION since 2.74.0 (through 2.73.0 CVT_ATOMIC
+  alone); CVT_VARIABLE, the CVT_WRITE flags, CVT_VARNOFAIL and a call
+  with no CVT_EXCEPTION (one that fails where swipl's returns FALSE) stay
+  open, and a list's code 0 or surrogate raises invalid_code in the IR,
+  whose strings hold neither, where swipl makes the text.
 - **swipl's own C read whole by cicilang** (2.37.0; measured again at
   2.57.1 with cicilang 1.6.165): coding/repo/c_facts.pl reads the
   fixture, the part of pl-thread.c the tests use, in under a second.

@@ -174,6 +174,25 @@ swipl_api_helper(pl_get_text_atomic,
         if(t_is(atomic, var(t)), [return(atomic_text(var(t)))], []),
         throw(t_compound(string("type_error"), [t_atom(string("atomic")), var(t)]))
     ])).
+%% (2.74.0) PL_get_text(T, &Text, Flags|CVT_EXCEPTION) for any flags of
+%% CVT_ATOM, CVT_STRING, CVT_LIST, CVT_INTEGER, CVT_RATIONAL and CVT_FLOAT
+%% (and the sets CVT_NUMBER, CVT_ATOMIC, CVT_ALL of them): a helper of
+%% its own each set, pl_get_text_mM, M the flags' mask, as swipl 9.0.4's
+%% PL_get_text() (src/os/pl-text.c) and codes_or_chars_to_buffer()
+%% (src/os/pl-codelist.c) read: each class in swipl's order, [] the empty
+%% text where CVT_LIST is given and else `[]', a list's first element
+%% deciding codes or characters, an unbound part an instantiation error,
+%% an element out of range type_error(character_code, E) (the first
+%% element's always) or type_error(character, E), and anything else the
+%% type error swipl's flags name (list, text, atomic or atom). Through
+%% 2.73.0 any flags but CVT_ATOMIC|CVT_EXCEPTION left the call open. A
+%% list's code 0 or surrogate raises invalid_code in the IR, whose strings
+%% hold neither, where swipl makes the text.
+swipl_api_helper(H, Def) :-
+    atom(H), atom_concat(pl_get_text_m, MA, H),
+    catch(atom_number(MA, M), _, fail), integer(M),
+    si_text_helper(H, M, Def).
+
 swipl_api_helper(unicode_separator,
     function(unicode_separator, [param(c, int)], bool, [
         if(binary(and, binary(ge, var(c), int(9)), binary(le, var(c), int(13))), [return(bool(true))], []),
@@ -687,6 +706,78 @@ si_term_arg(A, Ctx, E) :- si_expr(A, Ctx, E).
 %% output read in the same condition, an option given
 si_cond(C, Ctx, IC) :- si_cond(C, Ctx, [], IC).
 
+%% (2.74.0) the flags of a PL_get_text call: their names, each one a flag
+%% the helpers read (si_cvt_bits/2), CVT_EXCEPTION among them
+si_cvt_flags(id(N), [N]) :- !.
+si_cvt_flags(bin('|', A, B), Ns) :- !,
+    si_cvt_flags(A, NA), si_cvt_flags(B, NB), append(NA, NB, Ns).
+
+si_cvt_bits('CVT_ATOM', 1).
+si_cvt_bits('CVT_STRING', 2).
+si_cvt_bits('CVT_LIST', 4).
+si_cvt_bits('CVT_INTEGER', 8).
+si_cvt_bits('CVT_RATIONAL', 16).
+si_cvt_bits('CVT_FLOAT', 32).
+si_cvt_bits('CVT_NUMBER', 48).
+si_cvt_bits('CVT_ATOMIC', 51).
+si_cvt_bits('CVT_ALL', 55).
+si_cvt_bits('CVT_EXCEPTION', 0).
+
+%% the helper of a PL_get_text call's flags: CVT_ATOMIC's the 2.45.0 one
+si_cvt_helper(Fl, H) :-
+    si_cvt_flags(Fl, Ns),
+    memberchk('CVT_EXCEPTION', Ns),
+    forall(member(N, Ns), si_cvt_bits(N, _)),
+    foldl([N, M0, M]>>( si_cvt_bits(N, B), M is M0 \/ B ), Ns, 0, Mask),
+    Mask =\= 0,
+    (   Mask =:= 51 -> H = pl_get_text_atomic ; format(atom(H), 'pl_get_text_m~w', [Mask]) ).
+
+si_text_helper(H, M, function(H, [param(t, term)], string, Body)) :-
+    TE = t_atom(string("instantiation_error")),
+    (   M /\ 1 =\= 0
+    ->  (   M /\ 4 =\= 0 -> NilR = string("") ; NilR = atom_text(var(t)) ),
+        BA = [if(t_is(nil, var(t)), [return(NilR)], []),
+              if(t_is(atom, var(t)), [return(atom_text(var(t)))], [])]
+    ;   BA = []
+    ),
+    (   M /\ 2 =\= 0 -> BS = [if(t_is(string, var(t)), [return(atomic_text(var(t)))], [])] ; BS = [] ),
+    (   M /\ 24 =\= 0 -> BI = [if(t_is(integer, var(t)), [return(atomic_text(var(t)))], [])] ; BI = [] ),
+    (   M /\ 32 =\= 0 -> BF = [if(t_is(float, var(t)), [return(atomic_text(var(t)))], [])] ; BF = [] ),
+    (   M /\ 4 =\= 0
+    ->  Code = t_compound(string("type_error"), [t_atom(string("character_code")), var(h)]),
+        Char = t_compound(string("type_error"), [t_atom(string("character")), var(h)]),
+        BL = [if(t_is(nil, var(t)), [return(string(""))], []),
+              if(t_is(cons, var(t)),
+                 [ assign(l, var(t)),
+                   assign(codes, t_is(integer, head(var(l)))),
+                   assign(first, bool(true)),
+                   assign(s, string("")),
+                   while(t_is(cons, var(l)),
+                         [ assign(h, head(var(l))),
+                           assign(c, int(-1)),
+                           if(var(codes),
+                              [ if(t_is(integer, var(h)), [assign(c, int_value(var(h)))], []) ],
+                              [ if(t_is(atom, var(h)), [assign(c, atom_char(var(h)))], []) ]),
+                           if(binary(or, binary(lt, var(c), int(0)), binary(gt, var(c), int(1114111))),
+                              [ if(t_is(var, var(h)), [throw(TE)], []),
+                                if(binary(or, var(first), var(codes)), [throw(Code)], [throw(Char)]) ],
+                              []),
+                           assign(s, binary(concat, var(s), unary(char, var(c)))),
+                           assign(first, bool(false)),
+                           assign(l, tail(var(l))) ]),
+                   if(t_is(nil, var(l)), [return(var(s))], []),
+                   if(t_is(var, var(l)), [throw(TE)], []) ],
+                 [])]
+    ;   BL = []
+    ),
+    (   M /\ 4 =\= 0, M /\ 49 =:= 0 -> Exp = "list"
+    ;   M /\ 4 =\= 0 -> Exp = "text"
+    ;   M /\ 48 =\= 0 -> Exp = "atomic"
+    ;   Exp = "atom"
+    ),
+    append([[if(t_is(var, var(t)), [throw(TE)], [])], BA, BS, BI, BF, BL,
+            [throw(t_compound(string("type_error"), [t_atom(string(Exp)), var(t)]))]], Body).
+
 %% (2.45.0) `(rc = f(...))' as a condition: the assignment made before
 %% it, the condition the local's truth
 si_cond(assign('=', id(V), E), Ctx, _, binary(ne, var(V), int(0))) :-
@@ -696,8 +787,8 @@ si_cond(assign('=', id(V), E), Ctx, _, binary(ne, var(V), int(0))) :-
 %% PL_get_text(T, &V, CVT_ATOMIC|CVT_EXCEPTION): V the text, the call
 %% made before the condition (it raises where T is no atomic term)
 si_cond(call(id(F), [T, un('&', id(V)), Fl]), Ctx, _, bool(true)) :-
-    swipl_api(getter_text(F, 3), H), !,
-    (   Fl == bin('|', id('CVT_ATOMIC'), id('CVT_EXCEPTION')) -> true ; throw(si_open(system, [F])) ),
+    swipl_api(getter_text(F, 3), _), !,
+    (   si_cvt_helper(Fl, H) -> true ; throw(si_open(system, [F])) ),
     si_term_arg(T, Ctx, IT),
     si_pre_add(assign(V, call(H, [IT]))), si_env_add(V, string).
 si_cond(call(id(F), Args), Ctx, _, IE) :-

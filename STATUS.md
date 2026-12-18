@@ -12,6 +12,41 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.74.0: PL_get_text() read with any flags of its six classes
+
+NOTDONE.md's text kind entry: PL_get_text() was read with CVT_ATOMIC
+alone, the flags normalize_space/2 gives it; a call with any other flags
+left the program open. Now a call whose flags are any of CVT_ATOM,
+CVT_STRING, CVT_LIST, CVT_INTEGER, CVT_RATIONAL and CVT_FLOAT (and the
+sets CVT_NUMBER, CVT_ATOMIC and CVT_ALL of them) with CVT_EXCEPTION is
+read as a helper of its own, `pl_get_text_mM`, M the flags' mask
+(`si_cvt_helper/2`, `si_text_helper/3` in swipl_ir.pl), written from
+swipl 9.0.4's PL_get_text() (src/os/pl-text.c) and
+codes_or_chars_to_buffer() (src/os/pl-codelist.c): each class in swipl's
+order; `[]` the empty text where CVT_LIST is given and else `[]`; a
+list's first element deciding codes or characters; an unbound part an
+instantiation error; an element out of range
+type_error(character_code, E), the first element's always, or
+type_error(character, E); anything else the type error the flags name
+(list, text, atomic or atom). CVT_ATOMIC's helper is still 2.45.0's, so
+normalize_space/2's program is as it was.
+
+Still open: CVT_VARIABLE, the CVT_WRITE flags, CVT_VARNOFAIL and a call
+with no CVT_EXCEPTION (where swipl's returns FALSE and the caller
+fails); and a list's code 0 or surrogate, which the IR's strings hold
+neither of, raises invalid_code where swipl makes the text.
+
+Its checks: test/repo.pl, a section of its own: a call's flags name its
+helper (open for the flags still open); the helpers of the flags
+text_to_string/2, string_codes/2 and get_string_code/3 read with answer
+24 terms as those swipl builtins do (coding/repo/fixtures/cvt_text.pl,
+run by swipl), in the IR's reference and as the Cocolog writer's clauses
+run in Cocolog.
+
+PROVED: test/repo.pl GREEN (321 checks); `run-tests.sh version` and
+`coding` GREEN; two arms RED (2.73.0's flag rule; a wrong type in the
+helper's error).
+
 ## 2.73.0: the coding endpoint's prompts have the process groups
 
 NOTDONE.md's project frame entry: the loop works as a project since
