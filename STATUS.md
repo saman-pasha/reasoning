@@ -12,6 +12,42 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## Run N: 2.69.1 live, every goal as swipl's at attempt 1 (reasoning stays 2.69.1)
+
+Run N was run M's loop (27 goals, rounds 3, calls 12, effort low,
+tokens(150000), the model and API of runs L and M, the register run M
+left) on 2.69.1's code. Result: **accepted at attempt 1, all 27 goals
+answered as swipl's**, the regression set held, the module's case and the
+test file swipl also runs green. 5 model calls, 38 375 tokens, about a
+minute. Of the runs of the 27 goals before it, only run L was accepted,
+at its third attempt with 6 calls; run M gave up.
+
+Why at attempt 1:
+
+- **2.69.1's role words.** The question said of
+  `PL_thread_info_t->detached`: read as a truth in a condition and
+  written, the meanings that fit are `none` and `value(V)`. The model gave
+  `value(same(detached))`, the option's value, where runs L and M gave a
+  table. Its pthread_attr_setdetachstate() was again a call of
+  thread_detach/1 (run M's), now made under swipl's test.
+- **The lessons' question before the build (2.65.0) with the register
+  2.69.0 checked.** The first round gave `symbol_thread_handle` a gap, as
+  run M's attempt 2 had; the register held run M's correction, which the
+  lessons' check (2.69.0) had found to help (put back, it moved goals 23,
+  25 and 28). The question named it, and the model gave the integer test
+  and `isTextAtom` an atom test before anything was built.
+
+Documented on the loop's branch: STATUS.md, NOTDONE.md, the version
+3.82.3, the module and the test file, 504 lines added, all of them the
+reasoning's (share 100 %). **The finalizing pieces (2.69.0) live:**
+version, STATUS.md, NOTDONE.md and the commit done; COMPAT.md
+not_needed, as every goal answered as swipl's. The lessons: every piece
+done at attempt 1, no correction (no cycle ran). The register is the one
+the run left.
+
+Not exercised: the fault finder and the repair question (attempt 1 was
+accepted); 2.62.0's question after an attempt that was not built.
+
 ## 2.69.1: run M's finding, a field set to a value given a table
 
 swipl's C sets `info->detached = detached` and tests `if
