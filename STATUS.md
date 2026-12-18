@@ -12,6 +12,63 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.65.0: run J's three gaps
+
+Run J (2.64.0, live) found three gaps; the owner asked to fix them.
+
+**1. The cost is held by the call.** 2.64.0's stop rule took the next
+attempt to cost as the last one; run J's attempt 2 was dear (two new
+helpers, 13 new keys, three more rounds), so the loop stopped before the
+question that would have named its wrong fact. Now:
+
+- the next attempt is not started where its first call, at the mean of the
+  calls so far, would pass `tokens(T)` (`loop_token_means/3`; run J: 86 126
+  in 5 calls, the next call 17 225, so attempt 3 would start);
+- each call inside an attempt is held to the calls and the tokens: the
+  attempts' tokens, this attempt's so far and one call more at the mean
+  (`loop_call_fits/5`, in every round of the knowledge step, the library
+  kind's and the system kind's);
+- `controlled(N)` forecasts the rounds left at the mean attempt.
+
+**2. The check before the build** (`loop_facts_check/13`,
+`loop_unwanted_made/4`, `knowledge_check_prompt/5`). After an attempt's
+rounds, a raise the program makes on a branch that facts given in this
+attempt decide (swipl_ir's `made` notes), and that no goal of the
+specification wants, is asked about at once, before the build: the
+question names the raise and its facts. Run J's attempt 2 gave
+`isTextAtom` `value(bool(false))`, which makes the program raise
+`type_error(thread, _)` for every atom `inherit_from` names; no goal wants
+that raise. Since 2.59.0 such a raise was named only in the next
+attempt's question, after a build.
+
+**3. The lessons of earlier runs** (`loop_lesson_fixes/3`,
+`loop_lessons_due/4`, `loop_facts_lessons/12`, `knowledge_lessons_prompt/5`).
+The lessons now hold the facts the cycles corrected: a key a cycle's
+attempt gave another meaning than the attempt before, where its pieces
+then had fewer goals that differ, `wrong(Item, Key, Meaning, Corrected)`.
+The register keeps them (one in the place of a key's like meaning: a gap
+for a gap). An attempt that gives a fact with a meaning an earlier run
+corrected asks about it at once, the correction named. The reasoning's
+register (`coding/repo/risks.pl`) holds run J's five corrections, computed
+by this rule from run J's rows: `aliasThread` and `get_thread` from a gap
+to `helper`, and `create_thread_handle`, `unify_thread_id` and
+`PL_thread_info_t->pl_tid`. Run I and run J both gave the first two as
+gaps at attempt 1.
+
+The extra questions are numbered apart (`facts-prompt-20-N` the check,
+`-30-N` the lessons, their follow-up rounds 21, 22, 31 and 32).
+
+Its checks: test/repo.pl's section "the work breakdown, its schedule and
+risks, and the phases": the stop rule by the call (tokens(8000) goes on
+where 2.64.0 stopped, tokens(7000) stops), each call held, the forecast at
+the mean attempt, the check before the build (a raise a goal wants, or of
+facts the attempt began with, is not asked) and its question, the
+corrections (no new key, no unchanged key, no change of a cycle whose
+pieces differed as much), the register's replacement, a fact due for its
+lesson (a gap for a gap) and the question.
+
+PROVED: test/repo.pl GREEN (288 checks); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (9 checks: still three calls, the new questions asked none there); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; eight arms RED (the stop rule by the call, each call held, the forecast at the mean, the wanted raise in the check, an unchanged key as a correction, a cycle that did not help as one, the register's replacement, a gap for a gap). No live run of 2.65.0 yet.
+
 ## Run J: the project frame live (reasoning stays 2.64.0)
 
 Run J was run I's loop (27 goals, rounds 3, calls 12, effort low) on

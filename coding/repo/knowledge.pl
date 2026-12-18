@@ -41,6 +41,8 @@
           [ knowledge_prompt/3,
             knowledge_repair_prompt/5,
             knowledge_repair_prompt/6,
+            knowledge_check_prompt/5,
+            knowledge_lessons_prompt/5,
             knowledge_parse/4,
             knowledge_misfits/1,
             knowledge_fact/1,
@@ -269,6 +271,43 @@ knowledge_repair_prompt(ask(N/A, CName, _, CText, Module, Rows, SibText), Facts,
     format(atom(User),
 '# The task~n~nThe reasoning made Cocolog''s predicate ~w/~w, in ~w, from swipl''s own C function ~w() below and the facts that follow. Built, it still answers these goals otherwise than swipl:~n~n~w~n~nWhich facts are wrong? Give each of them again, corrected, as a fact line; give no fact that is right.~n~n~w# The facts~n~n```~n~w~n```~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
            [N, A, Place, CName, Differs, DropsT, FactsT, Meanings, CText, TargetT]).
+
+%% (2.65.0) THE CHECK BEFORE THE BUILD: the program the facts make raises,
+%% on a branch facts of this attempt decide, what no goal of the
+%% specification wants (made(Formal, Key-Meaning pairs))
+knowledge_check_prompt(ask(N/A, CName, _, CText, Module, Rows, SibText), Facts, Made, System, User) :-
+    kn_system(System),
+    kn_place(Module, Place),
+    kn_meanings(N/A, CName, Meanings),
+    findall(L, ( member(F, Facts), format(atom(L), '~q.', [F]) ), Ls),
+    atomic_list_concat(Ls, '\n', FactsT),
+    kn_target_text(Module, Rows, SibText, TargetT),
+    findall(L, ( member(made(S, KMs), Made), kn_shape_text(S, ST),
+                 findall(Q, ( member(K-M, KMs), format(atom(Q), '`~w` (given `~q`)', [K, M]) ), Qs),
+                 atomic_list_concat(Qs, ', ', QT),
+                 format(atom(L), '- the program raises `~w` on the branch a condition takes that ~w decide, and swipl raises it for none of the goals: give what each is in Cocolog (a value, a call, a helper), so that the condition is decided as swipl''s is', [ST, QT]) ),
+            MLs),
+    atomic_list_concat(MLs, '\n', MT),
+    format(atom(User),
+'# The task~n~nThe reasoning made Cocolog''s predicate ~w/~w, in ~w, from swipl''s own C function ~w() below and the facts that follow. Before it is built, the reasoning checks the program against the goals of its specification, and finds a raise that no goal wants.~n~n# The raises no goal wants~n~nOne or more of the facts named in each line is wrong:~n~n~w~n~nWhich facts are wrong? Give each of them again, corrected, as a fact line; give no fact that is right.~n~n# The facts~n~n```~n~w~n```~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
+           [N, A, Place, CName, MT, FactsT, Meanings, CText, TargetT]).
+
+%% (2.65.0) THE LESSONS OF EARLIER RUNS: facts given a meaning an earlier
+%% run of the item corrected, lesson(Key, Meaning, Old, Corrected)
+knowledge_lessons_prompt(ask(N/A, CName, _, CText, Module, Rows, SibText), Facts, Lessons, System, User) :-
+    kn_system(System),
+    kn_place(Module, Place),
+    kn_meanings(N/A, CName, Meanings),
+    findall(L, ( member(F, Facts), format(atom(L), '~q.', [F]) ), Ls),
+    atomic_list_concat(Ls, '\n', FactsT),
+    kn_target_text(Module, Rows, SibText, TargetT),
+    findall(L, ( member(lesson(K, M, Old, New), Lessons),
+                 format(atom(L), '- `~w`: given `~q` now; an earlier run gave it `~q`, and corrected it to `~q`, after which more goals answered as swipl''s', [K, M, Old, New]) ),
+            LLs),
+    atomic_list_concat(LLs, '\n', LT),
+    format(atom(User),
+'# The task~n~nThe reasoning makes Cocolog''s predicate ~w/~w, in ~w, from swipl''s own C function ~w() below and the facts that follow. Before it is built, the reasoning compares the facts with the lessons of its earlier runs of this predicate.~n~n# The lessons~n~n~w~n~nCheck each fact named. Give each one that is wrong again, corrected, as a fact line; give no fact that is right.~n~n# The facts~n~n```~n~w~n```~n~n~w~n~n# swipl''s C (SWI-Prolog 9.0.4, BSD-2-Clause)~n~n```c~n~w~n```~n~n~w~n',
+           [N, A, Place, CName, LT, FactsT, Meanings, CText, TargetT]).
 
 %% the raises the facts keep out: each with the facts of its condition,
 %% one or more of which is wrong; '' where there is none

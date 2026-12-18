@@ -2705,7 +2705,7 @@ facts_pmbok(Pm, RiskF) :-
     ),
     check('the control after attempt 1: the calls, no token limit, the facts attempt 1 gave, no piece broken',
           C1-FS-CW-Br, 2-no_limit-many-[]),
-    (   memberchk(lessons-lessons(Ls, _, _), Pm)
+    (   memberchk(lessons-lessons(Ls, _, _, _), Pm)
     ->  findall(Id-Out, member(lesson(Id, _, Out, _), Ls), IOs)
     ;   IOs = none
     ),
@@ -2868,6 +2868,7 @@ wbs_section :-
                 closing, closing, closing, closing, closing, closing]),
     wbs_schedules(Tree, Rq),
     wbs_control,
+    wbs_gaps65,
     wbs_versions.
 
 %% (2.64.0) the schedule: where more pieces under the root are open than
@@ -2925,11 +2926,89 @@ wbs_control :-
                  loop:loop_lesson_outcome('2', NS, O) ), Outs),
     scratch(RD), atom_concat(RD, '/risks.pl', RF),
     atom_codes('risks([risk(i,a,1,x),risk(i,b,1,y),risk(other,z,3,w)]).\n', RC), write_file_from_codes(RF, RC),
-    loop:loop_risks_write(RF, i, [lesson('1', a, open, 0), lesson('2', b, done(1), 1), lesson('3', c, done(2), 1)]),
+    loop:loop_risks_write(RF, i, [lesson('1', a, open, 0), lesson('2', b, done(1), 1), lesson('3', c, done(2), 1)], []),
     (   loop_read_kept(RF, risks(All)) -> findall(I-Nm-Sc, member(risk(I, Nm, Sc, _), All), Rs) ; Rs = none ),
     check('the lessons: a piece done from the attempt it stayed done at, else open; the register: open +2, done after attempt 1 +1, done at attempt 1 -1, another item''s kept',
           Outs-Rs, [done(2), open, done(1)]-[other-z-3, i-a-3, i-c-1]),
     retractall(loop_row(T, _, _, _)).
+
+%% (2.65.0) run J's three gaps: the cost forecast by the call, the check
+%% before the build, the lessons of earlier runs
+wbs_gaps65 :-
+    T = gaps65_check,
+    retractall(loop_row(T, _, _, _)),
+    assertz(loop_row(T, 1, chosen, config([]))),
+    assertz(loop_row(T, 2, patched(1), patch(nofile, 1, [], written, model(1, 600, 400)))),
+    assertz(loop_row(T, 3, tested(1), results(measured, [3], [], [], none))),
+    assertz(loop_row(T, 4, patched(2), patch(nofile, 1, [], written, model(3, 3000, 2000)))),
+    assertz(loop_row(T, 5, tested(2), results(measured, [3], [], [], none))),
+    assertz(loop_row(T, 6, checked(2), checked([], []))),
+    ( loop:loop_after_tested(T, [rounds(3), calls(12), tokens(8000)], 2, cycle, N1) -> true ; N1 = none ),
+    ( loop:loop_after_tested(T, [rounds(3), calls(12), tokens(7000)], 2, cycle, N2) -> true ; N2 = none ),
+    check('the stop rule by the call: 6000 tokens in 4 calls, the next call 1500 at their mean; tokens(8000) goes on (2.64.0 took the last attempt''s 5000 and stopped), tokens(7000) stops',
+          N1-N2, cycle(3)-given_up(tokens(6000))),
+    loop:loop_attempt_tokens_start,
+    ( loop:loop_call_fits(T, [tokens(8000)], 4, 0, 12) -> F1 = fits ; F1 = no ),
+    ( loop:loop_call_fits(T, [tokens(7000)], 4, 0, 12) -> F2 = fits ; F2 = no ),
+    ( loop:loop_call_fits(T, [], 4, 8, 12) -> F3 = fits ; F3 = no ),
+    check('each call of an attempt held to the limit: its tokens so far and one call more at the mean; and to the calls',
+          [F1, F2, F3], [fits, no, no]),
+    ( loop_do(T, [rounds(3), calls(12), tokens(8000)], controlled(2)) -> true ; true ),
+    ( loop_data(T, controlled(2), control(_, _, Fc, _, _)) -> true ; Fc = none ),
+    check('the forecast for the round left at the mean attempt (3000): over, not stop', Fc, forecast(9000, over)),
+    retractall(loop_row(T, _, _, _)),
+    %% the check before the build
+    scratch(D),
+    atom_concat(D, '/spec.pl', SF),
+    atom_codes('spec(a,b,c,[g(1,\'thread_create(true, _, [inherit_from(nosuch)])\',batch,x)])-[required(p,1,\'error(existence_error(thread,nosuch))\')].\n', SC),
+    write_file_from_codes(SF, SC),
+    assertz(loop_row(T, 1, specified, spec(SF, 1, 0, [1], []))),
+    nb_setval('$si_dropped', [made([type_error(thread, '_')], [isTextAtom-value(bool(false))]),
+                              made([existence_error(thread, '_')], ['THREAD_STATUS_INVALID'-value(bool(false))]),
+                              made([type_error(thread, '_')], [old-value(1)])]),
+    ( loop:loop_unwanted_made(T, thread_create/3, [fact(old, value(1))], Made) -> true ; Made = none ),
+    check('the check before the build: a raise the attempt''s new facts decide and no goal wants (not one a goal wants, nor one of facts the attempt began with)',
+          Made, [made(type_error(thread, '_'), [isTextAtom-value(bool(false))])]),
+    nb_setval('$si_dropped', []),
+    retractall(loop_row(T, _, _, _)),
+    Ask = ask(thread_create/3, pl_thread_create, [], 'int x;', thread, [], ''),
+    (   knowledge_check_prompt(Ask, [fact(isTextAtom, value(bool(false)))], Made, _, U1),
+        sub_atom(U1, _, _, _, 'finds a raise that no goal wants'), sub_atom(U1, _, _, _, '`isTextAtom` (given `value(bool(false))`)')
+    ->  CP = said ; CP = none ),
+    check('the check''s question names the raise and its facts', CP, said),
+    %% the lessons: the facts a cycle corrected, kept in the register, and
+    %% asked again where an attempt gives them as before
+    atom_concat(D, '/f1.pl', FF1), atom_concat(D, '/f2.pl', FF2),
+    atom_codes('[fact(a,gap(x)),fact(b,value(1)),fact(c,helper)].\n', C1), write_file_from_codes(FF1, C1),
+    atom_codes('[fact(a,helper),fact(b,value(1)),fact(c,helper),fact(d,value(2))].\n', C2), write_file_from_codes(FF2, C2),
+    assertz(loop_row(T, 1, chosen, config([]))),
+    assertz(loop_row(T, 2, patched(1), patch(FF1, 1, [], written, model(1, 1, 1)))),
+    assertz(loop_row(T, 3, tested(1), results(measured, [5, 6, 9], [], [], none))),
+    assertz(loop_row(T, 4, cycle(2), cycle('3', p3, [5, 6], none, schedule(2, [])))),
+    assertz(loop_row(T, 5, patched(2), patch(FF2, 1, [], written, model(1, 1, 1)))),
+    assertz(loop_row(T, 6, tested(2), results(measured, [9], [], [], none))),
+    atom_concat(D, '/f3.pl', FF3),
+    atom_codes('[fact(a,helper),fact(b,value(1)),fact(c,sibling),fact(d,value(2))].\n', C3), write_file_from_codes(FF3, C3),
+    assertz(loop_row(T, 7, cycle(3), cycle('4', p4, [9], none, schedule(1, [])))),
+    assertz(loop_row(T, 8, patched(3), patch(FF3, 1, [], written, model(1, 1, 1)))),
+    assertz(loop_row(T, 9, tested(3), results(measured, [9], [], [], none))),
+    ( loop:loop_lesson_fixes(T, i, Fixes) -> true ; Fixes = none ),
+    check('the facts a cycle corrected: a key given otherwise where its pieces then differed less (no new key, no key unchanged, no change of a cycle whose pieces differed as much after it)',
+          Fixes, [wrong(i, a, gap(x), helper)]),
+    retractall(loop_row(T, _, _, _)),
+    atom_concat(D, '/risks.pl', RF),
+    atom_codes('risks([risk(i,p,1,x),wrong(i,a,gap(y),sibling),wrong(i,e,none,helper),wrong(other,a,gap(z),helper)]).\n', RC), write_file_from_codes(RF, RC),
+    loop:loop_risks_write(RF, i, [], [wrong(i, a, gap(x), helper)]),
+    (   loop_read_kept(RF, risks(All)) -> findall(W, ( member(W, All), W = wrong(_, _, _, _) ), Ws) ; Ws = none ),
+    check('the register keeps the corrections: one in the place of a key''s like meaning (a gap for a gap), the others kept',
+          Ws, [wrong(i, e, none, helper), wrong(other, a, gap(z), helper), wrong(i, a, gap(x), helper)]),
+    ( loop:loop_lessons_due([item(i), risks(RF)], [fact(b, value(1))], [fact(a, gap('not supported')), fact(b, value(1)), fact(e, helper)], Due) -> true ; Due = none ),
+    check('a fact the attempt gave as an earlier run did before its correction is due (a gap for a gap); one given as corrected is not',
+          Due, [lesson(a, gap('not supported'), gap(x), helper)]),
+    (   knowledge_lessons_prompt(Ask, [fact(a, gap(n))], Due, _, U2),
+        sub_atom(U2, _, _, _, 'an earlier run gave it `gap(x)`, and corrected it to `helper`')
+    ->  LP = said ; LP = none ),
+    check('the lessons'' question names the earlier meaning and its correction', LP, said).
 
 %% the version bumped where the repository has one, in the file its rule names
 wbs_versions :-

@@ -49,6 +49,12 @@
 %%                     rounds left, more than one piece (the schedule)
 %%     focus(N)        the part of the plan attempt N works on, noted
 %%                     before its call (loop_focus_seq/6, 2.30.4)
+%%     patched(N)      (2.65.0, with knowledge(facts): after its rounds, a
+%%                     fact an earlier run corrected given again is asked
+%%                     about with the correction named, and a raise the
+%%                     new facts make that no goal wants is asked about
+%%                     before the build; each call held to the calls and
+%%                     the tokens)
 %%     patched(N)      the model's edits, applied on a branch of their own
 %%                     (loop/TASK/N, from the attempt before it), with the
 %%                     writer's test file: test/files/SLUG.pl, the
@@ -283,15 +289,60 @@ loop_after_tested(Task, Options, N, Step, Next) :-
     ;   loop_opt(Options, rounds(Rounds), 3),
         loop_opt(Options, calls(Calls), 4),
         loop_calls(Task, Used),
-        loop_tokens(Task, UsedT, LastT),
+        loop_tokens(Task, UsedT, _),
         (   N >= Rounds -> Next = given_up(rounds(N))
         ;   Used >= Calls -> Next = given_up(calls(Used))
-        %% (2.64.0) the cost's stop rule: the next attempt, costing as the
-        %% last, would pass the tokens the configuration gives
-        ;   memberchk(tokens(TL), Options), number(TL), UsedT + LastT > TL -> Next = given_up(tokens(UsedT))
+        %% (2.64.0) the cost's stop rule: the next attempt would pass the
+        %% tokens the configuration gives; since 2.65.0 where its first
+        %% call, at the mean of the calls so far, would (2.64.0: costing as
+        %% the last attempt; each call inside it is held to the limit,
+        %% loop_call_fits/5)
+        ;   memberchk(tokens(TL), Options), number(TL), loop_token_means(Task, PCT, _), UsedT + PCT > TL -> Next = given_up(tokens(UsedT))
         ;   N1 is N + 1, Next =.. [Step, N1]
         )
     ).
+
+%% (2.65.0) one more call of the model fits the loop's limits: its calls
+%% (Used0 the attempts' before this one, Now this attempt's), and where
+%% tokens(T) is set its tokens: the attempts' before this one, this
+%% attempt's so far, and one call more at the mean of the calls so far.
+%% Run J: a limit held by whole attempts, each costing as the last, stopped
+%% the loop before the question that would have named its wrong fact.
+loop_call_fits(Task, Options, Used0, Now, Calls) :-
+    Used0 + Now < Calls,
+    (   memberchk(tokens(T), Options), number(T)
+    ->  loop_tokens(Task, UsedT, _),
+        loop_attempt_tokens(AT),
+        K is Used0 + Now,
+        ( K > 0 -> PC is (UsedT + AT) // K ; PC = 0 ),
+        UsedT + AT + PC =< T
+    ;   true
+    ).
+
+%% the model's tokens since the attempt began
+loop_attempt_tokens_start :-
+    loop_live_tokens(T0),
+    nb_setval('$loop_facts_tok0', T0).
+
+loop_attempt_tokens(AT) :-
+    loop_live_tokens(T1),
+    ( nb_current('$loop_facts_tok0', T0) -> true ; T0 = T1 ),
+    AT is max(0, T1 - T0).
+
+loop_live_tokens(T) :-
+    reason_live_stats(S),
+    ( memberchk(prompt_tokens-P, S) -> true ; P = 0 ),
+    ( memberchk(completion_tokens-C, S) -> true ; C = 0 ),
+    T is P + C.
+
+%% (2.65.0) the mean of the model's tokens a call and an attempt, from the
+%% attempts' rows
+loop_token_means(Task, PerCall, PerAttempt) :-
+    loop_tokens(Task, Used, _),
+    loop_calls(Task, Calls),
+    findall(N, loop_row(Task, _, patched(N), _), Ns), length(Ns, NA),
+    ( Calls > 0 -> PerCall is Used // Calls ; PerCall = 0 ),
+    ( NA > 0 -> PerAttempt is Used // NA ; PerAttempt = 0 ).
 
 %% (2.64.0) the model's tokens: Used all the attempts', Last the last
 %% attempt's (0 before any)
@@ -877,19 +928,21 @@ loop_plan_text(Task, Item, schedule(R, K), Tree, budget(T, PA), quality(NA, NR, 
            [Item, NA, NR, Cm, V, AT, WT, R, K, T, PA, NA, NR, Cs, CL, RF, RT]).
 
 %% (2.64.0) MONITORING AND CONTROLLING after each check: the tokens and
-%% calls used against the budget, their forecast for the rounds left (each
-%% costing as the last), the facts the attempt changed, the pieces it
-%% broke (the next cycle's first). Forecast's state: within, over (the
-%% rounds left would pass the tokens), stop (the next attempt would), or
-%% no_limit.
+%% calls used against the budget, their forecast for the rounds left (since
+%% 2.65.0 each at the mean of the attempts so far; 2.64.0: as the last),
+%% the facts the attempt changed, the pieces it broke (the next cycle's
+%% first). Forecast's state: within, over (the rounds left would pass the
+%% tokens), stop (the next attempt's first call would, at the mean of the
+%% calls), or no_limit.
 loop_do(Task, Options, controlled(N)) :-
     loop_tokens(Task, Used, Last),
     loop_calls(Task, Calls),
+    loop_token_means(Task, PC, PA),
     loop_opt(Options, tokens(T), none), loop_opt(Options, calls(K), 4), loop_opt(Options, rounds(R), 3),
     Left is max(0, R - N),
-    Forecast is Used + Left * Last,
+    Forecast is Used + Left * PA,
     (   number(T)
-    ->  ( Used + Last > T -> CS = stop ; Forecast > T -> CS = over ; CS = within )
+    ->  ( Used + PC > T -> CS = stop ; Forecast > T -> CS = over ; CS = within )
     ;   CS = no_limit
     ),
     loop_facts_changed(Task, N, Changed),
@@ -917,7 +970,10 @@ loop_facts_changed(Task, N, Keys) :-
 %% worked on it. Where the configuration names a risk register, each
 %% piece's score there moves: open +2, done after attempt 1 +1, done at
 %% attempt 1 -1 (none below 0); the register is written again. The
-%% lessons are a text of the keep directory too.
+%% lessons are a text of the keep directory too. Since 2.65.0 they hold
+%% the facts its cycles corrected (loop_lesson_fixes/3), and the register
+%% keeps them: the next run asks again a fact given as an earlier run
+%% gave it before its correction (loop_facts_lessons/12).
 loop_do(Task, Options, lessons) :-
     memberchk(item(Item), Options),
     loop_wbs_tree(Task, node(_, _, _, Top)),
@@ -928,13 +984,16 @@ loop_do(Task, Options, lessons) :-
               loop_lesson_outcome(Id, NSs, Out),
               loop_piece_cycles(Task, Id, Cy) ),
             Ls),
+    loop_lesson_fixes(Task, Item, Fixes),
     loop_opt(Options, risks(RF), none),
-    (   RF == none -> true ; loop_risks_write(RF, Item, Ls) ),
+    (   RF == none -> true ; loop_risks_write(RF, Item, Ls, Fixes) ),
     findall(L, ( member(lesson(Id, Nm, Out, Cy), Ls), format(atom(L), '- `~w` ~w: ~w, ~w cycle(s) worked on it', [Id, Nm, Out, Cy]) ), TLs),
     atomic_list_concat(TLs, '\n', TL),
-    format(atom(Text), '# The lessons of ~w~n~n~w~n~nThe risk register: ~w.~n', [Item, TL, RF]),
+    findall(L, ( member(wrong(_, K, O, Nw), Fixes), format(atom(L), '- `~w`: `~q` corrected to `~q`', [K, O, Nw]) ), FLs),
+    ( FLs == [] -> FL = '(none)' ; atomic_list_concat(FLs, '\n', FL) ),
+    format(atom(Text), '# The lessons of ~w~n~n~w~n~n## The facts the cycles corrected~n~n~w~n~nThe risk register: ~w.~n', [Item, TL, FL, RF]),
     loop_keep_text(Task, Options, lessons, 0, Text, File),
-    loop_note(Task, lessons, lessons(Ls, RF, File)).
+    loop_note(Task, lessons, lessons(Ls, Fixes, RF, File)).
 
 %% done(K): done after attempt K and every check after it; else open
 loop_lesson_outcome(Id, NSs, Out) :-
@@ -956,8 +1015,30 @@ loop_piece_cycles(Task, Id, Cy) :-
             Ns0),
     sort(Ns0, Ns), length(Ns, Cy).
 
-%% the register written again: the item's scores moved by its lessons
-loop_risks_write(RF, Item, Ls) :-
+%% (2.65.0) the facts the cycles corrected: a key that attempt K (a
+%% cycle's, K >= 2) gave another meaning than attempt K - 1 did, where
+%% both were measured and attempt K's pieces had fewer goals that differ
+%% after it than before: wrong(Item, Key, Meaning, Corrected)
+loop_lesson_fixes(Task, Item, Fixes) :-
+    loop_rows(Task, Rows),
+    findall(wrong(Item, Key, Old, New),
+            ( member(_-cycle(K)-_, Rows),
+              loop_cycle_ids(Task, K, _, _, PIds),
+              K0 is K - 1,
+              loop_data(Task, tested(K0), results(R0, A0, _, _, _)), loop_measured(R0),
+              loop_data(Task, tested(K), results(R1, A1, _, _, _)), loop_measured(R1),
+              include([I]>>memberchk(I, PIds), A0, D0), include([I]>>memberchk(I, PIds), A1, D1),
+              length(D0, N0), length(D1, N1), N1 < N0,
+              loop_data(Task, patched(K0), patch(F0, _, _, _, _)), catch(loop_read_kept(F0, Fs0), _, fail),
+              loop_data(Task, patched(K), patch(F1, _, _, _, _)), catch(loop_read_kept(F1, Fs1), _, fail),
+              member(fact(Key, New), Fs1), memberchk(fact(Key, Old), Fs0), Old \== New ),
+            Fixes0),
+    sort(Fixes0, Fixes).
+
+%% the register written again: the item's scores moved by its lessons, and
+%% (2.65.0) its corrections, each in the place of one of the same key and
+%% a meaning like it
+loop_risks_write(RF, Item, Ls, Fixes) :-
     (   catch(loop_read_kept(RF, risks(All0)), _, fail) -> true ; All0 = [] ),
     findall(risk(Item, Nm, Sc, Note),
             ( member(lesson(_, Nm, Out, Cy), Ls),
@@ -969,8 +1050,13 @@ loop_risks_write(RF, Item, Ls) :-
               ;   Out = done(K), format(atom(Note), 'done at attempt ~w of the last run', [K])
               ) ),
             New),
-    findall(X, ( member(X, All0), X = risk(I, Nm, _, _), \+ ( I == Item, member(lesson(_, Nm, _, _), Ls) ) ), Kept),
-    append(Kept, New, All),
+    findall(X, ( member(X, All0),
+                 (   X = risk(I, Nm, _, _) -> \+ ( I == Item, member(lesson(_, Nm, _, _), Ls) )
+                 ;   X = wrong(I, K, O, _) -> \+ ( I == Item, member(wrong(_, K, O2, _), Fixes), loop_meaning_like(O2, O) )
+                 ;   true
+                 ) ),
+            Kept),
+    append([Kept, New, Fixes], All),
     format(atom(A), '~q.~n', [risks(All)]),
     atom_codes(A, Cs),
     write_file_from_codes(RF, Cs).
@@ -1072,6 +1158,7 @@ loop_facts_attempt(Task, Options, N, K) :-
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
     loop_facts_last(Task, N, Facts0),
     nb_setval('$loop_facts_calls', 0),
+    loop_attempt_tokens_start,
     reason_live_stats(S0),
     loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result),
     reason_live_stats(S1),
@@ -1133,6 +1220,7 @@ loop_library_attempt(Task, Options, N, Name, Src) :-
     loop_git(W, ['checkout -q -f -B ', Branch, ' ', From], _),
     loop_facts_last(Task, N, Facts0),
     nb_setval('$loop_facts_calls', 0),
+    loop_attempt_tokens_start,
     reason_live_stats(S0),
     lk_callees(Src, Callees),
     atom_concat(W, '/cocolog', Exe),
@@ -1209,6 +1297,7 @@ loop_system_attempt(Task, Options, N, Kind) :-
     loop_system_misplaced(W, Ps, Misplaced),
     loop_facts_last(Task, N, Facts0),
     nb_setval('$loop_facts_calls', 0),
+    loop_attempt_tokens_start,
     nb_setval('$loop_facts_hist', []),
     (   Misplaced \== [] -> R = misplaced(Misplaced), Facts = Facts0
     ;   loop_system_rounds(Task, Options, N, 1, Kind, Facts0, Facts, R)
@@ -1269,7 +1358,7 @@ loop_system_rounds(Task, Options, N, R, Kind, Facts0, Facts, Result) :-
     nb_getval('$loop_facts_calls', Now),
     (   R0 = open(Missing, Opens), memberchk(knowledge(facts), Options),
         loop_facts_to_ask(Missing, Ks), Ks \== [],
-        R =< 3, Used0 + Now < Calls
+        R =< 3, loop_call_fits(Task, Options, Used0, Now, Calls)
     ->  Kind = system([PI-CName|_], Src, _),
         read_file_to_codes(Src, SCs), atom_codes(CText, SCs),
         swipl_ir_roles(Roles),
@@ -1300,7 +1389,7 @@ loop_library_rounds(Task, Options, N, R, Name, Src, Missing, Differs, Facts0, Fa
     loop_opt(Options, calls(Calls), 4),
     loop_calls(Task, Used0),
     nb_getval('$loop_facts_calls', Now),
-    (   Ask \== [], R =< 3, Used0 + Now < Calls
+    (   Ask \== [], R =< 3, loop_call_fits(Task, Options, Used0, Now, Calls)
     ->  lk_prompt(Name, Src, Ask, Sys, User0),
         (   Differs == '' -> User = User0
         ;   format(atom(User), '~w~n# The goals that still answer otherwise than swipl~n~nThe library carried with the facts of the last attempt still answers these goals otherwise than swipl''s; give every fact again, the wrong ones corrected.~n~n~w~n', [User0, Differs])
@@ -1353,7 +1442,106 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     ->  loop_facts_repair(Task, Options, N, 0, [], Ask, Text, CName, Os, Spec, PI, Differs, Facts0, Facts1)
     ;   Facts1 = Facts0
     ),
-    loop_facts_rounds(Task, Options, N, 1, Ask, Text, CName, Os, Facts1, Facts, Result).
+    loop_facts_rounds(Task, Options, N, 1, Ask, Text, CName, Os, Facts1, Facts2, Result2),
+    %% (2.65.0) the lessons of earlier runs, then the check before the
+    %% build
+    loop_facts_lessons(Task, Options, N, Ask, Text, CName, Os, Facts0, Facts2, Result2, Facts3, Result3),
+    loop_facts_check(Task, Options, N, Ask, Text, CName, Os, PI, Facts0, Facts3, Result3, Facts, Result).
+
+%% (2.65.0) the rounds' numbers: 1 to 3 the attempt's, 21 and 22 after
+%% the check before the build, 31 and 32 after the lessons' question
+loop_round_ok(R) :- ( R =< 3 -> true ; between(21, 22, R) -> true ; between(31, 32, R) ).
+
+%% (2.65.0) THE LESSONS OF EARLIER RUNS. Run J: attempt 1 gave aliasThread
+%% and get_thread as gaps again, as in run I, though run J's own cycle 2
+%% then corrected both. The risk register keeps such corrections,
+%% wrong(Item, Key, Meaning, Corrected) (lessons, below); a fact this
+%% attempt gave with a meaning an earlier run corrected (the same, or a gap
+%% for a gap) is asked about at once, the correction named, once an
+%% attempt, within the loop's calls and tokens.
+loop_facts_lessons(Task, Options, N, Ask, Text, CName, Os, Start, Facts0, Result0, Facts, Result) :-
+    loop_lessons_due(Options, Start, Facts0, Ls),
+    loop_opt(Options, calls(Calls), 4), loop_calls(Task, Used0), nb_getval('$loop_facts_calls', Now),
+    (   Ls \== [], loop_call_fits(Task, Options, Used0, Now, Calls)
+    ->  knowledge_lessons_prompt(Ask, Facts0, Ls, Sys, User),
+        swipl_ir_roles(Roles0),
+        findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0),
+        loop_facts_call(Task, Options, N, 30, Sys, User, Keys0, New, _),
+        loop_facts_note_answers(New),
+        (   New == []
+        ->  Facts = Facts0, Result = Result0
+        ;   knowledge_merge(Facts0, New, Facts1),
+            loop_facts_rounds(Task, Options, N, 31, Ask, Text, CName, Os, Facts1, Facts, Result)
+        )
+    ;   Facts = Facts0, Result = Result0
+    ).
+
+%% the facts given in the attempt (not in Start) with a meaning the
+%% register says an earlier run corrected: lesson(Key, Meaning, Old, New)
+loop_lessons_due(Options, Start, Facts0, Ls) :-
+    memberchk(item(Item), Options),
+    loop_opt(Options, risks(RF), none),
+    loop_register_wrongs(RF, Item, Wrongs),
+    findall(lesson(K, M, Old, New),
+            ( member(fact(K, M), Facts0), \+ memberchk(fact(K, M), Start),
+              member(wrong(Item, K, Old, New), Wrongs), loop_meaning_like(M, Old), M \== New ),
+            Ls0),
+    sort(Ls0, Ls).
+
+%% the register's corrections of the item
+loop_register_wrongs(none, _, []) :- !.
+loop_register_wrongs(RF, Item, Ws) :-
+    (   catch(loop_read_kept(RF, risks(All)), _, fail) -> true ; All = [] ),
+    findall(wrong(Item, K, O, N), member(wrong(Item, K, O, N), All), Ws).
+
+%% a meaning like one a lesson names: the same, or a gap for a gap
+loop_meaning_like(M, M) :- !.
+loop_meaning_like(gap(_), gap(_)).
+
+%% (2.65.0) THE CHECK BEFORE THE BUILD. Run J: a repair made two helpers,
+%% their keys were answered in the attempt's later rounds, and one of them
+%% (`isTextAtom` given value(bool(false))) decided a condition into a
+%% raise that no goal of the specification wants; it would have been named
+%% only in the next attempt's question. Here, once the rounds are done, a
+%% raise the program makes on a branch that facts given in this attempt
+%% decide (made(Formals, Key-Meaning pairs), swipl_ir_dropped/1), and that
+%% no goal of the specification wants, is asked about at once, once an
+%% attempt, within the loop's calls and tokens. A program still open is
+%% left to the next attempt.
+loop_facts_check(Task, Options, N, Ask, Text, CName, Os, PI, Start, Facts0, Result0, Facts, Result) :-
+    (   Result0 \= open(_, _)
+    ->  loop_unwanted_made(Task, PI, Start, Made)
+    ;   Made = []
+    ),
+    loop_opt(Options, calls(Calls), 4), loop_calls(Task, Used0), nb_getval('$loop_facts_calls', Now),
+    (   Made \== [], loop_call_fits(Task, Options, Used0, Now, Calls)
+    ->  knowledge_check_prompt(Ask, Facts0, Made, Sys, User),
+        swipl_ir_roles(Roles0),
+        findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0),
+        loop_facts_call(Task, Options, N, 20, Sys, User, Keys0, New, _),
+        loop_facts_note_answers(New),
+        (   New == []
+        ->  Facts = Facts0, Result = Result0
+        ;   knowledge_merge(Facts0, New, Facts1),
+            loop_facts_rounds(Task, Options, N, 21, Ask, Text, CName, Os, Facts1, Facts, Result)
+        )
+    ;   Facts = Facts0, Result = Result0
+    ).
+
+%% the raises the last program made that facts new in the attempt decide
+%% and no goal of the specification wants: made(Formal, Key-Meaning pairs)
+loop_unwanted_made(Task, PI, Start, Made) :-
+    swipl_ir_dropped(Ds),
+    loop_data(Task, specified, spec(SF, _, _, _, _)),
+    loop_read_kept(SF, spec(_, _, _, Goals)-SFacts),
+    findall(made(S, KMs),
+            ( member(made(Ss, KMs), Ds), member(S, Ss),
+              once(( member(K-M, KMs), \+ memberchk(fact(K, M), Start) )),
+              \+ ( member(required(_, Id, Req), SFacts), catch(term_to_atom(error(W), Req), _, fail),
+                   memberchk(g(Id, GT, _, _), Goals), catch(term_to_atom(G, GT), _, fail),
+                   loop_formal_fits(S, W, G, PI) ) ),
+            Made0),
+    sort(Made0, Made).
 
 %% (2.58.0) the start-up's entries of the tables (swipl_startup_entries/3),
 %% read from swipl's start-up and the task's sources: startup(Entries) in
@@ -1386,7 +1574,7 @@ loop_facts_repair(Task, Options, N, R, Asked, Ask, Text, CName, Os, Spec, PI, Di
     loop_opt(Options, calls(Calls), 4),
     loop_calls(Task, Used0),
     nb_getval('$loop_facts_calls', Now),
-    (   ( R =:= 0 ; Drops \== [] ), R =< 2, Used0 + Now < Calls
+    (   ( R =:= 0 ; Drops \== [] ), R =< 2, loop_call_fits(Task, Options, Used0, Now, Calls)
     ->  knowledge_repair_prompt(Ask, Facts0, Differs, Drops, Sys, User),
         findall(Kf-Rs, ( member(fact(Kf, _), Facts0), ( memberchk(Kf-Rs, Roles0) -> true ; Rs = [] ) ), Keys0),
         ( R =:= 0 -> PR = 0 ; PR is 10 + R ),
@@ -1520,7 +1708,7 @@ loop_facts_rounds(Task, Options, N, R, Ask, Text, CName, Os, Facts0, Facts, Resu
         loop_facts_to_ask(Ks0, Ks)
     ;   Ks = [], Drop = []
     ),
-    (   Ks \== [], R =< 3, Used0 + Now < Calls
+    (   Ks \== [], loop_round_ok(R), loop_call_fits(Task, Options, Used0, Now, Calls)
     ->  Ask = ask(PI, CName, _, CT, M, Rows, Sib),
         ( nb_current('$loop_facts_why', Wh0) -> true ; Wh0 = [] ),
         loop_facts_ask_roles(Ks, Roles, Opens, Wh0, KRs, Wh1),
