@@ -27,7 +27,10 @@ out of this file; when a release finds a new one, it comes here.
   attempt; of the runs before it (E to K) none had: each found a gap of the
   reasoning's, fixed in the next release, and each time the model's facts
   differed (aliasThread() a gap at a first attempt in two runs of four, a
-  field a table, `symbol_thread_handle` a gap). Since 2.62.0 an attempt
+  field a table, `symbol_thread_handle` a gap). Run M (2.69.0, run L's model)
+  gave up with 21 of 27: the pair search found run L's fix, and a field
+  given a table where swipl's C sets a value read as true (2.69.1 asks it
+  again). Since 2.62.0 an attempt
   after one that was not built gets the last built attempt's repair
   question; no live run has had it yet (run I built every attempt; the one attempt run L did not build was its first). Not in the set:
   `inherit_from(99)`, a number that names no thread, which swipl refuses
@@ -62,7 +65,7 @@ out of this file; when a release finds a new one, it comes here.
   2.69.0 a fix of two facts at once is found (two suspects, or a candidate
   and a key it leaves open, 400 pairs at most: run L's attempt 2 in 26 s);
   three at once is not. Every term read of the IR raises as the reference
-  does in both writers since 2.69.0. No live run of 2.68.0 or 2.69.0 yet.
+  does in both writers since 2.69.0. Run M (2.69.0) found run L's pair live; its goals of thread_join/2 the reference could not run.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

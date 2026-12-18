@@ -12,6 +12,42 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## Run M: 2.69.0 live, the pair search found run L's fix (reasoning stays 2.69.0)
+
+Run M was run L's loop (27 goals, rounds 3, calls 12, effort low,
+tokens(150000), the register run L left) on 2.69.0's code, with the model
+and API run L had. Result: **given up after its three rounds, 21 of 27
+goals answered as swipl's**, the regression set held, the module built
+and its case green. 9 model calls, 65 918 tokens, about two minutes.
+
+- Attempt 1 was not built: `thread_handle->engine_id` stayed open after
+  its rounds (6 calls).
+- Attempt 2 was built (1 call); 9 goals differed: 23, 25 and 28 (inherit_from
+  of a thread that is there, piece `4`) and 3, 4, 5, 7, 8 and 11 (every
+  thread made detached, so its thread_join/2 raised).
+- Attempt 3: the fault finder's pair search (2.69.0) found what run L's
+  attempt 3 had needed: `symbol_thread_handle` an integer or a number test
+  together with `isTextAtom` true or an atom, atomic or callable test
+  answers 23, 25 and 28 as swipl's, no single fact does. The question named
+  both as a choice; the model took them, and the three goals answered as
+  swipl's. The lessons' check of the correction (2.69.0) said it helped:
+  put back, it moves goals 23, 25 and 28.
+- Goals 3, 4, 5, 7, 8 and 11 stayed: their goals call thread_join/2, which
+  the fault finder's reference does not run (unknown), and the model did
+  not change the facts behind them in the one repair question left.
+
+**The cause of the six was the reasoning's**, not only the facts': the
+model gave `PL_thread_info_t->detached` a table (`state(th_detached, int,
+bool, [])`) and pthread_attr_setdetachstate() a call of thread_detach/1.
+swipl's C sets the field to a value (`info->detached = detached`) and
+tests it (`if (info->detached)`); the translation dropped the write and
+read a field given a table as true in a condition, so thread_detach/1 was
+called for every thread. Run L had the same table, but gave
+pthread_attr_setdetachstate() to the sibling, and the wrong truth was not
+seen. Fixed in 2.69.1. Not exercised: 2.62.0's question after an
+attempt that was not built (attempt 1 was the one, with no built attempt
+before it); the finalizing pieces (no attempt accepted).
+
 ## 2.69.0: the not-done items of the frame, the fault finder and the writer
 
 **1. A fix of two facts at once** (`fault.pl`, `fr_pair`). Where no
