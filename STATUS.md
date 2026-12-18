@@ -12,6 +12,43 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.79.0: the notes piece of the finalizing
+
+NOTDONE.md's project frame entry: the finalizing pieces CLAUDE.md's notes
+and test/files/'s file that swipl also runs were said to stay open, as
+the loop wrote neither.
+
+The file swipl also runs was not open: the loop writes
+test/files/SLUG.pl at every attempt (loop_write_test/4), and the commit
+holds it, so the piece is done. The entry said otherwise in error.
+
+CLAUDE.md's notes were open for every engine and library change. The
+repository's rule is "what will bite you"; a finding's full story goes in
+STATUS.md, which the loop writes. Now the piece reads the change's added
+files (`loop_piece_unneeded/5`'s notes, `loop_found_file/1`): a test, a
+lesson, a file of swipl's carried into lib/swipl (its README row is the
+library kind's) or a document at the root is listed where the repository
+lists such files, and the kinds' other parts are rows of tables and
+functions in files that are there already. A change that adds no other
+file has no note to write: not_needed, with the reason. A change that adds
+a file a session must find -- a module, a library, a piece of lib/ --
+gets a row in the map of where things are of the file the notes rule
+names (`loop_notes_write/6`; Cocolog's CLAUDE.md, "## Where things are"),
+one row a module's or a library's directory, none where the map names the
+path already, and a map made at the file's end where there is none. The
+piece is then done.
+
+Its checks: test/repo.pl, the notes piece's section: which added files
+need a note; the file swipl runs done; the rows after the map's last row;
+a map made where there is none; and the writer over a git worktree, whose
+commit adds a module's two files and a test. The kind section's check of
+the rules' conditions now finds the notes not needed for a module change
+that adds a test file alone.
+
+PROVED: test/repo.pl GREEN (333 checks); `run-tests.sh version` and
+`coding` GREEN; three arms RED (the notes clause taken out; no row
+written; the module's files each their own row).
+
 ## 2.78.0: the fault finder for the system kind
 
 NOTDONE.md's fault finder entry: it ran for the option-list kind alone

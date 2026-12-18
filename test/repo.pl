@@ -34,7 +34,7 @@
 :- use_module(library(reasoning/coding/repo/fault)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, notes_piece, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -2338,6 +2338,49 @@ ir_stmt_word(S, other(S)).
 %% the first part in the plan's order with a goal that differs is the
 %% attempt's.
 
+%% (2.79.0) the notes piece: not needed where the change adds no file a
+%% session must find; a row in the map of where things are where it does
+notes_piece :-
+    section('the finalizing notes piece (CLAUDE.md)'),
+    findall(S-W, ( member(S, [['M\tmodules/thread/thread.cicili', 'A\ttest/files/t.pl'],
+                              ['A\tlib/swipl/x.pl', 'M\tlib/swipl/README.md', 'A\ttutorials/library/60-x.pl'],
+                              ['A\tmodules/foo/foo.cicili', 'A\tmodules/foo/build.sh'],
+                              ['A\tlib/new-piece.cicili']]),
+                   ( loop_piece_unneeded(notes, [], S, [], _) -> W = not_needed ; W = needed ) ), Ws),
+    findall(W, member(_-W, Ws), Ws1),
+    check('a test, a lesson or a carried file of swipl''s is no file to find: no note; a module or a piece of lib/ is one',
+          Ws1, [not_needed, not_needed, needed, needed]),
+    ( loop_piece_changed('test/files/', ['STATUS.md', 'test/files/t.pl']) -> SF = done ; SF = open ),
+    check('the file swipl also runs: done where the commit adds test/files/SLUG.pl, which the loop writes at every attempt',
+          SF, done),
+    T0 = '# x\n\n## Where things are\n\n| path | what |\n|---|---|\n| `a.cicili` | the root |\n| `modules/` | the modules |\n\n**A feature** after it.\n',
+    loop_notes_rows(T0, ['modules/foo/', 'a.cicili'], 'foo/1', '3.0.1', T1),
+    atomic_list_concat(L1, '\n', T1),
+    ( nth1(I, L1, '| `modules/foo/` | added for foo/1 by the reasoning''s loop (STATUS.md, 3.0.1) |') -> true ; I = none ),
+    ( nth1(J, L1, '**A feature** after it.') -> true ; J = none ),
+    check('a row for the new module''s directory after the map''s last row, none for a path the map names',
+          I-J, 9-11),
+    loop_notes_rows('# y\n', ['library/z.pl'], it, 'no version', T2),
+    check('no map: one made at the end of the file',
+          T2, '# y\n\n## Where things are\n\n| path | what |\n|---|---|\n| `library/z.pl` | added for it by the reasoning''s loop (STATUS.md) |\n'),
+    %% the writer over a worktree: a commit that adds a module's two files
+    scratch(D),
+    format(atom(Mk), 'cd ''~w'' && git init -q && printf ''# n\\n\\n## Where things are\\n\\n| path | what |\\n|---|---|\\n| `x` | y |\\n'' > CLAUDE.md && git add -A && git -c user.name=t -c user.email=t@t commit -q -m base && git rev-parse HEAD && mkdir -p modules/foo && echo a > modules/foo/foo.cicili && echo b > modules/foo/build.sh && mkdir -p test && echo c > test/x.pl && git add -A && git -c user.name=t -c user.email=t@t commit -q -m two', [D]),
+    proc_run(Mk, 60000, MO, _),
+    atom_codes(MA, MO), atomic_list_concat([Base|_], '\n', MA),
+    Task = notes279,
+    assertz(loop_row(Task, 1, planned, plan(engine, [], [rule(notes, 'CLAUDE.md', x, y)], [], s, []))),
+    ( catch(loop_notes_write(Task, D, [base(Base)], 'foo/1', '3.0.1', Fs), E, (print_message(error, E), fail)) -> true ; Fs = failed ),
+    retractall(loop_row(Task, _, _, _)),
+    format(atom(CF), '~w/CLAUDE.md', [D]),
+    read_file_to_codes(CF, CCs), atom_codes(CA, CCs),
+    atomic_list_concat(CLs, '\n', CA), include([L]>>sub_atom(L, 0, 1, _, '|'), CLs, CRows),
+    ( CRows = [_, _, '| `x` | y |', '| `modules/foo/` | added for foo/1 by the reasoning''s loop (STATUS.md, 3.0.1) |'] -> Row = written ; Row = CRows ),
+    check('the writer: the module''s directory one row in CLAUDE.md''s map, a test none, and the file named for the commit',
+          Fs-Row, ['CLAUDE.md']-written),
+    format(atom(Rm), 'rm -rf ''~w''', [D]),
+    proc_run(Rm, 60000, _, _).
+
 loop_rules :-
     section('the loop''s own rules'),
     loop_brackets('(a "(" ; ( a comment\n b #\\( )', B1),
@@ -2838,7 +2881,7 @@ loop_stub_run(C, Bin, Ci) :-
     findall(K2, ( member(K2, [builtin_modes, card, new_library, new_case_skip, autoload]),
                   loop_piece_unneeded(K2, ['lib/solve.cicili'], ['A\tlibrary/x.pl', 'A\ttest/x.pl'], ['+    ("x_new" 2 coco_x_new)'], _) ), Un2),
     check('each rule by its condition: a builtin''s and the card''s by lib/, a library''s and a case''s by an added file, autoload by a new row of a module''s table',
-          Un1-Un2, [builtin_modes, error_context, card, new_library, tutorial_run, new_case_skip, autoload, notdone]-[]),
+          Un1-Un2, [builtin_modes, error_context, card, new_library, tutorial_run, new_case_skip, autoload, notdone, notes]-[]),
     (   Sha \== none
     ->  format(atom(Cmd3), 'cd ''~w'' && git show --name-only --format= ~w', [C, Sha]),
         proc_run(Cmd3, 60000, O3, _),

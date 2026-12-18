@@ -1235,6 +1235,23 @@ loop_piece_unneeded(autoload, _, _, Hunks, 'no new public name in a module''s ta
     \+ ( member(H, Hunks), loop_table_row_added(H) ).
 loop_piece_unneeded(notdone, Changed, _, _, 'the item is no entry of NOTDONE.md') :-
     \+ memberchk('NOTDONE.md', Changed).
+%% (2.79.0) the notes: CLAUDE.md is what a session needs to work (the
+%% rule's "what will bite you"; a finding's full story goes in STATUS.md),
+%% and the kinds' writers write by the rules it states. A change that adds
+%% no file a session must find -- its added files a test, a lesson, a file
+%% of swipl's carried, each listed where the repository lists them -- has
+%% no note to write; one that adds such a file gets its row in the map of
+%% where things are (loop_notes_write/6), and the piece is done.
+loop_piece_unneeded(notes, _, Status, _, 'no file added that a session must find: the change''s added files are tests, lessons or swipl''s files carried, each listed where the repository lists them') :-
+    \+ ( loop_added(Status, P), loop_found_file(P) ).
+
+%% a file a session must find: not a test, a lesson, a file of swipl's
+%% carried (lib/swipl/README.md has its row) or a document of the root
+loop_found_file(P) :-
+    \+ sub_atom(P, 0, _, _, 'test/'),
+    \+ sub_atom(P, 0, _, _, 'tutorials/'),
+    \+ sub_atom(P, 0, _, _, 'lib/swipl/'),
+    \+ ( file_name_extension(_, md, P), \+ sub_atom(P, _, _, _, '/') ).
 
 loop_changed_under(Dir, Changed) :-
     member(C, Changed), sub_atom(C, 0, _, _, Dir), !.
@@ -4216,7 +4233,65 @@ loop_write_docs(Task, Options, W, N, Version, Files) :-
     atom_concat(SA, Entry, SNew),
     loop_write_file(SPath, SNew),
     loop_docs_out(W, Options, Item, VT, NDone),
-    append(['STATUS.md'|VFiles], NDone, Files).
+    loop_notes_write(Task, W, Options, Item, VT, NFiles),
+    append([['STATUS.md'|VFiles], NDone, NFiles], Files).
+
+%% (2.79.0) FINALIZING, the notes: each file the change adds that a
+%% session must find (loop_found_file/1) gets a row in the map of where
+%% things are of the file the repository's notes rule names (Cocolog's
+%% CLAUDE.md: "## Where things are"), a directory under modules/ or
+%% library/ one row; a path the map names already gets none. A map that
+%% is not there is made at the file's end. No rule or no such file, no
+%% note and no file.
+loop_notes_write(Task, W, Options, Item, VT, [NF]) :-
+    loop_data(Task, planned, plan(_, _, Rules, _, _, _)),
+    memberchk(rule(notes, NF, _, _), Rules),
+    memberchk(base(Base), Options),
+    loop_git(W, ['diff --name-status ', Base, ' HEAD'], Status),
+    findall(P, ( loop_added(Status, P0), loop_found_file(P0), loop_notes_path(P0, P) ), Ps0),
+    sort(Ps0, Ps), Ps \== [],
+    atomic_list_concat([W, '/', NF], NPath),
+    catch(read_file_to_codes(NPath, Cs), _, fail),
+    atom_codes(T0, Cs),
+    loop_notes_rows(T0, Ps, Item, VT, T),
+    T \== T0, !,
+    loop_write_file(NPath, T).
+loop_notes_write(_, _, _, _, _, []).
+
+%% the path a row names: a module's or a library's directory, else the file
+loop_notes_path(P, D) :-
+    (   member(Top, ['modules/', 'library/']), atom_concat(Top, R, P),
+        sub_atom(R, B, _, _, '/')
+    ->  sub_atom(R, 0, B, _, Nm), atomic_list_concat([Top, Nm, '/'], D)
+    ;   D = P
+    ).
+
+%% the text with a row for each path the map does not name, after its
+%% last row
+loop_notes_rows(T0, Ps, Item, VT, T) :-
+    atomic_list_concat(Ls, '\n', T0),
+    findall(R, ( member(P, Ps),
+                 format(atom(Q), '`~w`', [P]), \+ ( member(L, Ls), sub_atom(L, 0, 1, _, '|'), sub_atom(L, _, _, _, Q) ),
+                 ( VT == 'no version' -> VW = '' ; format(atom(VW), ', ~w', [VT]) ),
+                 format(atom(R), '| ~w | added for ~w by the reasoning''s loop (STATUS.md~w) |', [Q, Item, VW]) ),
+            Rows),
+    (   Rows == []
+    ->  T = T0
+    ;   nth1(H, Ls, '## Where things are'),
+        nth1(F, Ls, LF), F > H, sub_atom(LF, 0, 1, _, '|')
+    ->  loop_table_end(Ls, F, E),
+        length(Before, E), append(Before, After, Ls),
+        append([Before, Rows, After], Ls1),
+        atomic_list_concat(Ls1, '\n', T)
+    ;   atomic_list_concat(Rows, '\n', RT),
+        ( sub_atom(T0, _, 1, 0, '\n') -> Sep = '' ; Sep = '\n' ),
+        format(atom(T), '~w~w~n## Where things are~n~n| path | what |~n|---|---|~n~w~n', [T0, Sep, RT])
+    ).
+
+%% the line number of a table's last row, its first row at F
+loop_table_end(Ls, F, E) :-
+    F1 is F + 1,
+    (   nth1(F1, Ls, L), sub_atom(L, 0, 1, _, '|') -> loop_table_end(Ls, F1, E) ; E = F ).
 
 %% (2.51.0) the cost after, and the limit it was held to
 loop_cost_limit_text(Options, T0, T) :-

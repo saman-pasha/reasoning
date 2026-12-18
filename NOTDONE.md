@@ -38,7 +38,7 @@ out of this file; when a release finds a new one, it comes here.
   and the target cannot tell from a live one (its module keeps no table
   of threads the program can read).
 - **The project frame, what is open** (2.63.0 to 2.65.0; runs I and J;
-  2.69.0): the loop runs as a project (PMBOK's five process groups, the
+  2.69.0; 2.79.0): the loop runs as a project (PMBOK's five process groups, the
   charter, the plans, the control, the lessons) and works by the breakdown
   where it asks the knowledge base facts (knowledge(facts)); a loop whose
   model writes the code's edits keeps its focus rows (2.30.4) and has
@@ -49,10 +49,10 @@ out of this file; when a release finds a new one, it comes here.
   have the process groups since 2.73.0, as a frame in the system prompt
   (CODING_ENDPOINT_PROJECT_FRAME), not measured yet; the endpoint checks
   no closing obligation itself (its claims check is the monitoring).
-  The finalizing pieces say not_needed where the change does not meet a
-  rule's condition (2.69.0); CLAUDE.md's notes and test/files/'s file
-  swipl also runs stay open, as the loop writes neither. A lesson's
-  correction is checked in the reference since 2.69.0, for the option kind
+  Since 2.79.0 no finalizing piece of the kinds' changes stays open:
+  CLAUDE.md's notes are not needed where the change adds no file a
+  session must find, and get a row in its map of where things are where
+  it does. A lesson's correction is checked in the reference since 2.69.0, for the option kind
   in the process that ran its attempts; a correction whose goals the
   reference cannot run is kept unchecked. Run K (2.65.0) never asked the
   lessons' question: its attempt 1 gave every corrected fact as corrected.
