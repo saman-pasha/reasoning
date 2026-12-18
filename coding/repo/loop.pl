@@ -17,6 +17,11 @@
 %%                     configuration names) and its costs measured
 %%     specified       notdone.pl's specification, measured on the base:
 %%                     the acceptance and regression sets
+%%     charter         (2.64.0, with knowledge(facts)) the project's charter:
+%%                     the goal, how it is accepted, the limits (rounds,
+%%                     calls, tokens), the owner's constraints, and each of
+%%                     PMBOK's ten knowledge areas, applies or not_needed,
+%%                     with why; the last step of INITIATING
 %%     planned         the places to change (the notes' plan and the item's
 %%                     spans, found in the repository model), the change's
 %%                     kind, its rules, the cases to run
@@ -27,12 +32,21 @@
 %%                     the reasoning's in the share (2.31.1)
 %%     wbs             (2.63.0, with knowledge(facts)) the work breakdown
 %%                     structure: the item, its claim blocks, each block's
-%%                     kinds of answer (coding/repo/wbs.pl); the last step
-%%                     of INITIATING
+%%                     kinds of answer (coding/repo/wbs.pl)
+%%     plans           (2.64.0) the plans that act: the schedule (rounds,
+%%                     calls; the pieces of a cycle, wbs_schedule/6), the
+%%                     budget (tokens(T): T over the rounds), the quality
+%%                     (the goals, the regression set, the cases, the cost
+%%                     limit), the risks (the register risks(File): its
+%%                     pieces first, wbs_order/3) and the management plan
+%%                     as a text of the keep directory; the last step of
+%%                     PLANNING
 %%     cycle(N)        (2.63.0) the piece of the breakdown attempt N works
 %%                     on: one piece of the last cycle's or of its parent's;
 %%                     its repair question names the piece and shows its
-%%                     goals alone. Attempt 1 works on the whole item
+%%                     goals alone. Attempt 1 works on the whole item.
+%%                     Since 2.64.0, where the open pieces are more than the
+%%                     rounds left, more than one piece (the schedule)
 %%     focus(N)        the part of the plan attempt N works on, noted
 %%                     before its call (loop_focus_seq/6, 2.30.4)
 %%     patched(N)      the model's edits, applied on a branch of their own
@@ -48,9 +62,14 @@
 %%                     held, the cases, the costs
 %%     checked(N)      (2.63.0) which pieces are done and tested after
 %%                     attempt N, from its measure: done, open or broken
+%%     controlled(N)   (2.64.0) the tokens and calls used against the
+%%                     budget and their forecast for the rounds left, the
+%%                     facts attempt N changed, the pieces it broke
 %%     accepted(N)     every goal answered as swipl, none of the regression
 %%                     set moved, every case green
-%%     given_up(Why)   the rounds or the calls ran out; the attempts stay
+%%     given_up(Why)   the rounds, the calls or (2.64.0) the tokens ran out
+%%                     (the next attempt, costing as the last, would pass
+%%                     tokens(T)); the attempts stay
 %%     documented      the writer: STATUS.md's entry, the item out of
 %%                     NOTDONE.md, the version, one commit of the whole
 %%     finalized       (2.63.0) the finalizing pieces checked: each rule of
@@ -60,10 +79,17 @@
 %%                     file, and the commit
 %%     committed       the branch fast-forwarded to it (and pushed, where
 %%                     the configuration says)
+%%     lessons         (2.64.0) the lessons learned: each piece under the
+%%                     root, the attempt it was done at or open, the cycles
+%%                     that worked on it; written into the risk register
+%%                     where the configuration names one (open +2, done
+%%                     after attempt 1 +1, done at attempt 1 -1)
 %%
-%% THE PHASES (2.63.0): INITIATING chosen to wbs, WORKING cycle, focus,
-%% patched, built, tested and checked, FINALIZING accepted or given_up,
-%% documented, finalized and committed (loop_phases/2).
+%% THE PHASES (2.64.0, PMBOK's five process groups; 2.63.0 had three):
+%% INITIATING chosen to specified and charter, PLANNING planned, written,
+%% wbs and plans, EXECUTING patched and built, MONITORING AND CONTROLLING
+%% tested, checked, controlled, cycle and focus, CLOSING accepted or
+%% given_up, documented, finalized, committed and lessons (loop_phases/2).
 %%
 %%     loop_start(+Task, +Options)    a new loop, run to its end or a stop
 %%     loop_run(+Task)                go on from the last row
@@ -82,7 +108,10 @@
 %% (the file whose consult is the cost measured), cost_limit(P) (2.51.0:
 %% an attempt whose start or consult costs more than P per cent above the
 %% base's is not accepted, and the next attempt is told by how much and
-%% which functions grew; none by default), seconds(S), and
+%% which functions grew; none by default), seconds(S), tokens(T) (2.64.0:
+%% the model's tokens at most; the next attempt is not started where,
+%% costing as the last, it would pass T), risks(File) (2.64.0: the risk
+%% register, read by plans and written by lessons), and
 %% knowledge(facts) (2.36.0, with kind(K)): THE MODEL WRITES NO CODE. Its
 %% patched step asks the model facts about swipl's names
 %% (coding/repo/knowledge.pl), the knowledge base's answers alone; the
@@ -202,12 +231,15 @@ loop_step_is(Step, S) :- ( Step = S -> true ; functor(Step, S, _) ).
 loop_next(_, _, chosen, worktree).
 loop_next(_, _, worktree, based).
 loop_next(_, _, based, specified).
-loop_next(_, _, specified, planned).
+loop_next(_, Options, specified, Next) :-
+    (   memberchk(knowledge(facts), Options) -> Next = charter ; Next = planned ).
+loop_next(_, _, charter, planned).
 loop_next(_, Options, planned, Next) :-
     (   memberchk(kind(_), Options) -> Next = written ; Next = patched(1) ).
 loop_next(_, Options, written, Next) :-
     (   memberchk(knowledge(facts), Options) -> Next = wbs ; Next = patched(1) ).
-loop_next(_, _, wbs, patched(1)).
+loop_next(_, _, wbs, plans).
+loop_next(_, _, plans, patched(1)).
 loop_next(_, _, cycle(N), patched(N)).
 loop_next(_, _, focus(N), patched(N)).
 loop_next(Task, _, patched(N), Next) :-
@@ -222,17 +254,23 @@ loop_next(Task, _, tested(N), checked(N)) :-
     loop_data(Task, wbs, _), !.
 loop_next(Task, Options, tested(N), Next) :-
     loop_after_tested(Task, Options, N, patched, Next).
-loop_next(Task, Options, checked(N), Next) :-
+loop_next(_, _, checked(N), controlled(N)).
+loop_next(Task, Options, controlled(N), Next) :-
     loop_after_tested(Task, Options, N, cycle, Next).
 loop_next(_, _, accepted(_), documented).
 loop_next(_, _, documented, finalized).
-loop_next(_, Options, finalized, Next) :-
+loop_next(Task, Options, finalized, Next) :-
     (   loop_opt(Options, commit(Commit), none), Commit \== none
     ->  Next = committed
-    ;   Next = done
+    ;   loop_closing_end(Task, Next)
     ).
-loop_next(_, _, committed, done).
-loop_next(_, _, given_up(_), done).
+loop_next(Task, _, committed, Next) :- loop_closing_end(Task, Next).
+loop_next(Task, _, given_up(_), Next) :- loop_closing_end(Task, Next).
+loop_next(_, _, lessons, done).
+
+%% (2.64.0) the lessons close a loop that planned (its plans step)
+loop_closing_end(Task, Next) :-
+    (   loop_data(Task, plans, _) -> Next = lessons ; Next = done ).
 
 %% after attempt N was tested (and, with a WBS, checked): accepted, given up,
 %% or the next attempt, its first step Step(N + 1)
@@ -245,38 +283,70 @@ loop_after_tested(Task, Options, N, Step, Next) :-
     ;   loop_opt(Options, rounds(Rounds), 3),
         loop_opt(Options, calls(Calls), 4),
         loop_calls(Task, Used),
+        loop_tokens(Task, UsedT, LastT),
         (   N >= Rounds -> Next = given_up(rounds(N))
         ;   Used >= Calls -> Next = given_up(calls(Used))
+        %% (2.64.0) the cost's stop rule: the next attempt, costing as the
+        %% last, would pass the tokens the configuration gives
+        ;   memberchk(tokens(TL), Options), number(TL), UsedT + LastT > TL -> Next = given_up(tokens(UsedT))
         ;   N1 is N + 1, Next =.. [Step, N1]
         )
     ).
 
+%% (2.64.0) the model's tokens: Used all the attempts', Last the last
+%% attempt's (0 before any)
+loop_tokens(Task, Used, Last) :-
+    findall(N-T, ( loop_row(Task, _, patched(N), patch(_, _, _, _, model(_, P, C))), T is P + C ), NTs),
+    foldl([_-T, S0, S1]>>(S1 is S0 + T), NTs, 0, Used),
+    (   last(NTs, _-Last) -> true ; Last = 0 ).
+
 %% (2.63.0) the tree as the last cycle left it (a piece split), else the
-%% wbs step's
+%% plans step's (2.64.0: its risky pieces first), else the wbs step's
 loop_wbs_tree(Task, Tree) :-
     (   loop_data(Task, cycle(_), _)
     ->  loop_rows(Task, Rows),
-        findall(T, member(_-cycle(_)-cycle(_, _, _, T), Rows), Ts), last(Ts, Tree)
+        findall(T, member(_-cycle(_)-cycle(_, _, _, T, _), Rows), Ts), last(Ts, Tree)
+    ;   loop_data(Task, plans, plans(_, Tree, _, _, _, _))
+    ->  true
     ;   loop_data(Task, wbs, wbs(Tree))
     ).
 
-%% the cycles up to attempt N, the last first, Id-Done: attempt 1 the root
+%% the cycles up to attempt N, the last first, Id-Done: attempt 1 the root;
+%% a cycle of several pieces (2.64.0) is its first piece's
 loop_wbs_history(Task, N, S, Hist) :-
-    findall(K-Id, ( between(2, N, K), loop_data(Task, cycle(K), cycle(Id, _, _, _)) ), KIs),
+    findall(K-Id, ( between(2, N, K), loop_data(Task, cycle(K), cycle(Id, _, _, _, _)) ), KIs),
     findall(Id-D, ( member(_-Id, KIs), ( memberchk(Id-done, S) -> D = true ; D = false ) ), H0),
     append([['0'-false], H0], H1),
     reverse(H1, Hist).
 
-%% the goal ids of attempt N's piece, where a cycle chose one
+%% the goal ids of attempt N's pieces, where a cycle chose them: Id and
+%% Name the first piece's, Ids the goals of all of them (2.64.0)
 loop_cycle_ids(Task, N, Id, Name, Ids) :-
-    loop_data(Task, cycle(N), cycle(Id, Name, Ids, _)), Id \== '0'.
+    loop_data(Task, cycle(N), cycle(Id, Name, Ids0, _, schedule(_, Others))), Id \== '0',
+    findall(I, ( member(p(_, _, OIs), Others), member(I, OIs) ), Is1),
+    append(Ids0, Is1, Ids1), list_to_set(Ids1, Ids).
 
-%% (2.63.0) the loop's rows by phase: initiating, working, finalizing, each
-%% Phase-Steps
+%% (2.64.0) the sentence of attempt N's question that names its pieces
+loop_cycle_sentence(Task, N, Text) :-
+    loop_data(Task, cycle(N), cycle(Id, Name, Ids, _, schedule(Left, Others))), Id \== '0',
+    length(Ids, NI),
+    (   Others == []
+    ->  format(atom(Text), '(This attempt works on one piece of the item, `~w` ~w, ~w goals: the goals below are the ones of it that differ.)', [Id, Name, NI])
+    ;   findall(P, ( member(p(I, Nm, Is), [p(Id, Name, Ids)|Others]), length(Is, K),
+                     format(atom(P), '`~w` ~w (~w goals)', [I, Nm, K]) ), Ps),
+        length(Ps, NP),
+        atomic_list_concat(Ps, '; ', PT),
+        ( Left =:= 1 -> RT = 'this is the last round' ; format(atom(RT), '~w rounds are left', [Left]) ),
+        format(atom(Text), '(This attempt works on ~w pieces of the item, as its schedule plans where more pieces are open than rounds are left (~w): ~w. The goals below are the ones of them that differ.)', [NP, RT, PT])
+    ).
+
+%% (2.63.0) the loop's rows by phase, each Phase-Steps; since 2.64.0
+%% PMBOK's five process groups in their order (wbs_phases/1)
 loop_phases(Task, Phases) :-
     loop_rows(Task, Rows),
     findall(P-S, ( member(_-S-_, Rows), wbs_phase(S, P) ), PSs),
-    findall(P-Ss, ( member(P, [initiating, working, finalizing]), findall(S, member(P-S, PSs), Ss) ), Phases).
+    wbs_phases(Ps),
+    findall(P-Ss, ( member(P, Ps), findall(S, member(P-S, PSs), Ss) ), Phases).
 
 %% (2.48.0) an attempt whose patch wrote no program and left facts open is
 %% not built: its build would fail on the program that is not there, and
@@ -678,7 +748,7 @@ loop_do(Task, Options, written) :-
     loop_git(W, ['-c user.name=reasoning -c user.email=reasoning@localhost commit -q --allow-empty -m ''loop ', Task, ' written'''], _),
     loop_note(Task, written, written(Parts)).
 
-%% (2.63.0) INITIATING ends with the work breakdown (coding/repo/wbs.pl):
+%% (2.63.0) the work breakdown (coding/repo/wbs.pl; since 2.64.0 in PLANNING):
 %% the item's tree from its specification, its goals and their required
 %% answers
 loop_do(Task, Options, wbs) :-
@@ -688,7 +758,7 @@ loop_do(Task, Options, wbs) :-
     findall(Id-R, member(required(_, Id, R), Facts), Req),
     wbs_build(Item, spec(Goals, Req), Tree),
     loop_note(Task, wbs, wbs(Tree)).
-%% (2.63.0) WORKING: after each attempt, which pieces are done and tested,
+%% (2.63.0) MONITORING AND CONTROLLING: after each attempt, which pieces are done and tested,
 %% from its measure (an attempt that was not built moves none)
 loop_do(Task, _, checked(N)) :-
     loop_wbs_tree(Task, Tree),
@@ -699,16 +769,212 @@ loop_do(Task, _, checked(N)) :-
     wbs_status(Tree, M, S0, S),
     findall(Id, member(Id-done, S), Done),
     loop_note(Task, checked(N), checked(S, Done)).
-%% (2.63.0) WORKING: the piece the next attempt works on, one piece of the
-%% last cycle's work or of its parent's
-loop_do(Task, _, cycle(N)) :-
+%% (2.63.0) MONITORING AND CONTROLLING: the piece the next attempt works
+%% on, one piece of the last cycle's work or of its parent's; since 2.64.0
+%% as many as the schedule needs where more pieces are open under the root
+%% than rounds are left (wbs_schedule/6). Its row cycle(Id, Name, Ids,
+%% Tree, schedule(Left, Others)), Others p(Id, Name, Ids) the pieces after
+%% the first.
+loop_do(Task, Options, cycle(N)) :-
     loop_wbs_tree(Task, Tree),
     N0 is N - 1,
     loop_data(Task, checked(N0), checked(S, _)),
     loop_wbs_history(Task, N0, S, Hist),
-    wbs_next(Tree, S, Hist, Tree1, Next),
-    (   Next == none -> Tree1 = node(Id, Name, Ids, _) ; Next = node(Id, Name, Ids, _) ),
-    loop_note(Task, cycle(N), cycle(Id, Name, Ids, Tree1)).
+    loop_opt(Options, rounds(Rounds), 3),
+    Left is Rounds - N + 1,
+    wbs_schedule(Tree, S, Hist, Left, Tree1, Pieces),
+    (   Pieces == []
+    ->  Tree1 = node(Id, Name, Ids, _), Others = []
+    ;   Pieces = [node(Id, Name, Ids, _)|More],
+        findall(p(I, Nm, Is), member(node(I, Nm, Is, _), More), Others)
+    ),
+    loop_note(Task, cycle(N), cycle(Id, Name, Ids, Tree1, schedule(Left, Others))).
+
+%% (2.64.0) INITIATING ends with the charter: the prompt read as a
+%% project's statement. The goal (the item, its acceptance and regression
+%% sets), how it is accepted, the limits, the owner's constraints, and
+%% each of PMBOK's ten knowledge areas: applies, or not_needed, with why
+%% and the step or plan that does it.
+loop_do(Task, Options, charter) :-
+    memberchk(item(Item), Options),
+    loop_data(Task, specified, spec(_, NA, NR, _, _)),
+    loop_opt(Options, rounds(R), 3), loop_opt(Options, calls(K), 4),
+    loop_opt(Options, tokens(T), none), loop_opt(Options, cost_limit(CL), none),
+    loop_opt(Options, cases(Cs), []), loop_opt(Options, commit(Cm), none),
+    loop_opt(Options, version(V), patch),
+    loop_charter_areas(Options, Areas),
+    loop_note(Task, charter, charter(goal(Item, NA, NR), accept(goals(NA), held(NR), cases(Cs), cost_limit(CL)),
+                                     limits(rounds(R), calls(K), tokens(T)), constraints(commit(Cm), version(V)), Areas)).
+
+%% the ten knowledge areas, in PMBOK's order, area(Name, applies |
+%% not_needed, Why)
+loop_charter_areas(Options, Areas) :-
+    loop_opt(Options, rounds(R), 3), loop_opt(Options, calls(K), 4),
+    loop_opt(Options, tokens(T), none), loop_opt(Options, risks(RF), none),
+    format(atom(Sched), '~w rounds: attempt 1 on the whole item, each next one on the pieces its schedule chooses (cycle(N)); more than one piece where more are open than rounds are left', [R]),
+    (   number(T)
+    ->  format(atom(Cost), '~w calls and ~w tokens at most; the next attempt is not started where, costing as the last, it would pass them (controlled(N))', [K, T])
+    ;   format(atom(Cost), '~w calls at most; no token limit is set (tokens(T)), the tokens are counted (controlled(N))', [K])
+    ),
+    (   RF == none
+    ->  Risk = 'no risk register is named (risks(File)): the lessons are kept in the keep directory alone'
+    ;   format(atom(Risk), 'the register ~w: its pieces first (plans); the lessons written back into it (lessons)', [RF])
+    ),
+    Areas = [area(integration, applies, 'the steps, their rows and their order (the rows of the loop); a change of facts is seen at controlled(N), a piece it broke is the next cycle''s first'),
+             area(scope, applies, 'the work breakdown (wbs): the item, its claim blocks, each block''s kinds of answer'),
+             area(schedule, applies, Sched),
+             area(cost, applies, Cost),
+             area(quality, applies, 'the specification''s goals answered as swipl''s, the regression set held, the cases green, the cost limit where one is set (tested(N), checked(N))'),
+             area(resource, not_needed, 'one model and one build of the checkout, both named by the configuration'),
+             area(communications, applies, 'the rows of the loop, the management plan and the lessons in its keep directory, and where it is accepted STATUS.md''s entry and the commit message'),
+             area(risk, applies, Risk),
+             area(procurement, not_needed, 'the loop buys nothing: the model''s service is given, and its use is held by the calls and the tokens (cost)'),
+             area(stakeholder, not_needed, 'the owner''s rules are the repository''s (the plan''s rules, planned) and the configuration''s')].
+
+%% (2.64.0) PLANNING ends with the plans that act: the schedule, the
+%% budget, the quality, the risks (the register's pieces first under the
+%% root, wbs_order/3), and the management plan as a text of the keep
+%% directory (communications). Its row plans(schedule(R, K), Tree,
+%% budget(T, PerAttempt), quality(NA, NR, Cases, CostLimit), risks(File,
+%% Risks), PlanFile), Risks risk(Id, Name, Score, Note).
+loop_do(Task, Options, plans) :-
+    loop_data(Task, wbs, wbs(Tree0)),
+    memberchk(item(Item), Options),
+    loop_opt(Options, rounds(R), 3), loop_opt(Options, calls(K), 4),
+    loop_opt(Options, tokens(T), none), loop_opt(Options, risks(RF), none),
+    loop_risks_read(RF, Item, Tree0, Risks),
+    findall(Nm-Sc, member(risk(_, Nm, Sc, _), Risks), NSs),
+    wbs_order(Tree0, NSs, Tree),
+    ( number(T) -> PA is T // R ; PA = none ),
+    loop_data(Task, specified, spec(_, NA, NR, _, _)),
+    loop_opt(Options, cases(Cs), []), loop_opt(Options, cost_limit(CL), none),
+    Sched = schedule(R, K), Budget = budget(T, PA), Quality = quality(NA, NR, Cs, CL),
+    loop_plan_text(Task, Item, Sched, Tree, Budget, Quality, RF, Risks, Text),
+    loop_keep_text(Task, Options, plan, 0, Text, File),
+    loop_note(Task, plans, plans(Sched, Tree, Budget, Quality, risks(RF, Risks), File)).
+
+%% the register's risks of the item whose piece is under the root:
+%% risk(Id, Name, Score, Note)
+loop_risks_read(none, _, _, []) :- !.
+loop_risks_read(RF, Item, node(_, _, _, Cs), Risks) :-
+    (   catch(loop_read_kept(RF, risks(All)), _, fail) -> true ; All = [] ),
+    findall(risk(Id, Nm, Sc, Note), ( member(risk(Item, Nm, Sc, Note), All), member(node(Id, Nm, _, _), Cs) ), Risks).
+
+%% the management plan: the charter, the breakdown, the schedule, the
+%% budget, the quality, the risks
+loop_plan_text(Task, Item, schedule(R, K), Tree, budget(T, PA), quality(NA, NR, Cs, CL), RF, Risks, Text) :-
+    loop_data(Task, charter, charter(_, _, _, constraints(Cm, V), Areas)),
+    findall(L, ( member(area(A, S, W), Areas), format(atom(L), '- ~w: ~w. ~w', [A, S, W]) ), ALs),
+    atomic_list_concat(ALs, '\n', AT),
+    wbs_text(Tree, [], WT),
+    (   Risks == []
+    ->  RT = '(none)'
+    ;   findall(L, ( member(risk(Id, Nm, Sc, Note), Risks), format(atom(L), '- `~w` ~w: score ~w; ~w', [Id, Nm, Sc, Note]) ), RLs),
+        atomic_list_concat(RLs, '\n', RT)
+    ),
+    format(atom(Text),
+           '# The management plan of ~w~n~n## The charter~n~nThe goal: ~w goals answered as swipl''s, ~w held. The constraints: ~q, ~q.~n~n## The knowledge areas~n~n~w~n~n## The scope: the work breakdown~n~n~w~n~n## The schedule~n~n~w rounds, ~w calls at most. Attempt 1 works on the whole item; each next one on one piece, or on more where more pieces are open than rounds are left.~n~n## The budget~n~n~w tokens at most, ~w an attempt.~n~n## The quality~n~n~w goals answered as swipl''s, ~w held, the cases ~q, the cost limit ~w.~n~n## The risks~n~nThe register: ~w.~n~n~w~n',
+           [Item, NA, NR, Cm, V, AT, WT, R, K, T, PA, NA, NR, Cs, CL, RF, RT]).
+
+%% (2.64.0) MONITORING AND CONTROLLING after each check: the tokens and
+%% calls used against the budget, their forecast for the rounds left (each
+%% costing as the last), the facts the attempt changed, the pieces it
+%% broke (the next cycle's first). Forecast's state: within, over (the
+%% rounds left would pass the tokens), stop (the next attempt would), or
+%% no_limit.
+loop_do(Task, Options, controlled(N)) :-
+    loop_tokens(Task, Used, Last),
+    loop_calls(Task, Calls),
+    loop_opt(Options, tokens(T), none), loop_opt(Options, calls(K), 4), loop_opt(Options, rounds(R), 3),
+    Left is max(0, R - N),
+    Forecast is Used + Left * Last,
+    (   number(T)
+    ->  ( Used + Last > T -> CS = stop ; Forecast > T -> CS = over ; CS = within )
+    ;   CS = no_limit
+    ),
+    loop_facts_changed(Task, N, Changed),
+    loop_data(Task, checked(N), checked(S, _)),
+    findall(Id, member(Id-broken, S), Broke),
+    loop_note(Task, controlled(N), control(tokens(Used, Last, T), calls(Calls, K), forecast(Forecast, CS),
+                                           changed(Changed), broke(Broke))).
+
+%% the keys whose facts attempt N gave otherwise than attempt N - 1 (all
+%% of attempt 1's)
+loop_facts_changed(Task, N, Keys) :-
+    (   loop_data(Task, patched(N), patch(F, _, _, _, _)), catch(loop_read_kept(F, Fs), _, fail), is_list(Fs)
+    ->  N0 is N - 1,
+        (   N0 >= 1, loop_data(Task, patched(N0), patch(F0, _, _, _, _)), catch(loop_read_kept(F0, Fs0), _, fail), is_list(Fs0)
+        ->  true
+        ;   Fs0 = []
+        ),
+        findall(K, ( member(fact(K, V), Fs), \+ memberchk(fact(K, V), Fs0) ), Ks0),
+        sort(Ks0, Keys)
+    ;   Keys = []
+    ).
+
+%% (2.64.0) CLOSING: the lessons learned. Each piece under the root: the
+%% attempt from which it stayed done, done(K), or open; the cycles that
+%% worked on it. Where the configuration names a risk register, each
+%% piece's score there moves: open +2, done after attempt 1 +1, done at
+%% attempt 1 -1 (none below 0); the register is written again. The
+%% lessons are a text of the keep directory too.
+loop_do(Task, Options, lessons) :-
+    memberchk(item(Item), Options),
+    loop_wbs_tree(Task, node(_, _, _, Top)),
+    loop_rows(Task, Rows),
+    findall(N-S, member(_-checked(N)-checked(S, _), Rows), NSs0), msort(NSs0, NSs),
+    findall(lesson(Id, Nm, Out, Cy),
+            ( member(node(Id, Nm, _, _), Top),
+              loop_lesson_outcome(Id, NSs, Out),
+              loop_piece_cycles(Task, Id, Cy) ),
+            Ls),
+    loop_opt(Options, risks(RF), none),
+    (   RF == none -> true ; loop_risks_write(RF, Item, Ls) ),
+    findall(L, ( member(lesson(Id, Nm, Out, Cy), Ls), format(atom(L), '- `~w` ~w: ~w, ~w cycle(s) worked on it', [Id, Nm, Out, Cy]) ), TLs),
+    atomic_list_concat(TLs, '\n', TL),
+    format(atom(Text), '# The lessons of ~w~n~n~w~n~nThe risk register: ~w.~n', [Item, TL, RF]),
+    loop_keep_text(Task, Options, lessons, 0, Text, File),
+    loop_note(Task, lessons, lessons(Ls, RF, File)).
+
+%% done(K): done after attempt K and every check after it; else open
+loop_lesson_outcome(Id, NSs, Out) :-
+    (   last(NSs, _-SL), memberchk(Id-done, SL),
+        findall(K, ( member(K-S, NSs), \+ memberchk(Id-done, S) ), NotDone),
+        ( NotDone == [] -> K0 = 0 ; max_list(NotDone, K0) ),
+        K is K0 + 1
+    ->  Out = done(K)
+    ;   Out = open
+    ).
+
+%% the cycles whose pieces held the piece or were in it
+loop_piece_cycles(Task, Id, Cy) :-
+    atom_concat(Id, '.', Pre),
+    loop_rows(Task, Rows),
+    findall(N, ( member(_-cycle(N)-cycle(I, _, _, _, schedule(_, Os)), Rows),
+                 ( P = I ; member(p(P, _, _), Os) ),
+                 ( P == Id -> true ; sub_atom(P, 0, _, _, Pre) ) ),
+            Ns0),
+    sort(Ns0, Ns), length(Ns, Cy).
+
+%% the register written again: the item's scores moved by its lessons
+loop_risks_write(RF, Item, Ls) :-
+    (   catch(loop_read_kept(RF, risks(All0)), _, fail) -> true ; All0 = [] ),
+    findall(risk(Item, Nm, Sc, Note),
+            ( member(lesson(_, Nm, Out, Cy), Ls),
+              ( memberchk(risk(Item, Nm, Sc0, _), All0) -> true ; Sc0 = 0 ),
+              (   Out == open -> D = 2 ; Out = done(1) -> D = -1 ; D = 1 ),
+              Sc is max(0, Sc0 + D), Sc > 0,
+              (   Out == open
+              ->  format(atom(Note), 'open at the end of the last run (~w cycle(s) on it)', [Cy])
+              ;   Out = done(K), format(atom(Note), 'done at attempt ~w of the last run', [K])
+              ) ),
+            New),
+    findall(X, ( member(X, All0), X = risk(I, Nm, _, _), \+ ( I == Item, member(lesson(_, Nm, _, _), Ls) ) ), Kept),
+    append(Kept, New, All),
+    format(atom(A), '~q.~n', [risks(All)]),
+    atom_codes(A, Cs),
+    write_file_from_codes(RF, Cs).
+
 loop_do(Task, Options, documented) :-
     loop_data(Task, worktree, W),
     memberchk(base(Base), Options),
@@ -1369,10 +1635,11 @@ loop_last_measured(Task, N, M) :-
 loop_facts_differs_since(Task, N, Spec, Facts0, Text) :-
     loop_last_measured(Task, N, M),
     M1 is M + 1,
-    %% (2.63.0) the cycle's piece: its goals alone, named
-    (   loop_cycle_ids(Task, N, PId, PName, PIds), loop_facts_differs(Task, M1, Spec, PIds, T00)
-    ->  length(PIds, NP),
-        format(atom(T0), '(This attempt works on one piece of the item, `~w` ~w, ~w goals: the goals below are the ones of it that differ.)~n~n~w', [PId, PName, NP, T00])
+    %% (2.63.0) the cycle's piece: its goals alone, named (2.64.0: its
+    %% pieces, where the schedule gave it more than one)
+    (   loop_cycle_ids(Task, N, _, _, PIds), loop_facts_differs(Task, M1, Spec, PIds, T00)
+    ->  loop_cycle_sentence(Task, N, PS),
+        format(atom(T0), '~w~n~n~w', [PS, T00])
     ;   loop_facts_differs(Task, M1, Spec, T0)
     ),
     N1 is N - 1,
@@ -3507,8 +3774,10 @@ loop_numstat(Lines, Files) :-
 %% ---- the measure of a loop --------------------------------------------------------
 
 loop_measure(Task, measure(State, Attempts, Calls, Tokens, Share, Acc0-Acc, Broken)) :-
-    loop_last(Task, _, Last, _),
-    State = Last,
+    %% (2.64.0) the lessons are a note of the closing: the state is the
+    %% step before them
+    loop_rows(Task, Rows0),
+    findall(S, ( member(_-S-_, Rows0), S \== lessons ), Ss), last(Ss, State),
     findall(N, loop_row(Task, _, patched(N), _), Ns),
     length(Ns, Attempts),
     loop_calls(Task, Calls),

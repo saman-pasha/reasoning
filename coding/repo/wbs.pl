@@ -28,12 +28,19 @@
 %% last cycle's node is done, the first open node under its parent (a
 %% piece of the parent's work), and so up.
 %%
-%% THE PHASES. Each step of the loop is in one: initiating (chosen to
-%% wbs), working (cycle, focus, patched, built, tested, checked) or
-%% finalizing (accepted, given_up, documented, committed).
+%% THE SCHEDULE (2.64.0). Where the open pieces under the root are more
+%% than the rounds left, a cycle works on more than one: the last round on
+%% every open piece (wbs_schedule/6).
+%%
+%% THE RISKS (2.64.0). The pieces a risk register names come first under
+%% the root, the highest score first (wbs_order/3).
+%%
+%% THE PHASES. Each step of the loop is in one: since 2.64.0 PMBOK's five
+%% process groups, initiating, planning, executing, monitoring and
+%% controlling, closing (2.63.0: initiating, working, finalizing).
 
 :- module(wbs, [wbs_build/3, wbs_status/4, wbs_next/5, wbs_node/3, wbs_split/3,
-                wbs_text/3, wbs_phase/2]).
+                wbs_text/3, wbs_phase/2, wbs_phases/1, wbs_schedule/6, wbs_order/3]).
 
 :- set_prolog_flag(double_quotes, codes).
 
@@ -182,11 +189,69 @@ wbs_lines(node(Id, Name, Ids, Cs), Status, D, [L|Ls]) :-
     D1 is D + 1,
     foldl([C, A0, A]>>( wbs_lines(C, Status, D1, CL), append(A0, CL, A) ), Cs, [], Ls).
 
+%% ---- the schedule (2.64.0) ---------------------------------------------------------
+
+%% wbs_schedule(+Tree, +Status, +History, +Left, -Tree1, -Pieces): the
+%% pieces the next cycle works on, where Left rounds are left (this one
+%% too). The first is wbs_next/5's. Where the open pieces under the root
+%% are more than the rounds left, a cycle works on as many as they need
+%% to fit, the open pieces under the root in the tree's order (the risky
+%% ones first, wbs_order/3) that hold none of the first and are in none
+%% of it: the last round works on every open piece. Pieces [] where every
+%% node is done.
+wbs_schedule(Tree, Status, Hist, Left, Tree1, Pieces) :-
+    wbs_next(Tree, Status, Hist, Tree1, Next),
+    (   Next == none
+    ->  Pieces = []
+    ;   Tree1 = node(_, _, _, Top),
+        findall(C, ( member(C, Top), C = node(CId, _, _, _), wbs_unclosed(CId, Status) ), Open),
+        length(Open, NO),
+        L is max(1, Left),
+        K is max(1, (NO + L - 1) // L),
+        Next = node(NId, _, _, _),
+        findall(C, ( member(C, Open), C = node(CId, _, _, _),
+                     \+ wbs_within(Tree1, NId, CId), \+ wbs_within(Tree1, CId, NId) ), Others),
+        K1 is K - 1,
+        wbs_take(K1, Others, More),
+        Pieces = [Next|More]
+    ).
+
+wbs_unclosed(Id, Status) :- ( memberchk(Id-open, Status) -> true ; memberchk(Id-broken, Status) ).
+
+%% wbs_within(+Tree, +A, +B): the node A is B or a piece of B
+wbs_within(_, A, A) :- !.
+wbs_within(Tree, A, B) :- wbs_node(Tree, B, NB), wbs_sub(NB, node(A, _, _, _)), !.
+
+wbs_take(K, Xs, Ys) :- ( K =< 0 -> Ys = [] ; Xs = [] -> Ys = [] ; Xs = [X|Xs1], K1 is K - 1, Ys = [X|Ys1], wbs_take(K1, Xs1, Ys1) ).
+
+%% ---- the risks (2.64.0) -----------------------------------------------------------
+
+%% wbs_order(+Tree, +Risks, -Tree1): the pieces under the root that the
+%% risk register names, the highest score first, before the others; the
+%% others, and equal scores, in the tree's order. Risks Name-Score. The ids
+%% stay: the order is the response, the cycles take the risky pieces first.
+wbs_order(node(Id, N, Ids, Cs), Risks, node(Id, N, Ids, Cs1)) :-
+    findall(NS-J-C, ( nth1(J, Cs, C), C = node(_, CN, _, _), memberchk(CN-S, Risks), S > 0, NS is -S ), L0),
+    msort(L0, L1),
+    findall(C, member(_-_-C, L1), Risky),
+    exclude([C]>>memberchk(C, Risky), Cs, Rest),
+    append(Risky, Rest, Cs1).
+
 %% ---- the phases --------------------------------------------------------------------
 
+%% (2.64.0) PMBOK's five process groups. INITIATING: chosen to specified,
+%% and the charter. PLANNING: planned, written, wbs and plans. EXECUTING:
+%% patched and built. MONITORING AND CONTROLLING: tested, checked,
+%% controlled, cycle and focus. CLOSING: accepted or given_up, documented,
+%% finalized, committed and lessons.
 wbs_phase(Step, Phase) :-
     functor(Step, F, _),
-    (   memberchk(F, [chosen, worktree, based, specified, planned, written, wbs]) -> Phase = initiating
-    ;   memberchk(F, [cycle, focus, patched, built, tested, checked]) -> Phase = working
-    ;   Phase = finalizing
+    (   memberchk(F, [chosen, worktree, based, specified, charter]) -> Phase = initiating
+    ;   memberchk(F, [planned, written, wbs, plans]) -> Phase = planning
+    ;   memberchk(F, [patched, built]) -> Phase = executing
+    ;   memberchk(F, [tested, checked, controlled, cycle, focus]) -> Phase = monitoring_controlling
+    ;   Phase = closing
     ).
+
+%% the five in their order
+wbs_phases([initiating, planning, executing, monitoring_controlling, closing]).

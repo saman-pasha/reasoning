@@ -12,6 +12,81 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.64.0: the loop as a project, PMBOK's five process groups
+
+The owner's request after run I: "each prompt is like a project's
+statement and needs all areas defined in PMBOK", planned through all its
+phases as reasoning. The owner chose the design: the reasoning does the
+planning (no model call is added), and each plan must change what the loop
+does. Where the loop asks the knowledge base facts (knowledge(facts)), it
+now runs as a project.
+
+**THE FIVE PROCESS GROUPS** (`wbs_phase/2`, `wbs_phases/1`,
+`loop_phases/2`; 2.63.0 had three): INITIATING chosen, worktree, based,
+specified and charter; PLANNING planned, written, wbs and plans; EXECUTING
+patched and built; MONITORING AND CONTROLLING tested, checked, controlled,
+cycle and focus; CLOSING accepted or given_up, documented, finalized,
+committed and lessons.
+
+**THE CHARTER** (new step `charter`, the end of INITIATING): the prompt
+read as a project's statement. It records the goal (the item, its
+acceptance and regression sets), how the result is accepted, the limits
+(rounds, calls, tokens), the owner's constraints (commit, version), and
+each of PMBOK's ten knowledge areas: applies, or not needed, with why and
+the step or plan that does it. Seven apply (integration, scope, schedule,
+cost, quality, communications, risk). Three are not needed for one code
+task: resource (one model and one build, named by the configuration),
+procurement (the loop buys nothing; the model's use is held by the calls
+and the tokens) and stakeholder (the owner's rules are the repository's
+and the configuration's).
+
+**THE PLANS** (new step `plans`, the end of PLANNING). The management plan
+is a text of the keep directory (communications): the charter, the areas,
+the breakdown, the schedule, the budget, the quality and the risks. The
+plans that act:
+
+- **The schedule** (`wbs_schedule/6`). Where more pieces under the root
+  are open than rounds are left, a cycle works on more than one: as many
+  as the rounds left need, so the last round works on every open piece.
+  Its question names each piece and says why (`loop_cycle_sentence/3`).
+  This is run I's gap: three rounds, four open pieces, and piece 3 had no
+  cycle.
+- **The budget** (option `tokens(T)`). The tokens and calls are counted
+  after each attempt, and a forecast is made for the rounds left (each
+  costs as the last). The stop rule: the next attempt is not started
+  where, costing as the last, it would pass T (`given_up(tokens(Used))`).
+- **The risks** (option `risks(File)`, a risk register;
+  `coding/repo/risks.pl` is the reasoning's). The pieces it names come
+  first under the root, the highest score first (`wbs_order/3`), so the
+  cycles work on them first. The register starts from run I: the piece of
+  the goal, Id and alias checks (open at the end, score 2), the options
+  and inherit_from pieces (done after attempt 1, score 1).
+- **The quality**: the specification's goals answered as swipl's, the
+  regression set held, the cases, the cost limit (as before).
+
+**MONITORING AND CONTROLLING** (new step `controlled(N)`, after
+`checked(N)`): the tokens and calls used against the budget, their
+forecast (within, over, stop or no limit), the facts attempt N changed,
+and the pieces it broke (the next cycle's first, as since 2.63.0).
+
+**THE LESSONS** (new step `lessons`, the last of CLOSING, after an accepted
+or a given-up loop). Each piece under the root: the attempt from which it
+stayed done, or open, and the cycles that worked on it. Where the
+configuration names a register, each piece's score moves (open +2, done
+after attempt 1 +1, done at attempt 1 -1, none below 0) and the register
+is written again: the next run's plans read it.
+
+Its checks: test/repo.pl's section "the work breakdown, its schedule and
+risks, and the phases" (the five groups; one piece a cycle with three
+rounds left, two with two, every open piece in the last round; the
+register's order and a score of 0; the stop rule at tokens(2000) and not
+at 3000; the control's forecast; a cycle of two pieces named in its
+question); the stub loop's charter (ten areas), plans (the register's
+piece first, the plan written), control after attempt 1, and lessons (the
+register's scores moved); the step lists of the loop's other checks.
+
+PROVED: test/repo.pl GREEN (278 checks, the full run; its section of the work breakdown GREEN alone with the check added after that run started, the lessons rule: 16 checks); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (9 checks); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; five arms RED (the schedule, the risk order, the stop rule, the register's scores, the sentence of two pieces). No live run of 2.64.0 yet.
+
 ## Run I: the work breakdown live (reasoning stays 2.63.0)
 
 Run I was run H's loop (27 goals, rounds 3, calls 12, effort low) on

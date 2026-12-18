@@ -722,7 +722,7 @@ system_kind_loop(C) :-
         ( integer(Wr), Wr > 250 -> Big = true ; Big = Wr ),
         check('the loop to its first patch: the whole change written by the reasoning (its lines past 250), nothing open, no model asked',
               E-Steps-Fl-Calls-Big,
-              0-[chosen, worktree, based, specified, planned, written, wbs, patched(1)]-[]-0-true),
+              0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1)]-[]-0-true),
         format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
         proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
         atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Files),
@@ -779,7 +779,7 @@ system_kind_ask(C) :-
         ( catch(loop_read_kept(FF, Fs), _, fail) -> length(Fs, NF) ; NF = none ),
         check('the loop to its first patch: one question of the two open keys, its facts kept, the whole change written by the reasoning, nothing open',
               E-Steps-Fl-Calls-NF-Big,
-              0-[chosen, worktree, based, specified, planned, written, wbs, patched(1)]-[]-1-2-true),
+              0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1)]-[]-1-2-true),
         format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
         proc_run(Clean, 120000, _, _)
     ;   format("  SKIP the kind's questions in the loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
@@ -960,7 +960,7 @@ text_kind_loop(C) :-
         (   Ds = [patch(_, Wr, Fl, _, model(Calls, _, _))] -> true ; Wr = none, Fl = none, Calls = none ),
         check('the loop to its first patch: the clauses written by the reasoning, nothing open, no model asked',
               E-Steps-Wr-Fl-Calls,
-              0-[chosen, worktree, based, specified, planned, written, wbs, patched(1)]-27-[]-0),
+              0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1)]-27-[]-0),
         format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
         proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
         atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Files),
@@ -1128,7 +1128,7 @@ library_kind_loop(C, Src) :-
         atom_codes(A, O),
         (   catch(term_to_atom(result(Steps), A), _, fail) -> true ; Steps = A ),
         check('the loop to its first patch: the kind''s writers, then the facts asked and the clauses written',
-              E-Steps, 0-[chosen, worktree, based, specified, planned, written, wbs, patched(1)]),
+              E-Steps, 0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1)]),
         format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
         proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
         atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Fs1),
@@ -2627,19 +2627,23 @@ facts_stub_run(C, Bin, Ci) :-
     absolute_file_name('coding/repo/fixtures/swipl_thread_create.c', Src2),
     atom_concat(Dir, '/work', Work),
     atom_concat(Dir, '/keep', Keep),
+    %% (2.64.0) a copy of the reasoning's risk register
+    atom_concat(Dir, '/risks.pl', RiskF),
+    read_file_to_codes('coding/repo/risks.pl', RCs0), write_file_from_codes(RiskF, RCs0),
     format(atom(Text),
-           ':- use_module(library(reasoning/coding/repo/loop)).~n:- use_module(library(reasoning/coding/repo/fixtures/thread_create_facts)).~n:- dynamic(reason_live_stub/3).~nmain :- thread_create_facts(Fs), findall(L, ( member(F, Fs), format(atom(L), \'~~q.\', [F]) ), Ls), atomic_list_concat(Ls, \'\\n\', S), assertz(reason_live_stub(pl_thread_create, loop_facts, S)), loop_start(~q, [checkout(~q), base(~q), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(4), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), knowledge(facts), kind(option_list(thread_create/3, thread, th_create3, [~q, ~q]))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), format("~~q.~~n", [result(Steps, Me)]).~n',
-           [Task, C, Base, Props, Work, Keep, Bin, Ci, Src1, Src2, Task, Task]),
+           ':- use_module(library(reasoning/coding/repo/loop)).~n:- use_module(library(reasoning/coding/repo/fixtures/thread_create_facts)).~n:- dynamic(reason_live_stub/3).~nmain :- thread_create_facts(Fs), findall(L, ( member(F, Fs), format(atom(L), \'~~q.\', [F]) ), Ls), atomic_list_concat(Ls, \'\\n\', S), assertz(reason_live_stub(pl_thread_create, loop_facts, S)), loop_start(~q, [checkout(~q), base(~q), spec_commit(b323c42), item(\'thread_create/3\'), proposals([~q-batch]), work(~q), keep(~q), rounds(2), calls(4), base_build(modules([thread])), binary(~q), cases([thread]), costs(no), commit(none), cicili(~q), knowledge(facts), risks(~q), kind(option_list(thread_create/3, thread, th_create3, [~q, ~q]))]), loop_rows(~q, Rows), findall(St, member(_-St-_, Rows), Steps), loop_measure(~q, Me), findall(St-D, ( member(_-St-D, Rows), memberchk(St, [charter, plans, controlled(1), lessons]) ), Pm), format("~~q.~~n", [result(Steps, Me, Pm)]).~n',
+           [Task, C, Base, Props, Work, Keep, Bin, Ci, RiskF, Src1, Src2, Task, Task]),
     atom_codes(Text, Codes),
     write_file_from_codes(Prog, Codes),
     current_prolog_flag(executable, Exe),
     format(atom(Cmd), 'cd ''~w'' && ''~w'' --embed ''~w/store'' -s ''~w'' 2>''~w/err.txt''', [Dir, Exe, Dir, Prog, Dir]),
     proc_run(Cmd, 1800000, O, E),
     atom_codes(A, O),
-    (   catch(term_to_atom(result(Steps, M), A), _, fail) -> true ; Steps = A, M = none ),
+    (   catch(term_to_atom(result(Steps, M, Pm), A), _, fail) -> true ; Steps = A, M = none, Pm = [] ),
     check('the steps: the module''s row written, an attempt built and tested, a second that asked which facts are wrong, given up',
-          E-Steps, 0-[chosen, worktree, based, specified, planned, written, wbs, patched(1), built(1), tested(1), checked(1),
-                      cycle(2), patched(2), tested(2), checked(2), given_up(rounds(2))]),
+          E-Steps, 0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1), built(1), tested(1), checked(1), controlled(1),
+                      cycle(2), patched(2), tested(2), checked(2), controlled(2), given_up(rounds(2)), lessons]),
+    facts_pmbok(Pm, RiskF),
     (   M = measure(_, 2, Calls, _, _, Before-After, Broken) -> MR = Calls-Before-After-Broken ; MR = M ),
     check('three calls of the model, facts alone (since 2.38.0 a round fewer: the first asks the fields by their struct''s type); 23 goals differed, one now, none moved', MR, 3-23-1-0),
     format(atom(MF2), '~w/~w/measure-2.pl', [Keep, Task]),
@@ -2669,6 +2673,49 @@ facts_stub_run(C, Bin, Ci) :-
           DW-PK, program_and_row-facts_asked),
     format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
     proc_run(Clean, 120000, _, _).
+
+
+%% (2.64.0) the PMBOK frame of the stub loop: the charter's ten areas, the
+%% plans' order from the risk register, the control after attempt 1, and
+%% the lessons written back into the register
+facts_pmbok(Pm, RiskF) :-
+    (   memberchk(charter-charter(_, _, limits(R, K, T), _, Areas), Pm)
+    ->  findall(A-S, member(area(A, S, _), Areas), AS)
+    ;   R = none, K = none, T = none, AS = none
+    ),
+    check('the charter: the limits, and PMBOK''s ten knowledge areas in its order, each applies or not needed',
+          R-K-T-AS, rounds(2)-calls(4)-tokens(none)-[integration-applies, scope-applies, schedule-applies, cost-applies, quality-applies,
+                                                    resource-not_needed, communications-applies, risk-applies, procurement-not_needed, stakeholder-not_needed]),
+    (   memberchk(plans-plans(_, node(_, _, _, Cs), _, _, risks(_, Rs), PF), Pm)
+    ->  findall(Id, member(node(Id, _, _, _), Cs), Order),
+        findall(Id-Sc, member(risk(Id, _, Sc, _), Rs), RIs),
+        (   catch(read_file_to_codes(PF, PCs), _, fail), atom_codes(PA, PCs),
+            sub_atom(PA, _, _, _, '## The knowledge areas'), sub_atom(PA, _, _, _, '## The risks')
+        ->  PW = written
+        ;   PW = none
+        )
+    ;   Order = none, RIs = none, PW = none
+    ),
+    check('the plans: the register''s pieces first under the root, the highest score first; the management plan written',
+          Order-RIs-PW, ['3', '2', '1']-['3'-2, '2'-1]-written),
+    (   memberchk(controlled(1)-control(_, calls(C1, 4), forecast(_, FS), changed(Ch), broke(Br)), Pm)
+    ->  length(Ch, NCh), ( NCh > 10 -> CW = many ; CW = NCh )
+    ;   C1 = none, FS = none, CW = none, Br = none
+    ),
+    check('the control after attempt 1: the calls, no token limit, the facts attempt 1 gave, no piece broken',
+          C1-FS-CW-Br, 2-no_limit-many-[]),
+    (   memberchk(lessons-lessons(Ls, _, _), Pm)
+    ->  findall(Id-Out, member(lesson(Id, _, Out, _), Ls), IOs)
+    ;   IOs = none
+    ),
+    (   catch(loop_read_kept(RiskF, risks(All)), _, fail)
+    ->  findall(Sc, member(risk(_, _, Sc, _), All), Scs)
+    ;   Scs = none
+    ),
+    %% the register: the open piece's score 2 + 2, the piece done at
+    %% attempt 1 1 - 1 (out), the piece of no block here kept
+    check('the lessons: each piece under the root done at its attempt or open; the register''s scores moved by them',
+          IOs-Scs, ['3'-open, '2'-done(1), '1'-done(1)]-[1, 4]).
 
 %% ---- C and C++ read by cicilang, made facts (2.37.0) ------------------------------
 %%
@@ -2757,7 +2804,7 @@ c_facts_checks :-
     catch(( c_facts_ast(BC, [], _), BR = read ), error(BE, _), ( BE = cicilang(error(syntax_error(cicilang_ast(BF, BW, BX)), _)), ( BW = line(BL) ; BX = line(BL) ) -> BR = syntax_error(BF, BL) ; BR = BE )),
     check('what cicilang does not read is its error, named at the file and its line, never a guess', BR, syntax_error(BC, 1)).
 
-%% ---- the work breakdown and the three phases (2.63.0) ---------------------------
+%% ---- the work breakdown and the phases (2.63.0; 2.64.0 PMBOK's five) ---------------------------
 %%
 %% The owner's requests after 2.62.0: each cycle of the loop works on one
 %% piece of a work breakdown structure, a piece of the previous cycle's
@@ -2765,7 +2812,7 @@ c_facts_checks :-
 %% the work is initiating, working and finalizing; bumping the version is
 %% finalizing, where the repository has one.
 wbs_section :-
-    section('the work breakdown and the three phases'),
+    section('the work breakdown, its schedule and risks, and the phases'),
     absolute_file_name('coding/repo/fixtures/thread_create.md', F1),
     absolute_file_name('coding/repo/fixtures/thread_create_there.md', F2),
     notdone_proposals(F1, batch, P1), notdone_proposals(F2, batch, P2), append(P1, P2, Ps),
@@ -2811,11 +2858,77 @@ wbs_section :-
     wbs_text(Tree, S1, WT),
     ( sub_atom(WT, _, _, _, '    - 2.3 the goals that raise permission_error(create, ...) (2 goals): open') -> WS = said ; WS = WT ),
     check('the tree as text, a line a piece and its status', WS, said),
-    findall(P, ( member(St, [chosen, planned, written, wbs, cycle(2), patched(2), tested(2), checked(2), accepted(2), documented, finalized, committed]),
+    findall(P, ( member(St, [chosen, charter, planned, written, wbs, plans, patched(2), built(2), tested(2), checked(2), controlled(2), cycle(2),
+                             accepted(2), given_up(rounds(2)), documented, finalized, committed, lessons]),
                  wbs_phase(St, P) ), Phs),
-    check('each step in its phase: initiating, working, finalizing',
-          Phs, [initiating, initiating, initiating, initiating, working, working, working, working, finalizing, finalizing, finalizing, finalizing]),
+    check('each step in its process group (2.64.0, PMBOK''s five): initiating, planning, executing, monitoring and controlling, closing',
+          Phs, [initiating, initiating, planning, planning, planning, planning, executing, executing,
+                monitoring_controlling, monitoring_controlling, monitoring_controlling, monitoring_controlling,
+                closing, closing, closing, closing, closing, closing]),
+    wbs_schedules(Tree, Rq),
+    wbs_control,
     wbs_versions.
+
+%% (2.64.0) the schedule: where more pieces under the root are open than
+%% rounds are left, a cycle works on more than one; the register's pieces
+%% first
+wbs_schedules(Tree, Rq) :-
+    %% a goal of each block differs: 1, 20, 24
+    findall(current(p, Id, a), ( between(1, 26, Id), \+ memberchk(Id, [1, 20, 24]) ), Cur),
+    append([current(p, 1, b), current(p, 20, b), current(p, 24, b)|Cur], Rq, M),
+    wbs_status(Tree, M, [], S),
+    findall(L-Ids, ( member(L, [3, 2, 1]), wbs_schedule(Tree, S, ['0'-false], L, _, Ps), findall(Id, member(node(Id, _, _, _), Ps), Ids) ), LIs),
+    check('three blocks open: three rounds left, one piece a cycle; two, two pieces; the last round, every open piece',
+          LIs, [3-['1'], 2-['1', '2'], 1-['1', '2', '3']]),
+    wbs_node(Tree, '2', node(_, N2, _, _)), wbs_node(Tree, '3', node(_, N3, _, _)),
+    wbs_order(Tree, [N3-1, N2-2, 'a claim of no piece'-5], T2),
+    T2 = node(_, _, _, Cs2), findall(Id, member(node(Id, _, _, _), Cs2), Order),
+    wbs_schedule(T2, S, ['0'-false], 3, _, [node(F2, _, _, _)]),
+    wbs_schedule(T2, S, ['0'-false], 2, _, P2), findall(Id, member(node(Id, _, _, _), P2), I2),
+    check('the risk register''s pieces first under the root, the highest score first (their ids kept): the cycles take them first',
+          Order-F2-I2, ['2', '3', '1']-'2'-['2', '3']),
+    wbs_order(Tree, [N2-0], T3), T3 = node(_, _, _, Cs3), findall(Id, member(node(Id, _, _, _), Cs3), Order3),
+    check('a score of 0 moves no piece', Order3, ['1', '2', '3']).
+
+%% (2.64.0) the cost's stop rule, the control's forecast, and a cycle of
+%% two pieces named in its question, over rows made here
+wbs_control :-
+    T = pmbok_check,
+    retractall(loop_row(T, _, _, _)),
+    assertz(loop_row(T, 1, chosen, config([]))),
+    assertz(loop_row(T, 2, patched(1), patch(nofile, 1, [], written, model(1, 600, 500)))),
+    assertz(loop_row(T, 3, tested(1), results(measured, [3], [], [], none))),
+    assertz(loop_row(T, 4, checked(1), checked(['1'-done, '2'-open], ['1']))),
+    ( loop:loop_after_tested(T, [rounds(3), calls(4), tokens(2000)], 1, cycle, N1) -> true ; N1 = none ),
+    ( loop:loop_after_tested(T, [rounds(3), calls(4), tokens(3000)], 1, cycle, N2) -> true ; N2 = none ),
+    ( loop:loop_after_tested(T, [rounds(3), calls(4)], 1, cycle, N3) -> true ; N3 = none ),
+    check('the cost''s stop rule: the next attempt, costing as the last (1100 tokens), would pass tokens(2000); not tokens(3000), nor where no limit is set',
+          [N1, N2, N3], [given_up(tokens(1100)), cycle(2), cycle(2)]),
+    ( loop_do(T, [rounds(3), calls(4), tokens(3000)], controlled(1)) -> true ; true ),
+    ( loop_data(T, controlled(1), control(Tk, Cl, Fc, _, Br)) -> true ; Tk = none, Cl = none, Fc = none, Br = none ),
+    check('the control: the tokens and calls used, the forecast for the two rounds left over tokens(3000), no piece broken',
+          Tk-Cl-Fc-Br, tokens(1100, 1100, 3000)-calls(1, 4)-forecast(3300, over)-broke([])),
+    assertz(loop_row(T, 6, cycle(2), cycle('2', 'the second block', [16, 17], none, schedule(1, [p('3', 'the third block', [23])])))),
+    ( loop:loop_cycle_ids(T, 2, Id, _, Ids) -> true ; Id = none, Ids = none ),
+    ( loop:loop_cycle_sentence(T, 2, Sn) -> true ; Sn = '' ),
+    (   sub_atom(Sn, _, _, _, 'works on 2 pieces'), sub_atom(Sn, _, _, _, 'this is the last round'),
+        sub_atom(Sn, _, _, _, '`2` the second block (2 goals); `3` the third block (1 goals)')
+    ->  SW = named
+    ;   SW = Sn
+    ),
+    check('a cycle of two pieces: the goals of both asked, each piece named in the question, the round said',
+          Id-Ids-SW, '2'-[16, 17, 23]-named),
+    %% the lessons: the attempt from which a piece stayed done, or open;
+    %% the register's scores moved by them
+    findall(O, ( member(NS, [[1-['2'-open], 2-['2'-done], 3-['2'-done]], [1-['2'-done], 2-['2'-broken]], [1-['2'-done]]]),
+                 loop:loop_lesson_outcome('2', NS, O) ), Outs),
+    scratch(RD), atom_concat(RD, '/risks.pl', RF),
+    atom_codes('risks([risk(i,a,1,x),risk(i,b,1,y),risk(other,z,3,w)]).\n', RC), write_file_from_codes(RF, RC),
+    loop:loop_risks_write(RF, i, [lesson('1', a, open, 0), lesson('2', b, done(1), 1), lesson('3', c, done(2), 1)]),
+    (   loop_read_kept(RF, risks(All)) -> findall(I-Nm-Sc, member(risk(I, Nm, Sc, _), All), Rs) ; Rs = none ),
+    check('the lessons: a piece done from the attempt it stayed done at, else open; the register: open +2, done after attempt 1 +1, done at attempt 1 -1, another item''s kept',
+          Outs-Rs, [done(2), open, done(1)]-[other-z-3, i-a-3, i-c-1]),
+    retractall(loop_row(T, _, _, _)).
 
 %% the version bumped where the repository has one, in the file its rule names
 wbs_versions :-
