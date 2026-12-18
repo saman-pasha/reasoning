@@ -31,6 +31,7 @@
 :- use_module(library(reasoning/coding/repo/system_kind)).
 :- use_module(library(reasoning/coding/compiler/cocolog)).
 :- use_module(library(reasoning/coding/repo/tiers)).
+:- use_module(library(reasoning/coding/repo/fault)).
 
 main :-
     forall(member(S, [lines, mechanics, ends, forms, reference, postfix, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
@@ -1641,7 +1642,84 @@ ir_facts_goto(Fs) :-
     check('with get_thread a helper (its locals of two kinds terms, a getter''s output set where it holds, a table''s value kept by a condition, a type test of the core a call, a helper''s own variable its same(Name)): the program checked clean, and inherit_from as swipl''s (2.58.0: through 2.57.1 no existence error)',
           Es-Outs,
           []-[[inherit_from(nosuch)]-raised_error(existence_error(thread, nosuch)), [inherit_from(1)]-succeeded,
-              [inherit_from(main)]-succeeded, [inherit_from(foo(1))]-raised_error(type_error(thread, foo(1)))]).
+              [inherit_from(main)]-succeeded, [inherit_from(foo(1))]-raised_error(type_error(thread, foo(1)))]),
+    ir_facts_fault(Fs2).
+
+%% (2.67.0) THE FAULT FINDER: the goals run in the reasoning's own
+%% reference; a fact on the path to a wrong answer tried in the meanings
+%% its roles allow
+ir_fault_make(Facts, P) :-
+    ir_facts_program(Facts, R), R = program(P, _), program_check(P, []).
+
+ir_fault_case(Fs2, K, Bad, Goals, Req, Res) :-
+    ir_fault_case(Fs2, K, Bad, Goals, Req, [], Res).
+
+%% Over: Id-Text, a measure the target answered otherwise than the reference
+ir_fault_case(Fs2, K, Bad, Goals, Req, Over, Res) :-
+    findall(F, ( member(F, Fs2), F \= fact(K, _) ), Fs3), Facts = [fact(K, Bad)|Fs3],
+    ir_fault_make(Facts, P0),
+    swipl_ir_dropped(Notes), swipl_ir_roles(Roles),
+    fault_goals(P0, thread_create/3, Goals, O0),
+    %% the target answers as the reference does (the measure), swipl as Req
+    findall(Id-C-R, ( member(Id-O, O0), ( memberchk(Id-C, Over) -> true ; ir_fault_text(O, C) ), memberchk(Id-R, Req) ), Meas),
+    findall(Rq-O, ( member(Id-O, O0), memberchk(Id-R, Req), fault_kind(R, Rq), \+ fault_same(O, Rq) ), Wrong),
+    fault_suspects(Notes, [], Wrong, [], Keys),
+    read_file_to_codes('coding/repo/fixtures/swipl_thread_create.c', Cs), atom_codes(CT, Cs),
+    findall(Kx-Ms, ( member(Kx, Keys), memberchk(Kx-Rs, Roles), fault_candidates(Kx, Rs, CT, Ms), Ms \== [] ), Sus),
+    fault_search(ir_fault_make, Facts, Goals, Meas, Sus, thread_create/3, Res).
+
+ir_fault_text(raised(E), T) :- !, format(atom(T), '~q', [error(E)]).
+ir_fault_text(succeeded, 'answers([x],"")') :- !.
+ir_fault_text(failed, 'answers([],"")') :- !.
+ir_fault_text(_, unknown).
+
+ir_facts_fault(Fs2) :-
+    Goals = [g(1, 'thread_create(true, _, [inherit_from(nosuch)])'), g(2, 'thread_create(true, _, [inherit_from(1)])'),
+             g(3, 'findall(x, thread_create(true, _, [inherit_from(main)]), L)'), g(4, 'thread_create(true, _, [inherit_from(foo(1))])'),
+             g(5, 'thread_create(true, _, [alias(main)])')],
+    Req = [1-'error(existence_error(thread,nosuch))', 2-'answers([x],"")', 3-'answers([x],"")',
+           4-'error(type_error(thread,foo(1)))', 5-'error(permission_error(create,thread,main))'],
+    ir_fault_case(Fs2, 'THREAD_STATUS_INVALID', value(bool(true)), Goals, Req, R1),
+    (   R1 = fault([change(K1, O1, N1, F1)], [], _, T1) -> W1 = K1-O1-N1-F1-T1 ; W1 = R1 ),
+    check('the fault finder: a test given true makes every thread number no thread; its one meaning that answers the goals as swipl''s, false, is taken, and no model is asked (2.67.0)',
+          W1, 'THREAD_STATUS_INVALID'-value(bool(true))-value(bool(false))-[2, 3]-[2, 3]),
+    ir_fault_case(Fs2, isTextAtom, value(bool(false)), Goals, Req, R2),
+    (   R2 = fault([], [choice(K2, Ms2, F2)], _, T2), memberchk(call(atom(same(symbol))), Ms2), memberchk(value(bool(true)), Ms2),
+        \+ memberchk(value(bool(false)), Ms2), \+ memberchk(call(integer(same(symbol))), Ms2)
+    ->  W2 = K2-F2-T2 ; W2 = R2 ),
+    check('run J''s `isTextAtom` false: every meaning that is true of an atom answers the goals as swipl''s, so the reasoning takes none and names them as a choice for the knowledge base (2.67.0)',
+          W2, isTextAtom-[1, 3]-[1, 3]),
+    %% calibration: a goal the target answered otherwise than the reference
+    %% is no target
+    ir_fault_case(Fs2, 'THREAD_STATUS_INVALID', value(bool(true)), Goals, Req, [2-'answers([x],"")'], R3),
+    ( R3 = fault([change(_, _, _, F3)], [], _, T3) -> W3 = F3-T3 ; W3 = R3 ),
+    check('a goal the target answered otherwise than the reference is no target: the reference reproduces only the others',
+          W3, [3]-[3]),
+    %% the guard: a meaning that makes a goal answered as swipl's answer
+    %% otherwise is not taken
+    append(Goals, [g(6, 'thread_create(true, _, [inherit_from(1)])')], Goals6),
+    append(Req, [6-'error(existence_error(thread,1))'], Req6),
+    ir_fault_case(Fs2, 'THREAD_STATUS_INVALID', value(bool(true)), Goals6, Req6, R4),
+    check('a meaning that fixes the targets but makes a goal that answered as swipl''s answer otherwise is not taken (goal 6, swipl''s answer made up for the check)',
+          R4, fault([], [], [], [2, 3])),
+    %% the loop asks the knowledge base no repair question where the
+    %% reference fixed every goal the question would name
+    T = fault_check, retractall(loop_row(T, _, _, _)),
+    assertz(loop_row(T, 1, chosen, config([]))),
+    assertz(loop_row(T, 2, tested(1), results(measured, [2, 3], [], [], none))),
+    ( loop:loop_fault_all_fixed(T, 2, fault([change(k, a, b, [2, 3])], [], [2, 3], [2, 3])) -> A1 = asked_none ; A1 = asked ),
+    ( loop:loop_fault_all_fixed(T, 2, fault([change(k, a, b, [2])], [], [2], [2, 3])) -> A2 = asked_none ; A2 = asked ),
+    ( loop:loop_fault_all_fixed(T, 2, fault([], [choice(k, [a, b], [2, 3])], [], [2, 3])) -> A3 = asked_none ; A3 = asked ),
+    retractall(loop_row(T, _, _, _)),
+    check('no repair question where the reference''s changes fix every goal that differs; one where a goal is left, or where a choice is the knowledge base''s',
+          [A1, A2, A3], [asked_none, asked, asked]),
+    fault_text(R2, Tx),
+    (   sub_atom(Tx, _, _, _, '# What the reasoning found in its own reference'), sub_atom(Tx, _, _, _, '`call(atom(same(symbol)))`') -> TW = said ; TW = Tx ),
+    check('the choice in the question', TW, said),
+    findall(O, ( member(G, ['thread_create(true, _, [alias(main)]), true', 'findall(I, (thread_create(true, I, []), sleep(0.1)), L)', 'thread_join(1, _)']),
+                 ir_fault_make(Fs2, P), fault_outcome(P, thread_create/3, G, O) ), Os),
+    check('a goal in the reference: a conjunction, findall/3 and sleep/1 run, any other goal unknown',
+          Os, [raised(permission_error(create, thread, main)), succeeded, unknown]).
 
 %% (2.66.0) run K: a helper split around the sibling's call: what its part
 %% after the call reads of the assignments left before it is copied there
@@ -1689,7 +1767,7 @@ ir_facts_startup(Fs) :-
     (   memberchk(threadTable-Rs3, Roles3),
         forall(member(R3, Rs3), swipl_role_fits(R3, state(t, string, int, ["main"-1]))),
         \+ forall(member(R3, Rs3), swipl_role_fits(R3, state(t, string, int, [[109, 97, 105, 110]-0])))
-    ->  Num = held ; Num = Rs3 ),
+    ->  Num = held ; Num = refused ),
     (   memberchk(threadTable-Rs4, Roles3) -> knowledge:kn_keys_text([threadTable-Rs4], CT, KT4) ; KT4 = '' ),
     (   sub_atom(KT4, _, _, _, 'puts `main` in it with the number 1') -> Said4 = said ; Said4 = KT4 ),
     check('the value an entry starts with where the API knows the start-up''s call (PL_thread_self() is thread 1): a state that gives it another number is asked again, its question naming the number (2.66.0: run K''s `main` 0)',
@@ -1698,7 +1776,6 @@ ir_facts_startup(Fs) :-
     loop:loop_startup([TCF], ['O_PLMT'], [], Os5),
     ( memberchk(startup_values(V5), Os5) -> true ; V5 = none ),
     check('the loop''s translation takes the values with the entries', V5, [threadTable-v(main, 1)]).
-.
 
 %% (2.47.0) the gap the live runs of 2.46.0 left: facts that keep the
 %% program open with no key named, or that keep out a raise a goal wants
@@ -2689,6 +2766,19 @@ facts_stub_run(C, Bin, Ci) :-
     ->  true ; Diff = none ),
     check('the goal that still differs is the gap the facts name: no lookup of a thread by name',
           Diff, ['thread_create(true, _, [inherit_from(nosuch)])']),
+    %% (2.67.0) the fault finder ran before the second attempt's question:
+    %% the reference reproduces the goal that differs, and no meaning of the
+    %% facts on its path (the gap get_thread among them) makes it answer as
+    %% swipl's, so the question is asked
+    format(atom(FF2), '~w/~w/fault-2.pl', [Keep, Task]),
+    (   catch(loop_read_kept(FF2, fault(FCh, _, _, FTIds)), _, fail),
+        catch(loop_read_kept(SF, spec(_, _, _, FGoals)-_), _, fail),
+        memberchk(g(FGId, 'thread_create(true, _, [inherit_from(nosuch)])', _, _), FGoals)
+    ->  ( FTIds == [FGId] -> FT = [goal] ; FT = FTIds ), FW = FCh-FT
+    ;   FW = none
+    ),
+    check('the fault finder ran before the second attempt''s question: its target the goal that differs, no change taken (2.67.0)',
+          FW, []-[goal]),
     %% (2.63.0) the second attempt's piece, named in its repair question
     format(atom(RF), '~w/~w/facts-prompt-0-2.txt', [Keep, Task]),
     (   catch(read_file_to_codes(RF, RCs), _, fail), atom_codes(RA, RCs),

@@ -49,7 +49,18 @@ out of this file; when a release finds a new one, it comes here.
   some may be changes that did not help (run J's three besides
   `aliasThread` and `get_thread`); the model is asked, not told. Run K
   (2.65.0) never asked the lessons' question: its attempt 1 gave every
-  corrected fact as corrected. No live run of 2.66.0 yet.
+  corrected fact as corrected.
+- **The fault finder, what is open** (2.67.0): it runs for the option-list
+  kind (a module predicate with an option list); the system kind's
+  programs, and the library and text kinds' clauses, are not run yet (for
+  clauses, Cocolog's --backtrace and library(flow/debug) are the tools).
+  The reference runs a goal of the predicate's calls, conjunctions,
+  findall/3, true and sleep/1, and models each host as one that succeeds:
+  a goal of thread_join/2 or the like is `unknown`, and a host's own
+  refusal is not seen. Candidates are the meanings of a function called in
+  a condition and of a name read as a truth; a value read or compared (a
+  number, a field, a table's entries) is not searched. No live run of
+  2.67.0 yet.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

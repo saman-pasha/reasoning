@@ -55,6 +55,12 @@
 %%                     new facts make that no goal wants is asked about
 %%                     before the build; each call held to the calls and
 %%                     the tokens)
+%%                     (2.67.0) before the repair question, the fault
+%%                     finder (coding/repo/fault.pl): the goals run in the
+%%                     reasoning's own reference, the facts on the path to
+%%                     a wrong answer tried in the meanings their roles
+%%                     allow; a change taken, a choice named, and no
+%%                     question where the changes fix every goal it names
 %%     patched(N)      the model's edits, applied on a branch of their own
 %%                     (loop/TASK/N, from the attempt before it), with the
 %%                     writer's test file: test/files/SLUG.pl, the
@@ -143,6 +149,7 @@
 :- use_module(library(reasoning/coding/repo/swipl_ir)).
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/repo/wbs)).
+:- use_module(library(reasoning/coding/repo/fault)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
 :- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/live)).
@@ -1447,8 +1454,16 @@ loop_knowledge(Task, Options, N, K, W, Spec, Facts0, Facts, Result) :-
     Ask = ask(PI, CName, [], Text, M, Rows, SibText),
     %% (2.62.0) after an attempt that was not built, the repair question of
     %% the last attempt that was
-    (   Facts0 \== [], loop_facts_differs_since(Task, N, Spec, Facts0, Differs)
-    ->  loop_facts_repair(Task, Options, N, 0, [], Ask, Text, CName, Os, Spec, PI, Differs, Facts0, Facts1)
+    (   Facts0 \== [], loop_facts_differs_since(Task, N, Spec, Facts0, Differs0)
+    ->  %% (2.67.0) the fault finder first: the goals run in the
+    %% reasoning's own reference, the facts on the path to a wrong answer
+    %% tried in the meanings their roles allow
+        loop_fault_find(Task, Options, N, Text, CName, Os, Spec, PI, Facts0, FactsF, Fault),
+        fault_text(Fault, FT), atom_concat(Differs0, FT, Differs),
+        (   loop_fault_all_fixed(Task, N, Fault)
+        ->  Facts1 = FactsF
+        ;   loop_facts_repair(Task, Options, N, 0, [], Ask, Text, CName, Os, Spec, PI, Differs, FactsF, Facts1)
+        )
     ;   Facts1 = Facts0
     ),
     loop_facts_rounds(Task, Options, N, 1, Ask, Text, CName, Os, Facts1, Facts2, Result2),
@@ -1551,6 +1566,67 @@ loop_unwanted_made(Task, PI, Start, Made) :-
                    loop_formal_fits(S, W, G, PI) ) ),
             Made0),
     sort(Made0, Made).
+
+%% (2.67.0) THE FAULT FINDER (coding/repo/fault.pl). Before the repair
+%% question, the specification's goals are run in the reasoning's own
+%% reference of the program the facts make; where it answers a goal as the
+%% last built attempt did in the target (calibrated) and otherwise than
+%% swipl, the facts on the path to that answer are suspects (the notes of
+%% a raise kept out or made, the helpers given gaps), and each is tried in
+%% the meanings its roles allow. A change that makes targets answer as
+%% swipl's and no calibrated goal otherwise is taken, the best each round;
+%% equal best meanings are a choice the question names. What it found is
+%% kept as fault-N.pl.
+loop_fault_find(Task, Options, N, Text, CName, Os, Spec, PI, Facts0, Facts, Fault) :-
+    (   loop_last_measured(Task, N, M),
+        loop_data(Task, tested(M), results(MF, _, _, _, _)), loop_measured(MF),
+        catch(loop_read_kept(MF, Meas0), _, fail),
+        Spec = spec(_, _, _, Goals0),
+        Make = loop_fault_make(Text, CName, Os),
+        call(Make, Facts0, P0)
+    ->  findall(g(Id, T), member(g(Id, T, _, _), Goals0), Goals),
+        findall(Id-C-R, ( member(current(_, Id, C), Meas0), memberchk(required(_, Id, R), Meas0) ), Meas),
+        swipl_ir_dropped(Notes), swipl_ir_roles(Roles),
+        (   nb_current('$loop_fault_gaps', Gaps) -> true ; Gaps = [] ),
+        fault_goals(P0, PI, Goals, O0),
+        findall(Rq-O, ( member(Id-O, O0), memberchk(Id-C-R, Meas), fault_kind(C, CK), fault_same(O, CK),
+                        fault_kind(R, Rq), \+ fault_same(O, Rq) ), Wrong),
+        fault_suspects(Notes, Gaps, Wrong, [], Keys),
+        findall(K-Ms, ( member(K, Keys), memberchk(K-Rs, Roles), fault_candidates(K, Rs, Text, Ms), Ms \== [] ), Sus),
+        fault_search(Make, Facts0, Goals, Meas, Sus, PI, Fault),
+        Fault = fault(Changes, _, _, _),
+        foldl([change(K, _, Mn, _), F0, F1]>>loop_fault_set(F0, K, Mn, F1), Changes, Facts0, Facts),
+        format(atom(FName), 'fault-~w.pl', [N]),
+        loop_keep(Task, Options, FName, Fault, _),
+        format(user_error, "loop ~w: the fault finder: ~q~n", [Task, Fault])
+    ;   Facts = Facts0, Fault = fault([], [], [], [])
+    ).
+
+%% a program of the facts, made and checked clean; its gaps kept
+loop_fault_make(Text, CName, Os, Facts, P) :-
+    catch(swipl_program(Text, CName, [facts(Facts), binds(check)|Os], R), _, fail),
+    R = program(P, Gaps),
+    nb_setval('$loop_fault_gaps', Gaps),
+    program_check(P, []).
+
+loop_fault_set(Facts0, K, M, Facts) :-
+    (   memberchk(fact(K, _), Facts0)
+    ->  maplist([F0, F]>>( F0 = fact(K, _) -> F = fact(K, M) ; F = F0 ), Facts0, Facts)
+    ;   append(Facts0, [fact(K, M)], Facts)
+    ).
+
+%% the fault finder fixed, in the reference, every goal the attempt's
+%% question would name (the cycle's pieces' goals that differ): no
+%% question is asked
+loop_fault_all_fixed(Task, N, fault(Changes, _, Fixed, _)) :-
+    Changes \== [],
+    loop_last_measured(Task, N, M),
+    loop_data(Task, tested(M), results(_, Acc0, Broken0, _, _)),
+    ( Broken0 == unknown -> Broken = [] ; Broken = Broken0 ),
+    append(Acc0, Broken, Ids0),
+    (   loop_cycle_ids(Task, N, _, _, PIds) -> include([I]>>memberchk(I, PIds), Ids0, Ids) ; Ids = Ids0 ),
+    Ids \== [],
+    forall(member(I, Ids), memberchk(I, Fixed)).
 
 %% (2.58.0) the start-up's entries of the tables (swipl_startup_entries/3),
 %% read from swipl's start-up and the task's sources: startup(Entries) in

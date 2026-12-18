@@ -12,6 +12,73 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.67.0: the fault finder
+
+The owner's question after 2.66.0: "Why can't the reasoning figure out a
+raised error itself, and needs a model to describe it? Cocolog has many
+tools: --backtrace, the flow chart, flow debug." The reasoning had its
+own tool for it already, unused: the reference interpreter of the IR
+(`program_call/5`), which runs the program it makes. Cocolog's backtrace
+and library(flow/debug) see Prolog's calls; the thread module's program
+is C, written in Cicili, so for this kind the reference is the tool, and
+the flow tools fit the kinds the reasoning writes as clauses (NOTDONE.md).
+
+**THE FAULT FINDER** (new: coding/repo/fault.pl; `loop_fault_find/11` in
+loop.pl). Before an attempt's repair question:
+
+- **The goals run in the reference.** The specification's goal texts: a
+  call of the predicate, a conjunction, findall/3 of a goal, true and
+  sleep/1; anything else is `unknown`. Each host the program calls (the
+  target's predicates) succeeds and binds what it leaves unbound to a fresh
+  number. An outcome is succeeded, failed or raised(Formal).
+- **Calibration.** A goal counts only where the reference answers as the
+  last built attempt answered in the target (its measure): the reference
+  then reproduces the fault. The targets are those swipl answers otherwise;
+  the guarded ones, those it answers the same.
+- **The suspects** are the keys of the facts on the path to the wrong
+  answer: the program's notes of a raise a goal wants that facts keep out,
+  or of a raise no goal wants that facts make, and the helpers given gaps.
+- **The candidates** are the meanings a suspect's roles allow: for a
+  function called in a condition true, false, each type test of the core
+  on each name its call passes, and `helper` where the sources define it;
+  for a name read as a truth none, true and false.
+- **The search.** A candidate counts where its program is made and checked
+  clean, it makes a target answer as swipl's, and no guarded goal answers
+  otherwise. The best is taken where it is one meaning of one key, the
+  reasoning's own correction; equal best meanings are a choice the repair
+  question names for the knowledge base. Three rounds, one change each.
+- **The question.** A new section, "What the reasoning found in its own
+  reference", names each change taken and each choice. Where the changes
+  fix in the reference every goal the question would name, no question is
+  asked. The finding is kept as fault-N.pl.
+
+**On run J's attempt 2** (its facts and its measure, kept from run J):
+the reference ran 20 of the 28 goals (the others use thread_join/2 and the
+like) and answered each as the target had. Its targets were goals 23, 25
+and 28; the one suspect, `isTextAtom` (given `value(bool(false))`); its 12
+candidates were searched in 1.8 s. Four meanings each make goal 23 answer
+as swipl's (`value(bool(true))` and the atom, atomic and callable tests):
+a choice, named in the question. Goals 25 and 28 needed `main`'s number in
+the table (2.66.0's start-up value) and no single meaning more.
+On run K's attempt 3 the reference answered all 20 goals it ran as the
+target had, goal 25's existence error among them; its cause, a table's
+value (`main` 0), is no candidate, and 2.66.0's start-up value asks it.
+
+Also: 2.66.0 left a stray full stop in test/repo.pl, read as a syntax
+error at the load (no check ran less), and a variable alone in a branch;
+both gone.
+
+Its checks: test/repo.pl's section of the facts: a test given true that
+makes every thread number no thread, its one meaning (false) taken; run
+J's `isTextAtom` false, the atom tests a choice; a goal the target
+answered otherwise than the reference no target; a meaning that breaks a
+guarded goal not taken; no repair question where the changes fix every
+goal, one where a goal is left or a choice is the knowledge base's; the
+choice in the question; the goals the reference runs; and the stub
+loop's fault-2.pl.
+
+PROVED: test/repo.pl GREEN (300 checks, with no warning at its load); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (10 checks: the fault finder ran before the second attempt's question, found the goal that differs and took no change, and the question was asked); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; six arms RED (calibration, the guard, a tie taken, the suspects from the notes, the question skipped where a goal is left, the type tests among the candidates). No live run of 2.67.0 yet.
+
 ## 2.66.0: run K's three findings
 
 Run K (2.65.0, live) found three things; the owner asked to fix them.
