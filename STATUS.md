@@ -12,6 +12,54 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## Run K: run J's gaps fixed, live (reasoning stays 2.65.0)
+
+Run K was run J's loop (27 goals, rounds 3, calls 12, effort low,
+tokens(150000)) on 2.65.0's code, with the register run J left (its
+scores and its five corrections). 8 model calls, 152 594 tokens, 3
+attempts, `given_up(rounds(3))`; the best attempt had 1 goal that differs
+(26 of 27 as swipl; run J: 24 of 27, 86 126 tokens; run I: 23 of 27).
+
+| attempt | pieces | calls, tokens | goals that differ |
+|---|---|---|---|
+| 1 | the whole item | 5, 81 882 | 2: 25, 28 |
+| 2 | `4` inherit_from of a thread that is there | 2, 32 953 | not built: its program was refused by the IR's check |
+| 3 | `4` again | 1, 37 759 | 1: 25 |
+
+What each fix did:
+
+- **The check before the build acted at attempt 1.** The facts gave both
+  `isTextAtom` and `symbol_thread_handle` `value(bool(false))`, which make
+  the program raise `type_error(thread, _)` for every atom; no goal wants
+  that. The check asked about both (`facts-prompt-20-1`), the model made
+  them `call(atom(same(symbol)))` and `call(integer(same(symbol)))`, and
+  one more round answered the keys that opened. Attempt 1 then answered 25
+  of 27 goals as swipl, the best first attempt of the 27 goals.
+- **The lessons were not needed.** Attempt 1 gave `aliasThread` and
+  `get_thread` as helpers, and the three other corrections of run J as
+  corrected; no fact was due for its lesson, so the lessons' question was
+  never asked. Run K's own lesson: `thread_handle->engine_id`,
+  `value(sibling(2))` corrected to `value(same(symbol))`.
+- **The limit by the call** let each call start: before attempt 3's one
+  call, 114 835 tokens were used in 7 calls, the next at their mean
+  16 405. That call, a repair question with the whole C, cost 37 759, and
+  the run ended 2 594 tokens past the limit (152 594).
+
+What run K found open (NOTDONE.md):
+
+- **A reasoning bug: attempt 2's program was refused** (`undefined`
+  `get_thread_symbol` and `get_thread_again_from_symbol`). With `er->info`
+  given a value, get_thread()'s loop on its `from_symbol` label stays, and
+  the program splits the helper around the sibling's call: the
+  assignments of `symbol` and the loop's flag stay in the check before the
+  call, the loop that reads them moves after it, into another block. The
+  attempt was lost.
+- **A call's cost is not its mean**: a repair question carries the whole
+  C and the facts, and costs about twice the mean of all calls.
+- **Goal 25** (`inherit_from(main)`): the facts give `main` the number 0
+  in the thread table, Cocolog's main thread, and swipl's `i < 1` (its
+  thread numbers start at 1) makes that no thread.
+
 ## 2.65.0: run J's three gaps
 
 Run J (2.64.0, live) found three gaps; the owner asked to fix them.
@@ -67,7 +115,7 @@ corrections (no new key, no unchanged key, no change of a cycle whose
 pieces differed as much), the register's replacement, a fact due for its
 lesson (a gap for a gap) and the question.
 
-PROVED: test/repo.pl GREEN (288 checks); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (9 checks: still three calls, the new questions asked none there); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; eight arms RED (the stop rule by the call, each call held, the forecast at the mean, the wanted raise in the check, an unchanged key as a correction, a cycle that did not help as one, the register's replacement, a gap for a gap). No live run of 2.65.0 yet.
+PROVED: test/repo.pl GREEN (288 checks); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (9 checks: still three calls, the new questions asked none there); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; eight arms RED (the stop rule by the call, each call held, the forecast at the mean, the wanted raise in the check, an unchanged key as a correction, a cycle that did not help as one, the register's replacement, a gap for a gap). Its live run is run K, above.
 
 ## Run J: the project frame live (reasoning stays 2.64.0)
 
