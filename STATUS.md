@@ -12,6 +12,34 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.70.0: prompt caching at the coding endpoint
+
+The third OpenCode run's second try (2.69.2) worked, but each of its
+requests sent some 225 000 input tokens (OpenCode's system prompt, its
+tools and the session so far) and the cache read none: 25 requests, 5.38
+million input tokens in about four minutes. The run was stopped there for
+the cost.
+
+Now, where the backend caches prompts, the Anthropic request puts the
+system prompt at an explicit cache breakpoint (the tools and the system,
+the large shared part, keep a read point whatever the messages do) and asks
+for the automatic breakpoint (the top-level `cache_control`), which the API
+moves on as the session grows (`ep_anthropic_cache_fields/2`).
+`CODING_ENDPOINT_PROMPT_CACHE`: on by default for Anthropic's own API (a
+backend URL at api.anthropic.com), off elsewhere, where another provider's
+messages endpoint may refuse the fields. The endpoint's own additions keep
+the prefix stable: the guide goes into the first system message and the
+note into the task's message, the same text each request of a session.
+
+Live, a tool call and its result with a system prompt over the 512-token
+minimum: the second request read 4 100 of its 4 193 input tokens from the
+cache.
+
+Its checks: coding/endpoint/test.pl: on, the system prompt a cached block
+and the automatic breakpoint asked for; off, neither.
+
+PROVED: coding/endpoint/test.pl GREEN (324 checks); one arm RED (the fields not added). Live: the second request of a tool loop read 4 100 of 4 193 input tokens from the cache.
+
 ## 2.69.2: the coding endpoint with Anthropic's own API
 
 The third OpenCode run on Cocolog's not-done list (the endpoint its

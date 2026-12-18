@@ -617,6 +617,18 @@ test_anthropic :-
           [prompt_tokens-12, completion_tokens-5, total_tokens-17,
            prompt_cache_hit_tokens-2,
            completion_tokens_details-json([reasoning_tokens-1])]),
+    %% (2.70.0) prompt caching: the system prompt at an explicit breakpoint
+    %% and the automatic one asked for, where it is on; nothing where off
+    setenv('CODING_ENDPOINT_PROMPT_CACHE', on),
+    ep_anthropic_body(Chat, CachedBody),
+    setenv('CODING_ENDPOINT_PROMPT_CACHE', off),
+    ep_anthropic_body(Chat, PlainBody),
+    unsetenv('CODING_ENDPOINT_PROMPT_CACHE'),
+    (   ep_json_get(CachedBody, system, CS), ep_json_get(CachedBody, cache_control, CC),
+        ep_json_get(PlainBody, system, PS), \+ ep_json_get(PlainBody, cache_control, _)
+    ->  CacheW = CS-CC-PS ; CacheW = none ),
+    check('prompt caching: the system prompt a cached block and the automatic breakpoint asked for; off, neither (2.70.0)',
+          CacheW, [json([type-text, text-sys, cache_control-json([type-ephemeral])])]-json([type-ephemeral])-sys),
     %% (2.69.2) the thinking a reply gave is kept as it came, under its
     %% tool calls: replayed exactly (unsigned, as call_2's; signed, as
     %% call_3's; none at all, as call_4's), and once a backend has signed

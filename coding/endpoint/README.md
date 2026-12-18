@@ -990,6 +990,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_MAX_TOKENS` | `32768` (0 leaves the client's limit) |
 | `CODING_ENDPOINT_CONTEXT` | `1000000` |
 | `CODING_ENDPOINT_TIMEOUT` | `600` seconds; the backend call's timeout |
+| `CODING_ENDPOINT_PROMPT_CACHE` | on for a backend at `api.anthropic.com`, off elsewhere; `on` puts the system prompt at a cache breakpoint and asks for the automatic one (since 2.70.0) |
 | `CODING_ENDPOINT_STORE` | `coding/endpoint/store`; the embedded store `run-httpd.sh` runs on, `local` for none |
 | `CODING_ENDPOINT_IR_REPAIR` | `on`; `off` asks no model about the translator's reading (`live_ir.pl` alone since 1.18.0, as are the IR rows below but the four the restatement takes) |
 | `CODING_ENDPOINT_IR_CHECK` | `all`; every reading the model has not judged is checked, `always` every reading with every request, `failed` only what the translator could not read |

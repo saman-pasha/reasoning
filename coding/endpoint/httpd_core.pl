@@ -788,7 +788,38 @@ ep_anthropic_body(json(Pairs), json(Out)) :-
     ep_anthropic_system_field(System, Base, Base1),
     ep_anthropic_tools_field(Pairs, Base1, Base2),
     ep_anthropic_choice_field(Pairs, Base2, Base3),
-    ep_anthropic_sampling_fields(Pairs, Base3, Out).
+    ep_anthropic_sampling_fields(Pairs, Base3, Out0),
+    ep_anthropic_cache_fields(Out0, Out).
+
+%% (2.70.0) PROMPT CACHING. An agent's requests repeat their whole prefix:
+%% OpenCode's system prompt, its tools and the session so far, some 225 000
+%% tokens a request in the third OpenCode run on Cocolog, of which the cache
+%% read none (25 requests, 5.38 million input tokens). Where the backend
+%% caches prompts, the system prompt ends at an explicit breakpoint (the
+%% tools and the system, the large shared part, keep a read point whatever
+%% the messages do) and the request asks for the automatic one, which the
+%% API puts on its last cacheable block and moves on as the session grows.
+%% CODING_ENDPOINT_PROMPT_CACHE: `on', `off'; by default on for Anthropic's
+%% own API (a backend URL at api.anthropic.com), off elsewhere, where
+%% another provider's messages endpoint may refuse the fields.
+ep_anthropic_cache_fields(Pairs0, Pairs) :-
+    (   ep_prompt_cache_on
+    ->  Cache = json([type-ephemeral]),
+        (   select(system-System, Pairs0, Rest), atom(System)
+        ->  Pairs1 = [system-[json([type-text, text-System, cache_control-Cache])]|Rest]
+        ;   Pairs1 = Pairs0
+        ),
+        append(Pairs1, [cache_control-Cache], Pairs)
+    ;   Pairs = Pairs0
+    ).
+
+ep_prompt_cache_on :-
+    ep_env('CODING_ENDPOINT_PROMPT_CACHE', '', V0),
+    downcase_atom(V0, V),
+    (   V == on -> true
+    ;   V == off -> fail
+    ;   ep_backend_url(Url), sub_atom(Url, _, _, _, 'api.anthropic.com')
+    ).
 
 ep_anthropic_system([], '', []).
 ep_anthropic_system([json(Pairs)|Rest], System, Messages) :-
