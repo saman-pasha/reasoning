@@ -942,10 +942,18 @@ ep_anthropic_thinking_block(Pairs, Block) :-
 ep_thinking_blocks(Key, Pairs, Blocks) :-
     (   ep_signed_get(Key, Signed)
     ->  Blocks = Signed
-    ;   catch(nb_getval('$ep_signed_seen', true), _, fail)
+    ;   ep_backend_signs
     ->  Blocks = []
     ;   ep_anthropic_thinking_block(Pairs, Thinking),
         Blocks = [Thinking]
+    ).
+
+%% (2.70.1) a backend signs its thinking once a reply was signed, or from
+%% the start where it is Anthropic's own API: after a restart, the resumed
+%% session's first request replayed the placeholder, and the API refused it
+ep_backend_signs :-
+    (   catch(nb_getval('$ep_signed_seen', true), _, fail) -> true
+    ;   ep_backend_mode(anthropic), ep_backend_url(Url), sub_atom(Url, _, _, _, 'api.anthropic.com')
     ).
 
 ep_signed_note(Content, Text, Calls) :-

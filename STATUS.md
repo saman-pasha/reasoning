@@ -12,6 +12,21 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.70.1: Anthropic's own API signs its thinking from the start
+
+The endpoint learned that a backend signs its thinking only from a signed
+reply (2.69.2). After a restart, a resumed session's first request replays
+turns the endpoint keeps no blocks for, and with nothing signed seen yet it
+put the unsigned placeholder there, which Anthropic's API refuses. Now a
+backend at Anthropic's own API (`anthropic`, a URL at api.anthropic.com)
+signs from the start (`ep_backend_signs/0`): such a turn carries no
+thinking block. Another backend keeps the placeholder until it signs.
+
+Its check: coding/endpoint/test.pl: a cold turn to Anthropic's own API
+carries no thinking block, to another backend the placeholder.
+
+PROVED: coding/endpoint/test.pl GREEN (325 checks); one arm RED (the default taken out).
+
 ## 2.70.0: prompt caching at the coding endpoint
 
 The third OpenCode run's second try (2.69.2) worked, but each of its

@@ -650,6 +650,17 @@ test_anthropic :-
            json([type-thinking, thinking-'signed thought', signature-sig3]),
            json([type-tool_use, id-call_4, name-shell, input-json([])]),
            json([type-tool_use, id-call_8, name-shell, input-json([])])]),
+    %% (2.70.1) Anthropic's own API signs from the start: a cold turn after
+    %% a restart (nothing kept, nothing signed seen) carries no placeholder
+    nb_setval('$ep_signed_seen', false), nb_setval('$ep_signed_memo', []),
+    setenv('CODING_ENDPOINT_API', anthropic),
+    atom_concat('https://', 'api.anthropic.com/v1/messages', AnthropicUrl),
+    setenv('CODING_ENDPOINT_BACKEND', AnthropicUrl),
+    test_first_block(call_5, F5),
+    unsetenv('CODING_ENDPOINT_BACKEND'), unsetenv('CODING_ENDPOINT_API'),
+    test_first_block(call_6, F6),
+    check('a cold turn to Anthropic''s own API carries no thinking block, to another backend the placeholder (2.70.1: after a restart the placeholder was refused)',
+          F5-F6, json([type-tool_use, id-call_5, name-shell, input-json([])])-json([type-thinking, thinking-'other text'])),
     %% (2.69.2) a backend's error is the client's error: through 2.69.1 the
     %% chat route's memo failed on a reply with no choice, and the client
     %% was told 405
