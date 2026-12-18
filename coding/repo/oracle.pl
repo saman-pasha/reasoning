@@ -183,7 +183,9 @@ oracle_seconds(Options, S) :-
 oracle_child(sys(Kind, Exe), Prelude, Goals, Options, Seconds, Lines, Exit) :-
     oracle_dir(Dir),
     atom_concat(Dir, '/runner.pl', File),
-    oracle_runner_text(Prelude, Goals, Options, Text),
+    oracle_runner_text(Prelude, Goals, Options, Text0),
+    oracle_runner_head(Kind, Head),
+    atom_concat(Head, Text0, Text),
     atom_codes(Text, Codes),
     write_file_from_codes(File, Codes),
     oracle_command(Kind, Exe, Dir, Seconds, Options, Cmd),
@@ -197,6 +199,18 @@ oracle_child(sys(Kind, Exe), Prelude, Goals, Options, Seconds, Lines, Exit) :-
     atom_codes(OutA, Out),
     atomic_list_concat(Raw, '\n', OutA),
     findall(l(F, K, I, T), ( member(R, Raw), oracle_line(R, F, K, I, T) ), Lines).
+
+%% (2.70.3) THE RUNNER IS UTF-8, AND SO ARE SWIPL'S LINES. The runner is
+%% written in UTF-8, which Cocolog always reads; swipl reads a file in its
+%% locale's encoding, and in a locale that is not UTF-8 (LANG unset, or C)
+%% `'café'' was five characters and `'αβ'' four, and a quoted write of
+%% its answers to user_output escaped what is past ASCII. So every claim
+%% about a name past ASCII was a difference the oracle made: the fourth
+%% OpenCode item's five claims and the third's one. swipl's runner says
+%% its encoding and its output's, whatever the locale.
+oracle_runner_head(swipl, ':- encoding(utf8).\n:- set_stream(user_output, encoding(utf8)).\n') :-
+    !.
+oracle_runner_head(_, '').
 
 oracle_command(Kind, Exe, Dir, S, Cmd) :-
     oracle_command(Kind, Exe, Dir, S, [], Cmd).

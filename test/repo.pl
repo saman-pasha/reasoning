@@ -127,7 +127,15 @@ reference :-
         oracle_compare([], 'term_string(T, ''a + b'', [subterm_positions(P)])', [], V3),
         ( V3 = differ(_, _) -> R3 = differ ; R3 = V3 ),
         check('a gap the oracle found: term_string/3 binds no subterm_positions',
-              R3, differ)
+              R3, differ),
+        %% (2.70.3) a text past ASCII reads alike in both, under a locale
+        %% that is not UTF-8 too: swipl read the runner as Latin-1 there
+        ( getenv('LC_ALL', LcAll4) -> true ; LcAll4 = none ),
+        setenv('LC_ALL', 'C'),
+        oracle_compare([], 'atom_length(''caf\u00E9'', N), atom_codes(''\u03B1\u03B2'', C)', [], V4),
+        ( LcAll4 == none -> unsetenv('LC_ALL') ; setenv('LC_ALL', LcAll4) ),
+        check('a text past ASCII reads alike in both under the C locale (2.70.3: swipl read the runner as Latin-1, and every claim about a name past ASCII differed)',
+              V4, same('answers([\',\'(atom_length(caf\u00E9,4),atom_codes(\u03B1\u03B2,[945,946]))],"")'))
     ;   format("  SKIP: swipl 9.0.4 is not installed (the oracle's reference)~n", [])
     ).
 

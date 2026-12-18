@@ -12,6 +12,28 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.70.3: the oracle's runner is UTF-8 for swipl too
+
+The fourth OpenCode item on Cocolog (an unknown procedure's near names
+past ASCII, 3.87.1) made five claims, and the reasoner's checks said none
+of them held: 9 claim checks, 9 failed. Each claim was right. The oracle
+writes its runner in UTF-8, which Cocolog always reads; swipl reads a file
+in its locale's encoding, and in a locale that is not UTF-8 (LANG unset,
+as on this box, or C) `'café'` was five characters and `'αβ'` four, and
+its quoted write of the answers escaped what is past ASCII. So every goal
+past ASCII was a difference the oracle made; the third item's one claim
+that did not hold (positions past ASCII, 3.87.0) was the same.
+
+Now swipl's runner begins `:- encoding(utf8).` and sets user_output's
+encoding to utf8 (`oracle_runner_head/2`); Cocolog's runner is as it was.
+
+Its check: test/repo.pl, the reference: a text past ASCII reads alike in
+both under the C locale.
+
+PROVED: test/repo.pl GREEN (312 checks); coding/endpoint/test.pl,
+`run-tests.sh version` and `coding` GREEN; one arm RED (the head taken
+out, run under LC_ALL=C.UTF-8, the check setting C itself).
+
 ## 2.70.2: a reply the endpoint asked for again keeps no thinking
 
 The third OpenCode run, resumed under 2.70.1, read its prompt from the
