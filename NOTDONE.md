@@ -22,8 +22,9 @@ out of this file; when a release finds a new one, it comes here.
   not want names those facts in the repair question; since 2.60.0 a fact
   refused for its roles is asked again; since 2.61.0 a sibling head that
   passes an argument the program binds is a fresh variable there, and a
-  table's first entries are read in the model's forms. No run since the
-  27 goals (E to I) has answered all of them: each found a gap of the
+  table's first entries are read in the model's forms. Run L (2.67.0, with
+  another model than the runs before it) answered all 27 at its third
+  attempt; of the runs before it (E to K) none had: each found a gap of the
   reasoning's, fixed in the next release, and each time the model's facts
   differed (aliasThread() a gap at a first attempt in two runs of four, a
   field a table, `symbol_thread_handle` a gap). Since 2.62.0 an attempt
@@ -59,8 +60,16 @@ out of this file; when a release finds a new one, it comes here.
   a goal of thread_join/2 or the like is `unknown`, and a host's own
   refusal is not seen. Candidates are the meanings of a function called in
   a condition and of a name read as a truth; a value read or compared (a
-  number, a field, a table's entries) is not searched. No live run of
-  2.67.0 yet.
+  number, a field, a table's entries) is not searched.
+- **Run L's findings** (2.67.0, run L in STATUS.md): (1) where the API
+  refuses every call (run L's first try: a model name the API does not
+  know), the loop runs all its rounds with no answer; it should stop at the
+  first refusal and say why; (2) the reference and the target part ways on
+  one program: with `symbol_thread_handle` a gap and `isTextAtom` not
+  given, the reference raised `term_kind` for goals 23, 25 and 28 where the
+  built module raised existence_error, so the fault finder had no
+  calibrated target; the IR's reference and the Cicili writer read that
+  program otherwise.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that
   makes one is written as clauses of the builtins' Prolog half, which run

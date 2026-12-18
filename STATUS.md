@@ -12,6 +12,50 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## Run L: every goal as swipl's, live (reasoning stays 2.67.0)
+
+Run L was run K's loop (27 goals, rounds 3, calls 12, effort low,
+tokens(150000), the register run K left) on 2.67.0's code. The test
+settings now name another API and another model than runs I to K used,
+so run L's numbers are not comparable with theirs. Its first try asked
+nothing: the API refused the model's name as the settings wrote it, and
+the loop ran its three rounds with no answer (NOTDONE.md). The second try
+named the model as the API names it.
+
+Result: **accepted at attempt 3, all 27 goals answered as swipl's**, the
+regression set held, the cases green. 6 model calls, 44 656 tokens. The
+change was documented (STATUS.md, NOTDONE.md, the version, a commit of
+459 lines, all of them the reasoning's: share 100 %) on the loop's branch
+of the test checkout, not merged (commit(none)).
+
+| attempt | pieces | calls, tokens | goals that differ |
+|---|---|---|---|
+| 1 | the whole item | 3, 24 036 | not built: `thread_handle->engine_id` and `thread_handle->alias` left open |
+| 2 | the whole item (nothing was checked) | 1, 6 681 | 2: 25, 28 |
+| 3 | `4` inherit_from of a thread that is there (the register's first) | 2, 13 939 | none |
+
+What each part did:
+
+- **2.66.0's start-up value**: the second round of attempt 1 asked the
+  thread table with the words "swipl's start-up puts `main` in it with the
+  number 1", and the model gave `main` 1. Goal 25's cause in run K is gone.
+- **The register's order**: piece 4 (score 5) came first, and attempt 3
+  worked on it.
+- **The fault finder** ran before attempt 3's question and found nothing
+  to do: for goals 23, 25 and 28 the reference raised `term_kind` where the
+  target raised existence_error, so no goal was calibrated and none was a
+  target (NOTDONE.md). The question was asked; the model made
+  `symbol_thread_handle` (a gap before) `call(integer(same(symbol)))` and
+  gave `isTextAtom` `call(atom(same(symbol)))`, and every goal answered as
+  swipl's.
+- **The check before the build and the lessons' question** were not
+  needed: no fact made a raise no goal wants, and no fact was given as an
+  earlier run gave it before its correction.
+- **The budget** held every request: 44 656 of 150 000 tokens.
+
+The register takes run L's lessons (coding/repo/risks.pl): the correction
+of `symbol_thread_handle`, and piece 4's score 6.
+
 ## 2.67.0: the fault finder
 
 The owner's question after 2.66.0: "Why can't the reasoning figure out a
@@ -77,7 +121,7 @@ goal, one where a goal is left or a choice is the knowledge base's; the
 choice in the question; the goals the reference runs; and the stub
 loop's fault-2.pl.
 
-PROVED: test/repo.pl GREEN (300 checks, with no warning at its load); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (10 checks: the fault finder ran before the second attempt's question, found the goal that differs and took no change, and the question was asked); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; six arms RED (calibration, the guard, a tie taken, the suspects from the notes, the question skipped where a goal is left, the type tests among the candidates). No live run of 2.67.0 yet.
+PROVED: test/repo.pl GREEN (300 checks, with no warning at its load); its four thread items GREEN against the 3.82.4 build (16 checks), and the stub loop GREEN against it (10 checks: the fault finder ran before the second attempt's question, found the goal that differs and took no change, and the question was asked); run-tests.sh program, plan, derive, infer, answer, coding and version GREEN; coding/endpoint/test.pl GREEN; six arms RED (calibration, the guard, a tie taken, the suspects from the notes, the question skipped where a goal is left, the type tests among the candidates). Its live run is run L, above.
 
 ## 2.66.0: run K's three findings
 
