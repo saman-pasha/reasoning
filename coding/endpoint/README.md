@@ -1008,6 +1008,16 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `COCOLOG_LIBRARY` | set by `run-httpd.sh` |
 | `COCOLOG_SKILL` | `coding/cocolog/SKILL.md`, this repository's copy of the guide (sent with `CODING_ENDPOINT_COCOLOG_GUIDE=on`) |
 
+The thinking a reply gave travels back as it came (since 2.69.2). With
+`anthropic`, each reply's thinking blocks are kept whole, signed, redacted,
+unsigned or none, under its tool calls and its text, and the next request
+replays a turn's blocks exactly: Anthropic's own API refuses a thinking
+block without its signature, and DeepSeek's route wants its unsigned
+blocks back. A turn the endpoint keeps nothing for (a restart) carries none
+once a backend has signed, else DeepSeek's placeholder. A backend's error
+is passed to the client as its status (through 2.69.1 a reply with no
+choice ended the page, and the client was told 405).
+
 Despite its name, `CODING_ENDPOINT_KEY_ENV` holds the key itself; it is
 not the name of another variable. The generators, the benchmarks and the
 endpoint all read that one variable. The backend key is read from the

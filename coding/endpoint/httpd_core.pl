@@ -870,18 +870,21 @@ ep_anthropic_message_content(assistant, Pairs, Blocks) :-
     Calls \== [],
     !,
     ep_anthropic_field(content, Pairs, Text),
-    ep_anthropic_thinking_block(Pairs, Thinking),
+    ep_memo_calls_key(Calls, Key),
+    ep_thinking_blocks(Key, Pairs, Thinking),
     ep_anthropic_text_blocks(Text, TextBlocks),
     ep_anthropic_tool_blocks(Calls, ToolBlocks),
-    append([Thinking|TextBlocks], ToolBlocks, Blocks).
+    append([Thinking, TextBlocks, ToolBlocks], Blocks).
 ep_anthropic_message_content(assistant, Pairs, Blocks) :-
     ep_anthropic_field(content, Pairs, Text),
     ep_anthropic_field(reasoning_content, Pairs, Reasoning),
     (   Reasoning == ''
     ->  Blocks = Text
-    ;   ep_anthropic_thinking_block(Pairs, Thinking),
+    ;   ep_memo_text_key(Text, Key),
+        ep_thinking_blocks(Key, Pairs, Thinking),
         ep_anthropic_text_blocks(Text, TextBlocks),
-        append([Thinking|TextBlocks], [], Blocks)
+        append(Thinking, TextBlocks, Blocks0),
+        ( Blocks0 == [] -> Blocks = Text ; Blocks = Blocks0 )
     ).
 ep_anthropic_message_content(_, Pairs, Text) :-
     ep_anthropic_field(content, Pairs, Text).
@@ -893,6 +896,48 @@ ep_anthropic_thinking_block(Pairs, Block) :-
     ;   Thinking = Reasoning
     ),
     Block = json([type-thinking, thinking-Thinking]).
+
+%% (2.69.2) THE THINKING A REPLY GAVE, KEPT AS IT CAME. Anthropic's own API
+%% signs each thinking block and refuses a replayed one without its
+%% signature (`messages.1.content.0.thinking.signature: Field required`),
+%% and a reply may hold no thinking at all: the third OpenCode run's second
+%% request, where DeepSeek's blocks, unsigned and always there, had passed
+%% with the placeholder. The thinking blocks a reply gave (signed, redacted
+%% or not, none too) are kept whole under its tool calls and its text, and
+%% a replayed turn carries exactly them. A turn the endpoint keeps none for
+%% (a restart cleared them) carries none once a backend has signed (an
+%% unsigned block would be refused), and the placeholder otherwise, as
+%% before.
+ep_thinking_blocks(Key, Pairs, Blocks) :-
+    (   ep_signed_get(Key, Signed)
+    ->  Blocks = Signed
+    ;   catch(nb_getval('$ep_signed_seen', true), _, fail)
+    ->  Blocks = []
+    ;   ep_anthropic_thinking_block(Pairs, Thinking),
+        Blocks = [Thinking]
+    ).
+
+ep_signed_note(Content, Text, Calls) :-
+    findall(json(P), ( member(json(P), Content),
+                       ( memberchk(type-thinking, P) ; memberchk(type-redacted_thinking, P) ) ),
+            Kept),
+    (   member(json(P), Kept),
+        ( memberchk(signature-S, P), atom(S), S \== '' ; memberchk(type-redacted_thinking, P) )
+    ->  nb_setval('$ep_signed_seen', true)
+    ;   true
+    ),
+    (   Calls == [] -> true ; ep_memo_calls_key(Calls, CK), ep_signed_put(CK, Kept) ),
+    (   Text == '' -> true ; ep_memo_text_key(Text, TK), ep_signed_put(TK, Kept) ).
+
+ep_signed_get(Key, Blocks) :-
+    catch(nb_getval('$ep_signed_memo', Memo), _, fail),
+    memberchk(Key-Blocks, Memo).
+
+ep_signed_put(Key, Blocks) :-
+    (   catch(nb_getval('$ep_signed_memo', Memo0), _, fail) -> true ; Memo0 = [] ),
+    exclude([K-_]>>(K == Key), Memo0, Memo1),
+    ep_memo_trim([Key-Blocks|Memo1], 200, Memo),
+    nb_setval('$ep_signed_memo', Memo).
 
 ep_anthropic_text_blocks('', []) :-
     !.
@@ -1024,6 +1069,7 @@ ep_anthropic_chat_reply(Pairs, json(Out)) :-
     ;   Content = []
     ),
     ep_anthropic_blocks(Content, Text, Calls, Reasoning),
+    ep_signed_note(Content, Text, Calls),
     (   memberchk(stop_reason-Stop, Pairs)
     ->  true
     ;   Stop = end_turn
@@ -1339,6 +1385,11 @@ ep_header(Request, Name, Default, Value) :-
     ;   Value = Default
     ).
 
+%% (2.69.2) no trace file, no trace: through 2.69.1 the clause failed
+%% there, the page with it, and every chat request was a 405
+ep_trace(_, _, _, _, _, _, _, _, _, _, _, _, _, _, _) :-
+    ep_env('CODING_ENDPOINT_TRACE', '', ''),
+    !.
 ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
          Stream, MessageCount, ToolCount, Status, Finish, Usage,
          Continued) :-
@@ -1675,7 +1726,10 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ),
             ep_usage(Resp, Usage),
             ep_reply_finish(Resp, Finish),
-            ep_chat_memo(Request, Resp),
+            %% (2.69.2) a reply with no choice (a backend's error) leaves
+            %% nothing to remember: through 2.69.1 the memo failed on it,
+            %% the page with it, and the client was told 405
+            ignore(ep_chat_memo(Request, Resp)),
             ep_continued(Continued),
             ep_trace(Request, Start, Alias, BackendModel, Effort, Mode,
                      N, TermCount, Stream, MessageCount, ToolCount, Status,

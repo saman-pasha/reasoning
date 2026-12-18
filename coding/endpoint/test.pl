@@ -504,7 +504,18 @@ test_responses_memo :-
 
 %% ---- the Anthropic backend -------------------------------------------
 
+%% (2.69.2) the first block of a replayed assistant turn whose tool call is
+%% Id, its reasoning_content another text than its reply's thinking
+test_first_block(Id, First) :-
+    Chat = json([model-x, messages-[json([role-user, content-go]),
+                                    json([role-assistant, content-'', reasoning_content-'other text',
+                                          tool_calls-[json([id-Id, type-function,
+                                                            function-json([name-shell, arguments-'{}'])])]])]]),
+    ep_anthropic_body(Chat, AB), ep_json_get(AB, messages, Ms),
+    member(M, Ms), ep_json_get(M, role, assistant), ep_json_get(M, content, [First|_]), !.
+
 test_anthropic :-
+    nb_setval('$ep_signed_seen', false), nb_setval('$ep_signed_memo', []),
     Chat = json([model-x, max_tokens-100,
                  messages-[json([role-system, content-sys]),
                            json([role-user, content-go]),
@@ -606,6 +617,38 @@ test_anthropic :-
           [prompt_tokens-12, completion_tokens-5, total_tokens-17,
            prompt_cache_hit_tokens-2,
            completion_tokens_details-json([reasoning_tokens-1])]),
+    %% (2.69.2) the thinking a reply gave is kept as it came, under its
+    %% tool calls: replayed exactly (unsigned, as call_2's; signed, as
+    %% call_3's; none at all, as call_4's), and once a backend has signed
+    %% a turn it keeps none for carries none
+    test_first_block(call_2, F2),
+    Signed = json([id-'msg_3', model-x,
+                   content-[json([type-thinking, thinking-'signed thought', signature-sig3]),
+                            json([type-tool_use, id-call_3, name-shell, input-json([])])],
+                   stop_reason-tool_use, usage-json([input_tokens-1, output_tokens-1])]),
+    json_codes(Signed, SCodes), ep_anthropic_reply(200, SCodes, _, _),
+    NoThink = json([id-'msg_4', model-x,
+                    content-[json([type-tool_use, id-call_4, name-shell, input-json([])])],
+                    stop_reason-tool_use, usage-json([input_tokens-1, output_tokens-1])]),
+    json_codes(NoThink, NCodes), ep_anthropic_reply(200, NCodes, _, _),
+    test_first_block(call_3, F3), test_first_block(call_4, F4), test_first_block(call_8, F8),
+    check('the thinking a reply gave replayed as it came: unsigned, signed whole, none; after a signed one a turn kept for nothing carries none (2.69.2: an unsigned copy of reasoning_content, which Anthropic refuses)',
+          [F2, F3, F4, F8],
+          [json([type-thinking, thinking-'weighed it']),
+           json([type-thinking, thinking-'signed thought', signature-sig3]),
+           json([type-tool_use, id-call_4, name-shell, input-json([])]),
+           json([type-tool_use, id-call_8, name-shell, input-json([])])]),
+    %% (2.69.2) a backend's error is the client's error: through 2.69.1 the
+    %% chat route's memo failed on a reply with no choice, and the client
+    %% was told 405
+    setenv('CODING_ENDPOINT_API', anthropic),
+    setenv('CODING_ENDPOINT_BACKEND', 'http://127.0.0.1:9/v1/messages'),
+    setenv('CODING_ENDPOINT_TIMEOUT', '5'),
+    atom_codes('{"model":"python","stream":false,"messages":[{"role":"user","content":"go"}]}', EBody),
+    ERequest = request(post, '/v1/chat/completions', [], http(1, 1), [authorization-'Bearer test-token'], EBody),
+    (   httpd_page('/v1/chat/completions', ERequest, reply(EStatus, _, _)) -> true ; EStatus = failed ),
+    unsetenv('CODING_ENDPOINT_BACKEND'), unsetenv('CODING_ENDPOINT_API'), unsetenv('CODING_ENDPOINT_TIMEOUT'),
+    check('a backend that does not answer is the client''s 502, never a 405 (2.69.2)', EStatus, 502),
     !.
 
 test_chat_thinking :-

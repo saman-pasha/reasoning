@@ -12,6 +12,42 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.69.2: the coding endpoint with Anthropic's own API
+
+The third OpenCode run on Cocolog's not-done list (the endpoint its
+provider, the backend Anthropic's own API) stopped at the agent's second
+request: OpenCode was told `HTTP 405: method not allowed`. Three faults of
+the endpoint, each with a check of coding/endpoint/test.pl:
+
+**1. The thinking a reply gave is kept as it came**
+(`ep_signed_note/3`, `ep_thinking_blocks/3`). Anthropic's API signs each
+thinking block and refuses a replayed one without its signature
+(`messages.1.content.0.thinking.signature: Field required`); a reply may
+also hold no thinking at all. The endpoint was made for DeepSeek's
+/anthropic route, whose blocks are unsigned and always there, and
+replayed an unsigned copy of reasoning_content, or a placeholder. Now the
+thinking blocks of each reply (signed, redacted, unsigned, or none) are
+kept whole under its tool calls and its text, and a replayed turn carries
+exactly them. A turn the endpoint keeps nothing for carries none once a
+backend has signed, and the placeholder otherwise, as before. With the
+live API, a tool call and its result as the next request: 400 before,
+200 now.
+
+**2. A backend's error is the client's error.** The chat route's memo
+failed on a reply with no choice, and the page with it: the client was
+told 405, whatever the backend said. Now the memo is skipped (`ignore`),
+and a backend that does not answer is the client's 502.
+
+**3. No trace file, no trace.** `ep_trace` failed where
+`CODING_ENDPOINT_TRACE` was not set, and every chat request was a 405.
+The live runs always set it, so nothing showed it.
+
+Its checks: coding/endpoint/test.pl: the thinking replayed as it came
+(unsigned, signed whole, none, nothing kept after a signed one); a backend
+that does not answer is a 502.
+
+PROVED: coding/endpoint/test.pl GREEN (323 checks); run-tests.sh coding and version GREEN; three arms RED (the memo's failure, the trace's, the thinking replayed as before). Against the live API, a tool call and its result, two requests: the second 400 before, 200 now.
+
 ## Run N: 2.69.1 live, every goal as swipl's at attempt 1 (reasoning stays 2.69.1)
 
 Run N was run M's loop (27 goals, rounds 3, calls 12, effort low,
