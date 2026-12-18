@@ -12,6 +12,34 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.75.0: the Cocolog writer writes a table of systems code
+
+NOTDONE.md's text kind entry: the Cocolog writer, which writes a system's
+program as clauses of its Prolog half where the Cicili writer cannot (a
+string made), refused a table (`systems_code(cocolog, [table])`). Now a
+table is a dynamic predicate of the half, `<prefix>tab_<Table>/2`, its
+first entries (the state the system starts with) its first clauses;
+`table_get` is a helper that raises key_error for a key not there, as the
+IR's reference does, `table_has` one that answers a bool, `table_put` a
+retractall/1 and an assertz/1, and `table_remove` a retractall/1. The
+state is the store's, where a C table is the process's.
+
+Still refused: a list, whose helpers (len__/2 and the rest, and items__ a
+data functor too) are named for a program's own file, so two programs in
+one half would both define them; and a host, the target's own C
+function, which no Prolog half can call, by design.
+
+Its checks: test/repo.pl, a section of its own: the char_conversion
+program (swipl's char_conversion/2 and current_char_conversion/2, its
+table of 257 first entries) is written as clauses, its table a dynamic
+predicate whose first clauses are its first entries; and those clauses,
+run in Cocolog under entries of other names, answer 17 goals as swipl's
+own predicates do, the table's state carried from each goal to the next
+(coding/repo/fixtures/cct_seq.pl).
+
+PROVED: test/repo.pl GREEN (323 checks); `run-tests.sh version` and
+`coding` GREEN; one arm RED (the table refused, as through 2.74.0).
+
 ## 2.74.0: PL_get_text() read with any flags of its six classes
 
 NOTDONE.md's text kind entry: PL_get_text() was read with CVT_ATOMIC

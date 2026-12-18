@@ -678,6 +678,21 @@ pgk_stmt(reset(var(V)), Rest, Ctx, Env, K, Goal, Sc0, Sc, A0, A) :-
     pgk_conj(Sets, G0),
     pgk_stmts(Rest, Ctx, Env, K, GRest, Sc0, Sc, A0, A),
     pgk_and(G0, GRest, Goal).
+%% (2.75.0) a table's put and remove
+pgk_stmt(table_put(Tb, Key, V), Rest, Ctx, Env, K, Goal, Sc0, Sc, A0, A) :- !,
+    pgk_table_types(Ctx, Tb, KT, VT, TN),
+    pgk_args([Key, V], [KT, VT], Ctx, Env, [XK, XV], Pre, Sc0, Sc1),
+    G0 =.. [TN, XK, _], G1 =.. [TN, XK, XV],
+    pgk_stmts(Rest, Ctx, Env, K, GRest, Sc1, Sc, A0, A),
+    pgk_and(Pre, (retractall(G0), assertz(G1)), Ga),
+    pgk_and(Ga, GRest, Goal).
+pgk_stmt(table_remove(Tb, Key), Rest, Ctx, Env, K, Goal, Sc0, Sc, A0, A) :- !,
+    pgk_table_types(Ctx, Tb, KT, _, TN),
+    pgk_args([Key], [KT], Ctx, Env, [XK], Pre, Sc0, Sc1),
+    G0 =.. [TN, XK, _],
+    pgk_stmts(Rest, Ctx, Env, K, GRest, Sc1, Sc, A0, A),
+    pgk_and(Pre, retractall(G0), Ga),
+    pgk_and(Ga, GRest, Goal).
 pgk_stmt(do(call(G, As)), Rest, Ctx, Env, K, Goal, Sc0, Sc, A0, A) :-
     pgk_expr(call(G, As), Ctx, Env, _, _, Pre, Sc0, Sc1),
     pgk_stmts(Rest, Ctx, Env, K, GRest, Sc1, Sc, A0, A),
@@ -903,6 +918,19 @@ pgk_expr(E, Ctx, Env, val(X), T, Pre, Sc0, Sc) :-
     pgk_temp(Temp, X, Sc1, Sc),
     pgk_helper(Base, H), append(Xs, [X], HAs), G =.. [H|HAs],
     pgk_and(PreA, G, Pre).
+%% (2.75.0) a table's entry and whether it has one
+pgk_expr(table_get(Tb, Key), Ctx, Env, val(X), VT, Pre, Sc0, Sc) :- !,
+    pgk_table_types(Ctx, Tb, KT, VT, TN),
+    pgk_args([Key], [KT], Ctx, Env, [XK], PreK, Sc0, Sc1),
+    pgk_temp('Value', X, Sc1, Sc),
+    pgk_helper(table_get, H), G =.. [H, TN, XK, X],
+    pgk_and(PreK, G, Pre).
+pgk_expr(table_has(Tb, Key), Ctx, Env, val(X), bool, Pre, Sc0, Sc) :- !,
+    pgk_table_types(Ctx, Tb, KT, _, TN),
+    pgk_args([Key], [KT], Ctx, Env, [XK], PreK, Sc0, Sc1),
+    pgk_temp('Bool', X, Sc1, Sc),
+    pgk_helper(table_has, H), G =.. [H, TN, XK, X],
+    pgk_and(PreK, G, Pre).
 pgk_expr(new_record(RN), Ctx, _, val(X), rec(RN), Pre, Sc0, Sc) :- !,
     Ctx = x(program(_, Defs), _, _),
     memberchk(record(RN, Fs), Defs),
@@ -1293,8 +1321,12 @@ pgk_arg_as(_, A, A).
 %%
 %%     program_cocolog_clauses(+Program, +Options, -Lines)
 %%
-%% A program of systems code (a predicate, terms, records; not a table, a
-%% host or a list yet) written as clauses for a system's Prolog half, one
+%% A program of systems code (a predicate, terms, records, and since
+%% 2.75.0 tables; not a host, which is the target's own C function and no
+%% Prolog half can call it, nor a list yet: a list is written with the
+%% helpers of a program's own file, len__/2 and the rest, whose names two
+%% programs in one half would both define) written as clauses for a
+%% system's Prolog half, one
 %% clause a line: Options prefix(P), the start of every name the program
 %% makes (`$coco_rs_normalize_space_'), and entries(Es), each
 %% entry(Name, Arity, F), the function F written under the public name
@@ -1310,7 +1342,7 @@ program_cocolog_clauses(Program, Options, Lines) :-
     ;   throw(error(invalid_program(Errors), program_cocolog_clauses/3))
     ),
     program_systems(Program, Sys),
-    subtract(Sys, [pred, term, record], Bad0),
+    subtract(Sys, [pred, term, record, table], Bad0),
     (   program_has_lists(Program) -> Bad = [list|Bad0] ; Bad = Bad0 ),
     (   Bad == [] -> true
     ;   throw(error(invalid_program([systems_code(cocolog, Bad)]), program_cocolog_clauses/3))
@@ -1334,13 +1366,36 @@ pgk_sys_text(Program, P, Text) :-
                    forall(member(D, Defs),
                           ( D = function(_, _, _, _) -> pgk_function(Program, Names, D) ; true ))),
     with_output_to(atom(T0), pgk_entry_wrappers(Defs, Names)),
+    with_output_to(atom(TT), pgk_tables(Defs)),
     nb_getval('$pgk_used', Used0),
     pgk_helper_closure(Used0, Used),
     nb_getval('$pgk_sys', sys(_, _, Ctx)),
     with_output_to(atom(T2),
                    forall(( member(B, Used), pgk_sys_helper(B, Ctx, C0) ),
                           ( pgk_rename_helpers(C0, P, C), pgk_print_clause(C) ))),
-    atomic_list_concat([T0, T1, T2], Text).
+    atomic_list_concat([TT, T0, T1, T2], Text).
+
+%% (2.75.0) A TABLE OF SYSTEMS CODE is a dynamic predicate of the half,
+%% `<prefix>tab_<Table>'(Key, Value), its first entries (the state the
+%% system starts with) its first clauses: the state is the store's, where
+%% a C table is the process's. table_get/2 of a key not there raises
+%% key_error, as the IR's reference does.
+pgk_tables(Defs) :-
+    forall(( member(D, Defs), ( D = table(Tb, _, _, Init) -> true ; D = table(Tb, _, _), Init = [] ) ),
+           ( pgk_table_name(Tb, TN),
+             format(":- dynamic(~q).~n", [TN/2]),
+             forall(member(K-V, Init), ( pgk_table_value(K, XK), pgk_table_value(V, XV),
+                                         F =.. [TN, XK, XV], format("~q.~n", [F]) )) )).
+
+pgk_table_name(Tb, TN) :-
+    pgk_sys(sys(P, _, _)),
+    atomic_list_concat([P, tab_, Tb], TN).
+
+%% a first entry's literal: an int, a string or a bool as the IR keeps it
+pgk_table_value(int(N), N) :- !.
+pgk_table_value(string(S), X) :- !, ( string(S) -> X = S ; atom_string(S, X) ).
+pgk_table_value(bool(B), B) :- !.
+pgk_table_value(X, X).
 
 %% (2.56.0) THE CONTEXT OF A RAISE WHERE A PROGRAM HAS MORE THAN ONE ENTRY.
 %% Each function is written under its `$' name, and each entry is a clause
@@ -1485,8 +1540,13 @@ pgk_rename_helpers(X, P, Y) :-
     ;   Y = X
     ).
 
+%% (2.75.0) a table's key and value types and its predicate's name
+pgk_table_types(x(program(_, Defs), _, _), Tb, KT, VT, TN) :-
+    (   memberchk(table(Tb, KT, VT, _), Defs) -> true ; memberchk(table(Tb, KT, VT), Defs) ),
+    pgk_table_name(Tb, TN).
+
 pgk_sys_helper_name(N) :-
-    memberchk(N, [raise, code_at, slice, char, str, parse, digit, t_char, t_codes, t_chars,
+    memberchk(N, [raise, code_at, slice, char, str, parse, digit, t_char, t_codes, t_chars, table_get, table_has,
                   atom_text, atomic_text, atom_char, string_char, int_value, functor_name, functor_arity,
                   arg_of, head_of, tail_of]).
 
@@ -1501,6 +1561,10 @@ pgk_sys_helper(raise, Ctx,
                      ;   E = F
                      ),
                      throw(error(E, Ctx)) )).
+pgk_sys_helper(table_get, _,
+               ( table_get(T, K, V) :- call(T, K, V0) -> V = V0 ; throw(program_error(key_error)) )).
+pgk_sys_helper(table_has, _,
+               ( table_has(T, K, B) :- call(T, K, _) -> B = true ; B = false )).
 pgk_sys_helper(code_at, _,
                ( code_at(S, I, C) :-
                      string_length(S, N),

@@ -34,7 +34,7 @@
 :- use_module(library(reasoning/coding/repo/fault)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -187,6 +187,46 @@ cvt_text :-
         check('...and the Cocolog writer''s clauses of them, run in Cocolog, answer each as swipl''s builtins do',
               NC-Diffs2, 71-[])
     ;   format("  SKIP the comparison: swipl 9.0.4 is not installed~n", [])
+    ).
+
+%% (2.75.0) a table of systems code written by the Cocolog writer
+%% (coding/repo/fixtures/cct_seq.pl): through 2.74.0 the writer refused one
+cocolog_tables :-
+    section('the Cocolog writer: a table of systems code'),
+    Kind = system([char_conversion/2-pl_char_conversion, current_char_conversion/2-pl_current_char_conversion],
+                  'coding/repo/fixtures/swipl_char_conversion.c', 'coding/repo/fixtures/swipl_setup.c'),
+    sk_program(Kind, [], program(P, _, _, _)),
+    P = program(_, Defs), memberchk(table(Tb, _, _, Init), Defs), length(Init, NI),
+    (   catch(program_cocolog_clauses(P, [prefix('$t_'), entries([entry(t_cc, 2, char_conversion),
+                                                                    entry(t_ccc, 3, current_char_conversion_first)])], Ls),
+              _, fail)
+    ->  atom_concat('$t_tab_', Tb, TN),
+        format(atom(Dyn), ':- dynamic(~q).', [TN/2]),
+        format(atom(QTN), '~q(', [TN]),
+        findall(L, ( member(L, Ls), sub_atom(L, 0, _, _, QTN), sub_atom(L, _, 1, 0, '.') ), Facts),
+        length(Facts, NF),
+        ( memberchk(Dyn, Ls) -> W1 = declared-NF ; W1 = none-NF )
+    ;   Ls = [], W1 = refused
+    ),
+    check('the char_conversion program is written by the Cocolog writer, its table a dynamic predicate whose first clauses are its first entries (2.75.0: refused, systems_code(cocolog, [table]))',
+          W1, declared-NI),
+    (   have_swipl, Ls \== []
+    ->  scratch(D),
+        format(atom(WF), '~w/written.pl', [D]),
+        atomic_list_concat(Ls, '\n', LT), atom_concat(LT, '\n', LT1), atom_codes(LT1, LC), write_file_from_codes(WF, LC),
+        absolute_file_name('coding/repo/fixtures/cct_seq.pl', SF),
+        format(atom(RT), ':- ensure_loaded(~q).~n:- ensure_loaded(~q).~n', [SF, WF]),
+        format(atom(RF), '~w/run.pl', [D]), atom_codes(RT, RC), write_file_from_codes(RF, RC),
+        current_prolog_flag(executable, Exe),
+        format(atom(C1), '~w run ~w "cct_main(written)" 2>&1', [Exe, RF]),
+        format(atom(C2), 'LC_ALL=C.UTF-8 swipl -q -g "cct_main(swipl)" -t halt ~w 2>&1', [SF]),
+        proc_run(C1, 120000, O1, _), proc_run(C2, 60000, O2, _),
+        atom_codes(A1, O1), atom_codes(A2, O2),
+        atomic_list_concat(L1, '\n', A1), atomic_list_concat(L2, '\n', A2), length(L2, N2),
+        findall(X-Y, ( nth1(I, L1, X), nth1(I, L2, Y), X \== Y ), Ds),
+        check('...and its clauses, run in Cocolog, answer 17 goals of char_conversion/2 and current_char_conversion/2 as swipl does, the table''s state carried from each to the next',
+              N2-Ds, 18-[])
+    ;   format("  SKIP the comparison: no clauses written, or swipl 9.0.4 is not installed~n", [])
     ).
 
 cvt_ir(55, value(S), R) :- !, ( string_length(S, 0) -> R = empty ; string_code(1, S, C), R = code(C) ).
