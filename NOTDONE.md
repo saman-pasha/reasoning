@@ -59,7 +59,7 @@ out of this file; when a release finds a new one, it comes here.
   reference cannot run is kept unchecked. Run K (2.65.0) never asked the
   lessons' question: its attempt 1 gave every corrected fact as corrected.
 - **The fault finder, what is open** (2.67.0 to 2.69.0, 2.78.0, 2.82.0 to
-  2.84.0): it runs
+  2.84.0, 2.88.0): it runs
   for the option-list kind (a module predicate with an option list) and
   since 2.78.0 the system kind (and so the text kind), a system's goals by
   their entries' functions, and since 2.83.0 an enumeration's goals
@@ -75,8 +75,11 @@ out of this file; when a release finds a new one, it comes here.
   of a value compared (the integers the sources compare it with, one each
   side of each, and -1, 0 and 1) and of a value read (-1, 0, 1 and the
   two truths), tried alone where no other candidate fixes a goal, never
-  in a pair or a triple; a table's entries, a string and a number no
-  comparison names are not searched. Since
+  in a pair or a triple; since 2.88.0 a constant compared is read as C
+  writes it (hex, octal, a char and its escapes; none in a comment) and a
+  value read takes the strings a strcmp compares it with. A table's
+  entries, a string no strcmp names and a number no comparison names are
+  not searched. Since
   2.69.0 a fix of two facts at once is found (two suspects, or a candidate
   and a key it leaves open, 400 pairs at most: run L's attempt 2 in 26 s);
   since 2.71.0 three at once where no pair fixes it, the one best triple
@@ -96,7 +99,9 @@ out of this file; when a release finds a new one, it comes here.
   written too, and an out-of-tree module declares coco_m_unify_string
   where its SDK does not. Open there: written_text/1 and its kin in C (the
   SDK's one writer, coco_m_term_text, writes the canonical form, not
-  write_term/2's options); the order of two strings is by code point, as
+  write_term/2's options; Cocolog's own writer, coco_write_mode, and its
+  buffer are no part of the SDK, so only the builtins could call them,
+  and an SDK writer with write_term/2's mode word is Cocolog's to add); the order of two strings is by code point, as
   the IR says (a byte that is no UTF-8 the code U+DC80 to U+DCFF it
   stands for). The
   Cocolog writer writes systems code

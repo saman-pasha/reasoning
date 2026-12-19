@@ -33,7 +33,9 @@
 %% value compared, the integers the sources compare it with, one each side
 %% of each, and -1, 0 and 1, and for a value read -1, 0, 1, true and false
 %% (values(Ms): tried alone where no other candidate fixes a target, 100
-%% at most, never in a pair or a triple). A candidate is good
+%% at most, never in a pair or a triple; since 2.88.0 a constant compared
+%% is read as C writes it, hex, octal or a char, and a value read takes the
+%% strings a strcmp compares it with). A candidate is good
 %% where its program is made and checked clean, it makes at least one
 %% target answer as swipl's, and no guarded goal answer otherwise. The
 %% best is taken where it is one; where several are best, they are a
@@ -228,10 +230,14 @@ fault_candidates(K, Rs, CText, Ms) :-
         findall(N, ( member(N0, Ns0), ( N = N0 ; N is N0 - 1 ; N is N0 + 1 ) ), Ns1),
         append(Ns1, [-1, 0, 1], Ns2), sort(Ns2, Ns),
         findall(value(int(N)), member(N, Ns), Ms0), Ms = values(Ms0)
-    %% (2.82.0) a value read: the integers -1, 0 and 1 and the two truths;
-    %% a meaning of another type makes no program, and is no candidate
+    %% (2.82.0) a value read: the integers -1, 0 and 1 and the two truths,
+    %% and (2.88.0) the strings the sources compare it with (strcmp and its
+    %% kin); a meaning of another type makes no program, and is no candidate
     ;   ( memberchk(read, Rs) ; memberchk(value, Rs) )
-    ->  Ms = values([value(int(0)), value(int(1)), value(int(-1)), value(bool(true)), value(bool(false))])
+    ->  fr_compare_strings(CText, K, Ss),
+        findall(value(string(S)), member(S, Ss), SMs),
+        append([value(int(0)), value(int(1)), value(int(-1)), value(bool(true)), value(bool(false))], SMs, Ms0),
+        Ms = values(Ms0)
     ;   Ms = []
     ).
 
@@ -483,43 +489,111 @@ fr_program_error(program(K), K) :- !.
 fr_program_error(program_error(K), K) :- !.
 fr_program_error(cocolog_error(M), K) :- atom(M), sub_atom(M, 0, _, _, K).
 
-%% (2.82.0) the integers the sources compare a key with: `K Op N' and `N
-%% Op K', Op one of == != < > <= >=, N a decimal integer
+%% (2.82.0; 2.88.0 reads the sources as C's tokens) the integers the
+%% sources compare a key with: `K Op N' and `N Op K', Op one of == != <
+%% > <= >=, N a decimal, hex or octal integer (2.88.0: through 2.87.0
+%% decimal alone) or a char constant ('a', '\n', '\x80', '\0': 2.88.0), a
+%% `-' before it where it is no operand's
 fr_compare_consts(CText, K, Ns) :-
-    findall(N, ( sub_atom(CText, B, L, _, K),
-                 ( B =:= 0 -> true ; B1 is B - 1, sub_atom(CText, B1, 1, _, C0), \+ fr_ident_char(C0) ),
-                 (   E is B + L, sub_atom(CText, E, _, 0, After),
-                     fr_skip_space(After, A1), fr_compare_op(A1, A2), fr_skip_space(A2, A3), fr_int_prefix(A3, N)
-                 ;   sub_atom(CText, 0, B, _, Before), atom_codes(Before, BCs), reverse(BCs, RBs),
-                     fr_skip_codes(RBs, R1), fr_compare_op_rev(R1, R2), fr_skip_codes(R2, R3), fr_int_suffix(R3, N)
-                 ) ), Ns0),
+    fr_tokens(CText, Ts),
+    findall(N, ( append(_, [id(K), op(Op)|R], Ts), fr_cmp_op(Op), fr_const_at(R, N)
+               ; append(Pre, [op(Op), id(K)|_], Ts), fr_cmp_op(Op), fr_const_before(Pre, N)
+               ), Ns0),
     sort(Ns0, Ns).
 
-fr_skip_space(A, B) :- atom_codes(A, Cs), fr_skip_codes(Cs, Ds), atom_codes(B, Ds).
-fr_skip_codes([C|Cs], Ds) :- code_type(C, space), !, fr_skip_codes(Cs, Ds).
-fr_skip_codes(Cs, Cs).
+fr_cmp_op(Op) :- memberchk(Op, ['==', '!=', '<', '>', '<=', '>=']).
 
-fr_compare_op(A, B) :-
-    member(Op, ['==', '!=', '<=', '>=', '<', '>']), atom_concat(Op, B, A), !.
-fr_compare_op_rev(Cs, Ds) :-
-    member(Op, ["==", "=!", "=<", "=>", "<", ">"]), string_codes(Op, Os), append(Os, Ds, Cs), !.
+fr_const_at([int(N)|_], N).
+fr_const_at([op('-'), int(N0)|_], N) :- N is -N0.
 
-%% an integer at the start of A, its sign and digits, not a name's start
-fr_int_prefix(A, N) :-
-    atom_codes(A, Cs),
-    ( Cs = [0'-|Ds0] -> S = -1 ; Ds0 = Cs, S = 1 ),
-    fr_digits(Ds0, Ds, Rest), Ds \== [],
-    ( Rest = [R|_] -> \+ fr_ident_code(R) ; true ),
-    number_codes(N0, Ds), N is S * N0.
-%% the same before a reversed text's start
-fr_int_suffix(RCs, N) :-
-    fr_digits(RCs, RDs, Rest), RDs \== [],
-    ( Rest = [R|_] -> \+ fr_ident_code(R) ; true ),
-    reverse(RDs, Ds), number_codes(N0, Ds),
-    ( Rest = [0'-|_] -> N is -N0 ; N = N0 ).
+fr_const_before(Pre, N) :-
+    append(Front, [int(N0)], Pre),
+    (   append(F2, [op('-')], Front), \+ fr_operand_end(F2) -> N is -N0 ; N = N0 ).
 
-fr_digits([C|Cs], [C|Ds], R) :- C >= 0'0, C =< 0'9, !, fr_digits(Cs, Ds, R).
-fr_digits(R, [], R).
+%% the token before a `-' that makes it a subtraction
+fr_operand_end(F) :- last(F, T), ( T = id(_) ; T = int(_) ; T = str(_) ; T == punct(')') ; T == punct(']') ), !.
+
+%% (2.88.0) the strings the sources compare a key with: a call of
+%% strcmp, strncmp, strcasecmp or streq of the key and a string literal,
+%% either way round
+fr_compare_strings(CText, K, Ss) :-
+    fr_tokens(CText, Ts),
+    findall(S, ( append(_, [id(F), punct('(')|R], Ts),
+                 memberchk(F, [strcmp, strncmp, strcasecmp, streq]),
+                 ( R = [id(K), punct(','), str(S)|_] ; R = [str(S), punct(','), id(K)|_] ) ), Ss0),
+    sort(Ss0, Ss).
+
+%% ---- C's tokens: names, integers (a char constant its code), strings,
+%% operators and punctuation; comments and the preprocessor's lines
+%% passed by
+fr_tokens(Text, Ts) :-
+    atom_codes(Text, Cs),
+    phrase(fr_toks(Ts), Cs), !.
+fr_tokens(_, []).
+
+fr_toks(Ts) --> fr_skip, ( fr_tok(T) -> { Ts = [T|Ts1] }, fr_toks(Ts1) ; { Ts = [] } ).
+
+fr_skip --> [C], { code_type(C, space) }, !, fr_skip.
+fr_skip --> "/*", !, fr_block, fr_skip.
+fr_skip --> "//", !, fr_line, fr_skip.
+fr_skip --> "#", !, fr_line, fr_skip.
+fr_skip --> [].
+
+fr_block --> "*/", !.
+fr_block --> [_], !, fr_block.
+fr_block --> [].
+
+fr_line --> "\n", !.
+fr_line --> [_], !, fr_line.
+fr_line --> [].
+
+fr_tok(id(A)) --> [C], { fr_ident_start(C) }, !, fr_idrest(Cs), { atom_codes(A, [C|Cs]) }.
+fr_tok(int(N)) --> "0", [X], { memberchk(X, [0'x, 0'X]) }, !, fr_hexes(Hs), { Hs \== [], fr_hex_value(Hs, 0, N) }, fr_isuffix.
+fr_tok(int(N)) --> [D], { D >= 0'0, D =< 0'9 }, !, fr_decs(Ds), { fr_int_text([D|Ds], N) }, fr_isuffix.
+fr_tok(int(N)) --> "'", !, fr_char_body(N), "'".
+fr_tok(str(S)) --> "\"", !, fr_str_body(Cs), { string_codes(S, Cs) }.
+fr_tok(op(O)) --> { member(O, ['<<=', '>>=', '==', '!=', '<=', '>=', '&&', '||', '->', '++', '--', '<<', '>>', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=']), atom_codes(O, OCs) }, OCs, !.
+fr_tok(op(O)) --> [C], { atom_codes('<>=!+-*/%&|^~?:', OpCs), memberchk(C, OpCs) }, !, { atom_codes(O, [C]) }.
+fr_tok(punct(P)) --> [C], { atom_codes(P, [C]) }.
+
+fr_idrest([C|Cs]) --> [C], { fr_ident_code(C) }, !, fr_idrest(Cs).
+fr_idrest([]) --> [].
+
+fr_decs([D|Ds]) --> [D], { D >= 0'0, D =< 0'9 }, !, fr_decs(Ds).
+fr_decs([]) --> [].
+
+fr_hexes([H|Hs]) --> [H], { code_type(H, xdigit(_)) }, !, fr_hexes(Hs).
+fr_hexes([]) --> [].
+
+fr_isuffix --> [C], { memberchk(C, [0'u, 0'U, 0'l, 0'L]) }, !, fr_isuffix.
+fr_isuffix --> [].
+
+fr_hex_value([], N, N).
+fr_hex_value([H|Hs], N0, N) :- code_type(H, xdigit(W)), N1 is N0 * 16 + W, fr_hex_value(Hs, N1, N).
+
+%% a decimal integer, or an octal one where it begins with 0
+fr_int_text([0'0|Os], N) :- Os \== [], !, foldl([O, A0, A]>>( A is A0 * 8 + O - 0'0 ), Os, 0, N).
+fr_int_text(Ds, N) :- number_codes(N, Ds).
+
+%% a char constant's code: a plain char, or an escape
+fr_char_body(N) --> "\\", !, fr_escape(N).
+fr_char_body(N) --> [N], { N \== 0'' }.
+
+fr_escape(N) --> [X], { memberchk(X, [0'x, 0'X]) }, !, fr_hexes(Hs), { Hs \== [], fr_hex_value(Hs, 0, N) }.
+fr_escape(N) --> [O], { O >= 0'0, O =< 0'7 }, !, fr_octs(Os, 2), { foldl([D, A0, A]>>( A is A0 * 8 + D - 0'0 ), [O|Os], 0, N) }.
+fr_escape(N) --> [C], { fr_escape_code(C, N) }.
+
+fr_octs([O|Os], K) --> { K > 0 }, [O], { O >= 0'0, O =< 0'7 }, !, { K1 is K - 1 }, fr_octs(Os, K1).
+fr_octs([], _) --> [].
+
+fr_escape_code(0'n, 10). fr_escape_code(0't, 9). fr_escape_code(0'r, 13). fr_escape_code(0'a, 7).
+fr_escape_code(0'b, 8). fr_escape_code(0'f, 12). fr_escape_code(0'v, 11). fr_escape_code(0'e, 27).
+fr_escape_code(C, C) :- memberchk(C, [0'\\, 0'', 0'", 0'?]).
+
+%% a string literal's codes, its escapes read
+fr_str_body([]) --> "\"", !.
+fr_str_body([N|Cs]) --> "\\", !, fr_escape(N), fr_str_body(Cs).
+fr_str_body([C|Cs]) --> [C], fr_str_body(Cs).
 %% (2.83.0) the redo from context C0: a try on a copy of the arguments,
 %% the arguments unified with it, else the next context
 fr_redo(_, _, _, _, _, T, T, 0, unknown) :- !.

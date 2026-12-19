@@ -2225,7 +2225,8 @@ ir_facts_goto(Fs) :-
     ir_fault_pairs,
     ir_fault_triples,
     ir_fault_quads,
-    ir_fault_values.
+    ir_fault_values,
+    ir_fault_consts.
 
 %% (2.67.0) THE FAULT FINDER: the goals run in the reasoning's own
 %% reference; a fact on the path to a wrong answer tried in the meanings
@@ -2313,6 +2314,34 @@ ir_fault_values :-
     check('the fault finder: a value compared fixed by its one candidate that answers as swipl''s (6, one past the 5 the sources compare it with), and a value read by 1 (2.82.0: no candidate, so neither)',
           R1-R2, fault([change(limit, value(int(0)), value(int(6)), [1])], [], [1], [1])
                  -fault([change(mode, value(int(0)), value(int(1)), [1])], [], [1], [1])).
+
+%% (2.88.0) a program whose goal answers as swipl's only where the fact
+%% sep is the newline's code and mode the string "fast"
+ir_const_make(Facts, program(k, [function(k, [param(x, term)], pred, Body)])) :-
+    (   memberchk(fact(sep, value(int(N))), Facts), integer(N),
+        memberchk(fact(mode, value(string(S))), Facts), string(S)
+    ->  ( N =:= 10, atom_string(fast, S) -> Body = [succeed] ; Body = [fail] )
+    ;   fail
+    ).
+
+ir_fault_consts :-
+    CT = 'static int /* c == 3 */\nf(int c)\n{ if ( c == \'a\' || c >= 0x80 ) return 1; // c == 77\n  if ( sep == \'\\n\' || \'\\x7f\' == c || c != 017 ) return 2;\n  if ( strcmp(mode, "fast") == 0 || !strcmp("sl\\"ow", mode) ) return 3;\n  return 0;\n}\n',
+    fault_candidates(c, [compare], CT, M1),
+    fault_candidates(mode, [value], CT, M2),
+    atom_string(fast, SF), atom_string('sl"ow', SS),
+    check('(2.88.0) the candidates of a value compared read C''s constants: a char, an escape, hex, octal, none in a comment; of a value read, the strings a strcmp compares it with (2.87.0: decimal alone, no string)',
+          M1-M2, values([value(int(-1)), value(int(0)), value(int(1)), value(int(14)), value(int(15)), value(int(16)), value(int(96)), value(int(97)), value(int(98)),
+                         value(int(126)), value(int(127)), value(int(128)), value(int(129))])
+                 -values([value(int(0)), value(int(1)), value(int(-1)), value(bool(true)), value(bool(false)), value(string(SF)), value(string(SS))])),
+    fault_candidates(sep, [compare], CT, M3),
+    G = [g(1, 'k(1)')], Meas = [1-'answers([],"")'-'answers([k(1)],"")'],
+    fault_search(ir_const_make, [fact(sep, value(int(0))), fact(mode, value(string(SF)))], G, Meas,
+                 [sep-M3], k/1, R1),
+    fault_search(ir_const_make, [fact(sep, value(int(10))), fact(mode, value(string(SS)))], G, Meas,
+                 [mode-M2], k/1, R2),
+    check('(2.88.0) the fault finder: a value compared fixed by the code of the char constant \'\\n\', a value read by the string a strcmp names (2.87.0: neither a candidate)',
+          R1-R2, fault([change(sep, value(int(0)), value(int(10)), [1])], [], [1], [1])
+                 -fault([change(mode, value(string(SS)), value(string(SF)), [1])], [], [1], [1])).
 
 %% (2.84.0) four facts at once: a program whose goal answers as swipl's
 %% only where a, b, c and d all say yes; f, where given, is another way

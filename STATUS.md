@@ -12,6 +12,36 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.88.0: the fault finder reads C's constants and strings
+
+NOTDONE.md's fault finder entry: a value compared took the integers the
+sources compare it with, read as decimal digits alone, and a value read
+took -1, 0, 1 and the two truths; "a table's entries, a string and a
+number no comparison names are not searched". swipl's C writes most of
+its constants as chars and hex (`c == '\n'`, `c >= 0x80`), and compares
+strings by strcmp, so the search had no candidate where such a fact was
+wrong.
+
+Now (coding/repo/fault.pl) the sources are read as C's tokens (names,
+integers, chars, strings, operators; comments and the preprocessor's
+lines passed by): a constant compared with a key is a decimal, hex or
+octal integer or a char constant with its escapes ('a', '\n', '\x7f',
+'\0'), a `-' before it where it is no operand's; and a value read takes,
+besides -1, 0, 1 and the two truths, the strings a call of strcmp,
+strncmp, strcasecmp or streq compares the key with, either way round.
+The candidates of 2.82.0's checks are the same.
+
+Its checks: test/repo.pl's ir_facts section, ir_fault_consts: the
+candidates of a key compared with a char, an escape, hex and octal (none
+in a comment), and of a key strcmp compares with two strings; the fault
+finder fixes a fact compared with '\n' by 10 and a string fact by the
+string a strcmp names.
+
+PROVED: test/repo.pl GREEN (350 checks); test/program.pl GREEN (162
+checks); coding/endpoint/test.pl GREEN (330 checks); `run-tests.sh
+coding` GREEN (318 checks); `run-tests.sh version` GREEN; three arms RED
+(no string candidate; no char constant read; no hex constant read).
+
 ## 2.87.0: tables of strings and literals in the Cicili writer
 
 NOTDONE.md's text kind entry, after 2.86.0: where strings were views, a
