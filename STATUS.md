@@ -12,6 +12,55 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.87.0: tables of strings and literals in the Cicili writer
+
+NOTDONE.md's text kind entry, after 2.86.0: where strings were views, a
+table of strings was refused (the program went to the Prolog half); a
+string literal with a backslash, a quote or a newline was refused in
+every program, and so was a compound's name with a quote; an
+out-of-tree module needed coco_m_unify_string's declaration, which
+Cocolog's lib/sdk.cicili does not have.
+
+Now (coding/compiler/cicili.pl):
+
+- A table of strings is written where strings are views: a key and a
+  value are views of bytes of the table's own (s__own, a NUL after
+  them), compared as views; a put makes the value's copy first (memory
+  refused leaves the table as it was), then the key's where the key is
+  new, and frees the old value's bytes; a remove frees the entry's; a
+  read gives a string of the call's own (s__dup), as a later put or
+  remove frees the bytes the table held.
+- A literal is a C literal with a quote, a backslash, a `?' (no
+  trigraph), a control code and DEL as three octal digits, which Cicili
+  passes to C as they are; only a NUL is refused. A compound's name is
+  quoted as Prolog quotes an atom (a quote, a backslash and a control code
+  escaped) before it goes into the literal. The raisers' names are
+  literals of the same kind.
+- Where the target's SDK (the `sdk(Names)` option) does not declare
+  coco_m_unify_string, the program declares it.
+- A function that reads or puts a table answers in the raising mode: a
+  key not there raises key_error and a full table resource_error, and
+  through 2.86.0 a function of a value answered the raise's 2 as its
+  value.
+
+Its checks: test/repo.pl's cicili_strings section, its program grown to
+22 functions and 1 949 goals: literals with every escape and a
+compound's name with a quote, a newline and a backslash; a table of
+strings put, put again from its own value, removed, put with a key with a
+quote, a value read before it is put again; a key not there; a table read
+by a function of a value. The module is built with the SDK's names
+passed, so the writer declares coco_m_unify_string. test/program.pl's
+Cicili section: the table's, the literal's and the name's forms written,
+and written_text/1 refused.
+
+PROVED: test/repo.pl GREEN (348 checks); test/program.pl GREEN (162
+checks); coding/endpoint/test.pl GREEN (330 checks); `run-tests.sh
+coding` GREEN (318 checks); `run-tests.sh version` GREEN; five arms
+RED (no escape in a literal; no declaration of coco_m_unify_string;
+a table that keeps the view it is given, not its own copy; a table
+read that gives the table's bytes, not a copy; a table read or put in
+no raising mode).
+
 ## 2.86.0: strings in the Cicili writer
 
 NOTDONE.md's text kind entry: the Cicili writer wrote no string made

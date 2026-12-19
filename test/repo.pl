@@ -1114,7 +1114,10 @@ cicili_strings_run(Exe, Root, Sdk, CC, Ci) :-
     use_module(Fx),
     cicili_strings:cst_program(P), cicili_strings:cst_entries(Ens),
     findall(entry(CE, F), ( member(F-_, Ens), atom_concat(cst_e_, F, CE) ), EOs),
-    program_cicili(P, [prefix(cst_)|EOs], Body),
+    %% (2.87.0) the target SDK's names, as the option kind passes them:
+    %% the writer declares what the SDK does not (coco_m_unify_string)
+    kind_sdk_decls(Root, Decls), findall(SF, member(SF-_, Decls), SNs),
+    program_cicili(P, [prefix(cst_), sdk(SNs), sdk_decls(Decls)|EOs], Body),
     findall(R, ( member(F-A, Ens), atom_concat(cst_e_, F, CE), format(atom(R), '    ("~w" ~w ~w)', [F, A, CE]) ), Rows),
     atomic_list_concat(Rows, '\n', RowsT),
     scratch(Dir),
@@ -1123,10 +1126,6 @@ cicili_strings_run(Exe, Root, Sdk, CC, Ci) :-
 (DEFPARAMETER *cst-predicates* (QUOTE (
 ~w)))
 (DEFPARAMETER *cst-prolog* "")
-(generic decl-cst
-  ()
-  (decl) (func coco_m_unify_string ((coco_engine * e) (size_t t) (const char * s)
-                                    (size_t n)) (out int)))
 (generic impl-cst
   ()
 ~w
@@ -1138,7 +1137,6 @@ cicili_strings_run(Exe, Root, Sdk, CC, Ci) :-
   (include <stdio.h>)
   (import "./sdk.cicili")
   (coco-sdk)
-  (decl-cst)
   (impl-cst)
   (coco-deflibrary "cst" cst_dispatch *cst-prolog*))
 ', [RowsT, Body]),

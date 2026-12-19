@@ -146,16 +146,15 @@ cicili_text :-
     atom_string(uninstantiation_error, SU),
     check('a raiser the target''s SDK does not declare is refused, naming the formal',
           R2, missing_raiser(t_compound(string(SU), [var(id)]))),
-    atom_string(a, SA),
-    findall(K-R, ( member(K-Ds-Body, [table_of_strings-[table(names, string, int, [])]-[table_put(names, binary(concat, atomic_text(var(x)), string(SA)), int(1)), succeed],
+    findall(K-R, ( member(K-Ds-Body, [written_text-[]-[assign(s, written_text(var(x))), succeed],
                                      term_eq-[]-[if(term_eq(var(x), var(x)), [succeed], [fail])],
                                      mul-[]-[assign(n, binary(mul, int(2), int(3))), succeed]]),
                    append(Ds, [function(f, [param(x, term)], pred, Body)], Defs),
                    catch(( program_cicili(program(u, Defs), [], _), R = written ),
                          error(unsupported(U), _), ( U = binary(Op, _, _) -> R = unsupported(Op) ; U = Op0 -> R = unsupported(Op0) ))),
             Rs),
-    check('what the writer does not write yet is refused, never written wrong (2.86.0: a table of strings where strings are views)',
-          Rs, [table_of_strings-unsupported(table_of_strings(names)), term_eq-unsupported(term_eq(var(x), var(x))), mul-unsupported(mul)]),
+    check('what the writer does not write yet is refused, never written wrong (2.86.0: a string made written; 2.87.0: a table of strings too)',
+          Rs, [written_text-unsupported(written_text(var(x))), term_eq-unsupported(term_eq(var(x), var(x))), mul-unsupported(mul)]),
     cicili_views,
     %% (2.68.0) a term read of a term not of its kind raises term_kind, as
     %% the reference and the Cocolog writer raise it; the function can
@@ -266,7 +265,27 @@ cicili_views :-
     program_cicili(C, [prefix(c_), entry(c_entry, p)], CT),
     (   sub_atom(CT, _, _, _, '(== 0 (strcmp t__'), \+ sub_atom(CT, _, _, _, 's__str'), \+ sub_atom(CT, _, _, _, 's__release')
     ->  CR = c_strings ; CR = CT ),
-    check('a program that only names and compares strings keeps C strings, as through 2.85.0', CR, c_strings).
+    check('a program that only names and compares strings keeps C strings, as through 2.85.0', CR, c_strings),
+    %% (2.87.0) a table of strings where strings are views: its keys and
+    %% values copies of its own, compared as views, freed as they go;
+    %% a literal's quote, backslash, newline and `?' as octal escapes; a
+    %% compound's name with a quote, quoted as Prolog quotes it
+    atom_string('k"\\\n?', SK), atom_string('it''s', SN),
+    TV = program(tv, [table(names, string, string, [SK-SA]),
+                      function(p, [param(x, term), param(y, term)], pred,
+                               [ table_put(names, atomic_text(var(x)), binary(concat, table_get(names, string(SK)), string(SK))),
+                                 assign(v, table_get(names, atomic_text(var(x)))),
+                                 table_remove(names, atomic_text(var(x))),
+                                 if(unify(var(y), t_compound(string(SN), [t_string(var(v))])), [succeed], [fail]) ])]),
+    program_cicili(TV, [prefix(tv_), entry(tv_entry, p)], TVT),
+    loop_brackets(TVT, TVB),
+    findall(N, ( member(N, ['(static) (var tv_s__str tv_names_k [257])', '(tv_s__eq (nth i tv_names_k) k)',
+                            '(set (nth 0 tv_names_k) (tv_s__own (tv_s__lit "k\\042\\134\\012\\077")))',
+                            '(free (cast (char *) ($ (nth t__', '(if (not (tv_s__dup (nth t__',
+                            '(coco_m_read_term e "\'it\\134\'s\'(_)")']),
+                 \+ sub_atom(TVT, _, _, _, N) ), TVMissing),
+    check('(2.87.0) a table of strings where strings are views, a literal with escapes, a compound''s name with a quote: written',
+          TVB-TVMissing, 0-[]).
 
 %% A target whose language this machine has, else the section says so.
 tp_here(cocolog).

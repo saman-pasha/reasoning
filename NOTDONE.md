@@ -84,21 +84,21 @@ out of this file; when a release finds a new one, it comes here.
   (400 at most); five at once is not. Every term read of the IR raises as the reference
   does in both writers since 2.69.0. Run M (2.69.0) found run L's pair live; its goals of thread_join/2 the reference could not run. Run N (2.69.1) needed no repair.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
-  raise's context; 2.86.0 writes it in C): since 2.86.0 the Cicili
-  writer writes a program that makes strings with string views (a
-  string's bytes and their number; the strings a call makes in blocks of
-  the module's own, given back when its predicate answers; an append in
-  place where the first string ends at the top of the last block), so
-  normalize_space/2 is C in the builtins, as fast as swipl's own (4
-  million characters in 0.11 s; the Prolog half of 2.45.0 to 2.85.0 was
-  quadratic). Open there: a table of strings in a program that makes
-  strings (refused, so the program is written as clauses of the Prolog
-  half), a string literal with an escape (`\`, `"`, a newline: refused,
-  as through 2.85.0) and written_text/1 and its kin in C; the order of
-  two strings is by code point, as the IR says (a byte that is no UTF-8
-  the code U+DC80 to U+DCFF it stands for); an
-  out-of-tree module needs coco_m_unify_string's declaration, which the
-  target's lib/sdk.cicili does not have (lib/module.cicili does). The
+  raise's context; 2.86.0 writes it in C; 2.87.0 its tables of strings and
+  its literals): since 2.86.0 the Cicili writer writes a program that
+  makes strings with string views (a string's bytes and their number; the
+  strings a call makes in blocks of the module's own, given back when its
+  predicate answers; an append in place where the first string ends at
+  the top of the last block), so normalize_space/2 is C in the builtins,
+  as fast as swipl's own (4 million characters in 0.11 s; the Prolog half
+  of 2.45.0 to 2.85.0 was quadratic). Since 2.87.0 a table of strings, a
+  literal with any code but NUL and a compound's name with a quote are
+  written too, and an out-of-tree module declares coco_m_unify_string
+  where its SDK does not. Open there: written_text/1 and its kin in C (the
+  SDK's one writer, coco_m_term_text, writes the canonical form, not
+  write_term/2's options); the order of two strings is by code point, as
+  the IR says (a byte that is no UTF-8 the code U+DC80 to U+DCFF it
+  stands for). The
   Cocolog writer writes systems code
   with predicates, terms and records, since 2.75.0 tables (a dynamic
   predicate of the half) and since 2.76.0 lists (the list helpers under

@@ -12,6 +12,7 @@
 :- set_prolog_flag(double_quotes, string).
 
 cst_program(program(cst, [
+  table(names, string, string, ["a"-"x", "k"-"v"]),
   function(p_concat, [param(a, term), param(b, term), param(r, term)], pred,
            [if(unify(var(r), t_string(binary(concat, atomic_text(var(a)), atomic_text(var(b))))), [succeed], [fail])]),
   function(p_slice, [param(s, term), param(i, term), param(j, term), param(r, term)], pred,
@@ -88,6 +89,35 @@ cst_program(program(cst, [
   function(twice, [param(s, string)], string, [return(binary(concat, var(s), var(s)))]),
   function(p_twice, [param(a, term), param(r, term)], pred,
            [if(unify(var(r), t_string(call(twice, [atomic_text(var(a))]))), [succeed], [fail])]),
+  %% (2.87.0) literals with a quote, a backslash, a newline, a tab, `??='
+  %% and a code past ASCII; a compound's name and an atom's with them
+  function(p_lit, [param(r, term)], pred,
+           [assign(s, binary(concat, string("a\"b\\c\nd??=e\tf'g?"), string("é"))),
+            if(unify(var(r), t_compound(string("it's\n\"q\" \\ ok"),
+                                        [t_string(var(s)), t_atom(string("x\\y\"z?")), t_int(unary(len, var(s)))])),
+               [succeed], [fail])]),
+  %% (2.87.0) a table of strings: an entry put, one put again from its
+  %% own value read, one removed, one of a key with a quote put and read
+  function(p_tab, [param(r, term)], pred,
+           [table_put(names, string("b"), string("y")),
+            assign(g0, table_get(names, string("a"))),
+            table_put(names, string("a"), binary(concat, table_get(names, string("a")), string("z"))),
+            assign(g1, table_get(names, string("a"))),
+            assign(h1, table_has(names, string("b"))),
+            table_remove(names, string("b")),
+            assign(h2, table_has(names, string("b"))),
+            table_put(names, string("é\"q"), unary(char, int(233))),
+            table_put(names, string("é\"q"), binary(concat, table_get(names, string("é\"q")), table_get(names, string("a")))),
+            assign(g2, table_get(names, string("é\"q"))),
+            if(binary(and, var(h1), unary(not, var(h2))), [], [fail]),
+            if(unify(var(r), t_compound(string("t"), [t_string(var(g0)), t_string(var(g1)), t_string(var(g2))])), [succeed], [fail])]),
+  %% a table read by a function of a value and of no other raise (its
+  %% mode the raising one: a key not there raises key_error)
+  function(tget, [param(k, string)], string, [return(table_get(names, var(k)))]),
+  function(p_tget, [param(k, term), param(r, term)], pred,
+           [if(unify(var(r), t_string(call(tget, [atomic_text(var(k))]))), [succeed], [fail])]),
+  function(p_tabmiss, [param(r, term)], pred,
+           [if(unify(var(r), t_string(table_get(names, string("c")))), [succeed], [fail])]),
   %% two chars, the second made after the first and held by a variable:
   %% the concat of the two copies, and the second stays itself
   function(p_pair, [param(r, term)], pred,
@@ -98,7 +128,7 @@ cst_program(program(cst, [
   ])).
 
 cst_entries([p_concat-3, p_slice-4, p_at-3, p_len-2, p_char-2, p_str-2, p_parse-2, p_cmp-3, p_build-2,
-             p_digits-2, p_codes-2, p_chars-2, p_atom-2, p_append-2, p_pair-1, p_twice-2]).
+             p_digits-2, p_codes-2, p_chars-2, p_atom-2, p_append-2, p_pair-1, p_twice-2, p_lit-1, p_tab-1, p_tabmiss-1, p_tget-2]).
 
 cst_txt(''). cst_txt(a). cst_txt(abc). cst_txt('héllo'). cst_txt('日本語'). cst_txt('😀x😀'). cst_txt('a b').
 cst_txt(ab). cst_txt(abd). cst_txt('é'). cst_txt(e). cst_txt(z). cst_txt(123). cst_txt(-5). cst_txt(1.5).
@@ -136,3 +166,9 @@ cst_goal(p_atom, [f(x), _]).
 cst_goal(p_append, [K, _]) :- member(K, [0, 1, 50]).
 cst_goal(p_pair, [_]).
 cst_goal(p_twice, [S, _]) :- cst_txt(S).
+cst_goal(p_lit, [_]).
+cst_goal(p_tab, [_]).
+cst_goal(p_tabmiss, [_]).
+%% a key p_tab does not touch: the module keeps its table between calls,
+%% the reference starts each call from the first entries
+cst_goal(p_tget, [K, _]) :- member(K, [k, c]).

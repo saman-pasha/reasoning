@@ -56,8 +56,10 @@
 %% SDK reads otherwise than Prolog does: coco_m_is_atom is true of [], so
 %% an atom is that and no []. Refused as unsupported(What): a construct
 %% this writer does not write yet (term_eq, lists of values, floats, mul,
-%% quot, rem, neg, abs, written_text and its kin, a table of strings in a
-%% program that makes strings), never written wrong.
+%% quot, rem, neg, abs, written_text and its kin, a string literal with
+%% a NUL), never written wrong. (2.87.0) A table of strings is written
+%% where strings are views too, and a literal escapes what C would read
+%% otherwise.
 %%
 %% (2.86.0) STRINGS. A program that makes strings or reads them by code
 %% point is written with string views (the section `the program's
@@ -120,6 +122,10 @@ cw_raises_here(B) :-
     ;   X = int_value(_) ; X = atom_text(_)
     ;   X = functor_name(_) ; X = functor_arity(_) ; X = arg(_, _) ; X = head(_) ; X = tail(_)
     ;   X = atom_char(_)
+    %% (2.87.0) a table read of a key not there (key_error), a table put
+    %% past its room (resource_error): through 2.86.0 a function of a value
+    %% that read or put a table answered the raise's 2 as its value
+    ;   X = table_get(_, _) ; X = table_put(_, _, _)
     %% (2.86.0) a string made where strings are views: memory refused, an
     %% index outside the string, a code that is none, a number of no form
     ;   cw_views, ( X = binary(concat, _, _) ; X = binary(code_at, _, _) ; X = slice(_, _, _)
@@ -208,20 +214,43 @@ cw_default_text(P, string(S), T) :-
 cw_int_text(N, T) :-
     (   N =:= -9223372036854775808 -> T = '(- -9223372036854775807 1)' ; format(atom(T), '~d', [N]) ).
 
-%% the text of a compound's skeleton, its name quoted and an anonymous
-%% variable an argument: `'name'(_,_)'; a name a quote or a backslash would
-%% need escaping in is refused
+%% the text of a compound's skeleton, its name quoted as Prolog quotes an
+%% atom and an anonymous variable an argument, in a C literal:
+%% `'name'(_,_)' (2.87.0: a quote, a backslash or a control code escaped
+%% in the name; refused through 2.86.0)
 cw_skeleton(S, As, T) :-
-    (   ( sub_string(S, _, _, _, "'") ; sub_string(S, _, _, _, "\\") ; sub_string(S, _, _, _, "\"") ; sub_string(S, _, _, _, "\n") )
-    ->  cw_unsupported(name_escape(S))
-    ;   length(As, N), length(Us, N), maplist(=('_'), Us), atomic_list_concat(Us, ',', UT),
-        format(atom(T), '"\'~w\'(~w)"', [S, UT])
-    ).
+    string_codes(S, Cs),
+    maplist(cw_pl_quoted, Cs, Qss), append(Qss, Qs),
+    atom_codes(QA, Qs),
+    length(As, N), length(Us, N), maplist(=('_'), Us), atomic_list_concat(Us, ',', UT),
+    format(string(PT), '\'~w\'(~w)', [QA, UT]),
+    cw_string_text(PT, T).
 
+cw_pl_quoted(0'\\, [0'\\, 0'\\]) :- !.
+cw_pl_quoted(0'', [0'\\, 0'']) :- !.
+cw_pl_quoted(C, Es) :-
+    C < 32, !,
+    format(atom(H), '~16r', [C]), atom_codes(H, Hs),
+    append([[0'\\, 0'x], Hs, [0'\\]], Es).
+cw_pl_quoted(C, [C]).
+
+%% a C string literal of a string (2.87.0): a quote, a backslash, a `?'
+%% (no trigraph), a control code and DEL as three octal digits, which
+%% Cicili passes to C as they are (a literal of Cicili's may not end in a
+%% backslash, and none of these does); a code past ASCII as its UTF-8.
+%% Through 2.86.0 a string with a backslash, a quote or a newline was
+%% refused. A NUL, which ends a C string, is refused.
 cw_string_text(S, T) :-
-    (   sub_string(S, _, _, _, "\\") ; sub_string(S, _, _, _, "\"") ; sub_string(S, _, _, _, "\n") )
-    ->  cw_unsupported(string_escape(S))
-    ;   format(atom(T), '"~w"', [S]).
+    string_codes(S, Cs),
+    (   memberchk(0, Cs) -> cw_unsupported(string_nul(S)) ; true ),
+    maplist(cw_c_char, Cs, Ess), append(Ess, Es),
+    atom_codes(A, Es),
+    format(atom(T), '"~w"', [A]).
+
+cw_c_char(C, [0'\\, D1, D2, D3]) :-
+    ( C < 32 ; C =:= 0'" ; C =:= 0'\\ ; C =:= 0'? ; C =:= 127 ), !,
+    D1 is 0'0 + C // 64, D2 is 0'0 + (C // 8) mod 8, D3 is 0'0 + C mod 8.
+cw_c_char(C, [C]).
 
 %% ---- tables: the module's state, a room of 256 beyond its first entries ----------
 %% (256 through 2.41.0; since 2.42.0 a table swipl's setup fills, such as
@@ -233,14 +262,18 @@ cw_table_room(ctx(_, program(_, Defs), _, _, _, _), Tb, R) :-
     once(pg_table(Defs, Tb, _, _, Init)), cw_room(Init, R).
 
 cw_table(P, Tb, KT, VT, Init, Text) :-
-    %% (2.86.0) where strings are views a table keeps none yet
-    (   cw_views, ( KT == string ; VT == string ) -> cw_unsupported(table_of_strings(Tb)) ; true ),
     cw_name(P, Tb, N),
     cw_ctype(P, KT, CK0), cw_ctype(P, VT, CV),
-    (   KT == string -> CK = 'char *', Same = '(== 0 (strcmp (nth i ~w_k) k))' ; CK = CK0, Same = '(== (nth i ~w_k) k)' ),
+    %% (2.87.0) where strings are views, a string key or value is a view of
+    %% bytes the table keeps (s__own), compared as views
+    (   KT == string, cw_views -> CK = CK0, cw_need_s(s_eq), cw_need_s(s_own), atomic_list_concat(['(', P, 's__eq (nth i ~w_k) k)'], Same)
+    ;   KT == string -> CK = 'char *', Same = '(== 0 (strcmp (nth i ~w_k) k))'
+    ;   CK = CK0, Same = '(== (nth i ~w_k) k)'
+    ),
+    (   VT == string, cw_views -> cw_need_s(s_own) ; true ),
     format(atom(SameT), Same, [N]),
     length(Init, NI), cw_room(Init, Room),
-    findall(L, ( nth0(I, Init, K-V), cw_init_entry(N, KT, VT, I, K, V, L) ), Ls),
+    findall(L, ( nth0(I, Init, K-V), cw_init_entry(P, N, KT, VT, I, K, V, L) ), Ls),
     (   Init == []
     ->  Ready = '', InitT = ''
     ;   format(atom(Ready), '  (static) (var int ~w_ready . 0)~n', [N]),
@@ -260,17 +293,20 @@ cw_table(P, Tb, KT, VT, Init, Text) :-
 ', [CK, N, Room, CV, N, Room, N, Ready, N, CK0, InitT, N, SameT]).
 
 %% a first entry, put at the table's first use: a string key its copy
-cw_init_entry(N, KT, VT, I, K, V, L) :-
-    cw_literal(KT, K, CK), cw_literal(VT, V, CV),
-    (   KT == string
+cw_init_entry(P, N, KT, VT, I, K, V, L) :-
+    cw_literal(P, KT, K, CK), cw_literal(P, VT, V, CV),
+    (   KT == string, \+ cw_views
     ->  format(atom(L), '(set (nth ~w ~w_k) (strdup ~w)) (set (nth ~w ~w_v) ~w)', [I, N, CK, I, N, CV])
     ;   format(atom(L), '(set (nth ~w ~w_k) ~w) (set (nth ~w ~w_v) ~w)', [I, N, CK, I, N, CV])
     ).
 
-cw_literal(int, X, X).
-cw_literal(bool, true, 1).
-cw_literal(bool, false, 0).
-cw_literal(string, S, C) :- cw_string_text(S, C).
+%% a first entry's literal; a string where strings are views the
+%% table's own copy of it (2.87.0)
+cw_literal(_, int, X, X).
+cw_literal(_, bool, true, 1).
+cw_literal(_, bool, false, 0).
+cw_literal(P, string, S, C) :-
+    (   cw_views -> cw_s_lit(P, S, CL), format(atom(C), '(~ws__own ~w)', [P, CL]) ; cw_string_text(S, C) ).
 
 %% the module's predicate: the goal's arguments, the predicate called
 cw_entry(P, Defs, CE, FE, Text) :-
@@ -308,7 +344,8 @@ cw_entry(P, Defs, CE, FE, Text) :-
 
 %% the helpers in the order they are written, each after what it calls
 cw_s_helpers([s_core, s_c, s_eq, s_cmp, s_len, s_off, s_at, s_slice, s_cat, s_char,
-              s_digits, s_parse, s_t_string, s_atomic]).
+              s_digits, s_parse, s_t_string, s_atomic, s_own, s_dup]).
+
 
 cw_s_deps(s_c, [s_core]).
 cw_s_deps(s_eq, [s_core]).
@@ -323,6 +360,8 @@ cw_s_deps(s_digits, [s_core]).
 cw_s_deps(s_parse, [s_core]).
 cw_s_deps(s_t_string, [s_core]).
 cw_s_deps(s_atomic, [s_core]).
+cw_s_deps(s_own, [s_core]).
+cw_s_deps(s_dup, [s_core]).
 
 %% whether the program is written with string views
 cw_string_mode(Defs, Mode) :-
@@ -693,7 +732,16 @@ cw_helper(P, s_parse, T) :- cw_s_text(P,
           (return 1)))
 ', T).
 
-cw_helper(P, s_t_string, T) :- cw_s_text(P,
+cw_helper(P, s_t_string, T) :-
+    %% (2.87.0) declared where the target's SDK does not declare it (an
+    %% out-of-tree module: Cocolog's lib/module.cicili defines it, its
+    %% lib/sdk.cicili through 3.82.1 declares it not)
+    nb_getval('$cw_opts', Os),
+    (   memberchk(sdk(Names), Os), \+ memberchk(coco_m_unify_string, Names)
+    ->  Decl = '  (decl) (func coco_m_unify_string ((coco_engine * e) (size_t t) (const char * s) (size_t n)) (out int))\n\n'
+    ;   Decl = ''
+    ),
+    cw_s_text(P,
 '  ;;; the string term of S, a fresh variable unified with it
   (static)
   (func @s__t_string ((coco_engine * e) (@s__str s)) (out size_t)
@@ -702,7 +750,7 @@ cw_helper(P, s_t_string, T) :- cw_s_text(P,
               (coco_m_unify_string e v "" 0)
               (coco_m_unify_string e v ($ s p) (cast size_t ($ s n))))
           (return v)))
-', T).
+', T0), atom_concat(Decl, T0, T).
 
 cw_helper(P, s_atomic, T) :- cw_s_text(P,
 '  ;;; the text of an atomic term as swipl writes it (an atom''s name, [],
@@ -736,6 +784,38 @@ cw_helper(P, s_atomic, T) :- cw_s_text(P,
           (free w)
           (set (-> out p) b)
           (set (-> out n) (cast i64 (strlen b)))
+          (return 1)))
+', T).
+
+%% (2.87.0) a copy of S a table keeps: bytes of its own and a NUL, freed
+%% when the entry is put again or removed
+cw_helper(P, s_own, T) :- cw_s_text(P,
+'  ;;; a copy of S the program''s state keeps (a table''s key or value),
+  ;;; bytes of its own and a NUL; its p nil where memory is refused
+  (static)
+  (func @s__own ((@s__str s)) (out @s__str)
+        (let ((@s__str r) (char * b . nil))
+          (set b (cast (char *) (malloc (+ (cast size_t ($ s n)) 1))))
+          (set ($ r p) b)
+          (set ($ r n) ($ s n))
+          (if (== b nil) (return r))
+          (if (> ($ s n) 0) (memcpy b ($ s p) (cast size_t ($ s n))))
+          (set (nth ($ s n) b) (cast char 0))
+          (return r)))
+', T).
+%% (2.87.0) a string of the call's own with S's bytes (a table's value
+%% read, which the table may free before the call answers)
+cw_helper(P, s_dup, T) :- cw_s_text(P,
+'  ;;; a string of the call''s own with S''s bytes; 0 where memory is
+  ;;; refused
+  (static)
+  (func @s__dup ((@s__str s) (@s__str * out)) (out int)
+        (let ((char * b . nil))
+          (set b (@s__new (cast size_t ($ s n))))
+          (if (== b nil) (return 0))
+          (if (> ($ s n) 0) (memcpy b ($ s p) (cast size_t ($ s n))))
+          (set (-> out p) b)
+          (set (-> out n) ($ s n))
           (return 1)))
 ', T).
 
@@ -921,7 +1001,7 @@ cw_stmt(throw(F, context(string(P), int(A), M)), Ctx, Ind, T) :- !,
     ),
     cw_lines(Pre, Ind, L, T).
 cw_stmt(raise(K), _, Ind, T) :- !,
-    format(atom(L), '(return (coco_m_error e "~w" "the program raised it"))', [K]),
+    cw_string_text(K, CK), format(atom(L), '(return (coco_m_error e ~w "the program raised it"))', [CK]),
     cw_lines([], Ind, L, T).
 cw_stmt(do(call(G, As)), Ctx, Ind, T) :- !,
     cw_call(G, As, Ctx, Pre, C),
@@ -938,6 +1018,43 @@ cw_stmt(do(host(H, As)), Ctx, Ind, T) :- !,
     Ctx = ctx(_, program(_, Defs), _, _, _, _),
     memberchk(host(H, _, Ty), Defs),
     (   Ty == pred -> cw_lines_only(Pre, Ind, T) ; cw_lines(Pre, Ind, C, T) ).
+%% (2.87.0) a table of strings where strings are views: the value's copy
+%% made first (memory refused, the table as it was), then the key's where
+%% the key is new; the old value's bytes freed where it was there
+cw_stmt(table_put(Tb, K, V), Ctx, Ind, T) :-
+    cw_views, cw_table_types(Ctx, Tb, KT, VT), ( KT == string ; VT == string ), !,
+    cw_expr(K, Ctx, P1, CK), cw_expr(V, Ctx, P2, CV),
+    append(P1, P2, Pre),
+    Ctx = ctx(P, _, _, _, _, _), cw_name(P, Tb, N),
+    cw_temp(int, I), cw_temp(int, Fr), cw_table_room(Ctx, Tb, Room),
+    cw_s_raise(memory, RM),
+    (   VT == string
+    ->  cw_ctype(P, string, ST), cw_temp(ST, TV),
+        format(atom(OwnV), '(set ~w (~ws__own ~w)) (if (== ($ ~w p) nil) ~w) ', [TV, P, CV, TV, RM]),
+        format(atom(FreeTV), '(free (cast (char *) ($ ~w p))) ', [TV]),
+        format(atom(FreeOld), ' (if (not ~w) (free (cast (char *) ($ (nth ~w ~w_v) p))))', [Fr, I, N]),
+        Val = TV
+    ;   OwnV = '', FreeTV = '', FreeOld = '', Val = CV
+    ),
+    (   KT == string
+    ->  format(atom(KeyNew), '(set (nth ~w_n ~w_k) (~ws__own ~w)) (if (== ($ (nth ~w_n ~w_k) p) nil) (block ~w~w)) ',
+               [N, N, P, CK, N, N, FreeTV, RM]),
+        KeySet = ''
+    ;   KeyNew = '', format(atom(KeySet), ' (set (nth ~w ~w_k) ~w)', [I, N, CK])
+    ),
+    format(atom(L), '(block (set ~w (~w_find ~w)) (set ~w 0) ~w(if (< ~w 0) (block (if (>= ~w_n ~w) (block ~w(return (coco_m_resource_error e "table")))) ~w(set ~w ~w_n) (set ~w_n (+ ~w_n 1)) (set ~w 1)))~w~w (set (nth ~w ~w_v) ~w))',
+           [I, N, CK, Fr, OwnV, I, N, Room, FreeTV, KeyNew, I, N, N, N, Fr, FreeOld, KeySet, I, N, Val]),
+    cw_lines(Pre, Ind, L, T).
+cw_stmt(table_remove(Tb, K), Ctx, Ind, T) :-
+    cw_views, cw_table_types(Ctx, Tb, KT, VT), ( KT == string ; VT == string ), !,
+    cw_expr(K, Ctx, Pre, CK),
+    Ctx = ctx(P, _, _, _, _, _), cw_name(P, Tb, N),
+    cw_temp(int, I),
+    (   KT == string -> format(atom(FK), '(free (cast (char *) ($ (nth ~w ~w_k) p))) ', [I, N]) ; FK = '' ),
+    (   VT == string -> format(atom(FV), '(free (cast (char *) ($ (nth ~w ~w_v) p))) ', [I, N]) ; FV = '' ),
+    format(atom(L), '(block (set ~w (~w_find ~w)) (if (>= ~w 0) (block ~w~w(set ~w_n (- ~w_n 1)) (set (nth ~w ~w_k) (nth ~w_n ~w_k)) (set (nth ~w ~w_v) (nth ~w_n ~w_v)))))',
+           [I, N, CK, I, FK, FV, N, N, I, N, N, N, I, N, N, N]),
+    cw_lines(Pre, Ind, L, T).
 cw_stmt(table_put(Tb, K, V), Ctx, Ind, T) :- !,
     cw_expr(K, Ctx, P1, CK), cw_expr(V, Ctx, P2, CV),
     append(P1, P2, Pre),
@@ -962,6 +1079,7 @@ cw_stmt(S, _, _, _) :- cw_unsupported(S).
 
 %% the key type of a table of the program
 cw_table_key(ctx(_, program(_, Defs), _, _, _, _), Tb, KT) :- once(pg_table(Defs, Tb, KT, _, _)).
+cw_table_types(ctx(_, program(_, Defs), _, _, _, _), Tb, KT, VT) :- once(pg_table(Defs, Tb, KT, VT, _)).
 
 cw_lines_only(Pre, Ind, T) :-
     cw_ind(Ind, Pad),
@@ -988,13 +1106,13 @@ cw_raiser_(t_compound(string(K), [t_atom(string(A)), X]), Ctx, Pre, C, Fn) :-
     memberchk(K-Fn, ["type_error"-coco_m_type_error, "domain_error"-coco_m_domain_error,
                      "existence_error"-coco_m_existence_error]), !,
     cw_expr(X, Ctx, Pre, CX),
-    format(atom(C), '(~w e "~w" ~w)', [Fn, A, CX]).
+    cw_string_text(A, CA), format(atom(C), '(~w e ~w ~w)', [Fn, CA, CX]).
 cw_raiser_(t_compound(string("permission_error"), [t_atom(string(A)), t_atom(string(T)), X]), Ctx, Pre, C, coco_m_permission_error) :- !,
     cw_expr(X, Ctx, Pre, CX),
-    format(atom(C), '(coco_m_permission_error e "~w" "~w" ~w)', [A, T, CX]).
+    cw_string_text(A, CA), cw_string_text(T, CT), format(atom(C), '(coco_m_permission_error e ~w ~w ~w)', [CA, CT, CX]).
 cw_raiser_(t_compound(string(K), [t_atom(string(A))]), _, [], C, Fn) :-
     memberchk(K-Fn, ["resource_error"-coco_m_resource_error, "evaluation_error"-coco_m_evaluation_error]), !,
-    format(atom(C), '(~w e "~w")', [Fn, A]).
+    cw_string_text(A, CA), format(atom(C), '(~w e ~w)', [Fn, CA]).
 cw_raiser_(t_compound(string("uninstantiation_error"), [X]), Ctx, Pre, C, coco_m_uninstantiation_error) :- !,
     cw_expr(X, Ctx, Pre, CX),
     (   cw_sdk_params(coco_m_uninstantiation_error, 5)
@@ -1003,9 +1121,9 @@ cw_raiser_(t_compound(string("uninstantiation_error"), [X]), Ctx, Pre, C, coco_m
     ).
 cw_raiser_(t_compound(string(K), [t_atom(string(A)), X]), Ctx, Pre, C, coco_m_error_msg) :- !,
     cw_expr(X, Ctx, Pre, CX),
-    format(atom(C), '(coco_m_error_msg e "~w" "~w" nil ~w nil)', [K, A, CX]).
+    cw_string_text(K, CK), cw_string_text(A, CA), format(atom(C), '(coco_m_error_msg e ~w ~w nil ~w nil)', [CK, CA, CX]).
 cw_raiser_(t_compound(string(K), [t_atom(string(A))]), _, [], C, coco_m_error_msg) :-
-    format(atom(C), '(coco_m_error_msg e "~w" "~w" nil (cast size_t -1) nil)', [K, A]).
+    cw_string_text(K, CK), cw_string_text(A, CA), format(atom(C), '(coco_m_error_msg e ~w ~w nil (cast size_t -1) nil)', [CK, CA]).
 
 %% the parameters a function of the target's SDK takes, the engine among
 %% them, as sdk_decls([Name-N]) says (2.36.0)
@@ -1285,7 +1403,14 @@ cw_expr(table_get(Tb, K), Ctx, Pre, C) :- !,
     cw_expr(K, Ctx, PK, CK), Ctx = ctx(P, _, _, _, _, _), cw_name(P, Tb, N),
     cw_temp(int, I),
     format(atom(L), '(block (set ~w (~w_find ~w)) (if (< ~w 0) (return (coco_m_error e "key_error" "a table has no such key"))))', [I, N, CK, I]),
-    append(PK, [L], Pre), format(atom(C), '(nth ~w ~w_v)', [I, N]).
+    (   cw_views, cw_table_types(Ctx, Tb, _, string)
+    ->  %% (2.87.0) a string value as a string of the call's own: the
+        %% table's bytes go when its entry is put again or removed
+        cw_ctype(P, string, ST), cw_temp(ST, Z), cw_need_s(s_dup), cw_s_raise(memory, RM),
+        format(atom(L2), '(if (not (~ws__dup (nth ~w ~w_v) (aof ~w))) ~w)', [P, I, N, Z, RM]),
+        append(PK, [L, L2], Pre), C = Z
+    ;   append(PK, [L], Pre), format(atom(C), '(nth ~w ~w_v)', [I, N])
+    ).
 cw_expr(E, _, _, _) :- cw_unsupported(E).
 
 %% the head (0) or the tail (1) of a list cell, term_kind of any other term
