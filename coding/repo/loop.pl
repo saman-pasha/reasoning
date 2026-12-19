@@ -153,6 +153,7 @@
 :- use_module(library(reasoning/coding/repo/options)).
 :- use_module(library(reasoning/coding/repo/wbs)).
 :- use_module(library(reasoning/coding/repo/fault)).
+:- use_module(library(reasoning/coding/repo/finalize)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
 :- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/live)).
@@ -1210,63 +1211,6 @@ loop_do(Task, _, finalized) :-
     ( memberchk(piece(version, _, _), Ps0) -> Ps1 = Ps0 ; Ps1 = [piece(version, none, not_kept)|Ps0] ),
     append(Ps1, [piece(commit, Sha, done)], Pieces),
     loop_note(Task, finalized, finalized(Pieces)).
-
-%% a rule's file changed, or a file under a rule's directory
-loop_piece_changed(File, Changed) :-
-    (   memberchk(File, Changed) -> true
-    ;   sub_atom(File, _, 1, 0, '/'), member(C, Changed), sub_atom(C, 0, _, _, File) -> true
-    ).
-
-%% (2.69.0) the rules whose condition this change does not meet. The
-%% loop finalizes an accepted attempt alone, which answered every goal as
-%% swipl's: a COMPAT.md row is for what is not.
-loop_piece_unneeded(compat, _, _, _, 'every goal answered as swipl''s: no row for what is not swipl''s').
-loop_piece_unneeded(K, Changed, _, _, 'no file of lib/ changed: no new C builtin') :-
-    memberchk(K, [builtin_modes, error_context]),
-    \+ loop_changed_under('lib/', Changed).
-loop_piece_unneeded(card, Changed, _, _, 'no edit to lib/ or cocolog.cicili') :-
-    \+ loop_changed_under('lib/', Changed), \+ memberchk('cocolog.cicili', Changed).
-loop_piece_unneeded(K, _, Status, _, 'no new library') :-
-    memberchk(K, [new_library, tutorial_run]),
-    \+ ( loop_added(Status, P),
-         ( sub_atom(P, 0, _, _, 'library/') ; sub_atom(P, 0, _, _, 'modules/'), sub_atom(P, _, _, 0, '.cicili') ) ).
-loop_piece_unneeded(new_case_skip, _, Status, _, 'no new case of test/') :-
-    \+ ( loop_added(Status, P), sub_atom(P, 0, 5, _, 'test/'), sub_atom(P, 5, _, 0, R),
-         \+ sub_atom(R, _, _, _, '/'), sub_atom(R, _, 3, 0, '.pl') ).
-loop_piece_unneeded(autoload, _, _, Hunks, 'no new public name in a module''s table') :-
-    \+ ( member(H, Hunks), loop_table_row_added(H) ).
-loop_piece_unneeded(notdone, Changed, _, _, 'the item is no entry of NOTDONE.md') :-
-    \+ memberchk('NOTDONE.md', Changed).
-%% (2.79.0) the notes: CLAUDE.md is what a session needs to work (the
-%% rule's "what will bite you"; a finding's full story goes in STATUS.md),
-%% and the kinds' writers write by the rules it states. A change that adds
-%% no file a session must find -- its added files a test, a lesson, a file
-%% of swipl's carried, each listed where the repository lists them -- has
-%% no note to write; one that adds such a file gets its row in the map of
-%% where things are (loop_notes_write/6), and the piece is done.
-loop_piece_unneeded(notes, _, Status, _, 'no file added that a session must find: the change''s added files are tests, lessons or swipl''s files carried, each listed where the repository lists them') :-
-    \+ ( loop_added(Status, P), loop_found_file(P) ).
-
-%% a file a session must find: not a test, a lesson, a file of swipl's
-%% carried (lib/swipl/README.md has its row) or a document of the root
-loop_found_file(P) :-
-    \+ sub_atom(P, 0, _, _, 'test/'),
-    \+ sub_atom(P, 0, _, _, 'tutorials/'),
-    \+ sub_atom(P, 0, _, _, 'lib/swipl/'),
-    \+ ( file_name_extension(_, md, P), \+ sub_atom(P, _, _, _, '/') ).
-
-loop_changed_under(Dir, Changed) :-
-    member(C, Changed), sub_atom(C, 0, _, _, Dir), !.
-
-%% a path git's --name-status says was added
-loop_added(Status, P) :-
-    member(L, Status), sub_atom(L, 0, 2, _, 'A\t'), sub_atom(L, 2, _, 0, P).
-
-%% an added line of a module's predicate table: ("name" N function)
-loop_table_row_added(H) :-
-    sub_atom(H, 0, 1, _, '+'), \+ sub_atom(H, 0, 3, _, '+++'),
-    atomic_list_concat([_, _, After|_], '"', H),
-    sub_atom(After, 0, 1, _, ' '), sub_atom(After, 1, 1, _, D), char_type(D, digit(_)).
 
 loop_do(Task, Options, committed) :-
     memberchk(checkout(C), Options),

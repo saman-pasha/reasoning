@@ -823,6 +823,23 @@ has just seen), and a finding one more.
 | `CODING_ENDPOINT_COMPARE_LIBRARY` | the binary's directory's `library/` | the build's library path |
 | `CODING_ENDPOINT_COMPARE_SWIPL` | `swipl` | the reference |
 | `CODING_ENDPOINT_COMPARE_GOALS` | `20` | the goals of a compare block |
+| `CODING_ENDPOINT_REPO` | unset | the repository's checkout (2.85.0): turns the closing check on |
+| `CODING_ENDPOINT_CLOSING` | `on` | `off` checks no closing rule |
+
+### The closing check (since 2.85.0)
+
+When a reply ends the agent's turn (after the claims check), the endpoint
+reads the repository the agent works in (`CODING_ENDPOINT_REPO`): the
+files its working tree changed against HEAD, the change's kinds by where
+they are (an engine file, a module, a library), and the closing rules of
+those kinds that the repository states in its own CLAUDE.md -- the
+version bumped, STATUS.md's entry, a row of COMPAT.md, the notes, a test
+file swipl also runs, and the rest the loop checks at its FINALIZING
+step (coding/repo/finalize.pl). Where a rule's file did not change and
+its condition holds, the endpoint asks the backend once more, in the
+same conversation, with the open rules and the lines that state them,
+and the agent gets that reply, headed by what the reasoner found. Once a
+user turn; a title request and a request with no tools are not checked.
 
 ### The comparison (since 2.27.0)
 

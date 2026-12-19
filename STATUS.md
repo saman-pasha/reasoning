@@ -12,6 +12,54 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.85.0: the coding endpoint's closing check
+
+NOTDONE.md's project frame entry: the coding endpoint gave its prompts
+the process groups (2.73.0) and checked no closing obligation itself; its
+claims check was the monitoring. The loop the reasoning owns checks its
+FINALIZING pieces against the repository's own rules (2.63.0, 2.69.0,
+2.79.0).
+
+Now the endpoint checks them too (coding/endpoint/closing.pl). When a
+reply ends an agent's turn (no tool call; after the claims check), the
+endpoint reads the repository the agent works in (`CODING_ENDPOINT_REPO`):
+the files its working tree changed against HEAD (git status, untracked
+files among them), the change's kinds by where they are (engine: lib/,
+cocolog.cicili, client/, embed/; a module: modules/M/; a library:
+lib/swipl/L.pl or library/L.pl), and each rule of those kinds that the
+repository states in its CLAUDE.md (discover.pl's `repo_rules/3`,
+`repo_obligation/2`). A rule is met where its file changed, or where the
+change does not meet its condition (the loop's own reading,
+`loop_piece_unneeded/5`; a COMPAT.md row is open for an agent's change,
+which no accepted attempt vouches for). Where rules are open, the
+endpoint asks the backend once more, in the same conversation, with the
+open rules and the lines that state them, and the agent gets that reply,
+headed by what the reasoner found. Once a user turn; a title request and
+a request with no tools are not checked; `CODING_ENDPOINT_CLOSING=off`
+checks nothing.
+
+The finalizing pieces moved out of loop.pl into coding/repo/finalize.pl
+(`loop_piece_changed/2`, `loop_piece_unneeded/5` and their helpers, as
+they were), which both the loop and the endpoint load, with
+`finalize_tree_open/2` for a working tree.
+
+Its checks: coding/endpoint/test.pl, the closing section: a repository of
+its own whose CLAUDE.md states five of Cocolog's rules, its working tree
+read four times (no change; a document; an engine file added: the
+version, STATUS.md, COMPAT.md, the notes and the file swipl runs open;
+the version, STATUS.md and a test file changed: COMPAT.md and the notes);
+the head and the question; and the reply over a backend of one request:
+no repository, a title request, a request with no tools, the same turn
+again and `off` each leave the reply as it was, and an agent's turn with
+rules open gets the backend's answer headed by the finding. test/repo.pl's
+notes section and the loop's stub runs read the pieces from their new
+file.
+
+PROVED: coding/endpoint/test.pl GREEN (330 checks); test/repo.pl GREEN
+(344 checks); `run-tests.sh version` GREEN; three arms RED (the closing
+check taken out; the change's kinds not read; the once-a-turn note taken
+out).
+
 ## 2.84.0: the fault finder tries four facts at once
 
 NOTDONE.md's fault finder entry: it found a fix of one, two (2.69.0) or

@@ -38,7 +38,7 @@ out of this file; when a release finds a new one, it comes here.
   and the target cannot tell from a live one (its module keeps no table
   of threads the program can read).
 - **The project frame, what is open** (2.63.0 to 2.65.0; runs I and J;
-  2.69.0; 2.79.0; 2.80.0): the loop runs as a project (PMBOK's five process
+  2.69.0; 2.79.0; 2.80.0; 2.85.0): the loop runs as a project (PMBOK's five process
   groups, the charter, the plans, the control, the lessons) and works by
   the breakdown, since 2.80.0 a loop whose model writes the code's edits
   too (its question narrowed to the cycle's pieces; the focus rows of
@@ -47,8 +47,10 @@ out of this file; when a release finds a new one, it comes here.
   has the check before the build and the lessons' question, as the
   option-list kind has since 2.65.0; the library kind asks no facts. The coding endpoint's prompts
   have the process groups since 2.73.0, as a frame in the system prompt
-  (CODING_ENDPOINT_PROJECT_FRAME), not measured yet; the endpoint checks
-  no closing obligation itself (its claims check is the monitoring).
+  (CODING_ENDPOINT_PROJECT_FRAME), not measured yet; since 2.85.0 the
+  endpoint checks the repository's closing rules at the end of an agent's
+  turn (CODING_ENDPOINT_REPO, coding/endpoint/closing.pl), as the loop
+  checks its finalizing pieces.
   Since 2.79.0 no finalizing piece of the kinds' changes stays open:
   CLAUDE.md's notes are not needed where the change adds no file a
   session must find, and get a row in its map of where things are where

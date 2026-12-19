@@ -13,6 +13,7 @@
 :- use_module('coding/languages.pl').
 :- use_module('coding/endpoint/derive_note.pl').
 :- use_module('coding/endpoint/claims.pl').
+:- use_module('coding/endpoint/closing.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -1807,7 +1808,10 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             %% a reply that ends the turn of a task that names no
             %% function: the reasoner runs the claims (claims.pl)
             ep_claims_reply(Request, Body1, Alias, Title, Mode, Derived,
-                            ToolCount, Status0, RespK, Resp),
+                            ToolCount, Status0, RespK, RespC),
+            %% (2.85.0) a reply that ends the turn: the repository's
+            %% closing rules the change has not met (closing.pl)
+            ep_closing_reply(Request, Body1, Alias, Title, ToolCount, Status0, RespC, Resp),
             %% (2.70.2) a reply the endpoint asked for again (a continuation,
             %% the claims' note) was made in another conversation
             ignore(ep_thinking_unkeep(Resp0, Resp)),

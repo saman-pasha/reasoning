@@ -130,6 +130,7 @@ main :-
     test_ir_kept,
     test_chat_kept,
     test_claims,
+    test_closing,
     test_compare,
     test_compare_fixture,
     unsetenv('CODING_ENDPOINT_TOKEN'),
@@ -2351,6 +2352,96 @@ test_compare_fixture :-
         check('db360be, corrected by hand: every goal answered as swipl', VF, [holds, holds])
     ;   format("  SKIP the thread_create/3 fixture: REPO_FIXTURE_COCOLOG and REPO_FIXTURE_AGENT unset (tools/repo/thread_fixture.sh), or no swipl 9.0.4~n")
     ).
+
+%% 2.85.0: the closing check (closing.pl, coding/repo/finalize.pl). A
+%% repository of its own whose CLAUDE.md states five of Cocolog's rules;
+%% its working tree's change read against HEAD, and a backend of one
+%% request.
+closing_repo(D) :-
+    os_pid(Pid),
+    format(atom(D), '/tmp/ep_closing_repo_~w', [Pid]),
+    format(atom(Mk), 'rm -rf ''~w'' && mkdir -p ''~w'' && cd ''~w'' && git init -q && printf ''%s\\n'' ''# rules'' ''bump it for every change to the binary or to a library'' ''full story goes in its commit message or STATUS.md'' ''COMPAT.md has what is not swipl'' ''and what will bite you'' ''Only files swipl also runs (`test/files/*.pl`'' > CLAUDE.md && echo v1 > cocolog.cicili && echo s > STATUS.md && echo r > README.md && git add -A && git -c user.name=t -c user.email=t@t commit -q -m base', [D, D, D]),
+    proc_run(Mk, 60000, _, 0).
+
+closing_open_rules(D, Ks) :-
+    finalize_tree_open(D, Open),
+    findall(K, member(open(K, _, _, _), Open), Ks).
+
+test_closing :-
+    closing_repo(D),
+    closing_open_rules(D, K0),
+    format(atom(Ch1), 'cd ''~w'' && echo r2 >> README.md', [D]), proc_run(Ch1, 60000, _, _),
+    closing_open_rules(D, K1),
+    format(atom(Ch2), 'cd ''~w'' && mkdir -p lib && echo x > lib/x.cicili', [D]), proc_run(Ch2, 60000, _, _),
+    closing_open_rules(D, K2),
+    format(atom(Ch3), 'cd ''~w'' && echo v2 > cocolog.cicili && echo s2 >> STATUS.md && mkdir -p test/files && echo t > test/files/x.pl', [D]), proc_run(Ch3, 60000, _, _),
+    closing_open_rules(D, K3),
+    check('the closing rules a working tree leaves open: none with no change, none for a document; an engine file added: the version, STATUS.md, COMPAT.md, the notes and the file swipl runs; with the version, STATUS.md and the test file changed, COMPAT.md and the notes',
+          [K0, K1, K2, K3], [[], [], [compat, notes, status, swipl_file, version], [compat, notes]]),
+    finalize_tree_open(D, Open3),
+    ep_closing_texts(Open3, Found, Nudge),
+    (   sub_atom(Found, 0, _, _, '[The reasoner read the repository''s closing rules for the change in the working tree. Rules not met: 2.'),
+        sub_atom(Found, _, _, _, '- COMPAT.md: a row for what is not swipl''s (CLAUDE.md:4)'),
+        sub_atom(Nudge, _, _, _, 'Meet each of them now, or say in one line why it does not apply')
+    ->  TW = said ; TW = Found-Nudge
+    ),
+    check('the head the agent sees and the question the backend gets name each open rule and the line that states it', TW, said),
+    %% the reply: once a turn, the backend asked with the open rules
+    continue_reply('All done.', [], stop, Final),
+    claims_reply_atom('COMPAT.md needs no row: the change is swipl''s.', AnsA),
+    closing_server(AnsA, SPid),
+    Tools = [json([type-function, function-json([name-bash])])],
+    Req = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_closing_1], []),
+    Body = json([model-python, tools-Tools, messages-[json([role-user, content-'Do one item.'])]]),
+    unsetenv('CODING_ENDPOINT_REPO'),
+    ep_closing_reset,
+    ep_closing_reply(Req, Body, python, false, 3, 200, Final, R0),
+    setenv('CODING_ENDPOINT_REPO', D),
+    ep_closing_reset,
+    ep_closing_reply(Req, Body, python, true, 3, 200, Final, R1),
+    ep_closing_reply(Req, Body, python, false, 0, 200, Final, R2),
+    ep_closing_reply(Req, Body, python, false, 3, 200, Final, R3),
+    ep_reply_text(R3, T3),
+    (   sub_atom(T3, 0, _, _, '[The reasoner read the repository''s closing rules'),
+        sub_atom(T3, _, _, 0, 'COMPAT.md needs no row: the change is swipl''s.')
+    ->  W3 = asked ; W3 = T3 ),
+    ep_closing_reply(Req, Body, python, false, 3, 200, Final, R4),
+    setenv('CODING_ENDPOINT_CLOSING', off),
+    ep_closing_reset,
+    ep_closing_reply(Req, Body, python, false, 3, 200, Final, R5),
+    unsetenv('CODING_ENDPOINT_CLOSING'),
+    unsetenv('CODING_ENDPOINT_REPO'),
+    ( proc_wait(SPid, 10000, E) -> true ; proc_stop(SPid), E = stopped ),
+    check('no repository named, a title request, a request with no tools: the reply as it was; an agent''s turn that ends with rules open: the backend asked once, its reply headed by what was found; the same turn again, or CODING_ENDPOINT_CLOSING=off: as it was',
+          [R0, R1, R2, W3, R4, R5, E], [Final, Final, Final, asked, Final, Final, 0]),
+    forall(member(V, ['CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV']), unsetenv(V)),
+    format(atom(Clean), 'rm -rf ''~w''', [D]),
+    proc_run(Clean, 60000, _, _),
+    !.
+
+%% a backend that answers one request with Atom
+closing_server(Atom, SPid) :-
+    os_pid(Pid),
+    format(atom(Dir), '/tmp/ep_closing_srv_~w', [Pid]),
+    catch(make_directory(Dir), _, true),
+    format(atom(Srv), '~w/server.pl', [Dir]),
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, _), reply(200, [], R)) :- stub(R))]),
+          format(S, "~q.~n", [stub(Atom)]),
+          format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 1).~n", []) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
+    proc_spawn(Cmd, SPid),
+    format(atom(Wait), 'for i in $(seq 80); do lsof -iTCP:~w -sTCP:LISTEN >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1', [Port]),
+    proc_run(Wait, 20000, _, _),
+    format(atom(Url), 'http://127.0.0.1:~w/v1/chat/completions', [Port]),
+    setenv('CODING_ENDPOINT_BACKEND', Url),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'test-closing-key'),
+    unsetenv('CODING_ENDPOINT_API'),
+    unsetenv('CODING_ENDPOINT_CACHE').
 
 claims_reply_atom(Text, Atom) :-
     json_codes(json([id-x, choices-[json([index-0,
