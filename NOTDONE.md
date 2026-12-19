@@ -56,7 +56,7 @@ out of this file; when a release finds a new one, it comes here.
   in the process that ran its attempts; a correction whose goals the
   reference cannot run is kept unchecked. Run K (2.65.0) never asked the
   lessons' question: its attempt 1 gave every corrected fact as corrected.
-- **The fault finder, what is open** (2.67.0 to 2.69.0, 2.78.0): it runs
+- **The fault finder, what is open** (2.67.0 to 2.69.0, 2.78.0, 2.82.0): it runs
   for the option-list kind (a module predicate with an option list) and
   since 2.78.0 the system kind (and so the text kind), a system's goals by
   their entries' functions; an enumeration's goals (current_char_conversion/2
@@ -67,8 +67,12 @@ out of this file; when a release finds a new one, it comes here.
   conjunctions, findall/3, true and sleep/1, and models each host as one
   that succeeds: a goal of thread_join/2 or the like is `unknown`, and a
   host's own refusal is not seen. Candidates are the meanings of a function
-  called in a condition and of a name read as a truth; a value read or
-  compared (a number, a field, a table's entries) is not searched. Since
+  called in a condition and of a name read as a truth, and since 2.82.0
+  of a value compared (the integers the sources compare it with, one each
+  side of each, and -1, 0 and 1) and of a value read (-1, 0, 1 and the
+  two truths), tried alone where no other candidate fixes a goal, never
+  in a pair or a triple; a table's entries, a string and a number no
+  comparison names are not searched. Since
   2.69.0 a fix of two facts at once is found (two suspects, or a candidate
   and a key it leaves open, 400 pairs at most: run L's attempt 2 in 26 s);
   since 2.71.0 three at once where no pair fixes it, the one best triple

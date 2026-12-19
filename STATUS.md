@@ -12,6 +12,42 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.82.0: the fault finder searches values read or compared
+
+NOTDONE.md's fault finder entry: its candidates were the meanings of a
+function called in a condition and of a name read as a truth; a value
+read or compared was not searched, so a fact that gave a number or a
+field the wrong value was asked of the knowledge base again, never
+found.
+
+Now `fault_candidates/4` gives a key compared (its role `compare`: a name
+or a field on a side of ==, !=, <, >, <= or >=) the integers the sources
+compare it with, one each side of each (the bound of a < or a <=), and
+-1, 0 and 1 (`fr_compare_consts/3` reads `K Op N` and `N Op K` in the C,
+N a decimal integer, a name that only begins with K passed by); and a
+value read (its roles `read` or `value`) -1, 0, 1, true and false. A
+meaning of a type the program cannot use makes no program, and is no
+candidate. Such candidates (`values(Ms)`) are tried alone, where no
+candidate of 2.67.0's kinds fixes a target, 100 at most, and never in a
+pair or a triple: in the pairs and triples of the first cut, the facts
+section's fault cases of thread_create/3 ran on past ten minutes; now the
+section takes 3 min 6 s, against 2 min 52 s before. A value found is
+taken as a single candidate is: the best where it is one, a choice where
+several fix as much.
+
+Its checks: test/repo.pl, the facts section: the candidates of a value
+compared in a function that compares it with 5, 10 and -2 (and of a
+name that only begins with it with 7), and of a value read; the fault
+finder over a program whose goal answers as swipl's only where the value
+is over 5 and under 9, which takes 6, and one whose value read must be
+1. The fault cases of thread_create/3 and the system kind answer as
+before.
+
+PROVED: test/repo.pl GREEN (342 checks); `run-tests.sh version` and
+`coding` GREEN; four arms RED (no candidates of a value compared; none of
+a value read; no comparison read in the sources; the values not tried
+where nothing else fixes a target).
+
 ## 2.81.0: PL_get_text()'s other flags, held to swipl's own
 
 NOTDONE.md's text kind entry: PL_get_text() was read with any flags of

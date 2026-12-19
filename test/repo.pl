@@ -2092,7 +2092,8 @@ ir_facts_goto(Fs) :-
               [inherit_from(main)]-succeeded, [inherit_from(foo(1))]-raised_error(type_error(thread, foo(1)))]),
     ir_facts_fault(Fs2),
     ir_fault_pairs,
-    ir_fault_triples.
+    ir_fault_triples,
+    ir_fault_values.
 
 %% (2.67.0) THE FAULT FINDER: the goals run in the reasoning's own
 %% reference; a fact on the path to a wrong answer tried in the meanings
@@ -2153,6 +2154,33 @@ ir_fault_triples :-
            fault([change(e, none, yes, [1]), change(b, no, yes, [1]), change(a, no, yes, [1])], [], [1], [1])]),
     check('two triples that fix as much: none is taken, the knowledge base is asked as before',
           R3, fault([], [], [], [1])).
+
+%% (2.82.0) a value read or compared is searched: a program whose goal
+%% answers as swipl's only where `limit' is over 5 and under 9, compares
+%% the sources make with 5 and 10; and a value read, `mode', that must be 1
+ir_value_make(Facts, program(k, [function(k, [param(x, term)], pred, Body)])) :-
+    (   memberchk(fact(limit, value(int(N))), Facts), integer(N),
+        memberchk(fact(mode, value(int(M))), Facts), integer(M)
+    ->  ( N > 5, N < 9, M =:= 1 -> Body = [succeed] ; Body = [fail] )
+    ;   fail
+    ).
+
+ir_fault_values :-
+    CT = 'static int\nf(term_t t)\n{ if ( limit > 5 && 10 <= limit )\n    return 1;\n  if ( -2 != limit ) return 0;\n  return limits < 7;\n}\n',
+    fault_candidates(limit, [compare], CT, M1),
+    fault_candidates(mode, [read], CT, M2),
+    check('the candidates of a value compared: the integers the sources compare it with, one each side, and -1, 0 and 1 (2.82.0: none); of a value read the integers -1, 0 and 1 and the two truths',
+          M1-M2, values([value(int(-3)), value(int(-2)), value(int(-1)), value(int(0)), value(int(1)), value(int(4)), value(int(5)), value(int(6)),
+                         value(int(9)), value(int(10)), value(int(11))])
+                 -values([value(int(0)), value(int(1)), value(int(-1)), value(bool(true)), value(bool(false))])),
+    G = [g(1, 'k(1)')], Meas = [1-'answers([],"")'-'answers([k(1)],"")'],
+    fault_search(ir_value_make, [fact(limit, value(int(0))), fact(mode, value(int(1)))], G, Meas,
+                 [limit-M1], k/1, R1),
+    fault_search(ir_value_make, [fact(limit, value(int(6))), fact(mode, value(int(0)))], G, Meas,
+                 [mode-M2], k/1, R2),
+    check('the fault finder: a value compared fixed by its one candidate that answers as swipl''s (6, one past the 5 the sources compare it with), and a value read by 1 (2.82.0: no candidate, so neither)',
+          R1-R2, fault([change(limit, value(int(0)), value(int(6)), [1])], [], [1], [1])
+                 -fault([change(mode, value(int(0)), value(int(1)), [1])], [], [1], [1])).
 
 ir_fault_make(Facts, P) :-
     ir_facts_program(Facts, R), R = program(P, _), program_check(P, []).

@@ -29,7 +29,11 @@
 %% Each suspect's candidates are the meanings its roles allow: for a
 %% function called in a condition, true, false, a type test of the core on
 %% each of its call's arguments, and `helper' where the sources define it;
-%% for a name read as a truth, none, true and false. A candidate is good
+%% for a name read as a truth, none, true and false; since 2.82.0 for a
+%% value compared, the integers the sources compare it with, one each side
+%% of each, and -1, 0 and 1, and for a value read -1, 0, 1, true and false
+%% (values(Ms): tried alone where no other candidate fixes a target, 100
+%% at most, never in a pair or a triple). A candidate is good
 %% where its program is made and checked clean, it makes at least one
 %% target answer as swipl's, and no guarded goal answer otherwise. The
 %% best is taken where it is one; where several are best, they are a
@@ -190,6 +194,17 @@ fault_candidates(K, Rs, CText, Ms) :-
         append([[value(bool(true)), value(bool(false))], Tests, Hs], Ms)
     ;   memberchk(test, Rs), \+ memberchk(compare, Rs), \+ memberchk(value, Rs)
     ->  Ms = [none, value(bool(true)), value(bool(false))]
+    %% (2.82.0) a value compared: the integers the sources compare it
+    %% with, one each side of each (a bound of < or <=), and -1, 0 and 1
+    ;   memberchk(compare, Rs)
+    ->  fr_compare_consts(CText, K, Ns0),
+        findall(N, ( member(N0, Ns0), ( N = N0 ; N is N0 - 1 ; N is N0 + 1 ) ), Ns1),
+        append(Ns1, [-1, 0, 1], Ns2), sort(Ns2, Ns),
+        findall(value(int(N)), member(N, Ns), Ms0), Ms = values(Ms0)
+    %% (2.82.0) a value read: the integers -1, 0 and 1 and the two truths;
+    %% a meaning of another type makes no program, and is no candidate
+    ;   ( memberchk(read, Rs) ; memberchk(value, Rs) )
+    ->  Ms = values([value(int(0)), value(int(1)), value(int(-1)), value(bool(true)), value(bool(false))])
     ;   Ms = []
     ).
 
@@ -249,11 +264,24 @@ fr_rounds(0, _, _, _, _, _, _, _, _, C, C, H, H, []) :- !.
 fr_rounds(_, _, _, _, _, [], _, _, _, C, C, H, H, []) :- !.
 fr_rounds(R, Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, C, H0, H, Fixed) :-
     findall(score(N, K, M, FIds),
-            ( member(K-Ms, Suspects), \+ memberchk(change(K, _, _, _), C0),
+            ( member(K-Ms, Suspects), is_list(Ms), \+ memberchk(change(K, _, _, _), C0),
               member(M, Ms), \+ memberchk(fact(K, M), Facts0),
               fr_try(Make, Facts0, K, M, Goals, Targets, Guarded, PI, FIds),
               length(FIds, N), N > 0 ),
-            Ss),
+            Ss1),
+    %% (2.82.0) a value read or compared (its candidates values(Ms)) is
+    %% tried alone, where no candidate of 2.67.0's kinds fixes a target,
+    %% 100 at most: no pair or triple holds one
+    (   Ss1 == []
+    ->  findall(K-M, ( member(K-values(Ms), Suspects), \+ memberchk(change(K, _, _, _), C0),
+                       member(M, Ms), \+ memberchk(fact(K, M), Facts0) ), VMs0),
+        fr_first(100, VMs0, VMs),
+        findall(score(N, K, M, FIds),
+                ( member(K-M, VMs), fr_try(Make, Facts0, K, M, Goals, Targets, Guarded, PI, FIds),
+                  length(FIds, N), N > 0 ),
+                Ss)
+    ;   Ss = Ss1
+    ),
     (   Ss == []
     ->  (   fr_pair(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Pair)
         ->  (   Pair = pair(K1, M1, K2, M2, FIds2)
@@ -313,7 +341,7 @@ fr_rounds_after(R, Make, Opened, Facts1, Goals, Targets, Guarded, Suspects, PI, 
 %% 2: `symbol_thread_handle' an integer or a number test, with
 %% `isTextAtom' true or an atom, atomic or callable test, fix all three)
 fr_pair(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Pair) :-
-    findall(K-M, ( member(K-Ms, Suspects), \+ memberchk(change(K, _, _, _), C0),
+    findall(K-M, ( member(K-Ms, Suspects), is_list(Ms), \+ memberchk(change(K, _, _, _), C0),
                    member(M, Ms), \+ memberchk(fact(K, M), Facts0) ), Singles),
     findall(K-M-K2o-Ms2, ( Opened \== none, member(K-M, Singles), fr_set(Facts0, K, M, F1),
                            catch(call(Opened, F1, K2o-Ms2), _, fail), K2o \== K ), Opens),
@@ -347,7 +375,7 @@ fr_pair(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Pair) :
 %% before. Through 2.70.3 a fix of three facts was no candidate.
 fr_triple(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0,
           triple(K1, M1, K2, M2, K3, M3, FIds)) :-
-    findall(K-M, ( member(K-Ms, Suspects), \+ memberchk(change(K, _, _, _), C0),
+    findall(K-M, ( member(K-Ms, Suspects), is_list(Ms), \+ memberchk(change(K, _, _, _), C0),
                    member(M, Ms), \+ memberchk(fact(K, M), Facts0) ), Singles),
     findall(A-MA-B-MB, ( member(A-MA, Singles), member(B-MB, Singles), A @< B ), Pairs0),
     fr_first(100, Pairs0, Pairs),
@@ -411,3 +439,41 @@ fault_text(fault(Changes, Choices, _, _), Text) :-
 fr_program_error(program(K), K) :- !.
 fr_program_error(program_error(K), K) :- !.
 fr_program_error(cocolog_error(M), K) :- atom(M), sub_atom(M, 0, _, _, K).
+
+%% (2.82.0) the integers the sources compare a key with: `K Op N' and `N
+%% Op K', Op one of == != < > <= >=, N a decimal integer
+fr_compare_consts(CText, K, Ns) :-
+    findall(N, ( sub_atom(CText, B, L, _, K),
+                 ( B =:= 0 -> true ; B1 is B - 1, sub_atom(CText, B1, 1, _, C0), \+ fr_ident_char(C0) ),
+                 (   E is B + L, sub_atom(CText, E, _, 0, After),
+                     fr_skip_space(After, A1), fr_compare_op(A1, A2), fr_skip_space(A2, A3), fr_int_prefix(A3, N)
+                 ;   sub_atom(CText, 0, B, _, Before), atom_codes(Before, BCs), reverse(BCs, RBs),
+                     fr_skip_codes(RBs, R1), fr_compare_op_rev(R1, R2), fr_skip_codes(R2, R3), fr_int_suffix(R3, N)
+                 ) ), Ns0),
+    sort(Ns0, Ns).
+
+fr_skip_space(A, B) :- atom_codes(A, Cs), fr_skip_codes(Cs, Ds), atom_codes(B, Ds).
+fr_skip_codes([C|Cs], Ds) :- code_type(C, space), !, fr_skip_codes(Cs, Ds).
+fr_skip_codes(Cs, Cs).
+
+fr_compare_op(A, B) :-
+    member(Op, ['==', '!=', '<=', '>=', '<', '>']), atom_concat(Op, B, A), !.
+fr_compare_op_rev(Cs, Ds) :-
+    member(Op, ["==", "=!", "=<", "=>", "<", ">"]), string_codes(Op, Os), append(Os, Ds, Cs), !.
+
+%% an integer at the start of A, its sign and digits, not a name's start
+fr_int_prefix(A, N) :-
+    atom_codes(A, Cs),
+    ( Cs = [0'-|Ds0] -> S = -1 ; Ds0 = Cs, S = 1 ),
+    fr_digits(Ds0, Ds, Rest), Ds \== [],
+    ( Rest = [R|_] -> \+ fr_ident_code(R) ; true ),
+    number_codes(N0, Ds), N is S * N0.
+%% the same before a reversed text's start
+fr_int_suffix(RCs, N) :-
+    fr_digits(RCs, RDs, Rest), RDs \== [],
+    ( Rest = [R|_] -> \+ fr_ident_code(R) ; true ),
+    reverse(RDs, Ds), number_codes(N0, Ds),
+    ( Rest = [0'-|_] -> N is -N0 ; N = N0 ).
+
+fr_digits([C|Cs], [C|Ds], R) :- C >= 0'0, C =< 0'9, !, fr_digits(Cs, Ds, R).
+fr_digits(R, [], R).
