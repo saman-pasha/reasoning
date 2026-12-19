@@ -56,8 +56,8 @@ out of this file; when a release finds a new one, it comes here.
   in the process that ran its attempts; a correction whose goals the
   reference cannot run is kept unchecked. Run K (2.65.0) never asked the
   lessons' question: its attempt 1 gave every corrected fact as corrected.
-- **The fault finder, what is open** (2.67.0 to 2.69.0, 2.78.0, 2.82.0,
-  2.83.0): it runs
+- **The fault finder, what is open** (2.67.0 to 2.69.0, 2.78.0, 2.82.0 to
+  2.84.0): it runs
   for the option-list kind (a module predicate with an option list) and
   since 2.78.0 the system kind (and so the text kind), a system's goals by
   their entries' functions, and since 2.83.0 an enumeration's goals
@@ -78,7 +78,8 @@ out of this file; when a release finds a new one, it comes here.
   2.69.0 a fix of two facts at once is found (two suspects, or a candidate
   and a key it leaves open, 400 pairs at most: run L's attempt 2 in 26 s);
   since 2.71.0 three at once where no pair fixes it, the one best triple
-  of 400 at most; four at once is not. Every term read of the IR raises as the reference
+  of 400 at most, and since 2.84.0 four at once where no triple fixes it
+  (400 at most); five at once is not. Every term read of the IR raises as the reference
   does in both writers since 2.69.0. Run M (2.69.0) found run L's pair live; its goals of thread_join/2 the reference could not run. Run N (2.69.1) needed no repair.
 - **The text kind, what is open** (2.45.0; 2.56.0 names each entry in a
   raise's context): the Cicili writer writes no string, so a program that

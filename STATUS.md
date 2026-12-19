@@ -12,6 +12,35 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.84.0: the fault finder tries four facts at once
+
+NOTDONE.md's fault finder entry: it found a fix of one, two (2.69.0) or
+three (2.71.0) facts at once; four at once was not tried.
+
+Now, where no triple fixes a target, four are tried (`fr_quad/10`): four
+suspects' candidates together, or a triple and a meaning of a key their
+facts leave open, 400 quadruples at most (those with an opened key
+first, of 100 triples at most), the quadruples made as the search needs
+them (findnsols/4), not all first. The quadruple whose program fixes the
+most targets, guarded goals kept, is taken where it is the only one.
+
+The first cut read several best triples as no triple, and the quadruple
+search then took the four facts the two triples shared between them: in
+test/repo.pl's triple case, (a, b, c) and (a, b, d) fix the goal as much,
+and the knowledge base must choose; the cut took a, b, c and d. Now
+`fr_triple/10` answers `several` there, and the knowledge base is asked as
+before.
+
+Its checks: test/repo.pl, the facts section: a program whose goal answers
+as swipl's only where four facts say yes, its four changes found; and
+where a fifth fact is another way for the fourth, two quadruples fix as
+much and none is taken. The section takes 3 min 1 s (3 min 6 s at
+2.83.0).
+
+PROVED: test/repo.pl GREEN (344 checks); `run-tests.sh version` GREEN;
+two arms RED (fr_quad taken out; several best triples read as none again,
+where the quadruple search then took four facts).
+
 ## 2.83.0: the fault finder runs an enumeration's goals
 
 NOTDONE.md's fault finder entry: a goal of an enumeration

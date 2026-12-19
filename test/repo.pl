@@ -2115,6 +2115,7 @@ ir_facts_goto(Fs) :-
     ir_facts_fault(Fs2),
     ir_fault_pairs,
     ir_fault_triples,
+    ir_fault_quads,
     ir_fault_values.
 
 %% (2.67.0) THE FAULT FINDER: the goals run in the reasoning's own
@@ -2203,6 +2204,29 @@ ir_fault_values :-
     check('the fault finder: a value compared fixed by its one candidate that answers as swipl''s (6, one past the 5 the sources compare it with), and a value read by 1 (2.82.0: no candidate, so neither)',
           R1-R2, fault([change(limit, value(int(0)), value(int(6)), [1])], [], [1], [1])
                  -fault([change(mode, value(int(0)), value(int(1)), [1])], [], [1], [1])).
+
+%% (2.84.0) four facts at once: a program whose goal answers as swipl's
+%% only where a, b, c and d all say yes; f, where given, is another way
+%% for d
+ir_quad_make(Facts, program(k, [function(k, [param(x, term)], pred, Body)])) :-
+    findall(K-V, member(fact(K, V), Facts), KVs),
+    (   memberchk(a-yes, KVs), memberchk(b-yes, KVs), memberchk(c-yes, KVs),
+        ( memberchk(d-yes, KVs) ; memberchk(f-yes, KVs) )
+    ->  Body = [succeed]
+    ;   Body = [fail]
+    ).
+
+ir_fault_quads :-
+    G = [g(1, 'k(1)')], Meas = [1-'answers([],"")'-'answers([k(1)],"")'],
+    YN = [yes, no],
+    fault_search(ir_quad_make, [fact(a, no), fact(b, no), fact(c, no), fact(d, no)], G, Meas,
+                 [a-YN, b-YN, c-YN, d-YN], k/1, R1),
+    fault_search(ir_quad_make, [fact(a, no), fact(b, no), fact(c, no), fact(d, no), fact(f, no)], G, Meas,
+                 [a-YN, b-YN, c-YN, d-YN, f-YN], k/1, R2),
+    check('the fault finder: a fix of four facts at once, where no triple fixes it (2.84.0: through 2.83.0 none); two quadruples that fix as much: none taken',
+          R1-R2,
+          fault([change(d, no, yes, [1]), change(c, no, yes, [1]), change(b, no, yes, [1]), change(a, no, yes, [1])], [], [1], [1])
+          -fault([], [], [], [1])).
 
 ir_fault_make(Facts, P) :-
     ir_facts_program(Facts, R), R = program(P, _), program_check(P, []).

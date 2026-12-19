@@ -52,6 +52,11 @@
 %% THREE FACTS AT ONCE (2.71.0). Where no pair fixes a target, three are
 %% tried: three suspects' candidates, or a pair and a meaning of a key
 %% their facts leave open (fr_triple/10); the one best triple is taken.
+%%
+%% FOUR FACTS AT ONCE (2.84.0). Where no triple fixes a target, four are
+%% tried (fr_quad/10), 400 at most; the one best quadruple is taken.
+%% Several best triples are the knowledge base's choice, as before: no
+%% quadruple is tried for them.
 
 :- module(fault, [fault_goals/4, fault_outcome/5, fault_kind/2, fault_same/2,
                   fault_suspects/5, fault_candidates/4, fault_search/7, fault_search/8, fault_text/2]).
@@ -320,16 +325,28 @@ fr_rounds(R, Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, C,
                 findall(choice(K, Ms, FIds2, with(KO)), ( member(K-Ms-KO, [K1-M1s-K2, K2-M2s-K1]), Ms = [_, _|_] ), Hs),
                 append(Cs, C0, C), append(H0, Hs, H), Fixed = []
             )
-        ;   fr_triple(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0,
-                      triple(K1, M1, K2, M2, K3, M3, FIds3))
-        ->  %% (2.71.0) three facts at once
-            findall(change(K, Old, M, FIds3),
-                    ( member(K-M, [K3-M3, K2-M2, K1-M1]),
-                      ( memberchk(fact(K, Old), Facts0) -> true ; Old = none ) ), Cs3),
-            fr_set(Facts0, K1, M1, Fa3), fr_set(Fa3, K2, M2, Fb3), fr_set(Fb3, K3, M3, Facts3),
-            append(Cs3, C0, C3),
-            fr_rounds_after(R, Make, Opened, Facts3, Goals, Targets, Guarded, Suspects, PI,
-                            C3, C, H0, H, FIds3, Fixed)
+        ;   fr_triple(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Res3)
+        ->  (   Res3 = triple(K1, M1, K2, M2, K3, M3, FIds3)
+            ->  %% (2.71.0) three facts at once
+                findall(change(K, Old, M, FIds3),
+                        ( member(K-M, [K3-M3, K2-M2, K1-M1]),
+                          ( memberchk(fact(K, Old), Facts0) -> true ; Old = none ) ), Cs3),
+                fr_set(Facts0, K1, M1, Fa3), fr_set(Fa3, K2, M2, Fb3), fr_set(Fb3, K3, M3, Facts3),
+                append(Cs3, C0, C3),
+                fr_rounds_after(R, Make, Opened, Facts3, Goals, Targets, Guarded, Suspects, PI,
+                                C3, C, H0, H, FIds3, Fixed)
+            ;   C = C0, H = H0, Fixed = []
+            )
+        ;   fr_quad(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0,
+                    quad(K1, M1, K2, M2, K3, M3, K4, M4, FIds4))
+        ->  %% (2.84.0) four facts at once
+            findall(change(K, Old, M, FIds4),
+                    ( member(K-M, [K4-M4, K3-M3, K2-M2, K1-M1]),
+                      ( memberchk(fact(K, Old), Facts0) -> true ; Old = none ) ), Cs4),
+            fr_set(Facts0, K1, M1, Fa4), fr_set(Fa4, K2, M2, Fb4), fr_set(Fb4, K3, M3, Fc4), fr_set(Fc4, K4, M4, Facts4),
+            append(Cs4, C0, C4),
+            fr_rounds_after(R, Make, Opened, Facts4, Goals, Targets, Guarded, Suspects, PI,
+                            C4, C, H0, H, FIds4, Fixed)
         ;   C = C0, H = H0, Fixed = []
         )
     ;   aggregate_all(max(N), member(score(N, _, _, _), Ss), Best),
@@ -395,8 +412,7 @@ fr_pair(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Pair) :
 %% targets, guarded goals kept, is taken where it is the only one; where
 %% several fix as many, none is, and the knowledge base is asked as
 %% before. Through 2.70.3 a fix of three facts was no candidate.
-fr_triple(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0,
-          triple(K1, M1, K2, M2, K3, M3, FIds)) :-
+fr_triple(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0, Res) :-
     findall(K-M, ( member(K-Ms, Suspects), is_list(Ms), \+ memberchk(change(K, _, _, _), C0),
                    member(M, Ms), \+ memberchk(fact(K, M), Facts0) ), Singles),
     findall(A-MA-B-MB, ( member(A-MA, Singles), member(B-MB, Singles), A @< B ), Pairs0),
@@ -418,8 +434,13 @@ fr_triple(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0,
             Ss),
     Ss \== [],
     aggregate_all(max(N), member(score(N, _, _, _, _, _, _, _), Ss), Best),
-    findall(s, member(score(Best, _, _, _, _, _, _, _), Ss), [_]),
-    memberchk(score(Best, K1, M1, K2, M2, K3, M3, FIds), Ss).
+    %% (2.84.0) several best triples: `several', the knowledge base's
+    %% (through 2.83.0 a failure, the same then)
+    (   findall(s, member(score(Best, _, _, _, _, _, _, _), Ss), [_])
+    ->  memberchk(score(Best, K1, M1, K2, M2, K3, M3, FIds), Ss),
+        Res = triple(K1, M1, K2, M2, K3, M3, FIds)
+    ;   Res = several
+    ).
 
 %% the first N of a list, or all of it
 fr_first(N, L0, L) :-
@@ -519,3 +540,35 @@ fr_redo(C0, Args, P, F2, Hs, T0, T, K, O) :-
 fr_call(P, Fn, Args, Hs, T0, T, Out) :-
     (   T0 == none -> Os = [hosts(Hs), tables_out(T)] ; Os = [hosts(Hs), tables(T0), tables_out(T)] ),
     program_call(P, Fn, Args, Os, Out).
+
+%% (2.84.0) FOUR FACTS AT ONCE, where no triple fixes a target: four
+%% suspects' candidates together, or a triple and a meaning of a key their
+%% facts leave open, 400 quadruples at most (those with an opened key
+%% first, of 100 triples at most). The quadruple whose program fixes the
+%% most targets, guarded goals kept, is taken where it is the only one, as
+%% a triple is. Through 2.83.0 a fix of four facts was no candidate.
+fr_quad(Make, Opened, Facts0, Goals, Targets, Guarded, Suspects, PI, C0,
+        quad(K1, M1, K2, M2, K3, M3, K4, M4, FIds)) :-
+    findall(K-M, ( member(K-Ms, Suspects), is_list(Ms), \+ memberchk(change(K, _, _, _), C0),
+                   member(M, Ms), \+ memberchk(fact(K, M), Facts0) ), Singles),
+    TG = ( member(A0-MA0, Singles), member(B0-MB0, Singles), A0 @< B0, member(C1-MC1, Singles), B0 @< C1 ),
+    once(findnsols(100, A0-MA0-B0-MB0-C1-MC1, TG, Triples)),
+    findall(q(A, MA, B, MB, Cc, MC, D, MD),
+            ( Opened \== none, member(A-MA-B-MB-Cc-MC, Triples),
+              fr_set(Facts0, A, MA, Fa), fr_set(Fa, B, MB, Fb), fr_set(Fb, Cc, MC, Fc),
+              catch(call(Opened, Fc, D-MDs), _, fail), \+ memberchk(D, [A, B, Cc]),
+              is_list(MDs), member(MD, MDs) ), Qs2),
+    QG = ( TG, member(D1-MD1, Singles), C1 @< D1 ),
+    once(findnsols(400, q(A0, MA0, B0, MB0, C1, MC1, D1, MD1), QG, Qs1)),
+    append(Qs2, Qs1, Qs0),
+    fr_first(400, Qs0, Qs),
+    findall(score(N, A, MA, B, MB, Cc, MC, D, MD, F),
+            ( member(q(A, MA, B, MB, Cc, MC, D, MD), Qs),
+              fr_set(Facts0, A, MA, Fa), fr_set(Fa, B, MB, Fb), fr_set(Fb, Cc, MC, Fc),
+              fr_try(Make, Fc, D, MD, Goals, Targets, Guarded, PI, F),
+              length(F, N), N > 0 ),
+            Ss),
+    Ss \== [],
+    aggregate_all(max(N), member(score(N, _, _, _, _, _, _, _, _, _), Ss), Best),
+    findall(s, member(score(Best, _, _, _, _, _, _, _, _, _), Ss), [_]),
+    memberchk(score(Best, K1, M1, K2, M2, K3, M3, K4, M4, FIds), Ss).
