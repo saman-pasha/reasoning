@@ -34,7 +34,7 @@
 :- use_module(library(reasoning/coding/repo/fault)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, notes_piece, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, notes_piece, model_frame, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -2381,6 +2381,32 @@ notes_piece :-
     format(atom(Rm), 'rm -rf ''~w''', [D]),
     proc_run(Rm, 60000, _, _).
 
+%% (2.80.0) a loop whose model writes the code's edits runs as a project:
+%% the charter, the breakdown and the plans, and its attempts after the
+%% first work by the cycles' pieces
+model_frame :-
+    section('the project frame of a loop whose model writes the edits'),
+    findall(S-X, ( member(S, [specified, charter, planned, wbs, plans]), loop_next(mf, [], S, X) ), Ns1),
+    findall(S-X, ( member(S, [planned, written]), loop_next(mf, [kind(k)], S, X) ), Ns2),
+    check('no knowledge(facts): the charter after the specification, the breakdown and the plans after the plan (a kind''s after its writers)',
+          Ns1-Ns2, [specified-charter, charter-planned, planned-wbs, wbs-plans, plans-patched(1)]-[planned-written, written-wbs]),
+    T = mf280,
+    retractall(loop_row(T, _, _, _)),
+    assertz(loop_row(T, 1, wbs, wbs(node('0', item, [1, 2, 3, 4, 5], [])))),
+    assertz(loop_row(T, 2, cycle(2), cycle('2', 'the goals that raise', [3, 4], tree, schedule(2, [])))),
+    loop_prompt_goals(T, 2, [], [], ctx([], []), [1, 3, 5], [place(a, b)], A2, P2, F2, X2),
+    ( sub_atom(X2, _, _, _, '`2` the goals that raise, 2 goals'), sub_atom(X2, _, _, _, 'Its 1 goal(s) below are of the 3 that still differ') -> S2 = said ; S2 = X2 ),
+    loop_prompt_goals(T, 1, [], [], ctx([], []), [1, 3, 5], [place(a, b)], A1, _, _, X1),
+    loop_prompt_goals(T, 3, [], [], ctx([], []), [1, 3, 5], [place(a, b)], A3, _, _, _),
+    retractall(loop_row(T, _, _, _)),
+    check('with a breakdown: attempt 1 names every goal that differs; a cycle''s attempt its pieces'' goals, named in a sentence; no focus row',
+          A1-X1-A2-P2-F2-S2-A3, [1, 3, 5]-''-[3]-[place(a, b)]-none-said-[1, 3, 5]),
+    assertz(loop_row(T, 1, specified, spec(f, 2, 0, [1, 2], x))),
+    loop_prompt_goals(T, 2, [part(write, [place(c, d)], plan1), part(declare, [place(e, f)], plan2)],
+                      [g(1, 'write(a)', x, y), g(2, 'op(1, xfx, a)', x, y)], ctx([], []), [1, 2], [place(a, b)], A4, _, F4, _),
+    retractall(loop_row(T, _, _, _)),
+    check('with no breakdown (a loop started before 2.80.0): the plan''s first part with a goal that differs, as 2.30.4 chose it', A4-F4, [1]-write).
+
 loop_rules :-
     section('the loop''s own rules'),
     loop_brackets('(a "(" ; ( a comment\n b #\\( )', B1),
@@ -2849,12 +2875,12 @@ loop_stub_run(C, Bin, Ci) :-
     proc_run(Cmd2, 1200000, O2, E2),
     atom_codes(A1, O1), atom_codes(A2, O2),
     (   catch(term_to_atom(result(S1, _, _, _), A1), _, fail) -> true ; S1 = A1 ),
-    check('the first process stops after planned',
-          E1-S1, 0-[chosen, worktree, based, specified, planned]),
+    check('the first process stops after planned, the charter before it (2.80.0: a loop whose model writes the edits runs as a project too)',
+          E1-S1, 0-[chosen, worktree, based, specified, charter, planned]),
     (   catch(term_to_atom(result(S2, M2, Sha, V2), A2), _, fail) -> true ; S2 = A2, M2 = none, Sha = none, V2 = none ),
     check('the second goes on from the store to the documents',
-          E2-S2, 0-[chosen, worktree, based, specified, planned, patched(1), built(1),
-                    tested(1), accepted(1), documented, finalized]),
+          E2-S2, 0-[chosen, worktree, based, specified, charter, planned, wbs, plans, patched(1), built(1),
+                    tested(1), checked(1), controlled(1), accepted(1), documented, finalized, lessons]),
     (   M2 = measure(finalized, 1, 1, _, share(Wr, 20, _), 1-0, 0), Wr > 20
     ->  MOK = yes
     ;   MOK = M2
@@ -3022,8 +3048,8 @@ kind_stub_run(C, Bin, Ci, _) :-
     atom_codes(A, O),
     (   catch(term_to_atom(result(Steps, M, Pl), A), _, fail) -> true ; Steps = A, M = none, Pl = [] ),
     check('the steps: written before the first attempt, one attempt accepted, the documents',
-          E-Steps, 0-[chosen, worktree, based, specified, planned, written, patched(1), built(1),
-                      tested(1), accepted(1), documented, finalized]),
+          E-Steps, 0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1), built(1),
+                      tested(1), checked(1), controlled(1), accepted(1), documented, finalized, lessons]),
     (   M = measure(finalized, 1, 1, _, share(Wr, Mo, Pct), 23-0, 0), Wr > Mo
     ->  MOK = yes, format("  (the writers' share: ~w %)~n", [Pct])
     ;   MOK = M

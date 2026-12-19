@@ -38,11 +38,11 @@ out of this file; when a release finds a new one, it comes here.
   and the target cannot tell from a live one (its module keeps no table
   of threads the program can read).
 - **The project frame, what is open** (2.63.0 to 2.65.0; runs I and J;
-  2.69.0; 2.79.0): the loop runs as a project (PMBOK's five process groups, the
-  charter, the plans, the control, the lessons) and works by the breakdown
-  where it asks the knowledge base facts (knowledge(facts)); a loop whose
-  model writes the code's edits keeps its focus rows (2.30.4) and has
-  neither yet. Since 2.69.0 every kind's question is narrowed to the
+  2.69.0; 2.79.0; 2.80.0): the loop runs as a project (PMBOK's five process
+  groups, the charter, the plans, the control, the lessons) and works by
+  the breakdown, since 2.80.0 a loop whose model writes the code's edits
+  too (its question narrowed to the cycle's pieces; the focus rows of
+  2.30.4 are a loop's started before). Since 2.69.0 every kind's question is narrowed to the
   cycle's pieces, and since 2.72.0 the system kind (and so the text kind)
   has the check before the build and the lessons' question, as the
   option-list kind has since 2.65.0; the library kind asks no facts. The coding endpoint's prompts

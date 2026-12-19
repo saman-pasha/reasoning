@@ -12,6 +12,40 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.80.0: the project frame for a loop whose model writes the edits
+
+NOTDONE.md's project frame entry: the loop ran as a project (PMBOK's
+five process groups: the charter, the plans, the control, the lessons)
+and worked by the breakdown only where it asked the knowledge base facts
+(knowledge(facts)); a loop whose model writes the code's edits kept the
+focus rows of 2.30.4 and had neither.
+
+Now every loop has them (`loop_next/4`): the charter after the
+specification, the work breakdown and the plans after the plan (after
+the kind's writers where the task has a kind), and after each attempt
+the check, the control and the next cycle, and the lessons at the close.
+The model's question is narrowed as the facts' question is
+(`loop_prompt_goals/11`, `loop_cycle_acc/5`): attempt 1 names every
+goal that differs; each next attempt names the goals of its cycle's
+pieces, with the sentence that names the pieces (and all that differ
+where none of the pieces' does). The focus by the plan's parts stays for
+a loop with no breakdown, one started before 2.80.0 and resumed from its
+store.
+
+Its checks: test/repo.pl, the section of the frame: the steps after the
+specification, the plan and the writers with no knowledge(facts); the
+goals and the sentence of a cycle's attempt; the plan's part where there
+is no breakdown. The two stub runs of the loop (the model's edits; the
+option kind with the model's edits) go through the charter, the
+breakdown, the plans, the check, the control and the lessons, and are
+accepted at their first attempt as before.
+
+PROVED: test/repo.pl GREEN (336 checks: the frame section, and both stub
+runs of the loop through the new steps); `run-tests.sh version` and
+`coding` GREEN; three arms RED (the charter only with knowledge(facts);
+the prompt's goals by the plan's parts alone; a cycle's goals not
+narrowed).
+
 ## 2.79.0: the notes piece of the finalizing
 
 NOTDONE.md's project frame entry: the finalizing pieces CLAUDE.md's notes

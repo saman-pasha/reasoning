@@ -17,7 +17,7 @@
 %%                     configuration names) and its costs measured
 %%     specified       notdone.pl's specification, measured on the base:
 %%                     the acceptance and regression sets
-%%     charter         (2.64.0, with knowledge(facts)) the project's charter:
+%%     charter         (2.64.0; since 2.80.0 every loop) the project's charter:
 %%                     the goal, how it is accepted, the limits (rounds,
 %%                     calls, tokens), the owner's constraints, and each of
 %%                     PMBOK's ten knowledge areas, applies or not_needed,
@@ -30,7 +30,7 @@
 %%                     a branch loop/TASK/0 the first attempt begins from;
 %%                     the prompt says what they wrote, and their lines are
 %%                     the reasoning's in the share (2.31.1)
-%%     wbs             (2.63.0, with knowledge(facts)) the work breakdown
+%%     wbs             (2.63.0; since 2.80.0 every loop) the work breakdown
 %%                     structure: the item, its claim blocks, each block's
 %%                     kinds of answer (coding/repo/wbs.pl)
 %%     plans           (2.64.0) the plans that act: the schedule (rounds,
@@ -48,7 +48,8 @@
 %%                     Since 2.64.0, where the open pieces are more than the
 %%                     rounds left, more than one piece (the schedule)
 %%     focus(N)        the part of the plan attempt N works on, noted
-%%                     before its call (loop_focus_seq/6, 2.30.4)
+%%                     before its call (loop_focus_seq/6, 2.30.4), of a
+%%                     loop with no breakdown (one started before 2.80.0)
 %%     patched(N)      (2.65.0, with knowledge(facts): after its rounds, a
 %%                     fact an earlier run corrected given again is asked
 %%                     about with the correction named, and a raise the
@@ -246,13 +247,14 @@ loop_step_is(Step, S) :- ( Step = S -> true ; functor(Step, S, _) ).
 loop_next(_, _, chosen, worktree).
 loop_next(_, _, worktree, based).
 loop_next(_, _, based, specified).
-loop_next(_, Options, specified, Next) :-
-    (   memberchk(knowledge(facts), Options) -> Next = charter ; Next = planned ).
+%% (2.80.0) every loop runs as a project: the charter, the breakdown and
+%% the plans, a loop whose model writes the code's edits too (through
+%% 2.79.0 only one that asks the knowledge base facts)
+loop_next(_, _, specified, charter).
 loop_next(_, _, charter, planned).
 loop_next(_, Options, planned, Next) :-
-    (   memberchk(kind(_), Options) -> Next = written ; Next = patched(1) ).
-loop_next(_, Options, written, Next) :-
-    (   memberchk(knowledge(facts), Options) -> Next = wbs ; Next = patched(1) ).
+    (   memberchk(kind(_), Options) -> Next = written ; Next = wbs ).
+loop_next(_, _, written, wbs).
 loop_next(_, _, wbs, plans).
 loop_next(_, _, plans, patched(1)).
 loop_next(_, _, cycle(N), patched(N)).
@@ -2936,22 +2938,7 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
     ),
     loop_known_measure(Task, Acc0, Facts),
     Ctx = ctx(Prelude, Facts),
-    loop_focus_history(Task, History),
-    loop_focus_seq(Parts, Goals, Ctx, History, Acc0, Focus),
-    (   Focus == none
-    ->  Acc = Acc0, Places = Places0, FocusText = ''
-    ;   include([Id]>>( memberchk(g(Id, G, _, _), Goals),
-                        loop_goal_class(Ctx, Parts, Id, G, P1), P1 == Focus ), Acc0, Acc),
-        findall(Pl, ( member(part(P, Ns, _), Parts), P \== Focus, member(Pl, Ns) ), Others),
-        memberchk(part(Focus, FocusPlaces, FocusPlan), Parts),
-        exclude([Pl]>>( memberchk(Pl, Others), \+ memberchk(Pl, FocusPlaces) ), Places0, Places1),
-        append(Places1, FocusPlaces, Places2), sort(Places2, Places),
-        length(Acc0, NAll), length(Acc, NF),
-        findall(P, member(part(P, _, _), Parts), PartNames),
-        format(atom(FocusText),
-               '~n# This attempt: the ~w part~n~nThe task is done in parts, an attempt each: ~w. This attempt does the ~w part alone: its ~w goal(s) below, of the ~w that still differ. The other parts come in later attempts. A goal that answers as swipl now must still answer so. The notes'' plan for this part:~n~n~w~n',
-               [Focus, PartNames, Focus, NF, NAll, FocusPlan])
-    ),
+    loop_prompt_goals(Task, N, Parts, Goals, Ctx, Acc0, Places0, Acc, Places, Focus, FocusText),
     loop_goal_lines(Facts, Goals, Acc, 60, AccText),
     loop_goal_lines(Facts, Goals, Broken, 30, BrokenText),
     loop_places_text(W, Item, Places, PlacesText0),
@@ -2974,6 +2961,45 @@ loop_prompt(Task, Options, N, Kind, Places0, Rules, Parts, Spec, System, User, F
     format(atom(User),
            '# The task: ~w~n~n~w~n~n# The change~n~nIts kind: ~q. The repository''s rules for it, kept by the reasoning where they are documents:~n~w~n~w~n# What swipl 9.0.4 answers and this build does not~n~nEach goal runs after these declarations, in a fresh process, read as text by each system:~n~w~n~nAn answer is answers(Solutions, Output) or error(Formal), written as write_canonical/1 writes it.~n~n~w~n~w~n# The places to change, as they stand now~n~n~w~n',
            [Item, TaskText, Kind, RulesText, FocusText, PreText, AccText, Repair, PlacesText]).
+
+%% (2.80.0) the goals and the places an attempt names, and its part: a
+%% loop with a breakdown works by its cycles' pieces (loop_cycle_acc/5);
+%% the focus by the plan's parts (2.30.4) is a loop's with none
+loop_prompt_goals(Task, N, Parts, Goals, Ctx, Acc0, Places0, Acc, Places, Focus, FocusText) :-
+    (   loop_data(Task, wbs, _)
+    ->  Focus = none, Places = Places0,
+        loop_cycle_acc(Task, N, Acc0, Acc, FocusText)
+    ;   loop_focus_history(Task, History),
+        loop_focus_seq(Parts, Goals, Ctx, History, Acc0, Focus),
+        (   Focus == none
+        ->  Acc = Acc0, Places = Places0, FocusText = ''
+        ;   include([Id]>>( memberchk(g(Id, G, _, _), Goals),
+                            loop_goal_class(Ctx, Parts, Id, G, P1), P1 == Focus ), Acc0, Acc),
+            findall(Pl, ( member(part(P, Ns, _), Parts), P \== Focus, member(Pl, Ns) ), Others),
+            memberchk(part(Focus, FocusPlaces, FocusPlan), Parts),
+            exclude([Pl]>>( memberchk(Pl, Others), \+ memberchk(Pl, FocusPlaces) ), Places0, Places1),
+            append(Places1, FocusPlaces, Places2), sort(Places2, Places),
+            length(Acc0, NAll), length(Acc, NF),
+            findall(P, member(part(P, _, _), Parts), PartNames),
+            format(atom(FocusText),
+                   '~n# This attempt: the ~w part~n~nThe task is done in parts, an attempt each: ~w. This attempt does the ~w part alone: its ~w goal(s) below, of the ~w that still differ. The other parts come in later attempts. A goal that answers as swipl now must still answer so. The notes'' plan for this part:~n~n~w~n',
+                   [Focus, PartNames, Focus, NF, NAll, FocusPlan])
+        )
+    ).
+
+%% (2.80.0) the goals an attempt of a loop with a breakdown names: attempt
+%% 1 the whole item's that differ, each next one its cycle's pieces'
+%% (cycle(N)), the goals of them that differ, with the sentence that names
+%% the pieces; all that differ where none of the pieces' does
+loop_cycle_acc(Task, N, Acc0, Acc, Text) :-
+    (   loop_cycle_ids(Task, N, _, _, Ids),
+        include([I]>>memberchk(I, Ids), Acc0, Acc1), Acc1 \== []
+    ->  Acc = Acc1,
+        loop_cycle_sentence(Task, N, S),
+        length(Acc0, NAll), length(Acc, NF),
+        format(atom(Text), '~n# This attempt: a piece of the item~n~n~w Its ~w goal(s) below are of the ~w that still differ; the other pieces come in later attempts. A goal that answers as swipl now must still answer so.~n', [S, NF, NAll])
+    ;   Acc = Acc0, Text = ''
+    ).
 
 %% the goals that differ by the last measure there is, and its facts
 loop_known_measure(Task, Acc, Facts) :-
