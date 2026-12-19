@@ -34,7 +34,7 @@
 :- use_module(library(reasoning/coding/repo/fault)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, notes_piece, model_frame, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, cicili_strings, notes_piece, model_frame, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -1085,8 +1085,111 @@ system_kind_ask(C) :-
 %% no string yet, so the system kind writes the program by the Cocolog
 %% writer as clauses of the builtins' Prolog half.
 
+%% ---- (2.86.0) the Cicili writer's strings, built --------------------------------
+%%
+%% coding/repo/fixtures/cicili_strings.pl's program makes and reads strings
+%% with each construct the Cicili writer writes as string views. Written
+%% as Cicili, built by Cicili and clang as a module of the Cocolog that
+%% runs this suite (its lib/sdk.cicili, its tools/cc), and run by another
+%% process: each goal answers as the IR's reference (program_call/4); a
+%% text of 2 000 000 characters, a char and a literal appended where the
+%% last ended, then read whole by index, is made inside a minute and
+%% 2 GB (its cost its length: at its square, 4e12 bytes copied or read,
+%% it would not be); and the strings of a hundred calls are given back
+%% as each call answers (a hundred texts of 1 000 000 characters: the
+%% process grows less than 64 MB).
+cicili_strings :-
+    section('the Cicili writer''s strings (2.86.0): written as string views, built as a module of Cocolog''s, each goal as the IR''s reference; an append costs its length'),
+    current_prolog_flag(executable, Exe0), absolute_file_name(Exe0, Exe), file_directory_name(Exe, Root),
+    atom_concat(Root, '/lib/sdk.cicili', Sdk), atom_concat(Root, '/tools/cc/cc', CC),
+    (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
+    atom_concat(Ci, '/cicili.lisp', CiL),
+    (   exists_file(Sdk), exists_file(CC), exists_file(CiL), shell('command -v sbcl >/dev/null 2>&1', 0)
+    ->  catch(cicili_strings_run(Exe, Root, Sdk, CC, Ci), E, check('the program written as Cicili, built and run', raised(E), run))
+    ;   format("  SKIP the build: it wants the Cocolog checkout this binary stands in, Cicili (CICILI) and sbcl~n", [])
+    ).
+
+cicili_strings_run(Exe, Root, Sdk, CC, Ci) :-
+    absolute_file_name('coding/repo/fixtures/cicili_strings.pl', Fx),
+    use_module(Fx),
+    cicili_strings:cst_program(P), cicili_strings:cst_entries(Ens),
+    findall(entry(CE, F), ( member(F-_, Ens), atom_concat(cst_e_, F, CE) ), EOs),
+    program_cicili(P, [prefix(cst_)|EOs], Body),
+    findall(R, ( member(F-A, Ens), atom_concat(cst_e_, F, CE), format(atom(R), '    ("~w" ~w ~w)', [F, A, CE]) ), Rows),
+    atomic_list_concat(Rows, '\n', RowsT),
+    scratch(Dir),
+    format(atom(Mod),
+';;; the string constructs of the IR, written by the reasoning''s Cicili writer
+(DEFPARAMETER *cst-predicates* (QUOTE (
+~w)))
+(DEFPARAMETER *cst-prolog* "")
+(generic decl-cst
+  ()
+  (decl) (func coco_m_unify_string ((coco_engine * e) (size_t t) (const char * s)
+                                    (size_t n)) (out int)))
+(generic impl-cst
+  ()
+~w
+  (static) (coco-emit-module-dispatch cst_dispatch *cst-predicates*))
+(source "cst.c"
+  (make :std #t :compile #f)
+  (include <string.h>)
+  (include <stdlib.h>)
+  (include <stdio.h>)
+  (import "./sdk.cicili")
+  (coco-sdk)
+  (decl-cst)
+  (impl-cst)
+  (coco-deflibrary "cst" cst_dispatch *cst-prolog*))
+', [RowsT, Body]),
+    atom_concat(Dir, '/cst.cicili', ModF), atom_codes(Mod, MCs), write_file_from_codes(ModF, MCs),
+    format(atom(B1), 'ln -sfn ''~w'' ''~w/sdk.cicili'' && cd ''~w'' && PATH=''~w/tools/cc'':$PATH sbcl --script cicili.lisp --release ''~w'' > ''~w/cicili.log'' 2>&1',
+           [Sdk, Dir, Ci, Root, ModF, Dir]),
+    proc_run(B1, 900000, _, E1),
+    format(atom(B2), 'cd ''~w'' && ''~w'' -shared -fPIC -O3 -Wall -Wextra -Wno-unused-parameter -Wno-parentheses-equality -Wno-dangling-else -o cst.so cst.c > cc.log 2>&1',
+           [Dir, CC]),
+    proc_run(B2, 300000, _, E2),
+    atom_concat(Dir, '/cc.log', CcLog),
+    ( exists_file(CcLog) -> read_file_to_codes(CcLog, CcCs), length(CcCs, NCc) ; NCc = none ),
+    check('the program written as Cicili, built by Cicili and by clang under -Wall -Wextra with no word said', E1-E2-NCc, 0-0-0),
+    format(atom(Drv),
+':- use_module(library(reasoning/coding/ir/program)).
+:- use_module(library(cst)).
+:- use_module(~q).
+mod(F, As, O) :- G =.. [F|As], catch(( G -> O = As ; O = failed ), E, kind(E, O)).
+kind(error(evaluation_error(K), _), raised(K)) :- !.
+kind(error(cocolog_error(M), _), raised(K)) :- !, atomic_list_concat([K0|_], '':'', M), atom_string(K, K0).
+kind(E, raised(E)).
+ref(P, F, As, O) :- program_call(P, F, As, O0), ( O0 == succeeded -> O = As ; O = O0 ).
+go :- cst_program(P), findall(F-As, cst_goal(F, As), Gs), length(Gs, N),
+    findall(F-As-R-M, ( member(F-As0, Gs), copy_term(As0, As1), copy_term(As0, As2),
+                        ref(P, F, As1, R), mod(F, As2, M), \\+ R =@= M ), Ds),
+    length(Ds, ND), ( Ds = [D1|_] -> true ; D1 = none ),
+    writeq(goals(N, ND, D1)), nl.
+big :- p_append(1000000, R), writeq(R), nl.
+rss(B) :- open(''/proc/self/statm'', read, S), read_line_to_string(S, L), close(S), atom_string(A, L), atomic_list_concat([_, P|_], '' '', A), atom_number(P, N), B is N * 4096.
+mem :- rss(R0), forall(between(1, 100, _), p_append(500000, _)), rss(R1), D is (R1 - R0) // 1048576, writeq(grew(D)), nl.
+', [Fx]),
+    atom_concat(Dir, '/run.pl', RunF), atom_codes(Drv, DCs), write_file_from_codes(RunF, DCs),
+    (   getenv('COCOLOG_LIBRARY', L0), L0 \== '' -> format(atom(Lib), '~w:~w', [Dir, L0]) ; Lib = Dir ),
+    format(atom(C1), 'cd ''~w'' && COCOLOG_LIBRARY=''~w'' ''~w'' run run.pl go 2>&1', [Dir, Lib, Exe]),
+    proc_run(C1, 600000, O1, _), atom_codes(A1, O1),
+    (   catch(term_to_atom(goals(N, ND, D1), A1), _, fail) -> G1 = N/ND-D1 ; G1 = A1 ),
+    (   G1 = N1/0-none, N1 > 1600 -> GR = all_alike ; GR = G1 ),
+    check('each goal of the program (each construct, its raises, code points past ASCII; more than 1 600) answers as the IR''s reference', GR, all_alike),
+    format(atom(C2), 'cd ''~w'' && ulimit -v 2000000 && COCOLOG_LIBRARY=''~w'' ''~w'' run run.pl big 2>&1', [Dir, Lib, Exe]),
+    proc_run(C2, 60000, O2, _), atom_codes(A2, O2),
+    check('a text of 2 000 000 characters, a char and a literal appended where the last ended, then read whole by index, inside a minute and 2 GB', A2, 'a(2000000,1000000,45)\n'),
+    (   exists_file('/proc/self/statm')
+    ->  format(atom(C3), 'cd ''~w'' && ulimit -v 2000000 && COCOLOG_LIBRARY=''~w'' ''~w'' run run.pl mem 2>&1', [Dir, Lib, Exe]),
+        proc_run(C3, 120000, O3, _), atom_codes(A3, O3),
+        (   catch(term_to_atom(grew(G3), A3), _, fail), G3 < 64 -> M3 = given_back ; M3 = A3 ),
+        check('the strings of a hundred calls, each 1 000 000 characters, given back as each call answers: the process grows less than 64 MB', M3, given_back)
+    ;   true
+    ).
+
 text_kind :-
-    section('the text kind: normalize_space/2 made one program from swipl''s C, written as clauses of the builtins'' Prolog half'),
+    section('the text kind: normalize_space/2 made one program from swipl''s C, written in C in the builtins (2.86.0; as clauses of the Prolog half through 2.85.0)'),
     Spec = system([normalize_space/2-normalize_space], 'coding/repo/fixtures/swipl_normalize_space.c', none),
     (   catch(sk_program(Spec, R0), E0, R0 = raised(E0)) -> R = R0 ; R = failed ),
     (   R = program(P, Es, Ls, Gaps)
@@ -1201,8 +1304,11 @@ text_kind_clauses(P, Es) :-
               'atom(A)-raised(error(type_error(atomic,[97,32,32,98]),context(system:normalize_space/2,B)))',
               'atom(\'a b\')-succeeded', 'atom(\'a\\x85\\b\')-succeeded']).
 
-%% the writer on master's builtins, twice: the clauses between marks in the
-%% Prolog half, nothing else written, a second write in the first's place
+%% the writer on master's builtins, twice (2.86.0: the program in C, as
+%% the Cicili writer writes strings since then): the program before the
+%% dispatcher, a string view's runtime its own; the row before the
+%% table's last; the mode table's line; no clause in the Prolog half; a
+%% second write in the first's place
 text_kind_write(C, Spec, R) :-
     scratch(Dir),
     atom_concat(Dir, '/lib', DL), atom_concat(Dir, '/library', DY), atom_concat(DY, '/flow', DF),
@@ -1210,20 +1316,24 @@ text_kind_write(C, Spec, R) :-
     Files = ['lib/builtins.cicili', 'lib/builtins-db.cicili', 'library/flow/modes.pl'],
     forall(member(F, Files),
            ( format(atom(Sh), 'cd ''~w'' && git show b323c42:~w > ''~w/~w''', [C, F, Dir, F]), proc_run(Sh, 60000, _, 0) )),
-    findall(Tx, ( member(F, Files), atomic_list_concat([Dir, '/', F], FF), read_file_to_codes(FF, Cs), atom_codes(Tx, Cs) ), [_, D0, M0]),
     sk_write(Spec, R, Dir, Parts),
     findall(Tx, ( member(F, Files), atomic_list_concat([Dir, '/', F], FF), read_file_to_codes(FF, Cs), atom_codes(Tx, Cs) ), [B1, D1, M1]),
     sk_write(Spec, R, Dir, _),
     findall(Tx, ( member(F, Files), atomic_list_concat([Dir, '/', F], FF), read_file_to_codes(FF, Cs), atom_codes(Tx, Cs) ), [B2, D2, M2]),
     (   [B1, D1, M1] == [B2, D2, M2] -> Again = same ; Again = other ),
-    (   D1 == D0, M1 == M0 -> Else = untouched ; Else = written ),
-    (   sub_atom(B1, L1, _, _, '"normalize_space(A1, A2):-'), sub_atom(B1, M9, _, _, ';; current_module/1 (3.78.0)'), L1 < M9,
-        sub_atom(B1, S1, _, _, '":- set_prolog_flag(double_quotes, string)."'), S1 < L1,
-        sub_atom(B1, E1, _, _, '":- set_prolog_flag(double_quotes, codes)."'), L1 < E1
+    findall(F-K, member(part(K, F, _), Parts), FKs),
+    (   sub_atom(B1, R1, _, _, '("normalize_space" 2 coco_rs_normalize_space_entry_normalize_space)'),
+        sub_atom(B1, H1, _, _, '("halt"                    1 coco_b_halt1)))'), R1 < H1,
+        \+ sub_atom(B1, _, _, _, '"normalize_space(A1, A2):-'),
+        sub_atom(D1, S1, _, _, '(struct coco_rs_normalize_space_s__str'),
+        sub_atom(D1, P1, _, _, '(func coco_rs_normalize_space_entry_normalize_space '),
+        sub_atom(D1, Q1, _, _, '(coco-emit-module-dispatch coco_b_dispatch'), S1 < P1, P1 < Q1,
+        sub_atom(D1, _, _, _, '(coco_rs_normalize_space_s__release nb tu)'),
+        sub_atom(M1, _, _, _, 'flow_mode(normalize_space, 2, [''?'', ''?''], semidet).')
     ->  Placed = in_place ; Placed = elsewhere ),
-    check('the writer: the clauses in the Prolog half between marks, strings read as strings in them alone; no row, no program in C, no mode line; a second write in the first''s place',
-          Parts-Placed-Else-Again,
-          [part(clauses, 'lib/builtins.cicili', 27)]-in_place-untouched-same).
+    check('the writer (2.86.0: in C, strings as views): the program before the dispatcher, the row before the table''s last, the mode table''s line, no clause in the Prolog half; a second write in the first''s place',
+          FKs-Placed-Again,
+          ['lib/builtins-db.cicili'-program, 'lib/builtins.cicili'-rows, 'library/flow/modes.pl'-modes]-in_place-same).
 
 %% the loop's stub run to its first patch, on master: the whole change the
 %% reasoning's, no model asked
@@ -1248,14 +1358,15 @@ text_kind_loop(C) :-
         atom_codes(A, O),
         (   catch(term_to_atom(result(Steps, Ds), A), _, fail) -> true ; Steps = A, Ds = [] ),
         (   Ds = [patch(_, Wr, Fl, _, model(Calls, _, _))] -> true ; Wr = none, Fl = none, Calls = none ),
-        check('the loop to its first patch: the clauses written by the reasoning, nothing open, no model asked',
-              E-Steps-Wr-Fl-Calls,
-              0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1)]-27-[]-0),
+        ( integer(Wr), Wr > 250 -> Big = true ; Big = Wr ),
+        check('the loop to its first patch: the whole change written by the reasoning (2.86.0: the program in C, its lines past 250), nothing open, no model asked',
+              E-Steps-Fl-Calls-Big,
+              0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1)]-[]-0-true),
         format(atom(Df), 'cd ''~w'' && git diff --name-only b323c42 loop/~w/1 | sort | tr ''\n'' '' ''', [C, Task]),
         proc_run(Df, 60000, DO, _), atom_codes(DA, DO),
         atomic_list_concat(Fs0, ' ', DA), exclude(==(''), Fs0, Files),
-        check('the change: the clauses in the builtins, the test file',
-              Files, ['lib/builtins.cicili', 'test/files/normalize_space_2.pl']),
+        check('the change (2.86.0): the program, the row in the builtins, the error-context row, the mode table''s line, the test file',
+              Files, ['lib/builtins-db.cicili', 'lib/builtins.cicili', 'lib/solve.cicili', 'library/flow/modes.pl', 'test/files/normalize_space_2.pl']),
         format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
         proc_run(Clean, 120000, _, _)
     ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])

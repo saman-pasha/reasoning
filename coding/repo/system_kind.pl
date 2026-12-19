@@ -70,9 +70,10 @@ sk_write(Spec, program(Program, Entries, Clauses, _), W, Parts) :-
     ;   sk_write_half(Spec, Program, Entries, Clauses, Label, W, Parts)
     ).
 
-%% (2.45.0) a program the Cicili writer refuses (a string made: it writes
-%% none yet) is written by the Cocolog writer as clauses of the builtins'
-%% Prolog half (coding/compiler/cocolog.pl, program_cocolog_clauses/3),
+%% (2.45.0) a program the Cicili writer refuses (through 2.85.0 a string
+%% made, which it writes since 2.86.0 as string views; now a construct
+%% it writes none of yet) is written by the Cocolog writer as clauses of
+%% the builtins' Prolog half (coding/compiler/cocolog.pl, program_cocolog_clauses/3),
 %% its names after `$coco_rs_NAME_', a `$' name the engine's own; a
 %% predicate of clauses wants no row and no mode line
 sk_write_half(Spec, Program, Entries, Clauses, Label, W, Parts) :-

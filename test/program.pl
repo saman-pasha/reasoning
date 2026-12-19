@@ -147,14 +147,16 @@ cicili_text :-
     check('a raiser the target''s SDK does not declare is refused, naming the formal',
           R2, missing_raiser(t_compound(string(SU), [var(id)]))),
     atom_string(a, SA),
-    findall(K-R, ( member(K-Body, [t_string-[if(unify(var(x), t_string(string(SA))), [succeed], [fail])],
-                                  term_eq-[if(term_eq(var(x), var(x)), [succeed], [fail])],
-                                  mul-[assign(n, binary(mul, int(2), int(3))), succeed]]),
-                   catch(( program_cicili(program(u, [function(f, [param(x, term)], pred, Body)]), [], _), R = written ),
+    findall(K-R, ( member(K-Ds-Body, [table_of_strings-[table(names, string, int, [])]-[table_put(names, binary(concat, atomic_text(var(x)), string(SA)), int(1)), succeed],
+                                     term_eq-[]-[if(term_eq(var(x), var(x)), [succeed], [fail])],
+                                     mul-[]-[assign(n, binary(mul, int(2), int(3))), succeed]]),
+                   append(Ds, [function(f, [param(x, term)], pred, Body)], Defs),
+                   catch(( program_cicili(program(u, Defs), [], _), R = written ),
                          error(unsupported(U), _), ( U = binary(Op, _, _) -> R = unsupported(Op) ; U = Op0 -> R = unsupported(Op0) ))),
             Rs),
-    check('what the writer does not write yet is refused, never written wrong',
-          Rs, [t_string-unsupported(t_string(string(SA))), term_eq-unsupported(term_eq(var(x), var(x))), mul-unsupported(mul)]),
+    check('what the writer does not write yet is refused, never written wrong (2.86.0: a table of strings where strings are views)',
+          Rs, [table_of_strings-unsupported(table_of_strings(names)), term_eq-unsupported(term_eq(var(x), var(x))), mul-unsupported(mul)]),
+    cicili_views,
     %% (2.68.0) a term read of a term not of its kind raises term_kind, as
     %% the reference and the Cocolog writer raise it; the function can
     %% raise, so it answers through `out'
@@ -233,6 +235,38 @@ cicili_new_forms :-
           succeeded-7-[names-[SM-1]]-raised_error(uninstantiation_error(main), context(p/2, '2-nd argument'))).
 
 cicili_m_call([goal(_, 7)], true).
+
+%% (2.86.0) a program that makes strings is written with string views,
+%% the strings a call made given back when its predicate answers, a char
+%% the concat's own operand made moved back over the first operand's end;
+%% the helpers it calls alone; a program that only names and compares
+%% strings keeps C strings (test/repo.pl's cicili_strings builds both
+%% and holds them to the reference)
+cicili_views :-
+    atom_string(a, SA), atom_string(atom, SAt),
+    V = program(v, [function(p, [param(x, term), param(y, term)], pred,
+                             [ assign(s, atomic_text(var(x))),
+                               assign(s, binary(concat, var(s), unary(char, binary(code_at, var(s), int(0))))),
+                               assign(t, slice(var(s), int(0), unary(len, var(s)))),
+                               if(unify(var(y), t_string(binary(concat, var(t), string(SA)))), [succeed], [fail]) ])]),
+    program_cicili(V, [prefix(v_), entry(v_entry, p)], VT),
+    loop_brackets(VT, VB),
+    findall(N, ( member(N, ['(struct v_s__str', '(static) (thread-local) (var size_t v_s__nb . 0)',
+                            '(func v_p ((coco_engine * e) (size_t x) (size_t y)) (out int)',
+                            '(v_s__str s . #\'(v_s__lit ""))', '(v_s__atomic e t__',
+                            '(if (not (v_s__cat t__', ' 1 (aof t__', ' 0 (aof t__',
+                            '(return (coco_m_error e "invalid_code"', '(return (coco_m_error e "index_error" "the program read past a string"))',
+                            '(v_s__t_string e t__', '(v_s__release nb tu)']),
+                 \+ sub_atom(VT, _, _, _, N) ), VMissing),
+    findall(H, ( member(H, ['(func v_s__parse', '(func v_s__digits', '(func v_s__cmp', '(func v_s__c ']), sub_atom(VT, _, _, _, H) ), VExtra),
+    check('a program that makes strings: views, the blocks given back at the entry, an append in place where a char was made for it; the helpers it calls alone',
+          VB-VMissing-VExtra, 0-[]-[]),
+    C = program(c, [function(p, [param(x, term)], pred,
+                             [ if(binary(eq, atom_text(var(x)), string(SAt)), [succeed], [fail]) ])]),
+    program_cicili(C, [prefix(c_), entry(c_entry, p)], CT),
+    (   sub_atom(CT, _, _, _, '(== 0 (strcmp t__'), \+ sub_atom(CT, _, _, _, 's__str'), \+ sub_atom(CT, _, _, _, 's__release')
+    ->  CR = c_strings ; CR = CT ),
+    check('a program that only names and compares strings keeps C strings, as through 2.85.0', CR, c_strings).
 
 %% A target whose language this machine has, else the section says so.
 tp_here(cocolog).

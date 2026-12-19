@@ -12,6 +12,68 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.86.0: strings in the Cicili writer
+
+NOTDONE.md's text kind entry: the Cicili writer wrote no string made
+(t_string, concat, slice, code_at, len, char, str, parse, the order of two
+strings, t_codes, t_chars, atomic_text were refused), so the system kind
+wrote normalize_space/2 as clauses of the builtins' Prolog half, and its
+text, made a character at a time, cost the square of its length.
+
+Now the Cicili writer writes them (coding/compiler/cicili.pl, the section
+"the program's strings"). A program that makes strings or reads them by
+code point is written with STRING VIEWS: a string is its UTF-8 bytes and
+their number, a struct passed by value. The strings a call makes go into
+blocks of the module's own, one list a thread, and the module's
+predicate gives them back when it answers (its entry keeps where the
+blocks stood). A string made at the top of the last block grows there:
+concat(A, B) where A ends at the top writes B's bytes after A's, and
+where B is a string the concat's own operand made (char, str,
+atomic_text) right after A, B moves back over A's end; a view of A made
+before stays what it was, as no byte it holds changes. A read by index
+and len go on from where the last one stopped on a string that begins at
+the same byte (one place each, a thread's, cleared as the blocks are
+given back), so a scan is linear too. The writer writes only the helpers
+a program calls. A program that only names and compares strings (an
+option's atom, a functor's name) keeps C strings, so the option reader
+and the char_conversion/2 program are written as through 2.85.0.
+
+So the system kind writes normalize_space/2 in C in the builtins
+(lib/builtins-db.cicili) with its row, its mode line and its
+error-context row, and a Cocolog built with it (b323c42, 3.82.1, `make
+EMBED=0`; Cicili treats a compiler warning as fatal) answers 100 goals
+(20 texts, 5 sinks) as swipl 9.0.4 does, its errors naming
+system:normalize_space/2, and normalizes 4 000 000 characters in 0.110 s
+(swipl: 0.112 s), in four threads and on four green workers alike.
+
+Open (NOTDONE.md): a table of strings in a program that makes strings is
+refused (the program goes to the Prolog half), as are a string literal
+with an escape and written_text/1 and its kin; an out-of-tree module
+needs coco_m_unify_string's declaration.
+
+Its checks: test/repo.pl, the new cicili_strings section: the program of
+coding/repo/fixtures/cicili_strings.pl (each construct, 17 functions),
+written as Cicili, built by Cicili and by clang under -Wall -Wextra with
+no word said, as a module of the Cocolog that runs the suite; each of its
+1 944 goals (code points past ASCII, each raise) answers as the IR's
+reference; a text of 2 000 000 characters, a char and a literal appended
+each turn and then read whole by index, is made inside a minute and 2 GB;
+the strings of a hundred calls are given back (the process grows less
+than 64 MB). The text kind's section: the writer puts the program, the
+row and the mode line in place, and the loop's stub run writes the whole
+change, its lines past 250. test/program.pl's Cicili section: the view
+form's rules, the C strings kept, a table of strings refused.
+
+PROVED: test/repo.pl GREEN (348 checks); test/program.pl GREEN (161
+checks); coding/endpoint/test.pl GREEN (330 checks); `run-tests.sh
+coding` GREEN (318 checks); `run-tests.sh version` GREEN; twelve arms
+RED (each of the two appends in place, the read by index going on, the
+count going on, the blocks given back, the places cleared with them,
+the move back for a fresh operand alone, slice's range, char's code,
+parse's range, the view form's choice, the raising mode of a function
+that makes a string); the built Cocolog and the built module held to
+swipl and to the reference by hand as written above.
+
 ## 2.85.0: the coding endpoint's closing check
 
 NOTDONE.md's project frame entry: the coding endpoint gave its prompts

@@ -55,9 +55,18 @@
 %% the writer's own over the SDK (the list's cell and its end), where the
 %% SDK reads otherwise than Prolog does: coco_m_is_atom is true of [], so
 %% an atom is that and no []. Refused as unsupported(What): a construct
-%% this writer does not write yet (t_string, term_eq, lists of values,
-%% string operations other than eq and ne, floats, mul, quot, rem, neg,
-%% abs), never written wrong.
+%% this writer does not write yet (term_eq, lists of values, floats, mul,
+%% quot, rem, neg, abs, written_text and its kin, a table of strings in a
+%% program that makes strings), never written wrong.
+%%
+%% (2.86.0) STRINGS. A program that makes strings or reads them by code
+%% point is written with string views (the section `the program's
+%% strings' below): concat, slice, code_at, len, char, str, parse, the
+%% order of two strings, t_string, t_codes, t_chars, atomic_text, the atom
+%% of a string made, a host's string. Through 2.85.0 these were refused,
+%% and the system kind wrote such a program as clauses of the builtins'
+%% Prolog half (normalize_space/2's). test/repo.pl's cicili_strings
+%% builds a program of each and holds it to the reference.
 
 :- use_module(library(reasoning/coding/ir/program)).
 
@@ -69,18 +78,23 @@ program_cicili(Program, Options, Text) :-
     (   memberchk(prefix(P), Options) -> true ; P = '' ),
     Program = program(_, Defs),
     nb_setval('$cw_opts', Options),
+    cw_string_mode(Defs, SMode), nb_setval('$cw_smode', SMode),
     once(cw_throwing(Defs, Throwing)),
     cw_order(Defs, Order),
+    nb_setval('$cw_helpers', []),
     findall(T, ( member(record(R, Fs), Defs), cw_record(P, R, Fs, T) ), RTs),
     findall(T, ( pg_table(Defs, Tb, KT, VT, Init), cw_table(P, Tb, KT, VT, Init, T) ), TTs),
-    nb_setval('$cw_helpers', []),
     findall(T, ( member(F, Order), memberchk(function(F, Ps, Ty, B), Defs),
                  cw_function(P, Program, Throwing, function(F, Ps, Ty, B), T) ), FTs),
-    nb_getval('$cw_helpers', Hs0), sort(Hs0, Hs),
-    findall(T, ( member(H, Hs), cw_helper(P, H, T) ), HTs),
     findall(T, ( member(entry(CE, FE), Options), cw_entry(P, Defs, CE, FE, T) ), ETs),
+    nb_getval('$cw_helpers', Hs0), sort(Hs0, Hs),
+    %% (2.86.0) the string helpers first, in their order: a record's
+    %% string field and a table's are of their type
+    cw_s_helpers(SAll),
+    findall(T, ( member(H, SAll), memberchk(H, Hs), cw_helper(P, H, T) ), STs),
+    findall(T, ( member(H, Hs), \+ memberchk(H, SAll), cw_helper(P, H, T) ), HTs),
     append([[';;; written by the reasoning from a program of the IR (coding/compiler/cicili.pl),\n;;; over Cocolog\'s module SDK; do not edit by hand: write the program again\n'],
-            RTs, TTs, HTs, FTs, ETs], Parts),
+            STs, RTs, TTs, HTs, FTs, ETs], Parts),
     atomic_list_concat(Parts, '\n', Text).
 
 cw_unsupported(What) :-
@@ -105,7 +119,12 @@ cw_raises_here(B) :-
     (   X = throw(_) ; X = throw(_, _) ; X = binary(add, _, _) ; X = binary(sub, _, _) ; X = raise(_) ; X = host(_, _)
     ;   X = int_value(_) ; X = atom_text(_)
     ;   X = functor_name(_) ; X = functor_arity(_) ; X = arg(_, _) ; X = head(_) ; X = tail(_)
-    ;   X = atom_char(_) ), !.
+    ;   X = atom_char(_)
+    %% (2.86.0) a string made where strings are views: memory refused, an
+    %% index outside the string, a code that is none, a number of no form
+    ;   cw_views, ( X = binary(concat, _, _) ; X = binary(code_at, _, _) ; X = slice(_, _, _)
+                  ; X = unary(char, _) ; X = unary(str, _) ; X = unary(parse, _) ; X = atomic_text(_)
+                  ; X = t_atom(Y), Y \= string(_) ) ), !.
 
 cw_sub(X, X).
 cw_sub(X, Y) :- compound(X), X =.. [_|As], member(A, As), cw_sub(A, Y).
@@ -150,7 +169,8 @@ cw_name(P, F, N) :- atom_concat(P, F, N).
 
 cw_ctype(_, int, i64).
 cw_ctype(_, bool, int).
-cw_ctype(_, string, 'const char *').
+cw_ctype(P, string, T) :- !,
+    (   cw_views -> cw_need_s(s_core), atom_concat(P, s__str, T) ; T = 'const char *' ).
 cw_ctype(_, term, size_t).
 cw_ctype(P, rec(R), T) :- cw_name(P, R, T).
 cw_ctype(_, float, _) :- cw_unsupported(float).
@@ -168,16 +188,22 @@ cw_record(P, R, Fs, Text) :-
     findall(L, ( member(field(F, T, _), Fs), cw_ctype(P, T, CT),
                  format(atom(L), '    (member ~w ~w)', [CT, F]) ), Ls),
     atomic_list_concat(Ls, '\n', LT),
-    findall(L, ( member(field(F, _, D), Fs), cw_default_text(D, DT), DT \== '0', DT \== nil,
+    findall(L, ( member(field(F, FT, D0), Fs), cw_field_default(P, FT, D0, D), cw_default_text(P, D, DT), DT \== '0', DT \== nil,
                  format(atom(L), '\n        (set (-> r ~w) ~w)', [F, DT]) ), Ds),
     atomic_list_concat(Ds, DTs),
     format(atom(Text), '  (struct ~w\n~w)\n\n  (static)\n  (func ~w_init ((~w * r))\n        (memset r 0 (sizeof ~w))~w)\n', [N, LT, N, N, N, DTs]).
 
-cw_default_text(none, '0').
-cw_default_text(int(N), T) :- cw_int_text(N, T).
-cw_default_text(bool(true), '1').
-cw_default_text(bool(false), '0').
-cw_default_text(string(S), T) :- cw_string_text(S, T).
+%% (2.86.0) a string field with no default is the empty string where
+%% strings are views: a view is never of no bytes at nil
+cw_field_default(_, string, none, string("")) :- cw_views, !.
+cw_field_default(_, _, D, D).
+
+cw_default_text(_, none, '0').
+cw_default_text(_, int(N), T) :- cw_int_text(N, T).
+cw_default_text(_, bool(true), '1').
+cw_default_text(_, bool(false), '0').
+cw_default_text(P, string(S), T) :-
+    (   cw_views -> cw_s_lit(P, S, T) ; cw_string_text(S, T) ).
 
 cw_int_text(N, T) :-
     (   N =:= -9223372036854775808 -> T = '(- -9223372036854775807 1)' ; format(atom(T), '~d', [N]) ).
@@ -207,6 +233,8 @@ cw_table_room(ctx(_, program(_, Defs), _, _, _, _), Tb, R) :-
     once(pg_table(Defs, Tb, _, _, Init)), cw_room(Init, R).
 
 cw_table(P, Tb, KT, VT, Init, Text) :-
+    %% (2.86.0) where strings are views a table keeps none yet
+    (   cw_views, ( KT == string ; VT == string ) -> cw_unsupported(table_of_strings(Tb)) ; true ),
     cw_name(P, Tb, N),
     cw_ctype(P, KT, CK0), cw_ctype(P, VT, CV),
     (   KT == string -> CK = 'char *', Same = '(== 0 (strcmp (nth i ~w_k) k))' ; CK = CK0, Same = '(== (nth i ~w_k) k)' ),
@@ -250,7 +278,78 @@ cw_entry(P, Defs, CE, FE, Text) :-
     cw_name(P, FE, N),
     findall(A, ( nth0(I, Ps, _), format(atom(A), '(coco_m_arg e g ~w)', [I]) ), As),
     atomic_list_concat([N, e|As], ' ', CallT),
-    format(atom(Text), '  ;;; the module''s predicate: its goal''s arguments to ~w\n  (func ~w ((coco_engine * e) (size_t g)) (out int)\n        (return (~w)))\n', [N, CE, CallT]).
+    (   cw_views
+    ->  %% (2.86.0) the strings the call made are freed when it answers
+        cw_need_s(s_core),
+        format(atom(Text), '  ;;; the module''s predicate: its goal''s arguments to ~w; the strings\n  ;;; the call made given back when it answers\n  (func ~w ((coco_engine * e) (size_t g)) (out int)\n        (let ((size_t nb . #''(+ ~ws__nb 0)) (size_t tu . #''(+ ~ws__tu 0)) (int rc . 0))\n          (set rc (~w))\n          (~ws__release nb tu)\n          (return rc)))\n',
+               [N, CE, P, P, CallT, P])
+    ;   format(atom(Text), '  ;;; the module''s predicate: its goal''s arguments to ~w\n  (func ~w ((coco_engine * e) (size_t g)) (out int)\n        (return (~w)))\n', [N, CE, CallT])
+    ).
+
+%% ---- (2.86.0) the program's strings, where it makes them ------------------------
+%%
+%% A program that makes strings or reads them by code point (concat,
+%% slice, code_at, len, char, str, parse, t_string, t_codes, t_chars,
+%% atomic_text) is written with STRING VIEWS: a string is its UTF-8 bytes
+%% and their number, `(struct P_s__str (member const char * p) (member i64
+%% n))', passed by value. The strings a call makes are put in blocks of
+%% the module's own, one list a thread, and freed when the module's
+%% predicate answers (its entry gives the blocks back to where they stood).
+%% A string made at the top of the last block grows there: concat(A, B)
+%% where A ends at the top writes B's bytes after A's, and where B is a
+%% string the concat's own operand made (char, str, atomic_text) right
+%% after A, B moves back over A's end -- so a text built a character at a
+%% time costs its length, not its square. A view of A made before stays
+%% what it was, as no byte it holds changes. A read by index (code_at,
+%% slice) and len go on from where the last one stopped on the same
+%% string (one place each, a thread's), so a scan of a string is linear.
+%% A program that only names and compares strings (an option's atom, a
+%% functor's name) keeps C strings, as through 2.85.0.
+
+%% the helpers in the order they are written, each after what it calls
+cw_s_helpers([s_core, s_c, s_eq, s_cmp, s_len, s_off, s_at, s_slice, s_cat, s_char,
+              s_digits, s_parse, s_t_string, s_atomic]).
+
+cw_s_deps(s_c, [s_core]).
+cw_s_deps(s_eq, [s_core]).
+cw_s_deps(s_cmp, [s_core]).
+cw_s_deps(s_len, [s_core]).
+cw_s_deps(s_off, [s_core]).
+cw_s_deps(s_at, [s_core, s_off]).
+cw_s_deps(s_slice, [s_core, s_len, s_off]).
+cw_s_deps(s_cat, [s_core]).
+cw_s_deps(s_char, [s_core]).
+cw_s_deps(s_digits, [s_core]).
+cw_s_deps(s_parse, [s_core]).
+cw_s_deps(s_t_string, [s_core]).
+cw_s_deps(s_atomic, [s_core]).
+
+%% whether the program is written with string views
+cw_string_mode(Defs, Mode) :-
+    (   member(function(_, _, _, B), Defs), cw_sub(B, X), cw_view_construct(X) -> Mode = view ; Mode = c ).
+
+cw_view_construct(X) :- compound(X), X = binary(Op, _, _), memberchk(Op, [concat, code_at]).
+cw_view_construct(X) :- compound(X), X = slice(_, _, _).
+cw_view_construct(X) :- compound(X), X = unary(Op, _), memberchk(Op, [len, char, str, parse]).
+cw_view_construct(X) :- compound(X), X = t_string(_).
+cw_view_construct(X) :- compound(X), X = t_codes(_, _).
+cw_view_construct(X) :- compound(X), X = t_chars(_, _).
+cw_view_construct(X) :- compound(X), X = atomic_text(_).
+
+cw_views :- nb_getval('$cw_smode', view).
+
+%% a string helper and what it calls
+cw_need_s(H) :-
+    cw_need(H),
+    (   cw_s_deps(H, Ds) -> maplist(cw_need, Ds) ; true ).
+
+%% a string literal: a view of the C literal
+cw_s_lit(P, S, C) :-
+    cw_string_text(S, CS), cw_need_s(s_core), format(atom(C), '(~ws__lit ~w)', [P, CS]).
+
+%% a helper's text, its `@' the prefix
+cw_s_text(P, T0, T) :-
+    atomic_list_concat(Parts, '@', T0), atomic_list_concat(Parts, P, T).
 
 %% ---- helpers over the SDK, written once where a function uses them ----------------
 
@@ -322,6 +421,324 @@ cw_helper(P, atom_char, T) :-
           (return c)))
 ', [P]).
 
+
+cw_helper(P, s_core, T) :- cw_s_text(P,
+'  ;;; the program''s strings: a view of UTF-8 bytes and their number; the
+  ;;; ones a call makes are kept in blocks, a thread''s, freed when the
+  ;;; module''s predicate answers (2.86.0, coding/compiler/cicili.pl)
+  (struct @s__str
+    (member const char * p)
+    (member i64 n))
+  (static) (thread-local) (var char ** @s__bl . nil)
+  (static) (thread-local) (var size_t * @s__bz . nil)
+  (static) (thread-local) (var size_t @s__nb . 0)
+  (static) (thread-local) (var size_t @s__bc . 0)
+  (static) (thread-local) (var size_t @s__tu . 0)
+  (static) (thread-local) (var const char * @s__lp . nil)
+  (static) (thread-local) (var size_t @s__lb . 0)
+  (static) (thread-local) (var i64 @s__lk . 0)
+  (static) (thread-local) (var const char * @s__ip . nil)
+  (static) (thread-local) (var size_t @s__ib . 0)
+  (static) (thread-local) (var i64 @s__ik . 0)
+
+  ;;; N bytes and a NUL after them at the top of the last block, or a new
+  ;;; block twice the last; nil where memory is refused
+  (static)
+  (func @s__new ((size_t n)) (out char *)
+        (let ((char * b . nil) (size_t c . 0) (char ** g . nil) (size_t * z . nil))
+          (if (and (> @s__nb 0) (<= (+ (+ @s__tu n) 1) (nth (- @s__nb 1) @s__bz)))
+              (block
+                (set b (+ (nth (- @s__nb 1) @s__bl) @s__tu))
+                (set @s__tu (+ (+ @s__tu n) 1))
+                (set (nth n b) (cast char 0))
+                (return b)))
+          (if (== @s__nb @s__bc)
+              (block
+                (set c (+ (* 2 @s__bc) 16))
+                (set g (cast (char **) (realloc @s__bl (* c (sizeof (char *))))))
+                (if (== g nil) (return nil))
+                (set @s__bl g)
+                (set z (cast (size_t *) (realloc @s__bz (* c (sizeof size_t)))))
+                (if (== z nil) (return nil))
+                (set @s__bz z)
+                (set @s__bc c)))
+          (set c 4096)
+          (if (> @s__nb 0) (set c (* 2 (nth (- @s__nb 1) @s__bz))))
+          (if (< c (* 2 (+ n 1))) (set c (* 2 (+ n 1))))
+          (set b (cast (char *) (malloc c)))
+          (if (== b nil) (return nil))
+          (set (nth @s__nb @s__bl) b)
+          (set (nth @s__nb @s__bz) c)
+          (set @s__nb (+ @s__nb 1))
+          (set @s__tu (+ n 1))
+          (set (nth n b) (cast char 0))
+          (return b)))
+
+  ;;; the blocks back to where they stood: the ones made since freed
+  (static)
+  (func @s__release ((size_t nb) (size_t tu))
+        (while (> @s__nb nb)
+          (set @s__nb (- @s__nb 1))
+          (free (nth @s__nb @s__bl)))
+        (set @s__tu tu)
+        (set @s__lp nil)
+        (set @s__lb 0)
+        (set @s__lk 0)
+        (set @s__ip nil)
+        (set @s__ib 0)
+        (set @s__ik 0))
+
+  ;;; a view of a C string
+  (static)
+  (func @s__lit ((const char * s)) (out @s__str)
+        (let ((@s__str r))
+          (set ($ r p) s)
+          (set ($ r n) (cast i64 (strlen s)))
+          (return r)))
+', T).
+
+cw_helper(P, s_c, T) :- cw_s_text(P,
+'  ;;; the text of S as a C string: its own bytes where a NUL ends them,
+  ;;; else a copy; nil where memory is refused
+  (static)
+  (func @s__c ((@s__str s)) (out const char *)
+        (let ((char * b . nil))
+          (if (== ($ s n) 0) (return ""))
+          (if (== (nth ($ s n) ($ s p)) (cast char 0)) (return ($ s p)))
+          (set b (@s__new (cast size_t ($ s n))))
+          (if (== b nil) (return nil))
+          (memcpy b ($ s p) (cast size_t ($ s n)))
+          (return b)))
+', T).
+
+cw_helper(P, s_eq, T) :- cw_s_text(P,
+'  ;;; two strings of the same code points
+  (static)
+  (func @s__eq ((@s__str a) (@s__str b)) (out int)
+        (if (!= ($ a n) ($ b n)) (return 0))
+        (if (== ($ a n) 0) (return 1))
+        (return (== 0 (memcmp ($ a p) ($ b p) (cast size_t ($ a n))))))
+', T).
+
+cw_helper(P, s_cmp, T) :- cw_s_text(P,
+'  ;;; two strings in the order of their code points: -1, 0 or 1
+  (static)
+  (func @s__cmp ((@s__str a) (@s__str b)) (out int)
+        (let ((size_t i . 0) (size_t j . 0) (i64 x . 0) (i64 y . 0)
+              (size_t na . #''(cast size_t ($ a n))) (size_t nb . #''(cast size_t ($ b n))))
+          (while (and (< i na) (< j nb))
+            (set x (coco_m_utf8_get ($ a p) na (aof i)))
+            (set y (coco_m_utf8_get ($ b p) nb (aof j)))
+            (if (< x y) (return -1))
+            (if (> x y) (return 1)))
+          (if (< i na) (return 1))
+          (if (< j nb) (return -1))
+          (return 0)))
+', T).
+
+cw_helper(P, s_len, T) :- cw_s_text(P,
+'  ;;; the number of code points of S, from where the last count of a
+  ;;; string that begins where S begins stopped
+  (static)
+  (func @s__len ((@s__str s)) (out i64)
+        (let ((size_t i . 0) (i64 k . 0) (size_t n . #''(cast size_t ($ s n))))
+          (if (and (== ($ s p) @s__lp) (<= @s__lb n))
+              (block (set i @s__lb) (set k @s__lk)))
+          (while (< i n)
+            (coco_m_utf8_get ($ s p) n (aof i))
+            (set k (+ k 1)))
+          (set @s__lp ($ s p))
+          (set @s__lb n)
+          (set @s__lk k)
+          (return k)))
+', T).
+
+cw_helper(P, s_off, T) :- cw_s_text(P,
+'  ;;; the byte at which the code point at index K of S begins (S''s byte
+  ;;; length where K is its length or more), from where the last read by
+  ;;; index of a string that begins where S begins stopped
+  (static)
+  (func @s__off ((@s__str s) (i64 k)) (out size_t)
+        (let ((size_t i . 0) (i64 j . 0) (size_t n . #''(cast size_t ($ s n))))
+          (if (and (and (== ($ s p) @s__ip) (<= @s__ib n)) (<= @s__ik k))
+              (block (set i @s__ib) (set j @s__ik)))
+          (while (and (< i n) (< j k))
+            (coco_m_utf8_get ($ s p) n (aof i))
+            (set j (+ j 1)))
+          (set @s__ip ($ s p))
+          (set @s__ib i)
+          (set @s__ik j)
+          (return i)))
+', T).
+
+cw_helper(P, s_at, T) :- cw_s_text(P,
+'  ;;; the code point at index K of S; -1 where K is outside it
+  (static)
+  (func @s__at ((@s__str s) (i64 k)) (out i64)
+        (let ((size_t i . 0) (size_t n . #''(cast size_t ($ s n))))
+          (if (< k 0) (return -1))
+          (set i (@s__off s k))
+          (if (>= i n) (return -1))
+          (return (coco_m_utf8_get ($ s p) n (aof i)))))
+', T).
+
+cw_helper(P, s_slice, T) :- cw_s_text(P,
+'  ;;; the code points of S from index I to index J, a view of S''s own
+  ;;; bytes; 0 where not 0 =< I =< J =< len
+  (static)
+  (func @s__slice ((@s__str s) (i64 i) (i64 j) (@s__str * out)) (out int)
+        (let ((size_t a . 0) (size_t b . 0))
+          (if (or (< i 0) (> i j)) (return 0))
+          (if (> j (@s__len s)) (return 0))
+          (set a (@s__off s i))
+          (set b (@s__off s j))
+          (set (cof out) s)
+          (if (< a b) (set (-> out p) (+ ($ s p) a)))
+          (set (-> out n) (cast i64 (- b a)))
+          (return 1)))
+', T).
+
+cw_helper(P, s_cat, T) :- cw_s_text(P,
+'  ;;; A then B: where A ends at the top of the last block, B''s bytes go
+  ;;; after A''s there (where B is a string the concat''s own operand made,
+  ;;; TB, right after A, B moves back over A''s end); else a new string.
+  ;;; 0 where memory is refused
+  (static)
+  (func @s__cat ((@s__str a) (@s__str b) (int tb) (@s__str * out)) (out int)
+        (let ((char * top . nil) (char * w . nil) (char * r . nil)
+              (size_t na . #''(cast size_t ($ a n))) (size_t nb . #''(cast size_t ($ b n))))
+          (if (== nb 0) (block (set (cof out) a) (return 1)))
+          (if (== na 0) (block (set (cof out) b) (return 1)))
+          (if (> @s__nb 0)
+              (block
+                (set top (+ (nth (- @s__nb 1) @s__bl) @s__tu))
+                (set w (cast (char *) ($ a p)))
+                (if (and tb (and (== (+ (+ w na) 1) ($ b p)) (== (+ (+ ($ b p) nb) 1) top)))
+                    (block
+                      (memmove (+ w na) ($ b p) nb)
+                      (set @s__tu (- @s__tu 1))
+                      (set (nth (+ na nb) w) (cast char 0))
+                      (set (-> out p) w)
+                      (set (-> out n) (cast i64 (+ na nb)))
+                      (return 1)))
+                (if (and (== (+ (+ w na) 1) top) (<= (+ @s__tu nb) (nth (- @s__nb 1) @s__bz)))
+                    (block
+                      (memcpy (+ w na) ($ b p) nb)
+                      (set @s__tu (+ @s__tu nb))
+                      (set (nth (+ na nb) w) (cast char 0))
+                      (set (-> out p) w)
+                      (set (-> out n) (cast i64 (+ na nb)))
+                      (return 1)))))
+          (set r (@s__new (+ na nb)))
+          (if (== r nil) (return 0))
+          (memcpy r ($ a p) na)
+          (memcpy (+ r na) ($ b p) nb)
+          (set (-> out p) r)
+          (set (-> out n) (cast i64 (+ na nb)))
+          (return 1)))
+', T).
+
+cw_helper(P, s_char, T) :- cw_s_text(P,
+'  ;;; the string of the one code point C; 0 where memory is refused
+  (static)
+  (func @s__char ((i64 c) (@s__str * out)) (out int)
+        (let ((char u [8]) (int k . 0) (char * b . nil))
+          (set k (coco_m_utf8_enc u c))
+          (set b (@s__new (cast size_t k)))
+          (if (== b nil) (return 0))
+          (memcpy b u (cast size_t k))
+          (set (-> out p) b)
+          (set (-> out n) (cast i64 k))
+          (return 1)))
+', T).
+
+cw_helper(P, s_digits, T) :- cw_s_text(P,
+'  ;;; V as its decimal digits; 0 where memory is refused
+  (static)
+  (func @s__digits ((i64 v) (@s__str * out)) (out int)
+        (let ((char u [32]) (int k . 0) (char * b . nil))
+          (set k (snprintf u 32 "%lld" (cast llong v)))
+          (set b (@s__new (cast size_t k)))
+          (if (== b nil) (return 0))
+          (memcpy b u (cast size_t k))
+          (set (-> out p) b)
+          (set (-> out n) (cast i64 k))
+          (return 1)))
+', T).
+
+cw_helper(P, s_parse, T) :- cw_s_text(P,
+'  ;;; the int S says, an optional - and the digits 0-9: 1; 0 where S is
+  ;;; not of that form, -1 where its number is past the range (the form is
+  ;;; asked first); the digits gathered below zero, so the least int is one
+  (static)
+  (func @s__parse ((@s__str s) (i64 * out)) (out int)
+        (let ((size_t i . 0) (size_t j . 0) (size_t n . #''(cast size_t ($ s n)))
+              (int neg . 0) (i64 v . 0) (i64 d . 0))
+          (if (and (> n 0) (== (nth 0 ($ s p)) 45)) (block (set neg 1) (set i 1)))
+          (if (>= i n) (return 0))
+          (set j i)
+          (while (< j n)
+            (if (or (< (nth j ($ s p)) 48) (> (nth j ($ s p)) 57)) (return 0))
+            (set j (+ j 1)))
+          (while (< i n)
+            (set d (cast i64 (- (nth i ($ s p)) 48)))
+            (if (< v (/ (+ (- -9223372036854775807 1) d) 10)) (return -1))
+            (set v (- (* v 10) d))
+            (set i (+ i 1)))
+          (if (not neg)
+              (block
+                (if (== v (- -9223372036854775807 1)) (return -1))
+                (set v (- 0 v))))
+          (set (cof out) v)
+          (return 1)))
+', T).
+
+cw_helper(P, s_t_string, T) :- cw_s_text(P,
+'  ;;; the string term of S, a fresh variable unified with it
+  (static)
+  (func @s__t_string ((coco_engine * e) (@s__str s)) (out size_t)
+        (let ((size_t v . #''(coco_m_read_term e "_")))
+          (if (== ($ s n) 0)
+              (coco_m_unify_string e v "" 0)
+              (coco_m_unify_string e v ($ s p) (cast size_t ($ s n))))
+          (return v)))
+', T).
+
+cw_helper(P, s_atomic, T) :- cw_s_text(P,
+'  ;;; the text of an atomic term as swipl writes it (an atom''s name, [],
+  ;;; a string itself, a number): 1; 0 of any other term, -1 where memory
+  ;;; is refused
+  (static)
+  (func @s__atomic ((coco_engine * e) (size_t t) (@s__str * out)) (out int)
+        (let ((i64 v . 0) (char u [32]) (int k . 0) (char * w . nil) (char * b . nil) (size_t m . 0))
+          (if (coco_m_is_var e t) (return 0))
+          (if (coco_m_is_atom e t)
+              (block (set (cof out) (@s__lit (coco_m_atom e t))) (return 1)))
+          (if (!= (coco_m_functor e t nil) nil) (return 0))
+          (if (coco_m_int e t (aof v))
+              (block
+                (set k (snprintf u 32 "%lld" (cast llong v)))
+                (set b (@s__new (cast size_t k)))
+                (if (== b nil) (return -1))
+                (memcpy b u (cast size_t k))
+                (set (-> out p) b)
+                (set (-> out n) (cast i64 k))
+                (return 1)))
+          (set w (coco_m_term_text e t))
+          (if (== w nil) (return -1))
+          (set m (strlen w))
+          (set b (@s__new m))
+          (if (== b nil) (block (free w) (return -1)))
+          (if (and (> m 0) (== (nth 0 w) 34))
+              (block
+                (if (not (coco_m_text e t b (+ m 1))) (block (free w) (return -1))))
+              (memcpy b w m))
+          (free w)
+          (set (-> out p) b)
+          (set (-> out n) (cast i64 (strlen b)))
+          (return 1)))
+', T).
+
 %% ---- one function ------------------------------------------------------------------
 
 cw_function(P, Program, Throwing, function(F, Ps, Ty, Body), Text) :-
@@ -374,12 +791,15 @@ cw_out(_, none, '').
 cw_binding(P, V, rec(R), B) :- !,
     cw_var(V, CV), cw_name(P, R, N), format(atom(B), '(~w ~w)', [N, CV]).
 cw_binding(P, V, T, B) :-
-    cw_var(V, CV), cw_ctype(P, T, CT), cw_zero(T, Z),
+    cw_var(V, CV), cw_ctype(P, T, CT),
+    (   T == string, cw_views -> cw_s_lit(P, "", Z0), format(atom(Z), '#''~w', [Z0]) ; cw_zero(T, Z) ),
     format(atom(B), '(~w ~w . ~w)', [CT, CV, Z]).
 
 cw_temp_binding(V, CT, B) :-
-    ( memberchk(CT, ['const char *']) -> Z = nil ; Z = '0' ),
-    format(atom(B), '(~w ~w . ~w)', [CT, V, Z]).
+    (   sub_atom(CT, _, _, 0, s__str) -> format(atom(B), '(~w ~w)', [CT, V])
+    ;   ( memberchk(CT, ['const char *']) -> Z = nil ; Z = '0' ),
+        format(atom(B), '(~w ~w . ~w)', [CT, V, Z])
+    ).
 
 %% every variable the body assigns, with its type, the parameters first
 cw_locals(Program, Env0, Body, Locals) :-
@@ -604,7 +1024,8 @@ cw_sdk_has(Fn, F) :-
 cw_expr(int(N), _, [], C) :- !, cw_int_text(N, C).
 cw_expr(bool(true), _, [], '1') :- !.
 cw_expr(bool(false), _, [], '0') :- !.
-cw_expr(string(S), _, [], C) :- !, cw_string_text(S, C).
+cw_expr(string(S), ctx(P, _, _, _, _, _), [], C) :- !,
+    (   cw_views -> cw_s_lit(P, S, C) ; cw_string_text(S, C) ).
 cw_expr(var(V), _, [], C) :- !, cw_var(V, C).
 cw_expr(field(var(R), F), Ctx, [], C) :- !, cw_field_ref(R, F, Ctx, C).
 cw_expr(binary(Op, A, B), Ctx, Pre, C) :-
@@ -622,10 +1043,16 @@ cw_expr(binary(Op, A, B), Ctx, Pre, C) :-
     ).
 cw_expr(binary(Op, A, B), Ctx, Pre, C) :-
     memberchk(Op, [eq, ne, lt, le, gt, ge]), !,
-    Ctx = ctx(_, Program, _, _, Locals, _),
+    Ctx = ctx(P, Program, _, _, Locals, _),
     program_expr_type(Program, Locals, A, TA),
     cw_expr(A, Ctx, PA, CA), cw_expr(B, Ctx, PB, CB), append(PA, PB, Pre),
-    (   TA == string
+    (   TA == string, cw_views
+    ->  %% (2.86.0) two views: their bytes, or their code points in order
+        (   Op == eq -> cw_need_s(s_eq), format(atom(C), '(~ws__eq ~w ~w)', [P, CA, CB])
+        ;   Op == ne -> cw_need_s(s_eq), format(atom(C), '(not (~ws__eq ~w ~w))', [P, CA, CB])
+        ;   cw_need_s(s_cmp), cw_cmp_op(Op, COp), format(atom(C), '(~w (~ws__cmp ~w ~w) 0)', [COp, P, CA, CB])
+        )
+    ;   TA == string
     ->  ( Op == eq -> format(atom(C), '(== 0 (strcmp ~w ~w))', [CA, CB])
         ; Op == ne -> format(atom(C), '(!= 0 (strcmp ~w ~w))', [CA, CB])
         ; cw_unsupported(string_order(Op)) )
@@ -648,9 +1075,76 @@ cw_expr(binary(Op, A, B), Ctx, Pre, C) :-
     ),
     format(atom(SX), '(set ~w ~w)', [X, CA]), format(atom(SY), '(set ~w ~w)', [Y, CB]),
     append([PA, [SX], PB, [SY, Chk, Set]], Pre), C = Z.
+%% (2.86.0) strings made and read where they are views: the operands
+%% from the first, each into a temporary of its own
+cw_expr(binary(concat, A, B), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, Program, _, _, Locals, _),
+    program_expr_type(Program, Locals, A, TA),
+    ( TA == string -> true ; cw_unsupported(concat(TA)) ),
+    cw_expr(A, Ctx, PA, CA), cw_expr(B, Ctx, PB, CB),
+    cw_ctype(P, string, ST), cw_temp(ST, X), cw_temp(ST, Y), cw_temp(ST, Z),
+    ( cw_s_fresh(B) -> TB = 1 ; TB = 0 ),
+    cw_need_s(s_cat), cw_s_raise(memory, R),
+    format(atom(L1), '(set ~w ~w)', [X, CA]),
+    format(atom(L2), '(set ~w ~w)', [Y, CB]),
+    format(atom(L3), '(if (not (~ws__cat ~w ~w ~w (aof ~w))) ~w)', [P, X, Y, TB, Z, R]),
+    append([PA, [L1], PB, [L2, L3]], Pre), C = Z.
+cw_expr(binary(code_at, S, I), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(S, Ctx, PS, CS), cw_expr(I, Ctx, PI, CI),
+    cw_ctype(P, string, ST), cw_temp(ST, X), cw_temp(i64, K), cw_temp(i64, Z),
+    cw_need_s(s_at), cw_s_raise(index_error, R),
+    format(atom(L1), '(set ~w ~w)', [X, CS]),
+    format(atom(L2), '(set ~w ~w)', [K, CI]),
+    format(atom(L3), '(set ~w (~ws__at ~w ~w))', [Z, P, X, K]),
+    format(atom(L4), '(if (< ~w 0) ~w)', [Z, R]),
+    append([PS, [L1], PI, [L2, L3, L4]], Pre), C = Z.
 cw_expr(binary(Op, _, _), _, _, _) :- !, cw_unsupported(Op).
 cw_expr(unary(not, A), Ctx, Pre, C) :- !,
     cw_expr(A, Ctx, Pre, CA), format(atom(C), '(not ~w)', [CA]).
+cw_expr(unary(len, S), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, Program, _, _, Locals, _),
+    program_expr_type(Program, Locals, S, TS),
+    ( TS == string -> true ; cw_unsupported(len(TS)) ),
+    cw_expr(S, Ctx, Pre, CS), cw_need_s(s_len),
+    format(atom(C), '(~ws__len ~w)', [P, CS]).
+cw_expr(unary(char, I), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(I, Ctx, PI, CI),
+    cw_ctype(P, string, ST), cw_temp(i64, K), cw_temp(ST, Z),
+    cw_need_s(s_char), cw_s_raise(invalid_code, R1), cw_s_raise(memory, R2),
+    format(atom(L1), '(set ~w ~w)', [K, CI]),
+    format(atom(L2), '(if (or (or (< ~w 1) (> ~w 1114111)) (and (>= ~w 55296) (<= ~w 57343))) ~w)', [K, K, K, K, R1]),
+    format(atom(L3), '(if (not (~ws__char ~w (aof ~w))) ~w)', [P, K, Z, R2]),
+    append(PI, [L1, L2, L3], Pre), C = Z.
+cw_expr(unary(str, I), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, Program, _, _, Locals, _),
+    program_expr_type(Program, Locals, I, TI),
+    ( TI == int -> true ; cw_unsupported(float) ),
+    cw_expr(I, Ctx, PI, CI),
+    cw_ctype(P, string, ST), cw_temp(ST, Z),
+    cw_need_s(s_digits), cw_s_raise(memory, R),
+    format(atom(L1), '(if (not (~ws__digits ~w (aof ~w))) ~w)', [P, CI, Z, R]),
+    append(PI, [L1], Pre), C = Z.
+cw_expr(unary(parse, S), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(S, Ctx, PS, CS),
+    cw_temp(i64, V), cw_temp(int, Q),
+    cw_need_s(s_parse), cw_s_raise(not_a_number, R),
+    format(atom(L1), '(set ~w (~ws__parse ~w (aof ~w)))', [Q, P, CS, V]),
+    format(atom(L2), '(if (== ~w 0) ~w)', [Q, R]),
+    format(atom(L3), '(if (< ~w 0) (return (coco_m_evaluation_error e "int_overflow")))', [Q]),
+    append(PS, [L1, L2, L3], Pre), C = V.
+cw_expr(slice(S, I, J), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(S, Ctx, PS, CS), cw_expr(I, Ctx, PI, CI), cw_expr(J, Ctx, PJ, CJ),
+    cw_ctype(P, string, ST), cw_temp(ST, X), cw_temp(i64, K1), cw_temp(i64, K2), cw_temp(ST, Z),
+    cw_need_s(s_slice), cw_s_raise(index_error, R),
+    format(atom(L1), '(set ~w ~w)', [X, CS]),
+    format(atom(L2), '(set ~w ~w)', [K1, CI]),
+    format(atom(L3), '(set ~w ~w)', [K2, CJ]),
+    format(atom(L4), '(if (not (~ws__slice ~w ~w ~w (aof ~w))) ~w)', [P, X, K1, K2, Z, R]),
+    append([PS, [L1], PI, [L2], PJ, [L3, L4]], Pre), C = Z.
 cw_expr(unary(Op, _), _, _, _) :- !, cw_unsupported(Op).
 %% terms
 cw_expr(t_is(K, A), Ctx, Pre, C) :- !,
@@ -666,7 +1160,7 @@ cw_expr(t_is(K, A), Ctx, Pre, C) :- !,
 cw_expr(atom_text(A), Ctx, Pre, C) :- !,
     cw_expr(A, Ctx, PA, CA), cw_temp('const char *', N), cw_kind_raise(term_kind, R),
     format(atom(L), '(block (set ~w (coco_m_atom e ~w)) (if (== ~w nil) ~w))', [N, CA, N, R]),
-    append(PA, [L], Pre), C = N.
+    append(PA, [L], Pre), cw_s_view(Ctx, N, C).
 cw_expr(int_value(A), Ctx, Pre, C) :- !,
     cw_expr(A, Ctx, PA, CA), cw_temp(i64, N), cw_kind_raise(term_kind, R),
     format(atom(L), '(if (not (coco_m_int e ~w (aof ~w))) ~w)', [CA, N, R]),
@@ -684,7 +1178,7 @@ cw_expr(functor_name(A), Ctx, Pre, C) :- !,
     format(atom(L1), '(set ~w ~w)', [T, CA]),
     format(atom(L2), '(set ~w (coco_m_functor e ~w nil))', [N, T]),
     format(atom(L3), '(if (or (== ~w nil) (~w_is_cons e ~w)) ~w)', [N, P, T, R]),
-    append(PA, [L1, L2, L3], Pre), C = N.
+    append(PA, [L1, L2, L3], Pre), cw_s_view(Ctx, N, C).
 cw_expr(functor_arity(A), Ctx, Pre, C) :- !,
     Ctx = ctx(P, _, _, _, _, _),
     cw_expr(A, Ctx, PA, CA), cw_temp(size_t, T), cw_temp(u32, U),
@@ -717,8 +1211,41 @@ cw_expr(unify(A, B), Ctx, Pre, C) :- !,
 cw_expr(same_cell(A, B), Ctx, Pre, C) :- !,
     cw_expr(A, Ctx, PA, CA), cw_expr(B, Ctx, PB, CB), append(PA, PB, Pre),
     format(atom(C), '(== ~w ~w)', [CA, CB]).
+cw_expr(t_atom(string(S)), _, [], C) :- !,
+    cw_string_text(S, CS), format(atom(C), '(coco_m_new_atom e ~w)', [CS]).
+%% (2.86.0) the atom of a view: its text as a C string first
+cw_expr(t_atom(S), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(S, Ctx, PS, CS),
+    cw_ctype(P, string, ST), cw_temp(ST, X), cw_temp('const char *', W),
+    cw_need_s(s_c), cw_s_raise(memory, R),
+    format(atom(L1), '(set ~w ~w)', [X, CS]),
+    format(atom(L2), '(set ~w (~ws__c ~w))', [W, P, X]),
+    format(atom(L3), '(if (== ~w nil) ~w)', [W, R]),
+    append(PS, [L1, L2, L3], Pre), format(atom(C), '(coco_m_new_atom e ~w)', [W]).
 cw_expr(t_atom(S), Ctx, Pre, C) :- !,
     cw_expr(S, Ctx, Pre, CS), format(atom(C), '(coco_m_new_atom e ~w)', [CS]).
+%% (2.86.0) a string term; the codes or the chars of a string in front of
+%% a term, in the machine's units (coco_m_codes_of); the text of an
+%% atomic term
+cw_expr(t_string(S), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(S, Ctx, Pre, CS), cw_need_s(s_t_string),
+    format(atom(C), '(~ws__t_string e ~w)', [P, CS]).
+cw_expr(t_codes(S, T), Ctx, Pre, C) :- cw_views, !,
+    cw_s_codes(S, T, 0, Ctx, Pre, C).
+cw_expr(t_chars(S, T), Ctx, Pre, C) :- cw_views, !,
+    cw_s_codes(S, T, 1, Ctx, Pre, C).
+cw_expr(atomic_text(A), Ctx, Pre, C) :- cw_views, !,
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(A, Ctx, PA, CA),
+    cw_ctype(P, string, ST), cw_temp(size_t, T), cw_temp(ST, Z), cw_temp(int, Q),
+    cw_need_s(s_atomic), cw_kind_raise(term_kind, R1), cw_s_raise(memory, R2),
+    format(atom(L1), '(set ~w ~w)', [T, CA]),
+    format(atom(L2), '(set ~w (~ws__atomic e ~w (aof ~w)))', [Q, P, T, Z]),
+    format(atom(L3), '(if (== ~w 0) ~w)', [Q, R1]),
+    format(atom(L4), '(if (< ~w 0) ~w)', [Q, R2]),
+    append(PA, [L1, L2, L3, L4], Pre), C = Z.
 cw_expr(t_int(I), Ctx, Pre, C) :- !,
     cw_expr(I, Ctx, Pre, CI), format(atom(C), '(coco_m_new_int e ~w)', [CI]).
 cw_expr(t_char(I), Ctx, Pre, C) :- !,
@@ -773,6 +1300,34 @@ cw_cell_read(A, Ctx, I, Pre, C) :-
 cw_kind_raise(term_kind, '(return (coco_m_error e "term_kind" "the program read a term of another kind"))').
 cw_kind_raise(index_error, '(return (coco_m_error e "index_error" "the program read an argument past the term"))').
 
+%% (2.86.0) the raises of a string made or read, as the reference throws
+%% program_error(K); memory refused is resource_error(memory)
+cw_s_raise(memory, '(return (coco_m_resource_error e "memory"))').
+cw_s_raise(index_error, '(return (coco_m_error e "index_error" "the program read past a string"))').
+cw_s_raise(invalid_code, '(return (coco_m_error e "invalid_code" "the program made a string of a code that is none"))').
+cw_s_raise(not_a_number, '(return (coco_m_error e "not_a_number" "the program read a number from a string that is none"))').
+
+%% a string a construct of the concat's operand made, which no one else
+%% holds: it may move back over the first operand's end
+cw_s_fresh(unary(char, _)).
+cw_s_fresh(unary(str, _)).
+cw_s_fresh(atomic_text(_)).
+
+%% a C string the SDK gave (an atom's name, a functor's) as the
+%% program's string: a view of it where strings are views
+cw_s_view(ctx(P, _, _, _, _, _), N, C) :-
+    (   cw_views -> cw_need_s(s_core), format(atom(C), '(~ws__lit ~w)', [P, N]) ; C = N ).
+
+%% the codes (0) or the chars (1) of a string in front of a term
+cw_s_codes(S, T, AsChars, Ctx, Pre, C) :-
+    Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(S, Ctx, PS, CS), cw_expr(T, Ctx, PT, CT),
+    cw_ctype(P, string, ST), cw_temp(ST, X), cw_temp(size_t, Y),
+    format(atom(L1), '(set ~w ~w)', [X, CS]),
+    format(atom(L2), '(set ~w ~w)', [Y, CT]),
+    append([PS, [L1], PT, [L2]], Pre),
+    format(atom(C), '(coco_m_codes_of e ($ ~w p) (cast size_t ($ ~w n)) ~w ~w)', [X, X, AsChars, Y]).
+
 cw_cmp_op(eq, '=='). cw_cmp_op(ne, '!='). cw_cmp_op(lt, '<').
 cw_cmp_op(le, '<='). cw_cmp_op(gt, '>'). cw_cmp_op(ge, '>=').
 
@@ -788,6 +1343,9 @@ cw_is(integer, A, _, [], C) :- !,
     cw_temp(i64, N), format(atom(C), '(coco_m_int e ~w (aof ~w))', [A, N]).
 cw_is(compound, A, _, [], C) :- !,
     cw_temp(u32, U), format(atom(C), '(and (!= (coco_m_functor e ~w (aof ~w)) nil) (> ~w 0))', [A, U, U]).
+%% (2.86.0) an atomic term: no variable, no compound ([] an atom)
+cw_is(atomic, A, _, [], C) :- !,
+    format(atom(C), '(and (not (coco_m_is_var e ~w)) (or (coco_m_is_atom e ~w) (== (coco_m_functor e ~w nil) nil)))', [A, A, A]).
 cw_is(callable, A, ctx(P, _, _, _, _, _), [], C) :- !,
     cw_need(is_nil), format(atom(C), '(and (!= (coco_m_functor e ~w nil) nil) (not (~w_is_nil e ~w)))', [A, P, A]).
 cw_is(K, _, _, _, _) :- cw_unsupported(t_is(K)).
@@ -834,11 +1392,20 @@ cw_host(H, As, Ctx, Pre, C) :-
     Ctx = ctx(_, program(_, Defs), _, _, _, _),
     memberchk(host(H, PTs, Ty), Defs),
     findall(param(x, PT), member(PT, PTs), Ps),
-    cw_args(As, Ps, Ctx, PA, CAs),
+    cw_args(As, Ps, Ctx, PA0, CAs0),
+    %% (2.86.0) where strings are views, a host takes a C string and
+    %% answers one
+    (   cw_views
+    ->  Ctx = ctx(P, _, _, _, _, _),
+        foldl(cw_host_arg(P), PTs, CAs0, CAs, [], PCs), append(PA0, PCs, PA)
+    ;   CAs = CAs0, PA = PA0
+    ),
     nb_getval('$cw_opts', Os),
     (   memberchk(hosts(Hs), Os), memberchk(H-plain, Hs) -> AL = CAs ; AL = ['e'|CAs] ),
     atomic_list_concat(AL, ' ', AT),
-    (   Ty == pred
+    (   Ty == string, cw_views
+    ->  Pre = PA, cw_need_s(s_core), format(atom(C), '(~ws__lit (~w ~w))', [P, H, AT])
+    ;   Ty == pred
     ->  cw_temp(size_t, Mk), cw_temp(int, Rc),
         format(atom(L1), '(set ~w (coco_m_mark e))', [Mk]),
         format(atom(L2), '(set ~w (~w ~w))', [Rc, H, AT]),
@@ -847,6 +1414,16 @@ cw_host(H, As, Ctx, Pre, C) :-
         append(PA, [L1, L2, L3, L4], Pre), format(atom(C), '(== ~w 1)', [Rc])
     ;   Pre = PA, format(atom(C), '(~w ~w)', [H, AT])
     ).
+
+%% a host's argument: a view as a C string (2.86.0)
+cw_host_arg(P, string, CA, W, Pre0, Pre) :- !,
+    cw_ctype(P, string, ST), cw_temp(ST, X), cw_temp('const char *', W),
+    cw_need_s(s_c), cw_s_raise(memory, R),
+    format(atom(L1), '(set ~w ~w)', [X, CA]),
+    format(atom(L2), '(set ~w (~ws__c ~w))', [W, P, X]),
+    format(atom(L3), '(if (== ~w nil) ~w)', [W, R]),
+    append(Pre0, [L1, L2, L3], Pre).
+cw_host_arg(_, _, CA, CA, Pre, Pre).
 
 cw_args([], [], _, [], []).
 cw_args([A|As], [param(_, T)|Ps], Ctx, Pre, [C|Cs]) :-
