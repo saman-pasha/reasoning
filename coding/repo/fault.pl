@@ -103,6 +103,28 @@ fr_run(G, P, entries(Es), Hs, T0, T, O) :-
         fr_out(Out, O)
     ;   T = T0, O = unknown
     ).
+%% (2.83.0) a nondeterministic predicate of a system: its entries are its
+%% first call's function and its redo's, '$Name_first'/(Arity + 1) and
+%% '$Name_next'/(Arity + 2), which the target's three clauses run: the
+%% first call, then each context tried on a copy of the arguments, the
+%% arguments unified with what it bound (swipl_ir:swipl_redo_clauses/3).
+%% Its first answer is the goal's outcome, 10000 tries at most. Through
+%% 2.82.0 such a goal was unknown.
+fr_run(G, P, entries(Es), Hs, T0, T, O) :-
+    compound(G), functor(G, Name, Arity),
+    A1 is Arity + 1, A2 is Arity + 2,
+    atomic_list_concat(['$', Name, '_first'], N1), atomic_list_concat(['$', Name, '_next'], N2),
+    memberchk(N1/A1-F1, Es), memberchk(N2/A2-F2, Es), !,
+    G =.. [_|Args],
+    append(Args, [C], As1),
+    fr_call(P, F1, As1, Hs, T0, T1, Out1),
+    (   Out1 == succeeded
+    ->  (   C == det -> T = T1, O = succeeded
+        ;   integer(C) -> fr_redo(C, Args, P, F2, Hs, T1, T, 10000, O)
+        ;   T = T1, O = unknown
+        )
+    ;   T = T1, fr_out(Out1, O)
+    ).
 fr_run(G, P, Name/Arity, Hs, T0, T, O) :-
     compound(G), functor(G, Name, Arity), !,
     G =.. [_|Args],
@@ -477,3 +499,23 @@ fr_int_suffix(RCs, N) :-
 
 fr_digits([C|Cs], [C|Ds], R) :- C >= 0'0, C =< 0'9, !, fr_digits(Cs, Ds, R).
 fr_digits(R, [], R).
+%% (2.83.0) the redo from context C0: a try on a copy of the arguments,
+%% the arguments unified with it, else the next context
+fr_redo(_, _, _, _, _, T, T, 0, unknown) :- !.
+fr_redo(C0, Args, P, F2, Hs, T0, T, K, O) :-
+    copy_term(Args, Bs),
+    append([C0|Bs], [C], As),
+    fr_call(P, F2, As, Hs, T0, T1, Out),
+    (   Out == succeeded
+    ->  (   Args = Bs -> T = T1, O = succeeded
+        ;   C == det -> T = T1, O = failed
+        ;   integer(C) -> K1 is K - 1, fr_redo(C, Args, P, F2, Hs, T1, T, K1, O)
+        ;   T = T1, O = unknown
+        )
+    ;   T = T1, fr_out(Out, O)
+    ).
+
+%% a function of the program called with the hosts and the tables
+fr_call(P, Fn, Args, Hs, T0, T, Out) :-
+    (   T0 == none -> Os = [hosts(Hs), tables_out(T)] ; Os = [hosts(Hs), tables(T0), tables_out(T)] ),
+    program_call(P, Fn, Args, Os, Out).

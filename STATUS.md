@@ -12,6 +12,36 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.83.0: the fault finder runs an enumeration's goals
+
+NOTDONE.md's fault finder entry: a goal of an enumeration
+(current_char_conversion/2 with its first argument unbound) was unknown
+to the reference, its first and next functions taking more arguments than
+its goal, so no fault on the path of such a goal could be found.
+
+Now the reference runs such a goal as the target's three clauses run the
+two functions (`fr_run/7` over `'$Name_first'/(Arity + 1)` and
+`'$Name_next'/(Arity + 2)`, `fr_redo/9`; swipl_ir's
+`swipl_redo_clauses/3` writes those clauses): the first call; where it
+answers alone (`det`), its answer; else each context tried on a copy of
+the arguments, the arguments unified with what the try bound, the next
+context where they do not unify, the tables passed from each call to the
+next. The goal's outcome is its first answer, 10 000 tries at most (a
+goal after it in a conjunction does not backtrack into it, as for every
+goal of the reference).
+
+Its checks: test/repo.pl, the system kind's fault section: seven goals
+of char_conversion/2 and current_char_conversion/2 -- an enumeration, a
+findall of it, one after a char_conversion/2 that the enumeration must
+find, a lookup that fails, a raise, a lookup that answers alone, and an
+enumeration whose binding the next goal reads -- run in
+the reference of the program made from swipl's C, each outcome as swipl
+9.0.4 answers it (a process a goal).
+
+PROVED: test/repo.pl GREEN (343 checks); `run-tests.sh version` GREEN;
+two arms RED (the enumeration's clause taken out; the arguments not
+unified with a try's, so a binding the next goal reads is lost).
+
 ## 2.82.0: the fault finder searches values read or compared
 
 NOTDONE.md's fault finder entry: its candidates were the meanings of a

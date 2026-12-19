@@ -1815,6 +1815,28 @@ kinds_system_fault :-
                  [k-[yes, no]], Es, R2),
     check('the fault finder over a system''s entries: the fact on the path to a wrong answer of one predicate is changed, the other''s goal kept',
           R2, fault([change(k, no, yes, [1])], [], [1], [1])),
+    %% (2.83.0) an enumeration's goals run by its first call's function and
+    %% its redo's, as the target's three clauses run them; each outcome as
+    %% swipl's (a process a goal, so that no goal sees another's table)
+    SpecE = system([char_conversion/2-pl_char_conversion, current_char_conversion/2-pl_current_char_conversion],
+                   'coding/repo/fixtures/swipl_char_conversion.c', 'coding/repo/fixtures/swipl_setup.c'),
+    sk_program(SpecE, SR),
+    (   SR = program(SPr, SEs, _, _)
+    ->  findall(N/Ar-Fn, member(entry(N, Ar, Fn), SEs), SE2),
+        EGs = ['current_char_conversion(X, Y)', 'findall(X-Y, current_char_conversion(X, Y), L)',
+               '(char_conversion(a, b), current_char_conversion(X, b))', '(char_conversion(a, b), current_char_conversion(a, c))',
+               'current_char_conversion(X, ab)', 'current_char_conversion(a, X)', '(current_char_conversion(X, b), char_conversion(X, c))'],
+        findall(EO, ( member(EG, EGs), fault_outcome(SPr, entries(SE2), EG, EO) ), EOs),
+        (   have_swipl
+        ->  findall(SO, ( member(EG, EGs),
+                          format(atom(ECmd), 'LC_ALL=C.UTF-8 swipl -q -g "catch(( ~w -> R = succeeded ; R = failed ), error(E, _), R = raised(E)), writeq(R), nl" -t halt', [EG]),
+                          proc_run(ECmd, 60000, ECs, _), atom_codes(EA, ECs), term_to_atom(SO, EA) ), SOs),
+            check('an enumeration''s goals run in the reference by its first call''s and its redo''s functions, as the target''s three clauses run them, each outcome as swipl''s (2.83.0: unknown)',
+                  EOs, SOs)
+        ;   format("  SKIP: swipl 9.0.4 is not installed: the enumeration's outcomes~n", [])
+        )
+    ;   check('the char_conversion program made', SR, program)
+    ),
     %% the loop's own, on the char_conversion program: a goal the target
     %% answered as the reference does and swipl otherwise is its target
     scratch(Dir),
