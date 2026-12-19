@@ -86,8 +86,10 @@ out of this file; when a release finds a new one, it comes here.
   Prolog half can call: by design no host is written there. PL_get_text() is read with any flags of its six
   classes, with CVT_EXCEPTION since 2.74.0 (through 2.73.0 CVT_ATOMIC
   alone) and with none since 2.77.0 (the call FALSE where the term is no
-  text); CVT_VARIABLE, the CVT_WRITE flags and CVT_VARNOFAIL stay open,
-  and a list's code 0 or surrogate raises invalid_code in the IR, whose
+  text), and since 2.81.0 with CVT_VARIABLE, the three write flags and
+  CVT_VARNOFAIL (its 2 in a condition and in a switch, as swipl's
+  string_x() reads it), each held to swipl's own PL_get_text(); a list's
+  code 0 or surrogate raises invalid_code in the IR, whose
   strings hold neither, where swipl makes the text.
 - **swipl's own C read whole by cicilang** (2.37.0; measured again at
   2.57.1 with cicilang 1.6.165): coding/repo/c_facts.pl reads the

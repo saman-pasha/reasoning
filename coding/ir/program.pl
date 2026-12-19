@@ -178,6 +178,10 @@
 %% (PL_get_text's CVT_STRING in PL_get_char()); atomic_text(T) (since
 %% 2.45.0), the text of an atomic term as swipl writes it (an atom's name,
 %% a string itself, a number), term_kind of any other;
+%% written_text(T), quoted_text(T) and canonical_text(T) (since 2.81.0),
+%% the text of any term as swipl's PL_get_text() writes it under
+%% CVT_WRITE, CVT_WRITEQ and CVT_WRITE_CANONICAL (write_term/2 with
+%% numbervars(true); and quoted(true); and ignore_ops(true));
 %% functor_name(T) and functor_arity(T) of an atom ([] too, since 2.69.0:
 %% swipl's PL_get_name_arity() takes it, as atom_text does) or a compound
 %% that is no list cell; arg(I, T), from 1; head(T), tail(T) of a list cell;
@@ -706,6 +710,9 @@ pgc_term_expr(int_value(A), [A], [term], int).
 pgc_term_expr(atom_char(A), [A], [term], int).
 pgc_term_expr(string_char(A), [A], [term], int).
 pgc_term_expr(atomic_text(A), [A], [term], string).
+pgc_term_expr(written_text(A), [A], [term], string).
+pgc_term_expr(quoted_text(A), [A], [term], string).
+pgc_term_expr(canonical_text(A), [A], [term], string).
 pgc_term_expr(functor_name(A), [A], [term], string).
 pgc_term_expr(functor_arity(A), [A], [term], int).
 pgc_term_expr(arg(I, A), [I, A], [int, term], term).
@@ -974,6 +981,7 @@ pgy_body_term(X) :-
 pgy_term_construct(t_atom/1). pgy_term_construct(t_string/1). pgy_term_construct(t_int/1).
 pgy_term_construct(t_char/1). pgy_term_construct(atom_char/1). pgy_term_construct(string_char/1).
 pgy_term_construct(t_codes/2). pgy_term_construct(t_chars/2). pgy_term_construct(atomic_text/1).
+pgy_term_construct(written_text/1). pgy_term_construct(quoted_text/1). pgy_term_construct(canonical_text/1).
 pgy_term_construct(t_cons/2). pgy_term_construct(t_compound/2). pgy_term_construct(t_is/2).
 pgy_term_construct(atom_text/1). pgy_term_construct(int_value/1). pgy_term_construct(functor_name/1).
 pgy_term_construct(functor_arity/1). pgy_term_construct(arg/2). pgy_term_construct(head/1).
@@ -1455,6 +1463,12 @@ pgi_eval(atomic_text(A), Defs, Env, X) :-
     ;   atomic(XA) -> format(string(X), '~w', [XA])
     ;   throw(program_error(term_kind))
     ).
+pgi_eval(written_text(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA), pgi_written(XA, [numbervars(true)], X).
+pgi_eval(quoted_text(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA), pgi_written(XA, [quoted(true), numbervars(true)], X).
+pgi_eval(canonical_text(A), Defs, Env, X) :-
+    pgi_eval(A, Defs, Env, XA), pgi_written(XA, [quoted(true), ignore_ops(true), numbervars(true)], X).
 pgi_eval(atom_char(A), Defs, Env, X) :-
     pgi_eval(A, Defs, Env, XA),
     (   atom(XA) -> ( atom_length(XA, 1) -> char_code(XA, X) ; X = -1 )
@@ -1760,3 +1774,7 @@ pgi_unary(parse, S, X) :-
 %% Digits gathered below zero, so the least int is reached: a positive
 %% number is then negated, and past 2^63 - 1 raises int_overflow.
 pgi_digit(D, V0, V) :- V is V0 * 10 - (D - 0'0).
+
+%% (2.81.0) a term written to a string with write_term/2's options
+pgi_written(T, Os, S) :-
+    with_output_to(string(S), write_term(T, Os)).

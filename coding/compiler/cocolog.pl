@@ -1526,6 +1526,9 @@ pgk_term_reader(t_codes(S, R), t_codes, [S, R], [string, term], term, 'List').
 pgk_term_reader(t_chars(S, R), t_chars, [S, R], [string, term], term, 'List').
 pgk_term_reader(atom_text(A), atom_text, [A], [term], string, 'Text').
 pgk_term_reader(atomic_text(A), atomic_text, [A], [term], string, 'Text').
+pgk_term_reader(written_text(A), written_text, [A], [term], string, 'Text').
+pgk_term_reader(quoted_text(A), quoted_text, [A], [term], string, 'Text').
+pgk_term_reader(canonical_text(A), canonical_text, [A], [term], string, 'Text').
 pgk_term_reader(atom_char(A), atom_char, [A], [term], int, 'Code').
 pgk_term_reader(string_char(A), string_char, [A], [term], int, 'Code').
 pgk_term_reader(int_value(A), int_value, [A], [term], int, 'Int').
@@ -1613,7 +1616,7 @@ pgk_table_types(x(program(_, Defs), _, _), Tb, KT, VT, TN) :-
 
 pgk_sys_helper_name(N) :-
     memberchk(N, [raise, code_at, slice, char, str, parse, digit, t_char, t_codes, t_chars, table_get, table_has,
-                  atom_text, atomic_text, atom_char, string_char, int_value, functor_name, functor_arity,
+                  atom_text, atomic_text, written_text, quoted_text, canonical_text, atom_char, string_char, int_value, functor_name, functor_arity,
                   arg_of, head_of, tail_of]).
 
 %% The helpers of systems code, each written once with its base names; the
@@ -1679,6 +1682,14 @@ pgk_sys_helper(atomic_text, _,
                      ;   atomic(A) -> format(string(S), '~w', [A])
                      ;   throw(program_error(term_kind))
                      ) )).
+%% (2.81.0) any term written, as PL_get_text's CVT_WRITE, CVT_WRITEQ and
+%% CVT_WRITE_CANONICAL write it
+pgk_sys_helper(written_text, _,
+               ( written_text(A, S) :- with_output_to(string(S), write_term(A, [numbervars(true)])) )).
+pgk_sys_helper(quoted_text, _,
+               ( quoted_text(A, S) :- with_output_to(string(S), write_term(A, [quoted(true), numbervars(true)])) )).
+pgk_sys_helper(canonical_text, _,
+               ( canonical_text(A, S) :- with_output_to(string(S), write_term(A, [quoted(true), ignore_ops(true), numbervars(true)])) )).
 pgk_sys_helper(atom_char, _,
                ( atom_char(A, C) :-
                      (   atom(A) -> ( atom_length(A, 1) -> char_code(A, C) ; C = -1 )

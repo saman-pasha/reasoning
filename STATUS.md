@@ -12,6 +12,57 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.81.0: PL_get_text()'s other flags, held to swipl's own
+
+NOTDONE.md's text kind entry: PL_get_text() was read with any flags of
+its six classes, with or without CVT_EXCEPTION; CVT_VARIABLE, the CVT_WRITE
+flags and CVT_VARNOFAIL stayed open.
+
+**The write flags and CVT_VARIABLE** (`si_text_body/2`). Under
+CVT_WRITE, CVT_WRITE_CANONICAL or CVT_WRITEQ a term that no class reads
+is written as swipl's PL_get_text() writes it (write_term/2 with
+numbervars(true); and quoted(true); and ignore_ops(true)), at each place
+where swipl's C goes to its write: a variable, a compound, a list that
+is no text (an element out of range, a partial list, an improper tail),
+`[]` under CVT_ATOM alone. Under CVT_VARIABLE a variable is its name,
+where CVT_LIST is not given (swipl reads a list first). The IR has three
+term readers for this, `written_text/1`, `quoted_text/1` and
+`canonical_text/1` (the checker, the reference, the Cocolog writer's
+helpers); the Cicili writer writes no string, so such a program is a
+Prolog half's, as every program with text is.
+
+**CVT_VARNOFAIL** (`si_cvt_helper_var/3`). The call returns 2 where the
+term can bind: a variable, or a list whose tail or element is one. Its
+status is a helper of its own (`pl_get_text_stM`, 1, 2, and 0 or the
+raise of CVT_EXCEPTION), its text the helper of 2.77.0 (`""` where it
+can bind). In a condition the 2 holds as TRUE does. A switch on the call,
+as swipl's string_x() (string_codes/2 and its kin) reads it -- case
+TRUE, case FALSE, and what follows the switch where it can bind -- is an
+if each case on the status (`si_switch_cases/2`); a case that falls into
+the next is open.
+
+**A finding of the tests: `[]` under CVT_ATOM alone is no text.** swipl 7
+keeps `[]` apart from the atom `'[]'`, and its PL_get_text() raises
+type_error(atom, []) there (`normalize_space(atom(A), [])` does); the
+helpers of 2.45.0 and 2.74.0 gave "[]". They raise now; with CVT_LIST
+`[]` is the empty text, as before.
+
+Its checks: test/repo.pl, PL_get_text's section: the write flags'
+helper named; a C function of CVT_WRITE translated and run, every term
+read; a switch of CVT_ALL|CVT_EXCEPTION|CVT_VARNOFAIL translated and run,
+each outcome as swipl's string_codes/2 answers; the 2 in a condition;
+and nine masks of the new flags (CVT_ATOMIC among them) on 33 terms, 297
+lines held to swipl's own PL_get_text() -- coding/repo/fixtures/cvt_get.c,
+a foreign library swipl-ld builds with clang, read through
+PL_get_nchars() -- in the IR's reference and, for the masks with
+CVT_EXCEPTION, as the Cocolog writer's clauses run in Cocolog. A variable's
+name is each system's own (`_123`, `_G123`): both are written `_`.
+
+PROVED: test/repo.pl GREEN (340 checks); `run-tests.sh version`, `coding`
+and `program` GREEN; five arms RED (CVT_VARNOFAIL's helpers taken out;
+the switch taken out; the write flags not read; `[]` read as "[]" again;
+the Cocolog writer's written_text with no numbervars).
+
 ## 2.80.0: the project frame for a loop whose model writes the edits
 
 NOTDONE.md's project frame entry: the loop ran as a project (PMBOK's

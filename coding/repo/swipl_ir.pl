@@ -171,6 +171,7 @@ swipl_api_helper(pl_get_char,
 swipl_api_helper(pl_get_text_atomic,
     function(pl_get_text_atomic, [param(t, term)], string, [
         if(t_is(var, var(t)), [throw(t_atom(string("instantiation_error")))], []),
+        if(t_is(nil, var(t)), [throw(t_compound(string("type_error"), [t_atom(string("atom")), var(t)]))], []),
         if(t_is(atomic, var(t)), [return(atomic_text(var(t)))], []),
         throw(t_compound(string("type_error"), [t_atom(string("atomic")), var(t)]))
     ])).
@@ -197,25 +198,16 @@ swipl_api_helper(H, Def) :-
 %% whether it reads, pl_get_text_nxM the text it reads or "" (the text a
 %% FALSE call leaves, which the C reads no further): the helper above with
 %% each raise an answer of false, or of "".
-swipl_api_helper(H, function(H, Ps, T, Body)) :-
+swipl_api_helper(H, function(H, [param(t, term)], T, Body)) :-
     atom(H),
     (   atom_concat(pl_get_text_ok, MA, H) -> How = ok, T = bool
     ;   atom_concat(pl_get_text_nx, MA, H) -> How = nx, T = string
+    ;   atom_concat(pl_get_text_st, MA, H) -> How = st(E), T = int
     ),
-    catch(atom_number(MA, M), _, fail), integer(M),
-    si_text_helper(H, M, function(_, Ps, _, Body0)),
-    si_text_try(How, Body0, Body).
-
-si_text_try(How, Ss0, Ss) :- maplist(si_text_try_stmt(How), Ss0, Ss).
-
-si_text_try_stmt(ok, throw(_), return(bool(false))) :- !.
-si_text_try_stmt(nx, throw(_), return(string(""))) :- !.
-si_text_try_stmt(ok, return(_), return(bool(true))) :- !.
-si_text_try_stmt(How, if(C, A0, B0), if(C, A, B)) :- !,
-    si_text_try(How, A0, A), si_text_try(How, B0, B).
-si_text_try_stmt(How, while(C, B0), while(C, B)) :- !,
-    si_text_try(How, B0, B).
-si_text_try_stmt(_, S, S).
+    catch(atom_number(MA, M0), _, fail), integer(M0),
+    (   How = st(E) -> ( M0 /\ 4096 =\= 0 -> E = true ; E = false ), M is M0 /\ 4095 ; M = M0 ),
+    si_text_body(M, Body0),
+    si_text_end(How, Body0, Body).
 
 swipl_api_helper(unicode_separator,
     function(unicode_separator, [param(c, int)], bool, [
@@ -677,6 +669,19 @@ si_stmt_(if(C, Th, El), Ctx, Ir) :- !,
     si_stmts(El, Ctx, IEl0), exclude(==(skip), IEl0, IEl),
     Ir = if(IC, ITh, IEl).
 si_stmt_(block(Ss), Ctx, Ir) :- !, si_stmts(Ss, Ctx, Ir).
+%% (2.81.0) a switch on PL_get_text() with CVT_VARNOFAIL (swipl's
+%% string_x(): case TRUE, case FALSE, and what follows the switch where it
+%% can bind): its status and its text read first, the cases an if each on
+%% the status, a case its statements to a break or a return; a case that
+%% falls into the next one is open
+si_stmt_(switch(call(id(F), [T, un('&', id(V)), Fl]), Body), Ctx, Ir) :-
+    swipl_api(getter_text(F, 3), _), si_cvt_helper_var(Fl, HSt, HNx), !,
+    si_term_arg(T, Ctx, IT),
+    atom_concat(V, '_status', Rc),
+    si_env_add(V, string),
+    si_switch_cases(Body, Cases),
+    si_switch_ifs(Cases, Rc, Ctx, Ifs),
+    append([assign(V, call(HNx, [IT])), assign(Rc, call(HSt, [IT]))], Ifs, Ir).
 si_stmt_(S, _, _) :-
     si_names(S, Names), throw(si_open(system, Names)).
 
@@ -746,11 +751,37 @@ si_cvt_bits('CVT_NUMBER', 48).
 si_cvt_bits('CVT_ATOMIC', 51).
 si_cvt_bits('CVT_ALL', 55).
 si_cvt_bits('CVT_EXCEPTION', 0).
+%% (2.81.0) a variable's name, the term written, and the call that returns
+%% 2 where the term can bind
+si_cvt_bits('CVT_VARIABLE', 64).
+si_cvt_bits('CVT_WRITE', 128).
+si_cvt_bits('CVT_WRITE_CANONICAL', 256).
+si_cvt_bits('CVT_WRITEQ', 512).
+si_cvt_bits('CVT_VARNOFAIL', 0).
+
+%% the mask of a call's flag names
+si_cvt_mask(Ns, Mask) :-
+    forall(member(N, Ns), si_cvt_bits(N, _)),
+    foldl([N, M0, M]>>( si_cvt_bits(N, B), M is M0 \/ B ), Ns, 0, Mask),
+    Mask =\= 0.
+
+%% (2.81.0) the helpers of a call's flags with CVT_VARNOFAIL: the status
+%% (1 the text read, 2 the term can bind, 0 or the raise of CVT_EXCEPTION
+%% where it is no text; its mask with 4096 where CVT_EXCEPTION is given)
+%% and the text read, "" where none
+si_cvt_helper_var(Fl, HSt, HNx) :-
+    si_cvt_flags(Fl, Ns),
+    memberchk('CVT_VARNOFAIL', Ns),
+    si_cvt_mask(Ns, Mask),
+    ( memberchk('CVT_EXCEPTION', Ns) -> MS is Mask \/ 4096 ; MS = Mask ),
+    format(atom(HSt), 'pl_get_text_st~w', [MS]),
+    format(atom(HNx), 'pl_get_text_nx~w', [Mask]).
 
 %% (2.77.0) the helpers of a call's flags with no CVT_EXCEPTION
 si_cvt_helper_try(Fl, HOk, HNx) :-
     si_cvt_flags(Fl, Ns),
     \+ memberchk('CVT_EXCEPTION', Ns),
+    \+ memberchk('CVT_VARNOFAIL', Ns),
     forall(member(N, Ns), si_cvt_bits(N, _)),
     foldl([N, M0, M]>>( si_cvt_bits(N, B), M is M0 \/ B ), Ns, 0, Mask),
     Mask =\= 0,
@@ -761,16 +792,45 @@ si_cvt_helper_try(Fl, HOk, HNx) :-
 si_cvt_helper(Fl, H) :-
     si_cvt_flags(Fl, Ns),
     memberchk('CVT_EXCEPTION', Ns),
+    \+ memberchk('CVT_VARNOFAIL', Ns),
     forall(member(N, Ns), si_cvt_bits(N, _)),
     foldl([N, M0, M]>>( si_cvt_bits(N, B), M is M0 \/ B ), Ns, 0, Mask),
     Mask =\= 0,
     (   Mask =:= 51 -> H = pl_get_text_atomic ; format(atom(H), 'pl_get_text_m~w', [Mask]) ).
 
 si_text_helper(H, M, function(H, [param(t, term)], string, Body)) :-
+    si_text_body(M, Body0),
+    si_text_end(ex, Body0, Body).
+
+%% (2.81.0) the body of a helper of mask M, as swipl's PL_get_text()
+%% reads: `bind2' where the call returns 2 under CVT_VARNOFAIL (a
+%% variable, a partial list), each a raise elsewhere; a variable's name
+%% under CVT_VARIABLE (not with CVT_LIST, whose list reading comes first);
+%% and under CVT_WRITE, CVT_WRITE_CANONICAL or CVT_WRITEQ (W) the term
+%% written wherever no class reads it
+si_text_body(M, Body) :-
     TE = t_atom(string("instantiation_error")),
+    (   M /\ 512 =\= 0 -> W = quoted_text
+    ;   M /\ 256 =\= 0 -> W = canonical_text
+    ;   M /\ 128 =\= 0 -> W = written_text
+    ;   W = none
+    ),
+    (   W == none -> Wr = [] ; Wt =.. [W, var(t)], Wr = [return(Wt)] ),
+    (   W == none -> Bind = [bind2] ; Bind = Wr ),
+    (   M /\ 4 =\= 0 -> VarS = Bind
+    ;   M /\ 64 =\= 0 -> VarS = [return(written_text(var(t)))]
+    ;   W \== none -> VarS = Wr
+    ;   VarS = [bind2]
+    ),
+    %% `[]', which swipl 7 keeps apart from the atom '[]': the empty text where
+    %% CVT_LIST is given; else (2.81.0) no text of CVT_ATOM's, its
+    %% type_error(atom, []) as swipl's (through 2.80.0 "[]"), or written
     (   M /\ 1 =\= 0
-    ->  (   M /\ 4 =\= 0 -> NilR = string("") ; NilR = atom_text(var(t)) ),
-        BA = [if(t_is(nil, var(t)), [return(NilR)], []),
+    ->  (   M /\ 4 =\= 0 -> NilS = [return(string(""))]
+        ;   W \== none -> NilS = Wr
+        ;   NilS = [throw(t_compound(string("type_error"), [t_atom(string("atom")), var(t)]))]
+        ),
+        BA = [if(t_is(nil, var(t)), NilS, []),
               if(t_is(atom, var(t)), [return(atom_text(var(t)))], [])]
     ;   BA = []
     ),
@@ -780,6 +840,10 @@ si_text_helper(H, M, function(H, [param(t, term)], string, Body)) :-
     (   M /\ 4 =\= 0
     ->  Code = t_compound(string("type_error"), [t_atom(string("character_code")), var(h)]),
         Char = t_compound(string("type_error"), [t_atom(string("character")), var(h)]),
+        (   W == none
+        ->  Bad = [if(binary(or, var(first), var(codes)), [throw(Code)], [throw(Char)])], ElVar = [bind2]
+        ;   Bad = Wr, ElVar = Wr
+        ),
         BL = [if(t_is(nil, var(t)), [return(string(""))], []),
               if(t_is(cons, var(t)),
                  [ assign(l, var(t)),
@@ -793,14 +857,13 @@ si_text_helper(H, M, function(H, [param(t, term)], string, Body)) :-
                               [ if(t_is(integer, var(h)), [assign(c, int_value(var(h)))], []) ],
                               [ if(t_is(atom, var(h)), [assign(c, atom_char(var(h)))], []) ]),
                            if(binary(or, binary(lt, var(c), int(0)), binary(gt, var(c), int(1114111))),
-                              [ if(t_is(var, var(h)), [throw(TE)], []),
-                                if(binary(or, var(first), var(codes)), [throw(Code)], [throw(Char)]) ],
+                              [ if(t_is(var, var(h)), ElVar, []) | Bad ],
                               []),
                            assign(s, binary(concat, var(s), unary(char, var(c)))),
                            assign(first, bool(false)),
                            assign(l, tail(var(l))) ]),
                    if(t_is(nil, var(l)), [return(var(s))], []),
-                   if(t_is(var, var(l)), [throw(TE)], []) ],
+                   if(t_is(var, var(l)), Bind, []) | Wr ],
                  [])]
     ;   BL = []
     ),
@@ -809,8 +872,34 @@ si_text_helper(H, M, function(H, [param(t, term)], string, Body)) :-
     ;   M /\ 48 =\= 0 -> Exp = "atomic"
     ;   Exp = "atom"
     ),
-    append([[if(t_is(var, var(t)), [throw(TE)], [])], BA, BS, BI, BF, BL,
-            [throw(t_compound(string("type_error"), [t_atom(string(Exp)), var(t)]))]], Body).
+    (   W == none -> End = [throw(t_compound(string("type_error"), [t_atom(string(Exp)), var(t)]))] ; End = Wr ),
+    append([[if(t_is(var, var(t)), VarS, [])], BA, BS, BI, BF, BL, End], Body0),
+    si_text_bind(Body0, TE, Body).
+
+%% the `bind2' of a body kept for the mode to read: a raise of TE in the
+%% body's own form, bind2(TE)
+si_text_bind(X, TE, Y) :- is_list(X), !, maplist([A, B]>>si_text_bind(A, TE, B), X, Y).
+si_text_bind(bind2, TE, bind2(TE)) :- !.
+si_text_bind(if(C, A0, B0), TE, if(C, A, B)) :- !, si_text_bind(A0, TE, A), si_text_bind(B0, TE, B).
+si_text_bind(while(C, B0), TE, while(C, B)) :- !, si_text_bind(B0, TE, B).
+si_text_bind(S, _, S).
+
+%% a body made a helper's of mode How: ex the text, raising (bind2 the
+%% instantiation error); ok whether it reads (2.77.0); nx the text or ""
+%% (2.77.0); st(E) the status of CVT_VARNOFAIL, E whether it raises
+si_text_end(How, X, Y) :- is_list(X), !, maplist([A, B]>>si_text_end(How, A, B), X, Y).
+si_text_end(How, if(C, A0, B0), if(C, A, B)) :- !, si_text_end(How, A0, A), si_text_end(How, B0, B).
+si_text_end(How, while(C, B0), while(C, B)) :- !, si_text_end(How, B0, B).
+si_text_end(ex, bind2(TE), throw(TE)) :- !.
+si_text_end(ok, bind2(_), return(bool(false))) :- !.
+si_text_end(ok, throw(_), return(bool(false))) :- !.
+si_text_end(ok, return(_), return(bool(true))) :- !.
+si_text_end(nx, bind2(_), return(string(""))) :- !.
+si_text_end(nx, throw(_), return(string(""))) :- !.
+si_text_end(st(_), bind2(_), return(int(2))) :- !.
+si_text_end(st(_), return(_), return(int(1))) :- !.
+si_text_end(st(false), throw(_), return(int(0))) :- !.
+si_text_end(_, S, S).
 
 %% (2.45.0) `(rc = f(...))' as a condition: the assignment made before
 %% it, the condition the local's truth
@@ -827,6 +916,11 @@ si_cond(call(id(F), [T, un('&', id(V)), Fl]), Ctx, _, IC) :-
     ;   si_cvt_helper_try(Fl, HOk, HNx)
     ->  %% (2.77.0) no CVT_EXCEPTION: the condition is whether it reads
         si_term_arg(T, Ctx, IT), si_pre_add(assign(V, call(HNx, [IT]))), IC = call(HOk, [IT])
+    ;   si_cvt_helper_var(Fl, HSt, HNx)
+    ->  %% (2.81.0) CVT_VARNOFAIL: the call's 2 (the term can bind) holds
+        %% as its TRUE does; the text read, "" where it can bind
+        si_term_arg(T, Ctx, IT), si_pre_add(assign(V, call(HNx, [IT]))),
+        IC = binary(ne, call(HSt, [IT]), int(0))
     ;   throw(si_open(system, [F]))
     ),
     si_env_add(V, string).
@@ -2587,3 +2681,45 @@ swipl_redo_clauses(Name, Arity, [L1, L2, L3]) :-
     format(atom(L2), '~q(det, ~w) :- !.', [N3, UT]),
     format(atom(L3), '~q(C0, ~w) :- copy_term(f(~w), f(~w)), ~q(C0, ~w, C), ( f(~w) = f(~w) ; C \\== det, ~q(C, ~w) ).',
            [N3, AT, AT, BT, N2, BT, AT, BT, N3, AT]).
+
+%% (2.81.0) a switch's body as cases, each Value-Statements: TRUE 1,
+%% FALSE 0, a number itself, default `default'; the statements up to a
+%% `break' (dropped) or a return, a case whose statements end in neither
+%% (it falls into the next) open
+si_switch_cases(Body, Cases) :-
+    si_switch_groups(Body, Gs),
+    maplist(si_switch_case, Gs, Cases).
+
+si_switch_groups([], []).
+si_switch_groups([L|Ss], [L-Gs|Rest]) :-
+    ( L = case(_) ; L == default ), !,
+    si_until_label(Ss, Gs0),
+    ( Gs0 = [block(B)] -> Gs = B ; Gs = Gs0 ),
+    length(Gs0, N), length(Pre, N), append(Pre, After, Ss),
+    si_switch_groups(After, Rest).
+si_switch_groups([S|_], _) :- throw(si_open(system, [S])).
+
+si_switch_case(case(X)-Ss0, V-Ss) :- !,
+    (   X = id('TRUE') -> V = 1
+    ;   X = id('FALSE') -> V = 0
+    ;   X = num(V) -> true
+    ;   throw(si_open(system, [X]))
+    ),
+    si_switch_end(Ss0, Ss).
+si_switch_case(default-Ss0, default-Ss) :- si_switch_end(Ss0, Ss).
+
+si_switch_end(Ss0, Ss) :-
+    (   append(Ss, [break], Ss0) -> true
+    ;   last(Ss0, R), ( R = return(_) ; R == return ) -> Ss = Ss0
+    ;   throw(si_open(system, [fallthrough]))
+    ).
+
+%% the cases an if chain on the status Rc, default last
+si_switch_ifs(Cases, Rc, Ctx, Ifs) :-
+    (   select(default-DSs, Cases, Cs) -> si_stmts(DSs, Ctx, DIr) ; Cs = Cases, DIr = [] ),
+    si_switch_chain(Cs, Rc, Ctx, DIr, Ifs).
+
+si_switch_chain([], _, _, D, D).
+si_switch_chain([V-Ss|Cs], Rc, Ctx, D, [if(binary(eq, var(Rc), int(V)), Ir, Else)]) :-
+    si_stmts(Ss, Ctx, Ir),
+    si_switch_chain(Cs, Rc, Ctx, D, Else).

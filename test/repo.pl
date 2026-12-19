@@ -148,8 +148,8 @@ cvt_text :-
     S3 = bin('|', id('CVT_ATOM'), id('CVT_LIST')),
     S4 = bin('|', id('CVT_WRITE'), id('CVT_EXCEPTION')),
     findall(H, ( member(Fl, [S1, S2, S3, S4]), ( swipl_ir:si_cvt_helper(Fl, H0) -> H = H0 ; H = open ) ), Hs),
-    check('a call''s flags name its helper: CVT_ATOMIC''s the one of 2.45.0, any other set of the six classes its own; with no CVT_EXCEPTION it is no such call, and with CVT_WRITE none (2.74.0: any but CVT_ATOMIC|CVT_EXCEPTION was open)',
-          Hs, [pl_get_text_m5, pl_get_text_atomic, open, open]),
+    check('a call''s flags name its helper: CVT_ATOMIC''s the one of 2.45.0, any other set its own; with no CVT_EXCEPTION it is no such call (2.74.0: any but CVT_ATOMIC|CVT_EXCEPTION was open; 2.81.0: CVT_WRITE''s too)',
+          Hs, [pl_get_text_m5, pl_get_text_atomic, open, pl_get_text_m128]),
     %% (2.77.0) with no CVT_EXCEPTION the call returns FALSE where the term
     %% is no text: a C function translated and run, each set of flags
     %% succeeding where the same with CVT_EXCEPTION succeeds and failing
@@ -159,8 +159,11 @@ cvt_text :-
                      cvt_c_run(Fl, OsN), cvt_c_run(FlE, OsE),
                      ( maplist(cvt_c_agree, OsN, OsE) -> Ok = agree ; Ok = OsN-OsE ) ), Ags),
     cvt_c_run('CVT_WRITE', OsW),
-    check('PL_get_text with no CVT_EXCEPTION: a predicate that returns FALSE where it does not read fails where the same with CVT_EXCEPTION raises, and succeeds where it succeeds; CVT_WRITE stays open (2.77.0: open)',
-          Ags-OsW, ['CVT_ATOM|CVT_STRING'-agree, 'CVT_LIST'-agree, 'CVT_ALL'-agree]-open),
+    ( is_list(OsW), forall(member(_-OW, OsW), OW == succeeded) -> WW = written ; WW = OsW ),
+    check('PL_get_text with no CVT_EXCEPTION: a predicate that returns FALSE where it does not read fails where the same with CVT_EXCEPTION raises, and succeeds where it succeeds; with CVT_WRITE every term reads (2.77.0: open)',
+          Ags-WW, ['CVT_ATOM|CVT_STRING'-agree, 'CVT_LIST'-agree, 'CVT_ALL'-agree]-written),
+    cvt_varnofail,
+    cvt_write_flags,
     (   have_swipl
     ->  F = 'coding/repo/fixtures/cvt_text.pl',
         load_files(F, [if(true)]),
@@ -283,8 +286,15 @@ cocolog_lists :-
 
 %% a C function that reads its argument's text with flags Fl and succeeds
 %% where it reads, translated and run on terms: each Term-Outcome, or open
-cvt_c_run(Fl, Os) :-
-    format(atom(T), 'static foreign_t~npl_t(term_t in)~n{ PL_chars_t tin;~n~n  if ( !PL_get_text(in, &tin, ~w) )~n    return FALSE;~n  return TRUE;~n}~n', [Fl]),
+cvt_c_run(Fl, Os) :- cvt_c_run(Fl, cond, Os).
+
+%% (2.81.0) the same of a switch on the call: case TRUE succeeds, case
+%% FALSE fails, and so does what follows the switch
+cvt_c_run(Fl, Form, Os) :-
+    (   Form == switch
+    ->  format(atom(T), 'static foreign_t~npl_t(term_t in)~n{ PL_chars_t tin;~n~n  switch ( PL_get_text(in, &tin, ~w) )~n  { case TRUE:~n      return TRUE;~n    case FALSE:~n      return FALSE;~n  }~n  return FALSE;~n}~n', [Fl])
+    ;   format(atom(T), 'static foreign_t~npl_t(term_t in)~n{ PL_chars_t tin;~n~n  if ( !PL_get_text(in, &tin, ~w) )~n    return FALSE;~n  return TRUE;~n}~n', [Fl])
+    ),
     swipl_system(T, [t/1-pl_t], [facts([])], R),
     (   R = program(P, _, _, _)
     ->  P = program(Fn, _),
@@ -296,6 +306,114 @@ cvt_c_run(Fl, Os) :-
 
 cvt_c_agree(X-succeeded, X-succeeded).
 cvt_c_agree(X-failed, X-raised_error(_)).
+
+%% (2.81.0) CVT_VARNOFAIL: the call returns 2 where the term can bind.
+%% Its switch, as swipl's string_x() (string_codes/2 and its kin) reads
+%% it: case TRUE, case FALSE, and where it can bind what follows -- here
+%% a FALSE, which string_codes(T, L) with L unbound reads as an
+%% instantiation error, L being the text it then reads. The outcomes of
+%% the switch translated and run are held to swipl's string_codes/2. And
+%% its condition: the call's 2 holds as its TRUE does.
+cvt_varnofail :-
+    cvt_c_run('CVT_ALL|CVT_EXCEPTION|CVT_VARNOFAIL', switch, Os1),
+    (   is_list(Os1)
+    ->  findall(R, ( member(_-O, Os1), cvt_vnf_swipl(O, R) ), Rs1)
+    ;   Rs1 = Os1
+    ),
+    (   have_swipl
+    ->  Prog = 'main :- atom_string(s, S), forall(member(T, [abc, S, 1, 1.5, f(x), [0\'a], [a, b], [a|b], [0\'a|_], [foo], _]), ( catch(( string_codes(T, _) -> R = succeeded ; R = failed ), error(E, _), R = raised(E)), format("~q~n", [R]) )).',
+        scratch(D), format(atom(PF), '~w/vnf.pl', [D]),
+        atom_codes(Prog, PCs), write_file_from_codes(PF, PCs),
+        format(atom(Cmd), 'LC_ALL=C.UTF-8 swipl -q -g main -t halt ~w', [PF]),
+        proc_run(Cmd, 60000, SOut, _),
+        atom_codes(SA, SOut), atomic_list_concat(SLs0, '\n', SA), exclude(==(''), SLs0, SLs),
+        findall(R, ( member(L, SLs), term_to_atom(R, L) ), Rs2),
+        check('CVT_VARNOFAIL in a switch, as swipl''s string_codes/2 reads: TRUE, FALSE, and 2 where the term or a list''s tail can bind, each outcome as swipl''s (2.81.0: open)',
+              Rs1, Rs2)
+    ;   format("  SKIP: swipl 9.0.4 is not installed: CVT_VARNOFAIL's switch~n", [])
+    ),
+    cvt_c_run('CVT_ATOM|CVT_LIST|CVT_EXCEPTION|CVT_VARNOFAIL', cond, Os3),
+    findall(X-O, ( member(X0-O, Os3), ( var(X0) -> X = var ; X0 = [_|T], var(T) -> X = partial ; X = X0 ) ), Os4),
+    findall(K-O, ( member(K, [var, partial, abc, [a|b]]), memberchk(K-O0, Os4), ( O0 = raised_error(E) -> functor(E, F, _), O = F ; O = O0 ) ), Os5),
+    check('CVT_VARNOFAIL in a condition: a variable and a partial list hold (the call''s 2), a text holds, a term that is none raises',
+          Os5, [var-succeeded, partial-succeeded, abc-succeeded, [a|b]-type_error]).
+
+%% the outcome of string_codes(T, L), L unbound, by the switch's
+cvt_vnf_swipl(succeeded, succeeded).
+cvt_vnf_swipl(failed, raised(instantiation_error)).
+cvt_vnf_swipl(raised_error(E), raised(E)).
+
+%% (2.81.0) CVT_VARIABLE and the write flags held to swipl's own
+%% PL_get_text(), built as a foreign library (fixtures/cvt_get.c)
+cvt_write_flags :-
+    (   have_swipl, shell('command -v swipl-ld >/dev/null 2>&1 && command -v clang >/dev/null 2>&1', 0)
+    ->  scratch(D),
+        absolute_file_name('coding/repo/fixtures/cvt_get.c', CF),
+        format(atom(Mk), 'cd ''~w'' && swipl-ld -cc clang -shared -o cvt_get ''~w'' 2>&1', [D, CF]),
+        proc_run(Mk, 120000, _, MkE),
+        F = 'coding/repo/fixtures/cvt_text.pl',
+        load_files(F, [if(true)]),
+        set_prolog_flag(double_quotes, codes),
+        cvt_get_masks(Ms), cvt_all_terms(Ts),
+        with_output_to(string(Mine),
+            forall(( member(M, Ms), member(T, Ts) ),
+                   ( cvt_term(T, X), cvt_get_ir(M, X, R), cvt_get_line(M, T, R) ))),
+        absolute_file_name(F, FA),
+        format(atom(Cmd2), 'cd ''~w'' && LC_ALL=C.UTF-8 swipl -q -g "use_foreign_library(''~w/cvt_get''), cvt_get_main" -t halt ''~w''',
+               [D, D, FA]),
+        proc_run(Cmd2, 60000, SwiCs, _), string_codes(Swi, SwiCs),
+        split_string(Mine, "\n", "", ML), split_string(Swi, "\n", "", SL),
+        findall(A-B, ( nth1(I, ML, A), nth1(I, SL, B), A \== B ), Diff0),
+        length(ML, NM), length(SL, NS),
+        ( Diff0 = [Fst|_] -> Diff = Fst ; Diff = none ),
+        check('CVT_VARIABLE, CVT_WRITE, CVT_WRITE_CANONICAL and CVT_WRITEQ: each mask''s helper on 33 terms as swipl''s own PL_get_text() reads them (the variable names made `_''; 2.81.0: open)',
+              MkE-NM-Diff, 0-NS-none),
+        %% and as the Cocolog writer writes the helpers of the masks with
+        %% CVT_EXCEPTION (the text kind's path), run in Cocolog
+        findall(M, ( member(M, Ms), M /\ 4096 =\= 0 ), EMs),
+        forall(member(M, EMs),
+               ( M1 is M - 4096,
+                 (   M1 =:= 51 -> H = pl_get_text_atomic ; format(atom(H), 'pl_get_text_m~w', [M1]) ),
+                 swipl_ir:swipl_api_helper(H, Def),
+                 program_cocolog_clauses(program(H, [Def]), [prefix('$w_'), entries([])], Ls),
+                 format(atom(WF), '~w/cvtg_~w.pl', [D, M]),
+                 atomic_list_concat(Ls, '\n', LT), atom_concat(LT, '\n', LT1), atom_codes(LT1, LC), write_file_from_codes(WF, LC) )),
+        findall(L, ( member(M, EMs), format(atom(WF2), '~w/cvtg_~w.pl', [D, M]), format(atom(L), ':- ensure_loaded(~q).', [WF2]) ), LLs),
+        atomic_list_concat(LLs, '\n', LoadT),
+        format(atom(RT), ':- ensure_loaded(~q).~n~w~ngo :- set_prolog_flag(double_quotes, codes), cvt_all_terms(Ts), forall(( member(M, ~q), member(T, Ts) ), ( M1 is M - 4096, ( M1 =:= 51 -> P = \'$w_pl_get_text_atomic\' ; format(atom(P), \'$w_pl_get_text_m~~w\', [M1]) ), G =.. [P, X, S], cvt_term(T, X), catch(( call(G) -> R = value(S) ; R = fail ), E, ( E = error(Fm, _) -> R = error(Fm) ; R = caught(E) )), cvt_get_line(M, T, R) )).~n',
+               [FA, LoadT, EMs]),
+        format(atom(RF), '~w/rung.pl', [D]), atom_codes(RT, RC), write_file_from_codes(RF, RC),
+        current_prolog_flag(executable, Exe),
+        format(atom(Cmd3), '~w run ~w go 2>&1', [Exe, RF]),
+        proc_run(Cmd3, 120000, CoCs, _), string_codes(Co, CoCs),
+        split_string(Co, "\n", "", CL0), exclude([X]>>string_length(X, 0), CL0, CL),
+        findall(B, ( member(B, SL), split_string(B, " ", "", [MS|_]), number_string(MN, MS), memberchk(MN, EMs) ), SLE),
+        length(CL, NCL), length(SLE, NSLE),
+        findall(A-B, ( nth1(I, CL, A), nth1(I, SLE, B), A \== B ), WD0),
+        ( WD0 = [WF0|_] -> WDiff = WF0 ; WDiff = none ),
+        check('...and the Cocolog writer''s clauses of the helpers with CVT_EXCEPTION (written_text, quoted_text and canonical_text among them), run in Cocolog, answer each as swipl''s own PL_get_text()',
+              NCL-WDiff, NSLE-none)
+    ;   format("  SKIP: swipl-ld or clang is not installed: the write flags held to swipl's PL_get_text()~n", [])
+    ).
+
+%% the reasoning's helper of mask M on X: with CVT_EXCEPTION (4096) the
+%% text or the raise, else whether it reads and its text
+cvt_get_ir(M, X, R) :-
+    (   M /\ 4096 =\= 0
+    ->  M1 is M - 4096, format(atom(H), 'pl_get_text_m~w', [M1]),
+        swipl_ir:swipl_api_helper(H, Def),
+        catch(program_call(program(H, [Def]), H, [X], O), E, O = caught(E)),
+        (   O = value(S0) -> cvt_norm(S0, S), R = value(S)
+        ;   O = raised_error(Er) -> R = error(Er)
+        ;   R = other(O)
+        )
+    ;   format(atom(HO), 'pl_get_text_ok~w', [M]), format(atom(HN), 'pl_get_text_nx~w', [M]),
+        swipl_ir:swipl_api_helper(HO, DO), swipl_ir:swipl_api_helper(HN, DN),
+        program_call(program(HO, [DO]), HO, [X], OO),
+        (   OO = value(false) -> R = fail
+        ;   program_call(program(HN, [DN]), HN, [X], value(S0)), cvt_norm(S0, S), R = value(S)
+        )
+    ).
 
 cvt_ir(55, value(S), R) :- !, ( string_length(S, 0) -> R = empty ; string_code(1, S, C), R = code(C) ).
 cvt_ir(_, value(S), value(S)) :- !.
