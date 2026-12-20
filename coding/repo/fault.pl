@@ -12,7 +12,9 @@
 %%
 %% THE GOALS. A goal is the specification's text, run in the reference: a
 %% call of the predicate, a conjunction, findall/3 of a goal, true and
-%% sleep/1; anything else is `unknown'. Its outcome is succeeded, failed,
+%% sleep/1, and since 2.89.0 fail, aggregate_all/3, \+, once/1, ignore/1, call/1,
+%% catch/3, if-then-else and a disjunction; anything else is `unknown'. Its
+%% outcome is succeeded, failed,
 %% raised(Formal), or unknown. Each host function of the program (the
 %% target's predicates it calls) is modelled as one that succeeds and binds
 %% what it leaves unbound to a fresh number.
@@ -94,7 +96,53 @@ fr_run(findall(_, G, _), P, PI, Hs, T0, T, O) :- !,
     fr_run(G, P, PI, Hs, T0, T, O1),
     (   O1 == failed -> O = succeeded ; O = O1 ).
 fr_run(true, _, _, _, T, T, succeeded) :- !.
+fr_run(fail, _, _, _, T, T, failed) :- !.
+fr_run(false, _, _, _, T, T, failed) :- !.
 fr_run(sleep(_), _, _, _, T, T, succeeded) :- !.
+%% (2.89.0) the control and the aggregates the specifications write, each
+%% decided by its goal's first answer where that decides it, else unknown:
+%% aggregate_all/3 of count, sum, bag and set (succeeds where its goal
+%% fails; through 2.88.0 unknown, so the acceptance goal
+%% `aggregate_all(count, current_char_conversion(_, _), N)' was) and of
+%% max and min (fails with it); \+, once/1, ignore/1, call/1; catch/3, its
+%% recovery run where the ball's formal unifies with the catcher's (the
+%% context unknown to the reference; a program error of the reference is
+%% the target's error(cocolog_error(_), _)); if-then-else, if-then and a
+%% disjunction
+fr_run(aggregate_all(Spec, G, _), P, PI, Hs, T0, T, O) :-
+    nonvar(Spec), ( Spec = count ; Spec = sum(_) ; Spec = bag(_) ; Spec = set(_) ; Spec = max(_) ; Spec = min(_) ), !,
+    fr_run(G, P, PI, Hs, T0, T, O1),
+    (   O1 == failed -> ( ( Spec = max(_) ; Spec = min(_) ) -> O = failed ; O = succeeded )
+    ;   O1 == succeeded, \+ Spec = sum(_), \+ Spec = max(_), \+ Spec = min(_) -> O = succeeded
+    ;   O1 == succeeded -> O = unknown
+    ;   O = O1
+    ).
+fr_run(\+ G, P, PI, Hs, T0, T, O) :- !,
+    fr_run(G, P, PI, Hs, T0, T, O1),
+    (   O1 == succeeded -> O = failed ; O1 == failed -> O = succeeded ; O = O1 ).
+fr_run(once(G), P, PI, Hs, T0, T, O) :- !, fr_run(G, P, PI, Hs, T0, T, O).
+fr_run(call(G), P, PI, Hs, T0, T, O) :- !, fr_run(G, P, PI, Hs, T0, T, O).
+fr_run(ignore(G), P, PI, Hs, T0, T, O) :- !,
+    fr_run(G, P, PI, Hs, T0, T, O1),
+    (   O1 == failed -> O = succeeded ; O = O1 ).
+fr_run(catch(G, E, R), P, PI, Hs, T0, T, O) :- !,
+    fr_run(G, P, PI, Hs, T0, T1, O1),
+    (   O1 = raised(F0), ( F0 = program(_) -> F = cocolog_error(_) ; F = F0 ), \+ \+ E = error(F, _)
+    ->  E = error(F, _), fr_run(R, P, PI, Hs, T1, T, O)
+    ;   T = T1, O = O1
+    ).
+fr_run((C -> Th ; El), P, PI, Hs, T0, T, O) :- !,
+    fr_run(C, P, PI, Hs, T0, T1, O1),
+    (   O1 == succeeded -> fr_run(Th, P, PI, Hs, T1, T, O)
+    ;   O1 == failed -> fr_run(El, P, PI, Hs, T1, T, O)
+    ;   T = T1, O = O1
+    ).
+fr_run((C -> Th), P, PI, Hs, T0, T, O) :- !,
+    fr_run(C, P, PI, Hs, T0, T1, O1),
+    (   O1 == succeeded -> fr_run(Th, P, PI, Hs, T1, T, O) ; T = T1, O = O1 ).
+fr_run((A ; B), P, PI, Hs, T0, T, O) :- !,
+    fr_run(A, P, PI, Hs, T0, T1, O1),
+    (   O1 == failed -> fr_run(B, P, PI, Hs, T1, T, O) ; T = T1, O = O1 ).
 %% (2.78.0) a system's goals: PI entries(Es), each Name/Arity-Function,
 %% a goal of an entry run by its function where it takes the goal's
 %% arguments (a function of an enumeration's first or next answer takes

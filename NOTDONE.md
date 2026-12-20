@@ -59,7 +59,7 @@ out of this file; when a release finds a new one, it comes here.
   reference cannot run is kept unchecked. Run K (2.65.0) never asked the
   lessons' question: its attempt 1 gave every corrected fact as corrected.
 - **The fault finder, what is open** (2.67.0 to 2.69.0, 2.78.0, 2.82.0 to
-  2.84.0, 2.88.0): it runs
+  2.84.0, 2.88.0, 2.89.0): it runs
   for the option-list kind (a module predicate with an option list) and
   since 2.78.0 the system kind (and so the text kind), a system's goals by
   their entries' functions, and since 2.83.0 an enumeration's goals
@@ -68,7 +68,12 @@ out of this file; when a release finds a new one, it comes here.
   its first answer, which a goal after it does not backtrack into. The library kind moves
   clauses and asks no facts, so it has none to search (for clauses,
   Cocolog's --backtrace and library(flow/debug) are the tools). The reference runs a goal of the predicate's calls,
-  conjunctions, findall/3, true and sleep/1, and models each host as one
+  conjunctions, findall/3, true and sleep/1, since 2.89.0 fail, false,
+  aggregate_all/3 (count, sum, bag, set, max, min), \+, once/1, ignore/1,
+  call/1, catch/3 (a recovery whose catcher unifies the error's formal),
+  an if-then-else, an if-then and a disjunction; a goal of anything else
+  (forall/2, between/3, a call/N with arguments added) is `unknown`. It
+  models each host as one
   that succeeds: a goal of thread_join/2 or the like is `unknown`, and a
   host's own refusal is not seen. Candidates are the meanings of a function
   called in a condition and of a name read as a truth, and since 2.82.0
@@ -117,32 +122,38 @@ out of this file; when a release finds a new one, it comes here.
   code 0 or surrogate raises invalid_code in the IR, whose
   strings hold neither, where swipl makes the text.
 - **swipl's own C read whole by cicilang** (2.37.0; measured again at
-  2.57.1 with cicilang 1.6.165): coding/repo/c_facts.pl reads the
-  fixture, the part of pl-thread.c the tests use, in under a second.
-  swipl's pl-thread.c itself needs swipl's config.h and the headers
-  swipl's build generates (the atom and functor tables), and no swipl
-  build was made here. Without them: SWI-Prolog.h alone is read in 1.3 s,
-  a copy of pl-incl.h cut before its line 2858 in 12 to 14 s, and one cut
-  after that line (`#include "pl-util.h"`, which includes pl-incl.h back
-  before its own guard) does not end in 280 s, nor does pl-thread.c in
-  300 s. `cicilang -fsyntax-only` of a file that defines pl-incl.h's
-  guard and then includes it does not end in 100 s, where `cicilang -E`
-  of it answers in 0.24 s: reported to cicilang (the owner, 2026-12-17).
-  What could answer it: cicilang's side, then the headers of a built
-  swipl 9.0.4 as -I's.
-- **Found for cicilang on the way** (2.37.0 and 2.57.1; its repository is
-  not this one's to change): its store keeps a read by the macros it
-  begins with since 1.6.161, and its tree and its error terms carry
-  `#line`'s lines since 1.6.162 (checked with 1.6.165: a function after
-  `#line 1 "orig.c"` is at line 1, where 1.6.161 said 3); c_facts.pl's
-  copy writes no `#line` and takes its lines one back itself, which reads
-  both versions alike. Open there: an unterminated conditional in an
-  included header is reported at the including file's name with the
-  header's line (`m.c:3`, the error term's `here('m.c', 3)`, where clang
-  says `./u.h:3:2`), and the guarded include above. The reasoning's own
-  readings of the 2.44.0 report stand: `T *v;` with no T declared is an
-  expression, and a call of a function with no declaration is refused, as
-  clang does; c_facts.pl reads the first as a type of a header not read.
+  2.57.1 with cicilang 1.6.165 and at 2.89.0 with 1.6.185):
+  coding/repo/c_facts.pl reads the fixture, the part of pl-thread.c the
+  tests use, in under a second. swipl's pl-thread.c itself needs swipl's
+  config.h and the headers swipl's build generates (the atom and functor
+  tables), and no swipl build was made here. Without them (empty stubs),
+  on 1.6.185: SWI-Prolog.h alone is read in 1.53 s (0.29 s from the
+  store), a copy of pl-incl.h cut before its line 2858 in 1.29 s (12 to
+  14 s on 1.6.165), pl-incl.h whole in 279 s (no end in 280 s on
+  1.6.165), and pl-thread.c ends in 325 s at its line 8043, swipl's own
+  `#error "Unknown pointer size"`, as clang ends there with config.h
+  empty; given SIZEOF_VOIDP=8 and the other sizes it does not end in
+  900 s (2.4 GB). `cicilang -fsyntax-only` of a file that defines
+  pl-incl.h's guard and then includes it ends now (25 s; no end in 100 s
+  on 1.6.165) but with a syntax error at pl-incl.h:113, where clang reads
+  it with no error: it reads the guarded header apart from the includer's
+  macros; `cicilang -E` of it answers in 0.30 s. What could answer it:
+  cicilang's side, then the headers of a built swipl 9.0.4 as -I's.
+- **Found for cicilang on the way** (2.37.0, 2.57.1 and 2.89.0; its
+  repository is not this one's to change): its store keeps a read by the
+  macros it begins with since 1.6.161, and its tree and its error terms
+  carry `#line`'s lines since 1.6.162 (checked with 1.6.165: a function
+  after `#line 1 "orig.c"` is at line 1, where 1.6.161 said 3);
+  c_facts.pl's copy writes no `#line` and takes its lines one back
+  itself, which reads both versions alike, and test/repo.pl's c_facts and
+  ir_facts sections are GREEN on 1.6.185 with no change to it. Open
+  there (1.6.185): an unterminated conditional in an included header is
+  reported at the including file's name with the header's line (`m.c:3`,
+  the error term's `here('m.c', 3)`, where clang says `./u.h:3:2`), and
+  the guarded include above. The reasoning's own readings of the 2.44.0
+  report stand: `T *v;` with no T declared is an expression, and a call
+  of a function with no declaration is refused, as clang does;
+  c_facts.pl reads the first as a type of a header not read.
 - **The alias table of thread_create/3 without model code** (2.36.0;
   2.58.0): get_thread() is read since 2.58.0 (its gotos taken out), so
   `inherit_from(nosuch)` raises existence_error(thread, nosuch) as

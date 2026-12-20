@@ -12,6 +12,51 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.89.0: the fault finder runs more goal forms; cicilang 1.6.185 measured
+
+NOTDONE.md's fault finder entry: the reference ran a goal of the
+predicate's calls, conjunctions, findall/3, true and sleep/1, and every
+other goal was `unknown`, so a goal of a negation, a count or a
+recovery gave the search no answer to hold against swipl's.
+
+Now (coding/repo/fault.pl, fr_run/7) it runs fail and false;
+aggregate_all/3 of count, sum, bag, set, max and min (a max or a min of
+no answer fails, as swipl's); \+, once/1, ignore/1 and call/1; catch/3,
+whose recovery runs where the catcher unifies the ball the goal raised
+(the formal of a program's own error read as cocolog_error/1), and the
+ball goes on where it does not; an if-then-else, an if-then and a
+disjunction, each by the outcomes of its parts. An outcome a part does
+not give (`unknown`) is the goal's.
+
+Its checks: test/repo.pl's kinds_system_fault section: 14 goals of two
+entries (an aggregate_all/3 of each kind's answer, a negation, once/1,
+ignore/1, call/1, an if-then-else whose condition holds and whose then
+fails, an if-then, a disjunction, catch/3 of a goal that succeeds and of
+one that is `unknown`) and 4 of an entry that throws type_error (a
+catcher that takes it, one that does not, a recovery that fails, a
+negation of the raise).
+
+cicilang (pulled to 1.6.185, its module rebuilt), measured
+again for NOTDONE.md's two cicilang entries: test/repo.pl's c_facts
+and ir_facts sections GREEN (95 checks) with no change to c_facts.pl;
+SWI-Prolog.h alone 1.53 s (0.29 s from the store), pl-incl.h cut before
+its line 2858 1.29 s (12 to 14 s on 1.6.165), pl-incl.h whole 279 s
+(no end in 280 s), pl-thread.c whole 325 s, where it ends at swipl's
+own `#error "Unknown pointer size"` (line 8043) as clang does with
+the stub config.h empty, and with SIZEOF_VOIDP=8 and the other sizes
+given no end in 900 s. `cicilang -fsyntax-only` of a file that defines
+pl-incl.h's guard and includes it now ends, in 25 s, with a syntax
+error at pl-incl.h:113 where clang reads it with no error: it reads
+the guarded header apart from the includer's macros; `cicilang -E`
+of the file 0.30 s. An unterminated conditional in an included header
+is still reported at the includer's name (`m.c:3`).
+
+PROVED: test/repo.pl GREEN (351 checks); test/program.pl GREEN (162
+checks); coding/endpoint/test.pl GREEN (330 checks); `run-tests.sh
+coding` GREEN (318 checks); `run-tests.sh version` GREEN; four arms RED
+(no aggregate_all/3; no catch/3; no if-then-else, the disjunction's
+clause in its place; no fail).
+
 ## 2.88.0: the fault finder reads C's constants and strings
 
 NOTDONE.md's fault finder entry: a value compared took the integers the
