@@ -107,11 +107,12 @@ out of this file; when a release finds a new one, it comes here.
   of 2.45.0 to 2.85.0 was quadratic). Since 2.87.0 a table of strings, a
   literal with any code but NUL and a compound's name with a quote are
   written too, and an out-of-tree module declares coco_m_unify_string
-  where its SDK does not. Open there: written_text/1 and its kin in C (the
-  SDK's one writer, coco_m_term_text, writes the canonical form, not
-  write_term/2's options; Cocolog's own writer, coco_write_mode, and its
-  buffer are no part of the SDK, so only the builtins could call them,
-  and an SDK writer with write_term/2's mode word is Cocolog's to add); the order of two strings is by code point, as
+  where its SDK does not. Since 2.91.0 written_text and its kin are C
+  where the target has a writer of write_term/2's options for a module
+  (coco_m_write_term_text, Cocolog 3.90.0 on the branch
+  reasoning-coding-test, e352428); Cocolog's master (3.82.1) has none, so
+  a program of its builtins that writes a term is still clauses of the
+  Prolog half there, and a module for it is refused. Open there: the order of two strings is by code point, as
   the IR says (a byte that is no UTF-8 the code U+DC80 to U+DCFF it
   stands for). The
   Cocolog writer writes systems code

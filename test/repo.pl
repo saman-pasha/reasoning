@@ -34,7 +34,7 @@
 :- use_module(library(reasoning/coding/repo/fault)).
 
 main :-
-    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, cicili_strings, notes_piece, model_frame, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
+    forall(member(S, [lines, mechanics, ends, forms, reference, postfix, cvt_text, cocolog_tables, cocolog_lists, model, notdone, options, c_read, ir_facts, knowledge, c_facts, acceptance_set, tiers, library_kind, system_kind, text_kind, cicili_strings, cicili_written, notes_piece, model_frame, loop_rules, loop, kind, wbs_section, facts_loop]), once(S)),
     checks_done.
 
 self(Options) :-
@@ -1185,6 +1185,130 @@ mem :- rss(R0), forall(between(1, 100, _), p_append(500000, _)), rss(R1), D is (
         check('the strings of a hundred calls, each 1 000 000 characters, given back as each call answers: the process grows less than 64 MB', M3, given_back)
     ;   true
     ).
+
+%% ---- (2.91.0) a term written in C, through the target's writer ---------------------
+%%
+%% coding/repo/fixtures/cicili_written.pl's program writes terms as
+%% swipl's PL_get_text() writes them under CVT_WRITE, CVT_WRITEQ and
+%% CVT_WRITE_CANONICAL. Where the target's SDK has no writer of
+%% write_term/2's options the Cicili writer refuses it, as through 2.90.0;
+%% where it has one (Cocolog 3.90.0's coco_m_write_term_text: the branch
+%% REPO_CHECKOUT names) the program is written as Cicili, built by Cicili
+%% and clang as a module of that Cocolog, and run by it: each goal answers
+%% as the IR's reference does in the same process.
+cicili_written :-
+    section('the Cicili writer''s written_text, quoted_text and canonical_text (2.91.0): C over the target''s write_term/2 for a module, refused where the target has none'),
+    absolute_file_name('coding/repo/fixtures/cicili_written.pl', Fx),
+    use_module(Fx),
+    cicili_written:cwt_program(P),
+    catch(( program_cicili(P, [prefix(cwt_), sdk([coco_m_type_error])], _), R1 = written ), error(E1, _), R1 = E1),
+    catch(( program_cicili(P, [prefix(cwt_)], _), R2 = written ), error(E2, _), R2 = E2),
+    catch(( program_cicili(P, [prefix(cwt_), write_term_text(true)], T3), R3 = written ), error(E3, _), R3 = E3),
+    %% a program whose one string construct is a write is written with views too
+    atom_string(a, SA),
+    WF = function(wo, [param(x, term)], pred, [if(binary(eq, written_text(var(x)), string(SA)), [succeed], [fail])]),
+    catch(( program_cicili(program(cwo, [WF]), [prefix(cwo_), write_term_text(true)], _), R4 = written ), error(E4, _), R4 = E4),
+    (   R3 == written, sub_atom(T3, _, _, _, '(coco_m_write_term_text e t o (aof w))'),
+        sub_atom(T3, _, _, _, '"[quoted(true),ignore_ops(true),numbervars(true)]"') -> W3 = called ; W3 = R3 ),
+    check('a target with no writer of write_term/2''s options (its SDK names none, or nothing is said) refuses the program; one with it calls coco_m_write_term_text with the options of CVT_WRITE, CVT_WRITEQ and CVT_WRITE_CANONICAL, a program whose one string construct is a write among them',
+          R1-R2-W3-R4, unsupported(written_text(var(x)))-unsupported(written_text(var(x)))-called-written),
+    (   repo_checkout(C0), format(atom(GC), 'cd ''~w'' && git cat-file -e e352428^{commit}', [C0]), proc_run(GC, 30000, _, 0)
+    ->  catch(cicili_written_kind(C0, P), EK, check('the system kind''s write', raised(EK), written))
+    ;   format("  SKIP the system kind''s write: it wants a Cocolog checkout (REPO_CHECKOUT) that has e352428~n", [])
+    ),
+    (   repo_checkout(C), atom_concat(C, '/cocolog', CExe), exists_file(CExe),
+        kind_sdk_decls(C, Decls), memberchk(coco_m_write_term_text-_, Decls),
+        atom_concat(C, '/lib/sdk.cicili', Sdk), atom_concat(C, '/tools/cc/cc', CC),
+        ( getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
+        atom_concat(Ci, '/cicili.lisp', CiL), exists_file(CiL), shell('command -v sbcl >/dev/null 2>&1', 0)
+    ->  catch(cicili_written_run(P, Decls, C, CExe, Sdk, CC, Ci, Fx), E, check('the program written as Cicili, built and run', raised(E), run))
+    ;   format("  SKIP the build: it wants a Cocolog checkout (REPO_CHECKOUT) whose SDK has coco_m_write_term_text and its binary, Cicili (CICILI) and sbcl~n", [])
+    ).
+
+%% (2.91.0) the system kind writes a program that writes a term in C where
+%% the target's lib/module.cicili has coco_m_write_term_text (the branch's
+%% e352428), and as clauses of the builtins' Prolog half where it has none
+%% (master's b323c42), as through 2.90.0
+cicili_written_kind(C, P) :-
+    Spec = system([cwt_w/2-w], none, none),
+    R = program(P, [entry(cwt_w, 2, w)], [], []),
+    findall(Rev-K, ( member(Rev, [e352428, b323c42]), cicili_written_kind_at(C, Rev, Spec, R, K) ), Ks),
+    check('the system kind: a program that writes a term is C in the builtins where the target has write_term/2 for a module (3.90.0), clauses of the Prolog half where it has none',
+          Ks, [e352428-c, b323c42-half]).
+
+cicili_written_kind_at(C, Rev, Spec, R, K) :-
+    scratch(Dir),
+    atom_concat(Dir, '/lib', DL), atom_concat(Dir, '/library', DY), atom_concat(DY, '/flow', DF),
+    make_directory(DL), make_directory(DY), make_directory(DF),
+    Files = ['lib/builtins.cicili', 'lib/builtins-db.cicili', 'library/flow/modes.pl', 'lib/module.cicili'],
+    forall(member(F, Files),
+           ( format(atom(Sh), 'cd ''~w'' && git show ~w:~w > ''~w/~w''', [C, Rev, F, Dir, F]), proc_run(Sh, 60000, _, 0) )),
+    sk_write(Spec, R, Dir, Parts),
+    atom_concat(Dir, '/lib/builtins-db.cicili', DB), read_file_to_codes(DB, Cs), atom_codes(D, Cs),
+    (   memberchk(part(program, 'lib/builtins-db.cicili', _), Parts),
+        sub_atom(D, _, _, _, '(coco_m_write_term_text e t o (aof w))')
+    ->  K = c
+    ;   memberchk(part(clauses, 'lib/builtins.cicili', _), Parts), \+ memberchk(part(program, _, _), Parts)
+    ->  K = half
+    ;   K = Parts
+    ).
+
+cicili_written_run(P, Decls, C, CExe, Sdk, CC, Ci, Fx) :-
+    cicili_written:cwt_entries(Ens),
+    findall(entry(CE, F), ( member(F-_, Ens), atom_concat(cwt_e_, F, CE) ), EOs),
+    findall(SF, member(SF-_, Decls), SNs),
+    program_cicili(P, [prefix(cwt_), sdk(SNs), sdk_decls(Decls)|EOs], Body),
+    findall(R, ( member(F-A, Ens), atom_concat(cwt_e_, F, CE), format(atom(R), '    ("~w" ~w ~w)', [F, A, CE]) ), Rows),
+    atomic_list_concat(Rows, '\n', RowsT),
+    scratch(Dir),
+    format(atom(Mod),
+';;; the writes of a term of the IR, written by the reasoning''s Cicili writer
+(DEFPARAMETER *cwt-predicates* (QUOTE (
+~w)))
+(DEFPARAMETER *cwt-prolog* "")
+(generic impl-cwt
+  ()
+~w
+  (static) (coco-emit-module-dispatch cwt_dispatch *cwt-predicates*))
+(source "cwt.c"
+  (make :std #t :compile #f)
+  (include <string.h>)
+  (include <stdlib.h>)
+  (include <stdio.h>)
+  (import "./sdk.cicili")
+  (coco-sdk)
+  (impl-cwt)
+  (coco-deflibrary "cwt" cwt_dispatch *cwt-prolog*))
+', [RowsT, Body]),
+    atom_concat(Dir, '/cwt.cicili', ModF), atom_codes(Mod, MCs), write_file_from_codes(ModF, MCs),
+    format(atom(B1), 'ln -sfn ''~w'' ''~w/sdk.cicili'' && cd ''~w'' && PATH=''~w/tools/cc'':$PATH sbcl --script cicili.lisp --release ''~w'' > ''~w/cicili.log'' 2>&1',
+           [Sdk, Dir, Ci, C, ModF, Dir]),
+    proc_run(B1, 900000, _, E1),
+    format(atom(B2), 'cd ''~w'' && ''~w'' -shared -fPIC -O3 -Wall -Wextra -Wno-unused-parameter -Wno-parentheses-equality -Wno-dangling-else -o cwt.so cwt.c > cc.log 2>&1',
+           [Dir, CC]),
+    proc_run(B2, 300000, _, E2),
+    atom_concat(Dir, '/cc.log', CcLog),
+    ( exists_file(CcLog) -> read_file_to_codes(CcLog, CcCs), length(CcCs, NCc) ; NCc = none ),
+    check('the program written as Cicili, built by Cicili and by clang under -Wall -Wextra with no word said', E1-E2-NCc, 0-0-0),
+    format(atom(Drv),
+':- use_module(library(reasoning/coding/ir/program)).
+:- use_module(library(cwt)).
+:- use_module(~q).
+mod(F, As, O) :- G =.. [F|As], catch(( G -> O = As ; O = failed ), E, O = raised(E)).
+ref(P, F, As, O) :- catch(( program_call(P, F, As, O0), ( O0 == succeeded -> O = As ; O = O0 ) ), E, O = raised(E)).
+go :- cwt_program(P), findall(F-As, cwt_goal(F, As), Gs), length(Gs, N),
+    findall(F-As-R-M, ( member(F-As0, Gs), copy_term(As0, As1), copy_term(As0, As2),
+                        ref(P, F, As1, R), mod(F, As2, M), \\+ R =@= M ), Ds),
+    length(Ds, ND), ( Ds = [D1|_] -> true ; D1 = none ),
+    writeq(goals(N, ND, D1)), nl.
+', [Fx]),
+    atom_concat(Dir, '/run.pl', RunF), atom_codes(Drv, DCs), write_file_from_codes(RunF, DCs),
+    (   getenv('COCOLOG_LIBRARY', L0), L0 \== '' -> format(atom(Lib), '~w:~w/library:~w', [Dir, C, L0]) ; format(atom(Lib), '~w:~w/library', [Dir, C]) ),
+    format(atom(C1), 'cd ''~w'' && COCOLOG_LIBRARY=''~w'' ''~w'' run run.pl go 2>&1', [Dir, Lib, CExe]),
+    proc_run(C1, 600000, O1, _), atom_codes(A1, O1),
+    (   catch(term_to_atom(goals(N, ND, D1), A1), _, fail) -> G1 = N/ND-D1 ; G1 = A1 ),
+    (   G1 = N1/0-none, N1 > 200 -> GR = all_alike ; GR = G1 ),
+    check('each goal of the program (the three writes of more than forty terms, by six functions, a length, an append where the text ends) answers as the IR''s reference in the target''s own process', GR, all_alike).
 
 text_kind :-
     section('the text kind: normalize_space/2 made one program from swipl''s C, written in C in the builtins (2.86.0; as clauses of the Prolog half through 2.85.0)'),

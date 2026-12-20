@@ -65,10 +65,23 @@ sk_prefix(system([Name/_-_|_], _, _), P) :- atomic_list_concat([coco_rs_, Name, 
 sk_write(Spec, program(Program, Entries, Clauses, _), W, Parts) :-
     sk_label(Spec, Label), sk_prefix(Spec, P),
     findall(entry(CE, F), ( member(entry(_, _, F), Entries), atomic_list_concat([P, entry_, F], CE) ), EOs),
-    (   catch(program_cicili(Program, [prefix(P)|EOs], Code), error(unsupported(_), _), fail)
+    ( sk_has_writer(W) -> WOs = [write_term_text(true)|EOs] ; WOs = EOs ),
+    (   catch(program_cicili(Program, [prefix(P)|WOs], Code), error(unsupported(_), _), fail)
     ->  sk_write_c(Spec, Program, Entries, Clauses, Label, P, Code, W, Parts)
     ;   sk_write_half(Spec, Program, Entries, Clauses, Label, W, Parts)
     ).
+
+%% (2.91.0) whether the target writes a term with write_term/2's options
+%% for a module: its lib/module.cicili defines coco_m_write_term_text
+%% (Cocolog 3.90.0), which the builtins see. A program that writes a term
+%% (written_text and its kin, PL_get_text() under CVT_WRITE) is then C;
+%% where it does not, the Cicili writer refuses it and the program is
+%% clauses of the Prolog half, as through 2.90.0.
+sk_has_writer(W) :-
+    atomic_list_concat([W, '/lib/module.cicili'], F),
+    exists_file(F),
+    read_file_to_codes(F, Cs), atom_codes(T, Cs),
+    sub_atom(T, _, _, _, '(func coco_m_write_term_text ').
 
 %% (2.45.0) a program the Cicili writer refuses (through 2.85.0 a string
 %% made, which it writes since 2.86.0 as string views; now a construct

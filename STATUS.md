@@ -12,6 +12,51 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.91.0: written_text and its kin in C, over the target's writer
+
+NOTDONE.md's text kind entry: written_text, quoted_text and
+canonical_text (a term written as swipl's PL_get_text() writes it under
+CVT_WRITE, CVT_WRITEQ and CVT_WRITE_CANONICAL) were refused by the Cicili
+writer, so a program of the system kind that writes a term was clauses
+of the builtins' Prolog half: Cocolog's writer of write_term/2's options
+was no part of its SDK. Cocolog 3.90.0, on the branch
+reasoning-coding-test (e352428), adds coco_m_write_term_text(e, T, Opts,
+&Text): T written as write_term(T, Opts) writes it.
+
+Now (coding/compiler/cicili.pl) the three are written where the target
+has that writer: its SDK names it (sdk(Names), as the option kind passes
+the target's lib/sdk.cicili), or the caller says so (the new option
+write_term_text(true)). Each is a call of a helper of the writer's own,
+`P_s__written', with the options of cw_written_form/2 ("[numbervars(true)]",
+"[quoted(true),numbervars(true)]", "[quoted(true),ignore_ops(true),
+numbervars(true)]"); its text is copied into a string of the call's own
+(the program is written with string views, a write made at the top of
+the last block), an error of the write passed on as the call's answer,
+memory refused resource_error(memory). A function that writes a term can
+raise. Where the target has no writer (its SDK does not name one, or
+nothing is said: Cocolog's master, 3.82.1) the construct is refused, as
+through 2.90.0. The system kind (coding/repo/system_kind.pl) passes
+write_term_text(true) where the worktree's lib/module.cicili defines
+coco_m_write_term_text, which the builtins see.
+
+Its checks: test/repo.pl's new section cicili_written, over a new fixture
+(coding/repo/fixtures/cicili_written.pl: the three writes, a text's
+length, a text with a literal appended, a function of a string value
+that writes one, over 47 terms): refused with an SDK that names no
+writer and with no word said, written with one, a program whose one
+string construct is a write among them; the system kind's write in C
+over e352428's lib/module.cicili and as clauses over b323c42's; and, over
+the checkout REPO_CHECKOUT names (the branch, 3.90.0), the program
+written as Cicili, built by Cicili and clang under -Wall -Wextra with no
+word said, and each of its 282 goals answering as the IR's reference in
+the target's own process. Five arms RED: the options ignored, a writer
+taken as there, the system kind's test always false, a write not taken
+as a raise (the build), a write no view construct (the program refused).
+
+PROVED: test/repo.pl GREEN (356 checks); test/program.pl GREEN (162
+checks); coding/endpoint/test.pl GREEN (330 checks); `run-tests.sh
+coding` GREEN (318 checks); `run-tests.sh version` GREEN.
+
 ## 2.90.0: the fault finder runs builtins and undoes a failed part
 
 NOTDONE.md's fault finder entry, after 2.89.0: a goal of forall/2,

@@ -22,6 +22,10 @@
 %%                    SDK declares, N its parameters: a raiser is called
 %%                    as declared (db360be's coco_m_uninstantiation_error
 %%                    takes the predicate, its arity and a message)
+%%     write_term_text(true) (since 2.91.0) the target has
+%%                    coco_m_write_term_text (Cocolog 3.90.0) where sdk(Names)
+%%                    does not say so: a program of the builtins, which see
+%%                    lib/module.cicili's functions
 %%     entry(C, F)    (since 2.36.0) a function C of the module's
 %%                    predicate table, `(func C ((coco_engine * e) (size_t
 %%                    g)) (out int))', which calls the predicate F with the
@@ -56,8 +60,9 @@
 %% SDK reads otherwise than Prolog does: coco_m_is_atom is true of [], so
 %% an atom is that and no []. Refused as unsupported(What): a construct
 %% this writer does not write yet (term_eq, lists of values, floats, mul,
-%% quot, rem, neg, abs, written_text and its kin, a string literal with
-%% a NUL), never written wrong. (2.87.0) A table of strings is written
+%% quot, rem, neg, abs, a string literal with a NUL; since 2.91.0
+%% written_text and its kin only where the target has no writer of
+%% write_term/2's options), never written wrong. (2.87.0) A table of strings is written
 %% where strings are views too, and a literal escapes what C would read
 %% otherwise.
 %%
@@ -130,6 +135,7 @@ cw_raises_here(B) :-
     %% index outside the string, a code that is none, a number of no form
     ;   cw_views, ( X = binary(concat, _, _) ; X = binary(code_at, _, _) ; X = slice(_, _, _)
                   ; X = unary(char, _) ; X = unary(str, _) ; X = unary(parse, _) ; X = atomic_text(_)
+                  ; cw_written_form(X, _)
                   ; X = t_atom(Y), Y \= string(_) ) ), !.
 
 cw_sub(X, X).
@@ -344,7 +350,7 @@ cw_entry(P, Defs, CE, FE, Text) :-
 
 %% the helpers in the order they are written, each after what it calls
 cw_s_helpers([s_core, s_c, s_eq, s_cmp, s_len, s_off, s_at, s_slice, s_cat, s_char,
-              s_digits, s_parse, s_t_string, s_atomic, s_own, s_dup]).
+              s_digits, s_parse, s_t_string, s_atomic, s_written, s_own, s_dup]).
 
 
 cw_s_deps(s_c, [s_core]).
@@ -360,6 +366,7 @@ cw_s_deps(s_digits, [s_core]).
 cw_s_deps(s_parse, [s_core]).
 cw_s_deps(s_t_string, [s_core]).
 cw_s_deps(s_atomic, [s_core]).
+cw_s_deps(s_written, [s_core]).
 cw_s_deps(s_own, [s_core]).
 cw_s_deps(s_dup, [s_core]).
 
@@ -374,6 +381,24 @@ cw_view_construct(X) :- compound(X), X = t_string(_).
 cw_view_construct(X) :- compound(X), X = t_codes(_, _).
 cw_view_construct(X) :- compound(X), X = t_chars(_, _).
 cw_view_construct(X) :- compound(X), X = atomic_text(_).
+cw_view_construct(X) :- compound(X), cw_written_form(X, _).
+
+%% (2.91.0) the three writes of a term and the write_term/2 options each
+%% is (swipl's PL_get_text() under CVT_WRITE, CVT_WRITEQ and
+%% CVT_WRITE_CANONICAL, the IR's meaning)
+cw_written_form(written_text(_), "[numbervars(true)]").
+cw_written_form(quoted_text(_), "[quoted(true),numbervars(true)]").
+cw_written_form(canonical_text(_), "[quoted(true),ignore_ops(true),numbervars(true)]").
+
+%% (2.91.0) whether the target writes a term as write_term/2 does for a
+%% module: its SDK names coco_m_write_term_text (Cocolog 3.90.0), or the
+%% caller says it has it (write_term_text(true): a program of the
+%% builtins, which see lib/module.cicili's functions)
+cw_has_writer :-
+    nb_getval('$cw_opts', Os),
+    (   memberchk(write_term_text(true), Os) -> true
+    ;   memberchk(sdk(Names), Os), memberchk(coco_m_write_term_text, Names)
+    ).
 
 cw_views :- nb_getval('$cw_smode', view).
 
@@ -784,6 +809,31 @@ cw_helper(P, s_atomic, T) :- cw_s_text(P,
           (free w)
           (set (-> out p) b)
           (set (-> out n) (cast i64 (strlen b)))
+          (return 1)))
+', T).
+
+%% (2.91.0) a term written as write_term/2 writes it, through the target
+%% SDK's coco_m_write_term_text (Cocolog 3.90.0): a string of the call's
+%% own; 1, 0 where memory is refused, or the answer of the error the
+%% write raised
+cw_helper(P, s_written, T) :- cw_s_text(P,
+'  ;;; the text of T as write_term(T, OPTS) writes it, a string of the
+  ;;; call''s own: 1; 0 where memory is refused; the answer of the error
+  ;;; the write raised (2 or -1), passed on
+  (static)
+  (func @s__written ((coco_engine * e) (size_t t) (const char * opts) (@s__str * out)) (out int)
+        (let ((char * w . nil) (char * b . nil) (size_t m . 0) (size_t o . 0) (int rc . 0))
+          (set o (coco_m_read_term e opts))
+          (if (== o 0) (return 0))
+          (set rc (coco_m_write_term_text e t o (aof w)))
+          (if (!= rc 1) (return rc))
+          (set m (strlen w))
+          (set b (@s__new m))
+          (if (== b nil) (block (free w) (return 0)))
+          (memcpy b w m)
+          (free w)
+          (set (-> out p) b)
+          (set (-> out n) (cast i64 m))
           (return 1)))
 ', T).
 
@@ -1354,6 +1404,26 @@ cw_expr(t_codes(S, T), Ctx, Pre, C) :- cw_views, !,
     cw_s_codes(S, T, 0, Ctx, Pre, C).
 cw_expr(t_chars(S, T), Ctx, Pre, C) :- cw_views, !,
     cw_s_codes(S, T, 1, Ctx, Pre, C).
+%% (2.91.0) WRITTEN_TEXT, QUOTED_TEXT AND CANONICAL_TEXT, a term written
+%% as swipl's PL_get_text() writes it under CVT_WRITE, CVT_WRITEQ and
+%% CVT_WRITE_CANONICAL, are write_term/2 with the options of
+%% cw_written_form/2, through the target SDK's coco_m_write_term_text
+%% (Cocolog 3.90.0), the text a string of the call's own (the program is
+%% written with string views); an error of the write passed on, memory
+%% refused resource_error(memory). A target whose SDK has no such writer
+%% (Cocolog through 3.89.0: its writer's options were no part of the SDK)
+%% refuses the construct, as through 2.90.0.
+cw_expr(E, Ctx, Pre, C) :- compound(E), cw_written_form(E, Os), !,
+    ( cw_has_writer, cw_views -> true ; cw_unsupported(E) ),
+    E =.. [_, A], Ctx = ctx(P, _, _, _, _, _),
+    cw_expr(A, Ctx, PA, CA),
+    cw_ctype(P, string, ST), cw_temp(size_t, T), cw_temp(ST, Z), cw_temp(int, Q),
+    cw_need_s(s_written), cw_s_raise(memory, RM), cw_string_text(Os, COs),
+    format(atom(L1), '(set ~w ~w)', [T, CA]),
+    format(atom(L2), '(set ~w (~ws__written e ~w ~w (aof ~w)))', [Q, P, T, COs, Z]),
+    format(atom(L3), '(if (== ~w 0) ~w)', [Q, RM]),
+    format(atom(L4), '(if (!= ~w 1) (return ~w))', [Q, Q]),
+    append(PA, [L1, L2, L3, L4], Pre), C = Z.
 cw_expr(atomic_text(A), Ctx, Pre, C) :- cw_views, !,
     Ctx = ctx(P, _, _, _, _, _),
     cw_expr(A, Ctx, PA, CA),
@@ -1437,6 +1507,7 @@ cw_s_raise(not_a_number, '(return (coco_m_error e "not_a_number" "the program re
 cw_s_fresh(unary(char, _)).
 cw_s_fresh(unary(str, _)).
 cw_s_fresh(atomic_text(_)).
+cw_s_fresh(X) :- cw_written_form(X, _).
 
 %% a C string the SDK gave (an atom's name, a functor's) as the
 %% program's string: a view of it where strings are views
