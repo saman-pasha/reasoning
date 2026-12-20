@@ -12,12 +12,16 @@
 %%
 %% THE GOALS. A goal is the specification's text, run in the reference: a
 %% call of the predicate, a conjunction, findall/3 of a goal, true and
-%% sleep/1, and since 2.89.0 fail, aggregate_all/3, \+, once/1, ignore/1, call/1,
-%% catch/3, if-then-else and a disjunction; anything else is `unknown'. Its
-%% outcome is succeeded, failed,
-%% raised(Formal), or unknown. Each host function of the program (the
-%% target's predicates it calls) is modelled as one that succeeds and binds
-%% what it leaves unbound to a fresh number.
+%% sleep/1, and since 2.89.0 fail, aggregate_all/3, \+, once/1, ignore/1,
+%% call/1, catch/3, if-then-else and a disjunction; since 2.90.0 the
+%% builtins that test or make terms (comparisons, arithmetic, type tests,
+%% lists, atoms, strings: fr_builtin/1), run as Prolog runs them, forall/2
+%% and call/N, a part that does not succeed leaving no bindings, and
+%% findall/3's and aggregate_all/3's results bound; anything else is
+%% `unknown'. Its outcome is succeeded, failed, raised(Formal), or
+%% unknown. Each host function of the program (the target's predicates it
+%% calls) is modelled as one that succeeds and binds what it leaves
+%% unbound to a fresh number, which a builtin test reads as unknown.
 %%
 %% CALIBRATION. The reference is not the target: a goal counts only where
 %% the reference answers as the last built attempt answered in the target
@@ -82,19 +86,47 @@ fault_outcome(P, PI, Text, _, O) :-
     (   catch(term_to_atom(G, Text), _, fail)
     ->  P = program(_, Defs),
         findall(H-(fault:fr_host(T)), member(host(H, _, T), Defs), Hs),
-        nb_setval('$fr_fresh', 100),
+        nb_setval('$fr_fresh', 100), nb_setval('$fr_made', []),
         catch(fr_run(G, P, PI, Hs, none, _, O0), _, O0 = unknown),
         O = O0
     ;   O = unknown
     ).
 
 fr_run(G, _, _, _, T, T, unknown) :- var(G), !.
+%% (2.90.0) a goal that is not the control's and holds a result the
+%% reference does not know (findall/3's list of a goal that succeeded, an
+%% aggregate's count) is unknown
+fr_run(G, _, _, _, T, T, unknown) :-
+    \+ fr_control(G), fr_sub(G, S), S == '$fr_opaque', !.
+%% (2.90.0) a goal of builtins alone (the comparisons, arithmetic, the type
+%% tests, terms, lists, atoms and strings: fr_builtin/1), under any
+%% control, none of them the target's, runs as Prolog runs it: its first
+%% answer, a million inferences at most; unknown where it holds a number
+%% a host made (the reference cannot say what the target's host gives)
+fr_run(G, _, PI, _, T, T, O) :-
+    fr_pure(G, PI), !,
+    (   nb_getval('$fr_made', M), fr_sub(G, S), ( S == '$fr_opaque' ; integer(S), memberchk(S, M) )
+    ->  O = unknown
+    ;   catch(call_with_inference_limit(G, 1000000, R), E, R = raised(E))
+    ->  (   R = raised(error(F, _)) -> O = raised(F)
+        ;   R = raised(_) -> O = unknown
+        ;   R == inference_limit_exceeded -> O = unknown
+        ;   O = succeeded
+        )
+    ;   O = failed
+    ).
 fr_run((A, B), P, PI, Hs, T0, T, O) :- !,
     fr_run(A, P, PI, Hs, T0, T1, O1),
     (   O1 == succeeded -> fr_run(B, P, PI, Hs, T1, T, O) ; T = T1, O = O1 ).
-fr_run(findall(_, G, _), P, PI, Hs, T0, T, O) :- !,
-    fr_run(G, P, PI, Hs, T0, T, O1),
-    (   O1 == failed -> O = succeeded ; O = O1 ).
+%% findall/3: [] where its goal fails; where it succeeds a list the
+%% reference does not know (since 2.90.0: the goal's bindings undone, the
+%% list bound to it, a list given [] failing)
+fr_run(findall(_, G, L), P, PI, Hs, T0, T, O) :- !,
+    fr_copy(G, P, PI, Hs, T0, T, O1),
+    (   O1 == failed -> ( L = [] -> O = succeeded ; O = failed )
+    ;   O1 == succeeded -> fr_opaque(L, [], O)
+    ;   O = O1
+    ).
 fr_run(true, _, _, _, T, T, succeeded) :- !.
 fr_run(fail, _, _, _, T, T, failed) :- !.
 fr_run(false, _, _, _, T, T, failed) :- !.
@@ -108,40 +140,58 @@ fr_run(sleep(_), _, _, _, T, T, succeeded) :- !.
 %% recovery run where the ball's formal unifies with the catcher's (the
 %% context unknown to the reference; a program error of the reference is
 %% the target's error(cocolog_error(_), _)); if-then-else, if-then and a
-%% disjunction
-fr_run(aggregate_all(Spec, G, _), P, PI, Hs, T0, T, O) :-
+%% disjunction. Since 2.90.0 a part that does not succeed leaves no
+%% bindings (fr_part/7), the goal of \+, findall/3, aggregate_all/3 and
+%% forall/2 none at all (fr_copy/7), as Prolog's; aggregate_all/3 binds
+%% its result (0 or [] where its goal fails, a count or a list the
+%% reference does not know where it succeeds); forall/2; call/N
+fr_run(aggregate_all(Spec, G, R), P, PI, Hs, T0, T, O) :-
     nonvar(Spec), ( Spec = count ; Spec = sum(_) ; Spec = bag(_) ; Spec = set(_) ; Spec = max(_) ; Spec = min(_) ), !,
-    fr_run(G, P, PI, Hs, T0, T, O1),
-    (   O1 == failed -> ( ( Spec = max(_) ; Spec = min(_) ) -> O = failed ; O = succeeded )
-    ;   O1 == succeeded, \+ Spec = sum(_), \+ Spec = max(_), \+ Spec = min(_) -> O = succeeded
+    fr_copy(G, P, PI, Hs, T0, T, O1),
+    (   O1 == failed
+    ->  (   ( Spec = max(_) ; Spec = min(_) ) -> O = failed
+        ;   ( Spec == count ; Spec = sum(_) ) -> ( R = 0 -> O = succeeded ; O = failed )
+        ;   R = [] -> O = succeeded
+        ;   O = failed
+        )
+    ;   O1 == succeeded, Spec == count -> fr_opaque(R, 0, O)
+    ;   O1 == succeeded, ( Spec = bag(_) ; Spec = set(_) ) -> fr_opaque(R, [], O)
     ;   O1 == succeeded -> O = unknown
     ;   O = O1
     ).
 fr_run(\+ G, P, PI, Hs, T0, T, O) :- !,
-    fr_run(G, P, PI, Hs, T0, T, O1),
+    fr_copy(G, P, PI, Hs, T0, T, O1),
     (   O1 == succeeded -> O = failed ; O1 == failed -> O = succeeded ; O = O1 ).
 fr_run(once(G), P, PI, Hs, T0, T, O) :- !, fr_run(G, P, PI, Hs, T0, T, O).
 fr_run(call(G), P, PI, Hs, T0, T, O) :- !, fr_run(G, P, PI, Hs, T0, T, O).
+fr_run(G, P, PI, Hs, T0, T, O) :-
+    compound(G), G =.. [call, C|Xs], Xs \== [], !,
+    (   callable(C), \+ C = _:_
+    ->  C =.. L0, append(L0, Xs, L), G2 =.. L, fr_run(G2, P, PI, Hs, T0, T, O)
+    ;   T = T0, O = unknown
+    ).
 fr_run(ignore(G), P, PI, Hs, T0, T, O) :- !,
-    fr_run(G, P, PI, Hs, T0, T, O1),
+    fr_part(G, P, PI, Hs, T0, T, O1),
     (   O1 == failed -> O = succeeded ; O = O1 ).
+fr_run(forall(C, A), P, PI, Hs, T0, T, O) :- !,
+    findall(O1-T1, fr_forall(C, A, P, PI, Hs, T0, T1, O1), [O-T|_]).
 fr_run(catch(G, E, R), P, PI, Hs, T0, T, O) :- !,
-    fr_run(G, P, PI, Hs, T0, T1, O1),
+    fr_part(G, P, PI, Hs, T0, T1, O1),
     (   O1 = raised(F0), ( F0 = program(_) -> F = cocolog_error(_) ; F = F0 ), \+ \+ E = error(F, _)
     ->  E = error(F, _), fr_run(R, P, PI, Hs, T1, T, O)
     ;   T = T1, O = O1
     ).
 fr_run((C -> Th ; El), P, PI, Hs, T0, T, O) :- !,
-    fr_run(C, P, PI, Hs, T0, T1, O1),
+    fr_part(C, P, PI, Hs, T0, T1, O1),
     (   O1 == succeeded -> fr_run(Th, P, PI, Hs, T1, T, O)
     ;   O1 == failed -> fr_run(El, P, PI, Hs, T1, T, O)
     ;   T = T1, O = O1
     ).
 fr_run((C -> Th), P, PI, Hs, T0, T, O) :- !,
-    fr_run(C, P, PI, Hs, T0, T1, O1),
+    fr_part(C, P, PI, Hs, T0, T1, O1),
     (   O1 == succeeded -> fr_run(Th, P, PI, Hs, T1, T, O) ; T = T1, O = O1 ).
 fr_run((A ; B), P, PI, Hs, T0, T, O) :- !,
-    fr_run(A, P, PI, Hs, T0, T1, O1),
+    fr_part(A, P, PI, Hs, T0, T1, O1),
     (   O1 == failed -> fr_run(B, P, PI, Hs, T1, T, O) ; T = T1, O = O1 ).
 %% (2.78.0) a system's goals: PI entries(Es), each Name/Arity-Function,
 %% a goal of an entry run by its function where it takes the goal's
@@ -199,16 +249,123 @@ fr_out(raised(K), raised(program(K))) :- atom(K), !.
 fr_out(raised(K), raised(K)) :- !.
 fr_out(_, unknown).
 
+%% (2.90.0) a part of a control construct: its bindings kept only where it
+%% succeeded, as Prolog undoes a failed or raised part's
+fr_part(G, P, PI, Hs, T0, T, O) :-
+    (   fr_run(G, P, PI, Hs, T0, T1, O1), O1 == succeeded
+    ->  T = T1, O = O1
+    ;   fr_copy(G, P, PI, Hs, T0, T, O)
+    ).
+
+%% (2.90.0) a goal run for its outcome and its tables alone, none of its
+%% bindings kept (\+, findall/3, aggregate_all/3, forall/2)
+fr_copy(G, P, PI, Hs, T0, T, O) :-
+    findall(O1-T1, fr_run(G, P, PI, Hs, T0, T1, O1), [O-T|_]).
+
+%% (2.90.0) a result the reference does not know: bound to '$fr_opaque',
+%% which a goal reads as unknown; a result given fails where it is the
+%% one value the result cannot be (Never: [] of a goal that succeeded)
+fr_opaque(R, Never, O) :-
+    (   var(R) -> R = '$fr_opaque', O = succeeded
+    ;   R == Never -> O = failed
+    ;   O = unknown
+    ).
+
+%% (2.90.0) forall/2 by its condition's first answer: no answer holds, an
+%% answer the action fails for fails, and an action that succeeds for the
+%% first answer leaves the others unknown
+fr_forall(C, A, P, PI, Hs, T0, T, O) :-
+    fr_part(C, P, PI, Hs, T0, T1, O1),
+    (   O1 == failed -> T = T1, O = succeeded
+    ;   O1 == succeeded
+    ->  fr_copy(A, P, PI, Hs, T1, T, O2),
+        (   O2 == failed -> O = failed ; O2 == succeeded -> O = unknown ; O = O2 )
+    ;   T = T1, O = O1
+    ).
+
+%% the control constructs fr_run/7 walks
+fr_control((_, _)).
+fr_control((_ ; _)).
+fr_control((_ -> _)).
+fr_control(\+ _).
+fr_control(findall(_, _, _)).
+fr_control(aggregate_all(_, _, _)).
+fr_control(forall(_, _)).
+fr_control(once(_)).
+fr_control(ignore(_)).
+fr_control(catch(_, _, _)).
+fr_control(G) :- compound(G), functor(G, call, _).
+
+%% fr_sub(+Term, -Sub): Term and each of its subterms
+fr_sub(T, T).
+fr_sub(T, S) :- compound(T), T =.. [_|As], member(A, As), fr_sub(A, S).
+
+%% (2.90.0) fr_pure(+Goal, +PI): Goal is builtins alone under control
+%% constructs, true, fail and false, none of them a predicate of the
+%% target (PI, or a system's entries, an enumeration's by its first call)
+fr_pure(G, _) :- var(G), !, fail.
+fr_pure((A, B), PI) :- !, fr_pure(A, PI), fr_pure(B, PI).
+fr_pure((A ; B), PI) :- !, fr_pure(A, PI), fr_pure(B, PI).
+fr_pure((A -> B), PI) :- !, fr_pure(A, PI), fr_pure(B, PI).
+fr_pure(\+ A, PI) :- !, fr_pure(A, PI).
+fr_pure(once(A), PI) :- !, fr_pure(A, PI).
+fr_pure(ignore(A), PI) :- !, fr_pure(A, PI).
+fr_pure(call(A), PI) :- !, fr_pure(A, PI).
+fr_pure(findall(_, A, _), PI) :- !, fr_pure(A, PI).
+fr_pure(forall(A, B), PI) :- !, fr_pure(A, PI), fr_pure(B, PI).
+fr_pure(aggregate_all(S, A, _), PI) :- !, nonvar(S), fr_pure(A, PI).
+fr_pure(catch(A, _, B), PI) :- !, fr_pure(A, PI), fr_pure(B, PI).
+fr_pure(true, _) :- !.
+fr_pure(fail, _) :- !.
+fr_pure(false, _) :- !.
+fr_pure(G, PI) :-
+    callable(G), \+ G = _:_, functor(G, N, A),
+    fr_builtin(N/A), \+ fr_target(PI, N/A).
+
+fr_target(N/A, N/A) :- !.
+fr_target(entries(Es), N/A) :-
+    (   memberchk(N/A-_, Es) -> true
+    ;   A1 is A + 1, atomic_list_concat(['$', N, '_first'], N1), memberchk(N1/A1-_, Es)
+    ).
+
+%% (2.90.0) the builtins a goal may run in the reference: no output, no
+%% database, no stream, no meta-call; a term's test, its arithmetic,
+%% lists, atoms and strings
+fr_builtin(B) :-
+    memberchk(B, [(=)/2, (\=)/2, (==)/2, (\==)/2, (@<)/2, (@>)/2, (@=<)/2, (@>=)/2,
+                  compare/3, (=@=)/2, (\=@=)/2, unify_with_occurs_check/2, subsumes_term/2,
+                  (is)/2, (=:=)/2, (=\=)/2, (<)/2, (>)/2, (=<)/2, (>=)/2, succ/2, plus/3, between/3,
+                  var/1, nonvar/1, atom/1, number/1, integer/1, float/1, atomic/1, compound/1,
+                  callable/1, is_list/1, ground/1, string/1,
+                  functor/3, arg/3, (=..)/2, copy_term/2, term_variables/2,
+                  length/2, member/2, memberchk/2, nth0/3, nth1/3, append/3, append/2, last/2,
+                  reverse/2, msort/2, sort/2, sort/4, keysort/2, sum_list/2, max_list/2,
+                  min_list/2, numlist/3, list_to_set/2, subtract/3, intersection/3, union/3,
+                  delete/3, select/3, selectchk/3, permutation/2, pairs_keys_values/3,
+                  atom_length/2, atom_codes/2, atom_chars/2, char_code/2, atom_number/2,
+                  atom_string/2, number_codes/2, number_chars/2, atom_concat/3, sub_atom/5,
+                  atomic_list_concat/2, atomic_list_concat/3, upcase_atom/2, downcase_atom/2,
+                  char_type/2, code_type/2, term_to_atom/2,
+                  string_concat/3, string_chars/2, string_codes/2, string_code/3, string_length/2,
+                  sub_string/5, split_string/4, number_string/2, string_lower/2, string_upper/2]).
+
 %% a host of the target: it succeeds, and what it leaves unbound is a
-%% fresh number
+%% fresh number (since 2.90.0 noted: a builtin test of a goal that holds
+%% one is unknown, as the reference cannot say what the target's host
+%% gives)
 fr_host(Type, Args, V) :-
     term_variables(Args, Vs),
-    maplist([X]>>( nb_getval('$fr_fresh', N), N1 is N + 1, nb_setval('$fr_fresh', N1), X = N ), Vs),
+    maplist(fr_fresh, Vs),
     (   Type == pred -> V = true
     ;   Type == bool -> V = true
-    ;   Type == int -> nb_getval('$fr_fresh', N), N1 is N + 1, nb_setval('$fr_fresh', N1), V = N
+    ;   Type == int -> fr_fresh(V)
     ;   V = true
     ).
+
+fr_fresh(X) :-
+    nb_getval('$fr_fresh', N), N1 is N + 1, nb_setval('$fr_fresh', N1),
+    nb_getval('$fr_made', M), nb_setval('$fr_made', [N|M]),
+    X = N.
 
 %% fault_kind(+AnswerText, -Kind): an answer as the measure writes it
 %% (error(W), answers(Solutions, Output)) made an outcome's kind

@@ -59,7 +59,7 @@ out of this file; when a release finds a new one, it comes here.
   reference cannot run is kept unchecked. Run K (2.65.0) never asked the
   lessons' question: its attempt 1 gave every corrected fact as corrected.
 - **The fault finder, what is open** (2.67.0 to 2.69.0, 2.78.0, 2.82.0 to
-  2.84.0, 2.88.0, 2.89.0): it runs
+  2.84.0, 2.88.0 to 2.90.0): it runs
   for the option-list kind (a module predicate with an option list) and
   since 2.78.0 the system kind (and so the text kind), a system's goals by
   their entries' functions, and since 2.83.0 an enumeration's goals
@@ -71,9 +71,14 @@ out of this file; when a release finds a new one, it comes here.
   conjunctions, findall/3, true and sleep/1, since 2.89.0 fail, false,
   aggregate_all/3 (count, sum, bag, set, max, min), \+, once/1, ignore/1,
   call/1, catch/3 (a recovery whose catcher unifies the error's formal),
-  an if-then-else, an if-then and a disjunction; a goal of anything else
-  (forall/2, between/3, a call/N with arguments added) is `unknown`. It
-  models each host as one
+  an if-then-else, an if-then and a disjunction, and since 2.90.0
+  forall/2, call/N and the builtins that test or make terms (between/3,
+  the comparisons, arithmetic, lists, atoms, strings), a failed part's
+  bindings undone; a goal of anything else (an output, the database, a
+  meta-predicate such as maplist/2) is `unknown`, and so is a
+  test of a value a host made or of a findall/3 list or a count of a goal
+  that succeeded (its first answer alone is run). It models each host as
+  one
   that succeeds: a goal of thread_join/2 or the like is `unknown`, and a
   host's own refusal is not seen. Candidates are the meanings of a function
   called in a condition and of a name read as a truth, and since 2.82.0

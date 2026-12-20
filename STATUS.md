@@ -12,6 +12,45 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.90.0: the fault finder runs builtins and undoes a failed part
+
+NOTDONE.md's fault finder entry, after 2.89.0: a goal of forall/2,
+between/3 or a call/N with arguments added was `unknown`, and so was
+every builtin test after a call (`X == 7`, `N > 0`, `atom(X)`), which is
+how the specifications check an answer. And a part that did not succeed
+kept its bindings: `((j(X), X == 8 ; true), var(X))` saw X bound, where
+Prolog undoes it.
+
+Now (coding/repo/fault.pl): a goal of builtins alone (comparisons,
+arithmetic, type tests, terms, lists, atoms and strings: fr_builtin/1;
+no output, no database, no stream, no meta-call), under any control,
+runs as Prolog runs it, its first answer, a million inferences at most
+(call_with_inference_limit/3); a builtin's name that is the target's
+predicate (or one of a system's entries) is the target's. A part of a
+construct that does not succeed leaves no bindings (fr_part/7), and the
+goal of \+, findall/3, aggregate_all/3 and forall/2 none at all
+(fr_copy/7). findall/3 binds [] where its goal fails, and aggregate_all/3
+0 or []; where the goal succeeds the list or the count is one the
+reference does not know (only its first answer is run), bound to
+'$fr_opaque', and a goal that reads it is `unknown` (a list given [] or
+a count given 0 fails). forall/2 succeeds where its condition fails,
+fails where its action fails for the first answer, and is `unknown`
+otherwise; call/N adds its arguments. A host's fresh numbers are noted,
+and a builtin test of a goal that holds one is `unknown`: the reference
+cannot say what the target's host gives.
+
+Its checks: test/repo.pl's kinds_system_fault section: 26 goals of a
+program whose entries bind 7, a host's number, and fail, and atom/1 one
+of its entries. Eleven arms RED (no builtins; a failed part's bindings
+kept; \+'s and findall/3's bindings kept; the opaque result not bound;
+a host's number not noted; atom/1 taken for the builtin; no forall/2;
+no call/N; findall/3's list not bound; aggregate_all/3's count not
+bound; a target's call of an opaque value not `unknown`).
+
+PROVED: test/repo.pl GREEN (352 checks); test/program.pl GREEN (162
+checks); coding/endpoint/test.pl GREEN (330 checks); `run-tests.sh
+coding` GREEN (318 checks); `run-tests.sh version` GREEN.
+
 ## 2.89.0: the fault finder runs more goal forms; cicilang 1.6.185 measured
 
 NOTDONE.md's fault finder entry: the reference ran a goal of the
