@@ -15,8 +15,13 @@ out of this file; when a release finds a new one, it comes here.
   tools checks.sh and look.sh; since 2.94.0 the look-ahead, no closing
   question a last reply answers, and the cost in the trace. The A/B run
   (STATUS.md, 2.93.2): 54 requests and $7.03 became 40 and $1.83, and 29
-  and $1.42. What is open: the look-ahead has not run live yet, and the
-  endpoint runs no check itself (kept: a request would wait minutes).
+  and $1.42; run C on 2.94.0's defaults (STATUS.md, 2.94.0): 32 and
+  $2.09 at the real prices ($1.82 by the A/B formula), 13 look-up steps
+  where B had 17 and A 26, and no closing question. What is open: the
+  look-ahead is measured on one run of one item; its words come from the
+  step's text and arguments, so a JSON escape makes a word that is no name
+  (`x27W_SOCK`), a git grep that finds nothing; and the endpoint runs no
+  check itself (kept: a request would wait minutes).
 - **The tiers, what is open** (2.43.0; 2.54.0 reads a dispatcher written
   by hand): a tier 2 library of Prolog (library/*.pl) is no autoload of
   Cocolog's, and a carried file of lib/swipl is swipl's own and not

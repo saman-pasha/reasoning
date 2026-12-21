@@ -43,6 +43,17 @@ open:
   minutes, and a request that waited for them would wait longer than a
   client's timeout. The agent spends one reply on checks.sh. Kept.
 
+RUN C, live on 2.94.0's defaults (the digest, the look-ahead), one group
+of Cocolog's NOTDONE.md from e325da9: 32 requests, 2.46 M prompt tokens
+(77 K a request), $2.09 at the real prices (cache writes 222 K, 16 K of
+them an hour's; $1.82 by the A/B run's formula, against B's $1.42 on
+another item). The agent did its item right (Cocolog 3.92.4: a Zeytun
+warm's and tensor row's request declared foreign calls; the older binary
+held the write 1.50 s, 3.92.4 frees it). Look-up steps were 13 (B 17, A
+26, the fifth group run 24); the look-ahead ran at each tool result, and
+its last reply named each open rule, so the closing check asked nothing.
+One run on one item: not a measure of the look-ahead alone.
+
 test_tools and test_economy hold each (8 checks more); with each feature
 out its checks are red. Suites: endpoint 359, coding 318, program 162, repo 356, version GREEN.
 
