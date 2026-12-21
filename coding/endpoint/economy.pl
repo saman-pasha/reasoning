@@ -50,6 +50,15 @@ ep_instructions(Messages0, Messages) :-
     ;   ep_instructions_digested(Messages0, Messages)
     ).
 
+%% a request the files go to whole under `first': no assistant message
+%% yet, and a system message that holds one
+ep_instructions_whole(Messages) :-
+    ep_instructions_mode(first),
+    \+ ( member(json(P), Messages), memberchk(role-assistant, P) ),
+    member(json(P1), Messages), memberchk(role-system, P1),
+    memberchk(content-C, P1), atom(C),
+    sub_atom(C, _, _, _, 'Instructions from: '), !.
+
 ep_instructions_digested([], []).
 ep_instructions_digested([json(P0)|Ms], [json(P)|Ms]) :-
     memberchk(role-system, P0),

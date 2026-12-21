@@ -12,6 +12,17 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.93.1: the first reply's thinking under `first'
+
+The first live run of CODING_ENDPOINT_INSTRUCTIONS=first was refused at
+its second request: `Invalid signature in thinking block'. The API binds a
+thinking block's signature to the conversation that made it, the system
+prompt in it, and the second request's system prompt held the digest where
+the first held the files whole. Now the reply to a request that sent the
+files whole replays no thinking (ep_thinking_drop/1, the 2.70.2 rule for a
+reply asked in another conversation), and the run went on. test_economy
+holds it.
+
 ## 2.93.0: fewer calls and fewer tokens a call
 
 NOTDONE.md's count of the five group runs (2.92.0): 410 backend calls, of
@@ -44,7 +55,7 @@ Now (coding/endpoint/economy.pl, closing.pl, claims.pl, tools/):
 - CODING_ENDPOINT_DUMP keeps each request's body.
 
 coding/endpoint/test.pl's test_economy and test_tools hold each (17
-checks); with the features taken out, six are red. Suites: endpoint 350.
+checks); with the features taken out, six are red. Suites: endpoint 350, coding 318, program 162, repo 356, version GREEN.
 
 ## 2.92.0: OpenCode's summary request is no turn
 

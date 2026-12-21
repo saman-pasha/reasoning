@@ -1058,6 +1058,14 @@ ep_signed_note(Content, Text, Calls) :-
 %% Such a reply's turn carries no thinking.
 ep_thinking_unkeep(Resp0, Resp) :-
     Resp \== Resp0,
+    ep_thinking_drop(Resp).
+
+%% (2.93.0) Resp's turn replays no thinking: also a reply made with the
+%% instruction files whole (CODING_ENDPOINT_INSTRUCTIONS=first), whose
+%% signature binds the system prompt the next request changes -- the first
+%% live run of `first' was refused at its second request (`Invalid
+%% signature in thinking block').
+ep_thinking_drop(Resp) :-
     catch(json_parse(Resp, json(Pairs)), _, fail),
     memberchk(choices-[json(Choice)|_], Pairs),
     memberchk(message-json(Message), Choice),
@@ -1898,6 +1906,7 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             %% (2.70.2) a reply the endpoint asked for again (a continuation,
             %% the claims' note) was made in another conversation
             ignore(ep_thinking_unkeep(Resp0, Resp)),
+            ignore(( ep_instructions_whole(Messages), ep_thinking_drop(Resp) )),
             (   Status =:= 200, Stream == true
             ->  (   catch(ep_sse(Resp, Alias, Sse), _, fail)
                 ->  append(Cors, ['Content-Type'-'text/event-stream',
