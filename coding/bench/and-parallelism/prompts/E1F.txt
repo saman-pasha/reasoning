@@ -1,0 +1,6 @@
+A review found two faults in your library(andpar) work. Fix both, with tests, and bump the version.
+
+1. Outside async_run/1, `fail & throw(x)` raises x, but `(fail, throw(x))` fails. When A fails, `A & B` must fail whatever B does, as `(A, B)` does. Inside a world it already fails.
+2. Cocolog's lint case is red (`./cocolog -s test/run.pl -- lint`): the cocolint index reports library(andpar) as "thin" (its header documents no head the index can read) and "unrouted" (no capability row names it).
+
+(then, after the endpoint fix 2.95.1, "Go on.")

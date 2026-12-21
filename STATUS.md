@@ -132,6 +132,22 @@ is no faster in parallel (2.55 s against 2.50 cold, 1.11 to 1.49 against
 conjunction. One run again; the defect is the kind a test M wrote of a
 side's error after a failure would have found.
 
+### Arm E1F: E1 fixes the review's two faults itself
+
+E1's own OpenCode session, through the endpoint at effort low, was told
+the two faults the review found, their symptoms alone: `fail & throw(x)`
+raising x outside a world, and Cocolog's `lint` case finding the library
+thin and unrouted. Its first request was refused for an unsigned
+thinking block, a fault of the endpoint's after a restart behind a
+pass-through (2.95.1 fixes it); after the fix and `Go on.`: 14 model
+calls (2 refused at no cost), 682,156 tokens, $0.68, 509 s. Both faults
+fixed (13 checks; the `lint` case green, 75 s), the "thin" one by listing
+three internal helpers in the header. E1 + E1F against M: 40 calls to 96,
+1,565,196 tokens to 27,658,653, $1.42 to $10.42 (7.3), 1,083 s to 1,794 s.
+M's work passed the `lint` case at once, and E's did not (unrouted): the
+endpoint's digest of CLAUDE.md leaves the index's rule out (NOTDONE.md).
+coding/bench/and-parallelism/ holds it all.
+
 ## 2.94.0: the digest by default, the look-ahead, the closing answered, the cost
 
 NOTDONE.md's entry on the model calls a group run makes, what 2.93.2 left

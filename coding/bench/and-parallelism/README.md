@@ -1,22 +1,27 @@
 # The AND-parallelism benchmark
 
-One feature asked of an agent three ways, on the same Cocolog checkout,
-the same model behind every arm:
+One feature asked of an agent on the same Cocolog checkout, the same
+model behind every arm. E1 is the reasoning endpoint's run; a review
+found two faults in its work, and E1F is E1's own session told them and
+fixing them. E1 + E1F is the endpoint's whole cost of a result that
+passes what M's passed at once:
 
-| | **E1**: reasoning endpoint + model (effort low), specific prompt | **M**: the model alone (effort high) | M / E1 | **E**: reasoning endpoint + model (effort low), bare prompt |
-|---|---|---|---|---|
-| model calls | **26** | 96 | 3.7 | 18 |
-| all tokens | **883,040** | 27,658,653 | 31.3 | 600,155 |
-| prompt tokens a call (mean) | **33,451** | 287,312 | 8.6 | 32,747 |
-| output tokens | **13,307** | 76,670 | 5.8 | 10,703 |
-| cost | **$0.74** | $10.42 | 14.1 | $0.78 |
-| time in model calls | **132 s** | 733 s | 5.6 | 107 s |
-| time, prompt to end | **574 s** | 1,794 s | 3.1 | 467 s |
-| questions to the user | 0 | 1 (272 s, not counted) | | 0 |
-| result | `&/2` over the green threads; one fault, fixed in review | `&/2` over the green threads, an engine change | | `par/1` over library(thread) |
+| | **E1 + E1F**: reasoning endpoint + model (effort low), with its fix | **M**: the model alone (effort high) | M / (E1 + E1F) | E1 alone | E1F alone | E: endpoint, bare prompt |
+|---|---|---|---|---|---|---|
+| model calls | **40** (2 refused at no cost) | 96 | 2.4 | 26 | 14 (2 refused) | 18 |
+| all tokens | **1,565,196** | 27,658,653 | 17.7 | 883,040 | 682,156 | 600,155 |
+| prompt tokens a call (mean) | **40,713** | 287,312 | 7.1 | 33,451 | 56,447 | 32,747 |
+| output tokens | **18,096** | 76,670 | 4.2 | 13,307 | 4,789 | 10,703 |
+| cost | **$1.42** | $10.42 | 7.3 | $0.74 | $0.68 | $0.78 |
+| time in model calls | **180 s** | 733 s | 4.1 | 132 s | 48 s | 107 s |
+| time, prompt to end | **1,083 s** | 1,794 s | 1.7 | 574 s | 509 s | 467 s |
+| questions to the user | 0 | 1 (272 s, not counted) | | 0 | 0 | 0 |
+| Cocolog's `lint` case | **green** | green | | red | green | red |
+| `fail & throw(x)` as `(fail, throw(x))` | **yes** | yes | | no, outside a world | yes | yes |
 
 E1's work is on Cocolog's `reasoning-coding-test` branch as committed
-(f54851d, 3.93.0) and with the review's fix (2cad10d, 3.93.1).
+(f54851d, 3.93.0) and with the review's own fix (2cad10d, 3.93.1); E1F's
+fix of the same two faults is results/E1F.patch, not committed.
 
 ## The question
 
@@ -113,7 +118,8 @@ diff).
 |---|---|---|---|---|---|
 | E | yes | clean | the lesson | the same | fails, as `(fail, throw(x))` |
 | E1 as made | yes | clean | `andpar`, the lesson | the same | **raises x** |
-| E1 with the fix (3.93.1) | yes | clean; the `lint` case green | `andpar` (17 checks), the lesson | the same | fails |
+| E1 with the review's fix (3.93.1) | yes | clean; the `lint` case green | `andpar` (17 checks), the lesson | the same | fails |
+| E1 with its own fix, E1F (3.93.1) | yes | clean; the `lint` case green | `andpar` (13 checks), the lesson | the same | fails |
 | M | yes | clean | `andpar` (21), the lesson, `async` (300 s) | the same | fails |
 
 checks/ holds the programs and checks/output/ what they printed.
@@ -129,6 +135,35 @@ capability row). The fix exports `andpar/2` (`A & B` by name) and
 `andpar_independent/2` (the test `&` makes), each documented, adds the
 capability row, and three checks for the fault; each new check is red
 without the fix.
+
+**E1F: E1 fixes them itself.** E1's own OpenCode session was told the
+two faults as the review found them -- the symptom of each, not the fix
+(prompts/E1F.txt) -- through the same endpoint at effort low. Its first
+request was refused: the endpoint, restarted, kept none of the session's
+signed thinking and took the backend for one that does not sign, its URL
+being the pass-through's and not api.anthropic.com, so it sent an
+unsigned placeholder (`messages.1.content.0.thinking.signature: Field
+required`). Reasoning 2.95.1 fixes it: such a refusal tells the endpoint
+the backend signs, and the request goes again once without the
+placeholder (it did so at E1F's first request after the fix: the second
+refused call). After `Go on.` E1 fixed both: outside a world it awaits B
+only where A has answers, with two checks; it routes the library with a
+capability row; and it takes the library past "thin" by listing three
+INTERNAL helpers (`andpar_shared/2`, `andpar_in/3`, `andpar_world/4`) in
+its header, where the review's fix exports and documents two predicates
+of use (`andpar/2`, `andpar_independent/2`): the index will offer the
+helpers as the library's surface. E1's singleton warning in
+test/andpar.pl stays (no check reads it). checks/output/e1f.txt and
+lint-case.txt hold what it printed.
+
+**Why the endpoint arms missed the lint case.** Cocolog's CLAUDE.md says
+the whole tree lints clean with no `thin` or `unrouted` note from the
+index; M had CLAUDE.md whole in every call and its result passed the case
+at once. The endpoint sends a digest of the rules in CLAUDE.md's place,
+and the digest did not carry that rule; and checks.sh lints the changed
+files and checks the card, but does not run the index's check
+(`tool.sh index --check`) or the `lint` case for a new library. Both E and
+E1 shipped a library the case refuses. (Reasoning NOTDONE.md.)
 
 **Speed.** On 4 x fib(29) none of the three is faster than the same goals
 run in order once the code is warm (0.63 to 0.75 s in order; E 0.72 to
@@ -152,14 +187,15 @@ last run of each).
 
 | path | what |
 |---|---|
-| summary.json | each arm's totals (harness/report.py) and the prices |
+| summary.json | each arm's totals (harness/report.py), E1F's too, and the prices |
 | prompts/ | each arm's prompt, and M's question with its answer |
-| calls/E.jsonl, E1.jsonl, M.jsonl | one line a model call, from the pass-through (times also from the prompt: `t0_rel`, `t1_rel`) |
-| endpoint-trace/E.jsonl, E1.jsonl | the reasoning endpoint's own trace of each agent request (its classes, claims, closing, look-ahead) |
-| sessions/E.json, E1.json, M.json | the whole OpenCode sessions: every message, tool call and result |
-| steps/E.md, E1.md, M.md | the same sessions step by step, short |
+| calls/E.jsonl, E1.jsonl, E1F.jsonl, M.jsonl | one line a model call, from the pass-through (times also from the prompt: `t0_rel`, `t1_rel`) |
+| endpoint-trace/E.jsonl, E1.jsonl, E1F.jsonl | the reasoning endpoint's own trace of each agent request (its classes, claims, closing, look-ahead) |
+| sessions/E.json, E1.json, M.json, E1-and-E1F.json | the whole OpenCode sessions: every message, tool call and result (E1F goes on in E1's session) |
+| steps/E.md, E1.md, E1F.md, M.md | the same sessions step by step, short |
 | replies/ | each agent's last reply, whole |
 | results/E.patch, E1.patch, M.patch | each arm's work, a diff against 4242705 |
+| results/E1F.patch | E1F's fix, a diff against E1's work as made |
 | results/E1-3.93.0-as-committed.patch, E1-3.93.1-fix.patch | the two commits on Cocolog's `reasoning-coding-test` |
 | checks/ | the programs of our checks, and their output |
 | harness/ | the pass-through, the report, the watcher, the endpoint's and OpenCode's settings for the run, as used (paths of the run box shown as `<scratch>`, the model's name as `MODEL`) |

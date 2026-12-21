@@ -8,8 +8,9 @@ verifier, exact output policies and held-out cases is in `v2/` (see
 method, the tables and every file): one feature, `implement
 AND-Parallelism`, asked of an agent (OpenCode) on a Cocolog checkout
 through the reasoning endpoint and through the model alone. Through the
-endpoint: 26 model calls, 883,040 tokens, $0.74, 574 s; the model alone:
-96 calls, 27,658,653 tokens, $10.42, 1,794 s.
+endpoint, with the agent's own fix of the two faults a review found: 40
+model calls, 1,565,196 tokens, $1.42, 1,083 s; the model alone: 96 calls,
+27,658,653 tokens, $10.42, 1,794 s.
 
 A DeepSeek code-generation benchmark: paying for the model's reasoning up
 front, a deterministic verification loop, a loop whose prompt carries

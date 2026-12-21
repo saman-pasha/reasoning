@@ -43,6 +43,27 @@
    "work_secs": 574
   },
   {
+   "arm": "E1F",
+   "calls": 14,
+   "ok": 12,
+   "errors": 2,
+   "tools0": 0,
+   "prompt": 677367,
+   "uncached": 26,
+   "read": 584532,
+   "write5m": 92809,
+   "write1h": 0,
+   "output": 4789,
+   "total_tokens": 682156,
+   "mean_prompt": 56447,
+   "max_prompt": 62367,
+   "cost": 0.6768,
+   "model_secs": 48,
+   "wall_secs": 509,
+   "form_wait_secs": 0,
+   "work_secs": 509
+  },
+  {
    "arm": "M",
    "calls": 96,
    "ok": 96,
@@ -70,5 +91,6 @@
   "cache_read": 0.2,
   "cache_write_5m": 5,
   "cache_write_1h": 8
- }
+ },
+ "note": "E1F is E1s session resumed with the review; its time is from the review sent again after the endpoint fix (2.95.1); its first attempt, one refused call, is in calls/E1F.jsonl"
 }

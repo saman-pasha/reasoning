@@ -6,35 +6,44 @@ task in words is made a program by rules, with a language model asked
 only for facts, and an agent working on a repository is helped by the
 reasoning around each of its model calls (`coding/endpoint/`).
 
-## Accepted achievement: a Cocolog feature through the reasoning, at a fourteenth of the model's cost
+## Accepted achievement: a Cocolog feature through the reasoning, at a seventh of the model's cost
 
 One feature, `implement AND-Parallelism`, was asked of the agent OpenCode
 on the same Cocolog checkout (4242705, 3.92.4), the same model behind
-every arm (2026-12-21):
+every arm (2026-12-21). E1 went through the reasoning endpoint; a review
+found two faults in its work, and E1F is E1's own session told them and
+fixing them. M is the model alone, whose work passed the same checks at
+once:
 
-| | **E1**: reasoning endpoint + model (effort low) | **M**: the model alone (effort high) | M / E1 | E: reasoning endpoint + model, bare prompt |
-|---|---|---|---|---|
-| model calls | **26** | 96 | 3.7 | 18 |
-| all tokens | **883,040** | 27,658,653 | 31.3 | 600,155 |
-| prompt tokens a call (mean) | **33,451** | 287,312 | 8.6 | 32,747 |
-| output tokens | **13,307** | 76,670 | 5.8 | 10,703 |
-| cost | **$0.74** | $10.42 | 14.1 | $0.78 |
-| time in model calls | **132 s** | 733 s | 5.6 | 107 s |
-| time, prompt to end | **574 s** | 1,794 s | 3.1 | 467 s |
+| | **E1 + E1F**: reasoning endpoint + model (effort low), with its fix | **M**: the model alone (effort high) | M / (E1 + E1F) | E1 alone | E1F alone |
+|---|---|---|---|---|---|
+| model calls | **40** | 96 | 2.4 | 26 | 14 |
+| all tokens | **1,565,196** | 27,658,653 | 17.7 | 883,040 | 682,156 |
+| prompt tokens a call (mean) | **40,713** | 287,312 | 7.1 | 33,451 | 56,447 |
+| output tokens | **18,096** | 76,670 | 4.2 | 13,307 | 4,789 |
+| cost | **$1.42** | $10.42 | 7.3 | $0.74 | $0.68 |
+| time in model calls | **180 s** | 733 s | 4.1 | 132 s | 48 s |
+| time, prompt to end | **1,083 s** | 1,794 s | 1.7 | 574 s | 509 s |
+| Cocolog's `lint` case | **green** | green | | red | green |
 
 - **What E1 built**: library(andpar), Ciao's `A & B` over Cocolog's green
   threads (a run-time independence check, B a green task while A runs,
   the plain conjunction's answers in its order), a test case, a lesson
-  and the notes. It is on Cocolog's `reasoning-coding-test` branch as
-  made (f54851d, 3.93.0) and with one fault a review found, fixed
-  (2cad10d, 3.93.1: a failing A before an erring B, outside a world).
+  and the notes. Its faults: outside a world, `fail & throw(x)` raised x
+  where `(fail, throw(x))` fails; and Cocolog's `lint` case found the
+  library thin and unrouted in the cocolint index. E1F fixed both, told
+  only the symptoms. On Cocolog's `reasoning-coding-test` branch are E1's
+  work as made (f54851d, 3.93.0) and the review's own fix of the same
+  faults (2cad10d, 3.93.1).
 - **What M built**: the same operator over the green threads, with an
   engine change; it asked its user once which surface to build (the
-  wait not counted). E1 was given that answer in its prompt; E was given
-  nothing and chose `par/1` over threads.
+  wait not counted), and E1 was given that answer in its prompt. M read
+  Cocolog's CLAUDE.md whole in every call, which is most of its cost and
+  why it met the index rule the endpoint's digest left out (NOTDONE.md).
 - **Measured** by one pass-through that wrote every model call's usage and
   time, at list prices. One run an arm, and the efforts differ by design.
-  The method, every call, the three sessions, the diffs and the checks:
+  E1F's run also found a fault of the endpoint's, fixed in 2.95.1. The
+  method, every call, the sessions, the diffs and the checks:
   `coding/bench/and-parallelism/README.md`.
 
 ## Earlier achievement: an MVCC B-tree, 10/10

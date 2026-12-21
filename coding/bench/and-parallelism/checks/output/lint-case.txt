@@ -1,0 +1,6 @@
+Cocolog's lint case (./cocolog -s test/run.pl -- lint) on each arm's result:
+E    (par/1)                     RED    76 s: unrouted: library(andpar) ships and no capability row names it
+E1   as made (3.93.0)            RED    72 s: thin (documents 0 of 4 heads) and unrouted
+E1   with the review's fix 3.93.1 GREEN  73 s (Cocolog reasoning-coding-test, 2cad10d)
+E1F  E1 with its own fix 3.93.1  GREEN  75 s
+M    (3.93.0)                    GREEN  78 s
