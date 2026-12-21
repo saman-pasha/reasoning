@@ -55,6 +55,7 @@
                 ep_responses_sse/2,
                 ep_anthropic_body/2,
                 ep_anthropic_effort/3,
+                ep_forward/4,
                 ep_anthropic_reply/4,
                 ep_chat_memo/2,
                 ep_frame_guide/2,
@@ -685,6 +686,29 @@ test_anthropic :-
     check('the agent''s effort: none elsewhere; CODING_ENDPOINT_EFFORT; its none; the client''s at api.anthropic.com; a client that names none (2.95.0)',
           [OCa, OCb, OCc, OCd, OCe],
           [none, json([effort-xhigh]), none, json([effort-high]), none]),
+    %% (2.95.1) a refusal of an unsigned block tells the endpoint the
+    %% backend signs, and the request goes again without it
+    signing_server(SPidS, SPort),
+    format(atom(SUrl), 'http://127.0.0.1:~w/v1/messages', [SPort]),
+    setenv('CODING_ENDPOINT_BACKEND', SUrl),
+    setenv('CODING_ENDPOINT_API', anthropic),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'test-signing-key'),
+    nb_setval('$ep_signed_seen', false),
+    SBody = json([model-auto, messages-[json([role-user, content-'go']),
+                                        json([role-assistant, content-'',
+                                              tool_calls-[json([id-call_s1, type-function,
+                                                                function-json([name-shell, arguments-'{}'])])]]),
+                                        json([role-tool, tool_call_id-call_s1, content-'ok'])]]),
+    catch(ep_forward(SBody, auto, SStatus, SResp), SE, (SStatus = raised(SE), SResp = "")),
+    ( catch(ep_reply_text(SResp, SText), _, fail) -> true ; SText = none ),
+    ( catch(nb_getval('$ep_signed_seen', SSeen), _, fail) -> true ; SSeen = unset ),
+    proc_stop(SPidS),
+    unsetenv('CODING_ENDPOINT_BACKEND'),
+    unsetenv('CODING_ENDPOINT_API'),
+    unsetenv('CODING_ENDPOINT_KEY_ENV'),
+    nb_setval('$ep_signed_seen', false),
+    check('a backend that refuses an unsigned thinking block is taken to sign, and the request goes again without it (2.95.1)',
+          SStatus-SText-SSeen, 200-'SIGNED-OK'-true),
     %% (2.69.2) the thinking a reply gave is kept as it came, under its
     %% tool calls: replayed exactly (unsigned, as call_2's; signed, as
     %% call_3's; none at all, as call_4's), and once a backend has signed
@@ -2783,6 +2807,30 @@ closing_server(Atom, SPid) :-
     setenv('CODING_ENDPOINT_KEY_ENV', 'test-closing-key'),
     unsetenv('CODING_ENDPOINT_API'),
     unsetenv('CODING_ENDPOINT_CACHE').
+
+%% an Anthropic-shaped backend that refuses a thinking block with no
+%% signature, as Anthropic's API does, and answers anything else
+signing_server(SPid, Port) :-
+    os_pid(Pid),
+    format(atom(Dir), '/tmp/ep_signing_srv_~w', [Pid]),
+    catch(make_directory(Dir), _, true),
+    format(atom(Srv), '~w/server.pl', [Dir]),
+    Refused = '{"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.0.thinking.signature: Field required"}}',
+    Ok = '{"id":"msg_s","type":"message","role":"assistant","model":"m","content":[{"type":"text","text":"SIGNED-OK"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}',
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(httpd_page('/v1/messages', request(_, _, _, _, _, B), reply(St, [], R)) :- stub(B, St, R))]),
+          format(S, "~q.~n", [(stub(B, St, R) :- ( is_list(B) -> atom_codes(A, B) ; A = B ),
+                                                ( sub_atom(A, _, _, _, '"thinking"'), \+ sub_atom(A, _, _, _, '"signature"')
+                                                -> St = 400, R = Refused ; St = 200, R = Ok ))]),
+          format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 2).~n", []) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
+    proc_spawn(Cmd, SPid),
+    format(atom(Wait), 'for i in $(seq 80); do lsof -iTCP:~w -sTCP:LISTEN >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1', [Port]),
+    proc_run(Wait, 20000, _, _).
 
 claims_reply_atom(Text, Atom) :-
     json_codes(json([id-x, choices-[json([index-0,

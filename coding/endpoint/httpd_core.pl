@@ -796,22 +796,46 @@ ep_forward(Body0, Alias, Status, Resp) :-
     ep_backend_timeout(Timeout),
     ep_key(Key),
     (   Mode == anthropic
-    ->  ep_anthropic_body(Body4, AnthropicBody0),
-        ep_anthropic_effort(Body4, AnthropicBody0, AnthropicBody),
-        json_codes(AnthropicBody, AnthropicCodes),
-        format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
-        ep_backend_post(Url, AnthropicCodes,
-                        [ header(KeyHeader),
-                          header('anthropic-version: 2023-06-01'),
-                          timeout(Timeout), max_size(16777216) ],
-                        Status0, AnthropicResp),
-        ep_anthropic_reply(Status0, AnthropicResp, Status, Resp)
+    ->  ep_anthropic_post(Body4, Url, Key, Timeout, Status0, AnthropicResp0),
+        (   Status0 == 400,
+            \+ ep_backend_signs,
+            ep_signature_refused(AnthropicResp0)
+        ->  nb_setval('$ep_signed_seen', true),
+            ep_anthropic_post(Body4, Url, Key, Timeout, Status1, AnthropicResp)
+        ;   Status1 = Status0,
+            AnthropicResp = AnthropicResp0
+        ),
+        ep_anthropic_reply(Status1, AnthropicResp, Status, Resp)
     ;   json_codes(Body4, Codes),
         format(atom(Auth), 'Authorization: Bearer ~w', [Key]),
         ep_backend_post(Url, Codes,
                         [header(Auth), timeout(Timeout), max_size(16777216)],
                         Status, Resp)
     ).
+
+ep_anthropic_post(Body, Url, Key, Timeout, Status, Resp) :-
+    ep_anthropic_body(Body, AnthropicBody0),
+    ep_anthropic_effort(Body, AnthropicBody0, AnthropicBody),
+    json_codes(AnthropicBody, AnthropicCodes),
+    format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
+    ep_backend_post(Url, AnthropicCodes,
+                    [ header(KeyHeader),
+                      header('anthropic-version: 2023-06-01'),
+                      timeout(Timeout), max_size(16777216) ],
+                    Status, Resp).
+
+%% (2.95.1) A BACKEND THAT REFUSES AN UNSIGNED THINKING BLOCK SIGNS. After a
+%% restart the endpoint holds none of a session's signed blocks, and it
+%% knew the backend signed only where its URL was api.anthropic.com
+%% (ep_backend_signs/0): behind a pass-through or a gateway of another
+%% name, a resumed session's first request carried the placeholder and
+%% was refused (`messages.1.content.0.thinking.signature: Field
+%% required`), the AND-parallelism benchmark's resumed arm, whose session
+%% then stopped. The refusal says the backend signs: it is noted, and the
+%% request goes again once, its unkept turns carrying no thinking.
+ep_signature_refused(Resp) :-
+    (   is_list(Resp) -> atom_codes(A, Resp) ; atom(Resp) -> A = Resp ; string(Resp), atom_string(A, Resp) ),
+    sub_atom(A, _, _, _, 'signature: Field required').
 
 %% (2.95.0) THE AGENT'S CALLS TAKE AN EFFORT. Through 2.94.0 a call the
 %% agent made reached the Anthropic API with no effort, whatever the client

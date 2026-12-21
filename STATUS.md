@@ -12,6 +12,22 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.95.1: a refusal of an unsigned thinking block tells the endpoint the backend signs
+
+After a restart the endpoint holds none of a session's signed thinking
+blocks (they are kept in memory), and it took a backend to sign only
+where its URL was api.anthropic.com (`ep_backend_signs/0`). Behind a
+pass-through or a gateway of another name, a resumed session's first
+request carried the unsigned placeholder and was refused
+(`messages.1.content.0.thinking.signature: Field required`): the
+AND-parallelism benchmark's arm E1F, E1's session resumed to fix its
+faults, stopped there at its first call. The refusal now notes that the
+backend signs, and the request goes again once with no thinking in the
+turns it keeps none for (`ep_anthropic_post/6`, `ep_signature_refused/1`
+in `ep_forward/4`). test_* holds it against a stub backend that refuses
+an unsigned block as the API does (one check more, 361; red without the
+retry: 400).
+
 ## 2.95.0: the agent's calls take an effort
 
 Through 2.94.0 an agent's call reached the Anthropic API with no effort,
