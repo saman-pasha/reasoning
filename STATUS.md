@@ -12,6 +12,40 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.94.0: the digest by default, the look-ahead, the closing answered, the cost
+
+NOTDONE.md's entry on the model calls a group run makes, what 2.93.2 left
+open:
+
+- The A/B run did its item right with CLAUDE.md never sent, for $1.42
+  where the file in the first request cost $1.83 and in every request
+  $7.03: CODING_ENDPOINT_INSTRUCTIONS is `off' by default.
+- Look-ups did not fall. Now the endpoint looks ahead
+  (coding/endpoint/economy.pl, ep_lookahead/3): where a request ends in a
+  tool's result, the names and versions the step named -- its text and
+  its tool calls' arguments -- go to tools/look.sh --ahead, which prints
+  each version's commit (subject, files, a short code diff) and the
+  definition and uses of each name the repository defines, six at most,
+  12 000 characters at most; that goes after the tool's result, headed
+  so. A session is shown each once, never a name whose definition the
+  conversation holds, and each note is kept by its tool call's id and put
+  back at every later request, so the prompt cache keeps it.
+- The closing check asked again where the last reply had already said why
+  each open rule did not apply. Now a reply that names the file of every
+  open rule gets the head and no question (ep_closing_answered/2), and
+  the economy note asks the agent to name them.
+- The cost counted cache writes at the input price. The trace now says
+  each request's cache writes (cache_write_tokens, an hour's apart) and
+  its cost at the prices of CODING_ENDPOINT_PRICE_* (cost_usd): plain
+  input at the input price, reads at the read price, writes at 1.25 or 2
+  times the input price.
+- The endpoint does not run the checks itself: a build and its cases take
+  minutes, and a request that waited for them would wait longer than a
+  client's timeout. The agent spends one reply on checks.sh. Kept.
+
+test_tools and test_economy hold each (8 checks more); with each feature
+out its checks are red. Suites: endpoint 359, coding 318, program 162, repo 356, version GREEN.
+
 ## 2.93.2: the A/B run, and a card check with a complaint
 
 Two live runs of "do a group of the not done list" on Cocolog's

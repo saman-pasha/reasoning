@@ -5,29 +5,18 @@ When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
 - **The model calls a group run makes that a rule could make** (2.92.0's
-  count; 2.93.0 to 2.93.2 did part of it). The five group runs made 410
+  count; 2.93.0 to 2.94.0 did most of it). The five group runs made 410
   backend calls: 82 mechanical steps, 148 look-ups, 23 of the endpoint's
   own calls no model needed, 157 that needed one, and every call read
-  some 180 000 tokens of CLAUDE.md first. 2.93.x sends a digest of the
-  instruction files, makes the title by rule, runs the claim checks of
-  the last reply with no call, joins the claims' and the closing rules'
-  questions, keeps the system prompt cached an hour, and gives the agent
-  tools/checks.sh and tools/look.sh. The A/B run (STATUS.md, 2.93.2): 54
-  requests and $7.03 became 40 and $1.83 (CLAUDE.md in the first request
-  only) and 29 and $1.42 (never). What is open:
-  - Look-ups did not fall (24, 26, 17 steps): the agent ran look.sh
-    twice a run and grep or sed for the rest. A first note made from the
-    chosen item (its commits, the definitions and uses of its names),
-    put in the request where the agent names the item, would answer them
-    before they are asked.
-  - The closing check still asks once at the end where a rule the
-    agent judged not to apply is open (COMPAT.md, test/files/ for a
-    change swipl cannot see): its reading of `not needed' is the loop's,
-    not an agent change's.
-  - The endpoint runs no check itself: the agent still spends a reply
-    to run checks.sh.
-  - The cost formula counts a cache write at the input price; an hour's
-    write costs twice it, five minutes' 1.25 times.
+  some 180 000 tokens of CLAUDE.md first. Since 2.93.x a digest of the
+  instruction files (the default since 2.94.0), the title by rule, the
+  claim checks of the last reply run with no call, one question for the
+  claims and the closing rules, the system prompt cached an hour, the
+  tools checks.sh and look.sh; since 2.94.0 the look-ahead, no closing
+  question a last reply answers, and the cost in the trace. The A/B run
+  (STATUS.md, 2.93.2): 54 requests and $7.03 became 40 and $1.83, and 29
+  and $1.42. What is open: the look-ahead has not run live yet, and the
+  endpoint runs no check itself (kept: a request would wait minutes).
 - **The tiers, what is open** (2.43.0; 2.54.0 reads a dispatcher written
   by hand): a tier 2 library of Prolog (library/*.pl) is no autoload of
   Cocolog's, and a carried file of lib/swipl is swipl's own and not

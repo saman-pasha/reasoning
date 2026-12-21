@@ -47,14 +47,31 @@ ep_closing_reply(Request, Body, Alias, Title, ToolCount, Status, Resp0, Resp) :-
         Open \== []
     ->  ep_closing_note(Key),
         ep_closing_texts(Open, Found, Nudge),
-        (   catch(ep_closing_ask(Body, Alias, Resp0, Nudge, Found, Resp1), _, fail)
-        ->  Resp = Resp1
-        ;   ep_reply_text(Resp0, Text0),
+        ep_reply_text(Resp0, Text0),
+        (   ep_closing_answered(Text0, Open)
+        ->  %% (2.94.0) the reply names each open rule already: it met it or
+            %% said why not, and the backend is not asked again
             atomic_list_concat([Found, '\n\n', Text0], Text),
+            ep_reply_with_text(Resp0, Text, Resp)
+        ;   catch(ep_closing_ask(Body, Alias, Resp0, Nudge, Found, Resp1), _, fail)
+        ->  Resp = Resp1
+        ;   atomic_list_concat([Found, '\n\n', Text0], Text),
             ep_reply_with_text(Resp0, Text, Resp)
         )
     ;   Resp = Resp0
     ).
+
+%% (2.94.0) THE REPLY ALREADY ANSWERS THE RULES. In the A/B run (2.93.2)
+%% both agents' last replies said why COMPAT.md and test/files/ did not
+%% apply, as checks.sh had listed them open, and the closing check asked
+%% again all the same: a call that brought the same answer. A reply that
+%% names the file (or the directory) of every open rule has met it or said
+%% why not; the agent gets the head, and the backend is not asked.
+ep_closing_answered(Text, Open) :-
+    atom(Text),
+    forall(member(open(_, W, _, _), Open),
+           (   ( sub_atom(W, B, 1, 0, '/') -> sub_atom(W, 0, B, _, W1) ; W1 = W ),
+               sub_atom(Text, _, _, _, W1) )).
 
 %% the backend asked once more: the conversation, the agent's last reply,
 %% and the open rules; the reply headed by what the reasoner found

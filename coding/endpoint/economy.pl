@@ -10,10 +10,13 @@
 %%   1. The instruction files (ep_instructions/2). OpenCode sends each
 %%      instruction file whole, `Instructions from: PATH' and its text,
 %%      in every request. CODING_ENDPOINT_INSTRUCTIONS:
-%%        keep   (the default) as it came;
+%%        off    (the default since 2.94.0) its digest in every request;
 %%        first  whole in a session's first request (no assistant message
 %%               yet), its digest in every request after it;
-%%        off    its digest in every request.
+%%        keep   as it came (the default through 2.93.2).
+%%      The A/B run (STATUS.md, 2.93.2): 54 requests and $7.03 with the
+%%      file in every request, 40 and $1.83 with `first', 29 and $1.42
+%%      with `off', each item done right.
 %%      The digest (ep_instructions_digest/2) is what the reasoning reads
 %%      of the file anyway: its first section (the owner's standing rules
 %%      in Cocolog's), the closing rules it states with their lines
@@ -34,9 +37,9 @@
 %% ---- 1. the instruction files --------------------------------------------------
 
 ep_instructions_mode(Mode) :-
-    ep_env('CODING_ENDPOINT_INSTRUCTIONS', keep, V0),
+    ep_env('CODING_ENDPOINT_INSTRUCTIONS', off, V0),
     downcase_atom(V0, V),
-    (   memberchk(V, [first, off]) -> Mode = V ; Mode = keep ).
+    (   memberchk(V, [first, keep]) -> Mode = V ; Mode = off ).
 
 %% ep_instructions(+Messages0, -Messages): the system message's
 %% instruction files as the mode says
@@ -249,6 +252,8 @@ Each reply you give makes the backend read this whole conversation again. So giv
 - Make all the edits of a step in one reply.
 - To check a change, run `sh ~w/checks.sh [CASE...]` once after a group of edits, not the build, the lint and each case one by one: it builds what the change needs, lints the changed Prolog files, runs the card check, the cases you name and the cases of the changed test files, and says which of the repository''s rules (the version, the notes) are still open, and the version on master. It can take some minutes.
 - Write all the notes (STATUS, NOTDONE, CLAUDE.md, ...) in one reply.
+- In the reply that ends your work, name each rule checks.sh says is still open, by its file: meet it, or say in one line why it does not apply. Then the reasoner does not ask you again.
+- After a step whose tool result you asked for, the reasoner may add what it looked up ahead for you: the commits of the versions you named and the definitions and uses of the names. Read them there before you look again.
 - In the reply that ends your work, give the claims your work depends on as check blocks, as below, so that the reasoner runs them without asking you again.
 
 ~w', [D, D, D, D, ChecksText]).
@@ -263,4 +268,164 @@ ep_economy_guide(G0, G) :-
     ->  ep_economy_text(E),
         (   G0 == '' -> G = E ; atomic_list_concat([G0, '\n\n', E], G) )
     ;   G = G0
+    ).
+
+
+%% ---- 4. the look-ahead (2.94.0) ---------------------------------------------------
+%%
+%% The A/B run's look-ups did not fall (24, 26 and 17 steps): the agent
+%% ran look.sh twice a run and grep or sed for the rest, each a reply that
+%% read the whole conversation again. So the endpoint looks ahead: when a
+%% request ends in a tool's result, the names and versions the step that
+%% asked for it named -- in its text and in its tool calls' arguments --
+%% are looked up (tools/look.sh --ahead: the commit of each version, the
+%% definition and uses of each name the repository defines, bounded), and
+%% what was found is put after that tool's result, headed so. What a
+%% session was shown is not shown again, nor a name whose definition the
+%% conversation already holds; each note is kept by the tool call's id and
+%% put back in every later request of the session, so the prompt cache
+%% keeps it. CODING_ENDPOINT_LOOKAHEAD: on where CODING_ENDPOINT_REPO is
+%% set; `off' adds none.
+
+:- dynamic(ep_ahead_note/3).
+:- dynamic(ep_ahead_seen/2).
+
+ep_lookahead_on :-
+    ep_env('CODING_ENDPOINT_LOOKAHEAD', on, V),
+    \+ memberchk(V, [off, '0', no, false]).
+
+%% ep_lookahead(+Request, +Messages0, -Messages)
+ep_lookahead(Request, Ms0, Ms) :-
+    (   ep_lookahead_on,
+        ep_closing_repo(Repo),
+        ep_session_id(Request, Session),
+        Session \== '-'
+    ->  ignore(catch(ep_ahead_new(Session, Repo, Ms0), _, true)),
+        maplist(ep_ahead_attach(Session), Ms0, Ms)
+    ;   Ms = Ms0
+    ).
+
+%% the note of the request's last tool result, made once
+ep_ahead_new(Session, Repo, Ms) :-
+    last(Ms, json(P)),
+    memberchk(role-tool, P),
+    memberchk(tool_call_id-Id, P),
+    \+ ep_ahead_note(Session, Id, _),
+    (   ep_ahead_step(Ms, Id, Step),
+        ep_ahead_words(Step, Ws0),
+        exclude(ep_ahead_was_seen(Session), Ws0, Ws1),
+        exclude(ep_ahead_visible(Ms), Ws1, Ws2),
+        ep_ahead_first(Ws2, 16, Ws),
+        Ws \== [],
+        ep_ahead_run(Repo, Ws, Out),
+        Out \== ''
+    ->  forall(member(W, Ws), assertz(ep_ahead_seen(Session, W))),
+        atom_concat('\n\n[The reasoner looked ahead (look.sh --ahead): the commits and the definitions this step named, with their uses. They are not shown again.]\n', Out, Note),
+        assertz(ep_ahead_note(Session, Id, Note))
+    ;   assertz(ep_ahead_note(Session, Id, ''))
+    ).
+
+%% the assistant message whose tool calls hold Id: its text and its calls'
+%% arguments
+ep_ahead_step(Ms, Id, Step) :-
+    member(json(P), Ms),
+    memberchk(role-assistant, P),
+    memberchk(tool_calls-Calls, P), is_list(Calls),
+    member(json(C), Calls), memberchk(id-Id, C), !,
+    findall(A, ( member(json(C1), Calls), memberchk(function-json(F), C1),
+                 memberchk(arguments-A, F), atom(A) ), As),
+    (   memberchk(content-Content, P), ep_content_text(Content, T) -> true ; T = '' ),
+    atomic_list_concat([T|As], '\n', Step).
+
+ep_ahead_was_seen(Session, W) :- ep_ahead_seen(Session, W).
+
+%% a name whose definition a message already holds: `(func W ' or
+%% `(DEFMACRO W ' in its text
+ep_ahead_visible(Ms, W) :-
+    \+ ep_ahead_is_version(W),
+    format(atom(F), '(func ~w ', [W]),
+    format(atom(D), '(DEFMACRO ~w ', [W]),
+    member(json(P), Ms),
+    memberchk(content-C, P),
+    ep_content_text(C, T),
+    ( sub_atom(T, _, _, _, F) ; sub_atom(T, _, _, _, D) ), !.
+
+ep_ahead_first(L, N, F) :-
+    length(L, Len),
+    (   Len =< N -> F = L ; length(F, N), append(F, _, L) ).
+
+%% the versions (X.Y.Z) and the names (a word of letters, digits, _ $ -
+%% with a _ or a - in it, four characters at least) a text holds, in order
+ep_ahead_words(Text, Words) :-
+    atom_codes(Text, Cs),
+    findall(V, ( append(_, R, Cs), ep_ahead_version(R, V) ), Vs),
+    ep_ahead_tokens(Cs, [], Ts),
+    findall(N, ( member(T, Ts), ep_ahead_name(T, N) ), Ns),
+    append(Vs, Ns, Ws0),
+    list_to_set(Ws0, Words).
+
+ep_ahead_version(Cs, V) :-
+    ep_ahead_digits(Cs, D1, [0'.|R1]), D1 \== [],
+    ep_ahead_digits(R1, D2, [0'.|R2]), D2 \== [],
+    ep_ahead_digits(R2, D3, _), D3 \== [],
+    append([D1, [0'.], D2, [0'.], D3], VC),
+    atom_codes(V, VC).
+
+ep_ahead_digits([C|Cs], [C|Ds], R) :- code_type(C, digit), !, ep_ahead_digits(Cs, Ds, R).
+ep_ahead_digits(R, [], R).
+
+ep_ahead_is_version(W) :-
+    atom_codes(W, Cs), ep_ahead_version(Cs, V), V == W.
+
+ep_ahead_tokens([], [], []) :- !.
+ep_ahead_tokens([], Acc, [T]) :- !, reverse(Acc, R), atom_codes(T, R).
+ep_ahead_tokens([C|Cs], Acc, Ts) :-
+    (   ep_ahead_code(C)
+    ->  ep_ahead_tokens(Cs, [C|Acc], Ts)
+    ;   Acc == []
+    ->  ep_ahead_tokens(Cs, [], Ts)
+    ;   reverse(Acc, R), atom_codes(T, R), Ts = [T|Ts1],
+        ep_ahead_tokens(Cs, [], Ts1)
+    ).
+
+ep_ahead_code(C) :- code_type(C, alnum), !.
+ep_ahead_code(0'_).
+ep_ahead_code(0'$).
+ep_ahead_code(0'-).
+
+ep_ahead_name(T0, N) :-
+    atom_codes(T0, Cs0),
+    ep_ahead_trim(Cs0, Cs1), reverse(Cs1, R1), ep_ahead_trim(R1, R2), reverse(R2, Cs),
+    length(Cs, L), L >= 4,
+    ( memberchk(0'_, Cs) ; memberchk(0'-, Cs) ),
+    Cs = [C0|_], \+ code_type(C0, digit),
+    atom_codes(N, Cs).
+
+ep_ahead_trim([C|Cs], Out) :- memberchk(C, [0'-, 0'_]), !, ep_ahead_trim(Cs, Out).
+ep_ahead_trim(Cs, Cs).
+
+%% look.sh --ahead over the repository; '' where it shows nothing
+ep_ahead_run(Repo, Ws, Out) :-
+    ep_tools_dir(D),
+    atomic_list_concat(Ws, ' ', WT),
+    format(atom(Cmd), 'LOOK_REPO=''~w'' sh ''~w/look.sh'' --ahead ~w 2>/dev/null', [Repo, D, WT]),
+    proc_run(Cmd, 60000, Codes, _),
+    atom_codes(Out0, Codes),
+    (   sub_atom(Out0, _, _, _, '## ') -> Out = Out0 ; Out = '' ).
+
+%% a tool's result with its note after it
+ep_ahead_attach(Session, json(P0), json(P)) :-
+    (   memberchk(role-tool, P0),
+        memberchk(tool_call_id-Id, P0),
+        ep_ahead_note(Session, Id, Note),
+        Note \== '',
+        memberchk(content-C0, P0)
+    ->  (   atom(C0)
+        ->  atom_concat(C0, Note, C1)
+        ;   is_list(C0)
+        ->  append(C0, [json([type-text, text-Note])], C1)
+        ;   C1 = C0
+        ),
+        ep_json_set(json(P0), content, C1, json(P))
+    ;   P = P0
     ).

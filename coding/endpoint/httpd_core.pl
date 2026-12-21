@@ -1246,6 +1246,11 @@ ep_anthropic_usage(Pairs, json([prompt_tokens-Prompt,
     ep_anthropic_count(U, output_tokens, Completion),
     ep_anthropic_count(U, cache_read_input_tokens, Cache),
     ep_anthropic_count(U, cache_creation_input_tokens, CacheNew),
+    (   memberchk(cache_creation-json(CW), U)
+    ->  ep_anthropic_count(CW, ephemeral_1h_input_tokens, Hour)
+    ;   Hour = 0
+    ),
+    ep_cache_writes_add(CacheNew, Hour),
     Prompt is Input + Cache + CacheNew,
     (   memberchk(output_tokens_details-json(Details), U),
         memberchk(thinking_tokens-Reasoning, Details)
@@ -1253,6 +1258,40 @@ ep_anthropic_usage(Pairs, json([prompt_tokens-Prompt,
     ;   Reasoning = 0
     ),
     Total is Prompt + Completion.
+
+%% (2.94.0) THE CACHE WRITES OF A REQUEST and what the request cost. The
+%% trace kept the prompt and the tokens read from the cache, and the runs'
+%% cost counted every other input token at the input price, where a write
+%% to the cache costs 1.25 times it (five minutes) or twice it (an hour).
+%% Each reply of the backend's (the claims' and the closing's too) adds
+%% its writes here; the trace says them and the cost at
+%% CODING_ENDPOINT_PRICE_INPUT, _OUTPUT and _READ (dollars a million
+%% tokens: 4, 20 and 0.2 by default, the model the runs used).
+ep_cache_writes_reset :-
+    nb_setval('$ep_cache_writes', w(0, 0)).
+
+ep_cache_writes_add(All, Hour) :-
+    (   catch(nb_getval('$ep_cache_writes', w(A0, H0)), _, fail) -> true ; A0 = 0, H0 = 0 ),
+    A is A0 + All, H is H0 + Hour,
+    nb_setval('$ep_cache_writes', w(A, H)).
+
+ep_cache_writes(w(A, H)) :-
+    (   catch(nb_getval('$ep_cache_writes', w(A, H)), _, fail) -> true ; A = 0, H = 0 ).
+
+ep_price(Name, Default, P) :-
+    ep_env(Name, '', V),
+    (   V \== '', atom_number(V, P0) -> P = P0 ; P = Default ).
+
+%% the cost of a request: Prompt input tokens of which Hit read from the
+%% cache and W written to it (H of them for an hour), Out output tokens
+ep_request_cost(Prompt, Hit, W, H, Out, Cost) :-
+    ep_price('CODING_ENDPOINT_PRICE_INPUT', 4, In),
+    ep_price('CODING_ENDPOINT_PRICE_OUTPUT', 20, OutP),
+    ep_price('CODING_ENDPOINT_PRICE_READ', 0.2, Read),
+    Plain is max(0, Prompt - Hit - W),
+    W5 is W - H,
+    Cost0 is (Plain * In + Hit * Read + W5 * In * 1.25 + H * In * 2 + Out * OutP) / 1000000,
+    Cost is round(Cost0 * 1000000) / 1000000.0.
 
 ep_anthropic_count(Pairs, Key, Number) :-
     (   memberchk(Key-Value, Pairs),
@@ -1553,13 +1592,17 @@ ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
     ep_ir_stats(ir(IS, IRd, IWd, IRw, IUn, IRo, ICl, IPt, ICt, ICk, IWr)),
     (   catch(nb_getval('$ep_derived', Derived), _, fail) -> true ; Derived = 0 ),
     ep_claims_stats(claims(CP, CR, CH, CF)),
+    ep_cache_writes(w(CW, CW1)),
+    Usage = usage(UP, UC, _, _, UH),
+    ep_request_cost(UP, UH, CW, CW1, UC, Cost),
     append(UsagePairs0,
            [ir_sentences-IS, ir_read-IRd, ir_words-IWd, ir_rewrite-IRw,
             ir_unread-IUn, ir_rows-IRo, ir_calls-ICl,
             ir_prompt_tokens-IPt, ir_completion_tokens-ICt,
             ir_checked-ICk, ir_wrong-IWr,
             claims_passes-CP, claims_run-CR, claims_held-CH,
-            claims_failed-CF],
+            claims_failed-CF,
+            cache_write_tokens-CW, cache_write_1h_tokens-CW1, cost_usd-Cost],
            UsagePairs),
     json_codes(json([ts-Now, session-Session, project-Project,
                      seconds-Seconds, status-Status, model-Alias,
@@ -1817,6 +1860,7 @@ ep_body_json_codes([C|Codes], [C|Out]) :-
 %% for another turn.
 ep_chat_body(Request, Body, Start, Reply) :-
     ep_ir_stats_reset,
+    ep_cache_writes_reset,
     nb_setval('$ep_derived', 0),
     ep_claims_reset,
     (   ep_messages(Body, Messages),
@@ -1860,7 +1904,9 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                 %% CODING_ENDPOINT_INSTRUCTIONS says (economy.pl)
                 ep_economy_guide(Guide1, Guide2),
                 ep_instructions(Messages0, Messages0i),
-                ep_add_guide(Messages0i, Guide2, Messages1),
+                %% (2.94.0) the look-ahead's notes after their tool results
+                ep_lookahead(Request, Messages0i, Messages0a),
+                ep_add_guide(Messages0a, Guide2, Messages1),
                 ep_chat_restore(Request, Messages1, Messages2),
                 ep_json_set(Body, messages, Messages2, Body1)
             ),

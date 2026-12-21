@@ -27,6 +27,9 @@ look_cap(names, 16).
 look_cap(diff_lines, 220).
 look_cap(paragraphs, 10).
 look_cap(total_chars, 40000).
+look_cap(ahead_names, 6).
+look_cap(ahead_diff_lines, 120).
+look_cap(ahead_chars, 12000).
 
 main :-
     current_prolog_flag(argv, [_|Args]),
@@ -53,6 +56,8 @@ look_run(Repo, ['--text'|Words], Text) :- !,
     look_item(Repo, Item, Text).
 look_run(Repo, ['--rules'|Words], Text) :- !,
     look_rules(Repo, Words, Text).
+look_run(Repo, ['--ahead'|Words], Text) :- !,
+    look_ahead(Repo, Words, Text).
 look_run(Repo, Names0, Text) :-
     include(look_name_ok, Names0, Names),
     look_names(Repo, Names, Text).
@@ -334,6 +339,50 @@ look_strip_dashes(W0, W) :-
 
 look_drop([C|Cs], Out) :- memberchk(C, [0'-, 0'_]), !, look_drop(Cs, Out).
 look_drop(Cs, Cs).
+
+%% ---- ahead (2.94.0) ---------------------------------------------------------------
+%%
+%% The coding endpoint's look-ahead: WORDS are names and versions an
+%% agent's step named. The commit each version names (subject, files, a
+%% shorter diff), then the names the repository defines (no section for a
+%% name it does not), at most look_cap(ahead_names) of them, the whole at
+%% most look_cap(ahead_chars). Each section's header is `## WORD', which
+%% the endpoint reads to know what it showed.
+look_ahead(Repo, Words, Text) :-
+    partition(look_is_version, Words, Vs, Ns0),
+    findall(T, ( member(V, Vs), look_commit_of(Repo, V, C),
+                 look_commit_short(Repo, V, C, T) ), CTs),
+    include(look_name_ok, Ns0, Ns1),
+    look_cap(ahead_names, Max),
+    look_defined_first(Repo, Ns1, Max, Ns),
+    look_names(Repo, Ns, NT),
+    atomic_list_concat(CTs, '\n', CT),
+    atomic_list_concat([CT, NT], '\n', Text0),
+    look_cap(ahead_chars, MaxC),
+    atom_length(Text0, L),
+    (   L =< MaxC -> Text = Text0
+    ;   sub_atom(Text0, 0, MaxC, _, T1), atom_concat(T1, '\n[cut]\n', Text)
+    ).
+
+look_is_version(W) :-
+    atom_codes(W, Cs), look_version_at(Cs, V), V == W.
+
+%% the first Max names the repository defines
+look_defined_first(_, _, 0, []) :- !.
+look_defined_first(_, [], _, []).
+look_defined_first(Repo, [N|Ns], Max, Out) :-
+    (   look_defs(Repo, N, [_|_])
+    ->  Out = [N|Out1], Max1 is Max - 1
+    ;   Out = Out1, Max1 = Max
+    ),
+    look_defined_first(Repo, Ns, Max1, Out1).
+
+look_commit_short(Repo, V, C, Text) :-
+    look_cap(ahead_diff_lines, Max),
+    format(atom(Cmd), 'cd ''~w'' && git show --stat --format=''%h %s'' ~w | head -25 && git show --format= -U1 ~w -- . '':(exclude)*.md'' | head -~w', [Repo, C, C, Max]),
+    proc_run(Cmd, 60000, Codes, _),
+    atom_codes(A, Codes),
+    format(atom(Text), '## ~w: commit ~w~n~w', [V, C, A]).
 
 %% ---- the rules ------------------------------------------------------------------
 

@@ -910,6 +910,25 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.94.0:
+
+- The digest is the default (`CODING_ENDPOINT_INSTRUCTIONS=off`).
+- **The look-ahead**: where a request ends in a tool's result, the names
+  and versions the step that asked for it named (in its text and its
+  tool calls' arguments) are looked up with `look.sh --ahead` -- each
+  version's commit, the definition and uses of each name the repository
+  defines -- and put after that result, headed so. A session is shown
+  each once, never a name whose definition the conversation holds; each
+  note is kept by its tool call's id and put back in every later
+  request, so the prompt cache keeps it.
+- **A closing rule the last reply answers is not asked again**: where the
+  reply that ends the turn names the file of every open rule, the agent
+  gets the head and the backend no question. The economy note asks the
+  agent to name them.
+- **The trace says each request's cache writes and its cost**:
+  `cache_write_tokens`, `cache_write_1h_tokens` and `cost_usd`, at the
+  prices above.
+
 Measured (STATUS.md, 2.93.2), one group of Cocolog's NOTDONE.md each, the
 same model: 2.92.0 with CLAUDE.md in every request, 54 requests, 13.33 M
 prompt tokens, $7.03; 2.93.1 with `CODING_ENDPOINT_INSTRUCTIONS=first`,
@@ -1086,7 +1105,9 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_TIMEOUT` | `600` seconds; the backend call's timeout |
 | `CODING_ENDPOINT_PROMPT_CACHE` | on for a backend at `api.anthropic.com`, off elsewhere; `on` puts the system prompt at a cache breakpoint and asks for the automatic one (since 2.70.0) |
 | `CODING_ENDPOINT_PROJECT_FRAME` | on; every request but a title's is sent the work as a project, PMBOK's five process groups (initiating, planning, executing, monitoring and controlling, closing), after its language guide in the system prompt; `off` sends none (since 2.73.0, not measured) |
-| `CODING_ENDPOINT_INSTRUCTIONS` | `keep`; `first` sends OpenCode's instruction files (CLAUDE.md) whole only in a session's first request and a digest after it, `off` the digest always (since 2.93.0) |
+| `CODING_ENDPOINT_INSTRUCTIONS` | `off` (since 2.94.0; `keep` through 2.93.2): OpenCode's instruction files (CLAUDE.md) as a digest in every request; `first` whole in a session's first request only, the digest after it; `keep` as they came (since 2.93.0) |
+| `CODING_ENDPOINT_LOOKAHEAD` | on where `CODING_ENDPOINT_REPO` is set: the commits and definitions a step named, after its tool result; `off` adds none (since 2.94.0) |
+| `CODING_ENDPOINT_PRICE_INPUT`, `_OUTPUT`, `_READ` | `4`, `20`, `0.2` dollars a million tokens: the trace's `cost_usd`, cache writes at 1.25 times the input price (five minutes) or twice it (an hour) (since 2.94.0) |
 | `CODING_ENDPOINT_TITLE` | `rule`; a title request is answered by rule with no backend call, `model` asks the backend (since 2.93.0) |
 | `CODING_ENDPOINT_ECONOMY` | on; the economy note after the project frame: one reply for every look-up, the tools, the claim checks in the last reply; `off` sends none (since 2.93.0) |
 | `CODING_ENDPOINT_SYSTEM_TTL` | `1h`; the system prompt's cache breakpoint lives an hour, `5m` five minutes (since 2.93.0) |
