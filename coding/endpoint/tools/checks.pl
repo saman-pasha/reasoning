@@ -138,12 +138,21 @@ checks_card(Repo, Changed, Ok) :-
         ( member(F, Changed), ( sub_atom(F, 0, _, _, 'lib/') ; F == 'cocolog.cicili' ) )
     ->  format(atom(Cmd), 'cd ''~w'' && sh tools/cocolint/tool.sh card --check 2>&1 | tail -4', [Repo]),
         checks_sh(Cmd, 600, Out, Exit),
-        (   Exit =:= 0, \+ sub_atom(Out, _, _, _, 'refused')
+        (   checks_card_clean(Exit, Out)
         ->  format("card: clean~n", []), Ok = true
         ;   format("card:~n~w~n", [Out]), Ok = false
         )
     ;   Ok = true
     ).
+
+%% (2.93.2) the card check exits 0 with complaints too: clean is its
+%% last line's `all anchored' and no complaint (arm B's run was told
+%% `clean' over `23 rows, 1 complaints', a cite its edit had moved)
+checks_card_clean(Exit, Out) :-
+    Exit =:= 0,
+    sub_atom(Out, _, _, _, 'all anchored'),
+    \+ sub_atom(Out, _, _, _, 'complaint'),
+    \+ sub_atom(Out, _, _, _, 'refused').
 
 %% ---- 4. the cases -----------------------------------------------------------------
 

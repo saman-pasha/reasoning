@@ -2659,6 +2659,14 @@ test_tools :-
     ->  GW1 = said ; GW1 = OG1 ),
     check('checks.sh: the changed files, the case of a changed test file (red: the repository has no runner), the rules none open; exit 1',
           GW1-EG1, said-1),
+    %% (2.93.2) a card check that exits 0 with a complaint is no clean one
+    format(atom(Fk), 'cd ''~w'' && git checkout -q test/t.pl && mkdir -p tools/cocolint && printf ''%s\\n'' ''echo "traps: 23 rows, 1 complaints"'' > tools/cocolint/tool.sh && git add tools && git -c user.name=t -c user.email=t@t commit -q -m tool && echo '';; x'' >> lib/a.cicili', [D]),
+    proc_run(Fk, 60000, _, _),
+    format(atom(G2), 'LOOK_REPO=''~w'' sh coding/endpoint/tools/checks.sh --no-build 2>&1', [D]),
+    proc_run(G2, 120000, OG2c, EG2), atom_codes(OG2, OG2c),
+    (   sub_atom(OG2, _, _, _, 'card:\ntraps: 23 rows, 1 complaints'), \+ sub_atom(OG2, _, _, _, 'card: clean')
+    ->  GW2 = said ; GW2 = OG2 ),
+    check('checks.sh: a card check that exits 0 with a complaint is said, not called clean (2.93.2)', GW2-EG2, said-1),
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.

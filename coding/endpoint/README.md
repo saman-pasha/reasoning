@@ -910,6 +910,14 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Measured (STATUS.md, 2.93.2), one group of Cocolog's NOTDONE.md each, the
+same model: 2.92.0 with CLAUDE.md in every request, 54 requests, 13.33 M
+prompt tokens, $7.03; 2.93.1 with `CODING_ENDPOINT_INSTRUCTIONS=first`,
+40, 3.08 M, $1.83; with `off`, 29, 1.95 M, $1.42. Both items were done
+right. Under `first` the first reply's thinking is not replayed
+(2.93.1): its signature binds the system prompt that the next request
+changes.
+
 ### The comparison (since 2.27.0)
 
 A check is the agent's own reading of the reference, written as Prolog, so

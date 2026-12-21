@@ -12,6 +12,35 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.93.2: the A/B run, and a card check with a complaint
+
+Two live runs of "do a group of the not done list" on Cocolog's
+reasoning-coding-test at 05e95f9 (3.92.1), each in a checkout of its own,
+the same model and the same answer to the agent's one question (the
+stderr group), against the fifth group run on 2.92.0:
+
+| run | reasoning | CLAUDE.md | requests | prompt tokens: total, mean, first | cost | time |
+|---|---|---|---|---|---|---|
+| fifth group | 2.92.0 | every request | 54 | 13.33 M, 247 K, 182 K | $7.03 | 31 min |
+| A | 2.93.1 | the first request only | 40 | 3.08 M, 77 K, 183 K | $1.83 | 18 min |
+| B | 2.93.1 | never (its digest) | 29 | 1.95 M, 67 K, 16 K | $1.42 | 18 min |
+
+(Cost by the runs' formula: uncached input $4, cache reads $0.20, output
+$20 a million tokens. A's first try, before 2.93.1, cost $0.73 more.)
+Both did their item right: A declared the tracer's port lines (Cocolog
+3.92.2), B the not-together warning (3.92.3, ported onto A's), each red on
+3.92.1 and green after. B, with no CLAUDE.md, asked no question and chose
+its item itself; A asked which group. Mechanical steps fell from 15 to 4
+(A) and 3 (B): each ran tools/checks.sh once or twice in their place.
+Look-ups did not fall (24, 26, 17): each run used look.sh twice and
+grep or sed for the rest.
+
+B's run was told `card: clean' over `23 rows, 1 complaints' (its new
+struct field had moved a cite of tools/cocolint/traps.jsonl): the card
+check exits 0 with a complaint. checks.pl now calls it clean only where
+every cite is anchored and no complaint is said (checks_card_clean/2);
+test_tools holds it, red with the old test.
+
 ## 2.93.1: the first reply's thinking under `first'
 
 The first live run of CODING_ENDPOINT_INSTRUCTIONS=first was refused at
