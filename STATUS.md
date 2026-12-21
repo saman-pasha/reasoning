@@ -12,6 +12,40 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.93.0: fewer calls and fewer tokens a call
+
+NOTDONE.md's count of the five group runs (2.92.0): 410 backend calls, of
+which 82 were mechanical runs, 148 look-ups and 23 the endpoint's own
+calls that no model needed; and every call read some 180 000 tokens before
+the conversation began, Cocolog's CLAUDE.md, which OpenCode puts in the
+system prompt of each request.
+
+Now (coding/endpoint/economy.pl, closing.pl, claims.pl, tools/):
+
+- CODING_ENDPOINT_INSTRUCTIONS `first' sends the instruction files whole in
+  a session's first request and a digest after it, `off' the digest
+  always (`keep', the default, as through 2.92.0). The digest: the file's
+  first section, the closing rules it states with their lines, the files
+  a tool generates, and how to read the rest (look.sh --rules). On
+  OpenCode's real request the system prompt is 25 644 characters where it
+  was 442 049.
+- A title is made by rule, with no backend call.
+- The economy note, after the project frame: every look-up in one reply,
+  the edits and the notes of a step in one reply, the claim checks in the
+  reply that ends the work, and two tools. tools/look.sh: definitions and
+  uses of many names at once, an item's commits and names
+  (`--text'), the rules on a subject (`--rules'). tools/checks.sh: the
+  builds a change needs, lint, the card check, the cases, the closing
+  rules left open and the version on master, in one run.
+- The claim checks in the reply that ends the work are run with no call to
+  ask for them; a check that only misquotes is told and not asked again;
+  a failed check and open closing rules are one question.
+- The system prompt's cache breakpoint lives an hour.
+- CODING_ENDPOINT_DUMP keeps each request's body.
+
+coding/endpoint/test.pl's test_economy and test_tools hold each (17
+checks); with the features taken out, six are red. Suites: endpoint 350.
+
 ## 2.92.0: OpenCode's summary request is no turn
 
 The fourth "do a group of the not done list" (82 calls) ended with

@@ -14,6 +14,7 @@
 :- use_module('coding/endpoint/derive_note.pl').
 :- use_module('coding/endpoint/claims.pl').
 :- use_module('coding/endpoint/closing.pl').
+:- use_module('coding/endpoint/economy.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -868,12 +869,28 @@ ep_anthropic_body(json(Pairs), json(Out)) :-
 ep_anthropic_cache_fields(Pairs0, Pairs) :-
     (   ep_prompt_cache_on
     ->  Cache = json([type-ephemeral]),
+        ep_system_cache(SysCache),
         (   select(system-System, Pairs0, Rest), atom(System)
-        ->  Pairs1 = [system-[json([type-text, text-System, cache_control-Cache])]|Rest]
+        ->  Pairs1 = [system-[json([type-text, text-System, cache_control-SysCache])]|Rest]
         ;   Pairs1 = Pairs0
         ),
         append(Pairs1, [cache_control-Cache], Pairs)
     ;   Pairs = Pairs0
+    ).
+
+%% (2.93.0) THE SYSTEM PROMPT'S BREAKPOINT LIVES AN HOUR. A tool run longer
+%% than five minutes (a build, a long case) let the cache expire, and the
+%% next request paid its whole prefix uncached: four times in the fourth
+%% and fifth group runs, some 245 000 tokens each. The tools and the
+%% system prompt, the part every request shares, are kept an hour (a write
+%% costs twice the input price where five minutes' costs 1.25 times); the
+%% conversation's tail keeps five minutes, as a longer TTL must come first.
+%% CODING_ENDPOINT_SYSTEM_TTL: `1h' (the default) or `5m'.
+ep_system_cache(Cache) :-
+    ep_env('CODING_ENDPOINT_SYSTEM_TTL', '1h', T),
+    (   T == '1h'
+    ->  Cache = json([type-ephemeral, ttl-'1h'])
+    ;   Cache = json([type-ephemeral])
     ).
 
 ep_prompt_cache_on :-
@@ -1743,11 +1760,32 @@ ep_chat(Request, Reply) :-
     ->  ep_error_reply(Request, 401,
                        'Authorization: Bearer TOKEN is required', Reply)
     ;   Request = request(_, _, _, _, _, BodyCodes),
+        ignore(catch(ep_dump_request(BodyCodes), _, true)),
         (   catch(( ep_body_json_codes(BodyCodes, SafeCodes),
                     json_parse(SafeCodes, Body) ), _, fail)
         ->  ep_chat_body(Request, Body, Start, Reply)
         ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
         )
+    ).
+
+%% (2.93.0) CODING_ENDPOINT_DUMP=DIR keeps each request's body as the
+%% agent sent it, DIR/request-N.json, N counted from the files there: what
+%% a request holds (the system prompt, the tools, the history) is read
+%% from them, as the trace keeps only the counts.
+ep_dump_request(Codes) :-
+    ep_env('CODING_ENDPOINT_DUMP', '', Dir),
+    Dir \== '',
+    catch(make_directory(Dir), _, true),
+    ep_dump_next(Dir, 1, File),
+    setup_call_cleanup(open(File, write, S, [encoding(utf8)]),
+                       format(S, "~s", [Codes]),
+                       close(S)).
+
+ep_dump_next(Dir, N, File) :-
+    format(atom(F), '~w/request-~w.json', [Dir, N]),
+    (   exists_file(F)
+    ->  N1 is N + 1, ep_dump_next(Dir, N1, File)
+    ;   File = F
     ).
 
 %% JSON lets a string hold \u0000, and cocolog's json_parse stops at it:
@@ -1810,7 +1848,11 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ->  Body1 = Body
             ;   %% (2.73.0) the work as a project: PMBOK's five process groups
                 ep_frame_guide(Guide0, Guide1),
-                ep_add_guide(Messages0, Guide1, Messages1),
+                %% (2.93.0) fewer replies, and the instruction files as
+                %% CODING_ENDPOINT_INSTRUCTIONS says (economy.pl)
+                ep_economy_guide(Guide1, Guide2),
+                ep_instructions(Messages0, Messages0i),
+                ep_add_guide(Messages0i, Guide2, Messages1),
                 ep_chat_restore(Request, Messages1, Messages2),
                 ep_json_set(Body, messages, Messages2, Body1)
             ),
@@ -1831,7 +1873,11 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ),
             length(Messages, MessageCount),
             ep_cors(Request, Cors),
-            (   catch(ep_forward(Body1, Alias, Status0, Resp0), Error,
+            (   Title == true, \+ ep_title_model
+            ->  %% (2.93.0) a title made by rule: no backend call
+                Status0 = 200,
+                ep_title_reply(Messages, Resp0)
+            ;   catch(ep_forward(Body1, Alias, Status0, Resp0), Error,
                       ( Status0 = 502,
                         format(atom(Message), 'backend failed: ~q', [Error]),
                         json_codes(json([error-json([message-Message])]), Resp0) ))
@@ -2833,6 +2879,7 @@ ep_responses(Request, Reply) :-
     ->  ep_error_reply(Request, 401,
                        'Authorization: Bearer TOKEN is required', Reply)
     ;   Request = request(_, _, _, _, _, BodyCodes),
+        ignore(catch(ep_dump_request(BodyCodes), _, true)),
         (   catch(( ep_body_json_codes(BodyCodes, SafeCodes),
                     json_parse(SafeCodes, Body) ), _, fail)
         ->  ep_responses_body(Request, Body, Reply)

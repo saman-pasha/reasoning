@@ -91,3 +91,21 @@ ep_closing_note(Key) :-
 
 ep_closing_reset :-
     nb_setval('$ep_closing_turns', []).
+
+%% (2.93.0) THE CLOSING RULES JOINED TO THE CLAIMS' QUESTION. Where the
+%% claim check asks the backend again (a check that fails), the rules the
+%% change leaves open go into the same question, and the closing check is
+%% done for the turn: one call where there were two.
+ep_closing_join(Key, Nudge0, Found0, Nudge, Found) :-
+    (   ep_closing_on,
+        ep_closing_repo(Repo),
+        \+ ep_closing_done(Key),
+        catch(finalize_tree_open(Repo, Open), _, fail),
+        Open \== []
+    ->  ep_closing_note(Key),
+        ep_closing_texts(Open, CFound, CNudge),
+        atomic_list_concat([Nudge0, '\n\n', CNudge], Nudge),
+        atomic_list_concat([Found0, '\n\n', CFound], Found)
+    ;   Nudge = Nudge0,
+        Found = Found0
+    ).

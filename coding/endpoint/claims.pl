@@ -172,10 +172,17 @@ ep_claims_note_pass(Key) :-
 ep_claims_pass(Key, Body, Alias, Resp0, Resp) :-
     ep_claims_count(1, 0, 0, 0),
     ep_compare_setting(Compare),
-    ep_claims_ask_body(Body, Resp0, Compare, Body1),
-    ep_forward(Body1, Alias, Status1, Resp1),
-    Status1 =:= 200,
-    ep_reply_text(Resp1, Text1),
+    (   ep_reply_text(Resp0, Text0),
+        ep_claim_blocks(Text0, Blocks0),
+        Blocks0 \== []
+    ->  %% (2.93.0) the checks came in the reply that ends the turn, as
+        %% the economy note asks (economy.pl): no call to ask for them
+        Body1 = Body, Resp1 = none, Text1 = Text0
+    ;   ep_claims_ask_body(Body, Resp0, Compare, Body1),
+        ep_forward(Body1, Alias, Status1, Resp1),
+        Status1 =:= 200,
+        ep_reply_text(Resp1, Text1)
+    ),
     ep_claim_blocks(Text1, Blocks),
     ep_claims_run_all(Blocks, Compare, Results),
     include(ep_claim_failed, Results, Failed),
@@ -185,16 +192,29 @@ ep_claims_pass(Key, Body, Alias, Resp0, Resp) :-
     ep_claims_count(0, NRun, NHeld, NFailed),
     catch(ep_claims_log(Key, Results, NRun, NHeld, NFailed), _, true),
     ep_usage(Resp0, U0),
-    ep_usage(Resp1, U1),
-    ep_usage_add(U0, U1, U01),
+    (   Resp1 == none
+    ->  U01 = U0
+    ;   ep_usage(Resp1, U1),
+        ep_usage_add(U0, U1, U01)
+    ),
     (   Failed == []
     ->  ep_reply_usage(Resp0, U01, Resp)
-    ;   ep_claims_nudge(Results, Nudge),
+    ;   forall(member(F, Failed), ep_claim_misquoted(F))
+    ->  %% (2.93.0) a check that quotes its reference wrongly says nothing
+        %% of the claim: the agent is told, the backend not asked again
+        ep_claims_found(Failed, NRun, Found),
+        ep_reply_text(Resp0, Text0m),
+        ep_claims_join(Found, Text0m, TextM),
+        ep_reply_with_text(Resp0, TextM, Resp0m),
+        ep_reply_usage(Resp0m, U01, Resp)
+    ;   ep_claims_nudge(Results, Nudge0),
         ep_json_get(Body1, messages, Messages1),
+        ep_claims_found(Failed, NRun, Found0),
+        %% (2.93.0) the closing rules in the same question (closing.pl)
+        ep_closing_join(Key, Nudge0, Found0, Nudge, Found),
         append(Messages1, [json([role-assistant, content-Text1]),
                            json([role-user, content-Nudge])], Messages2),
         ep_json_set(Body1, messages, Messages2, Body2),
-        ep_claims_found(Failed, NRun, Found),
         (   catch(ep_forward(Body2, Alias, Status2, Resp2), _, fail),
             Status2 =:= 200
         ->  ep_usage(Resp2, U2),
@@ -504,6 +524,9 @@ ep_claim_verdict(Out, Verdict) :-
 
 %% A check that fails or raises, and a comparison that found a goal the
 %% two systems answer differently (2.27.0), is a finding.
+ep_claim_misquoted(r(_, verdict(_, V))) :-
+    nonvar(V), V = misquoted(_).
+
 ep_claim_failed(r(_, verdict(_, V))) :-
     (   V == fails
     ->  true

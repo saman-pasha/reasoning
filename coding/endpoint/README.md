@@ -862,6 +862,54 @@ its mode `compaction`. Through 2.91.0 a summary request was a turn: in a
 run of 82 calls the claims' note made the first reply about the work, a
 tool call the second, and the session ended.
 
+### Fewer calls and fewer tokens a call (since 2.93.0)
+
+NOTDONE.md counted five group runs (2.92.0): 410 backend calls, 82 of them
+mechanical runs, 148 look-ups and 23 the endpoint's own calls that no
+model needed; and every call read some 180 000 tokens before the
+conversation began, because OpenCode puts Cocolog's CLAUDE.md (422 KB) in
+the system prompt of every request. Since 2.93.0 (`economy.pl`, the
+tools in `tools/`):
+
+- **The instruction files** (`CODING_ENDPOINT_INSTRUCTIONS`): `keep` (the
+  default) sends them as they came; `first` sends them whole in a
+  session's first request (no assistant message yet) and a digest after
+  it; `off` sends the digest always. The digest is the file's first
+  section (Cocolog's standing rules), the closing rules it states with
+  their lines (the closing check's `repo_rules/3`), the files a tool
+  generates, and how to read the rest on a subject (`look.sh --rules`).
+  It is made once a file and kept, so the prompt cache keeps it. On
+  OpenCode's real system prompt it is 25 644 characters where the file
+  made 442 049.
+- **The title** is made by rule from the first message's first line (six
+  words), with no backend call; `CODING_ENDPOINT_TITLE=model` asks the
+  backend as before.
+- **The economy note** (`CODING_ENDPOINT_ECONOMY`, on) follows the project
+  frame: every look-up in one reply, the tools that answer many at once,
+  all the edits and all the notes of a step in one reply, the checks in
+  one run, and the claim checks in the reply that ends the work.
+  - `tools/look.sh NAME...`: each name's definition (a whole Cicili form,
+    a whole Prolog clause) and its uses; `--text 'ITEM'`: the commits an
+    item's versions name, their code diff, then the item's names and the
+    names those commits define; `--rules WORD...`: the paragraphs of
+    CLAUDE.md that hold every word. Bounded output.
+  - `tools/checks.sh [--no-build] [CASE...]`: the builds the change needs
+    (the loop's `loop_build_kinds/2`), lint of its Prolog files, the card
+    check, the cases named and the cases of its test files, the closing
+    rules it leaves open and the version on master, a line or two each.
+- **The claim checks in the reply that ends the work** are run with no
+  call to ask for them; only where the reply holds none is the backend
+  asked, as through 2.92.0. A check that only quotes its reference wrongly
+  is told in the reply's head, and the backend is not asked again.
+- **One question for the claims and the closing rules**: where a check
+  fails and the change leaves closing rules open, the backend is asked
+  once with both, and the closing check is done for the turn.
+- **The system prompt is cached an hour** (`CODING_ENDPOINT_SYSTEM_TTL`,
+  `1h`; `5m` as through 2.92.0): a tool run past five minutes no longer
+  makes the next request pay the tools and the system prompt uncached.
+- **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
+  sent it (`DIR/request-N.json`), for reading what a request holds.
+
 ### The comparison (since 2.27.0)
 
 A check is the agent's own reading of the reference, written as Prolog, so
@@ -1030,6 +1078,11 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_TIMEOUT` | `600` seconds; the backend call's timeout |
 | `CODING_ENDPOINT_PROMPT_CACHE` | on for a backend at `api.anthropic.com`, off elsewhere; `on` puts the system prompt at a cache breakpoint and asks for the automatic one (since 2.70.0) |
 | `CODING_ENDPOINT_PROJECT_FRAME` | on; every request but a title's is sent the work as a project, PMBOK's five process groups (initiating, planning, executing, monitoring and controlling, closing), after its language guide in the system prompt; `off` sends none (since 2.73.0, not measured) |
+| `CODING_ENDPOINT_INSTRUCTIONS` | `keep`; `first` sends OpenCode's instruction files (CLAUDE.md) whole only in a session's first request and a digest after it, `off` the digest always (since 2.93.0) |
+| `CODING_ENDPOINT_TITLE` | `rule`; a title request is answered by rule with no backend call, `model` asks the backend (since 2.93.0) |
+| `CODING_ENDPOINT_ECONOMY` | on; the economy note after the project frame: one reply for every look-up, the tools, the claim checks in the last reply; `off` sends none (since 2.93.0) |
+| `CODING_ENDPOINT_SYSTEM_TTL` | `1h`; the system prompt's cache breakpoint lives an hour, `5m` five minutes (since 2.93.0) |
+| `CODING_ENDPOINT_DUMP` | unset; a directory that keeps each request's body (since 2.93.0) |
 | `CODING_ENDPOINT_STORE` | `coding/endpoint/store`; the embedded store `run-httpd.sh` runs on, `local` for none |
 | `CODING_ENDPOINT_IR_REPAIR` | `on`; `off` asks no model about the translator's reading (`live_ir.pl` alone since 1.18.0, as are the IR rows below but the four the restatement takes) |
 | `CODING_ENDPOINT_IR_CHECK` | `all`; every reading the model has not judged is checked, `always` every reading with every request, `failed` only what the translator could not read |
@@ -1160,6 +1213,10 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `derive_note.pl` | the derived functions: method B on the task's signatures, the note, kept |
 | `claims.pl` | the claim check: the question, the blocks, the finding, the reply (since 2.25.0) |
 | `claim_run.pl` | one check, read, refused or run apart in a process of its own |
+| `closing.pl` | the closing check: the rules a change leaves open, asked once a turn (since 2.85.0) |
+| `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
+| `tools/look.sh`, `tools/look.pl` | many look-ups in one call: definitions and uses, an item's commits and names, the rules on a subject |
+| `tools/checks.sh`, `tools/checks.pl` | the checks of a change in one call: builds, lint, card, cases, open rules, the version on master |
 | `run-httpd.sh` | starts `httpd.pl` with the repository's library path |
 | `reasoning_core.pl` | obligations, contract and reasoner reading |
 | `ir_repair.pl` | the model's check of each reading, its help with a sentence read wrongly or not read, and what it taught, kept |
