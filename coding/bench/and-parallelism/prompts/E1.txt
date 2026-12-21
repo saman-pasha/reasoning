@@ -1,0 +1,3 @@
+implement AND-Parallelism
+
+A new tier-2 library(andpar) with Ciao's `A & B` (op 950 xfy). It checks at run time that A and B share no unbound variable. If they don't, B runs as a green task while A runs in place; otherwise it falls back to plain (A, B). Answers come back in Prolog's order on backtracking, and a failing B cuts the whole conjunction. Includes a tutorial and a test.

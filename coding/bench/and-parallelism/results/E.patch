@@ -1,0 +1,258 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 3baecd0..a9b65f4 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -5935,6 +5935,11 @@ a session must keep:
+   A library predicate with a choice point per answer (`between/3`) is slow
+   -- the concurrency benchmark's workload is a recursion, and the finding
+   is recorded there.
++* **library(andpar)'s `par/1` runs a goal in a thread only when it calls
++  what a thread sees** (3.93.0): builtins and registered modules. Under
++  `cocolog run FILE` a goal of FILE's own predicates raises an existence
++  error in the thread, which par/1 raises here; test it under `-s` or
++  with builtins, as lesson 62 does.
+ * **A `{}` or `[]` FUNCTOR is written quoted** (2.6.0): `coco_write_atom`
+   grew bit 32, the functor's force, used for those two names in the
+   canonical application path, so `{}(X)` is `'{}'(X)` and reads back. The
+diff --git a/NOTDONE.md b/NOTDONE.md
+index 85f8266..7c2ef4c 100644
+--- a/NOTDONE.md
++++ b/NOTDONE.md
+@@ -204,9 +204,12 @@ that entry has the detail.
+     -- on an embedded store every worker but this process's is gone. Over a
+     server, a worker on another host cannot be asked after, and its notes,
+     and any note from before 3.82.0, are still waited out.
+-  - **No AND-parallelism.** The goals of a conjunction run in order in one
+-    machine. Running independent goals apart would need them to share no
+-    unbound variable at run time, and their answers combined.
++  - **AND-parallelism is library(andpar)'s, above the store** (3.93.0):
++    `par/1` runs independent goals in library(thread) threads, each to all
++    its answers. Not done: a query's pieces in the pool do not split a
++    conjunction; a goal with infinitely many answers never returns under
++    `par/1`; a goal apart sees no consulted clause and no assert of its
++    caller; no goal is cancelled when an earlier one fails.
+   - **A hungry row of another host's dead worker stays** in
+     `cocolog::hungry`. Since 3.82.0 a row names its worker's incarnation:
+     busy workers pass over the row of a process that is gone, and `cocolog
+diff --git a/STATUS.md b/STATUS.md
+index c138904..643ad55 100644
+--- a/STATUS.md
++++ b/STATUS.md
+@@ -150,6 +150,24 @@ touched. **The id in that line is why this took two minutes instead of a
+ session**: it is new, added for exactly this, and without it the two lines
+ would have been identical again.
+ 
++## library(andpar): AND-parallelism, independent goals in threads (3.93.0)
++
++Asked: "implement AND-Parallelism" (NOTDONE.md had "No AND-parallelism").
++`par((G1, ..., Gn))` checks strict independence at the call -- no two goals
++share an unbound variable, a variable bound before the call being no
++sharing -- and runs each goal in a library(thread) thread, findall/3 over
++its variables, the answers sent back on a channel of its own; then it reads
++the outcomes in the conjunction's order (the first raised ball is raised,
++the first goal with no answer fails) and enumerates the answers G1
++outermost, the order the plain conjunction gives. Dependent goals, and a
++conjunction of one, run here as call/1. Checked: lesson 62
++(`cocolog run tutorials/library/62-andpar.pl main`): bindings back, the
++four answers of a 2x2 product equal to the plain conjunction's, a
++dependent pair seeing the first binding, failure, a type error, a failure
++before an error failing. `make test` not run: the owner's to ask for.
++NOT DONE: NOTDONE.md's entry (finite answers only; a goal apart sees only
++builtins and registered modules; side effects in the threads' order).
++
+ ## The three document libraries, and the round trip that checks them
+ 
+ `library(json)`, `library(xml)` and `library(html)` write a term out as a
+diff --git a/cocolog.cicili b/cocolog.cicili
+index 4edec67..a6c2427 100644
+--- a/cocolog.cicili
++++ b/cocolog.cicili
+@@ -474,7 +474,7 @@
+   ;;;
+   ;;; NOTHING PARSES IT. `--version' prints it and the suite checks the
+   ;;; SHAPE, never the number, so a bump is one line and not two.
+-  (func coco_version_text () (out const char *) (return "3.92.4"))
++  (func coco_version_text () (out const char *) (return "3.93.0"))
+ 
+   (func usage ()
+         (fprintf stderr "cocolog %s -- a Prolog interpreter with its knowledge base in Zigurat\n\n"
+diff --git a/library/andpar.pl b/library/andpar.pl
+new file mode 100644
+index 0000000..4466913
+--- /dev/null
++++ b/library/andpar.pl
+@@ -0,0 +1,87 @@
++%% cocolog -- library(andpar): AND-parallelism over library(thread).
++%%
++%%   par(+Conjunction)
++%%       Proves the goals of Conjunction, (G1, G2, ..., Gn), each in a
++%%       thread of its own, when they are INDEPENDENT at the moment of the
++%%       call: no two of them share an unbound variable (strict
++%%       independence, checked at run time, as &-Prolog's conditional
++%%       graph expressions check it). Goals that share one run in order,
++%%       as call/1 would run them. A conjunction of one goal is call/1.
++%%
++%%   par_independent(+Goals)
++%%       The test par/1 makes: Goals, a list, share no unbound variable.
++%%
++%% THE ANSWERS ARE SEQUENTIAL PROLOG'S, in its order: each thread finds
++%% every answer of its goal (findall/3 over the goal's variables), and
++%% par/1 then enumerates them G1 outermost, Gn innermost -- the order
++%% (G1, ..., Gn) gives for goals that share nothing. The outcomes are read
++%% in the conjunction's order, as a sequential run meets them: the first
++%% goal with no answer makes par/1 fail, the first that raised makes it
++%% raise the same ball -- a later goal's error past an earlier goal's
++%% failure is not seen, as it would not have been.
++%%
++%% WHAT A THREAD IS (library(thread)): a machine and a store of its own,
++%% the goal copied in as canonical text. So a goal par/1 runs apart
++%%   - must FINISH with finitely many answers (all are found first);
++%%   - calls what every thread sees -- builtins and registered modules
++%%     (a file loaded with `cocolog -s'), not clauses a consulted program
++%%     or an assert of this machine made;
++%%   - has its side effects in its own thread, in no order with the
++%%     others', and its asserts in its own store;
++%%   - has its cut local to it, as under findall/3.
++%% Goals that are not independent never cross: they run here.
++
++:- use_module(library(thread)).
++
++par(Conj) :-
++    par_conj_list(Conj, Goals),
++    (   Goals = [_, _|_], par_independent(Goals)
++    ->  par_spawn(Goals, Jobs),
++        par_collect(Jobs, Outcomes),
++        par_settle(Outcomes, Jobs)
++    ;   call(Conj)
++    ).
++
++par_conj_list(C, [C]) :- var(C), !.
++par_conj_list((A, B), Gs) :- !,
++    par_conj_list(A, As), par_conj_list(B, Bs), append(As, Bs, Gs).
++par_conj_list(G, [G]).
++
++par_independent([]).
++par_independent([G|Gs]) :-
++    term_variables(G, Vs),
++    term_variables(Gs, Ws),
++    \+ ( member(V, Vs), member(W, Ws), V == W ),
++    par_independent(Gs).
++
++%% every thread starts before any is waited for
++par_spawn([], []).
++par_spawn([G|Gs], [job(T, Ch, Id)|Js]) :-
++    term_variables(G, Vs),
++    T =.. [v|Vs],
++    channel_new(Ch),
++    thread_create(catch(( findall(T, G, L), channel_send(Ch, answers(L)) ),
++                        E, channel_send(Ch, raised(E))),
++                  Id),
++    par_spawn(Gs, Js).
++
++par_collect([], []).
++par_collect([job(_, Ch, Id)|Js], [O|Os]) :-
++    (   channel_recv(Ch, O0) -> O = O0 ; O = answers([]) ),
++    thread_join(Id, _),
++    par_collect(Js, Os).
++
++%% the outcomes in the conjunction's order, then the answers
++par_settle(Os, Js) :-
++    par_check(Os, Ls),
++    par_bind(Js, Ls).
++
++par_check([], []).
++par_check([raised(E)|_], _) :- !, throw(E).
++par_check([answers([])|_], _) :- !, fail.
++par_check([answers(L)|Os], [L|Ls]) :- par_check(Os, Ls).
++
++par_bind([], []).
++par_bind([job(T, _, _)|Js], [L|Ls]) :-
++    member(T, L),
++    par_bind(Js, Ls).
+diff --git a/test/tutorials.pl b/test/tutorials.pl
+index adbbdab..323ac24 100644
+--- a/test/tutorials.pl
++++ b/test/tutorials.pl
+@@ -2,7 +2,7 @@
+ %%
+ %%   basics/   eleven files, one process each, goal `main'. No library, no
+ %%             database, no build flag.
+-%%   library/  fifty-seven files, one process each, goal `main'. Tier 2
++%%   library/  fifty-nine files, one process each, goal `main'. Tier 2
+ %%             needs $COCOLOG_LIBRARY, which the runner sets.
+ %%   opencv/   twenty-three files, one process each, goal `main', from the
+ %%             repo root; the dnn two end early without their models.
+diff --git a/tutorials/library/62-andpar.pl b/tutorials/library/62-andpar.pl
+new file mode 100644
+index 0000000..051420e
+--- /dev/null
++++ b/tutorials/library/62-andpar.pl
+@@ -0,0 +1,56 @@
++%% LIBRARY 62 -- library(andpar): the goals of a conjunction, in parallel
++%%
++%%     ./cocolog run tutorials/library/62-andpar.pl main
++%%
++%% TIER 2: `:- use_module(library(andpar)).', which loads library(thread)
++%% (`sh modules/thread/build.sh').
++%%
++%% par((G1, ..., Gn)) proves each goal in a thread of its own WHEN THEY
++%% SHARE NO UNBOUND VARIABLE at the call, and gives the answers sequential
++%% Prolog gives, in its order. Goals that share one run here, in order.
++%% A thread sees builtins and registered modules, not this consulted
++%% file: the goals below call builtins only.
++
++:- use_module(library(andpar)).
++
++main :-
++    format("~n-- independent goals, run apart, answers combined~n"),
++    par((X is 6 * 7, atom_length(hello, N))),
++    must('both bindings came back', X-N, 42-5),
++
++    format("~n-- every answer, in the order (G1, G2) gives it~n"),
++    findall(A-B, par((between(1, 2, A), member(B, [x, y]))), Ps),
++    findall(A-B, (between(1, 2, A), member(B, [x, y])), Seq),
++    must('par/1', Ps, [1-x, 1-y, 2-x, 2-y]),
++    must('the same as the plain conjunction', Ps, Seq),
++
++    format("~n-- a variable bound before the call is no sharing~n"),
++    V = 3,
++    ( par_independent([Y is V + 1, Z is V * 2]) -> I1 = yes ; I1 = no ),
++    must('par_independent/1', I1, yes),
++    par((Y is V + 1, Z is V * 2)),
++    must('and both ran', Y-Z, 4-6),
++
++    format("~n-- goals that share a variable run in order, here~n"),
++    ( par_independent([W = 1, U is W + 1]) -> I2 = yes ; I2 = no ),
++    must('par_independent/1 of dependent goals', I2, no),
++    par((W = 1, U is W + 1)),
++    must('the second saw the first one''s binding', W-U, 1-2),
++
++    format("~n-- failure and errors, as a sequential run meets them~n"),
++    ( par((true, fail)) -> F = succeeded ; F = failed ),
++    must('a goal with no answer', F, failed),
++    catch(par((_ is foo + 1, true)), error(E, _), true),
++    must('the first error is raised', E, type_error(evaluable, foo/0)),
++    ( catch(par((fail, _ is foo + 1)), _, fail) -> F2 = yes ; F2 = failed ),
++    must('a failure before an error fails, as in order', F2, failed),
++    format("~ndone~n").
++
++show(Label, Value) :- format("   ~w = ~q~n", [Label, Value]).
++
++must(Label, Got, Want) :-
++    (   Got == Want
++    ->  format("   ~w = ~q~n", [Label, Got])
++    ;   format("   ~w = ~q  BUT THIS LESSON SAYS ~q~n", [Label, Got, Want]),
++        fail
++    ).
+diff --git a/tutorials/library/README.md b/tutorials/library/README.md
+index e075251..a6c6ef4 100644
+--- a/tutorials/library/README.md
++++ b/tutorials/library/README.md
+@@ -85,6 +85,7 @@ nothing, which is why none is written anywhere in this repository.
+ | 59-replicate | `library/replicate.pl` | a knowledge base, and the work suspended in it, kept in a second store: a query two turns into its work in one embedded store, `rep_sync/4` carrying it whole into another (`cocolog dump` and `cocolog restore`: clauses, the suspended machine chunk for chunk, the answers its turns found), `rep_same/2` holding the two byte for byte, a dump cut short refused with the replica as it was, and the first store lost: a pool finishes the query on the replica, every answer once in Prolog's order | `process`, `stream`; a binary with the embedded store (the default `make`) |
+ | 60-outbox | `library/outbox.pl` | an effect a turn asks for, made after the turn commits: a query whose turns put three invoices as rows of their own transaction (`outbox_put/2`, compiled in), a dispatcher of its own delivering them (`outbox_deliver/3`), a delivery the receiver turns down given back for the next round, a dispatcher killed after it sent a mail and before its mark followed by one that sends it again -- at least once, under one key the receiver knows it by -- the same effect asked for again the same row, and the delivered rows forgotten | `process`, `stream`; a binary with the embedded store (the default `make`) |
+ | 61-random | `lib/swipl/random.pl` | swipl's library(random), Random numbers: its 16 exports, each claim a goal and the answers swipl 9.0.4 gives it (38 claims, written by the reasoning from the task's specification) | nothing to load: the first call of an export reads the library, as swipl's autoloader does |
++| 62-andpar | `library/andpar.pl` | AND-parallelism: `par/1` proves the goals of a conjunction each in a library(thread) thread when they share no unbound variable at the call, every answer in sequential Prolog's order; dependent goals run in order here; a failure or error met as a sequential run meets it | `thread` |
+ 
+ 22 is the introduction to torch; `../tensor/` is the collection. 37 is the
+ odd one out and says so in its header: cocolint is a TOOL under

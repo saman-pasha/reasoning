@@ -4,6 +4,13 @@ This file describes the legacy suite. The repeated-trial suite with one
 verifier, exact output policies and held-out cases is in `v2/` (see
 `v2/README.md`); the legacy files stay runnable and unchanged.
 
+**The agent benchmark** is in `and-parallelism/` (its README has the
+method, the tables and every file): one feature, `implement
+AND-Parallelism`, asked of an agent (OpenCode) on a Cocolog checkout
+through the reasoning endpoint and through the model alone. Through the
+endpoint: 26 model calls, 883,040 tokens, $0.74, 574 s; the model alone:
+96 calls, 27,658,653 tokens, $10.42, 1,794 s.
+
 A DeepSeek code-generation benchmark: paying for the model's reasoning up
 front, a deterministic verification loop, a loop whose prompt carries
 obligations from a hand-written controlled-English contract, a loop whose
@@ -57,6 +64,7 @@ to `high` when the first attempt fails.
 | `tool.pl` | the shipped C tool over the same tasks, with its own report |
 | `tool_gen.pl` | one real-tool run in a child process, printing usage and result |
 | `tool.sh` | sets `COCOLOG_LIBRARY` and runs `tool.pl` |
+| `and-parallelism/` | the agent benchmark: the endpoint against the model alone on one Cocolog feature, with its calls, sessions, results, checks and harness |
 
 ## Run
 

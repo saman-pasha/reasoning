@@ -1,0 +1,29 @@
+== E: cocolog 3.93.0, check_e.pl
+answers: same
+shared: same
+fails: same
+fail-then-error: failed
+first error: error(type_error(evaluable,foo/0),context(system:(is)/2,_))
+4 x fib(23): in order 0.102s, par 0.04s, answers same
+== E1-as-made: cocolog 3.93.0, check_m.pl
+answers: same
+shared: same
+fails: same
+fail-then-error: raised x
+fail-then-error: failed
+first error: error(type_error(evaluable,foo/0),context(system:(is)/2,_))
+4 x fib(23): in order 0.099s, & 0.036s, answers same
+== E1-fixed-3.93.1: cocolog 3.93.1, check_m.pl
+answers: same
+shared: same
+fails: same
+fail-then-error: failed
+first error: error(type_error(evaluable,foo/0),context(system:(is)/2,_))
+4 x fib(23): in order 0.11s, & 0.04s, answers same
+== M: cocolog 3.93.0, check_m.pl
+answers: same
+shared: same
+fails: same
+fail-then-error: failed
+first error: error(type_error(evaluable,foo/0),context(system:(is)/2,_))
+4 x fib(23): in order 0.104s, & 0.025s, answers same

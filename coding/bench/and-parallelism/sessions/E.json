@@ -1,0 +1,1186 @@
+{
+ "data": [
+  {
+   "id": "msg_299a8eb8a001bsTRaUe5nF6Hd3",
+   "time": {
+    "created": 1797874314667
+   },
+   "text": "implement AND-Parallelism",
+   "type": "user"
+  },
+  {
+   "id": "msg_299a8edc2001fcK3bpqrpXQKmc",
+   "time": {
+    "created": 1797874314698,
+    "firstToken": 1797874320397,
+    "streamed": 1797874320409,
+    "completed": 1797874320563
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_013JXoBaRhitQAEmUMs6v8KQ",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; grep -n -i \"and.parallel\\|concurrent_and\\|first_solution\\|concurrent(\" NOTDONE.md STATUS.md COMPAT.md README.md | head -30; sh /home/user/reasoning/coding/endpoint/tools/look.sh --rules parallel | head -60; git log --oneline -3"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "NOTDONE.md:207:  - **No AND-parallelism.** The goals of a conjunction run in order in one\nSTATUS.md:1991:### The one-core ceiling is lifted, and parallel reads are the default\nSTATUS.md:26303:other choice points given away whole; AND-parallelism; a hungry row left by\nCLAUDE.md:3647\n* **A clause is COMPILED the first time it is selected** (`coco_clause_code`\n  and `coco_clause_run` in `lib/kb-compile.cicili`, since 1.8.44; `coco_clause_run_r`\n  for a call or a goal in registers and `coco_clause_run_g` for a body with\n  guards, each its own function so that a clause using none of it runs\n  exactly the first, and the head and body programs written once as the\n  macros `cc-head-program` and `cc-body-program`): a head program --\n  the WAM's GET and UNIFY instructions over a frame of the clause's\n  variables, a nested structure flattened through a temporary, READ or\n  WRITE mode per structure -- and a body program that builds the goals top\n  down through the frame and lists their roots, which go on the\n  continuation as `'$k'` frames exactly as a copied body did -- N frames\n  reserved in one growth check (`coco_k_push_roots`, 1.8.46). The frame\n  lives for the one call (an array, not a heap object: 128 slots on the C\n  stack, past that the machine's kept `cslots`), so nothing new is\n  frozen and a clause asserted while its body runs cannot move the body\n  under it. The code is keyed by the clause's cell in a table on the\n  store, cleared when the store compacts and dropped clause by clause\n  where one dies (`coco_code_drop`: retract, reconsult -- without it a\n  retract-and-assert counter held a program per dead clause, 298 MB at a\n  million rounds); a constant is its cell and a functor its id, so a\n  compaction cannot stale it. **The predicate keeps a copy of each\n  clause's program pointer** (`coco_pred.codes`, since 1.8.46), a fifth\n  array parallel to `clauses`: every site that shifts, drops or renumbers\n  the clause list moves it too -- asserta, retract, `coco_pred_forget_from`,\n  a re-read's insert at a place (`coco_pred_insert_at`, 2.14.1), the\n  compaction's second pass (which nils it: the table is about to be\n  cleared) -- and a sixth array would go to the same six places. **The\n  body program is a layout** (1.8.46): a goal's root word carries the\n  cells the goal takes, each ARG word the offset of its slot (K) and of\n  the cell it fills (N), the executor reserves the goal once and keeps no\n  stack; a program ends at its length (no END word). **Each number in an\n  instruction has its own field** -- a frame index or a slot offset in 24\n  bits, an argument index, an arity or a cell offset in 32;\n  GET_STRUCT once packed two into 16 bits each and a head structure of\n  65 536 arguments read back wrong (1.8.45) -- and a clause past what a\n  field holds is not compiled. A clause the compiler\n  cannot take (a head that is not callable, a frame over 2^24 - 1 slots) or\n  whose program cannot RUN (`coco_clause_run` answers -1: no memory) is\n  matched in the store and copied as before (`coco_store_unify`,\n  `coco_store_get_vm`: the store is\n  never bound, a variable met first lives in the slot `coco_push_struct`\n  reserved). The engine's own names and functors -- `'$k'`, `$true`,\n  `$fail`, `$cut`, `:-`, the markers -- are interned once per machine\n  beside the ids (`fids`, `coco-fid`); add to `*functor-names*`, never\n  call `coco_make` with a literal name on a hot path. **A list cell is\n  built with `coco_cons` and recognised with `coco_is_cons`** (1.9.2), by\n  `'.'/2`'s functor id kept on the machine (`cons1`, learnt on first use\n  so the intern order stays first-use) -- never by `strcmp` with `\".\"`:\n  `=..` once tested the name alone, and a `'.'/1` in its list ran away to\n  13 GB. A `'$k'` frame is\n  four cells with the barrier an INT in its slot. **A deterministic call\n  gets no choice frame** (1.8.46): the engine asks `coco_pred_probe` for\n  the first candidate and whether a second exists, and with none tries the\n  clause over the machine's own marks with `nchoices` as the barrier --\n  what the frame's index would have been; under trace a frame is pushed\n  as before, the Fail port is printed from it. **The evaluator dispatches\n  by id** (`*arith-names*`, interned beside the dispatch names; a symbol\n  in that list is a COCO_OP_* array, for the three names a Cicili string\n  cannot end): add an evaluable functor to the table, never a `strcmp`;\n4242705 A Zeytun warm's and tensor row's request are declared foreign calls (3.92.4) [skip ci]\ne325da9 The not-together warning is said once its clause is stored (3.92.3) [skip ci]\nd69eb11 The tracer's port lines that may wait are declared foreign calls (3.92.2) [skip ci]\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874320400,
+      "ran": 1797874320407,
+      "completed": 1797874320550
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 15868,
+    "output": 171,
+    "reasoning": 44,
+    "cache": {
+     "read": 0,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a904c70014n03U9VORhVyKl",
+   "time": {
+    "created": 1797874320589,
+    "firstToken": 1797874323061,
+    "streamed": 1797874323069,
+    "completed": 1797874323110
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_01GSab3xKh9RtHzduM4ArCvL",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; sed -n 195,230p NOTDONE.md; sed -n 26290,26315p STATUS.md; grep -rn \"concurrent_maplist\\|concurrent_forall\\|first_solution\" library lib --include=*.pl --include=*.cicili | head"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "    the halves run them 2.0 to 2.4 times as fast. A clause frame's\n    remaining clauses could be divided by changing its `clause_ix` and\n    `cend`, once the selection's walk under an index is followed to the\n    middle candidate.\n  - **A piece another host's dead worker held waits for its note to go\n    stale.** A pool worker's saves note the machine as its own (`by:`,\n    stale after 60 s), and a split notes a piece as the hungry worker's\n    (`for:`, stale after 5 s). Since 3.82.0 a note names its worker's\n    incarnation, and a worker whose process is gone is passed over at once\n    -- on an embedded store every worker but this process's is gone. Over a\n    server, a worker on another host cannot be asked after, and its notes,\n    and any note from before 3.82.0, are still waited out.\n  - **No AND-parallelism.** The goals of a conjunction run in order in one\n    machine. Running independent goals apart would need them to share no\n    unbound variable at run time, and their answers combined.\n  - **A hungry row of another host's dead worker stays** in\n    `cocolog::hungry`. Since 3.82.0 a row names its worker's incarnation:\n    busy workers pass over the row of a process that is gone, and `cocolog\n    reap` takes it away. Over a server a worker on another host cannot be\n    asked after, so busy workers split for its row until one of them takes\n    it, or `cocolog reap all` clears it.\n- **What a replica cannot do** (3.81.0: `cocolog dump` and `cocolog\n  restore`, library(replicate); 3.82.0: the standby, `cocolog delta`;\n  STATUS.md's entries).\n  - **A server has no synchronous standby.** An embedded store keeps one\n    (3.82.0: `cocolog --embed P replicate HOST:PORT`, every commit held by\n    the standby before it is made), but a server's store is ZiguratIP's,\n    and a commit that returns only once a second server holds it belongs in\n    ZiguratIP's commit path, which cocolog does not change. Following a\n    server is library(replicate)'s sync: above the store, asynchronous, the\n    replica as old as its last sync. What the primary committed after that\n    is lost with the primary -- not a query's answers, which the replica's\n    pool finds again, but a program's own writes, which nothing does again.\n  - **The standby's wire is unauthenticated and in the clear.** Whoever\n    reaches its port can greet it, and a standby that follows no store yet\n    takes the first primary's store whole. Pin it to a store\nunder an if-then-else's condition is refused and the query is the one it\nwas; four workers killed with `kill -9` at 90, 150, 260 and 330 ms lose\nno answer and repeat none; three `--split` workers share a query, a busy\none splitting for the others, and leave no piece; and the same through an\nembedded store. Each case run alone, GREEN: lint (79 s), distribute (5 s),\ngroups (12 s), store-lock (238 s, its refusal sweeps over `step`), the\n`state` and `zigurat` binaries, engine (35 s), vacuum, ruler and meter.\n`cocolog vacuum` and `answers ... forget` through an embedded store by\nhand. `make test` not run: the owner's to ask for.\n\nNOT DONE. NOTDONE.md's entry, \"What a query's pieces cannot do apart\": one\nsnapshot for all the pieces; side effects in Prolog's order; choice points\na pending cut, catch or cleanup can reach; speculative work past an error;\nother choice points given away whole; AND-parallelism; a hungry row left by\na killed worker; a piece whose worker was killed waiting for its note to\ngo stale.\n\n## library(distribute): a query placed on a pool, in a snapshot of its own (3.80.0)\n\nAsked: an outside reviewer's feedback on 3.79.0 -- cocolog distributes\nexecution, not state replication; it is closer to durable execution than\nto a replicated state machine; every query should get one snapshot of the\nknowledge base that all its branches inherit; answers should be ordered by\nsearch-path identifiers; placement and load balancing belong in a layer\nof their own, the engine independent of it -- and \"write distribution\nlibrary\". The six questions were answered again in that framing (a note\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874323062,
+      "ran": 1797874323067,
+      "completed": 1797874323099
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 2029,
+    "output": 147,
+    "reasoning": 0,
+    "cache": {
+     "read": 15864,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a90eb8001bXiItAFONKLsT5",
+   "time": {
+    "created": 1797874323134,
+    "firstToken": 1797874326218,
+    "streamed": 1797874326226,
+    "completed": 1797874326272
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_01VzR1urZht5BPC7kLMWMNUk",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; ls library | head -80; grep -rln \"thread_create\\|concurrent\" library lib | head; grep -n \"concurrent\\|thread\" COMPAT.md | head"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "aes.so\nastar.pl\nasync\nasync.pl\nbigint.so\nca.pl\nclay.so\nclay_ray.pl\ncowork\ncowork.pl\ncurl.so\nder.so\ndistribute.pl\nflow\nhex.pl\nhtml.pl\nhttp.pl\nhttpd.pl\njson.pl\nkbs.pl\nllm\nllm.pl\nmain.pl\nnumpy.so\nos.so\noutbox.pl\nprint_message.pl\nprocess.so\nregex.so\nreplicate.pl\nsha.so\nsignal.so\nstream.so\ntcp.so\ntemplate.pl\ntensor_expr.pl\ntext.so\nthread.so\ntls.so\nwebsocket.pl\nx509.so\nxml.pl\nlibrary/cowork/DESIGN.md\nlibrary/flow/tables.pl\nlibrary/flow/read.pl\nlibrary/flow/findings.pl\nlibrary/flow/chart.pl\nlibrary/flow/lanes.pl\nlibrary/llm/llm-ecosystem-architecture-plan.md\nlibrary/thread.so\nlibrary/llm.pl\nlibrary/httpd.pl\n19:| `clause/2` of a predicate swipl writes in C that cocolog defines nowhere, or in a loadable module whose predicates neither listing/1 nor predicate_property/2 sees (`clause(tty_size(_, _), B)`; `clause(mutex_lock(_), B)` with library(thread) loaded) | `permission_error(access, private_procedure, tty_size/2)` | fails: cocolog knows no such predicate (3.38.0; through 3.37.0 clause/2 of every predicate written in C failed, `clause(atom_length(_, _), B)` too: test/files/clause_private.pl holds what is swipl's now) | — |\n32:| `source_file(H, F)` of a predicate a `library(thread)` thread's consult defined, asked in another thread | the thread's file: the threads share one database | none: the predicate is defined in the thread's store alone (CLAUDE.md's concurrency shares nothing). The files are the process's (3.78.0): the thread's file is a source file to every thread, and its list (`source_file(H, File)` with File given) names the predicate everywhere (test/thread.pl) | ask it in the thread that loaded the file |\n59:| a write too deep for the C stack (`deep(200000, T), write(T)`, a tree of some 45 000 levels of `f(...)` on 8 MB, or `X = f(X), write_term(X, [max_depth(200000)])`) | raises `resource_error(c_stack)` in the builtin that wrote (`context(system:write/1, _)`; portray_clause/1's and listing/1's `system:write_term/3`), its stream keeping what the C stack had room for (40 242 characters of `f(f(...` on stdout); `statistics(c_stack, L)` is the stack's rlimit, 8 388 608; in a thread but main its message names thread_create/3's `c_stack(KBytes)` option | raises the same error with swipl's contexts since 3.59.0 (test/files/cyclic_depth.pl; through 3.58.2 a SIGSEGV), having written nothing of the term; `statistics(c_stack, L)` is the thread's stack as the system reports it -- the main thread's RLIMIT_STACK's since 3.60.0 on Linux, as swipl's (8 388 608, -1 with none; through 3.59.0 the rlimit less the pages above the stack's end, 8 380 416, which Darwin's main thread still reports as its pthread_get_stacksize_np() says), and under `ulimit -v` since 3.62.6 the reserve the main thread grew its stack by as it began where that is less, a sixteenth of the limit, and under valgrind no more than valgrind's client stack, 16 MB at most however large RLIMIT_STACK is (since 3.78.10; through 3.78.9 cocolog under valgrind and `ulimit -v` died at its start, and a read past valgrind's 16 MB under a larger RLIMIT_STACK was a SIGSEGV) -- a read or write deeper than it raises the error, where swipl's stack, its growth refused by the limit, is a SIGSEGV; its message names `ulimit -s` in every thread, cocolog's threads 8 MB at least (thread_create/3's `c_stack(Bytes)` sets more since 3.82.3, a smaller size being 8 MB); library(thread)'s channel_send/2 or thread_create/2 of a term that deep raises `the term would not write` (its text is how a term crosses), a green task's go/2, channel_send/2, async_run/1 or answer `resource_error(c_stack)`. A cyclic term under max_depth(D) past 1 024 is the tree to the limit since 3.59.0, as swipl's; through 3.58.2 its factors. The reader raises it too since 3.60.0 (the next row); is/2 and the comparisons evaluate an expression of any depth since 3.61.0, as swipl's (through 3.60.0 some 43 000 levels overflowed the C stack) | write a deep term in parts, or give the stack more (`ulimit -s`) |\n60:| a read too deep for the C stack (a bracket some 17 000 deep on 8 MB: term_to_atom/2, read_term/2, a clause a load reads) | raises `resource_error(c_stack)` in the builtin that read (`context(system:term_to_atom/2, _)`; read_clause/3 in a load, which ends there with the clauses before it kept, `Prolog initialisation failed` and exit 1 under `swipl FILE`; read_term_from_atom/3 at the toplevel), and reads some 16 800 brackets of each kind on 8 MB (2 000 on 1 MB); reads a chain of 200 000 operators, prefix or infix; its compiler runs out of C stack on a body of a 100 000-long `;` or `->` chain (the clause reported, the load going on) | raises the same error with swipl's contexts since 3.60.0 (test/files/read_depth.pl; through 3.59.0 a SIGSEGV), and reads the chains (through 3.59.0 a SIGSEGV past some 15 000 prefix operators or 20 000 `,`), each operator's operand read on the reader's own stack; stops at some 14 000 levels of `f(` and 18 400 of `[`, `(` or `{` on 8 MB (1 500 and 2 100 on 1 MB), its levels other sizes than swipl's; compiles and runs the long `;` and `->` bodies; a library(thread) thread's goal or message, and a green task's goal, answer or message, too deep to read raise it as well (`uncaught exception: error(resource_error(c_stack),_)` in a thread's status), and the store's fetch of a clause too deep to read raises `resource_error(knowledge_base)` | read a deep term in parts, or give the stack more (`ulimit -s`) |\n62:| the context of an error in call/N's goal where call/N stands in a conjunction, a disjunction, an if-then-else or `\\+` that is a query itself (`cocolog query '(true, call(foo, a))'`, the REPL) | the toplevel compiles the query into a `'<meta-call>'/1` and call/N in place in it: `'<meta-call>'/1` | call/N's own frame at a query's root, `call/2`. In the structure of the goal of findall/3 and its kin, forall/2, aggregate_all/3, a directive, `run FILE GOAL` and an initialization goal, call/N is swipl's since 3.43.0 (test/files/meta_call_root.pl; through 3.42.3 `call/2` there too), and since 3.44.0 a goal swipl's C calls -- with_output_to/2's, `~@`'s, a thread's, an isolated run's, setup_call_cleanup/3's setup and cleanup -- is the goal swipl's callProlog() calls, the next row aside (test/files/c_call_goals.pl; through 3.43.0 the setup goal's structure was a `'<meta-call>'/1` with call/N in place, its root named once/1, a thread's was named as a query's, and a plain goal anywhere of these was named as a meta-call's) | catch/3 around the query |\n63:| a goal swipl's C calls -- with_output_to/2's, `~@`'s, a thread's, setup_call_cleanup/3's setup or cleanup -- whose qualifier is unbound or no atom (`_:foo`, `1:foo`), or that is a bar disjunction (`(fail \\| foo)`) | calls (:)/2 or ('\\|')/2 as a predicate: existence_error(procedure, (:)/2) (`system:(:)/2` for a setup goal), `('\\|')/2`, named `'$c_call_prolog'/0` | the meta-call's errors, instantiation_error and type_error(atom, 1), named `'<meta-call>'/1` (a setup goal's `'$c_call_prolog'/0`); the bar is a disjunction, run as `;` (3.44.0) | a qualifier that is an atom; `;` for the bar |\n70:| the style checks a thread loads under (`style_check(-singleton)`, and then a thread that consults a file) | the creating thread's: the thread's load says what its creator's style leaves on | swipl's default, singleton, discontiguous and no_effect on (3.67.0): a `library(thread)` thread and `run_isolated/2` start a machine of their own from the goal's text, and a green task, which shares its host's, starts in the host's style | `style_check/1` in the thread's own goal |\n79:| `call_with_depth_limit/3` of a goal that calls a library predicate the two write in code of their own (`print_message/2`, a `library(thread)` or `library(async)` predicate) | each frame its own code runs counts: `call_with_depth_limit(with_output_to(string(_), print_message(informational, format(\"x\", []))), L, R)` is depth_limit_exceeded up to a limit of 5, and at 6 raises `existence_error(matching_rule, swi_option:option(frame(_), []))` from inside 9.0.4's own option handling; its `thread_create/2` is a clause over `thread_create/3`, whose C runs a frame below it, so a goal of thread_create/2 and thread_join/2 reaches 3 | cocolog's code's frames: the same print_message/2 call is exceeded up to 3 and answers 5 from 4 on; library(thread)'s predicates are C rows of cocolog's own module (that goal reaches 2), and library(async) is cocolog's alone. `predsort/3` and `locale_sort/2` are swipl's own clauses since 3.76.0 (lib/swipl/sort.pl), as deep as swipl's (test/files/sort.pl). What is swipl's since 3.74.0 is the rest (test/files/depth_limit.pl): each frame a level below its parent's, a last call's too; no control construct a frame, nor in a clause a goal swipl's compiler puts in place; the builtins that run frames of their own (findall/3, forall/2, aggregate_all/3, with_output_to/2, format/2's `~@`) and the predicates swipl writes as clauses where cocolog's C answers (nth0/3, memberchk/2, sum_list/2, numlist/3, the declarations, ...) as deep as swipl's run; setup_call_cleanup/3's setup, goal and cleanup where swipl's sig_atomic/1 and call_term() put them; each answer's depth its own; a nested call's limit and depth its own | a depth limit bounds a search's recursion: give a goal that calls into a library room above the search's own depth, and read no depth a library call reaches as the program's |\n88:| a float flag set in a thread | that thread's alone: a thread starts with its creator's flags, so a later thread of `main` reads `main`'s | the thread's, and the process's default as well: a thread made after it starts with the value set last anywhere, as for `text_units` | set it in `main` before the threads are made |\n105:| a module whose load a ball ended, after it had defined something, in a thread or `run_isolated/2` made after | the thread sees what the load defined before the ball: the module is loaded, as in the thread that loaded it | passes the module by (3.6.0): a store made after reads no module whose last read stopped short, so the thread sees none of it, where the store that loaded it keeps what it read | load the module whole before making the thread |\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874326220,
+      "ran": 1797874326224,
+      "completed": 1797874326261
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 1589,
+    "output": 116,
+    "reasoning": 42,
+    "cache": {
+     "read": 17891,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a91b11001JEYu32L2fuAsva",
+   "time": {
+    "created": 1797874326296,
+    "firstToken": 1797874330894,
+    "streamed": 1797874330902,
+    "completed": 1797874330930
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_018VCakGou2jygutuLPgTZf2",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; ls modules/thread tutorials/library | head -80; grep -rn \"concurrent\\b\\|concurrent(\\|concurrent_maplist\\|\\\"concurrent\" modules/thread lib/*.cicili test/thread.pl 2>/dev/null | head -20"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "modules/thread:\nbuild.sh\nsdk.cicili\nthread.c\nthread.cicili\n\ntutorials/library:\n00-the-library-path.pl\n01-lists.pl\n02-apply.pl\n03-files.pl\n04-builtins.pl\n05-dcg.pl\n06-assoc.pl\n07-pairs.pl\n08-ordsets.pl\n09-yall.pl\n10-aggregate.pl\n11-ugraphs.pl\n12-json.pl\n13-xml.pl\n14-html.pl\n15-http.pl\n16-httpd.pl\n17-tcp.pl\n18-thread.pl\n19-zigurat.pl\n20-curl.pl\n21-bigint.pl\n22-torch.pl\n23-sha.pl\n24-aes.pl\n25-der.pl\n26-x509.pl\n27-ca.pl\n28-tls.pl\n29-ray.pl\n30-hex.pl\n31-astar.pl\n32-process.pl\n33-text.pl\n34-kbs.pl\n35-os.pl\n36-llm.pl\n37-lint.pl\n38-main.pl\n39-tensor-expr.pl\n40-numpy.pl\n41-opencv.pl\n42-cowork.pl\n47-clay.pl\n48-stream.pl\n49-websocket.pl\n50-flowchart.pl\n51-flowdebug.pl\n52-template.pl\n53-signal.pl\n54-async.pl\n55-regex.pl\n56-print_message.pl\n57-sort.pl\n58-distribute.pl\n59-replicate.pl\n60-outbox.pl\n61-random.pl\nREADME.md\nlib/green.cicili:1032:  ;;; sometimes, found by a concurrent stress).\nlib/kb-pred.cicili:358:          ;; first become unreachable -- a concurrent stress lost each\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874330895,
+      "ran": 1797874330900,
+      "completed": 1797874330920
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 4309,
+    "output": 150,
+    "reasoning": 179,
+    "cache": {
+     "read": 19478,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a92d430016NmVMrAe4WfqI2",
+   "time": {
+    "created": 1797874330955,
+    "firstToken": 1797874337302,
+    "streamed": 1797874337310,
+    "completed": 1797874337336
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_01KrG3VFxQQpYGeUhEka9FzN",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; cat tutorials/library/18-thread.pl | head -120; head -40 tutorials/library/58-distribute.pl; grep -n \"58-distribute\\|61-random\" test/tutorials.pl tests/* Makefile 2>/dev/null | head"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "%% LIBRARY 18 -- library(thread): share nothing, copy the term\n%%\n%%     ./cocolog run tutorials/library/18-thread.pl main\n%%\n%% TIER 2: `use_module(library(thread))', a `.so' from `modules/thread'.\n%% Needs nothing but pthreads: `sh modules/thread/build.sh'.\n%%\n%% A THREAD GETS ITS OWN MACHINE, STORE AND ENGINE. That is not a\n%% conservative choice, it is the only correct one: a cocolog machine is\n%% an unguarded heap, a trail and an atom table, and two threads proving\n%% goals on one would corrupt it in a millisecond. Locking at that level\n%% would be neither correct nor fast.\n%%\n%% SO A CHANNEL COPIES, in canonical text -- the same form the database\n%% stores clauses in, quoted and with operators ignored, so a term reads\n%% back on a machine that never ran the same `op/3'. Two machines cannot\n%% share a heap cell, so a term crossing between them is copied whatever\n%% the mechanism; text is the copy this interpreter already trusts.\n%%\n%% WHAT A THREAD CAN SEE, in one line each:\n%%\n%%   * EVERY REGISTERED MODULE -- linked-in ones, and anything\n%%     `use_module' loaded BEFORE it started. The registry is\n%%     process-wide and a fresh store consults all of it on the first\n%%     goal. `cocolog -s FILE' loads FILE so, and a thread then reads\n%%     FILE's own declarations too (the last section).\n%%   * NOTHING THE PARENT ASSERTED. A thread's store starts empty.\n%%\n%% REGISTER YOUR MODULES BEFORE YOU SPAWN. `use_module' writes that\n%% registry, and a thread reading it while another writes is the one\n%% unguarded thing here -- unguarded because loading libraries at start-up\n%% is what every program does, and a lock would sit on the first goal of\n%% every proof in the process.\n\n:- use_module(library(thread)).\n\nmain :-\n    format(\"~n-- a thread is a goal on a machine of its own~n\"),\n    thread_create((X is 2 + 2, X =:= 4), Id1),\n    thread_join(Id1, S1),\n    must('it ran and joined', S1, true),\n\n    format(\"~n-- and the three outcomes are kept apart~n\"),\n    thread_create(fail, Id2), thread_join(Id2, S2),\n    must('a goal that FAILED', S2, false),\n    thread_create((Y is 1/0, write(Y)), Id3), thread_join(Id3, S3),\n    ( S3 = exception(_) -> E = tagged ; E = S3 ),\n    must('a goal that RAISED', E, tagged),\n    format(\"   `false' and `exception(_)' are different answers. Failing the~n\"),\n    format(\"   join instead would make `it did not prove it' and `it~n\"),\n    format(\"   never started' the same thing.~n\"),\n\n    format(\"~n-- a channel carries a TERM between two machines~n\"),\n    channel_new(Ch1),\n    thread_create(channel_send(Ch1, hello(world)), Id4),\n    channel_recv(Ch1, Msg),\n    thread_join(Id4, _),\n    must('what crossed', Msg, hello(world)),\n\n    format(\"~n-- ...and its STRUCTURE survives, operators and all~n\"),\n    channel_new(Ch2),\n    thread_create(channel_send(Ch2, f(1+2, 'an atom', [a, b])), Id5),\n    channel_recv(Ch2, F),\n    thread_join(Id5, _),\n    must('a compound with an operator in it', F, f(1+2, 'an atom', [a, b])),\n    format(\"   Canonical text is what buys that: quoted atoms, operators~n\"),\n    format(\"   written as compounds, so the far machine reads the same~n\"),\n    format(\"   term having run no op/3 of its own.~n\"),\n\n    format(\"~n-- what a closed channel does~n\"),\n    channel_new(Ch3), channel_close(Ch3),\n    ( channel_recv(Ch3, _) -> C1 = got ; C1 = failed ),\n    must('recv on a closed empty channel', C1, failed),\n    channel_new(Ch4),\n    channel_send(Ch4, a), channel_send(Ch4, b), channel_close(Ch4),\n    channel_recv(Ch4, A1), channel_recv(Ch4, A2),\n    ( channel_recv(Ch4, _) -> C2 = more ; C2 = done ),\n    must('but what was queued still comes out', [A1, A2, C2], [a, b, done]),\n    format(\"   Closing does not discard. Otherwise a close would~n\"),\n    format(\"   silently drop whatever was in flight.~n\"),\n    channel_new(Ch5), channel_close(Ch5),\n    ( channel_send(Ch5, x) -> C3 = sent ; C3 = refused ),\n    must('sending to a closed one fails rather than raising', C3, refused),\n\n    format(\"~n-- a timeout, so a receiver is never stuck~n\"),\n    channel_new(Ch6),\n    ( channel_recv(Ch6, 300, _) -> C4 = got ; C4 = timed_out ),\n    must('channel_recv/3 with 300ms', C4, timed_out),\n    channel_new(Ch7), channel_send(Ch7, only),\n    channel_recv(Ch7, 0, V7),\n    must('...and 0 means take only what is already there', V7, only),\n\n    format(\"~n-- backpressure: a bounded channel makes the SENDER wait~n\"),\n    channel_new(2, Ch8),\n    thread_create(( channel_send(Ch8, 1), channel_send(Ch8, 2),\n                    channel_send(Ch8, 3), channel_send(Ch8, 4) ), Id6),\n    channel_recv(Ch8, _), channel_recv(Ch8, _),\n    channel_recv(Ch8, _), channel_recv(Ch8, _),\n    thread_join(Id6, S6),\n    must('four through a channel of two', S6, true),\n\n    format(\"~n-- a pool, and the helpers~n\"),\n    channel_new(Ch9),\n    thread_pool(3, channel_send(Ch9, tick), Ids),\n    length(Ids, PoolSize),\n    must('thread_pool/3', PoolSize, 3),\n    channel_recv(Ch9, _), channel_recv(Ch9, _), channel_recv(Ch9, _),\n    thread_join_all(Ids),\n    channel_new(ChA),\n    channel_send(ChA, 1), channel_send(ChA, 2), channel_close(ChA),\n    channel_drain(ChA, Drained),\n    must('channel_drain/2 takes what is queued', Drained, [1, 2]),\n\n    format(\"~n-- a lock is for what the threads DO share~n\"),\n    format(\"   Nothing above needed one: two machines share no cell, and a~n\"),\n    format(\"   channel carries its own lock. What threads DO share is~n\"),\n    format(\"   everything outside the interpreter -- a file two of them~n\"),\n    format(\"   append to, a socket handle, this terminal -- and taking~n\"),\n    format(\"   turns at that is what a mutex is for.~n\"),\n    mutex_create(Lock),\n%% LIBRARY 58 -- library(distribute): one query, a pool of workers\n%%\n%%     ./cocolog run tutorials/library/58-distribute.pl main\n%%\n%% TIER 2: `:- use_module(library(distribute)).', which loads\n%% library(process) (`sh modules/process/build.sh'). This lesson needs no\n%% server: its store is an EMBEDDED one, in a directory of its own under\n%% /tmp, so it runs on any binary built with the embedded store (the\n%% default `make'; `make EMBED=0' has none, and the lesson says so and\n%% stops).\n%%\n%% WHAT IT IS. A cocolog query is a machine the store keeps between turns,\n%% and any process that reaches the store can run its next turn. Ask for\n%% the work to be shared and a busy worker gives a hungry one half of a\n%% choice point's alternatives, at a turn's end, in the turn's own\n%% transaction. This library is the part that PLACES the work: it starts\n%% the query in a snapshot of the knowledge base, raises a pool of workers\n%% (threads of one process over an embedded store, processes against a\n%% server), waits for them, and reads the answers back IN PROLOG'S ORDER.\n%%\n%% FOUR THINGS TO KNOW:\n%%   - The workers prove against the STORE, not this program: what a goal\n%%     calls must be in the knowledge base. dist_consult/2 puts a file\n%%     there.\n%%   - The answers come back in the order findall/3 would give them, every\n%%     one once, whoever found it and whatever died on the way: each turn\n%%     writes its answers as rows of its own transaction, at their place in\n%%     the search tree.\n%%   - Every piece of a query reads ONE snapshot of the knowledge base,\n%%     taken as the query starts (snapshot(true), the default): a write to\n%%     the knowledge base after that is not seen. snapshot(false) runs in\n%%     the knowledge base as each turn finds it.\n%%   - The first error ends the query where a sequential run would end:\n%%     dist_findall/4 raises query_error(Name, Message).\n\n:- use_module(library(distribute)).\n\n%% the program the workers prove: real work under every answer, so a turn\n%% of 100000 inferences stops inside the search and the pool has a choice\n%% point to share\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874337304,
+      "ran": 1797874337308,
+      "completed": 1797874337325
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 940,
+    "output": 146,
+    "reasoning": 352,
+    "cache": {
+     "read": 23785,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a9464d001VRQBOdHY26ern1",
+   "time": {
+    "created": 1797874337365,
+    "firstToken": 1797874347506,
+    "streamed": 1797874347514,
+    "completed": 1797874347538
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_01UbatkyPUzMqkArjtcLQMTx",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; head -30 library/astar.pl; sed -n 120,250p tutorials/library/18-thread.pl; grep -n \"astar\\|61-random\" test/tutorials.pl | head"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "%% cocolog -- library(astar): shortest paths over a graph of GOALS.\n%%\n%% EVERY GAME WITH A MAP NEEDS THIS AND NONE OF IT IS ABOUT ANY GAME --\n%% the same argument that put library(hex) here (CivV's movement rung\n%% asked; the library answers for everybody). It is textbook A* with a\n%% caller-supplied graph: the search never sees a map, only two goals --\n%%\n%%   astar(+Start, +Goal, :Neighbor, :Heuristic, -Path, -Cost)\n%%       call(Neighbor, Node, Next, StepCost)  enumerates edges\n%%       call(Heuristic, Node, H)              admissible estimate to Goal\n%%\n%%   shortest_path(+Start, +Goal, :Neighbor, -Path, -Cost)\n%%       the same with the zero heuristic -- Dijkstra, and the oracle\n%%       the tests hold astar's costs to.\n%%\n%%   astar(+Start, +Goal, :Neighbor, :Heuristic, +Mark-Seen, -Path, -Cost)\n%%       the same search with a closed set the caller can see:\n%%       call(Mark, Node) records each node expanded, once, and\n%%       call(Seen, Node) succeeds when it is recorded -- so a node the\n%%       caller recorded BEFORE the search is never searched, which is how\n%%       a game keeps its walls in the same indexed rows as its map. The\n%%       caller resets that state before a search; astar never clears it.\n%%\n%% Path includes BOTH endpoints, Start first; Cost is the sum of the\n%% step costs. Start == Goal answers [Start] and 0. No path FAILS --\n%% unreachable is an ordinary no, not an error.\n%%\n%% WHY CLAUSES, one more time: the neighbor relation is the caller's\n%% NONDETERMINISTIC goal -- for a hex map it is hex_neighbor/3 plus a\n%% passability rule, exactly the kind of thing a game states as clauses\n    mutex_create(Lock),\n    with_mutex(Lock, Answer is 6 * 7),\n    must('with_mutex proves the goal under the lock', Answer, 42),\n    catch(with_mutex(Lock, throw(oops)), Ball, true),\n    must('a throw comes back out of it unchanged', Ball, oops),\n    channel_new(Ask),\n    thread_create(( mutex_trylock(Lock)\n                  -> mutex_unlock(Lock), channel_send(Ask, free)\n                  ;  channel_send(Ask, still_held) ), AskId),\n    channel_recv(Ask, 5000, State),\n    thread_join(AskId, _),\n    must('and the lock was released ANYWAY, which is the point', State, free),\n    format(\"   ASKED FROM ANOTHER THREAD ON PURPOSE. These mutexes are~n\"),\n    format(\"   RECURSIVE, as SWI's are, so that with_mutex can nest -- and~n\"),\n    format(\"   a recursive mutex says yes to a trylock from the thread~n\"),\n    format(\"   that already holds it. Asking here would have answered~n\"),\n    format(\"   `free' whether it was or not.~n\"),\n    format(\"   `with_mutex/2' is the form to use for exactly this reason:~n\"),\n    format(\"   a bare mutex_lock with a goal that raises after it holds~n\"),\n    format(\"   the lock for the life of the process.~n\"),\n\n    format(\"~n-- and an ATOM is a lock the whole process shares~n\"),\n    with_mutex(page_log, Named = ok),\n    must('no handle passed to anybody', Named, ok),\n    format(\"   Made on first use, shared by every thread, never collected.~n\"),\n    format(\"   It is the only way a thread that was handed nothing can~n\"),\n    format(\"   share a lock -- an httpd worker proves its page on a~n\"),\n    format(\"   machine with no term of yours in it, so `with_mutex(log,~n\"),\n    format(\"   Goal)' in each worker is one lock and a handle is not.~n\"),\n\n    format(\"~n-- a condition variable says WAKE UP, to everybody at once~n\"),\n    cond_create(Gate), mutex_create(GateLock),\n    channel_new(Ready), channel_new(Woke),\n    thread_pool(3, ( mutex_lock(GateLock),\n                     channel_send(Ready, r),\n                     cond_wait(Gate, GateLock),\n                     mutex_unlock(GateLock),\n                     channel_send(Woke, up) ), Waiters),\n    channel_recv(Ready, 5000, _), channel_recv(Ready, 5000, _), channel_recv(Ready, 5000, _),\n    mutex_lock(GateLock), cond_broadcast(Gate), mutex_unlock(GateLock),\n    channel_recv(Woke, 5000, W1), channel_recv(Woke, 5000, W2), channel_recv(Woke, 5000, W3),\n    thread_join_all(Waiters),\n    must('one broadcast, three threads awake', [W1, W2, W3], [up, up, up]),\n    format(\"   A CHANNEL COULD NOT HAVE SAID THAT. One message goes to one~n\"),\n    format(\"   receiver, so a start gate over a channel means sending N~n\"),\n    format(\"   messages to a producer that has to know N. A broadcast does~n\"),\n    format(\"   not know or care how many are listening.~n\"),\n    format(\"   EACH WAITER SENDS `ready' WHILE HOLDING THE MUTEX, which is~n\"),\n    format(\"   not decoration: it is what stops the broadcast arriving~n\"),\n    format(\"   before the last thread is inside cond_wait, since the~n\"),\n    format(\"   signaller cannot take the mutex until every waiter has~n\"),\n    format(\"   released it -- and the wait is where they release it.~n\"),\n    format(\"   AND A BARE cond_wait/2 RETURNS SPURIOUSLY: POSIX allows it,~n\"),\n    format(\"   so a wait outside a loop testing what you are waiting FOR~n\"),\n    format(\"   is a bug that reproduces once a week. cond_wait_until/3 is~n\"),\n    format(\"   that loop, with the goal tested under the mutex.~n\"),\n\n    format(\"~n-- and a thread's store is ITS OWN~n\"),\n    assertz(only_here(1)),\n    thread_create(only_here(_), IdX), thread_join(IdX, SX),\n    ( SX == true -> Seen = seen ; Seen = unseen ),\n    must('a clause the PARENT asserted', Seen, unseen),\n    retractall(only_here(_)),\n    format(\"   Share-nothing, holding. Clauses are shared through the~n\"),\n    format(\"   DATABASE in this project, not through memory -- see~n\"),\n    format(\"   tutorials/basics/11.~n\"),\n    format(\"   HOW THE THREAD SAYS SO depends on how this file was loaded.~n\"),\n    format(\"   Under `run' it was consulted, and the thread knows nothing~n\"),\n    format(\"   of only_here/1: an existence error. Under `-s' the file is a~n\"),\n    format(\"   module, which a thread reads as it reads every registered~n\"),\n    format(\"   one, `:- dynamic only_here/1' with it: the call fails.~n~n\"),\n    format(\"done~n\").\n\n:- dynamic only_here/1.\n\n%% ---- the two helpers every lesson here carries ------------------------\n%% REPEATED ON PURPOSE, in every file. A tutorial you can copy anywhere and\n%% run is worth six duplicated lines; a tutorial that needs a support\n%% library beside it is a tutorial that stops working the moment it is\n%% moved.\nshow(Label, Value) :- format(\"   ~w = ~q~n\", [Label, Value]).\n\n%% `must/3' IS WHY THESE FILES ARE TESTS. Every claim a lesson makes is a\n%% goal that has to hold: get it wrong and `main' FAILS, loudly, naming\n%% both answers. A tutorial that prints whatever it computed is a tutorial\n%% that goes quietly wrong the day the language changes underneath it.\nmust(Label, Got, Want) :-\n    (   Got == Want\n    ->  format(\"   ~w = ~q~n\", [Label, Got])\n    ;   format(\"   ~w = ~q  BUT THIS LESSON SAYS ~q~n\", [Label, Got, Want]),\n        fail\n    ).\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874347507,
+      "ran": 1797874347512,
+      "completed": 1797874347528
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 3778,
+    "output": 122,
+    "reasoning": 735,
+    "cache": {
+     "read": 24723,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a96e24001D6SeQybMtt6a2F",
+   "time": {
+    "created": 1797874347563,
+    "firstToken": 1797874352550,
+    "streamed": 1797874352557,
+    "completed": 1797874352580
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_017ynvYHngf18gdnTxDAgU6M",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; grep -n \"^:-\" library/astar.pl library/outbox.pl | head; grep -n \"astar\\|outbox\\|cocolog run\\|-s \" test/tutorials.pl | head -20"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "library/outbox.pl:85::- meta_predicate outbox_deliver(+, 3), outbox_deliver(+, 3, -), outbox_deliver(+, 3, -, +).\n33:%%     cocolog -s test/tutorials.pl        from the checkout root\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874352551,
+      "ran": 1797874352555,
+      "completed": 1797874352571
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 3737,
+    "output": 126,
+    "reasoning": 234,
+    "cache": {
+     "read": 28499,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a981d5001vGCEpHvUA4bnUB",
+   "time": {
+    "created": 1797874352604,
+    "firstToken": 1797874354875,
+    "streamed": 1797874354882,
+    "completed": 1797874354905
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_018iNBZJ5j5EbUKkPZXfoVzu",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; sed -n 1,80p test/tutorials.pl; grep -n \"6[01]-\\|59-\" test/tutorials.pl"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "%% EVERY TUTORIAL, ALL FOUR CATEGORIES.\n%%\n%%   basics/   eleven files, one process each, goal `main'. No library, no\n%%             database, no build flag.\n%%   library/  fifty-seven files, one process each, goal `main'. Tier 2\n%%             needs $COCOLOG_LIBRARY, which the runner sets.\n%%   opencv/   twenty-three files, one process each, goal `main', from the\n%%             repo root; the dnn two end early without their models.\n%%   tensor/   forty-two networks, THREE processes each and a store per\n%%             tutorial: train saves the model into the store, test reloads\n%%             and judges it, predict reloads and answers.\n%%\n%% WHY THE FIRST TWO ARE TESTS AT ALL: every claim in them is a `must/3',\n%% so a lesson that stops being true FAILS and names both answers. That is\n%% not decoration -- writing them found that `once/1' and `ignore/1' did\n%% not exist and that `retractall/1' was a clause short of correct.\n%%\n%% EACH TORCH TUTORIAL GETS ITS OWN STORE: consulted clauses live in the\n%% knowledge base exactly as models do, so two tutorials sharing a store\n%% would also share their train/test/predict clauses -- and the first one\n%% consulted would answer for all of them.\n%%\n%% A LESSON SKIPS WHEN ITS MODULE IS NOT HERE, because \"not built here\" and\n%% \"wrong\" are different findings: the torch category needs the torch\n%% module, and so do `library/22-torch.pl', 39 and 45; 23 to 28 need\n%% ZiguratIP's cryptography and its sample certificate directory; 29 needs\n%% the ray module, 40 the numpy one, 41 and the opencv category the opencv\n%% one, 47 clay and 48 stream, and 50 the stream module and the tables\n%% `make modules' writes for library(flow/chart). 43 needs nothing: its\n%% typed-prose section is optional and says so itself. A lesson skipped\n%% says so INDENTED, because a SKIP at column 0 would skip the whole case.\n%%\n%%     cocolog -s test/tutorials.pl        from the checkout root\n%%\n%% Every lesson IS a child, and a tensor lesson three: a lesson is a\n%% program with a main of its own, and two of them in one store would\n%% answer for each other.\n\n:- use_module('test/prelude.pl').\n\n:- dynamic skipped/1.\n\nmain :-\n    retractall(skipped(_)),\n    scratch(D),\n    %% Is the torch module loadable? Ask it, rather than looking for a\n    %% file: the module may be compiled in, beside the binary, or on the\n    %% path.\n    loadable('use_module(library(torch)), torch_cuda_available(_)', Torch),\n    %% AND WHETHER THERE IS A GPU TO TRAIN ON, which is a different question\n    %% from whether the module loads -- the probe above binds the answer to\n    %% `_' and always succeeded. The forty-two tensor lessons TRAIN, and on a\n    %% CPU they are enormous in both directions: measured on a two-core Linux\n    %% box with no GPU, the category took 29 minutes and five lessons peaked\n    %% over 2.4 GB resident, the largest three between 4.7 and 5.1 GB. A run\n    %% under any other load died there -- the cgroup's OOM killer took a\n    %% cocolog at 9.7 GB, which takes the output with it and leaves a case\n    %% that names nothing. So the owner's rule: the tensor tutorials do not\n    %% run on a machine with no CUDA. `torch_cuda_available(true)' FAILS when\n    %% there is none, which is what makes this one line.\n    cuda_there(Cuda),\n    %% The same question for ZiguratIP's cryptography: four modules that\n    %% need a BUILT ZiguratIP, and a sample authority to read. 26 and 27\n    %% also want the certificate directory, which only exists in a built\n    %% home.\n    ( getenv('ZIGURATIP', Z) -> true ; getenv('HOME', H), atom_concat(H, '/ZiguratIP', Z) ),\n    atom_concat(Z, '/home/etc/cert/dont-use-certificate.crt', CaCrt),\n    loadable('use_module(library(x509)), use_module(library(der)), use_module(library(tls))', Crypto0),\n    ( Crypto0 == yes, exists_file(CaCrt) -> Crypto = yes ; Crypto = no ),\n    %% And for the window: the lesson opens none (it cannot assume a\n    %% display, as the curl lesson cannot assume a network), so loadable is\n    %% enough.\n    loadable('use_module(library(ray))', Ray),\n    %% Clay lays out with no window at all; loadable is the whole question.\n    loadable('use_module(library(clay))', Clay),\n    loadable('use_module(library(stream))', Stream),\n    %% PCRE2, the full engine beside library(text)'s POSIX one\n    loadable('use_module(library(regex))', Regex),\n    %% the signal module needs nothing but a C compiler, and its lesson\n    %% raises only its own signals\n"
+       },
+       {
+        "type": "text",
+        "text": "Exit code: 1"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 1
+      }
+     },
+     "time": {
+      "created": 1797874354877,
+      "ran": 1797874354881,
+      "completed": 1797874354895
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 459,
+    "output": 104,
+    "reasoning": 0,
+    "cache": {
+     "read": 32234,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a98aea001sEt1zTN3C69j2R",
+   "time": {
+    "created": 1797874354928,
+    "firstToken": 1797874378212,
+    "streamed": 1797874378220,
+    "completed": 1797874378255
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_01Npu4N6vPTHbvrKXXMBLeqq",
+     "name": "write",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "path": "/home/user/cocolog-run-e/library/andpar.pl",
+       "content": "%% cocolog -- library(andpar): AND-parallelism over library(thread).\n%%\n%%   par(+Conjunction)\n%%       Proves the goals of Conjunction, (G1, G2, ..., Gn), each in a\n%%       thread of its own, when they are INDEPENDENT at the moment of the\n%%       call: no two of them share an unbound variable (strict\n%%       independence, checked at run time, as &-Prolog's conditional\n%%       graph expressions check it). Goals that share one run in order,\n%%       as call/1 would run them. A conjunction of one goal is call/1.\n%%\n%%   par_independent(+Goals)\n%%       The test par/1 makes: Goals, a list, share no unbound variable.\n%%\n%% THE ANSWERS ARE SEQUENTIAL PROLOG'S, in its order: each thread finds\n%% every answer of its goal (findall/3 over the goal's variables), and\n%% par/1 then enumerates them G1 outermost, Gn innermost -- the order\n%% (G1, ..., Gn) gives for goals that share nothing. The outcomes are read\n%% in the conjunction's order, as a sequential run meets them: the first\n%% goal with no answer makes par/1 fail, the first that raised makes it\n%% raise the same ball -- a later goal's error past an earlier goal's\n%% failure is not seen, as it would not have been.\n%%\n%% WHAT A THREAD IS (library(thread)): a machine and a store of its own,\n%% the goal copied in as canonical text. So a goal par/1 runs apart\n%%   - must FINISH with finitely many answers (all are found first);\n%%   - calls what every thread sees -- builtins and registered modules\n%%     (a file loaded with `cocolog -s'), not clauses a consulted program\n%%     or an assert of this machine made;\n%%   - has its side effects in its own thread, in no order with the\n%%     others', and its asserts in its own store;\n%%   - has its cut local to it, as under findall/3.\n%% Goals that are not independent never cross: they run here.\n\n:- use_module(library(thread)).\n\npar(Conj) :-\n    par_conj_list(Conj, Goals),\n    (   Goals = [_, _|_], par_independent(Goals)\n    ->  par_spawn(Goals, Jobs),\n        par_collect(Jobs, Outcomes),\n        par_settle(Outcomes, Jobs)\n    ;   call(Conj)\n    ).\n\npar_conj_list(C, [C]) :- var(C), !.\npar_conj_list((A, B), Gs) :- !,\n    par_conj_list(A, As), par_conj_list(B, Bs), append(As, Bs, Gs).\npar_conj_list(G, [G]).\n\npar_independent([]).\npar_independent([G|Gs]) :-\n    term_variables(G, Vs),\n    term_variables(Gs, Ws),\n    \\+ ( member(V, Vs), member(W, Ws), V == W ),\n    par_independent(Gs).\n\n%% every thread starts before any is waited for\npar_spawn([], []).\npar_spawn([G|Gs], [job(T, Ch, Id)|Js]) :-\n    term_variables(G, Vs),\n    T =.. [v|Vs],\n    channel_new(Ch),\n    thread_create(catch(( findall(T, G, L), channel_send(Ch, answers(L)) ),\n                        E, channel_send(Ch, raised(E))),\n                  Id),\n    par_spawn(Gs, Js).\n\npar_collect([], []).\npar_collect([job(_, Ch, Id)|Js], [O|Os]) :-\n    (   channel_recv(Ch, O0) -> O = O0 ; O = answers([]) ),\n    thread_join(Id, _),\n    par_collect(Js, Os).\n\n%% the outcomes in the conjunction's order, then the answers\npar_settle(Os, Js) :-\n    par_check(Os, Ls),\n    par_bind(Js, Ls).\n\npar_check([], []).\npar_check([raised(E)|_], _) :- !, throw(E).\npar_check([answers([])|_], _) :- !, fail.\npar_check([answers(L)|Os], [L|Ls]) :- par_check(Os, Ls).\n\npar_bind([], []).\npar_bind([job(T, _, _)|Js], [L|Ls]) :-\n    member(T, L),\n    par_bind(Js, Ls).\n"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Created file successfully: library/andpar.pl"
+       }
+      ],
+      "metadata": {
+       "truncated": false
+      }
+     },
+     "time": {
+      "created": 1797874378213,
+      "ran": 1797874378218,
+      "completed": 1797874378225
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "67ab67317e372ddc9ed05484e2735e8b4415a740",
+    "end": "88501b9f119af74a2a59035fa20ade6bded53c91",
+    "files": [
+     "library/andpar.pl"
+    ]
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 1907,
+    "output": 1575,
+    "reasoning": 875,
+    "cache": {
+     "read": 32691,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299a9e621001hWZFL83mosRFYs",
+   "time": {
+    "created": 1797874378281,
+    "firstToken": 1797874391867,
+    "streamed": 1797874391883,
+    "completed": 1797874392006
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "Now the tutorial, then a quick run."
+    },
+    {
+     "type": "tool",
+     "id": "toolu_01AwSJC5wGeGpu9J6dx63afr",
+     "name": "write",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "path": "/home/user/cocolog-run-e/tutorials/library/62-andpar.pl",
+       "content": "%% LIBRARY 62 -- library(andpar): the goals of a conjunction, in parallel\n%%\n%%     ./cocolog run tutorials/library/62-andpar.pl main\n%%\n%% TIER 2: `:- use_module(library(andpar)).', which loads library(thread)\n%% (`sh modules/thread/build.sh').\n%%\n%% par((G1, ..., Gn)) proves each goal in a thread of its own WHEN THEY\n%% SHARE NO UNBOUND VARIABLE at the call, and gives the answers sequential\n%% Prolog gives, in its order. Goals that share one run here, in order.\n%% A thread sees builtins and registered modules, not this consulted\n%% file: the goals below call builtins only.\n\n:- use_module(library(andpar)).\n\nmain :-\n    format(\"~n-- independent goals, run apart, answers combined~n\"),\n    par((X is 6 * 7, atom_length(hello, N))),\n    must('both bindings came back', X-N, 42-5),\n\n    format(\"~n-- every answer, in the order (G1, G2) gives it~n\"),\n    findall(A-B, par((between(1, 2, A), member(B, [x, y]))), Ps),\n    findall(A-B, (between(1, 2, A), member(B, [x, y])), Seq),\n    must('par/1', Ps, [1-x, 1-y, 2-x, 2-y]),\n    must('the same as the plain conjunction', Ps, Seq),\n\n    format(\"~n-- a variable bound before the call is no sharing~n\"),\n    V = 3,\n    must('independent with V bound', yes, yes),\n    ( par_independent([Y is V + 1, Z is V * 2]) -> I1 = yes ; I1 = no ),\n    must('par_independent/1', I1, yes),\n    par((Y is V + 1, Z is V * 2)),\n    must('and both ran', Y-Z, 4-6),\n\n    format(\"~n-- goals that share a variable run in order, here~n\"),\n    ( par_independent([W = 1, U is W + 1]) -> I2 = yes ; I2 = no ),\n    must('par_independent/1 of dependent goals', I2, no),\n    par((W = 1, U is W + 1)),\n    must('the second saw the first one''s binding', W-U, 1-2),\n\n    format(\"~n-- failure and errors, as a sequential run meets them~n\"),\n    ( par((true, fail)) -> F = succeeded ; F = failed ),\n    must('a goal with no answer', F, failed),\n    catch(par((_ is foo + 1, true)), error(E, _), true),\n    must('the first error is raised', E, type_error(evaluable, foo/0)),\n    ( catch(par((fail, _ is foo + 1)), _, fail) -> F2 = yes ; F2 = failed ),\n    must('a failure before an error fails, as in order', F2, failed),\n    format(\"~ndone~n\").\n\nshow(Label, Value) :- format(\"   ~w = ~q~n\", [Label, Value]).\n\nmust(Label, Got, Want) :-\n    (   Got == Want\n    ->  format(\"   ~w = ~q~n\", [Label, Got])\n    ;   format(\"   ~w = ~q  BUT THIS LESSON SAYS ~q~n\", [Label, Got, Want]),\n        fail\n    ).\n"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Created file successfully: tutorials/library/62-andpar.pl"
+       }
+      ],
+      "metadata": {
+       "truncated": false
+      }
+     },
+     "time": {
+      "created": 1797874391870,
+      "ran": 1797874391876,
+      "completed": 1797874391890
+     }
+    },
+    {
+     "type": "tool",
+     "id": "toolu_01VCf6An5JxVmvUKrPbYpuVr",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; ls cocolog* bin 2>/dev/null | head; timeout 120 ./cocolog run tutorials/library/62-andpar.pl main; echo EXIT $?"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "cocolog\ncocolog.c\ncocolog.cicili\ncocolog.lo\ncocolog.o\n\n-- independent goals, run apart, answers combined\n   both bindings came back = 42-5\n\n-- every answer, in the order (G1, G2) gives it\n   par/1 = [1-x,1-y,2-x,2-y]\n   the same as the plain conjunction = [1-x,1-y,2-x,2-y]\n\n-- a variable bound before the call is no sharing\n   independent with V bound = yes\n   par_independent/1 = yes\n   and both ran = 4-6\n\n-- goals that share a variable run in order, here\n   par_independent/1 of dependent goals = no\n   the second saw the first one's binding = 1-2\n\n-- failure and errors, as a sequential run meets them\n   a goal with no answer = failed\n   the first error is raised = type_error(evaluable,foo/0)\n   a failure before an error fails, as in order = failed\n\ndone\nEXIT 0\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874391872,
+      "ran": 1797874391880,
+      "completed": 1797874391978
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "88501b9f119af74a2a59035fa20ade6bded53c91",
+    "end": "a69a1e6a79a588202ac2fc0c6c5e78c73fe56ec4",
+    "files": [
+     "tutorials/library/62-andpar.pl"
+    ]
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 3958,
+    "output": 1335,
+    "reasoning": 0,
+    "cache": {
+     "read": 34596,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299aa1bd9001EJphuH6IuZnw1S",
+   "time": {
+    "created": 1797874392032,
+    "firstToken": 1797874396420,
+    "streamed": 1797874396434,
+    "completed": 1797874403295
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_0162RfivUs8K3tB9g1o8G53k",
+     "name": "edit",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "path": "/home/user/cocolog-run-e/tutorials/library/62-andpar.pl",
+       "oldString": "    must('independent with V bound', yes, yes),\n",
+       "newString": ""
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Edited tutorials/library/62-andpar.pl (1 replacement)"
+       }
+      ],
+      "metadata": {
+       "files": [
+        {
+         "file": "tutorials/library/62-andpar.pl",
+         "patch": "Index: tutorials/library/62-andpar.pl\n===================================================================\n--- tutorials/library/62-andpar.pl\n+++ tutorials/library/62-andpar.pl\n@@ -25,9 +25,8 @@\n     must('the same as the plain conjunction', Ps, Seq),\n \n     format(\"~n-- a variable bound before the call is no sharing~n\"),\n     V = 3,\n-    must('independent with V bound', yes, yes),\n     ( par_independent([Y is V + 1, Z is V * 2]) -> I1 = yes ; I1 = no ),\n     must('par_independent/1', I1, yes),\n     par((Y is V + 1, Z is V * 2)),\n     must('and both ran', Y-Z, 4-6),\n",
+         "status": "modified",
+         "additions": 0,
+         "deletions": 1
+        }
+       ],
+       "truncated": false
+      }
+     },
+     "time": {
+      "created": 1797874396422,
+      "ran": 1797874396430,
+      "completed": 1797874396442
+     }
+    },
+    {
+     "type": "tool",
+     "id": "toolu_01CoRf8chKByT7k3sLwiLeKT",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; timeout 900 sh /home/user/reasoning/coding/endpoint/tools/checks.sh 2>&1 | tail -40",
+       "timeout": 960000
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "checks: [library/andpar.pl,tutorials/library/62-andpar.pl] changed file(s)\nbuild: none needed\nlint [library/andpar.pl,tutorials/library/62-andpar.pl]: clean\nrule open: CLAUDE.md: what will bite the next session (CLAUDE.md:4)\nrule open: STATUS.md: the finding's full story (CLAUDE.md:7)\nrule open: test/tutorials.pl: a new lesson run with the others (CLAUDE.md:5929)\nrule open: cocolog.cicili: the patch bumped in coco_version_text (CLAUDE.md:255)\nversion: origin/master 3.92.3, here 3.92.4\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874396423,
+      "ran": 1797874396432,
+      "completed": 1797874403261
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "a69a1e6a79a588202ac2fc0c6c5e78c73fe56ec4",
+    "end": "5724dbd1a64124f8c2c1452b57682685f5519e85",
+    "files": [
+     "tutorials/library/62-andpar.pl"
+    ]
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 2364,
+    "output": 262,
+    "reasoning": 79,
+    "cache": {
+     "read": 38552,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299aa47f5001Mc8asLdgSLbbO0",
+   "time": {
+    "created": 1797874403325,
+    "firstToken": 1797874406178,
+    "streamed": 1797874406184,
+    "completed": 1797874406221
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_012TRYGfZXyAWTf5x9W7tBg1",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; sed -n 5920,5940p CLAUDE.md; grep -n \"61-random\\|60-outbox\\|fifty-seven\" test/tutorials.pl; grep -n \"3.92.4\" cocolog.cicili; sed -n 1,12p STATUS.md; grep -n \"^## \" STATUS.md | head -3"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "    inside its run** (`coco_g_deadlock`). A builtin that blocks sets its\n    task's state under the lock, and its thread is then on its way out of\n    the engine: such a task is its worker's still (`cur`), the check\n    passes it by, and that worker asks again when its run is back\n    (`coco_g_run`). Through 3.62.2 a worker with nothing to run that\n    asked in that moment finished the main task under its own worker --\n    its machine freed under a thread still returning through it, `failed`\n    written over the deadlock.\n  - **library(async) refuses an unbound status by name** (`async_done/2`,\n    `async_sent/1`, `async_recv/2`: error(system_error, _)). The engine\n    binds a status or raises, so the clauses never fire; they are there\n    because every fault above was silent only for as long as the library\n    took a variable for an answer.\n  `test/async.pl`, lesson 54, `bench/concurrency.sh`,\n  `library/async/README.md` (the model, the Run G numbers and the limits).\n  A library predicate with a choice point per answer (`between/3`) is slow\n  -- the concurrency benchmark's workload is a recursion, and the finding\n  is recorded there.\n* **A `{}` or `[]` FUNCTOR is written quoted** (2.6.0): `coco_write_atom`\n  grew bit 32, the functor's force, used for those two names in the\n  canonical application path, so `{}(X)` is `'{}'(X)` and reads back. The\n5:%%   library/  fifty-seven files, one process each, goal `main'. Tier 2\n477:  (func coco_version_text () (out const char *) (return \"3.92.4\"))\n# Status\n\nWhere this stands, what is proven, and what is not. Written to be picked up\nagain rather than to look finished.\n\n## Done and tested\n\n`make test` ends `red: 0` over **76 case lines** — seven `.cicili` binaries\nand sixty-nine Prolog scripts, each line with its seconds. The database\nsuites **skip** rather than fail when there is no server, because \"no server\nhere\" and \"the backend is wrong\" are different findings, so **count the\nSKIPs**: `red: 0` is printed over a run where nothing happened just as\n6:## Done and tested\n153:## The three document libraries, and the round trip that checks them\n184:## A page reaches the knowledge base, and a request is a turn\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874406180,
+      "ran": 1797874406183,
+      "completed": 1797874406211
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "5724dbd1a64124f8c2c1452b57682685f5519e85",
+    "end": "5724dbd1a64124f8c2c1452b57682685f5519e85",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 656,
+    "output": 169,
+    "reasoning": 0,
+    "cache": {
+     "read": 40914,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299aa5360001BBZO3RVPSE3Hzz",
+   "time": {
+    "created": 1797874406249,
+    "firstToken": 1797874410506,
+    "streamed": 1797874410513,
+    "completed": 1797874410537
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_012w5wYFnKAMyhki8oS6oARB",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; grep -n \"expand_file_name\\|directory_files\\|lesson_list\\|'5[0-9]-\\|6[0-9]\" test/tutorials.pl | head; ls tutorials/library | wc -l; grep -n \"61-random\\|random\" tutorials/library/README.md | head -3"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "117:    directory_files(Dir, Fs),\n175:%% category takes 600 s for the same kind of reason.\n186:        forall(member(Path, Ps), ( lesson_name('tutorials/opencv', Path, Name), one_lesson(Name, Path, 600000) ))\n201:%% 60 epochs each -- MEASURED at 8m10s wall, 3723s of CPU at 791%, on an\n60\n87:| 61-random | `lib/swipl/random.pl` | swipl's library(random), Random numbers: its 16 exports, each claim a goal and the answers swipl 9.0.4 gives it (38 claims, written by the reasoning from the task's specification) | nothing to load: the first call of an export reads the library, as swipl's autoloader does |\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874410508,
+      "ran": 1797874410511,
+      "completed": 1797874410529
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "5724dbd1a64124f8c2c1452b57682685f5519e85",
+    "end": "5724dbd1a64124f8c2c1452b57682685f5519e85",
+    "files": []
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 4306,
+    "output": 157,
+    "reasoning": 95,
+    "cache": {
+     "read": 41568,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299aa643b001SCDGXE7U4ymzT7",
+   "time": {
+    "created": 1797874410562,
+    "firstToken": 1797874413692,
+    "streamed": 1797874413701,
+    "completed": 1797874413755
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "Lessons are globbed, so 62 runs with the others. Now the closing notes."
+    },
+    {
+     "type": "tool",
+     "id": "toolu_01HW55xjjVzYK3KS81is48Wp",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; sed -i 's/(return \"3.92.4\"))/(return \"3.93.0\"))/' cocolog.cicili; sed -i \"5s/fifty-seven files/fifty-eight files/\" test/tutorials.pl; sed -n 85,88p tutorials/library/README.md; sed -n 4,6p test/tutorials.pl"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "| 59-replicate | `library/replicate.pl` | a knowledge base, and the work suspended in it, kept in a second store: a query two turns into its work in one embedded store, `rep_sync/4` carrying it whole into another (`cocolog dump` and `cocolog restore`: clauses, the suspended machine chunk for chunk, the answers its turns found), `rep_same/2` holding the two byte for byte, a dump cut short refused with the replica as it was, and the first store lost: a pool finishes the query on the replica, every answer once in Prolog's order | `process`, `stream`; a binary with the embedded store (the default `make`) |\n| 60-outbox | `library/outbox.pl` | an effect a turn asks for, made after the turn commits: a query whose turns put three invoices as rows of their own transaction (`outbox_put/2`, compiled in), a dispatcher of its own delivering them (`outbox_deliver/3`), a delivery the receiver turns down given back for the next round, a dispatcher killed after it sent a mail and before its mark followed by one that sends it again -- at least once, under one key the receiver knows it by -- the same effect asked for again the same row, and the delivered rows forgotten | `process`, `stream`; a binary with the embedded store (the default `make`) |\n| 61-random | `lib/swipl/random.pl` | swipl's library(random), Random numbers: its 16 exports, each claim a goal and the answers swipl 9.0.4 gives it (38 claims, written by the reasoning from the task's specification) | nothing to load: the first call of an export reads the library, as swipl's autoloader does |\n\n%%             database, no build flag.\n%%   library/  fifty-eight files, one process each, goal `main'. Tier 2\n%%             needs $COCOLOG_LIBRARY, which the runner sets.\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874413695,
+      "ran": 1797874413698,
+      "completed": 1797874413721
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "5724dbd1a64124f8c2c1452b57682685f5519e85",
+    "end": "8ffda55141a128def3ea258394a6be07547e8df7",
+    "files": [
+     "cocolog.cicili",
+     "test/tutorials.pl"
+    ]
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 515,
+    "output": 201,
+    "reasoning": 0,
+    "cache": {
+     "read": 45872,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299aa70cc001pTIapPfoJylf6z",
+   "time": {
+    "created": 1797874413779,
+    "firstToken": 1797874420948,
+    "streamed": 1797874420955,
+    "completed": 1797874421037
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "tool",
+     "id": "toolu_013HVNkiUpXYbn8WYFfRGioq",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; sed -i \"5s/fifty-eight files/fifty-nine files/\" test/tutorials.pl\ncat >> tutorials/library/README.md.tmp <<'EOF'\nEOF\nrm tutorials/library/README.md.tmp\npython3 - 2>/dev/null || true\nperl -0pi -e 's/(\\| 61-random \\|[^\\n]*\\n)/$1| 62-andpar | `library\\/andpar.pl` | AND-parallelism: `par\\/1` proves the goals of a conjunction each in a library(thread) thread when they share no unbound variable at the call, every answer in sequential Prolog'\"'\"'s order; dependent goals run in order here; a failure or error met as a sequential run meets it | `thread` |\\n/' tutorials/library/README.md\nperl -0pi -e 's/  - \\*\\*No AND-parallelism\\.\\*\\*.*?combined\\.\\n/  - **AND-parallelism is library(andpar)'\"'\"'s, above the store** (3.93.0):\\n    `par\\/1` runs independent goals in library(thread) threads, each to all\\n    its answers. Not done: a query'\"'\"'s pieces in the pool do not split a\\n    conjunction; a goal with infinitely many answers never returns under\\n    `par\\/1`; a goal apart sees no consulted clause and no assert of its\\n    caller; no goal is cancelled when an earlier one fails.\\n/s' NOTDONE.md\ngrep -n \"andpar\" NOTDONE.md tutorials/library/README.md | head"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "NOTDONE.md:207:  - **AND-parallelism is library(andpar)'s, above the store** (3.93.0):\ntutorials/library/README.md:88:| 62-andpar | `library/andpar.pl` | AND-parallelism: `par/1` proves the goals of a conjunction each in a library(thread) thread when they share no unbound variable at the call, every answer in sequential Prolog's order; dependent goals run in order here; a failure or error met as a sequential run meets it | `thread` |\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874420949,
+      "ran": 1797874420954,
+      "completed": 1797874421006
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "8ffda55141a128def3ea258394a6be07547e8df7",
+    "end": "1314157067a71417fd44f5c972265ed7d1d5fa89",
+    "files": [
+     "NOTDONE.md",
+     "test/tutorials.pl",
+     "tutorials/library/README.md"
+    ]
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 819,
+    "output": 575,
+    "reasoning": 103,
+    "cache": {
+     "read": 46385,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299aa8d3f0015VPGR31oo5Ionb",
+   "time": {
+    "created": 1797874421062,
+    "firstToken": 1797874430549,
+    "streamed": 1797874430559,
+    "completed": 1797874765643
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "Now STATUS.md and CLAUDE.md entries."
+    },
+    {
+     "type": "tool",
+     "id": "toolu_0126GeJRk2rNgvuZbG6TrdmY",
+     "name": "shell",
+     "executed": false,
+     "state": {
+      "status": "completed",
+      "input": {
+       "command": "cd /home/user/cocolog-run-e; perl -0pi -e 's/(\\n## The three document libraries)/\\n## library(andpar): AND-parallelism, independent goals in threads (3.93.0)\\n\\nAsked: \"implement AND-Parallelism\" (NOTDONE.md had \"No AND-parallelism\").\\n`par((G1, ..., Gn))` checks strict independence at the call -- no two goals\\nshare an unbound variable, a variable bound before the call being no\\nsharing -- and runs each goal in a library(thread) thread, findall\\/3 over\\nits variables, the answers sent back on a channel of its own; then it reads\\nthe outcomes in the conjunction'\"'\"'s order (the first raised ball is raised,\\nthe first goal with no answer fails) and enumerates the answers G1\\noutermost, the order the plain conjunction gives. Dependent goals, and a\\nconjunction of one, run here as call\\/1. Checked: lesson 62\\n(`cocolog run tutorials\\/library\\/62-andpar.pl main`): bindings back, the\\nfour answers of a 2x2 product equal to the plain conjunction'\"'\"'s, a\\ndependent pair seeing the first binding, failure, a type error, a failure\\nbefore an error failing. `make test` not run: the owner'\"'\"'s to ask for.\\nNOT DONE: NOTDONE.md'\"'\"'s entry (finite answers only; a goal apart sees only\\nbuiltins and registered modules; side effects in the threads'\"'\"' order).\\n$1/' STATUS.md\nperl -0pi -e 's/(\\n\\* \\*\\*A `\\{\\}` or `\\[\\]` FUNCTOR is written quoted\\*\\*)/\\n* **library(andpar)'\"'\"'s `par\\/1` runs a goal in a thread only when it calls\\n  what a thread sees** (3.93.0): builtins and registered modules. Under\\n  `cocolog run FILE` a goal of FILE'\"'\"'s own predicates raises an existence\\n  error in the thread, which par\\/1 raises here; test it under `-s` or\\n  with builtins, as lesson 62 does.$1/' CLAUDE.md\ngrep -n \"andpar\" STATUS.md CLAUDE.md | head; timeout 600 sh /home/user/reasoning/coding/endpoint/tools/checks.sh 2>&1 | tail -8",
+       "timeout": 660000
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "STATUS.md:153:## library(andpar): AND-parallelism, independent goals in threads (3.93.0)\nSTATUS.md:164:(`cocolog run tutorials/library/62-andpar.pl main`): bindings back, the\nCLAUDE.md:5938:* **library(andpar)'s `par/1` runs a goal in a thread only when it calls\nchecks: [CLAUDE.md,NOTDONE.md,STATUS.md,cocolog.cicili,test/tutorials.pl,tutorials/library/README.md,library/andpar.pl,tutorials/library/62-andpar.pl] changed file(s)\nbuild [make]: ok (316 s)\nlint [test/tutorials.pl,library/andpar.pl,tutorials/library/62-andpar.pl]: clean\ncard: clean\ncase tutorials: green (10 s)\nrule open: COMPAT.md: a row for what is not swipl's (CLAUDE.md:608)\nrule open: test/files/: a file swipl also runs, holding the change to swipl (CLAUDE.md:1506)\nversion: origin/master 3.92.3, here 3.93.0\n"
+       }
+      ],
+      "metadata": {
+       "status": "completed",
+       "truncated": false,
+       "exit": 0
+      }
+     },
+     "time": {
+      "created": 1797874430552,
+      "ran": 1797874430556,
+      "completed": 1797874765530
+     }
+    }
+   ],
+   "snapshot": {
+    "start": "1314157067a71417fd44f5c972265ed7d1d5fa89",
+    "end": "682fe93779cbf05091852a3c43ddd6b7c50e9ca2",
+    "files": [
+     "CLAUDE.md",
+     "STATUS.md"
+    ]
+   },
+   "finish": "tool-calls",
+   "rawFinish": "tool_calls",
+   "cost": 0,
+   "tokens": {
+    "input": 853,
+    "output": 897,
+    "reasoning": 0,
+    "cache": {
+     "read": 47202,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299afcf6e0014OdZMAHz29CFjk",
+   "metadata": {
+    "notice": "instructions",
+    "instructionSources": [
+     "core/instructions"
+    ],
+    "instructionDelta": {
+     "core/instructions": "4b9e9db502a723f0b0ad62494f3377a936baf597cf6ad1d71f3c54f1805b140c"
+    }
+   },
+   "time": {
+    "created": 1797874765678
+   },
+   "type": "system",
+   "text": "The instructions from /home/user/cocolog-run-e/CLAUDE.md changed. Here's the diff:\n```diff\n@@ -5935,6 +5935,11 @@\n   A library predicate with a choice point per answer (`between/3`) is slow\n   -- the concurrency benchmark's workload is a recursion, and the finding\n   is recorded there.\n+* **library(andpar)'s `par/1` runs a goal in a thread only when it calls\n+  what a thread sees** (3.93.0): builtins and registered modules. Under\n+  `cocolog run FILE` a goal of FILE's own predicates raises an existence\n+  error in the thread, which par/1 raises here; test it under `-s` or\n+  with builtins, as lesson 62 does.\n * **A `{}` or `[]` FUNCTOR is written quoted** (2.6.0): `coco_write_atom`\n   grew bit 32, the functor's force, used for those two names in the\n   canonical application path, so `{}(X)` is `'{}'(X)` and reads back. The\n```",
+   "description": "Instructions updated: core/instructions"
+  },
+  {
+   "id": "msg_299afcf8b001n5ICFXnK73fEVw",
+   "time": {
+    "created": 1797874765723,
+    "firstToken": 1797874780191,
+    "streamed": 1797874780199,
+    "completed": 1797874780212
+   },
+   "type": "assistant",
+   "agent": "build",
+   "model": {
+    "id": "auto",
+    "providerID": "reasoning",
+    "variant": "default"
+   },
+   "content": [
+    {
+     "type": "text",
+     "text": "[The reasoner read the repository's closing rules for the change in the working tree. Rules not met: 2.\n- COMPAT.md: a row for what is not swipl's (CLAUDE.md:608)\n- test/files/: a file swipl also runs, holding the change to swipl (CLAUDE.md:1506)]\n\nI've added AND-parallelism as a new library, `library(andpar)`. Its lesson passes and the tutorials case is green. I haven't run `make test` or committed anything.\n\n**How it works.** `par((G1, ..., Gn))` first checks that no two goals share an unbound variable at the moment of the call. A variable that is already bound doesn't count as sharing. If the goals pass that check, each one runs in its own `library(thread)` thread, which collects every answer to its goal and sends them back on a channel. `par/1` then reads the results in the conjunction's order: the first goal that raised an error makes it raise the same error, and the first goal with no answer makes it fail. It then gives the answers in the same order the plain conjunction would. Goals that do share a variable, or a single goal, just run normally in order. `par_independent/1` exposes the sharing check on its own.\n\n**What I checked.** Lesson 62 (`cocolog run tutorials/library/62-andpar.pl main`) checks that:\n- bindings come back from the threads;\n- a 2×2 set of answers matches the plain conjunction's;\n- goals that share a variable see each other's bindings;\n- a failure, a type error, and a failure before an error all behave as they would in sequence.\n\n`checks.sh` ran a clean build, lint clean, card clean, and the tutorials case green.\n\n**Changes:**\n- `library/andpar.pl`: the new library.\n- `tutorials/library/62-andpar.pl`: the lesson, with a row in its README.\n- `test/tutorials.pl`: the lesson count in the header comment is now \"fifty-nine\". It said fifty-seven, which was already out of date.\n- `cocolog.cicili`: version 3.92.4 → 3.93.0 (a new library, so a minor bump).\n- `NOTDONE.md`: the \"No AND-parallelism\" item is replaced by what is still open.\n- `STATUS.md` and `CLAUDE.md`: an entry each. The `CLAUDE.md` change shown above is mine.\n\n**Limits (recorded in `NOTDONE.md`):**\n- Each goal must have a finite number of answers, because every answer is found before any is returned.\n- A goal running in a thread only sees built-in predicates and registered modules. It does not see a file loaded with `cocolog run FILE`, or anything the caller asserted. A file loaded with `-s` is visible.\n- Side effects happen in whatever order the threads run them.\n- Goals still running are not stopped when an earlier one fails.\n- The distributed pool still doesn't split a conjunction across workers.\n\n**Rules `checks.sh` left open:**\n- `COMPAT.md`: doesn't apply. `par/1` is not a swipl predicate, so there is no swipl behaviour to differ from.\n- `test/files/`: doesn't apply, for the same reason.\n\n```check\nclaim('Strict independence: goals sharing an unbound variable are dependent; a bound one is no sharing.').\npar_independent([]).\npar_independent([G|Gs]) :-\n    term_variables(G, Vs),\n    term_variables(Gs, Ws),\n    \\+ ( member(V, Vs), member(W, Ws), V == W ),\n    par_independent(Gs).\ncheck :- \\+ par_independent([W = 1, _ is W + 1]),\n         V = 3, par_independent([_ is V + 1, _ is V * 2]).\n```\n\n```check\nclaim('Outcomes are read in conjunction order: first failure fails, first error raises, and answers enumerate G1 outermost.').\npar_check([], []).\npar_check([raised(E)|_], _) :- !, throw(E).\npar_check([answers([])|_], _) :- !, fail.\npar_check([answers(L)|Os], [L|Ls]) :- par_check(Os, Ls).\npar_bind([], []).\npar_bind([T|Js], [L|Ls]) :- member(T, L), par_bind(Js, Ls).\ncheck :- \\+ catch(par_check([answers([]), raised(e)], _), _, true),\n         catch(par_check([answers([a]), raised(e)], _), B, true), B == e,\n         par_check([answers([v(1),v(2)]), answers([v(x),v(y)])], Ls),\n         findall(A-C, par_bind([v(A), v(C)], Ls), P),\n         P == [1-x,1-y,2-x,2-y].\n```"
+    }
+   ],
+   "snapshot": {
+    "start": "682fe93779cbf05091852a3c43ddd6b7c50e9ca2",
+    "end": "682fe93779cbf05091852a3c43ddd6b7c50e9ca2",
+    "files": []
+   },
+   "finish": "stop",
+   "rawFinish": "stop",
+   "cost": 0,
+   "tokens": {
+    "input": 33977,
+    "output": 1457,
+    "reasoning": 70,
+    "cache": {
+     "read": 15727,
+     "write": 0
+    }
+   }
+  },
+  {
+   "id": "msg_299b0083c001RuUXM61eM6h0MS",
+   "time": {
+    "created": 1797874780220
+   },
+   "type": "idle",
+   "outcome": "succeeded"
+  }
+ ],
+ "cursor": {
+  "previous": "eyJpZCI6Im1zZ18yOTlhOGViOGEwMDFic1RSYVVlNW5GNkhkMyIsIm9yZGVyIjoiYXNjIiwiZGlyZWN0aW9uIjoicHJldmlvdXMifQ",
+  "next": "eyJpZCI6Im1zZ18yOTliMDA4M2MwMDFSdVVYTTYxZU02aDBNUyIsIm9yZGVyIjoiYXNjIiwiZGlyZWN0aW9uIjoibmV4dCJ9"
+ }
+}

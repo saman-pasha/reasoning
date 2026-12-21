@@ -1,0 +1,281 @@
+commit f54851d
+
+library(andpar): Ciao's A & B over the green threads (3.93.0) [skip ci]
+
+NOTDONE.md's "No AND-parallelism". `:- use_module(library(andpar))`
+gives op(950, xfy, &) and A & B, the conjunction (A, B) with B run apart:
+at the call A and B are tested for a shared unbound variable (strict
+independence); sharing one, A & B is the plain (A, B); sharing none,
+inside a world B is a green task (go/2) collecting its answers and A
+runs in place, the task awaited at A's first answer and its answers
+joined with each of A's, so they come in (A, B)'s order; outside a world
+A & B opens one for the pair. A failing B cuts A's alternatives; B's
+error is rethrown at the await.
+
+test/andpar.pl (11 checks, in pl_names/1), lesson 62, a COMPAT.md row,
+a CLAUDE.md note (the in-world test catches go/2's error), STATUS.md,
+NOTDONE.md. Made by the reasoning endpoint with OpenCode, from the prompt
+"implement AND-Parallelism" and the surface the owner chose (benchmark
+arm E1); one fault it left, a failing A outside a world, is the next
+commit's.
+
+Co-Authored-By: Claude model <<address>>
+Claude-Session: https://claude.ai/code/session_01EkPCW2dfiprQH9XBksScDa
+
+
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 3baecd0..36af3f7 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -6077,3 +6077,8 @@ than its cause:
+ **A feature that touches the knowledge base must consider all three
+ arrangements**: local (no hooks), Zigurat (all five hooks), Zeytun (`fetch`
+ and `warm` only -- one HTTP request is one transaction).
++
++* **library(andpar)'s `A & B` (3.93.0)** decides inside a world by
++  catching go/2's `cocolog_error` ("this needs async_run/1"); a change to
++  that message or its error term sends every in-world `&` down the
++  open-a-world path, whose A is not lazy. test/andpar.pl covers both.
+diff --git a/COMPAT.md b/COMPAT.md
+index aaaad40..5745ebf 100644
+--- a/COMPAT.md
++++ b/COMPAT.md
+@@ -308,3 +308,4 @@ terminal and protocol predicates, the debugger's frame internals
+ A difference that is not on this page is either a bug or a row missing here.
+ Either way the useful report is the goal, what SWI answers and what cocolog
+ answers — the shape of every row above.
++| `A & B` (Ciao's AND-parallel conjunction) | no `&/2` operator or predicate: a syntax error | `use_module(library(andpar))` gives op(950, xfy, &) and `A & B`: (A, B)'s answers in its order, B a green task when A and B share no unbound variable at the call (3.93.0) | Ciao's independent AND-parallelism; swipl has none, so no `test/files/` case can compare it |
+diff --git a/NOTDONE.md b/NOTDONE.md
+index 85f8266..5ba806e 100644
+--- a/NOTDONE.md
++++ b/NOTDONE.md
+@@ -204,9 +204,11 @@ that entry has the detail.
+     -- on an embedded store every worker but this process's is gone. Over a
+     server, a worker on another host cannot be asked after, and its notes,
+     and any note from before 3.82.0, are still waited out.
+-  - **No AND-parallelism.** The goals of a conjunction run in order in one
+-    machine. Running independent goals apart would need them to share no
+-    unbound variable at run time, and their answers combined.
++  - **AND-parallelism is opt-in and strict (3.93.0).** library(andpar)'s
++    `A & B` runs B as a green task only when A and B share no unbound
++    variable at the call; a plain `,` still runs in order, nothing finds
++    independence by itself, and B's answers are all collected (a B with
++    infinitely many never joins).
+   - **A hungry row of another host's dead worker stays** in
+     `cocolog::hungry`. Since 3.82.0 a row names its worker's incarnation:
+     busy workers pass over the row of a process that is gone, and `cocolog
+diff --git a/STATUS.md b/STATUS.md
+index c138904..a4f0e39 100644
+--- a/STATUS.md
++++ b/STATUS.md
+@@ -36,6 +36,7 @@ happily as over a real one.
+ | `test/tls.pl` | `library(tls)`: a server and three clients AS SEPARATE PROCESSES -- enrolled, impostor, browser -- because a handshake is between two ends that do not share memory. The permissions that rode in with alice's certificate, the impostor refused and told why, the server carrying on serving afterwards, a certificate-less client admitted and granted nothing, four bogus handles refusing rather than crashing, and an accept that times out and frees its slot -- 19 checks |
+ | `test/httpd-tls.pl` | the same server over TLS, and the seam that keeps them one server: routing, keep-alive, the path rules and `httpd_answer/3` are the SAME code on both, and a page reads the peer's subject and permissions as two synthetic headers. Weighted on the reverse-proxy hole -- a client sending `Tls-Peer-Subject: CN=root` must not be believed, and on a plain connection those headers are stripped and not replaced -- 9 checks |
+ | `test/zigurat-tls.pl` | `--tls`, the binary protocol over TLS, against TWO terminators -- one per `SERVER/TLS_CLIENT_AUTH` setting. The handshake before the greeting, a clause written and read back by two processes over an encrypted connection, the hostname checked and not just the chain, plaintext against a TLS port refused, and all four certificate combinations including the one that must be legible: no certificate where one is required -- 11 checks |
++| `test/andpar.pl` | `library(andpar)` (3.93.0): Ciao's `A & B`, op(950, xfy) -- independent goals give (A, B)'s answers in its order outside a world (one opened, B its green task) and inside one (B a task, A lazy in place, the task awaited at A's first answer); a shared unbound variable falls back to (A, B); a failing B fails the conjunction and cuts A's alternatives; B's exception rethrown -- 11 checks |
+ | `test/hex.pl` | `library(hex)`: hexagonal-grid arithmetic held to its IDENTITIES rather than spot values -- ring sizes 6R, disk sizes 1+3R(R+1), lines distance+1 with every step distance one, six left-rotations the identity, and offset (all four layouts, negatives included) and pixel (both orientations) conversions round-tripping over whole 7x7 windows -- 19 checks |
+ | `test/astar.pl` | `library(astar)`: A* whose graph is two caller goals, held to an ORACLE -- on a costed hex grid, the heuristic search must answer the exact cost the exported Dijkstra answers across twelve varied pairs -- plus the laws: paths connect through the caller's own neighbor goal, costs sum, walls detour, unreachable fails, and the same question twice is the same path (the pinned tiebreak, observed) -- 9 checks, the last two `astar/7` with a caller-owned Mark-Seen closed set: it answers what `astar/6` answers, and a pre-seen node is not searched again |
+ | `test/flowchart.pl` | `library(flow/chart)` (DESIGN-flow.md: F1 and F3 on master since 1.10.8, F2 since 1.10.9, what F2 left since 1.10.11): the values a reader would act on and could not see for themselves, each worked out by hand from seven fixtures -- the mode on an argument, the determinism on a panel, a panel per call pattern from a fixed point (including a predicate that never succeeds, and a call past it that makes no panel and says `reached="false"`), a dynamic predicate as `dynamic` whether the file declares it with a clause or none or a file it loads declares it, `call/N` drawn as the goal it makes (`call/1` of a conjunction as its goals) and a closure the source does not name as a `closure` that may leave a choice, only what nothing defines `unknown`, grammar rules as the stored clauses with the leading terminal in the head, every goal's line and column, where each failure goes (`on_fail`, `redo`, `past_cut`), both documents read back and every XML goal boxed by id in the SVG, the files byte for byte what `library(xml)` writes, `depth(D)`/`only(Preds)`/the 150-panel budget with stubs and the XML unchanged by any of them, every goal drawn by name, builtins too (member/2, format/2, a test in a condition: every one of the XML's goals a box with its own text), a library predicate never opened unless `libraries(reach)` asks (gallery.pl's re_lines/3 a box by default, a panel down to its C with reach), each panel's failure leaving straight through its left border, the chart command's exit statuses, the FINDINGS (F3) -- one of each kind over `faults.pl` with its sentence, place and severity, nothing from its eleven near misses (three of them the translator's first, false findings), first in the XML, discs in the SVG, compiler-style lines from the command, every id in either document naming one element, and every row of the refusal table raising in the engine -- WHERE THE CODE RUNS (F2) over `threads.pl` -- ten lanes beside the query's with the kind, root, site and goal of each, what it copies and what comes back, a root a panel of kind `lane`, a predicate reached in five places drawn in each, every join and detach with what it reads back, the one channel followed into an argument and across a spawn (and, in scratch programs, handed on twice), every lock, a `with_mutex/2` alone in its clause too, each child process with its command (written in double quotes too) and the chart of the file it runs cocolog on, the writes to the knowledge base, a spawn inside a lane starting its own, six findings and nothing from six near misses, a binding a thread never hands back where `cowork_ask/2`'s comes back, `demo.pl`'s one lane and no links, and in the picture every goal of every lane boxed, a heavy dashed wire for each spawn, a thin one back for a status or an answer, a dotted one for a join and none for a detach, the message line and a band for each lane -- and the refusals by name. Arms that put back the old fixed point's dead-state pairs, take the pruning out, drop an escape, drop the last clause's lane to the bottom corner again, put `libraries(reach)` back as the default, forget the file's dynamic declarations, stop asking the store, drop `call/N`, or run on an engine whose `current_predicate/1` answers for a name merely looked up (1.9.6) each go red, and so does each of sixteen arms that takes one rule of F3 out, and each of thirteen that puts back one of F2's three `findall/3` copies (a lane's root must hold the spawner clause's very variables, or the worker's receive is named `Ch`, not `ch1`) or takes one of its rules out. The translator (`reason_translate(+, -)`, 2708 panels since it took the Abogacía report's leads, 2555 at 1.10.4, 2897 before) charts in 51 s (45 s at 1.7 GB on 1.10.1; the first attempt ran out of memory at 9 GB after 334 s), DESIGN-flow.md 4.5 and 4.6; with 1.10.3 none of its goals is `unknown` (13 were: eight `call(Goal)` and five calls of a dynamic predicate), and with 1.10.4 it has no findings (its first three were false, and fixed in the analysis); with F2 (1.10.9) in the same time and 3 MB more, for 0.84 % more inferences -- it starts no thread, and pays one walk of its goals for that. WHAT F2 LEFT (1.10.11) over `crossing.pl`, a predicate charted at a time: `cowork_map/3` a lane whose root has a `<job>` for each job the source writes, each placed where it stands, and one more for the rest of a list it does not write, each job proved on its own (an instantiation finding where job 1 halves what job 2 doubles), each that can fail leaving through the border worded `failed`, a root's head counting them; `httpd_serve/2` with no pool a construct whose page is called here with its path and request bound and a 404 its failure, its page no `thread_visibility` where the pool's copy is one; a handle and a channel followed through a head, a caller, a term (by the head, `=/2` and `arg/3`), `member/2` over a pool's list and down another channel -- joins in another clause than the spawn's, two in one list, one carried channel saying which carried it; a channel's sends and receives numbered in their lane's order and paired where one lane sends and one receives (and not after a goal that can be redone, in one clause of two, in a recursion, or in a pool); and in the picture the jobs, a fine dotted line to each join outside its spawn's panel, numbered message lines, and a root with no redo mark. Every fixture without a thread charts byte for byte as before, and the translator for 0.001 % more inferences; each of twenty-one arms that takes one of these rules out goes red. And since 1.10.27 the clauses of one predicate not together in the file (`discontiguous`): a/1 in three places is one finding, at its second clause, after b/1's, and c/1, declared discontiguous, none -- the arm that does not honour the declaration goes red; over the translator the 39 predicates the reasoning session counted by hand, `tr_cap_run/3` at line 8169 among them, for 0.1 s of reading. And since 1.10.28 (cicili-lang's report): a predicate DEFINED TWICE, an error in place of its discontiguous warning -- a later place repeating a clause of an earlier one (`len2/2`) or holding a clause an earlier fact covers (`col2/2`), each with its sentence (over the translator `tr_cap_run/3` is the one, beside 38 discontiguous; over cicili-lang's `ccl_cpp.pl` `cpp_thunk_params/4` and `cpp_param_types/2`, the two it found by hand); catch/3's catcher bound in its recovery (`report/1` called `(+)` and no instantiation finding) and a pattern catcher's variables partly bound (`why/2` called `(?, ?)`); `load(Files)`, a program's other files loaded first so that what they define is defined (a call into a sibling `library="loaded"`, no unknown; read alone, unknown; a load that loads nothing refused by name; cicili-lang's `ccl_check.pl` went from 237 unknown calls to none); the near-name hint kept per chart, never across two; the panel budget capping the stubs as it caps the panels (a root of 200 calls draws 150 stubs and says 50 more are unmarked: a root calling all of `ccl_cpp.pl`'s 1,521 predicates did not finish in 30 minutes and charts in 81 s, its findings in 3 s where left recursion alone took 50); progress on stderr from the command, every `progress=S` seconds, silent by default to the library; and the tables naming the 24 control constructs the chart handles itself. And since 1.11.4, cicili-lang's flow gate in small (`gate.pl`, its session's report on charting its whole library from a root that calls everything): a `format/3` sink and `with_output_to/2`'s bind their variable (`sub_atom/5` and `split_string/4` after them no longer refused), text made from text binds every argument whichever way it ran (`atomic_list_concat([op, W|_], '.', Name)` leaves `W` bound, and so does a list a split by `length/2` and `append/3` cut); a call nothing answers under a `catch/3` whose catcher takes the existence error a WARNING, under one that does not still the error; a table declared as the program runs -- by a declarer of its own called with the name written out (`gt_reset(gt_cache/2)`), by `dynamic/1`, by an assert, and in a file `load(Files)` names -- a `dynamic` call where alone each was unknown; `modules(Files)`, a module's Cicili source read for its table's rows (a portal of `gate_mod`, its C function and line, the header's modes and names, a row's own comment's) and for the libraries its Prolog half loads; a file of `flow_t_portal/8` rows loaded by hand no clash; and a helper named `flow_trim/2` refused by name, exit 2 from the command, with the file that gives it. Each of nine arms goes red: the sink, binds-all, the catcher, the direct declarations, the declarers, the loaded files' scan, the modules, their halves' loads, the clash check. Over cicili-lang's `ccl_cpp.pl` (`cpp_item/2`, `load(library(ccl_ir))`) the unknown-procedure findings went from 880 to 209 in the same 34 s, the declaration scan costing 0.5 s a chart of it. And since 1.11.7 (cicili-lang's report) the clash check holds the store to the library's own files, read once a process: `flow_trim/2` loaded by the program itself after the library -- an `ensure_loaded/1` in its query, none of the chart's files -- is refused by name, saying so, and `flow_mine/1`, the program's own in two files, is no clash (1.11.4's check called it the library's); the arm with 1.11.4's check goes red on both. 154 checks |
+diff --git a/cocolog.cicili b/cocolog.cicili
+index 4edec67..a6c2427 100644
+--- a/cocolog.cicili
++++ b/cocolog.cicili
+@@ -474,7 +474,7 @@
+   ;;;
+   ;;; NOTHING PARSES IT. `--version' prints it and the suite checks the
+   ;;; SHAPE, never the number, so a bump is one line and not two.
+-  (func coco_version_text () (out const char *) (return "3.92.4"))
++  (func coco_version_text () (out const char *) (return "3.93.0"))
+ 
+   (func usage ()
+         (fprintf stderr "cocolog %s -- a Prolog interpreter with its knowledge base in Zigurat\n\n"
+diff --git a/library/andpar.pl b/library/andpar.pl
+new file mode 100644
+index 0000000..b1ed97f
+--- /dev/null
++++ b/library/andpar.pl
+@@ -0,0 +1,73 @@
++%% library(andpar) -- Ciao's independent AND-parallelism, `A & B'.
++%%
++%% TIER 2: `use_module(library(andpar))', clauses only, over library(async)'s
++%% green threads (tier 1).
++%%
++%%     :- op(950, xfy, &).
++%%     A & B                 the conjunction (A, B), B run in parallel with A
++%%
++%% THE CHECK IS AT RUN TIME. When the call is made, A and B are tested for
++%% a shared unbound variable (strict independence):
++%%
++%%   * they share one: `A & B' is the plain conjunction (A, B) -- running
++%%     them apart would let each bind the variable its own way;
++%%   * they share none: B is spawned as a green task (go/2) that collects
++%%     all of B's answers, and A runs IN PLACE in the caller. At A's first
++%%     answer the task is awaited once; each answer of A is then joined
++%%     with each answer of B.
++%%
++%% THE ANSWERS COME IN PROLOG'S ORDER: A1-B1, A1-B2, ..., A2-B1, ... on
++%% backtracking, exactly what (A, B) gives. A FAILING B CUTS THE WHOLE
++%% CONJUNCTION: when B has no answer, A's remaining alternatives are cut
++%% and `A & B' fails. An exception in B is rethrown at the await.
++%%
++%% OUTSIDE async_run/1,2 there is no world to spawn into, so `A & B' opens
++%% one: B is its green task and A its main task, A's answers collected
++%% there and given back in order once B's are. Inside a world, A is lazy.
++%%
++%% THE LIMITS: B's answers are all collected (findall/3), so a B with
++%% infinitely many answers never joins; B's bindings cross as copies, so
++%% attributes on its variables are not carried; a task's side effects
++%% happen in parallel with A's, in whatever order the workers make.
++:- module(andpar, [(&)/2, op(950, xfy, &)]).
++:- op(950, xfy, &).
++
++:- meta_predicate &(0, 0).
++
++A & B :-
++    term_variables(A, VA),
++    term_variables(B, VB),
++    (   andpar_shared(VA, VB)
++    ->  call(A), call(B)
++    ;   catch(go(findall(VB, B, _), F), error(cocolog_error(_), _), fail)
++    ->  andpar_in(A, F, VB)
++    ;   andpar_world(A, VA, B, VB)
++    ).
++
++andpar_shared(VA, VB) :-
++    member(X, VA), member(Y, VB), X == Y, !.
++
++%% Inside a world: A in place, the task awaited once, at A's first answer.
++andpar_in(A, F, VB) :-
++    S = s(none),
++    call(A),
++    (   arg(1, S, none)
++    ->  await(F, findall(_, _, LB)),
++        nb_setarg(1, S, got(LB))
++    ;   true
++    ),
++    arg(1, S, got(L)),
++    (   L == []
++    ->  !, fail
++    ;   member(VB, L)
++    ).
++
++%% Outside a world: one opened for the pair.
++andpar_world(A, VA, B, VB) :-
++    async_run(( go(findall(VB, B, _), F),
++                findall(VA, A, _LA0),
++                await(F, findall(_, _, _LB0)) ),
++              (_, findall(_, _, LA), await(_, findall(_, _, LB)))),
++    LB \== [],
++    member(VA, LA),
++    member(VB, LB).
+diff --git a/test/andpar.pl b/test/andpar.pl
+new file mode 100644
+index 0000000..5f38547
+--- /dev/null
++++ b/test/andpar.pl
+@@ -0,0 +1,57 @@
++%% library(andpar) -- Ciao's `A & B', independent AND-parallelism.
++%%
++%%     cocolog -s test/andpar.pl        from the checkout root
++%%
++%% Each check holds `A & B' to what the plain (A, B) answers: the same
++%% answers in the same order, inside a world and outside one, with B run
++%% as a green task when the goals are independent.
++
++:- use_module('test/prelude.pl').
++:- use_module(library(andpar)).
++
++main :-
++    operator, independent, shared, failing, world, errors,
++    checks_done.
++
++operator :-
++    section('the operator'),
++    written(( current_op(P, T, &) ), P-T, G1),
++    check('& is op(950, xfy)', G1, '950-xfy').
++
++independent :-
++    section('independent goals, outside a world'),
++    written(findall(X-Y, ( member(X, [1,2]) & member(Y, [a,b,c]) ), L1), L1, G1),
++    check('answers in Prolog order', G1, '[1-a,1-b,1-c,2-a,2-b,2-c]'),
++    written(( X2 = 3 & Y2 is 4*5 ), X2-Y2, G2),
++    check('bindings of both goals come back', G2, '3-20'),
++    written(findall(Z, ( true & member(Z, [p,q]) ), L3), L3, G3),
++    check('a goal with no variables', G3, '[p,q]').
++
++shared :-
++    section('a shared variable falls back to (A, B)'),
++    written(findall(X, ( member(X, [1,2,3]) & X > 1 ), L1), L1, G1),
++    check('B sees A''s binding', G1, '[2,3]').
++
++failing :-
++    section('a failing B cuts the conjunction'),
++    written(findall(X, ( member(X, [1,2,3]) & fail ), L1), L1, G1),
++    check('no answers', G1, '[]'),
++    written(( ( fail & member(_, [a]) ) -> R2 = yes ; R2 = no ), R2, G2),
++    check('a failing A fails it', G2, no),
++    written(async_run(findall(X3, ( member(X3, [1,2]) & member(_, []) ), L), findall(_, _, L3)),
++            L3, G3),
++    check('inside a world too', G3, '[]').
++
++world :-
++    section('inside a world, B is a green task'),
++    written(async_run(findall(X-Y, ( member(X, [1,2]) & member(Y, [a,b]) ), L), findall(_, _, L1)),
++            L1, G1),
++    check('answers in Prolog order', G1, '[1-a,1-b,2-a,2-b]'),
++    written(async_run(findall(N, ( between(1, 3, N) & ( between(1, 3, K), K > 3 ) ), L), findall(_, _, L2)),
++            L2, G2),
++    check('a failing B, nested search', G2, '[]').
++
++errors :-
++    section('an exception in B'),
++    written(catch(( true & throw(boom) ), E, true), E, G1),
++    check('is rethrown', G1, boom).
+diff --git a/test/run.pl b/test/run.pl
+index ecfd6ae..48b69ad 100644
+--- a/test/run.pl
++++ b/test/run.pl
+@@ -252,7 +252,7 @@ raised_tail(_, Text) :-
+ pl_names([files, trace, backtrace, cyclic, window, journal, vacuum, repl, script, tunnel, reconsult, tensors,
+           'torch-graph', 'torch-grad', 'torch-replay', tensorflow, library, bigint,
+           'zigurat-lib', tcp, engine, errors, gc, meter, thread, process, text, regex, os, signal, async, kbs, http,
+-          curl, ray, clay, stream, numpy, opencv, hex, astar, serialize, flowchart, flowdebug, httpd, 'httpd-tls', websocket, crypto,
++          curl, ray, clay, stream, numpy, opencv, hex, astar, andpar, serialize, flowchart, flowdebug, httpd, 'httpd-tls', websocket, crypto,
+           cowork,
+           tls, 'zigurat-tls', tutorials, colab, lint, static, argv, string, units, langs, tokens,
+           directives, groups, distribute, replicate, standby, ruler, template, rationals, 'store-lock']).
+diff --git a/tutorials/library/62-andpar.pl b/tutorials/library/62-andpar.pl
+new file mode 100644
+index 0000000..765eea3
+--- /dev/null
++++ b/tutorials/library/62-andpar.pl
+@@ -0,0 +1,29 @@
++%% LIBRARY 62 -- library(andpar): Ciao's `A & B', AND-parallelism
++%%
++%%     ./cocolog run tutorials/library/62-andpar.pl main
++%%
++%% TIER 2: `use_module(library(andpar))', clauses only, over library(async).
++%% It gives the operator `&' (op 950, xfy): `A & B' means (A, B), with B
++%% run as a green task while A runs in place -- when A and B share no
++%% unbound variable at the moment of the call. When they share one, it is
++%% the plain (A, B). Either way the answers are (A, B)'s, in its order.
++
++:- use_module(library(andpar)).
++
++main :-
++    %% 1. Independent goals: B is a task, the answers in Prolog's order.
++    findall(X-Y, ( member(X, [1,2]) & member(Y, [a,b]) ), L1),
++    format("independent: ~w~n", [L1]),
++    %% 2. Two computations at once, each binding its own variable.
++    ( numlist(1, 1000, Ns), sum_list(Ns, S) ) & ( numlist(1, 10, Ms), max_list(Ms, M) ),
++    format("sum ~w, max ~w~n", [S, M]),
++    %% 3. A shared variable: the plain conjunction, B sees A's binding.
++    findall(Z, ( member(Z, [1,2,3]) & Z > 1 ), L3),
++    format("shared: ~w~n", [L3]),
++    %% 4. A failing B fails the whole conjunction; A is not retried.
++    ( ( member(_, [1,2,3]) & fail ) -> R = yes ; R = no ),
++    format("failing B: ~w~n", [R]),
++    %% 5. Inside async_run/1,2, A stays lazy in the caller's task.
++    async_run(findall(P-Q, ( member(P, [x,y]) & member(Q, [1,2]) ), _L5), findall(_, _, L5r)),
++    format("in a world: ~w~n", [L5r]),
++    format("~ndone~n").

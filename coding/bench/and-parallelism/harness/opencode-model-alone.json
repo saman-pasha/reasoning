@@ -1,0 +1,17 @@
+{
+  "providers": {
+    "bench": {
+      "name": "Bench: the model alone",
+      "package": "@opencode/ai/providers/anthropic",
+      "settings": { "baseURL": "http://127.0.0.1:8899/M/v1", "apiKey": "{env:TEST_API_KEY}" },
+      "models": {
+        "MODEL": {
+          "name": "model, effort high",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "settings": { "thinking": { "type": "adaptive", "display": "summarized" }, "effort": "high" },
+          "limit": { "context": 1000000, "output": 32768 }
+        }
+      }
+    }
+  }
+}

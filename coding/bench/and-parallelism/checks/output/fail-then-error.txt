@@ -1,0 +1,13 @@
+== E1-as-made: cocolog 3.93.0, failerr.pl
+outside a world: raised x
+outside a world: failed
+inside async_run: failed
+plain (A, B): failed
+== E1-fixed-3.93.1: cocolog 3.93.1, failerr.pl
+outside a world: failed
+inside async_run: failed
+plain (A, B): failed
+== M: cocolog 3.93.0, failerr.pl
+outside a world: failed
+inside async_run: failed
+plain (A, B): failed

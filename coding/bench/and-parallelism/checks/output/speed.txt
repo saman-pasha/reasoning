@@ -1,0 +1,17 @@
+== E: cocolog 3.93.0, speed_e.pl
+4 x fib(29): in order 2.403s, parallel 0.736s, x3.26, answers same
+4 x fib(29): in order 0.632s, parallel 0.724s, x0.87, answers same
+4 x fib(29): in order 0.629s, parallel 0.739s, x0.85, answers same
+== E1-fixed-3.93.1: cocolog 3.93.1, speed_m.pl
+4 x fib(29): in order 2.506s, parallel 2.338s, x1.07, answers same
+4 x fib(29): in order 0.697s, parallel 0.956s, x0.73, answers same
+4 x fib(29): in order 0.665s, parallel 0.984s, x0.68, answers same
+== M: cocolog 3.93.0, speed_m.pl
+4 x fib(29): in order 2.442s, parallel 0.751s, x3.25, answers same
+4 x fib(29): in order 0.683s, parallel 0.798s, x0.86, answers same
+4 x fib(29): in order 0.749s, parallel 0.766s, x0.98, answers same
+== master-3.82.1: cocolog 3.82.1, warm.pl
+fib(29) run 1: 0.58s
+fib(29) run 2: 0.16s
+fib(29) run 3: 0.16s
+fib(29) run 4: 0.156s
