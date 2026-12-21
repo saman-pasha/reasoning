@@ -796,7 +796,8 @@ ep_forward(Body0, Alias, Status, Resp) :-
     ep_backend_timeout(Timeout),
     ep_key(Key),
     (   Mode == anthropic
-    ->  ep_anthropic_body(Body4, AnthropicBody),
+    ->  ep_anthropic_body(Body4, AnthropicBody0),
+        ep_anthropic_effort(Body4, AnthropicBody0, AnthropicBody),
         json_codes(AnthropicBody, AnthropicCodes),
         format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
         ep_backend_post(Url, AnthropicCodes,
@@ -811,6 +812,38 @@ ep_forward(Body0, Alias, Status, Resp) :-
                         [header(Auth), timeout(Timeout), max_size(16777216)],
                         Status, Resp)
     ).
+
+%% (2.95.0) THE AGENT'S CALLS TAKE AN EFFORT. Through 2.94.0 a call the
+%% agent made reached the Anthropic API with no effort, whatever the client
+%% asked, so the model ran at its default (medium for the current Opus),
+%% and a benchmark against the model alone at effort high compared two
+%% efforts. CODING_ENDPOINT_EFFORT names it (low, medium, high, xhigh,
+%% max; none or another word sends no effort); where it is not set, the
+%% client's reasoning_effort is sent for a backend at api.anthropic.com
+%% alone, as the IR repair's effort is (another provider's messages
+%% endpoint may refuse output_config). The IR repair's own calls keep
+%% CODING_ENDPOINT_IR_EFFORT: they do not come here.
+ep_anthropic_effort(Body, json(Pairs0), json(Pairs)) :-
+    (   ep_main_effort(Body, Effort)
+    ->  (   select(output_config-json(OC0), Pairs0, Rest)
+        ->  (   select(effort-_, OC0, OC1) -> true ; OC1 = OC0 ),
+            append(Rest, [output_config-json([effort-Effort|OC1])], Pairs)
+        ;   append(Pairs0, [output_config-json([effort-Effort])], Pairs)
+        )
+    ;   Pairs = Pairs0
+    ).
+
+ep_main_effort(Body, Effort) :-
+    ep_env('CODING_ENDPOINT_EFFORT', '', E0),
+    (   E0 \== ''
+    ->  downcase_atom(E0, Effort)
+    ;   ep_backend_url(Url),
+        sub_atom(Url, _, _, _, 'api.anthropic.com'),
+        ep_json_get(Body, reasoning_effort, E1),
+        atom(E1),
+        downcase_atom(E1, Effort)
+    ),
+    memberchk(Effort, [low, medium, high, xhigh, max]).
 
 %% THE CHAT ROUTE'S REPLIES ARE KEPT ONLY WHERE A USER SAYS SO (since
 %% 1.183.0): CODING_ENDPOINT_CACHE=on answers a request asked before from

@@ -12,6 +12,20 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.95.0: the agent's calls take an effort
+
+Through 2.94.0 an agent's call reached the Anthropic API with no effort,
+whatever the client asked, so the model ran at its default,
+medium. `CODING_ENDPOINT_EFFORT` names it now (`low` to `max`; `none`
+sends none), and where it is not set the client's `reasoning_effort` is
+sent for a backend at api.anthropic.com alone, as the IR repair's effort
+is (`ep_anthropic_effort/3` in httpd_core.pl, after `ep_anthropic_body/2`
+in `ep_forward/4`: the IR repair's calls keep `CODING_ENDPOINT_IR_EFFORT`).
+OpenCode's model `auto` sends `none` by default, so a run that sets
+nothing runs as 2.94.0's. test_* holds the five cases (one check more,
+360). Made for the AND-parallelism benchmark, whose endpoint arm runs
+the backend at effort low and its other arm the model alone at high.
+
 ## 2.94.0: the digest by default, the look-ahead, the closing answered, the cost
 
 NOTDONE.md's entry on the model calls a group run makes, what 2.93.2 left

@@ -1121,6 +1121,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_IR_MODEL` | `CODING_ENDPOINT_MODEL`; the repair's model |
 | `CODING_ENDPOINT_IR_ROUNDS` | `3`; calls at most for one request |
 | `CODING_ENDPOINT_IR_TRIES` | `2`; requests at most whose rounds end on a reading the model never saw |
+| `CODING_ENDPOINT_EFFORT` | unset; the agent's calls' `output_config.effort` (`low`, `medium`, `high`, `xhigh`, `max`; `none` sends none); where unset, the client's `reasoning_effort` for a backend at `api.anthropic.com` alone (since 2.95.0) |
 | `CODING_ENDPOINT_IR_EFFORT` | `low` for `api.anthropic.com`, `none` elsewhere; `output_config.effort` |
 | `CODING_ENDPOINT_IR_LOG` | none; a file each round's prompt and reply are appended to |
 | `CODING_ENDPOINT_IR_SENTENCES` | `6`; the request's first sentences the translator reads |
