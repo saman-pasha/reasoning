@@ -488,8 +488,9 @@ ep_claim_run(Dir, I, Block, Verdict) :-
 %% where the reference is a C library, a standard or a source fetched and
 %% the reading is wrong, the check holds (NOTDONE.md, 2.27.0). A block may
 %% hold facts quote(File, First, Last, Text): the lines First to Last of
-%% File, a path in the repository (CODING_ENDPOINT_QUOTE_ROOT, else the
-%% directory of CODING_ENDPOINT_COMPARE's binary), as the agent read them.
+%% File, a path in the repository (CODING_ENDPOINT_QUOTE_ROOT, else
+%% CODING_ENDPOINT_REPO, else the directory of CODING_ENDPOINT_COMPARE's
+%% binary), as the agent read them.
 %% The endpoint reads the file and compares, each line's spaces at its ends
 %% and runs of spaces inside it taken as one: a quotation that is not
 %% there makes the verdict misquoted([q(File, First, Last, Lines)]), Lines
@@ -511,6 +512,11 @@ ep_claim_quoted(File, verdict(C, V0), verdict(C, V)) :-
 ep_quote_root(Root) :-
     (   getenv('CODING_ENDPOINT_QUOTE_ROOT', R0), R0 \== ''
     ->  Root = R0
+    ;   %% (2.97.2) the repository the agent works in, before the directory
+        %% of the Cocolog the comparison runs: in cicilang's checkout the
+        %% two are apart, and every right quotation was refused
+        getenv('CODING_ENDPOINT_REPO', P0), P0 \== ''
+    ->  Root = P0
     ;   getenv('CODING_ENDPOINT_COMPARE', B0), B0 \== ''
     ->  file_directory_name(B0, Root)
     ).

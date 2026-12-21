@@ -1013,7 +1013,8 @@ check :- f(1, 2).
 ```
 
 The endpoint reads the file in the repository (`CODING_ENDPOINT_QUOTE_ROOT`,
-else the directory of `CODING_ENDPOINT_COMPARE`'s binary) and compares
+else `CODING_ENDPOINT_REPO`, else the directory of
+`CODING_ENDPOINT_COMPARE`'s binary) and compares
 its lines First to Last with the quotation, each line's spaces at its ends
 and runs of spaces in it taken as one. A quotation the file does not hold
 there, or of no file of the repository, makes the verdict
@@ -1024,7 +1025,7 @@ follows from them. With no root set, no quotation is compared.
 
 | setting | default | what |
 |---|---|---|
-| `CODING_ENDPOINT_QUOTE_ROOT` | the directory of `CODING_ENDPOINT_COMPARE`'s binary | the repository a quotation's path is read in (2.55.0) |
+| `CODING_ENDPOINT_QUOTE_ROOT` | `CODING_ENDPOINT_REPO`, else the directory of `CODING_ENDPOINT_COMPARE`'s binary | the repository a quotation's path is read in (2.55.0; `CODING_ENDPOINT_REPO` first since 2.97.2) |
 
 ## Trace
 

@@ -12,6 +12,15 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.97.2: a quotation is read in the agent's repository
+
+A claim's check may quote the lines its expected answer comes from, and
+the endpoint reads them (2.55.0). It read them in the directory of the
+Cocolog the comparison runs (CODING_ENDPOINT_COMPARE). In the Cocolog runs
+that is the agent's checkout; in cicilang's it is another repository, and
+two right quotations of two were refused, `quotes its reference wrongly'.
+CODING_ENDPOINT_REPO is read first now. Endpoint 376 checks green.
+
 ## 2.97.1: two lines of the economy note, from the second cicilang run
 
 **A form that was right.** The run on 2.97.0 did two items. The first, a

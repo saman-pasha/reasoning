@@ -2039,6 +2039,14 @@ claims_quotes(Dir) :-
     check('a quotation the file holds lets the check run; one it does not hold, or of no file of the repository, is misquoted with the lines there; with no root none is compared',
           V1-V2-V3-V4,
           holds-misquoted([q('src/a.c', 3, 3, ['{  return x + 1; }'])])-misquoted([q('../a.c', 1, 1, none)])-holds),
+    %% (2.97.2) the agent's repository before the comparison's Cocolog
+    setenv('CODING_ENDPOINT_COMPARE', '/tmp/no-such-dir/cocolog'),
+    ep_claim_run(Dir, 7, Good, verdict(_, V5)),
+    setenv('CODING_ENDPOINT_REPO', Root),
+    ep_claim_run(Dir, 8, Good, verdict(_, V6)),
+    unsetenv('CODING_ENDPOINT_REPO'), unsetenv('CODING_ENDPOINT_COMPARE'),
+    check('a quotation is read in CODING_ENDPOINT_REPO before the directory of the comparison''s binary (2.97.2)',
+          V5-V6, misquoted([q('src/a.c', 2, 3, none)])-holds),
     ep_claims_nudge([r(Bad, verdict('f adds two', V2))], Nudge),
     (   sub_atom(Nudge, _, _, _, '## f adds two'),
         sub_atom(Nudge, _, _, _, '- `src/a.c` lines 3 to 3 hold:\n\n```\n{  return x + 1; }\n```')
