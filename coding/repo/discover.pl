@@ -378,6 +378,31 @@ repo_rule(tutorial_run, 'test/tutorials.pl', 'a new lesson run with the others',
 repo_rule(notdone, 'NOTDONE.md', 'the item a change does taken out',
           'NOTDONE.md', 'This file lists what STATUS.md''s entries left NOT DONE').
 
+%% (2.97.0) cicilang's: its CLAUDE.md states them, and no line of Cocolog's
+%% does, so each repository has its own by its anchors (a rule of
+%% cicilang's with no line is no rule of the repository read)
+repo_rule(ccl_version, 'module/cicilang.cicili', 'the patch raised by one in ccl_p_version, and the modules built again',
+          'CLAUDE.md', 'Every commit raises the version (owner''s rule)').
+repo_rule(ccl_history, 'HISTORY.md', 'the step''s row in the index and its entry: what it did and found, its measurements, its gate numbers',
+          'CLAUDE.md', '`HISTORY.md` keeps each step''s entry').
+repo_rule(ccl_rules, 'RULES.md', 'the rule the step makes or changes, in its topic, and what it leaves of Not done',
+          'CLAUDE.md', 'step that changes a rule edits that rule in place').
+repo_rule(ccl_reader, 'library/ccl_syntax.pl', 'ccl_reader_version/1 raised for a change to the grammar or to what a cached read holds, its reason at the head of the comment',
+          'CLAUDE.md', 'Bump `ccl_reader_version/1`').
+repo_rule(ccl_lowering, 'library/ccl_ir.pl', 'ccl_lowering_version/1 raised for a change to what the check or the lowering emits, its reason at the head of the comment',
+          'CLAUDE.md', 'Bump `ccl_lowering_version/1`').
+repo_rule(ccl_notes, 'CLAUDE.md', 'the versions its head names',
+          'CLAUDE.md', 'the versions are: the module').
+repo_rule(ccl_gate, 'test/', 'a fixture or a gate''s check that holds each rule of the change',
+          'CLAUDE.md', 'A rule is a check in a gate').
+
+%% repo_rule_mark(Kind, Text): the rule is about one line of its file, and
+%% is met by a change that adds a line with Text
+repo_rule_mark(ccl_version, 'coco_m_unify_atom e (coco_m_arg e g 0) "').
+repo_rule_mark(ccl_reader, 'ccl_reader_version(').
+repo_rule_mark(ccl_lowering, 'ccl_lowering_version(').
+repo_rule_mark(ccl_notes, 'the versions are: the module').
+
 %% repo_generator(Tool, Output, File, Anchor): a file a tool writes, which
 %% is run again and never edited (CLAUDE.md says so at Anchor)
 repo_generator('tools/autoload/tables.pl', 'lib/autoload.cicili',
@@ -400,7 +425,8 @@ repo_rules(Checkout, Commit, Rules) :-
               (   catch(repo_git(Checkout, Args, Lines), _, fail) -> true ; Lines = [] ) ),
             Texts),
     findall(rule(K, obligation(W, What), Ev),
-            ( repo_rule(K, W, What, F, Anchor), repo_evidence(Texts, F, Anchor, Ev) ),
+            ( repo_rule(K, W, What, F, Anchor), repo_evidence(Texts, F, Anchor, Ev),
+              \+ ( Ev = evidence(none, _), sub_atom(K, 0, _, _, ccl_) ) ),
             Rules0),
     findall(generator(T, O, Ev),
             ( repo_generator(T, O, F, Anchor), repo_evidence(Texts, F, Anchor, Ev) ),
@@ -448,6 +474,8 @@ repo_obligation(library(_), new_library).
 repo_obligation(library(_), notes).
 repo_obligation(library(_), tutorial_run).
 repo_obligation(library(_), index_row).
+repo_obligation(cicilang, RK) :-
+    member(RK, [ccl_version, ccl_history, ccl_rules, ccl_reader, ccl_lowering, ccl_notes, ccl_gate]).
 
 repo_obligation_new(engine, builtin_modes).
 repo_obligation_new(engine, error_context).

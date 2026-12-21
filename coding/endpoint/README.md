@@ -920,6 +920,19 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.97.0:
+
+- **A turn that ends with nothing done** (`work.pl`, `CODING_ENDPOINT_WORK`,
+  on where `CODING_ENDPOINT_REPO` is set): the repository's state is noted at
+  the first request of a user's turn; where the task asks for work and the
+  turn ends with the state as it was, the backend is asked once for the
+  breakdown and the first piece. The closing check reads what the turn
+  committed too, against the commit it began at.
+- `no checks` as a last reply's last line answers the claims' question: it
+  is not asked, and the line is taken off.
+- A repository's closing rules are its own: cicilang's are read by the lines
+  of its CLAUDE.md, as Cocolog's are.
+
 Since 2.94.0:
 
 - The digest is the default (`CODING_ENDPOINT_INSTRUCTIONS=off`).
@@ -1255,6 +1268,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `claim_run.pl` | one check, read, refused or run apart in a process of its own |
 | `closing.pl` | the closing check: the rules a change leaves open, asked once a turn (since 2.85.0) |
 | `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
+| `work.pl` | a turn that ends with nothing done: the repository's state as the turn began, and the question for the breakdown (since 2.97.0) |
 | `tools/look.sh`, `tools/look.pl` | many look-ups in one call: definitions and uses, an item's commits and names, the rules on a subject |
 | `tools/checks.sh`, `tools/checks.pl` | the checks of a change in one call: builds, the test binaries it reaches, lint, card, index, cases, open rules, the version on master |
 | `tools/testbin.sh` | one test binary built, or kept where it is newer than all it imports, and run (since 2.96.0) |

@@ -15,6 +15,7 @@
 :- use_module('coding/endpoint/claims.pl').
 :- use_module('coding/endpoint/closing.pl').
 :- use_module('coding/endpoint/economy.pl').
+:- use_module('coding/endpoint/work.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -1967,6 +1968,8 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                 ep_chat_restore(Request, Messages1, Messages2),
                 ep_json_set(Body, messages, Messages2, Body1)
             ),
+            %% (2.97.0) the repository as the user's turn begins (work.pl)
+            ( Aside == false -> ignore(catch(ep_work_begin(Request, Body1), _, true)) ; true ),
             (   ep_json_get(Body1, stream, Stream0)
             ->  true
             ;   Stream0 = @(true)
@@ -1998,7 +2001,10 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ),
             Status = Status0,
             ep_continue_reply(Body1, Alias, Aside, ToolCount, Status0, Resp0,
-                              RespK),
+                              RespN),
+            %% (2.97.0) a reply that ends a turn of work with nothing done
+            %% (work.pl)
+            ep_work_reply(Request, Body1, Alias, Aside, ToolCount, Status0, RespN, RespK),
             %% a reply that ends the turn of a task that names no
             %% function: the reasoner runs the claims (claims.pl)
             ep_claims_reply(Request, Body1, Alias, Aside, Mode, Derived,
@@ -2159,7 +2165,11 @@ ep_mid_word(Text) :-
     atom_codes(Text, Codes),
     reverse(Codes, Back),
     ep_first_nonspace(Back, Start),
-    ep_letters_prefix(Start, [L], _),
+    %% (2.97.0) the letters first, then the test that there is one: asked
+    %% for [L] the walk stopped at the last letter of ANY word, and every
+    %% reply that ended on a word with no stop after it was asked again
+    ep_letters_prefix(Start, Letters, _),
+    Letters = [L],
     \+ ep_single_word_end(L).
 
 ep_letters_prefix([C|Codes], [C|Out], Rest) :-

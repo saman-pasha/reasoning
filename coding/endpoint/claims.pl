@@ -115,9 +115,40 @@ ep_claims_reply(Request, Body, Alias, Title, Mode, Derived, ToolCount,
         ep_claims_room(Key)
     ->  ep_claims_note_pass(Key),
         (   catch(ep_claims_pass(Key, Body, Alias, Resp0, Resp1), _, fail)
-        ->  Resp = Resp1
-        ;   Resp = Resp0
-        )
+        ->  true
+        ;   Resp1 = Resp0
+        ),
+        ep_claims_none_drop(Resp1, Resp)
+    ;   Resp = Resp0
+    ).
+
+%% (2.97.0) `no checks' as the reply's last line is the answer to the
+%% claims' question (ep_claims_prompt_checks/1), for the reasoner and not
+%% for the user: Before is the text with the line taken off
+ep_claims_none_said(Text, Before) :-
+    atom(Text),
+    atomic_list_concat(Lines, '\n', Text),
+    reverse(Lines, Back0),
+    ep_claims_blank_off(Back0, [Last|Back1]),
+    downcase_atom(Last, Low),
+    split_string(Low, "", " \t\r`*_.", [S]),
+    atom_string(A, S),
+    memberchk(A, ['no checks', 'no check']),
+    ep_claims_blank_off(Back1, Back2),
+    reverse(Back2, Kept),
+    atomic_list_concat(Kept, '\n', Before).
+
+ep_claims_blank_off([L|Ls], Out) :-
+    split_string(L, "", " \t\r", [S]), string_length(S, 0), !,
+    ep_claims_blank_off(Ls, Out).
+ep_claims_blank_off(Ls, Ls).
+
+%% the reply without that line, where it says more than it
+ep_claims_none_drop(Resp0, Resp) :-
+    (   catch(ep_reply_text(Resp0, T0), _, fail),
+        ep_claims_none_said(T0, T), T \== '',
+        catch(ep_reply_with_text(Resp0, T, Resp1), _, fail)
+    ->  Resp = Resp1
     ;   Resp = Resp0
     ).
 
@@ -178,6 +209,11 @@ ep_claims_pass(Key, Body, Alias, Resp0, Resp) :-
     ->  %% (2.93.0) the checks came in the reply that ends the turn, as
         %% the economy note asks (economy.pl): no call to ask for them
         Body1 = Body, Resp1 = none, Text1 = Text0
+    ;   ep_reply_text(Resp0, Text0n),
+        ep_claims_none_said(Text0n, _)
+    ->  %% (2.97.0) the reply answers `no checks', as the note offers: the
+        %% question is answered, and is not asked
+        Body1 = Body, Resp1 = none, Text1 = ''
     ;   ep_claims_ask_body(Body, Resp0, Compare, Body1),
         ep_forward(Body1, Alias, Status1, Resp1),
         Status1 =:= 200,

@@ -12,6 +12,51 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.97.0: a turn that ends with nothing done
+
+From the first run in another repository than Cocolog's: cicilang at
+1.6.190, "do a group of the not done tasks", on 2.96.1.
+
+**What the run did.** 16 steps, 14 of them look-ups; one question (which
+group), answered; five more look-ups; and the end: "I haven't changed any
+files ... I don't think the group can be done properly in this session".
+20 backend calls, $0.73, nothing done. The endpoint took that reply for
+the end of the work and asked it for its claims.
+
+**The work asked for** (`coding/endpoint/work.pl`). The reasoning's own
+loop breaks a task down, does the first piece, and takes a piece out only
+where it was tried. Now the endpoint holds the agent to the same: it notes
+the repository's state (HEAD, git status, the diff) at a turn's first
+request, and where the task asks for work (it begins with a verb that
+changes something) and the turn ends with the state as it was, it asks the
+backend once more for the breakdown and the first piece, now. A piece is
+left out only with the command that failed. `CODING_ENDPOINT_WORK=off`
+asks nothing.
+
+**A reply that ended on a word was cut.** `ep_mid_word/1' asked
+`ep_letters_prefix(Start, [L], _)', whose second argument given stopped
+the walk at the last letter of any word: every last reply with no stop
+after its last word was told that it was cut off, up to twice. The run's
+reply ended on `no checks', the answer the claims' note offers, and was
+asked again two times ("My last message wasn't cut off"), 78 000 tokens
+read each. The letters are read first now.
+
+**`no checks' is an answer.** A last reply whose last line says it is not
+asked for its claims, and goes to the agent without the line.
+
+**The closing rules of what a turn committed.** They were read of the
+working tree against HEAD, and an agent that commits its step leaves none
+to read; they are read against the commit the turn began at.
+
+**cicilang's closing rules** (`discover.pl', by the lines of its
+CLAUDE.md): the version in `ccl_p_version', the step's entry in
+HISTORY.md, the rule in RULES.md, the head's versions in CLAUDE.md, a
+check in test/, and ccl_reader_version/1 and ccl_lowering_version/1 where
+the files they stand for changed. A rule about one line of a file
+(`repo_rule_mark/2') is met by a change of that line, not of the file.
+
+Endpoint 375 checks green, coding green, the repository suite 356 green.
+
 ## 2.96.1: a repository that is no Cocolog checkout
 
 Found while the endpoint was made ready to work in cicilang's checkout.

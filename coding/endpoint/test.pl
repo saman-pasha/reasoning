@@ -135,6 +135,7 @@ main :-
     test_closing,
     test_compaction,
     test_economy,
+    test_work,
     test_tools,
     test_compare,
     test_compare_fixture,
@@ -1453,6 +1454,9 @@ test_continue :-
     continue_reply('The value is a', [], stop, ReplyA),
     ( ep_reply_dangles(ReplyA) -> R6 = yes ; R6 = no ),
     check('a final article does not dangle', R6, no),
+    findall(X7, ( member(T7, ['Nothing is left to do\n\nno checks', 'The version is 2.97.0 and the suite is green', 'See `a.pl`: it holds the rule', 'It is done, x']),
+                  continue_reply(T7, [], stop, R7), ( ep_reply_dangles(R7) -> X7 = yes ; X7 = no ) ), Xs7),
+    check('a reply that ends on a whole word with no stop after it is not cut; one that ends on a single letter is (2.97.0)', Xs7, [no, no, no, yes]),
     (   ep_continue_nudge([finish_reason-length],
                           json([content-'The exact line is not y']), NudgeLong),
         sub_atom(NudgeLong, _, _, _, 'cut off')
@@ -2714,6 +2718,99 @@ test_economy :-
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% 2.97.0: a turn that ends with nothing done (work.pl), the claims'
+%% question answered in the reply (`no checks'), the closing rules of what a
+%% turn committed, and cicilang's own closing rules.
+test_work :-
+    findall(T-W, ( member(T, ['do a group of the not done tasks', 'Please fix the tracer.', 'can you add a lesson?', 'Yes, implement it',
+                              'choose one item from the not done tasks and do it', 'do you know what cons is?', 'is there any not done task?',
+                              'Explain the reader', 'run the suite', 'why does it fail']),
+                   ( ep_task_of_work(T) -> W = work ; W = none ) ), TWs),
+    findall(W, member(_-W, TWs), Ws),
+    check('a task of work begins with a verb that changes something, past the words that open a request; a question or a request to look is none',
+          Ws, [work, work, work, work, work, none, none, none, none, none]),
+    findall(B-N, ( member(T2, ['Done.\n\nno checks', 'Done.\nNo checks.\n', 'no checks', 'There are no checks here.', 'Done.']),
+                   ( ep_claims_none_said(T2, B) -> N = said ; B = T2, N = not ) ), Ns),
+    check('`no checks'' as the last line answers the claims'' question, and is taken off',
+          Ns, ['Done.'-said, 'Done.'-said, ''-said, 'There are no checks here.'-not, 'Done.'-not]),
+    closing_repo(D),
+    setenv('CODING_ENDPOINT_REPO', D),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'test-work-key'),
+    setenv('CODING_ENDPOINT_BACKEND', 'http://127.0.0.1:9/v1/chat/completions'),
+    Tools = [json([type-function, function-json([name-bash])])],
+    Req = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_work_1], []),
+    U = json([role-user, content-'do a group of the not done tasks']),
+    Body0 = json([model-python, tools-Tools, messages-[U]]),
+    Body = json([model-python, tools-Tools, messages-[U, json([role-assistant, content-'I look.'])]]),
+    continue_reply('It is too large for one session.\n\nno checks', [], stop, Final),
+    %% no backend: the claims' question is answered, and not asked
+    ep_claims_reset,
+    ep_claims_reply(Req, Body, python, false, reasoning, 0, 3, 200, Final, RN),
+    ep_reply_text(RN, TN),
+    check('a reply that answers `no checks'' is not asked for its claims, and goes to the agent without the line', TN, 'It is too large for one session.'),
+    ep_work_reset,
+    ep_work_reply(Req, Body, python, false, 3, 200, Final, R0),
+    ep_work_begin(Req, Body0),
+    claims_reply_atom('FIRST PIECE', AnsA),
+    closing_server(AnsA, SPid),
+    ep_work_reply(Req, Body, python, true, 3, 200, Final, R1),
+    ep_work_reply(Req, Body, python, false, 0, 200, Final, R2),
+    setenv('CODING_ENDPOINT_WORK', off),
+    ep_work_reply(Req, Body, python, false, 3, 200, Final, R3),
+    unsetenv('CODING_ENDPOINT_WORK'),
+    ep_work_reply(Req, Body, python, false, 3, 200, Final, R4),
+    ep_reply_text(R4, T4),
+    (   sub_atom(T4, 0, _, _, '[The reasoner read the repository: nothing in it has changed since this turn began.'),
+        sub_atom(T4, _, _, 0, 'FIRST PIECE') -> W4 = asked ; W4 = T4 ),
+    ep_work_reply(Req, Body, python, false, 3, 200, Final, R5),
+    ( proc_wait(SPid, 10000, E) -> true ; proc_stop(SPid), E = stopped ),
+    check('a turn of work that ends with the repository as it began: the backend asked once for the breakdown and the first piece, its reply headed so; the state not seen, a title, no tools, CODING_ENDPOINT_WORK=off or the turn asked before: as it was',
+          [R0, R1, R2, R3, W4, R5, E], [Final, Final, Final, Final, asked, Final, 0]),
+    ep_work_nudge('do it', Nd),
+    ( sub_atom(Nd, _, _, _, 'the task asks for work: "do it"'), sub_atom(Nd, _, _, _, '3. Do the first piece now') -> WN = said ; WN = Nd ),
+    check('the question names the task and asks for the first piece now', WN, said),
+    %% a change, committed or not, is work done; what was committed since
+    %% the turn began has its closing rules
+    Req2 = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_work_2], []),
+    ep_work_begin(Req2, Body0),
+    format(atom(Ch), 'cd ''~w'' && mkdir -p lib && echo x > lib/x.cicili && echo v2 > cocolog.cicili && git add -A && git -c user.name=t -c user.email=t@t commit -q -m step', [D]),
+    proc_run(Ch, 60000, _, 0),
+    ep_work_reply(Req2, Body, python, false, 3, 200, Final, R6),
+    ep_claims_turn(Req2, Body, Key2), ep_work_base(Key2, Base2),
+    finalize_tree_open(D, OpenH), finalize_tree_open(D, Base2, OpenB),
+    findall(K, member(open(K, _, _, _), OpenB), Ks),
+    check('a turn that committed its change did work, and the closing rules are asked of what it committed (2.97.0)',
+          [R6, OpenH, Ks], [Final, [], [compat, notes, status, swipl_file]]),
+    unsetenv('CODING_ENDPOINT_REPO'),
+    forall(member(V, ['CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV']), unsetenv(V)),
+    format(atom(Clean), 'rm -rf ''~w''', [D]),
+    proc_run(Clean, 60000, _, _),
+    test_work_cicilang,
+    !.
+
+%% cicilang's closing rules, by the lines of its CLAUDE.md, each with the
+%% line of its file that meets it
+test_work_cicilang :-
+    os_pid(Pid),
+    format(atom(D), '/tmp/ep_ccl_repo_~w', [Pid]),
+    format(atom(Mk), 'rm -rf ''~w'' && mkdir -p ''~w/module'' ''~w/library'' ''~w/test'' && cd ''~w'' && git init -q && printf ''%s\\n'' ''At 1.1.1 the versions are: the module 1.1.1'' ''- Every commit raises the version (owner''\\''''s rule): the string'' ''- `HISTORY.md` keeps each step''\\''''s entry: what'' ''  step that changes a rule edits that rule in place.'' ''- Bump `ccl_reader_version/1` (x)'' ''- Bump `ccl_lowering_version/1` (y)'' ''GREEN line. A rule is a check in a gate; a'' > CLAUDE.md && echo ''        (return (coco_m_unify_atom e (coco_m_arg e g 0) "1.1.1")))'' > module/cicilang.cicili && echo ''ccl_lowering_version(1). %% 1'' > library/ccl_ir.pl && echo ''ccl_reader_version(1). %% 1'' > library/ccl_syntax.pl && echo a > library/ccl_driver.pl && echo h > HISTORY.md && echo r > RULES.md && git add -A && git -c user.name=t -c user.email=t@t commit -q -m base', [D, D, D, D, D]),
+    proc_run(Mk, 60000, _, 0),
+    work_ccl_open(D, 'echo b >> library/ccl_driver.pl', K1),
+    work_ccl_open(D, 'echo c >> library/ccl_ir.pl && echo c >> module/cicilang.cicili && echo c >> CLAUDE.md && echo h2 >> HISTORY.md', K2),
+    work_ccl_open(D, 'sed -i s/1.1.1/1.1.2/ module/cicilang.cicili CLAUDE.md && sed -i "s/version(1)/version(2)/" library/ccl_ir.pl && echo r2 >> RULES.md && echo t > test/x.c', K3),
+    check('cicilang''s closing rules: a driver''s change opens the version, HISTORY.md, RULES.md, the head''s versions and a check, no reader or lowering version; the lowering''s change opens its version, and a file that changed with no such line in it meets nothing; the lines changed, none',
+          [K1, K2, K3],
+          [[ccl_gate, ccl_history, ccl_notes, ccl_rules, ccl_version],
+           [ccl_gate, ccl_lowering, ccl_notes, ccl_rules, ccl_version], []]),
+    format(atom(Clean), 'rm -rf ''~w''', [D]),
+    proc_run(Clean, 60000, _, _).
+
+work_ccl_open(D, Sh, Ks) :-
+    format(atom(C), 'cd ''~w'' && ~w', [D, Sh]),
+    proc_run(C, 60000, _, 0),
+    finalize_tree_open(D, Open),
+    findall(K, member(open(K, _, _, _), Open), Ks).
 
 %% 2.93.0: the tools an agent runs (tools/look.sh, tools/checks.sh), on a
 %% repository of their own: a Cicili function, a macro, a Prolog

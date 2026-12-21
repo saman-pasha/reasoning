@@ -43,7 +43,8 @@ ep_closing_reply(Request, Body, Alias, Title, ToolCount, Status, Resp0, Resp) :-
         ep_reply_final(Resp0),
         ep_claims_turn(Request, Body, Key),
         \+ ep_closing_done(Key),
-        catch(finalize_tree_open(Repo, Open), _, fail),
+        ep_work_base(Key, Base),
+        catch(finalize_tree_open(Repo, Base, Open), _, fail),
         Open \== []
     ->  ep_closing_note(Key),
         ep_closing_texts(Open, Found, Nudge),
@@ -117,7 +118,8 @@ ep_closing_join(Key, Nudge0, Found0, Nudge, Found) :-
     (   ep_closing_on,
         ep_closing_repo(Repo),
         \+ ep_closing_done(Key),
-        catch(finalize_tree_open(Repo, Open), _, fail),
+        ep_work_base(Key, Base),
+        catch(finalize_tree_open(Repo, Base, Open), _, fail),
         Open \== []
     ->  ep_closing_note(Key),
         ep_closing_texts(Open, CFound, CNudge),
