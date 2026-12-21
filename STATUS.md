@@ -81,6 +81,41 @@ cost (fib(29): 0.6 s cold, 0.17 s warm); against a cold run both are
 One run an arm: the two agents chose different designs, and the efforts
 differ by the owner's choice, so the ratios are one sample's.
 
+### Arm E1: the endpoint with M's answer in the prompt
+
+The owner's next run: arm E's setup again (a fresh copy at 4242705, the
+endpoint 2.95.0, the backend at effort low), the prompt `implement
+AND-Parallelism` and, under it, the text of the option the owner chose
+for M's question (Ciao's `A & B` at 950 xfy, a run-time independence
+check, B a green task while A runs in place, plain `(A, B)` otherwise,
+answers in Prolog's order, a failing B cuts the conjunction, a tutorial
+and a test). No question asked.
+
+| | E | E1 | M |
+|---|---|---|---|
+| model calls | 18 | 26 | 96 |
+| all tokens | 600 155 | 883 040 | 27 658 653 |
+| prompt tokens a call | 32 747 | 33 451 | 287 312 |
+| output tokens | 10 703 | 13 307 | 76 670 |
+| cost | $0.78 | $0.74 | $10.42 |
+| time in model calls | 107 s | 132 s | 733 s |
+| time, prompt to end | 467 s | 574 s | 1 794 s |
+
+Against M, E1 made 0.27 of its calls, 0.032 of its tokens, 0.071 of its
+cost, in 0.32 of its time. What it built: `library(andpar)`'s `&/2` over
+the green threads, no engine change -- B's answers all collected by its
+task and paired with each of A's; outside a world `&` opens one, A the
+main task -- a test case of 11 checks, a lesson, COMPAT.md, 3.93.0 (a
+256-line diff). Checked after: it builds, lint and card clean, its
+`andpar` case and lesson green; on our check its answers, a shared
+variable, a failing B and the first error are the plain conjunction's,
+but OUTSIDE A WORLD `fail & throw(x)` raises x, where `(fail, throw(x))`
+fails (inside async_run/1 it fails; M's fails in both), and 4 x fib(29)
+is no faster in parallel (2.55 s against 2.50 cold, 1.11 to 1.49 against
+0.74 warm). M's answer to the same checks: no difference from the plain
+conjunction. One run again; the defect is the kind a test M wrote of a
+side's error after a failure would have found.
+
 ## 2.94.0: the digest by default, the look-ahead, the closing answered, the cost
 
 NOTDONE.md's entry on the model calls a group run makes, what 2.93.2 left
