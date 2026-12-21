@@ -4,6 +4,45 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+- **The model calls a group run makes that a rule could make** (2.92.0's
+  count). The five runs of "do a group of the not done list" through the
+  coding endpoint made 410 backend calls: 385 agent steps (one reply
+  each) and 25 calls the endpoint made itself. Each step was put in a
+  class by what its tool calls do (OpenCode's session store and the
+  trace, read by rules, with spot checks; the classes are approximate):
+  - 82 steps are MECHANICAL: a build, a test case, lint, the card check,
+    the version read and bumped, git history and status, an arm (the
+    parent built in a worktree), a wait on a log, a clean-up, a run of a
+    program already written. No judgment is in them; the endpoint already
+    reads the working tree (closing.pl) and runs Cocolog (claims.pl), so
+    it can run them and put their results in the next request.
+  - 148 steps are LOOK-UPS (grep, sed -n, read). 110 search only names
+    that the conversation (CLAUDE.md or an earlier output) gave, 15 guess
+    a name (some do not exist), 23 name nothing (ls, env, a whole file).
+    They come in stretches: 24 look-ups before the first edit in the
+    fourth run, 12 in the fifth. An index of the repository (each name's
+    definition and callers) and a first note made from the chosen item
+    (its text, the commit it names, the definitions and callers of the
+    names in both, the test sections, the CLAUDE.md lines that apply)
+    would answer most of them in one request.
+  - 23 of the endpoint's own calls need no model: two titles (a name made
+    from the prompt), four failed summaries and the five claim passes on
+    them (removed by 2.92.0), and seven claim passes, three closing asks
+    and two continuations, each a second call where a note on the next
+    request would do.
+  - 157 need the model: 66 edits of code and tests, 48 programs written to
+    probe Cocolog, 16 comparisons with swipl whose goals the model wrote
+    (reasoning ran none of them; its comparison could), 17 notes, 4
+    reports, 3 reverts, a question, and two summaries.
+  So 253 calls of 410 (62 %) are no model's work, 105 (26 %) without the
+  look-ups. Their calls cost $23.6 of the runs' $39.3, but a call left
+  out keeps its output in the next request: what it saves is its read of
+  the conversation, 180 000 to 1 200 000 cached tokens a call. Two more
+  costs: every call reads some 180 000 tokens before the conversation
+  (OpenCode sends the repository's CLAUDE.md, 422 KB, each time), and a
+  tool run longer than five minutes lets the prompt cache expire, so the
+  next call pays the whole conversation uncached (four times, about $1
+  each); a cache that lives an hour would keep it.
 - **The tiers, what is open** (2.43.0; 2.54.0 reads a dispatcher written
   by hand): a tier 2 library of Prolog (library/*.pl) is no autoload of
   Cocolog's, and a carried file of lib/swipl is swipl's own and not
