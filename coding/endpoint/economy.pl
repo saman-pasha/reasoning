@@ -264,6 +264,8 @@ Each reply you give makes the backend read this whole conversation again. So giv
 - To see functions, macros or predicates and the lines that use them, run `sh ~w/look.sh NAME...` with all the names at once. For an item of a notes file, run `sh ~w/look.sh --text ''THE ITEM''`: it shows the commits its versions name, their code diff, and the definitions and uses of its names. For what the repository''s rules say on a subject, run `sh ~w/look.sh --rules WORD...`.
 - Make all the edits of a step in one reply.
 ~w
+- Prove a change on the forms beside the one you change too (before it, after it, twice, in the other order), each against the reference, with the code as it was and as it is. A form that was right and is wrong now is a fault of the change, not a thing it leaves: change the design, or take the piece out. Never write it down as left and go on.
+- To wait for a command you put in the background, wait on its process id (`tail --pid=PID -f /dev/null`) or on a line it writes as it ends. Never wait on `pgrep -f NAME`: the shell that waits has NAME in its own command line, finds itself, and waits until its time limit.
 - Write all the notes (STATUS, NOTDONE, CLAUDE.md, ...) in one reply.
 ~w- After a step whose tool result you asked for, the reasoner may add what it looked up ahead for you: the commits of the versions you named and the definitions and uses of the names. Read them there before you look again.
 - In the reply that ends your work, give the claims your work depends on as check blocks, as below, so that the reasoner runs them without asking you again.

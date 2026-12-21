@@ -12,6 +12,22 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.97.1: two lines of the economy note, from the second cicilang run
+
+**A form that was right.** The run on 2.97.0 did two items. The first, a
+typedef declared again with another alignment, gave the name its later
+alignment everywhere: right after the second declaration, where 1.6.190
+was wrong, and wrong before it, where 1.6.190 was right (a struct of a
+char and the name between the two: 8 bytes in clang and in 1.6.190, 16
+after the change). The agent knew it and wrote it down as left. The note
+now says that a form that was right and is wrong now is a fault of the
+change.
+
+**A wait on itself.** The agent waited for its flow gate with `while pgrep
+-f "test/flow.sh"': the waiting shell's own command line holds the name,
+so it waits until its time limit, 15 minutes. The note says to wait on the
+process id, or on a line the command writes as it ends.
+
 ## 2.97.0: a turn that ends with nothing done
 
 From the first run in another repository than Cocolog's: cicilang at

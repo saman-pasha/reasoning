@@ -2608,6 +2608,8 @@ test_economy :-
     ep_economy_guide('', G1),
     (   sub_atom(G1, 0, _, _, '# Economy'), sub_atom(G1, _, _, _, '/look.sh NAME...'),
         sub_atom(G1, _, _, _, '/checks.sh [CASE...]'), sub_atom(G1, _, _, _, '```check'),
+        sub_atom(G1, _, _, _, 'Never wait on `pgrep -f NAME`'),
+        sub_atom(G1, _, _, _, 'A form that was right and is wrong now is a fault of the change'),
         \+ sub_atom(G1, _, _, _, 'Your turn is about to end')
     ->  GW = said ; GW = G1 ),
     setenv('CODING_ENDPOINT_ECONOMY', off),
