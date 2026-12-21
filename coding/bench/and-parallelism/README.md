@@ -19,9 +19,12 @@ passes what M's passed at once:
 | Cocolog's `lint` case | **green** | green | | red | green | red |
 | `fail & throw(x)` as `(fail, throw(x))` | **yes** | yes | | no, outside a world | yes | yes |
 
-E1's work is on Cocolog's `reasoning-coding-test` branch as committed
-(f54851d, 3.93.0) and with the review's own fix (2cad10d, 3.93.1); E1F's
-fix of the same two faults is results/E1F.patch, not committed.
+E1's work and E1F's fix are on Cocolog's master (b043622, 3.93.2, moved
+by the owner from 3.92.3): E1's work as made (f54851d, 3.93.0); the
+review's own fix of the same faults (2cad10d, 3.93.1), which the owner
+then chose to replace; E1F's fix in its place (97c5fd1, 3.93.2, the
+agent's own 3.93.1 numbered on: results/E1F.patch is the agent's diff);
+and E1's singleton warning in test/andpar.pl taken out (b043622).
 
 ## The question
 

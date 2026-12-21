@@ -32,9 +32,10 @@ once:
   and the notes. Its faults: outside a world, `fail & throw(x)` raised x
   where `(fail, throw(x))` fails; and Cocolog's `lint` case found the
   library thin and unrouted in the cocolint index. E1F fixed both, told
-  only the symptoms. On Cocolog's `reasoning-coding-test` branch are E1's
-  work as made (f54851d, 3.93.0) and the review's own fix of the same
-  faults (2cad10d, 3.93.1).
+  only the symptoms. E1's work and E1F's fix are on Cocolog's master
+  (b043622, 3.93.2): E1's work as made (f54851d, 3.93.0), the review's own
+  fix (2cad10d, 3.93.1), replaced by E1F's (97c5fd1, 3.93.2), and a test's
+  singleton warning taken out (b043622).
 - **What M built**: the same operator over the green threads, with an
   engine change; it asked its user once which surface to build (the
   wait not counted), and E1 was given that answer in its prompt. M read

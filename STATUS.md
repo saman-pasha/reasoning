@@ -148,6 +148,11 @@ M's work passed the `lint` case at once, and E's did not (unrouted): the
 endpoint's digest of CLAUDE.md leaves the index's rule out (NOTDONE.md).
 coding/bench/and-parallelism/ holds it all.
 
+The owner chose E1F's fix over the review's: Cocolog 97c5fd1 (3.93.2)
+puts it in place of 2cad10d's, b043622 takes E1's singleton warning out
+of test/andpar.pl, and master moved there from 3.92.3 (andpar, the
+lesson, the `lint` case, 82 s, and the card green on 3.93.2).
+
 ## 2.94.0: the digest by default, the look-ahead, the closing answered, the cost
 
 NOTDONE.md's entry on the model calls a group run makes, what 2.93.2 left
