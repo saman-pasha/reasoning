@@ -26,6 +26,61 @@ nothing runs as 2.94.0's. test_* holds the five cases (one check more,
 360). Made for the AND-parallelism benchmark, whose endpoint arm runs
 the backend at effort low and its other arm the model alone at high.
 
+## Benchmark: "implement AND-Parallelism", the endpoint against the model alone
+
+One prompt, `implement AND-Parallelism`, on two copies of Cocolog's
+reasoning-coding-test branch at 4242705 (3.92.4), through OpenCode 2.5.1
+as a server, one arm after the other on the same box. Arm E: OpenCode,
+the reasoning endpoint 2.95.0 with its defaults and the backend at effort
+low (`CODING_ENDPOINT_EFFORT=low`; the IR repair's calls low too). Arm M:
+OpenCode's own Anthropic provider and the same model alone, effort high,
+adaptive thinking, OpenCode's own caching (five minutes) and its system
+prompt with the repository's CLAUDE.md. Each model call went through a
+local pass-through that wrote its usage and time (no header kept); the
+cost is the list price (input 4, output 20, cache read 0.2 a million;
+a write 1.25 times the input price, an hour's twice). M's agent asked one
+question (the surface; the answer: an `&/2` library); its 272 s of
+waiting are left out of the time. E's agent asked none.
+
+| | E: endpoint + model (low) | M: the model alone (high) | M / E |
+|---|---|---|---|
+| model calls | 18 | 96 | 5.3 |
+| prompt tokens | 589 452 | 27 581 983 | 46.8 |
+| of them cache reads | 505 981 | 26 880 528 | |
+| cache writes | 83 411 | 701 253 | 8.4 |
+| output tokens | 10 703 | 76 670 | 7.2 |
+| all tokens | 600 155 | 27 658 653 | 46.1 |
+| prompt tokens a call | 32 747 (at most 49 704) | 287 312 (at most 351 010) | 8.8 |
+| cost | $0.78 | $10.42 | 13.4 |
+| time in model calls | 107 s | 733 s | 6.9 |
+| time, prompt to end | 467 s | 1 794 s | 3.8 |
+
+M's cost: reads $5.38, writes $3.51 (two writes over 100 000 tokens: the
+first call and one after a build let the five minutes lapse), output
+$1.53. E's: writes $0.46, output $0.21, reads $0.10.
+
+What each built (neither committed). E: `library(andpar)`, `par/1` over
+library(thread) -- a run-time strict-independence check, each goal's
+answers found in a thread of its own and given back in the conjunction's
+order, goals that share a variable run in order; a lesson, docs, 3.93.0
+(a 258-line diff, no engine change). M: `library(andpar)`, Ciao's `A & B`
+over the green threads -- the same check, B a green task while A runs,
+B run again in place where it left a choice point -- and an engine change
+in lib/green.cicili (a task's slot given back once its answer is read, so
+1 024 tasks at once rather than in a world's life), a test case of 21
+checks, a lesson, docs, 3.93.0 (a 971-line diff). Checked after: both
+build, lint clean, card clean; E's lesson green; M's lesson, `andpar`
+and `async` (300 s) green; on a check of our own both give the plain
+conjunction's answers in its order, the plain conjunction's first error,
+and a failure before an error fails. Neither is faster than warm code in
+order on 4 x fib(29) (0.65 s in order; E 0.84 to 1.03 s, M 0.72 to
+0.98 s): each thread or task is a new machine, which pays a first run's
+cost (fib(29): 0.6 s cold, 0.17 s warm); against a cold run both are
+2.6 to 2.9 times faster.
+
+One run an arm: the two agents chose different designs, and the efforts
+differ by the owner's choice, so the ratios are one sample's.
+
 ## 2.94.0: the digest by default, the look-ahead, the closing answered, the cost
 
 NOTDONE.md's entry on the model calls a group run makes, what 2.93.2 left
