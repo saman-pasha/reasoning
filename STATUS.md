@@ -12,6 +12,26 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.96.1: a repository that is no Cocolog checkout
+
+Found while the endpoint was made ready to work in cicilang's checkout.
+
+**The digest sent no rule.** The digest of an instruction file is its title
+and its first section (2.94.0). cicilang's CLAUDE.md begins with
+`## Contents', and the owner's rules are the section after it, so an agent
+there was sent the table of contents and nothing it must obey. The first
+section is now the first past a table of contents (`ep_first_section/2':
+`Contents', `Table of contents', `TOC', `Index').
+
+**The economy note named Cocolog's checks.** checks.sh runs Cocolog's
+build, lint, card and cases; in cicilang it finds a change and has
+nothing to run it with. The note names it where the repository
+(CODING_ENDPOINT_REPO) is a Cocolog checkout, or where none is set; any
+other repository is checked by its own checks, when its rules say, the
+independent ones at the same time (`ep_economy_checks/3').
+
+Endpoint 367 checks green.
+
 ## 2.96.0: checks.sh builds the test binaries a change reaches, and reads the index
 
 Both of NOTDONE.md's items from the AND-parallelism work.

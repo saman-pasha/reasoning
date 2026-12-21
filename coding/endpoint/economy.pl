@@ -18,9 +18,9 @@
 %%      file in every request, 40 and $1.83 with `first', 29 and $1.42
 %%      with `off', each item done right.
 %%      The digest (ep_instructions_digest/2) is what the reasoning reads
-%%      of the file anyway: its first section (the owner's standing rules
-%%      in Cocolog's), the closing rules it states with their lines
-%%      (discover.pl's repo_rules/3, the closing check's), the generated
+%%      of the file anyway: its first section past a table of contents (the
+%%      owner's standing rules in Cocolog's and in cicilang's), the
+%%      closing rules it states with their lines (discover.pl's repo_rules/3, the closing check's), the generated
 %%      files, and how to read the rest on a subject (look.sh --rules).
 %%      It is made once a file and kept, so each request's prefix is the
 %%      same and the prompt cache keeps it.
@@ -143,7 +143,10 @@ ep_instructions_digest_make(Path, Digest) :-
 The reasoner holds the whole file. To read what it says on a subject, run `sh ~w/look.sh --rules WORD...` (each paragraph that holds every word, with its line), or `grep -n` it.
 ', [Path, NFirst, NLines, FirstText, RulesText, Tools]).
 
-%% the title, the text before the first `## ' heading, and that section
+%% the title, the text before the first `## ' heading, and the sections up
+%% to the first that is no table of contents (2.96.1: cicilang's CLAUDE.md
+%% begins with `## Contents', and the digest sent that and none of the
+%% owner's rules, the section after it)
 ep_first_section(Lines, First) :-
     ep_upto_heading(Lines, 0, First).
 
@@ -152,10 +155,19 @@ ep_upto_heading([L|Ls], Seen, Out) :-
     (   sub_atom(L, 0, 3, _, '## ')
     ->  (   Seen >= 1
         ->  Out = []
+        ;   ep_contents_heading(L)
+        ->  Out = [L|Out1], ep_upto_heading(Ls, 0, Out1)
         ;   Out = [L|Out1], ep_upto_heading(Ls, 1, Out1)
         )
     ;   Out = [L|Out1], ep_upto_heading(Ls, Seen, Out1)
     ).
+
+ep_contents_heading(L) :-
+    downcase_atom(L, D),
+    split_string(D, " ", " \t\r#", Ws0),
+    exclude(ep_empty_text, Ws0, Ws1),
+    atomic_list_concat(Ws1, ' ', N),
+    memberchk(N, [contents, 'table of contents', toc, index]).
 
 %% the closing rules the file states and the files tools generate, one
 %% line each, by discover.pl's repo_rules/3 at HEAD
@@ -242,6 +254,7 @@ ep_economy_text(Text) :-
     ep_claims_prompt_checks(Checks0),
     exclude(ep_claims_turn_line, Checks0, Checks),
     atomic_list_concat(Checks, '\n', ChecksText),
+    ep_economy_checks(D, CheckLine, RulesLine),
     format(atom(Text),
 '# Economy
 
@@ -250,13 +263,27 @@ Each reply you give makes the backend read this whole conversation again. So giv
 - Put every look-up you need now into ONE reply: several tool calls side by side, or one shell command that does them all. Do not read again what you have read.
 - To see functions, macros or predicates and the lines that use them, run `sh ~w/look.sh NAME...` with all the names at once. For an item of a notes file, run `sh ~w/look.sh --text ''THE ITEM''`: it shows the commits its versions name, their code diff, and the definitions and uses of its names. For what the repository''s rules say on a subject, run `sh ~w/look.sh --rules WORD...`.
 - Make all the edits of a step in one reply.
-- To check a change, run `sh ~w/checks.sh [CASE...]` once after a group of edits, not the build, the lint and each case one by one: it builds what the change needs, and the test binaries that import a changed file of lib/, lints the changed Prolog files, runs the card check and the linter''s index check, the cases you name and the cases of the changed test files, and says which of the repository''s rules (the version, the notes) are still open, and the version on master. It can take some minutes.
+~w
 - Write all the notes (STATUS, NOTDONE, CLAUDE.md, ...) in one reply.
-- In the reply that ends your work, name each rule checks.sh says is still open, by its file: meet it, or say in one line why it does not apply. Then the reasoner does not ask you again.
-- After a step whose tool result you asked for, the reasoner may add what it looked up ahead for you: the commits of the versions you named and the definitions and uses of the names. Read them there before you look again.
+~w- After a step whose tool result you asked for, the reasoner may add what it looked up ahead for you: the commits of the versions you named and the definitions and uses of the names. Read them there before you look again.
 - In the reply that ends your work, give the claims your work depends on as check blocks, as below, so that the reasoner runs them without asking you again.
 
-~w', [D, D, D, D, ChecksText]).
+~w', [D, D, D, CheckLine, RulesLine, ChecksText]).
+
+%% (2.96.1) checks.sh runs Cocolog's build, lint, card and cases, so it is
+%% named only where the repository is a Cocolog checkout (or none is set).
+%% Any other repository is checked by its own gates, when its rules say
+ep_economy_checks(D, Check, Rules) :-
+    (   ep_closing_repo(Repo), \+ ep_cocolog_checkout(Repo)
+    ->  Check = '- To check a change, use the repository\'s own checks, at the moments its rules name: after a group of edits, not after each. Run the checks that do not depend on each other at the same time, in one command, each with its output in a file, and print only the verdicts and the lines that failed.',
+        Rules = ''
+    ;   format(atom(Check), '- To check a change, run `sh ~w/checks.sh [CASE...]` once after a group of edits, not the build, the lint and each case one by one: it builds what the change needs, and the test binaries that import a changed file of lib/, lints the changed Prolog files, runs the card check and the linter''s index check, the cases you name and the cases of the changed test files, and says which of the repository''s rules (the version, the notes) are still open, and the version on master. It can take some minutes.', [D]),
+        Rules = '- In the reply that ends your work, name each rule checks.sh says is still open, by its file: meet it, or say in one line why it does not apply. Then the reasoner does not ask you again.\n'
+    ).
+
+ep_cocolog_checkout(Repo) :-
+    atom_concat(Repo, '/cocolog.cicili', F1), exists_file(F1),
+    atom_concat(Repo, '/test/run.pl', F2), exists_file(F2).
 
 %% the claims prompt's lines that speak of a turn about to end
 ep_claims_turn_line(L) :-

@@ -2610,6 +2610,25 @@ test_economy :-
     ep_economy_guide('G', G2),
     unsetenv('CODING_ENDPOINT_ECONOMY'),
     check('the economy note names the tools and the check blocks; CODING_ENDPOINT_ECONOMY=off sends none', GW-G2, said-'G'),
+    %% (2.96.1) a repository that is no Cocolog checkout: its own checks, no
+    %% checks.sh; a digest that passes a table of contents by
+    format(atom(OR), '~w/other', [D]),
+    format(atom(MkO), 'mkdir -p ''~w/test'' && touch ''~w/cocolog.cicili''', [OR, OR]),
+    proc_run(MkO, 60000, _, 0),
+    findall(E3, ( member(Mk3, ['', 'test/run.pl']),
+                  ( Mk3 == '' -> true
+                  ; format(atom(T3), 'touch ''~w/~w''', [OR, Mk3]), proc_run(T3, 60000, _, 0) ),
+                  setenv('CODING_ENDPOINT_REPO', OR),
+                  ep_economy_text(X3),
+                  ( sub_atom(X3, _, _, _, '/checks.sh [CASE...]'), sub_atom(X3, _, _, _, 'name each rule checks.sh says') -> E3 = checks_sh
+                  ; sub_atom(X3, _, _, _, 'checks.sh') -> E3 = X3
+                  ; sub_atom(X3, _, _, _, 'use the repository\'s own checks') -> E3 = its_own
+                  ; E3 = X3 ) ), Es3),
+    unsetenv('CODING_ENDPOINT_REPO'),
+    check('the economy note names checks.sh in a Cocolog checkout alone; any other repository is checked by its own checks (2.96.1)', Es3, [its_own, checks_sh]),
+    ep_first_section(['# how', '## Contents', '- The rules', '## The owner rules', 'ask first', '### a', b, '## Where', 'far away'], FS3),
+    check('the digest''s first section is the first past a table of contents (2.96.1)', FS3,
+          ['# how', '## Contents', '- The rules', '## The owner rules', 'ask first', '### a', b]),
     %% the claims from the reply that ends the turn
     Tools = [json([type-function, function-json([name-bash])])],
     CReq = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_economy_1], []),

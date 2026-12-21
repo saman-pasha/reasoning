@@ -875,7 +875,8 @@ tools in `tools/`):
   default) sends them as they came; `first` sends them whole in a
   session's first request (no assistant message yet) and a digest after
   it; `off` sends the digest always. The digest is the file's first
-  section (Cocolog's standing rules), the closing rules it states with
+  section past a table of contents (Cocolog's standing rules; cicilang's,
+  after its `## Contents`, since 2.96.1), the closing rules it states with
   their lines (the closing check's `repo_rules/3`), the files a tool
   generates, and how to read the rest on a subject (`look.sh --rules`).
   It is made once a file and kept, so the prompt cache keeps it. On
@@ -904,6 +905,8 @@ tools in `tools/`):
     is red in Cocolog's `lint` case), the cases named and the cases of its
     test files, the closing rules it leaves open and the version on master,
     a line or two each. `--no-build` names the test binaries it leaves.
+    The note names it where the repository is a Cocolog checkout or none is
+    set; any other repository is checked by its own checks (since 2.96.1).
 - **The claim checks in the reply that ends the work** are run with no
   call to ask for them; only where the reply holds none is the backend
   asked, as through 2.92.0. A check that only quotes its reference wrongly
