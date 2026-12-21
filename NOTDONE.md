@@ -4,27 +4,6 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
-- **A new library's index rule, which the endpoint's arms missed** (the
-  AND-parallelism benchmark, coding/bench/and-parallelism/): Cocolog's
-  CLAUDE.md says the whole tree lints clean with no `thin` or `unrouted`
-  note from the cocolint index, and a new tier-2 library needs a header
-  signature list the index reads and a capability row. The model alone,
-  with CLAUDE.md whole, met it at once; arms E and E1, given the endpoint's
-  digest of the rules, shipped a library Cocolog's `lint` case refuses,
-  and a review had to find it. Open: the digest carries no rule of that
-  kind (it keeps the closing rules and their lines), and checks.sh lints
-  the changed files and checks the card but runs neither the index's own
-  check (`tools/cocolint/tool.sh index --check`) nor the `lint` case where
-  a library is new. Either would have told the agent before its last reply.
-- **checks.sh builds no test binary** (Cocolog's full suite on 3.93.2):
-  run C's 3.92.4 had lib/zeytun-kb.cicili name a function of
-  lib/green.cicili, and test/module.cicili and test/shared.cicili, which
-  emit the first file and not the second, no longer built. checks.sh had
-  built the interpreter and run async and lint, all green; the full suite
-  found it three releases later (Cocolog 3.93.3 fixes it). Open: for a
-  changed file of lib/, checks.sh should name the test/*.cicili that
-  import it and build and run those (some three minutes each, two at
-  once on a 15 GB box).
 - **The model calls a group run makes that a rule could make** (2.92.0's
   count; 2.93.0 to 2.94.0 did most of it). The five group runs made 410
   backend calls: 82 mechanical steps, 148 look-ups, 23 of the endpoint's

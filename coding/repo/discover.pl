@@ -363,6 +363,8 @@ repo_rule(card, 'tools/cocolint/traps.jsonl', 'the card''s cites checked after a
           'CLAUDE.md', 'After touching `lib/` or').
 repo_rule(new_library, 'tutorials/library/', 'a tutorial in the same commit',
           'CLAUDE.md', 'A new library gets a tutorial in the same commit').
+repo_rule(index_row, 'tools/cocolint/index.pl', 'a capability row for a new library, and in its header a signature line for each public predicate: no `thin` or `unrouted` note of `sh tools/cocolint/tool.sh index --check`, which the lint case refuses',
+          'CLAUDE.md', 'and no `thin` or').
 repo_rule(new_case_skip, 'tools/ci/verdict.sh', 'allowed_skips for a case that may SKIP',
           'CLAUDE.md', 'A case that may now SKIP on a plain').
 repo_rule(autoload, 'lib/autoload.cicili', 'run again for a new public name of a module that holds what swipl has built in',
@@ -445,6 +447,7 @@ repo_obligation(library(_), status).
 repo_obligation(library(_), new_library).
 repo_obligation(library(_), notes).
 repo_obligation(library(_), tutorial_run).
+repo_obligation(library(_), index_row).
 
 repo_obligation_new(engine, builtin_modes).
 repo_obligation_new(engine, error_context).

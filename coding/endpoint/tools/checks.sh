@@ -3,9 +3,11 @@
 #
 #   checks.sh [--no-build] [CASE...]
 #
-# Builds what the working tree's change needs, lints its Prolog files,
-# runs the card check, the cases named and the cases of its test files,
-# and says the repository's closing rules it leaves open (checks.pl).
+# Builds what the working tree's change needs, the test binaries it
+# reaches too (testbin.sh), lints its Prolog files, runs the card check
+# and the linter's index check, the cases named and the cases of its test
+# files, and says the repository's closing rules it leaves open
+# (checks.pl).
 # The repository is the git top level of the current directory
 # (LOOK_REPO overrides it).
 set -eu

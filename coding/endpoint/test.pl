@@ -2563,7 +2563,6 @@ test_economy :-
                ->  Got = digest
                ;   Got = C1
                ),
-               format(atom(Name), 'CODING_ENDPOINT_INSTRUCTIONS=~w, ~w message(s): the instruction file ~w', [M, Ms, W]),
                length(Ms, NM),
                format(atom(Name2), 'CODING_ENDPOINT_INSTRUCTIONS=~w, ~w messages: ~w', [M, NM, W]),
                check(Name2, Got, W)
@@ -2781,9 +2780,71 @@ test_tools :-
     unsetenv('CODING_ENDPOINT_REPO'),
     check('a name whose definition the conversation holds is not looked up; CODING_ENDPOINT_LOOKAHEAD=off adds nothing',
           Out3-Out4, Ms3-Ms2),
+    test_tools_reach(D),
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% (2.96.0) what a change reaches past its own files: the test binaries
+%% that import a changed file of lib/ (Cocolog's 3.92.4 left two that did
+%% not build), and the linter's index over a library (arms E and E1 of the
+%% AND-parallelism benchmark left one unrouted). The repository's own
+%% tools/cc/sbcl stands for Cicili: it refuses a source that says BROKEN
+%% as Cicili refuses a name, and writes the binary of any other.
+test_tools_reach(D) :-
+    format(atom(Mk), 'cd ''~w'' && git checkout -q . && mkdir -p tools/cc library build cici && touch build/libcocologc.a', [D]),
+    proc_run(Mk, 60000, _, _),
+    reach_file(D, 'Makefile', ['all:', '\t@true']),
+    reach_file(D, 'tools/cc/sbcl',
+        ['#!/bin/sh', 'for s do :; done', 'n=$(basename "$s" .cicili)', 'b=$(dirname "$s")/cocolog_${n}_test',
+         'if grep -q BROKEN "$s"; then echo "Unhandled SIMPLE-ERROR in thread"; echo "  unknown symbol: a_name"; exit 1; fi',
+         'echo "#!/bin/sh" > "$b"', 'echo "echo GREEN: 0 failures" >> "$b"', 'chmod +x "$b"']),
+    reach_file(D, 'tools/cocolint/tool.sh',
+        ['case $1 in card) echo "2 cites all anchored" ;; *) cat tools/cocolint/said; echo "surface : 1" ;; esac']),
+    reach_file(D, 'tools/cocolint/index.pl', ['%% the index']),
+    reach_file(D, 'tools/cocolint/said', ['unrouted: library(new) ships and no capability row names it']),
+    reach_file(D, 'test/good.cicili', ['(import "../lib/a.cicili")', ';; cocolog_good_test']),
+    reach_file(D, 'test/bad.cicili', ['(import "../lib/a.cicili")', ';; cocolog_bad_test BROKEN']),
+    reach_file(D, 'test/far.cicili', ['(import "../lib/b.cicili")', ';; cocolog_far_test BROKEN']),
+    reach_file(D, 'test/none.cicili', ['(import "../lib/a.cicili")', ';; a module, no binary']),
+    reach_file(D, 'CLAUDE.md', ['# rules', 'it holds, no finding HARD or WARN, and no `thin` or']),
+    reach_file(D, '.gitignore', ['cocolog_*_test']),
+    format(atom(Co), 'cd ''~w'' && chmod +x tools/cc/sbcl && git add -A && git -c user.name=t -c user.email=t@t commit -q -m tools && echo '';; y'' >> lib/a.cicili && echo ''p.'' > library/new.pl', [D]),
+    proc_run(Co, 60000, _, _),
+    format(atom(Run), 'CICILI=''~w/cici'' ZIGURATIP=''~w'' LOOK_REPO=''~w'' sh coding/endpoint/tools/checks.sh 2>&1', [D, D, D]),
+    proc_run(Run, 120000, O1c, E1), atom_codes(O1, O1c),
+    (   sub_atom(O1, _, _, _, 'test binaries [bad,good] ('),
+        sub_atom(O1, _, _, _, '  bad: DOES NOT BUILD (built, '),
+        sub_atom(O1, _, _, _, 'unknown symbol: a_name'),
+        sub_atom(O1, _, _, _, '  good: green (built, ')
+    ->  W1 = said ; W1 = O1 ),
+    check('checks.sh: a changed file of lib/ builds and runs the test binaries that import it, and no other; one that does not build is said with its error, exit 1 (2.96.0)',
+          W1-E1, said-1),
+    (   sub_atom(O1, _, _, _, 'index: the repository''s lint case is red over this:\nunrouted: library(new) ships'),
+        sub_atom(O1, _, _, _, 'rule open: tools/cocolint/index.pl: a capability row for a new library')
+    ->  W2 = said ; W2 = O1 ),
+    check('checks.sh: a library the linter''s index finds unrouted is said, though the index check exits 0, and its rule is open (2.96.0)', W2, said),
+    format(atom(Dg), '~w/CLAUDE.md', [D]),
+    (   ep_instructions_digest_make(Dg, Digest),
+        sub_atom(Digest, _, _, _, '- `tools/cocolint/index.pl`: a capability row for a new library')
+    ->  W3 = said ; W3 = none ),
+    check('the digest of CLAUDE.md carries the index''s rule for a new library (2.96.0)', W3, said),
+    reach_file(D, 'test/bad.cicili', ['(import "../lib/a.cicili")', ';; cocolog_bad_test']),
+    reach_file(D, 'tools/cocolint/said', []),
+    proc_run(Run, 120000, O2c, E2), atom_codes(O2, O2c),
+    (   sub_atom(O2, _, _, _, '  bad: green (built, '),
+        sub_atom(O2, _, _, _, '  good: green (kept, '),
+        sub_atom(O2, _, _, _, 'index: clean')
+    ->  W4 = green ; W4 = O2 ),
+    format(atom(NoB), 'LOOK_REPO=''~w'' sh coding/endpoint/tools/checks.sh --no-build 2>&1', [D]),
+    proc_run(NoB, 120000, O3c, E3), atom_codes(O3, O3c),
+    ( sub_atom(O3, _, _, _, 'test binaries [bad,good]: not built (--no-build)') -> W5 = said ; W5 = O3 ),
+    check('fixed: the one is built, the other''s binary, newer than all it imports, run as it stands; --no-build says which it leaves; exit 0',
+          W4-E2-W5-E3, green-0-said-0).
+
+reach_file(D, Rel, Lines) :-
+    format(atom(F), '~w/~w', [D, Rel]),
+    setup_call_cleanup(open(F, write, S), forall(member(L, Lines), format(S, "~w~n", [L])), close(S)).
 
 closing_server(Atom, SPid) :-
     os_pid(Pid),

@@ -9,15 +9,28 @@
 %%   1. the builds the changed files need (loop.pl's loop_build_kinds/2:
 %%      `make' for the engine, a module's build.sh for modules/M/), each
 %%      with the environment the loop builds with;
+%%      and, since 2.96.0, the test binaries the change reaches: each
+%%      test/NAME.cicili that imports a changed file of lib/ (or is one),
+%%      built and run (tools/testbin.sh), beside `make' where the memory
+%%      allows. `make' builds the interpreter alone: run C's Cocolog
+%%      3.92.4 named a function of lib/green.cicili in a file two test
+%%      binaries emit without it, every check here was green, and the
+%%      full suite found both unbuildable three releases later;
 %%   2. lint of each changed Prolog file (tools/cocolint/lint.sh);
-%%   3. the card check where lib/ or cocolog.cicili changed;
+%%   3. the card check where lib/ or cocolog.cicili changed, and, since
+%%      2.96.0, the linter's index check where library/, modules/ or
+%%      tools/cocolint/ changed: a library its index finds `thin' (no
+%%      signature list in its header) or `unrouted' (no capability row)
+%%      turns Cocolog's lint case red, which the AND-parallelism
+%%      benchmark's arms E and E1 shipped;
 %%   4. the cases named on the command line, the case of each changed
 %%      test/NAME.pl and the file case of each changed test/files/NAME.pl;
 %%   5. the repository's closing rules the change leaves open
 %%      (finalize.pl's finalize_tree_open/2, the closing check's), and the
 %%      version master has.
 %%
-%% A failed build stops the checks (nothing after it would mean anything).
+%% A failed build stops the checks (nothing after it would mean anything);
+%% a test binary that fails does not, the interpreter being there.
 %% Each part prints a line or two; a red case its FAIL lines.
 %%
 %%     checks.sh [--no-build] [CASE...]
@@ -41,16 +54,19 @@ checks(Repo, Args, Ok) :-
     checks_changed(Repo, Changed),
     checks_options(Repo, Options),
     format("checks: ~w changed file(s)~n", [Changed]),
+    checks_test_binaries(Repo, Changed, Bins),
     (   Build == true
-    ->  checks_build(Options, Changed, BOk)
-    ;   BOk = true
+    ->  checks_builds(Options, Changed, Bins, BOk, TOk)
+    ;   BOk = true, TOk = true,
+        ( Bins == [] -> true ; format("test binaries ~w: not built (--no-build)~n", [Bins]) )
     ),
     (   BOk == true
     ->  checks_lint(Repo, Changed, LOk),
         checks_card(Repo, Changed, COk),
+        checks_index(Repo, Changed, IOk),
         checks_case_names(Repo, Changed, Cases0, Cases),
         checks_cases(Options, Cases, KOk),
-        ( LOk == true, COk == true, KOk == true -> Ok = true ; Ok = false )
+        ( maplist(==(true), [TOk, LOk, COk, IOk, KOk]) -> Ok = true ; Ok = false )
     ;   Ok = false
     ),
     checks_rules(Repo).
@@ -107,6 +123,137 @@ checks_build(Options, Changed, Ok) :-
         )
     ).
 
+%% ---- 1b. the test binaries (2.96.0) -------------------------------------------
+
+%% checks_test_binaries(+Repo, +Changed, -Names): the test/NAME.cicili
+%% that makes a binary of its own (it names cocolog_NAME_test) and is
+%% changed, or imports a changed file of lib/
+checks_test_binaries(Repo, Changed, Names) :-
+    (   member(F, Changed),
+        ( sub_atom(F, 0, _, _, 'lib/') ; sub_atom(F, 0, _, _, 'test/') ),
+        file_name_extension(_, cicili, F)
+    ->  format(atom(Cmd), 'cd ''~w'' && grep -l "cocolog_[a-z]*_test" test/*.cicili 2>/dev/null', [Repo]),
+        checks_sh(Cmd, 60, Out, _),
+        atomic_list_concat(Fs, '\n', Out),
+        findall(N, ( member(T, Fs), T \== '', atom_concat('test/', B, T),
+                     file_name_extension(N, cicili, B),
+                     checks_binary_reached(Repo, T, Changed) ), Names)
+    ;   Names = []
+    ).
+
+checks_binary_reached(_, T, Changed) :-
+    memberchk(T, Changed), !.
+checks_binary_reached(Repo, T, Changed) :-
+    format(atom(P), '~w/~w', [Repo, T]),
+    read_file_to_codes(P, Cs), atom_codes(Text, Cs),
+    member(F, Changed), sub_atom(F, 0, _, _, 'lib/'),
+    format(atom(I), '(import "../~w"', [F]),
+    sub_atom(Text, _, _, _, I), !.
+
+%% checks_builds(+Options, +Changed, +Bins, -BuildOk, -BinsOk): the builds,
+%% and the test binaries' in a pool: beside `make' where two builds and it
+%% fit (checks_slots/1) and the client library they link stands, else
+%% after it. A failed `make' stops the pool.
+checks_builds(Options, Changed, [], BOk, true) :- !,
+    checks_build(Options, Changed, BOk).
+checks_builds(Options, Changed, Bins, BOk, TOk) :-
+    checks_slots(Slots),
+    (   checks_beside(Options, Changed, Slots)
+    ->  N is Slots - 1,
+        checks_pool(Options, Bins, N, Pid),
+        checks_build(Options, Changed, BOk),
+        (   BOk == true
+        ->  checks_pool_wait(Options, Bins, Pid, TOk)
+        ;   checks_pool_stop(Pid), TOk = false
+        )
+    ;   checks_build(Options, Changed, BOk),
+        (   BOk == true
+        ->  checks_pool(Options, Bins, Slots, Pid),
+            checks_pool_wait(Options, Bins, Pid, TOk)
+        ;   TOk = false
+        )
+    ).
+
+checks_beside(Options, Changed, Slots) :-
+    Slots >= 2,
+    \+ ( member(F, Changed), sub_atom(F, 0, _, _, 'client/') ),
+    memberchk(work(W), Options),
+    format(atom(L), '~w/build/libcocologc.a', [W]),
+    exists_file(L).
+
+%% how many builds at once: one a core, three at most, and 5 GB of the
+%% memory that is free for each (a transpile's peak is 3.2 GB, 3.78.22);
+%% where the system does not say (no /proc/meminfo), two
+checks_slots(N) :-
+    checks_sh('nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1', 20, C0, _),
+    checks_sh('awk ''/^MemAvailable/ {print int($2/5242880)}'' /proc/meminfo 2>/dev/null', 20, M0, _),
+    checks_first_number(C0, 1, C),
+    checks_first_number(M0, 2, M),
+    N is max(1, min(3, min(C, M))).
+
+checks_first_number(Text, Default, N) :-
+    (   atomic_list_concat([L|_], '\n', Text), atom_number(L, N0) -> N = N0 ; N = Default ).
+
+checks_pool(Options, Bins, N, Pid) :-
+    memberchk(work(W), Options),
+    memberchk(keep(K), Options),
+    checks_env(Options, Env),
+    checks_tool('testbin.sh', Tool),
+    atomic_list_concat(Bins, ' ', BT),
+    format(atom(Cmd), 'mkdir -p ''~w'' && for n in ~w; do rm -f ''~w''/$n.res; echo $n; done | env ~w xargs -P ~w -n 1 sh ''~w'' ''~w'' ''~w''',
+           [K, BT, K, Env, N, Tool, W, K]),
+    proc_spawn(Cmd, Pid).
+
+checks_tool(Name, Path) :-
+    format(atom(Rel), 'reasoning/coding/endpoint/tools/~w', [Name]),
+    getenv('COCOLOG_LIBRARY', L),
+    atomic_list_concat(Ds, ':', L),
+    member(D, Ds), format(atom(Path), '~w/~w', [D, Rel]), exists_file(Path), !.
+
+%% proc_spawn/2 gives the pool a session of its own: its group is all of
+%% it, each build's transpiler and compiler too
+checks_pool_stop(Pid) :-
+    format(atom(Cmd), 'kill -TERM -- -~w 2>/dev/null; true', [Pid]),
+    checks_sh(Cmd, 20, _, _),
+    proc_stop(Pid).
+
+%% an hour at most for the whole pool, as nine builds one at a time are;
+%% the seconds said are those waited past the build
+checks_pool_wait(Options, Bins, Pid, Ok) :-
+    get_time(T0),
+    ( proc_wait(Pid, 3600000, _) -> true ; checks_pool_stop(Pid) ),
+    get_time(T1), S is round(T1 - T0),
+    memberchk(keep(K), Options),
+    format("test binaries ~w (~w s past the build):~n", [Bins, S]),
+    findall(V, ( member(B, Bins), checks_binary_said(K, B, V) ), Vs),
+    ( member(V, Vs), \+ memberchk(V, [green, skip]) -> Ok = false ; Ok = true ).
+
+checks_binary_said(K, B, V) :-
+    format(atom(Res), '~w/~w.res', [K, B]),
+    format(atom(Log), '~w/~w.log', [K, B]),
+    (   exists_file(Res),
+        read_file_to_codes(Res, Cs), atom_codes(A0, Cs),
+        atomic_list_concat([A|_], '\n', A0),
+        atomic_list_concat([V, S, How], ' ', A)
+    ->  true
+    ;   V = none, S = 0, How = 'not finished'
+    ),
+    (   memberchk(V-Say, [green-green, skip-'SKIP'])
+    ->  format("  ~w: ~w (~w, ~w s)~n", [B, Say, How, S])
+    ;   ( V == build -> Say = 'DOES NOT BUILD' ; Say = 'RED' ),
+        checks_binary_why(V, Log, Why),
+        format("  ~w: ~w (~w, ~w s)~n~w~n", [B, Say, How, S, Why])
+    ).
+
+%% a build's: the first lines that name an error; a run's: its FAIL lines
+checks_binary_why(build, Log, Why) :- !,
+    format(atom(Cmd), 'grep -v "^[0-9]*: (" ''~w'' | grep -i -m3 -A1 "error:\\|unknown symbol\\|unmatched\\|heap exhausted\\|undefined reference" | cut -c1-200; echo "    (the whole log: ~w)"', [Log, Log]),
+    checks_sh(Cmd, 60, Why, _).
+checks_binary_why(_, Log, Why) :-
+    format(atom(Cmd), 'cat ''~w'' 2>/dev/null', [Log]),
+    checks_sh(Cmd, 60, Out, _),
+    checks_fail_lines(Out, Why).
+
 %% ---- 2. lint ----------------------------------------------------------------
 
 checks_lint(Repo, Changed, Ok) :-
@@ -153,6 +300,32 @@ checks_card_clean(Exit, Out) :-
     sub_atom(Out, _, _, _, 'all anchored'),
     \+ sub_atom(Out, _, _, _, 'complaint'),
     \+ sub_atom(Out, _, _, _, 'refused').
+
+%% ---- 3b. the linter's index (2.96.0) --------------------------------------------
+
+%% `tool.sh index --check' exits 0 over a thin or an unrouted library, as
+%% the card check does over a complaint: its lines are read
+checks_index(Repo, Changed, Ok) :-
+    format(atom(Tool), '~w/tools/cocolint/index.pl', [Repo]),
+    (   exists_file(Tool),
+        member(F, Changed), member(D, ['library/', 'modules/', 'tools/cocolint/']),
+        sub_atom(F, 0, _, _, D)
+    ->  format(atom(Cmd), 'cd ''~w'' && sh tools/cocolint/tool.sh index --check 2>&1', [Repo]),
+        checks_sh(Cmd, 600, Out, Exit),
+        checks_index_notes(Out, Notes),
+        (   Exit =:= 0, Notes == []
+        ->  format("index: clean~n", []), Ok = true
+        ;   Notes == []
+        ->  format("index: exit ~w~n~w~n", [Exit, Out]), Ok = false
+        ;   atomic_list_concat(Notes, '\n', T),
+            format("index: the repository's lint case is red over this:~n~w~n", [T]), Ok = false
+        )
+    ;   Ok = true
+    ).
+
+checks_index_notes(Out, Notes) :-
+    atomic_list_concat(Ls, '\n', Out),
+    findall(L, ( member(L, Ls), ( sub_atom(L, 0, _, _, 'thin ') ; sub_atom(L, 0, _, _, 'unrouted') ) ), Notes).
 
 %% ---- 4. the cases -----------------------------------------------------------------
 

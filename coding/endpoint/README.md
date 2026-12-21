@@ -894,9 +894,16 @@ tools in `tools/`):
     names those commits define; `--rules WORD...`: the paragraphs of
     CLAUDE.md that hold every word. Bounded output.
   - `tools/checks.sh [--no-build] [CASE...]`: the builds the change needs
-    (the loop's `loop_build_kinds/2`), lint of its Prolog files, the card
-    check, the cases named and the cases of its test files, the closing
-    rules it leaves open and the version on master, a line or two each.
+    (the loop's `loop_build_kinds/2`) and, since 2.96.0, the test binaries
+    it reaches (each `test/NAME.cicili` that imports a changed file of
+    `lib/`, built and run by `tools/testbin.sh`, beside `make` where a core
+    and 5 GB of free memory stand for each, three builds at most; one newer
+    than all it imports is run as it stands), lint of its Prolog files, the
+    card check, the linter's index check where `library/`, `modules/` or
+    `tools/cocolint/` changed (since 2.96.0: a `thin` or `unrouted` library
+    is red in Cocolog's `lint` case), the cases named and the cases of its
+    test files, the closing rules it leaves open and the version on master,
+    a line or two each. `--no-build` names the test binaries it leaves.
 - **The claim checks in the reply that ends the work** are run with no
   call to ask for them; only where the reply holds none is the backend
   asked, as through 2.92.0. A check that only quotes its reference wrongly
@@ -1246,7 +1253,8 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `closing.pl` | the closing check: the rules a change leaves open, asked once a turn (since 2.85.0) |
 | `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
 | `tools/look.sh`, `tools/look.pl` | many look-ups in one call: definitions and uses, an item's commits and names, the rules on a subject |
-| `tools/checks.sh`, `tools/checks.pl` | the checks of a change in one call: builds, lint, card, cases, open rules, the version on master |
+| `tools/checks.sh`, `tools/checks.pl` | the checks of a change in one call: builds, the test binaries it reaches, lint, card, index, cases, open rules, the version on master |
+| `tools/testbin.sh` | one test binary built, or kept where it is newer than all it imports, and run (since 2.96.0) |
 | `run-httpd.sh` | starts `httpd.pl` with the repository's library path |
 | `reasoning_core.pl` | obligations, contract and reasoner reading |
 | `ir_repair.pl` | the model's check of each reading, its help with a sentence read wrongly or not read, and what it taught, kept |

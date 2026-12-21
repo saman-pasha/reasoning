@@ -12,6 +12,42 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.96.0: checks.sh builds the test binaries a change reaches, and reads the index
+
+Both of NOTDONE.md's items from the AND-parallelism work.
+
+**The test binaries.** Run C's Cocolog 3.92.4 had lib/zeytun-kb.cicili
+name a function of lib/green.cicili; test/module.cicili and
+test/shared.cicili emit the first file and not the second, and did not
+build for three releases, while every check of checks.sh was green:
+`make' builds the interpreter alone. Now each test/NAME.cicili that makes
+a binary and imports a changed file of lib/ (or is one) is built and run
+(tools/testbin.sh, as test/run.pl does it), in a pool beside `make'
+where a core and 5 GB of free memory stand for each, three builds at
+most, and after it where client/ changed; a binary newer than all it
+imports is run as it stands. On 3.92.4's own change, uncommitted over
+3.92.3: `module: DOES NOT BUILD', `shared: DOES NOT BUILD', each with
+`unknown symbol: coco_g_away', at no time past `make's 329 s. On
+the fix's (3.93.3): module green, shared built (it skips with no server),
+0 s past the build.
+
+**The index.** Arms E and E1 of the benchmark shipped a library that
+Cocolog's `lint' case refuses as `unrouted' (E1's `thin' too).
+`tool.sh index --check' says so in 3 s and exits 0, so checks.sh reads its
+lines, where library/, modules/ or tools/cocolint/ changed. And the rule is
+one of discover.pl's (`index_row', the line of CLAUDE.md that states it),
+so the digest of CLAUDE.md carries it and the closing check opens it for a
+new library that leaves tools/cocolint/index.pl as it was. On the arms' own
+trees: E unrouted, E1 as made thin and unrouted, M clean.
+
+Endpoint suite 365 (four checks more, on a repository whose tools/cc/sbcl
+stands for Cicili; each of three arms, no binaries reached, the index's
+exit status alone, no rule, is red on its own checks), coding 318, version
+6, repo 356: its model of the repository reads fourteen rules, and misses
+14 of the 30 files Cocolog's past library commits touched where it missed
+16, none predicted in vain. The economy note says what checks.sh does now. Not measured:
+a live run with it.
+
 ## 2.95.1: a refusal of an unsigned thinking block tells the endpoint the backend signs
 
 After a restart the endpoint holds none of a session's signed thinking

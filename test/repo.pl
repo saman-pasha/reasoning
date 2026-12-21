@@ -493,7 +493,7 @@ model_facts(C) :-
     check('a case of test/run.pl''s pl_names/1', CT, yes),
     findall(K-W, ( member(rule(K, obligation(W, _), _), Fs) ), Rules),
     length(Rules, NR),
-    check('every rule written by hand is read', NR, 13),
+    check('every rule written by hand is read', NR, 14),
     findall(R, ( member(R, Fs), ( R = rule(_, _, evidence(none, _)) ; R = generator(_, _, evidence(none, _)) ) ), NoEv),
     check('and each rule and generator has its line at the commit', NoEv, []),
     ( memberchk(rule(version, _, evidence(EF, EL)), Fs) -> true ; EF = none, EL = 0 ),
@@ -531,9 +531,11 @@ model_score(C) :-
               findall(S, member(Kind-S, Rows), Ss),
               model_sum(Ss, Sum) ),
             Sums),
-    check('touched, missed and in vain, by kind (2.28.0''s measure)',
+    %% (2.96.0: a new library's row in the linter's index, index_row, was
+    %% two of the sixteen files the libraries' commits touched unpredicted)
+    check('touched, missed and in vain, by kind (2.28.0''s measure; the libraries'' since 2.96.0)',
           Sums, [notes-s(5, 0, 0), tutorial-s(1, 0, 0), module-s(20, 5, 0),
-                 engine-s(142, 75, 15), library-s(30, 16, 0)]),
+                 engine-s(142, 75, 15), library-s(30, 14, 0)]),
     nb_getval('1c4418c', M1), nb_getval(db360be, M2),
     check('the branch tasks miss the engine''s side alone',
           M1-M2, ['lib/builtins-db.cicili', 'lib/module.cicili', 'lib/sdk.cicili']-
@@ -3406,12 +3408,12 @@ loop_stub_run(C, Bin, Ci) :-
           FN, yes),
     Ch1 = ['modules/thread/thread.cicili', 'STATUS.md'],
     St1 = ['M\tmodules/thread/thread.cicili', 'A\ttest/files/t.pl'],
-    findall(K1, ( member(K1, [builtin_modes, error_context, card, new_library, tutorial_run, new_case_skip, autoload, notdone, notes, swipl_file]),
+    findall(K1, ( member(K1, [builtin_modes, error_context, card, new_library, tutorial_run, index_row, new_case_skip, autoload, notdone, notes, swipl_file]),
                   loop_piece_unneeded(K1, Ch1, St1, ['+  (code "x")'], _) ), Un1),
-    findall(K2, ( member(K2, [builtin_modes, card, new_library, new_case_skip, autoload]),
+    findall(K2, ( member(K2, [builtin_modes, card, new_library, index_row, new_case_skip, autoload]),
                   loop_piece_unneeded(K2, ['lib/solve.cicili'], ['A\tlibrary/x.pl', 'A\ttest/x.pl'], ['+    ("x_new" 2 coco_x_new)'], _) ), Un2),
     check('each rule by its condition: a builtin''s and the card''s by lib/, a library''s and a case''s by an added file, autoload by a new row of a module''s table',
-          Un1-Un2, [builtin_modes, error_context, card, new_library, tutorial_run, new_case_skip, autoload, notdone, notes]-[]),
+          Un1-Un2, [builtin_modes, error_context, card, new_library, tutorial_run, index_row, new_case_skip, autoload, notdone, notes]-[]),
     (   Sha \== none
     ->  format(atom(Cmd3), 'cd ''~w'' && git show --name-only --format= ~w', [C, Sha]),
         proc_run(Cmd3, 60000, O3, _),

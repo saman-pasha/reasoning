@@ -27,7 +27,7 @@ loop_piece_unneeded(K, Changed, _, _, 'no file of lib/ changed: no new C builtin
 loop_piece_unneeded(card, Changed, _, _, 'no edit to lib/ or cocolog.cicili') :-
     \+ loop_changed_under('lib/', Changed), \+ memberchk('cocolog.cicili', Changed).
 loop_piece_unneeded(K, _, Status, _, 'no new library') :-
-    memberchk(K, [new_library, tutorial_run]),
+    memberchk(K, [new_library, tutorial_run, index_row]),
     \+ ( loop_added(Status, P),
          ( sub_atom(P, 0, _, _, 'library/') ; sub_atom(P, 0, _, _, 'modules/'), sub_atom(P, _, _, 0, '.cicili') ) ).
 loop_piece_unneeded(new_case_skip, _, Status, _, 'no new case of test/') :-
