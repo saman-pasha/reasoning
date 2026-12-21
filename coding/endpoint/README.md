@@ -839,7 +839,28 @@ step (coding/repo/finalize.pl). Where a rule's file did not change and
 its condition holds, the endpoint asks the backend once more, in the
 same conversation, with the open rules and the lines that state them,
 and the agent gets that reply, headed by what the reasoner found. Once a
-user turn; a title request and a request with no tools are not checked.
+user turn; a title request, a summary request and a request with no
+tools are not checked.
+
+### OpenCode's summary request (since 2.92.0)
+
+When a conversation nears its model's context, OpenCode 2 asks the model
+for a summary of it: the conversation, then a user message that asks for
+the summary in a template of `##` headings ("You MUST summarize the
+conversation above ...", or "Update the existing checkpoint ..." after an
+earlier summary), and, where the reply holds none of the headings, one
+more user message that asks again ("The previous response did not fill
+in the required summary template ..."). A reply with none of them twice
+ends the session with `Compaction summary did not match the required
+template`. Such a request is sent to the backend as a turn is (the
+project frame, the notes, the reasoning put back), so the backend's
+prompt cache keeps the conversation; but the checks on a turn's reply
+are not made -- the continuation, the claims, the closing rules, each of
+which would ask the backend again with a note of its own -- and the loop
+guard passes it by, as a summary repeats no tool call. The trace names
+its mode `compaction`. Through 2.91.0 a summary request was a turn: in a
+run of 82 calls the claims' note made the first reply about the work, a
+tool call the second, and the session ended.
 
 ### The comparison (since 2.27.0)
 

@@ -131,6 +131,7 @@ main :-
     test_chat_kept,
     test_claims,
     test_closing,
+    test_compaction,
     test_compare,
     test_compare_fixture,
     unsetenv('CODING_ENDPOINT_TOKEN'),
@@ -2420,6 +2421,63 @@ test_closing :-
     !.
 
 %% a backend that answers one request with Atom
+%% 2.92.0: OpenCode's compaction. Its three prompts, as OpenCode 2.5.1
+%% sends them (the first words of each), are a summary request; the same
+%% words anywhere else are not. Run end to end over a backend of one
+%% request, a summary request comes back as the backend wrote it: no
+%% closing check (whose rules the repository leaves open), and no loop
+%% guard (whose limit the conversation passes).
+compaction_prompt(1, 'You MUST summarize the conversation above into a structured summary that will be given to another agent to resume the work.\n\nSummarize only what the user and the assistant said and did.').
+compaction_prompt(2, 'Update the existing checkpoint in the conversation above into one consolidated summary.\n\nNewer history always takes precedence over the existing checkpoint.').
+compaction_prompt(3, 'The previous response did not fill in the required summary template. Do not call tools. Return the summary as text using the exact section headings from the template.').
+
+test_compaction :-
+    compaction_prompt(1, P1), compaction_prompt(2, P2), compaction_prompt(3, P3),
+    Task = json([role-user, content-'Do one item.']),
+    findall(Name-Kind,
+            ( member(Name-Ms,
+                     [first-[Task, json([role-user, content-P1])],
+                      parts-[Task, json([role-user, content-[json([type-text, text-P2])]])],
+                      again-[Task, json([role-user, content-P1]), json([role-user, content-P3])],
+                      answered-[Task, json([role-user, content-P1]), json([role-assistant, content-'## Objective'])],
+                      quoted-[Task, json([role-user, content-'Say what "You MUST summarize the conversation above into a structured summary" means.'])],
+                      task-[Task],
+                      title-[json([role-system, content-'You name conversations.']), Task]]),
+              ( ep_compaction_request(Ms) -> Kind = summary ; Kind = turn ) ),
+            Kinds),
+    check('OpenCode''s three summary prompts, last, are a summary request; an answer after one, its words quoted, a task or a title are not',
+          Kinds, [first-summary, parts-summary, again-summary, answered-turn,
+                  quoted-turn, task-turn, title-turn]),
+    closing_repo(D),
+    format(atom(Ch), 'cd ''~w'' && mkdir -p lib && echo x > lib/x.cicili', [D]),
+    proc_run(Ch, 60000, _, _),
+    Summary = '## Objective\n- one item\n\n## Next Move\n1. (none)',
+    claims_reply_atom(Summary, Ans),
+    closing_server(Ans, SPid),
+    setenv('CODING_ENDPOINT_REPO', D),
+    setenv('CODING_ENDPOINT_REPEAT_LIMIT', '2'),
+    ep_closing_reset,
+    ep_test_calls(2, 848, Calls),
+    Tools = [json([type-function, function-json([name-bash])])],
+    Req = request(post, '/v1/chat/completions', [], http(1, 1),
+                  ['x-opencode-session'-ses_compaction_1,
+                   'x-coding-reasoning'-off], []),
+    History = [Task, json([role-assistant, content-'', tool_calls-Calls])],
+    append(History, [json([role-user, content-'Go on.'])], TurnMs),
+    ep_chat_body(Req, json([model-python, stream- @(false), tools-Tools, messages-TurnMs]), 0, reply(SG, _, _)),
+    append(History, [json([role-user, content-P1])], SumMs),
+    ep_chat_body(Req, json([model-python, stream- @(false), tools-Tools, messages-SumMs]), 0, reply(SS, _, RS)),
+    ( catch(ep_reply_text(RS, TS), _, fail) -> true ; TS = none ),
+    unsetenv('CODING_ENDPOINT_REPEAT_LIMIT'),
+    unsetenv('CODING_ENDPOINT_REPO'),
+    ( proc_wait(SPid, 10000, E) -> true ; proc_stop(SPid), E = stopped ),
+    check('a turn past the loop guard''s limit is refused; a summary request over the same conversation is sent, and its reply comes back as the backend wrote it, with the closing rules open',
+          [SG, SS, TS, E], [409, 200, Summary, 0]),
+    forall(member(V, ['CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV']), unsetenv(V)),
+    format(atom(Clean), 'rm -rf ''~w''', [D]),
+    proc_run(Clean, 60000, _, _),
+    !.
+
 closing_server(Atom, SPid) :-
     os_pid(Pid),
     format(atom(Dir), '/tmp/ep_closing_srv_~w', [Pid]),

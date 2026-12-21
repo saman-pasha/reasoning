@@ -12,6 +12,30 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.92.0: OpenCode's summary request is no turn
+
+The fourth "do a group of the not done list" (82 calls) ended with
+`Compaction summary did not match the required template`. OpenCode 2
+asks for a summary when the conversation nears the model's context: the
+conversation and a user message that asks for the summary in a template
+of `##` headings, and one more that asks again when the reply holds none
+of them. The endpoint took the request for an agent's turn: the claim
+check ran on the first reply (two claims, one failed) and asked the
+backend again with its note, so the reply was about the work; the second
+reply was a tool call. Neither held a heading, and OpenCode ended the
+session.
+
+Now (coding/endpoint/httpd_core.pl, ep_compaction_request/1) a request
+whose last message is one of OpenCode's three summary prompts is sent as
+a turn is -- the frame, the notes and the reasoning put back, so the
+prompt cache keeps the conversation -- but its reply comes back as the
+backend wrote it: no continuation, claim check or closing check, and no
+loop guard (a summary repeats no tool call). The trace's mode is
+`compaction`. coding/endpoint/test.pl's test_compaction holds the three
+prompts and four that are not, and runs a summary request end to end over
+a one-reply backend with the closing rules open and the guard's limit
+passed; with the guard asked, or the checks made, it is red.
+
 ## 2.91.0: written_text and its kin in C, over the target's writer
 
 NOTDONE.md's text kind entry: written_text, quoted_text and

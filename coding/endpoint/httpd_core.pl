@@ -363,6 +363,34 @@ ep_title_request(Messages) :-
     atom(Content),
     sub_atom(Content, 0, _, _, 'You name conversations').
 
+%% (2.92.0) OPENCODE'S COMPACTION. When a conversation nears its model's
+%% context, OpenCode 2 asks the model for a summary: the conversation, then
+%% a user message that asks for it in a template of `##' headings (or, after
+%% an earlier summary, for that summary brought up to date), and, where the
+%% reply holds none of the headings, one more user message that asks again.
+%% A reply with none of them twice ends the session: `Compaction summary did
+%% not match the required template'. Through 2.91.0 the endpoint took the
+%% request for an agent's turn, and the checks it runs on a turn's reply --
+%% the continuation, the claims, the closing rules -- asked the backend
+%% again with notes of their own, so the reply was about the work and not
+%% the summary (the fourth group run, 82 calls: the claims' note on the first try, a
+%% tool call on the second). The request is still sent as a turn is (the
+%% frame, the notes, the reasoning put back), so the backend's prompt cache
+%% keeps the conversation; its reply comes back as it was, and the loop
+%% guard passes it by, as a summary repeats no tool call.
+ep_compaction_request(Messages) :-
+    last(Messages, json(Pairs)),
+    memberchk(role-user, Pairs),
+    memberchk(content-Content, Pairs),
+    ep_content_text(Content, Text),
+    ep_compaction_prompt(Prompt),
+    sub_atom(Text, 0, _, _, Prompt),
+    !.
+
+ep_compaction_prompt('You MUST summarize the conversation above into a structured summary').
+ep_compaction_prompt('Update the existing checkpoint in the conversation above into one consolidated summary').
+ep_compaction_prompt('The previous response did not fill in the required summary template').
+
 ep_add_guide(Messages, '', Messages) :-
     !.
 ep_add_guide([json(Pairs)|Rest], Guide, [json(Pairs1)|Rest]) :-
@@ -1746,6 +1774,7 @@ ep_chat_body(Request, Body, Start, Reply) :-
     nb_setval('$ep_derived', 0),
     ep_claims_reset,
     (   ep_messages(Body, Messages),
+        \+ ep_compaction_request(Messages),
         ep_loop_verdict(Messages, repeat(Signature, Count, Limit))
     ->  format(atom(Message),
                'loop guard: the same tool call was repeated ~w times (limit ~w): ~s. Stop repeating it and summarize what you found.',
@@ -1762,6 +1791,14 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
         ->  (   ep_title_request(Messages)
             ->  Title = true
             ;   Title = false
+            ),
+            %% (2.92.0) a title or a summary: no check on the reply
+            (   Title == false,
+                ep_compaction_request(Messages)
+            ->  Aside = true,
+                TraceMode = compaction
+            ;   Aside = Title,
+                TraceMode = Mode
             ),
             ep_reasoning_setting(Request, Model0, Setting),
             ep_mode(Title, Setting, Mode),
@@ -1803,15 +1840,15 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                 json_codes(json([error-json([message-'backend failed'])]), Resp0)
             ),
             Status = Status0,
-            ep_continue_reply(Body1, Alias, Title, ToolCount, Status0, Resp0,
+            ep_continue_reply(Body1, Alias, Aside, ToolCount, Status0, Resp0,
                               RespK),
             %% a reply that ends the turn of a task that names no
             %% function: the reasoner runs the claims (claims.pl)
-            ep_claims_reply(Request, Body1, Alias, Title, Mode, Derived,
+            ep_claims_reply(Request, Body1, Alias, Aside, Mode, Derived,
                             ToolCount, Status0, RespK, RespC),
             %% (2.85.0) a reply that ends the turn: the repository's
             %% closing rules the change has not met (closing.pl)
-            ep_closing_reply(Request, Body1, Alias, Title, ToolCount, Status0, RespC, Resp),
+            ep_closing_reply(Request, Body1, Alias, Aside, ToolCount, Status0, RespC, Resp),
             %% (2.70.2) a reply the endpoint asked for again (a continuation,
             %% the claims' note) was made in another conversation
             ignore(ep_thinking_unkeep(Resp0, Resp)),
@@ -1835,7 +1872,7 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             %% the page with it, and the client was told 405
             ignore(ep_chat_memo(Request, Resp)),
             ep_continued(Continued),
-            ep_trace(Request, Start, Alias, BackendModel, Effort, Mode,
+            ep_trace(Request, Start, Alias, BackendModel, Effort, TraceMode,
                      N, TermCount, Stream, MessageCount, ToolCount, Status,
                      Finish, Usage, Continued)
         ;   ep_error_reply(Request, 500,
