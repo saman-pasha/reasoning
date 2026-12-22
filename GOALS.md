@@ -35,9 +35,11 @@ the change against the reference and the tree the work began at, makes each
 finding small, and gives them back; the turn ends when nothing is found or
 after the rounds set (`coding/repo/review.pl`, `coding/endpoint/review_turn.pl`).
 
-**Next:** the arms of the benchmark again with one effort, three runs each, on
-a task of cicilang's and one of Cocolog's, the faults counted by the review
-on both arms' results.
+**Next:** the arms of the benchmark again, **both at effort low** (the owner,
+2026-12-22: "for both E1 and M bench set effort low if you want to bench them
+again"), three runs each, on a task of cicilang's and one of Cocolog's, the
+faults counted by the review on both arms' results. Not begun: it is the
+owner's money, and is asked for first.
 
 ## Goal B: the reasoning engineers the software itself
 
