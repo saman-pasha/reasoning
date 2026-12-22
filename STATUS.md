@@ -12,6 +12,31 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.98.0: the prompt cache kept while a tool runs
+
+A conversation's cache lives five minutes from its last use, and a gate, a
+build or a question to the user takes longer: the next request writes its
+whole prefix again. cicilang's 1.6.192 was made in 14 calls for $5.64, of
+which two such writes were $2.69. Over every measured arm since the
+AND-parallelism benchmark, by each call's own counts:
+
+| | cost of the conversation's cache writes and of the reads that keep it |
+|---|---|
+| five minutes, as it was | $13.11 |
+| an hour for the conversation | $10.26 |
+| an hour from a session's first loss on | $13.68 |
+| a read of the prefix every four minutes while a tool runs | $7.29 |
+
+So a reply that hands the agent a tool call leaves its request, max_tokens
+1, in a file, and `keepalive.sh' posts it every 240 seconds until the
+session's next request, twelve times at most (`keepalive.pl';
+CODING_ENDPOINT_KEEPALIVE, `_EVERY', `_MIN', `_DIR'). The key goes to curl
+on its standard input. Each read is a line of the trace, `mode' keepalive.
+The wire body has max_tokens first now, where the one token is written.
+
+The backend's effort and model are the client's settings; nothing of a
+reply changes. Endpoint 381 checks green, coding green.
+
 ## Two repositories that are not Cocolog's (2.96.1 to 2.97.2)
 
 **cicilang, "do a group of the not done tasks"** (1.6.190, a C and C++

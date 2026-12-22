@@ -136,6 +136,7 @@ main :-
     test_compaction,
     test_economy,
     test_work,
+    test_keepalive,
     test_tools,
     test_compare,
     test_compare_fixture,
@@ -2728,6 +2729,105 @@ test_economy :-
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% 2.98.0: the prompt cache kept while a tool runs (keepalive.pl), over a
+%% backend that answers every request with a tool call and keeps each body.
+test_keepalive :-
+    os_pid(Pid),
+    format(atom(D), '/tmp/ep_keep_test_~w', [Pid]),
+    format(atom(Mk), 'rm -rf ''~w'' && mkdir -p ''~w/k''', [D, D]),
+    proc_run(Mk, 60000, _, 0),
+    ep_keep_test_server(D, SPid),
+    forall(member(V-X, ['CODING_ENDPOINT_API'-anthropic, 'CODING_ENDPOINT_PROMPT_CACHE'-on, 'CODING_ENDPOINT_KEEPALIVE_EVERY'-'2',
+                        'CODING_ENDPOINT_KEEPALIVE'-'2']), setenv(V, X)),
+    format(atom(KD), '~w/k', [D]), setenv('CODING_ENDPOINT_KEEPALIVE_DIR', KD),
+    format(atom(Tr), '~w/trace', [D]), setenv('CODING_ENDPOINT_TRACE', Tr),
+    Tools = [json([type-function, function-json([name-bash, parameters-json([type-object])])])],
+    Req = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-'ses_keep/1', 'x-coding-reasoning'-off], []),
+    Body = json([model-python, stream- @(false), tools-Tools, messages-[json([role-user, content-'What is there?'])]]),
+    ep_chat_body(Req, Body, 0, reply(S1, _, _)),
+    ep_keep_test_wait(D, 3, 12),
+    proc_sleep(2500),
+    ep_keep_test_bodies(D, Bs1),
+    check('a reply with a tool call: the request goes again every EVERY seconds, its reply one token and the rest the same, twice at most',
+          S1-Bs1, 200-[whole, one, one]),
+    ep_keep_test_left(KD, L1),
+    check('the reads done, the body is gone', L1, 1),
+    read_file_to_codes(Tr, TCs), atom_codes(TA, TCs),
+    findall(x, sub_atom(TA, _, _, _, '"mode":"keepalive"'), Xs), length(Xs, NT),
+    ( sub_atom(TA, _, _, _, '"cache_hit_tokens":40000') -> TW = read ; TW = TA ),
+    check('each read is a line of the trace', NT-TW, 2-read),
+    %% the session's next request ends the reads of the one before it
+    ep_chat_body(Req, Body, 0, reply(S2, _, _)),
+    ep_keep_files('ses_keep/1', _, Mark), ( exists_file(Mark) -> M1 = there ; M1 = none ),
+    ep_keep_begin(Req, false),
+    ( exists_file(Mark) -> M2 = there ; M2 = none ),
+    proc_sleep(3500),
+    ep_keep_test_bodies(D, Bs2),
+    check('the session''s next request takes the mark away, and nothing more is posted', S2-M1-M2-Bs2, 200-there-none-[whole, one, one, whole]),
+    %% what starts none
+    setenv('CODING_ENDPOINT_KEEPALIVE_MIN', '50000'),
+    ep_chat_body(Req, Body, 0, _), ( exists_file(Mark) -> M3 = there ; M3 = none ),
+    unsetenv('CODING_ENDPOINT_KEEPALIVE_MIN'),
+    setenv('CODING_ENDPOINT_KEEPALIVE', off),
+    ep_chat_body(Req, Body, 0, _), ( exists_file(Mark) -> M4 = there ; M4 = none ),
+    setenv('CODING_ENDPOINT_KEEPALIVE', '2'), setenv('CODING_ENDPOINT_PROMPT_CACHE', off),
+    ep_chat_body(Req, Body, 0, _), ( exists_file(Mark) -> M5 = there ; M5 = none ),
+    ep_keep_test_left(KD, L2),
+    check('a prompt under the least, CODING_ENDPOINT_KEEPALIVE=off, or a backend that caches no prompt: no reads and no file', [M3, M4, M5, L2], [none, none, none, 0]),
+    proc_stop(SPid),
+    forall(member(V2, ['CODING_ENDPOINT_API', 'CODING_ENDPOINT_PROMPT_CACHE', 'CODING_ENDPOINT_KEEPALIVE_EVERY', 'CODING_ENDPOINT_KEEPALIVE',
+                       'CODING_ENDPOINT_KEEPALIVE_DIR', 'CODING_ENDPOINT_TRACE', 'CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV']), unsetenv(V2)),
+    format(atom(Clean), 'rm -rf ''~w''', [D]),
+    proc_run(Clean, 60000, _, _),
+    !.
+
+%% the files left in the keep-alive's directory
+ep_keep_test_left(KD, N) :-
+    format(atom(C), 'ls ''~w'' | wc -l', [KD]),
+    proc_run(C, 10000, O, _), atom_codes(A, O), split_string(A, "", " \n\t", [S]), number_string(N, S).
+
+ep_keep_test_wait(_, _, 0) :- !.
+ep_keep_test_wait(D, N, T) :-
+    ep_keep_test_bodies(D, Bs), length(Bs, L),
+    (   L >= N -> true ; proc_sleep(1000), T1 is T - 1, ep_keep_test_wait(D, N, T1) ).
+
+%% each body the backend got: whole (the agent's), one (its reply one token
+%% and the rest as the whole's), or other
+ep_keep_test_bodies(D, Kinds) :-
+    ep_keep_test_read(D, 1, Bs),
+    (   Bs = [First|_] -> true ; First = '' ),
+    ( sub_atom(First, B0, _, _, ',') -> sub_atom(First, B0, _, 0, Rest) ; Rest = none ),
+    findall(K, ( member(B, Bs),
+                 (   B == First -> K = whole
+                 ;   atom_concat('{"max_tokens":1', Rest, B) -> K = one
+                 ;   K = B ) ), Kinds).
+
+ep_keep_test_read(D, N, Bs) :-
+    format(atom(F), '~w/b~w', [D, N]),
+    (   exists_file(F)
+    ->  read_file_to_codes(F, Cs), atom_codes(A, Cs), Bs = [A|Bs1], N1 is N + 1, ep_keep_test_read(D, N1, Bs1)
+    ;   Bs = []
+    ).
+
+ep_keep_test_server(D, SPid) :-
+    format(atom(Srv), '~w/server.pl', [D]),
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(httpd_page('/v1/messages', request(_, _, _, _, _, B), reply(200, ['Content-Type'-'application/json'], R)) :- keep(B), stub(R))]),
+          format(S, "~q.~n", [(keep(B) :- next(1, F), write_file_from_codes(F, B))]),
+          format(S, "~q.~n", [(next(N, F) :- format(atom(F0), '~w/b~w', [D, N]), ( exists_file(F0) -> N1 is N + 1, next(N1, F) ; F = F0 ))]),
+          format(S, "~q.~n", [stub('{"id":"m","type":"message","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"bash","input":{"command":"ls"}}],"stop_reason":"tool_use","usage":{"input_tokens":2,"cache_read_input_tokens":40000,"cache_creation_input_tokens":0,"output_tokens":5}}')]),
+          format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 20).~n", []) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
+    proc_spawn(Cmd, SPid),
+    format(atom(Url), 'http://127.0.0.1:~w/v1/messages', [Port]),
+    setenv('CODING_ENDPOINT_BACKEND', Url),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'test-keep-key'),
+    proc_sleep(1500).
 
 %% 2.97.0: a turn that ends with nothing done (work.pl), the claims'
 %% question answered in the reply (`no checks'), the closing rules of what a

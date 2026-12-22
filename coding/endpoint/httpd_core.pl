@@ -16,6 +16,7 @@
 :- use_module('coding/endpoint/closing.pl').
 :- use_module('coding/endpoint/economy.pl').
 :- use_module('coding/endpoint/work.pl').
+:- use_module('coding/endpoint/keepalive.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -816,8 +817,14 @@ ep_forward(Body0, Alias, Status, Resp) :-
 
 ep_anthropic_post(Body, Url, Key, Timeout, Status, Resp) :-
     ep_anthropic_body(Body, AnthropicBody0),
-    ep_anthropic_effort(Body, AnthropicBody0, AnthropicBody),
+    ep_anthropic_effort(Body, AnthropicBody0, json(WirePairs0)),
+    %% (2.98.0) max_tokens first, where keepalive.pl makes it one
+    (   select(max_tokens-MaxTokens, WirePairs0, WirePairs1)
+    ->  AnthropicBody = json([max_tokens-MaxTokens|WirePairs1])
+    ;   AnthropicBody = json(WirePairs0)
+    ),
     json_codes(AnthropicBody, AnthropicCodes),
+    ep_keep_codes(AnthropicCodes),
     format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
     ep_backend_post(Url, AnthropicCodes,
                     [ header(KeyHeader),
@@ -1970,6 +1977,8 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ),
             %% (2.97.0) the repository as the user's turn begins (work.pl)
             ( Aside == false -> ignore(catch(ep_work_begin(Request, Body1), _, true)) ; true ),
+            %% (2.98.0) the reads that kept the session's cache end here
+            ignore(catch(ep_keep_begin(Request, Aside), _, true)),
             (   ep_json_get(Body1, stream, Stream0)
             ->  true
             ;   Stream0 = @(true)
@@ -2012,6 +2021,8 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             %% (2.85.0) a reply that ends the turn: the repository's
             %% closing rules the change has not met (closing.pl)
             ep_closing_reply(Request, Body1, Alias, Aside, ToolCount, Status0, RespC, Resp),
+            %% (2.98.0) a tool call goes out: the cache is kept while it runs
+            ignore(catch(ep_keep_start(Request, Status0, Resp), _, true)),
             %% (2.70.2) a reply the endpoint asked for again (a continuation,
             %% the claims' note) was made in another conversation
             ignore(ep_thinking_unkeep(Resp0, Resp)),

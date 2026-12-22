@@ -920,6 +920,17 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.98.0:
+
+- **The prompt cache is kept while a tool runs** (`keepalive.pl`,
+  `keepalive.sh`): where a reply hands the agent a tool call, its request
+  is posted again every `CODING_ENDPOINT_KEEPALIVE_EVERY` seconds (240), its
+  reply one token, until the session's next request, `CODING_ENDPOINT_KEEPALIVE`
+  times at most (12; `0` or `off` none). Only for an Anthropic backend with
+  prompts cached, and a prompt of `CODING_ENDPOINT_KEEPALIVE_MIN` tokens
+  (30 000) or more; the body waits in `CODING_ENDPOINT_KEEPALIVE_DIR` (`/tmp`),
+  readable by its owner alone, and goes as the reads end.
+
 Since 2.97.0:
 
 - **A turn that ends with nothing done** (`work.pl`, `CODING_ENDPOINT_WORK`,
@@ -1269,6 +1280,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `claim_run.pl` | one check, read, refused or run apart in a process of its own |
 | `closing.pl` | the closing check: the rules a change leaves open, asked once a turn (since 2.85.0) |
 | `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
+| `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |
 | `work.pl` | a turn that ends with nothing done: the repository's state as the turn began, and the question for the breakdown (since 2.97.0) |
 | `tools/look.sh`, `tools/look.pl` | many look-ups in one call: definitions and uses, an item's commits and names, the rules on a subject |
 | `tools/checks.sh`, `tools/checks.pl` | the checks of a change in one call: builds, the test binaries it reaches, lint, card, index, cases, open rules, the version on master |

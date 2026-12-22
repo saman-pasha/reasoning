@@ -4,16 +4,6 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
-- **A long wait loses the prompt cache** (the cicilang run, STATUS.md,
-  2.97.1). A conversation's cache is kept five minutes, and a gate of
-  cicilang's takes 13: two waits, of 900 s and 844 s, made the next request
-  write 95 825 and 332 302 tokens again, $2.17 of the run's $11.69 (a
-  restart of the endpoint made one more, $0.74). A read of the 332 000
-  costs $0.07, so a request that reads the prefix every four minutes while
-  a tool runs would have cost some $0.25 for both waits. The endpoint sees
-  only requests; it would keep the last one and send it again, its reply
-  one token, while the session has a tool out. An hour's cache for the
-  conversation costs $1.0 more over the run's writes and saves the same.
 - **The forms beside a change are the agent's to find** (the cicilang
   run). 2.97.1's note asks for them, and the agent ran 66 files on the old
   library and the new; it did not think of a name that hides another, and a
