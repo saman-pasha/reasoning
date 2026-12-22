@@ -157,6 +157,7 @@ c_whole(around(Pre, O, In, C, Post), Ns) :- c_whole(In, Is), append(Pre, [g(O, I
 %% ---- the rules ----------------------------------------------------------------------
 
 c_rule(collide).
+c_rule(apart).
 c_rule(shadow).
 c_rule(without).
 c_rule(retype).
@@ -165,6 +166,9 @@ c_rule(wrap).
 c_rule(swap).
 c_rule(alias).
 c_rule(space).
+c_rule(another).
+c_rule(hoist).
+c_rule(named).
 
 %% two names of the program are one: a local and a namespace's, a member and
 %% a global, two enumerators
@@ -172,6 +176,14 @@ c_form(collide, _, Ns, What, Ns1) :-
     c_names(Ns, Names), member(X, Names), member(Y, Names), X \== Y,
     c_rename(Ns, Y, X, Ns1),
     format(atom(What), 'the name `~w` is `~w` too', [Y, X]).
+
+%% a name of one body is a name of its own there (what a path names stays):
+%% what a local of the name hid is hidden no more
+c_form(apart, _, Ns, What, Ns1) :-
+    c_names(Ns, Names), c_inside(Ns, Kind, Us, New-Whole), memberchk(Kind, [body, class, namespace]),
+    member(X, Names), c_uses(Us, X), atom_concat(X, '_1', Y),
+    findall(V, ( member(U, Us), c_rename_bare(U, none, X, Y, V) ), New), New \== Us, c_whole(Whole, Ns1),
+    format(atom(What), '`~w` is `~w` in one ~w', [X, Y, Kind]).
 
 %% a body's own object hides a name it uses
 c_form(shadow, _, Ns, What, Ns1) :-
@@ -243,6 +255,47 @@ c_form(space, cpp, Ns, What, Ns1) :-
     append(P, New, A), append(A, Q, Us1), append(Us1, Ns1),
     c_flat(U, Ts), c_line(Ts, none, Ps), atomic_list_concat(Ps, L0), ( atom_length(L0, N), N > 50 -> sub_atom(L0, 0, 50, _, L1), atom_concat(L1, '...', L) ; L = L0 ),
     format(atom(What), '`~w` stands in ~w', [L, T]).
+
+%% one word is another of its kind: a union a struct, a thread's object a
+%% static one, a reference a value, a number another number
+c_form(another, Lang, Ns, What, Ns1) :-
+    c_flat(Ns, Ts), append(Pre, [T|Post], Ts), atom(T), c_word_beside(Lang, T, Pre, Post, New),
+    append(Pre, New, A), append(A, Post, Ts1), c_tree(Ts1, Ns1),
+    ( New == [] -> format(atom(What), 'without `~w`', [T]) ; New = [N1|_], format(atom(What), '`~w` is `~w`', [T, N1]) ).
+
+%% a type defined inside an expression or a type name is defined before it
+c_form(hoist, _, Ns, What, Ns1) :-
+    c_inside(Ns, Kind, Us, New-Whole), memberchk(Kind, [body, file]),
+    append(P, [U|Q], Us), c_hoisted(U, Def, U1), append(P, [Def, U1|Q], New), c_whole(Whole, Ns1),
+    c_line_of(Def, L), format(atom(What), '`~w` is defined before it is used', [L]).
+
+%% an argument, or what an operator takes, is a variable's value first
+c_form(named, Lang, Ns, What, Ns1) :-
+    c_inside(Ns, body, Us, New-Whole), append(P, [U|Q], Us), U \= [pp(_)], \+ memberchk(U, [[for|_], [while|_], [if|_], [switch|_]]), U \= [for|_], U \= [while|_], U \= [if|_], U \= [switch|_],
+    append(H, [g('(', Is, ')')|R], U), H = [_|_], append(E0, R0, Is), ( E0 == [] ; last(E0, ',') ), append(E, R1, R0), E = [_, _|_], ( R1 == [] ; R1 = [','|_] ), \+ memberchk(',', E),
+    append(E0, [v_|R1], Is1), append(H, [g('(', Is1, ')')|R], U1), ( Lang == cpp -> Ty = auto ; Ty = int ), append([Ty, v_, '='|E], [';'], Def),
+    append(P, [Def, U1|Q], New), c_whole(Whole, Ns1),
+    c_line_of(E, L), format(atom(What), '`~w` is a variable''s value first', [L]).
+
+c_line_of(U, L) :- c_flat(U, Ts), c_line(Ts, none, Ps), atomic_list_concat(Ps, L0), ( atom_length(L0, N), N > 50 -> sub_atom(L0, 0, 50, _, L1), atom_concat(L1, '...', L) ; L = L0 ).
+
+c_hoisted(U, Def, U1) :- append(A, [g('(', Is, ')')|B], U), c_hoisted_in(Is, Def, Js), append(A, [g('(', Js, ')')|B], U1).
+c_hoisted_in(Is, [K, N, g('{', D, '}'), ';'], Js) :-
+    append(A, [K|R0], Is), memberchk(K, [enum, struct, union]),
+    (   R0 = [N, g('{', D, '}')|R], atom(N) -> true ; R0 = [g('{', D, '}')|R], N = h_ ), append(A, [K, N|R], Js).
+c_hoisted_in(Is, Def, Js) :- append(A, [g(O, Ks, C)|B], Is), c_hoisted_in(Ks, Def, Ms), append(A, [g(O, Ms, C)|B], Js).
+
+c_word_beside(_, union, _, _, [struct]).
+c_word_beside(_, struct, _, _, [union]).
+c_word_beside(cpp, enum, _, [N|_], [enum, class]) :- N \== class, atom(N), c_name(N).
+c_word_beside(cpp, class, Pre, _, []) :- last(Pre, enum).
+c_word_beside(_, T, _, _, []) :- memberchk(T, [static, const, constexpr, extern, inline, volatile, thread_local, mutable, unsigned]).
+c_word_beside(_, thread_local, _, _, [static]).
+c_word_beside(_, '&', Pre, [N|_], []) :- last(Pre, P), ( memberchk(P, [auto, int, char, double, long, short, const, '>']) ; c_name(P), c_name(N), \+ c_keyword(P) ).
+c_word_beside(_, '&&', Pre, _, ['&']) :- last(Pre, P), memberchk(P, [auto, int, char, double, '>']).
+c_word_beside(_, T, _, _, [N]) :- atom_codes(T, [C]), c_digit(C), C1 is 48 + (C - 48 + 1) mod 10, atom_codes(N, [C1]).
+c_word_beside(_, T, _, _, ['0']) :- atom_codes(T, [C|_]), c_digit(C), T \== '0'.
+c_word_beside(_, T, _, _, [N]) :- memberchk(T-N, ['+'-'-', '*'-'+', '=='-'!=', '<'-'<=', '+='-'=', '^'-'|', '<<'-'>>', '->'-'.', '.'-'->']).
 
 c_wrapped(block, U, Q, [g('{', U, '}')], Q).
 c_wrapped(rest, U, Q, [g('{', B, '}')], []) :- append([U|Q], B).
@@ -330,6 +383,11 @@ c_uses(Us, X) :- member(U, Us), c_flat(U, Ts), memberchk(X, Ts), !.
 c_rename([], _, _, []).
 c_rename([g(O, Is, C)|Ns], Y, X, [g(O, Js, C)|Ms]) :- !, c_rename(Is, Y, X, Js), c_rename(Ns, Y, X, Ms).
 c_rename([T|Ns], Y, X, [S|Ms]) :- ( T == Y -> S = X ; S = T ), c_rename(Ns, Y, X, Ms).
+
+%% a name but where `::', `.' or `->' stands before it
+c_rename_bare([], _, _, _, []).
+c_rename_bare([g(O, Is, C)|Ns], _, Y, X, [g(O, Js, C)|Ms]) :- !, c_rename_bare(Is, O, Y, X, Js), c_rename_bare(Ns, C, Y, X, Ms).
+c_rename_bare([T|Ns], P, Y, X, [S|Ms]) :- ( T == Y, \+ memberchk(P, ['::', '.', '->']) -> S = X ; S = T ), c_rename_bare(Ns, T, Y, X, Ms).
 
 %% N:: is Z::
 c_through([], _, _, []).

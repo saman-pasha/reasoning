@@ -148,8 +148,8 @@ review_pools(Seeds, Seed, Pools) :-
 
 review_size(F, Ns, Z) :- c_text(Ns, A), atom_length(A, N), ( F == reported -> Z is N / 600 ; Z is N / 300 ).
 
-review_weight(collide, 0). review_weight(shadow, 0). review_weight(without, 0). review_weight(bind, 0.2). review_weight(meet, 0.5).
-review_weight(alias, 0.2). review_weight(retype, 0.7). review_weight(swap, 0.7). review_weight(wrap, 0.7). review_weight(space, 0.7).
+review_weight(collide, 0). review_weight(apart, 0.5). review_weight(shadow, 0). review_weight(without, 0). review_weight(bind, 0.2). review_weight(meet, 0.5).
+review_weight(another, 0.5). review_weight(hoist, 0.2). review_weight(named, 0.5). review_weight(alias, 0.2). review_weight(retype, 0.7). review_weight(swap, 0.7). review_weight(wrap, 0.7). review_weight(space, 0.7).
 
 review_made(make(Ns, Seed), R, L, Vs) :- findall(W-V, c_form(R, L, Ns, W, V), Vs0), review_deal(Vs0, Seed, Vs).
 review_made(meet(A, B, Seed), _, _, Vs) :-
@@ -218,12 +218,8 @@ review_judge(Ts, Js) :-
     nb_getval('$rv', rv(W, Repo, Old, target(cc(C, Cxx), ref(RC, RCxx), _), J)),
     nb_getval('$rv_n', N0),
     review_write(Ts, W, N0, N, Its), nb_setval('$rv_n', N),
-    absolute_file_name('coding/repo/review_one.sh', One), absolute_file_name('coding/repo/review_batch.sh', Many),
-    findall(k(L, Fl)-Id, member(it(Id, try(_, _, _, L, Fl, _, _)), Its), KIs), keysort(KIs, KS), review_group(KS, Gs),
-    findall(Line, ( member(k(L, Fl)-Ids, Gs), ( L == c -> X = c, R = RC, B = C ; X = cpp, R = RCxx, B = Cxx ),
-                    atomic_list_concat(Fl, ' ', FlA), review_chunk(Ids, Chunk), atomic_list_concat(Chunk, ' ', IdsA),
-                    format(atom(Line), 'sh ~w ~w/p ~w ~w ~w/~w ~w -- ~w', [Many, W, X, R, Repo, B, FlA, IdsA]) ), Lines1),
-    review_lines(Lines1, W, J, Rs1),
+    absolute_file_name('coding/repo/review_one.sh', One),
+    review_fast(Its, Repo, Rs1),
     findall(Id-(Cl/(-)), ( member([IdA, Cl], Rs1), memberchk(Cl, [invalid, ok]), atom_number(IdA, Id) ), Fast0),
     %% a refusal whose message two programs have given already is counted
     review_refused(Rs1, Fast1), append(Fast0, Fast1, Fast),
@@ -319,30 +315,56 @@ review_small([F0|Fs0], End, [F|Fs]) :-
     get_time(T), length([F0|Fs0], N), Share is T + max(6, (End - T) / N),
     review_smaller(F0, Share, F), review_small(Fs0, End, Fs).
 
+%% the way down is made on the fast pass, a program's every smaller form a
+%% call or two; the smallest is judged as any finding is, and where that
+%% does not hold it, the program is told as it was
 review_smaller(F0, End, F) :-
-    get_time(T),
-    (   T >= End -> F = F0
-    ;   F0 = f(K, try(Fr, R, What, L, Fl, Ns, A), C, _, _),
-        ( C == refused -> F0 = f(_, _, _, _, Id0), review_message(Id0, M0), review_plain(M0, P0) ; P0 = none ),
-        atom_length(A, Len0),
+    F0 = f(K, T0, C, _, Id0),
+    ( C == refused -> review_message(Id0, M0), review_plain(M0, P0) ; P0 = none ),
+    review_down(T0, K, C, P0, End, T1),
+    (   T1 \== T0, review_judge([T1], [j(_, C1, O1, Id1)]), review_same(C, C1), review_kind(C1, O1, K)
+    ->  F = f(K, T1, C1, O1, Id1) ; F = F0 ).
+
+review_down(T0, K, C, P0, End, T) :-
+    get_time(Now),
+    (   Now >= End -> T = T0
+    ;   T0 = try(Fr, R, What, L, Fl, Ns, A), atom_length(A, Len0),
         findall(Len-try(Fr, R, What, L, Fl, N1, A1), ( c_smaller(Ns, N1), c_text(N1, A1), atom_length(A1, Len), Len < Len0 ), LTs0),
         keysort(LTs0, LTs), pairs_values(LTs, Ts0), review_distinct(Ts0, [], Ts),
-        (   review_smaller_of(Ts, K, C, P0, End, F1) -> review_smaller(F1, End, F) ; F = F0 )
+        ( review_smaller_of(Ts, K, C, P0, End, T1) -> review_down(T1, K, C, P0, End, T) ; T = T0 )
     ).
 
 review_distinct([], _, []).
 review_distinct([T|Ts], Seen, Ds) :- T = try(_, _, _, _, _, _, A), ( memberchk(A, Seen) -> Ds = Ds1 ; Ds = [T|Ds1] ), review_distinct(Ts, [A|Seen], Ds1).
 
 %% the shortest that is the same finding still, a batch at a time
-review_smaller_of(Ts, K, C, P0, End, F) :-
-    Ts \== [], get_time(T), T < End,
-    nb_getval('$rv', rv(_, _, _, _, J)), Size is J * 4,
+review_smaller_of(Ts, K, C, P0, End, T) :-
+    Ts \== [], get_time(Now), Now < End,
+    nb_getval('$rv', rv(_, _, _, _, J)), Size is J * 16,
     ( length(B, Size), append(B, R, Ts) -> true ; B = Ts, R = [] ),
-    review_judge(B, Js),
-    (   member(j(Ty, C1, O, Id), Js), review_same(C, C1), review_kind(C1, O, K),
-        ( C == refused -> review_message(Id, M), review_plain(M, P0) ; true )
-    ->  F = f(K, Ty, C1, O, Id)
-    ;   review_smaller_of(R, K, C, P0, End, F) ).
+    review_quick(B, K, Js),
+    (   member(q(T, C1, P1), Js), review_same(C, C1), ( C == refused -> P1 == P0 ; true ) -> true
+    ;   review_smaller_of(R, K, C, P0, End, T) ).
+
+%% the fast pass alone: q(Try, Class, Message) of each that is not right --
+%% and, where the finding is that the old tree is, right there
+review_quick(Ts, K, Qs) :-
+    nb_getval('$rv', rv(W, Repo, Old, _, _)), nb_getval('$rv_n', N0),
+    review_write(Ts, W, N0, N, Its), nb_setval('$rv_n', N),
+    review_fast(Its, Repo, Rs1),
+    findall(it(Id, T), ( member([IdA, V|_], Rs1), memberchk(V, [suspect, refused]), atom_number(IdA, Id), memberchk(it(Id, T), Its) ), Bad),
+    (   K == broken, Bad \== [] -> review_fast(Bad, Old, Rs2), findall(Id, ( member([IdA, ok], Rs2), atom_number(IdA, Id) ), Rights) ; findall(Id, member(it(Id, _), Bad), Rights) ),
+    findall(q(T, C, P), ( member(it(Id, T), Its), memberchk(Id, Rights), atom_number(IdA, Id), member([IdA, V|Ws], Rs1),
+                          ( V == refused -> C = refused, atomic_list_concat(Ws, ' ', M), review_plain(M, P) ; C = wrong, P = none ) ), Qs).
+
+review_fast(Its, Tree, Rs) :-
+    nb_getval('$rv', rv(W, _, _, target(cc(C, Cxx), ref(RC, RCxx), _), J)),
+    absolute_file_name('coding/repo/review_batch.sh', Many),
+    findall(k(L, Fl)-Id, member(it(Id, try(_, _, _, L, Fl, _, _)), Its), KIs), keysort(KIs, KS), review_group(KS, Gs),
+    findall(Line, ( member(k(L, Fl)-Ids, Gs), ( L == c -> X = c, R = RC, B = C ; X = cpp, R = RCxx, B = Cxx ),
+                    atomic_list_concat(Fl, ' ', FlA), review_chunk(Ids, Chunk), atomic_list_concat(Chunk, ' ', IdsA),
+                    format(atom(Line), 'sh ~w ~w/p ~w ~w ~w/~w ~w -- ~w', [Many, W, X, R, Tree, B, FlA, IdsA]) ), Lines),
+    review_lines(Lines, W, J, Rs).
 
 review_same(C, C) :- !.
 review_same(wrong, crash).

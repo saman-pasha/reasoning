@@ -1,0 +1,15 @@
+#!/bin/sh
+# coding/repo/toy -- the small translator's command (review.pl's target names it so): each source through library(toy),
+# then clang++ (clang where TOY_LANG is c); an object given is linked. The text it makes stays beside the object
+[ "$1" = --version ] && { echo "toy 1"; exit 0; }
+R=$(cd "$(dirname "$0")/.." && pwd); C=${COCOLOG:-/none}/cocolog; [ -x "$C" ] || C=${TOY_COCOLOG:-cocolog}
+X=${TOY_LANG:-cpp}; if [ "$X" = c ]; then K=clang; else K=clang++; fi
+out=; src=; obj=; e=0
+while [ $# -gt 0 ]; do case $1 in (-o) out=$2; shift ;; (-*) ;; (*.o) obj=$1 ;; (*) src="$src $1" ;; esac; shift; done
+[ -n "$obj" ] && exec "$K" "$obj" -o "$out"
+for f in $src; do
+  b=$(basename "${f%.*}"); d=$(cd "$(dirname "$f")" && pwd); t=$(pwd)/$b.toy.$X
+  m=$(cd "$d" && COCOLOG_LIBRARY="$R/library" "$C" --local query "use_module(library(toy)), catch(toy_run('$(basename "$f")', '$t', $X), toy(M), ( format('error: ~w~n', [M]), fail ))" 2>&1 | sed -n 's/^error: //p' | head -1)
+  if [ -n "$m" ]; then echo "$f:1: error: $m"; e=1; else "$K" -w -I "$d" -c "$t" -o "${out:-$b.o}" || e=1; fi
+done
+exit $e

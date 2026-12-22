@@ -1,0 +1,3 @@
+#!/bin/sh
+# coding/repo/toy -- the small translator over C
+TOY_LANG=c exec sh "$(dirname "$0")/cicilang++" "$@"

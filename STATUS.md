@@ -12,6 +12,155 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.102.0: the loop mends a translator by itself
+
+GOALS.md's stage 7: a fault in existing code, with no source to carry over,
+mended with no model. The translator is cicilang (134,000 lines of Prolog, a C
+and C++ compiler), its faults programs that clang takes and it gets wrong or
+refuses.
+
+**The way that was planned was measured first, and is not enough.** Over the
+54 faults that 1.6.193 mended, ranking the clauses by what the wrong
+neighbours of a program enter and the right ones do not, together with what
+their patterns name, put a predicate of the change among the first five for 16
+of 31 (entered clauses alone: 2), the method chosen over the same faults. And
+the changes that mended them are 3 to 58 lines long, most of them 15 to 35: a
+place gives no change. The locator is not kept.
+
+**What the pair says is the change.** Of the 54 faults 34 have a form of the
+same meaning that 1.6.192 already had right: the local under another name, the
+type defined before the expression that defines it, the typedef of an unnamed
+union as a named one, a loop over an array's rows by their number. The language
+says the one by the other. So the rule that joins the two is the change: the
+wrong form written as the right one before the program is read.
+
+* **`coding/repo/same_rules.pl`** holds such equivalences as data, each with
+  its condition, the words of the standard that make it true, and the code it
+  needs (a statement's end, a body's declarations, a name's scope).
+* **`coding/repo/same_prove.pl`** proves them: a rule's own code over a
+  program's text makes another text, and the reference must build both and
+  print the same. No translator takes part, so a rule refused here is wrong
+  itself.
+* **`coding/repo/same_write.pl`** writes rules as Prolog clauses over a
+  program's words in the form the translator itself has them in.
+* **`coding/repo/pipeline.pl`** finds that form, and the place, by running
+  the translator: a program whose names are marks goes through the
+  repository's own command while each clause looks at what it is given. In
+  cicilang the words are `tok(Kind, Word, Line)` and 14 predicates are given
+  a whole program.
+* **`coding/repo/mend.pl`** is the loop: the faults by the reference and the
+  repository; the place where the rules mend the most; the global that tells
+  the program's own file from a header and the one that tells C++ from C, each
+  tried; each rule alone, with the narrowest of its conditions that mends the
+  most; the fewest together, then each of the others with those; the rules
+  proved over the programs they change and the forms beside the faults; and the
+  repository's own programs whose words the rules change, before and after. A
+  rule that loses one goes back to a narrower condition, or out. What stays open is tried in thirty forms
+  of the same meaning (`c_same.pl`): the one that is right names the rule that
+  is missing.
+* **`coding/repo/seek.pl`** looks for the faults itself where none is given:
+  the review's forms beside the repository's own small programs.
+* From a shell, in a checkout: `sh coding/endpoint/tools/mend.sh [FILE...]`.
+  The change is a patch; the checkout is not touched.
+
+**Measured, no model asked** (4 cores):
+
+| faults | rules | mended |
+|---|---|---|
+| 1.6.192's 54 that 1.6.193 mended, the rules made with them in view | 7 | 43, before the check over the repository's programs |
+| 1.6.194's: 14 that the review had found, and 12 programs by hand around one of them, the rules as they were | 2 of the 7 | 6 and 7 |
+| the same 26, five equivalences more that the open ones had named | 6 | 23 |
+| 9 that the loop then found by itself, nobody having seen them | the same 6 | 3 |
+
+The last two rows are one run of 15 minutes: the faults and the place one, the
+rules, their proof and the choice of the programs another, the rest the
+repository's 247 programs whose words the rules change, before and after. Two
+rules lost some at first and went back to a narrower condition, or out; then none
+is lost; 230 of 504 forms beside the faults are right now that were not, and
+none was lost. Among the faults is one that 1.6.194 itself had made, `int &v =
+n::v;` bound to itself with no word. Open are nine: a class in an unnamed
+struct (three), a static member of a union, `auto &&` over an enumerator, a
+switch over a scoped enumeration with a block for its body, and three more.
+
+The programs that the two wide rules lost left fourteen texts that clang takes
+and 1.6.194 gets wrong without any rule. Made small by the review's own way
+down, they are nine faults in programs of two or three lines, none of them in
+that step's own list of what it leaves, two of them wrong with no word
+(NOTDONE.md, "Found for cicilang 1.6.194 by the loop"): an enumeration in a member function's body, a member
+function of a class inside a class that has none, two objects after one struct.
+All are in 1.6.192 too.
+
+**What the proof found.** The rules were written by hand and were wrong where
+nobody had looked: a lambda's parameter that hides a member, a vector of
+vectors taken for an array, `::m` for a member of an unnamed union, a type
+that the object beside it is named for, a type counted as a parameter
+(`(n::S, int)`), a constructor made of a member function. Each came as a small
+pair of programs in seconds, where the translator's own programs had needed
+twelve minutes for the first two.
+
+**A second translator** is in `coding/repo/toy`: 60 lines with two faults,
+whose words are `w(Line, Word, Kind)` with `::` as two. The loop mends both in
+a few seconds; it found four defects of the loop that cicilang had not shown
+(a clause whose body begins on its head's line, a path's list made before the
+marks are joined, a new name with a dot in a translator that writes names out
+again, two rules that depended on their order).
+
+What the first tries taught, each now a test's or the loop's own:
+
+* a rule of C++ ran in a C file; a program with the word `none` met the code's
+  own end mark; a rule that changes nothing applied for ever;
+* a program that was refused and is taken now is damage where the reference
+  refuses it too;
+* a rule has a place only after another has made it (`int *v = &n::v;`: the
+  local's name first, then the `using`), so each rule is tried on the words the
+  others leave;
+* of two conditions that mend as much the narrow one is the smaller change (the
+  narrow `using` changes 3 of cicilang's programs, the wide one some 200);
+* a translator may keep what it read, so each version runs in a home of its
+  own;
+* **a lost program has one of three causes, and the loop now asks which.** The
+  wide `apart` lost six of 1.6.193's own programs. One was no loss: the check
+  linked with lld, which runs no `.ctors`, and what cicilang makes at the
+  program's start is there, so its objects of a namespace were 0 in every
+  program checked. The link is the system's now, and the compiler's own where a
+  program seems changed. In two the rule was wrong: a `using n::t;` in a block
+  inside brings another `t`, and an enumerator may be named by its enumeration.
+  In three the rule was right and cicilang refused the new text without the
+  rule too: faults of its own that no review had found. So the reference is
+  asked of the rule's own text (`mend_blame`): what it refuses is the rule's
+  fault; what it takes and the translator gets wrong is kept in `DIR/found`, a
+  program for the next run. A program of the repository is lost in either case
+  and the rule goes back to its narrower condition; a form that nobody wrote is
+  not, where the forms gained are more.
+
+The review has three forms more (`another`, `hoist`, `named`) and `apart`,
+and makes a finding small on its fast pass.
+
+## cicilang's 1.6.193 and 1.6.194 by the agent, and the review over them
+
+Both steps were OpenCode's over the endpoint (2.98.0 to 2.100.0), the backend
+at effort low.
+
+| step | calls | tokens read from the cache | cost | what it was | right from outside |
+|---|---|---|---|---|---|
+| 1.6.193 | 177 | 81 007 615 | $30.41 | a group of fourteen items | 55 of 59 probe programs; the reader gate red |
+| 1.6.194 | 82 | 29 542 116 | $9.60 | the four points a reviewer had found | 58 of 59; the reader gate green |
+
+**The review of 2.101.0 over 1.6.194**, from a shell and with no model: 64
+programs of the change, 810 forms, 770 right, fourteen findings in under four
+minutes. The first and the third are a fault the step had made: `int &v =
+n::v;` binds the reference to itself, a crash or a wrong number with no word,
+where 1.6.193 refused it. A person's probes had found the same in the same
+hour. The step was made before the review was in the endpoint's turn.
+
+**What a long conversation costs.** The 90 calls of a conversation past
+500 000 tokens cost $0.18 each, the others $0.14, and after the client's own
+compaction at 845 000 a call of the next step cost $0.12. By the
+prices alone (computed, not measured) a compaction pays for itself after three
+calls at that size and after some eight at 300 000 tokens. The client's
+limit is `limit.context` in `coding/endpoint/config/opencode.json` (1 000 000);
+a lower one is not measured yet (NOTDONE.md).
+
 ## 2.101.0: the review is the loop's own
 
 The owner: "The way you guide agent to correct these four points should be the

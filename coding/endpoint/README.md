@@ -920,6 +920,22 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.102.0:
+
+- **A translator is mended with no model** (`tools/mend.sh`, `coding/repo/mend.pl`):
+  in the checkout, `sh coding/endpoint/tools/mend.sh [--work DIR] [--jobs N]
+  [FILE...]`, each FILE a C or C++ program that the checkout's compiler gets
+  wrong. With no FILE the loop looks for such programs itself, `--seek S`
+  seconds. It finds where the compiler has a program's words and in what
+  form, writes the rules that mend the programs as the compiler's own code,
+  proves each rule by clang alone, and runs the repository's programs before
+  and after. `DIR/mend.patch` is the change; for what stays open it names the
+  form that is right, which is the rule that is missing. Where a rule loses a
+  program and clang says the rule is right there, the text is kept in
+  `DIR/found`: a fault the compiler had, for the next run. A rule alone over any
+  programs: `cocolog -s coding/repo/same_prove_main.pl -- WORK JOBS MOST RULES
+  FORMS DIR...`.
+
 Since 2.101.0:
 
 - **The change is reviewed before the agent's turn ends** (`review_turn.pl`,
@@ -1320,6 +1336,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `closing.pl` | the closing check: the rules a change leaves open, asked once a turn (since 2.85.0) |
 | `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
 | `review_turn.pl`, `tools/review.sh` | the review of a change where the agent's turn would end (since 2.101.0) |
+| `tools/mend.sh` | a translator's faults mended by the loop itself, with no model, from a shell (since 2.102.0) |
 | `status.pl` | what was done and what comes next, for the user; `/status` (since 2.100.0) |
 | `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |

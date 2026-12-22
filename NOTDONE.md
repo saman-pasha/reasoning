@@ -10,6 +10,26 @@ out of this file; when a release finds a new one, it comes here.
   a timeout of its own; nothing checks that it does.
 - **Two programs side by side are not measured** (2.99.0): the client says when
   both results are there, not when each came.
+- **The loop mends a translator, what is open** (2.102.0). The rules are over a
+  program's words, before it is parsed: a fault that needs a type or an
+  overload's choice has no rule there, and the pass of the tree after it is
+  not written. The change is a patch: the tests' own files, the reader's
+  version, the notes and the commit are not the loop's yet (finalize.pl does
+  them for Cocolog). The program's own headers are not passed. A new name
+  shows in a message (`t__1`), and a type's in what `typeid` prints. A rule
+  that is missing is named by the form that is right, and is written by hand:
+  asking a model for an equivalence of the language, proved by the reference
+  (same_prove.pl), is the next step. A rule is a layer before the translator, not a
+  repair of the clause at fault. The programs kept in `DIR/found` are the next
+  run's faults, but a person starts it; two rules they ask for are not written (a
+  type defined in an object's declaration defined before it, which would give
+  `tag` back; `enum F e` for `F e`). The damage check is slow where many programs
+  change (247 of cicilang's: 9 minutes). And the translator must be written in
+  Prolog.
+- **An earlier compaction of the conversation** (cicilang's 1.6.193): calls past
+  500 000 tokens cost $0.18 each, after the compaction $0.12. A lower
+  `limit.context` in the client's configuration makes it earlier; what the
+  agent forgets by it is to be measured on one task both ways.
 - **The review, what is open** (2.101.0). It judges a C and C++ compiler with
   a reference; for Cocolog the goals beside a change's (test/files' goals with
   other arguments, run by both systems) are to be made the same way. Two of
@@ -179,6 +199,24 @@ out of this file; when a release finds a new one, it comes here.
   it with no error: it reads the guarded header apart from the includer's
   macros; `cicilang -E` of it answers in 0.30 s. What could answer it:
   cicilang's side, then the headers of a built swipl 9.0.4 as -I's.
+- **Found for cicilang 1.6.194 by the loop** (2.102.0; each checked against
+  clang; its repository is not this one's to change). Wrong with no word:
+  `int &v = n::v;` binds to itself (1.6.193 refused it); `decltype(::r) b =
+  ::o; b = 9;` with `int &r = o` leaves `o` as it was, and so does
+  `decltype((::o)) d = ::o; d++;`; an object file has `.ctors` where clang's
+  has `.init_array`, so lld makes no object of a namespace. Refused:
+  - `struct S { int m() { enum F { A = 2 }; F e = A; return e; } };` (unknown
+    type name 'F', in every member function and lambda; `enum F e` is right);
+  - `struct A { struct B { int a; int f() { return a; } }; B in; } x = { { 4 } };`
+    then `x.in.f()` (no member named 'f': the class around has no member
+    function; 1.6.194 mended it for an unnamed one), a union B too;
+  - `struct T { int a; } g = { 6 }; auto h = g;` in the file (redefinition of
+    'T'), and `struct T { int a; } a = { 1 }, b = { 2 }; auto c = b;` in a body
+    (no viable conversion from 'T' to 'T');
+  - `struct T { int a = 4; } a, *p = &a;` then `auto c = a;` (no matching
+    constructor);
+  - `constexpr int ct(int i) { return ::tab[i]; }` in a `static_assert`;
+  - `int *p = &::v;` and `&n::v` (plain pointer not consumed).
 - **Found for cicilang on the way** (2.37.0, 2.57.1 and 2.89.0; its
   repository is not this one's to change): its store keeps a read by the
   macros it begins with since 1.6.161, and its tree and its error terms

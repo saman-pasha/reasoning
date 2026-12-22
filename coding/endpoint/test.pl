@@ -11,6 +11,10 @@
 :- use_module(library(process)).
 :- use_module(library(os)).
 :- use_module(library(json)).
+:- use_module('coding/repo/mend.pl').
+:- use_module('coding/repo/same_prove.pl').
+:- use_module('coding/repo/seek.pl').
+:- use_module('coding/repo/same_write.pl').
 :- use_module('coding/endpoint/httpd_core.pl',
               [ ep_models_reply/2,
                 ep_health_reply/2,
@@ -140,6 +144,7 @@ main :-
     test_times,
     test_status,
     test_review,
+    test_mend,
     test_tools,
     test_compare,
     test_compare_fixture,
@@ -2749,7 +2754,10 @@ p_review_forms :-
     c_text(Ns, T), check('a program cut into tokens and set again', T, 'namespace n { int t = 3; }\nint main() { int k = 1; k += n::t; return k > 1 ? 0 : 1; }\n'),
     c_names(Ns, Names), check('its own names', Names, [n, t, k]),
     findall(R-N, ( c_rule(R), findall(x, c_form(R, cpp, Ns, _, _), Xs), length(Xs, N) ), RNs),
-    ( forall(( member(R1-N1, RNs), R1 \== space ), N1 > 0) -> A1 = each ; A1 = RNs ), check('each rule makes forms of it (nothing here stands at file scope beside a namespace)', A1, each),
+    ( forall(( member(R1-N1, RNs), \+ memberchk(R1, [space, hoist, named]) ), N1 > 0) -> A1 = each ; A1 = RNs ), check('each rule makes forms of it (nothing here stands at file scope beside a namespace, no type in an expression, no call)', A1, each),
+    c_program('int f(int); int main() { return f(sizeof(enum { A = 4 }) + A); }', Nh), findall(Hw, c_form(hoist, cpp, Nh, Hw, _), Hs), findall(Nt, ( c_form(named, cpp, Nh, _, Nv), c_text(Nv, Nt) ), Nts),
+    check('a type in an expression defined before it', Hs, ['`enum h_ { A = 4 };` is defined before it is used']),
+    ( memberchk('int f(int);\nint main() { auto v_ = sizeof(enum { A = 4 }) + A; return f(v_); }\n', Nts) -> A9 = there ; A9 = Nts ), check('an argument is a variable''s value first', A9, there),
     findall(X, ( c_form(collide, cpp, Ns, _, V), c_text(V, X) ), Cs),
     ( memberchk('namespace n { int t = 3; }\nint main() { int t = 1; t += n::t; return t > 1 ? 0 : 1; }\n', Cs) -> A2 = there ; A2 = Cs ),
     check('the local under the namespace''s name', A2, there),
@@ -2813,6 +2821,94 @@ p_review_turn :-
     check('a review that could not run ends the turn and says so', X4, 'It is done.\n\n---\nThe reasoner\'s review of this change could not run: sh: 1: no such file'),
     ep_status_said(Found, S1), check('the status names what it found', S1, '1 findings, 0 gates red'),
     ep_review_reset.
+
+%% 2.102.0: the loop mends a translator by itself (coding/repo/mend.pl): what a rule's code does to a program, the form
+%% of a translator's words from its own list, a rule's clause in another translator's words, and the whole of it on the
+%% small translator in coding/repo/toy
+test_mend :-
+    p_mend_rules, p_mend_words,
+    os_pid(Pid), format(atom(D), '/tmp/ep_mend_test_~w', [Pid]),
+    ( proc_run('command -v clang++ && command -v xargs', 10000, _, 0) -> format(atom(Mp), 'mkdir -p ''~w''', [D]), proc_run(Mp, 10000, _, 0), p_mend_proof(D), p_mend_toy(D) ; format("  SKIP the loop on the small translator: no clang++ or xargs~n") ), !.
+
+p_mend_rules :-
+    sw_names_all(Ns), sp_ready([apart:2, using:2|Ns]),
+    forall(member(R/L-A-B, [
+        typedef/'an unnamed struct'-'typedef struct { int a; } T;\nint main() { T t; return 0; }\n'-'struct T { int a; };\nint main() { T t; return 0; }\n',
+        typedef/'two names'-'typedef struct { int a; } T, * P;\n'-'struct T { int a; };\ntypedef T * P;\n',
+        typedef/'a named class'-'typedef struct S { int f() { return 1; } } T;\n'-'struct S { int f() { return 1; } };\ntypedef S T;\n',
+        (apart:2)/'a path beside a local'-'namespace n { int t = 3; }\nint main() { int t = 1; return n::t + t; }\n'-'namespace n { int t = 3; }\nint main() { int t__1 = 1; return n::t + t__1; }\n',
+        apart/'no path, no change'-'int t;\nint main() { int t = 1; return t; }\n'-'int t;\nint main() { int t = 1; return t; }\n',
+        (apart:2)/'a for'-'namespace n { int i = 3; }\nint main() { for (int i = 0; i < n::i; i++); return 0; }\n'-'namespace n { int i = 3; }\nint main() { for (int i__1 = 0; i__1 < n::i; i__1++); return 0; }\n',
+        (apart:2)/'a parameter'-'namespace n { int t = 3; }\nint f(int t) { return n::t + t; }\n'-'namespace n { int t = 3; }\nint f(int t__1) { return n::t + t__1; }\n',
+        (apart:2)/'a using in a block inside brings another'-'namespace n { int t = 3; }\nint main() { int t = 1; { using n::t; t++; } return t; }\n'-'namespace n { int t = 3; }\nint main() { int t__1 = 1; { using n::t; t++; } return t__1; }\n',
+        (apart:2)/'an enumerator that its enumeration names, no change'-'enum E { A = 1 };\nint main() { enum F { A = 5 }; return F::A + ::A; }\n'-'enum E { A = 1 };\nint main() { enum F { A = 5 }; return F::A + ::A; }\n',
+        enum_apart/'a block''s enumeration'-'enum E { A = 1 };\nint main() { enum E { A = 7 }; return A; }\n'-'enum E { A = 1 };\nint main() { enum E__2 { A__1 = 7 }; return A__1; }\n',
+        hoist/'a type in sizeof'-'int main() { int s = sizeof(enum E { C = 9 }) + C; return s; }\n'-'int main() { enum E { C = 9 }; int s = sizeof(enum E) + C; return s; }\n',
+        object/'an unnamed union, a struct in it'-'static union { int m; struct { int a; }; };\nint f() { int m = 1; return m + a; }\nint g() { return m; }\n'-'static union { int m; struct { int a; } s__2; } u__1;\nint f() { int m = 1; return m + u__1.s__2.a; }\nint g() { return u__1.m; }\n',
+        object/'through its namespace'-'namespace n { static union { int x; }; }\nint f() { return n::x; }\n'-'namespace n { static union { int x; } u__1; }\nint f() { return n::u__1.x; }\n',
+        class/'a class with no name'-'struct { int a; int f() { return a; } } o = { 1 };\n'-'struct t__1 { int a; int f() { return a; } };\nstruct t__1 o = { 1 };\n',
+        range/'rows'-'int g[2][3];\nint main() { int s = 0; for (auto & r : g) for (int e : r) s += e; return s; }\n'-'int g[2][3];\nint main() { int s = 0; for (unsigned long i__1 = 0; i__1 < sizeof g / sizeof * g; ++ i__1) { auto & r = g[i__1]; for (int e : r) s += e; } return s; }\n',
+        range/'one dimension, no change'-'int g[2];\nint main() { for (int e : g) return e; }\n'-'int g[2];\nint main() { for (int e : g) return e; }\n',
+        block/'a loop''s statement'-'int main() { for (;;) break; return 0; }\n'-'int main() { for (;;) { break; } return 0; }\n',
+        arrow/'a member'-'int f(struct S * p) { return p->a; }\n'-'int f(struct S * p) { return (* p).a; }\n',
+        attribute/'a hint'-'int f() { int x __attribute__((unused)) = 1; return 0; }\n'-'int f() { int x = 1; return 0; }\n',
+        unnamed_ns/'a name and a using'-'namespace { int a; }\n'-'namespace n__0 { int a; }\nusing namespace n__0;\n',
+        object/'a lambda''s parameter is its own'-'static union { int m; int k; };\nint main() { auto f = [](int m) { return m + k; }; return f(1); }\n'-'static union { int m; int k; } u__1;\nint main() { auto f = [](int m) { return m + u__1.k; }; return f(1); }\n',
+        object/'after `::'' too'-'static union { int m; };\nint main() { int m = 1; return m + ::m; }\n'-'static union { int m; } u__1;\nint main() { int m = 1; return m + ::u__1.m; }\n',
+        range/'a vector of vectors is no array'-'int main() { V < V < int > > m; m[3][0] = 9; for (auto & r : m) f(r); }\n'-'int main() { V < V < int > > m; m[3][0] = 9; for (auto & r : m) f(r); }\n',
+        tag_apart/'an object of its type''s name'-'int main() { enum class s { t = 5 }; int s = 9; return s + (int) s::t; }\n'-'int main() { enum class s__1 { t = 5 }; int s = 9; return s + (int) s__1::t; }\n',
+        space_apart/'a member of its name'-'namespace n { enum class n { t = 5 }; int v; }\nint main() { return (int) n::n::t + n::v; }\n'-'namespace n__1 { enum class n { t = 5 }; int v; }\nint main() { return (int) n__1::n::t + n__1::v; }\n',
+        using/'the address of a path'-'namespace n { int v; }\nint main() { int * w = & n::v; return * w + n::v; }\n'-'namespace n { int v; }\nint main() { using n::v; int * w = & v; return * w + v; }\n',
+        using/'a path alone, no change'-'namespace n { int v; }\nint main() { int w = n::v; return w; }\n'-'namespace n { int v; }\nint main() { int w = n::v; return w; }\n',
+        (using:2)/'a path in a block'-'namespace n { int v; }\nint main() { int w = n::v; return w; }\n'-'namespace n { int v; }\nint main() { using n::v; int w = v; return w; }\n',
+        (using:2)/'not beside a local of the name'-'namespace n { int v; }\nint main() { int v = 1; return n::v; }\n'-'namespace n { int v; }\nint main() { int v = 1; return n::v; }\n',
+        ref_init/'in ( )'-'namespace n { int v; }\nint main() { int & w(n::v); return w; }\n'-'namespace n { int v; }\nint main() { int & w = n::v; return w; }\n',
+        ref_init/'a function is none'-'struct S { };\nint & w(S);\n'-'struct S { };\nint & w(S);\n',
+        value/'an enumerator'-'enum { t = 11 };\nint main() { const auto & r = t; return r; }\n'-'enum { t = 11 };\nint main() { const auto r = t; return r; }\n'
+        ]), ( sp_prefix(R, Rp), atomic_list_concat(['$', Rp, fresh], G), nb_setval(G, 0), ( sp_said(R, A, X0), sp_words(A, _, Xw), sp_pass(R, Xw, Xv), ( ground(Xv) -> X = X0 ; X = 'a word with no line' ) -> true ; X = none ), format(atom(Nm), 'the rule ~w: ~w', [R, L]), check(Nm, X, B) )),
+    mend_less([apart:2, tag:1, value:1], [apart:2, tag:1], Less), check('a rule that loses a program goes back to its narrower condition, or out', Less, [apart:1, value:1]),
+    sw_names_all(As), ( member(N1, As), sw_why(N1, []) -> W1 = N1 ; W1 = none ), check('each rule has its reason in the language''s words', W1, none).
+
+%% a rule is a claim, and the reference says whether it holds: one that is right, and one that is wrong on purpose
+p_mend_proof(D) :-
+    sw_data(Ts), nb_setval('$sw_data', [t(same(plus_minus, [c, cpp], tail, ['+', r(R)], ['-', r(R)], [], 'a sum is a difference'), ['R' = R])|Ts]),
+    format(atom(W), '~w/proof', [D]),
+    same_prove([hoist, plus_minus], [p(one, c, [], D, 'int main(void) { int s = sizeof(enum E { C = 9 }) + C; return s - 13; }\n'), p(two, c, [], D, 'int main(void) { return 0 + 0; }\n'), p(three, c, [], D, 'int main(void) { return __LINE__ + 1; }\n')], [work(W), jobs(2), ref(clang, 'clang++')], Prs),
+    nb_setval('$sw_data', Ts), findall(pr(N, S, K, Bs), ( member(proof(N, S, K, Bad), Prs), findall(Id-V, member(bad(Id, V, _), Bad), Bs) ), Got),
+    check('a rule is proved by the reference, a wrong one is found', Got, [pr(hoist, 1, 0, []), pr(plus_minus, 1, 0, [one-differs])]).
+
+p_mend_words :-
+    mend_lined('int a = 3;\nn::t += b;', Ws),
+    ( pipeline_rep([w(1, int, key), w(1, a, word), w(1, '=', sign), w(1, 3, number), w(1, ';', sign), w(2, n, word), w(2, ':', sign), w(2, ':', sign), w(2, t, word), w(2, '+=', sign), w(2, b, word), w(2, ';', sign)], Ws, R1) -> true ; R1 = none ),
+    check('a translator''s words, by its own list: the line, the word, the kind, `::'' as two', R1, tok(w, 3, 2, 3, 1, [keyword-key, mark-sign, name-word, number-number], ['::'-':'])),
+    ( pipeline_rep([t(a), t('=')], Ws, R2) -> true ; R2 = none ), check('another program''s list is not this one''s', R2, none),
+    sw_code([attribute, typedef], all, R1-lang(cpp), zz_, [pass/2], Cs),
+    findall(c(PI, C1, Vs), ( member(c(PI, C1, Vs), Cs), PI == zz_tail/3 ), Ts), sw_text(Ts, TCs), atom_codes(T, TCs), atomic_list_concat([L1, L2|_], '\n', T),
+    check('a rule''s clause in that translator''s words', L1, 'zz_tail(typedef, [w(L, typedef, key), w(_, K, key), B, w(_, T, word), w(_, \';\', sign)|R], [w(L, K, key), w(L, T, word), B, w(L, \';\', sign)|R]) :-'),
+    check('with its conditions', L2, '    lang(cpp), memberchk(K, [struct, union, class, enum]), B = g(w(_, \'{\', sign), _, _), zz_no_name_in(B, T).'),
+    ( member(c(zz_nodes/5, (zz_nodes([w(_, ':', _), w(_, ':', _)|_], _, [w(_, '::', _)|_], _, _) :- _), _), Cs) -> A3 = joined ; A3 = apart ), check('two marks are one in its tree', A3, joined).
+
+p_mend_toy(D) :-
+    format(atom(Mk), 'mkdir -p ''~w/f'' ''~w/w''', [D, D]), proc_run(Mk, 10000, _, 0),
+    P1 = 'typedef struct { int a; } T;\nint main() { T t = { 3 }; return t.a - 3; }\n', P2 = 'namespace n { int t = 3; }\nint main() { int t = 1; return n::t - 3; }\n', P3 = 'int main() { return 0; }\n',
+    current_prolog_flag(executable, Me), setenv('TOY_COCOLOG', Me), unsetenv('COCOLOG'), unsetenv('LLVM'),
+    format(atom(Wk), '~w/seek', [D]), ( seek('coding/repo/toy', [work(Wk), jobs(2), seconds(3)], Sk) -> true ; Sk = [] ),
+    ( member(p(_, _, _, Skt), Sk), ( sub_atom(Skt, _, _, _, 'n::f(f)') ; sub_atom(Skt, _, _, _, '= 0.5') ) -> Ak = there ; findall(T0, member(p(_, _, _, T0), Sk), Ak) ), check('the loop finds a fault beside the translator''s own programs by itself', Ak, there),
+    format(atom(W), '~w/w', [D]), ( mend('coding/repo/toy', [p(one, cpp, [], P1), p(two, cpp, [], P2), p(three, cpp, [], P3)], [work(W), jobs(2)], M) -> true ; M = none ),
+    ( M = mended(Fs, Ids, Rs, Plan, Lost, Tree) -> true ; true ),
+    check('the faults: one refused, one wrong; what is right is none', Fs, [f(one, refused), f(two, wrong)]),
+    ( nonvar(Plan), Plan = plan(PI, Arg, _, _, Rep, Own, Lang, Pre) -> true ; true ),
+    check('the place is found, with the words'' form', PI-Arg-Rep, toy_unit/2-1-tok(w, 3, 2, 3, 1, [keyword-key, mark-sign, name-word, number-number], ['::'-':'])),
+    check('the globals that tell the program''s own file and C++, new names', [Own, Lang, Pre], [nb_current('$toy_in', []), nb_current('$toy_lang', cpp), toy_alike_]),
+    check('the rules, the fewest, with the narrowest condition', Rs, [typedef:1, apart:2]), check('both are mended, nothing is lost', Ids-Lost, [one, two]-[]),
+    ( nonvar(Tree), format(atom(Pa), 'cd ''~w'' && grep -c ''^+toy_alike_'' mend.patch && head -3 tree/library/toy_read.pl | tail -1 && diff -r base/test tree/test', [W]), proc_run(Pa, 10000, O, S) -> atom_codes(OA, O) ; OA = none, S = none ),
+    ( S == 0, atomic_list_concat([NA, L3|_], '\n', OA), atom_number(NA, NL), NL > 20, L3 == 'toy_unit(WordsR, unit(Out)) :-' -> A5 = there ; A5 = OA ), check('the change is there as a patch, at the place''s head', A5, there),
+    %% a form is lost: by the rule, as the translator is right in the rule's own text; then by a translator that is not
+    ( nonvar(Tree), mend_blame([], [], ['two-1'], [p('two-1', cpp, [], P2)], [apart:2], Bl1) -> true ; Bl1 = none ), check('a lost form whose new text the translator has right is the rule''s fault', Bl1, ['two-1']),
+    format(atom(Bx), 'cd ''~w'' && cp -r base basex && sed -i ''2i for a; do case $a in (*.cpp) grep -q t__ "$a" && { echo "$a:1: error: no such name"; exit 1; } ;; esac; done'' basex/bin/cicilang++', [W]), proc_run(Bx, 10000, _, _),
+    ( nb_getval('$md', md(W0, _, T9, J9)), atom_concat(W0, '/basex', BX), nb_setval('$md', md(W0, BX, T9, J9)), mend_blame([], [], ['two-1'], [p('two-1', cpp, [], P2)], [apart:2], Bl2) -> true ; Bl2 = none ),
+    ( atom_concat(W, '/found/1.cpp', Fd), exists_file(Fd), read_file_to_codes(Fd, FdC), atom_codes(FdA, FdC), sub_atom(FdA, _, _, _, 't__') -> Kp = kept ; Kp = none ), check('... where the translator has that text wrong too the fault is its own, and the text is kept', Bl2-Kp, []-kept),
+    format(atom(Rm), 'rm -rf ''~w''', [D]), proc_run(Rm, 60000, _, _).
 
 %% 2.100.0: what was done and what comes next, for the user (status.pl)
 test_status :-
