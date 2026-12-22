@@ -1,7 +1,7 @@
 # The two goals
 
 Written 2026-12-22, at reasoning 2.101.0, from the owner's words; the evidence
-through 2.102.0:
+through 2.103.0:
 
 > The way you guide agent to correct these four points should be the part of
 > loop itself. Goal A -- Make coding agents more efficient. [...] Goal B --
@@ -72,7 +72,7 @@ until 2.102.0 (stage 7, below).
 | diagnose failures | the fault finder over facts (fault.pl); since 2.101.0 a failing program made small, with the neighbour that is right; since 2.102.0 the form of the same meaning that is right, which names the rule | |
 | finish | done, open or broken for each piece of the breakdown (wbs.pl) | |
 
-**Stage 7: a repair from a minimal pair** (2.102.0). The review leaves two
+**Stage 7: a repair from a minimal pair** (2.102.0, 2.103.0). The review leaves two
 programs one unit apart, one right and one wrong. The first plan was to rank
 the clauses that answered for one and not for the other, and to try the
 changes a clause of that kind takes. Its first step was measured before the
@@ -91,27 +91,26 @@ finds where and in what form the translator has a program's words, writes the
 rule as the translator's own code, and runs the faults and the repository's
 programs before and after (`coding/repo/mend.pl`).
 
-| measured, no model called | faults | mended |
-|---|---|---|
-| the 54 that 1.6.193 mended, seven rules made with them in view | 54 | 43, before the check over the repository's programs |
-| 1.6.194's that the review had found, the rules as they were | 14 | 6 |
-| twelve programs written by hand around one of them, the rules as they were | 12 | 7 |
-| the same 26 after five rules more, which what stayed open had named | 26 | 23 |
-| 9 that the loop then found by itself (seek.pl), nobody having seen them | 9 | 3 |
+| measured, no model called, the repository's own programs checked | faults | mended by 2.102.0 | by 2.103.0 |
+|---|---|---|---|
+| 1.6.192's that 1.6.193 mended | 54 | 33 at most | 44 |
+| 1.6.194's that the review and a person had found | 26 | 23 | 25 |
+| 9 that the loop then found by itself (seek.pl) | 9 | 3 | 6 |
+| nine more that its own check uncovered, in twelve programs | 12 | 1 | 12 |
+| 18 found afterwards with another seed, no rule made for them | 18 | 7 | 10 |
 
-The last two rows are one run of 15 minutes: six rules, none of the repository's
-4 032 programs lost, 230 of 504 forms beside the faults right that were not,
-none lost. Among the faults is one that 1.6.194 itself had made. Where a rule
-loses a program the loop asks the reference who is at fault: of fifteen, one was
-the rule's, and fourteen left texts that show nine more faults of the translator,
-two or three lines each, that its own list does not name (NOTDONE.md).
+The middle rows are one run of 19 minutes: eleven rules, none of the
+repository's 4 032 programs lost, 397 of 733 forms beside the faults right that
+were not, none lost. Where a rule loses a program the loop asks the reference who
+is at fault. Where it is the translator, the lost program is a fault nobody had
+found, and the loop tries its other rules on it before it takes one back.
 
-So some four in ten of what it has not seen, and nine in ten after a round of
-knowledge. What a round needs is knowledge of the language, not of the
-translator: a rule is a sentence of the standard with its condition, and the
-reference compiler proves or refuses it before it is used (`same_prove.pl`),
-whoever wrote it. The place, the form of the words, the code, the tests and the
-choice are the loop's.
+What a round needs is knowledge of the language, not of the translator: a rule
+is a sentence of the standard with its condition, and the reference compiler
+proves or refuses it before it is used (`same_prove.pl`), whoever wrote it. The
+place, the form of the words, the code, the tests and the choice are the loop's.
+A rule carries over to programs nobody has seen, not to other kinds of fault:
+of the last 18 the ten are kinds the rules knew, the eight are not.
 
 **Next, in this order:** the change finished as a step of the repository's own
 (its tests, its version, its notes, the commit); the programs of an item of

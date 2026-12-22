@@ -10,8 +10,8 @@ out of this file; when a release finds a new one, it comes here.
   a timeout of its own; nothing checks that it does.
 - **Two programs side by side are not measured** (2.99.0): the client says when
   both results are there, not when each came.
-- **The loop mends a translator, what is open** (2.102.0). The rules are over a
-  program's words, before it is parsed: a fault that needs a type or an
+- **The loop mends a translator, what is open** (2.102.0). The rules are over
+  a program's words, before it is parsed: a fault that needs a type or an
   overload's choice has no rule there, and the pass of the tree after it is
   not written. The change is a patch: the tests' own files, the reader's
   version, the notes and the commit are not the loop's yet (finalize.pl does
@@ -19,13 +19,12 @@ out of this file; when a release finds a new one, it comes here.
   shows in a message (`t__1`), and a type's in what `typeid` prints. A rule
   that is missing is named by the form that is right, and is written by hand:
   asking a model for an equivalence of the language, proved by the reference
-  (same_prove.pl), is the next step. A rule is a layer before the translator, not a
-  repair of the clause at fault. The programs kept in `DIR/found` are the next
-  run's faults, but a person starts it; two rules they ask for are not written (a
-  type defined in an object's declaration defined before it, which would give
-  `tag` back; `enum F e` for `F e`). The damage check is slow where many programs
-  change (247 of cicilang's: 9 minutes). And the translator must be written in
-  Prolog.
+  (same_prove.pl), is the next step. A rule is a layer before the translator,
+  not a repair of the clause at fault. The programs kept in `DIR/found` are
+  the next run's faults: since 2.103.0 the rules there are are tried on them
+  in the same run, but a rule that is missing waits for a person. The damage
+  check is slow where many programs change (247 of cicilang's: 9 minutes). And
+  the translator must be written in Prolog.
 - **An earlier compaction of the conversation** (cicilang's 1.6.193): calls past
   500 000 tokens cost $0.18 each, after the compaction $0.12. A lower
   `limit.context` in the client's configuration makes it earlier; what the
@@ -199,12 +198,23 @@ out of this file; when a release finds a new one, it comes here.
   it with no error: it reads the guarded header apart from the includer's
   macros; `cicilang -E` of it answers in 0.30 s. What could answer it:
   cicilang's side, then the headers of a built swipl 9.0.4 as -I's.
-- **Found for cicilang 1.6.194 by the loop** (2.102.0; each checked against
-  clang; its repository is not this one's to change). Wrong with no word:
-  `int &v = n::v;` binds to itself (1.6.193 refused it); `decltype(::r) b =
-  ::o; b = 9;` with `int &r = o` leaves `o` as it was, and so does
-  `decltype((::o)) d = ::o; d++;`; an object file has `.ctors` where clang's
-  has `.init_array`, so lld makes no object of a namespace. Refused:
+- **Found for cicilang 1.6.194 by the loop** (2.102.0, 2.103.0; each checked
+  against clang; its repository is not this one's to change). Wrong with no
+  word, and open:
+  - `int v = 1; namespace n { int k() { return v; } int v = 9; }`: k() is 9, a
+    name that the namespace declares only after its use; a function, an
+    enumerator and a type too;
+  - `namespace m { enum class n { t = 5 }; } namespace n { enum { t = 11 }; }`:
+    `n::t` is 5;
+  - `double ceil(double x) { return x + 3; }` of the program's own is not
+    called: `ceil(4.0)` is 4;
+  - an object file has `.ctors` where clang's has `.init_array`, so lld makes no
+    object of a namespace.
+
+  Wrong with no word, and mended by the loop's own change (2.103.0): `int &v =
+  n::v;` binds to itself (1.6.193 refused it); `decltype(::r) b = ::o; b = 9;`
+  with `int &r = o` leaves `o` as it was, and so does `decltype((::o)) d = ::o;
+  d++;`. Refused, and mended by it:
   - `struct S { int m() { enum F { A = 2 }; F e = A; return e; } };` (unknown
     type name 'F', in every member function and lambda; `enum F e` is right);
   - `struct A { struct B { int a; int f() { return a; } }; B in; } x = { { 4 } };`

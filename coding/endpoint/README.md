@@ -920,6 +920,12 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.103.0:
+
+- **`tools/mend.sh` keeps a rule that uncovers another fault** of the compiler
+  where one of its other rules mends that one: it tries them on the lost
+  programs before it takes a rule back, and begins the check anew.
+
 Since 2.102.0:
 
 - **A translator is mended with no model** (`tools/mend.sh`, `coding/repo/mend.pl`):

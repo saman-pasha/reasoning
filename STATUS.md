@@ -12,6 +12,85 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.103.0: the loop mends what its own check uncovers
+
+2.102.0's check had shown nine faults of cicilang 1.6.194 that nobody had asked
+about, each in a program of two or three lines. Each has a form of the same
+meaning that the compiler already had right, and four more sentences of the
+language say those forms by the wrong ones (`coding/repo/same_rules.pl`):
+
+* **`defined`**: a class defined in the declaration of its objects may be
+  defined before it (`struct T { int a; } a, b;`);
+* **`function`**: a class may declare one static member function more, which
+  nobody calls: 1.6.194 loses the member functions of a class inside a class
+  that has none;
+* **`key`**: an enumeration's name and that name after `enum` are one type;
+* **`bare`**: `::o` is `o` where nothing else in the program is an `o`.
+
+**The loop** (`coding/repo/mend.pl`, `same_write.pl`'s pass):
+
+* A rule is not taken back at once (`mend_wider`). Where it loses a program and
+  the reference says that the translator has another fault there, the rules not
+  yet taken, and wider conditions of those taken, are tried on the lost programs
+  after the others. Where they give programs back, all go on together and the
+  check begins anew, twice in a run at most. Of rules that give as much back the
+  one that changes the fewest of the repository's programs is taken. The toy
+  translator has a case: naming a class uncovers a fault, `defined` mends it, and
+  the two are kept.
+* The rule that loses a program is found by running each alone on the lost ones
+  (`mend_alone`). 2.102.0 guessed it where a program has macros, and took
+  `hoist` back for what `apart` had done.
+* The pass over a program runs again while it changes something, three times at
+  most: `apart` gives a local another name, and only then `::i` may be `i`.
+* A program that asks how a type is spelled (`typeid`, `__PRETTY_FUNCTION__`)
+  keeps every name.
+* `using` changes only the statements that need it, not all after it: a smaller
+  change loses less.
+
+**Conditions made exact.** 2.102.0's rules were proved over the programs of a
+run, with the conditions the run had chosen. Asked now over cicilang's 4 029
+programs and forms beside them, each with its widest condition, the reference
+refused or cicilang lost eleven kinds of place, each a test now: `__attribute__`
+and `_BitInt` read as names a program declares; a `static const struct { } x;`
+cut after its body; `S` in `pair<const S, int> p` read as an object; the braces
+of a value read as a body; a declaration that begins with `decltype`; a path
+after `using namespace`; `p` in `n::p->a` and in `s.p->a`; a tag and an object
+of one name, where C and C++ do not agree; `T T;`; and two programs that the
+language refuses which `object` made good (an unnamed union that a lambda
+captures, one of the file with no `static`). With them the reference confirms
+971 of the programs and forms asked, for all 21 rules, and refuses none.
+
+2.102.0's 43 of the 54 older faults were counted before the check over the
+repository's programs. With the check two of its rules went back and 33 were
+left (that run was stopped there): these conditions were why.
+
+**Measured, no model asked**, the repository's check included:
+
+| faults | in number | right with 2.102.0's change | with 2.103.0's |
+|---|---|---|---|
+| 1.6.194's that the review and a person had found | 26 | 23 | 25 |
+| 9 that the loop then found by itself | 9 | 3 | 6 |
+| the nine that its check uncovered, in twelve programs | 12 | 1 | 12 |
+| 18 found afterwards with another seed, no rule made for them | 18 | 7 | 10 |
+| 1.6.192's 54 | 54 | 33 at most | 44 |
+
+The last row is one run of 23 minutes over 1.6.192: eight rules, none of its
+3 922 programs lost and one of them right that was not, 442 of 866 forms beside
+the faults right that were not, none lost. The first three rows are one run of 19
+minutes, with no hand in it: eleven rules
+chosen; one of the repository's programs lost, the reference asked, the
+translator at fault; two rules that give it back, the one that changes fewer
+programs taken (`bare` everywhere: 50, `using` everywhere: more than that); the
+check again: none of 4 032 programs lost, 397 of 733 forms beside the faults
+right that were not, none lost. The change is a layer of 620 lines before the
+parser, a file of its own and three lines in two others.
+
+Of the 18 the ten are mostly faults of a kind the rules had been made for, in
+programs nobody had seen; the eight that stay open are kinds that were not: so a
+rule carries over to other programs, not to other faults. Three of the eight are
+wrong with no word (NOTDONE.md), the first of them in three lines: `int v = 1;
+namespace n { int k() { return v; } int v = 9; }` returns 9.
+
 ## 2.102.0: the loop mends a translator by itself
 
 GOALS.md's stage 7: a fault in existing code, with no source to carry over,

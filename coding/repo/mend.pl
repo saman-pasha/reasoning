@@ -27,7 +27,9 @@
 %%                  back to a narrower condition, or out, and what is left is
 %%                  measured again. Where one is lost the reference is asked
 %%                  whether the rule is wrong there or the translator has
-%%                  another fault, which is then kept in Dir/found
+%%                  another fault, which is then kept in Dir/found; the other
+%%                  rules are tried on such a program before one is taken
+%%                  back
 %%   what is left   a fault that stays open is tried in the wider set of forms
 %%                  that c_same.pl has: a form that is right names the rule
 %%                  that the writer's data lacks
@@ -59,7 +61,7 @@ mend(Repo0, Ps, Opts, mended(Faults, Ids, Rules, Plan, Lost, Tree)) :-
     mend_say('the faults', []),
     mend_judge(Base, Ps, V0), findall(f(Id, V), ( member(Id-V, V0), V \== ok, V \== invalid ), Faults), findall(P, ( member(P, Ps), P = p(Id, _, _, _), memberchk(f(Id, _), Faults) ), Fs),
     length(Ps, NP), length(Fs, NF), mend_say('~w programs, ~w of them wrong or refused', [NP, NF]),
-    mend_names(Only, Names), sp_ready(Names),
+    mend_names(Only, Names), sp_ready(Names), nb_setval('$md_names', Names), nb_setval('$md_wider', 0), nb_setval('$md_before', []),
     mend_plan(Fs, Names, Plan), Plan = plan(PI, Arg, HF, HL, Rep, Own, Lang, Prefix), mend_say('the place: ~w, argument ~w, ~w:~w~n   a word: ~q~n   the program''s own file: ~q; C++: ~q~n   the code''s names: ~w...', [PI, Arg, HF, HL, Rep, Own, Lang, Prefix]),
     mend_rules(Fs, Names, Plan, Rules1, Ids1), length(Ids1, N1), mend_say('the rules ~w: ~w mended', [Rules1, N1]),
     mend_checked(Fs, Rules1, Plan, Max, Tree, Rules, Ids, Lost),
@@ -180,7 +182,7 @@ mend_word(C) :- char_code(C, K), ( c_word_start(K) ; c_digit(K) ), !.
 
 %% what the file says of itself: each rule in the language's words
 mend_head(Rs, Mod, Cs) :-
-    findall(L, ( member(N:_, Rs), sw_why(N, Ws), nth1(I, Ws, Wy), ( I =:= 1 -> format(atom(L), '%%   ~w~t~16|~w~n', [N, Wy]) ; format(atom(L), '%%~t~16|~w~n', [Wy]) ) ), Ls), atomic_list_concat(Ls, LA),
+    findall(L, ( member(N:_, Rs), sw_why(N, Ws), nth1(I, Ws, Wy), ( I =:= 1 -> format(atom(L), '%%   ~w~t~18|~w~n', [N, Wy]) ; format(atom(L), '%%~t~18|~w~n', [Wy]) ) ), Ls), atomic_list_concat(Ls, LA),
     format(codes(Cs), '%% ~w.pl -- FORMS THAT THE LANGUAGE SAYS BY OTHERS: each rule writes one form of a program''s words as another of the~n%% same meaning, before the words are parsed. Written by the reasoning loop (coding/repo/mend.pl); no word of a rule''s~n%% clause is a program''s: a form is known by its shape.~n~w~n', [Mod, LA]).
 
 %% ---- the rules chosen --------------------------------------------------------------------------------------------
@@ -198,11 +200,11 @@ mend_alone(R, FWs, Plan, Ok) :-
 
 %% a rule that mends nothing alone may do so after another: each of the rest with those taken, over what is still open
 mend_more([], _, _, _, _, Rs, Ids, Rs, Ids).
-mend_more([R|Rest], Fs, FWs, Names, Plan, Rs0, Ids0, Rs, Ids) :-
-    R = N:_, findall(P, ( member(P-Ws, FWs), P = p(Id, L, _, _), \+ memberchk(Id, Ids0), mend_after(Rs0, L, Ws, Ws1), sp_changes(R, L, Ws1) ), Hit),
+mend_more([R|Rest], Fs, FWs, Names, Plan, Rs9, Ids0, Rs, Ids) :-
+    R = N:_, findall(M0:J0, ( member(M0:J0, Rs9), M0 \== N ), Rs0), findall(P, ( member(P-Ws, FWs), P = p(Id, L, _, _), \+ memberchk(Id, Ids0), mend_after(Rs0, L, Ws, Ws1), sp_changes(R, L, Ws1) ), Hit),
     (   Hit \== [], findall(M:J, ( member(M, Names), member(M:J, [R|Rs0]) ), R1), mend_tree(R1, Plan, Tree), mend_judge(Tree, Hit, Vs), findall(Id, member(Id-ok, Vs), New), New \== []
     ->  length(New, NN), mend_say('~w with them: ~w more', [R, NN]), append(Ids0, New, Ids1), findall(S, ( member(S, Rest), S \= (N:_) ), Rest1), mend_more(Rest1, Fs, FWs, Names, Plan, R1, Ids1, Rs, Ids)
-    ;   mend_more(Rest, Fs, FWs, Names, Plan, Rs0, Ids0, Rs, Ids) ).
+    ;   mend_more(Rest, Fs, FWs, Names, Plan, Rs9, Ids0, Rs, Ids) ).
 
 %% a program's words as those taken leave them: a rule may have a place only then
 mend_after([], _, Ws, Ws).
@@ -222,38 +224,70 @@ mend_checked(Fs, Rs0, Plan, Max, Tree, Rules, Ids, Lost) :-
     mend_pool(Base, Rs0, Max, List, NAll), length(List, NL), mend_say('~w of the repository''s ~w programs have words that the rules change', [NL, NAll]),
     mend_beside(Fs, Rs0, Bs), length(Bs, NB), mend_say('~w forms beside the faults have such words too', [NB]),
     mend_proved(Rs0, List, Bs, Rs1), Rs1 \== [],
-    mend_put(Rs1, Plan, Tree), mend_judge(Tree, Fs, V1), findall(Id, member(Id-ok, V1), Ids2), mend_pool_run(Base, List, B), findall(E, ( member(E, List), E = l(F, _, _, _), \+ ( memberchk(F-X, B), memberchk(X, [late, link]) ) ), List1), mend_pool_run(Tree, List1, A), mend_judge(Base, Bs, BB), mend_judge(Tree, Bs, BA),
-    mend_compared(Fs, Rs1, Ids2, Plan, Tree, List1, B, A, Bs, BB, BA, Rules, Ids, Lost).
+    mend_put(Rs1, Plan, Tree), mend_judge(Tree, Fs, V1), findall(Id, member(Id-ok, V1), Ids2), mend_before(List, B), findall(E, ( member(E, List), E = l(F, _, _, _), \+ ( memberchk(F-X, B), memberchk(X, [late, link]) ) ), List1), mend_pool_run(Tree, List1, A), mend_judge(Base, Bs, BB), mend_judge(Tree, Bs, BA),
+    mend_compared(Fs, Rs1, Ids2, Plan, Max, Tree, List1, B, A, Bs, BB, BA, Rules, Ids, Lost).
+
+%% what the repository's compiler makes of its programs, each run once
+mend_before(List, B) :-
+    nb_getval('$md_before', B0), nb_getval('$md', md(_, Base, _, _)), findall(E, ( member(E, List), E = l(F, _, _, _), \+ memberchk(F-_, B0) ), New),
+    mend_pool_run(Base, New, B1), append(B0, B1, B2), nb_setval('$md_before', B2), findall(F-V, ( member(l(F, _, _, _), List), memberchk(F-V, B2) ), B).
 
 mend_again(Fs, Rs, Plan, Ids) :- mend_tree(Rs, Plan, T), mend_judge(T, Fs, Vs), findall(Id, member(Id-ok, Vs), Ids), length(Ids, L), mend_say('with ~w ~w are mended', [Rs, L]).
 
 %% what a rule has lost: it goes back to its next narrower condition, or out where it has none, and only the programs it
 %% had changed are run again
-mend_compared(Fs, Rs, Ids0, Plan, Tree, List, B0, A0, Bs, BB, BA, Rules, Ids, Lost) :-
+mend_compared(Fs, Rs, Ids0, Plan, Max, Tree, List, B0, A0, Bs, BB, BA, Rules, Ids, Lost) :-
     mend_sure(Tree, List, B0, A0, B, A), mend_changed(B, A, Ds0), mend_not_better(Ds0, List, A, Ds), length(Ds, ND), length(Ds0, N0), NG is N0 - ND,
     mend_say('of the repository''s programs ~w are the reference''s now and were not, ~w are not as they were: ~w', [NG, ND, Ds]),
     findall(Id, ( member(Id-V, BB), V \== ok, memberchk(Id-ok, BA) ), Gb), findall(Id, ( member(Id-ok, BB), memberchk(Id-V, BA), V \== ok ), Lb), length(Gb, NGb), length(Lb, NLb),
     mend_say('of the forms beside the faults ~w are right now and were not, ~w were and are not: ~w', [NGb, NLb, Lb]),
-    mend_blame(Ds, List, Lb, Bs, Rs, Lb1),
+    mend_blame(Ds, List, Lb, Bs, Rs, Lb1, Theirs),
     (   Ds == [], Lb1 == [], NLb =< NGb -> Rules = Rs, Ids = Ids0, Lost = []
+    ;   mend_wider(Theirs, Rs, Plan, R2) -> mend_checked(Fs, R2, Plan, Max, Tree, Rules, Ids, Lost)
     ;   findall(Ns, ( member(F, Ds), memberchk(l(F, _, _, Ns), List) ; member(Id, Lb), memberchk(p(Id, L, _, T), Bs), findall(N, ( member(N:I, Rs), sp_fires(N:I, L, T) ), Ns) ), Nss),
-        mend_culprits(Nss, Rs, Out), mend_less(Rs, Out, R1), mend_say('taken back: ~w; left: ~w', [Out, R1]), R1 \== [],
+        ( mend_alone(Ds, List, Lb1, Bs, Rs, Plan, B, Out), Out \== [] -> true ; mend_culprits(Nss, Rs, Out) ), mend_less(Rs, Out, R1), mend_say('taken back: ~w; left: ~w', [Out, R1]), R1 \== [],
         mend_again(Fs, R1, Plan, Ids1), Ids1 \== [], mend_put(R1, Plan, Tree),
         findall(l(F, Fl, L, Ns1), ( member(l(F, Fl, L, Ns), List), member(N:_, Out), memberchk(N, Ns), findall(M, ( member(M, Ns), memberchk(M:_, R1) ), Ns1) ), Some0), sort(Some0, Some),
         mend_pool_run(Tree, Some, A1), mend_newer(A, A1, A2), mend_judge(Tree, Bs, BA1),
-        mend_compared(Fs, R1, Ids1, Plan, Tree, List, B, A2, Bs, BB, BA1, Rules, Ids, Lost) ).
+        mend_compared(Fs, R1, Ids1, Plan, Max, Tree, List, B, A2, Bs, BB, BA1, Rules, Ids, Lost) ).
 
 %% who is at fault where a program is lost: the reference is asked of the rules' own text there. Where that is another
 %% program the rule is (Ours). Where it is the same and the translator, without the rules, gets that text wrong too, the
-%% rules have only uncovered a fault it had: the text is kept in Dir/found, a fault for the next run. A program of the
-%% repository is lost all the same, a form that nobody wrote is not
-mend_blame(Ds, List, Lb, Bs, Rs, Ours) :-
+%% rules have only uncovered a fault it had (Theirs): the text is kept in Dir/found, a fault for the next run. A program of
+%% the repository is lost all the same, a form that nobody wrote is not
+mend_blame(Ds, List, Lb, Bs, Rs, Ours, Theirs) :-
     nb_getval('$md', md(W, Base, _, _)),
     findall(p(F, L, Fl, Dir, A), ( member(F, Ds), memberchk(l(F, Fl, L, _), List), atomic_list_concat([Base, '/', F], P), read_file_to_codes(P, Cs), atom_codes(A, Cs), mend_dir(P, Dir) ), Ps1),
     findall(p(Id, L, Fl, W, A), ( member(Id, Lb), memberchk(p(Id, L, Fl, A), Bs) ), Ps2), append(Ps2, Ps1, Ps0), length(Ps0, NP), ( NP > 40 -> length(Ps, 40), append(Ps, _, Ps0) ; Ps = Ps0 ),
     findall(p(Id, L, Fl, T), ( member(P, Ps), P = p(Id, L, Fl, _, A), mend_right(P, Rs), sp_words(A, Pre, Ws), mend_after(Rs, L, Ws, Ws1), sp_text(Pre, Ws1, T) ), Qs),
-    mend_judge(Base, Qs, Vs), findall(Id, ( member(p(Id, L, _, T), Qs), memberchk(Id-V, Vs), memberchk(V, [wrong, refused]), mend_keep(W, L, T, K), mend_say('   ~w: right by the language, and the translator has a fault of its own there (~w): ~w', [Id, V, K]) ), Theirs),
-    findall(Id, ( member(Id, Lb), \+ memberchk(Id, Theirs) ), Ours).
+    mend_judge(Base, Qs, Vs), findall(Id, ( member(p(Id, L, _, T), Qs), memberchk(Id-V, Vs), memberchk(V, [wrong, refused]), mend_keep(W, L, T, K), mend_say('   ~w: right by the language, and the translator has a fault of its own there (~w): ~w', [Id, V, K]) ), Ids),
+    findall(p(Id, L, Fl, A), ( member(p(Id, L, Fl, _, A), Ps), memberchk(Id, Ids) ), Theirs), findall(Id, ( member(Id, Lb), \+ memberchk(Id, Ids) ), Ours).
+%% such a fault may have its own sentence of the language: the rules not yet taken, and the wider conditions of those taken,
+%% are tried after the others over what those lost, before one of them is taken back. Twice in a run at most, as the whole check begins again
+mend_wider(Theirs, Rs, Plan, R2) :-
+    Theirs \== [], nb_getval('$md_wider', K), K < 2, K1 is K + 1, nb_setval('$md_wider', K1), nb_getval('$md_names', Names),
+    findall(P-Ws, ( member(P, Theirs), P = p(_, _, _, A), sp_words(A, _, Ws) ), TWs),
+    findall(N:I, ( member(N, Names), sw_wide(N, W), between(1, W, I), \+ ( member(N:J, Rs), I =< J ) ), Rest), sp_ready(Rest),
+    mend_back(Rest, TWs, Names, Plan, Rs, R2, Back), Back \== [], length(Back, NB), length(Theirs, NT), mend_say('with ~w ~w of the ~w are right again: the check begins anew', [R2, NB, NT]).
+%% each time the rule that gives back the most; of those that give as much, the one that changes the fewest of the
+%% repository's programs
+mend_back(Rest, TWs, Names, Plan, Rs0, Rs, Back) :-
+    findall(M-t(R, R1, New), ( member(R, Rest), mend_gives(R, TWs, Names, Plan, Rs0, R1, New), length(New, K), M is -K ), Ts0), keysort(Ts0, Ts),
+    (   Ts = [M1-_|_] -> findall(T, member(M1-T, Ts), Bs0), mend_narrow(Bs0, [], Bs), mend_smallest(Bs, t(R, R1, New)), mend_say('~w gives ~w back', [R, New]),
+        findall(P-Ws, ( member(P-Ws, TWs), P = p(Id, _, _, _), \+ memberchk(Id, New) ), TW1), findall(S, ( member(S, Rest), S \== R ), Rest1),
+        ( TW1 == [] -> Rs = R1, Back = New ; mend_back(Rest1, TW1, Names, Plan, R1, Rs, Back1), append(New, Back1, Back) )
+    ;   Rs = Rs0, Back = [] ).
+mend_gives(R, TWs, Names, Plan, Rs0, R1, New) :-
+    R = N:_, findall(M:J, ( member(M:J, Rs0), M \== N ), Rs9), findall(P, ( member(P-Ws, TWs), P = p(_, L, _, _), mend_after(Rs9, L, Ws, Ws1), sp_changes(R, L, Ws1) ), Hit), Hit \== [],
+    findall(M:J, ( member(M, Names), member(M:J, [R|Rs9]) ), R1), mend_tree(R1, Plan, Tree), mend_judge(Tree, Hit, Vs), findall(Id, member(Id-ok, Vs), New), New \== [].
+%% of one rule's conditions the narrowest
+mend_narrow([], _, []).
+mend_narrow([T|Ts], Seen, Ns) :- T = t(N:_, _, _), ( memberchk(N, Seen) -> Ns = Ns1 ; Ns = [T|Ns1] ), mend_narrow(Ts, [N|Seen], Ns1).
+mend_smallest([T], T) :- !.
+mend_smallest(Ts, T) :-
+    findall(R, member(t(R, _, _), Ts), Rs), nb_getval('$md', md(_, Base, _, _)), mend_pool(Base, Rs, 1000000, List, _),
+    findall(K-I, ( nth1(I, Ts, t(N:_, _, _)), findall(x, ( member(l(_, _, _, Ns), List), memberchk(N, Ns) ), Xs), length(Xs, K) ), KIs), keysort(KIs, [K1-I1|_]), nth1(I1, Ts, T), T = t(R1, _, _),
+    length(Ts, NT), mend_say('of ~w rules that give as much ~w is the smallest: ~w programs', [NT, R1, K1]).
 %% each rule that changes the program makes the same one of it, by the reference
 mend_right(P, Rs) :-
     nb_getval('$md', md(W, _, target(_, ref(C, Cxx), _), _)), P = p(Id, _, _, _, _), mend_new(W, 'b', D), same_prove(Rs, [P], [work(D), jobs(1), ref(C, Cxx)], Prs),
@@ -275,6 +309,12 @@ mend_newer(Rs, Ns, Us) :- findall(F-V, ( member(F-V0, Rs), ( memberchk(F-V1, Ns)
 mend_less([], _, []).
 mend_less([N:I|Rs], Out, R1) :- ( \+ memberchk(N:I, Out) -> R1 = [N:I|R2] ; I > 1 -> J is I - 1, R1 = [N:J|R2] ; R1 = R2 ), mend_less(Rs, Out, R2).
 
+%% the rules that lose one of those programs when they are alone, by running them
+mend_alone(Ds, List, Lb, Bs, Rs, Plan, B, Out) :- findall(R, ( member(R, Rs), mend_loses(R, Ds, List, Lb, Bs, Plan, B) ), Out).
+mend_loses(R, Ds, List, Lb, Bs, Plan, B) :-
+    R = N:_, findall(l(F, Fl, L, Ns), ( member(F, Ds), member(l(F, Fl, L, Ns), List), memberchk(N, Ns) ), Es), findall(P, ( member(Id, Lb), member(P, Bs), P = p(Id, L, _, T), sp_fires(R, L, T) ), Ps),
+    ( Es == [], Ps == [] -> fail ; mend_tree([R], Plan, Tree) ),
+    setenv('MEND_ALONE', 1), mend_pool_run(Tree, Es, A), setenv('MEND_ALONE', 0), mend_changed(B, A, Cs), ( Cs \== [] -> true ; mend_judge(Tree, Ps, Vs), member(_-V, Vs), V \== ok -> true ).
 %% the rules that alone changed a lost program; where none did, the one that changed the most of them
 mend_culprits(Nss, Rs, Out) :-
     findall(N:I, ( member([N], Nss), memberchk(N:I, Rs) ), Os0), sort(Os0, Os1),

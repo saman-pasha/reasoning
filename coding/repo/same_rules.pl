@@ -49,7 +49,7 @@ same(block, [c, cpp], tail,
      [o(K, [for, while]), pg(H), st(S), r(R)], [o(K), pg(H), b([s(S)]), r(R)], [no_block(S)],
      'the statement of a loop is a block ([stmt.iter]/2)').
 same(arrow, [c, cpp], tail,
-     [n(X), '->', n(M), r(R)], [p(['*', n(X)]), '.', n(M), r(R)], [a_pointer(X)],
+     [n(X), '->', n(M), r(R)], [p(['*', n(X)]), '.', n(M), r(R)], [a_pointer(X), \+ [a_member(X)]],
      'p->m is (*p).m for a pointer p ([expr.ref]/2)').
 same(tag, [cpp], scope([body, file, space, class], _, Us, Us),
      [s(P), o(K, [struct, union, class]), bg(B), x(X), r(R)], [s(P), o(K), f(T, t), bg(B), x(X), r(R)], [no_word(X, ';'), no_typedef(P)],
@@ -62,7 +62,7 @@ same(hoist, [c, cpp], inner([[o(K), n(N), bg(B), ';']]),
      '... with a name, where it has none').
 same(apart, [c, cpp], scope([body], Out, Us, Us1),
      [r(U)], [r(U1)],
-     [declares(U, Ds), member(N, Ds), own_name(U, N), once_here(Us, N, Out), \+ [names_outer(U, N)], by_itself(U, Us, N), either([path_in([U], N), path_in([U|Us], N), hides([U|Us], N, Out)]), fresh(N, M), a_tag(U, N), rename(U, [], N, M, U1), rename_units(Us, N, M, Us1)],
+     [declares(U, Ds), member(N, Ds), own_name(U, N), once_here(Us, N, Out), \+ [names_outer(U, N)], by_itself(U, Us, N), \+ [two_kinds(U, Us, N)], either([path_in([U], N), path_in([U|Us], N), hides([U|Us], N, Out)]), fresh(N, M), a_tag(U, N), rename(U, [], N, M, U1), rename_units(Us, N, M, Us1)],
      'a local that hides a name may have any other name ([basic.scope.block])').
 same(apart, [c, cpp], scope([body], Out, Us, Us),
      [for, pg(H), r(S)], [for, pg(H1), r(S1)],
@@ -74,13 +74,13 @@ same(apart, [c, cpp], scope([file, space, class], Out, Us, Us),
      '... and a parameter').
 same(enum_apart, [c, cpp], scope([body], Out, Us, Us1),
      [r(U)], [r(U1)],
-     [enum_names(U, Ds), member(N, Ds), again([U|Us], N, Out), once_here(Us, N, Out), by_itself(U, Us, N), \+ [names_outer(U, N)], fresh(N, M), a_tag(U, N), rename(U, [], N, M, U1), rename_units(Us, N, M, Us1)],
+     [enum_names(U, Ds), member(N, Ds), again([U|Us], N, Out), once_here(Us, N, Out), by_itself(U, Us, N), \+ [names_outer(U, N)], \+ [two_kinds(U, Us, N)], fresh(N, M), a_tag(U, N), rename(U, [], N, M, U1), rename_units(Us, N, M, Us1)],
      'a block''s enumeration is one of its own: its name and its enumerators'' may be any others ([dcl.enum]/11, C 6.2.1)').
 same(object, [cpp], scope([body], _, Us, Us1),
-     [s(A), union, b([r(B)]), ';'], [s(A), union, b([r(B1)]), n(O), ';'], [fresh(u, O), named_members(B, [O], B1, Ms), Ms = [_|_], reach_units(Us, Ms, Us1)],
+     [s(A), union, b([r(B)]), ';'], [s(A), union, b([r(B1)]), n(O), ';'], [fresh(u, O), named_members(B, [O], B1, Ms), Ms = [_|_], \+ [captured(A, Us, Ms)], reach_units(Us, Ms, Us1)],
      'an unnamed union declares an object, whose members its names are ([class.union.anon]/1)').
 same(object, [cpp], scope([file], _, Us, Us1),
-     [s(A), union, b([r(B)]), ';'], [s(A), union, b([r(B1)]), n(O), ';'], [fresh(u, O), named_members(B, [O], B1, Ms), Ms = [_|_], reach_units(Us, Ms, Us2), reach_root_units(Us2, Ms, Us1)],
+     [s(A), union, b([r(B)]), ';'], [s(A), union, b([r(B1)]), n(O), ';'], [has(A, static), fresh(u, O), named_members(B, [O], B1, Ms), Ms = [_|_], reach_units(Us, Ms, Us2), reach_root_units(Us2, Ms, Us1)],
      '... after `::'' too, where it is the file''s').
 same(object, [cpp], scope([file], _, Us, Us1),
      [namespace, n(N), b([r(Is)])], [namespace, n(N), b([r(Js)])], [closed(N, Us), object_in(Is, Js, Ms), reach_path_units(Us, N, Ms, Us1)],
@@ -88,6 +88,15 @@ same(object, [cpp], scope([file], _, Us, Us1),
 same(class, [cpp], scope([body, file, space, class], _, Us, [[s(P), o(K), n(T), x(X), r(R)]|Us]),
      [s(P), o(K, [struct, union, class]), bg(B), x(X), r(R)], [o(K), n(T), bg(B), ';'], [no_word(X, ';'), functions(B), no_typedef(P), fresh(t, T)],
      'an unnamed class with objects is a class with a name, declared before them ([class.pre]/1)').
+same(defined, [cpp], scope([body, file, space], _, Us, [[s(P), o(K), n(T), x(X), r(R)]|Us]),
+     [s(P), o(K, [struct, union, class]), n(T), bg(B), x(X), r(R)], [o(K), n(T), bg(B), ';'], [no_word(X, ';'), no_typedef(P)],
+     'a class defined in the declaration of its objects may be defined before it ([class.pre]/1, [dcl.type.elab])').
+same(function, [cpp], scope([body, file, space, class], _, Us, Us),
+     [s(P), o(K, [struct, union, class]), n(T), b([r(B)]), r(R)], [s(P), o(K), n(T), b([static, void, n(F), p([]), ';', r(B)]), r(R)], [\+ [functions(g(none, B, none))], inner_functions(g(none, B, none)), fresh(f, F)],
+     'a class may declare one static member function more, which nobody calls ([class.static.mfct])').
+same(key, [cpp], scope([body], Out, Us, Us1),
+     [r(U)], [r(U)], [enum_tag(U, N), once_here(Us, N, Out), \+ [a_thing(N)], a_tag([], N), keyed(Us, N, Us1)],
+     'an enumeration''s name and that name after `enum'' are the same type ([dcl.type.elab])').
 same(range, [cpp], scope([body], _, Us, Us),
      [r(U)], [r(U1)], [loop_of_rows(U, U1)],
      'a loop over the rows of an array is one over their numbers, and a row has its type ([stmt.ranged]/1)').
@@ -99,11 +108,14 @@ same(space_apart, [cpp], scope([file], _, Us, Us1),
      [namespace, n(N), b([r(Is)])], [namespace, n(M), b([r(Js)])], [has_name(Is, N), fresh(N, M), space_inside(Is, N, M, Js), respace(Us, N, M, Us1)],
      'a namespace may have any other name than its member ([namespace.def])').
 same(using, [cpp], scope([body], Out, Us, [[r(U1)]|Us1]),
-     [r(U)], [using, n(N), '::', n(M), ';'], [path_of_space(U, N, M), either([addressed(U, [N, '::', M]), true]), \+ [memberchk(own(M), Out)], unused([U|Us], M), off_path([U|Us], N, M, [U1|Us1])],
+     [r(U)], [using, n(N), '::', n(M), ';'], [path_of_space(U, N, M), either([mode(K, addressed), mode(K, asked), mode(K, any)]), fits(K, U, [N, '::', M]), \+ [memberchk(own(M), Out)], unused([U|Us], M), off_paths([U|Us], K, N, M, [U1|Us1])],
      'a using-declaration brings a namespace''s name into a block ([namespace.udecl])').
 same(using, [cpp], scope([body], Out, Us, [[r(U1)]|Us1]),
-     [r(U)], [using, '::', n(M), ';'], [path_of_file(U, M), either([addressed(U, ['::', M]), true]), \+ [memberchk(own(M), Out)], unused([U|Us], M), off_file([U|Us], M, [U1|Us1])],
+     [r(U)], [using, '::', n(M), ';'], [path_of_file(U, M), either([mode(K, addressed), mode(K, asked), mode(K, any)]), fits(K, U, ['::', M]), \+ [memberchk(own(M), Out)], unused([U|Us], M), off_files([U|Us], K, M, [U1|Us1])],
      '... and one of the file''s own').
+same(bare, [cpp], scope([body], Out, Us, Us),
+     [r(U)], [r(U1)], [path_of_file(U, M), only_there(M, Out), either([mode(K, addressed), mode(K, asked), mode(K, any)]), fits(K, U, ['::', M]), off_files([U], K, M, [U1])],
+     '`::'' and a name that nothing else in the program has is that name ([basic.lookup.unqual])').
 same(ref_init, [cpp], scope([body, file, space], _, Us, Us),
      [s(A), '&', n(R), p([e(E)]), ';'], [s(A), '&', n(R), '=', s(E), ';'], [type_last(A), an_object(E)],
      'a reference initialized in ( ) is one with = ([dcl.init.ref])').
@@ -117,16 +129,25 @@ same(value, [cpp], scope([body, file, space], _, Us, Us),
 %% ---- the pass --------------------------------------------------------------------------
 
 code(pass/2, [
-    (x_pass(Ts0, Ts) :- ( x_wanted(Ts0) -> x_tree(Ts0, Ns0), x_before(Ns0), x_walk(Ns0, file, [], Ns), x_flat(Ns, Ts) ; Ts = Ts0 ))]).
-before(twice, [again/3, find_rows/1]).
+    (x_pass(Ts0, Ts) :- ( x_wanted(Ts0), \+ x_spelled(Ts0) -> x_rounds(3, Ts0, Ts) ; Ts = Ts0 ))]).
+%% a rule may have its place only after another: again while something changes, three times at most
+code(rounds/3, [
+    (x_rounds(K, Ts0, Ts) :- x_tree(Ts0, Ns0), x_before(Ns0), x_walk(Ns0, file, [], Ns), x_flat(Ns, Ts1), ( ( Ts1 == Ts0 ; K =< 1 ) -> Ts = Ts1 ; K1 is K - 1, x_rounds(K1, Ts1, Ts) ))]).
+%% a program that asks how a type or a function is spelled keeps every name
+code(spelled/1, [
+    (x_spelled(Ts) :- member(leaf(_, W, _), Ts), memberchk(W, [typeid, '__PRETTY_FUNCTION__', '__FUNCSIG__']), !)]).
+before(twice, [again/3, find_rows/1, only_there/2]).
 before(paths, [path_in/2]).
 before(find_rows, [loop_of_rows/2]).
 before(find_pointers, [a_pointer/1]).
+before(find_members, [a_member/1]).
 before(find_used, [closed/2]).
 before(find_spaces, [path_of_space/3]).
 before(find_types, [a_type/1]).
 before(find_objects, [an_object/1]).
 before(find_enumerators, [a_value/1]).
+before(find_parameters, [only_there/2, a_thing/1]).
+before(find_things, [two_kinds/3, a_thing/1]).
 code(wanted/1, [
     (x_wanted(Ts) :- member(leaf(_, W, _), Ts), x_key(W), !)]).
 
@@ -167,7 +188,11 @@ code(kind/3, [
         ;   member(leaf(_, W, _), P), memberchk(W, [struct, class, union, enum]) -> K = class
         ;   member(leaf(_, W, _), P), memberchk(W, [namespace, extern]) -> K = space
         ;   P = [leaf(_, W, _)|_], memberchk(W, ['=', ',', return]) -> K = group
+        ;   x_valued(P) -> K = group
         ;   K = body ))]).
+%% ... values: after a name, a type or an array's brackets, where no function's `->' stands before
+code(valued/1, [
+    (x_valued([T|R]) :- ( T = leaf(name, _, _) ; T = leaf(_, W, _), memberchk(W, ['>', int, char, short, long, double, float, unsigned, signed, bool]) ; T = g(leaf(_, '[', _), _, _), R = [leaf(name, _, _)|_] ), \+ member(leaf(_, '->', _), R), !)]).
 code(tails/2, [
     x_tails([], []),
     (x_tails(Ns0, Ns) :- x_tail(_, Ns0, Ns1), Ns1 \== Ns0, !, x_tails(Ns1, Ns)),
@@ -198,10 +223,11 @@ code(body_ends/2, [
     (x_body_ends(A, R) :-
         \+ ( R = [leaf(_, N, _)|_], memberchk(N, [else, catch, ';', ',', ')', '=', '.', '->']) ),
         (   A == [] -> true
+        ;   append(B, [leaf(_, W, _)|_], A), memberchk(W, [struct, class, union, enum]), \+ member(g(leaf(_, '(', _), _, _), B) -> fail
         ;   last(A, leaf(_, F, _)), memberchk(F, [struct, class, union, enum, typedef, return]) -> fail
         ;   member(leaf(_, '=', _), A) -> fail
         ;   A = [g(leaf(_, '(', _), _, _)|_] -> true
-        ;   member(leaf(_, W, _), A), memberchk(W, [namespace, extern, else, do, try, const, noexcept, override, final]) -> true ))]).
+        ;   member(leaf(_, W1, _), A), memberchk(W1, [namespace, extern, else, do, try, const, noexcept, override, final]) -> true ))]).
 
 %% ---- statements, elements ----------------------------------------------------------------------
 
@@ -248,7 +274,7 @@ code(type_word/1, [
     (x_type_word(W) :- memberchk(W, [int, char, short, long, double, float, unsigned, signed, bool, void, auto, const, volatile, static, constexpr, struct, class, union, enum, wchar_t, char8_t, char16_t, char32_t, '_Bool', register, thread_local, typename,
                                       extern, inline, typedef, mutable, virtual, friend, template]))]).
 code(type_start/2, [
-    (x_type_start(leaf(keyword, W, _), _) :- x_type_word(W)),
+    (x_type_start(leaf(_, W, _), _) :- ( W == decltype ; x_type_word(W) ), !),
     (x_type_start(leaf(name, _, _), [_, T|_]) :- ( T = leaf(name, _, _) ; T = leaf(_, W, _), memberchk(W, ['::', '<', '*', '&', const]) ), !)]).
 %% auto [a, b]
 code(binding/2, [
@@ -263,8 +289,10 @@ code(own_name/2, [
 %% no other unit of the list declares an N, as a type or as an object
 code(once_here/3, [
     (x_once_here(Us, N, Out) :- \+ memberchk(own(N), Out), \+ ( member(V, Us), x_declared(V, N) ))]).
-%% a name's scope begins after its declarator, an enumerator's after its value: an N there is the one outside
+%% a name's scope begins after its declarator, an enumerator's after its value: an N there is the one outside, and so is the
+%% type of `N N;'
 code(names_outer/2, [
+    (x_names_outer(U, N) :- ( append(H, [leaf(_, E, _)|_], U), memberchk(E, ['=', ';', ',']) -> true ; H = U ), append(_, [leaf(name, N, _)|R], H), member(leaf(name, N, _), R)),
     (x_names_outer(U, N) :- append(_, [leaf(name, N, _)|R], U), x_in_dimensions(R, N)),
     (x_names_outer(U, N) :- append(_, [leaf(_, enum, _)|R], U), member(g(leaf(_, '{', _), Is, _), R), append(P, [leaf(name, N, _)|Q], Is), ( x_mentions(P, N) ; Q = [leaf(_, '=', _)|V], x_element(V, E, _), x_mentions(E, N) ))]).
 code(in_dimensions/2, [
@@ -278,17 +306,36 @@ code(by_itself/3, [
 code(path_by/3, [
     (x_path_by(U, E, N) :- append(_, [leaf(name, E, _), leaf(_, '::', _), leaf(name, N, _)|_], U)),
     (x_path_by(U, E, N) :- member(g(_, Is, _), U), x_path_by(Is, E, N))]).
+%% U defines a type N, some object is an N too, and an N stands bare in the units after: which of the two it is, C and C++
+%% do not agree (C 6.2.3)
+code(two_kinds/3, [
+    (x_two_kinds(U, Us, N) :- append(_, [leaf(_, K, _), leaf(name, N, _)|R], U), memberchk(K, [enum, struct, union, class]), member(g(leaf(_, '{', _), _, _), R), nb_getval('$x_things', Ts), memberchk(N, Ts), nb_setval('$x_tag', none), member(V, Us), x_says(V, [], N), !)]).
+%% an object, a function or a parameter of the program is an N
+code(a_thing/1, [
+    (x_a_thing(N) :- ( nb_getval('$x_things', Ts), memberchk(N, Ts) ; nb_getval('$x_parameters', Ps), memberchk(N, Ps) ), !)]).
+code(find_things/1, [
+    (x_find_things(Ns) :- findall(N, x_thing_of(Ns, N), Ts0), sort(Ts0, Ts), nb_setval('$x_things', Ts)),
+    (x_thing_of(Ns, N) :- x_units(Ns, Us), member(U, Us), U = [T|_], x_type_start(T, U), x_declarator(U, N)),
+    (x_thing_of(Ns, N) :- member(g(_, Is, _), Ns), x_thing_of(Is, N))]).
 %% N is the name of a type that U defines, or not: kept for x_bare/3
 code(a_tag/2, [
     (x_a_tag(U, N) :- ( append(_, [leaf(_, K, _), leaf(name, N, _)|R], U), memberchk(K, [enum, struct, union, class]), member(g(leaf(_, '{', _), _, _), R) -> T = N ; T = none ), nb_setval('$x_tag', T))]).
 %% each declarator's name, before its `=': a type, a `*' or a `,' stands before it, and what follows a declarator after it;
 %% where a class is defined, after its body
 code(declarator/2, [
+    (x_declarator(U, N) :- append(H, [leaf(_, decltype, _), _|R], U), \+ member(leaf(_, '=', _), H), !, x_declarator_(R, leaf(keyword, auto, 0), N)),
     (x_declarator(U, N) :- ( append(H, [G|R], U), G = g(leaf(_, B, _), _, _), memberchk(B, ['{', '(']) -> true ; H = [], R = U ), ( B == '{', member(leaf(_, K, _), H), memberchk(K, [struct, class, union, enum]), \+ member(leaf(_, '=', _), H) -> x_declarator_(R, G, N) ; x_declarator_(U, none, N) )),
     (x_declarator_([leaf(_, '=', _)|R], _, N) :- !, append(_, [leaf(_, ',', _)|R1], R), !, x_declarator_(R1, leaf(mark, ',', 0), N)),
-    (x_declarator_([T|R], P, N) :- T = leaf(K, W, _), K == kind(name), x_typed(P), R = [X|_], ( X = g(_, _, _) ; X = leaf(_, E, _), memberchk(E, [';', '=', ',', ':']) ), N = W),
+    (x_declarator_([leaf(_, '<', _)|R], P, N) :- P = leaf(name, _, _), x_angle(R, 1, G, R1), !, x_declarator_(R1, G, N)),
+    (x_declarator_([T|R], P, N) :- T = leaf(K, W, _), K == kind(name), \+ x_reserved(W), x_typed(P), R = [X|_], ( X = g(_, _, _) ; X = leaf(_, E, _), memberchk(E, [';', '=', ',', ':']) ), N = W),
     (x_declarator_([G, X|_], P, N) :- G = g(leaf(_, '(', _), [leaf(_, A, _)|Is], _), memberchk(A, ['&', '&&', '*']), x_typed(P), X = g(_, _, _), last(Is, leaf(name, N, _))),
     (x_declarator_([T|R], _, N) :- x_declarator_(R, T, N))]).
+%% a word of the compiler's own, `__attribute__' or `_BitInt': no name that a program declares ([lex.name]/3, C 7.1.3)
+code(reserved/1, [
+    (x_reserved(W) :- ( sub_atom(W, 0, 2, _, '__') ; sub_atom(W, 0, 1, _, '_'), sub_atom(W, 1, 1, _, C), C @>= 'A', C @=< 'Z' ), !)]).
+%% to the end of a template's arguments
+code(angle/4, [
+    (x_angle([T|R], D, G, R1) :- \+ T = leaf(_, ';', _), ( T = leaf(_, '<', _) -> E is D + 1 ; T = leaf(_, '>', _) -> E is D - 1 ; T = leaf(_, '>>', _) -> E is D - 2 ; E = D ), ( E =< 0 -> G = T, R1 = R ; x_angle(R, E, G, R1) ))]).
 code(typed/1, [
     x_typed(g(leaf(_, '{', _), _, _)),
     (x_typed(leaf(K, P, _)) :- ( K == kind(keyword), \+ memberchk(P, [return, goto, new, delete, throw, case, sizeof, enum, struct, union, class, namespace, using]) ; K == kind(name) ; memberchk(P, ['*', '&', '&&', '>', ',']) ), !)]).
@@ -378,8 +425,17 @@ code(holds/6, [
 code(to_body/3, [
     (x_to_body(Ns, S, Q) :- append(A, [G|Q], Ns), G = g(leaf(_, '{', _), _, _), \+ ( Q = [leaf(_, ',', _)|_] ; Q = [g(leaf(_, '{', _), _, _)|_], member(leaf(_, ':', _), A) ), !, \+ ( member(leaf(_, W, _), A), memberchk(W, [';', '=']) ), append(A, [G], S))]).
 %% an unnamed union among the units of a namespace, and n::M where the path names it
+code(has/2, [
+    (x_has(A, W) :- member(leaf(_, W, _), A), !)]).
+%% a lambda after it names a member: it cannot capture an unnamed union, and the program is none ([expr.prim.lambda.capture]);
+%% one that is static is not captured
+code(captured/3, [
+    (x_captured(A, Us, Ms) :- \+ member(leaf(_, static, _), A), member(U, Us), x_lambda_in(U, Is), member(M-_, Ms), x_mentions(Is, M), !)]).
+code(lambda_in/2, [
+    (x_lambda_in(Ns, Is) :- append(_, [g(leaf(_, '[', _), _, _)|R], Ns), ( R = [g(leaf(_, '{', _), Is, _)|_] ; R = [g(leaf(_, '(', _), _, _)|R1], append(_, [g(leaf(_, '{', _), Is, _)|_], R1) )),
+    (x_lambda_in(Ns, Is) :- member(g(_, Js, _), Ns), x_lambda_in(Js, Is))]).
 code(object_in/3, [
-    (x_object_in(Is, Js, Ms) :- x_units(Is, Us), append(P, [U|Q], Us), append(A, [leaf(K, union, L), g(O, B, C), E], U), O = leaf(_, '{', _), E = leaf(_, ';', _), !,
+    (x_object_in(Is, Js, Ms) :- x_units(Is, Us), append(P, [U|Q], Us), append(A, [leaf(K, union, L), g(O, B, C), E], U), O = leaf(_, '{', _), E = leaf(_, ';', _), x_has(A, static), !,
         x_fresh(u, N), x_named_members(B, [N], B1, Ms), x_reach_units(Q, Ms, Q1), append(A, [leaf(K, union, L), g(O, B1, C), leaf(name, N, L), E], V), append(P, [V|Q1], Vs), append(Vs, Js))]).
 code(reach_path_units/4, [
     x_reach_path_units([], _, _, []),
@@ -473,20 +529,35 @@ code(addressed/2, [
     (x_addressed(U, Ws) :- member(g(_, Is, _), U), x_addressed(Is, Ws), !),
     x_begins([], _),
     (x_begins([W|Ws], [leaf(_, W, _)|R]) :- x_begins(Ws, R))]).
+%% ... or a decltype asks what they are, or stands before the object they make, or an index follows them
+code(asked/2, [
+    (x_asked(U, Ws) :- x_addressed(U, Ws), !),
+    (x_asked(U, Ws) :- append(_, [leaf(_, decltype, _), g(_, Is, _)|R], U), ( x_within(Is, Ws) ; x_within(R, Ws) ), !),
+    (x_asked(U, Ws) :- append(P, R, U), x_begins(Ws, R), length(Ws, K), length(Bs, K), append(Bs, [g(leaf(_, '[', _), _, _)|_], R), \+ last(P, leaf(_, '::', _)), !),
+    (x_asked(U, Ws) :- member(g(_, Is, _), U), x_asked(Is, Ws), !)]).
+code(within/2, [
+    (x_within(Is, Ws) :- append(_, R, Is), x_begins(Ws, R), !),
+    (x_within(Is, Ws) :- member(g(_, Js, _), Is), x_within(Js, Ws), !)]).
 %% the namespaces the program has
 code(find_spaces/1, [
     (x_find_spaces(Ns) :- findall(N, ( append(_, [leaf(_, namespace, _), leaf(name, N, _), g(leaf(_, '{', _), _, _)|_], Ns) ), Ss0), sort(Ss0, Ss), nb_setval('$x_spaces', Ss))]).
-%% N::M in U, a namespace's member, the first; ::M, the file's
+%% each N::M in U, a namespace's member; each ::M, the file's
 code(path_of_space/3, [
-    (x_path_of_space(U, N, M) :- \+ U = [leaf(_, using, _)|_], \+ U = [leaf(_, namespace, _)|_], nb_getval('$x_spaces', Ss), Ss \== [], x_path_at(U, Ss, N, M), !)]).
+    (x_path_of_space(U, N, M) :- \+ U = [leaf(_, using, _)|_], \+ U = [leaf(_, namespace, _)|_], nb_getval('$x_spaces', Ss), Ss \== [], x_path_at(U, Ss, N, M))]).
 code(path_at/4, [
-    (x_path_at(U, Ss, N, M) :- append(P, [leaf(name, N, _), leaf(_, '::', _), leaf(name, M, _)|R], U), memberchk(N, Ss), \+ last(P, leaf(_, '::', _)), \+ R = [leaf(_, '::', _)|_]),
+    (x_path_at(U, Ss, N, M) :- append(P, [leaf(name, N, _), leaf(_, '::', _), leaf(name, M, _)|R], U), memberchk(N, Ss), \+ ( last(P, leaf(_, Q, _)), memberchk(Q, ['::', using, namespace]) ), \+ R = [leaf(_, '::', _)|_]),
     (x_path_at(U, Ss, N, M) :- member(g(_, Is, _), U), x_path_at(Is, Ss, N, M))]).
 code(path_of_file/2, [
-    (x_path_of_file(U, M) :- \+ U = [leaf(_, using, _)|_], x_file_path(U, M), !)]).
+    (x_path_of_file(U, M) :- \+ U = [leaf(_, using, _)|_], x_file_path(U, M))]).
 code(file_path/2, [
-    (x_file_path(U, M) :- append(P, [leaf(_, '::', _), leaf(name, M, _)|R], U), \+ ( last(P, leaf(_, Q, _)), ( x_name_word(Q) ; Q == '>' ) ), \+ R = [leaf(_, '::', _)|_]),
+    (x_file_path(U, M) :- append(P, [leaf(_, '::', _), leaf(name, M, _)|R], U), \+ ( last(P, leaf(_, Q, _)), ( x_name_word(Q) ; memberchk(Q, ['>', using, namespace]) ) ), \+ R = [leaf(_, '::', _)|_]),
     (x_file_path(U, M) :- member(g(_, Is, _), U), x_file_path(Is, M))]).
+%% M is a name of the file that no list, no parameter and no class of the program has too
+code(only_there/2, [
+    (x_only_there(M, Out) :- memberchk(M, Out), \+ memberchk(own(M), Out), nb_getval('$x_twice', Ds), \+ memberchk(M, Ds), nb_getval('$x_parameters', Ps), \+ memberchk(M, Ps))]).
+code(find_parameters/1, [
+    (x_find_parameters(Ns) :- findall(N, ( x_round(Ns, G), x_parameters(G, Ds), member(N, Ds) ), Ps0), sort(Ps0, Ps), nb_setval('$x_parameters', Ps)),
+    (x_round(Ns, G) :- member(G1, Ns), G1 = g(leaf(_, O, _), Is, _), ( O == '(', G = G1 ; x_round(Is, G) ))]).
 %% no unit says M bare
 code(unused/2, [
     (x_unused(Us, M) :- nb_setval('$x_tag', M), \+ ( member(U, Us), x_says(U, [], M) ))]).
@@ -494,16 +565,26 @@ code(says/3, [
     (x_says([g(_, Is, _)|_], _, M) :- x_says(Is, [], M)),
     (x_says([leaf(_, M, _)|Ns], P, M) :- x_bare(P, M, Ns)),
     (x_says([T|Ns], P, M) :- x_nearer(T, P, P1), x_says(Ns, P1, M))]).
-code(off_path/4, [
-    x_off_path([], _, _, []),
-    (x_off_path([U|Us], N, M, [V|Vs]) :- x_off(U, none, N, M, V), x_off_path(Us, N, M, Vs)),
+%% how much of a path's uses a rule takes: where an address is taken, where a type is asked too, or all
+code(mode/2, [
+    x_mode(K, K)]).
+code(fits/3, [
+    (x_fits(addressed, U, Ws) :- x_addressed(U, Ws)),
+    (x_fits(asked, U, Ws) :- x_asked(U, Ws)),
+    x_fits(any, _, _)]).
+%% the units that fit, with the bare name; the path stays right in the others
+code(off_paths/5, [
+    x_off_paths([], _, _, _, []),
+    (x_off_paths([U|Us], K, N, M, [V|Vs]) :- ( x_fits(K, U, [N, '::', M]) -> x_off(U, none, N, M, V) ; V = U ), x_off_paths(Us, K, N, M, Vs))]).
+code(off_files/4, [
+    x_off_files([], _, _, []),
+    (x_off_files([U|Us], K, M, [V|Vs]) :- ( x_fits(K, U, ['::', M]) -> x_offf(U, ';', M, V) ; V = U ), x_off_files(Us, K, M, Vs))]).
+code(off/5, [
     x_off([], _, _, _, []),
     (x_off([g(O, Is, C)|Ns], _, N, M, [g(O, Js, C)|Ms]) :- !, x_off(Is, none, N, M, Js), x_off(Ns, none, N, M, Ms)),
     (x_off([leaf(_, N, _), leaf(_, '::', _), T|Ns], P, N, M, [T|Ms]) :- T = leaf(_, M, _), P \== '::', \+ Ns = [leaf(_, '::', _)|_], !, x_off(Ns, M, N, M, Ms)),
     (x_off([T|Ns], _, N, M, [T|Ms]) :- T = leaf(_, W, _), x_off(Ns, W, N, M, Ms))]).
-code(off_file/3, [
-    x_off_file([], _, []),
-    (x_off_file([U|Us], M, [V|Vs]) :- x_offf(U, ';', M, V), x_off_file(Us, M, Vs)),
+code(offf/4, [
     x_offf([], _, _, []),
     (x_offf([g(O, Is, C)|Ns], _, M, [g(O, Js, C)|Ms]) :- !, x_offf(Is, ';', M, Js), x_offf(Ns, ')', M, Ms)),
     (x_offf([leaf(_, '::', _), T|Ns], P, M, [T|Ms]) :- T = leaf(_, M, _), \+ x_name_word(P), \+ P == '>', \+ Ns = [leaf(_, '::', _)|_], !, x_offf(Ns, M, M, Ms)),
@@ -514,6 +595,26 @@ code(off_file/3, [
 %% a class's body with a member function
 code(functions/1, [
     (x_functions(g(_, Is, _)) :- append(_, [leaf(name, _, _), g(leaf(_, '(', _), _, _), X|_], Is), ( X = g(leaf(_, '{', _), _, _) ; X = leaf(_, W, _), memberchk(W, [const, noexcept, ';', override, '->']) ), !)]).
+%% ... or with a class inside it that has one
+code(inner_functions/1, [
+    (x_inner_functions(g(_, Is, _)) :- append(_, [leaf(_, K, _)|R], Is), memberchk(K, [struct, union, class]), ( R = [G|_] ; R = [leaf(name, _, _), G|_] ), G = g(leaf(_, '{', _), _, _), ( x_functions(G) ; x_inner_functions(G) ), !)]).
+%% the enumeration that U defines by a name
+code(enum_tag/2, [
+    (x_enum_tag(U, N) :- append(_, [leaf(_, enum, _)|R0], U), ( R0 = [leaf(_, K, _)|R1], memberchk(K, [class, struct]) -> true ; R1 = R0 ), R1 = [leaf(name, N, _)|R2], member(g(leaf(_, '{', _), _, _), R2), !)]).
+%% N is `enum N' where it stands as a type: nothing that it could be an object of before it, and after it a name, a `*' or
+%% its like, or the end of a cast
+code(keyed/3, [
+    x_keyed([], _, []),
+    (x_keyed([U|Us], N, [V|Vs]) :- x_key_in(U, [], N, V), x_keyed(Us, N, Vs))]).
+code(key_in/4, [
+    x_key_in([], _, _, []),
+    (x_key_in([T|Ns], _, N, [T|Ns]) :- T = leaf(_, using, _), x_brings(Ns, N), !),
+    (x_key_in([G|Ns], P, N, [G1|Ms]) :- G = g(O, Is, C), !, ( x_has_own(G, P, N) -> G1 = G ; x_key_in(Is, [], N, Js), G1 = g(O, Js, C) ), x_key_in(Ns, [g(O, [], C)|P], N, Ms)),
+    (x_key_in([T|Ns], P, N, Ms) :- T = leaf(_, W, L), ( W == N, x_bare(P, N, Ns), x_as_type(P, Ns) -> Ms = [leaf(keyword, enum, L), T|Ms1] ; Ms = [T|Ms1] ), x_nearer(T, P, P1), x_key_in(Ns, P1, N, Ms1))]).
+code(as_type/2, [
+    (x_as_type(P, Ns) :-
+        \+ ( P = [leaf(K, W, _)|_], ( K == kind(name) ; memberchk(W, ['*', '&', '&&', '>', int, char, long, short, unsigned, signed, float, double, bool, void, auto, operator, typename, goto]) ) ),
+        ( Ns == [] ; Ns = [leaf(K1, W1, _)|_], ( K1 == kind(name) ; memberchk(W1, ['*', '&', '&&', '>', ',', const, volatile]) ) ), !)]).
 %% ... and none of that name
 code(no_name_in/2, [
     (x_no_name_in(g(_, Is, _), N) :- \+ member(leaf(name, N, _), Is))]).
@@ -542,6 +643,13 @@ code(find_pointers/1, [
     (x_star_of(Ns, N, Y) :- member(g(O, Is, C), Ns), ( O = leaf(_, '(', _) -> append(Is, [C], Js) ; Js = Is ), x_star_of(Js, N, Y))]).
 code(a_pointer/1, [
     (x_a_pointer(X) :- nb_getval('$x_pointers', Ps), memberchk(X, Ps))]).
+%% the names that stand after `::', `.' or `->' somewhere
+code(find_members/1, [
+    (x_find_members(Ns) :- findall(N, x_member_of(Ns, N), Ms0), sort(Ms0, Ms), nb_setval('$x_members', Ms)),
+    (x_member_of(Ns, N) :- append(_, [leaf(_, D, _), leaf(name, N, _)|_], Ns), memberchk(D, ['::', '.', '->'])),
+    (x_member_of(Ns, N) :- member(g(_, Is, _), Ns), x_member_of(Is, N))]).
+code(a_member/1, [
+    (x_a_member(X) :- nb_getval('$x_members', Ms), memberchk(X, Ms))]).
 
 %% a name that no program has: one with `__' in it is the implementation's ([lex.name]/3)
 code(fresh/2, [
