@@ -920,6 +920,18 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.99.0:
+
+- **Each shell call goes out with a timeout from measured times**
+  (`times.pl`): the longest run and twice it again for a program measured
+  before, ten minutes for a new one, two minutes and its sleeps for a look.
+  The agent's own number stands between the longest run and that. Where the
+  tool says that a command past its timeout goes on in the background, a
+  timeout may be lowered; elsewhere it is only raised. The times are kept in
+  `CODING_ENDPOINT_TIMES` (`~/.local/state/coding-endpoint/times.jsonl`; `off`
+  for none): the repository, the programs' names and the seconds, never a
+  command's text.
+
 Since 2.98.0:
 
 - **The prompt cache is kept while a tool runs** (`keepalive.pl`,
@@ -1280,6 +1292,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `claim_run.pl` | one check, read, refused or run apart in a process of its own |
 | `closing.pl` | the closing check: the rules a change leaves open, asked once a turn (since 2.85.0) |
 | `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
+| `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |
 | `work.pl` | a turn that ends with nothing done: the repository's state as the turn began, and the question for the breakdown (since 2.97.0) |
 | `tools/look.sh`, `tools/look.pl` | many look-ups in one call: definitions and uses, an item's commits and names, the rules on a subject |

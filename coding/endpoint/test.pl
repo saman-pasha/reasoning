@@ -137,6 +137,7 @@ main :-
     test_economy,
     test_work,
     test_keepalive,
+    test_times,
     test_tools,
     test_compare,
     test_compare_fixture,
@@ -2729,6 +2730,85 @@ test_economy :-
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% 2.99.0: each command's timeout from measured times (times.pl)
+test_times :-
+    os_pid(Pid),
+    format(atom(D), '/tmp/ep_time_test_~w', [Pid]),
+    format(atom(File), '~w/s/times.jsonl', [D]),
+    setenv('CODING_ENDPOINT_TIMES', File), unsetenv('CODING_ENDPOINT_REPO'),
+    ep_time_reset,
+    %% what a command runs
+    forall(member(C-W, [
+        'cd x && grep -n foo a.c | head -3; git status --short'-runs([], 0, false),
+        'cat > a.sh <<\'E\'\nmake all\nsleep 50\nE\nsh a.sh > log 2>&1; tail -3 log'-runs(['sh:a.sh'], 0, false),
+        'cat <<-X && make -j4 CC=clang schema\n\tsh no.sh\n\tX\necho "make test; sh q.sh" # sh c.sh'-runs(['make:schema'], 0, false),
+        'DRIVER_ONLY=\'a b|c\' HOME=$PWD/h timeout -k 5 600 bash test/driver.sh 2>&1 | grep -c ok'-runs(['bash:driver.sh+DRIVER_ONLY'], 0, false),
+        'python3 - <<PY\nimport os\nPY\npython3 -c "print(1)"; python3 -I tools/run.py x; python3 -m unittest -q'-runs(['python3:run.py', 'python3:unittest'], 0, false),
+        './cocolog -s test/run.pl -- lint && /usr/bin/cocolog -s x.pl'-runs(['cocolog:run.pl lint', 'cocolog:x.pl'], 0, false),
+        'sleep 90; tail -5 out; sleep 1m'-runs([], 150, false),
+        'sh gate.sh & wait; echo done'-runs(['sh:gate.sh'], 0, true),
+        'tail --pid=77 -f /dev/null'-runs([], 0, true),
+        'while pgrep x; do sleep 5; done'-runs([], 5, true),
+        't() { bash p.sh $1; }; for f in a b; do t $f; done; x=$(sh q.sh); y=$((1 << 3))'-runs(['bash:p.sh', 'sh:q.sh'], 0, false),
+        'bash -c "cd a; make"; eval "sh z.sh"'-runs([make, 'sh:z.sh'], 0, false),
+        'if [ -x b ]; then ./b >out 2>/dev/null <in; fi; case $x in (a) ls;; b|c) q1 x ;; *) q2;; esac; q3'-runs([b, q1, q2, q3], 0, false) ]),
+      ( ep_time_command(C, G), format(atom(L), 'the programs of: ~w', [C]), check(L, G, W) )),
+    %% the room each has
+    findall(M, ( member(E-G2, [unknown-none, unknown-900000, unknown-60000, look(0)-none, look(240)-none, look(240)-300000, wait-5400000, wait-none,
+                               known(40, 5)-none, known(40, 5)-3600000, known(40, 5)-20000, known(40, 5)-90000, known(7, 1)-none, known(800, 3)-900000, known(800, 3)-3600000, known(2500, 1)-none]),
+                 ep_time_ms(E, G2, 120000, background, M) ), Ms),
+    check('the timeouts, where a command past its own goes on in the background', Ms,
+          [600000, 600000, 60000, 120000, 300000, 300000, 1800000, 600000, 120000, 120000, 120000, 90000, 600000, 900000, 1700000, 3400000]),
+    findall(M, ( member(E-G2, [unknown-none, unknown-900000, look(0)-none, known(40, 5)-3600000, known(40, 5)-20000, known(200, 5)-none]), ep_time_ms(E, G2, 120000, stopped, M) ), Ms2),
+    check('and where it would be stopped: only ever raised', Ms2, [600000, 900000, 120000, 3600000, 120000, 600000]),
+    %% a reply's calls take theirs, and the results are measured
+    Shell = json([type-function, function-json([name-shell, description-'Commands still running after their timeout move to the background.',
+             parameters-json([type-object, properties-json([command-json([type-string]), timeout-json([type-integer, description-'Optional timeout in milliseconds (default 120000).'])])])])]),
+    Body = json([tools-[Shell]]),
+    ep_time_test_reply([c1-'{"command":"sh gate.sh; echo \\"\\u00e9\\\\n\\"","workdir":"/w"}'], R1),
+    ep_time_reply(Body, R1, Q1), ep_time_test_args(Q1, A1),
+    check('a call of an unknown program goes out with ten minutes, the rest of it as it was', A1,
+          [json([command-'sh gate.sh; echo "\u00e9\\n"', workdir-'/w', timeout-600000])]),
+    proc_sleep(1200),
+    ep_time_results([json([role-user, content-x]), json([role-tool, tool_call_id-c1, content-ok])]),
+    ( ep_time_runs('-', 'sh:gate.sh', [S1]), S1 > 1, S1 < 4 -> T1 = measured ; findall(X, ep_time_runs(_, _, X), T1) ),
+    check('its result is its time', T1, measured),
+    ep_time_test_reply([c2-'{"command":"sh a.sh"}', c3-'{"command":"sh b.sh"}'], R2),
+    ep_time_reply(Body, R2, _), ep_time_results([json([role-tool, tool_call_id-c2, content-ok]), json([role-tool, tool_call_id-c3, content-ok])]),
+    ( ep_time_runs('-', 'sh:a.sh', _) -> T2 = kept ; T2 = none ),
+    check('two programs side by side: neither is measured', T2, none),
+    ep_time_test_reply([c4-'{"command":"sh long.sh","timeout":300000}'], R3),
+    ep_time_reply(Body, R3, Q3), ep_time_results([json([role-tool, tool_call_id-c4, content-'The command did not finish within its timeout of 300 seconds and was moved to the background.'])]),
+    ( ep_time_runs('-', 'sh:long.sh', V3) -> true ; V3 = none ), ( Q3 == R3 -> E3 = same ; E3 = changed ),
+    check('the agent''s own number under the room stands; a run that passed its timeout is kept as one', E3-V3, same-[over(300)]),
+    ep_time_longest('-', ['sh:long.sh'], S4, _), check('it takes twice that, until one has ended', S4, 600),
+    ep_time_test_reply([c5-'{"command":"ls -l"}', c6-'{"command":"npm run dev","background":true}'], R5), ep_time_reply(Body, R5, Q5),
+    ( Q5 == R5 -> E5 = same ; E5 = changed ), check('a look with no timeout and a call in the background go out as they are', E5, same),
+    %% the file, read by the next process
+    ep_time_keep('-', 'sh:gate.sh', 44.96),
+    ep_time_reset, ep_time_load,
+    findall(K-Vs, ep_time_runs('-', K, Vs), KVs0), msort(KVs0, KVs),
+    ( KVs = ['sh:gate.sh'-[45.0, G1], 'sh:long.sh'-[over(300.0)]], number(G1) -> T6 = read ; T6 = KVs ),
+    check('the times are read back from their file', T6, read),
+    %% the note, once a session
+    ep_time_note(s1, N1), ep_time_keep('-', 'sh:gate.sh', 99), ep_time_note(s1, N1b), ep_time_note(s2, N2),
+    ( sub_atom(N1, _, _, _, 'The longest runs measured in this repository: `sh:long.sh` 600 s, `sh:gate.sh` 45 s.') -> T7 = yes ; T7 = N1 ),
+    ( N1 == N1b -> T8 = same ; T8 = other ), ( sub_atom(N2, _, _, _, '`sh:gate.sh` 99 s') -> T9 = yes ; T9 = N2 ),
+    check('the note names the longest runs; a session keeps the one it began with', T7-T8-T9, yes-same-yes),
+    setenv('CODING_ENDPOINT_TIMES', off),
+    ep_time_reply(Body, R1, Q9), ( Q9 == R1 -> T10 = same ; T10 = changed ), check('CODING_ENDPOINT_TIMES=off sets nothing', T10, same),
+    unsetenv('CODING_ENDPOINT_TIMES'), ep_time_reset,
+    format(atom(Clean), 'rm -rf ''~w''', [D]), proc_run(Clean, 60000, _, _),
+    !.
+
+ep_time_test_reply(Cs, R) :-
+    findall(json([id-I, type-function, function-json([name-shell, arguments-A])]), member(I-A, Cs), Calls),
+    json_codes(json([choices-[json([index-0, message-json([role-assistant, content- @(null), tool_calls-Calls]), finish_reason-tool_calls])]]), R).
+
+ep_time_test_args(R, As) :-
+    json_parse(R, json(P)), memberchk(choices-[json(C)|_], P), memberchk(message-json(M), C), memberchk(tool_calls-Calls, M),
+    findall(A, ( member(json(K), Calls), memberchk(function-json(F), K), memberchk(arguments-T, F), atom_codes(T, Cs), json_parse(Cs, A) ), As).
 
 %% 2.98.0: the prompt cache kept while a tool runs (keepalive.pl), over a
 %% backend that answers every request with a tool call and keeps each body.

@@ -17,6 +17,7 @@
 :- use_module('coding/endpoint/economy.pl').
 :- use_module('coding/endpoint/work.pl').
 :- use_module('coding/endpoint/keepalive.pl').
+:- use_module('coding/endpoint/times.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -1967,7 +1968,11 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                 ep_frame_guide(Guide0, Guide1),
                 %% (2.93.0) fewer replies, and the instruction files as
                 %% CODING_ENDPOINT_INSTRUCTIONS says (economy.pl)
-                ep_economy_guide(Guide1, Guide2),
+                ep_economy_guide(Guide1, Guide2a),
+                %% (2.99.0) how long the last calls took, and the times
+                %% measured here (times.pl)
+                ( Aside == false -> ignore(catch(ep_time_results(Messages), _, true)) ; true ),
+                ep_time_guide(Request, Body, Guide2a, Guide2),
                 ep_instructions(Messages0, Messages0i),
                 %% (2.94.0) the look-ahead's notes after their tool results
                 ep_lookahead(Request, Messages0i, Messages0a),
@@ -2020,12 +2025,16 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                             ToolCount, Status0, RespK, RespC),
             %% (2.85.0) a reply that ends the turn: the repository's
             %% closing rules the change has not met (closing.pl)
-            ep_closing_reply(Request, Body1, Alias, Aside, ToolCount, Status0, RespC, Resp),
+            ep_closing_reply(Request, Body1, Alias, Aside, ToolCount, Status0, RespC, RespL),
+            %% (2.99.0) each shell call with its timeout (times.pl)
+            ( Aside == false, Status0 =:= 200, catch(ep_time_reply(Body1, RespL, RespT), _, fail) -> Resp = RespT ; Resp = RespL ),
             %% (2.98.0) a tool call goes out: the cache is kept while it runs
             ignore(catch(ep_keep_start(Request, Status0, Resp), _, true)),
             %% (2.70.2) a reply the endpoint asked for again (a continuation,
             %% the claims' note) was made in another conversation
-            ignore(ep_thinking_unkeep(Resp0, Resp)),
+            %% (2.99.0) but one whose calls only took their timeouts was not:
+            %% a thinking block binds what stands before it
+            ignore(ep_thinking_unkeep(Resp0, RespL)),
             ignore(( ep_instructions_whole(Messages), ep_thinking_drop(Resp) )),
             (   Status =:= 200, Stream == true
             ->  (   catch(ep_sse(Resp, Alias, Sse), _, fail)

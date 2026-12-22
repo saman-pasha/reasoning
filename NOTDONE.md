@@ -4,6 +4,12 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+- **A program that never ends inside a script** is seen only when the whole
+  script passes its timeout (2.99.0): the endpoint measures commands, not
+  the processes a command starts. The agent is told to give each such program
+  a timeout of its own; nothing checks that it does.
+- **Two programs side by side are not measured** (2.99.0): the client says when
+  both results are there, not when each came.
 - **The forms beside a change are the agent's to find** (the cicilang
   run). 2.97.1's note asks for them, and the agent ran 66 files on the old
   library and the new; it did not think of a name that hides another, and a
