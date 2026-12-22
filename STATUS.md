@@ -16,11 +16,11 @@ them, and the steps. Change it as the work moves.
 
 The owner, after a test program that never ended held a cicilang run for 20
 minutes: "I think reasoning endpoint should estimate time for any command and
-set appropriate timeout". The 419 shell commands of ten recorded runs say
+set appropriate timeout". The 390 shell commands of nine recorded sessions say
 that the agent's own timeouts were wrong both ways: half the commands take
-under 0.1 s, five met the default of two minutes and went on in the
-background (one of them was then looked at in five more calls of the model),
-and two that never ended had 15 minutes and an hour.
+under 0.1 s, three met the default of two minutes and went on in the
+background (one of them was then looked at in three more calls of the
+model), and two that never ended had 15 minutes and an hour.
 
 No model is asked. The endpoint reads which programs a command starts,
 measures each from the reply that calls to the request that brings its
@@ -31,12 +31,12 @@ look (`coding/endpoint/times.pl'). The agent reads the longest times at a
 session's start, and that a program its scripts start needs a timeout of its
 own.
 
-The ten runs' commands replayed in their order, each learned from after it
+The nine sessions' commands replayed in their order, each learned from after it
 is judged:
 
 | | commands past their timeout | of them normal ones | that never end |
 |---|---|---|---|
-| the agent's timeouts | 5 | 4 | 1, and 1 stopped by hand at 21 minutes of 60 |
+| the agent's timeouts | 4 | 3 | 1, and 1 stopped by hand at 21 minutes of 60 |
 | the endpoint's | 2 | 0 | 2, after 10 and 15 minutes |
 
 A command past its timeout is not stopped in OpenCode: it goes on in the

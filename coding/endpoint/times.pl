@@ -2,11 +2,11 @@
 %%
 %% The owner, after a test program that never ended held cicilang's group
 %% run for 20 minutes: "I think reasoning endpoint should estimate time for
-%% any command and set appropriate timeout". Over the 419 shell commands of
-%% ten recorded runs the agent's own timeouts were wrong both ways. Five
-%% commands met the default of two minutes and went on in the background,
-%% and each look at them after that was a call of the model; two that never
-%% ended had 15 minutes and an hour.
+%% any command and set appropriate timeout". Over the 390 shell commands of
+%% nine recorded sessions the agent's own timeouts were wrong both ways.
+%% Three commands met the default of two minutes and went on in the
+%% background, and each look at them after that was a call of the model; two
+%% that never ended had 15 minutes and an hour.
 %%
 %% No model is needed for it. The endpoint hands the command out and gets
 %% its result back, so it knows how long each took:
