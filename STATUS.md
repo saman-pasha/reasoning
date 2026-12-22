@@ -12,6 +12,55 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.101.0: the review is the loop's own
+
+The owner: "The way you guide agent to correct these four points should be the
+part of loop itself", and the two goals, which GOALS.md now holds with their
+measures. Over cicilang's 1.6.191 to 1.6.193 a reviewer outside the session
+had written programs beside each change, run them on clang, on the tree and on
+the tree before it, made the wrong ones small, and sent them back. No step of
+it needs a model.
+
+**`coding/repo/c_forms.pl`** makes the forms beside a C or C++ program: cut
+into tokens, a tree of brackets and units, nine rules change one place each --
+two names made one, a local that hides a name, a unit taken out, another type,
+a reference bound, a statement in a block, a loop, a lambda or a branch, two
+units in the other order, a namespace's alias, a namespace put around. No
+rule asks whether its form is a program: the reference does.
+
+**`coding/repo/review.pl`** judges them: the programs of the change and those
+the task's text gives, themselves first, then their forms, then two of them as
+one. The reference says what each prints, with -O0 and -O2 and the sanitizers
+agreeing where the tree differs. A difference is `broken` (the tree before was
+right), `wrong` (with no word) or `refused`, told once a kind, made small one
+unit or element at a time while it stays the same finding. Sixteen programs go
+to the compiler in one call (cicilang: a start of 0.3 s, then 0.025 s each),
+and only what is not right there is judged alone. The test scripts the
+instructions name are run whole where they end in two minutes.
+
+**`coding/endpoint/review_turn.pl`** puts it where an agent's turn would end:
+the endpoint makes the review's call itself, in the agent's client; findings
+go to the agent with what to do, and nothing found ends the turn with the
+agent's own words and no backend asked. Two rounds a turn.
+
+**Run on 1.6.193 as it was committed**, 404 forms of 64 programs in 80 s on a
+box under load. It found, with no model:
+
+- the form the task had given and the agent had called done
+  (`nest.in.f()`, its first finding);
+- one nobody had: `int E = 1; { enum E : long long { B = 1 }; sizeof(E) }` is
+  the outer E's size, with no word; and in an earlier round of 155 forms a
+  namespace's later typedef that changed the type of an object before it;
+- eight refusals, each a few lines.
+
+It did not find two that the reviewer had: `enum class E { t = 5 }; namespace n
+{ enum { t = 11 }; }`, whose two halves stood in no two programs it put
+together in that time, and `int &w = n::v`. The rules were written after those
+faults were known, so this is no measure of what it finds in general; the
+next change's review is.
+
+Endpoint 442 checks (a compiler with faults put in among them), version green.
+
 ## 2.100.0: what was done and what comes next, for the user
 
 The owner, after asking "Working?" of a run whose gate took a quarter of an

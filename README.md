@@ -6,6 +6,9 @@ task in words is made a program by rules, with a language model asked
 only for facts, and an agent working on a repository is helped by the
 reasoning around each of its model calls (`coding/endpoint/`).
 
+What it is for, how each goal is measured and what is proven of it is in
+[GOALS.md](GOALS.md).
+
 ## Accepted achievement: a Cocolog feature through the reasoning, at a seventh of the model's cost
 
 One feature, `implement AND-Parallelism`, was asked of the agent OpenCode

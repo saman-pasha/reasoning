@@ -139,6 +139,7 @@ main :-
     test_keepalive,
     test_times,
     test_status,
+    test_review,
     test_tools,
     test_compare,
     test_compare_fixture,
@@ -2731,6 +2732,87 @@ test_economy :-
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% 2.101.0: the review the loop makes of its own work (coding/repo/
+%% review.pl, c_forms.pl) over a compiler with faults put in: clang behind
+%% a script that refuses a lambda and reads a namespace's object beside a
+%% local of its name as the local
+test_review :-
+    p_review_forms,
+    os_pid(Pid), format(atom(D), '/tmp/ep_review_test_~w', [Pid]),
+    ( proc_run('command -v clang++ && command -v xargs && command -v git', 10000, _, 0) -> p_review_tree(D) ; format("  SKIP the review's run: no clang++, xargs or git~n") ),
+    p_review_turn,
+    !.
+
+p_review_forms :-
+    c_program('namespace n { int t = 3; }\nint main() { int k = 1; k += n::t; // x\n return k > 1 ? 0 : 1; }', Ns),
+    c_text(Ns, T), check('a program cut into tokens and set again', T, 'namespace n { int t = 3; }\nint main() { int k = 1; k += n::t; return k > 1 ? 0 : 1; }\n'),
+    c_names(Ns, Names), check('its own names', Names, [n, t, k]),
+    findall(R-N, ( c_rule(R), findall(x, c_form(R, cpp, Ns, _, _), Xs), length(Xs, N) ), RNs),
+    ( forall(( member(R1-N1, RNs), R1 \== space ), N1 > 0) -> A1 = each ; A1 = RNs ), check('each rule makes forms of it (nothing here stands at file scope beside a namespace)', A1, each),
+    findall(X, ( c_form(collide, cpp, Ns, _, V), c_text(V, X) ), Cs),
+    ( memberchk('namespace n { int t = 3; }\nint main() { int t = 1; t += n::t; return t > 1 ? 0 : 1; }\n', Cs) -> A2 = there ; A2 = Cs ),
+    check('the local under the namespace''s name', A2, there),
+    findall(X, ( c_form(alias, cpp, Ns, _, V2), c_text(V2, X) ), As), check('an alias', As, ['namespace n { int t = 3; }\nnamespace z_ = n;\nint main() { int k = 1; k += z_::t; return k > 1 ? 0 : 1; }\n']),
+    c_program('struct { struct { int a; int f() { return a; } } in; int g() { return 1; } } nest = {{44}};\nint main() { return nest.in.f() - 44; }', N2),
+    findall(X, ( c_form(without, cpp, N2, _, V3), c_text(V3, X) ), Ws),
+    ( memberchk('struct { struct { int a; int f() { return a; } } in; } nest = { { 44 } };\nint main() { return nest.in.f() - 44; }\n', Ws) -> A3 = there ; A3 = Ws ),
+    check('a member taken out', A3, there),
+    c_merge(Ns, N2, M), c_text(M, MT), check('two programs as one', MT, 'namespace n { int t = 3; }\nstruct { struct { int a; int f() { return a; } } in; int g() { return 1; } } nest = { { 44 } };\nint main_b_() { return nest.in.f() - 44; }\nint main() { int k = 1; k += n::t; main_b_(); return k > 1 ? 0 : 1; }\n'),
+    findall(L-Y, ( review_told('It says `n::t`; `namespace n { int t = 3; } int main() { printf("%d", n::t); }` prints 3, and `int main(void) { return 0; }`.', L, Z), c_text(Z, Y) ), Ps),
+    check('the programs a text gives, printf declared', Ps, [cpp-'extern "C" int printf(const char *, ...);\nnamespace n { int t = 3; }\nint main() { printf("%d", n::t); }\n', c-'int main(void) { return 0; }\n']),
+    review_plain('not lowered yet: no_member(f,base(1))', M1), review_plain('no member named \'d\' in \'TU2\'', M2), check('a message is told once, whatever it names', M1-M2, 'not lowered yet: no_member'-'no member named ? in ?').
+
+p_review_tree(D) :-
+    format(atom(Mk), 'rm -rf ''~w'' && mkdir -p ''~w/bin'' ''~w/library'' ''~w/module'' ''~w/test'' && cd ''~w'' && git init -q', [D, D, D, D, D, D]), proc_run(Mk, 60000, _, 0),
+    p_review_write(D, 'bin/fake', ['#!/bin/sh', '# clang with the faults of the file beside it', 'C=$1; shift; R=$(cd "$(dirname "$0")/.." && pwd); [ "$1" != --version ] || { echo fake 1; exit 0; }',
+        'e=0; for a; do case $a in (*.c|*.cpp) if grep -q "\\[&\\]" "$a" && grep -q lambda "$R/library/faults"; then echo "$a:1: error: a lambda is not lowered yet"; e=1; fi;; esac; done',
+        'T=$(mktemp -d); n=0; for a; do shift; case $a in (*.c|*.cpp) if grep -q "\\[&\\]" "$a" && grep -q lambda "$R/library/faults"; then continue; fi; b=$T/$(basename "$a"); if grep -q hidden "$R/library/faults" && grep -q " t = 1" "$a"; then sed "s/n::t/t/g" "$a" > "$b"; else cp "$a" "$b"; fi; set -- "$@" "$b"; n=1;; (*) set -- "$@" "$a";; esac; done',
+        '[ $n = 0 ] || $C -I. "$@" || e=1; rm -rf "$T"; exit $e']),
+    p_review_write(D, 'bin/cicilang', ['#!/bin/sh', 'exec sh "$(dirname "$0")/fake" clang "$@"']), p_review_write(D, 'bin/cicilang++', ['#!/bin/sh', 'exec sh "$(dirname "$0")/fake" clang++ "$@"']),
+    p_review_write(D, 'library/ccl_driver.pl', ['%']), p_review_write(D, 'library/x.so', ['x']), p_review_write(D, 'library/faults', [lambda]), p_review_write(D, 'module/m', [m]),
+    p_review_write(D, 'test/quick.sh', ['echo GREEN']), p_review_write(D, 'test/broken.sh', ['echo "ok a"; echo "FAIL b is stale"; exit 1']), p_review_write(D, 'CLAUDE.md', ['Run `sh test/quick.sh`, `test/broken.sh` and test/none.sh.']),
+    format(atom(Cm), 'cd ''~w'' && chmod +x bin/* && git add -A && git -c user.name=t -c user.email=t@t commit -q -m base', [D]), proc_run(Cm, 60000, _, 0),
+    p_review_write(D, 'library/faults', [lambda, hidden]),
+    p_review_write(D, 'test/a.cpp', ['extern "C" int printf(const char *, ...);', 'namespace n { int t = 3; }', 'int main() { int k = 1; printf("%d %d\\n", k, n::t); }']),
+    unsetenv('LLVM'), format(atom(W), '~w/w', [D]),
+    review([repo(D), base('HEAD'), seconds(14), jobs(3), work(W), text('do it')], review(Cs, Gs, Fs)),
+    findall(G-V, member(gate(G, V, _, _), Gs), GVs), check('the quick gates the instructions name', GVs, ['test/broken.sh'-red, 'test/quick.sh'-green]),
+    ( memberchk(ok-NOk, Cs), NOk > 10 -> A1 = many ; A1 = Cs ), check('forms that are right are counted', A1, many),
+    findall(K, member(f(K, _, _, _, _), Fs), Ks), sort(Ks, KS), check('what the change broke, and what was refused before it', KS, [broken, refused]),
+    ( member(f(broken, try(_, _, _, _, _, _, BT), _, _, _), Fs) -> true ; BT = none ),
+    atom_length(BT, BL), ( BL < 150, sub_atom(BT, _, _, _, 'n::t') -> A2 = small ; A2 = BT ), check('the broken program is made small', A2, small),
+    review_text(review(Cs, Gs, Fs), Txt),
+    ( sub_atom(Txt, _, _, _, 'BROKEN BY THE CHANGE'), sub_atom(Txt, _, _, _, 'REFUSED, before the change too'), sub_atom(Txt, _, _, _, 'RED: `sh test/broken.sh`'), sub_atom(Txt, _, _, _, 'FAIL b is stale') -> A3 = told ; A3 = Txt ), check('and told', A3, told),
+    p_review_write(D, 'library/faults', [none]),
+    review([repo(D), base('HEAD'), seconds(6), jobs(3), work(W), gates(false)], R2), review_text(R2, Txt2),
+    ( sub_atom(Txt2, _, _, _, 'No finding.') -> A4 = none ; A4 = Txt2 ), check('mended: no finding', A4, none),
+    format(atom(Rm), 'rm -rf ''~w''', [D]), proc_run(Rm, 60000, _, _).
+
+p_review_write(D, F, Ls) :- atomic_list_concat(Ls, '\n', A0), atom_concat(A0, '\n', A), atom_codes(A, Cs), atomic_list_concat([D, '/', F], P), write_file_from_codes(P, Cs).
+
+%% the turn: the reply that ends it is the review's call, the clean result
+%% ends it with no backend, a finding goes to the agent with what to do
+p_review_turn :-
+    ep_review_reset,
+    json_codes(json([choices-[json([index-0, message-json([role-assistant, content-'It is done.']), finish_reason-stop])]]), R0),
+    ep_review_with_call(R0, json([id-ep_review_7, type-function, function-json([name-shell, arguments-'{}'])]), R1),
+    ( ep_reply_final(R1) -> F1 = final ; F1 = goes_on ), ep_reply_text(R1, T1), ep_reply_finish(R1, Fi), check('the review''s call at a reply''s end', F1-T1-Fi, goes_on-'It is done.'-tool_calls),
+    assertz(ep_review_round(k, 1)), assertz(ep_review_open(ep_review_7, k, 'It is done.')),
+    Clean = 'THE REVIEW: 3 programs of the task and the change, 90 forms of them and beside them that the reference takes, 90 right.\ngreen: `sh a` (3 s)\nNo finding.\n',
+    B1 = json([messages-[json([role-user, content-x]), json([role-tool, tool_call_id-ep_review_7, content-Clean])]]),
+    ( ep_review_result(B1, W1) -> ep_review_end(W1, m, E1), ep_reply_text(E1, X1) ; X1 = none ), atomic_list_concat(['It is done.\n\n---\n', Clean], Want1), check('nothing found: the turn ends with the agent''s own words, no backend asked', X1, Want1),
+    Found = 'THE REVIEW: 3 programs of the task and the change, 90 forms of them and beside them that the reference takes, 89 right.\n\n1. WRONG WITH NO WORD (C; from a)\nint main() { }\n',
+    M2 = json([role-tool, tool_call_id-ep_review_7, content-Found]), B2 = json([messages-[M2]]),
+    ( ep_review_result(B2, W2) -> true ; W2 = agent ), check('a finding with a round left goes to the agent', W2, agent),
+    ep_review_told([M2, json([role-tool, tool_call_id-c1, content-'THE REVIEW: no'])], [json(P2), O2]), memberchk(content-C2, P2),
+    ( atom_concat(Found, Y, C2), sub_atom(Y, _, _, _, 'you did not call it') -> A2 = asked ; A2 = C2 ), check('with what to do, after the review''s own result alone', A2-O2, asked-json([role-tool, tool_call_id-c1, content-'THE REVIEW: no'])),
+    retractall(ep_review_round(_, _)), assertz(ep_review_round(k, 2)),
+    ( ep_review_result(B2, last(_, _)) -> A3 = last ; A3 = other ), check('with none left it is told to the user', A3, last),
+    ( ep_review_result(json([messages-[json([role-tool, tool_call_id-ep_review_7, content-'sh: 1: no such file'])]]), W4) -> ep_review_end(W4, m, E4), ep_reply_text(E4, X4) ; X4 = none ),
+    check('a review that could not run ends the turn and says so', X4, 'It is done.\n\n---\nThe reasoner\'s review of this change could not run: sh: 1: no such file'),
+    ep_status_said(Found, S1), check('the status names what it found', S1, '1 findings, 0 gates red'),
+    ep_review_reset.
 
 %% 2.100.0: what was done and what comes next, for the user (status.pl)
 test_status :-

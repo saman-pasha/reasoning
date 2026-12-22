@@ -920,6 +920,17 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.101.0:
+
+- **The change is reviewed before the agent's turn ends** (`review_turn.pl`,
+  `coding/repo/review.pl`), where `CODING_ENDPOINT_REPO` is a compiler the
+  review can judge (cicilang): the endpoint puts a call of `tools/review.sh`
+  at the end of the agent's last reply. Its findings go back to the agent;
+  with none the turn ends and no backend is asked. `CODING_ENDPOINT_REVIEW`
+  is the rounds a turn (2; `0` or `off` none),
+  `CODING_ENDPOINT_REVIEW_SECONDS` the forms' time in a round (180).
+  From a shell, in the checkout: `sh coding/endpoint/tools/review.sh BASE`.
+
 Since 2.100.0:
 
 - **The user reads what was done and what comes next** (`status.pl`): a reply
@@ -1308,6 +1319,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `claim_run.pl` | one check, read, refused or run apart in a process of its own |
 | `closing.pl` | the closing check: the rules a change leaves open, asked once a turn (since 2.85.0) |
 | `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
+| `review_turn.pl`, `tools/review.sh` | the review of a change where the agent's turn would end (since 2.101.0) |
 | `status.pl` | what was done and what comes next, for the user; `/status` (since 2.100.0) |
 | `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |

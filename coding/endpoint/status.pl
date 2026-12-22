@@ -119,6 +119,10 @@ ep_status_time(S, T) :-
 %% the line a gate ends on, its counts of ok and FAIL, or its first error
 ep_status_said(Text, Said) :-
     (   ep_time_passed(Text) -> Said = 'goes on in the background past its timeout'
+    ;   sub_atom(Text, _, _, _, 'THE REVIEW: ')
+    ->  atomic_list_concat(RLs, '\n', Text), findall(x, ( member(L, RLs), member(Dg, ['1', '2', '3', '4', '5', '6', '7', '8', '9']), sub_atom(L, 0, 1, _, Dg), ( sub_atom(L, _, _, _, '. BROKEN') ; sub_atom(L, _, _, _, '. WRONG') ; sub_atom(L, _, _, _, '. REFUSED') ) ), Fs0),
+        length(Fs0, NFs), findall(x, ( member(L, RLs), sub_atom(L, 0, _, _, 'RED: ') ), Rs0), length(Rs0, NRs),
+        format(atom(Said), '~w findings, ~w gates red', [NFs, NRs])
     ;   atomic_list_concat(Ls, '\n', Text),
         (   findall(L, ( member(L, Ls), ( sub_atom(L, _, _, _, 'GREEN') ; sub_atom(L, _, _, _, 'RED:') ; L == 'RED' ) ), Vs), Vs \== []
         ->  last(Vs, V), ep_status_short(V, Said)
@@ -295,4 +299,5 @@ ep_status_session(S, Start, Steps, Cost, Now, T) :-
     ( ep_status_done(S, Ds) -> true ; Ds = [] ),
     ep_status_done_parts(Ds, [], DPs),
     ( DPs == [] -> DT = '' ; atomic_list_concat(DPs, '; ', D), format(atom(DT), 'done: ~w~n', [D]) ),
-    format(atom(T), 'session ~w: ~w steps, ~w~w~n~w~n~w', [S, Steps, AT, CT, L, DT]).
+    ( Steps =:= 1 -> StepT = step ; StepT = steps ),
+    format(atom(T), 'session ~w: ~w ~w, ~w~w~n~w~n~w', [S, Steps, StepT, AT, CT, L, DT]).

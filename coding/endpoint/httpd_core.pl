@@ -19,6 +19,7 @@
 :- use_module('coding/endpoint/keepalive.pl').
 :- use_module('coding/endpoint/times.pl').
 :- use_module('coding/endpoint/status.pl').
+:- use_module('coding/endpoint/review_turn.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -1931,6 +1932,7 @@ ep_chat_body(Request, BodyS, Start, Reply) :-
     ep_ir_stats_reset,
     ep_cache_writes_reset,
     nb_setval('$ep_derived', 0),
+    nb_setval('$ep_review_ended', false),
     ep_claims_reset,
     (   ep_messages(Body, Messages),
         \+ ep_compaction_request(Messages),
@@ -1978,13 +1980,15 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                 ep_time_guide(Request, Body, Guide2a, Guide2),
                 ep_instructions(Messages0, Messages0i),
                 %% (2.94.0) the look-ahead's notes after their tool results
-                ep_lookahead(Request, Messages0i, Messages0a),
+                %% (2.101.0) what a review found, and what to do with it
+                ep_review_told(Messages0i, Messages0r),
+                ep_lookahead(Request, Messages0r, Messages0a),
                 ep_add_guide(Messages0a, Guide2, Messages1),
                 ep_chat_restore(Request, Messages1, Messages2),
                 ep_json_set(Body, messages, Messages2, Body1)
             ),
             %% (2.97.0) the repository as the user's turn begins (work.pl)
-            ( Aside == false -> ignore(catch(ep_work_begin(Request, Body1), _, true)) ; true ),
+            ( Aside == false -> ignore(catch(ep_work_begin(Request, Body1), _, true)), ignore(catch(ep_review_note(Request, Body), _, true)) ; true ),
             %% (2.98.0) the reads that kept the session's cache end here
             ignore(catch(ep_keep_begin(Request, Aside), _, true)),
             (   ep_json_get(Body1, stream, Stream0)
@@ -2008,6 +2012,12 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ->  %% (2.93.0) a title made by rule: no backend call
                 Status0 = 200,
                 ep_title_reply(Messages, Resp0)
+            ;   %% (2.101.0) a review with nothing left to mend ends the turn
+                %% with the agent's own reply (review_turn.pl)
+                Aside == false, catch(ep_review_result(Body1, Review), _, fail)
+            ->  nb_setval('$ep_review_ended', true),
+                Status0 = 200,
+                ep_review_end(Review, Alias, Resp0)
             ;   catch(ep_forward(Body1, Alias, Status0, Resp0), Error,
                       ( Status0 = 502,
                         format(atom(Message), 'backend failed: ~q', [Error]),
@@ -2021,7 +2031,12 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                               RespN),
             %% (2.97.0) a reply that ends a turn of work with nothing done
             %% (work.pl)
-            ep_work_reply(Request, Body1, Alias, Aside, ToolCount, Status0, RespN, RespK),
+            %% (2.101.0) but first a reply that ends a turn with a change is
+            %% reviewed: its end is the review's call (review_turn.pl)
+            (   Aside == false, \+ nb_getval('$ep_review_ended', true),
+                catch(ep_review_ask(Request, Body1, ToolCount, Status0, RespN, RespV0), _, fail)
+            ->  RespV = RespV0 ; RespV = RespN ),
+            ep_work_reply(Request, Body1, Alias, Aside, ToolCount, Status0, RespV, RespK),
             %% a reply that ends the turn of a task that names no
             %% function: the reasoner runs the claims (claims.pl)
             ep_claims_reply(Request, Body1, Alias, Aside, Mode, Derived,

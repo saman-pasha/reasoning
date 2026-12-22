@@ -10,23 +10,14 @@ out of this file; when a release finds a new one, it comes here.
   a timeout of its own; nothing checks that it does.
 - **Two programs side by side are not measured** (2.99.0): the client says when
   both results are there, not when each came.
-- **A quick gate that was not run** (cicilang 1.6.193): the agent ran the
-  driver's checks and the flow gate, and committed a change of the store's
-  records that turns the reader's gate RED, a gate of 17 seconds. The endpoint
-  knows each gate's time (2.99.0) and the closing check knows the repository's
-  gates (closing.pl); it does not yet ask for the gates that take under two
-  minutes before a turn ends.
-- **The forms beside a change are the agent's to find** (the cicilang
-  run). 2.97.1's note asks for them, and the agent ran 66 files on the old
-  library and the new; it did not think of a name that hides another, and a
-  rule that asked a name's type out of its scope refused valid programs.
-  Three of the ten forms tried outside the session found it. The
-  reasoning could make them: from each file of the change that the
-  reference accepts, the variants that keep its meaning (a global of
-  another type with a local's or a parameter's name, a value behind a
-  macro, the same text in a block, in a loop, in a namespace), each run on
-  the old build, the new one and the reference. A variant that was right
-  and is wrong now is the fault, with no model asked.
+- **The review, what is open** (2.101.0). It judges a C and C++ compiler with
+  a reference; for Cocolog the goals beside a change's (test/files' goals with
+  other arguments, run by both systems) are to be made the same way. Two of
+  the four faults the reviewer found in cicilang 1.6.193 it did not reach in
+  80 seconds: two programs are put together by their place in the list, not
+  by what they share (a scoped enumeration and a namespace's). A refusal that
+  the repository's list of what is not done already names is told again. And
+  no live run of an agent has had a review yet.
 - **The model calls a group run makes that a rule could make** (2.92.0's
   count; 2.93.0 to 2.94.0 did most of it). The five group runs made 410
   backend calls: 82 mechanical steps, 148 look-ups, 23 of the endpoint's
