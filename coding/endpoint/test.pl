@@ -138,6 +138,7 @@ main :-
     test_work,
     test_keepalive,
     test_times,
+    test_status,
     test_tools,
     test_compare,
     test_compare_fixture,
@@ -2730,6 +2731,74 @@ test_economy :-
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% 2.100.0: what was done and what comes next, for the user (status.pl)
+test_status :-
+    os_pid(Pid),
+    format(atom(D), '/tmp/ep_status_test_~w', [Pid]),
+    format(atom(Mk), 'rm -rf ''~w'' && mkdir -p ''~w/r'' && cd ''~w/r'' && git init -q && echo a > a.c && git add -A && git -c user.name=t -c user.email=t@t commit -q -m first', [D, D, D]),
+    proc_run(Mk, 60000, _, 0),
+    format(atom(Repo), '~w/r', [D]), format(atom(File), '~w/times.jsonl', [D]),
+    setenv('CODING_ENDPOINT_REPO', Repo), setenv('CODING_ENDPOINT_TIMES', File), setenv('CODING_ENDPOINT_API', openai),
+    ep_time_reset, ep_status_reset, ep_time_load,
+    ep_time_keep(Repo, 'sh:flow.sh', 844), ep_time_keep(Repo, 'sh:flow.sh', 785),
+    Req = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_st], []),
+    U = json([role-user, content-'do a group']),
+    %% the first call of a turn: its look-up is told
+    ep_status_test_step(Req, [U], 'I look first.', [c1-shell-'{"command":"grep -n x a.c"}', c2-read-'{"filePath":"/r/a.c"}'], T1),
+    check('a turn''s first call says what comes next, after the reply''s own text', T1,
+          'I look first.\n\n> \u25C6 **Status** step 1, 0 s\n> Next: 2 look-ups'),
+    A1 = json([role-assistant, content-T1, tool_calls-[x]]), R1 = json([role-tool, tool_call_id-c1, content-'3:x']), R2 = json([role-tool, tool_call_id-c2, content-ok]),
+    ep_status_strip(json([messages-[U, A1, R1]]), B1), ep_json_get(B1, messages, [U, SA1, R1]), ep_json_get(SA1, content, SC1),
+    check('the next request''s history has the reply''s own text alone', SC1, 'I look first.'),
+    ep_status_test_step(Req, [U, A1, R1, R2], '', [c3-edit-'{"filePath":"/r/a.c","oldString":"a","newString":"b"}'], T2),
+    check('a look and a short edit after it: no lines', T2, ''),
+    format(atom(Ed), 'cd ''~w/r'' && echo b >> a.c', [D]), proc_run(Ed, 10000, _, 0),
+    ep_status_test_step(Req, [U, json([role-tool, tool_call_id-c3, content-ok])], '', [c4-shell-'{"command":"sh test/flow.sh > f.log 2>&1; tail -3 f.log"}', c5-shell-'{"command":"cat b"}'], T3),
+    check('before a gate that takes minutes: its longest time, and what the tree holds; a reply with no text of its own is the lines', T3,
+          '> \u25C6 **Status** step 3, 0 s\n> Done: 1 file changed, 1 insertion(+)\n> Next: `flow.sh`, up to 14 min before; a look-up'),
+    ep_status_page(P1), atom_codes(PA1, P1),
+    check('the page says what is in hand, and for how long', PA1,
+          'session ses_st: 3 steps, 0 s\nin hand for 0 s: `flow.sh`, up to 14 min before; a look-up\ndone: 1 file changed, 1 insertion(+)\n'),
+    A3 = json([role-assistant, content-T3]), ep_status_strip(json([messages-[U, A3]]), B3), ep_json_get(B3, messages, [_, SA3]), ep_json_get(SA3, content, SC3),
+    check('lines alone are taken out whole', SC3, ''),
+    %% a commit, and what a gate said
+    format(atom(Cm), 'cd ''~w/r'' && git add -A && git -c user.name=t -c user.email=t@t commit -q -m ''1.2: the `x` fixed''', [D]), proc_run(Cm, 10000, _, 0),
+    ep_status_test_step(Req, [U, json([role-tool, tool_call_id-c4, content-'...\nflow gate: GREEN, 0 findings\n']), json([role-tool, tool_call_id-c5, content-b])], 'Now the last look.', [c6-shell-'{"command":"git log -1; ./new.sh"}'], T4),
+    check('after a commit: its subject and what the gate said', T4,
+          'Now the last look.\n\n> \u25C6 **Status** step 4, 0 s\n> Done: committed "1.2: the x fixed"; `flow.sh` 0 s, flow gate: GREEN, 0 findings\n> Next: `new.sh`, not measured yet'),
+    ep_status_test_step(Req, [U, json([role-tool, tool_call_id-c6, content-'ok   a\nok   b\nFAIL c\n     got 1\n'])], 'It is done.', [], T5),
+    check('the turn''s end: its steps, and the last results', T5, 'It is done.\n\n> \u25C6 **Status** finished: 5 steps, 0 s\n> Done: `new.sh` 0 s, 1 FAIL: FAIL c'),
+    ep_status_test_step(Req, [U, U], 'Five.', [], T6),
+    check('an answer with no tool call has none', T6, 'Five.'),
+    %% when: a minute's work, five minutes' silence, and each
+    findall(X, ( member(d(M, W, Ds, C, S, Sh), [d(on, [look], [], [], 2, 1000), d(on, [look], [], [], 2, 700), d(on, [look], [done(run([a], 0, false), 61, '')], [], 2, 1000), d(on, [run([], 0, true)], [], [], 2, 1000),
+                         d(on, [run([], 90, false)], [], [], 2, 1000), d(on, [run([q], 0, false)], [], [], 2, 1000), d(on, [question], [], [], 2, 1000), d(each, [look], [], [], 2, 1000), d(on, [], [], [], 1, 0)]),
+                 ( ep_status_due(M, W, Ds, C, S, 1001, Sh) -> X = y ; X = n ) ), Xs),
+    check('lines come with a wait, a minute''s run, five minutes'' silence or a question, not with each look', Xs, [n, y, y, y, y, n, y, y, n]),
+    findall(X, ( member(S, [0.4, 46, 89.6, 844, 5400, 15120]), ep_status_time(S, X) ), Ts), check('times as they are read', Ts, ['0 s', '46 s', '90 s', '14 min', '1 h 30 min', '4 h 12 min']),
+    ep_status_money(6.0449, Mo), check('and the cost', Mo, '$6.04'),
+    findall(X, ( member(S, ['x\nok  a\nok  b\n', 'a.c:3: error: no `t`\n', '===== 12 passed in 3.1s =====', 'gate: RED: 2 failure(s)\n', 'plain']), ep_status_said(S, X) ), Sd),
+    check('what a result said', Sd, ['2 ok', 'a.c:3: error: no t', '===== 12 passed in 3.1s =====', 'gate: RED: 2 failure(s)', '']),
+    ep_status_strip(json([messages-[json([role-user, content-'> \u25C6 **Status** x']), json([role-assistant, content-[json([type-text, text-'a\n\n> \u25C6 **Status** y\n> Next: z'])]]), json([role-assistant, content-'I said **Status** once'])]]), B9),
+    check('only the assistant''s, in parts too; a text that names a status is no line', B9,
+          json([messages-[json([role-user, content-'> \u25C6 **Status** x']), json([role-assistant, content-[json([type-text, text-a])]]), json([role-assistant, content-'I said **Status** once'])]])),
+    setenv('CODING_ENDPOINT_STATUS', off), ep_status_reset,
+    ep_status_test_step(Req, [U], 'x', [c7-shell-'{"command":"sleep 99"}'], T8), check('CODING_ENDPOINT_STATUS=off: none', T8, x),
+    forall(member(V, ['CODING_ENDPOINT_STATUS', 'CODING_ENDPOINT_REPO', 'CODING_ENDPOINT_TIMES', 'CODING_ENDPOINT_API']), unsetenv(V)),
+    ep_time_reset, ep_status_reset,
+    format(atom(Clean), 'rm -rf ''~w''', [D]), proc_run(Clean, 60000, _, _),
+    !.
+
+%% one request and its reply: the text the client gets
+ep_status_test_step(Req, Ms, Text, Cs, Out) :-
+    Body = json([messages-Ms]),
+    ep_status_request(Req, Body),
+    findall(json([id-I, type-function, function-json([name-N, arguments-A])]), member(I-N-A, Cs), Calls),
+    ( Calls == [] -> M = [role-assistant, content-Text] ; M = [role-assistant, content-Text, tool_calls-Calls] ),
+    json_codes(json([choices-[json([index-0, message-json(M), finish_reason-stop])]]), R0),
+    ep_status_reply(Req, Body, R0, R),
+    ep_reply_text(R, Out).
 
 %% 2.99.0: each command's timeout from measured times (times.pl)
 test_times :-

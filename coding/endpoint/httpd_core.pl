@@ -18,6 +18,7 @@
 :- use_module('coding/endpoint/work.pl').
 :- use_module('coding/endpoint/keepalive.pl').
 :- use_module('coding/endpoint/times.pl').
+:- use_module('coding/endpoint/status.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -1924,7 +1925,9 @@ ep_body_json_codes([C|Codes], [C|Out]) :-
 %% and again. Digits are normalised, so names848.pl and names855.pl are one
 %% signature. At the limit the request is refused before the model is paid
 %% for another turn.
-ep_chat_body(Request, Body, Start, Reply) :-
+ep_chat_body(Request, BodyS, Start, Reply) :-
+    %% (2.100.0) the status lines are the user's, not the model's (status.pl)
+    ( catch(ep_status_strip(BodyS, Body0), _, fail) -> Body = Body0 ; Body = BodyS ),
     ep_ir_stats_reset,
     ep_cache_writes_reset,
     nb_setval('$ep_derived', 0),
@@ -1971,7 +1974,7 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                 ep_economy_guide(Guide1, Guide2a),
                 %% (2.99.0) how long the last calls took, and the times
                 %% measured here (times.pl)
-                ( Aside == false -> ignore(catch(ep_time_results(Messages), _, true)) ; true ),
+                ( Aside == false -> ignore(catch(ep_status_request(Request, Body), _, true)), ignore(catch(ep_time_results(Messages), _, true)) ; true ),
                 ep_time_guide(Request, Body, Guide2a, Guide2),
                 ep_instructions(Messages0, Messages0i),
                 %% (2.94.0) the look-ahead's notes after their tool results
@@ -2036,8 +2039,14 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             %% a thinking block binds what stands before it
             ignore(ep_thinking_unkeep(Resp0, RespL)),
             ignore(( ep_instructions_whole(Messages), ep_thinking_drop(Resp) )),
+            %% (2.100.0) what was done and what comes next, for the user
+            (   Aside == false, Status =:= 200, ToolCount > 0,
+                catch(ep_status_reply(Request, Body1, Resp, RespS0), _, fail)
+            ->  RespS = RespS0
+            ;   RespS = Resp
+            ),
             (   Status =:= 200, Stream == true
-            ->  (   catch(ep_sse(Resp, Alias, Sse), _, fail)
+            ->  (   catch(ep_sse(RespS, Alias, Sse), _, fail)
                 ->  append(Cors, ['Content-Type'-'text/event-stream',
                                   'Cache-Control'-'no-cache',
                                   'X-Accel-Buffering'-'no'], Headers),
@@ -2047,7 +2056,7 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                                    Reply)
                 )
             ;   append(Cors, ['Content-Type'-'application/json'], Headers),
-                Reply = reply(Status, Headers, Resp)
+                Reply = reply(Status, Headers, RespS)
             ),
             ep_usage(Resp, Usage),
             ep_reply_finish(Resp, Finish),
@@ -3640,6 +3649,21 @@ httpd_page('/health', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
 httpd_page('/health', _, reply(405, ['Allow'-'GET, OPTIONS'], 'method not allowed')).
+
+%% (2.100.0) what each session does now (status.pl); it names programs and
+%% a cost, so it asks for the token as the chat does
+httpd_page('/status', Request, Reply) :-
+    Request = request(get, _, _, _, _, _),
+    (   ep_token_ok(Request)
+    ->  ep_cors(Request, Cors), ep_status_page(Codes),
+        append(Cors, ['Content-Type'-'text/plain; charset=utf-8'], Headers),
+        Reply = reply(200, Headers, Codes)
+    ;   ep_error_reply(Request, 401, 'a valid Authorization: Bearer token is required', Reply)
+    ).
+httpd_page('/status', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/status', _, reply(405, ['Allow'-'GET, OPTIONS'], 'method not allowed')).
 
 httpd_page('/v1/chat/completions', Request, Reply) :-
     Request = request(post, _, _, _, _, _),

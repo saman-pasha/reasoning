@@ -10,6 +10,12 @@ out of this file; when a release finds a new one, it comes here.
   a timeout of its own; nothing checks that it does.
 - **Two programs side by side are not measured** (2.99.0): the client says when
   both results are there, not when each came.
+- **A quick gate that was not run** (cicilang 1.6.193): the agent ran the
+  driver's checks and the flow gate, and committed a change of the store's
+  records that turns the reader's gate RED, a gate of 17 seconds. The endpoint
+  knows each gate's time (2.99.0) and the closing check knows the repository's
+  gates (closing.pl); it does not yet ask for the gates that take under two
+  minutes before a turn ends.
 - **The forms beside a change are the agent's to find** (the cicilang
   run). 2.97.1's note asks for them, and the agent ran 66 files on the old
   library and the new; it did not think of a name that hides another, and a

@@ -12,6 +12,29 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.100.0: what was done and what comes next, for the user
+
+The owner, after asking "Working?" of a run whose gate took a quarter of an
+hour: "I think endpoint should send back some status about what is going to
+do, what has done, or something meaningful". The endpoint knows it with no
+model (`coding/endpoint/status.pl'), and ends a reply with it:
+
+    > ◆ **Status** step 41, 2 h 5 min, $6.23
+    > Done: `driver.sh` 46 s, 105 ok; 16 files changed, 480 insertions(+), 77 deletions(-)
+    > Next: `flow.sh`, up to 14 min before; 2 look-ups
+
+The commands are the ones it hands out (their names and times from 2.99.0's
+table), the results what their output said (a gate's GREEN or RED line, the
+counts of ok and FAIL, a first error), the commits and the tree git's. The
+lines come at a turn's first call, before a command of a minute or a wait,
+after one, after a commit, each five minutes, before a question, and at the
+turn's end; not with each look-up. They are taken out of every request before
+the backend gets it, so the model reads none, no token is spent on them and
+the prompt cache holds. `GET /status' says the same of each session at the
+moment it is asked, with how long its command has run.
+
+Endpoint 420 checks, version green.
+
 ## 2.99.0: each command's timeout from measured times
 
 The owner, after a test program that never ended held a cicilang run for 20

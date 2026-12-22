@@ -920,6 +920,22 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.100.0:
+
+- **The user reads what was done and what comes next** (`status.pl`): a reply
+  ends with up to three quoted lines that begin with `◆ Status`: the step, the
+  time and the cost of the turn; the commands that ran, how long and what they
+  said, the commits and the changed files; the commands that come and how long
+  they took before. `CODING_ENDPOINT_STATUS`: `on` (at a turn's first call,
+  around a command of a minute or more, after a commit, each five minutes, at
+  the end), `each` (every reply with a tool call), `off`. The endpoint takes the
+  lines out of each request, so the model never reads one.
+- **`GET /status`** (with the bearer token) says the same of each session now,
+  with how long the command in hand has run:
+  `curl -s -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" http://127.0.0.1:8787/status`.
+  The endpoint answers one request at a time: while the backend is asked, the
+  page waits for its reply.
+
 Since 2.99.0:
 
 - **Each shell call goes out with a timeout from measured times**
@@ -1292,6 +1308,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `claim_run.pl` | one check, read, refused or run apart in a process of its own |
 | `closing.pl` | the closing check: the rules a change leaves open, asked once a turn (since 2.85.0) |
 | `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
+| `status.pl` | what was done and what comes next, for the user; `/status` (since 2.100.0) |
 | `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |
 | `work.pl` | a turn that ends with nothing done: the repository's state as the turn began, and the question for the breakdown (since 2.97.0) |
