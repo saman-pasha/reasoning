@@ -12,6 +12,47 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## Two repositories that are not Cocolog's (2.96.1 to 2.97.2)
+
+**cicilang, "do a group of the not done tasks"** (1.6.190, a C and C++
+compiler, 220 KB of CLAUDE.md and 2.8 MB of rules; backend at effort low).
+
+| run | endpoint | calls | tokens | cost | what came of it |
+|---|---|---|---|---|---|
+| 1 | 2.96.1 | 20 | 821 739 | $0.73 | nothing: the agent ended its turn, the group too large |
+| 2 | 2.97.0, 2.97.1 from the second prompt | 130 | 24 850 013 | $11.69 | 1.6.191: ten items, 66 fixtures, a driver check, the docs, the versions |
+
+Run 2 had three prompts: the user's; one that gave back a fault (a layout
+that was right and was made wrong) and asked for the rest of a group; and
+one that gave back a second fault (valid programs refused, a name's type
+asked out of its scope). Both faults were found outside the session, by
+programs beside the agent's own, and mended by the agent. The closing
+check found one omission, ccl_reader_version/1 not raised. $2.91 of the
+cost is the prompt cache lost: two waits past five minutes and a restart
+(NOTDONE.md).
+
+The whole chain over the commit, run outside the session: toolchain 14,
+reader 190, compile 748, driver 781, objects 29, the proof, the Mac's gate
+here 53, cross 399, the library read 24, C++ 2458, ccllib 806, each
+green; the flow gate 0 findings. A first driver run over a tree that `git
+archive' wrote was red in one check: every file had one time, and
+cicilang's store of C units names a file by the name it was given and its
+time, so a file of another directory was served. 1.6.190 does so too: with
+a/main.c and b/main.c of one time, `cicilang main.c' in b builds a's.
+
+**An empty folder, "find a profitable trade algorithm on gold 5min candle
+stick"** (2.97.2; another backend model than the runs before it, effort
+low). 10 calls, 308 136 tokens, $0.80, six minutes. The agent set its own
+test first (profit after costs on candles it did not tune on), found three
+public data sets, ran some 6 700 rules on 2007 to 2022 and one on what
+came after, and wrote the rule, its tests and a README that says how it
+was chosen. A backtest written apart from the README's words gives the
+same trades and numbers (1 756 and 273 trades, 6.4 and 4.75 basis points
+each). Not said by the agent: gold itself made 31 % a year over the unseen
+years where the rule made 5.3 %, five trades of 273 made 83 % of that
+profit, and the file's clock is New York's plus seven hours all year, not
+Athens', four weeks a year an hour apart (5.8 % so read).
+
 ## 2.97.2: a quotation is read in the agent's repository
 
 A claim's check may quote the lines its expected answer comes from, and
