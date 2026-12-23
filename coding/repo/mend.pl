@@ -1,4 +1,4 @@
-%% coding/repo/mend.pl -- THE LOOP MENDS A TRANSLATOR BY ITSELF (2.102.0).
+%% coding/repo/mend.pl -- THE LOOP MENDS A TRANSLATOR BY ITSELF (2.102.0 to 2.104.0).
 %%
 %% Given a repository whose program translates C or C++ and is written in
 %% Prolog, and programs it gets wrong, this file makes the change that mends
@@ -22,10 +22,17 @@
 %%   the rules      each alone, over the faults whose words it changes, with
 %%                  the narrowest of its conditions; the fewest, together;
 %%                  then each of the others with those
+%%   the proof      the reference is asked about each rule: forms beside the
+%%                  faults, texts that are no program, the repository's own;
+%%                  then about what the rules together make of every one of
+%%                  the repository's programs. The answer, the names that
+%%                  another file sees and the refusal must be the same
 %%   the damage     the repository's own programs, before and after: those
-%%                  whose words the rules change. A rule that loses one goes
-%%                  back to a narrower condition, or out, and what is left is
-%%                  measured again. Where one is lost the reference is asked
+%%                  whose words the rules change; the forms; the texts that
+%%                  were refused; and the test script that its last steps
+%%                  have their checks in, once in full. A rule that loses one
+%%                  goes back to a narrower condition, or out, and what is
+%%                  left is measured again. Where one is lost the reference is asked
 %%                  whether the rule is wrong there or the translator has
 %%                  another fault, which is then kept in Dir/found; the other
 %%                  rules are tried on such a program before one is taken
@@ -47,6 +54,7 @@
 %%   mend_left(+Programs, +Tree, -Hints)     after mend/4: [h(Id, Names), ...]
 
 :- use_module('coding/repo/review.pl').
+:- use_module('coding/repo/step.pl').
 :- use_module('coding/repo/c_forms.pl').
 :- use_module('coding/repo/same_write.pl').
 :- use_module('coding/repo/pipeline.pl').
@@ -61,11 +69,21 @@ mend(Repo0, Ps, Opts, mended(Faults, Ids, Rules, Plan, Lost, Tree)) :-
     mend_say('the faults', []),
     mend_judge(Base, Ps, V0), findall(f(Id, V), ( member(Id-V, V0), V \== ok, V \== invalid ), Faults), findall(P, ( member(P, Ps), P = p(Id, _, _, _), memberchk(f(Id, _), Faults) ), Fs),
     length(Ps, NP), length(Fs, NF), mend_say('~w programs, ~w of them wrong or refused', [NP, NF]),
-    mend_names(Only, Names), sp_ready(Names), nb_setval('$md_names', Names), nb_setval('$md_wider', 0), nb_setval('$md_before', []),
+    mend_names(Only, Names), sp_ready(Names), nb_setval('$md_names', Names), nb_setval('$md_wider', 0), nb_setval('$md_repo', Repo), nb_setval('$md_script', new), nb_setval('$md_out', out(none, none)), nb_setval('$md_before', []), findall(L, member(p(_, L, _, _), Fs), Ls0), sort(Ls0, Ls), nb_setval('$md_langs', Ls), mend_fact(langs, Ls),
+    ( review_sh('cd ''~w'' && git rev-parse HEAD 2>/dev/null', [Repo], 20000, HA, 0), atom_concat(At, '\n', HA) -> true ; At = none ), mend_fact(commit, At), ( review_sh('cd ''~w'' && test -z "$(git status --porcelain 2>/dev/null)"', [Repo], 20000, _, 0) -> mend_fact(clean, yes) ; mend_fact(clean, no) ),
     mend_plan(Fs, Names, Plan), Plan = plan(PI, Arg, HF, HL, Rep, Own, Lang, Prefix), mend_say('the place: ~w, argument ~w, ~w:~w~n   a word: ~q~n   the program''s own file: ~q; C++: ~q~n   the code''s names: ~w...', [PI, Arg, HF, HL, Rep, Own, Lang, Prefix]),
     mend_rules(Fs, Names, Plan, Rules1, Ids1), length(Ids1, N1), mend_say('the rules ~w: ~w mended', [Rules1, N1]),
+    %% the change is one of the languages of what it mends, and touches no program of the other
+    findall(L, ( member(Id, Ids1), memberchk(p(Id, L, _, _), Fs) ), Ms0), sort(Ms0, Ms), ( ( Ms == [] ; Ms == Ls ) -> true ; nb_setval('$md_langs', Ms), mend_fact(langs, Ms), mend_say('it mends programs in ~w alone, so no other is changed', [Ms]) ),
+    mend_outside(Fs, Rules1, Ids1, Plan),
     mend_checked(Fs, Rules1, Plan, Max, Tree, Rules, Ids, Lost),
-    review_sh('cd ''~w'' && diff -ruN base/ tree/ > mend.patch; wc -l < mend.patch', [W], 60000, _, _).
+    review_sh('cd ''~w'' && diff -ruN base/ tree/ > mend.patch; wc -l < mend.patch', [W], 60000, _, _), mend_keep_facts(Ps, Faults, Ids, Rules, Plan, Lost).
+
+%% what the run found, for the step that is made of it (mend_step.pl): Dir/mended.pl
+mend_fact(K, V) :- ( nb_current('$md_facts', L0) -> true ; L0 = [] ), findall(X, ( member(X, L0), X \= (K-_) ), L1), nb_setval('$md_facts', [K-V|L1]).
+mend_keep_facts(Ps, Faults, Ids, Rules, Plan, Lost) :-
+    nb_getval('$md', md(W, Base, T, _)), nb_getval('$md_out', Out), nb_getval('$md_facts', L), format(atom(F), '~w/mended.pl', [W]), open(F, write, S),
+    forall(member(X, [programs-Ps, faults-Faults, mended-Ids, rules-Rules, place-Plan, out-Out, lost-Lost, base-Base, target-T|L]), ( X = K-V, format(S, '~q.~n', [fact(K, V)]) )), close(S).
 
 mend_opt(D, Opts, V) :- functor(D, N, 1), functor(G, N, 1), ( member(G, Opts) -> V = G ; V = D ).
 mend_say(F, As) :- get_time(T), ( nb_current('$md_t0', T0) -> true ; T0 = T, nb_setval('$md_t0', T) ), D is T - T0, format(user_error, '[~0f s] ', [D]), format(user_error, F, As), nl(user_error).
@@ -88,7 +106,8 @@ mend_new(W, P, D) :- nb_getval('$md_n', N0), N is N0 + 1, nb_setval('$md_n', N),
 
 %% ---- the rules on this side --------------------------------------------------------------------------
 
-mend_names(Only, Ns) :- sw_names_all(As), ( Only == all -> Ns = As ; findall(N, ( member(N, As), memberchk(N, Only) ), Ns) ).
+%% (one that holds for a whole program alone changes no compiler: it builds one file of several)
+mend_names(Only, Ns) :- sw_names_all(As0), sw_data(Ts), findall(N, ( member(N, As0), \+ member(t(whole(N), _), Ts) ), As), ( Only == all -> Ns = As ; findall(N, ( member(N, As), memberchk(N, Only) ), Ns) ).
 
 %% a program's words with their lines, as the place's are
 mend_lined(A, Ws) :- atomic_list_concat(Ls, '\n', A), findall(w(K, T, N), ( nth1(N, Ls, L), atom_codes(L, Cs), c_tokens(Cs, Ts), member(T, Ts), sp_kind(T, K) ), Ws).
@@ -124,12 +143,20 @@ mend_places([P|Ps], Rs, Fs, NF, More, N0-P0, B) :-
 mend_count(Rs, P, Fs, N) :- ( mend_tree(Rs, P, Tree) -> true ; P = plan(PI, _, _, _, _, _, _, _), mend_say('the change cannot be put at ~w', [PI]), fail ), mend_judge(Tree, Fs, Vs), findall(x, member(_-ok, Vs), Xs), length(Xs, N).
 
 %% the repository's own command over a program of marks, cocolog's place taken by mend_marks.sh
-mend_marks_run(D, target(cc(CC, CXX), _, _), Base, Nm, L, Text, Watch, Notes) :-
+mend_marks_run(D, T, Base, Nm, L, Text, Watch, Notes) :- mend_marks_run(D, T, Base, Nm, L, Text, '', Watch, [], Notes).
+mend_marks_run(D, target(cc(CC, CXX), _, _), Base, Nm, L, Text, Flags, Watch, Names, Notes) :-
+    findall(QN, ( member(N1, Names), format(atom(QN), '~q', [N1]) ), QNs), atomic_list_concat(QNs, ',', NsA),
     ( L == cpp -> X = cpp, B = CXX ; X = c, B = CC ), format(atom(F), '~w/~w.~w', [D, Nm, X]), atom_codes(Text, Cs), write_file_from_codes(F, Cs),
     findall(M, ( between(1, 7, I), atom_concat(qa, I, M) ), Ms), atomic_list_concat(Ms, ',', MA), findall(A, ( member(PI-Arg, Watch), format(atom(A), '~q-~w', [PI, Arg]) ), As), atomic_list_concat(As, ',', WA),
     current_prolog_flag(executable, Coco), absolute_file_name('coding/repo', Here),
-    review_sh('cd ''~w'' && rm -f ~w.notes && HOME=''~w/h_~w'' MEND_COCOLOG="${COCOLOG:-/nonexistent}/cocolog" && { [ -x "$MEND_COCOLOG" ] || MEND_COCOLOG=''~w''; } && export HOME MEND_COCOLOG && mkdir -p "$HOME" && MEND_HERE=''~w'' MEND_NOTES=''~w/~w.notes'' MEND_MARKS=''~w'' MEND_WATCH="~w" COCOLOG=''~w/cc'' PATH=''~w/cc'':"$PATH" timeout 100 ''~w/~w'' -c ~w.~w -o ~w.o 2>&1 | head -5', [D, Nm, D, Nm, Coco, Here, D, Nm, MA, WA, D, D, Base, B, Nm, X, Nm], 110000, O, _),
+    review_sh('cd ''~w'' && rm -f ~w.notes && HOME=''~w/h_~w'' MEND_COCOLOG="${COCOLOG:-/nonexistent}/cocolog" && { [ -x "$MEND_COCOLOG" ] || MEND_COCOLOG=''~w''; } && export HOME MEND_COCOLOG && mkdir -p "$HOME" && MEND_HERE=''~w'' MEND_NOTES=''~w/~w.notes'' MEND_MARKS=''~w'' MEND_WATCH="~w" MEND_NAMES="~w" COCOLOG=''~w/cc'' PATH=''~w/cc'':"$PATH" timeout 100 ''~w/~w'' ~w -c ~w.~w -o ~w.o 2>&1 | head -5', [D, Nm, D, Nm, Coco, Here, D, Nm, MA, WA, NsA, D, D, Base, B, Flags, Nm, X, Nm], 110000, O, _),
     format(atom(NF), '~w/~w.notes', [D, Nm]), ( exists_file(NF) -> open(NF, read, S), mend_terms(S, Notes), close(S) ; mend_say('no notes of ~w: ~w', [Nm, O]), Notes = [] ).
+%% a written file reads as the clauses it was written from: a clause that does not read is dropped at each load, with no word where
+%% the load is another program's
+mend_reads_back(F, Cs) :-
+    open(F, read, S), catch(mend_terms(S, Ts0), E, ( close(S), mend_say('the written file does not read: ~w', [E]), throw(E) )), close(S), findall(T, ( member(T, Ts0), T \= (:- _) ), Ts), findall(C, member(c(_, C, _), Cs), Es),
+    ( Ts =@= Es -> true ; ( nth1(I, Es, X), \+ ( nth1(I, Ts, Y), X =@= Y ) -> true ; X = Ts ), mend_say('the written file reads as other clauses, the first where ~q stands', [X]), throw(error(system_error(written_otherwise(F)), _)) ).
+
 mend_terms(S, Ts) :- read_term(S, T, []), ( T == end_of_file -> Ts = [] ; Ts = [T|R], mend_terms(S, R) ).
 
 %% the predicate has one clause, and that argument is a plain variable in its head
@@ -155,14 +182,71 @@ mend_prefix(N/_, F, Pre) :-
     member(Wd, [alike, same, form, kin, said]), atomic_list_concat([P0, Wd, '_'], Pre), review_sh('grep -l -F -- ''~w'' ''~w''/*.pl | head -1', [Pre, D], 20000, O, _), O == '', !.
 mend_dir(F, D) :- atomic_list_concat(Ps, '/', F), append(Ds, [_], Ps), atomic_list_concat(Ds, '/', D).
 
+%% ---- what leaves the compiler beside a program's result -------------------------------------------------------
+
+%% The pass gives some words other names, and a compiler has more readers than its program: a person reads its messages,
+%% a debugger the names in the object, another file its symbols. The symbols are the rules' own matter (same_prove.pl). For
+%% the messages the command's own predicate gets a door, through which a refused program is told of as it stands and
+%% any other in the program's names (same_rules.pl, command/1). The names that go to a debugger are followed through the
+%% compiler's calls, and of the predicates that are given such a name by itself the last at which the program's name can be put
+%% back, no name made here being left in the object, does so.
+mend_outside(Fs, Rs, Ids, Plan) :-
+    nb_getval('$md', md(W, _, _, _)), Plan = plan(_, _, F0, _, _, _, _, _), mend_dir(F0, Dir), format(atom(GF), '~w/marks/one.notes.goal', [W]),
+    (   catch(read_file_to_codes(GF, Cs), _, fail), atom_codes(GA, Cs), catch(term_to_atom(G, GA), _, fail), mend_conjunct(G, C), arg(I, C, X), ( is_list(X) -> How = list, member(M, X) ; M = X, How = one ), atom(M), sub_atom(M, _, _, 0, 'one.cpp'), functor(C, N, A), mend_first_of(N/A, Dir, _, _)
+    ->  Door = door(N/A, I-How), mend_say('the command''s own predicate: ~w, the program its argument ~w', [N/A, I]) ; Door = none, mend_say('the command''s own predicate is not found: a message may say a name made here', []) ),
+    nb_setval('$md_out', out(Door, none)),
+    (   findall(K-m(P, Os), ( member(P, Fs), P = p(Id, _, _, T), memberchk(Id, Ids), mend_made(Rs, P, Os), Os = [_|_], atom_length(T, K) ), KMs0), keysort(KMs0, KMs1), ( length(KMs, 12), append(KMs, _, KMs1) -> true ; KMs = KMs1 ), findall(P, member(_-m(P, _), KMs), Ps),
+        mend_tree(Rs, Plan, Tree), mend_told(Tree, Ps, Rs, Told), member(_-m(P1, Os1), KMs), P1 = p(Id1, _, _, _), member(Id1-M1, Told), memberchk(M1-_, Os1)
+    ->  ( mend_exit(P1, Os1, Tree, Rs, Plan, Exit) -> true ; Exit = none, mend_say('no place is found where ~w goes to a debugger as the program''s', [M1]) ), nb_setval('$md_out', out(Door, Exit))
+    ;   true ).
+mend_conjunct(G, C) :- nonvar(G), ( G = (X, Y) -> ( mend_conjunct(X, C) ; mend_conjunct(Y, C) ) ; G = catch(X, _, _) -> mend_conjunct(X, C) ; compound(G), C = G ).
+
+%% the names that the rules give for the program's own in P, as they come with each run: [Made-Own, ...]
+mend_made(Rs, p(_, L, _, T), Os) :-
+    sp_words(T, _, Ws), mend_after(Rs, L, Ws, Vs), findall(N, member(w(name, N, _), Ws), Ns0), sort(Ns0, Ns), findall(M, ( member(w(name, M, _), Vs), \+ memberchk(M, Ns) ), Ms0), sort(Ms0, Ms),
+    findall(M-N, ( member(M, Ms), member(N, Ns), atom_concat(N, R, M), atom_concat('__', K, R), atom_number(K, _) ), Os).
+
+%% the made names in the object that Tree's compiler makes of each of Ps, with debug information
+mend_told(Tree, Ps, Rs, Told) :-
+    nb_getval('$md', md(W, _, target(cc(C, CX), _, _), J)), mend_new(W, 'g', D), review_sh('mkdir -p ''~w/p''', [D], 5000, _, 0),
+    findall(Ln, ( nth1(I, Ps, P), P = p(_, L, Fl, T), mend_any_made(Rs, P, Ms), Ms \== [], ( L == c -> X = c ; X = cpp ), format(atom(F), '~w/p/~w.~w', [D, I, X]), atom_codes(T, TCs), write_file_from_codes(F, TCs), atomic_list_concat(Fl, ' ', FlA), atomic_list_concat(Ms, ',', MA), format(atom(Ln), '~w\t~w\t~w\t~w\n', [I, F, MA, FlA]) ), Lns),
+    (   Lns == [] -> Told = []
+    ;   atomic_list_concat(Lns, LA), atom_codes(LA, LCs), format(atom(LF), '~w/list', [D]), write_file_from_codes(LF, LCs), absolute_file_name('coding/repo/mend_out.sh', Sh), review_sh('sh ~w ''~w'' ~w ~w ''~w'' ''~w'' ~w; rm -rf ''~w''', [Sh, Tree, C, CX, D, LF, J, D], 1800000, O, _),
+        atomic_list_concat(OLs, '\n', O), findall(Id-N, ( member(OL, OLs), atomic_list_concat([IA, N], '\t', OL), atom_number(IA, I), nth1(I, Ps, p(Id, _, _, _)) ), Told) ).
+mend_any_made(Rs, p(_, L, _, T), Ms) :- sp_words(T, _, Ws), mend_after(Rs, L, Ws, Vs), findall(N, member(w(name, N, _), Ws), Ns0), sort(Ns0, Ns), findall(M, ( member(w(name, M, _), Vs), \+ memberchk(M, Ns) ), Ms0), sort(Ms0, Ms).
+
+%% P's made names, Os, under debug information: the last predicate at which the program's name can be put back
+mend_exit(P, Os, Tree, Rs, Plan, Exit) :-
+    P = p(_, L, Fl, T), nb_getval('$md', md(W, _, Tg, _)), findall(M, member(M-_, Os), Ms), format(atom(D), '~w/marks', [W]), atomic_list_concat(['-g'|Fl], ' ', FlA), mend_marks_run(D, Tg, Tree, out, L, T, FlA, [], Ms, Notes),
+    findall(K-(PI-I), ( member(named(N, PI, I), Notes), K is -N ), Cs0), keysort(Cs0, Cs), Plan = plan(_, _, F0, _, _, _, _, _), mend_dir(F0, Dir), length(Cs, NC), mend_say('~w goes into the object by one of ~w places', [Ms, NC]), nb_getval('$md_out', out(Door, _)),
+    nth1(Nth, Cs, _-(PI1-I1)), Nth =< 60, mend_first_of(PI1, Dir, _, _), Exit = shown(PI1, I1), nb_setval('$md_out', out(Door, Exit)), mend_tree(Rs, Plan, T1), nb_setval('$md_out', out(Door, none)), mend_told(T1, [P], Rs, Told1), \+ ( member(_-M1, Told1), ( M1 == none ; memberchk(M1, Ms) ) ), mend_judge(T1, [P], [_-ok]), !,
+    mend_say('the program''s name goes back in at ~w, argument ~w', [PI1, I1]).
+
+%% the first clause of a predicate of the place's directory
+mend_first_of(N/A, Dir, F, L) :-
+    review_sh('cd ''~w'' && grep -n -F -- ''~w('' *.pl /dev/null | awk -v p=''~w('' ''{ t = $0; sub(/^[^:]*:[0-9]*:/, "", t); if (index(t, p) == 1) print }'' | cut -d: -f1,2', [Dir, N, N], 20000, O, _), atomic_list_concat(Ls, '\n', O),
+    member(Ln, Ls), atomic_list_concat([FN, LA], ':', Ln), atom_number(LA, L), atomic_list_concat([Dir, '/', FN], F), mend_clause(F, L, T, _), ( T = (H :- _) -> true ; H = T ), callable(H), functor(H, N, A), !.
+
+%% a clause before the predicate's first
+mend_put_out(none, _, _, _).
+mend_put_out(Out, Pre, Mod, Dir) :-
+    ( Out = door(PI, I-How) ; Out = shown(PI, I) ), PI = N/A, mend_first_of(PI, Dir, F, L), findall(V, ( between(1, A, K), C is 0'A + K - 1, atom_codes(V, [C]) ), Vs), atomic_list_concat(Vs, ', ', VA), nth1(I, Vs, VI),
+    (   Out = door(_, _) -> ( How == list -> format(atom(One), '~w = [_], ', [VI]) ; One = '' ), format(atom(Cl), '~w(~w) :- ~w~wdoor(~w), !, ~wcommand(~w(~w)).   % one file: refused with other words than its own, it is told of as it stands (library(~w))~n', [N, VA, One, Pre, N, Pre, N, VA, Mod])
+    ;   findall(U, ( nth1(K, Vs, V), ( K =:= I -> U = 'Name' ; U = V ) ), Us), atomic_list_concat(Us, ', ', UA), format(atom(Cl), '~w(~w) :- ~wshown(~w, Name), !, ~w(~w).   % the program''s name for one of library(~w)''s~n', [N, VA, Pre, VI, N, UA, Mod]) ),
+    format(atom(Tmp), '~w.line', [F]), atom_codes(Cl, NCs), write_file_from_codes(Tmp, NCs),
+    review_sh('awk -v n=~w -v f=''~w'' ''NR == n { while ((getline l < f) > 0) print l } { print }'' ''~w'' > ''~w.new'' && rm -f ''~w'' ''~w'' && mv ''~w.new'' ''~w''', [L, Tmp, F, F, F, Tmp, F, F], 30000, _, 0), !.
+
 %% ---- the change put into a copy --------------------------------------------------------------------------------
 
 mend_tree(Rs, Plan, Tree) :- nb_getval('$md', md(W, _, _, _)), mend_new(W, 't', Tree), mend_put(Rs, Plan, Tree).
-mend_put(Rs, plan(_, Arg, F0, L, Rep, Own, Lang, Pre), Tree) :-
+mend_put(Rs, plan(_, Arg, F0, L, Rep, Own0, Lang, Pre), Tree) :-
     nb_getval('$md', md(_, Base, _, _)), review_sh('rm -rf ''~w'' && cp -al ''~w'' ''~w''', [Tree, Base, Tree], 120000, _, 0),
     atom_concat(Base, Rel, F0), atom_concat(Tree, Rel, F), mend_dir(F, D), sub_atom(Pre, 0, _, 1, Mod),
     %% the rules' file
-    sw_code(Rs, all, Rep-Lang, Pre, [pass/2], Cs), sw_text(Cs, Code), mend_head(Rs, Mod, Head), append(Head, Code, All), format(atom(NewF), '~w/~w.pl', [D, Mod]), write_file_from_codes(NewF, All),
+    nb_getval('$md_out', out(Door, Exit)), ( Door == none -> Ro1 = [] ; Ro1 = [door/1, command/1] ), ( Exit == none -> Ro2 = Ro1 ; Ro2 = [shown/2|Ro1] ),
+    %% no fault of C, no change to C; none of C++, none to C++
+    nb_getval('$md_langs', Langs), ( Langs = [La], Lang \== true -> ( La == cpp -> G9 = Lang ; G9 = (\+ Lang) ), ( Own0 == true -> Own = G9 ; Own = (Own0, G9) ) ; Own = Own0 ),
+    sw_code(Rs, Langs, Rep-Lang, Pre, [pass/2|Ro2], Cs), sw_text(Cs, Code), mend_head(Rs, Mod, Head0), ( Door == none -> Head = Head0 ; atom_codes(':- use_module(library(process)).   % proc_run/4, for the command that runs again\n', DCs), append(Head0, DCs, Head) ), append(Head, Code, All), format(atom(NewF), '~w/~w.pl', [D, Mod]), write_file_from_codes(NewF, All), mend_reads_back(NewF, Cs),
     %% the place's clause: its words are the pass's
     mend_clause(F, L, (H :- _), Vs), arg(Arg, H, V), member(Nm = V1, Vs), V1 == V, !, atom_concat(Nm, 'R', Nm1), \+ memberchk(Nm1 = _, Vs),
     review_sh('sed -n ''~wp'' ''~w''', [L, F], 10000, Line0, _), ( sub_atom(Line0, Line1, '\n') -> Line = Line1 ; Line = Line0 ),
@@ -176,14 +260,16 @@ mend_put(Rs, plan(_, Arg, F0, L, Rep, Own, Lang, Pre), Tree) :-
     atomic_list_concat(FPs, '/', F), last(FPs, FN), atom_concat(FB, '.pl', FN),
     review_sh('grep -n -F -- ''use_module(library(~w))'' ''~w''/*.pl /dev/null | grep '':[0-9]*:[[:space:]]*:-'' | head -1', [FB, D], 20000, O, _),
     ( atomic_list_concat([UF, UL|_], ':', O), UF \== '' -> true ; UF = F, UL = 0 ),
-    review_sh('awk -v n=~w ''n == 0 && NR == 1 { print ":- use_module(library(~w))." } { print } NR == n { print ":- use_module(library(~w))." }'' ''~w'' > ''~w.new'' && rm -f ''~w'' && mv ''~w.new'' ''~w''', [UL, Mod, Mod, UF, UF, UF, UF, UF], 30000, _, 0), !.
+    review_sh('awk -v n=~w ''n == 0 && NR == 1 { print ":- use_module(library(~w))." } { print } NR == n { print ":- use_module(library(~w))." }'' ''~w'' > ''~w.new'' && rm -f ''~w'' && mv ''~w.new'' ''~w''', [UL, Mod, Mod, UF, UF, UF, UF, UF], 30000, _, 0),
+    mend_put_out(Door, Pre, Mod, D), mend_put_out(Exit, Pre, Mod, D), !.
 sub_atom(A, B, E) :- atom_concat(B, E, A), !.
 mend_word(C) :- char_code(C, K), ( c_word_start(K) ; c_digit(K) ), !.
 
 %% what the file says of itself: each rule in the language's words
 mend_head(Rs, Mod, Cs) :-
     findall(L, ( member(N:_, Rs), sw_why(N, Ws), nth1(I, Ws, Wy), ( I =:= 1 -> format(atom(L), '%%   ~w~t~18|~w~n', [N, Wy]) ; format(atom(L), '%%~t~18|~w~n', [Wy]) ) ), Ls), atomic_list_concat(Ls, LA),
-    format(codes(Cs), '%% ~w.pl -- FORMS THAT THE LANGUAGE SAYS BY OTHERS: each rule writes one form of a program''s words as another of the~n%% same meaning, before the words are parsed. Written by the reasoning loop (coding/repo/mend.pl); no word of a rule''s~n%% clause is a program''s: a form is known by its shape.~n~w~n', [Mod, LA]).
+    nb_getval('$md_out', out(Door, Exit)), ( Door == none -> DA = '' ; DA = '%% A program that is refused after its words were changed is told of as it stands: the same command runs again without this\n%% file''s rules, and that is the answer (door/1, command/1). Any other answer says the program''s names, not those made here.\n' ), ( Exit == none -> EA = '' ; EA = '%% A debugger is told the program''s names (shown/2).\n' ),
+    format(codes(Cs), '%% ~w.pl -- FORMS THAT THE LANGUAGE SAYS BY OTHERS: each rule writes one form of a program''s words as another of the~n%% same meaning, before the words are parsed. Written by the reasoning loop (coding/repo/mend.pl); no word of a rule''s~n%% clause is a program''s: a form is known by its shape.~n~w~w~w~n', [Mod, LA, DA, EA]).
 
 %% ---- the rules chosen --------------------------------------------------------------------------------------------
 
@@ -208,7 +294,7 @@ mend_more([R|Rest], Fs, FWs, Names, Plan, Rs9, Ids0, Rs, Ids) :-
 
 %% a program's words as those taken leave them: a rule may have a place only then
 mend_after([], _, Ws, Ws).
-mend_after([R|Rs], L, Ws0, Ws) :- ( sp_lang(R, L), sp_pass(R, Ws0, Ws1) -> true ; Ws1 = Ws0 ), mend_after(Rs, L, Ws1, Ws).
+mend_after([R|Rs], L, Ws0, Ws) :- ( sp_lang(R, L), sp_pass(R, L, Ws0, Ws1) -> true ; Ws1 = Ws0 ), mend_after(Rs, L, Ws1, Ws).
 
 %% the fewest rules that mend what all of them mend: each time the one that adds the most
 mend_cover(NOs, Done, Ns) :-
@@ -221,35 +307,89 @@ mend_cover(NOs, Done, Ns) :-
 %% then the repository's programs, before and after, and the forms beside the faults, before and after
 mend_checked(Fs, Rs0, Plan, Max, Tree, Rules, Ids, Lost) :-
     sp_ready(Rs0), nb_getval('$md', md(W, Base, _, _)), format(atom(Tree), '~w/tree', [W]),
-    mend_pool(Base, Rs0, Max, List, NAll), length(List, NL), mend_say('~w of the repository''s ~w programs have words that the rules change', [NL, NAll]),
-    mend_beside(Fs, Rs0, Bs), length(Bs, NB), mend_say('~w forms beside the faults have such words too', [NB]),
-    mend_proved(Rs0, List, Bs, Rs1), Rs1 \== [],
-    mend_put(Rs1, Plan, Tree), mend_judge(Tree, Fs, V1), findall(Id, member(Id-ok, V1), Ids2), mend_before(List, B), findall(E, ( member(E, List), E = l(F, _, _, _), \+ ( memberchk(F-X, B), memberchk(X, [late, link]) ) ), List1), mend_pool_run(Tree, List1, A), mend_judge(Base, Bs, BB), mend_judge(Tree, Bs, BA),
+    mend_pool(Base, Rs0, Max, List, NAll), length(List, NL), mend_say('~w of the repository''s ~w programs have words that the rules change', [NL, NAll]), mend_fact(pool, NL/NAll),
+    mend_beside(Fs, Rs0, Bs0), length(Bs0, NB), mend_broken(Fs, Rs0, Xs), length(Xs, NX), mend_say('~w forms beside the faults have such words too, and ~w programs that are one of them with a word taken out', [NB, NX]), append(Bs0, Xs, Bs),
+    mend_proved(Rs0, List, Bs0, Xs, Rs1), Rs1 \== [],
+    mend_put(Rs1, Plan, Tree), mend_judge(Tree, Fs, V1), findall(Id, member(Id-ok, V1), Ids2), mend_before(List, B), findall(E, ( member(E, List), E = l(F, _, _, _), \+ ( memberchk(F-X, B), memberchk(X, [late, link]) ) ), List1), mend_pool_run(Tree, List1, A), mend_judge_all(Base, Bs, BB), mend_judge_all(Tree, Bs, BA),
     mend_compared(Fs, Rs1, Ids2, Plan, Max, Tree, List1, B, A, Bs, BB, BA, Rules, Ids, Lost).
 
-%% what the repository's compiler makes of its programs, each run once
+%% what the repository's compiler makes of its programs, each run once; with MEND_CACHE, a directory, once for a commit
 mend_before(List, B) :-
-    nb_getval('$md_before', B0), nb_getval('$md', md(_, Base, _, _)), findall(E, ( member(E, List), E = l(F, _, _, _), \+ memberchk(F-_, B0) ), New),
-    mend_pool_run(Base, New, B1), append(B0, B1, B2), nb_setval('$md_before', B2), findall(F-V, ( member(l(F, _, _, _), List), memberchk(F-V, B2) ), B).
+    nb_getval('$md_before', B9), nb_getval('$md', md(_, Base, _, _)), ( B9 == [], mend_cache(CF), exists_file(CF) -> open(CF, read, S), mend_terms(S, B0), close(S) ; B0 = B9 ), findall(E, ( member(E, List), E = l(F, _, _, _), \+ memberchk(F-_, B0) ), New),
+    mend_pool_run(Base, New, B1), append(B0, B1, B2), nb_setval('$md_before', B2), ( New \== [], mend_cache(CF1) -> open(CF1, write, S1), forall(member(X, B2), format(S1, '~q.~n', [X])), close(S1) ; true ), findall(F-V, ( member(l(F, _, _, _), List), memberchk(F-V, B2) ), B).
+
+mend_cache(F) :- getenv('MEND_CACHE', D), D \== '', nb_getval('$md_facts', L), memberchk(commit-At, L), At \== none, memberchk(clean-yes, L), format(atom(F), '~w/before-~w.pl', [D, At]).
 
 mend_again(Fs, Rs, Plan, Ids) :- mend_tree(Rs, Plan, T), mend_judge(T, Fs, Vs), findall(Id, member(Id-ok, Vs), Ids), length(Ids, L), mend_say('with ~w ~w are mended', [Rs, L]).
 
 %% what a rule has lost: it goes back to its next narrower condition, or out where it has none, and only the programs it
 %% had changed are run again
 mend_compared(Fs, Rs, Ids0, Plan, Max, Tree, List, B0, A0, Bs, BB, BA, Rules, Ids, Lost) :-
-    mend_sure(Tree, List, B0, A0, B, A), mend_changed(B, A, Ds0), mend_not_better(Ds0, List, A, Ds), length(Ds, ND), length(Ds0, N0), NG is N0 - ND,
-    mend_say('of the repository''s programs ~w are the reference''s now and were not, ~w are not as they were: ~w', [NG, ND, Ds]),
-    findall(Id, ( member(Id-V, BB), V \== ok, memberchk(Id-ok, BA) ), Gb), findall(Id, ( member(Id-ok, BB), memberchk(Id-V, BA), V \== ok ), Lb), length(Gb, NGb), length(Lb, NLb),
-    mend_say('of the forms beside the faults ~w are right now and were not, ~w were and are not: ~w', [NGb, NLb, Lb]),
+    mend_sure(Tree, List, B0, A0, B, A), mend_changed(B, A, Ds0), mend_not_better(Ds0, List, B, A, Ds), length(Ds, ND), length(Ds0, N0), NG is N0 - ND,
+    mend_say('of the repository''s programs ~w are the reference''s now and were not, ~w are not as they were: ~w', [NG, ND, Ds]), mend_fact(pool_better, NG),
+    mend_both(BB, BA, Zs), findall(Id, ( member(z(Id, V, ok), Zs), V \== ok ), Gb), findall(Id, ( member(z(Id, ok, V), Zs), V \== ok ), Lb), length(Gb, NGb), length(Lb, NLb),
+    findall(x, ( member(z(_, V, _), Zs), \+ memberchk(V, [invalid, told, taken]) ), Vx), length(Vx, NV), length(Zs, NZ), NI is NZ - NV, findall(Id-V, ( member(z(Id, V, taken), Zs), memberchk(V, [invalid, told]) ), Lt0), length(Lt0, NL0),
+    mend_refusals(Lt0, Bs, Rs, Lt), length(Lt, NLt), NLu is NL0 - NLt, mend_fact(let_pass, NLu),
+    mend_say('of ~w forms beside the faults ~w are right now and were not, ~w were and are not: ~w', [NV, NGb, NLb, Lb]), mend_fact(forms, NGb/NV), mend_fact(forms_lost, Lb),
+    mend_say('of ~w texts that the reference refuses ~w lose their refusal: ~w; ~w that were refused for another reason than the reference''s are built now', [NI, NLt, Lt, NLu]), mend_fact(refused, NI),
+    findall(Id, member(z(Id, refused, wrong), Zs), Wb), length(Wb, NWb), mend_say('of the forms that were refused ~w are built wrong now: ~w', [NWb, Wb]), mend_fact(forms_worse, Wb),
     mend_blame(Ds, List, Lb, Bs, Rs, Lb1, Theirs),
-    (   Ds == [], Lb1 == [], NLb =< NGb -> Rules = Rs, Ids = Ids0, Lost = []
-    ;   mend_wider(Theirs, Rs, Plan, R2) -> mend_checked(Fs, R2, Plan, Max, Tree, Rules, Ids, Lost)
-    ;   findall(Ns, ( member(F, Ds), memberchk(l(F, _, _, Ns), List) ; member(Id, Lb), memberchk(p(Id, L, _, T), Bs), findall(N, ( member(N:I, Rs), sp_fires(N:I, L, T) ), Ns) ), Nss),
-        ( mend_alone(Ds, List, Lb1, Bs, Rs, Plan, B, Out), Out \== [] -> true ; mend_culprits(Nss, Rs, Out) ), mend_less(Rs, Out, R1), mend_say('taken back: ~w; left: ~w', [Out, R1]), R1 \== [],
+    (   Ds == [], Lb1 == [], Lt == [], NLb =< NGb -> mend_script(Rs, Plan, Tree, Out)
+    ;   Lt == [], mend_wider(Theirs, Rs, Plan, R2) -> Out = wider(R2)
+    ;   append(Lb, Lt, Lo), findall(Ns, ( member(F, Ds), memberchk(l(F, _, _, Ns), List) ; member(Id, Lo), memberchk(p(Id, L, _, T), Bs), findall(N, ( member(N:I, Rs), sp_fires(N:I, L, T) ), Ns) ), Nss),
+        ( mend_alone(Ds, List, Lb1-Lt, Bs, Rs, Plan, B, Out), Out \== [] -> true ; mend_culprits(Nss, Rs, Out) ) ),
+    (   Out == [] -> Rules = Rs, Ids = Ids0, Lost = []
+    ;   Out = wider(R2) -> mend_checked(Fs, R2, Plan, Max, Tree, Rules, Ids, Lost)
+    ;   mend_less(Rs, Out, R1), mend_say('taken back: ~w; left: ~w', [Out, R1]), R1 \== [],
         mend_again(Fs, R1, Plan, Ids1), Ids1 \== [], mend_put(R1, Plan, Tree),
         findall(l(F, Fl, L, Ns1), ( member(l(F, Fl, L, Ns), List), member(N:_, Out), memberchk(N, Ns), findall(M, ( member(M, Ns), memberchk(M:_, R1) ), Ns1) ), Some0), sort(Some0, Some),
-        mend_pool_run(Tree, Some, A1), mend_newer(A, A1, A2), mend_judge(Tree, Bs, BA1),
+        mend_pool_run(Tree, Some, A1), mend_newer(A, A1, A2), mend_judge_all(Tree, Bs, BA1),
         mend_compared(Fs, R1, Ids1, Plan, Max, Tree, List, B, A2, Bs, BB, BA1, Rules, Ids, Lost) ).
+%% the verdicts before and after, by program
+mend_both([], _, []).
+mend_both([Id-V|BB], BA, [z(Id, V, W)|Zs]) :- ( BA = [Id-W|BA1] -> true ; BA1 = BA, ( memberchk(Id-W, BA) -> true ; W = suspect ) ), mend_both(BB, BA1, Zs).
+%% of texts that the reference refuses and that are built now those that lose something: the refusal was in the reference's own
+%% words, or a rule has made a program of the text. The others were refused for a fault that is mended now, and the compiler has
+%% no word for what is wrong in them in any form
+mend_refusals([], _, _, []) :- !.
+mend_refusals(Lt0, Bs, Rs, Lt) :-
+    nb_getval('$md', md(W, _, target(_, ref(C, Cxx), _), J)), mend_new(W, 'e', D), review_sh('mkdir -p ''~w''', [D], 5000, _, 0),
+    forall(( nth1(I, Lt0, Id-_), memberchk(p(Id, L, _, A), Bs) ), ( sp_words(A, Pre, Ws), mend_after(Rs, L, Ws, Ws1), sp_text(Pre, Ws1, T), ( L == c -> X = c ; X = cpp ), format(atom(F), '~w/~w.~w', [D, I, X]), atom_codes(T, Cs), write_file_from_codes(F, Cs) )),
+    review_sh('cd ''~w'' && ls | xargs -P ~w -I{} sh -c ''case {} in (*.c) c="~w" ;; (*) c="~w" ;; esac; timeout 30 $c -w -fsyntax-only {} > /dev/null 2>&1 && basename {} | cut -d. -f1''; rm -rf ''~w''', [D, J, C, Cxx, D], 600000, O, _),
+    atomic_list_concat(Ls, '\n', O), findall(Id, ( nth1(I, Lt0, Id-V), ( V == told -> true ; member(L, Ls), atom_number(L, I) -> true ) ), Lt).
+%% ... with what the compiler makes of those that the reference refuses: told or invalid where it refuses them too, in the
+%% reference's words or for another reason, or taken
+mend_judge_all(Tree, Ps, Vs) :- setenv('REVIEW_REFUSED', 1), mend_judge(Tree, Ps, Vs), setenv('REVIEW_REFUSED', 0).
+
+%% ---- the repository's own test script -----------------------------------------------------------------------------
+
+%% where the steps of the repository have one (step.pl): all of its checks over Tree once, in parts; one that is red alone too,
+%% and green over the repository's own compiler, is lost. The rules at fault: those without which it is green. A script may
+%% write into the tree it stands in, so it runs in copies
+mend_script(Rs, Plan, Tree, Out) :-
+    nb_getval('$md_script', S0), ( S0 == new -> mend_script_of(S) ; S = S0 ), nb_getval('$md', md(W, Base, _, J)),
+    (   S == none -> Out = []
+    ;   S = script(Sc, Ck, Todo),
+        (   Todo == all
+        ->  mend_new(W, 'h', H0), mend_new(W, 'c', D), mend_copy(Tree, Q), findall(run(Q, H, I, J, ''), ( between(1, J, I), format(atom(H), '~w/~w', [H0, I]) ), Cs), step_run(D, Sc, Ck, Cs, J, Os), review_sh('rm -rf ''~w''', [Q], 60000, _, _), findall(T, ( member(O, Os), step_failed(O, Ts), member(T, Ts) ), Fl0),
+            findall(x, ( member(O, Os), atomic_list_concat(Ls, '\n', O), member(L, Ls), sub_atom(L, 0, 3, _, 'ok ') ), Oks), length(Oks, NOk), length(Fl0, NF0), mend_say('~w: ~w checks green, ~w red in parts', [Sc, NOk, NF0]),
+            mend_script_red(Fl0, Tree, Sc, Ck, Fl1), mend_script_red(Fl1, Base, Sc, Ck, Fb), findall(T, ( member(T, Fl1), \+ memberchk(T, Fb) ), Fl)
+        ;   mend_script_red(Todo, Tree, Sc, Ck, Fl) ),
+        length(Fl, NF), mend_say('~w of its checks are red now and were green: ~w', [NF, Fl]), nb_setval('$md_script', script(Sc, Ck, Fl)), ( Fl == [] -> Out = [] ; mend_script_rules(Fl, Rs, Plan, Sc, Ck, Out) ) ).
+mend_script_of(S) :-
+    nb_getval('$md_repo', Repo),
+    ( step_form(Repo, 5, form(_, _, Ps, _)), member(checks(Sc, _, Ls, Fs), Ps), member(L, Ls), \+ sub_atom(L, 0, 1, _, '#'), step_names(L, Fs, [_|_]) -> atomic_list_concat([Ck|_], ' ', L), S = script(Sc, Ck, all) ; S = none ), nb_setval('$md_script', S).
+%% of these checks those that are red alone over Tree
+mend_script_red([], _, _, _, []) :- !.
+mend_script_red(Ts, Tree, Sc, Ck, Red) :-
+    nb_getval('$md', md(W, _, _, J)), mend_new(W, 'h', H0), mend_new(W, 'c', D), mend_copy(Tree, Qt), findall(run(Qt, H, 1, 1, Wd), ( nth1(I, Ts, T), step_check_word(T, Wd), format(atom(H), '~w/~w', [H0, I]) ), Cs), step_run(D, Sc, Ck, Cs, J, Os),
+    findall(T, ( nth1(I, Ts, T), nth1(I, Os, O), step_failed(O, Fs), memberchk(T, Fs) ), Red), review_sh('rm -rf ''~w'' ''~w''', [H0, Qt], 60000, _, _).
+mend_copy(Tree, Q) :- nb_getval('$md', md(W, _, _, _)), mend_new(W, 'q', Q), review_sh('cp -a ''~w'' ''~w''', [Tree, Q], 120000, _, 0).
+mend_script_rules(Fl, Rs, Plan, Sc, Ck, Out) :-
+    nb_getval('$md', md(W, _, _, J)), mend_new(W, 'h', H0), mend_new(W, 'c', D),
+    findall(R-Tr, ( member(R, Rs), findall(Q, ( member(Q, Rs), Q \== R ), Qs), Qs \== [], mend_tree(Qs, Plan, Tr0), mend_copy(Tr0, Tr) ), RTs), findall(r(R, T, Tr), ( member(R-Tr, RTs), member(T, Fl) ), Ks),
+    findall(run(Tr, H, 1, 1, Wd), ( nth1(I, Ks, r(_, T, Tr)), step_check_word(T, Wd), format(atom(H), '~w/~w', [H0, I]) ), Cs), step_run(D, Sc, Ck, Cs, J, Os), review_sh('rm -rf ''~w''', [H0], 60000, _, _), forall(member(_-Tr, RTs), review_sh('rm -rf ''~w''', [Tr], 60000, _, _)),
+    findall(R, ( member(R, Rs), once(( nth1(I, Ks, r(R, T, _)), nth1(I, Os, O), step_failed(O, Fs), \+ memberchk(T, Fs), sub_atom(O, _, _, _, T) )) ), Out0), ( Out0 == [] -> Out = Rs ; Out = Out0 ).
 
 %% who is at fault where a program is lost: the reference is asked of the rules' own text there. Where that is another
 %% program the rule is (Ours). Where it is the same and the translator, without the rules, gets that text wrong too, the
@@ -310,11 +450,11 @@ mend_less([], _, []).
 mend_less([N:I|Rs], Out, R1) :- ( \+ memberchk(N:I, Out) -> R1 = [N:I|R2] ; I > 1 -> J is I - 1, R1 = [N:J|R2] ; R1 = R2 ), mend_less(Rs, Out, R2).
 
 %% the rules that lose one of those programs when they are alone, by running them
-mend_alone(Ds, List, Lb, Bs, Rs, Plan, B, Out) :- findall(R, ( member(R, Rs), mend_loses(R, Ds, List, Lb, Bs, Plan, B) ), Out).
-mend_loses(R, Ds, List, Lb, Bs, Plan, B) :-
-    R = N:_, findall(l(F, Fl, L, Ns), ( member(F, Ds), member(l(F, Fl, L, Ns), List), memberchk(N, Ns) ), Es), findall(P, ( member(Id, Lb), member(P, Bs), P = p(Id, L, _, T), sp_fires(R, L, T) ), Ps),
-    ( Es == [], Ps == [] -> fail ; mend_tree([R], Plan, Tree) ),
-    setenv('MEND_ALONE', 1), mend_pool_run(Tree, Es, A), setenv('MEND_ALONE', 0), mend_changed(B, A, Cs), ( Cs \== [] -> true ; mend_judge(Tree, Ps, Vs), member(_-V, Vs), V \== ok -> true ).
+mend_alone(Ds, List, Lb-Lt, Bs, Rs, Plan, B, Out) :- findall(R, ( member(R, Rs), mend_loses(R, Ds, List, Lb-Lt, Bs, Plan, B) ), Out).
+mend_loses(R, Ds, List, Lb-Lt, Bs, Plan, B) :-
+    R = N:_, findall(l(F, Fl, L, Ns), ( member(F, Ds), member(l(F, Fl, L, Ns), List), memberchk(N, Ns) ), Es), findall(P, ( member(Id, Lb), member(P, Bs), P = p(Id, L, _, T), sp_fires(R, L, T) ), Ps), findall(P, ( member(Id, Lt), member(P, Bs), P = p(Id, L, _, T), sp_fires(R, L, T) ), Qs),
+    ( Es == [], Ps == [], Qs == [] -> fail ; mend_tree([R], Plan, Tree) ),
+    setenv('MEND_ALONE', 1), mend_pool_run(Tree, Es, A), setenv('MEND_ALONE', 0), mend_changed(B, A, Cs), ( Cs \== [] -> true ; mend_judge(Tree, Ps, Vs), member(_-V, Vs), V \== ok -> true ; mend_judge_all(Tree, Qs, Ws), member(_-taken, Ws) -> true ).
 %% the rules that alone changed a lost program; where none did, the one that changed the most of them
 mend_culprits(Nss, Rs, Out) :-
     findall(N:I, ( member([N], Nss), memberchk(N:I, Rs) ), Os0), sort(Os0, Os1),
@@ -323,31 +463,65 @@ mend_culprits(Nss, Rs, Out) :-
 
 %% the review's forms beside each fault that a rule changes: programs nobody wrote, where a condition may be too wide
 mend_beside(Fs, Rs, Bs) :-
-    findall(p(Id-K, L, Fl, T), ( member(p(Id, L, Fl, A), Fs), c_program(A, Ns), findall(X, ( c_rule(R), findall(Y, c_form(R, L, Ns, _, Y), Ys), length(Ys, NY), NY > 0, atom_length(A, Z), member(I, [1, 2]), J is (I * 7919 + Z * 31) mod NY, nth0(J, Ys, X) ), Xs0), sort(Xs0, Xs),
+    findall(p(Id-K, L, Fl, T), ( member(p(Id, L, Fl, A), Fs), mend_speaks(L), c_program(A, Ns), findall(X, ( c_rule(R), findall(Y, c_form(R, L, Ns, _, Y), Ys), length(Ys, NY), NY > 0, atom_length(A, Z), member(I, [1, 2]), J is (I * 7919 + Z * 31) mod NY, nth0(J, Ys, X) ), Xs0), sort(Xs0, Xs),
         nth1(K, Xs, X1), c_text(X1, T), once(( member(R1, Rs), sp_fires(R1, L, T) )) ), Bs).
 
-%% the rules that the reference says are the language's, over eighty at most of the programs they change
-mend_proved(Rs, List, Bs, Rs1) :-
-    nb_getval('$md', md(W, Base, target(_, ref(C, Cxx), _), J)), format(atom(D), '~w/proof', [W]),
-    findall(p(F, L, Fl, Dir, A), ( member(l(F, Fl, L, _), List), atomic_list_concat([Base, '/', F], P), read_file_to_codes(P, Cs), atom_codes(A, Cs), mend_dir(P, Dir) ), Ps1), findall(p(Id, L, Fl, W, A), member(p(Id, L, Fl, A), Bs), Ps2), append(Ps2, Ps1, Ps),
-    same_prove(Rs, Ps, [work(D), jobs(J), ref(C, Cxx), most(80)], Prs),
-    findall(R, ( member(proof(R, S, K, Bad), Prs), length(Bad, NB), mend_say('~w by the reference: ~w programs the same, ~w not, ~w not asked', [R, S, NB, K]), ( Bad == [] -> true ; Bad = [bad(Id, V, F)|_], mend_say('   it is not the language''s: ~w ~w (~w)', [Id, V, F]), fail ) ), Rs1).
+%% each fault's program with one word taken out, where a rule changes it still: most are no program, and the language refuses
+%% such a one as before. The declaration of printf at the beginning stays
+mend_broken(Fs, Rs, Xs) :-
+    findall(T-p(Id-out(J), L, Fl, T), ( member(p(Id, L, Fl, A), Fs), mend_speaks(L), sp_words(A, Pre, Ws), length(Ws, N), N =< 150, ( append(H, [w(_, ';', _)|_], Ws), member(w(_, printf, _), H), \+ member(w(_, '{', _), H) -> length(H, K), J0 is K + 2 ; J0 = 1 ),
+        between(J0, N, J), nth1(J, Ws, w(_, W, _)), \+ memberchk(W, ['(', ')', '[', ']']), I is J - 1, length(P, I), append(P, [_|R], Ws), append(P, R, Ws1), once(( member(Q, Rs), sp_changes(Q, L, Ws1) )), sp_text(Pre, Ws1, T) ), TPs0), sort(TPs0, TPs1), mend_first_text(TPs1, Xs).
+mend_first_text([], []).
+mend_first_text([T-P|TPs], [P|Ps]) :- mend_past_text(T, TPs, R), mend_first_text(R, Ps).
+mend_past_text(T, [T1-_|TPs], R) :- T1 == T, !, mend_past_text(T, TPs, R).
+mend_past_text(_, R, R).
 
-%% another answer that is the reference's is no damage; a program that was refused and is taken now is one, where the
-%% reference refuses it too: its answer there is no answer
-mend_not_better([], _, _, []).
-mend_not_better([F|Fs], List, A, Ds) :-
-    nb_getval('$md', md(W, Base, target(_, ref(R, RX), _), _)), memberchk(l(F, Fl, L, _), List), memberchk(F-Y, A), atomic_list_concat(Fl, ' ', FlA), ( L == c -> C = R, Lb = '' ; C = RX, Lb = '-stdlib=libc++' ), mend_dir(F, Dr),
+%% the rules that the reference says are the language's, over eighty at most of the programs they change, and eighty of those
+%% with a word taken out
+mend_proved(Rs, List, Bs, Xs, Rs1) :- nb_setval('$md_proved', 0), mend_proved(Rs, Rs, List, Bs, Xs, Rs1), nb_getval('$md_proved', N), mend_fact(proved, N).
+%% Todo: the rules that are not asked about yet. One that is wrong somewhere goes to its narrower condition, or out
+mend_proved(Rs, Todo, List, Bs, Xs, Rs1) :-
+    findall(E, ( member(E, List), E = l(_, _, _, Ns), once(( member(N:_, Todo), memberchk(N, Ns) )) ), Some),
+    mend_sampled(Todo, Some, Bs, Xs, Out1), mend_texts(Rs, Some, Out2), append(Out1, Out2, Out0), sort(Out0, Out),
+    (   Out == [] -> Rs1 = Rs
+    ;   mend_less(Rs, Out, R2), mend_say('not the language''s everywhere: ~w; left: ~w', [Out, R2]), R2 \== [], sp_ready(R2),
+        findall(R, ( member(R, R2), \+ memberchk(R, Rs) ), Td2), ( Td2 == [] -> Rs1 = R2 ; mend_proved(R2, Td2, List, Bs, Xs, Rs1) ) ).
+mend_count_proved(N) :- nb_getval('$md_proved', N0), N1 is N0 + N, nb_setval('$md_proved', N1).
+%% each rule alone, over the forms beside the faults, the texts that are none and the repository's programs
+mend_sampled(Rs, List, Bs, Xs, Out) :-
+    nb_getval('$md', md(W, _, target(_, ref(C, Cxx), _), J)), mend_new(W, 'proof', D), mend_programs(List, Ps1), findall(p(Id, L, Fl, W, A), member(p(Id, L, Fl, A), Bs), Ps2), append(Ps2, Ps1, Ps),
+    findall(p(Id, L, Fl, W, A), member(p(Id, L, Fl, A), Xs), Ps3), format(atom(D3), '~w/broken', [D]), same_prove(Rs, Ps, [work(D), jobs(J), ref(C, Cxx), most(120)], Pr1), same_prove(Rs, Ps3, [work(D3), jobs(J), ref(C, Cxx), most(120)], Pr3),
+    findall(proof(R, S, K, Bad), ( member(proof(R, S1, K1, Ba1), Pr1), memberchk(proof(R, S3, K3, Ba3), Pr3), S is S1 + S3, K is K1 + K3, append(Ba1, Ba3, Bad) ), Prs), findall(S, member(proof(_, S, _, _), Prs), Ss), sum_list(Ss, NSs), mend_count_proved(NSs),
+    findall(R, ( member(proof(R, S, K, Bad), Prs), length(Bad, NB), mend_say('~w by the reference: ~w programs the same, ~w not, ~w not asked', [R, S, NB, K]), Bad = [bad(Id, V, F)|_], mend_say('   it is not the language''s: ~w ~w (~w)', [Id, V, F]) ), Out).
+mend_programs(List, Ps) :- nb_getval('$md', md(_, Base, _, _)), findall(p(F, L, Fl, Dir, A), ( member(l(F, Fl, L, _), List), atomic_list_concat([Base, '/', F], P), read_file_to_codes(P, Cs), atom_codes(A, Cs), mend_dir(P, Dir) ), Ps).
+%% THE DOOR HIDES A WRONG TEXT: where the translator refuses it the program is built as it stands, and nobody sees what the rule
+%% did. So the reference is asked about the text that the rules together make of every program of the repository; the rules at
+%% fault are those that are wrong there alone, or where none is, all that change it
+mend_texts(Rs, List, Out) :-
+    nb_getval('$md', md(W, _, target(_, ref(C, Cxx), _), J)), mend_new(W, 'texts', D), mend_programs(List, Ps),
+    findall(P-x(L, Fl, Dir, A0, A1), ( member(P, Ps), P = p(_, L, Fl, Dir, A), \+ sp_apart(A), sp_words(A, Pre, Ws), mend_after(Rs, L, Ws, Ws1), Ws1 \== Ws, sp_text(Pre, Ws, A0), sp_text(Pre, Ws1, A1) ), PXs), pairs_values(PXs, Txs), same_texts(Txs, [work(D), jobs(J), ref(C, Cxx)], Vs),
+    findall(x, ( member(_-V, Vs), memberchk(V, [same, both]) ), Oks), length(Oks, NOk), mend_count_proved(NOk), findall(P, ( member(I-V, Vs), same_bad(V), nth1(I, PXs, P-_) ), Bad), length(PXs, N), length(Bad, NB), findall(F, member(p(F, _, _, _, _), Bad), BFs),
+    mend_say('of ~w of the repository''s programs as the rules write them ~w are the same by the reference, ~w not: ~w', [N, NOk, NB, BFs]),
+    (   Bad == [] -> Out = []
+    ;   format(atom(D2), '~w/one', [D]), same_prove(Rs, Bad, [work(D2), jobs(J), ref(C, Cxx)], Prs), findall(R, member(proof(R, _, _, [_|_]), Prs), Out0),
+        ( Out0 \== [] -> Out = Out0 ; findall(R, ( member(R, Rs), member(p(_, L, _, _, A), Bad), sp_fires(R, L, A) ), Out9), sort(Out9, Out) ) ).
+
+%% another answer that is the reference's is no damage, where another file sees the names it saw; a program that was refused
+%% and is taken now is one, where the reference refuses it too: its answer there is no answer
+mend_not_better([], _, _, _, []).
+mend_not_better([F|Fs], List, B, A, Ds) :-
+    nb_getval('$md', md(W, Base, target(_, ref(R, RX), _), _)), memberchk(l(F, Fl, L, _), List), memberchk(F-Y0, A), memberchk(F-X0, B), ( atomic_list_concat([Y, NA], '/', Y0) -> true ; Y = Y0, NA = none ), atomic_list_concat(Fl, ' ', FlA), ( L == c -> C = R, Lb = '' ; C = RX, Lb = '-stdlib=libc++' ), mend_dir(F, Dr),
     review_sh('cd ''~w/~w'' && timeout 60 ~w ~w ~w -w ''~w/~w'' -o ''~w/ref.x'' -lm -lpthread 2>/dev/null && ( timeout 10 ''~w/ref.x'' < /dev/null 2>/dev/null; echo "exit $?" ) | cksum | tr '' '' - ', [Base, Dr, C, Lb, FlA, Base, F, W, W], 90000, O, _),
-    ( atom_concat(Y, '\n', O) -> Ds = Ds1 ; Ds = [F|Ds1] ), mend_not_better(Fs, List, A, Ds1).
+    ( atom_concat(Y, '\n', O), \+ ( atomic_list_concat([_, NB], '/', X0), NB \== NA ) -> Ds = Ds1 ; Ds = [F|Ds1] ), mend_not_better(Fs, List, B, A, Ds1).
 
 %% the repository's own programs with a main, l(File, Flags, Lang, RulesThatChangeIt); one with a macro may be changed
 %% by any rule
 mend_pool(Base, Rs, Max, List, NAll) :-
     review_sh('cd ''~w'' && find . -name ''*.c'' -o -name ''*.cpp'' | sed ''s|^\\./||'' | grep -v -E ''^(module|third_party|vendor)/'' | sort | xargs grep -l ''main *('' 2>/dev/null', [Base], 60000, O, _), atomic_list_concat(Fs0, '\n', O),
     findall(l(F, Fl, L, Ns), ( member(F, Fs0), F \== '', atomic_list_concat([Base, '/', F], P), catch(read_file_to_codes(P, Cs), _, fail), length(Cs, Len), Len < 20000, atom_codes(A, Cs),
-        ( atom_concat(FB, '.c', F) -> L = c ; atom_concat(FB, '.cpp', F), L = cpp ), sp_words(A, _, Ws), findall(N, ( member(N:I, Rs), ( sp_changes(N:I, L, Ws) ; sub_atom(A, _, _, _, '#define'), sp_lang(N, L), mend_may(N, A) ) ), Ns0), sort(Ns0, Ns), mend_flags(Base, FB, A, Fl) ), All),
+        ( atom_concat(FB, '.c', F) -> L = c ; atom_concat(FB, '.cpp', F), L = cpp ), sp_words(A, _, Ws), findall(N, ( mend_speaks(L), member(N:I, Rs), ( sp_changes(N:I, L, Ws) ; sub_atom(A, _, _, _, '#define'), sp_lang(N, L), mend_may(N, A) ) ), Ns0), sort(Ns0, Ns), mend_flags(Base, FB, A, Fl) ), All),
     length(All, NAll), findall(X, ( member(X, All), X = l(_, _, _, [_|_]) ), L1), ( length(L2, Max), append(L2, [_|_], L1) -> List = L2 ; List = L1 ).
+mend_speaks(L) :- ( nb_current('$md_langs', Ls) -> memberchk(L, Ls) ; true ).
 %% a macro's words can make a rule's form only where the rule's own words are in the text
 mend_may(N, A) :- sw_words(N, Ws), \+ ( member(W, Ws), \+ sub_atom(A, _, _, _, W) ).
 mend_flags(Base, FB, A, Fl) :-
@@ -356,9 +530,9 @@ mend_flags(Base, FB, A, Fl) :-
 
 mend_pool_run(_, [], []) :- !.
 mend_pool_run(Tree, List, Rs) :-
-    nb_getval('$md', md(W, _, target(cc(C, CX), ref(R, RX), _), J)), mend_new(W, 'o', D), format(atom(LF), '~w.list', [D]),
+    nb_getval('$md', md(W, Base, target(cc(C, CX), ref(R, RX), _), J)), mend_new(W, 'o', D), format(atom(LF), '~w.list', [D]),
     findall(A, ( member(l(F, Fl, _, _), List), atomic_list_concat(Fl, ' ', FlA), format(atom(A), '~w\t~w\n', [F, FlA]) ), As), atomic_list_concat(As, LA), atom_codes(LA, LCs), write_file_from_codes(LF, LCs),
-    absolute_file_name('coding/repo/mend_pool.sh', Pool), review_sh('sh ~w ''~w'' ''~w'' ~w ~w ~w ~w ''~w'' ~w; rm -rf ''~w''', [Pool, D, Tree, C, CX, R, RX, LF, J, D], 3600000, O, _),
+    absolute_file_name('coding/repo/mend_pool.sh', Pool), review_sh('MEND_SRC=''~w'' sh ~w ''~w'' ''~w'' ~w ~w ~w ~w ''~w'' ~w; rm -rf ''~w''', [Base, Pool, D, Tree, C, CX, R, RX, LF, J, D], 3600000, O, _),
     atomic_list_concat(Ls, '\n', O), findall(F-V, ( member(L, Ls), atomic_list_concat([F, V], '\t', L) ), Rs).
 
 %% ---- what is left ----------------------------------------------------------------------------------------------

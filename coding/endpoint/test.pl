@@ -12,6 +12,7 @@
 :- use_module(library(os)).
 :- use_module(library(json)).
 :- use_module('coding/repo/mend.pl').
+:- use_module('coding/repo/mend_step.pl').
 :- use_module('coding/repo/same_prove.pl').
 :- use_module('coding/repo/seek.pl').
 :- use_module('coding/repo/same_write.pl').
@@ -2831,7 +2832,7 @@ test_mend :-
     ( proc_run('command -v clang++ && command -v xargs', 10000, _, 0) -> format(atom(Mp), 'mkdir -p ''~w''', [D]), proc_run(Mp, 10000, _, 0), p_mend_proof(D), p_mend_toy(D) ; format("  SKIP the loop on the small translator: no clang++ or xargs~n") ), !.
 
 p_mend_rules :-
-    sw_names_all(Ns), sp_ready([apart:2, apart:3, using:2, using:3, bare:2|Ns]),
+    sw_names_all(Ns), sp_ready([apart:2, apart:3, using:2, using:3, bare:2, defined:1, defined:2|Ns]),
     forall(member(R/L-A-B, [
         typedef/'an unnamed struct'-'typedef struct { int a; } T;\nint main() { T t; return 0; }\n'-'struct T { int a; };\nint main() { T t; return 0; }\n',
         typedef/'two names'-'typedef struct { int a; } T, * P;\n'-'struct T { int a; };\ntypedef T * P;\n',
@@ -2842,6 +2843,10 @@ p_mend_rules :-
         (apart:2)/'a parameter'-'namespace n { int t = 3; }\nint f(int t) { return n::t + t; }\n'-'namespace n { int t = 3; }\nint f(int t__1) { return n::t + t__1; }\n',
         (apart:2)/'a using in a block inside brings another'-'namespace n { int t = 3; }\nint main() { int t = 1; { using n::t; t++; } return t; }\n'-'namespace n { int t = 3; }\nint main() { int t__1 = 1; { using n::t; t++; } return t__1; }\n',
         (apart:2)/'an enumerator that its enumeration names, no change'-'enum E { A = 1 };\nint main() { enum F { A = 5 }; return F::A + ::A; }\n'-'enum E { A = 1 };\nint main() { enum F { A = 5 }; return F::A + ::A; }\n',
+        (apart:2)/'a path that names nothing, no change'-'namespace n { int v = 2; }\nint main() { int & v = ::v; return v; }\n'-'namespace n { int v = 2; }\nint main() { int & v = ::v; return v; }\n',
+        (apart:2)/'... nor in its namespace, no change'-'namespace n { int w = 2; }\nint main() { int v = 1; return v + n::v; }\n'-'namespace n { int w = 2; }\nint main() { int v = 1; return v + n::v; }\n',
+        (apart:2)/'a name of an extern "C"'-'extern "C" { int t; }\nint main() { int t = 1; return ::t + t; }\n'-'extern "C" { int t; }\nint main() { int t__1 = 1; return ::t + t__1; }\n',
+        (apart:2)/'... and one of an unnamed namespace, by a path of its own'-'namespace { int t; }\nnamespace m { inline namespace k { int s; } }\nint main() { int t = 1; int s = 2; return ::t + t + m::s + s; }\n'-'namespace { int t; }\nnamespace m { inline namespace k { int s; } }\nint main() { int t__1 = 1; int s__2 = 2; return ::t + t__1 + m::s + s__2; }\n',
         enum_apart/'a block''s enumeration'-'enum E { A = 1 };\nint main() { enum E { A = 7 }; return A; }\n'-'enum E { A = 1 };\nint main() { enum E__2 { A__1 = 7 }; return A__1; }\n',
         enum_apart/'an object has the name too, no change'-'int main() { int s = 0; { enum s { A = 1 }; s += sizeof(enum s); } return s; }\n'-'int main() { int s = 0; { enum s { A = 1 }; s += sizeof(enum s); } return s; }\n',
         hoist/'a type in sizeof'-'int main() { int s = sizeof(enum E { C = 9 }) + C; return s; }\n'-'int main() { enum E { C = 9 }; int s = sizeof(enum E) + C; return s; }\n',
@@ -2852,7 +2857,13 @@ p_mend_rules :-
         (apart:3)/'a word of the compiler''s own is no name, no change'-'int g __attribute__((unused));\nint main() { static int s __attribute__((used)) = 1; return s; }\n'-'int g __attribute__((unused));\nint main() { static int s __attribute__((used)) = 1; return s; }\n',
         (apart:3)/'an object of its type''s name, no change'-'struct T { int a; };\nint main() { T T; T.a = 0; return T.a; }\n'-'struct T { int a; };\nint main() { T T; T.a = 0; return T.a; }\n',
         (apart:3)/'a template''s argument is no object'-'struct S { int a; };\nint main() { P < const S, int > p; int a = 1; return a; }\n'-'struct S { int a; };\nint main() { P < const S, int > p; int a = 1; return a; }\n',
-        class/'a class with no name'-'struct { int a; int f() { return a; } } o = { 1 };\n'-'struct t__1 { int a; int f() { return a; } };\nstruct t__1 o = { 1 };\n',
+        class/'a class with no name in a body'-'int main() { struct { int a; int f() { return a; } } o = { 1 }; return o.f(); }\n'-'int main() { struct t__1 { int a; int f() { return a; } }; struct t__1 o = { 1 }; return o.f(); }\n',
+        class/'... and one of the file, whose name no other unit sees'-'struct { int a; int f() { return a; } } o = { 1 };\n'-'namespace { struct t__1 { int a; int f() { return a; } }; }\nstruct t__1 o = { 1 };\n',
+        tag/'in a function that other units may have too, no change'-'inline int f() { struct { int a; } o = { 1 }; return o.a; }\n'-'inline int f() { struct { int a; } o = { 1 }; return o.a; }\n',
+        tag/'... in a member of a named class'-'struct S { int f() { struct { int a; } o = { 1 }; return o.a; } };\n'-'struct S { int f() { struct { int a; } o = { 1 }; return o.a; } };\n',
+        tag/'in any other body'-'int f() { struct { int a; } o = { 1 }; return o.a; }\n'-'int f() { struct t__1 { int a; } o = { 1 }; return o.a; }\n',
+        (apart:2)/'a static object of a function that other units may have too, no change'-'namespace n { int t = 3; }\ninline int f() { static int t = 1; return n::t + t; }\n'-'namespace n { int t = 3; }\ninline int f() { static int t = 1; return n::t + t; }\n',
+        (apart:2)/'... any other of its objects'-'namespace n { int t = 3; }\ninline int f() { int t = 1; return n::t + t; }\n'-'namespace n { int t = 3; }\ninline int f() { int t__1 = 1; return n::t + t__1; }\n',
         range/'rows'-'int g[2][3];\nint main() { int s = 0; for (auto & r : g) for (int e : r) s += e; return s; }\n'-'int g[2][3];\nint main() { int s = 0; for (unsigned long i__1 = 0; i__1 < sizeof g / sizeof * g; ++ i__1) { auto & r = g[i__1]; for (int e : r) s += e; } return s; }\n',
         range/'one dimension, no change'-'int g[2];\nint main() { for (int e : g) return e; }\n'-'int g[2];\nint main() { for (int e : g) return e; }\n',
         block/'a loop''s statement'-'int main() { for (;;) break; return 0; }\n'-'int main() { for (;;) { break; } return 0; }\n',
@@ -2865,15 +2876,26 @@ p_mend_rules :-
         object/'after `::'' too'-'static union { int m; };\nint main() { int m = 1; return m + ::m; }\n'-'static union { int m; } u__1;\nint main() { int m = 1; return m + ::u__1.m; }\n',
         range/'a vector of vectors is no array'-'int main() { V < V < int > > m; m[3][0] = 9; for (auto & r : m) f(r); }\n'-'int main() { V < V < int > > m; m[3][0] = 9; for (auto & r : m) f(r); }\n',
         tag_apart/'an object of its type''s name'-'int main() { enum class s { t = 5 }; int s = 9; return s + (int) s::t; }\n'-'int main() { enum class s__1 { t = 5 }; int s = 9; return s + (int) s__1::t; }\n',
-        space_apart/'a member of its name'-'namespace n { enum class n { t = 5 }; int v; }\nint main() { return (int) n::n::t + n::v; }\n'-'namespace n__1 { enum class n { t = 5 }; int v; }\nint main() { return (int) n__1::n::t + n__1::v; }\n',
+        tag_apart/'a type of the file, whose name other files know, no change'-'struct S { int k; };\nint S = 3;\nint f(struct S * p);\n'-'struct S { int k; };\nint S = 3;\nint f(struct S * p);\n',
+        alias/'a namespace with a member of its name'-'namespace n { enum class n { t = 5 }; int v; }\nint main() { return (int) n::n::t + n::v; }\n'-'namespace n { enum class n { t = 5 }; int v; }\nnamespace n__1 = n;\nint main() { return (int) n__1::n::t + n__1::v; }\n',
         using/'a path alone, no change'-'namespace n { int v; }\nint main() { int w = n::v; return w; }\n'-'namespace n { int v; }\nint main() { int w = n::v; return w; }\n',
         (using:3)/'a path in a block'-'namespace n { int v; }\nint main() { int w = n::v; return w; }\n'-'namespace n { int v; }\nint main() { using n::v; int w = v; return w; }\n',
         (using:3)/'not inside the braces of a value'-'namespace n { int v; }\nint main() { int w { n::v }; auto f = [](int a) -> int { return n::v + a; }; return f(w); }\n'-'namespace n { int v; }\nint main() { using n::v; int w { v }; auto f = [](int a)->int { return v + a; }; return f(w); }\n',
         (using:3)/'not beside a local of the name'-'namespace n { int v; }\nint main() { int v = 1; return n::v; }\n'-'namespace n { int v; }\nint main() { int v = 1; return n::v; }\n',
         (using:2)/'what a decltype asks'-'namespace n { int v; }\nint main() { decltype(n::v) w = 2; return w; }\n'-'namespace n { int v; }\nint main() { using n::v; decltype(v) w = 2; return w; }\n',
+        (using:2)/'a path that begins at a decltype is not the file''s, no change'-'struct S { using e = int; } s;\nint main() { decltype(s)::e x = 3; return x; }\n'-'struct S { using e = int; } s;\nint main() { decltype(s) ::e x = 3; return x; }\n',
+        (using:2)/'... beside one that is'-'typedef int e;\nstruct S { using e = int; } s;\nint main() { decltype(s)::e x = sizeof(decltype(::e())); return x; }\n'-'typedef int e;\nstruct S { using e = int; } s;\nint main() { using ::e; decltype(s) ::e x = sizeof(decltype(e())); return x; }\n',
         (using:3)/'a directive in a block inside, no change'-'namespace c { namespace d { int q; } }\nint main() { { using namespace c::d; q = 1; } return 0; }\n'-'namespace c { namespace d { int q; } }\nint main() { { using namespace c::d; q = 1; } return 0; }\n',
-        defined/'two objects after one class'-'struct T { int a; } a = { 1 }, * p = & a;\n'-'struct T { int a; };\nstruct T a = { 1 }, * p = & a;\n',
-        defined/'with what stands before it'-'static const struct B { int a; } b;\n'-'struct B { int a; };\nstatic const struct B b;\n',
+        defined/'two objects after one class'-'struct T { int a; } a = { 1 }, * p = & a;\n'-'struct T { int a; };\nT a = { 1 }, * p = & a;\n',
+        defined/'an object of its class''s name'-'struct T { int a; } T = { 1 };\n'-'struct T { int a; };\nstruct T T = { 1 };\n',
+        defined/'with what stands before it'-'static const struct B { int a; } b;\n'-'struct B { int a; };\nstatic const B b;\n',
+        (defined:2)/'a class whose own `;'' is missing is no class with objects, no change'-'struct S { int a; }\nint main() { return 0; }\n'-'struct S { int a; } int main() { return 0; }\n',
+        (defined:2)/'... nor before another object'-'struct S { int a; }\nS s;\n'-'struct S { int a; } S s;\n',
+        (defined:1)/'a member of a class that is only declared, no change'-'struct I;\nunion U { int a; I i; } u;\n'-'struct I;\nunion U { int a; I i; } u;\n',
+        (defined:1)/'... and one that is defined later'-'struct I;\nstruct I { int b; };\nunion U { int a; I i; } u;\n'-'struct I;\nstruct I { int b; };\nunion U { int a; I i; };\nU u;\n',
+        (defined:2)/'a class with one name for an object and a function, no change'-'struct A { int a; int a() { return 1; } } x;\n'-'struct A { int a; int a() { return 1; } } x;\n',
+        (defined:2)/'... in a class inside it too'-'struct A { struct B { int a; int a(); } in; } x;\n'-'struct A { struct B { int a; int a(); } in; } x;\n',
+        (defined:2)/'... functions of one name are right'-'struct A { int a(); int a(int); } x;\n'-'struct A { int a(); int a(int); };\nA x;\n',
         defined/'inside a class, no change'-'struct A { static const struct B { int a; } b; };\n'-'struct A { static const struct B { int a; } b; };\n',
         tag/'a program that asks how a type is spelled, no change'-'struct { int a; } b;\nint main() { return puts(typeid(b).name()); }\n'-'struct { int a; } b;\nint main() { return puts(typeid(b).name()); }\n',
         using/'only the unit that needs it'-'namespace n { int v; }\nint main() { int a = n::v; int * w = & n::v; return n::v + * w; }\n'-'namespace n { int v; }\nint main() { int a = n::v; using n::v; int * w = & v; return n::v + * w; }\n',
@@ -2883,28 +2905,39 @@ p_mend_rules :-
         key/'a name after its enumeration'-'int main() { enum F { A = 2 }; F e = A; const F * p = & e; return sizeof(F) + (int) (F) 1 + F::A + F(1); }\n'-'int main() { enum F { A = 2 }; enum F e = A; const enum F * p = & e; return sizeof(enum F) + (int)(enum F) 1 + F::A + F(1); }\n',
         key/'a scoped one'-'int main() { enum class F { A = 2 }; F e = F::A; return (int) e; }\n'-'int main() { enum class F { A = 2 }; enum F e = F::A; return (int) e; }\n',
         key/'an object has the name too, no change'-'int main() { enum F { A = 2 }; { int F = 3; f(1, F); } return 0; }\n'-'int main() { enum F { A = 2 }; { int F = 3; f(1, F); } return 0; }\n',
+        key/'an enumerator has the name too and hides the type, no change'-'int main() { enum A { A = 2 }; A e = A; return e; }\n'-'int main() { enum A { A = 2 }; A e = A; return e; }\n',
         bare/'an address of the file''s'-'int v;\nint main() { int * p = & ::v; return * p + v; }\n'-'int v;\nint main() { int * p = & v; return * p + v; }\n',
         (bare:2)/'an index'-'int t[3];\nint f(int i) { return ::t[i]; }\n'-'int t[3];\nint f(int i) { return t[i]; }\n',
+        bare/'a name that only a namespace has, no change'-'namespace n { int v; int * f() { return & ::v; } }\n'-'namespace n { int v; int * f() { return & ::v; } }\n',
+        (using:3)/'a path to what its namespace does not have, no change'-'namespace n { int w; }\nint main() { int a = n::v; return a; }\n'-'namespace n { int w; }\nint main() { int a = n::v; return a; }\n',
         (bare:2)/'the statement declares the name, no change'-'int d;\nint main() { decltype((::d)) d = ::d; return d; }\n'-'int d;\nint main() { decltype((::d)) d = ::d; return d; }\n',
         (bare:2)/'a parameter has the name, no change'-'int t[3];\nint f(int t) { return ::t[t]; }\n'-'int t[3];\nint f(int t) { return ::t[t]; }\n',
         ref_init/'in ( )'-'namespace n { int v; }\nint main() { int & w(n::v); return w; }\n'-'namespace n { int v; }\nint main() { int & w = n::v; return w; }\n',
         ref_init/'a function is none'-'struct S { };\nint & w(S);\n'-'struct S { };\nint & w(S);\n',
         value/'an enumerator'-'enum { t = 11 };\nint main() { const auto & r = t; return r; }\n'-'enum { t = 11 };\nint main() { const auto r = t; return r; }\n'
         ]), ( sp_prefix(R, Rp), atomic_list_concat(['$', Rp, fresh], G), nb_setval(G, 0), ( sp_said(R, A, X0), sp_words(A, _, Xw), sp_pass(R, Xw, Xv), ( ground(Xv) -> X = X0 ; X = 'a word with no line' ) -> true ; X = none ), format(atom(Nm), 'the rule ~w: ~w', [R, L]), check(Nm, X, B) )),
+    %% a rule with a part for each language: in C a type's name is in no symbol
+    nb_setval('$sp_tag_apart_1_fresh', 0), sp_words('struct S { int k; };\nint S = 3;\nint f(struct S * p);\n', Pr8, Ws8), ( sp_pass(tag_apart, c, Ws8, Vs8), sp_text(Pr8, Vs8, T8) -> true ; T8 = none ),
+    check('the rule tag_apart: ... in C it may have another', T8, 'struct S__1 { int k; };\nint S = 3;\nint f(struct S__1 * p);\n'),
     %% two rules in one pass, where the second has its place only when the first has made it
     sp_rep(Rp2), sw_code([apart:2, bare:2], all, Rp2, both_, [pass/2], Cs2), forall(member(c(_, C2, _), Cs2), assertz(C2)), nb_setval('$both_fresh', 0),
-    P2 = 'int i[3];\nint f(int i) { return ::i[i]; }\n', sp_words(P2, Pr2, Ws2), ( both_pass(Ws2, Vs2), sp_text(Pr2, Vs2, T2) -> true ; T2 = none ),
+    P2 = 'int i[3];\nint f(int i) { return ::i[i]; }\n', sp_words(P2, Pr2, Ws2), nb_setval('$sp_lang', cpp), ( both_pass(Ws2, Vs2), sp_text(Pr2, Vs2, T2) -> true ; T2 = none ),
     check('a rule takes the place that another has made', T2, 'int i[3];\nint f(int i__1) { return i[i__1]; }\n'),
     mend_less([apart:2, tag:1, value:1], [apart:2, tag:1], Less), check('a rule that loses a program goes back to its narrower condition, or out', Less, [apart:1, value:1]),
     sw_names_all(As), ( member(N1, As), sw_why(N1, []) -> W1 = N1 ; W1 = none ), check('each rule has its reason in the language''s words', W1, none).
 
 %% a rule is a claim, and the reference says whether it holds: one that is right, and one that is wrong on purpose
 p_mend_proof(D) :-
-    sw_data(Ts), nb_setval('$sw_data', [t(same(plus_minus, [c, cpp], tail, ['+', r(R)], ['-', r(R)], [], 'a sum is a difference'), ['R' = R])|Ts]),
+    sw_data(Ts), nb_setval('$sw_data', [t(same(plus_minus, [c, cpp], tail, ['+', r(R)], ['-', r(R)], [], 'a sum is a difference'), ['R' = R]), t(same(static_gone, [c, cpp], tail, [static, r(R)], [r(R)], [], 'a static function is any other'), ['R' = R]), t(same(int_gone, [c, cpp], tail, [int, int, r(R)], [int, r(R)], [], 'a type said twice is that type'), ['R' = R]),
+        t(same(type_gone, [cpp], scope([file], _, Us, Us1), [r(U)], [r(U1)], [defines(U, T), memberchk(T, ['S']), other(T, M), retag([U|Us], T, M, [U1|Us1])], 'a type may have any name'), ['Us' = Us, 'Us1' = Us1, 'U' = U, 'U1' = U1, 'T' = T, 'M' = M])|Ts]),
     format(atom(W), '~w/proof', [D]),
-    same_prove([hoist, plus_minus], [p(one, c, [], D, 'int main(void) { int s = sizeof(enum E { C = 9 }) + C; return s - 13; }\n'), p(two, c, [], D, 'int main(void) { return 0 + 0; }\n'), p(three, c, [], D, 'int main(void) { return __LINE__ + 1; }\n')], [work(W), jobs(2), ref(clang, 'clang++')], Prs),
+    same_prove([hoist, plus_minus, static_gone, int_gone, type_gone], [p(seven, cpp, [], D, 'struct S { int k; };\nint main() { S s = { 4 }; return s.k - 4; }\n'), p(five, c, [], D, 'int int main(void) { return 0; }\n'), p(six, c, [], D, 'int main(void) { int s = sizeof(enum E { C = 9 }) + D; return s; }\n'), p(four, c, [], D, 'static int g(void) { return 3; }\nint main(void) { return g() - 3; }\n'), p(one, c, [], D, 'int main(void) { int s = sizeof(enum E { C = 9 }) + C; return s - 13; }\n'), p(two, c, [], D, 'int main(void) { return 0 + 0; }\n'), p(three, c, [], D, 'int main(void) { return __LINE__ + 1; }\n')], [work(W), jobs(2), ref(clang, 'clang++')], Prs),
+    %% ... and what the rules together make of the repository's own programs, where the translator's door would hide it
+    format(atom(Ba), '~w/texts', [D]), format(atom(Fx), '~w/x.cpp', [Ba]), make_directory(Ba), atom_codes('int main() { return 3 + 3; }\n', Xc), write_file_from_codes(Fx, Xc), nb_setval('$md', md(D, Ba, target(cc(none, none), ref(clang, 'clang++'), none), 2)), nb_setval('$md_n', 500), nb_setval('$md_proved', 0),
+    ( sp_ready([hoist:1, plus_minus:1]), mend_texts([hoist:1, plus_minus:1], [l('x.cpp', [], cpp, [plus_minus])], Out7) -> true ; Out7 = none ), check('a rule that is wrong in a program of the repository is found by its text, whatever the translator says of it', Out7, [plus_minus:1]),
     nb_setval('$sw_data', Ts), findall(pr(N, S, K, Bs), ( member(proof(N, S, K, Bad), Prs), findall(Id-V, member(bad(Id, V, _), Bad), Bs) ), Got),
-    check('a rule is proved by the reference, a wrong one is found', Got, [pr(hoist, 1, 0, []), pr(plus_minus, 1, 0, [one-differs])]).
+    check('a rule is proved by the reference, a wrong one is found; one whose program answers the same is wrong where another file sees it, by a type''s name too, or where the language refuses the program', Got,
+          [pr(hoist, 2, 0, []), pr(plus_minus, 2, 0, [one-differs]), pr(static_gone, 0, 0, [four-outside]), pr(int_gone, 0, 0, [five-accepted]), pr(type_gone, 1, 0, [(seven-seen)-outside])]).
 
 p_mend_words :-
     mend_lined('int a = 3;\nn::t += b;', Ws),
@@ -2919,17 +2952,19 @@ p_mend_words :-
 
 p_mend_toy(D) :-
     format(atom(Mk), 'mkdir -p ''~w/f'' ''~w/w''', [D, D]), proc_run(Mk, 10000, _, 0),
-    P1 = 'typedef struct { int a; } T;\nint main() { T t = { 3 }; return t.a - 3; }\n', P2 = 'namespace n { int t = 3; }\nint main() { int t = 1; return n::t - 3; }\n', P3 = 'int main() { return 0; }\n',
+    P1 = 'typedef struct { int a; } T;\nint main() { T t = { 3 }; return t.a - 3; }\n', P2 = 'namespace n { int t = 3; }\nint main() { int t = 1; return n::t - 3; }\n', P3 = 'int main() { return 0; }\n', P9 = 'typedef struct { int a; } * P;\nint main() { return 0; }\n',
+    format(atom(Rp), '~w/repo', [D]), format(atom(Hs), 'sh coding/repo/toy/history.sh ''~w''', [Rp]), proc_run(Hs, 20000, _, _),
     current_prolog_flag(executable, Me), setenv('TOY_COCOLOG', Me), unsetenv('COCOLOG'), unsetenv('LLVM'),
     format(atom(Wk), '~w/seek', [D]), ( seek('coding/repo/toy', [work(Wk), jobs(2), seconds(3)], Sk) -> true ; Sk = [] ),
     ( member(p(_, _, _, Skt), Sk), ( sub_atom(Skt, _, _, _, 'n::f(f)') ; sub_atom(Skt, _, _, _, '= 0.5') ) -> Ak = there ; findall(T0, member(p(_, _, _, T0), Sk), Ak) ), check('the loop finds a fault beside the translator''s own programs by itself', Ak, there),
-    format(atom(W), '~w/w', [D]), ( mend('coding/repo/toy', [p(one, cpp, [], P1), p(two, cpp, [], P2), p(three, cpp, [], P3)], [work(W), jobs(2)], M) -> true ; M = none ),
+    format(atom(W), '~w/w', [D]), ( mend(Rp, [p(one, cpp, [], P1), p(two, cpp, [], P2), p(three, cpp, [], P3), p(nine, cpp, [], P9)], [work(W), jobs(2)], M) -> true ; M = none ),
     ( M = mended(Fs, Ids, Rs, Plan, Lost, Tree) -> true ; true ),
-    check('the faults: one refused, one wrong; what is right is none', Fs, [f(one, refused), f(two, wrong)]),
+    check('the faults: two refused, one wrong; what is right is none', Fs, [f(one, refused), f(two, wrong), f(nine, refused)]),
     ( nonvar(Plan), Plan = plan(PI, Arg, _, _, Rep, Own, Lang, Pre) -> true ; true ),
     check('the place is found, with the words'' form', PI-Arg-Rep, toy_unit/2-1-tok(w, 3, 2, 3, 1, [keyword-key, mark-sign, name-word, number-number], ['::'-':'])),
     check('the globals that tell the program''s own file and C++, new names', [Own, Lang, Pre], [nb_current('$toy_in', []), nb_current('$toy_lang', cpp), toy_alike_]),
-    check('the rules, the fewest, with the narrowest condition', Rs, [typedef:1, apart:2]), check('both are mended, nothing is lost', Ids-Lost, [one, two]-[]),
+    check('the rules, the fewest, with the narrowest condition', Rs, [typedef:1, apart:2]), check('two are mended, nothing is lost', Ids-Lost, [one, two]-[]),
+    p_mend_door(W),
     ( nonvar(Tree), format(atom(Pa), 'cd ''~w'' && grep -c ''^+toy_alike_'' mend.patch && head -3 tree/library/toy_read.pl | tail -1 && diff -r base/test tree/test', [W]), proc_run(Pa, 10000, O, S) -> atom_codes(OA, O) ; OA = none, S = none ),
     ( S == 0, atomic_list_concat([NA, L3|_], '\n', OA), atom_number(NA, NL), NL > 20, L3 == 'toy_unit(WordsR, unit(Out)) :-' -> A5 = there ; A5 = OA ), check('the change is there as a patch, at the place''s head', A5, there),
     %% a form is lost: by the rule, as the translator is right in the rule's own text; then by a translator that is not
@@ -2940,7 +2975,7 @@ p_mend_toy(D) :-
     ( nb_getval('$md', md(W3, _, T3, J3)), atom_concat(W3, '/base', B3), nb_setval('$md', md(W3, B3, T3, J3)), sp_ready([using:3, apart:2]), mend_smallest([t(using:3, a, b), t(apart:2, c, d)], Sm) -> true ; Sm = none ),
     check('of two rules that give as much back the one that changes fewer of the repository''s programs', Sm, t(apart:2, c, d)),
     %% a translator that refuses a class defined with its objects: the rule that names one uncovers it, another mends it
-    P4 = 'struct { int a; } x = { 3 };\nint main() { return x.a - 3; }\n',
+    P4 = 'int main() { struct { int a; } x = { 3 }; return x.a - 3; }\n',
     format(atom(By), 'cp -r ''~w/base'' ''~w/basey''', [W, W]), proc_run(By, 10000, _, _), atom_concat(W, '/basey/bin/cicilang++', Cf),
     (   catch(read_file_to_codes(Cf, Cf0), _, fail), atom_codes(CfA, Cf0), sub_atom(CfA, Cb, _, _, '  if [ -n "$m" ]'), sub_atom(CfA, 0, Cb, _, Ch), sub_atom(CfA, Cb, _, 0, Ct),
         atomic_list_concat([Ch, '  grep -q "struct [a-z_0-9][a-z_0-9]* *{[^}]*} *[a-z]" "$t" && m="a class with its objects"\n', Ct], Cn), atom_codes(Cn, CnC), write_file_from_codes(Cf, CnC),
@@ -2949,9 +2984,64 @@ p_mend_toy(D) :-
         mend_blame([], [], ['four-1'], [p('four-1', cpp, [], P4)], [tag:1], _, Th4), mend_wider(Th4, [tag:1], plan(PI1, Ar1, F2, L1, Re1, Ow1, La1, Pr1), R4) -> true ; R4 = none ),
     check('... and the rule that mends that fault is taken with the first', R4, [tag:1, defined:1]),
     ( nonvar(F2), atom_concat(BY, '/test/c.cpp', F5), atom_codes(P4, P4C), write_file_from_codes(F5, P4C), L5 = [l('test/c.cpp', [], cpp, [apart, tag])], mend_pool_run(BY, L5, B5), sp_ready([tag:1, apart:2]),
-      mend_alone(['test/c.cpp'], L5, [], [], [tag:1, apart:2], plan(PI1, Ar1, F2, L1, Re1, Ow1, La1, Pr1), B5, Al5) -> true ; Al5 = none ),
+      mend_alone(['test/c.cpp'], L5, []-[], [], [tag:1, apart:2], plan(PI1, Ar1, F2, L1, Re1, Ow1, La1, Pr1), B5, Al5) -> true ; Al5 = none ),
     check('the rule that loses a program is found by running each alone', Al5, [tag:1]),
+    p_mend_script(W, plan(PI1, Ar1, F1, L1, Re1, Ow1, La1, Pr1)),
+    p_mend_step(Rp, W),
     format(atom(Rm), 'rm -rf ''~w''', [D]), proc_run(Rm, 60000, _, _).
+
+%% 2.104.0: a name that a rule made stays inside. A program that is refused after its words were changed is told of as it stands
+p_mend_door(W) :-
+    P = 'namespace n { int t = 3; }\nint main() { int t = 1; try { throw t; } catch (int) { } return n::t - 3; }\n', format(atom(F), '~w/thrown.cpp', [W]), atom_codes(P, Cs), write_file_from_codes(F, Cs),
+    findall(X, ( member(T, [base, tree]), format(atom(C), 'cd ''~w'' && ~w/bin/cicilang++ -c thrown.cpp', [W, T]), proc_run(C, 20000, O, S), atom_codes(OA, O), X = S-OA ), Xs),
+    check('a refused program whose words were changed has the messages it had', Xs, [1-'thrown.cpp:1: error: a throw is not known: t\n', 1-'thrown.cpp:1: error: a throw is not known: t\n']),
+    ( format(atom(C2), 'cd ''~w'' && sed ''s/^toy_run(A, B, C) :- toy_alike_door.*//'' tree/library/toy.pl > toy.keep && cp -r tree nodoor && cp toy.keep nodoor/library/toy.pl && nodoor/bin/cicilang++ -c thrown.cpp', [W]), proc_run(C2, 20000, O2, _) -> atom_codes(A2, O2) ; A2 = none ),
+    check('... without the door it names what no program has', A2, 'thrown.cpp:1: error: a throw is not known: t__1\n'),
+    format(atom(MF), '~w/mended.pl', [W]), ( open(MF, read, MS), mend_terms(MS, Ms), close(MS), memberchk(fact(out, Out), Ms), memberchk(fact(langs, Lg), Ms), memberchk(fact(lost, Lo), Ms), memberchk(fact(clean, Cl), Ms) -> true ; Out = none ),
+    check('the door is the command''s own predicate; what the step needs is kept as facts', f(Out, Lg, Lo, Cl), f(out(door(toy_run/3, 1-one), none), [cpp], [], yes)).
+
+%% 2.104.0: the repository's own test script is a part of the loop's check, and names the rule that a red check is due to
+p_mend_script(W, Plan) :-
+    format(atom(Sx), '~w/script', [W]), X = 'check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1"; fi; }\nH=$(cd "$(dirname "$0")/.." && pwd); D=$(mktemp -d); cd "$D"; trap "rm -rf $D" EXIT\nprintf "namespace n { int t = 3; }\\nint main() { int t = 1; return n::t - 3; }\\n" > p.cpp\ncheck "a file that is there" "$(ls)" "p.cpp"\ncheck "the text of a \\`local\\`, as it stands" "$($H/bin/cicilang++ -c p.cpp; grep -c t__1 p.toy.cpp)" "0"\ncheck "red from the beginning" "1" "2"\n',
+    atom_codes(X, Cs), write_file_from_codes(Sx, Cs), nb_getval('$md', md(W0, B0, T0, _)), format(atom(Ba), '~w/base', [W]), format(atom(C1), 'cd ''~w'' && rm -rf stree && cp -r base sbase && cp script sbase/test/x.sh', [W]), proc_run(C1, 10000, _, _), format(atom(Sb), '~w/sbase', [W]),
+    Plan = plan(PI, Ar, F, L, Re, Ow, La, Pr), ( atom_concat(Ba, Rl, F) -> atom_concat(Sb, Rl, F2) ; F2 = F ), P2 = plan(PI, Ar, F2, L, Re, Ow, La, Pr), format(atom(St), '~w/stree', [W]),
+    nb_setval('$md', md(W0, Sb, T0, 2)), nb_setval('$md_script', script('test/x.sh', check, all)),
+    ( mend_put([typedef:1, apart:2], P2, St), mend_script([typedef:1, apart:2], P2, St, Out) -> nb_getval('$md_script', script(_, _, Red)) ; Out = none, Red = none ),
+    check('a check of the repository''s script that was green and is red now, and the rule at fault', Out/Red, [apart:2]/['the text of a `local`, as it stands']), nb_setval('$md', md(W0, B0, T0, 2)), nb_setval('$md_script', none).
+
+%% 2.104.0: the repair made a step of the repository (step.pl, mend_step.pl), on the small translator with three steps behind it
+p_mend_step(Rp, W) :-
+    ( step_form(Rp, 5, form(V0, V1, Ps, Tail)) -> true ; true ),
+    check('the form of a step is read from the last ones: its number, and the lines that end each message', V0-V1/Tail, [1, 0, 2]-[1, 0, 3]/['', 'Written-By: the small hand <toy@example.org>', 'Place: here']),
+    findall(X, ( member(P, Ps), ( P = raise(F, _, N) -> X = F-N ; P = reason(F, _, N, H, _) -> X = F-N/H ; P = row(F, _, N) -> X = F-N ; P = entry(F, B, A) -> X = F-B/A ; P = group(G) -> X = G ; P = checks(F, _, _, _) -> X = F ; P = bullets(F, _) -> X = F ; P = leaves(F, _) -> X = left(F) ) ), Xs),
+    check('... its places: numbers to raise, a reason, a row, an entry, a group, checks, items, what is left', Xs,
+          ['CLAUDE.md'-'At 1.0.3 the tool is 1.0.3 (`tool_version/1`)', 'CLAUDE.md'-'and its store 6 (`store_version/1`).', 'library/tool.pl'-'tool_version(''1.0.3'').', 'library/store.pl'-('store_version(6).   %'/' 6 (1.0.3): '), 'HISTORY.md'-3, 'HISTORY.md'-('## '/' \u2014 '), 'test/g2', 'test/run.sh', 'RULES.md', left('RULES.md')]),
+    ( step_standing(Rp, Ps, S1, S2) -> true ; S1 = none, S2 = none ), check('... and what the last ones say alike of what did not run', S1/S2, 'THE SUITE DID NOT RUN YET'/'THE SUITE DID NOT RUN YET: the owner runs it'),
+    ( memberchk(checks(_, _, Ml, Fs), Ps), step_stems(Ml, 'test/g2', V0, St), member(L, Ml), sub_atom(L, 0, _, _, 'check '), step_check(L, Fs, V0, V1, St, 'the title', ['a1.cpp', 'a2.cpp'], L1) -> true ; L1 = none, St = none ),
+    check('a line for other files: the step''s own names have the next number, no other word', St/L1, [g2]/'check "the title" "$(g3_r "$N" a1.cpp a2.cpp)" "$(g3_r clang a1.cpp a2.cpp)"'),
+    step_renumber('f 1.0.2 g2_r $HERE/g2 2>&1 md2 1.0.24 g22', [1, 0, 2], [1, 0, 3], [g2], Rn), check('... in any text', Rn, 'f 1.0.3 g3_r $HERE/g3 2>&1 md2 1.0.24 g22'),
+    review_gates_named(Rp, Gs), check('a gate says a verdict and is no chain of the others', Gs, ['test/old.sh', 'test/quick.sh', 'test/run.sh']),
+    %% the step itself
+    ( catch(mend_step(Rp, W, [jobs(2), review(0)], St1), step_stopped, fail) -> true ; St1 = none ), ( St1 = step(Va, Cm, Vs, Ns) -> findall(N-C, member(v(N, C, _), Vs), NCs) ; NCs = none ),
+    check('the repair is the next step, each of its proofs green', Va/NCs, '1.0.3'/[checks-green, old-green, broken-green, gate('test/quick.sh')-green, gate('test/run.sh')-green]),
+    %% its own review, over the step's tree and the last version's
+    format(atom(Sp), '~w/step', [W]), format(atom(Bp), '~w/base', [W]), format(atom(Sx), 'cd ''~w'' && git reset -q --soft HEAD~~1', [Sp]), proc_run(Sx, 10000, _, _), nb_setval('$ms_v', []),
+    ( ms_review(Sp, W, Bp, 6, [typedef:1, apart:2], Bes, _) -> nb_getval('$ms_v', Rvs) ; Rvs = none, Bes = [] ), findall(P5, member(b(P5, _), Bes), P5s), mend_judge(Bp, P5s, V5), ( member(v(review, _, _), Rvs), \+ member(_-ok, V5) -> Rvw = told ; Rvw = Rvs/V5 ),
+    check('the loop reviews its own step: what it finds beside it and leaves, the last version has wrong too', Rvw, told),
+    ( nonvar(Ns), member(Nt, Ns), sub_atom(Nt, _, _, _, 'test/old.sh is red over the last version too') -> Ol = told ; Ol = none ), check('a gate that was red before is no verdict on it, and is told', Ol, told),
+    p_step_git(Rp, 'log -1 --format=%H', G1), p_step_git(Rp, 'show --name-only --format= HEAD', G2), p_step_git(Rp, 'status --porcelain', G3), check('it is the repository''s last commit, with nothing beside it', G1/G2/G3,
+          [Cm]/['CLAUDE.md', 'HISTORY.md', 'RULES.md', 'library/store.pl', 'library/tool.pl', 'library/toy.pl', 'library/toy_alike.pl', 'library/toy_read.pl', 'test/g3/ap1.cpp', 'test/g3/ty1.cpp', 'test/run.sh']/[]),
+    p_step_git(Rp, 'log -1 --format=%B', B0), ( B0 = [T1, ''|B1], sub_atom(T1, 0, _, _, '1.0.3: forms that C++ says by others are written as those before the words are parsed, so two programs that 1.0.2 refuses (one) or builds wrong with no word (one) are clang '), append(_, ['', E1, E2], B1) -> true ; E1 = B0, E2 = none ),
+    check('its message has the form of the others', E1/E2, 'Written-By: the small hand <toy@example.org>'/'Place: here'),
+    p_step_in(Rp, 'CLAUDE.md', ['At 1.0.3 the tool is 1.0.3 (`tool_version/1`)', 'and its store 6 (`store_version/1`).'], I1), check('the numbers are raised', I1, []),
+    p_step_in(Rp, 'library/store.pl', ['store_version(6). % 6 (1.0.3): the words of a C++ program''s own file come to the parse in another form', '(toy_alike_pass/2), so what an older version kept of them is other. 5 (1.0.2): an enumeration'], I2), check('... with the reason', I2, []),
+    p_step_in(Rp, 'HISTORY.md', ['| 1.0.3 | forms that the language says by others', ' GREEN; THE SUITE DID NOT RUN YET |', '## 1.0.3 \u2014 forms that the language says by others', 'was refused, `a typedef of an unnamed struct is not known`. `test/g3/ty1.cpp`.', 'was built and ends with 254 where clang', 'TWO BROKEN COPIES, one rule taken out of each, are each caught.', 'THE SUITE DID NOT RUN YET: the owner runs it.'], I3), check('the row and the entry say what was run', I3, []),
+    p_step_in(Rp, 'RULES.md', ['file''s own. (1.0.0) - FORMS THAT THE LANGUAGE SAYS BY OTHERS', '- WHAT 1.0.1 LEAVES: `typedef struct { int a; } T;` (done, 1.0.3) in a file is refused', '- WHAT 1.0.2 LEAVES: `typedef struct { int a; } T;` (done, 1.0.3) in a file is refused', '- WHAT 1.0.3 LEAVES, each against clang', '`typedef struct { int a; } * P; int main() { return 0; }` is refused, `a typedef of an unnamed struct is not known`. (1.0.3)'], I4), check('the rules stand in their topic; what was left and is right now says so; what is still wrong is left', I4, []),
+    format(atom(C2), 'cd ''~w'' && sh test/run.sh | tail -n 1; if test -e ran || test -e ''~w/step/ran''; then echo ran; fi', [Rp, W]), proc_run(C2, 30000, O2, _), atom_codes(A2, O2), check('its own test script is green there, and the chain was never started', A2, 'GREEN: run\n'),
+    ( catch(mend_step(Rp, W, [jobs(2), review(0)], _), step_stopped, fail) -> Ag = made ; Ag = refused ), check('over a repository that has moved on none is made', Ag, refused).
+p_step_git(R, A, Ls) :- format(atom(C), 'cd ''~w'' && git ~w', [R, A]), proc_run(C, 10000, O, _), atom_codes(OA, O), atomic_list_concat(L0, '\n', OA), ( append(L1, [''], L0) -> true ; L1 = L0 ), ( append(L2, [''], L1) -> Ls = L2 ; Ls = L1 ).
+%% of the texts those that are not in the file, its line ends as spaces
+p_step_in(R, F, Ts, No) :- format(atom(P), '~w/~w', [R, F]), read_file_to_codes(P, Cs), atom_codes(A, Cs), atomic_list_concat(Ws0, ' ', A), findall(W, ( member(W0, Ws0), atomic_list_concat(Vs, '\n', W0), member(W, Vs), W \== '' ), Ws), atomic_list_concat(Ws, ' ', B), findall(T, ( member(T, Ts), \+ sub_atom(B, _, _, _, T) ), No).
 
 %% 2.100.0: what was done and what comes next, for the user (status.pl)
 test_status :-

@@ -8,6 +8,9 @@
 # seed N, others). The checkout is not changed: DIR/mend.patch is the change (cd CHECKOUT && patch -p1 < DIR/mend.patch),
 # DIR/tree the changed copy, built and tested, DIR/found the other faults that the rules uncovered. Exit: 0 some program is mended, 1 none is, 2 it cannot run.
 #   COCOLOG_BIN    cocolog's binary (the checkout beside this one)       LLVM    clang's prefix (clang on the path)
+#   MEND_CACHE     a directory: what the unchanged compiler makes of its own programs is kept there by its commit
+# The check of a change is the repository's own programs, forms beside the faults, these with a word taken out, and the test
+# script that its last steps have their checks in, once in full
 R=$(cd "$(dirname "$0")/../../.." && pwd); W=; J=2; RULES=; HERE=$(pwd)
 while [ $# -gt 0 ]; do case $1 in
   (--work) W=$2; shift 2 ;;

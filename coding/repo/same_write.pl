@@ -7,6 +7,7 @@
 %% writes any of it.
 %%
 %%   sw_code(+Rules, +Languages, +Rep, +Prefix, +Roots, -Clauses)
+%%       Languages  all, or those the code is for: a rule of C and C++ is then one of C++ alone for [cpp]
 %%       Rules    names of same_rules.pl, Name:I for the I-th of a rule's
 %%                either/1 conditions, or all
 %%       Rep      tok(F, Size, W, K, L, Kinds, Joins)-Lang: a word is a term F of
@@ -38,7 +39,7 @@ sw_why(N, Ws) :- sw_data(Ts), findall(W, member(t(same(N, _, _, _, _, _, W), _),
 sw_code(Names, Langs, Rep-Lang, Prefix, Roots, Cs) :-
     nb_setval('$sw_prefix', Prefix),
     findall(r(R, Vs, I), sw_picked(Names, Langs, R, Vs, I), Rs), Rs = [_|_],
-    findall(c(PI, C, Vs1), ( member(r(R, Vs, I), Rs), sw_clause(R, I, Vs, PI, C0, Vs1), sw_for(R, Lang, PI, C0, C) ), Rules),
+    findall(c(PI, C, Vs1), ( member(r(R, Vs, I), Rs), sw_clause(R, I, Vs, PI, C0, Vs1), sw_for(R, Lang, C0, C) ), Rules),
     findall(W, ( member(r(same(_, _, _, F, _, _, _), _, _), Rs), sw_first(F, W) ), Ws0), sort(Ws0, Ws), findall(c(x_key/1, x_key(W), []), member(W, Ws), Keys),
     findall(G, ( member(c(_, (_ :- B), _), Rules), sw_goal(B, G) ), Gs),
     append(Roots, Gs, Needs0), sw_needed(Needs0, [], Needs1), sw_data(Ts), sw_before(Needs1, Needs, Before),
@@ -52,7 +53,10 @@ sw_code(Names, Langs, Rep-Lang, Prefix, Roots, Cs) :-
 
 sw_picked(Names, Langs, R, Vs, I) :- sw_rule(all, Langs, R, Vs), R = same(N, _, _, _, _, _, _), ( Names == all -> I = 1 ; memberchk(N:I, Names) -> true ; memberchk(N, Names) -> I = 1 ).
 
-sw_for(same(_, Ls, _, _, _, _, _), Lang, PI, C0, C) :- ( Ls == [cpp], Lang \== true, PI \== x_unit/7 -> ( C0 = (H :- B) -> C = (H :- Lang, B) ; C = (C0 :- Lang) ) ; Ls == [cpp], Lang \== true, C0 = (H :- B), \+ ( B = (x_inner_at(_, _, _, _), _) ) -> C = (H :- Lang, B) ; C = C0 ).
+%% a rule of one of the two languages asks which one the program is in: Lang holds in C++
+sw_for(same(_, Ls, _, _, _, _, _), Lang, C0, C) :-
+    (   ( Lang == true ; Ls = [_, _|_] ; C0 = (_ :- B0), B0 = (x_inner_at(_, _, _, _), _) ) -> C = C0
+    ;   ( Ls == [cpp] -> G = Lang ; G = (\+ Lang) ), ( C0 = (H :- B) -> C = (H :- G, B) ; C = (C0 :- G) ) ).
 
 %% each predicate's clauses together, in the order each was first met
 sw_together([], []).
@@ -66,7 +70,7 @@ sw_same([c(P, C, V)|Cs], PI, Ss, Rs) :- ( P == PI -> Ss = [c(P, C, V)|S1], Rs = 
 sw_first([F|Fs], W) :- ( atom(F) -> W = F ; F = o(_, Ws) -> member(W, Ws) ; F = r(_) -> W = '{' ; sw_first(Fs, W) ).
 
 %% the predicates a body calls, x_ taken off
-sw_goal(B, G) :- nonvar(B), ( ( B = (X, Y) ; B = (X ; Y) ; B = (X -> Y) ) -> ( sw_goal(X, G) ; sw_goal(Y, G) ) ; B = (\+ X) -> sw_goal(X, G) ; B = findall(_, X, _) -> sw_goal(X, G) ; functor(B, N, A), atom_concat(x_, M, N), G = M/A ).
+sw_goal(B, G) :- nonvar(B), ( ( B = (X, Y) ; B = (X ; Y) ; B = (X -> Y) ) -> ( sw_goal(X, G) ; sw_goal(Y, G) ) ; B = (\+ X) -> sw_goal(X, G) ; B = findall(_, X, _) -> sw_goal(X, G) ; ( B = with_output_to(_, X) ; B = catch(X, _, _) ) -> sw_goal(X, G) ; functor(B, N, A), atom_concat(x_, M, N), G = M/A ).
 sw_needed([], Seen, Seen).
 sw_needed([P|Ps], Seen, Needs) :-
     (   memberchk(P, Seen) -> sw_needed(Ps, Seen, Needs)
@@ -75,12 +79,12 @@ sw_needed([P|Ps], Seen, Needs) :-
 
 %% what the pass does first over the whole program: only what the code here asks for
 sw_before(Needs0, Needs, [c(x_before/1, C, ['Ns' = Ns])]) :-
-    sw_data(Ts), sw_befores(Needs0, Ts, Needs), findall(P, ( member(t(before(P, Ws), _), Ts), member(W, Ws), memberchk(W, Needs) ), Ps0), sw_uniq(Ps0, [], Ps),
+    sw_data(Ts), sw_befores(Needs0, Ts, Needs), findall(P, ( member(t(pass_first(P, Ws), _), Ts), member(W, Ws), memberchk(W, Needs) ), Ps0), sw_uniq(Ps0, [], Ps),
     findall(G, ( member(P, Ps), atom_concat(x_, P, XP), G =.. [XP, _] ), Gs), sw_over(Gs, Ns), ( Gs == [] -> C = x_before(_) ; sw_and(Gs, B), C = (x_before(Ns) :- B) ).
 sw_over([], _).
 sw_over([G|Gs], Ns) :- arg(1, G, Ns), sw_over(Gs, Ns).
 sw_befores(Needs0, Ts, Needs) :-
-    (   member(t(before(P, Ws), _), Ts), \+ memberchk(P/1, Needs0), member(W, Ws), memberchk(W, Needs0) -> sw_needed([P/1], Needs0, Needs1), sw_befores(Needs1, Ts, Needs) ; Needs = Needs0 ).
+    (   member(t(pass_first(P, Ws), _), Ts), \+ memberchk(P/1, Needs0), member(W, Ws), memberchk(W, Needs0) -> sw_needed([P/1], Needs0, Needs1), sw_befores(Needs1, Ts, Needs) ; Needs = Needs0 ).
 
 %% ---- one rule as its clauses ----------------------------------------------------------------------------
 
@@ -165,7 +169,7 @@ sw_join(x_flat/2, (x_flat([V|_], _) :- _), Rep, Two, One, C, Vs) :- var(V),
     sw_leaf(Rep, mark, Two, L, T3), sw_leaf(Rep, mark, One, L, T1), C = (x_flat([T3|Ns], [T1, T1|Ts]) :- !, x_flat(Ns, Ts)), Vs = ['L' = L, 'Ns' = Ns, 'Ts' = Ts].
 
 %% x_ is the compiler's own prefix
-sw_prefixed(P, T0, T) :- ( var(T0) -> T = T0 ; atom(T0) -> ( sub_atom(T0, 0, _, _, '$x_') -> sub_atom(T0, 3, _, 0, R), atomic_list_concat(['$', P, R], T) ; T = T0 ) ; compound(T0) -> T0 =.. [F0|As0], sw_with(P, F0, F), sw_prefixed_(As0, P, As), T =.. [F|As] ; T = T0 ).
+sw_prefixed(P, T0, T) :- ( var(T0) -> T = T0 ; atom(T0) -> ( sub_atom(T0, 0, _, _, '$x_') -> sub_atom(T0, 3, _, 0, R), atomic_list_concat(['$', P, R], T) ; sub_atom(T0, 0, _, _, 'X_OFF') -> upcase_atom(P, U), sub_atom(T0, 2, _, 0, R), atom_concat(U, R, T) ; T = T0 ) ; compound(T0) -> T0 =.. [F0|As0], sw_with(P, F0, F), sw_prefixed_(As0, P, As), T =.. [F|As] ; T = T0 ).
 sw_prefixed_([], _, []).
 sw_prefixed_([A|As], P, [B|Bs]) :- sw_prefixed(P, A, B), sw_prefixed_(As, P, Bs).
 sw_with(P, F0, F) :- ( atom(F0), sub_atom(F0, 0, 2, _, x_) -> sub_atom(F0, 2, _, 0, R), atom_concat(P, R, F) ; F = F0 ).
@@ -221,7 +225,7 @@ sw_w(T, Vs, _, [N|R], R) :- var(T), !, ( member(N = V, Vs), V == T -> true ; N =
 sw_w(T, _, _, [A|R], R) :- atom(T), !, sw_atom(T, A).
 sw_w(T, _, _, [A|R], R) :- \+ compound(T), !, format(atom(A), '~q', [T]).
 sw_w([X|Xs], Vs, _, ['['|R0], R) :- !, sw_w(X, Vs, 999, R0, R1), sw_ws(Xs, Vs, R1, [']'|R]).
-sw_w(T, Vs, P, Ps, R) :- T =.. [Op, X, Y], memberchk(Op-P0, [(=)-699, (==)-699, (\==)-699, (\=)-699, is-699, (=:=)-699, (+)-500, (-)-500, (->)-1050, (;)-1100, (:-)-1200]), !,
+sw_w(T, Vs, P, Ps, R) :- T =.. [Op, X, Y], memberchk(Op-P0, [(=)-699, (==)-699, (\==)-699, (\=)-699, is-699, (=:=)-699, (=\=)-699, (<)-699, (>)-699, (=<)-699, (>=)-699, (=..)-699, (@<)-699, (@>)-699, (@=<)-699, (@>=)-699, (+)-500, (-)-500, (->)-1050, (;)-1100, (:-)-1200]), !,
     ( P0 > P -> Ps = ['('|Q0], Q1 = [')'|R] ; Ps = Q0, Q1 = R ), sw_w(X, Vs, P0, Q0, [' ', Op, ' '|Q2]), P1 is P0 - 1, sw_w(Y, Vs, P1, Q2, Q1).
 sw_w(T, Vs, P, Ps, R) :- T = (\+ X), !, ( P < 900 -> Ps = ['(\\+ '|Q], sw_w(X, Vs, 900, Q, [')'|R]) ; Ps = ['\\+ '|Q], sw_w(X, Vs, 900, Q, R) ).
 sw_w(T, Vs, _, [A, '('|R0], R) :- T =.. [F, X|Xs], sw_atom(F, A), sw_w(X, Vs, 999, R0, R1), sw_ws(Xs, Vs, R1, [')'|R]).
@@ -229,7 +233,7 @@ sw_ws(Xs, _, R, R) :- Xs == [], !.
 sw_ws(Xs, Vs, ['|'|R0], R) :- var(Xs), !, sw_w(Xs, Vs, 999, R0, R).
 sw_ws([X|Xs], Vs, [', '|R0], R) :- !, sw_w(X, Vs, 999, R0, R1), sw_ws(Xs, Vs, R1, R).
 sw_ws(X, Vs, ['|'|R0], R) :- sw_w(X, Vs, 999, R0, R).
-sw_atom(A, T) :- ( A == [] -> T = '[]' ; A == ! -> T = '!' ; atom_codes(A, [C|Cs]), C >= 0'a, C =< 0'z, \+ ( member(D, Cs), \+ sw_word(D) ) -> T = A ; format(atom(T0), '~q', [A]), ( sub_atom(T0, 0, 1, _, '''') -> T = T0 ; atomic_list_concat(['''', T0, ''''], T) ) ).
+sw_atom(A, T) :- ( A == [] -> T = '[]' ; A == ! -> T = '!' ; atom_codes(A, [C|Cs]), C >= 0'a, C =< 0'z, \+ ( member(D, Cs), \+ sw_word(D) ) -> T = A ; format(atom(T0), '~q', [A]), ( sub_atom(T0, 0, 1, _, '''') -> T = T0 ; atomic_list_concat(Bs, '\\', T0), atomic_list_concat(Bs, '\\\\', T1), atomic_list_concat(['''', T1, ''''], T) ) ).
 sw_word(D) :- ( D >= 0'a, D =< 0'z ; D >= 0'A, D =< 0'Z ; D >= 0'0, D =< 0'9 ; D == 0'_ ), !.
 %% each variable by its name, one that stands once as `_', one with no name of its own by a letter and a number
 sw_names([], _, _, _, []).

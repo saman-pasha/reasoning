@@ -920,6 +920,39 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.104.0:
+
+- **A repair is finished as a step of its repository** (`tools/step.sh`,
+  `coding/repo/mend_step.pl`), with no model: in the checkout that
+  `tools/mend.sh --work DIR` was run over, `sh coding/endpoint/tools/step.sh
+  --work DIR [--jobs N] [--gate SCRIPT]... [--no-gates] [--no-commit]`. How a
+  step looks there is read from the last five commits (`coding/repo/step.pl`):
+  the numbers that go up, the counters whose reasons stand before the last
+  one's, the row, the entry, the group of programs, the test script's lines, the
+  rules' items, what a step leaves, the lines that end each message, and what
+  the last ones say alike of what did not run. In a clone it puts the mended
+  programs into the tests with a check a rule, shows each rule needed (a copy
+  without it is red) and each program red over the last version, writes those
+  places from what was run, runs the gates that the last step names (no chain
+  of them) and makes one commit; the checkout is moved on to it. Nothing is
+  pushed.
+- **`tools/mend.sh` changes nothing that another file sees, and takes nothing
+  that the language refuses**: a rule's two forms must have the same symbols by
+  the reference too, with a function for each type of the file that takes one,
+  and so must a program of the repository before and after; what the reference
+  refuses must be refused as a rule writes it, and each fault's program is tried
+  with one word taken out. The reference is asked about the text that the rules
+  make of every program of the repository, before the translator is. The
+  repository's own test script, found by the form of its last steps, is a part
+  of the check: the rules without which a red check is green go back to a
+  narrower condition, or out. A name that a rule makes leaves the translator
+  neither in a message nor for a debugger, and a program that is refused after
+  its words were changed is told of as it stands. A change touches the language
+  of what it mends alone. `MEND_CACHE=DIR` keeps what the unchanged translator
+  makes of its own programs, by its commit.
+- **The review's gates** (`review_gates_named/2`) are the scripts that say a
+  verdict and are no chain of the others: a chain is its owner's to run.
+
 Since 2.103.0:
 
 - **`tools/mend.sh` keeps a rule that uncovers another fault** of the compiler
@@ -1343,6 +1376,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `economy.pl` | the instruction files' digest, the title by rule, the economy note (since 2.93.0) |
 | `review_turn.pl`, `tools/review.sh` | the review of a change where the agent's turn would end (since 2.101.0) |
 | `tools/mend.sh` | a translator's faults mended by the loop itself, with no model, from a shell (since 2.102.0) |
+| `tools/step.sh` | such a repair made the repository's next step: tests, versions, notes, gates, one commit (since 2.104.0) |
 | `status.pl` | what was done and what comes next, for the user; `/status` (since 2.100.0) |
 | `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |

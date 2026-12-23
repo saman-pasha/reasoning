@@ -1,20 +1,25 @@
 #!/bin/sh
 # coding/repo/mend_pool.sh -- a repository's own programs by one version of its compiler (mend.pl): a line a program,
-#   FILE TAB what it prints and its exit status, as one number; or refused, link, or late (it or its compilation does not end)
+#   FILE TAB what it prints and its exit status, as one number, a slash, and the names that another file sees in its object, as
+#   another; or refused, link, or late (it or its compilation does not end)
 #   mend_pool.sh OUT TREE CC CXX REF REFXX LIST JOBS      LIST: FILE TAB FLAGS a line
+# MEND_SRC: where the programs stand (TREE): one place for two trees, as a name that is one file's own may be made of its path
 # The link is the system's own: lld runs no .ctors, so the objects of a namespace that cicilang makes were 0 with it
 [ "$1" = --one ] && {
   shift; link() { timeout 60 "$r" $lib "$o" -o "$o.x" -lm -lpthread > /dev/null 2>&1; }; own() { HOME=$h timeout 60 "$TREE/$c" "$o" -o "$o.x" > /dev/null 2>&1; }
+  # a program alone: of its names those that the reference's object has too. The others are the compiler's own, such as those of
+  # unnamed classes, and by the language no other file can say them
+  shown() { if [ "${MEND_ALONE:-0}" = 1 ] && timeout 60 "$r" $lib $fl -w -c "$1" -o ref.obj > /dev/null 2>&1; then nm -g ref.obj | awk '{ print $NF }' > ref.names; awk 'NR == FNR { k[$1] = 1; next } $2 in k' ref.names -; else cat; fi; }
   OUT=$1; TREE=$2; CC=$3; CXX=$4; REF=$5; REFXX=$6; B=$7; h=$OUT/h${SLOT:-0}; w=$h/w; rm -rf "$w"; mkdir -p "$w"; cd "$w" || exit 1
   fl=$(sed -n 1p "$B" | cut -f2); f1=$(sed -n 1p "$B" | cut -f1); case $f1 in *.c) c=$CC; r=$REF; lib=;; *) c=$CXX; r=$REFXX; lib=-stdlib=libc++;; esac
-  fs=; while IFS='	' read -r f _; do fs="$fs $TREE/$f"; done < "$B"
+  fs=; S=${MEND_SRC:-$TREE}; while IFS='	' read -r f _; do fs="$fs $S/$f"; done < "$B"
   HOME=$h timeout 100 "$TREE/$c" $fl -w -c $fs > log 2>&1; none=refused; [ $? -eq 124 ] && none=late
   while IFS='	' read -r f _; do
     b=${f##*/}; o=${b%.*}.o
     if [ -f "$o" ]; then
       if { [ "${MEND_ALONE:-0}" = 1 ] && own; } || link || own; then
-        ( cd "$TREE/${f%/*}" && timeout 10 "$w/$o.x" < /dev/null > "$w/$o.out" 2>/dev/null; echo "exit $?" >> "$w/$o.out" )
-        if tail -n 1 "$o.out" | grep -q 'exit 124'; then v=late; else v=$(cksum < "$o.out" | tr ' ' '-'); fi
+        ( cd "$S/${f%/*}" && timeout 10 "$w/$o.x" < /dev/null > "$w/$o.out" 2>/dev/null; echo "exit $?" >> "$w/$o.out" )
+        if tail -n 1 "$o.out" | grep -q 'exit 124'; then v=late; else v=$(cksum < "$o.out" | tr ' ' '-')/$(nm -g "$o" 2>/dev/null | awk '{ print $(NF - 1), $NF }' | shown "$S/$f" | sort | cksum | cut -d' ' -f1); fi
       else v=link; fi
     else v=$none; fi
     printf '%s\t%s\n' "$f" "$v"; rm -f "$o" "$o.x" "$o.out"

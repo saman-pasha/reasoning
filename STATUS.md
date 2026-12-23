@@ -12,6 +12,185 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.104.0: the loop finishes a repair as a step of its repository
+
+Goal B asks the loop to "finish the task". 2.103.0 left a patch; a step of a
+repository is more. This release makes it, and corrects what a step's own proof
+showed to be wrong in the repair.
+
+**What another file sees: 2.103.0's change was not sound.** Its rules were
+proved by the answers of programs of one file. A program may be one file of
+several, and then a translation has more observers than its answer: the linker,
+who reads its symbols; the user, who reads its messages; and the debugger. Of
+five programs of two files each that 1.6.194 builds, two did not link any more
+with the change of 2.103.0 and one was refused: `tag`, `class`, `space_apart`,
+`value`, `unnamed_ns` and `defined` could give a name to what another file names
+by its type. And a message said `t__1`. Nothing of it had left this machine: the
+change was never committed to cicilang. Now:
+
+* A rule's two forms must have the same external symbols by the reference
+  (`same_prove.pl`, the verdict `outside`), and a program of the repository must
+  show the same ones before and after, of those that the reference's object has.
+* A class or an enumeration gets a name only in a function or an unnamed class,
+  and in no function that other units may have too (`vague(yes)`: inline,
+  constexpr, a template, a member of a named class: [basic.def.odr]/15).
+* A namespace with a member of its own name is not given another name; it is
+  called by an alias (`alias`, in place of `space_apart`).
+* `unnamed_ns` is a rule for a whole program alone and is not used here.
+* **The door**: the loop finds the predicate that the translator's own command
+  calls, and puts a clause of its own before it. Where the pass changed a
+  program's words and the program is refused all the same, the same command runs
+  again without the pass, and that is the answer. So a wrong program has the
+  messages it had, and none that was taken is refused.
+* **The debugger's names**: the loop marks each place where the translator says
+  a name, looks which one brings a made name into the object, and puts the
+  program's name back there.
+
+**What the language refuses must stay refused.** The first whole step of
+cicilang 1.6.195 had every check of its own green, its review and four gates,
+and was stopped by the driver gate: `struct S { int a; }` with its `;` missing
+and a function behind it was a class with its objects for `defined`, and was
+built. The loop had asked its rules about programs alone, never about texts that
+are none. Now:
+
+* the reference is asked about those too: a text that it refuses must be refused
+  as a rule writes it (the verdict `accepted`);
+* each fault's program is tried with one word taken out, for every word. A
+  refusal is lost where it was in the reference's own words, or where a rule
+  made a program of the text. The rest is told apart: 70 of 1 788 such texts
+  were refused for the fault alone, and are built now that it is mended, as the
+  compiler has no word for what is wrong in them in any form (`int() { return 0;
+  }` as a definition; eight such holes of 1.6.194 are in NOTDONE.md);
+* **the repository's own test script is a part of the loop's check**, found by
+  the form of its steps: every check runs once over the changed tree, one that
+  is red is asked alone and over the last version, and the rules without which
+  it is green are at fault. They go back to a narrower condition, or out;
+* `defined` and `class` ask that objects stand behind the class up to a `;`, and
+  the loop may take `defined` with the condition that no member is of a class
+  which the program only declares. The new proof found a third by itself, before
+  any gate: in `enum A { A = 2 }; A e = A;` the enumerator hides the type, so
+  `key` made a program of a text that is none. The check of the broken texts
+  found two more: `::v` where the file has no `v` (1.6.194 has no word for that,
+  it takes a local or a namespace's), so a name that some path of the program
+  misses is not touched; and a class that has one name for an object and for a
+  function. With these all rules hold over 150 such texts and programs each, and
+  no refusal is lost in 740 texts of the repository's own programs with a word
+  taken out.
+
+**A type's name is seen by another file only in a function that takes one.**
+With all of that green, the session's own check of six programs of two files
+found one that did not link: the part of `tag_apart` for C (at the file's scope,
+where C has no type's name in a symbol) had no test of the language in the
+written code, so it renamed a C++ type too. The proof, the review and four gates
+had passed it, because no program of theirs had such a type in a function of the
+outside. Now each part of a rule asks for its language, in the proof as in the
+written code, and **the proof asks about each C++ program twice: as it is, and
+with a function of the outside for each type that the file defines**, which
+takes one. With the old writer that finds the fault in seven programs, with the
+new one in none. And a change is one of the languages of what it mends: of the
+65 programs only one is C, and no rule mends it, so no C program goes through
+the pass any more.
+
+**The door can hide a wrong text, so the reference is asked first.** In
+`decltype(sp)::element_type` the widest `using` took the path for one of the
+file's. The translator refused the text, the door built the program as it
+stands, and the check of the repository's programs could have said that nothing
+is lost. So the reference is now asked about the text that the rules together
+make of every program of the repository that they change, before the translator
+is; a rule that is wrong somewhere goes to its narrower condition at once. With
+that condition exact, each rule in use holds at its widest over all of
+cicilang's programs that it changes.
+
+**The form of a step is read, not written in** (`coding/repo/step.pl`). From the
+last five commits it finds the version and the numbers that go up with each
+step, a counter whose reasons stand one before the other in a comment, the row
+of a table, an entry at a file's end, the directory of each step's own programs,
+the lines of a test script about them, items that end with their step's version,
+the item of what a step leaves, the lines that end each message, and the
+sentence that the last ones say alike of what did not run. No word of a
+repository is in it.
+
+**The step** (`coding/repo/mend_step.pl`, `coding/endpoint/tools/step.sh`). In a
+clone of the repository, from the facts that `mend.pl` keeps:
+
+1. each rule is taken out alone: a program that is then not right needs it, and
+   a rule that no program needs ends the step;
+2. the programs go into the tests with one check a rule, in the form of the last
+   step's lines. A program whose check is red is asked without the compiler's
+   warnings, or stays out and is told;
+3. the versions and the counters go up, with the reason;
+4. each check is green, each program red over the last version, and each copy
+   with one rule out is caught by that rule's check;
+5. what the repository's list of what is left says of code that is right now is
+   marked done, each piece of code in it run again;
+6. the loop's own review judges programs beside the change by the reference.
+   What the last version had right may not be wrong. What it refused and the new
+   one builds wrong with no word is the change's fault, unless the last version
+   builds the text that the rules make of it wrong too: then the change has
+   uncovered a fault, and the notes say so;
+7. the gates that the last step names run to their end, the changed test script
+   whole and in parts. A script that runs three of the others is a chain: its
+   owner's, never started;
+8. the row, the entry, the rules' items and the item of what is left are written
+   from what was run. A name that a text gives must be in the code, or there is
+   no step;
+9. one commit, of the files that the step wrote and no others.
+
+**Faults of the loop's own, found by the step's proofs** and mended before
+anything was committed: a clause of the written file did not read (`'\='`), so
+it would have been dropped at each load with no word -- a written file is now
+read back and compared; a step's number was raised in `2>&1` too, where the
+number was 2 -- only a step's own names go up; two libraries of one version
+found each other's units in the translator's store -- each copy has its own; a
+compiler left files where it was run -- each runs in a directory of its own, and
+a commit takes no file the step did not write; a rule whose programs all counted
+for others had no check -- each has one that is red without it; and the forms
+beside a program held ones with no answer (a `double` for `%d`), which the
+reference is asked about now (`-Werror=format`).
+
+**Measured, no model asked**, the repository's check included:
+
+| faults | in number | 2.102.0's change | 2.103.0's, not sound | 2.104.0's |
+|---|---|---|---|---|
+| 1.6.194's that the review and the session had found | 26 | 23 | 25 | 24 |
+| 9 that the loop then found by itself | 9 | 3 | 6 | 5 |
+| the nine that its check uncovered, in twelve programs | 12 | 1 | 12 | 12 |
+| 18 found afterwards with another seed, no rule made for them | 18 | 7 | 10 | 10 |
+| 1.6.192's 54, the damage check not run again | 54 | 33 at most | 44 | 43 |
+
+The first four rows are one run of 39 minutes over all 65 programs: twelve
+rules, 2 490 programs, forms and refused texts the same by the reference in
+answer, symbols and refusal, and none another. Of cicilang's 4 032 programs 307
+have words that the rules change. Three of them were lost by the widest
+condition of `using` (a fault of 1.6.194 that nobody had found, NOTDONE.md), the
+loop went back one condition by itself, and then none was lost, and none of 802
+forms beside the faults; 595 of these are right that were not. None of 1 788
+texts that are no program lost its refusal, and 804 checks of the repository's
+test script are green and none is red. So being sound costs two programs of 65.
+
+**The step it made**: cicilang 1.6.195, 34 minutes, no model asked in the run,
+in one commit of 63 files on the branch `reasoning-endpoint-coding`. 33 of its
+51 programs were refused by 1.6.194 and 18 built wrong with no word. Twelve
+checks, one a rule; each of the 51 programs is red over 1.6.194; twelve of
+twelve copies with one rule out are caught; of 1 050 programs of the loop's own
+review 1 007 are right, none that 1.6.194 had right is wrong, and one fault of
+1.6.194 is told that the change uncovers; the compile, objects, reader and flow
+gates and the driver's 816 checks are green. The cost is told in the entry:
+0.417 s for 1 402 words where 1.6.194 takes 0.357 s. Checked from the outside
+before the push: the 51 programs against clang, six programs of two files and
+the messages of 14 wrong programs, which are as 1.6.194 has them. The
+repository's chain of gates did not run: it is the owner's, and the commit says
+so.
+
+**What was not the loop's** (the session is a language model, not a person): the
+session wrote the equivalences and their conditions, as data, and the loop chose
+among them, proved them and wrote the translator's code from them; six of the
+conditions were made exact by the session after the loop's own checks had shown
+what they lacked; the check of two files that found the missing test of the
+language was the session's; and it read the commit and pushed it, as the owner
+had approved. The list of faults was given. So a kind of fault that no
+equivalence there speaks of still waits for one. NOTDONE.md has what is open.
+
 ## 2.103.0: the loop mends what its own check uncovers
 
 2.102.0's check had shown nine faults of cicilang 1.6.194 that nobody had asked
@@ -68,7 +247,7 @@ left (that run was stopped there): these conditions were why.
 
 | faults | in number | right with 2.102.0's change | with 2.103.0's |
 |---|---|---|---|
-| 1.6.194's that the review and a person had found | 26 | 23 | 25 |
+| 1.6.194's that the review and the session had found | 26 | 23 | 25 |
 | 9 that the loop then found by itself | 9 | 3 | 6 |
 | the nine that its check uncovered, in twelve programs | 12 | 1 | 12 |
 | 18 found afterwards with another seed, no rule made for them | 18 | 7 | 10 |
@@ -229,8 +408,8 @@ at effort low.
 programs of the change, 810 forms, 770 right, fourteen findings in under four
 minutes. The first and the third are a fault the step had made: `int &v =
 n::v;` binds the reference to itself, a crash or a wrong number with no word,
-where 1.6.193 refused it. A person's probes had found the same in the same
-hour. The step was made before the review was in the endpoint's turn.
+where 1.6.193 refused it. The session's own probes (a language model, not a
+person) had found the same in the same hour. The step was made before the review was in the endpoint's turn.
 
 **What a long conversation costs.** The 90 calls of a conversation past
 500 000 tokens cost $0.18 each, the others $0.14, and after the client's own

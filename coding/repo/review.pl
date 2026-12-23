@@ -24,7 +24,8 @@
 %%
 %% review(+Options, -Report): repo(Dir), base(Commit), seconds(S) (180),
 %% jobs(J) (the processors less one), text(Atom) the task's text, work(Dir)
-%% where it writes, seed(N), gates(true|false), most(N) findings told (8).
+%% where it writes, seed(N), gates(true|false), most(N) findings told (8),
+%% old(Dir) the tree the work began at, where there is one that is built.
 %% Report: review(Counts, Gates, Findings); review_text/2 says it.
 %%
 %% What it can judge is said by review_target/2: a repository that is a C
@@ -52,7 +53,7 @@ review(Opts, review(Counts, Gates, Findings)) :-
     ( G == true -> review_gates(Repo, W, Gates) ; Gates = [] ),
     get_time(T0), End is T0 + Secs,
     (   review_target(Repo, Target)
-    ->  review_old(Repo, Base, Target, W, Old),
+    ->  ( review_opt(old(Old0), Opts, none), Old0 \== none -> Old = Old0 ; review_old(Repo, Base, Target, W, Old) ),
         review_seeds(Repo, Base, Text, Seeds),
         nb_setval('$rv', rv(W, Repo, Old, Target, J)), nb_setval('$rv_n', 0), nb_setval('$rv_seen', []), nb_setval('$rv_counts', []), nb_setval('$rv_signs', []), nb_setval('$rv_exact', no),
         review_first(Seeds, Good, F0),
@@ -385,8 +386,18 @@ review_order(Fs, Os) :- findall(R-F, ( member(F, Fs), F = f(K, try(_, Rule, _, _
 %% instructions name, two minutes each; one that takes longer is not run
 %% to its end, and said so
 review_gates(Repo, W, Gates) :-
-    findall(G, review_gate(Repo, G), Gs0), sort(Gs0, Gs),
+    review_gates_named(Repo, Gs),
     findall(R, ( member(G, Gs), review_gate_run(Repo, W, G, R) ), Gates).
+
+%% of the scripts that the instructions name the gates: one that says a
+%% verdict, and that is no chain, a script that runs three of the others
+%% or more. A chain is its owner's to run, and its parts are here
+review_gates_named(Repo, Gs) :-
+    findall(G, review_gate(Repo, G), Gs0), sort(Gs0, All),
+    findall(G, ( member(G, All), review_code_lines(Repo, G, Ls), review_verdict_said(Ls), findall(H, ( member(H, All), H \== G, review_calls(Ls, H) ), Hs), length(Hs, N), N < 3 ), Gs).
+review_code_lines(Repo, G, Ls) :- atomic_list_concat([Repo, '/', G], P), read_file_to_codes(P, Cs), atom_codes(A, Cs), atomic_list_concat(Ls0, '\n', A), findall(L, ( member(L, Ls0), atomic_list_concat(Ws, ' ', L), once(( member(W, Ws), W \== '' )), \+ sub_atom(W, 0, _, _, '#') ), Ls).
+review_verdict_said(Ls) :- member(L, Ls), ( sub_atom(L, _, _, _, 'echo') ; sub_atom(L, _, _, _, 'printf') ; sub_atom(L, _, _, _, 'print') ), member(V, ['GREEN', 'RED', 'PASS', 'FAIL', ' passed']), sub_atom(L, _, _, _, V), !.
+review_calls(Ls, H) :- file_base_name(H, B), member(L, Ls), sub_atom(L, I, _, _, B), sub_atom(L, 0, I, _, X), sub_atom(X, J, 3, _, 'sh '), K is J + 3, sub_atom(X, K, _, 0, Y), \+ sub_atom(Y, _, _, _, ' '), !.
 
 review_gate(Repo, G) :-
     member(I, ['CLAUDE.md', 'AGENTS.md']), atomic_list_concat([Repo, '/', I], P), exists_file(P),

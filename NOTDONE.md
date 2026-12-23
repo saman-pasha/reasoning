@@ -10,21 +10,31 @@ out of this file; when a release finds a new one, it comes here.
   a timeout of its own; nothing checks that it does.
 - **Two programs side by side are not measured** (2.99.0): the client says when
   both results are there, not when each came.
-- **The loop mends a translator, what is open** (2.102.0). The rules are over
-  a program's words, before it is parsed: a fault that needs a type or an
-  overload's choice has no rule there, and the pass of the tree after it is
-  not written. The change is a patch: the tests' own files, the reader's
-  version, the notes and the commit are not the loop's yet (finalize.pl does
-  them for Cocolog). The program's own headers are not passed. A new name
-  shows in a message (`t__1`), and a type's in what `typeid` prints. A rule
-  that is missing is named by the form that is right, and is written by hand:
-  asking a model for an equivalence of the language, proved by the reference
-  (same_prove.pl), is the next step. A rule is a layer before the translator,
-  not a repair of the clause at fault. The programs kept in `DIR/found` are
-  the next run's faults: since 2.103.0 the rules there are are tried on them
-  in the same run, but a rule that is missing waits for a person. The damage
-  check is slow where many programs change (247 of cicilang's: 9 minutes). And
-  the translator must be written in Prolog.
+- **The loop mends a translator, what is open** (2.102.0 to 2.104.0). The rules
+  are over a program's words, before it is parsed: a fault that needs a type or
+  an overload's choice has no rule there, and the pass of the tree after it is
+  not written. A rule is a layer before the translator, not a repair of the
+  clause at fault, and costs its time on every program of the language (about a
+  fifth of the compile time of a program that reads no header). The program's
+  own headers are not passed. A command over several files has no door: a
+  message there may say a made name. A rule that is missing is named by the
+  form that is right, and is not the loop's to write yet: those there are were
+  written by the development session, a language model. Asking a model for an
+  equivalence as knowledge, one question in the loop's run, proved by the
+  reference (same_prove.pl), is the next step.
+  The programs kept in `DIR/found` are the next run's faults. Faults that need
+  two files are not looked for: the loop asks only that no file's names change,
+  a type's too, by a function that takes one (same_prove.pl, `sp_seen/2`).
+  A run over 65 faults takes 39 minutes, 17 of them the repository's test script.
+  And the translator must be written in Prolog.
+- **The step the loop makes, what is open** (2.104.0). The form is read from the
+  last five commits, so a repository without one, or whose steps are not alike,
+  has none. The lines of the test script are the last step's with other files:
+  a script that has no check a line is not read. What a step says is a pattern
+  filled with what was run, one pattern for a repair by equivalences; another
+  kind of change has none yet (finalize.pl is Cocolog's). The task is not chosen
+  from the repository's list: the list's own pieces of code are only run again
+  to see which are right now.
 - **An earlier compaction of the conversation** (cicilang's 1.6.193): calls past
   500 000 tokens cost $0.18 each, after the compaction $0.12. A lower
   `limit.context` in the client's configuration makes it earlier; what the
@@ -198,9 +208,17 @@ out of this file; when a release finds a new one, it comes here.
   it with no error: it reads the guarded header apart from the includer's
   macros; `cicilang -E` of it answers in 0.30 s. What could answer it:
   cicilang's side, then the headers of a built swipl 9.0.4 as -I's.
-- **Found for cicilang 1.6.194 by the loop** (2.102.0, 2.103.0; each checked
-  against clang; its repository is not this one's to change). Wrong with no
+- **Found for cicilang 1.6.194 by the loop** (2.102.0 to 2.104.0; each checked
+  against clang; the loop's own change of it is its 1.6.195). Wrong with no
   word, and open:
+  - `int g(int) { return 1; } namespace q { int g(int) { return 2; } int s() {
+    using ::g; return g(0); } }`: s() is 2, the using-declaration in a body does
+    not hide what the body's own namespace has; an object, a member function too
+    (2.104.0: the loop's rule `using` met it in cicilang's own fixtures and was
+    taken back to a narrower condition);
+  - two files that each have `static struct { int f() { return N; } } s;`: one
+    member function serves both (`_ZN8__anon_s1fEv` is a weak symbol of each
+    object, where clang's is the file's own);
   - `int v = 1; namespace n { int k() { return v; } int v = 9; }`: k() is 9, a
     name that the namespace declares only after its use; a function, an
     enumerator and a type too;
@@ -208,8 +226,27 @@ out of this file; when a release finds a new one, it comes here.
     `n::t` is 5;
   - `double ceil(double x) { return x + 3; }` of the program's own is not
     called: `ceil(4.0)` is 4;
+  - `int E(int) { return 1; } int main() { enum class E { t = 5 };
+    printf("%d\n", (int) E(7)); }` prints 1: a local type's name does not hide
+    the function of that name in a cast;
+  - `enum m { t = 11 }; int ov(m) { return 1; } namespace w { int ov(int) {
+    return 2; } } using namespace w; int main() { return ov(t); }` is 2: the
+    exact match is not taken where the other one comes by a using-directive;
   - an object file has `.ctors` where clang's has `.init_array`, so lld makes no
     object of a namespace.
+
+  Built, where the language has no such program (each checked on 1.6.194): `int()
+  { return 0; }` beside `main`, a definition with no name; `struct f { int a;
+  int f() { return a; } };`, a constructor with a return type; `auto & v = 4;`
+  and `auto & l = [] { ... };`, a reference to an rvalue; `::v` where only a
+  local, or only `n::v`, has the name; `namespace S { } struct S { };`; `int
+  e[2][];`; a function in a `struct { ... };` with no name and no object. The
+  loop met them as faults' programs with one word taken out: these were refused
+  for the fault, and are built when it is mended.
+
+  Refused, and open: `int c = 1; inline int next() { static int c = 5; return c
+  += ::c; }` (`use of undefined value '@c'`: a static object of a function that
+  other files may have too is not given another name).
 
   Wrong with no word, and mended by the loop's own change (2.103.0): `int &v =
   n::v;` binds to itself (1.6.193 refused it); `decltype(::r) b = ::o; b = 9;`

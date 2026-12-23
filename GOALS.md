@@ -1,7 +1,7 @@
 # The two goals
 
 Written 2026-12-22, at reasoning 2.101.0, from the owner's words; the evidence
-through 2.103.0:
+through 2.104.0:
 
 > The way you guide agent to correct these four points should be the part of
 > loop itself. Goal A -- Make coding agents more efficient. [...] Goal B --
@@ -26,7 +26,7 @@ in the result.
 |---|---|---|
 | less of the model | `implement AND-Parallelism`: 40 calls and $1.42 against 96 and $10.42 (README.md, coding/bench/and-parallelism) | one task, one run an arm; the arms' efforts differ (low, high), so the ratio is not the reasoning's alone |
 | the repository's rules met | the closing check, the claims, the digest (2.85.0 to 2.97.0); E1's run missed one rule the digest left out | |
-| faults found and mended | E1's two faults found by a review from outside, mended by its own session told only the symptoms (E1F, 14 calls); 2.101.0's review, with no model, found in cicilang's 1.6.194 the fault that a person's probes found in the same hour, and thirteen more | no agent's turn has had the review yet |
+| faults found and mended | E1's two faults found by a review from outside, mended by its own session told only the symptoms (E1F, 14 calls); 2.101.0's review, with no model, found in cicilang's 1.6.194 the fault that the session's own probes (a language model, not a person) found in the same hour, and thirteen more | no agent's turn has had the review yet |
 | waits cost less | keep-alive reads (2.98.0), timeouts from measured times (2.99.0) | |
 | the user knows what happens | the status lines and `/status` (2.100.0) | |
 
@@ -67,12 +67,12 @@ until 2.102.0 (stage 7, below).
 | understand the code | the target's predicates, tiers, tables, places of a change (discover.pl, tiers.pl); swipl's C and Prolog as facts; since 2.102.0 where a translator has a program's words, and in what form (pipeline.pl) | say which clause of a program makes an answer wrong (measured: 16 of 31 in the first five) |
 | acquire missing knowledge | ask a model for typed facts, check them against each other and the reference, ask again with the reason (knowledge.pl) | |
 | construct an implementation | carry a library; write a foreign predicate, its options, state and text from an IR (the kinds); since 2.102.0 write a translator's missing rule from the language's own equivalences (same_write.pl) | what needs a type or an overload's choice; an equivalence it does not have |
-| modify the repository | worktree, patch, version, notes, commit by the repository's rules (finalize.pl) | |
+| modify the repository | worktree, patch, version, notes, commit by the repository's rules (finalize.pl); since 2.104.0 by the form of its last steps, read from its commits (step.pl) | |
 | run independent tests | the oracle's goals; since 2.101.0 programs it makes itself, judged by a reference compiler (review.pl) | the same for Prolog goals beside a change |
 | diagnose failures | the fault finder over facts (fault.pl); since 2.101.0 a failing program made small, with the neighbour that is right; since 2.102.0 the form of the same meaning that is right, which names the rule | |
-| finish | done, open or broken for each piece of the breakdown (wbs.pl) | |
+| finish | done, open or broken for each piece of the breakdown (wbs.pl); since 2.104.0 a repair made the repository's next step: its tests, each rule shown needed, its numbers, row, entry, rules and what is left, its gates, one commit (mend_step.pl) | choose the task itself: the programs it mends are found by its search or given |
 
-**Stage 7: a repair from a minimal pair** (2.102.0, 2.103.0). The review leaves two
+**Stage 7: a repair from a minimal pair** (2.102.0 to 2.104.0). The review leaves two
 programs one unit apart, one right and one wrong. The first plan was to rank
 the clauses that answered for one and not for the other, and to try the
 changes a clause of that kind takes. Its first step was measured before the
@@ -91,19 +91,44 @@ finds where and in what form the translator has a program's words, writes the
 rule as the translator's own code, and runs the faults and the repository's
 programs before and after (`coding/repo/mend.pl`).
 
-| measured, no model called, the repository's own programs checked | faults | mended by 2.102.0 | by 2.103.0 |
-|---|---|---|---|
-| 1.6.192's that 1.6.193 mended | 54 | 33 at most | 44 |
-| 1.6.194's that the review and a person had found | 26 | 23 | 25 |
-| 9 that the loop then found by itself (seek.pl) | 9 | 3 | 6 |
-| nine more that its own check uncovered, in twelve programs | 12 | 1 | 12 |
-| 18 found afterwards with another seed, no rule made for them | 18 | 7 | 10 |
+| measured, no model called, the repository's own programs checked | faults | mended by 2.102.0 | by 2.103.0, not sound | by 2.104.0 |
+|---|---|---|---|---|
+| 1.6.192's that 1.6.193 mended (the last count without the damage check) | 54 | 33 at most | 44 | 43 |
+| 1.6.194's that the review and the session had found | 26 | 23 | 25 | 24 |
+| 9 that the loop then found by itself (seek.pl) | 9 | 3 | 6 | 5 |
+| nine more that its own check uncovered, in twelve programs | 12 | 1 | 12 | 12 |
+| 18 found afterwards with another seed, no rule made for them | 18 | 7 | 10 | 10 |
 
-The middle rows are one run of 19 minutes: eleven rules, none of the
-repository's 4 032 programs lost, 397 of 733 forms beside the faults right that
-were not, none lost. Where a rule loses a program the loop asks the reference who
-is at fault. Where it is the translator, the lost program is a fault nobody had
-found, and the loop tries its other rules on it before it takes one back.
+2.103.0's rules were proved by answers alone, and changed what another file sees
+(STATUS.md, 2.104.0): two of five programs of two files did not link any more.
+Since 2.104.0 a rule's two forms must have the same symbols too, a type's name
+in them, and a text that the language refuses must stay refused; a program of
+the repository must show the same symbols before and after, and the repository's
+own test script is a part of the check. The last four rows are one run of 39
+minutes: twelve rules, none of the repository's 4 032 programs lost, 595 of 802
+forms beside the faults right that were not, none lost, none of 1 788 refused
+texts taken by a rule. Where a rule loses a program the loop asks the reference
+who is at fault. Where it is the translator, the lost program is a fault nobody
+had found, and the loop tries its other rules on it, then a narrower condition
+of that rule.
+
+**A step made of it** (2.104.0): from that run the loop made cicilang's 1.6.195
+in 34 minutes, no model asked in the run: the 51 programs in its tests with a
+check for each of the twelve rules, each rule shown needed by a copy without it,
+the version and two counters raised, the table's row, the entry, the rules' items
+and what is left written from what was run, five gates green (the driver's 816
+checks among them) and one commit.
+
+**What was not the loop's** in it, so that Goal B is not said to be reached: the
+equivalences and their conditions are data that the development session wrote (a
+language model, not a person, and not the loop); the loop chose among them,
+proved them and wrote the translator's code from them. Six conditions were made
+exact by the session after the loop's own checks had shown what they lacked. One
+fault of the loop, a rule for C applied to C++, was found by the session's check
+of programs of two files after the loop's proofs had passed it; the loop has
+that check now. The list of faults was given. And the session read the commit,
+checked it from the outside and pushed it, as the owner had approved. The
+repository's whole chain of gates is its owner's to run.
 
 What a round needs is knowledge of the language, not of the translator: a rule
 is a sentence of the standard with its condition, and the reference compiler
@@ -112,9 +137,8 @@ place, the form of the words, the code, the tests and the choice are the loop's.
 A rule carries over to programs nobody has seen, not to other kinds of fault:
 of the last 18 the ten are kinds the rules knew, the eight are not.
 
-**Next, in this order:** the change finished as a step of the repository's own
-(its tests, its version, its notes, the commit); the programs of an item of
-cicilang's list made by the review and mended by this, with no model; the
+**Next, in this order:** the programs of an item of cicilang's list made by the
+review and mended by this, with no model, so that the task is chosen too; the
 missing equivalences asked of a model as knowledge, one question, and checked
 by the reference before a rule is made of them; then a pass over the tree for
 what the words cannot say (types, overloads). *Acceptance* stays: one item of

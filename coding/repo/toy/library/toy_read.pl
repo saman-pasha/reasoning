@@ -2,8 +2,8 @@
 
 toy_unit(Words, unit(Out)) :- toy_refuses(Words), toy_names(Words, Out).
 
-%% the first fault: a typedef of an unnamed struct
-toy_refuses(Ts) :- ( append(_, [w(_, typedef, key), w(_, struct, key), w(_, '{', _)|_], Ts) -> throw(toy('a typedef of an unnamed struct is not known')) ; true ).
+%% the first fault: a typedef of an unnamed struct. A throw is refused too, with its word's name
+toy_refuses(Ts) :- ( append(_, [w(_, throw, _), w(_, T, word)|_], Ts) -> atom_concat('a throw is not known: ', T, M), throw(toy(M)) ; true ), ( append(_, [w(_, typedef, key), w(_, struct, key), w(_, '{', _)|_], Ts) -> throw(toy('a typedef of an unnamed struct is not known')) ; true ).
 
 %% the second: n::t is the t that was declared with a number before it
 toy_names([], []).
