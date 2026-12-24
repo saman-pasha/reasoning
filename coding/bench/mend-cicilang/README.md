@@ -30,4 +30,6 @@ sh /path/to/reasoning/coding/endpoint/tools/step.sh --work /some/dir/work --jobs
 The first command takes about three hours on four cores, the second about half an hour.
 The loop takes its own pass of 1.6.195 out of a copy first and says which programs that
 pass had made wrong. The run that was stopped had cicilang 1.6.195 before it; `main` was
-at 1.6.204 by other work then.
+at 1.6.204 by other work then. Since 1.6.211 that pass is off on `main`, by the owner's
+word (`ccl_alike_on/0` in cicilang's `library/ccl_alike.pl`): a step that turns one on
+goes into `main` only when the owner says so.

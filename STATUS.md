@@ -214,7 +214,9 @@ had picked from cicilang's list, and the reviewers'. By then clang's word was:
 Meanwhile cicilang's `main` has gone from 1.6.195 to 1.6.204 by other work, and
 the loop's pass of 1.6.195 is still in it. So the run is to be made again over
 that, and its step will have another number. `coding/bench/mend-cicilang/` has
-the programs, the log and how to start it.
+the programs, the log and how to start it. (Since: the owner had the pass switched
+off on `main`, cicilang 1.6.211. The session, a language model, made that step by
+hand; the loop had no part in it.)
 
 **The task from cicilang's list.** Over 1.6.195 the loop read 110 open items
 with 250 pieces of code, made 75 programs of them that clang takes, and found 24

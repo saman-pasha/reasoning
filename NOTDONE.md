@@ -14,11 +14,14 @@ out of this file; when a release finds a new one, it comes here.
   while the loop was at work on it, so the run was stopped after two hours,
   before its last round and the repository's own test script.
   `coding/bench/mend-cicilang/` has what it was given, its log and how to start
-  it again. cicilang's `main` has gone from 1.6.195 to 1.6.204 by other work
-  since, with the loop's pass of 1.6.195 in it: the run is to be made over that,
-  and what `main` has now is to be asked about first. Until then `main` has the twelve
-  rules by which 369 of these programs, right without them, were wrong or refused
-  at 1.6.195 (1.6.204 was read, not run).
+  it again. **Since cicilang 1.6.211 (2026-12-24) the loop's pass of 1.6.195 is off
+  on `main`, by the owner's word**: it stands in `library/ccl_alike.pl` behind
+  `ccl_alike_on/0`. Over 493 programs, most of them written to break it, 173 were
+  right with it and 332 are without it, and 234 were built wrong with no word where
+  38 are. The run is to be made over `main` as it is then; a pass that is on goes
+  into `main` only when the owner says so. 23 programs of cicilang's own tests and
+  three forms more, which only the pass had right, are open in its `RULES.md` (WHAT
+  1.6.211 LEAVES): they are faults to give to the loop.
 - **The loop mends a translator, what is open** (2.102.0 to 2.105.0).
   - The rules are over a program's words, before it is parsed. A fault that needs
     a type or an overload's choice has no rule there, and the pass of the tree
