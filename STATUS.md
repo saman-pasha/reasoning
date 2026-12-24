@@ -12,6 +12,70 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.106.0: the agent's next step no longer comes 302 s late
+
+After a tool run of some 2 s to 5 min the agent's next step came 302 s late, since
+2.98.0. That took 1,511 of 3,289 s of the AND-parallelism benchmark's E2, where it was
+found, and 4 h 37 min of the 9 h 17 min of 2026-12-22's cicilang run.
+
+**The cause.** `keepalive.sh` runs on after a reply that hands out a tool call, and it
+inherited the server's sockets. The server gave the agent's connection up after two idle
+seconds, but that process still held it open. So the agent sent its next request there,
+nobody read it, and the agent asked again on a new connection when its 300 s were over.
+
+**The repair.** Start the endpoint again to have it. No setting changes, and a
+`CODING_ENDPOINT_KEEPALIVE=off` that was set because of the wait can go.
+
+- `keepalive.sh` is started without the server's sockets (`coding/endpoint/closed.sh`), so
+  a connection that the server gives up ends.
+- Each reply ends its connection (`keep_alive(false)`, `coding/endpoint/httpd.pl`), and
+  the agent opens a new one.
+
+Each of the two was enough alone with the three clients of this table. It is the next step
+after a reply whose tool takes 3 s, with a stub in the model's place
+(`coding/bench/and-parallelism/round2/waits/`):
+
+| client | 2.105.0 | 2.106.0 |
+|---|---|---|
+| OpenCode, from the reply (the tool's 3 s are in it) | 305.3 s | 3.3 s |
+| Node, from the tool's end | 302.9 s | 0.1 s |
+| Bun, from the tool's end | 359.3 s | 0.1 s |
+
+**Found on the way, and repaired too:**
+
+- **A second request waited two seconds** after each reply, until the agent's idle
+  connection was given up: the endpoint serves one connection at a time. OpenCode's
+  request for a title and `GET /status` wait for the request in hand alone now.
+- **The port.** An endpoint that was started again while `keepalive.sh` still held its port
+  ended with `ERROR: -s main: false`: for a second, and for longer in the middle of a read
+  of the cache. A claim's check held it too, for its 20 s. The port is free now when the
+  endpoint ends. Where another program has it, a start tries for five seconds, says which
+  port it cannot have and why, and ends.
+- **An hour with no request ended the endpoint**, with no word (the server's default), and
+  the agent's next request was refused. It waits without a limit now.
+- **The measured times** (2.99.0) held the wait: in the benchmark's run a script of 3.1 s
+  was kept as 306.2 s, and the timeouts made from such times were too long. Each line of
+  the times' file has `"measure":2` now, and a line without it is not read. And each
+  process reads its times from that file: over its store an endpoint had the times of the
+  process before it, and never opened the file.
+- **Reads for an endpoint that was killed.** Such an endpoint stays in the list of
+  processes until the program that started it has read its end. `keepalive.sh` took it for
+  a running one and went on with its paid reads. It stops now, and it leaves no file of the
+  conversation behind when a signal ends it.
+
+**The checks.** Thirteen new ones. The endpoint's own test starts the real server for the
+first time, by `run-httpd.sh` over a store, with a stub in the model's place. Fourteen
+copies, each with one rule taken out, are red on their own checks. The wait without a limit
+has no check: it was read from the system call (`poll` waits with -1). Two runs of this
+test at one time are green too; they drew the same ports before. Endpoint 457 checks,
+coding 318, version green. No model was called.
+
+Five reviewers, language models that the session ran, tried to break this change, three its
+first form and two the form after it. They found that the old times came back from the
+store (8 of 8), that one check was green for a server that never had its port, and that the
+cause can be mended in the endpoint itself. What they found and is not done is in
+NOTDONE.md.
+
 ## The AND-parallelism benchmark, second round: the same prompt and effort for both (no release)
 
 The owner: "Bench E and M again with true prompt and low effort for both". Both
@@ -56,9 +120,8 @@ without that it would have cost $3.12.
 had ended. The process that keeps the cache (2.98.0) inherits the client's connection
 and holds it open, so the client's next request goes where nobody reads it, until the
 client gives up after 300 s. The same fault took 4 h 37 min of the 9 h 17 min of
-2026-12-22's cicilang run. The cause is proved with a stub, and the repair, one word, is
-tried in a copy; it is not in the endpoint yet (NOTDONE.md). Without the waits the same
-run is 1,778 s, $3.59 and 4,395,607 tokens (calculated).
+2026-12-22's cicilang run. The cause is proved with a stub, and 2.106.0 repairs it.
+Without the waits the same run is 1,778 s, $3.59 and 4,395,607 tokens (calculated).
 
 **This conclusion was written twice.** The first version put cost and time first, and
 said that the endpoint makes the agent "neither cheaper by much nor faster". The owner:

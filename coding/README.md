@@ -1084,7 +1084,7 @@ codex app-server daemon restart
 ### Check it
 
 `coding/endpoint/test.pl` runs the local checks with no model and no
-socket:
+network but this machine's own:
 
 ```sh
 COCOLOG_LIBRARY="$PWD/..:$PWD/../cocolog/library" \

@@ -15,6 +15,9 @@
 %% costs a twentieth of the input price; twelve of them, 48 minutes, less
 %% than half of one write.
 %%
+%% The process outlives the reply, so it is started by closed.sh, without
+%% the server's sockets (2.106.0; httpd.pl says what it cost).
+%%
 %% It is the FIRST request the endpoint forwards for the agent's that is
 %% kept: a continuation, a claims' question or a nudge is another
 %% conversation, and the agent's next request goes on from its own.
@@ -133,11 +136,12 @@ ep_keep_spawn(Session, Body, Mark, T0) :-
     ep_backend_url(Url),
     ep_env('CODING_ENDPOINT_TRACE', '', Trace),
     os_pid(Pid),
+    absolute_file_name('coding/endpoint/closed.sh', Closed),
     absolute_file_name('coding/endpoint/keepalive.sh', Sh),
     %% spawned by a shell that ends at once: no child is left for the
     %% endpoint to reap
-    format(atom(Cmd), '( exec sh ''~w'' ''~w'' ''~w'' ~w ~w ~w ''~w'' ''~w'' ''~w'' ) </dev/null >/dev/null 2>&1 &',
-           [Sh, Body, Mark, Every, Max, Pid, Url, Trace, Session]),
+    format(atom(Cmd), '( exec sh ''~w'' sh ''~w'' ''~w'' ''~w'' ~w ~w ~w ''~w'' ''~w'' ''~w'' ) </dev/null >/dev/null 2>&1 &',
+           [Closed, Sh, Body, Mark, Every, Max, Pid, Url, Trace, Session]),
     proc_spawn(Cmd, P),
     proc_wait(P, 5000, _).
 

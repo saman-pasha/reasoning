@@ -20,7 +20,9 @@
 %%      called to the request that brings the result, kept a repository and
 %%      a key, the eight newest, in CODING_ENDPOINT_TIMES' file. Only from a
 %%      reply whose other calls cost nothing. The names above are what the
-%%      file holds, never the command's text.
+%%      file holds, never the command's text. A line from before 2.106.0 has
+%%      no `measure' 2 and is not read: its time can hold the 302 s that the
+%%      agent's next request came late then (httpd.pl).
 %%   3. THE TIMEOUT (ep_time_ms/5), put into the call as it goes out:
 %%        known     the longest run and twice it again, that part one
 %%                  minute at least and fifteen at most; in all at least
@@ -49,7 +51,6 @@
 :- dynamic(ep_time_runs/3).      % Repo, Key, [S or over(S), ...], newest first
 :- dynamic(ep_time_call/6).      % Id, Keys, Sleep, T0, Ms, Alone
 :- dynamic(ep_time_noted/2).     % Session, Note
-:- dynamic(ep_time_loaded/1).    % File
 
 ep_time_file(File) :-
     ep_env('CODING_ENDPOINT_TIMES', '', F0),
@@ -67,7 +68,7 @@ ep_time_repo(Repo) :- ( ep_closing_repo(Repo) -> true ; Repo = '-' ).
 
 ep_time_reset :-
     retractall(ep_time_runs(_, _, _)), retractall(ep_time_call(_, _, _, _, _, _)),
-    retractall(ep_time_noted(_, _)), retractall(ep_time_loaded(_)).
+    retractall(ep_time_noted(_, _)), nb_setval('$ep_time_loaded', none).
 
 %% ---- 1. what a command runs ------------------------------------------------
 
@@ -285,10 +286,14 @@ ep_sh_tabs(L, L).
 
 %% ---- 2. how long it took ---------------------------------------------------
 
+%% once a process, and the file alone: over a store (run-httpd.sh) the runs
+%% of the process before this one are there too, and the calls it sent out,
+%% whose times can hold the restart
 ep_time_load :-
     ep_time_file(File),
-    (   ep_time_loaded(File) -> true
-    ;   assertz(ep_time_loaded(File)),
+    (   catch(nb_getval('$ep_time_loaded', File), _, fail) -> true
+    ;   nb_setval('$ep_time_loaded', File),
+        retractall(ep_time_runs(_, _, _)), retractall(ep_time_call(_, _, _, _, _, _)),
         (   exists_file(File), catch(read_file_to_codes(File, Cs), _, fail)
         ->  ep_time_lines(Cs)
         ;   true
@@ -299,6 +304,7 @@ ep_time_lines([]) :- !.
 ep_time_lines(Cs0) :-
     ep_sh_line(Cs0, L, R0), ( R0 = [_|R] -> true ; R = [] ),
     (   catch(json_parse(L, json(P)), _, fail),
+        memberchk(measure-2, P),
         memberchk(repo-Repo, P), memberchk(key-K, P), memberchk(seconds-S, P), number(S)
     ->  ( memberchk(over- @(true), P) -> V = over(S) ; V = S ),
         ep_time_put(Repo, K, V)
@@ -316,7 +322,7 @@ ep_time_keep(Repo, K, V) :-
     ( V = over(S0) -> O = @(true) ; S0 = V, O = @(false) ),
     S is round(S0 * 10) / 10.0,
     get_time(T0), T is truncate(T0),
-    json_codes(json([ts-T, repo-Repo, key-K, seconds-S, over-O]), Cs),
+    json_codes(json([ts-T, measure-2, repo-Repo, key-K, seconds-S, over-O]), Cs),
     append(Cs, [10], Line),
     ep_time_file(File),
     ep_time_directory(File),

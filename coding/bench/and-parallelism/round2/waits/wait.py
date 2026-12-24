@@ -3,7 +3,8 @@
 endpoint, and a client that sends its next request 3 s later. No model is called.
 
    wait.py connection KEEPALIVE [ROOT]     one connection used twice: is it still open, who holds it, who answers
-   wait.py opencode KEEPALIVE [ROOT]       OpenCode itself, whose tool is `sleep 3`: when its second step comes
+   wait.py opencode KEEPALIVE [ROOT]       OpenCode itself: when its next step comes after a tool. The tools sleep
+                                           TOOLS seconds, one after the other ('3' unless set)
    wait.py bun|node KEEPALIVE [ROOT]       a plain client of that kind, over client.mjs
 
 KEEPALIVE is CODING_ENDPOINT_KEEPALIVE (12, the default, or off). ROOT is the repository whose endpoint runs (this
@@ -18,18 +19,20 @@ with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as q:                     
     f = struct.unpack('16sH', fcntl.ioctl(q, 0x8913, struct.pack('16sH14s', b'lo', 0, b''))[:18])[1]
     if not f & 1: fcntl.ioctl(q, 0x8914, struct.pack('16sH14s', b'lo', f | 1, b''))
 
+TOOLS = os.environ.get('TOOLS', '3').split()
+
 class Stub(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
     seen = []
     def do_POST(s):
         t = time.time(); q = json.loads(s.rfile.read(int(s.headers.get('content-length', 0))))
         tools = [x['name'] for x in q.get('tools', []) if 'command' in json.dumps(x)] or [x['name'] for x in q.get('tools', [])]
-        call = tools and 'tool_result' not in json.dumps(q['messages'][-1])
+        done = json.dumps(q['messages']).count('"tool_result"'); call = tools and done < len(TOOLS)
         b = json.dumps({"id": "m", "type": "message", "role": "assistant", "stop_reason": "tool_use" if call else "end_turn",
-                        "content": [{"type": "tool_use", "id": "t1", "name": tools[0], "input": {"command": "sleep 3"}} if call else {"type": "text", "text": "Done."}],
+                        "content": [{"type": "tool_use", "id": "t%d" % done, "name": tools[0], "input": {"command": "sleep " + TOOLS[done]}} if call else {"type": "text", "text": "Done."}],
                         "usage": {"input_tokens": 2, "cache_read_input_tokens": 40000, "cache_creation_input_tokens": 0, "output_tokens": 5}}).encode()
         s.send_response(200); s.send_header('content-type', 'application/json'); s.send_header('content-length', str(len(b))); s.end_headers(); s.wfile.write(b)
-        if q.get('tools') and q.get('max_tokens') != 1: s.seen.append((t, 'a tool call' if call else 'the end'))
+        if q.get('tools') and q.get('max_tokens') != 1: s.seen.append((t, TOOLS[done] if call else None))
     def log_message(*a): pass
 
 stub = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Stub); threading.Thread(target=stub.serve_forever, daemon=True).start()
@@ -80,7 +83,8 @@ def holders(mine):
     return ', '.join(r) or 'nobody'
 
 try:
-    print('%s, CODING_ENDPOINT_KEEPALIVE=%s%s' % (WHAT, KEEP, ', the repaired copy' if ROOT != REPO else ''), flush=True)
+    version = re.search(r'^reason_version\((\d+), (\d+), (\d+)\)', open(ROOT + '/reason.pl').read(), re.M).groups()
+    print('%s, CODING_ENDPOINT_KEEPALIVE=%s, over %s%s' % (WHAT, KEEP, '.'.join(version), '' if ROOT == REPO else ' (' + os.path.basename(ROOT) + ')'), flush=True)
     if WHAT == 'connection':
         s = conn(); r = ask(s, 30, True); print('  request 1:', r); time.sleep(3); s.setblocking(False)
         try: state = 'closed by the server' if s.recv(1) == b'' else 'data'
@@ -98,7 +102,7 @@ try:
                            cwd=D + '/work', capture_output=True, text=True, timeout=700, env={'PATH': env['PATH'], 'HOME': D, 'TERM': 'dumb'})
         S = Stub.seen
         for a, b in zip(S, S[1:]):
-            if a[1] == 'a tool call': print('  the model answered with a tool call of 3 s; the agent\'s next step reached it %.1f s later' % (b[0] - a[0]))
+            if a[1]: print('  the model answered with a tool call of %s s; the agent\'s next step reached it %.1f s later' % (a[1], b[0] - a[0]))
         print('  OpenCode ended with exit code %d%s' % (r.returncode, '' if len(S) > 1 else ': ' + (r.stderr or r.stdout)[-600:]))
     else:
         exe = os.environ.get(WHAT.upper()) or shutil.which(WHAT)

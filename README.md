@@ -29,7 +29,7 @@ same, and neither could see an earlier solution. One run each, 2026-12-24.
 | tokens of the calls that did the work | **3,643,031** | 4,460,479 |
 | all tokens, with the cheap reads that keep the cache | 5,880,003 | **4,460,479** |
 | time at work | 1,778 s | **1,004 s** |
-| time with five waits, a fault of the endpoint (below) | 3,289 s | **1,004 s** |
+| time with five waits, a fault of the endpoint, now repaired (below) | 3,289 s | **1,004 s** |
 | the 51 checks written before the runs | 49 | **50** |
 
 - **Ordinary checks do not show the difference. A blind review does.** The results pass
@@ -55,8 +55,8 @@ same, and neither could see an earlier solution. One run each, 2026-12-24.
   endpoint keeps the model's cache while a tool runs: M2 lost its cache once, sent
   284,408 tokens again, and paid $1.37 for it.
 - **A fault of the endpoint hid its speed.** Five times nothing ran for 302 s after a
-  tool had ended. The cause is known (NOTDONE.md, first item). Without these waits the
-  same run is 1,778 s, $3.59 and 4,395,607 tokens (calculated).
+  tool had ended. Version 2.106.0 repairs that (STATUS.md). Without these waits the same
+  run is 1,778 s, $3.59 and 4,395,607 tokens (calculated).
 
 **What this does not show.** One run each is no proof that the next run gives the same.
 The endpoint took 1.8 times as long, without the waits too. Neither result is finished:

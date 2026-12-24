@@ -1,7 +1,7 @@
 # The two goals
 
 Written 2026-12-22, at reasoning 2.101.0, from the owner's words; the evidence
-through 2.105.0, and the benchmark's second round (2026-12-24):
+through 2.106.0, and the benchmark's second round (2026-12-24):
 
 > The way you guide agent to correct these four points should be the part of
 > loop itself. Goal A -- Make coding agents more efficient. [...] Goal B --
@@ -26,10 +26,10 @@ in the result.
 |---|---|---|
 | a better result for less money | **seen in one fair run.** `implement AND-Parallelism`, the same prompt, model and effort (low): one serious fault of its own in the endpoint's code and six in the model alone's, serious and middle together 5 against 15 (five more middle ones are in both), for $3.88 against $4.49 (coding/bench/and-parallelism/round2). 51 checks written before the runs had found the two equal (49 and 50). A blind review found the difference: four reviewers, some 27,600 probes, each finding tried again by another | one task, one run an arm; the difference in cost is less than the model alone's one loss of the cache ($1.37); eight of its 15 faults are in what the endpoint's result does not do (parallel outside `async_run/1,2`); the reviewers were language models |
 | less of the model | in the same run the calls that did the work used 18 % fewer tokens (3.64 M against 4.46 M) and half as many new prompt tokens (292,362 against 595,037): the digest, and a cache that is not lost. With the keep-alive's cheap reads it is 5.88 M, two thirds of these reads made in the waits below | the same one run |
-| less time | **not shown.** 1,778 s of work against 1,004 s. And 1,511 s of waits in which nothing ran: a fault of the endpoint since 2.98.0, its cause proved (NOTDONE.md) | the time with the fault repaired |
+| less time | **not shown.** 1,778 s of work against 1,004 s. The run had 1,511 s of waits besides, a fault of the endpoint that 2.106.0 repairs | the time of an agent's run on 2.106.0: none was made yet |
 | the repository's rules met | the closing check, the claims, the digest (2.85.0 to 2.97.0); E1's run missed one rule the digest left out | |
 | faults found and mended | E1's two faults found by a review from outside, mended by its own session told only the symptoms (E1F, 14 calls); 2.101.0's review, with no model, found in cicilang's 1.6.194 the fault that the session's own probes (a language model, not a person) found in the same hour, and thirteen more | no agent's turn has had the review yet |
-| waits cost less | keep-alive reads (2.98.0): over two tool runs of more than five minutes the second round's endpoint lost no cache, and the model alone paid $1.37 for one lapse; timeouts from measured times (2.99.0) | 2.98.0 also brought the wait of 302 s, and 2.99.0 measured it as the tools' time (NOTDONE.md) |
+| waits cost less | keep-alive reads (2.98.0): over two tool runs of more than five minutes the second round's endpoint lost no cache, and the model alone paid $1.37 for one lapse; timeouts from measured times (2.99.0) | 2.98.0 also brought the wait of 302 s, and 2.99.0 measured it as the tools' time, until 2.106.0 |
 | the user knows what happens | the status lines and `/status` (2.100.0) | |
 
 **New in 2.101.0: the review is the loop's.** Where the agent's turn ends, the
@@ -40,15 +40,13 @@ after the rounds set (`coding/repo/review.pl`, `coding/endpoint/review_turn.pl`)
 
 **Next for Goal A**, from the second round:
 
-1. **Repair the wait of 302 s** after a tool run of 2 s to 5 min. It took about half of
-   the time of both runs made since 2.98.0. The repair is one word, tried in a copy.
-2. **Look for what nobody thought of, inside the agent's turn.** Six of the seven
+1. **Look for what nobody thought of, inside the agent's turn.** Six of the seven
    serious faults show only in a context that neither agent tried: data changed between
    two answers, a captured output, a limit around the call, a nested search with no end,
    a library loaded at the first call, a large argument. The endpoint's review (2.101.0)
    is the place to try them; so far it judges only a compiler.
-3. **Fewer tokens for a look-up**: a bound on what one brings back.
-4. **The next benchmark measures what is left**: the serious and middle faults that a
+2. **Fewer tokens for a look-up**: a bound on what one brings back.
+3. **The next benchmark measures what is left**: the serious and middle faults that a
    blind review finds after each agent says that it has finished, and the cost and the
    time until none is left. Three runs an arm.
 

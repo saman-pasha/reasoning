@@ -5,12 +5,16 @@
 %%
 %% No model and no network: the reply constructors, the token guard, the
 %% guide merge, the SSE synthesis and the reasoning reading. The endpoint
-%% itself is httpd.pl; this file imports its predicates and never starts a
-%% server.
+%% itself is httpd.pl; this file imports its predicates, and one test alone
+%% starts it as a server, over a stub (test_connection).
+%%
+%% The library's `reasoning' must be this checkout: beside another one of
+%% that name both are loaded, and test_derive does not end.
 
 :- use_module(library(process)).
 :- use_module(library(os)).
 :- use_module(library(json)).
+:- use_module(library(tcp)).
 :- use_module('coding/endpoint/httpd_core.pl',
               [ ep_models_reply/2,
                 ep_health_reply/2,
@@ -137,6 +141,7 @@ main :-
     test_economy,
     test_work,
     test_keepalive,
+    test_connection,
     test_times,
     test_status,
     test_review,
@@ -1974,7 +1979,7 @@ test_chat_kept :-
           format(S, "~q.~n", [httpd_page('/v1/chat/completions', _, reply(200, [], Reply))]),
           format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 2).']) ),
         close(S)),
-    Port is 30000 + random(30000),
+    ep_test_port(Port),
     current_prolog_flag(executable, Exe),
     format(atom(Cmd), 'exec timeout 30 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
     proc_spawn(Cmd, SPid),
@@ -2268,7 +2273,7 @@ claims_server(Dir, Serves, SPid) :-
           format(S, "~q.~n", [stub(none, NoneA)]),
           format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], ~w).~n", [Serves]) ),
         close(S)),
-    Port is 30000 + random(30000),
+    ep_test_port(Port),
     current_prolog_flag(executable, Exe),
     format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
     proc_spawn(Cmd, SPid),
@@ -2945,6 +2950,19 @@ test_times :-
     findall(K-Vs, ep_time_runs('-', K, Vs), KVs0), msort(KVs0, KVs),
     ( KVs = ['sh:gate.sh'-[45.0, G1], 'sh:long.sh'-[over(300.0)]], number(G1) -> T6 = read ; T6 = KVs ),
     check('the times are read back from their file', T6, read),
+    %% a line from before 2.106.0: its time can hold the 302 s that the next request came late
+    format(atom(File2), '~w/old.jsonl', [D]),
+    atom_codes('{"ts":1,"repo":"-","key":"sh:p.sh","seconds":334.9,"over":false}\n{"ts":2,"measure":2,"repo":"-","key":"sh:q.sh","seconds":32.5,"over":false}\n', OldCs),
+    write_file_from_codes(File2, OldCs),
+    setenv('CODING_ENDPOINT_TIMES', File2), ep_time_reset, ep_time_load,
+    findall(K3-Vs3, ep_time_runs('-', K3, Vs3), KVs3),
+    check('a time from before 2.106.0 is not read', KVs3, ['sh:q.sh'-[32.5]]),
+    %% what the process before this one left in the store
+    ep_time_reset, assertz(ep_time_runs('-', 'sh:p.sh', [334.9])), assertz(ep_time_call(c9, ['sh:p.sh'], 0, 1.0, 600000, true)),
+    ep_time_results([json([role-tool, tool_call_id-c9, content-ok])]),
+    findall(K4-Vs4, ep_time_runs('-', K4, Vs4), KVs4), read_file_to_codes(File2, Cs4), ( Cs4 == OldCs -> F4 = same ; F4 = longer ),
+    check('nor one that the process before this one left in the store, and its call in hand is not measured', KVs4-F4, ['sh:q.sh'-[32.5]]-same),
+    setenv('CODING_ENDPOINT_TIMES', File), ep_time_reset, ep_time_load,
     %% the note, once a session
     ep_time_note(s1, N1), ep_time_keep('-', 'sh:gate.sh', 99), ep_time_note(s1, N1b), ep_time_note(s2, N2),
     ( sub_atom(N1, _, _, _, 'The longest runs measured in this repository: `sh:long.sh` 600 s, `sh:gate.sh` 45 s.') -> T7 = yes ; T7 = N1 ),
@@ -2955,6 +2973,21 @@ test_times :-
     unsetenv('CODING_ENDPOINT_TIMES'), ep_time_reset,
     format(atom(Clean), 'rm -rf ''~w''', [D]), proc_run(Clean, 60000, _, _),
     !.
+
+%% a port that nobody has, counted on from this process's own number. A
+%% random one was the same in every run, as method B's probes seed the
+%% numbers (plan/derive.pl), and two runs at one time met. Under 32768,
+%% where Linux begins to give ports to outgoing connections
+ep_test_port(Port) :- ep_test_port(100, Port).
+
+ep_test_port(Tries, Port) :-
+    Tries > 0,
+    ( catch(nb_getval('$ep_test_port', N0), _, fail) -> true ; os_pid(Pid), N0 is Pid * 37 ),
+    N is N0 + 1, nb_setval('$ep_test_port', N),
+    P is 10000 + N mod 22000,
+    (   tcp_listen(P, S) -> tcp_close(S), Port = P
+    ;   T1 is Tries - 1, ep_test_port(T1, Port)
+    ).
 
 ep_time_test_reply(Cs, R) :-
     findall(json([id-I, type-function, function-json([name-shell, arguments-A])]), member(I-A, Cs), Calls),
@@ -3009,12 +3042,29 @@ test_keepalive :-
     ep_chat_body(Req, Body, 0, _), ( exists_file(Mark) -> M5 = there ; M5 = none ),
     ep_keep_test_left(KD, L2),
     check('a prompt under the least, CODING_ENDPOINT_KEEPALIVE=off, or a backend that caches no prompt: no reads and no file', [M3, M4, M5, L2], [none, none, none, 0]),
+    %% an endpoint that was killed, and that its parent has not waited for
+    format(atom(Zc), '(exit 0) & echo $! >''~w/pid''; exec sleep 20', [D]), proc_spawn(Zc, ZP), proc_sleep(300),
+    format(atom(ZF), '~w/pid', [D]), read_file_to_codes(ZF, ZCs), atom_codes(ZA, ZCs), split_string(ZA, "", " \n", [Z]),
+    ep_keep_test_bodies(D, Bs4), length(Bs4, N4),
+    ep_keep_test_read_for(D, Z), ep_keep_test_bodies(D, Bs5), length(Bs5, N5),
+    ep_keep_test_read_for(D, Pid), ep_keep_test_bodies(D, Bs6), length(Bs6, N6),
+    proc_stop(ZP), Dead is N5 - N4, Alive is N6 - N5,
+    %% ended by a signal while it waits for its time: the request it was given is the conversation
+    get_time(Now), From is truncate(Now),
+    format(atom(Sg), 'cd ''~w'' && echo ''{}'' >body && echo ~w-0 >word && { sh "$OLDPWD/coding/endpoint/keepalive.sh" body word 60 1 ~w http://127.0.0.1:9/ & p=$!; sleep 0.5; kill $p; wait $p; ls body 2>/dev/null; true; }', [D, From, Pid]),
+    proc_run(Sg, 20000, SgO, _), check('ended by a signal, it takes the conversation''s file with it', SgO, []),
+    check('an endpoint that was killed has no reads, though nobody has waited for it; one that runs has', Dead-Alive, 0-1),
     proc_stop(SPid),
     forall(member(V2, ['CODING_ENDPOINT_API', 'CODING_ENDPOINT_PROMPT_CACHE', 'CODING_ENDPOINT_KEEPALIVE_EVERY', 'CODING_ENDPOINT_KEEPALIVE',
                        'CODING_ENDPOINT_KEEPALIVE_DIR', 'CODING_ENDPOINT_TRACE', 'CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV']), unsetenv(V2)),
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% the one read of keepalive.sh for an endpoint of this process id
+ep_keep_test_read_for(D, Endpoint) :-
+    format(atom(C), 'cd ''~w'' && echo ''{}'' >body && echo 0-0 >word && exec sh "$OLDPWD/coding/endpoint/keepalive.sh" body word 1 1 ~w "$CODING_ENDPOINT_BACKEND"', [D, Endpoint]),
+    proc_run(C, 20000, _, _).
 
 %% the files left in the keep-alive's directory
 ep_keep_test_left(KD, N) :-
@@ -3051,17 +3101,177 @@ ep_keep_test_server(D, SPid) :-
           format(S, "~q.~n", [(httpd_page('/v1/messages', request(_, _, _, _, _, B), reply(200, ['Content-Type'-'application/json'], R)) :- keep(B), stub(R))]),
           format(S, "~q.~n", [(keep(B) :- next(1, F), write_file_from_codes(F, B))]),
           format(S, "~q.~n", [(next(N, F) :- format(atom(F0), '~w/b~w', [D, N]), ( exists_file(F0) -> N1 is N + 1, next(N1, F) ; F = F0 ))]),
-          format(S, "~q.~n", [stub('{"id":"m","type":"message","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"bash","input":{"command":"ls"}}],"stop_reason":"tool_use","usage":{"input_tokens":2,"cache_read_input_tokens":40000,"cache_creation_input_tokens":0,"output_tokens":5}}')]),
+          format(S, "~q.~n", [stub('{"id":"m","type":"message","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"bash","input":{"command":"sh old.sh"}}],"stop_reason":"tool_use","usage":{"input_tokens":2,"cache_read_input_tokens":40000,"cache_creation_input_tokens":0,"output_tokens":5}}')]),
           format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 20).~n", []) ),
         close(S)),
-    Port is 30000 + random(30000),
+    ep_test_port(Port),
     current_prolog_flag(executable, Exe),
     format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
     proc_spawn(Cmd, SPid),
     format(atom(Url), 'http://127.0.0.1:~w/v1/messages', [Port]),
     setenv('CODING_ENDPOINT_BACKEND', Url),
     setenv('CODING_ENDPOINT_KEY_ENV', 'test-keep-key'),
-    proc_sleep(1500).
+    format(atom(Wait), 'for i in $(seq 80); do lsof -iTCP:~w -sTCP:LISTEN >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1', [Port]),
+    proc_run(Wait, 20000, _, _).
+
+%% 2.106.0: the server as run-httpd.sh starts it, over a store, with the stub
+%% above in the model's place. A reply ends its connection; the process that
+%% keeps the model's cache holds none of the server's sockets; a start waits
+%% for its port; and the next process reads the measured times from their
+%% file, not from the store that the one before it left.
+test_connection :-
+    os_pid(Pid),
+    format(atom(D), '/tmp/ep_conn_test_~w', [Pid]),
+    format(atom(Mk), 'rm -rf ''~w'' && mkdir -p ''~w/k''', [D, D]),
+    proc_run(Mk, 60000, _, 0),
+    format(atom(KD), '~w/k', [D]), format(atom(Times), '~w/times.jsonl', [D]),
+    forall(member(V-X, ['CODING_ENDPOINT_API'-anthropic, 'CODING_ENDPOINT_PROMPT_CACHE'-on, 'CODING_ENDPOINT_KEEPALIVE_DIR'-KD,
+                        'CODING_ENDPOINT_TIMES'-Times]), setenv(V, X)),
+    forall(member(V1, ['CODING_ENDPOINT_REPO', 'CODING_ENDPOINT_TRACE', 'CODING_ENDPOINT_KEEPALIVE', 'CODING_ENDPOINT_KEEPALIVE_EVERY', 'CODING_ENDPOINT_KEEPALIVE_MIN']), unsetenv(V1)),
+    ep_conn_test_closed(D),
+    ep_test_port(Port), ep_test_port(Taken),
+    setup_call_cleanup(( ep_keep_test_server(D, S), ep_conn_holder(D, Taken, H) ),
+                       ep_conn_test(D, KD, Times, Port, Taken, H),
+                       ( proc_stop(S), proc_stop(H) )),
+    forall(member(V2, ['CODING_ENDPOINT_API', 'CODING_ENDPOINT_PROMPT_CACHE', 'CODING_ENDPOINT_KEEPALIVE_DIR', 'CODING_ENDPOINT_TIMES',
+                       'CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV']), unsetenv(V2)),
+    format(atom(Clean), 'rm -rf ''~w''', [D]),
+    proc_run(Clean, 60000, _, _),
+    !.
+
+%% what goes on when the endpoint is stopped is started without its sockets
+ep_conn_test_closed(D) :-
+    format(atom(F), '~w/check1.pl', [D]),
+    atom_codes('claim(\'it ends\').\nloop(N) :- N1 is N + 1, loop(N1).\ncheck :- loop(0).\n', Cs), write_file_from_codes(F, Cs),
+    setenv('CLAIM_RUN_INFERENCES', '100000000000'),
+    ep_claim_command(D, 1, _, Claim),
+    findall(H, ( member(Cmd, ['exec sh coding/endpoint/closed.sh sleep 20', Claim, 'exec sleep 20']), ep_conn_held(Cmd, H) ), Hs),
+    unsetenv('CLAIM_RUN_INFERENCES'),
+    check('a process by closed.sh holds no socket of the one that started it, nor does a claim\'s check; any other does', Hs, [free, free, taken]).
+
+%% a port of this process, closed here while the command still runs
+ep_conn_held(Cmd, H) :-
+    ep_test_port(P), tcp_listen(P, S),
+    proc_spawn(Cmd, C), proc_sleep(600), tcp_close(S),
+    (   proc_wait(C, 0, X) -> H = ended(X)
+    ;   tcp_listen(P, S2) -> tcp_close(S2), H = free
+    ;   H = taken
+    ),
+    proc_stop(C).
+
+ep_conn_test(D, KD, Times, Port, Taken, H) :-
+    ep_conn_request(Req),
+    format(atom(Store), '~w/store', [D]),
+    atom_codes('{"ts":1,"measure":2,"repo":"-","key":"sh:old.sh","seconds":500.0,"over":false}\n', Cs),
+    write_file_from_codes(Times, Cs),
+    %% one that wants the port of another process, meanwhile
+    ep_conn_server(D, Taken, local, E0),
+    ep_conn_server(D, Port, Store, E1),
+    setup_call_cleanup(true, ep_conn_test_agent(D, Port, Req, KD), proc_stop(E1)),
+    ( proc_wait(E0, 20000, Exit) -> true ; Exit = 'it runs', proc_stop(E0) ),
+    ep_conn_said(D, Taken, Err), format(atom(Says), 'the endpoint cannot listen on port ~w: ', [Taken]),
+    ( sub_atom(Err, _, _, _, Says) -> W = said ; W = Err ),
+    check('a port that stays taken is said by name, and the server ends', Exit-W, 1-said),
+    delete_file(Times),
+    ep_conn_server(D, Taken, Store, E2),
+    proc_sleep(2500), proc_stop(H),
+    setup_call_cleanup(true, ( ep_conn_open(D, Taken, 50, C), ep_conn_ask(C, Req, 20000, R, B), ep_conn_close(C) ), proc_stop(E2)),
+    check('a server whose port comes free a moment later has it', R, reply('200', close)),
+    ep_conn_timeout(B, T),
+    check('the store has the times of a file that is gone, and the next process does not read them', T, 600000),
+    ep_conn_until(15, ep_keep_test_left(KD, 0)), ep_keep_test_left(KD, L),
+    check('nothing is left of the sessions whose endpoint has ended', L, 0).
+
+%% an agent: a request, a tool of 2.5 s (the server gives an idle connection
+%% up after 2), and the next request, on the same connection unless the
+%% reply said that it ends
+ep_conn_test_agent(D, Port, Req, KD) :-
+    ep_conn_open(D, Port, 100, C1), ep_conn_ask(C1, Req, 20000, R1, B1),
+    check('a reply says that its connection ends', R1, reply('200', close)),
+    ( C1 = none -> End = none ; tcp_read(C1, 10, 1500, _) -> End = more ; tcp_why(End) ),
+    format(atom(Ps), 'ps -A -ww -o args= | grep -q ''[k]eepalive.sh.* ~w/''', [KD]),
+    ( proc_run(Ps, 10000, _, 0) -> K = runs ; K = none ),
+    (   proc_run('command -v bash', 10000, _, 0)
+    ->  check('and it ends, though the process that keeps the model''s cache runs on', End-K, 'end of stream'-runs)
+    ;   format("     SKIP the process that keeps the model's cache closes what it inherits: no bash~n", [])
+    ),
+    ep_conn_timeout(B1, T1),
+    check('a time in the file gives the call its timeout', T1, 1400000),
+    proc_sleep(2500),
+    ( R1 = reply(_, close) -> ep_conn_close(C1), ep_conn_open(D, Port, 5, C2) ; C2 = C1 ),
+    get_time(A), ep_conn_ask(C2, Req, 4000, R2, _), get_time(Z), ep_conn_close(C2),
+    ( R2 = reply(S2, _), Z - A < 2 -> A2 = S2-'at once' ; A2 = R2 ),
+    check('the agent''s next request, after its tool, is answered at once', A2, '200'-'at once').
+
+ep_conn_request(Req) :-
+    Tool = json([type-function, function-json([name-bash, description-'Commands still running after their timeout move to the background.',
+             parameters-json([type-object, properties-json([command-json([type-string]), timeout-json([type-integer, description-'Optional timeout in milliseconds (default 120000).'])])])])]),
+    json_codes(json([model-python, stream- @(false), tools-[Tool], messages-[json([role-user, content-'What is there?'])]]), Body),
+    length(Body, BL),
+    format(codes(Head), 'POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer test-token\r\nx-opencode-session: ses_conn\r\nx-coding-reasoning: off\r\nContent-Type: application/json\r\nContent-Length: ~w\r\n\r\n', [BL]),
+    append(Head, Body, Req).
+
+%% another process that has a port until it is stopped. Not this one: a
+%% server that this one starts would inherit its socket
+ep_conn_holder(D, Port, P) :-
+    format(atom(F), '~w/hold.pl', [D]), format(atom(Held), '~w/held', [D]),
+    setup_call_cleanup(open(F, write, S),
+        format(S, ":- use_module(library(tcp)).~nmain :- tcp_listen(~w, _), write_file_from_codes('~w', []), sleep(60).~n", [Port, Held]),
+        close(S)),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec ~w -s ~w >/dev/null 2>&1', [Exe, F]),
+    proc_spawn(Cmd, P),
+    ep_conn_until(50, exists_file(Held)).
+
+ep_conn_until(N, G) :- ( catch(G, _, fail) -> true ; N > 0 -> proc_sleep(200), N1 is N - 1, ep_conn_until(N1, G) ; true ).
+
+ep_conn_server(D, Port, Store, P) :-
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec env COCOLOG=''~w'' CODING_ENDPOINT_PORT=~w CODING_ENDPOINT_STORE=''~w'' sh coding/endpoint/run-httpd.sh >/dev/null 2>''~w/err.~w''',
+           [Exe, Port, Store, D, Port]),
+    proc_spawn(Cmd, P).
+
+ep_conn_said(D, Port, Text) :-
+    format(atom(F), '~w/err.~w', [D, Port]),
+    ( catch(read_file_to_codes(F, Cs), _, fail) -> atom_codes(Text, Cs) ; Text = '' ).
+
+%% a connection, or none with what the server said on its standard error
+ep_conn_open(D, Port, N, C) :-
+    (   tcp_connect('127.0.0.1', Port, C) -> true
+    ;   N > 0 -> proc_sleep(200), N1 is N - 1, ep_conn_open(D, Port, N1, C)
+    ;   ep_conn_said(D, Port, Err), format("     no server on port ~w: ~w~n", [Port, Err]), C = none
+    ).
+
+ep_conn_close(C) :- ( C == none -> true ; tcp_close(C) ).
+
+%% ep_conn_ask(+Conn, +Request, +Ms, -Reply, -Body): reply(Status,
+%% Connection's word or none) once the whole reply is there, else none
+ep_conn_ask(C, Req, Ms, Reply, Body) :-
+    get_time(T), Till is T + Ms / 1000,
+    (   C \== none, tcp_write(C, Req), ep_conn_read(C, Till, [], Reply, Body) -> true
+    ;   Reply = none, Body = []
+    ).
+
+ep_conn_read(C, Till, Cs0, Reply, Body) :-
+    (   ep_conn_whole(Cs0, Reply, Body) -> true
+    ;   get_time(T), Left is truncate((Till - T) * 1000), Left > 0,
+        tcp_read(C, 65536, Left, Cs), Cs \== [],
+        append(Cs0, Cs, Cs1), ep_conn_read(C, Till, Cs1, Reply, Body)
+    ).
+
+ep_conn_whole(Cs, reply(Status, Conn), Body) :-
+    append(Head, [13, 10, 13, 10|Body], Cs), !,
+    atom_codes(H0, Head), downcase_atom(H0, H),
+    atomic_list_concat([First|Lines], '\r\n', H),
+    ep_conn_header(Lines, 'content-length: ', LA), atom_number(LA, L), length(Body, BL), BL >= L,
+    atomic_list_concat([_, Status|_], ' ', First),
+    ( ep_conn_header(Lines, 'connection: ', Conn) -> true ; Conn = none ).
+
+ep_conn_header(Lines, Name, Value) :- member(Line, Lines), atom_concat(Name, Value, Line), !.
+
+%% the timeout that the reply's call went out with
+ep_conn_timeout(Body, Ms) :-
+    ( catch(ep_time_test_args(Body, [json(A)|_]), _, fail), memberchk(timeout-Ms0, A) -> Ms = Ms0 ; Ms = none ).
 
 %% 2.97.0: a turn that ends with nothing done (work.pl), the claims'
 %% question answered in the reply (`no checks'), the closing rules of what a
@@ -3317,7 +3527,7 @@ closing_server(Atom, SPid) :-
           format(S, "~q.~n", [stub(Atom)]),
           format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 1).~n", []) ),
         close(S)),
-    Port is 30000 + random(30000),
+    ep_test_port(Port),
     current_prolog_flag(executable, Exe),
     format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
     proc_spawn(Cmd, SPid),
@@ -3346,7 +3556,7 @@ signing_server(SPid, Port) :-
                                                 -> St = 400, R = Refused ; St = 200, R = Ok ))]),
           format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 2).~n", []) ),
         close(S)),
-    Port is 30000 + random(30000),
+    ep_test_port(Port),
     current_prolog_flag(executable, Exe),
     format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
     proc_spawn(Cmd, SPid),

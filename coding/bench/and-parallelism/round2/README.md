@@ -113,10 +113,10 @@ This was read from both sessions afterwards (`steps/`, `sessions/`).
   these two alone (calculated from `calls/E2.jsonl`).
 - **1,511 of E2's 3,289 s are five waits in which nothing ran.** After the tool runs of
   3, 107, 180, 30 and 31 s the next step began 302 s late. It is a fault of the endpoint
-  since 2.98.0: the process that keeps the cache inherits the client's connection and
+  from 2.98.0 to 2.105.0: the process that keeps the cache inherits the client's connection and
   holds it open; the client sends its next request there, nobody reads it, and the
-  client gives up after 300 s and asks again on a new connection 2 s later (`waits/`,
-  and NOTDONE.md's first item). Six of the nine calls that keep the cache fell in these
+  client gives up after 300 s and asks again on a new connection 2 s later (`waits/`;
+  2.106.0 repairs it). Six of the nine calls that keep the cache fell in these
   waits. **Without the waits the same run is 1,778 s, $3.59 and 4,395,607 tokens**
   (calculated): 1.8 times M2's time, 20 % less money and 1.5 % fewer tokens.
 - **The rest of E2's time**: 551 s in the model and 1,193 s in tools. The build with the

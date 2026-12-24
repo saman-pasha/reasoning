@@ -464,11 +464,7 @@ ep_claim_run(Dir, I, Block, Verdict) :-
     format(atom(File), '~w/check~w.pl', [Dir, I]),
     atom_codes(Block, Codes),
     write_file_from_codes(File, Codes),
-    ep_claim_runner(Runner),
-    current_prolog_flag(executable, Exe),
-    ep_int('CODING_ENDPOINT_CLAIMS_SECONDS', 20, Seconds),
-    format(atom(Cmd), 'cd ~w && exec timeout ~w ~w -s ~w -- check~w.pl 2>/dev/null',
-           [Dir, Seconds, Exe, Runner, I]),
+    ep_claim_command(Dir, I, Seconds, Cmd),
     Ms is (Seconds + 10) * 1000,
     (   catch(proc_run(Cmd, Ms, Out, Exit), _, fail)
     ->  true
@@ -482,6 +478,16 @@ ep_claim_run(Dir, I, Block, Verdict) :-
     ;   format(atom(Why), 'the check ended with exit status ~w and said nothing', [Exit]),
         Verdict = verdict('', error(Why))
     ).
+
+%% by closed.sh: an endpoint that is stopped meanwhile leaves the check, and
+%% it must not hold the port
+ep_claim_command(Dir, I, Seconds, Cmd) :-
+    ep_claim_runner(Runner),
+    current_prolog_flag(executable, Exe),
+    ep_int('CODING_ENDPOINT_CLAIMS_SECONDS', 20, Seconds),
+    absolute_file_name('coding/endpoint/closed.sh', Closed),
+    format(atom(Cmd), 'cd ~w && exec sh ~w timeout ~w ~w -s ~w -- check~w.pl 2>/dev/null',
+           [Dir, Closed, Seconds, Exe, Runner, I]).
 
 %% (2.55.0) A CLAIM ABOUT CODE THAT IS NEITHER PROLOG NOR SWIPL QUOTES ITS
 %% REFERENCE. A check is the agent's own reading of its reference, so

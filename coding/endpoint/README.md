@@ -920,6 +920,27 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.106.0 (start the endpoint again to have it; no setting changes):
+
+- **Each reply ends its connection**, and no process that runs on holds the server's
+  sockets (`closed.sh`). From 2.98.0 to 2.105.0 most requests that followed a tool run of
+  2 s to 5 min came 302 s late: they went where nobody read them. That was so with an
+  Anthropic backend, cached prompts and a prompt of 30 000 tokens or more. A
+  `CODING_ENDPOINT_KEEPALIVE=off` that was set because of it can go.
+- **A start has its port as soon as the endpoint before it has ended.** Where another
+  program has the port, the start tries for five seconds, says which port it cannot have,
+  and ends. `lsof -iTCP:PORT -sTCP:LISTEN` names that program. `closed.sh` needs bash: with
+  none, a claim's check or a read of the cache can still hold the port, for 20 s and for
+  60 s at most.
+- **The endpoint waits for requests without a limit.** It ended by itself after an hour
+  with none.
+- **The measured times begin anew.** A line of `CODING_ENDPOINT_TIMES` from before 2.106.0
+  can hold that wait and is not read. That file alone holds the times, and it may be
+  deleted. A tool run during which the endpoint is started again is not measured.
+- **A session from before 2.106.0 keeps its old note.** The endpoint tells the model the
+  longest measured runs once, at a session's first request. That text can hold the wait. A
+  new session has a new one.
+
 Since 2.105.0:
 
 - **The loop selects its own task** (`tools/pick.sh`, `coding/repo/pick.pl`),
@@ -1392,7 +1413,8 @@ COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
 The test checks the model and health replies, the bearer-token guard, the
 guide merge, the usage reading and trace fields, the SSE synthesis for
 text and tool calls, the controlled English note, and the reasoning reader.
-No model is called and no socket is opened: the restatement answers with a
+No model is called and no network is used but this machine's own (one test starts the
+endpoint as a server, over a stub): the restatement answers with a
 stub model (`reason_live_stub/3`), and the IR repair's checks with another
 (`ep_ir_model_stub/3`): a reading judged wrong and rewritten, a reading
 confirmed, a rewrite read wrongly and caught, and a child process on an
@@ -1444,6 +1466,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `status.pl` | what was done and what comes next, for the user; `/status` (since 2.100.0) |
 | `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |
+| `closed.sh` | starts a process without the endpoint's sockets: `keepalive.sh`, and a claim's check (since 2.106.0) |
 | `work.pl` | a turn that ends with nothing done: the repository's state as the turn began, and the question for the breakdown (since 2.97.0) |
 | `tools/look.sh`, `tools/look.pl` | many look-ups in one call: definitions and uses, an item's commits and names, the rules on a subject |
 | `tools/checks.sh`, `tools/checks.pl` | the checks of a change in one call: builds, the test binaries it reaches, lint, card, index, cases, open rules, the version on master |
@@ -1461,7 +1484,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `prompts/c.md` | the C guide, every edition from C99 to C23 (sent with `CODING_ENDPOINT_C_GUIDE=on`) |
 | `prompts/python.md` | the Python guide (sent with `CODING_ENDPOINT_PYTHON_GUIDE=on`) |
 | `prompts/cocolog.md` | the cocolog addendum to `SKILL.md` |
-| `test.pl` | the local checks, no model and no socket |
+| `test.pl` | the local checks, no model and no network but this machine's own |
 
 ## Limits
 

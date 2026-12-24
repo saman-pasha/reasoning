@@ -4,30 +4,34 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
-- **THE NEXT STEP OF AN AGENT COMES 302 s LATE** after a tool run of some 2 s to 5 min
-  (since 2.98.0; found 2026-12-24 in the sessions of the AND-parallelism benchmark).
-  - **The cause, proved with a stub model**
-    (`coding/bench/and-parallelism/round2/waits/`): a reply with a tool call starts
-    `keepalive.sh`, and this process inherits the client's connection. The server gives
-    an idle connection up after 2 s, but the process holds it open. So the client sends
-    its next request there, and nobody reads it. The client gives up after 300 s and
-    asks again on a new connection 2 s later. After a run of less than 2 s the server
-    still reads the connection. No run of more than 5 min has the wait: the client drops
-    so old a connection itself, as it seems.
-  - **What it took**: 5 waits, 1,511 of 3,289 s, in the benchmark's E2; 55 waits, 4 h
-    37 min of 9 h 17 min, in the cicilang run of 2026-12-22. There 54 of the 62 steps
-    whose tools took 2 s to 5 min have it, one of 1.98 s has it, and none of the 13
-    longer ones. The runs before 2.98.0 have none.
-  - **It spoils the measured times too** (2.99.0): the endpoint counted the wait as the
-    tool's time ("`a.pl` 5 min" for a run of 3 s), so the timeouts that it gives from
-    them are too long. The files that hold them (CODING_ENDPOINT_TIMES), written since
-    2.98.0, want clearing with the repair.
-  - **The repair, tried in a copy**: `keep_alive(false)` in `coding/endpoint/httpd.pl`,
-    so that each reply ends its connection. OpenCode's next step then comes 3.2 s after
-    the answer whose tool takes 3 s; now it comes after 305.3 s. It wants a test: a
-    client that asks again 3 s after a reply with a tool call.
-  - **Until then**: `CODING_ENDPOINT_KEEPALIVE=off` has no wait, and loses the cache
-    where a tool runs longer than five minutes.
+- **A request that takes the endpoint more than 300 s is lost** (found by the review of
+  2.106.0, older than it). The endpoint sends nothing before the whole reply is there. An
+  agent gives up after 300 s and asks again, so the model is paid twice. One slow reply can
+  take so long (`CODING_ENDPOINT_TIMEOUT` is 600 s), or several model calls for one
+  request. It has happened: in four runs with `reasoning/auto` the first request took 480
+  to 732 s (coding/endpoint/README.md), and their traces show that first request once more
+  after it, twice after the longest. In the AND-parallelism runs the longest was 133.6 s.
+  To try: a first byte in time for a streamed reply, or a limit under the agent's, with an
+  error that says why.
+- **Two agents on one endpoint** (the same review, older too).
+  - A tool's time is not measured when another session asks while the tool runs: each
+    request drops the calls that are in hand, of every session (`ep_time_results/1`,
+    `coding/endpoint/times.pl`). To do: drop the asking session's alone.
+  - Requests are answered one at a time. A connection that sends nothing holds the others
+    for 15 s (`read_timeout` in `coding/endpoint/httpd.pl`). No client that was tried opens
+    one.
+- **Two faults in Cocolog's libraries** (the same review). They are for Cocolog, which is
+  not changed from here.
+  - library(tcp) opens its sockets so that every process a server starts inherits them.
+    Since 2.106.0 `coding/endpoint/closed.sh` closes them, by bash. Where there is no bash,
+    those with a number of two digits stay open. The cure: close-on-exec for the listener
+    and for each accepted connection (`accept4`, or `FD_CLOEXEC` after the accept).
+  - library(httpd) closes a connection with bytes unread. Since 2.106.0, where each reply
+    ends its connection, this can cut a reply: 4,002 of 100,402 bytes, 6 of 6, for a client
+    that sends more while the model works, and that reads the reply late and with a small
+    buffer. A client that reads at once has it whole, 2.105.0 cut none, and no agent's
+    client that was tried sends more. The cure: end the sending side, and read what still
+    comes, before the close.
 - **cicilang and Cocolog are test fields, and are not improved from here** (the
   owner, 2026-12-24: "From now dont improve cicilang repo just use it for test
   reasoning coding", "And also From now dont improve cocolog repo just use it for

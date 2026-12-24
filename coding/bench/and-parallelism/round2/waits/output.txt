@@ -1,4 +1,4 @@
-# wait.py, 2026-12-24, over the endpoint as it is (2.105.0) and over a copy whose httpd.pl says keep_alive(false)
+# wait.py, 2026-12-24, over 2.105.0, and over a copy of it whose httpd.pl says keep_alive(false) ("the repaired copy")
 
 opencode, CODING_ENDPOINT_KEEPALIVE=12
   the model answered with a tool call of 3 s; the agent's next step reached it 305.3 s later
@@ -51,3 +51,59 @@ bun, CODING_ENDPOINT_KEEPALIVE=12
   request 2: FAILED after 357.3 s: TimeoutError 23 The operation timed out. 
   request 2 again: 200, 522 characters, after 0.07 s
   the agent's second step began 359.3 s after its tool had ended
+
+
+# over 2.106.0
+
+opencode, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0
+  the model answered with a tool call of 3 s; the agent's next step reached it 3.3 s later
+  OpenCode ended with exit code 0
+
+TOOLS="3 1 5 2 0 4"
+opencode, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0
+  the model answered with a tool call of 3 s; the agent's next step reached it 3.3 s later
+  the model answered with a tool call of 1 s; the agent's next step reached it 1.1 s later
+  the model answered with a tool call of 5 s; the agent's next step reached it 5.2 s later
+  the model answered with a tool call of 2 s; the agent's next step reached it 2.1 s later
+  the model answered with a tool call of 0 s; the agent's next step reached it 0.1 s later
+  the model answered with a tool call of 4 s; the agent's next step reached it 4.2 s later
+  OpenCode ended with exit code 0
+
+connection, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0
+  request 1: HTTP/1.1 200 OK after 0.02 s; of the connection the reply says: close
+  3 s later the connection is closed by the server; its other end is held by nobody
+  request 2 on it: none: a client opens a new one
+  request 2 on a new connection: HTTP/1.1 200 OK after 0.06 s
+
+node, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0
+  request 1: 200, 520 characters, after 0.06 s
+  request 2: 200, 470 characters, after 0.07 s
+  the agent's second step began 0.1 s after its tool had ended
+
+bun, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0
+  request 1: 200, 520 characters, after 0.07 s
+  request 2: 200, 470 characters, after 0.06 s
+  the agent's second step began 0.1 s after its tool had ended
+
+
+# over a copy of 2.106.0 whose httpd.pl says keep_alive(true): the sockets closed, and no more
+
+opencode, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0 (sockets-closed-alone)
+  the model answered with a tool call of 3 s; the agent's next step reached it 3.3 s later
+  OpenCode ended with exit code 0
+
+connection, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0 (sockets-closed-alone)
+  request 1: HTTP/1.1 200 OK after 0.08 s; of the connection the reply says: nothing
+  3 s later the connection is closed by the server; its other end is held by nobody
+  request 2 on it: none: a client opens a new one
+  request 2 on a new connection: HTTP/1.1 200 OK after 0.06 s
+
+node, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0 (sockets-closed-alone)
+  request 1: 200, 520 characters, after 0.12 s
+  request 2: 200, 470 characters, after 0.07 s
+  the agent's second step began 0.1 s after its tool had ended
+
+bun, CODING_ENDPOINT_KEEPALIVE=12, over 2.106.0 (sockets-closed-alone)
+  request 1: 200, 520 characters, after 0.04 s
+  request 2: 200, 470 characters, after 0.06 s
+  the agent's second step began 0.1 s after its tool had ended

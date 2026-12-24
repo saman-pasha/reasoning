@@ -8,8 +8,12 @@
 # gone, or when a post is refused. The key is read from CODING_ENDPOINT_KEY_ENV and given to curl on its standard
 # input, never on a command line. Each post is a line of TRACE.
 set -eu
-BODY=$1; trap 'rm -f "$BODY"' EXIT
- MARK=$2; EVERY=$3; MAX=$4; PARENT=$5; URL=$6; TRACE=${7:-}; SESSION=${8:--}
+BODY=$1; MARK=$2; EVERY=$3; MAX=$4; PARENT=$5; URL=$6; TRACE=${7:-}; SESSION=${8:--}
+# an endpoint that was killed stays in the list of processes until the program that started it has read its end
+alive() { kill -0 "$PARENT" 2>/dev/null && case $(ps -o stat= -p "$PARENT" 2>/dev/null) in Z*) false ;; esac; }
+# at the end nothing of this session is left, nor of an endpoint that is gone
+trap 'rm -f "$BODY"; alive || rm -f "$MARK"' EXIT
+trap 'exit 0' HUP INT TERM
 WORD=$(cat "$MARK" 2>/dev/null) || exit 0
 START=${WORD%%-*}
 held() { [ "$(cat "$MARK" 2>/dev/null || :)" = "$WORD" ] && kill -0 "$PARENT" 2>/dev/null; }
@@ -17,7 +21,7 @@ n=0
 while [ "$n" -lt "$MAX" ]; do
   n=$((n + 1)); due=$((START + n * EVERY))
   while [ "$(date +%s)" -lt "$due" ]; do held || exit 0; sleep 1; done
-  held || exit 0
+  held && alive || exit 0
   R=$(printf 'x-api-key: %s\nanthropic-version: 2023-06-01\ncontent-type: application/json\n' "$CODING_ENDPOINT_KEY_ENV" \
       | curl -sS -m 60 -w '\n%{http_code}' -H @- --data-binary "@$BODY" "$URL" 2>/dev/null) || exit 0
   code=$(printf '%s\n' "$R" | tail -n 1)
