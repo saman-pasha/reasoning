@@ -1,0 +1,14 @@
+== E2
+outside async_run, round 1: in order 1.564s, & 1.581s, x0.99, answers same
+outside async_run, round 2: in order 1.583s, & 1.505s, x1.05, answers same
+outside async_run, round 3: in order 1.263s, & 1.165s, x1.08, answers same
+inside async_run, round 1: in order 1.45s, & 0.8s, x1.81, answers same
+inside async_run, round 2: in order 1.478s, & 0.982s, x1.51, answers same
+inside async_run, round 3: in order 1.187s, & 0.599s, x1.98, answers same
+== M2
+outside async_run, round 1: in order 1.661s, & 0.489s, x3.4, answers same
+outside async_run, round 2: in order 1.617s, & 0.408s, x3.96, answers same
+outside async_run, round 3: in order 1.057s, & 0.326s, x3.24, answers same
+inside async_run, round 1: in order 1.282s, & 0.385s, x3.33, answers same
+inside async_run, round 2: in order 1.36s, & 0.77s, x1.77, answers same
+inside async_run, round 3: in order 1.537s, & 0.851s, x1.81, answers same

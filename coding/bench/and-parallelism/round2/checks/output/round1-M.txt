@@ -1,0 +1,60 @@
+ok        op                 2/2  0.03s  `&' is an operator, 950 xfy, once the library is loaded
+ok        reads              2/2  0.02s  a & b & c, and its place under the comma
+ok        quiet              2/2  0.03s  the library loads with no word
+ok        order              2/2  0.02s  every answer, in Prolog's order
+ok        three              2/2  0.05s  three goals
+ok        left_nest          2/2  0.06s  a conjunction on the left
+ok        mixed              2/2  0.05s  a plain conjunction inside each side
+ok        shared             2/2  0.03s  a variable of both sides
+ok        aliased            2/2  0.03s  two names of one variable
+ok        hidden             2/2  0.01s  a variable shared inside bound terms
+ok        ground             2/2  0.01s  ground terms shared
+ok        fails              2/2  0.03s  a side that fails
+ok        late_var           2/2  0.03s  a variable made in B lives on outside
+ok        b_vars             2/2  0.04s  two answers of B that share a variable of the clause
+ok        a_vars             2/2  0.05s  the same on A's side
+ok        cut_local          2/2  0.05s  a cut inside a side is that side's
+ok        cut_clause         2/2  0.04s  the clause's other choices stand
+ok        ite                2/2  0.02s  an if-then-else inside a side
+ok        numbers            2/2  0.03s  numbers of every kind out of B
+ok        atoms              2/2  0.04s  atoms that want quotes out of B
+SOMETIMES strings            1/2  0.04s  a string out of B is a string
+            want (given): string / same
+            got, workers 4: no_string([97,98,99]) / other | exit 0
+ok        big                2/2  0.09s  a large answer out of B
+ok        endless_b          2/2  0.03s  B with no end of answers gives its first ones
+ok        endless_a          2/2  0.02s  A with no end of answers gives its first ones
+ok        once               2/2  0.02s  one answer of many
+ok        naf                2/2  0.06s  under \+, call/1 and forall/2
+ok        fail_err           2/2  0.03s  a failure before an error fails (outside a world)
+ok        fail_err_in        2/2  0.02s  the same inside async_run/1
+ok        err_a              2/2  0.04s  A's error
+ok        err_b              2/2  0.06s  B's error after A's answer
+ok        err_iso            2/2  0.05s  an error's own term
+ok        err_late           2/2  0.08s  an error past B's first answer is met only on backtracking
+ok        unbound            2/2  0.05s  a side that is no goal
+ok        err_after          2/2  0.04s  the conjunction works on after an error
+SOMETIMES b_cuts             1/2  0.01s  a failing B cuts the whole conjunction: A is not asked again
+            want (given): no / asked_once
+            got, workers 1: no / asked(3) | exit 0
+SOMETIMES b_cuts_endless     1/2  5.00s  a failing B ends an A that has no end of answers
+            want (given): no
+            got, workers 1: <no end in 5s> | exit 124
+ok        a_fails_endless    2/2  0.02s  a failing A does not wait for a B with no end
+ok        a_fails_endless_in 2/2  0.02s  the same inside async_run/1
+ok        together           2/2  0.06s  B runs while A runs: A waits for what B sends
+ok        together_2         2/2  0.07s  and A sends what B waits for
+ok        not_together       2/2  0.03s  goals that share a variable run in order
+ok        in_place           2/2  0.04s  A runs in place: it sees its own task's b_setval/2 (in a world)
+SOMETIMES in_place_out       1/2  0.02s  the same outside a world
+            want (given): 42
+            got, workers 4:  | ERROR: -s main: b_getval/2: variable `k' does not exist / ERROR: In: / ERROR:   throw(error(existence_error(variable,k),context(system:b_getval/2,_G457))) / ERROR:   then writeq(_G204) / ERROR:   then nl / ERRO | exit 2
+ok        many_in            2/2  0.06s  3000 conjunctions in one world
+ok        many_out           2/2  0.85s  300 conjunctions, each outside a world
+ok        tree               2/2  0.02s  a tree of conjunctions
+ok        tree_in            2/2  0.05s  the same inside async_run/1
+ok        wide               2/2  0.05s  twenty goals in one conjunction
+ok        in_task            2/2  0.06s  inside another green task
+ok        own                2/2  0.03s  each side calls the program's predicates and facts
+ok        asserts            2/2  0.05s  both sides assert
+51 checks, 4 not right

@@ -9,46 +9,54 @@ reasoning around each of its model calls (`coding/endpoint/`).
 What it is for, how each goal is measured and what is proven of it is in
 [GOALS.md](GOALS.md).
 
-## Accepted achievement: a Cocolog feature through the reasoning, at a seventh of the model's cost
+## Accepted achievement: a Cocolog feature through the reasoning endpoint
 
-One feature, `implement AND-Parallelism`, was asked of the agent OpenCode
-on the same Cocolog checkout (4242705, 3.92.4), the same model behind
-every arm (2026-12-21). E1 went through the reasoning endpoint; a review
-found two faults in its work, and E1F is E1's own session told them and
-fixing them. M is the model alone, whose work passed the same checks at
-once:
+One feature, `implement AND-Parallelism`, asked of the agent OpenCode on the
+same Cocolog checkout (4242705, 3.92.4), through the reasoning endpoint and
+through the model alone, twice. **The second round (2026-12-24) is the fair one:
+both arms got the same prompt, the same model and the same effort (low), and
+neither could see an earlier solution.**
 
-| | **E1 + E1F**: reasoning endpoint + model (effort low), with its fix | **M**: the model alone (effort high) | M / (E1 + E1F) | E1 alone | E1F alone |
-|---|---|---|---|---|---|
-| model calls | **40** | 96 | 2.4 | 26 | 14 |
-| all tokens | **1,565,196** | 27,658,653 | 17.7 | 883,040 | 682,156 |
-| prompt tokens a call (mean) | **40,713** | 287,312 | 7.1 | 33,451 | 56,447 |
-| output tokens | **18,096** | 76,670 | 4.2 | 13,307 | 4,789 |
-| cost | **$1.42** | $10.42 | 7.3 | $0.74 | $0.68 |
-| time in model calls | **180 s** | 733 s | 4.1 | 132 s | 48 s |
-| time, prompt to end | **1,083 s** | 1,794 s | 1.7 | 574 s | 509 s |
-| Cocolog's `lint` case | **green** | green | | red | green |
+| second round | **E2**: reasoning endpoint 2.105.0 + model | **M2**: the model alone | M2 / E2 |
+|---|---|---|---|
+| cost | **$3.88** | $4.49 | 1.16 |
+| all tokens | 5,880,003 | **4,460,479** | 0.76 |
+| model calls | 30 (9 of them one token, to keep the cache) | **17** | 0.57 |
+| output tokens | 64,145 | **37,364** | 0.58 |
+| time, prompt to end | 3,289 s | **1,004 s** | 0.31 |
+| the 51 checks written before the runs | 49 | **50** | |
+| serious faults that a blind review found and proved | **1** | 6 | |
+| faults of middle weight, the same way | **4** | 9 | |
+| of four blind reviewers, who would take it | **3** | 1 | |
+| Cocolog's `lint` case, own test, lesson | green | green | |
 
-- **What E1 built**: library(andpar), Ciao's `A & B` over Cocolog's green
-  threads (a run-time independence check, B a green task while A runs,
-  the plain conjunction's answers in its order), a test case, a lesson
-  and the notes. Its faults: outside a world, `fail & throw(x)` raised x
-  where `(fail, throw(x))` fails; and Cocolog's `lint` case found the
-  library thin and unrouted in the cocolint index. E1F fixed both, told
-  only the symptoms. E1's work and E1F's fix are on Cocolog's master
-  (b043622, 3.93.2): E1's work as made (f54851d, 3.93.0), the review's own
-  fix (2cad10d, 3.93.1), replaced by E1F's (97c5fd1, 3.93.2), and a test's
-  singleton warning taken out (b043622).
-- **What M built**: the same operator over the green threads, with an
-  engine change; it asked its user once which surface to build (the
-  wait not counted), and E1 was given that answer in its prompt. M read
-  Cocolog's CLAUDE.md whole in every call, which is most of its cost and
-  why it met the index rule the endpoint's digest left out (NOTDONE.md).
-- **Measured** by one pass-through that wrote every model call's usage and
-  time, at list prices. One run an arm, and the efforts differ by design.
-  E1F's run also found a fault of the endpoint's, fixed in 2.95.1. The
-  method, every call, the sessions, the diffs and the checks:
-  `coding/bench/and-parallelism/README.md`.
+**What it shows.** At the same effort the endpoint does not make the agent
+cheaper by much (13 %), and it makes it slower (3.3 times) and more talkative (32 %
+more tokens). It makes it more careful: the model alone built a library that finds B's
+later answers by running B again, and so loses answers with no word in ordinary
+programs; the endpoint's runs B once. That is one run an arm, and no proof of either.
+
+The first round (2026-12-21), another model, the endpoint 2.95.0:
+
+| first round | **E1 + E1F**: endpoint + model (effort low), with its fix | **M**: the model alone (effort high) | M / (E1 + E1F) |
+|---|---|---|---|
+| cost | **$1.42** | $10.42 | 7.3 |
+| all tokens | **1,565,196** | 27,658,653 | 17.7 |
+| model calls | **40** | 96 | 2.4 |
+| time, prompt to end | **1,083 s** | 1,794 s | 1.7 |
+| the second round's 51 checks, run over it later | 42 | **47** | |
+
+- **The first round's ratio is not the reasoning's.** The efforts differed (low
+  and high), and so did the prompts. At equal effort it is 1.16.
+- **What was built**: library(andpar), Ciao's `A & B` over Cocolog's green
+  threads. E1's work with E1F's fix is on Cocolog's master (b043622, 3.93.2).
+  E2's and M2's are diffs in the benchmark's folder and are not committed there:
+  Cocolog and cicilang are test fields for the reasoning's coding (the owner,
+  2026-12-24), and this repository changes neither.
+- **Measured** by one pass-through that wrote every model call's usage and time,
+  at list prices. One run an arm. The method, every call, the sessions, the
+  diffs, the checks and the review: `coding/bench/and-parallelism/README.md` and
+  its `round2/README.md`.
 
 ## Earlier achievement: an MVCC B-tree, 10/10
 

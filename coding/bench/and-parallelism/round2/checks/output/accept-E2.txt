@@ -1,0 +1,56 @@
+ok        op                 12/12  0.02s  `&' is an operator, 950 xfy, once the library is loaded
+ok        reads              12/12  0.02s  a & b & c, and its place under the comma
+ok        quiet              12/12  0.02s  the library loads with no word
+ok        order              12/12  0.02s  every answer, in Prolog's order
+ok        three              12/12  0.02s  three goals
+ok        left_nest          12/12  0.02s  a conjunction on the left
+ok        mixed              12/12  0.02s  a plain conjunction inside each side
+ok        shared             12/12  0.02s  a variable of both sides
+ok        aliased            12/12  0.02s  two names of one variable
+ok        hidden             12/12  0.02s  a variable shared inside bound terms
+ok        ground             12/12  0.02s  ground terms shared
+ok        fails              12/12  0.02s  a side that fails
+ok        late_var           12/12  0.02s  a variable made in B lives on outside
+ok        b_vars             12/12  0.02s  two answers of B that share a variable of the clause
+ok        a_vars             12/12  0.02s  the same on A's side
+ok        cut_local          12/12  0.02s  a cut inside a side is that side's
+ok        cut_clause         12/12  0.02s  the clause's other choices stand
+ok        ite                12/12  0.02s  an if-then-else inside a side
+ok        numbers            12/12  0.02s  numbers of every kind out of B
+ok        atoms              12/12  0.02s  atoms that want quotes out of B
+ok        strings            12/12  0.02s  a string out of B is a string
+ok        big                12/12  0.02s  a large answer out of B
+ok        endless_b          12/12  0.02s  B with no end of answers gives its first ones
+ok        endless_a          12/12  0.02s  A with no end of answers gives its first ones
+ok        once               12/12  0.02s  one answer of many
+ok        naf                12/12  0.02s  under \+, call/1 and forall/2
+ok        fail_err           12/12  0.02s  a failure before an error fails (outside a world)
+ok        fail_err_in        12/12  0.03s  the same inside async_run/1
+ok        err_a              12/12  0.02s  A's error
+ok        err_b              12/12  0.02s  B's error after A's answer
+ok        err_iso            12/12  0.02s  an error's own term
+ok        err_late           12/12  0.02s  an error past B's first answer is met only on backtracking
+ok        unbound            12/12  0.02s  a side that is no goal
+ok        err_after          12/12  0.02s  the conjunction works on after an error
+WRONG     b_cuts             0/12  0.01s  a failing B cuts the whole conjunction: A is not asked again
+            want (given): no / asked_once
+            got, workers 1,1,1,2,2,2,4,4,4,8,8,8: no / asked(3) | exit 0
+WRONG     b_cuts_endless     0/12  6.00s  a failing B ends an A that has no end of answers
+            want (given): no
+            got, workers 1,1,1,2,2,2,4,4,4,8,8,8: <no end in 6s> | exit 124
+ok        a_fails_endless    12/12  0.02s  a failing A does not wait for a B with no end
+ok        a_fails_endless_in 12/12  0.03s  the same inside async_run/1
+ok        together           12/12  0.04s  B runs while A runs: A waits for what B sends
+ok        together_2         12/12  0.03s  and A sends what B waits for
+ok        not_together       12/12  0.02s  goals that share a variable run in order
+ok        in_place           12/12  0.03s  A runs in place: it sees its own task's b_setval/2 (in a world)
+ok        in_place_out       12/12  0.02s  the same outside a world
+ok        many_in            12/12  0.21s  3000 conjunctions in one world
+ok        many_out           12/12  0.02s  300 conjunctions, each outside a world
+ok        tree               12/12  0.02s  a tree of conjunctions
+ok        tree_in            12/12  0.07s  the same inside async_run/1
+ok        wide               12/12  0.02s  twenty goals in one conjunction
+ok        in_task            12/12  0.03s  inside another green task
+ok        own                12/12  0.02s  each side calls the program's predicates and facts
+ok        asserts            12/12  0.02s  both sides assert
+51 checks, 2 not right

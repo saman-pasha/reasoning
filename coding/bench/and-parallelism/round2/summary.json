@@ -1,0 +1,89 @@
+{
+ "arms": [
+  {
+   "arm": "E2",
+   "calls": 30,
+   "ok": 30,
+   "errors": 0,
+   "keepalive": 9,
+   "keepalive_cost": 0.4476,
+   "tools0": 2,
+   "prompt": 5815858,
+   "uncached": 942,
+   "read": 5523496,
+   "write5m": 279621,
+   "write1h": 11799,
+   "output": 64145,
+   "total_tokens": 5880003,
+   "mean_prompt": 193862,
+   "max_prompt": 290037,
+   "cost": 3.8839,
+   "model_secs": 551,
+   "wall_secs": 3289,
+   "form_wait_secs": 0,
+   "work_secs": 3289,
+   "served": [
+    "MODEL"
+   ],
+   "efforts": [
+    "low"
+   ],
+   "checks": {
+    "of": 51,
+    "right": 49,
+    "not_right": [
+     "b_cuts",
+     "b_cuts_endless"
+    ]
+   },
+   "agent_replies": 19,
+   "tool_output_chars": 456628
+  },
+  {
+   "arm": "M2",
+   "calls": 17,
+   "ok": 17,
+   "errors": 0,
+   "keepalive": 0,
+   "keepalive_cost": 0,
+   "tools0": 1,
+   "prompt": 4423115,
+   "uncached": 38,
+   "read": 3828078,
+   "write5m": 594999,
+   "write1h": 0,
+   "output": 37364,
+   "total_tokens": 4460479,
+   "mean_prompt": 260183,
+   "max_prompt": 314593,
+   "cost": 4.488,
+   "model_secs": 315,
+   "wall_secs": 1004,
+   "form_wait_secs": 0,
+   "work_secs": 1004,
+   "served": [
+    "MODEL"
+   ],
+   "efforts": [
+    "low"
+   ],
+   "checks": {
+    "of": 51,
+    "right": 50,
+    "not_right": [
+     "in_place_out"
+    ]
+   },
+   "agent_replies": 16,
+   "tool_output_chars": 232562
+  }
+ ],
+ "prices_per_million": {
+  "input": 4,
+  "output": 20,
+  "cache_read": 0.2,
+  "cache_write_5m": 5,
+  "cache_write_1h": 8
+ },
+ "note": "one run an arm; E2: the endpoint at reasoning aacc975b (2.105.0); keepalive: calls of one output token that keep the prompt cache while a tool runs"
+}

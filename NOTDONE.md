@@ -4,6 +4,28 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+- **cicilang and Cocolog are test fields, and are not improved from here** (the
+  owner, 2026-12-24: "From now dont improve cicilang repo just use it for test
+  reasoning coding", "And also From now dont improve cocolog repo just use it for
+  test reasoning coding"). A run on either ends in a patch in this repository's
+  benchmark folder; nothing is pushed there. The items below that say what the
+  loop is to do for cicilang or Cocolog are tests of the loop now.
+- **The endpoint does not make the agent cheaper or faster** (the AND-parallelism
+  benchmark's second round, both arms at effort low: $3.88 against $4.49, 5.88 M
+  tokens against 4.46 M, 3,289 s against 1,004 s). What its calls show:
+  - **A look-up has no bound.** `cat` of whole files in one shell call brought back
+    51,000 characters twice in one step, and they stay in the prompt to the end: it
+    grew from 12,482 to 290,037 tokens. look.sh is bounded, the agent's own shell is
+    not. To try: a tool result past a size kept whole in a file, its head and an
+    index of it in the conversation.
+  - **The proof takes the time.** The notes ask for every form beside the change,
+    before and after, against the reference: 2,700 of 3,289 s. The agent's own stresses
+    ran one size of world after the other (1,200 s in three calls), its new test case
+    took 200 s until it cut it, and the last checks 505 s. To try: the parts that do
+    not depend on each other at the same time, a budget of time in the note.
+  - **What the proof bought**: one serious fault against six in a blind review, and a
+    test that finds 18 of 18 broken copies against 16. Less proof is no cure.
+  - **One run an arm says little.** Three each are some $25.
 - **A program that never ends inside a script** is seen only when the whole
   script passes its timeout (2.99.0): the endpoint measures commands, not
   the processes a command starts. The agent is told to give each such program

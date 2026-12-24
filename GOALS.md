@@ -1,7 +1,7 @@
 # The two goals
 
 Written 2026-12-22, at reasoning 2.101.0, from the owner's words; the evidence
-through 2.105.0:
+through 2.105.0, and the benchmark's second round (2026-12-24):
 
 > The way you guide agent to correct these four points should be the part of
 > loop itself. Goal A -- Make coding agents more efficient. [...] Goal B --
@@ -24,7 +24,8 @@ in the result.
 
 | claim | evidence | what it does not show |
 |---|---|---|
-| less of the model | `implement AND-Parallelism`: 40 calls and $1.42 against 96 and $10.42 (README.md, coding/bench/and-parallelism) | one task, one run an arm; the arms' efforts differ (low, high), so the ratio is not the reasoning's alone |
+| less of the model | **not shown.** Same prompt, model and effort (low), `implement AND-Parallelism`: $3.88 and 5.88 M tokens through the endpoint, $4.49 and 4.46 M alone, and 3.3 times the time (coding/bench/and-parallelism/round2). The first round's $1.42 against $10.42 had effort low against high | one task, one run an arm; the cost's difference is less than one lapse of the cache |
+| a better result for the money | the same benchmark: 49 and 50 of 51 checks written before the runs; then a blind review (four reviewers, some 27,600 probes, every finding run again by another who tried to refute it): one serious fault in the endpoint's result, six in the model alone's; three of the four would take the endpoint's | the same one run; the reviewers were language models, their findings each shown by a program |
 | the repository's rules met | the closing check, the claims, the digest (2.85.0 to 2.97.0); E1's run missed one rule the digest left out | |
 | faults found and mended | E1's two faults found by a review from outside, mended by its own session told only the symptoms (E1F, 14 calls); 2.101.0's review, with no model, found in cicilang's 1.6.194 the fault that the session's own probes (a language model, not a person) found in the same hour, and thirteen more | no agent's turn has had the review yet |
 | waits cost less | keep-alive reads (2.98.0), timeouts from measured times (2.99.0) | |
@@ -36,11 +37,15 @@ the change against the reference and the tree the work began at, makes each
 finding small, and gives them back; the turn ends when nothing is found or
 after the rounds set (`coding/repo/review.pl`, `coding/endpoint/review_turn.pl`).
 
-**Next:** the arms of the benchmark again, **both at effort low** (the owner,
-2026-12-22: "for both E1 and M bench set effort low if you want to bench them
-again"), three runs each, on a task of cicilang's and one of Cocolog's, the
-faults counted by the review on both arms' results. Not begun: it is the
-owner's money, and is asked for first.
+**Next for Goal A**, from the second round's calls: what one look-up may bring
+back is bounded (E2 read two answers of 51,000 characters in one step, and its
+prompt grew from 12,482 to 290,037 tokens, so the digest's saving was gone by the
+sixth call); the proof that the endpoint's notes ask for costs less time (2,700 of
+E2's 3,289 s were builds and tests, one after the other); then the two arms three
+times each, since one run says little (asked for first: some $8 a pair).
+
+**Is Goal A reached?** (2026-12-24) No. The endpoint makes the agent more careful,
+and it has not been shown to make it more efficient.
 
 ## Goal B: the reasoning engineers the software itself
 
@@ -170,3 +175,16 @@ same selection for Cocolog's list, whose items are goals beside swipl.
 *Acceptance* stays: one item of cicilang's list finished with no model call. It
 is not reached: the loop has chosen pieces of one item by itself, and no step of
 cicilang's has them yet.
+
+**Is Goal B reached?** (2026-12-24) No. In both rounds of the AND-parallelism
+benchmark the model wrote the code. The loop writes code itself where there is a
+reference implementation to carry over (the five tasks above), or a rule of the
+language that somebody has given it (stage 7); and the one step it made of the
+latter, cicilang's 1.6.195, was switched off on `main` by the owner's word: of 493
+programs, most of them written to break it, 234 were built wrong with no word where
+38 are without it.
+
+**The test fields.** The owner, 2026-12-24: "From now dont improve cicilang repo
+just use it for test reasoning coding", and the same of Cocolog. A run of the loop
+or of an agent on either is a measurement: its result is kept here, as a patch, and
+is committed to neither.

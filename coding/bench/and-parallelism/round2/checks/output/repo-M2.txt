@@ -1,0 +1,12 @@
+version: "3.92.4" -> "3.93.0"; the binary says cocolog 3.93.0
+files: M:CLAUDE.md M:MORE.md M:README.md M:SKILL.md M:STATUS.md M:cocolog.cicili M:test/run.pl M:test/tutorials.pl M:tools/cocolint/index.pl M:tutorials/library/README.md ??:library/andpar.pl ??:test/andpar.pl ??:tutorials/library/62-andpar.pl 
+diff:  13 files changed, 651 insertions(+), 14 deletions(-)
+card: exit 0, 13 s, traps: 23 rows, 33 cites all anchored (20 by a moved anchor), 5 S1 pattern terms
+index: exit 0, 5 s, capabil.: 37 topics, every library and tag checked
+lesson: exit 0, 0 s, done
+lint: exit 0, 108 s, red: 0
+own: exit 0, 1 s, red: 0
+own_direct: exit 0, 1 s, GREEN: 0 failure(s)
+in test/run.pl's list: 2; lesson: tutorials/library/62-andpar.pl; its last line: done
+notes: README.md STATUS.md CLAUDE.md 
+NOTDONE.md still says No AND-parallelism: 1

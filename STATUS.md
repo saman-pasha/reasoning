@@ -12,6 +12,54 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## The AND-parallelism benchmark, second round: the same prompt and effort for both (no release)
+
+The owner: "Bench E and M again with true prompt and low effort for both". Both
+arms got the first round's E1 prompt (the feature and the surface the owner had
+chosen), the same model, effort low, and a fresh Cocolog at 4242705 (3.92.4). The
+finished library is on Cocolog's master by now, so each agent ran in a view of its
+own (mount, process and network namespaces): no other checkout, no later commit,
+no earlier session, no network but the measuring pass-through. The endpoint was
+2.105.0 with its defaults and an empty store.
+
+| | E2: the endpoint | M2: the model alone | M2 / E2 |
+|---|---|---|---|
+| cost | $3.88 | $4.49 | 1.16 |
+| all tokens | 5,880,003 | 4,460,479 | 0.76 |
+| output tokens | 64,145 | 37,364 | 0.58 |
+| model calls | 30, nine of them the cache's keep-alive | 17 | 0.57 |
+| time, prompt to end | 3,289 s | 1,004 s | 0.31 |
+| 51 checks written before the runs, 12 runs each | 49 | 50 | |
+| serious faults that a blind review found and proved | **1** | 6 | |
+| faults of middle weight, the same way | **4** | 9 | |
+| of four blind reviewers, who would take it | **3** | 1 | |
+
+So at equal effort the endpoint makes the agent neither cheaper by much nor faster.
+It makes it more careful. The checks written before the runs find the results equal; a
+blind review (four reviewers who did not know the arms, some 27,600 probes, each finding
+run again by another who tried to refute it, 71 of 74 stood) found one serious fault in E2's library and six
+in M2's: M2 finds B's later answers by running B again and opens a world of its own for
+each call outside one, so it loses answers with no word where the caller changes what B
+reads, and an autoloaded builtin, a capture, an inference limit or a failing A go wrong
+there. E2 runs B once, and is the plain conjunction outside a world, which it says.
+
+What the money was: M2 paid $1.47 for one lapse of the five minutes' cache behind a
+tool call of six minutes; the endpoint's keep-alive (2.98.0) cost $0.45 and had no
+lapse. Without that lapse M2 is the cheaper one ($3.09). E2 read 456,628 characters
+of tool output and M2 232,562: E2 chose to change the engine (a channel of its own
+for each task, strings that stay strings between tasks) and read it for that. 551 of
+E2's 3,289 s were the model's, the rest builds and tests.
+
+The first round's results were put through the same 51 checks: E1 with its own fix
+is right in 42, M in 47. The first round had said that the one passes what the other
+passed; that was true of its few checks.
+
+The runs, the sessions, the diffs, the checks and the review with its programs are
+in `coding/bench/and-parallelism/round2/`. Neither result is committed to Cocolog:
+since 2026-12-24 Cocolog and cicilang are test fields for the reasoning's coding and
+are not improved from here (the owner). Records and notes alone: reasoning stays
+2.105.0.
+
 ## 2.105.0: the loop selects its own task, and repairs its own repair
 
 Goal B begins with "select a task". Until 2.104.0 the faults were given to the

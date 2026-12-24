@@ -1,0 +1,17 @@
+{
+  "providers": {
+    "bench": {
+      "name": "Bench: the model alone",
+      "package": "@opencode/ai/providers/anthropic",
+      "settings": { "baseURL": "http://127.0.0.1:8899/ARM/v1", "apiKey": "bench" },
+      "models": {
+        "MODEL": {
+          "name": "model, effort low",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "settings": { "thinking": { "type": "adaptive", "display": "summarized" }, "effort": "low" },
+          "limit": { "context": 1000000, "output": 32768 }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,1133 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 3baecd0..807e398 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1552,7 +1552,7 @@ path is anchored to the binary, so an installed cocolog loads its own
+ libraries, and the last entry is where `library(sort)`, swipl's own file
+ read by no start, is found (3.76.0). `library/*.pl` are clauses only (http, httpd, websocket, json,
+ async (green threads over the compiled-in green module),
+-xml, html, ca, kbs, cowork, distribute, replicate, outbox, main, astar, hex, template, clay_ray, tensor_expr, llm,
++xml, html, ca, kbs, cowork, distribute, replicate, outbox, main, astar, hex, template, clay_ray, tensor_expr, llm, andpar,
+ and `library/flow/`: `flow/chart` and
+ `flow/debug`, each with its parts beside it, `dbg*.pl` the debugger's);
+ `library/*.so` are modules built from `modules/`. A file whose first line
+@@ -5748,7 +5748,18 @@ a session must keep:
+   run: 1024 tasks, 10,000 runs cost 18 us a task that way and 14 this; and
+   NOT before the main task exists: the world lock is held from the first
+   worker's creation to the main task's). The main is task 0 on worker 0;
+-  the caller runs worker 0's loop. 1024 tasks and 64 channels a world. A
++  the caller runs worker 0's loop. 1024 tasks and 64 channels a world, **and
++  a channel a task beside them** (3.93.0, `'$async_own'(Id, C)`, slot 64 +
++  the task's id, handle 1088 + it; library(andpar)'s): a rendezvous nothing
++  makes, closed at its task's end where somebody asked for it (`own`), so
++  who receives there is woken by the end too and reads the task's status
++  with an await. A task slot is never used again, so a library that takes
++  one a call (`A & B`) must do without when the 1024 are gone. **A text
++  that crosses is read with `double_quotes` as string** (3.93.0,
++  `coco_g_resume`, `coco_g_prepare`): a new read of a crossing text does
++  the same, or a string arrives as its codes. A cyclic term crosses as
++  `@(Template, Equations)`, which the reader does not tie: andpar.pl ties an
++  answer's itself. A
+   result is the goal as
+   instantiated, in canonical text; a throw is rethrown by `await/2`; a
+   deadlock is raised as resource_error(deadlock) at `async_run/1,2`.
+diff --git a/NOTDONE.md b/NOTDONE.md
+index 85f8266..984272a 100644
+--- a/NOTDONE.md
++++ b/NOTDONE.md
+@@ -2,7 +2,8 @@
+ 
+ As of cocolog 3.78.21 (`1f921d5`), 2026-11-26; the write to a pipe
+ checked again on 3.92.0, 2026-12-20, and the engine's own reports on
+-3.92.1, 3.92.2, 3.92.3 and 3.92.4, 2026-12-21.
++3.92.1, 3.92.2, 3.92.3 and 3.92.4, 2026-12-21; AND-parallelism on 3.93.0,
++2026-12-24.
+ 
+ This file lists what STATUS.md's entries left NOT DONE and is still open.
+ Each item was checked against the entries after it and, where there was
+@@ -204,9 +205,21 @@ that entry has the detail.
+     -- on an embedded store every worker but this process's is gone. Over a
+     server, a worker on another host cannot be asked after, and its notes,
+     and any note from before 3.82.0, are still waited out.
+-  - **No AND-parallelism.** The goals of a conjunction run in order in one
+-    machine. Running independent goals apart would need them to share no
+-    unbound variable at run time, and their answers combined.
++  - **AND-parallelism is one process's.** Since 3.93.0 library(andpar)'s
++    `A & B` runs independent goals as green tasks of one world. A pool's
++    workers do not take the goals of a conjunction from each other through
++    the store, as they take a search's pieces.
++- **What `A & B` leaves** (3.93.0, library(andpar)).
++  - **A task given up is not stopped.** Where A fails or the conjunction is
++    cut, B's task ends at its next answer; one that finds none runs on, a
++    quantum at a time, to the world's end. Stopping it needs a cancel in
++    lib/green.cicili that ends a task at its quantum.
++  - **A world runs 1024 of them.** A task's slot is not used again
++    (`coco_g_spawn`), so each `A & B` past them is the plain conjunction,
++    and a program's own go/2 finds none left.
++  - **Outside async_run/1,2 it is not parallel.** No world is started for
++    it: a world's main task is a copy of its goal, so A would not run in
++    place.
+   - **A hungry row of another host's dead worker stays** in
+     `cocolog::hungry`. Since 3.82.0 a row names its worker's incarnation:
+     busy workers pass over the row of a process that is gone, and `cocolog
+diff --git a/README.md b/README.md
+index 9e6b516..ab93576 100644
+--- a/README.md
++++ b/README.md
+@@ -156,7 +156,7 @@ is a module of cocolog's own that holds a name swipl has built in: a first
+ Tier 2 is loaded on demand from `$COCOLOG_LIBRARY`:
+ `http`, `httpd`, `websocket`, `json`, `xml`, `html`, `ca`, `kbs`, `cowork`,
+ `distribute`, `replicate`, `outbox`, `main`, `astar`, `hex`, `template`,
+-`clay_ray`, `tensor_expr`, `llm`, plus the family below -- `library/flow/`.
++`clay_ray`, `tensor_expr`, `llm`, `andpar`, plus the family below -- `library/flow/`.
+ 
+ **The modules** (twenty-one; `sh modules/NAME/build.sh`, not part of `make`):
+ 
+@@ -293,6 +293,7 @@ in any of the four knowledge-base arrangements.
+ | write Prolog in Emacs | `cocolog-mode` in [emacs/](emacs/): colour variables, tests in comments with execution graphs, an embedded shadow engine |
+ | catch the traps of this dialect before they bite | `sh tools/cocolint/lint.sh FILE.pl`; the card, the index, `make lint` |
+ | Go-style concurrency inside one process | `library(async)`, tier 1: `async_run`, `go`, `yield`, `await`, channels |
++| two independent goals at the same time | `library(andpar)`: Ciao's `A & B`, the comma's answers in the comma's order; lesson 62 |
+ | messages, warnings and an error's text as swipl prints them | `print_message/2`, tier 1, with `message_hook/3` and `prolog:message//1`; lesson 56 |
+ | a sort by an order of your own | `predsort/3`, swipl's own `library(sort)`, read at its first call; lesson 57 |
+ | a goal bounded by inferences or by depth | `call_with_inference_limit/3`, `call_with_depth_limit/3`, swipl's; `call_limited/3`, cocolog's, which stops the goal's search instead |
+@@ -324,8 +325,8 @@ image and a macOS section are in the long tour. `make EMBED=0` builds the same
+ binary without ZiguratIP.
+ 
+ The suite is one cocolog script -- `make test` -- and it ends `red: 0` over
+-**73 lines: seven Cicili test binaries (term, syntax, solve, module, state,
+-zigurat, shared) and sixty-six Prolog cases**. Cases that need a server,
++**77 lines: seven Cicili test binaries (term, syntax, solve, module, state,
++zigurat, shared) and seventy Prolog cases**. Cases that need a server,
+ a reference Prolog 9.0.4, raylib, libtensorflow or a CUDA toolkit say `SKIP`
+ by name rather than failing, so read the lines and count the SKIPs, not only
+ the verdict.
+diff --git a/SKILL.md b/SKILL.md
+index da82392..8df7654 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -234,6 +234,7 @@ rows a port trips on most.
+ | `distribute` | one query's search by a pool of workers through the store: `dist_findall/4`, findall/3 by processes or threads, every answer once in Prolog's order | 58 |
+ | `replicate` | a knowledge base and its suspended work kept in a second store: `rep_sync/3,4` (a delta over the last sync's base), `rep_follow/3`, `rep_same/2` | 59 |
+ | `outbox` | the dispatcher's half of an outbox: `outbox_deliver/2,3,4` delivers what turns asked for with `outbox_put/2,3`, at least once, under a key | 60 |
++| `andpar` | Ciao's `A & B`, `op(950, xfy, &)`: inside `async_run/1,2`, where A and B share no unbound variable, B runs as a green task beside A; else, and outside a world, it is `(A, B)`. The answers are the conjunction's in its order; B runs once | 62 |
+ 
+ ### Tier 2 — loadable modules
+ 
+@@ -881,8 +882,8 @@ make test               # the suite: ask the owner first
+ 
+ ## 16. The suite, and proving a change
+ 
+-`make test` is `./cocolog -s test/run.pl`: 73 lines, seven Cicili test
+-binaries (term, syntax, solve, module, state, zigurat, shared) and sixty-six
++`make test` is `./cocolog -s test/run.pl`: 77 lines, seven Cicili test
++binaries (term, syntax, solve, module, state, zigurat, shared) and seventy
+ Prolog cases, each with its seconds.
+ 
+ ```sh
+diff --git a/STATUS.md b/STATUS.md
+index c138904..dbe1310 100644
+--- a/STATUS.md
++++ b/STATUS.md
+@@ -5,8 +5,8 @@ again rather than to look finished.
+ 
+ ## Done and tested
+ 
+-`make test` ends `red: 0` over **76 case lines** — seven `.cicili` binaries
+-and sixty-nine Prolog scripts, each line with its seconds. The database
++`make test` ends `red: 0` over **77 case lines** — seven `.cicili` binaries
++and seventy Prolog scripts, each line with its seconds. The database
+ suites **skip** rather than fail when there is no server, because "no server
+ here" and "the backend is wrong" are different findings, so **count the
+ SKIPs**: `red: 0` is printed over a run where nothing happened just as
+@@ -29,6 +29,7 @@ happily as over a real one.
+ | `test/rationals.pl` | SWI's rationals where cocolog's 64-bit policy meets SWI's bignums, and the paths a rational term takes (2.5.0): `1r2 ** 100`, `1r2 + max_integer`, an exact `rdiv` taken one past 64 bits, `lcm(max_integer, 2)`, `rational(1.0e308)` raise int_overflow; `rational(1.0Inf)` is rational_overflow and `rational(1.5NaN)`, `rationalize(1.0Inf)`'s kinds are named; `1r0` and `1r2 ` are `syntax_error(illegal_number)` through `atom_to_term/3` and `number_codes/2`; a rational through a clause head (by value: `2r4` matches `1r2`, a float does not), findall/3, copy_term/2, a global, a retract, a compiled constant and a body; `number(X)` accepts one as a guard and the step answers exactly; and `garbage_collect/0` keeps the table entry the heap names — 30 checks. `test/files/rationals.pl` runs the arithmetic matrix, the roundings, the order, the writer and the errors under BOTH systems, 143 lines compared byte for byte |
+ | `test/meter.pl` | `call_metered/4`, a goal under a ceiling and WHAT IT COST — the engine's own inference count, which it has always kept and never handed to a program. Checked as a PRICE rather than as a number: it measures rather than echoing the ceiling (a tiny goal under a huge one costs a tiny number; ten times the work costs strictly more), it answers for a goal that FAILED because a search is work, and two processes sharing nothing but the goal report the same number — 14 checks |
+ | `test/cowork.pl` | `library(cowork)`: a crew of long-lived workers over `library(thread)`, held to the claim that matters — parallelism is INVISIBLE in the answer. Jobs of deliberately unequal cost finish out of order and the answers stay in INPUT order, because a crew that gathered by completion would make the same match replay differently on a busier machine. Proved, failed and threw stay three answers; an untold predicate RAISES rather than quietly saying no; a worker sees the module registry and never the caller's store; and one crew survives ten turns of tell, ask and forget. Four jobs took 1418 ms on one worker and 418 ms on four. Then the pipeline: a posted job comes back through `cowork_poll/2`, and a `map` cannot take a posted answer nor a poll a map's, because they are different channels. And nothing survives a dead wait: a worker that cannot assert says so where it used to vanish, a wait that cannot be answered raises `timeout_error(cowork, Missing)`, acknowledgements have a channel of their own, and every wait drains first — because a pattern receive CONSUMES what it dequeues, so one stale result made the next `tell` fail silently and the next `map` answer a question it had not been asked — 32 checks |
++| `test/andpar.pl` | `library(andpar)`: `A & B` held to `(A, B)` over 576 pairs of goals, backtracked into and inside `findall/3`; that the two run at once by two goals that wait for each other, not by a stopwatch; B called once, a failing B ending the conjunction at A's first answer; again in worlds of one worker and of three (3.93.0) |
+ | `test/thread.pl` | `library(thread)`: what a thread can see and what it cannot, what a closed channel does, backpressure, and the two claims that cannot be checked by reading — eight senders putting 800 terms through one channel with all 800 arriving, and four threads doing four times the work in 1.7× the time. Then the locks: exclusion proved without a stopwatch, `with_mutex/2` releasing on all three ways out, and one broadcast waking four waiters — 34 checks |
+ | `test/httpd.pl` | the server: the grammar, routing, path safety, keep-alive and pipelining, the inference fence, the worker pool, pages that reach the KNOWLEDGE BASE from a worker thread with the count taken by a separate process, and the four cases that hold the pool's one rule — a worker serves a page loaded as a MODULE and not one that only reached the parent's store — 63 checks |
+ | `test/crypto.pl` | ZiguratIP's cryptography and its CA as cocolog predicates, held to FIPS 180, RFC 4231, NIST SP 800-38A and DER's own worked examples where there are vectors, and to a round trip where there are not. The CA is exercised for real -- a key generated, a request made, a certificate issued against the sample authority, validated, signed with and checked -- 74 checks |
+@@ -27560,3 +27561,55 @@ request is a round trip.
+ 
+ NOT DONE (NOTDONE.md): Zeytun's fetch request and failure line, under the
+ fetch's barrier; a module's own stdio.
++
++## AND-parallelism: library(andpar), Ciao's `A & B` (3.93.0)
++
++NOTDONE.md's item "No AND-parallelism". A new tier-2 library, one operator,
++`op(950, xfy, &)`. As it is called, A & B counts the variables of A, of B and
++of the two together: where the pair has as many as the two apart, they share
++none, and B is a green task while A runs in place. Otherwise, and outside
++async_run/1,2, for a B that is cyclic or no callable term, and once the world
++has had its 1024 tasks, it is `call(A), call(B)`.
++
++THE ANSWERS ARE ASKED FOR, NOT GATHERED. A findall/3 in B's task would have
++been shorter and never returns for a B with no last answer, where
++`once((A, B))` does. So the task hands over an answer that left a choice
++point and waits to be asked for the next; its last answer, its failure or its
++error is its own status. The caller keeps B's answers for A's later ones in
++cells nb_setarg/3 fills, and keeps none where A left no choice point. B is
++called once. Where B has no answer the conjunction fails at A's first: A's
++other answers are not tried.
++
++THAT NEEDED A CHANNEL A CONJUNCTION, and a world has 64 for its whole life.
++lib/green.cicili gives each task one of its own (`'$async_own'/2`): a
++rendezvous in a slot past the 64, which nothing makes and the task's end
++closes, so a caller waiting there hears of the end as of an answer.
++
++A FAULT FOUND ON THE WAY: a string crossed between tasks as a list of codes.
++The text that crosses writes it "..." and was read under the reading
++machine's `double_quotes`: `atom_string(abc, S), async_run((go(true(S), F),
++await(F, R)))` answered `true([97,98,99])` on 3.92.4. Both reads
++(`coco_g_resume`, `coco_g_prepare`) take it as a string now, and put the flag
++back.
++
++tools/cocolint/index.pl counts no `$` name in a library's surface: the
++library's one operator over its own helpers read as a hidden surface.
++
++CHECKED: test/andpar.pl, new: 24 goals in all 576 pairs asked as (A, B) and as
++A & B, backtracked into, inside findall/3 and outside a world, the same
++answers or the same error; two goals that wait for each other, a deadlock as
++(A, B); B called once; 1500 conjunctions in one world; all of it again in
++worlds of one worker and of three. test/async.pl's `strings_cross`, new, holds
++the strings. The cases andpar, async, lint, library and tutorials are green
++alone; the index and card checks clean. The full suite was not run.
++
++COST: on this box (four cores) one `true & true` is 0.10 ms, a go/2 and its
++await/1 0.06. fib(27), split down to 20, took 66 ms against 152 for the plain
++recursion. The world's channel array is 1088 slots where it was 64, of zero
++pages nothing touches until a task's channel is used.
++
++NOT DONE (NOTDONE.md): stopping a task given up; using a task's slot again;
++a conjunction's goals over a pool of processes.
++
++Not swipl's: swipl has no `&`, so no file of test/files/ and no row of
++COMPAT.md.
+diff --git a/cocolog.cicili b/cocolog.cicili
+index 4edec67..a6c2427 100644
+--- a/cocolog.cicili
++++ b/cocolog.cicili
+@@ -474,7 +474,7 @@
+   ;;;
+   ;;; NOTHING PARSES IT. `--version' prints it and the suite checks the
+   ;;; SHAPE, never the number, so a bump is one line and not two.
+-  (func coco_version_text () (out const char *) (return "3.92.4"))
++  (func coco_version_text () (out const char *) (return "3.93.0"))
+ 
+   (func usage ()
+         (fprintf stderr "cocolog %s -- a Prolog interpreter with its knowledge base in Zigurat\n\n"
+diff --git a/lib/green.cicili b/lib/green.cicili
+index 6577ad5..54bdc3c 100644
+--- a/lib/green.cicili
++++ b/lib/green.cicili
+@@ -76,6 +76,8 @@
+     ("$async_recv"    2 coco_g_async_recv)
+     ("$async_close"   1 coco_g_async_close)
+     ("$async_workers" 1 coco_g_async_workers)
++    ;; a task's own channel, library(andpar)'s (3.93.0)
++    ("$async_own"     2 coco_g_async_own)
+     ;; a test's foreign call: sleeps without reading the store
+     ("$green_foreign_sleep" 1 coco_g_foreign_sleep)))
+ 
+@@ -146,6 +148,8 @@
+     (member char *        status)      ; done: the status text
+     (member char *        goal)        ; until the machine is made
+     (member int           made)
++    (member int           own)         ; its own channel was asked for: its
++                                       ; end closes it (`coco_g_async_own')
+     (member coco_machine * m)
+     (member coco_engine *  e)
+     (member coco_store *   st))
+@@ -299,6 +303,7 @@
+   (decl) (func coco_g_async_recv ((coco_engine * e) (size_t g)) (out int))
+   (decl) (func coco_g_async_close ((coco_engine * e) (size_t g)) (out int))
+   (decl) (func coco_g_async_workers ((coco_engine * e) (size_t g)) (out int))
++  (decl) (func coco_g_async_own ((coco_engine * e) (size_t g)) (out int))
+   ;; The pre-write barrier (2.9.0): a store write takes it before the call.
+   (decl) (func coco_g_write_begin ((void * e)) (out int))
+   (decl) (func coco_g_write_end () (out void))
+@@ -433,6 +438,13 @@
+   ;;; what it was doing with resource_error(memory): a builtin raises it
+   ;;; (`coco_g_answer'), and a task that cannot be handed its text ends
+   ;;; with it for its status (`coco_g_run').
++  ;;;
++  ;;; A "..." IN A TEXT THAT CROSSES IS A STRING (3.93.0): the writer quotes
++  ;;; a string object so and writes a list of codes as a list, so it is read
++  ;;; as one whatever the reading machine's `double_quotes' says. Through
++  ;;; 3.92.4 the flag was obeyed, and under its default a string reached
++  ;;; the other task as a list of codes. A task's goal is read so too
++  ;;; (`coco_g_prepare').
+   (static)
+   (func coco_g_resume ((coco_machine * m) (size_t cell) (const char * text) (int msg)) (out int)
+         (let ((size_t t . 0)
+@@ -446,7 +458,9 @@
+               (size_t nhold . 1)
+               (int held . 0)
+               (size_t r0 . #'(coco_refusals))
++              (int dq . #'(-> m double_quotes))
+               (int ok . 0))
++          (set (-> m double_quotes) 3)
+           (set (nth 0 hold) cell)
+           (set held (coco_heap_root_push m (aof holdp) (aof nhold)))
+           (if (!= text nil) (set ok (coco_read_term_from m text (aof t))))
+@@ -462,6 +476,7 @@
+                      (if (-> m oom) (set ok 0))))
+           (set cell (nth 0 hold))
+           (if held (coco_heap_root_pop m))
++          (set (-> m double_quotes) dq)
+           (if (not ok) (return -1))
+           (return (coco_unify m cell t))))
+ 
+@@ -563,10 +578,14 @@
+           (set (-> m keep_eng) (cast (void *) en))
+           (coco_g_store_link (cast (green_world *) (-> w w)) (-> w st) m)
+           (set (-> t made) 1)
+-          (let ((int ok . 1) (size_t r0 . #'(coco_refusals)))
++          (let ((int ok . 1) (size_t r0 . #'(coco_refusals))
++                (int dq . #'(-> m double_quotes)))
++            ;; a string in the goal is a string (`coco_g_resume')
++            (set (-> m double_quotes) 3)
+             (if (and (!= (-> t goal) nil)
+                      (not (coco_engine_ask_text en (-> t goal))))
+                 (set ok 0))
++            (set (-> m double_quotes) dq)
+             (if (!= (-> t goal) nil) (free (-> t goal)))
+             (set (-> t goal) nil)
+             (if (or (not ok) (coco_g_refused m r0))
+@@ -679,12 +698,20 @@
+   ;;; block it is (`coco_limit_go'). Through 3.62.2 neither held, and a
+   ;;; send that found such a task on the list was told its message was
+   ;;; taken.
++  ;;;
++  ;;; AND ITS OWN CHANNEL IS CLOSED (3.93.0), where one was asked for: who
++  ;;; receives there is told no more comes, and awaits it.
++  (static) (decl)
++  (func coco_g_chan_close ((green_world * wd) (green_chan * c)))
++
+   (static)
+   (func coco_g_finish ((green_world * wd) (green_thread * t) (char * status))
+         (set (-> t status) (? (== status nil) (coco-g-text memory) status))
+         (set (-> t state) 2)
+         (set (-> t block) 0)
+         (coco_g_thread_free wd t)
++        (if (-> t own)
++            (coco_g_chan_close wd (aof (nth (+ 64 (-> t id)) (-> wd chans)))))
+         (coco_g_wake wd (-> t id))
+         (pthread_cond_broadcast (aof (-> wd changed)))
+         (if (== (-> t id) 0) (coco_g_end wd)))
+@@ -1683,7 +1710,7 @@
+                  (set (-> wd threads) (cast (green_thread *)
+                                             (calloc 1024 (sizeof green_thread))))
+                  (set (-> wd chans) (cast (green_chan *)
+-                                          (calloc 64 (sizeof green_chan))))
++                                          (calloc (+ 64 1024) (sizeof green_chan))))
+                  (set (-> wd workers) (cast (green_worker *)
+                                             (calloc nw (sizeof green_worker))))))
+             (if (or (== wd nil)
+@@ -1937,6 +1964,9 @@
+   (func coco_g_chan_slot ((coco_engine * e) (size_t t)) (out int)
+         (let ((i64 cid . -1))
+           (if (not (coco_m_int e t (aof cid))) (return -1))
++          (if (and (>= cid 1088) (< cid (+ 1088 (cast i64 (-> green_now nthreads)))))
++              (return (? ($ (nth (- cid 1088) (-> green_now threads)) own)
++                         (cast int (- cid 1024)) -2)))
+           (if (or (< cid 1024) (>= cid (+ 1024 (cast i64 (-> green_now nchans)))))
+               (return -2))
+           (return (cast int (- cid 1024)))))
+@@ -1955,6 +1985,36 @@
+           (return (coco_unify m (coco_deref m (coco_arg m g 1))
+                               (coco_new_int m (+ 1024 (cast i64 id)))))))
+ 
++  ;;; '$async_own'(?Id, -C): C the own channel of task ID, or with ID
++  ;;; unbound the caller's (3.93.0, library(andpar)). A RENDEZVOUS A TASK,
++  ;;; past the 64 a program makes and none of them: 64 were too few for a
++  ;;; conjunction each, and what a library takes a program would lack. Its
++  ;;; slot is 64 plus the task's number, in blocks calloc(3) left zero --
++  ;;; an open channel of size 0 -- so nothing is made and nothing can be
++  ;;; refused. The task's end closes it (`coco_g_finish'); one that has
++  ;;; ended before anybody asked is closed here.
++  (func coco_g_async_own ((coco_engine * e) (size_t g)) (out int)
++        (let ((int rc . #'(coco_g_need e)))
++          (if (!= rc 1) (return rc)))
++        (let ((coco_machine * m . #'(-> e m)) (i64 id . -1)
++              (size_t idc . #'(coco_deref m (coco_arg m g 0)))
++              (green_world * wd . green_now))
++          (if (not (coco_m_int e idc (aof id)))
++              (block
++               (set id (cast i64 (-> green_me cur)))
++               (if (not (coco_unify m idc (coco_new_int m id))) (return 0))))
++          (pthread_mutex_lock (aof (-> wd lock)))
++          (if (or (< id 0) (>= id (-> wd nthreads)))
++              (block (pthread_mutex_unlock (aof (-> wd lock)))
++                     (return (coco_g_raise e "library(async): no such green thread"))))
++          (let ((green_thread * t . #'(aof (nth id (-> wd threads)))))
++            (set (-> t own) 1)
++            (if (== (-> t state) 2)
++                (coco_g_chan_close wd (aof (nth (+ 64 id) (-> wd chans))))))
++          (pthread_mutex_unlock (aof (-> wd lock)))
++          (return (coco_unify m (coco_deref m (coco_arg m g 1))
++                              (coco_new_int m (+ 1088 id))))))
++
+   ;;; THE TERM'S TEXT IS WRITTEN BEFORE THE LOCK IS TAKEN, AND ONCE
+   ;;; (3.62.3): it was written with the world's lock held, and written a
+   ;;; second time, inside its status, for a receiver already waiting. A
+diff --git a/library/andpar.pl b/library/andpar.pl
+new file mode 100644
+index 0000000..1de20ea
+--- /dev/null
++++ b/library/andpar.pl
+@@ -0,0 +1,180 @@
++%% cocolog -- library(andpar): AND-parallelism, Ciao's `A & B'.
++%%
++%%     :- use_module(library(andpar)).
++%%
++%%     fib(N, F) :- N < 15, !, fib_seq(N, F).
++%%     fib(N, F) :- N1 is N - 1, N2 is N - 2,
++%%                  fib(N1, F1) & fib(N2, F2), F is F1 + F2.
++%%
++%%     ?- async_run(fib(24, _), fib(_, F)).
++%%
++%% THE SURFACE, one operator:
++%%
++%%   '&'(:A, :B)      written A & B; op(950, xfy, &) comes with the library
++%%
++%% A & B is the conjunction (A, B) whose goals may run at the same time. The
++%% operator binds tighter than the comma, and A & B & C is A & (B & C).
++%%
++%% THE CHECK IS MADE AT RUN TIME, as the goal is called: where A and B share
++%% no unbound variable, neither can see what the other binds, and B runs as
++%% a green task (library(async)) while A runs in place, in the caller. Where
++%% they share one, A & B is the plain conjunction: A, and then B.
++%%
++%% IT NEEDS A GREEN WORLD TO BE PARALLEL. A green task lives in the world
++%% async_run/1,2 starts, so a program calls its goal under async_run/2; A & B
++%% called outside a world is the plain conjunction. So it is where no task
++%% can be started for B: the world has had its 1024 (each A & B that runs in
++%% parallel takes one, for the world's life), or B is a cyclic term, which
++%% no text carries to a task, or no callable term.
++%%
++%% THE ANSWERS ARE THE CONJUNCTION'S, IN ITS ORDER: for each answer of A,
++%% each of B's. B's task finds its first answer beside A and each later one
++%% when backtracking asks for it, so B may have infinitely many. B RUNS ONCE:
++%% its answers are kept for A's later ones (where A left a choice point), not
++%% found again.
++%%
++%%   * B fails: A & B fails at once, A's other answers untried, for B would
++%%     fail beside each of them.
++%%   * A fails: A & B fails, and B's task is given up.
++%%   * An error of A's is raised. B's is raised once A has an answer, where
++%%     the plain conjunction would have met it.
++%%   * A cut in A or in B is that goal's own, in parallel or not.
++%%
++%% WHAT INDEPENDENT MEANS HERE IS THE VARIABLES. Goals that meet through the
++%% knowledge base, a global variable or a file have an order the check cannot
++%% see: write those with a comma. B's work is begun before A is known to
++%% succeed, and a task given up runs on to its next answer, or to the world's
++%% end. B has its task's own b_setval/2 values. One A & B
++%% costs about a tenth of a millisecond, and its goal and answers are
++%% copied: give `&' goals that take longer, and go on with a comma below some
++%% size, as fib/2 does.
++%%
++%% A system library: the tracer shows a program's call of &/2 and hides what
++%% it calls but the program's own goals.
++:- set_prolog_flag(generate_debug_info, false).
++:- op(950, xfy, &).
++:- meta_predicate &(0, 0).
++
++A & B :-
++    '$andpar_apart'(A, B),
++    '$andpar_start'(B, Id, C),
++    !,
++    setup_call_cleanup(true, '$andpar_both'(A, B, Id, C), '$async_close'(C)).
++A & B :-
++    call(A),
++    call(B).
++
++%% no variable in both: then the two goals have as many as the pair
++'$andpar_apart'(A, B) :-
++    callable(A),
++    callable(B),
++    acyclic_term(B),
++    term_variables(A, As),
++    term_variables(B, Bs),
++    term_variables(A-B, ABs),
++    length(As, N),
++    length(Bs, M),
++    NM is N + M,
++    length(ABs, NM).
++
++%% B's task and the task's own channel; fails where there can be none
++'$andpar_start'(B, Id, C) :-
++    catch('$async_go'('$andpar_task'(B), Id), error(_, _), fail),
++    '$async_own'(Id, C).
++
++%% ---- the task ----------------------------------------------------------
++%%
++%% An answer B left a choice point behind is handed over the task's own
++%% channel, and the task waits there: a message asks for the next answer, the
++%% channel's close says none is wanted. B's last answer is the task's own:
++%% it ends, which closes the channel, and its status has the answer, the
++%% failure or the error.
++'$andpar_task'(B) :-
++    call_cleanup(call(B), Det = true),
++    (   Det == true
++    ->  true
++    ;   '$async_own'(_, C),
++        '$andpar_given_up'(C, B),
++        !
++    ).
++
++%% fails for the next answer
++'$andpar_given_up'(C, B) :-
++    '$async_send'(C, '$andpar_more'(B), S),
++    (   S == '$async'(ok)
++    ->  '$async_recv'(C, R),
++        R == '$async'(closed)
++    ;   true
++    ).
++
++%% ---- the caller --------------------------------------------------------
++%%
++%% B'S ANSWERS ARE A CHAIN OF CELLS, each cell(State):
++%%
++%%     first               not asked for: the task is at it already
++%%     more                not asked for: the task waits to be asked
++%%     '$andpar'(B, Cell)  an answer, and the cell of what follows
++%%     []                  no more
++%%
++%% nb_setarg/3 fills a cell, so an answer outlives the backtracking into A;
++%% where A left no choice point nothing will read it again, and none is kept.
++'$andpar_both'(A, B, Id, C) :-
++    Cell = cell(first),
++    call_cleanup(call(A), Det = true),
++    '$andpar_look'(Cell, Det, Id, C, State),
++    (   State == []
++    ->  !, fail
++    ;   '$andpar_answer'(State, B, Det, Id, C)
++    ).
++
++'$andpar_answer'('$andpar'(T, cell(S)), B, _, _, _) :-
++    S == [],
++    !,
++    copy_term(T, B).
++'$andpar_answer'('$andpar'(T, _), B, _, _, _) :-
++    copy_term(T, B).
++'$andpar_answer'('$andpar'(_, Cell), B, Det, Id, C) :-
++    '$andpar_look'(Cell, Det, Id, C, State),
++    State \== [],
++    '$andpar_answer'(State, B, Det, Id, C).
++
++%% a cell's state, the task asked where nobody has
++'$andpar_look'(Cell, Det, Id, C, State) :-
++    arg(1, Cell, S0),
++    (   '$andpar_ask'(S0, C)
++    ->  '$async_recv'(C, R),
++        '$andpar_got'(R, Id, S1),
++        (   Det == true
++        ->  State = S1
++        ;   nb_setarg(1, Cell, S1),
++            arg(1, Cell, State)
++        )
++    ;   State = S0
++    ).
++
++'$andpar_ask'(first, _).
++'$andpar_ask'(more, C) :-
++    '$async_send'(C, next, _).
++
++'$andpar_got'('$async'(ok, M), _, '$andpar'(B, cell(more))) :-
++    '$andpar_whole'(M, '$andpar_more'(B)).
++'$andpar_got'('$async'(closed), Id, State) :-
++    '$async_await'(Id, S),
++    '$andpar_ended'(S, State).
++
++'$andpar_ended'('$async'(failed), []).
++'$andpar_ended'('$async'(ok, M), '$andpar'(B, cell([]))) :-
++    '$andpar_whole'(M, '$andpar_task'(B)).
++'$andpar_ended'('$async'(error, Ball), _) :-
++    throw(Ball).
++
++%% a cyclic term crosses as its text, @(Template, Equations)
++'$andpar_whole'(@(T, Es), M) :-
++    !,
++    '$andpar_equal'(Es),
++    M = T.
++'$andpar_whole'(M, M).
++
++'$andpar_equal'([]).
++'$andpar_equal'([X = X|Es]) :-
++    '$andpar_equal'(Es).
+diff --git a/library/async/README.md b/library/async/README.md
+index 5830a9b..bd3feaf 100644
+--- a/library/async/README.md
++++ b/library/async/README.md
+@@ -770,6 +770,12 @@ host state to leave.
+   a syntax error where the text builtins say `resource_error(memory)`; and
+   a consult a task runs, which goes on past a clause there was no memory
+   to read, its ERROR said and the clause left out.
++* A string crosses as a string (3.93.0). Through 3.92.4 it was read on the
++  other side under `double_quotes`, whose default made it a list of codes.
++* `library(andpar)`'s `A & B` (3.93.0) runs B as a task beside A where the
++  two share no unbound variable. Each takes one of the world's 1024 tasks,
++  and none of its 64 channels: it uses the channel each task has of its own
++  (`'$async_own'/2`), which the task's end closes.
+ * 1024 tasks and 64 channels a world; a spawn copies nothing; a deadlock is
+   the world's error. A world is as wide as the threads the system gave it
+   (3.62.1): a worker refused its thread ends the count, and
+diff --git a/test/andpar.pl b/test/andpar.pl
+new file mode 100644
+index 0000000..f4b837f
+--- /dev/null
++++ b/test/andpar.pl
+@@ -0,0 +1,254 @@
++%% library(andpar) -- A & B, the conjunction whose goals run at the same time.
++%%
++%% WHAT IS WORTH CHECKING. That parallelism is INVISIBLE in the answers: every
++%% pair of a table of goals is asked as (A, B) and as A & B, and the two hold
++%% the same answers in the same order, or the same error. And that it is
++%% there at all, without a stopwatch: two goals that each wait for the other
++%% on a channel end only where both run at once, and as (A, B) are a
++%% deadlock. Then what `&' says it does where the comma does otherwise: B run
++%% once, A's other answers untried when B fails, a cut its goal's own.
++%%
++%%     cocolog -s test/andpar.pl        from the checkout root
++%%
++%% The world has as many workers as the machine has cores, so the sections
++%% are run again in children of one worker and of three.
++
++:- use_module('test/prelude.pl').
++:- use_module(library(andpar)).
++
++:- dynamic(ran/1).
++
++main :-
++    current_prolog_flag(argv, Argv),
++    (   Argv = [_, again|_]
++    ->  sections
++    ;   sections,
++        other_worlds
++    ),
++    checks_done.
++
++sections :-
++    reading, at_once, same_answers, in_order, when_asked, once_each,
++    failing, errors, nested, without_a_task.
++
++%% the goal in a world of its own, its answer the template's
++in_world(Goal, T, Got) :-
++    async_run(answer(Goal, T, _), answer(_, _, Got)).
++
++%% ---- the operator ------------------------------------------------------
++reading :-
++    section('the operator: 950, xfy, lent by the library'),
++    answer(( current_op(P, T, &) ), P-T, G1),
++    check('op(950, xfy, &)', G1, 950-xfy),
++    X = (a & b & c, d),
++    check('tighter than the comma, and to the right', X, ','(&(a, &(b, c)), d)).
++
++%% ---- both run ----------------------------------------------------------
++at_once :-
++    section('the two run at the same time where they share no variable'),
++    in_world(meet(par), met, G1),
++    check('two goals that wait for each other both end', G1, met),
++    ( catch(async_run(meet(seq)), error(E, _), true) -> true ; E = failed ),
++    check('as (A, B) the first waits for ever', E, resource_error(deadlock)),
++    ( catch(async_run(meet(shared)), error(E3, _), true) -> true ; E3 = failed ),
++    check('and as A & B where they share one', E3, resource_error(deadlock)),
++    in_world(( X = 1 & Y = X, Z = Y ), X-Z, G4),
++    check('B sees what A bound of theirs', G4, 1-1),
++    in_world(( V = f(_), V = f(W), W = 1, ( atom_length(abc, N) & M is W + 1 ) ), N-M, G5),
++    check('a variable bound by the time of the call is not shared', G5, 3-2).
++
++meet(How) :-
++    channel(C), channel(D),
++    A = ( channel_send(C, a), channel_recv(D, _) ),
++    B = ( channel_recv(C, _), channel_send(D, b) ),
++    meet(How, A, B).
++
++meet(par, A, B) :- A & B.
++meet(seq, A, B) :- A, B.
++meet(shared, A, B) :- ( A, V = V ) & ( B, V = V ).
++
++%% ---- the same answers --------------------------------------------------
++%%
++%% 24 goals, 576 pairs, each fresh: its answers gathered in the task's own
++%% engine by a failure-driven loop, where a wait gives the worker back, and
++%% by findall/3, where it cannot. A world has 1024 tasks and a pair may take
++%% several, so a world takes a sixteenth of the pairs.
++same_answers :-
++    section('A & B answers as (A, B) does, in its order'),
++    findall(D, ( between(0, 15, I), async_run(differ(loop, I, 16, _), differ(_, _, _, D0)), member(D, D0) ), Ds1),
++    check('576 pairs of goals, backtracked into', Ds1, []),
++    findall(D, ( between(0, 15, I), async_run(differ(all, I, 16, _), differ(_, _, _, D0)), member(D, D0) ), Ds2),
++    check('and inside findall/3', Ds2, []),
++    differ(all, 0, 1, Ds3),
++    check('and outside a world', Ds3, []).
++
++differ(How, I, K, Ds) :-
++    findall(A-B, ( g(A), g(B) ), Ps),
++    findall(P, ( nth0(N, Ps, P), N mod K =:= I ), Mine),
++    differing(Mine, How, Ds).
++
++differing([], _, []).
++differing([A-B|Ps], How, Ds) :-
++    gathered(How, ( A, B ), A-B, R1),
++    gathered(How, A & B, A-B, R2),
++    ( R1 =@= R2 -> Ds = Ds1 ; Ds = [A-B|Ds1] ),
++    differing(Ps, How, Ds1).
++
++gathered(How, G, T, R) :-
++    catch(gather(How, G, T, R), E, true),
++    ( var(E) -> true ; E = error(F, _) -> R = F ; R = ball(E) ).
++
++gather(all, G, T, R) :- findall(T, G, R).
++gather(loop, G, T, R) :-
++    S = s([]),
++    (   call(G), arg(1, S, L), nb_setarg(1, S, [T|L]), fail
++    ;   arg(1, S, L), reverse(L, R)
++    ).
++
++g(true).
++g(fail).
++g(( V = 1, V = V )).
++g(member(_, [a, b, c])).
++g(member(_, [])).
++g(throw(ball)).
++g(_ = f(_, _)).
++g(( V = f(W, W) ; V = W )).
++g(( T = f(T) )).
++g(( T = g(T, _) ; T = h(T) )).
++g(member(_-_, [p-_, _-q, r-s])).
++g(undefined_here(_)).
++g(_).
++g(( atom_string(abc, S), _ = S )).
++g(_ = '$VAR'(3)).
++g(_ = 'it''s\n').
++g(( member(X, [1, 2, 3]), Y is X * 2, Y > 2 )).
++g(( member(_, [1, 2]) & member(_, [u, v]) )).
++g(findall(A-B, ( member(A, [1, 2]) & member(B, [u, v]) ), _)).
++g(( member(X, [1, 2]), ( X =:= 1 -> true ; member(X, [2]) ) )).
++g(length(_, 2)).
++g(spin(12000)).
++g(( member(_, [x, y]), spin(6000) )).
++g(( ( _ = 1 ; _ = 2 ) & fail )).
++
++spin(0) :- !.
++spin(N) :- N1 is N - 1, spin(N1).
++
++in_order :-
++    section('Prolog''s order on backtracking'),
++    in_world(findall(X-Y, ( member(X, [1, 2]) & member(Y, [a, b, c]) ), L1), L1, G1),
++    check('each of B''s for each of A''s', G1, [1-a, 1-b, 1-c, 2-a, 2-b, 2-c]),
++    in_world(findall(X/Y/Z, ( member(X, [1, 2]) & member(Y, [a, b]) & member(Z, [p, q]) ), L2), L2, G2),
++    check('three goals', G2, [1/a/p, 1/a/q, 1/b/p, 1/b/q, 2/a/p, 2/a/q, 2/b/p, 2/b/q]),
++    in_world(sums(300, S), S, G3),
++    check('90 000 answers, B''s 300 kept for each of A''s', G3, 2038522500),
++    in_world(( ends(( _ = 1 & _ = 2 ), D4), ends(( _ = 1 & member(_, [1, 2]) ), D5) ), D4-D5, G4),
++    check('no choice point left where neither goal left one', G4, det-nondet).
++
++sums(N, Sum) :-
++    S = s(0),
++    (   between(1, N, A) & between(1, N, B),
++        arg(1, S, S0), S1 is S0 + A * B, nb_setarg(1, S, S1), fail
++    ;   arg(1, S, Sum)
++    ).
++
++ends(G, D) :- call_cleanup(G, Done = true), ( Done == true -> D = det ; D = nondet ), !.
++
++%% ---- B's answers are found as they are asked for ------------------------
++when_asked :-
++    section('B''s answers are found as they are asked for'),
++    in_world(( true & between(1, inf, X), X >= 20000, ! ), X, G1),
++    check('B with no last answer', G1, 20000),
++    in_world(once(( Y = 1 & ( Z = 1 ; repeat, fail ) )), Y-Z, G2),
++    check('B whose second answer never comes', G2, 1-1),
++    in_world(( findall(C, ( between(1, 150, C), once(( true & member(_, [1, 2, 3]) )) ), L), length(L, N) ), N, G3),
++    check('150 cut after B''s first of three, more than a world has channels', G3, 150).
++
++%% ---- B runs once -------------------------------------------------------
++once_each :-
++    section('B runs once, its answers kept for A''s others'),
++    retractall(ran(_)),
++    in_world(findall(X-Y, ( member(X, [1, 2, 3]) & noted(b, member(Y, [u, v])) ), L), L, G1),
++    check('three answers of A, two of B', G1, [1-u, 1-v, 2-u, 2-v, 3-u, 3-v]),
++    findall(R, retract(ran(R)), Rs),
++    check('B called once', Rs, [b]).
++
++noted(What, G) :- assertz(ran(What)), call(G).
++
++%% ---- failure -----------------------------------------------------------
++failing :-
++    section('a goal that fails'),
++    retractall(ran(_)),
++    in_world(( member(X, [1, 2, 3]), noted(X, true) ) & fail, yes, G1),
++    check('B fails: the conjunction does', G1, failed),
++    findall(R, retract(ran(R)), Rs),
++    check('and A''s other answers are not tried', Rs, [1]),
++    in_world(( member(P, [1, 2]), ( member(_, [a, b]) & P = 2 ) ), P, G3),
++    check('what stood before the conjunction is', G3, 2),
++    in_world(fail & ( repeat, fail ), yes, G4),
++    check('A fails: B, which never ends, is given up', G4, failed).
++
++%% ---- errors and cuts ---------------------------------------------------
++errors :-
++    section('an error is raised where the conjunction would raise it'),
++    in_world(true & throw(b), yes, G1),
++    check('B''s', G1, error(b)),
++    in_world(throw(a) & throw(b), yes, G2),
++    check('A''s before B''s', G2, error(a)),
++    in_world(fail & throw(b), yes, G3),
++    check('B''s is not met where A fails', G3, failed),
++    in_world(findall(X, ( true & ( member(X, [1, 2]) ; throw(z) ) ), _), yes, G4),
++    check('B''s after its answers', G4, error(z)),
++    in_world(( ( true & throw(deep) ) & true ), yes, G5),
++    check('from a conjunction in a conjunction', G5, error(deep)),
++    in_world(findall(X-Y, ( ( member(X, [1, 2]), ! ) & ( member(Y, [3, 4]), ! ) ), L6), L6, G6),
++    check('a cut is its goal''s own', G6, [1-3]),
++    in_world(findall(X-Y, ( member(X, [1, 2]) & ( member(Y, [3, 4]), ! ) ), L7), L7, G7),
++    check('and B''s leaves A its answers', G7, [1-3, 2-3]),
++    findall(X-Y, ( member(X, [1, 2]) & ( member(Y, [3, 4]), ! ) ), L8),
++    check('outside a world too', L8, [1-3, 2-3]).
++
++%% ---- conjunctions in conjunctions --------------------------------------
++nested :-
++    section('a tree of them'),
++    in_world(pfib(20, F), F, G1),
++    check('fib(20), in parallel down to 12', G1, 6765),
++    in_world(nfib(18, F2), F2, G2),
++    check('each inside a findall/3', G2, 2584).
++
++fib(N, F) :- N < 2, !, F = N.
++fib(N, F) :- A is N - 1, B is N - 2, fib(A, X), fib(B, Y), F is X + Y.
++
++pfib(N, F) :- N < 12, !, fib(N, F).
++pfib(N, F) :- A is N - 1, B is N - 2, pfib(A, X) & pfib(B, Y), F is X + Y.
++
++nfib(N, F) :- N < 12, !, fib(N, F).
++nfib(N, F) :-
++    A is N - 1, B is N - 2,
++    findall(X-Y, ( nfib(A, X) & nfib(B, Y) ), [X-Y]),
++    F is X + Y.
++
++%% ---- no task for B -----------------------------------------------------
++without_a_task :-
++    section('the plain conjunction where there is no task to be had'),
++    answer(( X = 1 & Y = 2 ), X-Y, G1),
++    check('outside async_run/1,2', G1, 1-2),
++    in_world(many(1500, 0, N), N, G2),
++    check('1500 in a world of 1024 tasks', G2, 3000),
++    in_world(cyclic_b(Z), Z, G3),
++    check('a cyclic B', G3, 1).
++
++cyclic_b(Z) :- T = f(T), ( Z = 1 & T = f(_) ).
++
++many(0, N, N) :- !.
++many(K, N0, N) :- ( X = 1 & Y = 1 ), N1 is N0 + X + Y, K1 is K - 1, many(K1, N1, N).
++
++%% ---- worlds of other sizes ---------------------------------------------
++other_worlds :-
++    section('all of it again in worlds of one worker and of three'),
++    cocolog(C),
++    forall(member(W, [1, 3]),
++           ( sh_join(['COCOLOG_GREEN_WORKERS=', W, ' ', C, ' -s test/andpar.pl -- again 2>&1'], Cmd),
++             shell(Cmd, Out, Exit, 120000),
++             format(atom(Says), 'green with ~w', [W]),
++             check(Says, Exit, 0),
++             ( Exit =:= 0 -> true ; format("~w~n", [Out]) ) )).
+diff --git a/test/async.pl b/test/async.pl
+index 931e6fa..e66279a 100644
+--- a/test/async.pl
++++ b/test/async.pl
+@@ -246,6 +246,7 @@ main :-
+     table_growth,
+     private_reads,
+     channels,
++    strings_cross,
+     failures,
+     shared_store,
+     shared_store_concurrent,
+@@ -2989,6 +2990,35 @@ barrier_run(Path, Out-Exit) :-
+     sh_join(['ulimit -v 4194304; COCOLOG_GREEN_WORKERS=4 ', C, ' run ', Path, ' main 2>&1'], Cmd),
+     shell(Cmd, Out, Exit, 60000).
+ 
++%% ---- a string crosses as a string (3.93.0) ----------------------------------
++%%
++%% A TEXT THAT CROSSES IS CANONICAL, and a string is written "..." in it: read
++%% under the reading machine's `double_quotes', whose default is codes, it
++%% reached the other side as a list. In a goal, in an answer, through a
++%% channel and in a ball; and the flag is the task's as it was, for a text
++%% the task itself reads.
++strings_cross :-
++    section('a string crosses between tasks as a string'),
++    atom_string(abc, S),
++    async_run(case_string(S, _), case_string(_, R)),
++    check('in the goal, the answer, a channel\'s message and a ball', R,
++          [string, string, string, string]),
++    async_run(atom_string(def, _), atom_string(_, H)),
++    kind_of(H, KH),
++    check('and back to the host', KH, string),
++    async_run(case_flag(_), case_flag(F)),
++    check('and a "..." a task reads itself is what its flag says', F, [0'a, 0'b]).
++
++case_string(S, [K1, K2, K3, K4]) :-
++    kind_of(S, K1),
++    go(atom_string(def, _), F1), await(F1, atom_string(_, S2)), kind_of(S2, K2),
++    channel(C), go(channel_send(C, S), _), channel_recv(C, S3), kind_of(S3, K3),
++    go(throw(S), F4), catch(await(F4), S4, true), kind_of(S4, K4).
++
++case_flag(T) :- go(term_to_atom(_, '"ab"'), F), await(F, term_to_atom(T, _)).
++
++kind_of(X, K) :- ( string(X) -> K = string ; K = X ).
++
+ %% ---- the lines the workers share (3.78.17 to 3.78.19) ----------------------
+ %%
+ %% EIGHT TASKS THAT SHARE ONE LOOP TAKE THE TIME OF EIGHT WITH A COPY EACH,
+diff --git a/test/run.pl b/test/run.pl
+index ecfd6ae..fa93c47 100644
+--- a/test/run.pl
++++ b/test/run.pl
+@@ -251,7 +251,7 @@ raised_tail(_, Text) :-
+ %%           damaged store said to be
+ pl_names([files, trace, backtrace, cyclic, window, journal, vacuum, repl, script, tunnel, reconsult, tensors,
+           'torch-graph', 'torch-grad', 'torch-replay', tensorflow, library, bigint,
+-          'zigurat-lib', tcp, engine, errors, gc, meter, thread, process, text, regex, os, signal, async, kbs, http,
++          'zigurat-lib', tcp, engine, errors, gc, meter, thread, process, text, regex, os, signal, async, andpar, kbs, http,
+           curl, ray, clay, stream, numpy, opencv, hex, astar, serialize, flowchart, flowdebug, httpd, 'httpd-tls', websocket, crypto,
+           cowork,
+           tls, 'zigurat-tls', tutorials, colab, lint, static, argv, string, units, langs, tokens,
+diff --git a/test/tutorials.pl b/test/tutorials.pl
+index adbbdab..323ac24 100644
+--- a/test/tutorials.pl
++++ b/test/tutorials.pl
+@@ -2,7 +2,7 @@
+ %%
+ %%   basics/   eleven files, one process each, goal `main'. No library, no
+ %%             database, no build flag.
+-%%   library/  fifty-seven files, one process each, goal `main'. Tier 2
++%%   library/  fifty-nine files, one process each, goal `main'. Tier 2
+ %%             needs $COCOLOG_LIBRARY, which the runner sets.
+ %%   opencv/   twenty-three files, one process each, goal `main', from the
+ %%             repo root; the dnn two end early without their models.
+diff --git a/tools/cocolint/index.pl b/tools/cocolint/index.pl
+index 7b24cf1..59be592 100644
+--- a/tools/cocolint/index.pl
++++ b/tools/cocolint/index.pl
+@@ -6,7 +6,7 @@
+ %%
+ %% THE COCOLOG REWRITE OF index.py, and the Python is gone.
+ %%
+-%% Nothing here is written by hand except the thirty-five capability rows and
++%% Nothing here is written by hand except the thirty-seven capability rows and
+ %% the eight exemplar rows, and the builder validates every path and every
+ %% anchor those name. IN PYTHON THEY WERE LIST-OF-DICT LITERALS; here they are
+ %% CLAUSES, which is the shape they should always have had -- `listing(ix_capability/5)'
+@@ -147,7 +147,7 @@ ix_surface_row(Tier0, Dir, Rel, Abs, json(Row)) :-
+     ix_header_block(Src, Header),
+     length(Header, HB),
+     ix_heads(Abs, Heads),
+-    length(Heads, NH),
++    ix_public_count(Heads, NH),
+     ix_documented(Src, Heads, Doc),
+     (   Tier =:= 1
+     ->  Import = @(null)
+@@ -157,6 +157,14 @@ ix_surface_row(Tier0, Dir, Rel, Abs, json(Row)) :-
+     Row = [ path-Rel, module-Mod, tier-Tier, kind-pl, import-Import,
+             header-HeaderA, header_bytes-HB, documented-Doc, heads-NH ].
+ 
++%% A `$' NAME IS NO PART OF A SURFACE (3.93.0): it is the library's own by
++%% its spelling, no header lists it, and counted they made library(andpar)
++%% -- one operator, which is no head this reader knows, over a dozen of
++%% them -- a library that hides its surface.
++ix_public_count(Heads, N) :-
++    findall(H, ( member(H, Heads), \+ sub_atom(H, 0, _, _, '$') ), Hs),
++    length(Hs, N).
++
+ %% The leading run of %% lines: the file's own account of itself. Ends at the
+ %% first line that is not a %% comment, blank lines inside it kept, trailing
+ %% blanks trimmed.
+@@ -563,6 +571,11 @@ ix_capability(sockets, [socket, tcp, listen, connect, port],
+ ix_capability(threads, [thread, concurrent, worker, parallel, channel, crew, pool,
+                         'green thread', goroutine, async, await, yield, cooperative],
+               [thread, cowork, async], ['bulk KB write'], local).
++ix_capability('independent goals at the same time',
++              ['and-parallel', 'and-parallelism', 'parallel conjunction', '&',
++               'independent goals', 'fork join', 'fork-join', 'divide and conquer',
++               ciao],
++              [andpar, async], ['tier-2 library'], local).
+ ix_capability(processes, [subprocess, spawn, exec, 'shell out'],
+               [process], ['tier-2 library'], local).
+ ix_capability('the knowledge base',
+diff --git a/tutorials/library/62-andpar.pl b/tutorials/library/62-andpar.pl
+new file mode 100644
+index 0000000..6bb77b1
+--- /dev/null
++++ b/tutorials/library/62-andpar.pl
+@@ -0,0 +1,155 @@
++%% LIBRARY 62 -- library(andpar): A & B, two goals at the same time
++%%
++%%     ./cocolog run tutorials/library/62-andpar.pl main
++%%
++%% TIER 2, clauses over library(async)'s green tasks (lesson 54): nothing to
++%% build.
++%%
++%%     :- use_module(library(andpar)).
++%%     A & B            Ciao's parallel conjunction; op(950, xfy, &)
++%%
++%% A & B IS (A, B) WHOSE GOALS MAY RUN AT ONCE. As it is called it looks
++%% whether A and B share an unbound variable. Where they share none, B runs
++%% as a green task and A in place; where they share one, it is the plain
++%% conjunction. The answers are the same either way, in the same order.
++%%
++%% IT IS PARALLEL INSIDE async_run/1,2, where green tasks live. Outside it
++%% A & B is the plain conjunction: the same answers, one after the other.
++
++:- use_module(library(andpar)).
++
++main :-
++    lesson_operator,
++    lesson_at_once,
++    lesson_order,
++    lesson_shared,
++    lesson_failure,
++    lesson_once,
++    lesson_fib,
++    format("~ndone~n").
++
++%% a goal run in a green world, and the answer it gave: async_run/2 answers
++%% a copy of the goal, and the goal here is a call of a helper below whose
++%% first argument is the answer
++in_world(Name, R) :-
++    G =.. [Name, _],
++    async_run(G, Done),
++    arg(1, Done, R).
++
++%% ---- the operator -------------------------------------------------------
++lesson_operator :-
++    format("~n-- the operator comes with the library~n"),
++    X = (a & b, c),
++    X = ','(L, _),
++    must('tighter than the comma: the left of (a & b, c)', L, a & b).
++
++%% ---- at the same time ---------------------------------------------------
++%%
++%% Each goal waits on a channel for what the other sends. One after the
++%% other the first would wait for ever.
++lesson_at_once :-
++    format("~n-- the two goals run at the same time~n"),
++    in_world(met, R1),
++    must('each waited for the other', R1, ping-pong),
++    ( catch(async_run(met_in_turn(_)), error(E, _), true) -> true ; E = none ),
++    must('the comma cannot do that', E, resource_error(deadlock)).
++
++met(X-Y) :-
++    channel(C), channel(D),
++    ( channel_send(C, ping), channel_recv(D, Y) ) &
++    ( channel_recv(C, X), channel_send(D, pong) ).
++
++met_in_turn(X-Y) :-
++    channel(C), channel(D),
++    ( channel_send(C, ping), channel_recv(D, Y) ),
++    ( channel_recv(C, X), channel_send(D, pong) ).
++
++%% ---- the answers --------------------------------------------------------
++lesson_order :-
++    format("~n-- the answers are the conjunction's, in Prolog's order~n"),
++    in_world(pairs, R1),
++    must('each of B''s for each of A''s', R1, [1-a, 1-b, 2-a, 2-b]),
++    in_world(far, R2),
++    must('B is asked for one answer at a time, so it may have no last', R2, 1000).
++
++pairs(L) :- findall(X-Y, ( member(X, [1, 2]) & member(Y, [a, b]) ), L).
++
++far(N) :- true & between(1, inf, N), N >= 1000, !.
++
++%% ---- a shared variable --------------------------------------------------
++lesson_shared :-
++    format("~n-- goals that share an unbound variable run one after the other~n"),
++    in_world(shared, R1),
++    must('Y > X waits for X', R1, [1-2, 1-3, 2-3]),
++    in_world(bound, R2),
++    must('X is bound by the time of this call, so nothing is shared', R2, 10-7).
++
++shared(L) :-
++    findall(X-Y, ( member(X, [1, 2, 3]) & ( member(Y, [1, 2, 3]), Y > X ) ), L).
++
++bound(A-B) :- X = 5, ( A is X * 2 & B is X + 2 ).
++
++%% ---- failure ------------------------------------------------------------
++lesson_failure :-
++    format("~n-- a B that fails ends the conjunction at once~n"),
++    in_world(tried, R1),
++    must('the first answer of A was enough to know', R1, [1]),
++    in_world(raised, R2),
++    must('an error of B''s is raised where the comma would raise it', R2, oops).
++
++tried(L) :-
++    nb_setval(tried, []),
++    (   ( member(X, [1, 2, 3]), nb_getval(tried, L0), nb_setval(tried, [X|L0]) ) & fail
++    ->  true
++    ;   nb_getval(tried, L)
++    ).
++
++raised(E) :- catch(true & throw(oops), E, true).
++
++%% ---- once ---------------------------------------------------------------
++lesson_once :-
++    format("~n-- B runs once, its answers kept for A's others~n"),
++    in_world(counted, R),
++    must('three answers of A, and B was called this often', R, 1).
++
++counted(N) :-
++    nb_setval(calls, 0),
++    findall(x, ( member(_, [1, 2, 3]) & called(_) ), Xs),
++    length(Xs, 6),
++    nb_getval(calls, N).
++
++called(Y) :- nb_getval(calls, N), N1 is N + 1, nb_setval(calls, N1), member(Y, [a, b]).
++
++%% ---- where it pays ------------------------------------------------------
++%%
++%% A & B costs about a tenth of a millisecond and a world has 1024 tasks,
++%% so a recursion goes on with the comma below some size.
++lesson_fib :-
++    format("~n-- divide and conquer, with a comma below 15~n"),
++    in_world(fib20, R1),
++    must('fib(20)', R1, 6765),
++    pfib(20, R2),
++    must('the same clause outside a world', R2, 6765).
++
++fib20(F) :- pfib(20, F).
++
++pfib(N, F) :- N < 15, !, fib(N, F).
++pfib(N, F) :-
++    A is N - 1, B is N - 2,
++    pfib(A, X) & pfib(B, Y),
++    F is X + Y.
++
++fib(N, F) :- N < 2, !, F = N.
++fib(N, F) :- A is N - 1, B is N - 2, fib(A, X), fib(B, Y), F is X + Y.
++
++%% ---- the helper every lesson here carries ------------------------------
++%% REPEATED ON PURPOSE, in every file: a tutorial you can copy anywhere
++%% and run. `must/3' IS WHY THESE FILES ARE TESTS: every claim is a goal
++%% that has to hold, and `main' FAILS, naming both answers, where one
++%% does not.
++must(Label, Got, Want) :-
++    (   Got == Want
++    ->  format("   ~w = ~q~n", [Label, Got])
++    ;   format("   ~w = ~q  BUT THIS LESSON SAYS ~q~n", [Label, Got, Want]),
++        fail
++    ).
+diff --git a/tutorials/library/README.md b/tutorials/library/README.md
+index e075251..20805dd 100644
+--- a/tutorials/library/README.md
++++ b/tutorials/library/README.md
+@@ -85,6 +85,7 @@ nothing, which is why none is written anywhere in this repository.
+ | 59-replicate | `library/replicate.pl` | a knowledge base, and the work suspended in it, kept in a second store: a query two turns into its work in one embedded store, `rep_sync/4` carrying it whole into another (`cocolog dump` and `cocolog restore`: clauses, the suspended machine chunk for chunk, the answers its turns found), `rep_same/2` holding the two byte for byte, a dump cut short refused with the replica as it was, and the first store lost: a pool finishes the query on the replica, every answer once in Prolog's order | `process`, `stream`; a binary with the embedded store (the default `make`) |
+ | 60-outbox | `library/outbox.pl` | an effect a turn asks for, made after the turn commits: a query whose turns put three invoices as rows of their own transaction (`outbox_put/2`, compiled in), a dispatcher of its own delivering them (`outbox_deliver/3`), a delivery the receiver turns down given back for the next round, a dispatcher killed after it sent a mail and before its mark followed by one that sends it again -- at least once, under one key the receiver knows it by -- the same effect asked for again the same row, and the delivered rows forgotten | `process`, `stream`; a binary with the embedded store (the default `make`) |
+ | 61-random | `lib/swipl/random.pl` | swipl's library(random), Random numbers: its 16 exports, each claim a goal and the answers swipl 9.0.4 gives it (38 claims, written by the reasoning from the task's specification) | nothing to load: the first call of an export reads the library, as swipl's autoloader does |
++| 62-andpar | `library/andpar.pl` | Ciao's `A & B`, two goals at the same time: two that wait for each other, which the comma cannot run; the comma's answers in the comma's order, a B with no last answer among them; goals that share an unbound variable run in turn; a B that fails ending the conjunction at A's first answer; B run once; and a Fibonacci that goes on with a comma below 15 | nothing to build (green tasks, lesson 54) |
+ 
+ 22 is the introduction to torch; `../tensor/` is the collection. 37 is the
+ odd one out and says so in its header: cocolint is a TOOL under
