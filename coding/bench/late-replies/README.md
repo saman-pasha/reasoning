@@ -50,7 +50,8 @@ model at 20 s and OpenCode's limit at 5 s it gave up before the reply was ready.
 
 Codex 0.180.0 does not count the wait for a reply to begin. The source on its main branch does
 (`stream_idle_timeout_ms`, 300 s where none is set; read on 2026-12-24, not run), so the configuration sets that
-to an hour too.
+to an hour too. A relay that gives 0.180.0 the head of each reply at once makes it count that wait: with a limit of
+3 s and a model of 8 s its third request had the kept reply, and its tool ran once.
 
 With a server that says nothing for 330 s and for 700 s, in the endpoint's place, OpenCode with no limit had
 its reply after 330 s and after 700 s, each by one request.

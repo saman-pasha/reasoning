@@ -62,7 +62,9 @@ Codex 0.180.0 lost nothing in the same test, on 2.106.0 too: it waited 340 s wit
 The source on its main branch counts this wait as well, 300 s where nothing is set (read on
 2026-12-24, not run). So its configuration and its installers have a setting too
 (`stream_idle_timeout_ms = 3600000`). Where something between them cuts its connection, Codex
-asks again, and it has the kept reply.
+asks again, and it has the kept reply. So had 0.180.0 where a relay made it count this wait
+too, with a limit of 3 s and a model of 8 s: its third request had the reply, and its tool
+ran once.
 
 **Found on the way, and repaired too.** These faults are older:
 
@@ -73,8 +75,8 @@ asks again, and it has the kept reply.
   error, and it asks again itself.
 - **OpenCode's sessions had no titles.** Since 2.93.0 the endpoint makes a title itself, by
   rule and with no model call. OpenCode asks for it as a stream, and the endpoint could not
-  make a stream of its own title: each such request ended with a 502. The test had asked for
-  it without a stream.
+  make a stream of its own title: each such request ended with a 502, and OpenCode asked
+  again at each prompt. The test had asked for it without a stream.
 - **The model's thinking was forgotten in a long session.** The endpoint remembers it, and
   puts it back into the agent's next requests. After 200 entries, one or two a reply, it
   dropped each new one, for each later session too. In the longest real session that was at
@@ -92,9 +94,11 @@ another's reply. The third saw that one line in the agent's configuration cures 
 red on their own checks. Endpoint 474 checks, coding 318, version green. No model was called.
 
 Four reviewers, language models that the session ran, tried to break the change, and four
-more checked what they found. In 147 questions by clients that left and came back, each had
-its own reply, and the model was asked once for each. Two OpenCode sessions at one time, at
-the real times and with no setting, both had their reply, after 1,074 s and four model calls.
+more checked what they found. In five runs, clients that left at random and came back asked
+147 questions. The endpoint passed over 103 requests and gave 18 kept replies; each question
+had its own reply, and the model was called once for each. Two OpenCode sessions at one time,
+at the real times and with no setting, both had their reply, after 1,074 s and four model
+calls.
 The reviewers found the older faults above, and that an earlier form of this text said too
 much about the cost. What they found and is not done is in NOTDONE.md.
 

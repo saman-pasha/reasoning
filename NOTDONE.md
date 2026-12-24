@@ -10,9 +10,10 @@ out of this file; when a release finds a new one, it comes here.
   seconds, for the same reply (`coding/endpoint/again.pl`). In four runs of `reasoning/auto`
   the functions of the first request took 8 to 17 calls. To try: ask before each further call
   whether the client has left, and give it a few seconds to come back before the work ends.
-  And where that request's reply calls a tool, the reads that keep the model's cache begin
-  all the same (`ep_keep_start/3`, `coding/endpoint/keepalive.pl`): twelve in 48 minutes, each
-  at a twentieth of the input price. To do: begin them when the kept reply is taken.
+  The reads that keep the model's cache go on after a stop too, twelve in 48 minutes at most
+  (`coding/endpoint/keepalive.pl`). That is by design: together they cost 0.6 of the prompt's
+  input price, and to write the prompt to the cache again costs 1.25. They are lost only where
+  the user never writes in that session again.
 - **Two agents on one endpoint** (found by the review of 2.106.0; the faults are older).
   - A tool's time is not measured when another session asks while the tool runs: each
     request drops the calls that are in hand, of every session (`ep_time_results/1`,
