@@ -5,6 +5,10 @@ results as P and Q, the names given by chance, and ran the same programs over bo
 refute each finding. P was M2 and Q was E2; the names here are the arms'. `findings.json` has each
 finding whole (what was expected, what came, the command) with its verdict, `programs/` the programs.
 
+The review took 1 h 55 min (2026-12-24, 10:09 to 12:04 UTC) and 3,419,161 tokens of six language
+models, over both results. Probes: 27,400 inside a world (26,590 of them random goals), 105 outside
+one, 72 on many and long goals, 70 on the texts.
+
 ## The separate faults
 
 Findings of two or more reviewers that are one fault are joined here; its weight is the heaviest that a

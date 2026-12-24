@@ -22,33 +22,54 @@ own (mount, process and network namespaces): no other checkout, no later commit,
 no earlier session, no network but the measuring pass-through. The endpoint was
 2.105.0 with its defaults and an empty store.
 
-| | E2: the endpoint | M2: the model alone | M2 / E2 |
-|---|---|---|---|
-| cost | $3.88 | $4.49 | 1.16 |
-| all tokens | 5,880,003 | 4,460,479 | 0.76 |
-| output tokens | 64,145 | 37,364 | 0.58 |
-| model calls | 30, nine of them the cache's keep-alive | 17 | 0.57 |
-| time, prompt to end | 3,289 s | 1,004 s | 0.31 |
-| 51 checks written before the runs, 12 runs each | 49 | 50 | |
-| serious faults that a blind review found and proved | **1** | 6 | |
-| faults of middle weight, the same way | **4** | 9 | |
-| of four blind reviewers, who would take it | **3** | 1 | |
+| | E2: the endpoint | M2: the model alone |
+|---|---|---|
+| **serious faults of its own** | **1** | 6 |
+| middle faults of its own | **4** | 9 |
+| small faults of its own | **11** | 12 |
+| of four blind reviewers, who would take it | **3** | 1 |
+| 51 checks written before the runs, 12 runs each | 49 | **50** |
+| cost | **$3.88** | $4.49 |
+| tokens of the calls that did the work | **3,643,031** | 4,460,479 |
+| all tokens, with nine calls that keep the cache | 5,880,003 | **4,460,479** |
+| time at work | 1,778 s | **1,004 s** |
+| time, prompt to end | 3,289 s, five waits of 302 s in it | **1,004 s** |
 
-So at equal effort the endpoint makes the agent neither cheaper by much nor faster.
-It makes it more careful. The checks written before the runs find the results equal; a
-blind review (four reviewers who did not know the arms, some 27,600 probes, each finding
-run again by another who tried to refute it, 71 of 74 stood) found one serious fault in E2's library and six
-in M2's: M2 finds B's later answers by running B again and opens a world of its own for
-each call outside one, so it loses answers with no word where the caller changes what B
-reads, and an autoloaded builtin, a capture, an inference limit or a failing A go wrong
-there. E2 runs B once, and is the plain conjunction outside a world, which it says.
+**At equal effort the endpoint gave fewer serious faults for less money.** The checks
+written before the runs find the two equal. A blind review (four reviewers who did not
+know the arms, some 27,600 probes, each finding run again by another who tried to refute
+it, 71 of 74 stood) found one serious fault in E2's library and six in M2's; five middle
+faults are in both. M2 finds B's later answers by running B again, and opens a world of
+its own for each call outside one. So it loses answers with no message where the caller
+changes what B reads, and an autoloaded builtin, a capture, an inference limit or a
+failing A go wrong outside a world. E2 runs B once, and is the plain conjunction outside
+a world, which it says. Both had seen that this needs a channel a conjunction and that a
+world has 64: M2 went round the limit, E2 took it out of the engine.
 
-What the money was: M2 paid $1.47 for one lapse of the five minutes' cache behind a
-tool call of six minutes; the endpoint's keep-alive (2.98.0) cost $0.45 and had no
-lapse. Without that lapse M2 is the cheaper one ($3.09). E2 read 456,628 characters
-of tool output and M2 232,562: E2 chose to change the engine (a channel of its own
-for each task, strings that stay strings between tasks) and read it for that. 551 of
-E2's 3,289 s were the model's, the rest builds and tests.
+**Its work needed less of the model**: 18 % fewer tokens in the calls that did the work,
+and half as many new prompt tokens (292,362 against 595,037). The digest stands for
+CLAUDE.md (a first prompt of 12,482 tokens, not 177,475), and the keep-alive held the
+cache over two tool runs of more than five minutes. M2 lost its cache once, for $1.37;
+without that it would have cost $3.12.
+
+**A fault of the endpoint hid its speed.** Five times nothing ran for 302 s after a tool
+had ended. The process that keeps the cache (2.98.0) inherits the client's connection
+and holds it open, so the client's next request goes where nobody reads it, until the
+client gives up after 300 s. The same fault took 4 h 37 min of the 9 h 17 min of
+2026-12-22's cicilang run. The cause is proved with a stub, and the repair, one word, is
+tried in a copy; it is not in the endpoint yet (NOTDONE.md). Without the waits the same
+run is 1,778 s, $3.59 and 4,395,607 tokens (calculated).
+
+**This conclusion was written twice.** The first version put cost and time first, and
+said that the endpoint makes the agent "neither cheaper by much nor faster". The owner:
+"Your conclusion has hidden values of reasoning endpoint", and sent a reading of the
+benchmark by another company's agent. Each point was checked. Taken in: quality first,
+the kinds of the faults, the two layers of checking, what the next benchmark is to
+measure. Corrected: each result's own serious and middle faults are 67 % fewer, not
+80 %, and 50 % with those that both have. Not taken in: that the endpoint caused it,
+which one run cannot show. Then two reviewers of the new text (language models), one for
+the owner's side and one against it, each found the waits in the session's time stamps.
+The first version had counted them as "builds and tests".
 
 The first round's results were put through the same 51 checks: E1 with its own fix
 is right in 42, M in 47. The first round had said that the one passes what the other

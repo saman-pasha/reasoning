@@ -24,11 +24,12 @@ in the result.
 
 | claim | evidence | what it does not show |
 |---|---|---|
-| less of the model | **not shown.** Same prompt, model and effort (low), `implement AND-Parallelism`: $3.88 and 5.88 M tokens through the endpoint, $4.49 and 4.46 M alone, and 3.3 times the time (coding/bench/and-parallelism/round2). The first round's $1.42 against $10.42 had effort low against high | one task, one run an arm; the cost's difference is less than one lapse of the cache |
-| a better result for the money | the same benchmark: 49 and 50 of 51 checks written before the runs; then a blind review (four reviewers, some 27,600 probes, every finding run again by another who tried to refute it): one serious fault in the endpoint's result, six in the model alone's; three of the four would take the endpoint's | the same one run; the reviewers were language models, their findings each shown by a program |
+| a better result for less money | **seen in one fair run.** `implement AND-Parallelism`, the same prompt, model and effort (low): one serious fault of its own in the endpoint's code and six in the model alone's, serious and middle together 5 against 15 (five more middle ones are in both), for $3.88 against $4.49 (coding/bench/and-parallelism/round2). 51 checks written before the runs had found the two equal (49 and 50). A blind review found the difference: four reviewers, some 27,600 probes, each finding tried again by another | one task, one run an arm; the difference in cost is less than the model alone's one loss of the cache ($1.37); eight of its 15 faults are in what the endpoint's result does not do (parallel outside `async_run/1,2`); the reviewers were language models |
+| less of the model | in the same run the calls that did the work used 18 % fewer tokens (3.64 M against 4.46 M) and half as many new prompt tokens (292,362 against 595,037): the digest, and a cache that is not lost. With the keep-alive's cheap reads it is 5.88 M, two thirds of these reads made in the waits below | the same one run |
+| less time | **not shown.** 1,778 s of work against 1,004 s. And 1,511 s of waits in which nothing ran: a fault of the endpoint since 2.98.0, its cause proved (NOTDONE.md) | the time with the fault repaired |
 | the repository's rules met | the closing check, the claims, the digest (2.85.0 to 2.97.0); E1's run missed one rule the digest left out | |
 | faults found and mended | E1's two faults found by a review from outside, mended by its own session told only the symptoms (E1F, 14 calls); 2.101.0's review, with no model, found in cicilang's 1.6.194 the fault that the session's own probes (a language model, not a person) found in the same hour, and thirteen more | no agent's turn has had the review yet |
-| waits cost less | keep-alive reads (2.98.0), timeouts from measured times (2.99.0) | |
+| waits cost less | keep-alive reads (2.98.0): over two tool runs of more than five minutes the second round's endpoint lost no cache, and the model alone paid $1.37 for one lapse; timeouts from measured times (2.99.0) | 2.98.0 also brought the wait of 302 s, and 2.99.0 measured it as the tools' time (NOTDONE.md) |
 | the user knows what happens | the status lines and `/status` (2.100.0) | |
 
 **New in 2.101.0: the review is the loop's.** Where the agent's turn ends, the
@@ -37,15 +38,27 @@ the change against the reference and the tree the work began at, makes each
 finding small, and gives them back; the turn ends when nothing is found or
 after the rounds set (`coding/repo/review.pl`, `coding/endpoint/review_turn.pl`).
 
-**Next for Goal A**, from the second round's calls: what one look-up may bring
-back is bounded (E2 read two answers of 51,000 characters in one step, and its
-prompt grew from 12,482 to 290,037 tokens, so the digest's saving was gone by the
-sixth call); the proof that the endpoint's notes ask for costs less time (2,700 of
-E2's 3,289 s were builds and tests, one after the other); then the two arms three
-times each, since one run says little (asked for first: some $8 a pair).
+**Next for Goal A**, from the second round:
 
-**Is Goal A reached?** (2026-12-24) No. The endpoint makes the agent more careful,
-and it has not been shown to make it more efficient.
+1. **Repair the wait of 302 s** after a tool run of 2 s to 5 min. It took about half of
+   the time of both runs made since 2.98.0. The repair is one word, tried in a copy.
+2. **Look for what nobody thought of, inside the agent's turn.** Six of the seven
+   serious faults show only in a context that neither agent tried: data changed between
+   two answers, a captured output, a limit around the call, a nested search with no end,
+   a library loaded at the first call, a large argument. The endpoint's review (2.101.0)
+   is the place to try them; so far it judges only a compiler.
+3. **Fewer tokens for a look-up**: a bound on what one brings back.
+4. **The next benchmark measures what is left**: the serious and middle faults that a
+   blind review finds after each agent says that it has finished, and the cost and the
+   time until none is left. Three runs an arm.
+
+**Is Goal A reached?** (2026-12-24) Not proven yet, but the first fair run speaks for it
+in each of the three points that the owner names. Less use of the model: 18 % fewer
+tokens for the work, 13 % less money. Awareness of the repository: both agents saw a
+limit of the engine, and the endpoint's removed it. Fewer defects: 5 serious and middle
+ones against 15. One run is no proof. It is reached when three runs an arm, on two
+tasks, show the same. The time is none of the three points, and it is open: 1.8 times as
+long, without the waits.
 
 ## Goal B: the reasoning engineers the software itself
 

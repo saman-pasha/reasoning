@@ -9,54 +9,70 @@ reasoning around each of its model calls (`coding/endpoint/`).
 What it is for, how each goal is measured and what is proven of it is in
 [GOALS.md](GOALS.md).
 
-## Accepted achievement: a Cocolog feature through the reasoning endpoint
+## Accepted achievement: fewer serious faults for less money
 
-One feature, `implement AND-Parallelism`, asked of the agent OpenCode on the
-same Cocolog checkout (4242705, 3.92.4), through the reasoning endpoint and
-through the model alone, twice. **The second round (2026-12-24) is the fair one:
-both arms got the same prompt, the same model and the same effort (low), and
-neither could see an earlier solution.**
+Cocolog is a system for the language Prolog, where one question can have many answers.
+The task for the agent OpenCode was `implement AND-Parallelism`: a library that runs two
+independent questions at the same time and gives the same answers as one after the
+other. **E2** worked through the reasoning endpoint. **M2** was the model alone. The
+prompt, the model, the effort (low) and the start (Cocolog 3.92.4, 4242705) were the
+same, and neither could see an earlier solution. One run each, 2026-12-24.
 
-| second round | **E2**: reasoning endpoint 2.105.0 + model | **M2**: the model alone | M2 / E2 |
-|---|---|---|---|
-| cost | **$3.88** | $4.49 | 1.16 |
-| all tokens | 5,880,003 | **4,460,479** | 0.76 |
-| model calls | 30 (9 of them one token, to keep the cache) | **17** | 0.57 |
-| output tokens | 64,145 | **37,364** | 0.58 |
-| time, prompt to end | 3,289 s | **1,004 s** | 0.31 |
-| the 51 checks written before the runs | 49 | **50** | |
-| serious faults that a blind review found and proved | **1** | 6 | |
-| faults of middle weight, the same way | **4** | 9 | |
-| of four blind reviewers, who would take it | **3** | 1 | |
-| Cocolog's `lint` case, own test, lesson | green | green | |
+| | **E2**: reasoning endpoint 2.105.0 + model | **M2**: the model alone |
+|---|---|---|
+| **serious faults of its own** | **1** | 6 |
+| middle faults of its own | **4** | 9 |
+| of these 5 and 15: a wrong result with no message | **1** | 7 |
+| of these 5 and 15: it never ends, or cannot be stopped | **0** | 3 |
+| blind reviewers who would take it | **3 of 4** | 1 of 4 |
+| cost | **$3.88** | $4.49 |
+| tokens of the calls that did the work | **3,643,031** | 4,460,479 |
+| all tokens, with the cheap reads that keep the cache | 5,880,003 | **4,460,479** |
+| time at work | 1,778 s | **1,004 s** |
+| time with five waits, a fault of the endpoint (below) | 3,289 s | **1,004 s** |
+| the 51 checks written before the runs | 49 | **50** |
 
-**What it shows.** At the same effort the endpoint does not make the agent
-cheaper by much (13 %), and it makes it slower (3.3 times) and more talkative (32 %
-more tokens). It makes it more careful: the model alone built a library that finds B's
-later answers by running B again, and so loses answers with no word in ordinary
-programs; the endpoint's runs B once. That is one run an arm, and no proof of either.
+- **Ordinary checks do not show the difference. A blind review does.** The results pass
+  49 and 50 of the 51 checks. Then four reviewers, who did not know which result was
+  which, ran some 27,600 probes over both. Another reviewer tried to refute each
+  finding, and 71 of 74 stood. Five more middle faults are in both results, and three of
+  these can make a program hang.
+- **The model alone left the more dangerous faults.** With M2 a loop over a table can
+  miss a row, a job can be taken from its list and lost, and the output of a program can
+  disappear while the program reports success. No message says so. In an ordinary
+  program, which starts no tasks itself, M2 has all six serious faults and E2 has none:
+  there E2 runs the two questions one after the other, right but with no gain in speed.
+  E2's one serious fault ends in an error message, after a long wait.
+- **The difference is in the design.** To keep the second question at its place between
+  two answers, the library needs a channel for each pair, and a run of Cocolog has 64
+  channels in all. Both agents saw this. M2 went round the limit: it asks the second
+  question a second time to get its later answers. E2 removed the limit. M2's first two
+  serious faults come from this one step.
+- **The endpoint's work needed less of the model.** The calls that did the work used
+  18 % fewer tokens than the model alone, and half as many new ones (292,362 against
+  595,037). Two functions of the endpoint do this. A digest stands in place of the
+  repository's long notes: the first prompt was 12,482 tokens, not 177,475. And the
+  endpoint keeps the model's cache while a tool runs: M2 lost its cache once, sent
+  284,408 tokens again, and paid $1.37 for it.
+- **A fault of the endpoint hid its speed.** Five times nothing ran for 302 s after a
+  tool had ended. The cause is known (NOTDONE.md, first item). Without these waits the
+  same run is 1,778 s, $3.59 and 4,395,607 tokens (calculated).
 
-The first round (2026-12-21), another model, the endpoint 2.95.0:
+**What this does not show.** One run each is no proof that the next run gives the same.
+The endpoint took 1.8 times as long, without the waits too. Neither result is finished:
+E2 has a serious fault to repair, and M2 has six. M2 runs in parallel in ordinary
+programs, 3.2 to 4.0 times faster where each question has one answer, and E2 does not.
+Without its one loss of the cache M2 would have cost $3.12. The reviewers were language
+models. The endpoint's rules were improved after a first round of this same task, and
+one run cannot show that they caused the better design.
 
-| first round | **E1 + E1F**: endpoint + model (effort low), with its fix | **M**: the model alone (effort high) | M / (E1 + E1F) |
-|---|---|---|---|
-| cost | **$1.42** | $10.42 | 7.3 |
-| all tokens | **1,565,196** | 27,658,653 | 17.7 |
-| model calls | **40** | 96 | 2.4 |
-| time, prompt to end | **1,083 s** | 1,794 s | 1.7 |
-| the second round's 51 checks, run over it later | 42 | **47** | |
-
-- **The first round's ratio is not the reasoning's.** The efforts differed (low
-  and high), and so did the prompts. At equal effort it is 1.16.
-- **What was built**: library(andpar), Ciao's `A & B` over Cocolog's green
-  threads. E1's work with E1F's fix is on Cocolog's master (b043622, 3.93.2).
-  E2's and M2's are diffs in the benchmark's folder and are not committed there:
-  Cocolog and cicilang are test fields for the reasoning's coding (the owner,
-  2026-12-24), and this repository changes neither.
-- **Measured** by one pass-through that wrote every model call's usage and time,
-  at list prices. One run an arm. The method, every call, the sessions, the
-  diffs, the checks and the review: `coding/bench/and-parallelism/README.md` and
-  its `round2/README.md`.
+The method, every model call, the sessions, the diffs, the checks and the review with
+its programs: `coding/bench/and-parallelism/round2/README.md`. The first round
+(2026-12-21, `coding/bench/and-parallelism/README.md`) compared low effort with high
+effort, so its cost ratio of 7.3 does not measure the reasoning. Its result is
+library(andpar) on Cocolog's master (b043622, 3.93.2). E2's and M2's results are diffs
+in the benchmark's folder: Cocolog and cicilang are test fields for the reasoning's
+coding (the owner, 2026-12-24), and this repository changes neither.
 
 ## Earlier achievement: an MVCC B-tree, 10/10
 

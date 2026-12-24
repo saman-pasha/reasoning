@@ -1,0 +1,53 @@
+# wait.py, 2026-12-24, over the endpoint as it is (2.105.0) and over a copy whose httpd.pl says keep_alive(false)
+
+opencode, CODING_ENDPOINT_KEEPALIVE=12
+  the model answered with a tool call of 3 s; the agent's next step reached it 305.3 s later
+  OpenCode ended with exit code 0
+
+opencode, CODING_ENDPOINT_KEEPALIVE=off
+  the model answered with a tool call of 3 s; the agent's next step reached it 3.2 s later
+  OpenCode ended with exit code 0
+
+opencode, CODING_ENDPOINT_KEEPALIVE=12, the repaired copy
+  the model answered with a tool call of 3 s; the agent's next step reached it 3.2 s later
+  OpenCode ended with exit code 0
+
+connection, CODING_ENDPOINT_KEEPALIVE=12
+  request 1: HTTP/1.1 200 OK after 0.07 s; of the connection the reply says: nothing
+  3 s later the connection is STILL OPEN; its other end is held by keepalive.sh (fd 4)
+  request 2 on it: NO ANSWER in 10 s
+  request 2 on a new connection: HTTP/1.1 200 OK after 0.06 s
+
+connection, CODING_ENDPOINT_KEEPALIVE=off
+  request 1: HTTP/1.1 200 OK after 0.01 s; of the connection the reply says: nothing
+  3 s later the connection is closed by the server; its other end is held by nobody
+  request 2 on it: none: a client opens a new one
+  request 2 on a new connection: HTTP/1.1 200 OK after 0.01 s
+
+connection, CODING_ENDPOINT_KEEPALIVE=12, the repaired copy
+  request 1: HTTP/1.1 200 OK after 0.07 s; of the connection the reply says: close
+  3 s later the connection is STILL OPEN; its other end is held by keepalive.sh (fd 4)
+  request 2 on it: none: a client opens a new one
+  request 2 on a new connection: HTTP/1.1 200 OK after 0.06 s
+
+node, CODING_ENDPOINT_KEEPALIVE=12
+  request 1: 200, 520 characters, after 0.13 s
+  request 2: FAILED after 300.8 s: TypeError  fetch failed UND_ERR_HEADERS_TIMEOUT
+  request 2 again: 200, 522 characters, after 0.07 s
+  the agent's second step began 302.9 s after its tool had ended
+
+node, CODING_ENDPOINT_KEEPALIVE=12, the repaired copy
+  request 1: 200, 515 characters, after 0.10 s
+  request 2: 200, 465 characters, after 0.07 s
+  the agent's second step began 0.1 s after its tool had ended
+
+bun, CODING_ENDPOINT_KEEPALIVE=12, the repaired copy
+  request 1: 200, 515 characters, after 0.07 s
+  request 2: 200, 465 characters, after 0.06 s
+  the agent's second step began 0.1 s after its tool had ended
+
+bun, CODING_ENDPOINT_KEEPALIVE=12
+  request 1: 200, 520 characters, after 0.09 s
+  request 2: FAILED after 357.3 s: TimeoutError 23 The operation timed out. 
+  request 2 again: 200, 522 characters, after 0.07 s
+  the agent's second step began 359.3 s after its tool had ended

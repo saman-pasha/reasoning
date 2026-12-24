@@ -7,13 +7,14 @@ verifier, exact output policies and held-out cases is in `v2/` (see
 **The agent benchmark** is in `and-parallelism/` (its README has the
 method, the tables and every file): one feature, `implement
 AND-Parallelism`, asked of an agent (OpenCode) on a Cocolog checkout
-through the reasoning endpoint and through the model alone. The fair round is
-the second (`and-parallelism/round2/`), both arms at effort low with one prompt:
-the endpoint 30 model calls, 5,880,003 tokens, $3.88, 3,289 s; the model alone
-17 calls, 4,460,479 tokens, $4.49, 1,004 s; the 51 checks find
-their results equal (49 and 50), and a blind review one serious fault in the first and
-six in the second. In the first
-round the efforts differed (low and high): $1.42 with a fix, against $10.42.
+through the reasoning endpoint and through the model alone. The fair round is the second
+(`and-parallelism/round2/`), both arms at effort low with one prompt. The endpoint's
+code has one serious fault and four middle ones of its own, for $3.88; the model alone's
+has six and nine, for $4.49; five middle ones are in both. A blind review found that;
+the 51 checks written before the runs had found the two equal (49 and 50). The
+endpoint's calls that did the work used 3,643,031 tokens against 4,460,479, and took
+1,778 s against 1,004 s, with 1,511 s of waits that are a fault of the endpoint. In the
+first round the efforts differed (low and high): $1.42 with a fix, against $10.42.
 
 A DeepSeek code-generation benchmark: paying for the model's reasoning up
 front, a deterministic verification loop, a loop whose prompt carries

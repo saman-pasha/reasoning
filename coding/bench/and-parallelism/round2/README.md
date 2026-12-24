@@ -7,31 +7,90 @@ the bare `implement AND-Parallelism` and one answer of the owner's. Here both go
 the same text, the same effort (low), the same model and the same start, and
 neither could see any earlier solution.
 
-| | **E2**: reasoning endpoint 2.105.0 + model | **M2**: the model alone | M2 / E2 |
-|---|---|---|---|
-| cost | **$3.88** | $4.49 | 1.16 |
-| all tokens | 5,880,003 | **4,460,479** | 0.76 |
-| output tokens | 64,145 | **37,364** | 0.58 |
-| model calls | 30 (9 of them keep the cache, one token each) | **17** | 0.57 |
-| prompt tokens a call (mean) | **193,862** | 260,183 | 1.34 |
-| time in model calls | 551 s | **315 s** | 0.57 |
-| time, prompt to end | 3,289 s | **1,004 s** | 0.31 |
-| questions to the user | 0 | 0 | |
-| the 51 checks written before the runs | 49 | **50** | |
-| Cocolog's `lint` case, card, index, own test, lesson | green | green | |
-| serious faults that a blind review found and proved | **1** | 6 | |
-| faults of middle weight, the same way | **4** | 9 | |
-| of four blind reviewers, who would take it | **3** | 1 | |
+| | **E2**: reasoning endpoint 2.105.0 + model | **M2**: the model alone |
+|---|---|---|
+| **serious faults of its own** (blind review, each shown by a program) | **1** | 6 |
+| middle faults of its own | **4** | 9 |
+| of these 5 and 15: a wrong result with no message | **1** | 7 |
+| of these 5 and 15: it never ends, or cannot be stopped | **0** | 3 |
+| small faults of its own | **11** | 12 |
+| faults that both have | 0 serious, 5 middle, 6 small | the same |
+| of four blind reviewers, who would take it | **3** | 1 |
+| the 51 checks written before the runs | 49 | **50** |
+| Cocolog's `lint` case, card, index, own test, lesson | green | green |
+| cost | **$3.88** | $4.49 |
+| tokens of the calls that did the work | **3,643,031** | 4,460,479 |
+| of these, new prompt tokens (not from the cache) | **292,362** | 595,037 |
+| tokens of the calls that keep the cache | 2,236,972 | 0 |
+| output tokens | 64,145 | **37,364** |
+| model calls | 21, and 9 that keep the cache | **17** |
+| first prompt of the agent | **12,482** | 177,475 |
+| time in model calls | 551 s | **315 s** |
+| time in the agent's tools | 1,193 s | **688 s** |
+| waits in which nothing ran | 1,511 s | **0** |
+| time, prompt to end | 3,289 s | **1,004 s** |
+| questions to the user | 0 | 0 |
 
-**What this says.** At the same effort and with the same prompt the endpoint does
-not make the agent cheaper by much, and it makes it slower: 13 % less money, 32 %
-more tokens, 3.3 times the time. The first round's ratio of 7.3 compared effort
-low with high and a full prompt with a bare one: it did not measure the reasoning.
-What the
-endpoint's time bought is care: the 51 checks find the two results equal, and a blind
-review that went much further found one serious fault in E2's and six in M2's.
-One run an arm: the difference in cost is smaller than what one build of six
-minutes can make (below), so it is no proof either way.
+## What this says
+
+**The endpoint's result has fewer serious faults, and it cost less.** There were two
+layers of checking. By the first, the 51 checks that somebody had thought of before the
+runs, the two are equal. The second, a blind review that looked for what nobody had
+thought of, found one serious fault in E2 and six in M2. Each result's own serious and
+middle faults are 5 against 15. Five middle faults are in both, so the code holds 10
+against 20.
+
+**What a user of the library meets:**
+
+| | the serious fault | how it shows |
+|---|---|---|
+| M2 | an answer is lost or given twice where the code after the conjunction changes what the goal reads | a wrong result, no message |
+| M2 | a goal whose one answer holds a string runs twice: its effect is made twice, its answer is lost | a wrong result, no message |
+| M2 | two sides that each capture their output take each other's text, or lose the program's | a wrong result, no message |
+| M2 | a failing or throwing A waits for B's nested search | waits for ever, where that search has no end |
+| M2 | an inference limit around the conjunction reaches neither side (one verifier: serious, the other: middle) | runs on, where it should stop |
+| M2 | the first call of an autoloaded builtin such as `open/3` is an unknown procedure | an error |
+| E2 | each answer of B carries B's whole text: over a list of 6,000 elements it ends in `resource_error(stack)` | slow, then an error |
+
+**Where the faults are.** In an ordinary program, outside `async_run/1,2`, M2 has all
+six serious faults and E2 has none. There E2 is the plain conjunction: right, with no
+speed, and it says so. Inside `async_run/1,2`, where both run in parallel, it is one
+serious fault against two, and 5 serious and middle ones against 7, with the five that
+both have beside them.
+
+**What is left to do.** Neither result is finished: E2 has one serious fault to repair
+and M2 six. To find them took six language models 1 h 55 min and 3.4 million tokens,
+over both results. The repairs are not measured. Four of M2's six come from one decision
+(a world of its own for each call outside one) and two from another (B runs again), so
+the repair is another design. E2's comes from one term of its library: each answer
+carries the whole goal back.
+
+## How the two came to it
+
+This was read from both sessions afterwards (`steps/`, `sessions/`).
+
+- **Both saw what keeps B at its place, and its price.** To keep B there between two
+  answers, each conjunction needs a channel, and a world has 64. M2's summary of its
+  thinking says that nested calls "could exhaust the 64 channels per world quickly", and
+  that running B again "repeats its side effects". It chose to run B again, in its
+  second step, and wrote that down as a limit. E2 changed the engine: "THAT NEEDED A
+  CHANNEL A CONJUNCTION, and a world has 64 for its whole life. lib/green.cicili gives
+  each task one of its own". M2's first two serious faults come from its choice.
+- **Both saw the string fault in a probe**: a string comes back from a task as a list of
+  codes. E2 repaired the cause in the engine. M2 went round it with a second run, and
+  that is its second serious fault.
+- **E2 read and probed for eight steps before it wrote a line**, 356,593 characters of
+  tool output. M2 read 186,026 in four steps, but it had the repository's whole
+  CLAUDE.md in its prompt, where E2 had a digest and room.
+- **E2 held its library to the plain conjunction**, over 576 pairs of goals in worlds of
+  one to four workers, and checked that B is called once. One reviewer made 18 broken
+  copies of each library: E2's own test finds all 18, M2's 16.
+- **M2 tested with care too**: 74 checks, worlds of one to eight workers, a forced
+  collector, ten breaks of its own rules that all turned red.
+- **Neither tried** a change of the data between two answers, a captured output, a limit
+  around the call, a nested search with no end beside a failure, or a name that loads
+  its library at the first call. E2 did not vary the size of B's own text, and that is
+  its serious fault: it passed tests of 90,000 answers, all of short goals.
 
 ## Where the money and the time went
 
@@ -40,25 +99,34 @@ minutes can make (below), so it is no proof either way.
 | E2 | $1.10 | $1.49 | $1.28 | 456,628 characters |
 | M2 | $0.77 | $2.97 | $0.75 | 232,562 characters |
 
-- **M2 paid $1.47 for one lapse**: a tool call of six minutes let the five
-  minutes' cache go, and the next call wrote 291,250 tokens again. The endpoint
-  keeps the cache while a tool runs (2.98.0): nine calls of one token, $0.45 in
-  all. Without that one lapse M2 had cost $3.09, less than E2.
-- **E2's prompt began at 12,482 tokens and ended at 290,037.** The digest in
-  CLAUDE.md's place saves some 170,000 tokens a call at the start, and the agent
-  filled the room: it read lib/green.cicili nearly whole, two answers of 51,000
-  characters in one step, because it had chosen to change the engine.
-- **E2's time is its proof**: 551 s in the model and 2,700 s in tools. One build with
-  the test binaries it reaches took 336 s; three stresses of its own, one size of
-  world after the other, 307, 411 and 483 s; its test case, run twice while it was
-  too long, 336 and 335 s; the `async`, `lint`, `andpar` and `library` cases 505 s.
-  The endpoint's notes ask for that proof: every form beside the change, against the
-  reference, before and after. M2's four long runs took 670 s, 353 of them `make`.
-- **Beside the first round** the endpoint's arm cost five times E1's $0.74 with
-  the same prompt and effort: another model, a later endpoint, another design
-  (an engine change), and a result that is right in 49 of the 51 checks where E1
-  with its own fix ($1.42) is in 42. M went from $10.42 (high) to $4.49 (low), and
-  from 47 checks to 50.
+- **E2's calls that did the work used fewer tokens than M2's**: 3,643,031 against
+  4,460,479, and 292,362 new prompt tokens against 595,037. The other 2,236,972 are nine
+  calls of one token each that keep the cache (2.98.0), $0.45 in all.
+- **E2's prompt began at 12,482 tokens and ended at 290,037**, M2's at 177,475 and
+  314,593. The digest in CLAUDE.md's place saves some 165,000 tokens a call at the
+  start, and the agent used the room: it read three quarters of lib/green.cicili, two
+  answers of 51,000 characters in one step, because it had chosen to change the engine.
+- **M2 lost its cache once, for $1.37**: a build of 353 s let the five minutes' cache
+  go, and the next call wrote 284,408 tokens again. Without that M2 would have cost
+  $3.12, less than E2. E2 had two tool runs longer than five minutes (333 and 503 s) and
+  lost nothing. Without the keep-alive the same calls would have cost some $5.60 with
+  these two alone (calculated from `calls/E2.jsonl`).
+- **1,511 of E2's 3,289 s are five waits in which nothing ran.** After the tool runs of
+  3, 107, 180, 30 and 31 s the next step began 302 s late. It is a fault of the endpoint
+  since 2.98.0: the process that keeps the cache inherits the client's connection and
+  holds it open; the client sends its next request there, nobody reads it, and the
+  client gives up after 300 s and asks again on a new connection 2 s later (`waits/`,
+  and NOTDONE.md's first item). Six of the nine calls that keep the cache fell in these
+  waits. **Without the waits the same run is 1,778 s, $3.59 and 4,395,607 tokens**
+  (calculated): 1.8 times M2's time, 20 % less money and 1.5 % fewer tokens.
+- **The rest of E2's time**: 551 s in the model and 1,193 s in tools. The build with the
+  test binaries it reaches took 333 s, three stresses 3, 107 and 180 s, its new test
+  case 30 s twice, and the last checks (the `async`, `lint`, `andpar`, `library` and
+  `tutorials` cases) 503 s. M2's four long runs took 670 s, 353 of them `make`.
+- **Beside the first round** the endpoint's arm cost five times E1's $0.74 with the same
+  prompt and effort: another model, a later endpoint, another design (an engine change),
+  and a result that is right in 49 of the 51 checks where E1 with its own fix ($1.42) is
+  in 42. M went from $10.42 (high) to $4.49 (low), and from 47 checks to 50.
 
 ## What each built
 
@@ -78,7 +146,9 @@ the notes; NOTDONE.md still says "No AND-parallelism".
 
 **Speed** (`checks/output/speed.txt`; 4 x fib(29), one run of three rounds): M2
 3.2 to 4.0 times the comma outside a world and 1.8 to 3.3 inside; E2 1.0 outside
-and 1.5 to 2.0 inside.
+and 1.5 to 2.0 inside. These goals have one answer each. With two goals of three answers
+each, all nine asked for, E2 needs 0.26 to 0.30 s inside a world, M2 0.95 to 1.15 s, and
+the comma 0.93 to 1.00 s (review/, load-3): M2 runs a goal again for its later answers.
 
 ## Checked
 
@@ -98,7 +168,9 @@ results two runs each (1 and 4 workers).
 **A blind review** (`review/`). Four reviewers, language models that the session ran, got the
 two results as P and Q, named by chance, each with one question (inside a world,
 outside one, many and long, the repository's rules and the truth of the words), and
-ran the same probes over both, some 27,600. Two more ran the findings again, half
+ran the same probes over both, some 27,600. Some 26,600 of these were random goals, and
+there the two are equal, a cyclic ball in E2 apart; the faults came from the programs that
+the reviewers wrote. Two more ran the findings again, half
 each, and tried to refute them: 71 of 74 stood, 16 separate faults of E2's alone, 27 of M2's
 alone, 11 of both's. The session ran each serious one itself.
 
@@ -121,14 +193,38 @@ alone, 11 of both's. The session ran each serious one itself.
   findall/3, for ever where that has no end, and (6) no inference limit holds.
 - **Both** hang where a B given up is inside a nested search, let no limit reach B,
   and lose a counter that B changes in place.
-- **Which would you take?** Three of the four said E2 ("it runs B once"), one, on the
-  repository's texts, M2 by a small margin. M2's test found 16 of 18 broken copies of
+- **Which would you take?** Three of the four said E2 ("it runs B once"), one of them
+  narrowly and one for its own question alone; the fourth, on the repository's texts, M2
+  by a small margin. M2's test found 16 of 18 broken copies of
   its library and E2's 18. M2 left NOTDONE.md's item standing; E2 left four notes on
   strings stale and said in STATUS.md that a cost is not there which is (0.4 ms a
   world, for every program).
 - **The 51 checks did not see it.** They were written before the runs from the
   prompt and the plain conjunction, and find the two equal. What a review by
   programs finds depends on who writes them.
+
+## What it does not show
+
+- **That it holds in another run**, on another task or with another model. It is one run
+  an arm, and the difference in cost ($0.60) is less than M2's one loss of the cache.
+- **That the endpoint is faster.** Without the waits too it took 1.8 times as long.
+- **That the endpoint's notes were the cause.** They ask for this conduct: "each against
+  the reference, with the code as it was and as it is", and "a fault of the change, not a
+  thing it leaves: change the design, or take the piece out. Never write it down as left
+  and go on." E2 did much of that. But its design stood before the first test of the
+  library, no test changed a clause of it, and it wrote three limits down as left itself.
+- **That it holds on a task that is new to the endpoint.** 2.96.0's rule on the linter's
+  index and 2.98.0's keep-alive were made after the first round of this same task.
+- **All the faults.** The reviewers were language models, as the agents were. What they
+  all miss nobody has seen. Which findings are one fault was judged by reading them (the
+  list: `review/README.md`).
+- **That E2 does all that the task asks.** "B runs as a green task while A runs in place":
+  outside `async_run/1,2` E2 does not do that, and says so. The review did not count it as
+  a fault. M2 runs there 3.2 to 4.0 times faster, and four of its six serious faults come
+  of it.
+- **That M2 hid its faults.** Eight of its 27 are written in its own texts as limits, one
+  of them serious; of E2's 16, two small ones. Five of M2's serious faults and E2's one
+  are written nowhere.
 
 ## How it was run
 
@@ -157,4 +253,5 @@ alone, 11 of both's. The session ran each serious one itself.
 | results/ | each arm's work, a diff against 4242705; neither is committed to Cocolog |
 | checks/ | the 51 checks, the repository's checks, the speed programs, and what they printed |
 | review/ | the blind review: its findings, the verdicts and the programs |
+| waits/ | the fault behind E2's five waits, made small with a stub model: the programs and what they printed |
 | harness/ | the pass-through, the closed view, the driver, as used |

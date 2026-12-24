@@ -37,7 +37,18 @@
     ]
    },
    "agent_replies": 19,
-   "tool_output_chars": 456628
+   "tool_output_chars": 456628,
+   "work_tokens": 3643031,
+   "keepalive_tokens": 2236972,
+   "new_prompt_tokens": 292362,
+   "first_prompt": 12482,
+   "tool_secs": 1193,
+   "waits": 5,
+   "wait_secs": 1511,
+   "secs_without_waits": 1778,
+   "cost_without_waits": 3.59,
+   "tokens_without_waits": 4395607,
+   "tool_output_chars_before_design": 356593
   },
   {
    "arm": "M2",
@@ -75,7 +86,17 @@
     ]
    },
    "agent_replies": 16,
-   "tool_output_chars": 232562
+   "tool_output_chars": 232562,
+   "work_tokens": 4460479,
+   "keepalive_tokens": 0,
+   "new_prompt_tokens": 595037,
+   "first_prompt": 177475,
+   "tool_secs": 688,
+   "waits": 0,
+   "wait_secs": 0,
+   "cache_lapse_cost": 1.37,
+   "cost_without_lapse": 3.12,
+   "tool_output_chars_before_design": 186026
   }
  ],
  "prices_per_million": {

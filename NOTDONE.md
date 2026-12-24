@@ -4,28 +4,62 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+- **THE NEXT STEP OF AN AGENT COMES 302 s LATE** after a tool run of some 2 s to 5 min
+  (since 2.98.0; found 2026-12-24 in the sessions of the AND-parallelism benchmark).
+  - **The cause, proved with a stub model**
+    (`coding/bench/and-parallelism/round2/waits/`): a reply with a tool call starts
+    `keepalive.sh`, and this process inherits the client's connection. The server gives
+    an idle connection up after 2 s, but the process holds it open. So the client sends
+    its next request there, and nobody reads it. The client gives up after 300 s and
+    asks again on a new connection 2 s later. After a run of less than 2 s the server
+    still reads the connection. No run of more than 5 min has the wait: the client drops
+    so old a connection itself, as it seems.
+  - **What it took**: 5 waits, 1,511 of 3,289 s, in the benchmark's E2; 55 waits, 4 h
+    37 min of 9 h 17 min, in the cicilang run of 2026-12-22. There 54 of the 62 steps
+    whose tools took 2 s to 5 min have it, one of 1.98 s has it, and none of the 13
+    longer ones. The runs before 2.98.0 have none.
+  - **It spoils the measured times too** (2.99.0): the endpoint counted the wait as the
+    tool's time ("`a.pl` 5 min" for a run of 3 s), so the timeouts that it gives from
+    them are too long. The files that hold them (CODING_ENDPOINT_TIMES), written since
+    2.98.0, want clearing with the repair.
+  - **The repair, tried in a copy**: `keep_alive(false)` in `coding/endpoint/httpd.pl`,
+    so that each reply ends its connection. OpenCode's next step then comes 3.2 s after
+    the answer whose tool takes 3 s; now it comes after 305.3 s. It wants a test: a
+    client that asks again 3 s after a reply with a tool call.
+  - **Until then**: `CODING_ENDPOINT_KEEPALIVE=off` has no wait, and loses the cache
+    where a tool runs longer than five minutes.
 - **cicilang and Cocolog are test fields, and are not improved from here** (the
   owner, 2026-12-24: "From now dont improve cicilang repo just use it for test
   reasoning coding", "And also From now dont improve cocolog repo just use it for
   test reasoning coding"). A run on either ends in a patch in this repository's
   benchmark folder; nothing is pushed there. The items below that say what the
   loop is to do for cicilang or Cocolog are tests of the loop now.
-- **The endpoint does not make the agent cheaper or faster** (the AND-parallelism
-  benchmark's second round, both arms at effort low: $3.88 against $4.49, 5.88 M
-  tokens against 4.46 M, 3,289 s against 1,004 s). What its calls show:
+- **The endpoint's result was the better one, and what is open** (the AND-parallelism
+  benchmark's second round, both arms at effort low: one serious fault against six,
+  $3.88 against $4.49).
+  - **The contexts of a call are not tried.** Six of the seven serious faults of the two
+    results show only in a context that neither agent tried: the data that the goal
+    reads changes between two answers; its output is captured; a limit stands around it;
+    a nested search in it does not end while the other side fails; a name in it loads
+    its library at the first call; an argument is large and has many answers. (The
+    seventh, a string in the answer, both had seen.) To do: the endpoint's review
+    (`coding/repo/review.pl`) runs a new predicate in each of these contexts beside the
+    reference, and gives back what differs. So far it judges only a compiler. The
+    benchmark's `review/programs/` has examples of each.
+  - **The next benchmark measures what is left**, not the checks passed: after each
+    agent says that it has finished, the same blind review counts the separate faults;
+    the agent's own session is told the serious ones as symptoms and repairs them; the
+    review again, until it finds none. The result is the cost and the time to code with
+    no serious fault. Three runs an arm are some $25 before the repairs, and are asked
+    for first.
   - **A look-up has no bound.** `cat` of whole files in one shell call brought back
-    51,000 characters twice in one step, and they stay in the prompt to the end: it
-    grew from 12,482 to 290,037 tokens. look.sh is bounded, the agent's own shell is
-    not. To try: a tool result past a size kept whole in a file, its head and an
-    index of it in the conversation.
-  - **The proof takes the time.** The notes ask for every form beside the change,
-    before and after, against the reference: 2,700 of 3,289 s. The agent's own stresses
-    ran one size of world after the other (1,200 s in three calls), its new test case
-    took 200 s until it cut it, and the last checks 505 s. To try: the parts that do
-    not depend on each other at the same time, a budget of time in the note.
-  - **What the proof bought**: one serious fault against six in a blind review, and a
-    test that finds 18 of 18 broken copies against 16. Less proof is no cure.
-  - **One run an arm says little.** Three each are some $25.
+    51,000 characters twice in one step, and they stay in the prompt to the end: it grew
+    from 12,482 to 290,037 tokens. look.sh is bounded, the agent's own shell is not. To
+    try: a tool result past a size kept whole in a file, its head and an index of it in
+    the conversation.
+  - **The last checks run one after the other**: five of Cocolog's cases, 503 of E2's
+    1,193 s in tools. To try: the cases that do not depend on each other at the same
+    time.
 - **A program that never ends inside a script** is seen only when the whole
   script passes its timeout (2.99.0): the endpoint measures commands, not
   the processes a command starts. The agent is told to give each such program

@@ -1,9 +1,10 @@
 # The AND-parallelism benchmark
 
 **There is a second round** (`round2/README.md`, 2026-12-24): the same prompt,
-model and effort (low) for both arms. There the endpoint cost $3.88 and the
-model alone $4.49, so the ratio of 7.3 below is not the reasoning's: this round's
-efforts were low behind the endpoint and high alone, and its prompts differed.
+model and effort (low) for both arms. There the endpoint's code has one serious fault
+of its own, for $3.88, and the model alone's six, for $4.49. So the ratio of 7.3 below
+is not the reasoning's: this round's efforts were low behind the endpoint and high
+alone, and its prompts differed.
 The second round's 51 checks, run over this round's results later, find E1 with
 its own fix right in 42 and M in 47: "passes what M's passed" below is true of
 this round's few checks and not of those.
