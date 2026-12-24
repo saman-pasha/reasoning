@@ -1,7 +1,7 @@
 # The two goals
 
 Written 2026-12-22, at reasoning 2.101.0, from the owner's words; the evidence
-through 2.104.0:
+through 2.105.0:
 
 > The way you guide agent to correct these four points should be the part of
 > loop itself. Goal A -- Make coding agents more efficient. [...] Goal B --
@@ -63,14 +63,14 @@ until 2.102.0 (stage 7, below).
 
 | the loop must | it can, measured | it cannot yet |
 |---|---|---|
-| select a task | read a NOTDONE.md item with its claims, or a specification of goals (notdone.pl) | choose among items by what it can do; read cicilang's list, whose items are prose of one paragraph |
+| select a task | read a NOTDONE.md item with its claims, or a specification of goals (notdone.pl); since 2.105.0 read a repository's list of open work, make programs of the code in its items, and choose by experiment all that one change can make right, with a reason for each that is left (todo.pl, pick.pl) | an item of prose alone, a feature, a cost, a missing gate; Cocolog's list the same way |
 | understand the code | the target's predicates, tiers, tables, places of a change (discover.pl, tiers.pl); swipl's C and Prolog as facts; since 2.102.0 where a translator has a program's words, and in what form (pipeline.pl) | say which clause of a program makes an answer wrong (measured: 16 of 31 in the first five) |
-| acquire missing knowledge | ask a model for typed facts, check them against each other and the reference, ask again with the reason (knowledge.pl) | |
+| acquire missing knowledge | ask a model for typed facts, check them against each other and the reference, ask again with the reason (knowledge.pl); since 2.105.0 find with no model a test that a rule lacks, or one that it does not need, from programs and the reference's word (same_learn.pl) | find an equivalence that nobody has given it |
 | construct an implementation | carry a library; write a foreign predicate, its options, state and text from an IR (the kinds); since 2.102.0 write a translator's missing rule from the language's own equivalences (same_write.pl) | what needs a type or an overload's choice; an equivalence it does not have |
 | modify the repository | worktree, patch, version, notes, commit by the repository's rules (finalize.pl); since 2.104.0 by the form of its last steps, read from its commits (step.pl) | |
-| run independent tests | the oracle's goals; since 2.101.0 programs it makes itself, judged by a reference compiler (review.pl) | the same for Prolog goals beside a change |
+| run independent tests | the oracle's goals; since 2.101.0 programs it makes itself, judged by a reference compiler (review.pl); since 2.105.0 programs that ask about each name that a rule touches (same_watch.pl) | the same for Prolog goals beside a change |
 | diagnose failures | the fault finder over facts (fault.pl); since 2.101.0 a failing program made small, with the neighbour that is right; since 2.102.0 the form of the same meaning that is right, which names the rule | |
-| finish | done, open or broken for each piece of the breakdown (wbs.pl); since 2.104.0 a repair made the repository's next step: its tests, each rule shown needed, its numbers, row, entry, rules and what is left, its gates, one commit (mend_step.pl) | choose the task itself: the programs it mends are found by its search or given |
+| finish | done, open or broken for each piece of the breakdown (wbs.pl); since 2.104.0 a repair made the repository's next step: its tests, each rule shown needed, its numbers, row, entry, rules and what is left, its gates, one commit (mend_step.pl); since 2.105.0 it writes its own earlier repair anew, and goes on to the next task until there is none that it can do | the repository's whole chain of gates, which is its owner's; the push |
 
 **Stage 7: a repair from a minimal pair** (2.102.0 to 2.104.0). The review leaves two
 programs one unit apart, one right and one wrong. The first plan was to rank
@@ -137,9 +137,36 @@ place, the form of the words, the code, the tests and the choice are the loop's.
 A rule carries over to programs nobody has seen, not to other kinds of fault:
 of the last 18 the ten are kinds the rules knew, the eight are not.
 
-**Next, in this order:** the programs of an item of cicilang's list made by the
-review and mended by this, with no model, so that the task is chosen too; the
-missing equivalences asked of a model as knowledge, one question, and checked
-by the reference before a rule is made of them; then a pass over the tree for
-what the words cannot say (types, overloads). *Acceptance* stays: one item of
-cicilang's list finished with no model call.
+**Its own repair repaired, and the task its own** (2.105.0). The step of 2.104.0
+was not right, and its proofs had not seen it: seven reviewers (language models
+that the session ran) found 154 programs that cicilang 1.6.194 has right and
+1.6.195 has wrong or refuses. A proof by a program's answer is as good as what
+the program asks. Since 2.105.0 the loop leaves a program alone that the
+compiler takes (a rule acts after a refusal, but for a form that is built wrong
+with no word), adds to its proof the pieces of code that ask about each name a
+rule touches, finds a test that a rule lacks from the programs in which it is
+wrong and right, and writes an earlier pass of its own anew. The run that was to
+make cicilang's next step of this was stopped by the owner's pause before its
+end (STATUS.md, 2.105.0).
+
+**The selection** (`coding/repo/todo.pl`, `pick.pl`): the loop reads a
+repository's own list of open work, makes programs of the code in its items, and
+finds by experiment which of them its rules can make right, alone, together, or
+without one of their tests where the reference finds nothing against that. All
+that one change can make right is the task. Of each program that is left it says
+why. On the small translator (`coding/repo/toy`) it goes from the list to the
+next version, reads what that step has left, and ends by itself. On cicilang's
+list, at 1.6.195, it read 110 open items with 250 pieces of code, found 24
+programs open, all of one item, and chose six of them in 15 minutes, with no
+model; of the other 18 it says why.
+
+**Next, before that:** cicilang's step made over its present `main` (NOTDONE.md).
+
+**Next, in this order:** an equivalence that the data lacks, asked of a model as
+knowledge, one question, and checked by the reference before a rule is made of
+it: the selection names the form that is right, so the question is there; then a
+pass over the tree for what the words cannot say (types, overloads); then the
+same selection for Cocolog's list, whose items are goals beside swipl.
+*Acceptance* stays: one item of cicilang's list finished with no model call. It
+is not reached: the loop has chosen pieces of one item by itself, and no step of
+cicilang's has them yet.

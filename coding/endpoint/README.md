@@ -920,6 +920,69 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.105.0:
+
+- **The loop selects its own task** (`tools/pick.sh`, `coding/repo/pick.pl`),
+  with no model: in the checkout of a translator of C or C++ that is written in
+  Prolog, `sh coding/endpoint/tools/pick.sh [--work DIR] [--jobs N]`. The lists of
+  open work are the sections of its Markdown files whose heading speaks of them
+  (`todo.pl`); the pieces of code in their items are made programs, and clang and
+  the checkout's own compiler say which are open. Each rule of the loop's, and
+  where none has a place each rule without one of its tests, is tried on them;
+  what it writes must be the same program for clang and right for the compiler.
+  The task is all that one change can make right, by a few rules of which none
+  can be left out. Of each program that is left it says why: the form of its
+  meaning that is right, or that none is. `--do` goes on with the repair and the
+  step (`mend.sh`, `step.sh`); `--rounds N` reads the list again that the step has
+  left, until there is no task that the loop can do.
+- **A program that the compiler takes is left alone.** The rules act after a
+  refusal: the same command runs once more with them (`X_ALL=1` in its
+  environment), and its answer counts only where that takes the program. Only for
+  a form that is built wrong with no word does a rule act before the parse
+  (`NAME_first`), and that rule is asked first; where the command is refused with
+  it, the same command runs once more without any. So only a rule whose own
+  mistake is refused may act there (`first/1` of `same_rules.pl`): one that gives a
+  hidden name a new one, and none that takes a path away. No rule acts in a command
+  over several files, as that has no way back.
+- **A name is read, or left alone** (`clear/1` of `same_rules.pl`). The pass is no
+  parser of the language. So it asks of each place of a name, in the whole program,
+  whether the words beside it say that it is a use, or whether it has read the name
+  as declared there; where one place is neither, no rule touches the name. The loop
+  makes no wider rule without this question.
+- **A rule acts only in a form that has been right.** The loop describes what stands
+  around each word that a rule changes, and around every other place of the names
+  in it, in kinds and not in the program's words (`likes/3` of `same_rules.pl`). The
+  kinds that it has seen in the programs that the change made right are facts of the
+  written pass; a program with another kind stays as it is, and so does one with two
+  or three kinds that stood together only where the change was wrong.
+- **A command stays the command that it was.** What it says is held back in a
+  temporary file until it is known which run's answer it is; where such a file
+  cannot be written, no rule acts. Whether a refused program would be changed at
+  all is asked with a limit, for a large program by the second run itself, so a
+  process that is ended there takes no words of the refusal along. A refusal that
+  names no place of the program (a directory that cannot be written) does not lead
+  to the answer without rules before the rules' own was asked for once more. A
+  program that is taken after a change and fails at its link gets the linker's
+  words. After a refusal a text is not accepted that still has a form which the
+  compiler builds wrong with no word (`left/2`). And where no rule may act, the
+  compiler is told to keep nothing of a program that a rule would have changed:
+  else the next command would be given it.
+- **What the loop has written it can write anew**: a pass of its own in the
+  repository comes out of a copy, the programs that it was made for are asked about
+  again beside those that are given, and the step says what the last version had
+  wrong, or what the new one has more.
+- **A rule is asked about programs that ask back** (`same_watch.pl`): to the
+  programs of the proof the loop adds pieces that ask about each name that a rule
+  touches (its type, its size, its address, whether it is a constant, a name that
+  it hides, how another file sees it).
+- **A test that a rule lacks is found by the loop** (`same_learn.pl`): where a rule
+  is wrong in one program and right in another, it looks for a question of the
+  rules' own code, or up to three together, that tells the two apart.
+- **A fault that a rule only uncovers** (the compiler builds the rule's text wrong
+  too, with no rule) takes no rule out any more; it is told of and kept.
+- `sh run-tests.sh mend` is the loop's own test, `coding/repo/test.pl`; it was a
+  part of this directory's.
+
 Since 2.104.0:
 
 - **A repair is finished as a step of its repository** (`tools/step.sh`,
@@ -1377,6 +1440,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `review_turn.pl`, `tools/review.sh` | the review of a change where the agent's turn would end (since 2.101.0) |
 | `tools/mend.sh` | a translator's faults mended by the loop itself, with no model, from a shell (since 2.102.0) |
 | `tools/step.sh` | such a repair made the repository's next step: tests, versions, notes, gates, one commit (since 2.104.0) |
+| `tools/pick.sh` | the task selected from the repository's own list of open work, and done, round after round (since 2.105.0) |
 | `status.pl` | what was done and what comes next, for the user; `/status` (since 2.100.0) |
 | `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |

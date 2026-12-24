@@ -82,7 +82,7 @@ that `library(reasoning/reason)` finds `reason.pl` here:
     COCOLOG_LIBRARY="$(dirname "$PWD")${COCOLOG_LIBRARY:+:$COCOLOG_LIBRARY}" \
         ../cocolog/cocolog -s tutorials/01-reason.pl
 
-`sh run-tests.sh` sets the same path and runs the nineteen cases below.
+`sh run-tests.sh` sets the same path and runs the twenty cases below.
 
 ## What is here
 
@@ -110,9 +110,9 @@ that `library(reasoning/reason)` finds `reason.pl` here:
 | `templates/` | one language a file, the typology's templates |
 | `coding/ir/`, `coding/compiler/`, `coding/programs/` | a program as a term, written as Cocolog, Python and C by rules alone |
 | `coding/plan/`, `tools/plan/` | a task in words made a program: the model gives only facts, the reasoning writes the code |
-| `coding/repo/` | the repository plan's parts: the loop that edits a repository, its frame, the fault finder and the finalizing pieces; the review of a change, and the repair of a translator with no model |
+| `coding/repo/` | the repository plan's parts: the loop that edits a repository, its frame, the fault finder and the finalizing pieces; the review of a change, and the repair of a translator with no model, its task selected from the repository's own list |
 | `coding/endpoint/` | the coding endpoint an agent (OpenCode) talks to: it runs the reasoning around each model call (look-ups, claims, closing rules, the economy) |
-| `coding/bench/` | the coding benchmarks; the agent benchmark is `coding/bench/and-parallelism/` |
+| `coding/bench/` | the coding benchmarks; the agent benchmark is `coding/bench/and-parallelism/`, and `coding/bench/mend-cicilang/` has what the loop was given for cicilang's next step |
 | `translate.pl` | gone since 2.0.0; every translation is `typology.pl`'s |
 
 FILES.md has each row whole: what the part does, since which version,
@@ -124,7 +124,9 @@ The suite case for each is `test/reason.pl`, `test/live.pl`,
 `test/normalise.pl`, `test/tagger.pl`, `test/neural.pl`,
 `test/typology.pl`, `test/logic.pl`, `test/explain.pl`, `test/code.pl`, `test/program.pl`, `test/plan.pl`, `test/derive.pl`, `test/infer.pl`, `test/mine.pl`, `test/expand.pl`, `test/answer.pl` and `test/repo.pl`, and the lessons are
 `tutorials/01-reason.pl`, `02-normalise.pl`, `03-tagger.pl`,
-`05-live.pl`, `06-typology.pl`, `07-logic.pl`, `08-explain.pl`, `09-neural.pl`, `10-mine.pl`, `11-expand.pl`, `12-calculator.pl`, `13-answer.pl`, `14-program.pl`, `15-plan.pl` and `16-derive.pl`. `coding/test.pl` is the coding helpers' case.
+`05-live.pl`, `06-typology.pl`, `07-logic.pl`, `08-explain.pl`, `09-neural.pl`, `10-mine.pl`, `11-expand.pl`, `12-calculator.pl`, `13-answer.pl`, `14-program.pl`, `15-plan.pl` and `16-derive.pl`. `coding/test.pl` is the coding helpers' case and
+`coding/repo/test.pl` (`sh run-tests.sh mend`) that of the loop that repairs a translator;
+the latter needs clang++ for most of it.
 `test/version.pl` holds the version rule below where a case can: one
 `reason_version/3`, a shape `X.Y.Z`, and, in a git checkout, RED when
 `reason.pl` is changed and the number is still HEAD's. `test/prelude.pl` is

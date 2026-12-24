@@ -12,7 +12,9 @@
 %%   sp_ready(+Names)                  each rule's code, for itself, in this process
 %%   sp_fires(+Name, +Lang, +Text)     the rule changes this program's words
 %%   sp_said(+Name, +Text, -Text1)     ... and what it makes of them
+%%   sp_pass_all(+Names, +Lang, +Words, -Words1)     what these rules make of words together
 %%       Name     a rule of same_rules.pl, or Name:I, its I-th condition
+%%   sp_likes(+Names, +Lang, +Words, -Words1, -Features)     ... and what the change is like
 %%   same_prove(+Names, +Programs, +Opts, -Proofs)
 %%       Programs  [p(Id, c|cpp, Flags, Dir, Text), ...]   Dir: where it stands,
 %%                 for what it includes and reads
@@ -25,6 +27,7 @@
 %%                 ends in a where this ends in b
 %%       A C++ program is asked about a second time (Id-seen) with a function for each type of the file, which takes one:
 %%       another file knows a type by the name in such a symbol
+%%   same_cases(-Programs)             [p(Id, Lang, Flags, Text), ...]: those that were found against a rule once (same_cases.pl)
 %%   same_texts(+Pairs, +Opts, -Verdicts)
 %%       Pairs     [x(Lang, Flags, Dir, Before, After), ...]   whoever made After of Before
 %%       Verdicts  [Number-Verdict, ...]   same, both (refused both ways), skip, or one of the above (same_bad/1)
@@ -35,26 +38,39 @@
 
 %% the words as they are read here: w(Kind, Word, Line)
 sp_rep(tok(w, 3, 2, 1, 3, [keyword-keyword, name-name, mark-mark, number-number], [])-nb_current('$sp_lang', cpp)).
-sp_prefix(N, P) :- ( N = R:I -> true ; R = N, I = 1 ), atomic_list_concat([sp, R, I, ''], '_', P).
+sp_prefix(N, P) :- ( N = R:I -> true ; R = N, I = 1 ), sw_generation(R, K), ( K =:= 0 -> atomic_list_concat([sp, R, I, ''], '_', P) ; atomic_list_concat([sp, R, I, K, ''], '_', P) ).
 :- dynamic(sp_loaded/1).
 sp_ready(Ns) :-
     sp_rep(Rep),
-    forall(( member(N, Ns), sp_prefix(N, P), \+ sp_loaded(P) ), ( assertz(sp_loaded(P)), sw_code([N], all, Rep, P, [pass/2], Cs), forall(member(c(_, C, _), Cs), assertz(C)) )).
+    forall(( member(N, Ns), sp_prefix(N, P), \+ sp_loaded(P) ), ( assertz(sp_loaded(P)), sw_code([N], all, Rep, P, [by/3], Cs), forall(member(c(_, C, _), Cs), assertz(C)) )).
 
-sp_words(A, Pre, Ws) :- atom_codes(A, Cs), c_tokens(Cs, Ts), sp_lead(Ts, Pre, Ts1), findall(w(K, T, 1), ( member(T, Ts1), sp_kind(T, K) ), Ws).
-%% the directives a file begins with are no part of its first declaration
+sp_words(A, Pre, Ws) :- atom_codes(A, Cs), c_tokens(Cs, Ts), sp_lead(Ts, Pre0, Ts2), ( member(pp(I), Pre0), sub_atom(I, _, _, _, include) -> Pre = [], Ts1 = Ts ; Pre = Pre0, Ts1 = Ts2 ), findall(w(K, T, 1), ( member(T0, Ts1), ( T0 = pp(T) -> K = line ; T = T0, sp_kind(T, K) ) ), Ws).
+%% the directives a file begins with are no part of its first declaration; where one reads another file they are among the words, as a
+%% compiler has them: a rule may ask whether there is one
 sp_lead([pp(A)|Ts], [pp(A)|Ps], R) :- !, sp_lead(Ts, Ps, R).
 sp_lead(Ts, [], Ts).
 sp_kind(T, K) :- ( \+ atom(T) -> K = literal ; c_keyword(T) -> K = keyword ; c_name(T) -> K = name ; atom_codes(T, [C|_]), ( c_digit(C) -> K = number ; memberchk(C, [0'", 0'']) -> K = literal ; K = mark ) ).
 
 %% ... of a C++ program, or of one in L: a rule may have a part for each
 sp_pass(N, Ws, Vs) :- sp_pass(N, cpp, Ws, Vs).
-sp_pass(N, L, Ws, Vs) :- nb_setval('$sp_lang', L), sp_prefix(N, P), atom_concat(P, pass, G), Call =.. [G, Ws, Vs], catch(call(Call), _, fail), !.
+sp_pass(N, L, Ws, Vs) :- nb_setval('$sp_lang', L), sp_prefix(N, P), atom_concat(P, by, G), Call =.. [G, all, Ws, Vs], catch(call(Call), _, fail), !.
 sp_lang(N, L) :- ( N = R:_ -> true ; R = N ), sw_langs(R, Ls), memberchk(L, Ls).
+%% What several rules, [Name:I, ...], make of words together. The pass that a compiler gets tries them all at each unit and goes over
+%% the words again while one changes something, so one rule's pass after the other's may make another text: their code is
+%% loaded as that one pass
+sp_pass_all([], _, Ws, Ws) :- !.
+sp_pass_all([R], L, Ws, Us) :- !, sp_ready([R]), ( sp_lang(R, L), sp_pass(R, L, Ws, Vs) -> Us = Vs ; Us = Ws ).
+sp_pass_all(Rs, L, Ws, Us) :- sp_set(Rs, P), nb_setval('$sp_lang', L), atom_concat(P, by, G), Call =.. [G, all, Ws, Vs], ( catch(call(Call), _, fail) -> Us = Vs ; Us = Ws ).
+%% ... and what that change is like (same_rules.pl, likes/3)
+sp_likes(Rs, L, Ws, Us, Fs) :- sp_set(Rs, P), nb_setval('$sp_lang', L), atom_concat(P, liked, G), Call =.. [G, all, Ws, Us, Fs], catch(call(Call), _, fail), !.
+sp_set(Rs, P) :-
+    findall(R-K, ( member(R, Rs), R = N:_, sw_generation(N, K) ), Ks0), sort(Ks0, Ks), ( nb_current('$sp_sets', L0) -> true ; L0 = [] ),
+    (   memberchk(set(Ks, P0), L0) -> P = P0
+    ;   length(L0, M), atomic_list_concat([spset, M, ''], '_', P), sp_rep(Rep), sw_code(Rs, all, Rep, P, [by/3, liked/4], Cs), forall(member(c(_, C, _), Cs), assertz(C)), nb_setval('$sp_sets', [set(Ks, P)|L0]) ).
 sp_changes(N, L, Ws) :- sp_lang(N, L), sp_pass(N, L, Ws, Vs), Vs \== Ws, !.
 sp_fires(N, L, A) :- sp_words(A, _, Ws), sp_changes(N, L, Ws), !.
 sp_said(N, A0, A) :- sp_words(A0, Pre, Ws), sp_pass(N, Ws, Vs), sp_text(Pre, Vs, A), !.
-sp_text(Pre, Ws, A) :- findall(V, member(w(_, V, _), Ws), Ts), append(Pre, Ts, Ts1), c_tree(Ts1, Ns), c_text(Ns, A).
+sp_text(Pre, Ws, A) :- findall(V, ( member(w(K, V0, _), Ws), ( K == line -> V = pp(V0) ; V = V0 ) ), Ts), append(Pre, Ts, Ts1), c_tree(Ts1, Ns), c_text(Ns, A).
 
 %% ---- the proof ---------------------------------------------------------------------------------------------
 
@@ -66,6 +82,9 @@ same_prove(Ns, Ps, Opts, Proofs) :-
     findall(proof(N, NS, NK, Bad), ( member(N, Ns), findall(I-V, ( nth1(I, Ts, t(N1, _, _, _, _, _, _)), N1 == N, memberchk(I-V, Vs1) ), IVs), findall(x, ( member(_-V0, IVs), memberchk(V0, [same, both]) ), Ss), length(Ss, NS), findall(x, member(_-skip, IVs), Ks), length(Ks, NK),
         findall(bad(Id, V, F), ( member(I-V, IVs), same_bad(V), nth1(I, Ts, t(_, Id, L, _, _, _, _)), ( L == c -> X = c ; X = cpp ), format(atom(F), '~w/p/~wb.~w', [W, I, X]) ), Bad) ), Proofs).
 
+same_cases(Ps) :- nb_current('$sp_cases', Ps), !.
+same_cases(Ps) :- absolute_file_name('coding/repo/same_cases.pl', F), open(F, read, S), sw_read(S, Ts), close(S), findall(p(Id, L, Fl, A), member(t(case(Id, _, L, Fl, A), _), Ts), Ps), nb_setval('$sp_cases', Ps).
+
 %% two texts of a program each, x(Lang, Flags, Dir, Before, After): what the reference says of the pair, [Number-Verdict, ...],
 %% the texts in Work/p/Numbera and b. Verdict same, both (refused both ways), skip, or one of a proof's bad ones
 same_texts(Xs, Opts, Vs) :-
@@ -73,7 +92,10 @@ same_texts(Xs, Opts, Vs) :-
     findall(Ln, ( nth1(I, Xs, x(L, Fl, Dir, A0, A1)), ( L == c -> X = c, R = C ; X = cpp, atom_concat(Cxx, ' -stdlib=libc++', R) ), format(atom(F0), '~w/p/~wa.~w', [W, I, X]), format(atom(F1), '~w/p/~wb.~w', [W, I, X]),
         atom_codes(A0, C0), write_file_from_codes(F0, C0), atom_codes(A1, C1), write_file_from_codes(F1, C1), atomic_list_concat(Fl, ' ', FlA), format(atom(Ln), '~w\t~w\t~w\t~w\t~w\t~w\n', [I, F0, F1, Dir, R, FlA]) ), Lns),
     atomic_list_concat(Lns, LA), atom_codes(LA, LCs), format(atom(LF), '~w/list', [W]), write_file_from_codes(LF, LCs), absolute_file_name('coding/repo/same_prove.sh', Sh),
-    ( Lns == [] -> O = '' ; review_sh('sh ~w ''~w'' ''~w'' ~w', [Sh, W, LF, J], 3600000, O, _) ), atomic_list_concat(OLs, '\n', O), findall(I-V, ( member(OL, OLs), atomic_list_concat([IA, V], '\t', OL), atom_number(IA, I) ), Vs).
+    ( Lns == [] -> O = '' ; review_sh('sh ~w ''~w'' ''~w'' ~w', [Sh, W, LF, J], 3600000, O, _) ), atomic_list_concat(OLs, '\n', O), findall(I-V, ( member(OL, OLs), atomic_list_concat([IA, V], '\t', OL), atom_number(IA, I) ), Vs0), sort(Vs0, Vs1), same_all(Xs, 1, Vs1, Vs).
+%% a pair with no answer is one that was not asked
+same_all([], _, _, []).
+same_all([_|Xs], I, Vs0, [I-V|Vs]) :- ( Vs0 = [I-V|Vs1] -> true ; V = skip, Vs1 = Vs0 ), I1 is I + 1, same_all(Xs, I1, Vs1, Vs).
 same_bad(V) :- memberchk(V, [differs, refused, outside, accepted]).
 
 %% ANOTHER FILE MAY KNOW A TYPE BY ITS NAME, and says it only in the symbol of a function that takes one. So a C++ program is
@@ -104,5 +126,5 @@ sp_most(M, Qs, N, Id, L, Fl, Dir, Pre, Ws, Vs) :-
     member(k(Id, L, Fl, Dir, Pre, Ws, Vs), Ks).
 
 %% a program that prints where a word stands, or what a name is, says something else after any change; a macro's words are
-%% not seen here
-sp_apart(A) :- member(W, ['__LINE__', '__FILE__', '__COUNTER__', source_location, typeid, '__PRETTY_FUNCTION__', '#define', '# define', '#if', '#else', '#embed', '__asm', 'asm(', 'import ', '#pragma', '_Pragma']), sub_atom(A, _, _, _, W), !.
+%% not seen here, nor those of a file beside it
+sp_apart(A) :- member(W, ['#include "', '__builtin_COLUMN', '__LINE__', '__builtin_LINE', '__FILE__', '__COUNTER__', source_location, typeid, '__PRETTY_FUNCTION__', '#define', '# define', '#if', '#else', '#embed', '__asm', 'asm(', 'import ', '#pragma', '_Pragma']), sub_atom(A, _, _, _, W), !.

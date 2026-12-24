@@ -13,13 +13,18 @@
   OUT=$1; TREE=$2; CC=$3; CXX=$4; REF=$5; REFXX=$6; B=$7; h=$OUT/h${SLOT:-0}; w=$h/w; rm -rf "$w"; mkdir -p "$w"; cd "$w" || exit 1
   fl=$(sed -n 1p "$B" | cut -f2); f1=$(sed -n 1p "$B" | cut -f1); case $f1 in *.c) c=$CC; r=$REF; lib=;; *) c=$CXX; r=$REFXX; lib=-stdlib=libc++;; esac
   fs=; S=${MEND_SRC:-$TREE}; while IFS='	' read -r f _; do fs="$fs $S/$f"; done < "$B"
-  HOME=$h timeout 100 "$TREE/$c" $fl -w -c $fs > log 2>&1; none=refused; [ $? -eq 124 ] && none=late
+  HOME=$h timeout 100 "$TREE/$c" $fl -w -c $fs > log 2>&1; st=$?; none=refused; [ $st -eq 124 ] && none=late
+  # what is refused is asked for once more, as the changed command does by itself (review_batch.sh)
+  if [ -n "$REVIEW_AGAIN" ]; then
+    f2=; for f in $fs; do o=${f##*/}; [ -f "${o%.*}.o" ] || f2="$f2 $f"; done
+    [ -z "$f2" ] || { env "$REVIEW_AGAIN" HOME="$h" timeout 100 "$TREE/$c" $fl -w -c $f2 > /dev/null 2>&1; [ $? -eq 124 ] && none=late; }; fi
   while IFS='	' read -r f _; do
     b=${f##*/}; o=${b%.*}.o
     if [ -f "$o" ]; then
       if { [ "${MEND_ALONE:-0}" = 1 ] && own; } || link || own; then
-        ( cd "$S/${f%/*}" && timeout 10 "$w/$o.x" < /dev/null > "$w/$o.out" 2>/dev/null; echo "exit $?" >> "$w/$o.out" )
-        if tail -n 1 "$o.out" | grep -q 'exit 124'; then v=late; else v=$(cksum < "$o.out" | tr ' ' '-')/$(nm -g "$o" 2>/dev/null | awk '{ print $(NF - 1), $NF }' | shown "$S/$f" | sort | cksum | cut -d' ' -f1); fi
+        ( cd "$S/${f%/*}" && { ( ulimit -f 40000; exec timeout 10 "$w/$o.x" < /dev/null > "$w/$o.out" 2>/dev/null ); r1=$?; } 2>/dev/null; echo "exit $r1" >> "$w/$o.out" )
+        # one that prints without an end is stopped at 20 MB (153)
+        if tail -n 1 "$o.out" | grep -q -e 'exit 124' -e 'exit 153'; then v=late; else v=$(cksum < "$o.out" | tr ' ' '-')/$(nm -g "$o" 2>/dev/null | awk '{ print $(NF - 1), $NF }' | shown "$S/$f" | sort | cksum | cut -d' ' -f1); fi
       else v=link; fi
     else v=$none; fi
     printf '%s\t%s\n' "$f" "$v"; rm -f "$o" "$o.x" "$o.out"

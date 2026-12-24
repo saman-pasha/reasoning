@@ -12,6 +12,241 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.105.0: the loop selects its own task, and repairs its own repair
+
+Goal B begins with "select a task". Until 2.104.0 the faults were given to the
+loop, or its search found them. This release reads them from the repository's
+own list and finds out by experiment which of them it can do. But first the loop
+had to repair what it had made: cicilang 1.6.195 was not right.
+
+**1.6.195 made right programs wrong.** The owner had it put on cicilang's `main`.
+After that the session asked seven reviewers (language models, each alone, with
+clang, 1.6.194 and 1.6.195 to ask) to break its twelve rules. They found 256
+programs and small points; 154 of the programs are right with 1.6.194 and wrong
+or refused with 1.6.195. Every proof of 2.104.0 had passed. There are two causes:
+
+* *The rule is wrong there*: its text is another program by the standard. The
+  reference sees that as soon as some program asks: `decltype(r)`, a size, an
+  address, a name that is hidden, a jump past a declaration. The proof's programs
+  did not ask.
+* *The rule is right there and the compiler is not*: the new form meets another
+  fault of the compiler's. No reference can see that.
+
+So the loop is another one now, in five things.
+
+**1. A program that the compiler takes is left alone.** A refusal says itself
+that the program may be asked for again: the command's own predicate runs the
+same command once more with the rules (`X_ALL=1` in its environment), and the
+answer counts only where that one takes the program. Where it does not, the
+program is told of as it stands. Only a form that the compiler builds wrong with
+no word needs a rule that acts before the parse; such a rule is called
+`NAME_first`, and is asked for its narrowest condition. It has a way back too:
+where the command is refused with it, the same command runs once more without
+any rule. So only a rule whose own mistake is refused may act first (`first/1`
+in the rules' file). That is one, which gives a local that hides a name a new
+one: a place that it has overlooked names nothing then. Of its conditions it
+gets the one that mends the most above what it changes for nothing. A rule that
+writes `v` for `::v` is not of this kind, as a `v` that it has overlooked
+changes the answer with no word; nor is a rule that the loop has made wider by
+itself. All of this is for a command with one file. In a command with several,
+no rule acts, as nobody knows there which file is refused, and there is no way
+back.
+
+**2. The proof asks back** (`same_watch.pl`). To the programs that a rule is
+proved with the loop adds pieces that ask about each name that the rule touches,
+sixty-five kinds of them for C++ and eight for C: its type, its size, its
+address, whether it is a constant, what it hides, what a class derived from it
+sees, how another file sees it. As many of them as fit stand in one program, and
+each by itself where that says nothing or says that the rule is wrong. A piece
+that the reference refuses in the program must be refused after the rule too.
+The pieces are data that a reviewer proposed and the session wrote.
+
+**3. The conditions.** The session rewrote them from the findings of the three
+reviews. Three principles came out of it. A name is changed in every place where
+it stands, or in none. Where it is not certain what a word is, a condition that
+forbids takes it for the worst, and one that allows for nothing. And a name is
+read, or left alone (`clear/1`): the pass is no parser of C++, so it asks of
+each place of the name, in the whole program, whether the words right beside it
+say that it is a use and nothing else, or whether its own reading has the name
+as declared there. Where one place is neither, no rule touches the name. The
+loop makes no wider rule without this question (`kept/1`). Where a rule believes
+that two types are one it asks the compiler too, by an assertion in the text
+that it writes. The reference then judged every rule at its widest over 4 988
+programs, those of the reviewers among them: 4 733 texts that a rule had changed
+are the same program for it, none is another one, and 304 could not be asked
+about. The 608 programs that were once found against a rule stay in the
+repository (`same_cases.pl`) and are asked first in each proof.
+
+**4. A test that a rule lacks is found by the loop** (`same_learn.pl`). Where a
+rule is wrong in one program and right in another, it tries the questions that
+the rules' own code can ask, alone, with `\+`, and up to three together, and
+takes the first set that keeps the rule from every place in the wrong ones and
+leaves it its places in the right ones. A question is asked at the rule's place,
+before anything is written, as the rule's own conditions are. On the small
+translator it finds by itself that `typedef struct { ... } T;` may not be
+`struct T { ... };` where an object of the program is called `T`.
+
+**5. A rule acts only in a form that has been right.** The second review (below)
+showed that conditions are never complete: each reviewer found new ones that were
+missing. So the loop turns the question round. The change that a rule makes is
+described by what stands around it: before and behind each word that it touches,
+the bracket and the statement that this stands in, and the same for every other
+place where a name of the change stands. A name is `N` there, and a number `1`:
+the description says the kind of the place and not the program. The kinds that
+the loop has seen in programs that the change has made right (wrong or refused
+before, and right after) go into the written pass as facts. At the user's the
+pass describes the change in the same way, and where one kind is not among the
+facts, the program stays as it is. Two or three kinds that stood together only
+in a program that came out wrong are kept as well, and keep the change away. The
+compiler's own faults are in this too, as the evidence is what the compiler made
+of the program and not only what the reference says of the text. On cicilang,
+as far as the run went, the rule that acts first has 124 such kinds, from the 416
+programs that it had made right.
+
+**A fault that a rule only uncovers** takes no rule out any more. A program that
+was refused, and is built wrong with no word when a rule has mended the refusal,
+was the change's fault for 2.104.0. Now the loop asks two questions: is the
+rule's text the same program by the reference, and does the compiler, with no
+rule, have that text wrong too? With two times yes the fault was there before; it
+is told of, its text is kept in `DIR/found`, and the rule stays.
+
+**The task** (`todo.pl`, `pick.pl`, `tools/pick.sh`). A repository's lists of open
+work are the sections of its Markdown files whose heading speaks of them. The
+pieces of code in their items are tried as whole programs, as a file's
+declarations and as a function's statements, and are open where the reference
+takes them and the compiler does not agree. Then:
+
+1. *the means*: each rule at its widest, alone, then all of them one after the
+   other, over each open program. What they write must be the same program for the
+   reference and right for the compiler;
+2. *wider means*: where no rule has a place, each rule without one of its tests.
+   The programs that the test had kept out go to the reference; where some are
+   others then, the learner looks for a test in its place; what is left is asked
+   about again over programs that it has not seen, and one that is wrong there is
+   none;
+3. *the task*: all the programs that one change can make right, by a few rules of
+   which none can be left out, as a proof costs the same for one rule as for ten;
+4. *the reasons*: of each program that is left the form that the reference says is
+   the same program and that the compiler has right, which names the rule that is
+   missing, or that no such form is.
+
+`--do` goes on with the repair and the step, `--rounds N` reads the list again
+that the step has left. So the loop **repairs its own pass**: what it has written
+comes out of a copy, the programs that it was made for are asked about again
+beside the new ones, and the step says what the last version had wrong, or what
+the new one does more. A program that the last version had right by a form that no
+rule writes any more goes out of its check, and the entry says so. On the small
+translator (`coding/repo/toy`) `pick.sh --do --rounds 3` takes 1 minute 51
+seconds and no model: the first round makes 1.0.3 of four programs of two items by
+three rules, one of which it had made wider and the reference had proved; the
+second reads the list that this step has left, says of each program in it why it
+can do no more, and ends. In the loop's own test one rule has lost its test and
+finds it, and the second step writes the first one's pass anew.
+
+**The loop's code was read before it ran on cicilang.** Four readers (language
+models that the session ran, each a part of the 2 800 new lines) had 106 findings,
+nearly all with a query that shows them. The worst were of the kind that this
+release is about, a proof that says nothing and passes: one piece that the
+reference refused made it silent about all the others of that program; a program
+that aborts lost what it had printed, and two such are the same; a test was asked
+of the text that the rule had written already; a wider rule was sound where nobody
+had been asked; and six faults would have ended the step on cicilang or made its
+texts false. All are repaired, and the loop's test has checks for them.
+
+**The second review.** Seven more reviewers (language models that the session
+ran) looked for programs against the version that the loop had written after the
+first one. They had 241 findings. The rules that act on every program had
+still changed programs that the compiler has right; the second run counted as an
+answer where it had refused the program too, and it waited for ever for a store
+that the first process had open; a command of two files had no way back. The
+session repaired the second run, closed the holes in the reading that are general
+(an unknown name before `( )` may be a type; attributes between a key and a name;
+a class's key among a base's template arguments; the names of a template's
+parameters; a C word that is a keyword of C++ alone), and put the reviewers'
+203 programs of one file into `same_cases.pl`. The fifth point above is the
+answer to what no list of conditions reaches.
+
+**The third review.** Before the pass was to go into cicilang again, six reviewers
+(language models that the session ran) had it as the loop would have written it,
+each a part of it: the rules that act first, those about objects, those about
+types, the commands, whole programs, and the pass's reading of C++ itself. They
+had 150 findings. 26 of them were programs that 1.6.194 has right and that came
+out wrong with no word, all by rules that acted first and wrote a name
+without its path: the pass had not seen that the name was declared nearer by, and
+the words around it were of kinds that it had seen elsewhere. More conditions
+would not have ended this, so what may act first and `clear/1` are as said above.
+A type's name went to a name of the class alone in a rule for a `typedef`, and in
+a scope that is none the two are not one: `typedef struct T T;` stays there now.
+The question about the kinds of places copied the program's words for each place,
+so a program with 256 names took 4 GB; what it takes grows with the program now
+and no faster. What a command does around the pass had not been looked at before:
+it held its words back in a file under `/tmp` and failed where there can be none;
+it took the answer without rules for a refusal that came from a directory; and a
+command of several files left in the compiler's store what a later command was
+given. By real commands none of these programs is wrong now that 1.6.194 has
+right; of the 130 that are one file 112 are as 1.6.194 has them,
+12 are mended, one is told what the linker said, and five are worse than a refusal:
+three that are no programs are taken, and two are built wrong with no word. In all
+five the compiler has a fault of its own, which the refusal had hidden.
+
+**cicilang's next step is not made yet.** The loop was at work on it when the
+owner asked for a pause, and the run was stopped after two hours, before its
+last round and the repository's own test script. Nothing of it is in cicilang.
+It had been given 1 404 programs: those of the steps before, six that the loop
+had picked from cicilang's list, and the reviewers'. By then clang's word was:
+
+* 860 of them are right with 1.6.194, 143 wrong with no word and 308 refused;
+  369 are right without the pass of 1.6.195 and wrong or refused with it.
+* The one rule that acts first mends 28 of the silent ones and 8 of the refused. It
+  makes 20 programs of the repository right and 368 of 403 forms beside the faults.
+  None that was right is wrong.
+* The twelve rules that act after a refusal mend 82 more, make 29 programs of
+  the repository right and 815 of 1 104 forms; none that was right is wrong. In
+  33 forms a fault of the compiler's own shows behind the refusal; the loop was
+  finding the conditions that keep a rule away from these.
+* The pieces that ask back found what neither the reviewers nor the judge over 4
+  988 programs had: a `typedef` in an inline namespace, whose class another
+  class has as a private base behind that namespace. The rule's text is refused
+  there. The loop found the test that it lacked by itself, `\+ inner(T)`, and
+  went on with it; the session has put a wider one into the rules' file
+  afterwards.
+
+Meanwhile cicilang's `main` has gone from 1.6.195 to 1.6.204 by other work, and
+the loop's pass of 1.6.195 is still in it. So the run is to be made again over
+that, and its step will have another number. `coding/bench/mend-cicilang/` has
+the programs, the log and how to start it.
+
+**The task from cicilang's list.** Over 1.6.195 the loop read 110 open items
+with 250 pieces of code, made 75 programs of them that clang takes, and found 24
+of these open, all of one item. It chose six as its task, by five rules, three
+of which it had made wider with clang's word. Of the other 18 it says for two
+which form of their meaning is right, and for 16 that none is, so that a clause
+of the compiler's own must change. That took 15 minutes and no model. The rules
+are stricter since, and the choice was not repeated with them.
+
+**What the run on cicilang showed of the loop itself.** Its judge had two of 51
+programs wrong, because in one command of several files cicilang's answer for a
+file depends on the file before it; the judge asks for each file alone now where
+a decision hangs on it. A rule that acts first got the narrowest condition that
+mends anything, and left `int size = config::size;` as it was, which 1.6.194
+builds wrong with no word; it gets the one that mends the most above what it
+changes for nothing now. And a limit on the names that the pass may make ended
+the whole pass, where it should have ended the one change.
+
+**Checked.** The loop's own test (202 checks), the endpoint's (444), the
+repository plan's, `program`'s and `version`'s are green with this code; after
+them only notes in `same_rules.pl` were moved and wrapped. `coding/test.pl` was
+not run with this version: the pause came before it.
+
+**What was not the loop's** (the session is a language model, not a person): the
+equivalences, their new conditions, what may act first, the pieces that ask, the
+questions that the learner may put together, the way "after a refusal" and the
+description of a place are the session's; the findings are the twenty
+reviewers'. The loop chose, tried, proved, learned a test where it had one to
+learn, wrote the code, the tests and the texts, and made the steps. A kind of
+fault that no equivalence speaks of still waits for one: of the 451 faults that
+the run was given about 330 were open when it was stopped.
+
 ## 2.104.0: the loop finishes a repair as a step of its repository
 
 Goal B asks the loop to "finish the task". 2.103.0 left a patch; a step of a

@@ -8,14 +8,14 @@ cd "$D" || exit 1
 f=$I.$X; H=$D/home${SLOT:-0}; mkdir -p "$H/new" "$H/old" "$H/tmp"
 ex() { timeout 5 "$1" < /dev/null 2>&1 | head -c 4000; }
 say() { echo "$I $1 ${2:--}"; rm -f "$I.r" "$I.n" "$I.o" "$I.s"; exit 0; }
-timeout 30 $REF "$@" -Wno-everything -Werror=format -O0 -ftrivial-auto-var-init=pattern "$f" -o "$I.r" > "$I.rlog" 2>&1 || { rm -f "$I.rlog"; say invalid; }
+timeout 30 $REF "$@" -Werror=format -O0 -ftrivial-auto-var-init=pattern "$f" -o "$I.r" > "$I.rlog" 2>&1 || { rm -f "$I.rlog"; say invalid; }
 rm -f "$I.rlog"
-timeout 5 "./$I.r" < /dev/null > "$I.want" 2>&1; r=$?; echo "exit $r" >> "$I.want"
+( ulimit -f 40000; exec timeout 5 "./$I.r" < /dev/null > "$I.want" 2>&1 ); r=$?; echo "exit $r" >> "$I.want"
 [ $r -lt 124 ] || say invalid
 judge() { # COMPILER HOME OUT
   HOME=$2 TMPDIR=$H/tmp timeout 60 $1 "$F" -o "$I.$3" > "$I.$3log" 2>&1; c=$?
   if [ $c = 124 ]; then echo hang; elif [ $c != 0 ] || [ ! -x "$I.$3" ]; then echo refused
-  else timeout 5 "./$I.$3" < /dev/null > "$I.$3got" 2>&1; e=$?; echo "exit $e" >> "$I.$3got"
+  else ( ulimit -f 40000; exec timeout 5 "./$I.$3" < /dev/null > "$I.$3got" 2>&1 ); e=$?; echo "exit $e" >> "$I.$3got"
     if cmp -s "$I.want" "$I.$3got"; then echo ok; elif [ $e -ge 124 ]; then echo crash; else echo wrong; fi; fi; }
 F=$f; [ $# = 0 ] || F="$f"
 n=$(judge "$NEW $*" "$H/new" n)

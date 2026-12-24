@@ -43,7 +43,9 @@ cat > RULES.md <<'X'
 
 ## Not done
 
-- WHAT 1.0.0 LEAVES: a macro is not looked into. (1.0.0)
+- WHAT 1.0.0 LEAVES: `namespace n { int t = 3; } int main() { int t = 1; return n::t - 3; }`
+  ends with 254, `typedef struct { int a; } * P;` is refused, and a
+  macro is not looked into. (1.0.0)
 X
 cat > test/run.sh <<'X'
 #!/bin/sh

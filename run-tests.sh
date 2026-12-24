@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the reasoning test cases from this repository's root.
 #
-#   sh run-tests.sh              all nineteen: version, reason, live, normalise, tagger, neural, typology, logic, explain, code, program, plan, derive, infer, mine, expand, answer, coding, repo
+#   sh run-tests.sh              all twenty: version, reason, live, normalise, tagger, neural, typology, logic, explain, code, program, plan, derive, infer, mine, expand, answer, coding, repo, mend
 #   sh run-tests.sh reason       one of them
 #
 # `version` is first on purpose: it fails when reason.pl is changed and
@@ -27,14 +27,15 @@ export COCOLOG_LIBRARY="$LIBS"
 cd "$ROOT"
 CASE=${1:-all}
 case "$CASE" in
-    all)      CASES="version reason live normalise tagger neural typology logic explain code program plan derive infer mine expand answer coding repo" ;;
-    version|reason|live|normalise|tagger|neural|typology|logic|explain|code|program|plan|derive|infer|mine|expand|answer|coding|repo) CASES=$CASE ;;
+    all)      CASES="version reason live normalise tagger neural typology logic explain code program plan derive infer mine expand answer coding repo mend" ;;
+    version|reason|live|normalise|tagger|neural|typology|logic|explain|code|program|plan|derive|infer|mine|expand|answer|coding|repo|mend) CASES=$CASE ;;
     *) echo "run-tests: no such case: $CASE" >&2; exit 1 ;;
 esac
 RED=0
 for C in $CASES; do
     case "$C" in
         coding) FILE=coding/test.pl ;;
+        mend)   FILE=coding/repo/test.pl ;;
         *)      FILE=test/$C.pl ;;
     esac
     printf '%s\n' "===== $C ====="

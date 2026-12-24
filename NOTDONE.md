@@ -10,31 +10,68 @@ out of this file; when a release finds a new one, it comes here.
   a timeout of its own; nothing checks that it does.
 - **Two programs side by side are not measured** (2.99.0): the client says when
   both results are there, not when each came.
-- **The loop mends a translator, what is open** (2.102.0 to 2.104.0). The rules
-  are over a program's words, before it is parsed: a fault that needs a type or
-  an overload's choice has no rule there, and the pass of the tree after it is
-  not written. A rule is a layer before the translator, not a repair of the
-  clause at fault, and costs its time on every program of the language (about a
-  fifth of the compile time of a program that reads no header). The program's
-  own headers are not passed. A command over several files has no door: a
-  message there may say a made name. A rule that is missing is named by the
-  form that is right, and is not the loop's to write yet: those there are were
-  written by the development session, a language model. Asking a model for an
-  equivalence as knowledge, one question in the loop's run, proved by the
-  reference (same_prove.pl), is the next step.
-  The programs kept in `DIR/found` are the next run's faults. Faults that need
-  two files are not looked for: the loop asks only that no file's names change,
-  a type's too, by a function that takes one (same_prove.pl, `sp_seen/2`).
-  A run over 65 faults takes 39 minutes, 17 of them the repository's test script.
-  And the translator must be written in Prolog.
-- **The step the loop makes, what is open** (2.104.0). The form is read from the
-  last five commits, so a repository without one, or whose steps are not alike,
+- **cicilang's next step is not made** (2.105.0). The owner asked for a pause
+  while the loop was at work on it, so the run was stopped after two hours,
+  before its last round and the repository's own test script.
+  `coding/bench/mend-cicilang/` has what it was given, its log and how to start
+  it again. cicilang's `main` has gone from 1.6.195 to 1.6.204 by other work
+  since, with the loop's pass of 1.6.195 in it: the run is to be made over that,
+  and what `main` has now is to be asked about first. Until then `main` has the twelve
+  rules by which 369 of these programs, right without them, were wrong or refused
+  at 1.6.195 (1.6.204 was read, not run).
+- **The loop mends a translator, what is open** (2.102.0 to 2.105.0).
+  - The rules are over a program's words, before it is parsed. A fault that needs
+    a type or an overload's choice has no rule there, and the pass of the tree
+    after it is not written. A rule is a layer before the translator, not a
+    repair of the clause at fault. The program's own headers are not passed. The
+    translator must be written in Prolog.
+  - **In a command of several files no rule acts**: nobody knows there which file
+    is refused, and there is no way back to the words as they stand. What the
+    compiler builds wrong with no word is wrong there as before. The same where a
+    process can write no file of its own (`/tmp` full or read-only).
+  - **A silent fault that only a rule with a silent mistake could mend stays**:
+    such a rule acts after a refusal alone.
+  - **A form that the loop has not seen** in a program that a rule has made right
+    stays as it is, though the rule may be right there: more programs in a run
+    give more forms.
+  - **A fault behind a refusal** is still possible: where the compiler refused a
+    program for one reason and has another part of it wrong with no word, the
+    program is built and wrong after the rule. The same with a program that is
+    none: where it was refused for the first reason alone, it is taken now. The
+    kinds of places keep the change away from most such programs that the run has
+    seen, and not from all.
+  - **Time.** A refused program is asked about once more: whether a rule would
+    change it, with a limit of eight times what the refused run did, and where
+    one would the whole command runs again. A program of 256 typedefs that is
+    refused took cicilang 1.6 s and takes 7 to 10; one of 51 000 words that it
+    takes, 2.7 s and 7.
+  - **A made name or form is seen** where a command writes for a reader of the back
+    end: `-emit-llvm`, and `-ast-dump` of a program that was refused. The line table
+    under `-g` has no column for a declaration that was given another name.
+    Messages, and the names that a debugger is told, are the program's.
+  - **A rule that is missing** is named by the form that is right, and is not the
+    loop's to write yet: those there are were written by the development session, a
+    language model. The loop makes one narrower or wider (same_learn.pl). Asking a
+    model for an equivalence as knowledge, one question in the loop's run, proved
+    by the reference (same_prove.pl), is the next step.
+  - The programs kept in `DIR/found` are the next run's faults. Faults that need
+    two files are not looked for: the loop asks only that no file's names change,
+    a type's too, by a function that takes one (same_prove.pl, `sp_seen/2`).
+- **The step the loop makes, what is open** (2.104.0, 2.105.0). The form is read
+  from the last five commits, so a repository without one, or whose steps are not alike,
   has none. The lines of the test script are the last step's with other files:
   a script that has no check a line is not read. What a step says is a pattern
-  filled with what was run, one pattern for a repair by equivalences; another
-  kind of change has none yet (finalize.pl is Cocolog's). The task is not chosen
-  from the repository's list: the list's own pieces of code are only run again
-  to see which are right now.
+  filled with what was run, one pattern for a repair by equivalences and one for
+  a revision of it; another kind of change has none yet (finalize.pl is
+  Cocolog's).
+- **The task that the loop selects, what is open** (2.105.0). It reads pieces of
+  code in the items of a Markdown list, for a compiler that a reference can
+  judge. An item of prose alone, a cost, a feature or a missing gate is no task
+  for it, and it says how many items are such. What it can do is what its rules
+  and their wider and narrower forms can write; of the rest it names the form
+  that is right. It does not go on to look for a fault of the translator's own
+  clauses. Cocolog's list, whose items are goals beside swipl, is not read this
+  way yet (notdone.pl reads one item's claims).
 - **An earlier compaction of the conversation** (cicilang's 1.6.193): calls past
   500 000 tokens cost $0.18 each, after the compaction $0.12. A lower
   `limit.context` in the client's configuration makes it earlier; what the
@@ -233,7 +270,13 @@ out of this file; when a release finds a new one, it comes here.
     return 2; } } using namespace w; int main() { return ov(t); }` is 2: the
     exact match is not taken where the other one comes by a using-directive;
   - an object file has `.ctors` where clang's has `.init_array`, so lld makes no
-    object of a namespace.
+    object of a namespace;
+  - what one file of a command leaves behind changes the next one's answer:
+    `cicilang++ -c p1.cpp p2.cpp`, both `namespace n { int v = 2; } int main() {
+    double v = 0.5; auto & w = n::v; w = 8; }`, refuses p1.cpp and takes p2.cpp,
+    which alone is refused too (2.105.0: the loop's own judge had two of 51
+    programs wrong by it, and asks for each alone now where a decision hangs on
+    the answer).
 
   Built, where the language has no such program (each checked on 1.6.194): `int()
   { return 0; }` beside `main`, a definition with no name; `struct f { int a;
