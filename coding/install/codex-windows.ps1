@@ -119,7 +119,8 @@ $provider = @(
     '',
     '[model_providers.reasoning]',
     'name = "Reasoning Coding Art"',
-    ('base_url = ' + (TomlString $BaseUrl))
+    ('base_url = ' + (TomlString $BaseUrl)),
+    'stream_idle_timeout_ms = 3600000'
 )
 if ($Token) {
     $provider += ('experimental_bearer_token = ' + (TomlString $Token))

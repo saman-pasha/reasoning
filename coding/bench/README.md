@@ -70,6 +70,7 @@ to `high` when the first attempt fails.
 | `tool_gen.pl` | one real-tool run in a child process, printing usage and result |
 | `tool.sh` | sets `COCOLOG_LIBRARY` and runs `tool.pl` |
 | `and-parallelism/` | the agent benchmark: the endpoint against the model alone on one Cocolog feature, with its calls, sessions, results, checks and harness |
+| `late-replies/` | what an agent does when a reply comes later than it waits: OpenCode and Codex over the endpoint, a stub in the model's place |
 
 ## Run
 

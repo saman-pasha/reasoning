@@ -20,6 +20,7 @@
 :- use_module('coding/endpoint/times.pl').
 :- use_module('coding/endpoint/status.pl').
 :- use_module('coding/endpoint/review_turn.pl').
+:- use_module('coding/endpoint/again.pl').
 
 %% ---- configuration -----------------------------------------------------
 
@@ -829,6 +830,10 @@ ep_anthropic_post(Body, Url, Key, Timeout, Status, Resp) :-
     json_codes(AnthropicBody, AnthropicCodes),
     ep_keep_codes(AnthropicCodes),
     format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
+    %% (2.107.0) one body for one call. A call with no reply (a cut connection,
+    %% the timeout) fails, and through 2.106.0 it was made again with the body
+    %% made the next way: with no tool_choice, then with no tools
+    !,
     ep_backend_post(Url, AnthropicCodes,
                     [ header(KeyHeader),
                       header('anthropic-version: 2023-06-01'),
@@ -1153,7 +1158,7 @@ ep_signed_get(Key, Blocks) :-
 ep_signed_put(Key, Blocks) :-
     (   catch(nb_getval('$ep_signed_memo', Memo0), _, fail) -> true ; Memo0 = [] ),
     exclude([K-_]>>(K == Key), Memo0, Memo1),
-    ep_memo_trim([Key-Blocks|Memo1], 200, Memo),
+    ep_memo_trim([Key-Blocks|Memo1], Memo),
     nb_setval('$ep_signed_memo', Memo).
 
 ep_anthropic_text_blocks('', []) :-
@@ -3258,19 +3263,22 @@ ep_reasoning_memo_store(Session, Key, Text) :-
     ),
     exclude(ep_memo_same(Session, Key), Memo0, Memo1),
     Memo2 = [memo(Session, Key)-Text|Memo1],
-    ep_memo_trim(Memo2, 200, Memo),
+    ep_memo_trim(Memo2, Memo),
     nb_setval('$ep_reasoning_memo', Memo).
 
 ep_memo_same(Session, Key, memo(Session0, Key0)-_) :-
     Session0 == Session,
     Key0 == Key.
 
-ep_memo_trim(List, N, List) :-
-    length(List, Length),
-    Length =< N,
-    !.
-ep_memo_trim([_|Rest], N, Trimmed) :-
-    ep_memo_trim(Rest, N, Trimmed).
+%% (2.107.0) At most 2,000 entries, a new one first; past that the oldest half
+%% goes at once. An entry that goes changes the conversation that it belongs
+%% to at its place, and the model's cache of it ends there: so not one a reply.
+%% Through 2.106.0 it was 200, and each new entry after them was dropped
+ep_memo_trim(List, Trimmed) :-
+    (   length(Newest, 2000), append(Newest, [_|_], List)
+    ->  length(Trimmed, 1000), append(Trimmed, _, List)
+    ;   Trimmed = List
+    ).
 
 ep_reasoning_memo_reply('-', _, _, _) :-
     !.
@@ -3649,6 +3657,16 @@ ep_health_reply(Request, reply(200, Headers, Codes)) :-
                      trace-Trace,
                      auth-Auth]), Codes).
 
+ep_chat_page(Request, Reply) :-
+    catch(ep_chat(Request, Reply), Error,
+          ( format(user_error, "endpoint: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_responses_page(Request, Reply) :-
+    catch(ep_responses(Request, Reply), Error,
+          ( format(user_error, "endpoint: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
 httpd_page('/v1/models', Request, Reply) :-
     Request = request(get, _, _, _, _, _),
     ep_models_reply(Request, Reply).
@@ -3682,9 +3700,7 @@ httpd_page('/status', _, reply(405, ['Allow'-'GET, OPTIONS'], 'method not allowe
 
 httpd_page('/v1/chat/completions', Request, Reply) :-
     Request = request(post, _, _, _, _, _),
-    catch(ep_chat(Request, Reply), Error,
-          ( format(user_error, "endpoint: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
+    ep_again(Request, ep_chat_page, Reply).
 httpd_page('/v1/chat/completions', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
@@ -3692,9 +3708,7 @@ httpd_page('/v1/chat/completions', _, reply(405, ['Allow'-'POST, OPTIONS'], 'met
 
 httpd_page('/v1/responses', Request, Reply) :-
     Request = request(post, _, _, _, _, _),
-    catch(ep_responses(Request, Reply), Error,
-          ( format(user_error, "endpoint: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
+    ep_again(Request, ep_responses_page, Reply).
 httpd_page('/v1/responses', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).

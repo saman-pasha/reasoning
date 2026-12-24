@@ -142,6 +142,9 @@ main :-
     test_work,
     test_keepalive,
     test_connection,
+    test_again,
+    test_patience,
+    test_memo,
     test_times,
     test_status,
     test_review,
@@ -2616,6 +2619,9 @@ test_economy :-
     TReq = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_title_1], []),
     ep_chat_body(TReq, json([model-python, stream- @(false), messages-TitleMs]), 0, reply(TS, _, TR)),
     ( catch(ep_reply_text(TR, TT), _, fail) -> true ; TT = none ),
+    ep_chat_body(TReq, json([model-python, stream- @(true), messages-TitleMs]), 0, reply(TS3, _, TR3)), atom_codes(TA3, TR3),
+    ( sub_atom(TA3, 0, _, _, 'data: '), sub_atom(TA3, _, _, _, '"content":"Fix the broken report of async"'), sub_atom(TA3, _, _, 0, 'data: [DONE]\n\n') -> TT3 = streamed ; TT3 = TA3 ),
+    check('and as a stream, which OpenCode asks for', TS3-TT3, 200-streamed),
     setenv('CODING_ENDPOINT_TITLE', model),
     ep_chat_body(TReq, json([model-python, stream- @(false), messages-TitleMs]), 0, reply(TS2, _, _)),
     unsetenv('CODING_ENDPOINT_TITLE'),
@@ -3098,7 +3104,8 @@ ep_keep_test_server(D, SPid) :-
     format(atom(Srv), '~w/server.pl', [D]),
     setup_call_cleanup(open(Srv, write, S),
         ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
-          format(S, "~q.~n", [(httpd_page('/v1/messages', request(_, _, _, _, _, B), reply(200, ['Content-Type'-'application/json'], R)) :- keep(B), stub(R))]),
+          format(S, "~q.~n", [(httpd_page('/v1/messages', request(_, _, _, _, _, B), reply(200, ['Content-Type'-'application/json'], R)) :- keep(B), slow(B), stub(R))]),
+          format(S, "~q.~n", [(slow(B) :- atom_codes(A, B), ( sub_atom(A, _, _, _, 'SLOW') -> sleep(1.5) ; true ))]),
           format(S, "~q.~n", [(keep(B) :- next(1, F), write_file_from_codes(F, B))]),
           format(S, "~q.~n", [(next(N, F) :- format(atom(F0), '~w/b~w', [D, N]), ( exists_file(F0) -> N1 is N + 1, next(N1, F) ; F = F0 ))]),
           format(S, "~q.~n", [stub('{"id":"m","type":"message","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"bash","input":{"command":"sh old.sh"}}],"stop_reason":"tool_use","usage":{"input_tokens":2,"cache_read_input_tokens":40000,"cache_creation_input_tokens":0,"output_tokens":5}}')]),
@@ -3166,8 +3173,11 @@ ep_conn_test(D, KD, Times, Port, Taken, H) :-
     write_file_from_codes(Times, Cs),
     %% one that wants the port of another process, meanwhile
     ep_conn_server(D, Taken, local, E0),
+    format(atom(Trace), '~w/trace', [D]), setenv('CODING_ENDPOINT_TRACE', Trace),
     ep_conn_server(D, Port, Store, E1),
-    setup_call_cleanup(true, ep_conn_test_agent(D, Port, Req, KD), proc_stop(E1)),
+    unsetenv('CODING_ENDPOINT_TRACE'),
+    setup_call_cleanup(true, ( ep_conn_test_agent(D, Port, Req, KD), ep_conn_test_again(D, Port), ep_conn_test_reset(D, Port, Reset) ), proc_stop(E1)),
+    ep_conn_test_store(Reset, Store),
     ( proc_wait(E0, 20000, Exit) -> true ; Exit = 'it runs', proc_stop(E0) ),
     ep_conn_said(D, Taken, Err), format(atom(Says), 'the endpoint cannot listen on port ~w: ', [Taken]),
     ( sub_atom(Err, _, _, _, Says) -> W = said ; W = Err ),
@@ -3203,12 +3213,64 @@ ep_conn_test_agent(D, Port, Req, KD) :-
     ( R2 = reply(S2, _), Z - A < 2 -> A2 = S2-'at once' ; A2 = R2 ),
     check('the agent''s next request, after its tool, is answered at once', A2, '200'-'at once').
 
-ep_conn_request(Req) :-
+%% 2.107.0: two clients that leave, and one that asks again (again.pl)
+ep_conn_test_again(D, Port) :-
+    ep_conn_request('SLOW one', ses_a, One), ep_conn_request('SLOW two', ses_b, Two),
+    ep_conn_open(D, Port, 5, C1), ep_conn_send(C1, One), ep_conn_until(50, ( ep_conn_asked(D, 'SLOW one', N0), N0 > 0 )), ep_conn_close(C1),
+    ep_conn_open(D, Port, 5, C2), ep_conn_send(C2, Two), ep_conn_close(C2),
+    ep_conn_open(D, Port, 5, C3), ep_conn_ask(C3, One, 20000, R3, _), ep_conn_close(C3),
+    ep_conn_asked(D, 'SLOW one', N1), ep_conn_asked(D, 'SLOW two', N2),
+    format(atom(TF), '~w/trace', [D]), ( catch(read_file_to_codes(TF, TCs), _, fail) -> atom_codes(TA, TCs) ; TA = '' ), atomic_list_concat(TLs, '\n', TA),
+    findall(M, ( member(TL, TLs), member(M, [left, again]), format(atom(MA), '"mode":"~w"', [M]), sub_atom(TL, _, _, _, MA) ), Ms),
+    check('a client that left asks again and has the reply that was ready for it; one that left while it waited is not worked for; the trace says both',
+          R3-N1-N2-Ms, reply('200', close)-1-0-[left, again]),
+    ep_conn_open(D, Port, 5, C4), ep_conn_ask(C4, One, 20000, R4, _), ep_conn_close(C4),
+    ep_conn_asked(D, 'SLOW one', N3),
+    check('the same request after its reply was taken is a new question', R4-N3, reply('200', close)-2),
+    setenv('CODING_ENDPOINT_TIMEOUT', '1'),
+    (   catch(ep_forward(json([model-c, tools-[json([type-function, function-json([name-t])])], messages-[json([role-user, content-'SLOW three'])]]), c, St, _), _, fail)
+    ->  A = St ; A = none ),
+    unsetenv('CODING_ENDPOINT_TIMEOUT'), ep_conn_asked(D, 'SLOW three', N4),
+    check('a model call that has no reply in its time is not made again without its tools', A-N4, none-1).
+
+%% a client that leaves by a reset, as OpenCode does. The server cannot write
+%% the reply, and takes back what the connection's work wrote to the store
+ep_conn_test_reset(D, Port, Reset) :-
+    (   proc_run('command -v python3', 10000, _, 0)
+    ->  ep_conn_request('SLOW four', ses_reset, Req),
+        format(atom(F), '~w/reset', [D]), write_file_from_codes(F, Req), format(atom(Py), '~w/reset.py', [D]),
+        setup_call_cleanup(open(Py, write, S),
+            format(S, "import os, socket, struct, sys, time~ns = socket.create_connection(('127.0.0.1', int(sys.argv[1])))~ns.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))~ns.sendall(open(sys.argv[2], 'rb').read())~nwhile os.path.exists(sys.argv[2]): time.sleep(0.05)~ns.close()~n", []),
+            close(S)),
+        format(atom(Cmd), 'exec python3 -I ''~w'' ~w ''~w''', [Py, Port, F]), proc_spawn(Cmd, P),
+        ep_conn_until(50, ( ep_conn_asked(D, 'SLOW four', N), N > 0 )), delete_file(F),
+        ( proc_wait(P, 5000, _) -> true ; proc_stop(P) ),
+        %% one request at a time: the next one is answered when that one is settled
+        atom_codes('GET /health HTTP/1.1\r\nHost: x\r\n\r\n', H), ep_conn_open(D, Port, 5, C), ep_conn_ask(C, H, 20000, _, _), ep_conn_close(C),
+        Reset = done
+    ;   Reset = none
+    ).
+
+ep_conn_test_store(none, _) :- format("     SKIP a client that leaves by a reset: no python3~n", []).
+ep_conn_test_store(done, Store) :-
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec ''~w'' --embed ''~w'' query "ep_status_turn(ses_reset, _, _, _, _, _, _)" 2>&1', [Exe, Store]),
+    proc_run(Cmd, 60000, Cs, _), atom_codes(A, Cs),
+    ( sub_atom(A, _, _, _, 'ep_status_turn(ses_reset') -> W = there ; W = A ),
+    check('what a request taught the store stays there, though its client left by a reset', W, there).
+
+%% how often the model was asked with these words
+ep_conn_asked(D, Says, N) :-
+    ep_keep_test_read(D, 1, Bs), findall(x, ( member(B, Bs), sub_atom(B, _, _, _, Says) ), Xs), length(Xs, N).
+
+ep_conn_request(Req) :- ep_conn_request('What is there?', ses_conn, Req).
+
+ep_conn_request(Says, Session, Req) :-
     Tool = json([type-function, function-json([name-bash, description-'Commands still running after their timeout move to the background.',
              parameters-json([type-object, properties-json([command-json([type-string]), timeout-json([type-integer, description-'Optional timeout in milliseconds (default 120000).'])])])])]),
-    json_codes(json([model-python, stream- @(false), tools-[Tool], messages-[json([role-user, content-'What is there?'])]]), Body),
+    json_codes(json([model-python, stream- @(false), tools-[Tool], messages-[json([role-user, content-Says])]]), Body),
     length(Body, BL),
-    format(codes(Head), 'POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer test-token\r\nx-opencode-session: ses_conn\r\nx-coding-reasoning: off\r\nContent-Type: application/json\r\nContent-Length: ~w\r\n\r\n', [BL]),
+    format(codes(Head), 'POST /v1/chat/completions HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer test-token\r\nx-opencode-session: ~w\r\nx-coding-reasoning: off\r\nContent-Type: application/json\r\nContent-Length: ~w\r\n\r\n', [Session, BL]),
     append(Head, Body, Req).
 
 %% another process that has a port until it is stopped. Not this one: a
@@ -3243,6 +3305,7 @@ ep_conn_open(D, Port, N, C) :-
     ).
 
 ep_conn_close(C) :- ( C == none -> true ; tcp_close(C) ).
+ep_conn_send(C, Cs) :- ( C == none -> true ; tcp_write(C, Cs) ).
 
 %% ep_conn_ask(+Conn, +Request, +Ms, -Reply, -Body): reply(Status,
 %% Connection's word or none) once the whole reply is there, else none
@@ -3272,6 +3335,86 @@ ep_conn_header(Lines, Name, Value) :- member(Line, Lines), atom_concat(Name, Val
 %% the timeout that the reply's call went out with
 ep_conn_timeout(Body, Ms) :-
     ( catch(ep_time_test_args(Body, [json(A)|_]), _, fail), memberchk(timeout-Ms0, A) -> Ms = Ms0 ; Ms = none ).
+
+%% 2.107.0: the two rules of again.pl, over a pair of sockets of this process
+%% in the place of the endpoint's port and its client
+test_again :-
+    ep_test_port(P), tcp_listen(P, L), nb_setval('$ep_again', []), nb_setval('$ep_again_test', L-P-0),
+    getenv('CODING_ENDPOINT_TOKEN', Token), setenv('CODING_ENDPOINT_TOKEN', 't,u'),
+    ep_again_test_ask(stays, s1, t, '/c', b, X1), ep_again_test_ask(stays, s1, t, '/c', b, X2),
+    check('a client that stays has a reply of its own each time', [X1, X2], [200-1, 200-2]),
+    ep_again_test_ask(gone, s1, t, '/c', b, X3), ep_again_test_ask(reset, s1, t, '/c', b, X30), check('no work is begun for a client that has left', [X3, X30], [499-2, 499-2]),
+    ep_again_test_ask(leaves, s1, t, '/c', b, X4),
+    findall(X, ( member(S-T-Q-B, [s2-t-'/c'-b, s1-u-'/c'-b, s1-t-'/r'-b, s1-t-'/c'-d, (s1/8)-t-'/c'-b]), ep_again_test_ask(stays, S, T, Q, B, X) ), Xs),
+    check('a reply that was ready when its client had left is not given to another session, token, page or body, nor for another note', X4-Xs, 200-3-[200-4, 200-5, 200-6, 200-7, 200-8]),
+    ep_status_reset, retractall(ep_time_call(_, _, _, _, _, _)),
+    assertz(ep_time_call(i1, [k], 0, 1.0, 1000, true)), assertz(ep_status_call(i1, s1, look, 1.0)), assertz(ep_status_call(i2, s2, look, 1.0)), assertz(ep_status_next(s1, [look], 1.0)),
+    ep_again_test_ask(gone, s1, t, '/c', b, X5), get_time(T0), ep_again_test_ask(stays, s1, t, '/c', b, X6), ep_again_test_ask(stays, s1, t, '/c', b, X7),
+    check('the same request has it, though one more left meanwhile, and has it once', [X5, X6, X7], [499-8, 200-3, 200-9]),
+    findall(W, ( ( ep_time_call(_, _, _, _, _, _), W = measured ) ; ( ep_status_call(I, _, _, T1), ( T1 >= T0 -> W = I-now ; W = I-then ) ) ; ( ep_status_next(_, _, T2), T2 >= T0, W = next ) ), Ws),
+    msort(Ws, Ws1), check('and its tools begin then', Ws1, [next, i1-now, i2-then]),
+    ep_status_reset,
+    ep_again_test_ask(refused, s1, t, '/c', b, X9), ep_again_test_ask(stays, s1, t, '/c', b, X10),
+    check('an error is not kept', [X9, X10], [502-10, 200-11]),
+    ep_again_test_ask(leaves, s1, t, '/c', '{"a":1,"b":{"c":2,"d":[3,{"e":4,"f":5}]}}', _),
+    findall(X, ( member(B, ['{"b":{"d":[3,{"f":5,"e":6}],"c":2},"a":1}', '{"b":{"d":[{"f":5,"e":4},3],"c":2},"a":1}', '{"b":{"d":[3,{"f":5,"e":4}],"c":2},"a":1}']), ep_again_test_ask(stays, s1, t, '/c', B, X) ), Xj),
+    check('a body with its objects'' keys in another order is the same; one with another value or another order in a list is not', Xj, [200-13, 200-14, 200-12]),
+    forall(member(S, [a1, a2, a3, a4, a5]), ep_again_test_ask(leaves, S, t, '/c', b, _)),
+    ep_again_test_ask(stays, a1, t, '/c', b, X11), ep_again_test_ask(stays, a5, t, '/c', b, X12), check('four are kept, the newest', [X11, X12], [200-20, 200-19]),
+    %% three are left: a3's is made 3590 s old, the others 3610 s
+    get_time(Now), nb_getval('$ep_again', Is0),
+    findall(kept(N, Then, K, Len), ( member(kept(N, _, K, Len), Is0), ( K = key(_, a3, _, _) -> Then is Now - 3590 ; Then is Now - 3610 ) ), Is), nb_setval('$ep_again', Is), length(Is, Old),
+    ep_again_test_ask(stays, a3, t, '/c', b, X13), ep_again_test_ask(stays, a4, t, '/c', b, X14), nb_getval('$ep_again', Is2),
+    findall(N1, ( member(N1, ['$ep_again_1', '$ep_again_2', '$ep_again_3', '$ep_again_4']), nb_current(N1, V1), V1 \== none ), Held),
+    check('and for an hour', [Old, X13, X14, Is2, Held], [3, 200-17, 200-21, [], []]),
+    findall(T9-Q-S9-W9, ( member(T9, [t, wrong]), member(Q, ['/v1/chat/completions', '/v1/responses']), ep_again_test_request(s1, T9, Q, b), nb_getval('$ep_again_req', R),
+                          tcp_connect('127.0.0.1', P, C), tcp_accept(L, 2000, S, _), tcp_close(C), proc_sleep(20), httpd_page(Q, R, reply(S9, _, B)), tcp_close(S),
+                          atom_codes(BA, B), ( sub_atom(BA, _, _, _, 'ended its side') -> W9 = why ; W9 = '-' ) ), Ps),
+    check('both pages go by these rules, such a client is told why, and one with no valid token is refused as ever', Ps,
+          [t-'/v1/chat/completions'-499-why, t-'/v1/responses'-499-why, wrong-'/v1/chat/completions'-401-'-', wrong-'/v1/responses'-401-'-']),
+    setenv('CODING_ENDPOINT_TOKEN', Token), tcp_close(L), !.
+
+%% one question of a client that stays, is gone (its connection ended, or reset), leaves while the page works, or leaves and is refused: the status, and the number that the page gave its reply
+ep_again_test_ask(What, Session, Token, Path, Says, Status-N) :-
+    ep_again_test_request(Session, Token, Path, Says),
+    nb_getval('$ep_again_test', L-P-_), nb_getval('$ep_again_req', Req),
+    tcp_connect('127.0.0.1', P, C), tcp_accept(L, 2000, S, _),
+    ( What == reset -> tcp_write(S, unread), proc_sleep(20) ; true ),
+    ( memberchk(What, [gone, reset]) -> tcp_close(C), proc_sleep(20) ; true ),
+    nb_setval('$ep_again_what', What-C),
+    ( ep_again(Req, ep_again_test_page, reply(Status0, _, Body)) -> Status = Status0 ; Status = 0, Body = none ),
+    nb_getval('$ep_again_test', _-_-K), ( Status =:= 499 -> N = K ; N = Body ),
+    tcp_close(S), ( tcp_close(C) -> true ; true ).
+
+%% a session, or a session/note: the header x-coding-reasoning
+ep_again_test_request(Session, Token, Path, Says) :-
+    ( Session = S/Note -> true ; S = Session, Note = '' ), atom_concat('Bearer ', Token, Auth), atom_codes(Says, Body),
+    nb_setval('$ep_again_req', request(post, Path, [], http(1, 1), ['x-opencode-session'-S, authorization-Auth, 'x-coding-reasoning'-Note], Body)).
+
+ep_again_test_page(_, reply(Status, [], N)) :-
+    nb_getval('$ep_again_test', L-P-N0), N is N0 + 1, nb_setval('$ep_again_test', L-P-N),
+    nb_getval('$ep_again_what', What-C),
+    ( memberchk(What, [leaves, refused]) -> tcp_close(C), proc_sleep(20) ; true ),
+    ( What == refused -> Status = 502 ; Status = 200 ).
+
+%% 2.107.0: the model's thinking is remembered for the newest replies. It was
+%% for the oldest, and for none after them
+test_memo :-
+    findall(memo(s0, I)-t, between(1, 1999, I), M0), nb_setval('$ep_reasoning_memo', M0),
+    ep_reasoning_memo_store(s1, a, ta), nb_getval('$ep_reasoning_memo', M1), length(M1, N1),
+    ep_reasoning_memo_store(s1, b, tb), nb_getval('$ep_reasoning_memo', M2), length(M2, N2),
+    findall(T, ( member(S-K, [s1-a, s1-b, s0-998, s0-999]), ep_reasoning_memo_get(S, K, T) ), Ts),
+    nb_setval('$ep_reasoning_memo', []),
+    check('two thousand entries of the model''s thinking are remembered; past that the oldest half goes at once', [N1, N2|Ts], [2000, 1000, ta, tb, t, '']).
+
+%% 2.107.0: the agents' configurations let a reply take an hour (OpenCode alone gives up after 300 s)
+test_patience :-
+    read_file_to_codes('coding/endpoint/config/opencode.json', Cs), json_parse(Cs, json(Ps)),
+    memberchk(providers-json(Vs), Ps), memberchk(reasoning-json(V), Vs), memberchk(settings-json(S), V),
+    ( memberchk(headerTimeout-H, S) -> true ; H = none ),
+    findall(F, ( member(F-Q, ['endpoint/config/codex.toml'-'\n', 'install/codex-ubuntu.sh'-'\n    "', 'install/codex-macos.sh'-'\n    "', 'install/codex-windows.ps1'-'\n    \'']),
+                 atom_concat('coding/', F, P), read_file_to_codes(P, Fs), atom_codes(A, Fs), atom_concat(Q, 'stream_idle_timeout_ms = 3600000', Line), sub_atom(A, _, _, _, Line) ), Fs1), length(Fs1, N),
+    check('OpenCode and Codex wait an hour for a reply, by the configurations and by the installers', H-N, 3600000-4).
 
 %% 2.97.0: a turn that ends with nothing done (work.pl), the claims'
 %% question answered in the reply (`no checks'), the closing rules of what a

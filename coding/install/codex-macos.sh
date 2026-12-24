@@ -110,6 +110,7 @@ provider = [
     "[model_providers.reasoning]",
     'name = "Reasoning Coding Art"',
     f"base_url = {quote(base_url)}",
+    "stream_idle_timeout_ms = 3600000",
 ]
 if token:
     provider.append(f"experimental_bearer_token = {quote(token)}")

@@ -1060,6 +1060,7 @@ model_catalog_json = "~/.codex/model-catalog.json"
 [model_providers.reasoning]
 name = "Reasoning Coding Art"
 base_url = "http://127.0.0.1:8787/v1"
+stream_idle_timeout_ms = 3600000
 experimental_bearer_token = "TOKEN"
 ```
 

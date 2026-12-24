@@ -6,7 +6,8 @@
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
         "baseURL": "http://127.0.0.1:8787/v1",
-        "apiKey": "{env:CODING_ENDPOINT_TOKEN}"
+        "apiKey": "{env:CODING_ENDPOINT_TOKEN}",
+        "headerTimeout": 3600000
       },
       "models": {
         "c": {

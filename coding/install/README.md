@@ -74,6 +74,12 @@ Codex:
 - `[model_providers.reasoning]`'s `base_url`
 - `experimental_bearer_token` when a token is entered
 
+How long the agent waits for a reply is not changed here. An entry made
+before 2.107.0 needs a line for it: `"headerTimeout": 3600000` in
+OpenCode's `providers.reasoning.settings`, `stream_idle_timeout_ms =
+3600000` in Codex's `[model_providers.reasoning]`. The full installers
+write it.
+
 Everything else stays as it was: other providers, models, variants,
 top-level defaults, profiles and comments. The old file is backed up
 beside itself:

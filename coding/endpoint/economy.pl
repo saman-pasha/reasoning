@@ -235,10 +235,12 @@ ep_title_end(T0, Title) :-
 ep_title_drop([C|Cs], Out) :- memberchk(C, [0'., 0':, 0',, 0';, 0' ]), !, ep_title_drop(Cs, Out).
 ep_title_drop(Cs, Cs).
 
-%% a chat completion that holds the title, as a backend's would
+%% a chat completion that holds the title, as a backend's would. (2.107.0)
+%% Its time too: without it no stream is made of it, and OpenCode asks for one
 ep_title_reply(Messages, Resp) :-
     ep_title_by_rule(Messages, Title),
-    json_codes(json([id-'title', object-'chat.completion', model-reasoning,
+    get_time(Now), Created is truncate(Now),
+    json_codes(json([id-'title', object-'chat.completion', created-Created, model-reasoning,
                      choices-[json([index-0, message-json([role-assistant, content-Title]),
                                     finish_reason-stop])],
                      usage-json([prompt_tokens-0, completion_tokens-0, total_tokens-0])]), Resp).

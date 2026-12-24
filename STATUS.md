@@ -12,6 +12,92 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.107.0: a reply that takes more than five minutes is not lost
+
+OpenCode waits 300 s for a reply to begin, then it leaves and asks the same again. The
+endpoint sends a reply when all of it is there. So a reply that took longer went to nobody,
+and the request was worked on again. The review of 2.106.0 found this.
+
+**What it has cost.** Four real runs of `reasoning/auto` had it: their first request took 480
+to 732 s. It cost little there: the endpoint keeps the functions that it derived, so a repeat
+was one model call of 1 to 2.3 s, and the agent had its reply 6 to 9 s late. Where the time
+is the agent's own model calls, they are made and paid for again (the table).
+
+**The repair** has two parts:
+
+- **The agent waits an hour.** To have this:
+  1. Start the endpoint again. One of 2.98.0 to 2.105.0 that still runs loses the agent's
+     next step after a tool run (2.106.0 below), and with the new line that wait grows from
+     302 s to as much as 48 minutes.
+  2. In your installed `opencode.json` add `"headerTimeout": 3600000` to the `settings` of
+     the provider `reasoning`, and start OpenCode again.
+
+  The full installer writes the line too (`coding/install/opencode-ubuntu.sh`,
+  `opencode-macos.sh`, `opencode-windows.ps1`), but it writes the whole provider anew. Give
+  it your endpoint's URL in `REASONING_BASE_URL`, else it writes `http://127.0.0.1:8787/v1`.
+  Settings of your own in that provider go; the old file stays beside it as `.bak`. The
+  `opencode-config-*` scripts do not write the line. The price of the longer wait: where the
+  endpoint hangs, OpenCode says nothing for up to an hour. Where it ends, OpenCode sees it at
+  once.
+- **The endpoint keeps a reply that came too late** (`coding/endpoint/again.pl`), for an
+  agent without that line. When a reply is ready and its client has left, it is kept for an
+  hour, and the same request has it at once, with no model call. No work is begun for a
+  request whose client left while it waited its turn. OpenCode gives up after four requests,
+  so this is enough where the reply is ready within some 20 minutes.
+
+OpenCode itself, with a stub in the model's place (`coding/bench/late-replies/`). One
+request is two model calls of 170 s here, so its reply is ready after 340 s:
+
+| | OpenCode has the reply | requests | model calls |
+|---|---|---|---|
+| 2.106.0 | after 850 s | 3 | 5 |
+| 2.107.0, OpenCode's own 300 s | after 340 s | 2 | 2 |
+| 2.107.0, with the setting | after 340 s | 1 | 2 |
+
+With short times, 8 s for a call and 5 s for the agent's limit, OpenCode on 2.106.0 gave up
+after four requests, and the model had been asked five times. On 2.107.0 it had its reply
+after the two calls of the first request.
+
+Codex 0.180.0 lost nothing in the same test, on 2.106.0 too: it waited 340 s with no setting.
+The source on its main branch counts this wait as well, 300 s where nothing is set (read on
+2026-12-24, not run). So its configuration and its installers have a setting too
+(`stream_idle_timeout_ms = 3600000`). Where something between them cuts its connection, Codex
+asks again, and it has the kept reply.
+
+**Found on the way, and repaired too.** These faults are older:
+
+- **A model call with no reply was made again at once, for OpenCode without its tools**, with
+  an Anthropic backend. It came after a cut connection, or after the call's own limit
+  (`CODING_ENDPOINT_TIMEOUT`, 600 s). The second reply could call no tool, so the agent's
+  turn could end in the middle of the work. Now the call is made once, the agent has an
+  error, and it asks again itself.
+- **OpenCode's sessions had no titles.** Since 2.93.0 the endpoint makes a title itself, by
+  rule and with no model call. OpenCode asks for it as a stream, and the endpoint could not
+  make a stream of its own title: each such request ended with a 502. The test had asked for
+  it without a stream.
+- **The model's thinking was forgotten in a long session.** The endpoint remembers it, and
+  puts it back into the agent's next requests. After 200 entries, one or two a reply, it
+  dropped each new one, for each later session too. In the longest real session that was at
+  reply 152 of 155. It remembers 2,000 now, and past that the oldest half goes at once: one
+  entry a reply would break the model's cache of the conversation at each step.
+- **What a request taught the store was lost when its client had left by a reset**, as
+  OpenCode leaves: the server takes back what it cannot answer. It stays now.
+
+**A first design is not used**: a second process in front of the endpoint that told the
+agent, after 30 s and then every 15 s, that the work goes on. It worked with a stub model.
+But of three reviewers two said not to build it so: among other faults, one client could get
+another's reply. The third saw that one line in the agent's configuration cures the fault.
+
+**The checks.** Seventeen new ones. Thirty-eight copies, each with one rule taken out, are
+red on their own checks. Endpoint 474 checks, coding 318, version green. No model was called.
+
+Four reviewers, language models that the session ran, tried to break the change, and four
+more checked what they found. In 147 questions by clients that left and came back, each had
+its own reply, and the model was asked once for each. Two OpenCode sessions at one time, at
+the real times and with no setting, both had their reply, after 1,074 s and four model calls.
+The reviewers found the older faults above, and that an earlier form of this text said too
+much about the cost. What they found and is not done is in NOTDONE.md.
+
 ## 2.106.0: the agent's next step no longer comes 302 s late
 
 After a tool run of some 2 s to 5 min the agent's next step came 302 s late, since

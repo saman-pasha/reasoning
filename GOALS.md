@@ -1,7 +1,7 @@
 # The two goals
 
 Written 2026-12-22, at reasoning 2.101.0, from the owner's words; the evidence
-through 2.106.0, and the benchmark's second round (2026-12-24):
+through 2.107.0, and the benchmark's second round (2026-12-24):
 
 > The way you guide agent to correct these four points should be the part of
 > loop itself. Goal A -- Make coding agents more efficient. [...] Goal B --
@@ -29,7 +29,7 @@ in the result.
 | less time | **not shown.** 1,778 s of work against 1,004 s. The run had 1,511 s of waits besides, a fault of the endpoint that 2.106.0 repairs | the time of an agent's run on 2.106.0: none was made yet |
 | the repository's rules met | the closing check, the claims, the digest (2.85.0 to 2.97.0); E1's run missed one rule the digest left out | |
 | faults found and mended | E1's two faults found by a review from outside, mended by its own session told only the symptoms (E1F, 14 calls); 2.101.0's review, with no model, found in cicilang's 1.6.194 the fault that the session's own probes (a language model, not a person) found in the same hour, and thirteen more | no agent's turn has had the review yet |
-| waits cost less | keep-alive reads (2.98.0): over two tool runs of more than five minutes the second round's endpoint lost no cache, and the model alone paid $1.37 for one lapse; timeouts from measured times (2.99.0) | 2.98.0 also brought the wait of 302 s, and 2.99.0 measured it as the tools' time, until 2.106.0 |
+| waits cost less | keep-alive reads (2.98.0): over two tool runs of more than five minutes the second round's endpoint lost no cache, and the model alone paid $1.37 for one lapse; timeouts from measured times (2.99.0); a reply that takes more than five minutes is no longer lost and paid for twice (2.107.0, with a stub in the model's place) | 2.98.0 also brought the wait of 302 s, and 2.99.0 measured it as the tools' time, until 2.106.0 |
 | the user knows what happens | the status lines and `/status` (2.100.0) | |
 
 **New in 2.101.0: the review is the loop's.** Where the agent's turn ends, the

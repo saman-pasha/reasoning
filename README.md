@@ -136,7 +136,7 @@ that `library(reasoning/reason)` finds `reason.pl` here:
 | `coding/plan/`, `tools/plan/` | a task in words made a program: the model gives only facts, the reasoning writes the code |
 | `coding/repo/` | the repository plan's parts: the loop that edits a repository, its frame, the fault finder and the finalizing pieces; the review of a change, and the repair of a translator with no model, its task selected from the repository's own list |
 | `coding/endpoint/` | the coding endpoint an agent (OpenCode) talks to: it runs the reasoning around each model call (look-ups, claims, closing rules, the economy) |
-| `coding/bench/` | the coding benchmarks; the agent benchmark is `coding/bench/and-parallelism/`, and `coding/bench/mend-cicilang/` has what the loop was given for cicilang's next step |
+| `coding/bench/` | the coding benchmarks; the agent benchmark is `coding/bench/and-parallelism/`, `coding/bench/mend-cicilang/` has what the loop was given for cicilang's next step, and `coding/bench/late-replies/` shows what an agent does when a reply comes later than it waits |
 | `translate.pl` | gone since 2.0.0; every translation is `typology.pl`'s |
 
 FILES.md has each row whole: what the part does, since which version,

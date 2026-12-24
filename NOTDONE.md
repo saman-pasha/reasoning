@@ -4,16 +4,16 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
-- **A request that takes the endpoint more than 300 s is lost** (found by the review of
-  2.106.0, older than it). The endpoint sends nothing before the whole reply is there. An
-  agent gives up after 300 s and asks again, so the model is paid twice. One slow reply can
-  take so long (`CODING_ENDPOINT_TIMEOUT` is 600 s), or several model calls for one
-  request. It has happened: in four runs with `reasoning/auto` the first request took 480
-  to 732 s (coding/endpoint/README.md), and their traces show that first request once more
-  after it, twice after the longest. In the AND-parallelism runs the longest was 133.6 s.
-  To try: a first byte in time for a streamed reply, or a limit under the agent's, with an
-  error that says why.
-- **Two agents on one endpoint** (the same review, older too).
+- **When the user stops the agent, the endpoint still makes the model calls of the request
+  in hand** (seen while 2.107.0 was made; the fault is older). It sees that a client has left
+  only before a request's work and after it. And a client that left may be back in two
+  seconds, for the same reply (`coding/endpoint/again.pl`). In four runs of `reasoning/auto`
+  the functions of the first request took 8 to 17 calls. To try: ask before each further call
+  whether the client has left, and give it a few seconds to come back before the work ends.
+  And where that request's reply calls a tool, the reads that keep the model's cache begin
+  all the same (`ep_keep_start/3`, `coding/endpoint/keepalive.pl`): twelve in 48 minutes, each
+  at a twentieth of the input price. To do: begin them when the kept reply is taken.
+- **Two agents on one endpoint** (found by the review of 2.106.0; the faults are older).
   - A tool's time is not measured when another session asks while the tool runs: each
     request drops the calls that are in hand, of every session (`ep_time_results/1`,
     `coding/endpoint/times.pl`). To do: drop the asking session's alone.

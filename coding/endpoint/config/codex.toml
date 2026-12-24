@@ -16,8 +16,13 @@
 # The provider table follows. Replace TOKEN with the endpoint's bearer
 # token (CODING_ENDPOINT_TOKEN); Codex reads the token from this file, not
 # from the environment. The matching profile is codex-reasoning.config.toml.
+#
+# stream_idle_timeout_ms is how long Codex waits for a reply to go on, 300 s
+# where none is set. The endpoint sends a reply when all of it is there, and
+# Codex's newer source counts the time until a reply begins too, so an hour.
 
 [model_providers.reasoning]
 name = "Reasoning Coding Art"
 base_url = "http://127.0.0.1:8787/v1"
+stream_idle_timeout_ms = 3600000
 experimental_bearer_token = "TOKEN"

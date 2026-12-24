@@ -115,6 +115,7 @@ model_catalog_json = "~/.codex/model-catalog.json"
 [model_providers.reasoning]
 name = "Reasoning Coding Art"
 base_url = "http://127.0.0.1:8787/v1"
+stream_idle_timeout_ms = 3600000
 experimental_bearer_token = "TOKEN"
 ```
 
@@ -144,6 +145,8 @@ the stream is written. The whole reply arrives before OpenCode sees the
 first byte, so
 the sidebar's token counts update once per model call rather than during
 it; `library(httpd)` has no chunked encoding to carry a progress event.
+OpenCode's own limit for the first byte is 300 s, so `config/` sets it
+to an hour (since 2.107.0).
 The server also serves one connection at a time, and `library(tcp)` binds
 every interface rather than loopback.
 
@@ -920,6 +923,40 @@ tools in `tools/`):
 - **`CODING_ENDPOINT_DUMP=DIR`** keeps each request's body as the agent
   sent it (`DIR/request-N.json`), for reading what a request holds.
 
+Since 2.107.0 (first start the endpoint again, then give the agent the setting):
+
+- **The agent waits an hour for a reply.** The endpoint sends a reply when all of it is
+  there. OpenCode's own limit is 300 s, and then it asks the same again: a reply that came
+  later was lost, and the request was worked on again. The setting is
+  `"headerTimeout": 3600000` in the `settings` of the provider. Add it to an installed
+  `opencode.json` by hand, or run the full installer with your endpoint's URL in
+  `REASONING_BASE_URL` (it writes the whole provider anew); then start OpenCode again. The
+  `opencode-config-*` scripts do not write it. Start the endpoint again before: one of
+  2.98.0 to 2.105.0 that still runs loses the agent's next step after a tool run, and with
+  the setting that wait grows from 302 s to as much as 48 minutes. Where the endpoint hangs,
+  OpenCode says nothing for the hour. The longest wait that was tried is 972 s.
+- **Codex has a setting too**, `stream_idle_timeout_ms = 3600000` in the provider's table.
+  0.180.0 waits without it. The source on its main branch counts this wait, with 300 s where
+  nothing is set (read on 2026-12-24, not run).
+- **A reply that comes too late is kept** (`again.pl`), for an agent without the setting.
+  When a reply is ready and its client has left, the endpoint keeps it for an hour, and the
+  same request has it at once, with no model call. No work is begun for a request whose
+  client left while it waited its turn. OpenCode gives up after four requests, some 20
+  minutes. The last four such replies are kept, in memory alone: each takes some 30 times
+  the size of its request.
+- **A client that ends its sending side before the work begins** (`nc -N` does so at once)
+  looks like one that has left: it has a 499 that says so, and no reply.
+- **A model call is made once.** With an Anthropic backend, a call with no reply (a cut
+  connection, or `CODING_ENDPOINT_TIMEOUT`) was made again at once, for OpenCode without its
+  tools, and the agent's turn could end there. Now the agent has an error, and it asks again
+  itself.
+- **OpenCode's sessions have their titles.** Since 2.93.0 the endpoint makes a title by rule,
+  and each request for one ended with a 502.
+- **The model's thinking is remembered in a long session too.** The endpoint puts it back
+  into the agent's next requests. After 200 entries, one or two a reply, it dropped each new
+  one. It remembers 2,000 now. Past that the oldest half goes at once, as each entry that
+  goes breaks the model's cache of its conversation once.
+
 Since 2.106.0 (start the endpoint again to have it; no setting changes):
 
 - **Each reply ends its connection**, and no process that runs on holds the server's
@@ -1221,8 +1258,8 @@ follows from them. With no root set, no quotation is compared.
 Set `CODING_ENDPOINT_TRACE=/path/to/trace.jsonl` to write one JSON line per
 completion request. A line carries the time, the session (`x-opencode-session`
 or Codex's `session-id`) and project
-ids, model, backend model, effort, `mode` (`reasoning`, `title`, or `plain`
-when the note is off),
+ids, model, backend model, effort, `mode` (`reasoning`, `title`, `compaction`, or
+`plain` when the note is off),
 `reasoning`, the controlled note's sentences (0 for no note; the number of
 checks through 1.17), `derived`, the functions method B made for the note
 (0 for none; since 2.18.0), `terms` (0 since 1.18.0), message and tool counts,
@@ -1234,8 +1271,11 @@ continuation's calls included, as
 and `cache_hit_tokens`, all zero when the backend reports none. The
 synthesized SSE stream ends with an OpenAI-shaped usage chunk carrying the
 same counts, so OpenCode's sidebar shows the prompt, completion and
-reasoning tokens after every model call. The trace never includes prompts,
-replies or the bearer token.
+reasoning tokens after every model call. Three modes have shorter lines:
+`keepalive`, a read that keeps the cache (since 2.98.0), and since 2.107.0
+`again`, a kept reply given, and `left`, a request whose client had left;
+the last two have the time, the session and the status alone. The trace
+never includes prompts, replies or the bearer token.
 
 ```sh
 CODING_ENDPOINT_TRACE="$HOME/.local/state/opencode/reasoning-coding.jsonl" \
@@ -1467,6 +1507,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |
 | `closed.sh` | starts a process without the endpoint's sockets: `keepalive.sh`, and a claim's check (since 2.106.0) |
+| `again.pl` | a client that has left, and one that asks again: the reply that came too late is kept (since 2.107.0) |
 | `work.pl` | a turn that ends with nothing done: the repository's state as the turn began, and the question for the breakdown (since 2.97.0) |
 | `tools/look.sh`, `tools/look.pl` | many look-ups in one call: definitions and uses, an item's commits and names, the rules on a subject |
 | `tools/checks.sh`, `tools/checks.pl` | the checks of a change in one call: builds, the test binaries it reaches, lint, card, index, cases, open rules, the version on master |
@@ -1488,7 +1529,8 @@ gave, `ir_checked` (right) and `ir_wrong`.
 
 ## Limits
 
-- No incremental streaming: the backend reply is buffered.
+- No incremental streaming: the backend reply is buffered, and the agent waits for the
+  whole of it.
 - A preamble continuation costs one more whole backend call; two at most,
   unless `CODING_ENDPOINT_CONTINUE_LIMIT` says otherwise.
 - One request at a time (`concurrency(none)`), and a session's first
