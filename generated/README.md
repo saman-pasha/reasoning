@@ -10,7 +10,7 @@ Clean, Applied)` term a line, `normalise_save/2`'s form, read back by
 | file | what |
 |---|---|
 | `training.txt` | seeds 1 to 32768 of the generator: the pairs `tagger_train/2` fitted the shipped `model.rows` to |
-| `evaluation.txt` | seeds 30001 to 30300: the pairs `tagger_evaluate/4` measures a model on, which no training saw |
+| `evaluation.txt` | seeds 40001 to 40300: the pairs `tagger_evaluate/4` measures a model on, which no training saw (seeds 30001 to 30300 until 2.107.1, which the training had) |
 
 The generator is deterministic in its seed, so these files can be made
 again from the code, the lexicon and the lessons -- and they are committed

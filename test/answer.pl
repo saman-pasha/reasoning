@@ -418,7 +418,10 @@ store :-
                      atomic_list_concat(['--embed ', KB, ' -s ', F], Args),
                      cocolog_out(Args, Cs), atom_codes(O0, Cs),
                      ( sub_atom(O0, B, _, _, 'calls ') -> sub_atom(O0, B, 7, _, O) ; O = O0 ) ), Os),
-        check('the second process takes the first one''s answer from the store', Os, ['calls 1', 'calls 0'])
+        (   Os = [O1|_], atom(O1), sub_atom(O1, _, _, _, 'carries no embedded engine')
+        ->  format("     SKIP: this Cocolog has no embedded store (it was built with EMBED=0)~n")
+        ;   check('the second process takes the first one''s answer from the store', Os, ['calls 1', 'calls 0'])
+        )
     ;   skip('WordNet''s files are not there')
     ).
 

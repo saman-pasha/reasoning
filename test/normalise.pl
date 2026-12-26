@@ -300,9 +300,12 @@ saved :-
     check('and the first sixty are the generator''s own pairs, seed for seed', First, Gen60),
     atom_concat(GDir, '/evaluation.txt', Evaluation),
     normalise_load(Evaluation, EPs), length(EPs, NE),
-    check('300 evaluation pairs, seeds 30001 on', NE, 300),
-    EPs = [E1|_], normalise_pair(30001, P30001),
-    check('the first of them is seed 30001', E1, P30001).
+    check('300 evaluation pairs, seeds 40001 on', NE, 300),
+    EPs = [E1|_], normalise_pair(40001, P40001),
+    check('the first of them is seed 40001', E1, P40001),
+    %% they were seeds 30001 on, and the 32768 of the training held them all (2.107.1)
+    findall(x, ( member(pair(EN, _, _, _, _), EPs), member(pair(EN, _, _, _, _), TPs) ), Seen), length(Seen, NS),
+    check('and the training has none of the 300', NS, 0).
 
 %% ---- the contract: gold tags assemble into the clean text's terms ---------------------------
 

@@ -2,7 +2,7 @@
 
 Four reviewers (language models that the session ran), each with one question, got the two
 results as P and Q, the names given by chance, and ran the same programs over both. Two more tried to
-refute each finding. P was M2 and Q was E2; the names here are the arms'. `findings.json` has each
+refute the findings, half each. P was M2 and Q was E2; the names here are the arms'. `findings.json` has each
 finding whole (what was expected, what came, the command) with its verdict, `programs/` the programs.
 
 The review took 1 h 55 min (2026-12-24, 10:09 to 12:04 UTC) and 3,419,161 tokens of six language
@@ -20,12 +20,29 @@ verifier gave.
 | M2 | 6 | 9 | 12 |
 | both | 0 | 5 | 6 |
 
+Two rows of the tables in `../README.md` and in the repository's README.md count the serious and middle
+ones by how they show. A wrong result with no message: one of E2's (inside-9) and seven of M2's
+(inside-1, inside-2, outside-3, load-2, outside-6, outside-7, outside-8). It never ends, or cannot be
+stopped: none of E2's and three of M2's (load-1, load-5, outside-9). Two checks that E2 fails are in no
+row: in an ordinary program a second goal that fails does not stop the first, so `repeat & fail` never
+ends there (`b_cuts` and `b_cuts_endless` in `../checks/accept.py`). The reviewers knew this, and that E2
+does not run in parallel there, and that M2 fails `in_place_out`: they were asked not to report the three
+(`instructions.md` has the words they got).
+
+Inside a set of tasks, `async_run/1`, the serious faults are E2's one and two of M2's (inside-1 and
+inside-2). The other four of M2's come of the parallel run in an ordinary program, which E2 does not have.
+Where E2 does run in parallel, inside a set of tasks, it has these four too, as M2 has: the two sides mix
+their captured output (inside-16), a given-up B in a nested search is waited for (inside-15, load-8), an
+inference limit does not reach B (load-9, outside-19), and the first call of an autoloaded builtin is an
+unknown procedure, there for the plain conjunction as well. The review has the first three as small and
+middle faults of both.
+
 **E2**, serious and middle:
 
 - serious: Every answer of B carries B's whole text, so a B that walks data the caller holds is quadratic, cubic beside an A with many answers, and ends in resource_error(stack) (inside-7)
 - middle: A term nested deeper than about 13000 levels, in B's answer or only in B's own text, makes A & B raise resource_error(c_stack) (inside-8, texts-8, load-20)
 - middle: When B is cut after an answer its cleanup runs late or never: the caller reads back an empty file that B wrote and closed in setup_call_cleanup/3 (inside-9)
-- middle: Old behaviour: every async_run of any program costs about 0.4 ms and 9 MB more than in the base, and STATUS.md says the opposite (load-18, outside-17, texts-7)
+- middle: Old behaviour: every async_run of any program, from its third one on, costs about 0.4 ms and 9 MB more than in the base, and STATUS.md says the opposite (load-18, outside-17, texts-7)
 - middle: Each further answer of B is a round trip between two threads: 39 us on four workers where the comma takes 0.2 (load-17)
 
 **M2**, serious and middle:

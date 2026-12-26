@@ -125,9 +125,11 @@ reference :-
         check('double_quotes is set alike: a string literal reads as codes in both',
               V2, same('answers([=([115],[115])],"")')),
         oracle_compare([], 'term_string(T, ''a + b'', [subterm_positions(P)])', [], V3),
-        ( V3 = differ(_, _) -> R3 = differ ; R3 = V3 ),
-        check('a gap the oracle found: term_string/3 binds no subterm_positions',
-              R3, differ),
+        ( V3 = differ(_, _) -> R3 = differ ; V3 = same(_) -> R3 = same ; R3 = V3 ),
+        ( getenv('ORACLE_COCOLOG', Me0), Me0 \== '' -> Me = Me0 ; current_prolog_flag(executable, Me) ),
+        ( notdone_version_from(Me, 3-87-0) -> W3 = same ; W3 = differ ),
+        check('a gap the oracle found: term_string/3 bound no subterm_positions before Cocolog 3.87.0, which closed it',
+              R3, W3),
         %% (2.70.3) a text past ASCII reads alike in both, under a locale
         %% that is not UTF-8 too: swipl read the runner as Latin-1 there
         ( getenv('LC_ALL', LcAll4) -> true ; LcAll4 = none ),
@@ -463,7 +465,8 @@ ref_text(differ(_, T), T).
 %% branch reasoning-coding-test's two commits are in a clone of it.
 
 repo_checkout(C) :-
-    (   getenv('REPO_CHECKOUT', C0), C0 \== '' -> C = C0 ; C = '../cocolog' ),
+    (   getenv('REPO_CHECKOUT', C0), C0 \== '' -> true ; C0 = '../cocolog' ),
+    absolute_file_name(C0, C),      % the loop's runs work in directories of their own
     forall(known_change(Cm, _),
            ( format(atom(Cmd), 'cd ''~w'' && git cat-file -e ~w^{commit} 2>/dev/null', [C, Cm]),
              proc_run(Cmd, 30000, _, 0) )).
@@ -474,7 +477,7 @@ model :-
     ->  model_facts(C),
         model_predict(C),
         model_score(C),
-        model_store(C)
+        (   c_facts_store -> model_store(C) ; format("  SKIP the model in a store: this Cocolog has no embedded store~n", []) )
     ;   format("  SKIP: no checkout with the commits of fixtures/changes.pl (REPO_CHECKOUT)~n", [])
     ).
 
@@ -699,6 +702,16 @@ notdone_version(Exe, V) :-
     atom_codes(A, Out),
     atom_concat('cocolog ', V, W),
     sub_atom(A, 0, _, _, W).
+
+%% the build is of version V, X-Y-Z, or later
+notdone_version_from(Exe, V) :-
+    format(atom(Cmd), 'exec ''~w'' --version 2>/dev/null', [Exe]),
+    catch(proc_run(Cmd, 30000, Out, 0), _, fail),
+    atom_codes(A, Out), atomic_list_concat([L|_], '\n', A),
+    atomic_list_concat([cocolog, VA|_], ' ', L),
+    atomic_list_concat([XA, YA, ZA], '.', VA),
+    atom_number(XA, X), atom_number(YA, Y), atom_number(ZA, Z),
+    X-Y-Z @>= V.
 
 %% NA/NR, the acceptance and the regression sets' sizes; the goals that differ
 notdone_counts(C, Title, Proposals, Exe, Lib, NA/NR, Differ) :-
@@ -992,7 +1005,8 @@ system_kind_write(C, Spec, R) :-
 system_kind_loop(C) :-
     (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
     absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
-    (   notdone_version(BExe, '3.82.1'),
+    (   c_facts_store,
+        notdone_version(BExe, '3.82.1'),
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' )
     ->  scratch(Dir),
         os_pid(Pid), format(atom(Task), 'sys~w', [Pid]),
@@ -1022,7 +1036,7 @@ system_kind_loop(C) :-
               Files, ['lib/builtins-db.cicili', 'lib/builtins.cicili', 'lib/solve.cicili', 'library/flow/modes.pl', 'test/files/char_conversion_2.pl']),
         format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
         proc_run(Clean, 120000, _, _)
-    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
+    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog), Cicili and an embedded store~n", [])
     ).
 
 %% (2.53.0) the system kind asks the knowledge base for the parts the API
@@ -1045,7 +1059,8 @@ system_kind_ask(C) :-
           M0-W1-W2, ['CLN_NORMAL', 'GD->cleaning']-program-said),
     (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
     absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
-    (   notdone_version(BExe, '3.82.1'),
+    (   c_facts_store,
+        notdone_version(BExe, '3.82.1'),
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' )
     ->  scratch(Dir),
         os_pid(Pid), format(atom(Task), 'ska~w', [Pid]),
@@ -1074,7 +1089,7 @@ system_kind_ask(C) :-
               0-[chosen, worktree, based, specified, charter, planned, written, wbs, plans, patched(1)]-[]-1-2-true),
         format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
         proc_run(Clean, 120000, _, _)
-    ;   format("  SKIP the kind's questions in the loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
+    ;   format("  SKIP the kind's questions in the loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog), Cicili and an embedded store~n", [])
     ).
 
 %% ---- the text kind (2.45.0, GA4) ---------------------------------------------------
@@ -1402,7 +1417,9 @@ text_kind_entries :-
           OLs, ['succeeded', 'raised(type_error(integer,a),system:p1/1)', 'raised(type_error(integer,a),system:p2/1)']).
 
 text_kind_clauses(P, Es) :-
-    program_cocolog_clauses(P, [prefix('$coco_rs_normalize_space_'), entries(Es)], Lines),
+    %% a prefix of the test's own: Cocolog carries these clauses under the
+    %% loop's names since 3.84.0, and a second clause of each would join them
+    program_cocolog_clauses(P, [prefix('$repo_test_normalize_space_'), entries(Es)], Lines),
     length(Lines, NL),
     scratch(Dir),
     atom_concat(Dir, '/half.pl', Half), atom_concat(Dir, '/goals.pl', Goals),
@@ -1464,7 +1481,8 @@ text_kind_write(C, Spec, R) :-
 text_kind_loop(C) :-
     (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
     absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
-    (   notdone_version(BExe, '3.82.1'),
+    (   c_facts_store,
+        notdone_version(BExe, '3.82.1'),
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' )
     ->  scratch(Dir),
         os_pid(Pid), format(atom(Task), 'txt~w', [Pid]),
@@ -1493,7 +1511,7 @@ text_kind_loop(C) :-
               Files, ['lib/builtins-db.cicili', 'lib/builtins.cicili', 'lib/solve.cicili', 'library/flow/modes.pl', 'test/files/normalize_space_2.pl']),
         format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
         proc_run(Clean, 120000, _, _)
-    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
+    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog), Cicili and an embedded store~n", [])
     ).
 
 %% ---- the library kind (2.41.0, GA2) ------------------------------------------------
@@ -1635,7 +1653,8 @@ library_kind_parts :-
 library_kind_loop(C, Src) :-
     (   getenv('NOTDONE_BEFORE', B0), B0 \== '' -> B = B0 ; B = '../cocolog' ),
     absolute_file_name(B, BA), atom_concat(BA, '/cocolog', BExe),
-    (   notdone_version(BExe, '3.82.1'),
+    (   c_facts_store,
+        notdone_version(BExe, '3.82.1'),
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' )
     ->  scratch(Dir),
         os_pid(Pid), format(atom(Task), 'lib~w', [Pid]),
@@ -1677,7 +1696,7 @@ library_kind_loop(C, Src) :-
               SE-SA-PK, 0-'7\n'-asked),
         format(atom(Clean), 'cd ''~w'' && git worktree remove --force ''~w/work'' 2>/dev/null; git branch --list ''loop/~w/*'' --format=''%(refname:short)'' | xargs -r git branch -D >/dev/null 2>&1; rm -rf ''~w''', [C, Dir, Task, Dir]),
         proc_run(Clean, 120000, _, _)
-    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog) and Cicili~n", [])
+    ;   format("  SKIP the kind's loop: it wants a 3.82.1 build (NOTDONE_BEFORE, ../cocolog), Cicili and an embedded store~n", [])
     ).
 
 %% ---- swipl's option tables and the reader written from one (2.31.0) --------
@@ -1734,12 +1753,13 @@ options :-
     check('a kind no SDK function raises the errors of is refused', R4, option_kind(string)),
     (   repo_checkout(C), have_swipl,
         absolute_file_name(C, CA), atom_concat(CA, '/cocolog', Exe), exists_file(Exe),
+        notdone_version_from(Exe, 3-82-3),      % the module calls what 3.82.3's SDK added
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
         exists_directory(Ci)
     ->  option_ir(S, PIR),
         program_cicili(PIR, [prefix(th_create3_)], RIR),
         options_ab(CA, Exe, Ci, RIR)
-    ;   format("  SKIP the build: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
+    ;   format("  SKIP the build: it wants a checkout (REPO_CHECKOUT, ../cocolog) built at 3.82.3 or later, swipl 9.0.4 and Cicili~n", [])
     ).
 
 %% ---- swipl's C read, and made the IR's where its API is known (2.34.0) ----------
@@ -3353,10 +3373,12 @@ loop :-
         absolute_file_name(C, CA),
         atom_concat(CA, '/cocolog', Bin),
         exists_file(Bin),
+        c_facts_store,
+        notdone_version_from(Bin, 3-82-3),      % the module it builds calls what 3.82.3's SDK added
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
         exists_directory(Ci)
     ->  loop_stub_run(CA, Bin, Ci)
-    ;   format("  SKIP: the loop wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili (CICILI)~n", [])
+    ;   format("  SKIP: the loop wants a checkout (REPO_CHECKOUT, ../cocolog) built at 3.82.3 or later with its embedded store, swipl 9.0.4 and Cicili (CICILI)~n", [])
     ).
 
 loop_stub_run(C, Bin, Ci) :-
@@ -3493,10 +3515,12 @@ kind :-
         absolute_file_name(C2, CA),
         atom_concat(CA, '/cocolog', Bin),
         exists_file(Bin),
+        c_facts_store,
+        notdone_version_from(Bin, 3-82-3),      % the module it builds calls what 3.82.3's SDK added
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
         exists_directory(Ci)
     ->  kind_stub_run(CA, Bin, Ci, Fx)
-    ;   format("  SKIP the run: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
+    ;   format("  SKIP the run: it wants a checkout (REPO_CHECKOUT, ../cocolog) built at 3.82.3 or later with its embedded store, swipl 9.0.4 and Cicili~n", [])
     ).
 
 %% the kind's writers on master's tree (2.31.4): the autoload row by the
@@ -3710,10 +3734,12 @@ facts_loop :-
         absolute_file_name(C2, CA),
         atom_concat(CA, '/cocolog', Bin),
         exists_file(Bin),
+        c_facts_store,
+        notdone_version_from(Bin, 3-82-3),      % the module it builds calls what 3.82.3's SDK added
         (   getenv('CICILI', Ci0), Ci0 \== '' -> Ci = Ci0 ; Ci = '/home/user/cicili' ),
         exists_directory(Ci)
     ->  facts_stub_run(CA, Bin, Ci)
-    ;   format("  SKIP the run: it wants REPO_CHECKOUT built, swipl 9.0.4 and Cicili~n", [])
+    ;   format("  SKIP the run: it wants a checkout (REPO_CHECKOUT, ../cocolog) built at 3.82.3 or later with its embedded store, swipl 9.0.4 and Cicili~n", [])
     ).
 
 facts_stub_run(C, Bin, Ci) :-
@@ -3846,7 +3872,7 @@ c_facts :-
     section('C and C++ read by cicilang, made facts'),
     (   c_facts_available([])
     ->  c_facts_checks
-    ;   format("  SKIP: no cicilang built (CICILANG_HOME, library/cicilang.so)~n", [])
+    ;   format("  SKIP: no cicilang built (CICILANG_HOME, library/cicilang.so), or a Cocolog with no embedded store~n", [])
     ).
 
 c_facts_checks :-

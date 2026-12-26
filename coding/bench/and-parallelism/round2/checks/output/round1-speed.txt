@@ -1,0 +1,26 @@
+The first round's two results, timed on 2026-12-26 on an idle box of four cores (one run of each program).
+E1F is E1 with its own repair, M the model alone; each at 4242705 with its stored patch, built.
+
+== E1F, checks/speed.pl (this round's: 4 x fib(29), no choice point is left at a leaf)
+outside async_run, round 1: in order 0.745s, & 0.701s, x1.06, answers same
+outside async_run, round 2: in order 0.796s, & 0.335s, x2.38, answers same
+outside async_run, round 3: in order 0.809s, & 0.237s, x3.41, answers same
+inside async_run, round 1: in order 0.798s, & 0.229s, x3.48, answers same
+inside async_run, round 2: in order 0.796s, & 0.426s, x1.87, answers same
+inside async_run, round 3: in order 0.65s, & 0.371s, x1.75, answers same
+== E1F, ../checks/speed_m.pl (the first round's: 4 x fib(29), a choice point is left at each leaf)
+4 x fib(29): in order 1.9s, parallel 1.821s, x1.04, answers same
+4 x fib(29): in order 0.582s, parallel 0.814s, x0.71, answers same
+4 x fib(29): in order 0.626s, parallel 0.861s, x0.73, answers same
+
+== M, checks/speed.pl (this round's: 4 x fib(29), no choice point is left at a leaf)
+outside async_run, round 1: in order 0.829s, & 0.269s, x3.08, answers same
+outside async_run, round 2: in order 0.799s, & 0.245s, x3.26, answers same
+outside async_run, round 3: in order 0.8s, & 0.241s, x3.32, answers same
+inside async_run, round 1: in order 0.779s, & 0.239s, x3.26, answers same
+inside async_run, round 2: in order 0.752s, & 0.404s, x1.86, answers same
+inside async_run, round 3: in order 0.783s, & 0.392s, x2, answers same
+== M, ../checks/speed_m.pl (the first round's: 4 x fib(29), a choice point is left at each leaf)
+4 x fib(29): in order 1.867s, parallel 0.649s, x2.88, answers same
+4 x fib(29): in order 0.613s, parallel 0.566s, x1.08, answers same
+4 x fib(29): in order 0.619s, parallel 0.596s, x1.04, answers same

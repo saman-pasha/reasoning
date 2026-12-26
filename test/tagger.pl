@@ -8,7 +8,7 @@
 %%
 %%     cocolog -s test/tagger.pl        from this repository's root
 %%
-%% The network section is a SECTION, not the case: without library/torch.so
+%% The network section is a SECTION, not the case: without library(torch)
 %% it says so, indented, and the pure half still decides.
 
 :- use_module('test/prelude.pl').
@@ -17,7 +17,7 @@
 :- use_module(library(reasoning/tagger)).
 
 main :-
-    alphabet, vocabulary, encoding, padding, network,
+    alphabet, vocabulary, encoding, padding, denials, network,
     checks_done.
 
 %% ---- the tag ids are the alphabet's order ---------------------------------------
@@ -101,13 +101,62 @@ padding :-
     tagger_pad([seq([5, 6], [1, 1], none)], plan(_, _, _, _, _, Flat2)),
     check('no gold at all is D throughout', Flat2, [9, 9]).
 
+%% ---- a word that denies is not noise (2.107.1) --------------------------------------------
+%%
+%% The judge alone, with no network: the tags are what the network gives.
+%% Through 2.107.0 each sentence that is refused here was read as its
+%% opposite, `Priya never sells the bread' as sell(priya, bread).
+
+denials :-
+    section('denials'),
+    forall(member(Text-Tags-Want,
+                  [ 'Priya never sells the bread.'-['S','D','R','T','O']-no,
+                    'Priya hardly sells the bread.'-['S','D','R','T','O']-no,
+                    'Mia cannot drive the truck.'-['S','D','R','T','O']-no,
+                    'Mia is no longer a nurse.'-['S','R','D','D','T','O']-no,
+                    'It is false that Zed owns a truck.'-['D','D','D','D','S','R','T','O']-no,
+                    'I doubt that Zed owns a truck.'-['D','D','D','S','R','T','O']-no,
+                    'Mia isn''t a nurse.'-['S','D','R','T','O']-no,
+                    'Mia failed to sell the bread.'-['S','D','D','R','T','O']-no,
+                    'No one owns a car.'-['S','D','R','T','O']-no,
+                    'Mia is not only a nurse.'-['S','R','N','D','T','O']-no,
+                    'The rent is more than 500 euros.'-['D','S','R','D','D','T','O']-no,
+                    'The rent is at least 500 euros.'-['D','S','R','D','D','T','O']-no,
+                    'Mia cannot swim.'-['S','R','R']-no,
+                    'Every guard that is no longer armed must leave.'-['Q','S','K','K','A','D','D','K','R']-no,
+                    'It is wrong that Mia owns a truck.'-['D','D','D','D','S','R','T','O']-no,
+                    'Rex thinks that Mia owns a truck.'-['D','D','D','S','R','T','O']-no,
+                    'No tenant owns Zed.'-['S','D','R','O']-no,
+                    'Mia is anything but a nurse.'-['S','R','D','D','T','O']-no,
+                    'Mia would sell the bread.'-['S','D','R','T','O']-no,
+                    'Mia used to own a truck.'-['S','D','D','R','T','O']-no,
+                    'No is feminine.'-['S','R','A']-yes,
+                    'It is clear that Mia owns a truck.'-['D','D','D','D','S','R','T','O']-yes,
+                    'Well, I think that Mia owns a truck.'-['D','D','D','D','D','S','R','T','O']-yes,
+                    'Priya really sells the bread.'-['S','D','R','T','O']-yes,
+                    'Priya sells the bread no doubt.'-['S','R','T','O','D','D']-yes,
+                    'Priya does not sell the bread.'-['S','K','N','R','T','O']-yes ]),
+           ( reason_tokens(Text, Toks0), append(Toks, ['.'], Toks0),
+             length(Toks, NT), length(Tags, NG),
+             yes_no(tagger_sane(Toks, Tags), Got),
+             format(atom(What), '~w: ~w', [Text, Want]),
+             check(What, NT-Got, NG-Want) )),
+    %% the judge's eight fillers are the generator's: each `that' it drops
+    %% ends one of them
+    normalise_corpus(600, Pairs),
+    findall(Id, ( member(pair(Id, PToks, PTags, _, _), Pairs), nth0(I, PToks, word(that, _)), nth0(I, PTags, 'D') ), Dropped),
+    findall(Id, ( member(pair(Id, PToks, PTags, _, _), Pairs), \+ tg_sane_that(PToks, PTags, []) ), Unknown),
+    length(Dropped, ND), yes_no(ND >= 100, Many),
+    check('600 pairs drop a `that'' a hundred times or more', Many, yes),
+    check('and each of them ends a filler that the judge knows', Unknown, []).
+
 %% ---- the network -------------------------------------------------------------------------------
 
 network :-
     section('network'),
-    (   exists_file('library/torch.so')
+    (   catch(use_module(library(torch)), _, fail)
     ->  network_checks
-    ;   format("     (skipped: no library/torch.so -- sh modules/torch/build.sh against libtorch)~n", [])
+    ;   format("     (skipped: no library(torch) -- cocolog's modules/torch/build.sh makes it, against libtorch)~n", [])
     ).
 
 %% FROM THE PAIRS IN THE TREE, which is what tools/tagger/train.sh trains
@@ -127,6 +176,10 @@ network :-
 %% --local grids 381, so it is the TRAINING that differs and not the
 %% loading. Nothing here explains why, and the pins are set where both
 %% pass.
+%%
+%% 2026-12-26, libtorch 2.16 on the CPU: this training and the model that
+%% ships give the same numbers, 0.9917, 0.9533 and 384 of 384, over seeds
+%% 40001 on (0.9972 and 0.9700 over seeds 30001 on, which the training holds).
 network_checks :-
     normalise_generated_dir(Dir), atom_concat(Dir, '/training.txt', Training),
     %% UNDER `\+ \+', because the model goes to the STORE and the heap does
@@ -142,7 +195,7 @@ network_checks :-
     get_time(T0), \+ \+ tagger_train(tg_case, [pairs_file(Training)]), get_time(T1), Secs is T1 - T0,
     format("     trained on the pairs in the tree in ~1f s~n", [Secs]),
     tagger_load(tg_case, M),
-    tagger_evaluate(M, 30001, 300, report(Tok, Sent, Acc, N)),
+    tagger_evaluate(M, 40001, 300, report(Tok, Sent, Acc, N)),
     format("     on 300 pairs training never saw, seeds past the corpus: tokens ~4f, sentences ~4f, accepted ~4f~n", [Tok, Sent, Acc]),
     check('evaluated 300', N, 300),
     yes_no(Tok >= 0.97, TokOk), check('at least 0.97 of the tags right', TokOk, yes),
@@ -197,6 +250,16 @@ refusals(M) :-
     check('at least 0.93 of unseen real prose refused', Enough, yes),
     yes_no(tagger_normalise(M, 'Boston, Mass.', _, _), Boston),
     check('`Boston, Mass.'' is refused, not mass(boston)', Boston, no),
+    findall(D, ( member(D, ['Priya never sells the bread.', 'Mia cannot drive the truck.', 'Mia is no longer a nurse.',
+                            'Tom hardly likes the soup.', 'It is false that Zed owns a truck.', 'I doubt that Zed owns a truck.',
+                            'Mia isn''t a nurse.', 'Omar rarely pays the rent.', 'Mia failed to sell the bread.',
+                            'No one owns a car.', 'Mia is not only a nurse.', 'The rent is more than 500 euros.',
+                            'Mia cannot swim.', 'Every guard that is no longer armed must leave.',
+                            'It is wrong that Mia owns a truck.', 'Rex thinks that Mia owns a truck.',
+                            'No tenant owns Zed.', 'Mia is anything but a nurse.', 'Mia would sell the bread.',
+                            'Mia used to own a truck.']),
+                 tagger_normalise(M, D, _, _) ), Denied),
+    check('a denial that the network drops is refused, not read as its opposite', Denied, []),
     yes_no(tagger_normalise(M, 'Small business management.', _, _), Heading),
     check('and a heading is refused, not business(small)', Heading, no).
 

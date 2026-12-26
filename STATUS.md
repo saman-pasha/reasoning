@@ -12,6 +12,84 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 2.107.1: README.md says what the evidence shows; the tagger refuses the denials that it read as their opposite
+
+The owner: "Put back the prev bench result of E1 and M were in README and keep both bench
+tables as achievements", and then: "Everything you claim in README i will tell OpenAI agent
+to review them so be clear and honest".
+
+**The first AND-parallelism benchmark is back in README.md**, below the second one, with a
+row for the checks that were run later. All numbers of both tables were computed again from
+the stored calls and sessions, by three programs of different authors: all are right.
+
+**How the page was checked.** In three rounds, by language models that the session ran, as no
+one from outside has looked yet. In the second round three of them acted as the outside agent,
+each with a part of the page and the word to refute it, and gave 70 findings. A fourth tried
+to refute these and found one more: 59 stand, 10 stand in part, 2 were not worth a change. In
+the third round two new readers gave 35 more, and all of them were used.
+
+**What README.md said wrongly, or did not say, and says now:**
+
+- The second benchmark. In an ordinary program E2 does not do two things that the task asks
+  for, and four of M2's six serious faults come from doing one of them: inside a set of
+  tasks, where both run in parallel, it is one serious fault against two. The blind reviewers
+  had been told of E2's two gaps, and were asked not to report them; their instructions are
+  stored now (`round2/review/instructions.md`). The table had left out the rows that E2 loses:
+  calls, output tokens, model time, the speed of the result. Two verifiers, not one, tried to
+  refute the findings, half each. The random goals (26,600 of the 27,600 probes) found one
+  small fault. Without its one loss of the cache M2 would have cost less than E2.
+- The first benchmark. The prompts differed too, not only the efforts. By the 51 checks M's
+  result is the better one (47 against 42), and it fails none that E1 passes. Cocolog's
+  CLAUDE.md was almost half of M's cost, not most of it.
+- The MVCC B-tree. The table was the last run of each setting. Four runs of the same day
+  before them are in the history, with very different numbers. The agent had the ten cases in
+  its folder. And in larger tests of the same task one note in controlled English helped, and
+  the note that the endpoint writes itself did harm (7 of 60 first programs right, 18 of 60
+  without it).
+- The translator can be wrong with no mark, and three of its six languages have 9 to 15
+  nouns. The tagger refuses 7,901 of 8,000 real sentences, and reads most of the others
+  wrongly. The grammar of `reason.pl` alone reads 1,174 of them, most of them wrongly too.
+- What the tests need, and what is skipped without it.
+
+**Six faults that this check found, and their repair:**
+
+- **The tagger read denials as their opposite, with no warning.** `Priya never sells the
+  bread.` gave sell(priya, bread): the generator has `never` among its noise adverbs, so the
+  network drops it. 110 of 110 such sentences were read so. A twelfth rule of the judge
+  refuses a sentence that would lose a word that denies or turns the sense (`tg_denies/1`,
+  `tg_sane_denials/2`), and one that would lose a `that` which is no filler of the generator's
+  (`It is wrong that ...`, `Rex thinks that ...`, `tg_sane_that/3`). 36 forms of a denial or a
+  doubt were tried with ten names each: none is read as its opposite now, and `does not` and
+  `is not` are read as before. The cost: some 1 in 100 of the generated sentences has such a
+  word, and counts as wrong now. To read them as denials needs a new training (NOTDONE.md).
+- **`reason.pl` read `Nobody owns a car.` as own(nobody, car_1), and a car.** `Nobody`,
+  `Nothing`, `Everybody` and their like are no names now, and such a sentence is refused.
+- **The tagger was measured on its training data.** The evaluation took the generator's seeds
+  30001 to 30300, "which no training saw"; the training has the seeds 1 to 32768. It takes
+  40001 to 40300 now (`generate.pl`, `train.pl`, the test, the lesson,
+  `generated/evaluation.txt`), and `test/normalise.pl` checks that the training has none of
+  them. On 3,000 new pairs the network that ships has 0.981 of the tags and 2,832 of the
+  sentences right.
+- **A test did not run.** `test/tagger.pl` looked for `library/torch.so` in the directory in
+  which it runs. It was there while this directory was a part of Cocolog's repository. Since
+  2026-11-13 it is not, so the network's part was skipped on each machine. It asks for
+  library(torch) now, as the other cases do.
+- **The case `repo` was red as README.md starts it.** Without `REPO_CHECKOUT` it gave the
+  loop the relative path `../cocolog`, and the loop works in another directory (14 checks).
+  Four sections need a Cocolog of 3.82.3 or later, and failed with an older one where they
+  must say SKIP (10 checks). With Cocolog's present versions two more were red: one held a
+  gap that Cocolog 3.87.0 closed, and one gave its clauses the names under which Cocolog
+  carries the same clauses since 3.84.0.
+- **Three cases were red beside a Cocolog with no embedded store** (`make EMBED=0`): one check
+  of `live`, one of `answer`, and `repo`, where the C reader's child ended with exit 1 and no
+  word. They say SKIP there now (`c_facts_store/0`).
+
+**Checked** (2026-12-26). The twenty cases, green, beside Cocolog 3.82.1, beside 3.93.3, and
+beside Cocolog's present master, 5.4.0, built with no embedded store. The four cases with a
+network part, green, over a build with libtorch 2.16 (CPU): `tagger` 112 checks, `reason` 297,
+`live` 169, `neural` 36, and lesson 03. The endpoint's own test, 474 checks. No model of the
+API was called.
+
 ## 2.107.0: a reply that takes more than five minutes is not lost
 
 OpenCode waits 300 s for a reply to begin, then it leaves and asks the same again. The

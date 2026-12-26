@@ -15,7 +15,7 @@ neither could see any earlier solution.
 | of these 5 and 15: it never ends, or cannot be stopped | **0** | 3 |
 | small faults of its own | **11** | 12 |
 | faults that both have | 0 serious, 5 middle, 6 small | the same |
-| of four blind reviewers, who would take it | **3** | 1 |
+| of four blind reviewers, who would take it, each for its own question | **3** | 1 |
 | the 51 checks written before the runs | 49 | **50** |
 | Cocolog's `lint` case, card, index, own test, lesson | green | green |
 | cost | **$3.88** | $4.49 |
@@ -53,8 +53,8 @@ against 20.
 | E2 | each answer of B carries B's whole text: over a list of 6,000 elements it ends in `resource_error(stack)` | slow, then an error |
 
 **Where the faults are.** In an ordinary program, outside `async_run/1,2`, M2 has all
-six serious faults and E2 has none. There E2 is the plain conjunction: right, with no
-speed, and it says so. Inside `async_run/1,2`, where both run in parallel, it is one
+six serious faults and E2 has none. There E2 is the plain conjunction, and it says so: the
+same answers, no speed, and a failing B does not cut A (the two checks that it fails). Inside `async_run/1,2`, where both run in parallel, it is one
 serious fault against two, and 5 serious and middle ones against 7, with the five that
 both have beside them.
 
@@ -145,7 +145,7 @@ the first answers of both sides, so it is parallel there too. A test, a lesson,
 the notes; NOTDONE.md still says "No AND-parallelism".
 
 **Speed** (`checks/output/speed.txt`; 4 x fib(29), one run of three rounds): M2
-3.2 to 4.0 times the comma outside a world and 1.8 to 3.3 inside; E2 1.0 outside
+3.2 to 4.0 times the comma outside a world and 1.8 to 3.3 inside; E2 1.0 to 1.1 outside
 and 1.5 to 2.0 inside. These goals have one answer each. With two goals of three answers
 each, all nine asked for, E2 needs 0.26 to 0.30 s inside a world, M2 0.95 to 1.15 s, and
 the comma 0.93 to 1.00 s (review/, load-3): M2 runs a goal again for its later answers.
@@ -153,7 +153,10 @@ the comma 0.93 to 1.00 s (review/, load-3): M2 runs a goal again for its later a
 ## Checked
 
 **The 51 checks** (`checks/accept.py`, written before either arm ran, from the
-prompt's words and from the plain conjunction): each a program in a process of its
+prompt's words and from the plain conjunction; its file's time on the run box is 08:35 UTC
+and the first prompt's 08:39, but it came into the repository with the results). They say
+little of parallel runs: a library of one clause, `A & B :- call(A), call(B).`, passes 47 of
+them. Each is a program in a process of its
 own, 12 runs (1, 2, 4 and 8 workers, three times), over a checkout built again
 from the stored patch (byte for byte the binary the arm had made); the first round's
 results two runs each (1 and 4 workers).
@@ -164,6 +167,13 @@ results two runs each (1 and 4 workers).
 | M2 | 50 | `in_place_out`: outside a world A does not see the caller's b_setval/2 |
 | E1 with its own fix (first round) | 42 | strings, endless A and B, a late error, the two cuts, 3000 conjunctions in one world, and two more |
 | M (first round) | 47 | strings and b_setval/2 outside a world with 4 workers, the two cuts with 1 |
+
+**The seven serious faults, over the first round's results** (`checks/serious.py`, run on 2026-12-26;
+`checks/output/round1-serious.txt`): four of M2's six are in E1 with its own fix and in M too (the captured output,
+the wait for B's nested search, the inference limit, the autoloaded builtin). M has M2's first one as well (an answer
+lost or given twice where the program changes the data), and E1 does not. Neither has M2's second one (one string
+goal run twice; the string comes back as a list of codes in both) nor E2's. No blind review was made of these two.
+Their speed is in `checks/output/round1-speed.txt`.
 
 **A blind review** (`review/`). Four reviewers, language models that the session ran, got the
 two results as P and Q, named by chance, each with one question (inside a world,
@@ -193,12 +203,12 @@ alone, 11 of both's. The session ran each serious one itself.
   findall/3, for ever where that has no end, and (6) no inference limit holds.
 - **Both** hang where a B given up is inside a nested search, let no limit reach B,
   and lose a counter that B changes in place.
-- **Which would you take?** Three of the four said E2 ("it runs B once"), one of them
-  narrowly and one for its own question alone; the fourth, on the repository's texts, M2
-  by a small margin. M2's test found 16 of 18 broken copies of
+- **Which would you take?** Each answered for its own question alone. Three of the four
+  said E2 ("it runs B once"), one of them narrowly; the fourth, on the repository's texts,
+  M2 by a small margin. M2's test found 16 of 18 broken copies of
   its library and E2's 18. M2 left NOTDONE.md's item standing; E2 left four notes on
   strings stale and said in STATUS.md that a cost is not there which is (0.4 ms a
-  world, for every program).
+  world, from a program's third world on).
 - **The 51 checks did not see it.** They were written before the runs from the
   prompt and the plain conjunction, and find the two equal. What a review by
   programs finds depends on who writes them.
@@ -213,14 +223,19 @@ alone, 11 of both's. The session ran each serious one itself.
   thing it leaves: change the design, or take the piece out. Never write it down as left
   and go on." E2 did much of that. But its design stood before the first test of the
   library, no test changed a clause of it, and it wrote three limits down as left itself.
+- **That the requests are the same in each field.** Each call of both arms had effort low.
+  OpenCode's own client also sends `thinking: adaptive`, and the endpoint sends no such
+  field (`calls/*.jsonl`). The model thought in both: 25,775 of E2's 64,145 output tokens and
+  14,075 of M2's 37,364 (`sessions/*.json`).
 - **That it holds on a task that is new to the endpoint.** 2.96.0's rule on the linter's
   index and 2.98.0's keep-alive were made after the first round of this same task.
 - **All the faults.** The reviewers were language models, as the agents were. What they
   all miss nobody has seen. Which findings are one fault was judged by reading them (the
   list: `review/README.md`).
 - **That E2 does all that the task asks.** "B runs as a green task while A runs in place":
-  outside `async_run/1,2` E2 does not do that, and says so. The review did not count it as
-  a fault. M2 runs there 3.2 to 4.0 times faster, and four of its six serious faults come
+  outside `async_run/1,2` E2 does not do that, and says so, and a failing B does not cut A
+  there. The reviewers were told so before they began, and were asked not to report it
+  (`review/instructions.md`). M2 runs there 3.2 to 4.0 times faster, and four of its six serious faults come
   of it.
 - **That M2 hid its faults.** Eight of its 27 are written in its own texts as limits, one
   of them serious; of E2's 16, two small ones. Five of M2's serious faults and E2's one

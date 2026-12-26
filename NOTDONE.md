@@ -4,6 +4,26 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+- **The tagger's training teaches that `never` is noise** (found by a review of README.md,
+  2.107.1). The generator takes its noise adverbs from `lexicon/adverb.txt`, which has
+  `never`, `hardly`, `barely`, `rarely`, `seldom`, `scarcely`, `neither` and `nowhere`: 212
+  of the 32,768 training pairs have one, with a clean text that says the opposite (`Ella
+  never underwrites ...`, clean `Ella underwrites ...`). Since 2.107.1 a rule refuses such a
+  sentence (`tg_sane_denials/2` in `tagger.pl`). To do: read them as denials. The generator must
+  make them so, then `generated/` and `model.rows` are made again (`tools/tagger/train.sh`).
+- **What the tagger still reads wrongly, with no warning** (the same review): a passive
+  without its doer (`Ana is insured by Zed.` gives insured(ana)), an object with no article
+  (`Tom drinks milk.` gives drink(tom)), and most of the 99 real sentences, of 8,000, that it
+  does not refuse (`Able to swim.` gives swim(able)). More words that turn the sense can be
+  missing in the rule than those that were tried (36 forms of a denial or a doubt, ten names).
+- **`reason.pl` keeps no past tense, and takes any capitalised word for a name** (the same
+  review): `Mia was a nurse.` gives nurse(mia), and `Cognitive psychology.` gives
+  psychology(cognitive). By this the grammar alone reads 1,174 of the 8,000 real sentences.
+- **What the translator writes wrongly, with no mark** (the same review): an indirect object
+  that is a pronoun is lost (`He gave me a book.` gives `Él dio un libro.`; the IR has it), a
+  greeting is read as a noun with its adjective, and an unknown word with a capital letter
+  is a name (`We speak French.` gives `Hablamos a French.`). No count of right translations
+  exists: only of the sentences that are read.
 - **When the user stops the agent, the endpoint still makes the model calls of the request
   in hand** (seen while 2.107.0 was made; the fault is older). It sees that a client has left
   only before a request's work and after it. And a client that left may be back in two

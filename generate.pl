@@ -13,9 +13,11 @@
 %% a line (normalise_save/2, read back by normalise_load/2):
 %%
 %%     library/reasoning/generated/training.txt      seeds 1..N, the pairs tagger_train/2 fits
-%%     library/reasoning/generated/evaluation.txt    seeds 30001..30000+M, the pairs
+%%     library/reasoning/generated/evaluation.txt    seeds 40001..40000+M, the pairs
 %%                                                   tagger_evaluate/4 measures on: sentences
-%%                                                   the training never saw
+%%                                                   the training never saw (30001 on until
+%%                                                   2.107.1, which 32768 pairs hold: N must
+%%                                                   stay under the first of them)
 %%
 %% The negatives -- real sentences the tagger must refuse -- are not
 %% generated: lexicon/prose.txt holds them, and the lessons are in corpus/.
@@ -39,7 +41,8 @@ main :-
     normalise_save(Pairs, Training),
     length(Pairs, NP),
     format("generate: wrote ~w pairs, seeds 1..~w, to ~w~n", [NP, N, Training]),
-    From is 30001, To is 30000 + M,
+    From is 40001, To is 40000 + M,
+    ( N < From -> true ; throw(error(domain_error(less_than_the_evaluation_seeds, N), _)) ),
     findall(P, ( between(From, To, I), normalise_pair(I, P) ), Eval),
     normalise_save(Eval, Evaluation),
     length(Eval, NE),

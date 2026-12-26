@@ -21,7 +21,7 @@
 %% as mass(boston), a heading as business(small) -- because every sentence
 %% it had ever seen had a reading, and the grammar's defaults are
 %% positional. So a tagging is put to the lexicon before the assembler
-%% sees it (tagger_sane/2, eleven rules, each a clause), and one the lexicon
+%% sees it (tagger_sane/2, twelve rules, each a clause), and one the lexicon
 %% contradicts comes back X throughout, the twelfth tag, which the
 %% assembler refuses. Three ways of teaching the network itself to refuse
 %% were tried and each took a tenth of the hand-written sentences it should
@@ -158,7 +158,7 @@
 %%
 %%     tagger_sane(+Tokens, +Tags)
 %%         The lexicon's judgement of a tagging: fails where the lexicon
-%%         contradicts it, eleven rules. Applied by tagger_tag/3 and
+%%         contradicts it, twelve rules. Applied by tagger_tag/3 and
 %%         tagger_tag_all/3, whose refused sentence comes back X throughout.
 %%
 %%     tagger_lessons(+Model, +From, +N, -Rate)
@@ -219,7 +219,12 @@
 %% -- seventy-eight or more give their terms, a different one missed from
 %% one training to the next; and of the corpus's 194 lesson lines typed
 %% bare, 0.88 read back to their own terms (tagger_lessons/4) --
-%% test/tagger.pl holds all three. And the other half: of 300 WordNet example sentences from
+%% test/tagger.pl holds all three. (The model that ships, measured again on 2026-12-26
+%% over 3 000 pairs past the training's 32768 seeds, 40001 on: 0.981 of the tags, 2 832
+%% of the sentences; 78 of the 82; 284 of the 329 lesson lines; and 7 901 of the 8 000 of
+%% prose.txt refused. The evaluation was over seeds 30001 on until 2.107.1, which the
+%% training holds.) And the
+%% other half: of 300 WordNet example sentences from
 %% prose.txt, 0.93 to 0.94 came back refused where the network alone
 %% refused 0.85, and of 757 sentences of real government prose 0.96 where
 %% it was 0.87 -- with the hand-written sentences read exactly as before,
@@ -717,7 +722,7 @@ tg_decode([seq(Ids, _, _)|Ss], I, N, Got, [Tags|Ts]) :-
 %% X throughout -- before the assembler sees it. These are the fragments the
 %% grammar would read, because its defaults are positional: `Boston, Mass.'
 %% tagged S D O is mass(boston), `Loan policies' is policies(loan), `This
-%% should be played' is should_played(this). Eleven rules, a bullet each; the
+%% should be played' is should_played(this). Twelve rules, a bullet each; the
 %% code is tagger_sane/2 and the clauses of tg_sane_token/4:
 %%
 %%   * a sentence has a relation word, and no token is outside;
@@ -742,6 +747,19 @@ tg_decode([seq(Ids, _, _)|Ss], I, N, Got, [Tags|Ts]) :-
 %%     much';
 %%   * a question word is a subject or an object: `who' S, `what' and
 %%     `where' O;
+%%   * a word that denies or turns the sense is not noise (D): `never',
+%%     `cannot', `no longer', `hardly', `it is false that', `failed to',
+%%     `more than', `would', `used to' (tg_denies/1), nor is `only' in `not only' -- but `no
+%%     doubt', which affirms, is a filler. `No one' is no subject, the t
+%%     that is left of `isn't' is no word, and `cannot' or `no' has no other
+%%     role (tg_sane_denials/2). A `that' is dropped only at the end of a
+%%     filler the generator knows, `I think that' or `it is clear that', so
+%%     `it is wrong that Mia owns a truck' and `Rex thinks that Mia owns a
+%%     truck' are refused (tg_sane_that/3). The generator has `never' and
+%%     `hardly' among its noise adverbs (212 of the 32 768 pairs), so the
+%%     network drops them, and through 2.107.0 `Priya never sells the bread'
+%%     was read as sell(priya, bread), the opposite, with no warning (a
+%%     review of README.md found it). `does not' is read, as the N that it is;
 %%   * a sentence with a mention in it is related by `is', or by a verb
 %%     some lesson of the corpus uses -- means, precedes, ends in, takes
 %%     -- because `Boston, Mass.' tagged M R would otherwise be a fact
@@ -797,7 +815,39 @@ tagger_sane(Toks, Tags) :-
     memberchk('R', Tags),
     tg_lexicon_classes(Lex),
     forall(( nth0(I, Toks, Tok), nth0(I, Tags, Tag) ), tg_sane_token(I, Tok, Tag, Lex)),
-    tg_sane_mentions(Toks, Tags).
+    tg_sane_mentions(Toks, Tags),
+    tg_sane_denials(Toks, Tags),
+    tg_sane_that(Toks, Tags, []).
+
+%% no word that denies is dropped, and no contraction is read: what is left
+%% of the sentence would say the opposite
+tg_sane_denials([], _).
+tg_sane_denials([word(no, _), word(doubt, _)|Toks], [_, _|Tags]) :- !, tg_sane_denials(Toks, Tags).
+tg_sane_denials([word(without, _), word(doubt, _)|Toks], [_, _|Tags]) :- !, tg_sane_denials(Toks, Tags).
+tg_sane_denials([word(without, _), word(a, _), word(doubt, _)|Toks], [_, _, _|Tags]) :- !, tg_sane_denials(Toks, Tags).
+tg_sane_denials([word(t, lower)|_], _) :- !, fail.                      % what is left of `isn't', `can't'
+tg_sane_denials([word(no, _), word(one, _)|_], _) :- !, fail.           % nobody
+tg_sane_denials([word(anything, _), word(but, _)|_], _) :- !, fail.
+tg_sane_denials([word(not, _), word(only, _)|_], [_, 'D'|_]) :- !, fail.
+tg_sane_denials([word(at, _), word(W, _)|_], [_, 'D'|_]) :- ( W == least ; W == most ), !, fail.
+tg_sane_denials([word(W, _)|_], ['D'|_]) :- tg_denies(W), !, fail.
+tg_sane_denials([word(W, _)|_], [T|Ts]) :- T \== 'M', \+ ( T == 'S', Ts = ['R'|_] ), tg_denies_always(W), !, fail.
+tg_sane_denials([_|Toks], [_|Tags]) :- tg_sane_denials(Toks, Tags).
+
+%% a `that' dropped as noise ends a filler of the generator's (hedge_start in
+%% normalise.pl): what `it is wrong that', `I doubt that' or `Rex thinks that'
+%% says of the rest is no noise. Before is the words before it, last first
+tg_sane_that([], _, _).
+tg_sane_that([word(that, _)|_], ['D'|_], Before) :-
+    \+ ( tg_that_filler(F), append(F, _, Before) ), !, fail.
+tg_sane_that([Tok|Toks], [_|Tags], Before) :-
+    (   Tok = word(W, _) -> true ; W = Tok ),
+    tg_sane_that(Toks, Tags, [W|Before]).
+
+tg_that_filler([think, i]).     tg_that_filler([believe, i]).
+tg_that_filler([know, i]).      tg_that_filler([heard, i]).
+tg_that_filler([know, we]).     tg_that_filler([said, you]).
+tg_that_filler([seems, it]).    tg_that_filler([clear, is, it]).
 
 %% a sentence about a word is related by the copula or by a verb of the
 %% lessons -- both forms, `precedes' and `precede' -- or by a preposition
@@ -859,6 +909,24 @@ tg_sane_token(_, _, _, _).
 tg_classes(W, Lex, Cs) :- ( get_assoc(W, Lex, Cs0) -> Cs = Cs0 ; Cs = [] ).
 %% known, and known as nothing outside the classes given
 tg_only(W, Lex, Only) :- tg_classes(W, Lex, Cs), Cs \== [], forall(member(C, Cs), memberchk(C, Only)).
+
+%% the words that deny what the rest of the sentence says, or that put it in
+%% doubt: a reading without them is the opposite
+tg_denies(W) :-
+    memberchk(W, [never, not, no, nor, neither, none, nobody, nothing, nowhere, cannot, without,
+                  hardly, scarcely, barely, seldom, rarely, almost, nearly, unless, except, than,
+                  false, falsely, untrue, wrongly, unlikely, impossible,
+                  doubt, doubts, doubtful, deny, denies, denied,
+                  fail, fails, failed, refuse, refuses, refused, forget, forgets, forgot,
+                  decline, declines, declined, avoid, avoids, avoided, stop, stops, stopped,
+                  cease, ceases, ceased, would, could, might, ought, used]).
+%% the training has these as noise alone, or as a word that a lesson speaks of
+%% (M, or the subject right before its verb: `No is feminine'): with any other
+%% tag they are misread (`Mia cannot snore' was cannot(mia), `No tenant owns
+%% Zed' own(no, zed))
+tg_denies_always(W) :-
+    memberchk(W, [no, cannot, never, nor, neither, none, nothing, nowhere, without, unless,
+                  hardly, scarcely, barely, seldom, rarely]).
 
 %% the lexicon as one assoc, word -> its classes, made once a machine
 tg_lexicon_classes(Lex) :-

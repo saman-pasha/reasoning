@@ -3,25 +3,34 @@
 **There is a second round** (`round2/README.md`, 2026-12-24): the same prompt,
 model and effort (low) for both arms. There the endpoint's code has one serious fault
 of its own, for $3.88, and the model alone's six, for $4.49. So the ratio of 7.3 below
-is not the reasoning's: this round's efforts were low behind the endpoint and high
+is not the reasoning's alone: this round's efforts were low behind the endpoint and high
 alone, and its prompts differed.
-The second round's 51 checks, run over this round's results later, find E1 with
-its own fix right in 42 and M in 47: "passes what M's passed" below is true of
-this round's few checks and not of those.
+
+**This round's two results were measured again later** (`round2/checks/output/round1-*.txt`).
+By the checks M's is the better one: the second round's 51 find M right in 47 and E1 with its
+own fix in 42, and M fails none that E1 passes. So "passes what M's passed" below is true of
+this round's few checks and not of those. In the serious faults the two are nearer. Of the
+second round's seven, four are in both results. M has a fifth: it loses answers, with no
+message, where the program changes the data between two answers. (E1 loses none there. Where A
+has several answers it gives B's first answers again for each, as E2 does: the second round's
+review called that a small fault.) E1 has faults that M does not have: it never ends where one
+side has endless answers, an error after the first answer of a side comes in place of that
+answer, and in one `async_run/1` the pair after the 1,023rd ends in an error. No blind review
+was made of these two results.
 
 ## The first round
 
 One feature asked of an agent on the same Cocolog checkout, the same
 model behind every arm. E1 is the reasoning endpoint's run; a review
 found two faults in its work, and E1F is E1's own session told them and
-fixing them. E1 + E1F is the endpoint's whole cost of a result that
+fixing them. E1 + E1F is what these two runs cost, for a result that
 passes what M's passed at once:
 
 | | **E1 + E1F**: reasoning endpoint + model (effort low), with its fix | **M**: the model alone (effort high) | M / (E1 + E1F) | E1 alone | E1F alone | E: endpoint, bare prompt |
 |---|---|---|---|---|---|---|
 | model calls | **40** (2 refused at no cost) | 96 | 2.4 | 26 | 14 (2 refused) | 18 |
 | all tokens | **1,565,196** | 27,658,653 | 17.7 | 883,040 | 682,156 | 600,155 |
-| prompt tokens a call (mean) | **40,713** | 287,312 | 7.1 | 33,451 | 56,447 | 32,747 |
+| prompt tokens of an answered call (mean) | **40,713** | 287,312 | 7.1 | 33,451 | 56,447 | 32,747 |
 | output tokens | **18,096** | 76,670 | 4.2 | 13,307 | 4,789 | 10,703 |
 | cost | **$1.42** | $10.42 | 7.3 | $0.74 | $0.68 | $0.78 |
 | time in model calls | **180 s** | 733 s | 4.1 | 132 s | 48 s | 107 s |
@@ -181,7 +190,9 @@ E1 shipped a library the case refuses. (Reasoning NOTDONE.md.)
 
 **Speed.** On 4 x fib(29) none of the three is faster than the same goals
 run in order once the code is warm (0.63 to 0.75 s in order; E 0.72 to
-0.74 s, E1 0.96 to 0.98 s, M 0.77 to 0.80 s). Each thread or task is a
+0.74 s, E1 0.96 to 0.98 s, M 0.77 to 0.80 s). (These goals keep a choice point at each
+leaf. With goals that keep none, and warm code, E1 with its own fix is 2.4 to 3.4 times
+faster than in order outside a world, and M 3.3 times: round2/checks/output/round1-speed.txt.) Each thread or task is a
 new machine, which pays a first run's cost (fib(29): 0.58 s cold, 0.16 s
 warm, on Cocolog 3.82.1). Against a cold run in order, E and M were 2.6
 to 3.3 times faster and E1 1.1 times (checks/output/speed.txt holds the
@@ -192,6 +203,9 @@ last run of each).
 - One run an arm. The agents chose different designs, so the results are
   not the same code, and the ratios are one sample's.
 - The efforts differ (low behind the endpoint, high alone) by design.
+- E1F's 509 s begin at `Go on.` The 455 s before it, in which its first request was
+  refused and the endpoint was repaired, are not in the table. Nor is the review that
+  found E1's two faults: its cost and its time were not measured.
 - M was told the surface by its user after 11 calls; E1 was told it in
   the prompt. E, told nothing, chose a third design without asking.
 - Arms E and M ran with reasoning at ec731197 (2.95.0), E1 at ff6246ba

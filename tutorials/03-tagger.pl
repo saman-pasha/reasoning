@@ -95,7 +95,7 @@ main :-
     must('and the text is the whole proof, the rule and what it rests on', E9g, 'Ann must sign the form because Ann is a clerk and nothing shows that Ann is exempt.'),
 
     format("~n5. Measured on 200 sentences training never saw -- seeds past the corpus~n", []),
-    tagger_evaluate(M, 30001, 200, report(Tok, Sent, Acc, _)),
+    tagger_evaluate(M, 40001, 200, report(Tok, Sent, Acc, _)),
     show('tags right, a token', Tok),
     show('sentences with every tag right', Sent),
     show('assembled and parsed to the clean terms', Acc),

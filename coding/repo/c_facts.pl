@@ -10,7 +10,11 @@
 %% calls, the fields a function reads, the types, the tables of rows. Each
 %% fact says where it stands, at(File, Line).
 %%
-%%     c_facts_available(+Options)                    cicilang is there, built
+%%     c_facts_available(+Options)                    cicilang is there, built,
+%%                                                    and c_facts_store/0 holds
+%%     c_facts_store                                  this Cocolog has the embedded
+%%                                                    store in which the child
+%%                                                    keeps its reads
 %%     c_facts_ast(+File, +Options, -Unit)
 %%     c_facts_read(+File, +Options, -Facts)
 %%     c_facts_of_unit(+Unit, +File, -Facts)
@@ -59,6 +63,7 @@
 
 :- module(c_facts,
           [ c_facts_available/1,
+            c_facts_store/0,
             c_facts_ast/3,
             c_facts_read/3,
             c_facts_of_unit/3,
@@ -188,7 +193,20 @@ cf_lined(F) :-
 
 c_facts_available(Options) :-
     cf_cicilang_dir(Options, CD),
-    atom_concat(CD, '/library/cicilang.so', SO), exists_file(SO).
+    atom_concat(CD, '/library/cicilang.so', SO), exists_file(SO),
+    c_facts_store.
+
+%% asked once a process, of a store opened and thrown away: a Cocolog built
+%% with `make EMBED=0' has none (2.107.1; the child then ended with exit 1
+%% and no word)
+c_facts_store :-
+    (   catch(nb_getval('$cf_store', S0), _, fail)
+    ->  S0 == yes
+    ;   current_prolog_flag(executable, Exe), cf_tmp_base(Dir),
+        format(atom(Cmd), '\'~w\' --embed \'~w\' query true < /dev/null > /dev/null 2>&1; S=$?; rm -rf \'~w\'; exit $S', [Exe, Dir, Dir]),
+        (   proc_run(Cmd, 60000, _, 0) -> S = yes ; S = no ),
+        nb_setval('$cf_store', S), S == yes
+    ).
 
 cf_cicilang_dir(Options, D) :-
     (   memberchk(cicilang(D), Options) -> true

@@ -623,7 +623,7 @@
 %% made from it, and no code, test or lesson in the tree spells the number.
 %% Bump it in the commit that changes this repository, never afterwards.
 
-reason_version(2, 107, 0).
+reason_version(2, 107, 1).
 
 reason_version(Version) :-
     reason_version(Major, Minor, Patch),
@@ -2290,7 +2290,7 @@ rs_conj([G|Gs], (G, B)) :- rs_conj(Gs, B).
 %% a capitalised word that is not one of the grammar's own, or a lexicon
 %% entry whatever its case
 rs_proper(C) --> [word(W, _)], { reason_proper(W, C) }, !, { rs_note('$rs_names', C) }.
-rs_proper(W) --> [word(W, upper)], { \+ rl_closed(W), rs_note('$rs_names', W) }.
+rs_proper(W) --> [word(W, upper)], { \+ rl_closed(W), \+ rl_no_name(W), rs_note('$rs_names', W) }.
 
 rs_det(Kind) --> [word(D, _)], { rl_det(D, Kind) }.
 rs_quoted(W) --> [quoted(W)], { rs_note('$rs_quoted', W) }.
@@ -2396,6 +2396,12 @@ rl_closed(W) :- rl_number(W, _), !.
 rl_closed(W) :- rl_scale(W, _), !.
 rl_closed(much).
 rl_closed(many).
+%% words that name nobody (2.107.1): `Nobody owns a car' was own(nobody,
+%% car_1) and a car, the opposite of what it says. Not in rl_closed/1: the
+%% generator filters its lexicon by that, and its data would change.
+rl_no_name(W) :-
+    memberchk(W, [nobody, nothing, none, neither, everybody, everyone, everything,
+                  somebody, someone, something, anybody, anyone, anything]).
 %% pronouns: closed, so a capitalised `It' at the head of a sentence is
 %% not a proper noun named `it' -- `It rains' answered rain(it) until the
 %% suite asked for it to be refused. Nothing here resolves one; a sentence

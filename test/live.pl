@@ -560,7 +560,12 @@ rows_kept :-
                  atomic_list_concat(['--embed ', KB, ' -s ', F, ' -- ', N], Args),
                  cocolog_out(Args, Cs), atom_codes(O0, Cs),
                  ( sub_atom(O0, B, _, _, 'rows ') -> sub_atom(O0, B, 6, _, O) ; O = O0 ) ), Os),
-    check('each process sees the rows of those before it', Os, ['rows 1', 'rows 2', 'rows 3']).
+    (   no_embedded_store(Os)
+    ->  format("     SKIP: this Cocolog has no embedded store (it was built with EMBED=0)~n")
+    ;   check('each process sees the rows of those before it', Os, ['rows 1', 'rows 2', 'rows 3'])
+    ).
+
+no_embedded_store([O|_]) :- atom(O), sub_atom(O, _, _, _, 'carries no embedded engine'), !.
 
 %% since 1.181.0: a text of several sentences, no negation added, the part
 %% of an IR no rule writes, and the grammar as the model's tools

@@ -27,7 +27,7 @@ main :-
     atom_concat(Dir, '/training.txt', Training),
     tagger_train(tagger, [pairs_file(Training), verbose(true)]),
     tagger_load(tagger, M),
-    tagger_evaluate(M, 30001, 300, report(Tok, Sent, Acc, _)),
+    tagger_evaluate(M, 40001, 300, report(Tok, Sent, Acc, _)),
     tagger_refused(M, 6001, 300, Rate),
     tagger_lessons(M, 1, 400, Lessons),
     format("tagger: tokens ~4f sentences ~4f accepted ~4f, real prose refused ~4f, lessons typed bare read ~4f~n", [Tok, Sent, Acc, Rate, Lessons]),

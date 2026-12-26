@@ -12,8 +12,8 @@ through the reasoning endpoint and through the model alone. The fair round is th
 code has one serious fault and four middle ones of its own, for $3.88; the model alone's
 has six and nine, for $4.49; five middle ones are in both. A blind review found that;
 the 51 checks written before the runs had found the two equal (49 and 50). The
-endpoint's calls that did the work used 3,643,031 tokens against 4,460,479, and took
-1,778 s against 1,004 s, with 1,511 s of waits that are a fault of the endpoint. In the
+endpoint's calls that did the work used 3,643,031 tokens against 4,460,479. The work took
+1,778 s against 1,004 s, and 1,511 s of waits came on top, a fault of the endpoint. In the
 first round the efforts differed (low and high): $1.42 with a fix, against $10.42.
 
 A DeepSeek code-generation benchmark: paying for the model's reasoning up
@@ -197,6 +197,13 @@ note instead (`coding/endpoint/README.md`), so a run now is another arm.
 calls and `seconds` is the session's wall time; the token columns are the
 sums of the backend's reported usage over those calls. The call times
 were 349.3 s for `c-r0`, 228.9 s for `c-r2` and 169.4 s for `c-r8`.
+Four runs of the same day came before these three, without token counts, and
+all four passed the ten cases: `c-r8` 57 calls in 732.38 s (commit a81f7c40; the next
+commit, 37de1636, took its row out as "incomplete" and does not say why),
+then `c-r0` 25 calls in 1,245.77 s, `c-r2` 13 calls in 195.50 s and `c-r8` 35
+calls in 377.23 s (commit 3042da62). The three in the table replaced them. So
+the runs of one model differ more than the models do, and the table does not
+rank them. The generated programs and the traces were not stored.
 `c-r0#high` traces `mode=plain`, `reasoning=0` and `terms=0` on every
 call, so its 26,492 reasoning tokens are DeepSeek's own `#high` effort,
 not endpoint checks. Each generated program was independently rebuilt

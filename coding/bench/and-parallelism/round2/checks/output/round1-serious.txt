@@ -1,0 +1,76 @@
+The programs of the second round's seven serious faults over the first round's two results, 2026-12-26:
+python3 -I serious.py E1F=... M=...   (E1F is E1 with its own repair; both at 4242705 with the stored patch, built)
+
+M2: an answer is lost or given twice where the program changes the data between two answers
+  inside/u1.pl
+    the plain conjunction: drain: done [a,b,c,d] left [] | drain_a: done [a,b,c,d] left [] | grow: done [a,b,c] left [new(c),new(b),new(a),a,b,c] | other: done [1-a,1-b,1-c] left [] | many: done [1-a,1-b,1-c] left [] | fa: done [a,b,c,d] left []
+    E1F: the same in 0 of 9 runs
+      9 x (workers: 1, 2, 4) many: done [1-a,1-b,1-c,2-a,2-b,2-c,3-a,3-b,3-c] left []
+    M: the same in 0 of 9 runs
+      9 x (workers: 1, 2, 4) drain: done [a,c,d] left [b] | grow: done [a,a,b,c] left [new(c),new(b),new(a),new(a),a,b,c] | other: done [1-a,1-c] left [b] | many: done [1-a,1-c,2-a,3-a] left [b] | fa: done [a,c,d] left [b]
+  outside/final/f02_update_loop.pl
+    the plain conjunction: left([])
+    E1F: the same in 9 of 9 runs
+    M: the same in 3 of 9 runs
+      6 x (workers: 2, 4) left([2])
+  outside/final/f19_world_update_loop.pl
+    the plain conjunction: left([])
+    E1F: the same in 9 of 9 runs
+    M: the same in 0 of 9 runs
+      9 x (workers: 1, 2, 4) left([2])
+
+M2: a goal whose one answer holds a string runs twice
+  inside/one.pl
+    the plain conjunction: took(1,"report") | left([])
+    E1F: the same in 0 of 9 runs
+      9 x (workers: 1, 2, 4) took(1,[114,101,112,111,114,116])
+    M: the same in 0 of 9 runs
+      9 x (workers: 1, 2, 4) took(1,[114,101,112,111,114,116])
+
+M2: two sides that each capture their output take each other's text
+  outside/final/f03_capture.pl
+    the plain conjunction: aa-bb | the_rest
+    E1F: the same in 3 of 9 runs
+      3 x (workers: 2) b
+      1 x (workers: 4) bb
+      1 x (workers: 4) a-abb
+      1 x (workers: 4) aba-b
+    M: the same in 3 of 9 runs
+      4 x (workers: 2, 4) b
+      2 x (workers: 4) a
+
+M2: a failing or throwing A waits for B's nested search
+  outside/final/f04_failing_a.pl
+    the plain conjunction: failed_as_the_comma
+    E1F: the same in 8 of 9 runs
+      1 x (workers: 4) never ends
+    M: the same in 3 of 9 runs
+      6 x (workers: 2, 4) never ends
+  outside/final/f04c_throw.pl
+    the plain conjunction: caught(z)
+    E1F: the same in 6 of 9 runs
+      3 x (workers: 2, 4) never ends
+    M: the same in 5 of 9 runs
+      4 x (workers: 2, 4) never ends
+
+M2: an inference limit reaches neither side
+  outside/final/f05_limit.pl
+    the plain conjunction: inference_limit_exceeded
+    E1F: the same in 0 of 9 runs
+      9 x (workers: 1, 2, 4) never ends
+    M: the same in 3 of 9 runs
+      6 x (workers: 2, 4) never ends
+
+M2: the first call of an autoloaded builtin is an unknown procedure
+  outside/final/f01b_predsort.pl
+    the plain conjunction: [a,b,c]
+    E1F: the same in 0 of 9 runs
+      9 x (workers: 1, 2, 4) ERROR: -s main: findall_loop/4: Unknown procedure: predsort/3 | (exit 2)
+    M: the same in 3 of 9 runs
+      6 x (workers: 2, 4) ERROR: -s main: setup_call_catcher_cleanup/4: Unknown procedure: predsort/3 | (exit 2)
+
+E2: each answer of B carries B's whole text
+  inside/pairs.pl
+    the plain conjunction: answers(12000)
+    E1F: the same in 9 of 9 runs
+    M: the same in 9 of 9 runs
