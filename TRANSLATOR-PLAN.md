@@ -135,8 +135,8 @@ instruction about code ("Define a fact stating that ..."), a relative
 clause in a condition. Each comes later as its own item.
 
 **Ordered readings, no confidence.** The grammar gives its readings in a
-fixed order. A confidence is added only where something gives one (the
-tagger, a model).
+fixed order. A confidence is added only where something gives one (a
+model; until 3.0.0 also the tagger).
 
 ## The Cocolog template
 

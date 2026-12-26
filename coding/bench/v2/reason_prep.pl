@@ -6,15 +6,15 @@
 %%
 %% THE READERS READ CONTROLLED ENGLISH, AND A REQUIREMENT IS NOT. Read as
 %% it is, mvccs_acid's requirement gives reason_text/2 nothing -- 0 of its
-%% 14 sentences with the grammar, 0 with the tagger, one (and that one
-%% wrong) in live mode -- so reason_concepts/2, reason_topics/2 and
+%% 14 sentences with the grammar, one (and that one wrong) in live mode --
+%% so reason_concepts/2, reason_topics/2 and
 %% reason_outline/2 have nothing either, and an arm made of them is the
 %% prompt alone. So the notes are made from a CONTROLLED RESTATEMENT,
 %% coding/bench/v2/controlled/TASK.txt: the requirement's sentences said
 %% again in sentences the grammar reads, one a line, written by hand from
 %% the requirement alone and saying nothing the requirement does not (its
 %% README). This program reads it whole with the grammar alone
-%% (reason_grammar/1: no tagger, no saved rewrite, no model) and refuses a
+%% (reason_grammar/1: no saved rewrite, no model) and refuses a
 %% restatement any line of which the grammar refuses.
 %%
 %% For each language it writes, to DIR/TASK-LANG.KIND:
@@ -52,7 +52,6 @@ main :-
     atom_codes(Text0, Codes),
     rp_trim(Text0, Text),
     reason_set_mode(static),
-    reason_set_tagger(off),
     rp_refused(Text),
     reason_grammar(reason_text(Text, Terms)),
     reason_concepts(Terms, Concepts),

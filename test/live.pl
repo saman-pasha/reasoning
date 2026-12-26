@@ -20,7 +20,7 @@ main :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'REASON_MODE', 'REASON_API_CACHE']),
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
-    second_round, context, bad_reply, kinds, explanation, tagger, restate,
+    second_round, context, bad_reply, kinds, explanation, grammar_alone, restate,
     typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, retry_limit, tools_cache, forget, kept_words,
     checks_done.
 
@@ -39,15 +39,12 @@ kept_words :-
     live:lv_words('The twigs hereof are physic.', Ws3),
     check('a word read as other words is no word to keep', Ws3, [twigs, physic]).
 
-%% the model's sections run with the grammar alone in front of it; the
-%% tagger's own section turns it on
 fresh :-
     retractall(reason_live_stub(_, _, _)),
     retractall(reason_live_tools_stub(_, _, _)),
     reason_live_forget,
     reason_live_stats_reset,
-    reason_set_mode(static),
-    reason_set_tagger(off).
+    reason_set_mode(static).
 
 calls(N) :- reason_live_stats(S), memberchk(calls-N, S).
 
@@ -254,60 +251,39 @@ explanation :-
     check('reason_third/2 reads it in static mode', T2, vends),
     retractall(sell(_, _)), retractall(baker(_)).
 
-%% ---- the tagger, for a sentence the grammar refuses -----------------------------
+%% ---- the grammar alone, and no tagger (3.0.0) ------------------------------------
 
-tagger :-
-    section('the tagger'),
+%% From 1.17.0 to 2.107.1 a network, the tagger, read a sentence that the
+%% grammar refused. It is gone: the sentence is refused, or the model is
+%% asked, and a rewrite the tagger left in a store is not read.
+grammar_alone :-
+    section('the grammar alone, and no tagger'),
     fresh,
-    catch(unsetenv('REASON_TAGGER'), _, true),
-    nb_setval('$reason_tagger', none),
-    reason_tagger(D1),
-    check('on unless something says otherwise', D1, on),
-    setenv('REASON_TAGGER', off),
-    reason_tagger(D2),
-    check('REASON_TAGGER=off turns it off', D2, off),
-    unsetenv('REASON_TAGGER'),
-    catch(( reason_set_tagger(maybe), E3 = none ), error(E3, _), true),
-    check('a state that is none is a domain error', E3, domain_error(reason_tagger, maybe)),
-    (   catch(( use_module(library(torch)), use_module(library(reasoning/tagger)) ), _, fail)
-    ->  tagger_reads
-    ;   format("   SKIP the tagger's reading: library(torch) is not built here~n", [])
-    ).
-
-tagger_reads :-
-    fresh,
-    reason_set_tagger(on),
-    yes_no(reason_text('Well, Bob lives in Bristol.', [tagger(false)], _), R1),
-    check('the grammar alone refuses it', R1, no),
+    yes_no(reason_text('Well, Bob lives in Bristol.', _), R1),
+    check('typed prose that the grammar refuses is refused', R1, no),
+    assertz(reason_live_rewrite(text, 'Well, Bob lives in Bristol.', ['Bob lives_in Bristol.'])),
     reason_text('Alice owns a red car. Well, Bob lives in Bristol.', T2),
-    check('the tagger reads the sentence the grammar refused, the rest as the grammar read it', T2,
+    check('a saved rewrite is read in the sentence''s place', T2,
           [car(car_1), red(car_1), own(alice, car_1), live_in(bob, bristol)]),
-    findall(S-Rs, reason_live_rewrite(text, S, Rs), Saved),
-    check('the controlled text it made is saved as the sentence''s rewrite', Saved,
-          ['Well, Bob lives in Bristol.'-['Bob lives_in Bristol.']]),
-    yes_no(reason_live_verdict(text, 'Well, Bob lives in Bristol.', tagger, tagger), V3),
-    check('and marked the tagger''s', V3, yes),
-    reason_set_tagger(off),
-    reason_text('Well, Bob lives in Bristol.', T4),
-    check('what was saved is read with the tagger off', T4, [live_in(bob, bristol)]),
-    yes_no(reason_grammar(reason_text('Well, Bob lives in Bristol.', _)), R5),
-    check('reason_grammar/1 reads with the grammar alone', R5, no),
-    reason_set_tagger(on),
-    reason_refused('Well, Bob lives in Bristol. Alice and Bob own a car.', F6),
-    check('reason_refused/2 names what the tagger could not read either', F6, 'alice and bob own a car'),
-    catch(( reason_text(f(x), _), E7 = none ), error(E7, _), true),
-    check('a term that is no text raises the reader''s own error, rewrites saved or not', E7, type_error(text, f(x))),
-    yes_no('$tg_vocab'(tagger, _, _), K8),
-    check('the model the tagger read is in the knowledge base', K8, yes),
-    fresh,
-    reason_set_tagger(on),
+    yes_no(reason_grammar(reason_text('Well, Bob lives in Bristol.', _)), R3),
+    check('reason_grammar/1 reads with the grammar alone', R3, no),
+    reason_refused('Well, Bob lives in Bristol. Alice and Bob own a car.', F4),
+    check('reason_refused/2 names what neither reads', F4, 'alice and bob own a car'),
+    catch(( reason_text(f(x), _), E5 = none ), error(E5, _), true),
+    check('a term that is no text raises the reader''s own error, rewrites saved or not', E5, type_error(text, f(x))),
+    assertz(reason_live_verdict(text, 'Well, Bob lives in Bristol.', tagger, tagger)),
+    yes_no(reason_text('Well, Bob lives in Bristol.', _), R6),
+    check('a rewrite marked the tagger''s, from an old store, is not read', R6, no),
     reason_set_mode(live),
     assertz(reason_live_stub('lives in Bristol', 1,
-        '{"sentences": [{"n": 1, "verdict": "wrong", "rewrite": ["Bob lives in Rome."]}]}')),
-    reason_text('Well, Bob lives in Bristol.', T9),
-    check('live mode asks the tagger first', T9, [live_in(bob, bristol)]),
-    calls(C9),
-    check('and no model about what the tagger read', C9, 0),
+        '{"sentences": [{"n": 1, "verdict": "wrong", "rewrite": ["Bob lives_in Rome."]}]}')),
+    reason_text('Well, Bob lives in Bristol.', T7),
+    check('live mode asks the model about the sentence', T7, [live_in(bob, rome)]),
+    calls(C7),
+    check('in one call', C7, 1),
+    reason_set_mode(static),
+    reason_text('Well, Bob lives in Bristol.', T8),
+    check('and the model''s rewrite is the one read after that', T8, [live_in(bob, rome)]),
     fresh.
 
 %% ---- a text said again in controlled English ---------------------------------------

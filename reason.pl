@@ -144,9 +144,7 @@
 %%         is attacked; ...', `H8: Kh8 occupies it; Re8 attacks it.'
 %%
 %%     reason_outline(+Text, -Lines)
-%%     reason_outline_prose(+Text, -Lines)
-%%         reason_text/2, or the shipped tagger over typed prose, and then
-%%         the topics as lines.
+%%         reason_text/2, and then the topics as lines.
 %%
 %%     reason_restate(+Text, -Sentences)
 %%     reason_restate(+Text, +Options, -Sentences)
@@ -166,20 +164,7 @@
 %%
 %%     reason_third(+Base, -ThirdPerson)
 %%         The inflector, rs_base/2's inverse: own -> owns, watch ->
-%%         watches, carry -> carries, have -> has. library(reasoning/normalise)'s
-%%         normalise_third/2 is this.
-%%
-%%     reason_prose(+Text, -Terms)
-%%     reason_ask_prose(+Text, -Answers)
-%%     reason_ask_prose(+Text, -Answers, -Explanations)
-%%         TYPED prose, not the controlled English: the shipped tagger
-%%         normalises it first, then reason_text/2 or reason_ask/2 reads
-%%         what came out. OPTIONAL, and loaded on first use --
-%%         library(reasoning/tagger) and the model beside the library
-%%         (tagger_pretrained/1 there), which need library(torch) and the
-%%         embedded engine. Without them the call raises
-%%         existence_error(tagger, pretrained), and nothing else here
-%%         changes.
+%%         watches, carry -> carries, have -> has.
 %%
 %%     reason_why(+Goal, -Why)
 %%         The REASON a ground goal holds: fact when it was said,
@@ -229,16 +214,10 @@
 %%     reason_verb(?Word, ?Base)
 %%     reason_proper(?Word, ?Constant)
 %%
-%%     reason_tagger(-State)
-%%     reason_set_tagger(+State)
 %%     reason_grammar(:Goal)
-%%         on or off, whether a reader sends a sentence the grammar refuses
-%%         to the tagger (THE TAGGER, below): what reason_set_tagger/1 set,
-%%         else the environment's REASON_TAGGER, else on; a reader that
-%%         takes Options takes tagger(false) or tagger(true) for one call.
-%%         reason_grammar/1 runs Goal with every reader reading with the
-%%         grammar and the lexicon alone: no tagger, no saved rewrite, no
-%%         model -- how the library reads its own input.
+%%         Runs Goal with every reader reading with the grammar and the
+%%         lexicon alone: no saved rewrite, no model -- how the library
+%%         reads its own input.
 %%
 %%     reason_mode(-Mode)
 %%     reason_set_mode(+Mode)
@@ -250,8 +229,8 @@
 %%     reason_version(-Version)
 %%     reason_version(-Major, -Minor, -Patch)
 %%         The version of THIS LIBRARY -- everything under library/reasoning/:
-%%         the grammar, the translator, the tagger, the lexicon, the templates
-%%         and the shipped model -- which is its own number and not cocolog's:
+%%         the grammar, the translator, the lexicon, the templates and the
+%%         shipped networks -- which is its own number and not cocolog's:
 %%         a change here moves this one and `cocolog --version' stays. Version
 %%         is an atom, 'X.Y.Z'; the three integers are what a program
 %%         compares, since '1.10.0' sorts before '1.9.0' as an atom. The
@@ -265,8 +244,7 @@
 %% SAVES what the model teaches, and then reads statically again, with what
 %% was saved. The readers are reason_text/2,3, reason_sentence/2,3,
 %% reason_learn/1,2, reason_question/2, reason_ask/2,3, reason_refused/2,
-%% reason_prose/2, reason_ask_prose/2,3, reason_concepts/2,
-%% reason_topics/2, reason_outline/2, reason_outline_prose/2 and
+%% reason_concepts/2, reason_topics/2, reason_outline/2 and
 %% reason_explanation/2, and library(reasoning/typology)'s typology_read/3,4
 %% and library(reasoning/logic)'s logic_read/3 (the typology's live mode,
 %% reason_live_typology/2). The rest -- reason_tokens/2, reason_base/2,
@@ -345,37 +323,14 @@
 %% the network, a refusal or a reply that is not the JSON asked for leaves
 %% the static result in place.
 %%
-%% ---- THE TAGGER (since 1.17.0) ---------------------------------------------
-%%
-%% A SENTENCE THE GRAMMAR REFUSES GOES TO THE TAGGER, in both modes, before
-%% any model: library(reasoning/tagger), the network lesson 03 trains,
-%% tags it ALONE, the assembler writes the controlled text, and when the
-%% grammar reads that text it is saved as the sentence's rewrite,
-%% reason_live_rewrite(text, Sentence, Sentences), marked the tagger's
-%% (reason_live_verdict(text, Sentence, tagger, tagger)). The reader then
-%% reads the text again. So `Well, Bob lives in Bristol.' reads as
-%% live_in(bob, bristol) where the grammar refuses `Well'. What the tagger
-%% cannot read stays refused, and the lexicon's judge (tagger_sane/2)
-%% still refuses what it contradicts; and a reading the tagger makes can be
-%% wrong where the grammar's would have been a refusal (`Dave joins acme.'
-%% reads as join_acme(dave)). A static reader asks the tagger only when
-%% the grammar refused, so a text the grammar reads costs nothing more;
-%% live mode asks it first, and the model is asked only about what it
-%% could not read. reason_text/2,3, reason_sentence/2,3 (the grammar's
-%% readings first, on backtracking), reason_learn/1,2, reason_question/2,
-%% reason_ask/2,3 and reason_refused/2 do; reason_prose/2 IS the tagger,
-%% and the typology's reader does not.
-%%
-%% It is ON unless reason_set_tagger(off), REASON_TAGGER=off or a call's
-%% tagger(false) says otherwise, and it needs library(torch): on a box
-%% without it the grammar reads alone, as through 1.16. Its model is the
-%% knowledge base's (tagger_pretrained/1): one trained into the store
-%% (train.pl), else the shipped model.rows, consulted INTO the knowledge
-%% base at the first use, so a store keeps it as it keeps what live mode
-%% saves. The library reads its own input with the grammar alone
-%% (reason_grammar/1): the tagger's own controlled text and measurements, and the coding
-%% endpoint's readings (whose store is in the tree, and would take the
-%% model's 7 MB at its first refused sentence).
+%% THE TAGGER IS GONE (3.0.0, the owner: "Remove the tagger"). From 1.17.0
+%% to 2.107.1 a network read typed prose for this grammar (`Well, Bob lives
+%% in Bristol.'); it dropped words with no warning, and some of its readings
+%% said the opposite of the sentence. A sentence the grammar refuses is
+%% refused, or in live mode asked of the model. The git history has it whole
+%% (`git show 4654fa06:tagger.pl`; normalise.pl, generated/, model.rows).
+%% The rewrites it saved in a store (reason_live_rewrite/3 beside
+%% reason_live_verdict(Kind, S, tagger, tagger)) are read no more.
 %%
 %% ---- THE SENTENCES IT READS -------------------------------------------
 %%
@@ -437,8 +392,7 @@
 %% argument -- exactly as a preposition written joined to a bare verb does
 %% (`lives_in Rome' is live_in/2, the verb inside it stemmed): after a bare
 %% verb the two words are ONE relation and are written as one, so `sleeps
-%% in Rome' is refused where `sleeps_in Rome' is read, and it is
-%% library(reasoning/normalise)'s assembler that joins them. Which is also
+%% in Rome' is refused where `sleeps_in Rome' is read. Which is also
 %% why `Alice owns a house in Rome' is a fact about a house in Rome and
 %% `Alice sleeps in Rome' is not a fact at all: only after an object can the
 %% preposition belong to nothing else. A paragraph carries ONE piece of
@@ -623,7 +577,7 @@
 %% made from it, and no code, test or lesson in the tree spells the number.
 %% Bump it in the commit that changes this repository, never afterwards.
 
-reason_version(2, 107, 1).
+reason_version(3, 0, 0).
 
 reason_version(Version) :-
     reason_version(Major, Minor, Patch),
@@ -646,7 +600,6 @@ reason_version(Version) :-
 :- dynamic reason_live_ir/3.
 :- dynamic reason_live_code/3.
 :- dynamic reason_live_asked/3.
-:- dynamic reason_live_refused/4.
 :- dynamic reason_live_refused/4.
 :- dynamic reason_live_stub/3.
 
@@ -769,17 +722,13 @@ rv_load_live :- use_module(library(reasoning/live)).
 
 %% rv_input(+Kind, +Text0, +Options, -Text): the text a reader reads. In
 %% live mode the model is asked about Text0 first; in both modes each
-%% sentence with a saved rewrite is read as its rewrite. Kind is text or
-%% prose. A text with nothing to rewrite is handed back as it
-%% came, an atom, a string or codes.
+%% sentence with a saved rewrite is read as its rewrite. Kind is text. A
+%% text with nothing to rewrite is handed back as it came, an atom, a
+%% string or codes.
 rv_input(_, Text0, _, Text) :- rv_quiet, !, Text = Text0.
 rv_input(Kind, Text0, Options, Text) :-
     (   rv_mode(Options, live)
-    ->  (   Kind == text, rv_tagger_on(Options)
-        ->  ignore(rv_tagger_fix(Text0))           % the tagger first, the model after it
-        ;   true
-        ),
-        rv_load_live,
+    ->  rv_load_live,
         reason_live_read(Kind, Text0)
     ;   true
     ),
@@ -788,7 +737,7 @@ rv_input(Kind, Text0, Options, Text) :-
 rv_apply(Kind, Text0, Text) :-
     (   \+ rv_text(Text0)
     ->  Text = Text0                     % not text: the reader raises its own error
-    ;   \+ reason_live_rewrite(Kind, _, _)
+    ;   \+ rv_rewrite(Kind, _, _)
     ->  Text = Text0
     ;   rv_split(Text0, Ss),
         rv_rewritten(Kind, Ss, Ts),
@@ -800,9 +749,15 @@ rv_apply(Kind, Text0, Text) :-
 
 rv_text(T) :- ( atom(T) ; string(T) ; is_list(T), T \== [], forall(member(C, T), integer(C)) ), !.
 
+%% a saved rewrite, the model's; one that the tagger of 1.17.0 to 2.107.1
+%% left in a store is none
+rv_rewrite(Kind, S, Rs) :-
+    reason_live_rewrite(Kind, S, Rs),
+    \+ reason_live_verdict(Kind, S, tagger, _).
+
 rv_rewritten(_, [], []).
 rv_rewritten(Kind, [S|Ss], Out) :-
-    (   reason_live_rewrite(Kind, S, Rs)
+    (   rv_rewrite(Kind, S, Rs)
     ->  append(Rs, Rest, Out)
     ;   Out = [S|Rest]
     ),
@@ -859,8 +814,8 @@ rv_kind(N, K0, K) :-
 %%
 %% THE KEY IS THE TEXT, trimmed, as an atom: a request sent again is the
 %% same text, and reads its restatement with no model. A sentence is kept
-%% only where the GRAMMAR ALONE reads it -- no saved rewrite, no tagger --
-%% so what is handed on is controlled English, whoever wrote it.
+%% only where the GRAMMAR ALONE reads it -- no saved rewrite -- so what is
+%% handed on is controlled English, whoever wrote it.
 
 reason_restate(Text, Sentences) :- reason_restate(Text, [], Sentences).
 
@@ -888,33 +843,13 @@ rv_restate_key(T0, T) :-
     rv_trim(Cs0, Cs),
     atom_codes(T, Cs).
 
-%% one sentence the grammar reads alone, with nothing saved and no tagger
+%% one sentence the grammar reads alone, with nothing saved
 rv_grammar_reads(S) :-
     reason_grammar(catch(reason_text(S, _), _, fail)).
 
-%% ---- the tagger, for a sentence the grammar refuses (THE TAGGER, above) ----
-
-reason_tagger(State) :-
-    (   catch(nb_getval('$reason_tagger', S0), _, fail),
-        memberchk(S0, [on, off])
-    ->  State = S0
-    ;   getenv('REASON_TAGGER', Env),
-        atom_string(E0, Env), downcase_atom(E0, E),
-        memberchk(E-S1, [off-off, '0'-off, no-off, false-off, on-on, '1'-on, yes-on, true-on])
-    ->  State = S1
-    ;   State = on
-    ).
-
-reason_set_tagger(State) :-
-    (   atom(State), memberchk(State, [on, off])
-    ->  nb_setval('$reason_tagger', State)
-    ;   throw(error(domain_error(reason_tagger, State), reason_set_tagger/1))
-    ).
-
 %% GRAMMAR ALONE: every reader Goal calls reads with the grammar and the
-%% lexicon and nothing else -- no saved rewrite, no tagger, no model. What
-%% the library reads as its own input (a lesson line, the tagger's own
-%% controlled text, its measurements) is read so.
+%% lexicon and nothing else -- no saved rewrite, no model. What the library
+%% reads as its own input is read so, and the coding endpoint's readings.
 reason_grammar(Goal) :-
     (   rv_quiet
     ->  call(Goal)
@@ -923,86 +858,13 @@ reason_grammar(Goal) :-
                            nb_setval('$reason_live_busy', no))
     ).
 
-rv_tagger_on(Options) :-
-    \+ rv_quiet,
-    (   is_list(Options), memberchk(tagger(B), Options)
-    ->  (   B == true -> true
-        ;   B == false -> fail
-        ;   throw(error(domain_error(boolean, B), context(reason_text/3, tagger)))
-        )
-    ;   reason_tagger(on)
-    ).
-
-%% rv_tagged(+Text0, +Options, -Text): the text again, once the tagger has
-%% rewritten what it could of the sentences the grammar refuses. Fails
-%% where the tagger is off or absent, or rewrote nothing.
-rv_tagged(Text0, Options, Text) :-
-    rv_tagger_on(Options),
-    rv_tagger_fix(Text0),
-    rv_apply(text, Text0, Text).
-
-%% Each sentence the grammar refuses -- read in turn with the state
-%% carried, so a pronoun after its antecedent is no refusal -- that has no
-%% saved rewrite and that the tagger was not asked about in this process
-%% is tagged ALONE; the controlled text it makes, when the grammar reads
-%% it, is saved as the sentence's rewrite, reason_live_rewrite(text, S,
-%% Sentences), and marked the tagger's, reason_live_verdict(text, S,
-%% tagger, tagger), which live mode sends to no model. Succeeds when one
-%% was saved.
-rv_tagger_fix(Text0) :-
-    rv_text(Text0),
-    rv_tagger_model(Model),
-    rv_split(Text0, Ss),
-    findall(S-Cur, ( member(S, Ss), ( reason_live_rewrite(text, S, Rs) -> Cur = Rs ; Cur = [S] ) ), Pairs),
-    findall(C, ( member(_-Cur, Pairs), member(C, Cur) ), Flat),
-    rv_text_readings(Flat, Readings),
-    rv_refused_own(Pairs, Readings, Refused),
-    findall(S, ( member(S, Refused), rv_tag_one(Model, S) ), Saved),
-    Saved \== [].
-
-rv_refused_own([], _, []).
-rv_refused_own([S-Cur|Ps], Rs0, Refused) :-
-    length(Cur, N), length(Mine, N), append(Mine, Rest, Rs0),
-    (   Cur == [S], Mine == [refused]
-    ->  Refused = [S|More]
-    ;   Refused = More
-    ),
-    rv_refused_own(Ps, Rest, More).
-
-rv_tag_one(Model, S) :-
-    (   catch(nb_getval('$rv_tagged', Tried0), _, fail) -> true ; Tried0 = [] ),
-    \+ memberchk(S, Tried0),
-    nb_setval('$rv_tagged', [S|Tried0]),
-    catch(reason_grammar(tagger_normalise(Model, S, Controlled, _)), _, fail),
-    rv_split(Controlled, Cs),
-    Cs \== [], Cs \== [S],
-    retractall(reason_live_rewrite(text, S, _)),
-    assertz(reason_live_rewrite(text, S, Cs)),
-    retractall(reason_live_verdict(text, S, tagger, _)),
-    assertz(reason_live_verdict(text, S, tagger, tagger)).
-
-%% the tagger, loaded once (rp_model/1: the knowledge base's model, else the
-%% shipped one); a box without library(torch) has none, and is not asked
-%% again
-rv_tagger_model(Model) :-
-    \+ catch(nb_getval('$rv_no_tagger', yes), _, fail),
-    (   catch(reason_grammar(rp_model(M0)), _, fail)
-    ->  Model = M0
-    ;   nb_setval('$rv_no_tagger', yes),
-        fail
-    ).
-
 %% ---- text ------------------------------------------------------------
 
 reason_text(Text, Terms) :- reason_text(Text, [], Terms).
 
 reason_text(Text0, Options, Terms) :-
     rv_input(text, Text0, Options, Text),
-    (   rv_text_read(Text, Options, Terms)
-    ->  true
-    ;   rv_tagged(Text0, Options, Text1),
-        rv_text_read(Text1, Options, Terms)
-    ).
+    once(rv_text_read(Text, Options, Terms)).
 
 rv_text_read(Text, Options, Terms) :-
     reason_tokens(Text, Tokens),
@@ -1069,11 +931,7 @@ re_helper(begin_with(_, _)). re_helper(start_with(_, _)).
 
 reason_question(Text0, Question) :-
     rv_input(text, Text0, [], Text),
-    (   rv_question(Text, Question)
-    ;   \+ rv_question(Text, _),
-        rv_tagged(Text0, [], Text1),
-        rv_question(Text1, Question)
-    ).
+    rv_question(Text, Question).
 
 rv_question(Text, Question) :-
     reason_tokens(Text, Tokens),
@@ -1084,28 +942,21 @@ rv_question(Text, Question) :-
 
 reason_ask(Text0, Answers) :-
     rv_input(text, Text0, [], Text),
-    rv_questions(Text0, Text, Terms),
+    rv_questions(Text, Terms),
     findall(A, ( member(Q, Terms), rq_answer(Q, A) ), Answers).
 
 %% the same, and beside each answer its explanation in sentences
 reason_ask(Text0, Answers, Explanations) :-
     rv_input(text, Text0, [], Text),
-    rv_questions(Text0, Text, Terms),
+    rv_questions(Text, Terms),
     findall(A-E, ( member(Q, Terms), rq_answer(Q, A), rq_explain(Q, A, E) ), Pairs),
     rq_unzip(Pairs, Answers, Explanations).
 
-%% the questions' terms, the tagger asked where the grammar refused one
-rv_questions(Text0, Text, Terms) :-
-    (   rv_ask_read(Text, Terms)
-    ->  true
-    ;   rv_tagged(Text0, [], Text1),
-        rv_ask_read(Text1, Terms)
-    ).
-
-rv_ask_read(Text, Terms) :-
+%% the questions' terms
+rv_questions(Text, Terms) :-
     reason_tokens(Text, Tokens),
     rs_sentences(Tokens, Sentences),
-    rs_read(Sentences, [variables(true)], Terms).
+    once(rs_read(Sentences, [variables(true)], Terms)).
 
 rq_unzip([], [], []).
 rq_unzip([A-E|Ps], [A|As], [E|Es]) :- rq_unzip(Ps, As, Es).
@@ -1121,30 +972,6 @@ rq_explain(question(Goal), conflict, T) :- !,
 rq_explain(question(Goal), _, T) :- !, re_unknown(Goal, T).
 rq_explain(question(X, Goal), As, Es) :-
     findall(V-T, ( member(V-_, As), copy_term(X-Goal, V-G1), ( reason_explanation(G1, T0) -> T = T0 ; T = '' ) ), Es).
-
-%% ---- prose, through the shipped tagger: optional ----------------------
-
-reason_prose(Text0, Terms) :- rp_model(M), rv_input(prose, Text0, [], Text), tagger_normalise(M, Text, _, Terms).
-reason_ask_prose(Text0, Answers) :- rp_model(M), rv_input(prose, Text0, [], Text), tagger_ask(M, Text, Answers).
-reason_ask_prose(Text0, Answers, Explanations) :- rp_model(M), rv_input(prose, Text0, [], Text), tagger_ask(M, Text, Answers, Explanations).
-
-%% LIBRARY(TORCH) IS ASKED FOR FIRST. The tagger LOADS where torch is
-%% absent -- its vocabulary, encoding and tag ids are clauses -- so a load
-%% of it that did not fail never meant torch was there, and the shipped
-%% model then died at its first tensor with torch's own
-%% existence_error(procedure, tensor_from_list/2), which no caller of the
-%% header's promise catches: test/reason.pl and lesson 01 went red on every
-%% box without torch where they meant to say "no shipped tagger here".
-rp_model(M) :-
-    (   catch(nb_getval('$rp_model', Cached), _, Cached = none), Cached \== none
-    ->  M = Cached
-    ;   catch(( use_module(library(torch)), use_module(library(reasoning/tagger)) ), _,
-              throw(error(existence_error(tagger, pretrained),
-                          context(reason_prose/2, 'library(torch) or library(reasoning/tagger) would not load: is library(torch) built?')))),
-        tagger_pretrained(M0),
-        nb_setval('$rp_model', M0),
-        M = M0
-    ).
 
 %% `Why ...?': the whole proof, in sentences, or unknown
 rq_answer(question(why(Goal)), A) :- !,
@@ -1507,7 +1334,6 @@ rt_weight(Groups, W) :- findall(N, ( member(_-Is, Groups), length(Is, N) ), Ns),
 %% claim and the subject taken off the front.
 
 reason_outline(Text, Lines) :- reason_text(Text, Terms), reason_topics(Terms, Topics), reason_topic_lines(Topics, Lines).
-reason_outline_prose(Text, Lines) :- reason_prose(Text, Terms), reason_topics(Terms, Topics), reason_topic_lines(Topics, Lines).
 
 reason_topic_lines([], []).
 reason_topic_lines([topic(S, K, Groups)|Ts], [L|Ls]) :- rt_line(S, K, Groups, L), reason_topic_lines(Ts, Ls).
@@ -1742,15 +1568,10 @@ rs_remember(_).
 
 reason_sentence(Text, Terms) :- reason_sentence(Text, [], Terms).
 
-%% the grammar's readings first, on backtracking; the tagger only where
-%% there is none, so a program's grammar clauses keep their readings
+%% the grammar's readings, on backtracking
 reason_sentence(Text0, Options, Terms) :-
     rv_input(text, Text0, Options, Text),
-    (   rv_sentence(Text, Options, Terms)
-    ;   \+ rv_sentence(Text, Options, _),
-        rv_tagged(Text0, Options, Text1),
-        rv_sentence(Text1, Options, Terms)
-    ).
+    rv_sentence(Text, Options, Terms).
 
 rv_sentence(Text, Options, Terms) :-
     reason_tokens(Text, Tokens),
@@ -1803,14 +1624,8 @@ rs_upto([T|Ts], [T|S], Rest) :- rs_upto(Ts, S, Rest).
 
 %% ---- what was refused -------------------------------------------------
 
-%% what is refused once the tagger has read what it can
 reason_refused(Text0, Sentence) :-
-    rv_input(text, Text0, [], Text1),
-    (   \+ rv_text_read(Text1, [], _),
-        rv_tagged(Text0, [], Text2)
-    ->  Text = Text2
-    ;   Text = Text1
-    ),
+    rv_input(text, Text0, [], Text),
     reason_tokens(Text, Tokens),
     rs_sentences(Tokens, Sentences),
     nb_setval('$rs_subject', none),
@@ -2205,8 +2020,7 @@ rs_object_opt(Ctx, O) --> rs_object_opt(Ctx, O, _).
 %% keep_in(omar, tractor, barn), a definite phrase being its class atom.
 %% Only after an object: after a bare verb the two words are ONE relation
 %% and are written as one, so `Alice sleeps in Rome' is still refused
-%% where `Alice sleeps_in Rome' is read, and library(reasoning/normalise)'s
-%% assembler is what joins them.
+%% where `Alice sleeps_in Rome' is read.
 rs_place_opt(O, Prep-Place) --> { O \== none }, [word(Prep, _)], { rl_preposition(Prep) }, rs_place(Place), !.
 %% and after a BARE verb a preposition and a MENTION -- a quoted word, or a
 %% determined noun as its class atom: `ends in "a"' is end_in(X, a) and
@@ -2217,13 +2031,12 @@ rs_place_opt(O, Prep-W) --> { O == none }, [word(Prep, _)], { rl_preposition(Pre
 rs_place_opt(_, none) --> [].
 
 %% a place is never a TIME: `in the morning', `at the moment', `for a
-%% while' are adjuncts this grammar does not read, and the generator's
-%% noise (normalise.pl's pp_extra) must stay refused. And a sentence that
+%% while' are adjuncts this grammar does not read. And a sentence that
 %% MENTIONS a word names no place: `"casa" means "house" in Spanish' and
 %% `The word "no" precedes the verb in Spanish' are refused rather than
 %% read as mean_in/3 and precede_in/3, because the proper noun after a
-%% word said of a word is the language, which the normaliser drops --
-%% where `takes "s" in the plural', a definite phrase, is still the form
+%% word said of a word is the language -- where `takes "s" in the plural',
+%% a definite phrase, is still the form
 rs_place(P) --> { \+ rs_pending('$rs_quoted', _) }, rs_proper(P).
 rs_place(N) --> rs_det(def), rs_noun(N), { \+ rl_time_noun(N), rs_note('$rs_nouns', N) }.
 
@@ -2335,21 +2148,16 @@ rs_base(W, W).
 
 %% a stem that takes -es rather than -s: it ends in ss, sh, ch, x, z or o.
 %% A SINGLE s OR h IS NOT ENOUGH: `uses' is use+s, not us+es, and the first
-%% draft answered `us' -- and `clos', `rais', `bath'. Found by writing
-%% library(reasoning/normalise)'s inflector, which this must invert exactly:
-%% normalise_third/2 there and the four rules above are one pair, changed
-%% together. The -ies rule wants two letters before it, so `dies' and `lies'
-%% are die+s and lie+s rather than dy and ly, and `carries' is carry. What
-%% no rule can settle -- `buses' from bus, `belies' from belie, `aches' from
-%% ache -- reason_verb/2 is there for, and library(reasoning/normalise)
-%% DROPS from its lexicon as it loads: a verb whose third person does not
-%% come back to it here is never generated, so the round trip holds by
-%% construction.
+%% draft answered `us' -- and `clos', `rais', `bath'. reason_third/2 below
+%% is its inverse, and the four rules above and the four there are one pair,
+%% changed together. The -ies rule wants two letters before it, so `dies'
+%% and `lies' are die+s and lie+s rather than dy and ly, and `carries' is
+%% carry. What no rule can settle -- `buses' from bus, `belies' from belie,
+%% `aches' from ache -- reason_verb/2 is there for.
 %% ---- the inflector: the stemmer's inverse, in the same file ---------------
 %% Third person singular: -es after ss, sh, ch, x, z, o; -ies for a
 %% consonant and y; -s otherwise; `has' by name. rs_base/2 must give the
-%% base back, so the pair lives here and is changed together;
-%% library(reasoning/normalise)'s normalise_third/2 is this, and the
+%% base back, so the pair lives here and is changed together; the
 %% explanation writes `Re8 attacks H8' with it.
 reason_third(B, T) :- atom(B), reason_live_third(B, T0), !, T = T0.
 reason_third(have, has) :- !.
@@ -2397,8 +2205,7 @@ rl_closed(W) :- rl_scale(W, _), !.
 rl_closed(much).
 rl_closed(many).
 %% words that name nobody (2.107.1): `Nobody owns a car' was own(nobody,
-%% car_1) and a car, the opposite of what it says. Not in rl_closed/1: the
-%% generator filters its lexicon by that, and its data would change.
+%% car_1) and a car, the opposite of what it says.
 rl_no_name(W) :-
     memberchk(W, [nobody, nothing, none, neither, everybody, everyone, everything,
                   somebody, someone, something, anybody, anyone, anything]).

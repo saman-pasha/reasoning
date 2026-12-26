@@ -201,8 +201,6 @@ You need Cocolog (github.com/saman-pasha/cocolog) in `../cocolog`, built with `m
 with the directory in the name:
 
     :- use_module(library(reasoning/reason)).
-    :- use_module(library(reasoning/normalise)).
-    :- use_module(library(reasoning/tagger)).
     :- use_module(library(reasoning/typology)).
 
 Put the PARENT of this directory on the library path, so that `library(reasoning/reason)`
@@ -211,31 +209,26 @@ finds `reason.pl` here:
     COCOLOG_LIBRARY="$(dirname "$PWD")${COCOLOG_LIBRARY:+:$COCOLOG_LIBRARY}" \
         ../cocolog/cocolog -s tutorials/01-reason.pl
 
-`sh run-tests.sh` sets the same path and runs the twenty cases below. Without Cocolog's
-library(torch) the load of `reasoning/tagger` prints two errors and goes on.
+`sh run-tests.sh` sets the same path and runs the eighteen cases below.
 
 ## What is here
 
 | path | what |
 |---|---|
-| `reason.pl` | controlled English in, predicates out: facts, rules, quantities and questions, each answer with its reason; typed prose through the shipped tagger. Its header lists the sentences that it reads. A noun stays as it is written, so write `Every man is mortal.`, not `All men are mortal.` It keeps no past tense: `Mia was a nurse.` gives nurse(mia) |
-| `live.pl` | the readers' live mode: what the grammar refuses is read by the tagger or asked of a language model, and what that teaches is kept |
+| `reason.pl` | controlled English in, predicates out: facts, rules, quantities and questions, each answer with its reason. Its header lists the sentences that it reads (more below) |
+| `live.pl` | the readers' live mode: what the grammar refuses is asked of a language model, and what that teaches is kept |
 | `typology.pl` | the one translator: a language is a filled template, and every translation is a reading into the IR and a writing of it |
 | `logic.pl` | the translator's level 2: a logic form made by rules from the IR (facts, rules, queries), to Cocolog and back |
 | `explain.pl` | a Cocolog program said in English |
 | `code.pl` | a Cocolog clause as IR sentences and back, the same term |
 | `page.pl` | a file translated sentence by sentence through the IR |
-| `normalise.pl` | the tagger's training data: the grammar's shapes with gold tags, noise transforms, and the assembler |
-| `tagger.pl` | the network that reads typed prose into `reason.pl`'s terms and answers typed questions |
 | `neural.pl` | a transformer that reads English into the IR |
 | `mine.pl` | what a sentence does and the actions it asks for, read from its IR |
 | `expand.pl` | each action a mined sentence asks for, handed to the tools that take it |
 | `answer.pl` | a question answered by a loop of mining, expanding and integrating |
-| `generate.pl`, `train.pl` | write `generated/`, and train and measure the shipped tagger |
-| `model.rows`, `neural.rows`, `code.rows` | the shipped networks: the tagger, English to IR, and the one that writes Cocolog |
+| `neural.rows`, `code.rows` | the shipped networks: English to IR, and the one that writes Cocolog |
 | `lexicon/`, `wordnet/` | the words, one class a file, and WordNet 3.0's database files with their licence |
-| `corpus/`, `corpus/vocabulary/` | the lessons as data, and each lesson's vocabulary written from Apertium's dictionaries |
-| `generated/` | the tagger's training and evaluation pairs, as data |
+| `corpus/` | the sources of the Spanish and Italian word tables (Apertium's dictionaries, and the vocabularies written from them), and Cocolog's clauses as data |
 | `cache/` | the API's replies, kept by a hash of the request (never the key) |
 | `templates/` | the translator's templates, one for each language (English, Spanish, Italian, French, German, Persian), and their word tables |
 | `coding/ir/`, `coding/compiler/`, `coding/programs/` | a program as a term, written as Cocolog, Python and C by rules alone |
@@ -243,14 +236,14 @@ library(torch) the load of `reasoning/tagger` prints two errors and goes on.
 | `coding/repo/` | the repository plan's parts: the loop that edits a repository, its frame, the fault finder and the finalizing pieces; the review of a change, and the repair of a translator with no model, its task selected from the repository's own list (its one step so far, in cicilang, was switched off again, because it built wrong programs: GOALS.md) |
 | `coding/endpoint/` | the coding endpoint an agent (OpenCode) talks to: it runs the reasoning around each model call (look-ups, claims, closing rules, the economy) |
 | `coding/bench/` | the coding benchmarks; the agent benchmark is `coding/bench/and-parallelism/`, `coding/bench/mend-cicilang/` has what the loop was given for cicilang's next step, and `coding/bench/late-replies/` shows what an agent does when a reply comes later than it waits |
-| `translate.pl` | gone since 2.0.0; every translation is `typology.pl`'s |
+| `translate.pl`, `tagger.pl` | gone since 2.0.0 and 3.0.0: every translation is `typology.pl`'s, and what `reason.pl`'s grammar refuses is refused |
 
 FILES.md says more about most rows: what the part does, since which version, and its
 measurements. `coding/endpoint/` and `coding/bench/` have a README.md of their own.
 
 ## Tests and lessons
 
-`sh run-tests.sh` runs the twenty cases, and `sh run-tests.sh CASE` runs one. The case
+`sh run-tests.sh` runs the eighteen cases, and `sh run-tests.sh CASE` runs one. The case
 `coding` is `coding/test.pl` and the case `mend` is `coding/repo/test.pl`. Each other one is
 `test/CASE.pl`. The endpoint has a test of its own, `coding/endpoint/test.pl`
 (`coding/endpoint/README.md` says how to run it). The lessons are in `tutorials/`.
@@ -260,7 +253,7 @@ says so:
 
 | part | needs |
 |---|---|
-| the network parts of `tagger`, `live`, `reason` and `neural` | Cocolog's library(torch). Lessons 03 and 09 need it too, and end with an error without it |
+| the network part of `neural` | Cocolog's library(torch). Lesson 09 needs it too, and ends with an error without it |
 | 77 of the 202 checks of `mend`, the loop itself among them | clang++ |
 | all 318 checks of `coding` | clang |
 | the C and Python programs of `program`, `plan` and `derive` | clang and python3 |
@@ -276,9 +269,9 @@ and that is good to know before the four long cases (`infer`, `mend`, `typology`
 The library has a version of its own, which is not cocolog's:
 `reason_version/1` answers it as an atom (`X.Y.Z`) and `reason_version/3` as
 the three integers a program compares, from one fact in
-`reason.pl`. A change to the code or the data -- `corpus/`, `lexicon/`,
-`generated/`, `model.rows` -- moves that number in the same commit (documents
-alone do not). CLAUDE.md, under The version, has the rules.
+`reason.pl`. A change to the code or the data -- `corpus/`, `lexicon/`, a
+shipped network -- moves that number in the same commit (documents alone do
+not). CLAUDE.md, under The version, has the rules.
 
 ## What a translation promises
 
@@ -305,52 +298,31 @@ gives `Hablamos a French.` How many translations are right was not measured. Eng
 and Italian have large word tables. French, German and Persian have 15, 15 and 9 nouns: they
 only show the method.
 
-## The tagger: what it reads, and what it refuses
+## What `reason.pl` reads, and what it refuses
 
-`tagger.pl` is a small network. It puts a tag on each word of a typed English sentence, and
-rules make `reason.pl`'s controlled English from the tags. It never writes a word of its
-own. Its training data is `generated/training.txt`: 32,768 pairs that `normalise.pl` made.
-`model.rows` is the network that ships. Measured on 2026-12-26 with that network, on four
-cores and no GPU:
-
-| what it was given | result |
-|---|---|
-| 3,000 generated pairs that the training never had: tags right | 0.981 |
-| the same 3,000: whole sentences right | 2,832 (0.944) |
-| 82 hand-written sentences, half of them with a word that the training never had: the terms that the test wants | 78 |
-| the 329 lesson lines of `corpus/`, typed without their marks: right terms | 284 (0.863) |
-| 8,000 real sentences (WordNet's examples, `lexicon/prose.txt`), nearly all of which it should refuse: refused | 7,901 (0.988) |
-
-`test/tagger.pl` trains the network again (one to two minutes) and holds it to 0.97 of the tags,
-0.85 of the sentences, 78 of the 82, and 0.93 refused. The network that ships is held to
-0.78 of the lesson lines. These checks need library(torch).
+`reason.pl` reads controlled English: sentences in the forms that its header lists. It is
+no reader of free text.
 
 - **It reads** facts, denials with `not`, rules, questions and amounts. `Noor buys a small
-  blue lamp` gives four facts. `Priya is a baker and is licensed` gives two facts about
-  Priya. `Nadia pays 500 euros` gives an amount and not a thing.
-- **It answers with the reason.** After `Lars rents a flat in Bristol`, the question `Who
-  rents a flat in Bristol?` gives Lars, and the fact as the reason. `reason.pl` explains a
-  whole proof in sentences, each step of it (`Why is Kh8 checkmated?`, `test/reason.pl`).
-- **It refuses** much of what the words contradict, but not all (below). The network alone
-  reads too much, because each sentence of its training had a reading. So rules over the
-  lexicon (`tagger_sane/2`) judge each tagging: `Boston, Mass.` is refused, and is not
-  mass(boston). A sentence with `never`, `cannot` or `no longer` is refused too: the network
-  takes these words for noise, and until 2.107.1 the tagger read such a sentence as its
-  opposite.
+  blue lamp.` gives four facts. `Priya is a baker. She is licensed.` gives two facts about
+  Priya. `Nadia pays 500 euros.` gives an amount and not a thing.
+- **It answers with the reason.** After `Lars rents a flat in Bristol.`, the question `Who
+  rents a flat in Bristol?` gives Lars, and the fact as the reason. It explains a whole
+  proof in sentences, each step of it (`Why is Kh8 checkmated?`, `test/reason.pl`).
+- **It refuses** what is not in its forms, and names the sentence (`reason_refused/2`):
+  `Alice and Bob own a car.`, `Mia never sells a car.`, `Nobody owns a car.` In live mode
+  it asks a language model about such a sentence.
 
-**What this does not show.** The 3,000 pairs come from the generator that made the training
-data, so they are new sentences and not new kinds of sentence. The 82 hand-written ones are no
-blind test: the generator was improved with them. **The tagger can drop words with no
-warning, and then a fact is wrong or incomplete.** `Tom drinks milk.` gives drink(tom), and `Ana is insured
-by Zed.` gives insured(ana). Most of the 99 real sentences that it reads are read wrongly:
-`Able to swim.` gives swim(able). The test of the 82 allows some lost words: `Priya works at
-home.` gives work(priya). The tagger refuses simple sentences too: it reads `Mia is a nurse.`
-and refuses `Priya is a baker.` It refuses most definite subjects (`The manager owns a car.`),
-but reads an amount (`The rent is 500 euros.`) and a word (`The noun casa means house.`). With library(torch)
-`reason.pl` asks the tagger by itself for what its grammar refuses; `REASON_TAGGER=off` stops
-that. The grammar alone reads 1,174 of the same 8,000 real sentences, most of them wrongly
-too: `Cognitive psychology.` gives psychology(cognitive). How the tagger was made, and what was measured on the way, is in the header of
-`tagger.pl`.
+**What this does not show.** It has no dictionary: the place of a word says what the word
+is. So it can read a sentence that is not in its forms, and read it wrongly, and nothing
+marks that. It reads 1,174 of 8,000 real sentences (WordNet's examples, `lexicon/prose.txt`),
+most of them wrongly. 1,052 of these are headings of two words: `Cognitive psychology.` gives
+psychology(cognitive). It keeps no past tense: `Mia was a nurse.` gives nurse(mia). And a noun
+stays as it is written, so write `Every man is mortal.`, not `All men are mortal.`
+
+Until 3.0.0 a network, the tagger, read other sentences for it. It dropped words with no
+warning, and some of its readings said the opposite of the sentence. It is removed by the
+owner's word (STATUS.md, 2.107.1 and 3.0.0).
 
 ## The Emergence of the Computational Black Hole: An Existential Argument for Autonomous Intelligence
 

@@ -12,6 +12,47 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 3.0.0: the tagger is gone
+
+The owner, 2026-12-26: "Remove the tagger". And: "Does typology use the tagger?" It does not:
+`typology.pl` has no call into it, and its 4,147 checks are green on builds where the tagger
+could not run.
+
+**What went**: `tagger.pl`, the network that read typed prose for `reason.pl` since 1.17.0; its
+generator `normalise.pl`, its data `generated/`, its model `model.rows`, `generate.pl`,
+`train.pl` and `tools/tagger/`; the cases `tagger` and `normalise`; lessons 02 and 03; and the
+data that only it read, the two hand-written lessons `corpus/spanish.txt` and `italian.txt`
+and `lexicon/language.txt`. The history has them all (`git show 4654fa06:tagger.pl`).
+
+**What a program meets** (so this is a major version):
+
+- `reason_prose/2`, `reason_ask_prose/2,3`, `reason_outline_prose/2`, `reason_tagger/1`,
+  `reason_set_tagger/1` and every `tagger_*` and `normalise_*` predicate are gone.
+  `REASON_TAGGER` and a call's `tagger(B)` have no effect.
+- `Well, Bob lives in Bristol.` was read on a build with library(torch). It is refused now, as
+  it always was on a build without that library. In live mode the model is asked about it, and
+  about every other sentence that the grammar refuses.
+- A rewrite that the tagger left in a store is not read (`rv_rewrite/3`), and the model's
+  answer takes its mark away.
+
+**What stayed, and is proved the same.** `lexicon/` and the rest of `corpus/` have other
+readers: the typology's import, `code.pl` and `neural.pl`. `corpus/build.pl` took two
+predicates from `normalise.pl` and has its own now: both vocabularies come out byte for byte
+as they are committed (157,421 and 130,528 lines). `lexicon/build.pl` writes no list of
+languages any more, and its fourteen other lists come out as they are committed.
+
+**README.md** says what `reason.pl` reads by itself, and what it reads wrongly: 1,174 of 8,000
+real sentences, 1,052 of them headings of two words.
+
+**Checked** (2026-12-26). The eighteen cases, green, beside Cocolog 3.82.1 and beside
+Cocolog's present master, 5.4.0, built with no embedded store. `typology` has 4,147 checks, as
+before. `reason` 294 checks, `live` 164 and `neural` 36, green, over a build with libtorch 2.16
+(CPU). The endpoint's own test, 474 checks, and lessons 01, 05, 07, 08 and 10 to 13. No model
+of the API was called. Skipped by name, as for 2.107.1: beside 3.82.1 six sections of `repo`,
+which want a newer Cocolog checkout or its thread build; beside 5.4.0 fourteen sections (twelve
+of `repo`, one of `live`, one of `answer`), which want an embedded store or a 3.82.1 build. The
+examples and the count in README.md's part on `reason.pl` were run again on this tree.
+
 ## 2.107.1: README.md says what the evidence shows; the tagger refuses the denials that it read as their opposite
 
 The owner: "Put back the prev bench result of E1 and M were in README and keep both bench

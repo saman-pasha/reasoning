@@ -1,7 +1,7 @@
 # First names, from the United States Census Bureau's 1990 frequency lists
 # (public domain): the 1500 commonest female and the 1000 commonest male,
-# each in frequency order, capitalised. library(reasoning/normalise) reads this
-# as the `proper' class, and the loader drops any that the grammar treats as a
+# each in frequency order, capitalised. The typology's English import reads
+# this as the names of persons, and drops any that the grammar treats as a
 # closed word (Will, May).
 Mary
 Patricia

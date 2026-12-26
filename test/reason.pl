@@ -10,13 +10,9 @@
 :- use_module('test/prelude.pl').
 :- use_module(library(reasoning/reason)).
 
-%% THE GRAMMAR'S CASE: the tagger, which reads a sentence the grammar
-%% refuses (reason.pl's THE TAGGER), is off here, so every refusal pinned
-%% below is the grammar's; test/live.pl holds the tagger's reading.
 main :-
-    reason_set_tagger(off),
     tokens, facts, copula, negation, rules, relative, mentions, lexicon, naming,
-    round_trip, refusals, places, state, questions, quantities, explains, topics, prose, declares, refused, truth, errors,
+    round_trip, refusals, places, state, questions, quantities, explains, topics, declares, refused, truth, errors,
     version,
     checks_done.
 
@@ -644,48 +640,6 @@ topics :-
            'Person: an employee.', 'Employee: every employee is a person.', 'Tenant: every tenant that is not exempt must pay the rent.']),
     reason_topics([], T0), check('nothing in, nothing out', T0, []),
     reason_concepts([question(happy(x))], C0), check('a question mentions nothing', C0, []).
-
-%% ---- prose, through the shipped tagger: optional --------------------------------------------
-%% reason_prose/2 loads library(reasoning/tagger) and the model shipped
-%% beside the library on first use; where either is missing it raises, and
-%% this section says so rather than failing.
-
-%% THE OBJECT IS A CAR AND NOT A TRUCK, and the reason is measured rather
-%% than tidy: an adjective inside an object with a comma filler after it is
-%% the shape test/tagger.pl keeps a grid for, and the grid splits by the
-%% NOUN. On the model this ships with, `car' -- which the lexicon knows
-%% only as a noun -- keeps the adjective in 192 of 192, where `house' and
-%% `truck', which are verbs too, keep it in 189 and 186 and `flat', which
-%% is also an adjective, in 96. It was a truck here until 1.2.43 and it
-%% passed on a model that read trucks in 75 of 192: a coin toss that came
-%% up heads, and a pin that would have said nothing had it come up tails.
-%% This case is about reason_prose/2 reading typed prose end to end, so it
-%% pins the sentence the tagger is CERTAIN of and test/tagger.pl's grid
-%% pins the shape -- which is the division to keep whatever the numbers
-%% are on the next training.
-prose :-
-    section('prose'),
-    %% WITHOUT TORCH THE PROMISE IS THE ERROR: reason_prose/2 raises
-    %% existence_error(tagger, pretrained), which the header names and the
-    %% branch below catches -- not torch's own existence_error for a tensor
-    %% predicate, which it raised through 1.8.55 and which took this case and
-    %% lesson 01 red on every box without torch. Asked of the module itself,
-    %% which may be beside the binary, on the path or compiled in.
-    (   catch(use_module(library(torch)), _, fail)
-    ->  true
-    ;   catch(( reason_prose('Rex owns a car.', _), E0 = none ), E0, true),
-        ( E0 = error(existence_error(tagger, pretrained), _) -> R0 = promised ; R0 = E0 ),
-        check('without library(torch), reason_prose/2 raises existence_error(tagger, pretrained)', R0, promised)
-    ),
-    (   catch(reason_prose('Well, Rex really owns a red car, obviously. Kim rents a flat in Oslo and is insured.', T1),
-              error(existence_error(tagger, pretrained), _), fail)
-    ->  check('typed prose, read through the shipped tagger', T1,
-              [car(car_1), red(car_1), own(rex, car_1), flat(flat_1), rent_in(kim, flat_1, oslo), insured(kim)]),
-        forall(member(T, T1), assertz(T)),
-        reason_ask_prose('Honestly, who rents a flat in Oslo?', A2), check('and a typed question, answered', A2, [[kim-fact]]),
-        reason_ask_prose('Is she insured?', A3), check('a pronoun in the question: the subject the prose left', A3, [yes(fact)])
-    ;   format("     (skipped: no shipped tagger here -- library(torch) and model.rows)~n", [])
-    ).
 
 %% ---- a rule declares what its body names ------------------------------------------------
 

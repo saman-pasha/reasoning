@@ -6,7 +6,7 @@
 %%     cocolog -s tutorials/05-live.pl
 %%
 %% A READER HAS TWO MODES. Static reads with the grammar and the lexicon as
-%% they stand and asks no one: everything lessons 01 and 04 showed. Live
+%% they stand and asks no one: everything lesson 01 showed. Live
 %% first asks a language model about the static reading -- is it right,
 %% and if not, which words did the reader get wrong and how would the
 %% sentence read in plain short sentences -- SAVES what the model teaches,
@@ -25,7 +25,6 @@
 
 main :-
     reason_set_mode(static),
-    reason_set_tagger(off),           % sections 1-7 are the model's; 8 is the tagger's
 
     %% 1. A sentence static mode refuses: the grammar reads no conjunction.
     ( reason_text('Alice and Bob own a car.', _) -> R1 = read ; R1 = refused ),
@@ -85,25 +84,6 @@ main :-
     ( reason_text('Alice and Bob own a car.', _) -> R7 = read ; R7 = refused ),
     must('after reason_live_forget/0 static mode refuses again', R7, refused),
 
-    %% 8. THE TAGGER, a step before any model (since 1.17.0). A sentence the
-    %% grammar refuses is tagged alone by the network of lesson 03 -- its
-    %% model in the knowledge base, or the one shipped beside the library
-    %% -- and the controlled text it makes, if the grammar reads it, is
-    %% saved as the sentence's rewrite, in both modes; live mode then asks
-    %% the model only about what the tagger could not read. It is on unless
-    %% reason_set_tagger(off), REASON_TAGGER=off or a call's tagger(false)
-    %% says otherwise, and it needs library(torch).
-    reason_set_tagger(on),
-    (   catch(( use_module(library(torch)), use_module(library(reasoning/tagger)) ), _, fail)
-    ->  ( reason_text('Well, Bob lives in Bristol.', [tagger(false)], _) -> R8 = read ; R8 = refused ),
-        must('the grammar alone refuses a word of prose in front', R8, refused),
-        reason_text('Alice owns a red car. Well, Bob lives in Bristol.', T8),
-        must('the tagger reads it, and the grammar reads the rest', T8,
-             [car(car_1), red(car_1), own(alice, car_1), live_in(bob, bristol)]),
-        reason_live_rewrite(text, 'Well, Bob lives in Bristol.', Rw8),
-        show('the controlled text it made, saved', Rw8)
-    ;   show('the tagger', 'library(torch) is not built here, and the grammar reads alone')
-    ),
     reason_live_forget,
     restate,
     typology_live,
@@ -111,7 +91,7 @@ main :-
     api_kept,
     format("~ndone~n", []).
 
-%% 9. A TEXT SAID AGAIN (since 1.18.0). reason_restate/2,3 gives a text in
+%% 8. A TEXT SAID AGAIN (since 1.18.0). reason_restate/2,3 gives a text in
 %% the grammar's own sentences, each one read by the grammar alone. A text
 %% that reads already is its own sentences; one restated before is read
 %% from the knowledge base; and in live mode a model says any other again,
@@ -135,7 +115,7 @@ restate :-
     must('and static mode reads what was saved', S9c, S9b),
     reason_live_forget.
 
-%% 10. A TYPOLOGY SENTENCE THE GRAMMAR DOES NOT READ (since 1.180.0).
+%% 9. A TYPOLOGY SENTENCE THE GRAMMAR DOES NOT READ (since 1.180.0).
 %% typology_read/3 reads a sentence into the IR (lesson 06), logic_read/3
 %% into Cocolog (lesson 07). Where the grammar reads nothing, live mode asks
 %% the model ONCE for the template rows of the words no table has, the
@@ -172,14 +152,14 @@ typology_live :-
     must('static mode reads what was saved', R11, read),
     reason_live_forget.
 
-%% 11. THE GRAMMAR AS THE MODEL'S TOOLS (since 1.181.0). One question a
+%% 10. THE GRAMMAR AS THE MODEL'S TOOLS (since 1.181.0). One question a
 %% sentence is not always enough: the model may give an IR the typology
 %% cannot write, or a rewrite with a word the grammar does not read.
 %% reason_live_typology_tools/3 lets the model use the grammar itself, a
 %% sentence at a time, in a conversation of a few turns: `read' a sentence
 %% (its IR, or why not), `write' an IR (its English, or the part no rule
 %% writes), `rows' for the words no table has, and `answer'. The answer is
-%% checked as section 10's is, and kept only where it checks. A text of
+%% checked as section 9's is, and kept only where it checks. A text of
 %% several sentences is one IR too, text(IRs), written sentence by
 %% sentence.
 
@@ -206,7 +186,7 @@ typology_tools :-
     must('static mode reads what was saved', IR13, copula(past, pos, np(judge, pl, def, []), adj([wigged, robed]))),
     reason_live_forget.
 
-%% 12. THE API'S REPLIES, KEPT (since 1.182.0). A request is never paid
+%% 11. THE API'S REPLIES, KEPT (since 1.182.0). A request is never paid
 %% for twice: before each call live mode asks reason_api_cache_file/3 for
 %% the request's file -- the SHA-256 of the URL and the body, never the
 %% key -- and a reply it finds there is the answer, with no call. Each

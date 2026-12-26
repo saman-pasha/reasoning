@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes lexicon/{noun,class,adj,vt,vi,vpp,adverb,place,unit,language,prose,known_*}.txt
+# Writes lexicon/{noun,class,adj,vt,vi,vpp,adverb,place,unit,prose,known_*}.txt
 # from WordNet 3.0, with a cocolog -- lexicon/build.pl is the program, this
 # only sets the library path. proper.txt is not touched. With --capitals it
 # writes lexicon/capital.txt alone (the four data.* files are enough), and

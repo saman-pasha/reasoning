@@ -30,19 +30,14 @@
 %% which is a question about provability and not a claim the text made.
 %%
 %% THE LIBRARY HAS A VERSION OF ITS OWN. Everything in this repository
-%% -- this grammar, the translator, the tagger, the lexicon, the lessons --
-%% moves a number that is not cocolog's: reason_version/1 answers it as an
-%% atom and reason_version/3 as the three integers a program compares, and
-%% section 18 shows both. A change to the library moves that number and
-%% leaves `cocolog --version' alone.
+%% -- this grammar, the translator, the lexicon -- moves a number that is
+%% not cocolog's: reason_version/1 answers it as an atom and
+%% reason_version/3 as the three integers a program compares, and section
+%% 17 shows both.
 
 :- use_module(library(reasoning/reason)).
 
-%% THIS LESSON IS THE GRAMMAR'S, so the tagger -- which reads, since 1.17.0,
-%% a sentence the grammar refuses (lesson 05) -- is off, and every refusal
-%% below is the grammar's own.
 main :-
-    reason_set_tagger(off),
     format("~n1. One sentence, one fact -- and the individual it introduces~n", []),
     reason_sentence('Alice owns a red car.', T1),
     must('Alice owns a red car', T1, [car(car_1), red(car_1), own(alice, car_1)]),
@@ -170,7 +165,6 @@ main :-
     quantities,
     explanation,
     topics,
-    prose,
     version,
     format("~ndone~n", []).
 
@@ -264,37 +258,24 @@ topics :-
     reason_outline('Nadia is a grower. Nadia owns three vineyards. Nadia pays 500 euros to Omar. Every grower that is registered may export the wine.', L16),
     show('a paragraph outlined', L16).
 
-%% section 17: OPTIONAL -- the shipped tagger reads typed prose, where
-%% library(torch) and model.rows are there
-prose :-
-    format("~n17. Typed prose, through the shipped tagger -- optional, and loaded on first use~n", []),
-    (   catch(reason_prose('Well, Rex really owns a red truck, obviously. Kim rents a flat in Oslo and is insured.', T14),
-              error(existence_error(tagger, pretrained), _), fail)
-    ->  show('the prose, read', T14),
-        forall(member(T, T14), assertz(T)),
-        reason_ask_prose('Is she insured?', [A14]),
-        must('and a typed question, `she'' being Kim', A14, yes(fact))
-    ;   format("   (no shipped tagger here: library(torch) and model.rows -- the grammar above needs neither)~n", [])
-    ).
-
-%% section 18: the library's own version. The lesson pins its SHAPE -- three
+%% section 17: the library's own version. The lesson pins its SHAPE -- three
 %% integers and the atom they make -- and never the number: a commit that
 %% changes this library moves it, and a lesson must not need to move
 %% with it.
 version :-
-    format("~n18. The library's own version -- a number of its own, not cocolog's~n", []),
+    format("~n17. The library's own version -- a number of its own, not cocolog's~n", []),
     reason_version(Ma, Mi, Pa),
     reason_version(V),
     show('the version, as the atom a person reads', V),
     show('and as the three integers a program compares', [Ma, Mi, Pa]),
-    ( integer(Ma), integer(Mi), integer(Pa) -> D18a = yes ; D18a = no ),
-    must('three integers', D18a, yes),
+    ( integer(Ma), integer(Mi), integer(Pa) -> D17a = yes ; D17a = no ),
+    must('three integers', D17a, yes),
     atomic_list_concat([Ma, Mi, Pa], '.', Joined),
     must('and the atom is those three joined by dots', V, Joined),
-    ( '1.10.0' @< '1.9.0' -> D18b = yes ; D18b = no ),
-    must('as atoms 1.10.0 sorts BEFORE 1.9.0, so a program does not compare the atom', D18b, yes),
-    ( [1, 10, 0] @> [1, 9, 0] -> D18c = yes ; D18c = no ),
-    must('as lists of integers it sorts after, which is what [Major, Minor, Patch] is for', D18c, yes).
+    ( '1.10.0' @< '1.9.0' -> D17b = yes ; D17b = no ),
+    must('as atoms 1.10.0 sorts BEFORE 1.9.0, so a program does not compare the atom', D17b, yes),
+    ( [1, 10, 0] @> [1, 9, 0] -> D17c = yes ; D17c = no ),
+    must('as lists of integers it sorts after, which is what [Major, Minor, Patch] is for', D17c, yes).
 
 %% Duplicated at the foot of every tutorial on purpose: one you can copy
 %% anywhere and run is worth six repeated lines, and one that needs a support

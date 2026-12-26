@@ -10,10 +10,8 @@
 
 `reason_version/3`, a fact at the top of `reason.pl`, is the ONE place;
 `reason_version/1` answers it as an atom (`X.Y.Z`). A change to anything in
-this repository -- the code, `corpus/`, `lexicon/`, `generated/`,
-`model.rows` -- moves that number in the same commit, and `cocolog --version`
-stays unless the binary or another library changed too. The patch is the
-default; a minor (something new reachable from a program) or a major (a
+this repository -- the code, `corpus/`, `lexicon/`, a shipped network --
+moves that number in the same commit. The patch is the default; a minor (something new reachable from a program) or a major (a
 program that worked stopping) is PROPOSED and used by the proposer; a
 documentation-only commit does not bump; a message names the number that
 moved (`reasoning X.Y.Z`). `test/reason.pl` (section `version`, four arms
@@ -25,6 +23,31 @@ red) and lesson 01 pin the shape of the answer, deliberately not the number.
 release it came from (the owner, after 2.17.0: "Keep them in NOTDONE.md").
 A release that does one moves it to its STATUS.md entry and out of the
 file; a release that finds one adds it there.
+
+## The tagger is gone (the owner, 2026-12-26)
+
+The owner: "Remove the tagger", and asked whether typology uses it. It does
+not: `typology.pl` never called it. **reasoning 3.0.0 removed `tagger.pl`**,
+the network that read typed prose for `reason.pl` since 1.17.0, with
+`normalise.pl`, `generated/`, `model.rows`, `generate.pl`, `train.pl`,
+`tools/tagger/`, its two tests, lessons 02 and 03, `corpus/spanish.txt` and
+`italian.txt`, and `lexicon/language.txt`. The git history keeps them
+(`git show 4654fa06:tagger.pl`). What a session must keep:
+
+* **A sentence that the grammar refuses is refused**, or in live mode asked
+  of the model. No reader of `reason.pl` needs library(torch); `neural.pl`
+  (English into the IR) is the one part that does.
+* **A rewrite that the tagger left in a store is not read** (`rv_rewrite/3`:
+  one marked `reason_live_verdict(Kind, S, tagger, tagger)`); the model's
+  answer takes the mark away. A new reader of saved rewrites asks
+  `rv_rewrite/3`, never `reason_live_rewrite/3`.
+* **What the library reads as its own input is read with the grammar alone**
+  (`reason_grammar/1`: no saved rewrite, no model): live.pl's readings and the
+  coding endpoint's readers (`endpoint_reason/5`, the contract). A new
+  internal reader does the same.
+* **`lexicon/` and `corpus/` have other readers**: typology's import, which
+  `test/typology.pl` holds to the committed word tables byte for byte.
+* The paragraphs below about the tagger are the record of how it was made.
 
 ## One translator, through the IR (the owner, 2026-12-12)
 
@@ -52,16 +75,15 @@ must keep:
 * **A language is a template, facts, and no lesson** (the owner,
   2026-11-23). A word a model gives is a template row (live.pl's typology
   rows, the endpoint's `ep_ir_row/2`), never a line of controlled English.
-  `corpus/spanish.txt` and `italian.txt` stay as the tagger's corpus, and
-  `corpus/vocabulary/` as the source `typology_import/1` writes the word
-  tables from.
+  `corpus/vocabulary/` stays as the source `typology_import/1` writes the
+  word tables from (the two hand lessons went with the tagger, 3.0.0).
 * **The coding endpoint's IR note is the English template's reading**
   (`endpoint_ir/2`, `ir_repair.pl`): the model checks each reading said back
   by `typology_write/3`, rewrites what does not read, and gives an unknown
   noun or adjective as a row.
-* **live.pl has no `ir(From)` kind**: the readers' kinds are `text` and
-  `prose`, and a sentence of a language goes to the typology's live mode
-  (`reason_live_typology/2`).
+* **live.pl has no `ir(From)` kind**: the readers' one kind is `text`
+  (`prose`, the tagger's, went at 3.0.0), and a sentence of a language goes
+  to the typology's live mode (`reason_live_typology/2`).
 * **WordNet 3.0 is in the repository** (`wordnet/`, 28 MB, with Princeton's
   licence): `expand.pl` finds it beside itself (`ex_wn_own/1`), after
   `WNSEARCHDIR` and before `/usr/share/wordnet`, and `tools/lexicon/build.sh`
@@ -1549,15 +1571,11 @@ at 1.80.0 the words no table has looked like the gap, and 5 115 of the
 ## The reasoning library and the translator
 
 `library/reasoning/`: `reason.pl` (controlled English as a DCG, questions,
-explanations, topics), `normalise.pl` (the generator of tagged training
-pairs), `tagger.pl` (a GRU tagger over `tensor_expr`, plus the deterministic
-judge `tagger_sane/2` and repair `tg_repair/3`), `live.pl` (the readers'
-live mode), `typology.pl` (a language as a filled template, one file a
-language in `templates/`: since 2.0.0 the one translator) and `page.pl`.
-Cases: `test/reason.pl`, `live.pl`, `normalise.pl`, `tagger.pl`,
-`typology.pl`; lessons 01-03 and 05-06 in `tutorials/`. (Through 1.245.0
-also `translate.pl`, its case and lesson 04, and `teach.pl`: the section
-above, One translator, through the IR.)
+explanations, topics), `live.pl` (the readers' live mode), `typology.pl`
+(a language as a filled template, one file a language in `templates/`: since
+2.0.0 the one translator) and `page.pl`. Cases: `test/reason.pl`, `live.pl`,
+`typology.pl`; lessons 01, 05 and 06 in `tutorials/`. (Through 2.107.1 also
+the tagger, and through 1.245.0 `translate.pl`: the two sections above.)
 
 **typology.pl is a second translator, beside translate.pl** (1.19.0; the
 only one since 2.0.0): a
@@ -2497,8 +2515,7 @@ of the `.exc` files (`fields` read as one field, `twitching` took `His
 face is twitching.` from the progressive), and a noun whose plural is one
 (`doe`: does, which cost the round trips 2 %), the forms' bases of any
 length (`do`), and a name the data files write only with a capital
-(`socrates`: `Socrates is human.` read two ways). The `known_*` files stay SemCor's: the tagger's judge reads
-them (build.pl says why). The English load takes 0.71 s where it took 0.42.
+(`socrates`: `Socrates is human.` read two ways). The `known_*` files stay SemCor's. The English load takes 0.71 s where it took 0.42.
 **Since 1.124.0 every adjective too, and words of any length**
 (`every_adjective.txt`; `lx_every_word/1`, three letters or more):
 build.pl's own word filter stops at twelve letters, and 337 unread
@@ -4538,24 +4555,6 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
 * **A word for the translator is a template row** (since 2.0.0; through
   1.245.0 a lesson line in the English lesson's form, taught PLAIN): the
   typology's live mode gives it (`reason_live_row/2`).
-* **A sentence the grammar refuses goes to the tagger** (1.17.0; reason.pl's
-  THE TAGGER), in both modes, before any model, and its controlled text is
-  saved as the sentence's rewrite. A reader that reads text asks
-  `rv_tagged/3` where the grammar refused, never before, so a text the
-  grammar reads costs nothing more. **What the library reads as its own
-  input is read with the grammar alone** (`reason_grammar/1`): the tagger's
-  own controlled text and measurements, live.pl's readings, and the coding
-  endpoint's readers (`endpoint_reason/5`, the contract) -- the
-  endpoint's store is in the tree, and its first refused sentence would
-  write the model's 7 MB into it. A new internal reader does the same.
-  test/reason.pl and lesson 01 set the tagger off (the grammar's case);
-  test/live.pl and lesson 05 hold its reading, and SKIP it by name with no
-  library(torch).
-* **The tagger's model is the knowledge base's** (1.17.0): tagger_pretrained/1
-  CONSULTS the shipped model.rows into the knowledge base where it holds no
-  model, so a store keeps it (some 7 MB, 4 254 chunks) and the next process
-  loads it from there; through 1.16 the rows were a muted module, never
-  written. A store trained by train.pl keeps its own.
 * **coding/endpoint/ir_repair.pl is not built on it yet**: the IR repair
   keeps its own facts (`ep_ir_*`) and its own environment
   (`CODING_ENDPOINT_IR_*`), and since 1.18.0 no request calls it
@@ -4741,16 +4740,10 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
 
 | path | what | rebuilt by |
 |---|---|---|
-| `corpus/*.txt` | hand lessons, one sentence a line -- **the TAGGER's corpus** | hand |
-| `corpus/extra/<lang>.txt`, `extra/eng-*.dix` | lines and dictionary entries Apertium lacks or gets wrong -- vocabulary only, never read by the tagger, written FIRST | hand |
+| `corpus/extra/<lang>.txt`, `extra/eng-*.dix` | lines and dictionary entries Apertium lacks or gets wrong, written FIRST | hand |
 | `corpus/vocabulary/*.txt` | ~110k Italian and ~139k Spanish lesson lines, committed | `corpus/build.pl` from `corpus/raw/` (committed since 1.12.1 with their licences, `corpus/raw/README.md`; `tools/corpus/fetch.sh` downloads them again) |
-| `generated/`, `model.rows` | the training pairs and the shipped model, committed | `tools/tagger/train.sh` |
 | `lexicon/*.txt` | WordNet and census words, committed | `tools/lexicon/build.sh` |
 
-* **A change to `corpus/*.txt` is a data change for the tagger**: regenerate
-  `generated/` and `model.rows`, and expect a minority shape to re-roll. A
-  word that is vocabulary rather than a shape goes in `corpus/extra/`. A
-  training is deterministic, so retraining unchanged data fixes nothing.
 * **Rebuild the vocabularies after the LAST line of `extra/`**:
   `test/translate.pl`'s `build` section rebuilds the Spanish file in a scratch
   corpus (with `raw/` and `extra/` symlinked) and requires it byte for byte.
@@ -4797,7 +4790,7 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   `tr_small_code/2`, `tr_unaccent_codes/2`, `tr_quote_mark/4`,
   `tr_speech_mark/4`, `tr_has_dash/1`, `tr_mid_marks/2`, `tr_inside_dashes/2`,
   `tr_pre_words/2`, `tr_written_number/4`, `tr_number_written/4`),
-  normalise.pl (`ng_cap/2`) and corpus/build.pl (`cb_lower_codes/1`). **A twin
+  and corpus/build.pl (`cb_lower_codes/1`). **A twin
   on a code past 255 needs no test** (no byte is so big); **a twin on a code
   of 128..255 asks `rt_chars/0` AFTER its numbers matched**, because there the
   readings meet: 195 is the lead byte of `é` and the code point of `Ã`, and
@@ -4904,16 +4897,13 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   search of tr_read0/4's clause 56. Two probes settle it: without the name
   the sentence reads.
 * **Memory**: a teach sat at 4-9 GB resident before the heap collector of
-  1.8.36 and peaks near 1 GB since (the Spanish pass, measured on 1.8.40), a
-  tagger training is near 10 GB, `test/tagger.pl` alone; on a 14-16 GB box run
-  the big ones apart -- a cocolint run
+  1.8.36 and peaks near 1 GB since (the Spanish pass, measured on 1.8.40); on
+  a 14-16 GB box run the big ones apart -- a cocolint run
   beside a teach was OOM-killed (exit 137) when the linter still reached
   10 GB; the corpus lint peaks near 3.5 GB now. A killed process never
   flushes. **An arm that removes half of a coupled change can loop and grow
   its heap past 13 GB** (a clause left with an unbound variable): run arms
   under `ulimit -v`, and never beside a teach -- the OOM killer took both.
-  `tagger_tag_all/3` keeps a batch's intermediate tensors: tag big grids a
-  sentence at a time.
 * **A small case lesson reproduces a fault only when it gives the word every
   role the vocabulary does** (and every form: a lesson with one participle
   form cannot test agreement). A guard is proved by an ARM that puts the

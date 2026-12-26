@@ -8,11 +8,12 @@
 %%     ./cocolog -s lexicon/build.pl -- --topics --wordnet DIR [--out DIR]
 %%     sh tools/lexicon/build.sh                         the same, from this repository's root
 %%
-%% THE LEXICON IS DATA, NOT SOURCE. library(reasoning/normalise) generates
-%% its sentences from files beside it, one class a file, and this writes
-%% those files from Princeton WordNet's database, thousands of words wide,
-%% the commonest first -- so that nobody adds a noun by hand, and so that
-%% a network trained on the generator meets the words English uses.
+%% THE LEXICON IS DATA, NOT SOURCE. library(reasoning/typology)'s English
+%% import (tools/typology/import.pl) reads the files beside this one, one
+%% class a file, and this writes those files from Princeton WordNet's
+%% database, thousands of words wide, the commonest first -- so that nobody
+%% adds a noun by hand. (Through 2.107.1 they were the tagger's generator's
+%% words too; its class language.txt went with it.)
 %%
 %% WHAT COMES FROM WHERE. Three of WordNet's files carry what a class needs:
 %%
@@ -31,17 +32,14 @@
 %%                 which is how a unit is found: a noun whose first sense
 %%                 descends from unit_of_measurement or time_unit (euro,
 %%                 gram, mile, hour), where the file noun.quantity alone
-%%                 would give `nothing', `much' and `half' -- and how a
-%%                 LANGUAGE is: a noun whose first or second sense descends
-%%                 from natural_language (English first, Italian second,
-%%                 because WordNet names the people before the tongue).
+%%                 would give `nothing', `much' and `half'.
 %%   data.verb     the SENTENCE FRAMES each synset takes, which is what says a
 %%                 verb takes an object (frames 8-11), none (1, 2) or a phrase
 %%                 (22, 4).
 %%   the glosses   every data.* gloss quotes EXAMPLE SENTENCES -- "She froze
 %%                 when she saw her ex-husband" -- which are real English and
-%%                 not the grammar's: prose.txt, the NEGATIVES a tagger learns
-%%                 to refuse, in a fixed hash order so a slice is a sample.
+%%                 not the grammar's: prose.txt, in a fixed hash order so a
+%%                 slice is a sample.
 %%
 %% Then: noun = a word whose first sense is a thing (animal, artifact, food,
 %% object, plant, possession) and no instance; class = noun.person; place =
@@ -49,17 +47,13 @@
 %% the SemCor-counted ones first and the rest in a fixed hash order, never
 %% alphabetical, so a cap is a sample and not the letter A; adj = adj.all
 %% or adj.pert; adverb = adv.all; vt, vi, vpp by frame; unit = a hyponym
-%% of unit_of_measurement or time_unit, first sense; language = a hyponym of
-%% natural_language in a word's first or second sense, capitalised, for the
-%% lesson shapes (`Spanish is a language', `The Spanish word "casa"'); and known_noun,
-%% known_verb, known_adverb = EVERY counted lemma of that part of
-%% speech whatever its sense, for the tagger's judge rather than the
-%% generator (`death' is no thing to own, and still a noun); known_adj =
-%% every adjective index.adj names, counted or not, because `registered'
-%% is one and SemCor never tagged it. Only single, alphabetic,
-%% three-to-twelve-letter words; the grammar's own filters -- a closed word,
-%% a verb the stemmer cannot invert -- are applied where the files are READ,
-%% in normalise.pl, not here, so this tool knows nothing of the grammar.
+%% of unit_of_measurement or time_unit, first sense; and known_noun,
+%% known_verb, known_adverb = EVERY counted lemma of that part of speech
+%% whatever its sense; known_adj = every adjective index.adj names, counted
+%% or not, because `registered' is one and SemCor never tagged it. Only
+%% single, alphabetic, three-to-twelve-letter words; what the grammar
+%% closes is dropped where the files are READ, not here, so this tool knows
+%% nothing of the grammar.
 %%
 %% IN COCOLOG, NOT PYTHON: read_file_to_codes/2 takes data.noun's fifteen
 %% megabytes in half a second and split_string/4 cuts a megabyte into lines
@@ -151,8 +145,7 @@ main :-
 %% known_verb's, known_adj's and known_adverb's order) and the rest in
 %% hash order, and every verb with
 %% the frame "Something ----s" or "Somebody ----s" (1, 2), vi.txt's
-%% order uncapped. They are the typology's words, never the judge's: the
-%% known_* files stay SemCor's (lx_classes/7 says why). An uncounted lemma
+%% order uncapped. The known_* files stay SemCor's. An uncounted lemma
 %% that is a form of another word, or that the data files write only with
 %% a capital (a name: socrates, paris), is left out (lx_every_keep/7).
 main :-
@@ -200,10 +193,9 @@ main :-
     lx_senses(WN, Groups),
     lx_noun_kinds(WN, Kinds, Synsets),
     lx_units(Synsets, Units),
-    lx_languages(Synsets, Languages),
     lx_verb_frames(WN, Frames),
     lx_index_lemmas(WN, 'index.adj', AdjLemmas),
-    lx_classes(Groups, Kinds, Units, Languages, Frames, AdjLemmas, Classes0),
+    lx_classes(Groups, Kinds, Units, Frames, AdjLemmas, Classes0),
     lx_prose(WN, Prose),
     append(Classes0, [prose-Prose], Classes),
     forall(member(Class-Words, Classes),
@@ -211,7 +203,7 @@ main :-
              lx_write(Out, Class, Kept),
              length(Kept, N), lx_take(6, Kept, First),
              format("   ~w ~w  ~w~n", [Class, N, First]) )),
-    format("wrote ~w/{noun,class,adj,vt,vi,vpp,adverb,place,unit,language,prose,known_noun,known_verb,known_adj,known_adverb}.txt~n", [Out]).
+    format("wrote ~w/{noun,class,adj,vt,vi,vpp,adverb,place,unit,prose,known_noun,known_verb,known_adj,known_adverb}.txt~n", [Out]).
 
 %% THE FORMS OF WORDS the reader makes itself (since reasoning 1.123.0):
 %% Forms maps a form to the lemmas it is a form of -- a noun's plural, a
@@ -401,7 +393,6 @@ lx_cap(vpp, _, 1000).
 lx_cap(adverb, _, 500).
 lx_cap(place, _, 800).
 lx_cap(unit, _, 400).
-lx_cap(language, _, 150).
 lx_cap(prose, _, 8000).
 lx_cap(prose16k, _, 16000).
 lx_cap(known_noun, _, 20000).
@@ -529,7 +520,7 @@ lx_same(_, _, R, [], R).
 %% ---- index.noun and data.noun: every noun's first sense, its file and instance-hood ----
 %% Kinds: lemma -> k(LexFile, Instance, FirstOffset, SecondOffset) -- the
 %% second `none' for a word of one sense; Synsets: offset -> s(LexFile,
-%% Instance, Words, Hyponyms), the tree lx_units/2 and lx_languages/2 walk.
+%% Instance, Words, Hyponyms), the tree lx_units/2 walks.
 
 lx_noun_kinds(WN, Kinds, ByOffset) :-
     lx_lines(WN, 'data.noun', DLines),
@@ -588,21 +579,6 @@ lx_descend([Off|Offs], Synsets, Seen0, Seen) :-
         lx_descend(Queue, Synsets, Seen1, Seen)
     ).
 
-%% ---- the languages: everything under natural_language --------------------------------------
-%% The synset named natural_language is the root and every hyponym below it
-%% is a language or a family of them: English, Spanish, Romance, Germanic.
-%% An assoc of the offsets, so a lemma's first TWO senses are looked up in
-%% it -- Italian, German and Japanese name the people first and the
-%% language second, English and Spanish the language first; a word whose
-%% language sense is third (creole) is not a language's name, nor one
-%% whose first sense is a thing (tongue, chin).
-
-lx_languages(Synsets, Languages) :-
-    assoc_to_list(Synsets, Pairs),
-    findall(Off, ( member(Off-s(_, _, Ws, _), Pairs), memberchk(natural_language, Ws) ), Roots),
-    empty_assoc(Seen0),
-    lx_descend(Roots, Synsets, Seen0, Languages).
-
 %% ---- data.verb: the frames each verb takes, over all its synsets -------------------------
 
 lx_verb_frames(WN, Frames) :-
@@ -653,15 +629,13 @@ lx_hex_codes([C|Cs], Acc, N) :-
 
 %% ---- the classes, ranked --------------------------------------------------------------------
 
-lx_classes(Groups, Kinds, Units, Languages, Frames, AdjLemmas, Classes) :-
+lx_classes(Groups, Kinds, Units, Frames, AdjLemmas, Classes) :-
     findall(W-C, member(g(W, 1, _, C), Groups), NounCounts0), list_to_assoc(NounCounts0, NounCounts),
     lx_ranked(Kinds, NounCounts, [5, 6, 13, 17, 20, 21], no, Nouns),
     lx_ranked(Kinds, NounCounts, [18], no, Kinds1),
     lx_ranked(Kinds, NounCounts, [15], yes, Places0),
     findall(P, ( member(W, Places0), lx_capitalised(W, P) ), Places),
     lx_ranked_under(Kinds, NounCounts, Units, UnitWords),
-    lx_ranked_under2(Kinds, NounCounts, Languages, Languages0),
-    findall(P, ( member(W, Languages0), lx_capitalised(W, P) ), LanguageWords),
     findall(NC-W, ( member(g(W, T, LF, C), Groups), memberchk(T, [3, 5]), memberchk(LF, [0, 1]), NC is -C ), Adj0),
     lx_rank(Adj0, Adjs),
     findall(NC-W, ( member(g(W, 4, _, C), Groups), NC is -C ), Adv0),
@@ -680,33 +654,21 @@ lx_classes(Groups, Kinds, Units, Languages, Frames, AdjLemmas, Classes) :-
     lx_uncounted(AdjLemmas, KA1, KA2), append(KA1, KA2, KnownAdjs),
     findall(NC-W, ( member(g(W, 4, _, C), Groups), NC is -C ), KR0), lx_rank_unique(KR0, KnownAdvs),
     Classes = [noun-Nouns, class-Kinds1, adj-Adjs, vt-VT, vi-VI, vpp-VPP, adverb-Advs, place-Places, unit-UnitWords,
-               language-LanguageWords,
                known_noun-KnownNouns, known_verb-KnownVerbs, known_adj-KnownAdjs, known_adverb-KnownAdvs].
 
 %% the known_* classes: every SemCor-counted lemma of a part of speech,
-%% whatever its sense or file, commonest first and each word once. Not the
-%% generator's words -- the JUDGE's: library(reasoning/tagger) refuses a
-%% tagging these contradict, and `death' put as a subject slipped through
-%% while only the generator's concrete nouns were known.
+%% whatever its sense or file, commonest first and each word once.
 %%
 %% AND known_adj CARRIES EVERY ADJECTIVE THE DICTIONARY KNOWS, not only the
 %% counted ones, which is lx_uncounted/3 below. cntlist.rev says how OFTEN a
 %% corpus used a word; index.adj says whether WordNet knows it at all, and
 %% for a table whose question is `is this word an adjective' the second is
-%% the question. It cost a sentence: `registered' has three adjective senses
-%% and no SemCor count, so it reached library(reasoning/tagger) at class
-%% mask 0 -- the same code a word that is NOT an adjective gets -- and `She
-%% is registered' came back tagged D and refused. 5 102 counted adjectives
-%% become 16 352. The counted ones keep their order at the front, so nothing
-%% a cap used to keep has moved.
-%%
-%% THE SAME GAP IS IN known_noun AND known_verb and is NOT closed here: the
-%% indexes hold 50 436 nouns and 8 293 verbs past this file's word filter,
-%% against 8 915 and 3 616 counted, and widening either moves what the JUDGE
-%% refuses -- its rules are written in terms of what a word is known ONLY as.
-%% The typology takes the rest from the every_* files instead (--every,
-%% since reasoning 1.123.0), which the judge never reads.
-%% One table at a time, each measured.
+%% the question: `registered' has three adjective senses and no SemCor
+%% count. 5 102 counted adjectives become 16 352. The counted ones keep
+%% their order at the front. The indexes hold 50 436 nouns and 8 293 verbs
+%% past this file's word filter, against 8 915 and 3 616 counted: the
+%% typology takes the rest from the every_* files (--every, since reasoning
+%% 1.123.0).
 lx_rank_unique(NCWs, Words) :-
     findall(W-NC, member(NC-W, NCWs), WNCs), keysort(WNCs, ByWord),
     lx_best(ByWord, Best), keysort(Best, Ranked),
@@ -758,23 +720,6 @@ lx_ranked_under(Kinds, Counts, Synsets, Words) :-
             Keyed),
     lx_rank(Keyed, Words).
 
-%% the same over a word's first OR second sense, instance or not: the
-%% languages, whose names WordNet often gives to the people first -- so a
-%% second sense counts only when the first is a person or a group
-%% (noun.person 18, noun.group 14), which keeps Italian and German and
-%% drops `tongue' and `chin', whose second senses are languages too
-lx_ranked_under2(Kinds, Counts, Synsets, Words) :-
-    assoc_to_list(Kinds, Pairs),
-    findall(Key-W,
-            ( member(W-k(LF, _, First, Second), Pairs),
-              (   get_assoc(First, Synsets, _) -> true
-              ;   get_assoc(Second, Synsets, _), memberchk(LF, [14, 18])      % the people first: not a chin, not a tongue
-              ),
-              ( get_assoc(W, Counts, C) -> true ; C = 0 ),
-              NC is -C, lx_hash(W, H), Key = NC-H ),
-            Keyed),
-    lx_rank(Keyed, Words).
-
 lx_rank(Keyed, Words) :- keysort(Keyed, Sorted), findall(W, member(_-W, Sorted), Words).
 
 %% a fixed order for the words no corpus counted: not the alphabet
@@ -791,8 +736,8 @@ lx_take(N, Xs, Taken) :- ( length(Taken, N), append(Taken, _, Xs) -> true ; Take
 
 %% ---- the example sentences: real prose, the grammar's opposite --------------------------------
 %% Two to twenty words of letters, spaces, commas, apostrophes and hyphens,
-%% capitalised and stopped, in hash order -- two, because a tagger never shown
-%% a fragment reads `Boston, Mass.' as a fact.
+%% capitalised and stopped, in hash order; two, so fragments (`Boston,
+%% Mass.') are among them.
 
 lx_prose(WN, Prose) :-
     findall(S,

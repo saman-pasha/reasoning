@@ -13,10 +13,10 @@
 %%
 %%     reason_live_read(+Kind, +Text)
 %%         The rounds for a text, before a reader of kind Kind reads it:
-%%         text (reason.pl's readers) or prose (the tagger's). (Through
-%%         1.245.0 also ir(From), translate.pl's reader, which is gone: a
-%%         sentence of a language goes to the typology's live mode,
-%%         reason_live_typology/2, below.)
+%%         text, reason.pl's readers. (Through 2.107.1 also prose, the
+%%         tagger's, and through 1.245.0 ir(From), translate.pl's reader;
+%%         both are gone: a sentence of a language goes to the typology's
+%%         live mode, reason_live_typology/2, below.)
 %%     reason_live_kinds(+Terms, +Items)
 %%         The check of reason_concepts/2's concepts or reason_topics/2's
 %%         topics, Terms the text's terms.
@@ -232,7 +232,7 @@ lv_items(Kind, Ss, Items) :-
     lv_regroup(Pairs, Readings, Items).
 
 lv_current(Kind, S, Cur) :-
-    (   reason_live_rewrite(Kind, S, Rs) -> Cur = Rs ; Cur = [S] ).
+    (   rv_rewrite(Kind, S, Rs) -> Cur = Rs ; Cur = [S] ).
 
 lv_regroup([], _, []).
 lv_regroup([S-Cur|Ps], Rs0, [item(S, Cur, R)|Is]) :-
@@ -248,11 +248,7 @@ lv_join(Rs, R) :-
         R = read(All)
     ).
 
-lv_readings(text, Ss, Rs) :- !, rv_text_readings(Ss, Rs).
-lv_readings(prose, Ss, Rs) :- maplist(lv_prose_reading, Ss, Rs).
-
-lv_prose_reading(S, R) :-
-    (   catch(reason_prose(S, T), _, fail), T \== [] -> R = read(T) ; R = refused ).
+lv_readings(text, Ss, Rs) :- rv_text_readings(Ss, Rs).
 
 %% a reading the model has not judged: none of its verdicts, or a wrong one
 %% given under an older minor version
@@ -261,9 +257,7 @@ lv_open(Kind, item(S, _, R)) :-
     \+ lv_judged(Kind, S, RT).
 
 lv_judged(Kind, S, RT) :-
-    (   reason_live_verdict(Kind, S, tagger, tagger)     % the tagger's rewrite: no model asked
-    ->  true
-    ;   reason_live_verdict(Kind, S, RT, right)
+    (   reason_live_verdict(Kind, S, RT, right)
     ->  true
     ;   reason_live_verdict(Kind, S, RT, wrong(M)),
         lv_minor(M)
@@ -307,9 +301,6 @@ Give words, a rewrite or both for a wrong sentence, and neither for a right one.
 
 lv_describe(text,
     'It reads controlled English, one clause a sentence, into Prolog terms: a fact such as own(alice, A) with car(A), a rule (Head :- Body), neg(Fact) for a denial, question(Goal) or question(X, Goal) for a question; a variable is a thing the sentence introduced with a or every. A noun phrase with the (the car) reads as a constant of that name (car), never as a thing an earlier sentence introduced. So a rewrite cannot share one thing between two sentences: say which meaning it keeps, one car for each owner (each sentence with its own a car), or the one shared car as a name.',
-    'noun, adjective, verb, proper') :- !.
-lv_describe(prose,
-    'It normalises plain English prose into Prolog terms: a fact such as own(alice, A) with car(A), a rule (Head :- Body), neg(Fact) for a denial.',
     'noun, adjective, verb, proper').
 
 lv_text_atom(Text, A) :- ( atom(Text) -> A = Text ; atom_codes(A, Text) ).
@@ -320,8 +311,8 @@ lv_text_atom(Text, A) :- ( atom(Text) -> A = Text ; atom_codes(A, Text) ).
 %% and the last answer, each sentence marked read or not, and asks for the
 %% whole list again with each unread sentence said again or left out. A
 %% sentence counts where the grammar ALONE reads it (the reply's sentences
-%% are read with no saved rewrite and no tagger, live mode's own readers
-%% being static). The rounds end when every sentence reads or at
+%% are read with no saved rewrite, live mode's own readers being static).
+%% The rounds end when every sentence reads or at
 %% REASON_LIVE_RESTATE_ROUNDS (3); a round that gets no answer leaves the last
 %% round's sentences. What reads is saved, in the model's order; a reply
 %% with nothing that reads saves nothing.
@@ -509,6 +500,7 @@ lv_repair(Kind, Ss, item(S, _, R0), Words, Rewrite) :-
         lv_readings(Kind, Rewrite, RRs),
         \+ memberchk(refused, RRs)
     ->  retractall(reason_live_rewrite(Kind, S, _)),
+        retractall(reason_live_verdict(Kind, S, tagger, _)),       % an old store's mark (rv_rewrite/3)
         assertz(reason_live_rewrite(Kind, S, Rewrite)),
         lv_count(rewrites)
     ;   true
@@ -535,8 +527,7 @@ lv_teach(Kind, Ss, S, W0, C0, B0) :-
     ).
 
 %% the lexicon fact of a word for reason.pl's readers
-lv_lesson(Kind, S, W, C, B, Fact, [Fact]) :-
-    memberchk(Kind, [text, prose]), !,
+lv_lesson(text, S, W, C, B, Fact, [Fact]) :-
     lv_in_sentence(S, W),
     lv_word_fact(C, W, B, Fact),
     \+ catch(Fact, _, fail).

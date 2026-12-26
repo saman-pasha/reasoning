@@ -26,8 +26,8 @@
 %% and participles English does not make by -ed (`ate', `eaten'), and
 %% lexicon/class.txt -- WordNet's noun.person -- says which nouns are persons.
 %%
-%% WHAT IT WRITES, one lesson line each, in the shapes corpus/spanish.txt
-%% already uses, so that the same reader and the same translator serve:
+%% WHAT IT WRITES, one lesson line each, in the controlled English that
+%% library(reasoning/reason) reads:
 %%
 %%     The feminine noun "casa" means "house".     "casas" is the plural of "casa".
 %%     The masculine noun "problema" means "problem".   "problema" is not feminine.
@@ -70,11 +70,9 @@
 %%
 %% THE FILES ARE DATA AND THE PROGRAM IS THIS ONE FILE, the rule every
 %% generator in the reasoning library follows: nothing of a lesson lives in
-%% the code, and what is written is committed beside the lessons that were
-%% written by hand.
+%% the code, and what is written is committed.
 
 :- use_module(library(reasoning/reason)).
-:- use_module(library(reasoning/normalise)).
 
 %% split_string/4 answers STRINGS, and a "..." literal is codes unless the flag
 %% says otherwise: a token compared with a literal never matched until it did
@@ -94,6 +92,12 @@ cb_prefix(Prefix, S) :- atom_string(A, S), atom_concat(Prefix, _, A).
 cb_suffix(Suffix, S) :- atom_string(A, S), atom_concat(_, Suffix, A).
 
 
+%% $COCOLOG_CORPUS, else the directory this program is in
+cb_corpus_dir(Dir) :- getenv('COCOLOG_CORPUS', Dir), Dir \== '', exists_directory(Dir), !.
+cb_corpus_dir(Dir) :-
+    absolute_file_name(library('reasoning/corpus/build.pl'), F, [access(read)]),
+    file_directory_name(F, Dir).
+
 main :-
     current_prolog_flag(argv, [_|Args]),
     ( Args = [Lang|_] -> true ; Lang = spanish ),
@@ -105,7 +109,7 @@ cb_source(italian, 'apertium-eng-ita.eng-ita.dix', 'apertium-ita.ita.dix', 'aper
 build(Lang) :-
     cb_source(Lang, BiFile, MonoFile, Credit),
     assertz(cb_lang(Lang)),
-    normalise_corpus_dir(Dir),
+    cb_corpus_dir(Dir),
     atomic_list_concat([Dir, '/raw/', BiFile], Bi),
     atomic_list_concat([Dir, '/raw/', MonoFile], Mono),
     atomic_list_concat([Dir, '/raw/en-verbs.txt'], EnVerbs),
@@ -290,9 +294,13 @@ cb_en_regular_past(Base, Past) :-
     ;   atom_concat(Stem, y, Base), atom_concat(Stem, ied, Past) -> true
     ).
 
+%% lexicon/class.txt, a word a line, but the grammar's own words
 cb_read_persons :-
-    normalise_lexicon(class, Words),
-    forall(member(W, Words), assertz(cb_person(W))).
+    cb_corpus_dir(Dir), atom_concat(Dir, '/../lexicon/class.txt', File),
+    read_file_to_codes(File, Codes), atom_codes(Text, Codes),
+    atomic_list_concat(Lines, '\n', Text),
+    forall(( member(W, Lines), W \== '', \+ sub_atom(W, 0, 1, _, '#'), \+ rl_closed(W) ),
+           assertz(cb_person(W))).
 
 %% ---- the bilingual dictionary ----------------------------------------------------
 
@@ -339,7 +347,7 @@ cb_common_word(E, E).
 %% corpus/raw/apertium-eng-ita.eng-ita.dix -> corpus/extra/eng-ita.dix
 cb_supplement(Path, Supp) :-
     file_base_name(Path, Base), atom_concat('apertium-', Rest, Base), atomic_list_concat([Pair|_], '.', Rest),
-    normalise_corpus_dir(Dir), atomic_list_concat([Dir, '/extra/', Pair, '.dix'], Supp).
+    cb_corpus_dir(Dir), atomic_list_concat([Dir, '/extra/', Pair, '.dix'], Supp).
 
 %% e(Direction, Pos, English, Foreign, ForeignTags): one line, one word a side
 cb_bi_line(L, E) :-
@@ -503,29 +511,18 @@ cb_write(Lang, Credit, Entries) :-
     cb_extra(Lang),
     forall(member(E, Entries), cb_entry(E)).
 
-%% THE WORDS APERTIUM DOES NOT CARRY GO HERE AND NOT IN THE HAND LESSON, and
-%% the reason is the TAGGER. `corpus/<language>.txt' is the generator's
-%% corpus -- it draws its lesson shapes from those lines -- so a word added
-%% there changes the training pairs, and `generated/' and `model.rows' must
-%% be regenerated with it, which re-rolls every minority shape the network
-%% learned by the luck of its minimum. Measured: FOUR lines (`perche',
-%% `porque' and the two prepositions meaning `by') took the adjective grid
-%% from 0.60 to 0.25 and put test/tagger.pl RED -- the fifth firing of that
-%% coin toss.
-%%
-%% The VOCABULARY directory is not read by the generator, so a line put here
-%% reaches the translator and the tagger never sees it.
+%% THE WORDS APERTIUM DOES NOT CARRY, or gets wrong: corpus/extra/LANG.txt,
+%% in the lessons' own sentences.
 %%
 %% AND IT IS WRITTEN FIRST, because a lesson says what a word MEANS and what
 %% classes it has and never which meaning belongs to which class, so the
 %% FIRST meaning wins wherever one has to be chosen. Every line here is here
 %% because the dictionary's meaning is wrong or missing, so the hand-written
-%% one belongs in front of it -- and the layering that gives is the one the
-%% project already has: corpus/<language>.txt, then these, then Apertium.
+%% one belongs in front of it: these, then Apertium.
 %% Appended, `The masculine noun "sabato" means "saturday".' lost to the
 %% dictionary's `sabbath' and could not be corrected at all.
 cb_extra(Lang) :-
-    normalise_corpus_dir(Dir),
+    cb_corpus_dir(Dir),
     atomic_list_concat([Dir, '/extra/', Lang, '.txt'], File),
     (   catch(read_file_to_codes(File, Codes), _, fail)
     ->  atom_codes(A, Codes), split_string(A, "\n", " \t\r", Lines),

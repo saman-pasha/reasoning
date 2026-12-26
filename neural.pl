@@ -5,8 +5,8 @@
 %%     ?- neural_pretrained(M), neural_ir(M, 'He smiled shyly.', IR).
 %%     IR = clause(smile, past, pos, pron(3, sg, m), none, [adv(shyly)]).
 %%
-%% TIER 2, clauses only, over library(tensor_expr) and library(torch), as
-%% library(reasoning/tagger) is. It LOADS where torch is absent -- the
+%% TIER 2, clauses only, over library(tensor_expr) and library(torch). It
+%% LOADS where torch is absent -- the
 %% tokens, the copy candidates, the IR as a sequence and back, and the
 %% vocabularies are pure, and test/neural.pl proves them on any box -- and a
 %% goal that touches a tensor then throws torch's existence_error.

@@ -3,7 +3,7 @@
 %%     cocolog -s test/version.pl                    from this repository's root
 %%
 %% CLAUDE.md's rule under "The version" is a rule about HISTORY: a commit
-%% that changes the code, corpus/, lexicon/, generated/ or model.rows moves
+%% that changes the code, corpus/, lexicon/ or a shipped network moves
 %% reason_version/3, and a documentation-only commit does not. A case cannot
 %% see a commit, so this holds the half it can:
 %%
