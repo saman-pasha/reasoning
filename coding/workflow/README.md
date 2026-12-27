@@ -72,6 +72,16 @@ failure is preserved as a counterexample. Runs append a JSON line to
 
 `bugyguard.pl` is the tool's CLI; `run_prompt.pl` is kept as an alias. A free-form prompt without a signature line first gets a model-extracted `charter.json` (function, types, description; status `proposed`) and is then converted to the canonical task text planning uses.
 
+Task bundles: `coding/workflow/bugyguard_tasks.pl -- --file bundle.json`
+runs a JSON `{"tasks":[{"prompt":..., "name":..., "charter":..., "sheets":...,
+"method":..., "targets":..., "replace":..., "embed":...}, ...]}` list with
+shared `--write-dir`, `--targets`, `--test-cmd`, `--rollback-on-fail`, cache
+and history options. Each task gets its artifact directory `tasks/task-N/`;
+the bundle writes `report.json`, runs one bundle-level test command, stops on
+the first failed task, and on failure restores the earliest workspace
+snapshots across tasks when rollback is enabled. `workflow_bundle_run/3` is
+the Cocolog entry point; `POST /v1/bugyguard/tasks` is the endpoint route.
+
 The older domain-adapter engine (`workflow.pl` + `domains/*.pl`) is kept as
 concrete state-machine examples (`btree`, `counter`, `mvccs`, ...) and
 regression tests; those domain files are **not** needed for the general

@@ -28,6 +28,11 @@
 %% One function's derivation for the endpoint (the same facts-only method
 %% B path): bridges OpenCode -> endpoint -> generic workflow.
 %%
+%%     workflow_bundle_run(+BundleJson, +Options, -Report)
+%% Run several prompt tasks in order with shared workspace/test options,
+%% one artifact directory per task, a bundle-level test command and
+%% rollback of the earliest workspace snapshots on failure.
+%%
 %% Artifacts (when out(Dir) is given): knowledge.json,
 %% formal_representation.json, transformations.json, proof.json,
 %% execution.json, counterexamples/, counterexample_analysis.json,
@@ -1356,6 +1361,344 @@ take_until_slash([], []).
 wp_pass_json(true, @(true)) :- !.
 wp_pass_json(false, @(false)).
 
+%% ---- task bundle runner -------------------------------------------------
+
+workflow_bundle_run(BundleJson, Options, Report) :-
+    get_time(T0),
+    wp_opt(Options, out, '', Out0),
+    (   Out0 == ''
+    ->  get_time(TO), Ti is round(TO),
+        format(atom(Out), '/tmp/bugyguard-bundle-~d', [Ti])
+    ;   Out = Out0
+    ),
+    wp_ensure_dir(Out),
+    wp_opt(Options, write_dir, '', WriteDir),
+    ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
+    wp_opt(Options, test_cmd, '', TestCmd0),
+    wp_atom_norm(TestCmd0, TestCmd),
+    wp_opt(Options, test_timeout, 120000, TestTimeout0),
+    (   integer(TestTimeout0), TestTimeout0 > 0
+    ->  TestTimeout = TestTimeout0
+    ;   TestTimeout = 120000
+    ),
+    wp_opt(Options, rollback_on_failure, false, Rollback0),
+    wp_bool_norm(Rollback0, Rollback),
+    wp_opt(Options, name, bundle, BundleName),
+    wp_bundle_input_tasks(BundleJson, Tasks, InputError),
+    (   InputError \== ''
+    ->  TasksRun = false,
+        TaskRows = [],
+        OutDirs = [],
+        Requested = 0,
+        Error = InputError
+    ;   length(Tasks, Requested),
+        wp_bundle_run_tasks(Tasks, 1, Options, Out,
+                            TasksRun, TaskRows, OutDirs, Error)
+    ),
+    length(TaskRows, Completed),
+    wp_bundle_collect_snapshots(OutDirs, Snapshots),
+    wp_bundle_sum_usage(TaskRows, Tokens),
+    (   TasksRun == true
+    ->  wp_run_test_cmd(TestCmd, TestTimeout, WriteDir, Out,
+                        TestJson, TestPass, _TestWrongs),
+        ( TestPass == true -> TestsOk = true ; TestsOk = false )
+    ;   TestPass = false,
+        TestsOk = false,
+        wp_bundle_test_skipped(TestCmd, TestTimeout, WriteDir, TestJson)
+    ),
+    ( TasksRun == true, TestsOk == true -> AllPass = true ; AllPass = false ),
+    (   Rollback == true, AllPass == false
+    ->  wp_rollback_workspace(Snapshots, Out, RollbackRows, RolledBack)
+    ;   RollbackRows = [], RolledBack = false
+    ),
+    ( AllPass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    wp_bool_json(Rollback, RollbackJ),
+    wp_bool_json(RolledBack, RolledBackJ),
+    wp_bool_json(TestPass, TestPassJ),
+    wp_bool_json(TasksRun, TasksRunJ),
+    get_time(T1),
+    Total0 is T1 - T0,
+    TotalSec is round(Total0 * 1000) / 1000,
+    QualityJson = json([pass-PassJ, task_count-Requested,
+                        tasks_completed-Completed, tasks_run-TasksRunJ,
+                        tasks-TaskRows, test_pass-TestPassJ, test-TestJson,
+                        rollback_on_failure-RollbackJ,
+                        rolled_back-RolledBackJ, rollback-RollbackRows,
+                        error-Error]),
+    ReportJson = json([tool-bugyguard, kind-bundle, name-BundleName,
+                       pass-PassJ, tasks_requested-Requested,
+                       tasks_completed-Completed, tasks-TaskRows,
+                       test_pass-TestPassJ, test-TestJson,
+                       tokens-Tokens, total_seconds-TotalSec,
+                       rollback_on_failure-RollbackJ,
+                       rolled_back-RolledBackJ, rollback-RollbackRows,
+                       error-Error,
+                       artifacts-json([tasks-'tasks/',
+                                       tests-'tests.json',
+                                       tests_log-'tests.log',
+                                       rollback-'rollback.json'])]),
+    wp_write_json_file(Out, 'report.json', ReportJson),
+    wp_write_json_file(Out, 'tests.json', TestJson),
+    wp_write_json_file(Out, 'rollback.json',
+        json([requested-RollbackJ, rolled_back-RolledBackJ,
+              rows-RollbackRows])),
+    ( Out == '' -> OutS = '' ; OutS = Out ),
+    wp_bundle_history_append(Options, BundleName, QualityJson, Tokens,
+                             TotalSec, Out),
+    Report = wp_report(AllPass, QualityJson, Tokens, bundle, TotalSec, OutS).
+
+wp_bundle_history_append(Options, BundleName, Quality, Tokens,
+                         TotalSec, Out) :-
+    wp_history_file(Options, File),
+    (   memberchk(File, [off, no, false])
+    ->  true
+    ;   get_time(Now),
+        wp_tool_version(Version),
+        wp_json_get(Quality, pass, @(false), PassJ),
+        wp_json_get(Quality, task_count, 0, TaskCount),
+        wp_json_get(Quality, tasks_completed, 0, Completed),
+        wp_json_get(Quality, test_pass, @(false), TestPass),
+        wp_json_get(Quality, rolled_back, @(false), RolledBack),
+        Entry = json([ts-Now, tool-bugyguard, kind-bundle,
+                      version-Version, pass-PassJ, source-bundle,
+                      cache_status-none, task-BundleName,
+                      task_count-TaskCount, tasks_completed-Completed,
+                      test_pass-TestPass, rolled_back-RolledBack,
+                      tokens-Tokens, seconds-TotalSec, artifacts-Out]),
+        wp_ensure_parent_dir(File),
+        json_codes(Entry, Codes),
+        append(Codes, [10], Cs),
+        catch(append_file_from_codes(File, Cs), _, true)
+    ).
+
+wp_bundle_input_tasks(json(Pairs), Tasks, Error) :-
+    (   memberchk(tasks-Tasks0, Pairs),
+        is_list(Tasks0), Tasks0 \== [],
+        forall(member(T, Tasks0), T = json(_))
+    ->  Tasks = Tasks0, Error = ''
+    ;   Tasks = [],
+        Error = 'bundle needs a non-empty "tasks" list of JSON objects'
+    ).
+wp_bundle_input_tasks(_, [], 'bundle must be a JSON object with "tasks"').
+
+wp_bundle_run_tasks([], _, _, _, true, [], [], '').
+wp_bundle_run_tasks([Task|Rest], I, Options, Out,
+                    TasksRun, [Row|Rows], OutDirs, Error) :-
+    wp_bundle_task_run(Task, I, Options, Out,
+                       TaskPass, Row, TaskOut, TaskError),
+    (   TaskPass == true
+    ->  I1 is I + 1,
+        OutDirs = [TaskOut|OutDirs1],
+        wp_bundle_run_tasks(Rest, I1, Options, Out,
+                            TasksRun, Rows, OutDirs1, Error)
+    ;   TasksRun = false,
+        Rows = [],
+        OutDirs = [TaskOut],
+        Error = TaskError
+    ).
+
+wp_bundle_task_run(Task, I, Options, BundleOut,
+                   Pass, Row, TaskOut, Error) :-
+    wp_file(BundleOut, 'tasks', TasksDir),
+    wp_ensure_dir(TasksDir),
+    format(atom(Sub), 'task-~d', [I]),
+    wp_file(TasksDir, Sub, TaskOut),
+    wp_ensure_dir(TaskOut),
+    wp_bundle_task_options(Task, I, Options, TaskOut,
+                           Prompt, Name, TaskOpts, OptError),
+    (   OptError \== ''
+    ->  Pass = false,
+        Error = OptError,
+        Row = json([index-I, prompt-'', name-'', pass- @(false),
+                    error-OptError, artifacts-TaskOut,
+                    tokens-json([calls-0, prompt_tokens-0,
+                                 completion_tokens-0, seconds-0])])
+    ;   catch(workflow_prompt_run(Prompt, TaskOpts, R), E,
+              ( format(atom(Msg), 'task raised ~q', [E]),
+                R = wp_report(false,
+                              json([pass- @(false), faults-[Msg]]),
+                              json([calls-0, prompt_tokens-0,
+                                    completion_tokens-0, seconds-0]),
+                              model, 0, TaskOut) )),
+        R = wp_report(Pass0, TQ, TU, TSrc, TSec, _),
+        Pass = Pass0,
+        Error = '',
+        wp_bool_json(Pass, PassJ),
+        wp_json_get(TQ, proof_pass, @(false), ProofP),
+        wp_json_get(TQ, execution_pass, @(false), ExecP),
+        wp_json_get(TQ, workspace_pass, @(false), WsP),
+        wp_json_get(TQ, test_pass, @(false), TestP),
+        wp_json_get(TQ, edge_cases, 0, Edges),
+        wp_json_get(TQ, applied, [], Applied),
+        wp_json_get(TQ, conflicts, [], Conflicts),
+        wp_json_get(TQ, rolled_back, @(false), RolledBack),
+        Row = json([index-I, prompt-Prompt, name-Name, pass-PassJ,
+                    source-TSrc, artifacts-TaskOut, tokens-TU,
+                    seconds-TSec,
+                    quality-json([proof_pass-ProofP,
+                                  execution_pass-ExecP,
+                                  workspace_pass-WsP,
+                                  test_pass-TestP,
+                                  edge_cases-Edges,
+                                  applied-Applied, conflicts-Conflicts,
+                                  rolled_back-RolledBack])])
+    ).
+
+wp_bundle_task_options(Task, _I, Options, TaskOut,
+                       Prompt, Name, TaskOpts, Error) :-
+    (   Task = json(Pairs),
+        memberchk(prompt-P0, Pairs),
+        ( atom(P0) -> P1 = P0 ; string(P0) -> atom_string(P1, P0) ; fail ),
+        P1 \== ''
+    ->  Prompt = P1,
+        Error = '',
+        wp_bundle_options(Options, Task, TaskOut, Prompt, Name, TaskOpts)
+    ;   Prompt = '', Name = '',
+        TaskOpts = [],
+        Error = 'each task needs a non-empty prompt'
+    ).
+
+wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
+    wp_opt(Options, method, derive, SMethod),
+    wp_bundle_task_value(TaskJson, method, SMethod, Method0),
+    ( memberchk(Method0, [plan, derive]) -> Method = Method0 ; Method = SMethod ),
+    wp_opt(Options, repairs, 2, SRepairs),
+    wp_bundle_task_value(TaskJson, repairs, SRepairs, Repairs0),
+    ( integer(Repairs0), Repairs0 >= 0 -> Repairs = Repairs0 ; Repairs = SRepairs ),
+    wp_opt(Options, targets, [cocolog, python, c], STargets),
+    (   wp_json_get(TaskJson, targets, [], TL0),
+        is_list(TL0), TL0 \== []
+    ->  findall(T, ( member(X, TL0), wp_bundle_target(X, T) ), TargetList),
+        ( TargetList == [] -> Targets = STargets ; Targets = TargetList )
+    ;   Targets = STargets
+    ),
+    (   wp_json_get(TaskJson, name, '', N0),
+        ( atom(N0) -> N1 = N0 ; string(N0) -> atom_string(N1, N0) ; N1 = '' ),
+        N1 \== ''
+    ->  Name = N1
+    ;   catch(dv_task_signature(Prompt, sig(F, _, _)), _, fail)
+    ->  Name = F
+    ;   Name = task
+    ),
+    wp_opt(Options, write_dir, '', WriteDir),
+    wp_opt(Options, replace, false, SReplace0),
+    wp_json_get(TaskJson, replace, SReplace0, Replace0),
+    wp_bool_norm(Replace0, Replace),
+    wp_opt(Options, embed, false, SEmbed0),
+    wp_json_get(TaskJson, embed, SEmbed0, Embed0),
+    wp_bool_norm(Embed0, Embed),
+    wp_opt(Options, cache, auto, CacheMode),
+    wp_opt(Options, cache_dir, '', CacheDir),
+    wp_opt(Options, refresh_cache, false, Refresh0),
+    wp_bool_norm(Refresh0, Refresh),
+    wp_opt(Options, history_file, '', HistFile),
+    Base = [out(TaskOut), method(Method), repairs(Repairs),
+            targets(Targets), name(Name), write_dir(WriteDir),
+            replace(Replace), embed(Embed), cache(CacheMode),
+            cache_dir(CacheDir), refresh_cache(Refresh),
+            history_file(HistFile), test_cmd(''),
+            test_timeout(120000), rollback_on_failure(false)],
+    (   wp_json_get(TaskJson, charter, none, Charter),
+        Charter \== none
+    ->  ChOpt = [charter(Charter)]
+    ;   ChOpt = []
+    ),
+    (   wp_json_get(TaskJson, sheets, none, Sheets),
+        Sheets \== none
+    ->  ShOpt = [sheets(Sheets)]
+    ;   ShOpt = []
+    ),
+    append([Base, ChOpt, ShOpt], TaskOpts).
+
+wp_bundle_task_value(TaskJson, Key, Default, Value) :-
+    ( TaskJson = json(_), wp_json_get(TaskJson, Key, none, V), V \== none
+    ->  Value = V
+    ;   Value = Default
+    ).
+
+wp_bundle_target(X, T) :-
+    ( atom(X) -> A = X ; string(X) -> atom_string(A, X) ; fail ),
+    downcase_atom(A, T),
+    memberchk(T, [cocolog, python, c]).
+
+wp_bundle_test_skipped(Cmd, Timeout, WriteDir,
+    json([configured- @(true), skipped- @(true), pass- @(false),
+          command-Cmd, dir-Dir, exit-0, log-'', timeout_ms-Timeout])) :-
+    ( WriteDir == '' -> Dir = '.' ; Dir = WriteDir ).
+
+wp_bundle_collect_snapshots(OutDirs, Snapshots) :-
+    wp_bundle_merge_dirs(OutDirs, [], Snapshots).
+
+wp_bundle_merge_dirs([], Acc, Acc).
+wp_bundle_merge_dirs([Out|Outs], Acc, Snapshots) :-
+    wp_file(Out, 'backup.json', BF),
+    wp_read_json_file(BF, BJ),
+    wp_json_get(BJ, snapshots, [], Rows),
+    wp_merge_snapshot_rows(Rows, Acc, Acc1),
+    wp_bundle_merge_dirs(Outs, Acc1, Snapshots).
+
+wp_read_json_file(File, Json) :-
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, J) ), _, fail)
+    ->  Json = J
+    ;   Json = json([])
+    ).
+
+wp_merge_snapshot_rows([], Snaps, Snaps).
+wp_merge_snapshot_rows([Row|Rows], Snaps0, Snaps) :-
+    (   wp_snapshot_from_row(Row, Snap)
+    ->  Snap = snap(Path, _, _, _),
+        (   wp_snap_has_path(Snaps0, Path)
+        ->  Snaps1 = Snaps0
+        ;   append(Snaps0, [Snap], Snaps1)
+        )
+    ;   Snaps1 = Snaps0
+    ),
+    wp_merge_snapshot_rows(Rows, Snaps1, Snaps).
+
+wp_snap_has_path(Snaps, Path) :-
+    member(snap(P, _, _, _), Snaps),
+    P == Path,
+    !.
+
+wp_snapshot_from_row(Row, Snap) :-
+    wp_json_get(Row, path, '', Path),
+    Path \== '',
+    wp_json_get(Row, target, '', Target),
+    wp_json_get(Row, file, '', File),
+    wp_json_get(Row, status, none, Status),
+    (   Status == snapshotted
+    ->  wp_json_get(Row, backup, '', Backup),
+        Backup \== '',
+        catch(read_file_to_codes(Backup, Codes), _, fail),
+        Snap = snap(Path, existed(Codes), Target, File)
+    ;   Status == missing
+    ->  Snap = snap(Path, missing, Target, File)
+    ;   Status == unreadable
+    ->  Snap = snap(Path, unreadable, Target, File)
+    ).
+
+wp_bundle_sum_usage(Rows, json([calls-C, prompt_tokens-P,
+                                completion_tokens-Q, seconds-S])) :-
+    wp_bundle_sum_field(Rows, calls, 0, C),
+    wp_bundle_sum_field(Rows, prompt_tokens, 0, P),
+    wp_bundle_sum_field(Rows, completion_tokens, 0, Q),
+    wp_bundle_sum_field(Rows, seconds, 0, S).
+
+wp_bundle_sum_field(Rows, Key, Default, Total) :-
+    findall(V,
+            ( member(Row, Rows),
+              wp_json_get(Row, tokens, json([]), U),
+              wp_json_get(U, Key, Default, V)
+            ),
+            Vs),
+    wp_sum_numbers(Vs, 0, Total).
+
+wp_sum_numbers([], Acc, Acc).
+wp_sum_numbers([V|Vs], Acc, Total) :-
+    ( number(V) -> Acc1 is Acc + V ; Acc1 = Acc ),
+    wp_sum_numbers(Vs, Acc1, Total).
+
 %% ---- workspace snapshot and rollback -----------------------------------
 
 wp_snapshot_workspace(Targets, Name, WriteDir, Out, Snapshots, BackupJson) :-
@@ -1476,7 +1819,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.8.0').
+wp_tool_version('0.9.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

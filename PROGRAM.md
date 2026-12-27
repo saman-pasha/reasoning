@@ -821,6 +821,23 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   the generated file and reported `rolled_back: false`. Test
   `test/workflow.pl` covers restore, new-file removal, no-rollback, and
   passing-run no-rollback.
+- **Bugyguard task bundles (VP-12, 2026-12-28)**: `workflow_bundle_run/3`
+  runs an ordered `{"tasks":[...]}` list with shared workspace/test options
+  and per-task prompt/name/method/repairs/targets/charter/sheets/replace/embed
+  overrides. Each task gets its own artifacts under `tasks/task-N/`; the
+  bundle writes `report.json`, runs one bundle-level `test_cmd`, stops on the
+  first failed task, and on failure with `rollback_on_failure` restores the
+  earliest workspace snapshot across all tasks (restoring pre-existing files
+  and removing newly created ones) and writes `rollback.json`. History logs
+  each task and a `kind: bundle` summary. New CLI `bugyguard_tasks.pl
+  --file FILE`, endpoint `POST /v1/bugyguard/tasks`, and docs/tests. Live
+  endpoint check (`~/cocolog-bench/bugyguard-bundle-20261228-011123/`):
+  supplied-sheet `double`+`triple` bundle passed 2/2 tasks, wrote both files,
+  test passed, 0 model calls, task artifacts/report present; failing bundle
+  test with `replace`+`rollback_on_failure` restored the original `double.py`,
+  removed new `triple.py`, reported `rolled_back: true` with 2 rollback rows;
+  CLI bundle exited 0 with 2/2 tasks and both files. History recorded task
+  runs plus bundle summaries (pass true and pass false/rolled_back true).
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

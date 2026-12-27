@@ -3731,7 +3731,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.8.0',
+    ResponseJson = json([tool-bugyguard, version-'0.9.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
@@ -3744,6 +3744,76 @@ ep_code_run(Body, ResponseJson) :-
                          written-Written, applied-Applied,
                          conflicts-Conflicts,
                          charter-CharterOut, files-Files]).
+
+%% ---- bugyguard task bundle route: POST /v1/bugyguard/tasks ------------
+
+ep_tasks_page(Request, Reply) :-
+    catch(ep_tasks_handle(Request, Reply), Error,
+          ( format(user_error, "endpoint tasks: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_tasks_handle(Request, Reply) :-
+    (   \+ ep_token_ok(Request)
+    ->  ep_error_reply(Request, 401,
+                       'Authorization: Bearer TOKEN is required', Reply)
+    ;   Request = request(_, _, _, _, _, BodyCodes),
+        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
+                   json_parse(SafeCodes, Body)), _, fail)
+        ->  ep_tasks_body(Request, Body, Reply)
+        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
+        )
+    ).
+
+ep_tasks_body(Request, Body, Reply) :-
+    catch(( ep_tasks_run(Body, ResponseJson),
+            json_codes(ResponseJson, Codes) ),
+          Error,
+          ( format(atom(Message), 'tasks failed: ~q', [Error]),
+            json_codes(json([ok- @(false), error-Message]), Codes) )),
+    ep_code_reply(Request, 200, Codes, Reply).
+
+ep_tasks_run(Body, ResponseJson) :-
+    ep_code_targets(Body, Targets),
+    ep_code_method(Body, Method),
+    ep_code_repairs(Body, Repairs),
+    ep_code_name(Body, Name),
+    ep_code_write_dir(Body, WriteDir),
+    ep_code_replace(Body, Replace),
+    ep_code_embed(Body, Embed),
+    ep_code_rollback(Body, Rollback),
+    ep_code_cache(Body, Cache, Refresh),
+    ep_code_test(Body, TestCmd, TestTimeout),
+    ep_json_get(Body, tasks, Tasks),
+    ep_restate_backend,
+    ep_code_out_dir(Dir),
+    Options = [out(Dir), method(Method), repairs(Repairs),
+               targets(Targets), name(Name), write_dir(WriteDir),
+               replace(Replace), embed(Embed),
+               rollback_on_failure(Rollback), cache(Cache),
+               refresh_cache(Refresh), test_cmd(TestCmd),
+               test_timeout(TestTimeout)],
+    Bundle = json([tasks-Tasks]),
+    workflow_bundle_run(Bundle, Options, Report),
+    Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
+    ep_code_get(Quality, tasks, [], TaskRows),
+    ep_code_get(Quality, task_count, 0, TaskCount),
+    ep_code_get(Quality, tasks_completed, 0, TaskCompleted),
+    ep_code_get(Quality, test_pass, @(false), TestPassOut),
+    ep_code_get(Quality, test, json([]), TestOut),
+    ep_code_get(Quality, rolled_back, @(false), RolledBackOut),
+    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.9.0',
+                         ok-PassJ,
+                         tasks_requested-TaskCount,
+                         tasks_completed-TaskCompleted,
+                         tasks-TaskRows,
+                         test_pass-TestPassOut, test-TestOut,
+                         rolled_back-RolledBackOut,
+                         rollback_on_failure-RollbackJ,
+                         quality-Quality, tokens-Usage,
+                         total_seconds-TotalSec, artifacts-Dir,
+                         write_dir-WriteDir]).
 
 ep_code_prompt(Body, Prompt) :-
     (   ep_json_get(Body, prompt, P0), atom(P0), P0 \== ''
@@ -4006,3 +4076,11 @@ httpd_page('/v1/bugyguard/code', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
 httpd_page('/v1/bugyguard/code', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+
+httpd_page('/v1/bugyguard/tasks', Request, Reply) :-
+    Request = request(post, _, _, _, _, _),
+    ep_tasks_page(Request, Reply).
+httpd_page('/v1/bugyguard/tasks', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/v1/bugyguard/tasks', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
