@@ -28,30 +28,185 @@ workflow_repo_task_run(Spec, Options, Report) :-
     ->  rt_fail_report(TStart, Out, Id, Obj, Repo, DryJ, Error, Report)
     ;   Prep = prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                    BundleJson, BundleOpts, GitBefore, Selection, AccInfo,
-                   RunInfo),
+                   RunInfo, RepairTotal),
         wp_json_get(RunInfo, target_workspace, WriteDir, TargetWorkspace),
         catch(rt_discover(Repo, TargetWorkspace, Spec, BundleJson, DiscoveryJson), _,
               DiscoveryJson = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]])),
         wp_write_json_file(Out, 'discovery.json', DiscoveryJson),
-        catch(workflow_bundle_run(BundleJson, BundleOpts, BR), E,
-              ( format(atom(Msg), 'bundle raised ~q', [E]),
-                BR = wp_report(false,
-                               json([pass- @(false), faults-[Msg]]),
-                               json([calls-0, prompt_tokens-0,
-                                     completion_tokens-0, seconds-0]),
-                               bundle, 0, Out) )),
-        %% Bundle tokens are authoritative for both task and test model calls.
+        Ctx = rt_ctx(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+                     BundleJson, BundleOpts, GitBefore, Selection,
+                     AccInfo, RunInfo, DiscoveryJson),
+        Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
+        rt_run_attempt(Ctx, Out, 1, RepairTotal, [], 0, Zero, Result),
+        Result = rt_result(Pass, BQ, AcceptanceJson, TotalUsage,
+                           RepairsAcc, RepairsUsed, _Error),
+        reverse(RepairsAcc, Attempts),
+        RepairsJson = json([requested-RepairTotal, used-RepairsUsed,
+                            attempts-Attempts]),
+        wp_write_json_file(Out, 'repairs.json', RepairsJson),
         rt_git_info(Repo, GitAfter),
-        BR = wp_report(BPass, BQ, BUsage, _BSrc, _BSec, _BOut),
-        rt_build_acceptance(Out, AccInfo, BQ, AcceptanceJson),
-        wp_write_json_file(Out, 'acceptance.json', AcceptanceJson),
-        wp_json_get(AcceptanceJson, pass, @(false), AccPassJ),
-        ( BPass == true, AccPassJ == @(true) -> Pass = true ; Pass = false ),
         rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                          BundleJson, Selection, DiscoveryJson,
                          AcceptanceJson, GitBefore, GitAfter, Pass, BQ,
-                         BUsage, RunInfo, TStart, Report)
+                         TotalUsage, RunInfo, TStart, Report)
     ).
+
+rt_run_attempt(Ctx, Out, AttemptNo, Left, AccRev, Used, PriorUsage, Result) :-
+    Ctx = rt_ctx(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+                 BundleJson, BundleOpts, GitBefore, Selection,
+                 AccInfo, RunInfo, DiscoveryJson),
+    catch(workflow_bundle_run(BundleJson, BundleOpts, BR), E,
+          ( format(atom(Msg), 'bundle raised ~q', [E]),
+            BR = wp_report(false,
+                           json([pass- @(false), faults-[Msg]]),
+                           json([calls-0, prompt_tokens-0,
+                                 completion_tokens-0, seconds-0]),
+                           bundle, 0, Out) )),
+    BR = wp_report(BPass, BQ, BUsage, _BSrc, _BSec, _BOut),
+    rt_build_acceptance(Out, AccInfo, BQ, AcceptanceJson),
+    wp_write_json_file(Out, 'acceptance.json', AcceptanceJson),
+    wp_json_get(AcceptanceJson, pass, @(false), AccPassJ),
+    ( BPass == true, AccPassJ == @(true) -> Pass = true ; Pass = false ),
+    (   Pass == false, Left > 0,
+        catch(rt_repair_plan(BQ, AcceptanceJson, TaskIdx, TaskRow,
+                             FailingTest), _, fail)
+    ->  rt_repair_attempt(AttemptNo, TaskIdx, TaskRow, FailingTest,
+                          Outcome, RepairUsage, RepairJson),
+        Acc1 = [RepairJson|AccRev],
+        Used1 is Used + 1,
+        rt_usage_add(PriorUsage, BUsage, U1),
+        rt_usage_add(U1, RepairUsage, UsageSoFar),
+        (   Outcome = repaired(ReplyJ, _Faults)
+        ->  rt_task_artifacts(BQ, TaskDirs),
+            wp_bundle_collect_snapshots(TaskDirs, Snaps),
+            wp_rollback_workspace(Snaps, Out, _RollRows, _Rolled),
+            rt_update_bundle_sheets(BundleJson, TaskIdx, ReplyJ,
+                                    BundleJson2),
+            Ctx2 = rt_ctx(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+                          BundleJson2, BundleOpts, GitBefore, Selection,
+                          AccInfo, RunInfo, DiscoveryJson),
+            Left1 is Left - 1,
+            AttemptNo1 is AttemptNo + 1,
+            rt_run_attempt(Ctx2, Out, AttemptNo1, Left1, Acc1, Used1,
+                           UsageSoFar, Result)
+        ;   Result = rt_result(false, BQ, AcceptanceJson, UsageSoFar,
+                               Acc1, Used1, '')
+        )
+    ;   rt_usage_add(PriorUsage, BUsage, TotalUsage),
+        Result = rt_result(Pass, BQ, AcceptanceJson, TotalUsage,
+                           AccRev, Used, '')
+    ).
+
+rt_repair_plan(BQ, AcceptanceJson, TaskIdx, TaskRow, FailingTest) :-
+    wp_json_get(BQ, tasks, [], Rows),
+    Rows \== [],
+    wp_json_get(BQ, task_count, 0, Req),
+    wp_json_get(BQ, tasks_completed, 0, Comp),
+    Req =:= Comp,
+    length(Rows, Comp),
+    forall(member(R, Rows),
+           wp_json_get(R, pass, @(false), @(true))),
+    rt_failing_check(AcceptanceJson, BQ, Cmd, Exit, Log, Tail, Chars),
+    FailingTest = json([configured- @(true), pass- @(false),
+                        command-Cmd, dir-'', exit-Exit, log-Log,
+                        log_chars-Chars, log_tail-Tail, timeout_ms-0]),
+    (   Rows = [RowOnly]
+    ->  TaskRow = RowOnly,
+        wp_json_get(TaskRow, index, 1, TaskIdx)
+    ;   format(atom(Search), '~w ~w', [Cmd, Tail]),
+        findall(I-R,
+                ( nth1(I, Rows, R),
+                  rt_task_row_matches(R, Search)
+                ),
+                Matches),
+        Matches = [TaskIdx-TaskRow]
+    ).
+
+rt_failing_check(AcceptanceJson, _BQ, Cmd, Exit, Log, Tail, Chars) :-
+    wp_json_get(AcceptanceJson, checks, [], Checks),
+    member(C, Checks),
+    wp_json_get(C, pass, @(false), @(false)),
+    !,
+    wp_json_get(C, command, '', Cmd0), rt_atom(Cmd0, Cmd),
+    wp_json_get(C, exit, 0, Exit),
+    wp_json_get(C, log, '', Log0), rt_atom(Log0, Log),
+    wp_json_get(C, log_tail, '', Tail0), rt_atom(Tail0, Tail),
+    wp_json_get(C, log_chars, 0, Chars).
+rt_failing_check(_AcceptanceJson, BQ, Cmd, Exit, Log, Tail, Chars) :-
+    wp_json_get(BQ, test, json([]), Test),
+    wp_json_get(Test, pass, @(false), @(false)),
+    wp_json_get(Test, command, '', Cmd0), rt_atom(Cmd0, Cmd),
+    wp_json_get(Test, exit, 0, Exit),
+    wp_json_get(Test, log, '', Log0), rt_atom(Log0, Log),
+    wp_json_get(Test, log_tail, '', Tail0), rt_atom(Tail0, Tail),
+    wp_json_get(Test, log_chars, 0, Chars).
+
+rt_task_row_matches(Row, Search) :-
+    wp_json_get(Row, name, '', Name0),
+    rt_atom(Name0, Name),
+    Name \== '',
+    sub_atom(Search, _, _, _, Name).
+
+rt_repair_attempt(AttemptNo, TaskIdx, TaskRow, FailingTest,
+                  Outcome, RepairUsage, RepairJson) :-
+    wp_json_get(TaskRow, prompt, '', Prompt0), rt_atom(Prompt0, Prompt),
+    wp_json_get(TaskRow, name, '', Name0), rt_atom(Name0, Name),
+    wp_json_get(TaskRow, artifacts, '', TaskOut0), rt_atom(TaskOut0, TaskOut),
+    wp_stats(Sb),
+    get_time(Tb),
+    (   catch(wp_repair_ask(Prompt, [name(Name)], TaskOut, FailingTest, O),
+              E, ( format(atom(Msg), 'repair raised ~w', [E]),
+                   O = rejected([Msg], none) ))
+    ->  Outcome = O
+    ;   Outcome = rejected(['repair call failed'], none)
+    ),
+    wp_stats(Sa),
+    get_time(Ta),
+    wp_usage(Sb, Sa, Tb, Ta, RepairUsage, _Sec),
+    (   Outcome = repaired(ReplyJ, Faults)
+    ->  AccJ = @(true), ReplyVal = ReplyJ
+    ;   Outcome = rejected(Faults, ReplyVal),
+        AccJ = @(false)
+    ),
+    RepairJson = json([attempt-AttemptNo, accepted-AccJ,
+                       task-TaskIdx, name-Name, faults-Faults,
+                       reply-ReplyVal, test-FailingTest]).
+
+rt_update_bundle_sheets(BundleJson, TaskIdx, ReplyJ, BundleJson2) :-
+    wp_json_get(BundleJson, tasks, [], Tasks),
+    nth1(TaskIdx, Tasks, Task0),
+    wp_json_replace(Task0, sheets, ReplyJ, Task1),
+    wp_json_replace(Task1, method, plan, Task2),
+    rt_replace_at(TaskIdx, Tasks, Task2, Tasks2),
+    wp_json_replace(BundleJson, tasks, Tasks2, BundleJson2).
+
+rt_replace_at(1, [_|Xs], X, [X|Xs]) :- !.
+rt_replace_at(I, [H|Xs], X, [H|Ys]) :-
+    I > 1, I1 is I - 1,
+    rt_replace_at(I1, Xs, X, Ys).
+
+rt_task_artifacts(BQ, Dirs) :-
+    wp_json_get(BQ, tasks, [], Rows),
+    findall(D,
+            ( member(Row, Rows),
+              wp_json_get(Row, artifacts, '', D0),
+              rt_atom(D0, D), D \== ''
+            ),
+            Dirs).
+
+rt_usage_add(A, B, C) :-
+    wp_json_get(A, calls, 0, C1),
+    wp_json_get(B, calls, 0, C2),
+    wp_json_get(A, prompt_tokens, 0, P1),
+    wp_json_get(B, prompt_tokens, 0, P2),
+    wp_json_get(A, completion_tokens, 0, Q1),
+    wp_json_get(B, completion_tokens, 0, Q2),
+    wp_json_get(A, seconds, 0, S1),
+    wp_json_get(B, seconds, 0, S2),
+    Calls is C1 + C2, Prompt is P1 + P2,
+    Completion is Q1 + Q2, Sec is S1 + S2,
+    C = json([calls-Calls, prompt_tokens-Prompt,
+              completion_tokens-Completion, seconds-Sec]).
 
 rt_fail_report(TStart, Out, Id, Obj, Repo, DryJ, Error, Report) :-
     get_time(TEnd),
@@ -100,6 +255,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
     wp_json_get(QualityJson, git, json([]), GitOut),
     wp_json_get(QualityJson, git_committed, @(false), GitCommitted),
     wp_json_get(QualityJson, patch, json([]), PatchJson),
+    wp_json_get(QualityJson, repairs, json([]), RepairsJson),
     wp_json_get(QualityJson, test_pass, @(false), TestPass),
     wp_json_get(QualityJson, rolled_back, @(false), RolledBack),
     wp_json_get(QualityJson, tasks_requested, 0, Req),
@@ -120,6 +276,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                     test_cmd-TestCmd, commit_message-CommitMsg,
                     selection-Selection, discovery-DiscoveryJson,
                     acceptance-AcceptanceJson, patch-PatchJson,
+                    repairs-RepairsJson,
                     tasks_requested-Req, tasks_completed-Comp]),
     wp_write_json_file(Out, 'charter.json', Charter),
     wp_write_json_file(Out, 'selection.json', Selection),
@@ -138,7 +295,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                      bundle_pass-PassJ, test_pass-TestPass,
                      rolled_back-RolledBack, git_committed-GitCommitted,
                      commit_message-CommitMsg, git-GitOut,
-                     patch-PatchJson,
+                     patch-PatchJson, repairs-RepairsJson,
                      tokens-Usage, total_seconds-TotalSec, error-Error,
                      artifacts-ArtifactsJson]),
     wp_write_json_file(Out, 'task.json', TaskJson).
@@ -166,6 +323,7 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
     wp_json_get(AcceptanceJson, count, 0, AccCount),
     wp_json_get(AcceptanceJson, failed, 0, AccFailed),
     rt_patch_json(Out, PatchOut),
+    rt_repairs_json(Out, RepairsOut),
     ( HeadA \== '', HeadB == HeadA, BranchB == BranchA, StatusB == StatusA
     -> TargetUnchanged = true
     ; TargetUnchanged = false
@@ -193,7 +351,7 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
                         test-TestOut, rolled_back-RolledBack,
                         rollback-RollbackRows, git-GitOut,
                         git_committed-GitCommitted, limits-LimitsOut,
-                        patch-PatchOut,
+                        patch-PatchOut, repairs-RepairsOut,
                         bundle_pass-BundlePass, error-Error,
                         tokens-Usage, total_seconds-TotalSec,
                         artifacts-Out]).
@@ -212,6 +370,16 @@ rt_patch_json(Out, PatchJson) :-
         wp_write_json_file(Out, 'patch.json', PatchJson)
     ).
 
+rt_repairs_json(Out, RepairsJson) :-
+    wp_file(Out, 'repairs.json', RF),
+    (   catch(( exists_file(RF), read_file_to_codes(RF, Codes),
+                atom_codes(A, Codes), json_parse(A, J),
+                J = json(_) ), _, fail)
+    ->  RepairsJson = J
+    ;   RepairsJson = json([requested-0, used-0, attempts-[]]),
+        wp_write_json_file(Out, 'repairs.json', RepairsJson)
+    ).
+
 rt_closure_artifacts(DryJ, json(ArtRows)) :-
     Base = [charter-'charter.json',
             selection-'selection.json',
@@ -225,7 +393,8 @@ rt_closure_artifacts(DryJ, json(ArtRows)) :-
             rollback-'rollback.json',
             patch-'changes.patch',
             patch_metadata-'patch.json'],
-    ( DryJ == @(true) -> ArtRows = [work-'work/'|Base] ; ArtRows = Base ).
+    ArtRows0 = [repairs-'repairs.json'|Base],
+    ( DryJ == @(true) -> ArtRows = [work-'work/'|ArtRows0] ; ArtRows = ArtRows0 ).
 
 %% ---- preparation -------------------------------------------------------
 
@@ -264,7 +433,7 @@ rt_request_dry_run(Spec, Options, DryRun) :-
 rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
          prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
               BundleJson, BundleOpts, GitBefore, Selection, AccInfo,
-              RunInfo)) :-
+              RunInfo, RepairTotal)) :-
     rt_need(Repo \== '', 'task requires "repo"'),
     rt_need(exists_directory(Repo), 'repository directory does not exist'),
     rt_need(rt_git_info(Repo, GitBefore),
@@ -319,7 +488,9 @@ rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
     wp_bool_json(DryRun, DryJ),
     RunInfo = json([dry_run-DryJ, work_repo-WorkRepo,
                     target_workspace-TargetWriteDir,
-                    workspace-WriteDir, patch_apply_dir-ApplyDir]).
+                    workspace-WriteDir, patch_apply_dir-ApplyDir]),
+    wp_json_get(Spec, test_repairs, 0, TR0),
+    ( integer(TR0), TR0 > 0 -> RepairTotal = TR0 ; RepairTotal = 0 ).
 
 rt_spec_bool(Spec, Key, Default, B) :-
     ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).

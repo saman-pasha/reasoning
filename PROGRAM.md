@@ -1089,6 +1089,34 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   apply and commit, conflict refusal, new/existing-file rollback, dirty target
   refusal, inherited subdirectory `apply_dir`, apply review acceptance and
   rejection, and CLI execution/options.
+- **Bugyguard repository task acceptance repair (VP-28, 2026-12-28)**:
+  repository task specs now honor `test_repairs(N)`. When all tasks derive and
+  pass but the bundle test/acceptance matrix fails, the runner extracts the
+  failing check command/exit/log tail, chooses the single task (or the task
+  named in the failing command/log), restores task snapshots, asks the model
+  only for corrected method-A fact sheets through the existing bounded
+  `test_repairs` repair question, validates them with the plan rules, updates
+  that task's sheets, and reruns the bundle/acceptance in the same workspace
+  (clone for dry-run or target repo) up to the budget. Accepted attempts rerun
+  and commit if requested; rejected attempts leave the run failed and still
+  count the model call. `repairs.json` records requested/used attempts, task,
+  faults, reply and failing test evidence; repairs are embedded in
+  `task.json`/charter/quality and endpoint response/CLI output, repair calls
+  are added to task tokens/usage, and independent review checks
+  `repairs_artifact` against the closure and final acceptance. Tool version
+  `0.22.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-repo-repair-20261228-022431/`): dry-run repo task
+  with supplied wrong `positive_even` formula `n > 0` failed the external test
+  asserting `positive_even(3)` is false; the model returned
+  `(n > 0) and ((n rem 2) == 0)` with examples, attempt 1 was accepted,
+  rerun passed (`ok: true`, `dry_run: true`, `test_pass: true`), repairs
+  requested/used 1, attempts 1 accepted, faults empty, usage calls 1,
+  generated file contained `_rem(n, 2) == 0`, target HEAD stayed unchanged and
+  clean, and review accepted 35/35 checks including `repairs_artifact` and
+  `acceptance_checks`. Unit tests cover accepted dry-run repair, rejected
+  repair with counted call and faults, zero repair budget with no call, and
+  normal repository repair that removes the failed file, reruns, commits the
+  corrected file, and reviews with `repairs_artifact`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -1110,7 +1110,8 @@ rv_repo_task_checks(Dir, TaskJ, C0, C1) :-
     rv_check_repo_revision(Dir, TaskJ, C8, C9),
     rv_check_repo_patch(Dir, TaskJ, C9, C10),
     rv_check_repo_dry_run(Dir, TaskJ, C10, C11),
-    rv_check_repo_bundle(Dir, C11, C1).
+    rv_check_repo_repairs(Dir, TaskJ, C11, C12),
+    rv_check_repo_bundle(Dir, C12, C1).
 
 rv_check_repo_closure(Dir, TaskJ, C0, C1) :-
     rv_run_file(Dir, 'report.json', RF),
@@ -1272,6 +1273,26 @@ rv_check_repo_patch(Dir, TaskJ, C0, C1) :-
     ;   B = false, D = 'task closure patch missing or disagrees with artifact'
     ),
     rv_add(C0, 'patch_closure', B, D, C1).
+
+rv_check_repo_repairs(Dir, TaskJ, C0, C1) :-
+    rv_run_file(Dir, 'repairs.json', RF),
+    wp_json_get(TaskJ, repairs, json([]), TR),
+    (   rv_read_json(RF, RJ), RJ == TR, RJ = json(_),
+        wp_json_get(RJ, requested, -1, Req),
+        wp_json_get(RJ, used, -1, Used),
+        integer(Req), integer(Used), Req >= 0, Used >= 0, Used =< Req,
+        wp_json_get(RJ, attempts, [], Att),
+        is_list(Att), length(Att, NA), NA =:= Used,
+        (   Used > 0,
+            wp_json_get(TaskJ, pass, @(false), @(true))
+        ->  last(Att, Last),
+            wp_json_get(Last, accepted, @(false), @(true))
+        ;   true
+        )
+    ->  B = true, D = 'repair log agrees with closure and final acceptance'
+    ;   B = false, D = 'repair log missing, inconsistent, or accepted repair not final'
+    ),
+    rv_add(C0, 'repairs_artifact', B, D, C1).
 
 rv_check_repo_dry_run(_Dir, TaskJ, C0, C1) :-
     wp_json_get(TaskJ, dry_run, @(false), DryJ),

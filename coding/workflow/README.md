@@ -105,6 +105,15 @@ test files and dependency/build manifests. `acceptance` runs the base
 `test_cmd` plus extra commands/named `{cmd, expect_exit}` checks before commit
 through a generated wrapper, recording per-check logs and pass/fail in
 `acceptance.json`; any failed check fails the task and skips commit.
+`test_repairs(N)` repairs a repository task whose tasks derived but whose
+external test/acceptance matrix failed: the failing check command/exit/log
+tail drives the same bounded fact-repair question (model supplies corrected
+method-A sheets only), task snapshots restore the workspace, corrected sheets
+update the failing task (single task or one matched by name in the failing
+output), and the bundle/acceptance reruns up to the budget; accepted attempts
+can commit, rejected attempts leave the task failed and still count the call.
+`repairs.json` records requested/used attempts and failing evidence; closure,
+charter, quality and endpoint/CLI expose `repairs`.
 `dry_run: true` / `patch_only: true` (or Workflow option `dry_run(true)`)
 requires a clean target repository, clones it to `<artifacts>/work/repo`,
 maps the workspace and relative `write_dir` into the clone, and runs the
