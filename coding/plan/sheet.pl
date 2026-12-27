@@ -468,8 +468,36 @@ pls_norm_codes([33, 61|Cs], none, [33,61|Out]) :- !,
     pls_norm_codes(Cs, none, Out).
 pls_norm_codes([33|Cs], none, Out) :- !,
     append([32,110,111,116,32], Rest, Out), pls_norm_codes(Cs, none, Rest).
+pls_norm_codes([C|Cs], none, Out) :-
+    pls_word_code(C), !,
+    pls_norm_take([C|Cs], W, Rest),
+    pls_norm_word(W, Rest, Out).
 pls_norm_codes([C|Cs], none, [C|Out]) :-
     pls_norm_codes(Cs, none, Out).
+
+pls_norm_take([C|Cs], [C|Ws], Rest) :-
+    pls_word_code(C), !,
+    pls_norm_take(Cs, Ws, Rest).
+pls_norm_take(Cs, [], Cs).
+
+pls_norm_word(W, Rest, Out) :-
+    (   Rest = [46|R1],
+        pls_norm_take(R1, W2, R2),
+        memberchk(W2, [[108,101,110], [108,101,110,103,116,104], [115,105,122,101]])
+    ->  (   R2 = [40, 41|R3] -> R = R3 ; R = R2 ),
+        append([108,101,110,40], W, T0),
+        append(T0, [41], Pre),
+        append(Pre, Out1, Out),
+        pls_norm_codes(R, none, Out1)
+    ;   W == [84,114,117,101]
+    ->  append([116,114,117,101], Out1, Out),
+        pls_norm_codes(Rest, none, Out1)
+    ;   W == [70,97,108,115,101]
+    ->  append([102,97,108,115,101], Out1, Out),
+        pls_norm_codes(Rest, none, Out1)
+    ;   append(W, Out1, Out),
+        pls_norm_codes(Rest, none, Out1)
+    ).
 
 %% The formula text of a JSON number, boolean, or array of these.
 pls_json_text(N, T) :- number(N), !, format(atom(T), '~w', [N]).
