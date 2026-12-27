@@ -23,6 +23,8 @@
 :- use_module(library(os)).
 :- use_module(library(process)).
 
+:- discontiguous cb_run_kind/8.
+
 workflow_campaign_run(Spec, Options, Report) :-
     get_time(T0),
     cb_out_dir(Options, Out),
@@ -66,12 +68,13 @@ cb_build(Spec, Options, _Out, Plan) :-
     ; string(Name0) -> atom_string(Name, Name0)
     ; Name = campaign
     ),
-    wp_json_get(Spec, tasks, [], Tasks),
-    (   is_list(Tasks), Tasks \== [],
-        forall(member(T, Tasks), T = json(_))
+    wp_json_get(Spec, tasks, [], TasksRaw),
+    (   is_list(TasksRaw), TasksRaw \== [],
+        forall(member(T, TasksRaw), T = json(_))
     ->  true
     ;   throw(cb_error('campaign requires a non-empty "tasks" list'))
     ),
+    cb_expand_tasks(TasksRaw, Tasks),
     wp_json_get(Spec, repeat, 1, Rep0),
     ( integer(Rep0), Rep0 >= 1 -> RepSpec = Rep0 ; RepSpec = 1 ),
     wp_opt(Options, repeat, none, RepOpt),
@@ -100,6 +103,7 @@ cb_run(Plan, Out, T0, Report) :-
     Plan = cb_plan(Name, Repeat, Tasks, Review, CacheMode, BaselineFile),
     cb_run_all(Repeat, Tasks, Review, CacheMode, Out, Rows),
     cb_task_summaries(Tasks, Rows, Summaries),
+    cb_pairs(Summaries, Pairs),
     cb_totals(Rows, Totals),
     cb_baseline(BaselineFile, Summaries, Totals, BaselineJson),
     length(Rows, TotalTasks),
@@ -127,7 +131,8 @@ cb_run(Plan, Out, T0, Report) :-
                          pass-PassJ, repeat-Repeat, task_count-TaskCount,
                          total_tasks-TotalTasks, passed-Passed,
                          failed-Failed, review-RevJ, cache-CacheJ,
-                         tasks-Summaries, rows-Rows, totals-Totals,
+                         tasks-Summaries, pairs-Pairs,
+                         rows-Rows, totals-Totals,
                          baseline-BaselineJson, tokens-TotalTokens,
                          wall_seconds-WallSec, total_seconds-WallSec,
                          artifacts-json([campaign-'campaign.json',
@@ -175,24 +180,69 @@ cb_task_kind(Task, Kind) :-
     ->  Kind = 'repo-task'
     ;   K == prompt
     ->  Kind = prompt
+    ;   K == pair
+    ->  Kind = pair
+    ;   K == m
+    ->  Kind = m
     ;   ( rt_present(Task, repo, _) ; rt_present(Task, repository, _) )
     ->  Kind = 'repo-task'
     ;   Kind = prompt
     ),
     !.
 
+cb_expand_tasks([], []).
+cb_expand_tasks([Task|Tasks], Out) :-
+    cb_task_kind(Task, Kind),
+    (   Kind == pair
+    ->  cb_expand_pair(Task, PairTasks)
+    ;   PairTasks = [Task]
+    ),
+    cb_expand_tasks(Tasks, Rest),
+    append(PairTasks, Rest, Out).
+
+cb_expand_pair(Task, [ETask, MTask]) :-
+    wp_json_get(Task, name, '', N0), cb_atom(N0, Name),
+    ( Name == '' -> format(atom(Name1), 'pair', []) ; Name1 = Name ),
+    wp_json_get(Task, prompt, '', P0), cb_atom(P0, Prompt),
+    wp_json_get(Task, m_prompt, '', MP0), cb_atom(MP0, MPrompt0),
+    ( MPrompt0 == '' -> MPrompt = Prompt ; MPrompt = MPrompt0 ),
+    wp_json_get(Task, language, python, L0), cb_atom(L0, Language),
+    cb_pair_m_path(Task, Language, MPath),
+    wp_json_get(Task, test_cmd, '', TC0), cb_atom(TC0, TestCmd),
+    ( TestCmd == '' -> throw(cb_error('pair task requires "test_cmd"')) ; true ),
+    wp_json_get(Task, m_system, '', Sys0), cb_atom(Sys0, MSystem),
+    wp_json_get(Task, test_timeout, 120000, Timeout),
+    %% build E task by replacing kind and name
+    wp_json_replace(Task, kind, prompt, ETask1),
+    wp_json_replace(ETask1, name, Name1, ETask),
+    MTask = json([kind-m, name-Name1, prompt-MPrompt,
+                  language-Language, path-MPath, test_cmd-TestCmd,
+                  system-MSystem, test_timeout-Timeout]).
+
+cb_pair_m_path(Task, Language, Path) :-
+    wp_json_get(Task, m_path, '', P0), cb_atom(P0, P),
+    (   P \== ''
+    ->  Path = P
+    ;   wp_json_get(Task, paths, json(Pairs), _),
+        memberchk(Language-P1, Pairs),
+        cb_atom(P1, P2), P2 \== ''
+    ->  Path = P2
+    ;   Path = 'solution.py'
+    ).
+
 cb_run_kind(prompt, Task, I, R, TaskOut, Review, CacheMode, Row) :-
     wp_json_get(Task, prompt, '', P0),
     cb_atom(P0, Prompt),
     ( Prompt \== '' -> true ; throw(cb_error('campaign prompt task needs "prompt"')) ),
     BaseOpts = [out(TaskOut), history_file(off), cache(CacheMode)],
-    wp_bundle_options(BaseOpts, Task, TaskOut, Prompt, Name, TaskOpts),
+    wp_bundle_options(BaseOpts, Task, TaskOut, Prompt, Name, TaskOpts0),
+    cb_prompt_task_options(Task, TaskOpts0, TaskOpts),
     workflow_prompt_run(Prompt, TaskOpts, PR),
     PR = wp_report(Pass, Q, Usage, Source, TotalSec, _Out),
     cb_review_task(TaskOut, Review, Pass, RAccepted, RVerdict,
                    RFailed, Accepted),
     cb_prompt_metrics(Q, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, CStatus, RepUsed),
-    cb_row_json(Row, I, R, Name, prompt, TaskOut, Pass, RAccepted,
+    cb_row_json(Row, I, R, e, Name, prompt, TaskOut, Pass, RAccepted,
                 RVerdict, RFailed, Accepted, Usage, TotalSec,
                 CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, @(true), CStatus,
                 Source, RepUsed).
@@ -208,10 +258,127 @@ cb_run_kind('repo-task', Task, I, R, TaskOut, Review, CacheMode, Row) :-
                     AccPass, RepUsed),
     wp_json_get(Q, cache, json([]), CacheJ0),
     wp_json_get(CacheJ0, status, none, CStatus),
-    cb_row_json(Row, I, R, Name, 'repo-task', TaskOut, Pass, RAccepted,
+    cb_row_json(Row, I, R, e, Name, 'repo-task', TaskOut, Pass, RAccepted,
                 RVerdict, RFailed, Accepted, Usage, TotalSec,
                 CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, AccPass, CStatus,
                 Source, RepUsed).
+
+cb_prompt_task_options(Task, Opts0, Opts) :-
+    wp_strip_options(Opts0, [test_cmd, test_timeout], Opts1),
+    wp_json_get(Task, test_cmd, '', TC0), cb_atom(TC0, TC),
+    ( TC \== '' -> TCO = [test_cmd(TC)] ; TCO = [] ),
+    wp_json_get(Task, test_timeout, 0, TT),
+    ( integer(TT), TT > 0 -> TTO = [test_timeout(TT)] ; TTO = [] ),
+    append(Opts1, TCO, O1),
+    append(O1, TTO, Opts).
+
+cb_run_kind(m, Task, I, R, TaskOut, _Review, _CacheMode, Row) :-
+    wp_json_get(Task, name, '', N0), cb_atom(N0, Name0),
+    ( Name0 == '' -> format(atom(Name), 'm-task-~d', [I]) ; Name = Name0 ),
+    wp_json_get(Task, prompt, '', P0), cb_atom(P0, Prompt),
+    ( Prompt \== '' -> true ; throw(cb_error('m task requires "prompt"')) ),
+    wp_json_get(Task, language, python, L0), cb_atom(L0, Language),
+    wp_json_get(Task, path, 'solution.py', Path0), cb_atom(Path0, Path),
+    wp_json_get(Task, test_cmd, '', TC0), cb_atom(TC0, TestCmd),
+    ( TestCmd \== '' -> true ; throw(cb_error('m task requires "test_cmd"')) ),
+    wp_json_get(Task, system, '', Sys0), cb_atom(Sys0, SysOpt),
+    cb_m_system(Language, SysOpt, System),
+    wp_json_get(Task, test_timeout, 120000, TT0),
+    ( integer(TT0), TT0 > 0 -> Timeout = TT0 ; Timeout = 120000 ),
+    wp_file(TaskOut, 'workspace', Workspace),
+    wp_ensure_dir(Workspace),
+    wp_file(TaskOut, 'prompt.txt', PromptFile),
+    atom_codes(Prompt, PromptCodes),
+    write_file_from_codes(PromptFile, PromptCodes),
+    get_time(Tb),
+    wp_stats(Sb),
+    (   catch(lv_ask(m_codegen, System, Prompt, Reply0), _, fail)
+    ->  Have = true, cb_atom(Reply0, Reply)
+    ;   Have = false, Reply = ''
+    ),
+    get_time(Tc),
+    wp_stats(Sc),
+    wp_usage(Sb, Sc, Tb, Tc, Usage, _ModelSec0),
+    wp_file(TaskOut, 'response.txt', RespFile),
+    atom_codes(Reply, ReplyCodes),
+    write_file_from_codes(RespFile, ReplyCodes),
+    (   Have == true
+    ->  cb_extract_code(Reply, Code),
+        atom_codes(Code, CodeCodes),
+        length(CodeCodes, CodeChars),
+        wp_file(Workspace, Path, SourceFile),
+        wp_ensure_parent_dir(SourceFile),
+        write_file_from_codes(SourceFile, CodeCodes)
+    ;   CodeChars = 0
+    ),
+    wp_run_test_cmd(TestCmd, Timeout, Workspace, TaskOut,
+                    TestJson, TestPass, _Wrongs),
+    wp_write_json_file(TaskOut, 'tests.json', TestJson),
+    ( Have == true, TestPass == true -> Pass = true ; Pass = false ),
+    get_time(Td),
+    Total0 is Td - Tb,
+    TotalSec is round(Total0 * 1000) / 1000,
+    wp_json_get(Usage, calls, 0, Calls),
+    wp_json_get(Usage, prompt_tokens, 0, PromptTokens),
+    wp_json_get(Usage, completion_tokens, 0, CompletionTokens),
+    wp_json_get(Usage, seconds, 0, ModelSec),
+    ( TestPass == true -> CR = 1 ; CR = 0 ),
+    CT = 1,
+    wp_bool_json(Pass, PassJ),
+    wp_bool_json(TestPass, TestPassJ),
+    ( Have == true -> HaveJ = @(true) ; HaveJ = @(false) ),
+    Row = json([index-I, repeat-R, arm-m, name-Name, kind-m,
+                artifacts-TaskOut, pass-PassJ,
+                review_verdict-not_applicable, review_pass- @(true),
+                review_failed-0, accepted-PassJ,
+                cases_right-CR, cases_total-CT, examples-0,
+                edge_cases-0, random_cases-0,
+                proof_pass- @(false), execution_pass- @(false),
+                workspace_pass- @(true), test_pass-TestPassJ,
+                acceptance_pass- @(true), cache_status-off,
+                source-model_only, repairs_used-0,
+                have_reply-HaveJ, code_chars-CodeChars,
+                calls-Calls, prompt_tokens-PromptTokens,
+                completion_tokens-CompletionTokens,
+                model_seconds-ModelSec, total_seconds-TotalSec]).
+
+cb_m_system(Language, SysOpt, System) :-
+    (   SysOpt \== ''
+    ->  System = SysOpt
+    ;   format(atom(System),
+               'You are a ~w programmer. Reply with only the complete ~w program, with no explanation and no markdown fences.',
+               [Language, Language])
+    ).
+
+cb_extract_code(Reply, Code) :-
+    cb_atom(Reply, ReplyA),
+    atom_string(ReplyA, S),
+    split_string(S, "\n", "\r", Raw),
+    findall(A, ( member(X, Raw), atom_string(A, X) ), Lines),
+    (   nth0(Idx, Lines, L),
+        atom(L),
+        sub_atom(L, 0, 3, _, '```')
+    ->  cb_fence_lines(Lines, Idx, Content),
+        (   Content == []
+        ->  Code = ReplyA
+        ;   atomic_list_concat(Content, '\n', Code)
+        )
+    ;   Code = ReplyA
+    ).
+
+cb_fence_lines(Lines, Idx, Content) :-
+    Idx1 is Idx + 1,
+    length(Before, Idx1),
+    append(Before, Rest, Lines),
+    cb_until_fence(Rest, Content).
+
+cb_until_fence([], []) :- !.
+cb_until_fence([L|Ls], Out) :-
+    (   atom(L), sub_atom(L, 0, 3, _, '```')
+    ->  Out = []
+    ;   Out = [L|Rest],
+        cb_until_fence(Ls, Rest)
+    ).
 
 cb_review_task(_TaskOut, false, Pass, @(true), skipped, 0, Pass) :- !.
 cb_review_task(TaskOut, true, Pass, RAcceptedJ, RVerdict, RFailed, Accepted) :-
@@ -303,7 +470,7 @@ cb_sum_list([V|Vs], Acc, Total) :-
     ( number(V) -> Acc1 is Acc + V ; Acc1 = Acc ),
     cb_sum_list(Vs, Acc1, Total).
 
-cb_row_json(Row, I, R, Name, Kind, TaskOut, Pass, RAcceptedJ,
+cb_row_json(Row, I, R, Arm, Name, Kind, TaskOut, Pass, RAcceptedJ,
             RVerdict, RFailed, Accepted, Usage, TotalSec,
             CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, AccPass, CacheStatus,
             Source, RepUsed) :-
@@ -313,7 +480,7 @@ cb_row_json(Row, I, R, Name, Kind, TaskOut, Pass, RAcceptedJ,
     wp_json_get(Usage, seconds, 0, ModelSec),
     wp_bool_json(Pass, PassJ),
     wp_bool_json(Accepted, AcceptedJ),
-    Row = json([index-I, repeat-R, name-Name, kind-Kind,
+    Row = json([index-I, repeat-R, arm-Arm, name-Name, kind-Kind,
                 artifacts-TaskOut, pass-PassJ,
                 review_verdict-RVerdict, review_pass-RAcceptedJ,
                 review_failed-RFailed, accepted-AcceptedJ,
@@ -343,7 +510,7 @@ cb_task_summaries([Task|Tasks], I, Rows, [Summary|Summaries]) :-
         cb_summarize_rows(TRows, Name, Kind, I, Summary)
     ;   wp_json_get(Task, name, task, Name0),
         cb_atom(Name0, Name),
-        Summary = json([index-I, name-Name, kind-prompt,
+        Summary = json([index-I, arm-e, name-Name, kind-prompt,
                         runs-0, passed_runs-0, pass_at_1- @(false),
                         calls-0, prompt_tokens-0, completion_tokens-0,
                         model_seconds-0, total_seconds-0, avg_seconds-0])
@@ -352,11 +519,12 @@ cb_task_summaries([Task|Tasks], I, Rows, [Summary|Summaries]) :-
     cb_task_summaries(Tasks, I1, Rows, Summaries).
 
 cb_summarize_rows(Rows, Name, Kind, I, Summary) :-
+    Rows = [First|_],
+    wp_json_get(First, arm, e, Arm),
     length(Rows, Runs),
     findall(1, ( member(R, Rows),
                  wp_json_get(R, accepted, @(false), @(true)) ), PL),
     length(PL, PassedRuns),
-    Rows = [First|_],
     wp_json_get(First, accepted, @(false), PassAt1),
     wp_json_get(First, review_verdict, skipped, ReviewVerdict),
     cb_sum_rows_field(Rows, calls, 0, Calls),
@@ -365,7 +533,7 @@ cb_summarize_rows(Rows, Name, Kind, I, Summary) :-
     cb_sum_rows_field(Rows, model_seconds, 0, ModelSec),
     cb_sum_rows_field(Rows, total_seconds, 0, TotalSec),
     ( Runs > 0 -> Avg is round((TotalSec / Runs) * 1000) / 1000 ; Avg = 0 ),
-    Summary = json([index-I, name-Name, kind-Kind, runs-Runs,
+    Summary = json([index-I, arm-Arm, name-Name, kind-Kind, runs-Runs,
                     passed_runs-PassedRuns, pass_at_1-PassAt1,
                     review_verdict-ReviewVerdict,
                     calls-Calls, prompt_tokens-Prompt,
@@ -381,6 +549,53 @@ cb_sum_rows_field(Rows, Key, Default, Total) :-
             ),
             Vs),
     cb_sum_list(Vs, 0, Total).
+
+cb_pairs(Summaries, Pairs) :-
+    findall(Pair,
+            ( member(E, Summaries),
+              wp_json_get(E, arm, e, e),
+              wp_json_get(E, name, '', Name),
+              member(M, Summaries),
+              wp_json_get(M, arm, e, m),
+              wp_json_get(M, name, '', Name),
+              cb_pair_summary(E, M, Name, Pair)
+            ),
+            Pairs).
+
+cb_pair_summary(E, M, Name, Pair) :-
+    cb_get_pair_fields(E, e, EP1, EPassed, ECalls, EPrompt, EComp,
+                       EModel, ETotal),
+    cb_get_pair_fields(M, m, MP1, MPassed, MCalls, MPrompt, MComp,
+                       MModel, MTotal),
+    DPassed is MPassed - EPassed,
+    DCalls is MCalls - ECalls,
+    DPrompt is MPrompt - EPrompt,
+    DComp is MComp - EComp,
+    DModel is round((MModel - EModel) * 1000) / 1000,
+    DTotal is round((MTotal - ETotal) * 1000) / 1000,
+    Pair = json([name-Name,
+                 e_pass_at_1-EP1, m_pass_at_1-MP1,
+                 e_passed_runs-EPassed, m_passed_runs-MPassed,
+                 passed_runs_delta-DPassed,
+                 e_calls-ECalls, m_calls-MCalls, calls_delta-DCalls,
+                 e_prompt_tokens-EPrompt, m_prompt_tokens-MPrompt,
+                 prompt_tokens_delta-DPrompt,
+                 e_completion_tokens-EComp, m_completion_tokens-MComp,
+                 completion_tokens_delta-DComp,
+                 e_model_seconds-EModel, m_model_seconds-MModel,
+                 model_seconds_delta-DModel,
+                 e_total_seconds-ETotal, m_total_seconds-MTotal,
+                 total_seconds_delta-DTotal]).
+
+cb_get_pair_fields(S, _Arm, PassAt1, Passed, Calls, Prompt, Comp,
+                   Model, Total) :-
+    wp_json_get(S, pass_at_1, @(false), PassAt1),
+    wp_json_get(S, passed_runs, 0, Passed),
+    wp_json_get(S, calls, 0, Calls),
+    wp_json_get(S, prompt_tokens, 0, Prompt),
+    wp_json_get(S, completion_tokens, 0, Comp),
+    wp_json_get(S, model_seconds, 0, Model),
+    wp_json_get(S, total_seconds, 0, Total).
 
 cb_totals(Rows, Totals) :-
     length(Rows, Total),
@@ -431,6 +646,7 @@ cb_baseline(File, Summaries, Totals, BaselineJson) :-
 cb_baseline_delta(S, BaseTasks, Delta) :-
     wp_json_get(S, name, '', Name),
     wp_json_get(S, kind, '', Kind),
+    wp_json_get(S, arm, e, Arm),
     wp_json_get(S, runs, 0, Runs),
     wp_json_get(S, passed_runs, 0, Passed),
     wp_json_get(S, pass_at_1, @(false), PassAt1),
@@ -441,7 +657,8 @@ cb_baseline_delta(S, BaseTasks, Delta) :-
     wp_json_get(S, total_seconds, 0, TotalSec),
     (   member(B, BaseTasks),
         wp_json_get(B, name, '', Name),
-        wp_json_get(B, kind, '', Kind)
+        wp_json_get(B, kind, '', Kind),
+        wp_json_get(B, arm, e, Arm)
     ->  Found = @(true),
         wp_json_get(B, runs, 0, BRuns),
         wp_json_get(B, passed_runs, 0, BPassed),
@@ -464,7 +681,7 @@ cb_baseline_delta(S, BaseTasks, Delta) :-
         DPassed = 0, DCalls = 0, DPrompt = 0, DCompletion = 0,
         DModel = 0, DTotal = 0
     ),
-    Delta = json([name-Name, kind-Kind, found-Found,
+    Delta = json([name-Name, kind-Kind, arm-Arm, found-Found,
                   runs_after-Runs, runs_before-BRuns,
                   passed_runs_after-Passed, passed_runs_before-BPassed,
                   passed_runs_delta-DPassed,
@@ -546,13 +763,34 @@ cb_write_markdown(Out, CampaignJson, Summaries, Totals, BaselineJson) :-
                       SComp, SModel, STotal, SRV])
             ),
             Lines),
+    wp_json_get(CampaignJson, pairs, [], Pairs),
+    (   Pairs == []
+    ->  PairText = ''
+    ;   PairHdr = '\n| pair | E pass@1 | M pass@1 | passed delta | calls delta | prompt delta |\n|---|---|---|---|---|---|\n',
+        findall(PLine,
+                ( member(PR, Pairs),
+                  wp_json_get(PR, name, '', PN),
+                  wp_json_get(PR, e_pass_at_1, @(false), PEP),
+                  ( PEP == @(true) -> PEPS = true ; PEPS = false ),
+                  wp_json_get(PR, m_pass_at_1, @(false), PMP),
+                  ( PMP == @(true) -> PMPS = true ; PMPS = false ),
+                  wp_json_get(PR, passed_runs_delta, 0, PPD),
+                  wp_json_get(PR, calls_delta, 0, PCD),
+                  wp_json_get(PR, prompt_tokens_delta, 0, PPTD),
+                  format(atom(PLine),
+                         '| ~w | ~w | ~w | ~w | ~w | ~w |~n',
+                         [PN, PEPS, PMPS, PPD, PCD, PPTD])
+                ),
+                PLines),
+        atomic_list_concat([PairHdr|PLines], PairText)
+    ),
     (   BaselineJson == @(null)
     ->  BaseText = ''
     ;   wp_json_get(BaselineJson, matched, 0, Matched),
         format(atom(BaseText), '~nBaseline matched ~w task(s).~n', [Matched])
     ),
     append([Header, TableHdr], Lines, Part1),
-    append(Part1, [BaseText], Parts),
+    append(Part1, [PairText, BaseText], Parts),
     atomic_list_concat(Parts, Text),
     atom_codes(Text, Codes),
     wp_file(Out, 'campaign.md', File),

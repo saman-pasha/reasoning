@@ -1169,6 +1169,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   and summaries, metrics/tokens/quality, artifacts/markdown, baseline
   per-task and aggregate deltas, failing-task campaign/review rejection,
   repository-task campaign dry-run row, CLI run/options and baseline math.
+- **Bugyguard campaign E vs M arm (VP-31, 2026-12-28)**: campaigns accept
+  `kind: "m"` tasks (model-only arm: direct `lv_ask(m_codegen, ...)` for a
+  complete program in the task `language`, fenced or raw code extraction,
+  write to `path` under the task workspace, run `test_cmd`, measure
+  calls/tokens/model/total seconds) and `kind: "pair"` tasks, which expand
+  into an E reasoning task plus an M model-only task sharing `test_cmd` and
+  inferred `paths`/`m_prompt`/`language`/`test_timeout`. Rows carry `arm`
+  (`e`/`m`), `have_reply`, `code_chars`, `source: model_only` and
+  `review_verdict: not_applicable` for M; task summaries carry `arm`; a
+  `pairs` list compares matching E/M task summaries (pass@1, passed runs,
+  calls/prompt/completion tokens, model/total seconds and M-minus-E deltas)
+  in campaign JSON, endpoint reply and `campaign.md`; CLI prints pair lines.
+  Tool version `0.25.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-m-20261228-024142/`): a `pair` task
+  for `double` with shared test returned `ok: true`, `total_tasks: 2`,
+  `passed: 2`, E row passed with review accepted and 0 model calls, M row
+  passed with `have_reply: true`, 31 source chars, `def double(n): return
+  n * 2`, 1 call, 62 prompt / 445 completion tokens, 10.655 s wall, and
+  `pairs: [{name: double, e_pass_at_1: true, m_pass_at_1: true,
+  passed_runs_delta: 0, calls_delta: 1, prompt_tokens_delta: 62,
+  completion_tokens_delta: 445}]`. Unit tests cover pair expansion, fenced
+  and raw code extraction, M pass/failure rows with tests, arm summaries,
+  pair quality/token deltas and standalone model-only source/response
+  artifacts.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

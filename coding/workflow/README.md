@@ -151,9 +151,15 @@ charter and quality carry the bundle patch; CLI output prints the patch path.
 Runs without `write_dir` write a disabled empty patch artifact.
 
 Benchmark campaigns: `coding/workflow/campaign.pl`
-(`workflow_campaign_run/3`) runs a JSON suite of prompt and repo-task specs
-`repeat` times with per-task independent review (default on), optional cache
-and optional baseline `campaign.json`. Rows record pass/review verdict,
+(`workflow_campaign_run/3`) runs a JSON suite of prompt, repo-task, model-only
+(`kind: m`) and paired E/M (`kind: pair`, expanded to an E prompt task plus an
+M model-only task sharing `test_cmd`/paths) specs
+`repeat` times with per-task independent review (default on for E), optional
+cache and optional baseline `campaign.json`. M tasks call the model once for
+a complete program (`m_prompt`, `language`, `path`, optional `m_system`),
+extract fenced or raw code, write it to the workspace, run `test_cmd` and
+record reply/chars/tokens/time; pair summaries compare E vs M pass@1, runs,
+tokens and seconds. Rows record pass/review verdict,
 quality flags, cases right/total, examples/edges/random, calls/prompt/
 completion tokens, model/total seconds and artifacts; per-task summaries
 aggregate repeats and `pass_at_1`; totals sum quality, tokens, time and

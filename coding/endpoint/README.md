@@ -410,12 +410,17 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/bench \
 
 Body: `name`, `repeat` (default 1), `review` (default true), `cache`
 (default false), optional `baseline` (path to a previous `campaign.json`),
-and non-empty `tasks` (each `kind: prompt` with prompt/method/sheets/paths/
-targets/budgets or `kind: repo-task` with the repository task spec fields).
-Reply: `tool: bugyguard`, `kind: campaign`, `version`, `ok`, `name`,
+and non-empty `tasks`: `kind: prompt` (prompt/method/sheets/paths/targets/
+budgets), `kind: repo-task` (repository task spec fields), `kind: m`
+(model-only arm: prompt/m_prompt, language, path, test_cmd, optional
+system/test_timeout), or `kind: pair` (expanded to an E prompt task and an M
+task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
+`kind: campaign`, `version`, `ok`, `name`,
 `repeat`, `task_count`, `total_tasks`, `passed`, `failed`, `tasks` summaries
-(runs/passed_runs/pass_at_1/review_verdict/tokens/seconds), `rows`
-(per-run metrics and artifacts), `totals`, `baseline` (matched tasks and
+(runs/passed_runs/pass_at_1/arm/review_verdict/tokens/seconds), `pairs`
+(E-vs-M pass/token/time deltas for matching task names), `rows`
+(per-run metrics and artifacts, including M `have_reply`/`code_chars`),
+`totals`, `baseline` (matched tasks and
 per-task/aggregate deltas or null), `error`, `tokens`, `total_seconds`,
 `artifacts` and `campaign_file`. Artifacts: `campaign.json`, `campaign.md`,
 `rows.jsonl`, `runs/run-R/task-I/`. CLI equivalent:
