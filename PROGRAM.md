@@ -867,6 +867,23 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   HEAD, clean status, `git.json` written; failing run with rollback kept HEAD
   and removed new file; CLI offline `--commit-message 'cli commit triple'`
   committed `src/triple.py` with exit 0.
+- **Bugyguard bundle git closure and test log evidence (VP-15/VP-16,
+  2026-12-28)**: bundles now probe git under `write_dir`, write `git.json`
+  and `quality.git`, and with `commit_message` / endpoint `"commit_message"`
+  / CLI `--commit-message MSG` commit all applied files from all tasks after
+  the bundle test passes; failed bundles do not commit
+  (`git.status: not_attempted`) and can roll back. Bundle history records
+  `git_committed` and `commit_hash`. Test failures now carry `log_chars` and
+  `log_tail` in `tests.json`, include the tail in the failure counterexample,
+  and bundle test failures are preserved under `counterexamples/`. Live
+  endpoint check (`~/cocolog-bench/bugyguard-bundle-git-20261228-012043/`):
+  two-task bundle committed `lib/double.py` + `lib/triple.py` with message
+  `bundle git commit`, HEAD advanced, git status clean, `git.json` written;
+  failing bundle test printed `bundle boom detail`, reported
+  `git_committed: false`/`status: not_attempted`, kept HEAD, rolled back new
+  files, and preserved the boom detail in `test.log_tail` and
+  `counterexamples/exec-1.json`; CLI `--commit-message` committed
+  `cli/double.py` + `cli/triple.py` with exit 0.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

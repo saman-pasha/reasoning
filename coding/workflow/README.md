@@ -84,9 +84,12 @@ runs a JSON `{"tasks":[{"prompt":..., "name":..., "charter":..., "sheets":...,
 "method":..., "targets":..., "replace":..., "embed":...}, ...]}` list with
 shared `--write-dir`, `--targets`, `--test-cmd`, `--rollback-on-fail`, cache
 and history options. Each task gets its artifact directory `tasks/task-N/`;
-the bundle writes `report.json`, runs one bundle-level test command, stops on
-the first failed task, and on failure restores the earliest workspace
-snapshots across tasks when rollback is enabled. `workflow_bundle_run/3` is
+the bundle writes `report.json` and `git.json`, runs one bundle-level test
+command, stops on the first failed task, and on failure restores the earliest
+workspace snapshots across tasks when rollback is enabled. `--commit-message
+MSG` / `commit_message(Msg)` commits all applied task files after the bundle
+test passes; failed tests skip commit and preserve their log tail under
+`counterexamples/` and in `test.log_tail`. `workflow_bundle_run/3` is
 the Cocolog entry point; `POST /v1/bugyguard/tasks` is the endpoint route.
 
 The older domain-adapter engine (`workflow.pl` + `domains/*.pl`) is kept as

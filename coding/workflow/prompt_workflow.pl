@@ -1443,7 +1443,10 @@ workflow_bundle_run(BundleJson, Options, Report) :-
     ),
     wp_opt(Options, rollback_on_failure, false, Rollback0),
     wp_bool_norm(Rollback0, Rollback),
+    wp_opt(Options, commit_message, '', CommitMsg0),
+    wp_atom_norm(CommitMsg0, CommitMsg),
     wp_opt(Options, name, bundle, BundleName),
+    wp_git_before(WriteDir, GitBefore),
     wp_bundle_input_tasks(BundleJson, Tasks, InputError),
     (   InputError \== ''
     ->  TasksRun = false,
@@ -1460,13 +1463,18 @@ workflow_bundle_run(BundleJson, Options, Report) :-
     wp_bundle_sum_usage(TaskRows, Tokens),
     (   TasksRun == true
     ->  wp_run_test_cmd(TestCmd, TestTimeout, WriteDir, Out,
-                        TestJson, TestPass, _TestWrongs),
-        ( TestPass == true -> TestsOk = true ; TestsOk = false )
+                        TestJson, TestPass, TestWrongs),
+        ( TestPass == true -> TestsOk = true ; TestsOk = false ),
+        wp_save_wrongs(Out, TestWrongs, _SavedTestWrongs)
     ;   TestPass = false,
         TestsOk = false,
         wp_bundle_test_skipped(TestCmd, TestTimeout, WriteDir, TestJson)
     ),
-    ( TasksRun == true, TestsOk == true -> AllPass = true ; AllPass = false ),
+    ( TasksRun == true, TestsOk == true -> BasePass = true ; BasePass = false ),
+    wp_bundle_applied_rows(TaskRows, AppliedRows),
+    wp_git_finish(WriteDir, GitBefore, CommitMsg, BasePass,
+                  AppliedRows, GitJson, GitCommitted, GitPass),
+    ( BasePass == true, GitPass == true -> AllPass = true ; AllPass = false ),
     (   Rollback == true, AllPass == false
     ->  wp_rollback_workspace(Snapshots, Out, RollbackRows, RolledBack)
     ;   RollbackRows = [], RolledBack = false
@@ -1474,6 +1482,7 @@ workflow_bundle_run(BundleJson, Options, Report) :-
     ( AllPass == true -> PassJ = @(true) ; PassJ = @(false) ),
     wp_bool_json(Rollback, RollbackJ),
     wp_bool_json(RolledBack, RolledBackJ),
+    wp_bool_json(GitCommitted, GitCommittedJ),
     wp_bool_json(TestPass, TestPassJ),
     wp_bool_json(TasksRun, TasksRunJ),
     get_time(T1),
@@ -1484,11 +1493,13 @@ workflow_bundle_run(BundleJson, Options, Report) :-
                         tasks-TaskRows, test_pass-TestPassJ, test-TestJson,
                         rollback_on_failure-RollbackJ,
                         rolled_back-RolledBackJ, rollback-RollbackRows,
+                        git-GitJson, git_committed-GitCommittedJ,
                         error-Error]),
     ReportJson = json([tool-bugyguard, kind-bundle, name-BundleName,
                        pass-PassJ, tasks_requested-Requested,
                        tasks_completed-Completed, tasks-TaskRows,
                        test_pass-TestPassJ, test-TestJson,
+                       git-GitJson, git_committed-GitCommittedJ,
                        tokens-Tokens, total_seconds-TotalSec,
                        rollback_on_failure-RollbackJ,
                        rolled_back-RolledBackJ, rollback-RollbackRows,
@@ -1496,9 +1507,12 @@ workflow_bundle_run(BundleJson, Options, Report) :-
                        artifacts-json([tasks-'tasks/',
                                        tests-'tests.json',
                                        tests_log-'tests.log',
-                                       rollback-'rollback.json'])]),
+                                       counterexamples-'counterexamples/',
+                                       rollback-'rollback.json',
+                                       git-'git.json'])]),
     wp_write_json_file(Out, 'report.json', ReportJson),
     wp_write_json_file(Out, 'tests.json', TestJson),
+    wp_write_json_file(Out, 'git.json', GitJson),
     wp_write_json_file(Out, 'rollback.json',
         json([requested-RollbackJ, rolled_back-RolledBackJ,
               rows-RollbackRows])),
@@ -1506,6 +1520,15 @@ workflow_bundle_run(BundleJson, Options, Report) :-
     wp_bundle_history_append(Options, BundleName, QualityJson, Tokens,
                              TotalSec, Out),
     Report = wp_report(AllPass, QualityJson, Tokens, bundle, TotalSec, OutS).
+
+wp_bundle_applied_rows(TaskRows, Applied) :-
+    findall(A,
+            ( member(Row, TaskRows),
+              wp_json_get(Row, quality, json([]), Q),
+              wp_json_get(Q, applied, [], As),
+              member(A, As)
+            ),
+            Applied).
 
 wp_bundle_history_append(Options, BundleName, Quality, Tokens,
                          TotalSec, Out) :-
@@ -1519,9 +1542,14 @@ wp_bundle_history_append(Options, BundleName, Quality, Tokens,
         wp_json_get(Quality, tasks_completed, 0, Completed),
         wp_json_get(Quality, test_pass, @(false), TestPass),
         wp_json_get(Quality, rolled_back, @(false), RolledBack),
+        wp_json_get(Quality, git_committed, @(false), GitCommitted),
+        wp_json_get(Quality, git, json([]), GitJ),
+        wp_json_get(GitJ, head_after, '', CommitHash),
         Entry = json([ts-Now, tool-bugyguard, kind-bundle,
                       version-Version, pass-PassJ, source-bundle,
                       cache_status-none, task-BundleName,
+                      git_committed-GitCommitted,
+                      commit_hash-CommitHash,
                       task_count-TaskCount, tasks_completed-Completed,
                       test_pass-TestPass, rolled_back-RolledBack,
                       tokens-Tokens, seconds-TotalSec, artifacts-Out]),
@@ -1531,7 +1559,7 @@ wp_bundle_history_append(Options, BundleName, Quality, Tokens,
         catch(append_file_from_codes(File, Cs), _, true)
     ).
 
-wp_bundle_input_tasks(json(Pairs), Tasks, Error) :-
+wp_bundle_input_tasks(json(Pairs), Tasks, Error) :- !,
     (   memberchk(tasks-Tasks0, Pairs),
         is_list(Tasks0), Tasks0 \== [],
         forall(member(T, Tasks0), T = json(_))
@@ -1539,7 +1567,7 @@ wp_bundle_input_tasks(json(Pairs), Tasks, Error) :-
     ;   Tasks = [],
         Error = 'bundle needs a non-empty "tasks" list of JSON objects'
     ).
-wp_bundle_input_tasks(_, [], 'bundle must be a JSON object with "tasks"').
+wp_bundle_input_tasks(_, [], 'bundle must be a JSON object with "tasks"') :- !.
 
 wp_bundle_run_tasks([], _, _, _, true, [], [], '').
 wp_bundle_run_tasks([Task|Rest], I, Options, Out,
@@ -2001,6 +2029,15 @@ wp_restore_snapshot(snap(Path, unreadable, T, FileName), _Out,
 
 %% ---- external test command ---------------------------------------------
 
+wp_tail_codes(Codes, Max, Tail) :-
+    length(Codes, N),
+    (   N =< Max
+    ->  Tail = Codes
+    ;   Skip is N - Max,
+        length(Pre, Skip),
+        append(Pre, Tail, Codes)
+    ).
+
 wp_run_test_cmd('', _Timeout, _WriteDir, _Out,
                 json([configured- @(false), pass- @(true), command-'',
                       dir-'', exit-0, log-'', timeout_ms-0]),
@@ -2022,15 +2059,29 @@ wp_run_test_cmd(Cmd0, Timeout, WriteDir, Out, TestJson, Pass, Wrongs) :-
                [QDir, Cmd, QLog])
     ;   format(atom(FullCmd), '( cd ~w && ~w ) 2>&1', [QDir, Cmd])
     ),
-    catch(proc_run(FullCmd, Timeout, _OutCodes, Exit0), E, Exit0 = error(E)),
+    catch(proc_run(FullCmd, Timeout, OutCodes, Exit0), E,
+          ( OutCodes = [], Exit0 = error(E) )),
     (   integer(Exit0) -> Exit = Exit0 ; format(atom(Exit), '~w', [Exit0]) ),
     (   Exit == 0 -> Pass = true ; Pass = false ),
+    (   LogPath \== ''
+    ->  catch(read_file_to_codes(LogPath, LogCodes), _, LogCodes = [])
+    ;   LogCodes = OutCodes
+    ),
+    length(LogCodes, LogChars),
+    wp_tail_codes(LogCodes, 600, TailCodes),
+    atom_codes(LogTail, TailCodes),
     wp_bool_json(Pass, PassJ),
     TestJson = json([configured- @(true), pass-PassJ, command-Cmd,
-                     dir-Dir, exit-Exit, log-LogPath, timeout_ms-Timeout]),
+                     dir-Dir, exit-Exit, log-LogPath,
+                     timeout_ms-Timeout, log_chars-LogChars,
+                     log_tail-LogTail]),
     (   Pass == true
     ->  Wrongs = []
-    ;   format(atom(W), 'test command failed with exit ~w', [Exit]),
+    ;   (   LogTail == ''
+        ->  format(atom(W), 'test command failed with exit ~w', [Exit])
+        ;   format(atom(W), 'test command failed with exit ~w: ~w',
+                   [Exit, LogTail])
+        ),
         Wrongs = [W]
     ).
 
@@ -2040,7 +2091,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.11.0').
+wp_tool_version('0.12.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

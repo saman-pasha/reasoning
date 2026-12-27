@@ -256,18 +256,23 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/tasks \
 
 Body: shared `write_dir`, `targets`/`language`, `method`, `repairs`,
 `replace`, `embed`, `rollback_on_failure`, `cache`, `refresh_cache`,
-`test_cmd`, `test_timeout`, shared `paths`, plus a non-empty `tasks` list.
+`test_cmd`, `test_timeout`, shared `paths`, `commit_message`, plus a
+non-empty `tasks` list.
 Each task may override `prompt`, `name`, `method`, `repairs`, `targets`,
 `charter`, `sheets`, `replace`, `embed`, and `paths` (for example separate
 `lib/double.py` and `lib/triple.py` files). Each task runs in its own `tasks/task-N/`
 artifact directory; after all tasks pass the shared `test_cmd` runs once in
 the workspace. Reply: `tool: bugyguard`, `kind: bundle`, `ok`,
 `tasks_requested`, `tasks_completed`, `tasks` summaries, `test_pass`, `test`,
-`rolled_back`, `rollback_on_failure`, `quality`, `tokens`, `total_seconds`,
-`artifacts`. The bundle writes `report.json`, `tests.json`, `tests.log`, and on
-failure with `rollback_on_failure` restores the earliest workspace snapshots
-and writes `rollback.json`. History gets the task records and a `kind: bundle`
-record.
+`rolled_back`, `rollback_on_failure`, `git`, `git_committed`, `quality`,
+`tokens`, `total_seconds`, `artifacts`. The bundle writes `report.json`,
+`tests.json`, `tests.log`, `git.json`, and on failure with
+`rollback_on_failure` restores the earliest workspace snapshots and writes
+`rollback.json`; failing bundle tests are preserved under `counterexamples/`.
+With `commit_message`, applied files from all tasks are committed after the
+bundle test passes. History gets the task records and a `kind: bundle` record
+with `git_committed`/`commit_hash`. Test reports include `log_tail` and
+`log_chars` for failure evidence.
 
 ## Connect OpenCode
 
