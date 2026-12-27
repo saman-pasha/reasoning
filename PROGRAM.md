@@ -852,6 +852,21 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   bundle with per-task paths `lib/double.py` + `lib/triple.py` passed 2/2
   tasks and wrote nested files/task artifacts; CLI `--python-path` wrote and
   tested nested `src/pkg/double.py` with exit 0.
+- **Bugyguard git evidence and optional commit (VP-14, 2026-12-28)**:
+  single-task runs probe whether `write_dir` is inside a git repository,
+  record `repo_root`, `head_before`, `head_after`, `changed` files and status
+  in `git.json` / `quality.git`, and with `commit_message(Text)` /
+  endpoint `"commit_message"` / CLI `--commit-message MSG` stage and commit
+  the applied workspace files after a passing run (`git_committed`,
+  report `head_after` as commit hash, history `git_committed`/`commit_hash`).
+  Failed runs do not commit (`git.status: not_attempted`), commit outside a
+  repository fails, and bundle tasks keep commits disabled unless handled
+  separately. Live endpoint check
+  (`~/cocolog-bench/bugyguard-git-20261228-011620/`): committed
+  `src/is_positive.py` with message `bugyguard: add is_positive`, advanced
+  HEAD, clean status, `git.json` written; failing run with rollback kept HEAD
+  and removed new file; CLI offline `--commit-message 'cli commit triple'`
+  committed `src/triple.py` with exit 0.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -22,7 +22,8 @@
 %%          history_file(File|off), cache(auto|off), cache_dir(Dir),
 %%          refresh_cache(Bool), test_cmd(Cmd), test_timeout(Ms),
 %%          sheets(Json|Text), sheet_file(File), embed(Bool),
-%%          rollback_on_failure(Bool), paths(Json), target_path(Target, Relative)
+%%          rollback_on_failure(Bool), paths(Json), target_path(Target, Relative),
+%%          commit_message(Text)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -102,6 +103,8 @@ wp_run_prompt(Text, Options, Report) :-
     wp_bool_norm(Embed0, Embed),
     wp_opt(Options, rollback_on_failure, false, Rollback0),
     wp_bool_norm(Rollback0, Rollback),
+    wp_opt(Options, commit_message, '', CommitMsg0),
+    wp_atom_norm(CommitMsg0, CommitMsg),
     wp_opt(Options, test_cmd, '', TestCmd0),
     wp_atom_norm(TestCmd0, TestCmd),
     wp_opt(Options, test_timeout, 120000, TestTimeout0),
@@ -173,8 +176,8 @@ wp_run_prompt(Text, Options, Report) :-
     (   Planned == true
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
                          LogJson, Targets, Out, WriteDir, Paths, Replace,
-                         Embed, Rollback, TestCmd, TestTimeout, CacheJson,
-                         Source, UsageJson, ModelSec, T0, Report)
+                         Embed, Rollback, TestCmd, TestTimeout, CommitMsg,
+                         CacheJson, Source, UsageJson, ModelSec, T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        CacheJson, Source, UsageJson, ModelSec, T0, Report)
     ).
@@ -607,8 +610,8 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                  Targets, Out, WriteDir, Paths, Replace, Embed, Rollback,
-                 TestCmd, TestTimeout, CacheJson, Source, UsageJson,
-                 ModelSec, TStart, Report) :-
+                 TestCmd, TestTimeout, CommitMsg, CacheJson, Source,
+                 UsageJson, ModelSec, TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
@@ -635,6 +638,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       edges_skipped-NEdgeSkipped,
                       mismatches-MismatchAtoms,
                       edge_check-done_in_knowledge_stage]),
+    wp_git_before(WriteDir, GitBefore),
     wp_snapshot_workspace(Targets, Name, WriteDir, Out, Paths,
                           Snapshots, BackupJson),
     wp_targets_sources(Targets, Name, Program, Out, WriteDir, Paths,
@@ -656,9 +660,12 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                           wrong_cases-ExecWrongs]),
     (   ProofPass == true, ExecPass == true, WorkspacePass == true,
         TestPass == true, ConflictRows == []
-    ->  AllPass = true
-    ;   AllPass = false
+    ->  BasePass = true
+    ;   BasePass = false
     ),
+    wp_git_finish(WriteDir, GitBefore, CommitMsg, BasePass,
+                  AppliedRows, GitJson, GitCommitted, GitPass),
+    ( BasePass == true, GitPass == true -> AllPass = true ; AllPass = false ),
     (   Rollback == true, AllPass == false
     ->  wp_rollback_workspace(Snapshots, Out, RollbackRows, RolledBack)
     ;   RollbackRows = [], RolledBack = false
@@ -679,6 +686,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     wp_bool_json(Embed, EmbedJ),
     wp_bool_json(Rollback, RollbackJ),
     wp_bool_json(RolledBack, RolledBackJ),
+    wp_bool_json(GitCommitted, GitCommittedJ),
     wp_bool_json(TestPass, TestPassJ),
     wp_quality_pass_json(AllPass, PassJ),
     QualityJson = json([
@@ -692,6 +700,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         replace-ReplaceJ, embed-EmbedJ,
         rollback_on_failure-RollbackJ, rolled_back-RolledBackJ,
         rollback-RollbackRows,
+        git-GitJson, git_committed-GitCommittedJ,
         workspace_verification-WorkspaceRows,
         workspace_pass-WorkspacePassJ,
         test-TestJson, test_pass-TestPassJ,
@@ -728,6 +737,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         wp_write_json_file(Out, 'rollback.json',
             json([requested-RollbackJ, rolled_back-RolledBackJ,
                   rows-RollbackRows])),
+        wp_write_json_file(Out, 'git.json', GitJson),
         wp_write_json_file(Out, 'evidence.json', EvidenceJson),
         wp_write_json_file(Out, 'report.json',
             json([task-Text, method-Method, source-Source,
@@ -741,6 +751,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       tests-'tests.json', tests_log-'tests.log',
                       cache-'cache.json',
                       backup-'backup.json', rollback-'rollback.json',
+                      git-'git.json',
                       evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       patches-'patches/',
@@ -1646,7 +1657,8 @@ wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
             replace(Replace), embed(Embed), cache(CacheMode),
             cache_dir(CacheDir), refresh_cache(Refresh),
             history_file(HistFile), test_cmd(''),
-            test_timeout(120000), rollback_on_failure(false)],
+            test_timeout(120000), rollback_on_failure(false),
+            commit_message('')],
     wp_opt(Options, paths, none, SharedPaths),
     (   wp_json_get(TaskJson, paths, none, TaskPaths),
         TaskPaths \== none
@@ -1755,6 +1767,155 @@ wp_sum_numbers([], Acc, Acc).
 wp_sum_numbers([V|Vs], Acc, Total) :-
     ( number(V) -> Acc1 is Acc + V ; Acc1 = Acc ),
     wp_sum_numbers(Vs, Acc1, Total).
+
+%% ---- git repository evidence and optional commit ------------------------
+
+wp_git_before('', git_before(disabled)) :- !.
+wp_git_before(WriteDir, GitBefore) :-
+    (   wp_git_run(WriteDir, 'rev-parse --show-toplevel', 0, Root)
+    ->  Root \== '',
+        (   wp_git_run(WriteDir, 'rev-parse HEAD', 0, Head)
+        ->  HeadBefore = Head
+        ;   HeadBefore = ''
+        ),
+        GitBefore = git_before(inside(Root, HeadBefore))
+    ;   GitBefore = git_before(outside)
+    ).
+
+wp_git_finish(WriteDir, GitBefore, CommitMsg, BasePass,
+              AppliedRows, GitJson, Committed, Pass) :-
+    ( CommitMsg \== '' -> Requested = true ; Requested = false ),
+    wp_bool_json(Requested, RequestedJ),
+    findall(F,
+            ( member(Row, AppliedRows),
+              wp_json_get(Row, file, '', F), F \== '',
+              wp_json_get(Row, status, '', St),
+              memberchk(St, [written, replaced, embedded, embedded_updated])
+            ),
+            Files0),
+    sort(Files0, Files),
+    (   GitBefore = git_before(disabled)
+    ->  ( Requested == true
+        ->  Committed = false, Pass = false, Status = commit_failed,
+            Error = 'commit requires write_dir'
+        ;   Committed = false, Pass = true, Status = disabled, Error = ''
+        ),
+        wp_bool_json(Committed, CommittedJ),
+        GitJson = json([inside- @(false), requested-RequestedJ,
+                        committed-CommittedJ, status-Status,
+                        repo_root-'', head_before-'', head_after-'',
+                        message-CommitMsg, files-Files, error-Error])
+    ;   GitBefore = git_before(outside)
+    ->  ( Requested == true
+        ->  Committed = false, Pass = false, Status = commit_failed,
+            Error = 'write_dir is not inside a git repository'
+        ;   Committed = false, Pass = true, Status = outside, Error = ''
+        ),
+        wp_bool_json(Committed, CommittedJ),
+        GitJson = json([inside- @(false), requested-RequestedJ,
+                        committed-CommittedJ, status-Status,
+                        repo_root-'', head_before-'', head_after-'',
+                        message-CommitMsg, files-Files, error-Error])
+    ;   GitBefore = git_before(inside(Root, HeadBefore))
+    ->  ( Requested == false
+        ->  Committed = false, Pass = true, Status = observed,
+            Error = '', HeadAfter = HeadBefore,
+            wp_bool_json(Committed, CommittedJ),
+            GitJson = json([inside- @(true), requested-RequestedJ,
+                            committed-CommittedJ, status-Status,
+                            repo_root-Root, head_before-HeadBefore,
+                            head_after-HeadAfter, message-CommitMsg,
+                            files-Files, error-Error])
+        ;   BasePass == false
+        ->  Committed = false, Pass = true, Status = not_attempted,
+            Error = 'run did not pass; commit skipped',
+            HeadAfter = HeadBefore,
+            wp_bool_json(Committed, CommittedJ),
+            GitJson = json([inside- @(true), requested-RequestedJ,
+                            committed-CommittedJ, status-Status,
+                            repo_root-Root, head_before-HeadBefore,
+                            head_after-HeadAfter, message-CommitMsg,
+                            files-Files, error-Error])
+        ;   Files == []
+        ->  Committed = false, Pass = true, Status = no_changes,
+            Error = '',
+            HeadAfter = HeadBefore,
+            wp_bool_json(Committed, CommittedJ),
+            GitJson = json([inside- @(true), requested-RequestedJ,
+                            committed-CommittedJ, status-Status,
+                            repo_root-Root, head_before-HeadBefore,
+                            head_after-HeadAfter, message-CommitMsg,
+                            files-Files, error-Error])
+        ;   wp_git_commit(WriteDir, CommitMsg, Files, Result)
+        ->  Result = git_commit(Committed0, Status, Error0, HeadAfter),
+            ( Committed0 == true -> Pass = true, Committed = true
+            ;   Pass = false, Committed = false
+            ),
+            wp_bool_json(Committed, CommittedJ),
+            GitJson = json([inside- @(true), requested-RequestedJ,
+                            committed-CommittedJ, status-Status,
+                            repo_root-Root, head_before-HeadBefore,
+                            head_after-HeadAfter, message-CommitMsg,
+                            files-Files, error-Error0])
+        ;   Committed = false, Pass = false, Status = commit_failed,
+            Error = 'git commit could not run', HeadAfter = HeadBefore,
+            wp_bool_json(Committed, CommittedJ),
+            GitJson = json([inside- @(true), requested-RequestedJ,
+                            committed-CommittedJ, status-Status,
+                            repo_root-Root, head_before-HeadBefore,
+                            head_after-HeadAfter, message-CommitMsg,
+                            files-Files, error-Error])
+        )
+    ;   Committed = false, Pass = false, Status = commit_failed,
+        Error = 'git state could not be read',
+        wp_bool_json(Committed, CommittedJ),
+        GitJson = json([inside- @(false), requested-RequestedJ,
+                        committed-CommittedJ, status-Status,
+                        repo_root-'', head_before-'', head_after-'',
+                        message-CommitMsg, files-Files, error-Error])
+    ).
+
+wp_git_commit(WriteDir, CommitMsg, Files, Result) :-
+    (   wp_git_files_args(Files, QFiles),
+        format(atom(AddArgs), 'add -- ~w', [QFiles]),
+        wp_git_run(WriteDir, AddArgs, AddExit, AddLog),
+        (   AddExit =:= 0
+        ->  codegen_shell_quote(CommitMsg, QMsg),
+            format(atom(CommitArgs), 'commit -m ~w -- ~w', [QMsg, QFiles]),
+            wp_git_run(WriteDir, CommitArgs, CommitExit, CommitLog),
+            (   CommitExit =:= 0
+            ->  wp_git_run(WriteDir, 'rev-parse HEAD', 0, HeadAfter),
+                trim_atom_text(HeadAfter, HeadT),
+                HeadAfterT = HeadT,
+                Result = git_commit(true, committed, '', HeadAfterT)
+            ;   Result = git_commit(false, commit_failed, CommitLog, '')
+            )
+        ;   Result = git_commit(false, commit_failed, AddLog, '')
+        )
+    ;   Result = git_commit(false, commit_failed, 'no files to commit', '')
+    ).
+
+wp_git_files_args(Files, QFiles) :-
+    findall(Q, ( member(F, Files), codegen_shell_quote(F, Q) ), Qs),
+    Qs \== [],
+    atomic_list_concat(Qs, ' ', QFiles).
+
+wp_git_run(Dir, Args, Exit, OutAtom) :-
+    codegen_shell_quote(Dir, QDir),
+    format(atom(Cmd), 'git -C ~w ~w 2>&1', [QDir, Args]),
+    catch(proc_run(Cmd, 30000, Codes, Exit0), E,
+          ( Codes = [], Exit0 = error(E) )),
+    (   integer(Exit0) -> Exit = Exit0 ; Exit = 127 ),
+    atom_codes(Out0, Codes),
+    trim_atom_text(Out0, OutAtom).
+
+trim_atom_text(A, T) :-
+    (   catch(( atom_string(A, S),
+                split_string(S, "", " \t\r\n", [T0]),
+                atom_string(T, T0) ), _, fail)
+    ->  true
+    ;   T = A
+    ).
 
 %% ---- workspace snapshot and rollback -----------------------------------
 
@@ -1879,7 +2040,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.10.0').
+wp_tool_version('0.11.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),
@@ -1900,12 +2061,17 @@ wp_history_append(Text, Options, Report) :-
         wp_json_get(CacheJ, status, none, CacheStatus),
         wp_json_get(Quality, test_pass, @(false), TestPass),
         wp_json_get(Quality, rolled_back, @(false), RolledBack),
+        wp_json_get(Quality, git_committed, @(false), GitCommitted),
+        wp_json_get(Quality, git, json([]), GitJ),
+        wp_json_get(GitJ, head_after, '', CommitHash),
         length(Applied, NApplied),
         length(Conflicts, NConflicts),
         wp_bool_json(Pass, PassJ),
         Entry = json([ts-Now, tool-bugyguard, version-Version, pass-PassJ,
                       source-Source, cache_status-CacheStatus,
                       test_pass-TestPass, rolled_back-RolledBack,
+                      git_committed-GitCommitted,
+                      commit_hash-CommitHash,
                       task-Text, planned-Planned,
                       proof_pass-ProofPass, execution_pass-ExecPass,
                       workspace_pass-WsPass, evidence_counts-EvCounts,

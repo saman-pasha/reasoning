@@ -3704,6 +3704,7 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_rollback(Body, Rollback),
     ep_code_sheets(Body, Sheets),
     ep_code_paths(Body, Paths),
+    ep_code_commit(Body, CommitMsg),
     ep_code_cache(Body, Cache, Refresh),
     ep_code_test(Body, TestCmd, TestTimeout),
     ep_restate_backend,
@@ -3712,7 +3713,8 @@ ep_code_run(Body, ResponseJson) :-
                targets(Targets), name(Name), write_dir(WriteDir),
                charter(Charter), replace(Replace), embed(Embed),
                rollback_on_failure(Rollback), sheets(Sheets),
-               paths(Paths), cache(Cache), refresh_cache(Refresh),
+               paths(Paths), commit_message(CommitMsg),
+               cache(Cache), refresh_cache(Refresh),
                test_cmd(TestCmd), test_timeout(TestTimeout)],
     workflow_prompt_run(Prompt, Options, Report),
     Report = wp_report(Pass, Quality, Usage, ReportSource, TotalSec, _Out),
@@ -3724,6 +3726,8 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_get(Quality, test_pass, @(false), TestPassOut),
     ep_code_get(Quality, test, json([]), TestOut),
     ep_code_get(Quality, rolled_back, @(false), RolledBackOut),
+    ep_code_get(Quality, git, json([]), GitOut),
+    ep_code_get(Quality, git_committed, @(false), GitCommittedOut),
     ep_code_files(TransRows, Files),
     ep_code_read_json(Dir, 'charter.json', CharterOut),
     ep_code_read_json(Dir, 'formal_representation.json', FormalOut),
@@ -3732,11 +3736,12 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.10.0',
+    ResponseJson = json([tool-bugyguard, version-'0.11.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
                          test-TestOut, rolled_back-RolledBackOut,
+                         git-GitOut, git_committed-GitCommittedOut,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
                          write_dir-WriteDir, replace-ReplaceJ,
@@ -3805,7 +3810,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, rolled_back, @(false), RolledBackOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.10.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.11.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3894,6 +3899,16 @@ ep_code_rollback(Body, Rollback) :-
     (   ep_json_get(Body, rollback_on_failure, R)
     ->  ep_code_bool(R, Rollback)
     ;   Rollback = false
+    ).
+
+ep_code_commit(Body, Msg) :-
+    (   ep_json_get(Body, commit_message, M0),
+        ( atom(M0) -> Msg = M0
+        ; string(M0) -> atom_string(Msg, M0)
+        ; fail
+        )
+    ->  true
+    ;   Msg = ''
     ).
 
 ep_code_paths(Body, Paths) :-

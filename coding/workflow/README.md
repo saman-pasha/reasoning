@@ -58,7 +58,10 @@ sheets against the IR reference (reported as `edge_cases` /
 targets, existing files are snapshotted to `backup/` and `backup.json`;
 `rollback_on_failure(true)` / `--rollback-on-fail` restores old files and
 removes new ones when a run fails, writing `rollback.json` and recording
-`rolled_back` in quality and history. `sheets(Json)` /
+`rolled_back` in quality and history. Every workspace run probes the enclosing
+git repository into `git.json`; `commit_message(Text)` / `--commit-message MSG`
+commits applied files after a passing run and records `git_committed` plus the
+commit hash in quality and history. Failed runs skip the commit. `sheets(Json)` /
 `sheet_file(File)` / `--sheet-file FILE` supplies method-A plan sheets
 directly, running the plan, proof and execution stages offline with zero
 model calls and reporting `knowledge_source=supplied` (invalid sheets fail

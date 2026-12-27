@@ -201,7 +201,9 @@ reporting a conflict), `embed` (with `write_dir`: insert/update a marked
 preserve surrounding code), `rollback_on_failure` (with `write_dir`:
 snapshot existing targets and restore/remove them when the run fails),
 `paths` (JSON object mapping `python` / `c` / `cocolog` to safe relative target
-paths, creating nested artifact/workspace/backup/diff directories), `cache`
+paths, creating nested artifact/workspace/backup/diff directories),
+`commit_message` (when non-empty, stage and commit applied workspace files
+after a passing run in the git repository containing `write_dir`), `cache`
 (default true; false disables the verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
 stores the new verified facts), `test_cmd` and `test_timeout` (shell command
 to run in the workspace after apply, with its log captured).
@@ -214,13 +216,15 @@ sheets are supplied), `knowledge_source` (`model`, `cache` or `supplied`),
 `rollback_on_failure`, `rolled_back`, `rollback`), `tokens`, `total_seconds`, `artifacts`
 directory, `evidence` statuses (proposed/supported/verified/rejected),
 `workspace_verification` / `workspace_pass` when `write_dir` is used,
-`charter`, `applied`, `conflicts`, and `files` with `file`, `language`,
-`source`. A free-form prompt without a signature line first gets a
+`charter`, `applied`, `conflicts`, `git`, `git_committed`, and `files` with
+`file`, `language`, `source`. A free-form prompt without a signature line first gets a
 model-extracted task charter (`charter.json`, status proposed) that feeds
 the planning rules; a supplied charter is reported as supported with no
 charter model call. Conflicting workspace files are never overwritten unless
 `replace` is true; replacing saves `patches/<file>.diff` in the artifact
-directory. Embed mode appends a marked block or replaces the existing block
+directory. `git.json` records repository root, HEAD before/after, applied files
+and optional commit status; a requested commit only runs after the task and its
+tests pass. Embed mode appends a marked block or replaces the existing block
 for the function (`embedded` / `embedded_updated`), saving a diff and
 reporting a conflict for an unterminated block. Every target and workspace
 verification run checks the sheet examples plus generated boundary edge calls
