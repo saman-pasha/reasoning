@@ -1323,6 +1323,26 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   target HEAD unchanged/file absent/clean; review rejected 13/1 with
   `reported_pass: false` and `review_gate_artifact: true`. Unit tests cover
   gated commit/revision/closure/review and rejected gate rollback/no commit.
+- **Bugyguard regression corpus management (VP-37, 2026-12-28)**:
+  `workflow_regressions_run/2` (`coding/workflow/regression.pl`) inspects and
+  manages the persistent regression JSONL store with actions `stats`
+  (entries/invalid/matched, repo and task groups), `list` (filtered records
+  with command/expect/exit/revision/source_run/log tail, limit) and `clear`
+  (remove matching repo/task records, write `<file>.bak` backup, preserve
+  remaining records), filtering by `repo` and `task_id`; writes
+  `summary.json`. Exposed as CLI `bugyguard_regressions.pl -- [--file FILE]
+  [--repo PATH] [--task ID] [--list|--stats|--clear] [--limit N]
+  [--out DIR]` and endpoint `POST /v1/bugyguard/regressions`; tool version
+  `0.31.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-regressions-20261228-030918/`): stats returned
+  `ok: true`, `kind: regressions`, `version: 0.31.0`, entries 3, invalid 1,
+  matched 3, repos `/repo/a` 2 / `/repo/b` 1, tasks 3, summary file written;
+  list filtered `/repo/a` limit 1 returned matched 2 and one record `B-1`/
+  `cmd1`/expect 0/exit 1/rev1/src1; clear `/repo/a`+`B-1` returned matched 1,
+  removed 1, remaining 2, backup `regressions.jsonl.bak` written, store two
+  lines; post-clear stats reported entries 2, invalid 0, matched 2, repos
+  `/repo/a` 1 / `/repo/b` 1. Unit tests cover stats/filter/list/clear/backup/
+  clear-all/missing store, CLI list/clear/stats and summary artifacts.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

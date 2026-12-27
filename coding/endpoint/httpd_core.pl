@@ -17,6 +17,7 @@
 :- use_module('coding/workflow/patch_apply.pl').
 :- use_module('coding/workflow/campaign.pl').
 :- use_module('coding/workflow/history.pl').
+:- use_module('coding/workflow/regression.pl').
 :- use_module('coding/endpoint/claims.pl').
 :- use_module('coding/endpoint/closing.pl').
 :- use_module('coding/endpoint/economy.pl').
@@ -3752,7 +3753,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.30.0',
+    ResponseJson = json([tool-bugyguard, version-'0.31.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
@@ -3839,7 +3840,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, patch, json([]), PatchOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.30.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.31.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3917,7 +3918,7 @@ ep_task_run(Body, ResponseJson) :-
     ep_code_read_json(Dir, 'acceptance.json', AcceptanceOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'repo-task',
-                         version-'0.30.0', ok-PassJ,
+                         version-'0.31.0', ok-PassJ,
                          task_id-TaskId, objective-Objective,
                          repository-Repository,
                          revision_before-RevBefore,
@@ -3970,7 +3971,7 @@ ep_review_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'review failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-review,
-                             version-'0.30.0', ok- @(false),
+                             version-'0.31.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -3994,7 +3995,7 @@ ep_review_run(Body, ResponseJson) :-
     ep_code_get(Quality, findings, [], Findings),
     ep_code_get(Quality, review_file, '', ReviewFile),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-review, version-'0.30.0',
+    ResponseJson = json([tool-bugyguard, kind-review, version-'0.31.0',
                          ok-PassJ, run-Run, mode-Mode, verdict-Verdict,
                          pass-PassJ, claimed_pass-ClaimedOut,
                          checks-Checks, passed-Passed, failed-Failed,
@@ -4035,7 +4036,7 @@ ep_apply_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'apply failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-'patch-apply',
-                             version-'0.30.0', ok- @(false),
+                             version-'0.31.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4070,7 +4071,7 @@ ep_apply_run(Body, ResponseJson) :-
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'patch-apply',
-                         version-'0.30.0', ok-PassJ,
+                         version-'0.31.0', ok-PassJ,
                          source_run-SourceRun, repo-Repo,
                          apply_dir-ApplyDir, workspace-Workspace,
                          revision_before-RevB, revision_after-RevA,
@@ -4113,7 +4114,7 @@ ep_bench_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'bench failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-campaign,
-                             version-'0.30.0', ok- @(false),
+                             version-'0.31.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4137,7 +4138,7 @@ ep_bench_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(CampaignFile), '~w/campaign.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-campaign,
-                         version-'0.30.0', ok-PassJ,
+                         version-'0.31.0', ok-PassJ,
                          name-Name, repeat-Repeat,
                          task_count-TaskCount, total_tasks-TotalTasks,
                          passed-Passed, failed-Failed,
@@ -4172,7 +4173,7 @@ ep_history_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'history failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-history,
-                             version-'0.30.0', ok- @(false),
+                             version-'0.31.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4206,7 +4207,7 @@ ep_history_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(HistFile), '~w/history.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-history,
-                         version-'0.30.0', ok-PassJ,
+                         version-'0.31.0', ok-PassJ,
                          file-FileOut, file_exists-FileExists,
                          entries-Entries, invalid-Invalid,
                          passed-Passed, failed-Failed,
@@ -4215,6 +4216,82 @@ ep_history_run(Body, ResponseJson) :-
                          regressions-Regressions, recent-Recent,
                          total_seconds-TotalSec, artifacts-Dir,
                          history_file-HistFile]).
+
+%% ---- bugyguard regression corpus route: POST /v1/bugyguard/regressions -
+
+ep_regressions_page(Request, Reply) :-
+    catch(ep_regressions_handle(Request, Reply), Error,
+          ( format(user_error, "endpoint regressions: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_regressions_handle(Request, Reply) :-
+    (   \+ ep_token_ok(Request)
+    ->  ep_error_reply(Request, 401,
+                       'Authorization: Bearer TOKEN is required', Reply)
+    ;   Request = request(_, _, _, _, _, BodyCodes),
+        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
+                   json_parse(SafeCodes, Body)), _, fail)
+        ->  ep_regressions_body(Request, Body, Reply)
+        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
+        )
+    ).
+
+ep_regressions_body(Request, Body, Reply) :-
+    catch(( ep_regressions_run(Body, ResponseJson),
+            json_codes(ResponseJson, Codes) ),
+          Error,
+          ( format(atom(Message), 'regressions failed: ~q', [Error]),
+            json_codes(json([tool-bugyguard, kind-regressions,
+                             version-'0.31.0', ok- @(false),
+                             error-Message]), Codes) )),
+    ep_code_reply(Request, 200, Codes, Reply).
+
+ep_regressions_run(Body, ResponseJson) :-
+    ep_review_field(Body, action, stats, A0),
+    ep_review_atom(A0, Action),
+    ep_review_field(Body, file, '', F0),
+    ep_review_atom(F0, File0),
+    ep_review_field(Body, regression_file, '', F1),
+    ep_review_atom(F1, File1),
+    ( File0 \== '' -> File = File0 ; File = File1 ),
+    ep_review_field(Body, repo, '', R0),
+    ep_review_atom(R0, Repo),
+    ep_review_field(Body, task_id, '', T0),
+    ep_review_atom(T0, TaskId),
+    ep_review_field(Body, limit, 200, L0),
+    ( integer(L0), L0 >= 0 -> Limit = L0 ; Limit = 200 ),
+    ep_restate_backend,
+    ep_code_out_dir(Dir),
+    ( File == '' -> FOpts = [] ; FOpts = [regression_file(File)] ),
+    Options = [out(Dir), action(Action), repo(Repo), task_id(TaskId),
+               limit(Limit)|FOpts],
+    workflow_regressions_run(Options, Report),
+    Report = wp_report(Pass, Q, _Usage, _Source, TotalSec, _Out),
+    ep_code_get(Q, action, stats, ActionOut),
+    ep_code_get(Q, file, '', FileOut),
+    ep_code_get(Q, file_exists, @(false), FileExists),
+    ep_code_get(Q, entries, 0, Entries),
+    ep_code_get(Q, invalid, 0, Invalid),
+    ep_code_get(Q, matched, 0, Matched),
+    ep_code_get(Q, removed, 0, Removed),
+    ep_code_get(Q, remaining, 0, Remaining),
+    ep_code_get(Q, limit, 200, LimitOut),
+    ep_code_get(Q, repos, [], Repos),
+    ep_code_get(Q, tasks, [], Tasks),
+    ep_code_get(Q, records, [], Records),
+    ep_code_get(Q, backup_path, '', BackupPath),
+    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    format(atom(SummaryFile), '~w/summary.json', [Dir]),
+    ResponseJson = json([tool-bugyguard, kind-regressions,
+                         version-'0.31.0', ok-PassJ,
+                         action-ActionOut, file-FileOut,
+                         file_exists-FileExists, entries-Entries,
+                         invalid-Invalid, matched-Matched,
+                         removed-Removed, remaining-Remaining,
+                         limit-LimitOut, repos-Repos, tasks-Tasks,
+                         records-Records, backup_path-BackupPath,
+                         total_seconds-TotalSec, artifacts-Dir,
+                         summary_file-SummaryFile]).
 
 ep_code_prompt(Body, Prompt) :-
     (   ep_json_get(Body, prompt, P0), atom(P0), P0 \== ''
@@ -4567,3 +4644,11 @@ httpd_page('/v1/bugyguard/history', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
 httpd_page('/v1/bugyguard/history', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+
+httpd_page('/v1/bugyguard/regressions', Request, Reply) :-
+    Request = request(post, _, _, _, _, _),
+    ep_regressions_page(Request, Reply).
+httpd_page('/v1/bugyguard/regressions', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/v1/bugyguard/regressions', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).

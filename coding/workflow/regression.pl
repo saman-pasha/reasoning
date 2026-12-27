@@ -278,3 +278,216 @@ rg_atom(X, A) :-
     ; number(X) -> format(atom(A), '~w', [X])
     ; A = ''
     ).
+
+%% ---- regression corpus management --------------------------------------
+
+workflow_regressions_run(Options, Report) :-
+    get_time(T0),
+    rg_option_file(Options, File),
+    wp_opt(Options, action, stats, A0),
+    rg_action(A0, Action),
+    wp_opt(Options, repo, '', Repo0), rg_atom(Repo0, Repo),
+    wp_opt(Options, task_id, '', Task0), rg_atom(Task0, Task),
+    wp_opt(Options, limit, 200, L0),
+    ( integer(L0), L0 >= 0 -> ( L0 > 2000 -> Limit = 2000 ; Limit = L0 ) ; Limit = 200 ),
+    wp_opt(Options, out, '', Out),
+    rg_load_store_full(File, Records, Invalid, ExistsJ, ReadOk),
+    length(Records, NTotal),
+    rg_filter_records(Records, Repo, Task, Matched),
+    length(Matched, NMatched),
+    rg_repos_rows(Matched, RepoRows),
+    rg_tasks_rows(Matched, TaskRows),
+    (   Action == clear
+    ->  rg_clear_records(File, Records, Matched, Out, Removed, Remaining,
+                         BackupPath)
+    ;   Removed = 0, Remaining = NTotal, BackupPath = ''
+    ),
+    (   Action == list
+    ->  rg_record_rows(Matched, Limit, RecRows)
+    ;   RecRows = []
+    ),
+    get_time(T1),
+    Total0 is T1 - T0,
+    WallSec is round(Total0 * 1000) / 1000,
+    ( ReadOk == true -> Pass = true ; Pass = false ),
+    wp_bool_json(Pass, PassJ),
+    SummaryJson = json([tool-bugyguard, kind-regressions, pass-PassJ,
+                        action-Action, file-File, file_exists-ExistsJ,
+                        entries-NTotal, invalid-Invalid,
+                        matched-NMatched, removed-Removed,
+                        remaining-Remaining, limit-Limit,
+                        repos-RepoRows, tasks-TaskRows,
+                        records-RecRows, backup_path-BackupPath,
+                        total_seconds-WallSec,
+                        artifacts-json([summary-'summary.json'])]),
+    (   Out == ''
+    ->  true
+    ;   wp_ensure_dir(Out),
+        wp_write_json_file(Out, 'summary.json', SummaryJson)
+    ),
+    Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
+    Report = wp_report(Pass, SummaryJson, Zero, regressions, WallSec, Out).
+
+rg_option_file(Options, File) :-
+    wp_opt(Options, regression_file, '', F0),
+    rg_atom(F0, F1),
+    (   F1 \== ''
+    ->  File = F1
+    ;   wp_opt(Options, file, '', F2),
+        rg_atom(F2, F3), F3 \== ''
+    ->  File = F3
+    ;   getenv('BUGYGUARD_REGRESSIONS', Env),
+        Env \== '', rg_atom(Env, E1), E1 \== ''
+    ->  File = E1
+    ;   rg_default_store(File)
+    ).
+
+rg_action(X, A) :-
+    rg_atom(X, A0),
+    downcase_atom(A0, A),
+    ( memberchk(A, [stats, list, clear]) -> true
+    ; throw(rg_error('action must be stats, list or clear'))
+    ).
+
+rg_load_store_full(File0, Records, Invalid, ExistsJ, ReadOk) :-
+    rg_default_store(File0),
+    rg_file(File0, File),
+    (   File \== '', exists_file(File)
+    ->  ExistsJ = @(true),
+        (   catch(read_file_to_codes(File, Codes), _, fail)
+        ->  atom_codes(Atom, Codes),
+            atom_string(Atom, S),
+            split_string(S, "\n", "\r", Raw),
+            rg_parse_store_lines(Raw, Records, Invalid),
+            ReadOk = true
+        ;   Records = [], Invalid = 0, ReadOk = false
+        )
+    ;   ExistsJ = @(false), Records = [], Invalid = 0, ReadOk = true
+    ).
+
+rg_parse_store_lines([], [], 0).
+rg_parse_store_lines([Line|Lines], Records, Invalid) :-
+    rg_line_atom(Line, Atom),
+    (   Atom == ''
+    ->  rg_parse_store_lines(Lines, Records, Invalid)
+    ;   catch(json_parse(Atom, J), _, fail),
+        J = json(_)
+    ->  Records = [J|Rest],
+        rg_parse_store_lines(Lines, Rest, Invalid)
+    ;   rg_parse_store_lines(Lines, Records, Invalid1),
+        Invalid is Invalid1 + 1
+    ).
+
+rg_line_atom(Line, Atom) :-
+    (   string(Line) -> atom_string(Atom, Line)
+    ;   atom(Line) -> Atom = Line
+    ;   format(atom(Atom), '~w', [Line])
+    ).
+
+rg_filter_records([], _, _, []).
+rg_filter_records([R|Rs], Repo, Task, Out) :-
+    rg_record_matches(R, Repo, Task),
+    !,
+    Out = [R|Rest],
+    rg_filter_records(Rs, Repo, Task, Rest).
+rg_filter_records([_|Rs], Repo, Task, Out) :-
+    rg_filter_records(Rs, Repo, Task, Out).
+
+rg_record_matches(R, Repo, Task) :-
+    (   Repo == ''
+    ->  true
+    ;   wp_json_get(R, repo, '', R0), rg_atom(R0, RA), RA == Repo
+    ),
+    (   Task == ''
+    ->  true
+    ;   wp_json_get(R, task_id, '', T0), rg_atom(T0, TA), TA == Task
+    ).
+
+rg_repos_rows(Records, Rows) :-
+    findall(R,
+            ( member(Rec, Records),
+              wp_json_get(Rec, repo, '', R0),
+              rg_atom(R0, R), R \== ''
+            ),
+            Repos0),
+    sort(Repos0, Unique),
+    findall(json([repo-R, entries-N]),
+            ( member(R, Unique),
+              findall(1, ( member(Rec, Records),
+                           wp_json_get(Rec, repo, '', X0),
+                           rg_atom(X0, X),
+                           X == R ), L),
+              length(L, N)
+            ),
+            Rows).
+
+rg_tasks_rows(Records, Rows) :-
+    findall(R-T,
+            ( member(Rec, Records),
+              wp_json_get(Rec, repo, '', R0), rg_atom(R0, R),
+              wp_json_get(Rec, task_id, '', T0), rg_atom(T0, T),
+              R \== '', T \== ''
+            ),
+            Pairs0),
+    sort(Pairs0, Unique),
+    findall(json([repo-R, task_id-T, entries-N]),
+            ( member(R-T, Unique),
+              findall(1, ( member(Rec, Records),
+                           wp_json_get(Rec, repo, '', X0), rg_atom(X0, X),
+                           wp_json_get(Rec, task_id, '', Y0), rg_atom(Y0, Y),
+                           X == R, Y == T ), L),
+              length(L, N)
+            ),
+            Rows).
+
+rg_record_rows(Records, Limit, Rows) :-
+    rg_take(Records, Limit, Taken),
+    findall(json([ts-Ts, repo-Repo, task_id-TaskId, command-Cmd,
+                  expect_exit-Expect, exit-Exit, revision-Rev,
+                  source_run-SourceRun, log_tail-Tail]),
+            ( member(R, Taken),
+              wp_json_get(R, ts, 0, Ts),
+              wp_json_get(R, repo, '', Repo0), rg_atom(Repo0, Repo),
+              wp_json_get(R, task_id, '', T0), rg_atom(T0, TaskId),
+              wp_json_get(R, command, '', C0), rg_atom(C0, Cmd),
+              wp_json_get(R, expect_exit, 0, Expect),
+              wp_json_get(R, exit, 0, Exit),
+              wp_json_get(R, revision, '', Rev0), rg_atom(Rev0, Rev),
+              wp_json_get(R, source_run, '', S0), rg_atom(S0, SourceRun),
+              wp_json_get(R, log_tail, '', L0), rg_atom(L0, Tail)
+            ),
+            Rows).
+
+rg_take(_, 0, []) :- !.
+rg_take([], _, []) :- !.
+rg_take([X|Xs], N, [X|Ys]) :-
+    N > 0, N1 is N - 1,
+    rg_take(Xs, N1, Ys).
+
+rg_clear_records(File, Records, Matched, _Out, Removed, Remaining,
+                 BackupPath) :-
+    length(Matched, Removed),
+    findall(R,
+            ( member(R, Records),
+              \+ memberchk(R, Matched)
+            ),
+            Kept),
+    length(Kept, Remaining),
+    (   Removed =:= 0
+    ->  BackupPath = ''
+    ;   atom_concat(File, '.bak', BackupFile),
+        BackupPath = BackupFile,
+        (   exists_file(File)
+        ->  catch(read_file_to_codes(File, Orig), _, Orig = []),
+            catch(write_file_from_codes(BackupFile, Orig), _, true)
+        ;   true
+        ),
+        findall(Cs,
+                ( member(R, Kept),
+                  json_codes(R, C),
+                  append(C, [10], Cs)
+                ),
+                Lines),
+        append(Lines, Codes),
+        catch(write_file_from_codes(File, Codes), _, true)
+    ).

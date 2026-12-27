@@ -1,0 +1,129 @@
+%% coding/workflow/bugyguard_regressions.pl -- inspect/manage regression corpus.
+%%
+%%     cocolog -s coding/workflow/bugyguard_regressions.pl -- [OPTION ...]
+%%
+%% Reads the persistent regression JSONL store (default
+%% ~/.local/state/bugyguard/regressions.jsonl, env BUGYGUARD_REGRESSIONS, or
+%% --file) and reports or clears stored failing acceptance checks.
+%%
+%% Options:
+%%   --file FILE         regression store JSONL
+%%   --repo PATH         filter by repository path
+%%   --task ID           filter by task id
+%%   --action ACTION     stats (default), list or clear
+%%   --stats             same as --action stats
+%%   --list              same as --action list
+%%   --clear             same as --action clear
+%%   --limit N           records shown for list (200)
+%%   --out DIR           summary artifact directory
+%%
+%% Exit 0 when the store was read/managed successfully.
+
+:- use_module('coding/workflow/regression.pl').
+:- use_module(library(json)).
+:- use_module(library(os)).
+
+main :-
+    current_prolog_flag(argv, [_|Args0]),
+    catch(rr_main(Args0), E, (rr_error(E), halt(1))).
+
+rr_error(rr_usage(Why)) :- !,
+    format(user_error, "usage error: ~w~n", [Why]).
+rr_error(E) :-
+    format(user_error, "error: ~w~n", [E]).
+
+rr_main(Args) :-
+    rr_parse(Args, rr_opts(File, Repo, Task, Action, Limit, Out0)),
+    (   Out0 == ''
+    ->  wp_mkdir_p('coding/workflow/runs'),
+        get_time(T0), Ti is round(T0),
+        format(atom(Out), 'coding/workflow/runs/regressions-~d', [Ti])
+    ;   Out = Out0
+    ),
+    wp_ensure_dir(Out),
+    ( File == '' -> FOpts = [] ; FOpts = [regression_file(File)] ),
+    Options = [out(Out), repo(Repo), task_id(Task), action(Action),
+               limit(Limit)|FOpts],
+    catch(workflow_regressions_run(Options, Report), rg_error(Msg),
+          throw(rr_usage(Msg))),
+    Report = wp_report(Pass, Q, _, _, _, _),
+    wp_json_get(Q, action, '', ActOut),
+    wp_json_get(Q, file, '', FileOut),
+    (   wp_json_get(Q, file_exists, @(false), @(true)) -> ExistsS = yes
+    ;   ExistsS = no
+    ),
+    wp_json_get(Q, entries, 0, Entries),
+    wp_json_get(Q, invalid, 0, Invalid),
+    wp_json_get(Q, matched, 0, Matched),
+    wp_json_get(Q, removed, 0, Removed),
+    wp_json_get(Q, remaining, 0, Remaining),
+    wp_json_get(Q, repos, [], RepoRows),
+    wp_json_get(Q, tasks, [], TaskRows),
+    wp_json_get(Q, records, [], Records),
+    wp_json_get(Q, backup_path, '', BackupPath),
+    rr_bool(Pass, PassS),
+    format("tool: bugyguard regressions  pass=~w~n", [PassS]),
+    format("file: ~w  exists=~w  action=~w  entries=~w invalid=~w  matched=~w~n",
+           [FileOut, ExistsS, ActOut, Entries, Invalid, Matched]),
+    format("clear: removed=~w remaining=~w backup=~w~n",
+           [Removed, Remaining, BackupPath]),
+    forall(member(R, RepoRows),
+           ( wp_json_get(R, repo, '', RN),
+             wp_json_get(R, entries, 0, RE),
+             format("repo: ~w entries=~w~n", [RN, RE])
+           )),
+    forall(member(T, TaskRows),
+           ( wp_json_get(T, repo, '', TR),
+             wp_json_get(T, task_id, '', TI),
+             wp_json_get(T, entries, 0, TE),
+             format("task: ~w ~w entries=~w~n", [TR, TI, TE])
+           )),
+    forall(member(Rec, Records),
+           ( wp_json_get(Rec, repo, '', RR),
+             wp_json_get(Rec, task_id, '', RT),
+             wp_json_get(Rec, command, '', RC),
+             wp_json_get(Rec, expect_exit, 0, RX),
+             wp_json_get(Rec, exit, 0, RE),
+             wp_json_get(Rec, revision, '', RRv),
+             wp_json_get(Rec, source_run, '', RSu),
+             format("record: ~w ~w expect=~w exit=~w rev=~w source=~w command=~w~n",
+                    [RR, RT, RX, RE, RRv, RSu, RC])
+           )),
+    format("artifacts: ~w~n", [Out]),
+    ( Pass == true -> halt(0) ; halt(1) ).
+
+rr_bool(@(true), true) :- !.
+rr_bool(@(false), false) :- !.
+rr_bool(X, X).
+
+rr_parse(Args, Opts) :-
+    rr_loop(Args, rr_opts('', '', '', stats, 200, ''), Opts).
+
+rr_loop([], O, O).
+rr_loop(['--file', F|As], rr_opts(_, R, T, A, L, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, L, Out), O).
+rr_loop(['--repo', R0|As], rr_opts(F, _, T, A, L, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R0, T, A, L, Out), O).
+rr_loop(['--task', T0|As], rr_opts(F, R, _, A, L, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T0, A, L, Out), O).
+rr_loop(['--action', A0|As], rr_opts(F, R, T, _, L, Out), O) :- !,
+    ( memberchk(A0, [stats, list, clear]) -> true
+    ; throw(rr_usage('--action: stats, list or clear'))
+    ),
+    rr_loop(As, rr_opts(F, R, T, A0, L, Out), O).
+rr_loop(['--stats'|As], rr_opts(F, R, T, _, L, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, stats, L, Out), O).
+rr_loop(['--list'|As], rr_opts(F, R, T, _, L, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, list, L, Out), O).
+rr_loop(['--clear'|As], rr_opts(F, R, T, _, L, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, clear, L, Out), O).
+rr_loop(['--limit', N0|As], rr_opts(F, R, T, A, _, Out), O) :- !,
+    ( atom_number(N0, N), integer(N), N >= 0 -> true
+    ; throw(rr_usage('--limit: a non-negative integer'))
+    ),
+    rr_loop(As, rr_opts(F, R, T, A, N, Out), O).
+rr_loop(['--out', D|As], rr_opts(F, R, T, A, L, _), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, L, D), O).
+rr_loop([X|_], _, _) :-
+    format(atom(Why), 'unknown argument ~w', [X]),
+    throw(rr_usage(Why)).

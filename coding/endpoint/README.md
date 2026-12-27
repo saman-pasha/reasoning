@@ -461,6 +461,27 @@ total_seconds), `cache` and `sources` counts, `kinds` aggregates,
 `coding/workflow/bugyguard_history.pl -- [--file FILE] [--out DIR]
 [--limit N]`.
 
+## Bugyguard regression corpus route: `POST /v1/bugyguard/regressions`
+
+Inspects or clears the persistent failing-acceptance regression store:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/regressions \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"action":"stats","file":"/path/regressions.jsonl"}'
+```
+
+Body: `action` (`stats` default, `list`, `clear`), optional `file` /
+`regression_file` (default `~/.local/state/bugyguard/regressions.jsonl` /
+`BUGYGUARD_REGRESSIONS`), `repo`, `task_id`, and `limit` (list records,
+default 200). Reply: `tool: bugyguard`, `kind: regressions`, `version`,
+`ok`, `action`, `file`, `file_exists`, `entries`, `invalid`, `matched`,
+`removed`, `remaining`, `limit`, `repos`, `tasks`, `records`,
+`backup_path`, `total_seconds`, `artifacts`, `summary_file`
+(`summary.json`). Clear creates `<file>.bak` before rewriting remaining
+records. CLI equivalent: `coding/workflow/bugyguard_regressions.pl`.
+
 ## Connect OpenCode
 
 Copy `config/opencode.json` to `~/.config/opencode/opencode.json` for every
