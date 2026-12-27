@@ -797,6 +797,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   (`ok: true`, test passed, workspace verification passed), second run updated
   the block (`embedded_updated`, one marker, helper preserved); CLI with
   `--embed` embedded and tested successfully.
+- **Bugyguard edge-case verification across targets (VP-10, 2026-12-28)**:
+  `plan_edge_calls/2` exposes the generated boundary inputs for every sheet;
+  bugyguard now runs the examples plus up to 256 edge calls (skipping
+  oversized or non-finite ones) through every compiled target and through
+  `write_dir` workspace verification against the IR reference. Reports
+  `quality.edge_cases` / `edge_cases_skipped`, execution `examples`,
+  `edge_cases`, `calls = examples + edge_cases`, and proof `edges_total`.
+  Live endpoint supplied-sheet check
+  (`~/cocolog-bench/bugyguard-edge-rollback-20261228-010813/`): `is_positive`
+  checked 12 edge cases (15 total calls) in Cocolog, Python and C, each
+  target 15/15 right in execution and workspace verification.
+- **Bugyguard workspace rollback on failure (VP-11, 2026-12-28)**: before
+  writing workspace targets, existing files are snapshotted into
+  `artifacts/backup/` and recorded in `backup.json`; with
+  `rollback_on_failure(true)` / endpoint `"rollback_on_failure": true` /
+  `--rollback-on-fail`, a failed run restores existing files, removes files
+  it created, reports `quality.rolled_back` / `quality.rollback`, writes
+  `rollback.json`, and records `rolled_back` in history. Live endpoint check:
+  failing test command after replacing `is_positive.py` returned `ok: false`,
+  `rolled_back: true`, restored the original user file with helper, and wrote
+  `backup/is_positive.py` + `rollback.json`; a passing three-target run left
+  the generated file and reported `rolled_back: false`. Test
+  `test/workflow.pl` covers restore, new-file removal, no-rollback, and
+  passing-run no-rollback.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

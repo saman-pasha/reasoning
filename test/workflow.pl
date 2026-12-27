@@ -30,7 +30,7 @@ main :-
                       faulty_repair, knowledge_validation, knowledge_stub,
                       workflow_tasks, prompt_workflow, prompt_charter,
                       prompt_apply, prompt_cache, prompt_tests,
-                      prompt_sheets, prompt_embed, cli]),
+                      prompt_sheets, prompt_embed, prompt_rollback, cli]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
     checks_done.
@@ -509,7 +509,7 @@ prompt_apply :-
     check('history entry identifies bugyguard and pass',
           Tool1-PassH1, bugyguard-(@(true))),
     check('history entry version and apply counts',
-          VerH1-ApH1-CoH1, '0.7.0'-3-0),
+          VerH1-ApH1-CoH1, '0.8.0'-3-0),
     workflow_prompt_run('double(n: int) -> int: twice n.',
                         [out(Out2), write_dir(Ws), method(plan),
                          name(double), repairs(0), history_file(Hist),
@@ -615,7 +615,8 @@ prompt_workflow :-
                          'proof.json', 'execution.json', 'evidence.json',
                          'workspace_verification.json',
                          'counterexample_analysis.json',
-                         'tests.json', 'cache.json',
+                         'tests.json', 'cache.json', 'backup.json',
+                         'rollback.json',
                          'report.json', 'double.pl', 'double.py', 'double.c'],
                    FilesYes),
     check('prompt artifacts and three sources written', FilesYes, yes),
@@ -640,8 +641,15 @@ prompt_workflow :-
     check('workspace verification ran three targets', NWs, 3),
     wf_t_file(Dir, 'execution.json', EF),
     wf_t_json(EF, EJ),
+    wf_json_get(EJ, examples, 0, ExExamples),
+    check('prompt execution covers the two examples', ExExamples, 2),
+    wf_json_get(EJ, edge_cases, 0, ExEdges),
     wf_json_get(EJ, calls, 0, ExCalls),
-    check('prompt execution covers the two examples', ExCalls, 2),
+    wf_t_yesno(ExEdges > 0, EdgesYes),
+    check('prompt execution verifies edge cases', EdgesYes, yes),
+    ExpectedCalls is 2 + ExEdges,
+    check('prompt execution calls are examples plus edges',
+          ExCalls, ExpectedCalls),
     retractall(reason_live_stub(_, _, _)).
 
 %% ---- task domains and hidden cases ------------------------------------
@@ -1002,6 +1010,81 @@ prompt_embed :-
     check('malformed embed leaves file untouched', BadCount, 1),
     retractall(reason_live_stub(_, _, _)).
 
+%% ---- rollback on failure -----------------------------------------------
+
+prompt_rollback :-
+    section('bugyguard rollback on failure'),
+    no_model,
+    Sheet = '{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
+    assertz(reason_live_stub('double(n: int)', plan, Sheet)),
+    scratch(Root),
+    atom_concat(Root, '/ws', Ws),
+    atom_concat(Root, '/out1', Out1),
+    atom_concat(Root, '/out2', Out2),
+    atom_concat(Root, '/out3', Out3),
+    catch(make_directory(Ws), _, true),
+    atom_concat(Ws, '/double.py', PyFile),
+    atom_concat(Ws, '/double.pl', PlFile),
+    format(atom(Original), '# original user code~ndef helper():~n    return 5~n', []),
+    atom_codes(Original, OriginalCodes),
+    write_file_from_codes(PyFile, OriginalCodes),
+    FailTest = 'python3 -c "import sys; sys.exit(2)"',
+    GoodTest = 'python3 -c "import double; assert double.double(4) == 8"',
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+        [out(Out1), write_dir(Ws), method(plan), name(double), repairs(0),
+         targets([python, cocolog]), replace(true), rollback_on_failure(true),
+         test_cmd(FailTest), history_file(off), cache(off)], R1),
+    R1 = wp_report(Pass1, Q1, _, _, _, _),
+    check('rollback run with failing test fails', Pass1, false),
+    wf_json_get(Q1, rolled_back, no, RB1),
+    check('rollback reports rolled_back true', RB1, @(true)),
+    wf_json_get(Q1, rollback_on_failure, no, RQ1),
+    check('rollback option recorded', RQ1, @(true)),
+    (   wf_t_has_text(PyFile, 'original user code'),
+        wf_t_has_text(PyFile, 'def helper')
+    ->  Restored = yes
+    ;   Restored = no
+    ),
+    check('rollback restored the existing file', Restored, yes),
+    wf_t_yesno(\+ exists_file(PlFile), PlGone),
+    check('rollback removed the newly created file', PlGone, yes),
+    wf_json_get(Q1, rollback, [], RollRows1),
+    length(RollRows1, NRoll1),
+    check('rollback reports two files', NRoll1, 2),
+    wf_t_file(Out1, 'backup/double.py', BackupPy1),
+    wf_t_exists_file(BackupPy1, BackupPy1Yes),
+    check('backup artifact saved old file', BackupPy1Yes, yes),
+    wf_t_file(Out1, 'rollback.json', RollArt1),
+    wf_t_exists_file(RollArt1, RollArt1Yes),
+    check('rollback artifact written', RollArt1Yes, yes),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+        [out(Out2), write_dir(Ws), method(plan), name(double), repairs(0),
+         targets([python]), replace(true), test_cmd(FailTest),
+         history_file(off), cache(off)], R2),
+    R2 = wp_report(Pass2, Q2, _, _, _, _),
+    check('run without rollback still fails', Pass2, false),
+    wf_json_get(Q2, rolled_back, no, RB2),
+    check('no rollback reports rolled_back false', RB2, @(false)),
+    (   wf_t_has_text(PyFile, 'def double')
+    ->  Kept = yes
+    ;   Kept = no
+    ),
+    check('failed run without rollback leaves generated file', Kept, yes),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+        [out(Out3), write_dir(Ws), method(plan), name(double), repairs(0),
+         targets([python]), replace(true), rollback_on_failure(true),
+         test_cmd(GoodTest), history_file(off), cache(off)], R3),
+    R3 = wp_report(Pass3, Q3, _, _, _, _),
+    check('passing run with rollback option passes', Pass3, true),
+    wf_json_get(Q3, rolled_back, no, RB3),
+    check('passing run does not roll back', RB3, @(false)),
+    (   wf_t_has_text(PyFile, 'def double')
+    ->  Kept3 = yes
+    ;   Kept3 = no
+    ),
+    check('passing run leaves generated file', Kept3, yes),
+    retractall(reason_live_stub(_, _, _)).
+
 %% ---- command line ------------------------------------------------------
 
 cli :-
@@ -1042,20 +1125,22 @@ cli :-
                          '--history-file', 'h.jsonl'], PO1),
     PO1 = wpr_opts(p, '', '', derive, 2, [cocolog, python, c], task,
                    ws, 'c.json', true, 'h.jsonl', auto, '', false, '', 120000,
-                   '', false),
+                   '', false, false),
     check('CLI parses apply, charter and history options', yes, yes),
     bugyguard:wpr_parse(['--no-history'], PO2),
     PO2 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
-                   '', '', false, off, auto, '', false, '', 120000, '', false),
+                   '', '', false, off, auto, '', false, '', 120000, '', false,
+                   false),
     check('CLI parses --no-history', yes, yes),
     bugyguard:wpr_parse(['--no-cache', '--refresh-cache', '--cache-dir', '/tmp/c',
                          '--test-cmd', 'make test', '--test-timeout', '5000'], PO3),
     PO3 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
                    '', '', false, '', off, '/tmp/c', true,
-                   'make test', 5000, '', false),
+                   'make test', 5000, '', false, false),
     check('CLI parses cache and test options', yes, yes),
-    bugyguard:wpr_parse(['--sheet-file', 's.json', '--embed'], PO4),
+    bugyguard:wpr_parse(['--sheet-file', 's.json', '--embed',
+                         '--rollback-on-fail'], PO4),
     PO4 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
                    '', '', false, '', auto, '', false, '', 120000,
-                   's.json', true),
-    check('CLI parses sheet-file and embed options', yes, yes).
+                   's.json', true, true),
+    check('CLI parses sheet-file, embed and rollback options', yes, yes).

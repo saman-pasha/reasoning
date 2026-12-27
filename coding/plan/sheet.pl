@@ -6,6 +6,7 @@
 %%     plan_examples(+Program, +Sheets, -Mismatches)
 %%     plan_edges(+Program, +Sheets, -Faults)
 %%     plan_edges(+Program, +Sheets, +Options, -Faults)
+%%     plan_edge_calls(+Sheets, -Calls)
 %%     plan_formula(+Text, -Result)
 %%     plan_said(+Fact, -Text)
 %%     plan_mismatch_said(+Mismatch, -Text)
@@ -1704,6 +1705,20 @@ pls_outcome_said(failed, 'nothing').
 %% callers still run it. Asked for one, a live run's model gave its
 %% B-Tree's helpers ranges of constants, and every example then raised
 %% out_of_range.
+
+%% plan_edge_calls(+Sheets, -Calls): the edge inputs of every sheet, as
+%% Call-F-Args terms, in the same order plan_edges runs them. This exposes
+%% the boundary calls to verification against the compiled targets without
+%% running the reference a second time here.
+plan_edge_calls(Sheets, Calls) :-
+    findall(F-A,
+            ( member(sheet(F, Ps, _, _, _, Exs, Ranges), Sheets),
+              pls_base_args(Exs, Base),
+              findall(A, pls_edge_args(Ps, Ranges, Base, A), As0),
+              list_to_set(As0, As),
+              member(A, As)
+            ),
+            Calls).
 
 plan_edges(Program, Sheets, Faults) :-
     plan_edges(Program, Sheets, [], Faults).

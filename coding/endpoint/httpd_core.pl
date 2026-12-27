@@ -3701,6 +3701,7 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_charter(Body, Charter),
     ep_code_replace(Body, Replace),
     ep_code_embed(Body, Embed),
+    ep_code_rollback(Body, Rollback),
     ep_code_sheets(Body, Sheets),
     ep_code_cache(Body, Cache, Refresh),
     ep_code_test(Body, TestCmd, TestTimeout),
@@ -3709,7 +3710,7 @@ ep_code_run(Body, ResponseJson) :-
     Options = [out(Dir), method(Method), repairs(Repairs),
                targets(Targets), name(Name), write_dir(WriteDir),
                charter(Charter), replace(Replace), embed(Embed),
-               sheets(Sheets),
+               rollback_on_failure(Rollback), sheets(Sheets),
                cache(Cache), refresh_cache(Refresh),
                test_cmd(TestCmd), test_timeout(TestTimeout)],
     workflow_prompt_run(Prompt, Options, Report),
@@ -3721,6 +3722,7 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_get(Quality, cache, json([]), CacheOut),
     ep_code_get(Quality, test_pass, @(false), TestPassOut),
     ep_code_get(Quality, test, json([]), TestOut),
+    ep_code_get(Quality, rolled_back, @(false), RolledBackOut),
     ep_code_files(TransRows, Files),
     ep_code_read_json(Dir, 'charter.json', CharterOut),
     ep_code_read_json(Dir, 'formal_representation.json', FormalOut),
@@ -3728,15 +3730,17 @@ ep_code_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.7.0',
+    ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
+    ResponseJson = json([tool-bugyguard, version-'0.8.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
-                         test-TestOut,
+                         test-TestOut, rolled_back-RolledBackOut,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
                          write_dir-WriteDir, replace-ReplaceJ,
                          embed-EmbedJ,
+                         rollback_on_failure-RollbackJ,
                          written-Written, applied-Applied,
                          conflicts-Conflicts,
                          charter-CharterOut, files-Files]).
@@ -3812,6 +3816,12 @@ ep_code_embed(Body, Embed) :-
     (   ep_json_get(Body, embed, E)
     ->  ep_code_bool(E, Embed)
     ;   Embed = false
+    ).
+
+ep_code_rollback(Body, Rollback) :-
+    (   ep_json_get(Body, rollback_on_failure, R)
+    ->  ep_code_bool(R, Rollback)
+    ;   Rollback = false
     ).
 
 ep_code_sheets(Body, Sheets) :-

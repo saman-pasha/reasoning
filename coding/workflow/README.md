@@ -47,7 +47,14 @@ and left untouched unless `--replace` is given; unchanged files are `same`.
 To add a function to an existing source file without clobbering its other
 code, `embed(true)` / `--embed` inserts (or updates) a comment-marked block
 `bugyguard:begin NAME` ... `bugyguard:end NAME` (syntax per target) and saves
-a diff; an unterminated block is a conflict. `sheets(Json)` /
+a diff; an unterminated block is a conflict. Every execution and workspace
+verification also runs up to 256 generated boundary edge calls from the
+sheets against the IR reference (reported as `edge_cases` /
+`edge_cases_skipped`), not only the sheet examples. Before writing workspace
+targets, existing files are snapshotted to `backup/` and `backup.json`;
+`rollback_on_failure(true)` / `--rollback-on-fail` restores old files and
+removes new ones when a run fails, writing `rollback.json` and recording
+`rolled_back` in quality and history. `sheets(Json)` /
 `sheet_file(File)` / `--sheet-file FILE` supplies method-A plan sheets
 directly, running the plan, proof and execution stages offline with zero
 model calls and reporting `knowledge_source=supplied` (invalid sheets fail

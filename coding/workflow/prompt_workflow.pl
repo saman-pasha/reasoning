@@ -21,7 +21,8 @@
 %%          charter(auto|off|Json), charter_file(File), replace(Bool),
 %%          history_file(File|off), cache(auto|off), cache_dir(Dir),
 %%          refresh_cache(Bool), test_cmd(Cmd), test_timeout(Ms),
-%%          sheets(Json|Text), sheet_file(File), embed(Bool)
+%%          sheets(Json|Text), sheet_file(File), embed(Bool),
+%%          rollback_on_failure(Bool)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -94,6 +95,8 @@ wp_run_prompt(Text, Options, Report) :-
     wp_bool_norm(Replace0, Replace),
     wp_opt(Options, embed, false, Embed0),
     wp_bool_norm(Embed0, Embed),
+    wp_opt(Options, rollback_on_failure, false, Rollback0),
+    wp_bool_norm(Rollback0, Rollback),
     wp_opt(Options, test_cmd, '', TestCmd0),
     wp_atom_norm(TestCmd0, TestCmd),
     wp_opt(Options, test_timeout, 120000, TestTimeout0),
@@ -164,8 +167,8 @@ wp_run_prompt(Text, Options, Report) :-
     (   Planned == true
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
                          LogJson, Targets, Out, WriteDir, Replace, Embed,
-                         TestCmd, TestTimeout, CacheJson, Source, UsageJson,
-                         ModelSec, T0, Report)
+                         Rollback, TestCmd, TestTimeout, CacheJson, Source,
+                         UsageJson, ModelSec, T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        CacheJson, Source, UsageJson, ModelSec, T0, Report)
     ).
@@ -597,15 +600,22 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
     format(atom(Text), '~w(~w) -> ~w: ~w', [Name, ArgText, Result, Desc]).
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
-                 Targets, Out, WriteDir, Replace, Embed, TestCmd,
+                 Targets, Out, WriteDir, Replace, Embed, Rollback, TestCmd,
                  TestTimeout, CacheJson, Source, UsageJson, ModelSec,
                  TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
     (   catch(plan_examples(Program, Sheets, Mismatches), _, Mismatches = [error(plan_examples)]) ),
-    wp_example_calls(Sheets, Program, Calls, Refs),
-    length(Calls, NExamples),
+    wp_example_calls(Sheets, Program, ExCalls, ExRefs),
+    length(ExCalls, NExamples),
+    StartEdgeId is NExamples + 1,
+    MaxEdgeId is NExamples + 256,
+    wp_edge_calls(Sheets, Program, StartEdgeId, MaxEdgeId,
+                  EdgeCalls, EdgeRefs, NEdges, NEdgeSkipped),
+    append(ExCalls, EdgeCalls, Calls),
+    append(ExRefs, EdgeRefs, Refs),
+    length(Calls, NCases),
     wp_mismatch_atoms(Mismatches, MismatchAtoms),
     (   CheckErrs == [], MismatchAtoms == []
     ->  ProofPass = true
@@ -615,8 +625,12 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     ProofJson = json([stage-proof, pass-ProofPassJ, planned- @(true),
                       program_check_errors-CheckErrs,
                       examples_total-NExamples,
+                      edges_total-NEdges,
+                      edges_skipped-NEdgeSkipped,
                       mismatches-MismatchAtoms,
                       edge_check-done_in_knowledge_stage]),
+    wp_snapshot_workspace(Targets, Name, WriteDir, Out,
+                          Snapshots, BackupJson),
     wp_targets_sources(Targets, Name, Program, Out, WriteDir, Replace,
                        Embed, SourceRows, AppliedRows, ConflictRows),
     wp_written_rows(SourceRows, WrittenRows),
@@ -629,12 +643,19 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                     TestJson, TestPass, TestWrongs),
     wp_bool_json(ExecPass, ExecPassJ),
     ExecutionJson = json([stage-execution, pass-ExecPassJ,
-                          calls-NExamples, targets-ExecRows,
+                          calls-NCases, examples-NExamples,
+                          edge_cases-NEdges,
+                          edge_cases_skipped-NEdgeSkipped,
+                          targets-ExecRows,
                           wrong_cases-ExecWrongs]),
     (   ProofPass == true, ExecPass == true, WorkspacePass == true,
         TestPass == true, ConflictRows == []
     ->  AllPass = true
     ;   AllPass = false
+    ),
+    (   Rollback == true, AllPass == false
+    ->  wp_rollback_workspace(Snapshots, Out, RollbackRows, RolledBack)
+    ;   RollbackRows = [], RolledBack = false
     ),
     append(ExecWrongs, WorkspaceWrongs, AllWrongs0),
     append(AllWrongs0, TestWrongs, AllWrongs),
@@ -650,16 +671,21 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     wp_bool_json(WorkspacePass, WorkspacePassJ),
     wp_bool_json(Replace, ReplaceJ),
     wp_bool_json(Embed, EmbedJ),
+    wp_bool_json(Rollback, RollbackJ),
+    wp_bool_json(RolledBack, RolledBackJ),
     wp_bool_json(TestPass, TestPassJ),
     wp_quality_pass_json(AllPass, PassJ),
     QualityJson = json([
         pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
         execution_pass-ExecPassJ, knowledge_source-Source,
-        examples-NExamples,
+        examples-NExamples, edge_cases-NEdges,
+        edge_cases_skipped-NEdgeSkipped, calls-NCases,
         transformations-SourceRows, execution-ExecRows,
         written-WrittenRows, write_dir-WriteDir,
         applied-AppliedRows, conflicts-ConflictRows,
         replace-ReplaceJ, embed-EmbedJ,
+        rollback_on_failure-RollbackJ, rolled_back-RolledBackJ,
+        rollback-RollbackRows,
         workspace_verification-WorkspaceRows,
         workspace_pass-WorkspacePassJ,
         test-TestJson, test_pass-TestPassJ,
@@ -692,6 +718,10 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         wp_write_json_file(Out, 'counterexample_analysis.json', AnalysisJson),
         wp_write_json_file(Out, 'tests.json', TestJson),
         wp_write_json_file(Out, 'cache.json', CacheJson),
+        wp_write_json_file(Out, 'backup.json', BackupJson),
+        wp_write_json_file(Out, 'rollback.json',
+            json([requested-RollbackJ, rolled_back-RolledBackJ,
+                  rows-RollbackRows])),
         wp_write_json_file(Out, 'evidence.json', EvidenceJson),
         wp_write_json_file(Out, 'report.json',
             json([task-Text, method-Method, source-Source,
@@ -704,6 +734,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       workspace_verification-'workspace_verification.json',
                       tests-'tests.json', tests_log-'tests.log',
                       cache-'cache.json',
+                      backup-'backup.json', rollback-'rollback.json',
                       evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       patches-'patches/',
@@ -834,6 +865,43 @@ wp_number_calls([F-Args|Rest], I, Program, [I-call(F, Args)|Calls], [I-Out|Refs]
 
 wp_outcome_same(A, B) :-
     (   pls_same(A, B) -> true ; A == B ).
+
+%% ---- edge calls for compiled-target verification -----------------------
+
+wp_edge_calls(Sheets, Program, Offset, MaxId, Calls, Refs, N, Skipped) :-
+    (   catch(plan_edge_calls(Sheets, Raw), _, fail)
+    ->  true
+    ;   Raw = []
+    ),
+    wp_collect_edge_calls(Raw, Program, Offset, MaxId,
+                          Calls, Refs, N, Skipped).
+
+wp_collect_edge_calls([], _, _, _, [], [], 0, 0).
+wp_collect_edge_calls([F-Args|Rest], Program, I, MaxId,
+                      Calls, Refs, N, Skipped) :-
+    (   I =< MaxId,
+        wp_edge_call_ok(F-Args, Program, Call, Out)
+    ->  Calls = [I-Call|Calls1],
+        Refs = [I-Out|Refs1],
+        I1 is I + 1,
+        wp_collect_edge_calls(Rest, Program, I1, MaxId,
+                              Calls1, Refs1, N1, Skipped0),
+        N is N1 + 1,
+        Skipped = Skipped0
+    ;   wp_collect_edge_calls(Rest, Program, I, MaxId,
+                              Calls, Refs, N, Skipped0),
+        Skipped is Skipped0 + 1
+    ).
+
+wp_edge_call_ok(F-Args, Program, call(F, Args), Out) :-
+    format(atom(Rep), '~q', [Args]),
+    atom_length(Rep, Len),
+    Len =< 4096,
+    catch(program_call(Program, F, Args, [steps(1000000)], Out0), _, fail),
+    (   Out0 = value(_) -> Out = Out0
+    ;   Out0 = raised(_) -> Out = Out0
+    ;   fail
+    ).
 
 wp_target_ext(cocolog, 'pl').
 wp_target_ext(python, 'py').
@@ -1288,6 +1356,85 @@ take_until_slash([], []).
 wp_pass_json(true, @(true)) :- !.
 wp_pass_json(false, @(false)).
 
+%% ---- workspace snapshot and rollback -----------------------------------
+
+wp_snapshot_workspace(Targets, Name, WriteDir, Out, Snapshots, BackupJson) :-
+    (   WriteDir == ''
+    ->  Snapshots = [],
+        BackupJson = json([enabled- @(false), snapshots-[]])
+    ;   findall(Snap-Row,
+                ( member(T, Targets),
+                  wp_snapshot_target(T, Name, WriteDir, Out, Snap, Row)
+                ),
+                Pairs),
+        findall(S, member(S-_, Pairs), Snapshots),
+        findall(R, member(_-R, Pairs), Rows),
+        BackupJson = json([enabled- @(true), snapshots-Rows])
+    ).
+
+wp_snapshot_target(T, Name, WriteDir, Out, Snap, Row) :-
+    wp_target_file(T, Name, FileName),
+    wp_file(WriteDir, FileName, Path),
+    (   exists_file(Path)
+    ->  (   catch(read_file_to_codes(Path, OldCodes), _, fail)
+        ->  Snap = snap(Path, existed(OldCodes), T, FileName),
+            (   Out == ''
+            ->  BackupPath = ''
+            ;   wp_ensure_dir_out(Out, backup, BackupDir),
+                wp_file(BackupDir, FileName, BackupPath),
+                write_file_from_codes(BackupPath, OldCodes)
+            ),
+            Row = json([target-T, file-FileName, path-Path,
+                        status-snapshotted, backup-BackupPath])
+        ;   Snap = snap(Path, unreadable, T, FileName),
+            Row = json([target-T, file-FileName, path-Path,
+                        status-unreadable, backup-''])
+        )
+    ;   Snap = snap(Path, missing, T, FileName),
+        Row = json([target-T, file-FileName, path-Path,
+                    status-missing, backup-''])
+    ).
+
+wp_rollback_workspace(Snapshots, Out, Rows, RolledBack) :-
+    findall(Row-Status,
+            ( member(Snap, Snapshots),
+              wp_restore_snapshot(Snap, Out, Row, Status)
+            ),
+            Pairs),
+    findall(R, member(R-_, Pairs), Rows),
+    findall(1, ( member(_-S, Pairs), memberchk(S, [restored, removed]) ), Changed),
+    ( Changed == [] -> RolledBack = false ; RolledBack = true ).
+
+wp_restore_snapshot(snap(Path, existed(Codes), T, FileName), _Out, Row, Status) :-
+    catch(write_file_from_codes(Path, Codes), E,
+          ( format(atom(Msg), '~q', [E]), Err = Msg )),
+    (   var(Err), exists_file(Path)
+    ->  Status = restored,
+        Detail = ''
+    ;   nonvar(Err) -> Status = error, Detail = Err
+    ;   Status = error, Detail = 'could not restore'
+    ),
+    ( Status == restored -> Restored = true ; Restored = false ),
+    wp_bool_json(Restored, RestoredJ),
+    Row = json([target-T, file-FileName, path-Path, status-Status,
+                restored-RestoredJ, detail-Detail]).
+wp_restore_snapshot(snap(Path, missing, T, FileName), _Out, Row, Status) :-
+    (   exists_file(Path)
+    ->  (   catch(delete_file(Path), _, fail)
+        ->  Status = removed, Detail = ''
+        ;   Status = error, Detail = 'could not remove new file'
+        )
+    ;   Status = absent, Detail = ''
+    ),
+    ( Status == removed -> Removed = true ; Removed = false ),
+    wp_bool_json(Removed, RemovedJ),
+    Row = json([target-T, file-FileName, path-Path, status-Status,
+                removed-RemovedJ, detail-Detail]).
+wp_restore_snapshot(snap(Path, unreadable, T, FileName), _Out,
+                    json([target-T, file-FileName, path-Path,
+                          status-skipped, detail-'snapshot was unreadable']),
+                    skipped).
+
 %% ---- external test command ---------------------------------------------
 
 wp_run_test_cmd('', _Timeout, _WriteDir, _Out,
@@ -1329,7 +1476,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.7.0').
+wp_tool_version('0.8.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),
@@ -1349,12 +1496,14 @@ wp_history_append(Text, Options, Report) :-
         wp_json_get(Quality, cache, json([]), CacheJ),
         wp_json_get(CacheJ, status, none, CacheStatus),
         wp_json_get(Quality, test_pass, @(false), TestPass),
+        wp_json_get(Quality, rolled_back, @(false), RolledBack),
         length(Applied, NApplied),
         length(Conflicts, NConflicts),
         wp_bool_json(Pass, PassJ),
         Entry = json([ts-Now, tool-bugyguard, version-Version, pass-PassJ,
                       source-Source, cache_status-CacheStatus,
-                      test_pass-TestPass, task-Text, planned-Planned,
+                      test_pass-TestPass, rolled_back-RolledBack,
+                      task-Text, planned-Planned,
                       proof_pass-ProofPass, execution_pass-ExecPass,
                       workspace_pass-WsPass, evidence_counts-EvCounts,
                       applied_count-NApplied, conflict_count-NConflicts,
@@ -1394,13 +1543,14 @@ wp_ensure_parent_dir(File) :-
 wp_mkdir_p(Dir) :-
     (   exists_directory(Dir)
     ->  true
-    ;   catch(file_directory_name(Dir, Parent), _, fail),
-        Parent \== Dir,
-        wp_mkdir_p(Parent),
-        ( catch(make_directory(Dir), _, fail) -> true ; true )
-    ).
-wp_mkdir_p(Dir) :-
-    ( catch(make_directory(Dir), _, fail) -> true ; true ).
+    ;   (   catch(file_directory_name(Dir, Parent), _, fail),
+            Parent \== Dir,
+            wp_mkdir_p(Parent),
+            catch(make_directory(Dir), _, true)
+        ->  true
+        ;   catch(make_directory(Dir), _, true)
+        )
+    ), !.
 
 %% ---- live stats delta --------------------------------------------------
 

@@ -198,15 +198,18 @@ Body: `prompt` (or `messages`), optional `language` or `targets`
 `write_dir`: overwrite a differing existing file and save a diff instead of
 reporting a conflict), `embed` (with `write_dir`: insert/update a marked
 `bugyguard:begin NAME` / `bugyguard:end NAME` block in an existing file and
-preserve surrounding code), `cache` (default true; false disables the
-verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
+preserve surrounding code), `rollback_on_failure` (with `write_dir`:
+snapshot existing targets and restore/remove them when the run fails),
+`cache` (default true; false disables the verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
 stores the new verified facts), `test_cmd` and `test_timeout` (shell command
 to run in the workspace after apply, with its log captured).
 Reply: `tool: bugyguard`, `ok`, `method` (effective method, `plan` when
 sheets are supplied), `knowledge_source` (`model`, `cache` or `supplied`),
-`cache`, `test_pass`, `test`, `embed`, `quality`
+`cache`, `test_pass`, `test`, `embed`, `rollback_on_failure`, `rolled_back`,
+`quality`
 (proof/execution/transformations, `applied`, `conflicts`, `replace`,
-`test`, `test_pass`, `cache`), `tokens`, `total_seconds`, `artifacts`
+`test`, `test_pass`, `cache`, `edge_cases`, `edge_cases_skipped`, `calls`,
+`rollback_on_failure`, `rolled_back`, `rollback`), `tokens`, `total_seconds`, `artifacts`
 directory, `evidence` statuses (proposed/supported/verified/rejected),
 `workspace_verification` / `workspace_pass` when `write_dir` is used,
 `charter`, `applied`, `conflicts`, and `files` with `file`, `language`,
@@ -217,7 +220,11 @@ charter model call. Conflicting workspace files are never overwritten unless
 `replace` is true; replacing saves `patches/<file>.diff` in the artifact
 directory. Embed mode appends a marked block or replaces the existing block
 for the function (`embedded` / `embedded_updated`), saving a diff and
-reporting a conflict for an unterminated block. Successful runs cache
+reporting a conflict for an unterminated block. Every target and workspace
+verification run checks the sheet examples plus generated boundary edge calls
+against the IR reference (`edge_cases`); with `rollback_on_failure`, a failed
+run restores pre-existing workspace files from `backup/` and removes new
+ones, writing `rollback.json` and reporting `rolled_back`. Successful runs cache
 verified facts under `~/.local/state/bugyguard/cache/` (override
 `BUGYGUARD_CACHE_DIR`); a repeat prompt rebuilds from cache with zero model
 calls. Caller-supplied `sheets` bypass the cache and run offline. Test-command
