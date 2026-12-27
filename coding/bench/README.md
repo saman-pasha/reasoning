@@ -1,5 +1,26 @@
 # coding/bench
 
+## E and M — the only definitions used from 2026-12-27
+
+From now on, local-model coding benchmarks use only these two arms:
+
+- **E = endpoint coding loop + model backend.** The reasoning-owned coding loop
+  (`tools/plan`, `coding/plan/derive.pl` or `coding/plan/ask.pl`, run by
+  `tools/plan/bench.pl --method derive`) writes the program; the model backend
+  supplies knowledge/facts only and writes no submitted code.
+- **M = model backend only.** The model backend produces the program directly,
+  with no reasoning endpoint and no reasoning-owned coding loop.
+
+Measure **quality** (program runs the task's cases, faults), **time** (wall
+clock), and **token consumption** (prompt + completion, including the loop's
+knowledge questions for E).
+
+The earlier agent benchmark below (`OpenCode -> reasoning HTTP endpoint ->
+model` vs `OpenCode -> model`) is **not** E vs M under this definition: the
+HTTP endpoint only augmented prompts and the agent wrote the code in both arms.
+Keep those runs as historical prompt-augmentation experiments, not endpoint
+coding results.
+
 This file describes the legacy suite. The repeated-trial suite with one
 verifier, exact output policies and held-out cases is in `v2/` (see
 `v2/README.md`); the legacy files stay runnable and unchanged.
