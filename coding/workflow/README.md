@@ -183,6 +183,20 @@ it with clang and runs the task's hidden cases:
 It writes `spec.txt`, `reply.txt`, `m.c`, `compile.txt` and `result.json`,
 with pass/cases right, compile status, model calls/tokens and wall time.
 
+For a `coding/plan/tasks.pl` task with the three language targets, the M
+harness `bench_plan_m.pl` makes one direct model call per language and
+tests Python, C and Cocolog implementations against the task's hidden
+cases:
+
+```sh
+../cocolog/cocolog -s coding/workflow/bench_plan_m.pl -- \
+    --task triangle_kind --out ~/cocolog-bench/M-triangle_kind
+```
+
+It writes `<out>/<lang>/result.json` and `<out>/summary.json`. The E
+counterpart is `tools/plan/bench.pl --method plan --repairs 2 TASK`, which
+plans one IR and reports cases right for Cocolog, Python and C.
+
 ## Tests
 
 ```sh
