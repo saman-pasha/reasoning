@@ -1,7 +1,7 @@
 %% coding/bench/v2/lang_gen.pl -- one language generator call for v2 Phase 4.
 %%
 %%     cocolog query "use_module('coding/bench/v2/lang_gen.pl'), run" -- \
-%%         --lang LANG --spec SPEC_FILE --out OUT_FILE --effort none|high \
+%%         --lang LANG --spec SPEC_FILE --out OUT_FILE --effort low|high \
 %%         --prev PREV_FILE|- --diag DIAG_FILE|-
 %%
 %% The parent runs this as a child. LANG is c, python, cocolog, swipl,

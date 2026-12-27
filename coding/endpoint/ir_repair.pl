@@ -815,7 +815,7 @@ ep_ir_post(anthropic, Url, Key, Timeout, Body, Status, Resp) :- !,
 %% The OpenAI wire takes temperature 0 for one answer a prompt; Anthropic's
 %% newer models refuse the field, so its body has none.
 ep_ir_post(_, Url, Key, Timeout, json(Pairs), Status, Resp) :-
-    json_codes(json([reasoning_effort-none, temperature-0|Pairs]), Codes),
+    json_codes(json([reasoning_effort-low, temperature-0|Pairs]), Codes),
     format(atom(Auth), 'Authorization: Bearer ~w', [Key]),
     ep_ir_wire(Url, Codes,
                [header(Auth), timeout(Timeout), max_size(16777216)],
@@ -855,13 +855,11 @@ ep_ir_wire(Url, Codes, Opts, Status, Resp) :-
 %% another provider's messages endpoint may refuse the field. At `low' the
 %% twelve benchmark tasks' second run spent some 300 completion tokens a
 %% call, where the runs before it spent 1 150.
-ep_ir_effort_field(Url, Pairs0, Pairs) :-
+ep_ir_effort_field(_Url, Pairs0, Pairs) :-
     ep_ir_env('CODING_ENDPOINT_IR_EFFORT', '', E0),
     (   E0 \== ''
     ->  E = E0
-    ;   sub_atom(Url, _, _, _, 'api.anthropic.com')
-    ->  E = low
-    ;   E = none
+    ;   E = low
     ),
     (   E == none
     ->  Pairs = Pairs0

@@ -143,12 +143,13 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                          repairs_in_knowledge_rounds-LogJson,
                          unresolved_faults-[],
                          count-NCes]),
+    wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms, EvidenceJson),
     wp_quality_pass_json(AllPass, PassJ),
     QualityJson = json([
         pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
         execution_pass-ExecPassJ, examples-NExamples,
         transformations-SourceRows, execution-ExecRows,
-        model_seconds-ModelSec
+        evidence-EvidenceJson, model_seconds-ModelSec
     ]),
     get_time(TEnd),
     Total0 is TEnd - TStart,
@@ -169,6 +170,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         wp_write_json_file(Out, 'proof.json', ProofJson),
         wp_write_json_file(Out, 'execution.json', ExecutionJson),
         wp_write_json_file(Out, 'counterexample_analysis.json', AnalysisJson),
+        wp_write_json_file(Out, 'evidence.json', EvidenceJson),
         wp_write_json_file(Out, 'report.json',
             json([task-Text, method-Method, quality-QualityJson,
                   tokens-UsageJson, total_seconds-TotalSec,
@@ -176,6 +178,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       formal_representation-'formal_representation.json',
                       transformations-'transformations.json',
                       proof-'proof.json', execution-'execution.json',
+                      evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       counterexample_analysis-'counterexample_analysis.json'])]))
     ),
@@ -208,9 +211,10 @@ wp_stage_failed(Method, Text, Faults, LogJson, Out, UsageJson,
                          unresolved_faults-Faults,
                          count-NSaved,
                          repairs_in_knowledge_rounds-LogJson]),
+    wp_evidence_failed(Faults, EvidenceJson),
     QualityJson = json([pass- @(false), planned- @(false),
                         proof_pass- @(false), execution_pass- @(false),
-                        faults-Faults]),
+                        faults-Faults, evidence-EvidenceJson]),
     get_time(TEnd),
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
@@ -228,6 +232,7 @@ wp_stage_failed(Method, Text, Faults, LogJson, Out, UsageJson,
         wp_write_json_file(Out, 'proof.json', ProofJson),
         wp_write_json_file(Out, 'execution.json', ExecutionJson),
         wp_write_json_file(Out, 'counterexample_analysis.json', AnalysisJson),
+        wp_write_json_file(Out, 'evidence.json', EvidenceJson),
         wp_write_json_file(Out, 'report.json',
             json([task-Text, method-Method, quality-QualityJson,
                   tokens-UsageJson, total_seconds-TotalSec,
@@ -235,6 +240,7 @@ wp_stage_failed(Method, Text, Faults, LogJson, Out, UsageJson,
                       formal_representation-'formal_representation.json',
                       transformations-'transformations.json',
                       proof-'proof.json', execution-'execution.json',
+                      evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       counterexample_analysis-'counterexample_analysis.json'])]))
     ),
@@ -390,6 +396,66 @@ wp_save_wrong_list(Out, [W|Ws], I, [Rel|Rels]) :-
     write_file_from_codes(File, Cs),
     I1 is I + 1,
     wp_save_wrong_list(Out, Ws, I1, Rels).
+
+%% ---- fact evidence and statuses ---------------------------------------
+%%
+%% PROGRAM.md's rule: a model's fact starts proposed; facts verified by
+%% executable reference checks are verified; a definition with every
+%% example verified is supported; contradicted facts/faults are rejected.
+
+wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms,
+                    json([provenance-model,
+                          definitions-DefRows,
+                          facts-FactRows,
+                          rejected_errors-RejectedErrors,
+                          counts-Counts])) :-
+    findall(json([function-F, status-St, evidence-sheet_examples]),
+            ( member(sheet(F, _, _, _, _, Exs, _), Sheets),
+              wp_definition_status(Program, F, Exs, St)
+            ),
+            DefRows),
+    findall(json([claim- Claim, status-St, evidence-ir_reference]),
+            ( member(sheet(F, _, _, _, _, Exs, _), Sheets),
+              member(example(Args, Outcome), Exs),
+              (   wp_example_matches(Program, F, Args, Outcome)
+              ->  St = verified
+              ;   St = rejected
+              ),
+              format(atom(Claim), '~w~q = ~q', [F, Args, Outcome])
+            ),
+            FactRows),
+    wp_rows_with_status(DefRows, proposed, NProposed),
+    wp_rows_with_status(DefRows, supported, NSupported),
+    wp_rows_with_status(FactRows, verified, NVerified),
+    wp_rows_with_status(FactRows, rejected, NRejectedFacts),
+    append(CheckErrs, MismatchAtoms, RejectedErrors),
+    length(RejectedErrors, NErr),
+    NRejected is NRejectedFacts + NErr,
+    Counts = json([proposed-NProposed, supported-NSupported,
+                   verified-NVerified, rejected-NRejected]).
+wp_example_matches(Program, F, Args, Outcome) :-
+    catch(( program_call(Program, F, Args, [steps(1000000)], Got),
+            pls_same(Outcome, Got) ), _, fail).
+
+wp_rows_with_status(Rows, Status, N) :-
+    findall(1, ( member(Row, Rows), wp_json_get(Row, status, none, Status) ), Ps),
+    length(Ps, N).
+
+wp_definition_status(Program, F, Exs, supported) :-
+    Exs \== [],
+    forall(member(example(Args, Outcome), Exs),
+           catch(( program_call(Program, F, Args, [steps(1000000)], Got),
+                   pls_same(Outcome, Got) ), _, fail)),
+    !.
+wp_definition_status(_, _, _, proposed).
+
+wp_evidence_failed(Faults, json([provenance-model,
+                                 definitions-[],
+                                 facts-[],
+                                 rejected_errors-Faults,
+                                 counts-Counts])) :-
+    length(Faults, N),
+    Counts = json([proposed-0, supported-0, verified-0, rejected-N]).
 
 %% ---- live stats delta --------------------------------------------------
 

@@ -60,7 +60,7 @@ reasoning/python#max          # the note and max model effort
 reasoning/auto#none           # the task's languages, no model effort
 ```
 
-`settings.reasoningEffort` defaults to `none`, and OpenCode sends the chosen
+`settings.reasoningEffort` defaults to `low`, and OpenCode sends the chosen
 level as `reasoning_effort`; the endpoint forwards an explicit level
 unchanged. A request that omits the field, or sends it blank, is forwarded
 as `none`; the provider default is never used by accident. `ctrl+t` cycles
@@ -124,7 +124,7 @@ experimental_bearer_token = "TOKEN"
 ```toml
 model = "auto"
 model_provider = "reasoning"
-model_reasoning_effort = "none"
+model_reasoning_effort = "low"
 model_context_window = 1000000
 model_auto_compact_token_limit = 900000
 ```
@@ -192,7 +192,8 @@ curl -s http://127.0.0.1:8787/v1/code \
 Body: `prompt` (or `messages`), optional `language` or `targets`
 (`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`.
 Reply: `ok`, `method`, `quality` (proof/execution/transformations),
-`tokens`, `total_seconds`, `artifacts` directory, and `files` with
+`tokens`, `total_seconds`, `artifacts` directory, `evidence` statuses
+(proposed/supported/verified/rejected), and `files` with
 `file`, `language`, `source`. Artifacts go to `CODING_ENDPOINT_CODE_DIR`
 when set, else `/tmp/coding-endpoint-code-<time>`. Model calls inside the
 route are facts/definitions for the workflow; no model writes the
@@ -1405,7 +1406,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_IR_MODEL` | `CODING_ENDPOINT_MODEL`; the repair's model |
 | `CODING_ENDPOINT_IR_ROUNDS` | `3`; calls at most for one request |
 | `CODING_ENDPOINT_IR_TRIES` | `2`; requests at most whose rounds end on a reading the model never saw |
-| `CODING_ENDPOINT_EFFORT` | unset; the agent's calls' `output_config.effort` (`low`, `medium`, `high`, `xhigh`, `max`; `none` sends none); where unset, the client's `reasoning_effort` for a backend at `api.anthropic.com` alone (since 2.95.0) |
+| `CODING_ENDPOINT_EFFORT` | unset; the agent's calls use low effort by default; set `low`, `medium`, `high`, `xhigh`, `max`, or `none` (sends none); the client's `reasoning_effort` is used where given (since 2.95.0) |
 | `CODING_ENDPOINT_IR_EFFORT` | `low` for `api.anthropic.com`, `none` elsewhere; `output_config.effort` |
 | `CODING_ENDPOINT_IR_LOG` | none; a file each round's prompt and reply are appended to |
 | `CODING_ENDPOINT_IR_SENTENCES` | `6`; the request's first sentences the translator reads |

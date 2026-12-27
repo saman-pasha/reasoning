@@ -7,11 +7,11 @@
 %% THE TWO EFFORT NAMES ARE PER PROVIDER. `library(llm)' treats
 %% `effort(L)' and `reasoning_effort(L)' as the same level under two names
 %% and refuses two different levels in one request. Both defaults are
-%% `none': the generator spends no reasoning tokens unless a caller asks
-%% for them. The provider's own field is used:
+%% `low': the reasoning repository uses low effort by default. The
+%% provider's own field is used:
 %%
-%%     Anthropic    effort(none)
-%%     OpenAI       reasoning_effort(none)
+%%     Anthropic    effort(low)
+%%     OpenAI       reasoning_effort(low)
 %%
 %% A caller may override either name; codegen_options/2 rewrites it to the
 %% provider's field, so the two defaults never meet in one request.
@@ -45,16 +45,14 @@
 %%                 'http://127.0.0.1:8000/v1/chat/completions'.
 %%
 %% DeepSeek's Anthropic-compatible endpoint is
-%% 'https://api.deepseek.com/anthropic/v1/messages'; the facts below
-%% already send effort(none), so its reasoning is off there too. Raise
-%% `effort' in a call (or in `codegen_default(effort, ...)') to turn it
-%% on.
+%% 'https://api.deepseek.com/anthropic/v1/messages'; the defaults send
+%% low effort. Name `none' in a call to turn reasoning off.
 
 codegen_default(provider, anthropic).
 codegen_default(model, 'claude-sonnet-4-5').
 codegen_default(base_url, 'https://api.anthropic.com/v1/messages').
-codegen_default(effort, none).
-codegen_default(reasoning_effort, none).
+codegen_default(effort, low).
+codegen_default(reasoning_effort, low).
 codegen_default(key_env, 'CODING_ENDPOINT_KEY_ENV').
 %% the C edition every generator compiles against; see the section at the
 %% foot of this file for the names, the aliases and why c17 is the default

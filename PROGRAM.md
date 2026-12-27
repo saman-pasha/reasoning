@@ -662,3 +662,72 @@ If this vertical slice fails, you will know exactly which capability is missing.
 The strategic distinction is this: Goal A teaches the system how to make coding agents better. Goal B teaches Reasoning how to become the engineer. The long-term value comes when Goal B can use the knowledge, verification methods and lessons accumulated through Goal A, while no longer depending on an LLM to perform the implementation.
 
 The next concrete artifact should be a `PROGRAM.md` containing the charter, WBS, milestones, risk register, scorecard, acceptance gates and the first vertical-slice task. That can become the management baseline for the Reasoning repository itself.
+
+---
+
+## Program status snapshot — 2026-12-28
+
+Baseline actions completed in the reasoning repository (`coding-tasks`):
+
+- **Management baseline saved**: this `PROGRAM.md` is the program plan;
+  `GOALS.md` links it.
+- **Low model effort everywhere**: default effort is `low` in `live.pl`,
+  the endpoint routing/derive/IR paths, `coding/options.pl` code generators
+  (including auto-case effort), benchmark configs and local M-bench client
+  configs; explicit `none`/`high` overrides remain possible but are not
+  defaults.
+- **Prompt-driven workflow**: `coding/workflow/prompt_workflow.pl` runs
+  arbitrary function-task prompts without a hand-written task domain:
+  model facts only → sheets/IR → Cocolog/Python/C sources → proof → reference
+  execution → counterexamples. `run_prompt.pl` is its CLI. The endpoint's
+  `workflow_derive_one/4` bridge uses the same path for method B.
+- **Direct coding endpoint**: `POST /v1/code` in
+  `coding/endpoint/httpd_core.pl` runs the prompt workflow and returns the
+  generated sources, quality, tokens, artifacts and evidence statuses. Live
+  verification with default `bonsai-9b-q2`: `is_positive(n: int) -> bool`
+  returned 7/7 examples in Cocolog, Python and C in 6.26 s, one fact-only
+  model call (2,155 prompt + 173 completion tokens); artifacts in
+  `~/cocolog-bench/endpoint-code-test-20261228-000911/`.
+- **Fact evidence and statuses**: workflow artifacts now include
+  `evidence.json` with `proposed`, `supported`, `verified` and `rejected`
+  statuses (model definitions start proposed; definitions whose examples
+  verify are supported; example facts checked by the IR reference are
+  verified; contradictions/faults are rejected).
+- **Backend verification**: default `bonsai-9b-q2` remains the verified
+  endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
+  a slower alternative on bounded arithmetic; other `~/models` candidates
+  failed fact-format or timing checks (details in
+  `~/cocolog-bench/README.md`). Default `llama-server.service` restored.
+
+### First vertical-slice task charter — B-VS1
+
+```
+Task ID: B-VS1
+Repository: reasoning (~/reasoning-next, branch coding-tasks)
+Objective: keep a tool call's timing in hand per session: when one session
+  asks while another session's shell tool is still running, only the asking
+  session's calls are dropped/measured; the other session's call stays until
+  its own request brings the result.
+Source: NOTDONE.md, "Two agents on one endpoint — A tool's time is not
+  measured when another session asks while the tool runs"
+Scope: coding/endpoint/times.pl (ep_time_call/7 with Session,
+  ep_time_results/2, ep_time_reply/4), coding/endpoint/again.pl,
+  coding/endpoint/httpd_core.pl call sites, coding/endpoint/test.pl
+Excluded: concurrent request serving / socket handling (second bullet of
+  the same NOTDONE item)
+
+Acceptance criteria:
+  - ep_time_results(Session, Messages) retracts only calls of Session; a
+    call of another session stays in hand.
+  - ep_time_reply(Session, ...) tags each call with Session.
+  - again.pl drops only the current session's calls when a cached reply
+    begins tools.
+  - test_times includes a cross-session regression and passes.
+
+Completion evidence (2026-12-28): implemented and test_times passed
+  (including "another session's tool call in hand is kept, the asking
+  session's dropped" and "the other session's result then drops its own
+  call"). This is a bounded engineering patch made in the development
+  session, not a Goal B autonomous-loop run; the next Goal B milestone is
+  to have the reasoning loop select and make such a patch itself.
+```

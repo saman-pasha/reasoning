@@ -8,13 +8,13 @@
 %% Seven modes per task:
 %%
 %%     high       one call with reasoning_effort(high)
-%%     loop       up to three calls with reasoning_effort(none); after each
+%%     loop       up to three calls with reasoning_effort(low); after each
 %%                the code is compiled with clang and run on the task's cases,
 %%                and the compiler/test report goes back with the next call
 %%     contract   the loop, with the obligation checklist contract.pl derives
 %%                from the task's controlled-English requirement added to
 %%                the prompt
-%%     extract    one extra reasoning_effort(none) call rewrites the plain
+%%     extract    one extra reasoning_effort(low) call rewrites the plain
 %%                requirement into controlled English; the lines the reader
 %%                accepts give the obligations, then the loop runs
 %%     derive     the loop, with obligations derived deterministically from
@@ -46,7 +46,7 @@
 %% ---- the provider under test -------------------------------------------
 %%
 %% bench_config/2 is coding/bench/config.pl's: DeepSeek's OpenAI-compatible
-%% endpoint, one model, high effort for the high mode and none for the
+%% endpoint, one model, low effort in every mode
 %% others. The extract mode also calls it directly, so the parent points
 %% library(llm) at the same endpoint the children use.
 %%
@@ -258,7 +258,7 @@ bench_extract_contract(Task, Spec, Obligations, Usage, Error) :-
                           'You rewrite programming requirements into controlled English sentences. Output only sentences of the allowed shapes.'),
                      msg(user, Prompt)],
                     [provider(Provider), model(Model),
-                     temperature(Temperature), reasoning_effort(none)],
+                     temperature(Temperature), reasoning_effort(low)],
                     Reply),
             bench_usage_now(Usage0),
             bench_reply_obligations(Reply, _Parsed, Obligations0),
@@ -424,16 +424,16 @@ bench_codegen(Mode, Spec, SpecFile, CodeFile, Prev, Code, Usage, Error) :-
 bench_prev_files(none, '-', '-') :- !.
 bench_prev_files(prev(CodeFile, DiagFile), CodeFile, DiagFile).
 
-bench_effort_atom(high, high) :- !.
-bench_effort_atom(contract, none) :- !.
-bench_effort_atom(extract, none) :- !.
-bench_effort_atom(derive, none) :- !.
-bench_effort_atom(escalate, none) :- !.
-bench_effort_atom(escalate2, none) :- !.
-bench_effort_atom(pair_first, none) :- !.
-bench_effort_atom(pair_plain, none) :- !.
-bench_effort_atom(pair_obliged, none) :- !.
-bench_effort_atom(loop, none).
+bench_effort_atom(high, low) :- !.
+bench_effort_atom(contract, low) :- !.
+bench_effort_atom(extract, low) :- !.
+bench_effort_atom(derive, low) :- !.
+bench_effort_atom(escalate, low) :- !.
+bench_effort_atom(escalate2, low) :- !.
+bench_effort_atom(pair_first, low) :- !.
+bench_effort_atom(pair_plain, low) :- !.
+bench_effort_atom(pair_obliged, low) :- !.
+bench_effort_atom(loop, low).
 
 cocolog(Cocolog) :-
     current_prolog_flag(executable, Cocolog).

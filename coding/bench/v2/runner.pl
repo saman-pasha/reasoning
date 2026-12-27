@@ -514,7 +514,7 @@ v2_extract_contract_call(Task, Spec, Obligations, Usage, Error) :-
                 [ provider(Provider),
                   model(Model),
                   temperature(Temperature),
-                  reasoning_effort(none)
+                  reasoning_effort(low)
                 ],
                 Reply),
             v2_llm_usage(Usage0),
@@ -553,8 +553,7 @@ v2_llm_usage(usage(P, C, T, R, H)) :-
     ;   usage(0, 0, 0, 0, 0) = usage(P, C, T, R, H)
     ).
 
-v2_mode_effort(high, high) :- !.
-v2_mode_effort(_, none).
+v2_mode_effort(_, low).
 
 %% once is the no-feedback arm: one generator call and no repair. Every
 %% other mode keeps the task's repair budget.

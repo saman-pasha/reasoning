@@ -737,7 +737,7 @@ api_host :-
     lv_body(openai, 'https://example.invalid/v1/chat/completions', m, 10, sys, user, json(P9)),
     ( memberchk(reasoning_effort-E9, P9) -> true ; E9 = none ),
     ( memberchk(stream-_, P9) -> S9 = yes ; S9 = no ),
-    check('with neither set, reasoning_effort is none and no stream is asked for', E9-S9, none-no),
+    check('with neither set, reasoning_effort is low and no stream is asked for', E9-S9, low-no),
     lv_json('Here: {\'a\': [1, 2,], \'b\': True, \'c\': None} done', J10),
     check('a model''s Python-like JSON is read', J10,
           json([a-[1,2], b- @(true), c- @(null)])),

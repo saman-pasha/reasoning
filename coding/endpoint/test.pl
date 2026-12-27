@@ -326,13 +326,13 @@ test_usage :-
 test_effort_default :-
     ep_default_effort(json([model-c]), Omitted),
     ep_json_get(Omitted, reasoning_effort, E1),
-    check('an omitted effort becomes none', E1, none),
+    check('an omitted effort becomes low', E1, low),
     ep_default_effort(json([reasoning_effort-high]), Chosen),
     ep_json_get(Chosen, reasoning_effort, E2),
     check('a chosen effort is kept', E2, high),
     ep_default_effort(json([reasoning_effort-'']), Blank),
     ep_json_get(Blank, reasoning_effort, E3),
-    check('a blank effort becomes none', E3, none).
+    check('a blank effort becomes low', E3, low).
 
 test_loop_guard :-
     ep_test_calls(16, 848, Sixteen),
@@ -696,9 +696,9 @@ test_anthropic :-
     ( ep_json_get(EB5, output_config, OCe) -> true ; OCe = none ),
     unsetenv('CODING_ENDPOINT_BACKEND'),
     unsetenv('CODING_ENDPOINT_API'),
-    check('the agent''s effort: none elsewhere; CODING_ENDPOINT_EFFORT; its none; the client''s at api.anthropic.com; a client that names none (2.95.0)',
+    check('the agent''s effort: the client''s or low; CODING_ENDPOINT_EFFORT; its none; the client''s; omitted low (2.95.0)',
           [OCa, OCb, OCc, OCd, OCe],
-          [none, json([effort-xhigh]), none, json([effort-high]), none]),
+          [json([effort-high]), json([effort-xhigh]), none, json([effort-high]), json([effort-low])]),
     %% (2.95.1) a refusal of an unsigned block tells the endpoint the
     %% backend signs, and the request goes again without it
     signing_server(SPidS, SPort),
@@ -1941,7 +1941,7 @@ test_ir_kept :-
     setenv('CODING_ENDPOINT_IR_KEY', 'test-ir-key'),
     setenv('CODING_ENDPOINT_IR_MODEL', 'test-ir-model'),
     %% the body ep_ir_backend/3 sends on the OpenAI wire
-    json_codes(json([reasoning_effort-none, temperature-0,
+    json_codes(json([reasoning_effort-low, temperature-0,
                      model-'test-ir-model', max_tokens-8000, stream- @(false),
                      messages-[json([role-system, content-'S kept']),
                                json([role-user, content-'U kept'])]]), Codes),
@@ -2964,7 +2964,7 @@ test_times :-
     findall(K3-Vs3, ep_time_runs('-', K3, Vs3), KVs3),
     check('a time from before 2.106.0 is not read', KVs3, ['sh:q.sh'-[32.5]]),
     %% what the process before this one left in the store
-    ep_time_reset, assertz(ep_time_runs('-', 'sh:p.sh', [334.9])), assertz(ep_time_call(c9, ['sh:p.sh'], 0, 1.0, 600000, true)),
+    ep_time_reset, assertz(ep_time_runs('-', 'sh:p.sh', [334.9])), assertz(ep_time_call(c9, ['sh:p.sh'], 0, 1.0, 600000, true, '-')),
     ep_time_results([json([role-tool, tool_call_id-c9, content-ok])]),
     findall(K4-Vs4, ep_time_runs('-', K4, Vs4), KVs4), read_file_to_codes(File2, Cs4), ( Cs4 == OldCs -> F4 = same ; F4 = longer ),
     check('nor one that the process before this one left in the store, and its call in hand is not measured', KVs4-F4, ['sh:q.sh'-[32.5]]-same),
@@ -2974,6 +2974,17 @@ test_times :-
     ( sub_atom(N1, _, _, _, 'The longest runs measured in this repository: `sh:long.sh` 600 s, `sh:gate.sh` 45 s.') -> T7 = yes ; T7 = N1 ),
     ( N1 == N1b -> T8 = same ; T8 = other ), ( sub_atom(N2, _, _, _, '`sh:gate.sh` 99 s') -> T9 = yes ; T9 = N2 ),
     check('the note names the longest runs; a session keeps the one it began with', T7-T8-T9, yes-same-yes),
+    %% a tool call of another session stays in hand when this session asks
+    ep_time_reset, ep_time_load,
+    ep_time_test_reply([c21-'{"command":"sleep 3"}'], R21), ep_time_reply(sA, Body, R21, _),
+    ep_time_test_reply([c22-'{"command":"sleep 4"}'], R22), ep_time_reply(sB, Body, R22, _),
+    ep_time_results(sA, [json([role-tool, tool_call_id-c21, content-ok])]),
+    (   ep_time_call(c22, _, _, _, _, _, sB) -> T11 = kept ; T11 = dropped ),
+    (   ep_time_call(c21, _, _, _, _, _, sA) -> T12 = still ; T12 = gone ),
+    check('another session''s tool call in hand is kept, the asking session''s dropped', T11-T12, kept-gone),
+    ep_time_results(sB, [json([role-tool, tool_call_id-c22, content-ok])]),
+    (   ep_time_call(c22, _, _, _, _, _, sB) -> T13 = still ; T13 = gone ),
+    check('the other session''s result then drops its own call', T13, gone),
     setenv('CODING_ENDPOINT_TIMES', off),
     ep_time_reply(Body, R1, Q9), ( Q9 == R1 -> T10 = same ; T10 = changed ), check('CODING_ENDPOINT_TIMES=off sets nothing', T10, same),
     unsetenv('CODING_ENDPOINT_TIMES'), ep_time_reset,
@@ -3347,11 +3358,11 @@ test_again :-
     ep_again_test_ask(leaves, s1, t, '/c', b, X4),
     findall(X, ( member(S-T-Q-B, [s2-t-'/c'-b, s1-u-'/c'-b, s1-t-'/r'-b, s1-t-'/c'-d, (s1/8)-t-'/c'-b]), ep_again_test_ask(stays, S, T, Q, B, X) ), Xs),
     check('a reply that was ready when its client had left is not given to another session, token, page or body, nor for another note', X4-Xs, 200-3-[200-4, 200-5, 200-6, 200-7, 200-8]),
-    ep_status_reset, retractall(ep_time_call(_, _, _, _, _, _)),
-    assertz(ep_time_call(i1, [k], 0, 1.0, 1000, true)), assertz(ep_status_call(i1, s1, look, 1.0)), assertz(ep_status_call(i2, s2, look, 1.0)), assertz(ep_status_next(s1, [look], 1.0)),
+    ep_status_reset, retractall(ep_time_call(_, _, _, _, _, _, _)),
+    assertz(ep_time_call(i1, [k], 0, 1.0, 1000, true, s1)), assertz(ep_status_call(i1, s1, look, 1.0)), assertz(ep_status_call(i2, s2, look, 1.0)), assertz(ep_status_next(s1, [look], 1.0)),
     ep_again_test_ask(gone, s1, t, '/c', b, X5), get_time(T0), ep_again_test_ask(stays, s1, t, '/c', b, X6), ep_again_test_ask(stays, s1, t, '/c', b, X7),
     check('the same request has it, though one more left meanwhile, and has it once', [X5, X6, X7], [499-8, 200-3, 200-9]),
-    findall(W, ( ( ep_time_call(_, _, _, _, _, _), W = measured ) ; ( ep_status_call(I, _, _, T1), ( T1 >= T0 -> W = I-now ; W = I-then ) ) ; ( ep_status_next(_, _, T2), T2 >= T0, W = next ) ), Ws),
+    findall(W, ( ( ep_time_call(_, _, _, _, _, _, _), W = measured ) ; ( ep_status_call(I, _, _, T1), ( T1 >= T0 -> W = I-now ; W = I-then ) ) ; ( ep_status_next(_, _, T2), T2 >= T0, W = next ) ), Ws),
     msort(Ws, Ws1), check('and its tools begin then', Ws1, [next, i1-now, i2-then]),
     ep_status_reset,
     ep_again_test_ask(refused, s1, t, '/c', b, X9), ep_again_test_ask(stays, s1, t, '/c', b, X10),

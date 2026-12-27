@@ -49,7 +49,7 @@
 %%                           XDG_STATE_HOME, or HOME's .local/state
 
 :- dynamic(ep_time_runs/3).      % Repo, Key, [S or over(S), ...], newest first
-:- dynamic(ep_time_call/6).      % Id, Keys, Sleep, T0, Ms, Alone
+:- dynamic(ep_time_call/7).      % Id, Keys, Sleep, T0, Ms, Alone, Session
 :- dynamic(ep_time_noted/2).     % Session, Note
 
 ep_time_file(File) :-
@@ -67,7 +67,7 @@ ep_time_on :- ep_time_file(F), \+ memberchk(F, [off, no, false, '0']).
 ep_time_repo(Repo) :- ( ep_closing_repo(Repo) -> true ; Repo = '-' ).
 
 ep_time_reset :-
-    retractall(ep_time_runs(_, _, _)), retractall(ep_time_call(_, _, _, _, _, _)),
+    retractall(ep_time_runs(_, _, _)), retractall(ep_time_call(_, _, _, _, _, _, _)),
     retractall(ep_time_noted(_, _)), nb_setval('$ep_time_loaded', none).
 
 %% ---- 1. what a command runs ------------------------------------------------
@@ -293,7 +293,7 @@ ep_time_load :-
     ep_time_file(File),
     (   catch(nb_getval('$ep_time_loaded', File), _, fail) -> true
     ;   nb_setval('$ep_time_loaded', File),
-        retractall(ep_time_runs(_, _, _)), retractall(ep_time_call(_, _, _, _, _, _)),
+        retractall(ep_time_runs(_, _, _)), retractall(ep_time_call(_, _, _, _, _, _, _)),
         (   exists_file(File), catch(read_file_to_codes(File, Cs), _, fail)
         ->  ep_time_lines(Cs)
         ;   true
@@ -356,22 +356,25 @@ ep_time_top(Vs, S) :-
     ;   max_list(Ns, S)
     ).
 
-%% ep_time_results(+Messages): the request's last messages bring the results
-%% of the calls that went out last
+%% ep_time_results(+Session, +Messages): the request's last messages bring
+%% the results of the calls that went out last in this session; another
+%% session's calls in hand stay until its own request brings them
 ep_time_results(Messages) :-
-    (   ep_time_on, ep_time_call(_, _, _, _, _, _)
+    ep_time_results('-', Messages).
+
+ep_time_results(Session, Messages) :-
+    (   ep_time_on, ep_time_call(_, _, _, _, _, _, _)
     ->  ep_time_load, get_time(Now), ep_time_repo(Repo),
         reverse(Messages, Rs), ep_time_tail(Rs, Tail),
         forall(( member(json(P), Tail), memberchk(tool_call_id-Id, P),
-                 retract(ep_time_call(Id, Keys, Sleep, T0, Ms, Alone)) ),
+                 retract(ep_time_call(Id, Keys, Sleep, T0, Ms, Alone, Session)) ),
                ( Alone == true, Keys \== []
                ->  ( ep_time_message_text(P, Text) -> true ; Text = '' ),
                    atomic_list_concat(Keys, ' + ', K),
                    (   ep_time_passed(Text) -> V is Ms / 1000, ignore(catch(ep_time_keep(Repo, K, over(V)), _, true))
                    ;   D is max(0, Now - T0 - Sleep), ignore(catch(ep_time_keep(Repo, K, D), _, true)) )
                ;   true )),
-        %% a call whose result never came is no run
-        retractall(ep_time_call(_, _, _, _, _, _))
+        retractall(ep_time_call(_, _, _, _, _, _, Session))
     ;   true
     ).
 
@@ -389,9 +392,13 @@ ep_time_passed(T) :-
 
 %% ---- 3. the timeout ----------------------------------------------------------
 
-%% ep_time_reply(+Body, +Resp0, -Resp): the reply's shell calls, each with
-%% its timeout; what went out is kept until its result comes
+%% ep_time_reply(+Session, +Body, +Resp0, -Resp): the reply's shell calls,
+%% each with its timeout; what went out is kept for this session until its
+%% result comes
 ep_time_reply(Body, Resp0, Resp) :-
+    ep_time_reply('-', Body, Resp0, Resp).
+
+ep_time_reply(Session, Body, Resp0, Resp) :-
     (   ep_time_on,
         ep_json_get(Body, tools, Tools), is_list(Tools),
         catch(json_parse(Resp0, json(Pairs0)), _, fail),
@@ -402,7 +409,8 @@ ep_time_reply(Body, Resp0, Resp) :-
         ep_time_calls(Calls0, Tools, Repo, Calls, Outs),
         findall(x, ( member(out(_, Ks, Sl, _), Outs), ( Ks \== [] ; Sl > 0 ) ), Xs),
         ( Xs = [_, _|_] -> Alone = false ; Alone = true ),
-        forall(member(out(Id, Ks, Sl, Ms), Outs), assertz(ep_time_call(Id, Ks, Sl, T0, Ms, Alone))),
+        forall(member(out(Id, Ks, Sl, Ms), Outs),
+               assertz(ep_time_call(Id, Ks, Sl, T0, Ms, Alone, Session))),
         (   Calls == Calls0 -> Resp = Resp0
         ;   ep_json_set(json(Message0), tool_calls, Calls, Message),
             ep_json_set(json(Choice0), message, Message, Choice),

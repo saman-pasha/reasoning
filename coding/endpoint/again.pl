@@ -96,7 +96,7 @@ ep_again_sorted(V, V).
 %% measure them, and status.pl counts from here
 ep_again_begins(Request) :-
     ep_session_id(Request, S), get_time(Now),
-    retractall(ep_time_call(_, _, _, _, _, _)),
+    retractall(ep_time_call(_, _, _, _, _, _, S)),
     forall(retract(ep_status_call(Id, S, W, _)), assertz(ep_status_call(Id, S, W, Now))),
     forall(retract(ep_status_next(S, Ws, _)), assertz(ep_status_next(S, Ws, Now))).
 

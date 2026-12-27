@@ -778,7 +778,7 @@ ep_cap_tokens(Body0, Body) :-
     ;   Body = Body0
     ).
 
-%% An omitted, blank or null effort is the endpoint's default: none. The
+%% An omitted, blank or null effort is the endpoint's default: low. The
 %% backend distinguishes an absent effort from an explicit one, so the
 %% endpoint writes it rather than leave the provider's default in place.
 ep_default_effort(Body0, Body) :-
@@ -786,7 +786,7 @@ ep_default_effort(Body0, Body) :-
         Value \== '',
         Value \== @(null)
     ->  Body = Body0
-    ;   ep_json_set_field(Body0, reasoning_effort, none, Body)
+    ;   ep_json_set_field(Body0, reasoning_effort, low, Body)
     ).
 
 ep_forward(Body0, Alias, Status, Resp) :-
@@ -877,11 +877,10 @@ ep_main_effort(Body, Effort) :-
     ep_env('CODING_ENDPOINT_EFFORT', '', E0),
     (   E0 \== ''
     ->  downcase_atom(E0, Effort)
-    ;   ep_backend_url(Url),
-        sub_atom(Url, _, _, _, 'api.anthropic.com'),
-        ep_json_get(Body, reasoning_effort, E1),
-        atom(E1),
-        downcase_atom(E1, Effort)
+    ;   ep_json_get(Body, reasoning_effort, E1),
+        atom(E1)
+    ->  downcase_atom(E1, Effort)
+    ;   Effort = low
     ),
     memberchk(Effort, [low, medium, high, xhigh, max]).
 
@@ -2012,7 +2011,7 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                 ep_economy_guide(Guide1, Guide2a),
                 %% (2.99.0) how long the last calls took, and the times
                 %% measured here (times.pl)
-                ( Aside == false -> ignore(catch(ep_status_request(Request, Body), _, true)), ignore(catch(ep_time_results(Messages), _, true)) ; true ),
+                ( Aside == false -> ignore(catch(ep_status_request(Request, Body), _, true)), ignore(catch((ep_session_id(Request, TSession), ep_time_results(TSession, Messages)), _, true)) ; true ),
                 ep_time_guide(Request, Body, Guide2a, Guide2),
                 ep_instructions(Messages0, Messages0i),
                 %% (2.94.0) the look-ahead's notes after their tool results
@@ -2081,7 +2080,7 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             %% closing rules the change has not met (closing.pl)
             ep_closing_reply(Request, Body1, Alias, Aside, ToolCount, Status0, RespC, RespL),
             %% (2.99.0) each shell call with its timeout (times.pl)
-            ( Aside == false, Status0 =:= 200, catch(ep_time_reply(Body1, RespL, RespT), _, fail) -> Resp = RespT ; Resp = RespL ),
+            ( Aside == false, Status0 =:= 200, catch((ep_session_id(Request, TSession), ep_time_reply(TSession, Body1, RespL, RespT)), _, fail) -> Resp = RespT ; Resp = RespL ),
             %% (2.98.0) a tool call goes out: the cache is kept while it runs
             ignore(catch(ep_keep_start(Request, Status0, Resp), _, true)),
             %% (2.70.2) a reply the endpoint asked for again (a continuation,

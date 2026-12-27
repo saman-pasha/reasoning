@@ -176,7 +176,7 @@ v2_language_generate_child(Lang, Spec, Prev, Code, Usage, Error) :-
     ),
     v2_lang_remove_files([SpecFile, CodeFile, PrevFile, DiagFile]).
 
-v2_language_effort(_, none).
+v2_language_effort(_, low).
 
 %% The replies with no text a child met and sent again (its `EMPTY REASON'
 %% lines), kept for the cell's row: v2_lang_empty_begin/0 empties the list

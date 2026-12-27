@@ -7,7 +7,7 @@
 %% failed compile is repaired with the compiler's own diagnostic. With
 %% `--tests', the program is also run on each case under the sanitizers
 %% and a wrong answer is repaired the same way. The model is used with the
-%% effort defaults in `coding/options.pl' -- both `none' -- so the
+%% effort defaults in `coding/options.pl' -- both `low' -- so the
 %% thinking this repository does is not paid for twice.
 %%
 %% The library is tier 2 and lives in the cocolog checkout beside this
@@ -27,7 +27,7 @@
 %%     --tests FILE     run the cases in FILE after compiling
 %%     --auto-tests     ask the model for test cases, verify them with an
 %%                      independent reference program, then run them
-%%     --cases-effort L reasoning effort for the auto cases (default high)
+%%     --cases-effort L reasoning effort for the auto cases (default low)
 %%     --verify-model M model for the reference check (default: the second
 %%                      model of a known pair, otherwise the code model)
 %%     --verify-provider P  provider for the reference check (default auto:
@@ -270,7 +270,7 @@ codegen_run_prepare(RunOptions, Max, Timeout, CFlags, Std, Budget, Analyze,
     codegen_run_budget(Budget0, Budget),
     codegen_run_option(RunOptions, analyze, no, Analyze0),
     codegen_run_analyze(Analyze0, Analyze),
-    codegen_run_option(RunOptions, cases_effort, high, CasesEffort0),
+    codegen_run_option(RunOptions, cases_effort, low, CasesEffort0),
     codegen_run_cases_effort(CasesEffort0, CasesEffort),
     codegen_run_option(RunOptions, verify_provider, auto, VerifyProvider0),
     codegen_run_auto_atom(verify_provider, VerifyProvider0, VerifyProvider),
@@ -430,7 +430,7 @@ codegen_c_tested(Spec, Cases, Overrides, Code) :-
 %% One model call writes test cases in the `# input'/`# expected' format.
 %% These are raw cases; the `auto' path of codegen_c_from/6 runs a
 %% reference program over them and drops disagreements. The default
-%% effort is `high'; a caller may name another level.
+%% effort is `low'; a caller may name another level.
 codegen_cases(Spec, Cases) :-
     codegen_cases(Spec, [], high, Cases).
 

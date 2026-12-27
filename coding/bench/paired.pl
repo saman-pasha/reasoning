@@ -5,7 +5,7 @@
 %%         cocolog query "use_module('coding/bench/paired.pl'), run"
 %%
 %% Each task's first attempt is generated ONCE with the plain requirement
-%% at reasoning_effort(none). If it passes, both policies end there. If it
+%% at reasoning_effort(low). If it passes, both policies end there. If it
 %% fails, the same first program and diagnostic branch into:
 %%
 %%     pair_plain    up to two repairs with the plain requirement

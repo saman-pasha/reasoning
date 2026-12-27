@@ -9,7 +9,7 @@
 %% `guarded' below, which is what makes a reply that shows tests run
 %% them.
 %%
-%% The effort defaults are `coding/options.pl''s -- both `none'. The
+%% The effort defaults are `coding/options.pl''s -- both `low'. The
 %% keyword reading is `coding/python/obligations.pl''s; the general
 %% checks are `coding/languages.pl''s.
 %%

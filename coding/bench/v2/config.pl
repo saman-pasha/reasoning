@@ -9,8 +9,8 @@ v2_config(model, 'deepseek-flash').
 v2_config(base_url, 'https://api.deepseek.com/v1/chat/completions').
 v2_config(temperature, 0).
 
-v2_config(high_effort, high).
-v2_config(loop_effort, none).
+v2_config(high_effort, low).
+v2_config(loop_effort, low).
 
 %% A pilot is three trials per task and mode. Increase only after the
 %% pilot's variance and cost are known; the runner takes --trials N.

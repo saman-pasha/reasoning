@@ -50,12 +50,12 @@ them only after two.
 | mode | calls | effort | what happens |
 |---|---|---|---|
 | `high` | one | `reasoning_effort(high)` | the model gets the requirement and must return working C |
-| `loop` | up to three | `reasoning_effort(none)` | after each call the code is compiled with `clang -std=<EDITION> -Wall -Wextra -O0` (`c17` unless `bench_config(std, ...)` names another) and run on the task's cases; the compiler/test report and the previous program go back with the next call |
-| `contract` | up to three | `reasoning_effort(none)` | the loop, with an obligation checklist added to the prompt. The checklist is derived by `contract.pl` from the task's hand-written sentences in the controlled English `library(reasoning/reason)` reads |
-| `extract` | one + up to three | `reasoning_effort(none)` | one call rewrites the plain requirement into allowed controlled-English sentences; `reason.pl` accepts the lines it can read, and the obligations derived from them go into the loop's prompt. The prompt names the task's read and print nouns and only the shapes that task can use |
-| `derive` | up to three | `reasoning_effort(none)` | the loop, with obligations derived deterministically from the plain requirement's keywords and the task's noun list. No model call |
-| `escalate` | up to three | `reasoning_effort(none)` | the first attempt is the plain loop; only a repair attempt adds the keyword-derived obligations |
-| `escalate2` | up to three | `reasoning_effort(none)` | the first two attempts are the plain loop; only the third adds the keyword-derived obligations |
+| `loop` | up to three | `reasoning_effort(low)` | after each call the code is compiled with `clang -std=<EDITION> -Wall -Wextra -O0` (`c17` unless `bench_config(std, ...)` names another) and run on the task's cases; the compiler/test report and the previous program go back with the next call |
+| `contract` | up to three | `reasoning_effort(low)` | the loop, with an obligation checklist added to the prompt. The checklist is derived by `contract.pl` from the task's hand-written sentences in the controlled English `library(reasoning/reason)` reads |
+| `extract` | one + up to three | `reasoning_effort(low)` | one call rewrites the plain requirement into allowed controlled-English sentences; `reason.pl` accepts the lines it can read, and the obligations derived from them go into the loop's prompt. The prompt names the task's read and print nouns and only the shapes that task can use |
+| `derive` | up to three | `reasoning_effort(low)` | the loop, with obligations derived deterministically from the plain requirement's keywords and the task's noun list. No model call |
+| `escalate` | up to three | `reasoning_effort(low)` | the first attempt is the plain loop; only a repair attempt adds the keyword-derived obligations |
+| `escalate2` | up to three | `reasoning_effort(low)` | the first two attempts are the plain loop; only the third adds the keyword-derived obligations |
 
 The loop is the reasoning this repository already trusts -- a compiler and
 tests -- not a second model. The contract mode adds the other half: rules

@@ -9,8 +9,8 @@ bench_config(provider, openai).
 bench_config(model, 'deepseek-flash').
 bench_config(base_url, 'https://api.deepseek.com/v1/chat/completions').
 bench_config(temperature, 0).
-bench_config(high_effort, high).
-bench_config(loop_effort, none).
+bench_config(high_effort, low).
+bench_config(loop_effort, low).
 bench_config(loop_attempts, 3).
 
 %% The C edition every task is compiled and run as. It is a bench_config

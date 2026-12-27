@@ -471,8 +471,8 @@ and `../tutorials/16-derive.pl` are the lessons.
 | `provider` | `anthropic` |
 | `model` | `claude-sonnet-4-5` |
 | `base_url` | `https://api.anthropic.com/v1/messages` |
-| `effort` (Anthropic) | `none` |
-| `reasoning_effort` (OpenAI) | `none` |
+| `effort` (Anthropic) | `low` |
+| `reasoning_effort` (OpenAI) | `low` |
 | `key_env` | `CODING_ENDPOINT_KEY_ENV` |
 
 The provider, model and base URL are one setting; change the three facts

@@ -117,12 +117,11 @@
 %%                             anthropic; none for openai)
 %%     REASON_LIVE_API         anthropic (default) or openai
 %%     REASON_LIVE_URL         the complete URL (default the API's own)
-%%     REASON_LIVE_EFFORT      output_config.effort (default low for
-%%                             api.anthropic.com, none elsewhere; `none'
-%%                             sends no output_config field); with openai,
-%%                             reasoning_effort (none is sent explicitly as
-%%                             reasoning_effort none, as the endpoint sends
-%%                             it to the backend; since 1.191.0)
+%%     REASON_LIVE_EFFORT      output_config.effort / reasoning_effort
+%%                             (default low everywhere; `none' sends none);
+%%                             with openai, reasoning_effort is sent
+%%                             explicitly, as the endpoint sends it to the
+%%                             backend (since 1.191.0)
 %%     REASON_LIVE_MAX_TOKENS  the reply's limit, thinking included (8000)
 %%     REASON_LIVE_RETRY_MAX_TOKENS  the most a second try of a reply the
 %%                             limit cut with no text may ask: it asks
@@ -2493,10 +2492,7 @@ lv_body(_, Url, Model, Max, System, User, json(Pairs)) :-
               messages-[json([role-system, content-System]),
                         json([role-user, content-User])]],
     lv_effort(Url, Effort),
-    (   Effort == none
-    ->  append(Pairs0, [reasoning_effort-none], Pairs1)
-    ;   append(Pairs0, [reasoning_effort-Effort], Pairs1)
-    ),
+    append(Pairs0, [reasoning_effort-Effort], Pairs1),
     (   lv_stream
     ->  append(Pairs1, [stream- @(true), stream_options-json([include_usage- @(true)])], Pairs2)
     ;   Pairs2 = Pairs1
@@ -2657,14 +2653,13 @@ lv_url(Api, Url) :-
     ).
 
 %% THE MODEL THINKS UNLESS IT IS TOLD HOW MUCH, and the thinking counts
-%% against max_tokens: `low' on Anthropic's own API, as the IR repair
-%% found, and no field elsewhere.
-lv_effort(Url, Effort) :-
-    lv_env('REASON_LIVE_EFFORT', '', E0),
-    (   E0 \== '' -> Effort = E0
-    ;   sub_atom(Url, _, _, _, 'api.anthropic.com') -> Effort = low
-    ;   Effort = none
-    ).
+%% against max_tokens: the reasoning repository uses effort `low' as its
+%% default everywhere (`none' only when explicitly named).
+lv_effort(_, low) :-
+    lv_env('REASON_LIVE_EFFORT', '', ''),
+    !.
+lv_effort(_, Effort) :-
+    lv_env('REASON_LIVE_EFFORT', low, Effort).
 
 lv_env(Name, Default, Value) :-
     (   getenv(Name, V0), V0 \== ''

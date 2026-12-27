@@ -24,12 +24,12 @@ out of this file; when a release finds a new one, it comes here.
   input price, and to write the prompt to the cache again costs 1.25. They are lost only where
   the user never writes in that session again.
 - **Two agents on one endpoint** (found by the review of 2.106.0; the faults are older).
-  - A tool's time is not measured when another session asks while the tool runs: each
-    request drops the calls that are in hand, of every session (`ep_time_results/1`,
-    `coding/endpoint/times.pl`). To do: drop the asking session's alone.
   - Requests are answered one at a time. A connection that sends nothing holds the others
     for 15 s (`read_timeout` in `coding/endpoint/httpd.pl`). No client that was tried opens
     one.
+  (The tool-time fault — `ep_time_results/1` dropping every session's calls in
+  hand — is fixed in `coding/endpoint/times.pl` with session-scoped
+  `ep_time_call/7`; test_times holds the regression.)
 - **Two faults in Cocolog's libraries** (the same review). They are for Cocolog, which is
   not changed from here.
   - library(tcp) opens its sockets so that every process a server starts inherits them.
