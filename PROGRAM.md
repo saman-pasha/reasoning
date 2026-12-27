@@ -1298,6 +1298,31 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   one kind and recent length 1. Unit tests cover synthetic ledger counts/
   totals/cache/sources/kinds/recent/review/repairs/regressions/artifact,
   missing-file empty history, repo task history append, CLI run and parser.
+- **Bugyguard review-gated patch application delivery (VP-36, 2026-12-28)**:
+  `workflow_patch_apply/3` accepts `review_gate` (alias `review`). With the
+  gate on, the initial apply commit is deferred; apply closure is written and
+  independently reviewed first. Accepted runs commit applied files
+  (`commit_message`), refresh closure git/revision/status evidence,
+  `git.json`/`rollback.json`, embed a `review` summary (`gate`, `accepted`,
+  `verdict`, `passed`, `failed`, `findings`) in closure/endpoint/CLI, and
+  re-review the final closure; rejected runs fail with `review gate rejected:
+  N failed check(s)`, skip the commit and restore snapshots when
+  `rollback_on_failure` is set. Apply review adds `review_gate_artifact`
+  checking the closure summary against final `review.json` and pass.
+  Tool version `0.30.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-apply-review-gate-20261228-030653/`): gated
+  apply returned `ok: true`, `version: 0.30.0`,
+  `review: {gate: true, accepted: true, verdict: accepted, passed: 14,
+  failed: 0}`, `git_committed: true`, revision advanced, file committed, clean
+  target; review accepted 14/14 including `review_gate_artifact`,
+  `files_artifact`, `git_commit`, `apply_artifacts`. Tampered target via
+  acceptance command made gated apply return `ok: false`,
+  `review: {gate: true, accepted: false, verdict: rejected, passed: 13,
+  failed: 1, findings: [files_artifact mismatch]}`, error `review gate
+  rejected: 1 failed check(s)`, `git_committed: false`, `rolled_back: true`,
+  target HEAD unchanged/file absent/clean; review rejected 13/1 with
+  `reported_pass: false` and `review_gate_artifact: true`. Unit tests cover
+  gated commit/revision/closure/review and rejected gate rollback/no commit.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

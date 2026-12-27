@@ -122,6 +122,9 @@ pa_build_plan(Spec, Options, Out, Plan) :-
     pa_spec_bool(Spec, require_review, Review0, ReviewRequired),
     pa_source_review(RunDir, Out, ReviewRequired,
                      SourceReviewJson, ReqJ),
+    pa_spec_bool(Spec, review_gate, false, RG0),
+    pa_spec_bool(Spec, review, RG0, ReviewGate),
+    wp_bool_json(ReviewGate, ReviewGateJ),
     %% Keep patch copies and metadata with the apply closure.
     wp_file(Out, 'changes.patch', PatchFileOut),
     write_file_from_codes(PatchFileOut, PatchCodes),
@@ -134,7 +137,8 @@ pa_build_plan(Spec, Options, Out, Plan) :-
     Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
                    PatchFileOut, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
-                   Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId).
+                   Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId,
+                   ReviewGateJ).
 
 pa_task_id(Spec, RunDir, TaskId) :-
     pa_spec_atom(Spec, task_id, '', T0),
@@ -286,7 +290,8 @@ pa_run_plan(Plan, Out, T0, Report) :-
     Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
                    PatchFile, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
-                   Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId),
+                   Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId,
+                   ReviewGateJ),
     pa_do_apply(PatchFile, TargetDir, FileRows,
                 Applied, Verified, ApplyError, FileRowsOut),
     (   Applied == true, Verified == true
@@ -329,7 +334,8 @@ pa_run_plan(Plan, Out, T0, Report) :-
     ->  pa_applied_rows(FileRowsOut, AppliedRows)
     ;   AppliedRows = []
     ),
-    wp_git_finish(TargetDir, WpGitBefore, CommitMsg, BasePass,
+    ( ReviewGateJ == @(true) -> GitCommitMsg = '' ; GitCommitMsg = CommitMsg ),
+    wp_git_finish(TargetDir, WpGitBefore, GitCommitMsg, BasePass,
                   AppliedRows, GitJson, GitCommitted, GitPass),
     ( BasePass == true, GitPass == true -> AllPass = true
     ; AllPass = false
@@ -383,7 +389,7 @@ pa_run_plan(Plan, Out, T0, Report) :-
                                       backup-'backup.json',
                                       patch-'changes.patch',
                                       patch_metadata-'patch.json'])]),
-    ( CommitMsg == '' -> Requested = false ; Requested = true ),
+    ( GitCommitMsg == '' -> Requested = false ; Requested = true ),
     wp_bool_json(Requested, RequestedJ),
     wp_write_json_file(Out, 'apply.json', ApplyJson),
     wp_write_json_file(Out, 'report.json', ApplyJson),
@@ -393,7 +399,138 @@ pa_run_plan(Plan, Out, T0, Report) :-
     wp_write_json_file(Out, 'rollback.json',
         json([requested-RequestedJ, rolled_back-RolledBackJ,
               rows-RollbackRows])),
-    Report = wp_report(AllPass, ApplyJson, Zero, patch_apply, TotalSec, Out).
+    Report0 = wp_report(AllPass, ApplyJson, Zero, patch_apply, TotalSec, Out),
+    (   ReviewGateJ == @(true)
+    ->  pa_review_gate(Plan, Out, Report0, Report)
+    ;   Report = Report0
+    ).
+
+    %% ---- review-gated apply delivery --------------------------------------
+%%
+%% With review_gate/review true the initial commit is deferred until the
+%% apply closure passes independent review. Accepted runs may then commit
+%% applied files and refresh closure/git/revision evidence; rejected runs
+%% fail, skip the commit and restore snapshots when rollback was requested.
+
+pa_review_gate(Plan, Out, Report0, Report) :-
+    Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
+                   PatchFile, GitBefore, WpGitBefore, Snapshots, FileRows,
+                   TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
+                   Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId,
+                   _ReviewGateJ),
+    wp_file(Out, 'apply.json', ApplyFile),
+    catch(pa_read_json_file(ApplyFile, AJ0), _, fail),
+    AJ0 = json(_),
+    workflow_review_run(Out, [], RV0),
+    RV0 = wp_report(Accepted0, RQ0, _, _, _, _),
+    pa_review_summary(RQ0, Accepted0, Summary),
+    wp_json_get(AJ0, pass, @(false), InitPassJ),
+    wp_json_get(AJ0, error, '', InitError),
+    wp_json_get(AJ0, applied, @(false), AppliedJ),
+    wp_json_get(AJ0, git, json([]), InitGitJ),
+    wp_json_get(AJ0, rolled_back, @(false), InitRollJ),
+    wp_json_get(AJ0, rollback, [], InitRollRows),
+    wp_bool_norm(AppliedJ, AppliedB),
+    wp_json_get(Summary, failed, 0, GateFailed),
+    (   InitPassJ == @(true), Accepted0 == true
+    ->  (   CommitMsg \== '', AppliedB == true
+        ->  pa_gate_commit(TargetDir, Repo, WpGitBefore, CommitMsg,
+                           AJ0, AppliedB, Rollback, Snapshots, Out,
+                           FinalPass, FinalError, GitJsonF, GitCommittedF,
+                           RollbackRowsF, RolledBackF, GitAfterF)
+        ;   FinalPass = true, FinalError = '',
+            GitJsonF = InitGitJ, GitCommittedF = false,
+            ( InitRollJ == @(true) -> RolledBackF = true ; RolledBackF = false ),
+            RollbackRowsF = InitRollRows,
+            rt_git_info(Repo, GitAfterF)
+        )
+    ;   FinalPass = false,
+        GitCommittedF = false,
+        rt_git_info(Repo, GitAfterF),
+        (   InitPassJ == @(true)
+        ->  format(atom(FinalError),
+                   'review gate rejected: ~w failed check(s)',
+                   [GateFailed])
+        ;   FinalError = InitError
+        ),
+        (   InitPassJ == @(true), AppliedB == true, Rollback == true
+        ->  wp_rollback_workspace(Snapshots, Out, RollbackRowsF,
+                                  RolledBackF0),
+            ( RolledBackF0 == true -> RolledBackF = true ; RolledBackF = false )
+        ;   RollbackRowsF = InitRollRows,
+            ( InitRollJ == @(true) -> RolledBackF = true ; RolledBackF = false )
+        ),
+        GitJsonF = InitGitJ
+    ),
+    wp_json_get(GitAfterF, head, '', HeadA),
+    wp_json_get(GitAfterF, branch, '', BranchA),
+    wp_json_get(GitAfterF, status, [], StatusA),
+    wp_bool_json(FinalPass, FinalPassJ),
+    wp_bool_json(GitCommittedF, GCJ),
+    wp_bool_json(RolledBackF, RBJ),
+    wp_json_replace(AJ0, pass, FinalPassJ, A1),
+    wp_json_replace(A1, error, FinalError, A2),
+    wp_json_replace(A2, git, GitJsonF, A3),
+    wp_json_replace(A3, git_committed, GCJ, A4),
+    wp_json_replace(A4, rolled_back, RBJ, A5),
+    wp_json_replace(A5, rollback, RollbackRowsF, A6),
+    wp_json_replace(A6, revision_after, HeadA, A7),
+    wp_json_replace(A7, branch_after, BranchA, A8),
+    wp_json_replace(A8, status_after, StatusA, A9),
+    wp_json_replace(A9, review, Summary, A10),
+    wp_json_get(A10, artifacts, json([]), ArtJ0),
+    wp_json_replace(ArtJ0, review, 'review.json', ArtJ1),
+    wp_json_replace(A10, artifacts, ArtJ1, AJF),
+    ( CommitMsg == '' -> ReqF = false ; ReqF = true ),
+    wp_bool_json(ReqF, ReqFJ),
+    wp_write_json_file(Out, 'apply.json', AJF),
+    wp_write_json_file(Out, 'report.json', AJF),
+    wp_write_json_file(Out, 'git.json', GitJsonF),
+    wp_write_json_file(Out, 'rollback.json',
+        json([requested-ReqFJ, rolled_back-RBJ, rows-RollbackRowsF])),
+    workflow_review_run(Out, [], _RVFinal),
+    Report0 = wp_report(_, _, Zero, _, TotalSec, _),
+    Report = wp_report(FinalPass, AJF, Zero, patch_apply, TotalSec, Out).
+
+pa_review_summary(RQ, Accepted, Summary) :-
+    wp_json_get(RQ, verdict, rejected, Verdict),
+    wp_json_get(RQ, passed, 0, Passed),
+    wp_json_get(RQ, failed, 0, Failed),
+    wp_json_get(RQ, findings, [], Findings),
+    wp_bool_json(Accepted, AccJ),
+    Summary = json([gate- @(true), accepted-AccJ, verdict-Verdict,
+                    passed-Passed, failed-Failed, findings-Findings]).
+
+pa_gate_commit(TargetDir, Repo, WpGitBefore, CommitMsg, AJ0, AppliedB,
+               Rollback, Snapshots, Out, FinalPass, FinalError,
+               GitJsonF, GitCommittedF, RollbackRowsF, RolledBackF,
+               GitAfterF) :-
+    wp_json_get(AJ0, files, [], FileRows),
+    pa_applied_rows(FileRows, AppliedRows),
+    wp_git_finish(TargetDir, WpGitBefore, CommitMsg, true,
+                  AppliedRows, GitJson0, GitCommitted0, GitPass0),
+    (   GitPass0 == true
+    ->  FinalPass = true, FinalError = '',
+        GitJsonF = GitJson0,
+        GitCommittedF = GitCommitted0,
+        RollbackRowsF = [], RolledBackF = false,
+        rt_git_info(Repo, GitAfterF)
+    ;   FinalPass = false,
+        wp_json_get(GitJson0, error, '', GErr),
+        (   GErr == ''
+        ->  FinalError = 'deferred apply commit failed'
+        ;   format(atom(FinalError),
+                   'deferred apply commit failed: ~w', [GErr])
+        ),
+        GitJsonF = GitJson0, GitCommittedF = false,
+        (   Rollback == true, AppliedB == true
+        ->  wp_rollback_workspace(Snapshots, Out, RollbackRowsF,
+                                  RolledBack0),
+            ( RolledBack0 == true -> RolledBackF = true ; RolledBackF = false )
+        ;   RollbackRowsF = [], RolledBackF = false
+        ),
+        rt_git_info(Repo, GitAfterF)
+    ).
 
 pa_do_apply(PatchFile, TargetDir, FileRows,
             Applied, Verified, Error, FileRowsOut) :-

@@ -159,13 +159,14 @@ rv_apply_checks(Dir, AJ, C0, C1) :-
     rv_add(C0, 'reported_pass', PB, 'apply pass flag', C2),
     rv_check_apply_consistency(AJ, C2, C3),
     rv_check_apply_source_review(Dir, AJ, C3, C4),
-    rv_check_apply_regressions(Dir, AJ, C4, C5),
-    rv_check_apply_files(Dir, AJ, C5, C6),
-    rv_check_apply_tests(Dir, AJ, C6, C7),
-    rv_check_apply_acceptance(Dir, AJ, C7, C8),
-    rv_check_apply_git(Dir, AJ, C8, C9),
-    rv_check_apply_rollback(Dir, AJ, C9, C10),
-    rv_check_apply_artifacts(Dir, C10, C1).
+    rv_check_apply_review_gate(Dir, AJ, C4, C5),
+    rv_check_apply_regressions(Dir, AJ, C5, C6),
+    rv_check_apply_files(Dir, AJ, C6, C7),
+    rv_check_apply_tests(Dir, AJ, C7, C8),
+    rv_check_apply_acceptance(Dir, AJ, C8, C9),
+    rv_check_apply_git(Dir, AJ, C9, C10),
+    rv_check_apply_rollback(Dir, AJ, C10, C11),
+    rv_check_apply_artifacts(Dir, C11, C1).
 
 rv_check_apply_consistency(AJ, C0, C1) :-
     wp_json_get(AJ, pass, @(false), PassJ),
@@ -209,6 +210,31 @@ rv_check_apply_source_review(Dir, AJ, C0, C1) :-
         D = 'source review artifact missing, rejected, or disagrees with closure'
     ),
     rv_add(C0, 'source_review_artifact', B, D, C1).
+
+rv_check_apply_review_gate(Dir, AJ, C0, C1) :-
+    wp_json_get(AJ, review, none, ReviewField),
+    (   ReviewField == none
+    ->  B = true, D = 'review gate not requested'
+    ;   (   ReviewField = json(_),
+            wp_json_get(ReviewField, gate, @(false), @(true)),
+            wp_json_get(ReviewField, accepted, @(false), AccJ),
+            wp_json_get(ReviewField, verdict, '', V),
+            rv_run_file(Dir, 'review.json', RF),
+            rv_read_json(RF, RJ), RJ = json(_),
+            wp_json_get(RJ, verdict, '', RV),
+            wp_json_get(RJ, pass, @(false), RPass),
+            RV == V, RPass == AccJ,
+            (   wp_json_get(AJ, pass, @(false), @(true))
+            ->  AccJ == @(true), V == accepted
+            ;   true
+            )
+        ->  B = true,
+            D = 'apply review gate summary agrees with final review artifact'
+        ;   B = false,
+            D = 'apply review gate summary missing or disagrees with review artifact'
+        )
+    ),
+    rv_add(C0, 'review_gate_artifact', B, D, C1).
 
 rv_check_apply_regressions(Dir, AJ, C0, C1) :-
     rv_run_file(Dir, 'regressions.json', RF),

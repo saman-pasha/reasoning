@@ -65,6 +65,13 @@ pau_main(Args) :-
     wp_json_get(Q, source_review, json([]), SrcRevJ),
     wp_json_get(Q, source_review_required, @(false), SrcReqJ),
     wp_json_get(SrcRevJ, verdict, skipped, SrcVerdict),
+    wp_json_get(Q, review, none, ReviewField),
+    (   ReviewField = json(_)
+    ->  ReviewPresent = yes,
+        wp_json_get(ReviewField, accepted, @(false), ReviewAccJ),
+        wp_json_get(ReviewField, verdict, '', ReviewVerdict)
+    ;   ReviewPresent = no, ReviewAccJ = @(false), ReviewVerdict = ''
+    ),
     wp_json_get(Q, error, '', Error),
     wp_json_get(Q, files, [], Files),
     length(Files, NFiles),
@@ -74,6 +81,7 @@ pau_main(Args) :-
     pau_bool(RolledBack, RolledBackS),
     pau_bool(GitCommitted, GitCommittedS),
     pau_bool(SrcReqJ, SrcReqS),
+    pau_bool(ReviewAccJ, ReviewAccS),
     format("tool: bugyguard apply~n"),
     format("source: ~w~ntarget: ~w~n", [SourceRun, Repo]),
     format("apply_dir: ~w  workspace: ~w  files: ~w~n",
@@ -85,6 +93,10 @@ pau_main(Args) :-
            [SrcReqS, SrcVerdict]),
     format("regressions: loaded=~w added=~w recorded=~w~n",
            [RegLoaded, RegAdded, RegRecorded]),
+    ( ReviewPresent == yes ->
+        format("review: accepted=~w verdict=~w~n",
+               [ReviewAccS, ReviewVerdict])
+    ; true ),
     ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
     format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n",
            [Usage, TotalSec, Out]),

@@ -206,7 +206,13 @@ target git repository. By default the source run must pass independent review
 first (`review_source: true`, alias `require_review`; `review_source: false`
 bypasses and records it as skipped); the accepted review is written to
 `source-review.json` and embedded as `source_review` /
-`source_review_required` in the closure and CLI output. `apply_dir` defaults
+`source_review_required` in the closure and CLI output. `review_gate: true` /
+`review: true` gates delivery on independent apply-closure review: the initial
+commit is deferred, accepted runs may then commit and refresh closure/git/
+revision evidence, and rejected runs fail (`review gate rejected: N failed
+check(s)`), skip the commit and restore snapshots when `rollback_on_failure`
+is set; `review.json` and the `review` summary are embedded in closure and
+CLI, and apply review checks `review_gate_artifact`. `apply_dir` defaults
 to the source repo-task closure's
 `patch_apply_dir` (or the repo root) and can be overridden;
 `regressions: true` / `regression: true` with `regression_file` loads and
