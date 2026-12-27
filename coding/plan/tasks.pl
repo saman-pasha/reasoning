@@ -189,6 +189,16 @@ plan_task(btree_levels, btree_levels,
      [[31, 93, 58, 23, 85, 50, 15, 77, 42, 7, 69, 34, 96, 61, 26, 88, 53, 18, 80, 45, 10, 72, 37, 2, 64, 29, 91, 56, 21, 83, 48, 13, 75, 40, 5, 67, 32, 94, 59, 24], 3]-value([[[45]], [[10, 18, 31], [58, 72, 85]], [[2, 5, 7], [13, 15], [21, 23, 24, 26, 29], [32, 34, 37, 40, 42], [48, 50, 53, 56], [59, 61, 64, 67, 69], [75, 77, 80, 83], [88, 91, 93, 94, 96]]]),
      [[1], 1]-raised(invalid_degree)]).
 
+plan_task(stable_sort, stable_sort,
+    'stable_sort(names: list(string), scores: list(int)) -> list(string): the names in the order of their scores from greatest to least; names whose scores are equal keep the order they have in names.',
+    [[["bob", "alice", "carol", "dave"], [10, 10, 5, 20]]-value(["dave", "bob", "alice", "carol"]),
+     [["a", "b", "c", "d"], [1, 1, 1, 1]]-value(["a", "b", "c", "d"]),
+     [["z", "a", "m"], [0, 0, 0]]-value(["z", "a", "m"]),
+     [["x", "y"], [-5, -10]]-value(["x", "y"]),
+     [["a", "b", "c", "d", "e"], [2, 3, 2, 3, 2]]-value(["b", "d", "a", "c", "e"]),
+     [["only"], [0]]-value(["only"]),
+     [["a", "b", "c", "d", "e", "f"], [1, 2, 1, 2, 1, 2]]-value(["b", "d", "f", "a", "c", "e"])]).
+
 plan_task_check(Program, Id, Wrong) :-
     plan_task(Id, F, _, Cases),
     (   program_signature(Program, F, _, _)
