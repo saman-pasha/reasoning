@@ -120,6 +120,23 @@ test passes; failed tests skip commit and preserve their log tail under
 `counterexamples/` and in `test.log_tail`. `workflow_bundle_run/3` is
 the Cocolog entry point; `POST /v1/bugyguard/tasks` is the endpoint route.
 
+Independent review: `coding/workflow/review.pl` (`workflow_review_run/3`)
+reads a completed run directory and checks its evidence without a model.
+Prompt runs cross-check report flags against `proof.json`, `execution.json`,
+`workspace_verification.json`, `transformations.json` (including workspace
+file contents and embed markers), formal/knowledge artifacts, `evidence.json`
+(no rejected facts), `tests.json` and logs, counterexample analysis,
+`git.json` and the actual commit object/tree in the repository (with the
+write-dir path prefix). Bundle runs also match each task row against its
+task report and recursively review every `tasks/task-N/` directory.
+Repository-task runs additionally verify closure agreement, acceptance
+checks including log files and regenerated `.rc` return codes, discovery,
+selection, charter and repository revisions. The review writes `review.json`
+(`mode`, `verdict: accepted|rejected`, `claimed_pass`, per-check results,
+counts, findings) and can be invoked with `coding/workflow/bugyguard_review.pl
+-- --run DIR [--out FILE]`; a failed check or a failed run yields `rejected`
+and exit 1.
+
 The older domain-adapter engine (`workflow.pl` + `domains/*.pl`) is kept as
 concrete state-machine examples (`btree`, `counter`, `mvccs`, ...) and
 regression tests; those domain files are **not** needed for the general

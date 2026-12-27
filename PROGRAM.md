@@ -985,6 +985,32 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   workspace pass, limits recorded; bundle shared `random_cases: 3`,
   `random_seed: 77` propagated to its task. Tests cover random count/calls,
   limits, execution artifact and CLI parsing.
+- **Bugyguard independent artifact review (VP-24, 2026-12-28)**:
+  `workflow_review_run/3` (`coding/workflow/review.pl`) reviews completed prompt,
+  bundle and repository-task run directories from their artifacts and git
+  evidence, without a model: report pass flags are checked against component,
+  conflict and git flags; `proof.json`, `execution.json`,
+  `workspace_verification.json`, `transformations.json` (artifact/workspace
+  contents and embed markers), `formal_representation.json`/`knowledge.json`,
+  `evidence.json` (no rejected facts), `tests.json`/log, counterexample
+  analysis, `git.json` plus real commit object/tree membership and path prefix;
+  bundle task rows are matched against each task report and recursively
+  reviewed; repository tasks additionally verify closure agreement,
+  acceptance logs and regenerated `.rc` return codes, discovery/selection/
+  charter artifacts and repository revisions. It writes `review.json` with
+  `mode`, `verdict` (`accepted`/`rejected`), `claimed_pass`, per-check
+  results and findings. Exposed as CLI `bugyguard_review.pl -- --run DIR
+  [--out FILE]` and endpoint `POST /v1/bugyguard/review` (body `run` or
+  `run_dir`, optional `out_file`); tool version `0.18.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-review-20261228-015336/`): prompt artifact review
+  accepted 14/14 checks; tampering `proof.json` `pass` to false gave
+  `verdict: rejected` with `proof_artifact` false; bundle review accepted
+  21/21 checks (14 prefixed task checks); repo-task review accepted 30/30
+  including acceptance checks, and CLI review of the repo task exited 0 with
+  30/30 accepted. Unit tests cover genuine acceptance, tampered proof, fake
+  commit hash, stale workspace file, honest failed-run rejection, recursive
+  bundle task tamper, acceptance `.rc` tamper, missing run directory and CLI
+  exit statuses.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

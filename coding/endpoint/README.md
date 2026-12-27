@@ -320,6 +320,29 @@ pass, log, log_chars, log_tail), `task.json` closure, plus
 bundle/task/git/test/rollback evidence. The CLI equivalent is
 `coding/workflow/bugyguard_task.pl -- --file TASK.json`.
 
+## Bugyguard independent review route: `POST /v1/bugyguard/review`
+
+Reviews a completed run directory (prompt, bundle or repository task) from
+its artifacts and git evidence without a model:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/review \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"run":"/tmp/coding-endpoint-code-..."}'
+```
+
+Body: `run` or `run_dir` (required run artifact directory), optional
+`out_file` (review JSON path; default `RUN/review.json`). The review detects
+the mode (`prompt`, `bundle` or `repo-task`), re-checks report flags against
+artifacts, task reports, workspace files, evidence, tests, acceptance
+logs/return codes and real git commits, writes `review.json`, and replies
+`tool: bugyguard`, `kind: review`, `version`, `ok` (accepted),
+`run`, `mode`, `verdict` (`accepted`/`rejected`), `pass`, `claimed_pass`,
+`checks` (`name`/`pass`/`detail`), `passed`, `failed`, `total_checks`,
+`findings`, `review_file`. CLI equivalent:
+`coding/workflow/bugyguard_review.pl -- --run DIR [--out FILE]`.
+
 ## Connect OpenCode
 
 Copy `config/opencode.json` to `~/.config/opencode/opencode.json` for every

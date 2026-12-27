@@ -13,6 +13,7 @@
 :- use_module('coding/languages.pl').
 :- use_module('coding/endpoint/derive_note.pl').
 :- use_module('coding/workflow/repo_task.pl').
+:- use_module('coding/workflow/review.pl').
 :- use_module('coding/endpoint/claims.pl').
 :- use_module('coding/endpoint/closing.pl').
 :- use_module('coding/endpoint/economy.pl').
@@ -3747,7 +3748,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.17.0',
+    ResponseJson = json([tool-bugyguard, version-'0.18.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
@@ -3833,7 +3834,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, limits, json([]), BundleLimitsOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.17.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.18.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3901,7 +3902,7 @@ ep_task_run(Body, ResponseJson) :-
     ep_code_read_json(Dir, 'acceptance.json', AcceptanceOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'repo-task',
-                         version-'0.17.0', ok-PassJ,
+                         version-'0.18.0', ok-PassJ,
                          task_id-TaskId, objective-Objective,
                          repository-Repository,
                          revision_before-RevBefore,
@@ -3920,6 +3921,71 @@ ep_task_run(Body, ResponseJson) :-
                          error-ErrorOut,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir]).
+
+%% ---- bugyguard independent review route: POST /v1/bugyguard/review ----
+
+ep_review_page(Request, Reply) :-
+    catch(ep_review_handle(Request, Reply), Error,
+          ( format(user_error, "endpoint review: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_review_handle(Request, Reply) :-
+    (   \+ ep_token_ok(Request)
+    ->  ep_error_reply(Request, 401,
+                       'Authorization: Bearer TOKEN is required', Reply)
+    ;   Request = request(_, _, _, _, _, BodyCodes),
+        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
+                   json_parse(SafeCodes, Body)), _, fail)
+        ->  ep_review_body(Request, Body, Reply)
+        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
+        )
+    ).
+
+ep_review_body(Request, Body, Reply) :-
+    catch(( ep_review_run(Body, ResponseJson),
+            json_codes(ResponseJson, Codes) ),
+          Error,
+          ( format(atom(Message), 'review failed: ~q', [Error]),
+            json_codes(json([tool-bugyguard, kind-review,
+                             version-'0.18.0', ok- @(false),
+                             error-Message]), Codes) )),
+    ep_code_reply(Request, 200, Codes, Reply).
+
+ep_review_run(Body, ResponseJson) :-
+    ep_review_field(Body, run, '', R0),
+    ep_review_field(Body, run_dir, '', R1),
+    ( R0 \== '' -> RRaw = R0 ; RRaw = R1 ),
+    ep_review_atom(RRaw, Run),
+    ( Run \== '' -> true ; throw('review needs run or run_dir') ),
+    ep_review_field(Body, out_file, '', O0),
+    ep_review_atom(O0, OutFile),
+    workflow_review_run(Run, [out_file(OutFile)], Report),
+    Report = wp_report(Pass, Quality, _Usage, _Source, _Sec, _Out),
+    ep_code_get(Quality, mode, '', Mode),
+    ep_code_get(Quality, verdict, rejected, Verdict),
+    ep_code_get(Quality, claimed_pass, @(false), ClaimedOut),
+    ep_code_get(Quality, checks, [], Checks),
+    ep_code_get(Quality, passed, 0, Passed),
+    ep_code_get(Quality, failed, 0, Failed),
+    ep_code_get(Quality, total_checks, 0, Total),
+    ep_code_get(Quality, findings, [], Findings),
+    ep_code_get(Quality, review_file, '', ReviewFile),
+    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    ResponseJson = json([tool-bugyguard, kind-review, version-'0.18.0',
+                         ok-PassJ, run-Run, mode-Mode, verdict-Verdict,
+                         pass-PassJ, claimed_pass-ClaimedOut,
+                         checks-Checks, passed-Passed, failed-Failed,
+                         total_checks-Total, findings-Findings,
+                         review_file-ReviewFile]).
+
+ep_review_field(Body, Key, Default, Value) :-
+    ( ep_json_get(Body, Key, V0) -> Value = V0 ; Value = Default ).
+
+ep_review_atom(X, A) :-
+    ( atom(X) -> A = X
+    ; string(X) -> atom_string(A, X)
+    ; A = ''
+    ).
 
 ep_code_prompt(Body, Prompt) :-
     (   ep_json_get(Body, prompt, P0), atom(P0), P0 \== ''
@@ -4240,3 +4306,11 @@ httpd_page('/v1/bugyguard/task', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
 httpd_page('/v1/bugyguard/task', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+
+httpd_page('/v1/bugyguard/review', Request, Reply) :-
+    Request = request(post, _, _, _, _, _),
+    ep_review_page(Request, Reply).
+httpd_page('/v1/bugyguard/review', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/v1/bugyguard/review', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
