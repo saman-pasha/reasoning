@@ -1,0 +1,66 @@
+{
+  "type": "object",
+  "properties": {
+    "functions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "type": { "type": "string" },
+                "min": { "type": ["number", "integer"] },
+                "max": { "type": ["number", "integer"] }
+              },
+              "required": ["name", "type"]
+            }
+          },
+          "result": { "type": "string" },
+          "requires": { "type": "array" },
+          "computation": {
+            "type": "object",
+            "properties": {
+              "kind": { "type": "string" },
+              "value": { "type": "string" },
+              "var": { "type": "string" },
+              "from": {},
+              "to": {},
+              "start": {},
+              "op": { "type": "string" },
+              "term": { "type": "string" },
+              "where": { "type": "string" },
+              "otherwise": {},
+              "otherwise_raise": { "type": "string" },
+              "state": { "type": "array" },
+              "while": { "type": "string" },
+              "update": { "type": "array" },
+              "result": {},
+              "cases": { "type": "array" }
+            },
+            "required": ["kind"]
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "args": { "type": "array" },
+                "value": {},
+                "raise": { "type": "string" }
+              },
+              "required": ["args"]
+            }
+          }
+        },
+        "required": ["name", "params", "result", "computation", "examples"]
+      }
+    }
+  },
+  "required": ["functions"]
+}

@@ -60,7 +60,11 @@ formulas :-
     check('a formula said again', S1, '(a + b) * c - d quot e rem 2'),
     plan_formula('-xs[0] + [1, 2][k]', ok(A2)),
     plan_said(A2, S2),
-    check('a formula of lists said again', S2, '-xs[0] + [1, 2][k]').
+    check('a formula of lists said again', S2, '-xs[0] + [1, 2][k]'),
+    pls_normalize_formula('a && !b', N1),
+    plan_formula(N1, R1),
+    check('a model''s && and ! are read in a slot, while plan_formula itself refuses them',
+          R1, ok(bin(and,name(a),un(not,name(b))))).
 
 tq_reads('n quot 2 rem 3', bin(rem, bin(quot, name(n), num(int, 2)), num(int, 3))).
 tq_reads('not a and b or c', bin(or, bin(and, un(not, name(a)), name(b)), name(c))).
@@ -705,7 +709,7 @@ tq_wrong_factorial('{"functions":[{"name":"factorial","params":[{"name":"n","typ
 tasks :-
     section('the tasks and their check'),
     findall(Id, plan_task(Id, _, _, _), Ids), length(Ids, N),
-    check('the tasks', N, 36),
+    check('the tasks', N, 37),
     findall(Id, ( plan_task(Id, F, T, Cs),
                   \+ ( sub_atom(T, 0, _, _, F), length(Cs, K), K >= 4 ) ), Odd),
     check('each task names its function first, with four cases at least', Odd, []),

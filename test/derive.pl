@@ -156,7 +156,7 @@ answers :-
 td_answer(['FACT: f(1) is 2.'], 'the answer has no DEFINITION: line').
 td_answer(['DEFINITION: f(n) is n.', 'DEFINITION: f(n) is n + 1.', 'FACT: f(1) is 1.', 'FACT: f(2) is 2.'], 'more than one DEFINITION').
 td_answer(['DEFINITION: f(n) is n.', 'FACT: f(1) is 1.'], 'give two facts at least of f').
-td_answer(['DEFINITION: f(n) is n.', 'FACT: f(\'a\') is 1.', 'FACT: f(2) is 2.'], 'the arguments are JSON values').
+td_answer(['DEFINITION: f(n) is n.', 'FACT: f(a) is 1.', 'FACT: f(2) is 2.'], 'the arguments are JSON values').
 td_answer(['DEFINITION: f(n) is n.', 'FACT: f(1) gives 1.', 'FACT: f(2) is 2.'], 'is VALUE\' (a JSON value) or `raises NAME\'').
 td_answer(['DEFINITION: f(n) is n.', 'RANGE: m is from 1 to 2.', 'FACT: f(1) is 1.', 'FACT: f(2) is 2.'], 'does not name a parameter').
 td_answer(['DEFINITION: f(n) is n.', 'RANGE: n is from 1 to many.', 'FACT: f(1) is 1.', 'FACT: f(2) is 2.'], 'with two numbers').

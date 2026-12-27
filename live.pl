@@ -139,6 +139,11 @@
 %%                             past a gateway's time limit
 %%     REASON_LIVE_JSON        yes: with openai, response_format json_object,
 %%                             the reply one JSON object (no; since 1.191.0)
+%%     REASON_LIVE_JSON_SCHEMA a JSON Schema file or its JSON text: with
+%%                             openai, response_format json_schema, for
+%%                             backends that serve structured output; one
+%%                             that refuses it (400/422) is asked again
+%%                             without it (since 3.0.0)
 %%     REASON_LIVE_ROUNDS      rounds at most a text (2)
 %%     REASON_LIVE_RESTATE_ROUNDS  calls at most a restatement (3)
 %%     REASON_LIVE_LOG         a file each call's prompt and reply are
@@ -477,7 +482,9 @@ lv_answer(I, answer(N, V, Words, Rewrite)) :-
 lv_verdict(right, right).
 lv_verdict(wrong, wrong).
 
-%% the first `{' to the last `}': a fence, or prose around it, is no JSON
+%% the first `{' to the last `}': a fence, or prose around it, is no JSON.
+%% Since 3.0.0 a model's Python-like spelling of the same object is read
+%% too: single-quoted strings, True/False/None, and trailing commas.
 lv_json(Reply, J) :-
     atom(Reply),
     sub_atom(Reply, B, _, _, '{'), !,
@@ -485,7 +492,78 @@ lv_json(Reply, J) :-
     max_list(Es, E0),
     E0 > B, L is E0 - B + 1,
     sub_atom(Reply, B, L, _, Inner),
-    catch(json_parse(Inner, J), _, fail).
+    (   catch(json_parse(Inner, J), _, fail)
+    ->  true
+    ;   lv_loose_json(Inner, J)
+    ).
+
+lv_loose_json(Text, J) :-
+    lv_loose_parse(Text, J).
+
+%% Any JSON value, also written the way Python prints one (single quotes,
+%% True/False/None, trailing commas), or as a Prolog term.
+lv_loose_parse(Text, J) :-
+    (   catch(json_parse(Text, J), _, fail)
+    ->  true
+    ;   atom_codes(Text, Cs0),
+        lv_loose_codes(Cs0, none, Cs),
+        atom_codes(Text1, Cs),
+        catch(json_parse(Text1, J), _, fail)
+    ).
+
+lv_loose_codes([], _, []).
+lv_loose_codes([39|Cs], none, [34|Out]) :- !,
+    lv_loose_codes(Cs, quote(39), Out).
+lv_loose_codes([34|Cs], none, [34|Out]) :- !,
+    lv_loose_codes(Cs, quote(34), Out).
+lv_loose_codes([C,D|Cs], quote(39), Out) :-
+    C =:= 92, !,
+    (   D =:= 39 -> Out = [39|Out1]
+    ;   D =:= 34 -> Out = [92, 34|Out1]
+    ;   Out = [92, D|Out1]
+    ),
+    lv_loose_codes(Cs, quote(39), Out1).
+lv_loose_codes([C,D|Cs], quote(34), Out) :-
+    C =:= 92, !,
+    Out = [92, D|Out1],
+    lv_loose_codes(Cs, quote(34), Out1).
+lv_loose_codes([39|Cs], quote(39), [34|Out]) :- !,
+    lv_loose_codes(Cs, none, Out).
+lv_loose_codes([34|Cs], quote(34), [34|Out]) :- !,
+    lv_loose_codes(Cs, none, Out).
+lv_loose_codes([34|Cs], quote(39), [92,34|Out]) :- !,
+    lv_loose_codes(Cs, quote(39), Out).
+lv_loose_codes([C|Cs], quote(Q), [C|Out]) :-
+    lv_loose_codes(Cs, quote(Q), Out).
+lv_loose_codes(Cs, none, Out) :-
+    lv_loose_word(Cs, W, Rest), W \== [],
+    (   W == [84,114,117,101] -> append([116,114,117,101], Out1, Out)
+    ;   W == [70,97,108,115,101] -> append([102,97,108,115,101], Out1, Out)
+    ;   W == [78,111,110,101] -> append([110,117,108,108], Out1, Out)
+    ;   Out = [W|Out1]
+    ),
+    lv_loose_codes(Rest, none, Out1).
+lv_loose_codes([44|Cs], none, Out) :- !,
+    lv_loose_skip_ws(Cs, Rest),
+    (   Rest = [N|_], memberchk(N, [125, 93])
+    ->  lv_loose_codes(Rest, none, Out)
+    ;   Out = [44|Out1],
+        lv_loose_codes(Cs, none, Out1)
+    ).
+lv_loose_codes([C|Cs], none, [C|Out]) :-
+    lv_loose_codes(Cs, none, Out).
+
+lv_loose_word([C|Cs], [C|Ws], Rest) :-
+    lv_letter(C), !,
+    lv_loose_word(Cs, Ws, Rest).
+lv_loose_word(Cs, [], Cs).
+
+lv_letter(C) :- ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C =:= 0'_ ).
+
+lv_loose_skip_ws([C|Cs], Rest) :-
+    memberchk(C, [32, 9, 10, 13]), !,
+    lv_loose_skip_ws(Cs, Rest).
+lv_loose_skip_ws(Cs, Cs).
 
 lv_get(json(Pairs), K, V) :- memberchk(K-V, Pairs).
 
@@ -2314,6 +2392,10 @@ lv_post(Api, Url, Key, Body, J, Cut) :-
             ;   reason_api_cache_put(File, Kept),
                 Cut = none
             )
+        ;   integer(Status), memberchk(Status, [400, 422]),
+            Body = json(Pairs0),
+            select(response_format-json([type-'json_schema'|_]), Pairs0, Pairs1)
+        ->  lv_post(Api, Url, Key, json(Pairs1), J, Cut)
         ;   lv_failed(E, Status, Resp),
             fail
         )
@@ -2418,10 +2500,26 @@ lv_body(_, Url, Model, Max, System, User, json(Pairs)) :-
     ->  append(Pairs1, [stream- @(true), stream_options-json([include_usage- @(true)])], Pairs2)
     ;   Pairs2 = Pairs1
     ),
-    (   lv_env('REASON_LIVE_JSON', no, J0), downcase_atom(J0, J1), memberchk(J1, [yes, on, true, '1'])
+    (   lv_json_schema(Schema)
+    ->  append(Pairs2, [response_format-json([type-'json_schema',
+                                              json_schema-json([name-plan_sheet, schema-Schema])])], Pairs)
+    ;   lv_env('REASON_LIVE_JSON', no, J0), downcase_atom(J0, J1), memberchk(J1, [yes, on, true, '1'])
     ->  append(Pairs2, [response_format-json([type-json_object])], Pairs)
     ;   Pairs = Pairs2
     ).
+
+%% REASON_LIVE_JSON_SCHEMA names a file holding a JSON Schema, or holds
+%% its JSON text: an OpenAI-compatible backend that serves structured
+%% output is asked for that schema (since 3.0.0). A backend that refuses
+%% it (400/422) is asked again without it (lv_post/6).
+lv_json_schema(Schema) :-
+    lv_env('REASON_LIVE_JSON_SCHEMA', '', V),
+    V \== '',
+    (   exists_file(V)
+    ->  read_file_to_codes(V, Codes), atom_codes(Text, Codes)
+    ;   Text = V
+    ),
+    lv_json(Text, Schema).
 
 lv_headers(anthropic, Key, [header(H), header('anthropic-version: 2023-06-01')]) :- !,
     format(atom(H), 'x-api-key: ~w', [Key]).

@@ -50,7 +50,16 @@ program_plan(Task, Options, Result) :-
     ).
 
 pla_round(Round, System, User, Task, Name, R, Log0, Result) :-
-    (   lv_ask(Round, System, User, Reply)
+    (   catch(plan_json_schema_file(File), _, fail)
+    ->  setup_call_cleanup(
+            ( getenv('REASON_LIVE_JSON_SCHEMA', Old) -> Had = yes ; Had = no ),
+            ( setenv('REASON_LIVE_JSON_SCHEMA', File),
+              lv_ask(Round, System, User, Reply)
+            ),
+            ( Had == no -> unsetenv('REASON_LIVE_JSON_SCHEMA') ; setenv('REASON_LIVE_JSON_SCHEMA', Old) ))
+    ;   lv_ask(Round, System, User, Reply)
+    ),
+    (   nonvar(Reply)
     ->  pla_judge(Reply, Name, Outcome),
         (   Outcome = ok(Program, Sheets)
         ->  append(Log0, [round(Round, [])], Log),
@@ -130,8 +139,22 @@ pla_repair_prompt(Task, Reply, Faults, User) :-
     findall(L, ( member(F, Faults), format(atom(L), '- ~w', [F]) ), Ls),
     atomic_list_concat(Ls, '\n', FT),
     format(atom(User),
-           'TASK:~n~w~n~nYOUR LAST REPLY:~n~w~n~nTHE RULES FOUND THESE FAULTS IN IT:~n~w~n~nReply with the whole JSON object again, with each fault corrected. Where an example and the formulas disagree, decide from the TASK\'S MEANING which of the two is wrong, and correct that one.',
+           'TASK:~n~w~n~nYOUR LAST REPLY:~n~w~n~nTHE RULES FOUND THESE FAULTS IN IT:~n~w~n~nReply with the whole JSON object again, with each fault corrected. "computation" is an object with "kind"; an iterate object has "state" ([{"name":N,"start":F},...]), "while", "update" ([{"name":N,"value":F},...]) and "result". Each example is {"args": [one value per parameter, in order], "value": V} or {"args": [...], "raise": NAME}. Where an example and the formulas disagree, decide from the TASK\'S MEANING which of the two is wrong, and correct that one.',
            [Task, Reply, FT]).
+
+%% The JSON Schema for a plan answer, beside this file: a backend that
+%% serves structured output is held to its shape; others get the same
+%% shape in the prompt examples (and a refusal falls back in live.pl).
+plan_json_schema_file(File) :-
+    ep_like_env('CODING_PLAN_JSON_SCHEMA', on, V),
+    \+ memberchk(V, [off, '0', no, false]),
+    source_file(plan_json_schema_file(_), Here),
+    file_directory_name(Here, Dir),
+    atomic_list_concat([Dir, '/schema.json'], File),
+    exists_file(File).
+
+ep_like_env(Name, Default, Value) :-
+    (   getenv(Name, V), V \== '' -> Value = V ; Value = Default ).
 
 %% The system prompt: what a sheet is, as coding/plan/sheet.pl reads it.
 plan_prompt(System) :-
@@ -149,6 +172,13 @@ plan_prompt(System) :-
 ' "requires": [{"when": FORMULA, "raise": NAME}, ...],',
 ' "computation": COMPUTATION,',
 ' "examples": [{"args": [...], "value": V} or {"args": [...], "raise": NAME}, ...]}',
+'',
+'"computation" is ALWAYS a JSON object with a "kind" field, never a bare string. Each example\'s "args" is one JSON array with one entry per parameter, in the function\'s order (for two list parameters names and scores, "args" is [names_list, scores_list]). One valid sheet, as an example of the exact JSON shape (not the task):',
+'{"functions":[{"name":"sum_to","params":[{"name":"n","type":"int","min":0}],"result":"int","requires":[],"computation":{"kind":"fold","var":"i","from":"1","to":"n","start":"0","op":"add","term":"i"},"examples":[{"args":[1],"value":1},{"args":[3],"value":6}]}]}',
+'One valid iterate sheet (not the task):',
+'{"functions":[{"name":"fact_iter","params":[{"name":"n","type":"int","min":0}],"result":"int","requires":[],"computation":{"kind":"iterate","state":[{"name":"k","start":"n"},{"name":"acc","start":"1"}],"while":"k > 1","update":[{"name":"acc","value":"acc * k"},{"name":"k","value":"k - 1"}],"result":"acc"},"examples":[{"args":[0],"value":1},{"args":[4],"value":24}]}]}',
+'One valid iterate sheet over a list (not the task):',
+'{"functions":[{"name":"reverse_list","params":[{"name":"xs","type":"list(int)","min":0}],"result":"list(int)","requires":[],"computation":{"kind":"iterate","state":[{"name":"out","start":"[]"},{"name":"i","start":"len(xs) - 1"}],"while":"i >= 0","update":[{"name":"out","value":"append(out, xs[i])"},{"name":"i","value":"i - 1"}],"result":"out"},"examples":[{"args":[[]],"value":[]},{"args":[[1,2,3]],"value":[3,2,1]}]}]}',
 '',
 'A TYPE is "int", "float", "bool", "string", or "list(T)" with T a TYPE (a list of lists is "list(list(int))").',
 'A NAME has lower-case letters, digits and single underscores, with a letter first. Use the names that the task gives. A function must not have the name of a call of the formulas (len, get, set, insert, append, remove, sublist, abs, float, trunc, code, substring, char, str, int).',

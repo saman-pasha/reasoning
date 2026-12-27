@@ -1967,6 +1967,10 @@ dv_lines(Reply, Tagged) :-
 dv_tag_lines([], Cur, Out) :- dv_flush(Cur, [], Out).
 dv_tag_lines([L0|Ls], Cur, Out) :-
     dv_trim(L0, L1),
+    (   sub_atom(L1, 0, 3, _, '```')
+    ->  dv_tag_lines(Ls, Cur, Out)
+    ;   true
+    ),
     dv_strip_bullet(L1, L),
     (   L == ''
     ->  dv_tag_lines(Ls, Cur, Out)
@@ -2563,7 +2567,8 @@ dv_assign(P0, Sep, X, E) :-
 %% language's signs (outside the strings).
 dv_e(T0, T) :-
     dv_trim(T0, T1),
-    dv_english(T1, T).
+    dv_english(T1, T2),
+    pls_normalize_formula(T2, T).
 
 dv_english(T0, T) :-
     foldl(dv_rewrite,
@@ -2685,10 +2690,10 @@ dv_fact(T0, Concept, Fact) :-
     ->  (   N \== Concept
         ->  Fact = other
         ;   format(atom(AT), '[~w]', [As0]),
-            catch(json_parse(AT, As), _, fail),
+            catch(lv_loose_parse(AT, As), _, fail),
             is_list(As)
         ->  dv_trim(R1, R2),
-            (   dv_starts(R2, 'is ', V0), catch(json_parse(V0, V), _, fail)
+            (   dv_starts(R2, 'is ', V0), catch(lv_loose_parse(V0, V), _, fail)
             ->  Fact = fact(N, As, value(V))
             ;   dv_starts(R2, 'raises ', K0), dv_trim(K0, K), dv_is_name(K)
             ->  Fact = fact(N, As, raised(K))
@@ -2828,5 +2833,12 @@ dv_prompt_lines(4, [
 'A TREE or a graph is a list of nodes: each node is a list, and a node refers to another node by its index in the list of nodes. Keep one representation of a structure in all its concepts: the known concepts show it.',
 '',
 'THE CHECK: the rules run each function on the edges of its ranges (the ends, and values such as 0, -1, 2^31 and 2^63 - 1 inside them; for a string or a list, the empty one, short ones, and the first fact\'s made as long as the ends). Each such input must give its outcome within a million steps; for a range of large numbers, a definition that halves or divides, not one that counts through the range. An int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number of the function that the task asks for must be in a fact, where the task means it.',
-'FACTS: find the outcome of each fact from the MEANING of the concept, not from your definition: the facts are the check of the definition, and the rules also find definitions from the facts themselves, so give facts that tell the concept apart from a near one: small inputs and larger ones, not only the smallest. Include the edge cases (zero, negative values, the empty string, the empty list, the smallest inputs) and each error that the concept raises.'
+'FACTS: find the outcome of each fact from the MEANING of the concept, not from your definition: the facts are the check of the definition, and the rules also find definitions from the facts themselves, so give facts that tell the concept apart from a near one: small inputs and larger ones, not only the smallest. Include the edge cases (zero, negative values, the empty string, the empty list, the smallest inputs) and each error that the concept raises.',
+'',
+'An example answer for double(n: int) -> int (write your own values, not this one):',
+'SIGNATURE: double(n: int) -> int',
+'DEFINITION: double(n) is n * 2.',
+'FACT: double(0) is 0.',
+'FACT: double(3) is 6.',
+'Write only tagged lines: no code, no markdown fences, one DEFINITION line using exactly the forms above, and JSON values in every FACT (double-quoted strings, square-bracket lists).'
     ]).

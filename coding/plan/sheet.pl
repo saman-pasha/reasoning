@@ -429,13 +429,47 @@ pls_slot_formula(T0, Where, F) :-
     (   T == '$bad'
     ->  F = bad(Where)
     ;   atom(T), T \== ''
-    ->  plan_formula(T, R),
+    ->  pls_normalize_formula(T, TN),
+        plan_formula(TN, R),
         (   R = ok(AST) -> F = f(Where, AST)
         ;   R = error(Msg), pls_error('~w: ~w', [Where, Msg]), F = bad(Where)
         )
     ;   pls_error('~w is missing', [Where]),
         F = bad(Where)
     ).
+
+%% Model answers often use the operators of their language (&&, ||, !)
+%% instead of the formula language's words (and, or, not). The formula
+%% parser itself still refuses them by name; the model-facing adapter
+%% accepts them in a slot and rewrites them before reading (3.0.0).
+pls_normalize_formula(T0, T) :-
+    atom_codes(T0, Cs0),
+    pls_norm_codes(Cs0, none, Cs),
+    atom_codes(T, Cs).
+
+pls_norm_codes([], _, []).
+pls_norm_codes([Q|Cs], none, [Q|Out]) :-
+    memberchk(Q, [0'', 0'"]), !,
+    pls_norm_codes(Cs, Q, Out).
+pls_norm_codes([C,D|Cs], Q, [C,D|Out]) :-
+    Q \== none, C =:= 0'\\, !,
+    pls_norm_codes(Cs, Q, Out).
+pls_norm_codes([C|Cs], Q, [C|Out]) :-
+    Q \== none, C =:= Q, !,
+    pls_norm_codes(Cs, none, Out).
+pls_norm_codes([C|Cs], Q, [C|Out]) :-
+    Q \== none, !,
+    pls_norm_codes(Cs, Q, Out).
+pls_norm_codes([38, 38|Cs], none, Out) :- !,
+    append([32,97,110,100,32], Rest, Out), pls_norm_codes(Cs, none, Rest).
+pls_norm_codes([124, 124|Cs], none, Out) :- !,
+    append([32,111,114,32], Rest, Out), pls_norm_codes(Cs, none, Rest).
+pls_norm_codes([33, 61|Cs], none, [33,61|Out]) :- !,
+    pls_norm_codes(Cs, none, Out).
+pls_norm_codes([33|Cs], none, Out) :- !,
+    append([32,110,111,116,32], Rest, Out), pls_norm_codes(Cs, none, Rest).
+pls_norm_codes([C|Cs], none, [C|Out]) :-
+    pls_norm_codes(Cs, none, Out).
 
 %% The formula text of a JSON number, boolean, or array of these.
 pls_json_text(N, T) :- number(N), !, format(atom(T), '~w', [N]).

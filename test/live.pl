@@ -738,6 +738,9 @@ api_host :-
     ( memberchk(reasoning_effort-E9, P9) -> true ; E9 = none ),
     ( memberchk(stream-_, P9) -> S9 = yes ; S9 = no ),
     check('with neither set, reasoning_effort is none and no stream is asked for', E9-S9, none-no),
+    lv_json('Here: {\'a\': [1, 2,], \'b\': True, \'c\': None} done', J10),
+    check('a model''s Python-like JSON is read', J10,
+          json([a-[1,2], b- @(true), c- @(null)])),
     fresh.
 
 host_sse([': ping', '',
