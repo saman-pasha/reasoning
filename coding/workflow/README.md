@@ -44,7 +44,15 @@ the source files for the requested targets (`--targets cocolog,python,c`).
 `charter(Json)` in Cocolog) to skip model charter extraction. Workspace
 writes are conflict-safe: a differing existing file is reported as a conflict
 and left untouched unless `--replace` is given; unchanged files are `same`.
-Verified plans are cached under `~/.local/state/bugyguard/cache/` (override
+To add a function to an existing source file without clobbering its other
+code, `embed(true)` / `--embed` inserts (or updates) a comment-marked block
+`bugyguard:begin NAME` ... `bugyguard:end NAME` (syntax per target) and saves
+a diff; an unterminated block is a conflict. `sheets(Json)` /
+`sheet_file(File)` / `--sheet-file FILE` supplies method-A plan sheets
+directly, running the plan, proof and execution stages offline with zero
+model calls and reporting `knowledge_source=supplied` (invalid sheets fail
+with explicit faults). Verified plans are cached under
+`~/.local/state/bugyguard/cache/` (override
 `BUGYGUARD_CACHE_DIR` / `cache_dir(Dir)` / `--cache-dir`, disable with
 `cache(off)` / `--no-cache`, force with `refresh_cache(true)` /
 `--refresh-cache`); a cache hit rebuilds and rechecks the program with zero

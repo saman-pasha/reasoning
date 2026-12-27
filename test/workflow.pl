@@ -29,7 +29,8 @@ main :-
     forall(member(S, [btree_workflow, btree_obligations, counter_workflow,
                       faulty_repair, knowledge_validation, knowledge_stub,
                       workflow_tasks, prompt_workflow, prompt_charter,
-                      prompt_apply, prompt_cache, prompt_tests, cli]),
+                      prompt_apply, prompt_cache, prompt_tests,
+                      prompt_sheets, prompt_embed, cli]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
     checks_done.
@@ -87,6 +88,14 @@ wf_t_one_file(Dir, File) :-
     F \== '.', F \== '..',
     sub_atom(F, _, _, 0, '.pl'),
     wf_t_file(Dir, F, File).
+
+wf_t_file_atom(File, Atom) :-
+    read_file_to_codes(File, Codes),
+    atom_codes(Atom, Codes).
+
+wf_t_count_sub(Atom, Needle, N) :-
+    findall(x, sub_atom(Atom, _, _, _, Needle), L),
+    length(L, N).
 
 wf_t_contains(Text, Part, R) :-
     (   sub_atom(Text, _, _, _, Part)
@@ -500,7 +509,7 @@ prompt_apply :-
     check('history entry identifies bugyguard and pass',
           Tool1-PassH1, bugyguard-(@(true))),
     check('history entry version and apply counts',
-          VerH1-ApH1-CoH1, '0.6.0'-3-0),
+          VerH1-ApH1-CoH1, '0.7.0'-3-0),
     workflow_prompt_run('double(n: int) -> int: twice n.',
                         [out(Out2), write_dir(Ws), method(plan),
                          name(double), repairs(0), history_file(Hist),
@@ -868,6 +877,131 @@ prompt_tests :-
     check('test failure preserved as counterexample', Ce2Yes, yes),
     retractall(reason_live_stub(_, _, _)).
 
+%% ---- caller-supplied plan sheets (offline) -----------------------------
+
+prompt_sheets :-
+    section('bugyguard caller-supplied plan sheets (offline)'),
+    no_model,
+    scratch(Root),
+    atom_concat(Root, '/out1', Out1),
+    atom_concat(Root, '/out2', Out2),
+    atom_concat(Root, '/sheet.json', SheetFile),
+    SheetText = '{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
+    atom_codes(SheetText, SheetCodes),
+    write_file_from_codes(SheetFile, SheetCodes),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+        [out(Out1), method(derive), name(double), repairs(0),
+         sheet_file(SheetFile), history_file(off), cache(off)], R1),
+    R1 = wp_report(Pass1, Q1, U1, Source1, _, _),
+    check('supplied sheet file passes offline', Pass1, true),
+    check('supplied sheet source is supplied', Source1, supplied),
+    wf_json_get(U1, calls, 0, C1),
+    check('supplied sheet made no model calls', C1, 0),
+    wf_json_get(Q1, proof_pass, no, Proof1),
+    wf_json_get(Q1, execution_pass, no, Exec1),
+    check('supplied sheet proof and execution pass',
+          Proof1-Exec1, (@(true))-(@(true))),
+    wf_t_file(Out1, 'formal_representation.json', Form1),
+    wf_t_json(Form1, FormJ1),
+    wf_json_get(FormJ1, method, no, Method1),
+    check('supplied sheets use plan rules', Method1, plan),
+    wf_t_file(Out1, 'double.py', Py1),
+    wf_t_exists_file(Py1, Py1Yes),
+    check('supplied sheets wrote generated source', Py1Yes, yes),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+        [out(Out2), method(plan), name(double), repairs(0),
+         sheets('{"functions":[]}'), history_file(off), cache(off)], R2),
+    R2 = wp_report(Pass2, Q2, U2, Source2, _, _),
+    check('invalid supplied sheets fail', Pass2, false),
+    check('invalid supplied sheets source supplied', Source2, supplied),
+    wf_json_get(U2, calls, 0, C2),
+    check('invalid supplied sheets made no model calls', C2, 0),
+    wf_json_get(Q2, faults, [], Fs2),
+    length(Fs2, NFs2),
+    wf_t_yesno(NFs2 > 0, FsYes),
+    check('invalid supplied sheets report faults', FsYes, yes).
+
+%% ---- embed into existing workspace files -------------------------------
+
+prompt_embed :-
+    section('bugyguard embed into existing workspace files'),
+    no_model,
+    Sheet = '{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
+    assertz(reason_live_stub('double(n: int)', plan, Sheet)),
+    scratch(Root),
+    atom_concat(Root, '/ws', Ws),
+    atom_concat(Root, '/out1', Out1),
+    atom_concat(Root, '/out2', Out2),
+    atom_concat(Root, '/out3', Out3),
+    catch(make_directory(Ws), _, true),
+    atom_concat(Ws, '/double.py', PyFile),
+    format(atom(UserSrc), '# user code~ndef helper():~n    return 7~n', []),
+    atom_codes(UserSrc, UserCodes),
+    write_file_from_codes(PyFile, UserCodes),
+    GoodTest = 'python3 -c "import double; assert double.double(4) == 8; assert double.helper() == 7"',
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+        [out(Out1), write_dir(Ws), method(plan), name(double), repairs(0),
+         targets([python]), embed(true), test_cmd(GoodTest),
+         history_file(off), cache(off)], R1),
+    R1 = wp_report(Pass1, Q1, _, _, _, _),
+    check('embed append run passes', Pass1, true),
+    wf_json_get(Q1, applied, [], Ap1),
+    length(Ap1, NAp1),
+    wf_json_get(Q1, conflicts, [], Co1),
+    length(Co1, NCo1),
+    check('embed append reports one applied file, no conflict',
+          NAp1-NCo1, 1-0),
+    wf_t_file_atom(PyFile, PyAtom1),
+    wf_t_count_sub(PyAtom1, '# bugyguard:begin double', NB1),
+    check('embed added one begin marker', NB1, 1),
+    (   wf_t_has_text(PyFile, 'def helper')
+    ->  Helper1 = yes
+    ;   Helper1 = no
+    ),
+    check('embed preserved existing user code', Helper1, yes),
+    wf_json_get(Q1, workspace_pass, no, WsPass1),
+    check('embed workspace verification passes', WsPass1, @(true)),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+        [out(Out2), write_dir(Ws), method(plan), name(double), repairs(0),
+         targets([python]), embed(true), test_cmd(GoodTest),
+         history_file(off), cache(off)], R2),
+    R2 = wp_report(Pass2, Q2, _, _, _, _),
+    check('embed update run passes', Pass2, true),
+    wf_json_get(Q2, applied, [], Ap2),
+    length(Ap2, NAp2),
+    wf_json_get(Q2, conflicts, [], Co2),
+    wf_t_file_atom(PyFile, PyAtom2),
+    wf_t_count_sub(PyAtom2, '# bugyguard:begin double', NB2),
+    check('embed update keeps one marker and no conflict',
+          NAp2-NB2-Co2, 1-1-[]),
+    (   wf_t_has_text(PyFile, 'def helper')
+    ->  Helper2 = yes
+    ;   Helper2 = no
+    ),
+    check('embed update preserved existing user code', Helper2, yes),
+    wf_t_file(Out2, 'patches/double.py.diff', Diff2),
+    wf_t_exists_file(Diff2, Diff2Yes),
+    check('embed update saved a diff', Diff2Yes, yes),
+    atom_concat(Root, '/wsbad', WsBad),
+    catch(make_directory(WsBad), _, true),
+    atom_concat(WsBad, '/double.py', BadPy),
+    format(atom(BadSrc), '# bad block~n# bugyguard:begin double~ndef double(n):~n    return n * 2~n', []),
+    atom_codes(BadSrc, BadCodes),
+    write_file_from_codes(BadPy, BadCodes),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+        [out(Out3), write_dir(WsBad), method(plan), name(double),
+         repairs(0), targets([python]), embed(true), history_file(off),
+         cache(off)], R3),
+    R3 = wp_report(Pass3, Q3, _, _, _, _),
+    check('malformed embed block fails', Pass3, false),
+    wf_json_get(Q3, conflicts, [], Co3),
+    length(Co3, NCo3),
+    check('malformed embed block reports conflict', NCo3, 1),
+    wf_t_file_atom(BadPy, BadAtom),
+    wf_t_count_sub(BadAtom, '# bad block', BadCount),
+    check('malformed embed leaves file untouched', BadCount, 1),
+    retractall(reason_live_stub(_, _, _)).
+
 %% ---- command line ------------------------------------------------------
 
 cli :-
@@ -907,15 +1041,21 @@ cli :-
                          '--replace', '--charter-file', 'c.json',
                          '--history-file', 'h.jsonl'], PO1),
     PO1 = wpr_opts(p, '', '', derive, 2, [cocolog, python, c], task,
-                   ws, 'c.json', true, 'h.jsonl', auto, '', false, '', 120000),
+                   ws, 'c.json', true, 'h.jsonl', auto, '', false, '', 120000,
+                   '', false),
     check('CLI parses apply, charter and history options', yes, yes),
     bugyguard:wpr_parse(['--no-history'], PO2),
     PO2 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
-                   '', '', false, off, auto, '', false, '', 120000),
+                   '', '', false, off, auto, '', false, '', 120000, '', false),
     check('CLI parses --no-history', yes, yes),
     bugyguard:wpr_parse(['--no-cache', '--refresh-cache', '--cache-dir', '/tmp/c',
                          '--test-cmd', 'make test', '--test-timeout', '5000'], PO3),
     PO3 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
                    '', '', false, '', off, '/tmp/c', true,
-                   'make test', 5000),
-    check('CLI parses cache and test options', yes, yes).
+                   'make test', 5000, '', false),
+    check('CLI parses cache and test options', yes, yes),
+    bugyguard:wpr_parse(['--sheet-file', 's.json', '--embed'], PO4),
+    PO4 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
+                   '', '', false, '', auto, '', false, '', 120000,
+                   's.json', true),
+    check('CLI parses sheet-file and embed options', yes, yes).

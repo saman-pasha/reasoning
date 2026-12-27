@@ -193,13 +193,18 @@ Body: `prompt` (or `messages`), optional `language` or `targets`
 (`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`,
 `write_dir` (also write generated sources into that workspace directory),
 `charter` (caller-supplied task charter JSON, skipping model extraction),
-`replace` (with `write_dir`: overwrite a differing existing file and save a
-diff instead of reporting a conflict), `cache` (default true; false disables
-the verified knowledge cache), `refresh_cache` (true bypasses a cached entry
-and stores the new verified facts), `test_cmd` and `test_timeout` (shell
-command to run in the workspace after apply, with its log captured).
-Reply: `tool: bugyguard`, `ok`, `method`, `knowledge_source` (`model` or
-`cache`), `cache`, `test_pass`, `test`, `quality`
+`sheets` (caller-supplied method-A plan sheets JSON object
+`{"functions":[...]}`: runs offline with zero model calls), `replace` (with
+`write_dir`: overwrite a differing existing file and save a diff instead of
+reporting a conflict), `embed` (with `write_dir`: insert/update a marked
+`bugyguard:begin NAME` / `bugyguard:end NAME` block in an existing file and
+preserve surrounding code), `cache` (default true; false disables the
+verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
+stores the new verified facts), `test_cmd` and `test_timeout` (shell command
+to run in the workspace after apply, with its log captured).
+Reply: `tool: bugyguard`, `ok`, `method` (effective method, `plan` when
+sheets are supplied), `knowledge_source` (`model`, `cache` or `supplied`),
+`cache`, `test_pass`, `test`, `embed`, `quality`
 (proof/execution/transformations, `applied`, `conflicts`, `replace`,
 `test`, `test_pass`, `cache`), `tokens`, `total_seconds`, `artifacts`
 directory, `evidence` statuses (proposed/supported/verified/rejected),
@@ -210,11 +215,14 @@ model-extracted task charter (`charter.json`, status proposed) that feeds
 the planning rules; a supplied charter is reported as supported with no
 charter model call. Conflicting workspace files are never overwritten unless
 `replace` is true; replacing saves `patches/<file>.diff` in the artifact
-directory. Successful runs cache verified facts under
-`~/.local/state/bugyguard/cache/` (override `BUGYGUARD_CACHE_DIR`); a repeat
-prompt rebuilds from cache with zero model calls. Test-command results are
-written to `tests.json` / `tests.log`; a failing command is preserved as a
-counterexample and makes `ok` false. Runs append one record to
+directory. Embed mode appends a marked block or replaces the existing block
+for the function (`embedded` / `embedded_updated`), saving a diff and
+reporting a conflict for an unterminated block. Successful runs cache
+verified facts under `~/.local/state/bugyguard/cache/` (override
+`BUGYGUARD_CACHE_DIR`); a repeat prompt rebuilds from cache with zero model
+calls. Caller-supplied `sheets` bypass the cache and run offline. Test-command
+results are written to `tests.json` / `tests.log`; a failing command is
+preserved as a counterexample and makes `ok` false. Runs append one record to
 `~/.local/state/bugyguard/history.jsonl` (override with `BUGYGUARD_HISTORY`).
 Artifacts go to `CODING_ENDPOINT_CODE_DIR` when set, else
 `/tmp/coding-endpoint-code-<time>`. Model calls inside the route are

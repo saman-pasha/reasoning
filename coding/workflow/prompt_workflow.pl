@@ -20,7 +20,8 @@
 %%          targets([cocolog,python,c]), write_dir(Dir),
 %%          charter(auto|off|Json), charter_file(File), replace(Bool),
 %%          history_file(File|off), cache(auto|off), cache_dir(Dir),
-%%          refresh_cache(Bool), test_cmd(Cmd), test_timeout(Ms)
+%%          refresh_cache(Bool), test_cmd(Cmd), test_timeout(Ms),
+%%          sheets(Json|Text), sheet_file(File), embed(Bool)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -91,6 +92,8 @@ wp_run_prompt(Text, Options, Report) :-
     wp_opt(Options, write_dir, '', WriteDir),
     wp_opt(Options, replace, false, Replace0),
     wp_bool_norm(Replace0, Replace),
+    wp_opt(Options, embed, false, Embed0),
+    wp_bool_norm(Embed0, Embed),
     wp_opt(Options, test_cmd, '', TestCmd0),
     wp_atom_norm(TestCmd0, TestCmd),
     wp_opt(Options, test_timeout, 120000, TestTimeout0),
@@ -98,31 +101,57 @@ wp_run_prompt(Text, Options, Report) :-
     ->  TestTimeout = TestTimeout0
     ;   TestTimeout = 120000
     ),
+    wp_supplied_sheets(Options, Supplied),
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
     ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
     wp_stats(S0),
     get_time(T0),
-    wp_cache_lookup(Text, Options, Method, Name, Lookup),
-    (   Lookup = cache_hit(_TaskText, CharterJson, Result, _Settings, CacheJson0)
-    ->  Source = cache,
+    (   Supplied = supplied(SheetJson)
+    ->  Source = supplied,
+        EffectiveMethod = plan,
+        wp_supplied_charter(Text, Options, _TaskText, CharterJson,
+                            CharterFailure),
         wp_write_charter_out(Out, CharterJson),
-        CacheJson = CacheJson0
-    ;   Lookup = cache_miss(Settings, PrevStatus, CacheJson0),
-        Source = model,
-        wp_prompt_charter(Text, Options, TaskText, CharterJson, CharterFailure),
-        wp_write_charter_out(Out, CharterJson),
+        wp_cache_disabled_json(plan, 'caller-supplied sheets', CacheJson),
         (   CharterFailure = charter_failed(CFaults)
-        ->  Result = failed(CFaults, []),
+        ->  Result = failed(CFaults, [])
+        ;   catch(program_plan_given(SheetJson, [name(Name)], Result),
+                  E, Result = failed(['workflow raised ~w'-[E]], []))
+        )
+    ;   Supplied = supplied_error(Why)
+    ->  Source = supplied,
+        EffectiveMethod = plan,
+        TaskText = Text,
+        CharterJson = none,
+        wp_cache_disabled_json(plan, 'caller-supplied sheets', CacheJson),
+        Result = failed([Why], [])
+    ;   EffectiveMethod = Method,
+        wp_cache_lookup(Text, Options, Method, Name, Lookup),
+        (   Lookup = cache_hit(_TaskText, CharterJson, Result,
+                               _Settings, CacheJson0)
+        ->  Source = cache,
+            wp_write_charter_out(Out, CharterJson),
             CacheJson = CacheJson0
-        ;   wp_plan_or_derive(Method, TaskText, Name, Repairs, Result, Data),
-            wp_cache_store(Settings, Method, Text, TaskText, CharterJson,
-                           Result, Data, PrevStatus, CacheJson)
+        ;   Lookup = cache_miss(Settings, PrevStatus, CacheJson0),
+            Source = model,
+            wp_prompt_charter(Text, Options, TaskText, CharterJson,
+                              CharterFailure),
+            wp_write_charter_out(Out, CharterJson),
+            (   CharterFailure = charter_failed(CFaults)
+            ->  Result = failed(CFaults, []),
+                CacheJson = CacheJson0
+            ;   wp_plan_or_derive(Method, TaskText, Name, Repairs,
+                                 Result, Data),
+                wp_cache_store(Settings, Method, Text, TaskText,
+                               CharterJson, Result, Data, PrevStatus,
+                               CacheJson)
+            )
         )
     ),
     get_time(T1),
     wp_stats(S1),
     wp_usage(S0, S1, T0, T1, UsageJson, ModelSec),
-    (   Method == plan -> MethodAtom = plan ; MethodAtom = derive ),
+    (   EffectiveMethod == plan -> MethodAtom = plan ; MethodAtom = derive ),
     (   Result = planned(Program, Sheets, Log)
     ->  Planned = true
     ;   Result = failed(Faults, Log),
@@ -134,12 +163,69 @@ wp_run_prompt(Text, Options, Report) :-
     wp_log_json(Log, LogJson),
     (   Planned == true
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
-                         LogJson, Targets, Out, WriteDir, Replace,
+                         LogJson, Targets, Out, WriteDir, Replace, Embed,
                          TestCmd, TestTimeout, CacheJson, Source, UsageJson,
                          ModelSec, T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        CacheJson, Source, UsageJson, ModelSec, T0, Report)
     ).
+
+%% ---- caller-supplied plan sheets --------------------------------------
+
+wp_supplied_sheets(Options, Status) :-
+    wp_opt(Options, sheets, none, S0),
+    (   S0 \== none
+    ->  wp_sheet_value(S0, Status)
+    ;   wp_opt(Options, sheet_file, '', File),
+        File \== ''
+    ->  wp_sheet_file_input(File, Status)
+    ;   Status = none
+    ).
+
+wp_sheet_value(J, supplied(J)) :- J = json(_), !.
+wp_sheet_value(A0, Status) :-
+    (   atom(A0) -> A = A0
+    ;   string(A0) -> atom_string(A, A0)
+    ;   atom_string(A, A0)
+    ),
+    (   catch(json_parse(A, J), _, fail)
+    ->  Status = supplied(J)
+    ;   Status = supplied_error('supplied sheets are not valid JSON')
+    ).
+
+wp_sheet_file_input(File, Status) :-
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, J) ), _, fail)
+    ->  Status = supplied(J)
+    ;   format(atom(M), 'sheet file ~w did not read as JSON', [File]),
+        Status = supplied_error(M)
+    ).
+
+wp_supplied_charter(Text, Options, TaskText, CharterJson, Failure) :-
+    wp_opt(Options, charter, auto, CM),
+    wp_opt(Options, charter_file, '', CF),
+    (   CF \== ''
+    ->  wp_prompt_charter(Text, Options, TaskText, CharterJson, Failure)
+    ;   CM == off
+    ->  TaskText = Text,
+        CharterJson = json([mode-off, source-prompt]),
+        Failure = none
+    ;   CM \== auto, CM \== none
+    ->  wp_prompt_charter(Text, Options, TaskText, CharterJson, Failure)
+    ;   catch(dv_task_signature(Text, _), _, fail)
+    ->  TaskText = Text,
+        CharterJson = json([mode-existing_signature, source-prompt,
+                            status-existing]),
+        Failure = none
+    ;   TaskText = Text,
+        CharterJson = json([mode-supplied_sheets, source-supplied,
+                            status-supported]),
+        Failure = none
+    ).
+
+wp_cache_disabled_json(Method, Note,
+    json([enabled- @(false), status-off, method-Method, key-'',
+          file-'', dir-'', refresh- @(false), note-Note])).
 
 wp_write_charter_out(_, none) :- !.
 wp_write_charter_out('', _) :- !.
@@ -511,8 +597,9 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
     format(atom(Text), '~w(~w) -> ~w: ~w', [Name, ArgText, Result, Desc]).
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
-                 Targets, Out, WriteDir, Replace, TestCmd, TestTimeout,
-                 CacheJson, Source, UsageJson, ModelSec, TStart, Report) :-
+                 Targets, Out, WriteDir, Replace, Embed, TestCmd,
+                 TestTimeout, CacheJson, Source, UsageJson, ModelSec,
+                 TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
@@ -531,7 +618,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       mismatches-MismatchAtoms,
                       edge_check-done_in_knowledge_stage]),
     wp_targets_sources(Targets, Name, Program, Out, WriteDir, Replace,
-                       SourceRows, AppliedRows, ConflictRows),
+                       Embed, SourceRows, AppliedRows, ConflictRows),
     wp_written_rows(SourceRows, WrittenRows),
     wp_verify_workspace(WriteDir, Targets, Program, Calls, Refs,
                         SourceRows, Out, WorkspaceRows, WorkspacePass,
@@ -562,6 +649,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms, EvidenceJson),
     wp_bool_json(WorkspacePass, WorkspacePassJ),
     wp_bool_json(Replace, ReplaceJ),
+    wp_bool_json(Embed, EmbedJ),
     wp_bool_json(TestPass, TestPassJ),
     wp_quality_pass_json(AllPass, PassJ),
     QualityJson = json([
@@ -571,7 +659,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         transformations-SourceRows, execution-ExecRows,
         written-WrittenRows, write_dir-WriteDir,
         applied-AppliedRows, conflicts-ConflictRows,
-        replace-ReplaceJ,
+        replace-ReplaceJ, embed-EmbedJ,
         workspace_verification-WorkspaceRows,
         workspace_pass-WorkspacePassJ,
         test-TestJson, test_pass-TestPassJ,
@@ -755,8 +843,8 @@ wp_target_file(Target, Name, File) :-
     wp_target_ext(Target, Ext),
     format(atom(File), '~w.~w', [Name, Ext]).
 
-wp_targets_sources([], _, _, _, _, _, [], [], []).
-wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, Replace,
+wp_targets_sources([], _, _, _, _, _, _, [], [], []).
+wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, Replace, Embed,
                    [Row|Rows], Applied, Conflicts) :-
     (   catch(program_source(T, Program, Src), _, fail)
     ->  true
@@ -771,32 +859,14 @@ wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, Replace,
             write_file_from_codes(ArtPath, SrcCodes)
         ),
         (   WriteDir == ''
-        ->  Written = '', ApplyStatus = not_written, DiffPath = ''
+        ->  Written = '', ApplyStatus = not_written, DiffPath = '',
+            Detail = ''
         ;   wp_file(WriteDir, FileName, Written),
-            (   exists_file(Written)
-            ->  catch(read_file_to_codes(Written, OldCodes), _, fail),
-                (   nonvar(OldCodes)
-                ->  (   catch(( atom_codes(OldAtom, OldCodes),
-                                OldAtom == Src ), _, fail)
-                    ->  ApplyStatus = same, DiffPath = ''
-                    ;   Replace == true
-                    ->  wp_write_diff(Out, FileName, OldCodes, SrcCodes,
-                                      DiffPath),
-                        write_file_from_codes(Written, SrcCodes),
-                        ApplyStatus = replaced
-                    ;   ApplyStatus = conflict, DiffPath = ''
-                    )
-                ;   Replace == true
-                ->  write_file_from_codes(Written, SrcCodes),
-                    ApplyStatus = replaced, DiffPath = ''
-                ;   ApplyStatus = conflict, DiffPath = ''
-                )
-            ;   write_file_from_codes(Written, SrcCodes),
-                ApplyStatus = written, DiffPath = ''
-            )
+            wp_apply_workspace(WriteDir, Written, T, Name, Src, SrcCodes,
+                               Out, FileName, Replace, Embed,
+                               ApplyStatus, DiffPath, Detail)
         ),
-        (   ArtPath \== '' -> Path = ArtPath ; Path = Written ),
-        Detail = ''
+        (   ArtPath \== '' -> Path = ArtPath ; Path = Written )
     ;   SrcOk = false,
         FileName = '', Written = '', Path = '', ApplyStatus = writer_failed,
         DiffPath = '', Detail = 'writer refused the program',
@@ -813,15 +883,137 @@ wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, Replace,
     ;   ApplyStatus == replaced
     ->  A = [json([file-FileName, target-T, path-Written,
                    status-replaced, diff-DiffPath])], C = []
+    ;   ApplyStatus == embedded
+    ->  A = [json([file-FileName, target-T, path-Written,
+                   status-embedded, diff-DiffPath])], C = []
+    ;   ApplyStatus == embedded_updated
+    ->  A = [json([file-FileName, target-T, path-Written,
+                   status-embedded_updated, diff-DiffPath])], C = []
     ;   ApplyStatus == conflict
     ->  A = [], C = [json([file-FileName, target-T, path-Written,
-                           status-conflict])]
+                           status-conflict, detail-Detail])]
     ;   A = [], C = []
     ),
-    wp_targets_sources(Ts, Name, Program, Out, WriteDir, Replace,
+    wp_targets_sources(Ts, Name, Program, Out, WriteDir, Replace, Embed,
                        Rows, Applied1, Conflicts1),
     append(A, Applied1, Applied),
     append(C, Conflicts1, Conflicts).
+
+wp_apply_workspace(_WriteDir, Written, T, Name, Src, SrcCodes, Out,
+                   FileName, Replace, Embed, ApplyStatus, DiffPath, Detail) :-
+    (   exists_file(Written)
+    ->  (   catch(read_file_to_codes(Written, OldCodes), _, fail)
+        ->  (   nonvar(OldCodes)
+            ->  atom_codes(OldAtom, OldCodes),
+                (   OldAtom == Src
+                ->  ApplyStatus = same, DiffPath = '', Detail = ''
+                ;   Replace == true
+                ->  wp_write_diff(Out, FileName, OldCodes, SrcCodes,
+                                  DiffPath),
+                    write_file_from_codes(Written, SrcCodes),
+                    ApplyStatus = replaced, Detail = ''
+                ;   Embed == true
+                ->  wp_embed_source(T, Name, Src, OldCodes, Out, FileName,
+                                    EmbedCodes, ApplyStatus, DiffPath,
+                                    Detail),
+                    (   ApplyStatus == conflict
+                    ->  true
+                    ;   write_file_from_codes(Written, EmbedCodes)
+                    )
+                ;   ApplyStatus = conflict, DiffPath = '',
+                    Detail = 'workspace file differs'
+                )
+            ;   Replace == true
+            ->  write_file_from_codes(Written, SrcCodes),
+                ApplyStatus = replaced, DiffPath = '', Detail = ''
+            ;   Embed == true
+            ->  ApplyStatus = conflict, DiffPath = '',
+                Detail = 'workspace file could not be read'
+            ;   ApplyStatus = conflict, DiffPath = '',
+                Detail = 'workspace file could not be read'
+            )
+        ;   ApplyStatus = conflict, DiffPath = '',
+            Detail = 'workspace file could not be read'
+        )
+    ;   Embed == true
+    ->  wp_embed_block(T, Name, Src, BlockAtom),
+        atom_codes(BlockAtom, Block0),
+        append(Block0, [10], BlockCodes),
+        write_file_from_codes(Written, BlockCodes),
+        ApplyStatus = written, DiffPath = '', Detail = ''
+    ;   write_file_from_codes(Written, SrcCodes),
+        ApplyStatus = written, DiffPath = '', Detail = ''
+    ).
+
+wp_embed_marker(cocolog, begin, Name, Marker) :- !,
+    format(atom(Marker), '% bugyguard:begin ~w', [Name]).
+wp_embed_marker(cocolog, end, Name, Marker) :- !,
+    format(atom(Marker), '% bugyguard:end ~w', [Name]).
+wp_embed_marker(python, begin, Name, Marker) :- !,
+    format(atom(Marker), '# bugyguard:begin ~w', [Name]).
+wp_embed_marker(python, end, Name, Marker) :- !,
+    format(atom(Marker), '# bugyguard:end ~w', [Name]).
+wp_embed_marker(c, begin, Name, Marker) :- !,
+    format(atom(Marker), '/* bugyguard:begin ~w */', [Name]).
+wp_embed_marker(c, end, Name, Marker) :- !,
+    format(atom(Marker), '/* bugyguard:end ~w */', [Name]).
+
+wp_embed_block(T, Name, Src, BlockAtom) :-
+    wp_embed_marker(T, begin, Name, Begin),
+    wp_embed_marker(T, end, Name, End),
+    wp_ensure_newline_atom(Src, SrcN),
+    atom_concat(Begin, '\n', B1),
+    atom_concat(B1, SrcN, B2),
+    atom_concat(B2, End, BlockAtom).
+
+wp_ensure_newline_atom(Atom, AtomN) :-
+    atom_length(Atom, N),
+    (   N > 0,
+        N1 is N - 1,
+        sub_atom(Atom, N1, 1, 0, '\n')
+    ->  AtomN = Atom
+    ;   atom_concat(Atom, '\n', AtomN)
+    ).
+
+wp_embed_source(T, Name, Src, OldCodes, Out, FileName, NewCodes,
+                ApplyStatus, DiffPath, Detail) :-
+    atom_codes(OldAtom, OldCodes),
+    wp_embed_marker(T, begin, Name, Begin),
+    wp_embed_marker(T, end, Name, End),
+    wp_embed_block(T, Name, Src, BlockAtom),
+    (   sub_atom(OldAtom, BPos, BLen, _, Begin)
+    ->  atom_length(OldAtom, Total),
+        BEnd is BPos + BLen,
+        RestLen is Total - BEnd,
+        sub_atom(OldAtom, BEnd, RestLen, 0, Rest),
+        (   sub_atom(Rest, EPos, ELen, _, End)
+        ->  sub_atom(OldAtom, 0, BPos, _, Prefix),
+            TStart is BEnd + EPos + ELen,
+            TLen is Total - TStart,
+            sub_atom(OldAtom, TStart, TLen, 0, Tail),
+            atom_concat(Prefix, BlockAtom, Tmp),
+            atom_concat(Tmp, Tail, NewAtom),
+            atom_codes(NewAtom, NewCodes),
+            ApplyStatus = embedded_updated,
+            wp_write_diff(Out, FileName, OldCodes, NewCodes, DiffPath),
+            Detail = ''
+        ;   NewCodes = OldCodes,
+            ApplyStatus = conflict,
+            DiffPath = '',
+            Detail = 'unterminated bugyguard block'
+        )
+    ;   (   OldCodes == []
+        ->  atom_concat(BlockAtom, '\n', NewAtom)
+        ;   wp_ensure_newline_atom(OldAtom, OldN),
+            atom_concat(OldN, '\n', Sep),
+            atom_concat(Sep, BlockAtom, Tmp),
+            atom_concat(Tmp, '\n', NewAtom)
+        ),
+        atom_codes(NewAtom, NewCodes),
+        ApplyStatus = embedded,
+        wp_write_diff(Out, FileName, OldCodes, NewCodes, DiffPath),
+        Detail = ''
+    ).
 
 wp_write_diff(Out, FileName, OldCodes, NewCodes, DiffPath) :-
     (   Out == ''
@@ -1137,7 +1329,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.6.0').
+wp_tool_version('0.7.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

@@ -775,6 +775,28 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   exit: 0`; failing command `test_pass: false, exit: 5`, `ok: false`, with
   `tests.log`/`tests.json` written. Test `test/workflow.pl` covers cache
   hit/refresh/off/stale/free-form and passing/failing test commands.
+- **Bugyguard caller-supplied plan sheets (VP-8, 2026-12-28)**:
+  `sheets(Json)` / `sheet_file(File)` / endpoint `"sheets"` / CLI
+  `--sheet-file FILE` supplies the `{"functions":[...]}` fact sheets directly;
+  bugyguard runs method A plan rules, proof, target execution and workspace
+  verification with **zero model calls**, reports `knowledge_source:
+  supplied`, skips the cache, and forces `method: plan` in the reply. Invalid
+  sheets fail with explicit faults and no model call. Live endpoint check
+  (`~/cocolog-bench/bugyguard-sheets-embed-20261228-010306/`): `double` with
+  supplied sheets returned `ok: true`, `method: plan`, `source: supplied`,
+  `cache: off`, 0 calls, 0.06 s; CLI `bugyguard.pl --sheet-file` exited 0 with
+  `source=supplied cache=off` and 0 model calls.
+- **Bugyguard workspace embed (VP-9, 2026-12-28)**: `embed(true)` / endpoint
+  `"embed": true` / `--embed` inserts generated code into an existing
+  workspace file as a marked block (`bugyguard:begin NAME` /
+  `bugyguard:end NAME`, comment syntax per target) preserving surrounding
+  user code. A new block reports `embedded`, an update reports
+  `embedded_updated` with a unified diff under `patches/`, and a malformed or
+  unterminated block is a conflict that leaves the file untouched. Live
+  endpoint check: existing `double.py` with helper code embedded `double`
+  (`ok: true`, test passed, workspace verification passed), second run updated
+  the block (`embedded_updated`, one marker, helper preserved); CLI with
+  `--embed` embedded and tested successfully.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -3,6 +3,7 @@
 %%
 %%     program_plan(+Task, -Result)
 %%     program_plan(+Task, +Options, -Result)
+%%     program_plan_given(+Json, +Options, -Result)
 %%     plan_prompt(-System)
 %%
 %% The model is asked once for the fact sheets of the functions a task
@@ -47,6 +48,27 @@ program_plan(Task, Options, Result) :-
         format(atom(User), 'TASK:~n~w~n~nGive the sheets.', [Task]),
         pla_round(plan, System, User, Task, Name-E, R, [], Result)
     ;   Result = failed(['no model'], [])
+    ).
+
+%% program_plan_given(+Json, +Options, -Result): a plan from sheets the
+%% caller supplies (a json/1 object or JSON text), with no model call. The
+%% same sheet, program, example and edge checks run; Result is
+%% planned(Program, Sheets, [round(given, [])]) or failed(Faults,
+%% [round(given, Faults)]). Options: name(N), edges(E).
+program_plan_given(Json, Options, Result) :-
+    (   memberchk(name(Name), Options) -> true ; Name = task ),
+    (   memberchk(edges(E), Options) -> true ; E = true ),
+    (   Json = json(_)
+    ->  json_codes(Json, Codes), atom_codes(Reply, Codes)
+    ;   atom(Json) -> Reply = Json
+    ;   string(Json) -> atom_string(Reply, Json)
+    ;   atom_string(Reply, Json)
+    ),
+    pla_judge(Reply, Name-E, Outcome),
+    (   Outcome = ok(Program, Sheets)
+    ->  Result = planned(Program, Sheets, [round(given, [])])
+    ;   Outcome = faults(Faults),
+        Result = failed(Faults, [round(given, Faults)])
     ).
 
 pla_round(Round, System, User, Task, Name, R, Log0, Result) :-
