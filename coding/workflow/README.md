@@ -256,6 +256,13 @@ rollback on failure. `runs` entries may be strings or
 repo-task closure's `patch_apply_dir`, and `test_dir` selects the test
 working directory (defaults to the common apply dir or repo root).
 `dry_run`/`preview` runs only inside the clone and leaves the target untouched.
+`review_gate: true` / `review: true` defers the combined commit until the
+initial batch closure passes independent review: accepted runs commit and
+refresh closure/git/revision/status evidence, rejected runs fail (`review gate
+rejected: N failed check(s)`), skip the commit and roll back when
+`rollback_on_failure` is set; the `review` summary and `review.json` are
+embedded and apply review checks `review_gate_artifact` alongside
+`batch_evidence`.
 Closure/CLI/endpoint (`POST /v1/bugyguard/batch`, CLI
 `coding/workflow/bugyguard_batch.pl -- --file SPEC.json`) expose
 `kind: patch-batch`, `source_runs`, `source_count`, per-source `sources`

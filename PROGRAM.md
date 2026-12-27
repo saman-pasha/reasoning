@@ -1409,6 +1409,36 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   absent. Unit tests cover normal two-source commit, combined patch/review,
   source/fail/conflict/rollback paths, dry-run preview, inherited subdirectory
   `apply_dir`/`test_dir`, CLI output/options and source-review rejection.
+- **Bugyguard review-gated patch batch delivery (VP-40, 2026-12-28)**:
+  `workflow_patch_batch_run/3` now supports `review_gate` / `review` (the
+  explicit VP-39 limitation is removed): the combined batch commit is
+  deferred until the initial closure passes independent review. Accepted
+  runs commit combined files and refresh closure/git/revision/status/git
+  evidence, embed a `review` summary (`gate`, `accepted`, `verdict`, `passed`,
+  `failed`, `findings`) in closure/endpoint/CLI and re-review the final
+  closure; rejected runs fail with `review gate rejected: N failed check(s)`,
+  skip the commit, and restore snapshots when `rollback_on_failure` is set
+  (updating final status/target_unchanged after rollback). Works with
+  `dry_run`/`preview` (review accepted, no commit, target untouched) and
+  existing apply review `review_gate_artifact` plus `batch_evidence`. Tool
+  version `0.34.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-batch-review-gate-20261228-032434/`): gated
+  batch returned `ok: true`, `version: 0.34.0`, `git_committed: true`,
+  `review: {gate: true, accepted: true, verdict: accepted, passed: 16,
+  failed: 0}`, revision advanced, both files committed in one commit, target
+  clean; review endpoint accepted 16/16 including `review_gate_artifact`,
+  `batch_evidence`, `files_artifact`, `git_commit`, `apply_artifacts`.
+  Tampered acceptance made gated batch return `ok: false`, `review`
+  accepted false/verdict rejected/passed 15/failed 1 (`files_artifact`
+  mismatch), error `review gate rejected: 1 failed check(s)`,
+  `git_committed: false`, `rolled_back: true`, `target_unchanged: true`,
+  target HEAD unchanged/files absent/clean; review rejected 15/1 with
+  `reported_pass: false`, `review_gate_artifact: true`, `batch_evidence:
+  true`. Gated dry-run preview returned `ok: true`, `dry_run: true`,
+  `target_unchanged: true`, `git_committed: false`, review accepted 16/0
+  including `dry_run_evidence`/`review_gate_artifact`/`batch_evidence`.
+  Unit tests cover gated commit/revision/closure/review, rejected gate
+  rollback/no commit, dry-run gate composition and CLI review output.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

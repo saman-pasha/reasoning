@@ -429,6 +429,8 @@ Body: non-empty `runs` (aliases `patches`) list of source run directories or
 repository); `review_source`/`require_review` (default true, every source
 must pass independent review); optional `test_cmd`, `test_dir`,
 `acceptance`, `commit_message`, `rollback_on_failure`, `dry_run`/`preview`,
+`review_gate`/`review` (defer the combined commit until independent
+batch-closure review accepts; reject with no commit and optional rollback),
 `timeout_ms`, `revision`, `regressions`/`regression`, `regression_file` and
 `task_id`. Each source patch is applied sequentially in a staging clone to
 prove composition; the combined patch is applied once to the target with
@@ -440,7 +442,8 @@ all-file backup/rollback. Reply: `tool: bugyguard`, `kind: patch-batch`,
 `branch_before`/`branch_after`, `files`, `applied`, `verified`, `test_pass`,
 `test`, `acceptance`, `acceptance_pass`, `rolled_back`, `rollback`, `git`,
 `git_committed`, `source_review`, `source_review_required`, `regressions`,
-`review`, `error`, `quality`, `tokens`, `total_seconds`, `artifacts`.
+`review` (gate summary when review-gated), `error`, `quality`, `tokens`,
+`total_seconds`, `artifacts`.
 Artifacts include `apply.json`, `report.json`, `source-review.json`,
 `source-review-N.json`, `sources.json`, `regressions.json`, `tests.json`,
 `tests.log`, `acceptance.json`, `git.json`, `rollback.json`, `backup.json`,

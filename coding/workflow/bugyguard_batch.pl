@@ -6,8 +6,8 @@
 %% source artifact directories or {"run":...,"apply_dir":...} objects), repo
 %% (clean target git repository), and optional test_cmd, test_dir, acceptance,
 %% commit_message, rollback_on_failure, dry_run/preview, review_source,
-%% require_review, timeout_ms, revision, regressions/regression and
-%% regression_file.
+%% require_review, review_gate/review, timeout_ms, revision,
+%% regressions/regression and regression_file.
 %%
 %% Options:
 %%   --file FILE         batch apply spec JSON (required)
@@ -70,6 +70,13 @@ pbt_main(Args) :-
     wp_json_get(Q, source_review, json([]), SrcRevJ),
     wp_json_get(Q, source_review_required, @(false), SrcReqJ),
     wp_json_get(SrcRevJ, verdict, skipped, SrcVerdict),
+    wp_json_get(Q, review, none, ReviewField),
+    (   ReviewField = json(_)
+    ->  ReviewPresent = yes,
+        wp_json_get(ReviewField, accepted, @(false), ReviewAccJ),
+        wp_json_get(ReviewField, verdict, '', ReviewVerdict)
+    ;   ReviewPresent = no, ReviewAccJ = @(false), ReviewVerdict = ''
+    ),
     wp_json_get(Q, files, [], Files),
     length(Files, NFiles),
     wp_json_get(Q, error, '', Error),
@@ -81,6 +88,7 @@ pbt_main(Args) :-
     pbt_bool(DryRun, DryRunS),
     pbt_bool(TargetUnchanged, TargetUnchangedS),
     pbt_bool(SrcReqJ, SrcReqS),
+    pbt_bool(ReviewAccJ, ReviewAccS),
     format("tool: bugyguard batch~n"),
     format("target: ~w~nsources: ~w  files: ~w~n",
            [Repo, SourceCount, NFiles]),
@@ -94,6 +102,11 @@ pbt_main(Args) :-
            [SrcReqS, SrcVerdict]),
     format("regressions: loaded=~w added=~w recorded=~w~n",
            [RegLoaded, RegAdded, RegRecorded]),
+    (   ReviewPresent == yes
+    ->  format("review: accepted=~w verdict=~w~n",
+               [ReviewAccS, ReviewVerdict])
+    ;   true
+    ),
     ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
     format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n",
            [Usage, TotalSec, Out]),
