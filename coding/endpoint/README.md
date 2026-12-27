@@ -394,6 +394,33 @@ Artifacts include `apply.json`, `report.json`, `source-review.json`,
 `patch.json` and `changes.patch`.
 CLI equivalent: `coding/workflow/bugyguard_apply.pl -- --file SPEC.json`.
 
+## Bugyguard benchmark campaign route: `POST /v1/bugyguard/bench`
+
+Runs a JSON campaign suite of prompt and repository-task specs repeat times
+with per-task independent review and optional baseline comparison:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/bench \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"smoke","repeat":2,"tasks":[{"kind":"prompt","name":"double",
+       "prompt":"double(n: int) -> int: twice n.","method":"plan",
+       "sheets":{...}}]}'
+```
+
+Body: `name`, `repeat` (default 1), `review` (default true), `cache`
+(default false), optional `baseline` (path to a previous `campaign.json`),
+and non-empty `tasks` (each `kind: prompt` with prompt/method/sheets/paths/
+targets/budgets or `kind: repo-task` with the repository task spec fields).
+Reply: `tool: bugyguard`, `kind: campaign`, `version`, `ok`, `name`,
+`repeat`, `task_count`, `total_tasks`, `passed`, `failed`, `tasks` summaries
+(runs/passed_runs/pass_at_1/review_verdict/tokens/seconds), `rows`
+(per-run metrics and artifacts), `totals`, `baseline` (matched tasks and
+per-task/aggregate deltas or null), `error`, `tokens`, `total_seconds`,
+`artifacts` and `campaign_file`. Artifacts: `campaign.json`, `campaign.md`,
+`rows.jsonl`, `runs/run-R/task-I/`. CLI equivalent:
+`coding/workflow/bugyguard_bench.pl -- --file SUITE.json`.
+
 ## Connect OpenCode
 
 Copy `config/opencode.json` to `~/.config/opencode/opencode.json` for every

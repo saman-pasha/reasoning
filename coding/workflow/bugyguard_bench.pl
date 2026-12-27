@@ -1,0 +1,134 @@
+%% coding/workflow/bugyguard_bench.pl -- bugyguard benchmark campaign CLI.
+%%
+%%     cocolog -s coding/workflow/bugyguard_bench.pl -- --file SUITE.json [OPTION ...]
+%%
+%% SUITE.json is read by workflow_campaign_run/3: name, repeat, review,
+%% cache, optional baseline (previous campaign.json), and tasks (prompt or
+%% repo-task specs). Writes campaign.json, campaign.md, rows.jsonl and
+%% per-run artifacts under runs/; prints aggregate quality, tokens and time.
+%%
+%% Options:
+%%   --file FILE         campaign suite JSON (required)
+%%   --out DIR           campaign artifact directory
+%%   --repeat N          override repeat count
+%%   --baseline FILE     compare against a previous campaign.json
+%%   --no-review         skip per-task independent review
+%%   --review            force per-task review on
+%%   --history-file FILE history JSONL file
+%%   --no-history        disable history
+%%
+%% Exit 0 when every campaign task row is accepted.
+
+:- use_module('coding/workflow/campaign.pl').
+:- use_module(library(json)).
+:- use_module(library(os)).
+
+main :-
+    current_prolog_flag(argv, [_|Args0]),
+    catch(cb_cli_main(Args0), E, (cb_cli_error(E), halt(1))).
+
+cb_cli_error(cb_usage(Why)) :- !,
+    format(user_error, "usage error: ~w~n", [Why]).
+cb_cli_error(E) :-
+    format(user_error, "error: ~w~n", [E]).
+
+cb_cli_main(Args) :-
+    cb_parse(Args, Opts),
+    Opts = cb_opts(File, Out0, Repeat, Baseline, Review, HistFile),
+    File \== '',
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, Suite) ), _, fail)
+    ->  true
+    ;   format(atom(Why), 'cannot read campaign JSON ~w', [File]),
+        throw(cb_usage(Why))
+    ),
+    (   Out0 == ''
+    ->  cb_ensure_dir('coding/workflow/runs'),
+        get_time(T0), Ti is round(T0),
+        format(atom(Out), 'coding/workflow/runs/campaign-~d', [Ti])
+    ;   Out = Out0
+    ),
+    cb_ensure_dir(Out),
+    cb_build_options(Out, Repeat, Baseline, Review, HistFile, Options),
+    workflow_campaign_run(Suite, Options, Report),
+    Report = wp_report(Pass, Q, Usage, _Source, TotalSec, _Out),
+    wp_json_get(Q, name, '', Name),
+    wp_json_get(Q, repeat, 0, RepeatOut),
+    wp_json_get(Q, total_tasks, 0, Total),
+    wp_json_get(Q, passed, 0, Passed),
+    wp_json_get(Q, failed, 0, Failed),
+    wp_json_get(Q, tasks, [], Summaries),
+    wp_json_get(Q, totals, json([]), Totals),
+    wp_json_get(Totals, calls, 0, Calls),
+    wp_json_get(Totals, prompt_tokens, 0, Prompt),
+    wp_json_get(Totals, completion_tokens, 0, Completion),
+    wp_json_get(Totals, model_seconds, 0, ModelSec),
+    wp_json_get(Q, error, '', Error),
+    cb_bool(Pass, PassS),
+    format("tool: bugyguard campaign~n"),
+    format("campaign: ~w  pass=~w  repeat=~w~n", [Name, PassS, RepeatOut]),
+    forall(member(S, Summaries),
+           ( wp_json_get(S, name, '', SN),
+             wp_json_get(S, kind, '', SK),
+             wp_json_get(S, runs, 0, SRuns),
+             wp_json_get(S, passed_runs, 0, SPass),
+             wp_json_get(S, calls, 0, SCalls),
+             wp_json_get(S, total_seconds, 0, STotal),
+             format("task: ~w (~w) passed=~w/~w calls=~w time=~ws~n",
+                    [SN, SK, SPass, SRuns, SCalls, STotal])
+           )),
+    format("totals: tasks=~w passed=~w failed=~w calls=~w prompt_tokens=~w completion_tokens=~w model_seconds=~ws~n",
+           [Total, Passed, Failed, Calls, Prompt, Completion, ModelSec]),
+    ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
+    format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n",
+           [Usage, TotalSec, Out]),
+    ( Pass == true -> halt(0) ; halt(1) ).
+
+cb_build_options(Out, Repeat, Baseline, Review, HistFile, Options) :-
+    Base = [out(Out), history_file(HistFile)],
+    ( integer(Repeat), Repeat >= 1 -> R = [repeat(Repeat)] ; R = [] ),
+    ( atom(Baseline), Baseline \== '' -> B = [baseline(Baseline)] ; B = [] ),
+    ( Review == on -> V = [review(true)]
+    ; Review == off -> V = [review(false)]
+    ; V = []
+    ),
+    append(Base, R, A),
+    append(A, B, C),
+    append(C, V, Options).
+
+cb_bool(@(true), true) :- !.
+cb_bool(@(false), false) :- !.
+cb_bool(X, X).
+
+cb_parse(Args, Opts) :-
+    cb_loop(Args, cb_opts('', '', 0, '', default, auto), Opts).
+
+cb_loop([], O, O).
+cb_loop(['--file', F|As], cb_opts(_, Out, R, B, V, H), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, V, H), O).
+cb_loop(['--out', D|As], cb_opts(F, _, R, B, V, H), O) :- !,
+    cb_loop(As, cb_opts(F, D, R, B, V, H), O).
+cb_loop(['--repeat', N0|As], cb_opts(F, Out, _, B, V, H), O) :- !,
+    ( atom_number(N0, N), integer(N), N >= 1 -> true
+    ; throw(cb_usage('--repeat: an integer at least 1'))
+    ),
+    cb_loop(As, cb_opts(F, Out, N, B, V, H), O).
+cb_loop(['--baseline', B0|As], cb_opts(F, Out, R, _, V, H), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B0, V, H), O).
+cb_loop(['--no-review'|As], cb_opts(F, Out, R, B, _, H), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, off, H), O).
+cb_loop(['--review'|As], cb_opts(F, Out, R, B, _, H), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, on, H), O).
+cb_loop(['--history-file', H0|As], cb_opts(F, Out, R, B, V, _), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, V, H0), O).
+cb_loop(['--no-history'|As], cb_opts(F, Out, R, B, V, _), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, V, off), O).
+cb_loop([X|_], _, _) :-
+    format(atom(Why), 'unknown argument ~w', [X]),
+    throw(cb_usage(Why)).
+
+cb_ensure_dir(Dir) :-
+    (   exists_directory(Dir)
+    ->  true
+    ;   catch(make_directory(Dir), _, true)
+    ).

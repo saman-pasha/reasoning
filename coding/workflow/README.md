@@ -150,6 +150,20 @@ task patches in order with a `task` index on each row; repository task closure,
 charter and quality carry the bundle patch; CLI output prints the patch path.
 Runs without `write_dir` write a disabled empty patch artifact.
 
+Benchmark campaigns: `coding/workflow/campaign.pl`
+(`workflow_campaign_run/3`) runs a JSON suite of prompt and repo-task specs
+`repeat` times with per-task independent review (default on), optional cache
+and optional baseline `campaign.json`. Rows record pass/review verdict,
+quality flags, cases right/total, examples/edges/random, calls/prompt/
+completion tokens, model/total seconds and artifacts; per-task summaries
+aggregate repeats and `pass_at_1`; totals sum quality, tokens, time and
+repairs. Outputs `campaign.json`, `campaign.md`, `rows.jsonl` and per-run
+artifacts under `runs/`; a baseline gives per-task and aggregate
+pass/tokens/seconds/cases deltas. CLI:
+`coding/workflow/bugyguard_bench.pl -- --file SUITE.json [--repeat N]
+[--baseline FILE] [--no-review] [--out DIR]`; endpoint:
+`POST /v1/bugyguard/bench`.
+
 Patch application: `coding/workflow/patch_apply.pl`
 (`workflow_patch_apply/3`) applies a source run's `changes.patch` to a clean
 target git repository. By default the source run must pass independent review

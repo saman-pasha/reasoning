@@ -1142,6 +1142,33 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   Unit tests cover tampered source refusal, clean/unchanged target, explicit
   bypass with skipped source-review closure and review acceptance, plus
   existing apply/rollback/subdir/CLI checks.
+- **Bugyguard benchmark campaign runner (VP-30, 2026-12-28)**:
+  `workflow_campaign_run/3` (`coding/workflow/campaign.pl`) runs a JSON suite
+  of bugyguard prompt and repository-task specs repeat times with per-task
+  independent review (default on), optional cache, and optional baseline
+  comparison. Each row records task/review pass, quality flags
+  (proof/execution/workspace/test/acceptance), cases right/total,
+  examples/edges/random, review verdict, calls/prompt/completion tokens,
+  model/total seconds and artifacts; task summaries aggregate repeats and
+  `pass_at_1`; totals sum quality/tokens/time/repairs. Writes
+  `campaign.json`, `campaign.md`, `rows.jsonl` and per-run artifacts under
+  `runs/`. A baseline `campaign.json` produces per-task and aggregate deltas
+  (pass/passed_runs/tokens/seconds/cases). Exposed as CLI
+  `bugyguard_bench.pl -- --file SUITE.json [--repeat N] [--baseline FILE]
+  [--no-review]` and endpoint `POST /v1/bugyguard/bench`; tool version
+  `0.24.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-20261228-023720/`): supplied-sheet
+  suite of two prompt tasks repeated twice returned `ok: true`,
+  `kind: campaign`, `version: 0.24.0`, task count 2, total tasks 4, passed 4,
+  failed 0; summaries `double` and `is_positive` each runs 2/passed 2/
+  `pass_at_1: true`/review accepted; 4 rows, 0 model calls/tokens, 58/58
+  cases, `campaign.json`/`campaign.md`/`rows.jsonl` written. A repeat-1 run
+  with the first campaign as baseline matched 2 tasks, each
+  `passed_runs_delta: -1`, `calls_delta: 0`, `prompt_tokens_delta: 0`, and
+  aggregate `passed` delta -2, `calls` delta 0. Unit tests cover repeat rows
+  and summaries, metrics/tokens/quality, artifacts/markdown, baseline
+  per-task and aggregate deltas, failing-task campaign/review rejection,
+  repository-task campaign dry-run row, CLI run/options and baseline math.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
