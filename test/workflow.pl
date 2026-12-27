@@ -12,6 +12,7 @@
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/workflow/workflow.pl').
+:- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/cases.pl').
 :- use_module('coding/workflow/domains/btree.pl').
 :- use_module('coding/workflow/domains/counter.pl').
@@ -26,7 +27,7 @@
 main :-
     forall(member(S, [btree_workflow, btree_obligations, counter_workflow,
                       faulty_repair, knowledge_validation, knowledge_stub,
-                      workflow_tasks, cli]),
+                      workflow_tasks, prompt_workflow, cli]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
     checks_done.
@@ -357,6 +358,38 @@ knowledge_stub :-
     wf_json_get(KJ, knowledge, no, KK),
     wf_json_get(KK, max, 0, Max2),
     check('workflow state used the acquired max', Max2, 10),
+    retractall(reason_live_stub(_, _, _)).
+
+%% ---- generic prompt-driven workflow -----------------------------------
+
+prompt_workflow :-
+    section('prompt-driven workflow (no task domain)'),
+    no_model,
+    scratch(Dir),
+    Reply = '{\"functions\":[{\"name\":\"double\",\"params\":[{\"name\":\"n\",\"type\":\"int\",\"min\":-1000000000,\"max\":1000000000}],\"result\":\"int\",\"computation\":{\"kind\":\"formula\",\"value\":\"n * 2\"},\"examples\":[{\"args\":[2],\"value\":4},{\"args\":[-3],\"value\":-6}]}]}',
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('double(n: int)', plan, Reply)),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+                        [out(Dir), method(plan), name(double), repairs(0)],
+                        Report),
+    Report = wp_report(Pass, Quality, Usage, model, _, _),
+    check('prompt workflow passes', Pass, true),
+    wf_json_get(Quality, proof_pass, no, ProofPass),
+    check('prompt proof obligations pass', ProofPass, @(true)),
+    wf_json_get(Quality, execution_pass, no, ExecPass),
+    check('prompt execution in three targets passes', ExecPass, @(true)),
+    wf_json_get(Usage, calls, 0, Calls),
+    check('prompt knowledge acquisition called model once', Calls, 1),
+    wf_t_all_files(Dir, ['knowledge.json', 'formal_representation.json',
+                         'transformations.json', 'proof.json',
+                         'execution.json', 'counterexample_analysis.json',
+                         'report.json', 'double.pl', 'double.py', 'double.c'],
+                   FilesYes),
+    check('prompt artifacts and three sources written', FilesYes, yes),
+    wf_t_file(Dir, 'execution.json', EF),
+    wf_t_json(EF, EJ),
+    wf_json_get(EJ, calls, 0, ExCalls),
+    check('prompt execution covers the two examples', ExCalls, 2),
     retractall(reason_live_stub(_, _, _)).
 
 %% ---- task domains and hidden cases ------------------------------------

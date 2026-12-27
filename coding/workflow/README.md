@@ -1,15 +1,40 @@
 # coding/workflow — general reasoning workflow in Cocolog
 
-A domain-agnostic implementation of the six-stage reasoning workflow that
-was first illustrated with a B-Tree. B-Tree is only one plug-in example
-(`domains/btree.pl`). The engine (`workflow.pl`), runner (`run.pl`) and
-tests (`../../test/workflow.pl`) are Cocolog; there is no Python
-implementation.
+A **prompt-driven** six-stage reasoning workflow. Any task prompt that
+describes a function task (the task text `coding/plan` already reads, e.g.
+`triangle_kind(a: int, b: int, c: int) -> int: ...`) goes through all six
+stages with **no task-specific domain file**:
 
 ```
-knowledge acquisition -> formal representation -> transformation construction
--> proof obligations -> execution against reference -> counterexample analysis
+prompt -> knowledge acquisition (model facts only)
+       -> formal representation (sheets + IR program)
+       -> transformation construction (IR written to Cocolog/Python/C)
+       -> proof obligations (IR check + examples + edges)
+       -> execution against reference (written programs on the examples)
+       -> counterexample analysis (faults/mismatches/repair log)
 ```
+
+The model supplies facts/definitions *only*; the reasoning rules build the
+program IR and the Cocolog, Python and C writers emit the sources. This
+generic path is `prompt_workflow.pl` with CLI `run_prompt.pl`, and the
+endpoint's method B calls its `workflow_derive_one/4` bridge so an OpenCode
+session through the reasoning endpoint uses the same generic workflow.
+
+```sh
+../cocolog/cocolog -s coding/workflow/run_prompt.pl -- \
+    --prompt "triangle_kind(a: int, b: int, c: int) -> int: ..." \
+    --out /tmp/prompt-wf --method derive --repairs 2
+```
+
+`run_prompt.pl` writes `knowledge.json`, `formal_representation.json`,
+`transformations.json`, `proof.json`, `execution.json`, `counterexamples/`,
+`counterexample_analysis.json`, `report.json`, and the source files for the
+requested targets (`--targets cocolog,python,c`).
+
+The older domain-adapter engine (`workflow.pl` + `domains/*.pl`) is kept as
+concrete state-machine examples (`btree`, `counter`, `mvccs`, ...) and
+regression tests; those domain files are **not** needed for the general
+prompt path.
 
 ## Stages and artifacts
 

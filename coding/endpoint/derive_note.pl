@@ -78,6 +78,7 @@
 %%   CODING_ENDPOINT_DERIVE_MAX        12000; a longer task gets none
 
 :- use_module('coding/plan/derive.pl').
+:- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/compiler/run.pl').
 :- use_module(library(reasoning/live)).
 :- use_module(library(reasoning/reason)).
@@ -336,15 +337,8 @@ ep_known_add(Made, Known, Known1) :-
 %% program method B made for Task, in the IR, and the definitions of the
 %% concepts it reaches; Made those concepts as program_derive/3's terms.
 %% No language yet: the note writes it.
-ep_derive_one(F-Task, Options, fn(Task, Lines, Program), Made) :-
-    catch(program_derive(Task, [name(F)|Options], Result), _, fail),
-    Result = planned(Program, _, _),
-    catch(nb_getval('$dv_final', Root-Known), _, fail),
-    Root \== none,
-    dv_reached(Root, Known, Cs),
-    findall(Line, ( member(c(_, _, _, def(_, _, _, _, _, Line)), Cs),
-                    atom(Line), Line \== '' ), Lines),
-    program_derive_concepts(Made).
+ep_derive_one(F-Task, Options, Fn, Made) :-
+    workflow_derive_one(F-Task, Options, Fn, Made).
 
 %% A function's section: its program written in each of the languages
 %% (program_source/3), those a writer refuses left out; none written, no

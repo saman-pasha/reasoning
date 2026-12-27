@@ -1,0 +1,435 @@
+%% coding/workflow/prompt_workflow.pl -- PROMPT-DRIVEN general reasoning
+%% workflow. Any prompt describing a function task (the task text the
+%% coding/plan rules already read, e.g.
+%% `triangle_kind(a: int, b: int, c: int) -> int: ...') goes through the
+%% six stages without a hand-written task domain:
+%%
+%%   1 knowledge acquisition   model supplies sheets/definitions/facts
+%%                             (program_plan method A or program_derive B);
+%%                             the model writes no code
+%%   2 formal representation   sheets and the IR program built from them
+%%   3 transformation          IR program written by coding/compiler rules
+%%      construction           in Cocolog, Python and C
+%%   4 proof obligations       program_check, sheet examples, planner edges
+%%   5 execution vs reference  written programs run on the sheet examples
+%%                             and outcomes compared with the IR reference
+%%   6 counterexample analysis preserved faults/mismatches and repair log
+%%
+%%     workflow_prompt_run(+Text, +Options, -Report)
+%% Options: out(Dir), method(plan|derive), name(Name), repairs(N),
+%%          targets([cocolog,python,c])
+%%
+%%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
+%% One function's derivation for the endpoint (the same facts-only method
+%% B path): bridges OpenCode -> endpoint -> generic workflow.
+%%
+%% Artifacts (when out(Dir) is given): knowledge.json,
+%% formal_representation.json, transformations.json, proof.json,
+%% execution.json, counterexamples/, counterexample_analysis.json,
+%% report.json, and the written program sources.
+
+:- use_module('coding/plan/ask.pl').
+:- use_module('coding/plan/derive.pl').
+:- use_module('coding/plan/sheet.pl').
+:- use_module('coding/compiler/run.pl').
+:- use_module('coding/ir/program.pl').
+:- use_module(library(json)).
+:- use_module(library(os)).
+:- use_module(library(reasoning/live)).
+
+:- dynamic wp_last/6.
+
+wp_opt(Options, Key, Default, Value) :-
+    (   memberchk(Key-Value, Options) -> true
+    ;   member(Term, Options), Term =.. [Key, Value] -> true
+    ;   Value = Default
+    ).
+
+wp_json_get(json(Pairs), Key, Default, Value) :-
+    (   memberchk(Key-Value0, Pairs) -> Value = Value0 ; Value = Default ).
+
+wp_ensure_dir(Dir) :-
+    (   catch(make_directory(Dir), _, fail) -> true ; true ).
+
+wp_file(Out, Name, File) :-
+    atom_concat(Out, '/', O1),
+    atom_concat(O1, Name, File).
+
+wp_write_atom(File, Atom) :-
+    atom_codes(Atom, Codes),
+    write_file_from_codes(File, Codes).
+
+wp_write_json_file(Out, Name, Json) :-
+    wp_file(Out, Name, File),
+    json_codes(Json, Codes),
+    append(Codes, [10], Cs),
+    write_file_from_codes(File, Cs).
+
+wp_atom_of(Term, Atom) :-
+    format(atom(Atom), '~q', [Term]).
+
+wp_text_of(Term, Atom) :-
+    format(atom(Atom), '~w', [Term]).
+
+%% ---- stage 1 runner ----------------------------------------------------
+
+workflow_prompt_run(Text, Options, Report) :-
+    wp_opt(Options, out, '', Out),
+    wp_opt(Options, method, derive, Method),
+    wp_opt(Options, name, task, Name),
+    wp_opt(Options, repairs, 2, Repairs),
+    wp_opt(Options, targets, [cocolog, python, c], Targets),
+    ( Out == '' -> true ; wp_ensure_dir(Out) ),
+    wp_stats(S0),
+    get_time(T0),
+    (   Method == plan
+    ->  catch(program_plan(Text, [name(Name), repairs(Repairs)], Result),
+              E, Result = failed(['workflow raised ~w'-[E]], []))
+    ;   catch(program_derive(Text, [name(Name), repairs(Repairs)], Result),
+              E, Result = failed(['workflow raised ~w'-[E]], []))
+    ),
+    get_time(T1),
+    wp_stats(S1),
+    wp_usage(S0, S1, T0, T1, UsageJson, ModelSec),
+    (   Method == plan -> MethodAtom = plan ; MethodAtom = derive ),
+    (   Result = planned(Program, Sheets, Log)
+    ->  Planned = true
+    ;   Result = failed(Faults, Log),
+        Planned = false,
+        Program = none,
+        Sheets = [],
+        Faults = Faults
+    ),
+    wp_log_json(Log, LogJson),
+    (   Planned == true
+    ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
+                         LogJson, Targets, Out, UsageJson, ModelSec,
+                         T0, Report)
+    ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
+                       UsageJson, ModelSec, T0, Report)
+    ).
+
+wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
+                 Targets, Out, UsageJson, ModelSec, TStart, Report) :-
+    wp_program_text(Program, ProgramText),
+    wp_program_functions(Program, Fns),
+    (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
+    (   catch(plan_examples(Program, Sheets, Mismatches), _, Mismatches = [error(plan_examples)]) ),
+    wp_example_calls(Sheets, Program, Calls, Refs),
+    length(Calls, NExamples),
+    wp_mismatch_atoms(Mismatches, MismatchAtoms),
+    (   CheckErrs == [], MismatchAtoms == []
+    ->  ProofPass = true
+    ;   ProofPass = false
+    ),
+    wp_bool_json(ProofPass, ProofPassJ),
+    ProofJson = json([stage-proof, pass-ProofPassJ, planned- @(true),
+                      program_check_errors-CheckErrs,
+                      examples_total-NExamples,
+                      mismatches-MismatchAtoms,
+                      edge_check-done_in_knowledge_stage]),
+    wp_targets_sources(Targets, Name, Program, Out, SourceRows),
+    wp_execute_targets(Targets, Program, Calls, Refs, Out,
+                       ExecRows, ExecPass, ExecWrongs),
+    wp_bool_json(ExecPass, ExecPassJ),
+    ExecutionJson = json([stage-execution, pass-ExecPassJ,
+                          calls-NExamples, targets-ExecRows,
+                          wrong_cases-ExecWrongs]),
+    (   ProofPass == true, ExecPass == true -> AllPass = true ; AllPass = false ),
+    wp_save_wrongs(Out, ExecWrongs, SavedWrongs),
+    length(SavedWrongs, NCes),
+    AnalysisJson = json([preserved-SavedWrongs,
+                         execution_wrongs-ExecWrongs,
+                         repairs_in_knowledge_rounds-LogJson,
+                         unresolved_faults-[],
+                         count-NCes]),
+    wp_quality_pass_json(AllPass, PassJ),
+    QualityJson = json([
+        pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
+        execution_pass-ExecPassJ, examples-NExamples,
+        transformations-SourceRows, execution-ExecRows,
+        model_seconds-ModelSec
+    ]),
+    get_time(TEnd),
+    Total0 is TEnd - TStart,
+    TotalSec is round(Total0 * 1000) / 1000,
+    KnowledgeJson = json([task-Text, method-Method, source-model,
+                          rounds-LogJson, usage-UsageJson]),
+    length(Sheets, NSheets),
+    atom_length(ProgramText, NChars),
+    FormalJson = json([task-Text, method-Method, program-ProgramText,
+                       program_chars-NChars, functions-Fns,
+                       sheets-NSheets]),
+    TransformJson = json([stage-transformations, targets-SourceRows]),
+    (   Out == ''
+    ->  true
+    ;   wp_write_json_file(Out, 'knowledge.json', KnowledgeJson),
+        wp_write_json_file(Out, 'formal_representation.json', FormalJson),
+        wp_write_json_file(Out, 'transformations.json', TransformJson),
+        wp_write_json_file(Out, 'proof.json', ProofJson),
+        wp_write_json_file(Out, 'execution.json', ExecutionJson),
+        wp_write_json_file(Out, 'counterexample_analysis.json', AnalysisJson),
+        wp_write_json_file(Out, 'report.json',
+            json([task-Text, method-Method, quality-QualityJson,
+                  tokens-UsageJson, total_seconds-TotalSec,
+                  artifacts-json([knowledge-'knowledge.json',
+                      formal_representation-'formal_representation.json',
+                      transformations-'transformations.json',
+                      proof-'proof.json', execution-'execution.json',
+                      counterexamples-'counterexamples/',
+                      counterexample_analysis-'counterexample_analysis.json'])]))
+    ),
+    ( Out == '' -> OutS = '' ; OutS = Out ),
+    Report = wp_report(AllPass, QualityJson, UsageJson, 'model', TotalSec, OutS).
+
+wp_quality_pass_json(true, @(true)) :- !.
+wp_quality_pass_json(false, @(false)).
+
+wp_bool_json(true, @(true)) :- !.
+wp_bool_json(false, @(false)).
+
+wp_stage_failed(Method, Text, Faults, LogJson, Out, UsageJson,
+                _ModelSec, TStart, Report) :-
+    length(LogJson, NRounds),
+    ProofJson = json([stage-proof, pass- @(false), planned- @(false),
+                      faults-Faults, rounds-LogJson]),
+    ExecutionJson = json([stage-execution, pass- @(false), planned- @(false),
+                          targets-[], wrong_cases-[]]),
+    (   Out == ''
+    ->  Saved = []
+    ;   wp_ensure_dir_out(Out, 'counterexamples', _),
+        wp_write_json_file(Out, 'counterexamples/plan-failure.json',
+            json([stage-knowledge, faults-Faults, rounds-LogJson])),
+        Saved = ['counterexamples/plan-failure.json']
+    ),
+    length(Saved, NSaved),
+    AnalysisJson = json([planning_rounds-NRounds,
+                         preserved-Saved,
+                         unresolved_faults-Faults,
+                         count-NSaved,
+                         repairs_in_knowledge_rounds-LogJson]),
+    QualityJson = json([pass- @(false), planned- @(false),
+                        proof_pass- @(false), execution_pass- @(false),
+                        faults-Faults]),
+    get_time(TEnd),
+    Total0 is TEnd - TStart,
+    TotalSec is round(Total0 * 1000) / 1000,
+    KnowledgeJson = json([task-Text, method-Method, source-model,
+                          planned- @(false), rounds-LogJson,
+                          faults-Faults, usage-UsageJson]),
+    FormalJson = json([task-Text, method-Method, planned- @(false),
+                       faults-Faults]),
+    TransformJson = json([stage-transformations, targets-[], faults-Faults]),
+    (   Out == ''
+    ->  true
+    ;   wp_write_json_file(Out, 'knowledge.json', KnowledgeJson),
+        wp_write_json_file(Out, 'formal_representation.json', FormalJson),
+        wp_write_json_file(Out, 'transformations.json', TransformJson),
+        wp_write_json_file(Out, 'proof.json', ProofJson),
+        wp_write_json_file(Out, 'execution.json', ExecutionJson),
+        wp_write_json_file(Out, 'counterexample_analysis.json', AnalysisJson),
+        wp_write_json_file(Out, 'report.json',
+            json([task-Text, method-Method, quality-QualityJson,
+                  tokens-UsageJson, total_seconds-TotalSec,
+                  artifacts-json([knowledge-'knowledge.json',
+                      formal_representation-'formal_representation.json',
+                      transformations-'transformations.json',
+                      proof-'proof.json', execution-'execution.json',
+                      counterexamples-'counterexamples/',
+                      counterexample_analysis-'counterexample_analysis.json'])]))
+    ),
+    ( Out == '' -> OutS = '' ; OutS = Out ),
+    Report = wp_report(false, QualityJson, UsageJson, 'model', TotalSec, OutS).
+
+%% ---- helpers for stages ------------------------------------------------
+
+wp_ensure_dir_out(Out, Name, Path) :-
+    atom_concat(Out, '/', O1),
+    atom_concat(O1, Name, Path),
+    wp_ensure_dir(Path).
+
+wp_program_text(Program, Atom) :-
+    format(atom(Atom), '~q', [Program]).
+
+wp_program_functions(program(_, Defs), Fns) :-
+    findall(F, member(function(F, _, _, _), Defs), Fns).
+
+wp_log_json([], []).
+wp_log_json([round(R, Faults)|Rest], [json([round-RAtom, faults-FAtoms])|Js]) :-
+    format(atom(RAtom), '~q', [R]),
+    wp_fault_atoms(Faults, FAtoms),
+    wp_log_json(Rest, Js).
+
+wp_fault_atoms([], []).
+wp_fault_atoms([F|Fs], [A|As]) :-
+    ( atom(F) -> A = F ; wp_atom_of(F, A) ),
+    wp_fault_atoms(Fs, As).
+
+wp_mismatch_atoms([], []).
+wp_mismatch_atoms([M|Ms], [A|As]) :-
+    catch(( plan_mismatch_said(M, A) ), _, wp_atom_of(M, A)),
+    wp_mismatch_atoms(Ms, As).
+
+wp_example_calls(Sheets, Program, Calls, Refs) :-
+    findall(F-Args,
+            ( member(sheet(F, _, _, _, _, Exs, _), Sheets),
+              member(example(Args, _), Exs)
+            ),
+            FAs),
+    wp_number_calls(FAs, 1, Program, Calls, Refs).
+
+wp_number_calls([], _, _, [], []).
+wp_number_calls([F-Args|Rest], I, Program, [I-call(F, Args)|Calls], [I-Out|Refs]) :-
+    (   catch(program_call(Program, F, Args, [steps(1000000)], Out0), E,
+              Out0 = error(E))
+    ->  Out = Out0
+    ;   Out = failed
+    ),
+    I1 is I + 1,
+    wp_number_calls(Rest, I1, Program, Calls, Refs).
+
+wp_outcome_same(A, B) :-
+    (   pls_same(A, B) -> true ; A == B ).
+
+wp_target_ext(cocolog, 'pl').
+wp_target_ext(python, 'py').
+wp_target_ext(c, 'c').
+
+wp_target_file(Target, Name, File) :-
+    wp_target_ext(Target, Ext),
+    format(atom(File), '~w.~w', [Name, Ext]).
+
+wp_targets_sources([], _, _, _, []).
+wp_targets_sources([T|Ts], Name, Program, Out, [Row|Rows]) :-
+    (   catch(program_source(T, Program, Src), _, fail)
+    ->  true
+    ;   Src = none
+    ),
+    (   atom(Src)
+    ->  SrcOk = true,
+        wp_target_file(T, Name, FileName),
+        (   Out == '' -> FilePath = ''
+        ;   wp_file(Out, FileName, FilePath),
+            wp_write_atom(FilePath, Src)
+        ),
+        length_atom_chars(Src, NChars),
+        Detail = ''
+    ;   SrcOk = false,
+        FileName = '',
+        FilePath = '',
+        NChars = 0,
+        Detail = 'writer refused the program'
+    ),
+    wp_bool_json(SrcOk, OkJ),
+    Row = json([target-T, ok-OkJ, file-FileName, path-FilePath,
+                chars-NChars, detail-Detail]),
+    wp_targets_sources(Ts, Name, Program, Out, Rows).
+
+length_atom_chars(Atom, N) :-
+    ( atom(Atom) -> atom_length(Atom, N) ; N = 0 ).
+
+wp_execute_targets([], _, _, _, _, [], true, []).
+wp_execute_targets([T|Ts], Program, Calls, Refs, Out,
+                   [Row|Rows], Pass, Wrongs) :-
+    wp_execute_target(T, Program, Calls, Refs, Right, Total, Detail, WrongT),
+    ( Right =:= Total, Total > 0 -> PassT = true
+    ; Right =:= Total, Calls == [] -> PassT = true
+    ; PassT = false
+    ),
+    wp_bool_json(PassT, PassJ),
+    Row = json([target-T, pass-PassJ, cases_right-Right,
+                cases_total-Total, detail-Detail]),
+    wp_execute_targets(Ts, Program, Calls, Refs, Out,
+                       Rows, PassRest, WrongsRest),
+    ( PassT == true -> Pass = PassRest ; Pass = false ),
+    append(WrongT, WrongsRest, Wrongs).
+
+wp_execute_target(T, Program, Calls, Refs, Right, Total, Detail, Wrongs) :-
+    length(Calls, Total),
+    (   Calls == []
+    ->  Right = 0, Detail = 'no examples', Wrongs = []
+    ;   catch(program_run(T, Program, Calls, Result), E,
+              Result = failed(run_exception, E)),
+        (   Result = outcomes(Pairs)
+        ->  findall(W,
+                ( member(Id-Exp, Refs),
+                  memberchk(Id-Got, Pairs),
+                  \+ wp_outcome_same(Exp, Got),
+                  format(atom(W), '~w call ~w want ~q got ~q',
+                         [T, Id, Exp, Got])
+                ),
+                Wrongs0),
+            length(Wrongs0, NW),
+            Right is Total - NW,
+            Wrongs = Wrongs0,
+            Detail = ''
+        ;   Result = failed(Stage, Text)
+        ->  Right = 0,
+            format(atom(Detail), '~w failed ~q ~q', [T, Stage, Text]),
+            Wrongs = []
+        ;   Right = 0, Detail = 'no outcomes', Wrongs = []
+        )
+    ).
+
+wp_save_wrongs(Out, Wrongs, Saved) :-
+    (   Out == '', Wrongs == []
+    ->  Saved = []
+    ;   Wrongs == []
+    ->  Saved = []
+    ;   wp_ensure_dir_out(Out, 'counterexamples', _),
+        wp_save_wrong_list(Out, Wrongs, 1, Saved)
+    ).
+
+wp_save_wrong_list(_, [], _, []).
+wp_save_wrong_list(Out, [W|Ws], I, [Rel|Rels]) :-
+    format(atom(Name), 'counterexamples/exec-~w.json', [I]),
+    Rel = Name,
+    wp_file(Out, Name, File),
+    json_codes(json([stage-execution, wrong-W]), Codes),
+    append(Codes, [10], Cs),
+    write_file_from_codes(File, Cs),
+    I1 is I + 1,
+    wp_save_wrong_list(Out, Ws, I1, Rels).
+
+%% ---- live stats delta --------------------------------------------------
+
+wp_stats(Stats) :-
+    (   catch(reason_live_stats(St), _, fail)
+    ->  wp_pick(St, calls, 0, C),
+        wp_pick(St, prompt_tokens, 0, P),
+        wp_pick(St, completion_tokens, 0, Q),
+        Stats = [calls-C, prompt_tokens-P, completion_tokens-Q]
+    ;   Stats = [calls-0, prompt_tokens-0, completion_tokens-0]
+    ).
+
+wp_pick(Stats, Key, Default, Value) :-
+    ( memberchk(Key-V, Stats), integer(V) -> Value = V ; Value = Default ).
+
+wp_usage(S0, S1, T0, T1, Utf8Ignored, ModelSec) :-
+    wp_delta(S0, S1, calls, Calls),
+    wp_delta(S0, S1, prompt_tokens, Prompt),
+    wp_delta(S0, S1, completion_tokens, Completion),
+    Sec is round((T1 - T0) * 1000) / 1000,
+    ModelSec = Sec,
+    Utf8Ignored = json([calls-Calls, prompt_tokens-Prompt,
+                        completion_tokens-Completion, seconds-Sec]).
+
+wp_delta(S0, S1, Key, D) :-
+    wp_pick(S0, Key, 0, A),
+    wp_pick(S1, Key, 0, B),
+    D is max(0, B - A).
+
+%% ---- endpoint bridge ---------------------------------------------------
+
+workflow_derive_one(F-Task, Options, fn(Task, Lines, Program), Made) :-
+    catch(program_derive(Task, [name(F)|Options], Result), _, fail),
+    Result = planned(Program, _, _),
+    catch(nb_getval('$dv_final', Root-Known), _, fail),
+    Root \== none,
+    dv_reached(Root, Known, Cs),
+    findall(Line,
+            ( member(c(_, _, _, def(_, _, _, _, _, Line)), Cs),
+              atom(Line), Line \== ''
+            ),
+            Lines),
+    program_derive_concepts(Made).
