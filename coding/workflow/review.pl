@@ -158,11 +158,12 @@ rv_prompt_checks(Dir, RJ, C0, C1) :-
     rv_check_execution(Dir, Q, C5, C6),
     rv_check_workspace(Dir, Q, C6, C7),
     rv_check_transformations(Dir, Q, C7, C8),
-    rv_check_formal(Dir, RJ, C8, C9),
-    rv_check_evidence(Dir, Q, C9, C10),
-    rv_check_tests(Dir, Q, C10, C11),
-    rv_check_counterexamples(Dir, C11, C12),
-    rv_check_prompt_git(Dir, Q, C12, C1).
+    rv_check_patch(Dir, Q, C8, C9),
+    rv_check_formal(Dir, RJ, C9, C10),
+    rv_check_evidence(Dir, Q, C10, C11),
+    rv_check_tests(Dir, Q, C11, C12),
+    rv_check_counterexamples(Dir, C12, C13),
+    rv_check_prompt_git(Dir, Q, C13, C1).
 
 rv_check_quality_consistency(Q, C0, C1) :-
     wp_json_get(Q, planned, @(false), PlannedJ),
@@ -344,6 +345,78 @@ rv_applied_rows_ok(QTargets, Applied) :-
     length(Applied, N),
     forall(member(A, Applied),
            ( wp_json_get(A, path, '', P), atom(P), P \== '', exists_file(P) )).
+
+rv_check_patch(Dir, Q, C0, C1) :-
+    wp_json_get(Q, patch, json([]), QP),
+    wp_json_get(Q, transformations, [], Trans),
+    wp_json_get(Q, write_dir, '', WriteDir),
+    rv_run_file(Dir, 'patch.json', PF),
+    rv_run_file(Dir, 'changes.patch', CF),
+    (   rv_read_json(PF, PJ), PJ == QP, PJ = json(_),
+        exists_file(CF),
+        catch(read_file_to_codes(CF, PC), _, fail),
+        length(PC, NB),
+        wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB,
+        wp_json_get(PJ, enabled, @(false), EnJ),
+        rv_patch_enabled_matches(WriteDir, EnJ),
+        wp_json_get(PJ, path, '', PP), rv_patch_path_ok(PP),
+        wp_json_get(PJ, files, [], PFiles), is_list(PFiles),
+        wp_json_get(PJ, skipped, [], PSkipped), PSkipped == [],
+        rv_patch_files_match(Trans, PFiles, WriteDir),
+        rv_patch_headers(PFiles, PC)
+    ->  B = true, D = 'patch artifact agrees with transformations'
+    ;   B = false, D = 'patch artifact missing or disagrees with transformations'
+    ),
+    rv_add(C0, 'patch_artifact', B, D, C1).
+
+rv_patch_enabled_matches(WriteDir, EnJ) :-
+    ( WriteDir == '' -> Expected = @(false) ; Expected = @(true) ),
+    EnJ == Expected.
+
+rv_patch_path_ok(PP) :-
+    atom(PP), sub_atom(PP, _, _, 0, 'changes.patch').
+
+rv_patch_files_match(Trans, PFiles, WriteDir) :-
+    findall(Row,
+            ( member(Row, Trans),
+              wp_json_get(Row, status, '', St),
+              memberchk(St, [written, replaced, embedded, embedded_updated])
+            ),
+            Changed),
+    ( WriteDir == '' -> Expected = [] ; Expected = Changed ),
+    length(Expected, N), length(PFiles, N),
+    forall(member(Row, Expected),
+           ( wp_json_get(Row, file, '', File),
+             wp_json_get(Row, target, '', Target),
+             wp_json_get(Row, status, '', Status),
+             wp_json_get(Row, written, '', Path),
+             rv_patch_expected_old(Status, ExpectedOld),
+             rv_patch_file_matches(PFiles, File, Target, Status,
+                                   ExpectedOld, Path)
+           )).
+
+rv_patch_expected_old(written, added) :- !.
+rv_patch_expected_old(_, modified).
+
+rv_patch_file_matches(PFiles, File, Target, Status, ExpectedOld, Path) :-
+    member(PF, PFiles),
+    wp_json_get(PF, file, '', F2), F2 == File,
+    wp_json_get(PF, target, '', T2), T2 == Target,
+    wp_json_get(PF, status, '', S2), S2 == Status,
+    wp_json_get(PF, old, '', O2), O2 == ExpectedOld,
+    wp_json_get(PF, path, '', P2), P2 == Path.
+
+rv_patch_headers([], _) :- !.
+rv_patch_headers(PFiles, PC) :-
+    catch(atom_codes(PatchAtom, PC), _, fail),
+    rv_patch_headers_atom(PFiles, PatchAtom).
+
+rv_patch_headers_atom([], _).
+rv_patch_headers_atom([PF|PFs], PatchAtom) :-
+    wp_json_get(PF, file, '', File),
+    format(atom(Needle), '+++ b/~w', [File]),
+    sub_atom(PatchAtom, _, _, _, Needle),
+    rv_patch_headers_atom(PFs, PatchAtom).
 
 rv_check_formal(Dir, RJ, C0, C1) :-
     rv_run_file(Dir, 'formal_representation.json', FF),
@@ -585,7 +658,8 @@ rv_bundle_checks(Dir, RJ, C0, C1) :-
     rv_check_bundle_tasks(Dir, RJ, C3, C4),
     rv_check_bundle_tests(Dir, RJ, C4, C5),
     rv_check_bundle_git(Dir, RJ, C5, C6),
-    rv_check_bundle_files(Dir, RJ, C6, C1).
+    rv_check_bundle_patch(Dir, RJ, C6, C7),
+    rv_check_bundle_files(Dir, RJ, C7, C1).
 
 rv_check_bundle_consistency(RJ, C0, C1) :-
     wp_json_get(RJ, pass, @(false), PassJ),
@@ -760,6 +834,55 @@ rv_bundle_write_dir(RJ, WriteDir) :-
     ;   WriteDir = ''
     ).
 
+rv_check_bundle_patch(Dir, RJ, C0, C1) :-
+    wp_json_get(RJ, patch, json([]), QP),
+    wp_json_get(RJ, tasks, [], Rows),
+    rv_bundle_write_dir(RJ, WriteDir),
+    rv_run_file(Dir, 'patch.json', PF),
+    rv_run_file(Dir, 'changes.patch', CF),
+    (   rv_read_json(PF, PJ), PJ == QP, PJ = json(_),
+        exists_file(CF),
+        catch(read_file_to_codes(CF, PC), _, fail),
+        length(PC, NB),
+        wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB,
+        wp_json_get(PJ, enabled, @(false), EnJ),
+        rv_patch_enabled_matches(WriteDir, EnJ),
+        wp_json_get(PJ, path, '', PP), rv_patch_path_ok(PP),
+        wp_json_get(PJ, files, [], PFiles), is_list(PFiles),
+        wp_json_get(PJ, skipped, [], PSkipped), PSkipped == [],
+        rv_bundle_patch_matches(Rows, PFiles),
+        rv_patch_headers(PFiles, PC)
+    ->  B = true, D = 'bundle patch artifact agrees with task patches'
+    ;   B = false, D = 'bundle patch artifact missing or disagrees with task patches'
+    ),
+    rv_add(C0, 'patch_artifact', B, D, C1).
+
+rv_bundle_patch_matches(Rows, PFiles) :-
+    rv_bundle_patch_expected(Rows, Expected, Skipped),
+    Expected == PFiles,
+    Skipped == [].
+
+rv_bundle_patch_expected([], [], []).
+rv_bundle_patch_expected([Row|Rows], Files, Skipped) :-
+    wp_json_get(Row, artifacts, '', ArtDir0),
+    rv_atom_or_empty(ArtDir0, ArtDir),
+    wp_json_get(Row, index, 1, I),
+    (   atom(ArtDir), ArtDir \== '',
+        rv_run_file(ArtDir, 'patch.json', TPF),
+        rv_read_json(TPF, TJ), TJ = json(_)
+    ->  true
+    ;   TJ = json([])
+    ),
+    wp_json_get(TJ, files, [], TFiles0),
+    wp_json_get(TJ, skipped, [], TSkipped0),
+    findall(F2, ( member(F, TFiles0),
+                  wp_json_replace(F, task, I, F2) ), TFiles),
+    findall(S2, ( member(S, TSkipped0),
+                  wp_json_replace(S, task, I, S2) ), TSkipped),
+    rv_bundle_patch_expected(Rows, RFiles, RSkipped),
+    append(TFiles, RFiles, Files),
+    append(TSkipped, RSkipped, Skipped).
+
 rv_check_bundle_files(Dir, RJ, C0, C1) :-
     findall(Problem,
             ( member(N, ['report.json', 'tests.json', 'git.json', 'rollback.json']),
@@ -808,7 +931,8 @@ rv_repo_task_checks(Dir, TaskJ, C0, C1) :-
     rv_check_selection(Dir, TaskJ, C6, C7),
     rv_check_charter(Dir, TaskJ, C7, C8),
     rv_check_repo_revision(Dir, TaskJ, C8, C9),
-    rv_check_repo_bundle(Dir, C9, C1).
+    rv_check_repo_patch(Dir, TaskJ, C9, C10),
+    rv_check_repo_bundle(Dir, C10, C1).
 
 rv_check_repo_closure(Dir, TaskJ, C0, C1) :-
     rv_run_file(Dir, 'report.json', RF),
@@ -956,6 +1080,20 @@ rv_check_repo_revision(Dir, TaskJ, C0, C1) :-
 rv_git_repo_ok(Repo) :-
     rv_git_shell(Repo, 'rev-parse --git-dir', Exit, _),
     Exit =:= 0.
+
+rv_check_repo_patch(Dir, TaskJ, C0, C1) :-
+    rv_run_file(Dir, 'patch.json', PF),
+    rv_run_file(Dir, 'changes.patch', CF),
+    wp_json_get(TaskJ, patch, json([]), TP),
+    (   rv_read_json(PF, PJ), PJ == TP, PJ = json(_),
+        exists_file(CF),
+        catch(read_file_to_codes(CF, PC), _, fail),
+        length(PC, NB),
+        wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB
+    ->  B = true, D = 'task closure patch agrees with patch artifact'
+    ;   B = false, D = 'task closure patch missing or disagrees with artifact'
+    ),
+    rv_add(C0, 'patch_closure', B, D, C1).
 
 rv_check_repo_bundle(Dir, C0, C1) :-
     rv_run_file(Dir, 'report.json', RF),

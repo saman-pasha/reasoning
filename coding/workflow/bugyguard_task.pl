@@ -60,6 +60,8 @@ btk_main(Args) :-
     wp_json_get(Quality, git_committed, @(false), GitCommitted),
     wp_json_get(Quality, revision_before, '', RevB),
     wp_json_get(Quality, revision_after, '', RevA),
+    wp_json_get(Quality, patch, json([]), PatchJ),
+    wp_json_get(PatchJ, path, '', PatchPath),
     wp_json_get(Quality, error, '', Error),
     btk_bool(Pass, PassS),
     btk_bool(TestPass, TestS),
@@ -72,7 +74,8 @@ btk_main(Args) :-
            [PassS, TestS, RolledBackS, GitCommittedS]),
     format("revision: ~w -> ~w~n", [RevB, RevA]),
     ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
-    format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n", [Usage, TotalSec, Out]),
+    format("tokens: ~w~ntime: ~ws~nartifacts: ~w~npatch: ~w~n",
+           [Usage, TotalSec, Out, PatchPath]),
     ( Pass == true -> halt(0) ; halt(1) ).
 
 btk_bool(@(true), true) :- !.

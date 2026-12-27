@@ -95,6 +95,8 @@ wpr_main(Args) :-
     wp_json_get(Quality, git_committed, @(false), GitCommitted),
     wp_json_get(Quality, cache, json([]), CacheJ),
     wp_json_get(CacheJ, status, none, CacheStatus),
+    wp_json_get(Quality, patch, json([]), PatchJ),
+    wp_json_get(PatchJ, path, '', PatchPath),
     wpr_bool(Pass, PassS),
     wpr_bool(ProofPass, ProofS),
     wpr_bool(ExecPass, ExecS),
@@ -106,7 +108,7 @@ wpr_main(Args) :-
            [PassS, ProofS, ExecS, Examples, TestS, RolledBackS, GitCommittedS]),
     format("knowledge: source=~w cache=~w tokens=~w~n",
            [Source, CacheStatus, Usage]),
-    format("time: ~ws~nartifacts: ~w~n", [TotalSec, Out]),
+    format("time: ~ws~nartifacts: ~w~npatch: ~w~n", [TotalSec, Out, PatchPath]),
     (   Pass == true -> halt(0) ; halt(1) ).
 
 wpr_bool(@(true), true) :- !.

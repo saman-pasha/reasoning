@@ -120,6 +120,17 @@ test passes; failed tests skip commit and preserve their log tail under
 `counterexamples/` and in `test.log_tail`. `workflow_bundle_run/3` is
 the Cocolog entry point; `POST /v1/bugyguard/tasks` is the endpoint route.
 
+Unified change patches: each run with a workspace writes `changes.patch`
+and `patch.json` (`enabled`, `path`, `bytes`, `files`, `skipped`). New files
+diff from `/dev/null` (`old: added`); replaced and embedded files diff from
+the snapshot taken before writing (`old: modified`), with each row naming
+`file`, `target`, `old`, `status`, workspace `path` and `diff_chars`. The patch
+applies from the workspace root (`git apply changes.patch` or
+`patch -p1 < changes.patch`). Prompt quality reports `patch`; bundles combine
+task patches in order with a `task` index on each row; repository task closure,
+charter and quality carry the bundle patch; CLI output prints the patch path.
+Runs without `write_dir` write a disabled empty patch artifact.
+
 Independent review: `coding/workflow/review.pl` (`workflow_review_run/3`)
 reads a completed run directory and checks its evidence without a model.
 Prompt runs cross-check report flags against `proof.json`, `execution.json`,

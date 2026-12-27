@@ -84,6 +84,8 @@ bt_main(Args) :-
     wp_json_get(Quality, test_pass, @(false), TestPass),
     wp_json_get(Quality, rolled_back, @(false), RolledBack),
     wp_json_get(Quality, git_committed, @(false), GitCommitted),
+    wp_json_get(Quality, patch, json([]), PatchJ),
+    wp_json_get(PatchJ, path, '', PatchPath),
     bt_bool(Pass, PassS),
     bt_bool(TestPass, TestS),
     bt_bool(RolledBack, RolledBackS),
@@ -92,7 +94,8 @@ bt_main(Args) :-
     format("tasks: completed=~w requested=~w~n", [Completed, Count]),
     format("quality: pass=~w test=~w rolled_back=~w git_committed=~w~n",
            [PassS, TestS, RolledBackS, GitCommittedS]),
-    format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n", [Usage, TotalSec, Out]),
+    format("tokens: ~w~ntime: ~ws~nartifacts: ~w~npatch: ~w~n",
+           [Usage, TotalSec, Out, PatchPath]),
     ( Pass == true -> halt(0) ; halt(1) ).
 
 bt_bool(@(true), true) :- !.

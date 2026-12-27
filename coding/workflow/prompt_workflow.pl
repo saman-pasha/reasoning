@@ -864,6 +864,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                           Snapshots, BackupJson),
     wp_targets_sources(Targets, Name, Program, Out, WriteDir, Paths,
                        Replace, Embed, SourceRows, AppliedRows, ConflictRows),
+    wp_build_changes_patch(Out, WriteDir, SourceRows, Snapshots, PatchJson),
     wp_written_rows(SourceRows, WrittenRows),
     wp_verify_workspace(WriteDir, Targets, Program, Calls, Refs,
                         SourceRows, Out, WorkspaceRows, WorkspacePass,
@@ -926,6 +927,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         rollback_on_failure-RollbackJ, rolled_back-RolledBackJ,
         rollback-RollbackRows,
         git-GitJson, git_committed-GitCommittedJ,
+        patch-PatchJson,
         workspace_verification-WorkspaceRows,
         workspace_pass-WorkspacePassJ,
         test-TestJson, test_pass-TestPassJ,
@@ -977,6 +979,8 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       cache-'cache.json',
                       backup-'backup.json', rollback-'rollback.json',
                       git-'git.json',
+                      patch-'changes.patch',
+                      patch_metadata-'patch.json',
                       evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       patches-'patches/',
@@ -1012,13 +1016,14 @@ wp_stage_failed(Method, Text, Faults, LogJson, Out, CacheJson, Source,
                          count-NSaved,
                          repairs_in_knowledge_rounds-LogJson]),
     wp_evidence_failed(Faults, EvidenceJson),
+    wp_patch_artifact_disabled(Out, PatchJson),
     TestJson = json([configured- @(false), pass- @(false), command-'',
                      dir-'', exit-0, log-'', timeout_ms-0]),
     QualityJson = json([pass- @(false), planned- @(false),
                         proof_pass- @(false), execution_pass- @(false),
                         knowledge_source-Source,
                         test-TestJson, test_pass- @(false),
-                        cache-CacheJson,
+                        cache-CacheJson, patch-PatchJson,
                         faults-Faults, evidence-EvidenceJson]),
     get_time(TEnd),
     Total0 is TEnd - TStart,
@@ -1051,6 +1056,8 @@ wp_stage_failed(Method, Text, Faults, LogJson, Out, CacheJson, Source,
                       proof-'proof.json', execution-'execution.json',
                       tests-'tests.json', tests_log-'tests.log',
                       cache-'cache.json',
+                      patch-'changes.patch',
+                      patch_metadata-'patch.json',
                       evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       counterexample_analysis-'counterexample_analysis.json'])]))
@@ -1167,6 +1174,125 @@ wp_target_ext(c, 'c').
 wp_target_file(Target, Name, File) :-
     wp_target_ext(Target, Ext),
     format(atom(File), '~w.~w', [Name, Ext]).
+
+%% ---- unified change patch ---------------------------------------------
+%%
+%% Every run with a workspace records a unified diff of the applied files:
+%% changes.patch (applicable from the workspace root with `git apply` or
+%% `patch -p1`) and patch.json (enabled, path, bytes, files, skipped).
+%% New files diff from /dev/null; modified/embedded files diff from the
+%% snapshot taken before writing.
+
+wp_patch_artifact_disabled(Out, PatchJson) :-
+    wp_bool_json(false, FJ),
+    (   Out == ''
+    ->  PatchJson = json([enabled-FJ, path-'', bytes-0,
+                          files-[], skipped-[]])
+    ;   wp_file(Out, 'changes.patch', PatchPath),
+        write_file_from_codes(PatchPath, []),
+        PatchJson = json([enabled-FJ, path-PatchPath, bytes-0,
+                          files-[], skipped-[]]),
+        wp_write_json_file(Out, 'patch.json', PatchJson)
+    ).
+
+wp_build_changes_patch(Out, WriteDir, SourceRows, Snapshots, PatchJson) :-
+    ( WriteDir == '' -> Enabled = false ; Enabled = true ),
+    findall(Result,
+            ( member(Row, SourceRows),
+              wp_patch_collect_row(Row, Snapshots, Result)
+            ),
+            Results),
+    findall(Entry, ( member(R, Results), R = entry(Entry, _) ), Files),
+    findall(Codes, ( member(R, Results), R = entry(_, Codes) ), CodeLists),
+    append(CodeLists, PatchCodes),
+    findall(Skip, ( member(R, Results), R = skipped(Skip) ), Skipped),
+    length(PatchCodes, Bytes),
+    wp_bool_json(Enabled, EnabledJ),
+    (   Out == ''
+    ->  PatchPath = ''
+    ;   wp_file(Out, 'changes.patch', PatchPath),
+        write_file_from_codes(PatchPath, PatchCodes)
+    ),
+    PatchJson = json([enabled-EnabledJ, path-PatchPath, bytes-Bytes,
+                      files-Files, skipped-Skipped]),
+    ( Out == '' -> true ; wp_write_json_file(Out, 'patch.json', PatchJson) ).
+
+wp_patch_collect_row(Row, Snapshots, Result) :-
+    wp_json_get(Row, status, '', Status),
+    wp_json_get(Row, written, '', Written),
+    (   memberchk(Status, [written, replaced, embedded, embedded_updated]),
+        Written \== ''
+    ->  (   catch(wp_patch_entry_result(Row, Snapshots, Written, Status,
+                                        Result0), _, fail)
+        ->  Result = Result0
+        ;   wp_patch_skip_result(Row, 'patch entry could not be built',
+                                Skip),
+            Result = skipped(Skip)
+        )
+    ;   memberchk(Status, [conflict, writer_failed])
+    ->  wp_patch_skip_result(Row, 'change was not applied', Skip),
+        Result = skipped(Skip)
+    ;   Result = none
+    ).
+
+wp_patch_entry_result(Row, Snapshots, Written, Status, Result) :-
+    wp_json_get(Row, file, '', File),
+    wp_json_get(Row, target, '', Target),
+    (   member(Snap, Snapshots),
+        Snap = snap(Written, OldState, _, _)
+    ->  true
+    ;   OldState = none
+    ),
+    (   catch(read_file_to_codes(Written, NewCodes), _, fail)
+    ->  NewOk = true
+    ;   NewCodes = [], NewOk = false
+    ),
+    NewOk == true,
+    (   OldState = existed(OldCodes)
+    ->  OldKind = modified,
+        format(atom(OldLabel), 'a/~w', [File]),
+        format(atom(NewLabel), 'b/~w', [File])
+    ;   OldState == missing
+    ->  OldKind = added,
+        OldCodes = [],
+        OldLabel = '/dev/null',
+        format(atom(NewLabel), 'b/~w', [File])
+    ;   OldState == unreadable
+    ->  fail
+    ;   fail
+    ),
+    wp_unified_diff(OldCodes, NewCodes, OldLabel, NewLabel, DiffCodes),
+    length(DiffCodes, Chars),
+    Entry = json([file-File, target-Target, old-OldKind, status-Status,
+                  path-Written, diff_chars-Chars]),
+    Result = entry(Entry, DiffCodes).
+
+wp_patch_skip_result(Row, DefaultDetail, Skip) :-
+    wp_json_get(Row, file, '', File0),
+    wp_json_get(Row, target, '', Target0),
+    wp_json_get(Row, status, '', Status),
+    wp_json_get(Row, detail, '', Detail0),
+    ( Detail0 == '' -> Detail = DefaultDetail ; Detail = Detail0 ),
+    Skip = json([file-File0, target-Target0, status-Status,
+                 detail-Detail]).
+
+wp_unified_diff(OldCodes, NewCodes, OldLabel, NewLabel, Codes) :-
+    c_temp_dir(bugyguard_patch, Dir),
+    wp_file(Dir, 'old', OldFile),
+    wp_file(Dir, 'new', NewFile),
+    write_file_from_codes(OldFile, OldCodes),
+    write_file_from_codes(NewFile, NewCodes),
+    codegen_shell_quote(OldFile, QOld),
+    codegen_shell_quote(NewFile, QNew),
+    codegen_shell_quote(OldLabel, QOldLabel),
+    codegen_shell_quote(NewLabel, QNewLabel),
+    format(atom(Cmd),
+           'diff -u --label ~w --label ~w ~w ~w',
+           [QOldLabel, QNewLabel, QOld, QNew]),
+    catch(proc_run(Cmd, 30000, Codes0, _), _, Codes0 = []),
+    catch(delete_file(OldFile), _, true),
+    catch(delete_file(NewFile), _, true),
+    Codes = Codes0.
 
 wp_target_file_for(Target, Name, Paths, File) :-
     (   memberchk(Target-Path, Paths), Path \== ''
@@ -1719,6 +1845,7 @@ workflow_bundle_run(BundleJson, Options, Report) :-
     ->  wp_rollback_workspace(Snapshots, Out, RollbackRows, RolledBack)
     ;   RollbackRows = [], RolledBack = false
     ),
+    wp_bundle_patch(Out, WriteDir, OutDirs, BundlePatchJson),
     ( AllPass == true -> PassJ = @(true) ; PassJ = @(false) ),
     wp_bool_json(Rollback, RollbackJ),
     wp_bool_json(RolledBack, RolledBackJ),
@@ -1739,12 +1866,14 @@ workflow_bundle_run(BundleJson, Options, Report) :-
                         rollback_on_failure-RollbackJ,
                         rolled_back-RolledBackJ, rollback-RollbackRows,
                         git-GitJson, git_committed-GitCommittedJ,
+                        patch-BundlePatchJson,
                         error-Error]),
     ReportJson = json([tool-bugyguard, kind-bundle, name-BundleName,
                        pass-PassJ, tasks_requested-Requested,
                        tasks_completed-Completed, tasks-TaskRows,
                        test_pass-TestPassJ, test-TestJson,
                        git-GitJson, git_committed-GitCommittedJ,
+                       patch-BundlePatchJson,
                        tokens-Tokens, total_seconds-TotalSec,
                        rollback_on_failure-RollbackJ,
                        rolled_back-RolledBackJ, rollback-RollbackRows,
@@ -1754,7 +1883,9 @@ workflow_bundle_run(BundleJson, Options, Report) :-
                                        tests_log-'tests.log',
                                        counterexamples-'counterexamples/',
                                        rollback-'rollback.json',
-                                       git-'git.json'])]),
+                                       git-'git.json',
+                                       patch-'changes.patch',
+                                       patch_metadata-'patch.json'])]),
     wp_write_json_file(Out, 'report.json', ReportJson),
     wp_write_json_file(Out, 'tests.json', TestJson),
     wp_write_json_file(Out, 'git.json', GitJson),
@@ -1991,6 +2122,46 @@ wp_bundle_target(X, T) :-
     ( atom(X) -> A = X ; string(X) -> atom_string(A, X) ; fail ),
     downcase_atom(A, T),
     memberchk(T, [cocolog, python, c]).
+
+%% ---- bundle unified patch aggregation ---------------------------------
+
+wp_bundle_patch(Out, WriteDir, OutDirs, PatchJson) :-
+    ( WriteDir == '' -> Enabled = false ; Enabled = true ),
+    wp_bundle_patch_scan(OutDirs, 1, Files, Skipped, PatchCodes),
+    length(PatchCodes, Bytes),
+    wp_bool_json(Enabled, EnabledJ),
+    (   Out == ''
+    ->  PatchPath = ''
+    ;   wp_file(Out, 'changes.patch', PatchPath),
+        write_file_from_codes(PatchPath, PatchCodes)
+    ),
+    PatchJson = json([enabled-EnabledJ, path-PatchPath, bytes-Bytes,
+                      files-Files, skipped-Skipped]),
+    ( Out == '' -> true ; wp_write_json_file(Out, 'patch.json', PatchJson) ).
+
+wp_bundle_patch_scan([], _, [], [], []).
+wp_bundle_patch_scan([TaskOut|TaskOuts], I, Files, Skipped, Codes) :-
+    wp_bundle_patch_read(TaskOut, I, TaskFiles, TaskSkipped, TaskCodes),
+    I1 is I + 1,
+    wp_bundle_patch_scan(TaskOuts, I1, RestFiles, RestSkipped, RestCodes),
+    append(TaskFiles, RestFiles, Files),
+    append(TaskSkipped, RestSkipped, Skipped),
+    append(TaskCodes, RestCodes, Codes).
+
+wp_bundle_patch_read(TaskOut, I, Files, Skipped, Codes) :-
+    wp_file(TaskOut, 'patch.json', PF),
+    wp_read_json_file(PF, TJ),
+    wp_json_get(TJ, files, [], Files0),
+    wp_json_get(TJ, skipped, [], Skipped0),
+    findall(F2, ( member(F, Files0),
+                  wp_json_replace(F, task, I, F2) ), Files),
+    findall(S2, ( member(S, Skipped0),
+                  wp_json_replace(S, task, I, S2) ), Skipped),
+    wp_file(TaskOut, 'changes.patch', CF),
+    (   catch(read_file_to_codes(CF, Codes0), _, fail)
+    ->  Codes = Codes0
+    ;   Codes = []
+    ).
 
 wp_bundle_test_skipped(Cmd, Timeout, WriteDir,
     json([configured- @(true), skipped- @(true), pass- @(false),
@@ -2365,7 +2536,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.18.0').
+wp_tool_version('0.19.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

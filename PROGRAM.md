@@ -1011,6 +1011,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   commit hash, stale workspace file, honest failed-run rejection, recursive
   bundle task tamper, acceptance `.rc` tamper, missing run directory and CLI
   exit statuses.
+- **Bugyguard unified change patch (VP-25, 2026-12-28)**: every run with a
+  workspace now writes `changes.patch` and `patch.json` (enabled, path, bytes,
+  files, skipped) into its artifact directory. New files diff from `/dev/null`
+  (`old: added`); replaced and embedded files diff against the pre-write
+  snapshot (`old: modified`); each entry records `file`, `target`, `old`,
+  `status`, workspace `path` and `diff_chars`, and the patch applies from the
+  workspace root with `git apply` or `patch -p1`. Prompt quality carries
+  `patch`; bundles aggregate task patches in order with a `task` field on each
+  row and expose top-level/quality `patch`; repository task closure, charter
+  and quality embed `patch`; endpoint replies for code, tasks and task include
+  `patch`, and the CLIs print the patch path. Runs without `write_dir` write a
+  disabled empty patch artifact. `review.pl` validates patch metadata against
+  transformations, task patches and closure (`patch_artifact` /
+  `patch_closure`). Live endpoint check
+  (`~/cocolog-bench/bugyguard-patch-20261228-020342/`): prompt patch enabled
+  with 1 file (1634 bytes) applied cleanly and reproduced the workspace file;
+  bundle patch carried tasks 1/2 (`is_positive.py`, `is_even.py`, 3258 bytes)
+  and applied cleanly reproducing both; repo-task patch (1 file, 1634 bytes)
+  applied cleanly reproducing `src/is_positive.py`, closure patch equaled
+  `patch.json`, and independent review accepted 33/33 checks including
+  `patch_closure`, `bundle:patch_artifact` and `bundle:task-1:patch_artifact`.
+  Unit tests apply generated patches to clean copies for new, replaced and
+  embedded files, bundles and repo tasks, check disabled no-workspace
+  artifacts, and verify review patch checks.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

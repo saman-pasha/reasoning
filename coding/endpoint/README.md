@@ -223,7 +223,11 @@ sheets are supplied), `knowledge_source` (`model`, `cache` or `supplied`),
 directory, `evidence` statuses (proposed/supported/verified/rejected),
 `workspace_verification` / `workspace_pass` when `write_dir` is used,
 `charter`, `applied`, `conflicts`, `git`, `git_committed`, `limits`,
-`repairs`, and `files` with `file`, `language`, `source`. A free-form prompt without a signature line first gets a
+`patch` (unified `changes.patch` metadata), `repairs`, and `files` with
+`file`, `language`, `source`. Workspace runs write `changes.patch` and
+`patch.json` (new files from `/dev/null`, replaced/embedded files from the
+pre-write snapshot), applicable with `git apply` or `patch -p1` from the
+workspace root; runs without `write_dir` report a disabled empty patch. A free-form prompt without a signature line first gets a
 model-extracted task charter (`charter.json`, status proposed) that feeds
 the planning rules; a supplied charter is reported as supported with no
 charter model call. Conflicting workspace files are never overwritten unless
@@ -275,9 +279,9 @@ artifact directory; after all tasks pass the shared `test_cmd` runs once in
 the workspace. Reply: `tool: bugyguard`, `kind: bundle`, `ok`,
 `tasks_requested`, `tasks_completed`, `tasks` summaries, `test_pass`, `test`,
 `rolled_back`, `rollback_on_failure`, `git`, `git_committed`, `limits`,
-`quality`,
+`patch` (aggregated task patch metadata), `quality`,
 `tokens`, `total_seconds`, `artifacts`. The bundle writes `report.json`,
-`tests.json`, `tests.log`, `git.json`, and on failure with
+`tests.json`, `tests.log`, `git.json`, `changes.patch`, `patch.json`, and on failure with
 `rollback_on_failure` restores the earliest workspace snapshots and writes
 `rollback.json`; failing bundle tests are preserved under `counterexamples/`.
 With `commit_message`, applied files from all tasks are committed after the
@@ -311,13 +315,13 @@ checks), `commit_message`, `rollback_on_failure`. Reply: `tool: bugyguard`,
 `kind: repo-task`, `ok`, `task_id`, `objective`, `repository`,
 `revision_before`/`revision_after`, `branch_before`/`branch_after`,
 `selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
-`rolled_back`, `git_committed`, `git`, `charter`, `discovery`,
+`rolled_back`, `git_committed`, `git`, `patch`, `charter`, `discovery`,
 `acceptance`, `closure`, `error`, `quality`, `tokens`, `total_seconds`,
 `artifacts`. Artifacts include `charter.json`, `selection.json`,
 `discovery.json` (tracked count, symbols, target files, related files, test
 files, manifests), `acceptance.json` (per-check command, exit, expect_exit,
-pass, log, log_chars, log_tail), `task.json` closure, plus
-bundle/task/git/test/rollback evidence. The CLI equivalent is
+pass, log, log_chars, log_tail), `changes.patch` / `patch.json`, `task.json`
+closure embedding `patch`, plus bundle/task/git/test/rollback evidence. The CLI equivalent is
 `coding/workflow/bugyguard_task.pl -- --file TASK.json`.
 
 ## Bugyguard independent review route: `POST /v1/bugyguard/review`
