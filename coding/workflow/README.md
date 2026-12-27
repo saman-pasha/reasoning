@@ -1,0 +1,148 @@
+# coding/workflow — general reasoning workflow in Cocolog
+
+A domain-agnostic implementation of the six-stage reasoning workflow that
+was first illustrated with a B-Tree. B-Tree is only one plug-in example
+(`domains/btree.pl`). The engine (`workflow.pl`), runner (`run.pl`) and
+tests (`../../test/workflow.pl`) are Cocolog; there is no Python
+implementation.
+
+```
+knowledge acquisition -> formal representation -> transformation construction
+-> proof obligations -> execution against reference -> counterexample analysis
+```
+
+## Stages and artifacts
+
+| stage | what the engine does | artifact |
+|---|---|---|
+| 1 knowledge acquisition | asks a model (library(reasoning/live), OpenAI-compatible backend) for definitions, invariants and rules as JSON matching the domain schema; validates with the domain and re-asks with the exact faults; never asks for code. Falls back to the domain's `seed_knowledge` when no model is configured or all rounds fail. | `knowledge.json` |
+| 2 formal representation | creates the domain initial state, serializes it, lists the proof obligations and the transition catalogue | `formal_representation.json` |
+| 3 transformation construction | builds the operations and reference operations from the acquired knowledge/domain adapter; records explicit atomic transitions (split/merge/borrow/root contraction in the B-Tree example) | `transformations.json` |
+| 4 proof obligations | runs proof traces (scripted edge cases + seeded random traces) and checks every obligation after every operation; preserves failures as counterexamples | `proof.json`, `counterexamples/` |
+| 5 execution | runs the same traces in the workflow implementation and an independent reference implementation, comparing `observe` outputs | `execution.json` |
+| 6 counterexample analysis | preserves a failing state + trace + violated obligations; calls the domain repair rule, applies the corrected transformation, and replays the trace | `counterexample_analysis.json`, `counterexamples/` |
+
+`report.json` records quality (proof/execution pass, obligations checked,
+traces, counterexamples, repairs succeeded), model token usage (`calls`,
+`prompt_tokens`, `completion_tokens`, `seconds`), per-stage timings and
+wall time, knowledge source (`model` or `seed`), and artifact names.
+
+## Goals A and B
+
+**Goal B — reasoning engineers the software itself.** The reasoning-owned
+Cocolog rules own formal representation, transformations, obligations,
+reference execution and repair; the model is asked only for the knowledge
+fields in stage 1 (or not at all when no model is ready). The engine
+records the model's calls/prompt/completion tokens and seconds separately
+from reasoning/execution time, and counts counterexamples found and
+repaired. This maps to the Goal B capabilities: acquire missing
+knowledge, construct an implementation, run independent tests, diagnose
+failures, finish.
+
+**Goal A — a coding agent does more with less of the model.** A benchmark
+task can expose the same artifacts through the reasoning endpoint:
+stage 1 facts/invariants as notes, stage 2 obligations as claim checks,
+stage 3 transitions as review obligations, stages 4/5 as deterministic
+checks the endpoint runs, and stage 6 failing state/trace as a precise
+diagnostic instead of a broad re-prompt. The fair E-vs-M measurement uses
+the same task, model, effort and start: E gets the reasoning workflow
+artifacts/checks, M gets only the task prompt and model backend. Measure
+quality (obligations/reference cases), wall time, model call tokens and
+repair rounds.
+
+## Run
+
+From the repository root (`~/reasoning-next`):
+
+```sh
+export COCOLOG_LIBRARY="$HOME:$HOME/Projects/GitHub/cocolog/library"
+../cocolog/cocolog -s coding/workflow/run.pl -- --problem btree --out /tmp/btree-wf
+../cocolog/cocolog -s coding/workflow/run.pl -- --problem counter --out /tmp/counter-wf
+../cocolog/cocolog -s coding/workflow/run.pl -- --problem counter-faulty --out /tmp/counter-repair
+```
+
+Options: `--problem btree|counter|counter-faulty`, `--out DIR`,
+`--steps N`, `--proof-seeds A,B`, `--exec-seeds A,B`, `--repairs N`,
+`--knowledge-attempts N`. Exit status is 0 exactly when both proof
+obligations and reference execution pass.
+
+To use the local model only for stage 1 (facts, no code):
+
+```sh
+REASON_LIVE_API=openai \
+REASON_LIVE_KEY=local \
+REASON_LIVE_MODEL=bonsai-9b-q2 \
+REASON_LIVE_URL=http://127.0.0.1:8080/v1/chat/completions \
+REASON_LIVE_EFFORT=none \
+../cocolog/cocolog -s coding/workflow/run.pl -- \
+    --problem btree --out /tmp/btree-model --knowledge-attempts 2
+```
+
+With no model ready (no key and no stub) the domain's seed facts are used
+and `knowledge_source` is `seed`.
+
+`counter-faulty` deliberately has a faulty `add` transition; the engine
+shows the full stage-6 path: proof fails, the failing state/trace is
+preserved in `counterexamples/ce-1.json`, the repair rule derives the
+bounded `add` operation, replay passes, and
+`counterexample_analysis.json` records the correction.
+
+## Adding any problem/question
+
+Cocolog imports clauses into one namespace, so every domain hook takes the
+domain atom as its **first argument**; the engine dispatches by building
+`hook(Domain, ...)`. A domain named `foo` defines:
+
+- `domain_id(foo, Id)` and `question(foo, Text)`
+- `knowledge_schema(foo, Schema)`, `knowledge_prompt(foo, Prompt)`,
+  `seed_knowledge(foo, Knowledge)`,
+  `validate_knowledge(foo, Knowledge, Faults)` — JSON facts/rules the
+  model must supply, never code; faults are sentences
+- `obligation_docs(foo, K, Docs)` with `ob(Name, Description)` terms
+- `initial_state(foo, K, State)`, `reference_initial(foo, K, Ref)`,
+  `serialize_state(foo, State, Json)`
+- `violations(foo, State, K, Violations)` with `v(Name, Message)` or
+  `v(Name, Message, Path)` terms
+- `operation_names(foo, K, Names)`,
+  `operation(foo, Name, State, Args, K, Next)`,
+  `reference_operation(foo, Name, Ref, Args, K, Next)`
+- `observe(foo, State, Outcome)`, `reference_observe(foo, Ref, Outcome)`
+- `generate_trace(foo, Seed, Steps, K, Ops)` with
+  `op(Name, json([field-Value, ...]))` terms, and
+  `scripted_traces(foo, K, [trace(Name, Ops), ...])`
+- `transition_docs(foo, K, Docs)` with
+  `doc(Name, Description, Obligations)` terms
+- `repair(foo, Counterexample, K, repair(Transition, Explanation))` and
+  `repaired_operation(foo, Name, State, Args, K, Next)` for stage 6
+
+Built-in examples:
+
+- `domains/btree.pl` — B-Tree with top-down split insertion and recursive
+  delete (borrow left/right, merge, root contraction), compared against a
+  sorted-list reference. Obligations: key order, non-root occupancy,
+  child count, BST order, equal leaf depth, root contract.
+- `domains/counter.pl` / `domains/counter_common.pl` — bounded counter
+  with clamping add/remove, proving the engine is not B-Tree specific.
+- `domains/counter_faulty.pl` — same counter with a faulty `add` that
+  forgets the upper bound, exercising counterexample capture and repair.
+
+To run a new problem, add its file under `domains/`, import it in
+`run.pl`, and map `--problem` name to the domain atom.
+
+## Tests
+
+```sh
+sh run-tests.sh workflow
+```
+
+or directly:
+
+```sh
+COCOLOG_LIBRARY="$HOME:$HOME/Projects/GitHub/cocolog/library" \
+    ../cocolog/cocolog -s test/workflow.pl
+```
+
+The case checks B-Tree and counter workflows, malformed-state obligation
+detection, counterexample preservation and repair, knowledge validation,
+model knowledge acquisition and repair rounds using
+`reason_live_stub/3`, token/usage accounting, and the CLI exit statuses.
