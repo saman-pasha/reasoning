@@ -1131,8 +1131,9 @@ rv_repo_task_checks(Dir, TaskJ, C0, C1) :-
     rv_check_repo_patch(Dir, TaskJ, C9, C10),
     rv_check_repo_dry_run(Dir, TaskJ, C10, C11),
     rv_check_repo_repairs(Dir, TaskJ, C11, C12),
-    rv_check_repo_review_gate(Dir, TaskJ, C12, C13),
-    rv_check_repo_bundle(Dir, C13, C1).
+    rv_check_repo_regressions(Dir, TaskJ, C12, C13),
+    rv_check_repo_review_gate(Dir, TaskJ, C13, C14),
+    rv_check_repo_bundle(Dir, C14, C1).
 
 rv_check_repo_closure(Dir, TaskJ, C0, C1) :-
     rv_run_file(Dir, 'report.json', RF),
@@ -1294,6 +1295,41 @@ rv_check_repo_patch(Dir, TaskJ, C0, C1) :-
     ;   B = false, D = 'task closure patch missing or disagrees with artifact'
     ),
     rv_add(C0, 'patch_closure', B, D, C1).
+
+rv_check_repo_regressions(Dir, TaskJ, C0, C1) :-
+    rv_run_file(Dir, 'regressions.json', RF),
+    wp_json_get(TaskJ, regressions, json([]), TR),
+    (   rv_read_json(RF, RJ), RJ == TR, RJ = json(_),
+        wp_json_get(RJ, enabled, @(false), EnJ),
+        wp_json_get(RJ, loaded, -1, Loaded),
+        wp_json_get(RJ, added, -1, Added),
+        wp_json_get(RJ, recorded, -1, Recorded),
+        integer(Loaded), integer(Added), integer(Recorded),
+        Loaded >= 0, Added >= 0, Recorded >= 0,
+        wp_json_get(RJ, checks, [], Checks), is_list(Checks),
+        length(Checks, Added),
+        forall(member(C, Checks),
+               ( wp_json_get(C, command, '', Cmd), atom(Cmd), Cmd \== '',
+                 wp_json_get(C, expect_exit, -1, Ex), integer(Ex),
+                 wp_json_get(C, exit, -1, Ac), integer(Ac),
+                 wp_json_get(C, pass, @(false), PJ),
+                 ( PJ == @(true) ; PJ == @(false) )
+               )),
+        wp_json_get(RJ, recorded_commands, [], RCmds), is_list(RCmds),
+        length(RCmds, Recorded),
+        (   EnJ == @(false)
+        ->  Loaded =:= 0, Added =:= 0, Checks == []
+        ;   EnJ == @(true)
+        ),
+        (   wp_json_get(TaskJ, pass, @(false), @(true))
+        ->  forall(member(C, Checks),
+                   wp_json_get(C, pass, @(false), @(true)))
+        ;   true
+        )
+    ->  B = true, D = 'regression corpus artifact agrees with closure'
+    ;   B = false, D = 'regression corpus artifact missing, invalid, or disagrees'
+    ),
+    rv_add(C0, 'regressions_artifact', B, D, C1).
 
 rv_check_repo_repairs(Dir, TaskJ, C0, C1) :-
     rv_run_file(Dir, 'repairs.json', RF),

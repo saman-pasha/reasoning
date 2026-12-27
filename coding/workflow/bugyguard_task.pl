@@ -67,6 +67,10 @@ btk_main(Args) :-
     wp_json_get(Quality, repairs, json([]), RepairsJ),
     wp_json_get(RepairsJ, requested, 0, RepReq),
     wp_json_get(RepairsJ, used, 0, RepUsed),
+    wp_json_get(Quality, regressions, json([]), RegJ),
+    wp_json_get(RegJ, loaded, 0, RegLoaded),
+    wp_json_get(RegJ, added, 0, RegAdded),
+    wp_json_get(RegJ, recorded, 0, RegRecorded),
     wp_json_get(Quality, review, none, ReviewField),
     (   ReviewField = json(_)
     ->  ReviewPresent = yes,
@@ -89,6 +93,8 @@ btk_main(Args) :-
            [PassS, TestS, RolledBackS, GitCommittedS, DryRunS, UnchangedS]),
     format("revision: ~w -> ~w~n", [RevB, RevA]),
     format("repairs: requested=~w used=~w~n", [RepReq, RepUsed]),
+    format("regressions: loaded=~w added=~w recorded=~w~n",
+           [RegLoaded, RegAdded, RegRecorded]),
     ( ReviewPresent == yes ->
         format("review: accepted=~w verdict=~w~n", [ReviewAccS, ReviewVerdict])
     ; true ),

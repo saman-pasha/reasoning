@@ -16,6 +16,7 @@
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/review.pl').
+:- use_module('coding/workflow/regression.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -45,6 +46,8 @@ workflow_repo_task_run(Spec, Options, Report) :-
         RepairsJson = json([requested-RepairTotal, used-RepairsUsed,
                             attempts-Attempts]),
         wp_write_json_file(Out, 'repairs.json', RepairsJson),
+        catch(rg_finalize(Out, Repo, Id, GitBefore, AcceptanceJson, RunInfo),
+              _, true),
         rt_git_info(Repo, GitAfter),
         rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                          BundleJson, Selection, DiscoveryJson,
@@ -396,6 +399,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
     wp_json_get(QualityJson, git_committed, @(false), GitCommitted),
     wp_json_get(QualityJson, patch, json([]), PatchJson),
     wp_json_get(QualityJson, repairs, json([]), RepairsJson),
+    wp_json_get(QualityJson, regressions, json([]), RegJson),
     wp_json_get(QualityJson, test_pass, @(false), TestPass),
     wp_json_get(QualityJson, rolled_back, @(false), RolledBack),
     wp_json_get(QualityJson, tasks_requested, 0, Req),
@@ -416,7 +420,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                     test_cmd-TestCmd, commit_message-CommitMsg,
                     selection-Selection, discovery-DiscoveryJson,
                     acceptance-AcceptanceJson, patch-PatchJson,
-                    repairs-RepairsJson,
+                    repairs-RepairsJson, regressions-RegJson,
                     tasks_requested-Req, tasks_completed-Comp]),
     wp_write_json_file(Out, 'charter.json', Charter),
     wp_write_json_file(Out, 'selection.json', Selection),
@@ -436,6 +440,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                      rolled_back-RolledBack, git_committed-GitCommitted,
                      commit_message-CommitMsg, git-GitOut,
                      patch-PatchJson, repairs-RepairsJson,
+                     regressions-RegJson,
                      tokens-Usage, total_seconds-TotalSec, error-Error,
                      artifacts-ArtifactsJson]),
     wp_write_json_file(Out, 'task.json', TaskJson).
@@ -464,6 +469,7 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
     wp_json_get(AcceptanceJson, failed, 0, AccFailed),
     rt_patch_json(Out, PatchOut),
     rt_repairs_json(Out, RepairsOut),
+    rt_regressions_json(Out, RegOut),
     ( HeadA \== '', HeadB == HeadA, BranchB == BranchA, StatusB == StatusA
     -> TargetUnchanged = true
     ; TargetUnchanged = false
@@ -492,6 +498,7 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
                         rollback-RollbackRows, git-GitOut,
                         git_committed-GitCommitted, limits-LimitsOut,
                         patch-PatchOut, repairs-RepairsOut,
+                        regressions-RegOut,
                         bundle_pass-BundlePass, error-Error,
                         tokens-Usage, total_seconds-TotalSec,
                         artifacts-Out]).
@@ -520,6 +527,18 @@ rt_repairs_json(Out, RepairsJson) :-
         wp_write_json_file(Out, 'repairs.json', RepairsJson)
     ).
 
+rt_regressions_json(Out, RegJson) :-
+    wp_file(Out, 'regressions.json', RF),
+    (   catch(( exists_file(RF), read_file_to_codes(RF, Codes),
+                atom_codes(A, Codes), json_parse(A, J),
+                J = json(_) ), _, fail)
+    ->  RegJson = J
+    ;   RegJson = json([enabled- @(false), file-'', loaded-0,
+                      added-0, checks-[], recorded-0,
+                      recorded_commands-[]]),
+        wp_write_json_file(Out, 'regressions.json', RegJson)
+    ).
+
 rt_closure_artifacts(DryJ, Out, json(ArtRows)) :-
     Base = [charter-'charter.json',
             selection-'selection.json',
@@ -533,7 +552,7 @@ rt_closure_artifacts(DryJ, Out, json(ArtRows)) :-
             rollback-'rollback.json',
             patch-'changes.patch',
             patch_metadata-'patch.json'],
-    ArtRows0 = [repairs-'repairs.json'|Base],
+    ArtRows0 = [repairs-'repairs.json', regressions-'regressions.json'|Base],
     wp_file(Out, 'review.json', ReviewFile),
     (   exists_file(ReviewFile)
     ->  ArtRows1 = [review-'review.json'|ArtRows0]
@@ -620,7 +639,10 @@ rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
     ),
     rt_bundle_json(Spec, BundleJson),
     rt_spec_timeout(Spec, Timeout),
-    rt_acceptance_checks(Spec, ExtraChecks),
+    rt_acceptance_checks(Spec, ExtraChecks0),
+    catch(rg_setup(Spec, Options, Repo, Id, TestCmd, ExtraChecks0,
+                   ExtraChecks, RegInfo),
+          rg_error(RMsg), throw(rt_error(RMsg))),
     rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
     rt_optional_opts(Spec, Extra),
     rt_spec_bool(Spec, review_gate, false, RG0),
@@ -640,7 +662,8 @@ rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
                     target_workspace-TargetWriteDir,
                     workspace-WriteDir, patch_apply_dir-ApplyDir,
                     review_gate-ReviewGateJ,
-                    rollback_on_failure-RollbackBJ]),
+                    rollback_on_failure-RollbackBJ,
+                    regression-RegInfo]),
     wp_json_get(Spec, test_repairs, 0, TR0),
     ( integer(TR0), TR0 > 0 -> RepairTotal = TR0 ; RepairTotal = 0 ).
 

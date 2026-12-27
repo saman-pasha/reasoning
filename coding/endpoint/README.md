@@ -316,7 +316,10 @@ checks), `commit_message`, `rollback_on_failure`, `dry_run` / `patch_only`,
 test/acceptance matrix fails; corrected method-A sheets are validated,
 snapshots restored and the bundle rerun), `review_gate` / `review` (defer
 commit until independent closure review accepts; reject with no commit and
-optional rollback on failure).
+optional rollback on failure), `regressions` / `regression` with
+`regression_file` (load/replay stored failing acceptance checks for the same
+repo/task id and record new failures in the persistent JSONL regression
+store).
 A dry run requires a clean target repository, clones it under
 `<artifacts>/work/repo`, runs the bundle/tests/acceptance there without
 committing, and leaves the target repository untouched; closure and quality
@@ -326,7 +329,8 @@ target repository root or under `patch_apply_dir`. Reply: `tool: bugyguard`,
 `kind: repo-task`, `ok`, `task_id`, `objective`, `repository`,
 `revision_before`/`revision_after`, `branch_before`/`branch_after`,
 `selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
-`rolled_back`, `git_committed`, `git`, `patch`, `repairs`, `review`, `dry_run`,
+`rolled_back`, `git_committed`, `git`, `patch`, `repairs`, `regressions`,
+`review`, `dry_run`,
 `target_unchanged`, `work_repo`, `workspace`, `target_workspace`,
 `patch_apply_dir`, `charter`, `discovery`,
 `acceptance`, `closure`, `error`, `quality`, `tokens`, `total_seconds`,
@@ -334,7 +338,8 @@ target repository root or under `patch_apply_dir`. Reply: `tool: bugyguard`,
 `discovery.json` (tracked count, symbols, target files, related files, test
 files, manifests), `acceptance.json` (per-check command, exit, expect_exit,
 pass, log, log_chars, log_tail), `changes.patch` / `patch.json`, `task.json`
-closure embedding `patch`, `repairs` and optional review-gate summary, plus
+closure embedding `patch`, `repairs`, `regressions` and optional review-gate
+summary, plus
 bundle/task/git/test/rollback evidence; dry runs keep the work clone under
 `work/repo` for independent review, and gated runs write `review.json`. The CLI equivalent is
 `coding/workflow/bugyguard_task.pl -- --file TASK.json`.

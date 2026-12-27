@@ -1217,6 +1217,34 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `review.accepted: false`, `git_committed: false`, `rolled_back: true`,
   target HEAD unchanged/file absent/clean, and review rejected with
   `review_gate_artifact: true`, `reported_pass: false`.
+- **Bugyguard persistent regression acceptance corpus (VP-33, 2026-12-28)**:
+  repository tasks with `regressions: true` (alias `regression`) load stored
+  failing acceptance checks for the same repository and task id from a JSONL
+  store (default `~/.local/state/bugyguard/regressions.jsonl`, override via
+  `regression_file` or `BUGYGUARD_REGRESSIONS`), append them to the
+  acceptance matrix as named `regression-N` checks (deduped against base and
+  explicit acceptance checks), and record failing non-base checks from the
+  run (plus repair-attempt test failures) back into the store with command,
+  expected exit, actual exit, log tail, revision and artifact directory.
+  `regressions.json` summarizes `enabled`, `file`, `loaded`, `added`,
+  `checks` outcomes, `recorded`, `recorded_commands`; closure, charter,
+  quality, endpoint reply and CLI expose it, artifacts include it, and repo
+  review checks `regressions_artifact` against closure and acceptance pass.
+  Tool version `0.27.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-regression-20261228-025448/`): run 1 with wrong
+  `positive_even` sheet and failing extra acceptance check returned `ok:
+  false`, `regressions` enabled/loaded 0/added 0/recorded 1 with the failing
+  command, store gained one record (`expect_exit: 0`, actual exit 1,
+  repo/task id); run 2 with corrected sheet and no explicit acceptance check
+  returned `ok: true`, loaded 1/added 1/recorded 0, replay `regression-1`
+  exit 0/pass true, acceptance count 2/pass true, review accepted 37/37
+  including `regressions_artifact`/`acceptance_checks`; run 3 with wrong
+  sheet returned `ok: false`, loaded 1/added 1/recorded 0, replay exit 1/pass
+  false, acceptance fail, review rejected 34/3 with `reported_pass: false`
+  and `regressions_artifact: true`; store stayed at one line (no
+  duplicates) and dry-run target remained clean/HEAD unchanged/file absent.
+  Unit tests cover recording dedupe/replay pass/fail, disabled summary,
+  closure/artifact consistency and review.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

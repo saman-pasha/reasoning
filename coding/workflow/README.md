@@ -114,6 +114,15 @@ output), and the bundle/acceptance reruns up to the budget; accepted attempts
 can commit, rejected attempts leave the task failed and still count the call.
 `repairs.json` records requested/used attempts and failing evidence; closure,
 charter, quality and endpoint/CLI expose `repairs`.
+`regressions: true` (alias `regression`) enables the persistent regression
+acceptance corpus: stored failing checks for the same repository and task id
+are loaded from `regression_file` (default
+`~/.local/state/bugyguard/regressions.jsonl`, env `BUGYGUARD_REGRESSIONS`) and
+appended as `regression-N` acceptance checks, while new failing non-base
+checks and repair-attempt failures are recorded/deduped with command,
+expected/actual exit, log tail, revision and source run. `regressions.json`
+records loaded/added/checks/recorded counts and is embedded in closure,
+charter, quality, endpoint/CLI and checked by `regressions_artifact` review.
 `review_gate: true` / `review: true` gates repository task delivery on
 independent review: the bundle defers its commit, initial closure is reviewed
 first, accepted runs commit applied files and update closure/report/git/revision
