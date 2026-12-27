@@ -714,6 +714,15 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   Python, 2 model fact calls (charter + derive), 4,458 prompt + 3,276
   completion tokens, 81.5 s; artifacts in
   `~/cocolog-bench/bugyguard-free-prompt-20261228-003110/`.
+- **Bugyguard workspace output (VP-3, 2026-12-28)**: `workflow_prompt_run`
+  accepts `write_dir(Dir)`; the generated Cocolog/Python/C sources are
+  written into the workspace and reported in `quality.written` and top-level
+  `written`. `POST /v1/bugyguard/code` accepts `"write_dir"` and `bugyguard.pl`
+  accepts `--write-dir DIR`. Live check: signature prompt `is_positive`
+  returned ok true, 5/5 Python cases, 17.48 s, wrote
+  `workspace/is_positive.py` (1,381 bytes) which imported and passed
+  `[-2,0,3] -> [false,false,true]`; artifacts in
+  `~/cocolog-bench/bugyguard-write-20261228-003804/`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -3697,19 +3697,22 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_method(Body, Method),
     ep_code_repairs(Body, Repairs),
     ep_code_name(Body, Name),
+    ep_code_write_dir(Body, WriteDir),
     ep_restate_backend,
     ep_code_out_dir(Dir),
     Options = [out(Dir), method(Method), repairs(Repairs),
-               targets(Targets), name(Name)],
+               targets(Targets), name(Name), write_dir(WriteDir)],
     workflow_prompt_run(Prompt, Options, Report),
     Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
     ep_code_get(Quality, transformations, [], TransRows),
+    ep_code_get(Quality, written, [], Written),
     ep_code_files(TransRows, Files),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.2.0',
+    ResponseJson = json([tool-bugyguard, version-'0.3.0',
                          ok-PassJ, prompt-Prompt, method-Method,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
+                         write_dir-WriteDir, written-Written,
                          files-Files]).
 
 ep_code_prompt(Body, Prompt) :-
@@ -3754,6 +3757,17 @@ ep_code_name(Body, Name) :-
     (   ep_json_get(Body, name, N0), atom(N0), N0 \== ''
     ->  Name = N0
     ;   Name = task
+    ).
+
+ep_code_write_dir(Body, Dir) :-
+    (   ep_json_get(Body, write_dir, D0),
+        ( atom(D0) -> Dir = D0
+        ; string(D0) -> atom_string(Dir, D0)
+        ; fail
+        ),
+        Dir \== ''
+    ->  true
+    ;   Dir = ''
     ).
 
 ep_code_out_dir(Dir) :-

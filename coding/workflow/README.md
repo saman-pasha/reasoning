@@ -23,7 +23,7 @@ session through the reasoning endpoint uses the same generic workflow.
 ```sh
 ../cocolog/cocolog -s coding/workflow/run_prompt.pl -- \
     --prompt "triangle_kind(a: int, b: int, c: int) -> int: ..." \
-    --out /tmp/prompt-wf --method derive --repairs 2
+    --out /tmp/prompt-wf --method derive --repairs 2 --write-dir /tmp/workspace
 ```
 
 The endpoint exposes the same prompt path as bugyguard at `POST /v1/bugyguard/code` (alias `/v1/code`)

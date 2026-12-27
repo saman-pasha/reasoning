@@ -11,6 +11,7 @@
 %%   --repairs N         model fact repair rounds (2)
 %%   --targets A,B,C     cocolog,python,c (default all three)
 %%   --name N            program name for the written sources (task)
+%%   --write-dir DIR     also write the generated sources into DIR
 %%
 %% Exit 0 when the prompt was planned, proof obligations held, and every
 %% written target ran on the examples with the reference outcome.
@@ -28,7 +29,7 @@ wpr_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 wpr_main(Args) :-
-    wpr_parse(Args, wpr_opts(Text0, File, Out0, Method, Repairs, Targets, Name)),
+    wpr_parse(Args, wpr_opts(Text0, File, Out0, Method, Repairs, Targets, Name, WriteDir)),
     (   File \== ''
     ->  (   catch(read_file_to_codes(File, Codes), _, fail)
         ->  atom_codes(Text, Codes)
@@ -46,7 +47,7 @@ wpr_main(Args) :-
     ),
     wpr_ensure_dir(Out),
     Options = [out(Out), method(Method), repairs(Repairs),
-               targets(Targets), name(Name)],
+               targets(Targets), name(Name), write_dir(WriteDir)],
     workflow_prompt_run(Text, Options, Report),
     Report = wp_report(Pass, Quality, Usage, Source, TotalSec, _Out),
     wp_json_get(Quality, proof_pass, @(false), ProofPass),
@@ -68,30 +69,32 @@ wpr_bool(X, X).
 
 wpr_parse(Args, Opts) :-
     wpr_loop(Args, wpr_opts('', '', '', derive, 2,
-                            [cocolog, python, c], task), Opts).
+                            [cocolog, python, c], task, ''), Opts).
 
 wpr_loop([], O, O).
-wpr_loop(['--prompt', P|As], wpr_opts(_, F, Out, M, R, T, N), O) :- !,
-    wpr_loop(As, wpr_opts(P, F, Out, M, R, T, N), O).
-wpr_loop(['--prompt-file', F|As], wpr_opts(T, _, Out, M, R, Ts, N), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N), O).
-wpr_loop(['--out', D|As], wpr_opts(T, F, _, M, R, Ts, N), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, D, M, R, Ts, N), O).
-wpr_loop(['--method', M|As], wpr_opts(T, F, Out, _, R, Ts, N), O) :- !,
+wpr_loop(['--prompt', P|As], wpr_opts(_, F, Out, M, R, T, N, W), O) :- !,
+    wpr_loop(As, wpr_opts(P, F, Out, M, R, T, N, W), O).
+wpr_loop(['--prompt-file', F|As], wpr_opts(T, _, Out, M, R, Ts, N, W), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W), O).
+wpr_loop(['--out', D|As], wpr_opts(T, F, _, M, R, Ts, N, W), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, D, M, R, Ts, N, W), O).
+wpr_loop(['--write-dir', D|As], wpr_opts(T, F, Out, M, R, Ts, N, _), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, D), O).
+wpr_loop(['--method', M|As], wpr_opts(T, F, Out, _, R, Ts, N, W), O) :- !,
     ( memberchk(M, [plan, derive]) -> true
     ; throw(wpr_usage('--method: plan or derive')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N), O).
-wpr_loop(['--repairs', R0|As], wpr_opts(T, F, Out, M, _, Ts, N), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W), O).
+wpr_loop(['--repairs', R0|As], wpr_opts(T, F, Out, M, _, Ts, N, W), O) :- !,
     ( atom_number(R0, R), integer(R), R >= 0 -> true
     ; throw(wpr_usage('--repairs: a non-negative integer')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N), O).
-wpr_loop(['--targets', L0|As], wpr_opts(T, F, Out, M, R, _, N), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W), O).
+wpr_loop(['--targets', L0|As], wpr_opts(T, F, Out, M, R, _, N, W), O) :- !,
     split_string(L0, ",", "", Parts),
     findall(A, ( member(S, Parts), atom_string(A, S), memberchk(A, [cocolog, python, c]) ), Ts),
     Ts \== [],
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N), O).
-wpr_loop(['--name', N|As], wpr_opts(T, F, Out, M, R, Ts, _), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N), O).
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W), O).
+wpr_loop(['--name', N|As], wpr_opts(T, F, Out, M, R, Ts, _, W), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W), O).
 wpr_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(wpr_usage(Why)).

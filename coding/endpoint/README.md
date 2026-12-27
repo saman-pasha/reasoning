@@ -190,7 +190,8 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/code \
 ```
 
 Body: `prompt` (or `messages`), optional `language` or `targets`
-(`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`.
+(`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`,
+`write_dir` (also write generated sources into that workspace directory).
 Reply: `tool: bugyguard`, `ok`, `method`, `quality` (proof/execution/transformations),
 `tokens`, `total_seconds`, `artifacts` directory, `evidence` statuses
 (proposed/supported/verified/rejected), and `files` with

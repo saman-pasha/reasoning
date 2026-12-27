@@ -79,7 +79,9 @@ workflow_prompt_run(Text, Options, Report) :-
     wp_opt(Options, name, task, Name),
     wp_opt(Options, repairs, 2, Repairs),
     wp_opt(Options, targets, [cocolog, python, c], Targets),
+    wp_opt(Options, write_dir, '', WriteDir),
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
+    ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
     wp_stats(S0),
     get_time(T0),
     wp_prompt_charter(Text, Options, TaskText, CharterJson, CharterFailure),
@@ -112,8 +114,8 @@ workflow_prompt_run(Text, Options, Report) :-
     wp_log_json(Log, LogJson),
     (   Planned == true
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
-                         LogJson, Targets, Out, UsageJson, ModelSec,
-                         T0, Report)
+                         LogJson, Targets, Out, WriteDir, UsageJson,
+                         ModelSec, T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        UsageJson, ModelSec, T0, Report)
     ).
@@ -266,7 +268,7 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
     format(atom(Text), '~w(~w) -> ~w: ~w', [Name, ArgText, Result, Desc]).
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
-                 Targets, Out, UsageJson, ModelSec, TStart, Report) :-
+                 Targets, Out, WriteDir, UsageJson, ModelSec, TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
@@ -284,7 +286,8 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       examples_total-NExamples,
                       mismatches-MismatchAtoms,
                       edge_check-done_in_knowledge_stage]),
-    wp_targets_sources(Targets, Name, Program, Out, SourceRows),
+    wp_targets_sources(Targets, Name, Program, Out, WriteDir, SourceRows),
+    wp_written_rows(SourceRows, WrittenRows),
     wp_execute_targets(Targets, Program, Calls, Refs, Out,
                        ExecRows, ExecPass, ExecWrongs),
     wp_bool_json(ExecPass, ExecPassJ),
@@ -305,6 +308,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
         execution_pass-ExecPassJ, examples-NExamples,
         transformations-SourceRows, execution-ExecRows,
+        written-WrittenRows, write_dir-WriteDir,
         evidence-EvidenceJson, model_seconds-ModelSec
     ]),
     get_time(TEnd),
@@ -461,8 +465,8 @@ wp_target_file(Target, Name, File) :-
     wp_target_ext(Target, Ext),
     format(atom(File), '~w.~w', [Name, Ext]).
 
-wp_targets_sources([], _, _, _, []).
-wp_targets_sources([T|Ts], Name, Program, Out, [Row|Rows]) :-
+wp_targets_sources([], _, _, _, _, []).
+wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, [Row|Rows]) :-
     (   catch(program_source(T, Program, Src), _, fail)
     ->  true
     ;   Src = none
@@ -470,22 +474,34 @@ wp_targets_sources([T|Ts], Name, Program, Out, [Row|Rows]) :-
     (   atom(Src)
     ->  SrcOk = true,
         wp_target_file(T, Name, FileName),
-        (   Out == '' -> FilePath = ''
-        ;   wp_file(Out, FileName, FilePath),
-            wp_write_atom(FilePath, Src)
+        (   Out == '' -> ArtPath = ''
+        ;   wp_file(Out, FileName, ArtPath),
+            wp_write_atom(ArtPath, Src)
         ),
-        length_atom_chars(Src, NChars),
+        (   WriteDir == '' -> Written = ''
+        ;   wp_file(WriteDir, FileName, Written),
+            wp_write_atom(Written, Src)
+        ),
+        (   ArtPath \== '' -> Path = ArtPath ; Path = Written ),
         Detail = ''
     ;   SrcOk = false,
-        FileName = '',
-        FilePath = '',
-        NChars = 0,
+        FileName = '', Written = '', Path = '',
         Detail = 'writer refused the program'
     ),
     wp_bool_json(SrcOk, OkJ),
-    Row = json([target-T, ok-OkJ, file-FileName, path-FilePath,
-                chars-NChars, detail-Detail]),
-    wp_targets_sources(Ts, Name, Program, Out, Rows).
+    atom_length(Src, NChars),
+    Row = json([target-T, ok-OkJ, file-FileName, path-Path,
+                written-Written, chars-NChars, detail-Detail]),
+    wp_targets_sources(Ts, Name, Program, Out, WriteDir, Rows).
+
+wp_written_rows(Rows, WrittenRows) :-
+    findall(json([file-F, language-T, path-P]),
+            ( member(Row, Rows),
+              wp_json_get(Row, written, '', P), P \== '',
+              wp_json_get(Row, file, '', F),
+              wp_json_get(Row, target, '', T)
+            ),
+            WrittenRows).
 
 length_atom_chars(Atom, N) :-
     ( atom(Atom) -> atom_length(Atom, N) ; N = 0 ).
