@@ -283,6 +283,37 @@ bundle test passes. History gets the task records and a `kind: bundle` record
 with `git_committed`/`commit_hash`. Test reports include `log_tail` and
 `log_chars` for failure evidence.
 
+## Bugyguard repository task route: `POST /v1/bugyguard/task`
+
+Runs a bounded repository task spec with charter, NOTDONE selection,
+acceptance tests, optional commit and closure evidence:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/task \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"B-1","objective":"Add is_positive","repo":"/path/to/repo",
+       "prompt":"is_positive(n: int) -> bool: n > 0.",
+       "name":"is_positive","paths":{"python":"src/is_positive.py"},
+       "sheets":{...},"test_cmd":"PYTHONPATH=src python3 -B test_is_positive.py",
+       "commit_message":"add is_positive","select":"Bounded positive task"}'
+```
+
+Body: `id`, `objective`, `repo` (must be a git repository), `test_cmd`, and
+either `prompt` or a non-empty `tasks` list; optional `write_dir`, `revision`
+(expected HEAD; mismatch fails before edits), `select` + `notdone_file`
+(extract matching NOTDONE item), task options (`name`, `method`, `repairs`,
+`targets`, `charter`, `sheets`, `paths`, `replace`, `embed`, reasoning/edge
+budgets), `commit_message`, `rollback_on_failure`. Reply: `tool: bugyguard`,
+`kind: repo-task`, `ok`, `task_id`, `objective`, `repository`,
+`revision_before`/`revision_after`, `branch_before`/`branch_after`,
+`selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
+`rolled_back`, `git_committed`, `git`, `charter`, `closure`, `error`,
+`quality`, `tokens`, `total_seconds`, `artifacts`. Artifacts include
+`charter.json`, `selection.json`, `task.json` closure, plus bundle/task/git/
+test/rollback evidence. The CLI equivalent is
+`coding/workflow/bugyguard_task.pl -- --file TASK.json`.
+
 ## Connect OpenCode
 
 Copy `config/opencode.json` to `~/.config/opencode/opencode.json` for every

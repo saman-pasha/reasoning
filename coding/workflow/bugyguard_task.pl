@@ -1,0 +1,114 @@
+%% coding/workflow/bugyguard_task.pl -- repository task charter runner CLI.
+%%
+%%     cocolog -s coding/workflow/bugyguard_task.pl -- --file TASK.json [OPTION ...]
+%%
+%% TASK.json is the repository task spec read by workflow_repo_task_run/3:
+%% id, objective, repo, prompt (or tasks), test_cmd, optional write_dir,
+%% revision, select/notdone_file, paths, sheets/charter, commit_message,
+%% replace/embed/rollback_on_failure and reasoning/edge budget fields.
+%%
+%% Options:
+%%   --file FILE         task spec JSON (required)
+%%   --out DIR           artifact/closure directory
+%%   --history-file FILE history JSONL file
+%%   --no-history        disable history
+%%   --cache-dir DIR     cache directory
+%%   --no-cache          disable verified knowledge cache
+%%   --refresh-cache     bypass cached entries
+%%
+%% Exit 0 when the task bundle, acceptance test and requested commit pass.
+
+:- use_module('coding/workflow/repo_task.pl').
+:- use_module(library(json)).
+:- use_module(library(os)).
+
+main :-
+    current_prolog_flag(argv, [_|Args0]),
+    catch(btk_main(Args0), E, (btk_error(E), halt(1))).
+
+btk_error(btk_usage(Why)) :- !,
+    format(user_error, "usage error: ~w~n", [Why]).
+btk_error(E) :-
+    format(user_error, "error: ~w~n", [E]).
+
+btk_main(Args) :-
+    btk_parse(Args, btk_opts(File, Out0, HistFile, CacheMode, CacheDir, Refresh)),
+    File \== '',
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, Spec) ), _, fail)
+    ->  true
+    ;   format(atom(Why), 'cannot read task JSON ~w', [File]),
+        throw(btk_usage(Why))
+    ),
+    (   Out0 == ''
+    ->  btk_ensure_dir('coding/workflow/runs'),
+        get_time(T0), Ti is round(T0),
+        format(atom(Out), 'coding/workflow/runs/task-~d', [Ti])
+    ;   Out = Out0
+    ),
+    btk_ensure_dir(Out),
+    Options = [out(Out), history_file(HistFile), cache(CacheMode),
+               cache_dir(CacheDir), refresh_cache(Refresh)],
+    workflow_repo_task_run(Spec, Options, Report),
+    Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
+    wp_json_get(Quality, task_id, '', TaskId),
+    wp_json_get(Quality, objective, '', Objective),
+    wp_json_get(Quality, tasks_completed, 0, Completed),
+    wp_json_get(Quality, tasks_requested, 0, Count),
+    wp_json_get(Quality, test_pass, @(false), TestPass),
+    wp_json_get(Quality, rolled_back, @(false), RolledBack),
+    wp_json_get(Quality, git_committed, @(false), GitCommitted),
+    wp_json_get(Quality, revision_before, '', RevB),
+    wp_json_get(Quality, revision_after, '', RevA),
+    wp_json_get(Quality, error, '', Error),
+    btk_bool(Pass, PassS),
+    btk_bool(TestPass, TestS),
+    btk_bool(RolledBack, RolledBackS),
+    btk_bool(GitCommitted, GitCommittedS),
+    format("tool: bugyguard task~n"),
+    format("task: ~w  ~w~n", [TaskId, Objective]),
+    format("tasks: completed=~w requested=~w~n", [Completed, Count]),
+    format("quality: pass=~w test=~w rolled_back=~w git_committed=~w~n",
+           [PassS, TestS, RolledBackS, GitCommittedS]),
+    format("revision: ~w -> ~w~n", [RevB, RevA]),
+    ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
+    format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n", [Usage, TotalSec, Out]),
+    ( Pass == true -> halt(0) ; halt(1) ).
+
+btk_bool(@(true), true) :- !.
+btk_bool(@(false), false) :- !.
+btk_bool(X, X).
+
+btk_parse(Args, Opts) :-
+    btk_loop(Args, btk_opts('', '', '', auto, '', false), Opts).
+
+btk_loop([], O, O).
+btk_loop(['--file', F|As], btk_opts(_, Out, H, CM, CD, Ref), O) :- !,
+    btk_loop(As, btk_opts(F, Out, H, CM, CD, Ref), O).
+btk_loop(['--out', D|As], btk_opts(F, _, H, CM, CD, Ref), O) :- !,
+    btk_loop(As, btk_opts(F, D, H, CM, CD, Ref), O).
+btk_loop(['--history-file', H0|As], btk_opts(F, Out, _, CM, CD, Ref), O) :- !,
+    btk_loop(As, btk_opts(F, Out, H0, CM, CD, Ref), O).
+btk_loop(['--no-history'|As], btk_opts(F, Out, _, CM, CD, Ref), O) :- !,
+    btk_loop(As, btk_opts(F, Out, off, CM, CD, Ref), O).
+btk_loop(['--cache-dir', D|As], btk_opts(F, Out, H, CM, _, Ref), O) :- !,
+    btk_loop(As, btk_opts(F, Out, H, CM, D, Ref), O).
+btk_loop(['--no-cache'|As], btk_opts(F, Out, H, _, CD, Ref), O) :- !,
+    btk_loop(As, btk_opts(F, Out, H, off, CD, Ref), O).
+btk_loop(['--refresh-cache'|As], btk_opts(F, Out, H, CM, CD, _), O) :- !,
+    btk_loop(As, btk_opts(F, Out, H, CM, CD, true), O).
+btk_loop([X|_], _, _) :-
+    format(atom(Why), 'unknown argument ~w', [X]),
+    throw(btk_usage(Why)).
+
+btk_ensure_dir(Dir) :-
+    (   exists_directory(Dir)
+    ->  true
+    ;   (   catch(file_directory_name(Dir, Parent), _, fail),
+            Parent \== Dir,
+            btk_ensure_dir(Parent),
+            catch(make_directory(Dir), _, true)
+        ->  true
+        ;   catch(make_directory(Dir), _, true)
+        )
+    ), !.

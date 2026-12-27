@@ -921,6 +921,25 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `test_pass: true`, 1 model call, `repairs.used: 1`), and the workspace test
   passed (`rc 0`). Unit tests cover accepted repair and rejected invalid
   repair with counted tokens.
+- **Bugyguard repository task charter runner (VP-20, 2026-12-28)**:
+  `workflow_repo_task_run/3` runs a repository task spec (`id`, `objective`,
+  `repo`, `test_cmd`, optional `write_dir`, `revision`, `select`/`notdone_file`,
+  single `prompt` or `tasks`, task options, `commit_message`, budgets). It
+  validates the git repository and optional HEAD revision, selects a matching
+  NOTDONE item, writes `charter.json`, `selection.json`, and `task.json`
+  closure evidence (repo, revision/branch/status before/after, bundle tasks,
+  test, git commit, tokens), and delegates execution/tests/commit/rollback to
+  the task-bundle runner. Exposed via CLI `bugyguard_task.pl --file TASK.json`
+  and endpoint `POST /v1/bugyguard/task`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-repo-task-20261228-013539/`): fixture repo with
+  NOTDONE selection, supplied-sheet `is_positive`, test script and
+  `commit_message` returned `ok: true`, `kind: repo-task`, selection matched,
+  revision advanced, 1/1 task, test passed, commit contains
+  `src/is_positive.py`, closure/charter/selection artifacts written; a
+  revision-mismatch spec returned `ok: false`, 0 tasks, error naming revision,
+  HEAD unchanged, closure written; CLI task spec committed
+  `src/triple.py` with exit 0. Tests cover pass/closure/NOTDONE/Git commit and
+  revision mismatch.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

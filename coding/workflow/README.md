@@ -91,6 +91,13 @@ failure is preserved as a counterexample. Runs append a JSON line to
 
 `bugyguard.pl` is the tool's CLI; `run_prompt.pl` is kept as an alias. A free-form prompt without a signature line first gets a model-extracted `charter.json` (function, types, description; status `proposed`) and is then converted to the canonical task text planning uses.
 
+Repository task charters: `coding/workflow/bugyguard_task.pl --
+--file task.json` runs `workflow_repo_task_run/3` with `id`, `objective`,
+`repo`, `test_cmd`, revision baseline, optional NOTDONE `select` item,
+single `prompt` or `tasks`, workspace/commit options and writes
+`charter.json`, `selection.json` and `task.json` closure evidence around the
+bundle/test/commit pipeline. `POST /v1/bugyguard/task` is the endpoint route.
+
 Task bundles: `coding/workflow/bugyguard_tasks.pl -- --file bundle.json`
 runs a JSON `{"tasks":[{"prompt":..., "name":..., "charter":..., "sheets":...,
 "method":..., "targets":..., "replace":..., "embed":...}, ...]}` list with

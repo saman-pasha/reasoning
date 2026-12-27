@@ -12,6 +12,7 @@
 :- use_module('coding/endpoint/ir_repair.pl').
 :- use_module('coding/languages.pl').
 :- use_module('coding/endpoint/derive_note.pl').
+:- use_module('coding/workflow/repo_task.pl').
 :- use_module('coding/endpoint/claims.pl').
 :- use_module('coding/endpoint/closing.pl').
 :- use_module('coding/endpoint/economy.pl').
@@ -3743,7 +3744,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.14.0',
+    ResponseJson = json([tool-bugyguard, version-'0.15.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
@@ -3826,7 +3827,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, limits, json([]), BundleLimitsOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.14.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.15.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3839,6 +3840,76 @@ ep_tasks_run(Body, ResponseJson) :-
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
                          write_dir-WriteDir]).
+
+%% ---- bugyguard repository task route: POST /v1/bugyguard/task ---------
+
+ep_task_page(Request, Reply) :-
+    catch(ep_task_handle(Request, Reply), Error,
+          ( format(user_error, "endpoint task: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_task_handle(Request, Reply) :-
+    (   \+ ep_token_ok(Request)
+    ->  ep_error_reply(Request, 401,
+                       'Authorization: Bearer TOKEN is required', Reply)
+    ;   Request = request(_, _, _, _, _, BodyCodes),
+        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
+                   json_parse(SafeCodes, Body)), _, fail)
+        ->  ep_task_body(Request, Body, Reply)
+        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
+        )
+    ).
+
+ep_task_body(Request, Body, Reply) :-
+    catch(( ep_task_run(Body, ResponseJson),
+            json_codes(ResponseJson, Codes) ),
+          Error,
+          ( format(atom(Message), 'task failed: ~q', [Error]),
+            json_codes(json([ok- @(false), error-Message]), Codes) )),
+    ep_code_reply(Request, 200, Codes, Reply).
+
+ep_task_run(Body, ResponseJson) :-
+    ep_restate_backend,
+    ep_code_out_dir(Dir),
+    workflow_repo_task_run(Body, [out(Dir)], Report),
+    Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
+    ep_code_get(Quality, task_id, '', TaskId),
+    ep_code_get(Quality, objective, '', Objective),
+    ep_code_get(Quality, repository, '', Repository),
+    ep_code_get(Quality, revision_before, '', RevBefore),
+    ep_code_get(Quality, revision_after, '', RevAfter),
+    ep_code_get(Quality, branch_before, '', BranchBefore),
+    ep_code_get(Quality, branch_after, '', BranchAfter),
+    ep_code_get(Quality, selection, @(null), Selection),
+    ep_code_get(Quality, tasks_requested, 0, TaskCount),
+    ep_code_get(Quality, tasks_completed, 0, TaskCompleted),
+    ep_code_get(Quality, test_pass, @(false), TestPassOut),
+    ep_code_get(Quality, test, json([]), TestOut),
+    ep_code_get(Quality, rolled_back, @(false), RolledBackOut),
+    ep_code_get(Quality, git_committed, @(false), GitCommittedOut),
+    ep_code_get(Quality, git, json([]), GitOut),
+    ep_code_get(Quality, error, '', ErrorOut),
+    ep_code_read_json(Dir, 'task.json', TaskOut),
+    ep_code_read_json(Dir, 'charter.json', CharterOut),
+    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    ResponseJson = json([tool-bugyguard, kind-'repo-task',
+                         version-'0.15.0', ok-PassJ,
+                         task_id-TaskId, objective-Objective,
+                         repository-Repository,
+                         revision_before-RevBefore,
+                         revision_after-RevAfter,
+                         branch_before-BranchBefore,
+                         branch_after-BranchAfter,
+                         selection-Selection,
+                         tasks_requested-TaskCount,
+                         tasks_completed-TaskCompleted,
+                         test_pass-TestPassOut, test-TestOut,
+                         rolled_back-RolledBackOut,
+                         git_committed-GitCommittedOut,
+                         git-GitOut, charter-CharterOut,
+                         closure-TaskOut, error-ErrorOut,
+                         quality-Quality, tokens-Usage,
+                         total_seconds-TotalSec, artifacts-Dir]).
 
 ep_code_prompt(Body, Prompt) :-
     (   ep_json_get(Body, prompt, P0), atom(P0), P0 \== ''
@@ -4151,3 +4222,11 @@ httpd_page('/v1/bugyguard/tasks', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
 httpd_page('/v1/bugyguard/tasks', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+
+httpd_page('/v1/bugyguard/task', Request, Reply) :-
+    Request = request(post, _, _, _, _, _),
+    ep_task_page(Request, Reply).
+httpd_page('/v1/bugyguard/task', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/v1/bugyguard/task', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
