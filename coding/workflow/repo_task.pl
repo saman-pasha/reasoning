@@ -27,7 +27,7 @@ workflow_repo_task_run(Spec, Options, Report) :-
     (   Prep = prep_error(Id, Obj, Repo, Error)
     ->  rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report)
     ;   Prep = prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                   BundleJson, BundleOpts, GitBefore, Selection),
+                   BundleJson, BundleOpts, GitBefore, Selection, AccInfo),
         catch(rt_discover(Repo, WriteDir, Spec, BundleJson, DiscoveryJson), _,
               DiscoveryJson = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]])),
         wp_write_json_file(Out, 'discovery.json', DiscoveryJson),
@@ -41,11 +41,14 @@ workflow_repo_task_run(Spec, Options, Report) :-
         %% Bundle tokens are authoritative for both task and test model calls.
         rt_git_info(Repo, GitAfter),
         BR = wp_report(BPass, BQ, BUsage, _BSrc, _BSec, _BOut),
-        ( BPass == true -> Pass = true ; Pass = false ),
+        rt_build_acceptance(Out, AccInfo, BQ, AcceptanceJson),
+        wp_write_json_file(Out, 'acceptance.json', AcceptanceJson),
+        wp_json_get(AcceptanceJson, pass, @(false), AccPassJ),
+        ( BPass == true, AccPassJ == @(true) -> Pass = true ; Pass = false ),
         rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                          BundleJson, Selection, DiscoveryJson,
-                         GitBefore, GitAfter, Pass, BQ, BUsage, TStart,
-                         Report)
+                         AcceptanceJson, GitBefore, GitAfter, Pass, BQ,
+                         BUsage, TStart, Report)
     ).
 
 rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report) :-
@@ -56,30 +59,34 @@ rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report) :-
     BQ = json([pass- @(false)]),
     GitEmpty = json([root-'', head-'', branch-'', status-[], dirty- @(false)]),
     NoDiscovery = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]]),
+    NoAcceptance = json([configured- @(false), checks-[], count-0,
+                         passed-0, failed-0, pass- @(false)]),
     wp_write_json_file(Out, 'discovery.json', NoDiscovery),
+    wp_write_json_file(Out, 'acceptance.json', NoAcceptance),
     rt_write_closure(Out, Id, Obj, Repo, '', '', '', json([]), @(null),
-                     NoDiscovery, GitEmpty, GitEmpty, false, BQ, Zero,
-                     TotalSec, Error, QualityJson),
+                     NoDiscovery, NoAcceptance, GitEmpty, GitEmpty, false,
+                     BQ, Zero, TotalSec, Error, QualityJson),
     Report = wp_report(false, QualityJson, Zero, repo_task, TotalSec, Out).
 
 rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                 BundleJson, Selection, DiscoveryJson, GitBefore, GitAfter,
-                 Pass, BQ, Usage, TStart, Report) :-
+                 BundleJson, Selection, DiscoveryJson, AcceptanceJson,
+                 GitBefore, GitAfter, Pass, BQ, Usage, TStart, Report) :-
     get_time(TEnd),
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
     rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                     BundleJson, Selection, DiscoveryJson, GitBefore,
-                     GitAfter, Pass, BQ, Usage, TotalSec, '', QualityJson),
+                     BundleJson, Selection, DiscoveryJson, AcceptanceJson,
+                     GitBefore, GitAfter, Pass, BQ, Usage, TotalSec, '',
+                     QualityJson),
     Report = wp_report(Pass, QualityJson, Usage, repo_task, TotalSec, Out).
 
 rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
-                 Selection, DiscoveryJson, GitBefore, GitAfter, Pass, BQ,
-                 Usage, TotalSec, Error, QualityJson) :-
+                 Selection, DiscoveryJson, AcceptanceJson, GitBefore, GitAfter,
+                 Pass, BQ, Usage, TotalSec, Error, QualityJson) :-
     wp_bool_json(Pass, PassJ),
     rt_quality(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
-               Selection, DiscoveryJson, GitBefore, GitAfter, PassJ, BQ,
-               Usage, TotalSec, Error, QualityJson),
+               Selection, DiscoveryJson, AcceptanceJson, GitBefore, GitAfter,
+               PassJ, BQ, Usage, TotalSec, Error, QualityJson),
     wp_json_get(QualityJson, revision_before, '', HeadB),
     wp_json_get(QualityJson, revision_after, '', HeadA),
     wp_json_get(QualityJson, branch_before, '', BranchB),
@@ -98,6 +105,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                     status_before-StatusB, workspace-WriteDir,
                     test_cmd-TestCmd, commit_message-CommitMsg,
                     selection-Selection, discovery-DiscoveryJson,
+                    acceptance-AcceptanceJson,
                     tasks_requested-Req, tasks_completed-Comp]),
     wp_write_json_file(Out, 'charter.json', Charter),
     wp_write_json_file(Out, 'selection.json', Selection),
@@ -107,13 +115,15 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                      branch_before-BranchB, branch_after-BranchA,
                      status_before-StatusB, status_after-StatusA,
                      selection-Selection, discovery-DiscoveryJson,
-                     pass-PassJ, bundle_pass-PassJ, test_pass-TestPass,
+                     acceptance-AcceptanceJson, pass-PassJ,
+                     bundle_pass-PassJ, test_pass-TestPass,
                      rolled_back-RolledBack, git_committed-GitCommitted,
                      commit_message-CommitMsg, git-GitOut,
                      tokens-Usage, total_seconds-TotalSec, error-Error,
                      artifacts-json([charter-'charter.json',
                                      selection-'selection.json',
                                      discovery-'discovery.json',
+                                     acceptance-'acceptance.json',
                                      bundle_report-'report.json',
                                      tests-'tests.json',
                                      tests_log-'tests.log',
@@ -123,8 +133,8 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
     wp_write_json_file(Out, 'task.json', TaskJson).
 
 rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
-           Selection, DiscoveryJson, GitBefore, GitAfter, PassJ, BQ, Usage,
-           TotalSec, Error, QualityJson) :-
+           Selection, DiscoveryJson, AcceptanceJson, GitBefore, GitAfter,
+           PassJ, BQ, Usage, TotalSec, Error, QualityJson) :-
     wp_json_get(GitBefore, head, '', HeadB),
     wp_json_get(GitBefore, branch, '', BranchB),
     wp_json_get(GitBefore, status, [], StatusB),
@@ -141,6 +151,9 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
     wp_json_get(BQ, git, json([]), GitOut),
     wp_json_get(BQ, git_committed, @(false), GitCommitted),
     wp_json_get(BQ, limits, json([]), LimitsOut),
+    wp_json_get(AcceptanceJson, pass, @(false), AccPassJ),
+    wp_json_get(AcceptanceJson, count, 0, AccCount),
+    wp_json_get(AcceptanceJson, failed, 0, AccFailed),
     ( BQ = json(_) -> BundlePass = PassJ ; BundlePass = @(false) ),
     QualityJson = json([pass-PassJ, kind-'repo-task', task_id-Id,
                         objective-Obj, repository-Repo, workspace-WriteDir,
@@ -148,6 +161,8 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
                         branch_before-BranchB, branch_after-BranchA,
                         status_before-StatusB, status_after-StatusA,
                         selection-Selection, discovery-DiscoveryJson,
+                        acceptance-AcceptanceJson, acceptance_pass-AccPassJ,
+                        acceptance_count-AccCount, acceptance_failed-AccFailed,
                         tasks_requested-Req, tasks_completed-Comp,
                         tasks-TaskRows, test_pass-TestPass,
                         test-TestOut, rolled_back-RolledBack,
@@ -185,7 +200,7 @@ rt_prepare(Spec, Options, Out, Prep) :-
 
 rt_build(Spec, Options, Out, Id, Obj, Repo,
          prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-              BundleJson, BundleOpts, GitBefore, Selection)) :-
+              BundleJson, BundleOpts, GitBefore, Selection, AccInfo)) :-
     rt_need(Repo \== '', 'task requires "repo"'),
     rt_need(exists_directory(Repo), 'repository directory does not exist'),
     rt_need(rt_git_info(Repo, GitBefore),
@@ -221,8 +236,10 @@ rt_build(Spec, Options, Out, Id, Obj, Repo,
     ),
     rt_bundle_json(Spec, BundleJson),
     rt_spec_timeout(Spec, Timeout),
+    rt_acceptance_checks(Spec, ExtraChecks),
+    rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
     rt_optional_opts(Spec, Extra),
-    Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmd),
+    Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
             test_timeout(Timeout), name(Id)|Extra],
     append(Options, Base, BundleOpts).
 
@@ -349,6 +366,116 @@ rt_resolve_under(Base, Path, Abs) :-
     (   sub_atom(Path, 0, 1, _, '/')
     ->  Abs = Path
     ;   atom_concat(Base, '/', B1), atom_concat(B1, Path, Abs)
+    ).
+
+%% ---- acceptance checks -------------------------------------------------
+
+rt_acceptance_checks(Spec, Items) :-
+    (   rt_present(Spec, acceptance, V)
+    ->  (   is_list(V)
+        ->  findall(Item, ( member(X, V), rt_acceptance_item(X, Item) ), Items)
+        ;   throw(rt_error('acceptance must be a list'))
+        )
+    ;   Items = []
+    ).
+
+rt_acceptance_item(X, item(Name, Cmd, Expect)) :-
+    (   atom(X) -> Cmd = X, Name = check, Expect = 0
+    ;   string(X) -> atom_string(Cmd, X), Name = check, Expect = 0
+    ;   X = json(_) ->
+        wp_json_get(X, cmd, '', C0),
+        ( C0 == '' -> wp_json_get(X, command, '', C1) ; C1 = C0 ),
+        rt_atom(C1, Cmd),
+        wp_json_get(X, name, 'check', N0),
+        ( rt_atom(N0, Name0), Name0 \== '' -> Name = Name0 ; Name = check ),
+        wp_json_get(X, expect_exit, 0, E0),
+        ( integer(E0) -> Expect = E0 ; Expect = 0 )
+    ;   throw(rt_error('acceptance item must be a command string or {"cmd":...}'))
+    ),
+    ( Cmd == '' -> throw(rt_error('acceptance command must not be empty')) ; true ).
+
+rt_setup_acceptance(_Out, BaseCmd, [], BaseCmd, acceptance_bundle) :- !.
+rt_setup_acceptance(Out, BaseCmd, Extra, TestCmdBundle,
+                    acceptance_script(Checks)) :-
+    rt_abs_path(Out, AbsOut),
+    wp_ensure_dir(AbsOut),
+    atom_concat(AbsOut, '/acceptance', AccDir),
+    wp_ensure_dir(AccDir),
+    atom_concat(AccDir, '/run.sh', ScriptPath),
+    rt_number_checks([item(test_cmd, BaseCmd, 0)|Extra], 1, AccDir,
+                     Checks, Snips),
+    atomic_list_concat(Snips, '', Body),
+    format(atom(ScriptText), '#!/bin/sh~nstatus=0~n~wexit $status~n', [Body]),
+    atom_codes(ScriptText, ScriptCodes),
+    write_file_from_codes(ScriptPath, ScriptCodes),
+    codegen_shell_quote(ScriptPath, QScript),
+    format(atom(TestCmdBundle), 'sh ~w', [QScript]).
+
+rt_number_checks([], _, _, [], []).
+rt_number_checks([item(Name, Cmd, Expect)|Rest], I, AccDir,
+                 [check(I, Name, Cmd, Expect, Log, Rc)|Checks],
+                 [Snip|Snips]) :-
+    format(atom(Log), '~w/check-~d.log', [AccDir, I]),
+    format(atom(Rc), '~w/check-~d.rc', [AccDir, I]),
+    codegen_shell_quote(Log, QLog),
+    codegen_shell_quote(Rc, QRc),
+    format(atom(Snip),
+           '( ~w ) > ~w 2>&1~nrc=$?~necho "$rc" > ~w~nif [ "$rc" -ne ~w ]; then status=1; fi~n',
+           [Cmd, QLog, QRc, Expect]),
+    I1 is I + 1,
+    rt_number_checks(Rest, I1, AccDir, Checks, Snips).
+
+rt_build_acceptance(_Out, acceptance_bundle, BQ, AcceptanceJson) :- !,
+    wp_json_get(BQ, test, json([]), Test),
+    wp_json_get(Test, command, '', Cmd),
+    wp_json_get(Test, exit, 0, Exit),
+    wp_json_get(Test, pass, @(false), PassJ),
+    wp_json_get(Test, log, '', Log),
+    wp_json_get(Test, log_chars, 0, Chars),
+    wp_json_get(Test, log_tail, '', Tail),
+    Check = json([index-1, name-test_cmd, command-Cmd,
+                  expect_exit-0, exit-Exit, pass-PassJ,
+                  log-Log, log_chars-Chars, log_tail-Tail]),
+    (   PassJ == @(true)
+    ->  Passed = 1, Failed = 0, AllPass = @(true)
+    ;   Passed = 0, Failed = 1, AllPass = @(false)
+    ),
+    AcceptanceJson = json([configured- @(false), checks-[Check],
+                           count-1, passed-Passed, failed-Failed,
+                           pass-AllPass]).
+rt_build_acceptance(_Out, acceptance_script(Checks), _BQ, AcceptanceJson) :-
+    findall(CJ,
+            ( member(check(I, Name, Cmd, Expect, Log, Rc), Checks),
+              rt_read_int(Rc, Exit),
+              rt_read_tail(Log, Tail, Chars),
+              ( Exit =:= Expect -> PassJ = @(true) ; PassJ = @(false) ),
+              CJ = json([index-I, name-Name, command-Cmd,
+                         expect_exit-Expect, exit-Exit, pass-PassJ,
+                         log-Log, log_chars-Chars, log_tail-Tail])
+            ),
+            CheckJs),
+    length(CheckJs, N),
+    findall(1, ( member(CJ, CheckJs), wp_json_get(CJ, pass, @(false), @(true)) ), PassedL),
+    length(PassedL, Passed),
+    Failed is N - Passed,
+    ( Failed =:= 0, N > 0 -> AllPass = @(true) ; AllPass = @(false) ),
+    AcceptanceJson = json([configured- @(true), checks-CheckJs,
+                           count-N, passed-Passed, failed-Failed,
+                           pass-AllPass]).
+
+rt_read_int(File, N) :-
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                rt_trim(A, T), atom_number(T, N0), integer(N0) ), _, fail)
+    ->  N = N0
+    ;   N = 127
+    ).
+
+rt_read_tail(File, Tail, Chars) :-
+    (   catch(read_file_to_codes(File, Codes), _, fail)
+    ->  length(Codes, Chars),
+        wp_tail_codes(Codes, 600, TailCodes),
+        atom_codes(Tail, TailCodes)
+    ;   Chars = 0, Tail = ''
     ).
 
 %% ---- repository discovery ----------------------------------------------

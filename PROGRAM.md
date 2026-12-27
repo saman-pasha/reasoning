@@ -953,6 +953,22 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   top-level in the response; revision-mismatch refusal and CLI repo task still
   passed. Unit tests cover tracked count, symbol, manifest, test file,
   related reference file and target file discovery.
+- **Bugyguard acceptance-check matrix (VP-22, 2026-12-28)**: repository
+  tasks accept an `acceptance` list of command strings or
+  `{"name":...,"cmd":...,"expect_exit":...}` objects in addition to
+  `test_cmd`. The runner executes the base test and all acceptance checks
+  through a generated `acceptance/run.sh` wrapper (so bundle test/commit/
+  rollback ordering is preserved), records per-check logs, exit codes and
+  log tails in `acceptance.json`, and embeds `acceptance` /
+  `acceptance_pass` / `acceptance_count` / `acceptance_failed` in quality,
+  charter and closure; endpoint returns top-level `acceptance`. A failing
+  acceptance check fails the run, skips commit, and rolls back when enabled.
+  Live endpoint check (`~/cocolog-bench/bugyguard-repo-task-20261228-014056/`):
+  fixture repo with base test plus two acceptance checks returned
+  `acceptance: {count: 3, passed: 3, failed: 0, pass: true}` and wrote
+  `acceptance.json`; unit tests cover 3/3 pass, named checks, and a failing
+  acceptance check with rollback, no commit, and preserved `acceptance boom`
+  log tail.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

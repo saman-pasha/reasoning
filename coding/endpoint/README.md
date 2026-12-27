@@ -304,15 +304,18 @@ either `prompt` or a non-empty `tasks` list; optional `write_dir`, `revision`
 (expected HEAD; mismatch fails before edits), `select` + `notdone_file`
 (extract matching NOTDONE item), task options (`name`, `method`, `repairs`,
 `targets`, `charter`, `sheets`, `paths`, `replace`, `embed`, reasoning/edge
-budgets), `commit_message`, `rollback_on_failure`. Reply: `tool: bugyguard`,
+budgets), `acceptance` (list of command strings or named `{cmd, expect_exit}`
+checks), `commit_message`, `rollback_on_failure`. Reply: `tool: bugyguard`,
 `kind: repo-task`, `ok`, `task_id`, `objective`, `repository`,
 `revision_before`/`revision_after`, `branch_before`/`branch_after`,
 `selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
-`rolled_back`, `git_committed`, `git`, `charter`, `discovery`, `closure`,
-`error`, `quality`, `tokens`, `total_seconds`, `artifacts`. Artifacts include
-`charter.json`, `selection.json`, `discovery.json` (tracked count, symbols,
-target files, related files, test files, manifests), `task.json` closure,
-plus bundle/task/git/test/rollback evidence. The CLI equivalent is
+`rolled_back`, `git_committed`, `git`, `charter`, `discovery`,
+`acceptance`, `closure`, `error`, `quality`, `tokens`, `total_seconds`,
+`artifacts`. Artifacts include `charter.json`, `selection.json`,
+`discovery.json` (tracked count, symbols, target files, related files, test
+files, manifests), `acceptance.json` (per-check command, exit, expect_exit,
+pass, log, log_chars, log_tail), `task.json` closure, plus
+bundle/task/git/test/rollback evidence. The CLI equivalent is
 `coding/workflow/bugyguard_task.pl -- --file TASK.json`.
 
 ## Connect OpenCode
