@@ -386,9 +386,11 @@ source repo-task closure's `patch_apply_dir` or the repo root),
 `review_source` (default true; requires the source run to pass independent
 review before touching the target; false bypasses and records it skipped),
 `test_cmd`, `acceptance`, `commit_message`, `rollback_on_failure`,
-`timeout_ms`, `revision`, `review_gate` / `review` (defer commit until
-independent apply-closure review accepts; reject with no commit and optional
-rollback on failure), and `regressions` / `regression` with
+`timeout_ms`, `revision`, `dry_run` / `preview` (apply/test inside an
+isolated clone under `ARTIFACTS/work/repo`, no commit, target untouched),
+`review_gate` / `review` (defer commit until independent apply-closure review
+accepts; reject with no commit and optional rollback on failure), and
+`regressions` / `regression` with
 `regression_file` and optional `task_id` (load/replay stored failing checks
 for the target repo/task id and record new failures in the persistent JSONL
 regression store). The route snapshots touched files under `backup/`, runs
@@ -396,15 +398,16 @@ regression store). The route snapshots touched files under `backup/`, runs
 workspace files, runs tests/acceptance through the acceptance wrapper,
 commits on success, and rolls back on failure when requested. Reply:
 `tool: bugyguard`, `kind: patch-apply`, `version`, `ok`, `source_run`, `repo`,
-`apply_dir`, `workspace`, `revision_before`/`revision_after`,
+`apply_dir`, `workspace`, `dry_run`, `target_unchanged`, `work_repo`,
+`target_workspace`, `revision_before`/`revision_after`,
 `branch_before`/`branch_after`, `files`, `applied`, `verified`, `test_pass`,
 `test`, `acceptance`, `acceptance_pass`, `rolled_back`, `rollback`, `git`,
 `git_committed`, `source_review`, `source_review_required`, `regressions`,
 `review`, `error`, `quality`, `tokens`, `total_seconds`, `artifacts`.
 Artifacts include `apply.json`, `report.json`, `source-review.json`,
 `regressions.json`, `tests.json`, `acceptance.json`, `git.json`,
-`rollback.json`, `backup.json`, `patch.json`, `changes.patch` and
-`review.json` when review-gated.
+`rollback.json`, `backup.json`, `patch.json`, `changes.patch`, `work/` for
+dry-run previews and `review.json` when review-gated.
 CLI equivalent: `coding/workflow/bugyguard_apply.pl -- --file SPEC.json`.
 
 ## Bugyguard benchmark campaign route: `POST /v1/bugyguard/bench`

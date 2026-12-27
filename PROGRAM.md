@@ -1343,6 +1343,33 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   lines; post-clear stats reported entries 2, invalid 0, matched 2, repos
   `/repo/a` 1 / `/repo/b` 1. Unit tests cover stats/filter/list/clear/backup/
   clear-all/missing store, CLI list/clear/stats and summary artifacts.
+- **Bugyguard dry-run patch application preview (VP-38, 2026-12-28)**:
+  `workflow_patch_apply/3` accepts `dry_run: true` (alias `preview`): it
+  clones the clean target into `<out>/work/repo`, applies/prepares/
+  tests/acceptance-checks the patch inside the clone, suppresses commits,
+  and leaves the target repository untouched. Closure, endpoint and CLI
+  expose `dry_run`, `work_repo`, `target_workspace`, `target_unchanged`,
+  `workspace`, and artifacts include `work/`; closure/CLI also record
+  `git.requested/committed/status` observed no-commit evidence. Apply review
+  adds `dry_run_evidence` verifying target/clone directories, paths,
+  unchanged revisions/HEADs, no commit and target_unchanged. Dry-run composes
+  with `review_gate`, and failed previews roll back inside the clone while
+  still leaving the target clean. Tool version `0.32.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-apply-preview-20261228-031324/`): gated preview
+  returned `ok: true`, `version: 0.32.0`, `dry_run: true`,
+  `target_unchanged: true`, `git_committed: false`,
+  `revision_before == revision_after == target HEAD`, workspace under
+  `work/repo`, target file absent/target clean, clone file present, review
+  gate accepted 15/15 and review accepted 15/0 including
+  `dry_run_evidence`, `review_gate_artifact`, `files_artifact`, `git_commit`,
+  `apply_artifacts`. Failed preview (`preview: true`, test_cmd `false`,
+  rollback) returned `ok: false`, `dry_run: true`, `target_unchanged: true`,
+  `applied: true`, `test_pass: false`, `rolled_back: true`,
+  `git_committed: false`, target HEAD unchanged/clean/file absent, clone file
+  removed; review rejected 13/2 with `dry_run_evidence: true`,
+  `reported_pass: false`. Unit tests cover root/subdir preview clone
+  workspaces, target cleanliness/revision, clone content, gate/review
+  evidence, failed preview rollback and CLI output.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

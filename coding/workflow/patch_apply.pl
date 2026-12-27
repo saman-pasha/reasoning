@@ -6,7 +6,8 @@
 %%   {"run":"/path/to/bugyguard/run", "repo":"/path/to/target/repo",
 %%    "apply_dir":"optional/relative", "test_cmd":"...",
 %%    "acceptance":[...], "commit_message":"...",
-%%    "rollback_on_failure":true, "timeout_ms":120000}
+%%    "rollback_on_failure":true, "dry_run":true,
+%%    "timeout_ms":120000}
 %% The source run must contain changes.patch and patch.json (enabled, with
 %% files). Patch paths apply under apply_dir, which defaults to the source
 %% repo-task closure's patch_apply_dir or the repo root. The target must be
@@ -15,7 +16,11 @@
 %% against source files when available, tested/acceptance-checked, optionally
 %% committed, and rolled back on failure when requested. Closure artifacts
 %% are apply.json/report.json, tests.json, acceptance.json, git.json,
-%% rollback.json, backup.json, patch.json and changes.patch.
+%% rollback.json, backup.json, patch.json and changes.patch. With dry_run /
+%% preview true the patch is applied and checked inside an isolated clone
+%% under <out>/work/repo without committing, and the target repository stays
+%% untouched; closure fields dry_run, work_repo, target_workspace and
+%% target_unchanged record the preview evidence.
 
 :- use_module('coding/workflow/repo_task.pl').
 :- use_module('coding/workflow/review.pl').
@@ -111,6 +116,9 @@ pa_build_plan(Spec, Options, Out, Plan) :-
     pa_spec_atom(Spec, commit_message, '', CommitMsg),
     rt_spec_timeout(Spec, Timeout),
     pa_spec_bool(Spec, rollback_on_failure, false, Rollback),
+    pa_spec_bool(Spec, dry_run, false, DR0),
+    pa_spec_bool(Spec, preview, DR0, DryRun),
+    wp_bool_json(DryRun, DryRunJ),
     catch(rt_acceptance_checks(Spec, ExtraChecks0), rt_error(EMsg),
           throw(pa_error(EMsg))),
     pa_task_id(Spec, RunDir, TaskId),
@@ -125,20 +133,29 @@ pa_build_plan(Spec, Options, Out, Plan) :-
     pa_spec_bool(Spec, review_gate, false, RG0),
     pa_spec_bool(Spec, review, RG0, ReviewGate),
     wp_bool_json(ReviewGate, ReviewGateJ),
+    (   DryRun == true
+    ->  rt_setup_run_workspace(true, Repo, Out, TargetDir,
+                               WorkDir, WorkRepo, _ApplyRel),
+        ApplyTargetDir = WorkDir,
+        TargetWorkspace = TargetDir
+    ;   ApplyTargetDir = TargetDir,
+        WorkRepo = '',
+        TargetWorkspace = TargetDir
+    ),
     %% Keep patch copies and metadata with the apply closure.
     wp_file(Out, 'changes.patch', PatchFileOut),
     write_file_from_codes(PatchFileOut, PatchCodes),
     wp_write_json_file(Out, 'patch.json', PatchJson),
-    pa_prepare_files(PatchJson, TargetDir, Out,
+    pa_prepare_files(PatchJson, ApplyTargetDir, Out,
                      Snapshots, FileRows, BackupRows),
     BackupJson = json([enabled- @(true), snapshots-BackupRows]),
     wp_write_json_file(Out, 'backup.json', BackupJson),
-    wp_git_before(TargetDir, WpGitBefore),
-    Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
+    wp_git_before(ApplyTargetDir, WpGitBefore),
+    Plan = pa_plan(RunDir, Repo, ApplyDir, ApplyTargetDir, PatchJson,
                    PatchFileOut, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
                    Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId,
-                   ReviewGateJ).
+                   ReviewGateJ, DryRunJ, WorkRepo, TargetWorkspace).
 
 pa_task_id(Spec, RunDir, TaskId) :-
     pa_spec_atom(Spec, task_id, '', T0),
@@ -291,7 +308,7 @@ pa_run_plan(Plan, Out, T0, Report) :-
                    PatchFile, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
                    Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId,
-                   ReviewGateJ),
+                   ReviewGateJ, DryRunJ, WorkRepo, TargetWorkspace),
     pa_do_apply(PatchFile, TargetDir, FileRows,
                 Applied, Verified, ApplyError, FileRowsOut),
     (   Applied == true, Verified == true
@@ -334,7 +351,10 @@ pa_run_plan(Plan, Out, T0, Report) :-
     ->  pa_applied_rows(FileRowsOut, AppliedRows)
     ;   AppliedRows = []
     ),
-    ( ReviewGateJ == @(true) -> GitCommitMsg = '' ; GitCommitMsg = CommitMsg ),
+    (   ( ReviewGateJ == @(true) ; DryRunJ == @(true) )
+    ->  GitCommitMsg = ''
+    ;   GitCommitMsg = CommitMsg
+    ),
     wp_git_finish(TargetDir, WpGitBefore, GitCommitMsg, BasePass,
                   AppliedRows, GitJson, GitCommitted, GitPass),
     ( BasePass == true, GitPass == true -> AllPass = true
@@ -351,6 +371,11 @@ pa_run_plan(Plan, Out, T0, Report) :-
     wp_json_get(GitAfter, head, '', HeadA),
     wp_json_get(GitAfter, branch, '', BranchA),
     wp_json_get(GitAfter, status, [], StatusA),
+    (   HeadA \== '', HeadB == HeadA, BranchB == BranchA, StatusB == StatusA
+    -> TargetUnchanged = true
+    ;   TargetUnchanged = false
+    ),
+    wp_bool_json(TargetUnchanged, TargetUnchangedJ),
     wp_bool_json(AllPass, PassJ),
     wp_bool_json(Applied, AppliedJ),
     wp_bool_json(Verified, VerifiedJ),
@@ -361,6 +386,7 @@ pa_run_plan(Plan, Out, T0, Report) :-
     get_time(T1),
     Total0 is T1 - T0,
     TotalSec is round(Total0 * 1000) / 1000,
+    pa_apply_artifacts(DryRunJ, ArtJ),
     ApplyJson = json([tool-bugyguard, kind-'patch-apply', pass-PassJ,
                       source_run-RunDir, patch-PatchJson, repo-Repo,
                       apply_dir-ApplyDir, workspace-TargetDir,
@@ -368,6 +394,9 @@ pa_run_plan(Plan, Out, T0, Report) :-
                       branch_before-BranchB, branch_after-BranchA,
                       status_before-StatusB, status_after-StatusA,
                       applied-AppliedJ, verified-VerifiedJ, error-Error,
+                      dry_run-DryRunJ, work_repo-WorkRepo,
+                      target_workspace-TargetWorkspace,
+                      target_unchanged-TargetUnchangedJ,
                       files-FileRowsOut, test-TestJson,
                       test_pass-TestPassJ, acceptance-AcceptanceJson,
                       acceptance_pass-AccPassJ, rolled_back-RolledBackJ,
@@ -377,18 +406,7 @@ pa_run_plan(Plan, Out, T0, Report) :-
                       source_review_required-ReqJ,
                       regressions-RegOut,
                       tokens-Zero, total_seconds-TotalSec,
-                      artifacts-json([apply-'apply.json',
-                                      report-'report.json',
-                                      source_review-'source-review.json',
-                                      regressions-'regressions.json',
-                                      tests-'tests.json',
-                                      tests_log-'tests.log',
-                                      acceptance-'acceptance.json',
-                                      git-'git.json',
-                                      rollback-'rollback.json',
-                                      backup-'backup.json',
-                                      patch-'changes.patch',
-                                      patch_metadata-'patch.json'])]),
+                      artifacts-ArtJ]),
     ( GitCommitMsg == '' -> Requested = false ; Requested = true ),
     wp_bool_json(Requested, RequestedJ),
     wp_write_json_file(Out, 'apply.json', ApplyJson),
@@ -405,7 +423,22 @@ pa_run_plan(Plan, Out, T0, Report) :-
     ;   Report = Report0
     ).
 
-    %% ---- review-gated apply delivery --------------------------------------
+pa_apply_artifacts(DryRunJ, json(ArtRows)) :-
+    Base = [apply-'apply.json',
+            report-'report.json',
+            source_review-'source-review.json',
+            regressions-'regressions.json',
+            tests-'tests.json',
+            tests_log-'tests.log',
+            acceptance-'acceptance.json',
+            git-'git.json',
+            rollback-'rollback.json',
+            backup-'backup.json',
+            patch-'changes.patch',
+            patch_metadata-'patch.json'],
+    ( DryRunJ == @(true) -> ArtRows = [work-'work/'|Base] ; ArtRows = Base ).
+
+%% ---- review-gated apply delivery --------------------------------------
 %%
 %% With review_gate/review true the initial commit is deferred until the
 %% apply closure passes independent review. Accepted runs may then commit
@@ -417,7 +450,7 @@ pa_review_gate(Plan, Out, Report0, Report) :-
                    PatchFile, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
                    Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId,
-                   _ReviewGateJ),
+                   _ReviewGateJ, DryRunJ, _WorkRepo, _TargetWorkspace),
     wp_file(Out, 'apply.json', ApplyFile),
     catch(pa_read_json_file(ApplyFile, AJ0), _, fail),
     AJ0 = json(_),
@@ -433,7 +466,7 @@ pa_review_gate(Plan, Out, Report0, Report) :-
     wp_bool_norm(AppliedJ, AppliedB),
     wp_json_get(Summary, failed, 0, GateFailed),
     (   InitPassJ == @(true), Accepted0 == true
-    ->  (   CommitMsg \== '', AppliedB == true
+    ->  (   CommitMsg \== '', AppliedB == true, DryRunJ == @(false)
         ->  pa_gate_commit(TargetDir, Repo, WpGitBefore, CommitMsg,
                            AJ0, AppliedB, Rollback, Snapshots, Out,
                            FinalPass, FinalError, GitJsonF, GitCommittedF,
@@ -481,7 +514,7 @@ pa_review_gate(Plan, Out, Report0, Report) :-
     wp_json_get(A10, artifacts, json([]), ArtJ0),
     wp_json_replace(ArtJ0, review, 'review.json', ArtJ1),
     wp_json_replace(A10, artifacts, ArtJ1, AJF),
-    ( CommitMsg == '' -> ReqF = false ; ReqF = true ),
+    ( ( CommitMsg == '' ; DryRunJ == @(true) ) -> ReqF = false ; ReqF = true ),
     wp_bool_json(ReqF, ReqFJ),
     wp_write_json_file(Out, 'apply.json', AJF),
     wp_write_json_file(Out, 'report.json', AJF),
@@ -655,6 +688,8 @@ pa_fail_report(Out, T0, Msg, Report) :-
                                           pass- @(false)]),
                       source_review_required- @(false),
                       regressions-RegDefault,
+                      dry_run- @(false), work_repo-'',
+                      target_workspace-'', target_unchanged- @(false),
                       tokens-Zero, total_seconds-TotalSec,
                       artifacts-json([apply-'apply.json',
                                       report-'report.json',
@@ -676,6 +711,8 @@ pa_history_append(Options, Report, Out) :-
         wp_json_get(Q, test_pass, @(false), TP),
         wp_json_get(Q, rolled_back, @(false), RB),
         wp_json_get(Q, git_committed, @(false), GC),
+        wp_json_get(Q, dry_run, @(false), DR),
+        wp_json_get(Q, target_unchanged, @(false), TU),
         wp_json_get(Q, git, json([]), GJ),
         wp_json_get(GJ, head_after, '', CommitHash),
         wp_json_get(Q, regressions, json([]), RegJ),
@@ -688,7 +725,8 @@ pa_history_append(Options, Report, Out) :-
         json_codes(json([ts-Now, tool-bugyguard, kind-'patch-apply',
                          version-Version, pass-PJ, source_run-RunDir,
                          repo-Repo, test_pass-TP, rolled_back-RB,
-                         git_committed-GC, commit_hash-CommitHash,
+                         git_committed-GC, dry_run-DR,
+                         target_unchanged-TU, commit_hash-CommitHash,
                          regressions_loaded-RegLoaded,
                          regressions_added-RegAdded,
                          regressions_recorded-RegRecorded,

@@ -160,13 +160,14 @@ rv_apply_checks(Dir, AJ, C0, C1) :-
     rv_check_apply_consistency(AJ, C2, C3),
     rv_check_apply_source_review(Dir, AJ, C3, C4),
     rv_check_apply_review_gate(Dir, AJ, C4, C5),
-    rv_check_apply_regressions(Dir, AJ, C5, C6),
-    rv_check_apply_files(Dir, AJ, C6, C7),
-    rv_check_apply_tests(Dir, AJ, C7, C8),
-    rv_check_apply_acceptance(Dir, AJ, C8, C9),
-    rv_check_apply_git(Dir, AJ, C9, C10),
-    rv_check_apply_rollback(Dir, AJ, C10, C11),
-    rv_check_apply_artifacts(Dir, C11, C1).
+    rv_check_apply_dry_run(Dir, AJ, C5, C6),
+    rv_check_apply_regressions(Dir, AJ, C6, C7),
+    rv_check_apply_files(Dir, AJ, C7, C8),
+    rv_check_apply_tests(Dir, AJ, C8, C9),
+    rv_check_apply_acceptance(Dir, AJ, C9, C10),
+    rv_check_apply_git(Dir, AJ, C10, C11),
+    rv_check_apply_rollback(Dir, AJ, C11, C12),
+    rv_check_apply_artifacts(Dir, C12, C1).
 
 rv_check_apply_consistency(AJ, C0, C1) :-
     wp_json_get(AJ, pass, @(false), PassJ),
@@ -235,6 +236,49 @@ rv_check_apply_review_gate(Dir, AJ, C0, C1) :-
         )
     ),
     rv_add(C0, 'review_gate_artifact', B, D, C1).
+
+rv_check_apply_dry_run(_Dir, AJ, C0, C1) :-
+    wp_json_get(AJ, dry_run, @(false), DryJ),
+    (   DryJ == @(true)
+    ->  wp_json_get(AJ, target_unchanged, @(false), TUJ),
+        wp_json_get(AJ, git_committed, @(false), GCJ),
+        wp_json_get(AJ, repo, '', Repo0),
+        wp_json_get(AJ, work_repo, '', WR0),
+        wp_json_get(AJ, workspace, '', WS0),
+        wp_json_get(AJ, target_workspace, '', TW0),
+        wp_json_get(AJ, revision_before, '', RB0),
+        wp_json_get(AJ, revision_after, '', RA0),
+        wp_json_get(AJ, git, json([]), GitJ),
+        rv_atom_or_empty(Repo0, Repo),
+        rv_atom_or_empty(WR0, WR),
+        rv_atom_or_empty(WS0, WS),
+        rv_atom_or_empty(TW0, TW),
+        rv_atom_or_empty(RB0, RB),
+        rv_atom_or_empty(RA0, RA),
+        (   TUJ == @(true), GCJ == @(false),
+            atom(Repo), Repo \== '', exists_directory(Repo),
+            atom(WR), WR \== '', WR \== Repo, exists_directory(WR),
+            rv_under_dir(WR, WS), exists_directory(WS),
+            atom(TW), TW \== '', rv_under_dir(Repo, TW),
+            exists_directory(TW),
+            atom(RB), RB \== '', RB == RA,
+            rv_git_head(Repo, RB), rv_git_head(WR, RB),
+            wp_json_get(GitJ, requested, @(false), @(false)),
+            wp_json_get(GitJ, committed, @(false), @(false)),
+            wp_json_get(GitJ, status, '', observed)
+        ->  B = true,
+            D = 'dry-run left target repository at its revision in a clone'
+        ;   B = false,
+            D = 'dry-run closure disagrees with target or work repository evidence'
+        )
+    ;   B = true, D = 'not a dry run'
+    ),
+    rv_add(C0, 'dry_run_evidence', B, D, C1).
+
+rv_under_dir(Base, Path) :-
+    ( Path == Base
+    ; atom_concat(Base, Suffix, Path), atom_concat('/', _, Suffix)
+    ).
 
 rv_check_apply_regressions(Dir, AJ, C0, C1) :-
     rv_run_file(Dir, 'regressions.json', RF),

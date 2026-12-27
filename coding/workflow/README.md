@@ -219,7 +219,12 @@ commit is deferred, accepted runs may then commit and refresh closure/git/
 revision evidence, and rejected runs fail (`review gate rejected: N failed
 check(s)`), skip the commit and restore snapshots when `rollback_on_failure`
 is set; `review.json` and the `review` summary are embedded in closure and
-CLI, and apply review checks `review_gate_artifact`. `apply_dir` defaults
+CLI, and apply review checks `review_gate_artifact`. `dry_run: true` /
+`preview: true` applies and tests the patch inside an isolated clone under
+`<out>/work/repo` without committing; closure/CLI/endpoint record
+`dry_run`, `work_repo`, `target_workspace`, `target_unchanged` and `workspace`,
+the target repository stays untouched, `review_gate` composes with preview,
+and apply review checks `dry_run_evidence`. `apply_dir` defaults
 to the source repo-task closure's
 `patch_apply_dir` (or the repo root) and can be overridden;
 `regressions: true` / `regression: true` with `regression_file` loads and
@@ -251,7 +256,8 @@ task report and recursively review every `tasks/task-N/` directory.
 Repository-task runs additionally verify closure agreement, acceptance
 checks including log files and regenerated `.rc` return codes, discovery,
 selection, charter and repository revisions. Patch-apply runs check the
-source review artifact, regression corpus artifact, applied files against
+source review artifact, regression corpus artifact, dry-run preview evidence
+(target/clone revisions, paths and untouched target), applied files against
 source workspace content, tests, acceptance, rollback and real git commit
 evidence. The review writes `review.json`
 (`mode`, `verdict: accepted|rejected`, `claimed_pass`, per-check results,

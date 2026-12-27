@@ -5,8 +5,9 @@
 %% SPEC.json is read by workflow_patch_apply/3: run (artifact dir with
 %% changes.patch and patch.json), repo (clean target git repository), and
 %% optional apply_dir, test_cmd, acceptance, commit_message,
-%% rollback_on_failure, timeout_ms, revision. Writes apply.json, report.json,
-%% tests.json, acceptance.json, git.json, rollback.json, backup.json.
+%% rollback_on_failure, dry_run/preview, timeout_ms, revision. Writes
+%% apply.json, report.json, tests.json, acceptance.json, git.json,
+%% rollback.json, backup.json.
 %%
 %% Options:
 %%   --file FILE         apply spec JSON (required)
@@ -52,6 +53,10 @@ pau_main(Args) :-
     wp_json_get(Q, repo, '', Repo),
     wp_json_get(Q, apply_dir, '', ApplyDir),
     wp_json_get(Q, workspace, '', Workspace),
+    wp_json_get(Q, dry_run, @(false), DryRun),
+    wp_json_get(Q, target_unchanged, @(false), TargetUnchanged),
+    wp_json_get(Q, work_repo, '', WorkRepo),
+    wp_json_get(Q, target_workspace, '', TargetWorkspace),
     wp_json_get(Q, test_pass, @(false), TestPass),
     wp_json_get(Q, acceptance_pass, @(false), AccPass),
     wp_json_get(Q, rolled_back, @(false), RolledBack),
@@ -80,12 +85,16 @@ pau_main(Args) :-
     pau_bool(AccPass, AccS),
     pau_bool(RolledBack, RolledBackS),
     pau_bool(GitCommitted, GitCommittedS),
+    pau_bool(DryRun, DryRunS),
+    pau_bool(TargetUnchanged, TargetUnchangedS),
     pau_bool(SrcReqJ, SrcReqS),
     pau_bool(ReviewAccJ, ReviewAccS),
     format("tool: bugyguard apply~n"),
     format("source: ~w~ntarget: ~w~n", [SourceRun, Repo]),
     format("apply_dir: ~w  workspace: ~w  files: ~w~n",
            [ApplyDir, Workspace, NFiles]),
+    format("dry_run: ~w  target_unchanged=~w  work_repo=~w  target_workspace=~w~n",
+           [DryRunS, TargetUnchangedS, WorkRepo, TargetWorkspace]),
     format("quality: pass=~w test=~w acceptance=~w rolled_back=~w git_committed=~w~n",
            [PassS, TestS, AccS, RolledBackS, GitCommittedS]),
     format("revision: ~w -> ~w~n", [RevB, RevA]),
