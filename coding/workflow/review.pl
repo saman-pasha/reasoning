@@ -932,7 +932,8 @@ rv_repo_task_checks(Dir, TaskJ, C0, C1) :-
     rv_check_charter(Dir, TaskJ, C7, C8),
     rv_check_repo_revision(Dir, TaskJ, C8, C9),
     rv_check_repo_patch(Dir, TaskJ, C9, C10),
-    rv_check_repo_bundle(Dir, C10, C1).
+    rv_check_repo_dry_run(Dir, TaskJ, C10, C11),
+    rv_check_repo_bundle(Dir, C11, C1).
 
 rv_check_repo_closure(Dir, TaskJ, C0, C1) :-
     rv_run_file(Dir, 'report.json', RF),
@@ -1094,6 +1095,44 @@ rv_check_repo_patch(Dir, TaskJ, C0, C1) :-
     ;   B = false, D = 'task closure patch missing or disagrees with artifact'
     ),
     rv_add(C0, 'patch_closure', B, D, C1).
+
+rv_check_repo_dry_run(_Dir, TaskJ, C0, C1) :-
+    wp_json_get(TaskJ, dry_run, @(false), DryJ),
+    (   DryJ == @(true)
+    ->  (   wp_json_get(TaskJ, target_unchanged, @(false), @(true)),
+            wp_json_get(TaskJ, git_committed, @(false), @(false)),
+            wp_json_get(TaskJ, revision_before, '', RevB0),
+            wp_json_get(TaskJ, revision_after, '', RevA0),
+            rv_atom_or_empty(RevB0, RevB),
+            rv_atom_or_empty(RevA0, RevA),
+            atom(RevA), RevA \== '', RevA == RevB,
+            wp_json_get(TaskJ, work_repo, '', WR0),
+            rv_atom_or_empty(WR0, WR),
+            atom(WR), WR \== '', exists_directory(WR),
+            wp_json_get(TaskJ, target_workspace, '', TW0),
+            rv_atom_or_empty(TW0, TW),
+            atom(TW), TW \== '',
+            wp_json_get(TaskJ, patch_apply_dir, '', AD0),
+            rv_atom_or_empty(AD0, AD), atom(AD),
+            wp_json_get(TaskJ, repository, '', Repo0),
+            rv_atom_or_empty(Repo0, Repo),
+            atom(Repo), Repo \== '', exists_directory(Repo),
+            rv_git_head(Repo, TargetHead), TargetHead == RevA,
+            rv_git_head(WR, WorkHead), WorkHead == RevA
+        ->  B = true, D = 'dry-run left target repository at its revision'
+        ;   B = false,
+            D = 'dry-run closure disagrees with target or work repository evidence'
+        )
+    ;   B = true, D = 'not a dry run'
+    ),
+    rv_add(C0, 'dry_run_evidence', B, D, C1).
+
+rv_git_head(Repo, Head) :-
+    rv_git_shell(Repo, 'rev-parse HEAD', Exit, Codes),
+    Exit =:= 0,
+    atom_codes(Text0, Codes),
+    catch(rv_trim(Text0, Head), _, fail),
+    atom(Head), Head \== ''.
 
 rv_check_repo_bundle(Dir, C0, C1) :-
     rv_run_file(Dir, 'report.json', RF),

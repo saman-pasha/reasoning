@@ -105,6 +105,16 @@ test files and dependency/build manifests. `acceptance` runs the base
 `test_cmd` plus extra commands/named `{cmd, expect_exit}` checks before commit
 through a generated wrapper, recording per-check logs and pass/fail in
 `acceptance.json`; any failed check fails the task and skips commit.
+`dry_run: true` / `patch_only: true` (or Workflow option `dry_run(true)`)
+requires a clean target repository, clones it to `<artifacts>/work/repo`,
+maps the workspace and relative `write_dir` into the clone, and runs the
+bundle, tests and acceptance checks there without committing. The target
+repository is left untouched; closure/charter/quality record `dry_run`,
+`target_unchanged`, `work_repo`, `workspace`, `target_workspace`,
+`patch_apply_dir` (empty for repo root, relative subdirectory otherwise) and
+`git_committed: false`. The generated `changes.patch` applies to the target
+repository root with `git apply`, or under `patch_apply_dir` for a
+subdirectory workspace.
 `POST /v1/bugyguard/task` is the endpoint route.
 
 Task bundles: `coding/workflow/bugyguard_tasks.pl -- --file bundle.json`

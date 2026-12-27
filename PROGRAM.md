@@ -1035,6 +1035,31 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   Unit tests apply generated patches to clean copies for new, replaced and
   embedded files, bundles and repo tasks, check disabled no-workspace
   artifacts, and verify review patch checks.
+- **Bugyguard repository task dry-run (VP-26, 2026-12-28)**: repository task
+  specs accept `dry_run` (or `patch_only`) and `workflow_repo_task_run/3`
+  accepts `dry_run(Bool)`. A dry run requires a clean target repository,
+  clones it under `<artifacts>/work/repo`, removes the clone's origin remote,
+  maps the workspace (and relative `write_dir`) into the clone, runs the
+  bundle, tests and acceptance checks there without committing, and leaves
+  the target repository untouched; closure `task.json`/charter/quality record
+  `dry_run`, `target_unchanged`, `work_repo`, `workspace`,
+  `target_workspace`, `patch_apply_dir` and `git_committed: false`, and the
+  endpoint returns those fields at top level while the CLI prints dry-run/
+  target-unchanged status. `changes.patch` applies to the target repository
+  root (or the subdirectory named by `patch_apply_dir`, for `write_dir`
+  subdirectories). Independent review adds `dry_run_evidence` checking target
+  HEAD/revision equality and clone evidence. Dirty repositories are refused
+  before edits. Live endpoint check
+  (`~/cocolog-bench/bugyguard-dryrun-20261228-020928/`): dry-run root task
+  returned `ok: true`, `dry_run: true`, `target_unchanged: true`,
+  `git_committed: false`, target HEAD unchanged/clean with no generated file,
+  work clone had the file, patch (1 file, 1622 bytes) applied cleanly to a
+  fresh clone and passed the task test, review accepted 34/34 checks including
+  `dry_run_evidence`, `patch_closure`, `bundle:patch_artifact`; subdirectory
+  dry-run recorded `patch_apply_dir: sub` and its patch applied under `sub/`
+  reproducing the file. Tests cover clean target/unchanged HEAD/clean status,
+  review, patch handoff, subdirectory mapping, dirty refusal and normal
+  non-dry-run behavior.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

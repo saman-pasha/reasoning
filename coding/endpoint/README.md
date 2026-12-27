@@ -311,17 +311,26 @@ either `prompt` or a non-empty `tasks` list; optional `write_dir`, `revision`
 (extract matching NOTDONE item), task options (`name`, `method`, `repairs`,
 `targets`, `charter`, `sheets`, `paths`, `replace`, `embed`, reasoning/edge
 budgets), `acceptance` (list of command strings or named `{cmd, expect_exit}`
-checks), `commit_message`, `rollback_on_failure`. Reply: `tool: bugyguard`,
+checks), `commit_message`, `rollback_on_failure`, `dry_run` / `patch_only`.
+A dry run requires a clean target repository, clones it under
+`<artifacts>/work/repo`, runs the bundle/tests/acceptance there without
+committing, and leaves the target repository untouched; closure and quality
+record `dry_run`, `target_unchanged`, `work_repo`, `workspace`,
+`target_workspace` and `patch_apply_dir`, and `changes.patch` applies to the
+target repository root or under `patch_apply_dir`. Reply: `tool: bugyguard`,
 `kind: repo-task`, `ok`, `task_id`, `objective`, `repository`,
 `revision_before`/`revision_after`, `branch_before`/`branch_after`,
 `selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
-`rolled_back`, `git_committed`, `git`, `patch`, `charter`, `discovery`,
+`rolled_back`, `git_committed`, `git`, `patch`, `dry_run`,
+`target_unchanged`, `work_repo`, `workspace`, `target_workspace`,
+`patch_apply_dir`, `charter`, `discovery`,
 `acceptance`, `closure`, `error`, `quality`, `tokens`, `total_seconds`,
 `artifacts`. Artifacts include `charter.json`, `selection.json`,
 `discovery.json` (tracked count, symbols, target files, related files, test
 files, manifests), `acceptance.json` (per-check command, exit, expect_exit,
 pass, log, log_chars, log_tail), `changes.patch` / `patch.json`, `task.json`
-closure embedding `patch`, plus bundle/task/git/test/rollback evidence. The CLI equivalent is
+closure embedding `patch`, plus bundle/task/git/test/rollback evidence;
+dry runs keep the work clone under `work/repo` for independent review. The CLI equivalent is
 `coding/workflow/bugyguard_task.pl -- --file TASK.json`.
 
 ## Bugyguard independent review route: `POST /v1/bugyguard/review`

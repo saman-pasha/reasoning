@@ -24,11 +24,13 @@ workflow_repo_task_run(Spec, Options, Report) :-
     rt_out_dir(Options, Out),
     wp_ensure_dir(Out),
     rt_prepare(Spec, Options, Out, Prep),
-    (   Prep = prep_error(Id, Obj, Repo, Error)
-    ->  rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report)
+    (   Prep = prep_error(Id, Obj, Repo, DryJ, Error)
+    ->  rt_fail_report(TStart, Out, Id, Obj, Repo, DryJ, Error, Report)
     ;   Prep = prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                   BundleJson, BundleOpts, GitBefore, Selection, AccInfo),
-        catch(rt_discover(Repo, WriteDir, Spec, BundleJson, DiscoveryJson), _,
+                   BundleJson, BundleOpts, GitBefore, Selection, AccInfo,
+                   RunInfo),
+        wp_json_get(RunInfo, target_workspace, WriteDir, TargetWorkspace),
+        catch(rt_discover(Repo, TargetWorkspace, Spec, BundleJson, DiscoveryJson), _,
               DiscoveryJson = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]])),
         wp_write_json_file(Out, 'discovery.json', DiscoveryJson),
         catch(workflow_bundle_run(BundleJson, BundleOpts, BR), E,
@@ -48,10 +50,10 @@ workflow_repo_task_run(Spec, Options, Report) :-
         rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                          BundleJson, Selection, DiscoveryJson,
                          AcceptanceJson, GitBefore, GitAfter, Pass, BQ,
-                         BUsage, TStart, Report)
+                         BUsage, RunInfo, TStart, Report)
     ).
 
-rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report) :-
+rt_fail_report(TStart, Out, Id, Obj, Repo, DryJ, Error, Report) :-
     get_time(TEnd),
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
@@ -61,32 +63,34 @@ rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report) :-
     NoDiscovery = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]]),
     NoAcceptance = json([configured- @(false), checks-[], count-0,
                          passed-0, failed-0, pass- @(false)]),
+    NoRun = json([dry_run-DryJ, work_repo-'', target_workspace-'',
+                  workspace-'', patch_apply_dir-'']),
     wp_write_json_file(Out, 'discovery.json', NoDiscovery),
     wp_write_json_file(Out, 'acceptance.json', NoAcceptance),
     rt_write_closure(Out, Id, Obj, Repo, '', '', '', json([]), @(null),
                      NoDiscovery, NoAcceptance, GitEmpty, GitEmpty, false,
-                     BQ, Zero, TotalSec, Error, QualityJson),
+                     BQ, Zero, TotalSec, Error, NoRun, QualityJson),
     Report = wp_report(false, QualityJson, Zero, repo_task, TotalSec, Out).
 
 rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                  BundleJson, Selection, DiscoveryJson, AcceptanceJson,
-                 GitBefore, GitAfter, Pass, BQ, Usage, TStart, Report) :-
+                 GitBefore, GitAfter, Pass, BQ, Usage, RunInfo, TStart, Report) :-
     get_time(TEnd),
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
     rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                      BundleJson, Selection, DiscoveryJson, AcceptanceJson,
                      GitBefore, GitAfter, Pass, BQ, Usage, TotalSec, '',
-                     QualityJson),
+                     RunInfo, QualityJson),
     Report = wp_report(Pass, QualityJson, Usage, repo_task, TotalSec, Out).
 
 rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                  Selection, DiscoveryJson, AcceptanceJson, GitBefore, GitAfter,
-                 Pass, BQ, Usage, TotalSec, Error, QualityJson) :-
+                 Pass, BQ, Usage, TotalSec, Error, RunInfo, QualityJson) :-
     wp_bool_json(Pass, PassJ),
     rt_quality(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                Selection, DiscoveryJson, AcceptanceJson, GitBefore, GitAfter,
-               PassJ, BQ, Usage, TotalSec, Error, QualityJson),
+               PassJ, BQ, Usage, TotalSec, Error, RunInfo, QualityJson),
     wp_json_get(QualityJson, revision_before, '', HeadB),
     wp_json_get(QualityJson, revision_after, '', HeadA),
     wp_json_get(QualityJson, branch_before, '', BranchB),
@@ -100,21 +104,35 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
     wp_json_get(QualityJson, rolled_back, @(false), RolledBack),
     wp_json_get(QualityJson, tasks_requested, 0, Req),
     wp_json_get(QualityJson, tasks_completed, 0, Comp),
+    wp_json_get(QualityJson, dry_run, @(false), DryJ),
+    wp_json_get(QualityJson, work_repo, '', WorkRepo),
+    wp_json_get(QualityJson, target_workspace, '', TargetWorkspace),
+    wp_json_get(QualityJson, patch_apply_dir, '', ApplyDir),
+    wp_json_get(QualityJson, target_unchanged, @(false), TargetUnchangedJ),
     Charter = json([tool-bugyguard, kind-'repo-task', task_id-Id,
                     objective-Obj, repository-Repo,
                     revision_before-HeadB, branch_before-BranchB,
                     status_before-StatusB, workspace-WriteDir,
+                    dry_run-DryJ, work_repo-WorkRepo,
+                    target_workspace-TargetWorkspace,
+                    patch_apply_dir-ApplyDir,
+                    target_unchanged-TargetUnchangedJ,
                     test_cmd-TestCmd, commit_message-CommitMsg,
                     selection-Selection, discovery-DiscoveryJson,
                     acceptance-AcceptanceJson, patch-PatchJson,
                     tasks_requested-Req, tasks_completed-Comp]),
     wp_write_json_file(Out, 'charter.json', Charter),
     wp_write_json_file(Out, 'selection.json', Selection),
+    rt_closure_artifacts(DryJ, ArtifactsJson),
     TaskJson = json([tool-bugyguard, kind-'repo-task', task_id-Id,
                      objective-Obj, repository-Repo,
                      revision_before-HeadB, revision_after-HeadA,
                      branch_before-BranchB, branch_after-BranchA,
                      status_before-StatusB, status_after-StatusA,
+                     dry_run-DryJ, work_repo-WorkRepo,
+                     target_workspace-TargetWorkspace,
+                     patch_apply_dir-ApplyDir,
+                     target_unchanged-TargetUnchangedJ,
                      selection-Selection, discovery-DiscoveryJson,
                      acceptance-AcceptanceJson, pass-PassJ,
                      bundle_pass-PassJ, test_pass-TestPass,
@@ -122,23 +140,12 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                      commit_message-CommitMsg, git-GitOut,
                      patch-PatchJson,
                      tokens-Usage, total_seconds-TotalSec, error-Error,
-                     artifacts-json([charter-'charter.json',
-                                     selection-'selection.json',
-                                     discovery-'discovery.json',
-                                     acceptance-'acceptance.json',
-                                     bundle_report-'report.json',
-                                     tests-'tests.json',
-                                     tests_log-'tests.log',
-                                     tasks-'tasks/',
-                                     git-'git.json',
-                                     rollback-'rollback.json',
-                                     patch-'changes.patch',
-                                     patch_metadata-'patch.json'])]),
+                     artifacts-ArtifactsJson]),
     wp_write_json_file(Out, 'task.json', TaskJson).
 
 rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
            Selection, DiscoveryJson, AcceptanceJson, GitBefore, GitAfter,
-           PassJ, BQ, Usage, TotalSec, Error, QualityJson) :-
+           PassJ, BQ, Usage, TotalSec, Error, RunInfo, QualityJson) :-
     wp_json_get(GitBefore, head, '', HeadB),
     wp_json_get(GitBefore, branch, '', BranchB),
     wp_json_get(GitBefore, status, [], StatusB),
@@ -159,9 +166,22 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
     wp_json_get(AcceptanceJson, count, 0, AccCount),
     wp_json_get(AcceptanceJson, failed, 0, AccFailed),
     rt_patch_json(Out, PatchOut),
+    ( HeadA \== '', HeadB == HeadA, BranchB == BranchA, StatusB == StatusA
+    -> TargetUnchanged = true
+    ; TargetUnchanged = false
+    ),
+    wp_bool_json(TargetUnchanged, TargetUnchangedJ),
+    wp_json_get(RunInfo, dry_run, @(false), DryJ),
+    wp_json_get(RunInfo, work_repo, '', WorkRepo),
+    wp_json_get(RunInfo, target_workspace, '', TargetWorkspace),
+    wp_json_get(RunInfo, patch_apply_dir, '', ApplyDir),
     ( BQ = json(_) -> BundlePass = PassJ ; BundlePass = @(false) ),
     QualityJson = json([pass-PassJ, kind-'repo-task', task_id-Id,
                         objective-Obj, repository-Repo, workspace-WriteDir,
+                        dry_run-DryJ, work_repo-WorkRepo,
+                        target_workspace-TargetWorkspace,
+                        patch_apply_dir-ApplyDir,
+                        target_unchanged-TargetUnchangedJ,
                         revision_before-HeadB, revision_after-HeadA,
                         branch_before-BranchB, branch_after-BranchA,
                         status_before-StatusB, status_after-StatusA,
@@ -192,6 +212,21 @@ rt_patch_json(Out, PatchJson) :-
         wp_write_json_file(Out, 'patch.json', PatchJson)
     ).
 
+rt_closure_artifacts(DryJ, json(ArtRows)) :-
+    Base = [charter-'charter.json',
+            selection-'selection.json',
+            discovery-'discovery.json',
+            acceptance-'acceptance.json',
+            bundle_report-'report.json',
+            tests-'tests.json',
+            tests_log-'tests.log',
+            tasks-'tasks/',
+            git-'git.json',
+            rollback-'rollback.json',
+            patch-'changes.patch',
+            patch_metadata-'patch.json'],
+    ( DryJ == @(true) -> ArtRows = [work-'work/'|Base] ; ArtRows = Base ).
+
 %% ---- preparation -------------------------------------------------------
 
 rt_out_dir(Options, Out) :-
@@ -212,15 +247,24 @@ rt_prepare(Spec, Options, Out, Prep) :-
         ( R1 == '' -> RepoRaw = R2 ; RepoRaw = R1 ),
         ( RepoRaw == '' -> Repo = '' ; rt_abs_path(RepoRaw, Repo) ),
         rt_objective(Obj0, Prompt, Spec, Obj),
-        catch(rt_build(Spec, Options, Out, Id, Obj, Repo, Prep),
+        rt_request_dry_run(Spec, Options, DryRun),
+        wp_bool_json(DryRun, DryJ),
+        catch(rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun, Prep),
               rt_error(Msg),
-              Prep = prep_error(Id, Obj, Repo, Msg))
-    ;   Prep = prep_error(task, '', '', 'task must be a JSON object')
+              Prep = prep_error(Id, Obj, Repo, DryJ, Msg))
+    ;   Prep = prep_error(task, '', '', @(false), 'task must be a JSON object')
     ).
 
-rt_build(Spec, Options, Out, Id, Obj, Repo,
+rt_request_dry_run(Spec, Options, DryRun) :-
+    rt_spec_bool(Spec, dry_run, false, Dry0),
+    rt_spec_bool(Spec, patch_only, Dry0, Dry1),
+    wp_opt(Options, dry_run, none, DryOpt),
+    ( DryOpt == none -> DryRun = Dry1 ; rt_bool(DryOpt, DryRun) ).
+
+rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
          prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-              BundleJson, BundleOpts, GitBefore, Selection, AccInfo)) :-
+              BundleJson, BundleOpts, GitBefore, Selection, AccInfo,
+              RunInfo)) :-
     rt_need(Repo \== '', 'task requires "repo"'),
     rt_need(exists_directory(Repo), 'repository directory does not exist'),
     rt_need(rt_git_info(Repo, GitBefore),
@@ -234,15 +278,21 @@ rt_build(Spec, Options, Out, Id, Obj, Repo,
         ; throw(rt_error('repository revision does not match'))
         )
     ),
+    (   DryRun == true
+    ->  rt_need(wp_json_get(GitBefore, dirty, @(false), @(false)),
+                'dry_run requires a clean repository working tree')
+    ;   true
+    ),
     rt_need(Obj \== '', 'task requires "objective" or a prompt'),
     rt_spec_atom(Spec, test_cmd, '', TestCmd),
     rt_need(TestCmd \== '', 'task requires "test_cmd"'),
     rt_spec_atom(Spec, write_dir, '', WD0),
     (   WD0 == ''
-    ->  WriteDir = Repo
-    ;   rt_resolve_under(Repo, WD0, WriteDir)
+    ->  TargetWriteDir = Repo
+    ;   rt_resolve_under(Repo, WD0, TargetWriteDir)
     ),
-    wp_ensure_dir(WriteDir),
+    rt_setup_run_workspace(DryRun, Repo, Out, TargetWriteDir,
+                           WriteDir, WorkRepo, ApplyDir),
     rt_spec_atom(Spec, commit_message, '', CommitMsg),
     rt_spec_atom(Spec, select, '', Sel0),
     rt_spec_atom(Spec, notdone_select, '', Sel1),
@@ -259,9 +309,64 @@ rt_build(Spec, Options, Out, Id, Obj, Repo,
     rt_acceptance_checks(Spec, ExtraChecks),
     rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
     rt_optional_opts(Spec, Extra),
-    Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
-            test_timeout(Timeout), name(Id)|Extra],
-    append(Options, Base, BundleOpts).
+    (   DryRun == true
+    ->  Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
+                test_timeout(Timeout), name(Id), commit_message('')|Extra]
+    ;   Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
+              test_timeout(Timeout), name(Id)|Extra]
+    ),
+    append(Options, Base, BundleOpts),
+    wp_bool_json(DryRun, DryJ),
+    RunInfo = json([dry_run-DryJ, work_repo-WorkRepo,
+                    target_workspace-TargetWriteDir,
+                    workspace-WriteDir, patch_apply_dir-ApplyDir]).
+
+rt_spec_bool(Spec, Key, Default, B) :-
+    ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).
+
+rt_setup_run_workspace(false, _Repo, _Out, TargetWriteDir,
+                       WriteDir, '', '') :-
+    !,
+    WriteDir = TargetWriteDir,
+    wp_ensure_dir(WriteDir).
+rt_setup_run_workspace(true, Repo, Out, TargetWriteDir,
+                       WriteDir, WorkRepo, ApplyDir) :-
+    wp_file(Out, 'work', WorkBase),
+    wp_ensure_dir(WorkBase),
+    wp_file(WorkBase, 'repo', WorkRepo),
+    rt_rm_rf(WorkRepo),
+    codegen_shell_quote(Repo, QRepo),
+    codegen_shell_quote(WorkRepo, QWork),
+    format(atom(Cmd), 'git clone -q ~w ~w', [QRepo, QWork]),
+    catch(proc_run(Cmd, 60000, Codes, Exit), _, (Codes = [], Exit = 127)),
+    (   integer(Exit), Exit =:= 0
+    ->  true
+    ;   atom_codes(Log0, Codes), rt_trim(Log0, Log),
+        format(atom(Msg), 'dry_run clone failed: ~w', [Log]),
+        throw(rt_error(Msg))
+    ),
+    ignore(rt_git_run(WorkRepo, 'remote remove origin', 0, _)),
+    rt_work_write_dir(Repo, WorkRepo, TargetWriteDir, WriteDir, ApplyDir),
+    wp_ensure_dir(WriteDir).
+
+rt_work_write_dir(Repo, WorkRepo, TargetWriteDir, WriteDir, ApplyDir) :-
+    (   TargetWriteDir == Repo
+    ->  WriteDir = WorkRepo, ApplyDir = ''
+    ;   atom_concat(Repo, Suffix, TargetWriteDir),
+        atom_concat('/', Rel, Suffix),
+        Rel \== ''
+    ->  ApplyDir = Rel,
+        atom_concat(WorkRepo, Suffix, WriteDir)
+    ;   throw(rt_error('dry_run requires write_dir inside the repository'))
+    ).
+
+rt_rm_rf(Path) :-
+    (   ( exists_directory(Path) ; exists_file(Path) )
+    ->  codegen_shell_quote(Path, QPath),
+        format(atom(Cmd), 'rm -rf ~w', [QPath]),
+        catch(proc_run(Cmd, 30000, _, _), _, true)
+    ;   true
+    ).
 
 rt_need(Goal, Msg) :-
     ( catch(Goal, _, fail) -> true ; throw(rt_error(Msg)) ).
