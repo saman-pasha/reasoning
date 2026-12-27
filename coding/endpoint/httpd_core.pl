@@ -3708,7 +3708,7 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_get(Quality, written, [], Written),
     ep_code_files(TransRows, Files),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.3.0',
+    ResponseJson = json([tool-bugyguard, version-'0.4.0',
                          ok-PassJ, prompt-Prompt, method-Method,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,

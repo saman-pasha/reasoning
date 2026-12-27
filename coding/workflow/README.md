@@ -34,7 +34,8 @@ only for knowledge acquisition. Example and fields are in
 
 `run_prompt.pl` writes `knowledge.json`, `formal_representation.json`,
 `transformations.json`, `proof.json`, `execution.json`, `counterexamples/`,
-`evidence.json`, `counterexample_analysis.json`, `report.json`, and the source files for the
+`evidence.json`, `workspace_verification.json` (when `--write-dir` is set),
+`counterexample_analysis.json`, `report.json`, and the source files for the
 requested targets (`--targets cocolog,python,c`). `evidence.json` records fact
 statuses `proposed`/`supported`/`verified`/`rejected`.
 

@@ -194,7 +194,8 @@ Body: `prompt` (or `messages`), optional `language` or `targets`
 `write_dir` (also write generated sources into that workspace directory).
 Reply: `tool: bugyguard`, `ok`, `method`, `quality` (proof/execution/transformations),
 `tokens`, `total_seconds`, `artifacts` directory, `evidence` statuses
-(proposed/supported/verified/rejected), and `files` with
+(proposed/supported/verified/rejected), `workspace_verification` /
+`workspace_pass` when `write_dir` is used, and `files` with
 `file`, `language`, `source`. A free-form prompt without a signature line
 first gets a model-extracted task charter (`charter.json`, status proposed)
 that feeds the planning rules. Artifacts go to `CODING_ENDPOINT_CODE_DIR`

@@ -35,6 +35,7 @@
 :- use_module('coding/ir/program.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
+:- use_module(library(process)).
 :- use_module(library(reasoning/live)).
 
 :- dynamic wp_last/6.
@@ -288,27 +289,38 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       edge_check-done_in_knowledge_stage]),
     wp_targets_sources(Targets, Name, Program, Out, WriteDir, SourceRows),
     wp_written_rows(SourceRows, WrittenRows),
+    wp_verify_workspace(WriteDir, Targets, Program, Calls, Refs,
+                        SourceRows, Out, WorkspaceRows, WorkspacePass,
+                        WorkspaceWrongs),
     wp_execute_targets(Targets, Program, Calls, Refs, Out,
                        ExecRows, ExecPass, ExecWrongs),
     wp_bool_json(ExecPass, ExecPassJ),
     ExecutionJson = json([stage-execution, pass-ExecPassJ,
                           calls-NExamples, targets-ExecRows,
                           wrong_cases-ExecWrongs]),
-    (   ProofPass == true, ExecPass == true -> AllPass = true ; AllPass = false ),
-    wp_save_wrongs(Out, ExecWrongs, SavedWrongs),
+    (   ProofPass == true, ExecPass == true, WorkspacePass == true
+    ->  AllPass = true
+    ;   AllPass = false
+    ),
+    append(ExecWrongs, WorkspaceWrongs, AllWrongs),
+    wp_save_wrongs(Out, AllWrongs, SavedWrongs),
     length(SavedWrongs, NCes),
     AnalysisJson = json([preserved-SavedWrongs,
                          execution_wrongs-ExecWrongs,
+                         workspace_wrongs-WorkspaceWrongs,
                          repairs_in_knowledge_rounds-LogJson,
                          unresolved_faults-[],
                          count-NCes]),
     wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms, EvidenceJson),
+    wp_bool_json(WorkspacePass, WorkspacePassJ),
     wp_quality_pass_json(AllPass, PassJ),
     QualityJson = json([
         pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
         execution_pass-ExecPassJ, examples-NExamples,
         transformations-SourceRows, execution-ExecRows,
         written-WrittenRows, write_dir-WriteDir,
+        workspace_verification-WorkspaceRows,
+        workspace_pass-WorkspacePassJ,
         evidence-EvidenceJson, model_seconds-ModelSec
     ]),
     get_time(TEnd),
@@ -329,6 +341,10 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         wp_write_json_file(Out, 'transformations.json', TransformJson),
         wp_write_json_file(Out, 'proof.json', ProofJson),
         wp_write_json_file(Out, 'execution.json', ExecutionJson),
+        wp_write_json_file(Out, 'workspace_verification.json',
+            json([stage-workspace_verification,
+                  pass-WorkspacePassJ, targets-WorkspaceRows,
+                  wrong_cases-WorkspaceWrongs])),
         wp_write_json_file(Out, 'counterexample_analysis.json', AnalysisJson),
         wp_write_json_file(Out, 'evidence.json', EvidenceJson),
         wp_write_json_file(Out, 'report.json',
@@ -338,6 +354,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       formal_representation-'formal_representation.json',
                       transformations-'transformations.json',
                       proof-'proof.json', execution-'execution.json',
+                      workspace_verification-'workspace_verification.json',
                       evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       counterexample_analysis-'counterexample_analysis.json'])]))
@@ -628,6 +645,123 @@ wp_evidence_failed(Faults, json([provenance-model,
                                  counts-Counts])) :-
     length(Faults, N),
     Counts = json([proposed-0, supported-0, verified-0, rejected-N]).
+
+%% ---- workspace verification -------------------------------------------
+%%
+%% When write_dir is given, the actual files in the workspace are run on
+%% the example calls via the compiler drivers (not the IR's temporary
+%% re-writing), and compared with the reference outcomes.
+
+wp_verify_workspace('', _, _, _, _, _, _, [], true, []) :- !.
+wp_verify_workspace(_WriteDir, Targets, Program, Calls, Refs, SourceRows,
+                    Out, Rows, Pass, Wrongs) :-
+    findall(Row-WrongT,
+            ( member(T, Targets),
+              wp_verify_workspace_target(T, Program, Calls, Refs,
+                                         SourceRows, Row, WrongT)
+            ),
+            RW),
+    findall(R, ( member(R-_, RW), R = R ), Rows0),
+    findall(W, ( member(_-Ws, RW), member(W, Ws) ), Wrongs),
+    (   Rows0 == []
+    ->  Rows = [], Pass = true
+    ;   findall(1, ( member(R, Rows0), wp_json_get(R, pass, @(false), @(true)) ), Ps),
+        length(Ps, NP), length(Rows0, NR),
+        ( NP =:= NR -> Pass = true ; Pass = false ),
+        Rows = Rows0
+    ),
+    (   Out == '' -> true
+    ;   wp_bool_json(Pass, PassJ),
+        wp_write_json_file(Out, 'workspace_verification.json',
+            json([stage-workspace_verification,
+                  pass-PassJ, targets-Rows,
+                  wrong_cases-Wrongs]))
+    ).
+
+wp_verify_workspace_target(T, Program, Calls, Refs, SourceRows,
+                           json([target-T, pass-PassJ, cases_right-Right,
+                                 cases_total-Total, file-File, detail-Detail]),
+                           Wrongs) :-
+    (   member(Row, SourceRows),
+        wp_json_get(Row, target, none, T),
+        wp_json_get(Row, written, '', Written), Written \== '',
+        wp_json_get(Row, ok, no, Ok0), Ok0 == @(true)
+    ->  wp_verify_written_file(T, Written, Program, Calls, Refs,
+                               File, Right, Total, Detail, Wrongs, Pass)
+    ;   Right = 0, Total = 0, File = '', Detail = 'no written file',
+        Wrongs = [], Pass = false
+    ),
+    (   Pass == true -> PassJ = @(true) ; PassJ = @(false) ).
+
+wp_verify_written_file(T, Written, Program, Calls, Refs, File, Right, Total,
+                       Detail, Wrongs, Pass) :-
+    length(Calls, Total),
+    catch(read_file_to_codes(Written, Codes), _, fail),
+    wp_file_base(Written, File),
+    c_temp_dir(bugyguard_verify, Dir),
+    wp_file(Dir, File, Copy),
+    write_file_from_codes(Copy, Codes),
+    (   T == python
+    ->  program_python_driver(Program, File, Calls, Driver),
+        wp_file(Dir, 'driver.py', DriverFile),
+        wp_write_atom(DriverFile, Driver),
+        format(atom(Cmd), 'cd ~w && python3 -I -B driver.py',
+               [Dir])
+    ;   T == c
+    ->  program_c_driver(Program, File, Calls, Driver),
+        wp_file(Dir, 'driver.c', DriverFile),
+        wp_write_atom(DriverFile, Driver),
+        format(atom(Cmd),
+               'cd ~w && clang -std=c17 -O2 -o driver driver.c -lm && ./driver',
+               [Dir])
+    ;   T == cocolog
+    ->  program_cocolog_driver(Program, File, Calls, Driver),
+        wp_file(Dir, 'driver.pl', DriverFile),
+        wp_write_atom(DriverFile, Driver),
+        current_prolog_flag(executable, Exe),
+        format(atom(Cmd), 'cd ~w && ~w -s driver.pl', [Dir, Exe])
+    ),
+    catch(proc_run(Cmd, 120000, OutCodes, Exit), E,
+          ( OutCodes = [], Exit = error(E) )),
+    atom_codes(OutText, OutCodes),
+    (   Exit == 0
+    ->  catch(pgr_outcomes(OutCodes, Calls, Pairs), _, fail),
+        (   nonvar(Pairs)
+        ->  wp_compare_outcomes(Refs, Pairs, T, Right, Total, Wrongs),
+            Detail = ''
+        ;   Right = 0, Wrongs = [], Detail = 'driver output not readable'
+        )
+    ;   Right = 0, Wrongs = [],
+        format(atom(Detail), 'workspace run exit ~w: ~w', [Exit, OutText])
+    ),
+    ( Right =:= Total, Total > 0 -> Pass = true
+    ; Right =:= Total, Calls == [] -> Pass = true
+    ; Pass = false
+    ),
+    c_clean_dir(Dir).
+
+wp_compare_outcomes(Refs, Pairs, T, Right, Total, Wrongs) :-
+    length(Refs, Total),
+    findall(W,
+            ( member(Id-Exp, Refs),
+              ( memberchk(Id-Got, Pairs) -> true ; Got = missing ),
+              \+ wp_outcome_same(Exp, Got),
+              format(atom(W), 'workspace ~w call ~w want ~q got ~q',
+                     [T, Id, Exp, Got])
+            ),
+            Wrongs),
+    length(Wrongs, NW),
+    Right is Total - NW.
+
+wp_file_base(Path, Base) :-
+    atom_codes(Path, Cs),
+    reverse(Cs, R), take_until_slash(R, RB), reverse(RB, B), atom_codes(Base, B).
+take_until_slash([47|_], []) :- !.
+take_until_slash([C|Cs], [C|Out]) :- take_until_slash(Cs, Out).
+take_until_slash([], []).
+
+wp_pass_json(true, @(true)) :- !.
+wp_pass_json(false, @(false)).
 
 %% ---- live stats delta --------------------------------------------------
 

@@ -723,6 +723,15 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `workspace/is_positive.py` (1,381 bytes) which imported and passed
   `[-2,0,3] -> [false,false,true]`; artifacts in
   `~/cocolog-bench/bugyguard-write-20261228-003804/`.
+- **Bugyguard independent workspace verification (VP-4, 2026-12-28)**:
+  when `write_dir` is set, the actual written workspace files are copied to a
+  isolated verification directory, compiled/run with the language drivers on
+  the example calls, and compared with the IR reference outcomes;
+  `quality.workspace_pass` and `quality.workspace_verification` report each
+  target, and `workspace_verification.json` is an artifact. Live check:
+  `is_positive` endpoint write_dir produced `workspace_pass: true`, 7/7
+  cases in Python, artifact directory
+  `~/cocolog-bench/bugyguard-write-20261228-004127/`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
