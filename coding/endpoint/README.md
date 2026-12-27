@@ -174,16 +174,16 @@ curl -s http://127.0.0.1:8787/health
 ```
 
 
-## Direct coding route: `POST /v1/code`
+## Bugyguard coding route: `POST /v1/bugyguard/code` (alias `/v1/code`)
 
-An endpoint route that codes without an agent loop: it runs the generic
-prompt-driven workflow (`coding/workflow/prompt_workflow.pl`), where the
-model supplies facts only and the reasoning compiler writes Cocolog,
+**Bugyguard** is the endpoint route that codes without an agent loop: it
+runs the generic prompt-driven workflow (`coding/workflow/prompt_workflow.pl`),
+where the model supplies facts only and the reasoning compiler writes Cocolog,
 Python and C sources, checks proof obligations and executes the written
 programs against the reference on the examples.
 
 ```sh
-curl -s http://127.0.0.1:8787/v1/code \
+curl -s http://127.0.0.1:8787/v1/bugyguard/code \
   -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"prompt":"is_positive(n: int) -> bool: true when n is greater than 0, false otherwise.","targets":["cocolog","python","c"],"method":"derive","repairs":3,"name":"is_positive"}'
@@ -191,10 +191,12 @@ curl -s http://127.0.0.1:8787/v1/code \
 
 Body: `prompt` (or `messages`), optional `language` or `targets`
 (`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`.
-Reply: `ok`, `method`, `quality` (proof/execution/transformations),
+Reply: `tool: bugyguard`, `ok`, `method`, `quality` (proof/execution/transformations),
 `tokens`, `total_seconds`, `artifacts` directory, `evidence` statuses
 (proposed/supported/verified/rejected), and `files` with
-`file`, `language`, `source`. Artifacts go to `CODING_ENDPOINT_CODE_DIR`
+`file`, `language`, `source`. A free-form prompt without a signature line
+first gets a model-extracted task charter (`charter.json`, status proposed)
+that feeds the planning rules. Artifacts go to `CODING_ENDPOINT_CODE_DIR`
 when set, else `/tmp/coding-endpoint-code-<time>`. Model calls inside the
 route are facts/definitions for the workflow; no model writes the
 returned source.

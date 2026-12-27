@@ -1,3 +1,12 @@
+# Bugyguard program plan
+
+**Tool name: bugyguard.** Bugyguard is the reasoning-owned coding tool built
+in this repository: it receives a prompt or task charter, asks a model only
+for facts/knowledge, constructs the program or patch through reasoning and
+compiler rules, checks proof obligations and reference execution, and reports
+evidence statuses. It is not the OpenCode agent, not a generic chat-forwarding
+endpoint, and not the M benchmark harness; those remain separate.
+
 ### Integrated plan: Reasoning + PMBOK for Goals A and B
 
 I would manage this as one engineering program with two distinct outcomes, rather than two unrelated projects.
@@ -676,23 +685,35 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   (including auto-case effort), benchmark configs and local M-bench client
   configs; explicit `none`/`high` overrides remain possible but are not
   defaults.
-- **Prompt-driven workflow**: `coding/workflow/prompt_workflow.pl` runs
+- **Bugyguard prompt workflow**: `coding/workflow/prompt_workflow.pl` runs
   arbitrary function-task prompts without a hand-written task domain:
   model facts only → sheets/IR → Cocolog/Python/C sources → proof → reference
   execution → counterexamples. `run_prompt.pl` is its CLI. The endpoint's
   `workflow_derive_one/4` bridge uses the same path for method B.
-- **Direct coding endpoint**: `POST /v1/code` in
+- **Bugyguard direct coding endpoint**: `POST /v1/bugyguard/code` (alias `/v1/code`) in
   `coding/endpoint/httpd_core.pl` runs the prompt workflow and returns the
   generated sources, quality, tokens, artifacts and evidence statuses. Live
   verification with default `bonsai-9b-q2`: `is_positive(n: int) -> bool`
   returned 7/7 examples in Cocolog, Python and C in 6.26 s, one fact-only
   model call (2,155 prompt + 173 completion tokens); artifacts in
   `~/cocolog-bench/endpoint-code-test-20261228-000911/`.
-- **Fact evidence and statuses**: workflow artifacts now include
+- **Bugyguard fact evidence and statuses**: workflow artifacts now include
   `evidence.json` with `proposed`, `supported`, `verified` and `rejected`
   statuses (model definitions start proposed; definitions whose examples
   verify are supported; example facts checked by the IR reference are
   verified; contradictions/faults are rejected).
+- **Bugyguard free-form prompt charter (VP-2, 2026-12-28)**:
+  `prompt_workflow.pl` now extracts a structured task charter (`charter.json`,
+  function name/params/result/description, status proposed) for prompts
+  without a signature line, re-asks with exact faults, and feeds the
+  canonical task text to the planning rules; `coding/workflow/bugyguard.pl`
+  and `POST /v1/bugyguard/code` (alias `/v1/code`, response field
+  `tool: bugyguard`) are the named tool entry points. Live free-form prompt
+  verification: `Write a Python function is_positive that takes an integer n
+  and returns true when n > 0, false otherwise.` -> ok true, 5/5 examples in
+  Python, 2 model fact calls (charter + derive), 4,458 prompt + 3,276
+  completion tokens, 81.5 s; artifacts in
+  `~/cocolog-bench/bugyguard-free-prompt-20261228-003110/`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

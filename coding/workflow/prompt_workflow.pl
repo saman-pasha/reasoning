@@ -82,10 +82,19 @@ workflow_prompt_run(Text, Options, Report) :-
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
     wp_stats(S0),
     get_time(T0),
-    (   Method == plan
-    ->  catch(program_plan(Text, [name(Name), repairs(Repairs)], Result),
+    wp_prompt_charter(Text, Options, TaskText, CharterJson, CharterFailure),
+    (   Out == ''
+    ->  true
+    ;   CharterJson == none
+    ->  true
+    ;   wp_write_json_file(Out, 'charter.json', CharterJson)
+    ),
+    (   CharterFailure = charter_failed(CFaults)
+    ->  Result = failed(CFaults, [])
+    ;   Method == plan
+    ->  catch(program_plan(TaskText, [name(Name), repairs(Repairs)], Result),
               E, Result = failed(['workflow raised ~w'-[E]], []))
-    ;   catch(program_derive(Text, [name(Name), repairs(Repairs)], Result),
+    ;   catch(program_derive(TaskText, [name(Name), repairs(Repairs)], Result),
               E, Result = failed(['workflow raised ~w'-[E]], []))
     ),
     get_time(T1),
@@ -108,6 +117,153 @@ workflow_prompt_run(Text, Options, Report) :-
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        UsageJson, ModelSec, T0, Report)
     ).
+
+%% ---- task charter extraction ------------------------------------------
+%%
+%% A free-form prompt without a signature line is turned into one machine-
+%% readable task charter by the model (facts only). The charter is stored
+%% as proposed until the executable checks below verify its examples.
+
+wp_prompt_charter(Text, Options, TaskText, CharterJson, Failure) :-
+    (   catch(dv_task_signature(Text, _), _, fail)
+    ->  TaskText = Text,
+        CharterJson = json([mode-existing_signature, source-prompt,
+                            status-existing]),
+        Failure = none
+    ;   wp_opt(Options, charter, auto, CharterMode),
+        CharterMode == off
+    ->  TaskText = Text,
+        CharterJson = json([mode-off, source-prompt]),
+        Failure = none
+    ;   wp_charter_acquire(Text, 2, 1, none, [], TaskText, CharterJson, Outcome),
+        (   Outcome == ok
+        ->  Failure = none
+        ;   CharterJson = json([mode-extracted, source-model,
+                               status-rejected]),
+            Failure = charter_failed(['the task charter could not be read'])
+        )
+    ).
+
+wp_charter_acquire(Text, Attempts, R, _Prev, Acc, TaskText, CharterJson,
+                   Outcome) :-
+    (   R =< Attempts
+    ->  wp_charter_ask(Text, R, Acc, Reply, Faults, TaskText0, CharterJson0),
+        (   Faults == []
+        ->  TaskText = TaskText0,
+            CharterJson = CharterJson0,
+            Outcome = ok
+        ;   R1 is R + 1,
+            wp_charter_acquire(Text, Attempts, R1, Reply,
+                               [json([round-R, faults-Faults, reply-Reply])|Acc],
+                               TaskText, CharterJson, Outcome)
+        )
+    ;   TaskText = none,
+        CharterJson = none,
+        Outcome = failed
+    ).
+
+wp_charter_ask(Text, _Round, Acc, Reply, Faults, TaskText, CharterJson) :-
+    wp_charter_system(System),
+    (   Acc == []
+    ->  Prev = ''
+    ;   last(Acc, PrevJ),
+        wp_json_get(PrevJ, faults, [], Fs),
+        wp_json_get(PrevJ, reply, '', PrevReply),
+        wp_fault_lines(Fs, FT),
+        format(atom(Prev),
+               '\nYOUR LAST REPLY:\n~w\nFAULTS:\n~w\nCorrect them and reply with the JSON charter only.',
+               [PrevReply, FT])
+    ),
+    format(atom(User),
+           'Request:\n~w~n~w~n~nReply with ONE JSON object: {"name":"function_name","params":[{"name":"p","type":"int"}],"result":"int","description":"the full meaning including behavior and errors"}. Types: int, float, bool, string, list(T). No code, no markdown.',
+           [Text, Prev]),
+    (   catch(lv_ask(workflow_charter, System, User, Reply0), _, fail),
+        atom(Reply0)
+    ->  Reply = Reply0,
+        (   catch(lv_json(Reply, J), _, fail)
+        ->  wp_charter_validate(J, TaskText0, CharterJson0, Faults0),
+            (   Faults0 == []
+            ->  Faults = [],
+                TaskText = TaskText0,
+                CharterJson = CharterJson0
+            ;   Faults = Faults0, TaskText = none, CharterJson = none
+            )
+        ;   Faults = ['the reply did not read as JSON'],
+            TaskText = none, CharterJson = none
+        )
+    ;   Reply = '',
+        Faults = ['the model gave no charter reply'],
+        TaskText = none, CharterJson = none
+    ).
+
+wp_charter_system('You extract a structured task charter from a programming request. The model only supplies facts: never write implementation code. Reply with one JSON object only.').
+
+wp_charter_validate(json(Pairs), TaskText, CharterJson, Faults) :-
+    wp_json_get(json(Pairs), name, '', Name),
+    wp_json_get(json(Pairs), params, [], Params),
+    wp_json_get(json(Pairs), result, '', Result),
+    wp_json_get(json(Pairs), description, '', Desc),
+    findall(F, ( wp_charter_fault(json(Pairs), Name, Params, Result, Desc, F) ), Faults0),
+    (   Faults0 == []
+    ->  wp_charter_task_text(Name, Params, Result, Desc, TaskText),
+        CharterJson = json([mode-extracted, source-model, status-proposed,
+                            name-Name, params-Params, result-Result,
+                            description-Desc, task-TaskText]),
+        Faults = []
+    ;   TaskText = none, CharterJson = none, Faults = Faults0
+    ).
+wp_charter_validate(_, none, none, ['the charter must be a JSON object']).
+
+wp_fault_lines([], '-') :- !.
+wp_fault_lines(Faults, Text) :-
+    findall(L, ( member(F, Faults), format(atom(L), '- ~w', [F]) ), Ls),
+    atomic_list_concat(Ls, '\n', Text).
+
+wp_charter_fault(_, Name, _, _, _, F) :-
+    \+ wp_charter_name_ok(Name),
+    F = 'name must be a lower-case function name'.
+wp_charter_fault(_, _, Params, _, _, F) :-
+    \+ wp_charter_params_ok(Params),
+    F = 'params must be a list of {"name", "type"} objects with valid types'.
+wp_charter_fault(_, _, _, Result, _, F) :-
+    \+ wp_charter_type_ok(Result),
+    F = 'result must be a valid type (int, float, bool, string, list(T))'.
+wp_charter_fault(_, _, _, _, Desc, F) :-
+    \+ ( atom(Desc), Desc \== '' ),
+    F = 'description must be a non-empty sentence'.
+
+wp_charter_name_ok(Name) :-
+    atom(Name), atom_codes(Name, [C|Cs]),
+    C >= 0'a, C =< 0'z,
+    forall(member(D, Cs),
+           ( D >= 0'a, D =< 0'z ; D >= 0'0, D =< 0'9 ; D =:= 0'_ )).
+
+wp_charter_params_ok(Params) :-
+    is_list(Params),
+    forall(member(P, Params), wp_charter_param_ok(P)).
+
+wp_charter_param_ok(json(Ps)) :-
+    memberchk(name-N, Ps), wp_charter_name_ok(N),
+    memberchk(type-T, Ps), wp_charter_type_ok(T).
+
+wp_charter_type_ok(T) :-
+    atom(T),
+    ( memberchk(T, [int, float, bool, string])
+    ; atom_concat('list(', Rest, T),
+      atom_concat(Inner, ')', Rest),
+      Inner \== '',
+      wp_charter_type_ok(Inner)
+    ).
+
+wp_charter_task_text(Name, Params, Result, Desc, Text) :-
+    findall(Part,
+            ( member(json(Ps), Params),
+              memberchk(name-N, Ps), memberchk(type-T, Ps),
+              format(atom(Part), '~w: ~w', [N, T])
+            ),
+            Parts),
+    atomic_list_concat(Parts, ', ', ArgText),
+    format(atom(Text), '~w(~w) -> ~w: ~w', [Name, ArgText, Result, Desc]).
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                  Targets, Out, UsageJson, ModelSec, TStart, Report) :-

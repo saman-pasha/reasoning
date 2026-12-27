@@ -1,6 +1,6 @@
 # The two goals
 
-Program plan, WBS, risks, scorecard and milestones: [PROGRAM.md](PROGRAM.md).
+Program plan, WBS, risks, scorecard and milestones for the **bugyguard** tool: [PROGRAM.md](PROGRAM.md).
 
 Written 2026-12-22, at reasoning 2.101.0, from the owner's words; the evidence
 through 2.107.0, and the benchmark's second round (2026-12-24):

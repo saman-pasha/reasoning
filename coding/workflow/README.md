@@ -1,4 +1,4 @@
-# coding/workflow — general reasoning workflow in Cocolog
+# coding/workflow — bugyguard, the general reasoning coding tool in Cocolog
 
 A **prompt-driven** six-stage reasoning workflow. Any task prompt that
 describes a function task (the task text `coding/plan` already reads, e.g.
@@ -26,7 +26,7 @@ session through the reasoning endpoint uses the same generic workflow.
     --out /tmp/prompt-wf --method derive --repairs 2
 ```
 
-The endpoint exposes the same prompt path at `POST /v1/code`
+The endpoint exposes the same prompt path as bugyguard at `POST /v1/bugyguard/code` (alias `/v1/code`)
 (`coding/endpoint/httpd_core.pl`): it runs `workflow_prompt_run/3` and
 returns the generated source files in its JSON reply, with the model used
 only for knowledge acquisition. Example and fields are in
@@ -37,6 +37,8 @@ only for knowledge acquisition. Example and fields are in
 `evidence.json`, `counterexample_analysis.json`, `report.json`, and the source files for the
 requested targets (`--targets cocolog,python,c`). `evidence.json` records fact
 statuses `proposed`/`supported`/`verified`/`rejected`.
+
+`bugyguard.pl` is the tool's CLI; `run_prompt.pl` is kept as an alias. A free-form prompt without a signature line first gets a model-extracted `charter.json` (function, types, description; status `proposed`) and is then converted to the canonical task text planning uses.
 
 The older domain-adapter engine (`workflow.pl` + `domains/*.pl`) is kept as
 concrete state-machine examples (`btree`, `counter`, `mvccs`, ...) and

@@ -3644,7 +3644,7 @@ ep_responses_sse([Type-Event|Events], Codes) :-
     ep_responses_sse(Events, Rest),
     append(D, Rest, Codes).
 
-%% ---- direct coding route: POST /v1/code --------------------------------
+%% ---- bugyguard coding route: POST /v1/bugyguard/code (/v1/code alias) --
 %%
 %% An endpoint that codes: a prompt goes through the prompt-driven general
 %% workflow (coding/workflow/prompt_workflow.pl). The model answers facts
@@ -3706,7 +3706,8 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_get(Quality, transformations, [], TransRows),
     ep_code_files(TransRows, Files),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([ok-PassJ, prompt-Prompt, method-Method,
+    ResponseJson = json([tool-bugyguard, version-'0.2.0',
+                         ok-PassJ, prompt-Prompt, method-Method,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
                          files-Files]).
@@ -3884,3 +3885,11 @@ httpd_page('/v1/code', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
 httpd_page('/v1/code', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+
+httpd_page('/v1/bugyguard/code', Request, Reply) :-
+    Request = request(post, _, _, _, _, _),
+    ep_code_page(Request, Reply).
+httpd_page('/v1/bugyguard/code', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/v1/bugyguard/code', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).

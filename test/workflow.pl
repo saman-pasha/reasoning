@@ -27,7 +27,7 @@
 main :-
     forall(member(S, [btree_workflow, btree_obligations, counter_workflow,
                       faulty_repair, knowledge_validation, knowledge_stub,
-                      workflow_tasks, prompt_workflow, cli]),
+                      workflow_tasks, prompt_workflow, prompt_charter, cli]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
     checks_done.
@@ -360,6 +360,43 @@ knowledge_stub :-
     check('workflow state used the acquired max', Max2, 10),
     retractall(reason_live_stub(_, _, _)).
 
+%% ---- free-form prompt charter extraction ------------------------------
+
+prompt_charter :-
+    section('bugyguard free-form prompt -> task charter -> code'),
+    no_model,
+    scratch(Dir),
+    Charter = '{"name":"double","params":[{"name":"n","type":"int"}],"result":"int","description":"twice n."}',
+    Sheet = '{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('Write a function that doubles',
+                             workflow_charter, Charter)),
+    assertz(reason_live_stub('double(n: int)', plan, Sheet)),
+    workflow_prompt_run('Write a function that doubles an integer.',
+                        [out(Dir), method(plan), name(double), repairs(0)],
+                        Report),
+    Report = wp_report(Pass, Q, Usage, model, _, _),
+    check('bugyguard free-form prompt passes', Pass, true),
+    wf_json_get(Q, pass, no, QP),
+    check('bugyguard free-form quality pass', QP, @(true)),
+    wf_json_get(Usage, calls, 0, Calls),
+    check('bugyguard charter + plan made two fact calls', Calls, 2),
+    wf_t_file(Dir, 'charter.json', CF),
+    wf_t_json(CF, CJ),
+    wf_json_get(CJ, mode, no, Mode),
+    wf_json_get(CJ, status, no, Status),
+    wf_json_get(CJ, task, no, TaskText),
+    check('charter is model-extracted and proposed',
+          Mode-Status, extracted-proposed),
+    check('charter canonical task fed to planning', TaskText,
+          'double(n: int) -> int: twice n.'),
+    wf_t_all_files(Dir, ['charter.json', 'knowledge.json',
+                         'formal_representation.json', 'evidence.json',
+                         'double.pl', 'double.py', 'double.c'], FilesYes),
+    check('bugyguard wrote charter, evidence and three sources',
+          FilesYes, yes),
+    retractall(reason_live_stub(_, _, _)).
+
 %% ---- generic prompt-driven workflow -----------------------------------
 
 prompt_workflow :-
@@ -380,9 +417,9 @@ prompt_workflow :-
     check('prompt execution in three targets passes', ExecPass, @(true)),
     wf_json_get(Usage, calls, 0, Calls),
     check('prompt knowledge acquisition called model once', Calls, 1),
-    wf_t_all_files(Dir, ['knowledge.json', 'formal_representation.json',
-                         'transformations.json', 'proof.json',
-                         'execution.json', 'evidence.json',
+    wf_t_all_files(Dir, ['charter.json', 'knowledge.json',
+                         'formal_representation.json', 'transformations.json',
+                         'proof.json', 'execution.json', 'evidence.json',
                          'counterexample_analysis.json',
                          'report.json', 'double.pl', 'double.py', 'double.c'],
                    FilesYes),
