@@ -3698,22 +3698,31 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_repairs(Body, Repairs),
     ep_code_name(Body, Name),
     ep_code_write_dir(Body, WriteDir),
+    ep_code_charter(Body, Charter),
+    ep_code_replace(Body, Replace),
     ep_restate_backend,
     ep_code_out_dir(Dir),
     Options = [out(Dir), method(Method), repairs(Repairs),
-               targets(Targets), name(Name), write_dir(WriteDir)],
+               targets(Targets), name(Name), write_dir(WriteDir),
+               charter(Charter), replace(Replace)],
     workflow_prompt_run(Prompt, Options, Report),
     Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
     ep_code_get(Quality, transformations, [], TransRows),
     ep_code_get(Quality, written, [], Written),
+    ep_code_get(Quality, applied, [], Applied),
+    ep_code_get(Quality, conflicts, [], Conflicts),
     ep_code_files(TransRows, Files),
+    ep_code_read_json(Dir, 'charter.json', CharterOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.4.0',
+    ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
+    ResponseJson = json([tool-bugyguard, version-'0.5.0',
                          ok-PassJ, prompt-Prompt, method-Method,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
-                         write_dir-WriteDir, written-Written,
-                         files-Files]).
+                         write_dir-WriteDir, replace-ReplaceJ,
+                         written-Written, applied-Applied,
+                         conflicts-Conflicts,
+                         charter-CharterOut, files-Files]).
 
 ep_code_prompt(Body, Prompt) :-
     (   ep_json_get(Body, prompt, P0), atom(P0), P0 \== ''
@@ -3768,6 +3777,31 @@ ep_code_write_dir(Body, Dir) :-
         Dir \== ''
     ->  true
     ;   Dir = ''
+    ).
+
+ep_code_charter(Body, Charter) :-
+    (   ep_json_get(Body, charter, J), J = json(_)
+    ->  Charter = J
+    ;   Charter = none
+    ).
+
+ep_code_replace(Body, Replace) :-
+    (   ep_json_get(Body, replace, R)
+    ->  ep_code_bool(R, Replace)
+    ;   Replace = false
+    ).
+
+ep_code_bool(@(true), true) :- !.
+ep_code_bool(true, true) :- !.
+ep_code_bool(_, false).
+
+ep_code_read_json(Dir, Name, Json) :-
+    atom_concat(Dir, '/', D1),
+    atom_concat(D1, Name, File),
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, J) ), _, fail)
+    ->  Json = J
+    ;   Json = @(null)
     ).
 
 ep_code_out_dir(Dir) :-

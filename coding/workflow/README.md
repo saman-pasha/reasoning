@@ -35,9 +35,16 @@ only for knowledge acquisition. Example and fields are in
 `run_prompt.pl` writes `knowledge.json`, `formal_representation.json`,
 `transformations.json`, `proof.json`, `execution.json`, `counterexamples/`,
 `evidence.json`, `workspace_verification.json` (when `--write-dir` is set),
+`patches/` (unified diffs when `--replace` overwrites a workspace file),
 `counterexample_analysis.json`, `report.json`, and the source files for the
 requested targets (`--targets cocolog,python,c`). `evidence.json` records fact
-statuses `proposed`/`supported`/`verified`/`rejected`.
+statuses `proposed`/`supported`/`verified`/`rejected`. A caller can supply a
+task charter with `--charter-file FILE` (or `charter(Json)` in Cocolog) to
+skip model charter extraction. Workspace writes are conflict-safe: a
+differing existing file is reported as a conflict and left untouched unless
+`--replace` is given; unchanged files are `same`. Runs append a JSON line to
+`~/.local/state/bugyguard/history.jsonl` (`--history-file FILE` to override,
+`--no-history` to disable; `BUGYGUARD_HISTORY` env works too).
 
 `bugyguard.pl` is the tool's CLI; `run_prompt.pl` is kept as an alias. A free-form prompt without a signature line first gets a model-extracted `charter.json` (function, types, description; status `proposed`) and is then converted to the canonical task text planning uses.
 

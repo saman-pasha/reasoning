@@ -13,6 +13,7 @@
 :- use_module('test/prelude.pl').
 :- use_module('coding/workflow/workflow.pl').
 :- use_module('coding/workflow/prompt_workflow.pl').
+:- use_module('coding/workflow/bugyguard.pl').
 :- use_module('coding/workflow/cases.pl').
 :- use_module('coding/workflow/domains/btree.pl').
 :- use_module('coding/workflow/domains/counter.pl').
@@ -27,7 +28,8 @@
 main :-
     forall(member(S, [btree_workflow, btree_obligations, counter_workflow,
                       faulty_repair, knowledge_validation, knowledge_stub,
-                      workflow_tasks, prompt_workflow, prompt_charter, cli]),
+                      workflow_tasks, prompt_workflow, prompt_charter,
+                      prompt_apply, cli]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
     checks_done.
@@ -61,6 +63,23 @@ wf_t_json(File, Json) :-
     read_file_to_codes(File, Codes),
     atom_codes(Atom, Codes),
     json_parse(Atom, Json).
+
+wf_t_lines(File, Lines) :-
+    read_file_to_codes(File, Codes),
+    atom_codes(Atom, Codes),
+    atom_string(Atom, Str),
+    split_string(Str, "\n", "", Raw),
+    findall(L, ( member(L, Raw), string_length(L, N), N > 0 ), Lines).
+
+wf_t_last_json_line(File, Json) :-
+    wf_t_lines(File, Lines),
+    reverse(Lines, [Last|_]),
+    json_parse(Last, Json).
+
+wf_t_has_text(File, Needle) :-
+    read_file_to_codes(File, Codes),
+    atom_codes(Atom, Codes),
+    sub_atom(Atom, _, _, _, Needle).
 
 wf_t_contains(Text, Part, R) :-
     (   sub_atom(Text, _, _, _, Part)
@@ -373,7 +392,8 @@ prompt_charter :-
                              workflow_charter, Charter)),
     assertz(reason_live_stub('double(n: int)', plan, Sheet)),
     workflow_prompt_run('Write a function that doubles an integer.',
-                        [out(Dir), method(plan), name(double), repairs(0)],
+                        [out(Dir), method(plan), name(double), repairs(0),
+                         history_file(off)],
                         Report),
     Report = wp_report(Pass, Q, Usage, model, _, _),
     check('bugyguard free-form prompt passes', Pass, true),
@@ -395,6 +415,155 @@ prompt_charter :-
                          'double.pl', 'double.py', 'double.c'], FilesYes),
     check('bugyguard wrote charter, evidence and three sources',
           FilesYes, yes),
+    scratch(DirP),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('double(n: int)', plan, Sheet)),
+    CharterJ = json([name-double, params-[json([name-n, type-int])],
+                     result-int, description-'twice n.']),
+    workflow_prompt_run('Make it double an integer.',
+                        [out(DirP), method(plan), name(double), repairs(0),
+                         charter(CharterJ), history_file(off)],
+                        ReportP),
+    ReportP = wp_report(PassP, _, UsageP, model, _, _),
+    check('provided charter workflow passes', PassP, true),
+    wf_json_get(UsageP, calls, 0, CallsP),
+    check('provided charter skips model charter extraction', CallsP, 1),
+    wf_t_file(DirP, 'charter.json', CFP),
+    wf_t_json(CFP, CJP),
+    wf_json_get(CJP, mode, no, ModeP),
+    wf_json_get(CJP, status, no, StatusP),
+    check('provided charter is caller-supported', ModeP-StatusP,
+          provided-supported),
+    scratch(DirF),
+    atom_concat(DirF, '/charter-input.json', CFPath),
+    read_file_to_codes(CFP, CFCodes),
+    write_file_from_codes(CFPath, CFCodes),
+    workflow_prompt_run('Make it double an integer.',
+                        [out(DirF), method(plan), name(double), repairs(0),
+                         charter_file(CFPath), history_file(off)],
+                        ReportF),
+    ReportF = wp_report(PassF, _, UsageF, model, _, _),
+    check('charter-file workflow passes', PassF, true),
+    wf_json_get(UsageF, calls, 0, CallsF),
+    check('charter file skips model charter extraction', CallsF, 1),
+    wf_t_file(DirF, 'charter.json', CFF),
+    wf_t_json(CFF, CJF),
+    wf_json_get(CJF, mode, no, ModeF),
+    wf_json_get(CJF, status, no, StatusF),
+    wf_json_get(CJF, task, no, TaskF),
+    check('charter file is file-supported', ModeF-StatusF,
+          charter_file-supported),
+    check('charter file canonical task fed to planning', TaskF,
+          'double(n: int) -> int: twice n.'),
+    retractall(reason_live_stub(_, _, _)).
+
+%% ---- safe workspace apply, diffs and history ---------------------------
+
+prompt_apply :-
+    section('bugyguard safe apply, diffs and run history'),
+    no_model,
+    Sheet = '{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
+    assertz(reason_live_stub('double(n: int)', plan, Sheet)),
+    scratch(Root),
+    atom_concat(Root, '/ws', Ws),
+    atom_concat(Root, '/out1', Out1),
+    atom_concat(Root, '/out2', Out2),
+    atom_concat(Root, '/out3', Out3),
+    atom_concat(Root, '/out4', Out4),
+    atom_concat(Root, '/history.jsonl', Hist),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+                        [out(Out1), write_dir(Ws), method(plan),
+                         name(double), repairs(0), history_file(Hist)],
+                        R1),
+    R1 = wp_report(Pass1, Q1, _, model, _, _),
+    check('first workspace apply passes', Pass1, true),
+    wf_json_get(Q1, applied, [], Ap1),
+    length(Ap1, NAp1),
+    check('first workspace apply wrote three files', NAp1, 3),
+    wf_t_lines(Hist, HL1),
+    length(HL1, NH1),
+    check('history appended one line', NH1, 1),
+    wf_t_last_json_line(Hist, HJ1),
+    wf_json_get(HJ1, tool, no, Tool1),
+    wf_json_get(HJ1, pass, no, PassH1),
+    wf_json_get(HJ1, version, no, VerH1),
+    wf_json_get(HJ1, applied_count, -1, ApH1),
+    wf_json_get(HJ1, conflict_count, -1, CoH1),
+    check('history entry identifies bugyguard and pass',
+          Tool1-PassH1, bugyguard-(@(true))),
+    check('history entry version and apply counts',
+          VerH1-ApH1-CoH1, '0.5.0'-3-0),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+                        [out(Out2), write_dir(Ws), method(plan),
+                         name(double), repairs(0), history_file(Hist)],
+                        R2),
+    R2 = wp_report(Pass2, Q2, _, model, _, _),
+    check('second identical apply passes', Pass2, true),
+    wf_json_get(Q2, applied, [], Ap2),
+    wf_json_get(Q2, conflicts, [], Co2),
+    wf_json_get(Q2, transformations, [], Tr2),
+    findall(St, ( member(Tr, Tr2),
+                  wf_json_get(Tr, status, none, St) ), Sts2),
+    check('identical files are same with no conflict',
+          Ap2-Co2-Sts2, []-[]-[same, same, same]),
+    wf_t_lines(Hist, HL2),
+    length(HL2, NH2),
+    check('history appended second line', NH2, 2),
+    wf_t_file(Ws, 'double.py', PyFile),
+    read_file_to_codes(PyFile, OldPy),
+    append(OldPy, [10,35,32,99,104,97,110,103,101,100,10], NewPy),
+    write_file_from_codes(PyFile, NewPy),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+                        [out(Out3), write_dir(Ws), method(plan),
+                         name(double), repairs(0), history_file(Hist)],
+                        R3),
+    R3 = wp_report(Pass3, Q3, _, model, _, _),
+    check('conflicting workspace apply does not pass', Pass3, false),
+    wf_json_get(Q3, applied, [], Ap3),
+    wf_json_get(Q3, conflicts, [], Co3),
+    length(Co3, NCo3),
+    check('conflicting workspace apply reports one conflict',
+          Ap3-NCo3, []-1),
+    (   wf_t_has_text(PyFile, 'changed')
+    ->  Tm3 = yes
+    ;   Tm3 = no
+    ),
+    check('conflict preserved the existing file', Tm3, yes),
+    wf_t_last_json_line(Hist, HJ3),
+    wf_json_get(HJ3, pass, no, PassH3),
+    wf_json_get(HJ3, conflict_count, -1, CoH3),
+    check('history records the conflict and failed pass',
+          PassH3-CoH3, (@(false))-1),
+    workflow_prompt_run('double(n: int) -> int: twice n.',
+                        [out(Out4), write_dir(Ws), method(plan),
+                         name(double), repairs(0), replace(true),
+                         history_file(Hist)],
+                        R4),
+    R4 = wp_report(Pass4, Q4, _, model, _, _),
+    check('replace workspace apply passes', Pass4, true),
+    wf_json_get(Q4, applied, [], Ap4),
+    length(Ap4, NAp4),
+    wf_json_get(Q4, conflicts, [], Co4),
+    length(Co4, NCo4),
+    wf_json_get(Q4, replace, no, Rep4),
+    check('replace reports one applied file and no conflicts',
+          NAp4-NCo4-Rep4, 1-0-(@(true))),
+    (   wf_t_has_text(PyFile, 'changed')
+    ->  Tm4 = yes
+    ;   Tm4 = no
+    ),
+    check('replace overwrote the old workspace file', Tm4, no),
+    wf_t_file(Out4, 'patches/double.py.diff', Diff4),
+    wf_t_exists_file(Diff4, DiffYes4),
+    check('replace saved a diff patch', DiffYes4, yes),
+    (   wf_t_has_text(Diff4, 'changed')
+    ->  DiffContent = yes
+    ;   DiffContent = no
+    ),
+    check('diff patch shows the replaced content', DiffContent, yes),
+    wf_t_lines(Hist, HL4),
+    length(HL4, NH4),
+    check('history appended all four runs', NH4, 4),
     retractall(reason_live_stub(_, _, _)).
 
 %% ---- generic prompt-driven workflow -----------------------------------
@@ -409,7 +578,7 @@ prompt_workflow :-
     scratch(DirW),
     workflow_prompt_run('double(n: int) -> int: twice n.',
                         [out(Dir), write_dir(DirW), method(plan),
-                         name(double), repairs(0)],
+                         name(double), repairs(0), history_file(off)],
                         Report),
     Report = wp_report(Pass, Quality, Usage, model, _, _),
     check('prompt workflow passes', Pass, true),
@@ -553,4 +722,14 @@ cli :-
     check('CLI bench totals all pass', B4, yes),
     wf_t_file(OutB, 'summary.json', SumF),
     wf_t_exists_file(SumF, SumYes),
-    check('CLI bench wrote summary.json', SumYes, yes).
+    check('CLI bench wrote summary.json', SumYes, yes),
+    bugyguard:wpr_parse(['--prompt', 'p', '--write-dir', 'ws',
+                         '--replace', '--charter-file', 'c.json',
+                         '--history-file', 'h.jsonl'], PO1),
+    PO1 = wpr_opts(p, '', '', derive, 2, [cocolog, python, c], task,
+                   ws, 'c.json', true, 'h.jsonl'),
+    check('CLI parses apply, charter and history options', yes, yes),
+    bugyguard:wpr_parse(['--no-history'], PO2),
+    PO2 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
+                   '', '', false, off),
+    check('CLI parses --no-history', yes, yes).

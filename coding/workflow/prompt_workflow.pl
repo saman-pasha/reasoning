@@ -17,7 +17,9 @@
 %%
 %%     workflow_prompt_run(+Text, +Options, -Report)
 %% Options: out(Dir), method(plan|derive), name(Name), repairs(N),
-%%          targets([cocolog,python,c])
+%%          targets([cocolog,python,c]), write_dir(Dir),
+%%          charter(auto|off|Json), charter_file(File), replace(Bool),
+%%          history_file(File|off)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -50,7 +52,7 @@ wp_json_get(json(Pairs), Key, Default, Value) :-
     (   memberchk(Key-Value0, Pairs) -> Value = Value0 ; Value = Default ).
 
 wp_ensure_dir(Dir) :-
-    (   catch(make_directory(Dir), _, fail) -> true ; true ).
+    wp_mkdir_p(Dir).
 
 wp_file(Out, Name, File) :-
     atom_concat(Out, '/', O1),
@@ -75,12 +77,18 @@ wp_text_of(Term, Atom) :-
 %% ---- stage 1 runner ----------------------------------------------------
 
 workflow_prompt_run(Text, Options, Report) :-
+    wp_run_prompt(Text, Options, Report),
+    wp_history_append(Text, Options, Report).
+
+wp_run_prompt(Text, Options, Report) :-
     wp_opt(Options, out, '', Out),
     wp_opt(Options, method, derive, Method),
     wp_opt(Options, name, task, Name),
     wp_opt(Options, repairs, 2, Repairs),
     wp_opt(Options, targets, [cocolog, python, c], Targets),
     wp_opt(Options, write_dir, '', WriteDir),
+    wp_opt(Options, replace, false, Replace0),
+    wp_bool_norm(Replace0, Replace),
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
     ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
     wp_stats(S0),
@@ -115,7 +123,7 @@ workflow_prompt_run(Text, Options, Report) :-
     wp_log_json(Log, LogJson),
     (   Planned == true
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
-                         LogJson, Targets, Out, WriteDir, UsageJson,
+                         LogJson, Targets, Out, WriteDir, Replace, UsageJson,
                          ModelSec, T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        UsageJson, ModelSec, T0, Report)
@@ -128,15 +136,27 @@ workflow_prompt_run(Text, Options, Report) :-
 %% as proposed until the executable checks below verify its examples.
 
 wp_prompt_charter(Text, Options, TaskText, CharterJson, Failure) :-
-    (   catch(dv_task_signature(Text, _), _, fail)
+    wp_opt(Options, charter, auto, CharterMode),
+    (   CharterMode == off
+    ->  TaskText = Text,
+        CharterJson = json([mode-off, source-prompt]),
+        Failure = none
+    ;   (   CharterMode == auto
+        ;   CharterMode == none
+        )
+    ->  wp_prompt_charter_auto(Text, Options, TaskText, CharterJson, Failure)
+    ;   wp_charter_provided(CharterMode, provided, caller, TaskText,
+                            CharterJson, Failure)
+    ).
+
+wp_prompt_charter_auto(Text, Options, TaskText, CharterJson, Failure) :-
+    (   wp_opt(Options, charter_file, '', CharterFile),
+        CharterFile \== ''
+    ->  wp_charter_from_file(CharterFile, TaskText, CharterJson, Failure)
+    ;   catch(dv_task_signature(Text, _), _, fail)
     ->  TaskText = Text,
         CharterJson = json([mode-existing_signature, source-prompt,
                             status-existing]),
-        Failure = none
-    ;   wp_opt(Options, charter, auto, CharterMode),
-        CharterMode == off
-    ->  TaskText = Text,
-        CharterJson = json([mode-off, source-prompt]),
         Failure = none
     ;   wp_charter_acquire(Text, 2, 1, none, [], TaskText, CharterJson, Outcome),
         (   Outcome == ok
@@ -146,6 +166,40 @@ wp_prompt_charter(Text, Options, TaskText, CharterJson, Failure) :-
             Failure = charter_failed(['the task charter could not be read'])
         )
     ).
+
+wp_charter_from_file(File, TaskText, CharterJson, Failure) :-
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, J) ), _, fail)
+    ->  wp_charter_provided(J, charter_file, file, TaskText,
+                            CharterJson, Failure)
+    ;   format(atom(M), 'charter file ~w did not read as JSON', [File]),
+        TaskText = none,
+        CharterJson = json([mode-charter_file, source-file, status-rejected,
+                            faults-[M]]),
+        Failure = charter_failed([M])
+    ).
+
+wp_charter_provided(J, Mode, Source, TaskText, CharterJson, Failure) :-
+    wp_charter_validate(J, TaskText0, _CharterJson0, Faults),
+    (   Faults == []
+    ->  TaskText = TaskText0,
+        wp_charter_info_json(J, Mode, Source, supported, TaskText,
+                             CharterJson),
+        Failure = none
+    ;   TaskText = none,
+        CharterJson = json([mode-Mode, source-Source,
+                            status-rejected, faults-Faults]),
+        Failure = charter_failed(Faults)
+    ).
+
+wp_charter_info_json(json(Pairs), Mode, Source, Status, TaskText,
+                     json([mode-Mode, source-Source, status-Status,
+                           name-Name, params-Params, result-Result,
+                           description-Desc, task-TaskText])) :-
+    wp_json_get(json(Pairs), name, '', Name),
+    wp_json_get(json(Pairs), params, [], Params),
+    wp_json_get(json(Pairs), result, '', Result),
+    wp_json_get(json(Pairs), description, '', Desc).
 
 wp_charter_acquire(Text, Attempts, R, _Prev, Acc, TaskText, CharterJson,
                    Outcome) :-
@@ -201,7 +255,7 @@ wp_charter_ask(Text, _Round, Acc, Reply, Faults, TaskText, CharterJson) :-
 
 wp_charter_system('You extract a structured task charter from a programming request. The model only supplies facts: never write implementation code. Reply with one JSON object only.').
 
-wp_charter_validate(json(Pairs), TaskText, CharterJson, Faults) :-
+wp_charter_validate(json(Pairs), TaskText, CharterJson, Faults) :- !,
     wp_json_get(json(Pairs), name, '', Name),
     wp_json_get(json(Pairs), params, [], Params),
     wp_json_get(json(Pairs), result, '', Result),
@@ -269,7 +323,8 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
     format(atom(Text), '~w(~w) -> ~w: ~w', [Name, ArgText, Result, Desc]).
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
-                 Targets, Out, WriteDir, UsageJson, ModelSec, TStart, Report) :-
+                 Targets, Out, WriteDir, Replace, UsageJson, ModelSec,
+                 TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
@@ -287,7 +342,8 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       examples_total-NExamples,
                       mismatches-MismatchAtoms,
                       edge_check-done_in_knowledge_stage]),
-    wp_targets_sources(Targets, Name, Program, Out, WriteDir, SourceRows),
+    wp_targets_sources(Targets, Name, Program, Out, WriteDir, Replace,
+                       SourceRows, AppliedRows, ConflictRows),
     wp_written_rows(SourceRows, WrittenRows),
     wp_verify_workspace(WriteDir, Targets, Program, Calls, Refs,
                         SourceRows, Out, WorkspaceRows, WorkspacePass,
@@ -298,7 +354,8 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     ExecutionJson = json([stage-execution, pass-ExecPassJ,
                           calls-NExamples, targets-ExecRows,
                           wrong_cases-ExecWrongs]),
-    (   ProofPass == true, ExecPass == true, WorkspacePass == true
+    (   ProofPass == true, ExecPass == true, WorkspacePass == true,
+        ConflictRows == []
     ->  AllPass = true
     ;   AllPass = false
     ),
@@ -313,12 +370,15 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                          count-NCes]),
     wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms, EvidenceJson),
     wp_bool_json(WorkspacePass, WorkspacePassJ),
+    wp_bool_json(Replace, ReplaceJ),
     wp_quality_pass_json(AllPass, PassJ),
     QualityJson = json([
         pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
         execution_pass-ExecPassJ, examples-NExamples,
         transformations-SourceRows, execution-ExecRows,
         written-WrittenRows, write_dir-WriteDir,
+        applied-AppliedRows, conflicts-ConflictRows,
+        replace-ReplaceJ,
         workspace_verification-WorkspaceRows,
         workspace_pass-WorkspacePassJ,
         evidence-EvidenceJson, model_seconds-ModelSec
@@ -357,6 +417,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       workspace_verification-'workspace_verification.json',
                       evidence-'evidence.json',
                       counterexamples-'counterexamples/',
+                      patches-'patches/',
                       counterexample_analysis-'counterexample_analysis.json'])]))
     ),
     ( Out == '' -> OutS = '' ; OutS = Out ),
@@ -482,34 +543,94 @@ wp_target_file(Target, Name, File) :-
     wp_target_ext(Target, Ext),
     format(atom(File), '~w.~w', [Name, Ext]).
 
-wp_targets_sources([], _, _, _, _, []).
-wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, [Row|Rows]) :-
+wp_targets_sources([], _, _, _, _, _, [], [], []).
+wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, Replace,
+                   [Row|Rows], Applied, Conflicts) :-
     (   catch(program_source(T, Program, Src), _, fail)
     ->  true
     ;   Src = none
     ),
-    (   atom(Src)
+    (   Src \== none, atom(Src)
     ->  SrcOk = true,
         wp_target_file(T, Name, FileName),
+        atom_codes(Src, SrcCodes),
         (   Out == '' -> ArtPath = ''
         ;   wp_file(Out, FileName, ArtPath),
-            wp_write_atom(ArtPath, Src)
+            write_file_from_codes(ArtPath, SrcCodes)
         ),
-        (   WriteDir == '' -> Written = ''
+        (   WriteDir == ''
+        ->  Written = '', ApplyStatus = not_written, DiffPath = ''
         ;   wp_file(WriteDir, FileName, Written),
-            wp_write_atom(Written, Src)
+            (   exists_file(Written)
+            ->  catch(read_file_to_codes(Written, OldCodes), _, fail),
+                (   nonvar(OldCodes)
+                ->  (   catch(( atom_codes(OldAtom, OldCodes),
+                                OldAtom == Src ), _, fail)
+                    ->  ApplyStatus = same, DiffPath = ''
+                    ;   Replace == true
+                    ->  wp_write_diff(Out, FileName, OldCodes, SrcCodes,
+                                      DiffPath),
+                        write_file_from_codes(Written, SrcCodes),
+                        ApplyStatus = replaced
+                    ;   ApplyStatus = conflict, DiffPath = ''
+                    )
+                ;   Replace == true
+                ->  write_file_from_codes(Written, SrcCodes),
+                    ApplyStatus = replaced, DiffPath = ''
+                ;   ApplyStatus = conflict, DiffPath = ''
+                )
+            ;   write_file_from_codes(Written, SrcCodes),
+                ApplyStatus = written, DiffPath = ''
+            )
         ),
         (   ArtPath \== '' -> Path = ArtPath ; Path = Written ),
         Detail = ''
     ;   SrcOk = false,
-        FileName = '', Written = '', Path = '',
-        Detail = 'writer refused the program'
+        FileName = '', Written = '', Path = '', ApplyStatus = writer_failed,
+        DiffPath = '', Detail = 'writer refused the program',
+        SrcCodes = []
     ),
     wp_bool_json(SrcOk, OkJ),
-    atom_length(Src, NChars),
+    (   is_list(SrcCodes) -> length(SrcCodes, NChars) ; NChars = 0 ),
     Row = json([target-T, ok-OkJ, file-FileName, path-Path,
-                written-Written, chars-NChars, detail-Detail]),
-    wp_targets_sources(Ts, Name, Program, Out, WriteDir, Rows).
+                written-Written, status-ApplyStatus, diff-DiffPath,
+                chars-NChars, detail-Detail]),
+    (   ApplyStatus == written
+    ->  A = [json([file-FileName, target-T, path-Written,
+                   status-written])], C = []
+    ;   ApplyStatus == replaced
+    ->  A = [json([file-FileName, target-T, path-Written,
+                   status-replaced, diff-DiffPath])], C = []
+    ;   ApplyStatus == conflict
+    ->  A = [], C = [json([file-FileName, target-T, path-Written,
+                           status-conflict])]
+    ;   A = [], C = []
+    ),
+    wp_targets_sources(Ts, Name, Program, Out, WriteDir, Replace,
+                       Rows, Applied1, Conflicts1),
+    append(A, Applied1, Applied),
+    append(C, Conflicts1, Conflicts).
+
+wp_write_diff(Out, FileName, OldCodes, NewCodes, DiffPath) :-
+    (   Out == ''
+    ->  DiffPath = ''
+    ;   wp_ensure_dir_out(Out, patches, PatchesDir),
+        wp_file(PatchesDir, FileName, OldFile0),
+        atom_concat(OldFile0, '.old', OldFile),
+        atom_concat(OldFile0, '.new', NewFile),
+        atom_concat(OldFile0, '.diff', DiffPath),
+        write_file_from_codes(OldFile, OldCodes),
+        write_file_from_codes(NewFile, NewCodes),
+        codegen_shell_quote(OldFile, QOld),
+        codegen_shell_quote(NewFile, QNew),
+        codegen_shell_quote(DiffPath, QDiff),
+        format(atom(Cmd),
+               'diff -u --label old/~w --label new/~w ~w ~w > ~w 2>/dev/null',
+               [FileName, FileName, QOld, QNew, QDiff]),
+        catch(proc_run(Cmd, 30000, _, _), _, true),
+        catch(delete_file(OldFile), _, true),
+        catch(delete_file(NewFile), _, true)
+    ).
 
 wp_written_rows(Rows, WrittenRows) :-
     findall(json([file-F, language-T, path-P]),
@@ -762,6 +883,81 @@ take_until_slash([], []).
 
 wp_pass_json(true, @(true)) :- !.
 wp_pass_json(false, @(false)).
+
+%% ---- safe replace / history -------------------------------------------
+
+wp_bool_norm(@(true), true) :- !.
+wp_bool_norm(true, true) :- !.
+wp_bool_norm(_, false).
+
+wp_tool_version('0.5.0').
+
+wp_history_append(Text, Options, Report) :-
+    wp_history_file(Options, File),
+    (   memberchk(File, [off, no, false])
+    ->  true
+    ;   Report = wp_report(Pass, Quality, Usage, Source, TotalSec, Out),
+        get_time(Now),
+        wp_tool_version(Version),
+        wp_json_get(Quality, planned, @(false), Planned),
+        wp_json_get(Quality, proof_pass, @(false), ProofPass),
+        wp_json_get(Quality, execution_pass, @(false), ExecPass),
+        wp_json_get(Quality, workspace_pass, @(false), WsPass),
+        wp_json_get(Quality, evidence, json([]), Evidence),
+        wp_json_get(Evidence, counts, json([]), EvCounts),
+        wp_json_get(Quality, applied, [], Applied),
+        wp_json_get(Quality, conflicts, [], Conflicts),
+        length(Applied, NApplied),
+        length(Conflicts, NConflicts),
+        wp_bool_json(Pass, PassJ),
+        Entry = json([ts-Now, tool-bugyguard, version-Version, pass-PassJ,
+                      source-Source, task-Text, planned-Planned,
+                      proof_pass-ProofPass, execution_pass-ExecPass,
+                      workspace_pass-WsPass, evidence_counts-EvCounts,
+                      applied_count-NApplied, conflict_count-NConflicts,
+                      tokens-Usage, seconds-TotalSec, artifacts-Out]),
+        wp_ensure_parent_dir(File),
+        json_codes(Entry, Codes),
+        append(Codes, [10], Cs),
+        catch(append_file_from_codes(File, Cs), _, true)
+    ).
+
+wp_history_file(Options, File) :-
+    wp_opt(Options, history_file, '', HF),
+    (   HF \== ''
+    ->  File = HF
+    ;   wp_env_opt('BUGYGUARD_HISTORY', '', EnvF), EnvF \== ''
+    ->  File = EnvF
+    ;   wp_env_opt('XDG_STATE_HOME', '', X), X \== ''
+    ->  atom_concat(X, '/bugyguard/history.jsonl', File)
+    ;   wp_env_opt('HOME', '', H), H \== ''
+    ->  atom_concat(H, '/.local/state/bugyguard/history.jsonl', File)
+    ;   File = off
+    ).
+
+wp_env_opt(Name, Default, Value) :-
+    (   getenv(Name, V0), V0 \== ''
+    ->  catch(atom_string(Value, V0), _, ( atom(V0) -> Value = V0 ; Value = Default ))
+    ;   Value = Default
+    ).
+
+wp_ensure_parent_dir(File) :-
+    (   catch(file_directory_name(File, Dir), _, fail),
+        Dir \== '', Dir \== '.', Dir \== '/'
+    ->  wp_mkdir_p(Dir)
+    ;   true
+    ).
+
+wp_mkdir_p(Dir) :-
+    (   exists_directory(Dir)
+    ->  true
+    ;   catch(file_directory_name(Dir, Parent), _, fail),
+        Parent \== Dir,
+        wp_mkdir_p(Parent),
+        ( catch(make_directory(Dir), _, fail) -> true ; true )
+    ).
+wp_mkdir_p(Dir) :-
+    ( catch(make_directory(Dir), _, fail) -> true ; true ).
 
 %% ---- live stats delta --------------------------------------------------
 

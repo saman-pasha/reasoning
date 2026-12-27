@@ -732,6 +732,24 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `is_positive` endpoint write_dir produced `workspace_pass: true`, 7/7
   cases in Python, artifact directory
   `~/cocolog-bench/bugyguard-write-20261228-004127/`.
+- **Bugyguard supplied charters, safe apply and run history (VP-5,
+  2026-12-28)**: `workflow_prompt_run` accepts a caller-provided charter
+  (`charter(Json)` / endpoint `"charter"`) or `charter_file(File)` /
+  `--charter-file` and marks it supported without a model charter call.
+  Workspace writes are conflict-safe: unchanged files report `same`, a
+  differing existing file is a `conflict` (not overwritten, overall pass
+  false) unless `replace(true)` / endpoint `"replace": true` / `--replace`
+  is given, in which case the old file is replaced and a unified diff is
+  written under artifacts `patches/<file>.diff`; `quality.applied`,
+  `quality.conflicts` and top-level reply fields report the result. Each
+  run appends one JSON line to `~/.local/state/bugyguard/history.jsonl`
+  (override `BUGYGUARD_HISTORY` / `history_file(File)` / `--history-file`,
+  disable with `--no-history`). Live endpoint check
+  (`~/cocolog-bench/bugyguard-apply-20261228-004908/`): `is_positive` with
+  supplied charter wrote the workspace (ok true, applied 1), a modified
+  file caused a conflict (ok false, file preserved), `replace: true`
+  replaced it with a diff patch (ok true, applied 1) and history recorded
+  all three runs.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

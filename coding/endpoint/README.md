@@ -191,17 +191,25 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/code \
 
 Body: `prompt` (or `messages`), optional `language` or `targets`
 (`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`,
-`write_dir` (also write generated sources into that workspace directory).
-Reply: `tool: bugyguard`, `ok`, `method`, `quality` (proof/execution/transformations),
-`tokens`, `total_seconds`, `artifacts` directory, `evidence` statuses
-(proposed/supported/verified/rejected), `workspace_verification` /
-`workspace_pass` when `write_dir` is used, and `files` with
-`file`, `language`, `source`. A free-form prompt without a signature line
-first gets a model-extracted task charter (`charter.json`, status proposed)
-that feeds the planning rules. Artifacts go to `CODING_ENDPOINT_CODE_DIR`
-when set, else `/tmp/coding-endpoint-code-<time>`. Model calls inside the
-route are facts/definitions for the workflow; no model writes the
-returned source.
+`write_dir` (also write generated sources into that workspace directory),
+`charter` (caller-supplied task charter JSON, skipping model extraction), and
+`replace` (with `write_dir`: overwrite a differing existing file and save a
+diff instead of reporting a conflict).
+Reply: `tool: bugyguard`, `ok`, `method`, `quality` (proof/execution/transformations,
+`applied`, `conflicts`, `replace`), `tokens`, `total_seconds`, `artifacts`
+directory, `evidence` statuses (proposed/supported/verified/rejected),
+`workspace_verification` / `workspace_pass` when `write_dir` is used,
+`charter`, `applied`, `conflicts`, and `files` with `file`, `language`,
+`source`. A free-form prompt without a signature line first gets a
+model-extracted task charter (`charter.json`, status proposed) that feeds
+the planning rules; a supplied charter is reported as supported with no
+charter model call. Conflicting workspace files are never overwritten unless
+`replace` is true; replacing saves `patches/<file>.diff` in the artifact
+directory. Runs append one record to `~/.local/state/bugyguard/history.jsonl`
+(override with `BUGYGUARD_HISTORY`). Artifacts go to
+`CODING_ENDPOINT_CODE_DIR` when set, else
+`/tmp/coding-endpoint-code-<time>`. Model calls inside the route are
+facts/definitions for the workflow; no model writes the returned source.
 
 ## Connect OpenCode
 
