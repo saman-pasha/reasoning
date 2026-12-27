@@ -12,16 +12,20 @@
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/workflow/workflow.pl').
+:- use_module('coding/workflow/cases.pl').
 :- use_module('coding/workflow/domains/btree.pl').
 :- use_module('coding/workflow/domains/counter.pl').
 :- use_module('coding/workflow/domains/counter_faulty.pl').
+:- use_module('coding/workflow/domains/task_stable_sort.pl').
+:- use_module('coding/workflow/domains/task_running_max.pl').
+:- use_module('coding/workflow/domains/task_word_count.pl').
 :- use_module(library(reasoning/reason)).
 :- use_module(library(json)).
 
 main :-
     forall(member(S, [btree_workflow, btree_obligations, counter_workflow,
                       faulty_repair, knowledge_validation, knowledge_stub,
-                      cli]),
+                      workflow_tasks, cli]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
     checks_done.
@@ -354,6 +358,72 @@ knowledge_stub :-
     check('workflow state used the acquired max', Max2, 10),
     retractall(reason_live_stub(_, _, _)).
 
+%% ---- task domains and hidden cases ------------------------------------
+
+workflow_tasks :-
+    section('task domains and hidden benchmark cases'),
+    no_model,
+    forall(member(T, [stable_sort, running_max, word_count]),
+           once(wf_task_case(T))),
+    retractall(reason_live_stub(_, _, _)),
+    Good = '{"direction":"descending","ties":"preserve","definition":"Names sorted by score descending while preserving input order for equal scores.","invariants":["higher scores come first","equal scores keep input order"],"rules":{"push":"insert each record in its allowed order"}}',
+    Bad = '{"direction":"ascending","ties":"preserve","definition":"Names sorted ascending.","invariants":["ascending order"],"rules":{"push":"insert ascending"}}',
+    assertz(reason_live_stub('THE RULES FOUND THESE FAULTS',
+                             workflow_knowledge, Good)),
+    assertz(reason_live_stub('For this stable_sort task',
+                             workflow_knowledge, Bad)),
+    scratch(DirR),
+    workflow_run(stable_sort, [out(DirR), steps(10), proof_seeds([7]),
+                               exec_seeds([8]), knowledge_attempts-3], RR),
+    RR = wf_report(PassR, _, UsageR, SrcR, _, _),
+    check('stable_sort with model knowledge repaired passes', PassR, true),
+    check('stable_sort knowledge source model', SrcR, model),
+    wf_json_get(UsageR, calls, 0, CallsR),
+    check('wrong fact took one repair question', CallsR, 2),
+    wf_t_file(DirR, 'knowledge.json', KFR),
+    wf_t_json(KFR, KJR),
+    wf_json_get(KJR, rounds, [], RoundsR),
+    length(RoundsR, NRounds),
+    check('two knowledge rounds recorded', NRounds, 2),
+    wf_json_get(KJR, knowledge, no, KR),
+    wf_json_get(KR, direction, no, DirVal),
+    check('repaired direction is descending', DirVal, descending),
+    bench_cases(stable_sort, CasesR),
+    wf_cases_check(stable_sort, KR, CasesR, wf_cases(CasePassR, RightR, TotalR, WrongR)),
+    check('all stable_sort cases right after repair', CasePassR, yes),
+    check('all seven stable_sort cases ran', RightR-TotalR, 7-7),
+    check('no wrong cases after repair', WrongR, []),
+    retractall(reason_live_stub(_, _, _)).
+
+wf_task_case(T) :-
+    format(atom(L1), '~w workflow passes', [T]),
+    format(atom(L2), '~w source seed', [T]),
+    format(atom(L3), '~w cases pass', [T]),
+    format(atom(L4), '~w cases count', [T]),
+    format(atom(L5), '~w obligations checked', [T]),
+    format(atom(L6), '~w no wrong cases', [T]),
+    scratch(Dir),
+    workflow_run(T, [out(Dir), steps(12), proof_seeds([1]), exec_seeds([2])], R),
+    R = wf_report(Pass, Q, _, Src, _, _),
+    check(L1, Pass, true),
+    check(L2, Src, seed),
+    wf_t_file(Dir, 'knowledge.json', KF),
+    wf_t_json(KF, KJ),
+    wf_json_get(KJ, knowledge, no, K),
+    bench_cases(T, Cases),
+    wf_cases_check(T, K, Cases, wf_cases(CasePass, Right, Total, Wrong)),
+    wf_expected_cases(T, Expected),
+    check(L3, CasePass, yes),
+    check(L4, Right-Total, Expected-Expected),
+    wf_json_get(Q, obligations_checked, 0, OC),
+    wf_t_yesno(OC > 0, OCYes),
+    check(L5, OCYes, yes),
+    check(L6, Wrong, []).
+
+wf_expected_cases(stable_sort, 7).
+wf_expected_cases(running_max, 4).
+wf_expected_cases(word_count, 5).
+
 %% ---- command line ------------------------------------------------------
 
 cli :-
@@ -379,4 +449,13 @@ cli :-
     wf_t_exists_file(CeF, CeFYes),
     check('CLI faulty run preserved ce-1.json', CeFYes, yes),
     cocolog_run('-s coding/workflow/run.pl -- --problem nope', _, E3),
-    check('CLI unknown problem exit status', E3, 1).
+    check('CLI unknown problem exit status', E3, 1),
+    atom_concat(Dir, '/bench', OutB),
+    format(atom(A4), '-s coding/workflow/bench.pl -- --out ~w --tasks stable_sort,running_max,word_count --steps 8 --proof-seeds 1 --exec-seeds 2', [OutB]),
+    cocolog_run(A4, T4, E4),
+    check('CLI bench exit status', E4, 0),
+    wf_t_contains(T4, 'totals: tasks 3/3 cases 16/16', B4),
+    check('CLI bench totals all pass', B4, yes),
+    wf_t_file(OutB, 'summary.json', SumF),
+    wf_t_exists_file(SumF, SumYes),
+    check('CLI bench wrote summary.json', SumYes, yes).

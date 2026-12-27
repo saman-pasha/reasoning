@@ -7,7 +7,8 @@
 %% obligations and reference execution pass, 1 otherwise.
 %%
 %% Options:
-%%   --problem P        btree (default), counter, counter-faulty
+%%   --problem P        btree (default), counter, counter-faulty,
+%%                      stable_sort, running_max, word_count
 %%   --out DIR          artifact directory
 %%                      (default coding/workflow/runs/<problem>)
 %%   --steps N          steps in each random trace (60)
@@ -26,6 +27,9 @@
 :- use_module('coding/workflow/domains/btree.pl').
 :- use_module('coding/workflow/domains/counter.pl').
 :- use_module('coding/workflow/domains/counter_faulty.pl').
+:- use_module('coding/workflow/domains/task_stable_sort.pl').
+:- use_module('coding/workflow/domains/task_running_max.pl').
+:- use_module('coding/workflow/domains/task_word_count.pl').
 
 :- use_module(library(os)).
 
@@ -126,13 +130,15 @@ parse_ints(Atom, Ints) :-
     atomic_list_concat(Parts, ',', Atom),
     findall(N, ( member(P, Parts), atom_number(P, N), integer(N) ), Ints).
 
-problem_key('btree', btree).
-problem_key('counter', counter).
-problem_key('counter-faulty', counter_faulty).
-problem_key('counter_faulty', counter_faulty).
+problem_key('btree', btree) :- !.
+problem_key('counter', counter) :- !.
+problem_key('counter-faulty', counter_faulty) :- !.
+problem_key('counter_faulty', counter_faulty) :- !.
+problem_key('stable_sort', stable_sort) :- !.
+problem_key('running_max', running_max) :- !.
+problem_key('word_count', word_count) :- !.
 problem_key(P, _) :-
-    \+ memberchk(P, ['btree', 'counter', 'counter-faulty', 'counter_faulty']),
-    format(atom(Why), 'unknown problem ~w (btree, counter, counter-faulty)', [P]),
+    format(atom(Why), 'unknown problem ~w (btree, counter, counter-faulty, stable_sort, running_max, word_count)', [P]),
     throw(pa_usage(Why)).
 
 ensure_dir(Dir) :-

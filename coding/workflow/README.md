@@ -125,9 +125,44 @@ Built-in examples:
   with clamping add/remove, proving the engine is not B-Tree specific.
 - `domains/counter_faulty.pl` — same counter with a faulty `add` that
   forgets the upper bound, exercising counterexample capture and repair.
+- `domains/task_stable_sort.pl`, `domains/task_running_max.pl`,
+  `domains/task_word_count.pl` — benchmark tasks from
+  `coding/plan/tasks.pl` with their hidden cases (`bench_cases/2`).
+  `stable_sort` takes direction and tie facts from stage 1 and validates
+  them against the task; `word_count` takes the separator fact from stage
+  1; `running_max` keeps input and running maxima and checks them against
+  an independent reference.
 
 To run a new problem, add its file under `domains/`, import it in
 `run.pl`, and map `--problem` name to the domain atom.
+
+## Benchmark the workflow as E
+
+E is the reasoning-owned loop with the model backend used as a knowledge
+base only (stage 1 facts, never code). `bench.pl` runs the task domains
+with their hidden cases, records quality (workflow proof, reference
+execution, hidden cases right), wall time and model calls/tokens, and
+writes `<out>/summary.json`:
+
+```sh
+export REASON_LIVE_API=openai
+export REASON_LIVE_URL=http://127.0.0.1:8080/v1/chat/completions
+export REASON_LIVE_KEY=local
+export REASON_LIVE_MODEL=bonsai-9b-q2
+export REASON_LIVE_EFFORT=none
+../cocolog/cocolog -s coding/workflow/bench.pl -- \
+    --out ~/cocolog-bench/workflow-E-bonsai \
+    --tasks stable_sort,running_max,word_count \
+    --steps 60 --proof-seeds 101,102 \
+    --exec-seeds 201,202,203,204 \
+    --repairs 2 --knowledge-attempts 3
+```
+
+Task cases are evaluated by `cases.pl` (`wf_cases_check/4`) against the
+workflow implementation, after the workflow's proof and reference
+execution stages. With no model ready, stage 1 falls back to seed facts
+and reports `knowledge_source=seed`; the model arm reports `model` and its
+calls/prompt/completion tokens in the line and in `summary.json`.
 
 ## Tests
 
@@ -145,4 +180,6 @@ COCOLOG_LIBRARY="$HOME:$HOME/Projects/GitHub/cocolog/library" \
 The case checks B-Tree and counter workflows, malformed-state obligation
 detection, counterexample preservation and repair, knowledge validation,
 model knowledge acquisition and repair rounds using
-`reason_live_stub/3`, token/usage accounting, and the CLI exit statuses.
+`reason_live_stub/3`, token/usage accounting, the three task domains and
+their hidden cases, the benchmark runner's summary, and the CLI exit
+statuses.
