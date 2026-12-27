@@ -1193,6 +1193,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   and raw code extraction, M pass/failure rows with tests, arm summaries,
   pair quality/token deltas and standalone model-only source/response
   artifacts.
+- **Bugyguard review-gated repository task delivery (VP-32, 2026-12-28)**:
+  repository task specs accept `review_gate` (alias `review`). With the gate
+  on, the bundle defers its commit; initial closure is written and
+  independently reviewed first. Accepted runs then commit the applied files
+  (`commit_message`), update target revision/status, bundle `report.json`,
+  `git.json` and closure git evidence, re-review the updated closure, and
+  embed a `review` summary (`gate`, `accepted`, `verdict`, `passed`, `failed`,
+  `findings`) in task/quality/charter and endpoint/CLI output. Rejected runs
+  fail with `review gate rejected: N failed check(s)`, skip the commit, and
+  when `rollback_on_failure` is set restore task snapshots, remove generated
+  files and record rolled-back evidence consistently. Independent review adds
+  `review_gate_artifact` checking the closure summary against final
+  `review.json` and task pass; `review.json` is included in task artifacts
+  when present. Tool version `0.26.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-repo-review-gate-20261228-024752/`): gated
+  endpoint repo task returned `ok: true`, `version: 0.26.0`,
+  `review: {gate: true, accepted: true, verdict: accepted, passed: 36,
+  failed: 0}`, `git_committed: true`, revision advanced, file committed,
+  clean target, review endpoint accepted 36/36 including
+  `review_gate_artifact`; CLI rejection with tampered task proof returned
+  rc 1, `pass: false`, error `review gate rejected: 2 failed check(s)`,
+  `review.accepted: false`, `git_committed: false`, `rolled_back: true`,
+  target HEAD unchanged/file absent/clean, and review rejected with
+  `review_gate_artifact: true`, `reported_pass: false`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

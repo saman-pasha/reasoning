@@ -15,6 +15,7 @@
 %% writes charter.json, selection.json and task.json closure evidence.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
+:- use_module('coding/workflow/review.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -48,7 +49,15 @@ workflow_repo_task_run(Spec, Options, Report) :-
         rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                          BundleJson, Selection, DiscoveryJson,
                          AcceptanceJson, GitBefore, GitAfter, Pass, BQ,
-                         TotalUsage, RunInfo, TStart, Report)
+                         TotalUsage, RunInfo, TStart, Report0),
+        wp_json_get(RunInfo, review_gate, @(false), ReviewGateJ),
+        (   ReviewGateJ == @(true)
+        ->  rt_review_gate(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+                           BundleJson, Selection, DiscoveryJson,
+                           AcceptanceJson, GitBefore, BQ, TotalUsage,
+                           RunInfo, TStart, Pass, Report)
+        ;   Report = Report0
+        )
     ).
 
 rt_run_attempt(Ctx, Out, AttemptNo, Left, AccRev, Used, PriorUsage, Result) :-
@@ -208,6 +217,137 @@ rt_usage_add(A, B, C) :-
     C = json([calls-Calls, prompt_tokens-Prompt,
               completion_tokens-Completion, seconds-Sec]).
 
+%% ---- review-gated delivery ---------------------------------------------
+%%
+%% With review_gate/review true the bundle defers its commit; closure is
+%% written and independently reviewed first. Accepted runs may then commit the
+%% applied files and update closure git/revision evidence; rejected runs fail
+%% the task, skip the commit and restore task snapshots when rollback was
+%% requested.
+
+rt_review_gate(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+               BundleJson, Selection, DiscoveryJson, AcceptanceJson,
+               GitBefore, BQ, Usage, RunInfo, TStart, Pass0, Report) :-
+    workflow_review_run(Out, [], RV0),
+    RV0 = wp_report(Accepted0, RQ0, _, _, _, _),
+    rt_review_summary(RQ0, Accepted0, Summary),
+    wp_json_get(RunInfo, dry_run, @(false), DryJ),
+    wp_json_get(RunInfo, rollback_on_failure, @(false), RollJ),
+    (   Pass0 == true, Accepted0 == true
+    ->  rt_gate_commit(DryJ, WriteDir, CommitMsg, BQ, Out,
+                       CommitOk, CommitError, BQ1),
+        (   CommitOk == true
+        ->  FinalPass = true, FinalError = '', BQ2 = BQ1
+        ;   FinalPass = false, FinalError = CommitError, BQ2 = BQ
+        )
+    ;   FinalPass = false,
+        wp_json_get(Summary, failed, 0, RQFailed),
+        (   Pass0 == true
+        ->  format(atom(FinalError),
+                   'review gate rejected: ~w failed check(s)', [RQFailed])
+        ;   FinalError = ''
+        ),
+        (   Pass0 == true, RollJ == @(true)
+        ->  rt_gate_rollback(Out, BQ, BQ2)
+        ;   BQ2 = BQ
+        )
+    ),
+    rt_git_info(Repo, GitAfter),
+    get_time(TEnd),
+    Total0 is TEnd - TStart,
+    TotalSec is round(Total0 * 1000) / 1000,
+    rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+                     BundleJson, Selection, DiscoveryJson, AcceptanceJson,
+                     GitBefore, GitAfter, FinalPass, BQ2, Usage, TotalSec,
+                     FinalError, RunInfo, Quality1),
+    rt_add_review_closure(Out, Summary, Quality1, Quality2),
+    workflow_review_run(Out, [], _RVFinal),
+    Report = wp_report(FinalPass, Quality2, Usage, repo_task, TotalSec, Out).
+
+rt_review_summary(RQ, Accepted, Summary) :-
+    wp_json_get(RQ, verdict, rejected, Verdict),
+    wp_json_get(RQ, passed, 0, Passed),
+    wp_json_get(RQ, failed, 0, Failed),
+    wp_json_get(RQ, findings, [], Findings),
+    wp_bool_json(Accepted, AccJ),
+    Summary = json([gate- @(true), accepted-AccJ, verdict-Verdict,
+                    passed-Passed, failed-Failed, findings-Findings]).
+
+rt_gate_commit(@(true), _WriteDir, _CommitMsg, BQ, _Out, true, '', BQ) :- !.
+rt_gate_commit(_, _WriteDir, '', BQ, _Out, true, '', BQ) :- !.
+rt_gate_commit(_, WriteDir, CommitMsg, BQ, Out, Ok, Error, BQOut) :-
+    rt_bq_applied_files(BQ, Files),
+    (   Files == []
+    ->  Ok = true, Error = '', BQOut = BQ
+    ;   wp_git_before(WriteDir, WpGB),
+        findall(json([file-F, status-written]), member(F, Files), AppliedRows),
+        wp_git_finish(WriteDir, WpGB, CommitMsg, true, AppliedRows,
+                      GitJson, GitCommitted, GitPass),
+        (   GitPass == true
+        ->  Ok = true, Error = '',
+            wp_bool_json(GitCommitted, GCJ),
+            wp_json_replace(BQ, git, GitJson, B1),
+            wp_json_replace(B1, git_committed, GCJ, BQOut),
+            rt_json_replace_file(Out, 'report.json',
+                                 [git-GitJson, git_committed-GCJ]),
+            wp_write_json_file(Out, 'git.json', GitJson)
+        ;   Ok = false,
+            wp_json_get(GitJson, error, '', GErr),
+            (   GErr == ''
+            ->  Error = 'deferred commit failed'
+            ;   format(atom(Error), 'deferred commit failed: ~w', [GErr])
+            ),
+            BQOut = BQ
+        )
+    ).
+
+rt_gate_rollback(Out, BQ, BQOut) :-
+    rt_task_artifacts(BQ, Dirs),
+    wp_bundle_collect_snapshots(Dirs, Snaps),
+    wp_rollback_workspace(Snaps, Out, RollbackRows, RolledBack),
+    wp_bool_json(RolledBack, RBJ),
+    wp_json_replace(BQ, rolled_back, RBJ, B1),
+    wp_json_replace(B1, rollback, RollbackRows, BQOut),
+    rt_json_replace_file(Out, 'report.json',
+                         [rolled_back-RBJ, rollback-RollbackRows]),
+    wp_write_json_file(Out, 'rollback.json',
+                       json([requested- @(true), rolled_back-RBJ,
+                             rows-RollbackRows])).
+
+rt_bq_applied_files(BQ, Files) :-
+    wp_json_get(BQ, tasks, [], Rows),
+    findall(F,
+            ( member(Row, Rows),
+              wp_json_get(Row, quality, json([]), Q),
+              wp_json_get(Q, applied, [], Applied),
+              member(A, Applied),
+              wp_json_get(A, file, '', F), F \== ''
+            ),
+            Fs),
+    sort(Fs, Files).
+
+rt_add_review_closure(Out, Summary, Quality1, Quality2) :-
+    wp_json_replace(Quality1, review, Summary, Quality2),
+    rt_json_replace_file(Out, 'task.json', [review-Summary]),
+    rt_json_replace_file(Out, 'charter.json', [review-Summary]),
+    rt_json_replace_file(Out, 'report.json', [review-Summary]).
+
+rt_json_replace_file(Out, Name, Updates) :-
+    wp_file(Out, Name, File),
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, J0), J0 = json(_) ), _, fail)
+    ->  rt_apply_json_updates(Updates, J0, J),
+        json_codes(J, JCodes),
+        append(JCodes, [10], Cs),
+        write_file_from_codes(File, Cs)
+    ;   true
+    ).
+
+rt_apply_json_updates([], J, J).
+rt_apply_json_updates([K-V|Rest], J0, J) :-
+    wp_json_replace(J0, K, V, J1),
+    rt_apply_json_updates(Rest, J1, J).
+
 rt_fail_report(TStart, Out, Id, Obj, Repo, DryJ, Error, Report) :-
     get_time(TEnd),
     Total0 is TEnd - TStart,
@@ -280,7 +420,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                     tasks_requested-Req, tasks_completed-Comp]),
     wp_write_json_file(Out, 'charter.json', Charter),
     wp_write_json_file(Out, 'selection.json', Selection),
-    rt_closure_artifacts(DryJ, ArtifactsJson),
+    rt_closure_artifacts(DryJ, Out, ArtifactsJson),
     TaskJson = json([tool-bugyguard, kind-'repo-task', task_id-Id,
                      objective-Obj, repository-Repo,
                      revision_before-HeadB, revision_after-HeadA,
@@ -380,7 +520,7 @@ rt_repairs_json(Out, RepairsJson) :-
         wp_write_json_file(Out, 'repairs.json', RepairsJson)
     ).
 
-rt_closure_artifacts(DryJ, json(ArtRows)) :-
+rt_closure_artifacts(DryJ, Out, json(ArtRows)) :-
     Base = [charter-'charter.json',
             selection-'selection.json',
             discovery-'discovery.json',
@@ -394,7 +534,12 @@ rt_closure_artifacts(DryJ, json(ArtRows)) :-
             patch-'changes.patch',
             patch_metadata-'patch.json'],
     ArtRows0 = [repairs-'repairs.json'|Base],
-    ( DryJ == @(true) -> ArtRows = [work-'work/'|ArtRows0] ; ArtRows = ArtRows0 ).
+    wp_file(Out, 'review.json', ReviewFile),
+    (   exists_file(ReviewFile)
+    ->  ArtRows1 = [review-'review.json'|ArtRows0]
+    ;   ArtRows1 = ArtRows0
+    ),
+    ( DryJ == @(true) -> ArtRows = [work-'work/'|ArtRows1] ; ArtRows = ArtRows1 ).
 
 %% ---- preparation -------------------------------------------------------
 
@@ -478,7 +623,10 @@ rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
     rt_acceptance_checks(Spec, ExtraChecks),
     rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
     rt_optional_opts(Spec, Extra),
-    (   DryRun == true
+    rt_spec_bool(Spec, review_gate, false, RG0),
+    rt_spec_bool(Spec, review, RG0, ReviewGate),
+    rt_spec_bool(Spec, rollback_on_failure, false, RollbackB),
+    (   ( DryRun == true ; ReviewGate == true )
     ->  Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
                 test_timeout(Timeout), name(Id), commit_message('')|Extra]
     ;   Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
@@ -486,9 +634,13 @@ rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
     ),
     append(Options, Base, BundleOpts),
     wp_bool_json(DryRun, DryJ),
+    wp_bool_json(ReviewGate, ReviewGateJ),
+    wp_bool_json(RollbackB, RollbackBJ),
     RunInfo = json([dry_run-DryJ, work_repo-WorkRepo,
                     target_workspace-TargetWriteDir,
-                    workspace-WriteDir, patch_apply_dir-ApplyDir]),
+                    workspace-WriteDir, patch_apply_dir-ApplyDir,
+                    review_gate-ReviewGateJ,
+                    rollback_on_failure-RollbackBJ]),
     wp_json_get(Spec, test_repairs, 0, TR0),
     ( integer(TR0), TR0 > 0 -> RepairTotal = TR0 ; RepairTotal = 0 ).
 

@@ -114,6 +114,14 @@ output), and the bundle/acceptance reruns up to the budget; accepted attempts
 can commit, rejected attempts leave the task failed and still count the call.
 `repairs.json` records requested/used attempts and failing evidence; closure,
 charter, quality and endpoint/CLI expose `repairs`.
+`review_gate: true` / `review: true` gates repository task delivery on
+independent review: the bundle defers its commit, initial closure is reviewed
+first, accepted runs commit applied files and update closure/report/git/revision
+evidence, and rejected runs fail (`review gate rejected: N failed check(s)`),
+skip the commit and restore snapshots when `rollback_on_failure` is set.
+Closure and endpoint/CLI carry a `review` summary (`gate`, `accepted`,
+`verdict`, `passed`, `failed`, `findings`) and `review.json` when run; repo
+review checks `review_gate_artifact`.
 `dry_run: true` / `patch_only: true` (or Workflow option `dry_run(true)`)
 requires a clean target repository, clones it to `<artifacts>/work/repo`,
 maps the workspace and relative `write_dir` into the clone, and runs the

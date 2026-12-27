@@ -67,6 +67,13 @@ btk_main(Args) :-
     wp_json_get(Quality, repairs, json([]), RepairsJ),
     wp_json_get(RepairsJ, requested, 0, RepReq),
     wp_json_get(RepairsJ, used, 0, RepUsed),
+    wp_json_get(Quality, review, none, ReviewField),
+    (   ReviewField = json(_)
+    ->  ReviewPresent = yes,
+        wp_json_get(ReviewField, accepted, @(false), ReviewAccJ),
+        wp_json_get(ReviewField, verdict, '', ReviewVerdict)
+    ;   ReviewPresent = no, ReviewAccJ = @(false), ReviewVerdict = ''
+    ),
     wp_json_get(Quality, error, '', Error),
     btk_bool(Pass, PassS),
     btk_bool(TestPass, TestS),
@@ -74,6 +81,7 @@ btk_main(Args) :-
     btk_bool(GitCommitted, GitCommittedS),
     btk_bool(DryRunJ, DryRunS),
     btk_bool(UnchangedJ, UnchangedS),
+    btk_bool(ReviewAccJ, ReviewAccS),
     format("tool: bugyguard task~n"),
     format("task: ~w  ~w~n", [TaskId, Objective]),
     format("tasks: completed=~w requested=~w~n", [Completed, Count]),
@@ -81,6 +89,9 @@ btk_main(Args) :-
            [PassS, TestS, RolledBackS, GitCommittedS, DryRunS, UnchangedS]),
     format("revision: ~w -> ~w~n", [RevB, RevA]),
     format("repairs: requested=~w used=~w~n", [RepReq, RepUsed]),
+    ( ReviewPresent == yes ->
+        format("review: accepted=~w verdict=~w~n", [ReviewAccS, ReviewVerdict])
+    ; true ),
     ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
     format("tokens: ~w~ntime: ~ws~nartifacts: ~w~npatch: ~w~n",
            [Usage, TotalSec, Out, PatchPath]),
