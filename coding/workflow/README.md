@@ -141,8 +141,23 @@ task patches in order with a `task` index on each row; repository task closure,
 charter and quality carry the bundle patch; CLI output prints the patch path.
 Runs without `write_dir` write a disabled empty patch artifact.
 
+Patch application: `coding/workflow/patch_apply.pl`
+(`workflow_patch_apply/3`) applies a source run's `changes.patch` to a clean
+target git repository. `apply_dir` defaults to the source repo-task closure's
+`patch_apply_dir` (or the repo root) and can be overridden; touched files are
+snapshotted under `backup/`, `git apply --check` runs before `git apply`,
+applied files are compared with source workspace files when available,
+optional `test_cmd` and `acceptance` checks run through the acceptance wrapper,
+and `commit_message` commits applied files on success. On failure,
+`rollback_on_failure(true)` restores existing files and removes new ones.
+Artifacts: `apply.json`, `report.json`, `tests.json`, `test.log`,
+`acceptance.json`, `git.json`, `rollback.json`, `backup.json`, `patch.json`,
+`changes.patch`; CLI: `coding/workflow/bugyguard_apply.pl -- --file SPEC.json
+[--out DIR]`; endpoint: `POST /v1/bugyguard/apply`.
+
 Independent review: `coding/workflow/review.pl` (`workflow_review_run/3`)
-reads a completed run directory and checks its evidence without a model.
+reads a completed run directory (prompt, bundle, repository task or patch
+apply) and checks its evidence without a model.
 Prompt runs cross-check report flags against `proof.json`, `execution.json`,
 `workspace_verification.json`, `transformations.json` (including workspace
 file contents and embed markers), formal/knowledge artifacts, `evidence.json`
@@ -152,7 +167,9 @@ write-dir path prefix). Bundle runs also match each task row against its
 task report and recursively review every `tasks/task-N/` directory.
 Repository-task runs additionally verify closure agreement, acceptance
 checks including log files and regenerated `.rc` return codes, discovery,
-selection, charter and repository revisions. The review writes `review.json`
+selection, charter and repository revisions. Patch-apply runs check applied
+files against source workspace content, tests, acceptance, rollback and real
+git commit evidence. The review writes `review.json`
 (`mode`, `verdict: accepted|rejected`, `claimed_pass`, per-check results,
 counts, findings) and can be invoked with `coding/workflow/bugyguard_review.pl
 -- --run DIR [--out FILE]`; a failed check or a failed run yields `rejected`

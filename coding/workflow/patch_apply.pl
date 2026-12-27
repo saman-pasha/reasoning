@@ -1,0 +1,474 @@
+%% coding/workflow/patch_apply.pl -- apply a bugyguard changes.patch safely.
+%%
+%% workflow_patch_apply(+Spec, +Options, -Report)
+%%
+%% Spec is a JSON object:
+%%   {"run":"/path/to/bugyguard/run", "repo":"/path/to/target/repo",
+%%    "apply_dir":"optional/relative", "test_cmd":"...",
+%%    "acceptance":[...], "commit_message":"...",
+%%    "rollback_on_failure":true, "timeout_ms":120000}
+%% The source run must contain changes.patch and patch.json (enabled, with
+%% files). Patch paths apply under apply_dir, which defaults to the source
+%% repo-task closure's patch_apply_dir or the repo root. The target must be
+%% a clean git repository. Files touched by the patch are snapshotted under
+%% backup/; the patch is checked with git apply --check, applied, verified
+%% against source files when available, tested/acceptance-checked, optionally
+%% committed, and rolled back on failure when requested. Closure artifacts
+%% are apply.json/report.json, tests.json, acceptance.json, git.json,
+%% rollback.json, backup.json, patch.json and changes.patch.
+
+:- use_module('coding/workflow/repo_task.pl').
+:- use_module(library(json)).
+:- use_module(library(os)).
+:- use_module(library(process)).
+
+workflow_patch_apply(Spec, Options, Report) :-
+    get_time(T0),
+    pa_out_dir(Options, Out),
+    wp_ensure_dir(Out),
+    (   catch(pa_build_plan(Spec, Options, Out, Plan), pa_error(Msg),
+              Plan = error(Msg))
+    ->  true
+    ;   Plan = error('patch apply preparation failed')
+    ),
+    (   Plan = error(Err)
+    ->  pa_fail_report(Out, T0, Err, Report)
+    ;   catch(pa_run_plan(Plan, Out, T0, Report), E,
+              ( pa_error_text(E, Err2),
+                pa_fail_report(Out, T0, Err2, Report) ))
+    ),
+    pa_history_append(Options, Report, Out).
+
+pa_out_dir(Options, Out) :-
+    wp_opt(Options, out, '', Out0),
+    (   Out0 == ''
+    ->  get_time(T), Ti is round(T),
+        format(atom(Out), 'coding/workflow/runs/apply-~d', [Ti])
+    ;   Out = Out0
+    ).
+
+pa_error_text(pa_error(Msg), Msg) :- !.
+pa_error_text(rt_error(Msg), Msg) :- !.
+pa_error_text(E, Msg) :- format(atom(Msg), '~q', [E]).
+
+pa_spec_atom(Spec, Key, Default, A) :-
+    wp_json_get(Spec, Key, Default, V),
+    pa_atom_value(V, A).
+
+pa_atom_value(X, A) :-
+    (   atom(X) -> A = X
+    ;   string(X) -> atom_string(A, X)
+    ;   A = ''
+    ).
+
+pa_need(Goal, Msg) :-
+    ( catch(Goal, _, fail) -> true ; throw(pa_error(Msg)) ).
+
+pa_build_plan(Spec, _Options, Out, Plan) :-
+    ( Spec = json(_) -> true
+    ; throw(pa_error('patch apply spec must be a JSON object')) ),
+    pa_spec_atom(Spec, run, '', Run0),
+    pa_spec_atom(Spec, run_dir, '', Run1),
+    ( Run0 == '' -> RunRaw = Run1 ; RunRaw = Run0 ),
+    pa_need(RunRaw \== '', 'patch apply requires "run"'),
+    rt_abs_path(RunRaw, RunDir),
+    pa_need(exists_directory(RunDir), 'source run directory does not exist'),
+    pa_spec_atom(Spec, repo, '', Repo0),
+    pa_spec_atom(Spec, repository, '', Repo1),
+    ( Repo0 == '' -> RepoRaw = Repo1 ; RepoRaw = Repo0 ),
+    pa_need(RepoRaw \== '', 'patch apply requires "repo"'),
+    rt_abs_path(RepoRaw, Repo),
+    pa_need(exists_directory(Repo), 'target repository directory does not exist'),
+    pa_patch_metadata(RunDir, PatchJson, _PatchMetaFile, PatchCodes),
+    pa_apply_dir(Spec, RunDir, ApplyDir),
+    pa_check_rel_dir(ApplyDir),
+    (   ApplyDir == ''
+    ->  TargetDir = Repo
+    ;   format(atom(TargetDir), '~w/~w', [Repo, ApplyDir])
+    ),
+    pa_need(exists_directory(TargetDir),
+            'apply_dir does not exist in target repository'),
+    pa_need(rt_git_info(Repo, GitBefore),
+            'target is not a git repository'),
+    pa_spec_atom(Spec, revision, '', Rev),
+    (   Rev == ''
+    ->  true
+    ;   wp_json_get(GitBefore, head, '', Head),
+        ( Head == Rev -> true
+        ; sub_atom(Head, 0, _, _, Rev) -> true
+        ; throw(pa_error('target repository revision does not match'))
+        )
+    ),
+    wp_json_get(GitBefore, dirty, @(false), DirtyJ),
+    wp_json_get(GitBefore, status, [], StatusBefore),
+    (   DirtyJ == @(false), StatusBefore == []
+    ->  true
+    ;   throw(pa_error('patch apply requires a clean repository working tree'))
+    ),
+    pa_spec_atom(Spec, test_cmd, '', TestCmd),
+    pa_spec_atom(Spec, commit_message, '', CommitMsg),
+    rt_spec_timeout(Spec, Timeout),
+    pa_spec_bool(Spec, rollback_on_failure, false, Rollback),
+    catch(rt_acceptance_checks(Spec, ExtraChecks), rt_error(EMsg),
+          throw(pa_error(EMsg))),
+    rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
+    %% Keep patch copies and metadata with the apply closure.
+    wp_file(Out, 'changes.patch', PatchFileOut),
+    write_file_from_codes(PatchFileOut, PatchCodes),
+    wp_write_json_file(Out, 'patch.json', PatchJson),
+    pa_prepare_files(PatchJson, TargetDir, Out,
+                     Snapshots, FileRows, BackupRows),
+    BackupJson = json([enabled- @(true), snapshots-BackupRows]),
+    wp_write_json_file(Out, 'backup.json', BackupJson),
+    wp_git_before(TargetDir, WpGitBefore),
+    Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
+                   PatchFileOut, GitBefore, WpGitBefore, Snapshots, FileRows,
+                   TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
+                   Rollback).
+
+pa_spec_bool(Spec, Key, Default, B) :-
+    ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).
+
+pa_patch_metadata(RunDir, PatchJson, PatchMetaFile, PatchCodes) :-
+    wp_file(RunDir, 'changes.patch', PatchFile),
+    pa_need(exists_file(PatchFile), 'source run has no changes.patch'),
+    catch(read_file_to_codes(PatchFile, PatchCodes0), _, fail),
+    pa_need(nonvar(PatchCodes0), 'source changes.patch could not be read'),
+    PatchCodes = PatchCodes0,
+    wp_file(RunDir, 'patch.json', PatchMetaFile),
+    pa_need(exists_file(PatchMetaFile), 'source run has no patch.json'),
+    catch(pa_read_json_file(PatchMetaFile, PatchJson0), _, fail),
+    pa_need(PatchJson0 = json(_), 'source patch.json is not readable'),
+    PatchJson = PatchJson0,
+    wp_json_get(PatchJson, enabled, @(false), EnabledJ),
+    wp_json_get(PatchJson, skipped, [], Skipped),
+    wp_json_get(PatchJson, files, [], Files),
+    wp_json_get(PatchJson, bytes, -1, Bytes),
+    length(PatchCodes, Len),
+    (   EnabledJ == @(true), Skipped == [],
+        is_list(Files), Files \== [],
+        forall(member(Row, Files),
+               ( Row = json(_),
+                 wp_json_get(Row, file, '', File),
+                 atom(File), File \== ''
+               )),
+        Bytes =:= Len
+    ->  true
+    ;   throw(pa_error('source patch is disabled, empty or malformed'))
+    ).
+
+pa_read_json_file(File, Json) :-
+    read_file_to_codes(File, Codes),
+    atom_codes(Atom, Codes),
+    json_parse(Atom, Json).
+
+pa_apply_dir(Spec, RunDir, ApplyDir) :-
+    (   rt_present(Spec, apply_dir, V)
+    ->  pa_atom_value(V, ApplyDir0)
+    ;   wp_file(RunDir, 'task.json', TaskFile),
+        (   exists_file(TaskFile),
+            catch(pa_read_json_file(TaskFile, TaskJ), _, fail),
+            TaskJ = json(_),
+            wp_json_get(TaskJ, patch_apply_dir, '', AD0),
+            pa_atom_value(AD0, ApplyDir0)
+        ->  true
+        ;   ApplyDir0 = ''
+        )
+    ),
+    ApplyDir = ApplyDir0.
+
+pa_check_rel_dir('') :- !.
+pa_check_rel_dir(Rel) :-
+    atom(Rel), Rel \== '',
+    \+ sub_atom(Rel, 0, 1, _, '/'),
+    atomic_list_concat(Parts, '/', Rel),
+    Parts \== [],
+    forall(member(Part, Parts),
+           ( Part \== '', Part \== '.', Part \== '..' )),
+    \+ sub_atom(Rel, _, 1, _, '\\'),
+    !.
+pa_check_rel_dir(Rel) :-
+    format(atom(Msg), 'apply_dir must be a safe relative path: ~w', [Rel]),
+    throw(pa_error(Msg)).
+
+pa_prepare_files(PatchJson, TargetDir, Out, Snapshots, FileRows, BackupRows) :-
+    wp_json_get(PatchJson, files, [], Files),
+    findall(snap(Snap, FileRow, BackupRow),
+            ( member(Row, Files),
+              pa_prepare_file(Row, TargetDir, Out, Snap, FileRow, BackupRow)
+            ),
+            Rows0),
+    findall(S, ( member(snap(S, _, _), Rows0) ), Snapshots),
+    findall(F, ( member(snap(_, F, _), Rows0) ), FileRows),
+    findall(B, ( member(snap(_, _, B), Rows0) ), BackupRows).
+
+pa_prepare_file(Row, TargetDir, Out, Snap, FileRow, BackupRow) :-
+    wp_json_get(Row, file, '', File),
+    wp_json_get(Row, task, 1, Task),
+    wp_json_get(Row, path, '', Source0),
+    pa_atom_value(Source0, Source),
+    wp_file(TargetDir, File, Target),
+    (   exists_file(Target)
+    ->  (   catch(read_file_to_codes(Target, OldCodes), _, fail)
+        ->  wp_file(Out, 'backup', BackupBase),
+            wp_file(BackupBase, File, BackupPath),
+            wp_ensure_parent_dir(BackupPath),
+            write_file_from_codes(BackupPath, OldCodes),
+            Snap = snap(Target, existed(OldCodes), patch_apply, File),
+            Action = modified,
+            BackupRow = json([file-File, target-Target, action-Action,
+                              status-snapshotted, backup-BackupPath])
+        ;   Snap = snap(Target, unreadable, patch_apply, File),
+            Action = modified,
+            BackupRow = json([file-File, target-Target, action-Action,
+                              status-unreadable, backup-''])
+        )
+    ;   Snap = snap(Target, missing, patch_apply, File),
+        Action = added,
+        BackupRow = json([file-File, target-Target, action-Action,
+                          status-missing, backup-''])
+    ),
+    FileRow = json([task-Task, file-File, target-Target,
+                    source-Source, action-Action]).
+
+pa_run_plan(Plan, Out, T0, Report) :-
+    Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
+                   PatchFile, GitBefore, WpGitBefore, Snapshots, FileRows,
+                   TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
+                   Rollback),
+    pa_do_apply(PatchFile, TargetDir, FileRows,
+                Applied, Verified, ApplyError, FileRowsOut),
+    (   Applied == true, Verified == true
+    ->  wp_run_test_cmd(TestCmdBundle, Timeout, TargetDir, Out,
+                        TestJson, TestPass, _Wrongs),
+        wp_bool_json(TestPass, TPJ),
+        BQ = json([pass-TPJ, test-TestJson, test_pass-TPJ]),
+        rt_build_acceptance(Out, AccInfo, BQ, AcceptanceJson),
+        wp_json_get(AcceptanceJson, pass, @(false), AccPassJ),
+        ( TestPass == true, AccPassJ == @(true) -> TestsOk = true
+        ; TestsOk = false
+        ),
+        ApplyOk = true,
+        Error = ApplyError
+    ;   pa_skipped_results(TestCmd, Timeout, TargetDir,
+                           TestJson, AcceptanceJson),
+        TestPass = false,
+        AccPassJ = @(false),
+        TestsOk = false,
+        ApplyOk = false,
+        Error = ApplyError
+    ),
+    ( ApplyOk == true, TestsOk == true -> BasePass = true
+    ; BasePass = false
+    ),
+    (   ApplyOk == true
+    ->  pa_applied_rows(FileRowsOut, AppliedRows)
+    ;   AppliedRows = []
+    ),
+    wp_git_finish(TargetDir, WpGitBefore, CommitMsg, BasePass,
+                  AppliedRows, GitJson, GitCommitted, GitPass),
+    ( BasePass == true, GitPass == true -> AllPass = true
+    ; AllPass = false
+    ),
+    (   Rollback == true, AllPass == false, Applied == true
+    ->  wp_rollback_workspace(Snapshots, Out, RollbackRows, RolledBack)
+    ;   RollbackRows = [], RolledBack = false
+    ),
+    rt_git_info(Repo, GitAfter),
+    wp_json_get(GitBefore, head, '', HeadB),
+    wp_json_get(GitBefore, branch, '', BranchB),
+    wp_json_get(GitBefore, status, [], StatusB),
+    wp_json_get(GitAfter, head, '', HeadA),
+    wp_json_get(GitAfter, branch, '', BranchA),
+    wp_json_get(GitAfter, status, [], StatusA),
+    wp_bool_json(AllPass, PassJ),
+    wp_bool_json(Applied, AppliedJ),
+    wp_bool_json(Verified, VerifiedJ),
+    wp_bool_json(TestPass, TestPassJ),
+    wp_bool_json(RolledBack, RolledBackJ),
+    wp_bool_json(GitCommitted, GitCommittedJ),
+    Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
+    get_time(T1),
+    Total0 is T1 - T0,
+    TotalSec is round(Total0 * 1000) / 1000,
+    ApplyJson = json([tool-bugyguard, kind-'patch-apply', pass-PassJ,
+                      source_run-RunDir, patch-PatchJson, repo-Repo,
+                      apply_dir-ApplyDir, workspace-TargetDir,
+                      revision_before-HeadB, revision_after-HeadA,
+                      branch_before-BranchB, branch_after-BranchA,
+                      status_before-StatusB, status_after-StatusA,
+                      applied-AppliedJ, verified-VerifiedJ, error-Error,
+                      files-FileRowsOut, test-TestJson,
+                      test_pass-TestPassJ, acceptance-AcceptanceJson,
+                      acceptance_pass-AccPassJ, rolled_back-RolledBackJ,
+                      rollback-RollbackRows, git-GitJson,
+                      git_committed-GitCommittedJ, tokens-Zero,
+                      total_seconds-TotalSec,
+                      artifacts-json([apply-'apply.json',
+                                      report-'report.json',
+                                      tests-'tests.json',
+                                      tests_log-'tests.log',
+                                      acceptance-'acceptance.json',
+                                      git-'git.json',
+                                      rollback-'rollback.json',
+                                      backup-'backup.json',
+                                      patch-'changes.patch',
+                                      patch_metadata-'patch.json'])]),
+    ( CommitMsg == '' -> Requested = false ; Requested = true ),
+    wp_bool_json(Requested, RequestedJ),
+    wp_write_json_file(Out, 'apply.json', ApplyJson),
+    wp_write_json_file(Out, 'report.json', ApplyJson),
+    wp_write_json_file(Out, 'tests.json', TestJson),
+    wp_write_json_file(Out, 'acceptance.json', AcceptanceJson),
+    wp_write_json_file(Out, 'git.json', GitJson),
+    wp_write_json_file(Out, 'rollback.json',
+        json([requested-RequestedJ, rolled_back-RolledBackJ,
+              rows-RollbackRows])),
+    Report = wp_report(AllPass, ApplyJson, Zero, patch_apply, TotalSec, Out).
+
+pa_do_apply(PatchFile, TargetDir, FileRows,
+            Applied, Verified, Error, FileRowsOut) :-
+    pa_git_apply(TargetDir, PatchFile, check, CheckExit, CheckLog),
+    (   CheckExit =:= 0
+    ->  pa_git_apply(TargetDir, PatchFile, apply, ApplyExit, ApplyLog),
+        (   ApplyExit =:= 0
+        ->  Applied = true,
+            pa_verify_applied(FileRows, FileRowsOut, Problems),
+            (   Problems == []
+            ->  Verified = true, Error = ''
+            ;   Verified = false,
+                atomic_list_concat(Problems, '; ', Error)
+            )
+        ;   Applied = false, Verified = false,
+            FileRowsOut = FileRows,
+            format(atom(Error), 'git apply failed: ~w', [ApplyLog])
+        )
+    ;   Applied = false, Verified = false,
+        FileRowsOut = FileRows,
+        format(atom(Error), 'patch does not apply cleanly: ~w', [CheckLog])
+    ).
+
+pa_git_apply(TargetDir, PatchFile, Mode, Exit, Log) :-
+    codegen_shell_quote(TargetDir, QDir),
+    codegen_shell_quote(PatchFile, QPatch),
+    ( Mode == check -> Args = 'apply --check' ; Args = 'apply' ),
+    format(atom(Cmd), 'git -C ~w ~w ~w 2>&1', [QDir, Args, QPatch]),
+    catch(proc_run(Cmd, 60000, Codes, Exit0), _, (Codes = [], Exit0 = 127)),
+    ( integer(Exit0) -> Exit = Exit0 ; Exit = 127 ),
+    atom_codes(Log0, Codes),
+    ( catch(rt_trim(Log0, Log), _, fail) -> true ; Log = Log0 ).
+
+pa_verify_applied(FileRows, RowsOut, Problems) :-
+    findall(RowOut-Problem,
+            ( member(Row, FileRows),
+              pa_verify_row(Row, RowOut, Problem)
+            ),
+            Pairs),
+    findall(R, member(R-_, Pairs), RowsOut),
+    findall(P, ( member(_-P, Pairs), P \== none ), Problems).
+
+pa_verify_row(Row, RowOut, Problem) :-
+    wp_json_get(Row, target, '', Target),
+    wp_json_get(Row, source, '', Source),
+    (   exists_file(Target),
+        catch(read_file_to_codes(Target, TargetCodes), _, fail)
+    ->  length(TargetCodes, Chars),
+        pa_source_match(Source, Target, TargetCodes, Match, Problem),
+        wp_bool_json(true, AJ),
+        wp_json_replace(Row, applied, AJ, R1),
+        wp_json_replace(R1, match_source, Match, R2),
+        wp_json_replace(R2, chars, Chars, RowOut)
+    ;   wp_bool_json(false, AJ),
+        wp_json_replace(Row, applied, AJ, R1),
+        wp_json_replace(R1, match_source, unknown, R2),
+        wp_json_replace(R2, chars, 0, RowOut),
+        format(atom(Problem), 'applied file missing: ~w', [Target])
+    ).
+
+pa_source_match(Source, Target, TargetCodes, Match, Problem) :-
+    (   atom(Source), Source \== '', exists_file(Source)
+    ->  (   Source == Target
+        ->  Match = @(true), Problem = none
+        ;   catch(read_file_to_codes(Source, SourceCodes), _, fail)
+        ->  (   SourceCodes == TargetCodes
+            ->  Match = @(true), Problem = none
+            ;   Match = @(false),
+                format(atom(Problem),
+                       'applied file differs from source: ~w', [Target])
+            )
+        ;   Match = unknown, Problem = none
+        )
+    ;   Match = unknown, Problem = none
+    ).
+
+pa_skipped_results(TestCmd, Timeout, TargetDir, TestJson, AcceptanceJson) :-
+    (   TestCmd == ''
+    ->  TestJson = json([configured- @(false), skipped- @(true),
+                         pass- @(false), command-'', dir-TargetDir,
+                         exit-0, log-'', timeout_ms-Timeout])
+    ;   TestJson = json([configured- @(true), skipped- @(true),
+                         pass- @(false), command-TestCmd, dir-TargetDir,
+                         exit-0, log-'', timeout_ms-Timeout])
+    ),
+    AcceptanceJson = json([configured- @(false), checks-[], count-0,
+                           passed-0, failed-0, pass- @(false)]).
+
+pa_applied_rows(Rows, AppliedRows) :-
+    findall(json([file-F, status-Status]),
+            ( member(Row, Rows),
+              wp_json_get(Row, file, '', F),
+              wp_json_get(Row, action, '', A),
+              memberchk(A, [added, modified]),
+              ( A == added -> Status = written ; Status = replaced )
+            ),
+            AppliedRows).
+
+pa_fail_report(Out, T0, Msg, Report) :-
+    get_time(T1),
+    Total0 is T1 - T0,
+    TotalSec is round(Total0 * 1000) / 1000,
+    Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
+    TestJson = json([configured- @(false), skipped- @(true),
+                     pass- @(false), command-'', dir-'', exit-0,
+                     log-'', timeout_ms-0]),
+    AcceptanceJson = json([configured- @(false), checks-[], count-0,
+                           passed-0, failed-0, pass- @(false)]),
+    ApplyJson = json([tool-bugyguard, kind-'patch-apply',
+                      pass- @(false), error-Msg,
+                      source_run-'', repo-'', apply_dir-'', workspace-'',
+                      files-[], test-TestJson, test_pass- @(false),
+                      acceptance-AcceptanceJson,
+                      acceptance_pass- @(false),
+                      rolled_back- @(false), rollback-[],
+                      git-json([]), git_committed- @(false),
+                      tokens-Zero, total_seconds-TotalSec,
+                      artifacts-json([apply-'apply.json',
+                                      report-'report.json'])]),
+    wp_write_json_file(Out, 'apply.json', ApplyJson),
+    wp_write_json_file(Out, 'report.json', ApplyJson),
+    Report = wp_report(false, ApplyJson, Zero, patch_apply, TotalSec, Out).
+
+pa_history_append(Options, Report, Out) :-
+    wp_history_file(Options, File),
+    (   memberchk(File, [off, no, false])
+    ->  true
+    ;   Report = wp_report(Pass, Q, _, _, TotalSec, Out),
+        get_time(Now),
+        wp_tool_version(Version),
+        wp_json_get(Q, source_run, '', RunDir),
+        wp_json_get(Q, repo, '', Repo),
+        wp_json_get(Q, test_pass, @(false), TP),
+        wp_json_get(Q, rolled_back, @(false), RB),
+        wp_json_get(Q, git_committed, @(false), GC),
+        wp_json_get(Q, git, json([]), GJ),
+        wp_json_get(GJ, head_after, '', CommitHash),
+        wp_bool_json(Pass, PJ),
+        json_codes(json([ts-Now, tool-bugyguard, kind-'patch-apply',
+                         version-Version, pass-PJ, source_run-RunDir,
+                         repo-Repo, test_pass-TP, rolled_back-RB,
+                         git_committed-GC, commit_hash-CommitHash,
+                         seconds-TotalSec, artifacts-Out]), Codes),
+        append(Codes, [10], Cs),
+        wp_ensure_parent_dir(File),
+        catch(append_file_from_codes(File, Cs), _, true)
+    ).

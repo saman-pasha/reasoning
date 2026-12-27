@@ -104,7 +104,17 @@ rv_trim(A, T) :-
 
 rv_review_dir(Dir, Mode, Checks, ClaimedB) :-
     (   exists_directory(Dir)
-    ->  (   rv_run_file(Dir, 'task.json', TaskFile), exists_file(TaskFile)
+    ->  (   rv_run_file(Dir, 'apply.json', ApplyFile), exists_file(ApplyFile)
+        ->  Mode = 'patch-apply',
+            (   rv_read_json(ApplyFile, ApplyJ), ApplyJ = json(_)
+            ->  rv_add([], 'apply_json', true, 'apply closure read', C1),
+                rv_apply_checks(Dir, ApplyJ, C1, Checks),
+                wp_json_get(ApplyJ, pass, @(false), PassJ),
+                rv_bool_term(PassJ, ClaimedB)
+            ;   rv_add([], 'apply_json', false, 'apply.json unreadable', Checks),
+                ClaimedB = false
+            )
+        ;   rv_run_file(Dir, 'task.json', TaskFile), exists_file(TaskFile)
         ->  Mode = 'repo-task',
             (   rv_read_json(TaskFile, TaskJ), TaskJ = json(_)
             ->  rv_add([], 'task_json', true, 'task closure read', C1),
@@ -140,6 +150,173 @@ rv_review_dir(Dir, Mode, Checks, ClaimedB) :-
         Checks = [rv('run_dir', false, 'run directory does not exist')],
         ClaimedB = false
     ).
+
+%% ---- patch apply checks --------------------------------------------------
+
+rv_apply_checks(Dir, AJ, C0, C1) :-
+    wp_json_get(AJ, pass, @(false), PassJ),
+    rv_bool_term(PassJ, PB),
+    rv_add(C0, 'reported_pass', PB, 'apply pass flag', C2),
+    rv_check_apply_consistency(AJ, C2, C3),
+    rv_check_apply_files(Dir, AJ, C3, C4),
+    rv_check_apply_tests(Dir, AJ, C4, C5),
+    rv_check_apply_acceptance(Dir, AJ, C5, C6),
+    rv_check_apply_git(Dir, AJ, C6, C7),
+    rv_check_apply_rollback(Dir, AJ, C7, C8),
+    rv_check_apply_artifacts(Dir, C8, C1).
+
+rv_check_apply_consistency(AJ, C0, C1) :-
+    wp_json_get(AJ, pass, @(false), PassJ),
+    wp_json_get(AJ, applied, @(false), AppJ),
+    wp_json_get(AJ, verified, @(false), VerJ),
+    wp_json_get(AJ, test_pass, @(false), TPJ),
+    wp_json_get(AJ, acceptance_pass, @(false), APJ),
+    wp_json_get(AJ, git, json([]), GitJ),
+    wp_json_get(AJ, error, '', Err),
+    wp_json_get(AJ, rolled_back, @(false), RollJ),
+    rv_bool_term(AppJ, AppB),
+    rv_bool_term(VerJ, VerB),
+    rv_git_pass_flag(GitJ, GitOk),
+    (   AppB == true, VerB == true, TPJ == @(true), APJ == @(true),
+        GitOk == true, Err == '',
+        (RollJ == @(true) -> false ; true)
+    ->  Expected = @(true)
+    ;   Expected = @(false)
+    ),
+    (   PassJ == Expected,
+        ( RollJ == @(true) -> PassJ == @(false) ; true )
+    ->  B = true, D = 'apply pass flag agrees with component flags'
+    ;   B = false, D = 'apply pass flag disagrees with component flags'
+    ),
+    rv_add(C0, 'pass_consistency', B, D, C1).
+
+rv_check_apply_files(Dir, AJ, C0, C1) :-
+    rv_run_file(Dir, 'patch.json', PF),
+    rv_run_file(Dir, 'changes.patch', CF),
+    wp_json_get(AJ, patch, json([]), APatch),
+    wp_json_get(AJ, files, [], AFiles),
+    (   rv_read_json(PF, PJ), PJ == APatch, PJ = json(_),
+        exists_file(CF),
+        catch(read_file_to_codes(CF, PC), _, fail),
+        length(PC, NB),
+        wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB,
+        wp_json_get(PJ, enabled, @(false), @(true)),
+        wp_json_get(PJ, skipped, [], []),
+        wp_json_get(PJ, files, [], PFiles),
+        rv_apply_files_ok(AJ, PFiles, AFiles)
+    ->  B = true, D = 'applied files and patch artifact agree'
+    ;   B = false, D = 'applied files missing, mismatched with patch, or unverified'
+    ),
+    rv_add(C0, 'files_artifact', B, D, C1).
+
+rv_apply_files_ok(AJ, PFiles, AFiles) :-
+    is_list(PFiles), is_list(AFiles),
+    length(PFiles, N), length(AFiles, N), N > 0,
+    wp_json_get(AJ, pass, @(false), PassJ),
+    wp_json_get(AJ, rolled_back, @(false), RollJ),
+    forall(member(PF, PFiles),
+           ( wp_json_get(PF, file, '', F),
+             wp_json_get(PF, task, 1, T),
+             wp_json_get(PF, old, '', Old),
+             rv_apply_expected_action(Old, Act),
+             member(AF, AFiles),
+             wp_json_get(AF, file, '', F),
+             wp_json_get(AF, task, 1, T),
+             wp_json_get(AF, action, '', Act),
+             wp_json_get(AF, target, '', Target),
+             atom(Target), Target \== '',
+             wp_json_get(AF, applied, @(false), AppJ),
+             rv_bool_term(AppJ, AppB),
+             (   PassJ == @(true), RollJ == @(false)
+             ->  AppB == true,
+                 exists_file(Target),
+                 rv_apply_source_ok(AF, Target)
+             ;   true
+             )
+           )).
+
+rv_apply_expected_action(added, added) :- !.
+rv_apply_expected_action(_, modified).
+
+rv_apply_source_ok(AF, Target) :-
+    wp_json_get(AF, match_source, unknown, Match),
+    Match \== @(false),
+    wp_json_get(AF, source, '', Source),
+    (   atom(Source), Source \== '', exists_file(Source), Source \== Target
+    ->  catch(( read_file_to_codes(Source, SC),
+                read_file_to_codes(Target, TC), SC == TC ), _, fail)
+    ;   true
+    ).
+
+rv_check_apply_tests(Dir, AJ, C0, C1) :-
+    rv_run_file(Dir, 'tests.json', TF),
+    wp_json_get(AJ, test, json([]), AT),
+    wp_json_get(AJ, test_pass, @(false), ATP),
+    (   rv_read_json(TF, TJ), TJ == AT, TJ = json(_),
+        wp_json_get(TJ, pass, @(false), TPJ),
+        wp_json_get(TJ, configured, @(false), ConfJ),
+        TPJ == @(true), TPJ == ATP,
+        rv_test_configured_ok(ConfJ, TJ)
+    ->  B = true, D = 'apply tests.json agrees and test log exists'
+    ;   B = false, D = 'apply tests.json missing, failed, or disagrees'
+    ),
+    rv_add(C0, 'tests_artifact', B, D, C1).
+
+rv_check_apply_acceptance(Dir, AJ, C0, C1) :-
+    rv_run_file(Dir, 'acceptance.json', AF),
+    wp_json_get(AJ, acceptance, json([]), AA),
+    wp_json_get(AJ, acceptance_pass, @(false), AAP),
+    (   rv_read_json(AF, AC), AC == AA, AC = json(_),
+        wp_json_get(AC, pass, @(false), ACP),
+        ACP == AAP
+    ->  B = true, D = 'apply acceptance.json agrees with closure'
+    ;   B = false, D = 'apply acceptance.json missing or disagrees'
+    ),
+    rv_add(C0, 'acceptance_artifact', B, D, C2),
+    rv_check_acceptance(Dir, C2, C1).
+
+rv_check_apply_git(Dir, AJ, C0, C1) :-
+    rv_run_file(Dir, 'git.json', GF),
+    wp_json_get(AJ, git, json([]), G),
+    (   rv_read_json(GF, GJ), GJ == G, GJ = json(_)
+    ->  B = true, D = 'apply git.json agrees with closure'
+    ;   B = false, D = 'apply git.json missing or disagrees'
+    ),
+    rv_add(C0, 'git_artifact', B, D, C2),
+    wp_json_get(AJ, workspace, '', WS0),
+    rv_atom_or_empty(WS0, WS),
+    rv_check_git_claim(G, WS, C2, C1).
+
+rv_check_apply_rollback(Dir, AJ, C0, C1) :-
+    rv_run_file(Dir, 'rollback.json', RF),
+    wp_json_get(AJ, rollback, [], AR),
+    wp_json_get(AJ, rolled_back, @(false), ARollJ),
+    (   rv_read_json(RF, RJ), RJ = json(_),
+        wp_json_get(RJ, rolled_back, none, RJRoll),
+        RJRoll == ARollJ,
+        wp_json_get(RJ, rows, [], RJR),
+        RJR == AR
+    ->  B = true, D = 'apply rollback artifact agrees with closure'
+    ;   B = false, D = 'apply rollback artifact missing or disagrees'
+    ),
+    rv_add(C0, 'rollback_artifact', B, D, C1).
+
+rv_check_apply_artifacts(Dir, C0, C1) :-
+    findall(Problem,
+            ( member(N, ['apply.json', 'report.json', 'tests.json',
+                         'acceptance.json', 'git.json', 'rollback.json',
+                         'backup.json', 'patch.json', 'changes.patch']),
+              rv_run_file(Dir, N, File),
+              ( exists_file(File) -> Problem = none
+              ; format(atom(Problem), 'missing ~w', [N]) ),
+              Problem \== none
+            ),
+            Problems),
+    (   Problems == []
+    ->  B = true, D = 'apply artifact files present'
+    ;   B = false, atomic_list_concat(Problems, '; ', D)
+    ),
+    rv_add(C0, 'apply_artifacts', B, D, C1).
 
 %% ---- prompt checks ------------------------------------------------------
 

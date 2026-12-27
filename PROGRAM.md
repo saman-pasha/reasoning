@@ -1060,6 +1060,35 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   reproducing the file. Tests cover clean target/unchanged HEAD/clean status,
   review, patch handoff, subdirectory mapping, dirty refusal and normal
   non-dry-run behavior.
+- **Bugyguard patch application (VP-27, 2026-12-28)**: `workflow_patch_apply/3`
+  (`coding/workflow/patch_apply.pl`) applies a source run's `changes.patch`
+  and `patch.json` to a clean target git repository. It inherits
+  `apply_dir` from the source repo-task closure (or accepts an override),
+  snapshots touched files under `backup/`, runs `git apply --check` then
+  `git apply`, verifies applied files against source workspace files when
+  available, runs optional `test_cmd` and acceptance checks through the
+  acceptance wrapper, optionally commits, rolls back applied files on
+  failure when requested, and writes `apply.json`/`report.json`,
+  `tests.json`, `acceptance.json`, `git.json`, `rollback.json`,
+  `backup.json`, `patch.json` and `changes.patch` plus apply history.
+  Exposed as CLI `bugyguard_apply.pl -- --file SPEC.json [--out DIR]` and
+  endpoint `POST /v1/bugyguard/apply`; tool version `0.21.0`. Independent
+  review adds `patch-apply` mode with files/source verification, tests,
+  acceptance, git commit/tree, rollback and artifact checks. Live endpoint
+  check (`~/cocolog-bench/bugyguard-apply-20261228-021811/`): dry-run source
+  left target clean/HEAD unchanged; root apply returned `ok: true`,
+  `kind: patch-apply`, `version: 0.21.0`, `applied: true`, `verified: true`,
+  `test_pass: true`, `acceptance_pass: true`, `rolled_back: false`,
+  `git_committed: true`, revision advanced/matched target HEAD, applied file
+  matched the source work file and commit contained `src/double.py`; review
+  accepted `patch-apply` 11/11 checks including `files_artifact`,
+  `git_commit`, `acceptance_checks`, `apply_artifacts`; a failing-test apply
+  with rollback returned `ok: false`, `applied: true`, `test_pass: false`,
+  `rolled_back: true`, `git_committed: false`, removed the new file, kept
+  HEAD unchanged and target clean. Unit tests cover added/modified file
+  apply and commit, conflict refusal, new/existing-file rollback, dirty target
+  refusal, inherited subdirectory `apply_dir`, apply review acceptance and
+  rejection, and CLI execution/options.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

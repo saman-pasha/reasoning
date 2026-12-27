@@ -335,8 +335,8 @@ dry runs keep the work clone under `work/repo` for independent review. The CLI e
 
 ## Bugyguard independent review route: `POST /v1/bugyguard/review`
 
-Reviews a completed run directory (prompt, bundle or repository task) from
-its artifacts and git evidence without a model:
+Reviews a completed run directory (prompt, bundle, repository task or patch
+apply) from its artifacts and git evidence without a model:
 
 ```sh
 curl -s http://127.0.0.1:8787/v1/bugyguard/review \
@@ -347,14 +347,44 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/review \
 
 Body: `run` or `run_dir` (required run artifact directory), optional
 `out_file` (review JSON path; default `RUN/review.json`). The review detects
-the mode (`prompt`, `bundle` or `repo-task`), re-checks report flags against
-artifacts, task reports, workspace files, evidence, tests, acceptance
-logs/return codes and real git commits, writes `review.json`, and replies
+the mode (`prompt`, `bundle`, `repo-task` or `patch-apply`), re-checks report
+flags against artifacts, task reports, workspace files, evidence, tests,
+acceptance logs/return codes and real git commits, writes `review.json`, and replies
 `tool: bugyguard`, `kind: review`, `version`, `ok` (accepted),
 `run`, `mode`, `verdict` (`accepted`/`rejected`), `pass`, `claimed_pass`,
 `checks` (`name`/`pass`/`detail`), `passed`, `failed`, `total_checks`,
 `findings`, `review_file`. CLI equivalent:
 `coding/workflow/bugyguard_review.pl -- --run DIR [--out FILE]`.
+
+## Bugyguard patch apply route: `POST /v1/bugyguard/apply`
+
+Applies a source run's `changes.patch` to a clean target git repository with
+tests, acceptance, optional commit and rollback:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/apply \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"run":"/tmp/coding-endpoint-code-...", "repo":"/path/to/target/repo",
+       "test_cmd":"python3 -m pytest -q", "commit_message":"apply patch"}'
+```
+
+Body: `run` (source artifact directory with `changes.patch` and `patch.json`),
+`repo` (clean target git repository), optional `apply_dir` (defaults to the
+source repo-task closure's `patch_apply_dir` or the repo root), `test_cmd`,
+`acceptance`, `commit_message`, `rollback_on_failure`, `timeout_ms` and
+`revision`. The route snapshots touched files under `backup/`, runs
+`git apply --check` and `git apply`, verifies applied files against source
+workspace files, runs tests/acceptance through the acceptance wrapper,
+commits on success, and rolls back on failure when requested. Reply:
+`tool: bugyguard`, `kind: patch-apply`, `version`, `ok`, `source_run`, `repo`,
+`apply_dir`, `workspace`, `revision_before`/`revision_after`,
+`branch_before`/`branch_after`, `files`, `applied`, `verified`, `test_pass`,
+`test`, `acceptance`, `acceptance_pass`, `rolled_back`, `rollback`, `git`,
+`git_committed`, `error`, `quality`, `tokens`, `total_seconds`, `artifacts`.
+Artifacts include `apply.json`, `report.json`, `tests.json`, `acceptance.json`,
+`git.json`, `rollback.json`, `backup.json`, `patch.json` and `changes.patch`.
+CLI equivalent: `coding/workflow/bugyguard_apply.pl -- --file SPEC.json`.
 
 ## Connect OpenCode
 
