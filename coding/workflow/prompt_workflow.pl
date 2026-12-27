@@ -25,7 +25,7 @@
 %%          rollback_on_failure(Bool), paths(Json), target_path(Target, Relative),
 %%          commit_message(Text), questions(N), probes(N), infer(Bool),
 %%          infer_seconds(S), check_edges(Bool), edge_limit(N),
-%%          test_repairs(N)
+%%          test_repairs(N), random_cases(N), random_seed(S)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -113,6 +113,14 @@ wp_budget_json(budget(Q, P, I, IS, EC, EL),
                json([questions-Q, probes-P, infer-IJ,
                      infer_seconds-IS, check_edges-ECJ,
                      edge_limit-EL])) :-
+    wp_bool_json(I, IJ),
+    wp_bool_json(EC, ECJ).
+
+wp_limits_json(budget(Q, P, I, IS, EC, EL), RandomCases, RandomSeed,
+               json([questions-Q, probes-P, infer-IJ,
+                     infer_seconds-IS, check_edges-ECJ,
+                     edge_limit-EL, random_cases-RandomCases,
+                     random_seed-RandomSeed])) :-
     wp_bool_json(I, IJ),
     wp_bool_json(EC, ECJ).
 
@@ -286,6 +294,10 @@ wp_run_prompt(Text, Options, Report) :-
     wp_target_paths(Options, Paths),
     wp_budget(Options, Budget),
     Budget = budget(_Q, _P, _I, _IS, EdgesCheck, _EL),
+    wp_opt(Options, random_cases, 0, RC0),
+    ( integer(RC0), RC0 >= 0 -> RandomCases = RC0 ; RandomCases = 0 ),
+    wp_opt(Options, random_seed, 20261228, RS0),
+    ( integer(RS0) -> RandomSeed = RS0 ; RandomSeed = 20261228 ),
     wp_supplied_sheets(Options, Supplied),
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
     ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
@@ -355,8 +367,8 @@ wp_run_prompt(Text, Options, Report) :-
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
                          LogJson, Targets, Out, WriteDir, Paths, Replace,
                          Embed, Rollback, TestCmd, TestTimeout, CommitMsg,
-                         Budget, CacheJson, Source, UsageJson, ModelSec,
-                         T0, Report)
+                         Budget, RandomCases, RandomSeed, CacheJson,
+                         Source, UsageJson, ModelSec, T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        CacheJson, Source, UsageJson, ModelSec, T0, Report)
     ).
@@ -803,15 +815,16 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                  Targets, Out, WriteDir, Paths, Replace, Embed, Rollback,
-                 TestCmd, TestTimeout, CommitMsg, Budget, CacheJson, Source,
-                 UsageJson, ModelSec, TStart, Report) :-
+                 TestCmd, TestTimeout, CommitMsg, Budget, RandomCases,
+                 RandomSeed, CacheJson, Source, UsageJson, ModelSec,
+                 TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
     (   catch(plan_examples(Program, Sheets, Mismatches), _, Mismatches = [error(plan_examples)]) ),
     Budget = budget(_Questions, _Probes, _Infer, _InferSeconds,
                     EdgesCheck, EdgeLimit),
-    wp_budget_json(Budget, LimitsJson),
+    wp_limits_json(Budget, RandomCases, RandomSeed, LimitsJson),
     wp_example_calls(Sheets, Program, ExCalls, ExRefs),
     length(ExCalls, NExamples),
     (   EdgesCheck == true
@@ -821,8 +834,14 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       EdgeCalls, EdgeRefs, NEdges, NEdgeSkipped)
     ;   EdgeCalls = [], EdgeRefs = [], NEdges = 0, NEdgeSkipped = 0
     ),
-    append(ExCalls, EdgeCalls, Calls),
-    append(ExRefs, EdgeRefs, Refs),
+    append(ExCalls, EdgeCalls, Calls0),
+    append(ExRefs, EdgeRefs, Refs0),
+    StartRandomId is NExamples + NEdges + 1,
+    MaxRandomId is NExamples + NEdges + RandomCases,
+    wp_random_calls(Sheets, Program, StartRandomId, MaxRandomId, RandomSeed,
+                    RandomCalls, RandomRefs, NRandom, NRandomSkipped),
+    append(Calls0, RandomCalls, Calls),
+    append(Refs0, RandomRefs, Refs),
     length(Calls, NCases),
     wp_mismatch_atoms(Mismatches, MismatchAtoms),
     (   CheckErrs == [], MismatchAtoms == []
@@ -835,6 +854,8 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       examples_total-NExamples,
                       edges_total-NEdges,
                       edges_skipped-NEdgeSkipped,
+                      random_cases-NRandom,
+                      random_cases_skipped-NRandomSkipped,
                       limits-LimitsJson,
                       mismatches-MismatchAtoms,
                       edge_check-done_in_knowledge_stage]),
@@ -856,6 +877,8 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                           calls-NCases, examples-NExamples,
                           edge_cases-NEdges,
                           edge_cases_skipped-NEdgeSkipped,
+                          random_cases-NRandom,
+                          random_cases_skipped-NRandomSkipped,
                           targets-ExecRows,
                           wrong_cases-ExecWrongs]),
     (   ProofPass == true, ExecPass == true, WorkspacePass == true,
@@ -893,7 +916,8 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
         execution_pass-ExecPassJ, knowledge_source-Source,
         examples-NExamples, edge_cases-NEdges,
-        edge_cases_skipped-NEdgeSkipped, calls-NCases,
+        edge_cases_skipped-NEdgeSkipped, random_cases-NRandom,
+        random_cases_skipped-NRandomSkipped, calls-NCases,
         limits-LimitsJson,
         transformations-SourceRows, execution-ExecRows,
         written-WrittenRows, write_dir-WriteDir,
@@ -1119,6 +1143,21 @@ wp_edge_call_ok(F-Args, Program, call(F, Args), Out) :-
     (   Out0 = value(_) -> Out = Out0
     ;   Out0 = raised(_) -> Out = Out0
     ;   fail
+    ).
+
+%% ---- random differential calls ----------------------------------------
+
+wp_random_calls(Sheets, Program, Offset, MaxId, Seed, Calls, Refs, N, Skipped) :-
+    Count is MaxId - Offset + 1,
+    (   Count > 0
+    ->  (   catch(plan_random_calls(Sheets, [count(Count), seed(Seed)], Raw),
+                  _, fail)
+        ->  true
+        ;   Raw = []
+        ),
+        wp_collect_edge_calls(Raw, Program, Offset, MaxId,
+                              Calls, Refs, N, Skipped)
+    ;   Calls = [], Refs = [], N = 0, Skipped = 0
     ).
 
 wp_target_ext(cocolog, 'pl').
@@ -1690,7 +1729,9 @@ workflow_bundle_run(BundleJson, Options, Report) :-
     Total0 is T1 - T0,
     TotalSec is round(Total0 * 1000) / 1000,
     wp_budget(Options, BundleBudget),
-    wp_budget_json(BundleBudget, BundleLimitsJson),
+    wp_opt(Options, random_cases, 0, BundleRC),
+    wp_opt(Options, random_seed, 20261228, BundleRS),
+    wp_limits_json(BundleBudget, BundleRC, BundleRS, BundleLimitsJson),
     QualityJson = json([pass-PassJ, task_count-Requested,
                         tasks_completed-Completed, tasks_run-TasksRunJ,
                         tasks-TaskRows, test_pass-TestPassJ, test-TestJson,
@@ -1821,6 +1862,7 @@ wp_bundle_task_run(Task, I, Options, BundleOut,
         wp_json_get(TQ, workspace_pass, @(false), WsP),
         wp_json_get(TQ, test_pass, @(false), TestP),
         wp_json_get(TQ, edge_cases, 0, Edges),
+        wp_json_get(TQ, random_cases, 0, RandCases),
         wp_json_get(TQ, applied, [], Applied),
         wp_json_get(TQ, conflicts, [], Conflicts),
         wp_json_get(TQ, rolled_back, @(false), RolledBack),
@@ -1832,6 +1874,7 @@ wp_bundle_task_run(Task, I, Options, BundleOut,
                                   workspace_pass-WsP,
                                   test_pass-TestP,
                                   edge_cases-Edges,
+                                  random_cases-RandCases,
                                   applied-Applied, conflicts-Conflicts,
                                   rolled_back-RolledBack])])
     ).
@@ -1902,6 +1945,12 @@ wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
     wp_opt(Options, edge_limit, 256, SEL),
     wp_bundle_task_value(TaskJson, edge_limit, SEL, EL0),
     ( integer(EL0), EL0 >= 0 -> EdgeLimit = EL0 ; EdgeLimit = SEL ),
+    wp_opt(Options, random_cases, 0, SRC),
+    wp_bundle_task_value(TaskJson, random_cases, SRC, RC0),
+    ( integer(RC0), RC0 >= 0 -> RandomCases = RC0 ; RandomCases = SRC ),
+    wp_opt(Options, random_seed, 20261228, SRS),
+    wp_bundle_task_value(TaskJson, random_seed, SRS, RS0),
+    ( integer(RS0) -> RandomSeed = RS0 ; RandomSeed = SRS ),
     Base = [out(TaskOut), method(Method), repairs(Repairs),
             targets(Targets), name(Name), write_dir(WriteDir),
             replace(Replace), embed(Embed), cache(CacheMode),
@@ -1910,7 +1959,8 @@ wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
             test_timeout(120000), rollback_on_failure(false),
             commit_message(''), questions(Questions), probes(Probes),
             infer(Infer), infer_seconds(InferSeconds),
-            check_edges(EdgesCheck), edge_limit(EdgeLimit)],
+            check_edges(EdgesCheck), edge_limit(EdgeLimit),
+            random_cases(RandomCases), random_seed(RandomSeed)],
     wp_opt(Options, paths, none, SharedPaths),
     (   wp_json_get(TaskJson, paths, none, TaskPaths),
         TaskPaths \== none
@@ -2315,7 +2365,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.16.0').
+wp_tool_version('0.17.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

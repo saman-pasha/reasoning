@@ -17,6 +17,8 @@
 %%   --no-edges          skip edge checks and compiled edge verification
 %%   --edge-limit N      compiled edge calls at most (256)
 %%   --test-repairs N    model fact repairs from failing external tests (0)
+%%   --random-cases N    deterministic random differential cases (0)
+%%   --random-seed S     random seed for differential cases (20261228)
 %%   --targets A,B,C     cocolog,python,c (default all three)
 %%   --name N            program name for the written sources (task)
 %%   --write-dir DIR     also write the generated sources into DIR
@@ -53,7 +55,7 @@ wpr_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 wpr_main(Args) :-
-    wpr_parse(Args, wpr_opts(Text0, File, Out0, Method, Repairs, Targets, Name, WriteDir, CharterFile, Replace, HistoryFile, CacheMode, CacheDir, Refresh, TestCmd, TestTimeout, SheetFile, Embed, Rollback, PyPath, CPath, CgPath, CommitMsg, Questions, Probes, Infer, InferSeconds, EdgesCheck, EdgeLimit, TestRepairs)),
+    wpr_parse(Args, wpr_opts(Text0, File, Out0, Method, Repairs, Targets, Name, WriteDir, CharterFile, Replace, HistoryFile, CacheMode, CacheDir, Refresh, TestCmd, TestTimeout, SheetFile, Embed, Rollback, PyPath, CPath, CgPath, CommitMsg, Questions, Probes, Infer, InferSeconds, EdgesCheck, EdgeLimit, TestRepairs, RandomCases, RandomSeed)),
     (   File \== ''
     ->  (   catch(read_file_to_codes(File, Codes), _, fail)
         ->  atom_codes(Text, Codes)
@@ -79,6 +81,7 @@ wpr_main(Args) :-
                questions(Questions), probes(Probes), infer(Infer),
                infer_seconds(InferSeconds), check_edges(EdgesCheck),
                edge_limit(EdgeLimit), test_repairs(TestRepairs),
+               random_cases(RandomCases), random_seed(RandomSeed),
                history_file(HistoryFile), cache(CacheMode),
                cache_dir(CacheDir), refresh_cache(Refresh),
                test_cmd(TestCmd), test_timeout(TestTimeout)],
@@ -115,82 +118,88 @@ wpr_parse(Args, Opts) :-
                             [cocolog, python, c], task, '', '',
                             false, '', auto, '', false, '', 120000,
                             '', false, false, '', '', '', '',
-                            40, 4, true, 10, true, 256, 0), Opts).
+                            40, 4, true, 10, true, 256, 0, 0, 20261228), Opts).
 
 wpr_loop([], O, O).
-wpr_loop(['--prompt', P|As], wpr_opts(_, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(P, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--prompt-file', F|As], wpr_opts(T, _, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--out', D|As], wpr_opts(T, F, _, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, D, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--write-dir', D|As], wpr_opts(T, F, Out, M, R, Ts, N, _, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, D, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--charter-file', C0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, _, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C0, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--replace'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, _, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, true, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--embed'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, _, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, true, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--rollback-on-fail'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, _, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, true, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--history-file', H0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, _, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H0, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--no-history'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, _, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, off, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--no-cache'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, _, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, off, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--refresh-cache'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, _, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, true, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--cache-dir', D|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, _, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, D, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--test-cmd', Cmd|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, _, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, Cmd, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--name', N|As], wpr_opts(T, F, Out, M, R, Ts, _, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--sheet-file', SF0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, _, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF0, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--python-path', P0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, _, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, P0, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--c-path', P0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, _, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, P0, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--cocolog-path', P0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, _, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, P0, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--commit-message', Msg0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, _, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg0, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--no-infer'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, _, IS, EC, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, false, IS, EC, EL, TR), O).
-wpr_loop(['--no-edges'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, _, EL, TR), O) :- !,
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, false, EL, TR), O).
-wpr_loop(['--questions', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, _, Ps, Inf, IS, EC, EL, TR), O) :- !,
+wpr_loop(['--prompt', P|As], wpr_opts(_, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(P, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--prompt-file', F|As], wpr_opts(T, _, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--out', D|As], wpr_opts(T, F, _, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, D, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--write-dir', D|As], wpr_opts(T, F, Out, M, R, Ts, N, _, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, D, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--charter-file', C0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, _, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C0, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--replace'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, _, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, true, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--embed'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, _, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, true, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--rollback-on-fail'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, _, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, true, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--history-file', H0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, _, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H0, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--no-history'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, _, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, off, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--no-cache'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, _, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, off, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--refresh-cache'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, _, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, true, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--cache-dir', D|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, _, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, D, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--test-cmd', Cmd|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, _, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, Cmd, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--name', N|As], wpr_opts(T, F, Out, M, R, Ts, _, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--sheet-file', SF0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, _, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF0, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--python-path', P0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, _, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, P0, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--c-path', P0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, _, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, P0, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--cocolog-path', P0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, _, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, P0, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--commit-message', Msg0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, _, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg0, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--no-infer'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, _, IS, EC, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, false, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--no-edges'|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, _, EL, TR, RC, RS), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, false, EL, TR, RC, RS), O).
+wpr_loop(['--questions', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, _, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
     ( atom_number(X0, X), integer(X), X >= 0 -> true ; throw(wpr_usage('--questions: a non-negative integer')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, X, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--probes', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, _, Inf, IS, EC, EL, TR), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, X, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--probes', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, _, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
     ( atom_number(X0, X), integer(X), X >= 0 -> true ; throw(wpr_usage('--probes: a non-negative integer')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, X, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--infer-seconds', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, _, EC, EL, TR), O) :- !,
-    ( atom_number(X0, X), number(X), X > 0 -> true ; throw(wpr_usage('--infer-seconds: a positive number')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, X, EC, EL, TR), O).
-wpr_loop(['--edge-limit', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, _, TR), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, X, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--edge-limit', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, _, TR, RC, RS), O) :- !,
     ( atom_number(X0, X), integer(X), X >= 0 -> true ; throw(wpr_usage('--edge-limit: a non-negative integer')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, X, TR), O).
-wpr_loop(['--test-repairs', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, _), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, X, TR, RC, RS), O).
+wpr_loop(['--test-repairs', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, _, RC, RS), O) :- !,
     ( atom_number(X0, X), integer(X), X >= 0 -> true ; throw(wpr_usage('--test-repairs: a non-negative integer')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, X), O).
-wpr_loop(['--method', M|As], wpr_opts(T, F, Out, _, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, X, RC, RS), O).
+wpr_loop(['--random-cases', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, _, RS), O) :- !,
+    ( atom_number(X0, X), integer(X), X >= 0 -> true ; throw(wpr_usage('--random-cases: a non-negative integer')) ),
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, X, RS), O).
+wpr_loop(['--random-seed', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, _), O) :- !,
+    ( atom_number(X0, X), integer(X), X >= 0 -> true ; throw(wpr_usage('--random-seed: an integer')) ),
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, X), O).
+wpr_loop(['--infer-seconds', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, _, EC, EL, TR, RC, RS), O) :- !,
+    ( atom_number(X0, X), number(X), X > 0 -> true ; throw(wpr_usage('--infer-seconds: a positive number')) ),
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, X, EC, EL, TR, RC, RS), O).
+wpr_loop(['--method', M|As], wpr_opts(T, F, Out, _, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
     ( memberchk(M, [plan, derive]) -> true ; throw(wpr_usage('--method: plan or derive')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--repairs', R0|As], wpr_opts(T, F, Out, M, _, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--repairs', R0|As], wpr_opts(T, F, Out, M, _, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
     ( atom_number(R0, R), integer(R), R >= 0 -> true ; throw(wpr_usage('--repairs: a non-negative integer')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--targets', L0|As], wpr_opts(T, F, Out, M, R, _, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--targets', L0|As], wpr_opts(T, F, Out, M, R, _, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
     split_string(L0, ",", "", Parts),
     findall(A, ( member(S, Parts), atom_string(A, S), memberchk(A, [cocolog, python, c]) ), Ts),
     Ts \== [],
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
-wpr_loop(['--test-timeout', T0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, _, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O) :- !,
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
+wpr_loop(['--test-timeout', T0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, _, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
     ( atom_number(T0, TT), integer(TT), TT > 0 -> true ; throw(wpr_usage('--test-timeout: a positive integer of milliseconds')) ),
-    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR), O).
+    wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
 wpr_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(wpr_usage(Why)).

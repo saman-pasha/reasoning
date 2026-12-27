@@ -7,6 +7,7 @@
 %%     plan_edges(+Program, +Sheets, -Faults)
 %%     plan_edges(+Program, +Sheets, +Options, -Faults)
 %%     plan_edge_calls(+Sheets, -Calls)
+%%     plan_random_calls(+Sheets, +Options, -Calls)
 %%     plan_formula(+Text, -Result)
 %%     plan_said(+Fact, -Text)
 %%     plan_mismatch_said(+Mismatch, -Text)
@@ -1705,6 +1706,118 @@ pls_outcome_said(failed, 'nothing').
 %% callers still run it. Asked for one, a live run's model gave its
 %% B-Tree's helpers ranges of constants, and every example then raised
 %% out_of_range.
+
+%% plan_random_calls(+Sheets, +Options, -Calls): deterministic pseudo-random
+%% inputs within each parameter's type and range, for differential checks of
+%% the compiled targets against the IR reference. Options: count(N) (8),
+%% seed(S) (20261228). A value's length is capped so a huge range still gives
+%% a small, fast check; boundaries stay the edge calls' business.
+plan_random_calls(Sheets, Options, Calls) :-
+    ( memberchk(count(N), Options) -> true ; N = 8 ),
+    ( memberchk(seed(Seed), Options) -> true ; Seed = 20261228 ),
+    (   integer(N), N > 0
+    ->  set_random(seed(Seed)),
+        findall(F-Args,
+                ( member(S, Sheets),
+                  S = sheet(F, Ps, _, _, _, _, Ranges),
+                  between(1, N, _),
+                  pls_random_args(Ps, Ranges, Args)
+                ),
+                Calls)
+    ;   Calls = []
+    ).
+
+pls_random_args([], _, []).
+pls_random_args([param(P, T)|Ps], Ranges, [V|Vs]) :-
+    pls_random_arg(T, Ranges, P, V),
+    pls_random_args(Ps, Ranges, Vs).
+
+pls_random_arg(int, Ranges, P, V) :- !,
+    pls_random_int_bounds(Ranges, P, Lo, Hi),
+    Width is Hi - Lo + 1,
+    V is Lo + random(Width).
+pls_random_arg(float, Ranges, P, V) :- !,
+    pls_random_float_bounds(Ranges, P, Lo, Hi),
+    Width is Hi - Lo,
+    V is Lo + random(1000) * Width / 1000.0.
+pls_random_arg(bool, _, _, V) :- !,
+    ( random(2) =:= 0 -> V = true ; V = false ).
+pls_random_arg(string, Ranges, P, V) :- !,
+    pls_random_length(Ranges, P, Lo, Hi),
+    Width is Hi - Lo + 1,
+    L is Lo + random(Width),
+    pls_random_codes(L, Codes),
+    string_codes(V, Codes).
+pls_random_arg(list(T), Ranges, P, V) :- !,
+    pls_random_length(Ranges, P, Lo, Hi),
+    Width is Hi - Lo + 1,
+    L is Lo + random(Width),
+    findall(E, ( between(1, L, _), pls_random_element(T, E) ), V).
+pls_random_arg(T, _, _, V) :-
+    pls_random_element(T, V).
+
+pls_random_element(int, V) :- !, V is random(81) - 20.
+pls_random_element(float, V) :- !, V is (random(2000) - 1000) / 100.0.
+pls_random_element(bool, V) :- !, ( random(2) =:= 0 -> V = true ; V = false ).
+pls_random_element(string, V) :- !,
+    L is random(6),
+    pls_random_codes(L, Codes),
+    string_codes(V, Codes).
+pls_random_element(list(T), V) :- !,
+    L is random(4),
+    findall(E, ( between(1, L, _), pls_random_element(T, E) ), V).
+pls_random_element(_, 0).
+
+pls_random_codes(0, []) :- !.
+pls_random_codes(L, [C|Cs]) :-
+    L > 0,
+    K is random(16),
+    nth0(K, [97,98,99,100,101,105,111,117,120,121,122,32,65,69,73,44], C),
+    L1 is L - 1,
+    pls_random_codes(L1, Cs).
+
+pls_random_bounds(Ranges, P, L0, H0) :-
+    ( memberchk(P-range(L0, H0), Ranges) -> true ; L0 = any, H0 = any ).
+
+pls_random_int_bounds(Ranges, P, Lo, Hi) :-
+    pls_random_bounds(Ranges, P, L0, H0),
+    ( number(L0) -> A = truncate(L0) ; A = -50 ),
+    ( number(H0) -> B = truncate(H0) ; B is max(A, 300) ),
+    pls_random_window(A, B, Lo, Hi).
+
+pls_random_window(Lo0, Hi0, Lo, Hi) :-
+    (   Lo0 >= -100000, Hi0 =< 100000
+    ->  Lo = Lo0, Hi = Hi0
+    ;   Lo0 >= 0
+    ->  Lo = Lo0, Hi is min(Hi0, Lo0 + 100000)
+    ;   Hi0 =< 0
+    ->  Hi = Hi0, Lo is max(Lo0, Hi0 - 100000)
+    ;   Lo = -100000, Hi = 100000
+    ).
+
+pls_random_float_bounds(Ranges, P, Lo, Hi) :-
+    pls_random_bounds(Ranges, P, L0, H0),
+    ( number(L0) -> A = L0 ; A = -50.0 ),
+    ( number(H0) -> B = H0 ; B is max(A, 300.0) ),
+    ( A >= -1000.0, B =< 1000.0 -> Lo = A, Hi = B
+    ; A >= 0.0 -> Lo = A, Hi is min(B, A + 1000.0)
+    ; B =< 0.0 -> Hi = B, Lo is max(A, B - 1000.0)
+    ; Lo = -1000.0, Hi = 1000.0
+    ),
+    ( number(Lo) -> true ; Lo = 0.0 ),
+    ( number(Hi) -> true ; Hi = Lo ),
+    Lo1 is float(Lo), Hi1 is float(Hi),
+    ( Hi1 < Lo1 -> Hi = Lo1 ; Hi = Hi1 ),
+    Lo = Lo1.
+
+pls_random_length(Ranges, P, Lo, Hi) :-
+    pls_random_bounds(Ranges, P, L0, H0),
+    ( number(L0) -> A = truncate(L0) ; A = 0 ),
+    ( number(H0) -> B = truncate(H0) ; B is A + 10 ),
+    Lo0 is min(max(0, A), 20),
+    Hi0 is min(max(Lo0, B), Lo0 + 10),
+    Lo = Lo0,
+    Hi = Hi0.
 
 %% plan_edge_calls(+Sheets, -Calls): the edge inputs of every sheet, as
 %% Call-F-Args terms, in the same order plan_edges runs them. This exposes

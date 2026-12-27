@@ -206,8 +206,10 @@ paths, creating nested artifact/workspace/backup/diff directories),
 after a passing run in the git repository containing `write_dir`),
 `questions`, `probes`, `infer`, `infer_seconds` (method B reasoning budget),
 `check_edges` (default true; false skips planning and compiled edge checks),
-`edge_limit` (compiled edge calls at most, default 256), `test_repairs`
-(model fact-repair attempts after a failing external test, default 0), `cache`
+`edge_limit` (compiled edge calls at most, default 256), `random_cases`
+(deterministic random differential cases, default 0), `random_seed` (default
+20261228), `test_repairs` (model fact-repair attempts after a failing
+external test, default 0), `cache`
 (default true; false disables the verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
 stores the new verified facts), `test_cmd` and `test_timeout` (shell command
 to run in the workspace after apply, with its log captured).
@@ -264,8 +266,8 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/tasks \
 Body: shared `write_dir`, `targets`/`language`, `method`, `repairs`,
 `replace`, `embed`, `rollback_on_failure`, `cache`, `refresh_cache`,
 `test_cmd`, `test_timeout`, shared `paths`, `commit_message`,
-`questions`/`probes`/`infer`/`infer_seconds`/`check_edges`/`edge_limit`, plus
-a non-empty `tasks` list.
+`questions`/`probes`/`infer`/`infer_seconds`/`check_edges`/`edge_limit`/
+`random_cases`/`random_seed`, plus a non-empty `tasks` list.
 Each task may override `prompt`, `name`, `method`, `repairs`, `targets`,
 `charter`, `sheets`, `replace`, `embed`, `paths` (for example separate
 `lib/double.py` and `lib/triple.py` files), and the reasoning/edge controls. Each task runs in its own `tasks/task-N/`

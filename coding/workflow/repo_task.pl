@@ -298,6 +298,10 @@ rt_optional_one(Spec, edge_limit(N)) :-
     rt_present(Spec, edge_limit, V), integer(V), V >= 0, N = V.
 rt_optional_one(Spec, test_repairs(N)) :-
     rt_present(Spec, test_repairs, V), integer(V), V >= 0, N = V.
+rt_optional_one(Spec, random_cases(N)) :-
+    rt_present(Spec, random_cases, V), integer(V), V >= 0, N = V.
+rt_optional_one(Spec, random_seed(N)) :-
+    rt_present(Spec, random_seed, V), integer(V), N = V.
 rt_optional_one(Spec, infer_seconds(N)) :-
     rt_present(Spec, infer_seconds, V), number(V), V > 0, N = V.
 rt_optional_one(Spec, infer(B)) :-

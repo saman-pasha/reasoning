@@ -969,6 +969,22 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `acceptance.json`; unit tests cover 3/3 pass, named checks, and a failing
   acceptance check with rollback, no commit, and preserved `acceptance boom`
   log tail.
+- **Bugyguard randomized differential verification (VP-23, 2026-12-28)**:
+  `plan_random_calls/3` generates deterministic pseudo-random inputs within
+  each parameter's type/range (lengths capped for speed); `random_cases(N)`
+  (default 0) and `random_seed(S)` (default 20261228) are exposed through
+  workflow options, endpoint fields, task-bundle/task-spec options and CLI
+  flags (`--random-cases`, `--random-seed`). The prompt stage appends random
+  calls after examples and edges, executes them on every compiled target and
+  written workspace file against the IR reference, and reports
+  `quality.random_cases` / `random_cases_skipped`, execution/proof fields and
+  `limits.random_cases` / `random_seed`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-random-20261228-014505/`): supplied `is_positive`
+  with `check_edges` default, `edge_limit: 0`, `random_cases: 6`,
+  `random_seed: 4242` returned 0 edges, 6 random cases, 9/9 calls passed,
+  workspace pass, limits recorded; bundle shared `random_cases: 3`,
+  `random_seed: 77` propagated to its task. Tests cover random count/calls,
+  limits, execution artifact and CLI parsing.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

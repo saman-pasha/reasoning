@@ -56,7 +56,10 @@ verification also runs up to 256 generated boundary edge calls from the
 sheets against the IR reference (reported as `edge_cases` /
 `edge_cases_skipped`), not only the sheet examples; use
 `check_edges(false)` / `--no-edges` to skip edge checks and `edge_limit(N)` /
-`--edge-limit N` to cap compiled edges. Method B budget controls
+`--edge-limit N` to cap compiled edges. `random_cases(N)` / `--random-cases N`
+and `random_seed(S)` / `--random-seed S` add deterministic pseudo-random
+inputs within parameter types/ranges through the same target/workspace
+differential check (`random_cases` / `random_cases_skipped`). Method B budget controls
 `questions(N)`, `probes(N)`, `infer(Bool)`, `infer_seconds(S)` are exposed as
 options, endpoint fields and CLI flags and recorded in `quality.limits`,
 `knowledge.json` and `proof.json`. The cache under
