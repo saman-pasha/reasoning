@@ -1117,6 +1117,31 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   repair with counted call and faults, zero repair budget with no call, and
   normal repository repair that removes the failed file, reruns, commits the
   corrected file, and reviews with `repairs_artifact`.
+- **Bugyguard review-gated patch application (VP-29, 2026-12-28)**:
+  `workflow_patch_apply/3` now runs the independent artifact review of the
+  source run before touching the target by default (`review_source: true`,
+  alias `require_review`; `review_source: false` bypasses and records the
+  review as skipped). A rejected source review aborts preparation with an
+  explicit error naming the failed checks and leaves the target repository
+  untouched; an accepted source review is stored as
+  `source-review.json` and embedded as `source_review` /
+  `source_review_required` in `apply.json`/endpoint response/CLI output.
+  Independent review of apply closures adds `source_review_artifact`
+  checking the artifact matches the closure and was accepted (or explicitly
+  skipped when bypassed). Tool version `0.23.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-apply-gate-20261228-023108/`): tampering the
+  source dry-run `tasks/task-1/proof.json` made apply return `ok: false`,
+  `error` beginning `source review rejected (2 failed)`, target clean and
+  target file absent; restoring the proof and applying returned `ok: true`,
+  `version: 0.23.0`, `source_review_required: true`,
+  `source_review: {pass: true, verdict: accepted}`, `git_committed: true`,
+  and review accepted 12/12 checks including `source_review_artifact`,
+  `files_artifact`, `git_commit`, `apply_artifacts`; applying with
+  `review_source: false` succeeded with `source_review_required: false`,
+  `source_review: {skipped: true, pass: false}` and target file written.
+  Unit tests cover tampered source refusal, clean/unchanged target, explicit
+  bypass with skipped source-review closure and review acceptance, plus
+  existing apply/rollback/subdir/CLI checks.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

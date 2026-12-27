@@ -18,6 +18,7 @@
 %% rollback.json, backup.json, patch.json and changes.patch.
 
 :- use_module('coding/workflow/repo_task.pl').
+:- use_module('coding/workflow/review.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -112,6 +113,10 @@ pa_build_plan(Spec, _Options, Out, Plan) :-
     catch(rt_acceptance_checks(Spec, ExtraChecks), rt_error(EMsg),
           throw(pa_error(EMsg))),
     rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
+    pa_spec_bool(Spec, review_source, true, Review0),
+    pa_spec_bool(Spec, require_review, Review0, ReviewRequired),
+    pa_source_review(RunDir, Out, ReviewRequired,
+                     SourceReviewJson, ReqJ),
     %% Keep patch copies and metadata with the apply closure.
     wp_file(Out, 'changes.patch', PatchFileOut),
     write_file_from_codes(PatchFileOut, PatchCodes),
@@ -124,10 +129,35 @@ pa_build_plan(Spec, _Options, Out, Plan) :-
     Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
                    PatchFileOut, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
-                   Rollback).
+                   Rollback, SourceReviewJson, ReqJ).
 
 pa_spec_bool(Spec, Key, Default, B) :-
     ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).
+
+pa_source_review(RunDir, Out, ReviewRequired, SourceReviewJson, ReqJ) :-
+    wp_bool_json(ReviewRequired, ReqJ),
+    wp_file(Out, 'source-review.json', SRFile),
+    (   ReviewRequired == true
+    ->  workflow_review_run(RunDir, [out_file(SRFile)], SR),
+        SR = wp_report(Accepted, RQ, _, _, _, _),
+        wp_json_get(RQ, failed, 0, Failed),
+        wp_json_get(RQ, findings, [], Findings),
+        (   Accepted == true
+        ->  (   catch(pa_read_json_file(SRFile, ParsedReview), _, fail)
+            ->  SourceReviewJson = ParsedReview
+            ;   SourceReviewJson = RQ
+            )
+        ;   ( Findings == [] -> FText = 'no details' ;
+              atomic_list_concat(Findings, '; ', FText) ),
+            format(atom(Msg),
+                   'source review rejected (~w failed): ~w',
+                   [Failed, FText]),
+            throw(pa_error(Msg))
+        )
+    ;   SourceReviewJson = json([required- @(false), skipped- @(true),
+                               pass- @(false)]),
+        wp_write_json_file(Out, 'source-review.json', SourceReviewJson)
+    ).
 
 pa_patch_metadata(RunDir, PatchJson, PatchMetaFile, PatchCodes) :-
     wp_file(RunDir, 'changes.patch', PatchFile),
@@ -235,7 +265,7 @@ pa_run_plan(Plan, Out, T0, Report) :-
     Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
                    PatchFile, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
-                   Rollback),
+                   Rollback, SourceReviewJson, ReqJ),
     pa_do_apply(PatchFile, TargetDir, FileRows,
                 Applied, Verified, ApplyError, FileRowsOut),
     (   Applied == true, Verified == true
@@ -302,10 +332,13 @@ pa_run_plan(Plan, Out, T0, Report) :-
                       test_pass-TestPassJ, acceptance-AcceptanceJson,
                       acceptance_pass-AccPassJ, rolled_back-RolledBackJ,
                       rollback-RollbackRows, git-GitJson,
-                      git_committed-GitCommittedJ, tokens-Zero,
-                      total_seconds-TotalSec,
+                      git_committed-GitCommittedJ,
+                      source_review-SourceReviewJson,
+                      source_review_required-ReqJ,
+                      tokens-Zero, total_seconds-TotalSec,
                       artifacts-json([apply-'apply.json',
                                       report-'report.json',
+                                      source_review-'source-review.json',
                                       tests-'tests.json',
                                       tests_log-'tests.log',
                                       acceptance-'acceptance.json',
@@ -441,6 +474,10 @@ pa_fail_report(Out, T0, Msg, Report) :-
                       acceptance_pass- @(false),
                       rolled_back- @(false), rollback-[],
                       git-json([]), git_committed- @(false),
+                      source_review-json([required- @(false),
+                                          skipped- @(true),
+                                          pass- @(false)]),
+                      source_review_required- @(false),
                       tokens-Zero, total_seconds-TotalSec,
                       artifacts-json([apply-'apply.json',
                                       report-'report.json'])]),

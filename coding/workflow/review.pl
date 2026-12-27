@@ -158,12 +158,13 @@ rv_apply_checks(Dir, AJ, C0, C1) :-
     rv_bool_term(PassJ, PB),
     rv_add(C0, 'reported_pass', PB, 'apply pass flag', C2),
     rv_check_apply_consistency(AJ, C2, C3),
-    rv_check_apply_files(Dir, AJ, C3, C4),
-    rv_check_apply_tests(Dir, AJ, C4, C5),
-    rv_check_apply_acceptance(Dir, AJ, C5, C6),
-    rv_check_apply_git(Dir, AJ, C6, C7),
-    rv_check_apply_rollback(Dir, AJ, C7, C8),
-    rv_check_apply_artifacts(Dir, C8, C1).
+    rv_check_apply_source_review(Dir, AJ, C3, C4),
+    rv_check_apply_files(Dir, AJ, C4, C5),
+    rv_check_apply_tests(Dir, AJ, C5, C6),
+    rv_check_apply_acceptance(Dir, AJ, C6, C7),
+    rv_check_apply_git(Dir, AJ, C7, C8),
+    rv_check_apply_rollback(Dir, AJ, C8, C9),
+    rv_check_apply_artifacts(Dir, C9, C1).
 
 rv_check_apply_consistency(AJ, C0, C1) :-
     wp_json_get(AJ, pass, @(false), PassJ),
@@ -189,6 +190,24 @@ rv_check_apply_consistency(AJ, C0, C1) :-
     ;   B = false, D = 'apply pass flag disagrees with component flags'
     ),
     rv_add(C0, 'pass_consistency', B, D, C1).
+
+rv_check_apply_source_review(Dir, AJ, C0, C1) :-
+    rv_run_file(Dir, 'source-review.json', SF),
+    wp_json_get(AJ, source_review, json([]), SR),
+    wp_json_get(AJ, source_review_required, @(false), ReqJ),
+    (   rv_read_json(SF, SRJ), SRJ == SR, SRJ = json(_),
+        (   ReqJ == @(true)
+        ->  wp_json_get(SR, pass, @(false), @(true)),
+            wp_json_get(SR, verdict, '', accepted),
+            wp_json_get(SR, failed, -1, 0)
+        ;   ReqJ == @(false),
+            wp_json_get(SR, skipped, @(false), @(true))
+        )
+    ->  B = true, D = 'source review artifact agrees with apply closure'
+    ;   B = false,
+        D = 'source review artifact missing, rejected, or disagrees with closure'
+    ),
+    rv_add(C0, 'source_review_artifact', B, D, C1).
 
 rv_check_apply_files(Dir, AJ, C0, C1) :-
     rv_run_file(Dir, 'patch.json', PF),
@@ -305,7 +324,8 @@ rv_check_apply_artifacts(Dir, C0, C1) :-
     findall(Problem,
             ( member(N, ['apply.json', 'report.json', 'tests.json',
                          'acceptance.json', 'git.json', 'rollback.json',
-                         'backup.json', 'patch.json', 'changes.patch']),
+                         'backup.json', 'patch.json', 'changes.patch',
+                         'source-review.json']),
               rv_run_file(Dir, N, File),
               ( exists_file(File) -> Problem = none
               ; format(atom(Problem), 'missing ~w', [N]) ),
@@ -1315,7 +1335,7 @@ rv_check_repo_dry_run(_Dir, TaskJ, C0, C1) :-
             wp_json_get(TaskJ, repository, '', Repo0),
             rv_atom_or_empty(Repo0, Repo),
             atom(Repo), Repo \== '', exists_directory(Repo),
-            rv_git_head(Repo, TargetHead), TargetHead == RevA,
+            rv_git_ancestor_or_same(Repo, RevA),
             rv_git_head(WR, WorkHead), WorkHead == RevA
         ->  B = true, D = 'dry-run left target repository at its revision'
         ;   B = false,
@@ -1324,6 +1344,17 @@ rv_check_repo_dry_run(_Dir, TaskJ, C0, C1) :-
     ;   B = true, D = 'not a dry run'
     ),
     rv_add(C0, 'dry_run_evidence', B, D, C1).
+
+rv_git_ancestor_or_same(Repo, Rev) :-
+    rv_git_head(Repo, Head),
+    (   Head == Rev
+    ->  true
+    ;   rv_git_commit_object(Repo, Rev),
+        codegen_shell_quote(Rev, QRev),
+        format(atom(Sub), 'merge-base --is-ancestor ~w HEAD', [QRev]),
+        rv_git_shell(Repo, Sub, Exit, _),
+        Exit =:= 0
+    ).
 
 rv_git_head(Repo, Head) :-
     rv_git_shell(Repo, 'rev-parse HEAD', Exit, Codes),

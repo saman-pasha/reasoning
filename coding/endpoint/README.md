@@ -375,9 +375,11 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/apply \
 
 Body: `run` (source artifact directory with `changes.patch` and `patch.json`),
 `repo` (clean target git repository), optional `apply_dir` (defaults to the
-source repo-task closure's `patch_apply_dir` or the repo root), `test_cmd`,
-`acceptance`, `commit_message`, `rollback_on_failure`, `timeout_ms` and
-`revision`. The route snapshots touched files under `backup/`, runs
+source repo-task closure's `patch_apply_dir` or the repo root),
+`review_source` (default true; requires the source run to pass independent
+review before touching the target; false bypasses and records it skipped),
+`test_cmd`, `acceptance`, `commit_message`, `rollback_on_failure`,
+`timeout_ms` and `revision`. The route snapshots touched files under `backup/`, runs
 `git apply --check` and `git apply`, verifies applied files against source
 workspace files, runs tests/acceptance through the acceptance wrapper,
 commits on success, and rolls back on failure when requested. Reply:
@@ -385,9 +387,11 @@ commits on success, and rolls back on failure when requested. Reply:
 `apply_dir`, `workspace`, `revision_before`/`revision_after`,
 `branch_before`/`branch_after`, `files`, `applied`, `verified`, `test_pass`,
 `test`, `acceptance`, `acceptance_pass`, `rolled_back`, `rollback`, `git`,
-`git_committed`, `error`, `quality`, `tokens`, `total_seconds`, `artifacts`.
-Artifacts include `apply.json`, `report.json`, `tests.json`, `acceptance.json`,
-`git.json`, `rollback.json`, `backup.json`, `patch.json` and `changes.patch`.
+`git_committed`, `source_review`, `source_review_required`, `error`,
+`quality`, `tokens`, `total_seconds`, `artifacts`.
+Artifacts include `apply.json`, `report.json`, `source-review.json`,
+`tests.json`, `acceptance.json`, `git.json`, `rollback.json`, `backup.json`,
+`patch.json` and `changes.patch`.
 CLI equivalent: `coding/workflow/bugyguard_apply.pl -- --file SPEC.json`.
 
 ## Connect OpenCode
