@@ -24,7 +24,8 @@
 %%          sheets(Json|Text), sheet_file(File), embed(Bool),
 %%          rollback_on_failure(Bool), paths(Json), target_path(Target, Relative),
 %%          commit_message(Text), questions(N), probes(N), infer(Bool),
-%%          infer_seconds(S), check_edges(Bool), edge_limit(N)
+%%          infer_seconds(S), check_edges(Bool), edge_limit(N),
+%%          test_repairs(N)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -61,6 +62,12 @@ wp_opt(Options, Key, Default, Value) :-
 
 wp_json_get(json(Pairs), Key, Default, Value) :-
     (   memberchk(Key-Value0, Pairs) -> Value = Value0 ; Value = Default ).
+
+wp_json_replace(json(Pairs), Key, Value, json(Out)) :-
+    (   select(Key-_, Pairs, Rest)
+    ->  Out = [Key-Value|Rest]
+    ;   Out = [Key-Value|Pairs]
+    ).
 
 wp_ensure_dir(Dir) :-
     wp_mkdir_p(Dir).
@@ -112,8 +119,147 @@ wp_budget_json(budget(Q, P, I, IS, EC, EL),
 %% ---- stage 1 runner ----------------------------------------------------
 
 workflow_prompt_run(Text, Options, Report) :-
-    wp_run_prompt(Text, Options, Report),
+    wp_opt(Options, test_repairs, 0, N0),
+    ( integer(N0), N0 > 0 -> TotalRepairs = N0 ; TotalRepairs = 0 ),
+    (   TotalRepairs =:= 0
+    ->  wp_run_prompt(Text, Options, Report)
+    ;   wp_stats(SBase),
+        get_time(TBase),
+        OptionsA = [wp_stats_origin(SBase, TBase)|Options],
+        wp_repair_attempts(Text, OptionsA, SBase, TBase, TotalRepairs,
+                           1, [], 0, Acc, Used, Dirty, Report0),
+        wp_opt(Options, out, '', Out),
+        (   Dirty == true
+        ->  wp_stats(SEnd),
+            get_time(TEnd),
+            wp_recalc_report_usage(Report0, SBase, SEnd, TBase, TEnd,
+                                   Report)
+        ;   Report = Report0
+        ),
+        ( Out == '' -> true
+        ; wp_write_repairs_log(Out, TotalRepairs, Used, Acc)
+        )
+    ),
     wp_history_append(Text, Options, Report).
+
+wp_repair_attempts(Text, Options, SBase, TBase, Left, AttemptNo, Acc,
+                   Used, AccOut, UsedOut, Dirty, Report) :-
+    wp_run_prompt(Text, Options, R),
+    (   wp_repair_should_try(R, Left, Out) ->
+        R = wp_report(_, Q, _, _, _, _),
+        wp_json_get(Q, test, json([]), TestJson),
+        wp_repair_ask(Text, Options, Out, TestJson, Outcome),
+        (   Outcome = repaired(ReplyJ, Faults) ->
+            wp_bundle_collect_snapshots([Out], Snaps),
+            wp_rollback_workspace(Snaps, Out, _RollRows, _Rolled),
+            wp_repair_next_options(Options, ReplyJ, SBase, TBase,
+                                   NextOptions),
+            Used1 is Used + 1,
+            Acc1 = [json([attempt-AttemptNo, accepted- @(true),
+                          faults-Faults, reply-ReplyJ,
+                          test-TestJson])|Acc],
+            Left1 is Left - 1,
+            AttemptNo1 is AttemptNo + 1,
+            wp_repair_attempts(Text, NextOptions, SBase, TBase, Left1,
+                               AttemptNo1, Acc1, Used1,
+                               AccOut, UsedOut, Dirty, Report)
+        ;   Outcome = rejected(Faults, ReplyVal) ->
+            Used1 is Used + 1,
+            AccOut = [json([attempt-AttemptNo, accepted- @(false),
+                            faults-Faults, reply-ReplyVal,
+                            test-TestJson])|Acc],
+            UsedOut = Used1,
+            Dirty = true,
+            Report = R
+        )
+    ;   AccOut = Acc,
+        UsedOut = Used,
+        Dirty = false,
+        Report = R
+    ).
+
+wp_repair_should_try(R, Left, Out) :-
+    Left > 0,
+    R = wp_report(false, Q, _, _, _, Out),
+    Out \== '',
+    wp_json_get(Q, proof_pass, @(false), @(true)),
+    wp_json_get(Q, execution_pass, @(false), @(true)),
+    wp_json_get(Q, workspace_pass, @(false), @(true)),
+    wp_json_get(Q, test_pass, @(false), @(false)),
+    wp_json_get(Q, conflicts, [], []),
+    wp_json_get(Q, test, json([]), Test),
+    wp_json_get(Test, configured, @(false), @(true)).
+
+wp_repair_ask(Text, Options, Out, TestJson, Outcome) :-
+    wp_opt(Options, name, task, Name),
+    wp_budget(Options, budget(_, _, _, _, EdgesCheck, _)),
+    wp_file(Out, 'formal_representation.json', FormFile),
+    wp_read_json_file(FormFile, FormJ),
+    wp_json_get(FormJ, program, '', ProgramText),
+    wp_json_get(TestJson, command, '', Cmd),
+    wp_json_get(TestJson, exit, '', Exit),
+    wp_json_get(TestJson, log_tail, '', LogTail),
+    format(atom(System),
+           'You repair the FACT SHEETS of a task from an external test failure. You never write implementation code: reasoning rules build the program from your sheets. Reply with one JSON object only.',
+           []),
+    format(atom(User),
+           'TEST REPAIR REQUEST~n~nTASK:~n~w~n~nCURRENT REASONING IR (not code):~n~w~n~nTHE EXTERNAL TEST FAILED:~nCOMMAND: ~w~nEXIT: ~w~nOUTPUT TAIL:~n~w~n~nReply with ONE JSON object of method-A plan sheets that makes the task and test pass. Each SHEET has "name", "params", "result", "requires" (a list, usually []), "computation" (ALWAYS an object with "kind", NEVER a bare string), and "examples" (4 to 8 with edge cases). One valid sheet, as an example of the exact JSON shape (not the task): {"functions":[{"name":"double_it","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","requires":[],"computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}. For a formula use {"kind":"formula","value":"FORMULA"}, where FORMULA is a plain string such as "n > 0" or "(n > 0) and ((n rem 2) == 0)". Never write a Prolog term like binary(...); never use % or // (use rem and quot). Facts/formulas/examples only, no code, no markdown.',
+           [Text, ProgramText, Cmd, Exit, LogTail]),
+    (   catch(lv_ask(workflow_test_repair, System, User, Reply0), _, fail),
+        atom(Reply0)
+    ->  (   catch(lv_json(Reply0, J), _, fail)
+        ->  (   catch(program_plan_given(J, [name(Name),
+                                             edges(EdgesCheck)],
+                                         planned(_, _, _)), _, fail)
+            ->  Outcome = repaired(J, [])
+            ;   catch(program_plan_given(J, [name(Name),
+                                             edges(EdgesCheck)],
+                                         failed(Faults, _)), _, fail)
+            ->  Outcome = rejected(Faults, J)
+            ;   Outcome = rejected(['repaired sheets did not pass the plan rules'], J)
+            )
+        ;   Outcome = rejected(['the repair reply did not read as JSON'], Reply0)
+        )
+    ;   Outcome = rejected(['the model gave no repair reply'], '')
+    ).
+
+wp_repair_next_options(Options, ReplyJ, SBase, TBase, Next) :-
+    wp_strip_options(Options, [sheets, charter, charter_file, method,
+                               wp_stats_origin], Rest),
+    Next = [sheets(ReplyJ), method(plan),
+            wp_stats_origin(SBase, TBase)|Rest].
+
+wp_strip_options([], _, []).
+wp_strip_options([Opt|Opts], Keys, Rest) :-
+    (   compound(Opt), functor(Opt, Key, 1), memberchk(Key, Keys)
+    ->  Rest = Rest1
+    ;   Rest = [Opt|Rest1]
+    ),
+    wp_strip_options(Opts, Keys, Rest1).
+
+wp_recalc_report_usage(Report0, SBase, SEnd, TBase, TEnd, Report) :-
+    wp_usage(SBase, SEnd, TBase, TEnd, UsageNew, SecNew),
+    Report0 = wp_report(Pass, Q0, _U0, Source, _Tot0, Out),
+    wp_json_replace(Q0, model_seconds, SecNew, QNew),
+    Report = wp_report(Pass, QNew, UsageNew, Source, SecNew, Out),
+    (   Out == ''
+    ->  true
+    ;   wp_file(Out, 'report.json', RF),
+        wp_read_json_file(RF, RJ),
+        wp_json_replace(RJ, tokens, UsageNew, RJ1),
+        wp_json_replace(RJ1, total_seconds, SecNew, RJ2),
+        wp_json_replace(RJ2, quality, QNew, RJ3),
+        wp_write_json_file(Out, 'report.json', RJ3),
+        wp_file(Out, 'knowledge.json', KF),
+        wp_read_json_file(KF, KJ),
+        wp_json_replace(KJ, usage, UsageNew, KJ1),
+        wp_write_json_file(Out, 'knowledge.json', KJ1)
+    ).
+
+wp_write_repairs_log(Out, Requested, Used, Acc) :-
+    reverse(Acc, Attempts),
+    Json = json([requested-Requested, used-Used, attempts-Attempts]),
+    wp_write_json_file(Out, 'repairs.json', Json).
 
 wp_run_prompt(Text, Options, Report) :-
     wp_opt(Options, out, '', Out),
@@ -143,8 +289,11 @@ wp_run_prompt(Text, Options, Report) :-
     wp_supplied_sheets(Options, Supplied),
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
     ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
-    wp_stats(S0),
-    get_time(T0),
+    (   memberchk(wp_stats_origin(S0, T0), Options)
+    ->  true
+    ;   wp_stats(S0),
+        get_time(T0)
+    ),
     (   Supplied = supplied(SheetJson)
     ->  Source = supplied,
         EffectiveMethod = plan,
@@ -2166,7 +2315,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.13.0').
+wp_tool_version('0.14.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

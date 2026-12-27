@@ -206,7 +206,8 @@ paths, creating nested artifact/workspace/backup/diff directories),
 after a passing run in the git repository containing `write_dir`),
 `questions`, `probes`, `infer`, `infer_seconds` (method B reasoning budget),
 `check_edges` (default true; false skips planning and compiled edge checks),
-`edge_limit` (compiled edge calls at most, default 256), `cache`
+`edge_limit` (compiled edge calls at most, default 256), `test_repairs`
+(model fact-repair attempts after a failing external test, default 0), `cache`
 (default true; false disables the verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
 stores the new verified facts), `test_cmd` and `test_timeout` (shell command
 to run in the workspace after apply, with its log captured).
@@ -219,13 +220,16 @@ sheets are supplied), `knowledge_source` (`model`, `cache` or `supplied`),
 `rollback_on_failure`, `rolled_back`, `rollback`), `tokens`, `total_seconds`, `artifacts`
 directory, `evidence` statuses (proposed/supported/verified/rejected),
 `workspace_verification` / `workspace_pass` when `write_dir` is used,
-`charter`, `applied`, `conflicts`, `git`, `git_committed`, `limits`, and
-`files` with `file`, `language`, `source`. A free-form prompt without a signature line first gets a
+`charter`, `applied`, `conflicts`, `git`, `git_committed`, `limits`,
+`repairs`, and `files` with `file`, `language`, `source`. A free-form prompt without a signature line first gets a
 model-extracted task charter (`charter.json`, status proposed) that feeds
 the planning rules; a supplied charter is reported as supported with no
 charter model call. Conflicting workspace files are never overwritten unless
 `replace` is true; replacing saves `patches/<file>.diff` in the artifact
-directory. `git.json` records repository root, HEAD before/after, applied files
+directory. With `test_repairs`, a failed external test asks the model for
+corrected method-A fact sheets (never code), validates them with the plan
+rules, restores the workspace snapshot and reruns; `repairs.json` records
+each attempt and top-level `repairs` returns it. `git.json` records repository root, HEAD before/after, applied files
 and optional commit status; a requested commit only runs after the task and its
 tests pass. Embed mode appends a marked block or replaces the existing block
 for the function (`embedded` / `embedded_updated`), saving a diff and

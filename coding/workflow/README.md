@@ -61,7 +61,12 @@ sheets against the IR reference (reported as `edge_cases` /
 options, endpoint fields and CLI flags and recorded in `quality.limits`,
 `knowledge.json` and `proof.json`. The cache under
 `~/.local/state/bugyguard/cache` can be inspected or cleared with
-`coding/workflow/bugyguard_cache.pl -- [--dir DIR] [--list|--stats|--clear]`. Before writing workspace
+`coding/workflow/bugyguard_cache.pl -- [--dir DIR] [--list|--stats|--clear]`.
+External test failures can drive a bounded fact-repair loop with
+`test_repairs(N)` / `--test-repairs N`: the model supplies corrected method-A
+sheets only, which are validated and rerun after restoring the workspace
+snapshot; `repairs.json` records requested/used attempts, faults, reply and
+failure test evidence, and repair model tokens are counted in the final run. Before writing workspace
 targets, existing files are snapshotted to `backup/` and `backup.json`;
 `rollback_on_failure(true)` / `--rollback-on-fail` restores old files and
 removes new ones when a run fails, writing `rollback.json` and recording

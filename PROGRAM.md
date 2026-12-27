@@ -904,6 +904,23 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   plan/derive counts, and clears only `.pl` cache entries. Verified with a
   fixture cache in the controls live run: list 2 entries, stats plan 1 /
   derive 1, clear 2 leaving none.
+- **Bugyguard test-failure fact repair (VP-19, 2026-12-28)**:
+  `test_repairs(N)` / endpoint `"test_repairs"` / CLI `--test-repairs N`
+  retries a failed external test by asking the model only for corrected
+  method-A fact sheets (task, current reasoning IR, test command/exit/log
+  tail), validating with `program_plan_given`, restoring the workspace from
+  the pre-run backup snapshot, and rerunning plan/apply/workspace/test.
+  Repair attempts are bounded, accepted only when sheets pass plan rules,
+  cumulative tokens/time cover repair calls (including rejected replies), and
+  `repairs.json` records requested/used attempts with faults, reply and test
+  evidence; endpoint returns `repairs`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-repair-20261228-013009/`): `positive_even` with
+  wrong supplied formula `n > 0` failed an external test asserting 3 is not
+  positive-even; the model returned `(n > 0) and ((n rem 2) == 0)` with edge
+  examples, accepted as repair attempt 1, rerun passed (`ok: true`,
+  `test_pass: true`, 1 model call, `repairs.used: 1`), and the workspace test
+  passed (`rc 0`). Unit tests cover accepted repair and rejected invalid
+  repair with counted tokens.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
