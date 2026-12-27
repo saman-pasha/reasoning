@@ -884,6 +884,26 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   files, and preserved the boom detail in `test.log_tail` and
   `counterexamples/exec-1.json`; CLI `--commit-message` committed
   `cli/double.py` + `cli/triple.py` with exit 0.
+- **Bugyguard reasoning and verification controls (VP-17, 2026-12-28)**:
+  `questions(N)`, `probes(N)`, `infer(Bool)`, `infer_seconds(S)` pass
+  through to method B; `check_edges(Bool)` turns off planning edge checks,
+  cached-plan edge rebuilds and compiled-target edge verification;
+  `edge_limit(N)` caps compiled edge calls (default 256). Controls are
+  exposed via workflow options, endpoint fields, bundle shared/task
+  overrides, and CLI flags (`--questions`, `--probes`, `--no-infer`,
+  `--infer-seconds`, `--no-edges`, `--edge-limit`); `quality.limits`,
+  `knowledge.json`, `proof.json` and endpoint response `limits` record them.
+  Live endpoint check (`~/cocolog-bench/bugyguard-controls-20261228-012436/`):
+  `check_edges: false` returned 0 edges and 3 example calls; `edge_limit: 4`
+  with derive options recorded `3/1/false/5/true/4` produced 4 edges and 7/7
+  cases; bundle shared `check_edges:false` + `edge_limit:2` propagated to its
+  task (0 edges) and bundle limits.
+- **Bugyguard cache inspection CLI (VP-18, 2026-12-28)**: new
+  `coding/workflow/bugyguard_cache.pl -- [--dir DIR] [--list|--stats|--clear]`
+  lists verified knowledge cache entries with method/kind/short task, reports
+  plan/derive counts, and clears only `.pl` cache entries. Verified with a
+  fixture cache in the controls live run: list 2 entries, stats plan 1 /
+  derive 1, clear 2 leaving none.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -23,7 +23,8 @@
 %%          refresh_cache(Bool), test_cmd(Cmd), test_timeout(Ms),
 %%          sheets(Json|Text), sheet_file(File), embed(Bool),
 %%          rollback_on_failure(Bool), paths(Json), target_path(Target, Relative),
-%%          commit_message(Text)
+%%          commit_message(Text), questions(N), probes(N), infer(Bool),
+%%          infer_seconds(S), check_edges(Bool), edge_limit(N)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -84,6 +85,30 @@ wp_atom_of(Term, Atom) :-
 wp_text_of(Term, Atom) :-
     format(atom(Atom), '~w', [Term]).
 
+%% ---- reasoning and verification controls ------------------------------
+
+wp_budget(Options, budget(Questions, Probes, Infer, InferSeconds,
+                          EdgesCheck, EdgeLimit)) :-
+    wp_opt(Options, questions, 40, Q0),
+    ( integer(Q0), Q0 >= 0 -> Questions = Q0 ; Questions = 40 ),
+    wp_opt(Options, probes, 4, P0),
+    ( integer(P0), P0 >= 0 -> Probes = P0 ; Probes = 4 ),
+    wp_opt(Options, infer, true, I0),
+    wp_bool_norm(I0, Infer),
+    wp_opt(Options, infer_seconds, 10, IS0),
+    ( number(IS0), IS0 > 0 -> InferSeconds = IS0 ; InferSeconds = 10 ),
+    wp_opt(Options, check_edges, true, E0),
+    wp_bool_norm(E0, EdgesCheck),
+    wp_opt(Options, edge_limit, 256, EL0),
+    ( integer(EL0), EL0 >= 0 -> EdgeLimit = EL0 ; EdgeLimit = 256 ).
+
+wp_budget_json(budget(Q, P, I, IS, EC, EL),
+               json([questions-Q, probes-P, infer-IJ,
+                     infer_seconds-IS, check_edges-ECJ,
+                     edge_limit-EL])) :-
+    wp_bool_json(I, IJ),
+    wp_bool_json(EC, ECJ).
+
 %% ---- stage 1 runner ----------------------------------------------------
 
 workflow_prompt_run(Text, Options, Report) :-
@@ -113,6 +138,8 @@ wp_run_prompt(Text, Options, Report) :-
     ;   TestTimeout = 120000
     ),
     wp_target_paths(Options, Paths),
+    wp_budget(Options, Budget),
+    Budget = budget(_Q, _P, _I, _IS, EdgesCheck, _EL),
     wp_supplied_sheets(Options, Supplied),
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
     ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
@@ -127,7 +154,9 @@ wp_run_prompt(Text, Options, Report) :-
         wp_cache_disabled_json(plan, 'caller-supplied sheets', CacheJson),
         (   CharterFailure = charter_failed(CFaults)
         ->  Result = failed(CFaults, [])
-        ;   catch(program_plan_given(SheetJson, [name(Name)], Result),
+        ;   catch(program_plan_given(SheetJson,
+                                      [name(Name), edges(EdgesCheck)],
+                                      Result),
                   E, Result = failed(['workflow raised ~w'-[E]], []))
         )
     ;   Supplied = supplied_error(Why)
@@ -138,7 +167,7 @@ wp_run_prompt(Text, Options, Report) :-
         wp_cache_disabled_json(plan, 'caller-supplied sheets', CacheJson),
         Result = failed([Why], [])
     ;   EffectiveMethod = Method,
-        wp_cache_lookup(Text, Options, Method, Name, Lookup),
+        wp_cache_lookup(Text, Options, Method, Name, Budget, Lookup),
         (   Lookup = cache_hit(_TaskText, CharterJson, Result,
                                _Settings, CacheJson0)
         ->  Source = cache,
@@ -153,7 +182,7 @@ wp_run_prompt(Text, Options, Report) :-
             ->  Result = failed(CFaults, []),
                 CacheJson = CacheJson0
             ;   wp_plan_or_derive(Method, TaskText, Name, Repairs,
-                                 Result, Data),
+                                 Budget, Result, Data),
                 wp_cache_store(Settings, Method, Text, TaskText,
                                CharterJson, Result, Data, PrevStatus,
                                CacheJson)
@@ -177,7 +206,8 @@ wp_run_prompt(Text, Options, Report) :-
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
                          LogJson, Targets, Out, WriteDir, Paths, Replace,
                          Embed, Rollback, TestCmd, TestTimeout, CommitMsg,
-                         CacheJson, Source, UsageJson, ModelSec, T0, Report)
+                         Budget, CacheJson, Source, UsageJson, ModelSec,
+                         T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        CacheJson, Source, UsageJson, ModelSec, T0, Report)
     ).
@@ -248,11 +278,20 @@ wp_atom_norm(X, X) :- atom(X), !.
 wp_atom_norm(X, A) :- string(X), !, atom_string(A, X).
 wp_atom_norm(X, A) :- atom_string(A, X).
 
-wp_plan_or_derive(plan, TaskText, Name, Repairs, Result, none) :- !,
-    catch(program_plan(TaskText, [name(Name), repairs(Repairs)], Result),
+wp_plan_or_derive(plan, TaskText, Name, Repairs,
+                  budget(_, _, _, _, EdgesCheck, _), Result, none) :- !,
+    catch(program_plan(TaskText,
+                       [name(Name), repairs(Repairs), edges(EdgesCheck)],
+                       Result),
           E, Result = failed(['workflow raised ~w'-[E]], [])).
-wp_plan_or_derive(_Method, TaskText, Name, Repairs, Result, Data) :-
-    catch(program_derive(TaskText, [name(Name), repairs(Repairs)], Result),
+wp_plan_or_derive(_Method, TaskText, Name, Repairs,
+                  budget(Questions, Probes, Infer, InferSeconds,
+                         EdgesCheck, _), Result, Data) :-
+    catch(program_derive(TaskText,
+                         [name(Name), repairs(Repairs),
+                          questions(Questions), probes(Probes),
+                          infer(Infer), infer_seconds(InferSeconds),
+                          edges(EdgesCheck)], Result),
           E, Result = failed(['workflow raised ~w'-[E]], [])),
     (   Result = planned(_, _, _)
     ->  catch(program_derive_concepts(Cs), _, Cs = []),
@@ -303,7 +342,7 @@ wp_cache_base_json(cs(On, Dir, Key, File, Refresh), Method, Status, Note, Json) 
     Json = json([enabled-OnJ, status-Status, method-Method,
                  key-Key, file-File, dir-Dir, refresh-RefreshJ, note-Note]).
 
-wp_cache_lookup(Text, Options, Method, Name, Lookup) :-
+wp_cache_lookup(Text, Options, Method, Name, Budget, Lookup) :-
     wp_cache_settings(Text, Method, Options, Settings),
     Settings = cs(On, _Dir, _Key, File, Refresh),
     (   On == false
@@ -313,7 +352,7 @@ wp_cache_lookup(Text, Options, Method, Name, Lookup) :-
     ->  wp_cache_base_json(Settings, Method, miss, 'refresh requested', CacheJ),
         Lookup = cache_miss(Settings, refresh, CacheJ)
     ;   exists_file(File)
-    ->  (   wp_cache_load(File, Method, Text, Name, Loaded)
+    ->  (   wp_cache_load(File, Method, Text, Name, Budget, Loaded)
         ->  Loaded = cache_loaded(TaskText, CharterJson, Result),
             wp_cache_base_json(Settings, Method, hit,
                                'verified knowledge reused', CacheJ),
@@ -327,11 +366,11 @@ wp_cache_lookup(Text, Options, Method, Name, Lookup) :-
         Lookup = cache_miss(Settings, miss, CacheJ)
     ).
 
-wp_cache_load(File, Method, Text, Name,
+wp_cache_load(File, Method, Text, Name, Budget,
               cache_loaded(TaskText, CharterJson, Result)) :-
     wp_cache_read(File, Entry),
     Entry = bugyguard_cache(v1, Method, Text, TaskText, CharterJson, Data),
-    wp_cache_rebuild(Method, Name, TaskText, Data, Result),
+    wp_cache_rebuild(Method, Name, TaskText, Data, Budget, Result),
     Result = planned(_, _, _).
 
 wp_cache_read(File, Entry) :-
@@ -343,36 +382,41 @@ wp_cache_read(File, Entry) :-
     T \== end_of_file,
     Entry = T.
 
-wp_cache_rebuild(derive, _Name, TaskText, concepts(Cs), Result) :- !,
+wp_cache_rebuild(derive, _Name, TaskText, concepts(Cs), Budget, Result) :- !,
+    Budget = budget(_, _, _, _, EdgesCheck, _),
     (   Cs \== [],
         catch(dv_task_signature(TaskText, sig(F, _, _)), _, fail),
-        catch(program_rebuild(F, Cs, [edges(true)], R0), _, fail)
+        catch(program_rebuild(F, Cs, [edges(EdgesCheck)], R0), _, fail)
     ->  (   R0 = planned(P, Sheets, _Reached)
-        ->  wp_plan_check(P, Sheets, Result)
+        ->  wp_plan_check(P, Sheets, EdgesCheck, Result)
         ;   Result = failed(['cache concepts did not rebuild'])
         )
     ;   Result = failed(['cache concepts did not rebuild'])
     ).
-wp_cache_rebuild(plan, Name, _TaskText, sheets(Sheets), Result) :- !,
+wp_cache_rebuild(plan, Name, _TaskText, sheets(Sheets), Budget, Result) :- !,
+    Budget = budget(_, _, _, _, EdgesCheck, _),
     (   Sheets \== [],
         catch(plan_program(Name, Sheets, P, Err0), _, fail)
     ->  (   Err0 \== []
         ->  Result = failed(Err0)
-        ;   wp_plan_check(P, Sheets, Result)
+        ;   wp_plan_check(P, Sheets, EdgesCheck, Result)
         )
     ;   Result = failed(['cache sheets did not build'])
     ).
-wp_cache_rebuild(_, _, _, _, failed(['cache entry has an unknown method'])).
+wp_cache_rebuild(_, _, _, _, _, failed(['cache entry has an unknown method'])).
 
-wp_plan_check(Program, Sheets, Result) :-
+wp_plan_check(Program, Sheets, EdgesCheck, Result) :-
     catch(plan_examples(Program, Sheets, Ms), _, Ms = [error(cache_examples)]),
     (   Ms \== []
     ->  wp_mismatch_atoms(Ms, Ts),
         Result = failed(Ts)
-    ;   catch(plan_edges(Program, Sheets, [], Es), _, Es = [error(cache_edges)]),
-        (   Es \== []
-        ->  Result = failed(Es)
-        ;   Result = planned(Program, Sheets, [round(cache, [])])
+    ;   (   EdgesCheck == false
+        ->  Result = planned(Program, Sheets, [round(cache, [])])
+        ;   catch(plan_edges(Program, Sheets, [], Es), _, Es = [error(cache_edges)]),
+            (   Es \== []
+            ->  Result = failed(Es)
+            ;   Result = planned(Program, Sheets, [round(cache, [])])
+            )
         )
     ).
 
@@ -610,18 +654,24 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                  Targets, Out, WriteDir, Paths, Replace, Embed, Rollback,
-                 TestCmd, TestTimeout, CommitMsg, CacheJson, Source,
+                 TestCmd, TestTimeout, CommitMsg, Budget, CacheJson, Source,
                  UsageJson, ModelSec, TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
     (   catch(plan_examples(Program, Sheets, Mismatches), _, Mismatches = [error(plan_examples)]) ),
+    Budget = budget(_Questions, _Probes, _Infer, _InferSeconds,
+                    EdgesCheck, EdgeLimit),
+    wp_budget_json(Budget, LimitsJson),
     wp_example_calls(Sheets, Program, ExCalls, ExRefs),
     length(ExCalls, NExamples),
-    StartEdgeId is NExamples + 1,
-    MaxEdgeId is NExamples + 256,
-    wp_edge_calls(Sheets, Program, StartEdgeId, MaxEdgeId,
-                  EdgeCalls, EdgeRefs, NEdges, NEdgeSkipped),
+    (   EdgesCheck == true
+    ->  StartEdgeId is NExamples + 1,
+        MaxEdgeId is NExamples + EdgeLimit,
+        wp_edge_calls(Sheets, Program, StartEdgeId, MaxEdgeId,
+                      EdgeCalls, EdgeRefs, NEdges, NEdgeSkipped)
+    ;   EdgeCalls = [], EdgeRefs = [], NEdges = 0, NEdgeSkipped = 0
+    ),
     append(ExCalls, EdgeCalls, Calls),
     append(ExRefs, EdgeRefs, Refs),
     length(Calls, NCases),
@@ -636,6 +686,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       examples_total-NExamples,
                       edges_total-NEdges,
                       edges_skipped-NEdgeSkipped,
+                      limits-LimitsJson,
                       mismatches-MismatchAtoms,
                       edge_check-done_in_knowledge_stage]),
     wp_git_before(WriteDir, GitBefore),
@@ -694,6 +745,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
         execution_pass-ExecPassJ, knowledge_source-Source,
         examples-NExamples, edge_cases-NEdges,
         edge_cases_skipped-NEdgeSkipped, calls-NCases,
+        limits-LimitsJson,
         transformations-SourceRows, execution-ExecRows,
         written-WrittenRows, write_dir-WriteDir,
         applied-AppliedRows, conflicts-ConflictRows,
@@ -711,8 +763,8 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
     KnowledgeJson = json([task-Text, method-Method, source-Source,
-                          cache-CacheJson, rounds-LogJson,
-                          usage-UsageJson]),
+                          cache-CacheJson, limits-LimitsJson,
+                          rounds-LogJson, usage-UsageJson]),
     length(Sheets, NSheets),
     atom_length(ProgramText, NChars),
     FormalJson = json([task-Text, method-Method, program-ProgramText,
@@ -1488,9 +1540,12 @@ workflow_bundle_run(BundleJson, Options, Report) :-
     get_time(T1),
     Total0 is T1 - T0,
     TotalSec is round(Total0 * 1000) / 1000,
+    wp_budget(Options, BundleBudget),
+    wp_budget_json(BundleBudget, BundleLimitsJson),
     QualityJson = json([pass-PassJ, task_count-Requested,
                         tasks_completed-Completed, tasks_run-TasksRunJ,
                         tasks-TaskRows, test_pass-TestPassJ, test-TestJson,
+                        limits-BundleLimitsJson,
                         rollback_on_failure-RollbackJ,
                         rolled_back-RolledBackJ, rollback-RollbackRows,
                         git-GitJson, git_committed-GitCommittedJ,
@@ -1680,13 +1735,33 @@ wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
     wp_opt(Options, refresh_cache, false, Refresh0),
     wp_bool_norm(Refresh0, Refresh),
     wp_opt(Options, history_file, '', HistFile),
+    wp_opt(Options, questions, 40, SQ),
+    wp_bundle_task_value(TaskJson, questions, SQ, Q0),
+    ( integer(Q0), Q0 >= 0 -> Questions = Q0 ; Questions = SQ ),
+    wp_opt(Options, probes, 4, SP),
+    wp_bundle_task_value(TaskJson, probes, SP, P0),
+    ( integer(P0), P0 >= 0 -> Probes = P0 ; Probes = SP ),
+    wp_opt(Options, infer, true, SI0),
+    wp_bundle_task_value(TaskJson, infer, SI0, I0),
+    wp_bool_norm(I0, Infer),
+    wp_opt(Options, infer_seconds, 10, SIS),
+    wp_bundle_task_value(TaskJson, infer_seconds, SIS, IS0),
+    ( number(IS0), IS0 > 0 -> InferSeconds = IS0 ; InferSeconds = SIS ),
+    wp_opt(Options, check_edges, true, SEC0),
+    wp_bundle_task_value(TaskJson, check_edges, SEC0, EC0),
+    wp_bool_norm(EC0, EdgesCheck),
+    wp_opt(Options, edge_limit, 256, SEL),
+    wp_bundle_task_value(TaskJson, edge_limit, SEL, EL0),
+    ( integer(EL0), EL0 >= 0 -> EdgeLimit = EL0 ; EdgeLimit = SEL ),
     Base = [out(TaskOut), method(Method), repairs(Repairs),
             targets(Targets), name(Name), write_dir(WriteDir),
             replace(Replace), embed(Embed), cache(CacheMode),
             cache_dir(CacheDir), refresh_cache(Refresh),
             history_file(HistFile), test_cmd(''),
             test_timeout(120000), rollback_on_failure(false),
-            commit_message('')],
+            commit_message(''), questions(Questions), probes(Probes),
+            infer(Infer), infer_seconds(InferSeconds),
+            check_edges(EdgesCheck), edge_limit(EdgeLimit)],
     wp_opt(Options, paths, none, SharedPaths),
     (   wp_json_get(TaskJson, paths, none, TaskPaths),
         TaskPaths \== none
@@ -2091,7 +2166,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.12.0').
+wp_tool_version('0.13.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

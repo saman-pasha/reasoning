@@ -203,7 +203,10 @@ snapshot existing targets and restore/remove them when the run fails),
 `paths` (JSON object mapping `python` / `c` / `cocolog` to safe relative target
 paths, creating nested artifact/workspace/backup/diff directories),
 `commit_message` (when non-empty, stage and commit applied workspace files
-after a passing run in the git repository containing `write_dir`), `cache`
+after a passing run in the git repository containing `write_dir`),
+`questions`, `probes`, `infer`, `infer_seconds` (method B reasoning budget),
+`check_edges` (default true; false skips planning and compiled edge checks),
+`edge_limit` (compiled edge calls at most, default 256), `cache`
 (default true; false disables the verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
 stores the new verified facts), `test_cmd` and `test_timeout` (shell command
 to run in the workspace after apply, with its log captured).
@@ -216,8 +219,8 @@ sheets are supplied), `knowledge_source` (`model`, `cache` or `supplied`),
 `rollback_on_failure`, `rolled_back`, `rollback`), `tokens`, `total_seconds`, `artifacts`
 directory, `evidence` statuses (proposed/supported/verified/rejected),
 `workspace_verification` / `workspace_pass` when `write_dir` is used,
-`charter`, `applied`, `conflicts`, `git`, `git_committed`, and `files` with
-`file`, `language`, `source`. A free-form prompt without a signature line first gets a
+`charter`, `applied`, `conflicts`, `git`, `git_committed`, `limits`, and
+`files` with `file`, `language`, `source`. A free-form prompt without a signature line first gets a
 model-extracted task charter (`charter.json`, status proposed) that feeds
 the planning rules; a supplied charter is reported as supported with no
 charter model call. Conflicting workspace files are never overwritten unless
@@ -256,15 +259,17 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/tasks \
 
 Body: shared `write_dir`, `targets`/`language`, `method`, `repairs`,
 `replace`, `embed`, `rollback_on_failure`, `cache`, `refresh_cache`,
-`test_cmd`, `test_timeout`, shared `paths`, `commit_message`, plus a
-non-empty `tasks` list.
+`test_cmd`, `test_timeout`, shared `paths`, `commit_message`,
+`questions`/`probes`/`infer`/`infer_seconds`/`check_edges`/`edge_limit`, plus
+a non-empty `tasks` list.
 Each task may override `prompt`, `name`, `method`, `repairs`, `targets`,
-`charter`, `sheets`, `replace`, `embed`, and `paths` (for example separate
-`lib/double.py` and `lib/triple.py` files). Each task runs in its own `tasks/task-N/`
+`charter`, `sheets`, `replace`, `embed`, `paths` (for example separate
+`lib/double.py` and `lib/triple.py` files), and the reasoning/edge controls. Each task runs in its own `tasks/task-N/`
 artifact directory; after all tasks pass the shared `test_cmd` runs once in
 the workspace. Reply: `tool: bugyguard`, `kind: bundle`, `ok`,
 `tasks_requested`, `tasks_completed`, `tasks` summaries, `test_pass`, `test`,
-`rolled_back`, `rollback_on_failure`, `git`, `git_committed`, `quality`,
+`rolled_back`, `rollback_on_failure`, `git`, `git_committed`, `limits`,
+`quality`,
 `tokens`, `total_seconds`, `artifacts`. The bundle writes `report.json`,
 `tests.json`, `tests.log`, `git.json`, and on failure with
 `rollback_on_failure` restores the earliest workspace snapshots and writes

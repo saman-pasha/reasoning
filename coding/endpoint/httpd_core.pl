@@ -3705,6 +3705,7 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_sheets(Body, Sheets),
     ep_code_paths(Body, Paths),
     ep_code_commit(Body, CommitMsg),
+    ep_code_budget(Body, b(BQ, BP, BI, BIS, BEC, BEL)),
     ep_code_cache(Body, Cache, Refresh),
     ep_code_test(Body, TestCmd, TestTimeout),
     ep_restate_backend,
@@ -3714,6 +3715,8 @@ ep_code_run(Body, ResponseJson) :-
                charter(Charter), replace(Replace), embed(Embed),
                rollback_on_failure(Rollback), sheets(Sheets),
                paths(Paths), commit_message(CommitMsg),
+               questions(BQ), probes(BP), infer(BI),
+               infer_seconds(BIS), check_edges(BEC), edge_limit(BEL),
                cache(Cache), refresh_cache(Refresh),
                test_cmd(TestCmd), test_timeout(TestTimeout)],
     workflow_prompt_run(Prompt, Options, Report),
@@ -3728,6 +3731,7 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_get(Quality, rolled_back, @(false), RolledBackOut),
     ep_code_get(Quality, git, json([]), GitOut),
     ep_code_get(Quality, git_committed, @(false), GitCommittedOut),
+    ep_code_get(Quality, limits, json([]), LimitsOut),
     ep_code_files(TransRows, Files),
     ep_code_read_json(Dir, 'charter.json', CharterOut),
     ep_code_read_json(Dir, 'formal_representation.json', FormalOut),
@@ -3736,12 +3740,13 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.12.0',
+    ResponseJson = json([tool-bugyguard, version-'0.13.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
                          test-TestOut, rolled_back-RolledBackOut,
                          git-GitOut, git_committed-GitCommittedOut,
+                         limits-LimitsOut,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
                          write_dir-WriteDir, replace-ReplaceJ,
@@ -3789,6 +3794,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_rollback(Body, Rollback),
     ep_code_paths(Body, Paths),
     ep_code_commit(Body, CommitMsg),
+    ep_code_budget(Body, b(BQ, BP, BI, BIS, BEC, BEL)),
     ep_code_cache(Body, Cache, Refresh),
     ep_code_test(Body, TestCmd, TestTimeout),
     ep_json_get(Body, tasks, Tasks),
@@ -3799,6 +3805,8 @@ ep_tasks_run(Body, ResponseJson) :-
                replace(Replace), embed(Embed),
                rollback_on_failure(Rollback), paths(Paths),
                commit_message(CommitMsg),
+               questions(BQ), probes(BP), infer(BI),
+               infer_seconds(BIS), check_edges(BEC), edge_limit(BEL),
                cache(Cache), refresh_cache(Refresh),
                test_cmd(TestCmd), test_timeout(TestTimeout)],
     Bundle = json([tasks-Tasks]),
@@ -3812,9 +3820,10 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, rolled_back, @(false), RolledBackOut),
     ep_code_get(Quality, git, json([]), GitOut),
     ep_code_get(Quality, git_committed, @(false), GitCommittedOut),
+    ep_code_get(Quality, limits, json([]), BundleLimitsOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.12.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.13.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3822,6 +3831,7 @@ ep_tasks_run(Body, ResponseJson) :-
                          test_pass-TestPassOut, test-TestOut,
                          rolled_back-RolledBackOut,
                          git-GitOut, git_committed-GitCommittedOut,
+                         limits-BundleLimitsOut,
                          rollback_on_failure-RollbackJ,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
@@ -3904,6 +3914,32 @@ ep_code_rollback(Body, Rollback) :-
     (   ep_json_get(Body, rollback_on_failure, R)
     ->  ep_code_bool(R, Rollback)
     ;   Rollback = false
+    ).
+
+ep_code_budget(Body, b(Q, P, I, IS, EC, EL)) :-
+    ep_code_int_field(Body, questions, 40, Q),
+    ep_code_int_field(Body, probes, 4, P),
+    ep_code_bool_field(Body, infer, true, I),
+    ep_code_num_field(Body, infer_seconds, 10, IS),
+    ep_code_bool_field(Body, check_edges, true, EC),
+    ep_code_int_field(Body, edge_limit, 256, EL).
+
+ep_code_int_field(Body, Key, Default, Value) :-
+    (   ep_json_get(Body, Key, V), integer(V), V >= 0
+    ->  Value = V
+    ;   Value = Default
+    ).
+
+ep_code_num_field(Body, Key, Default, Value) :-
+    (   ep_json_get(Body, Key, V), number(V), V > 0
+    ->  Value = V
+    ;   Value = Default
+    ).
+
+ep_code_bool_field(Body, Key, Default, Value) :-
+    (   ep_json_get(Body, Key, V)
+    ->  ep_code_bool(V, Value)
+    ;   Value = Default
     ).
 
 ep_code_commit(Body, Msg) :-
