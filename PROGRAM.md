@@ -838,6 +838,20 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   removed new `triple.py`, reported `rolled_back: true` with 2 rollback rows;
   CLI bundle exited 0 with 2/2 tasks and both files. History recorded task
   runs plus bundle summaries (pass true and pass false/rolled_back true).
+- **Bugyguard custom target paths (VP-13, 2026-12-28)**: `paths(Json)` /
+  endpoint `"paths": {"python":"src/pkg/mod.py", ...}` / CLI `--python-path`
+  `--c-path` `--cocolog-path` / bundle per-task `paths` map targets to safe
+  relative paths. Nested directories are created for artifacts, workspace
+  writes, embed blocks, diffs, snapshots/backups and rollback; absolute or
+  `..` paths are refused. Live endpoint check
+  (`~/cocolog-bench/bugyguard-paths-20261228-011345/`): supplied-sheet
+  `is_positive` with python `src/pkg/is_positive.py` and C
+  `native/is_positive.c` returned `ok: true`, workspace verification passed,
+  12 edge cases, artifacts and workspace files nested; embed into existing
+  nested `src/pkg/is_positive.py` preserved helper (`embedded`, 1 marker);
+  bundle with per-task paths `lib/double.py` + `lib/triple.py` passed 2/2
+  tasks and wrote nested files/task artifacts; CLI `--python-path` wrote and
+  tested nested `src/pkg/double.py` with exit 0.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

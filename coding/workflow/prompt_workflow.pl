@@ -22,7 +22,7 @@
 %%          history_file(File|off), cache(auto|off), cache_dir(Dir),
 %%          refresh_cache(Bool), test_cmd(Cmd), test_timeout(Ms),
 %%          sheets(Json|Text), sheet_file(File), embed(Bool),
-%%          rollback_on_failure(Bool)
+%%          rollback_on_failure(Bool), paths(Json), target_path(Target, Relative)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -109,6 +109,7 @@ wp_run_prompt(Text, Options, Report) :-
     ->  TestTimeout = TestTimeout0
     ;   TestTimeout = 120000
     ),
+    wp_target_paths(Options, Paths),
     wp_supplied_sheets(Options, Supplied),
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
     ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
@@ -171,9 +172,9 @@ wp_run_prompt(Text, Options, Report) :-
     wp_log_json(Log, LogJson),
     (   Planned == true
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
-                         LogJson, Targets, Out, WriteDir, Replace, Embed,
-                         Rollback, TestCmd, TestTimeout, CacheJson, Source,
-                         UsageJson, ModelSec, T0, Report)
+                         LogJson, Targets, Out, WriteDir, Paths, Replace,
+                         Embed, Rollback, TestCmd, TestTimeout, CacheJson,
+                         Source, UsageJson, ModelSec, T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
                        CacheJson, Source, UsageJson, ModelSec, T0, Report)
     ).
@@ -605,9 +606,9 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
     format(atom(Text), '~w(~w) -> ~w: ~w', [Name, ArgText, Result, Desc]).
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
-                 Targets, Out, WriteDir, Replace, Embed, Rollback, TestCmd,
-                 TestTimeout, CacheJson, Source, UsageJson, ModelSec,
-                 TStart, Report) :-
+                 Targets, Out, WriteDir, Paths, Replace, Embed, Rollback,
+                 TestCmd, TestTimeout, CacheJson, Source, UsageJson,
+                 ModelSec, TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
@@ -634,10 +635,10 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                       edges_skipped-NEdgeSkipped,
                       mismatches-MismatchAtoms,
                       edge_check-done_in_knowledge_stage]),
-    wp_snapshot_workspace(Targets, Name, WriteDir, Out,
+    wp_snapshot_workspace(Targets, Name, WriteDir, Out, Paths,
                           Snapshots, BackupJson),
-    wp_targets_sources(Targets, Name, Program, Out, WriteDir, Replace,
-                       Embed, SourceRows, AppliedRows, ConflictRows),
+    wp_targets_sources(Targets, Name, Program, Out, WriteDir, Paths,
+                       Replace, Embed, SourceRows, AppliedRows, ConflictRows),
     wp_written_rows(SourceRows, WrittenRows),
     wp_verify_workspace(WriteDir, Targets, Program, Calls, Refs,
                         SourceRows, Out, WorkspaceRows, WorkspacePass,
@@ -916,19 +917,65 @@ wp_target_file(Target, Name, File) :-
     wp_target_ext(Target, Ext),
     format(atom(File), '~w.~w', [Name, Ext]).
 
-wp_targets_sources([], _, _, _, _, _, _, [], [], []).
-wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, Replace, Embed,
-                   [Row|Rows], Applied, Conflicts) :-
+wp_target_file_for(Target, Name, Paths, File) :-
+    (   memberchk(Target-Path, Paths), Path \== ''
+    ->  File = Path
+    ;   wp_target_file(Target, Name, File)
+    ).
+
+wp_target_paths(Options, Paths) :-
+    wp_opt(Options, paths, none, PJson),
+    (   PJson \== none, PJson \= json(_)
+    ->  throw(wp_bad_paths('paths must be a JSON object'))
+    ;   true
+    ),
+    findall(T-P,
+            ( member(T, [cocolog, python, c]),
+              wp_target_path_for(T, Options, PJson, P)
+            ),
+            Paths).
+
+wp_target_path_for(T, Options, PJson, P) :-
+    (   memberchk(target_path(T, P0), Options), P0 \== none
+    ->  wp_path_atom(P0, P)
+    ;   PJson = json(Pairs), memberchk(T-P1, Pairs)
+    ->  wp_path_atom(P1, P)
+    ;   P = ''
+    ),
+    wp_check_target_path(P).
+
+wp_path_atom(X, A) :-
+    ( atom(X) -> A = X ; string(X) -> atom_string(A, X) ; atom_string(A, X) ).
+
+wp_check_target_path('') :- !.
+wp_check_target_path(P) :-
+    atom(P),
+    P \== '',
+    \+ sub_atom(P, 0, 1, _, '/'),
+    atomic_list_concat(Parts, '/', P),
+    Parts \== [],
+    forall(member(Part, Parts),
+           ( Part \== '', Part \== '.', Part \== '..' )),
+    \+ sub_atom(P, _, 1, _, '\\'),
+    !.
+wp_check_target_path(P) :-
+    format(atom(M), 'target path must be a safe relative path: ~w', [P]),
+    throw(wp_bad_paths(M)).
+
+wp_targets_sources([], _, _, _, _, _, _, _, [], [], []).
+wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, Paths, Replace,
+                   Embed, [Row|Rows], Applied, Conflicts) :-
     (   catch(program_source(T, Program, Src), _, fail)
     ->  true
     ;   Src = none
     ),
     (   Src \== none, atom(Src)
     ->  SrcOk = true,
-        wp_target_file(T, Name, FileName),
+        wp_target_file_for(T, Name, Paths, FileName),
         atom_codes(Src, SrcCodes),
         (   Out == '' -> ArtPath = ''
         ;   wp_file(Out, FileName, ArtPath),
+            wp_ensure_parent_dir(ArtPath),
             write_file_from_codes(ArtPath, SrcCodes)
         ),
         (   WriteDir == ''
@@ -967,13 +1014,14 @@ wp_targets_sources([T|Ts], Name, Program, Out, WriteDir, Replace, Embed,
                            status-conflict, detail-Detail])]
     ;   A = [], C = []
     ),
-    wp_targets_sources(Ts, Name, Program, Out, WriteDir, Replace, Embed,
-                       Rows, Applied1, Conflicts1),
+    wp_targets_sources(Ts, Name, Program, Out, WriteDir, Paths, Replace,
+                       Embed, Rows, Applied1, Conflicts1),
     append(A, Applied1, Applied),
     append(C, Conflicts1, Conflicts).
 
 wp_apply_workspace(_WriteDir, Written, T, Name, Src, SrcCodes, Out,
                    FileName, Replace, Embed, ApplyStatus, DiffPath, Detail) :-
+    wp_ensure_parent_dir(Written),
     (   exists_file(Written)
     ->  (   catch(read_file_to_codes(Written, OldCodes), _, fail)
         ->  (   nonvar(OldCodes)
@@ -1096,6 +1144,7 @@ wp_write_diff(Out, FileName, OldCodes, NewCodes, DiffPath) :-
         atom_concat(OldFile0, '.old', OldFile),
         atom_concat(OldFile0, '.new', NewFile),
         atom_concat(OldFile0, '.diff', DiffPath),
+        wp_ensure_parent_dir(OldFile),
         write_file_from_codes(OldFile, OldCodes),
         write_file_from_codes(NewFile, NewCodes),
         codegen_shell_quote(OldFile, QOld),
@@ -1598,6 +1647,14 @@ wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
             cache_dir(CacheDir), refresh_cache(Refresh),
             history_file(HistFile), test_cmd(''),
             test_timeout(120000), rollback_on_failure(false)],
+    wp_opt(Options, paths, none, SharedPaths),
+    (   wp_json_get(TaskJson, paths, none, TaskPaths),
+        TaskPaths \== none
+    ->  PathsOpt = [paths(TaskPaths)]
+    ;   SharedPaths \== none
+    ->  PathsOpt = [paths(SharedPaths)]
+    ;   PathsOpt = []
+    ),
     (   wp_json_get(TaskJson, charter, none, Charter),
         Charter \== none
     ->  ChOpt = [charter(Charter)]
@@ -1608,7 +1665,7 @@ wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
     ->  ShOpt = [sheets(Sheets)]
     ;   ShOpt = []
     ),
-    append([Base, ChOpt, ShOpt], TaskOpts).
+    append([Base, PathsOpt, ChOpt, ShOpt], TaskOpts).
 
 wp_bundle_task_value(TaskJson, Key, Default, Value) :-
     ( TaskJson = json(_), wp_json_get(TaskJson, Key, none, V), V \== none
@@ -1701,13 +1758,15 @@ wp_sum_numbers([V|Vs], Acc, Total) :-
 
 %% ---- workspace snapshot and rollback -----------------------------------
 
-wp_snapshot_workspace(Targets, Name, WriteDir, Out, Snapshots, BackupJson) :-
+wp_snapshot_workspace(Targets, Name, WriteDir, Out, Paths,
+                      Snapshots, BackupJson) :-
     (   WriteDir == ''
     ->  Snapshots = [],
         BackupJson = json([enabled- @(false), snapshots-[]])
     ;   findall(Snap-Row,
                 ( member(T, Targets),
-                  wp_snapshot_target(T, Name, WriteDir, Out, Snap, Row)
+                  wp_snapshot_target(T, Name, WriteDir, Out, Paths,
+                                     Snap, Row)
                 ),
                 Pairs),
         findall(S, member(S-_, Pairs), Snapshots),
@@ -1715,8 +1774,8 @@ wp_snapshot_workspace(Targets, Name, WriteDir, Out, Snapshots, BackupJson) :-
         BackupJson = json([enabled- @(true), snapshots-Rows])
     ).
 
-wp_snapshot_target(T, Name, WriteDir, Out, Snap, Row) :-
-    wp_target_file(T, Name, FileName),
+wp_snapshot_target(T, Name, WriteDir, Out, Paths, Snap, Row) :-
+    wp_target_file_for(T, Name, Paths, FileName),
     wp_file(WriteDir, FileName, Path),
     (   exists_file(Path)
     ->  (   catch(read_file_to_codes(Path, OldCodes), _, fail)
@@ -1725,6 +1784,7 @@ wp_snapshot_target(T, Name, WriteDir, Out, Snap, Row) :-
             ->  BackupPath = ''
             ;   wp_ensure_dir_out(Out, backup, BackupDir),
                 wp_file(BackupDir, FileName, BackupPath),
+                wp_ensure_parent_dir(BackupPath),
                 write_file_from_codes(BackupPath, OldCodes)
             ),
             Row = json([target-T, file-FileName, path-Path,
@@ -1819,7 +1879,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.9.0').
+wp_tool_version('0.10.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

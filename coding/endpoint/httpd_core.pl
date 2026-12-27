@@ -3703,6 +3703,7 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_embed(Body, Embed),
     ep_code_rollback(Body, Rollback),
     ep_code_sheets(Body, Sheets),
+    ep_code_paths(Body, Paths),
     ep_code_cache(Body, Cache, Refresh),
     ep_code_test(Body, TestCmd, TestTimeout),
     ep_restate_backend,
@@ -3711,7 +3712,7 @@ ep_code_run(Body, ResponseJson) :-
                targets(Targets), name(Name), write_dir(WriteDir),
                charter(Charter), replace(Replace), embed(Embed),
                rollback_on_failure(Rollback), sheets(Sheets),
-               cache(Cache), refresh_cache(Refresh),
+               paths(Paths), cache(Cache), refresh_cache(Refresh),
                test_cmd(TestCmd), test_timeout(TestTimeout)],
     workflow_prompt_run(Prompt, Options, Report),
     Report = wp_report(Pass, Quality, Usage, ReportSource, TotalSec, _Out),
@@ -3731,7 +3732,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.9.0',
+    ResponseJson = json([tool-bugyguard, version-'0.10.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
@@ -3781,6 +3782,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_replace(Body, Replace),
     ep_code_embed(Body, Embed),
     ep_code_rollback(Body, Rollback),
+    ep_code_paths(Body, Paths),
     ep_code_cache(Body, Cache, Refresh),
     ep_code_test(Body, TestCmd, TestTimeout),
     ep_json_get(Body, tasks, Tasks),
@@ -3789,9 +3791,9 @@ ep_tasks_run(Body, ResponseJson) :-
     Options = [out(Dir), method(Method), repairs(Repairs),
                targets(Targets), name(Name), write_dir(WriteDir),
                replace(Replace), embed(Embed),
-               rollback_on_failure(Rollback), cache(Cache),
-               refresh_cache(Refresh), test_cmd(TestCmd),
-               test_timeout(TestTimeout)],
+               rollback_on_failure(Rollback), paths(Paths),
+               cache(Cache), refresh_cache(Refresh),
+               test_cmd(TestCmd), test_timeout(TestTimeout)],
     Bundle = json([tasks-Tasks]),
     workflow_bundle_run(Bundle, Options, Report),
     Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
@@ -3803,7 +3805,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, rolled_back, @(false), RolledBackOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.9.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.10.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3892,6 +3894,12 @@ ep_code_rollback(Body, Rollback) :-
     (   ep_json_get(Body, rollback_on_failure, R)
     ->  ep_code_bool(R, Rollback)
     ;   Rollback = false
+    ).
+
+ep_code_paths(Body, Paths) :-
+    (   ep_json_get(Body, paths, P)
+    ->  Paths = P
+    ;   Paths = none
     ).
 
 ep_code_sheets(Body, Sheets) :-

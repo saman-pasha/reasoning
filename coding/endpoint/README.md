@@ -200,7 +200,9 @@ reporting a conflict), `embed` (with `write_dir`: insert/update a marked
 `bugyguard:begin NAME` / `bugyguard:end NAME` block in an existing file and
 preserve surrounding code), `rollback_on_failure` (with `write_dir`:
 snapshot existing targets and restore/remove them when the run fails),
-`cache` (default true; false disables the verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
+`paths` (JSON object mapping `python` / `c` / `cocolog` to safe relative target
+paths, creating nested artifact/workspace/backup/diff directories), `cache`
+(default true; false disables the verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
 stores the new verified facts), `test_cmd` and `test_timeout` (shell command
 to run in the workspace after apply, with its log captured).
 Reply: `tool: bugyguard`, `ok`, `method` (effective method, `plan` when
@@ -250,9 +252,10 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/tasks \
 
 Body: shared `write_dir`, `targets`/`language`, `method`, `repairs`,
 `replace`, `embed`, `rollback_on_failure`, `cache`, `refresh_cache`,
-`test_cmd`, `test_timeout`, plus a non-empty `tasks` list. Each task may
-override `prompt`, `name`, `method`, `repairs`, `targets`, `charter`,
-`sheets`, `replace`, `embed`. Each task runs in its own `tasks/task-N/`
+`test_cmd`, `test_timeout`, shared `paths`, plus a non-empty `tasks` list.
+Each task may override `prompt`, `name`, `method`, `repairs`, `targets`,
+`charter`, `sheets`, `replace`, `embed`, and `paths` (for example separate
+`lib/double.py` and `lib/triple.py` files). Each task runs in its own `tasks/task-N/`
 artifact directory; after all tasks pass the shared `test_cmd` runs once in
 the workspace. Reply: `tool: bugyguard`, `kind: bundle`, `ok`,
 `tasks_requested`, `tasks_completed`, `tasks` summaries, `test_pass`, `test`,

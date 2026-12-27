@@ -47,7 +47,11 @@ and left untouched unless `--replace` is given; unchanged files are `same`.
 To add a function to an existing source file without clobbering its other
 code, `embed(true)` / `--embed` inserts (or updates) a comment-marked block
 `bugyguard:begin NAME` ... `bugyguard:end NAME` (syntax per target) and saves
-a diff; an unterminated block is a conflict. Every execution and workspace
+a diff; an unterminated block is a conflict. Targets may be placed at custom safe relative paths with `paths(Json)` or
+`target_path(Target, Path)` / CLI `--python-path` `--c-path`
+`--cocolog-path` / bundle per-task `paths`; nested directories are created
+under artifacts, workspace, backups and patches, and absolute or `..` paths
+are refused. Every execution and workspace
 verification also runs up to 256 generated boundary edge calls from the
 sheets against the IR reference (reported as `edge_cases` /
 `edge_cases_skipped`), not only the sheet examples. Before writing workspace
