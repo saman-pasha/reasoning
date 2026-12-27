@@ -940,6 +940,19 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   HEAD unchanged, closure written; CLI task spec committed
   `src/triple.py` with exit 0. Tests cover pass/closure/NOTDONE/Git commit and
   revision mismatch.
+- **Bugyguard repository discovery and impact map (VP-21, 2026-12-28)**:
+  repository task runs now build `discovery.json` and embed it in
+  `charter.json`, `task.json` closure, quality and endpoint response: tracked
+  file count, task symbols, target files with existing/new status, related
+  files from symbol references/name matches, test files, and dependency/build
+  manifests (`requirements.txt`, `pyproject.toml`, `package.json`, `Cargo.toml`,
+  `go.mod`, Makefile, CI workflows, etc.). Live endpoint check
+  (`~/cocolog-bench/bugyguard-repo-task-20261228-013748/`): fixture repo
+  discovery returned `tracked_count: 3`, `symbols: [is_positive]`,
+  `test_files: [test_is_positive.py]`, `discovery.json` present and returned
+  top-level in the response; revision-mismatch refusal and CLI repo task still
+  passed. Unit tests cover tracked count, symbol, manifest, test file,
+  related reference file and target file discovery.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

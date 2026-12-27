@@ -28,6 +28,9 @@ workflow_repo_task_run(Spec, Options, Report) :-
     ->  rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report)
     ;   Prep = prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                    BundleJson, BundleOpts, GitBefore, Selection),
+        catch(rt_discover(Repo, WriteDir, Spec, BundleJson, DiscoveryJson), _,
+              DiscoveryJson = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]])),
+        wp_write_json_file(Out, 'discovery.json', DiscoveryJson),
         catch(workflow_bundle_run(BundleJson, BundleOpts, BR), E,
               ( format(atom(Msg), 'bundle raised ~q', [E]),
                 BR = wp_report(false,
@@ -40,8 +43,9 @@ workflow_repo_task_run(Spec, Options, Report) :-
         BR = wp_report(BPass, BQ, BUsage, _BSrc, _BSec, _BOut),
         ( BPass == true -> Pass = true ; Pass = false ),
         rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                         BundleJson, Selection, GitBefore, GitAfter, Pass,
-                         BQ, BUsage, TStart, Report)
+                         BundleJson, Selection, DiscoveryJson,
+                         GitBefore, GitAfter, Pass, BQ, BUsage, TStart,
+                         Report)
     ).
 
 rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report) :-
@@ -51,29 +55,31 @@ rt_fail_report(TStart, Out, Id, Obj, Repo, Error, Report) :-
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     BQ = json([pass- @(false)]),
     GitEmpty = json([root-'', head-'', branch-'', status-[], dirty- @(false)]),
+    NoDiscovery = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]]),
+    wp_write_json_file(Out, 'discovery.json', NoDiscovery),
     rt_write_closure(Out, Id, Obj, Repo, '', '', '', json([]), @(null),
-                     GitEmpty, GitEmpty, false, BQ, Zero, TotalSec, Error,
-                     QualityJson),
+                     NoDiscovery, GitEmpty, GitEmpty, false, BQ, Zero,
+                     TotalSec, Error, QualityJson),
     Report = wp_report(false, QualityJson, Zero, repo_task, TotalSec, Out).
 
 rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                 BundleJson, Selection, GitBefore, GitAfter, Pass, BQ,
-                 Usage, TStart, Report) :-
+                 BundleJson, Selection, DiscoveryJson, GitBefore, GitAfter,
+                 Pass, BQ, Usage, TStart, Report) :-
     get_time(TEnd),
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
     rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                     BundleJson, Selection, GitBefore, GitAfter, Pass, BQ,
-                     Usage, TotalSec, '', QualityJson),
+                     BundleJson, Selection, DiscoveryJson, GitBefore,
+                     GitAfter, Pass, BQ, Usage, TotalSec, '', QualityJson),
     Report = wp_report(Pass, QualityJson, Usage, repo_task, TotalSec, Out).
 
 rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
-                 Selection, GitBefore, GitAfter, Pass, BQ, Usage, TotalSec,
-                 Error, QualityJson) :-
+                 Selection, DiscoveryJson, GitBefore, GitAfter, Pass, BQ,
+                 Usage, TotalSec, Error, QualityJson) :-
     wp_bool_json(Pass, PassJ),
     rt_quality(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
-               Selection, GitBefore, GitAfter, PassJ, BQ, Usage, TotalSec,
-               Error, QualityJson),
+               Selection, DiscoveryJson, GitBefore, GitAfter, PassJ, BQ,
+               Usage, TotalSec, Error, QualityJson),
     wp_json_get(QualityJson, revision_before, '', HeadB),
     wp_json_get(QualityJson, revision_after, '', HeadA),
     wp_json_get(QualityJson, branch_before, '', BranchB),
@@ -91,8 +97,8 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                     revision_before-HeadB, branch_before-BranchB,
                     status_before-StatusB, workspace-WriteDir,
                     test_cmd-TestCmd, commit_message-CommitMsg,
-                    selection-Selection, tasks_requested-Req,
-                    tasks_completed-Comp]),
+                    selection-Selection, discovery-DiscoveryJson,
+                    tasks_requested-Req, tasks_completed-Comp]),
     wp_write_json_file(Out, 'charter.json', Charter),
     wp_write_json_file(Out, 'selection.json', Selection),
     TaskJson = json([tool-bugyguard, kind-'repo-task', task_id-Id,
@@ -100,13 +106,14 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                      revision_before-HeadB, revision_after-HeadA,
                      branch_before-BranchB, branch_after-BranchA,
                      status_before-StatusB, status_after-StatusA,
-                     selection-Selection, pass-PassJ,
-                     bundle_pass-PassJ, test_pass-TestPass,
+                     selection-Selection, discovery-DiscoveryJson,
+                     pass-PassJ, bundle_pass-PassJ, test_pass-TestPass,
                      rolled_back-RolledBack, git_committed-GitCommitted,
                      commit_message-CommitMsg, git-GitOut,
                      tokens-Usage, total_seconds-TotalSec, error-Error,
                      artifacts-json([charter-'charter.json',
                                      selection-'selection.json',
+                                     discovery-'discovery.json',
                                      bundle_report-'report.json',
                                      tests-'tests.json',
                                      tests_log-'tests.log',
@@ -116,8 +123,8 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
     wp_write_json_file(Out, 'task.json', TaskJson).
 
 rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
-           Selection, GitBefore, GitAfter, PassJ, BQ, Usage, TotalSec, Error,
-           QualityJson) :-
+           Selection, DiscoveryJson, GitBefore, GitAfter, PassJ, BQ, Usage,
+           TotalSec, Error, QualityJson) :-
     wp_json_get(GitBefore, head, '', HeadB),
     wp_json_get(GitBefore, branch, '', BranchB),
     wp_json_get(GitBefore, status, [], StatusB),
@@ -140,7 +147,7 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
                         revision_before-HeadB, revision_after-HeadA,
                         branch_before-BranchB, branch_after-BranchA,
                         status_before-StatusB, status_after-StatusA,
-                        selection-Selection,
+                        selection-Selection, discovery-DiscoveryJson,
                         tasks_requested-Req, tasks_completed-Comp,
                         tasks-TaskRows, test_pass-TestPass,
                         test-TestOut, rolled_back-RolledBack,
@@ -342,6 +349,127 @@ rt_resolve_under(Base, Path, Abs) :-
     (   sub_atom(Path, 0, 1, _, '/')
     ->  Abs = Path
     ;   atom_concat(Base, '/', B1), atom_concat(B1, Path, Abs)
+    ).
+
+%% ---- repository discovery ----------------------------------------------
+
+rt_discover(Repo, WriteDir, Spec, BundleJson, DiscoveryJson) :-
+    (   rt_git_run(Repo, 'ls-files', 0, LsOut) -> rt_lines(LsOut, Tracked)
+    ;   Tracked = []
+    ),
+    length(Tracked, TrackedCount),
+    rt_discover_symbols(BundleJson, Spec, Symbols),
+    rt_discover_targets(Spec, BundleJson, WriteDir, TargetRows),
+    rt_discover_related(Repo, Tracked, Symbols, Related0),
+    findall(F, ( member(F, Tracked), rt_is_test_file(F) ), TestFiles0),
+    sort(TestFiles0, TestFiles1),
+    rt_cap_list(TestFiles1, 60, TestFiles),
+    rt_discover_manifests(Tracked, Manifests),
+    DiscoveryJson = json([tracked_count-TrackedCount,
+                          symbols-Symbols,
+                          target_files-TargetRows,
+                          related_files-Related0,
+                          test_files-TestFiles,
+                          manifests-Manifests]).
+
+rt_discover_symbols(BundleJson, Spec, Symbols) :-
+    wp_json_get(BundleJson, tasks, [], Tasks),
+    findall(N,
+            ( member(T, Tasks), T = json(_),
+              (   wp_json_get(T, name, '', N0), rt_atom(N0, N), N \== ''
+              ;   wp_json_get(T, prompt, '', P0), rt_atom(P0, P),
+                  catch(dv_task_signature(P, sig(N, _, _)), _, fail),
+                  N \== ''
+              )
+            ),
+            Syms0),
+    (   Syms0 == []
+    ->  wp_json_get(Spec, name, '', N1), rt_atom(N1, N2),
+        ( N2 == '' -> Symbols = [] ; Symbols = [N2] )
+    ;   sort(Syms0, Symbols)
+    ).
+
+rt_discover_targets(Spec, BundleJson, WriteDir, Rows) :-
+    findall(Path,
+            ( rt_spec_paths(Spec, Ps0),
+              member(Path, Ps0)
+            ),
+            Paths0),
+    findall(Path,
+            ( wp_json_get(BundleJson, tasks, [], Tasks),
+              member(T, Tasks), T = json(_),
+              rt_spec_paths(T, Ps1),
+              member(Path, Ps1)
+            ),
+            Paths1),
+    append(Paths0, Paths1, All),
+    sort(All, Paths),
+    findall(Row,
+            ( member(Path, Paths),
+              rt_resolve_under(WriteDir, Path, Full),
+              ( exists_file(Full) -> Exists = @(true) ; Exists = @(false) ),
+              Row = json([path-Path, exists-Exists])
+            ),
+            Rows).
+
+rt_spec_paths(Spec, Paths) :-
+    (   rt_present(Spec, paths, json(Pairs))
+    ->  findall(P, ( member(_-V, Pairs), rt_atom(V, P), P \== '' ), Paths)
+    ;   Paths = []
+    ).
+
+rt_discover_related(Repo, Tracked, Symbols, Related) :-
+    findall(F,
+            ( member(S, Symbols),
+              (   rt_git_grep(Repo, S, Files) -> true ; Files = [] ),
+              member(F, Files)
+            ),
+            Hits),
+    findall(F,
+            ( member(F, Tracked),
+              member(S, Symbols),
+              downcase_atom(F, LF), downcase_atom(S, LS),
+              sub_atom(LF, _, _, _, LS)
+            ),
+            NameHits),
+    append(Hits, NameHits, All),
+    sort(All, Related0),
+    rt_cap_list(Related0, 60, Related).
+
+rt_git_grep(Repo, Symbol, Files) :-
+    codegen_shell_quote(Repo, QRepo),
+    codegen_shell_quote(Symbol, QSym),
+    format(atom(Cmd), 'git -C ~w grep -l -F -- ~w 2>/dev/null', [QRepo, QSym]),
+    catch(proc_run(Cmd, 30000, Codes, Exit), _, (Codes = [], Exit = 127)),
+    (   integer(Exit), Exit =:= 0
+    ->  atom_codes(Out0, Codes),
+        rt_lines(Out0, Files)
+    ;   Files = []
+    ).
+
+rt_is_test_file(File) :-
+    downcase_atom(File, Lower),
+    (   sub_atom(Lower, _, _, _, 'test')
+    ;   sub_atom(Lower, _, _, _, 'spec')
+    ).
+
+rt_discover_manifests(Tracked, Manifests) :-
+    Known = ['requirements.txt', 'pyproject.toml', 'setup.py', 'setup.cfg',
+             'package.json', 'Cargo.toml', 'go.mod', 'Makefile',
+             'CMakeLists.txt', 'pytest.ini', 'tox.ini'],
+    findall(F,
+            ( member(F, Tracked),
+              (   member(K, Known), ( F == K ; sub_atom(F, _, _, 0, K) )
+              ;   sub_atom(F, 0, _, _, '.github/workflows/')
+              )
+            ),
+            Ms0),
+    sort(Ms0, Manifests).
+
+rt_cap_list(L, Max, Out) :-
+    length(L, N),
+    (   N =< Max -> Out = L
+    ;   length(Out, Max), append(Out, _, L)
     ).
 
 %% ---- git evidence ------------------------------------------------------

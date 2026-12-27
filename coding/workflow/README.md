@@ -95,8 +95,10 @@ Repository task charters: `coding/workflow/bugyguard_task.pl --
 --file task.json` runs `workflow_repo_task_run/3` with `id`, `objective`,
 `repo`, `test_cmd`, revision baseline, optional NOTDONE `select` item,
 single `prompt` or `tasks`, workspace/commit options and writes
-`charter.json`, `selection.json` and `task.json` closure evidence around the
-bundle/test/commit pipeline. `POST /v1/bugyguard/task` is the endpoint route.
+`charter.json`, `selection.json`, `discovery.json` and `task.json` closure
+evidence around the bundle/test/commit pipeline. Discovery records tracked
+files, task symbols, target files, related reference files, test files and
+dependency/build manifests. `POST /v1/bugyguard/task` is the endpoint route.
 
 Task bundles: `coding/workflow/bugyguard_tasks.pl -- --file bundle.json`
 runs a JSON `{"tasks":[{"prompt":..., "name":..., "charter":..., "sheets":...,

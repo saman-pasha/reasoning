@@ -308,10 +308,11 @@ budgets), `commit_message`, `rollback_on_failure`. Reply: `tool: bugyguard`,
 `kind: repo-task`, `ok`, `task_id`, `objective`, `repository`,
 `revision_before`/`revision_after`, `branch_before`/`branch_after`,
 `selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
-`rolled_back`, `git_committed`, `git`, `charter`, `closure`, `error`,
-`quality`, `tokens`, `total_seconds`, `artifacts`. Artifacts include
-`charter.json`, `selection.json`, `task.json` closure, plus bundle/task/git/
-test/rollback evidence. The CLI equivalent is
+`rolled_back`, `git_committed`, `git`, `charter`, `discovery`, `closure`,
+`error`, `quality`, `tokens`, `total_seconds`, `artifacts`. Artifacts include
+`charter.json`, `selection.json`, `discovery.json` (tracked count, symbols,
+target files, related files, test files, manifests), `task.json` closure,
+plus bundle/task/git/test/rollback evidence. The CLI equivalent is
 `coding/workflow/bugyguard_task.pl -- --file TASK.json`.
 
 ## Connect OpenCode

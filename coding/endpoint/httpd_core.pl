@@ -3891,6 +3891,7 @@ ep_task_run(Body, ResponseJson) :-
     ep_code_get(Quality, error, '', ErrorOut),
     ep_code_read_json(Dir, 'task.json', TaskOut),
     ep_code_read_json(Dir, 'charter.json', CharterOut),
+    ep_code_read_json(Dir, 'discovery.json', DiscoveryOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'repo-task',
                          version-'0.15.0', ok-PassJ,
@@ -3907,7 +3908,8 @@ ep_task_run(Body, ResponseJson) :-
                          rolled_back-RolledBackOut,
                          git_committed-GitCommittedOut,
                          git-GitOut, charter-CharterOut,
-                         closure-TaskOut, error-ErrorOut,
+                         discovery-DiscoveryOut, closure-TaskOut,
+                         error-ErrorOut,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir]).
 
