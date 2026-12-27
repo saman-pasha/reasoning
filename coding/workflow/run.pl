@@ -8,7 +8,7 @@
 %%
 %% Options:
 %%   --problem P        btree (default), counter, counter-faulty,
-%%                      stable_sort, running_max, word_count
+%%                      stable_sort, running_max, word_count, mvccs
 %%   --out DIR          artifact directory
 %%                      (default coding/workflow/runs/<problem>)
 %%   --steps N          steps in each random trace (60)
@@ -30,6 +30,7 @@
 :- use_module('coding/workflow/domains/task_stable_sort.pl').
 :- use_module('coding/workflow/domains/task_running_max.pl').
 :- use_module('coding/workflow/domains/task_word_count.pl').
+:- use_module('coding/workflow/domains/task_mvccs.pl').
 
 :- use_module(library(os)).
 
@@ -137,8 +138,9 @@ problem_key('counter_faulty', counter_faulty) :- !.
 problem_key('stable_sort', stable_sort) :- !.
 problem_key('running_max', running_max) :- !.
 problem_key('word_count', word_count) :- !.
+problem_key('mvccs', mvccs) :- !.
 problem_key(P, _) :-
-    format(atom(Why), 'unknown problem ~w (btree, counter, counter-faulty, stable_sort, running_max, word_count)', [P]),
+    format(atom(Why), 'unknown problem ~w (btree, counter, counter-faulty, stable_sort, running_max, word_count, mvccs)', [P]),
     throw(pa_usage(Why)).
 
 ensure_dir(Dir) :-

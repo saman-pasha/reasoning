@@ -132,6 +132,13 @@ Built-in examples:
   them against the task; `word_count` takes the separator fact from stage
   1; `running_max` keeps input and running maxima and checks them against
   an independent reference.
+- `domains/task_mvccs.pl` — the harder `mvccs` benchmark task from
+  `coding/bench/tasks.pl`: a multi-version B-tree of minimum degree 2 with
+  one writer and snapshot readers (`i`, `c`, `b`, `r`, `p`, `e` command
+  lines). Workflow state keeps the committed B-tree and each reader's
+  immutable snapshot tree using `btree.pl`'s insertion; the reference
+  keeps committed and snapshot sorted key lists; 11 hidden stdin/stdout
+  cases come from `bench_task(mvccs, Spec, Cases)`.
 
 To run a new problem, add its file under `domains/`, import it in
 `run.pl`, and map `--problem` name to the domain atom.
@@ -163,6 +170,18 @@ workflow implementation, after the workflow's proof and reference
 execution stages. With no model ready, stage 1 falls back to seed facts
 and reports `knowledge_source=seed`; the model arm reports `model` and its
 calls/prompt/completion tokens in the line and in `summary.json`.
+
+For the M arm on the same C benchmark task, `bench_m.pl` makes one direct
+model call (no reasoning endpoint or loop), writes the C program, compiles
+it with clang and runs the task's hidden cases:
+
+```sh
+../cocolog/cocolog -s coding/workflow/bench_m.pl -- \
+    --task mvccs --out ~/cocolog-bench/mvccs-M-bonsai
+```
+
+It writes `spec.txt`, `reply.txt`, `m.c`, `compile.txt` and `result.json`,
+with pass/cases right, compile status, model calls/tokens and wall time.
 
 ## Tests
 

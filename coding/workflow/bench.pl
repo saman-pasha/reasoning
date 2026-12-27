@@ -6,7 +6,7 @@
 %%
 %% Options:
 %%   --out DIR              artifact directory
-%%   --tasks A,B,...        task domains (stable_sort, running_max, word_count)
+%%   --tasks A,B,...        task domains (stable_sort, running_max, word_count, mvccs)
 %%   --steps N              steps in each random trace (60)
 %%   --proof-seeds A,B      random seeds for proof traces (101,102)
 %%   --exec-seeds A,B       random seeds for execution traces (201,202,203,204)
@@ -24,6 +24,7 @@
 :- use_module('coding/workflow/domains/task_stable_sort.pl').
 :- use_module('coding/workflow/domains/task_running_max.pl').
 :- use_module('coding/workflow/domains/task_word_count.pl').
+:- use_module('coding/workflow/domains/task_mvccs.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 
@@ -67,7 +68,7 @@ ensure_dir(Dir) :-
     (   catch(make_directory(Dir), _, fail) -> true ; true ).
 
 wb_parse(Args, Opts) :-
-    wb_loop(Args, wb_opts('', [stable_sort, running_max, word_count],
+    wb_loop(Args, wb_opts('', [stable_sort, running_max, word_count, mvccs],
                           60, [101,102], [201,202,203,204], 2, 3), Opts).
 
 wb_loop([], O, O).
@@ -117,8 +118,9 @@ wb_parse_tasks(Atom, Tasks) :-
 wb_task_key('stable_sort', stable_sort) :- !.
 wb_task_key('running_max', running_max) :- !.
 wb_task_key('word_count', word_count) :- !.
+wb_task_key('mvccs', mvccs) :- !.
 wb_task_key(P, _) :-
-    format(atom(Why), 'unknown task ~w (stable_sort, running_max, word_count)', [P]),
+    format(atom(Why), 'unknown task ~w (stable_sort, running_max, word_count, mvccs)', [P]),
     throw(wb_usage(Why)).
 
 wb_task(Out, Task, Steps, ProofSeeds, ExecSeeds, Repairs, Attempts) :-

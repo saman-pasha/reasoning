@@ -19,6 +19,7 @@
 :- use_module('coding/workflow/domains/task_stable_sort.pl').
 :- use_module('coding/workflow/domains/task_running_max.pl').
 :- use_module('coding/workflow/domains/task_word_count.pl').
+:- use_module('coding/workflow/domains/task_mvccs.pl').
 :- use_module(library(reasoning/reason)).
 :- use_module(library(json)).
 
@@ -363,7 +364,7 @@ knowledge_stub :-
 workflow_tasks :-
     section('task domains and hidden benchmark cases'),
     no_model,
-    forall(member(T, [stable_sort, running_max, word_count]),
+    forall(member(T, [stable_sort, running_max, word_count, mvccs]),
            once(wf_task_case(T))),
     retractall(reason_live_stub(_, _, _)),
     Good = '{"direction":"descending","ties":"preserve","definition":"Names sorted by score descending while preserving input order for equal scores.","invariants":["higher scores come first","equal scores keep input order"],"rules":{"push":"insert each record in its allowed order"}}',
@@ -423,6 +424,7 @@ wf_task_case(T) :-
 wf_expected_cases(stable_sort, 7).
 wf_expected_cases(running_max, 4).
 wf_expected_cases(word_count, 5).
+wf_expected_cases(mvccs, 11).
 
 %% ---- command line ------------------------------------------------------
 
