@@ -15,6 +15,7 @@
 :- use_module('coding/workflow/repo_task.pl').
 :- use_module('coding/workflow/review.pl').
 :- use_module('coding/workflow/patch_apply.pl').
+:- use_module('coding/workflow/patch_batch.pl').
 :- use_module('coding/workflow/campaign.pl').
 :- use_module('coding/workflow/history.pl').
 :- use_module('coding/workflow/regression.pl').
@@ -3753,7 +3754,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.32.0',
+    ResponseJson = json([tool-bugyguard, version-'0.33.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
@@ -3840,7 +3841,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, patch, json([]), PatchOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.32.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.33.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3918,7 +3919,7 @@ ep_task_run(Body, ResponseJson) :-
     ep_code_read_json(Dir, 'acceptance.json', AcceptanceOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'repo-task',
-                         version-'0.32.0', ok-PassJ,
+                         version-'0.33.0', ok-PassJ,
                          task_id-TaskId, objective-Objective,
                          repository-Repository,
                          revision_before-RevBefore,
@@ -3971,7 +3972,7 @@ ep_review_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'review failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-review,
-                             version-'0.32.0', ok- @(false),
+                             version-'0.33.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -3995,7 +3996,7 @@ ep_review_run(Body, ResponseJson) :-
     ep_code_get(Quality, findings, [], Findings),
     ep_code_get(Quality, review_file, '', ReviewFile),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-review, version-'0.32.0',
+    ResponseJson = json([tool-bugyguard, kind-review, version-'0.33.0',
                          ok-PassJ, run-Run, mode-Mode, verdict-Verdict,
                          pass-PassJ, claimed_pass-ClaimedOut,
                          checks-Checks, passed-Passed, failed-Failed,
@@ -4036,7 +4037,7 @@ ep_apply_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'apply failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-'patch-apply',
-                             version-'0.32.0', ok- @(false),
+                             version-'0.33.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4075,10 +4076,100 @@ ep_apply_run(Body, ResponseJson) :-
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'patch-apply',
-                         version-'0.32.0', ok-PassJ,
+                         version-'0.33.0', ok-PassJ,
                          source_run-SourceRun, repo-Repo,
                          apply_dir-ApplyDir, workspace-Workspace,
                          dry_run-DryRunOut,
+                         target_unchanged-TargetUnchangedOut,
+                         work_repo-WorkRepoOut,
+                         target_workspace-TargetWorkspaceOut,
+                         revision_before-RevB, revision_after-RevA,
+                         branch_before-BranchB, branch_after-BranchA,
+                         files-Files, applied-AppliedOut,
+                         verified-VerifiedOut,
+                         test_pass-TestPass, test-Test,
+                         acceptance-Acceptance,
+                         acceptance_pass-AcceptancePass,
+                         rolled_back-RolledBack, rollback-Rollback,
+                         git-Git, git_committed-GitCommitted,
+                         source_review-SourceReviewOut,
+                         source_review_required-SourceReviewReqOut,
+                         regressions-RegressionsOut, review-ReviewOut,
+                         error-Error, quality-Q, tokens-Usage,
+                         total_seconds-TotalSec, artifacts-Dir]).
+
+%% ---- bugyguard patch batch route: POST /v1/bugyguard/batch ---------
+
+ep_batch_page(Request, Reply) :-
+    catch(ep_batch_handle(Request, Reply), Error,
+          ( format(user_error, "endpoint batch: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_batch_handle(Request, Reply) :-
+    (   \+ ep_token_ok(Request)
+    ->  ep_error_reply(Request, 401,
+                       'Authorization: Bearer TOKEN is required', Reply)
+    ;   Request = request(_, _, _, _, _, BodyCodes),
+        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
+                   json_parse(SafeCodes, Body)), _, fail)
+        ->  ep_batch_body(Request, Body, Reply)
+        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
+        )
+    ).
+
+ep_batch_body(Request, Body, Reply) :-
+    catch(( ep_batch_run(Body, ResponseJson),
+            json_codes(ResponseJson, Codes) ),
+          Error,
+          ( format(atom(Message), 'batch failed: ~q', [Error]),
+            json_codes(json([tool-bugyguard, kind-'patch-batch',
+                             version-'0.33.0', ok- @(false),
+                             error-Message]), Codes) )),
+    ep_code_reply(Request, 200, Codes, Reply).
+
+ep_batch_run(Body, ResponseJson) :-
+    ep_restate_backend,
+    ep_code_out_dir(Dir),
+    workflow_patch_batch_run(Body, [out(Dir)], Report),
+    Report = wp_report(Pass, Q, Usage, _Source, TotalSec, _Out),
+    ep_code_get(Q, source_runs, [], SourceRuns),
+    ep_code_get(Q, source_count, 0, SourceCount),
+    ep_code_get(Q, sources, [], Sources),
+    ep_code_get(Q, repo, '', Repo),
+    ep_code_get(Q, apply_dir, '', ApplyDir),
+    ep_code_get(Q, test_dir, '', TestDir),
+    ep_code_get(Q, workspace, '', Workspace),
+    ep_code_get(Q, dry_run, @(false), DryRunOut),
+    ep_code_get(Q, target_unchanged, @(false), TargetUnchangedOut),
+    ep_code_get(Q, work_repo, '', WorkRepoOut),
+    ep_code_get(Q, target_workspace, '', TargetWorkspaceOut),
+    ep_code_get(Q, revision_before, '', RevB),
+    ep_code_get(Q, revision_after, '', RevA),
+    ep_code_get(Q, branch_before, '', BranchB),
+    ep_code_get(Q, branch_after, '', BranchA),
+    ep_code_get(Q, files, [], Files),
+    ep_code_get(Q, applied, @(false), AppliedOut),
+    ep_code_get(Q, verified, @(false), VerifiedOut),
+    ep_code_get(Q, test_pass, @(false), TestPass),
+    ep_code_get(Q, test, json([]), Test),
+    ep_code_get(Q, acceptance, json([]), Acceptance),
+    ep_code_get(Q, acceptance_pass, @(false), AcceptancePass),
+    ep_code_get(Q, rolled_back, @(false), RolledBack),
+    ep_code_get(Q, rollback, [], Rollback),
+    ep_code_get(Q, git, json([]), Git),
+    ep_code_get(Q, git_committed, @(false), GitCommitted),
+    ep_code_get(Q, source_review, json([]), SourceReviewOut),
+    ep_code_get(Q, source_review_required, @(false), SourceReviewReqOut),
+    ep_code_get(Q, regressions, json([]), RegressionsOut),
+    ep_code_get(Q, review, @(null), ReviewOut),
+    ep_code_get(Q, error, '', Error),
+    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    ResponseJson = json([tool-bugyguard, kind-'patch-batch',
+                         version-'0.33.0', ok-PassJ,
+                         source_runs-SourceRuns,
+                         source_count-SourceCount, sources-Sources,
+                         repo-Repo, apply_dir-ApplyDir, test_dir-TestDir,
+                         workspace-Workspace, dry_run-DryRunOut,
                          target_unchanged-TargetUnchangedOut,
                          work_repo-WorkRepoOut,
                          target_workspace-TargetWorkspaceOut,
@@ -4122,7 +4213,7 @@ ep_bench_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'bench failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-campaign,
-                             version-'0.32.0', ok- @(false),
+                             version-'0.33.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4146,7 +4237,7 @@ ep_bench_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(CampaignFile), '~w/campaign.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-campaign,
-                         version-'0.32.0', ok-PassJ,
+                         version-'0.33.0', ok-PassJ,
                          name-Name, repeat-Repeat,
                          task_count-TaskCount, total_tasks-TotalTasks,
                          passed-Passed, failed-Failed,
@@ -4181,7 +4272,7 @@ ep_history_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'history failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-history,
-                             version-'0.32.0', ok- @(false),
+                             version-'0.33.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4215,7 +4306,7 @@ ep_history_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(HistFile), '~w/history.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-history,
-                         version-'0.32.0', ok-PassJ,
+                         version-'0.33.0', ok-PassJ,
                          file-FileOut, file_exists-FileExists,
                          entries-Entries, invalid-Invalid,
                          passed-Passed, failed-Failed,
@@ -4250,7 +4341,7 @@ ep_regressions_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'regressions failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-regressions,
-                             version-'0.32.0', ok- @(false),
+                             version-'0.33.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4291,7 +4382,7 @@ ep_regressions_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(SummaryFile), '~w/summary.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-regressions,
-                         version-'0.32.0', ok-PassJ,
+                         version-'0.33.0', ok-PassJ,
                          action-ActionOut, file-FileOut,
                          file_exists-FileExists, entries-Entries,
                          invalid-Invalid, matched-Matched,
@@ -4636,6 +4727,14 @@ httpd_page('/v1/bugyguard/apply', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
 httpd_page('/v1/bugyguard/apply', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+
+httpd_page('/v1/bugyguard/batch', Request, Reply) :-
+    Request = request(post, _, _, _, _, _),
+    ep_batch_page(Request, Reply).
+httpd_page('/v1/bugyguard/batch', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/v1/bugyguard/batch', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
 
 httpd_page('/v1/bugyguard/bench', Request, Reply) :-
     Request = request(post, _, _, _, _, _),

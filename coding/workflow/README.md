@@ -243,6 +243,26 @@ Artifacts: `apply.json`, `report.json`, `source-review.json`,
 `changes.patch`; CLI: `coding/workflow/bugyguard_apply.pl -- --file SPEC.json
 [--out DIR]`; endpoint: `POST /v1/bugyguard/apply`.
 
+Patch batch apply: `coding/workflow/patch_batch.pl`
+(`workflow_patch_batch_run/3`) applies a `runs` list of source runs
+atomically. Each source patch is validated and independently reviewed
+(`review_source`/`require_review`, default true), then applied sequentially
+inside a staging clone under `<out>/work/repo` to prove composition and build
+one combined `changes.patch`/`patch.json`. The combined patch is applied once
+to the clean target with snapshots under `backup/`, verification against
+staging files, tests/acceptance/regressions, optional commit and full
+rollback on failure. `runs` entries may be strings or
+`{"run":..., "apply_dir":...}` objects; absent overrides inherit each source
+repo-task closure's `patch_apply_dir`, and `test_dir` selects the test
+working directory (defaults to the common apply dir or repo root).
+`dry_run`/`preview` runs only inside the clone and leaves the target untouched.
+Closure/CLI/endpoint (`POST /v1/bugyguard/batch`, CLI
+`coding/workflow/bugyguard_batch.pl -- --file SPEC.json`) expose
+`kind: patch-batch`, `source_runs`, `source_count`, per-source `sources`
+rows, combined patch/files and review/regression/dry-run evidence; artifacts
+include `source-review-N.json` and `sources.json`; review mode `patch-batch`
+adds `batch_evidence`.
+
 Independent review: `coding/workflow/review.pl` (`workflow_review_run/3`)
 reads a completed run directory (prompt, bundle, repository task or patch
 apply) and checks its evidence without a model.
@@ -256,8 +276,9 @@ task report and recursively review every `tasks/task-N/` directory.
 Repository-task runs additionally verify closure agreement, acceptance
 checks including log files and regenerated `.rc` return codes, discovery,
 selection, charter and repository revisions. Patch-apply runs check the
-source review artifact, regression corpus artifact, dry-run preview evidence
-(target/clone revisions, paths and untouched target), applied files against
+source review artifact, batch source reviews/evidence, regression corpus
+artifact, dry-run preview evidence (target/clone revisions, paths and
+untouched target), applied files against
 source workspace content, tests, acceptance, rollback and real git commit
 evidence. The review writes `review.json`
 (`mode`, `verdict: accepted|rejected`, `claimed_pass`, per-check results,

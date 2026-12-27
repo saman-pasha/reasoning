@@ -410,6 +410,43 @@ Artifacts include `apply.json`, `report.json`, `source-review.json`,
 dry-run previews and `review.json` when review-gated.
 CLI equivalent: `coding/workflow/bugyguard_apply.pl -- --file SPEC.json`.
 
+## Bugyguard patch batch route: `POST /v1/bugyguard/batch`
+
+Applies multiple source runs as one atomic combined patch:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/batch \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"runs":["/path/src-double","/path/src-triple"],
+       "repo":"/path/to/target/repo",
+       "test_cmd":"python3 -m pytest -q",
+       "commit_message":"apply double and triple"}'
+```
+
+Body: non-empty `runs` (aliases `patches`) list of source run directories or
+`{"run":"...","apply_dir":"..."}` objects; `repo` (clean target git
+repository); `review_source`/`require_review` (default true, every source
+must pass independent review); optional `test_cmd`, `test_dir`,
+`acceptance`, `commit_message`, `rollback_on_failure`, `dry_run`/`preview`,
+`timeout_ms`, `revision`, `regressions`/`regression`, `regression_file` and
+`task_id`. Each source patch is applied sequentially in a staging clone to
+prove composition; the combined patch is applied once to the target with
+all-file backup/rollback. Reply: `tool: bugyguard`, `kind: patch-batch`,
+`version`, `ok`, `source_runs`, `source_count`, `sources` (per-source
+`index`/`run`/`apply_dir`/`patch_files`/`applied`/`verified`/`review`),
+`repo`, `apply_dir`, `test_dir`, `workspace`, `dry_run`, `target_unchanged`,
+`work_repo`, `target_workspace`, `revision_before`/`revision_after`,
+`branch_before`/`branch_after`, `files`, `applied`, `verified`, `test_pass`,
+`test`, `acceptance`, `acceptance_pass`, `rolled_back`, `rollback`, `git`,
+`git_committed`, `source_review`, `source_review_required`, `regressions`,
+`review`, `error`, `quality`, `tokens`, `total_seconds`, `artifacts`.
+Artifacts include `apply.json`, `report.json`, `source-review.json`,
+`source-review-N.json`, `sources.json`, `regressions.json`, `tests.json`,
+`tests.log`, `acceptance.json`, `git.json`, `rollback.json`, `backup.json`,
+`patch.json`, `changes.patch`, `work/` and `review.json` when reviewed.
+CLI equivalent: `coding/workflow/bugyguard_batch.pl -- --file SPEC.json`.
+
 ## Bugyguard benchmark campaign route: `POST /v1/bugyguard/bench`
 
 Runs a JSON campaign suite of prompt and repository-task specs repeat times

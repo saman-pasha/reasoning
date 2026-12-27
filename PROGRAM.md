@@ -1370,6 +1370,45 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `reported_pass: false`. Unit tests cover root/subdir preview clone
   workspaces, target cleanliness/revision, clone content, gate/review
   evidence, failed preview rollback and CLI output.
+- **Bugyguard multi-source patch batch apply (VP-39, 2026-12-28)**:
+  new `workflow_patch_batch_run/3` (`coding/workflow/patch_batch.pl`) applies
+  a `runs` list of source runs atomically: each run is patch-validated and
+  independently reviewed (`review_source`/`require_review`, default true),
+  applied sequentially in a staging clone under `<out>/work/repo` to prove
+  composition, combined into one `changes.patch`/`patch.json` from
+  base-to-final clone state, then applied once to the clean target with full
+  snapshot/backup, source verification against staging files, tests,
+  acceptance, regressions, one optional commit, and all-file rollback on
+  failure. Per-run `apply_dir` overrides or inherited source closure
+  `patch_apply_dir` are supported, along with `dry_run`/`preview` clone-only
+  delivery and mixed `test_dir`/single-apply-dir test execution. Closure,
+  endpoint `POST /v1/bugyguard/batch`, and CLI `bugyguard_batch.pl -- --file
+  SPEC.json` expose `kind: patch-batch`, `source_runs`, `source_count`,
+  per-source `sources` rows (run/apply_dir/patch_files/applied/verified/review
+  summary), combined patch/files, dry-run/target evidence, source review,
+  regressions and history `kind: patch-batch`. Artifacts include
+  `source-review-N.json`, `sources.json`, `work/`, and standard apply
+  artifacts; apply review detects `patch-batch` mode and adds
+  `batch_evidence` validating source rows, `sources.json`, and per-source
+  review files. Tool version `0.33.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-apply-batch-20261228-032130/`): two source
+  dry-runs (double, triple) batched into a target returned `ok: true`,
+  `version: 0.33.0`, `kind: patch-batch`, `source_count: 2`, both sources
+  applied/verified/review accepted (37/37 each; combined source review 74/0),
+  applied/verified/test/acceptance true, `git_committed: true`, revision
+  advanced to target HEAD, both files present, one commit contained
+  `src/double.py` + `src/triple.py`, target clean, all batch artifacts
+  present, review accepted 16/16 including `batch_evidence`,
+  `files_artifact`, `git_commit`, `source_review_artifact`,
+  `apply_artifacts`. Dry-run preview on a fresh target returned `ok: true`,
+  `dry_run: true`, `target_unchanged: true`, `git_committed: false`,
+  unchanged revision, target files absent/clean, clone files present, review
+  accepted 16/0 including `batch_evidence`/`dry_run_evidence`/`files_artifact`.
+  Two conflicting source patches returned `ok: false`, error `source 2 patch
+  does not apply cleanly in staging (...)`, target HEAD unchanged/clean/file
+  absent. Unit tests cover normal two-source commit, combined patch/review,
+  source/fail/conflict/rollback paths, dry-run preview, inherited subdirectory
+  `apply_dir`/`test_dir`, CLI output/options and source-review rejection.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -105,7 +105,13 @@ rv_trim(A, T) :-
 rv_review_dir(Dir, Mode, Checks, ClaimedB) :-
     (   exists_directory(Dir)
     ->  (   rv_run_file(Dir, 'apply.json', ApplyFile), exists_file(ApplyFile)
-        ->  Mode = 'patch-apply',
+        ->  (   rv_read_json(ApplyFile, ApplyJ0), ApplyJ0 = json(_)
+            ->  wp_json_get(ApplyJ0, kind, 'patch-apply', AKind),
+                ( AKind == 'patch-batch' -> Mode = 'patch-batch'
+                ; Mode = 'patch-apply'
+                )
+            ;   Mode = 'patch-apply'
+            ),
             (   rv_read_json(ApplyFile, ApplyJ), ApplyJ = json(_)
             ->  rv_add([], 'apply_json', true, 'apply closure read', C1),
                 rv_apply_checks(Dir, ApplyJ, C1, Checks),
@@ -159,15 +165,19 @@ rv_apply_checks(Dir, AJ, C0, C1) :-
     rv_add(C0, 'reported_pass', PB, 'apply pass flag', C2),
     rv_check_apply_consistency(AJ, C2, C3),
     rv_check_apply_source_review(Dir, AJ, C3, C4),
-    rv_check_apply_review_gate(Dir, AJ, C4, C5),
-    rv_check_apply_dry_run(Dir, AJ, C5, C6),
-    rv_check_apply_regressions(Dir, AJ, C6, C7),
-    rv_check_apply_files(Dir, AJ, C7, C8),
-    rv_check_apply_tests(Dir, AJ, C8, C9),
-    rv_check_apply_acceptance(Dir, AJ, C9, C10),
-    rv_check_apply_git(Dir, AJ, C10, C11),
-    rv_check_apply_rollback(Dir, AJ, C11, C12),
-    rv_check_apply_artifacts(Dir, C12, C1).
+    (   wp_json_get(AJ, kind, 'patch-apply', K0), K0 == 'patch-batch'
+    ->  rv_check_apply_batch(Dir, AJ, C4, C5)
+    ;   C5 = C4
+    ),
+    rv_check_apply_review_gate(Dir, AJ, C5, C6),
+    rv_check_apply_dry_run(Dir, AJ, C6, C7),
+    rv_check_apply_regressions(Dir, AJ, C7, C8),
+    rv_check_apply_files(Dir, AJ, C8, C9),
+    rv_check_apply_tests(Dir, AJ, C9, C10),
+    rv_check_apply_acceptance(Dir, AJ, C10, C11),
+    rv_check_apply_git(Dir, AJ, C11, C12),
+    rv_check_apply_rollback(Dir, AJ, C12, C13),
+    rv_check_apply_artifacts(Dir, C13, C1).
 
 rv_check_apply_consistency(AJ, C0, C1) :-
     wp_json_get(AJ, pass, @(false), PassJ),
@@ -211,6 +221,64 @@ rv_check_apply_source_review(Dir, AJ, C0, C1) :-
         D = 'source review artifact missing, rejected, or disagrees with closure'
     ),
     rv_add(C0, 'source_review_artifact', B, D, C1).
+
+rv_check_apply_batch(Dir, AJ, C0, C1) :-
+    wp_json_get(AJ, source_count, -1, Count),
+    wp_json_get(AJ, sources, [], Sources),
+    wp_json_get(AJ, source_runs, [], Runs),
+    rv_run_file(Dir, 'sources.json', SF),
+    (   is_list(Sources), is_list(Runs),
+        length(Sources, Count), Count > 0,
+        length(Runs, Count),
+        rv_read_json(SF, SJ), SJ = json(_),
+        wp_json_get(SJ, source_count, -1, SCount),
+        wp_json_get(SJ, sources, [], SSources),
+        SCount =:= Count, SSources == Sources,
+        forall(member(SRow, Sources),
+               ( SRow = json(_),
+                 wp_json_get(SRow, index, -1, I),
+                 integer(I), I > 0,
+                 wp_json_get(SRow, run, '', Run0),
+                 rv_atom_or_empty(Run0, Run),
+                 atom(Run), Run \== '', exists_directory(Run),
+                 wp_json_get(SRow, apply_dir, none, AD0),
+                 AD0 \== none,
+                 rv_atom_or_empty(AD0, AD), atom(AD),
+                 wp_json_get(SRow, patch_files, 0, PF),
+                 integer(PF), PF > 0,
+                 wp_json_get(SRow, applied, @(false), @(true)),
+                 wp_json_get(SRow, verified, @(false), @(true)),
+                 wp_json_get(SRow, review, json([]), Rev),
+                 rv_batch_source_review(Dir, I, Rev)
+               ))
+    ->  B = true,
+        D = 'batch source summaries and per-source reviews agree'
+    ;   B = false,
+        D = 'batch source summaries missing, invalid, or disagree with review artifacts'
+    ),
+    rv_add(C0, 'batch_evidence', B, D, C1).
+
+rv_batch_source_review(Dir, I, Rev) :-
+    format(atom(Name), 'source-review-~d.json', [I]),
+    rv_run_file(Dir, Name, RF),
+    rv_read_json(RF, RJ), RJ = json(_),
+    wp_json_get(Rev, required, @(false), ReqJ),
+    wp_json_get(Rev, pass, @(false), PassJ),
+    wp_json_get(Rev, verdict, '', Verdict),
+    wp_json_get(Rev, passed, -1, PCount),
+    wp_json_get(RJ, passed, -1, RPassed),
+    wp_json_get(RJ, pass, @(false), RPass),
+    wp_json_get(RJ, verdict, '', RVerdict),
+    PassJ == RPass, Verdict == RVerdict, PCount =:= RPassed,
+    (   ReqJ == @(true)
+    ->  RPass == @(true), RVerdict == accepted,
+        wp_json_get(RJ, failed, -1, 0),
+        wp_json_get(Rev, failed, -1, 0)
+    ;   ReqJ == @(false),
+        wp_json_get(RJ, skipped, @(false), @(true)),
+        wp_json_get(Rev, skipped, @(false), @(true)),
+        RPass == @(false)
+    ).
 
 rv_check_apply_review_gate(Dir, AJ, C0, C1) :-
     wp_json_get(AJ, review, none, ReviewField),
