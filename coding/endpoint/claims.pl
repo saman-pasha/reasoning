@@ -55,6 +55,10 @@
 %%
 %% Settings:
 %%   CODING_ENDPOINT_CLAIMS          on; off checks nothing
+%%   CODING_ENDPOINT_CLAIMS_ASK      on; ask for claims where the reply
+%%                                    wrote none; off asks nothing, repo
+%%                                    asks only where CODING_ENDPOINT_REPO
+%%                                    is set (3.0.0)
 %%   CODING_ENDPOINT_CLAIMS_LIMIT    2; the passes a user turn
 %%   CODING_ENDPOINT_CLAIMS_MAX      5; the checks a pass runs
 %%   CODING_ENDPOINT_CLAIMS_SECONDS  20; the time a check has
@@ -96,6 +100,19 @@ ep_claims_on :-
     ep_env('CODING_ENDPOINT_CLAIMS', on, Value),
     downcase_atom(Value, Lower),
     \+ memberchk(Lower, [off, '0', no, false]).
+
+%% Whether a final reply that wrote no check blocks asks the backend for
+%% claims: on (default), off, or repo (only where CODING_ENDPOINT_REPO is
+%% set). Inline ```check blocks in the reply are always run.
+ep_claims_ask_on :-
+    ep_env('CODING_ENDPOINT_CLAIMS_ASK', on, Value),
+    downcase_atom(Value, Lower),
+    (   memberchk(Lower, [off, '0', no, false])
+    ->  fail
+    ;   memberchk(Lower, [repo, repository])
+    ->  ep_closing_repo(_)
+    ;   true
+    ).
 
 %% ep_claims_reply(+Request, +Body, +Alias, +Title, +Mode, +Derived,
 %%                 +ToolCount, +Status, +Resp0, -Resp)
@@ -214,10 +231,16 @@ ep_claims_pass(Key, Body, Alias, Resp0, Resp) :-
     ->  %% (2.97.0) the reply answers `no checks', as the note offers: the
         %% question is answered, and is not asked
         Body1 = Body, Resp1 = none, Text1 = ''
-    ;   ep_claims_ask_body(Body, Resp0, Compare, Body1),
+    ;   ep_claims_ask_on,
+        ep_claims_ask_body(Body, Resp0, Compare, Body1),
         ep_forward(Body1, Alias, Status1, Resp1),
         Status1 =:= 200,
         ep_reply_text(Resp1, Text1)
+    ->  true
+    ;   %% CODING_ENDPOINT_CLAIMS_ASK=off (or `repo' with no repository)
+        %% keeps the claim question from making a full-context call when
+        %% the reply wrote no check blocks (3.0.0)
+        Body1 = Body, Resp1 = none, Text1 = ''
     ),
     ep_claim_blocks(Text1, Blocks),
     ep_claims_run_all(Blocks, Compare, Results),

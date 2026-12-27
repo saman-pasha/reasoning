@@ -253,9 +253,13 @@ ep_economy_on :-
 
 ep_economy_text(Text) :-
     ep_tools_dir(D),
-    ep_claims_prompt_checks(Checks0),
-    exclude(ep_claims_turn_line, Checks0, Checks),
-    atomic_list_concat(Checks, '\n', ChecksText),
+    (   ep_claims_on
+    ->  ep_claims_prompt_checks(Checks0),
+        exclude(ep_claims_turn_line, Checks0, Checks),
+        atomic_list_concat(Checks, '\n', ChecksText),
+        ClaimTail = ChecksText
+    ;   ClaimTail = '- The claim checks are off.\n'
+    ),
     ep_economy_checks(D, CheckLine, RulesLine),
     format(atom(Text),
 '# Economy
@@ -272,7 +276,7 @@ Each reply you give makes the backend read this whole conversation again. So giv
 ~w- After a step whose tool result you asked for, the reasoner may add what it looked up ahead for you: the commits of the versions you named and the definitions and uses of the names. Read them there before you look again.
 - In the reply that ends your work, give the claims your work depends on as check blocks, as below, so that the reasoner runs them without asking you again.
 
-~w', [D, D, D, CheckLine, RulesLine, ChecksText]).
+~w', [D, D, D, CheckLine, RulesLine, ClaimTail]).
 
 %% (2.96.1) checks.sh runs Cocolog's build, lint, card and cases, so it is
 %% named only where the repository is a Cocolog checkout (or none is set).

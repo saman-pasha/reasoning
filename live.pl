@@ -119,8 +119,10 @@
 %%     REASON_LIVE_URL         the complete URL (default the API's own)
 %%     REASON_LIVE_EFFORT      output_config.effort (default low for
 %%                             api.anthropic.com, none elsewhere; `none'
-%%                             sends no field); with openai, reasoning_effort
-%%                             (since 1.191.0)
+%%                             sends no output_config field); with openai,
+%%                             reasoning_effort (none is sent explicitly as
+%%                             reasoning_effort none, as the endpoint sends
+%%                             it to the backend; since 1.191.0)
 %%     REASON_LIVE_MAX_TOKENS  the reply's limit, thinking included (8000)
 %%     REASON_LIVE_RETRY_MAX_TOKENS  the most a second try of a reply the
 %%                             limit cut with no text may ask: it asks
@@ -313,33 +315,52 @@ lv_text_atom(Text, A) :- ( atom(Text) -> A = Text ; atom_codes(A, Text) ).
 %% sentence counts where the grammar ALONE reads it (the reply's sentences
 %% are read with no saved rewrite, live mode's own readers being static).
 %% The rounds end when every sentence reads or at
-%% REASON_LIVE_RESTATE_ROUNDS (3); a round that gets no answer leaves the last
-%% round's sentences. What reads is saved, in the model's order; a reply
-%% with nothing that reads saves nothing.
+%% REASON_LIVE_RESTATE_ROUNDS (3). A round that gets no answer, or a later
+%% round that reads fewer sentences than an earlier one, keeps the best
+%% round's sentences: a model that rewrites the whole list badly in its
+%% last round does not lose what it had already said in a form the grammar
+%% read. What reads is saved, in the model's order; no sentence that reads
+%% anywhere saves nothing.
 lv_restate(Text, Read) :-
     reason_live_ready,
     lv_int('REASON_LIVE_RESTATE_ROUNDS', 3, Max0),
     Max is max(1, Max0),
-    lv_restate_rounds(1, Max, Text, none, Read),
+    lv_restate_rounds(1, Max, Text, none, none, Read),
     Read \== [],
     lv_count(restatements),
     catch(( retractall(reason_live_restatement(Text, _)),
             assertz(reason_live_restatement(Text, Read)) ),
           Ball, lv_warn(Ball)).
 
-lv_restate_rounds(R, Max, Text, Last, Read) :-
+lv_restate_rounds(R, Max, Text, Last, Best, Read) :-
     lv_restate_prompt(Text, Last, System, User),
     (   lv_ask(R, System, User, Reply),
         lv_restated(Reply, All),
         All \== []
     ->  partition(lv_grammar_reads, All, Read0, Unread),
-        (   ( Unread == [] ; R >= Max )
+        lv_restate_best(Best, Read0, Best1),
+        (   Unread == []
         ->  Read = Read0
+        ;   R >= Max
+        ->  Read = Best1
+        ;   R >= 2, Best1 == []
+        ->  Read = []
+        ;   Last = last(_, PrevUnread, _),
+            Unread == PrevUnread
+        ->  Read = Best1
         ;   R1 is R + 1,
-            lv_restate_rounds(R1, Max, Text, last(All, Unread, Read0), Read)
+            lv_restate_rounds(R1, Max, Text, last(All, Unread, Read0), Best1, Read)
         )
-    ;   Last = last(_, _, Read)
+    ;   Best == none
+    ->  fail
+    ;   Read = Best
     ).
+
+%% the round whose sentences read best so far, by the count that read
+lv_restate_best(none, Read, Read) :- !.
+lv_restate_best(Best, Read, Best) :-
+    length(Read, N), length(Best, N0), N =< N0, !.
+lv_restate_best(_, Read, Read).
 
 lv_grammar_reads(S) :- catch(reason_text(S, _), _, fail).
 
@@ -2390,7 +2411,7 @@ lv_body(_, Url, Model, Max, System, User, json(Pairs)) :-
                         json([role-user, content-User])]],
     lv_effort(Url, Effort),
     (   Effort == none
-    ->  Pairs1 = Pairs0
+    ->  append(Pairs0, [reasoning_effort-none], Pairs1)
     ;   append(Pairs0, [reasoning_effort-Effort], Pairs1)
     ),
     (   lv_stream

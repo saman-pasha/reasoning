@@ -809,6 +809,11 @@ the backend writes none, the agent gets its own reply. A pass that goes
 wrong (a backend error, a reply that does not read) gives the agent its
 own reply too.
 
+Where the reply wrote no `check` blocks, the backend is asked for them
+with the whole conversation again. `CODING_ENDPOINT_CLAIMS_ASK=off` makes
+no such call; `repo` makes it only where `CODING_ENDPOINT_REPO` names a
+repository. Blocks the reply itself carries are always run.
+
 The guard against a block is a guard against a mistake, not against a
 hostile writer: the model that writes the check already runs commands in
 the agent. The question costs one backend call, which a backend with a
@@ -818,6 +823,7 @@ has just seen), and a finding one more.
 | setting | default | what |
 |---|---|---|
 | `CODING_ENDPOINT_CLAIMS` | `on` | `off` checks nothing |
+| `CODING_ENDPOINT_CLAIMS_ASK` | `on` | ask the backend for claims where the final reply wrote no `check` blocks; `off` never asks, `repo` asks only where `CODING_ENDPOINT_REPO` is set (inline blocks still run) |
 | `CODING_ENDPOINT_CLAIMS_LIMIT` | `2` | the passes a user turn (a session and its user messages) |
 | `CODING_ENDPOINT_CLAIMS_MAX` | `5` | the checks a pass runs |
 | `CODING_ENDPOINT_CLAIMS_SECONDS` | `20` | the time a check has |

@@ -1351,6 +1351,33 @@ ep_cache_writes_add(All, Hour) :-
 ep_cache_writes(w(A, H)) :-
     (   catch(nb_getval('$ep_cache_writes', w(A, H)), _, fail) -> true ; A = 0, H = 0 ).
 
+%% Live-mode model calls (restatement, method B) are not the endpoint's
+%% completion call, so their tokens are not in the backend's usage of that
+%% call: keep the counters from before the request, and put the difference
+%% in the trace (since 3.0.0).
+ep_live_trace_begin :-
+    catch(( live:reason_live_stats(S), nb_setval('$ep_live_trace_before', S) ), _, true).
+
+ep_live_trace_delta(Calls, Prompt, Completion) :-
+    (   catch(nb_getval('$ep_live_trace_before', S0), _, fail)
+    ->  true
+    ;   S0 = []
+    ),
+    catch(live:reason_live_stats(S1), _, fail),
+    ep_live_stat_delta(calls, S0, S1, Calls),
+    ep_live_stat_delta(prompt_tokens, S0, S1, Prompt),
+    ep_live_stat_delta(completion_tokens, S0, S1, Completion).
+
+ep_live_stat_delta(K, S0, S1, D) :-
+    (   memberchk(K-0, S0) -> V0 = 0
+    ;   memberchk(K-V0, S0) -> true
+    ;   V0 = 0
+    ),
+    (   memberchk(K-V1, S1) -> true
+    ;   V1 = 0
+    ),
+    D is max(0, V1 - V0).
+
 ep_price(Name, Default, P) :-
     ep_env(Name, '', V),
     (   V \== '', atom_number(V, P0) -> P = P0 ; P = Default ).
@@ -1666,6 +1693,7 @@ ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
     (   catch(nb_getval('$ep_derived', Derived), _, fail) -> true ; Derived = 0 ),
     ep_claims_stats(claims(CP, CR, CH, CF)),
     ep_cache_writes(w(CW, CW1)),
+    ep_live_trace_delta(LCalls, LPrompt, LCompletion),
     Usage = usage(UP, UC, _, _, UH),
     ep_request_cost(UP, UH, CW, CW1, UC, Cost),
     append(UsagePairs0,
@@ -1675,7 +1703,9 @@ ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
             ir_checked-ICk, ir_wrong-IWr,
             claims_passes-CP, claims_run-CR, claims_held-CH,
             claims_failed-CF,
-            cache_write_tokens-CW, cache_write_1h_tokens-CW1, cost_usd-Cost],
+            cache_write_tokens-CW, cache_write_1h_tokens-CW1, cost_usd-Cost,
+            live_calls-LCalls, live_prompt_tokens-LPrompt,
+            live_completion_tokens-LCompletion],
            UsagePairs),
     json_codes(json([ts-Now, session-Session, project-Project,
                      seconds-Seconds, status-Status, model-Alias,
@@ -1936,6 +1966,7 @@ ep_chat_body(Request, BodyS, Start, Reply) :-
     ( catch(ep_status_strip(BodyS, Body0), _, fail) -> Body = Body0 ; Body = BodyS ),
     ep_ir_stats_reset,
     ep_cache_writes_reset,
+    ep_live_trace_begin,
     nb_setval('$ep_derived', 0),
     nb_setval('$ep_review_ended', false),
     ep_claims_reset,
