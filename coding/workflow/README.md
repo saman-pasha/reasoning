@@ -26,6 +26,12 @@ session through the reasoning endpoint uses the same generic workflow.
     --out /tmp/prompt-wf --method derive --repairs 2
 ```
 
+The endpoint exposes the same prompt path at `POST /v1/code`
+(`coding/endpoint/httpd_core.pl`): it runs `workflow_prompt_run/3` and
+returns the generated source files in its JSON reply, with the model used
+only for knowledge acquisition. Example and fields are in
+`coding/endpoint/README.md`.
+
 `run_prompt.pl` writes `knowledge.json`, `formal_representation.json`,
 `transformations.json`, `proof.json`, `execution.json`, `counterexamples/`,
 `counterexample_analysis.json`, `report.json`, and the source files for the

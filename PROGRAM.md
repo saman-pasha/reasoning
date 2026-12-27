@@ -1,0 +1,664 @@
+### Integrated plan: Reasoning + PMBOK for Goals A and B
+
+I would manage this as one engineering program with two distinct outcomes, rather than two unrelated projects.
+
+The central idea is to combine:
+
+* Reasoning's problem-solving workflow: acquire knowledge, formalize it, derive solutions, execute, verify, learn from counterexamples, and repair.
+
+* PMBOK's project-management discipline: define scope, decompose work, manage dependencies and risks, establish acceptance criteria, control changes, measure progress, and formally close deliverables.
+
+The distinction between the goals is important:
+
+| Goal                           | Intended outcome                                                               | What success means                                                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A — Improve coding agents      | Make existing coding agents more efficient and reliable.                       | Agents use fewer resources, understand repositories better, produce better implementations, and catch more defects.                                                                                              |
+| B — Make Reasoning an engineer | Make Reasoning independently capable of completing software-engineering tasks. | Reasoning selects a NOTDONE task, acquires verified facts, constructs the implementation, modifies the repository, tests it, repairs failures, and completes the task without an LLM writing the implementation. |
+
+Goal A improves the human/LLM coding process. Goal B develops a different capability: an engineering system that can do the work itself.
+
+These goals can share infrastructure, experiments, and evidence, but they must have separate acceptance criteria. A successful endpoint-assisted task does not prove Goal B.
+
+### 1\. Management structure: one program, two workstreams
+
+I recommend a hybrid approach based on the PMBOK Eighth Edition: retain its value focus, governance, performance domains, and project-control discipline, while using iterative engineering cycles for implementation. The Eighth Edition emphasizes value delivery, quality, accountability, and seven performance domains: governance, scope, schedule, finance, stakeholders, resources, and risk. Project Management Institute +1
+
+### Program: Reasoning Engineering Capability
+
+Shared foundation
+
+Repository understanding · knowledge acquisition · task decomposition · formal specifications · IR · verification · durable state · evidence and metrics
+
+Workstream A
+
+Coding-agent effectiveness
+
+* Repository-aware endpoint
+
+* Better task planning
+
+* Better tool orchestration
+
+* Independent review
+
+* Cost and defect reduction
+
+Deliverable: a measurably better coding-agent workflow.
+
+Workstream B
+
+Reasoning as an engineer
+
+* Acquire verified facts
+
+* Derive implementations
+
+* Generate patches
+
+* Execute tests
+
+* Diagnose and repair
+
+Deliverable: autonomous completion of repository tasks without LLM-written implementation.
+
+Shared outcome
+
+A durable engineering system that accumulates verified knowledge, reusable implementation methods, tests, and repair experience.
+
+The most important management decision: A and B must never share a success metric that hides which system did the work. For example, an endpoint task where an LLM writes the patch counts toward A, not B.
+
+### 2\. The common engineering lifecycle
+
+This is where the Reasoning workflow and PMBOK fit together. PMBOK controls the project; Reasoning controls the technical problem-solving process.
+
+```mermaid
+
+flowchart TD
+    G["Program goals and value"] --> S["Select and authorize task"]
+    S --> D["Discover repository and dependencies"]
+    D --> R["Define scope, specification and acceptance criteria"]
+    R --> K["Acquire knowledge and evidence"]
+    K --> F["Formalize concepts, invariants and constraints"]
+    F --> P["Plan implementation and proof obligations"]
+    P --> I["Derive implementation and generate patch"]
+    I --> X["Build, execute and test"]
+    X --> V{"Acceptance criteria satisfied?"}
+    V -->|No| C["Diagnose counterexample or failure"]
+    C --> B["Create repair branch / revise hypothesis"]
+    B --> F
+    V -->|Yes| Q["Independent verification and review"]
+    Q --> A{"Approved?"}
+    A -->|No| C
+    A -->|Yes| L["Preserve verified knowledge and artifacts"]
+    L --> CL["Close task and update metrics"]
+```
+
+Each stage should create an explicit artifact. That prevents Reasoning from confusing a plausible explanation with verified engineering knowledge.
+
+| Stage     | Reasoning output                       | PMBOK control              |
+| --------- | -------------------------------------- | -------------------------- |
+| Select    | Candidate task and repository context  | Scope and governance       |
+| Discover  | Dependency and impact map              | Requirements and planning  |
+| Specify   | Behavior, invariants, acceptance tests | Scope baseline             |
+| Acquire   | Sourced, tested facts                  | Resource and risk planning |
+| Formalize | Logical model and proof obligations    | Quality planning           |
+| Plan      | WBS and implementation sequence        | Schedule baseline          |
+| Construct | IR and source patch                    | Execution                  |
+| Verify    | Test results, oracle comparisons       | Quality assurance          |
+| Repair    | Counterexamples and corrected branches | Change control             |
+| Close     | Accepted patch and reusable knowledge  | Formal closure             |
+
+A critical rule: facts should have evidence and a status. I would use at least four statuses:
+
+* `proposed`: suggested by a model or discovered by inference.
+
+* `supported`: backed by documentation or an independent source.
+
+* `verified`: confirmed by executable tests or a suitable oracle.
+
+* `rejected`: contradicted by evidence.
+
+Reasoning must not silently promote a proposed fact to verified knowledge.
+
+### 3\. Work breakdown structure
+
+I would establish the following WBS as the program's initial scope baseline.
+
+The numbers are work-package identifiers, not a claim that every task must be completed sequentially.
+
+| WBS  | Work package                       | Primary goal | Deliverable                                                    |
+| ---- | ---------------------------------- | ------------ | -------------------------------------------------------------- |
+| 1.0  | Program governance and measurement | A + B        | Goals, metrics, task selection and release gates               |
+| 2.0  | Repository intelligence            | A + B        | Repository model, dependency graph, NOTDONE understanding      |
+| 3.0  | Task specification                 | A + B        | Machine-readable task charter and acceptance criteria          |
+| 4.0  | Knowledge acquisition              | B            | Evidence-backed facts and reference behavior                   |
+| 5.0  | Formal reasoning                   | B            | Invariants, constraints, transformations and proof obligations |
+| 6.0  | Implementation derivation          | B            | Implementation plan and generated patch                        |
+| 7.0  | Verification and repair            | A + B        | Test, oracle, fault diagnosis and repair system                |
+| 8.0  | Endpoint and agent optimization    | A            | Better agent workflow and benchmark results                    |
+| 9.0  | Autonomous engineering loop        | B            | End-to-end task completion by Reasoning                        |
+| 10.0 | Knowledge accumulation             | A + B        | Reusable verified engineering knowledge                        |
+
+The WBS should be decomposed further into small, independently verifiable work packages. A task should not be considered complete merely because its source file changed.
+
+### 4\. Workstream A — Improve coding agents
+
+Objective: Improve the quality and efficiency of model-assisted coding, especially in repository-level tasks.
+
+Your AND-parallelism benchmark already gives us an important starting point. In the second round, blind review found one serious fault for E2 (endpoint + model), compared with six for M2 (model-only). The ordinary acceptance suite had shown 49/51 versus 50/51, so the deeper review exposed a difference that the normal tests almost completely concealed.
+
+That suggests a key principle for Goal A:
+
+Do not optimize coding agents only for whether they pass the tests they were given. Optimize for how many serious defects they leave undiscovered.
+
+### A work packages
+
+| Package | Work                         | Acceptance evidence                                                           |
+| ------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| A1      | Establish benchmark baseline | Same model, effort, task, and budget conditions                               |
+| A2      | Improve repository discovery | Correct identification of affected files, tests, dependencies and conventions |
+| A3      | Improve task decomposition   | Small, independently verifiable implementation units                          |
+| A4      | Improve agent execution      | Fewer unnecessary model calls and tool operations                             |
+| A5      | Improve verification         | Independent reviewers, generated probes, regression and load tests            |
+| A6      | Improve repair               | Findings become reproducible failures and corrected patches                   |
+| A7      | Repeat benchmark             | Improvements reproduced across tasks and runs                                 |
+
+### Goal A metrics
+
+Measure these independently:
+
+* Serious defects per completed task.
+
+* Serious + medium defects per task.
+
+* Defects discovered by ordinary tests versus blind review.
+
+* Percentage of findings reproduced and fixed.
+
+* Regression rate after repair.
+
+* Model calls, tokens, cost and elapsed time.
+
+* Percentage of tasks completed without human intervention.
+
+Keep the endpoint and model-only comparison fair: same model, same effort, equivalent task specifications, and repeated runs. Use blind review with executable reproductions wherever possible.
+
+A is achieved when the endpoint repeatedly improves the quality-to-cost ratio of coding agents across a representative task set, not just one successful implementation.
+
+### 5\. Workstream B — Make Reasoning an engineer
+
+This is the more ambitious goal. It needs a stricter definition of autonomy.
+
+The LLM may answer questions about concepts, APIs, algorithms, and reference behavior. It must not write the implementation that Reasoning claims to have derived.
+
+### B work packages
+
+| Package | Work                     | Required output                                                             |
+| ------- | ------------------------ | --------------------------------------------------------------------------- |
+| B1      | Task selection           | One bounded NOTDONE task with known acceptance criteria                     |
+| B2      | Repository understanding | Files, definitions, dependencies, tests, version constraints                |
+| B3      | Specification            | Preconditions, postconditions, invariants, failure behavior                 |
+| B4      | Knowledge acquisition    | Verified facts from documentation, reference implementation and experiments |
+| B5      | Formalization            | Logical representation of facts and required behavior                       |
+| B6      | Derivation               | Candidate algorithm or transformation derived from facts                    |
+| B7      | Code construction        | Reasoning-generated IR and compiler-generated patch                         |
+| B8      | Verification             | Build, tests, oracle comparison and independent review                      |
+| B9      | Fault diagnosis          | Minimal counterexample and identified violated obligation                   |
+| B10     | Repair                   | New branch, revised derivation and regression tests                         |
+| B11     | Closure                  | Accepted patch, documentation, commit and reusable knowledge                |
+
+### The most important B capability: invariant-based engineering
+
+The B-Tree example is an excellent model of the capability you need to build.
+
+Reasoning should not simply ask an LLM to describe a B-Tree and then attempt to write one. It should acquire and represent:
+
+* Valid tree-state constraints.
+
+* Key ordering and child-range constraints.
+
+* Node occupancy constraints.
+
+* Equal leaf-depth constraints.
+
+* Insertion transformations.
+
+* Deletion transformations.
+
+* Root split and root contraction behavior.
+
+* The proof obligations associated with every transformation.
+
+For each transformation, Reasoning should ask:
+
+* What was true before?
+
+* What changes?
+
+* What must remain true?
+
+* What new condition must become true?
+
+* How can a counterexample disprove the transformation?
+
+For example, a split operation should have a formal obligation that the resulting nodes and promoted key preserve key ordering, occupancy, and subtree relationships.
+
+This changes the engineering problem from:
+
+> Ask a model to write a B-Tree.
+
+To:
+
+> Construct transformations that preserve the properties of every valid B-Tree state.
+
+That is a much stronger target for Goal B.
+
+### B autonomy rules
+
+I would establish these rules from the beginning:
+
+* LLMs can supply knowledge, explanations, examples, and candidate facts.
+
+* Reasoning must validate facts against independent evidence.
+
+* Reasoning must derive its own implementation plan.
+
+* The IR and compiler backend must produce the source implementation.
+
+* A model must not silently supply missing implementation code during a repair.
+
+* Every repair must create a regression test or strengthen an existing proof obligation.
+
+* Human intervention must be recorded as an intervention, not counted as autonomous success.
+
+This gives you a clean way to distinguish genuine reasoning capability from LLM-assisted coding.
+
+### 6\. Execution roadmap: 12-week initial program
+
+I recommend a 12-week initial execution cycle. This is a proposed planning horizon, not a prediction that both goals will be fully achieved in 12 weeks. The purpose is to deliver measurable milestones and discover which capabilities are still missing.
+
+### 12-week roadmap
+
+* Weeks 1–2: Initiate and establish baselines
+
+    * Define the Goal A and Goal B acceptance criteria.
+
+    * Inspect current Reasoning, Cocolog and Cicilang capabilities.
+
+    * Select representative benchmark tasks.
+
+    * Record current endpoint/model-only results.
+
+    * Select one small Cocolog NOTDONE task for the first Goal B pilot.
+
+    Milestone 1 — Approved project baseline
+
+* Weeks 3–4: Build the common project foundation
+
+    * Improve repository discovery and impact analysis.
+
+    * Make task specifications machine-readable.
+
+    * Introduce explicit task charters, WBS, dependencies and acceptance tests.
+
+    * Add evidence provenance and fact status.
+
+    * Connect durable Reasoning state to task progress and recovery.
+
+    Milestone 2 — Reusable engineering workflow
+
+* Weeks 5–6: Strengthen knowledge and formal reasoning
+
+    * Acquire reference facts from documentation and executable oracles.
+
+    * Formalize preconditions, postconditions and invariants.
+
+    * Represent implementation transformations.
+
+    * Attach proof obligations to transformations.
+
+    * Preserve counterexamples and failed hypotheses.
+
+    Milestone 3 — Reasoning can specify and derive a bounded solution
+
+* Weeks 7–8: Complete the first autonomous implementation
+
+    * Derive an implementation without model-written code.
+
+    * Generate IR and source through the compiler backend.
+
+    * Build and execute the patch.
+
+    * Compare behavior with the reference.
+
+    * Diagnose and repair failures through Reasoning branches.
+
+    Milestone 4 — First Goal B candidate completion
+
+* Weeks 9–10: Improve verification and agent quality
+
+    * Run independent blind review.
+
+    * Generate additional tests and counterexamples.
+
+    * Compare endpoint and model-only workflows.
+
+    * Improve regression detection and repair.
+
+    * Track resource use and defect severity.
+
+    Milestone 5 — Quality evidence for Goal A and B
+
+* Weeks 11–12: Replicate and evaluate
+
+    * Run additional Goal A benchmark tasks.
+
+    * Attempt another Goal B task of comparable or slightly greater complexity.
+
+    * Test recovery after interruption.
+
+    * Check that no LLM-written implementation entered the Goal B workflow.
+
+    * Review risks, metrics and unfinished work.
+
+    * Decide whether to expand to Cicilang.
+
+    Milestone 6 — Program review and next release decision
+
+### Why start with Cocolog?
+
+I would use Cocolog for the first autonomous engineering pilot because it is a more natural environment for Reasoning's logic-based implementation approach. It also lets you test the repository-level workflow before adding the complexity of Cicilang's compiler, type system, ownership rules and LLVM lowering.
+
+After Reasoning can complete a bounded Cocolog task, introduce progressively harder tasks:
+
+* A small isolated function or predicate.
+
+* A task involving multiple predicates and shared state.
+
+* A task involving resource management or concurrency.
+
+* A task requiring changes across multiple files.
+
+* A compiler-related Cicilang task.
+
+The B-Tree experiment should be a separate formal-reasoning benchmark. It tests whether Reasoning can derive and preserve nontrivial invariants, while repository tasks test whether it can engineer within a real codebase.
+
+### 7\. PMBOK controls: how to keep the program on track
+
+The seven performance domains can be translated into concrete controls for this program.
+
+| PMBOK domain | Application to Reasoning                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| Governance   | Define who or what can approve a task, patch, release and knowledge promotion.                             |
+| Scope        | Every task has a bounded specification and explicit exclusions.                                            |
+| Schedule     | Work packages have dependencies, milestones and completion criteria.                                       |
+| Finance      | Track model cost, compute, testing and human review effort.                                                |
+| Stakeholders | Define the responsibilities of the developer, Reasoning, LLMs, reviewers and maintainers.                  |
+| Resources    | Track available models, tools, reference implementations, test infrastructure and compute.                 |
+| Risk         | Track semantic errors, false facts, incomplete tests, regressions, resource exhaustion and agent failures. |
+
+### The task charter
+
+Every NOTDONE item should be converted into a task charter before implementation.
+
+A task charter should contain:
+
+```text
+Task ID:
+Repository:
+Repository revision:
+Objective:
+Business/engineering value:
+
+Scope:
+  Included:
+  Excluded:
+
+Current behavior:
+Expected behavior:
+
+Dependencies:
+Affected files:
+Relevant definitions:
+
+Preconditions:
+Postconditions:
+Invariants:
+
+Acceptance criteria:
+Regression criteria:
+Reference oracle:
+
+Knowledge requirements:
+Implementation strategy:
+Proof obligations:
+
+Risks:
+Resource budget:
+Estimated effort:
+
+Completion requirements:
+  Build:
+  Tests:
+  Independent review:
+  Documentation:
+  Commit:
+```
+
+This is the bridge between project management and technical reasoning.
+
+### Change control
+
+A major danger is that Reasoning discovers a larger problem while implementing a small task.
+
+PMBOK-style change control should prevent uncontrolled expansion:
+
+* A new requirement becomes a proposed change.
+
+* Reasoning records its impact on scope, dependencies, schedule and risk.
+
+* The current task is either completed within its original scope or formally re-baselined.
+
+* New work becomes a separate task or work package.
+
+Do not let the system silently turn one NOTDONE item into a large refactoring project.
+
+### 8\. The verification strategy
+
+This is probably the most important part of the entire program.
+
+Your recent blind-review results show why ordinary acceptance tests are insufficient. E2 and M2 were close on the original acceptance suite, but the blind review exposed a substantially larger number of serious problems in M2.
+
+I would establish three verification layers.
+
+Layer 1 — Specification verification
+
+Does the implementation satisfy the intended behavior?
+
+* Preconditions and postconditions.
+
+* Invariants.
+
+* API contracts.
+
+* Error and concurrency semantics.
+
+Layer 2 — Executable verification
+
+Does the implementation actually behave correctly?
+
+* Unit and integration tests.
+
+* Reference-oracle comparisons.
+
+* Randomized and property-based tests.
+
+* Sanitizers and resource limits.
+
+* Failure injection and recovery.
+
+Layer 3 — Independent adversarial verification
+
+Can an independent reviewer discover a problem that the implementation process missed?
+
+* Blind review.
+
+* Generated counterexamples.
+
+* Boundary and load testing.
+
+* Mutation testing.
+
+* Regression testing of previous findings.
+
+For Goal B, these layers must be independent enough that Reasoning cannot simply validate its own assumptions.
+
+A particularly useful mechanism would be a counterexample repository. Every confirmed defect should become a permanent test case with:
+
+* The original task and repository revision.
+
+* The input or execution sequence that exposed it.
+
+* The violated invariant or acceptance criterion.
+
+* The minimal reproduction.
+
+* The repair.
+
+* The regression test.
+
+* The knowledge learned.
+
+This is how the system accumulates engineering experience instead of repeatedly making the same mistakes.
+
+### 9\. Risk register
+
+These are the initial program risks I would track.
+
+| Risk                                                      | Impact                    | Response                                             |
+| --------------------------------------------------------- | ------------------------- | ---------------------------------------------------- |
+| LLM supplies incorrect facts                              | Incorrect derivation      | Independent oracle and evidence provenance           |
+| Reasoning confuses plausible IR with correct IR           | Invalid implementation    | Formal constraints and executable checks             |
+| Compiler backend cannot express a required transformation | Blocks Goal B             | Expand IR/backend capabilities in bounded increments |
+| Tests miss semantic defects                               | False acceptance          | Blind review and generated counterexamples           |
+| Repair fixes one test but breaks another                  | Regressions               | Full regression suite and branch comparison          |
+| Task scope expands during execution                       | Schedule instability      | Task charter and formal change control               |
+| Endpoint success is counted as autonomous success         | Invalid Goal B claim      | Separate execution logs and acceptance gates         |
+| Reasoning depends on an LLM during implementation         | Autonomy not demonstrated | Freeze acquired knowledge before construction        |
+| Repository changes invalidate acquired knowledge          | Incorrect implementation  | Pin repository revision and revalidate assumptions   |
+
+One additional risk deserves special attention: verification itself can be wrong. A test suite that encodes the same mistaken assumption as the implementation does not provide independent evidence. That is why reference implementations, external specifications and adversarial tests matter.
+
+### 10\. Program scorecard and acceptance gates
+
+I would maintain one scorecard with separate Goal A and Goal B results.
+
+| Metric                    | Goal A                                              | Goal B                                                 |
+| ------------------------- | --------------------------------------------------- | ------------------------------------------------------ |
+| Serious defects per task  | Repeated reduction against baseline                 | Independent review finds no unresolved serious defects |
+| Medium defects per task   | Repeated reduction against baseline                 | All material findings resolved or explicitly accepted  |
+| Implementation authorship | Model/endpoint workflow measured                    | No LLM-written implementation code                     |
+| Repository understanding  | Correct affected-file and dependency identification | Reasoning independently identifies task impact         |
+| Verification              | Independent review and regression results           | Build, oracle, regression and adversarial checks pass  |
+| Repair                    | Higher repair success with lower cost               | Reasoning diagnoses and repairs its own failures       |
+| Efficiency                | Cost, tokens, time and human effort                 | Resource use per autonomously accepted task            |
+
+### Gate definitions
+
+* Gate A1 — Agent improvement demonstrated: repeated benchmark evidence shows better quality, efficiency or both.
+
+* Gate A2 — Agent improvement generalized: improvement appears across multiple repositories and task types.
+
+* Gate B1 — Autonomous implementation demonstrated: Reasoning completes one bounded task with no LLM-written implementation.
+
+* Gate B2 — Autonomous engineering demonstrated: Reasoning can independently select, implement, verify and repair multiple tasks.
+
+* Gate B3 — Engineering capability generalized: the workflow succeeds across Cocolog and Cicilang, including more complex tasks, with reproducible results.
+
+I would not declare Goal B achieved after one successful task. One task proves a capability can exist; repeated tasks demonstrate a reliable engineering process.
+
+### 11\. The architecture I would build toward
+
+The final architecture should have a clear separation between project management, reasoning and execution.
+
+```mermaid
+
+flowchart TB
+    PM["Program / Project Manager"]
+    PM --> GOALS["Goals, scope, WBS, risks, milestones"]
+    GOALS --> TASK["Task charter and acceptance criteria"]
+    TASK --> ENGINE["Reasoning Engineering Engine"]
+
+    subgraph ENGINE["Reasoning Engineering Engine"]
+      DISC["Repository discovery"]
+      KNOW["Knowledge acquisition"]
+      FORM["Formal specification and invariants"]
+      PLAN["Planning and decomposition"]
+      DERIVE["Implementation derivation"]
+      VERIFY["Verification and fault diagnosis"]
+      REPAIR["Branch repair and learning"]
+      DISC --> KNOW --> FORM --> PLAN --> DERIVE --> VERIFY
+      VERIFY -->|Failure| REPAIR
+      REPAIR --> FORM
+    end
+
+    DERIVE --> IR["Program IR"]
+    IR --> COMP["Cicilang / compiler backend"]
+    COMP --> PATCH["Repository patch"]
+    PATCH --> TEST["Build, tests and oracle"]
+    TEST --> REVIEW["Independent review"]
+    REVIEW --> ACCEPT["Acceptance and closure"]
+    ACCEPT --> MEMORY["Verified knowledge and experience"]
+    MEMORY --> KNOW
+    ACCEPT --> PM
+```
+
+I would keep PMBOK's management responsibilities outside the core inference engine, but represent project state as durable data that Reasoning can inspect and update. Cocolog can manage the task's state transitions, hypotheses, dependencies, evidence and repair branches.
+
+That gives you two distinct forms of intelligence:
+
+* Project intelligence: What should be done, why, in what order, within what constraints?
+
+* Engineering intelligence: What is true, what must be implemented, how can it be derived, and how do we know it works?
+
+The two must cooperate without becoming confused.
+
+### 12\. My strongest recommendation: build one complete vertical slice first
+
+Do not start by implementing every WBS package. Start with one task and take it through the entire process.
+
+First program objective
+
+Reasoning independently completes one small Cocolog NOTDONE task, using LLMs only for knowledge acquisition, not implementation.
+
+The demonstration must show:
+
+* Reasoning selects the task.
+
+* It understands the repository and its revision.
+
+* It creates a task charter.
+
+* It acquires and verifies required facts.
+
+* It formalizes behavior and invariants.
+
+* It derives an implementation.
+
+* Its IR/compiler produces the patch.
+
+* It builds and tests the patch.
+
+* It discovers a defect if one exists.
+
+* It repairs the defect without asking an LLM to write code.
+
+* Independent verification accepts the result.
+
+* It commits the work and preserves the verified knowledge.
+
+If this vertical slice fails, you will know exactly which capability is missing. If it succeeds, you have a repeatable pattern to improve rather than a collection of disconnected features.
+
+The strategic distinction is this: Goal A teaches the system how to make coding agents better. Goal B teaches Reasoning how to become the engineer. The long-term value comes when Goal B can use the knowledge, verification methods and lessons accumulated through Goal A, while no longer depending on an LLM to perform the implementation.
+
+The next concrete artifact should be a `PROGRAM.md` containing the charter, WBS, milestones, risk register, scorecard, acceptance gates and the first vertical-slice task. That can become the management baseline for the Reasoning repository itself.

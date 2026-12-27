@@ -3645,6 +3645,139 @@ ep_responses_sse([Type-Event|Events], Codes) :-
     ep_responses_sse(Events, Rest),
     append(D, Rest, Codes).
 
+%% ---- direct coding route: POST /v1/code --------------------------------
+%%
+%% An endpoint that codes: a prompt goes through the prompt-driven general
+%% workflow (coding/workflow/prompt_workflow.pl). The model answers facts
+%% only during knowledge acquisition; the reasoning compiler writes the
+%% Cocolog, Python and C sources, proof obligations and reference
+%% execution run, and the response returns the source files. No agent loop
+%% and no model-written implementation is needed.
+%%
+%% Body JSON: prompt (or messages), optional language / targets
+%% (cocolog,python,c), method (plan|derive), repairs, name.
+%% Reply JSON: ok, prompt, method, quality, tokens, total_seconds,
+%% artifacts directory, files [{file, language, source}].
+
+ep_code_page(Request, Reply) :-
+    catch(ep_code_handle(Request, Reply), Error,
+          ( format(user_error, "endpoint code: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_code_handle(Request, Reply) :-
+    (   \+ ep_token_ok(Request)
+    ->  ep_error_reply(Request, 401,
+                       'Authorization: Bearer TOKEN is required', Reply)
+    ;   Request = request(_, _, _, _, _, BodyCodes),
+        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
+                   json_parse(SafeCodes, Body)), _, fail)
+        ->  ep_code_body(Request, Body, Reply)
+        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
+        )
+    ).
+
+ep_code_body(Request, Body, Reply) :-
+    catch(( ep_code_run(Body, ResponseJson),
+            json_codes(ResponseJson, Codes) ),
+          Error,
+          ( format(atom(Message), 'code failed: ~q', [Error]),
+            json_codes(json([ok- @(false), error-Message]), Codes) )),
+    ep_code_reply(Request, 200, Codes, Reply).
+
+ep_code_reply(Request, Status, Codes, reply(Status, Headers, Codes)) :-
+    ep_cors(Request, Cors),
+    append(Cors, ['Content-Type'-'application/json'], Headers).
+
+ep_code_get(json(Pairs), Key, Default, Value) :-
+    ( memberchk(Key-Value0, Pairs) -> Value = Value0 ; Value = Default ).
+
+ep_code_run(Body, ResponseJson) :-
+    ep_code_prompt(Body, Prompt),
+    Prompt \== '',
+    ep_code_targets(Body, Targets),
+    ep_code_method(Body, Method),
+    ep_code_repairs(Body, Repairs),
+    ep_code_name(Body, Name),
+    ep_restate_backend,
+    ep_code_out_dir(Dir),
+    Options = [out(Dir), method(Method), repairs(Repairs),
+               targets(Targets), name(Name)],
+    workflow_prompt_run(Prompt, Options, Report),
+    Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
+    ep_code_get(Quality, transformations, [], TransRows),
+    ep_code_files(TransRows, Files),
+    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    ResponseJson = json([ok-PassJ, prompt-Prompt, method-Method,
+                         quality-Quality, tokens-Usage,
+                         total_seconds-TotalSec, artifacts-Dir,
+                         files-Files]).
+
+ep_code_prompt(Body, Prompt) :-
+    (   ep_json_get(Body, prompt, P0), atom(P0), P0 \== ''
+    ->  Prompt = P0
+    ;   ep_messages(Body, Msgs),
+        ep_task_text(Msgs, Prompt),
+        Prompt \== ''
+    ).
+
+ep_code_targets(Body, Targets) :-
+    (   ep_json_get(Body, targets, L0), is_list(L0), L0 \== []
+    ->  findall(T, ( member(X, L0), ep_code_target(X, T) ), Targets),
+        Targets \== []
+    ;   ep_json_get(Body, language, Lang0), atom(Lang0), Lang0 \== ''
+    ->  atomic_list_concat(Parts, ',', Lang0),
+        findall(T, ( member(P, Parts), atom_string(A, P), ep_code_target(A, T) ), Targets),
+        Targets \== []
+    ;   Targets = [cocolog, python, c]
+    ).
+
+ep_code_target(X, T) :-
+    (   atom(X) -> A = X
+    ;   atom_string(A, X)
+    ),
+    downcase_atom(A, T),
+    memberchk(T, [cocolog, python, c]).
+
+ep_code_method(Body, Method) :-
+    (   ep_json_get(Body, method, M0), atom(M0), memberchk(M0, [plan, derive])
+    ->  Method = M0
+    ;   Method = derive
+    ).
+
+ep_code_repairs(Body, Repairs) :-
+    (   ep_json_get(Body, repairs, R0), integer(R0), R0 >= 0, R0 =< 8
+    ->  Repairs = R0
+    ;   Repairs = 2
+    ).
+
+ep_code_name(Body, Name) :-
+    (   ep_json_get(Body, name, N0), atom(N0), N0 \== ''
+    ->  Name = N0
+    ;   Name = task
+    ).
+
+ep_code_out_dir(Dir) :-
+    ep_env('CODING_ENDPOINT_CODE_DIR', '', Base),
+    get_time(T0), Ti is round(T0),
+    (   Base == ''
+    ->  format(atom(Dir), '/tmp/coding-endpoint-code-~d', [Ti])
+    ;   format(atom(Dir), '~w/~d', [Base, Ti])
+    ),
+    (   catch(make_directory(Dir), _, fail) -> true ; true ).
+
+ep_code_files([], []).
+ep_code_files(TransRows, Files) :-
+    findall(json([file-F, language-T, source-Src]),
+            ( member(Row, TransRows),
+              ep_code_get(Row, ok, @(false), @(true)),
+              ep_code_get(Row, file, '', F), F \== '',
+              ep_code_get(Row, target, '', T),
+              ep_code_get(Row, path, '', Path), Path \== '',
+              catch(read_file_to_codes(Path, Codes), _, fail),
+              atom_codes(Src, Codes)
+            ),
+            Files).
+
 %% ---- routes ------------------------------------------------------------
 
 %% The models listed (since 2.19.0): one a language and auto, from
@@ -3745,3 +3878,10 @@ httpd_page('/v1/responses', Request, Reply) :-
     ep_preflight(Request, Reply).
 httpd_page('/v1/responses', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
 
+httpd_page('/v1/code', Request, Reply) :-
+    Request = request(post, _, _, _, _, _),
+    ep_code_page(Request, Reply).
+httpd_page('/v1/code', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/v1/code', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).

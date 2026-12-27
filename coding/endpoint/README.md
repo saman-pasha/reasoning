@@ -173,6 +173,31 @@ curl -s http://127.0.0.1:8787/v1/models
 curl -s http://127.0.0.1:8787/health
 ```
 
+
+## Direct coding route: `POST /v1/code`
+
+An endpoint route that codes without an agent loop: it runs the generic
+prompt-driven workflow (`coding/workflow/prompt_workflow.pl`), where the
+model supplies facts only and the reasoning compiler writes Cocolog,
+Python and C sources, checks proof obligations and executes the written
+programs against the reference on the examples.
+
+```sh
+curl -s http://127.0.0.1:8787/v1/code \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"is_positive(n: int) -> bool: true when n is greater than 0, false otherwise.","targets":["cocolog","python","c"],"method":"derive","repairs":3,"name":"is_positive"}'
+```
+
+Body: `prompt` (or `messages`), optional `language` or `targets`
+(`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`.
+Reply: `ok`, `method`, `quality` (proof/execution/transformations),
+`tokens`, `total_seconds`, `artifacts` directory, and `files` with
+`file`, `language`, `source`. Artifacts go to `CODING_ENDPOINT_CODE_DIR`
+when set, else `/tmp/coding-endpoint-code-<time>`. Model calls inside the
+route are facts/definitions for the workflow; no model writes the
+returned source.
+
 ## Connect OpenCode
 
 Copy `config/opencode.json` to `~/.config/opencode/opencode.json` for every

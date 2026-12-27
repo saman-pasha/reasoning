@@ -2484,9 +2484,10 @@ lv_body(anthropic, Url, Model, Max, System, User, json(Pairs)) :- !,
               messages-[json([role-user, content-User])]],
     lv_effort(Url, Effort),
     (   Effort == none
-    ->  Pairs = Pairs0
-    ;   append(Pairs0, [output_config-json([effort-Effort])], Pairs)
-    ).
+    ->  Pairs1 = Pairs0
+    ;   append(Pairs0, [output_config-json([effort-Effort])], Pairs1)
+    ),
+    lv_temperature(Pairs1, Pairs).
 lv_body(_, Url, Model, Max, System, User, json(Pairs)) :-
     Pairs0 = [model-Model, max_tokens-Max,
               messages-[json([role-system, content-System]),
@@ -2502,10 +2503,21 @@ lv_body(_, Url, Model, Max, System, User, json(Pairs)) :-
     ),
     (   lv_json_schema(Schema)
     ->  append(Pairs2, [response_format-json([type-'json_schema',
-                                              json_schema-json([name-plan_sheet, schema-Schema])])], Pairs)
+                                              json_schema-json([name-plan_sheet, schema-Schema])])], Pairs3)
     ;   lv_env('REASON_LIVE_JSON', no, J0), downcase_atom(J0, J1), memberchk(J1, [yes, on, true, '1'])
-    ->  append(Pairs2, [response_format-json([type-json_object])], Pairs)
-    ;   Pairs = Pairs2
+    ->  append(Pairs2, [response_format-json([type-json_object])], Pairs3)
+    ;   Pairs3 = Pairs2
+    ),
+    lv_temperature(Pairs3, Pairs).
+
+%% REASON_LIVE_TEMPERATURE: an optional numeric temperature sent with the
+%% request (e.g. 0 for repeatable local-model facts); unset keeps the
+%% backend's default.
+lv_temperature(Pairs0, Pairs) :-
+    lv_env('REASON_LIVE_TEMPERATURE', '', T0),
+    (   T0 \== '', atom_number(T0, T), number(T)
+    ->  append(Pairs0, [temperature-T], Pairs)
+    ;   Pairs = Pairs0
     ).
 
 %% REASON_LIVE_JSON_SCHEMA names a file holding a JSON Schema, or holds
