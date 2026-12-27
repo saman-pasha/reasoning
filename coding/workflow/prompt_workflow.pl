@@ -19,7 +19,8 @@
 %% Options: out(Dir), method(plan|derive), name(Name), repairs(N),
 %%          targets([cocolog,python,c]), write_dir(Dir),
 %%          charter(auto|off|Json), charter_file(File), replace(Bool),
-%%          history_file(File|off)
+%%          history_file(File|off), cache(auto|off), cache_dir(Dir),
+%%          refresh_cache(Bool), test_cmd(Cmd), test_timeout(Ms)
 %%
 %%     workflow_derive_one(+F-Task, +Options, -Fn, -Made)
 %% One function's derivation for the endpoint (the same facts-only method
@@ -38,6 +39,7 @@
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
+:- use_module(library(sha)).
 :- use_module(library(reasoning/live)).
 
 :- dynamic wp_last/6.
@@ -89,24 +91,33 @@ wp_run_prompt(Text, Options, Report) :-
     wp_opt(Options, write_dir, '', WriteDir),
     wp_opt(Options, replace, false, Replace0),
     wp_bool_norm(Replace0, Replace),
+    wp_opt(Options, test_cmd, '', TestCmd0),
+    wp_atom_norm(TestCmd0, TestCmd),
+    wp_opt(Options, test_timeout, 120000, TestTimeout0),
+    (   integer(TestTimeout0), TestTimeout0 > 0
+    ->  TestTimeout = TestTimeout0
+    ;   TestTimeout = 120000
+    ),
     ( Out == '' -> true ; wp_ensure_dir(Out) ),
     ( WriteDir == '' -> true ; wp_ensure_dir(WriteDir) ),
     wp_stats(S0),
     get_time(T0),
-    wp_prompt_charter(Text, Options, TaskText, CharterJson, CharterFailure),
-    (   Out == ''
-    ->  true
-    ;   CharterJson == none
-    ->  true
-    ;   wp_write_json_file(Out, 'charter.json', CharterJson)
-    ),
-    (   CharterFailure = charter_failed(CFaults)
-    ->  Result = failed(CFaults, [])
-    ;   Method == plan
-    ->  catch(program_plan(TaskText, [name(Name), repairs(Repairs)], Result),
-              E, Result = failed(['workflow raised ~w'-[E]], []))
-    ;   catch(program_derive(TaskText, [name(Name), repairs(Repairs)], Result),
-              E, Result = failed(['workflow raised ~w'-[E]], []))
+    wp_cache_lookup(Text, Options, Method, Name, Lookup),
+    (   Lookup = cache_hit(_TaskText, CharterJson, Result, _Settings, CacheJson0)
+    ->  Source = cache,
+        wp_write_charter_out(Out, CharterJson),
+        CacheJson = CacheJson0
+    ;   Lookup = cache_miss(Settings, PrevStatus, CacheJson0),
+        Source = model,
+        wp_prompt_charter(Text, Options, TaskText, CharterJson, CharterFailure),
+        wp_write_charter_out(Out, CharterJson),
+        (   CharterFailure = charter_failed(CFaults)
+        ->  Result = failed(CFaults, []),
+            CacheJson = CacheJson0
+        ;   wp_plan_or_derive(Method, TaskText, Name, Repairs, Result, Data),
+            wp_cache_store(Settings, Method, Text, TaskText, CharterJson,
+                           Result, Data, PrevStatus, CacheJson)
+        )
     ),
     get_time(T1),
     wp_stats(S1),
@@ -123,10 +134,187 @@ wp_run_prompt(Text, Options, Report) :-
     wp_log_json(Log, LogJson),
     (   Planned == true
     ->  wp_stage_planned(MethodAtom, Name, Text, Program, Sheets, Log,
-                         LogJson, Targets, Out, WriteDir, Replace, UsageJson,
+                         LogJson, Targets, Out, WriteDir, Replace,
+                         TestCmd, TestTimeout, CacheJson, Source, UsageJson,
                          ModelSec, T0, Report)
     ;   wp_stage_failed(MethodAtom, Text, Faults, LogJson, Out,
-                       UsageJson, ModelSec, T0, Report)
+                       CacheJson, Source, UsageJson, ModelSec, T0, Report)
+    ).
+
+wp_write_charter_out(_, none) :- !.
+wp_write_charter_out('', _) :- !.
+wp_write_charter_out(Out, CharterJson) :-
+    wp_write_json_file(Out, 'charter.json', CharterJson).
+
+wp_atom_norm(X, X) :- atom(X), !.
+wp_atom_norm(X, A) :- string(X), !, atom_string(A, X).
+wp_atom_norm(X, A) :- atom_string(A, X).
+
+wp_plan_or_derive(plan, TaskText, Name, Repairs, Result, none) :- !,
+    catch(program_plan(TaskText, [name(Name), repairs(Repairs)], Result),
+          E, Result = failed(['workflow raised ~w'-[E]], [])).
+wp_plan_or_derive(_Method, TaskText, Name, Repairs, Result, Data) :-
+    catch(program_derive(TaskText, [name(Name), repairs(Repairs)], Result),
+          E, Result = failed(['workflow raised ~w'-[E]], [])),
+    (   Result = planned(_, _, _)
+    ->  catch(program_derive_concepts(Cs), _, Cs = []),
+        Data = concepts(Cs)
+    ;   Data = concepts([])
+    ).
+
+%% ---- verified knowledge cache -----------------------------------------
+
+wp_cache_settings(Text, Method, Options, cs(On, Dir, Key, File, Refresh)) :-
+    wp_opt(Options, cache, auto, CacheMode),
+    (   memberchk(CacheMode, [off, false, no, @(false)])
+    ->  Want = false
+    ;   Want = true
+    ),
+    wp_cache_dir(Options, Dir0),
+    (   Want == true, Dir0 \== off
+    ->  On = true, Dir = Dir0
+    ;   On = false, Dir = ''
+    ),
+    format(atom(KeyText), 'bugyguard-cache-v1|~w|~w', [Method, Text]),
+    catch(sha_hash(sha256, KeyText, Key), _, Key = none),
+    (   On == true, atom(Key)
+    ->  atom_concat(Dir, '/', D1),
+        atom_concat(D1, Key, F0),
+        atom_concat(F0, '.pl', File)
+    ;   File = ''
+    ),
+    wp_opt(Options, refresh_cache, false, Refresh0),
+    wp_bool_norm(Refresh0, Refresh).
+
+wp_cache_dir(Options, Dir) :-
+    wp_opt(Options, cache_dir, '', D0),
+    (   D0 \== ''
+    ->  Dir = D0
+    ;   wp_env_opt('BUGYGUARD_CACHE_DIR', '', D1), D1 \== ''
+    ->  Dir = D1
+    ;   wp_env_opt('XDG_STATE_HOME', '', X), X \== ''
+    ->  atom_concat(X, '/bugyguard/cache', Dir)
+    ;   wp_env_opt('HOME', '', H), H \== ''
+    ->  atom_concat(H, '/.local/state/bugyguard/cache', Dir)
+    ;   Dir = off
+    ).
+
+wp_cache_base_json(cs(On, Dir, Key, File, Refresh), Method, Status, Note, Json) :-
+    wp_bool_json(On, OnJ),
+    wp_bool_json(Refresh, RefreshJ),
+    Json = json([enabled-OnJ, status-Status, method-Method,
+                 key-Key, file-File, dir-Dir, refresh-RefreshJ, note-Note]).
+
+wp_cache_lookup(Text, Options, Method, Name, Lookup) :-
+    wp_cache_settings(Text, Method, Options, Settings),
+    Settings = cs(On, _Dir, _Key, File, Refresh),
+    (   On == false
+    ->  wp_cache_base_json(Settings, Method, off, 'cache disabled', CacheJ),
+        Lookup = cache_miss(Settings, off, CacheJ)
+    ;   Refresh == true
+    ->  wp_cache_base_json(Settings, Method, miss, 'refresh requested', CacheJ),
+        Lookup = cache_miss(Settings, refresh, CacheJ)
+    ;   exists_file(File)
+    ->  (   wp_cache_load(File, Method, Text, Name, Loaded)
+        ->  Loaded = cache_loaded(TaskText, CharterJson, Result),
+            wp_cache_base_json(Settings, Method, hit,
+                               'verified knowledge reused', CacheJ),
+            Lookup = cache_hit(TaskText, CharterJson, Result,
+                               Settings, CacheJ)
+        ;   wp_cache_base_json(Settings, Method, stale,
+                               'cache entry did not rebuild', CacheJ),
+            Lookup = cache_miss(Settings, stale, CacheJ)
+        )
+    ;   wp_cache_base_json(Settings, Method, miss, 'no cache entry', CacheJ),
+        Lookup = cache_miss(Settings, miss, CacheJ)
+    ).
+
+wp_cache_load(File, Method, Text, Name,
+              cache_loaded(TaskText, CharterJson, Result)) :-
+    wp_cache_read(File, Entry),
+    Entry = bugyguard_cache(v1, Method, Text, TaskText, CharterJson, Data),
+    wp_cache_rebuild(Method, Name, TaskText, Data, Result),
+    Result = planned(_, _, _).
+
+wp_cache_read(File, Entry) :-
+    catch(setup_call_cleanup(open(File, read, S),
+                             read_term(S, T, []),
+                             close(S)),
+          _, fail),
+    nonvar(T),
+    T \== end_of_file,
+    Entry = T.
+
+wp_cache_rebuild(derive, _Name, TaskText, concepts(Cs), Result) :- !,
+    (   Cs \== [],
+        catch(dv_task_signature(TaskText, sig(F, _, _)), _, fail),
+        catch(program_rebuild(F, Cs, [edges(true)], R0), _, fail)
+    ->  (   R0 = planned(P, Sheets, _Reached)
+        ->  wp_plan_check(P, Sheets, Result)
+        ;   Result = failed(['cache concepts did not rebuild'])
+        )
+    ;   Result = failed(['cache concepts did not rebuild'])
+    ).
+wp_cache_rebuild(plan, Name, _TaskText, sheets(Sheets), Result) :- !,
+    (   Sheets \== [],
+        catch(plan_program(Name, Sheets, P, Err0), _, fail)
+    ->  (   Err0 \== []
+        ->  Result = failed(Err0)
+        ;   wp_plan_check(P, Sheets, Result)
+        )
+    ;   Result = failed(['cache sheets did not build'])
+    ).
+wp_cache_rebuild(_, _, _, _, failed(['cache entry has an unknown method'])).
+
+wp_plan_check(Program, Sheets, Result) :-
+    catch(plan_examples(Program, Sheets, Ms), _, Ms = [error(cache_examples)]),
+    (   Ms \== []
+    ->  wp_mismatch_atoms(Ms, Ts),
+        Result = failed(Ts)
+    ;   catch(plan_edges(Program, Sheets, [], Es), _, Es = [error(cache_edges)]),
+        (   Es \== []
+        ->  Result = failed(Es)
+        ;   Result = planned(Program, Sheets, [round(cache, [])])
+        )
+    ).
+
+wp_cache_store(Settings, Method, Text, TaskText, CharterJson,
+               Result, Data, PrevStatus, CacheJ) :-
+    Settings = cs(On, Dir, _Key, File, Refresh),
+    (   On == false
+    ->  wp_cache_base_json(Settings, Method, off, 'cache disabled', CacheJ)
+    ;   Result = planned(_, Sheets, _),
+        wp_cache_data(Method, Sheets, Data, DataOk)
+    ->  wp_ensure_dir(Dir),
+        Entry = bugyguard_cache(v1, Method, Text, TaskText,
+                                CharterJson, DataOk),
+        (   catch(wp_cache_write(File, Entry), _, fail)
+        ->  wp_cache_note(Refresh, PrevStatus, Note),
+            wp_cache_base_json(Settings, Method, written, Note, CacheJ)
+        ;   wp_cache_base_json(Settings, Method, write_failed,
+                               'cache file could not be written', CacheJ)
+        )
+    ;   wp_cache_base_json(Settings, Method, miss,
+                           'nothing verified to cache', CacheJ)
+    ).
+
+wp_cache_data(plan, Sheets, _Data, sheets(Sheets)) :- Sheets \== [].
+wp_cache_data(derive, _Sheets, concepts(Cs), concepts(Cs)) :- Cs \== [].
+
+wp_cache_note(true, _, 'refreshed') :- !.
+wp_cache_note(_, stale, 'stale cache replaced') :- !.
+wp_cache_note(_, _, 'stored').
+
+wp_cache_write(File, Entry) :-
+    atom_concat(File, '.tmp', Tmp),
+    setup_call_cleanup(open(Tmp, write, S),
+        ( writeq(S, Entry), write(S, '.'), nl(S) ),
+        close(S)),
+    (   catch(rename_file(Tmp, File), _, fail)
+    ->  true
+    ;   read_file_to_codes(Tmp, Codes),
+        write_file_from_codes(File, Codes),
+        catch(delete_file(Tmp), _, true)
     ).
 
 %% ---- task charter extraction ------------------------------------------
@@ -323,8 +511,8 @@ wp_charter_task_text(Name, Params, Result, Desc, Text) :-
     format(atom(Text), '~w(~w) -> ~w: ~w', [Name, ArgText, Result, Desc]).
 
 wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
-                 Targets, Out, WriteDir, Replace, UsageJson, ModelSec,
-                 TStart, Report) :-
+                 Targets, Out, WriteDir, Replace, TestCmd, TestTimeout,
+                 CacheJson, Source, UsageJson, ModelSec, TStart, Report) :-
     wp_program_text(Program, ProgramText),
     wp_program_functions(Program, Fns),
     (   catch(program_check(Program, CheckErrs), _, CheckErrs = ['program_check raised']) ),
@@ -350,16 +538,19 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                         WorkspaceWrongs),
     wp_execute_targets(Targets, Program, Calls, Refs, Out,
                        ExecRows, ExecPass, ExecWrongs),
+    wp_run_test_cmd(TestCmd, TestTimeout, WriteDir, Out,
+                    TestJson, TestPass, TestWrongs),
     wp_bool_json(ExecPass, ExecPassJ),
     ExecutionJson = json([stage-execution, pass-ExecPassJ,
                           calls-NExamples, targets-ExecRows,
                           wrong_cases-ExecWrongs]),
     (   ProofPass == true, ExecPass == true, WorkspacePass == true,
-        ConflictRows == []
+        TestPass == true, ConflictRows == []
     ->  AllPass = true
     ;   AllPass = false
     ),
-    append(ExecWrongs, WorkspaceWrongs, AllWrongs),
+    append(ExecWrongs, WorkspaceWrongs, AllWrongs0),
+    append(AllWrongs0, TestWrongs, AllWrongs),
     wp_save_wrongs(Out, AllWrongs, SavedWrongs),
     length(SavedWrongs, NCes),
     AnalysisJson = json([preserved-SavedWrongs,
@@ -371,23 +562,28 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms, EvidenceJson),
     wp_bool_json(WorkspacePass, WorkspacePassJ),
     wp_bool_json(Replace, ReplaceJ),
+    wp_bool_json(TestPass, TestPassJ),
     wp_quality_pass_json(AllPass, PassJ),
     QualityJson = json([
         pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
-        execution_pass-ExecPassJ, examples-NExamples,
+        execution_pass-ExecPassJ, knowledge_source-Source,
+        examples-NExamples,
         transformations-SourceRows, execution-ExecRows,
         written-WrittenRows, write_dir-WriteDir,
         applied-AppliedRows, conflicts-ConflictRows,
         replace-ReplaceJ,
         workspace_verification-WorkspaceRows,
         workspace_pass-WorkspacePassJ,
+        test-TestJson, test_pass-TestPassJ,
+        cache-CacheJson,
         evidence-EvidenceJson, model_seconds-ModelSec
     ]),
     get_time(TEnd),
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
-    KnowledgeJson = json([task-Text, method-Method, source-model,
-                          rounds-LogJson, usage-UsageJson]),
+    KnowledgeJson = json([task-Text, method-Method, source-Source,
+                          cache-CacheJson, rounds-LogJson,
+                          usage-UsageJson]),
     length(Sheets, NSheets),
     atom_length(ProgramText, NChars),
     FormalJson = json([task-Text, method-Method, program-ProgramText,
@@ -406,22 +602,27 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                   pass-WorkspacePassJ, targets-WorkspaceRows,
                   wrong_cases-WorkspaceWrongs])),
         wp_write_json_file(Out, 'counterexample_analysis.json', AnalysisJson),
+        wp_write_json_file(Out, 'tests.json', TestJson),
+        wp_write_json_file(Out, 'cache.json', CacheJson),
         wp_write_json_file(Out, 'evidence.json', EvidenceJson),
         wp_write_json_file(Out, 'report.json',
-            json([task-Text, method-Method, quality-QualityJson,
+            json([task-Text, method-Method, source-Source,
+                  quality-QualityJson,
                   tokens-UsageJson, total_seconds-TotalSec,
                   artifacts-json([knowledge-'knowledge.json',
                       formal_representation-'formal_representation.json',
                       transformations-'transformations.json',
                       proof-'proof.json', execution-'execution.json',
                       workspace_verification-'workspace_verification.json',
+                      tests-'tests.json', tests_log-'tests.log',
+                      cache-'cache.json',
                       evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       patches-'patches/',
                       counterexample_analysis-'counterexample_analysis.json'])]))
     ),
     ( Out == '' -> OutS = '' ; OutS = Out ),
-    Report = wp_report(AllPass, QualityJson, UsageJson, 'model', TotalSec, OutS).
+    Report = wp_report(AllPass, QualityJson, UsageJson, Source, TotalSec, OutS).
 
 wp_quality_pass_json(true, @(true)) :- !.
 wp_quality_pass_json(false, @(false)).
@@ -429,8 +630,8 @@ wp_quality_pass_json(false, @(false)).
 wp_bool_json(true, @(true)) :- !.
 wp_bool_json(false, @(false)).
 
-wp_stage_failed(Method, Text, Faults, LogJson, Out, UsageJson,
-                _ModelSec, TStart, Report) :-
+wp_stage_failed(Method, Text, Faults, LogJson, Out, CacheJson, Source,
+                UsageJson, _ModelSec, TStart, Report) :-
     length(LogJson, NRounds),
     ProofJson = json([stage-proof, pass- @(false), planned- @(false),
                       faults-Faults, rounds-LogJson]),
@@ -450,15 +651,21 @@ wp_stage_failed(Method, Text, Faults, LogJson, Out, UsageJson,
                          count-NSaved,
                          repairs_in_knowledge_rounds-LogJson]),
     wp_evidence_failed(Faults, EvidenceJson),
+    TestJson = json([configured- @(false), pass- @(false), command-'',
+                     dir-'', exit-0, log-'', timeout_ms-0]),
     QualityJson = json([pass- @(false), planned- @(false),
                         proof_pass- @(false), execution_pass- @(false),
+                        knowledge_source-Source,
+                        test-TestJson, test_pass- @(false),
+                        cache-CacheJson,
                         faults-Faults, evidence-EvidenceJson]),
     get_time(TEnd),
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
-    KnowledgeJson = json([task-Text, method-Method, source-model,
-                          planned- @(false), rounds-LogJson,
-                          faults-Faults, usage-UsageJson]),
+    KnowledgeJson = json([task-Text, method-Method, source-Source,
+                          cache-CacheJson, planned- @(false),
+                          rounds-LogJson, faults-Faults,
+                          usage-UsageJson]),
     FormalJson = json([task-Text, method-Method, planned- @(false),
                        faults-Faults]),
     TransformJson = json([stage-transformations, targets-[], faults-Faults]),
@@ -470,20 +677,25 @@ wp_stage_failed(Method, Text, Faults, LogJson, Out, UsageJson,
         wp_write_json_file(Out, 'proof.json', ProofJson),
         wp_write_json_file(Out, 'execution.json', ExecutionJson),
         wp_write_json_file(Out, 'counterexample_analysis.json', AnalysisJson),
+        wp_write_json_file(Out, 'tests.json', TestJson),
+        wp_write_json_file(Out, 'cache.json', CacheJson),
         wp_write_json_file(Out, 'evidence.json', EvidenceJson),
         wp_write_json_file(Out, 'report.json',
-            json([task-Text, method-Method, quality-QualityJson,
+            json([task-Text, method-Method, source-Source,
+                  quality-QualityJson,
                   tokens-UsageJson, total_seconds-TotalSec,
                   artifacts-json([knowledge-'knowledge.json',
                       formal_representation-'formal_representation.json',
                       transformations-'transformations.json',
                       proof-'proof.json', execution-'execution.json',
+                      tests-'tests.json', tests_log-'tests.log',
+                      cache-'cache.json',
                       evidence-'evidence.json',
                       counterexamples-'counterexamples/',
                       counterexample_analysis-'counterexample_analysis.json'])]))
     ),
     ( Out == '' -> OutS = '' ; OutS = Out ),
-    Report = wp_report(false, QualityJson, UsageJson, 'model', TotalSec, OutS).
+    Report = wp_report(false, QualityJson, UsageJson, Source, TotalSec, OutS).
 
 %% ---- helpers for stages ------------------------------------------------
 
@@ -884,13 +1096,48 @@ take_until_slash([], []).
 wp_pass_json(true, @(true)) :- !.
 wp_pass_json(false, @(false)).
 
+%% ---- external test command ---------------------------------------------
+
+wp_run_test_cmd('', _Timeout, _WriteDir, _Out,
+                json([configured- @(false), pass- @(true), command-'',
+                      dir-'', exit-0, log-'', timeout_ms-0]),
+                true, []) :- !.
+wp_run_test_cmd(Cmd0, Timeout, WriteDir, Out, TestJson, Pass, Wrongs) :-
+    wp_atom_norm(Cmd0, Cmd),
+    Cmd \== '',
+    (   WriteDir \== '' -> Dir = WriteDir
+    ;   Out \== '' -> Dir = Out
+    ;   Dir = '.'
+    ),
+    (   Out \== '' -> wp_file(Out, 'tests.log', LogPath)
+    ;   LogPath = ''
+    ),
+    codegen_shell_quote(Dir, QDir),
+    (   LogPath \== ''
+    ->  codegen_shell_quote(LogPath, QLog),
+        format(atom(FullCmd), '( cd ~w && ~w ) > ~w 2>&1',
+               [QDir, Cmd, QLog])
+    ;   format(atom(FullCmd), '( cd ~w && ~w ) 2>&1', [QDir, Cmd])
+    ),
+    catch(proc_run(FullCmd, Timeout, _OutCodes, Exit0), E, Exit0 = error(E)),
+    (   integer(Exit0) -> Exit = Exit0 ; format(atom(Exit), '~w', [Exit0]) ),
+    (   Exit == 0 -> Pass = true ; Pass = false ),
+    wp_bool_json(Pass, PassJ),
+    TestJson = json([configured- @(true), pass-PassJ, command-Cmd,
+                     dir-Dir, exit-Exit, log-LogPath, timeout_ms-Timeout]),
+    (   Pass == true
+    ->  Wrongs = []
+    ;   format(atom(W), 'test command failed with exit ~w', [Exit]),
+        Wrongs = [W]
+    ).
+
 %% ---- safe replace / history -------------------------------------------
 
 wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.5.0').
+wp_tool_version('0.6.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),
@@ -907,11 +1154,15 @@ wp_history_append(Text, Options, Report) :-
         wp_json_get(Evidence, counts, json([]), EvCounts),
         wp_json_get(Quality, applied, [], Applied),
         wp_json_get(Quality, conflicts, [], Conflicts),
+        wp_json_get(Quality, cache, json([]), CacheJ),
+        wp_json_get(CacheJ, status, none, CacheStatus),
+        wp_json_get(Quality, test_pass, @(false), TestPass),
         length(Applied, NApplied),
         length(Conflicts, NConflicts),
         wp_bool_json(Pass, PassJ),
         Entry = json([ts-Now, tool-bugyguard, version-Version, pass-PassJ,
-                      source-Source, task-Text, planned-Planned,
+                      source-Source, cache_status-CacheStatus,
+                      test_pass-TestPass, task-Text, planned-Planned,
                       proof_pass-ProofPass, execution_pass-ExecPass,
                       workspace_pass-WsPass, evidence_counts-EvCounts,
                       applied_count-NApplied, conflict_count-NConflicts,

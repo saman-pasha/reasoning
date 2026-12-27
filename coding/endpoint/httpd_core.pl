@@ -3700,23 +3700,33 @@ ep_code_run(Body, ResponseJson) :-
     ep_code_write_dir(Body, WriteDir),
     ep_code_charter(Body, Charter),
     ep_code_replace(Body, Replace),
+    ep_code_cache(Body, Cache, Refresh),
+    ep_code_test(Body, TestCmd, TestTimeout),
     ep_restate_backend,
     ep_code_out_dir(Dir),
     Options = [out(Dir), method(Method), repairs(Repairs),
                targets(Targets), name(Name), write_dir(WriteDir),
-               charter(Charter), replace(Replace)],
+               charter(Charter), replace(Replace),
+               cache(Cache), refresh_cache(Refresh),
+               test_cmd(TestCmd), test_timeout(TestTimeout)],
     workflow_prompt_run(Prompt, Options, Report),
-    Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
+    Report = wp_report(Pass, Quality, Usage, ReportSource, TotalSec, _Out),
     ep_code_get(Quality, transformations, [], TransRows),
     ep_code_get(Quality, written, [], Written),
     ep_code_get(Quality, applied, [], Applied),
     ep_code_get(Quality, conflicts, [], Conflicts),
+    ep_code_get(Quality, cache, json([]), CacheOut),
+    ep_code_get(Quality, test_pass, @(false), TestPassOut),
+    ep_code_get(Quality, test, json([]), TestOut),
     ep_code_files(TransRows, Files),
     ep_code_read_json(Dir, 'charter.json', CharterOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.5.0',
+    ResponseJson = json([tool-bugyguard, version-'0.6.0',
                          ok-PassJ, prompt-Prompt, method-Method,
+                         knowledge_source-ReportSource,
+                         cache-CacheOut, test_pass-TestPassOut,
+                         test-TestOut,
                          quality-Quality, tokens-Usage,
                          total_seconds-TotalSec, artifacts-Dir,
                          write_dir-WriteDir, replace-ReplaceJ,
@@ -3789,6 +3799,32 @@ ep_code_replace(Body, Replace) :-
     (   ep_json_get(Body, replace, R)
     ->  ep_code_bool(R, Replace)
     ;   Replace = false
+    ).
+
+ep_code_cache(Body, Cache, Refresh) :-
+    (   ep_json_get(Body, cache, C0)
+    ->  ep_code_bool(C0, Cb)
+    ;   Cb = true
+    ),
+    ( Cb == true -> Cache = auto ; Cache = off ),
+    (   ep_json_get(Body, refresh_cache, R0)
+    ->  ep_code_bool(R0, Refresh)
+    ;   Refresh = false
+    ).
+
+ep_code_test(Body, Cmd, Timeout) :-
+    (   ep_json_get(Body, test_cmd, C0),
+        ( atom(C0) -> Cmd = C0
+        ; string(C0) -> atom_string(Cmd, C0)
+        ; fail
+        )
+    ->  true
+    ;   Cmd = ''
+    ),
+    (   ep_json_get(Body, test_timeout, T0),
+        integer(T0), T0 > 0
+    ->  Timeout = T0
+    ;   Timeout = 120000
     ).
 
 ep_code_bool(@(true), true) :- !.

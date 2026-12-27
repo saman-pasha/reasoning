@@ -750,6 +750,31 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   file caused a conflict (ok false, file preserved), `replace: true`
   replaced it with a diff patch (ok true, applied 1) and history recorded
   all three runs.
+- **Bugyguard verified knowledge cache (VP-6, 2026-12-28)**: after a
+  successful prompt workflow run, bugyguard stores the verified plans
+  (method A sheets or method B concepts) in a content-hash cache under
+  `~/.local/state/bugyguard/cache/` (override `BUGYGUARD_CACHE_DIR` /
+  `cache_dir(Dir)` / `--cache-dir`; disable with `cache(off)` /
+  `--no-cache`; force a new model run with `refresh_cache(true)` /
+  `--refresh-cache`; endpoint `"cache": false` and `"refresh_cache": true`).
+  A cache hit rebuilds and rechecks the program with zero model calls,
+  reports `knowledge_source: cache`, `cache.status: hit`, writes `cache.json`,
+  and records `cache_status` in history; stale/corrupt entries fall back to
+  the model and are replaced. Live endpoint check
+  (`~/cocolog-bench/bugyguard-cache-20261228-005657/`): first `is_positive`
+  derive used the model (1 call, cache `written`), repeat hit the cache
+  (`source: cache`, 0 calls, 0.05 s), `cache: false` used the model again
+  (cache `off`).
+- **Bugyguard external test oracle (VP-7, 2026-12-28)**: `test_cmd(Cmd)` /
+  endpoint `"test_cmd"` / `--test-cmd CMD` runs a shell command in the
+  workspace after apply; the exit status, command, directory, timeout and
+  log are reported in `quality.test` / `quality.test_pass`, artifacts
+  `tests.json` and `tests.log`, endpoint top-level `test`/`test_pass`, and
+  history; a failure makes overall pass false and is preserved under
+  `counterexamples/`. Live endpoint check: passing command `test_pass: true,
+  exit: 0`; failing command `test_pass: false, exit: 5`, `ok: false`, with
+  `tests.log`/`tests.json` written. Test `test/workflow.pl` covers cache
+  hit/refresh/off/stale/free-form and passing/failing test commands.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

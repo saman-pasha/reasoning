@@ -36,13 +36,22 @@ only for knowledge acquisition. Example and fields are in
 `transformations.json`, `proof.json`, `execution.json`, `counterexamples/`,
 `evidence.json`, `workspace_verification.json` (when `--write-dir` is set),
 `patches/` (unified diffs when `--replace` overwrites a workspace file),
-`counterexample_analysis.json`, `report.json`, and the source files for the
-requested targets (`--targets cocolog,python,c`). `evidence.json` records fact
-statuses `proposed`/`supported`/`verified`/`rejected`. A caller can supply a
-task charter with `--charter-file FILE` (or `charter(Json)` in Cocolog) to
-skip model charter extraction. Workspace writes are conflict-safe: a
-differing existing file is reported as a conflict and left untouched unless
-`--replace` is given; unchanged files are `same`. Runs append a JSON line to
+`tests.json` / `tests.log` (external test command), `cache.json` (verified
+knowledge cache status), `counterexample_analysis.json`, `report.json`, and
+the source files for the requested targets (`--targets cocolog,python,c`).
+`evidence.json` records fact statuses `proposed`/`supported`/`verified`/
+`rejected`. A caller can supply a task charter with `--charter-file FILE` (or
+`charter(Json)` in Cocolog) to skip model charter extraction. Workspace
+writes are conflict-safe: a differing existing file is reported as a conflict
+and left untouched unless `--replace` is given; unchanged files are `same`.
+Verified plans are cached under `~/.local/state/bugyguard/cache/` (override
+`BUGYGUARD_CACHE_DIR` / `cache_dir(Dir)` / `--cache-dir`, disable with
+`cache(off)` / `--no-cache`, force with `refresh_cache(true)` /
+`--refresh-cache`); a cache hit rebuilds and rechecks the program with zero
+model calls and reports `knowledge_source=cache`. `test_cmd(Cmd)` /
+`--test-cmd CMD` runs a shell command in the workspace after apply (timeout
+`test_timeout(Ms)` / `--test-timeout`); its exit status is `test_pass` and a
+failure is preserved as a counterexample. Runs append a JSON line to
 `~/.local/state/bugyguard/history.jsonl` (`--history-file FILE` to override,
 `--no-history` to disable; `BUGYGUARD_HISTORY` env works too).
 
