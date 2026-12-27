@@ -386,7 +386,10 @@ source repo-task closure's `patch_apply_dir` or the repo root),
 `review_source` (default true; requires the source run to pass independent
 review before touching the target; false bypasses and records it skipped),
 `test_cmd`, `acceptance`, `commit_message`, `rollback_on_failure`,
-`timeout_ms` and `revision`. The route snapshots touched files under `backup/`, runs
+`timeout_ms`, `revision`, and `regressions` / `regression` with
+`regression_file` and optional `task_id` (load/replay stored failing checks
+for the target repo/task id and record new failures in the persistent JSONL
+regression store). The route snapshots touched files under `backup/`, runs
 `git apply --check` and `git apply`, verifies applied files against source
 workspace files, runs tests/acceptance through the acceptance wrapper,
 commits on success, and rolls back on failure when requested. Reply:
@@ -394,11 +397,11 @@ commits on success, and rolls back on failure when requested. Reply:
 `apply_dir`, `workspace`, `revision_before`/`revision_after`,
 `branch_before`/`branch_after`, `files`, `applied`, `verified`, `test_pass`,
 `test`, `acceptance`, `acceptance_pass`, `rolled_back`, `rollback`, `git`,
-`git_committed`, `source_review`, `source_review_required`, `error`,
-`quality`, `tokens`, `total_seconds`, `artifacts`.
+`git_committed`, `source_review`, `source_review_required`, `regressions`,
+`error`, `quality`, `tokens`, `total_seconds`, `artifacts`.
 Artifacts include `apply.json`, `report.json`, `source-review.json`,
-`tests.json`, `acceptance.json`, `git.json`, `rollback.json`, `backup.json`,
-`patch.json` and `changes.patch`.
+`regressions.json`, `tests.json`, `acceptance.json`, `git.json`,
+`rollback.json`, `backup.json`, `patch.json` and `changes.patch`.
 CLI equivalent: `coding/workflow/bugyguard_apply.pl -- --file SPEC.json`.
 
 ## Bugyguard benchmark campaign route: `POST /v1/bugyguard/bench`

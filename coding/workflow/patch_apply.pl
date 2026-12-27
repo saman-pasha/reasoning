@@ -19,6 +19,7 @@
 
 :- use_module('coding/workflow/repo_task.pl').
 :- use_module('coding/workflow/review.pl').
+:- use_module('coding/workflow/regression.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -65,7 +66,7 @@ pa_atom_value(X, A) :-
 pa_need(Goal, Msg) :-
     ( catch(Goal, _, fail) -> true ; throw(pa_error(Msg)) ).
 
-pa_build_plan(Spec, _Options, Out, Plan) :-
+pa_build_plan(Spec, Options, Out, Plan) :-
     ( Spec = json(_) -> true
     ; throw(pa_error('patch apply spec must be a JSON object')) ),
     pa_spec_atom(Spec, run, '', Run0),
@@ -110,8 +111,12 @@ pa_build_plan(Spec, _Options, Out, Plan) :-
     pa_spec_atom(Spec, commit_message, '', CommitMsg),
     rt_spec_timeout(Spec, Timeout),
     pa_spec_bool(Spec, rollback_on_failure, false, Rollback),
-    catch(rt_acceptance_checks(Spec, ExtraChecks), rt_error(EMsg),
+    catch(rt_acceptance_checks(Spec, ExtraChecks0), rt_error(EMsg),
           throw(pa_error(EMsg))),
+    pa_task_id(Spec, RunDir, TaskId),
+    catch(rg_setup(Spec, Options, Repo, TaskId, TestCmd, ExtraChecks0,
+                   ExtraChecks, RegInfo),
+          rg_error(RMsg), throw(pa_error(RMsg))),
     rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
     pa_spec_bool(Spec, review_source, true, Review0),
     pa_spec_bool(Spec, require_review, Review0, ReviewRequired),
@@ -129,7 +134,23 @@ pa_build_plan(Spec, _Options, Out, Plan) :-
     Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
                    PatchFileOut, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
-                   Rollback, SourceReviewJson, ReqJ).
+                   Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId).
+
+pa_task_id(Spec, RunDir, TaskId) :-
+    pa_spec_atom(Spec, task_id, '', T0),
+    (   T0 \== ''
+    ->  TaskId = T0
+    ;   wp_file(RunDir, 'task.json', TaskFile),
+        (   exists_file(TaskFile),
+            catch(pa_read_json_file(TaskFile, TaskJ), _, fail),
+            TaskJ = json(_),
+            wp_json_get(TaskJ, task_id, '', T1),
+            pa_atom_value(T1, T2),
+            T2 \== ''
+        ->  TaskId = T2
+        ;   TaskId = apply
+        )
+    ).
 
 pa_spec_bool(Spec, Key, Default, B) :-
     ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).
@@ -265,7 +286,7 @@ pa_run_plan(Plan, Out, T0, Report) :-
     Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
                    PatchFile, GitBefore, WpGitBefore, Snapshots, FileRows,
                    TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
-                   Rollback, SourceReviewJson, ReqJ),
+                   Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId),
     pa_do_apply(PatchFile, TargetDir, FileRows,
                 Applied, Verified, ApplyError, FileRowsOut),
     (   Applied == true, Verified == true
@@ -287,6 +308,19 @@ pa_run_plan(Plan, Out, T0, Report) :-
         TestsOk = false,
         ApplyOk = false,
         Error = ApplyError
+    ),
+    FakeRunInfo = json([regression-RegInfo]),
+    catch(rg_finalize(Out, Repo, TaskId, GitBefore, AcceptanceJson,
+                      FakeRunInfo), _, true),
+    wp_file(Out, 'regressions.json', RegFile),
+    (   catch(( read_file_to_codes(RegFile, RegCodes),
+                atom_codes(RegAtom, RegCodes),
+                json_parse(RegAtom, RegOut0),
+                RegOut0 = json(_) ), _, fail)
+    ->  RegOut = RegOut0
+    ;   RegOut = json([enabled- @(false), file-'', loaded-0,
+                      added-0, checks-[], recorded-0,
+                      recorded_commands-[]])
     ),
     ( ApplyOk == true, TestsOk == true -> BasePass = true
     ; BasePass = false
@@ -335,10 +369,12 @@ pa_run_plan(Plan, Out, T0, Report) :-
                       git_committed-GitCommittedJ,
                       source_review-SourceReviewJson,
                       source_review_required-ReqJ,
+                      regressions-RegOut,
                       tokens-Zero, total_seconds-TotalSec,
                       artifacts-json([apply-'apply.json',
                                       report-'report.json',
                                       source_review-'source-review.json',
+                                      regressions-'regressions.json',
                                       tests-'tests.json',
                                       tests_log-'tests.log',
                                       acceptance-'acceptance.json',
@@ -466,6 +502,9 @@ pa_fail_report(Out, T0, Msg, Report) :-
                      log-'', timeout_ms-0]),
     AcceptanceJson = json([configured- @(false), checks-[], count-0,
                            passed-0, failed-0, pass- @(false)]),
+    RegDefault = json([enabled- @(false), file-'', loaded-0,
+                       added-0, checks-[], recorded-0,
+                       recorded_commands-[]]),
     ApplyJson = json([tool-bugyguard, kind-'patch-apply',
                       pass- @(false), error-Msg,
                       source_run-'', repo-'', apply_dir-'', workspace-'',
@@ -478,11 +517,14 @@ pa_fail_report(Out, T0, Msg, Report) :-
                                           skipped- @(true),
                                           pass- @(false)]),
                       source_review_required- @(false),
+                      regressions-RegDefault,
                       tokens-Zero, total_seconds-TotalSec,
                       artifacts-json([apply-'apply.json',
-                                      report-'report.json'])]),
+                                      report-'report.json',
+                                      regressions-'regressions.json'])]),
     wp_write_json_file(Out, 'apply.json', ApplyJson),
     wp_write_json_file(Out, 'report.json', ApplyJson),
+    wp_write_json_file(Out, 'regressions.json', RegDefault),
     Report = wp_report(false, ApplyJson, Zero, patch_apply, TotalSec, Out).
 
 pa_history_append(Options, Report, Out) :-

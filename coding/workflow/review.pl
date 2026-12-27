@@ -159,12 +159,13 @@ rv_apply_checks(Dir, AJ, C0, C1) :-
     rv_add(C0, 'reported_pass', PB, 'apply pass flag', C2),
     rv_check_apply_consistency(AJ, C2, C3),
     rv_check_apply_source_review(Dir, AJ, C3, C4),
-    rv_check_apply_files(Dir, AJ, C4, C5),
-    rv_check_apply_tests(Dir, AJ, C5, C6),
-    rv_check_apply_acceptance(Dir, AJ, C6, C7),
-    rv_check_apply_git(Dir, AJ, C7, C8),
-    rv_check_apply_rollback(Dir, AJ, C8, C9),
-    rv_check_apply_artifacts(Dir, C9, C1).
+    rv_check_apply_regressions(Dir, AJ, C4, C5),
+    rv_check_apply_files(Dir, AJ, C5, C6),
+    rv_check_apply_tests(Dir, AJ, C6, C7),
+    rv_check_apply_acceptance(Dir, AJ, C7, C8),
+    rv_check_apply_git(Dir, AJ, C8, C9),
+    rv_check_apply_rollback(Dir, AJ, C9, C10),
+    rv_check_apply_artifacts(Dir, C10, C1).
 
 rv_check_apply_consistency(AJ, C0, C1) :-
     wp_json_get(AJ, pass, @(false), PassJ),
@@ -208,6 +209,41 @@ rv_check_apply_source_review(Dir, AJ, C0, C1) :-
         D = 'source review artifact missing, rejected, or disagrees with closure'
     ),
     rv_add(C0, 'source_review_artifact', B, D, C1).
+
+rv_check_apply_regressions(Dir, AJ, C0, C1) :-
+    rv_run_file(Dir, 'regressions.json', RF),
+    wp_json_get(AJ, regressions, json([]), TR),
+    (   rv_read_json(RF, RJ), RJ == TR, RJ = json(_),
+        wp_json_get(RJ, enabled, @(false), EnJ),
+        wp_json_get(RJ, loaded, -1, Loaded),
+        wp_json_get(RJ, added, -1, Added),
+        wp_json_get(RJ, recorded, -1, Recorded),
+        integer(Loaded), integer(Added), integer(Recorded),
+        Loaded >= 0, Added >= 0, Recorded >= 0,
+        wp_json_get(RJ, checks, [], Checks), is_list(Checks),
+        length(Checks, Added),
+        forall(member(C, Checks),
+               ( wp_json_get(C, command, '', Cmd), atom(Cmd), Cmd \== '',
+                 wp_json_get(C, expect_exit, -1, Ex), integer(Ex),
+                 wp_json_get(C, exit, -1, Ac), integer(Ac),
+                 wp_json_get(C, pass, @(false), PJ),
+                 ( PJ == @(true) ; PJ == @(false) )
+               )),
+        wp_json_get(RJ, recorded_commands, [], RCmds), is_list(RCmds),
+        length(RCmds, Recorded),
+        (   EnJ == @(false)
+        ->  Loaded =:= 0, Added =:= 0, Checks == []
+        ;   EnJ == @(true)
+        ),
+        (   wp_json_get(AJ, pass, @(false), @(true))
+        ->  forall(member(C, Checks),
+                   wp_json_get(C, pass, @(false), @(true)))
+        ;   true
+        )
+    ->  B = true, D = 'apply regressions artifact agrees with closure'
+    ;   B = false, D = 'apply regressions artifact missing, invalid, or disagrees'
+    ),
+    rv_add(C0, 'regressions_artifact', B, D, C1).
 
 rv_check_apply_files(Dir, AJ, C0, C1) :-
     rv_run_file(Dir, 'patch.json', PF),
@@ -325,7 +361,7 @@ rv_check_apply_artifacts(Dir, C0, C1) :-
             ( member(N, ['apply.json', 'report.json', 'tests.json',
                          'acceptance.json', 'git.json', 'rollback.json',
                          'backup.json', 'patch.json', 'changes.patch',
-                         'source-review.json']),
+                         'source-review.json', 'regressions.json']),
               rv_run_file(Dir, N, File),
               ( exists_file(File) -> Problem = none
               ; format(atom(Problem), 'missing ~w', [N]) ),

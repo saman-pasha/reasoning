@@ -1245,6 +1245,32 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   duplicates) and dry-run target remained clean/HEAD unchanged/file absent.
   Unit tests cover recording dedupe/replay pass/fail, disabled summary,
   closure/artifact consistency and review.
+- **Bugyguard regression-aware patch application (VP-34, 2026-12-28)**:
+  `workflow_patch_apply/3` supports `regressions: true` (alias
+  `regression`) and `regression_file`: it derives `task_id` from the spec or
+  the source repo-task `task.json` (else `apply`), loads matching stored
+  failing checks for the target repository/task id, appends them to the
+  acceptance matrix as `regression-N`, and records failing non-base checks
+  (deduped) back into the persistent JSONL store. `regressions.json` summary
+  (`enabled`, `file`, `loaded`, `added`, `checks`, `recorded`,
+  `recorded_commands`) is written into apply artifacts, embedded in
+  `apply.json`/endpoint response/CLI, and checked by apply review
+  `regressions_artifact` (closure equality, counts, accepted-run replay pass).
+  Tool version `0.28.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-apply-regression-20261228-025837/`): wrong-sheet
+  dry-run source patch applied with failing extra check + rollback + regressions
+  returned `ok: false`, `rolled_back: true`, `regressions` loaded 0/added
+  0/recorded 1, store gained one record for target repo, source task id
+  `B-APLY-REG-LIVE`, failing command expect 0/actual exit 1; replaying the
+  wrong patch without explicit acceptance returned `ok: false`,
+  `rolled_back: true`, loaded 1/added 1/recorded 0, `regression-1` exit 1/pass
+  false, store stayed one line; corrected-sheet patch apply with regressions
+  returned `ok: true`, `git_committed: true`, loaded 1/added 1/recorded 0,
+  `regression-1` exit 0/pass true, acceptance 2/2 pass, target file corrected
+  (`_rem(n, 2) == 0`), commit contained `src/positive_even.py`, target clean,
+  review accepted 13/13 including `regressions_artifact`, `files_artifact`,
+  `git_commit`, `apply_artifacts`. Unit tests cover record/dedupe, replay
+  pass/fail, rollback/cleanup, closure/artifact consistency and review.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
