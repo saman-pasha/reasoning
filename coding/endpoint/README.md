@@ -436,6 +436,28 @@ per-task/aggregate deltas or null), `error`, `tokens`, `total_seconds`,
 `rows.jsonl`, `runs/run-R/task-I/`. CLI equivalent:
 `coding/workflow/bugyguard_bench.pl -- --file SUITE.json`.
 
+## Bugyguard history ledger route: `POST /v1/bugyguard/history`
+
+Summarizes the bugyguard run history JSONL file:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/history \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{}'
+```
+
+Body: optional `file` (history JSONL; default
+`~/.local/state/bugyguard/history.jsonl` / `BUGYGUARD_HISTORY`) and `limit`
+(recent rows, default 10). Reply: `tool: bugyguard`, `kind: history`,
+`version`, `ok`, `file`, `file_exists`, `entries`, `invalid`, `passed`,
+`failed`, `metrics` (calls/prompt_tokens/completion_tokens/model_seconds/
+total_seconds), `cache` and `sources` counts, `kinds` aggregates,
+`review`, `repairs`, `regressions`, `recent` rows, `total_seconds`,
+`artifacts`, `history_file` (`history.json`). CLI equivalent:
+`coding/workflow/bugyguard_history.pl -- [--file FILE] [--out DIR]
+[--limit N]`.
+
 ## Connect OpenCode
 
 Copy `config/opencode.json` to `~/.config/opencode/opencode.json` for every

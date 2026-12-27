@@ -813,7 +813,7 @@ cb_history_append(Options, Report, Out) :-
     wp_history_file(Options, File),
     (   memberchk(File, [off, no, false])
     ->  true
-    ;   Report = wp_report(Pass, Q, _, _, TotalSec, Out),
+    ;   Report = wp_report(Pass, Q, Usage, _, TotalSec, Out),
         get_time(Now),
         wp_tool_version(Version),
         wp_json_get(Q, name, '', Name),
@@ -826,7 +826,8 @@ cb_history_append(Options, Report, Out) :-
                          version-Version, pass-PJ, name-Name,
                          repeat-Repeat, total_tasks-Total,
                          passed-Passed, failed-Failed,
-                         seconds-TotalSec, artifacts-Out]), Codes),
+                         tokens-Usage, seconds-TotalSec,
+                         artifacts-Out]), Codes),
         append(Codes, [10], Cs),
         wp_ensure_parent_dir(File),
         catch(append_file_from_codes(File, Cs), _, true)

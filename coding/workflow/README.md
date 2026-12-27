@@ -187,6 +187,19 @@ pass/tokens/seconds/cases deltas. CLI:
 [--baseline FILE] [--no-review] [--out DIR]`; endpoint:
 `POST /v1/bugyguard/bench`.
 
+Run history ledger: `coding/workflow/history.pl`
+(`workflow_history_run/2`) reads the history JSONL file (default
+`~/.local/state/bugyguard/history.jsonl`, env `BUGYGUARD_HISTORY`, or
+`history_file`/`--file`) and summarizes entries, invalid lines, pass/fail,
+calls/prompt/completion tokens, model/total seconds, cache/source counts,
+per-kind aggregates (with averages/cache hits), review/repair/regression
+totals and recent rows. Writes `history.json`. CLI:
+`coding/workflow/bugyguard_history.pl -- [--file FILE] [--out DIR]
+[--limit N]`; endpoint: `POST /v1/bugyguard/history`. Repository task runs
+append a `kind: repo-task` history record (task id, objective, dry-run/test/
+acceptance/review/repair/regression/git/tokens/seconds); prompt history
+records `kind: prompt`.
+
 Patch application: `coding/workflow/patch_apply.pl`
 (`workflow_patch_apply/3`) applies a source run's `changes.patch` to a clean
 target git repository. By default the source run must pass independent review

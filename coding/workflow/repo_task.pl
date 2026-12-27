@@ -61,6 +61,52 @@ workflow_repo_task_run(Spec, Options, Report) :-
                            RunInfo, TStart, Pass, Report)
         ;   Report = Report0
         )
+    ),
+    rt_repo_history_append(Options, Report, Out).
+
+rt_repo_history_append(Options, Report, Out) :-
+    wp_history_file(Options, File),
+    (   memberchk(File, [off, no, false])
+    ->  true
+    ;   Report = wp_report(Pass, Q, Usage, _Src, TotalSec, Out),
+        get_time(Now),
+        wp_tool_version(Version),
+        wp_bool_json(Pass, PassJ),
+        wp_json_get(Q, task_id, '', Id),
+        wp_json_get(Q, objective, '', Obj),
+        wp_json_get(Q, dry_run, @(false), DryJ),
+        wp_json_get(Q, test_pass, @(false), TestPass),
+        wp_json_get(Q, acceptance_pass, @(false), AccPass),
+        wp_json_get(Q, rolled_back, @(false), RolledBack),
+        wp_json_get(Q, git_committed, @(false), GitCommitted),
+        wp_json_get(Q, git, json([]), GitJ),
+        wp_json_get(GitJ, head_after, '', HeadAfter),
+        ( GitCommitted == @(true) -> CommitHash = HeadAfter ; CommitHash = '' ),
+        wp_json_get(Q, review, @(null), ReviewOut),
+        wp_json_get(Q, repairs, json([]), RepJ),
+        wp_json_get(RepJ, requested, 0, RepReq),
+        wp_json_get(RepJ, used, 0, RepUsed),
+        wp_json_get(Q, regressions, json([]), RegJ),
+        wp_json_get(RegJ, loaded, 0, RegLoaded),
+        wp_json_get(RegJ, added, 0, RegAdded),
+        wp_json_get(RegJ, recorded, 0, RegRecorded),
+        wp_json_get(Q, error, '', Err),
+        Entry = json([ts-Now, tool-bugyguard, kind-'repo-task',
+                      version-Version, pass-PassJ, task_id-Id,
+                      objective-Obj, dry_run-DryJ, test_pass-TestPass,
+                      acceptance_pass-AccPass, rolled_back-RolledBack,
+                      git_committed-GitCommitted,
+                      commit_hash-CommitHash, review-ReviewOut,
+                      repairs_requested-RepReq, repairs_used-RepUsed,
+                      regressions_loaded-RegLoaded,
+                      regressions_added-RegAdded,
+                      regressions_recorded-RegRecorded,
+                      tokens-Usage, seconds-TotalSec,
+                      artifacts-Out, error-Err]),
+        wp_ensure_parent_dir(File),
+        json_codes(Entry, Codes),
+        append(Codes, [10], Cs),
+        catch(append_file_from_codes(File, Cs), _, true)
     ).
 
 rt_run_attempt(Ctx, Out, AttemptNo, Left, AccRev, Used, PriorUsage, Result) :-

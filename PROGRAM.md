@@ -1271,6 +1271,33 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   review accepted 13/13 including `regressions_artifact`, `files_artifact`,
   `git_commit`, `apply_artifacts`. Unit tests cover record/dedupe, replay
   pass/fail, rollback/cleanup, closure/artifact consistency and review.
+- **Bugyguard run history ledger and metrics endpoint (VP-35, 2026-12-28)**:
+  `coding/workflow/history.pl` (`workflow_history_run/2`) reads the bugyguard
+  history JSONL file (default `~/.local/state/bugyguard/history.jsonl`, env
+  `BUGYGUARD_HISTORY`, or `history_file`/`--file`) and summarizes entries by
+  kind: valid/invalid lines, pass/fail, calls/prompt/completion tokens, model
+  and total seconds, cache-status and source counts, per-kind aggregates with
+  averages and cache hits, review requested/accepted/rejected, repairs used,
+  regression loaded/added/recorded totals, and recent rows (limit). Writes
+  `history.json`; CLI `bugyguard_history.pl -- [--file FILE] [--out DIR]
+  [--limit N]`; endpoint `POST /v1/bugyguard/history` (body optional `file`,
+  `limit`). Repository task runs append their own `kind: repo-task` history
+  entries (task id, objective, dry-run/test/acceptance/review/repair/
+  regression/git/tokens/seconds), prompt history records `kind: prompt`, and
+  apply/campaign entries include token/regression fields. Tool version
+  `0.29.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-history-20261228-030354/`): explicit synthetic
+  history with one invalid line returned `ok: true`, `kind: history`,
+  `version: 0.29.0`, entries 5, invalid 1, passed 4, failed 1, metrics calls 4
+  / prompt 160 / completion 280 / model 9.5s / total 15.5s, kinds bundle/
+  campaign/patch-apply/prompt/repo-task each 1, review 1 requested/1
+  accepted, repairs used 1, regressions loaded/added 3/3/recorded 0,
+  recent campaign/patch-apply/bundle, cache hit1/none4, sources model1/
+  bundle1/unknown3, `history.json` artifact written with entries 5; default
+  history request returned `ok: true`, file exists, entries 3, invalid 0,
+  one kind and recent length 1. Unit tests cover synthetic ledger counts/
+  totals/cache/sources/kinds/recent/review/repairs/regressions/artifact,
+  missing-file empty history, repo task history append, CLI run and parser.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

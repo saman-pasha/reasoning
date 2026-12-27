@@ -2536,7 +2536,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.28.0').
+wp_tool_version('0.29.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),
@@ -2563,7 +2563,8 @@ wp_history_append(Text, Options, Report) :-
         length(Applied, NApplied),
         length(Conflicts, NConflicts),
         wp_bool_json(Pass, PassJ),
-        Entry = json([ts-Now, tool-bugyguard, version-Version, pass-PassJ,
+        Entry = json([ts-Now, tool-bugyguard, kind-prompt,
+                      version-Version, pass-PassJ,
                       source-Source, cache_status-CacheStatus,
                       test_pass-TestPass, rolled_back-RolledBack,
                       git_committed-GitCommitted,
