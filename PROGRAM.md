@@ -1975,6 +1975,17 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `regressions_artifact` passed; manifest verify `ok: true` verified 55;
   regression replay `ok: true` 1/1; failing task `ok: false`, rolled_back
   true, git_committed false, new file absent, HEAD unchanged and repo clean.
+- **Bugyguard default-model free-form live validation (VP-61,
+  2026-12-28)**: rechecked a free-form prompt with the default
+  `bonsai-9b-q2` backend through `POST /v1/bugyguard/code` (method derive,
+  no supplied sheets, repairs 2, cache off): `Write a Python function
+  is_even that takes an integer n and returns true when n is even, false
+  otherwise.` returned `ok: true`, `version: 0.54.0`, method derive,
+  knowledge_source model, 2 model calls (2,288 prompt + 1,285 completion
+  tokens, 33.19 model seconds; 33.22 s total), proof/execution/workspace/
+  test all true, generated `is_even.py` and passed external Python checks
+  for 2->true, 3->false, 0->true, -4->true, -5->false. Evidence:
+  `~/cocolog-bench/bugyguard-default-model-20261228-050948/`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
@@ -2027,9 +2038,10 @@ Hardening progress (VP-60, 2026-12-28): the full endpoint test suite is green
 restatement name-collision bug is fixed, and a real multi-file Python package
 task passed unittest discovery, review-gated commit, regression load/replay,
 manifest sealing/verification, independent review and failed-change rollback
-with live endpoint evidence. Still open from this assessment: default-model
-free-form robustness, repeated E-vs-M benchmark evidence, interruption/tamper
-recovery proof and documented limits.
+with live endpoint evidence. Default-model free-form was revalidated on
+`is_even` (VP-61) and earlier `is_positive`; still open from this assessment:
+repeated E-vs-M benchmark evidence, interruption/tamper recovery proof and
+documented limits.
 
 ### First vertical-slice task charter — B-VS1
 
