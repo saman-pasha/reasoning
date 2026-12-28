@@ -873,6 +873,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                        ExecRows, ExecPass, ExecWrongs),
     wp_run_test_cmd(TestCmd, TestTimeout, WriteDir, Out,
                     TestJson, TestPass, TestWrongs),
+    wp_test_status(TestJson, TestStatus, TestOk),
     wp_bool_json(ExecPass, ExecPassJ),
     ExecutionJson = json([stage-execution, pass-ExecPassJ,
                           calls-NCases, examples-NExamples,
@@ -883,7 +884,7 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
                           targets-ExecRows,
                           wrong_cases-ExecWrongs]),
     (   ProofPass == true, ExecPass == true, WorkspacePass == true,
-        TestPass == true, ConflictRows == []
+        TestOk == true, ConflictRows == []
     ->  BasePass = true
     ;   BasePass = false
     ),
@@ -897,14 +898,20 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     append(ExecWrongs, WorkspaceWrongs, AllWrongs0),
     append(AllWrongs0, TestWrongs, AllWrongs),
     wp_save_wrongs(Out, AllWrongs, SavedWrongs),
-    length(SavedWrongs, NCes),
-    AnalysisJson = json([preserved-SavedWrongs,
+    wp_save_exec_regressions(Out, Calls, Refs, SourceRows,
+                             WorkspaceWrongs, ExecWrongs, TestCmd,
+                             WriteDir, TestWrongs, SavedRegs),
+    append(SavedWrongs, SavedRegs, PreservedAll),
+    length(PreservedAll, NCes),
+    AnalysisJson = json([preserved-PreservedAll,
+                         executable_regressions-SavedRegs,
                          execution_wrongs-ExecWrongs,
                          workspace_wrongs-WorkspaceWrongs,
                          repairs_in_knowledge_rounds-LogJson,
                          unresolved_faults-[],
                          count-NCes]),
-    wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms, EvidenceJson),
+    wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms,
+                        WorkspaceRows, TestJson, TestStatus, EvidenceJson),
     wp_bool_json(WorkspacePass, WorkspacePassJ),
     wp_bool_json(Replace, ReplaceJ),
     wp_bool_json(Embed, EmbedJ),
@@ -913,9 +920,32 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     wp_bool_json(GitCommitted, GitCommittedJ),
     wp_bool_json(TestPass, TestPassJ),
     wp_quality_pass_json(AllPass, PassJ),
+    ( ProofPass == true -> GenerationPass = true ; GenerationPass = false ),
+    (   ProofPass == true, ExecPass == true, WorkspacePass == true,
+        ConflictRows == []
+    ->  InternalPass = true
+    ;   InternalPass = false
+    ),
+    wp_bool_json(GenerationPass, GenerationPassJ),
+    wp_bool_json(InternalPass, InternalPassJ),
+    ( TestStatus == passed -> ExternalVerified = true ; ExternalVerified = false ),
+    wp_bool_json(ExternalVerified, ExternalVerifiedJ),
+    VerificationJson = json([generation_pass-GenerationPassJ,
+                            internal_consistency_pass-InternalPassJ,
+                            external_test_status-TestStatus,
+                            external_test_pass-TestPassJ,
+                            independently_verified-ExternalVerifiedJ,
+                            semantic_review_status-not_run,
+                            accepted-PassJ,
+                            closure_review_only- @(true)]),
     QualityJson = json([
         pass-PassJ, planned- @(true), proof_pass-ProofPassJ,
         execution_pass-ExecPassJ, knowledge_source-Source,
+        generation_pass-GenerationPassJ,
+        internal_consistency_pass-InternalPassJ,
+        acceptance_pass-PassJ,
+        external_test_status-TestStatus,
+        verification-VerificationJson,
         examples-NExamples, edge_cases-NEdges,
         edge_cases_skipped-NEdgeSkipped, random_cases-NRandom,
         random_cases_skipped-NRandomSkipped, calls-NCases,
@@ -1017,10 +1047,25 @@ wp_stage_failed(Method, Text, Faults, LogJson, Out, CacheJson, Source,
                          repairs_in_knowledge_rounds-LogJson]),
     wp_evidence_failed(Faults, EvidenceJson),
     wp_patch_artifact_disabled(Out, PatchJson),
-    TestJson = json([configured- @(false), pass- @(false), command-'',
-                     dir-'', exit-0, log-'', timeout_ms-0]),
+    TestJson = json([configured- @(false), status-not_configured,
+                     independent- @(false), pass- @(false), command-'',
+                     dir-'', exit-not_run, log-'', timeout_ms-0,
+                     log_chars-0, log_tail-'']),
+    VerificationJson = json([generation_pass- @(false),
+                            internal_consistency_pass- @(false),
+                            external_test_status-not_configured,
+                            external_test_pass- @(false),
+                            independently_verified- @(false),
+                            semantic_review_status-not_run,
+                            accepted- @(false),
+                            closure_review_only- @(true)]),
     QualityJson = json([pass- @(false), planned- @(false),
                         proof_pass- @(false), execution_pass- @(false),
+                        generation_pass- @(false),
+                        internal_consistency_pass- @(false),
+                        acceptance_pass- @(false),
+                        external_test_status-not_configured,
+                        verification-VerificationJson,
                         knowledge_source-Source,
                         test-TestJson, test_pass- @(false),
                         cache-CacheJson, patch-PatchJson,
@@ -1590,6 +1635,114 @@ wp_execute_target(T, Program, Calls, Refs, Right, Total, Detail, Wrongs) :-
         )
     ).
 
+%% Executable reproductions of failing calls/test commands (in addition to
+%% the JSON counterexample rows). Python targets get a runnable regression
+%% script backed by regressions.json; a failing external test command gets a
+%% rerunnable shell script.
+wp_save_exec_regressions('', _, _, _, _, _, _, _, _, []) :- !.
+wp_save_exec_regressions(Out, Calls, Refs, SourceRows,
+                         WorkspaceWrongs, ExecWrongs, TestCmd,
+                         WriteDir, TestWrongs, Saved) :-
+    AllWrongs0 = WorkspaceWrongs,
+    append(AllWrongs0, ExecWrongs, AllWrongs),
+    findall(Row,
+            ( member(W, AllWrongs),
+              wp_wrong_call_id(W, Id),
+              memberchk(Id-call(F, Args), Calls),
+              memberchk(Id-Outcome, Refs),
+              ( memberchk('python'-T, [Target-T]) ; true ),
+              wp_call_wrong_target(W, Target),
+              Target == python,
+              wp_python_target_path(SourceRows, Path),
+              wp_outcome_json(Outcome, OutcomeJ),
+              Row = json([target-python, id-Id, function-F, args-Args,
+                          target_path-Path, expected-OutcomeJ])
+            ),
+            PyRows0),
+    sort(PyRows0, PyRows),
+    wp_save_exec_files(Out, PyRows, TestCmd, WriteDir, TestWrongs, Saved),
+    length(Saved, _).
+
+wp_save_exec_files(Out, PyRows, TestCmd, WriteDir, TestWrongs, Saved) :-
+    findall(Rel,
+            ( PyRows \== [],
+              Rel = 'counterexamples/regressions.json',
+              wp_ensure_dir_out(Out, 'counterexamples', _),
+              wp_file(Out, Rel, F1),
+              json_codes(json([tool-bugyguard, kind-regressions,
+                               calls-PyRows]), Codes1),
+              append(Codes1, [10], Cs1),
+              write_file_from_codes(F1, Cs1)
+            ),
+            S1),
+    findall(Rel,
+            ( PyRows \== [],
+              Rel = 'counterexamples/python-regressions.py',
+              wp_ensure_dir_out(Out, 'counterexamples', _),
+              wp_file(Out, Rel, F2),
+              wp_python_regression_script(Script),
+              atom_codes(Script, C2),
+              write_file_from_codes(F2, C2),
+              wp_make_executable(F2)
+            ),
+            S2),
+    findall(Rel,
+            ( TestWrongs \== [],
+              TestCmd \== '',
+              Rel = 'counterexamples/reproduce-test.sh',
+              wp_ensure_dir_out(Out, 'counterexamples', _),
+              wp_file(Out, Rel, F3),
+              ( WriteDir == '' -> Dir = '.' ; Dir = WriteDir ),
+              codegen_shell_quote(Dir, QDir),
+              format(atom(Script3),
+                     '#!/bin/sh\nset -e\ncd ~w\n~w\n', [QDir, TestCmd]),
+              atom_codes(Script3, C3),
+              write_file_from_codes(F3, C3),
+              wp_make_executable(F3)
+            ),
+            S3),
+    append(S1, S2, A), append(A, S3, Saved).
+
+wp_make_executable(File) :-
+    codegen_shell_quote(File, Q),
+    format(atom(Cmd), 'chmod +x ~w 2>/dev/null', [Q]),
+    catch(proc_run(Cmd, 5000, _, _), _, true).
+
+wp_wrong_call_id(W, Id) :-
+    atom_codes(W, Cs),
+    atom_codes(A, Cs),
+    split_string(A, " ", "", Parts),
+    append(_, ["call", IdS|_], Parts),
+    atom_string(IdA, IdS),
+    atom_number(IdA, Id), integer(Id).
+
+wp_call_wrong_target(W, Target) :-
+    downcase_atom(W, L),
+    ( sub_atom(L, _, _, _, 'workspace python call') -> Target = python
+    ; sub_atom(L, 0, _, _, 'python call') -> Target = python
+    ; sub_atom(L, _, _, _, 'workspace c call') -> Target = c
+    ; sub_atom(L, 0, _, _, 'c call') -> Target = c
+    ; sub_atom(L, _, _, _, 'workspace cocolog call') -> Target = cocolog
+    ; sub_atom(L, 0, _, _, 'cocolog call') -> Target = cocolog
+    ; Target = none
+    ).
+
+wp_python_target_path(SourceRows, Path) :-
+    member(Row, SourceRows),
+    wp_json_get(Row, target, none, python),
+    wp_json_get(Row, path, '', Path0),
+    atom(Path0), Path0 \== '',
+    Path = Path0.
+
+wp_outcome_json(value(V), json([kind-value, value-V])) :- !.
+wp_outcome_json(raised(K), json([kind-raised, error-K])) :- !.
+wp_outcome_json(O, json([kind-other, text-Text])) :-
+    format(atom(Text), '~q', [O]).
+
+wp_python_regression_script(Script) :-
+    format(atom(Script),
+'#!/usr/bin/env python3\nimport importlib.util\nimport json\nimport os\nimport sys\n\nhere = os.path.dirname(os.path.abspath(__file__))\ndata = json.load(open(os.path.join(here, "regressions.json")))\n\ndef load(path):\n    spec = importlib.util.spec_from_file_location("_bugyguard_regression_target", path)\n    mod = importlib.util.module_from_spec(spec)\n    spec.loader.exec_module(mod)\n    return mod\n\nfailed = 0\nfor case in data.get("calls", []):\n    mod = load(case["target_path"])\n    fn = getattr(mod, case["function"])\n    try:\n        got = {"kind": "value", "value": fn(*case["args"])}\n    except Exception as e:\n        got = {"kind": "raised", "error": getattr(e, "kind", type(e).__name__)}\n    expected = case["expected"]\n    if got != expected:\n        failed += 1\n        print("FAIL", case["function"], case["args"], "want", expected, "got", got)\n    else:\n        print("ok  ", case["function"], case["args"])\nsys.exit(1 if failed else 0)\n', []).
+
 wp_save_wrongs(Out, Wrongs, Saved) :-
     (   Out == '', Wrongs == []
     ->  Saved = []
@@ -1616,45 +1769,98 @@ wp_save_wrong_list(Out, [W|Ws], I, [Rel|Rels]) :-
 %% executable reference checks are verified; a definition with every
 %% example verified is supported; contradicted facts/faults are rejected.
 
+%% ---- fact evidence and statuses ---------------------------------------
+%%
+%% Evidence levels are explicit: model claims start proposed; checks against
+%% supplied examples make them consistent; compiled targets that match the IR
+%% are target_equivalent; only configured external tests can be
+%% externally_verified, and only a separate semantic review can be
+%% adversarially_reviewed. Closure review checks these claims, not semantics.
+
 wp_evidence_planned(Program, Sheets, CheckErrs, MismatchAtoms,
-                    json([provenance-model,
-                          definitions-DefRows,
-                          facts-FactRows,
-                          rejected_errors-RejectedErrors,
-                          counts-Counts])) :-
-    findall(json([function-F, status-St, evidence-sheet_examples]),
+                    WorkspaceRows, TestJson, TestStatus, EvidenceJson) :-
+    findall(json([function-F, status-St, provenance-model,
+                  evidence-supplied_examples, check-ir_example_agreement,
+                  independent- @(false)]),
             ( member(sheet(F, _, _, _, _, Exs, _), Sheets),
               wp_definition_status(Program, F, Exs, St)
             ),
             DefRows),
-    findall(json([claim- Claim, status-St, evidence-ir_reference]),
+    findall(json([claim-Claim, status-St, provenance-model,
+                  evidence-supplied_example, check-ir_example_agreement,
+                  independent- @(false)]),
             ( member(sheet(F, _, _, _, _, Exs, _), Sheets),
               member(example(Args, Outcome), Exs),
               (   wp_example_matches(Program, F, Args, Outcome)
-              ->  St = verified
+              ->  St = consistent
               ;   St = rejected
               ),
               format(atom(Claim), '~w~q = ~q', [F, Args, Outcome])
             ),
             FactRows),
-    wp_rows_with_status(DefRows, proposed, NProposed),
-    wp_rows_with_status(DefRows, supported, NSupported),
-    wp_rows_with_status(FactRows, verified, NVerified),
+    findall(json([target-T, status-St, provenance-model,
+                  evidence-compiled_workspace, check-target_vs_ir,
+                  independent- @(false)]),
+            ( member(Row, WorkspaceRows),
+              wp_json_get(Row, target, '', T),
+              wp_json_get(Row, pass, @(false), PassJ),
+              ( PassJ == @(true) -> St = target_equivalent ; St = rejected )
+            ),
+            TargetRows),
+    wp_external_test_evidence(TestJson, TestStatus, ExternalJson),
+    SemanticJson = json([status-not_run, independent- @(false),
+                         note-'closure review checks consistency only; semantic adversarial review has not run']),
+    wp_rows_with_status(DefRows, proposed, NPropDefs),
+    wp_rows_with_status(DefRows, consistent, NConsDefs),
+    wp_rows_with_status(FactRows, consistent, NConsFacts),
     wp_rows_with_status(FactRows, rejected, NRejectedFacts),
+    wp_rows_with_status(TargetRows, target_equivalent, NTargetEq),
+    wp_rows_with_status(TargetRows, rejected, NRejectedTargets),
     append(CheckErrs, MismatchAtoms, RejectedErrors),
     length(RejectedErrors, NErr),
-    NRejected is NRejectedFacts + NErr,
-    Counts = json([proposed-NProposed, supported-NSupported,
-                   verified-NVerified, rejected-NRejected]).
+    wp_json_get(ExternalJson, status, not_configured, ExtStatus),
+    ( ExtStatus == externally_verified -> NExtVerified = 1 ; NExtVerified = 0 ),
+    ( ExtStatus == rejected -> NExtRejected = 1 ; NExtRejected = 0 ),
+    NProposed is NPropDefs,
+    NConsistent is NConsDefs + NConsFacts,
+    NRejected is NRejectedFacts + NRejectedTargets + NErr + NExtRejected,
+    Counts = json([proposed-NProposed, consistent-NConsistent,
+                   target_equivalent-NTargetEq,
+                   externally_verified-NExtVerified,
+                   adversarially_reviewed-0, rejected-NRejected]),
+    EvidenceJson = json([provenance-model, independent- @(false),
+                         status_note-'model claims are checked for consistency with supplied examples; independent verification requires externally_verified external tests and adversarially_reviewed semantic review',
+                         definitions-DefRows, facts-FactRows,
+                         target_equivalence-TargetRows,
+                         external_tests-ExternalJson,
+                         semantic_review-SemanticJson,
+                         rejected_errors-RejectedErrors,
+                         counts-Counts]).
 wp_example_matches(Program, F, Args, Outcome) :-
     catch(( program_call(Program, F, Args, [steps(1000000)], Got),
             pls_same(Outcome, Got) ), _, fail).
+
+wp_external_test_evidence(TestJson, TestStatus, json(
+        [configured-ConfJ, status-Status, independent-IndJ,
+         pass-PassJ, command-Cmd, log-Log, exit-Exit,
+         evidence-external_test_configuration])) :-
+    wp_json_get(TestJson, configured, @(false), ConfJ),
+    wp_json_get(TestJson, pass, @(false), PassJ),
+    wp_json_get(TestJson, command, '', Cmd),
+    wp_json_get(TestJson, log, '', Log),
+    wp_json_get(TestJson, exit, '', Exit),
+    (   TestStatus == not_configured
+    ->  Status = not_configured, IndJ = @(false)
+    ;   TestStatus == passed
+    ->  Status = externally_verified, IndJ = @(true)
+    ;   Status = rejected, IndJ = @(true)
+    ).
 
 wp_rows_with_status(Rows, Status, N) :-
     findall(1, ( member(Row, Rows), wp_json_get(Row, status, none, Status) ), Ps),
     length(Ps, N).
 
-wp_definition_status(Program, F, Exs, supported) :-
+wp_definition_status(Program, F, Exs, consistent) :-
     Exs \== [],
     forall(member(example(Args, Outcome), Exs),
            catch(( program_call(Program, F, Args, [steps(1000000)], Got),
@@ -1662,13 +1868,21 @@ wp_definition_status(Program, F, Exs, supported) :-
     !.
 wp_definition_status(_, _, _, proposed).
 
-wp_evidence_failed(Faults, json([provenance-model,
-                                 definitions-[],
-                                 facts-[],
+wp_evidence_failed(Faults, json([provenance-model, independent- @(false),
+                                 definitions-[], facts-[],
+                                 target_equivalence-[],
+                                 external_tests-json([configured- @(false),
+                                     status-not_configured,
+                                     independent- @(false),
+                                     pass- @(false)]),
+                                 semantic_review-json([status-not_run,
+                                     independent- @(false)]),
                                  rejected_errors-Faults,
                                  counts-Counts])) :-
     length(Faults, N),
-    Counts = json([proposed-0, supported-0, verified-0, rejected-N]).
+    Counts = json([proposed-0, consistent-0, target_equivalent-0,
+                   externally_verified-0, adversarially_reviewed-0,
+                   rejected-N]).
 
 %% ---- workspace verification -------------------------------------------
 %%
@@ -1830,7 +2044,7 @@ workflow_bundle_run(BundleJson, Options, Report) :-
     (   TasksRun == true
     ->  wp_run_test_cmd(TestCmd, TestTimeout, WriteDir, Out,
                         TestJson, TestPass, TestWrongs),
-        ( TestPass == true -> TestsOk = true ; TestsOk = false ),
+        wp_test_status(TestJson, _BundleTestStatus, TestsOk),
         wp_save_wrongs(Out, TestWrongs, _SavedTestWrongs)
     ;   TestPass = false,
         TestsOk = false,
@@ -2164,8 +2378,9 @@ wp_bundle_patch_read(TaskOut, I, Files, Skipped, Codes) :-
     ).
 
 wp_bundle_test_skipped(Cmd, Timeout, WriteDir,
-    json([configured- @(true), skipped- @(true), pass- @(false),
-          command-Cmd, dir-Dir, exit-0, log-'', timeout_ms-Timeout])) :-
+    json([configured- @(true), skipped- @(true), status-skipped,
+          independent- @(true), pass- @(false),
+          command-Cmd, dir-Dir, exit-not_run, log-'', timeout_ms-Timeout])) :-
     ( WriteDir == '' -> Dir = '.' ; Dir = WriteDir ).
 
 wp_bundle_collect_snapshots(OutDirs, Snapshots) :-
@@ -2483,10 +2698,23 @@ wp_tail_codes(Codes, Max, Tail) :-
         append(Pre, Tail, Codes)
     ).
 
+wp_test_status(TestJson, Status, Ok) :-
+    wp_json_get(TestJson, configured, @(false), ConfJ),
+    (   ConfJ == @(false)
+    ->  Status = not_configured, Ok = true
+    ;   wp_json_get(TestJson, pass, @(false), PassJ),
+        (   PassJ == @(true)
+        ->  Status = passed, Ok = true
+        ;   Status = failed, Ok = false
+        )
+    ).
+
 wp_run_test_cmd('', _Timeout, _WriteDir, _Out,
-                json([configured- @(false), pass- @(true), command-'',
-                      dir-'', exit-0, log-'', timeout_ms-0]),
-                true, []) :- !.
+                json([configured- @(false), status-not_configured,
+                      independent- @(false), pass- @(false), command-'',
+                      dir-'', exit-not_run, log-'', timeout_ms-0,
+                      log_chars-0, log_tail-'']),
+                false, []) :- !.
 wp_run_test_cmd(Cmd0, Timeout, WriteDir, Out, TestJson, Pass, Wrongs) :-
     wp_atom_norm(Cmd0, Cmd),
     Cmd \== '',
@@ -2516,7 +2744,9 @@ wp_run_test_cmd(Cmd0, Timeout, WriteDir, Out, TestJson, Pass, Wrongs) :-
     wp_tail_codes(LogCodes, 600, TailCodes),
     atom_codes(LogTail, TailCodes),
     wp_bool_json(Pass, PassJ),
-    TestJson = json([configured- @(true), pass-PassJ, command-Cmd,
+    ( Pass == true -> TestStatus = passed ; TestStatus = failed ),
+    TestJson = json([configured- @(true), status-TestStatus,
+                     independent- @(true), pass-PassJ, command-Cmd,
                      dir-Dir, exit-Exit, log-LogPath,
                      timeout_ms-Timeout, log_chars-LogChars,
                      log_tail-LogTail]),
@@ -2536,7 +2766,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.59.0').
+wp_tool_version('0.60.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

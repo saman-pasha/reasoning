@@ -93,7 +93,8 @@ pa_build_plan(Spec, Options, Out, Plan) :-
     pa_check_rel_dir(ApplyDir),
     (   ApplyDir == ''
     ->  TargetDir = Repo
-    ;   format(atom(TargetDir), '~w/~w', [Repo, ApplyDir])
+    ;   catch(rt_resolve_under(Repo, ApplyDir, TargetDir), _,
+              throw(pa_error('apply_dir escapes target repository')))
     ),
     pa_need(exists_directory(TargetDir),
             'apply_dir does not exist in target repository'),
@@ -117,8 +118,8 @@ pa_build_plan(Spec, Options, Out, Plan) :-
     pa_spec_atom(Spec, test_cmd, '', TestCmd),
     pa_spec_atom(Spec, commit_message, '', CommitMsg),
     rt_spec_timeout(Spec, Timeout),
-    pa_spec_bool(Spec, rollback_on_failure, false, Rollback),
-    pa_spec_bool(Spec, dry_run, false, DR0),
+    pa_spec_bool(Spec, rollback_on_failure, true, Rollback),
+    pa_spec_bool(Spec, dry_run, true, DR0),
     pa_spec_bool(Spec, preview, DR0, DryRun),
     wp_bool_json(DryRun, DryRunJ),
     catch(rt_acceptance_checks(Spec, ExtraChecks0), rt_error(EMsg),
@@ -132,7 +133,7 @@ pa_build_plan(Spec, Options, Out, Plan) :-
     pa_spec_bool(Spec, require_review, Review0, ReviewRequired),
     pa_source_review(RunDir, Out, ReviewRequired,
                      SourceReviewJson, ReqJ),
-    pa_spec_bool(Spec, review_gate, false, RG0),
+    pa_spec_bool(Spec, review_gate, true, RG0),
     pa_spec_bool(Spec, review, RG0, ReviewGate),
     wp_bool_json(ReviewGate, ReviewGateJ),
     (   DryRun == true
@@ -281,7 +282,8 @@ pa_prepare_file(Row, TargetDir, Out, Snap, FileRow, BackupRow) :-
     wp_json_get(Row, task, 1, Task),
     wp_json_get(Row, path, '', Source0),
     pa_atom_value(Source0, Source),
-    wp_file(TargetDir, File, Target),
+    catch(rt_resolve_under(TargetDir, File, Target), _,
+          throw(pa_error('patch file escapes target repository'))),
     (   exists_file(Target)
     ->  (   catch(read_file_to_codes(Target, OldCodes), _, fail)
         ->  wp_file(Out, 'backup', BackupBase),

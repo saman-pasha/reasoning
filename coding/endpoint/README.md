@@ -220,7 +220,13 @@ sheets are supplied), `knowledge_source` (`model`, `cache` or `supplied`),
 (proof/execution/transformations, `applied`, `conflicts`, `replace`,
 `test`, `test_pass`, `cache`, `edge_cases`, `edge_cases_skipped`, `calls`,
 `rollback_on_failure`, `rolled_back`, `rollback`), `tokens`, `total_seconds`, `artifacts`
-directory, `evidence` statuses (proposed/supported/verified/rejected),
+directory, `verification` (`generation_pass`, `internal_consistency_pass`,
+`external_test_status`, `external_test_pass`, `independently_verified`,
+`semantic_review_status`, `accepted`, `closure_review_only`), `evidence`
+statuses (`proposed`/`consistent`/`target_equivalent`/`externally_verified`/
+`adversarially_reviewed`/`rejected`; model examples are consistent, not
+independently verified), `semantic_review` status (`not_run` until the
+separate semantic route runs),
 `workspace_verification` / `workspace_pass` when `write_dir` is used,
 `charter`, `applied`, `conflicts`, `git`, `git_committed`, `limits`,
 `patch` (unified `changes.patch` metadata), `repairs`, and `files` with
@@ -247,8 +253,13 @@ ones, writing `rollback.json` and reporting `rolled_back`. Successful runs cache
 verified facts under `~/.local/state/bugyguard/cache/` (override
 `BUGYGUARD_CACHE_DIR`); a repeat prompt rebuilds from cache with zero model
 calls. Caller-supplied `sheets` bypass the cache and run offline. Test-command
-results are written to `tests.json` / `tests.log`; a failing command is
-preserved as a counterexample and makes `ok` false. Runs append one record to
+results are written to `tests.json` / `tests.log` with `configured`, `status`
+(`passed`/`failed`/`not_configured`) and `independent`; missing tests are
+`status: not_configured`, `test_pass: false`, and `verification.independently_verified:
+false` (overall `ok` can still reflect internal consistency only). A failing
+command is preserved as a counterexample and makes `ok` false; failing calls
+or tests also write executable `counterexamples/regressions.json` +
+`python-regressions.py` / `reproduce-test.sh`. Runs append one record to
 `~/.local/state/bugyguard/history.jsonl` (override with `BUGYGUARD_HISTORY`).
 Artifacts go to `CODING_ENDPOINT_CODE_DIR` when set, else
 `/tmp/coding-endpoint-code-<time>`. Model calls inside the route are
@@ -323,12 +334,17 @@ optional rollback on failure), `regressions` / `regression` with
 repo/task id and record new failures in the persistent JSONL regression
 store), and `manifest: true` (create `<artifacts>/manifest.json` after all
 artifacts and return top-level `manifest` with `created`/`file`/`file_count`).
-A dry run requires a clean target repository, clones it under
-`<artifacts>/work/repo`, runs the bundle/tests/acceptance there without
+Repository tasks default to `dry_run: true`, `review_gate: true` and
+`rollback_on_failure: true`; explicit `"dry_run": false` authorizes direct
+target writes/commit. A dry run requires a clean target repository, clones it
+under `<artifacts>/work/repo`, runs the bundle/tests/acceptance there without
 committing, and leaves the target repository untouched; closure and quality
 record `dry_run`, `target_unchanged`, `work_repo`, `workspace`,
 `target_workspace` and `patch_apply_dir`, and `changes.patch` applies to the
-target repository root or under `patch_apply_dir`. Reply: `tool: bugyguard`,
+target repository root or under `patch_apply_dir`. `write_dir`, `paths`,
+`notdone_file` and apply patch paths are canonicalized with `realpath -m` and
+must stay under the repository: `..` traversal, outside absolute paths and
+symlink escapes fail before execution. Reply: `tool: bugyguard`,
 `kind: repo-task`, `ok`, `task_id`, `objective`, `repository`,
 `revision_before`/`revision_after`, `branch_before`/`branch_after`,
 `selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
@@ -339,7 +355,8 @@ target repository root or under `patch_apply_dir`. Reply: `tool: bugyguard`,
 `acceptance`, `closure`, `error`, `quality`, `tokens`, `total_seconds`,
 `artifacts`. Artifacts include `charter.json`, `selection.json`,
 `discovery.json` (tracked count, symbols, target files, related files, test
-files, manifests), `acceptance.json` (per-check command, exit, expect_exit,
+files, manifests, `analysis: lexical_symbol_import_graph`, languages,
+symbol definitions, references, resolved imports and impacted files), `acceptance.json` (per-check command, exit, expect_exit,
 pass, log, log_chars, log_tail), `changes.patch` / `patch.json`, `task.json`
 closure embedding `patch`, `repairs`, `regressions` and optional review-gate
 summary, plus
@@ -439,6 +456,29 @@ writes `review.json`, and replies
 `manifest_file_count`. CLI equivalent:
 `coding/workflow/bugyguard_review.pl -- --run DIR [--out FILE] [--manifest]`.
 
+## Bugyguard semantic adversarial review route: `POST /v1/bugyguard/semantic`
+
+Separate from closure review, runs new deterministic probes against generated
+targets and checks external-test/acceptance status:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/semantic \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"run":"/tmp/coding-endpoint-code-...","probe_limit":8}'
+```
+
+Body: `run` or `run_dir` (completed run artifacts), optional `out_file`
+(default `RUN/semantic_review.json`) and `probe_limit` (default 24). Reply:
+`tool: bugyguard`, `kind: semantic-review`, `version`, `ok`,
+`run`, `target_kind`, `status` (`adversarially_reviewed`,
+`consistent_only`, `externally_verified`, `rejected` or `not_verified`),
+`pass`, `independent`, `checks`, `probes` (function, call_count, generated
+calls/targets), `unresolved_risks`, `review_file` and `seconds`. It refreshes
+`RUN/manifest.json` when present; CLI equivalent
+`coding/workflow/bugyguard_semantic.pl -- --run DIR [--out FILE]
+[--probe-limit N]`.
+
 ## Bugyguard patch apply route: `POST /v1/bugyguard/apply`
 
 Applies a source run's `changes.patch` to a clean target git repository with
@@ -458,10 +498,12 @@ source repo-task closure's `patch_apply_dir` or the repo root),
 `review_source` (default true; requires the source run to pass independent
 review before touching the target; false bypasses and records it skipped),
 `test_cmd`, `acceptance`, `commit_message`, `rollback_on_failure`,
-`timeout_ms`, `revision`, `dry_run` / `preview` (apply/test inside an
-isolated clone under `ARTIFACTS/work/repo`, no commit, target untouched),
-`review_gate` / `review` (defer commit until independent apply-closure review
-accepts; reject with no commit and optional rollback on failure), `manifest:
+`timeout_ms`, `revision`, `dry_run` / `preview` (default true: apply/test
+inside an isolated clone under `ARTIFACTS/work/repo`, no commit, target
+untouched; explicit `"dry_run": false` authorizes direct target apply),
+`review_gate` / `review` (default true: defer commit until independent
+apply-closure review accepts; reject with no commit and rollback on failure
+unless disabled), `manifest:
 true` (create `<artifacts>/manifest.json` and return top-level `manifest`),
 and `regressions` / `regression` with
 `regression_file` and optional `task_id` (load/replay stored failing checks

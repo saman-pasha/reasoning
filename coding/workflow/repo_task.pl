@@ -638,7 +638,7 @@ rt_prepare(Spec, Options, Out, Prep) :-
     ).
 
 rt_request_dry_run(Spec, Options, DryRun) :-
-    rt_spec_bool(Spec, dry_run, false, Dry0),
+    rt_spec_bool(Spec, dry_run, true, Dry0),
     rt_spec_bool(Spec, patch_only, Dry0, Dry1),
     wp_opt(Options, dry_run, none, DryOpt),
     ( DryOpt == none -> DryRun = Dry1 ; rt_bool(DryOpt, DryRun) ).
@@ -709,9 +709,9 @@ rt_build(Spec, Options, Out, Id, ObjIn, Repo, DryRun,
           rg_error(RMsg), throw(rt_error(RMsg))),
     rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
     rt_optional_opts(Spec, Extra),
-    rt_spec_bool(Spec, review_gate, false, RG0),
+    rt_spec_bool(Spec, review_gate, true, RG0),
     rt_spec_bool(Spec, review, RG0, ReviewGate),
-    rt_spec_bool(Spec, rollback_on_failure, false, RollbackB),
+    rt_spec_bool(Spec, rollback_on_failure, true, RollbackB),
     (   ( DryRun == true ; ReviewGate == true )
     ->  Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
                 test_timeout(Timeout), name(Id), commit_message('')|Extra]
@@ -915,10 +915,34 @@ rt_abs_path(Path, Abs) :-
     ).
 
 rt_resolve_under(Base, Path, Abs) :-
+    atom(Path), Path \== '',
     (   sub_atom(Path, 0, 1, _, '/')
-    ->  Abs = Path
-    ;   atom_concat(Base, '/', B1), atom_concat(B1, Path, Abs)
+    ->  Candidate = Path
+    ;   atom_concat(Base, '/', B1), atom_concat(B1, Path, Candidate)
+    ),
+    rt_canonical_path(Base, CanonBase),
+    rt_canonical_path(Candidate, Canon),
+    rt_path_inside(CanonBase, Canon),
+    !,
+    Abs = Canon.
+rt_resolve_under(_Base, Path, _Abs) :-
+    format(atom(Msg), 'path escapes repository: ~w', [Path]),
+    throw(rt_error(Msg)).
+
+rt_canonical_path(Path, Canon) :-
+    catch(rt_abs_path(Path, Abs), _, fail),
+    codegen_shell_quote(Abs, Q),
+    format(atom(Cmd), 'realpath -m -- ~w 2>/dev/null', [Q]),
+    catch(proc_run(Cmd, 5000, Codes, Exit), _, (Codes = [], Exit = 127)),
+    (   integer(Exit), Exit =:= 0, Codes \== []
+    ->  atom_codes(A0, Codes), rt_trim(A0, Canon)
+    ;   Canon = Abs
     ).
+
+rt_path_inside(Base, Base) :- !.
+rt_path_inside(Base, Path) :-
+    atom_concat(Base, '/', Prefix),
+    sub_atom(Path, 0, _, _, Prefix).
 
 %% ---- acceptance checks -------------------------------------------------
 
@@ -1037,15 +1061,29 @@ rt_discover(Repo, WriteDir, Spec, BundleJson, DiscoveryJson) :-
     ;   Tracked = []
     ),
     length(Tracked, TrackedCount),
+    rt_discover_languages(Tracked, Languages),
     rt_discover_symbols(BundleJson, Spec, Symbols),
     rt_discover_targets(Spec, BundleJson, WriteDir, TargetRows),
+    rt_discover_symbol_intel(Repo, Tracked, Symbols,
+                             DefRows, RefRows, RefCounts, TestRefFiles),
+    rt_discover_imports(Repo, Tracked, Imports),
     rt_discover_related(Repo, Tracked, Symbols, Related0),
-    findall(F, ( member(F, Tracked), rt_is_test_file(F) ), TestFiles0),
-    sort(TestFiles0, TestFiles1),
-    rt_cap_list(TestFiles1, 60, TestFiles),
+    findall(F, ( member(F, Tracked), rt_is_test_file(F) ), TestFilesA),
+    append(TestFilesA, TestRefFiles, TestFilesB),
+    sort(TestFilesB, TestFiles0),
+    rt_cap_list(TestFiles0, 60, TestFiles),
+    rt_discover_impact(Tracked, TargetRows, Related0, RefRows, Imports,
+                       ImpactRows),
     rt_discover_manifests(Tracked, Manifests),
     DiscoveryJson = json([tracked_count-TrackedCount,
+                          analysis-lexical_symbol_import_graph,
+                          languages-Languages,
                           symbols-Symbols,
+                          symbol_definitions-DefRows,
+                          references-RefRows,
+                          reference_counts-RefCounts,
+                          imports-Imports,
+                          impacted_files-ImpactRows,
                           target_files-TargetRows,
                           related_files-Related0,
                           test_files-TestFiles,
@@ -1085,7 +1123,7 @@ rt_discover_targets(Spec, BundleJson, WriteDir, Rows) :-
     sort(All, Paths),
     findall(Row,
             ( member(Path, Paths),
-              rt_resolve_under(WriteDir, Path, Full),
+              catch(rt_resolve_under(WriteDir, Path, Full), _, fail),
               ( exists_file(Full) -> Exists = @(true) ; Exists = @(false) ),
               Row = json([path-Path, exists-Exists])
             ),
@@ -1150,6 +1188,306 @@ rt_cap_list(L, Max, Out) :-
     (   N =< Max -> Out = L
     ;   length(Out, Max), append(Out, _, L)
     ).
+
+%% ---- repository intelligence (bounded lexical symbol/import graph) ------
+
+rt_discover_languages(Tracked, Rows) :-
+    findall(Lang, ( member(F, Tracked), rt_file_language(F, Lang) ), Ls),
+    sort(Ls, Sorted),
+    findall(json([language-L, count-N]),
+            ( member(L, Sorted),
+              findall(1, member(L, Ls), Ones), length(Ones, N)
+            ),
+            Rows).
+
+rt_file_language(File, py) :- rt_file_ext(File, Ext), memberchk(Ext, [py, pyi]), !.
+rt_file_language(File, js) :- rt_file_ext(File, Ext), memberchk(Ext, [js, jsx, mjs, cjs]), !.
+rt_file_language(File, ts) :- rt_file_ext(File, Ext), Ext == ts, !.
+rt_file_language(File, go) :- rt_file_ext(File, Ext), Ext == go, !.
+rt_file_language(File, c) :- rt_file_ext(File, Ext), Ext == c, !.
+rt_file_language(File, cpp) :- rt_file_ext(File, Ext), memberchk(Ext, [cc, cpp, hpp, hh, h]), !.
+rt_file_language(File, rust) :- rt_file_ext(File, Ext), Ext == rs, !.
+rt_file_language(File, java) :- rt_file_ext(File, Ext), Ext == java, !.
+rt_file_language(File, ruby) :- rt_file_ext(File, Ext), Ext == rb, !.
+rt_file_language(File, shell) :- rt_file_ext(File, Ext), memberchk(Ext, [sh, bash]), !.
+rt_file_language(_File, other).
+
+rt_file_ext(File, Ext) :-
+    atomic_list_concat(Parts, '.', File),
+    Parts = [_|_],
+    length(Parts, N), N >= 2,
+    last(Parts, E0),
+    downcase_atom(E0, Ext).
+
+rt_source_file(File) :-
+    rt_file_language(File, L),
+    L \== other.
+
+rt_discover_symbol_intel(Repo, Tracked, Symbols, DefRows, RefRows, RefCounts,
+                         TestRefFiles) :-
+    SourceSet = Tracked,
+    findall(S-Defs-Refs,
+            ( member(S, Symbols),
+              rt_symbol_lines(Repo, S, Rows),
+              findall(json([symbol-S, file-F, line-Line, language-Lang,
+                            text-Text]),
+                      ( member(row(F, Line, Text), Rows),
+                        memberchk(F, SourceSet),
+                        rt_file_language(F, Lang), Lang \== other,
+                        rt_is_definition_text(Text, S, Lang)
+                      ),
+                      Defs0),
+              rt_cap_list(Defs0, 40, Defs),
+              findall(json([symbol-S, file-F, line-Line, language-Lang,
+                            text-Text]),
+                      ( member(row(F, Line, Text), Rows),
+                        memberchk(F, SourceSet),
+                        rt_file_language(F, Lang), Lang \== other,
+                        \+ rt_is_definition_text(Text, S, Lang)
+                      ),
+                      Refs0),
+              rt_cap_list(Refs0, 120, Refs)
+            ),
+            Intel),
+    findall(D, ( member(_-Ds-_, Intel), member(D, Ds) ), DefsA),
+    findall(R, ( member(_-_-Rs, Intel), member(R, Rs) ), RefsA),
+    rt_cap_list(DefsA, 120, DefRows),
+    rt_cap_list(RefsA, 240, RefRows),
+    findall(json([symbol-S, mentions-N]),
+            ( member(S, Symbols),
+              rt_count_refs(RefsA, S, N)
+            ),
+            RefCounts),
+    findall(F,
+            ( member(R, RefsA), wp_json_get(R, file, '', F),
+              rt_is_test_file(F)
+            ),
+            TestRefFiles0),
+    sort(TestRefFiles0, TestRefFiles).
+
+rt_count_refs(Refs, S, N) :-
+    findall(1, ( member(R, Refs), wp_json_get(R, symbol, '', S) ), Ones),
+    length(Ones, N).
+
+rt_symbol_lines(Repo, Symbol, Rows) :-
+    rt_git_grep_n(Repo, Symbol, Lines),
+    findall(row(File, Line, Text),
+            ( member(LineText, Lines),
+              rt_parse_grep_line(LineText, File, Line, Text)
+            ),
+            Rows).
+
+rt_git_grep_n(Repo, Symbol, Lines) :-
+    codegen_shell_quote(Repo, QRepo),
+    codegen_shell_quote(Symbol, QSym),
+    format(atom(Cmd), 'git -C ~w grep -n -F -- ~w 2>/dev/null', [QRepo, QSym]),
+    catch(proc_run(Cmd, 30000, Codes, Exit), _, (Codes = [], Exit = 127)),
+    (   integer(Exit), Exit =:= 0
+    ->  atom_codes(Out0, Codes), rt_lines(Out0, Lines)
+    ;   Lines = []
+    ).
+
+rt_parse_grep_line(LineText, File, LineNo, Text) :-
+    sub_atom(LineText, B1, 1, _, ':'),
+    sub_atom(LineText, 0, B1, _, File),
+    B1a is B1 + 1,
+    sub_atom(LineText, B1a, _, 0, Rest1),
+    sub_atom(Rest1, B2, 1, _, ':'),
+    sub_atom(Rest1, 0, B2, _, Num0),
+    atom_number(Num0, LineNo), integer(LineNo),
+    B2a is B2 + 1,
+    sub_atom(Rest1, B2a, _, 0, Text).
+
+rt_is_definition_text(Text0, Symbol, Lang) :-
+    rt_trim(Text0, Text),
+    rt_definition_patterns(Symbol, Lang, Patterns),
+    member(P, Patterns),
+    sub_atom(Text, _, _, _, P).
+
+rt_definition_patterns(Symbol, _Lang, Patterns) :-
+    format(atom(P1), 'def ~w(', [Symbol]),
+    format(atom(P2), 'class ~w', [Symbol]),
+    format(atom(P3), 'function ~w', [Symbol]),
+    format(atom(P4), 'func ~w', [Symbol]),
+    findall(P,
+            ( member(Kind, ['fn ', 'type ', 'struct ', 'interface ',
+                            'const ', 'let ', 'var ']),
+              format(atom(P), '~w~w', [Kind, Symbol])
+            ),
+            Rest),
+    Patterns = [P1, P2, P3, P4|Rest].
+
+rt_discover_imports(Repo, Tracked, Imports) :-
+    rt_cap_list(Tracked, 300, Files),
+    findall(Row,
+            ( member(F, Files),
+              rt_source_file(F),
+              rt_file_language(F, Lang),
+              rt_file_import_targets(Repo, F, Lang, Targets),
+              member(Target, Targets),
+              rt_resolve_import_target(F, Lang, Target, Tracked, Resolved),
+              Row = json([file-F, language-Lang, import-Target,
+                          resolved-Resolved])
+            ),
+            Rows0),
+    rt_cap_list(Rows0, 400, Imports).
+
+rt_file_import_targets(Repo, File, Lang, Targets) :-
+    codegen_shell_quote(Repo, QRepo),
+    codegen_shell_quote(File, QFile),
+    format(atom(Cmd), 'git -C ~w show HEAD:~w 2>/dev/null', [QRepo, QFile]),
+    catch(proc_run(Cmd, 15000, Codes, Exit), _, (Codes = [], Exit = 127)),
+    (   integer(Exit), Exit =:= 0
+    ->  atom_codes(Atom, Codes), rt_lines(Atom, Lines),
+        findall(T,
+                ( member(Line, Lines),
+                  rt_import_line_target(Line, Lang, T)
+                ),
+                Ts0),
+        sort(Ts0, Targets)
+    ;   Targets = []
+    ).
+
+rt_import_line_target(Line0, py, Target) :-
+    rt_trim(Line0, Line),
+    (   sub_atom(Line, 0, 7, _, 'import ')
+    ->  sub_atom(Line, 7, _, 0, Rest),
+        rt_token_rest(Rest, Rest1),
+        rt_python_module(Rest1, Target)
+    ;   sub_atom(Line, 0, 5, _, 'from ')
+    ->  sub_atom(Line, 5, _, 0, Rest),
+        rt_find_space(Rest, Mod0),
+        rt_python_module(Mod0, Target)
+    ).
+rt_import_line_target(Line0, js, Target) :- rt_js_import_target(Line0, Target).
+rt_import_line_target(Line0, ts, Target) :- rt_js_import_target(Line0, Target).
+rt_import_line_target(Line0, c, Target) :- rt_c_include_target(Line0, Target).
+rt_import_line_target(Line0, cpp, Target) :- rt_c_include_target(Line0, Target).
+rt_import_line_target(Line0, go, Target) :- rt_go_import_target(Line0, Target).
+rt_import_line_target(Line0, ruby, Target) :- rt_ruby_require_target(Line0, Target).
+rt_import_line_target(Line0, rust, Target) :- rt_rust_use_target(Line0, Target).
+
+rt_js_import_target(Line, Target) :-
+    (   rt_quoted_after(Line, ' from ', Target)
+    ;   rt_quoted_after(Line, 'require(', Target)
+    ;   rt_quoted_after(Line, 'import(', Target)
+    ).
+rt_c_include_target(Line, Target) :-
+    rt_quoted_after(Line, '#include "', Target).
+rt_go_import_target(Line, Target) :-
+    (   rt_trim(Line, L), sub_atom(L, 0, 1, _, '"'),
+        rt_quoted_whole(L, Target)
+    ;   rt_quoted_after(Line, 'import ', Target)
+    ).
+rt_ruby_require_target(Line, Target) :-
+    rt_quoted_after(Line, 'require ', Target).
+rt_rust_use_target(Line, Target) :-
+    rt_trim(Line, L),
+    sub_atom(L, 0, 4, _, 'use '),
+    sub_atom(L, 4, _, 0, R0),
+    rt_find_semicolon(R0, T0),
+    rt_trim(T0, Target), Target \== ''.
+
+rt_quoted_after(Line, Prefix, Target) :-
+    sub_atom(Line, B, _, _, Prefix),
+    atom_length(Prefix, PL),
+    B2 is B + PL,
+    sub_atom(Line, B2, _, 0, Rest),
+    rt_quoted_whole(Rest, Target).
+
+rt_quoted_whole(Text0, Target) :-
+    rt_trim(Text0, Text),
+    atom_codes(Text, Cs),
+    Cs = [Q|Rest], memberchk(Q, [39, 34]),
+    reverse(Rest, Rev), Rev = [Q|InsideRev], !,
+    reverse(InsideRev, Inside),
+    atom_codes(Target, Inside), Target \== ''.
+
+rt_python_module(Text, Target) :-
+    rt_trim(Text, T0),
+    rt_before_any(T0, [',', ' '], T1),
+    rt_trim(T1, Target), Target \== ''.
+
+rt_token_rest(Text0, Token) :-
+    rt_trim(Text0, Text),
+    rt_before_any(Text, [',', ' '], T),
+    rt_trim(T, Token).
+
+rt_find_space(Text, T) :- rt_before_char(Text, 32, T).
+rt_find_semicolon(Text, T) :- rt_before_char(Text, 59, T).
+
+rt_before_any(Text, Delims, T) :-
+    (   member(D, Delims), atom_codes(D, [C]),
+        rt_before_char(Text, C, T0)
+    ->  T = T0
+    ;   T = Text
+    ).
+
+rt_before_char(Text, C, T) :-
+    (   sub_atom(Text, B, 1, _, Ch), char_code(Ch, C),
+        sub_atom(Text, 0, B, _, T0)
+    ->  T = T0
+    ;   T = Text
+    ).
+
+rt_resolve_import_target(File, Lang, Target, Tracked, Resolved) :-
+    (   memberchk(Target, Tracked)
+    ->  Resolved = Target
+    ;   Lang == py
+    ->  rt_python_target_path(Target, Path),
+        (   memberchk(Path, Tracked) -> Resolved = Path
+        ;   atom_concat('src/', Path, Path2), memberchk(Path2, Tracked) -> Resolved = Path2
+        ;   Resolved = ''
+        )
+    ;   Lang == c
+    ->  rt_c_target_path(File, Target, Path),
+        ( memberchk(Path, Tracked) -> Resolved = Path ; Resolved = '' )
+    ;   Resolved = ''
+    ).
+
+rt_python_target_path(Target, Path) :-
+    atom_string(Target, S),
+    split_string(S, '.', '', Parts),
+    atomic_list_concat(Parts, '/', Slash),
+    atom_string(SlashA, Slash),
+    atom_concat(SlashA, '.py', Path).
+
+rt_c_target_path(File, Target, Path) :-
+    rt_file_dir(File, Dir),
+    ( Dir == '' -> Path = Target ; atom_concat(Dir, '/', D1), atom_concat(D1, Target, Path) ).
+
+rt_file_dir(File, Dir) :-
+    findall(B, ( sub_atom(File, B, 1, _, '/') ), Bs),
+    ( Bs == [] -> Dir = ''
+    ; last(Bs, Last), sub_atom(File, 0, Last, _, Dir)
+    ).
+
+rt_discover_impact(Tracked, TargetRows, Related, Refs, Imports, Rows) :-
+    findall(Path, ( member(R, TargetRows), wp_json_get(R, path, '', Path) ), Targets),
+    findall(json([file-F, reasons-Reasons]),
+            ( member(F, Tracked),
+              findall(Reason,
+                      rt_impact_reason(F, Targets, Related, Refs, Imports, Reason),
+                      Reasons0),
+              sort(Reasons0, Reasons),
+              Reasons \== []
+            ),
+            Rows0),
+    rt_cap_list(Rows0, 80, Rows).
+
+rt_impact_reason(F, Targets, _Related, _Refs, _Imports, target_path) :-
+    memberchk(F, Targets).
+rt_impact_reason(F, _Targets, Related, _Refs, _Imports, related_reference) :-
+    memberchk(F, Related).
+rt_impact_reason(F, _Targets, _Related, Refs, _Imports, Reason) :-
+    member(R, Refs), wp_json_get(R, file, '', F),
+    wp_json_get(R, symbol, '', Sym),
+    format(atom(Reason), 'references:~w', [Sym]).
+rt_impact_reason(F, Targets, _Related, _Refs, Imports, Reason) :-
+    member(I, Imports), wp_json_get(I, file, '', F),
+    wp_json_get(I, resolved, '', R2), R2 \== '',
+    memberchk(R2, Targets),
+    format(atom(Reason), 'imports_changed:~w', [R2]).
 
 %% ---- git evidence ------------------------------------------------------
 

@@ -514,8 +514,9 @@ wrv_check_apply_tests(Dir, AJ, C0, C1) :-
     (   wrv_read_json(TF, TJ), TJ == AT, TJ = json(_),
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
-        TPJ == @(true), TPJ == ATP,
-        wrv_test_configured_ok(ConfJ, TJ)
+        TPJ == ATP,
+        wrv_test_configured_ok(ConfJ, TJ),
+        wrv_test_outcome_ok(ConfJ, TPJ, TJ)
     ->  B = true, D = 'apply tests.json agrees and test log exists'
     ;   B = false, D = 'apply tests.json missing, failed, or disagrees'
     ),
@@ -1121,6 +1122,9 @@ wrv_check_quality_consistency(Q, C0, C1) :-
     wp_json_get(Q, execution_pass, @(false), EPJ),
     wp_json_get(Q, workspace_pass, @(false), WPJ),
     wp_json_get(Q, test_pass, @(false), TPJ),
+    wp_json_get(Q, test, json([]), QT),
+    wp_json_get(QT, configured, @(false), TestConfJ),
+    ( TestConfJ == @(false) -> TestOkJ = @(true) ; TestOkJ = TPJ ),
     wp_json_get(Q, conflicts, [], Conflicts),
     wp_json_get(Q, pass, @(false), PassJ),
     wp_json_get(Q, git, json([]), GitJ),
@@ -1128,17 +1132,49 @@ wrv_check_quality_consistency(Q, C0, C1) :-
     wp_json_get(GitJ, committed, @(false), GitComJ),
     wrv_git_pass_flag(GitJ, GitOk),
     (   PlannedJ == @(true), PPJ == @(true), EPJ == @(true),
-        WPJ == @(true), TPJ == @(true), Conflicts == [], GitOk == true
+        WPJ == @(true), TestOkJ == @(true), Conflicts == [], GitOk == true
     ->  Expected = @(true)
     ;   Expected = @(false)
     ),
-    (   PassJ == Expected, GCJ == GitComJ
-    ->  B = true, D = 'pass flag agrees with component, conflict and git flags'
+    wrv_verification_agrees(Q, PlannedJ, PPJ, EPJ, WPJ, TPJ, TestConfJ,
+                            Conflicts, PassJ, VerOk),
+    (   PassJ == Expected, GCJ == GitComJ, VerOk == true
+    ->  B = true, D = 'pass flag agrees with component, verification, conflict and git flags'
     ;   B = false,
-        format(atom(D), 'pass/git flags ~w/~w disagree with evidence (expected pass ~w)',
-               [PassJ, GCJ, Expected])
+        format(atom(D), 'pass/git/verification flags ~w/~w/~w disagree with evidence (expected pass ~w)',
+               [PassJ, GCJ, VerOk, Expected])
     ),
     wrv_add(C0, 'quality_consistency', B, D, C1).
+
+wrv_verification_agrees(Q, PlannedJ, PPJ, EPJ, WPJ, TPJ, TestConfJ,
+                        Conflicts, PassJ, Ok) :-
+    wp_json_get(Q, verification, none, V),
+    (   V == none
+    ->  Ok = true
+    ;   V = json(_),
+        wp_json_get(V, generation_pass, @(false), GenJ),
+        wp_json_get(V, internal_consistency_pass, @(false), IntJ),
+        wp_json_get(V, external_test_status, '', ExtStatus),
+        wp_json_get(V, external_test_pass, @(false), ExtPassJ),
+        wp_json_get(V, independently_verified, @(false), IndepJ),
+        wp_json_get(V, accepted, @(false), AccJ),
+        ( PlannedJ == @(true), PPJ == @(true) -> ExpGen = @(true) ; ExpGen = @(false) ),
+        ( PPJ == @(true), EPJ == @(true), WPJ == @(true), Conflicts == []
+        ->  ExpInt = @(true) ; ExpInt = @(false) ),
+        ( TestConfJ == @(false) -> ExpStatus = not_configured
+        ; TPJ == @(true) -> ExpStatus = passed
+        ; ExpStatus = failed
+        ),
+        ( ExpStatus == passed -> ExpIndep = @(true) ; ExpIndep = @(false) ),
+        ( ExpStatus == not_configured -> ExpectedExtPass = @(false)
+        ; ExpectedExtPass = TPJ
+        ),
+        GenJ == ExpGen, IntJ == ExpInt, ExtStatus == ExpStatus,
+        ExtPassJ == ExpectedExtPass, IndepJ == ExpIndep,
+        AccJ == PassJ
+    ->  Ok = true
+    ;   Ok = false
+    ).
 
 wrv_check_proof(Dir, Q, C0, C1) :-
     wrv_run_file(Dir, 'proof.json', F),
@@ -1390,18 +1426,62 @@ wrv_check_formal(Dir, RJ, C0, C1) :-
 
 wrv_check_evidence(Dir, Q, C0, C1) :-
     wrv_run_file(Dir, 'evidence.json', F),
+    wrv_run_file(Dir, 'tests.json', TF),
     wp_json_get(Q, evidence, json([]), QE),
     (   wrv_read_json(F, EJ), EJ == QE, EJ = json(_),
+        wrv_read_json(TF, TJ), TJ = json(_),
+        wp_json_get(EJ, provenance, '', model),
+        wp_json_get(EJ, independent, @(false), IndJ),
         wp_json_get(EJ, rejected_errors, [], RE),
         wp_json_get(EJ, counts, json([]), Counts),
         wp_json_get(Counts, rejected, -1, Rej),
-        wp_json_get(Counts, supported, 0, Sup),
-        wp_json_get(Counts, verified, 0, Ver),
-        RE == [], Rej =:= 0, Sup >= 1, Ver >= 1
-    ->  B = true, D = 'evidence artifact has supported/verified facts and no rejects'
-    ;   B = false, D = 'evidence artifact missing, disagrees with report, or has rejects'
+        wp_json_get(Counts, consistent, 0, Cons),
+        wp_json_get(Counts, proposed, 0, Prop),
+        wp_json_get(Counts, target_equivalent, 0, Targ),
+        wp_json_get(Counts, externally_verified, 0, ExtV),
+        wp_json_get(Counts, adversarially_reviewed, 0, Adv),
+        wp_json_get(EJ, definitions, [], Defs),
+        wp_json_get(EJ, facts, [], Facts),
+        wp_json_get(EJ, target_equivalence, [], Targs),
+        wp_json_get(EJ, external_tests, json([]), Ext),
+        wp_json_get(EJ, semantic_review, json([]), Sem),
+        IndJ == @(false), RE == [], Rej =:= 0,
+        Cons >= 1, Prop >= 0, Targ >= 0, ExtV >= 0, Adv >= 0,
+        wrv_evidence_rows_ok(Defs, [consistent, proposed]),
+        wrv_evidence_rows_ok(Facts, [consistent, rejected]),
+        wrv_no_false_independence(Facts),
+        wrv_evidence_rows_ok(Targs, [target_equivalent, rejected]),
+        wrv_external_status_ok(Ext, TJ),
+        wp_json_get(Sem, independent, @(false), @(false))
+    ->  B = true, D = 'evidence statuses are consistent and do not overclaim independence'
+    ;   B = false, D = 'evidence artifact missing, disagrees with report, overclaims verification, or has rejects'
     ),
     wrv_add(C0, 'evidence_artifact', B, D, C1).
+
+wrv_evidence_rows_ok([], _).
+wrv_evidence_rows_ok([Row|Rows], Allowed) :-
+    wp_json_get(Row, status, '', St),
+    memberchk(St, Allowed),
+    wp_json_get(Row, independent, @(false), @(false)),
+    wrv_evidence_rows_ok(Rows, Allowed).
+
+wrv_no_false_independence([]).
+wrv_no_false_independence([Row|Rows]) :-
+    wp_json_get(Row, status, '', St),
+    \+ memberchk(St, [verified, supported, externally_verified]),
+    wrv_no_false_independence(Rows).
+
+wrv_external_status_ok(Ext, TJ) :-
+    wp_json_get(Ext, status, '', Status),
+    wp_json_get(Ext, independent, @(false), IndJ),
+    wp_json_get(TJ, configured, @(false), ConfJ),
+    wp_json_get(TJ, pass, @(false), PassJ),
+    (   ConfJ == @(false)
+    ->  Status == not_configured, IndJ == @(false), PassJ == @(false)
+    ;   PassJ == @(true)
+    ->  Status == externally_verified, IndJ == @(true)
+    ;   Status == rejected, IndJ == @(true)
+    ).
 
 wrv_check_tests(Dir, Q, C0, C1) :-
     wrv_run_file(Dir, 'tests.json', F),
@@ -1410,9 +1490,10 @@ wrv_check_tests(Dir, Q, C0, C1) :-
     (   wrv_read_json(F, TJ), TJ == QT, TJ = json(_),
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
-        TPJ == @(true), TPJ == QTP,
-        wrv_test_configured_ok(ConfJ, TJ)
-    ->  B = true, D = 'tests.json agrees with report and test log exists'
+        TPJ == QTP,
+        wrv_test_configured_ok(ConfJ, TJ),
+        wrv_test_outcome_ok(ConfJ, TPJ, TJ)
+    ->  B = true, D = 'tests.json agrees with report and test log or not_configured status'
     ;   B = false, D = 'tests.json missing, failed, or disagrees with report'
     ),
     wrv_add(C0, 'tests_artifact', B, D, C1).
@@ -1422,7 +1503,15 @@ wrv_test_configured_ok(@(true), TJ) :-
     wp_json_get(TJ, log, '', Log),
     atom(Log), Log \== '', exists_file(Log).
 wrv_test_configured_ok(@(false), TJ) :-
-    wp_json_get(TJ, log, '', '').
+    wp_json_get(TJ, log, '', ''),
+    wp_json_get(TJ, status, '', not_configured),
+    wp_json_get(TJ, pass, @(false), @(false)),
+    wp_json_get(TJ, exit, '', not_run).
+
+wrv_test_outcome_ok(@(false), @(false), _) :- !.
+wrv_test_outcome_ok(@(true), TPJ, TJ) :-
+    wp_json_get(TJ, status, '', Status),
+    ( TPJ == @(true) -> Status == passed ; memberchk(Status, [failed, skipped]) ).
 
 wrv_check_counterexamples(Dir, C0, C1) :-
     wrv_run_file(Dir, 'counterexample_analysis.json', F),
@@ -1618,6 +1707,9 @@ wrv_check_bundle_consistency(RJ, C0, C1) :-
     wp_json_get(RJ, tasks, [], Rows),
     length(Rows, N),
     wp_json_get(RJ, test_pass, @(false), TPJ),
+    wp_json_get(RJ, test, json([]), RT),
+    wp_json_get(RT, configured, @(false), TConfJ),
+    ( TConfJ == @(false) -> TestOkJ = @(true) ; TestOkJ = TPJ ),
     wp_json_get(RJ, git, json([]), GitJ),
     wp_json_get(RJ, error, '', Err),
     findall(1, ( member(Row, Rows),
@@ -1625,7 +1717,7 @@ wrv_check_bundle_consistency(RJ, C0, C1) :-
     length(OkL, NOk),
     wrv_git_pass_flag(GitJ, GitOk),
     (   integer(Req), Req >= 1, integer(Comp), Comp =:= Req,
-        N =:= Req, NOk =:= N, TPJ == @(true), GitOk == true, Err == ''
+        N =:= Req, NOk =:= N, TestOkJ == @(true), GitOk == true, Err == ''
     ->  Expected = @(true)
     ;   Expected = @(false)
     ),
@@ -1752,8 +1844,9 @@ wrv_check_bundle_tests(Dir, RJ, C0, C1) :-
     (   wrv_read_json(TestFile, TJ), TJ == RT, TJ = json(_),
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
-        TPJ == @(true), TPJ == RTP,
-        wrv_test_configured_ok(ConfJ, TJ)
+        TPJ == RTP,
+        wrv_test_configured_ok(ConfJ, TJ),
+        wrv_test_outcome_ok(ConfJ, TPJ, TJ)
     ->  B = true, D = 'bundle tests.json agrees with report and log exists'
     ;   B = false, D = 'bundle tests.json missing, failed, or disagrees with report'
     ),

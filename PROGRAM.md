@@ -117,17 +117,26 @@ Each stage should create an explicit artifact. That prevents Reasoning from conf
 | Repair    | Counterexamples and corrected branches | Change control             |
 | Close     | Accepted patch and reusable knowledge  | Formal closure             |
 
-A critical rule: facts should have evidence and a status. I would use at least four statuses:
+A critical rule: facts should have evidence and a status. Bugyguard now uses
+explicit provenance levels:
 
 * `proposed`: suggested by a model or discovered by inference.
 
-* `supported`: backed by documentation or an independent source.
+* `consistent`: generated IR agrees with the model-supplied examples (not
+  independent verification).
 
-* `verified`: confirmed by executable tests or a suitable oracle.
+* `target_equivalent`: compiled target agrees with the IR/reference outcomes.
 
-* `rejected`: contradicted by evidence.
+* `externally_verified`: a configured external test suite passed (missing
+  tests are `not_configured`, never treated as passing).
 
-Reasoning must not silently promote a proposed fact to verified knowledge.
+* `adversarially_reviewed`: the separate semantic reviewer ran new probes and
+  external tests passed, finding no unresolved defect.
+
+* `rejected`: contradicted by a check or test.
+
+Reasoning must not silently promote model-supplied facts to independently
+verified knowledge, and closure review checks claims, not semantics.
 
 ### 3\. Work breakdown structure
 
@@ -698,10 +707,12 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   model call (2,155 prompt + 173 completion tokens); artifacts in
   `~/cocolog-bench/endpoint-code-test-20261228-000911/`.
 - **Bugyguard fact evidence and statuses**: workflow artifacts now include
-  `evidence.json` with `proposed`, `supported`, `verified` and `rejected`
-  statuses (model definitions start proposed; definitions whose examples
-  verify are supported; example facts checked by the IR reference are
-  verified; contradictions/faults are rejected).
+  `evidence.json` with `proposed`, `consistent`, `target_equivalent`,
+  `externally_verified`, `adversarially_reviewed` and `rejected` statuses.
+  Model definitions/facts checked against supplied examples are `consistent`
+  (`independent: false`); compiled target checks are `target_equivalent`;
+  external test suites are `externally_verified` only when configured and
+  passing (`not_configured` otherwise); semantic review is a separate artifact.
 - **Bugyguard free-form prompt charter (VP-2, 2026-12-28)**:
   `prompt_workflow.pl` now extracts a structured task charter (`charter.json`,
   function name/params/result/description, status proposed) for prompts
@@ -2193,6 +2204,48 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   12/12 rows passed, E 6/6 (pass rate 1.0), M 6/6 (pass rate 1.0), every E
   task solved in 1 call with proof+execution pass, review accepted 10/10,
   report rows 12 with zero failures (210.90 s campaign).
+- **Bugyguard review-fix hardening (VP-68, 2026-12-28)**: addressed the
+  independent review findings. Evidence provenance now distinguishes
+  `proposed`, `consistent`, `target_equivalent`, `externally_verified`,
+  `adversarially_reviewed` and `rejected` (no `verified`/`supported` claims on
+  model-supplied examples); missing external tests are `configured: false`,
+  `status: not_configured`, `test_pass: false` and never count as verified;
+  quality records `generation_pass`, `internal_consistency_pass`,
+  `external_test_status`, `external_test_pass`, `acceptance_pass` and a
+  `verification` object; closure review checks these claims and rejects false
+  independence. Repository tasks and patch apply now default to isolated
+  `dry_run: true`, `review_gate: true` and `rollback_on_failure: true`
+  (explicit `dry_run: false` opts into direct target delivery); paths are
+  canonicalized with `realpath -m` and must remain under the repository (parent
+  traversal, outside absolute paths and symlink escapes are rejected);
+  discovery adds a bounded lexical symbol/import/impact graph
+  (`languages`, `symbol_definitions`, `references`, `imports`,
+  `impacted_files`) while honestly declaring `analysis: lexical_symbol_import_graph`.
+  Added separate semantic adversarial reviewer
+  `coding/workflow/semantic_review.pl` with CLI
+  `bugyguard_semantic.pl -- --run DIR [--out FILE] [--probe-limit N]` and
+  endpoint `POST /v1/bugyguard/semantic`: it generates new deterministic
+  inputs, runs generated targets against the IR, checks external tests and
+  reports `adversarially_reviewed`/`externally_verified`/`consistent_only`/
+  `rejected`/`not_verified` with risks. Failing prompt calls/tests also write
+  executable counterexample reproductions (`counterexamples/regressions.json`
+  + `python-regressions.py`, `counterexamples/reproduce-test.sh`). Endpoint
+  artifact directories are unique per request (same-millisecond collision
+  fixed). Tool version `0.60.0`. Live evidence
+  (`~/cocolog-bench/bugyguard-review-fixes-20261228-202150/`): no-test prompt
+  returned `test_pass: false`, `external_test_status: not_configured`,
+  `verification.independently_verified: false`, evidence counts consistent 3
+  / target_equivalent 1 / externally_verified 0; semantic review status
+  `consistent_only` with 6 probes and risk noting no external oracle; with a
+  passing test command status `passed`, evidence externally_verified 1;
+  semantic review status `adversarially_reviewed` with 6 probes and no risks;
+  closure review accepted 15/15 with manifest 21 files; repo task default
+  returned `dry_run: true`, `target_unchanged: true`, review gate accepted
+  37/37, target file absent and HEAD unchanged; `../escaped` failed with
+  `path escapes repository: ../escaped`. Unit tests (test/workflow.pl) cover
+  provenance statuses, not-configured tests, false-independence rejection,
+  isolated defaults, path/symlink escapes, discovery intel, semantic review
+  probes and tamper detection, CLI, and executable regression scripts.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -39,8 +39,17 @@ only for knowledge acquisition. Example and fields are in
 `tests.json` / `tests.log` (external test command), `cache.json` (verified
 knowledge cache status), `counterexample_analysis.json`, `report.json`, and
 the source files for the requested targets (`--targets cocolog,python,c`).
-`evidence.json` records fact statuses `proposed`/`supported`/`verified`/
-`rejected`. A caller can supply a task charter with `--charter-file FILE` (or
+`evidence.json` records provenance honestly: definitions/facts checked
+against model-supplied examples are `consistent` (`independent: false`), not
+`verified`; compiled target checks are `target_equivalent`; configured passing
+external tests are `externally_verified` (missing tests are
+`not_configured`); `semantic_review` is `not_run` until the separate semantic
+reviewer runs; contradictions are `rejected`. `quality` carries
+`generation_pass`, `internal_consistency_pass`, `acceptance_pass`,
+`external_test_status`, `test_pass` (false when tests are not configured) and
+a `verification` object. `tests.json` records `configured`, `status`
+(`passed`/`failed`/`not_configured`/`skipped`), `independent` and `pass`;
+missing tests are never treated as passing verification. A caller can supply a task charter with `--charter-file FILE` (or
 `charter(Json)` in Cocolog) to skip model charter extraction. Workspace
 writes are conflict-safe: a differing existing file is reported as a conflict
 and left untouched unless `--replace` is given; unchanged files are `same`.
@@ -101,7 +110,18 @@ single `prompt` or `tasks`, workspace/commit options and writes
 `charter.json`, `selection.json`, `discovery.json`, `acceptance.json` and
 `task.json` closure evidence around the bundle/test/commit pipeline. Discovery
 records tracked files, task symbols, target files, related reference files,
-test files and dependency/build manifests. `acceptance` runs the base
+test files and dependency/build manifests, plus bounded lexical repository
+intelligence: `analysis: lexical_symbol_import_graph`, `languages`,
+`symbol_definitions`, `references`, `reference_counts`, `imports` (resolved
+Python/C/JS/Go/Ruby/Rust includes/imports) and `impacted_files` with reasons
+(`target_path`, `related_reference`, `references:<symbol>`,
+`imports_changed:<file>`). Paths supplied in specs (`write_dir`, `paths`,
+`notdone_file`, patch files) are canonicalized with `realpath -m` and must
+remain inside the repository; `..` traversal, outside absolute paths and
+symlink escapes fail before execution. Repository tests/acceptance remain the
+authoritative external boundary; shell commands are trusted task
+configuration protected by endpoint authentication and explicit dry-run
+opt-out. `acceptance` runs the base
 `test_cmd` plus extra commands/named `{cmd, expect_exit}` checks before commit
 through a generated wrapper, recording per-check logs and pass/fail in
 `acceptance.json`; any failed check fails the task and skips commit.
@@ -151,7 +171,9 @@ skip the commit and restore snapshots when `rollback_on_failure` is set.
 Closure and endpoint/CLI carry a `review` summary (`gate`, `accepted`,
 `verdict`, `passed`, `failed`, `findings`) and `review.json` when run; repo
 review checks `review_gate_artifact`.
-`dry_run: true` / `patch_only: true` (or Workflow option `dry_run(true)`)
+Repository tasks default to `dry_run: true`, `review_gate: true` and
+`rollback_on_failure: true`; pass `"dry_run": false` (or option
+`dry_run(false)`) to explicitly authorize direct target delivery. `dry_run`
 requires a clean target repository, clones it to `<artifacts>/work/repo`,
 maps the workspace and relative `write_dir` into the clone, and runs the
 bundle, tests and acceptance checks there without committing. The target
@@ -162,6 +184,24 @@ repository is left untouched; closure/charter/quality record `dry_run`,
 repository root with `git apply`, or under `patch_apply_dir` for a
 subdirectory workspace.
 `POST /v1/bugyguard/task` is the endpoint route.
+
+Semantic adversarial review is separate from closure review:
+`coding/workflow/semantic_review.pl` (`workflow_semantic_review_run/3`, CLI
+`coding/workflow/bugyguard_semantic.pl -- --run DIR [--out FILE]
+[--probe-limit N]`, endpoint `POST /v1/bugyguard/semantic`) generates new
+deterministic inputs from the program IR, compares them with generated targets
+via the compiler drivers, checks the configured external test status and
+writes `semantic_review.json` (refreshing an existing manifest). Statuses are
+`adversarially_reviewed` (new probes agree and external tests pass),
+`consistent_only` (probes agree, no external oracle),
+`externally_verified` (repository tests/acceptance pass, no generated probes),
+`rejected` or `not_verified`, with `unresolved_risks`. Closure review checks
+artifacts and claims and does not imply semantic correctness. Failed prompt
+calls/tests also persist executable reproductions:
+`counterexamples/regressions.json` + `counterexamples/python-regressions.py`
+for failing Python calls and `counterexamples/reproduce-test.sh` for a failing
+external test command; `counterexample_analysis.json` lists them under
+`executable_regressions`.
 
 NOTDONE board and selection intake: `coding/workflow/notdone.pl`
 (`workflow_notdone_run/2`) parses top-level `-`/`*` items plus indented
